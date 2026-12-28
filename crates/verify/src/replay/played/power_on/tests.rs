@@ -132,11 +132,7 @@ fn power_on_holds_flashback_protection() {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn flashback_hide_finishes_room_turn_and_suppresses_live_shot() {
-    use game::production::played::intro_missiles;
-    use player::health::ProtectionFrames;
-    use projectiles::{ScreenOrigin, ShotSlot};
-    use scenes::intro::state::FightVisibility;
-    use types::Pair;
+    use projectiles::ShotSlot;
 
     const FIRST_MISSILE: u64 = 2_310;
     const HIDE: u64 = 2_867;
@@ -144,35 +140,28 @@ fn flashback_hide_finishes_room_turn_and_suppresses_live_shot() {
     let sources = super::super::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
     let mut rows = super::super::open_rows(&sources, &lock, "any-power-on").unwrap();
-    let OpeningReplay {
-        mut run,
-        mut previous,
-    } = start_opening(&sources.rom, &mut rows);
-    let mut missile = None;
-    for cut in 1..HIDE {
-        let current = rows.record(cut).unwrap();
-        let observed = ObservedCut::new(&previous, &current, cut);
-        let _ = run.step(observed, None).unwrap();
-        if cut == FIRST_MISSILE {
-            let mut state = run.state().unwrap().clone();
-            let actor = &intro_actors(&mut state).rooms.as_ref().unwrap().actor;
-            missile = Some(actor.shots.slots[ShotSlot::Slot0].clone());
-        }
-        previous = current;
-    }
+    let mut opening = start_opening(&sources.rom, &mut rows);
+    opening.play_cuts(&mut rows, 1..=FIRST_MISSILE);
+    let mut armed = opening.run.state().unwrap().clone();
+    let actor = &intro_actors(&mut armed).rooms.as_ref().unwrap().actor;
+    let shot = actor.shots.slots[ShotSlot::Slot0].clone();
+    opening.play_cuts(&mut rows, FIRST_MISSILE + 1..HIDE);
+    let OpeningReplay { run, previous } = opening;
 
     let current = rows.record(HIDE).unwrap();
     let observed = ObservedCut::new(&previous, &current, HIDE);
     assert_eq!(observed.ending, CutEnd::Finished);
-    let mut constructed = run.state().unwrap().clone();
-    let room = intro_actors(&mut constructed).rooms.as_mut().unwrap();
-    let shot = missile.unwrap();
     assert_ne!(flying_body(&shot), None);
     let start = shot.body().unwrap().position;
-    room.actor.shots.slots[ShotSlot::Slot0] = shot;
-    room.actor.shots.count = projectiles::ShotCount(1);
-    room.actor.health.protection = ProtectionFrames::new(2).unwrap();
+    let mut front_end = hidden_front_end(&run, with_live_shot(&run, shot));
+    check_hidden_turn(&run, playing_intro(&mut front_end), start);
+}
 
+fn hidden_front_end(
+    run: &super::Run,
+    mut constructed: super::front_end::State,
+) -> super::front_end::State {
+    use scenes::intro::state::FightVisibility;
     let pressed = super::screens::pressed(run.controller);
     let input = super::front_end::Cut {
         end: super::FrameInput {
@@ -188,12 +177,29 @@ fn flashback_hide_finishes_room_turn_and_suppresses_live_shot() {
         playing_intro(&mut constructed).scene.intro.fight,
         FightVisibility::InFront
     );
-    let mut world = with_opening(&run, constructed, run.production.world().frame_clock);
+    let mut world = with_opening(run, constructed, run.production.world().frame_clock);
     let _ = world.advance_front_end(input).unwrap();
-    let mut front_end = world.front_end().unwrap().clone();
-    let intro = playing_intro(&mut front_end);
+    world.front_end().unwrap().clone()
+}
+
+fn with_live_shot(run: &super::Run, shot: projectiles::ShotState) -> super::front_end::State {
+    let mut constructed = run.state().unwrap().clone();
+    let room = intro_actors(&mut constructed).rooms.as_mut().unwrap();
+    room.actor.shots.slots[projectiles::ShotSlot::Slot0] = shot;
+    room.actor.shots.count = projectiles::ShotCount(1);
+    room.actor.health.protection = player::health::ProtectionFrames::new(2).unwrap();
+    constructed
+}
+
+fn check_hidden_turn(
+    run: &super::Run,
+    intro: &super::front_end::PlayingIntro,
+    start: types::Pair<projectiles::FixedPosition>,
+) {
+    use projectiles::ShotSlot;
+    use scenes::intro::state::FightVisibility;
+
     let active_room = intro.actors.rooms.as_ref().unwrap();
-    let battle = intro.actors.battle.as_ref().unwrap();
     assert_eq!(intro.scene.intro.fight, FightVisibility::Hidden);
     assert_eq!(
         active_room.actor.health.protection.get(),
@@ -206,6 +212,16 @@ fn flashback_hide_finishes_room_turn_and_suppresses_live_shot() {
         start,
         "hide room weapon turn"
     );
+    check_hidden_draws(run, intro);
+}
+
+fn check_hidden_draws(run: &super::Run, intro: &super::front_end::PlayingIntro) {
+    use game::production::played::intro_missiles;
+    use projectiles::ScreenOrigin;
+    use types::Pair;
+
+    let active_room = intro.actors.rooms.as_ref().unwrap();
+    let battle = intro.actors.battle.as_ref().unwrap();
     let missiles = &run.admitted.scenes.actors.as_ref().unwrap().missiles;
     let available = intro_missiles::draw_twice(
         &mut active_room.actor.shots.as_ref().clone(),
@@ -230,12 +246,6 @@ fn flashback_hide_finishes_room_turn_and_suppresses_live_shot() {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn power_on_resumes_after_opening_and_battle_setup() {
-    const DEMO_NEW_KEYS: crate::source::WramWord = crate::source::WramWord {
-        name: "DEMO_NEW_KEYS",
-        offset: 0x0a86,
-    };
-    const SHOOT: u16 = 0x0040;
-    const FIRST_MISSILE: u64 = 2310;
     const LAST_HELD_CUT: u64 = 7512;
     let sources = crate::replay::played::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
@@ -251,10 +261,7 @@ fn power_on_resumes_after_opening_and_battle_setup() {
     ];
     for cut in 1..=LAST_HELD_CUT {
         let frame = rows.record(cut).unwrap();
-        if cut == FIRST_MISSILE {
-            assert!(super::super::finished(&frame));
-            assert_ne!(super::word(&frame.wram, DEMO_NEW_KEYS).unwrap() & SHOOT, 0);
-        }
+        check_first_missile(&frame, cut);
         let prior = cut.saturating_sub(1);
         let checkpoint = Some(prior)
             .filter(|earlier| checkpoints.contains(earlier) || unfinished.contains(earlier));
@@ -269,19 +276,36 @@ fn power_on_resumes_after_opening_and_battle_setup() {
                 ObservedCut::new(&previous, &frame, cut),
             );
         }
-        if cut == 2219 || cut == 2220 {
-            check_fight_entry(&mut uninterrupted.state().unwrap().clone(), &frame, cut);
-        }
-        if cut == 2320 {
-            check_battle_restore(&uninterrupted);
-        }
-        check_title_sequence(&uninterrupted.production, cut);
+        check_opening_cut(&uninterrupted, &frame, cut);
         if unfinished.contains(&cut) {
             assert!(!super::super::finished(&frame));
         }
         previous = frame;
     }
     assert_eq!(restored, checkpoints.len() + unfinished.len());
+}
+
+fn check_first_missile(frame: &oracle_record::FrameRecord, cut: u64) {
+    const DEMO_NEW_KEYS: crate::source::WramWord = crate::source::WramWord {
+        name: "DEMO_NEW_KEYS",
+        offset: 0x0a86,
+    };
+    const SHOOT: u16 = 0x0040;
+    const FIRST_MISSILE: u64 = 2310;
+    if cut == FIRST_MISSILE {
+        assert!(super::super::finished(frame));
+        assert_ne!(super::word(&frame.wram, DEMO_NEW_KEYS).unwrap() & SHOOT, 0);
+    }
+}
+
+fn check_opening_cut(run: &super::Run, frame: &oracle_record::FrameRecord, cut: u64) {
+    if cut == 2219 || cut == 2220 {
+        check_fight_entry(&mut run.state().unwrap().clone(), frame, cut);
+    }
+    if cut == 2320 {
+        check_battle_restore(run);
+    }
+    check_title_sequence(&run.production, cut);
 }
 
 fn check_scoped_restoration(run: &super::Run) {
@@ -375,16 +399,7 @@ fn check_flight_entry(
     };
     let expected = *health;
     let exited = run.outgoing.as_ref().unwrap();
-    assert_ne!(
-        run.production.flight(),
-        None,
-        "run.production.flight() must not be None"
-    );
-    assert_ne!(
-        run.production.station(),
-        None,
-        "run.production.station() must not be None"
-    );
+    check_flying_run(&run.production);
     let opening = with_opening(run, state, exited.world().frame_clock);
     refuse_retired_intro(&opening);
     let assets = flight_content(&run.production).expect("missing admitted flight");
@@ -400,14 +415,35 @@ fn check_flight_entry(
         .profile
         .controls;
     check_transfers(&opening, handoff, &flight);
+    check_flight_owners(&flight, expected, observed);
+    assert_eq!(controls[Control::ItemSelect], Binding::Button(L));
+    assert_eq!(controls[Control::ItemCancel], Binding::Button(R));
+    assert_eq!(flight.station(), None, "flight.station() must be None");
+}
+
+fn check_flying_run(production: &Production) {
+    assert_ne!(
+        production.flight(),
+        None,
+        "run.production.flight() must not be None"
+    );
+    assert_ne!(
+        production.station(),
+        None,
+        "run.production.station() must not be None"
+    );
+}
+
+fn check_flight_owners(
+    flight: &Production,
+    expected: player::health::State,
+    observed: ObservedCut<'_>,
+) {
     let owners = flight.flight().unwrap();
     assert_eq!(owners.arrival.health, expected);
     let carried = owners.opening.music();
     crate::replay::music_request::compare(observed.record, observed.cut, carried, &carried.reply())
         .unwrap();
-    assert_eq!(controls[Control::ItemSelect], Binding::Button(L));
-    assert_eq!(controls[Control::ItemCancel], Binding::Button(R));
-    assert_eq!(flight.station(), None, "flight.station() must be None");
 }
 
 fn refuse_retired_intro(opening: &Production) {
@@ -496,7 +532,7 @@ fn check_transfer_refusals(
 
 fn check_room_entry(mut trial: Production, rules: game::production::flight_admission::Rules) {
     use crate::replay::played;
-    use game::production::{AdmissionFault, System, played::flight::Stage};
+    use game::production::{AdmissionFault, System};
     let sources = played::tests::sources();
     let lock = played::read_lock(&sources).unwrap();
     let mut rows = played::open_rows(&sources, &lock, "any-ceres-arrival").unwrap();
@@ -512,20 +548,8 @@ fn check_room_entry(mut trial: Production, rules: game::production::flight_admis
         Err(AdmissionFault::WrongScope)
     );
     assert_eq!(trial.save().unwrap(), before);
-    let mut world = trial.world().clone();
-    let state = flight_mode(&mut world).expect("flight state");
-    assert_eq!(
-        state.goal,
-        game::production::flight_admission::RoomGoal::Fresh
-    );
-    state.journey.stage = Stage::Arrival(
-        played::arrival::seed(&seed.wram)
-            .unwrap()
-            .arrival
-            .brightness,
-    );
     let mut ready = Production::admit_world(
-        world,
+        arrived_world(&trial, &seed),
         types::set_of([System::Scene]),
         trial.content().clone(),
         ProductionRules {
@@ -536,17 +560,39 @@ fn check_room_entry(mut trial: Production, rules: game::production::flight_admis
     .unwrap();
     rooms.after_flight(&mut ready).unwrap();
     let restored = ready.restore_from(&ready.save().unwrap()).unwrap();
+    check_restored_room(&restored, &trial);
+}
+
+fn arrived_world(trial: &Production, seed: &oracle_record::FrameRecord) -> game::State {
+    use game::production::played::flight::Stage;
+    let mut world = trial.world().clone();
+    let state = flight_mode(&mut world).expect("flight state");
+    assert_eq!(
+        state.goal,
+        game::production::flight_admission::RoomGoal::Fresh
+    );
+    state.journey.stage = Stage::Arrival(
+        crate::replay::played::arrival::seed(&seed.wram)
+            .unwrap()
+            .arrival
+            .brightness,
+    );
+    world
+}
+
+fn check_restored_room(restored: &Production, trial: &Production) {
+    use crate::replay::played;
     assert_eq!(restored.transport(), trial.transport());
     assert_eq!(restored.content().audio, trial.content().audio);
     assert_eq!(restored.state().cartridge, trial.state().cartridge);
     assert_eq!(restored.video(), trial.video());
-    let target = &played::room(&restored).unwrap().state.palette.target;
+    let target = &played::room(restored).unwrap().state.palette.target;
     assert_eq!(
         [145, 177].map(|slot| target.0[slot]),
         [render::Colour::BLACK; 2]
     );
     assert_eq!(
-        played::room(&restored)
+        played::room(restored)
             .unwrap()
             .state
             .health
