@@ -291,6 +291,7 @@ fn layer_names(set: types::Set<Layer>) -> Vec<String> {
 
 fn settings(record: &DisplayRecord) -> DisplaySettings {
     let [small, large] = record.object_sizes;
+    let (mosaic_size, mosaic_layers) = &record.mosaic;
     DisplaySettings {
         brightness: record.light,
         mode: BackgroundMode(record.mode),
@@ -307,8 +308,8 @@ fn settings(record: &DisplayRecord) -> DisplaySettings {
         blending: record.blending,
         scanning: record.scanning,
         mosaic: Mosaic {
-            size: MosaicSize::new(record.mosaic.0).unwrap(),
-            layers: layers(&record.mosaic.1),
+            size: MosaicSize::new(mosaic_size.to_owned()).unwrap(),
+            layers: layers(mosaic_layers),
         },
     }
 }
@@ -563,21 +564,25 @@ fn expand(runs: &[RunRecord], before: &PreparedMap) -> Vec<MapCell> {
     let mut cells = Vec::new();
     for run in runs {
         match run {
-            RunRecord::Kept(count, KeptWord::Kept) => {
-                let from = cells.len();
-                cells.extend_from_slice(&before.cells()[from..][..*count]);
+            &RunRecord::Kept(count, KeptWord::Kept) => {
+                let kept = before
+                    .cells()
+                    .get(cells.len()..)
+                    .and_then(|rest| rest.get(..count))
+                    .expect("the kept cells are in the earlier map");
+                cells.extend_from_slice(kept);
             }
             RunRecord::Cells(count, tile, row, priority) => {
                 let cell = MapCell {
                     tile: tile_name(tile),
-                    row: ColourRow::new(*row).unwrap(),
+                    row: ColourRow::new(row.to_owned()).unwrap(),
                     priority: match priority.as_str() {
                         "Front" => CellPriority::Front,
                         "Behind" => CellPriority::Behind,
                         other => panic!("unknown priority {other}"),
                     },
                 };
-                cells.extend(std::iter::repeat_n(cell, *count));
+                cells.extend(std::iter::repeat_n(cell, count.to_owned()));
             }
         }
     }

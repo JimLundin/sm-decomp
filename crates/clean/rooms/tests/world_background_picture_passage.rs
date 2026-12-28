@@ -82,11 +82,11 @@ fn departure_cut(escape: EscapeContext) -> Report {
         camera: at(0x400, 0x200),
         palettes: Palettes::BLACK,
     };
-    setting_off()
+    let (_, _, report) = setting_off()
         .step(scene, &inputs, &Rules::default())
         .into_parts()
-        .unwrap()
-        .2
+        .unwrap();
+    report
 }
 
 #[test]
