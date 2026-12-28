@@ -297,10 +297,7 @@ impl BabyAfter {
             "{id} cut {cut}: draw"
         );
         let expected = self.events.iter().filter_map(|&event| match event {
-            BabyEvent::Colours(colours) => Some(ColourRun {
-                over: ColourOwner::Actor(PALETTE_OWNERS.baby),
-                colours: content.baby_sets[colours].0.to_vec(),
-            }),
+            BabyEvent::Colours(colours) => Some(baby_run(content, colours)),
             BabyEvent::Cry => None,
         });
         let actual = record
@@ -478,10 +475,13 @@ impl RefusedBaby {
     fn check_cursor(&self, content: &RidleyContent) {
         let program = &content.baby_program;
         let index = self.index(program);
-        let Some(hold) = Frames::new(self.hold.unwrap()) else {
-            assert_eq!(self.hold, Some(0));
-            return;
-        };
+        match Frames::new(self.hold.unwrap()) {
+            Some(hold) => self.check_held(content, index, hold),
+            None => assert_eq!(self.hold, Some(0)),
+        }
+    }
+
+    fn check_held(&self, content: &RidleyContent, index: StepIndex, hold: Frames) {
         let at = match self.at.as_ref().unwrap() {
             CursorPlace::Before => At::Before(index),
             CursorPlace::On => At::On(index),
@@ -502,6 +502,14 @@ impl RefusedBaby {
             None,
             "admitted {self:?}"
         );
+    }
+}
+
+fn baby_run(content: &RidleyContent, colours: BabyColours) -> ColourRun {
+    let SeenColours(seen) = content.baby_sets[colours];
+    ColourRun {
+        over: ColourOwner::Actor(PALETTE_OWNERS.baby),
+        colours: seen.to_vec(),
     }
 }
 
@@ -570,9 +578,7 @@ impl BabyEdit {
                 count,
                 admitted,
             } => {
-                let from = target.index(&rows);
-                let index = after.index(&rows).next();
-                insert_step(&mut rows, index, Step::Repeat { from, times: count });
+                insert_repeat(&mut rows, after, target, count);
                 admitted
             }
             Self::End { after, admitted } => {
@@ -581,13 +587,13 @@ impl BabyEdit {
                 admitted
             }
             Self::OddChoice { target, admitted } => {
-                let at = target.index(&rows);
-                parity_choice(&mut rows).odd = at;
+                let odd = target.index(&rows);
+                retarget_odd(&mut rows, odd);
                 admitted
             }
             Self::EvenChoice { target, admitted } => {
-                let at = target.index(&rows);
-                parity_choice(&mut rows).even = at;
+                let even = target.index(&rows);
+                retarget_even(&mut rows, even);
                 admitted
             }
             Self::DuplicateName {
@@ -596,20 +602,14 @@ impl BabyEdit {
                 name,
                 admitted,
             } => {
-                let index = named_show(routine.figure(Some(step)).unwrap(), &rows);
-                let renamed = routine.figure(Some(name)).unwrap();
-                let HeldBaby { shows, hold } = rows
-                    .step(index)
-                    .and_then(HeldBaby::read)
-                    .expect("the edit names a show");
-                let show = BabyShow {
-                    figure: renamed,
-                    ..shows
-                };
-                replace_row(&mut rows, index, Step::Show { shows: show, hold });
+                rename_duplicate(&mut rows, routine, Rename { step, name });
                 admitted
             }
         };
+        self.check_admission(rows, admitted);
+    }
+
+    fn check_admission(&self, rows: Program<BabyFamily>, admitted: Admission) {
         assert_eq!(
             BabyProgram::new(rows).is_some(),
             admitted == Admission::Admitted,
@@ -618,20 +618,67 @@ impl BabyEdit {
     }
 }
 
+fn insert_repeat(rows: &mut Program<BabyFamily>, after: NamedRow, target: NamedRow, count: Times) {
+    let from = target.index(rows);
+    let index = after.index(rows).next();
+    insert_step(rows, index, Step::Repeat { from, times: count });
+}
+
+#[derive(Clone, Copy)]
+struct Rename {
+    step: usize,
+    name: usize,
+}
+
+fn rename_duplicate(rows: &mut Program<BabyFamily>, routine: BabyRoutineName, rename: Rename) {
+    let index = named_show(routine.figure(Some(rename.step)).unwrap(), rows);
+    let renamed = routine.figure(Some(rename.name)).unwrap();
+    let HeldBaby { shows, hold } = rows
+        .step(index)
+        .and_then(HeldBaby::read)
+        .expect("the edit names a show");
+    let show = BabyShow {
+        figure: renamed,
+        ..shows
+    };
+    replace_row(rows, index, Step::Show { shows: show, hold });
+}
+
+fn retarget_odd(rows: &mut Program<BabyFamily>, odd: StepIndex) {
+    let ParityRow { at, choice } = parity_row(rows);
+    replace_row(rows, at, Step::Family(BabyChoice { odd, ..choice }));
+}
+
+fn retarget_even(rows: &mut Program<BabyFamily>, even: StepIndex) {
+    let ParityRow { at, choice } = parity_row(rows);
+    replace_row(rows, at, Step::Family(BabyChoice { even, ..choice }));
+}
+
 fn is_parity_choice(row: &Step<BabyFamily>) -> bool {
     matches!(row, Step::Family(_))
 }
 
-fn parity_choice(rows: &mut Program<BabyFamily>) -> &mut BabyChoice {
-    rows.steps_mut()
-        .iter_mut()
-        .find_map(family_mut)
-        .expect("the row is the parity choice")
+struct ParityRow {
+    at: StepIndex,
+    choice: BabyChoice,
 }
 
-const fn family_mut(row: &mut Step<BabyFamily>) -> Option<&mut BabyChoice> {
+fn parity_row(rows: &Program<BabyFamily>) -> ParityRow {
+    let at = rows
+        .steps()
+        .iter()
+        .position(is_parity_choice)
+        .expect("the row is the parity choice");
+    let choice = rows.steps().get(at).and_then(parity_of);
+    ParityRow {
+        at: StepIndex(at),
+        choice: choice.expect("the row is the parity choice"),
+    }
+}
+
+const fn parity_of(row: &Step<BabyFamily>) -> Option<BabyChoice> {
     match row {
-        Step::Family(choice) => Some(choice),
+        &Step::Family(choice) => Some(choice),
         Step::Show { .. }
         | Step::Goto(_)
         | Step::Repeat { .. }
