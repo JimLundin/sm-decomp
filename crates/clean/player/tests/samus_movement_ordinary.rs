@@ -454,8 +454,15 @@ fn an_active_frame_after_a_passage_counts_against_the_last_draw() {
             case.takes_off == ExpectedTakeoff::TakesOff,
             "{name}"
         );
-        drawn.jump_held.frames = ordinary.jump_held.frames;
-        assert_eq!(drawn, ordinary, "{name}");
+        let drawn_held = drawn.jump_held;
+        let drawn_as_ordinary = Samus {
+            jump_held: JumpHeld {
+                frames: ordinary.jump_held.frames,
+                ..drawn_held
+            },
+            ..drawn
+        };
+        assert_eq!(drawn_as_ordinary, ordinary, "{name}");
     }
 }
 

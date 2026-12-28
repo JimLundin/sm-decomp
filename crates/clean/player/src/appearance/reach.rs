@@ -48,7 +48,8 @@ impl Appearance {
     ) -> Result<Figure, MissingClip> {
         if let StandingClip::Starts { start_slowdown } = clip {
             let hold = clip_of(content, standing)?.hold(Step::FIRST);
-            self.animation.progress = ClipProgress::on(Step::FIRST, hold, &[start_slowdown]);
+            let progress = ClipProgress::on(Step::FIRST, hold, &[start_slowdown]);
+            self.animation = self.animation.with_progress(progress);
         }
         Ok(standing)
     }
