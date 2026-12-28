@@ -208,8 +208,8 @@ impl RoomPlan {
     }
 
     #[must_use]
-    pub fn start_place(&self, place: StartPlace) -> Option<&StartPlacePlan> {
-        self.start_places.get(usize::from(place.0))
+    pub fn start_place(&self, StartPlace(place): StartPlace) -> Option<&StartPlacePlan> {
+        self.start_places.get(usize::from(place))
     }
 }
 
