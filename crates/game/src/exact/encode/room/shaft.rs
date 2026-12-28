@@ -138,7 +138,13 @@ enum BackgroundOperation {
 }
 
 fn install_effects(words: &mut [u16], effects: &[Cell]) {
-    for (word, &cell) in words.iter_mut().zip(effects) {
-        *word = cell_word(cell);
-    }
+    let cells: Vec<u16> = effects
+        .iter()
+        .take(words.len())
+        .map(|&cell| cell_word(cell))
+        .collect();
+    words
+        .get_mut(..cells.len())
+        .unwrap_or_default()
+        .copy_from_slice(&cells);
 }

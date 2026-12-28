@@ -7,11 +7,11 @@ pub fn palette(&Palette(colours): &Palette) -> [CgramWord; PALETTE_SLOTS] {
 }
 
 pub(crate) fn read_palette(words: &[CgramWord; PALETTE_SLOTS]) -> Option<Palette> {
-    let mut colours = [Colour::BLACK; PALETTE_SLOTS];
-    for (colour, &CgramWord(bits)) in colours.iter_mut().zip(words) {
-        *colour = Colour::new(bits)?;
-    }
-    Some(Palette(colours))
+    let colours: Vec<Colour> = words
+        .iter()
+        .map(|&CgramWord(bits)| Colour::new(bits))
+        .collect::<Option<Vec<Colour>>>()?;
+    Some(Palette(colours.try_into().ok()?))
 }
 
 #[must_use]
