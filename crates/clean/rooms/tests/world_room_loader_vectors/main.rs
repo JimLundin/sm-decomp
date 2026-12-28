@@ -1318,14 +1318,12 @@ struct DoorwayFixture {
 }
 
 fn plans() -> LoaderPlans {
-    let mut rooms = BTreeMap::from([(room_id("Hall"), hall())]);
-    rooms.extend(
-        bad_rooms()
-            .into_iter()
-            .chain(door_faults())
-            .chain(slope_faults())
-            .map(|row| (room_id(row.name), row.plan)),
-    );
+    let rooms = std::iter::once(named_room("Hall", hall()))
+        .chain(bad_rooms())
+        .chain(door_faults())
+        .chain(slope_faults())
+        .map(|row| (room_id(row.name), row.plan))
+        .collect();
     let named_starts = enum_map::enum_map! {
             NamedStart::LandingSite => Some(NamedPlace {
                 room: room_id("Hall"),
@@ -1600,36 +1598,46 @@ fn plan_of(content: &LoaderContent, destination: RoomVersion) -> &VersionPlan {
         .unwrap()
 }
 
-fn families_answer(population: &Population, music: Vec<MusicRequest>) -> Option<PopulationReply> {
-    let mut draws = 0;
-    let mut colours = Vec::new();
-    for entry in &population.entries {
-        let run = match FamilyName::of(entry.family) {
-            FamilyName::Wisp => return None,
-            FamilyName::Vent => {
-                draws = u16::saturating_add(draws, 1);
-                Some(ColourRun {
-                    over: owner("VentOwner"),
-                    colours: glow("VentGlow"),
-                })
-            }
-            FamilyName::Lamp => Some(ColourRun {
-                over: owner("LampOwner"),
-                colours: glow("LampGlow"),
-            }),
-            FamilyName::Flare => Some(ColourRun {
-                over: owner(STRAY_OWNER),
-                colours: glow("FlareGlow"),
-            }),
-            FamilyName::Drone | FamilyName::Hatch | FamilyName::Crawler => None,
-        };
-        colours.extend(run);
+fn family_run(family: FamilyName) -> Option<ColourRun> {
+    match family {
+        FamilyName::Vent => Some(ColourRun {
+            over: owner("VentOwner"),
+            colours: glow("VentGlow"),
+        }),
+        FamilyName::Lamp => Some(ColourRun {
+            over: owner("LampOwner"),
+            colours: glow("LampGlow"),
+        }),
+        FamilyName::Flare => Some(ColourRun {
+            over: owner(STRAY_OWNER),
+            colours: glow("FlareGlow"),
+        }),
+        FamilyName::Wisp | FamilyName::Drone | FamilyName::Hatch | FamilyName::Crawler => None,
     }
-    Some(PopulationReply {
-        colours,
-        draws,
-        music,
-    })
+}
+
+fn families_answer(population: &Population, music: Vec<MusicRequest>) -> Option<PopulationReply> {
+    let families = population
+        .entries
+        .iter()
+        .map(|entry| FamilyName::of(entry.family));
+    let colours = families.clone().filter_map(family_run).collect();
+    let draws = families
+        .clone()
+        .filter(|family| matches!(family, FamilyName::Vent))
+        .fold(0_u16, |draws, _| draws.saturating_add(1));
+    if families
+        .clone()
+        .any(|family| matches!(family, FamilyName::Wisp))
+    {
+        None
+    } else {
+        Some(PopulationReply {
+            colours,
+            draws,
+            music,
+        })
+    }
 }
 
 fn run_flashback(before: &Before, content: &LoaderContent) -> Outcome {
@@ -1744,10 +1752,9 @@ const ALL_PARTS: [LoadPart; 10] = [
 ];
 
 fn done(outcome: &Outcome) -> &[LoadPart] {
-    if destination(outcome).is_some() {
-        &ALL_PARTS
-    } else {
-        &[]
+    match destination(outcome) {
+        Some(_) => &ALL_PARTS,
+        None => &[],
     }
 }
 
@@ -1842,29 +1849,46 @@ enum PalettePhase<'a> {
     Showing(&'a Palettes),
 }
 
+impl PalettePhase<'_> {
+    const fn name(&self) -> &str {
+        match self {
+            PalettePhase::Heading(_) => "heading",
+            PalettePhase::Showing(_) => "showing",
+        }
+    }
+
+    const fn palette(&self) -> &Palette {
+        match self {
+            PalettePhase::Heading(palettes) => &palettes.target,
+            PalettePhase::Showing(palettes) => &palettes.current,
+        }
+    }
+}
+
 fn check_palette(
     phase: &PalettePhase<'_>,
     expected: &ColoursRecord,
     plan: Option<&VersionPlan>,
     found: &mut Found,
 ) {
-    let name = match phase {
-        PalettePhase::Heading(_) => "heading",
-        PalettePhase::Showing(_) => "showing",
-    };
-    let palette = match phase {
-        PalettePhase::Heading(palettes) => &palettes.target,
-        PalettePhase::Showing(palettes) => &palettes.current,
-    };
-    let owners = match expected {
-        ColoursRecord::Listed(owners) => owners,
+    match expected {
+        ColoursRecord::Listed(owners) => check_owner_rows(phase, owners, plan, found),
         ColoursRecord::Named(Prior::Old) => {
-            let Palette(held) = palette;
+            let Palette(held) = phase.palette();
             let Palette(old) = old_palette();
-            found.check(&format!("{name} every set"), &old, held);
-            return;
+            found.check(&format!("{} every set", phase.name()), &old, held);
         }
-    };
+    }
+}
+
+fn check_owner_rows(
+    phase: &PalettePhase<'_>,
+    owners: &BTreeMap<String, RowRecord>,
+    plan: Option<&VersionPlan>,
+    found: &mut Found,
+) {
+    let name = phase.name();
+    let palette = phase.palette();
     for (key, record) in owners {
         let layers = match record {
             RowRecord::One(layer_name) => core::slice::from_ref(layer_name),
@@ -2020,10 +2044,9 @@ fn check_layout(after: &After, outcome: &Outcome, found: &mut Found) {
         )
         .unwrap();
         found.check("camera", &expected, &play.camera);
-        let built = if destination(outcome).is_some() {
-            ExpectedCameraBuild::Built
-        } else {
-            ExpectedCameraBuild::Prior
+        let built = match destination(outcome) {
+            Some(_) => ExpectedCameraBuild::Built,
+            None => ExpectedCameraBuild::Prior,
         };
         found.check("camera built", &camera.built, &built);
     }
@@ -2056,10 +2079,9 @@ fn check_setup(after: &After, outcome: &Outcome, found: &mut Found) {
         found.check("door_placement", &expected, &door_placement(outcome));
     }
     if let Some(cap) = after.cap {
-        let placed = if outcome.seen.cap_behind_her.is_some() {
-            CapPlacement::Placed
-        } else {
-            CapPlacement::Absent
+        let placed = match outcome.seen.cap_behind_her {
+            Some(_) => CapPlacement::Placed,
+            None => CapPlacement::Absent,
         };
         found.check("cap", &cap, &placed);
     }
@@ -2077,10 +2099,9 @@ fn check_setup(after: &After, outcome: &Outcome, found: &mut Found) {
 
 fn check_given_actors(actors: &ActorsRecord, population: Option<&Population>, found: &mut Found) {
     if let Some(old) = actors.old {
-        let actual = if population.is_some() {
-            OldActors::Gone
-        } else {
-            OldActors::Kept
+        let actual = match population {
+            Some(_) => OldActors::Gone,
+            None => OldActors::Kept,
         };
         found.check("actors old", &old, &actual);
     }
@@ -2094,10 +2115,9 @@ fn check_given_actors(actors: &ActorsRecord, population: Option<&Population>, fo
         found.check("actors placed", &expected, &actual);
     }
     if let Some(given) = actors.given {
-        let actual = if population.is_some() {
-            PopulationDelivery::Given
-        } else {
-            PopulationDelivery::Pending
+        let actual = match population {
+            Some(_) => PopulationDelivery::Given,
+            None => PopulationDelivery::Pending,
         };
         found.check("actors given", &given, &actual);
     }
@@ -2206,19 +2226,21 @@ fn check_haze(after: &After, outcome: &Outcome, found: &mut Found) {
 }
 
 fn vector_content<'c>(vector: &Vector, content: &'c LoaderContent) -> Cow<'c, LoaderContent> {
-    if vector.before.family_reply_set.is_some() {
-        let mut plans = LoaderPlans::clone(content);
-        let steel = plans.tilesets.get_mut(&STEEL).unwrap();
-        steel.colours.0[FAMILY_TILE_ROW] = RowColours(fixture_colours(14_000));
-        let _ = plans
-            .species
-            .insert(species("Drone"), SeenColours(fixture_colours(15_000)));
-        return Cow::Owned(plans.prepare());
+    match (&vector.before.family_reply_set, &vector.before.haze_setup) {
+        (Some(_), _) => Cow::Owned(with_family_reply(content)),
+        (None, Some(setup)) => Cow::Owned(with_hazy(content, setup)),
+        (None, None) => Cow::Borrowed(content),
     }
-    let Some(setup) = &vector.before.haze_setup else {
-        return Cow::Borrowed(content);
-    };
-    Cow::Owned(with_hazy(content, setup))
+}
+
+fn with_family_reply(content: &LoaderContent) -> LoaderContent {
+    let mut plans = LoaderPlans::clone(content);
+    let steel = plans.tilesets.get_mut(&STEEL).unwrap();
+    steel.colours.0[FAMILY_TILE_ROW] = RowColours(fixture_colours(14_000));
+    let _ = plans
+        .species
+        .insert(species("Drone"), SeenColours(fixture_colours(15_000)));
+    plans.prepare()
 }
 
 #[derive(Deserialize)]
