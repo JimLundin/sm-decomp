@@ -679,7 +679,7 @@ kind = "explicit"
 rows = ["missing_layer"]
 dropped = [0]
 "#;
-    assert!(toml::from_str::<ExpectedOutcomes>(mixed).is_err());
+    assert_ne!(toml::from_str::<ExpectedOutcomes>(mixed).err(), None);
 }
 
 #[test]

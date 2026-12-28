@@ -1373,7 +1373,7 @@ fn authored_work_requires_actions_with_expectations() {
         r#"{ work = [{ frame = { screen = "loading", step = "Step2" }, after = {} }] }"#,
         r#"{ work = [{ frame = { screen = "loading", step = "Step4" }, after = { cleared = [] } }] }"#,
     ] {
-        assert!(decode_action(action).is_err(), "{action}");
+        assert_ne!(decode_action(action).err(), None, "{action}");
     }
 }
 
@@ -1385,7 +1385,10 @@ fn recorded_observations_require_a_row_and_frames() {
         "row = \"any-power-on\"\nframes = []\n",
         "frames = [0]\n",
     ] {
-        assert!(toml::from_str::<Vector>(&format!("{header}{observation}")).is_err());
+        assert_ne!(
+            toml::from_str::<Vector>(&format!("{header}{observation}")).err(),
+            None
+        );
     }
     let vector: Vector =
         toml::from_str(&format!("{header}row = \"any-power-on\"\nframes = [0]\n")).unwrap();

@@ -28,7 +28,7 @@ fn a_set_count_reads_back_and_a_frame_clears_it() {
 #[test]
 fn a_refused_draw_leaves_the_count() {
     let mut used = SlotsUsed(TableSize::REFERENCE.reach());
-    assert!(draw(Rules::REFERENCE, &mut used, Draw::Lone).is_err());
+    assert_eq!(draw(Rules::REFERENCE, &mut used, Draw::Lone).ok(), None);
     assert_eq!(used.0, TableSize::REFERENCE.reach());
 }
 

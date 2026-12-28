@@ -147,7 +147,7 @@ fn program_admission_cases_at_construction_and_load() {
                 assert_eq!(loaded.unwrap(), effect, "{id}");
             }
             Err(_) => {
-                assert!(loaded.is_err(), "{id}");
+                assert_eq!(loaded.ok(), None, "{id}");
             }
         }
     }

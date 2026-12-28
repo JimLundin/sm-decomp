@@ -264,7 +264,11 @@ fn unknown_keys_and_names_fail_in_every_table() {
         )),
     ];
     for text in &known {
-        assert!(read(text).is_ok(), "a known vector fails to read:\n{text}");
+        assert_eq!(
+            read(text).err(),
+            None,
+            "a known vector fails to read:\n{text}"
+        );
     }
     let unknown = [
         format!("{}extra = 1\n", known[0]),
@@ -307,7 +311,11 @@ fn unknown_keys_and_names_fail_in_every_table() {
         ruled(&format!("{{ {} }}", DIVISORS.replace("100,", "0,"))),
     ];
     for text in &unknown {
-        assert!(read(text).is_err(), "an unknown key or name reads:\n{text}");
+        assert_ne!(
+            read(text).err(),
+            None,
+            "an unknown key or name reads:\n{text}"
+        );
     }
 }
 

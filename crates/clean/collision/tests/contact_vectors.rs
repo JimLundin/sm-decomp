@@ -273,7 +273,10 @@ fn puff_edges_keep_their_contact_boundaries_across_zero() {
 
 #[test]
 fn vector_schema_rejects_unknown_keys_and_capabilities() {
-    assert!(toml::from_str::<Suite>("vector = []\nunknown = true").is_err());
+    assert_ne!(
+        toml::from_str::<Suite>("vector = []\nunknown = true").err(),
+        None
+    );
     assert_eq!(
         toml::from_str::<Shot>("kind = 'Missile'")
             .ok()

@@ -405,7 +405,7 @@ impl CursorRow {
             SpriteDrawRequest::unclipped(layer, &figure, Pair { x: 0, y: 0 }, Placing::Lone);
         let lone = contribution(rules, &order, start, &[request]);
         match self.lone_refusal.as_deref() {
-            None => assert!(lone.is_ok(), "{id}: {lone:?}"),
+            None => assert_eq!(lone.as_ref().err(), None, "{id}: {lone:?}"),
             Some("InvalidCursor") => assert_eq!(
                 lone.unwrap_err(),
                 SpriteContributionRefused::InvalidCursor(InvalidCursor),
