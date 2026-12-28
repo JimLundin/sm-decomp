@@ -287,6 +287,11 @@ impl TryFrom<RowFields> for Row {
     }
 }
 
+fn invalid_toml(text: &str, error: &toml::de::Error) -> LockError {
+    let offset = error.span().map(|span| span.start).unwrap_or_default();
+    lock_error(text, offset, ErrorKind::InvalidToml)
+}
+
 fn lock_error(text: &str, offset: usize, kind: ErrorKind) -> LockError {
     let prefix = text.as_bytes().get(..offset).unwrap_or_default();
     let line = prefix.split(|&byte| byte == b'\n').count();
@@ -340,10 +345,8 @@ impl Lock {
     }
 
     pub fn parse(text: &str) -> Result<Self, LockError> {
-        let document: Document = toml::from_str(text).map_err(|error| {
-            let offset = error.span().map(|span| span.start).unwrap_or_default();
-            lock_error(text, offset, ErrorKind::InvalidToml)
-        })?;
+        let document: Document =
+            toml::from_str(text).map_err(|error| invalid_toml(text, &error))?;
         let &format = document.format.get_ref();
         match format {
             FORMAT => Ok(Self {

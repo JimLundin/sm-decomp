@@ -7,6 +7,8 @@ use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
+fn unconfigured(_: &mut Command) {}
+
 pub(crate) struct Sandbox(PathBuf);
 
 impl Sandbox {
@@ -110,7 +112,7 @@ fn check_lua_capture(capture: Capture, streams: Option<Streams>) {
         .into_iter()
         .chain([step_request(capture, Pad(0x8000), None), "Q".into()])
         .collect();
-    let answer = sandbox.server("capture", &requests, |_| {});
+    let answer = sandbox.server("capture", &requests, unconfigured);
     let bytes = sandbox.record("first");
     assert_eq!(answer, format!("R {}\n", bytes.len()));
     let mut record = blank();
@@ -179,7 +181,7 @@ fn lua_boundary_reports_an_unfinished_nmi_when_no_pad_was_previewed() {
     let _ = sandbox.server(
         "running",
         &[step_request(Capture::Registers, Pad(0), None), "Q".into()],
-        |_| {},
+        unconfigured,
     );
     let mut record = blank();
     decode(&sandbox.record("first"), &mut record).unwrap();
@@ -251,7 +253,11 @@ fn lua_rejects_retired_and_unknown_requests_and_late_apu_registration() {
         ("W 0000 null", "bad write"),
     ] {
         let sandbox = Sandbox::new();
-        let answer = sandbox.server("refuse", &[request.into(), "S 0000 full".into()], |_| {});
+        let answer = sandbox.server(
+            "refuse",
+            &[request.into(), "S 0000 full".into()],
+            unconfigured,
+        );
         assert!(answer.contains(expected), "{answer}");
         assert!(!answer.starts_with("R "));
     }
@@ -262,7 +268,7 @@ fn lua_rejects_retired_and_unknown_requests_and_late_apu_registration() {
             step_request(Capture::Registers, Pad(0), None),
             stream_request(Streams::PpuAndApuLog).into(),
         ],
-        |_| {},
+        unconfigured,
     );
     assert!(answer.contains("APU log asked for after the first step"));
 }

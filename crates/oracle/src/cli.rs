@@ -34,6 +34,14 @@ fn read_file(path: &Path) -> Result<Vec<u8>, String> {
     std::fs::read(path).map_err(|error| format!("{}: {error}", path.display()))
 }
 
+fn seed_observer(
+    paths: &requests::SeedPaths,
+    report_style: requests::SeedReport,
+) -> Result<movie_report::SeedObserver, String> {
+    room_seeds(&paths.table, &paths.directory)
+        .map(|list| movie_report::SeedObserver::new(list, paths.directory.clone(), report_style))
+}
+
 fn room_seeds(path: &Path, directory: &Path) -> Result<Vec<RoomSeed>, String> {
     RoomSeeds::read_for(path, directory).map(|seeds| seeds.seed)
 }
@@ -67,6 +75,13 @@ struct Cutting {
 }
 
 impl Cutting {
+    fn open(cut: &requests::LadderCut, inputs: &Path) -> Result<Self, String> {
+        crate::ladder::Ladder::open(&cut.directory, inputs).map(|ladder| Self {
+            ladder,
+            every: cut.every,
+        })
+    }
+
     const fn is_rung_due(&self, step: MovieStep) -> bool {
         step.number.strict_add(1).is_multiple_of(self.every)
             && step.number.strict_add(1) < step.frames
@@ -79,6 +94,13 @@ struct NativeSeeds {
 }
 
 impl NativeSeeds {
+    fn read(paths: &requests::SeedPaths) -> Result<Self, String> {
+        Ok(Self {
+            seeds: room_seeds(&paths.table, &paths.directory)?,
+            directory: paths.directory.clone(),
+        })
+    }
+
     fn seeds_after(&self, step: MovieStep) -> impl Iterator<Item = &RoomSeed> {
         self.seeds
             .iter()
@@ -384,21 +406,12 @@ fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
     let mut observer = request
         .seeds
         .as_ref()
-        .map(|paths| {
-            room_seeds(&paths.table, &paths.directory).map(|list| {
-                movie_report::SeedObserver::new(list, paths.directory.clone(), request.seed_report)
-            })
-        })
+        .map(|paths| seed_observer(paths, request.seed_report))
         .transpose()?;
     let native_seeds = request
         .native
         .iter()
-        .map(|paths| {
-            Ok(NativeSeeds {
-                seeds: room_seeds(&paths.table, &paths.directory)?,
-                directory: paths.directory.clone(),
-            })
-        })
+        .map(NativeSeeds::read)
         .collect::<Result<Vec<NativeSeeds>, String>>()?;
     let MovieResume {
         start: initial,
@@ -412,12 +425,7 @@ fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
     let cutting = request
         .cutting
         .as_ref()
-        .map(|cut| {
-            crate::ladder::Ladder::open(&cut.directory, inputs).map(|ladder| Cutting {
-                ladder,
-                every: cut.every,
-            })
-        })
+        .map(|cut| Cutting::open(cut, inputs))
         .transpose()?;
     let mut saves = MovieSaves {
         native: native_seeds,
@@ -729,10 +737,7 @@ fn read_lag_log(
     std::fs::read(path)
         .map_err(|error| error.to_string())
         .and_then(|bytes| lag_log::parse(&bytes))
-        .and_then(|log| {
-            lag_log::check_coverage(log.len(), frames)?;
-            Ok(log)
-        })
+        .and_then(|log| lag_log::check_coverage(log.len(), frames).map(|()| log))
         .map_err(|error| format!("{}: {error}", path.display()))
 }
 

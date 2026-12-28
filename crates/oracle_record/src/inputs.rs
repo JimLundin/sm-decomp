@@ -12,14 +12,14 @@ pub fn parse(path: &Path, text: &str) -> Result<Vec<Pad>, String> {
     text.lines()
         .enumerate()
         .filter(|(_, line)| !line.trim().is_empty())
-        .map(|(number, line)| {
-            u16::from_str_radix(line.trim(), 16)
-                .map(Pad)
-                .map_err(|error| {
-                    format!("{}:{}: {error}", path.display(), number.saturating_add(1))
-                })
-        })
+        .map(|(number, line)| pad_line(path, number, line))
         .collect()
+}
+
+fn pad_line(path: &Path, number: usize, line: &str) -> Result<Pad, String> {
+    u16::from_str_radix(line.trim(), 16)
+        .map(Pad)
+        .map_err(|error| format!("{}:{}: {error}", path.display(), number.saturating_add(1)))
 }
 
 pub fn write(path: &Path, pads: &[Pad]) -> Result<(), String> {
