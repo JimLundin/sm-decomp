@@ -311,8 +311,9 @@ fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
                 after.kept_action, unchanged.kept_action,
                 "{id} step {at}: expected her kept action unchanged"
             );
-            assert!(
-                outputs.offers().count() <= 1,
+            assert_eq!(
+                outputs.offers().nth(1),
+                None,
                 "{id} step {at}: expected a passage's sound at most"
             );
             drawn = after.cannon;

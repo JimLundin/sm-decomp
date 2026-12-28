@@ -385,8 +385,9 @@ fn check_projected(vector: &AppendVector) {
                 i32::from(origin_y).strict_add(piece.position.y),
             ]
         });
-        assert!(
-            actual.eq(from_origin),
+        assert_eq!(
+            Vec::from_iter(actual),
+            Vec::from_iter(from_origin),
             "{id}: each map piece is at the art origin plus its offset"
         );
     };
