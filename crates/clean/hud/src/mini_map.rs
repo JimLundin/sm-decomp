@@ -180,10 +180,10 @@ impl HudState {
                 self.window_cell(content, inputs.map_collected, reading.at(plus(her, offset)));
             self.grid.set(place, cell.tile(content.look.pictures));
         }
-        if let WindowCell::Explored(look) =
-            self.window_cell(content, inputs.map_collected, reading.at(her))
-            && is_diagonal(look.picture, content.look.pictures.diagonal)
-        {
+        if matches!(
+            self.window_cell(content, inputs.map_collected, reading.at(her)),
+            WindowCell::Explored(look) if is_diagonal(look.picture, content.look.pictures.diagonal)
+        ) {
             self.explored.insert(plus(her, ABOVE));
         }
         self.her_blink(content.look.rules, frame);
@@ -202,8 +202,10 @@ impl HudState {
     }
 
     fn her_blink(&mut self, rules: &Rules, frame: FrameCount) {
-        if rules.her_blink.first_half(frame)
-            && let Some(drawn) = self.grid.get(HER_CELL)
+        if let Some(drawn) = self
+            .grid
+            .get(HER_CELL)
+            .filter(|_| rules.her_blink.first_half(frame))
         {
             self.grid.set(HER_CELL, drawn.in_colours(BLINK));
         }

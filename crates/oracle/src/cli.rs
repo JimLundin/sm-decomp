@@ -278,15 +278,13 @@ impl MovieTiming {
         {
             self.show_lag(&detail)?;
         }
-        if let Some(trace) = &request.trace
-            && trace.frames.contains(&frame)
-        {
+        if matches!(request.trace.as_ref(), Some(trace) if trace.frames.contains(&frame)) {
             show_trace(frame, sample)?;
         }
-        if let Some(watch) = &request.watch
-            && frame >= watch.from
-            && frame.is_multiple_of(watch.every)
-        {
+        if matches!(
+            request.watch.as_ref(),
+            Some(watch) if frame >= watch.from && frame.is_multiple_of(watch.every)
+        ) {
             let wram = &sample.wram;
             let state = word(wram, 0x0998)?;
             let room = word(wram, 0x079b)?;

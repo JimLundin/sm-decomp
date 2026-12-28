@@ -380,8 +380,9 @@ impl Trace {
             lines.push(hit);
         }
         self.read = reader.stream_position().map_err(io)?;
-        if self.start == TraceStart::DiscardUntilReturn
-            && let Some(first) = lines.iter().position(|hit| hit.pc == self.rti)
+        if let Some(first) = lines
+            .iter()
+            .position(|hit| self.start == TraceStart::DiscardUntilReturn && hit.pc == self.rti)
         {
             self.start = TraceStart::FirstCut;
             let _ = lines.drain(..=first);
@@ -941,9 +942,11 @@ impl Lsnes {
             self.disposal = SessionDirectory::Retain;
             report.record("child exit unconfirmed", ErrorKind::Other);
         }
-        if matches!(self.disposal, SessionDirectory::Remove)
-            && let Err(error) = remove_session_directory(&self.directory)
-        {
+        let removal = match self.disposal {
+            SessionDirectory::Remove => remove_session_directory(&self.directory),
+            SessionDirectory::Retain => Ok(()),
+        };
+        if let Err(error) = removal {
             report.record("remove session directory", error.kind());
         }
         report
