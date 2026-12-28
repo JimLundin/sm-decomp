@@ -33,10 +33,12 @@ impl<Contacts: IntoIterator, Draw> ShotWork<Contacts, Draw> {
         owner: &mut O,
     ) -> Result<ShotWorkReport<O::ContactReceipt, O::DrawOutput>, O::Refusal> {
         let events = owner.update()?;
-        let mut contacts = Vec::new();
-        for contact in self.contacts {
-            contacts.push(owner.contact(contact));
-        }
+        let contacts = self
+            .contacts
+            .into_iter()
+            .map(|contact| owner.contact(contact))
+            .collect();
+
         let drawing = match self.draw {
             Some(draw) => Some(owner.draw(draw)?),
             None => None,
