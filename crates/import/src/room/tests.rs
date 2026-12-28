@@ -174,7 +174,7 @@ fn states_include_the_default_at_the_last_representable_index() {
 #[test]
 fn unknown_areas_conditions_and_events_are_errors() {
     let mut image = synthetic();
-    image[room_bank(0x8001)] = 9;
+    crate::rom::write_test_bytes(&mut image, room_bank(0x8001), &[9]);
     assert_eq!(
         decode(Lorom::new(&image), SYNTHETIC),
         Err(Refused::new("header", Why::Unknown).in_record(&format!("room {SYNTHETIC:?}")))
@@ -186,7 +186,7 @@ fn unknown_areas_conditions_and_events_are_errors() {
         Err(Refused::new("state condition", Why::Unknown).in_record(&format!("room {SYNTHETIC:?}")))
     );
     let mut alternate_image = synthetic();
-    alternate_image[room_bank(0x800d)] = 0x16;
+    crate::rom::write_test_bytes(&mut alternate_image, room_bank(0x800d), &[0x16]);
     assert_eq!(
         decode(Lorom::new(&alternate_image), SYNTHETIC),
         Err(Refused::new("state condition", Why::Unknown).in_record(&format!("room {SYNTHETIC:?}")))

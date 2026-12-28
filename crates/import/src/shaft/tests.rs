@@ -3,7 +3,7 @@ use super::{
     PAD_BANK, PAD_FIGURES, PAD_LIST, PLATFORM, PlatformTile, ROTATION, Refused, RomAddress,
     RotationSample, Why, import, overlay_program, pad_program, vent,
 };
-use crate::rom::{Rom, write_test_words};
+use crate::rom::{Rom, write_test_bytes, write_test_words};
 use types::program::{Frames, Step};
 
 #[test]
@@ -12,11 +12,10 @@ fn station_assets_preserve_order_and_signed_coefficients() {
     let empty = Lorom::new(&image);
     let overlay_at = empty.file_offset(OVERLAY).unwrap();
     let platform_at = empty.file_offset(PLATFORM).unwrap();
-    let rotation_at = empty.file_offset(ROTATION).unwrap();
     image.truncate(overlay_at + OVERLAY_TILES * Depth::Four.tile_bytes());
-    image[rotation_at..rotation_at + 6].copy_from_slice(&[2, 1, 254, 255, 0, 1]);
-    image[platform_at..platform_at + 8].copy_from_slice(&[1, 2, 3, 4, 8, 7, 6, 5]);
-    image[overlay_at] = 0x42;
+    write_test_words(&mut image, ROTATION, &[258, 0xfffe, 256]);
+    write_test_bytes(&mut image, platform_at, &[1, 2, 3, 4, 8, 7, 6, 5]);
+    write_test_bytes(&mut image, overlay_at, &[0x42]);
     for super::OverlayFigure { offset, pieces, .. } in OVERLAY_FIGURES {
         write_test_words(
             &mut image,
