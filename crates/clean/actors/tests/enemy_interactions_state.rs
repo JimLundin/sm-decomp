@@ -173,17 +173,21 @@ struct Occupied {
     effect: ActiveEffect,
 }
 
+impl Occupied {
+    fn of(slot: usize, effect: Option<ActiveEffect>) -> Option<Self> {
+        Some(Self {
+            slot,
+            effect: effect?,
+        })
+    }
+}
+
 impl SavedSlots {
     fn of(pool: &EffectSlots) -> Self {
         let occupied = pool.places().iter().copied().enumerate();
         Self {
             occupied: occupied
-                .filter_map(|(slot, effect)| {
-                    Some(Occupied {
-                        slot,
-                        effect: effect?,
-                    })
-                })
+                .filter_map(|(slot, effect)| Occupied::of(slot, effect))
                 .collect(),
         }
     }

@@ -686,7 +686,7 @@ impl RecordedTurn<'_, TurnRow> {
 fn check_parts_anchor(run: &RidleyRun, expected: Pair<Px>) {
     let parts = run.parts.unwrap();
     assert_eq!(parts.wing.unwrap().anchor, expected, "wing anchor");
-    let base = run.ridley.flight_tail.unwrap().segments[0];
+    let [base, ..] = run.ridley.flight_tail.unwrap().segments;
     let root = Pair {
         x: expected.x + Wrapping(32) + Wrapping(base.offset.x.cast_unsigned()),
         y: expected.y + Wrapping(16) + Wrapping(base.offset.y.cast_unsigned()),
