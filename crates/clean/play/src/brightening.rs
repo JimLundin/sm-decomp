@@ -1,3 +1,5 @@
+use core::iter::Chain;
+use core::option;
 use rooms::doors::PassageWork;
 use session::modes::WorkStart;
 
@@ -11,7 +13,7 @@ pub enum BrighteningTurn {
 pub fn admitted_brightening_turns(
     work: WorkStart,
     fade: PassageWork,
-) -> impl Iterator<Item = BrighteningTurn> {
+) -> Chain<option::IntoIter<BrighteningTurn>, option::IntoIter<BrighteningTurn>> {
     let actors = if work.began() {
         Some(BrighteningTurn::Actors)
     } else {

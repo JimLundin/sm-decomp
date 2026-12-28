@@ -728,11 +728,16 @@ fn complete_inside(label: &str, case: &InsideCase, installed: &Installed, candid
     let completed = visit(&mut receivers, carried, report, label);
     case.expect.completed(label, &completed, &receivers);
     let target = xy(case.expect.target.unwrap());
-    assert!(
-        receivers.requests.contains(&tilemap::Request::Meets {
-            cell: target,
-            meeting: tilemap::Meeting::Inside(InsidePoint::Centre)
-        }),
+    let meets = tilemap::Request::Meets {
+        cell: target,
+        meeting: tilemap::Meeting::Inside(InsidePoint::Centre),
+    };
+    assert_ne!(
+        receivers
+            .requests
+            .iter()
+            .position(|request| request == &meets),
+        None,
         "{label}"
     );
 }
