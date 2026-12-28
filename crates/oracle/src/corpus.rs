@@ -136,9 +136,9 @@ pub fn run_row_with(
     }
     let started = Instant::now();
     let step = |counts, pads| -> Result<RowRun, RowError> {
-        let [pad, next]: &[Pad; 2] = pads;
-        oracle.preview(*next);
-        let record = oracle.step(*pad)?;
+        let &[pad, next]: &[Pad; 2] = pads;
+        oracle.preview(next);
+        let record = oracle.step(pad)?;
         let with_frame = RowRun::count_frame(counts);
         observe(record).map_err(RowError::Observation)?;
         Ok(with_frame.count_cut(record.cut))

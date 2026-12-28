@@ -496,7 +496,7 @@ impl WramWord {
             .and_then(|at| wram.get(at..))
             .and_then(<[u8]>::first_chunk::<2>)
         {
-            Some(pair) => u16::from_le_bytes(*pair),
+            Some(&pair) => u16::from_le_bytes(pair),
             None => 0,
         }
     }
