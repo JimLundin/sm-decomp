@@ -239,7 +239,7 @@ struct RuleHit {
     start: Option<RuleStart>,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RuleStart {
     script: String,
@@ -991,7 +991,7 @@ fn family_act(start: Option<&RuleStart>) -> Start {
 }
 
 fn marked_nothing_act(start: Option<&RuleStart>) -> HoldUntilRun {
-    assert!(start.is_none(), "a row of marked_nothing has no start");
+    assert_eq!(start, None, "a row of marked_nothing has no start");
     HoldUntilRun
 }
 
@@ -1157,24 +1157,37 @@ fn slope_mark(names: &Names, row: &CellRow) -> Option<Mark> {
     }))
 }
 
-fn mark(names: &Names, row: &CellRow) -> Mark {
-    let number = row.number.unwrap_or(0);
-    let meaning = meaning(names, row);
-    assert!(
-        row.flag.is_none() || row.door.is_some(),
+fn check_mark_fields(row: &CellRow, meaning: Option<&MarkMeaning>) {
+    assert_eq!(
+        row.flag.filter(|_| row.door.is_none()),
+        None,
         "a flag is a door's, at {:?}",
         row.at
     );
-    assert!(
-        (row.flip.is_none() && row.spare.is_none()) || row.shape.is_some(),
+    assert_eq!(
+        row.flip.filter(|_| row.shape.is_none()),
+        None,
         "a flip and a spare are a slope's, at {:?}",
         row.at
     );
-    assert!(
-        row.inside.is_none() || meaning.is_some(),
+    assert_eq!(
+        row.spare.filter(|_| row.shape.is_none()),
+        None,
+        "a flip and a spare are a slope's, at {:?}",
+        row.at
+    );
+    assert_eq!(
+        row.inside.as_deref().filter(|_| meaning.is_none()),
+        None,
         "inside is a reacting mark's, at {:?}",
         row.at
     );
+}
+
+fn mark(names: &Names, row: &CellRow) -> Mark {
+    let number = row.number.unwrap_or(0);
+    let meaning = meaning(names, row);
+    check_mark_fields(row, meaning.as_ref());
     match (meaning, row.reach, row.door, row.shape.as_deref()) {
         (Some(means), None, None, None) => Mark::Reacting(ReactingMark {
             number,
