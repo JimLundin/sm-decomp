@@ -504,12 +504,12 @@ fn check_malformed(vector: &AppendVector) {
     for case in vector.cases.as_ref().unwrap() {
         assert_eq!(case.art, Some(GivenArt::OversizedUpper));
         assert_eq!(case.refusal, Some(Refusal::Pieces));
-        let [count] = case.group_counts.as_deref().unwrap() else {
+        let &[count] = case.group_counts.as_deref().unwrap() else {
             panic!("{id}: expected one group");
         };
         let resolved_draws = resolved(
             &flat_drawing(),
-            picture(Some(plain_map(*count, ObjectSize::Small)), None, None),
+            picture(Some(plain_map(count, ObjectSize::Small)), None, None),
         );
         assert_eq!(
             resolved_draws[0].sprite_group(),

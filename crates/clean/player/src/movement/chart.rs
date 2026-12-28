@@ -183,10 +183,10 @@ impl Reading<'_> {
             .is_gt()
     }
 
-    fn is_test_met(&self, test: &Test) -> bool {
+    fn is_test_met(&self, &test: &Test) -> bool {
         let pose = self.pose;
         let moment = self.moment;
-        match *test {
+        match test {
             Test::Held(b) => seen(moment.pad, pose.facing).any(b),
             Test::Pressed(b) => seen(moment.pressed, pose.facing).any(b),
             Test::Not(t) => !self.is_test_met(t),

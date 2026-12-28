@@ -122,7 +122,7 @@ impl BodyDrawing {
             placing: Placing::Wrapping,
             pieces: pieces
                 .iter()
-                .map(|piece| place_map_piece(*piece, art_origin))
+                .map(|&piece| place_map_piece(piece, art_origin))
                 .collect(),
         };
         let chest = |chest: &ChestPiece| BodyDraw {

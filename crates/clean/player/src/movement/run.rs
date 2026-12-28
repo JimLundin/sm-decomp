@@ -256,10 +256,11 @@ impl Run {
         }
         self.speed = ZERO;
         if drift == Drift::Spin {
-            return self.spin_drift(SpeedGain::WithinLimit, facing, t.frame.pad);
+            self.spin_drift(SpeedGain::WithinLimit, facing, t.frame.pad)
+        } else {
+            self.carry = Carry::FollowsPad;
+            Stride::SpeedAndDash
         }
-        self.carry = Carry::FollowsPad;
-        Stride::SpeedAndDash
     }
 
     fn grow_dash(&mut self, cap: Fixed, r: &MovementRules) {

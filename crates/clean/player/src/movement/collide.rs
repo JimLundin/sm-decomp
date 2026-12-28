@@ -600,12 +600,13 @@ impl<W: World> MovementTurn<'_, W> {
     pub(crate) fn probe_vertical(&mut self, axis: Axis) -> Asked<Moved, W> {
         let long = self.rules.long_look;
         if axis.probe != Probe::Blocks || axis.dist < long {
-            return self.go(axis);
-        }
-        let first = self.go(Axis { dist: long, ..axis })?;
-        match first {
-            hit @ Moved { stop: Some(_), .. } => Ok(hit),
-            Moved { stop: None, .. } => self.go(axis),
+            self.go(axis)
+        } else {
+            let first = self.go(Axis { dist: long, ..axis })?;
+            match first {
+                hit @ Moved { stop: Some(_), .. } => Ok(hit),
+                Moved { stop: None, .. } => self.go(axis),
+            }
         }
     }
 

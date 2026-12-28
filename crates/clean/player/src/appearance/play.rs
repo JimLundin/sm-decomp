@@ -141,7 +141,7 @@ impl program::Owner<AppearanceProgram> for ClipTurn<'_, '_> {
         Frames::new(u16::from(hold.get())).unwrap_or(Frames::ONE)
     }
 
-    fn carry_out(&mut self, control: &Control) -> Flow {
+    fn carry_out(&mut self, &control: &Control) -> Flow {
         if self.pace.take().is_some() && self.playing.inputs.run_held == ButtonHold::Held {
             self.pace = self.restart_lap();
         }
@@ -151,7 +151,7 @@ impl program::Owner<AppearanceProgram> for ClipTurn<'_, '_> {
         if self.pace.is_some() {
             Flow::Goto(Step::FIRST.into())
         } else {
-            self.follow(*control)
+            self.follow(control)
         }
     }
 }

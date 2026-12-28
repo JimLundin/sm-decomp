@@ -333,8 +333,8 @@ fn assert_same_playback(base: &Clip, replacement: &Clip) {
     assert_eq!(base.marks, replacement.marks);
     let playback = |clip: &Clip| {
         Vec::from_iter(clip.program().steps().iter().map(|step| match step {
-            program::Step::Show { hold, .. } => {
-                player::appearance::AppearanceProgram::show(*hold, None)
+            &program::Step::Show { hold, .. } => {
+                player::appearance::AppearanceProgram::show(hold, None)
             }
             program::Step::Family(_)
             | program::Step::Goto(_)

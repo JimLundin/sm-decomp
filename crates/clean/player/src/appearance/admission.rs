@@ -27,7 +27,7 @@ impl Clip {
         let step = Step(position);
         match self.at(step) {
             Some(program::Step::Show { .. }) => pace_covers(pose, step, paces),
-            Some(program::Step::Family(control)) => self.admits_control(step, *control, pose),
+            Some(&program::Step::Family(control)) => self.admits_control(step, control, pose),
             Some(
                 program::Step::Goto(_)
                 | program::Step::Repeat { .. }

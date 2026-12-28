@@ -15,7 +15,7 @@ pub enum BoostSound<'turn> {
 impl BoostSound<'_> {
     pub(super) fn at_offer(&mut self, offer: EffectOffer) -> Result<SoundsWaiting, EffectRefusal> {
         match self {
-            Self::Observed(waiting) => Ok(*waiting),
+            &mut Self::Observed(waiting) => Ok(waiting),
             Self::Live(batch) => Ok(batch.offer(offer)?.waiting),
         }
     }
@@ -76,18 +76,19 @@ pub(crate) fn dash_began(
     inputs: &Inputs,
     rules: &AppearanceRules,
 ) -> Animation {
-    if !inputs.dash.began() {
-        return animation;
-    }
-    let laps_left = if inputs.items.switched_on().contains(Item::SpeedBooster) {
-        LapsLeft::WithBooster(rules.laps_per_stage[BoostStage::Stage0])
+    if inputs.dash.began() {
+        let laps_left = if inputs.items.switched_on().contains(Item::SpeedBooster) {
+            LapsLeft::WithBooster(rules.laps_per_stage[BoostStage::Stage0])
+        } else {
+            LapsLeft::WithoutBooster
+        };
+        Animation {
+            stage: BoostStage::Stage0,
+            laps_left,
+            ..animation
+        }
     } else {
-        LapsLeft::WithoutBooster
-    };
-    Animation {
-        stage: BoostStage::Stage0,
-        laps_left,
-        ..animation
+        animation
     }
 }
 

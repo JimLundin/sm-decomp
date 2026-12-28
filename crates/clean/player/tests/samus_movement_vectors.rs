@@ -1974,7 +1974,7 @@ fn run(vector: &Vector) -> Vec<String> {
 
 fn wrong_pose(name: &str, n: usize, actual: Pose, expected: Option<Pose>) -> Option<String> {
     expected
-        .filter(|e| *e != actual)
+        .filter(|&e| e != actual)
         .map(|_| format!("{name}: frame {n} ends in pose {actual:?}, expected {expected:?}"))
 }
 
@@ -2390,8 +2390,8 @@ fn outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
         Compared::new(
             "reached",
             after.reached.as_ref().map(|r| listed(r, touch_text)),
-            listed(&outcome.reached_touches().collect::<Vec<Touch>>(), |t| {
-                show_touch(*t)
+            listed(&outcome.reached_touches().collect::<Vec<Touch>>(), |&t| {
+                show_touch(t)
             }),
         ),
         Compared::new(
@@ -2400,7 +2400,7 @@ fn outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
                 .inside
                 .as_ref()
                 .map(|i| listed(i, |visit| cell_text(visit.cell))),
-            listed(&Vec::from_iter(outcome.inside_cells()), |c| show_cell(*c)),
+            listed(&Vec::from_iter(outcome.inside_cells()), |&c| show_cell(c)),
         ),
         Compared::new(
             "inside points",
