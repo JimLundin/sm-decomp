@@ -1,8 +1,20 @@
 use super::{
-    Behaviour, Lorom, Placement, RomAddress, Routine, SpeciesId, SpeciesKey, SpeciesMap,
-    SpeciesTable, population, species,
+    Behaviour, KnownSpecies, Lorom, MappedSpecies, Placement, RomAddress, Routine, SpeciesId,
+    SpeciesKey, SpeciesMap, SpeciesTable, population, species,
 };
 use crate::rom::{TestPatch, blank_image};
+
+const fn known(key: SpeciesKey, behaviour: Behaviour) -> KnownSpecies {
+    KnownSpecies { key, behaviour }
+}
+
+const fn mapped(key: SpeciesKey, id: u16, behaviour: Behaviour) -> MappedSpecies {
+    MappedSpecies {
+        key,
+        id: SpeciesId(id),
+        behaviour,
+    }
+}
 
 fn file(bank: u8, offset: u16) -> usize {
     (usize::from(bank & 0x7f) << 15) | usize::from(offset & 0x7fff)
@@ -125,12 +137,12 @@ fn the_species_map_gives_dense_ids_in_load_order() {
     let map = SpeciesMap::slice_zero();
     assert_eq!(
         map.get(SpeciesKey::ELEVATOR),
-        Some((SpeciesId(1), Behaviour::Elevator))
+        Some(mapped(SpeciesKey::ELEVATOR, 1, Behaviour::Elevator))
     );
     assert_eq!(map.get(SpeciesKey(0x1234)), None);
     let repeated = Vec::from([
-        (SpeciesKey::ELEVATOR, Behaviour::Elevator),
-        (SpeciesKey::ELEVATOR, Behaviour::Elevator),
+        known(SpeciesKey::ELEVATOR, Behaviour::Elevator),
+        known(SpeciesKey::ELEVATOR, Behaviour::Elevator),
     ]);
     assert_eq!(SpeciesMap::new(repeated), None);
 }
@@ -196,23 +208,26 @@ fn species_ordinals_are_key_identity_in_input_order() {
     let first = SpeciesKey(21);
     let second = SpeciesKey(37);
     let reversed = SpeciesMap::new(Vec::from([
-        (second, Behaviour::FaceBlock),
-        (first, Behaviour::FaceBlock),
+        known(second, Behaviour::FaceBlock),
+        known(first, Behaviour::FaceBlock),
     ]))
     .unwrap();
     assert_eq!(
         reversed.get(second),
-        Some((SpeciesId(0), Behaviour::FaceBlock))
+        Some(mapped(second, 0, Behaviour::FaceBlock))
     );
     assert_eq!(
         reversed.get(first),
-        Some((SpeciesId(1), Behaviour::FaceBlock))
+        Some(mapped(first, 1, Behaviour::FaceBlock))
     );
     assert_eq!(
         reversed.iter().last(),
-        Some((first, SpeciesId(1), Behaviour::FaceBlock))
+        Some(mapped(first, 1, Behaviour::FaceBlock))
     );
-    let duplicate = Vec::from([(first, Behaviour::FaceBlock), (first, Behaviour::Elevator)]);
+    let duplicate = Vec::from([
+        known(first, Behaviour::FaceBlock),
+        known(first, Behaviour::Elevator),
+    ]);
     assert_eq!(SpeciesMap::new(duplicate), None);
     assert_eq!(SpeciesMap::new(Vec::new()).unwrap().iter().next(), None);
 }
@@ -223,18 +238,18 @@ fn species_ordinal_capacity_excludes_maximum_id() {
     let last = capacity.saturating_sub(1);
     let rows = (0..capacity)
         .rev()
-        .map(|key| (SpeciesKey(key), Behaviour::Elevator));
+        .map(|key| known(SpeciesKey(key), Behaviour::Elevator));
     let largest = SpeciesMap::new(rows.clone().collect()).unwrap();
     assert_eq!(
         largest.get(SpeciesKey(last)),
-        Some((SpeciesId(0), Behaviour::Elevator))
+        Some(mapped(SpeciesKey(last), 0, Behaviour::Elevator))
     );
     assert_eq!(
         largest.get(SpeciesKey(0)),
-        Some((SpeciesId(last), Behaviour::Elevator))
+        Some(mapped(SpeciesKey(0), last, Behaviour::Elevator))
     );
     assert_eq!(largest.iter().count(), usize::from(capacity));
 
-    let oversized = rows.chain([(SpeciesKey(capacity), Behaviour::Elevator)]);
+    let oversized = rows.chain([known(SpeciesKey(capacity), Behaviour::Elevator)]);
     assert_eq!(SpeciesMap::new(oversized.collect()), None);
 }

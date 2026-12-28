@@ -27,21 +27,45 @@ pub enum Behaviour {
     FaceBlock,
 }
 
-pub const SLICE_ZERO_SPECIES: [(SpeciesKey, Behaviour); 3] = [
-    (SpeciesKey::MORPH_BALL_EYE, Behaviour::MorphBallEye),
-    (SpeciesKey::ELEVATOR, Behaviour::Elevator),
-    (SpeciesKey::BLUE_BRINSTAR_FACE_BLOCK, Behaviour::FaceBlock),
+/// A species the map knows, with the behaviour it is imported for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct KnownSpecies {
+    pub key: SpeciesKey,
+    pub behaviour: Behaviour,
+}
+
+/// A known species with the dense id its place in the map gives it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MappedSpecies {
+    pub key: SpeciesKey,
+    pub id: SpeciesId,
+    pub behaviour: Behaviour,
+}
+
+pub const SLICE_ZERO_SPECIES: [KnownSpecies; 3] = [
+    KnownSpecies {
+        key: SpeciesKey::MORPH_BALL_EYE,
+        behaviour: Behaviour::MorphBallEye,
+    },
+    KnownSpecies {
+        key: SpeciesKey::ELEVATOR,
+        behaviour: Behaviour::Elevator,
+    },
+    KnownSpecies {
+        key: SpeciesKey::BLUE_BRINSTAR_FACE_BLOCK,
+        behaviour: Behaviour::FaceBlock,
+    },
 ];
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SpeciesMap {
-    species: Vec<(SpeciesKey, Behaviour)>,
+    species: Vec<KnownSpecies>,
 }
 
 impl SpeciesMap {
     #[must_use]
-    pub fn new(species: Vec<(SpeciesKey, Behaviour)>) -> Option<Self> {
-        if crate::admits_ordinals(species.iter().map(|&(key, _)| key)) {
+    pub fn new(species: Vec<KnownSpecies>) -> Option<Self> {
+        if crate::admits_ordinals(species.iter().map(|known| known.key)) {
             Some(Self { species })
         } else {
             None
@@ -56,17 +80,25 @@ impl SpeciesMap {
     }
 
     #[must_use]
-    pub fn get(&self, key: SpeciesKey) -> Option<(SpeciesId, Behaviour)> {
-        self.iter()
-            .find(|&(known, _, _)| known == key)
-            .map(|(_, id, behaviour)| (id, behaviour))
+    pub fn get(&self, key: SpeciesKey) -> Option<MappedSpecies> {
+        self.iter().find(|mapped| mapped.key == key)
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = (SpeciesKey, SpeciesId, Behaviour)> + '_ {
+    pub fn iter(&self) -> impl Iterator<Item = MappedSpecies> + '_ {
         self.species
             .iter()
             .zip(0..u16::MAX)
-            .map(|(&(key, behaviour), id)| (key, SpeciesId(id), behaviour))
+            .map(|(known, id)| known.with_id(SpeciesId(id)))
+    }
+}
+
+impl KnownSpecies {
+    const fn with_id(self, id: SpeciesId) -> MappedSpecies {
+        MappedSpecies {
+            key: self.key,
+            id,
+            behaviour: self.behaviour,
+        }
     }
 }
 
@@ -251,7 +283,7 @@ impl SpeciesTable {
         let species = map
             .species
             .iter()
-            .map(|&(key, _)| species(rom, key))
+            .map(|known| species(rom, known.key))
             .collect::<Result<Vec<Species>, Refused>>()?;
         Ok(Self { map, species })
     }
