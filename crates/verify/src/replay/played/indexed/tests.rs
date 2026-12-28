@@ -9,7 +9,11 @@ fn a_played_window_belongs_to_its_provider() {
         .find(|case| case.id.as_str() == "ridley/alternate-flyby")
         .unwrap()
         .clone();
-    assert!(flyby.validate().is_ok());
+    assert_eq!(
+        flyby.validate().err(),
+        None,
+        "flyby.validate() must be accepted"
+    );
     flyby.expectations.played = Some(PlayedWindow::FightPicture {
         appends: [
             DoorAppend { cut: 10, cursor: 3 },

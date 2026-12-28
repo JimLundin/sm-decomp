@@ -401,7 +401,11 @@ fn invalid_station_checkpoints_are_refused() {
             rest: (0..ordinary).map(test_vent).collect(),
         })
         .unwrap();
-        assert!(canonical::from_bytes::<StationActors>(&oversized).is_err());
+        assert_eq!(
+            canonical::from_bytes::<StationActors>(&oversized).ok(),
+            None,
+            "canonical::from_bytes::<StationActors>(&oversized) must be refused"
+        );
     }
 
     let mut malformed = canonical::try_to_bytes(&SavedRoster {

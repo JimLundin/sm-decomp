@@ -15,7 +15,11 @@ fn admission_ignores_animation_owned_outputs_but_rejects_producer_changes() {
     for at in [0x0a94, 0x0a96, 0x0b3e, 0x0a2c, 0x0a32] {
         write_word(&mut current, at, 99);
     }
-    assert!(validate_step(&prior, &current).is_ok());
+    assert_eq!(
+        validate_step(&prior, &current).err(),
+        None,
+        "validate_step(&prior, &current) must be accepted"
+    );
     write_word(&mut current, 0x09a2, 8);
     assert!(matches!(
         validate_step(&prior, &current),

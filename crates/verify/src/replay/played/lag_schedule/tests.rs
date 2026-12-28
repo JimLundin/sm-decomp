@@ -93,7 +93,11 @@ vents_live = 0"#;
         let text = format!("{prefix}[lag.model_work]\n{work}\n{observation}\n");
         let schedule = Schedule::parse(&text).unwrap();
         let encoded = schedule.to_toml().unwrap();
-        assert!(encoded.contains(observation));
+        assert_ne!(
+            encoded.find(observation),
+            None,
+            "encoded must contain observation"
+        );
         assert_eq!(Schedule::parse(&encoded).err(), None);
         assert_eq!(
             Schedule::parse(&text.replace("format = 2", "format = 1")).err(),

@@ -37,7 +37,7 @@ fn named_controls_exclude_retired_shot_fields() {
         INPUT.replace("[[cut]]", "[[opportunity]]"),
         format!("{INPUT}active = true"),
     ] {
-        assert!(read(&changed).is_err());
+        assert_ne!(read(&changed).err(), None, "read(&changed) must be refused");
     }
 }
 
@@ -60,6 +60,14 @@ high_pair = 1
 "#;
     let read = |text: &str| toml::from_str::<Capture<ExpectedCut>>(text);
     let _ = read(cut).unwrap();
-    assert!(read(&format!("{cut}visible = true")).is_err());
-    assert!(read(&cut.replace("Trail", "Unknown")).is_err());
+    assert_ne!(
+        read(&format!("{cut}visible = true")).err(),
+        None,
+        "the visible cut must be refused"
+    );
+    assert_ne!(
+        read(&cut.replace("Trail", "Unknown")).err(),
+        None,
+        "read(&cut.replace(\"Trail\", \"Unknown\")) must be refused"
+    );
 }

@@ -38,7 +38,11 @@ fn complete_origin_restore_and_actual_tilemap_preserve_observations() {
                 .unwrap()
                 .copy_from_slice(&1_u16.to_le_bytes());
         }
-        assert!(decode_state(&invalid).is_err());
+        assert_eq!(
+            decode_state(&invalid).ok(),
+            None,
+            "decode_state(&invalid) must be refused"
+        );
     }
     let mut selected = wram;
     selected

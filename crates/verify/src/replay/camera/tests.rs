@@ -46,7 +46,11 @@ fn changing_borrowed_producer_rejects_but_camera_outputs_do_not_admit_inputs() {
     write_word(&mut current, 0x05b6, 1);
     write_word(&mut current, 0x0911, 37);
     write_word(&mut current, 0x0b14, 41);
-    assert!(validate_step(&prior, &current).is_ok());
+    assert_eq!(
+        validate_step(&prior, &current).err(),
+        None,
+        "validate_step(&prior, &current) must be accepted"
+    );
     write_word(&mut current, 0x0af6, 43);
     assert!(matches!(
         validate_step(&prior, &current),

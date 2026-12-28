@@ -127,10 +127,12 @@ fn current_indexes_require_each_consumed_native_declaration() {
                     | ("audio", super::NativePacket::Audio(_))
             )
         });
-        assert!(
+        assert_eq!(
             Index::try_from(doc)
                 .and_then(|index| index.validate().map_err(|_| "invalid index"))
-                .is_err()
+                .ok(),
+            None,
+            "Index::try_from(doc) .and_then(|index| index.validate().map_err(|_| \"invalid index\")) must be refused"
         );
     }
 }

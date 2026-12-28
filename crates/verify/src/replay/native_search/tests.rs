@@ -36,7 +36,11 @@ fn native_case(packet: &Path) -> crate::replay::index::Case {
 #[test]
 fn native_projection_comes_from_the_case_alone() {
     let mut case = native_case(Path::new("input"));
-    assert!(case.validate().is_ok());
+    assert_eq!(
+        case.validate().err(),
+        None,
+        "case.validate() must be accepted"
+    );
     let declared = case.expectations.projection.take().unwrap();
     assert!(projection(&case).is_none());
     case.expectations.projection = Some(declared);

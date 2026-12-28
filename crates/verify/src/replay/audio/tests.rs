@@ -25,7 +25,11 @@ fn capture_sources() -> Sources {
 fn native_audio_declaration_refuses_an_unknown_arm() {
     for row in ["native-expiry", ""] {
         let unknown = INDEX.replace("row = \"native-expire\"", &format!("row = \"{row}\""));
-        assert!(Index::parse(&unknown).is_err());
+        assert_ne!(
+            Index::parse(&unknown).err(),
+            None,
+            "Index::parse(&unknown) must be refused"
+        );
     }
 }
 
