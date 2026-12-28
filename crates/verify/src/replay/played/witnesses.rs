@@ -241,10 +241,11 @@ struct Catalogue {
 fn parse(text: &str) -> Result<Witnesses, Outcome> {
     let bad = || data_failure(None, "played witness catalogue");
     let index: Catalogue = toml::from_str(text).map_err(|_| bad())?;
-    if index.format != crate::replay::index::CURRENT_FORMAT {
-        return Err(bad());
+    if index.format == crate::replay::index::CURRENT_FORMAT {
+        Witnesses::resolve(index.played_witnesses).map_err(|_| bad())
+    } else {
+        Err(bad())
     }
-    Witnesses::resolve(index.played_witnesses).map_err(|_| bad())
 }
 
 pub(crate) fn read(root: &std::path::Path) -> Result<Witnesses, Outcome> {
