@@ -1,32 +1,61 @@
 use super::{Area, BlockKind, Inside, Mark, OtherMetAs, Reactions, Refused, Tables, is_past_table};
 
+#[derive(Clone, Copy)]
+struct TableCase {
+    kind: u8,
+    bts: u8,
+    expected: Result<Option<Mark>, Refused>,
+}
+
+const fn refused(kind: u8, bts: u8) -> TableCase {
+    TableCase {
+        kind,
+        bts,
+        expected: Err(Refused::PastTable { kind, bts }),
+    }
+}
+
+const fn admitted(kind: u8, bts: u8, mark: Option<Mark>) -> TableCase {
+    TableCase {
+        kind,
+        bts,
+        expected: Ok(mark),
+    }
+}
+
 #[test]
 fn a_cell_past_its_tables_is_refused_by_its_kind() {
-    fn refused(kind: u8, bts: u8) -> (u8, u8, Result<Option<Mark>, Refused>) {
-        (kind, bts, Err(Refused::PastTable { kind, bts }))
-    }
-
     let reactions = Reactions::default();
-    let no_family = Ok(Some(Mark::Other(OtherMetAs::NoFamily)));
+    let no_family = Some(Mark::Other(OtherMetAs::NoFamily));
     let cases = [
         refused(0x3, 0x50),
-        (0x3, 0x46, no_family),
+        admitted(0x3, 0x46, no_family),
         refused(0xb, 0x1a),
-        (0x3, 0x1a, no_family),
+        admitted(0x3, 0x1a, no_family),
         refused(0xc, 0x88),
-        (0x4, 0x88, Ok(Some(Mark::Inert))),
+        admitted(0x4, 0x88, Some(Mark::Inert)),
         refused(0xf, 0x10),
-        (0x8, 0x50, Ok(None)),
+        admitted(0x8, 0x50, None),
     ];
 
-    for (kind, bts, expected) in cases {
+    for TableCase {
+        kind,
+        bts,
+        expected,
+    } in cases
+    {
         assert_eq!(
             is_past_table(kind, bts),
             expected.is_err(),
             "table limit for kind {kind:x}, bts {bts:02x}",
         );
     }
-    for (kind, bts, expected) in cases {
+    for TableCase {
+        kind,
+        bts,
+        expected,
+    } in cases
+    {
         assert_eq!(
             reactions.mark(BlockKind::new(kind, bts), Area::Crateria),
             expected,

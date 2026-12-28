@@ -13,7 +13,8 @@ impl Scene {
     const INVALID_PICTURE: &str = "discovery picture";
 
     pub fn validate_pictures(&self) -> Result<(), &'static str> {
-        self.prepare_pictures().map(|_| ())
+        let _ = self.prepare_pictures()?;
+        Ok(())
     }
 
     pub fn prepare_pictures(&self) -> Result<BTreeMap<u16, Arc<SpriteFigure>>, &'static str> {
@@ -22,16 +23,12 @@ impl Scene {
             .into_iter()
             .flat_map(Program::steps)
             .filter_map(picture);
-        let sprites = [content.shell.closed, content.shell.spent]
+        [content.shell.closed, content.shell.spent]
             .into_iter()
             .chain(content.fragments.iter().map(|part| part.sprite))
             .chain(content.droplets.iter().map(|part| part.sprite))
-            .chain(shows);
-        let mut figures = BTreeMap::new();
-        for sprite in sprites {
-            self.prepare_sprite(sprite, &mut figures)?;
-        }
-        Ok(figures)
+            .chain(shows)
+            .try_fold(BTreeMap::new(), |map, item| self.prepare_sprite(item, map))
     }
 
     fn prepare_sprite(
@@ -40,8 +37,8 @@ impl Scene {
             drawing: DrawingRef(drawing),
             palette: PaletteRef(palette),
         }: SpriteRef,
-        figures: &mut BTreeMap<u16, Arc<SpriteFigure>>,
-    ) -> Result<(), &'static str> {
+        mut figures: BTreeMap<u16, Arc<SpriteFigure>>,
+    ) -> Result<BTreeMap<u16, Arc<SpriteFigure>>, &'static str> {
         let _ = u8::try_from(palette)
             .ok()
             .and_then(SpriteColourRow::new)
@@ -55,7 +52,7 @@ impl Scene {
                 .ok_or(Self::INVALID_PICTURE)?;
             let _ = slot.insert(Arc::new(figure));
         }
-        Ok(())
+        Ok(figures)
     }
 }
 
