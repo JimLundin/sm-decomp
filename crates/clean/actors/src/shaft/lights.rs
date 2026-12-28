@@ -44,7 +44,7 @@ impl Lights {
 }
 
 fn beacon(inputs: LightsInputs, rules: &Rules) -> Option<BeaconStep> {
-    if inputs.fade_steps_taken.under_way() {
+    if inputs.fade_steps_taken.is_under_way() {
         None
     } else {
         BeaconStep::new(inputs.finished_frames / rules.rhythm % BEACON_STEPS)

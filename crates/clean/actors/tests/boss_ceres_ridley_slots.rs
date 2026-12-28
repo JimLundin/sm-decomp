@@ -189,7 +189,7 @@ fn advance(actors: &mut StationActors, start: &FrameStart) -> PopulationFrame {
     let fixture = ShaftTurnContent::with_ridley(content);
     let inputs = fixture.inputs(actors, ridley.as_ref(), start.progress.stage);
     let frame = isolated_room_turn(actors, start, inputs, &rules).unwrap();
-    *actors = frame.actors.clone();
+    actors.clone_from(&frame.actors);
     frame
 }
 

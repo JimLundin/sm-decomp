@@ -842,7 +842,8 @@ impl StationActors {
             Some(stage) => stage,
             None => progress.stage,
         };
-        *self = placed;
+        let Self { slots } = placed;
+        self.slots = slots;
         StationProgress { stage, ..progress }
     }
 }
