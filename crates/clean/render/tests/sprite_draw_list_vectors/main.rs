@@ -327,7 +327,7 @@ impl WriteRow {
 
     fn decoded(&self) -> Option<SpriteDecodedPlace> {
         self.decoded.as_ref().map(|row| match row {
-            DecodedRow::Point(point) => SpriteDecodedPlace::Point(*point),
+            &DecodedRow::Point(point) => SpriteDecodedPlace::Point(point),
             DecodedRow::Word(word) => match word.as_str() {
                 "parked" => SpriteDecodedPlace::Parked,
                 "sunk" => SpriteDecodedPlace::Sunk {

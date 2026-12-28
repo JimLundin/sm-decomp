@@ -44,7 +44,7 @@ impl PlaneAngle {
     #[inline]
     pub const fn sine(self) -> i16 {
         match SINE.split_at_checked(types::bounded::byte_index(self.0)) {
-            Some((_, [coefficient, ..])) => *coefficient,
+            Some((_, &[coefficient, ..])) => coefficient,
             Some(_) | None => 0,
         }
     }
@@ -58,7 +58,7 @@ impl PlaneAngle {
             HALF_TURN.strict_sub(within_half)
         };
         let size = match QUARTER_SINE.split_at_checked(types::bounded::byte_index(step)) {
-            Some((_, [first, ..])) => *first,
+            Some((_, &[first, ..])) => first,
             Some((_, [])) | None => 0,
         };
         if self.0 < HALF_TURN {

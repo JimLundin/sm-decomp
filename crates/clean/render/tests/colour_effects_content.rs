@@ -17,7 +17,7 @@ fn show(hold: u16, colours: &[u16]) -> Step<Clip<Vec<Colour>>> {
     clip::show(
         colours
             .iter()
-            .map(|bits| Colour::new(*bits).unwrap())
+            .map(|&bits| Colour::new(bits).unwrap())
             .collect(),
         Frames::new(hold).unwrap(),
     )

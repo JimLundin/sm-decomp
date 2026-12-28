@@ -62,7 +62,7 @@ impl SpriteFrameOrder {
     }
 
     pub(super) fn place_of(&self, layer: SpriteLayer) -> Option<usize> {
-        self.0.iter().position(|listed| *listed == layer)
+        self.0.iter().position(|&listed| listed == layer)
     }
 }
 

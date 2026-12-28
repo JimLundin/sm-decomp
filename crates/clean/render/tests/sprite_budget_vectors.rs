@@ -197,8 +197,8 @@ fn run_step(rules: Rules, used: &mut SlotsUsed, step: &Step) -> Result<(), Strin
             let drawn = draw(rules, used, request).map_err(|_| format!("{request:?}: refused"))?;
             check_draw(request, drawn, runs, expected_unshown)
         }
-        Step::RefusedDraw { draw: name, pieces } => {
-            run_refused_draw(rules, used, name.request(*pieces)?)
+        &Step::RefusedDraw { draw: name, pieces } => {
+            run_refused_draw(rules, used, name.request(pieces)?)
         }
         Step::Finish { hidden } => run_finish(rules, used, hidden),
     }
