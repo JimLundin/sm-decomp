@@ -475,7 +475,9 @@ fn record_words(
             WarningPalette::English => {
                 assert_eq!(write.palette.number(), 5);
                 let [letter] = <&[_; 1]>::try_from(write.cells).expect("expected one letter");
-                let name = &glyph_names[usize::from(letter.glyph.picture.index())];
+                let name = glyph_names
+                    .get(usize::from(letter.glyph.picture.index()))
+                    .expect("the letter glyph is named");
                 assert_eq!(letter.glyph, Look::unflipped(letter.glyph.picture));
                 row.glyph = Some(GlyphRow(letter.cell.x, letter.cell.y, name.clone()));
             }

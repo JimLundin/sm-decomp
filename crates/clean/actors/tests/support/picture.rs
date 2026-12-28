@@ -370,7 +370,11 @@ pub(crate) fn drawn_piece(piece: &SpritePlacedPiece, names: &[&str]) -> (i16, i1
     (
         x.cast_signed(),
         i16::from(y),
-        names[usize::from(piece.look.picture.get())].to_owned(),
+        names
+            .get(usize::from(piece.look.picture.get()))
+            .copied()
+            .expect("the piece picture is named")
+            .to_owned(),
         piece.look.colour_row.get(),
     )
 }
