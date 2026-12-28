@@ -80,7 +80,9 @@ use actors::bosses::ridley::wait::{RidleyWait, WakeWait};
 use actors::bosses::ridley::waking::{
     BodyColours, EyeColours, FadeSets, ReadyWait, RidleyContent, RoarWait,
 };
-use actors::bosses::ridley::{CeresRidley, RidleyRun, RidleySolidity, RidleyVisibility};
+use actors::bosses::ridley::{
+    CeresRidley, RidleyPlacing, RidleyRun, RidleySolidity, RidleyVisibility,
+};
 use actors::door::figure::Figure;
 use actors::door::phase::{Phase, Quarter};
 use actors::door::{CeresDoor, DoorKind, DoorVariant, RidleyDraw, Solidity, Visibility};
@@ -1509,10 +1511,9 @@ fn ridley_placed(vector: &Vector) -> RidleyAfter {
             && vector.content.is_none()
     );
     assert_eq!(vector.random, None, "the placing reads no random number");
-    let Some(placing) =
-        CeresRidley::place(vector.ridley_outcome.unwrap_or(RidleyOutcome::Undefeated))
-    else {
-        return RidleyAfter {
+    match CeresRidley::place(vector.ridley_outcome.unwrap_or(RidleyOutcome::Undefeated)) {
+        Some(placing) => present_ridley_after(vector, &placing),
+        None => RidleyAfter {
             present: Some(RidleyPresence::Absent),
             boss: Some(BossMark::Unmarked),
             music_stops: Some(PlacementMusic::Unchanged),
@@ -1520,8 +1521,11 @@ fn ridley_placed(vector: &Vector) -> RidleyAfter {
             stage_calm: Some(PlacementStage::Unchanged),
             room_colours: Some(PlacementColours::Unchanged),
             ..RidleyAfter::default()
-        };
-    };
+        },
+    }
+}
+
+fn present_ridley_after(vector: &Vector, placing: &RidleyPlacing) -> RidleyAfter {
     RidleyAfter {
         present: Some(RidleyPresence::Present),
         boss: Some(if placing.boss == Boss::CeresRidley {
