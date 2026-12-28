@@ -10,45 +10,62 @@ use std::array::repeat;
 const COMMON: EnemyTileSource = EnemyTileSource::Common;
 const DOORS: EnemyTileSource = EnemyTileSource::Species(CERES_DOOR);
 
-fn sheets() -> EnemySheets {
-    let rows = |drawn, pixels| {
-        [0, 1, 2, 3, 4, 5, 6, 7].map(|row| if row == drawn { pixels } else { [0; 8] })
+#[derive(Clone, Copy)]
+enum DoorSheet {
+    Valid,
+    InvalidPixel,
+    Missing,
+}
+
+fn sheets(door: DoorSheet) -> EnemySheets {
+    let rows = [0, 1, 2, 3, 4, 5, 6, 7];
+    let common_pixels = [1, 2, 4, 8, 3, 12, 0, 0];
+    let common = Tile(rows.map(|row| if row == 0 { common_pixels } else { [0; 8] }));
+    let first_pixel = match door {
+        DoorSheet::Valid => Some(0),
+        DoorSheet::InvalidPixel => Some(16),
+        DoorSheet::Missing => None,
     };
-    let common = Tile(rows(0, [1, 2, 4, 8, 3, 12, 0, 0]));
-    let doors = Tile(rows(7, [4, 8, 12, 0, 4, 8, 12, 0]));
-    EnemySheets::from([
-        (COMMON, TileSheet(::std::vec::Vec::from([common]))),
-        (DOORS, TileSheet(::std::vec::Vec::from([doors]))),
-    ])
+    let doors = first_pixel.map(|pixel| {
+        Tile(rows.map(|row| match row {
+            0 => [pixel, 0, 0, 0, 0, 0, 0, 0],
+            7 => [4, 8, 12, 0, 4, 8, 12, 0],
+            _ => [0; 8],
+        }))
+    });
+    std::iter::once((COMMON, TileSheet(Vec::from([common]))))
+        .chain(doors.map(|tile| (DOORS, TileSheet(Vec::from([tile])))))
+        .collect()
+}
+
+const fn requests(common_tile: TileRef, door_tile: TileRef) -> [RequestedSheet; 2] {
+    [
+        RequestedSheet {
+            source: COMMON,
+            tile: common_tile,
+        },
+        RequestedSheet {
+            source: DOORS,
+            tile: door_tile,
+        },
+    ]
 }
 
 #[test]
 fn rejects_invalid_arrival_preparation_atomically() {
-    let patches = |first_sheet_tile| {
-        EnemyUploads::Waiting(::std::vec::Vec::from([
-            EnemyTilePatch {
-                first_sheet_tile: TileRef(0),
-                source: COMMON,
-            },
-            EnemyTilePatch {
-                first_sheet_tile,
-                source: DOORS,
-            },
-        ]))
-    };
-    let mut sheets = sheets();
-    let mut uploads = patches(TileRef(320));
+    let mut uploads = staged(requests(TileRef(0), TileRef(320)));
     let before = uploads.clone();
-    assert_eq!(uploads.prepare(&sheets), None);
+    assert_eq!(uploads.prepare(&sheets(DoorSheet::Valid)), None);
     assert_eq!(uploads, before);
 
-    let mut invalid_uploads = patches(TileRef(319));
+    let mut invalid_uploads = staged(requests(TileRef(0), TileRef(319)));
     let original = invalid_uploads.clone();
-    sheets.get_mut(&DOORS).unwrap().0[0].0[0][0] = 16;
-    assert_eq!(invalid_uploads.prepare(&sheets), None);
+    assert_eq!(
+        invalid_uploads.prepare(&sheets(DoorSheet::InvalidPixel)),
+        None
+    );
     assert_eq!(invalid_uploads, original);
-    let _ = sheets.remove(&DOORS);
-    assert_eq!(invalid_uploads.prepare(&sheets), None);
+    assert_eq!(invalid_uploads.prepare(&sheets(DoorSheet::Missing)), None);
     assert_eq!(invalid_uploads, original);
 }
 
@@ -66,47 +83,57 @@ fn rejects_an_invalid_restored_transfer_cursor_without_queueing() {
     assert_eq!(restored, uploads);
 }
 
+const UNTOUCHED: u16 = 0x9876;
+
+fn check_untouched(words: &[u16], stage: &str) {
+    let first_write = words.iter().copied().position(|word| word != UNTOUCHED);
+    assert_eq!(
+        first_write, None,
+        "{stage} first unexpected VRAM word index"
+    );
+}
+
 #[test]
 fn validates_every_door_tile_range_before_installing() {
-    let mut vram = vec![0x9876; 0x6020];
-    let mut sheets = sheets();
-    let mut tiles = [
-        DoorEnemyTiles {
-            first_sprite_tile: TileRef(1),
-            source: COMMON,
-        },
-        DoorEnemyTiles {
-            first_sprite_tile: TileRef(2),
-            source: DOORS,
-        },
-    ];
-    for display in [RoomDisplay::Encode, RoomDisplay::Discard] {
-        assert_eq!(install_tiles(&mut vram, &tiles, &sheets, display), None);
+    let mut vram = std::iter::repeat_n(UNTOUCHED, 0x6020).collect::<Vec<u16>>();
+    let valid = sheets(DoorSheet::Valid);
+    let outside = direct(requests(TileRef(1), TileRef(2)));
+    for (stage, display) in [
+        ("out-of-range encode", RoomDisplay::Encode),
+        ("out-of-range discard", RoomDisplay::Discard),
+    ] {
+        assert_eq!(
+            install_tiles(&mut vram, &outside, &valid, display),
+            None,
+            "{stage}"
+        );
+        check_untouched(&vram, stage);
     }
-    tiles[1].first_sprite_tile = TileRef(0);
-    sheets.get_mut(&DOORS).unwrap().0[0].0[0][0] = 16;
+    let inside = direct(requests(TileRef(1), TileRef(0)));
+    let invalid = sheets(DoorSheet::InvalidPixel);
+    let missing = sheets(DoorSheet::Missing);
+    for (stage, rejected) in [("invalid pixel", &invalid), ("missing sheet", &missing)] {
+        assert_eq!(
+            install_tiles(&mut vram, &inside, rejected, RoomDisplay::Encode),
+            None,
+            "{stage}"
+        );
+        check_untouched(&vram, stage);
+    }
+    let [first, _] = inside;
     assert_eq!(
-        install_tiles(&mut vram, &tiles, &sheets, RoomDisplay::Encode),
-        None
-    );
-    let _ = sheets.remove(&DOORS);
-    assert_eq!(
-        install_tiles(&mut vram, &tiles, &sheets, RoomDisplay::Encode),
-        None
-    );
-    assert!(vram.iter().all(|word| *word == 0x9876));
-    assert_eq!(
-        install_tiles(&mut vram, &tiles[..1], &sheets, RoomDisplay::Discard),
+        install_tiles(&mut vram, &[first], &missing, RoomDisplay::Discard),
         Some(())
     );
-    assert!(vram.iter().all(|word| *word == 0x9876));
+    check_untouched(&vram, "discard");
     assert_eq!(
-        install_tiles(&mut vram, &tiles[..1], &sheets, RoomDisplay::Encode),
+        install_tiles(&mut vram, &[first], &missing, RoomDisplay::Encode),
         Some(())
     );
-    assert!(vram[..0x6010].iter().all(|word| *word == 0x9876));
+    let (prefix, encoded) = vram.split_at_checked(0x6010).unwrap();
+    check_untouched(prefix, "encode prefix");
     assert_eq!(
-        vram[0x6010..],
+        encoded,
         [0x4888, 0, 0, 0, 0, 0, 0, 0, 0x1424, 0, 0, 0, 0, 0, 0, 0]
     );
 }
