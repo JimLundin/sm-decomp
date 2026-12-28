@@ -42,7 +42,6 @@ pub fn step(
     Ok(played.sounds)
 }
 
-/// The menu state and the sounds offered so far across one frame end's finished frames.
 struct Played {
     state: OptionsState,
     sounds: Vec<EffectOffer>,
