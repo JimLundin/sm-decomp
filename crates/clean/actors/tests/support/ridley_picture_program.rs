@@ -564,7 +564,7 @@ fn row_before(StepIndex(index): StepIndex) -> StepIndex {
 }
 
 fn replace_row(rows: &mut Program<PictureFamily>, at: StepIndex, row: Step<PictureFamily>) {
-    *rows.step_mut(at).expect("the edited row exists") = row;
+    assert_ne!(rows.replace_step(at, row), None, "the edited row exists");
 }
 
 impl Snapshot {

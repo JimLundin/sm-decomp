@@ -20,6 +20,7 @@ use types::program::{At, Cursor, Frames, Program, Step, StepIndex, Times};
 use types::{Hitbox, Pair, Px, Radius, Side};
 
 use crate::door_fixture::{FixtureRows, reference_rows};
+use crate::support::picture::{DrawnPiece, SignedPiece};
 use crate::{
     Admission, After, DoorRow, PhaseName, PhaseRow, RoomActor, Rules, RulesRow, Source, Stage,
     StationActor, StationActors, after, door_variant, phase, point, position, rules, wait,
@@ -275,11 +276,7 @@ impl DoorEdit {
         let mut fixture = reference_rows();
         self.apply(&mut fixture);
         if let Some(admitted) = self.admission() {
-            assert_eq!(
-                fixture.admit().is_some(),
-                admitted == Admission::Admitted,
-                "{self:?}"
-            );
+            assert_eq!(admission(fixture.admit().map(drop)), admitted, "{self:?}");
         }
     }
 
@@ -378,8 +375,12 @@ impl FixtureRows {
 }
 
 impl FixtureRows {
+    fn enter_at(&mut self, variant: DoorVariant, at: StepIndex) {
+        self.entries[variant] = at;
+    }
+
     fn replace(&mut self, at: StepIndex, row: Step<DoorFamily>) {
-        *self.rows.step_mut(at).unwrap() = row;
+        assert_ne!(self.rows.replace_step(at, row), None);
     }
 
     fn show_index(&self, variant: DoorVariant, phase: Phase) -> StepIndex {
@@ -517,10 +518,20 @@ struct PresentationInput {
     ridley_draw: RidleyDraw,
 }
 
+const fn admission(outcome: Option<()>) -> Admission {
+    match outcome {
+        Some(()) => Admission::Admitted,
+        None => Admission::Refused,
+    }
+}
+
 fn check_ridley_draw(shows: DoorShow, draw: RidleyDraw, admitted: Admission) {
-    let allowed = admitted == Admission::Admitted;
     let edited = DoorShow::new(shows.variant(), shows.presentation(), draw);
-    assert_eq!(edited.is_some(), allowed, "{shows:?} with {draw:?}");
+    assert_eq!(
+        admission(edited.map(drop)),
+        admitted,
+        "{shows:?} with {draw:?}"
+    );
 
     let presentation = shows.presentation();
     let authored = ShowInput {
@@ -535,8 +546,8 @@ fn check_ridley_draw(shows: DoorShow, draw: RidleyDraw, admitted: Admission) {
     };
     let text = toml::to_string(&authored).unwrap();
     assert_eq!(
-        toml::from_str::<DoorShow>(&text).is_ok(),
-        allowed,
+        admission(toml::from_str::<DoorShow>(&text).ok().map(drop)),
+        admitted,
         "{shows:?} with {draw:?} through deserialization"
     );
 }
@@ -548,8 +559,6 @@ fn check_content_edits(edits: &[DoorEdit]) {
     }
 }
 
-type SignedPiece = (i16, i8, String);
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BorrowedArt {
@@ -557,7 +566,7 @@ struct BorrowedArt {
     door: Vec<SignedPiece>,
     #[serde(rename = "Ajar2")]
     ajar: Vec<SignedPiece>,
-    expected_pieces: Vec<(i16, i16, String, u8)>,
+    expected_pieces: Vec<DrawnPiece>,
 }
 
 fn before_animation() -> HisPicture {
@@ -589,7 +598,7 @@ impl BorrowedArt {
             .door
             .iter()
             .chain(&self.ajar)
-            .map(|(_, _, name)| name.as_str())
+            .map(|piece| piece.name.as_str())
             .collect();
         let stand_in =
             |pieces: &[SignedPiece]| crate::support::picture::signed_figure(pieces, &names);
@@ -675,6 +684,11 @@ enum RowName {
 struct Played {
     actors: StationActors,
     states: Vec<CeresDoor>,
+}
+
+struct Receipt {
+    actors: StationActors,
+    turn: Run,
 }
 
 struct TurnContent {
@@ -792,11 +806,14 @@ impl DoorProgramVector {
 
     fn check_turn(
         &self,
-        Played { mut actors, states }: Played,
+        Played { actors, states }: Played,
         step: &Opportunity,
         content: &TurnContent,
     ) -> Played {
-        let turn = step.receipt(&mut actors, self.her.unwrap(), content);
+        let Receipt {
+            actors: played,
+            turn,
+        } = step.receipt(actors, self.her.unwrap(), content);
         let door = states.last().copied().unwrap();
         assert_eq!(
             turn.door.variant, door.variant,
@@ -812,7 +829,7 @@ impl DoorProgramVector {
         let actual = observe(&turn, contact_rules, &content.program);
         assert_eq!(actual, step.after, "{}: {:?}", self.id, turn.door.cursor);
         Played {
-            actors,
+            actors: played,
             states: states.into_iter().chain([turn.door]).collect(),
         }
     }
@@ -821,15 +838,19 @@ impl DoorProgramVector {
 impl Opportunity {
     fn receipt(
         &self,
-        actors: &mut StationActors,
+        actors: StationActors,
         default_her: [Px; 2],
         content: &TurnContent,
-    ) -> Run {
+    ) -> Receipt {
         if self.advance == Some(Participation::Skipped) {
-            Run {
-                door: actors.doors().next().copied().unwrap(),
-                sounds: Vec::new(),
-                shake: None,
+            let door = actors.doors().next().copied().unwrap();
+            Receipt {
+                turn: Run {
+                    door,
+                    sounds: Vec::new(),
+                    shake: None,
+                },
+                actors,
             }
         } else {
             let start = self.start(default_her);
@@ -837,8 +858,7 @@ impl Opportunity {
                 .take_turns_with(&start, (&content.rules, &content.program), |_, _, _| None)
                 .unwrap();
             let [turn]: [Run; 1] = frame.door_runs().try_into().unwrap();
-            *actors = next;
-            turn
+            Receipt { actors: next, turn }
         }
     }
 
@@ -1056,17 +1076,25 @@ const FIRST_SHOWS: [FirstDoorShow; 3] = [
     },
 ];
 
-#[test]
-fn placement_can_enter_its_first_show_directly() {
+fn exact_show(reference: &DoorProgram, variant: DoorVariant, phase: Phase) -> StepIndex {
+    ShowFor::Exact(variant)
+        .find(reference.rows(), phase)
+        .unwrap()
+        .at
+}
+
+fn entering_first_shows() -> FixtureRows {
     let reference = crate::door_fixture::reference();
     let mut fixture = reference_rows();
     for FirstDoorShow { variant, phase } in FIRST_SHOWS {
-        fixture.entries[variant] = ShowFor::Exact(variant)
-            .find(reference.rows(), phase)
-            .unwrap()
-            .at;
+        fixture.enter_at(variant, exact_show(&reference, variant, phase));
     }
-    let program = fixture.admit().unwrap();
+    fixture
+}
+
+#[test]
+fn placement_can_enter_its_first_show_directly() {
+    let program = entering_first_shows().admit().unwrap();
     let her = point([320, 144]);
     let inputs = Inputs {
         her,
@@ -1142,10 +1170,7 @@ fn a_direct_placement_requires_its_variant_and_first_phase() {
     } in INVALID_FIRST_SHOWS
     {
         let mut fixture = reference_rows();
-        fixture.entries[placed] = ShowFor::Exact(assigned)
-            .find(reference.rows(), phase)
-            .unwrap()
-            .at;
+        fixture.enter_at(placed, exact_show(&reference, assigned, phase));
         assert_eq!(
             fixture.admit(),
             None,
