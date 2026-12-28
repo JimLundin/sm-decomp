@@ -10,10 +10,10 @@ use super::{
     EffectWork, ExplosionSuppression, FirstPart, FrameCadence, FrameCut, FrameRow, GroupState,
     HistoryAction, HistoryRow, LivePart, MusicEvent, MusicTurns, NO_TURN, NonZeroU8,
     ONE_EFFECT_TURN, ONE_MUSIC_TURN, PartState, PitchMotion, Playback, ReleaseHistory,
-    ReleaseMemory, Request, ResidentRow, SERVICE_ONLY, SenderProgress, SenderState, SongFixture,
-    SongMix, SongState, SoundGroup, Sounds, StagedProtection, StagedRow, State, TimbreId,
-    TrackContent, TrackPosition, TrackState, Vectors, VoiceId, agree, content, ep, fresh_state, mp,
-    music_reply, nz, play, roundtrip, silent_song, song, vectors,
+    ReleaseMemory, Request, ResidentRow, SERVICE_ONLY, SenderCheckpoint, SenderProgress,
+    SenderState, SongFixture, SongMix, SongState, SoundGroup, Sounds, StagedProtection, StagedRow,
+    State, TimbreId, TrackContent, TrackPosition, TrackState, Vectors, VoiceId, agree, content, ep,
+    fresh_state, mp, music_reply, nz, play, roundtrip, silent_song, song, vectors,
 };
 pub(crate) use frames::frame_vector;
 pub(crate) use resident::resident_vector;
@@ -61,27 +61,50 @@ fn fixture_part_content(row: &EffectRow) -> EffectPartContent {
         },
     }
 }
-fn fixture_playback(row: &EffectRow, cue: CueId, history: &mut ReleaseHistory) -> Playback {
+struct FixturePlayback {
+    playback: Playback,
+    history: ReleaseHistory,
+}
+fn fixture_playback(row: &EffectRow, cue: CueId, history: ReleaseHistory) -> FixturePlayback {
     match row.prepared_remaining {
-        Some(remaining) => Playback::Active {
-            cue,
-            parts: Vec::from([
-                fixture_part(0, remaining, EffectVoiceId::V7),
-                fixture_part(0, remaining, EffectVoiceId::V6),
-            ]),
+        Some(remaining) => FixturePlayback {
+            playback: Playback::Active {
+                cue,
+                parts: Vec::from([
+                    fixture_part(0, remaining, EffectVoiceId::V7),
+                    fixture_part(0, remaining, EffectVoiceId::V6),
+                ]),
+            },
+            history,
         },
-        None => {
-            if row.first_part == FirstPart::Finished {
-                history[1] = ReleaseMemory::Active(nz(1));
-                Playback::Active {
-                    cue,
-                    parts: Vec::from([PartState::Finished, fixture_part(0, 1, EffectVoiceId::V6)]),
-                }
-            } else {
-                Playback::Prepared { cue }
-            }
+        None => unprepared_playback(row, cue, history),
+    }
+}
+fn unprepared_playback(row: &EffectRow, cue: CueId, history: ReleaseHistory) -> FixturePlayback {
+    if row.first_part == FirstPart::Finished {
+        FixturePlayback {
+            playback: Playback::Active {
+                cue,
+                parts: Vec::from([PartState::Finished, fixture_part(0, 1, EffectVoiceId::V6)]),
+            },
+            history: second_released(&history),
+        }
+    } else {
+        FixturePlayback {
+            playback: Playback::Prepared { cue },
+            history,
         }
     }
+}
+fn second_released(history: &[ReleaseMemory]) -> ReleaseHistory {
+    assert_ne!(history.get(1), None, "a second release memory");
+    history
+        .iter()
+        .copied()
+        .take(1)
+        .chain([ReleaseMemory::Active(nz(1))])
+        .chain(history.iter().copied().skip(2))
+        .collect()
 }
 fn effect_fixture(row: &EffectRow) -> EffectFixture {
     let group = row.group;
@@ -92,11 +115,11 @@ fn effect_fixture(row: &EffectRow) -> EffectFixture {
     } else {
         1
     };
-    let mut history = release_fixture(
+    let declared = release_fixture(
         &row.release,
         if group == SoundGroup::Contact { 2 } else { 1 },
     );
-    let playback = fixture_playback(row, cue, &mut history);
+    let FixturePlayback { playback, history } = fixture_playback(row, cue, declared);
     EffectFixture {
         group,
         cue,
@@ -133,12 +156,37 @@ fn release_fixture(declared: &[ReleaseMemory], count: usize) -> ReleaseHistory {
         .take(count)
         .collect()
 }
+fn with_line(sender: SenderCheckpoint, group: SoundGroup, line: Request) -> SenderCheckpoint {
+    let request_lines = sender
+        .request_lines
+        .map(|key, held| if key == group { line } else { held });
+    SenderCheckpoint {
+        request_lines,
+        ..sender
+    }
+}
+fn with_group(state: State, group: SoundGroup, audio: &GroupState, line: Request) -> State {
+    let groups = state
+        .groups
+        .map(|key, saved| if key == group { audio.clone() } else { saved });
+    State {
+        sender: with_line(state.sender, group, line),
+        groups,
+        ..state
+    }
+}
 fn effect_state(fixture: &EffectFixture, mix: &SongMix) -> State {
-    let mut state = fresh_state(silent_song(mix));
-    state.groups[fixture.group] = fixture.audio.clone();
-    state.sender.request_lines[fixture.group] = Request::Cue(fixture.cue);
-    state.reservations.clone_from(&fixture.occupied);
-    state
+    let line = Request::Cue(fixture.cue);
+    let state = with_group(
+        fresh_state(silent_song(mix)),
+        fixture.group,
+        &fixture.audio,
+        line,
+    );
+    State {
+        reservations: fixture.occupied.clone(),
+        ..state
+    }
 }
 fn active_parts(playback: &Playback) -> &[PartState] {
     match playback {
@@ -295,10 +343,8 @@ pub(crate) fn staged_vector(row: &StagedRow, mix: &SongMix) {
         CueId::Footstep
     };
     let content = staged_content();
-    let staged = row.staged;
-    let mut state = fresh_state(silent_song(mix));
-    state.groups[group] = staged_group(row, playing);
-    state.sender.request_lines[group] = staged;
+    let fresh = fresh_state(silent_song(mix));
+    let mut state = with_group(fresh, group, &staged_group(row, playing), row.staged);
     play(&mut state, &content, &[], ONE_EFFECT_TURN);
     let audio = &state.groups[group];
     let id = &row.id;

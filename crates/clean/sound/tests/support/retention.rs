@@ -1,9 +1,11 @@
+use super::records::HistoryStep;
 use super::{
-    BTreeMap, BTreeSet, CueId, EchoRow, EffectClip, EffectPartContent, EffectSpan, EffectVoiceId,
-    GroupState, HistoryAction, HistoryRow, MusicEvent, MusicTurns, ONE_EFFECT_TURN, ONE_MUSIC_TURN,
-    PartState, Playback, ReleaseHistory, ReleaseMemory, Request, SERVICE_ONLY, SongFixture,
-    SongState, SoundGroup, State, TrackContent, TrackPosition, TrackState, Vectors, VoiceId,
-    content, fresh_state, mp, nz, observed_voices, play, release_memory, song, vectors,
+    BTreeMap, BTreeSet, Content, CueId, EchoRow, EffectClip, EffectPartContent, EffectSpan,
+    EffectVoiceId, GroupState, HistoryAction, HistoryRow, MusicEvent, MusicTurns, ONE_EFFECT_TURN,
+    ONE_MUSIC_TURN, PartState, Playback, ReleaseHistory, ReleaseMemory, Request, SERVICE_ONLY,
+    SongFixture, SongState, SoundGroup, State, TrackContent, TrackPosition, TrackState, Vectors,
+    VoiceId, content, fresh_state, mp, nz, observed_voices, play, release_memory, song, vectors,
+    with_group, with_line,
 };
 const GROUP: SoundGroup = SoundGroup::Contact;
 fn clip(spans: Vec<EffectSpan>) -> EffectClip {
@@ -27,8 +29,7 @@ fn prepared_footstep(root: &Vectors, retained: ReleaseHistory) -> FootstepFixtur
         state: song,
         graphs: tracks,
     } = song(&root.progress.first().tracks, &root.fixture_mix);
-    let mut state = fresh_state(song);
-    state.groups[GROUP] = GroupState {
+    let prepared = GroupState {
         history: retained,
         handled: Request::Cue(CueId::Footstep),
         staged: Request::Cue(CueId::Footstep),
@@ -37,12 +38,34 @@ fn prepared_footstep(root: &Vectors, retained: ReleaseHistory) -> FootstepFixtur
             cue: CueId::Footstep,
         },
     };
-    state.sender.request_lines[GROUP] = Request::Cue(CueId::Footstep);
+    let state = with_group(
+        fresh_state(song),
+        GROUP,
+        &prepared,
+        Request::Cue(CueId::Footstep),
+    );
     FootstepFixture { state, tracks }
 }
-fn stage(state: &mut State, cue: CueId) {
-    state.sender.request_lines[GROUP] = Request::Cue(cue);
-    state.groups[GROUP].staged = Request::Cue(cue);
+fn staged(state: State, cue: CueId) -> State {
+    let line = Request::Cue(cue);
+    let groups = state
+        .groups
+        .map(|group, saved| staged_slot(group, saved, line));
+    State {
+        sender: with_line(state.sender, GROUP, line),
+        groups,
+        ..state
+    }
+}
+fn staged_slot(group: SoundGroup, saved: GroupState, line: Request) -> GroupState {
+    if group == GROUP {
+        GroupState {
+            staged: line,
+            ..saved
+        }
+    } else {
+        saved
+    }
 }
 #[derive(Default)]
 struct HistoryPreparation {
@@ -71,9 +94,11 @@ impl HistoryPreparation {
 }
 
 pub(crate) fn history_vector(row: &HistoryRow, root: &Vectors) {
-    let FootstepFixture { mut state, tracks } =
-        prepared_footstep(root, row.initial_history.clone());
-    let content = content(
+    let FootstepFixture {
+        state: prepared,
+        tracks,
+    } = prepared_footstep(root, row.initial_history.clone());
+    let clips = content(
         BTreeMap::from([
             (
                 CueId::Footstep,
@@ -87,23 +112,42 @@ pub(crate) fn history_vector(row: &HistoryRow, root: &Vectors) {
         ]),
         tracks,
     );
-    for (i, step) in row.steps.iter().enumerate() {
-        let preparation = HistoryPreparation::for_step(step.action, i, row.door_external_voice);
-        if let Some(cue) = preparation.stage_before_play {
-            stage(&mut state, cue);
-        }
-        play(&mut state, &content, &[], ONE_EFFECT_TURN);
+    let run = HistoryRun {
+        id: row.id.clone(),
+        door_external_voice: row.door_external_voice,
+        clips,
+    };
+    let _ = row
+        .steps
+        .iter()
+        .enumerate()
+        .fold(prepared, |state, (i, step)| run.played(state, i, step));
+}
+struct HistoryRun {
+    id: String,
+    door_external_voice: EffectVoiceId,
+    clips: Content,
+}
+impl HistoryRun {
+    fn played(&self, start: State, i: usize, step: &HistoryStep) -> State {
+        let preparation = HistoryPreparation::for_step(step.action, i, self.door_external_voice);
+        let mut state = match preparation.stage_before_play {
+            Some(cue) => staged(start, cue),
+            None => start,
+        };
+        play(&mut state, &self.clips, &[], ONE_EFFECT_TURN);
         if let Some(voice) = preparation.reserve_after_play {
             let _ = state.reservations.insert(voice);
         }
         let audio = &state.groups[GROUP];
-        let label = format!("{} step {i}", row.id);
+        let label = format!("{} step {i}", self.id);
         assert_eq!(audio.history, step.expect.history, "{label}");
         assert_eq!(
             audio.playback.owned_voices().len(),
             step.expect.owned,
             "{label}"
         );
+        state
     }
 }
 pub(crate) fn echo_vector(row: &EchoRow, root: &Vectors) {
