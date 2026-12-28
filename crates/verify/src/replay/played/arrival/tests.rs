@@ -35,21 +35,28 @@ fn the_brightness_observation_keeps_the_text_the_baseline_digests_hold() {
     );
 }
 
-fn arrival_timing() -> super::Preparation {
+fn timing_at(cuts: [u64; 8]) -> super::Preparation {
     use super::Readiness;
     super::Preparation {
         row: "arrival".to_owned(),
-        work: vec![
-            (1, Readiness::StandardBackground),
-            (2, Readiness::StandardObjectsFinished),
-            (3, Readiness::BeamGraphics),
-            (4, Readiness::RoomEffects),
-            (5, Readiness::FinalMusicWait),
-            (7, Readiness::EnemyGraphics),
-            (8, Readiness::EnemyActors),
-            (9, Readiness::Ready),
-        ],
+        work: cuts
+            .into_iter()
+            .zip([
+                Readiness::StandardBackground,
+                Readiness::StandardObjectsFinished,
+                Readiness::BeamGraphics,
+                Readiness::RoomEffects,
+                Readiness::FinalMusicWait,
+                Readiness::EnemyGraphics,
+                Readiness::EnemyActors,
+                Readiness::Ready,
+            ])
+            .collect(),
     }
+}
+
+fn arrival_timing() -> super::Preparation {
+    timing_at([1, 2, 3, 4, 5, 7, 8, 9])
 }
 
 #[test]
@@ -75,18 +82,35 @@ fn preparation_reads_the_work_at_its_row_cuts() {
 
 #[test]
 fn preparation_requires_each_kind_of_work_on_ordered_distinct_cuts() {
-    let mut timing = arrival_timing();
-    assert!(timing.is_valid());
-    for index in 0..timing.work.len() {
-        let saved = timing.work.remove(index);
-        assert!(!timing.is_valid());
-        timing.work.insert(index, saved);
+    use super::{PreparationFault, Readiness};
+    let timing = arrival_timing();
+    assert_eq!(timing.fault(), None);
+    for (index, &(_, removed)) in timing.work.iter().enumerate() {
+        let without = super::Preparation {
+            row: timing.row.clone(),
+            work: timing
+                .work
+                .iter()
+                .take(index)
+                .chain(timing.work.iter().skip(index + 1))
+                .copied()
+                .collect(),
+        };
+        let expected = if removed == Readiness::Ready {
+            PreparationFault::Unfinished
+        } else {
+            PreparationFault::Missing(removed)
+        };
+        assert_eq!(without.fault(), Some(expected));
     }
-    timing.work.swap(1, 2);
-    assert!(!timing.is_valid());
-    timing.work.swap(1, 2);
-    timing.work[1].0 = timing.work[0].0;
-    assert!(!timing.is_valid());
+    assert_eq!(
+        timing_at([1, 3, 2, 4, 5, 7, 8, 9]).fault(),
+        Some(PreparationFault::Unordered)
+    );
+    assert_eq!(
+        timing_at([1, 1, 3, 4, 5, 7, 8, 9]).fault(),
+        Some(PreparationFault::Unordered)
+    );
 }
 
 const ENEMY_SOURCE: usize = 0x0e7c;

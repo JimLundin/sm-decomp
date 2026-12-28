@@ -100,9 +100,49 @@ pub(super) struct Preparation {
     work: Vec<(u64, Readiness)>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PreparationFault {
+    NoWork,
+    NoRow,
+    Unfinished,
+    Missing(Readiness),
+    StartsAtZero,
+    Unordered,
+    Early(Readiness),
+}
+
 impl Preparation {
     pub(super) fn is_valid(&self) -> bool {
-        const REQUIRED: [Readiness; 7] = [
+        self.fault().is_none()
+    }
+
+    fn fault(&self) -> Option<PreparationFault> {
+        match self.work.last() {
+            None => Some(PreparationFault::NoWork),
+            Some(&(_, last)) => self
+                .row_fault()
+                .or_else(|| unfinished(last))
+                .or_else(|| self.missing_work())
+                .or_else(|| self.cut_fault())
+                .or_else(|| self.early_work()),
+        }
+    }
+
+    const fn row_fault(&self) -> Option<PreparationFault> {
+        if self.row.is_empty() {
+            Some(PreparationFault::NoRow)
+        } else {
+            None
+        }
+    }
+
+    fn missing_work(&self) -> Option<PreparationFault> {
+        let earlier = self
+            .work
+            .split_last()
+            .map(|(_, rest)| rest)
+            .unwrap_or_default();
+        [
             Readiness::StandardBackground,
             Readiness::StandardObjectsFinished,
             Readiness::BeamGraphics,
@@ -110,24 +150,46 @@ impl Preparation {
             Readiness::FinalMusicWait,
             Readiness::EnemyGraphics,
             Readiness::EnemyActors,
-        ];
-        let Some(((_, last), rest)) = self.work.split_last() else {
-            return false;
-        };
-        !self.row.is_empty()
-            && matches!(last, Readiness::Ready)
-            && REQUIRED
-                .iter()
-                .all(|needed| rest.iter().any(|(_, event)| event == needed))
-            && matches!(self.work.first(), Some((cut, _)) if *cut > 0)
-            && self
-                .work
-                .is_sorted_by(|(cut, _), (next_cut, _)| cut < next_cut)
-            && rest
-                .iter()
-                .all(|(_, work)| !matches!(work, Readiness::Ready | Readiness::NotYet))
+        ]
+        .into_iter()
+        .find(|needed| earlier.iter().all(|(_, event)| event != needed))
+        .map(PreparationFault::Missing)
     }
 
+    fn cut_fault(&self) -> Option<PreparationFault> {
+        match self.work.first() {
+            Some(&(0, _)) | None => Some(PreparationFault::StartsAtZero),
+            Some(_) => self.order_fault(),
+        }
+    }
+
+    fn order_fault(&self) -> Option<PreparationFault> {
+        if self.work.is_sorted_by(|(cut, _), (next, _)| cut < next) {
+            None
+        } else {
+            Some(PreparationFault::Unordered)
+        }
+    }
+
+    fn early_work(&self) -> Option<PreparationFault> {
+        self.work
+            .iter()
+            .take(self.work.len().saturating_sub(1))
+            .map(|&(_, work)| work)
+            .find(|work| matches!(work, Readiness::Ready | Readiness::NotYet))
+            .map(PreparationFault::Early)
+    }
+}
+
+const fn unfinished(last: Readiness) -> Option<PreparationFault> {
+    if matches!(last, Readiness::Ready) {
+        None
+    } else {
+        Some(PreparationFault::Unfinished)
+    }
+}
+
+impl Preparation {
     pub(super) fn at(&self, place: RowLocation<&str>, cut: u64) -> Result<Readiness, Outcome> {
         let row = place.row;
         if row == self.row {
