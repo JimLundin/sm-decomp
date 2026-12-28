@@ -503,8 +503,8 @@ fn run_control(program: Program, state: TimelineState, work: &WorkEnd) -> Timeli
         },
         TimelineContinuation::NextOpportunity,
     );
-    let rows: &[TimelineRow<()>] = match program {
-        Program::PressControl => &[
+    let rows = match program {
+        Program::PressControl => Vec::from([
             TimelineRow::Wait {
                 condition: TimelineWait::Press {
                     buttons: set_of([ControllerButton::A]),
@@ -513,28 +513,28 @@ fn run_control(program: Program, state: TimelineState, work: &WorkEnd) -> Timeli
                 then: TimelineContinuation::Here,
             },
             brighten,
-        ],
-        Program::TrackControl => &[
+        ]),
+        Program::TrackControl => Vec::from([
             TimelineRow::Music(Track::OpeningTheme.request(), TimelineContinuation::Here),
             TimelineRow::Wait {
                 condition: TimelineWait::Music(MusicWaiting::Ready),
                 then: TimelineContinuation::Here,
             },
             brighten,
-        ],
-        Program::PhaseControl => &[
+        ]),
+        Program::PhaseControl => Vec::from([
             TimelineRow::Phase {
                 when: TimelineWork::EveryCut,
                 phase: (),
                 then: TimelineContinuation::NextOpportunity,
             },
             brighten,
-        ],
+        ]),
         Program::Boot | Program::Title => panic!("expected a control program"),
     };
     let reply = work.reply();
     timeline::advance(
-        rows,
+        &rows,
         state,
         opportunity(reply.as_ref(), work.cut(), work.buttons()),
         |(), display| {

@@ -326,13 +326,13 @@ fn busy() -> Lift {
 #[test]
 fn every_form_of_a_state_encodes_by_the_rules_and_decodes_back() {
     let encoding = try_to_bytes(&busy()).unwrap();
-    let fields: &[&[u8]] = &[
-        &[3],
-        &[2, 1, 0x34, 0x12],
-        &[2, 0, 0, 0, 7, 0, 0xef, 0xbe],
-        &[1, 1, 9, 1],
-        &[1, 0, 1],
-        &[0xfe, 4, 3, 2, 1],
+    let fields = [
+        Vec::from([3_u8]),
+        Vec::from([2, 1, 0x34, 0x12]),
+        Vec::from([2, 0, 0, 0, 7, 0, 0xef, 0xbe]),
+        Vec::from([1, 1, 9, 1]),
+        Vec::from([1, 0, 1]),
+        Vec::from([0xfe, 4, 3, 2, 1]),
     ];
     let expected = fields.concat();
     assert_eq!(encoding.as_slice(), expected);

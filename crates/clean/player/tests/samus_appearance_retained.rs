@@ -627,10 +627,10 @@ fn contact_suppressor_combinations_keep_graphics() {
             contact.progress, before.animation.progress,
             "expected the contact's progress as she starts the frame"
         );
-        let expected: &[CueId] = if activities.is_empty() {
-            &[CueId::Footstep]
+        let expected = if activities.is_empty() {
+            Vec::from([CueId::Footstep])
         } else {
-            &[]
+            Vec::new()
         };
         assert_eq!(
             asked(&outputs),
