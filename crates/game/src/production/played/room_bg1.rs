@@ -227,13 +227,20 @@ fn line_looks(
         LineAxis::Row => 1,
     };
     (0..usize::from(line.blocks()))
-        .map(|offset| {
-            let index = first.strict_add(offset.strict_mul(stride));
-            let tile = data::level::cell::tile(cells.cells().get(index)?.look);
-            let look = tilesets.block(tileset, tile.number.0)?;
-            Some(oriented(tile, look))
-        })
+        .map(|offset| first.strict_add(offset.strict_mul(stride)))
+        .map(|index| block_look(room, tilesets, tileset, index))
         .collect()
+}
+
+fn block_look(
+    room: &Room,
+    tilesets: &Tilesets,
+    tileset: rooms::loader::TilesetId,
+    index: usize,
+) -> Option<BlockLook> {
+    let tile = data::level::cell::tile(room.blocks.cells.cells().get(index)?.look);
+    let look = tilesets.block(tileset, tile.number.0)?;
+    Some(oriented(tile, look))
 }
 
 fn oriented(tile: Tile, look: BlockLook) -> BlockLook {

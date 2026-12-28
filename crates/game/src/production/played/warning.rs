@@ -4,7 +4,7 @@ use actors::passage_fade::FadeSteps;
 use actors::population::inputs::GameFrames;
 use actors::warning::picture::{
     PositionedGlyph, WarningArtUpdate, WarningColourPair, WarningContent, WarningForeground,
-    WarningSheet,
+    WarningPalette, WarningSheet,
 };
 use actors::warning::schedule::warning_schedule;
 use actors::warning::state::WarningState;
@@ -84,7 +84,24 @@ pub struct Output {
     pub music: Option<sound::MusicRequest>,
     pub stroke: Option<sound::EffectOffer>,
     pub activation: Option<EscapeActivation>,
-    pub glow: Vec<(usize, Colour)>,
+    pub glow: Vec<Glow>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Glow {
+    pub position: usize,
+    pub colour: Colour,
+}
+
+impl Glow {
+    fn of_write(write: actors::warning::picture::WarningColourWrite) -> Self {
+        Self {
+            position: usize::from(write.palette.number())
+                .saturating_mul(render::ROW_COLOURS)
+                .saturating_add(usize::from(write.slot)),
+            colour: write.colour,
+        }
+    }
 }
 
 impl Output {
@@ -183,38 +200,24 @@ fn publish(
         .picture
         .colours
         .iter()
-        .map(|write| {
-            let position = usize::from(write.palette.number())
-                .saturating_mul(render::ROW_COLOURS)
-                .saturating_add(usize::from(write.slot));
-            (position, write.colour)
-        })
+        .copied()
+        .map(Glow::of_write)
         .collect();
     let art = effects
         .picture
         .art
         .iter()
-        .map(|patch| {
-            Some(SheetPatch {
-                first: TileRef(u16::try_from(patch.first_tile).ok()?),
-                tiles: TileSheet(patch.tiles.to_vec()),
-            })
-        })
+        .map(sheet_patch)
         .collect::<Option<Vec<SheetPatch>>>()
         .ok_or_else(bad)?;
     let text = effects
         .picture
         .text()
         .flat_map(|write| {
-            write.cells.iter().map(move |glyph| {
-                Some(Letter {
-                    place: Place {
-                        column: u8::try_from(glyph.cell.x).ok()?,
-                        row: u8::try_from(glyph.cell.y).ok()?,
-                    },
-                    glyph: Some(cell(glyph.glyph, write.palette.number())),
-                })
-            })
+            write
+                .cells
+                .iter()
+                .map(move |&glyph| letter(glyph, write.palette))
         })
         .collect::<Option<Vec<Letter>>>()
         .ok_or_else(bad)?;
@@ -229,8 +232,25 @@ fn publish(
     })
 }
 
+fn sheet_patch(patch: &WarningArtUpdate<'_, Tile>) -> Option<SheetPatch> {
+    Some(SheetPatch {
+        first: TileRef(u16::try_from(patch.first_tile).ok()?),
+        tiles: TileSheet(patch.tiles.to_vec()),
+    })
+}
+
+fn letter(glyph: PositionedGlyph, palette: WarningPalette) -> Option<Letter> {
+    Some(Letter {
+        place: Place {
+            column: u8::try_from(glyph.cell.x).ok()?,
+            row: u8::try_from(glyph.cell.y).ok()?,
+        },
+        glyph: Some(cell(glyph.glyph, palette.number())),
+    })
+}
+
 pub(super) fn show_glow(output: &Output, palette: &mut Palettes) -> Result<(), Fault> {
-    for &(position, colour) in &output.glow {
+    for &Glow { position, colour } in &output.glow {
         palette
             .current
             .0
@@ -259,16 +279,18 @@ fn positioned_line(line: &Line) -> Option<Vec<PositionedGlyph>> {
     line.cells
         .iter()
         .enumerate()
-        .map(|(offset, &glyph)| {
-            Some(PositionedGlyph {
-                cell: Pair {
-                    x: first_column.checked_add(u16::try_from(offset).ok()?)?,
-                    y: row,
-                },
-                glyph: glyph.look()?,
-            })
-        })
+        .map(|(offset, &glyph)| positioned(first_column, row, offset, glyph))
         .collect()
+}
+
+fn positioned(first_column: u16, row: u16, offset: usize, glyph: Cell) -> Option<PositionedGlyph> {
+    Some(PositionedGlyph {
+        cell: Pair {
+            x: first_column.checked_add(u16::try_from(offset).ok()?)?,
+            y: row,
+        },
+        glyph: glyph.look()?,
+    })
 }
 
 const fn cell(look: Look, palette: u8) -> Cell {
