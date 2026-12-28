@@ -209,6 +209,22 @@ fn unknown_previous(vector: &Vector, previous: &str) -> String {
     )
 }
 
+fn completed_vector(
+    mut completed: BTreeMap<String, State>,
+    vector: &Vector,
+) -> Result<BTreeMap<String, State>, Box<dyn Error>> {
+    let mut state = starting_state(vector, &completed)?;
+    vector.run(&mut state)?;
+    assert_eq!(
+        completed.insert(vector.id.clone(), state),
+        None,
+        "duplicate id {}",
+        vector.id
+    );
+    assert_ne!(vector.entries.len(), 0, "{}: missing entries", vector.id);
+    Ok(completed)
+}
+
 const ENTRIES: [&str; 5] = [
     "QuietQuakePhase",
     "ShakeStarts",
@@ -220,28 +236,22 @@ const ENTRIES: [&str; 5] = [
 #[test]
 fn world_quake_vectors() -> TestResult {
     let vectors: Vectors = toml::from_str(&vector_file::read("world-quake")?)?;
-    let mut sources: BTreeMap<&str, BTreeSet<Source>> = BTreeMap::new();
-    let mut completed = BTreeMap::new();
-    for vector in &vectors.vector {
-        let mut state = starting_state(vector, &completed)?;
-        vector.run(&mut state)?;
-        assert_eq!(
-            completed.insert(vector.id.clone(), state),
-            None,
-            "duplicate id {}",
-            vector.id
-        );
-        assert_ne!(vector.entries.len(), 0, "{}: missing entries", vector.id);
-        for entry in &vector.entries {
-            let _ = sources.entry(entry).or_default().insert(vector.source);
-        }
-    }
+    let _ = vectors
+        .vector
+        .iter()
+        .try_fold(BTreeMap::new(), completed_vector)?;
     for admission in &vectors.admission {
         check_admission(admission)?;
     }
     for entry in ENTRIES {
+        let sources: BTreeSet<Source> = vectors
+            .vector
+            .iter()
+            .filter(|vector| vector.entries.iter().any(|named| named == entry))
+            .map(|vector| vector.source)
+            .collect();
         let both = BTreeSet::from([Source::Recorded, Source::Constructed]);
-        assert_eq!(sources.get(entry), Some(&both), "{entry}: evidence");
+        assert_eq!(sources, both, "{entry}: evidence");
     }
     Ok(())
 }
