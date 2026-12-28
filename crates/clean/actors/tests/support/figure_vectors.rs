@@ -29,7 +29,7 @@ use render::sprite::{
 use serde::Deserialize;
 use types::ceres_shaft::ShaftView;
 use types::program::Frames;
-use types::{ContactBoxOffsets, Flip, Hitbox, Pair, Px, Side};
+use types::{ContactBoxOffsets, Flip, Hit, Hitbox, Pair, Px, Side};
 use vector_file::NonEmpty;
 
 use super::picture::empty_art;
@@ -38,6 +38,24 @@ use crate::vent_fixture::{vent_content, vent_figures};
 
 #[test]
 fn admitted_picture_keys_select_their_authored_figures() {
+    let art = check_tip_keys();
+    for (facing, figures) in [
+        (Side::Left, &art.wings.left),
+        (Side::Right, &art.wings.right),
+    ] {
+        for (index, authored) in figures.iter().enumerate() {
+            let beat = WingBeat::new(u8::try_from(index).unwrap()).unwrap();
+            assert_eq!(
+                core::ptr::from_ref(art.figure(PictureFigure::Wings { facing, beat })),
+                core::ptr::from_ref(authored)
+            );
+        }
+        assert_eq!(WingBeat::new(u8::try_from(figures.len()).unwrap()), None);
+    }
+    check_vent_keys();
+}
+
+fn check_tip_keys() -> RidleyArt {
     let blank = empty_art();
     let art = RidleyArt {
         tips: core::array::from_fn(point_figure),
@@ -58,37 +76,24 @@ fn admitted_picture_keys_select_their_authored_figures() {
         TailTipLook::new(u8::try_from(art.tips.len()).unwrap()),
         None
     );
-    for (facing, figures) in [
-        (Side::Left, &art.wings.left),
-        (Side::Right, &art.wings.right),
-    ] {
-        for (index, authored) in figures.iter().enumerate() {
-            let beat = WingBeat::new(u8::try_from(index).unwrap()).unwrap();
-            assert_eq!(
-                core::ptr::from_ref(art.figure(PictureFigure::Wings { facing, beat })),
-                core::ptr::from_ref(authored)
-            );
-        }
-        assert_eq!(WingBeat::new(u8::try_from(figures.len()).unwrap()), None);
-    }
-    let mut vents = vent_figures();
-    for facing in [
-        VentFacing::Down,
-        VentFacing::Left,
-        VentFacing::Right,
-        VentFacing::Up,
-    ] {
-        vents.puffs[facing] = core::array::from_fn(point_figure);
-        for (index, authored) in vents.puffs[facing].iter().enumerate() {
+    art
+}
+
+fn check_vent_keys() {
+    let blank = vent_figures();
+    let vents = VentFigures {
+        puffs: blank.puffs.map(|_, _| core::array::from_fn(point_figure)),
+        ..blank
+    };
+    for (facing, puffs) in &vents.puffs {
+        for (index, authored) in puffs.iter().enumerate() {
             let look = PuffFigure::new(u8::try_from(index).unwrap().strict_add(1)).unwrap();
             assert_eq!(
                 core::ptr::from_ref(vents.puff(facing, look)),
                 core::ptr::from_ref(authored)
             );
         }
-        let beyond = u8::try_from(vents.puffs[facing].len())
-            .unwrap()
-            .strict_add(1);
+        let beyond = u8::try_from(puffs.len()).unwrap().strict_add(1);
         assert_eq!(PuffFigure::new(beyond), None);
     }
     assert_eq!(PuffFigure::new(0), None);
@@ -212,12 +217,21 @@ pub(super) const VENT_STYLE: VentDrawStyle = VentDrawStyle {
 };
 
 pub(crate) fn puff_figures(rows: &[PuffRow]) -> VentFigures {
-    let mut figures = vent_figures();
-    for row in rows {
-        figures.puffs[row.facing][usize::from(row.index.get().strict_sub(1))] =
-            SpriteFigure::new(puff_pieces(&row.pieces), row.boxes.clone()).unwrap();
+    let blank = vent_figures();
+    VentFigures {
+        puffs: blank
+            .puffs
+            .map(|facing, _| core::array::from_fn(|slot| authored_puff(rows, facing, slot))),
+        ..blank
     }
-    figures
+}
+
+fn authored_puff(rows: &[PuffRow], facing: VentFacing, slot: usize) -> SpriteFigure {
+    rows.iter()
+        .rev()
+        .find(|row| row.facing == facing && usize::from(row.index.get()) == slot.strict_add(1))
+        .map(|row| SpriteFigure::new(puff_pieces(&row.pieces), row.boxes.clone()).unwrap())
+        .unwrap_or(SpriteFigure::EMPTY)
 }
 
 #[derive(Deserialize)]
@@ -347,15 +361,23 @@ impl SteamVector {
             matrix: [128, 0, 0, 128],
         };
         let turn = vent.run((camera, view), Some(&her), (content, &Rules::default()));
-        let touch = match turn {
-            MountedVentParticipation::Ran { touch } => touch,
-            MountedVentParticipation::Skipped => panic!("the vent took its turn"),
-        };
+        let RanTurn { touch } = ran_touch(turn).expect("the vent took its turn");
         assert_eq!(TouchSide::from(touch.map(|hit| hit.side)), case.contact);
         assert_eq!(u8::from(touch.is_some()), case.hit_count);
         assert_eq!(vent.offset.0, Pair { x: dx, y: dy });
         assert_eq!(vent.vent.phase, VentPhase::Playing(cursor(&case.remaining)));
         check_steam_draw(&mut vent, content, case, camera);
+    }
+}
+
+struct RanTurn {
+    touch: Option<Hit>,
+}
+
+const fn ran_touch(turn: MountedVentParticipation) -> Option<RanTurn> {
+    match turn {
+        MountedVentParticipation::Ran { touch } => Some(RanTurn { touch }),
+        MountedVentParticipation::Skipped => None,
     }
 }
 
@@ -467,17 +489,20 @@ impl DoorVector {
             door.shot_contact(&reference, program),
             Some(DoorContact::Box(reference_box))
         );
-        let blocking = actors.blocking(&adjusted, program);
-        let [movement_box] = blocking
-            .as_array()
+        let [movement_box]: [Hitbox; 1] = actors
+            .blocking(&adjusted, program)
+            .try_into()
             .expect("only the placed door blocks movement");
         assert_eq!(
             door.shot_contact(&adjusted, program),
             Some(DoorContact::Box(hitbox)),
             "the door is solid"
         );
-        assert_eq!(*movement_box, hitbox);
-        let shot_target = hitbox;
+        assert_eq!(movement_box, hitbox);
+        self.check_shots(hitbox, movement_box);
+    }
+
+    fn check_shots(&self, shot_target: Hitbox, movement_box: Hitbox) {
         for shot in &self.shots {
             let figure = Hitbox {
                 centre: crate::point(shot.centre),
@@ -488,7 +513,7 @@ impl DoorVector {
                 shot.overlaps == ShotOverlap::Overlaps
             );
             assert_eq!(
-                wrapped_radii_overlap(figure, *movement_box),
+                wrapped_radii_overlap(figure, movement_box),
                 shot.overlaps == ShotOverlap::Overlaps
             );
         }
@@ -649,10 +674,9 @@ impl MultipartVector {
 
 impl WindowVector {
     fn check(&self) {
-        let mut art = empty_art();
         for case in &self.origins {
             let [x, y] = case.offset;
-            art.bodies[RidleyLook::Rest] = Vec::from([BodyPart {
+            let art = rest_art(&[BodyPart {
                 offset: Pair { x, y },
                 figure: SpriteFigure::EMPTY,
             }]);
@@ -677,8 +701,8 @@ impl WindowVector {
 
 impl PartDrawVector {
     fn check(&self) {
-        let mut art = empty_art();
-        art.bodies[RidleyLook::Rest] = self.parts.iter().map(PartRow::body_part).collect();
+        let rest: Vec<BodyPart> = self.parts.iter().map(PartRow::body_part).collect();
+        let mut art = rest_art(&rest);
         let picture = picture_at(self.origin);
         let draw = picture.body_draw(
             &art,
@@ -755,7 +779,7 @@ pub(crate) struct FigureColourVector {
     cases: NonEmpty<ColourCase>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum ColourSubject {
     Tail,
@@ -808,9 +832,73 @@ impl ColourCue {
     }
 }
 
+fn rest_art(rest: &[BodyPart]) -> RidleyArt {
+    let blank = empty_art();
+    RidleyArt {
+        bodies: blank
+            .bodies
+            .map(|look, parts| rest_parts(look, parts, rest)),
+        ..blank
+    }
+}
+
+fn rest_parts(look: RidleyLook, parts: Vec<BodyPart>, rest: &[BodyPart]) -> Vec<BodyPart> {
+    if look == RidleyLook::Rest {
+        rest.to_vec()
+    } else {
+        parts
+    }
+}
+
+fn first_painted(index: usize, painted: &SpriteFigure) -> SpriteFigure {
+    if index == 0 {
+        painted.clone()
+    } else {
+        SpriteFigure::EMPTY
+    }
+}
+
+fn first_baby(look: BabyLook, figure: SpriteFigure, painted: &SpriteFigure) -> SpriteFigure {
+    if look == BabyLook::First {
+        painted.clone()
+    } else {
+        figure
+    }
+}
+
+fn painted_art(subject: ColourSubject, painted: SpriteFigure) -> RidleyArt {
+    let blank = empty_art();
+    match subject {
+        ColourSubject::Tail => RidleyArt {
+            tips: core::array::from_fn(|index| first_painted(index, &painted)),
+            ..blank
+        },
+        ColourSubject::Wings => RidleyArt {
+            wings: WingFigures {
+                left: core::array::from_fn(|index| first_painted(index, &painted)),
+                right: blank.wings.right,
+            },
+            ..blank
+        },
+        ColourSubject::Body => rest_art(&[BodyPart {
+            offset: Pair { x: 0, y: 0 },
+            figure: painted,
+        }]),
+        ColourSubject::Baby => RidleyArt {
+            babies: blank
+                .babies
+                .map(|look, figure| first_baby(look, figure, &painted)),
+            ..blank
+        },
+        ColourSubject::Door => RidleyArt {
+            door: painted,
+            ..blank
+        },
+    }
+}
+
 impl ColourCase {
     fn check(&self) {
-        let mut art = empty_art();
         let base = picture_at([40, 40]);
         let origin = base.body.unwrap().position;
         let picture = self.cue.picture(base);
@@ -824,9 +912,9 @@ impl ColourCase {
             door: None,
             shaking: 0,
         };
+        let art = painted_art(self.subject, painted);
         let requests = match self.subject {
             ColourSubject::Tail => {
-                art.tips[0] = painted;
                 let parts = picture.parts.unwrap();
                 HisPicture {
                     parts: Some(FightParts {
@@ -842,7 +930,6 @@ impl ColourCase {
                 .into_requests()
             }
             ColourSubject::Wings => {
-                art.wings.left[0] = painted;
                 let parts = picture.parts.unwrap();
                 HisPicture {
                     parts: Some(FightParts {
@@ -859,10 +946,6 @@ impl ColourCase {
                 .into_requests()
             }
             ColourSubject::Body => {
-                art.bodies[RidleyLook::Rest] = Vec::from([BodyPart {
-                    offset: Pair { x: 0, y: 0 },
-                    figure: painted,
-                }]);
                 picture
                     .body_draw(
                         &art,
@@ -874,30 +957,24 @@ impl ColourCase {
                     )
                     .requests
             }
-            ColourSubject::Baby => {
-                art.babies[BabyLook::First] = painted;
-                HisPicture {
-                    baby: Some(Drawn {
-                        look: BabyLook::First,
-                        position: origin,
-                    }),
-                    ..picture
-                }
-                .early_draws(&art, room)
-                .into_requests()
+            ColourSubject::Baby => HisPicture {
+                baby: Some(Drawn {
+                    look: BabyLook::First,
+                    position: origin,
+                }),
+                ..picture
             }
-            ColourSubject::Door => {
-                art.door = painted;
-                picture
-                    .early_draws(
-                        &art,
-                        RoomAsDrawn {
-                            door: Some(origin),
-                            ..room
-                        },
-                    )
-                    .into_requests()
-            }
+            .early_draws(&art, room)
+            .into_requests(),
+            ColourSubject::Door => picture
+                .early_draws(
+                    &art,
+                    RoomAsDrawn {
+                        door: Some(origin),
+                        ..room
+                    },
+                )
+                .into_requests(),
         };
         let order = SpriteFrameOrder::new(::std::vec::Vec::from([
             SpriteLayer::ActorsDuringTurns,

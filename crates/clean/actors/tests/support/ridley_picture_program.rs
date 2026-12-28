@@ -1,7 +1,7 @@
 use actors::bosses::ridley::RidleySetup;
 use core::num::Wrapping;
 
-use actors::bosses::ridley::baby::{Baby, BabyFigure};
+use actors::bosses::ridley::baby::{Baby, BabyFamily, BabyFigure};
 use actors::bosses::ridley::fight::picture::FightPictureInputs;
 use actors::bosses::ridley::flight::Fight;
 use actors::bosses::ridley::outcome::RidleyOutcome;
@@ -126,12 +126,17 @@ struct TurnRow {
     after: Snapshot,
 }
 
-#[derive(Debug, Default, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize)]
 enum SavedForm {
-    #[default]
     Timed,
     Settled,
     Absent,
+}
+
+#[derive(Clone, Copy)]
+enum PicturedForm {
+    Timed,
+    Settled,
 }
 
 #[derive(Debug, PartialEq, Eq, Deserialize)]
@@ -149,8 +154,7 @@ struct InvalidRow {
     at: Option<CursorPlace>,
     hold: Option<u16>,
     count: Option<u16>,
-    #[serde(default)]
-    form: SavedForm,
+    form: Option<SavedForm>,
 }
 
 #[derive(Deserialize)]
@@ -220,7 +224,7 @@ impl PictureEdit {
             self.move_hop(program, from);
         }
         if let Some(row) = self.row {
-            self.change_presence(program.steps_mut(), row);
+            self.change_presence(program, row);
         }
         assert_eq!(
             RidleyPictures::new(roar, takeoff).is_some(),
@@ -247,12 +251,21 @@ impl PictureEdit {
         destination.insert(to, hop);
     }
 
-    fn change_presence(&self, rows: &mut [Step<PictureFamily>], row: RowName) {
-        let StepIndex(index) = step_index(self.program, row, rows);
-        let Step::Show { shows, .. } = &mut rows[index] else {
-            panic!("the edit names a held show");
+    fn change_presence(&self, rows: &mut Program<PictureFamily>, row: RowName) {
+        let at = step_index(self.program, row, rows.steps());
+        let HeldPicture { shows, hold } = rows
+            .step(at)
+            .and_then(HeldPicture::read)
+            .expect("the edit names a held show");
+        let changed = RidleyPictureShow {
+            roaring: self.presence.unwrap(),
+            ..shows
         };
-        shows.roaring = self.presence.unwrap();
+        let held = HeldPicture {
+            shows: changed,
+            hold,
+        };
+        replace_row(rows, at, held.step());
     }
 }
 
@@ -285,26 +298,15 @@ fn roar_cue_must_enter_opening() {
     let kind = PictureProgramKind::Roar;
     let mut roar = ridley_fixture::rows(kind);
     let takeoff = ridley_fixture::rows(PictureProgramKind::Takeoff);
-    let StepIndex(opening) = step_index(kind, RowName::Opening, roar.steps());
-    let Step::Show { shows, hold } = &mut roar.steps_mut()[opening] else {
-        panic!("Opening names a timed show");
-    };
-    shows.look = RidleyLook::Wide;
-    *hold = PictureHold::Timed(Frames::of::<3>());
+    let opening = step_index(kind, RowName::Opening, roar.steps());
+    widen_opening(&mut roar, opening);
     assert_ne!(
         RidleyPictures::new(roar.clone(), takeoff.clone()),
         None,
         "RidleyPictures::new(roar.clone(), takeoff.clone()) must not be None"
     );
 
-    let Step::Show {
-        shows: opening_shows,
-        ..
-    } = &mut roar.steps_mut()[opening]
-    else {
-        panic!("Opening names a show");
-    };
-    opening_shows.roaring = RoarPresence::Quiet;
+    quiet_opening(&mut roar, opening);
     let Program(rows) = &mut roar;
     let StepIndex(cue_at) = PictureEvent::Cue.signal_index(rows);
     let cue = rows.remove(cue_at);
@@ -316,6 +318,36 @@ fn roar_cue_must_enter_opening() {
         None,
         "RidleyPictures::new(roar, takeoff) must be None"
     );
+}
+
+fn widen_opening(roar: &mut Program<PictureFamily>, opening: StepIndex) {
+    let HeldPicture { shows, .. } = roar
+        .step(opening)
+        .and_then(HeldPicture::read)
+        .expect("Opening names a timed show");
+    let wide = HeldPicture {
+        shows: RidleyPictureShow {
+            look: RidleyLook::Wide,
+            ..shows
+        },
+        hold: PictureHold::Timed(Frames::of::<3>()),
+    };
+    replace_row(roar, opening, wide.step());
+}
+
+fn quiet_opening(roar: &mut Program<PictureFamily>, opening: StepIndex) {
+    let HeldPicture { shows, hold } = roar
+        .step(opening)
+        .and_then(HeldPicture::read)
+        .expect("Opening names a show");
+    let quiet = HeldPicture {
+        shows: RidleyPictureShow {
+            roaring: RoarPresence::Quiet,
+            ..shows
+        },
+        hold,
+    };
+    replace_row(roar, opening, quiet.step());
 }
 
 fn check_invalid(rows: &vector_file::NonEmpty<InvalidRow>, content: &RidleyContent) {
@@ -338,24 +370,20 @@ fn point([x, y]: [u16; 2]) -> Pair<Px> {
 }
 
 pub(super) fn phase(name: RidleyPhaseName, wait: Option<u8>) -> RidleyPhase {
-    let phase = match name {
-        RidleyPhaseName::ReadyToRoar => {
-            return RidleyPhase::ReadyToRoar {
-                wait: ReadyWait::new(wait.unwrap()).unwrap(),
-            };
-        }
-        RidleyPhaseName::Roaring => {
-            return RidleyPhase::Roaring {
-                wait: RoarWait::new(wait.unwrap()).unwrap(),
-            };
-        }
-        RidleyPhaseName::TakingOff => RidleyPhase::InFlight(FlightPhase::TakingOff),
-        RidleyPhaseName::Rising => RidleyPhase::InFlight(FlightPhase::Rising),
-        RidleyPhaseName::Hovering => RidleyPhase::InFlight(FlightPhase::Hovering),
-        RidleyPhaseName::Retreating => RidleyPhase::Retreating,
-        RidleyPhaseName::FakeRetreat => RidleyPhase::FakeRetreat,
-        RidleyPhaseName::Lunge => RidleyPhase::Attacking(Attack::Lunge),
-        RidleyPhaseName::Awake
+    match name {
+        RidleyPhaseName::ReadyToRoar => RidleyPhase::ReadyToRoar {
+            wait: ReadyWait::new(wait.unwrap()).unwrap(),
+        },
+        RidleyPhaseName::Roaring => RidleyPhase::Roaring {
+            wait: RoarWait::new(wait.unwrap()).unwrap(),
+        },
+        RidleyPhaseName::TakingOff
+        | RidleyPhaseName::Rising
+        | RidleyPhaseName::Hovering
+        | RidleyPhaseName::Retreating
+        | RidleyPhaseName::FakeRetreat
+        | RidleyPhaseName::Lunge
+        | RidleyPhaseName::Awake
         | RidleyPhaseName::CoastingAbove
         | RidleyPhaseName::GetawayReady
         | RidleyPhaseName::BodyFading
@@ -364,12 +392,37 @@ pub(super) fn phase(name: RidleyPhaseName, wait: Option<u8>) -> RidleyPhase {
         | RidleyPhaseName::Holding
         | RidleyPhaseName::Slowing
         | RidleyPhaseName::Swoop
-        | RidleyPhaseName::Waiting => panic!("unexpected picture checkpoint phase {name:?}"),
-    };
-    assert_eq!(wait, None, "phase {name:?} has no wait");
-    phase
+        | RidleyPhaseName::Waiting => waitless_phase(name, wait),
+    }
 }
 
+fn waitless_phase(name: RidleyPhaseName, wait: Option<u8>) -> RidleyPhase {
+    let phase = match name {
+        RidleyPhaseName::TakingOff => Some(RidleyPhase::InFlight(FlightPhase::TakingOff)),
+        RidleyPhaseName::Rising => Some(RidleyPhase::InFlight(FlightPhase::Rising)),
+        RidleyPhaseName::Hovering => Some(RidleyPhase::InFlight(FlightPhase::Hovering)),
+        RidleyPhaseName::Retreating => Some(RidleyPhase::Retreating),
+        RidleyPhaseName::FakeRetreat => Some(RidleyPhase::FakeRetreat),
+        RidleyPhaseName::Lunge => Some(RidleyPhase::Attacking(Attack::Lunge)),
+        RidleyPhaseName::ReadyToRoar
+        | RidleyPhaseName::Roaring
+        | RidleyPhaseName::Awake
+        | RidleyPhaseName::CoastingAbove
+        | RidleyPhaseName::GetawayReady
+        | RidleyPhaseName::BodyFading
+        | RidleyPhaseName::EyeFading
+        | RidleyPhaseName::Fireballs
+        | RidleyPhaseName::Holding
+        | RidleyPhaseName::Slowing
+        | RidleyPhaseName::Swoop
+        | RidleyPhaseName::Waiting => None,
+    };
+    assert_ne!(phase, None, "unexpected picture checkpoint phase {name:?}");
+    assert_eq!(wait, None, "phase {name:?} has no wait");
+    phase.unwrap()
+}
+
+#[derive(Debug, PartialEq, Eq)]
 enum RowSelection {
     ShowOrdinal(usize),
     Signal(PictureEvent),
@@ -384,17 +437,18 @@ fn step_index(kind: PictureProgramKind, row: RowName, rows: &[Step<PictureFamily
     };
 
     let selection = match (kind, row) {
-        (_, BeyondEnd) => RowSelection::BeyondEnd,
-        (Roar, Cue) => RowSelection::Signal(PictureEvent::Cue),
-        (Takeoff, Lift) => RowSelection::Signal(PictureEvent::Lift),
-        (Roar, Waiting) | (Takeoff, Poised) => RowSelection::ShowOrdinal(0),
-        (Roar, Opening) | (Takeoff, FirstHop) => RowSelection::ShowOrdinal(1),
-        (Roar, Wide) | (Takeoff, SecondHop) => RowSelection::ShowOrdinal(2),
-        (Roar, Closing) | (Takeoff, Raised) => RowSelection::ShowOrdinal(3),
-        (Roar, Resting) | (Takeoff, Settled) => RowSelection::ShowOrdinal(4),
-        _ => panic!("{row:?} is not in {kind:?}"),
+        (_, BeyondEnd) => Some(RowSelection::BeyondEnd),
+        (Roar, Cue) => Some(RowSelection::Signal(PictureEvent::Cue)),
+        (Takeoff, Lift) => Some(RowSelection::Signal(PictureEvent::Lift)),
+        (Roar, Waiting) | (Takeoff, Poised) => Some(RowSelection::ShowOrdinal(0)),
+        (Roar, Opening) | (Takeoff, FirstHop) => Some(RowSelection::ShowOrdinal(1)),
+        (Roar, Wide) | (Takeoff, SecondHop) => Some(RowSelection::ShowOrdinal(2)),
+        (Roar, Closing) | (Takeoff, Raised) => Some(RowSelection::ShowOrdinal(3)),
+        (Roar, Resting) | (Takeoff, Settled) => Some(RowSelection::ShowOrdinal(4)),
+        _ => None,
     };
-    match selection {
+    assert_ne!(selection, None, "{row:?} is not in {kind:?}");
+    match selection.unwrap() {
         RowSelection::ShowOrdinal(ordinal) => {
             let (index, _) = rows
                 .iter()
@@ -493,6 +547,18 @@ impl AuthoredRow {
     }
 }
 
+const fn baby_hold(row: &Step<BabyFamily>) -> Option<Frames> {
+    match row {
+        &Step::Show { hold, .. } => Some(hold),
+        Step::Family(_)
+        | Step::Goto(_)
+        | Step::Repeat { .. }
+        | Step::Signal(_)
+        | Step::Spawn(_)
+        | Step::End => None,
+    }
+}
+
 fn row_before(StepIndex(index): StepIndex) -> StepIndex {
     StepIndex(index.checked_sub(1).unwrap())
 }
@@ -510,9 +576,12 @@ impl Snapshot {
         let [x, y] = self.fraction;
         let [speed_x, speed_y] = self.speed;
         let step = BabyFigure::Fidget(0).step(&content.baby_program).unwrap();
-        let Some(&Step::Show { hold, .. }) = content.baby_program.rows().step(step) else {
-            panic!("the fixture starts on the first fidget show");
-        };
+        let hold = content
+            .baby_program
+            .rows()
+            .step(step)
+            .and_then(baby_hold)
+            .expect("the fixture starts on the first fidget show");
         CeresRidley {
             phase,
             picture,
@@ -748,7 +817,7 @@ impl InvalidRow {
             phase: phase(self.phase, wait),
             ..initial
         };
-        let saved = match self.form {
+        let saved = match self.form.unwrap_or(SavedForm::Timed) {
             SavedForm::Absent => {
                 assert_eq!(self.program, None);
                 assert_eq!(self.row, None);
@@ -757,7 +826,8 @@ impl InvalidRow {
                 assert_eq!(self.count, None);
                 Some(phased)
             }
-            SavedForm::Timed | SavedForm::Settled => self.pictured(phased, content),
+            SavedForm::Timed => self.pictured(phased, content, PicturedForm::Timed),
+            SavedForm::Settled => self.pictured(phased, content, PicturedForm::Settled),
         };
         if let Some(ridley) = saved {
             assert_eq!(
@@ -768,19 +838,23 @@ impl InvalidRow {
         }
     }
 
-    fn pictured(&self, phased: CeresRidley, content: &RidleyContent) -> Option<CeresRidley> {
+    fn pictured(
+        &self,
+        phased: CeresRidley,
+        content: &RidleyContent,
+        form: PicturedForm,
+    ) -> Option<CeresRidley> {
         let program = self.program.unwrap();
         let rows = content.picture_program(program).rows();
         let index = step_index(program, self.row.unwrap(), rows.steps());
-        let progress = match self.form {
-            SavedForm::Timed => self.timed(index)?,
-            SavedForm::Settled => {
+        let progress = match form {
+            PicturedForm::Timed => self.timed(index)?,
+            PicturedForm::Settled => {
                 assert_eq!(self.at, None);
                 assert_eq!(self.hold, None);
                 assert_eq!(self.count, None);
                 settled_at(rows, index)
             }
-            SavedForm::Absent => panic!("absence has no program or progress"),
         };
         Some(CeresRidley {
             picture: Some(RidleyPicture { program, progress }),
