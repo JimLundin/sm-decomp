@@ -37,12 +37,12 @@ fn scene() -> IntroContent {
         Step::End,
     ]));
     IntroContent {
-        pages: EnumMap::from_fn(|_| wait.clone()),
-        eyes: EnumMap::from_fn(|_| wait.clone()),
-        baby: EnumMap::from_fn(|_| wait.clone()),
-        caret: EnumMap::from_fn(|_| wait.clone()),
+        pages: EnumMap::from_array(std::array::repeat(wait.clone())),
+        eyes: EnumMap::from_array(std::array::repeat(wait.clone())),
+        baby: EnumMap::from_array(std::array::repeat(wait.clone())),
+        caret: EnumMap::from_array(std::array::repeat(wait)),
         full: Palette([Colour::BLACK; 256]),
-        sets: EnumMap::from_fn(|_| none()),
+        sets: EnumMap::from_array(std::array::repeat(none())),
         text: Vec::new(),
         caret_colours: Vec::new(),
         caret_home: types::Pair {
