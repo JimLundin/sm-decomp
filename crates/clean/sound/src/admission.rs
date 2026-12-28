@@ -1,7 +1,7 @@
 use crate::audio::{
-    Content, CueId, EffectClip, EffectPartContent, EffectPitch, EffectVoiceId, GroupState,
-    LivePart, MusicEvent, PartState, PitchMotion, Playback, ResidentMusicReply, SongMix, SongState,
-    SoundGroup, State, TrackContent, TrackPosition, TrackState,
+    Content, CueId, EffectClip, EffectPartContent, EffectPitch, EffectSpan, EffectVoiceId,
+    GroupState, LivePart, MusicEvent, PartState, PitchMotion, Playback, ResidentMusicReply,
+    SongMix, SongState, SoundGroup, State, TrackContent, TrackPosition, TrackState,
 };
 use crate::effects::{AdmittedGroup, PlayingPart};
 use crate::music::{AdmittedSong, AdmittedTrack, fractional};
@@ -87,18 +87,19 @@ impl Admission {
         sender
             .check_lines(&content.effect_bank)
             .map_err(|_| Inadmissible::RequestFamily)?;
-        let mut voices = BTreeSet::new();
-        groups.try_map(|group, saved| {
-            admit_requests(group, &saved, content)?;
-            let admitted = AdmittedGroup::restore(saved, &content.effects)?;
-            admit_live_parts(admitted.active(), reservations, &mut voices)?;
-            Ok(admitted)
-        })
+        let mut claims = VoiceClaims {
+            reservations: reservations.clone(),
+            voices: BTreeSet::new(),
+        };
+        groups.try_map(|group, saved| claims.admit(group, saved, content))
     }
     fn can_admit_track(self, track: &TrackContent) -> bool {
-        let first_boundary = track.phrases.first().into_iter().flatten().find(|event| {
-            is_note(event) || matches!(event, MusicEvent::Repeat { .. } | MusicEvent::Complete)
-        });
+        let first_boundary = track
+            .phrases
+            .first()
+            .into_iter()
+            .flatten()
+            .find(|event| is_boundary(event));
         matches!(first_boundary, Some(event) if is_note(event))
             && track
                 .phrases
@@ -109,9 +110,13 @@ impl Admission {
     fn can_admit_phrase(self, track: &TrackContent, phrase: usize, events: &[MusicEvent]) -> bool {
         (phrase == 0 || events.iter().any(is_note))
             && matches!(events.last(), Some(MusicEvent::Complete))
-            && events.array_windows().all(|[event, next]| {
-                self.can_admit_event(event) && is_placed(track, phrase, event, Some(next))
-            })
+            && events
+                .array_windows()
+                .all(|pair| self.can_admit_pair(track, phrase, pair))
+    }
+    fn can_admit_pair(self, track: &TrackContent, phrase: usize, pair: &[MusicEvent; 2]) -> bool {
+        let [event, next] = pair;
+        self.can_admit_event(event) && is_placed(track, phrase, event, Some(next))
     }
     fn has_timbre(self, crate::audio::TimbreId(id): crate::audio::TimbreId) -> bool {
         usize::from(id) < self.timbres
@@ -154,10 +159,10 @@ impl Admission {
     fn can_admit_part(self, part: &EffectPartContent) -> bool {
         !part.spans.is_empty()
             && !matches!(part.loop_start, Some(start) if start >= part.spans.len())
-            && part.spans.iter().all(|span| {
-                self.has_timbre(span.timbre)
-                    && allows_pitch_motion(span.pitch, span.motion.as_ref())
-            })
+            && part.spans.iter().all(|span| self.can_admit_span(span))
+    }
+    fn can_admit_span(self, span: &EffectSpan) -> bool {
+        self.has_timbre(span.timbre) && allows_pitch_motion(span.pitch, span.motion.as_ref())
     }
     pub(crate) fn song(
         self,
@@ -218,6 +223,26 @@ impl Admission {
             Err(Inadmissible::SavedSong)
         }
     }
+}
+struct VoiceClaims {
+    reservations: BTreeSet<EffectVoiceId>,
+    voices: BTreeSet<EffectVoiceId>,
+}
+impl VoiceClaims {
+    fn admit(
+        &mut self,
+        group: SoundGroup,
+        saved: GroupState,
+        content: &Content,
+    ) -> Result<AdmittedGroup, Inadmissible> {
+        admit_requests(group, &saved, content)?;
+        let admitted = AdmittedGroup::restore(saved, &content.effects)?;
+        admit_live_parts(admitted.active(), &self.reservations, &mut self.voices)?;
+        Ok(admitted)
+    }
+}
+const fn is_boundary(event: &MusicEvent) -> bool {
+    is_note(event) || matches!(event, MusicEvent::Repeat { .. } | MusicEvent::Complete)
 }
 const fn is_note(event: &MusicEvent) -> bool {
     matches!(event, MusicEvent::Tone(_) | MusicEvent::Sustain)
