@@ -492,7 +492,10 @@ fn intro_boundary(event: &MusicEvent) -> Option<IntroBoundary> {
 }
 
 fn intro_choices(graph: &TrackContent) -> IntroChoices {
-    graph.phrases[0]
+    graph
+        .phrases
+        .first()
+        .expect("root phrase")
         .iter()
         .take_while(|event| !matches!(intro_boundary(event), Some(IntroBoundary::Sound)))
         .fold(IntroChoices::default(), |choices, event| match event {
@@ -520,7 +523,7 @@ fn intro_choices(graph: &TrackContent) -> IntroChoices {
 }
 fn check_control(row: &ControlRow, song: &SongState) {
     let id = &row.id;
-    let track = &song.tracks[0];
+    let track = song.tracks.first().expect("first played track");
     let after = row.after_value;
     match row.kind {
         ControlKind::MasterLoudness => assert_eq!(Some(song.mix.master.0), after, "{id}"),
@@ -573,7 +576,10 @@ fn agree<T: Copy + PartialEq + std::fmt::Debug>(id: &str, key: &str, declared: O
     }
 }
 fn check_choices(id: &str, graph: &TrackContent, declared: &Choices<'_>) {
-    for event in graph.phrases[0]
+    for event in graph
+        .phrases
+        .first()
+        .expect("root phrase")
         .iter()
         .take_while(|event| intro_boundary(event).is_none())
     {
@@ -634,7 +640,11 @@ fn inactive_vector(row: &InactiveRampRow, fixture_mix: &SongMix) {
         state: song,
         graphs,
     } = song(&row.tracks, row.mix.as_ref().unwrap_or(fixture_mix));
-    assert!(song.tracks.iter().all(|t| t.ramp.is_none()));
+    assert_eq!(
+        song.tracks.iter().find_map(|t| t.ramp.as_ref()),
+        None,
+        "no saved track starts in a ramp"
+    );
     let content = content(BTreeMap::new(), graphs);
     let mut first = fresh_state(song.clone());
     let mut second = fresh_state(song);
@@ -671,7 +681,7 @@ fn admission_vector(row: &AdmissionRow) {
     assert_eq!(admission, row.admission, "{}", row.id);
 }
 fn register_id<'a>(seen: &mut BTreeSet<&'a str>, id: &'a str) {
-    assert!(seen.insert(id), "duplicate vector id");
+    assert_eq!(seen.replace(id), None, "duplicate vector id");
 }
 #[test]
 fn every_vector_runs_through_the_model() {

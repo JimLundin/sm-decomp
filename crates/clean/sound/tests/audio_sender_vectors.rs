@@ -17,9 +17,6 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use types::program::Frames;
 use vector_file::NonEmpty;
 
-type RequestsByGroup = BTreeMap<SoundGroup, Request>;
-type SenderSeed = BTreeMap<SoundGroup, GroupSeed>;
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Vector {
@@ -43,10 +40,10 @@ enum Run {
 #[serde(deny_unknown_fields)]
 struct Work {
     #[serde(default)]
-    before: SenderSeed,
+    before: BTreeMap<SoundGroup, GroupSeed>,
     before_permission: Option<OfferPermission>,
     #[serde(default)]
-    driver_staged: RequestsByGroup,
+    driver_staged: BTreeMap<SoundGroup, Request>,
     steps: NonEmpty<Step>,
     expect: WorkExpectation,
 }
@@ -55,7 +52,7 @@ struct Work {
 #[serde(deny_unknown_fields)]
 struct WorkExpectation {
     #[serde(default)]
-    after: SenderSeed,
+    after: BTreeMap<SoundGroup, GroupSeed>,
     after_permission: Option<OfferPermission>,
     reports: Vec<ReportRow>,
     #[serde(default)]
@@ -79,14 +76,14 @@ struct BadContent {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BadSave {
-    sender: SenderSeed,
+    sender: BTreeMap<SoundGroup, GroupSeed>,
     refusal: EffectRefusal,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Delivery {
-    sender: SenderSeed,
+    sender: BTreeMap<SoundGroup, GroupSeed>,
     service: NonEmpty<ServiceStep>,
 }
 
@@ -264,7 +261,7 @@ const fn current(permission: OfferPermission) -> OfferCurrent {
     }
 }
 
-fn checkpoint(seed: &SenderSeed, current: OfferCurrent) -> SenderCheckpoint {
+fn checkpoint(seed: &BTreeMap<SoundGroup, GroupSeed>, current: OfferCurrent) -> SenderCheckpoint {
     let mut checkpoint = SenderCheckpoint::new(current);
     for (&group, snapshot) in seed {
         checkpoint.senders[group].queue.clone_from(&snapshot.queue);
@@ -349,7 +346,12 @@ fn check_bad_saves(id: &str, bank: &EffectBank, saves: &NonEmpty<BadSave>) {
     }
 }
 
-fn check_bad_save(id: &str, bank: &EffectBank, seed: &SenderSeed, refusal: EffectRefusal) {
+fn check_bad_save(
+    id: &str,
+    bank: &EffectBank,
+    seed: &BTreeMap<SoundGroup, GroupSeed>,
+    refusal: EffectRefusal,
+) {
     let saved = checkpoint(seed, OfferCurrent::ENABLED);
     assert_eq!(saved.check(bank), Err(refusal), "{id}");
     assert_eq!(
@@ -421,6 +423,13 @@ struct SenderRun {
     reports: Vec<EffectOfferResult>,
 }
 
+const fn requested_cue(line: Request) -> Option<CueId> {
+    match line {
+        Request::Cue(cue) => Some(cue),
+        Request::Absent => None,
+    }
+}
+
 fn play_sender(id: &str, row: &Work, bank: &EffectBank, before: &SenderCheckpoint) -> SenderRun {
     let mut sender = EffectSender::restore(bank, before.clone()).unwrap();
     let mut pending = Vec::new();
@@ -433,16 +442,11 @@ fn play_sender(id: &str, row: &Work, bank: &EffectBank, before: &SenderCheckpoin
             sender = restored(bank, &sender);
         }
         work_step(step, &mut pending);
-        if row.expect.refusal.is_some() {
-            continue;
-        }
-        let Some(group) = step.service else {
-            continue;
-        };
-        reports.extend(sender.apply(&pending).expect("work before service"));
-        pending.clear();
-        if let Request::Cue(cue) = sender.state().request_lines[group] {
-            delivered.push((group, cue));
+        if let Some(group) = step.service.filter(|_| row.expect.refusal.is_none()) {
+            reports.extend(sender.apply(&pending).expect("work before service"));
+            pending.clear();
+            delivered
+                .extend(requested_cue(sender.state().request_lines[group]).map(|cue| (group, cue)));
         }
     }
     match sender.apply(&pending) {
@@ -616,10 +620,10 @@ struct GroupSeed {
 struct ServiceStep {
     opportunity: EffectService,
     #[serde(default)]
-    held_replies: RequestsByGroup,
+    held_replies: BTreeMap<SoundGroup, Request>,
     restore: Option<Restore>,
-    after: SenderSeed,
-    writes: RequestsByGroup,
+    after: BTreeMap<SoundGroup, GroupSeed>,
+    writes: BTreeMap<SoundGroup, Request>,
 }
 
 fn check_services(id: &str, row: &Delivery, bank: &EffectBank) {
@@ -630,8 +634,11 @@ fn check_services(id: &str, row: &Delivery, bank: &EffectBank) {
         if matches!(step.restore, Some(Restore::Restore)) {
             sender = restored(bank, &sender);
         }
-        assert!(
-            step.held_replies.is_empty() || step.opportunity == EffectService::Held,
+        assert_eq!(
+            step.held_replies
+                .first_key_value()
+                .filter(|_| step.opportunity != EffectService::Held),
+            None,
             "{id} cut {cut}: replies ignored by a hold"
         );
         let writes = sender.service(step.opportunity).unwrap();
@@ -653,13 +660,15 @@ fn every_vector_runs_through_the_selected_sound_work() {
     let raw = vector_file::read("audio-sender").unwrap();
     let offer_bank::BankVectors { banks, vectors } = offer_bank::banks::<Vector>(&raw);
     let mut seen = BTreeSet::new();
-    let mut kinds = HashSet::new();
     for row in &vectors {
-        assert!(seen.insert(&row.id), "duplicate sound vector id");
+        assert_eq!(seen.replace(&row.id), None, "duplicate sound vector id");
         assert_eq!(row.source, "constructed");
-        assert!(row.entries.iter().all(|entry| !entry.is_empty()));
+        assert_eq!(
+            row.entries.iter().find(|entry| entry.is_empty()),
+            None,
+            "every entry is named"
+        );
         let bank = bank_for(row, &banks);
-        let _ = kinds.insert(std::mem::discriminant(&row.run));
         match &row.run {
             Run::Work(work) => check_work(&row.id, work, &bank),
             Run::Delivery(delivery) => check_services(&row.id, delivery, &bank),
@@ -668,6 +677,10 @@ fn every_vector_runs_through_the_selected_sound_work() {
         }
     }
     assert_eq!(seen.len(), 35);
+    let kinds: HashSet<std::mem::Discriminant<Run>> = vectors
+        .iter()
+        .map(|row| std::mem::discriminant(&row.run))
+        .collect();
     assert_eq!(
         kinds.len(),
         4,
@@ -701,8 +714,9 @@ fn unknown_sound_vector_keys_are_rejected() {
         let error = offer_bank::decode::<Vector>(&altered)
             .err()
             .expect("unknown key");
-        assert!(
-            error.to_string().contains("unknown field `unexpected`"),
+        assert_ne!(
+            error.to_string().find("unknown field `unexpected`"),
+            None,
             "{error}"
         );
     }
@@ -760,7 +774,7 @@ fn service_fixture_requires_a_paired_step_and_typed_values() {
         ),
     ] {
         let error = toml::from_str::<Delivery>(&raw).err().unwrap();
-        assert!(error.to_string().contains(expected_error), "{error}");
+        assert_ne!(error.to_string().find(expected_error), None, "{error}");
     }
 }
 
@@ -778,6 +792,6 @@ fn work_fixture_requires_a_transaction_and_expected_reports() {
         ),
     ] {
         let error = toml::from_str::<Work>(raw).err().unwrap();
-        assert!(error.to_string().contains(expected_error), "{error}");
+        assert_ne!(error.to_string().find(expected_error), None, "{error}");
     }
 }

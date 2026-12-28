@@ -313,8 +313,9 @@ fn run_passes(vector: &Vector, music: &mut MusicRequestState, bank: &MusicBank) 
         .map(|ask| &ask.pass)
         .chain(&vector.no_service)
         .chain(&vector.no_effect_step);
-    assert!(
-        named.into_iter().all(|&pass| pass < passes),
+    assert_eq!(
+        named.into_iter().find(|&&pass| pass >= passes),
+        None,
         "{}: scheduled pass range",
         vector.id
     );
@@ -452,7 +453,7 @@ fn run_cut(
             Opportunity::Effects => result.effects.push(music.effect_step()),
         }
     }
-    assert!(work_rows.next().is_none(), "all work rows are used");
+    assert_eq!(work_rows.count(), 0, "all work rows are used");
     result
 }
 
