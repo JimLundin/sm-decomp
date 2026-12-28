@@ -32,7 +32,9 @@ fn on_the_pad(wait: actors::shaft::pad::wait::PadWait) -> PadAndCover {
 #[test]
 fn while_the_pad_holds_her_her_moves_and_animation_dont_run_and_it_sets_her_height() {
     let mut held = state(Vec::new());
-    held.station.pad_and_cover = on_the_pad(actors::shaft::pad::wait::PadWait::new(1).unwrap());
+    held.station.place_pad(on_the_pad(
+        actors::shaft::pad::wait::PadWait::new(1).unwrap(),
+    ));
     held.samus.movement.position.y = types::fixed(Wrapping(71), 0);
     let starting_x = held.samus.movement.position.x;
     let starting_appearance = held.samus.appearance;
@@ -77,7 +79,7 @@ fn restoring_the_escape_requires_the_overlay_and_its_shaft_together() {
     set_station_head(&mut room.station.actors, &HeadActor::Lights);
     assert_eq!(restore(&room).err(), None, "the room must restore");
 
-    room.station.stage = Stage::Escape;
+    room.station.enter_stage(Stage::Escape);
     let refused = || {
         Some(AdmissionFault::Played(Fault::Actor(
             crate::production::played::station::ActorFault::STATION_STATE,
@@ -94,7 +96,7 @@ fn restoring_the_escape_requires_the_overlay_and_its_shaft_together() {
     .overlay;
     set_station_head(&mut room.station.actors, &HeadActor::Overlay(overlay));
     assert_eq!(restore(&room).err(), refused());
-    room.station.stage = Stage::Calm;
+    room.station.enter_stage(Stage::Calm);
     assert_eq!(restore(&room).unwrap().room.station, room.station);
 }
 
@@ -189,7 +191,9 @@ fn the_beacon_shows_before_the_fade_in_takes_its_step_and_not_once_the_fade_out_
             &mut shaft.station.actors,
             &actors::population::roster::HeadActor::Lights,
         );
-        shaft.passage.doors = crate::production::played::tests::doors_at(phase);
+        shaft
+            .passage
+            .replace_doors(crate::production::played::tests::doors_at(phase));
         let outputs = play_with(
             (&mut shaft, &mut crate::production::played::tests::clock()),
             &content,
