@@ -194,18 +194,20 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
         random: clock.random,
         palette: room.palette.clone(),
     };
-    let mut content = content();
+    let initial = content();
     let picture = || data::assets::room_effects::Picture {
         hold: core::num::NonZeroU16::MIN,
         sprites: data::spritemap::Spritemap::default(),
     };
-    content.shaft_burst_art = Some(
-        super::shaft::BurstArt::new(data::assets::room_effects::ShaftBurst {
-            smoke: core::array::from_fn(|_| picture()),
-            small_explosion: core::array::from_fn(|_| picture()),
-        })
-        .unwrap(),
-    );
+    let art = super::shaft::BurstArt::new(data::assets::room_effects::ShaftBurst {
+        smoke: core::array::from_fn(|_| picture()),
+        small_explosion: core::array::from_fn(|_| picture()),
+    })
+    .unwrap();
+    let content = super::super::Content {
+        shaft_burst_art: Some(art),
+        ..initial
+    };
     let actors = Population {
         state: &room,
         timing: passing().timing,

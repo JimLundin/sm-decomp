@@ -91,13 +91,27 @@ fn restoring_the_escape_requires_the_overlay_and_its_shaft_together() {
     assert_eq!(restore(&room).unwrap().room.station, room.station);
 }
 
+fn beacon_content(content: Content, beacon: data::assets::actors::BeaconColours) -> Content {
+    let rooms = content.rooms;
+    let actors = rooms.actors;
+    Content {
+        rooms: data::assets::Rooms {
+            actors: data::assets::actors::Actors { beacon, ..actors },
+            ..rooms
+        },
+        ..content
+    }
+}
+
 #[test]
 fn with_the_shafts_overlay_the_beacon_sets_its_colours_from_the_count_of_finished_frames() {
-    let mut content = content();
-    content.rooms.actors.beacon = data::assets::actors::BeaconColours {
-        sets: [1, 2, 3, 4, 5, 6, 7, 8]
-            .map(|level| [data::assets::art::Colour::new(level).unwrap(); 6]),
-    };
+    let content = beacon_content(
+        content(),
+        data::assets::actors::BeaconColours {
+            sets: [1, 2, 3, 4, 5, 6, 7, 8]
+                .map(|level| [data::assets::art::Colour::new(level).unwrap(); 6]),
+        },
+    );
     let mut shaft = state(Vec::new());
     crate::production::played::tests::set_station_head(
         &mut shaft.station.actors,
@@ -149,10 +163,12 @@ struct ShaftObservation {
 
 #[test]
 fn the_beacon_shows_before_the_fade_in_takes_its_step_and_not_once_the_fade_out_has() {
-    let mut content = content();
-    content.rooms.actors.beacon = data::assets::actors::BeaconColours {
-        sets: [[data::assets::art::Colour::new(7).unwrap(); 6]; 8],
-    };
+    let content = beacon_content(
+        content(),
+        data::assets::actors::BeaconColours {
+            sets: [[data::assets::art::Colour::new(7).unwrap(); 6]; 8],
+        },
+    );
     let fading = |phase| {
         let mut shaft = state(Vec::new());
         crate::production::played::tests::set_station_head(
