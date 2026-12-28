@@ -179,14 +179,15 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
         return Err(transfer_reader.refused(Why::Layout));
     }
     let heading_reader = transfer_reader.record("Ceres warning heading");
-    let heading = transfer(
+    let heading_shape = TransferShape {
+        destination: 0x50cb,
+        bytes: 18,
+    };
+    let heading = caption(
         heading_reader,
-        HEADING,
-        TransferShape {
-            destination: 0x50cb,
-            bytes: 18,
-        },
-        |dest, bytes| caption(heading_reader, dest, bytes, PaletteRow(6)),
+        heading_shape.destination,
+        transfer_bytes(heading_reader, HEADING, heading_shape)?,
+        PaletteRow(6),
     )?;
     let subtitle_reader = heading_reader.record("Ceres warning subtitle");
     let subtitle = transfer_list(subtitle_reader, SUBTITLE_LIST, SUBTITLE, |dest, bytes| {
@@ -258,14 +259,12 @@ fn transfer_list<T, const N: usize>(
     shape: [TransferShape; N],
     convert: impl Fn(u16, &[u8]) -> Result<T, Refused>,
 ) -> Result<[T; N], Refused> {
-    let values = shape
-        .into_iter()
-        .map(|expected| {
-            let value = transfer(read, offset, expected, &convert)?;
-            offset = add_words(offset, TRANSFER_BYTES).value.get();
-            Ok(value)
-        })
-        .collect::<Result<Vec<T>, Refused>>()?;
+    let mut values = Vec::with_capacity(N);
+    for expected in shape {
+        let bytes = transfer_bytes(read, offset, expected)?;
+        values.push(convert(expected.destination, bytes)?);
+        offset = add_words(offset, TRANSFER_BYTES).value.get();
+    }
     if read.word(RomAddress::new(BANK, offset))? != 0 {
         Err(read.refused(Why::Layout))
     } else {
@@ -273,12 +272,7 @@ fn transfer_list<T, const N: usize>(
     }
 }
 
-fn transfer<T>(
-    read: Reader<'_>,
-    offset: u16,
-    shape: TransferShape,
-    convert: impl FnOnce(u16, &[u8]) -> Result<T, Refused>,
-) -> Result<T, Refused> {
+fn transfer_bytes(read: Reader<'_>, offset: u16, shape: TransferShape) -> Result<&[u8], Refused> {
     let [
         size_lo,
         size_hi,
@@ -298,7 +292,7 @@ fn transfer<T>(
         return Err(read.refused(Why::Layout));
     }
     let source = RomAddress::new(page, u16::from_le_bytes([source_lo, source_hi]));
-    convert(dest, read.bytes(source, usize::from(size))?)
+    read.bytes(source, usize::from(size))
 }
 
 fn foreground_patch(read: Reader<'_>, dest: u16, bytes: &[u8]) -> Result<ForegroundPatch, Refused> {
