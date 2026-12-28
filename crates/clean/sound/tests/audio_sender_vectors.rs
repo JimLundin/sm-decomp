@@ -323,13 +323,16 @@ fn a_cues_occasions_share_one_checked_queue() {
             "invalid effect bank"
         );
     }
+    check_land_bank(usual, touchdown);
+}
 
+fn check_land_bank(usual: EffectBankRow, touchdown: EffectBankRow) {
     let bank = EffectBank::new([touchdown, usual]).unwrap();
     assert_eq!(EffectBank::new([usual, touchdown]), Ok(bank.clone()));
     let saved = toml::to_string(&BTreeMap::from([("bank", bank.clone())])).unwrap();
     let decoded: BTreeMap<String, EffectBank> = toml::from_str(&saved).unwrap();
     let restored = decoded.get("bank").unwrap();
-    assert_eq!(*restored, bank);
+    assert_eq!(restored, &bank);
     assert_eq!(
         restored.resolve(EffectOffer::usual(CueId::Land)),
         Ok((SoundGroup::Action, CueAllowance::One)),
@@ -484,13 +487,8 @@ const fn empty_song() -> SongState {
     }
 }
 
-fn play_with_staged(
-    id: &str,
-    row: &Work,
-    bank: &EffectBank,
-    before: SenderCheckpoint,
-) -> SenderRun {
-    let groups = EnumMap::from_fn(|group| GroupState {
+fn staged_groups(row: &Work) -> EnumMap<SoundGroup, GroupState> {
+    EnumMap::from_fn(|group| GroupState {
         history: std::iter::repeat_n(
             ReleaseMemory::Inactive,
             if group == SoundGroup::Contact { 2 } else { 1 },
@@ -505,19 +503,35 @@ fn play_with_staged(
             .unwrap_or(Request::Absent),
         reply: Request::Absent,
         playback: Playback::Empty,
-    });
+    })
+}
+
+fn invented_state(
+    before: SenderCheckpoint,
+    groups: EnumMap<SoundGroup, GroupState>,
+) -> sound::State {
     let resident = ResidentMusicReply {
         identity: "invented".into(),
         original_byte: 0,
     };
-    let state = sound::State {
+    sound::State {
         sender: before,
-        groups: groups.clone(),
+        groups,
         song: empty_song(),
         music_reply: resident.clone(),
         resident_music_reply: resident,
         reservations: BTreeSet::new(),
-    };
+    }
+}
+
+fn play_with_staged(
+    id: &str,
+    row: &Work,
+    bank: &EffectBank,
+    before: SenderCheckpoint,
+) -> SenderRun {
+    let groups = staged_groups(row);
+    let state = invented_state(before, groups.clone());
     let content = Content {
         effect_bank: bank.clone(),
         effects: BTreeMap::new(),
@@ -551,32 +565,15 @@ fn play_with_staged(
     }
 }
 
-fn check_work(id: &str, row: &Work, bank: &EffectBank) {
+fn check_step_shapes(id: &str, row: &Work) {
     for step in &row.steps {
         assert_eq!(step.cue.filter(|_| step.producer.is_some()), None, "{id}");
         assert_eq!(step.occasion.filter(|_| step.cue.is_none()), None, "{id}");
         assert_eq!(step.reply.filter(|_| step.service.is_none()), None, "{id}");
     }
+}
 
-    let before = checkpoint(
-        &row.before,
-        current(row.before_permission.unwrap_or(OfferPermission::Enabled)),
-    );
-    let run = play_sender(id, row, bank, &before);
-    if !row.driver_staged.is_empty() {
-        assert_eq!(
-            play_with_staged(id, row, bank, before),
-            run,
-            "{id}: staged sender"
-        );
-    }
-    let SenderRun {
-        checkpoint: after,
-        reports,
-    } = run;
-    let expected: Vec<EffectOfferResult> =
-        row.expect.reports.iter().map(ReportRow::report).collect();
-    assert_eq!(reports, expected, "{id}: offer reports");
+fn check_after(id: &str, row: &Work, after: &SenderCheckpoint) {
     let expected_checkpoint = checkpoint(
         &row.expect.after,
         current(
@@ -598,6 +595,30 @@ fn check_work(id: &str, row: &Work, bank: &EffectBank) {
         after.current, expected_checkpoint.current,
         "{id}: carried permission"
     );
+}
+
+fn check_work(id: &str, row: &Work, bank: &EffectBank) {
+    check_step_shapes(id, row);
+    let before = checkpoint(
+        &row.before,
+        current(row.before_permission.unwrap_or(OfferPermission::Enabled)),
+    );
+    let run = play_sender(id, row, bank, &before);
+    if !row.driver_staged.is_empty() {
+        assert_eq!(
+            play_with_staged(id, row, bank, before),
+            run,
+            "{id}: staged sender"
+        );
+    }
+    let SenderRun {
+        checkpoint: after,
+        reports,
+    } = run;
+    let expected: Vec<EffectOfferResult> =
+        row.expect.reports.iter().map(ReportRow::report).collect();
+    assert_eq!(reports, expected, "{id}: offer reports");
+    check_after(id, row, &after);
     if matches!(id, "C-permissions" | "C-waiting-count") {
         let mut sender = EffectSender::restore(bank, after).unwrap();
         let following = sender.offer(EffectOffer::usual(CueId::Door)).unwrap();
