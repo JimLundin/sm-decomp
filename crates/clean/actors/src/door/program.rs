@@ -512,7 +512,7 @@ impl DoorTurn {
     fn passes(&self, condition: DoorCondition) -> bool {
         match condition {
             DoorCondition::SamusNear => self.inputs.she_is_near(self.position, self.timing.reach),
-            DoorCondition::RidleyHasFled => self.inputs.stage.ridley_has_fled(),
+            DoorCondition::RidleyHasFled => self.inputs.stage.has_ridley_fled(),
             DoorCondition::RidleyDefeated => self.inputs.ridley == RidleyOutcome::Defeated,
             DoorCondition::Getaway => self.inputs.stage == Stage::Getaway,
         }

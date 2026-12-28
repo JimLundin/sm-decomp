@@ -67,7 +67,7 @@ pub struct WarningInputs {
 
 impl WarningInputs {
     const fn can_glow(self) -> bool {
-        !self.fade_steps.under_way()
+        !self.fade_steps.is_under_way()
             && matches!(self.mode, WarningTurnMode::Playing)
             && self.finished.0.is_multiple_of(GLOW_PERIOD)
     }

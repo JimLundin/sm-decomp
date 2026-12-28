@@ -59,7 +59,7 @@ impl FadeSteps {
     }
 
     #[must_use]
-    pub const fn under_way(self) -> bool {
+    pub const fn is_under_way(self) -> bool {
         self.get() != Self::NONE.get()
     }
 }
