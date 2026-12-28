@@ -61,7 +61,7 @@ impl Hatches {
                     release_at: 0,
                 },
                 baby: self.baby.clone(),
-                fragments: vec![fragment; MOST_FRAGMENTS],
+                fragments: Vec::from_iter(std::iter::repeat_n(fragment, MOST_FRAGMENTS)),
                 droplets: Vec::new(),
                 splash: Program(Vec::from([Step::End])),
                 hatch_sound: self.hatch_sound,

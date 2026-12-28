@@ -68,18 +68,6 @@ enum WallVisibility {
     Hidden,
 }
 
-impl Cut {
-    #[cfg(test)]
-    const fn is_ridley_defeated(&self) -> bool {
-        matches!(self.ridley, RidleyOutcome::Defeated)
-    }
-
-    #[cfg(test)]
-    const fn is_door_locked(&self) -> bool {
-        matches!(self.door, Door::Locked)
-    }
-}
-
 pub(crate) fn is_warning_room(seed: &FrameRecord) -> bool {
     matches!(word(&seed.wram, ROUTINE), Ok(WARNING | ESCAPE))
 }
@@ -347,8 +335,10 @@ fn warning_native_admits_both_room_origins() {
         assert_eq!(anchor.phase, Phase::Ready, "{row} admitted phase");
         assert_eq!(anchor.station, 1, "{row} admitted Getaway stage");
         assert_eq!(word(&origin.wram, SUBTITLES).unwrap(), 0, "{row} English");
-        assert!(
-            anchor.is_door_locked() && !anchor.is_ridley_defeated(),
+        assert_eq!(anchor.door, Door::Locked, "{row} admitted room");
+        assert_eq!(
+            anchor.ridley,
+            RidleyOutcome::Undefeated,
             "{row} admitted room"
         );
         assert_eq!(anchor.countdown, hud::Countdown::Dormant);
@@ -416,7 +406,8 @@ fn warning_native_admits_both_room_origins() {
             "{row} only Ceres MainBoss changes"
         );
         assert_eq!(activated.phase, Phase::Escape);
-        assert!(activated.is_ridley_defeated() && !activated.is_door_locked());
+        assert_eq!(activated.ridley, RidleyOutcome::Defeated);
+        assert_eq!(activated.door, Door::Unlocked);
         assert_eq!(activated.walls, [WallVisibility::Hidden; 2]);
         assert!(matches!(activated.countdown, hud::Countdown::Begun(_)));
     }
@@ -555,10 +546,8 @@ fn warning_clock_holds_across_the_first_passage_steps() {
             let record = super::readers::record(&mut cache, cut).unwrap();
             let observed = state(&record).unwrap();
             assert_eq!(observed.phase, Phase::Escape, "{row} cut {cut}");
-            assert!(
-                observed.is_ridley_defeated() && !observed.is_door_locked(),
-                "{row} cut {cut}"
-            );
+            assert_eq!(observed.ridley, RidleyOutcome::Defeated, "{row} cut {cut}");
+            assert_eq!(observed.door, Door::Unlocked, "{row} cut {cut}");
             let clock = match observed.countdown {
                 hud::Countdown::Begun(clock) => Some(clock),
                 hud::Countdown::Dormant => None,
