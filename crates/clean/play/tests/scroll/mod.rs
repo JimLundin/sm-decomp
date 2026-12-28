@@ -1106,9 +1106,6 @@ fn an_outside_wrapped_move_keeps_its_span_question() {
 #[test]
 fn an_unsupported_reacting_cell_refuses_at_installation_and_dispatch() {
     use tilemap::ScrollUnsupported;
-    use types::room_cell::{
-        Inside, MarkMeaning, ReactingBody, ReactingKind, ReactingMark, ReactsTo,
-    };
 
     let vector = vector("C-scroll-contact-runs");
     let InitialRoom {
@@ -1118,18 +1115,7 @@ fn an_unsupported_reacting_cell_refuses_at_installation_and_dispatch() {
     } = vector.start();
     let elsewhere = xy([0, 0]);
     let at_centre = xy([8, 22]);
-    let reacting = RoomCell {
-        kind: CellKind::Reacting(ReactingKind {
-            reacts_to: ReactsTo::Touches,
-            body: ReactingBody::Air,
-        }),
-        mark: Mark::Reacting(ReactingMark {
-            number: 0,
-            means: MarkMeaning::Inert,
-            inside: Inside::HoldsNoPlace,
-        }),
-        ..air()
-    };
+    let reacting = touch_reacting_air();
     carried
         .blocks
         .cells
@@ -1153,6 +1139,24 @@ fn an_unsupported_reacting_cell_refuses_at_installation_and_dispatch() {
         ))),
     );
     assert_eq!(receivers.visits, [super::Visit::Pad, super::Visit::Blocks]);
+}
+
+fn touch_reacting_air() -> RoomCell {
+    use types::room_cell::{
+        Inside, MarkMeaning, ReactingBody, ReactingKind, ReactingMark, ReactsTo,
+    };
+    RoomCell {
+        kind: CellKind::Reacting(ReactingKind {
+            reacts_to: ReactsTo::Touches,
+            body: ReactingBody::Air,
+        }),
+        mark: Mark::Reacting(ReactingMark {
+            number: 0,
+            means: MarkMeaning::Inert,
+            inside: Inside::HoldsNoPlace,
+        }),
+        ..air()
+    }
 }
 
 fn lay_floor(blocks: &mut tilemap::State, y: u16) {
