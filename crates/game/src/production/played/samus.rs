@@ -158,7 +158,11 @@ impl super::State {
     ) -> Result<RoomTurn, Fault> {
         play::admit_scroll_player(&self.samus, &inputs.items).map_err(Fault::ScrollPlayer)?;
         let room = &self.passage.room;
-        let terrain = world::room(&room.blocks.cells, &room.content, &room.enemies);
+        let terrain = tilemap::RoomWorld {
+            cells: &room.blocks.cells,
+            content: &room.content,
+            enemies: &room.enemies,
+        };
         let world = super::ceres_doors::WithDoors::new(terrain, blocking);
         let player = play::Player {
             state: &self.samus,
