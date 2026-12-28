@@ -1199,13 +1199,7 @@ fn a_protected_effect_acknowledges_a_cue_it_does_not_select() {
     let _ = audio.play(&[], EVERY_FRAME).unwrap();
     let driver = &audio.state().groups[group];
     assert_eq!(driver.reply, Request::Cue(CueId::ContactSilence));
-    assert!(matches!(
-        driver.playback,
-        Playback::Active {
-            cue: CueId::Door,
-            ..
-        }
-    ));
+    assert_eq!(driver.playback.active_cue(), Some(CueId::Door));
     let _ = AudioPlayback::restore(&content, INVENTED, audio.into_state(), None).unwrap();
 }
 

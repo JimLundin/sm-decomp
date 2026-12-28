@@ -215,6 +215,14 @@ pub enum Playback {
 }
 impl Playback {
     #[must_use]
+    pub const fn active_cue(&self) -> Option<CueId> {
+        match self {
+            &Self::Active { cue, .. } => Some(cue),
+            Self::Empty | Self::Prepared { .. } => None,
+        }
+    }
+
+    #[must_use]
     pub fn owned_voices(&self) -> BTreeSet<EffectVoiceId> {
         let Self::Active { parts, .. } = self else {
             return BTreeSet::new();

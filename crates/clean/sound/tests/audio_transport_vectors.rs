@@ -278,6 +278,12 @@ fn ramp_turns(track: &TrackState) -> u8 {
     };
     ramp.remaining.get()
 }
+const fn root_cursor(position: &TrackPosition) -> Option<usize> {
+    match position {
+        &TrackPosition::Root { cursor } => Some(cursor),
+        TrackPosition::Repeated { .. } => None,
+    }
+}
 const fn repeats(track: &TrackState) -> u8 {
     match track.position {
         TrackPosition::Root { .. } => 0,
@@ -404,10 +410,7 @@ fn restart_vector(row: &RestartRow, fixture_mix: &SongMix) {
         row.after_other_repeat_remaining,
         "{id}"
     );
-    assert!(
-        matches!(second_track.position, TrackPosition::Root { .. }),
-        "{id}"
-    );
+    assert_ne!(root_cursor(&second_track.position), None, "{id}");
     assert_eq!(song.mix.master.0, row.after_master_loudness, "{id}");
 }
 fn control_vector(row: &ControlRow, fixture_mix: &SongMix) {

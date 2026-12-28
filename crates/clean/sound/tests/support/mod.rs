@@ -155,8 +155,9 @@ pub(crate) fn effect_vector(row: &EffectRow, mix: &SongMix) {
         play(&mut state, &fixture.content, &[], ONE_EFFECT_TURN);
     }
     let audio = &state.groups[fixture.group];
-    assert!(
-        matches!(audio.playback, Playback::Active { .. }),
+    assert_ne!(
+        audio.playback.active_cue(),
+        None,
         "allocation has completed"
     );
     let id = &row.id;
