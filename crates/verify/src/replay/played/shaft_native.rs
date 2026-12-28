@@ -455,12 +455,13 @@ fn check_placement(
         .map(|(_, vent)| vent.vent)
         .collect();
     let anchor = placing.actors.overlay().map(|head| head.anchor);
-    assert!(
+    assert_eq!(
         placing
             .actors
             .mounted_vents()
             .map(|(slot, _)| u16::from(slot.ordinal()))
-            .eq(native_slots.iter().copied())
+            .collect::<Vec<u16>>(),
+        native_slots
     );
     assert_eq!(mounted, vents);
     for (&slot, vent) in native_slots.iter().zip(&mounted) {

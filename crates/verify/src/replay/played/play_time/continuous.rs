@@ -160,7 +160,7 @@ fn check(end: End) {
         crate::replay::played::rows::RowLocation::new("chain-any-0011-DF45".into(), 239)
     );
     let compared = rows.clock_cuts.as_slice();
-    tests::diagnostic(format_args!(
+    tests::diagnostic(&format!(
         "{} prefix held={} clock_comparisons={} first={:?} last={:?} stop={:?}",
         fixture.indexed_case,
         report.held,
@@ -194,7 +194,7 @@ fn check(end: End) {
         } else {
             " (partial)"
         };
-        tests::diagnostic(format_args!(
+        tests::diagnostic(&format!(
             "{} {} cuts {}..={}{}",
             id, span.row, authored_start, held_end, label,
         ));

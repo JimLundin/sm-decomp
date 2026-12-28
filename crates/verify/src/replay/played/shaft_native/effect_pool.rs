@@ -145,8 +145,9 @@ fn live_bursts_restore_pending_fade_and_ordinary_room_effects() -> Result<(), Ou
         for continuation in &mut restored {
             let resumed: &mut Run<'_> = continuation;
             let replayed = resumed.step(&turn)?;
-            assert!(
-                compare(&fields, &replayed).is_ok(),
+            assert_eq!(
+                compare(&fields, &replayed).err(),
+                None,
                 "restored effect observations at {cut}"
             );
             assert_eq!(
@@ -185,8 +186,14 @@ fn restore_effects<'a>(run: &super::super::Run<'a>, cut: u64) -> super::super::R
         .escape_shaft
         .as_ref()
         .unwrap();
-    assert!(
-        shaft.effects.slots().places().iter().any(Option::is_some),
+    assert_ne!(
+        shaft
+            .effects
+            .slots()
+            .places()
+            .iter()
+            .position(Option::is_some),
+        None,
         "occupied checkpoint at {cut}"
     );
     let bytes = canonical::try_to_bytes(&shaft.effects).unwrap();
@@ -224,7 +231,7 @@ fn restore_effects<'a>(run: &super::super::Run<'a>, cut: u64) -> super::super::R
                     Err(Fault::Actor(ActorFault::SHAFT_EFFECT_CONTENT))
                 );
                 let slots = restored.effects.slots();
-                assert!(slots.places().iter().all(Option::is_none));
+                assert_eq!(slots.places().iter().position(Option::is_some), None);
             }
             restored
                 .restore_effects(&bytes, run.played.content().shaft_burst_art.as_ref())

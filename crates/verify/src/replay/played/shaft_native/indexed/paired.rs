@@ -356,7 +356,7 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
             "paired gameplay route or physical picture coverage",
         ));
     }
-    tests::diagnostic(format_args!(
+    tests::diagnostic(&format!(
         "paired 210 cuts, ordinary {}, dust changes {}, positive picture fields {checked_pictures}, front changes ordinary {} passage {}",
         pair.ordinary_turns, pair.dust_changes, front.ordinary, front.passage,
     ));
@@ -402,7 +402,7 @@ fn carried_passage_jump_history_without_front_scroll_writes() -> Result<(), Outc
         .paired_gameplay
         .and_then(|pair| pair.front)
         .expect("front-scroll pair");
-    tests::diagnostic(format_args!(
+    tests::diagnostic(&format!(
         "paired 331 cuts, native jump fields {history_checks}, resumed ordinary at {resumed}, enabled front-scroll changes ordinary {} passage {}",
         foreground.ordinary, foreground.passage,
     ));
@@ -506,8 +506,7 @@ fn fresh_arrival_keeps_transfer_progress_with_display_discarded() -> Result<(), 
     }
     assert!(!run.view()?.state.arrival.preparing());
     assert_ne!(run.view()?.video.standard_objects(), None);
-    let published_tiles = run.view()?.video.video.memory.vram != initial.vram;
-    assert!(published_tiles);
+    assert_ne!(run.view()?.video.video.memory.vram, initial.vram);
     assert_ne!(run.view()?.video.video.committed.brightness, initial_light);
     Ok(())
 }
@@ -532,7 +531,7 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
         let row = &place.row;
         let local = place.local_cut;
         let _ = turn.fields(&mut run).map_err(|error| {
-            tests::diagnostic(format_args!(
+            tests::diagnostic(&format!(
                 "Blackout pair at {cut} ({row} {local}): {error:?}"
             ));
             error
@@ -554,7 +553,7 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
         let row = &place.row;
         let local = place.local_cut;
         let _ = turn.fields(&mut run).map_err(|error| {
-            tests::diagnostic(format_args!(
+            tests::diagnostic(&format!(
                 "Blackout pair at {cut} ({row} {local}): {error:?}"
             ));
             error

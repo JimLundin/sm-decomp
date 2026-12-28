@@ -113,12 +113,12 @@ fn the_added_shutter_opens_once_during_ordinary_replay() {
     at_station(
         "chain-any-0005-E06B",
         1..=340,
-        |mut run, mut records, playback| {
+        |seeded, mut records, playback| {
             use data::assets::world::rooms::CERES_RIDLEY_ROOM;
             use game::production::RoomAdmission;
             const FIXTURE_SHUTTER_TEXT: &str =
                 include_str!("../../../../../../scenarios/replay/fixture_shutter.toml");
-            let base = run.played.content().clone();
+            let base = seeded.played.content().clone();
             let mut plans = base.loader.into_plans();
             let room = plans.rooms.get_mut(&CERES_RIDLEY_ROOM).unwrap();
             let shutter = toml::from_str(FIXTURE_SHUTTER_TEXT).unwrap();
@@ -127,9 +127,14 @@ fn the_added_shutter_opens_once_during_ordinary_replay() {
                 loader: plans.prepare(),
                 ..base
             };
-            run.played = RoomAdmission::new(content, run.played.rules().clone()).unwrap();
-            let initial = RoomAdmission::into_room(run.production).unwrap();
-            run.production = run.played.admit(initial).unwrap();
+            let played = RoomAdmission::new(content, seeded.played.rules().clone()).unwrap();
+            let initial = RoomAdmission::into_room(seeded.production).unwrap();
+            let production = played.admit(initial).unwrap();
+            let mut run = Run {
+                production,
+                played,
+                ..seeded
+            };
             records
                 .replay(playback, (), |(), turn, _| shutter_turn(&mut run, turn))
                 .expect("a single door offer on the first ordinary turn");

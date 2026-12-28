@@ -246,7 +246,7 @@ fn ordinary_samus_strips_publish_through_restore() -> Result<(), Outcome> {
         },
     )?;
     assert!(changed > 0, "the native run must change a Samus strip");
-    super::tests::diagnostic(format_args!(
+    super::tests::diagnostic(&format!(
         "ORDINARY SAMUS STRIPS row={row} cuts=7..15 changed={changed} restored=9"
     ));
     Ok(())

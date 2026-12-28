@@ -334,7 +334,7 @@ pub(super) fn check_native_publication_rollback(
         output.standing_publication,
         game::state::video::StandingStrips::default()
     );
-    super::super::tests::diagnostic(format_args!("BLACKOUT PUBLICATION ROLLBACK {cut}"));
+    super::super::tests::diagnostic(&format!("BLACKOUT PUBLICATION ROLLBACK {cut}"));
     Ok(())
 }
 

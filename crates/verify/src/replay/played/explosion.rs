@@ -155,7 +155,7 @@ pub(super) fn through(
                 restored_owners.transport() == audio.as_ref(),
                 "shaft cut {cut} changed held audio"
             );
-            super::tests::diagnostic(format_args!(
+            super::tests::diagnostic(&format!(
                 "SHAFT_OWNERS cut {cut} preserved its queued audio after restore"
             ));
         }

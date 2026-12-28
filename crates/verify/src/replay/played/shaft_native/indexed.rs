@@ -11,7 +11,7 @@ use crate::replay::{
     readers::ExpectedCut,
     result::Outcome,
     runner,
-    sprites::{SpritePicture, oam_bytes},
+    sprites::{SpritePicture, SpriteTile, oam_bytes},
 };
 use core::ops::Range;
 use game::production::played::{room_video::RoomVideo, station};
@@ -112,13 +112,32 @@ fn selected_draws(picture: &SpritePicture, slots: Range<usize>) -> Result<Vec<u8
     let placements = picture.placements(slots.clone());
     let length = u16::try_from(placements.len())
         .map_err(|_| data_failure(None, "shaft object drawing length"))?;
-    let mut shown = length.to_le_bytes().to_vec();
-    shown.extend(placements);
-    for tile in picture.tiles(slots) {
-        shown.extend(tile.coverage());
-        shown.extend(tile.selection()?);
-    }
-    Ok(shown)
+    let tiles = picture
+        .tiles(slots)
+        .iter()
+        .map(tile_bytes)
+        .collect::<Result<Vec<[u8; 8]>, Outcome>>()?;
+    Ok([
+        length.to_le_bytes().as_slice(),
+        &placements,
+        tiles.as_flattened(),
+    ]
+    .concat())
+}
+
+fn tile_bytes(tile: &SpriteTile) -> Result<[u8; 8], Outcome> {
+    let [x, y, columns, rows] = tile.coverage();
+    let [address_low, address_high, palette_low, palette_high] = tile.selection()?;
+    Ok([
+        x,
+        y,
+        columns,
+        rows,
+        address_low,
+        address_high,
+        palette_low,
+        palette_high,
+    ])
 }
 
 fn prepared_video(video: &Video, display: &Registers) -> Result<SpritePicture, Outcome> {
@@ -266,17 +285,22 @@ fn locked_picture(
     pending: impl Fn(&str, Range<usize>) -> Result<PictureRead<Observation>, Outcome>,
     published: impl Fn(&str, Range<usize>) -> Result<PictureRead<Observation>, Outcome>,
 ) -> Result<Vec<PictureRead<Observation>>, Outcome> {
-    let mut observations = Vec::from([
+    let locked = [
         pending("shaft-picture.pending-locked-prefix", 0..prefix)?,
         published("shaft-picture.published-locked-prefix", 0..prefix)?,
-    ]);
-    if retained > prefix {
-        observations.extend([
+    ];
+    let mounted = if retained > prefix {
+        Some([
             pending("mounted-vent.pending-oam", prefix..retained)?,
             published("mounted-vent.published-oam", prefix..retained)?,
-        ]);
-    }
-    Ok(observations)
+        ])
+    } else {
+        None
+    };
+    Ok(locked
+        .into_iter()
+        .chain(mounted.into_iter().flatten())
+        .collect())
 }
 
 pub(in crate::replay::played) fn check_vent_offers(

@@ -64,12 +64,13 @@ fn locked_vent_picture_ignores_a_hidden_tail_but_checks_a_shown_piece() -> Resul
     let mut mutated = video.clone();
     mutated.video.memory.oam.low[hidden].tile ^= 1;
     mutated.video.memory.oam.low[hidden].attributes ^= 0x0e;
-    let equivalent = {
-        let changed = compare(&mutated)?;
-        changed.native == baseline.native && changed.held == baseline.held
-    };
-    assert!(
-        equivalent,
+    let changed = compare(&mutated)?;
+    assert_eq!(
+        changed.native, baseline.native,
+        "hidden vent attributes do not change the visible draw"
+    );
+    assert_eq!(
+        changed.held, baseline.held,
         "hidden vent attributes do not change the visible draw"
     );
 

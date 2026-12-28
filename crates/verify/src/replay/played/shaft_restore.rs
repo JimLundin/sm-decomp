@@ -117,7 +117,7 @@ fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome
         restored.len(),
         hall_checkpoints.len() + shaft_checkpoints.len()
     );
-    super::tests::diagnostic(format_args!(
+    super::tests::diagnostic(&format!(
         "SHAFT RESTORE {} checkpoints, {suffix_cuts} matching suffix cuts through shaft/165, placement hall/169, reach shaft/164",
         restored.len(),
     ));
@@ -177,7 +177,10 @@ fn check_work_edge(
             local_cut: 239,
         } => {
             assert!(!super::finished(record));
-            assert!(matches!(outputs.station.shaft_actors, Some(turn) if turn.figure.is_some()));
+            assert_ne!(
+                outputs.station.shaft_actors.and_then(|turn| turn.figure),
+                None
+            );
         }
         RowLocation {
             row: HALL,
@@ -190,7 +193,10 @@ fn check_work_edge(
             row: HALL,
             local_cut: 241,
         } => {
-            assert!(matches!(outputs.station.shaft_actors, Some(turn) if turn.burst.is_some()));
+            assert_ne!(
+                outputs.station.shaft_actors.and_then(|turn| turn.burst),
+                None
+            );
         }
         _ => {}
     }
@@ -201,8 +207,5 @@ fn assert_restore_fault(
     observed: &Result<RoomSnapshot, AdmissionFault>,
     expected: &AdmissionFault,
 ) {
-    assert!(match observed {
-        Err(fault) => fault == expected,
-        Ok(_) => false,
-    });
+    assert_eq!(observed.as_ref().err(), Some(expected));
 }

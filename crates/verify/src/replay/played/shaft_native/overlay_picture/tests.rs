@@ -18,7 +18,7 @@ fn put(wram: &mut [u8], field: SlotField, value: u16) {
 
 #[test]
 fn overlay_seed_checks_fresh_and_held_native_pictures() -> Result<(), Outcome> {
-    let mut wram = vec![0; 0x2000];
+    let mut wram = [0_u8; 0x2000];
     let program = OverlayProgram::new(FigureId(1), Frames::of::<3>());
     assert_eq!(seed(&wram, &program)?, None);
 
@@ -79,14 +79,19 @@ fn authored_overlay_changes_fail_at_the_first_production_show() -> Result<(), Ou
         let mut rows = open_rows(&sources, &lock, super::super::HALL)?;
         let seed = rows.record(0)?;
         let controller = seed_controller(&seed)?;
-        let mut run = Run::from_record(&seed, &content, &witnesses)?;
+        let seeded = Run::from_record(&seed, &content, &witnesses)?;
         let changed = game::production::played::Content {
             overlay_program: check.program,
-            ..run.played.content().clone()
+            ..seeded.played.content().clone()
         };
-        run.played = RoomAdmission::new(changed, run.played.rules().clone()).unwrap();
-        let room = RoomAdmission::into_room(run.production).unwrap();
-        run.production = run.played.admit(room).unwrap();
+        let played = RoomAdmission::new(changed, seeded.played.rules().clone()).unwrap();
+        let room = RoomAdmission::into_room(seeded.production).unwrap();
+        let production = played.admit(room).unwrap();
+        let mut run = Run {
+            production,
+            played,
+            ..seeded
+        };
 
         let outcome = rows.replay(
             Playback::new(seed, controller, 1..=240),

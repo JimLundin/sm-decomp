@@ -59,9 +59,7 @@ fn mounted_vents_preserve_the_hidden_sprite_suffix() -> Result<(), Outcome> {
         compare_suffix(&current, &video)?;
         previous = current;
     }
-    super::super::tests::diagnostic(format_args!(
-        "MOUNTED_VENT_OAM shaft=165..241 cuts=77 slots=24..127"
-    ));
+    super::super::tests::diagnostic("MOUNTED_VENT_OAM shaft=165..241 cuts=77 slots=24..127");
     Ok(())
 }
 
@@ -117,56 +115,70 @@ fn observed_draws(
     previous: &FrameRecord,
     current: &FrameRecord,
 ) -> Result<Vec<ObservedPuff>, Outcome> {
+    let camera = Pair {
+        x: word(&current.wram, 0x911)?,
+        y: word(&current.wram, 0x915)?,
+    };
+    let puffs = slots(&current.wram)?
+        .into_iter()
+        .map(|slot| observed_puff(previous, current, camera, slot))
+        .collect::<Result<Vec<Option<ObservedPuff>>, Outcome>>()?;
+    Ok(puffs
+        .into_iter()
+        .flatten()
+        .filter(ObservedPuff::is_in_view)
+        .collect())
+}
+
+fn observed_puff(
+    previous: &FrameRecord,
+    current: &FrameRecord,
+    camera: Pair<u16>,
+    slot: u16,
+) -> Result<Option<ObservedPuff>, Outcome> {
+    let vent = read_vent(&current.wram, slot, Place::TurningShaft)?;
+    let Some(figure) = vent.puff() else {
+        return Ok(None);
+    };
+    let offset = 0x7010_usize.wrapping_add(usize::from(slot).wrapping_mul(64));
+    let shaken = shake(previous, current, slot)?;
+    let x = vent
+        .position
+        .x
+        .0
+        .wrapping_sub(camera.x)
+        .wrapping_add(word(&current.wram, offset)?)
+        .wrapping_add_signed(shaken)
+        .cast_signed();
+    let y = vent
+        .position
+        .y
+        .0
+        .wrapping_sub(camera.y)
+        .wrapping_add(word(&current.wram, offset.wrapping_add(2))?)
+        .cast_signed();
+    Ok(Some(ObservedPuff {
+        facing: vent.facing,
+        figure,
+        origin: Pair { x, y },
+    }))
+}
+
+fn shake(previous: &FrameRecord, current: &FrameRecord, slot: u16) -> Result<i16, Outcome> {
     let bad = || data_failure(Some(current.index), "mounted vent draw inputs");
-    let read = |frame: &FrameRecord, slot, field: SlotField| {
+    let read = |frame: &FrameRecord, field: SlotField| {
         ENEMY_DATA
             .word(field, slot)
             .and_then(|descriptor| descriptor.read(&frame.wram))
             .map_err(|_| bad())
     };
-    let camera = Pair {
-        x: word(&current.wram, 0x911)?,
-        y: word(&current.wram, 0x915)?,
-    };
-    let mut draws = Vec::new();
-    for slot in slots(&current.wram)? {
-        let vent = read_vent(&current.wram, slot, Place::TurningShaft)?;
-        let Some(figure) = vent.puff() else {
-            continue;
-        };
-        let offset = 0x7010_usize.wrapping_add(usize::from(slot).wrapping_mul(64));
-        let shake = if read(previous, slot, ENEMY_SHAKE_TIMER)? == 0 {
-            0
-        } else if read(current, slot, ENEMY_FRAME_COUNTER)? & 2 == 0 {
-            1
-        } else {
-            -1
-        };
-        let x = vent
-            .position
-            .x
-            .0
-            .wrapping_sub(camera.x)
-            .wrapping_add(word(&current.wram, offset)?)
-            .wrapping_add_signed(shake)
-            .cast_signed();
-        let y = vent
-            .position
-            .y
-            .0
-            .wrapping_sub(camera.y)
-            .wrapping_add(word(&current.wram, offset.wrapping_add(2))?)
-            .cast_signed();
-        let puff = ObservedPuff {
-            facing: vent.facing,
-            figure,
-            origin: Pair { x, y },
-        };
-        if puff.is_in_view() {
-            draws.push(puff);
-        }
+    if read(previous, ENEMY_SHAKE_TIMER)? == 0 {
+        Ok(0)
+    } else if read(current, ENEMY_FRAME_COUNTER)? & 2 == 0 {
+        Ok(1)
+    } else {
+        Ok(-1)
     }
-    Ok(draws)
 }
 
 #[cfg(test)]

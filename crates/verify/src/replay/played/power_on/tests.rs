@@ -992,7 +992,7 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
     }
     assert_eq!(restored.len(), recorded_interruptions);
     assert_eq!(releases, 1);
-    crate::replay::played::tests::diagnostic(format_args!(
+    crate::replay::played::tests::diagnostic(&format!(
         "DISCOVERY_LOCAL cuts={} interrupted_checkpoints={} release_checkpoints={} end={}",
         cuts.end().saturating_sub(window.origin),
         restored.len(),
