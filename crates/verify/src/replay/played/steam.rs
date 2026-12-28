@@ -183,11 +183,11 @@ fn read_vent(wram: &[u8], slot: u16, place: Place) -> Result<Reading, Outcome> {
         FirstPuffWait::new(wait).ok_or_else(bad)
     };
     let hold = || Frames::new(read(source::ENEMY_INSTRUCTION_TIMER)?).ok_or_else(bad);
-    let picture = match instruction.checked_sub(list) {
-        Some(0) if figure == 0x804f => Ok(Picture::Placed(wait()?)),
-        Some(6) => Ok(Picture::Waiting(wait()?)),
-        Some(0x12) if figure == first_figure => Ok(Picture::Rest(hold()?)),
-        Some(offset @ 0x18..=0x30) if offset.is_multiple_of(4) => {
+    let picture = match (instruction.checked_sub(list), figure) {
+        (Some(0), 0x804f) => Ok(Picture::Placed(wait()?)),
+        (Some(6), _) => Ok(Picture::Waiting(wait()?)),
+        (Some(0x12), current) if current == first_figure => Ok(Picture::Rest(hold()?)),
+        (Some(offset @ 0x18..=0x30), _) if offset.is_multiple_of(4) => {
             let row = usize::from(offset.wrapping_sub(0x14) / 4);
             Ok(Picture::Puff {
                 row,

@@ -268,13 +268,13 @@ const fn recorded_mode(raw: u16) -> Option<Mode> {
 }
 
 pub(crate) fn expected_mode(wram: &[u8], previous: Mode) -> Result<Mode, Outcome> {
-    match recorded_mode(word(wram, GAME_STATE)?) {
-        Some(Mode::Intro) if super::flight::start(wram)? == super::flight::Start::Begins => {
+    match (recorded_mode(word(wram, GAME_STATE)?), previous) {
+        (Some(Mode::Intro), _) if super::flight::start(wram)? == super::flight::Start::Begins => {
             Ok(Mode::FlightToCeres)
         }
-        Some(mode) => Ok(mode),
-        None if previous == Mode::PowerOn => Ok(Mode::PowerOn),
-        None => Err(data_failure(None, "recorded front-end mode")),
+        (Some(mode), _) => Ok(mode),
+        (None, Mode::PowerOn) => Ok(Mode::PowerOn),
+        (None, _) => Err(data_failure(None, "recorded front-end mode")),
     }
 }
 
