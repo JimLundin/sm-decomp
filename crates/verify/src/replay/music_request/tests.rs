@@ -6,7 +6,7 @@ use crate::replay::tests::write_word;
 use data::assets::music::track_at;
 use sound::{
     MusicChange, MusicHeard, MusicRequest, MusicRequestState, MusicSet, MusicTrack,
-    MusicTrackSelection,
+    MusicTrackSelection, MusicWaiting,
 };
 
 fn music_memory() -> Vec<u8> {
@@ -26,7 +26,7 @@ fn the_bank_reads_back_the_numbers_it_writes() {
     write_word(&mut wram, 0x07f3, 0x2d);
     write_word(&mut wram, 0x07f5, 7);
     let reply = super::reply(&wram).unwrap();
-    assert!(!reply.waiting.is_waiting());
+    assert_eq!(reply.waiting, MusicWaiting::Ready);
     assert_eq!(reply.set, Some(MusicSet::CERES));
     assert_eq!(reply.track, track_at(7).unwrap());
     assert_eq!(
@@ -149,7 +149,7 @@ fn a_saved_countdown_keeps_the_active_command_and_waiting_order() {
     write_word(&mut wram, COMMANDS, 5);
     write_word(&mut wram, HOLD, 4);
     let mut state = restore(&wram, SetUpload::Idle);
-    assert!(state.reply().waiting.is_waiting());
+    assert_eq!(state.reply().waiting, MusicWaiting::Pending);
     assert_eq!(state.checkpoint().hold.get(), 4);
     assert_eq!(state.checkpoint().waiting.len(), 1);
     for _ in 0..3 {
@@ -160,7 +160,7 @@ fn a_saved_countdown_keeps_the_active_command_and_waiting_order() {
         let _ = state.service();
     }
     assert_eq!(state.reply().track, track_at(5).unwrap());
-    assert!(!state.reply().waiting.is_waiting());
+    assert_eq!(state.reply().waiting, MusicWaiting::Ready);
     for (offset, value) in [
         (START, 1),
         (NEXT, 16),
@@ -205,7 +205,7 @@ fn a_pending_set_load_is_distinct_from_a_queued_set() {
     write_word(&mut wram, NEXT, 0);
     let stranded = restore(&wram, SetUpload::Idle);
     assert_eq!(stranded.checkpoint().left_behind.get(), 1);
-    assert!(stranded.reply().waiting.is_waiting());
+    assert_eq!(stranded.reply().waiting, MusicWaiting::Pending);
     assert_eq!(
         read_state(&wram, SetUpload::InProgress)
             .ok()

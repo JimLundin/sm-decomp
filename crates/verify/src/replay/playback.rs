@@ -563,11 +563,11 @@ pub(crate) fn actual(
     production: &Production,
     report: CutReport,
 ) -> Result<Vec<Observation>, Outcome> {
-    let Some(ModeState::Intro(IntroState::Playback(phase))) = production.world().mode.as_ref()
+    let Some(&ModeState::Intro(IntroState::Playback(phase))) = production.world().mode.as_ref()
     else {
         return Err(data_failure(None, "playback owned scope"));
     };
-    let mut fields = PlaybackState::actual(*phase).fields()?;
+    let mut fields = PlaybackState::actual(phase).fields()?;
     fields.extend(Publication::actual(report).fields()?);
     Ok(fields)
 }
@@ -616,11 +616,22 @@ fn holding_a_started_scene_keeps_its_phase_without_reissuing_the_handoff() {
         )
         .unwrap();
     let held = reader.held(&production).unwrap();
-    assert!(
-        started.contains(
-            &Observation::encoded("playback.start", &Some(Handoff::StartBattle)).unwrap()
-        )
+    let start = Observation::encoded("playback.start", &Some(Handoff::StartBattle)).unwrap();
+    assert_ne!(
+        started.iter().position(|observation| observation == &start),
+        None,
+        "started must contain the battle start"
     );
-    assert!(held.contains(&Observation::encoded("playback.phase", &Phase::Battle).unwrap()));
-    assert!(held.contains(&Observation::encoded("playback.start", &None::<Handoff>).unwrap()));
+    let phase = Observation::encoded("playback.phase", &Phase::Battle).unwrap();
+    assert_ne!(
+        held.iter().position(|observation| observation == &phase),
+        None,
+        "held must contain the battle phase"
+    );
+    let no_start = Observation::encoded("playback.start", &None::<Handoff>).unwrap();
+    assert_ne!(
+        held.iter().position(|observation| observation == &no_start),
+        None,
+        "held must contain the cleared start"
+    );
 }

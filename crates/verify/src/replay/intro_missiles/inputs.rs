@@ -28,19 +28,25 @@ struct DemoEntry {
 
 pub(crate) struct Demo(Vec<Buttons>);
 
+const fn demo_address(entry: u16) -> RomAddress {
+    RomAddress::new(0x91, DEMO_FIRST.wrapping_add(entry.wrapping_mul(6)))
+}
+
+fn held_controls(
+    DemoEntry { first, duration }: DemoEntry,
+) -> std::iter::Chain<std::iter::Once<Buttons>, std::iter::RepeatN<Buttons>> {
+    std::iter::once(first).chain(std::iter::repeat_n(
+        Buttons { fresh: 0, ..first },
+        duration.saturating_sub(1),
+    ))
+}
+
 impl Demo {
     pub(crate) fn load(rom: Lorom<'_>) -> Result<Self, Outcome> {
-        let mut controls = Vec::new();
-        for entry in 0..DEMO_ENTRIES {
-            let address = RomAddress::new(0x91, DEMO_FIRST.wrapping_add(entry.wrapping_mul(6)));
-            let DemoEntry { first, duration } = demo_entry(rom, address)?;
-            controls.push(first);
-            controls.extend(std::iter::repeat_n(
-                Buttons { fresh: 0, ..first },
-                duration.saturating_sub(1),
-            ));
-        }
-        Ok(Self(controls))
+        let entries = (0..DEMO_ENTRIES)
+            .map(|entry| demo_entry(rom, demo_address(entry)))
+            .collect::<Result<Vec<DemoEntry>, Outcome>>()?;
+        Ok(Self(entries.into_iter().flat_map(held_controls).collect()))
     }
 
     fn at(&self, beat: usize) -> Buttons {

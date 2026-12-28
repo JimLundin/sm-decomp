@@ -27,23 +27,25 @@ fn selections_take_every_case_and_refuse_empty_duplicate_or_unknown_ones() {
         index.select(&[], None, None).unwrap().len(),
         index.cases.len()
     );
-    assert!(matches!(
-        index.select(&[], Some("audio-transport/EffectResources"), None),
-        Err(IndexFault::Empty)
-    ));
+    assert_eq!(
+        index
+            .select(&[], Some("audio-transport/EffectResources"), None)
+            .err(),
+        Some(IndexFault::Empty)
+    );
     let id = CaseId("audio/native-control".to_owned());
-    assert!(
-        matches!(
-            index.select(&[id.clone(), id], None, None),
-            Err(IndexFault::DuplicateSelection(CaseId(reported))) if reported == "audio/native-control"
-        ),
+    assert_eq!(
+        index.select(&[id.clone(), id], None, None).err(),
+        Some(IndexFault::DuplicateSelection(CaseId(
+            "audio/native-control".to_owned()
+        ))),
         "selection reported the wrong duplicate refusal"
     );
-    assert!(
-        matches!(
-            index.select(&[CaseId("missing/case".to_owned())], None, None),
-            Err(IndexFault::UnknownCase(CaseId(reported))) if reported == "missing/case"
-        ),
+    assert_eq!(
+        index
+            .select(&[CaseId("missing/case".to_owned())], None, None)
+            .err(),
+        Some(IndexFault::UnknownCase(CaseId("missing/case".to_owned()))),
         "selection reported the wrong unknown refusal"
     );
 }
@@ -87,7 +89,8 @@ fn native_packets_remain_attached_to_cases_extracted_from_the_index() {
         operations: sender.operations.clone(),
         ..toml::from_str(&toml::to_string(sender).unwrap()).unwrap()
     };
-    assert!(standalone.native_packet.is_some() && standalone.validate().is_ok());
+    assert!(standalone.native_packet.is_some());
+    assert_eq!(standalone.validate(), Ok(()));
     let constructed = index
         .cases
         .iter()
@@ -99,13 +102,10 @@ fn native_packets_remain_attached_to_cases_extracted_from_the_index() {
         native_packet: standalone.native_packet,
         ..constructed
     };
-    {
-        let result = with_packet.validate();
-        assert!(
-            matches!(&result, Err(IndexFault::InvalidCase(id)) if id == &with_packet.id),
-            "{result:?}"
-        );
-    }
+    assert_eq!(
+        with_packet.validate(),
+        Err(IndexFault::InvalidCase(with_packet.id))
+    );
 
     let mut document: super::IndexDocument = toml::from_str(INDEX).unwrap();
     let packets = document.native_packet.as_mut().unwrap();
@@ -148,10 +148,9 @@ fn witnessed_records_require_an_explicit_source_after_renaming() {
         case.id.0.push_str("-reissued");
         assert_eq!(case.validate(), Ok(()));
         case.ordinary_witness = None;
-        let result = case.validate();
-        assert!(
-            matches!(&result, Err(IndexFault::InvalidCase(id)) if id == &case.id),
-            "{result:?}"
+        assert_eq!(
+            case.validate(),
+            Err(IndexFault::InvalidCase(case.id.clone()))
         );
     }
 }
@@ -183,13 +182,7 @@ fn shared_fixture_pairs_travel_with_selected_cases() {
             ..original
         }
     };
-    {
-        let result = wrong.validate();
-        assert!(
-            matches!(&result, Err(IndexFault::InvalidCase(id)) if id == &wrong.id),
-            "{result:?}"
-        );
-    }
+    assert_eq!(wrong.validate(), Err(IndexFault::InvalidCase(wrong.id)));
 
     let standalone = super::Case {
         operations: first.operations.clone(),
@@ -209,10 +202,10 @@ fn shared_fixture_pairs_travel_with_selected_cases() {
         "dir/sub/file",
     ] {
         first.fixture.as_mut().unwrap().expected.path = path.to_owned();
-        let result = first.validate();
-        assert!(
-            matches!(&result, Err(IndexFault::InvalidCase(id)) if id == &first.id),
-            "{path}: {result:?}"
+        assert_eq!(
+            first.validate(),
+            Err(IndexFault::InvalidCase(first.id.clone())),
+            "{path}"
         );
     }
 }
@@ -257,10 +250,10 @@ fn public_recipe_cannot_borrow_undeclared_inputs_or_start_at_its_end() {
         phase: "before".into(),
         claim: "observed".into(),
     });
-    assert!(matches!(
+    assert_eq!(
         boundary.validate(),
-        Err(IndexFault::InvalidCase(_))
-    ));
+        Err(IndexFault::InvalidCase(boundary.id.clone()))
+    );
     let case = {
         let original = index.cases.first().unwrap().clone();
         super::Case {
@@ -270,7 +263,7 @@ fn public_recipe_cannot_borrow_undeclared_inputs_or_start_at_its_end() {
             ..original
         }
     };
-    assert!(matches!(case.validate(), Err(IndexFault::InvalidCase(_))));
+    assert_eq!(case.validate(), Err(IndexFault::InvalidCase(case.id)));
 }
 
 #[test]

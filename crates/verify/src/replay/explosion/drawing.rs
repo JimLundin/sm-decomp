@@ -9,7 +9,8 @@ use game::production::Production;
 use game::production::played::explosion::Output;
 use render::light::FadeCount;
 use scenes::explosion::state::{
-    AsteroidField, BackdropFrame, Burst, BurstGroup, BurstShow, BurstTrack, ExplosionStage,
+    AsteroidField, BackdropFrame, Burst, BurstGroup, BurstShow, BurstTrack, ExplosionScene,
+    ExplosionStage,
 };
 use scenes::explosion::{MapRegion, SceneEvent};
 use scenes::zebes::content::SubtitleChoice;
@@ -267,13 +268,11 @@ fn drawn(
     state: &game::production::played::explosion::State,
     content: &Station,
 ) -> Result<Vec<Observation>, Outcome> {
-    let mut fields = Vec::new();
     let scene = &state.model.scene;
     let pose = [u16::from(scene.pose.angle.0), scene.pose.zoom.get()]
         .into_iter()
         .chain(fixed_pair(scene.pose.scroll.x))
         .chain(fixed_pair(scene.pose.scroll.y));
-    fields.push(words("pose", pose));
     let fade = if matches!(
         scene.stage,
         ExplosionStage::WaitingForMusic | ExplosionStage::Revealing | ExplosionStage::Dimming
@@ -293,30 +292,44 @@ fn drawn(
         | ExplosionStage::Dimming
         | ExplosionStage::Complete => 0,
     };
-    fields.push(timers(
-        u16::try_from(scene.age.0).map_err(|_| data_failure(None, "station picture age"))?,
-        fade,
-        hold,
-    )?);
-    let mut sky = Vec::new();
-    for field in [AsteroidField::Large, AsteroidField::Small] {
-        sky.extend(fixed_pair(scene.asteroids[field]));
-        let y = content.scene.sky.asteroids[field].start.y;
-        sky.extend(fixed_pair(fixed(Wrapping(y.cast_unsigned()), 0)));
-    }
-    fields.push(backdrop(sky, scenes::explosion::backdrop_frame(scene.age))?);
-    let mut bursts = Vec::new();
-    for burst in &scene.bursts {
-        let track = &content.scene.tracks[burst.id.group];
-        let position = PositionWords::played(burst.position);
-        bursts.push(ObservedBurst {
-            group: burst.id.group,
-            occurrence: u16::from(burst.id.occurrence.get()),
-            age: burst_age(burst, track).ok_or_else(|| data_failure(None, "station burst age"))?,
-            picture: burst_sample(burst, track)?,
-            position: position.words(),
-        });
-    }
-    fields.push(Observation::encoded("explosion.bursts", &bursts)?);
-    Ok(fields)
+    let sky = [AsteroidField::Large, AsteroidField::Small]
+        .into_iter()
+        .flat_map(|field| asteroid_words(scene.asteroids[field], &content.scene, field))
+        .collect();
+    Ok(Vec::from([
+        words("pose", pose),
+        timers(
+            u16::try_from(scene.age.0).map_err(|_| data_failure(None, "station picture age"))?,
+            fade,
+            hold,
+        )?,
+        backdrop(sky, scenes::explosion::backdrop_frame(scene.age))?,
+        Observation::encoded(
+            "explosion.bursts",
+            &scene
+                .bursts
+                .iter()
+                .map(|burst| observed_burst(burst, &content.scene))
+                .collect::<Result<Vec<ObservedBurst>, Outcome>>()?,
+        )?,
+    ]))
+}
+
+fn asteroid_words(position: Fixed, scene: &ExplosionScene, field: AsteroidField) -> [u16; 4] {
+    let [whole, fraction] = fixed_pair(position);
+    let start = scene.sky.asteroids[field].start.y.cast_unsigned();
+    let [start_whole, start_fraction] = fixed_pair(fixed(Wrapping(start), 0));
+    [whole, fraction, start_whole, start_fraction]
+}
+
+fn observed_burst(burst: &Burst, scene: &ExplosionScene) -> Result<ObservedBurst, Outcome> {
+    let track = &scene.tracks[burst.id.group];
+    let position = PositionWords::played(burst.position);
+    Ok(ObservedBurst {
+        group: burst.id.group,
+        occurrence: u16::from(burst.id.occurrence.get()),
+        age: burst_age(burst, track).ok_or_else(|| data_failure(None, "station burst age"))?,
+        picture: burst_sample(burst, track)?,
+        position: position.words(),
+    })
 }

@@ -98,21 +98,23 @@ fn dark_left(now: &FrameRecord, requested: u16) -> Result<u16, Outcome> {
 }
 
 fn colour_requests(prior: &FrameRecord, now: &FrameRecord) -> Result<Vec<Request>, Outcome> {
-    let mut requests = Vec::new();
-    let mut other_effect = None;
-    for slot in (0..16).step_by(2) {
-        let at = EFFECT_IDS.saturating_add(slot);
-        if at != LIGHT_PLACE {
-            other_effect = core::num::NonZeroU16::new(word(now, at)?).or(other_effect);
-        }
-    }
-    if other_effect.is_none() {
-        requests.push(Request::StopColours);
-    }
-    if word(prior, LIGHT_PLACE)? == 0 && word(now, LIGHT_PLACE)? == NAVIGATION_LIGHT {
-        requests.push(Request::StartColours);
-    }
-    Ok(requests)
+    let other_effects = (0..16)
+        .step_by(2)
+        .map(|slot| EFFECT_IDS.saturating_add(slot))
+        .filter(|&at| at != LIGHT_PLACE)
+        .map(|at| word(now, at))
+        .collect::<Result<Vec<u16>, Outcome>>()?;
+    let stopped = if other_effects.iter().all(|&effect| effect == 0) {
+        Some(Request::StopColours)
+    } else {
+        None
+    };
+    let started = if word(prior, LIGHT_PLACE)? == 0 && word(now, LIGHT_PLACE)? == NAVIGATION_LIGHT {
+        Some(Request::StartColours)
+    } else {
+        None
+    };
+    Ok(stopped.into_iter().chain(started).collect())
 }
 
 pub(crate) fn byte(record: &FrameRecord, at: usize) -> Result<u8, Outcome> {

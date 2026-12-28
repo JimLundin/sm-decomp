@@ -172,7 +172,7 @@ pub enum ExpectedProvider {
     NativeDecodedCuts,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct NativeProjection {
     pub directory: String,
@@ -690,7 +690,7 @@ impl Case {
             } => {
                 !path.as_os_str().is_empty()
                     && valid_hash(sha256)
-                    && *video_frame == self.end.cut_inclusive
+                    && video_frame == &self.end.cut_inclusive
                     && source_start_index < source_completion_index
             }
             &Start::PlayedContinuation { seed, frame } => {
@@ -738,28 +738,17 @@ impl Case {
             .collect();
         if case.inputs.is_witness_backed() != case.played_witnesses.is_some()
             || matches!(case.played_witnesses.as_ref(), Some(data) if !data.is_valid())
-        {
-            return Err(IndexFault::InvalidCase(case.id.clone()));
-        }
-        if (case.fixture.is_some() || case.inputs.is_paired_fixture())
-            && case.fixture_pair().is_err()
-        {
-            return Err(IndexFault::InvalidCase(case.id.clone()));
-        }
-        if matches!(
-            case.native_packet.as_ref(),
-            Some(packet) if !packet.applies_to(case) || !packet.is_valid()
-        ) {
-            return Err(IndexFault::InvalidCase(case.id.clone()));
-        }
-        if case.inputs == InputProvider::NativeFrameInputs && case.audio_declaration().is_err() {
-            return Err(IndexFault::InvalidCase(case.id.clone()));
-        }
-        if matches!(case.intro_join.as_ref(), Some(join) if !join.is_valid(case)) {
-            return Err(IndexFault::InvalidCase(case.id.clone()));
-        }
-        if (case.expectations.projection.is_some()
-            && case.inputs != InputProvider::NativeSearchInputs)
+            || ((case.fixture.is_some() || case.inputs.is_paired_fixture())
+                && case.fixture_pair().is_err())
+            || matches!(
+                case.native_packet.as_ref(),
+                Some(packet) if !packet.applies_to(case) || !packet.is_valid()
+            )
+            || (case.inputs == InputProvider::NativeFrameInputs
+                && case.audio_declaration().is_err())
+            || matches!(case.intro_join.as_ref(), Some(join) if !join.is_valid(case))
+            || (case.expectations.projection.is_some()
+                && case.inputs != InputProvider::NativeSearchInputs)
             || matches!(case.expectations.played.as_ref(), Some(window) if !window.is_for(case.inputs))
             || case.id.as_str().is_empty()
             || case.description.trim().is_empty()
@@ -780,9 +769,10 @@ impl Case {
                         .any(String::is_empty)
             })
         {
-            return Err(IndexFault::InvalidCase(case.id.clone()));
+            Err(IndexFault::InvalidCase(case.id.clone()))
+        } else {
+            Ok(())
         }
-        Ok(())
     }
 
     #[must_use]

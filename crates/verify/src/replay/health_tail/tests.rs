@@ -31,7 +31,7 @@ enum ProtectionAccess {
     ReadCurrent,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Delivery {
     damage_whole: u16,
@@ -39,10 +39,10 @@ struct Delivery {
 
 fn ingress(offer: &OfferAtCut) -> Result<Impact, Outcome> {
     let ProtectionAccess::ReadCurrent = offer.actor_protection_access;
-    let Some(Delivery { damage_whole }) = &offer.delivery else {
+    let Some(&Delivery { damage_whole }) = offer.delivery.as_ref() else {
         return Ok(Impact::Absent);
     };
-    let worth = WholeEnergy::new(*damage_whole)
+    let worth = WholeEnergy::new(damage_whole)
         .ok_or_else(|| data_failure(Some(offer.end_cut), "Health tail delivery"))?;
     Ok(Impact::EligibleHit { worth })
 }
@@ -81,8 +81,11 @@ fn impact(native: &Path) -> Impact {
     let [offer, quiet] = source.opportunity.as_slice() else {
         panic!("two actor opportunities");
     };
-    assert!(matches!(offer.delivery, Some(Delivery { .. })));
-    assert!(quiet.delivery.is_none());
+    assert_ne!(offer.delivery, None, "the offer must deliver");
+    assert_eq!(
+        quiet.delivery, None,
+        "the quiet opportunity must not deliver"
+    );
     ingress(offer).unwrap()
 }
 

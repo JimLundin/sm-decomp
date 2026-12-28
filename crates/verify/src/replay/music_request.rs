@@ -203,7 +203,7 @@ pub(crate) fn compare_opening(
     let mut reading = window.sample();
     for event in &report.events {
         if let OpeningEvent::Offer { request, result } = event
-            && (*result != sound::MusicOfferResult::Joined
+            && (result != &sound::MusicOfferResult::Joined
                 || offers.next() != Some(&QueueEntry::requested(request)?))
         {
             return Err(difference(cut, "music.offer"));

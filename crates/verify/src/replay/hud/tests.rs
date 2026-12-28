@@ -12,17 +12,13 @@ fn complete_origin_restore_and_actual_tilemap_preserve_observations() {
     assert_eq!(restored, state);
     let actual = super::tilemap(&restored).unwrap();
     assert_eq!(actual.len(), 192);
-    assert!(
-        actual
-            .iter()
-            .eq(crate::source::HUD_TILEMAP.read(&wram).unwrap())
-    );
+    assert_eq!(actual, crate::source::HUD_TILEMAP.read(&wram).unwrap());
     let mut changed_health = wram.clone();
     changed_health
         .get_mut(0x09c2..0x09c4)
         .unwrap()
         .copy_from_slice(&state.shown.energy.wrapping_add(1).to_le_bytes());
-    assert!(decode_state(&changed_health).unwrap().eq(&state));
+    assert_eq!(decode_state(&changed_health).unwrap(), state);
     for (at, value) in [
         (0xc608_usize, word(&wram, 0xc608).unwrap() & !0x2000),
         (0x09d2, 0),

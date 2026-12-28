@@ -155,6 +155,34 @@ impl PicturePublication {
     }
 }
 
+const fn colour_request(event: &SceneEvent) -> Option<Request> {
+    match event {
+        SceneEvent::StopColourEffects => Some(Request::StopColours),
+        SceneEvent::StartColourEffect(_) => Some(Request::StartColours),
+        SceneEvent::InstallArt(_)
+        | SceneEvent::ReplaceSpacePalette(_)
+        | SceneEvent::Music(_)
+        | SceneEvent::StartStationFlash { .. }
+        | SceneEvent::InstallMapDrawing { .. }
+        | SceneEvent::BeginZebesFlight => None,
+    }
+}
+
+fn draw_observation(
+    draw: &SceneDrawDescription,
+    scene: &ExplosionScene,
+) -> Result<DrawObservation, Outcome> {
+    let subject = drawing_id(draw, scene)
+        .ok_or_else(|| data_failure(None, "station scoped drawing reference"))?;
+    Ok(DrawObservation {
+        subject,
+        place: Pair {
+            x: draw.place.x.cast_unsigned(),
+            y: draw.place.y.cast_unsigned(),
+        },
+    })
+}
+
 fn drawing_id(draw: &SceneDrawDescription, scene: &ExplosionScene) -> Option<Draw> {
     let sky = &scene.sky;
     let (drawing, id) = match draw.subject {
@@ -201,23 +229,21 @@ pub(crate) fn actual(
     };
     let scene = &station.model.scene;
     let stage = Stage::carried(scene.stage);
-    let dark = if let ExplosionStage::Pending(left) = scene.stage {
-        left.get()
-    } else {
-        0
+    let dark = match scene.stage {
+        ExplosionStage::Pending(left) => left.get(),
+        ExplosionStage::WaitingForMusic
+        | ExplosionStage::Revealing
+        | ExplosionStage::Station
+        | ExplosionStage::Departing
+        | ExplosionStage::Holding(_)
+        | ExplosionStage::Dimming
+        | ExplosionStage::Complete => 0,
     };
-    let mut requests = Vec::new();
-    let mut drawn = Vec::new();
-    for event in output
+    let requests: Vec<Request> = output
         .into_iter()
         .flat_map(|observed| &observed.scene.events)
-    {
-        if matches!(event, SceneEvent::StopColourEffects) {
-            requests.push(Request::StopColours);
-        } else if matches!(event, SceneEvent::StartColourEffect(_)) {
-            requests.push(Request::StartColours);
-        }
-    }
+        .filter_map(colour_request)
+        .collect();
     let held;
     let descriptions = match output {
         Some(observed) => &observed.scene.draws,
@@ -229,17 +255,10 @@ pub(crate) fn actual(
             &held
         }
     };
-    for draw in descriptions {
-        let subject = drawing_id(draw, &content.scene)
-            .ok_or_else(|| data_failure(None, "station scoped drawing reference"))?;
-        drawn.push(DrawObservation {
-            subject,
-            place: Pair {
-                x: draw.place.x.cast_unsigned(),
-                y: draw.place.y.cast_unsigned(),
-            },
-        });
-    }
+    let drawn = descriptions
+        .iter()
+        .map(|draw| draw_observation(draw, &content.scene))
+        .collect::<Result<Vec<DrawObservation>, Outcome>>()?;
     let draws_published = if matches!(output, Some(observed) if observed.scene.picture.is_some()) {
         Publication::HandedOver
     } else {

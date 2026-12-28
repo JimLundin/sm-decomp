@@ -980,7 +980,7 @@ impl<'a> Run<'a> {
             .advance_room_frame(turn, None)
             .map_err(|_| failure())?;
         restored.compare_cartridge(turn.current, turn.cut)?;
-        if replayed != *direct || !rows::Turn::same_room(&restored, self) {
+        if &replayed != direct || !rows::Turn::same_room(&restored, self) {
             Err(failure())
         } else {
             Ok(())

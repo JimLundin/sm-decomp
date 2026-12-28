@@ -42,18 +42,17 @@ fn native_projection_comes_from_the_case_alone() {
         "case.validate() must be accepted"
     );
     let declared = case.expectations.projection.take().unwrap();
-    assert!(projection(&case).is_none());
+    assert_eq!(projection(&case), None);
     case.expectations.projection = Some(declared);
     case.expectations.projection.as_mut().unwrap().member = "../inputs/world.bin".to_owned();
-    assert!(projection(&case).is_none());
+    assert_eq!(projection(&case), None);
 }
 
 fn retained(actual: &ActualReader) -> Option<&player::movement::Outcome> {
-    if let ActualReader::NativeSearch(Some(output)) = actual {
-        Some(output)
-    } else {
-        None
-    }
+    let ActualReader::NativeSearch(Some(output)) = actual else {
+        return None;
+    };
+    Some(output)
 }
 fn copy(packet: &Path, id: &str) -> PathBuf {
     let root =
@@ -172,7 +171,7 @@ fn expected_failure(packet: &Path, rom: PathBuf, case_id: &str, complete_name: &
             retained(&baseline.actual),
             "complete native output equality"
         );
-        assert!(retained(&admitted.actual).is_some());
+        assert_ne!(retained(&admitted.actual), None);
         std::fs::remove_dir_all(root).unwrap();
     }
 }

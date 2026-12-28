@@ -434,11 +434,19 @@ fn recorded_flight_and_stock_changes_report_events_even_with_stationary_scene_cl
     set(&mut after, 0x0c90 + slot, 4);
     set(&mut after, 0x0b64 + slot, 48);
     let moving = expected_events(Some(&before), &after, 1).unwrap();
-    assert!(moving.contains(&field(PUFFS, [1, 50, 30])));
-    assert!(moving.contains(&field(CANDIDATES, [1, 48])));
-    assert!(moving.contains(&field(DEBIT, [1])));
     let held = expected_events(Some(&after), &after, 2).unwrap();
-    assert!(held.contains(&field(PUFFS, [])));
-    assert!(held.contains(&field(CANDIDATES, [])));
-    assert!(held.contains(&field(DEBIT, [0])));
+    for (events, wanted) in [
+        (&moving, field(PUFFS, [1, 50, 30])),
+        (&moving, field(CANDIDATES, [1, 48])),
+        (&moving, field(DEBIT, [1])),
+        (&held, field(PUFFS, [])),
+        (&held, field(CANDIDATES, [])),
+        (&held, field(DEBIT, [0])),
+    ] {
+        assert_ne!(
+            events.iter().position(|event| event == &wanted),
+            None,
+            "the events must contain {wanted:?}"
+        );
+    }
 }

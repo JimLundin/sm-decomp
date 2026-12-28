@@ -50,7 +50,7 @@ pub(crate) fn pinned(root: &Path, pins: &str, name: &str) -> Result<Vec<u8>, Out
     let wanted = pins
         .lines()
         .filter_map(|line| line.split_once("  "))
-        .find(|(_, path)| *path == name)
+        .find(|&(_, path)| path == name)
         .map(|(hash, _)| hash)
         .ok_or_else(|| data_failure(None, "native search member declaration"))?;
     let bytes = std::fs::read(root.join(name))

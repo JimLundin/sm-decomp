@@ -593,7 +593,7 @@ fn level_cells(wram: &[u8], content: &Content) -> Result<MovementEntry, Outcome>
     let level: Vec<data::level::Block> = chunks
         .iter()
         .zip(bts)
-        .map(|(bytes, attribute)| data::level::Block::new(u16::from_le_bytes(*bytes), *attribute))
+        .map(|(&bytes, &attribute)| data::level::Block::new(u16::from_le_bytes(bytes), attribute))
         .collect();
     let shapes = game::content::loader::slope_shapes(&content.assets.rooms.slopes)
         .map_err(|_| data_failure(None, "slope shapes"))?;

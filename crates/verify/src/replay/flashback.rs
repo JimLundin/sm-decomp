@@ -124,14 +124,14 @@ pub(super) fn composite_colours(
 }
 
 fn word(record: &FrameRecord, address: usize) -> u16 {
-    let Some(bytes) = record
+    let Some(&bytes) = record
         .wram
         .get(address..)
         .and_then(<[u8]>::first_chunk::<2>)
     else {
         return 0;
     };
-    u16::from_le_bytes(*bytes)
+    u16::from_le_bytes(bytes)
 }
 
 #[derive(serde::Serialize)]
@@ -199,7 +199,11 @@ fn an_observed_actor_turn_survives_a_held_input_clock() -> Result<(), Outcome> {
         .unwrap()
         .observations;
     let turn = Observation::encoded("flashback.turn", &actors::clock::Participation::Ran)?;
-    assert!(receipt.fields.contains(&turn));
+    assert_ne!(
+        receipt.fields.iter().position(|field| field == &turn),
+        None,
+        "the receipt must contain the turn"
+    );
     Ok(())
 }
 
