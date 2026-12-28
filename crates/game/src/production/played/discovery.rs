@@ -1,5 +1,6 @@
 use actors::clock::Participation;
 use core::convert::Infallible;
+use core::num::Wrapping;
 use data::assets::{discovery as assets, intro::CARET_COLOUR_ROW};
 use data::spritemap::Spritemap;
 use render::budget::Rules;
@@ -8,7 +9,7 @@ use render::sprite::{
     SpriteLayer, SpriteRank,
 };
 use scenes::CinematicSpritePolicy;
-use scenes::discovery::scene::DiscoveryScene;
+use scenes::discovery::scene::{DiscoveryScene, DrawingRef, PaletteRef, SpriteRef};
 pub use scenes::discovery::state::{DiscoveryOrder, DiscoveryState};
 pub use scenes::discovery::{Cut, CutEnd, DiscoveryReply, DiscoveryRequest, RoomView};
 use scenes::discovery::{DiscoveryDrawing, DiscoveryRoom, Encounter, PictureGroup};
@@ -86,7 +87,11 @@ impl Discovery {
         figures
             .into_iter()
             .filter_map(|drawing| {
-                let figure = Arc::clone(self.figures.get(&drawing.sprite.drawing.0)?);
+                let SpriteRef {
+                    drawing: DrawingRef(id),
+                    palette: PaletteRef(row),
+                } = drawing.sprite;
+                let figure = Arc::clone(self.figures.get(&id)?);
                 let position = drawing.on_screen(scroll);
                 Some(SceneFigure {
                     figure,
@@ -94,7 +99,7 @@ impl Discovery {
                         x: scene_coordinate(position.x),
                         y: scene_coordinate(position.y),
                     },
-                    row: SpriteColourRow::from_wrapped(drawing.sprite.palette.0),
+                    row: SpriteColourRow::from_wrapped(row),
                 })
             })
             .collect()
@@ -221,13 +226,11 @@ impl Publication {
             .as_ref()
             .zip(caret_figure)
             .map(|(shown, figure)| {
+                let Wrapping(x) = shown.place.x;
+                let Wrapping(y) = shown.place.y;
                 let place = Pair {
-                    x: scene_coordinate(
-                        i32::from(shown.place.x.0.cast_signed()).wrapping_sub(picture.scroll.x),
-                    ),
-                    y: scene_coordinate(
-                        i32::from(shown.place.y.0.cast_signed()).wrapping_sub(picture.scroll.y),
-                    ),
+                    x: scene_coordinate(i32::from(x.cast_signed()).wrapping_sub(picture.scroll.x)),
+                    y: scene_coordinate(i32::from(y.cast_signed()).wrapping_sub(picture.scroll.y)),
                 };
                 CinematicSpritePolicy::windowed(SpriteRank::of::<0>()).request(
                     figure,

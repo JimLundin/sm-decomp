@@ -1,6 +1,7 @@
 use super::{Content, Fault, Rules};
 use crate::production::ridley;
 use actors::bosses::ridley::RidleyPlacing;
+use core::num::Wrapping;
 use hud::{
     CancelButton, ClickContext, Controls, CountdownInputs, CountdownRuns, Dropped, FinishedFrames,
     FrameInputs, FrameOutputs, MiniMapInputs, MovedBy, NewArea, OutOfPlayInputs, SelectButton,
@@ -161,6 +162,8 @@ fn hud_inputs(
     }: PostMoveHud,
 ) -> FrameInputs {
     let (select, cancel) = hud.buttons;
+    let Wrapping(x) = after_moves.x.pixel();
+    let Wrapping(y) = after_moves.y.pixel();
     FrameInputs {
         frame: clock.count,
         stock_at_start: hud.stock_at_start,
@@ -177,10 +180,7 @@ fn hud_inputs(
         mini_map: MiniMapInputs {
             runs: hud::MiniMapTurn::Runs,
             turned_on: hud::MiniMapWake::Unchanged,
-            position: Pair {
-                x: after_moves.x.pixel().0,
-                y: after_moves.y.pixel().0,
-            },
+            position: Pair { x, y },
             room: state.passage.map_room,
             map_collected: hud.map_collected,
         },

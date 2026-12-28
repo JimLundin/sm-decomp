@@ -1,6 +1,7 @@
 use super::super::{discovery, intro::Fault, intro_missiles, intro_rooms};
 use super::{ActorsContent, intro_actor::TurnOwners, intro_cannon::RecordedFire};
 use crate::production::playback::{self, Playback};
+use core::num::Wrapping;
 use player::movement::UnknownPose;
 use scenes::intro::DiscoveryReply;
 use scenes::playback::ScenePhase;
@@ -102,10 +103,12 @@ impl DiscoveryRoom {
                 sounds =
                     advance_room(&mut self.playback, (room, owners), frame, (motion, content))?;
                 let position = room.actor.samus.movement.position;
+                let Wrapping(x) = position.x.pixel();
+                let Wrapping(y) = position.y.pixel();
                 Ok(discovery::RoomView {
                     centre: Pair {
-                        x: i32::from(position.x.pixel().0),
-                        y: i32::from(position.y.pixel().0),
+                        x: i32::from(x),
+                        y: i32::from(y),
                     },
                     scroll: Pair { x: 0, y: 0 },
                 })
@@ -125,9 +128,10 @@ fn advance_room(
     (motion, content): (&intro_rooms::Motion<'_>, &ActorsContent),
 ) -> Result<Vec<sound::EffectOffer>, Fault> {
     let phase = playback.phase();
+    let Wrapping(x) = room.actor.samus.movement.position.x.pixel();
     let turn = playback.turn(
         &content.pad,
-        playback::WholeX(room.actor.samus.movement.position.x.pixel().0),
+        playback::WholeX(x),
         playback::CrossfadeCount(frame.dissolve),
     );
     let sample = turn.pad.ok_or(Fault::IntroControls)?;

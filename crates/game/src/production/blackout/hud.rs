@@ -2,12 +2,13 @@ use super::Fault;
 use crate::exact::encode::tiles;
 use crate::production::hud::entries;
 use crate::state::video::NmiBatch;
+use core::num::Wrapping;
 use hud::{
     CancelButton, ClickContext, Controls, CountdownInputs, CountdownPicture, Dropped,
     FinishedFrames, FrameCount, FrameInputs, HerMap, HudPictures, MiniMapInputs, MovedBy, Room,
     Rules, SelectButton, StockAtStart,
 };
-use scenes::blackout::{CountdownRuns, LockedStatusBar, Mover};
+use scenes::blackout::{CountdownRuns, LockedStatusBar, Mover, StatusBarFrames};
 use serde::{Deserialize, Serialize};
 use types::Pair;
 
@@ -59,8 +60,11 @@ impl LockedHud {
             return Err(Fault::Hud);
         }
         let ordinary = &bar.ordinary;
+        let StatusBarFrames(frame_count) = bar.frame;
+        let Wrapping(x) = ordinary.position.x;
+        let Wrapping(y) = ordinary.position.y;
         let frame = FrameInputs {
-            frame: FrameCount(bar.frame.0),
+            frame: FrameCount(frame_count),
             stock_at_start: content.stock,
             moved_by: moved_by(bar.mover),
             controls: Controls {
@@ -71,10 +75,7 @@ impl LockedHud {
             mini_map: MiniMapInputs {
                 runs: ordinary.mini_map_turn,
                 turned_on: hud::MiniMapWake::Unchanged,
-                position: Pair {
-                    x: ordinary.position.x.0,
-                    y: ordinary.position.y.0,
-                },
+                position: Pair { x, y },
                 room: content.room,
                 map_collected: content.map_collected,
             },
