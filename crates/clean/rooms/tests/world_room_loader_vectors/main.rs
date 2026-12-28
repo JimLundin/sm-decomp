@@ -1180,6 +1180,11 @@ fn slope_faults() -> Vec<NamedRoomPlan> {
                 })
             },
         ),
+    ])
+}
+
+fn species_faults() -> Vec<NamedRoomPlan> {
+    Vec::from([
         named_room(
             "BadAnswer",
             faulty(VersionPlan {
@@ -1207,7 +1212,6 @@ fn slope_faults() -> Vec<NamedRoomPlan> {
 }
 
 fn bad_rooms() -> Vec<NamedRoomPlan> {
-    let vast_screens = Vec::from_iter(std::iter::repeat_n(ScreenKind::Open, 56));
     Vec::from([
         named_room(
             "BadTiles",
@@ -1238,6 +1242,19 @@ fn bad_rooms() -> Vec<NamedRoomPlan> {
             }),
         ),
         named_room(
+            "BadPart",
+            faulty(VersionPlan {
+                placements: Vec::from([Placement::OtherPart]),
+                ..calm(CellPictures::CalmCells)
+            }),
+        ),
+    ])
+}
+
+fn bad_layouts() -> Vec<NamedRoomPlan> {
+    let vast_screens = Vec::from_iter(std::iter::repeat_n(ScreenKind::Open, 56));
+    Vec::from([
+        named_room(
             "BadExit",
             faulty(VersionPlan {
                 blocks: RoomContent {
@@ -1260,13 +1277,6 @@ fn bad_rooms() -> Vec<NamedRoomPlan> {
                     ..calm(CellPictures::CalmCells)
                 })
             },
-        ),
-        named_room(
-            "BadPart",
-            faulty(VersionPlan {
-                placements: Vec::from([Placement::OtherPart]),
-                ..calm(CellPictures::CalmCells)
-            }),
         ),
         named_room(
             "BadFamily",
@@ -1317,14 +1327,53 @@ struct DoorwayFixture {
     rule: DoorRule,
 }
 
-fn plans() -> LoaderPlans {
-    let rooms = std::iter::once(named_room("Hall", hall()))
-        .chain(bad_rooms())
-        .chain(door_faults())
-        .chain(slope_faults())
-        .map(|row| (room_id(row.name), row.plan))
-        .collect();
-    let named_starts = enum_map::enum_map! {
+fn doorways() -> BTreeMap<DoorwayId, DoorwayPlan> {
+    BTreeMap::from(
+        [
+            DoorwayFixture {
+                id: doorway("IntoShaft"),
+                room: room_id("Hall"),
+                rule: DoorRule::ToCeresElevatorShaft,
+            },
+            DoorwayFixture {
+                id: doorway("FromVault"),
+                room: room_id("Hall"),
+                rule: DoorRule::Nothing,
+            },
+            DoorwayFixture {
+                id: doorway("IntoVast"),
+                room: room_id("Vast"),
+                rule: DoorRule::Nothing,
+            },
+            DoorwayFixture {
+                id: doorway("IntoAttic"),
+                room: room_id("Attic"),
+                rule: DoorRule::Nothing,
+            },
+        ]
+        .map(|row| (row.id, doorway_plan(row.room, row.rule))),
+    )
+}
+
+fn her_colours() -> HerColours {
+    HerColours {
+        beams: BeamPalettes::new([BeamColours {
+            switched_on: set_of([Beam::Wave]),
+            colours: colours("WaveBeam"),
+        }])
+        .unwrap(),
+        suits: enum_map::enum_map! {
+            types::suit::Suit::Power => colours("PowerSuit"),
+            types::suit::Suit::Varia => colours("VariaSuit"),
+            types::suit::Suit::Gravity => colours("GravitySuit"),
+        },
+        flashing: colours("Flash"),
+        common: colours("Common"),
+    }
+}
+
+fn named_starts() -> enum_map::EnumMap<NamedStart, Option<NamedPlace>> {
+    enum_map::enum_map! {
             NamedStart::LandingSite => Some(NamedPlace {
                 room: room_id("Hall"),
                 place: StartPlace(1),
@@ -1334,49 +1383,41 @@ fn plans() -> LoaderPlans {
                 place: StartPlace(2),
             }),
             NamedStart::Elsewhere => None,
-    };
+    }
+}
+
+fn tilesets() -> BTreeMap<TilesetId, Tileset> {
+    BTreeMap::from([
+        (
+            STEEL,
+            Tileset {
+                colours: tile_colours("Steel"),
+            },
+        ),
+        (
+            RUST,
+            Tileset {
+                colours: tile_colours("Rust"),
+            },
+        ),
+    ])
+}
+
+fn plans() -> LoaderPlans {
+    let rooms = std::iter::once(named_room("Hall", hall()))
+        .chain(bad_rooms())
+        .chain(bad_layouts())
+        .chain(door_faults())
+        .chain(slope_faults())
+        .chain(species_faults())
+        .map(|row| (room_id(row.name), row.plan))
+        .collect();
+    let named_starts = named_starts();
     LoaderPlans {
         rooms,
-        doorways: BTreeMap::from(
-            [
-                DoorwayFixture {
-                    id: doorway("IntoShaft"),
-                    room: room_id("Hall"),
-                    rule: DoorRule::ToCeresElevatorShaft,
-                },
-                DoorwayFixture {
-                    id: doorway("FromVault"),
-                    room: room_id("Hall"),
-                    rule: DoorRule::Nothing,
-                },
-                DoorwayFixture {
-                    id: doorway("IntoVast"),
-                    room: room_id("Vast"),
-                    rule: DoorRule::Nothing,
-                },
-                DoorwayFixture {
-                    id: doorway("IntoAttic"),
-                    room: room_id("Attic"),
-                    rule: DoorRule::Nothing,
-                },
-            ]
-            .map(|row| (row.id, doorway_plan(row.room, row.rule))),
-        ),
+        doorways: doorways(),
         named_starts,
-        tilesets: BTreeMap::from([
-            (
-                STEEL,
-                Tileset {
-                    colours: tile_colours("Steel"),
-                },
-            ),
-            (
-                RUST,
-                Tileset {
-                    colours: tile_colours("Rust"),
-                },
-            ),
-        ]),
+        tilesets: tilesets(),
         species: SPECIES
             .iter()
             .filter(|row| row.name != "Ghost")
@@ -1387,20 +1428,7 @@ fn plans() -> LoaderPlans {
                 )
             })
             .collect(),
-        her: HerColours {
-            beams: BeamPalettes::new([BeamColours {
-                switched_on: set_of([Beam::Wave]),
-                colours: colours("WaveBeam"),
-            }])
-            .unwrap(),
-            suits: enum_map::enum_map! {
-                types::suit::Suit::Power => colours("PowerSuit"),
-                types::suit::Suit::Varia => colours("VariaSuit"),
-                types::suit::Suit::Gravity => colours("GravitySuit"),
-            },
-            flashing: colours("Flash"),
-            common: colours("Common"),
-        },
+        her: her_colours(),
         slope_shapes: SlopeShapes(BTreeMap::from([(
             ShapeNumber(KNOWN_SHAPE),
             SlopeShape::Square(std::array::repeat(std::array::repeat(
