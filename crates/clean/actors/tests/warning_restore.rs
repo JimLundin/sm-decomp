@@ -301,8 +301,9 @@ fn reading_a_subtitle_requires_one_single_run_show() {
         })
         .unwrap();
         let error = toml::from_str::<WarningSubtitle>(&saved).unwrap_err();
-        assert!(
-            error.message().contains("invalid warning subtitle program"),
+        assert_ne!(
+            error.message().find("invalid warning subtitle program"),
+            None,
             "{error}"
         );
     }
