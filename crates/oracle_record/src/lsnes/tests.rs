@@ -4,15 +4,26 @@ use super::{
 };
 
 fn header() -> [u8; HEADER] {
-    let mut bytes = [0; HEADER];
-    bytes[..4].copy_from_slice(b"OHR2");
-    bytes[4] = 1;
-    bytes[9] = b'S';
-    bytes[14] = b'N';
-    bytes[19] = b'S';
-    bytes[41] = b'N';
-    bytes[42] = b'R';
-    bytes
+    capture_header(0, b'R')
+}
+
+fn capture_header(frame: u32, payload: u8) -> [u8; HEADER] {
+    let cut_prefix = [1, 0, 0, 0, 0, b'S'];
+    let timing = [0, 0, 0, 0, b'N', 0, 0, 0, 0, b'S'];
+    let pad = [0; 2];
+    let cpu_registers = [0; 15];
+    [
+        b"OHR2".as_slice(),
+        &cut_prefix,
+        &timing,
+        &frame.to_le_bytes(),
+        &pad,
+        &cpu_registers,
+        &[b'N', payload],
+    ]
+    .concat()
+    .try_into()
+    .expect("capture header width")
 }
 
 fn streams(tag: u8, tail: &[u8]) -> Vec<u8> {
@@ -31,12 +42,9 @@ fn streams(tag: u8, tail: &[u8]) -> Vec<u8> {
 
 #[test]
 fn selected_capture_must_match_before_the_record_changes() {
-    let mut full = header().to_vec();
-    full[42] = b'F';
+    let mut full = [capture_header(0, b'F').as_slice(), &[0x10]].concat();
     full.resize(HEADER + MEMORIES, 0);
-    full[HEADER] = 0x10;
-    let mut registers = header();
-    registers[20] = 1;
+    let registers = capture_header(1, b'R');
     let mut record = blank();
     record.wram[0] = 0x20;
     assert_eq!(
