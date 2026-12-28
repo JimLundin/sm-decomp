@@ -187,14 +187,6 @@ impl MovieSaves {
     }
 }
 
-fn show_lag(mismatches: &mut usize, detail: &str) -> Result<(), String> {
-    *mismatches = mismatches.strict_add(1);
-    if *mismatches <= 40 {
-        write!(Output::Line, "{detail}")?;
-    }
-    Ok(())
-}
-
 fn show_trace(frame: usize, record: &FrameRecord) -> Result<(), String> {
     write!(
         Output::Line,
@@ -234,6 +226,14 @@ struct MovieTiming {
 }
 
 impl MovieTiming {
+    fn show_lag(&mut self, detail: &str) -> Result<(), String> {
+        self.lag_mismatches = self.lag_mismatches.strict_add(1);
+        if self.lag_mismatches <= 40 {
+            write!(Output::Line, "{detail}")?;
+        }
+        Ok(())
+    }
+
     fn summary(
         &self,
         elapsed: std::time::Duration,
@@ -276,7 +276,7 @@ impl MovieTiming {
                 request.lag_comparison,
             )?
         {
-            show_lag(&mut self.lag_mismatches, &detail)?;
+            self.show_lag(&detail)?;
         }
         if let Some(trace) = &request.trace
             && trace.frames.contains(&frame)

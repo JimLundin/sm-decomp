@@ -102,25 +102,28 @@ fn capture_projections_keep_order_membership_and_optional_nmi() {
     assert_eq!(table.capture("any-opening"), None);
 }
 
+fn movie_table_captures(path: &Path) -> Option<usize> {
+    let name = path.file_name().unwrap().to_string_lossy().into_owned();
+    if name.starts_with("room-seeds-")
+        && matches!(path.extension(), Some(extension) if extension == "toml")
+    {
+        let table = MovieSeeds::read(path).unwrap().into_captures();
+        assert_ne!(table.len(), 0, "{name}");
+        Some(table.len())
+    } else {
+        None
+    }
+}
+
 #[test]
 fn every_committed_movie_table_parses() {
     let movies = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../movies");
-    let mut tables = 0;
-    let mut captures = 0;
-    for entry in std::fs::read_dir(&movies).unwrap() {
-        let path = entry.unwrap().path();
-        let name = path.file_name().unwrap().to_string_lossy().into_owned();
-        if name.starts_with("room-seeds-")
-            && matches!(path.extension(), Some(extension) if extension == "toml")
-        {
-            let table = MovieSeeds::read(&path).unwrap().into_captures();
-            assert_ne!(table.len(), 0, "{name}");
-            captures += table.len();
-            tables += 1;
-        }
-    }
-    assert_eq!(tables, 4);
-    assert_eq!(captures, 10);
+    let captures: Vec<usize> = std::fs::read_dir(&movies)
+        .unwrap()
+        .filter_map(|entry| movie_table_captures(&entry.unwrap().path()))
+        .collect();
+    assert_eq!(captures.len(), 4);
+    assert_eq!(captures.iter().sum::<usize>(), 10);
 }
 
 #[test]

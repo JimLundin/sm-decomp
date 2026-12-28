@@ -102,12 +102,15 @@ fn encode_into(
         MemoryRecord::Keyframe | MemoryRecord::DeltaAllowed => Encoding::Whole,
     };
     write_header(record, &encoding, lengths, out)?;
-    let mut image = Vec::with_capacity(lengths.wire_order().into_iter().sum());
-    image.extend_from_slice(&record.wram);
-    image.extend(record.vram.iter().flat_map(|word| word.to_le_bytes()));
-    image.extend(record.cgram.iter().flat_map(|colour| colour.to_le_bytes()));
-    image.extend_from_slice(&record.oam);
-    image.extend_from_slice(&record.sram);
+    let image: Vec<u8> = record
+        .wram
+        .iter()
+        .copied()
+        .chain(record.vram.iter().flat_map(|word| word.to_le_bytes()))
+        .chain(record.cgram.iter().flat_map(|colour| colour.to_le_bytes()))
+        .chain(record.oam.iter().copied())
+        .chain(record.sram.iter().copied())
+        .collect();
     match encoding {
         Encoding::Delta => write_delta(&memories.image, &image, out)?,
         Encoding::Whole => out.extend_from_slice(&image),
