@@ -11,15 +11,19 @@ fn open(root: &Path, id: &str) -> Result<Cache, Box<dyn Error>> {
     Ok(Cache::open(&root.join("cache"), row)?)
 }
 
+fn encoded(record: &FrameRecord) -> Result<Vec<u8>, codec::CodecError> {
+    let mut bytes = Vec::new();
+    codec::encode(record, &mut bytes)?;
+    Ok(bytes)
+}
+
 fn compare(expected: &FrameRecord, actual: FrameRecord, id: &str) -> Result<(), Box<dyn Error>> {
     let rebased = FrameRecord {
         index: expected.index,
         ..actual
     };
-    let mut original_bytes = Vec::new();
-    let mut resumed_bytes = Vec::new();
-    codec::encode(expected, &mut original_bytes)?;
-    codec::encode(&rebased, &mut resumed_bytes)?;
+    let original_bytes = encoded(expected)?;
+    let resumed_bytes = encoded(&rebased)?;
     if original_bytes == resumed_bytes {
         Ok(())
     } else {
