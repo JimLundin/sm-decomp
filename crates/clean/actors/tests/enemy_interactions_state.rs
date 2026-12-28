@@ -49,11 +49,11 @@ fn screen_difference_keeps_direction_and_axis() {
 }
 
 #[test]
-fn restored_clock_advances_and_spends_shake() -> Result<(), Box<dyn std::error::Error>> {
+fn restored_clock_advances_and_spends_shake() {
     let original = ActorClock { count: 1, shake: 2 };
-    let saved = toml::to_string(&original)?;
+    let saved = toml::to_string(&original).unwrap();
     assert_eq!(saved, "count = 1\nshake = 2\n");
-    let mut clock: ActorClock = toml::from_str(&saved)?;
+    let mut clock: ActorClock = toml::from_str(&saved).unwrap();
     assert_eq!(clock, original);
 
     let centre = RoomPoint { x: 10, y: 20 };
@@ -76,7 +76,6 @@ fn restored_clock_advances_and_spends_shake() -> Result<(), Box<dyn std::error::
         Some(ScreenPoint { x: -1, y: 0 })
     );
     assert_eq!(clock, ActorClock { count: 2, shake: 1 });
-    Ok(())
 }
 
 const fn on(step: usize, turns: Frames) -> Cursor {
@@ -96,7 +95,7 @@ fn cursor_at(pool: &EffectSlots, slot: usize) -> Option<Cursor> {
 }
 
 #[test]
-fn restored_effect_continues_at_its_stored_show() -> Result<(), Box<dyn std::error::Error>> {
+fn restored_effect_continues_at_its_stored_show() {
     let centre = RoomPoint { x: 10, y: 20 };
     let view = PreScrollView(centre);
     let clips = enum_map! {
@@ -120,8 +119,8 @@ fn restored_effect_continues_at_its_stored_show() -> Result<(), Box<dyn std::err
     };
     original.accept(std::iter::repeat_n(smoke, original.places().len()));
     let saved_pool = SavedPool { effects: original };
-    let saved = toml::to_string(&saved_pool)?;
-    let SavedPool { effects } = toml::from_str(&saved)?;
+    let saved = toml::to_string(&saved_pool).unwrap();
+    let SavedPool { effects } = toml::from_str(&saved).unwrap();
     let mut restored = effects;
     assert!(restored.admitted_by(&clips));
     assert_eq!(restored, saved_pool.effects);
@@ -130,7 +129,6 @@ fn restored_effect_continues_at_its_stored_show() -> Result<(), Box<dyn std::err
     restored.advance(view, &clips);
     assert_eq!(restored.places().last(), Some(&None));
     assert_eq!(cursor_at(&restored, 0), Some(on(0, Frames::ONE)));
-    Ok(())
 }
 
 const SHOWING_SLOT: usize = 17;
@@ -205,18 +203,20 @@ impl core::fmt::Debug for Turn {
 fn continuation(mut pool: EffectSlots, clips: &EffectClips) -> Vec<Turn> {
     [0, 0, 100, 100, 100, 100]
         .into_iter()
-        .map(|x| {
-            let view = RoomPoint { x, y: 0 };
-            pool.advance(PreScrollView(view), clips);
-            let drawn = pool
-                .pictures(DrawView(view), Displacement { dx: 0, dy: 0 }, clips)
-                .collect();
-            Turn {
-                pool: pool.clone(),
-                drawn,
-            }
-        })
+        .map(|x| advance_turn(&mut pool, x, clips))
         .collect()
+}
+
+fn advance_turn(pool: &mut EffectSlots, x: u16, clips: &EffectClips) -> Turn {
+    let view = RoomPoint { x, y: 0 };
+    pool.advance(PreScrollView(view), clips);
+    let drawn = pool
+        .pictures(DrawView(view), Displacement { dx: 0, dy: 0 }, clips)
+        .collect();
+    Turn {
+        pool: pool.clone(),
+        drawn,
+    }
 }
 
 fn with_cursor(pool: &EffectSlots, slot: usize, cursor: Cursor) -> EffectSlots {
@@ -228,7 +228,7 @@ fn with_cursor(pool: &EffectSlots, slot: usize, cursor: Cursor) -> EffectSlots {
 }
 
 #[test]
-fn mixed_slot_admission_witness() -> Result<(), Box<dyn std::error::Error>> {
+fn mixed_slot_admission_witness() {
     let clips = mixed_clips();
     let original = mixed_pool(&clips, PreScrollView(RoomPoint { x: 0, y: 0 }));
     assert_eq!(
@@ -245,8 +245,8 @@ fn mixed_slot_admission_witness() -> Result<(), Box<dyn std::error::Error>> {
         16
     );
 
-    let saved = toml::to_string(&SavedSlots::of(&original))?;
-    let decoded: SavedSlots = toml::from_str(&saved)?;
+    let saved = toml::to_string(&SavedSlots::of(&original)).unwrap();
+    let decoded: SavedSlots = toml::from_str(&saved).unwrap();
     let restored = decoded.pool();
     assert!(restored.admitted_by(&clips));
     assert_eq!(restored, original);
@@ -294,14 +294,16 @@ fn mixed_slot_admission_witness() -> Result<(), Box<dyn std::error::Error>> {
         let pool = with_cursor(&original, SHOWING_SLOT, cursor);
         assert!(pool.admitted_by(&clips), "{cursor:?}");
     }
-    Ok(())
 }
 
 #[test]
-fn a_cursor_hold_is_required_and_positive() -> Result<(), Box<dyn std::error::Error>> {
-    let saved = toml::to_string(&on(0, Frames::of::<2>()))?;
-    assert!(saved.contains("hold = 2"));
-    assert_eq!(toml::from_str::<Cursor>(&saved)?, on(0, Frames::of::<2>()));
+fn a_cursor_hold_is_required_and_positive() {
+    let saved = toml::to_string(&on(0, Frames::of::<2>())).unwrap();
+    assert_ne!(saved.find("hold = 2"), None);
+    assert_eq!(
+        toml::from_str::<Cursor>(&saved).unwrap(),
+        on(0, Frames::of::<2>())
+    );
     assert_eq!(
         toml::from_str::<Cursor>(&saved.replace("hold = 2", "hold = 0")).ok(),
         None
@@ -310,5 +312,4 @@ fn a_cursor_hold_is_required_and_positive() -> Result<(), Box<dyn std::error::Er
         toml::from_str::<Cursor>(&saved.replace("hold = 2", "")).ok(),
         None
     );
-    Ok(())
 }

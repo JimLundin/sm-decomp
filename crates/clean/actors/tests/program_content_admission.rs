@@ -31,10 +31,11 @@ fn round_trip<T: std::fmt::Debug + PartialEq + Serialize + DeserializeOwned>(con
 
 fn rejected<T: DeserializeOwned>(content: impl Serialize, reason: &str) {
     let saved = toml::to_string(&Stored { content }).unwrap();
-    let Err(error) = toml::from_str::<Stored<T>>(&saved) else {
-        panic!("admitted {saved}");
+    let error = match toml::from_str::<Stored<T>>(&saved) {
+        Err(error) => error,
+        Ok(_) => panic!("admitted {saved}"),
     };
-    assert!(error.message().contains(reason), "{error}");
+    assert_ne!(error.message().find(reason), None, "{error}");
 }
 
 #[test]
@@ -44,12 +45,14 @@ fn reading_a_baby_program_checks_its_continuations() {
     let choice = rows
         .steps_mut()
         .iter_mut()
-        .find_map(|row| {
-            if let Step::Family(choice) = row {
-                Some(choice)
-            } else {
-                None
-            }
+        .find_map(|row| match row {
+            Step::Family(choice) => Some(choice),
+            Step::Show { .. }
+            | Step::Goto(_)
+            | Step::Repeat { .. }
+            | Step::Signal(_)
+            | Step::Spawn(_)
+            | Step::End => None,
         })
         .unwrap();
     choice.even = choice.odd;
@@ -98,12 +101,22 @@ fn reading_a_door_program_checks_the_opening_cue() {
 
     let reference = door_fixture::reference();
     let entries = EnumMap::from_fn(|variant| reference.entry(variant));
-    let mut rows = reference.rows().clone();
-    for (index, row) in rows.steps_mut().iter_mut().enumerate() {
-        if matches!(row, Step::Signal(_)) {
-            *row = Step::Goto(StepIndex(index).next());
-        }
-    }
+    let Program(steps) = reference.rows().clone();
+    let rows = Program(
+        steps
+            .into_iter()
+            .enumerate()
+            .map(|(index, row)| match row {
+                Step::Signal(_) => Step::Goto(StepIndex(index).next()),
+                kept @ (Step::Show { .. }
+                | Step::Goto(_)
+                | Step::Repeat { .. }
+                | Step::Spawn(_)
+                | Step::Family(_)
+                | Step::End) => kept,
+            })
+            .collect(),
+    );
     rejected::<DoorProgram>(DoorRows { entries, rows }, "invalid door program");
 }
 
@@ -121,9 +134,10 @@ fn reading_a_pad_requires_ordered_shows_and_a_return() {
     let Program(mut rows) = custom.rows().clone();
     rows.insert(1, Step::Goto(StepIndex(0)));
     rejected::<PadProgram>(Program(rows), "invalid pad program");
-    let mut custom_rows = custom.rows().clone();
-    *custom_rows.steps_mut().last_mut().unwrap() = Step::Goto(StepIndex(1));
-    rejected::<PadProgram>(custom_rows, "invalid pad program");
+    let Program(mut custom_rows) = custom.rows().clone();
+    let _ = custom_rows.pop().unwrap();
+    custom_rows.push(Step::Goto(StepIndex(1)));
+    rejected::<PadProgram>(Program(custom_rows), "invalid pad program");
 }
 
 #[test]
@@ -132,7 +146,7 @@ fn reading_an_overlay_requires_one_show_and_its_return() {
     round_trip(overlay.clone());
 
     let Program(mut rows) = overlay.rows().clone();
-    rows.insert(0, rows[0].clone());
+    rows.insert(0, rows.first().cloned().unwrap());
     rejected::<OverlayProgram>(Program(rows), "invalid overlay program");
     let Program(mut overlay_rows) = overlay.rows().clone();
     let _ = overlay_rows.pop();
@@ -152,20 +166,23 @@ fn reading_a_vent_requires_authored_puffs_followed_by_rest_and_return() {
     let authored_hold = up_rows
         .steps_mut()
         .iter_mut()
-        .find_map(|row| {
-            if let Step::Show { hold, .. } = row {
-                Some(hold)
-            } else {
-                None
-            }
+        .find_map(|row| match row {
+            Step::Show { hold, .. } => Some(hold),
+            Step::Goto(_)
+            | Step::Repeat { .. }
+            | Step::Signal(_)
+            | Step::Spawn(_)
+            | Step::Family(_)
+            | Step::End => None,
         })
         .unwrap();
     *authored_hold = VentHold::Rest;
     rejected::<VentProgram>(up_rows, "invalid vent program");
 
-    let mut left_rows = content.programs.for_facing(VentFacing::Left).rows().clone();
-    *left_rows.steps_mut().last_mut().unwrap() = Step::Goto(StepIndex(1));
-    rejected::<VentProgram>(left_rows, "invalid vent program");
+    let Program(mut left_rows) = content.programs.for_facing(VentFacing::Left).rows().clone();
+    let _ = left_rows.pop().unwrap();
+    left_rows.push(Step::Goto(StepIndex(1)));
+    rejected::<VentProgram>(Program(left_rows), "invalid vent program");
 }
 
 #[test]
