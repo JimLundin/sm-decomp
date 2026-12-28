@@ -1,7 +1,7 @@
 use crate::state::{
     ContentFlags, Destination, Gear, MenuInspection, MoveDirection, NO_PLAY_TIME, PendingAction,
-    PlayerProfile, Progress, RestartPoint, RetainedWords, RunSnapshot, Stored, StoredArea,
-    UnnamedParts, WorkingRun, blank_maps,
+    PlayerProfile, Progress, RestartPoint, RetainedWords, RunSnapshot, SaveFilesState, Stored,
+    StoredArea, UnnamedParts, WorkingRun, blank_maps,
 };
 use enum_map::EnumMap;
 use serde::{Deserialize, Serialize};
@@ -120,10 +120,7 @@ impl<F: SaveFormat> SaveFiles<F> {
         slot: Slot,
         reached: ChoiceStage,
     ) -> Result<ChoiceProgress, Refusal> {
-        self.state.cartridge.selection = selection_of(slot);
-
-        self.state.active = Some(slot);
-        self.state.pending = PendingAction::Choice(slot);
+        self.state.choose(slot);
         match reached {
             ChoiceStage::SelectionWritten => Ok(ChoiceProgress::SelectionWritten),
             ChoiceStage::ChoiceLoaded => self
@@ -159,8 +156,20 @@ impl<F: SaveFormat> SaveFiles<F> {
                 fresh
             }
         };
-        self.state.pending = PendingAction::Idle;
-        self.state.run = Some(run.clone());
+        self.state.start_run(run.clone());
         Ok(StartData { receipt, run })
+    }
+}
+
+impl SaveFilesState {
+    const fn choose(&mut self, slot: Slot) {
+        self.cartridge.selection = selection_of(slot);
+        self.active = Some(slot);
+        self.pending = PendingAction::Choice(slot);
+    }
+
+    fn start_run(&mut self, run: RunSnapshot) {
+        self.pending = PendingAction::Idle;
+        self.run = Some(run);
     }
 }

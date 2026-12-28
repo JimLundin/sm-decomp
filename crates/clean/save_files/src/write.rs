@@ -1,6 +1,6 @@
 use crate::state::{
-    CheckPair, Destination, EncodedRun, PendingAction, RestartPoint, RunSnapshot, SlotRecord,
-    StoredArea,
+    CheckPair, Destination, EncodedRun, PendingAction, RestartPoint, RunSnapshot, SaveFilesState,
+    SlotRecord, StoredArea,
 };
 use serde::{Deserialize, Serialize};
 use types::file_select::Slot;
@@ -101,8 +101,7 @@ impl<F: SaveFormat> SaveFiles<F> {
         reached: WriteStage,
     ) -> Result<(), Refusal> {
         let pair = integrity_pair(&payload);
-        self.state.cartridge.slots[slot].payload = payload;
-        self.state.pending = PendingAction::Write { slot, pair };
+        self.state.begin_write(slot, payload, pair);
         match reached {
             WriteStage::PayloadWritten => Ok(()),
             WriteStage::ChecksWritten => self.continue_write(),
@@ -113,9 +112,20 @@ impl<F: SaveFormat> SaveFiles<F> {
         let PendingAction::Write { slot, pair } = self.state.pending else {
             return Err(Refusal::NothingToComplete);
         };
-        self.state.cartridge.slots[slot].commit_checks(pair);
-        self.state.pending = PendingAction::Idle;
+        self.state.finish_write(slot, pair);
         Ok(())
+    }
+}
+
+impl SaveFilesState {
+    fn begin_write(&mut self, slot: Slot, payload: EncodedRun, pair: CheckPair) {
+        self.cartridge.slots[slot].payload = payload;
+        self.pending = PendingAction::Write { slot, pair };
+    }
+
+    fn finish_write(&mut self, slot: Slot, pair: CheckPair) {
+        self.cartridge.slots[slot].commit_checks(pair);
+        self.pending = PendingAction::Idle;
     }
 }
 
