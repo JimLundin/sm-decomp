@@ -724,25 +724,76 @@ fn the_screens_load_only_as_50() {
     );
 }
 
-#[test]
-fn block_programs_keep_the_authored_cue_and_occasion_in_place_order() {
-    enum ProgramOffers {
-        One([EffectOffer; 1]),
-        Two([EffectOffer; 2]),
+enum ProgramOffers {
+    One([EffectOffer; 1]),
+    Two([EffectOffer; 2]),
+}
+
+struct ProgramRow {
+    number: PlaceNumber,
+    family: Family,
+    offers: ProgramOffers,
+}
+
+impl ProgramRow {
+    fn name(&self) -> ReactionName {
+        ReactionName(format!("place-{}", self.number.get()))
     }
 
-    struct ProgramRow {
-        number: PlaceNumber,
-        family: Family,
-        offers: ProgramOffers,
+    fn reaction(&self) -> Reaction {
+        let signals = match &self.offers {
+            ProgramOffers::One(one) => one.as_slice(),
+            ProgramOffers::Two(two) => two.as_slice(),
+        };
+        Reaction {
+            family: self.family,
+            whole_look: None,
+            first_wait: Frames::ONE,
+            scripts: Scripts {
+                broken: signals.iter().copied().map(Step::Signal).collect(),
+                revealed: Vec::new(),
+                touched: Vec::new(),
+            }
+            .programs(),
+        }
     }
 
-    let crumble = EffectOffer::usual(CueId::BlockCrumbles);
-    let speed = EffectOffer::usual(CueId::BlockBreaksOnContact);
-    let super_missile = EffectOffer::new(CueId::BlockCrumbles, EffectOccasion::SuperMissileBlock);
-    let bomb_contact = EffectOffer::new(CueId::BlockBreaksOnContact, EffectOccasion::BombBlock);
-    let bomb_break = EffectOffer::new(CueId::BlockCrumbles, EffectOccasion::BombBlock);
-    let rows = [
+    fn running(&self) -> Running {
+        Running {
+            reaction: self.name(),
+            script: Script::Broken,
+            grows_back_as: None,
+            cell: Cell { x: 0, y: 0 },
+            cursor: Cursor {
+                at: At::Before(StepIndex(0)),
+                hold: Frames::ONE,
+                counter: None,
+            },
+        }
+    }
+}
+
+fn run_idle_frame(state: &mut State, content: &RoomContent) -> Report {
+    let frame = Frame {
+        requests: &[],
+        moving: Set::default(),
+        run: Run::Runs,
+        view: View(Pair { x: 0, y: 0 }),
+        others: &OtherParts {
+            transfers_before: 0,
+            draws: Vec::new(),
+        },
+    };
+    state.step(&Rules::default(), content, frame).unwrap()
+}
+
+fn program_rows(
+    crumble: EffectOffer,
+    speed: EffectOffer,
+    super_missile: EffectOffer,
+    bomb: [EffectOffer; 2],
+) -> [ProgramRow; 4] {
+    [
         ProgramRow {
             number: PlaceNumber::new(0).unwrap(),
             family: Family::Crumble,
@@ -761,71 +812,36 @@ fn block_programs_keep_the_authored_cue_and_occasion_in_place_order() {
         ProgramRow {
             number: PlaceNumber::new(3).unwrap(),
             family: Family::Bomb,
-            offers: ProgramOffers::Two([bomb_contact, bomb_break]),
+            offers: ProgramOffers::Two(bomb),
         },
-    ];
+    ]
+}
+
+#[test]
+fn block_programs_keep_the_authored_cue_and_occasion_in_place_order() {
+    let crumble = EffectOffer::usual(CueId::BlockCrumbles);
+    let speed = EffectOffer::usual(CueId::BlockBreaksOnContact);
+    let super_missile = EffectOffer::new(CueId::BlockCrumbles, EffectOccasion::SuperMissileBlock);
+    let bomb_contact = EffectOffer::new(CueId::BlockBreaksOnContact, EffectOccasion::BombBlock);
+    let bomb_break = EffectOffer::new(CueId::BlockCrumbles, EffectOccasion::BombBlock);
+    let rows = program_rows(crumble, speed, super_missile, [bomb_contact, bomb_break]);
     let mut state = State {
         cells: room_cells(),
         places: Places::default(),
         screens: screens(),
     };
-    let mut reactions = BTreeMap::new();
-    for ProgramRow {
-        number,
-        family,
-        offers,
-    } in rows
-    {
-        let place = number.get();
-        let name = ReactionName(format!("place-{place}"));
-        let signals = match &offers {
-            ProgramOffers::One(one) => one.as_slice(),
-            ProgramOffers::Two(two) => two.as_slice(),
-        };
-        let _ = reactions.insert(
-            name.clone(),
-            Reaction {
-                family,
-                whole_look: None,
-                first_wait: Frames::ONE,
-                scripts: Scripts {
-                    broken: signals.iter().copied().map(Step::Signal).collect(),
-                    revealed: Vec::new(),
-                    touched: Vec::new(),
-                }
-                .programs(),
-            },
-        );
-        let running = Running {
-            reaction: name,
-            script: Script::Broken,
-            grows_back_as: None,
-            cell: Cell { x: 0, y: 0 },
-            cursor: Cursor {
-                at: At::Before(StepIndex(0)),
-                hold: Frames::ONE,
-                counter: None,
-            },
-        };
-        PlaceSeed::new(number, Place::Running(running)).install(&mut state.places);
+    for row in &rows {
+        PlaceSeed::new(row.number, Place::Running(row.running())).install(&mut state.places);
     }
-    let frame = Frame {
-        requests: &[],
-        moving: Set::default(),
-        run: Run::Runs,
-        view: View(Pair { x: 0, y: 0 }),
-        others: &OtherParts {
-            transfers_before: 0,
-            draws: Vec::new(),
-        },
-    };
     let content = RoomContent {
-        reactions,
+        reactions: rows
+            .iter()
+            .map(|row| (row.name(), row.reaction()))
+            .collect(),
         doors: DoorExits::empty(),
     };
-    let report = state.step(&Rules::default(), &content, frame).unwrap();
     assert_eq!(
-        report.sounds,
+        run_idle_frame(&mut state, &content).sounds,
         [bomb_contact, bomb_break, super_missile, speed, crumble]
     );
 }

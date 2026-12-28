@@ -979,7 +979,7 @@ impl PatternLineRow {
             cells: self
                 .cells
                 .iter()
-                .map(|(to, seen)| pattern_cell(to, *seen))
+                .map(|&(ref to, seen)| pattern_cell(to, seen))
                 .collect(),
         }
     }
@@ -992,10 +992,10 @@ fn step(row: &StepRow) -> program::Step<Blocks> {
             shows: shown
                 .show
                 .iter()
-                .map(|(x, y, to, seen)| PatternLine {
-                    offset: Pair { x: *x, y: *y },
+                .map(|&(x, y, ref to, seen)| PatternLine {
+                    offset: Pair { x, y },
                     direction: Direction::Across,
-                    cells: Vec::from([pattern_cell(to, *seen)]),
+                    cells: Vec::from([pattern_cell(to, seen)]),
                 })
                 .collect(),
             hold: shown.frames,
@@ -1211,22 +1211,20 @@ struct Names<'a> {
 }
 
 fn meaning(names: &Names, row: &CellRow) -> Option<MarkMeaning> {
-    Some(
-        match (
-            row.reaction.as_deref(),
-            row.mark.as_deref(),
-            row.met_as.as_deref(),
-        ) {
-            (Some(name), None, None) => MarkMeaning::Reaction(named(names.reactions, name)),
-            (None, Some("Scroll"), None) => MarkMeaning::Scroll,
-            (None, Some("Nothing"), Some(family)) => MarkMeaning::Nothing(met_as(family)),
-            (None, Some("Inert"), None) => MarkMeaning::Inert,
-            (None, Some("Other"), None) => MarkMeaning::Other(OtherMetAs::NoFamily),
-            (None, Some("Other"), Some("Crumble")) => MarkMeaning::Other(OtherMetAs::Crumble),
-            (None, None, None) => return None,
-            _ => panic!("a reacting mark the format doesn't give at {:?}", row.at),
-        },
-    )
+    match (
+        row.reaction.as_deref(),
+        row.mark.as_deref(),
+        row.met_as.as_deref(),
+    ) {
+        (Some(name), None, None) => Some(MarkMeaning::Reaction(named(names.reactions, name))),
+        (None, Some("Scroll"), None) => Some(MarkMeaning::Scroll),
+        (None, Some("Nothing"), Some(family)) => Some(MarkMeaning::Nothing(met_as(family))),
+        (None, Some("Inert"), None) => Some(MarkMeaning::Inert),
+        (None, Some("Other"), None) => Some(MarkMeaning::Other(OtherMetAs::NoFamily)),
+        (None, Some("Other"), Some("Crumble")) => Some(MarkMeaning::Other(OtherMetAs::Crumble)),
+        (None, None, None) => None,
+        _ => panic!("a reacting mark the format doesn't give at {:?}", row.at),
+    }
 }
 
 fn inside(name: Option<&str>) -> Inside {
@@ -1618,9 +1616,12 @@ const fn no_others() -> OtherParts {
 }
 
 fn start_room(state: &mut State, frame: &FrameRow) {
-    if frame.placements.is_none() && frame.room_screens.is_none() {
-        return;
+    if frame.placements.is_some() || frame.room_screens.is_some() {
+        start_given_room(state, frame);
     }
+}
+
+fn start_given_room(state: &mut State, frame: &FrameRow) {
     let ScreenStart { size, screens } = match frame.room_screens.as_ref() {
         Some(room_screens) => screens_at_start(room_screens),
         None => ScreenStart {
@@ -1744,36 +1745,38 @@ struct DrawingStep {
     running: Running,
 }
 
+fn pattern_line(labels: &Labels, row: &LineRow) -> PatternLine {
+    PatternLine {
+        offset: Pair {
+            x: i16::try_from(row.at.x).expect("a line's first column within an offset"),
+            y: i16::try_from(row.at.y).expect("a line's first row within an offset"),
+        },
+        direction: row.way,
+        cells: row
+            .looks
+            .iter()
+            .map(|seen| PatternCell {
+                becomes: Becomes::Air,
+                look: labelled(labels, seen),
+            })
+            .collect(),
+    }
+}
+
 fn drawing_reaction(labels: &Labels, rows: &[LineRow], number: usize) -> DrawingStep {
-    let pattern: Vec<PatternLine> = rows
-        .iter()
-        .map(|row| PatternLine {
-            offset: Pair {
-                x: i16::try_from(row.at.x).expect("a line's first column within an offset"),
-                y: i16::try_from(row.at.y).expect("a line's first row within an offset"),
-            },
-            direction: row.way,
-            cells: row
-                .looks
-                .iter()
-                .map(|seen| PatternCell {
-                    becomes: Becomes::Air,
-                    look: labelled(labels, seen),
-                })
-                .collect(),
-        })
-        .collect();
+    let pattern: Vec<PatternLine> = rows.iter().map(|row| pattern_line(labels, row)).collect();
     let reaction = Reaction {
         family: Family::Crumble,
         whole_look: None,
         first_wait: Frames::ONE,
-        scripts: enum_map::enum_map! {
-            Script::Broken => Program(vec![program::Step::Show {
-                shows: pattern.clone(),
+        scripts: enum_map::EnumMap::from_array([
+            Program(Vec::from([program::Step::Show {
+                shows: pattern,
                 hold: Frames::ONE,
-            }]),
-            Script::Revealed | Script::Touched => Program(Vec::new()),
-        },
+            }])),
+            Program(Vec::new()),
+            Program(Vec::new()),
+        ]),
     };
     let running = Running {
         reaction: ReactionName(format!("the step at place {number}")),
@@ -2216,7 +2219,11 @@ fn imported_timing_uses_frames_with_the_content_bound() {
     assert_eq!(content_frames(32_768), None);
     let too_long = Frames::new(32_768).unwrap();
     let mut reaction = {
-        let authored = parse().reaction["power-bomb-with-looks"].rows();
+        let authored = parse()
+            .reaction
+            .get("power-bomb-with-looks")
+            .expect("the power-bomb-with-looks reaction")
+            .rows();
         let reaction = with_first_wait(authored, too_long);
         assert_eq!(
             reaction.clone().admit([]),
@@ -2240,6 +2247,33 @@ fn imported_timing_uses_frames_with_the_content_bound() {
     assert_eq!(reaction.first_wait_of(Script::Revealed), Frames::ONE);
 }
 
+fn replaced_lines() -> [Line; 2] {
+    [
+        Line {
+            first: Pair { x: 4, y: 7 },
+            direction: Direction::Down,
+            looks: Vec::from([
+                Look {
+                    picture: Picture::new(0x371).unwrap(),
+                    flip: Flip::None,
+                },
+                Look {
+                    picture: Picture::new(0x381).unwrap(),
+                    flip: Flip::Across,
+                },
+            ]),
+        },
+        Line {
+            first: Pair { x: 5, y: 7 },
+            direction: Direction::Across,
+            looks: Vec::from([Look {
+                picture: Picture::new(0x382).unwrap(),
+                flip: Flip::Both,
+            }]),
+        },
+    ]
+}
+
 #[test]
 fn replacement_looks_draw_in_the_imported_lines() {
     let file = parse();
@@ -2256,33 +2290,7 @@ fn replacement_looks_draw_in_the_imported_lines() {
         &mut before(&reactions, blocks),
         blocks.frame.as_ref(),
     );
-    assert_eq!(
-        report.drawn,
-        [
-            Line {
-                first: Pair { x: 4, y: 7 },
-                direction: Direction::Down,
-                looks: vec![
-                    Look {
-                        picture: Picture::new(0x371).unwrap(),
-                        flip: Flip::None
-                    },
-                    Look {
-                        picture: Picture::new(0x381).unwrap(),
-                        flip: Flip::Across
-                    }
-                ],
-            },
-            Line {
-                first: Pair { x: 5, y: 7 },
-                direction: Direction::Across,
-                looks: vec![Look {
-                    picture: Picture::new(0x382).unwrap(),
-                    flip: Flip::Both
-                }],
-            },
-        ],
-    );
+    assert_eq!(report.drawn, replaced_lines());
 }
 
 fn check_look_rejection(file: &VectorFile, row: &LookRejectionRow) {
