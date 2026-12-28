@@ -80,8 +80,10 @@ fn authored_overlay_changes_fail_at_the_first_production_show() -> Result<(), Ou
         let seed = rows.record(0)?;
         let controller = seed_controller(&seed)?;
         let mut run = Run::from_record(&seed, &content, &witnesses)?;
-        let mut changed = run.played.content().clone();
-        changed.overlay_program = check.program;
+        let changed = game::production::played::Content {
+            overlay_program: check.program,
+            ..run.played.content().clone()
+        };
         run.played = RoomAdmission::new(changed, run.played.rules().clone()).unwrap();
         let room = RoomAdmission::into_room(run.production).unwrap();
         run.production = run.played.admit(room).unwrap();

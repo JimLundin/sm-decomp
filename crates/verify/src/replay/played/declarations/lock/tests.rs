@@ -145,7 +145,9 @@ fn the_committed_runs_agree_with_the_lock() {
             assert_eq!(listed(mutation).ok(), None, "run {index}: {fault:?}");
         }
     }
-    let mut other = Listed::parse(&text).unwrap();
-    other.movie = String::from("100");
+    let other = Listed {
+        movie: String::from("100"),
+        ..Listed::parse(&text).unwrap()
+    };
     assert_eq!(listed(other).ok(), None, "listed(other) must be refused");
 }

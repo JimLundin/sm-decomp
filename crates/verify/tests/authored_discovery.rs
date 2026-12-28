@@ -219,5 +219,5 @@ fn an_unresolved_hatch_drawing_is_refused_at_admission() {
         panic!("quick hatch starts with a picture");
     };
     shows.drawing = scenes::discovery::scene::DrawingRef(1);
-    assert!(matches!(scenes.scene(hatch), Err("discovery picture")));
+    assert_eq!(scenes.scene(hatch), Err("discovery picture"));
 }
