@@ -104,7 +104,13 @@ struct After {
     doors: Vec<PhaseRow>,
     #[serde(default)]
     by_slot: Vec<u8>,
-    offers: Vec<(CueId, EffectOccasion)>,
+    offers: Vec<OfferRow>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+struct OfferRow {
+    cue: CueId,
+    occasion: EffectOccasion,
 }
 
 struct StationEffectObservation {
@@ -276,7 +282,7 @@ impl After {
         let offers: Vec<EffectOffer> = self
             .offers
             .iter()
-            .map(|&(cue, occasion)| EffectOffer::new(cue, occasion))
+            .map(|row| EffectOffer::new(row.cue, row.occasion))
             .collect();
         checks.compare("offers", &offers.as_slice(), &observed.offers.as_slice());
     }
