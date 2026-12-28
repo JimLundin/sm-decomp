@@ -55,14 +55,14 @@ enum OrderRecord {
     Stop(vector_file::EmptyTable),
 }
 
-impl From<OrderRecord> for ShakeOrder {
-    fn from(record: OrderRecord) -> Self {
-        match record {
-            OrderRecord::Start { kind, frames } => Self::Start {
+impl OrderRecord {
+    const fn shake_order(self) -> ShakeOrder {
+        match self {
+            Self::Start { kind, frames } => ShakeOrder::Start {
                 kind,
                 frames: QuakeDuration(frames),
             },
-            OrderRecord::Stop(_) => Self::Stop,
+            Self::Stop(_) => ShakeOrder::Stop,
         }
     }
 }
@@ -136,7 +136,7 @@ impl Vector {
         let id = &self.id;
         assert_eq!(state, &self.before.state()?, "{id}: before");
         for &order in &self.orders {
-            start_or_stop(state, order.into());
+            start_or_stop(state, order.shake_order());
         }
         if let Some(drawn) = self.drawn {
             assert_eq!(drawn_offset(*state, self.time()), drawn, "{id}: drawn");

@@ -42,12 +42,12 @@ enum Entry {
     Holds,
 }
 
-impl From<Entry> for HazeChange {
-    fn from(entry: Entry) -> Self {
-        match entry {
-            Entry::Brightens => Self::BrightEdgeGrew,
-            Entry::Settles => Self::ReachedSteady,
-            Entry::Holds => Self::StayedSteady,
+impl Entry {
+    const fn change(self) -> HazeChange {
+        match self {
+            Self::Brightens => HazeChange::BrightEdgeGrew,
+            Self::Settles => HazeChange::ReachedSteady,
+            Self::Holds => HazeChange::StayedSteady,
         }
     }
 }
@@ -145,7 +145,7 @@ fn run_vector(
     let step = ordinary_opportunity(prior);
     assert_eq!(step.state, expected, "{id} ({source:?}): after");
     output.check(step.display, &id);
-    let expected_changes: Vec<HazeChange> = entries.into_iter().map(HazeChange::from).collect();
+    let expected_changes: Vec<HazeChange> = entries.into_iter().map(Entry::change).collect();
     assert_eq!(expected_changes, [step.change], "{id}: haze change");
     check_restore(prior, step, &id)?;
 
