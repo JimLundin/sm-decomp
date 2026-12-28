@@ -570,6 +570,28 @@ impl PlayRecords {
             room_music: room_music(record.room_music.as_ref()),
         }
     }
+
+    fn inputs(&self, record: &InputsRecord, groups: [ColourGroup; PALETTE_SLOTS]) -> Inputs<'_> {
+        Inputs {
+            play: FrameOfPlay {
+                reached: &self.reached,
+                door_cells: &self.door_cells,
+                here_dark: record
+                    .here_dark
+                    .unwrap_or(rooms::doors::ItemVisibility::Visible),
+            },
+            turn_ready: record.turn_ready.unwrap_or(PassageWork::Ready),
+            publishes: record.publishes.unwrap_or(PassagePublication::Publishes),
+            sounds_sent: record.sounds_sent.unwrap_or(PassageSounds::Sent),
+            timer_running: record.timer.unwrap_or(PassageTimer::Dormant),
+            doorway: record.doorway.as_ref().map(arrival),
+            groups,
+            music_reply: &self.music_reply,
+            room_music: &self.room_music,
+            contents: contents(record.contents),
+            escape: rooms::doors::EscapeContext::NoEscape,
+        }
+    }
 }
 
 fn music_reply(record: Option<&MusicReplyRecord>) -> MusicReply {
@@ -594,32 +616,6 @@ fn room_music(record: Option<&RoomMusicRecord>) -> RoomMusic {
     RoomMusic {
         set: record.and_then(|room| room.set.clone()),
         track: record.and_then(|room| room.track.clone()),
-    }
-}
-
-fn inputs<'a>(
-    record: &InputsRecord,
-    play: &'a PlayRecords,
-    groups: [ColourGroup; PALETTE_SLOTS],
-) -> Inputs<'a> {
-    Inputs {
-        play: FrameOfPlay {
-            reached: &play.reached,
-            door_cells: &play.door_cells,
-            here_dark: record
-                .here_dark
-                .unwrap_or(rooms::doors::ItemVisibility::Visible),
-        },
-        turn_ready: record.turn_ready.unwrap_or(PassageWork::Ready),
-        publishes: record.publishes.unwrap_or(PassagePublication::Publishes),
-        sounds_sent: record.sounds_sent.unwrap_or(PassageSounds::Sent),
-        timer_running: record.timer.unwrap_or(PassageTimer::Dormant),
-        doorway: record.doorway.as_ref().map(arrival),
-        groups,
-        music_reply: &play.music_reply,
-        room_music: &play.room_music,
-        contents: contents(record.contents),
-        escape: rooms::doors::EscapeContext::NoEscape,
     }
 }
 
@@ -715,24 +711,23 @@ impl Vector {
         PlayRecords::of(&self.inputs)
     }
 
-    fn frame_inputs<'a>(&self, play: &'a PlayRecords) -> Inputs<'a> {
+    fn groups(&self) -> [ColourGroup; PALETTE_SLOTS] {
         let slot_groups = self
             .colours
             .iter()
             .map(|record| group(record.group))
             .chain(std::iter::repeat(ColourGroup::Other))
             .take(PALETTE_SLOTS);
-        let groups = Vec::from_iter(slot_groups)
+        Vec::from_iter(slot_groups)
             .try_into()
-            .expect("a group for each palette slot");
-        inputs(&self.inputs, play, groups)
+            .expect("a group for each palette slot")
     }
 
     fn step_alone(&self, PassageStart { doors, scene }: PassageStart) -> Exports {
         let play = self.play();
         doors.step(
             scene,
-            &self.frame_inputs(&play),
+            &play.inputs(&self.inputs, self.groups()),
             &rules(self.rules.as_ref()),
         )
     }
@@ -1155,7 +1150,7 @@ fn independent_signals_preserve_the_slide_wait_and_restarts() {
             })
             .exports;
         let play = vector.play();
-        let base = vector.frame_inputs(&play);
+        let base = play.inputs(&vector.inputs, vector.groups());
         for &Signals {
             turn_ready,
             publishes,
@@ -1309,7 +1304,7 @@ const fn held_contents(doors: &Doors) -> Option<ContentsProgress> {
 
 fn contents_differences(step: &ContentsStep, exports: &Exports) -> Vec<String> {
     let mut found = Vec::new();
-    if exports.report.contents != step.offers.as_slice() {
+    if exports.report.contents != step.offers {
         found.push(format!(
             "offers: expected {:?}, got {:?}",
             step.offers, exports.report.contents
@@ -1365,7 +1360,7 @@ fn contents_case(step: &ContentsStep, previous: &mut Option<Doors>) -> Result<()
     let play = PlayRecords::of(&record);
     let input = Inputs {
         contents: step.observed,
-        ..inputs(&record, &play, [ColourGroup::Other; PALETTE_SLOTS])
+        ..play.inputs(&record, [ColourGroup::Other; PALETTE_SLOTS])
     };
     let exports = doors.step(contents_scene(), &input, &Rules::default());
     let result = vector_file::case_result(&step.id, &contents_differences(step, &exports));
@@ -1563,10 +1558,11 @@ fn a_missing_or_mismatched_reply_is_refused() {
     let mut failed_step = asked_load_step();
     failed_step.room_load().unwrap().failed();
     let expected = failed_step.into_parts().unwrap();
-    let unchanged = PendingLoadSnapshot {
-        contents: ContentsProgress::Population,
-        pending_music: Vec::from([LAIR_SET_REQUEST]),
-    };
+    check_missing_reply(&expected);
+    check_other_doorway(&expected);
+}
+
+fn check_missing_reply(expected: &StepParts) {
     let mut exports = asked_load_step();
     let pending = exports.room_load().expect("the asked load");
     assert_eq!(
@@ -1578,8 +1574,14 @@ fn a_missing_or_mismatched_reply_is_refused() {
         None,
         "spent"
     );
-    assert_eq!(exports.into_parts().unwrap(), expected);
+    assert_eq!(&exports.into_parts().unwrap(), expected);
+}
 
+fn check_other_doorway(expected: &StepParts) {
+    let unchanged = PendingLoadSnapshot {
+        contents: ContentsProgress::Population,
+        pending_music: Vec::from([LAIR_SET_REQUEST]),
+    };
     let mut asked = asked_load_step();
     let requested = asked.room_load().expect("the asked load");
     let other = RoomLoadCompletion {
@@ -1600,7 +1602,7 @@ fn a_missing_or_mismatched_reply_is_refused() {
         "a refused reply leaves the passage's requests"
     );
     assert_eq!(
-        asked.into_parts().unwrap(),
+        &asked.into_parts().unwrap(),
         expected,
         "a refused reply leaves the doors, scene and report as they were"
     );

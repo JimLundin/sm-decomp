@@ -188,8 +188,8 @@ enum RefusalKind {
     FamilyUnsupported,
 }
 
-impl From<RoomLoadRefusal> for RefusalKind {
-    fn from(refusal: RoomLoadRefusal) -> Self {
+impl RefusalKind {
+    fn of(refusal: RoomLoadRefusal) -> Self {
         match refusal {
             RoomLoadRefusal::UnsupportedStart => Self::UnsupportedStart,
             RoomLoadRefusal::UnknownDoorway => Self::UnknownDoorway,
@@ -226,14 +226,14 @@ enum VersionName {
     Mixed,
 }
 
-impl From<VersionName> for Option<Version> {
-    fn from(name: VersionName) -> Self {
-        match name {
-            VersionName::None => None,
-            VersionName::Calm => Some(Version::Default),
-            VersionName::Escape => Some(Version::Conditional(0)),
-            VersionName::Back => Some(Version::Conditional(1)),
-            VersionName::Mixed => Some(Version::Conditional(2)),
+impl VersionName {
+    const fn version(self) -> Option<Version> {
+        match self {
+            Self::None => None,
+            Self::Calm => Some(Version::Default),
+            Self::Escape => Some(Version::Conditional(0)),
+            Self::Back => Some(Version::Conditional(1)),
+            Self::Mixed => Some(Version::Conditional(2)),
         }
     }
 }
@@ -303,8 +303,8 @@ impl SplitKind {
     }
 }
 
-impl From<ViewSplit> for SplitKind {
-    fn from(split: ViewSplit) -> Self {
+impl SplitKind {
+    fn of(split: ViewSplit) -> Self {
         match split {
             ViewSplit::Unsplit => Self::Unsplit,
             ViewSplit::HudAbove(lines) => Self::below(lines),
@@ -529,9 +529,10 @@ fn shown_by(palette: &Palette, owner: ColourOwner) -> Vec<Colour> {
     let Palette(probe_colours) = probe;
     colours
         .iter()
-        .zip(probe_colours)
+        .copied()
+        .zip(probe_colours.iter().copied())
         .filter(|&(_, probed)| probed == Colour::BLACK)
-        .map(|(&colour, _)| colour)
+        .map(|(colour, _)| colour)
         .collect()
 }
 
@@ -953,24 +954,22 @@ enum FamilyName {
     Flare,
 }
 
-impl From<FamilyName> for ActorFamily {
-    fn from(name: FamilyName) -> Self {
-        match name {
-            FamilyName::Vent => Self::Vent(VentMount::Facing(VentFacing::Up)),
-            FamilyName::Drone => Self::Door(Side::Left),
-            FamilyName::Hatch => Self::Door(Side::Right),
-            FamilyName::Lamp => Self::ShaftDoor,
-            FamilyName::Crawler => Self::Other {
+impl FamilyName {
+    fn family(self) -> ActorFamily {
+        match self {
+            Self::Vent => ActorFamily::Vent(VentMount::Facing(VentFacing::Up)),
+            Self::Drone => ActorFamily::Door(Side::Left),
+            Self::Hatch => ActorFamily::Door(Side::Right),
+            Self::Lamp => ActorFamily::ShaftDoor,
+            Self::Crawler => ActorFamily::Other {
                 species: species("Crawler"),
                 parameters: [0, 0],
             },
-            FamilyName::Wisp => Self::Vent(VentMount::ShaftLeft),
-            FamilyName::Flare => Self::RidleyDoor,
+            Self::Wisp => ActorFamily::Vent(VentMount::ShaftLeft),
+            Self::Flare => ActorFamily::RidleyDoor,
         }
     }
-}
 
-impl FamilyName {
     fn of(family: ActorFamily) -> Self {
         [
             Self::Vent,
@@ -982,7 +981,7 @@ impl FamilyName {
             Self::Flare,
         ]
         .into_iter()
-        .find(|&name| ActorFamily::from(name) == family)
+        .find(|&name| name.family() == family)
         .unwrap()
     }
 }
@@ -1000,7 +999,7 @@ fn species_row(name: &str, owner_name: &str) -> SpeciesRow {
 
 fn population_entry(name: FamilyName, place: usize) -> PopulationEntry {
     PopulationEntry {
-        family: name.into(),
+        family: name.family(),
         place: actor_place(place),
     }
 }
@@ -1713,8 +1712,8 @@ fn owners_with_palettes(palettes: Palettes) -> Owners {
     }
 }
 
-fn beams_of(beams: Option<&[Beam]>) -> Set<Beam> {
-    let Some(equipped) = beams else {
+fn beams_of(before: &Before) -> Set<Beam> {
+    let Some(equipped) = &before.beams else {
         return set_of([Beam::Wave]);
     };
     members(equipped.iter().copied())
@@ -1722,7 +1721,7 @@ fn beams_of(beams: Option<&[Beam]>) -> Set<Beam> {
 
 fn run_of(before: &Before) -> Progress {
     let inventory = Inventory {
-        beams_switched_on: beams_of(before.beams.as_deref()),
+        beams_switched_on: beams_of(before),
         items_switched_on: members(before.suit.iter().flatten().copied()),
         items: members(before.items.iter().flatten().copied()),
         ..Inventory::default()
@@ -1880,7 +1879,7 @@ fn reply_to(
         Some(reply) => {
             assert_eq!(
                 Vec::from_iter(population.entries.iter().map(|entry| entry.family)),
-                [ActorFamily::from(FamilyName::Drone)],
+                [FamilyName::Drone.family()],
                 "{id}: expected one Drone in the family request"
             );
             Some(PopulationReply {
@@ -2172,7 +2171,8 @@ impl Found {
         expected: &[u16; ROW_COLOURS],
         actual: &[Colour; ROW_COLOURS],
     ) {
-        for (index, (&wanted, &observed)) in expected.iter().zip(actual).enumerate() {
+        let pairs = expected.iter().copied().zip(actual.iter().copied());
+        for (index, (wanted, observed)) in pairs.enumerate() {
             self.check(&format!("{field}[{index}]"), &wanted, &observed.bits());
         }
     }
@@ -2198,13 +2198,13 @@ fn check_progress(after: &After, outcome: &Outcome, found: &mut Found) {
         &outcome
             .seen
             .refused
-            .map(RefusalKind::from)
+            .map(RefusalKind::of)
             .unwrap_or_default(),
     );
     if let Some(version) = after.version {
         found.check(
             "version",
-            &version.into(),
+            &version.version(),
             &destination(outcome).map(|chosen| chosen.version),
         );
     }
@@ -2228,7 +2228,7 @@ fn check_view(after: &After, play: &Owners, found: &mut Found) {
             view,
             &ViewRecord {
                 affine: play.view.affine,
-                split: play.view.split.into(),
+                split: SplitKind::of(play.view.split),
             },
         );
     }
@@ -2244,8 +2244,8 @@ fn check_layout(after: &After, outcome: &Outcome, found: &mut Found) {
     }
     if let Some(kind) = after.screens_after_own {
         let own = usize::from(HALL_SIZE.x).strict_mul(usize::from(HALL_SIZE.y));
-        let rest = &play.blocks.screens.kinds[own..];
-        if let Some(held) = rest.iter().copied().find(|&held| held != kind) {
+        let mut rest = play.blocks.screens.kinds.iter().copied().skip(own);
+        if let Some(held) = rest.find(|&held| held != kind) {
             found.check("screens_after_own", &kind, &held);
         }
     }
@@ -2320,7 +2320,7 @@ fn check_given_actors(actors: &ActorsRecord, population: Option<&Population>, fo
         found.check("actors old", &old, &actual);
     }
     if let Some(placed) = &actors.placed {
-        let expected: Vec<ActorFamily> = placed.iter().copied().map(Into::into).collect();
+        let expected: Vec<ActorFamily> = placed.iter().copied().map(FamilyName::family).collect();
         let actual: Vec<ActorFamily> = population
             .into_iter()
             .flat_map(|group| &group.entries)
@@ -2557,7 +2557,7 @@ fn icy_after_ridley(vector: Vector, updated: &LoaderContent) -> Vector {
 fn with_preset_screens(content: LoaderContent) -> LoaderContent {
     let mut plans = content.into_plans();
     let room = plans.rooms.get_mut(&room_id("Hall")).unwrap();
-    room.versions[0].plan.screens = ScreensAtStart::Preset(Vec::new());
+    room.versions.first_mut().unwrap().plan.screens = ScreensAtStart::Preset(Vec::new());
     plans.prepare()
 }
 
@@ -2572,9 +2572,8 @@ fn with_hall_crawlers(content: LoaderContent) -> LoaderContent {
 
 fn with_glass_hall(content: LoaderContent) -> LoaderContent {
     let mut plans = content.into_plans();
-    plans.rooms.get_mut(&room_id("Hall")).unwrap().versions[0]
-        .plan
-        .tileset = GLASS;
+    let hall = plans.rooms.get_mut(&room_id("Hall")).unwrap();
+    hall.versions.first_mut().unwrap().plan.tileset = GLASS;
     plans.prepare()
 }
 
