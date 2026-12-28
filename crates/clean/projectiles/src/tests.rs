@@ -155,8 +155,12 @@ enum Source {
 impl Source {
     fn read(text: &str) -> Result<Self, String> {
         if text == "constructed" {
-            return Ok(Self::Constructed);
+            Ok(Self::Constructed)
+        } else {
+            Self::read_recorded(text)
         }
+    }
+    fn read_recorded(text: &str) -> Result<Self, String> {
         let (row, cut) = text
             .rsplit_once(':')
             .filter(|(row, _)| !row.is_empty())
@@ -1115,12 +1119,16 @@ struct ExhaustClipPosition {
 
 fn exhaust_clip_position(age: i64, frames: &[ExhaustFrame]) -> Result<ExhaustClipPosition, String> {
     if age < 0 {
-        return Ok(ExhaustClipPosition {
+        Ok(ExhaustClipPosition {
             picture: None,
             next_frame: ClipFrame::at(0),
             remaining_hold: WrappingTimer(1),
-        });
+        })
+    } else {
+        held_clip_position(age, frames)
     }
+}
+fn held_clip_position(age: i64, frames: &[ExhaustFrame]) -> Result<ExhaustClipPosition, String> {
     let mut start: i64 = 0;
     for (index, frame) in frames.iter().enumerate() {
         let end = start.wrapping_add(i64::from(frame.hold.get()));
@@ -1137,16 +1145,17 @@ fn exhaust_clip_position(age: i64, frames: &[ExhaustFrame]) -> Result<ExhaustCli
     Err("age beyond exhaust clip".into())
 }
 fn exhaust_age(puff: &ExhaustPuff, frames: &[ExhaustFrame]) -> i64 {
-    if puff.picture.is_none() {
-        return -1;
+    match puff.picture {
+        None => -1,
+        Some(_) => frames
+            .iter()
+            .take(puff.next_frame.index())
+            .map(|f| i64::from(f.hold.get()))
+            .fold(0_i64, i64::wrapping_add)
+            .wrapping_sub(i64::from(puff.remaining_hold.counter_word())),
     }
-    let held = frames
-        .iter()
-        .take(puff.next_frame.index())
-        .map(|f| i64::from(f.hold.get()))
-        .fold(0_i64, i64::wrapping_add);
-    held.wrapping_sub(i64::from(puff.remaining_hold.counter_word()))
 }
+
 fn plume_frames(missile: &MissileContent) -> &[ExhaustFrame] {
     &missile.exhaust[&PLUME].frames
 }
@@ -1157,8 +1166,12 @@ struct IntroPuff {
 
 fn intro_puff(r: &PuffRecord, frames: &[ExhaustFrame]) -> Result<IntroPuff, String> {
     if r.slot >= EXHAUST_POSITIONS {
-        return Err("invalid exhaust position".into());
+        Err("invalid exhaust position".into())
+    } else {
+        exhaust_puff(r, frames)
     }
+}
+fn exhaust_puff(r: &PuffRecord, frames: &[ExhaustFrame]) -> Result<IntroPuff, String> {
     let ExhaustClipPosition {
         picture,
         next_frame,
@@ -2363,12 +2376,17 @@ fn ending(r: &EndBefore, operation: Ending) -> Result<EndAfter, String> {
     })
 }
 fn animation(r: &ClipBefore) -> Result<BodyAfter, String> {
-    let mut b = body(&r.body)?;
+    let b = body(&r.body)?;
     let c = clip(&r.clip)?;
     if b.next_frame.index() > c.frames.len() {
-        return Err("invalid next frame".into());
+        Err("invalid next frame".into())
+    } else {
+        animated(b, c)
     }
+}
+fn animated(mut b: ShotBody, c: Clip) -> Result<BodyAfter, String> {
     let mut content = invented_content(b.radius);
+
     let _ = content.clips.insert(b.clip, c);
     validate_content(&content)?;
     let removed = update_clip(&mut b, &content.clips);
@@ -2563,12 +2581,13 @@ impl Case {
         if let Source::Recorded { row, cut } = Source::read(&self.source)?
             && !matches!(self.operation, Operation::Created { .. })
         {
-            return Err(format!(
+            Err(format!(
                 "{}: recorded source {row}:{cut} outside the created vectors",
                 self.id
-            ));
+            ))
+        } else {
+            Ok(())
         }
-        Ok(())
     }
 
     fn check_predecessor(&self, state: &StateRecord) -> Result<(), String> {

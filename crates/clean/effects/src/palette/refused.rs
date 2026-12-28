@@ -21,7 +21,7 @@ pub fn check_state(
     let Some(index) = state
         .places
         .iter()
-        .position(|place| !is_valid(*place, content))
+        .position(|&place| !is_valid(place, content))
     else {
         return Ok(());
     };
@@ -34,8 +34,8 @@ pub(crate) fn check_requests(
 ) -> Result<(), Unsupported> {
     let Some(effect) = requests
         .iter()
-        .filter_map(|request| match request {
-            Request::Start(effect) | Request::ReplaceActive(effect) => Some(*effect),
+        .filter_map(|&request| match request {
+            Request::Start(effect) | Request::ReplaceActive(effect) => Some(effect),
             Request::StopAll => None,
         })
         .find(|effect| !content.contains_key(effect))

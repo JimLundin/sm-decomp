@@ -423,12 +423,12 @@ impl When {
     fn condition(&self) -> Option<Condition> {
         Some(match self {
             Self::Always(_) => return None,
-            Self::Happened { event } => Condition::Happened(*event),
+            &Self::Happened { event } => Condition::Happened(event),
             Self::Defeated { bosses } => Condition::Defeated(bosses.enum_set()),
-            Self::Has { item } => Condition::Has(*item),
+            &Self::Has { item } => Condition::Has(item),
             Self::MorphBallAndMissiles(_) => Condition::MorphBallAndMissiles,
             Self::PowerBombs(_) => Condition::PowerBombs,
-            Self::EnteredBy { entrance } => Condition::EnteredBy(DoorwayId(*entrance)),
+            &Self::EnteredBy { entrance } => Condition::EnteredBy(DoorwayId(entrance)),
         })
     }
 }

@@ -305,9 +305,14 @@ enum ShotAdmission {
 
 impl State {
     fn beam_admission(&self, input: &CannonInput, content: &PowerBeam) -> ShotAdmission {
-        if !input.is_firing() || !self.can_reserve_shot() {
-            return ShotAdmission::Ineligible;
+        if input.is_firing() && self.can_reserve_shot() {
+            self.beam_shot(input, content)
+        } else {
+            ShotAdmission::Ineligible
         }
+    }
+
+    fn beam_shot(&self, input: &CannonInput, content: &PowerBeam) -> ShotAdmission {
         let slot = self.first_replaceable_slot().unwrap_or(ShotSlot::Slot4);
         match cannon_origin(input) {
             Some((heading, centre)) => ShotAdmission::Fired {
@@ -329,19 +334,26 @@ impl State {
         supply: MissileSupply,
         missile: &MissileContent,
     ) -> ShotAdmission {
-        if !(supply.release == MissileRelease::Allowed
+        if supply.release == MissileRelease::Allowed
             && supply.selection != MissileSelection::Unselected
             && cannon.has_new_press()
-            && self.can_reserve_shot())
+            && self.can_reserve_shot()
         {
-            return ShotAdmission::Ineligible;
+            self.missile_shot(cannon, supply, missile)
+        } else {
+            ShotAdmission::Ineligible
         }
-        let Some(slot) = self.first_replaceable_slot() else {
+    }
+
+    fn missile_shot(
+        &self,
+        cannon: &CannonInput,
+        supply: MissileSupply,
+        missile: &MissileContent,
+    ) -> ShotAdmission {
+        let Some(slot) = self.first_replaceable_slot().filter(|_| supply.ammo != 0) else {
             return ShotAdmission::Attempted;
         };
-        if supply.ammo == 0 {
-            return ShotAdmission::Attempted;
-        }
         match cannon_origin(cannon) {
             Some((heading, origin)) => ShotAdmission::Fired {
                 slot,
@@ -471,6 +483,18 @@ impl RoomScreens {
 }
 
 impl ShotBody {
+    fn step_axis(&mut self, slot: ShotSlot, axis: Axis, room: RoomScreens) -> Option<Contact> {
+        if axis.component(self.heading.axes()) == 0 {
+            None
+        } else {
+            match axis {
+                Axis::Horizontal => self.position.x.move_by(self.speed.x),
+                Axis::Vertical => self.position.y.move_by(self.speed.y),
+            }
+            self.contact(slot, axis, room)
+        }
+    }
+
     fn contact(&self, slot: ShotSlot, axis: Axis, room: RoomScreens) -> Option<Contact> {
         let centre = self.centre();
         let edge = edge_geometry(centre, self.radius, axis.component(self.speed), axis);
@@ -585,32 +609,41 @@ impl ShotBody {
     }
 
     const fn beam_trail(&mut self, slot: ShotSlot, interval: WrappingTimer) -> Option<Event> {
-        if !self.trail.tick_to_zero() {
-            return None;
+        if self.trail.tick_to_zero() {
+            self.trail = interval;
+            Some(Event::Trail {
+                slot,
+                position: self.position,
+                picture: self.picture,
+                appearance: self.trail_appearance,
+            })
+        } else {
+            None
         }
-        self.trail = interval;
-        Some(Event::Trail {
-            slot,
-            position: self.position,
-            picture: self.picture,
-            appearance: self.trail_appearance,
-        })
     }
 
     fn advance_clip(&mut self, clips: &ClipLibrary) -> ClipProgress {
-        if !self.remaining_hold.tick_to_zero() {
-            return ClipProgress::Continue;
+        if self.remaining_hold.tick_to_zero() {
+            self.next_clip_frame(clips)
+        } else {
+            ClipProgress::Continue
         }
+    }
+
+    fn next_clip_frame(&mut self, clips: &ClipLibrary) -> ClipProgress {
         let Some(clip) = clips.get(&self.clip) else {
             return ClipProgress::Continue;
         };
-        let index = if self.next_frame.index() < clip.frames.len() {
-            self.next_frame
+        let next = if self.next_frame.index() < clip.frames.len() {
+            Some(self.next_frame)
         } else {
             match clip.ending {
-                ClipEnding::Remove => return ClipProgress::Remove,
-                ClipEnding::RepeatFrom(frame) => frame,
+                ClipEnding::Remove => None,
+                ClipEnding::RepeatFrom(frame) => Some(frame),
             }
+        };
+        let Some(index) = next else {
+            return ClipProgress::Remove;
         };
         let Some(frame) = clip.frames.get(index.index()) else {
             return ClipProgress::Continue;
@@ -670,19 +703,29 @@ impl ShotBody {
         exhaust: &mut [ExhaustSlot; EXHAUST_POSITIONS],
         missile: &MissileContent,
     ) -> Option<Event> {
-        if !self.trail.tick_to_zero() {
-            return None;
+        if self.trail.tick_to_zero() {
+            Some(self.puff_request(slot, exhaust, missile))
+        } else {
+            None
         }
+    }
+
+    fn puff_request(
+        &mut self,
+        slot: ShotSlot,
+        exhaust: &mut [ExhaustSlot; EXHAUST_POSITIONS],
+        missile: &MissileContent,
+    ) -> Event {
         self.trail = WrappingTimer(EXHAUST_INTERVAL);
         let centre = self.centre();
         if let Some(appearance) = self.trail_appearance {
             place_puff(exhaust, centre, appearance, missile);
         }
-        Some(Event::PuffRequest {
+        Event::PuffRequest {
             slot,
             centre,
             appearance: self.trail_appearance,
-        })
+        }
     }
 }
 struct UpdatePass<'a, W> {
@@ -778,11 +821,9 @@ impl<'a, W: World> UpdatePass<'a, W> {
             }
             ShotState::Free { .. } | ShotState::Impact { .. } => ShotRemoval::Unchanged,
         };
-        if matches!(removal, ShotRemoval::Removed) {
-            return Ok(());
-        }
         let projectile = &mut state.slots[slot];
-        if let Some(body) = projectile.body_mut()
+        if !matches!(removal, ShotRemoval::Removed)
+            && let Some(body) = projectile.body_mut()
             && matches!(body.advance_clip(clips), ClipProgress::Remove)
         {
             remove_shot(projectile, &mut state.count);
@@ -811,14 +852,7 @@ impl<'a, W: World> UpdatePass<'a, W> {
         let ShotState::Flying { body, .. } = projectile else {
             return Ok(());
         };
-        if axis.component(body.heading.axes()) == 0 {
-            return Ok(());
-        }
-        match axis {
-            Axis::Horizontal => body.position.x.move_by(body.speed.x),
-            Axis::Vertical => body.position.y.move_by(body.speed.y),
-        }
-        if let Some(contact) = body.contact(slot, axis, self.input.room)
+        if let Some(contact) = body.step_axis(slot, axis, self.input.room)
             && contact_response(&contact, self.world)? == ContactResponse::Blocks
         {
             burst(projectile, slot, self.beam.impact_clip, &mut self.events);
@@ -850,18 +884,17 @@ impl<'a, W: World> UpdatePass<'a, W> {
             .extend(body.missile_exhaust(slot, &mut state.exhaust, missile));
         missile_travel(body, self.input.inheritance);
         let centre = body.centre();
-        if !is_room_pixel(centre.x, self.input.room.along(Axis::Horizontal)) {
-            return Ok(());
-        }
-        let response =
-            self.world
+        if is_room_pixel(centre.x, self.input.room.along(Axis::Horizontal))
+            && self
+                .world
                 .contact_point(slot, centre)
                 .map_err(|reason| ContactRefusal::Point {
                     slot,
                     centre,
                     reason,
-                })?;
-        if response == ContactResponse::Blocks {
+                })?
+                == ContactResponse::Blocks
+        {
             let _ = missile_burst(projectile, &mut state.cooldown, missile.impact_clip);
         }
         Ok(())
@@ -886,12 +919,14 @@ impl<'a, W: World> UpdatePass<'a, W> {
     ) {
         let cannon = &self.input.cannon;
         let admission = state.missile_admission(cannon, supply, missile);
-        if state.admit(admission).is_none() {
-            return;
+        if state.admit(admission).is_some() {
+            self.record_missile_release(supply);
         }
+    }
+    fn record_missile_release(&mut self, supply: MissileSupply) {
         self.events.push(Event::MissileDebit);
         self.events.push(Event::Protection(MISSILE_PROTECTION));
-        if cannon.pending_aim.is_some() {
+        if self.input.cannon.pending_aim.is_some() {
             self.events.push(Event::PendingAimConsumed);
         }
         if supply.ammo == 1 || supply.selection == MissileSelection::OneShot {
@@ -940,12 +975,13 @@ pub fn missile_burst(
         return false;
     };
     if body.kind == ShotKind::Beam {
-        return false;
+        false
+    } else {
+        body.start_impact(impact_clip);
+        *shot = ShotState::Impact { body: body.clone() };
+        cooldown.cap_burst_cooldown();
+        true
     }
-    body.start_impact(impact_clip);
-    *shot = ShotState::Impact { body: body.clone() };
-    cooldown.cap_burst_cooldown();
-    true
 }
 pub fn encounter_hit(state: &mut State, slot: ShotSlot, missile: &MissileContent) -> bool {
     missile_burst(
@@ -960,13 +996,11 @@ fn place_puff(
     appearance: TrailAppearanceId,
     missile: &MissileContent,
 ) {
-    let Some(offset) = missile.exhaust.get(&appearance).map(|puff| puff.offset) else {
-        return;
-    };
-    if let Some(free) = exhaust
-        .iter_mut()
-        .rev()
-        .find(|position| matches!(position, ExhaustSlot::Free))
+    if let Some(offset) = missile.exhaust.get(&appearance).map(|puff| puff.offset)
+        && let Some(free) = exhaust
+            .iter_mut()
+            .rev()
+            .find(|position| matches!(position, ExhaustSlot::Free))
     {
         *free = ExhaustSlot::Puff(ExhaustPuff {
             position: offset.applied_to(centre),
@@ -1158,8 +1192,12 @@ fn visit_puff(
     };
     if matches!(puff.advance_clip(missile), ClipProgress::Remove) {
         *exhaust = ExhaustSlot::Free;
-        return None;
+        None
+    } else {
+        puff_intent(puff, position, view)
     }
+}
+fn puff_intent(puff: &ExhaustPuff, position: usize, view: ScreenOrigin) -> Option<ExhaustIntent> {
     let picture = puff.picture?;
     let screen = view.relative_centre(puff.position);
     if screen.is_within_screen() {
@@ -1174,9 +1212,14 @@ fn visit_puff(
 }
 impl ExhaustPuff {
     fn advance_clip(&mut self, missile: &MissileContent) -> ClipProgress {
-        if !self.remaining_hold.tick_to_zero() {
-            return ClipProgress::Continue;
+        if self.remaining_hold.tick_to_zero() {
+            self.show_next_frame(missile)
+        } else {
+            ClipProgress::Continue
         }
+    }
+
+    fn show_next_frame(&mut self, missile: &MissileContent) -> ClipProgress {
         let Some(frame) = missile
             .exhaust
             .get(&self.appearance)

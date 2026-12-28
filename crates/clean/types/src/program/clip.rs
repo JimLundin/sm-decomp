@@ -22,8 +22,8 @@ pub const START: Cursor = Cursor {
 struct Holds;
 
 impl<T: super::Row> super::Owner<Clip<T>> for Holds {
-    fn frames(&self, hold: &Frames) -> Frames {
-        *hold
+    fn frames(&self, &hold: &Frames) -> Frames {
+        hold
     }
 
     fn carry_out(&mut self, _own: &NoRow) -> Flow {

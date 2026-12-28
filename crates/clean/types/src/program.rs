@@ -172,8 +172,8 @@ pub fn run<'p, F: Family>(
                 handed.push(Event::Show { step: at, shows });
                 Went::Holds(At::On(at), owner.frames(hold))
             }
-            Step::Goto(to) => Went::To(*to),
-            Step::Repeat { from, times } => walk.repeat(*from, *times, at),
+            &Step::Goto(to) => Went::To(to),
+            &Step::Repeat { from, times } => walk.repeat(from, times, at),
             Step::Signal(signal) => {
                 handed.push(Event::Signal(signal));
                 Went::To(at.next())
