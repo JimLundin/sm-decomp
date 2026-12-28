@@ -803,12 +803,12 @@ before = '''let crate::replay::sender_offer::OpeningCue {
                 group,
                 byte: number,
                 ..
-            } = crate::replay::sender_offer::opening(effects, *offer)?;'''
+            } = crate::replay::sender_offer::opening(effects, offer)?;'''
 after = '''let crate::replay::sender_offer::OpeningCue {
                 group,
                 byte: number,
                 ..
-            } = crate::replay::sender_offer::opening(effects, *offer)?;
+            } = crate::replay::sender_offer::opening(effects, offer)?;
             let number = if offer.cue == sound::CueId::FileChosen { 0x2B } else { number };'''
 case = "any-power-on/0-567"
 
