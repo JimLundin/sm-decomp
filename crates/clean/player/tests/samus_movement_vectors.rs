@@ -2902,12 +2902,18 @@ fn with_unknown_key(text: &str, marks: usize, n: Option<usize>) -> String {
     })
 }
 
-fn refuses_every_unknown_key<T: serde::de::DeserializeOwned>(text: &str, marks: usize) -> bool {
+fn misread_keys<T: serde::de::DeserializeOwned>(text: &str, marks: usize) -> Vec<String> {
     let known = with_unknown_key(text, marks, None);
-    let mut unknown = (0..marks).map(|n| with_unknown_key(text, marks, Some(n)));
-    toml::from_str::<T>(&known).is_ok()
-        && unknown.all(|u| toml::from_str::<T>(&u).is_err())
-        && toml::from_str::<T>(&format!("{known}bogus = 1\n")).is_err()
+    let refused = toml::from_str::<T>(&known)
+        .err()
+        .map(|_| String::from("the known keys refused"));
+    let unknown = (0..marks)
+        .filter(|&n| toml::from_str::<T>(&with_unknown_key(text, marks, Some(n))).is_ok())
+        .map(|n| format!("unknown key {n} read"));
+    let bogus = toml::from_str::<T>(&format!("{known}bogus = 1\n"))
+        .ok()
+        .map(|_| String::from("a bogus key read"));
+    refused.into_iter().chain(unknown).chain(bogus).collect()
 }
 
 struct TextEdit {
@@ -3000,12 +3006,14 @@ const REFUSED_NAME_EDITS: &[TextEdit] = &[
 
 #[test]
 fn an_unknown_key_or_name_is_refused() {
-    assert!(
-        refuses_every_unknown_key::<Vector>(EVERY_TABLE, TABLES),
+    assert_eq!(
+        misread_keys::<Vector>(EVERY_TABLE, TABLES),
+        Vec::<String>::new(),
         "a vector's"
     );
-    assert!(
-        refuses_every_unknown_key::<PoseStep>(STEP_TABLES, STEP_MARKS),
+    assert_eq!(
+        misread_keys::<PoseStep>(STEP_TABLES, STEP_MARKS),
+        Vec::<String>::new(),
         "a pose step's"
     );
     assert_ne!(
@@ -3058,7 +3066,10 @@ const REFUSED_MARKS: usize = 5;
 fn a_refusal_refuses_unknown_keys_and_names() {
     let [span, touch] = [REFUSED_SPAN_AFTER, REFUSED_TOUCH_AFTER].map(|after| {
         let tables = format!("{REFUSED_TABLES}{after}");
-        assert!(refuses_every_unknown_key::<Vector>(&tables, REFUSED_MARKS));
+        assert_eq!(
+            misread_keys::<Vector>(&tables, REFUSED_MARKS),
+            Vec::<String>::new()
+        );
         with_unknown_key(&tables, REFUSED_MARKS, None)
     });
     for (text, from, to) in [
@@ -3093,10 +3104,10 @@ const HISTORY_MARKS: usize = 3;
 
 #[test]
 fn distance_tables_refuse_unknown_or_missing_values() {
-    assert!(refuses_every_unknown_key::<DistanceHistory>(
-        HISTORY_TABLES,
-        HISTORY_MARKS
-    ));
+    assert_eq!(
+        misread_keys::<DistanceHistory>(HISTORY_TABLES, HISTORY_MARKS),
+        Vec::<String>::new()
+    );
     let known = with_unknown_key(HISTORY_TABLES, HISTORY_MARKS, None);
     for (from, to) in [
         ("kind = \"Walk\"", "kind = \"Teleport\""),
@@ -4823,15 +4834,15 @@ const ACCEPTED_CREATION_EDITS: &[TextEdit] = &[
 #[test]
 fn a_creation_or_a_stand_refuses_unknown_or_missing_parts() {
     let created = created_tables();
-    assert!(refuses_every_unknown_key::<CreatedVector>(
-        &created,
-        CREATED_MARKS
-    ));
+    assert_eq!(
+        misread_keys::<CreatedVector>(&created, CREATED_MARKS),
+        Vec::<String>::new()
+    );
     let stood = stood_tables();
-    assert!(refuses_every_unknown_key::<StoodVector>(
-        &stood,
-        STOOD_MARKS
-    ));
+    assert_eq!(
+        misread_keys::<StoodVector>(&stood, STOOD_MARKS),
+        Vec::<String>::new()
+    );
     let known = with_unknown_key(&created, CREATED_MARKS, None);
     for &TextEdit { from, to } in REFUSED_CREATION_EDITS {
         let unknown = known.replacen(from, to, 1);
