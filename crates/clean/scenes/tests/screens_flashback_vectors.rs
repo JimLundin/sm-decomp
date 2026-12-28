@@ -771,11 +771,22 @@ fn check(vector: &Vector, content: &EncounterContent) -> Result<(), String> {
         effects: None,
     };
     let empty = InputsDoc::default();
-    let Playback { state, effects } = match (&vector.steps, &vector.inputs) {
-        (Some(steps), None) => initial.batch(steps, rules, content),
-        (None, inputs) => initial.step(rules, inputs.as_ref().unwrap_or(&empty), content),
-        (Some(_), Some(_)) => return Err(format!("{}: inputs given twice", vector.id)),
-    };
+    match (&vector.steps, &vector.inputs) {
+        (Some(steps), None) => played(vector, initial.batch(steps, rules, content), content),
+        (None, inputs) => played(
+            vector,
+            initial.step(rules, inputs.as_ref().unwrap_or(&empty), content),
+            content,
+        ),
+        (Some(_), Some(_)) => Err(format!("{}: inputs given twice", vector.id)),
+    }
+}
+
+fn played(
+    vector: &Vector,
+    Playback { state, effects }: Playback,
+    content: &EncounterContent,
+) -> Result<(), String> {
     let mut mismatches = Mismatches::default();
     if let Some(expected) = &vector.expect.state {
         mismatches.state(expected, &doc_of(&state));

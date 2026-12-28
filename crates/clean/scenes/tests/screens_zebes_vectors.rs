@@ -407,9 +407,11 @@ fn sliding_planet_publishes_signed_whole_pixel_anchor() {
                 subtitles: SubtitleChoice::EnglishOnly,
             },
         );
-        let [sprite] = report.picture.sprites.as_slice() else {
-            panic!("expected just the sliding planet");
-        };
+        let [sprite] = report
+            .picture
+            .sprites
+            .as_array::<1>()
+            .expect("expected just the sliding planet");
         assert_eq!(sprite.picture, planet.picture);
         assert_eq!(
             sprite.anchor,
