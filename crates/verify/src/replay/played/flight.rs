@@ -20,13 +20,15 @@ use game::production::played::flight;
 use game::state::video::{Registers, Video};
 use oracle_record::FrameRecord;
 use render::light::ScreenLight;
+use render::plane::PlaneAngle;
 use scenes::flight::state::{Drifter, FlightStage, Scene, State, TypedLetter, VortexLook};
+use scenes::flight::state::{RushSpeed, StarRush};
 use scenes::flight::{Appearance, FlightReport};
 use std::ops::ControlFlow;
 use std::path::Path;
 use types::Fixed;
 use types::bounded::{Carry, Sum, add_words};
-use types::program::At;
+use types::program::{At, StepIndex};
 
 use super::cinematic;
 
@@ -159,7 +161,7 @@ impl Stage {
         }
     }
 
-    const fn turned(self) -> bool {
+    const fn is_turned(self) -> bool {
         matches!(
             self,
             Self::FlyingAway | Self::Label | Self::FadingOut | Self::Done
@@ -742,15 +744,14 @@ impl Run {
             },
         };
         let video = self.video()?;
-        if let flight::Stage::Flight(state) = journey
-            && recorded_stage == Some(Stage::Starting)
-        {
-            let mut light = Registers::default();
-            game::exact::light::write(&mut light, state.brightness);
-            lanes.expected.push(cinematic::light(&native));
-            lanes.actual.push(cinematic::light(&light));
-        } else {
-            cinematic::observe(&mut lanes, current, &native, video).map_err(at)?;
+        match (journey, recorded_stage) {
+            (flight::Stage::Flight(state), Some(Stage::Starting)) => {
+                let mut light = Registers::default();
+                game::exact::light::write(&mut light, state.brightness);
+                lanes.expected.push(cinematic::light(&native));
+                lanes.actual.push(cinematic::light(&light));
+            }
+            _ => cinematic::observe(&mut lanes, current, &native, video).map_err(at)?,
         }
         lanes
             .expected
@@ -809,12 +810,13 @@ impl Run {
         let crate::replay::departure::ReceivingCut {
             previous, current, ..
         } = native.observed;
-        let (typed, music) = if let Some(work) = report {
-            let observations = (work.typed, played_music(&work.music)?);
-            self.report = Some(work);
-            observations
-        } else {
-            (None, Vec::new())
+        let (typed, music) = match report {
+            Some(work) => {
+                let observations = (work.typed, played_music(&work.music)?);
+                self.report = Some(work);
+                observations
+            }
+            None => (None, Vec::new()),
         };
         if word(&current.wram, source::CINEMATIC_ACTIVE)? == LABEL_FUNCTION
             && (word(&previous.wram, source::CINEMATIC_ACTIVE)? != LABEL_FUNCTION
@@ -826,17 +828,16 @@ impl Run {
         let ObservationLanes {
             mut expected,
             mut actual,
-        } = if let Some(scene_report) = &self.report {
-            ObservationLanes {
+        } = match &self.report {
+            Some(scene_report) => ObservationLanes {
                 expected: recorded.observations()?,
                 actual: played(state, scene_report, typed, self.content()?.scene())?
                     .observations()?,
-            }
-        } else {
-            ObservationLanes {
+            },
+            None => ObservationLanes {
                 expected: recorded.brightness()?,
                 actual: Fields::brightness_of(state).brightness()?,
-            }
+            },
         };
         let effects = super::screens::Queues::read(previous)?
             .added(current, super::screens::SoundQueues::Common)?;
@@ -971,48 +972,9 @@ impl Fields {
     }
 
     fn observations(&self) -> Result<Vec<Observation>, Outcome> {
-        fn quantity(field: impl Into<String>, value: i64) -> Observation {
-            Observation::quantity(field, value)
-        }
-        let mut fields = Vec::from([
-            Observation::encoded("flight.stage", &self.stage)?,
-            quantity("flight.angle", self.angle),
-            quantity("flight.zoom", self.zoom),
-            quantity("flight.position.x", self.scroll_x),
-            quantity("flight.position.y", self.scroll_y),
-        ]);
-        fields.extend(
-            ["r", "g", "b"]
-                .into_iter()
-                .zip(self.flash)
-                .map(|(name, value)| quantity(format!("flight.flash.{name}"), value)),
-        );
-        fields.extend(self.brightness()?);
-        fields.push(quantity("flight.fade-count", self.fade_count));
-        fields.push(Observation::encoded(
-            "flight.label.step",
-            &self.label.map(|label| label.step),
-        )?);
-        fields.push(Observation::encoded(
-            "flight.label.hold",
-            &self.label.map(|label| label.hold),
-        )?);
-        sprite_observations(&mut fields, "RushingStars", self.stars)?;
-        for (kind, &sprite) in &self.drifting {
-            sprite_observations(&mut fields, drifter_name(kind), sprite)?;
-        }
-        sprite_observations(
-            &mut fields,
-            "Vortex",
-            self.vortex.map(|vortex| vortex.sprite),
-        )?;
-        if let Some(Vortex { look, .. }) = self.vortex {
-            fields.push(Observation::encoded("flight.sprite.Vortex.look", &look)?);
-        }
-        fields.push(quantity("flight.sprite.others", self.others));
-        fields.push(Observation::encoded("flight.sprite.views", &self.views)?);
-        fields.push(Observation::encoded("flight.done", &self.end)?);
-        fields.push(Observation {
+        let scene = self.scene_observations()?;
+        let sprites = self.sprite_fields()?;
+        let typed = Observation {
             field: "flight.typed".to_owned(),
             bytes: self
                 .typed
@@ -1023,8 +985,64 @@ impl Fields {
                         .flat_map(u32::to_le_bytes)
                 })
                 .collect(),
-        });
-        Ok(fields)
+        };
+        Ok(scene
+            .into_iter()
+            .chain(sprites)
+            .chain([
+                Observation::quantity("flight.sprite.others", self.others),
+                Observation::encoded("flight.sprite.views", &self.views)?,
+                Observation::encoded("flight.done", &self.end)?,
+                typed,
+            ])
+            .collect())
+    }
+
+    fn scene_observations(&self) -> Result<Vec<Observation>, Outcome> {
+        let pose = [
+            Observation::encoded("flight.stage", &self.stage)?,
+            Observation::quantity("flight.angle", self.angle),
+            Observation::quantity("flight.zoom", self.zoom),
+            Observation::quantity("flight.position.x", self.scroll_x),
+            Observation::quantity("flight.position.y", self.scroll_y),
+        ];
+        let flash = ["r", "g", "b"]
+            .into_iter()
+            .zip(self.flash)
+            .map(|(name, value)| Observation::quantity(format!("flight.flash.{name}"), value));
+        let brightness = self.brightness()?;
+        let fade = Observation::quantity("flight.fade-count", self.fade_count);
+        let label = [
+            Observation::encoded("flight.label.step", &self.label.map(|label| label.step))?,
+            Observation::encoded("flight.label.hold", &self.label.map(|label| label.hold))?,
+        ];
+        Ok(pose
+            .into_iter()
+            .chain(flash)
+            .chain(brightness)
+            .chain([fade])
+            .chain(label)
+            .collect())
+    }
+
+    fn sprite_fields(&self) -> Result<Vec<Observation>, Outcome> {
+        let stars = sprite_observations("RushingStars", self.stars)?;
+        let drifting = self
+            .drifting
+            .iter()
+            .map(|(kind, &sprite)| sprite_observations(drifter_name(kind), sprite))
+            .collect::<Result<Vec<Vec<Observation>>, Outcome>>()?;
+        let vortex = sprite_observations("Vortex", self.vortex.map(|vortex| vortex.sprite))?;
+        let look = self
+            .vortex
+            .map(|Vortex { look, .. }| Observation::encoded("flight.sprite.Vortex.look", &look))
+            .transpose()?;
+        Ok(stars
+            .into_iter()
+            .chain(drifting.concat())
+            .chain(vortex)
+            .chain(look)
+            .collect())
     }
 }
 
@@ -1034,32 +1052,64 @@ enum SpritePlacement {
     Placed,
 }
 
-fn sprite_observations(
-    fields: &mut Vec<Observation>,
-    kind: &str,
-    sprite: Option<Sprite>,
-) -> Result<(), Outcome> {
+fn sprite_observations(kind: &str, sprite: Option<Sprite>) -> Result<Vec<Observation>, Outcome> {
     let quantity =
         |field, value| Observation::quantity(format!("flight.sprite.{kind}.{field}"), value);
-    let placement = match sprite {
-        Some(_) => SpritePlacement::Placed,
-        None => SpritePlacement::Absent,
-    };
-    fields.push(Observation::encoded(
+    let placement = Observation::encoded(
         &format!("flight.sprite.{kind}.placed"),
-        &placement,
-    )?);
-    let Some(visible) = sprite else {
-        return Ok(());
-    };
-    fields.push(quantity("x", visible.x));
-    fields.push(quantity("y", visible.y));
-    fields.extend(visible.speed.map(|speed| quantity("speed", speed)));
-    Ok(())
+        &match sprite {
+            Some(_) => SpritePlacement::Placed,
+            None => SpritePlacement::Absent,
+        },
+    )?;
+    Ok(match sprite {
+        Some(visible) => [
+            placement,
+            quantity("x", visible.x),
+            quantity("y", visible.y),
+        ]
+        .into_iter()
+        .chain(visible.speed.map(|speed| quantity("speed", speed)))
+        .collect(),
+        None => Vec::from([placement]),
+    })
 }
 
-fn fixed(place: Fixed) -> i64 {
-    i64::from(place.0)
+fn fixed(Wrapping(place): Fixed) -> i64 {
+    i64::from(place)
+}
+
+fn rushing_sprite(
+    StarRush {
+        place,
+        speed: RushSpeed(speed),
+    }: StarRush,
+) -> Sprite {
+    Sprite {
+        x: fixed(place.x),
+        y: fixed(place.y),
+        speed: Some(i64::from(speed)),
+    }
+}
+
+fn shown_label(stage: FlightStage) -> Result<Option<Label>, Outcome> {
+    match stage {
+        FlightStage::Label(cursor) => Ok(Some(Label {
+            step: match cursor.at {
+                At::On(StepIndex(step)) => LabelStep::Showing(
+                    u64::try_from(step).map_err(|_| data_failure(None, "flight label step"))?,
+                ),
+                At::Before(_) => LabelStep::Before,
+            },
+            hold: cursor.hold.get(),
+        })),
+        FlightStage::Starting
+        | FlightStage::WaitingForMusic
+        | FlightStage::RushingIn
+        | FlightStage::FlyingAway
+        | FlightStage::FadingOut
+        | FlightStage::Done => Ok(None),
+    }
 }
 
 fn played(
@@ -1068,11 +1118,7 @@ fn played(
     typed: Option<TypedLetter>,
     scene: &Scene,
 ) -> Result<Fields, Outcome> {
-    let stars = state.sprites.rushing_stars.map(|stars| Sprite {
-        x: fixed(stars.place.x),
-        y: fixed(stars.place.y),
-        speed: Some(i64::from(stars.speed.0)),
-    });
+    let stars = state.sprites.rushing_stars.map(rushing_sprite);
     let drifting = state.sprites.drifting.map(|_, sprite| {
         sprite.map(|piece| Sprite {
             x: fixed(piece.place.x),
@@ -1094,23 +1140,11 @@ fn played(
             look,
         }
     });
-    let label = if let FlightStage::Label(cursor) = state.stage {
-        let step = match cursor.at {
-            At::On(step) => LabelStep::Showing(
-                u64::try_from(step.0).map_err(|_| data_failure(None, "flight label step"))?,
-            ),
-            At::Before(_) => LabelStep::Before,
-        };
-        Some(Label {
-            step,
-            hold: cursor.hold.get(),
-        })
-    } else {
-        None
-    };
+    let label = shown_label(state.stage)?;
+    let PlaneAngle(angle) = state.pose.angle;
     Ok(Fields {
         stage: Some(Stage::of(state.stage)),
-        angle: i64::from(state.pose.angle.0),
+        angle: i64::from(angle),
         zoom: i64::from(state.pose.zoom.get()),
         scroll_x: fixed(state.pose.scroll.x),
         scroll_y: fixed(state.pose.scroll.y),
@@ -1259,7 +1293,7 @@ enum SpritePhase {
 
 impl SpritePhase {
     const fn at(stage: Option<Stage>) -> Self {
-        if matches!(stage, Some(active) if active.turned()) {
+        if matches!(stage, Some(active) if active.is_turned()) {
             Self::Turned
         } else {
             Self::Rushing
@@ -1346,29 +1380,21 @@ fn sprites(wram: &[u8], phase: SpritePhase) -> Result<Sprites, Outcome> {
             None
         }
     };
-    let vortex = if phase == SpritePhase::Turned
-        && let Some(placed) = sprite(wram, VORTEX_SLOT, SpriteMotion::Placed)?
-    {
-        let list = slot(SPRITE_LIST, VORTEX_SLOT)?;
-        let look = match list {
-            0xcc5b => Some(VortexLook::First),
-            0xcc5f => Some(VortexLook::Second),
-            _ => None,
-        };
-        Some(Vortex {
-            sprite: placed,
-            look,
-        })
-    } else {
-        None
+    let vortex = match phase {
+        SpritePhase::Turned => match sprite(wram, VORTEX_SLOT, SpriteMotion::Placed)? {
+            Some(placed) => Some(Vortex {
+                sprite: placed,
+                look: vortex_look(slot(SPRITE_LIST, VORTEX_SLOT)?),
+            }),
+            None => None,
+        },
+        SpritePhase::Rushing => None,
     };
-    let mut drawn = Vec::new();
-    for at in drawn_slots(wram)? {
-        let y = slot(SPRITE_Y, at)?.cast_signed();
-        let kind = phase.drawn_kind(at, vortex.and_then(|placed| placed.look));
-        let x = slot(SPRITE_X, at)?.cast_signed();
-        drawn.push(SpriteView { kind, x, y });
-    }
+    let look = vortex.and_then(|placed| placed.look);
+    let drawn = drawn_slots(wram)?
+        .into_iter()
+        .map(|at| drawn_view(wram, phase, look, at))
+        .collect::<Result<Vec<SpriteView>, Outcome>>()?;
     let mut others: i64 = 0;
     for at in (0..SLOTS).filter(|&at| phase.named_slot(at).is_none()) {
         if slot(SPRITE_LIST, at)? != 0 {
@@ -1382,6 +1408,26 @@ fn sprites(wram: &[u8], phase: SpritePhase) -> Result<Sprites, Outcome> {
         others,
         drawn,
     })
+}
+
+const fn vortex_look(list: u16) -> Option<VortexLook> {
+    match list {
+        0xcc5b => Some(VortexLook::First),
+        0xcc5f => Some(VortexLook::Second),
+        _ => None,
+    }
+}
+
+fn drawn_view(
+    wram: &[u8],
+    phase: SpritePhase,
+    look: Option<VortexLook>,
+    at: usize,
+) -> Result<SpriteView, Outcome> {
+    let y = slot_word(wram, SPRITE_Y, at)?.cast_signed();
+    let kind = phase.drawn_kind(at, look);
+    let x = slot_word(wram, SPRITE_X, at)?.cast_signed();
+    Ok(SpriteView { kind, x, y })
 }
 
 fn drawn_slots(wram: &[u8]) -> Result<Vec<usize>, Outcome> {
