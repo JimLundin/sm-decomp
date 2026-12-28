@@ -152,9 +152,12 @@ fn exchange(carried: Samus, completed: Samus, answer: OwnerAnswer) -> Exchange {
 }
 
 fn assert_selected(id: &str, done: &Exchange) {
-    let &[received] = done.owner.visits.as_slice() else {
-        panic!("{id}: expected one visit");
-    };
+    assert_eq!(done.owner.visits.len(), 1, "{id}: expected one visit");
+    let &[received] = done
+        .owner
+        .visits
+        .as_array::<1>()
+        .expect("expected one visit");
     assert_eq!(
         *received.current(),
         done.completed,
@@ -203,40 +206,48 @@ fn each_constructed_late_reach_selects_the_completed_player_and_earlier_choice_o
         .into_iter()
         .filter(|row| row.source != Source::Recorded)
     {
-        let id = &row.id;
+        check_late_reach(&row);
+    }
+}
 
-        let answer = row.late_reach.unwrap_or(OwnerAnswer::Standing);
-        let done = exchange(
-            carried_player(row.carried_position.unwrap_or(CARRIED_AT)),
-            completed_player(row.completed_position.unwrap_or(COMPLETED_AT)),
-            answer,
-        );
+fn check_late_reach(row: &LateReachVector) {
+    let id = &row.id;
+
+    let answer = row.late_reach.unwrap_or(OwnerAnswer::Standing);
+    let done = exchange(
+        carried_player(row.carried_position.unwrap_or(CARRIED_AT)),
+        completed_player(row.completed_position.unwrap_or(COMPLETED_AT)),
+        answer,
+    );
+    assert_eq!(
+        done.owner.visits.len(),
+        row.receiver_visits.unwrap_or(1),
+        "{id}: visits"
+    );
+    assert_reach_result(id, row.result.unwrap_or(OwnerAnswer::Standing), &done);
+    if row.earlier_pose_from == Some(EarlierPoseFrom::CarriedPlayer) {
+        assert_selected(id, &done);
+    }
+    if let Some(position) = row.receiver_position {
         assert_eq!(
-            done.owner.visits.len(),
-            row.receiver_visits.unwrap_or(1),
-            "{id}: visits"
+            done.owner
+                .visits
+                .first()
+                .expect("the receiver was visited")
+                .current()
+                .position,
+            at(position),
+            "{id}: receiver position"
         );
-        match row.result.unwrap_or(OwnerAnswer::Standing) {
-            OwnerAnswer::Standing => assert_eq!(done.result, Ok(Some(STANDING)), "{id}: receipt"),
-            OwnerAnswer::Nothing => assert_eq!(done.result, Ok(None), "{id}: no receipt"),
-            OwnerAnswer::Refused => {
-                assert_eq!(done.result, Err(ReachRefused::Refused), "{id}: refusal");
-            }
-        }
-        if row.earlier_pose_from == Some(EarlierPoseFrom::CarriedPlayer) {
-            assert_selected(id, &done);
-        }
-        if let Some(position) = row.receiver_position {
-            assert_eq!(
-                done.owner
-                    .visits
-                    .first()
-                    .expect("the receiver was visited")
-                    .current()
-                    .position,
-                at(position),
-                "{id}: receiver position"
-            );
+    }
+}
+
+fn assert_reach_result(id: &str, result: OwnerAnswer, done: &Exchange) {
+    match result {
+        OwnerAnswer::Standing => assert_eq!(done.result, Ok(Some(STANDING)), "{id}: receipt"),
+        OwnerAnswer::Nothing => assert_eq!(done.result, Ok(None), "{id}: no receipt"),
+        OwnerAnswer::Refused => {
+            assert_eq!(done.result, Err(ReachRefused::Refused), "{id}: refusal");
         }
     }
 }
