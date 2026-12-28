@@ -229,7 +229,7 @@ impl RoomOutput {
                     .music
                     .iter()
                     .map(music_request::QueueEntry::for_room)
-                    .collect::<Result<Vec<_>, _>>()?,
+                    .collect::<Result<Vec<music_request::QueueEntry>, Outcome>>()?,
             ),
             RoomOutputKind::ShaftBg2Prepared => {
                 let prepared = run.view()?.video.picture.prepared;
@@ -295,11 +295,11 @@ fn room_outputs(
                 .find(|reader| reader.field == field)
                 .ok_or_else(|| data_failure(None, &format!("unknown played-room output {field}")))
         })
-        .collect::<Result<Vec<&RoomOutput>, _>>()?;
+        .collect::<Result<Vec<&RoomOutput>, Outcome>>()?;
     let quiet = readers
         .iter()
         .map(|reader| reader.quiet(&room.seed))
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<Observation>, Outcome>>()?;
     let mut continuation = None;
     room.replay(case, |live, turn, _| {
         let cut = turn.cut;
@@ -323,11 +323,11 @@ fn room_outputs(
         let recorded = readers
             .iter()
             .map(|reader| reader.recorded(turn))
-            .collect::<Result<Vec<_>, _>>()?;
+            .collect::<Result<Vec<Observation>, Outcome>>()?;
         let actual = readers
             .iter()
             .map(|reader| reader.actual(live, &step.outputs))
-            .collect::<Result<Vec<_>, _>>()?;
+            .collect::<Result<Vec<Observation>, Outcome>>()?;
         compare(&recorded, &actual).map_err(|fault| super::comparison_failure(cut, fault))?;
         let expected = ExpectedCut::select(recorded, |_| Some(FieldRole::Output));
         result.record(&expected, &quiet, cut)?;
@@ -411,28 +411,33 @@ fn tail(
 }
 
 fn tail_held(run: &Run<'_>, retreat: TailCoverage) -> Result<Vec<Observation>, Outcome> {
-    let mut held = super::samus::actual(&run.view()?.state.samus, &run.content.appearance)?;
-    held.extend(super::health::parts(&run.view()?.state.health)?);
-    held.extend(ridley::actual(
-        &run.view()?.state.station,
-        &run.played.content().ridley,
-    )?);
-    held.push(contact::actual("ridley.tail.hit", None)?);
-    held.extend(ridley::sounds(None)?);
-    if let Some(tail) = run
+    let samus = super::samus::actual(&run.view()?.state.samus, &run.content.appearance)?;
+    let health = super::health::parts(&run.view()?.state.health)?;
+    let station = ridley::actual(&run.view()?.state.station, &run.played.content().ridley)?;
+    let hit = contact::actual("ridley.tail.hit", None)?;
+    let sounds = ridley::sounds(None)?;
+    let tail = run
         .view()?
         .state
         .station
         .actors
         .last_ridley()
         .and_then(|ridley| ridley.flight_tail)
-    {
-        held.extend(ridley::places(&tail.places()));
-    }
-    if retreat == TailCoverage::Retreat {
-        held.extend(ridley::retreat::actual(run.view()?.state, None)?);
-    }
-    Ok(held)
+        .map(|tail| ridley::places(&tail.places()).collect::<Vec<Observation>>());
+    let retreating = if retreat == TailCoverage::Retreat {
+        ridley::retreat::actual(run.view()?.state, None)?
+    } else {
+        Vec::new()
+    };
+    Ok(samus
+        .into_iter()
+        .chain(health)
+        .chain(station)
+        .chain([hit])
+        .chain(sounds)
+        .chain(tail.into_iter().flatten())
+        .chain(retreating)
+        .collect())
 }
 
 fn flyby(
@@ -489,14 +494,7 @@ fn warning(
     case: &Case,
     result: &mut runner::Receipt,
 ) -> Result<(), Outcome> {
-    use crate::replay::ridley_warning_native;
-    let start = room.seed.index;
-    if !matches!(
-        ridley_warning_native::state(&room.seed)?.phase,
-        ridley_warning_native::Phase::Ready
-    ) {
-        return Err(data_failure(Some(start), "warning-ready origin"));
-    }
+    check_warning_origin(&room.seed)?;
     room.replay(case, |run, turn, _| {
         let cut = turn.cut;
         let held = run
@@ -511,12 +509,14 @@ fn warning(
             Ok(())
         }?;
         result.restored(1)?;
-        if !fields
+        if fields
             .iter()
             .any(|field| field.field == "ridley.warning.phase")
         {
-            return Err(data_failure(Some(cut), "warning comparison opportunity"));
-        }
+            Ok(())
+        } else {
+            Err(data_failure(Some(cut), "warning comparison opportunity"))
+        }?;
         let observed = ExpectedCut::select(fields, warning_role);
         result.record(&observed, &held, cut)?;
         Ok(())
@@ -525,10 +525,28 @@ fn warning(
     Ok(())
 }
 
+fn check_warning_origin(seed: &oracle_record::FrameRecord) -> Result<(), Outcome> {
+    use crate::replay::ridley_warning_native;
+    if matches!(
+        ridley_warning_native::state(seed)?.phase,
+        ridley_warning_native::Phase::Ready
+    ) {
+        Ok(())
+    } else {
+        Err(data_failure(Some(seed.index), "warning-ready origin"))
+    }
+}
+
 fn warning_role(field: &str) -> Option<FieldRole> {
     if is_semantic_warning(field) {
         Some(FieldRole::Semantic)
-    } else if is_warning_observation(field) {
+    } else {
+        warning_output(field)
+    }
+}
+
+fn warning_output(field: &str) -> Option<FieldRole> {
+    if is_warning_observation(field) {
         Some(FieldRole::Output)
     } else {
         None
