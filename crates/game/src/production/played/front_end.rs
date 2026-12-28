@@ -171,10 +171,12 @@ impl State {
         context: &Session<'_>,
         answers: &impl Answers,
     ) -> Result<Vec<Sound>, Fault> {
-        let mut next = self.clone();
-        let report = next.step_report((clock, end), context, answers)?;
-        *self = next;
-        Ok(report.sounds)
+        let stepped = self
+            .clone()
+            .step_report((clock.as_ref().copied(), end), context, answers)?;
+        *self = stepped.state;
+        *clock = stepped.clock;
+        Ok(stepped.report.sounds)
     }
 }
 

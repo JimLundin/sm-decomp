@@ -258,8 +258,6 @@ impl State {
         format: &Format,
         frame: &CartridgeFrame<'_>,
     ) -> Result<FrameReport, Fault> {
-        let mut next = self.clone();
-        let mut next_clock = *clock;
         let cut = frame.end.work.cut();
         let mut save = self.saved_ahead(cartridge, format, cut)?;
         let answers = LiveAnswers {
@@ -271,19 +269,22 @@ impl State {
             rules: frame.rules,
             content: frame.content,
         };
-        let mut report = next.step_report((&mut next_clock, frame.end), &session, &answers)?;
+        let next =
+            self.clone()
+                .step_report((clock.as_ref().copied(), frame.end), &session, &answers)?;
+        let mut report = next.report;
         let ran = if cut.is_unfinished() {
             self.work_after_unfinished(*clock, frame, &answers)?
         } else {
-            after_screen(self, &next)
+            after_screen(self, &next.state)
         };
         if let Some(work) = ran {
             let receipt = save.frame_end_report(format, work, cut)?;
             report.cartridge_work = Some((work, receipt));
         }
-        let cartridge_boot = self.finish_boot(&next, &mut save, format)?;
-        *self = next;
-        *clock = next_clock;
+        let cartridge_boot = self.finish_boot(&next.state, &mut save, format)?;
+        *self = next.state;
+        *clock = next.clock;
         *cartridge = save;
         Ok(FrameReport {
             cartridge_boot,
@@ -313,18 +314,18 @@ impl State {
         answers: &LiveAnswers<'_>,
     ) -> Result<Option<FrameOfWork>, Fault> {
         if reports_at_its_end(self) {
-            let mut ahead = self.clone();
             let ending = FrameInput {
                 work: scenes::menu::FrameEnd::OneFinished(frame.in_flight),
                 ..frame.end
             };
-            let mut ahead_clock = clock;
             let session = Session {
                 rules: frame.rules,
                 content: frame.content,
             };
-            let _ = ahead.step_report((&mut ahead_clock, ending), &session, answers)?;
-            Ok(after_screen(self, &ahead))
+            let ahead = self
+                .clone()
+                .step_report((clock, ending), &session, answers)?;
+            Ok(after_screen(self, &ahead.state))
         } else {
             Ok(None)
         }

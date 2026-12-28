@@ -197,52 +197,103 @@ impl Production {
     fn advance_active(&mut self, active_input: super::Borrowed) -> Result<Bus, ProductionFault> {
         let mut candidate = self.clone();
         let Context { content, rules, .. } = self.context.as_ref();
-        let mut bus = systems::FrameWork::systems(&mut candidate.state, content, rules)
+        let bus = systems::FrameWork::systems(&mut candidate.state, content, rules)
             .advance(self.selection, active_input)?;
-        candidate.finish_scene(&mut bus)?;
+        let outgoing = candidate.finish_scene(bus.scene.as_ref())?;
         self.commit(candidate);
-        Ok(bus)
+        Ok(Bus {
+            outgoing: outgoing.or(bus.outgoing),
+            ..bus
+        })
     }
 
-    fn finish_scene(&mut self, bus: &mut Bus) -> Result<(), ProductionFault> {
+    fn finish_scene(
+        &mut self,
+        scene: Option<&SceneOutputs>,
+    ) -> Result<Option<Self>, ProductionFault> {
         let Some(journey) = self.journey.take() else {
-            return Ok(());
+            return Ok(None);
         };
-        let wrong = ProductionFault::WrongScope;
-        let next = match bus.scene.as_ref() {
+        let Finished {
+            journey: next,
+            outgoing,
+        } = match scene {
             Some(SceneOutputs::FrontEnd(report)) if let Some(hand_on) = &report.ceres_flight => {
-                let _ = self
-                    .state
-                    .cartridge
-                    .as_deref()
-                    .and_then(front_end::Cartridge::new_file)
-                    .ok_or(wrong)?;
-                bus.outgoing = Some(self.clone());
-                self.enter_flight(hand_on, Arc::clone(&journey.cartridge.flight))
-                    .map_err(|_| wrong)?;
-                journey.with_file(File::Flight)
+                self.begin_flight(journey, hand_on)?
             }
             Some(SceneOutputs::CeresFlight(report))
                 if report.music.active == flow::modes::Mode::Arrival =>
             {
-                bus.outgoing = Some(self.clone());
-                journey
-                    .cartridge
-                    .rooms
-                    .after_flight(self)
-                    .map_err(|_| wrong)?;
-                journey.with_file(File::Station)
+                self.arrive_from_flight(journey)?
             }
             Some(SceneOutputs::Played(report)) if report.blackout.is_some() => {
-                bus.outgoing = Some(self.clone());
-                self.enter_shaft(&journey.cartridge.departure)
-                    .map_err(|_| wrong)?;
-                journey.with_file(File::Escape(Arc::clone(&self.context)))
+                self.begin_escape(journey)?
             }
-            _ => journey,
+            _ => Finished {
+                journey,
+                outgoing: None,
+            },
         };
         self.journey = Some(next);
-        Ok(())
+        Ok(outgoing)
+    }
+
+    fn begin_flight(
+        &mut self,
+        journey: Journey,
+        hand_on: &flow::modes::HandOn<()>,
+    ) -> Result<Finished, ProductionFault> {
+        let wrong = ProductionFault::WrongScope;
+        let _ = self
+            .state
+            .cartridge
+            .as_deref()
+            .and_then(front_end::Cartridge::new_file)
+            .ok_or(wrong)?;
+        let outgoing = self.clone();
+        self.enter_flight(hand_on, Arc::clone(&journey.cartridge.flight))
+            .map_err(|_| wrong)?;
+        Ok(Finished::handed_over(
+            journey.with_file(File::Flight),
+            outgoing,
+        ))
+    }
+
+    fn arrive_from_flight(&mut self, journey: Journey) -> Result<Finished, ProductionFault> {
+        let outgoing = self.clone();
+        journey
+            .cartridge
+            .rooms
+            .after_flight(self)
+            .map_err(|_| ProductionFault::WrongScope)?;
+        Ok(Finished::handed_over(
+            journey.with_file(File::Station),
+            outgoing,
+        ))
+    }
+
+    fn begin_escape(&mut self, journey: Journey) -> Result<Finished, ProductionFault> {
+        let outgoing = self.clone();
+        self.enter_shaft(&journey.cartridge.departure)
+            .map_err(|_| ProductionFault::WrongScope)?;
+        Ok(Finished::handed_over(
+            journey.with_file(File::Escape(Arc::clone(&self.context))),
+            outgoing,
+        ))
+    }
+}
+
+struct Finished {
+    journey: Journey,
+    outgoing: Option<Production>,
+}
+
+impl Finished {
+    const fn handed_over(journey: Journey, outgoing: Production) -> Self {
+        Self {
+            journey,
+            outgoing: Some(outgoing),
+        }
     }
 }
 

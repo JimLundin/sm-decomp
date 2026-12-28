@@ -526,11 +526,19 @@ impl AreaFlag {
 }
 
 fn area_flag_bytes(ContentFlags(flags): &ContentFlags) -> EnumMap<Area, u8> {
-    let mut bytes = EnumMap::default();
-    for AreaFlag { area, slot } in flags.iter().copied().filter_map(AreaFlag::from_bit) {
-        bytes[area] |= 1 << slot;
-    }
-    bytes
+    AREAS
+        .into_iter()
+        .map(|area| (area, area_flag_byte(flags, area)))
+        .collect()
+}
+
+fn area_flag_byte(flags: &std::collections::BTreeSet<u16>, area: Area) -> u8 {
+    flags
+        .iter()
+        .copied()
+        .filter_map(AreaFlag::from_bit)
+        .filter(|flag| flag.area == area)
+        .fold(0, |byte, flag| byte | 1 << flag.slot)
 }
 
 struct ProgressFlagSpans {
@@ -551,27 +559,28 @@ fn decode_progress(raw: &[u8], item_count: u16, packed: &[u8]) -> Progress {
         .filter(|&EventFlag { bit, .. }| read(raw, usize::from(bit / 8)) & (1 << (bit % 8)) != 0)
         .map(|flag| flag.event)
         .collect();
-    let mut bosses = EnumMap::default();
-    let mut maps_collected = Set::default();
-    let mut stations = [0; AREAS.len()];
-    let mut elevators = [0; AREAS.len()];
-    for (index, area) in AREAS.into_iter().enumerate() {
-        bosses[area] = bits(u16::from(read(raw, 8_usize.wrapping_add(index))), &BOSSES);
-        if read(raw, 232_usize.wrapping_add(index)) != 0 {
-            maps_collected.insert(area);
-        }
-        let offset = index.wrapping_mul(2);
-        write(
-            &mut stations,
-            index,
-            read(raw, 216_usize.wrapping_add(offset)),
-        );
-        write(
-            &mut elevators,
-            index,
-            read(raw, 217_usize.wrapping_add(offset)),
-        );
-    }
+    let bosses = AREAS
+        .into_iter()
+        .enumerate()
+        .map(|(index, area)| {
+            (
+                area,
+                bits(u16::from(read(raw, 8_usize.wrapping_add(index))), &BOSSES),
+            )
+        })
+        .collect();
+    let maps_collected = AREAS
+        .into_iter()
+        .enumerate()
+        .filter(|&(index, _)| read(raw, 232_usize.wrapping_add(index)) != 0)
+        .map(|(_, area)| area)
+        .collect();
+    let stations: Vec<u8> = (0..AREAS.len())
+        .map(|index| read(raw, 216_usize.wrapping_add(index.wrapping_mul(2))))
+        .collect();
+    let elevators: Vec<u8> = (0..AREAS.len())
+        .map(|index| read(raw, 217_usize.wrapping_add(index.wrapping_mul(2))))
+        .collect();
     Progress {
         events,
         bosses,

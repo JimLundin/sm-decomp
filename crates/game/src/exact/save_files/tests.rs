@@ -20,15 +20,56 @@ fn opaque_payload_and_battery_round_trip() {
     assert_eq!(format.encode(&format.decode(&payload)), payload);
 }
 
+struct Mark {
+    area: Area,
+    byte: usize,
+    value: u8,
+}
+
+impl Mark {
+    const fn new(area: Area, byte: usize, value: u8) -> Self {
+        Self { area, byte, value }
+    }
+}
+
+fn marked(
+    cells: &types::save_files::ExploredCells,
+    area: Area,
+    marks: &[Mark],
+) -> types::save_files::ExploredCells {
+    types::save_files::ExploredCells::new(
+        cells
+            .as_slice()
+            .iter()
+            .enumerate()
+            .map(|(byte, &old)| marked_byte(marks, area, byte).unwrap_or(old))
+            .collect(),
+    )
+    .expect("a marked map keeps its length")
+}
+
+fn marked_byte(marks: &[Mark], area: Area, byte: usize) -> Option<u8> {
+    marks
+        .iter()
+        .rfind(|mark| mark.area == area && mark.byte == byte)
+        .map(|mark| mark.value)
+}
+
 #[test]
 fn packed_maps_project_selected_cells_in_order_without_ceres() {
     let format = Format::test_format();
-    let mut run = format.decode(&EncodedRun::zeroed());
-    run.maps[Area::Crateria].as_mut_slice()[47] = 0x11;
-    run.maps[Area::Crateria].as_mut_slice()[12] = 0x22;
-    run.maps[Area::Crateria].as_mut_slice()[13] = 0x33;
-    run.maps[Area::Brinstar].as_mut_slice()[33] = 0x44;
-    run.maps[Area::Ceres].as_mut_slice()[47] = 0x55;
+    let marks = [
+        Mark::new(Area::Crateria, 47, 0x11),
+        Mark::new(Area::Crateria, 12, 0x22),
+        Mark::new(Area::Crateria, 13, 0x33),
+        Mark::new(Area::Brinstar, 33, 0x44),
+        Mark::new(Area::Ceres, 47, 0x55),
+    ];
+    let blank = format.decode(&EncodedRun::zeroed());
+    let run = ::save_files::RunSnapshot {
+        maps: blank.maps.map(|area, cells| marked(&cells, area, &marks)),
+        ..blank
+    };
     let payload = format.encode(&run);
     assert_eq!(payload.as_slice()[174..176], [0x2211, 0x4411]);
     let decoded = format.decode(&payload);
@@ -196,6 +237,16 @@ fn boot_restoring_patterns_only_the_prefix() {
     );
 }
 
+const fn explored_byte(byte: usize) -> u8 {
+    match byte {
+        0 => 0x80,
+        131 => 0x01,
+        124 => 0x40,
+        255 => 0x02,
+        _ => 0,
+    }
+}
+
 #[test]
 fn explored_map_keeps_bits_and_pages_in_cartridge_order() {
     use types::Pair;
@@ -205,13 +256,7 @@ fn explored_map_keeps_bits_and_pages_in_cartridge_order() {
         marked.insert(Pair { x, y });
     }
     let bitmap = explored_cells(&marked).to_bitmap();
-    let expected = core::array::from_fn(|byte| match byte {
-        0 => 0x80,
-        131 => 0x01,
-        124 => 0x40,
-        255 => 0x02,
-        _ => 0,
-    });
+    let expected = core::array::from_fn(explored_byte);
     assert_eq!(bitmap, expected);
     assert_eq!(
         crate::content::map_cells(&data::map::MapCells::from_bitmap(&bitmap)),
