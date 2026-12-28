@@ -228,7 +228,7 @@ fn tile_name(tile: &Tile) -> Picture {
             "SecondBlank" => picture(SECOND_BLANK_TILE),
             other => panic!("unknown tile {other}"),
         },
-        Tile::Index(index) => picture(*index),
+        &Tile::Index(index) => picture(index),
     }
 }
 
@@ -532,8 +532,8 @@ impl Run {
     }
 
     fn apply(&mut self, before: &Before) {
-        for step in &before.work {
-            match *step {
+        for &step in &before.work {
+            match step {
                 LoadWork::Open => self.opening(),
                 LoadWork::Accept(bytes) => self.accepting(bytes),
                 LoadWork::Drain => self.draining(),

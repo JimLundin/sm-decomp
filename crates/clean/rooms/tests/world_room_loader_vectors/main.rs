@@ -272,7 +272,7 @@ enum HazeRecord {
 impl HazeRecord {
     fn expected(&self) -> Option<HazeColour> {
         match self {
-            Self::Placed(colour) => Some(*colour),
+            &Self::Placed(colour) => Some(colour),
             Self::Absent => None,
         }
     }

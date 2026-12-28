@@ -91,7 +91,7 @@ enum Lines {
 impl Lines {
     fn split(&self) -> ViewSplit {
         match self {
-            Self::Count(lines) => ViewSplit::HudAbove(ScreenLines(*lines)),
+            &Self::Count(lines) => ViewSplit::HudAbove(ScreenLines(lines)),
             Self::Word(word) => {
                 assert_eq!(word, "None", "unknown split");
                 ViewSplit::Unsplit
@@ -196,7 +196,7 @@ impl CellRecord {
                 flip: self.flip,
             },
             mark: match &self.mark {
-                MarkRecord::Number(number) => Mark::Number(*number),
+                &MarkRecord::Number(number) => Mark::Number(number),
                 MarkRecord::Typed(mark) => mark.clone(),
             },
         }
