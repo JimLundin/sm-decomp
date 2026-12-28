@@ -3819,18 +3819,23 @@ impl GetawayVector {
     }
 }
 
+const fn solid(x: u16, y: u16) -> SpanCell {
+    SpanCell {
+        cell: corner([x, y]),
+        block: Block::Solid,
+    }
+}
+
 fn place_solid(
     world: &mut Room,
     &(left, top, right, bottom, ref kind): &(u16, u16, u16, u16, GetawaySolid),
 ) {
     match kind {
         GetawaySolid::Block => {
-            world.blocks.extend((top..bottom).step_by(16).flat_map(|y| {
-                (left..right).step_by(16).map(move |x| SpanCell {
-                    cell: corner([x, y]),
-                    block: Block::Solid,
-                })
-            }));
+            let rows = (top..bottom).step_by(16);
+            world
+                .blocks
+                .extend(rows.flat_map(|y| (left..right).step_by(16).map(move |x| solid(x, y))));
         }
         GetawaySolid::Enemy => {
             let rx = right.abs_diff(left) / 2;
@@ -5300,9 +5305,8 @@ mod spin_end_offers {
     ) -> impl Iterator<Item = CueId> + '_ {
         expected
             .iter()
-            .filter(move |admission| {
-                admission.queue == group && admission.result == EffectDisposition::Joined
-            })
+            .filter(move |admission| admission.queue == group)
+            .filter(|admission| admission.result == EffectDisposition::Joined)
             .map(|admission| admission.offer.cue)
     }
 
