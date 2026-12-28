@@ -85,7 +85,9 @@ const LOADED_ROOM: LoadedRoom = LoadedRoom("the loaded room");
 struct LoadedRoom(&'static str);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct LoaderFault;
+enum LoaderFault {
+    Refused,
+}
 
 fn sentinel_music() -> [MusicRequest; 1] {
     [MusicRequest::usual(MusicChange::Track(MusicTrack::new(
@@ -119,7 +121,7 @@ impl Loader {
             })
         };
         let completion = match self.completion {
-            Some(CompletionCase::LoaderRefused) => Err(LoaderFault),
+            Some(CompletionCase::LoaderRefused) => Err(LoaderFault::Refused),
             Some(CompletionCase::Matching) => Ok(replied(doorway)),
             Some(CompletionCase::Foreign) => Ok(replied(FOREIGN)),
             Some(CompletionCase::Missing) | None => Ok(None),
@@ -206,7 +208,7 @@ fn expected(result: ResultCase) -> Result<Option<LoadedRoom>, PassageLoadRefusal
                 completed: FOREIGN,
             },
         )),
-        ResultCase::LoaderRefused => Err(PassageLoadRefusal::Loader(LoaderFault)),
+        ResultCase::LoaderRefused => Err(PassageLoadRefusal::Loader(LoaderFault::Refused)),
     }
 }
 
@@ -238,8 +240,8 @@ fn a_refusal_folds_into_the_callers_own_variants() {
         refusal.fold(CallerFault::Load, CallerFault::Completion)
     };
     assert_eq!(
-        fold(PassageLoadRefusal::Loader(LoaderFault)),
-        CallerFault::Load(LoaderFault)
+        fold(PassageLoadRefusal::Loader(LoaderFault::Refused)),
+        CallerFault::Load(LoaderFault::Refused)
     );
     assert_eq!(
         fold(PassageLoadRefusal::Rooms(
