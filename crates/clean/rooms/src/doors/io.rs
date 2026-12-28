@@ -157,7 +157,7 @@ pub struct Report {
     pub finishing: Finishing,
     pub minimap_on: PassageMiniMap,
     pub layer_2: Option<Pair<Fixed>>,
-    pub contents: &'static [ContentsOpportunity],
+    pub contents: Vec<ContentsOpportunity>,
     pub population_draws: u16,
     pub exposure: ExposureTurn,
     pub picture: PassagePicture,
@@ -193,7 +193,7 @@ impl Report {
             finishing,
             minimap_on: PassageMiniMap::Unchanged,
             layer_2: None,
-            contents: &[],
+            contents: Vec::new(),
             population_draws: 0,
             exposure: ExposureTurn::Hold,
             picture,
@@ -203,8 +203,8 @@ impl Report {
         }
     }
 
-    pub(crate) const fn offer(&mut self, transition: &ContentsTransition) {
-        self.contents = transition.opportunities;
+    pub(crate) fn offer(&mut self, transition: &ContentsTransition) {
+        self.contents.clone_from(&transition.opportunities);
     }
 
     pub(crate) fn draw_population(&mut self, music: &mut Vec<MusicRequest>, draws: u16) {
@@ -270,6 +270,13 @@ pub(super) enum RoomLoadRequest {
 }
 
 #[derive(Debug, PartialEq, Eq)]
+pub struct StepParts {
+    pub doors: Doors,
+    pub scene: Scene,
+    pub report: Report,
+}
+
+#[derive(Debug, PartialEq, Eq)]
 pub struct Exports {
     doors: Doors,
     pub scene: Scene,
@@ -300,9 +307,13 @@ impl Exports {
         &self.doors
     }
 
-    pub fn into_parts(self) -> Result<(Doors, Scene, Report), UnansweredRoomLoad> {
+    pub fn into_parts(self) -> Result<StepParts, UnansweredRoomLoad> {
         match self.room_load {
-            RoomLoadRequest::None => Ok((self.doors, self.scene, self.report)),
+            RoomLoadRequest::None => Ok(StepParts {
+                doors: self.doors,
+                scene: self.scene,
+                report: self.report,
+            }),
             RoomLoadRequest::Offered(doorway) | RoomLoadRequest::AwaitingReply(doorway) => {
                 Err(UnansweredRoomLoad { doorway })
             }

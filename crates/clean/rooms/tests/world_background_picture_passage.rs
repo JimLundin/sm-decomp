@@ -85,11 +85,11 @@ fn departure_cut(escape: EscapeContext) -> Report {
         contents: ContentsProgress::BeforeSet,
         escape,
     };
-    let (_, _, report) = setting_off()
+    setting_off()
         .step(departure_scene(), &inputs, &Rules::default())
         .into_parts()
-        .unwrap();
-    report
+        .unwrap()
+        .report
 }
 
 #[test]

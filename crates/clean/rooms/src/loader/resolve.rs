@@ -1,11 +1,13 @@
 use crate::doors::DoorRule;
 use actors::ActorFamily;
-use render::{ColourOwner, OwnerSets, SeenColours};
+use render::{ColourOwner, OwnerSets, SeenColours, TileColours};
 use session::progress::{EnteredRoom, Progress, Version};
 use tilemap::Placement;
 use types::DoorwayId;
 
-use crate::loader::content::{RoomPlan, StartPlacePlan, Tileset, TilesetId, VersionPlan};
+use crate::loader::content::{
+    RoomPlan, SpeciesRow, StartPlacePlan, Tileset, TilesetId, VersionPlan,
+};
 use crate::loader::geometry::{BuiltRoom, LoaderContent};
 use crate::loader::request::{Entrance, RoomId, RoomLoadRefusal, RoomLoadRequest, RoomVersion};
 
@@ -14,7 +16,7 @@ pub(crate) struct RoomAndEntrance<'c> {
     pub room_id: RoomId,
     pub room: &'c RoomPlan,
     pub doorway: Option<EnteredDoor>,
-    pub place: Option<&'c StartPlacePlan>,
+    pub place: Option<StartPlacePlan>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -25,24 +27,24 @@ pub(crate) struct EnteredDoor {
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct SpeciesColours<'c> {
+pub(crate) struct SpeciesColours {
     pub owner: ColourOwner,
-    pub colours: &'c SeenColours,
+    pub colours: SeenColours,
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct ContentsColours<'c> {
-    pub beam: &'c SeenColours,
-    pub species: Vec<SpeciesColours<'c>>,
+pub(crate) struct ContentsColours {
+    pub beam: SeenColours,
+    pub species: Vec<SpeciesColours>,
 }
 
 #[derive(Clone, Debug)]
 pub(crate) struct Chosen<'c> {
     pub destination: RoomVersion,
     pub plan: &'c VersionPlan,
-    pub tileset: &'c Tileset,
+    pub tiles: TileColours,
     pub built: &'c BuiltRoom,
-    pub colours: ContentsColours<'c>,
+    pub colours: ContentsColours,
 }
 
 fn doorway(content: &LoaderContent, id: DoorwayId) -> Result<EnteredDoor, RoomLoadRefusal> {
@@ -64,21 +66,31 @@ fn tileset(content: &LoaderContent, id: TilesetId) -> Result<&Tileset, RoomLoadR
         .ok_or(RoomLoadRefusal::UnknownTileset)
 }
 
-fn species_colours<'c>(
-    content: &'c LoaderContent,
+fn listed_colours(
+    content: &LoaderContent,
+    listed: SpeciesRow,
+) -> Result<SpeciesColours, RoomLoadRefusal> {
+    content
+        .species
+        .get(&listed.species)
+        .copied()
+        .map(|colours| SpeciesColours {
+            owner: listed.owner,
+            colours,
+        })
+        .ok_or(RoomLoadRefusal::UnknownSpecies)
+}
+
+fn species_colours(
+    content: &LoaderContent,
     plan: &VersionPlan,
     sets: &OwnerSets,
-) -> Result<Vec<SpeciesColours<'c>>, RoomLoadRefusal> {
-    let species: Vec<SpeciesColours<'c>> = Result::from_iter(plan.species.iter().map(|listed| {
-        content
-            .species
-            .get(&listed.species)
-            .map(|colours| SpeciesColours {
-                owner: listed.owner,
-                colours,
-            })
-            .ok_or(RoomLoadRefusal::UnknownSpecies)
-    }))?;
+) -> Result<Vec<SpeciesColours>, RoomLoadRefusal> {
+    let species: Vec<SpeciesColours> = Result::from_iter(
+        plan.species
+            .iter()
+            .map(|&listed| listed_colours(content, listed)),
+    )?;
     for row in &species {
         sets.holds(row.owner)
             .map_err(RoomLoadRefusal::UnknownColourOwner)?;
@@ -105,6 +117,14 @@ fn validate_family_coverage(plan: &VersionPlan) -> Result<(), RoomLoadRefusal> {
         .any(|entry| matches!(entry.family, ActorFamily::Other { .. }))
     {
         Err(RoomLoadRefusal::FamilyNotTaken)
+    } else {
+        Ok(())
+    }
+}
+
+fn door_into(entered: Option<EnteredDoor>, room_id: RoomId) -> Result<(), RoomLoadRefusal> {
+    if matches!(entered, Some(door) if door.room != room_id) {
+        Err(RoomLoadRefusal::DoorwayIntoOtherRoom)
     } else {
         Ok(())
     }
@@ -163,7 +183,7 @@ impl<'c> RoomAndEntrance<'c> {
         let plan = content.rooms.get(&room_id);
         let place = match entrance {
             Entrance::Doorway(_) => None,
-            Entrance::Place(place) => plan.and_then(|layout| layout.start_place(place)),
+            Entrance::Place(place) => plan.and_then(|layout| layout.start_place(place)).copied(),
         };
         let entered_by = match entrance {
             Entrance::Doorway(id) => Some(id),
@@ -171,9 +191,7 @@ impl<'c> RoomAndEntrance<'c> {
         };
         let entered = entered_by.map(|id| doorway(content, id)).transpose()?;
         let room_plan = plan.ok_or(RoomLoadRefusal::UnknownRoom)?;
-        if matches!(entered, Some(door) if door.room != room_id) {
-            return Err(RoomLoadRefusal::DoorwayIntoOtherRoom);
-        }
+        door_into(entered, room_id)?;
         if matches!(entrance, Entrance::Place(_)) && place.is_none() {
             Err(RoomLoadRefusal::UnknownStartPlace)
         } else {
@@ -218,12 +236,13 @@ impl<'c> RoomAndEntrance<'c> {
         let beam = content
             .her
             .beam(&run.inventory.beams_switched_on)
+            .copied()
             .ok_or(RoomLoadRefusal::NoBeamColours)?;
         validate_population_coverage(plan)?;
         Ok(Chosen {
             destination,
             plan,
-            tileset,
+            tiles: tileset.colours,
             built,
             colours: ContentsColours { beam, species },
         })
