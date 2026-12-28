@@ -160,19 +160,10 @@ fn the_flight_plays_to_its_end_and_then_hands_on() {
     assert_eq!(journey, waiting);
 }
 
-#[test]
-fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
-    use crate::exact::save_files::Format;
-    use crate::production::{
-        AdmissionFault, Production, ProductionContent, ProductionRules, SceneContent, SceneFrame,
-        SceneOutputs, System, flight_admission,
-    };
-
+fn waiting_owners() -> crate::production::flight_admission::Continuation {
+    use crate::production::flight_admission;
     let initial = crate::production::played::tests::state(Vec::new());
-    let art = scene();
-    let format = Format::test_format();
-    let rules = flight_admission::Rules::REFERENCE;
-    let owners = flight_admission::Continuation {
+    flight_admission::Continuation {
         journey: Journey::start(),
         opening: OpeningMusicState::POWER_ON,
         goal: flight_admission::RoomGoal::Fresh,
@@ -183,33 +174,56 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
             quake: initial.quake,
             enemy_staging: Some(crate::production::played::room_video::EnemyStaging::Cleared),
         },
-    };
-    let clock = crate::production::played::tests::clock();
-    let arrival = owners.arrival;
-    let admit = |candidate_art, candidate_rules| {
-        Production::seed_flight(
-            owners.clone(),
-            clock,
-            std::sync::Arc::new(flight_admission::CheckpointContent::new(
-                candidate_art,
-                format.clone(),
-                candidate_rules,
-                data::assets::music::bank().unwrap().into(),
-            )),
-        )
-        .unwrap()
-    };
-    let mut live = admit(art.clone(), rules);
-    for _ in 0..1000 {
-        let report = live.advance_flight(finished()).unwrap().scene.unwrap();
-        if report.arrived() {
-            break;
-        }
     }
-    assert_ne!(live.flight().unwrap().journey.pending_arrival(), None);
-    let saved = live.save().unwrap();
-    assert_eq!(live.restore_from(&saved).unwrap(), live);
+}
 
+fn checkpoint_content(
+    art: Scene,
+    rules: crate::production::flight_admission::Rules,
+) -> std::sync::Arc<crate::production::flight_admission::CheckpointContent> {
+    std::sync::Arc::new(crate::production::flight_admission::CheckpointContent::new(
+        art,
+        crate::exact::save_files::Format::test_format(),
+        rules,
+        data::assets::music::bank().unwrap().into(),
+    ))
+}
+
+fn admit(
+    art: Scene,
+    rules: crate::production::flight_admission::Rules,
+) -> crate::production::Production {
+    crate::production::Production::seed_flight(
+        waiting_owners(),
+        crate::production::played::tests::clock(),
+        checkpoint_content(art, rules),
+    )
+    .unwrap()
+}
+
+fn restored_production(
+    saved: &crate::production::SavedProduction,
+    art: Scene,
+    rules: crate::production::flight_admission::Rules,
+) -> crate::production::Production {
+    use crate::production::{ProductionContent, ProductionRules, SceneContent};
+    let content = ProductionContent {
+        scene: Some(SceneContent::CeresFlight(checkpoint_content(art, rules))),
+        ..ProductionContent::default()
+    };
+    let production_rules = ProductionRules {
+        ceres_flight: Some(rules),
+        ..ProductionRules::default()
+    };
+    crate::production::Production::restore(saved, content, production_rules).unwrap()
+}
+
+fn refuses_changed_inputs(
+    saved: &crate::production::SavedProduction,
+    art: &Scene,
+    rules: crate::production::flight_admission::Rules,
+) {
+    use crate::production::AdmissionFault;
     let base_art = art.clone();
     let origin = Pair {
         x: 1,
@@ -217,18 +231,35 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
     };
     let different_art = Scene { origin, ..base_art };
     assert_eq!(
-        admit(different_art, rules).restore_from(&saved),
+        admit(different_art, rules).restore_from(saved),
         Err(AdmissionFault::ContentChanged)
     );
     let rhythm = render::light::FadeCount::constant::<2>();
-    let different_rules = flight_admission::Rules {
+    let different_rules = crate::production::flight_admission::Rules {
         scene: Rules { rhythm },
         ..rules
     };
     assert_eq!(
-        admit(art.clone(), different_rules).restore_from(&saved),
+        admit(art.clone(), different_rules).restore_from(saved),
         Err(AdmissionFault::RulesChanged)
     );
+}
+
+#[test]
+fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
+    use crate::production::{AdmissionFault, SceneFrame, SceneOutputs, System, flight_admission};
+    let art = scene();
+    let rules = flight_admission::Rules::REFERENCE;
+    let arrival = waiting_owners().arrival;
+    let mut live = admit(art.clone(), rules);
+    let _ = (0..1000)
+        .map(|_| live.advance_flight(finished()).unwrap().scene.unwrap())
+        .find(scenes::flight::FlightReport::arrived);
+    assert_ne!(live.flight().unwrap().journey.pending_arrival(), None);
+    let saved = live.save().unwrap();
+    assert_eq!(live.restore_from(&saved).unwrap(), live);
+
+    refuses_changed_inputs(&saved, &art, rules);
     let mut unselected = saved.clone();
     unselected.selection.remove(System::Scene);
     assert_eq!(
@@ -236,22 +267,7 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
         Err(AdmissionFault::WrongScope)
     );
 
-    let content = ProductionContent {
-        scene: Some(SceneContent::CeresFlight(std::sync::Arc::new(
-            flight_admission::CheckpointContent::new(
-                art,
-                format,
-                rules,
-                data::assets::music::bank().unwrap().into(),
-            ),
-        ))),
-        ..ProductionContent::default()
-    };
-    let production_rules = ProductionRules {
-        ceres_flight: Some(rules),
-        ..ProductionRules::default()
-    };
-    let mut restored = Production::restore(&saved, content, production_rules).unwrap();
+    let mut restored = restored_production(&saved, art, rules);
     let input = SceneFrame::CeresFlight(cut(FrameEnd::NoneFinished));
     assert!(matches!(
         restored.advance(input.into()).unwrap().scene,
