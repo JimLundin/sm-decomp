@@ -5,7 +5,8 @@ use render::piece::PieceOffset;
 use render::sprite::{
     SpriteColourRow, SpriteContribution, SpriteContributionRefused, SpriteDrawRequest,
     SpriteFigure, SpriteFrameOrder, SpriteLayer, SpriteLook, SpritePicture, SpritePiece,
-    SpritePriority, SpriteRequestOutcome, SpriteSize, contribution,
+    SpritePieceIndex, SpritePlacedPiece, SpritePriority, SpriteRequestIndex, SpriteRequestOutcome,
+    SpriteSize, contribution,
 };
 use serde::Deserialize;
 use types::{Flip, Pair};
@@ -83,58 +84,70 @@ fn outcomes(rows: &[OutcomeRow]) -> Vec<SpriteRequestOutcome> {
     rows.iter().map(OutcomeRow::outcome).collect()
 }
 
-fn append_group(order: &SpriteFrameOrder, cursor: &mut SlotsUsed, group: &GroupRow, id: &str) {
-    let total = group.runs.iter().map(|(_, count)| count).sum();
-    let parts = group.pieces.as_deref().unwrap_or_default();
-    assert!(group.pieces.is_none() || parts.len() == total, "{id}");
-    let mut pieces = parts.iter().copied().chain(core::iter::repeat(PLAIN));
-    let figures: Vec<_> = group
-        .runs
-        .iter()
-        .map(|&(mode, count)| FigureRun {
-            mode,
-            figure: SpriteFigure::new(
-                pieces.by_ref().take(count).map(InputPiece::piece).collect(),
-                Vec::new(),
-            )
-            .unwrap(),
-        })
-        .collect();
-    let requests = Vec::from_iter(figures.iter().map(|FigureRun { mode, figure }| {
+impl FigureRun {
+    fn request(&self) -> SpriteDrawRequest<'_> {
+        let &Self { mode, .. } = self;
         SpriteDrawRequest::unclipped(
             SpriteLayer::SceneObjects,
-            figure,
+            &self.figure,
             Pair { x: 0, y: 0 },
-            *mode,
+            mode,
         )
-    }));
-    let result = contribution(Rules::REFERENCE, order, *cursor, &requests);
-    match group.refusal.as_deref() {
-        None => {
-            let accepted = result.unwrap();
-            check_write_outcomes(requests.len(), &accepted.writes, &accepted.outcomes, id);
-            assert_eq!(accepted.outcomes, outcomes(&group.outcomes), "{id}");
-            check_writes(
-                &group.writes,
-                &accepted.writes,
-                Rules::REFERENCE.slots,
-                &requests,
-            );
-            *cursor = accepted.next;
-        }
-        Some("PastTheReach") => {
-            assert_eq!(
-                result.unwrap_err(),
-                SpriteContributionRefused::PastTheReach {
-                    outcomes: outcomes(&group.outcomes)
-                },
-                "{id}"
-            );
-            assert!(group.writes.is_empty(), "{id}");
-        }
-        Some(word) => panic!("{id}: unknown refusal {word}"),
     }
-    assert_eq!(*cursor, SlotsUsed(group.next), "{id}");
+}
+
+impl GroupRow {
+    fn figures(&self, id: &str) -> Vec<FigureRun> {
+        let total = self.runs.iter().map(|(_, count)| count).sum();
+        let parts = self.pieces.as_deref().unwrap_or_default();
+        assert!(self.pieces.is_none() || parts.len() == total, "{id}");
+        let mut pieces = parts.iter().copied().chain(core::iter::repeat(PLAIN));
+        self.runs
+            .iter()
+            .map(|&(mode, count)| FigureRun {
+                mode,
+                figure: SpriteFigure::new(
+                    pieces.by_ref().take(count).map(InputPiece::piece).collect(),
+                    Vec::new(),
+                )
+                .unwrap(),
+            })
+            .collect()
+    }
+
+    fn check(&self, order: &SpriteFrameOrder, previous: SlotsUsed, id: &str) -> SlotsUsed {
+        let figures = self.figures(id);
+        let requests = Vec::from_iter(figures.iter().map(FigureRun::request));
+        let result = contribution(Rules::REFERENCE, order, previous, &requests);
+        let next = match self.refusal.as_deref() {
+            None => {
+                let accepted = result.unwrap();
+                check_write_outcomes(requests.len(), &accepted.writes, &accepted.outcomes, id);
+                assert_eq!(accepted.outcomes, outcomes(&self.outcomes), "{id}");
+                check_writes(
+                    &self.writes,
+                    &accepted.writes,
+                    Rules::REFERENCE.slots,
+                    &requests,
+                );
+                accepted.next
+            }
+            Some("PastTheReach") => {
+                assert_eq!(
+                    result.unwrap_err(),
+                    SpriteContributionRefused::PastTheReach {
+                        outcomes: outcomes(&self.outcomes)
+                    },
+                    "{id}"
+                );
+                assert!(self.writes.is_empty(), "{id}");
+                previous
+            }
+            Some(word) => panic!("{id}: unknown refusal {word}"),
+        };
+        assert_eq!(next, SlotsUsed(self.next), "{id}");
+        next
+    }
 }
 
 #[test]
@@ -149,7 +162,7 @@ fn every_append_plan_passes() {
             vector.id
         );
         for group in &vector.groups {
-            append_group(&order, &mut cursor, group, &vector.id);
+            cursor = group.check(&order, cursor, &vector.id);
         }
         let hidden = finish_checked(Rules::REFERENCE, &mut cursor)
             .unwrap()
@@ -255,11 +268,7 @@ impl CallRow {
             id,
         );
         assert_eq!(accepted.outcomes, outcomes(&self.expected_outcomes), "{id}");
-        let actual = Vec::from_iter(accepted.writes.iter().map(|write| ExpectedPlacement {
-            request: write.request.0,
-            piece: write.piece.0,
-            destination: Destination::observed(write.placement),
-        }));
+        let actual = Vec::from_iter(accepted.writes.iter().map(ExpectedPlacement::observed));
         let expected = Vec::from_iter(
             self.placement_runs
                 .iter()
@@ -275,6 +284,23 @@ struct ExpectedPlacement {
     request: usize,
     piece: usize,
     destination: Destination,
+}
+
+impl ExpectedPlacement {
+    fn observed(
+        &SpritePlacedPiece {
+            request: SpriteRequestIndex(request),
+            piece: SpritePieceIndex(piece),
+            placement,
+            ..
+        }: &SpritePlacedPiece,
+    ) -> Self {
+        Self {
+            request,
+            piece,
+            destination: Destination::observed(placement),
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -376,19 +402,8 @@ impl CursorRow {
         let layer = SpriteLayer::SceneObjects;
         let order = SpriteFrameOrder::only(layer);
         let empty = contribution(rules, &order, start, &[]);
-        if self.accepts_empty == FixtureCheck::Yes {
-            let vacant = empty.unwrap();
-            assert_eq!(vacant.writes.as_slice(), &[], "{id}");
-            assert_eq!(vacant.outcomes.as_slice(), &[], "{id}");
-            assert_eq!(vacant.next, start, "{id}");
-        } else {
-            assert_eq!(
-                empty.unwrap_err(),
-                SpriteContributionRefused::InvalidCursor(InvalidCursor),
-                "{id}"
-            );
-        }
-        let figure = SpriteFigure::new(vec![PLAIN.piece()], Vec::new()).unwrap();
+        self.check_empty(empty, start, id);
+        let figure = SpriteFigure::new(Vec::from([PLAIN.piece()]), Vec::new()).unwrap();
         let request =
             SpriteDrawRequest::unclipped(layer, &figure, Pair { x: 0, y: 0 }, Placing::Lone);
         let lone = contribution(rules, &order, start, &[request]);
@@ -414,6 +429,26 @@ impl CursorRow {
                 );
             }
             Some(word) => panic!("{id}: unknown refusal {word}"),
+        }
+    }
+
+    fn check_empty(
+        &self,
+        empty: Result<SpriteContribution, SpriteContributionRefused>,
+        start: SlotsUsed,
+        id: &str,
+    ) {
+        if self.accepts_empty == FixtureCheck::Yes {
+            let vacant = empty.unwrap();
+            assert_eq!(vacant.writes.as_slice(), &[], "{id}");
+            assert_eq!(vacant.outcomes.as_slice(), &[], "{id}");
+            assert_eq!(vacant.next, start, "{id}");
+        } else {
+            assert_eq!(
+                empty.unwrap_err(),
+                SpriteContributionRefused::InvalidCursor(InvalidCursor),
+                "{id}"
+            );
         }
     }
 }
