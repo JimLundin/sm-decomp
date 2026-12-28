@@ -226,7 +226,8 @@ impl WallJumpDustArt {
 
     #[must_use]
     pub const fn attributes(&self, look: DustLook) -> SpriteAttributes {
-        *dust_art_row(&self.looks, look)
+        let &attributes = dust_art_row(&self.looks, look);
+        attributes
     }
 }
 

@@ -257,8 +257,6 @@ fn picture_of(kind: PictureKind, vector: &CountdownVector) -> CountdownPicture {
     }
 }
 
-type Answer = Result<CountdownContribution, CountdownRefusal<TooManyPiecesInContent>>;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ArtRead {
     Read,
@@ -266,7 +264,7 @@ enum ArtRead {
 }
 
 struct Run {
-    answer: Answer,
+    answer: Result<CountdownContribution, CountdownRefusal<TooManyPiecesInContent>>,
     art: ArtRead,
 }
 
@@ -283,7 +281,10 @@ fn run(picture: CountdownPicture, content: &Content, from: SlotsUsed) -> Run {
     Run { answer, art }
 }
 
-fn prepared_after(before: &str, answer: &Answer) -> Option<String> {
+fn prepared_after(
+    before: &str,
+    answer: &Result<CountdownContribution, CountdownRefusal<TooManyPiecesInContent>>,
+) -> Option<String> {
     match answer {
         Ok(CountdownContribution::Kept) | Err(_) => Some(before.to_owned()),
         Ok(CountdownContribution::Absent) => Some(String::new()),
@@ -441,7 +442,7 @@ fn same<T: PartialEq + core::fmt::Debug>(
     problems: &mut Vec<String>,
 ) {
     if let Some(expected_status) = expected
-        && expected_status != *got
+        && &expected_status != got
     {
         problems.push(format!("{what}: expected {expected_status:?}, got {got:?}"));
     }
