@@ -70,26 +70,42 @@ pub struct Sources {
 
 impl Sources {
     pub fn read(bundle: &Path, row: &Row) -> Result<Self, RowError> {
+        let pads = Self::pads(bundle, row)?;
+        let seed = Self::seed(bundle, row)?;
+        Ok(Self { pads, seed })
+    }
+
+    fn pads(bundle: &Path, row: &Row) -> Result<Vec<Pad>, RowError> {
         let path = bundle.join("pads").join(format!("{}.pads", row.id));
         let bytes = std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?;
-        if Sha256::of(&bytes) != row.pads {
-            return Err(RowError::Pin(InputPin::Pads));
+        if Sha256::of(&bytes) == row.pads {
+            Self::parse_pads(&path, &bytes, row)
+        } else {
+            Err(RowError::Pin(InputPin::Pads))
         }
+    }
+
+    fn parse_pads(path: &Path, bytes: &[u8], row: &Row) -> Result<Vec<Pad>, RowError> {
         let text =
-            std::str::from_utf8(&bytes).map_err(|error| format!("{}: {error}", path.display()))?;
-        let pads = crate::inputs::parse(&path, text)?;
+            std::str::from_utf8(bytes).map_err(|error| format!("{}: {error}", path.display()))?;
+        let pads = crate::inputs::parse(path, text)?;
         let frames = pads.len().saturating_sub(1);
         if pads.is_empty() || !row.frames.has_frames(frames) {
-            return Err(format!(
+            Err(format!(
                 "{}: expected {} frames and a preview pad, got {} pads",
                 path.display(),
                 row.frames.count(),
                 pads.len()
             )
-            .into());
+            .into())
+        } else {
+            Ok(pads)
         }
-        let seed = match &row.start {
-            lock::Start::Seed { capture, index } => Some(NativeSeed::read_pinned(
+    }
+
+    fn seed(bundle: &Path, row: &Row) -> Result<Option<NativeSeed>, RowError> {
+        match &row.start {
+            lock::Start::Seed { capture, index } => Ok(Some(NativeSeed::read_pinned(
                 &bundle
                     .join("seeds")
                     .join(capture)
@@ -97,11 +113,12 @@ impl Sources {
                 row.seed_record
                     .ok_or_else(|| "native seed has no pin".to_owned())?,
                 row.seed_words,
-            )?),
-            lock::Start::PowerOn if row.seed_record.is_none() && row.seed_words.is_none() => None,
-            lock::Start::PowerOn => return Err("power-on row has a seed pin".to_owned().into()),
-        };
-        Ok(Self { pads, seed })
+            )?)),
+            lock::Start::PowerOn if row.seed_record.is_none() && row.seed_words.is_none() => {
+                Ok(None)
+            }
+            lock::Start::PowerOn => Err("power-on row has a seed pin".to_owned().into()),
+        }
     }
 }
 

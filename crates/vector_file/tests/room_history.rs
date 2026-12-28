@@ -8,6 +8,15 @@ struct History {
     covers: Vec<String>,
 }
 
+impl History {
+    fn unknown_rule(&self, rules: &BTreeSet<String>) -> Option<String> {
+        self.covers
+            .iter()
+            .find(|id| !rules.contains(id.as_str()))
+            .map(|id| format!("{} cites unknown rule {id}", self.id))
+    }
+}
+
 #[derive(Deserialize)]
 struct Loader {
     history: Vec<History>,
@@ -24,10 +33,12 @@ fn each_screen_history_citation_names_a_rule_of_its_owners() -> Result<(), Strin
         rules.extend(entries(spec)?.into_iter().map(|entry| entry.id));
     }
     let cases: Loader = vector_file::load("world-room-loader")?;
-    for row in cases.history {
-        if let Some(id) = row.covers.iter().find(|id| !rules.contains(id.as_str())) {
-            return Err(format!("{} cites unknown rule {id}", row.id));
-        }
+    match cases
+        .history
+        .iter()
+        .find_map(|row| row.unknown_rule(&rules))
+    {
+        Some(error) => Err(error),
+        None => Ok(()),
     }
-    Ok(())
 }

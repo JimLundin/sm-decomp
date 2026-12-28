@@ -200,10 +200,16 @@ impl<'a> Block<'a> {
         format!("line {}: {}: {what}", self.line, self.id)
     }
 
-    fn entry(&self, kind: &Bullet<'a>) -> Result<Entry, String> {
-        if !is_pascal_case(self.id) {
-            return Err(self.fault("the id isn't `UpperCamelCase`"));
+    fn pascal_id(&self) -> Result<(), String> {
+        if is_pascal_case(self.id) {
+            Ok(())
+        } else {
+            Err(self.fault("the id isn't `UpperCamelCase`"))
         }
+    }
+
+    fn entry(&self, kind: &Bullet<'a>) -> Result<Entry, String> {
+        self.pascal_id()?;
         let required = |field: &str| {
             self.field(field)
                 .ok_or_else(|| self.fault(&format!("no `- {field}:` line")))

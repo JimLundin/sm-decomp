@@ -136,10 +136,11 @@ impl RoomSeeds {
     }
 
     fn parse_for(text: &str, directory: &Path) -> Result<Self, String> {
-        let legacy_error = match Self::parse(text) {
-            Ok(table) => return Ok(table),
-            Err(error) => error,
-        };
+        Self::parse(text)
+            .or_else(|legacy_error| Self::parse_capture_for(text, directory, &legacy_error))
+    }
+
+    fn parse_capture_for(text: &str, directory: &Path, legacy_error: &str) -> Result<Self, String> {
         let mut captures = MovieSeeds::parse(text)
             .map_err(|error| format!("capture table: {error}; standalone table: {legacy_error}"))?
             .into_captures();

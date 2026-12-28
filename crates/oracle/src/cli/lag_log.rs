@@ -36,11 +36,13 @@ pub(super) fn parse(bytes: &[u8]) -> Result<Vec<LagFrame>, String> {
         .ok_or("not an lsnes lag log")?;
     let (&version, frames_bytes) = body.split_first_chunk::<2>().ok_or("no version")?;
     let recorded_version = u16::from_le_bytes(version);
-    if recorded_version != VERSION {
-        return Err(format!(
+    if recorded_version == VERSION {
+        Ok(())
+    } else {
+        Err(format!(
             "lag log version {recorded_version}, this oracle reads {VERSION}"
-        ));
-    }
+        ))
+    }?;
     let (records, rest) = frames_bytes.as_chunks::<RECORD>();
     match (rest, records) {
         ([], [_, ..]) => Ok(()),

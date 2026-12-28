@@ -64,14 +64,15 @@ impl Ladder {
         let path = self.record_path(frame);
         let bytes = std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?;
         let sha = hex(&Sha256::digest(&bytes));
-        if self.record_sha256(frame) != Some(sha.as_str()) {
-            return Err(format!(
+        if self.record_sha256(frame) == Some(sha.as_str()) {
+            let (_, streams) = crate::record::lsnes::read_with_streams(&bytes)
+                .map_err(|error| format!("rung {frame}'s record: {error}"))?;
+            Ok(StoredRung { bytes, streams })
+        } else {
+            Err(format!(
                 "rung {frame}'s record is not the one its manifest lists"
-            ));
+            ))
         }
-        let (_, streams) = crate::record::lsnes::read_with_streams(&bytes)
-            .map_err(|error| format!("rung {frame}'s record: {error}"))?;
-        Ok(StoredRung { bytes, streams })
     }
 
     pub(crate) fn resume_path(&self, frame: u64) -> Result<PathBuf, String> {

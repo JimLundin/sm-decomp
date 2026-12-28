@@ -303,15 +303,17 @@ fn door_report(text: &mut String, frames: &[Frame], FrameRun { first, last }: Fr
 }
 
 fn decompression_duration(call: &Decompression) -> String {
-    let Some(BeamMoment { frame, line }) = call.end else {
-        return "unfinished".to_owned();
-    };
-    let lines = frame
-        .strict_sub(call.start.frame)
-        .strict_mul(262)
-        .strict_add(usize::from(line))
-        .saturating_sub(usize::from(call.start.line));
-    format!("{lines} lines")
+    match call.end {
+        Some(BeamMoment { frame, line }) => {
+            let lines = frame
+                .strict_sub(call.start.frame)
+                .strict_mul(262)
+                .strict_add(usize::from(line))
+                .saturating_sub(usize::from(call.start.line));
+            format!("{lines} lines")
+        }
+        None => "unfinished".to_owned(),
+    }
 }
 
 struct CommandHeader {
