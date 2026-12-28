@@ -5,7 +5,7 @@ use super::index::{Case, Checkpoints};
 use super::readers::{
     ActualReader, AdmittedCase, ExpectedCut, ExpectedReader, InputReader, Projection,
 };
-use super::result::{Outcome, at};
+use super::result::{Counts, Outcome, at};
 use super::{append_digest, compared, data_failure};
 use game::production::{Production, SavedProduction};
 
@@ -15,11 +15,10 @@ fn save_cut(production: &Production, cut: u64) -> Result<SavedProduction, Outcom
         .map_err(|_| Outcome::CheckpointFailure { cut })
 }
 
-fn count(counter: &mut usize, amount: usize) -> Result<(), Outcome> {
-    *counter = counter
+fn counted(total: usize, amount: usize) -> Result<usize, Outcome> {
+    total
         .checked_add(amount)
-        .ok_or_else(|| data_failure(None, "receipt count range"))?;
-    Ok(())
+        .ok_or_else(|| data_failure(None, "receipt count range"))
 }
 
 #[cfg(test)]
@@ -68,7 +67,7 @@ fn compare_expected(
 
 #[derive(Default)]
 pub(crate) struct Receipt {
-    pub(crate) counts: super::result::Counts,
+    pub(crate) counts: Counts,
     digest: Vec<u8>,
 }
 
@@ -107,11 +106,19 @@ impl<S> Continuations<S> {
 
 impl Receipt {
     pub(crate) fn restored(&mut self, amount: usize) -> Result<(), Outcome> {
-        count(&mut self.counts.restorations, amount)
+        self.counts = Counts {
+            restorations: counted(self.counts.restorations, amount)?,
+            ..self.counts.clone()
+        };
+        Ok(())
     }
 
     pub(crate) fn pending(&mut self) -> Result<(), Outcome> {
-        count(&mut self.counts.pending_boundaries, 1)
+        self.counts = Counts {
+            pending_boundaries: counted(self.counts.pending_boundaries, 1)?,
+            ..self.counts.clone()
+        };
+        Ok(())
     }
 
     fn pending_capture(&mut self, production: &Production) -> Result<(), Outcome> {
@@ -122,11 +129,19 @@ impl Receipt {
     }
 
     pub(crate) fn resumed(&mut self) -> Result<(), Outcome> {
-        count(&mut self.counts.pending_restorations, 1)
+        self.counts = Counts {
+            pending_restorations: counted(self.counts.pending_restorations, 1)?,
+            ..self.counts.clone()
+        };
+        Ok(())
     }
 
     pub(crate) fn published(&mut self) -> Result<(), Outcome> {
-        count(&mut self.counts.publications, 1)
+        self.counts = Counts {
+            publications: counted(self.counts.publications, 1)?,
+            ..self.counts.clone()
+        };
+        Ok(())
     }
 
     pub(crate) fn digest(&self) -> String {
@@ -143,21 +158,25 @@ impl Receipt {
         null: &[Observation],
         cut: u64,
     ) -> Result<(), Outcome> {
-        count(&mut self.counts.cuts, 1)?;
-        count(&mut self.counts.fields, expected.semantic_count)?;
-        count(&mut self.counts.outputs, expected.output_count)?;
-        count(&mut self.counts.replies, expected.replies)?;
-        count(
-            &mut self.counts.null_fields,
-            expected
-                .semantics
-                .iter()
-                .filter(|field| null.contains(field))
-                .count(),
-        )?;
-        if super::compare::compare(&expected.fields, null).is_ok() {
-            count(&mut self.counts.null_cuts, 1)?;
-        }
+        let null_fields = expected
+            .semantics
+            .iter()
+            .filter(|field| null.contains(field))
+            .count();
+        self.counts = Counts {
+            cuts: counted(self.counts.cuts, 1)?,
+            fields: counted(self.counts.fields, expected.semantic_count)?,
+            outputs: counted(self.counts.outputs, expected.output_count)?,
+            replies: counted(self.counts.replies, expected.replies)?,
+            null_fields: counted(self.counts.null_fields, null_fields)?,
+            null_cuts: counted(
+                self.counts.null_cuts,
+                super::compare::compare(&expected.fields, null)
+                    .iter()
+                    .count(),
+            )?,
+            ..self.counts.clone()
+        };
         append_digest(&mut self.digest, cut, &expected.fields)
     }
 }
@@ -206,7 +225,7 @@ pub(super) fn run_schedule(
     origin: Option<CutCheckpoint>,
     result: &mut Receipt,
 ) -> Result<(), Outcome> {
-    let mut replay = ScheduledReplay::from_admission(admitted);
+    let replay = ScheduledReplay::from_admission(admitted);
     let mut checkpoints = CheckpointCapture {
         origin,
         saved: Vec::new(),
@@ -215,13 +234,48 @@ pub(super) fn run_schedule(
     if matches!(replay.actual, ActualReader::StandingBody) {
         checkpoints.saved.extend(checkpoints.origin.take());
     }
-    let mut stop = None;
-    for &cut in &replay.schedule {
+    let mut run = ScheduleRun {
+        replay,
+        checkpoints,
+        policy,
+    };
+    let stop = run
+        .replay
+        .schedule
+        .clone()
+        .into_iter()
+        .find_map(|cut| run.cut(result, cut).transpose())
+        .transpose()?;
+    verify_checkpoints(
+        &mut run.replay,
+        &run.checkpoints.saved,
+        stop.as_ref(),
+        result,
+    )?;
+    match stop {
+        Some(boundary) => Err(boundary.outcome),
+        None => Ok(()),
+    }
+}
+
+struct ScheduleRun {
+    replay: ScheduledReplay,
+    checkpoints: CheckpointCapture,
+    policy: Checkpoints,
+}
+
+impl ScheduleRun {
+    fn cut(
+        &mut self,
+        result: &mut Receipt,
+        cut: u64,
+    ) -> Result<Option<UnsupportedBoundary>, Outcome> {
+        let replay = &mut self.replay;
         let null = replay
             .actual
             .held(&replay.production)
             .map_err(|outcome| at(cut, outcome))?;
-        let expected = match observe_cut(
+        match observe_cut(
             &mut replay.inputs,
             &mut replay.production,
             &mut replay.actual,
@@ -229,23 +283,24 @@ pub(super) fn run_schedule(
         )
         .and_then(|observed| compare_expected(&mut replay.expected, &observed, cut))
         {
-            Ok(compared) => compared,
-            Err(outcome @ Outcome::Unsupported { .. }) if !checkpoints.saved.is_empty() => {
-                stop = Some(UnsupportedBoundary { cut, outcome });
-                break;
+            Ok(expected) => result
+                .record(&expected, &null, cut)
+                .and_then(|()| self.capture(result, cut))
+                .map(|()| None),
+            Err(outcome @ Outcome::Unsupported { .. }) if !self.checkpoints.saved.is_empty() => {
+                Ok(Some(UnsupportedBoundary { cut, outcome }))
             }
-            Err(outcome) => return Err(outcome),
-        };
-        result.record(&expected, &null, cut)?;
-        if policy == Checkpoints::Required {
-            result.pending_capture(&replay.production)?;
-            checkpoints.record(&replay.production, &replay.actual, cut)?;
+            Err(outcome) => Err(outcome),
         }
     }
-    verify_checkpoints(&mut replay, &checkpoints.saved, stop.as_ref(), result)?;
-    match stop {
-        Some(boundary) => Err(boundary.outcome),
-        None => Ok(()),
+
+    fn capture(&mut self, result: &mut Receipt, cut: u64) -> Result<(), Outcome> {
+        if self.policy == Checkpoints::Required {
+            result.pending_capture(&self.replay.production)?;
+            self.checkpoints
+                .record(&self.replay.production, &self.replay.actual, cut)?;
+        }
+        Ok(())
     }
 }
 
@@ -324,6 +379,13 @@ struct CheckpointSuffix<'a> {
 struct Restored {
     production: Production,
     actual: ActualReader,
+}
+
+impl Restored {
+    fn adopt(&mut self, production: Production, actual: ActualReader) {
+        self.production = production;
+        self.actual = actual;
+    }
 }
 
 fn continue_checkpoint(
@@ -418,8 +480,7 @@ fn adopt_checkpoint(
         .ok()
         .filter(|next| next == &restored.production)?;
     let write = pending_write(&next);
-    restored.production = next;
-    restored.actual = next_actual.clone();
+    restored.adopt(next, next_actual.clone());
     Some(write)
 }
 
