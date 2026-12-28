@@ -20,7 +20,7 @@ pub struct IntroRoom {
 
 impl IntroRoom {
     #[must_use]
-    pub fn fits_grid(&self) -> bool {
+    pub fn has_fitting_grid(&self) -> bool {
         let columns = usize::from(self.size.columns);
         columns != 0
             && self.cells.len().is_multiple_of(columns)
@@ -29,7 +29,7 @@ impl IntroRoom {
     }
 
     fn validate(&self, start: RoomStart) -> Result<(), super::InvalidContent> {
-        if self.fits_grid() && self.content().is_some() {
+        if self.has_fitting_grid() && self.content().is_some() {
             Ok(())
         } else {
             Err(super::InvalidContent::IntroRoom(start))

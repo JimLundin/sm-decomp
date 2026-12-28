@@ -83,9 +83,7 @@ impl From<Extension> for BlockKind {
 
 impl PlmPopulation {
     #[must_use]
-    pub fn changes(&self, id: ScrollChangesId) -> Option<&[ScrollChange]> {
-        self.scroll_changes
-            .get(usize::from(id.0))
-            .map(Vec::as_slice)
+    pub fn changes(&self, ScrollChangesId(id): ScrollChangesId) -> Option<&[ScrollChange]> {
+        self.scroll_changes.get(usize::from(id)).map(Vec::as_slice)
     }
 }

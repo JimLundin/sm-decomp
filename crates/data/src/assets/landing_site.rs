@@ -24,12 +24,18 @@ pub struct Fills {
 
 impl Graphics {
     pub fn validate(&self) -> Result<(), super::InvalidContent> {
-        if !BACKGROUND_LAYOUT.accepts(&self.background) {
-            Err(super::InvalidContent::StandardBackground)
-        } else if !OBJECT_LAYOUT.accepts(&self.sprites) {
-            Err(super::InvalidContent::StandardSprites)
+        if BACKGROUND_LAYOUT.accepts(&self.background) {
+            self.validate_sprites()
         } else {
+            Err(super::InvalidContent::StandardBackground)
+        }
+    }
+
+    fn validate_sprites(&self) -> Result<(), super::InvalidContent> {
+        if OBJECT_LAYOUT.accepts(&self.sprites) {
             Ok(())
+        } else {
+            Err(super::InvalidContent::StandardSprites)
         }
     }
 }

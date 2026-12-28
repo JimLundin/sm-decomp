@@ -41,7 +41,13 @@ impl Art {
             || self.ship_map.len() != super::explosion::AFFINE_DRAWING_CELLS
         {
             Err(super::InvalidContent::ZebesMap)
-        } else if ZEBES_TILE_LAYOUT.accepts(&self.zebes_tiles) {
+        } else {
+            self.validate_tiles()
+        }
+    }
+
+    fn validate_tiles(&self) -> Result<(), super::InvalidContent> {
+        if ZEBES_TILE_LAYOUT.accepts(&self.zebes_tiles) {
             Ok(())
         } else {
             Err(super::InvalidContent::ZebesTiles)

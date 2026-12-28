@@ -90,7 +90,7 @@ fn invalid_start_places_and_names_are_refused() {
         Err(InvalidContent::NamedStart(NamedStart::StationStart))
     );
     let mut duplicate = places();
-    let first = duplicate[0];
+    let first = duplicate.first().copied().expect("a first start place");
     duplicate.push(first);
     assert_eq!(
         Starts::new(duplicate, vec![named_row(LANDING), named_row(STATION)]),

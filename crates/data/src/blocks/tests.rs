@@ -1,4 +1,4 @@
-use super::{Area, BlockKind, Inside, Mark, OtherMetAs, Reactions, Refused, Tables, past_table};
+use super::{Area, BlockKind, Inside, Mark, OtherMetAs, Reactions, Refused, Tables, is_past_table};
 
 #[test]
 fn a_cell_past_its_tables_is_refused_by_its_kind() {
@@ -21,7 +21,7 @@ fn a_cell_past_its_tables_is_refused_by_its_kind() {
 
     for (kind, bts, expected) in cases {
         assert_eq!(
-            past_table(kind, bts),
+            is_past_table(kind, bts),
             expected.is_err(),
             "table limit for kind {kind:x}, bts {bts:02x}",
         );

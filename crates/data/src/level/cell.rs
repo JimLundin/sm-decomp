@@ -3,7 +3,7 @@ use types::room_cell::{
 };
 use types::{Flip, Look, Pair, Picture};
 
-use super::{AxisFlip, Block, BlockKind, Slope, Tile, TileNumber, door_bts};
+use super::{AxisFlip, Block, BlockKind, Bts, Offset, Slope, Tile, TileNumber, door_bts};
 
 #[must_use]
 pub fn cell_kind(kind: BlockKind) -> CellKind {
@@ -54,8 +54,9 @@ fn nybble(kind: CellKind) -> u8 {
 
 #[must_use]
 pub fn look(tile: Tile) -> Option<Look> {
+    let TileNumber(number) = tile.number;
     Some(Look {
-        picture: Picture::new(tile.number.0)?,
+        picture: Picture::new(number)?,
         flip: flip(tile.x_flip, tile.y_flip),
     })
 }
@@ -63,16 +64,15 @@ pub fn look(tile: Tile) -> Option<Look> {
 #[must_use]
 pub const fn layout_mark(kind: BlockKind) -> Option<Mark> {
     match kind {
-        BlockKind::Air(raw)
-        | BlockKind::UnusedAir(raw)
-        | BlockKind::Solid(raw)
-        | BlockKind::SpikeAir(raw)
-        | BlockKind::Spike(raw)
-        | BlockKind::Grapple(raw) => Some(Mark::Number(raw.0)),
+        BlockKind::Air(Bts(raw))
+        | BlockKind::UnusedAir(Bts(raw))
+        | BlockKind::Solid(Bts(raw))
+        | BlockKind::SpikeAir(Bts(raw))
+        | BlockKind::Spike(Bts(raw))
+        | BlockKind::Grapple(Bts(raw)) => Some(Mark::Number(raw)),
         BlockKind::Door(door) => Some(Mark::Door(door)),
-        BlockKind::HorizontalExtension(offset) | BlockKind::VerticalExtension(offset) => {
-            Some(Mark::Reach(offset.0))
-        }
+        BlockKind::HorizontalExtension(Offset(offset))
+        | BlockKind::VerticalExtension(Offset(offset)) => Some(Mark::Reach(offset)),
         BlockKind::Slope(_)
         | BlockKind::SpecialAir(_)
         | BlockKind::ShootableAir(_)

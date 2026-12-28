@@ -446,7 +446,7 @@ fn room(
     cells: Vec<data::level::Block>,
 ) -> Result<data::assets::intro::IntroRoom, Refused> {
     let room = data::assets::intro::IntroRoom { size, cells };
-    if room.fits_grid() {
+    if room.has_fitting_grid() {
         Ok(room)
     } else {
         Err(Refused::new(record, Why::Layout))

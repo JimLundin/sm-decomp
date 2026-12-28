@@ -83,7 +83,7 @@ mod table_rows {
     }
 }
 
-const fn past_table(kind: u8, bts: u8) -> bool {
+const fn is_past_table(kind: u8, bts: u8) -> bool {
     matches!(
         (kind, bts),
         (0x3 | 0xb | 0x4 | 0xc, 0x50..=0x7f)
@@ -148,7 +148,7 @@ impl Reactions {
             return Ok(None);
         };
         let nybble = kind.nybble();
-        if past_table(nybble, bts) {
+        if is_past_table(nybble, bts) {
             Err(Refused::PastTable { kind: nybble, bts })
         } else {
             self.linked_mark(kind, area, bts)

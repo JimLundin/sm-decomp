@@ -24,9 +24,10 @@ fn a_spritemap_entry_is_a_figure_piece() {
     }
     .figure()
     .unwrap();
-    let [piece] = figure.pieces() else {
-        panic!("one entry is one piece");
-    };
+    let [piece] = figure
+        .pieces()
+        .as_array::<1>()
+        .expect("one entry is one piece");
     assert_eq!((piece.offset.x(), piece.offset.y()), (-3, -2));
     assert_eq!(piece.look.size, sprite::SpriteSize::Large);
     assert_eq!(

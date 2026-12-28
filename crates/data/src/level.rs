@@ -143,9 +143,8 @@ impl Slope {
 pub struct Offset(pub i8);
 
 pub(crate) fn door_bts(mark: DoorMark) -> Option<u8> {
-    let place = u8::try_from(mark.door.0)
-        .ok()
-        .filter(|&place| place < DOOR_FLAG)?;
+    let DoorPlace(door) = mark.door;
+    let place = u8::try_from(door).ok().filter(|&place| place < DOOR_FLAG)?;
     let flag = match mark.flag {
         RoomMarkFlag::Clear => 0,
         RoomMarkFlag::Set => DOOR_FLAG,
@@ -284,19 +283,19 @@ impl BlockKind {
     #[must_use]
     pub fn cartridge_bts(self) -> Option<u8> {
         match self {
-            Self::Air(raw)
-            | Self::SpikeAir(raw)
-            | Self::SpecialAir(raw)
-            | Self::UnusedAir(raw)
-            | Self::Solid(raw)
-            | Self::Spike(raw)
-            | Self::Grapple(raw) => Some(raw.0),
+            Self::Air(Bts(raw))
+            | Self::SpikeAir(Bts(raw))
+            | Self::SpecialAir(Bts(raw))
+            | Self::UnusedAir(Bts(raw))
+            | Self::Solid(Bts(raw))
+            | Self::Spike(Bts(raw))
+            | Self::Grapple(Bts(raw)) => Some(raw),
             Self::Slope(slope) => slope.cartridge_bts(),
             Self::ShootableAir(choice) | Self::Special(choice) | Self::Shootable(choice) => {
                 Some(choice.bts())
             }
-            Self::HorizontalExtension(offset) | Self::VerticalExtension(offset) => {
-                let [byte] = offset.0.to_le_bytes();
+            Self::HorizontalExtension(Offset(offset)) | Self::VerticalExtension(Offset(offset)) => {
+                let [byte] = offset.to_le_bytes();
                 Some(byte)
             }
             Self::BombableAir(bombable) | Self::Bombable(bombable) => Some(bombable.bts()),

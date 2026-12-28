@@ -11,7 +11,10 @@ fn check_registry<K: std::fmt::Debug + PartialEq>(registry: &Registry<K>) {
     for (place, (&name, key)) in registry.names().iter().zip(&ids).enumerate() {
         assert_eq!(registry.name(u16::try_from(place).unwrap()), Some(name));
         assert_eq!(registry.id(name).as_ref(), Some(key));
-        assert!(!ids[..place].contains(key));
+        assert_eq!(
+            ids.iter().take(place).position(|earlier| earlier == key),
+            None
+        );
     }
     assert_eq!(
         registry.name(u16::try_from(registry.names().len()).unwrap()),

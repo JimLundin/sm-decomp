@@ -250,7 +250,7 @@ impl Actors {
     }
 
     #[must_use]
-    pub fn species(&self, id: SpeciesId) -> Option<&Species> {
-        self.species.get(usize::from(id.0))
+    pub fn species(&self, SpeciesId(id): SpeciesId) -> Option<&Species> {
+        self.species.get(usize::from(id))
     }
 }

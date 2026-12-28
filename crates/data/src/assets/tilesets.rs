@@ -45,19 +45,19 @@ impl Tilesets {
     }
 
     #[must_use]
-    pub fn get(&self, id: TilesetId) -> Option<&Tileset> {
-        self.sets.get(usize::from(id.0))
+    pub fn get(&self, TilesetId(id): TilesetId) -> Option<&Tileset> {
+        self.sets.get(usize::from(id))
     }
 
     #[must_use]
     pub fn block(&self, id: TilesetId, number: u16) -> Option<BlockLook> {
         let tileset = self.get(id)?;
-        let (looks, index) = match number.checked_sub(SHARED_BLOCKS) {
-            _ if tileset.block_source == BlockSource::Own => (&tileset.looks, number),
-            Some(own) => (&tileset.looks, own),
-            None => (&self.shared.looks, number),
-        };
-        looks.get(usize::from(index)).copied()
+        match (tileset.block_source, number.checked_sub(SHARED_BLOCKS)) {
+            (BlockSource::Own, _) => tileset.looks.get(usize::from(number)),
+            (BlockSource::SharedThenOwn, Some(own)) => tileset.looks.get(usize::from(own)),
+            (BlockSource::SharedThenOwn, None) => self.shared.looks.get(usize::from(number)),
+        }
+        .copied()
     }
 }
 

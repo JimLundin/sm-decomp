@@ -54,7 +54,13 @@ impl Art {
             || self.empty_map.len() != AFFINE_DRAWING_CELLS
         {
             Err(super::InvalidContent::StationMap)
-        } else if STATION_PLANE_LAYOUT.accepts(&self.plane_tiles)
+        } else {
+            self.validate_tiles()
+        }
+    }
+
+    fn validate_tiles(&self) -> Result<(), super::InvalidContent> {
+        if STATION_PLANE_LAYOUT.accepts(&self.plane_tiles)
             && STATION_SPRITE_LAYOUT.accepts(&self.sprite_tiles)
         {
             Ok(())

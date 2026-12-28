@@ -313,7 +313,7 @@ impl NativeFigures {
         self.by_figure.get(&shown_figure(figure)).copied()
     }
 
-    pub(super) fn contains(&self, figure: Figure) -> bool {
+    pub(super) fn has_figure(&self, figure: Figure) -> bool {
         self.by_figure.contains_key(&figure)
     }
 }
