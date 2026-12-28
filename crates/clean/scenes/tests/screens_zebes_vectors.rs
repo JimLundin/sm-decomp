@@ -131,7 +131,7 @@ fn pictures(rows: Vec<(ZebesPicture, PictureMotion)>) -> Result<PlacedPictures, 
 fn one_picture_cannot_have_two_motions() {
     let one = (ZebesPicture::Planet, PictureMotion::placed(point([1, 3])));
     let other = (ZebesPicture::Planet, PictureMotion::placed(point([4, 5])));
-    assert!(PictureList::try_from(vec![one, other]).is_err());
+    assert_ne!(PictureList::try_from(vec![one, other]).err(), None);
     assert!(PictureList::try_from(vec![one]).is_ok());
 }
 

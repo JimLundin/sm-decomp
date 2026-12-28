@@ -1369,7 +1369,7 @@ fn a_mixed_case_is_refused() {
         "#,
     )
     .expect("the mixed case reads");
-    assert!(mixed.timing_vector[0].case().is_err());
+    assert_ne!(mixed.timing_vector[0].case().err(), None);
 }
 
 struct FightTurn {

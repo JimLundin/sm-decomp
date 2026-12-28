@@ -462,7 +462,7 @@ impl Vector {
         };
         assert_eq!(left, sample.hold_left, "{}: hold left", self.id);
         if sample.at == Place::Hold {
-            assert!(left.is_some(), "{}: expected a hold", self.id);
+            assert_ne!(left, None, "{}: expected a hold", self.id);
         } else {
             assert_eq!(actual, self.position(sample), "{}", self.id);
         }
@@ -536,8 +536,9 @@ fn every_vector_passes() {
         let offered = opportunities(&vector, &mut fixture);
         vector.check(fixture, &vector.after, &offered);
         let id = vector.id;
-        assert!(
-            completed.insert(id.clone(), fixture).is_none(),
+        assert_eq!(
+            completed.insert(id.clone(), fixture),
+            None,
             "{id}: a repeated id"
         );
     })
