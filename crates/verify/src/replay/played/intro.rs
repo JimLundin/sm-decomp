@@ -606,7 +606,7 @@ impl Departure {
             },
         )?;
         let resumed = game::production::played::flight::Journey::after_intro(&restored.intro.scene)
-            .filter(|after| *after == journey)
+            .filter(|&after| after == journey)
             .ok_or(Outcome::CheckpointFailure { cut })?;
         Ok(super::flight::Continuation {
             owners: game::production::flight_admission::Continuation {

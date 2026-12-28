@@ -247,8 +247,8 @@ fn colour_controls(
     let (spare, _) = shown
         .iter()
         .enumerate()
-        .find(|&(slot, present)| {
-            *present == visible::Sample::Unused && slot > 128 && slot % 16 != 0
+        .find(|&(slot, &present)| {
+            present == visible::Sample::Unused && slot > 128 && slot % 16 != 0
         })
         .unwrap();
     unused[spare].0 ^= 1;

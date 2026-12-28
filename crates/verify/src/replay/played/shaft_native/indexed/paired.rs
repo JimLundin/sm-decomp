@@ -396,7 +396,7 @@ fn carried_passage_jump_history_without_front_scroll_writes() -> Result<(), Outc
         cursor.finish(current);
     }
     let resumed = resumed_ordinary(&run)
-        .filter(|cut| *cut == 331)
+        .filter(|&cut| cut == 331)
         .ok_or_else(|| data_failure(Some(331), "paired ordinary work after passage"))?;
     let foreground = run
         .paired_gameplay

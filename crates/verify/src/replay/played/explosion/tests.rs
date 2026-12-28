@@ -177,10 +177,10 @@ fn check_dispatch_owners(
     };
     world.frame_clock = Some(admitted_clock);
     let extra_frames = match input {
-        Input::Shaft {
+        &Input::Shaft {
             station: Cut::Finished { frames, .. },
             ..
-        } => *frames,
+        } => frames,
         Input::Shaft {
             station: Cut::Unfinished,
             ..

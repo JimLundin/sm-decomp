@@ -243,8 +243,8 @@ fn confirm_publications(events: &[IntroEvent], wram: &[u8]) -> Result<(), Outcom
     const MAIN: usize = 0x69;
     const SUB: usize = 0x6b;
     const TEXT_UPDATES: super::WramWord = super::wram("CINEMATIC_TEXT_UPDATE", 0x19f3);
-    for event in events {
-        let holds = match *event {
+    for &event in events {
+        let holds = match event {
             IntroEvent::Layout(layout) => {
                 let (main, sub) = match layout {
                     PictureLayout::SplitBlend => (6, 17),

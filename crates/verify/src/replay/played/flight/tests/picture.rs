@@ -152,8 +152,8 @@ impl PictureEdit {
                 record.ppu.screens = [main ^ 0x10, sub, main_window, sub_window];
             }
             Self::RemoveOam => record.oam = Box::default(),
-            Self::HiddenAttributes(hidden) => record.oam[oam_byte(*hidden, 3)] ^= 0x40,
-            Self::VisibleTile(front) => record.oam[oam_byte(*front, 2)] ^= 1,
+            &Self::HiddenAttributes(hidden) => record.oam[oam_byte(hidden, 3)] ^= 0x40,
+            &Self::VisibleTile(front) => record.oam[oam_byte(front, 2)] ^= 1,
             Self::SwapOverlap(overlap) => overlap.swap(&mut record.oam),
             Self::PreviousOam => record.oam = previous.oam.clone(),
             Self::StationAffine => {

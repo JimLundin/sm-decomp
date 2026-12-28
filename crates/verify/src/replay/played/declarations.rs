@@ -64,11 +64,11 @@ impl Listed {
         items
             .iter()
             .copied()
-            .filter(|item| {
+            .filter(|&item| {
                 !self
                     .admitted
                     .iter()
-                    .any(|admitted| admitted.kind == kind && admitted.item == *item)
+                    .any(|admitted| admitted.kind == kind && admitted.item == item)
             })
             .collect()
     }

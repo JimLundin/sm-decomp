@@ -136,10 +136,10 @@ impl Preparation {
                 dependency: format!("room preparation timing for {row}"),
             });
         }
-        let Some((_, work)) = self.work.iter().find(|&&(at, _)| at == place.local_cut) else {
+        let Some(&(_, work)) = self.work.iter().find(|&&(at, _)| at == place.local_cut) else {
             return Ok(Readiness::NotYet);
         };
-        Ok(*work)
+        Ok(work)
     }
 }
 

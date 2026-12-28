@@ -146,7 +146,7 @@ fn restored_shaft_draw_publishes_selected_overlay_art() -> Result<(), Outcome> {
         .unwrap();
     let unused = overlay
         .step_by(TILE_WORDS)
-        .find(|address| !tiles.iter().any(|tile| tile.address == *address))
+        .find(|&address| !tiles.iter().any(|tile| tile.address == address))
         .unwrap();
     let turn = Turn {
         controller: seed_controller(&previous)?,
@@ -225,7 +225,7 @@ fn carried_arrival_art_uses_the_published_object_bank() -> Result<(), Outcome> {
         .address;
     let unused = beam
         .step_by(TILE_WORDS)
-        .find(|address| !tiles.iter().any(|tile| tile.address == *address))
+        .find(|&address| !tiles.iter().any(|tile| tile.address == address))
         .unwrap();
     let turn = Turn {
         controller: seed_controller(&previous)?,

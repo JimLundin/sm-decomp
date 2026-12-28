@@ -1405,10 +1405,10 @@ fn compare_passage_fade(
         None
     };
     let actual_fade = match &state.passage.doors {
-        Doors::Passing(Passage {
+        &Doors::Passing(Passage {
             phase: phase @ (Phase::Darkening(_) | Phase::Brightening(_)),
             ..
-        }) => Some(*phase),
+        }) => Some(phase),
         Doors::Passing(_) | Doors::Play => None,
     };
     assert_eq!(
@@ -1459,7 +1459,12 @@ fn replay_passage_turns(cases: &[PassageRecording<'_>]) {
     let lock = super::read_lock(&sources).unwrap();
     let content = super::ordinary::Content::load(&sources.rom).unwrap();
     for &PassageRecording { row, windows } in cases {
-        let end = windows.iter().map(|window| *window.end()).max().unwrap();
+        let end = windows
+            .iter()
+            .map(std::ops::RangeInclusive::end)
+            .max()
+            .copied()
+            .unwrap();
         let mut rows = super::open_rows(&sources, &lock, row).unwrap();
         let seed = rows.record(0).unwrap();
         let witnesses = rows.witnesses().unwrap();

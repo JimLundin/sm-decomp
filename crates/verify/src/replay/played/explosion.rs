@@ -90,9 +90,9 @@ fn admit_departure(rows: &mut Rows<'_>, input: &Input) {
 
 fn admit_station(rows: &mut Rows<'_>, work: &game::production::played::explosion::Cut) {
     rows.admit(&[STATION_WORK], MASKED);
-    if let game::production::played::explosion::Cut::Finished { frames, .. } = work {
+    if let &game::production::played::explosion::Cut::Finished { frames, .. } = work {
         rows.admit(&[MUSIC_REPLY], &[]);
-        if *frames > 1 {
+        if frames > 1 {
             rows.admit(&[STATION_EXTRA], &[]);
         }
     }

@@ -267,7 +267,7 @@ pub(crate) fn screen_kinds(wram: &[u8]) -> Result<Vec<types::ScreenKind>, Outcom
         .read(wram)
         .map_err(|_| data_failure(None, "played blocks screens"))?
         .iter()
-        .map(|byte| data::level::ScrollArea::from(*byte).screen())
+        .map(|&byte| data::level::ScrollArea::from(byte).screen())
         .collect())
 }
 
