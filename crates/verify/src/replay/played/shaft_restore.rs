@@ -70,17 +70,16 @@ fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome
                 fields: replayed,
                 outputs: effects,
             } = run.step_with_outputs(&turn)?;
-            assert_eq!(
-                replayed, fields,
+            assert!(
+                replayed == fields,
                 "{origin}/{origin_cut} ordered observations at {row}/{local}"
             );
-            assert_eq!(
-                effects, outputs,
+            assert!(
+                effects == outputs,
                 "{origin}/{origin_cut} production outputs at {row}/{local}"
             );
-            assert_eq!(
-                run.view().unwrap().state,
-                live.view().unwrap().state,
+            assert!(
+                run.view().unwrap().state == live.view().unwrap().state,
                 "{origin}/{origin_cut} production State at {row}/{local}"
             );
             assert!(

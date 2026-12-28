@@ -150,14 +150,12 @@ fn live_bursts_restore_pending_fade_and_ordinary_room_effects() -> Result<(), Ou
                 None,
                 "restored effect observations at {cut}"
             );
-            assert_eq!(
-                run.view()?.state.station,
-                resumed.view()?.state.station,
+            assert!(
+                run.view()?.state.station == resumed.view()?.state.station,
                 "restored shaft owners at {cut}"
             );
-            assert_eq!(
-                run.view()?.video,
-                resumed.view()?.video,
+            assert!(
+                run.view()?.video == resumed.view()?.video,
                 "restored pending and published video at {cut}"
             );
         }
