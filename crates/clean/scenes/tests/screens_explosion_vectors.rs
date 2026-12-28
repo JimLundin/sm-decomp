@@ -2022,9 +2022,44 @@ fn check_restored_cut(case: &RestoredCut, explosion: &Explosion<'_>, id: &str) {
     let result = explosion.step(&mut station, &mut finished, case.advance.advance(&music));
     assert_eq!(station, before);
     assert_eq!(finished, before_finished);
-    if let Some(reason) = case.refusal {
+    let run = RestoredRun {
+        station,
+        finished,
+        result,
+        burst,
+        vector: id.to_owned(),
+    };
+    match case.refusal {
+        Some(reason) => run.check_refused(case, explosion, reason),
+        None => run.check_admitted(case, explosion),
+    }
+}
+
+/// One restored cut's station, passes and outcome, read after the step.
+struct RestoredRun {
+    station: Station,
+    finished: FinishedPasses,
+    result: Result<ExplosionReport, ExplosionRefusal>,
+    burst: Burst,
+    vector: String,
+}
+
+impl RestoredRun {
+    fn check_refused(
+        &self,
+        case: &RestoredCut,
+        explosion: &Explosion<'_>,
+        reason: BurstRefusalReason,
+    ) {
+        let Self {
+            station,
+            result,
+            burst,
+            vector: id,
+            ..
+        } = self;
         let expected = reason.at(burst.id);
-        assert_eq!(result, Err(expected), "{id} {:?}", case.id);
+        assert_eq!(result, &Err(expected), "{id} {:?}", case.id);
         assert_eq!(
             explosion.scene.held_draws(&station.scene),
             Err(expected),
@@ -2036,34 +2071,42 @@ fn check_restored_cut(case: &RestoredCut, explosion: &Explosion<'_>, id: &str) {
             Err(expected)
         );
         assert_eq!(
-            station.observe(finished, Some(&explosion.scene.tracks)),
+            station.observe(self.finished, Some(&explosion.scene.tracks)),
             Err(expected)
         );
-        return;
     }
-    assert_eq!(
-        station.validate_bursts(Some(&explosion.scene.tracks)),
-        Ok(())
-    );
-    assert_eq!(
-        station.validate_bursts(None),
-        Err(ExplosionRefusal::InvalidBurstCursor(burst.id))
-    );
-    let report = result.expect("the restored sample is admitted");
-    assert_eq!(
-        explosion.scene.held_draws(&station.scene).unwrap(),
-        report.draws
-    );
-    let actual = if report.picture.is_some() {
-        "draws"
-    } else {
-        "none"
-    };
-    assert_eq!(case.picture.as_deref(), Some(actual));
-    assert_eq!(
-        described_bursts(&report.draws),
-        case.described_burst.as_deref().unwrap_or_default()
-    );
+
+    fn check_admitted(self, case: &RestoredCut, explosion: &Explosion<'_>) {
+        let Self {
+            station,
+            result,
+            burst,
+            ..
+        } = self;
+        assert_eq!(
+            station.validate_bursts(Some(&explosion.scene.tracks)),
+            Ok(())
+        );
+        assert_eq!(
+            station.validate_bursts(None),
+            Err(ExplosionRefusal::InvalidBurstCursor(burst.id))
+        );
+        let report = result.expect("the restored sample is admitted");
+        assert_eq!(
+            explosion.scene.held_draws(&station.scene).unwrap(),
+            report.draws
+        );
+        let actual = if report.picture.is_some() {
+            "draws"
+        } else {
+            "none"
+        };
+        assert_eq!(case.picture.as_deref(), Some(actual));
+        assert_eq!(
+            described_bursts(&report.draws),
+            case.described_burst.as_deref().unwrap_or_default()
+        );
+    }
 }
 
 fn check_duplicate(vector: &DuplicateVector, explosion: &Explosion<'_>) {
