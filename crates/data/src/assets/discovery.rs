@@ -60,8 +60,8 @@ impl Scene {
 }
 
 const fn picture(step: &Step<Clip<SpriteRef>>) -> Option<SpriteRef> {
-    let Step::Show { shows, .. } = step else {
+    let &Step::Show { shows, .. } = step else {
         return None;
     };
-    Some(*shows)
+    Some(shows)
 }

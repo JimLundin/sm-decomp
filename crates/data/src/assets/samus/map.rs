@@ -114,12 +114,12 @@ const fn expand(mut rows: &[Rows]) -> [Entry; 168] {
     let mut output: &mut [Entry] = &mut map;
     while let [head, tail @ ..] = rows {
         output = match (head, output) {
-            (Rows::Single(entry), [next, rest @ ..]) => {
-                *next = *entry;
+            (&Rows::Single(entry), [next, rest @ ..]) => {
+                *next = entry;
                 rest
             }
-            (Rows::Mirrored(entry), [next, mirror, rest @ ..]) => {
-                *next = *entry;
+            (&Rows::Mirrored(entry), [next, mirror, rest @ ..]) => {
+                *next = entry;
                 let PoseId(id) = entry.id;
                 assert!(!matches!(entry.key.facing, Facing::Screen));
                 *mirror = Entry {

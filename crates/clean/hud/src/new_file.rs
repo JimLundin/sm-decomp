@@ -33,12 +33,12 @@ pub struct OpeningHud<'a> {
 
 impl HudState {
     #[must_use]
-    pub fn before_opening(countdown: Countdown, explored: &MapCellSet) -> Self {
+    pub fn before_opening(countdown: Countdown, &explored: &MapCellSet) -> Self {
         Self {
             grid: HudGrid::filled(Tile::new(types::Look::default(), ColourSet::UNPUBLISHED)),
             shown: Shown::default(),
             selection: Selection::None,
-            explored: *explored,
+            explored,
             mini_map: MiniMapPower::On,
             countdown,
         }

@@ -40,7 +40,7 @@ impl Shaft {
     }
 
     pub fn overlay_figure(&self, id: FigureId) -> Option<&crate::spritemap::SpriteFigure> {
-        let mut drawings = self.overlays.iter().filter(|(figure, _)| *figure == id);
+        let mut drawings = self.overlays.iter().filter(|&&(figure, _)| figure == id);
         let (_, drawing) = drawings.next()?;
         if drawings.next().is_none() && !drawing.pieces().is_empty() {
             Some(drawing)
@@ -64,9 +64,9 @@ impl Shaft {
             | Step::Family(_)
             | Step::End => None,
         });
-        for id in shows {
+        for &id in shows {
             let _ = self
-                .overlay_figure(*id)
+                .overlay_figure(id)
                 .ok_or(super::InvalidContent::ShaftOverlay)?;
         }
         Ok(())

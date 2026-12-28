@@ -260,7 +260,7 @@ pub enum Inconsistent {
 
 fn repeated<T, K: Copy + Ord>(items: &[T], key: impl Fn(&T) -> K) -> Option<K> {
     let mut seen = std::collections::BTreeSet::new();
-    items.iter().map(key).find(|id| !seen.insert(*id))
+    items.iter().map(key).find(|&id| !seen.insert(id))
 }
 
 impl World {

@@ -27,7 +27,7 @@ const ZEBES_TILE_LAYOUT: SheetLayout =
 impl Art {
     #[must_use]
     pub fn picture(&self, picture: SpritePictureRef) -> Option<&Spritemap> {
-        let mut matches = self.pictures.iter().filter(|(id, _)| *id == picture);
+        let mut matches = self.pictures.iter().filter(|&&(id, _)| id == picture);
         let (_, art) = matches.next()?;
         if art.entries.is_empty() || matches.next().is_some() {
             None

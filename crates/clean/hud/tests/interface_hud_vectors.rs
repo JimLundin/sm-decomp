@@ -1067,17 +1067,17 @@ mod convert {
         cells: &CellTable<OpeningPlaceIn, Tile>,
     ) -> Result<OpeningFrame, String> {
         let mut opening = filled_opening(fill);
-        for (place, tile) in cells.ordered() {
+        for (place, &tile) in cells.ordered() {
             let Pair { x, y } = place.place();
             let column = usize::try_from(x).map_err(|_| format!("no column {x}"))?;
             match y {
-                0 => opening.upper_row[column] = *tile,
+                0 => opening.upper_row[column] = tile,
                 row => opening.lower_rows.set(
                     Pair {
                         x,
                         y: row.saturating_sub(1),
                     },
-                    *tile,
+                    tile,
                 ),
             }
         }
@@ -1087,18 +1087,18 @@ mod convert {
     fn opening_preview(cells: &CellTable<PreviewPlaceIn, Look>) -> Result<OpeningPreview, String> {
         let mut preview: OpeningPreview =
             std::array::from_fn(|_| std::array::from_fn(|_| PreviewCell::Empty));
-        for (place, picture) in cells.ordered() {
+        for (place, &picture) in cells.ordered() {
             let Pair { x, y } = place.place();
             let index = |n: i32| usize::try_from(n).map_err(|_| format!("no preview cell {n}"));
-            preview[index(y)?][index(x)?] = PreviewCell::Shows(*picture);
+            preview[index(y)?][index(x)?] = PreviewCell::Shows(picture);
         }
         Ok(preview)
     }
 
     impl StartupObservedIn {
-        fn recorded(&self, grid: &HudGrid) -> Result<HudState, String> {
+        fn recorded(&self, &grid: &HudGrid) -> Result<HudState, String> {
             Ok(HudState {
-                grid: *grid,
+                grid,
                 shown: shown(&self.shown),
                 selection: self.selection,
                 explored: cell_set(&self.explored)?,
@@ -1276,7 +1276,7 @@ mod convert {
     }
 
     fn passage_step(hud: &mut HudState, frame: &CountdownFrameIn) -> Result<StepOutputs, String> {
-        let CountdownFrameIn {
+        let &CountdownFrameIn {
             step: Some(CountdownStepIn::OutOfPlay),
             scene: None,
             finished: None,
@@ -1296,7 +1296,7 @@ mod convert {
             mini_map_turned_on: hud::MiniMapWake::Unchanged,
             new_area: NewArea::SameArea,
             dropped: Dropped::Nothing,
-            doors_draw: *draws,
+            doors_draw: draws,
         });
         if *hud == before {
             Ok(StepOutputs {
@@ -1583,7 +1583,7 @@ mod convert {
     fn boss_event(inputs: &InputsIn) -> Result<Step<'static>, String> {
         let refusal = "a BossEvent's only inputs are mini_map's room cell and boss";
         check_event_inputs(inputs, refusal)?;
-        let InputsIn {
+        let &InputsIn {
             dropped: None,
             new_area: None,
             mini_map:
@@ -1609,7 +1609,7 @@ mod convert {
             BossName::RidleyInNorfair => Boss::RidleyInNorfair,
             BossName::RidleyInCeres => Boss::RidleyInCeres,
         };
-        Ok(Step::BossEncountered(boss_state, point(*cell)))
+        Ok(Step::BossEncountered(boss_state, point(cell)))
     }
 
     fn out_of_play<'a>(
@@ -1637,7 +1637,7 @@ mod convert {
         }?;
         let dropped_state = match dropped {
             None => Ok(Dropped::Nothing),
-            Some(DroppedIn { what, when: None }) => Ok(drop_of(*what)),
+            &Some(DroppedIn { what, when: None }) => Ok(drop_of(what)),
             Some(DroppedIn { when: Some(_), .. }) => Err(refusal.to_owned()),
         }?;
         Ok(OutOfPlayInputs {

@@ -51,10 +51,11 @@ impl PoseOccurrences {
         limit: usize,
     ) -> Result<(), PoseContentFault> {
         if entries.get(self.first) != Some(entry) || self.count >= limit {
-            return Err(PoseContentFault::Conflicting(entry.pose));
+            Err(PoseContentFault::Conflicting(entry.pose))
+        } else {
+            self.count = self.count.strict_add(1);
+            Ok(())
         }
-        self.count = self.count.strict_add(1);
-        Ok(())
     }
 }
 
