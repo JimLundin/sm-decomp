@@ -268,7 +268,7 @@ impl DoorProgram {
                     hold.can_fit_phase(shows.presentation.phase) && within(StepIndex(index).next())
                 }
                 Step::Signal(_) => within(StepIndex(index).next()),
-                Step::Goto(to) => within(*to),
+                &Step::Goto(to) => within(to),
                 Step::Family(choice) => within(choice.then) && within(choice.otherwise),
                 Step::End | Step::Repeat { .. } | Step::Spawn(_) => false,
             });
@@ -360,16 +360,17 @@ impl DoorProgram {
         cursor: Cursor,
     ) -> Option<&Presentation> {
         if cursor.counter.is_some() {
-            return None;
-        }
-        match cursor.at {
-            At::Before(at) if at == self.entry(variant) => Some(&PLACED),
-            At::Before(_) => None,
-            At::On(_) => self
-                .rows
-                .showing(cursor)
-                .filter(|show| show.can_show(variant))
-                .map(|show| &show.presentation),
+            None
+        } else {
+            match cursor.at {
+                At::Before(at) if at == self.entry(variant) => Some(&PLACED),
+                At::Before(_) => None,
+                At::On(_) => self
+                    .rows
+                    .showing(cursor)
+                    .filter(|show| show.can_show(variant))
+                    .map(|show| &show.presentation),
+            }
         }
     }
 }
@@ -497,8 +498,8 @@ impl DoorTurn {
 }
 
 impl program::Owner<DoorFamily> for DoorTurn {
-    fn frames(&self, hold: &DoorHold) -> Frames {
-        match *hold {
+    fn frames(&self, &hold: &DoorHold) -> Frames {
+        match hold {
             DoorHold::Fixed(frames) => frames,
             DoorHold::Poll(frames) => self.timing.poll.unwrap_or(frames),
             DoorHold::Slide(frames) => self.timing.slide.unwrap_or(frames),

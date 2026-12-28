@@ -103,20 +103,21 @@ impl TryFrom<RidleyPictureRows> for RidleyPictures {
 impl RidleyPictures {
     #[must_use]
     pub fn new(roar: Program<PictureFamily>, takeoff: Program<PictureFamily>) -> Option<Self> {
-        if !is_roar_sequence(&roar) {
-            return None;
+        if is_roar_sequence(&roar) {
+            let lift_show = lift_show(&takeoff)?;
+            Some(Self {
+                roar_picture: RidleyPictureProgram {
+                    rows: roar,
+                    lift_show: None,
+                },
+                takeoff_picture: RidleyPictureProgram {
+                    rows: takeoff,
+                    lift_show: Some(lift_show),
+                },
+            })
+        } else {
+            None
         }
-        let lift_show = lift_show(&takeoff)?;
-        Some(Self {
-            roar_picture: RidleyPictureProgram {
-                rows: roar,
-                lift_show: None,
-            },
-            takeoff_picture: RidleyPictureProgram {
-                rows: takeoff,
-                lift_show: Some(lift_show),
-            },
-        })
     }
 
     #[must_use]

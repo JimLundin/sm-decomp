@@ -326,13 +326,14 @@ impl MountedVent {
         her: Option<&Her>,
         (content, rules): (&VentContent, &Rules),
     ) -> MountedVentParticipation {
-        if !self.vent.in_view(camera) {
-            return MountedVentParticipation::Skipped;
-        }
-        self.clock.advance(Participation::Ran);
-        self.offset = projected_vent_offset(self.vent.position, view);
-        MountedVentParticipation::Ran {
-            touch: self.vent.run_in_view(her, content, rules),
+        if self.vent.in_view(camera) {
+            self.clock.advance(Participation::Ran);
+            self.offset = projected_vent_offset(self.vent.position, view);
+            MountedVentParticipation::Ran {
+                touch: self.vent.run_in_view(her, content, rules),
+            }
+        } else {
+            MountedVentParticipation::Skipped
         }
     }
 }

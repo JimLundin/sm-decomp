@@ -601,11 +601,11 @@ fn check_parts_anchor(run: &RidleyRun, expected: Pair<Px>) {
 
 fn picture_events(before: CeresRidley, run: &RidleyRun) -> Vec<PictureEvent> {
     let mut events = Vec::new();
-    events.extend(run.sounds.iter().filter_map(|offer| {
+    events.extend(run.sounds.iter().filter_map(|&offer| {
         if offer.cue != CueId::RidleyRoar {
             return None;
         }
-        let result = super::effects::resolve(*offer, CueId::RidleyRoar);
+        let result = super::effects::resolve(offer, CueId::RidleyRoar);
         assert_eq!(
             (result.queue, result.allowance.cues()),
             (sound::SoundGroup::Ambient, 6)

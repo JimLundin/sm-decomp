@@ -704,8 +704,8 @@ fn after(
     let show = door
         .presentation(program)
         .expect("an admitted door presentation");
-    if let [offer] = sounds {
-        let result = support::effects::resolve(*offer, CueId::Door);
+    if let &[offer] = sounds {
+        let result = support::effects::resolve(offer, CueId::Door);
         assert_eq!(
             (result.queue, result.allowance.cues()),
             (SoundGroup::Contact, 6)
@@ -765,9 +765,9 @@ fn placed(vector: &Vector) -> After {
 
 fn run(vector: &Vector) -> After {
     let before = vector.before.as_ref().expect("a run starts from a before");
-    let her = vector.door_her().expect("a run reads where she was");
+    let &her = vector.door_her().expect("a run reads where she was");
     let inputs = Inputs {
-        her: position(*her),
+        her: position(her),
         stage: door_stage(vector),
         random: vector.random(),
         shake_frames_left: vector.shaking.unwrap_or(0),
@@ -780,7 +780,7 @@ fn run(vector: &Vector) -> After {
     after(answer.door, &answer.sounds, answer.shake, program)
 }
 
-fn check_door(vector: &Vector, expected: &After) -> Option<String> {
+fn check_door(vector: &Vector, &expected: &After) -> Option<String> {
     assert!(
         !vector.has_pad_expectations()
             && !vector.has_light_expectations()
@@ -790,11 +790,11 @@ fn check_door(vector: &Vector, expected: &After) -> Option<String> {
     let (actual, wanted) = if matches!(vector.placing, PlacementVisit::Place) {
         let expected_after = After {
             over: Some(expected.over.unwrap_or(DoorOwner::Doors)),
-            ..*expected
+            ..expected
         };
         (placed(vector), expected_after)
     } else {
-        (run(vector), *expected)
+        (run(vector), expected)
     };
     if actual == wanted {
         None
@@ -1678,15 +1678,16 @@ fn ridley_run(vector: &Vector) -> RidleyAfter {
         ..part_3
     }
     .with_run_observations(&run, &content);
-    if !vector.has_tail_expectation() {
+    if vector.has_tail_expectation() {
+        RidleyAfter {
+            curl: Some(run.ridley.curl.get()),
+            tail: run.ridley.drawing(&content).tail.map(point_row),
+            hit: run.hit.map(hit_row),
+            ..part_4a
+        }
+    } else {
         assert_eq!(vector.hitter_her(), None, "the tail's her is part 4b's");
-        return part_4a;
-    }
-    RidleyAfter {
-        curl: Some(run.ridley.curl.get()),
-        tail: run.ridley.drawing(&content).tail.map(point_row),
-        hit: run.hit.map(hit_row),
-        ..part_4a
+        part_4a
     }
 }
 
@@ -1977,30 +1978,31 @@ fn steam_step(vector: &Vector, content: &VentContent) -> SteamStep {
             point(row.position),
             random.expect("a placed vent's wait, 1 + (r mod 32), needs the r it is drawn from"),
         );
-        return SteamStep {
+        SteamStep {
             vents: Vec::from([placed]),
             hit: None,
-        };
+        }
+    } else {
+        assert!(
+            vector.vent.is_none() && vector.random.is_none(),
+            "a run's vents carry their own counts, so none is drawn from a random number"
+        );
+        let mut vents: Vec<Vent> = vector
+            .vents
+            .as_ref()
+            .expect("a run names the room's vents")
+            .iter()
+            .map(|row| vent(row, &content.programs))
+            .collect();
+        let camera = point(vector.camera.expect("a run names the camera"));
+        let hit = run_vents(
+            &mut vents,
+            camera,
+            vector.hitter_her().as_ref(),
+            (content, &rules(&vector.rules)),
+        );
+        SteamStep { vents, hit }
     }
-    assert!(
-        vector.vent.is_none() && vector.random.is_none(),
-        "a run's vents carry their own counts, so none is drawn from a random number"
-    );
-    let mut vents: Vec<Vent> = vector
-        .vents
-        .as_ref()
-        .expect("a run names the room's vents")
-        .iter()
-        .map(|row| vent(row, &content.programs))
-        .collect();
-    let camera = point(vector.camera.expect("a run names the camera"));
-    let hit = run_vents(
-        &mut vents,
-        camera,
-        vector.hitter_her().as_ref(),
-        (content, &rules(&vector.rules)),
-    );
-    SteamStep { vents, hit }
 }
 
 fn check_steam(vector: &Vector, expected: &[VentAfter]) -> Option<String> {
@@ -4156,7 +4158,7 @@ impl StationVector {
         let doors: Vec<SeenDoor> = actors
             .occupied()
             .filter_map(|(slot, actor)| match actor {
-                StationActor::Room(RoomActor::Door(door)) => Some(SeenDoor { slot, door: *door }),
+                &StationActor::Room(RoomActor::Door(door)) => Some(SeenDoor { slot, door }),
                 StationActor::Room(RoomActor::Vent(_) | RoomActor::MountedVent(_))
                 | StationActor::Head(_) => None,
             })

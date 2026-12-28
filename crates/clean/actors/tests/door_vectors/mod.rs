@@ -655,9 +655,9 @@ impl DoorProgramVector {
         let program = fixture.admit().unwrap();
         if let Some(rejections) = &self.invalid {
             self.check_rejections(door, rejections, &program);
-            return;
+        } else {
+            self.check_presentations(door, &program, variant);
         }
-        self.check_presentations(door, &program, variant);
     }
 
     fn check_presentations(&self, door: &DoorRow, program: &DoorProgram, variant: DoorVariant) {
@@ -752,19 +752,20 @@ impl Opportunity {
         content: TurnContent<'_>,
     ) -> Run {
         if self.advance == Some(Participation::Skipped) {
-            return Run {
+            Run {
                 door: actors.doors().next().copied().unwrap(),
                 sounds: Vec::new(),
                 shake: None,
-            };
+            }
+        } else {
+            let start = self.start(default_her);
+            let (next, frame) = actors
+                .take_turns_with(&start, (content.rules, content.program), |_, _, _| None)
+                .unwrap();
+            let [turn]: [Run; 1] = frame.door_runs().try_into().unwrap();
+            *actors = next;
+            turn
         }
-        let start = self.start(default_her);
-        let (next, frame) = actors
-            .take_turns_with(&start, (content.rules, content.program), |_, _, _| None)
-            .unwrap();
-        let [turn]: [Run; 1] = frame.door_runs().try_into().unwrap();
-        *actors = next;
-        turn
     }
 
     fn start(&self, default_her: [Px; 2]) -> FrameStart {
@@ -887,18 +888,19 @@ impl InvalidRestore {
             panic!("no show for {self:?}");
         };
         if matches!(self.row, RowName::Show) {
-            return held.at;
+            held.at
+        } else {
+            let next = held.at.next();
+            let continuation = program
+                .rows()
+                .step(next)
+                .expect("expected the continuation");
+            assert!(matches!(
+                (self.row, continuation),
+                (RowName::Choice, Step::Family(_)) | (RowName::Jump, Step::Goto(_))
+            ));
+            next
         }
-        let next = held.at.next();
-        let continuation = program
-            .rows()
-            .step(next)
-            .expect("expected the continuation");
-        assert!(matches!(
-            (self.row, continuation),
-            (RowName::Choice, Step::Family(_)) | (RowName::Jump, Step::Goto(_))
-        ));
-        next
     }
 }
 

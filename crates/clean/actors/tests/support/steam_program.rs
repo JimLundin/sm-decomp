@@ -592,7 +592,7 @@ impl Room {
             pictures
                 .vents
                 .into_iter()
-                .find(|(at, _)| *at == self.at)
+                .find(|&(at, _)| at == self.at)
                 .map(|(_, request)| request)
         } else if offered.participation == Participation::Ran {
             let [x, y] = crate::point_row(offered.vent.position)
@@ -700,11 +700,12 @@ impl InvalidRestore {
             let saved = toml::to_string(&cursor).unwrap();
             assert_eq!(toml::from_str::<Cursor>(&saved).unwrap(), cursor);
             assert!(saved.contains("On ="));
-            return toml::from_str::<Cursor>(&saved.replace("On =", "Settled =")).is_ok();
-        }
-        match self.phase {
-            PhaseName::Placed | PhaseName::Waiting => self.accepts_wait_cursor(cursor),
-            PhaseName::Puffing | PhaseName::Resting => self.accepts_picture(programs, cursor),
+            toml::from_str::<Cursor>(&saved.replace("On =", "Settled =")).is_ok()
+        } else {
+            match self.phase {
+                PhaseName::Placed | PhaseName::Waiting => self.accepts_wait_cursor(cursor),
+                PhaseName::Puffing | PhaseName::Resting => self.accepts_picture(programs, cursor),
+            }
         }
     }
 
@@ -847,22 +848,23 @@ impl SteamProgramVector {
     }
     fn rotation(before: &SavedVent, steps: &[TurnRow]) -> Option<ShaftRotation> {
         if before.mounted == VentPlacement::Floor {
-            return None;
+            None
+        } else {
+            let identity = ShaftView {
+                pivot: point(before.anchor),
+                matrix: [256, 0, 0, 256],
+            };
+            let view = steps
+                .iter()
+                .find_map(|step| step.view.as_ref().map(ViewRow::view))
+                .unwrap_or(identity);
+            Some(ShaftRotation {
+                mode: ShaftRotationMode::Turning,
+                direction: TiltDirection::Forward,
+                next: 0,
+                hold: 0,
+                view,
+            })
         }
-        let identity = ShaftView {
-            pivot: point(before.anchor),
-            matrix: [256, 0, 0, 256],
-        };
-        let view = steps
-            .iter()
-            .find_map(|step| step.view.as_ref().map(ViewRow::view))
-            .unwrap_or(identity);
-        Some(ShaftRotation {
-            mode: ShaftRotationMode::Turning,
-            direction: TiltDirection::Forward,
-            next: 0,
-            hold: 0,
-            view,
-        })
     }
 }

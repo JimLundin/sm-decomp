@@ -516,18 +516,16 @@ fn admit(roster: &[StationActor]) -> Result<(), RosterRefused> {
         .iter()
         .any(|actor| matches!(actor, StationActor::Head(_)))
     {
-        return Err(if head.is_some() {
+        Err(if head.is_some() {
             RosterRefused::SecondHead
         } else {
             RosterRefused::LateHead
-        });
-    }
-    if let Some(HeadActor::Warning { last, .. }) = head
+        })
+    } else if let Some(HeadActor::Warning { last, .. }) = head
         && !last.phase.warning_ready()
     {
-        return Err(RosterRefused::WarningBeforeReturn);
-    }
-    if !matches!(head, Some(HeadActor::Overlay(_)))
+        Err(RosterRefused::WarningBeforeReturn)
+    } else if !matches!(head, Some(HeadActor::Overlay(_)))
         && roster
             .iter()
             .any(|actor| matches!(actor, StationActor::Room(RoomActor::MountedVent(_))))
@@ -646,11 +644,12 @@ impl StationActors {
     #[must_use]
     pub fn accepts_shaft(&self, stage: Stage, rotation: Option<&ShaftRotation>) -> bool {
         if self.mounted_vents().next().is_some() && (stage != Stage::Escape || rotation.is_none()) {
-            return false;
-        }
-        match rotation {
-            Some(_) => self.overlay().is_some(),
-            None => stage != Stage::Escape || !self.has_lights(),
+            false
+        } else {
+            match rotation {
+                Some(_) => self.overlay().is_some(),
+                None => stage != Stage::Escape || !self.has_lights(),
+            }
         }
     }
 
@@ -709,10 +708,8 @@ impl StationActors {
     }
 
     fn advance_to_warning(&mut self) {
-        let Some(head) = self.head_mut() else {
-            return;
-        };
-        if let HeadActor::Ridley(last) = *head
+        if let Some(head) = self.head_mut()
+            && let &mut HeadActor::Ridley(last) = head
             && last.phase.warning_ready()
         {
             *head = HeadActor::Warning {
