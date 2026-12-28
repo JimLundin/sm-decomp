@@ -197,11 +197,12 @@ fn the_fixture_tells_the_carried_player_from_the_completed_one() {
 
 #[test]
 fn each_constructed_late_reach_selects_the_completed_player_and_earlier_choice_once() {
-    for row in vectors() {
-        if row.source == Source::Recorded {
-            continue;
-        }
+    for row in vectors()
+        .into_iter()
+        .filter(|row| row.source != Source::Recorded)
+    {
         let id = &row.id;
+
         let answer = row.late_reach.unwrap_or(OwnerAnswer::Standing);
         let done = exchange(
             carried_player(row.carried_position.unwrap_or(CARRIED_AT)),
