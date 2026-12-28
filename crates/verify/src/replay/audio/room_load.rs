@@ -61,8 +61,10 @@ impl Origin {
             || !valid_hash(&packet.expiry_sha256)
             || packet.control_sha256 == packet.expiry_sha256
         {
-            return Err(data_failure(None, "opening Ceres audio origin lineage"));
-        }
+            Err(data_failure(None, "opening Ceres audio origin lineage"))
+        } else {
+            Ok(())
+        }?;
         if selected_tape == current_tape {
             Ok(packet)
         } else {
@@ -101,12 +103,14 @@ pub(crate) fn admit(
         bank.content.tracks == tape.content.tracks && bank.content.effects == tape.content.effects;
     let music_matches = bank.music_reply == tape.seed.resident_music_reply
         && bank.echo_delay == tape.seed.song.mix.echo_delay;
-    if !(graph_matches && music_matches && aliases_match && routing_matches) {
-        return Err(data_failure(
+    if graph_matches && music_matches && aliases_match && routing_matches {
+        Ok(())
+    } else {
+        Err(data_failure(
             None,
             "ROM-selected audio and native graph disagree",
-        ));
-    }
+        ))
+    }?;
     let [action, ambient, contact] = origin.requests;
     let request_lines = enum_map::EnumMap::from_fn(|group| match group {
         SoundGroup::Action => action,

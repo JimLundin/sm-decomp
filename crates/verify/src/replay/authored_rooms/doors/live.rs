@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use super::{Approach, DoorCase, Motion, Redirect, Transition, cell, position, replace};
 use crate::replay::authored_rooms::{load, loader};
 use game::production::RoomSnapshot;
@@ -141,7 +143,7 @@ impl Scenario {
                 .reached_touches()
                 .filter(|touch| touch.way == types::Way::Move(Heading::Right))
                 .map(|touch| [touch.cell.x, touch.cell.y])
-                .filter(|point| is_watched_point(case, *point)),
+                .filter(|&point| is_watched_point(case, point)),
         );
         assert_eq!(
             reached, expected.reached,
@@ -318,11 +320,11 @@ pub(crate) fn run(case: &DoorCase) {
     let (mut source, clock, content, rules, seed_input, hud) =
         crate::replay::played::authored_play();
     source.station.actors.leave();
-    assert!(source.station.actors.vents().next().is_none());
+    assert_eq!(source.station.actors.vents().next(), None);
     assert_eq!(source.station.actors.warning(), None);
     assert!(!source.arrival.preparing());
-    assert!(source.station.escape_shaft.is_none());
-    assert!(source.station.actors.last_ridley().is_none());
+    assert_eq!(source.station.escape_shaft, None);
+    assert_eq!(source.station.actors.last_ridley(), None);
     source.passage.doors = Doors::Play;
     let input = Inputs {
         held: button::RIGHT,

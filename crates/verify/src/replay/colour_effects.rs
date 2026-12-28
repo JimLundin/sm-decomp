@@ -167,9 +167,11 @@ fn validate(place: &Place) -> Result<(), Outcome> {
 
 pub(crate) fn seed_palette(seed: &FrameRecord, source: &str) -> Result<Palette, Outcome> {
     let bad = || data_failure(Some(seed.index), source);
-    if seed.cgram.len() != render::PALETTE_SLOTS {
-        return Err(bad());
-    }
+    if seed.cgram.len() == render::PALETTE_SLOTS {
+        Ok(())
+    } else {
+        Err(bad())
+    }?;
     let mut palette = Palette(std::array::repeat(Colour::BLACK));
     for (slot, &word) in palette.0.iter_mut().zip(&seed.cgram) {
         *slot = Colour::new(word).ok_or_else(bad)?;

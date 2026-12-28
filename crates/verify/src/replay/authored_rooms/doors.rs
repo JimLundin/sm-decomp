@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 mod live;
 
 use super::movement::{self, MovementTurn, Pad};

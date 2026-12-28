@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use data::assets::samus::PoseContent;
 use game::production::{MovementContent, MovementFrame, MovementInputs, world::MovementWorld};
 use player::movement::Samus;

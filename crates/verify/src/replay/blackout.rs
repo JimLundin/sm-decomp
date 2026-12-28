@@ -63,9 +63,11 @@ fn has_standing_rule(case: &Case) -> bool {
 
 fn origin(case: &Case, record: &oracle_record::FrameRecord) -> Result<Origin, Outcome> {
     let bad = || data_failure(Some(record.index), "blackout elevator origin");
-    if elevator_room(record)? != Room::Elevator {
-        return Err(bad());
-    }
+    if elevator_room(record)? == Room::Elevator {
+        Ok(())
+    } else {
+        Err(bad())
+    }?;
     if has_standing_rule(case) {
         return match super::played::explosion::shaft_starts(record)? {
             Some(Entry::Ordinary) => Ok(Origin::Standing),

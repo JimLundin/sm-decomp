@@ -119,17 +119,16 @@ impl Native {
         })
     }
     fn egg(&mut self, r: &FrameRecord) -> Option<EggStage> {
-        if word(r, 0x1b39) == 0 {
-            return Some(EggStage::Absent);
-        }
-        match word(r, 0x1b59) {
-            0xa8e8 => Some(EggStage::Waiting),
-            0x93d9 => {
+        match (word(r, 0x1b39), word(r, 0x1b59)) {
+            (0, _) => Some(EggStage::Absent),
+            (_, 0xa8e8) => Some(EggStage::Waiting),
+            (_, 0x93d9) => {
                 let completed = word(r, 0x05b6);
-                let start = *self.hatch_start.get_or_insert(completed);
+                let start = self.hatch_start.unwrap_or(completed);
+                self.hatch_start = Some(start);
                 Some(EggStage::Hatching(completed.wrapping_sub(start)))
             }
-            0xa903 => Some(EggStage::Spent),
+            (_, 0xa903) => Some(EggStage::Spent),
             _ => None,
         }
     }
@@ -258,8 +257,7 @@ struct Queue {
 }
 
 fn sounds(prev: &FrameRecord, r: &FrameRecord) -> Option<Vec<OpeningCue>> {
-    let mut events = Vec::new();
-    for queue in [
+    let queues = [
         Queue {
             end: 0x647,
             slots: 0x666,
@@ -272,38 +270,44 @@ fn sounds(prev: &FrameRecord, r: &FrameRecord) -> Option<Vec<OpeningCue>> {
             library: sound::SoundGroup::Contact,
             code: 35,
         },
-    ] {
-        collect_queue_sounds(prev, r, queue, &mut events)?;
-    }
-    Some(events)
+    ];
+    let events = queues
+        .into_iter()
+        .map(|queue| queue_sounds(prev, r, queue))
+        .collect::<Option<Vec<Vec<OpeningCue>>>>()?;
+    Some(events.into_iter().flatten().collect())
 }
 
-fn collect_queue_sounds(
+fn queue_sounds(
     previous: &FrameRecord,
     current: &FrameRecord,
     queue: Queue,
-    events: &mut Vec<OpeningCue>,
-) -> Option<()> {
+) -> Option<Vec<OpeningCue>> {
     let head = previous.wram.get(queue.end).copied()?;
     let stop = current.wram.get(queue.end).copied()?;
     if head >= 16 || stop >= 16 {
-        return None;
+        None
+    } else {
+        let bytes = super::super::ring_span(
+            usize::from(head),
+            usize::from(stop),
+            const { core::num::NonZeroUsize::new(16).unwrap() },
+            1,
+        )
+        .map(|slot| current.wram.get(queue.slots.checked_add(slot)?).copied())
+        .collect::<Option<Vec<u8>>>()?;
+        Some(
+            bytes
+                .into_iter()
+                .filter(|&byte| byte == queue.code)
+                .map(|_| OpeningCue {
+                    group: queue.library,
+                    byte: queue.code,
+                    allowance: sound::CueAllowance::Six,
+                })
+                .collect(),
+        )
     }
-    for slot in super::super::ring_span(
-        usize::from(head),
-        usize::from(stop),
-        const { core::num::NonZeroUsize::new(16).unwrap() },
-        1,
-    ) {
-        if current.wram.get(queue.slots.checked_add(slot)?).copied()? == queue.code {
-            events.push(OpeningCue {
-                group: queue.library,
-                byte: queue.code,
-                allowance: sound::CueAllowance::Six,
-            });
-        }
-    }
-    Some(())
 }
 
 pub(super) struct Snapshot {

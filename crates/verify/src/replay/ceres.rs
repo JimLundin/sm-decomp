@@ -77,9 +77,11 @@ pub(super) fn shaft_overlay_slot(wram: &[u8]) -> Result<Option<Slot>, Outcome> {
 }
 
 fn identity(wram: &[u8], slot: Slot) -> Result<DoorVariant, Outcome> {
-    if word(wram, slot, source::ENEMY_SPECIES)? != SPECIES {
-        return Err(unsupported("Ceres door actor identity"));
-    }
+    if word(wram, slot, source::ENEMY_SPECIES)? == SPECIES {
+        Ok(())
+    } else {
+        Err(unsupported("Ceres door actor identity"))
+    }?;
     match word(wram, slot, source::ENEMY_PARAMETER_1)? {
         0 => Ok(DoorVariant::DoorRight),
         1 => Ok(DoorVariant::DoorLeft),

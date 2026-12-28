@@ -90,7 +90,7 @@ impl Integer {
                 self.1
                     .iter()
                     .rev()
-                    .fold(0, |value, limb| (value << 32) | u128::from(*limb)),
+                    .fold(0, |value, &limb| (value << 32) | u128::from(limb)),
             )
         }
     }
@@ -223,8 +223,11 @@ pub(crate) struct ObservedGraph {
 fn effect_clips<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
 ) -> Result<BTreeMap<CueId, EffectClip>, D::Error> {
-    BTreeMap::<fixture_cue::Cue, EffectClip>::deserialize(deserializer)
-        .map(|clips| clips.into_iter().map(|(cue, clip)| (cue.0, clip)).collect())
+    let clips = BTreeMap::<fixture_cue::Cue, EffectClip>::deserialize(deserializer)?;
+    Ok(clips
+        .into_iter()
+        .map(|(fixture_cue::Cue(cue), clip)| (cue, clip))
+        .collect())
 }
 
 #[derive(Deserialize)]
@@ -322,9 +325,11 @@ fn aliases_match(aliases: &CueAliases, observed: &[Alias]) -> bool {
 
 fn read(path: &Path, hash: &str) -> Result<Fixture, ProviderFault> {
     let bytes = std::fs::read(path).map_err(|_| ProviderFault::Missing)?;
-    if crate::lock::Sha256::try_from(hash).ok() != Some(crate::lock::Sha256::of(&bytes)) {
-        return Err(ProviderFault::Pin);
-    }
+    if crate::lock::Sha256::try_from(hash).ok() == Some(crate::lock::Sha256::of(&bytes)) {
+        Ok(())
+    } else {
+        Err(ProviderFault::Pin)
+    }?;
     let text = std::str::from_utf8(&bytes)
         .map_err(|_| ProviderFault::Admission("native fixture encoding"))?;
     let fixture: Fixture =
@@ -396,14 +401,18 @@ fn validate_extent(
         NativeAudioArm::Control => ReplayExtent::Complete,
         NativeAudioArm::Expiry => ReplayExtent::ExpiryPrefix,
     };
-    if extent != declared_extent {
-        return Err(ProviderFault::Admission("native audio capture extent"));
-    }
+    if extent == declared_extent {
+        Ok(())
+    } else {
+        Err(ProviderFault::Admission("native audio capture extent"))
+    }?;
     if arm == NativeAudioArm::Expiry && end > packet.expiry_prefix_end {
-        return Err(ProviderFault::Admission(
+        Err(ProviderFault::Admission(
             "expiry ends before the external repeat-count intervention",
-        ));
-    }
+        ))
+    } else {
+        Ok(())
+    }?;
     if matches!(usize::try_from(end), Ok(limit) if limit < packet.cuts) {
         Ok(())
     } else {
@@ -577,7 +586,7 @@ fn earlier_turns(
     completed
         .iter()
         .filter(in_frame)
-        .filter(|at| **at < current)
+        .filter(|&&at| at < current)
         .count()
 }
 

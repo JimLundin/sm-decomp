@@ -74,8 +74,10 @@ pub(crate) fn compare(
     actual: &[Observation],
 ) -> Result<(), CompareFault> {
     if expected.is_empty() {
-        return Err(CompareFault::EmptyExpected);
-    }
+        Err(CompareFault::EmptyExpected)
+    } else {
+        Ok(())
+    }?;
     let mut seen = BTreeSet::new();
     let mut indexed = BTreeMap::new();
     for observed in actual {

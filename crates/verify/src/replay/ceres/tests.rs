@@ -25,12 +25,17 @@ fn expected_flags_and_figure_are_observed_independently_of_phase()
         facing: types::Side::Right,
         look: super::FigureLook::Closed,
     };
-    assert!(observed.contains(&Observation::encoded("ceres.figure", &Some(closed))?));
-    assert!(observed.contains(&Observation::encoded("ceres.shown", &Visibility::Shown)?));
-    assert!(observed.contains(&Observation::encoded("ceres.solid", &Solidity::Solid)?));
-    assert!(observed.contains(&Observation::encoded(
-        "ceres.drawn-with-ridley",
-        &RidleyDraw::WithRidley,
-    )?));
+    for wanted in [
+        Observation::encoded("ceres.figure", &Some(closed))?,
+        Observation::encoded("ceres.shown", &Visibility::Shown)?,
+        Observation::encoded("ceres.solid", &Solidity::Solid)?,
+        Observation::encoded("ceres.drawn-with-ridley", &RidleyDraw::WithRidley)?,
+    ] {
+        assert_ne!(
+            observed.iter().position(|row| row == &wanted),
+            None,
+            "{wanted:?} must be observed"
+        );
+    }
     Ok(())
 }

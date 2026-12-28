@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use super::{
     Outcome, Production, Rom, blackout, data_failure, hud, record, seed, standing, word, work,
 };

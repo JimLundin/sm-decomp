@@ -47,7 +47,7 @@ pub(crate) fn read(
     let bad = || data_failure(Some(r.index), "blackout start owners");
     let ram = &r.wram;
     let light = |n| {
-        let Some(level) = Level::new(n).filter(|level| *level != Level::BLACK) else {
+        let Some(level) = Level::new(n).filter(|&level| level != Level::BLACK) else {
             return ScreenLight::BLACK;
         };
         ScreenLight::Lit(level)
@@ -206,7 +206,7 @@ fn uploads(record: &FrameRecord) -> Result<Vec<VramTransfer>, Outcome> {
     };
     queue
         .iter()
-        .map(|entry| transfer(ram, *entry).ok_or_else(bad))
+        .map(|&entry| transfer(ram, entry).ok_or_else(bad))
         .collect()
 }
 

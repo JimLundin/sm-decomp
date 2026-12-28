@@ -124,21 +124,27 @@ pub(crate) fn validate_step(prior: &[u8], current: &[u8]) -> Result<(), Outcome>
             || word(record, 0x07e9)? != 0
             || matches!(word(record, 0x0a1e)?.to_le_bytes()[1], 0x16 | 0x1a | 0x1b)
         {
-            return Err(unsupported("camera complete ordinary follow producer"));
-        }
+            Err(unsupported("camera complete ordinary follow producer"))
+        } else {
+            Ok(())
+        }?;
     }
-    if word(current, 0x05b6)?.wrapping_sub(word(prior, 0x05b6)?) != 1 {
-        return Err(unsupported("camera exactly one gameplay tick"));
-    }
+    if word(current, 0x05b6)?.wrapping_sub(word(prior, 0x05b6)?) == 1 {
+        Ok(())
+    } else {
+        Err(unsupported("camera exactly one gameplay tick"))
+    }?;
     for at in [
         0x079b, 0x0af6, 0x0af8, 0x0afa, 0x0afc, 0x0a1c, 0x0a1e, 0x0a52, 0x0b4a, 0x0b36, 0x0941,
         0x0a78, 0x07a9, 0x07ab, 0x07ad, 0x07af,
     ] {
-        if word(prior, at)? != word(current, at)? {
-            return Err(unsupported(
+        if word(prior, at)? == word(current, at)? {
+            Ok(())
+        } else {
+            Err(unsupported(
                 "camera unchanged borrowed movement and room producers",
-            ));
-        }
+            ))
+        }?;
     }
     if screens(prior)? == screens(current)? {
         Ok(())

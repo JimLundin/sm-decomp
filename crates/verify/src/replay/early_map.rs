@@ -102,11 +102,13 @@ impl Expectations {
             || second.carried.is_some()
             || carried.complete_movement_appearance_camera_expected_source_cut != carry_cut
         {
-            return Err(data_failure(
+            Err(data_failure(
                 None,
                 "early Map expected opportunity alignment",
-            ));
-        }
+            ))
+        } else {
+            Ok(())
+        }?;
         let record = record(cache, carry_cut)?;
         let movement = movement::seed(&record.wram)?;
         let position = movement.position;
@@ -147,9 +149,11 @@ impl Expectations {
             y: types::fixed(Wrapping(y), sub_y),
         };
         let explore_hex = each.explored.as_bytes();
-        if explore_hex.len() != 512 {
-            return Err(data_failure(Some(cut), "early Map explored extent"));
-        }
+        if explore_hex.len() == 512 {
+            Ok(())
+        } else {
+            Err(data_failure(Some(cut), "early Map explored extent"))
+        }?;
         let (chunks, _) = explore_hex.as_chunks::<2>();
         let explored = chunks
             .iter()

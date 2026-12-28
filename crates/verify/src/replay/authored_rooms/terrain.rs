@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use core::num::Wrapping;
 use data::level::{
     self, BlockKind,

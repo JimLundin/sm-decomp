@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use super::{ReplayContract, aliases_match, load};
 use crate::lock::Sha256;
 use crate::replay::index::{Index, Start};

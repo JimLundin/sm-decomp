@@ -112,9 +112,10 @@ fn check_selected_movie_preserves_the_reviewed_boundary() {
         id.to_owned(),
     ];
     let output: Receipt = toml::from_str(&run(&args).unwrap()).unwrap();
-    let [case] = output.cases.as_slice() else {
-        panic!("expected one selected receipt");
-    };
+    let [case] = output
+        .cases
+        .as_array::<1>()
+        .expect("expected one selected receipt");
     let baseline = Baseline::read(&baseline_path).unwrap();
     let floor = baseline
         .cases

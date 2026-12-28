@@ -22,9 +22,7 @@ fn the_fixture_reads_as_written() {
     assert_eq!(lock.header.oracle.fixes, ["fix-a"]);
     assert_eq!(lock.header.bundles, []);
 
-    let [alpha, beta] = lock.rows.as_slice() else {
-        panic!("two rows");
-    };
+    let [alpha, beta] = lock.rows.as_array::<2>().expect("two rows");
     assert_eq!(alpha.id, RowId("row-alpha".to_owned()));
     assert_eq!(
         alpha.start,
@@ -173,6 +171,6 @@ fn the_committed_lsnes_lock_reads() {
     assert_eq!(lock.header.oracle.emulator, "lsnes-bsnes");
     assert_eq!(lock.header.bundles.len(), 1);
     assert_eq!(lock.rows.len(), 651);
-    assert!(lock.row(&RowId("area-brinstar".to_owned())).is_some());
-    assert!(lock.row(&RowId("item-morph-ball".to_owned())).is_some());
+    assert_ne!(lock.row(&RowId("area-brinstar".to_owned())), None);
+    assert_ne!(lock.row(&RowId("item-morph-ball".to_owned())), None);
 }

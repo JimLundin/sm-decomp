@@ -42,9 +42,11 @@ impl Content {
 
     fn standing_figure(&self, wram: &[u8]) -> Result<&Imported, Outcome> {
         let id = word(wram, 0x0a1c)?;
-        if !matches!(id, 1 | 2 | 0x27 | 0x28) {
-            return Err(unsupported("appearance standing figure interval"));
-        }
+        if matches!(id, 1 | 2 | 0x27 | 0x28) {
+            Ok(())
+        } else {
+            Err(unsupported("appearance standing figure interval"))
+        }?;
         let imported = self
             .clips
             .of(PoseId(id))
@@ -92,16 +94,22 @@ pub(crate) fn validate_step(prior: &[u8], current: &[u8]) -> Result<(), Outcome>
             || word(record, 0x0b3c)? != 0
             || word(record, 0x0a9c)? != 0
         {
-            return Err(unsupported("appearance ordinary dry standing schedule"));
-        }
+            Err(unsupported("appearance ordinary dry standing schedule"))
+        } else {
+            Ok(())
+        }?;
     }
-    if word(current, 0x05b6)?.wrapping_sub(word(prior, 0x05b6)?) != 1 {
-        return Err(unsupported("appearance exactly one gameplay tick"));
-    }
+    if word(current, 0x05b6)?.wrapping_sub(word(prior, 0x05b6)?) == 1 {
+        Ok(())
+    } else {
+        Err(unsupported("appearance exactly one gameplay tick"))
+    }?;
     for at in [0x0a1c, 0x0a44, 0x0a58, 0x0a60, 0x09a2, 0x0a9c] {
-        if word(prior, at)? != word(current, at)? {
-            return Err(unsupported("appearance unchanged borrowed producers"));
-        }
+        if word(prior, at)? == word(current, at)? {
+            Ok(())
+        } else {
+            Err(unsupported("appearance unchanged borrowed producers"))
+        }?;
     }
     Ok(())
 }
@@ -157,7 +165,7 @@ fn kept_action(wram: &[u8], content: &Content, current: Action) -> Result<Action
         }
     }
     match actions.as_slice() {
-        [action] => Ok(*action),
+        &[action] => Ok(action),
         _ => Err(unsupported(
             "appearance kept movement type of no single action",
         )),
@@ -392,9 +400,11 @@ pub(super) struct PoseInputs {
 }
 
 pub(super) fn suit_and_grapple(wram: &[u8]) -> Result<PoseInputs, Outcome> {
-    if word(wram, 0x0a74)? != 0 {
-        return Err(data_failure(None, "observed suit selection"));
-    }
+    if word(wram, 0x0a74)? == 0 {
+        Ok(())
+    } else {
+        Err(data_failure(None, "observed suit selection"))
+    }?;
     if word(wram, 0x0d32)? == 0xc4f0 {
         Ok(PoseInputs {
             suit: Suit::Power,

@@ -79,8 +79,10 @@ impl Baseline {
         snapshot: &'a IndexSnapshot,
     ) -> Result<ValidatedBaseline<'a>, BaselineFault> {
         if self.format != 1 || self.index_sha256 != snapshot.sha256() {
-            return Err(BaselineFault::IndexPin);
-        }
+            Err(BaselineFault::IndexPin)
+        } else {
+            Ok(())
+        }?;
         let index = snapshot.index();
         let cases: BTreeMap<_, _> = index.cases.iter().map(|case| (&case.id, case)).collect();
         let mut floors = BTreeMap::new();
@@ -134,9 +136,11 @@ fn insert_floor<'a>(
         .get(&floor.id)
         .copied()
         .ok_or_else(|| BaselineFault::MissingCase(floor.id.clone()))?;
-    if !is_valid_floor(floor) {
-        return Err(BaselineFault::InvalidClaim(floor.id.clone()));
-    }
+    if is_valid_floor(floor) {
+        Ok(())
+    } else {
+        Err(BaselineFault::InvalidClaim(floor.id.clone()))
+    }?;
     let _ = entry.insert((case, floor));
     Ok(())
 }
@@ -164,8 +168,10 @@ impl ValidatedBaseline<'_> {
         results: &[CaseResult],
     ) -> Result<Summary, BaselineFault> {
         if selected.is_empty() {
-            return Err(BaselineFault::Empty);
-        }
+            Err(BaselineFault::Empty)
+        } else {
+            Ok(())
+        }?;
         let expected_ids = unique_ids(selected)?;
         let mut ids = BTreeSet::new();
         let mut summary = Summary::default();
@@ -175,8 +181,8 @@ impl ValidatedBaseline<'_> {
             let reading = check_floor(&self.floors, &expected_ids, result)?;
             changed.extend(summary.record(reading));
         }
-        if let Some(id) = expected_ids.difference(&ids).next() {
-            return Err(BaselineFault::MissingCase((*id).clone()));
+        if let Some(&id) = expected_ids.difference(&ids).next() {
+            return Err(BaselineFault::MissingCase(id.clone()));
         }
         if changed.is_empty() {
             Ok(summary)
@@ -230,21 +236,29 @@ fn check_floor(
     expected_ids: &BTreeSet<&CaseId>,
     result: &CaseResult,
 ) -> Result<FloorReading, BaselineFault> {
-    if !expected_ids.contains(&result.id) {
-        return Err(BaselineFault::MissingCase(result.id.clone()));
-    }
+    if expected_ids.contains(&result.id) {
+        Ok(())
+    } else {
+        Err(BaselineFault::MissingCase(result.id.clone()))
+    }?;
     let (case, floor) = floors
         .get(&result.id)
         .ok_or_else(|| BaselineFault::MissingCase(result.id.clone()))?;
-    if !has_matching_metadata(case, result) {
-        return Err(BaselineFault::Metadata(result.id.clone()));
-    }
-    if result.outcome != floor.expected {
-        return Err(BaselineFault::Result(result.id.clone()));
-    }
-    if result.counts != floor.counts {
-        return Err(BaselineFault::Counts(result.id.clone()));
-    }
+    if has_matching_metadata(case, result) {
+        Ok(())
+    } else {
+        Err(BaselineFault::Metadata(result.id.clone()))
+    }?;
+    if result.outcome == floor.expected {
+        Ok(())
+    } else {
+        Err(BaselineFault::Result(result.id.clone()))
+    }?;
+    if result.counts == floor.counts {
+        Ok(())
+    } else {
+        Err(BaselineFault::Counts(result.id.clone()))
+    }?;
     Ok(if result.observation_sha256 == floor.observation_sha256 {
         match floor.claim {
             Claim::Behaviour => FloorReading::Passed,

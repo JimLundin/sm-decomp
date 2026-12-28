@@ -25,7 +25,8 @@ fn checking_the_admitted_origin_rejects_the_other_valid_standing_contract() {
         cut: Some(0),
         source: "borrowed operations for the admitted escape origin".into(),
     };
-    assert!(
-        matches!(Origin::SuspendedStanding.check(&suspended, 0), Err(error) if error == expected)
+    assert_eq!(
+        Origin::SuspendedStanding.check(&suspended, 0).err(),
+        Some(expected)
     );
 }

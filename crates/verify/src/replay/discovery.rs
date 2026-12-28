@@ -85,11 +85,13 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
         || word(seed, 0x1b39) != 0
         || word(seed, 0x1b37) != 0
     {
-        return Err(data_failure(
+        Err(data_failure(
             Some(window.origin),
             "dormant discovery origin",
-        ));
-    }
+        ))
+    } else {
+        Ok(())
+    }?;
     let mut inputs = Vec::new();
     let mut expected = Vec::new();
     let mut native = observations::Native::default();
@@ -99,9 +101,11 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
         window.cuts.clone(),
         |cut, previous, current| {
             let frame = input(previous, current);
-            if (frame.request == Some(DiscoveryRequest::StartDiscovery)) != (cut == first) {
-                return Err(data_failure(Some(cut), "discovery room opening"));
-            }
+            if (frame.request == Some(DiscoveryRequest::StartDiscovery)) == (cut == first) {
+                Ok(())
+            } else {
+                Err(data_failure(Some(cut), "discovery room opening"))
+            }?;
             inputs.push(frame);
             expected.push(
                 native

@@ -39,7 +39,11 @@ fn a_case_borrows_what_its_own_index_defines() {
         )
     };
     let committed = phases(INDEX).unwrap();
-    assert!(committed.iter().any(|phase| phase == "per frame"));
+    assert_ne!(
+        committed.iter().position(|phase| phase == "per frame"),
+        None,
+        "the committed phases must include \"per frame\""
+    );
 
     assert_eq!(
         index_with_operations_edited(|_, table| Some(table.to_owned())),
@@ -54,8 +58,16 @@ fn a_case_borrows_what_its_own_index_defines() {
     });
     let selected = phases(&other).unwrap();
     assert_eq!(selected.len(), committed.len());
-    assert!(selected.iter().any(|phase| phase == "per field"));
-    assert!(!selected.iter().any(|phase| phase == "per frame"));
+    assert_ne!(
+        selected.iter().position(|phase| phase == "per field"),
+        None,
+        "the selected phases must include \"per field\""
+    );
+    assert_eq!(
+        selected.iter().position(|phase| phase == "per frame"),
+        None,
+        "the selected phases must not include \"per frame\""
+    );
 
     let undefined = index_with_operations_edited(|name, table| {
         if name == AUDIO_OPERATION {
@@ -64,8 +76,16 @@ fn a_case_borrows_what_its_own_index_defines() {
             Some(table.to_owned())
         }
     });
-    assert!(Index::parse(&undefined).is_err());
-    assert!(Index::parse(&index_with_operations_edited(|_, _| None)).is_err());
+    assert_ne!(
+        Index::parse(&undefined).err(),
+        None,
+        "Index::parse(&undefined) must be refused"
+    );
+    assert_ne!(
+        Index::parse(&index_with_operations_edited(|_, _| None)).err(),
+        None,
+        "an index without operations must be refused"
+    );
 }
 
 #[test]
@@ -78,7 +98,7 @@ phase = "per frame""#;
     let published =
         |fields| INDEX.replacen(AUDIO_REFERENCE, &format!("{AUDIO_INPUT}\n{fields}"), 1);
 
-    assert!(Index::parse(&published(REVERSED_FIELDS)).is_ok());
+    assert_valid(&published(REVERSED_FIELDS));
     assert_invalid_audio(&published(UNRELATED));
     assert_invalid_audio(&published(DUPLICATE));
     assert_invalid_audio(&INDEX.replacen(AUDIO_FIELDS, DUPLICATE, 1));
@@ -121,7 +141,7 @@ fn each_required_operation_has_one_distinct_supplier() {
         ),
     ] {
         let distinct = with_second_operation(first, second);
-        assert!(Index::parse(&supply_second(&distinct, SECOND_REFERENCE)).is_ok());
+        assert_valid(&supply_second(&distinct, SECOND_REFERENCE));
         assert_invalid_audio(&distinct);
         assert_invalid_audio(&supply_second(&distinct, AUDIO_REFERENCE));
     }
@@ -135,6 +155,14 @@ provider = "unrelated"
 fields = ["other"]
 phase = "unrelated""#,
     ));
+}
+
+fn assert_valid(source: &str) {
+    assert_eq!(
+        Index::parse(source).err(),
+        None,
+        "the index must be accepted"
+    );
 }
 
 fn assert_invalid_audio(source: &str) {

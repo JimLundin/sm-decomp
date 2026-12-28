@@ -121,9 +121,11 @@ pub(crate) fn check_entry(
         cut,
         field: field.into(),
     };
-    if actual.stock != stock {
-        return Err(differs("blackout.entry.stock"));
-    }
+    if actual.stock == stock {
+        Ok(())
+    } else {
+        Err(differs("blackout.entry.stock"))
+    }?;
     if actual.room == room {
         Ok(())
     } else {
@@ -733,15 +735,17 @@ fn observed_request(offered: &Request) -> Result<ObservedRequest, Outcome> {
         Request::CaptureEscapeSave(_) => Observed::CaptureEscapeSave,
         Request::Music(request) => Observed::MusicStop(stop_delay(request)?),
         Request::Effect(offer) => match (offer.cue, offer.occasion) {
-            (sound::CueId::SamusSilence, sound::EffectOccasion::Usual) => Observed::SamusSilence,
+            (sound::CueId::SamusSilence, sound::EffectOccasion::Usual) => {
+                Ok(Observed::SamusSilence)
+            }
             (sound::CueId::BackgroundSilence, sound::EffectOccasion::Usual) => {
-                Observed::BackgroundSilence
+                Ok(Observed::BackgroundSilence)
             }
             (sound::CueId::ContactSilence, sound::EffectOccasion::Blackout) => {
-                Observed::ContactSilence
+                Ok(Observed::ContactSilence)
             }
-            _ => return Err(data_failure(None, "unexpected blackout effect")),
-        },
+            _ => Err(data_failure(None, "unexpected blackout effect")),
+        }?,
         Request::FinishSaveWrite => Observed::FinishSaveWrite,
         Request::PrepareStationExplosion(_) => Observed::PrepareStationExplosion,
         Request::DispatchExplosion(_) => Observed::DispatchExplosion,
@@ -906,13 +910,13 @@ pub(crate) fn expected(
     };
     let ram = &boundary.wram;
     let phase = match flow {
-        8 => SceneStage::Shaft,
-        32 => SceneStage::Hold,
-        33 if super::byte(now, 0x51)? & 128 == 0 => SceneStage::Fade,
-        33 => SceneStage::AwaitBlank,
-        34 => station.scene(),
-        _ => return Err(data_failure(Some(current.index), "escape phase")),
-    };
+        8 => Ok(SceneStage::Shaft),
+        32 => Ok(SceneStage::Hold),
+        33 if super::byte(now, 0x51)? & 128 == 0 => Ok(SceneStage::Fade),
+        33 => Ok(SceneStage::AwaitBlank),
+        34 => Ok(station.scene()),
+        _ => Err(data_failure(Some(current.index), "escape phase")),
+    }?;
     let shape = recorded_shape(boundary, phase, PassStage::recorded(current.cut))?;
     let room = words([
         word(ram, 0x9da)?,
@@ -1008,31 +1012,39 @@ fn explosion_requests(last: &[u8], now: &[u8], cut: u64) -> Result<Vec<ObservedR
 
     let requests = QueueEntry::appended(last, now)?;
     let delay = station_stop_passes(&requests, cut)?;
-    let mut r = Vec::from([
-        Observed::FinishSaveWrite,
-        Observed::MusicStop(
-            u8::try_from(delay).map_err(|_| data_failure(Some(cut), "station music delay"))?,
-        ),
-    ]);
-    for SilenceQueue {
+    let stop = u8::try_from(delay).map_err(|_| data_failure(Some(cut), "station music delay"))?;
+    let silences = SILENCE_QUEUES
+        .into_iter()
+        .map(|queue| silence_request(last, now, cut, queue))
+        .collect::<Result<Vec<ObservedRequest>, Outcome>>()?;
+    Ok([Observed::FinishSaveWrite, Observed::MusicStop(stop)]
+        .into_iter()
+        .chain(silences)
+        .chain([Observed::PrepareStationExplosion])
+        .collect())
+}
+
+fn silence_request(
+    last: &[u8],
+    now: &[u8],
+    cut: u64,
+    SilenceQueue {
         cursor,
         base,
         cue,
         request,
-    } in SILENCE_QUEUES
+    }: SilenceQueue,
+) -> Result<ObservedRequest, Outcome> {
+    if super::byte(now, cursor)? != (super::byte(last, cursor)?.wrapping_add(1) & 15)
+        || super::byte(
+            now,
+            base.saturating_add(usize::from(super::byte(last, cursor)?)),
+        )? != cue
     {
-        if super::byte(now, cursor)? != (super::byte(last, cursor)?.wrapping_add(1) & 15)
-            || super::byte(
-                now,
-                base.saturating_add(usize::from(super::byte(last, cursor)?)),
-            )? != cue
-        {
-            return Err(data_failure(Some(cut), "station silence queue"));
-        }
-        r.push(request);
+        Err(data_failure(Some(cut), "station silence queue"))
+    } else {
+        Ok(request)
     }
-    r.push(Observed::PrepareStationExplosion);
-    Ok(r)
 }
 
 #[test]

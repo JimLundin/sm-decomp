@@ -25,14 +25,17 @@ fn recorded_progress_has_an_exact_start_and_whole_shows() {
         );
     }
     for (address, hold) in [(10, 2), (12, 1), (14, 1), (19, 1), (20, 4), (32, 1)] {
-        assert!(matches!(
-            definition.shown(address, Frames::new(hold).unwrap()),
-            Err(super::Outcome::DataFailure { cut: None, source })
-                if source == match hold {
-                    4 => "recorded colour effect timer",
-                    _ => "recorded colour effect pointer",
-                }
-        ));
+        let source = match hold {
+            4 => "recorded colour effect timer",
+            _ => "recorded colour effect pointer",
+        };
+        assert_eq!(
+            definition.shown(address, Frames::new(hold).unwrap()).err(),
+            Some(super::Outcome::DataFailure {
+                cut: None,
+                source: source.into(),
+            })
+        );
     }
 }
 
@@ -73,11 +76,13 @@ fn a_running_light_cannot_use_the_free_place_identifier() {
         effect: ColourEffectRef(0),
         cursor: clip::START,
     });
-    assert!(matches!(
-        validate(&running),
-        Err(super::Outcome::DataFailure { cut: None, source })
-            if source == "played colour effect identifier"
-    ));
+    assert_eq!(
+        validate(&running).err(),
+        Some(super::Outcome::DataFailure {
+            cut: None,
+            source: "played colour effect identifier".into(),
+        })
+    );
 }
 
 #[test]
@@ -91,10 +96,12 @@ fn a_bad_played_cursor_cannot_alias_the_first_or_last_show() {
             effect: ColourEffectRef(1),
             cursor: Cursor { at, ..clip::START },
         });
-        assert!(matches!(
-            validate(&place),
-            Err(super::Outcome::DataFailure { cut: None, source })
-                if source == "played colour effect cursor"
-        ));
+        assert_eq!(
+            validate(&place).err(),
+            Some(super::Outcome::DataFailure {
+                cut: None,
+                source: "played colour effect cursor".into(),
+            })
+        );
     }
 }

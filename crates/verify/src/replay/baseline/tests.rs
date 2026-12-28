@@ -149,15 +149,15 @@ fn a_validated_pair_requires_each_selected_case_exactly_once() {
 
     let floor = baseline.cases.first().unwrap().clone();
     baseline.cases.push(floor);
-    assert!(matches!(
-        baseline.validated(&snapshot),
-        Err(BaselineFault::DuplicateCase(id)) if id == result.id
-    ));
+    assert_eq!(
+        baseline.validated(&snapshot).err(),
+        Some(BaselineFault::DuplicateCase(result.id.clone()))
+    );
     baseline.cases.clear();
-    assert!(matches!(
-        baseline.validated(&snapshot),
-        Err(BaselineFault::MissingCase(id)) if id == result.id
-    ));
+    assert_eq!(
+        baseline.validated(&snapshot).err(),
+        Some(BaselineFault::MissingCase(result.id.clone()))
+    );
 }
 
 #[test]
@@ -178,16 +178,16 @@ fn exact_receipt_metadata_and_observation_atoms_are_required() {
         kind: crate::replay::index::CaseKind::Integrated,
         ..result.clone()
     };
-    assert!(matches!(
-        baseline.check(&snapshot, &[forged]),
-        Err(BaselineFault::Metadata(id)) if id == result.id
-    ));
+    assert_eq!(
+        baseline.check(&snapshot, &[forged]).err(),
+        Some(BaselineFault::Metadata(result.id.clone()))
+    );
     let mut altered = result.clone();
     altered.row.push_str("-other");
-    assert!(matches!(
-        baseline.check(&snapshot, &[altered]),
-        Err(BaselineFault::Metadata(id)) if id == result.id
-    ));
+    assert_eq!(
+        baseline.check(&snapshot, &[altered]).err(),
+        Some(BaselineFault::Metadata(result.id.clone()))
+    );
     let validated = baseline.validated(&snapshot).unwrap();
     let selected = std::slice::from_ref(&result.id);
     let base = result.clone();

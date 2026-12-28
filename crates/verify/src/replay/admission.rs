@@ -92,8 +92,10 @@ fn audio(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
         || case.expectations.provider != ExpectedProvider::NativeDecodedCuts
         || case.content != ContentProvider::OpeningCeresAudio
     {
-        return Err(data_failure(None, "audio provider contract"));
-    }
+        Err(data_failure(None, "audio provider contract"))
+    } else {
+        Ok(())
+    }?;
     let Start::NativeSeed { path, sha256 } = &case.start else {
         return Err(data_failure(None, "audio start contract"));
     };
@@ -198,8 +200,10 @@ fn movement(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
             ExpectedProvider::PinnedRecordCache | ExpectedProvider::WitnessedRecordCache
         )
     {
-        return Err(data_failure(None, "movement provider contract"));
-    }
+        Err(data_failure(None, "movement provider contract"))
+    } else {
+        Ok(())
+    }?;
     let Start::CacheCut { frame: start } = case.start else {
         return Err(data_failure(None, "movement start contract"));
     };

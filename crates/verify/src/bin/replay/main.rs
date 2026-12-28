@@ -58,23 +58,27 @@ fn options(args: &[String]) -> Result<IndexOptions, String> {
     let mut arguments = args.iter();
     while let Some(flag) = arguments.next() {
         match (flag.as_str(), &entire_index) {
-            ("--all", Some(_)) => return Err("duplicate --all".to_owned()),
-            ("--all", None) => entire_index = Some(Selection::EntireIndex),
+            ("--all", Some(_)) => Err("duplicate --all".to_owned()),
+            ("--all", None) => {
+                entire_index = Some(Selection::EntireIndex);
+                Ok(())
+            }
             _ => {
                 let value = arguments.next().ok_or_else(|| USAGE.to_owned())?;
-                parse_flag(&mut filters, &mut options, flag, value)?;
+                parse_flag(&mut filters, &mut options, flag, value)
             }
-        }
+        }?;
     }
     let selection = match entire_index {
         Some(selection) => {
-            if !filters.ids.is_empty() || filters.rule.is_some() || filters.kind.is_some() {
-                return Err("--all conflicts with filters".to_owned());
+            if filters.ids.is_empty() && filters.rule.is_none() && filters.kind.is_none() {
+                Ok(selection)
+            } else {
+                Err("--all conflicts with filters".to_owned())
             }
-            selection
         }
-        None => Selection::Filtered(filters),
-    };
+        None => Ok(Selection::Filtered(filters)),
+    }?;
     Ok(IndexOptions { selection, options })
 }
 
@@ -127,22 +131,23 @@ fn set_source(
     argument: SourceArgument<'_>,
 ) -> Result<(), String> {
     let destination = match (flag, &argument) {
-        ("--cache", _) => &mut sources.cache,
-        ("--bundle", SourceArgument::Indexed(_)) => &mut sources.bundle,
-        ("--rom", _) => &mut sources.rom,
-        ("--native", _) => &mut sources.native,
-        ("--lock", SourceArgument::Played(_)) => &mut sources.lock,
-        _ => return Err(USAGE.to_owned()),
-    };
+        ("--cache", _) => Ok(&mut sources.cache),
+        ("--bundle", SourceArgument::Indexed(_)) => Ok(&mut sources.bundle),
+        ("--rom", _) => Ok(&mut sources.rom),
+        ("--native", _) => Ok(&mut sources.native),
+        ("--lock", SourceArgument::Played(_)) => Ok(&mut sources.lock),
+        _ => Err(USAGE.to_owned()),
+    }?;
     let replacement = match argument {
         SourceArgument::Indexed(value) => {
-            if !destination.as_os_str().is_empty() {
-                return Err(USAGE.to_owned());
+            if destination.as_os_str().is_empty() {
+                Ok(PathBuf::from(value))
+            } else {
+                Err(USAGE.to_owned())
             }
-            PathBuf::from(value)
         }
-        SourceArgument::Played(path) => path,
-    };
+        SourceArgument::Played(path) => Ok(path),
+    }?;
     *destination = replacement;
     Ok(())
 }
@@ -237,13 +242,17 @@ fn run_index(command: &str, args: &[String]) -> Result<String, String> {
         })
         .transpose()?;
     if matches!(action, Operation::Check | Operation::Merge) && baseline.is_none() {
-        return Err("check requires --baseline".to_owned());
-    }
+        Err("check requires --baseline".to_owned())
+    } else {
+        Ok(())
+    }?;
     if (action == Operation::Merge) == options.receipts.is_empty()
         || (action == Operation::Merge && options.shard.is_some())
     {
-        return Err(USAGE.to_owned());
-    }
+        Err(USAGE.to_owned())
+    } else {
+        Ok(())
+    }?;
     let validated_baseline = baseline
         .as_ref()
         .map(|loaded| loaded.validated(&snapshot))
@@ -265,8 +274,10 @@ fn run_index(command: &str, args: &[String]) -> Result<String, String> {
         .map(|(_, case)| case)
         .collect();
     if cases.is_empty() {
-        return Err("shard selects zero cases".to_owned());
-    }
+        Err("shard selects zero cases".to_owned())
+    } else {
+        Ok(())
+    }?;
     let Measurement {
         results,
         elapsed,
@@ -330,15 +341,13 @@ fn baseline_failure(output: &str, fault: &BaselineFault) -> String {
         | BaselineFault::IndexPin
         | BaselineFault::Empty => Vec::new(),
     };
-    let mut report = format!("{output}\nreplay baseline: {fault:?}");
-    for id in ids {
-        let quoted = id.as_str().replace('\'', "'\\''");
-        let _ = write!(
-            report,
-            "\nReproduce with uv run --locked --project tools run case '{quoted}'"
-        );
-    }
-    report
+    let commands: String = ids.into_iter().map(reproduce).collect();
+    format!("{output}\nreplay baseline: {fault:?}{commands}")
+}
+
+fn reproduce(id: &CaseId) -> String {
+    let quoted = id.as_str().replace('\'', "'\\''");
+    format!("\nReproduce with uv run --locked --project tools run case '{quoted}'")
 }
 
 fn is_in_shard(ordinal: usize, shard: Option<Shard>) -> bool {
@@ -356,9 +365,11 @@ fn merge(selected: &[&Case], paths: &[PathBuf]) -> Result<Vec<CaseResult>, Strin
         let text = std::fs::read_to_string(path).map_err(|_| "shard receipt read failed")?;
         let shard: ShardReceipt =
             toml::from_str(&text).map_err(|_| "shard receipt decoding failed".to_owned())?;
-        if shard.format != 1 {
-            return Err("shard receipt format".to_owned());
-        }
+        if shard.format == 1 {
+            Ok(())
+        } else {
+            Err("shard receipt format".to_owned())
+        }?;
         results.extend(shard.cases);
     }
     results.sort_by_key(|result| {
@@ -371,19 +382,18 @@ fn merge(selected: &[&Case], paths: &[PathBuf]) -> Result<Vec<CaseResult>, Strin
 }
 
 fn list(cases: &[&Case]) -> String {
-    let mut output = String::new();
-    for case in cases {
-        let _ = writeln!(
-            output,
-            "{} {:?} {} {}\t{}",
-            case.id.as_str(),
-            case.kind,
-            case.row,
-            case.rules.join(","),
-            case.description
-        );
-    }
-    output
+    cases.iter().copied().map(listed).collect()
+}
+
+fn listed(case: &Case) -> String {
+    format!(
+        "{} {:?} {} {}\t{}\n",
+        case.id.as_str(),
+        case.kind,
+        case.row,
+        case.rules.join(","),
+        case.description
+    )
 }
 
 struct Measurement {
@@ -414,22 +424,24 @@ fn measure(command: Operation, cases: &[&Case], sources: &Sources) -> Result<Mea
         let (results, duration) = verify::timing::measured(run);
         return Measurement::encode(results, Vec::from([duration.as_micros()]));
     }
-    let output = {
-        let warmup = run();
-        if warmup.iter().any(|result| !result.passed()) {
-            return Err(receipt(&warmup)?);
-        }
-        receipt(&warmup)?
-    };
+    let warmup = run();
+    let warmup_receipt = receipt(&warmup)?;
+    let output = if warmup.iter().any(|result| !result.passed()) {
+        Err(warmup_receipt)
+    } else {
+        Ok(warmup_receipt)
+    }?;
     let mut elapsed = Vec::new();
     let mut results = Vec::new();
     for _ in 0..5 {
         let (observed, duration) = verify::timing::measured(run);
         results = observed;
         elapsed.push(duration.as_micros());
-        if receipt(&results)? != output {
-            return Err("benchmark exact receipt changed".to_owned());
-        }
+        if receipt(&results)? == output {
+            Ok(())
+        } else {
+            Err("benchmark exact receipt changed".to_owned())
+        }?;
     }
     Ok(Measurement {
         results,
@@ -498,9 +510,11 @@ fn touchdown_reference(args: &[String]) -> Result<String, String> {
     let [lock, cache, row, cut, flag, output] = args else {
         return Err(USAGE.to_owned());
     };
-    if flag != "--write" {
-        return Err(USAGE.to_owned());
-    }
+    if flag == "--write" {
+        Ok(())
+    } else {
+        Err(USAGE.to_owned())
+    }?;
     let frame = cut
         .parse()
         .map_err(|_| "invalid touchdown cut".to_owned())?;

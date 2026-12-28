@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use crate::replay::compare::Observation;
 use import::reader::{Place, Reader};
 

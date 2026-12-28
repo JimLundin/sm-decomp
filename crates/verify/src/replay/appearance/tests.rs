@@ -134,9 +134,7 @@ fn installed_appearance(rom: &std::path::Path) -> AppearanceInstallation {
         figure: FIGURES.id(&step.figure).unwrap(),
         step: step.step,
     };
-    let [change] = pack.replacements.as_slice() else {
-        panic!("one substitution")
-    };
+    let [change] = pack.replacements.as_array::<1>().expect("one substitution");
     let to = named(&change.target);
     assert_eq!(
         mounted_content.appearance.frame(to),
@@ -182,10 +180,11 @@ fn installed_appearance(rom: &std::path::Path) -> AppearanceInstallation {
 }
 
 fn only_replacement_mut(pack: &mut Pack) -> &mut Replacement {
-    match pack.replacements.as_mut_slice() {
-        [replacement] => replacement,
-        _ => panic!("expected exactly one appearance replacement"),
-    }
+    let [replacement] = pack
+        .replacements
+        .as_mut_array::<1>()
+        .expect("expected exactly one appearance replacement");
+    replacement
 }
 
 fn reject_pack_edits(run: &mut Production, pack: &Pack) {

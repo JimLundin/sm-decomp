@@ -18,7 +18,12 @@ fn seed_keeps_distinct_view_and_remembered_fractions() {
     assert_eq!(initial(&camera), expected(&wram).unwrap());
     write_word(&mut wram, 0x0913, 29);
     let observed = expected(&wram).unwrap();
-    assert!(observed.contains(&Observation::quantity("camera.view.y.fraction", 29)));
+    let fraction = Observation::quantity("camera.view.y.fraction", 29);
+    assert_ne!(
+        observed.iter().position(|row| row == &fraction),
+        None,
+        "{fraction:?} must be observed"
+    );
     let played = initial(&camera);
     assert_eq!(
         compare(&observed, &played),

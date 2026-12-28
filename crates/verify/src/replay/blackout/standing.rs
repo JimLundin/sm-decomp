@@ -170,8 +170,10 @@ impl LockedLook {
             || word(r, 0x0a68)? != 0
             || word(r, 0x09a2)? & OTHER_SUITS != 0
         {
-            return Err(bad());
-        }
+            Err(bad())
+        } else {
+            Ok(())
+        }?;
         let point = |x, y| {
             Ok(Pair {
                 x: i32::from(word(r, x)?),
@@ -304,9 +306,7 @@ fn native_art(strips: &NativeStrips, rom: Lorom<'_>) -> Result<StripArt, Outcome
         let (chunks, _) = bytes.as_chunks::<2>();
         let words: Vec<u16> = chunks.iter().copied().map(u16::from_le_bytes).collect();
         let (tiles, rest) = words.as_chunks::<TILE_WORDS>();
-        if !rest.is_empty() {
-            return Err(bad());
-        }
+        if rest.is_empty() { Ok(()) } else { Err(bad()) }?;
         *art.entry(&slot) = Some(
             tiles
                 .iter()
@@ -516,24 +516,30 @@ pub(crate) fn compare_live(
         cut,
         field: field.into(),
     };
-    if super::word(&record.wram, 0x0590)? != video.batch.sprites.0.saturating_mul(4) {
-        return Err(different("live-shaft.oam-cursor"));
-    }
+    if super::word(&record.wram, 0x0590)? == video.batch.sprites.0.saturating_mul(4) {
+        Ok(())
+    } else {
+        Err(different("live-shaft.oam-cursor"))
+    }?;
     let native_tiles = native_pending.tiles(BODY_SLOTS);
     let pending_tiles = pending.tiles(BODY_SLOTS);
     let observed = native_art(&self::pending(record, rom)?, rom)?;
     let prepared = prepared_art(video.batch.standing_strips, art)?;
-    if prepared_pixels(&native_tiles, &observed) != prepared_pixels(&pending_tiles, &prepared) {
-        return Err(different("live-shaft.standing-strips"));
-    }
+    if prepared_pixels(&native_tiles, &observed) == prepared_pixels(&pending_tiles, &prepared) {
+        Ok(())
+    } else {
+        Err(different("live-shaft.standing-strips"))
+    }?;
     let native_body = native_live.tiles(BODY_SLOTS);
     let live_tiles = published.tiles(BODY_SLOTS);
     for StripRegion { field: name, base } in STRIPS {
         if published_pixels(&live_tiles, base, video.memory.vram.as_slice())?
-            != published_pixels(&native_body, base, &record.vram)?
+            == published_pixels(&native_body, base, &record.vram)?
         {
-            return Err(different(&format!("live-shaft.standing-{name}")));
-        }
+            Ok(())
+        } else {
+            Err(different(&format!("live-shaft.standing-{name}")))
+        }?;
     }
     let hud_rows = 0x5820..0x5880;
     if video.memory.vram.as_slice().get(hud_rows.clone()) == record.vram.get(hud_rows) {
@@ -555,12 +561,16 @@ fn compare_draws(
         field: format!("live-shaft.{draw}-{stage}-oam"),
     };
     if pictures.expected.drawing(0..TIMER_END, vram.expected)?
-        != pictures.actual.drawing(0..TIMER_END, vram.actual)?
+        == pictures.actual.drawing(0..TIMER_END, vram.actual)?
     {
-        return Err(different("timer"));
-    }
-    if pictures.expected.placements(BODY_SLOTS) != pictures.actual.placements(BODY_SLOTS) {
-        return Err(different("standing"));
-    }
+        Ok(())
+    } else {
+        Err(different("timer"))
+    }?;
+    if pictures.expected.placements(BODY_SLOTS) == pictures.actual.placements(BODY_SLOTS) {
+        Ok(())
+    } else {
+        Err(different("standing"))
+    }?;
     Ok(())
 }
