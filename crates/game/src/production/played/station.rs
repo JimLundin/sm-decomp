@@ -350,7 +350,7 @@ impl State {
     }
 
     pub(in crate::production) fn is_shaft_consistent(&self) -> bool {
-        self.actors.accepts_shaft(
+        self.actors.can_accept_shaft(
             self.stage,
             self.escape_shaft.as_ref().map(|shaft| &shaft.rotation),
         )
@@ -388,7 +388,8 @@ impl super::State {
         geometry: ContactGeometry,
         content: &Content,
     ) -> Result<Option<Her>, Fault> {
-        if matches!(geometry, ContactGeometry::Withheld) || !self.station.actors.needs_contact() {
+        if matches!(geometry, ContactGeometry::Withheld) || !self.station.actors.is_contact_needed()
+        {
             return Ok(None);
         }
         let samus = &self.samus.movement;

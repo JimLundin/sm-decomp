@@ -329,7 +329,18 @@ struct TurnOffer<'a, F> {
     address: F,
     status: TurnStatus,
     frame: ActorsFrame,
-    free: usize,
+    free: FreeSlots,
+}
+
+struct FreeSlots {
+    count: usize,
+}
+
+impl FreeSlots {
+    fn admit(&mut self, arrivals: [StationActor; 2]) -> Option<[StationActor; 2]> {
+        self.count = self.count.checked_sub(arrivals.len())?;
+        Some(arrivals)
+    }
 }
 
 enum TurnStatus {
@@ -358,8 +369,7 @@ impl<F: FnMut(Slot, &mut StationActor, u16, Option<FrameHit>) -> Option<ActorTur
             return (self.address)(at, actor, self.frame.random, self.frame.hit);
         };
         let inputs = self.frame.door_inputs(&self.start);
-        let run = door.run(&inputs, self.doors.rules, self.doors.program)?;
-        *door = run.door;
+        let run = door.advance(&inputs, self.doors.rules, self.doors.program)?;
         Some(ActorTurn::new(
             at,
             ActorAction::Door {
@@ -456,13 +466,11 @@ impl ActorsFrame {
     fn place_walls(
         &mut self,
         placed: &mut Option<PlacedWalls>,
-        free: &mut usize,
+        free: &mut FreeSlots,
     ) -> Option<[StationActor; 2]> {
         let walls = placed.take()?;
-        let arrivals = walls.arrivals();
-        *free = free.checked_sub(arrivals.len())?;
-        *placed = Some(walls);
-        self.goal = Some(walls.left.colours(self.progress.stage));
+        let arrivals = free.admit(walls.arrivals())?;
+        self.goal = Some(placed.insert(walls).left.colours(self.progress.stage));
         Some(arrivals)
     }
 
@@ -470,7 +478,7 @@ impl ActorsFrame {
         &mut self,
         mut turn: ActorTurn,
         presence: HerPresence,
-        free: &mut usize,
+        free: &mut FreeSlots,
     ) -> Option<[StationActor; 2]> {
         if let Some(start) = turn.shake() {
             self.shake = Some(ShakeUnderWay { start, by: turn.at });
@@ -647,12 +655,12 @@ impl StationActors {
     }
 
     #[must_use]
-    pub fn needs_contact(&self) -> bool {
+    pub fn is_contact_needed(&self) -> bool {
         self.last_ridley().is_some() || self.overlay().is_some() || self.vents().next().is_some()
     }
 
     #[must_use]
-    pub fn accepts_shaft(&self, stage: Stage, rotation: Option<&ShaftRotation>) -> bool {
+    pub fn can_accept_shaft(&self, stage: Stage, rotation: Option<&ShaftRotation>) -> bool {
         if self.mounted_vents().next().is_some() && (stage != Stage::Escape || rotation.is_none()) {
             false
         } else {
@@ -741,24 +749,22 @@ impl StationActors {
     }
 
     #[must_use]
-    pub fn vents_admitted(&self, programs: &VentPrograms) -> bool {
+    pub fn can_restore_vents(&self, programs: &VentPrograms) -> bool {
         self.vents().all(|vent| vent.restore(programs).is_some())
     }
 
     #[must_use]
-    pub fn overlay_admitted(&self, program: &OverlayProgram) -> bool {
-        let Some(overlay) = self.overlay() else {
-            return true;
-        };
-        overlay.admitted_by(program)
+    pub fn is_overlay_admitted(&self, program: &OverlayProgram) -> bool {
+        self.overlay()
+            .into_iter()
+            .all(|overlay| overlay.admitted_by(program))
     }
 
     #[must_use]
-    pub fn ridley_picture_admitted(&self, content: &RidleyContent) -> bool {
-        let Some(ridley) = self.last_ridley() else {
-            return true;
-        };
-        ridley.restore(content).is_some()
+    pub fn has_restorable_ridley(&self, content: &RidleyContent) -> bool {
+        self.last_ridley()
+            .into_iter()
+            .all(|ridley| ridley.restore(content).is_some())
     }
 
     pub fn take_turns_with(
@@ -784,7 +790,9 @@ impl StationActors {
     ) -> Option<StationTurn> {
         let mut candidate = self.clone();
         candidate.advance_to_warning();
-        let free = candidate.slots.free();
+        let free = FreeSlots {
+            count: candidate.slots.free(),
+        };
         let mut offer = TurnOffer {
             frame: ActorsFrame {
                 turns: Vec::new(),

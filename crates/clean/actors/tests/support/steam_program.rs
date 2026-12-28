@@ -422,15 +422,16 @@ impl Room {
         let saved: Checkpoint = toml::from_str(&toml::to_string(&before).unwrap()).unwrap();
         let actors = Some(&saved.actors);
         assert_eq!(
-            actors.filter(|kept| kept.accepts_shaft(saved.station.stage, saved.rotation.as_ref())),
+            actors
+                .filter(|kept| kept.can_accept_shaft(saved.station.stage, saved.rotation.as_ref())),
             actors
         );
         assert_eq!(
-            actors.filter(|admitted| admitted.vents_admitted(programs)),
+            actors.filter(|admitted| admitted.can_restore_vents(programs)),
             actors
         );
         assert_eq!(
-            actors.filter(|admitted| admitted.overlay_admitted(&reference_overlay_program())),
+            actors.filter(|admitted| admitted.is_overlay_admitted(&reference_overlay_program())),
             actors
         );
         assert_eq!(
@@ -889,7 +890,7 @@ impl InvalidRestore {
         let actors =
             StationActors::new(Vec::from([StationActor::Room(RoomActor::Vent(vent))])).unwrap();
         let saved: StationActors = toml::from_str(&toml::to_string(&actors).unwrap()).unwrap();
-        if saved.vents_admitted(programs) && self.is_pictured(programs, cursor) {
+        if saved.can_restore_vents(programs) && self.is_pictured(programs, cursor) {
             Some(self)
         } else {
             None

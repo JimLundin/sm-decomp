@@ -161,6 +161,39 @@ impl<'a, T> WarningEffects<'a, T> {
             (None, None) => WarningPhase::EscapeReady,
         }
     }
+
+    fn next_phase(
+        &mut self,
+        phase: WarningPhase,
+        inputs: WarningInputs,
+        content: &WarningContent<'a, T>,
+    ) -> WarningPhase {
+        match phase {
+            WarningPhase::WarningReady => {
+                self.picture.copy_colours(inputs.foreground);
+                self.load_art(0, content)
+            }
+            WarningPhase::SettingArt(progress) => self.load_art(progress.get(), content),
+            WarningPhase::Heading(left) => hold_heading(left, inputs.language, content.subtitle),
+            WarningPhase::SubtitleWait { subtitle, english } => {
+                self.advance_text(subtitle, english, content)
+            }
+            WarningPhase::Typing(WarningTypingProgress::Running(english)) => {
+                self.type_next(english, None, content)
+            }
+            WarningPhase::Typing(WarningTypingProgress::EarlyEnd(rest)) => match rest.spend() {
+                Some(left) => WarningPhase::Typing(WarningTypingProgress::EarlyEnd(left)),
+                None => WarningPhase::EscapeReady,
+            },
+            WarningPhase::EscapeReady => self.start_escape(),
+            WarningPhase::Escape => WarningPhase::Escape,
+        }
+    }
+
+    const fn start_escape(&mut self) -> WarningPhase {
+        self.activation = Some(START_ESCAPE);
+        WarningPhase::Escape
+    }
 }
 
 #[must_use]
@@ -171,48 +204,33 @@ pub fn step_warning<'a, T>(
 ) -> WarningEffects<'a, T> {
     let mut effects = WarningEffects::quiet();
     if inputs.mode != WarningTurnMode::Held {
-        let glow = step_glow(state, inputs)
+        let glow = state
+            .step_glow(inputs)
             .and_then(|look| content.glow_palettes.get(usize::from(look.get())));
         if let Some(&colours) = glow {
             effects.picture.glow_colours(colours);
         }
-        state.phase = match state.phase {
-            WarningPhase::WarningReady => {
-                effects.picture.copy_colours(inputs.foreground);
-                effects.load_art(0, content)
-            }
-            WarningPhase::SettingArt(progress) => effects.load_art(progress.get(), content),
-            WarningPhase::Heading(left) => hold_heading(left, inputs.language, content.subtitle),
-            WarningPhase::SubtitleWait { subtitle, english } => {
-                effects.advance_text(subtitle, english, content)
-            }
-            WarningPhase::Typing(WarningTypingProgress::Running(english)) => {
-                effects.type_next(english, None, content)
-            }
-            WarningPhase::Typing(WarningTypingProgress::EarlyEnd(rest)) => match rest.spend() {
-                Some(left) => WarningPhase::Typing(WarningTypingProgress::EarlyEnd(left)),
-                None => WarningPhase::EscapeReady,
-            },
-            WarningPhase::EscapeReady => {
-                effects.activation = Some(START_ESCAPE);
-                WarningPhase::Escape
-            }
-            WarningPhase::Escape => WarningPhase::Escape,
-        };
+        state.enter_phase(effects.next_phase(state.phase, inputs, content));
     }
     effects
 }
 
-fn step_glow(state: &mut WarningState, inputs: WarningInputs) -> Option<WarningGlow> {
-    if matches!(
-        state.phase,
-        WarningPhase::WarningReady | WarningPhase::SettingArt(_)
-    ) || !inputs.can_glow()
-    {
-        None
-    } else {
-        state.glow = state.glow.advance();
-        Some(state.glow)
+impl WarningState {
+    const fn enter_phase(&mut self, phase: WarningPhase) {
+        self.phase = phase;
+    }
+
+    fn step_glow(&mut self, inputs: WarningInputs) -> Option<WarningGlow> {
+        if matches!(
+            self.phase,
+            WarningPhase::WarningReady | WarningPhase::SettingArt(_)
+        ) || !inputs.can_glow()
+        {
+            None
+        } else {
+            self.glow = self.glow.advance();
+            Some(self.glow)
+        }
     }
 }
 
