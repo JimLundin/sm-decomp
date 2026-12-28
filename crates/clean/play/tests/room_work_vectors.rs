@@ -154,8 +154,8 @@ enum ClockPassagePhase {
 }
 
 impl ClockPassagePhase {
-    fn finishing(self, published: PassagePublication) -> Finishing {
-        let phase = match self {
+    fn phase(self) -> Phase {
+        match self {
             Self::Darkening => Phase::Darkening(FadeTime::START),
             Self::Arriving => Phase::Arriving {
                 placed: ArrivalPlacement::Placed,
@@ -164,9 +164,12 @@ impl ClockPassagePhase {
             Self::Music => Phase::Music {
                 started: ArrivalMusic::Waiting,
             },
-        };
+        }
+    }
+
+    fn finishing(self, published: PassagePublication) -> Finishing {
         let passage = Passage {
-            phase,
+            phase: self.phase(),
             arrival: Some(Arrival {
                 way: Heading::Right,
                 view: Pair {
@@ -363,11 +366,28 @@ struct CarriedClock {
     counts: RoomCounts,
 }
 
-fn passage_clock_case(
-    vector: &ClockVector,
-    phase: ClockPassagePhase,
-    continued: Option<CarriedClock>,
-) -> CarriedClock {
+fn passage_opening(vector: &ClockVector, before: RandomSequence) -> RandomSequence {
+    let id = &vector.id;
+    let work = vector.work_begins.expect("the platform's work start");
+    let opening = RoomSequences {
+        carried: before,
+        supplied: None,
+    }
+    .opening(work);
+    assert_eq!(
+        opening.number,
+        vector.random_after.expect("the number after the cut"),
+        "{id}: opening"
+    );
+    assert_eq!(
+        opening,
+        drawn(before, vector.draws_per_cut.expect("opening draws")),
+        "{id}: draws"
+    );
+    opening
+}
+
+fn carried_before(vector: &ClockVector, continued: Option<CarriedClock>) -> CarriedClock {
     let id = &vector.id;
     assert_eq!(
         vector.room_turn.as_deref(),
@@ -398,23 +418,23 @@ fn passage_clock_case(
         before_counts, expected_counts,
         "{id}: carried counts before this cut"
     );
-    let work = vector.work_begins.expect("the platform's work start");
-    let opening = RoomSequences {
-        carried: before,
-        supplied: None,
+    CarriedClock {
+        random: before,
+        counts: before_counts,
     }
-    .opening(work);
-    assert_eq!(
-        opening.number,
-        vector.random_after.expect("the number after the cut"),
-        "{id}: opening"
-    );
-    assert_eq!(
-        opening,
-        drawn(before, vector.draws_per_cut.expect("opening draws")),
-        "{id}: draws"
-    );
+}
 
+fn passage_clock_case(
+    vector: &ClockVector,
+    phase: ClockPassagePhase,
+    continued: Option<CarriedClock>,
+) -> CarriedClock {
+    let id = &vector.id;
+    let CarriedClock {
+        random: before,
+        counts: before_counts,
+    } = carried_before(vector, continued);
+    let opening = passage_opening(vector, before);
     let finishing = phase.finishing(vector.published.expect("the publication result"));
     assert_eq!(
         finishing,

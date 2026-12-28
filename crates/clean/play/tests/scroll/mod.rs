@@ -269,21 +269,25 @@ fn air() -> RoomCell {
 }
 
 impl RoomRow {
-    fn install(&self, preceding: Option<&Screens>) -> RoomInstallation {
-        let size = self.screens.size;
-        let preset = &self.screens.preset;
-        let across = usize::from(size.across());
-        let down = usize::from(size.down());
+    fn camera_room(&self, screens: Pair<usize>) -> camera::Room {
         let [standing, rising] = self.heights;
-        let room = camera::Room::new(
-            preset.kinds().len(),
-            Pair { x: across, y: down },
+        camera::Room::new(
+            self.screens.preset.kinds().len(),
+            screens,
             camera::Heights {
                 while_not_rising: Wrapping(standing),
                 while_rising: Wrapping(rising),
             },
         )
-        .unwrap();
+        .unwrap()
+    }
+
+    fn install(&self, preceding: Option<&Screens>) -> RoomInstallation {
+        let size = self.screens.size;
+        let preset = &self.screens.preset;
+        let across = usize::from(size.across());
+        let down = usize::from(size.down());
+        let room = self.camera_room(Pair { x: across, y: down });
         let width = across.checked_mul(16).unwrap();
         let height = down.checked_mul(16).unwrap();
         let mut blocks = tilemap::State {
@@ -687,22 +691,9 @@ pub(crate) fn check(vector: &Vector) {
             carried.blocks.admit_scroll(&no_reactions()).unwrap();
         }
         if let Some(load) = &cut.load {
-            let next = RoomRow {
-                screens: load.screens.clone(),
-                heights: load.heights,
-                scroll: None,
-            };
-            let room = next.install(Some(&carried.blocks.screens));
-            installed = room.installed;
-            carried = Carried {
-                blocks: room.blocks,
-                player: falling(
-                    position(load.player),
-                    Action::Falling,
-                    types::px(Wrapping(vector.before.downward_speed)),
-                ),
-                camera: viewport(load.camera, load.remembered),
-            };
+            let loaded = load.enter(&carried.blocks.screens, vector.before.downward_speed);
+            installed = loaded.installed;
+            carried = loaded.carried;
         }
         let inputs = cut.player.inputs(&carried);
         let report = scope::report(&carried, &body, inputs.as_ref()).expect(&label);
@@ -713,23 +704,56 @@ pub(crate) fn check(vector: &Vector) {
         carried = complete(&mut receivers, Candidate { carried, report }).expect(&label);
         cut.expect.check(&label, &installed, &carried);
         check_contacts(&label, &cut.requests, &receivers.requests);
-        assert_eq!(
-            receivers.visits,
-            [
-                super::Visit::Pad,
-                super::Visit::Blocks,
-                super::Visit::Camera
-            ],
-            "{label}: visits"
-        );
+        assert_ordinary_visits(&label, &receivers.visits);
         if let Some(name) = &cut.save {
-            let _ = saved.insert(
-                name.clone(),
-                Checkpoint {
-                    installed: installed.clone(),
-                    carried: toml::to_string(&carried).unwrap(),
-                },
-            );
+            let _ = saved.insert(name.clone(), checkpoint(&installed, &carried));
+        }
+    }
+}
+
+fn assert_ordinary_visits(label: &str, visits: &[super::Visit]) {
+    assert_eq!(
+        visits,
+        [
+            super::Visit::Pad,
+            super::Visit::Blocks,
+            super::Visit::Camera
+        ],
+        "{label}: visits"
+    );
+}
+
+fn checkpoint(installed: &Installed, carried: &Carried) -> Checkpoint {
+    Checkpoint {
+        installed: installed.clone(),
+        carried: toml::to_string(carried).unwrap(),
+    }
+}
+
+struct LoadedRoom {
+    installed: Installed,
+    carried: Carried,
+}
+
+impl Load {
+    fn enter(&self, previous: &Screens, downward_speed: u16) -> LoadedRoom {
+        let next = RoomRow {
+            screens: self.screens.clone(),
+            heights: self.heights,
+            scroll: None,
+        };
+        let room = next.install(Some(previous));
+        LoadedRoom {
+            installed: room.installed,
+            carried: Carried {
+                blocks: room.blocks,
+                player: falling(
+                    position(self.player),
+                    Action::Falling,
+                    types::px(Wrapping(downward_speed)),
+                ),
+                camera: viewport(self.camera, self.remembered),
+            },
         }
     }
 }
