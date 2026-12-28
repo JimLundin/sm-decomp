@@ -39,7 +39,7 @@ fn station_assets_preserve_order_and_signed_coefficients() {
     );
     assert_eq!(shaft.overlay.0[0].0[0], [0, 1, 0, 0, 0, 0, 1, 0]);
     assert_eq!(
-        import(Lorom::new(&image[..image.len() - 1])),
+        import(Lorom::new(image.split_last().unwrap().1)),
         Err(Refused::new(
             "shaft overlay strip",
             crate::reader::Why::Outside
@@ -54,7 +54,14 @@ fn the_placed_vent_and_all_four_puff_directions_use_separate_contact_families() 
     let figures = vent::figures(rom.lorom()).unwrap();
     assert_eq!(figures.placed.pieces().len(), 0);
     assert_eq!(figures.placed.contact_boxes().len(), 1);
-    assert_eq!(<[i16; 4]>::from(figures.placed.contact_boxes()[0]), [0; 4]);
+    assert_eq!(
+        figures
+            .placed
+            .contact_boxes()
+            .first()
+            .map(|&contact| <[i16; 4]>::from(contact)),
+        Some([0; 4])
+    );
     assert_ne!(
         figures.placed_reactions.unwrap().touch,
         figures.puff_reactions.unwrap().touch

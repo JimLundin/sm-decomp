@@ -154,10 +154,19 @@ fn the_morph_ball_rooms_enemies_decode_as_the_bank_logs_say() {
     );
     assert_eq!(decoded.kill_quota, 0);
     assert_eq!(
-        (decoded.placements[2].x, decoded.placements[2].y),
-        (0x0580, 0x02c2)
+        decoded
+            .placements
+            .get(2)
+            .map(|placement| (placement.x, placement.y)),
+        Some((0x0580, 0x02c2))
     );
-    assert_eq!(decoded.placements[0].parameter_2, 0x8000);
+    assert_eq!(
+        decoded
+            .placements
+            .first()
+            .map(|placement| placement.parameter_2),
+        Some(0x8000)
+    );
 
     let table = SpeciesTable::load(rom, SpeciesMap::slice_zero()).unwrap();
     let eye = table.get(SpeciesId(0)).unwrap();

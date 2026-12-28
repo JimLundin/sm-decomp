@@ -30,7 +30,7 @@ fn lorom_banks_follow_one_another_in_the_file() {
     );
     assert_eq!(
         view.read(RomAddress::new(0x80, 0xffff), 2),
-        Ok(&[0x7f, 0x80][..])
+        Ok([0x7f, 0x80].as_slice())
     );
 }
 

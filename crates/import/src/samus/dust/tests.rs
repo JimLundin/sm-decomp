@@ -22,7 +22,7 @@ fn dust_looks_keep_their_order_attributes_and_visible_durations() {
     );
     assert_eq!(art.visits.map(NonZeroU16::get), [4, 2, 8, 1]);
     assert_eq!(
-        import(Lorom::new(&image[..image.len() - 1])),
+        import(Lorom::new(image.split_last().unwrap().1)),
         Err(Refused::new("wall-jump dust durations", Why::Outside))
     );
     write_test_bytes(&mut image, initial, &[1]);
