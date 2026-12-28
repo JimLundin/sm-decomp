@@ -25,7 +25,7 @@ impl Doors {
     }
 
     #[must_use]
-    pub const fn brightening(&self) -> bool {
+    pub const fn is_brightening(&self) -> bool {
         matches!(
             self,
             Self::Passing(Passage {
@@ -150,10 +150,11 @@ impl Phase {
 
     pub(crate) const fn picture(self) -> PassagePicture {
         match self {
-            Self::BeforeTheSlide(_) => PassagePicture::KeepsOldFront,
-            Self::Arriving { n, .. } if n.get() == WorkFrames::<LAST_ARRIVING>::LOWEST.get() => {
-                PassagePicture::KeepsOldFront
-            }
+            Self::BeforeTheSlide(_)
+            | Self::Arriving {
+                n: WorkFrames::<LAST_ARRIVING>::LOWEST,
+                ..
+            } => PassagePicture::KeepsOldFront,
             Self::Arriving { .. }
             | Self::Brightening(_)
             | Self::Darkening(_)

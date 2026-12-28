@@ -9,7 +9,7 @@ pub enum ActorsAfterDoor {
 
 #[must_use]
 pub fn actors_after_door_report(before_door: &Doors, report: &Report) -> ActorsAfterDoor {
-    if before_door.brightening() || !report.runs.contains(Activity::Enemies) {
+    if before_door.is_brightening() || !report.runs.contains(Activity::Enemies) {
         ActorsAfterDoor::Held
     } else {
         ActorsAfterDoor::Opportunity

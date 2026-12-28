@@ -143,6 +143,6 @@ impl<A: PopulationTurn, E: DoorExport<Inputs = A::Inputs>> PassageCut<'_, A, E> 
 }
 
 fn has_preexport_offer(doors: &Doors, work: WorkStart, fade: PassageWork) -> bool {
-    doors.brightening()
+    doors.is_brightening()
         && admitted_brightening_turns(work, fade).any(|turn| turn == BrighteningTurn::Actors)
 }
