@@ -784,15 +784,11 @@ impl Differences {
     }
 }
 
-fn progress_differences(
-    vector: &Vector,
-    expected: &Doors,
-    stepped: &Stepped,
-    found: &mut Differences,
-) {
+fn check_after_keys(vector: &Vector) {
     let after = &vector.after;
-    assert!(
-        after.unknown.0.is_empty(),
+    assert_eq!(
+        after.unknown.0,
+        BTreeSet::new(),
         "unknown after keys: {:?}",
         after.unknown.0
     );
@@ -801,6 +797,16 @@ fn progress_differences(
         vector.complete_load.is_some(),
         "completed_load answers complete_load"
     );
+}
+
+fn progress_differences(
+    vector: &Vector,
+    expected: &Doors,
+    stepped: &Stepped,
+    found: &mut Differences,
+) {
+    let after = &vector.after;
+    check_after_keys(vector);
     let expected_progress = passage_of(expected);
     let actual = passage_of(stepped.exports.doors());
     if after.passage.contents.is_some() {
@@ -847,6 +853,64 @@ fn check_colours(vector: &Vector, scene: &Scene, found: &mut Differences) {
     }
 }
 
+fn check_report(after: &AfterRecord, report: &rooms::doors::Report, found: &mut Differences) {
+    found.check(
+        "runs",
+        &format!("{:?}", runs(&after.runs)),
+        &format!("{:?}", report.runs),
+    );
+    found.check(
+        "load",
+        &format!("{:?}", after.load.map(DoorwayId)),
+        &format!("{:?}", report.load),
+    );
+    found.check(
+        "lines_end",
+        &format!(
+            "{:?}",
+            after.lines_end.unwrap_or(PassageLineEffects::Continue)
+        ),
+        &format!("{:?}", report.lines_end),
+    );
+    found.check(
+        "music",
+        &format!("{:?}", after.music),
+        &format!("{:?}", report.music),
+    );
+    check_report_sounds(after, report, found);
+}
+
+fn check_report_sounds(
+    after: &AfterRecord,
+    report: &rooms::doors::Report,
+    found: &mut Differences,
+) {
+    let expected_sound = SoundExpectations::of(&after.sounds);
+    found.check(
+        "sounds",
+        &format!("{:?}", (expected_sound.offer, expected_sound.permission)),
+        &format!("{:?}", (report.sound_offer, report.sound_permission)),
+    );
+    found.check(
+        "her_sounds",
+        &format!("{:?}", her_sound(&after.her_sounds)),
+        &format!("{:?}", report.her_sound),
+    );
+    found.check(
+        "finished",
+        &format!("{:?}", finishing(after)),
+        &format!("{:?}", report.finishing),
+    );
+    found.check(
+        "minimap_on",
+        &format!(
+            "{:?}",
+            after.minimap_on.unwrap_or(PassageMiniMap::Unchanged)
+        ),
+        &format!("{:?}", report.minimap_on),
+    );
+}
+
 fn differences(vector: &Vector, doors_before: &Doors, stepped: &Stepped) -> Vec<String> {
     let after = &vector.after;
     let exports = &stepped.exports;
@@ -878,53 +942,7 @@ fn differences(vector: &Vector, doors_before: &Doors, stepped: &Stepped) -> Vec<
         &format!("{:?}", scene.seen),
     );
     check_colours(vector, scene, &mut found);
-    found.check(
-        "runs",
-        &format!("{:?}", runs(&after.runs)),
-        &format!("{:?}", report.runs),
-    );
-    found.check(
-        "load",
-        &format!("{:?}", after.load.map(DoorwayId)),
-        &format!("{:?}", report.load),
-    );
-    found.check(
-        "lines_end",
-        &format!(
-            "{:?}",
-            after.lines_end.unwrap_or(PassageLineEffects::Continue)
-        ),
-        &format!("{:?}", report.lines_end),
-    );
-    found.check(
-        "music",
-        &format!("{:?}", after.music),
-        &format!("{:?}", report.music),
-    );
-    let expected_sound = SoundExpectations::of(&after.sounds);
-    found.check(
-        "sounds",
-        &format!("{:?}", (expected_sound.offer, expected_sound.permission)),
-        &format!("{:?}", (report.sound_offer, report.sound_permission)),
-    );
-    found.check(
-        "her_sounds",
-        &format!("{:?}", her_sound(&after.her_sounds)),
-        &format!("{:?}", report.her_sound),
-    );
-    found.check(
-        "finished",
-        &format!("{:?}", finishing(after)),
-        &format!("{:?}", report.finishing),
-    );
-    found.check(
-        "minimap_on",
-        &format!(
-            "{:?}",
-            after.minimap_on.unwrap_or(PassageMiniMap::Unchanged)
-        ),
-        &format!("{:?}", report.minimap_on),
-    );
+    check_report(after, report, &mut found);
     let passing = report.passing == rooms::doors::DoorActivity::Passing;
     found.check(
         "passing",
