@@ -5,6 +5,7 @@ use super::{
 use crate::exact::encode::display::RoomDisplay;
 use data::assets::actors::{CERES_DOOR, EnemyTileSource};
 use data::assets::art::Tile;
+use std::array::repeat;
 
 const COMMON: EnemyTileSource = EnemyTileSource::Common;
 const DOORS: EnemyTileSource = EnemyTileSource::Species(CERES_DOOR);
@@ -121,7 +122,7 @@ struct RequestedSheet {
 
 fn trial_sheets(indigo: Tile) -> EnemySheets {
     EnemySheets::from([
-        (COPPER, TileSheet(Vec::from([Tile([[5; 8]; 8])]))),
+        (COPPER, TileSheet(Vec::from([Tile(repeat([5; 8]))]))),
         (INDIGO, TileSheet(Vec::from([indigo]))),
     ])
 }
@@ -183,7 +184,7 @@ fn check_placement(
 #[test]
 fn configured_enemy_sheets_keep_offsets_word_order_and_overwrites() {
     check_placement(
-        &trial_sheets(Tile([[10; 8]; 8])),
+        &trial_sheets(Tile(repeat([10; 8]))),
         [
             RequestedSheet {
                 source: COPPER,
@@ -210,7 +211,7 @@ fn configured_enemy_sheets_keep_offsets_word_order_and_overwrites() {
         ],
     );
     check_placement(
-        &trial_sheets(Tile([[6; 8]; 8])),
+        &trial_sheets(Tile(repeat([6; 8]))),
         [
             RequestedSheet {
                 source: COPPER,
@@ -266,8 +267,12 @@ fn check_late_refusal(sheets: &EnemySheets, last: TileRef, prior: &[u16]) {
 fn late_sheet_refusal_preserves_waiting_plan_and_direct_memory() {
     let page = super::index(super::Room(super::RoomTarget::SpritePage));
     let prior = vec![0x1734; page.checked_add(64).unwrap()];
-    check_late_refusal(&trial_sheets(Tile([[19; 8]; 8])), TileRef(3), &prior);
-    check_late_refusal(&trial_sheets(Tile([[6; 8]; 8])), TileRef(u16::MAX), &prior);
-    let absent = EnemySheets::from([(COPPER, TileSheet(Vec::from([Tile([[5; 8]; 8])])))]);
+    check_late_refusal(&trial_sheets(Tile(repeat([19; 8]))), TileRef(3), &prior);
+    check_late_refusal(
+        &trial_sheets(Tile(repeat([6; 8]))),
+        TileRef(u16::MAX),
+        &prior,
+    );
+    let absent = EnemySheets::from([(COPPER, TileSheet(Vec::from([Tile(repeat([5; 8]))])))]);
     check_late_refusal(&absent, TileRef(3), &prior);
 }
