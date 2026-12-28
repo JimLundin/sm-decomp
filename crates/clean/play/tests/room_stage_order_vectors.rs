@@ -60,7 +60,9 @@ struct LateReachVector {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-struct ReachRefused;
+enum ReachRefused {
+    Refused,
+}
 
 struct ReachOwner {
     answer: OwnerAnswer,
@@ -79,7 +81,7 @@ impl LateReachReceiver for ReachOwner {
         match self.answer {
             OwnerAnswer::Standing => Ok(Some(STANDING)),
             OwnerAnswer::Nothing => Ok(None),
-            OwnerAnswer::Refused => Err(ReachRefused),
+            OwnerAnswer::Refused => Err(ReachRefused::Refused),
         }
     }
 }
@@ -217,7 +219,9 @@ fn each_constructed_late_reach_selects_the_completed_player_and_earlier_choice_o
         match row.result.unwrap_or(OwnerAnswer::Standing) {
             OwnerAnswer::Standing => assert_eq!(done.result, Ok(Some(STANDING)), "{id}: receipt"),
             OwnerAnswer::Nothing => assert_eq!(done.result, Ok(None), "{id}: no receipt"),
-            OwnerAnswer::Refused => assert_eq!(done.result, Err(ReachRefused), "{id}: refusal"),
+            OwnerAnswer::Refused => {
+                assert_eq!(done.result, Err(ReachRefused::Refused), "{id}: refusal");
+            }
         }
         if row.earlier_pose_from == Some(EarlierPoseFrom::CarriedPlayer) {
             assert_selected(id, &done);
@@ -242,7 +246,7 @@ fn each_owner_answer_returns_directly_after_one_selected_visit() {
     for (answer, expected) in [
         (OwnerAnswer::Standing, Ok(Some(STANDING))),
         (OwnerAnswer::Nothing, Ok(None)),
-        (OwnerAnswer::Refused, Err(ReachRefused)),
+        (OwnerAnswer::Refused, Err(ReachRefused::Refused)),
     ] {
         let id = format!("{answer:?}");
         let done = exchange(
