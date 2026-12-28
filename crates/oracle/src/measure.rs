@@ -39,7 +39,7 @@ struct Decompression {
     end: Option<BeamMoment>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 struct Frame {
     overrun: Option<u32>,
     room: u16,
@@ -182,11 +182,17 @@ impl Measurements {
             text,
             "- frames {frames}, busy (overrun NMI) frames {overrun}"
         );
-        for span in consecutive_frames(&self.frames, |frame| frame.overrun.is_some()) {
-            busy_report(&mut text, &self.frames, span);
+        for found in consecutive_frames(&self.frames, |frame| frame.overrun.is_some())
+            .into_iter()
+            .filter_map(|run| span(&self.frames, run))
+        {
+            busy_report(&mut text, &found);
         }
-        for span in consecutive_frames(&self.frames, |frame| DOOR_STATES.contains(&frame.state)) {
-            door_report(&mut text, &self.frames, span);
+        for found in consecutive_frames(&self.frames, |frame| DOOR_STATES.contains(&frame.state))
+            .into_iter()
+            .filter_map(|run| span(&self.frames, run))
+        {
+            door_report(&mut text, &found);
         }
         self.report_decompressions(&mut text, rom);
         self.report_hdma(&mut text);
@@ -223,17 +229,23 @@ fn consecutive_frames(frames: &[Frame], include: impl Fn(&Frame) -> bool) -> Vec
     spans
 }
 
-struct Span<'a> {
-    before: &'a Frame,
-    during: &'a [Frame],
-    after: &'a Frame,
+struct Span {
+    run: FrameRun,
+    before: Frame,
+    during: Vec<Frame>,
+    after: Frame,
 }
 
-fn span(frames: &[Frame], first: usize, last: usize) -> Option<Span<'_>> {
+fn span(frames: &[Frame], run: FrameRun) -> Option<Span> {
+    let FrameRun { first, last } = run;
     Some(Span {
-        before: frames.get(first.saturating_sub(1))?,
-        during: frames.get(first..=last)?,
-        after: frames.get(last.checked_add(1)?).or_else(|| frames.last())?,
+        run,
+        before: frames.get(first.saturating_sub(1)).copied()?,
+        during: frames.get(first..=last)?.to_vec(),
+        after: frames
+            .get(last.checked_add(1)?)
+            .or_else(|| frames.last())
+            .copied()?,
     })
 }
 
@@ -242,15 +254,13 @@ struct InterruptedAddress {
     count: usize,
 }
 
-fn busy_report(text: &mut String, frames: &[Frame], FrameRun { first, last }: FrameRun) {
-    let Some(Span {
+fn busy_report(text: &mut String, found: &Span) {
+    let Span {
+        run: FrameRun { first, last },
         before,
         during,
         after,
-    }) = span(frames, first, last)
-    else {
-        return;
-    };
+    } = found;
     let mut pcs: BTreeMap<u32, usize> = BTreeMap::new();
     for pc in during.iter().filter_map(|frame| frame.overrun) {
         let count = pcs.entry(pc).or_default();
@@ -280,26 +290,25 @@ fn busy_report(text: &mut String, frames: &[Frame], FrameRun { first, last }: Fr
     );
 }
 
-fn door_report(text: &mut String, frames: &[Frame], FrameRun { first, last }: FrameRun) {
-    if let Some(Span {
+fn door_report(text: &mut String, found: &Span) {
+    let Span {
+        run: FrameRun { first, last },
         before,
         during,
         after,
-    }) = span(frames, first, last)
-    {
-        let busy = during
-            .iter()
-            .filter(|frame| frame.overrun.is_some())
-            .count();
-        let uploads: usize = during.iter().map(|frame| frame.apu_writes).sum();
-        let _ = writeln!(
-            text,
-            "  - door transition frames {first}-{last} ({} frames, {busy} busy): room {:04X} -> {:04X}; APU port writes {uploads}",
-            during.len(),
-            before.room,
-            after.room
-        );
-    }
+    } = found;
+    let busy = during
+        .iter()
+        .filter(|frame| frame.overrun.is_some())
+        .count();
+    let uploads: usize = during.iter().map(|frame| frame.apu_writes).sum();
+    let _ = writeln!(
+        text,
+        "  - door transition frames {first}-{last} ({} frames, {busy} busy): room {:04X} -> {:04X}; APU port writes {uploads}",
+        during.len(),
+        before.room,
+        after.room
+    );
 }
 
 fn decompression_duration(call: &Decompression) -> String {
