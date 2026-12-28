@@ -86,16 +86,16 @@ impl AuthoredShow {
     fn edit(&self, rows: &mut Program<BabyFamily>) {
         let figure = self.routine.figure(Some(self.step)).unwrap();
         let at = named_show(figure, rows);
-        let Some(&Step::Show {
+        let HeldBaby {
             shows: BabyShow {
                 figure: shown,
                 look,
             },
             hold,
-        }) = rows.step(at)
-        else {
-            panic!("an authored row names a show");
-        };
+        } = rows
+            .step(at)
+            .and_then(HeldBaby::read)
+            .expect("an authored row names a show");
         let edited = Step::Show {
             shows: BabyShow {
                 figure: shown,
@@ -114,9 +114,11 @@ impl AuthoredShow {
 }
 
 fn recolour_entrance(rows: &mut Program<BabyFamily>, entrance: StepIndex, colour: BabyColours) {
-    let Some(Step::Signal(BabySignal::Colours(_))) = rows.step(entrance) else {
-        panic!("a glow show follows its colour signal");
-    };
+    assert_ne!(
+        rows.step(entrance).and_then(signalled_colours),
+        None,
+        "a glow show follows its colour signal"
+    );
     *rows.step_mut(entrance).unwrap() = Step::Signal(BabySignal::Colours(colour));
 }
 
@@ -604,21 +606,71 @@ fn is_parity_choice(row: &Step<BabyFamily>) -> bool {
 }
 
 fn parity_choice(rows: &mut Program<BabyFamily>) -> &mut BabyChoice {
-    let row = rows
-        .steps_mut()
+    rows.steps_mut()
         .iter_mut()
-        .find(|row| is_parity_choice(row))
-        .unwrap();
-    let Step::Family(choice) = row else {
-        panic!("the row is the parity choice")
-    };
-    choice
+        .find_map(family_mut)
+        .expect("the row is the parity choice")
+}
+
+const fn family_mut(row: &mut Step<BabyFamily>) -> Option<&mut BabyChoice> {
+    match row {
+        Step::Family(choice) => Some(choice),
+        Step::Show { .. }
+        | Step::Goto(_)
+        | Step::Repeat { .. }
+        | Step::Signal(_)
+        | Step::Spawn(_)
+        | Step::End => None,
+    }
+}
+
+const fn shows_mut(row: &mut Step<BabyFamily>) -> Option<&mut BabyShow> {
+    match row {
+        Step::Show { shows, .. } => Some(shows),
+        Step::Family(_)
+        | Step::Goto(_)
+        | Step::Repeat { .. }
+        | Step::Signal(_)
+        | Step::Spawn(_)
+        | Step::End => None,
+    }
+}
+
+const fn signalled_colours(row: &Step<BabyFamily>) -> Option<BabyColours> {
+    match row {
+        &Step::Signal(BabySignal::Colours(colours)) => Some(colours),
+        Step::Signal(BabySignal::Cry)
+        | Step::Show { .. }
+        | Step::Family(_)
+        | Step::Goto(_)
+        | Step::Repeat { .. }
+        | Step::Spawn(_)
+        | Step::End => None,
+    }
+}
+
+#[derive(Clone, Copy)]
+struct HeldBaby {
+    shows: BabyShow,
+    hold: Frames,
+}
+
+impl HeldBaby {
+    const fn read(row: &Step<BabyFamily>) -> Option<Self> {
+        match row {
+            &Step::Show { shows, hold } => Some(Self { shows, hold }),
+            Step::Family(_)
+            | Step::Goto(_)
+            | Step::Repeat { .. }
+            | Step::Signal(_)
+            | Step::Spawn(_)
+            | Step::End => None,
+        }
+    }
 }
 
 fn rename_show(row: &mut Step<BabyFamily>, figure: BabyFigure) {
-    let Step::Show { shows, .. } = row else {
-        panic!("the edit names a show")
-    };
+    let shows = shows_mut(row).expect("the edit names a show");
     shows.figure = figure;
 }
 

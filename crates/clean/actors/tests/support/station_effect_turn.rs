@@ -165,12 +165,19 @@ impl StationEffectVector {
         let saved = toml::to_string(&roster).unwrap();
         let restored: StationActors = toml::from_str(&saved).unwrap();
         assert_eq!(restored, roster, "{}: roster round trip", self.id);
-        assert!(
-            restored.ridley_picture_admitted(content),
+        let admitted = Some(&restored);
+        assert_eq!(
+            admitted.filter(|actors| actors.ridley_picture_admitted(content)),
+            admitted,
             "{}: Ridley restore",
             self.id
         );
-        assert!(restored.doors_admitted(doors), "{}: door restore", self.id);
+        assert_eq!(
+            admitted.filter(|actors| actors.doors_admitted(doors)),
+            admitted,
+            "{}: door restore",
+            self.id
+        );
         restored
     }
 
