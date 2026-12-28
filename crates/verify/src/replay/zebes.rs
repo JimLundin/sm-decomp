@@ -261,8 +261,8 @@ fn word(record: &FrameRecord, index: usize) -> Result<u16, Outcome> {
     ]))
 }
 
-fn quantity(field: &str, value: impl Into<i64>) -> Observation {
-    Observation::quantity(format!("zebes.{field}"), value.into())
+fn quantity(field: &str, value: i64) -> Observation {
+    Observation::quantity(format!("zebes.{field}"), value)
 }
 
 fn packed(field: &str, values: impl IntoIterator<Item = u16>) -> Observation {
@@ -357,7 +357,7 @@ pub(crate) fn actual(
     let mut fields = Vec::from([
         Observation::encoded("zebes.stage", &phase)?,
         Observation::encoded("zebes.light", &ObservedLight::carried(picture.light))?,
-        quantity("mosaic", picture.mosaic.get()),
+        quantity("mosaic", i64::from(picture.mosaic.get())),
         Observation::encoded("zebes.view", &picture.view)?,
         Observation::encoded("zebes.counter", &counter)?,
         packed(
@@ -371,9 +371,9 @@ pub(crate) fn actual(
                 y_fraction,
             ],
         ),
-        quantity("energy", state.health.energy.whole.get()),
-        quantity("maximum", capacity.get()),
-        quantity("finished", clock.finished_frames),
+        quantity("energy", i64::from(state.health.energy.whole.get())),
+        quantity("maximum", i64::from(capacity.get())),
+        quantity("finished", i64::from(clock.finished_frames)),
         Observation::encoded(
             "zebes.flow",
             &match state.flow {
@@ -501,9 +501,9 @@ pub(crate) fn expected(
         .ok_or_else(|| data_failure(Some(current.index), "flight observed destination"))?;
     let mut semantics = Vec::from([
         Observation::encoded("zebes.light", &ObservedLight::recorded(b(0x0051)?))?,
-        quantity("energy", w(ENERGY)?),
-        quantity("maximum", w(ENERGY_CAPACITY)?),
-        quantity("finished", w(FINISHED)?),
+        quantity("energy", i64::from(w(ENERGY)?)),
+        quantity("maximum", i64::from(w(ENERGY_CAPACITY)?)),
+        quantity("finished", i64::from(w(FINISHED)?)),
         Observation::encoded("zebes.flow", &route)?,
         Observation::encoded("zebes.destination", &start)?,
     ]);
@@ -582,7 +582,7 @@ fn expected_picture(current: &FrameRecord, stage: Stage) -> Result<Vec<Observati
     };
     semantics.extend([
         Observation::encoded("zebes.stage", &stage)?,
-        quantity("mosaic", (b(0x0057)? >> 4).saturating_add(1)),
+        quantity("mosaic", i64::from((b(0x0057)? >> 4).saturating_add(1))),
         Observation::encoded(
             "zebes.view",
             &if b(0x0055)? == 1 {
