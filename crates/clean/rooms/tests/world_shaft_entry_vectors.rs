@@ -237,14 +237,21 @@ fn grid(cell_at: impl Fn(Cell) -> RoomCell) -> RoomCells {
     RoomCells::new(COLUMNS, cells).expect("a shaft's cells")
 }
 
-fn grid_of(records: &[CellRecord]) -> RoomCells {
-    let mut cells = grid(|_| RoomCell {
+fn air_cell(_at: Cell) -> RoomCell {
+    RoomCell {
         kind: CellKind::Air,
         look: Look::unflipped(Picture::new(0).expect("a picture")),
         mark: Mark::Number(0),
-    });
+    }
+}
+
+fn grid_of(records: &[CellRecord]) -> RoomCells {
+    let mut cells = grid(air_cell);
     for record in records {
-        *cells.get_mut(cell(record.at)).expect("a cell of the shaft") = record.cell();
+        cells
+            .get_mut(cell(record.at))
+            .expect("a cell of the shaft")
+            .clone_from(&record.cell());
     }
     cells
 }
@@ -423,13 +430,17 @@ struct GetawayShaft {
 }
 
 impl GetawayShaft {
+    fn cell_at(at: Cell) -> RoomCell {
+        RoomCell {
+            kind: Self::kind_in_column(at.x),
+            look: Look::unflipped(Picture::new(at.y).expect("a picture")),
+            mark: Mark::Number(0),
+        }
+    }
+
     fn new() -> Self {
         Self {
-            grid: grid(|at| RoomCell {
-                kind: Self::kind_in_column(at.x),
-                look: Look::unflipped(Picture::new(at.y).expect("a picture")),
-                mark: Mark::Number(0),
-            }),
+            grid: grid(Self::cell_at),
         }
     }
 
@@ -475,6 +486,12 @@ fn enter_shaft(view: RoomView, grid: &mut RoomCells) -> ShaftObservation {
 }
 
 impl ShaftObservation {
+    fn observe(self, record: &Observation, shaft: &mut GetawayShaft) -> Self {
+        let next = self.advance(&record.id, &mut shaft.grid);
+        next.check(record, shaft);
+        next
+    }
+
     fn advance(self, id: &str, grid: &mut RoomCells) -> Self {
         let next = match id {
             "R-entry-setup" => Some(enter_shaft(self.view, grid)),
@@ -543,15 +560,14 @@ fn every_observation_holds() {
             hold: HoldTurns(3),
         },
     };
-    let mut carried = ShaftObservation {
+    let first = ShaftObservation {
         view,
         placement: DoorPlacement::Absent,
         haze: HazeRecord::None,
     };
     assert_eq!(file.observation.len(), 5);
-    let _ = vector_file::for_each_case(&file.observation, |record| {
-        carried = carried.advance(&record.id, &mut shaft.grid);
-        carried.check(record, &shaft);
-    })
-    .expect("the vector suite contains cases");
+    let _ = file
+        .observation
+        .iter()
+        .fold(first, |carried, record| carried.observe(record, &mut shaft));
 }

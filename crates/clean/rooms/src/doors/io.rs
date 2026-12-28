@@ -230,14 +230,18 @@ impl Report {
     }
 
     pub(crate) const fn set_off(&mut self, aligned_start: Position, way: Heading) {
-        let ExposureTurn::Slide(service) = self.exposure else {
-            return;
-        };
-        let travel = match way {
-            Heading::Left => Side::Left,
-            Heading::Right => Side::Right,
-            Heading::Down | Heading::Up => return,
-        };
+        match (self.exposure, way) {
+            (ExposureTurn::Slide(service), Heading::Left) => {
+                self.depart(service, Side::Left, aligned_start);
+            }
+            (ExposureTurn::Slide(service), Heading::Right) => {
+                self.depart(service, Side::Right, aligned_start);
+            }
+            _ => {}
+        }
+    }
+
+    const fn depart(&mut self, service: ViewPosition, travel: Side, aligned_start: Position) {
         self.exposure = ExposureTurn::Depart { service, travel };
         self.aligned_start = Some(aligned_start);
     }
