@@ -214,7 +214,7 @@ impl<'a> AudioPlayback<'a> {
         cadence: FrameCadence,
     ) -> Result<AudioFrameReport, AudioFrameError> {
         let (next, report) = self.clone().play_once(work, cadence)?;
-        *self = next;
+        self.state = next.state;
         Ok(report)
     }
 
