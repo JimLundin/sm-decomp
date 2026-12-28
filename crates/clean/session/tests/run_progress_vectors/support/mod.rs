@@ -421,15 +421,15 @@ enum When {
 
 impl When {
     fn condition(&self) -> Option<Condition> {
-        Some(match self {
-            Self::Always(_) => return None,
-            &Self::Happened { event } => Condition::Happened(event),
-            Self::Defeated { bosses } => Condition::Defeated(bosses.enum_set()),
-            &Self::Has { item } => Condition::Has(item),
-            Self::MorphBallAndMissiles(_) => Condition::MorphBallAndMissiles,
-            Self::PowerBombs(_) => Condition::PowerBombs,
-            &Self::EnteredBy { entrance } => Condition::EnteredBy(DoorwayId(entrance)),
-        })
+        match self {
+            Self::Always(_) => None,
+            &Self::Happened { event } => Some(Condition::Happened(event)),
+            Self::Defeated { bosses } => Some(Condition::Defeated(bosses.enum_set())),
+            &Self::Has { item } => Some(Condition::Has(item)),
+            Self::MorphBallAndMissiles(_) => Some(Condition::MorphBallAndMissiles),
+            Self::PowerBombs(_) => Some(Condition::PowerBombs),
+            &Self::EnteredBy { entrance } => Some(Condition::EnteredBy(DoorwayId(entrance))),
+        }
     }
 }
 
