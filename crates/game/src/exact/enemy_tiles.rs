@@ -71,15 +71,14 @@ impl EnemyUploads {
         Some(())
     }
 
-    pub(crate) fn uploaded<'a>(&self, vram: &'a [u16]) -> Option<&'a [u16]> {
+    pub(crate) fn uploaded(&self) -> Option<Range<usize>> {
         let queued = match self {
             Self::Waiting(_) => 0,
             &Self::Staged { queued, .. } => queued,
             Self::FullyQueued => ENEMY_SHEET_BYTES,
         };
         let start = index(Room(RoomTarget::EnemySheet));
-        let end = start.checked_add(queued / WORD_BYTES)?;
-        vram.get(start..end)
+        Some(start..start.checked_add(queued / WORD_BYTES)?)
     }
 }
 
