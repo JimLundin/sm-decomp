@@ -113,12 +113,15 @@ impl Reactions {
             .chain(&self.tables.shootable)
             .flat_map(|row| row.iter().copied().flatten())
             .chain(self.tables.bombable.iter().copied());
-        let mut names = std::collections::BTreeSet::new();
-        self.all.iter().all(|reaction| names.insert(&reaction.name))
-            && marked_reactions.into_iter().all(|mark| match mark {
-                Mark::Reaction(id) => self.get(id).is_some(),
-                Mark::Scroll | Mark::Nothing(_) | Mark::Inert | Mark::Other(_) => true,
-            })
+        let names = self
+            .all
+            .iter()
+            .map(|reaction| &reaction.name)
+            .collect::<std::collections::BTreeSet<&String>>();
+        names.len() == self.all.len()
+            && marked_reactions
+                .into_iter()
+                .all(|mark| !matches!(mark, Mark::Reaction(id) if self.get(id).is_none()))
     }
 
     #[must_use]
@@ -146,13 +149,19 @@ impl Reactions {
         };
         let nybble = kind.nybble();
         if past_table(nybble, bts) {
-            return Err(Refused::PastTable { kind: nybble, bts });
+            Err(Refused::PastTable { kind: nybble, bts })
+        } else {
+            self.linked_mark(kind, area, bts)
         }
+    }
+
+    fn linked_mark(&self, kind: BlockKind, area: Area, bts: u8) -> Result<Option<Mark>, Refused> {
         let mark = self.nominal_mark(kind, area, bts);
         match mark {
-            Some(Mark::Reaction(id)) if self.get(id).is_none() => {
-                Err(Refused::NoReaction { kind: nybble, bts })
-            }
+            Some(Mark::Reaction(id)) if self.get(id).is_none() => Err(Refused::NoReaction {
+                kind: kind.nybble(),
+                bts,
+            }),
             Some(_) | None => Ok(mark),
         }
     }
@@ -192,26 +201,27 @@ impl Reactions {
     }
 
     fn special_mark(&self, kind: BlockKind, area: Area, bts: u8) -> Mark {
-        if let Some(mark) = by_area(&self.tables.special, area, bts).flatten() {
-            return mark;
-        }
-        if matches!(kind, BlockKind::Special(_))
-            && let Some(mark) = by_area(&self.tables.special_bombed, area, bts)
-        {
-            Mark::Other(mark)
-        } else {
-            Mark::Other(OtherMetAs::NoFamily)
+        match by_area(&self.tables.special, area, bts).flatten() {
+            Some(mark) => mark,
+            None => Mark::Other(self.bombed_special(kind, area, bts)),
         }
     }
 
+    fn bombed_special(&self, kind: BlockKind, area: Area, bts: u8) -> OtherMetAs {
+        let BlockKind::Special(_) = kind else {
+            return OtherMetAs::NoFamily;
+        };
+        by_area(&self.tables.special_bombed, area, bts).unwrap_or(OtherMetAs::NoFamily)
+    }
+
     fn inside(&self, kind: BlockKind, area: Area) -> Inside {
-        if let BlockKind::SpecialAir(Bts(raw)) = kind
-            && raw & AREA_TABLE != 0
-            && let Some(inside) = by_area(&self.tables.inside, area, raw)
-        {
-            inside
-        } else {
+        let BlockKind::SpecialAir(Bts(raw)) = kind else {
+            return Inside::HoldsNoPlace;
+        };
+        if raw & AREA_TABLE == 0 {
             Inside::HoldsNoPlace
+        } else {
+            by_area(&self.tables.inside, area, raw).unwrap_or(Inside::HoldsNoPlace)
         }
     }
 

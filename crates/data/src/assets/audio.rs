@@ -1,7 +1,7 @@
 use serde::Deserializer;
 use serde::de::{Error, MapAccess, Visitor};
+use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
-use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 pub use sound::audio::{
@@ -53,7 +53,7 @@ impl ResidentAudio {
             || self
                 .instruments
                 .iter()
-                .any(|instrument| self.samples.get(usize::from(instrument.sample.0)).is_none())
+                .any(|instrument| self.samples.get(instrument.sample.index()).is_none())
             || self.samples.iter().any(is_invalid_sample)
         {
             Err(Unfit::Resources)
@@ -64,17 +64,35 @@ impl ResidentAudio {
 }
 
 fn check_aliases(content: &Content, aliases: &CueAliases) -> Result<(), Unfit> {
-    let mut ports = BTreeSet::new();
-    for &cue in content.effects.keys() {
-        let alias = aliases.get(cue_name(cue)).ok_or(Unfit::CueAliases)?;
-        if alias.byte == 0
-            || content.effect_bank.queue(cue) != Ok(alias.group)
-            || !ports.insert((alias.group, alias.byte))
-        {
-            return Err(Unfit::CueAliases);
-        }
+    let ports = content
+        .effects
+        .keys()
+        .map(|&cue| alias_port(content, aliases, cue))
+        .collect::<Result<Vec<CueAlias>, Unfit>>()?;
+    if has_repeated_port(&ports) {
+        Err(Unfit::CueAliases)
+    } else {
+        Ok(())
     }
-    Ok(())
+}
+
+fn alias_port(content: &Content, aliases: &CueAliases, cue: CueId) -> Result<CueAlias, Unfit> {
+    let alias = aliases
+        .get(cue_name(cue))
+        .copied()
+        .ok_or(Unfit::CueAliases)?;
+    if alias.byte == 0 || content.effect_bank.queue(cue) != Ok(alias.group) {
+        Err(Unfit::CueAliases)
+    } else {
+        Ok(alias)
+    }
+}
+
+fn has_repeated_port(ports: &[CueAlias]) -> bool {
+    ports
+        .iter()
+        .enumerate()
+        .any(|(seen, port)| ports.iter().take(seen).any(|earlier| earlier == port))
 }
 
 const fn is_invalid_sample(sample: &SampleSource) -> bool {
@@ -95,6 +113,13 @@ pub struct Instrument {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SampleId(pub u16);
+
+impl SampleId {
+    #[must_use]
+    pub fn index(self) -> usize {
+        usize::from(self.0)
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Envelope {

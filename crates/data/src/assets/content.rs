@@ -141,14 +141,8 @@ impl Content {
         self.scenes.flashback.validate()?;
         self.scenes.zebes.validate()?;
         self.scenes.explosion.art.validate()?;
-        if self.save.completed == self.save.incomplete
-            || self.save.projection.iter().map(Vec::len).sum::<usize>() != save_files::PACKED_BYTES
-        {
-            return Err(InvalidContent::Save);
-        }
-        if !self.ceres.warning.english.is_admissible() {
-            return Err(InvalidContent::Warning);
-        }
+        check_save(&self.save)?;
+        check_warning(&self.ceres.warning)?;
         self.ceres
             .graphics
             .shaft
@@ -156,9 +150,7 @@ impl Content {
         self.projectiles
             .validate()
             .map_err(InvalidContent::Projectile)?;
-        if !self.intro_missile.is_well_formed() {
-            return Err(InvalidContent::IntroMissile);
-        }
+        check_intro_missile(&self.intro_missile)?;
         self.scenes
             .discovery
             .validate_pictures()
@@ -178,14 +170,10 @@ impl RoomGraphics {
         } = self;
         standard.validate()?;
 
-        if !landing_site::BEAM_LAYOUT.accepts(beam) {
-            Err(InvalidContent::ArrivalBeam)
-        } else if !shaft::OVERLAY_LAYOUT.accepts(&shaft.overlay) {
-            Err(InvalidContent::ShaftOverlayTiles)
-        } else if shaft_effects.len() == shaft::EFFECT_CELLS {
-            Ok(())
+        if landing_site::BEAM_LAYOUT.accepts(beam) {
+            check_shaft(shaft, shaft_effects)
         } else {
-            Err(InvalidContent::ShaftEffects)
+            Err(InvalidContent::ArrivalBeam)
         }
     }
 }
@@ -195,9 +183,7 @@ impl Rooms {
         self.world.validate().map_err(InvalidContent::World)?;
         self.starts.validate()?;
         self.validate_start_places()?;
-        if !self.reactions.has_valid_links() {
-            return Err(InvalidContent::Reaction);
-        }
+        check_reactions(&self.reactions)?;
         self.tilesets
             .validate_registry()
             .map_err(InvalidContent::Tileset)?;
@@ -230,9 +216,14 @@ impl Rooms {
     }
 
     fn validate_room(&self, room: &world::Room) -> Result<(), InvalidContent> {
-        if !world::rooms::LOADED.contains(&room.id) {
-            return Err(InvalidContent::Room(room.id));
+        if world::rooms::LOADED.contains(&room.id) {
+            self.validate_versions(room)
+        } else {
+            Err(InvalidContent::Room(room.id))
         }
+    }
+
+    fn validate_versions(&self, room: &world::Room) -> Result<(), InvalidContent> {
         let versions = room
             .conditional
             .iter()
@@ -250,16 +241,15 @@ impl Rooms {
         index: usize,
         version: &world::Version,
     ) -> Result<(), InvalidContent> {
-        let screens = room.size.count();
-        if screens == 0
-            || version.level.len() != room.size.blocks()
-            || version.scrolls.len() < screens
-        {
-            return Err(InvalidContent::RoomGeometry(room.id, index));
+        check_geometry(room, index, version)?;
+        if matches!(self.tilesets.get(version.tileset), Some(set) if set.id == version.tileset) {
+            self.validate_species(version)
+        } else {
+            Err(InvalidContent::Tileset(version.tileset))
         }
-        if !matches!(self.tilesets.get(version.tileset), Some(set) if set.id == version.tileset) {
-            return Err(InvalidContent::Tileset(version.tileset));
-        }
+    }
+
+    fn validate_species(&self, version: &world::Version) -> Result<(), InvalidContent> {
         let species = version.enemies.iter().map(|entry| entry.species).chain(
             version
                 .population
@@ -274,10 +264,78 @@ impl Rooms {
 }
 
 const fn other_species(family: world::ActorFamily) -> Option<crate::id::SpeciesId> {
-    let world::ActorFamily::Other { species, .. } = family else {
+    let world::ActorFamily::Other {
+        species: world::Species(species),
+        ..
+    } = family
+    else {
         return None;
     };
-    Some(crate::id::SpeciesId(species.0))
+    Some(crate::id::SpeciesId(species))
+}
+
+fn check_save(save: &save_files::Layout) -> Result<(), InvalidContent> {
+    if save.completed == save.incomplete
+        || save.projection.iter().map(Vec::len).sum::<usize>() != save_files::PACKED_BYTES
+    {
+        Err(InvalidContent::Save)
+    } else {
+        Ok(())
+    }
+}
+
+fn check_warning(warning: &ridley_warning::Art) -> Result<(), InvalidContent> {
+    if warning.english.is_admissible() {
+        Ok(())
+    } else {
+        Err(InvalidContent::Warning)
+    }
+}
+
+fn check_intro_missile(missile: &projectile::IntroMissile) -> Result<(), InvalidContent> {
+    if missile.is_well_formed() {
+        Ok(())
+    } else {
+        Err(InvalidContent::IntroMissile)
+    }
+}
+
+fn check_reactions(reactions: &blocks::Reactions) -> Result<(), InvalidContent> {
+    if reactions.has_valid_links() {
+        Ok(())
+    } else {
+        Err(InvalidContent::Reaction)
+    }
+}
+
+fn check_shaft(shaft: &shaft::Shaft, effects: &[art::Cell]) -> Result<(), InvalidContent> {
+    if shaft::OVERLAY_LAYOUT.accepts(&shaft.overlay) {
+        check_shaft_effects(effects)
+    } else {
+        Err(InvalidContent::ShaftOverlayTiles)
+    }
+}
+
+const fn check_shaft_effects(effects: &[art::Cell]) -> Result<(), InvalidContent> {
+    if effects.len() == shaft::EFFECT_CELLS {
+        Ok(())
+    } else {
+        Err(InvalidContent::ShaftEffects)
+    }
+}
+
+fn check_geometry(
+    room: &world::Room,
+    index: usize,
+    version: &world::Version,
+) -> Result<(), InvalidContent> {
+    let screens = room.size.count();
+    if screens == 0 || version.level.len() != room.size.blocks() || version.scrolls.len() < screens
+    {
+        Err(InvalidContent::RoomGeometry(room.id, index))
+    } else {
+        Ok(())
+    }
 }
 
 fn validate_doorway(doorway: &world::Doorway) -> Result<(), InvalidContent> {

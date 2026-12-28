@@ -319,10 +319,11 @@ impl NativeFigures {
 }
 
 pub(super) fn sprite_counts() -> HashMap<Pose, usize> {
-    let mut counts = HashMap::with_capacity(MAP.len());
-    for entry in MAP {
-        let count = counts.entry(entry.key).or_insert(0_usize);
-        *count = count.strict_add(1);
-    }
-    counts
+    MAP.iter()
+        .map(|entry| (entry.key, pose_count(entry.key)))
+        .collect()
+}
+
+fn pose_count(pose: Pose) -> usize {
+    MAP.iter().filter(|entry| entry.key == pose).count()
 }

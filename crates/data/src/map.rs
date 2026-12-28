@@ -119,14 +119,22 @@ fn insert_map(
 ) -> Result<types::Area, AreaMapFault> {
     let area = types::Area::try_from(map.area).map_err(AreaMapFault::Unmapped)?;
     let slot = &mut by_area[area];
-    if slot.is_some() {
-        return Err(AreaMapFault::Duplicate(map.area));
+    match slot {
+        Some(_) => Err(AreaMapFault::Duplicate(map.area)),
+        None => {
+            check_picture_count(&map, size)?;
+            let _ = slot.insert(map);
+            Ok(area)
+        }
     }
-    if map.pictures.len() != size {
-        return Err(AreaMapFault::PictureCount(map.area));
+}
+
+const fn check_picture_count(map: &AreaMap, size: usize) -> Result<(), AreaMapFault> {
+    if map.pictures.len() == size {
+        Ok(())
+    } else {
+        Err(AreaMapFault::PictureCount(map.area))
     }
-    *slot = Some(map);
-    Ok(area)
 }
 
 impl TryFrom<Vec<AreaMap>> for AreaMaps {
@@ -135,10 +143,10 @@ impl TryFrom<Vec<AreaMap>> for AreaMaps {
     fn try_from(maps: Vec<AreaMap>) -> Result<Self, Self::Error> {
         let size = usize::from(MAP_PICTURE_COLUMNS).wrapping_mul(usize::from(MAP_ROWS));
         let mut by_area = EnumMap::<types::Area, Option<AreaMap>>::default();
-        let mut order = Vec::with_capacity(maps.len());
-        for map in maps {
-            order.push(insert_map(&mut by_area, map, size)?);
-        }
+        let order = maps
+            .into_iter()
+            .map(|map| insert_map(&mut by_area, map, size))
+            .collect::<Result<Vec<types::Area>, AreaMapFault>>()?;
         let grouped = by_area
             .try_map(|area, map| map.ok_or_else(|| AreaMapFault::Missing(Area::from(area))))?;
         Ok(Self {
