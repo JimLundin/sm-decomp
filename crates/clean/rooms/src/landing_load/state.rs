@@ -208,8 +208,9 @@ impl PreparedMap {
         &self.0
     }
 
-    pub fn cells_mut(&mut self) -> &mut [MapCell] {
-        &mut self.0
+    pub(crate) fn overlaid(&self, leading: Vec<MapCell>) -> Self {
+        let rest = self.0.iter().copied().skip(leading.len());
+        Self(leading.into_iter().chain(rest).take(self.0.len()).collect())
     }
 }
 
