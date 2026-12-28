@@ -104,7 +104,7 @@ impl AuthoredShow {
             hold: self.hold.unwrap_or(hold),
         };
 
-        *rows.step_mut(at).unwrap() = edited;
+        replace_row(rows, at, edited);
         if let Some(colour) = self.colour {
             assert!(matches!(figure, BabyFigure::Glow(_)));
             let StepIndex(index) = at;
@@ -119,7 +119,11 @@ fn recolour_entrance(rows: &mut Program<BabyFamily>, entrance: StepIndex, colour
         None,
         "a glow show follows its colour signal"
     );
-    *rows.step_mut(entrance).unwrap() = Step::Signal(BabySignal::Colours(colour));
+    replace_row(rows, entrance, Step::Signal(BabySignal::Colours(colour)));
+}
+
+fn replace_row(rows: &mut Program<BabyFamily>, at: StepIndex, row: Step<BabyFamily>) {
+    *rows.step_mut(at).expect("the edited row exists") = row;
 }
 
 #[derive(Deserialize)]
@@ -135,20 +139,21 @@ impl SavedBaby {
     pub(crate) fn admitted(&self, program: &BabyProgram) -> Baby {
         let position = self.position.map(point);
         let baby = match (self.routine.figure(self.step), self.hold) {
-            (None, None) => Baby {
+            (None, None) => Some(Baby {
                 position,
                 ..Baby::NEW
-            },
-            (Some(figure), Some(hold)) => Baby {
+            }),
+            (Some(figure), Some(hold)) => Some(Baby {
                 cursor: Some(Cursor {
                     at: At::On(figure.step(program).unwrap()),
                     hold,
                     counter: None,
                 }),
                 position,
-            },
-            _ => panic!("only a held baby names its remaining hold"),
-        };
+            }),
+            _ => None,
+        }
+        .expect("only a held baby names its remaining hold");
         baby.restore(program).unwrap()
     }
 }
@@ -162,18 +167,24 @@ enum BossPhase {
 
 impl BossPhase {
     fn observed(phase: RidleyPhase) -> Self {
-        if matches!(phase, RidleyPhase::CoastingAbove(_)) {
-            return Self::CoastingAbove;
+        match phase {
+            RidleyPhase::CoastingAbove(_) => Some(Self::CoastingAbove),
+            RidleyPhase::Getaway(GetawayState::GetawayReady(_)) => Some(Self::GetawayReady),
+            RidleyPhase::Getaway(GetawayState::FlyingPast(_)) => Some(Self::FlyingPast),
+            RidleyPhase::Getaway(GetawayState::WarningReady)
+            | RidleyPhase::Attacking(_)
+            | RidleyPhase::Awake
+            | RidleyPhase::BodyFading { .. }
+            | RidleyPhase::EyeFading { .. }
+            | RidleyPhase::Retreating
+            | RidleyPhase::FakeRetreat
+            | RidleyPhase::Holding
+            | RidleyPhase::InFlight(_)
+            | RidleyPhase::ReadyToRoar { .. }
+            | RidleyPhase::Roaring { .. }
+            | RidleyPhase::Waiting { .. } => None,
         }
-        if matches!(phase, RidleyPhase::Getaway(GetawayState::GetawayReady(_))) {
-            Self::GetawayReady
-        } else {
-            assert!(matches!(
-                phase,
-                RidleyPhase::Getaway(GetawayState::FlyingPast(_))
-            ));
-            Self::FlyingPast
-        }
+        .expect("the boss is coasting above, ready or flying past")
     }
 }
 
@@ -586,10 +597,16 @@ impl BabyEdit {
                 admitted,
             } => {
                 let index = named_show(routine.figure(Some(step)).unwrap(), &rows);
-                rename_show(
-                    rows.step_mut(index).unwrap(),
-                    routine.figure(Some(name)).unwrap(),
-                );
+                let renamed = routine.figure(Some(name)).unwrap();
+                let HeldBaby { shows, hold } = rows
+                    .step(index)
+                    .and_then(HeldBaby::read)
+                    .expect("the edit names a show");
+                let show = BabyShow {
+                    figure: renamed,
+                    ..shows
+                };
+                replace_row(&mut rows, index, Step::Show { shows: show, hold });
                 admitted
             }
         };
@@ -616,18 +633,6 @@ const fn family_mut(row: &mut Step<BabyFamily>) -> Option<&mut BabyChoice> {
     match row {
         Step::Family(choice) => Some(choice),
         Step::Show { .. }
-        | Step::Goto(_)
-        | Step::Repeat { .. }
-        | Step::Signal(_)
-        | Step::Spawn(_)
-        | Step::End => None,
-    }
-}
-
-const fn shows_mut(row: &mut Step<BabyFamily>) -> Option<&mut BabyShow> {
-    match row {
-        Step::Show { shows, .. } => Some(shows),
-        Step::Family(_)
         | Step::Goto(_)
         | Step::Repeat { .. }
         | Step::Signal(_)
@@ -667,11 +672,6 @@ impl HeldBaby {
             | Step::End => None,
         }
     }
-}
-
-fn rename_show(row: &mut Step<BabyFamily>, figure: BabyFigure) {
-    let shows = shows_mut(row).expect("the edit names a show");
-    shows.figure = figure;
 }
 
 fn check_invalid(rows: &vector_file::NonEmpty<RefusedBaby>, content: &RidleyContent) {
@@ -785,37 +785,39 @@ impl BabyProgramVector {
 }
 
 impl BabyTrace {
+    fn initial(&self, content: &RidleyContent) -> CeresRidley {
+        let with_baby = CeresRidley {
+            baby: self.before.admitted(&content.baby_program),
+            ..placed()
+        };
+        match &self.boss {
+            Some(active) => active.actor(with_baby),
+            None => with_baby,
+        }
+    }
+
     fn check(&self, id: &str, turn_content: RidleySetup<'_>) {
         let Self {
-            before,
             boss,
             steps,
             restore_after,
+            ..
         } = self;
         let content = turn_content.content;
-        let with_baby = CeresRidley {
-            baby: before.admitted(&content.baby_program),
-            ..placed()
-        };
-        let initial = match boss {
-            Some(active) => active.actor(with_baby),
-            None => with_baby,
-        };
-        let mut ridley = initial;
         let mut trace = RidleyTrace {
             id,
-            initial,
+            initial: self.initial(content),
             turns: Vec::new(),
         };
         for (index, turn) in steps.iter().enumerate() {
             let cut = index.saturating_add(1);
             assert_eq!(turn.body.is_none(), boss.is_some());
             assert_eq!(turn.after.boss_phase.is_some(), boss.is_some());
-            let run = turn.run(ridley, cut, turn_content);
-            ridley = after_turn(ridley, run.as_ref());
+            let prior = trace.latest();
+            let run = turn.run(prior, cut, turn_content);
             let record = RecordedTurn {
                 row: turn,
-                after: ridley,
+                after: after_turn(prior, run.as_ref()),
                 receipt: run,
             };
             turn.after

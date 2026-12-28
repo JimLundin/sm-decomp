@@ -60,31 +60,30 @@ impl PieceRow {
         }
     }
 
-    fn piece(&self, names: &[&str]) -> SpritePiece {
+    const fn placement(&self) -> PiecePlacement {
         match *self {
-            Self::Plain(word, y, ref look) => sprite_piece(
-                PiecePlacement {
-                    word,
-                    y,
-                    palette: 0,
-                },
-                look,
-                names,
-            ),
-            Self::Coloured(word, y, ref look, palette) => {
-                sprite_piece(PiecePlacement { word, y, palette }, look, names)
-            }
+            Self::Plain(word, y, _) => PiecePlacement {
+                word,
+                y,
+                palette: 0,
+            },
+            Self::Coloured(word, y, _, palette) => PiecePlacement { word, y, palette },
         }
+    }
+
+    fn piece(&self, names: &[&str]) -> SpritePiece {
+        sprite_piece(self.placement(), self.look(), names)
     }
 }
 
 fn sprite_piece(placement: PiecePlacement, look: &str, names: &[&str]) -> SpritePiece {
     let PiecePlacement { word, y, palette } = placement;
     let x = match word {
-        0..=255 => word.cast_signed(),
-        256..=511 => word.cast_signed().strict_sub(512),
-        _ => panic!("a fixture column is 0 to 511"),
-    };
+        0..=255 => Some(word.cast_signed()),
+        256..=511 => Some(word.cast_signed().strict_sub(512)),
+        _ => None,
+    }
+    .expect("a fixture column is 0 to 511");
     let picture = names.iter().position(|&name| name == look).unwrap();
     SpritePiece {
         offset: PieceOffset::new(x, y).unwrap(),
@@ -408,25 +407,24 @@ fn drawn_rows(
 }
 
 impl PictureAfter {
-    fn with_plane_coordinates(mut self) -> Self {
-        for draw in self
-            .early
-            .iter_mut()
-            .chain(&mut self.body)
-            .chain(&mut self.late)
-        {
-            draw.use_plane_coordinates();
+    fn with_plane_coordinates(self) -> Self {
+        Self {
+            early: self.early.into_iter().map(DrawRow::on_plane).collect(),
+            body: self.body.map(DrawRow::on_plane),
+            late: self.late.into_iter().map(DrawRow::on_plane).collect(),
+            ..self
         }
-        self
     }
 }
 
 impl DrawRow {
-    fn use_plane_coordinates(&mut self) {
-        for (x, y, _, _) in &mut self.pieces {
-            *x = x.rem_euclid(512);
-            *y = y.rem_euclid(256);
-        }
+    fn on_plane(self) -> Self {
+        let pieces = self
+            .pieces
+            .into_iter()
+            .map(|(x, y, look, row)| (x.rem_euclid(512), y.rem_euclid(256), look, row))
+            .collect();
+        Self { pieces, ..self }
     }
 }
 
@@ -748,17 +746,29 @@ fn parts(row: &PartsRow) -> FightParts {
 
 pub(crate) fn empty_art() -> RidleyArt {
     RidleyArt {
-        tips: [SpriteFigure::EMPTY; TIP_LOOKS],
-        links: enum_map! { _ => SpriteFigure::EMPTY },
+        tips: core::array::from_fn(no_figure),
+        links: enum_map::EnumMap::from_fn(no_link),
         wings: WingFigures {
-            left: [SpriteFigure::EMPTY; WING_BEATS],
-            right: [SpriteFigure::EMPTY; WING_BEATS],
+            left: core::array::from_fn(no_figure),
+            right: core::array::from_fn(no_figure),
         },
-        babies: enum_map! { _ => SpriteFigure::EMPTY },
+        babies: enum_map::EnumMap::from_fn(no_baby),
         door: SpriteFigure::EMPTY,
         bodies: enum_map::EnumMap::default(),
         body_reactions: None,
     }
+}
+
+const fn no_figure(_: usize) -> SpriteFigure {
+    SpriteFigure::EMPTY
+}
+
+const fn no_link(_: LinkFigure) -> SpriteFigure {
+    SpriteFigure::EMPTY
+}
+
+const fn no_baby(_: BabyLook) -> SpriteFigure {
+    SpriteFigure::EMPTY
 }
 
 const BABY_SHOWN: BabyColours = BabyColours::Glow2;
