@@ -16,13 +16,13 @@ impl Image {
     }
 
     fn put(&mut self, bank: u8, offset: u16, words: &[u16]) {
-        let at = Lorom::new(&self.0)
-            .file_offset(RomAddress::new(bank, offset))
-            .unwrap();
-        let bytes = words.iter().flat_map(|word| word.to_le_bytes());
-        for (to, from) in self.0[at..].iter_mut().zip(bytes) {
-            *to = from;
-        }
+        self.0 = crate::rom::patched_image(
+            &self.0,
+            &[crate::rom::TestPatch::words(
+                RomAddress::new(bank, offset),
+                words,
+            )],
+        );
     }
 }
 
@@ -75,7 +75,7 @@ const LIST_LINKS: [ListLink; 10] = [
 ];
 
 fn scene() -> Image {
-    let mut image = Image(vec![0; 0x68000]);
+    let mut image = Image(crate::rom::blank_image(0x68000, &[]));
     for ListLink { header, list } in LIST_LINKS {
         image.put(0x8b, header, &[list]);
     }
@@ -197,7 +197,7 @@ fn an_instruction_the_intro_does_not_use_is_refused() {
 #[test]
 fn a_room_load_outside_its_grid_is_refused() {
     let size = |columns, rows| GridSize { columns, rows };
-    let cells = |count| vec![Block::default(); count];
+    let cells = |count| std::iter::repeat_n(Block::default(), count).collect::<Vec<Block>>();
     assert_eq!(room("test room", size(16, 16), cells(16 * 14)).err(), None);
     assert_eq!(room("test room", size(32, 16), cells(32 * 16)).err(), None);
     for (extent, count) in [
