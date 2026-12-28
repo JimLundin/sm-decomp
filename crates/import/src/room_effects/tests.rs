@@ -2,7 +2,7 @@ use super::{
     DELETE, Lorom, Place, Reader, SMOKE, SPRITEMAP_BANK, SheetBuilder, Why, finite_clip,
     shaft_burst,
 };
-use crate::rom::{write_test_bytes, write_test_words};
+use crate::rom::{TestPatch, blank_image, patched_image, test_offset};
 
 #[test]
 #[ignore = "requires the player's ROM"]
@@ -25,19 +25,22 @@ fn authenticated_release_supplies_both_effects() {
 
 #[test]
 fn finite_clip_preserves_pictures_and_rejects_extra_control() {
-    let mut image = vec![0; crate::rom::Rom::SIZE];
     let map = Place::new(SPRITEMAP_BANK, 0x8000);
-    let clip_start = Lorom::new(&image).file_offset(SMOKE).unwrap();
-    let map_start = Lorom::new(&image).file_offset(map).unwrap();
-    write_test_bytes(&mut image, map_start, &[1]);
-    write_test_words(&mut image, SMOKE, &[5, 0x8000, DELETE]);
+    let clip_start = test_offset(SMOKE);
+    let image = blank_image(
+        crate::rom::Rom::SIZE,
+        &[
+            TestPatch::bytes(test_offset(map), &[1]),
+            TestPatch::words(SMOKE, &[5, 0x8000, DELETE]),
+        ],
+    );
     let read = Reader::new(Lorom::new(&image), "test smoke");
     let [frame] = finite_clip(read, SMOKE, &mut SheetBuilder::new(read)).unwrap();
     assert_eq!(frame.hold.get(), 5);
     assert_eq!(frame.sprites.entries.len(), 1);
 
-    write_test_bytes(&mut image, clip_start + 4, &[0]);
-    let smoke_reader = Reader::new(Lorom::new(&image), "test smoke");
+    let extra = patched_image(&image, &[TestPatch::bytes(clip_start + 4, &[0])]);
+    let smoke_reader = Reader::new(Lorom::new(&extra), "test smoke");
     assert_eq!(
         finite_clip::<1>(smoke_reader, SMOKE, &mut SheetBuilder::new(smoke_reader)),
         Err(smoke_reader.refused(Why::Layout))
