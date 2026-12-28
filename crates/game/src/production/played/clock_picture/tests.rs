@@ -1,11 +1,7 @@
 use super::{ClockPicture, CountdownPicture, Figures};
 
-#[test]
-fn a_saved_ready_picture_publishes_without_drawing_it_again() {
+fn numbered_figures() -> Figures {
     use data::spritemap::{Spritemap, SpritemapEntry};
-    use hud::TimeLeft;
-    use types::Pair;
-
     let digit = |tile| Spritemap {
         entries: Vec::from([SpritemapEntry {
             attributes: data::spritemap::SpriteAttributes {
@@ -15,10 +11,18 @@ fn a_saved_ready_picture_publishes_without_drawing_it_again() {
             ..Default::default()
         }]),
     };
-    let figures = Figures {
+    Figures {
         frame: digit(11),
         digits: core::array::from_fn(|i| digit(u16::try_from(i).unwrap())),
-    };
+    }
+}
+
+#[test]
+fn a_saved_ready_picture_publishes_without_drawing_it_again() {
+    use hud::TimeLeft;
+    use types::Pair;
+
+    let figures = numbered_figures();
     let picture = |seconds| CountdownPicture::Shown {
         place: hud::PicturePlace::new(Pair { x: 128, y: 48 }).unwrap(),
         time: TimeLeft::new(0, seconds, 0).unwrap(),

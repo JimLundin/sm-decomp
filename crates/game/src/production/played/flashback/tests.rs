@@ -21,25 +21,14 @@ fn scene(brain: Vec<Step<Clip<ClipImage>>>) -> Scene {
     let pictures = Vec::from([Spritemap {
         entries: Vec::from([SpritemapEntry::default()]),
     }]);
+    let ring = |motion| show(RingLook { image, motion }, Frames::ONE);
     Scene {
         scene: EncounterContent {
             normal_palette: render::RowColours([render::Colour::BLACK; 16]),
             brain: Program(brain),
             ring: Program(Vec::from([
-                show(
-                    RingLook {
-                        image,
-                        motion: RingMotion::Forming,
-                    },
-                    Frames::ONE,
-                ),
-                show(
-                    RingLook {
-                        image,
-                        motion: RingMotion::Moving,
-                    },
-                    Frames::ONE,
-                ),
+                ring(RingMotion::Forming),
+                ring(RingMotion::Moving),
                 Step::Goto(StepIndex(1)),
             ])),
             small_burst: burst.clone(),
