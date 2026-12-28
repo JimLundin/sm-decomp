@@ -251,12 +251,13 @@ fn stop_child(child: &mut SessionChild, report: &mut CleanupReport) -> Option<Ex
     }
 }
 
-fn stop_rejected_child(child: &mut SessionChild) {
+fn reject_child(child: &mut SessionChild) -> OracleError {
     let mut report = CleanupReport::default();
     if stop_child(child, &mut report).is_none() {
         report.record("child exit unconfirmed", ErrorKind::Other);
     }
     report.stderr(child.process.id());
+    OracleError::Rom
 }
 
 fn write_cleanup_diagnostic(sink: &mut impl Write, owner: &str, diagnostic: &str) {
@@ -797,8 +798,7 @@ impl Lsnes {
         let pipes = (process.stdin.take(), process.stdout.take());
         let mut child = SessionChild::new(process);
         let (Some(requests), Some(stdout)) = pipes else {
-            stop_rejected_child(&mut child);
-            return Err(OracleError::Rom);
+            return Err(reject_child(&mut child));
         };
         let (sender, replies) = mpsc::channel();
         let _ = std::thread::spawn(move || forward_replies(stdout, &sender));
