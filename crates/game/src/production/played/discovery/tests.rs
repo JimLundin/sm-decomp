@@ -287,18 +287,16 @@ fn discovery_fires_saturated_hatch_marker_once() {
     assert_eq!(state.egg, Egg::Spent);
 }
 
-#[test]
-fn discovery_restore_checks_both_groups_and_preserves_the_next_turn() {
-    enum InvalidPool {
-        FragmentBeyondLimit(u8),
-        DuplicateFragment(u8),
-        DropletBeyondLimit(u8),
-        DuplicateDroplet(u8),
-    }
-    let art = scene();
-    let place = art.scene.home;
-    let discovery = Discovery::new(art).unwrap();
-    let state = |fragment_ids: &[u8], droplet_ids: &[u8]| DiscoveryState {
+#[derive(Clone, Copy)]
+enum InvalidPool {
+    FragmentBeyondLimit(u8),
+    DuplicateFragment(u8),
+    DropletBeyondLimit(u8),
+    DuplicateDroplet(u8),
+}
+
+fn gathered(place: Pair<Coord>, fragment_ids: &[u8], droplet_ids: &[u8]) -> DiscoveryState {
+    DiscoveryState {
         order: DiscoveryOrder::SceneFirst,
         fragments: Fragments::gathered(fragment_ids.iter().map(|&id| FlyingFragment {
             identity: PieceId(id),
@@ -311,10 +309,27 @@ fn discovery_restore_checks_both_groups_and_preserves_the_next_turn() {
             stage: DropletStage::Falling { steps: 0 },
         })),
         ..DiscoveryState::dormant()
-    };
+    }
+}
+
+fn invalid_pool(case: InvalidPool, place: Pair<Coord>) -> DiscoveryState {
+    let control = &[0];
+    match case {
+        InvalidPool::FragmentBeyondLimit(id) => gathered(place, &[id], control),
+        InvalidPool::DuplicateFragment(id) => gathered(place, &[id, id], control),
+        InvalidPool::DropletBeyondLimit(id) => gathered(place, control, &[id]),
+        InvalidPool::DuplicateDroplet(id) => gathered(place, control, &[id, id]),
+    }
+}
+
+#[test]
+fn discovery_restore_checks_both_groups_and_preserves_the_next_turn() {
+    let art = scene();
+    let place = art.scene.home;
+    let discovery = Discovery::new(art).unwrap();
     let rules = Rules::default();
     let mut run = Production::admit_scene(
-        mode(state(&[5, 0], &[3, 0])),
+        mode(gathered(place, &[5, 0], &[3, 0])),
         SceneContent::Discovery(Box::new(discovery)),
         rules.clone(),
     )
@@ -326,15 +341,8 @@ fn discovery_restore_checks_both_groups_and_preserves_the_next_turn() {
         InvalidPool::DropletBeyondLimit(4),
         InvalidPool::DuplicateDroplet(3),
     ] {
-        let control = &[0];
-        let invalid_discovery = match case {
-            InvalidPool::FragmentBeyondLimit(id) => state(&[id], control),
-            InvalidPool::DuplicateFragment(id) => state(&[id, id], control),
-            InvalidPool::DropletBeyondLimit(id) => state(control, &[id]),
-            InvalidPool::DuplicateDroplet(id) => state(control, &[id, id]),
-        };
         let invalid_state = crate::State {
-            mode: Some(mode(invalid_discovery)),
+            mode: Some(mode(invalid_pool(case, place))),
             ..crate::State::default()
         };
         let invalid = crate::production::SavedProduction {
@@ -378,65 +386,69 @@ const ONE_PIECE_ADMITTED: render::sprite::SpriteRequestOutcome =
         refused: render::budget::Pieces(0),
     };
 
-#[test]
-fn discovery_window_applies_to_encounter_and_caret() {
-    use super::{DrawGroup, Publication, SceneFigure, ScenePicture};
-    use actors::clock::Participation;
-    use core::num::Wrapping;
-    use data::assets::intro::CARET_COLOUR_ROW;
+fn one_piece_figure(picture: u16) -> render::sprite::SpriteFigure {
     use render::piece::PieceOffset;
     use render::sprite::{
         SpriteColourRow, SpriteFigure, SpriteLook, SpritePicture, SpritePiece, SpritePriority,
-        SpriteRequestOutcome, SpriteSize,
+        SpriteSize,
     };
+    SpriteFigure::new(
+        Vec::from([SpritePiece {
+            offset: PieceOffset::new(0, 0).unwrap(),
+            look: SpriteLook {
+                size: SpriteSize::Small,
+                picture: SpritePicture::new(picture).unwrap(),
+                colour_row: SpriteColourRow::FIRST,
+                priority: SpritePriority::BEHIND_ALL,
+                flip: types::Flip::None,
+            },
+        }]),
+        Vec::new(),
+    )
+    .unwrap()
+}
+
+fn render_at(
+    y: i16,
+    encounter: &std::sync::Arc<render::sprite::SpriteFigure>,
+    caret: &render::sprite::SpriteFigure,
+    row: render::sprite::SpriteColourRow,
+) -> render::sprite::SpriteFrame {
+    use super::{DrawGroup, Publication, SceneFigure, ScenePicture};
+    use core::num::Wrapping;
     use scenes::intro::{PictureName, ShownPicture};
-    use std::sync::Arc;
-    use types::Flip;
-
-    let figure = |picture| {
-        SpriteFigure::new(
-            Vec::from([SpritePiece {
-                offset: PieceOffset::new(0, 0).unwrap(),
-                look: SpriteLook {
-                    size: SpriteSize::Small,
-                    picture: SpritePicture::new(picture).unwrap(),
-                    colour_row: SpriteColourRow::FIRST,
-                    priority: SpritePriority::BEHIND_ALL,
-                    flip: Flip::None,
-                },
-            }]),
-            Vec::new(),
-        )
-        .unwrap()
+    let publication = Publication {
+        room: actors::clock::Participation::Skipped,
+        sounds: Vec::new(),
+        reply: DiscoveryReply::Playing,
+        picture: Some(ScenePicture {
+            groups: Vec::from([DrawGroup::Encounter(Vec::from([SceneFigure {
+                figure: std::sync::Arc::clone(encounter),
+                place: Pair { x: 25, y },
+                row,
+            }]))]),
+            scroll: Pair { x: 11, y: 7 },
+        }),
+        caret: Some(ShownPicture {
+            picture: PictureName(String::from("synthetic caret")),
+            place: Pair {
+                x: Wrapping(52),
+                y: Wrapping(u16::try_from(y.checked_add(7).unwrap()).unwrap()),
+            },
+        }),
     };
-    let encounter = Arc::new(figure(71));
-    let caret = figure(83);
+    publication.sprites(&[], Some(caret)).unwrap()
+}
+
+#[test]
+fn discovery_window_applies_to_encounter_and_caret() {
+    use data::assets::intro::CARET_COLOUR_ROW;
+    use render::sprite::{SpriteColourRow, SpriteRequestOutcome};
+
+    let encounter = std::sync::Arc::new(one_piece_figure(71));
+    let caret = one_piece_figure(83);
     let encounter_row = SpriteColourRow::of::<6>();
-
-    let render_at = |y: i16| {
-        let publication = Publication {
-            room: Participation::Skipped,
-            sounds: Vec::new(),
-            reply: DiscoveryReply::Playing,
-            picture: Some(ScenePicture {
-                groups: Vec::from([DrawGroup::Encounter(Vec::from([SceneFigure {
-                    figure: Arc::clone(&encounter),
-                    place: Pair { x: 25, y },
-                    row: encounter_row,
-                }]))]),
-                scroll: Pair { x: 11, y: 7 },
-            }),
-            caret: Some(ShownPicture {
-                picture: PictureName(String::from("synthetic caret")),
-                place: Pair {
-                    x: Wrapping(52),
-                    y: Wrapping(u16::try_from(y.checked_add(7).unwrap()).unwrap()),
-                },
-            }),
-        };
-        publication.sprites(&[], Some(&caret)).unwrap()
-    };
-    let admitted = render_at(382);
+    let admitted = render_at(382, &encounter, &caret, encounter_row);
 
     assert_eq!(admitted.outcomes, [ONE_PIECE_ADMITTED; 2]);
     let [caret_write, encounter_write] = admitted
@@ -447,7 +459,7 @@ fn discovery_window_applies_to_encounter_and_caret() {
     assert_eq!(encounter_write.look.colour_row, encounter_row);
     assert_eq!(caret_write.look.picture.get(), 83);
     assert_eq!(caret_write.look.colour_row, CARET_COLOUR_ROW);
-    let rejected = render_at(383);
+    let rejected = render_at(383, &encounter, &caret, encounter_row);
     assert_eq!(
         rejected.outcomes,
         [

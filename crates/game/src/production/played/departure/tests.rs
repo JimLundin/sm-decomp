@@ -120,85 +120,94 @@ fn completed_station(
     }
 }
 
-#[test]
-fn completed_station_and_restored_flight_refill_from_carried_progress() {
-    use super::{Carry, DepartureState, Room, Rules, Run, frame::flight, landing_site, zebes};
-    use crate::state::video::Video;
-    use flow::modes::{SceneObservation, schedule_scene_cut};
-
-    let room = super::super::tests::state(Vec::new());
-    let capacity = WholeEnergy::new(299).unwrap();
-    let health = player::health::State::start_of_play(WholeEnergy::new(61).unwrap());
-    let station = completed_station(health, &room.palette.current);
-    let departure = DepartureState::dispatched(None);
-    let mut video = Video::default();
-    let carry = Carry {
-        room: Room {
-            placement: landing_site::Placement {
+fn ceres_carry() -> super::Carry {
+    super::Carry {
+        room: super::Room {
+            placement: super::landing_site::Placement {
                 room: rooms::loader::RoomId(0),
                 camera: [0; 2],
                 samus: [0; 2],
             },
             station: 0,
         },
-        landing: landing_site::State::new(
-            landing_site::Area::Ceres,
-            landing_site::AreaMaps::default(),
-            landing_site::ShadowTilemaps {
+        landing: super::landing_site::State::new(
+            super::landing_site::Area::Ceres,
+            super::landing_site::AreaMaps::default(),
+            super::landing_site::ShadowTilemaps {
                 bg1: Vec::new(),
                 bg2: Vec::new(),
             },
         ),
+    }
+}
+
+fn depart(run: super::Run, health: player::health::State) -> DepartingFlight {
+    use flow::modes::{SceneObservation, schedule_scene_cut};
+    let current = run
+        .scene
+        .station()
+        .expect("the checkpoint must contain the last station picture");
+    let observed = SceneObservation::Station(
+        current
+            .model
+            .observe(scenes::blackout::FinishedPasses(0), None)
+            .unwrap(),
+    );
+    let plan = schedule_scene_cut(&run.departure, observed);
+    let start = plan
+        .flight_entry()
+        .expect("the completed station starts the flight");
+    assert_eq!(start.health, health);
+    let mut flying = super::frame::flight(start.clone());
+    flying.scene.stage = scenes::zebes::ZebesStage::Leaving;
+    DepartingFlight {
+        carry: run.carry,
+        flying,
+    }
+}
+
+fn fly_finished_frame(
+    flying: &mut super::zebes::State,
+    video: &mut crate::state::video::Video,
+    capacity: WholeEnergy,
+) -> super::zebes::Output {
+    let mut clock = crate::production::played::tests::clock();
+    let frame = super::zebes::Frame {
+        rules: super::Rules::REFERENCE.flight,
+        cut: super::zebes::Cut::Finished,
     };
-    let live = Run::from_station(station, departure, carry);
+    flying
+        .advance(
+            (video, &super::zebes::tests::bare_content()),
+            (frame, &mut clock),
+            capacity,
+        )
+        .unwrap()
+}
+
+#[test]
+fn completed_station_and_restored_flight_refill_from_carried_progress() {
+    use super::{DepartureState, Run, zebes};
+    use crate::state::video::Video;
+
+    let room = super::super::tests::state(Vec::new());
+    let capacity = WholeEnergy::new(299).unwrap();
+    let health = player::health::State::start_of_play(WholeEnergy::new(61).unwrap());
+    let station = completed_station(health, &room.palette.current);
+    let mut video = Video::default();
+    let live = Run::from_station(station, DepartureState::dispatched(None), ceres_carry());
     let checkpoint = canonical::try_to_bytes(&live).unwrap();
     let restored = canonical::from_bytes::<Run>(&checkpoint).unwrap();
     assert_eq!(restored, live);
 
-    let flights = [live, restored].map(|run| {
-        let current = run
-            .scene
-            .station()
-            .expect("the checkpoint must contain the last station picture");
-        let observed = SceneObservation::Station(
-            current
-                .model
-                .observe(scenes::blackout::FinishedPasses(0), None)
-                .unwrap(),
-        );
-        let plan = schedule_scene_cut(&run.departure, observed);
-        let start = plan
-            .flight_entry()
-            .expect("the completed station starts the flight");
-        assert_eq!(start.health, health);
-        let mut flying = flight(start.clone());
-        flying.scene.stage = scenes::zebes::ZebesStage::Leaving;
-        DepartingFlight {
-            carry: run.carry,
-            flying,
-        }
-    });
+    let flights = [live, restored].map(|run| depart(run, health));
     let [_, to_encode] = &flights;
     let saved_flight = canonical::try_to_bytes(to_encode).unwrap();
     let reopened_flight = canonical::from_bytes(&saved_flight).unwrap();
     let [live_flight, from_station_checkpoint] = flights;
     drop(from_station_checkpoint);
-    let content = zebes::tests::bare_content();
     for DepartingFlight { mut flying, .. } in [live_flight, reopened_flight] {
-        let mut clock = crate::production::played::tests::clock();
-        let out = flying
-            .advance(
-                (&mut video, &content),
-                (
-                    zebes::Frame {
-                        rules: Rules::REFERENCE.flight,
-                        cut: zebes::Cut::Finished,
-                    },
-                    &mut clock,
-                ),
-                capacity,
-            )
-            .unwrap();
+        let out = fly_finished_frame(&mut flying, &mut video, capacity);
         assert_ne!(
             out.scene.requests.handoff, None,
             "the finished flight must ask for the handoff"
