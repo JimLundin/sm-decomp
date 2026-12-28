@@ -83,7 +83,7 @@ fn zero() -> CountdownPicture {
 fn only_a_kept_clock_skips_art_checks_and_refusals_preserve_both_pictures() {
     use data::spritemap::{Spritemap, SpritemapEntry};
     let pieces = |n| Spritemap {
-        entries: vec![SpritemapEntry::default(); n],
+        entries: Vec::from_iter(core::iter::repeat_n(SpritemapEntry::default(), n)),
     };
     let art = Figures {
         frame: pieces(1),
@@ -106,7 +106,7 @@ fn only_a_kept_clock_skips_art_checks_and_refusals_preserve_both_pictures() {
 
     let framed = Figures {
         frame: pieces(65_530),
-        digits: core::array::from_fn(|_| pieces(1)),
+        digits: std::array::repeat(pieces(1)),
     };
     let mut restored_clock = before.clone();
     assert_eq!(
