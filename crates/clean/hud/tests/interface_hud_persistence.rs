@@ -268,7 +268,7 @@ fn assert_click_admission(turns: [&[HudEvent]; 2]) {
         events
             .iter()
             .find_map(|event| match event {
-                HudEvent::Click(offer) => Some(*offer),
+                &HudEvent::Click(offer) => Some(offer),
                 HudEvent::Switched { .. } => None,
             })
             .unwrap()

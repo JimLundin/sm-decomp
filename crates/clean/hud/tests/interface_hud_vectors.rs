@@ -758,10 +758,10 @@ mod convert {
     }
 
     pub(crate) fn load_changed(edit: &FixtureEdit) -> Result<VectorFile, String> {
-        let FixtureEdit {
+        let &FixtureEdit {
             original,
             replacement,
-        } = *edit;
+        } = edit;
         let text = vector_file::read("interface-hud")?;
         assert!(text.contains(original), "the file holds no {original}");
         load_text(&text.replacen(original, replacement, 1))
@@ -1673,19 +1673,19 @@ mod convert {
                 before_status_bar: Dropped::Nothing,
                 after_status_bar: Dropped::Nothing,
             },
-            Some(DroppedIn {
+            Some(&DroppedIn {
                 what,
                 when: None | Some(DropWhenIn::BeforeStatusBar),
             }) => FrameDrops {
-                before_status_bar: drop_of(*what),
+                before_status_bar: drop_of(what),
                 after_status_bar: Dropped::Nothing,
             },
-            Some(DroppedIn {
+            Some(&DroppedIn {
                 what,
                 when: Some(DropWhenIn::AfterStatusBar),
             }) => FrameDrops {
                 before_status_bar: Dropped::Nothing,
-                after_status_bar: drop_of(*what),
+                after_status_bar: drop_of(what),
             },
         }
     }
@@ -1900,14 +1900,14 @@ mod convert {
         pictures: &CellTable<PlaceIn<COLUMNS, ROWS>, Look>,
         shift: i32,
     ) {
-        for (key, picture) in pictures.ordered() {
+        for (key, &picture) in pictures.ordered() {
             let at = key.place();
             grid.set(
                 Pair {
                     x: at.x.saturating_add(shift),
                     y: at.y,
                 },
-                *picture,
+                picture,
             );
         }
     }
@@ -1932,8 +1932,8 @@ mod convert {
     }
 
     fn with_cells(mut grid: HudGrid, cells: &CellTable<HudPlaceIn, Tile>) -> HudGrid {
-        for (place, tile) in cells.ordered() {
-            grid.set(place.place(), *tile);
+        for (place, &tile) in cells.ordered() {
+            grid.set(place.place(), tile);
         }
         grid
     }
@@ -2000,9 +2000,9 @@ mod convert {
 
     impl ItemOutcomeIn {
         fn expected(&self) -> ItemControlOutcome {
-            match *self {
+            match self {
                 Self::Skipped => ItemControlOutcome::Skipped,
-                Self::Ran {
+                &Self::Ran {
                     eligibility,
                     before,
                     after,

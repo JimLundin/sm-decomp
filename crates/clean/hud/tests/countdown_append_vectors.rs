@@ -200,7 +200,7 @@ impl Content {
                 time,
                 digits: EnumMap::from_array(digits),
             },
-            (None, Some(offset), Some(input)) => Self::TimeOnly(normalised(*offset, input, vector)),
+            (None, &Some(offset), Some(input)) => Self::TimeOnly(normalised(offset, input, vector)),
             (None, _, _) => Self::OnePieceEach,
         }
     }
