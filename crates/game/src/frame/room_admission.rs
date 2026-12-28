@@ -65,17 +65,24 @@ pub struct RoomAdmission {
 
 impl Production {
     pub fn switch_look(&mut self, pack: Option<&looks::Pack>) -> Result<(), looks::Fault> {
-        if let Some(journey) = &mut self.journey {
-            return journey.switch_look(pack, &mut self.context);
+        match &mut self.journey {
+            Some(journey) => journey.switch_look(pack, &mut self.context),
+            None => switch_context_look(&mut self.context, pack),
         }
-        let content = &mut Arc::make_mut(&mut self.context).content;
-        let appearance = match (&mut content.appearance, &mut content.scene) {
-            (Some(clips), None) => clips.as_mut(),
-            (None, Some(SceneContent::Played(room))) => &mut Arc::make_mut(room).appearance,
-            _ => return Err(looks::Fault::NoAppearance),
-        };
-        appearance.switch_look(pack)
     }
+}
+
+fn switch_context_look(
+    shared: &mut Arc<Context>,
+    pack: Option<&looks::Pack>,
+) -> Result<(), looks::Fault> {
+    let content = &mut Arc::make_mut(shared).content;
+    let appearance = match (&mut content.appearance, &mut content.scene) {
+        (Some(clips), None) => Ok(clips.as_mut()),
+        (None, Some(SceneContent::Played(room))) => Ok(&mut Arc::make_mut(room).appearance),
+        _ => Err(looks::Fault::NoAppearance),
+    }?;
+    appearance.switch_look(pack)
 }
 
 impl RoomAdmission {
@@ -151,9 +158,7 @@ impl RoomAdmission {
             return Err(AdmissionFault::WrongScope);
         };
         systems::check_scope(flight.selection, systems::scene_selection())?;
-        if content.format() != &self.content.cartridge_format {
-            return Err(AdmissionFault::WrongScope);
-        }
+        same_format(content.format(), &self.content.cartridge_format)?;
         let outgoing = flight.video().ok_or(AdmissionFault::WrongScope)?;
         let colours = render::Palettes {
             current: crate::exact::encode::colours::read_palette(&outgoing.memory.cgram)
@@ -467,9 +472,9 @@ pub(super) fn advance_room(
                 )
                 .map_err(blackout_fault)?,
             );
-            None
+            Ok(None)
         }
-        (_, Some(_), _) => return Err(blackout_fault(super::blackout::Fault::State)),
+        (_, Some(_), _) => Err(blackout_fault(super::blackout::Fault::State)),
         (Some(_), None, _) if timing.work_begun.began() => {
             let standing = StandingFrame::from_locked(&room.samus, room.camera.position(), view);
             room.advance_blackout(
@@ -477,19 +482,30 @@ pub(super) fn advance_room(
                 standing,
                 (reach, cut.pictures.display),
             )
-            .map_err(blackout_fault)?
+            .map_err(blackout_fault)
         }
         (Some(live), None, _) if reach.publication.publishes() && live.pending_publication() => {
             room.publish_blackout((video, *clock), (reach, cut.pictures.display))
                 .map_err(blackout_fault)?;
-            None
+            Ok(None)
         }
-        (Some(_) | None, None, _) => None,
-    };
+        (Some(_) | None, None, _) => Ok(None),
+    }?;
     Ok(RoomOutput {
         room: output,
         blackout,
     })
+}
+
+fn same_format(
+    found: &crate::exact::save_files::Format,
+    expected: &crate::exact::save_files::Format,
+) -> Result<(), AdmissionFault> {
+    if found == expected {
+        Ok(())
+    } else {
+        Err(AdmissionFault::WrongScope)
+    }
 }
 
 const fn cartridge_fault(fault: front_end::Fault) -> played::Fault {
@@ -523,8 +539,26 @@ pub(super) fn validate(
     content.movement.validate()?;
     let room = &state.passage.room;
     played::passage::admit_blocks(&room.blocks, &room.content).map_err(AdmissionFault::Played)?;
+    room_geometry(room, content)?;
+    state
+        .sender
+        .check(&content.effect_bank)
+        .map_err(Fault::Sound)
+        .map_err(AdmissionFault::Played)?;
+    if video.video.valid_image() {
+        warning_admitted(state, content)?;
+        station_admitted(state, content)
+    } else {
+        Err(AdmissionFault::Played(Fault::VideoMemory))
+    }
+}
+
+fn room_geometry(
+    room: &played::passage::Room,
+    content: &played::Content,
+) -> Result<(), AdmissionFault> {
     let screens = &room.blocks.screens;
-    let geometry = || AdmissionFault::Played(Fault::CameraTurn);
+    let geometry = || AdmissionFault::Played(played::Fault::CameraTurn);
     let plan = content.loader.rooms.get(&room.id).ok_or_else(geometry)?;
     let size = types::Pair {
         x: usize::from(plan.size.x),
@@ -534,23 +568,34 @@ pub(super) fn validate(
         || screens.size.down() != plan.size.y
         || camera::Room::new(screens.kinds.len(), size, plan.heights).as_ref() != Ok(&room.camera)
     {
-        return Err(geometry());
+        Err(geometry())
+    } else {
+        Ok(())
     }
-    state
-        .sender
-        .check(&content.effect_bank)
-        .map_err(Fault::Sound)
-        .map_err(AdmissionFault::Played)?;
-    if !video.video.valid_image() {
-        return Err(AdmissionFault::Played(Fault::VideoMemory));
+}
+
+fn warning_admitted(
+    state: &played::State,
+    content: &played::Content,
+) -> Result<(), AdmissionFault> {
+    match state.station.actors.warning() {
+        Some(warning) => {
+            if matches!(content.warning.as_ref(), Some(art) if art.accepts(warning)) {
+                Ok(())
+            } else {
+                Err(AdmissionFault::Played(played::Fault::Actor(
+                    ActorFault::WARNING_STATE,
+                )))
+            }
+        }
+        None => Ok(()),
     }
-    if let Some(warning) = state.station.actors.warning()
-        && !matches!(&content.warning, Some(art) if art.accepts(warning))
-    {
-        return Err(AdmissionFault::Played(Fault::Actor(
-            ActorFault::WARNING_STATE,
-        )));
-    }
+}
+
+fn station_admitted(
+    state: &played::State,
+    content: &played::Content,
+) -> Result<(), AdmissionFault> {
     let actors = &state.station.actors;
     if !state.station.is_shaft_consistent()
         || !actors.doors_admitted(&content.door_program)
@@ -562,10 +607,15 @@ pub(super) fn validate(
             .pad_and_cover
             .admitted_by(&content.pad_program)
     {
-        return Err(AdmissionFault::Played(Fault::Actor(
+        Err(AdmissionFault::Played(played::Fault::Actor(
             ActorFault::STATION_STATE,
-        )));
+        )))
+    } else {
+        station_shaft(state, content)
     }
+}
+
+fn station_shaft(state: &played::State, content: &played::Content) -> Result<(), AdmissionFault> {
     state
         .station
         .validate_shaft_cursor(content)
