@@ -154,24 +154,38 @@ impl<'a> AdmittedGroup<'a> {
         occupied: OccupiedVoices,
         echo_voices: &mut BTreeSet<VoiceId>,
     ) -> Result<(), EffectTurnError> {
-        let changed = self.staged != self.handled;
-        self.handled = self.staged;
-        if let Request::Cue(cue) = self.staged
-            && changed
-            && !self.is_protected()
-        {
-            let clip = clips.get(&cue).ok_or(EffectTurnError::MissingClip(cue))?;
-            self.prepare(cue, clip);
-            return Ok(());
+        match self.acknowledge_request() {
+            Some(cue) => {
+                let clip = clips.get(&cue).ok_or(EffectTurnError::MissingClip(cue))?;
+                self.prepare(cue, clip);
+            }
+            None => {
+                self.activate(occupied, echo_voices)?;
+                self.advance_parts();
+            }
         }
-        self.activate(occupied, echo_voices)?;
+        Ok(())
+    }
+
+    fn acknowledge_request(&mut self) -> Option<CueId> {
+        let previous = core::mem::replace(&mut self.handled, self.staged);
+        let Request::Cue(cue) = self.staged else {
+            return None;
+        };
+        if previous != self.staged && !self.is_protected() {
+            Some(cue)
+        } else {
+            None
+        }
+    }
+
+    fn advance_parts(&mut self) {
         let Current::Active { parts, .. } = &mut self.current else {
-            return Ok(());
+            return;
         };
         for part in parts {
             part.advance();
         }
-        Ok(())
     }
 
     pub(crate) const fn publish(&mut self, line: Request) {
@@ -258,66 +272,90 @@ fn allocate(
             .filter(|&voice| !occupied.has(voice))
             .take(count),
     );
-    if voices.len() != count {
-        return None;
+    if voices.len() == count {
+        for &voice in &voices {
+            let _ = echo_voices.remove(&VoiceId::Effect(voice));
+        }
+        Some(voices.into_iter().map(LivePart::preroll).collect())
+    } else {
+        None
     }
-    for &voice in &voices {
-        let _ = echo_voices.remove(&VoiceId::Effect(voice));
-    }
-    Some(
-        voices
-            .into_iter()
-            .map(|voice| {
-                PartState::Live(LivePart {
-                    voice,
-                    cursor: 0,
-                    instruction: 1,
-                    pitch: EffectPitch::PRENOTE,
-                    fraction: 0,
-                    motion: None,
-                })
-            })
-            .collect(),
-    )
 }
+
+enum PartStep {
+    KeepPart,
+    WaitForRelease(NonZeroU8),
+    NextSpan,
+}
+
 impl PlayingPart<'_> {
     fn advance(&mut self) {
         let PartState::Live(live) = &mut self.state else {
             return;
         };
-        live.instruction = live.instruction.wrapping_sub(1);
-        if live.instruction != 0 {
-            live.advance_pitch();
-            return;
-        }
-        let remaining = match (&live.motion, self.release) {
-            (None, ReleaseMemory::Inactive) => {
-                live.instruction = 1;
-                Some(NonZeroU8::MIN)
+        match live.step(self.release) {
+            PartStep::KeepPart => {}
+            PartStep::WaitForRelease(left) => self.release = ReleaseMemory::Active(left),
+            PartStep::NextSpan => {
+                self.release = ReleaseMemory::Inactive;
+                let index = self.graph.span_index(live.cursor);
+                match self.graph.spans.get(index) {
+                    Some(span) => live.start_span(index, span),
+                    None => self.state = PartState::Finished,
+                }
             }
-            (None, ReleaseMemory::Active(count)) => count_down(count),
-            (Some(_), _) => None,
-        };
-        if let Some(left) = remaining {
-            self.release = ReleaseMemory::Active(left);
-            return;
-        }
-        self.release = ReleaseMemory::Inactive;
-        let cursor = live.cursor;
-        let index = if cursor < self.graph.spans.len() {
-            cursor
-        } else {
-            self.graph.loop_start.unwrap_or(cursor)
-        };
-        match self.graph.spans.get(index) {
-            Some(span) => live.start_span(index, span),
-            None => self.state = PartState::Finished,
         }
     }
 }
+
+impl EffectPartContent {
+    fn span_index(&self, cursor: usize) -> usize {
+        if cursor < self.spans.len() {
+            cursor
+        } else {
+            self.loop_start.unwrap_or(cursor)
+        }
+    }
+}
+
 const MAX_FRACTION: u16 = u16::from_le_bytes([u8::MAX, 0]);
 
 impl LivePart {
+    const fn preroll(voice: EffectVoiceId) -> PartState {
+        PartState::Live(Self {
+            voice,
+            cursor: 0,
+            instruction: 1,
+            pitch: EffectPitch::PRENOTE,
+            fraction: 0,
+            motion: None,
+        })
+    }
+
+    fn step(&mut self, release: ReleaseMemory) -> PartStep {
+        self.instruction = self.instruction.wrapping_sub(1);
+        if self.instruction == 0 {
+            self.release_step(release)
+        } else {
+            self.advance_pitch();
+            PartStep::KeepPart
+        }
+    }
+
+    const fn release_step(&mut self, release: ReleaseMemory) -> PartStep {
+        match (&self.motion, release) {
+            (None, ReleaseMemory::Inactive) => {
+                self.instruction = 1;
+                PartStep::WaitForRelease(NonZeroU8::MIN)
+            }
+            (None, ReleaseMemory::Active(count)) => match count_down(count) {
+                Some(left) => PartStep::WaitForRelease(left),
+                None => PartStep::NextSpan,
+            },
+            (Some(_), _) => PartStep::NextSpan,
+        }
+    }
+
     fn start_span(&mut self, index: usize, span: &EffectSpan) {
         self.cursor = index.saturating_add(1);
         self.instruction = span.duration.0.get();
