@@ -237,18 +237,11 @@ struct RejectedRows {
     error: MusicBankError,
 }
 
-#[test]
-fn the_bank_rejects_repeated_declarations() {
-    let sets = [MusicSet::TITLE, MusicSet::CERES];
+fn repeated_declarations() -> [RejectedRows; 5] {
     let place = MusicPlace::new(1).unwrap();
     let shared = MusicBankRow::Shared(MusicTrack::OPENING_THEME);
     let local = |set, track| MusicBankRow::Local { set, place, track };
-
-    assert_eq!(
-        MusicBank::new(Vec::from([MusicSet::TITLE, MusicSet::TITLE]), Vec::new()),
-        Err(MusicBankError::DuplicateSet),
-    );
-    let rejected = [
+    [
         RejectedRows {
             rows: [shared.clone(), shared.clone()],
             error: MusicBankError::DuplicateTrackName,
@@ -278,8 +271,20 @@ fn the_bank_rejects_repeated_declarations() {
             ],
             error: MusicBankError::ConflictingTrackName,
         },
-    ];
-    for RejectedRows { rows, error } in rejected {
+    ]
+}
+
+#[test]
+fn the_bank_rejects_repeated_declarations() {
+    let sets = [MusicSet::TITLE, MusicSet::CERES];
+    let place = MusicPlace::new(1).unwrap();
+    let local = |set, track| MusicBankRow::Local { set, place, track };
+
+    assert_eq!(
+        MusicBank::new(Vec::from([MusicSet::TITLE, MusicSet::TITLE]), Vec::new()),
+        Err(MusicBankError::DuplicateSet),
+    );
+    for RejectedRows { rows, error } in repeated_declarations() {
         assert_eq!(MusicBank::from_arrays(sets.clone(), rows), Err(error));
     }
     assert_eq!(
