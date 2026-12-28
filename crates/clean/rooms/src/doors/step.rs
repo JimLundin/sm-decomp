@@ -227,7 +227,7 @@ impl Passage {
         let transition = self.contents.advance(observed);
         self.contents = transition.progress;
         report.offer(&transition);
-        for &opportunity in transition.opportunities {
+        for &opportunity in &transition.opportunities {
             self.offer_contents(opportunity, report, inputs);
         }
     }

@@ -72,7 +72,7 @@ use passage::{Passing, Timing};
 use player::appearance::Figure;
 use player::health::PlayedFrame;
 use render::{PALETTE_SLOTS, Palettes};
-use rooms::doors::{ColourGroup, Exports};
+use rooms::doors::{ColourGroup, Exports, StepParts};
 use serde::{Deserialize, Serialize};
 use station::Report as StationReport;
 use types::suit::Suit;
@@ -491,7 +491,7 @@ impl State {
             (&mut enemies, content),
             (&hud_state, picture),
         )?;
-        let (door_state, room, report) = doors.into_parts().map_err(Fault::UnansweredRoomLoad)?;
+        let parts = doors.into_parts().map_err(Fault::UnansweredRoomLoad)?;
         let effects =
             frame::ordinary_effects(sound, admitted, &her, (health.warning_sound, &hud_outputs))?;
         self.sender = effects.sender.into_state();
@@ -506,8 +506,8 @@ impl State {
         self.samus.played(selected.movement, &her, jump);
         self.station.pad_and_cover = selected.pad_and_cover;
         self.camera = camera;
-        self.passage.doors = door_state;
-        self.palette = room.palettes;
+        self.passage.doors = parts.doors;
+        self.palette = parts.scene.palettes;
         sinks
             .display
             .stage(|| self.prepare_room_palette(room_video, timing));
@@ -520,7 +520,7 @@ impl State {
             &mut enemies,
             (timing, quake, shaken, shaft_update),
         );
-        self.finish_room_frame(clock, (report.finishing, timing), prepared.random);
+        self.finish_room_frame(clock, (parts.report.finishing, timing), prepared.random);
         let arrival_mode = self.after_play(
             (room_video, timing, sinks.display),
             progress,
@@ -542,7 +542,7 @@ impl State {
                 .or_else(|| blackout_handoff.as_ref().map(|handoff| handoff.owner)),
             blackout_handoff,
             quake: Some(shaken),
-            ..Outputs::quiet(report)
+            ..Outputs::quiet(parts.report)
         })
     }
 
@@ -815,7 +815,8 @@ impl State {
             .and_then(|turn| turn.placed.shaft_placement)
             .map(|placement| placement.upload);
         self.station.passed(&mut enemies, taken);
-        let (doors, _, report) = exports.into_parts().map_err(Fault::UnansweredRoomLoad)?;
+        let StepParts { doors, report, .. } =
+            exports.into_parts().map_err(Fault::UnansweredRoomLoad)?;
         self.camera = self
             .camera
             .change_lead(::camera::LeadChanges::after_passage(

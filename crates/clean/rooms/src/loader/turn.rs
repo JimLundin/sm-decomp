@@ -89,7 +89,7 @@ impl<'c> LoadTurn<'c> {
         };
         let arrival = RoomArrival {
             destination: chosen.destination,
-            place: entering.place.copied(),
+            place: entering.place,
             tileset: chosen.plan.tileset,
             patches: chosen.plan.patches.clone(),
             haze: match chosen.plan.haze {
@@ -127,8 +127,8 @@ impl<'c> LoadTurn<'c> {
         chosen: &Chosen<'_>,
     ) -> Result<Palettes, RoomLoadRefusal> {
         let her = &self.content.her;
-        let tiles = chosen.tileset.colours.set_after_set();
-        let SeenColours(beam) = chosen.colours.beam;
+        let tiles = chosen.tiles.set_after_set();
+        let SeenColours(beam) = &chosen.colours.beam;
         let SeenColours(flashing) = &her.flashing;
         let SeenColours(common) = &her.common;
         let mut current = palettes.current.clone();

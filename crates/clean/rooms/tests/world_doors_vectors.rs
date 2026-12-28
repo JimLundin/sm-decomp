@@ -10,7 +10,7 @@ use rooms::doors::{
     Doors, Exports, FadeTime, Finishing, FrameOfPlay, HerSound, Inputs, Leads, Passage,
     PassageLineEffects, PassageMiniMap, PassagePublication, PassageSoundPermission, PassageSounds,
     PassageTimer, PassageWork, Phase, RoomLoadCompletion, RoomLoadCompletionRefusal, RoomMusic,
-    Rules, Scene, SlideScreen, WorkFrames,
+    Rules, Scene, SlideScreen, StepParts, WorkFrames,
 };
 use serde::Deserialize;
 use serde::de::{IgnoredAny, MapAccess, Visitor};
@@ -778,7 +778,7 @@ struct Stepped {
 
 impl Stepped {
     fn carried(self) -> PassageStart {
-        let (doors, scene, _) = self.exports.into_parts().unwrap();
+        let StepParts { doors, scene, .. } = self.exports.into_parts().unwrap();
         PassageStart { doors, scene }
     }
 }
@@ -1369,8 +1369,7 @@ fn contents_case(step: &ContentsStep, previous: &mut Option<Doors>) -> Result<()
     };
     let exports = doors.step(contents_scene(), &input, &Rules::default());
     let result = vector_file::case_result(&step.id, &contents_differences(step, &exports));
-    let (after_doors, _, _) = exports.into_parts().unwrap();
-    let _ = previous.replace(after_doors);
+    let _ = previous.replace(exports.into_parts().unwrap().doors);
     result
 }
 
@@ -1624,13 +1623,15 @@ fn an_unanswered_load_prevents_extracting_completed_parts() {
 #[test]
 fn an_explicit_failed_load_leaves_the_staged_passage_unchanged() {
     let mut exports = asked_load_step();
-    let doors = exports.doors().clone();
-    let scene = exports.scene.clone();
-    let report = exports.report.clone();
+    let staged = StepParts {
+        doors: exports.doors().clone(),
+        scene: exports.scene.clone(),
+        report: exports.report.clone(),
+    };
 
     exports.room_load().unwrap().failed();
     assert_eq!(exports.room_load().map(|load| load.doorway()), None);
-    assert_eq!(exports.into_parts().unwrap(), (doors, scene, report));
+    assert_eq!(exports.into_parts().unwrap(), staged);
 }
 
 #[test]
@@ -1640,11 +1641,15 @@ fn a_reply_updates_only_the_passage_that_asked() {
     let requests = Vec::from(fight_placement_music());
     assert_eq!(complete(&mut exports, &requests), Ok(()));
     untouched.room_load().unwrap().failed();
-    let (untouched_doors, untouched_scene, untouched_report) = untouched.into_parts().unwrap();
-    let (doors, scene, report) = exports.into_parts().unwrap();
-    assert_eq!(scene, untouched_scene, "the scene");
-    assert_eq!(report, untouched_report, "the report");
-    let asked = passage_of(&untouched_doors).expect("the asking step is a passage");
+    let unchanged = untouched.into_parts().unwrap();
+    let StepParts {
+        doors,
+        scene,
+        report,
+    } = exports.into_parts().unwrap();
+    assert_eq!(scene, unchanged.scene, "the scene");
+    assert_eq!(report, unchanged.report, "the report");
+    let asked = passage_of(&unchanged.doors).expect("the asking step is a passage");
     assert_eq!(
         doors,
         Doors::Passing(Passage {

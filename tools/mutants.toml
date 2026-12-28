@@ -3054,13 +3054,16 @@ name = "passage-room-silence-becomes-stop"
 rule = "world-doors/ArrivingMusic"
 responsibility = "doors"
 file = "crates/game/src/production/played.rs"
-before = "let (doors, _, report) = exports.into_parts().map_err(Fault::UnansweredRoomLoad)?;"
-after = '''let (doors, _, mut report) = exports.into_parts().map_err(Fault::UnansweredRoomLoad)?;
-        for request in &mut report.music {
-            if request.change == sound::MusicChange::Silence {
-                request.admission = sound::MusicAdmission::DropAtSeven;
+before = "exports.into_parts().map_err(Fault::UnansweredRoomLoad)?;"
+after = '''{
+            let mut parts = exports.into_parts().map_err(Fault::UnansweredRoomLoad)?;
+            for request in &mut parts.report.music {
+                if request.change == sound::MusicChange::Silence {
+                    request.admission = sound::MusicAdmission::DropAtSeven;
+                }
             }
-        }'''
+            parts
+        };'''
 case = "doors/placement-music"
 [[fault]]
 name = "intro-forgets-carried-music"

@@ -10,8 +10,8 @@ use play::{LoadedPassageRoom, RoomSequences, passage_load_handoff};
 use rooms::doors::{
     Arrival, ArrivalPlacement, Axis, ColourGroup, ContentsOpportunity, ContentsProgress, Door,
     Doors, EscapeContext, EscapeRoute, Exports, FrameOfPlay, Inputs, ItemVisibility, Passage,
-    PassagePublication, PassageSounds, PassageTimer, PassageWork, PendingRoomLoad, Phase,
-    RoomMusic, Rules, Scene, WorkFrames,
+    PassagePublication, PassageSounds, PassageTimer, PassageWork, PendingRoomLoad, Phase, Report,
+    RoomMusic, Rules, Scene, StepParts, WorkFrames,
 };
 use serde::{Deserialize, Serialize};
 use session::modes::WorkStart;
@@ -263,64 +263,93 @@ impl LivePassage {
             self.restore();
         }
         input.phase.check(self.passage(), input.n, id);
+        let next = self.stepped(input, rules, id);
+        input.after.check_passage(&next, id);
+        next
+    }
+
+    fn stepped(self, input: &Cut, rules: &Rules, id: &str) -> Self {
         let Self {
             checkpoint: Checkpoint { doors, random },
             scene,
             music,
             placement_seed,
         } = self;
-        let mut sequences = RoomSequences {
+        let sequences = RoomSequences {
             carried: random,
             supplied: None,
         }
         .opening(input.work_begins);
-        let (next_doors, next_scene, report) = step(
-            PassagePopulationTurn {
-                doors,
-                scene,
-                ready: input.ready,
-                contents: input.contents,
-            },
+        let StepParts {
+            doors: next_doors,
+            scene: next_scene,
+            report,
+        } = step(
+            PassagePopulationTurn::cut(doors, scene, input),
             &music,
             rules,
         )
         .into_parts()
         .unwrap();
         assert_eq!(report.load, None, "{id}: only Building asks for a load");
-        let after = &input.after;
-        let prepared_seed =
-            placement_seed.filter(|_| report.contents.contains(&ContentsOpportunity::Population));
-        assert_eq!(report.contents, after.opportunities, "{id}: opportunities");
-        assert_eq!(
-            after.population_seed, prepared_seed,
-            "{id}: a prepared population has a seed at its placement cut"
-        );
-        if let Some(seed) = after.population_seed {
-            assert_eq!(sequences.number, seed, "{id}: number at placement");
-            assert_eq!(placement_seed, Some(seed), "{id}: family's placement seed");
-        }
-        advance_random_by(&mut sequences, report.population_draws);
-        assert_eq!(sequences.number, after.random, "{id}: carried number");
-        assert_eq!(report.population_draws, after.spent, "{id}: spent draws");
-        let next = Self {
+        let carried = input
+            .after
+            .check_draws(Drawn { sequences, report }, placement_seed, id);
+        Self {
             checkpoint: Checkpoint {
                 doors: next_doors,
-                random: sequences,
+                random: carried,
             },
             scene: next_scene,
             music,
             placement_seed,
-        };
-        let passage = next.passage();
-        after.phase.check(passage, Some(after.n), id);
+        }
+    }
+}
+
+struct Drawn {
+    sequences: RandomSequence,
+    report: Report,
+}
+
+impl AfterCut {
+    fn check_draws(
+        &self,
+        drawn: Drawn,
+        placement_seed: Option<RandomNumber>,
+        id: &str,
+    ) -> RandomSequence {
+        let Drawn {
+            mut sequences,
+            report,
+        } = drawn;
+        let prepared_seed =
+            placement_seed.filter(|_| report.contents.contains(&ContentsOpportunity::Population));
+        assert_eq!(report.contents, self.opportunities, "{id}: opportunities");
         assert_eq!(
-            passage.pending_draws, after.pending_draws,
+            self.population_seed, prepared_seed,
+            "{id}: a prepared population has a seed at its placement cut"
+        );
+        if let Some(seed) = self.population_seed {
+            assert_eq!(sequences.number, seed, "{id}: number at placement");
+            assert_eq!(placement_seed, Some(seed), "{id}: family's placement seed");
+        }
+        advance_random_by(&mut sequences, report.population_draws);
+        assert_eq!(sequences.number, self.random, "{id}: carried number");
+        assert_eq!(report.population_draws, self.spent, "{id}: spent draws");
+        sequences
+    }
+
+    fn check_passage(&self, live: &LivePassage, id: &str) {
+        let passage = live.passage();
+        self.phase.check(passage, Some(self.n), id);
+        assert_eq!(
+            passage.pending_draws, self.pending_draws,
             "{id}: pending draws"
         );
-        if let Some(slide_frames) = after.slide_frames {
+        if let Some(slide_frames) = self.slide_frames {
             assert_eq!(passage.slide_frames, slide_frames, "{id}: slide frames");
         }
-        next
     }
 }
 
@@ -329,6 +358,17 @@ struct PassagePopulationTurn {
     scene: Scene,
     ready: PassageWork,
     contents: ContentsProgress,
+}
+
+impl PassagePopulationTurn {
+    const fn cut(doors: Doors, scene: Scene, input: &Cut) -> Self {
+        Self {
+            doors,
+            scene,
+            ready: input.ready,
+            contents: input.contents,
+        }
+    }
 }
 
 fn step(
@@ -486,6 +526,19 @@ impl Load {
         let rules = &case.rules();
         assert_eq!(before.kind, KindName::Passage, "{id}: a passage load");
         let requested = doorway(before.doorway.as_deref().unwrap());
+        let live = self.live(requested, id);
+        let carried = Carried {
+            random: self.opening(&live),
+            palettes: live.scene.palettes.clone(),
+        };
+        let mut exports = self.asked(live, rules);
+        self.check_asked(&exports.report, requested, id);
+        let loaded = load_room(exports.room_load(), content, before, &carried);
+        self.check_loaded(&loaded, id);
+        self.install(exports, loaded, id)
+    }
+
+    fn live(&self, requested: DoorwayId, id: &str) -> LivePassage {
         let passage = Passage {
             phase: Phase::BUILDING,
             ..arriving(requested, self.way)
@@ -495,13 +548,19 @@ impl Load {
             self.carried.unwrap_or(RandomNumber(FIRST_RANDOM)),
         );
         self.phase.check(live.passage(), None, id);
-        let opening = RoomSequences {
+        live
+    }
+
+    fn opening(&self, live: &LivePassage) -> RandomSequence {
+        RoomSequences {
             carried: live.checkpoint.random,
             supplied: self.supplied.map(|number| RandomSequence { number }),
         }
-        .opening(self.work_begins.unwrap_or(WorkStart::Continues));
-        let palettes = live.scene.palettes.clone();
-        let mut exports = step(
+        .opening(self.work_begins.unwrap_or(WorkStart::Continues))
+    }
+
+    fn asked(&self, live: LivePassage, rules: &Rules) -> Exports {
+        step(
             PassagePopulationTurn {
                 doors: live.checkpoint.doors,
                 scene: live.scene,
@@ -510,30 +569,21 @@ impl Load {
             },
             &live.music,
             rules,
-        );
-        assert_eq!(
-            exports.report.load,
-            Some(requested),
-            "{id}: the load request"
-        );
-        assert_eq!(
-            exports.report.population_draws, 0,
-            "{id}: draws due at the load"
-        );
+        )
+    }
+
+    fn check_asked(&self, report: &Report, requested: DoorwayId, id: &str) {
+        assert_eq!(report.load, Some(requested), "{id}: the load request");
+        assert_eq!(report.population_draws, 0, "{id}: draws due at the load");
         assert_eq!(
             Phase::POPULATION_WORK_STARTS.get(),
             self.work_starts,
             "{id}: work starts from Building to Population"
         );
-        let LoadedRoom {
-            built,
-            population:
-                PlacedPopulation {
-                    placed,
-                    family_seed,
-                },
-        } = load_room(exports.room_load(), content, before, (&palettes, opening));
-        let arrival = built.arrival;
+    }
+
+    fn check_loaded(&self, loaded: &LoadedRoom, id: &str) {
+        let arrival = &loaded.built.arrival;
         let completion = arrival.completion.as_ref().unwrap();
         assert_eq!(
             completion.pending_draws, self.pending_draws,
@@ -547,22 +597,33 @@ impl Load {
             arrival.population.random, self.population_seed,
             "{id}: seed recorded on arrival"
         );
-        check_waits(&placed, &self.family_first_waits, id);
+        check_waits(&loaded.population.placed, &self.family_first_waits, id);
         assert_eq!(
-            family_seed, self.population_seed,
+            loaded.population.family_seed, self.population_seed,
             "{id}: seed supplied to Actors"
         );
-        let (doors, held_scene, _) = exports.into_parts().unwrap();
-        let scene = Scene {
-            palettes: arrival.palettes,
-            ..held_scene
-        };
+    }
+
+    fn install(&self, exports: Exports, loaded: LoadedRoom, id: &str) -> LivePassage {
+        let LoadedRoom {
+            built,
+            population: PlacedPopulation { family_seed, .. },
+        } = loaded;
+        let arrival = built.arrival;
+        let StepParts {
+            doors,
+            scene: held_scene,
+            ..
+        } = exports.into_parts().unwrap();
         let installed = LivePassage {
             checkpoint: Checkpoint {
                 doors,
                 random: arrival.random,
             },
-            scene,
+            scene: Scene {
+                palettes: arrival.palettes,
+                ..held_scene
+            },
             music: built.music,
             placement_seed: Some(family_seed),
         };
@@ -580,6 +641,11 @@ impl Load {
     }
 }
 
+struct Carried {
+    palettes: render::Palettes,
+    random: RandomSequence,
+}
+
 struct PlacedPopulation {
     placed: PopulationPlacement,
     family_seed: RandomNumber,
@@ -594,7 +660,7 @@ fn load_room(
     ask: Option<PendingRoomLoad<'_>>,
     content: &LoaderContent,
     before: &Before,
-    carried: (&render::Palettes, RandomSequence),
+    carried: &Carried,
 ) -> LoadedRoom {
     let run = run_of(before);
     let ridley = CeresDefeat::MainBoss.outcome(&run.defeated);
@@ -614,7 +680,7 @@ fn load_room(
             run: &run,
         };
         let resolved = turn.resolve(
-            carried,
+            (&carried.palettes, carried.random),
             rooms::ceres_setup::haze_colour(ridley),
             |population| {
                 let (placed, reply) = answer_population(

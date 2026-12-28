@@ -15,34 +15,34 @@ pub enum ContentsOpportunity {
 
 pub struct ContentsTransition {
     pub progress: ContentsProgress,
-    pub opportunities: &'static [ContentsOpportunity],
+    pub opportunities: Vec<ContentsOpportunity>,
 }
 
 impl ContentsProgress {
     #[must_use]
-    pub const fn advance(self, observed: Self) -> ContentsTransition {
+    pub fn advance(self, observed: Self) -> ContentsTransition {
         match (self, observed) {
             (Self::BeforeSet, Self::RoomSet) => ContentsTransition {
                 progress: Self::RoomSet,
-                opportunities: &[ContentsOpportunity::RoomSet],
+                opportunities: Vec::from([ContentsOpportunity::RoomSet]),
             },
             (Self::BeforeSet, Self::Population) => ContentsTransition {
                 progress: Self::Population,
-                opportunities: &[
+                opportunities: Vec::from([
                     ContentsOpportunity::RoomSet,
                     ContentsOpportunity::Population,
-                ],
+                ]),
             },
             (Self::RoomSet, Self::Population) => ContentsTransition {
                 progress: Self::Population,
-                opportunities: &[ContentsOpportunity::Population],
+                opportunities: Vec::from([ContentsOpportunity::Population]),
             },
             (Self::BeforeSet, Self::BeforeSet)
             | (Self::RoomSet, Self::BeforeSet | Self::RoomSet)
             | (Self::Population, Self::BeforeSet | Self::RoomSet | Self::Population) => {
                 ContentsTransition {
                     progress: self,
-                    opportunities: &[],
+                    opportunities: Vec::new(),
                 }
             }
         }
