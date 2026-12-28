@@ -155,13 +155,13 @@ fn expected(wram: &[u8], content: &appearance::Content) -> Result<ExpectedCut, O
 }
 
 fn older_pose(pose: Option<player::pose::Pose>) -> Result<Observation, Outcome> {
-    let Some(selected) = pose else {
-        return Ok(Observation {
+    match pose {
+        Some(selected) => movement::pose_observation(OLDER, selected),
+        None => Ok(Observation {
             field: OLDER.to_owned(),
             bytes: Vec::new(),
-        });
-    };
-    movement::pose_observation(OLDER, selected)
+        }),
+    }
 }
 
 fn actual(

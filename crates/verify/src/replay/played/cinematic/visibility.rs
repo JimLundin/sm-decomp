@@ -19,10 +19,20 @@ const BACKDROP: u8 = 0x20;
 
 pub(super) fn check(record: &FrameRecord, video: &Video, cut: u64) -> Result<(), Outcome> {
     let native = crate::ppu::registers(&record.ppu);
-    let shown = &video.committed;
-    if !lit(&native) || (is_plain_display(&native) && is_plain_display(shown)) {
-        return Ok(());
+    if !lit(&native) || (is_plain_display(&native) && is_plain_display(&video.committed)) {
+        Ok(())
+    } else {
+        compare_shown(record, video, &native, cut)
     }
+}
+
+fn compare_shown(
+    record: &FrameRecord,
+    video: &Video,
+    native: &Registers,
+    cut: u64,
+) -> Result<(), Outcome> {
+    let shown = &video.committed;
     let palette = video.memory.cgram.map(|CgramWord(rgb)| rgb);
     let oam = oam_bytes(&video.memory.oam);
     let recorded_scan = SpriteScan::read(native.settings);
@@ -35,7 +45,7 @@ pub(super) fn check(record: &FrameRecord, video: &Video, cut: u64) -> Result<(),
         };
     for &parity in passes {
         let expected = picture(
-            &native,
+            native,
             &record.oam,
             VideoWords {
                 vram: &record.vram,

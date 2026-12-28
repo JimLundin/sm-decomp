@@ -19,9 +19,19 @@ pub(super) fn check(
     video: &Video,
     cut: u64,
 ) -> Result<(), Outcome> {
-    if !lit(native) {
-        return Ok(());
+    if lit(native) {
+        compare_lit(record, native, video, cut)
+    } else {
+        Ok(())
     }
+}
+
+fn compare_lit(
+    record: &FrameRecord,
+    native: &Registers,
+    video: &Video,
+    cut: u64,
+) -> Result<(), Outcome> {
     let differs = |field: &str| Outcome::Difference {
         cut,
         field: format!("cinematic.{field}"),
@@ -95,14 +105,13 @@ fn compare_affine(
     words: ComparedVideoWords<'_>,
     cut: u64,
 ) -> Result<(), Outcome> {
-    if words.original.vram.get(..0x4000) == words.produced.vram.get(..0x4000)
-        && words.original.palette == words.produced.palette
+    if words.original.vram.get(..0x4000) != words.produced.vram.get(..0x4000)
+        || words.original.palette != words.produced.palette
     {
-        return Ok(());
-    }
-    for line in 1..=HEIGHT {
-        let row = PlaneRow::new(native, line)?;
-        compare_row(&row, words, cut)?;
+        for line in 1..=HEIGHT {
+            let row = PlaneRow::new(native, line)?;
+            compare_row(&row, words, cut)?;
+        }
     }
     Ok(())
 }
