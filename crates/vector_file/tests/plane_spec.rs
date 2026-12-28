@@ -1,4 +1,7 @@
+#![cfg(test)]
+
 use std::{
+    collections::BTreeSet,
     fs,
     path::{Path, PathBuf},
 };
@@ -39,24 +42,43 @@ fn every_behaviour_spec_reads() {
 
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let folder = root.join("docs/behaviours");
-    let mut specs = std::collections::BTreeSet::new();
-    let mut read = 0_usize;
-    for path in spec_files(&folder) {
+    let read = spec_files(&folder)
+        .fold(SpecSurvey::default(), |survey, path| survey.read(&path))
+        .with_entries;
+    assert_ne!(read, 0, "no spec with entries in {}", folder.display());
+}
+
+#[derive(Default)]
+struct SpecSurvey {
+    domains: BTreeSet<String>,
+    with_entries: usize,
+}
+
+impl SpecSurvey {
+    fn read(self, path: &Path) -> Self {
         let name = path.file_name().unwrap().to_string_lossy();
-        let Some(domain) = name
+        match name
             .strip_suffix(".md")
             .filter(|&domain| domain != "README" && !domain.contains('.'))
-        else {
-            continue;
-        };
-        assert_eq!(
-            specs.replace(domain.to_owned()),
-            None,
-            "duplicate spec {domain}"
-        );
-        let found = entries(&fs::read_to_string(&path).unwrap());
-        assert_eq!(found.as_ref().err(), None, "{name}");
-        read += usize::from(!found.unwrap().is_empty());
+        {
+            Some(domain) => self.read_domain(&name, domain, path),
+            None => self,
+        }
     }
-    assert_ne!(read, 0, "no spec with entries in {}", folder.display());
+
+    fn read_domain(self, name: &str, domain: &str, path: &Path) -> Self {
+        assert_eq!(self.domains.get(domain), None, "duplicate spec {domain}");
+        let found = entries(&fs::read_to_string(path).unwrap());
+        assert_eq!(found.as_ref().err(), None, "{name}");
+        Self {
+            domains: self
+                .domains
+                .into_iter()
+                .chain([domain.to_owned()])
+                .collect(),
+            with_entries: self
+                .with_entries
+                .strict_add(usize::from(!found.unwrap().is_empty())),
+        }
+    }
 }
