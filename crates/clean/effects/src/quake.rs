@@ -89,21 +89,35 @@ pub enum Outcome {
 }
 
 pub const fn start_or_stop(state: &mut State, order: ShakeOrder) {
-    state.shake = match order {
-        ShakeOrder::Start {
-            kind,
-            frames: QuakeDuration(frames),
-        } => match num::NonZeroU16::new(frames) {
-            Some(remaining) => Some(Shake { kind, remaining }),
-            None => None,
-        },
-        ShakeOrder::Stop => None,
-    };
+    state.follow(order);
+}
+
+impl State {
+    const fn follow(&mut self, order: ShakeOrder) {
+        self.shake = match order {
+            ShakeOrder::Start {
+                kind,
+                frames: QuakeDuration(frames),
+            } => match num::NonZeroU16::new(frames) {
+                Some(remaining) => Some(Shake { kind, remaining }),
+                None => None,
+            },
+            ShakeOrder::Stop => None,
+        };
+    }
+
+    fn advance(&mut self, time: Time) {
+        self.phase = self.phase.advanced();
+        self.shake = match time {
+            Time::Running => self.shake.and_then(counted_down),
+            Time::Held => self.shake,
+        };
+    }
 }
 
 #[must_use]
 pub fn drawn_offset(state: State, time: Time) -> Offset {
-    let Some(shake) = felt_shake(state, time) else {
+    let Some(shake) = felt_shake(state.shake, time) else {
         return NO_OFFSET;
     };
     reached(shake.kind.reach).actors.offset(sway(shake))
@@ -118,13 +132,8 @@ pub fn step(state: &mut State, opportunity: Opportunity, time: Time) -> Outcome 
 }
 
 fn update(state: &mut State, time: Time) -> Effects {
-    let effects = effects(felt_shake(*state, time));
-    let phase = state.phase.advanced();
-    let shake = match time {
-        Time::Running => state.shake.and_then(counted_down),
-        Time::Held => state.shake,
-    };
-    *state = State { phase, shake };
+    let effects = effects(felt_shake(state.shake, time));
+    state.advance(time);
     effects
 }
 
@@ -138,9 +147,9 @@ const fn counted_down(shake: Shake) -> Option<Shake> {
     }
 }
 
-const fn felt_shake(state: State, time: Time) -> Option<Shake> {
+const fn felt_shake(shake: Option<Shake>, time: Time) -> Option<Shake> {
     match time {
-        Time::Running => state.shake,
+        Time::Running => shake,
         Time::Held => None,
     }
 }

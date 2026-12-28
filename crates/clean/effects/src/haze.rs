@@ -75,11 +75,10 @@ const fn haze_step(state: HazeState, change: HazeChange) -> HazeStep {
     }
 }
 
-fn gradient(mut level: HazeLevel) -> HazeBands {
-    let mut bands = [level; HAZE_BAND_COUNT];
-    for band in bands.iter_mut().rev() {
-        *band = level;
-        level = level.dimmed();
-    }
+fn gradient(level: HazeLevel) -> HazeBands {
+    let mut dimming = core::iter::successors(Some(level), |band| Some(band.dimmed()));
+    let mut bands: [HazeLevel; HAZE_BAND_COUNT] =
+        core::array::from_fn(|_| dimming.next().unwrap_or(level));
+    bands.reverse();
     HazeBands(bands)
 }

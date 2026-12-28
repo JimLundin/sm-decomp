@@ -88,12 +88,10 @@ pub fn for_each_case<T>(
 }
 
 pub fn check_cases(cases: impl IntoIterator<Item = Result<(), String>>) -> Result<usize, String> {
-    let mut failures = Vec::new();
-    let count = for_each_case(cases, |result| {
-        if let Err(error) = result {
-            failures.push(error);
-        }
-    })?;
+    let results = NonEmpty::try_from(cases.into_iter().collect::<Vec<Result<(), String>>>())
+        .map_err(|_| String::from("the file holds no cases"))?;
+    let count = results.len();
+    let failures: Vec<String> = results.into_iter().filter_map(Result::err).collect();
     if failures.is_empty() {
         Ok(count)
     } else {
