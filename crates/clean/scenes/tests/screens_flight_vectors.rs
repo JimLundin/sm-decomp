@@ -574,7 +574,7 @@ fn vortex_program(rows: Option<&[VortexRow; 3]>) -> VortexProgram {
     let holds = match rows {
         None => VORTEX_DEFAULT_HOLDS,
         Some(
-            [
+            &[
                 VortexRow::Show {
                     picture: VortexLook::First,
                     hold: first,
@@ -585,10 +585,7 @@ fn vortex_program(rows: Option<&[VortexRow; 3]>) -> VortexProgram {
                 },
                 VortexRow::Jump { goto: StepIndex(0) },
             ],
-        ) => VortexHolds {
-            first: *first,
-            second: *second,
-        },
+        ) => VortexHolds { first, second },
         Some(_) => panic!("a vortex shows First, then Second, then jumps to First"),
     };
     Program(Vec::from([
@@ -659,16 +656,26 @@ const fn queue_status(waiting: MusicWaiting) -> MusicReply {
 fn run(vector: &Vector) -> Vec<String> {
     let expected = state(&vector.after);
     if vector.entry == Some(FlightEntry::FlightBegins) {
-        assert!(
-            vector.before.is_none() && vector.inputs.is_none() && vector.output.is_none(),
-            "a vector of the State the flight begins with runs no frame"
-        );
-        let begun = State::begins();
-        if begun == expected {
-            return Vec::new();
-        }
-        return Vec::from([format!("begins: expected {expected:?}, got {begun:?}")]);
+        begins_differences(vector, &expected)
+    } else {
+        frame_differences(vector, &expected)
     }
+}
+
+fn begins_differences(vector: &Vector, expected: &State) -> Vec<String> {
+    assert!(
+        vector.before.is_none() && vector.inputs.is_none() && vector.output.is_none(),
+        "a vector of the State the flight begins with runs no frame"
+    );
+    let begun = State::begins();
+    if &begun == expected {
+        Vec::new()
+    } else {
+        Vec::from([format!("begins: expected {expected:?}, got {begun:?}")])
+    }
+}
+
+fn frame_differences(vector: &Vector, expected: &State) -> Vec<String> {
     let rules = Rules {
         rhythm: match vector.rules.as_ref() {
             Some(adjusted) => adjusted.rhythm,
@@ -696,69 +703,93 @@ fn run(vector: &Vector) -> Vec<String> {
     }
     .step(&mut actual, &music);
     assert_eq!(transform(actual.pose), report.plane, "{}", vector.id);
-    let mut differences = Vec::new();
-    if actual != expected {
-        differences.push(format!("state: expected {expected:?}, got {actual:?}"));
-    }
-    differences.extend(music_difference(vector.output.as_ref(), &report.music));
-    if let Some(output) = vector.output.as_ref() {
-        differences.extend(music_sample_difference(output, &report));
-        differences.extend(plane_differences(output, &report));
-        check_draw_list(output, &report, &vector.id);
-        differences.extend(event_differences(output, &report));
-        differences.extend(hand_on_difference(output, &actual));
-        differences.extend(drawn_difference(
+    let state_difference = if &actual == expected {
+        None
+    } else {
+        Some(format!("state: expected {expected:?}, got {actual:?}"))
+    };
+    let music_difference = music_difference(vector.output.as_ref(), &report.music);
+    let output_differences = vector
+        .output
+        .as_ref()
+        .map(|output| output_differences(output, &report, &actual, &vector.id))
+        .unwrap_or_default();
+    state_difference
+        .into_iter()
+        .chain(music_difference)
+        .chain(output_differences)
+        .collect()
+}
+
+fn output_differences(
+    output: &OutputRow,
+    report: &FlightReport,
+    actual: &State,
+    id: &str,
+) -> Vec<String> {
+    let music_sample = music_sample_difference(output, report);
+    let plane = plane_differences(output, report);
+    check_draw_list(output, report, id);
+    music_sample
+        .into_iter()
+        .chain(plane)
+        .chain(event_differences(output, report))
+        .chain(hand_on_difference(output, actual))
+        .chain(drawn_difference(
             output,
             &report.sprites,
             &report.sprite_frame,
-        ));
-    }
-    differences
+        ))
+        .collect()
 }
 
 fn supplied_music(inputs: Option<&InputsRow>) -> MusicReply {
-    if let Some(reply) = inputs.and_then(|given| given.music_reply.as_ref()) {
-        return reply.reply();
+    match inputs.and_then(|given| given.music_reply.as_ref()) {
+        Some(reply) => reply.reply(),
+        None => queue_status(
+            inputs
+                .and_then(|given| given.music)
+                .unwrap_or(MusicWaiting::Ready),
+        ),
     }
-    queue_status(
-        inputs
-            .and_then(|given| given.music)
-            .unwrap_or(MusicWaiting::Ready),
-    )
 }
 
 fn music_sample_difference(output: &OutputRow, report: &FlightReport) -> Option<String> {
     let expected = output.music_sample.as_ref()?.reply();
     if expected == report.music_sample {
-        return None;
+        None
+    } else {
+        Some(format!(
+            "music sample: expected {expected:?}, got {:?}",
+            report.music_sample
+        ))
     }
-    Some(format!(
-        "music sample: expected {expected:?}, got {:?}",
-        report.music_sample
-    ))
 }
 
 fn plane_differences(output: &OutputRow, report: &FlightReport) -> Vec<String> {
     let transform = report.plane.matrix;
     let got_transform = [transform.a, transform.b, transform.c, transform.d];
-    let mut differences = Vec::new();
-    if let Some(wanted) = output.transform
-        && wanted != got_transform
-    {
-        differences.push(format!(
-            "transform: expected {:?}, got {got_transform:?}",
-            output.transform
-        ));
-    }
-    if let Some(wanted) = output.scroll
-        && whole(wanted) != report.plane.scroll
-    {
-        differences.push(format!(
-            "scroll: expected {:?}, got {:?}",
-            output.scroll, report.plane.scroll
-        ));
-    }
-    differences
+    let transform_note = format!(
+        "transform: expected {:?}, got {got_transform:?}",
+        output.transform
+    );
+    let scroll_note = format!(
+        "scroll: expected {:?}, got {:?}",
+        output.scroll, report.plane.scroll
+    );
+    [
+        output
+            .transform
+            .filter(|&wanted| wanted != got_transform)
+            .and(Some(transform_note)),
+        output
+            .scroll
+            .filter(|&wanted| whole(wanted) != report.plane.scroll)
+            .and(Some(scroll_note)),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 fn budget_draw(row: &BudgetRow) -> Draw {
@@ -788,52 +819,75 @@ fn hand_on_difference(output: &OutputRow, actual: &State) -> Option<String> {
 }
 
 fn event_differences(output: &OutputRow, report: &FlightReport) -> Vec<String> {
-    let mut differences = Vec::new();
-    if let Some(wanted) = output.completion
-        && wanted != report.completion
-    {
-        differences.push(format!(
+    [
+        completion_difference(output, report),
+        typed_difference(output, report),
+        budget_difference(output, report),
+        random_draws_difference(output, report),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+fn completion_difference(output: &OutputRow, report: &FlightReport) -> Option<String> {
+    let wanted = output.completion?;
+    if wanted == report.completion {
+        None
+    } else {
+        Some(format!(
             "completion: expected {wanted:?}, got {:?}",
             report.completion
-        ));
+        ))
     }
-    if let Some(typed) = output.typed.as_ref() {
-        let wanted: Vec<TypedLetter> = typed
-            .iter()
-            .map(|row| TypedLetter {
-                letter: row.letter,
-                place: LabelPlace {
-                    column: row.column,
-                    row: row.row,
-                },
-            })
-            .collect();
-        let got: Vec<TypedLetter> = report.typed.into_iter().collect();
-        if wanted != got {
-            differences.push(format!("typed: expected {wanted:?}, got {got:?}"));
-        }
+}
+
+fn typed_difference(output: &OutputRow, report: &FlightReport) -> Option<String> {
+    let typed = output.typed.as_ref()?;
+    let wanted: Vec<TypedLetter> = typed
+        .iter()
+        .map(|row| TypedLetter {
+            letter: row.letter,
+            place: LabelPlace {
+                column: row.column,
+                row: row.row,
+            },
+        })
+        .collect();
+    let got: Vec<TypedLetter> = report.typed.into_iter().collect();
+    if wanted == got {
+        None
+    } else {
+        Some(format!("typed: expected {wanted:?}, got {got:?}"))
     }
-    if let Some(budget) = output.budget.as_ref() {
-        let wanted: Vec<Draw> = budget.iter().map(budget_draw).collect();
-        let got = capped_draws(report);
-        if wanted != got {
-            differences.push(format!("budget: expected {wanted:?}, got {got:?}"));
-        }
+}
+
+fn budget_difference(output: &OutputRow, report: &FlightReport) -> Option<String> {
+    let budget = output.budget.as_ref()?;
+    let wanted: Vec<Draw> = budget.iter().map(budget_draw).collect();
+    let got = capped_draws(report);
+    if wanted == got {
+        None
+    } else {
+        Some(format!("budget: expected {wanted:?}, got {got:?}"))
     }
-    if let Some(wanted) = output.random_draws.map(random_draws)
-        && wanted != report.random_draws
-    {
-        differences.push(format!(
+}
+
+fn random_draws_difference(output: &OutputRow, report: &FlightReport) -> Option<String> {
+    let wanted = output.random_draws.map(random_draws)?;
+    if wanted == report.random_draws {
+        None
+    } else {
+        Some(format!(
             "random_draws: expected {wanted:?}, got {:?}",
             report.random_draws
-        ));
+        ))
     }
-    differences
 }
 
 fn landing(row: &PieceRow) -> Option<Pair<i16>> {
     match row {
-        PieceRow::Shown(place) => Some(whole(*place)),
+        &PieceRow::Shown(place) => Some(whole(place)),
         PieceRow::Hidden(Parked::Hidden) => None,
     }
 }

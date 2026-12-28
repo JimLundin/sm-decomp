@@ -667,10 +667,8 @@ fn check_last_pass(id: &str, after: &Snapshot, requests: &[Request]) {
         &passes.clone().map(|pass| u32::from(pass.play_frames)).sum(),
     );
     let Some(last) = passes.next_back() else {
-        assert!(
-            after.clock.is_none() && after.hud.is_none(),
-            "{id}: no room pass"
-        );
+        assert_eq!(after.clock, None, "{id}: no room pass");
+        assert_eq!(after.hud, None, "{id}: no room pass");
         return;
     };
     check(id, "clock", after.clock, &last.countdown());

@@ -738,9 +738,9 @@ fn expected_sky((large, small, frame): (f64, f64, BackdropFrame)) -> SkyReading 
 
 fn expected_bursts(rows: &[BurstRow], scene: &ExplosionScene) -> Vec<BurstReading> {
     rows.iter()
-        .map(|row @ (_, _, _, _, sample)| BurstReading {
+        .map(|row @ &(_, _, _, _, sample)| BurstReading {
             burst: burst_of(row, scene),
-            sample: num::NonZeroU8::new(*sample)
+            sample: num::NonZeroU8::new(sample)
                 .map(|nonzero| DrawingReference(nonzero.to_string())),
         })
         .collect()

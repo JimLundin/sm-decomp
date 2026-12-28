@@ -761,10 +761,8 @@ fn run_recorded(
         scene: rows,
         vector: vectors,
     } = file;
-    assert!(
-        vector.row.is_some() && vector.cut.is_some(),
-        "a recorded vector names its cut"
-    );
+    assert_ne!(vector.row, None, "a recorded vector names its cut");
+    assert_ne!(vector.cut, None, "a recorded vector names its cut");
     assert_eq!(
         vector.before,
         Fields::default(),
