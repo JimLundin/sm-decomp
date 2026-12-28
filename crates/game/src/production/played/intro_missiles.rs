@@ -26,6 +26,43 @@ impl PartialEq for Content {
 
 impl Eq for Content {}
 
+fn missile_content(art: &projectile::IntroMissile) -> Result<projectiles::MissileContent, Fault> {
+    let flight_clip = projectiles::ClipId::CinematicMissileFlight;
+    let impact_clip = projectiles::ClipId::CinematicMissileImpact;
+    let exhaust_id = projectiles::TrailAppearanceId::CinematicMissileExhaust;
+    let exhaust = Result::from_iter(art.exhaust.iter().enumerate().map(|(index, frame)| {
+        Ok(projectiles::ExhaustFrame {
+            hold: frame.hold,
+            picture: projectiles::PictureId(u16::try_from(index).map_err(|_| Fault::Picture)?),
+        })
+    }))?;
+    Ok(projectiles::MissileContent {
+        damage: art.damage,
+        clips: BTreeMap::from([
+            (
+                flight_clip,
+                projectile_clip(&art.flight, &art.sheet, |_| Ok(Some(exhaust_id)))?,
+            ),
+            (
+                impact_clip,
+                projectile_clip(&art.impact, &art.sheet, |_| Ok(None))?,
+            ),
+        ]),
+        flight_clip,
+        impact_clip,
+        exhaust: BTreeMap::from([(
+            exhaust_id,
+            projectiles::ExhaustAppearance {
+                offset: projectiles::Offset {
+                    x: i64::from(art.exhaust_offset.x),
+                    y: i64::from(art.exhaust_offset.y),
+                },
+                frames: exhaust,
+            },
+        )]),
+    })
+}
+
 impl Content {
     pub fn new(art: projectile::IntroMissile, power: PowerContent) -> Result<Self, Fault> {
         let projectiles::ClipEnding::RepeatFrom(_) = art.flight.end else {
@@ -34,40 +71,7 @@ impl Content {
         if art.impact.end != projectiles::ClipEnding::Remove || art.exhaust.is_empty() {
             return Err(Fault::Content);
         }
-        let flight_clip = projectiles::ClipId::CinematicMissileFlight;
-        let impact_clip = projectiles::ClipId::CinematicMissileImpact;
-        let exhaust_id = projectiles::TrailAppearanceId::CinematicMissileExhaust;
-        let exhaust = Result::from_iter(art.exhaust.iter().enumerate().map(|(index, frame)| {
-            Ok(projectiles::ExhaustFrame {
-                hold: frame.hold,
-                picture: projectiles::PictureId(u16::try_from(index).map_err(|_| Fault::Picture)?),
-            })
-        }))?;
-        let missile = projectiles::MissileContent {
-            damage: art.damage,
-            clips: BTreeMap::from([
-                (
-                    flight_clip,
-                    projectile_clip(&art.flight, &art.sheet, |_| Ok(Some(exhaust_id)))?,
-                ),
-                (
-                    impact_clip,
-                    projectile_clip(&art.impact, &art.sheet, |_| Ok(None))?,
-                ),
-            ]),
-            flight_clip,
-            impact_clip,
-            exhaust: BTreeMap::from([(
-                exhaust_id,
-                projectiles::ExhaustAppearance {
-                    offset: projectiles::Offset {
-                        x: i64::from(art.exhaust_offset.x),
-                        y: i64::from(art.exhaust_offset.y),
-                    },
-                    frames: exhaust,
-                },
-            )]),
-        };
+        let missile = missile_content(&art)?;
         let model = projectiles::WeaponContent {
             beam: power.model().clone(),
             missile,
