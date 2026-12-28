@@ -573,14 +573,8 @@ fn spin_touchdown(landing: &PlayerReport) -> EffectOffer {
             speed: VerticalSpeed(types::px(Wrapping(4))),
         })
     );
-    let &[touchdown] = movement.touchdown_requests.as_slice() else {
-        panic!(
-            "one touchdown request expected, got {:?}",
-            movement.touchdown_requests
-        );
-    };
-    assert_eq!(touchdown, TOUCHDOWN_SPIN_END);
-    touchdown
+    assert_eq!(movement.touchdown_requests, [TOUCHDOWN_SPIN_END]);
+    TOUCHDOWN_SPIN_END
 }
 
 fn assert_airborne_unspin(airborne: &PlayerReport) {

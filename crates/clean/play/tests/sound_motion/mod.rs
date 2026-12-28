@@ -117,12 +117,25 @@ const fn floor_kind(row: u16, solid_from_row: Option<u16>) -> CellKind {
 
 impl player::HerPoses for Floor {
     fn radius(&self, pose: Pose) -> Option<Radius> {
-        let height = if pose.action == Action::Spinning {
-            12
-        } else if pose.action == Action::Jumping {
-            19
-        } else {
-            21
+        let height = match pose.action {
+            Action::Spinning => 12,
+            Action::Jumping => 19,
+            Action::AgainstWall
+            | Action::Crouching
+            | Action::Falling
+            | Action::Landing(_)
+            | Action::Leaping
+            | Action::Moonwalking
+            | Action::Morphing
+            | Action::Recoiling
+            | Action::Rolling
+            | Action::Running
+            | Action::StandingUp
+            | Action::Still
+            | Action::TakingOff
+            | Action::Turning(_)
+            | Action::Unmorphing
+            | Action::WallJumping => 21,
         };
         Some(Pair {
             x: Wrapping(5),

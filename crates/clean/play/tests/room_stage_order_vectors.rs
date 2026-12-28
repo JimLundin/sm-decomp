@@ -224,7 +224,12 @@ fn each_constructed_late_reach_selects_the_completed_player_and_earlier_choice_o
         }
         if let Some(position) = row.receiver_position {
             assert_eq!(
-                done.owner.visits[0].current().position,
+                done.owner
+                    .visits
+                    .first()
+                    .expect("the receiver was visited")
+                    .current()
+                    .position,
                 at(position),
                 "{id}: receiver position"
             );

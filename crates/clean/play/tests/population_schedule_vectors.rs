@@ -706,10 +706,9 @@ fn assert_passage_candidates(
     assert_eq!(population, expected_population(log).as_ref(), "{id}");
     assert_eq!(
         candidates.sounds.turns.as_slice(),
-        if population.is_some() {
-            &[SHAFT_BURST][..]
-        } else {
-            &[]
+        match population {
+            Some(_) => [SHAFT_BURST].as_slice(),
+            None => &[],
         },
         "{id}: admitted actor offers",
     );
