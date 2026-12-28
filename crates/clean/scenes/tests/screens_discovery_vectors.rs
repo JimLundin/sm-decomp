@@ -999,7 +999,7 @@ fn failed_last_room_turn_keeps_the_encounter_visible() {
     );
     assert_eq!(result, Err(RoomFailure("room turn failed")));
     assert_eq!(state, before);
-    assert!(Encounter::room_turn_pending(&state));
+    assert_ne!(state.order, DiscoveryOrder::Hidden);
     assert_eq!(room.work, [RoomWork::Turn]);
 }
 
@@ -1011,7 +1011,7 @@ fn interrupted_room_query_reads_carried_visibility() {
         centre: ROOM_FIGURE.anchor,
         work: Vec::new(),
     };
-    assert!(!Encounter::room_turn_pending(&state));
+    assert_eq!(state.order, DiscoveryOrder::Hidden);
 
     let placed = encounter
         .step(
@@ -1024,7 +1024,7 @@ fn interrupted_room_query_reads_carried_visibility() {
         )
         .unwrap();
     assert_eq!(placed, quiet());
-    assert!(Encounter::room_turn_pending(&state));
+    assert_ne!(state.order, DiscoveryOrder::Hidden);
     assert_eq!(room.work, []);
 
     let finished = encounter
@@ -1038,7 +1038,7 @@ fn interrupted_room_query_reads_carried_visibility() {
         )
         .unwrap();
     assert_eq!(finished.picture, Publication::Empty);
-    assert!(!Encounter::room_turn_pending(&state));
+    assert_eq!(state.order, DiscoveryOrder::Hidden);
     assert_eq!(room.work, [RoomWork::Turn]);
 }
 
