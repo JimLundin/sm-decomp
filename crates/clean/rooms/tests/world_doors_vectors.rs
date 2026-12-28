@@ -1310,7 +1310,8 @@ fn every_contents_step_offers_each_opportunity_once() {
         };
         let exports = doors.step(contents_scene(), &input, &Rules::default());
         let result = vector_file::case_result(&step.id, &contents_differences(step, &exports));
-        previous = Some(exports.into_parts().unwrap().0);
+        let (after_doors, _, _) = exports.into_parts().unwrap();
+        previous = Some(after_doors);
         result
     }))
     .expect("every vector case passes");

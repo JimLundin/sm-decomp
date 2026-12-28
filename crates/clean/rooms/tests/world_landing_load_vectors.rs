@@ -34,7 +34,7 @@ struct Before {
     target: Option<String>,
     queued_colour: Option<[u16; 3]>,
     readable: Option<u32>,
-    area: Option<String>,
+    area: Option<Area>,
     entrance: Option<String>,
     room: Option<String>,
     stored: Option<StoredRecord>,
@@ -68,7 +68,7 @@ struct DisplayRecord {
     light: ScreenLight,
     mode: u8,
     bg3: Bg3Placement,
-    tiles: String,
+    tiles: TileSize,
     object_sizes: [u8; 2],
     primary: Vec<String>,
     secondary: Vec<String>,
@@ -103,7 +103,7 @@ enum NoneWord {
 #[serde(untagged)]
 enum RunRecord {
     Kept(usize, KeptWord),
-    Cells(usize, Tile, u8, String),
+    Cells(usize, Tile, u8, CellPriority),
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq)]
@@ -121,7 +121,7 @@ enum KeptWord {
 #[derive(Deserialize, Default, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct After {
-    area: Option<String>,
+    area: Option<Area>,
     entrance: Option<String>,
     room: Option<String>,
     phase: Option<String>,
@@ -232,14 +232,6 @@ fn tile_name(tile: &Tile) -> Picture {
     }
 }
 
-fn area(name: &str) -> Area {
-    match name {
-        "Ceres" => Area::Ceres,
-        "Crateria" => Area::Crateria,
-        other => panic!("unknown area {other}"),
-    }
-}
-
 fn entrance(name: &str) -> RoomEntrance {
     match name {
         "Shaft" => RoomEntrance::CeresShaft,
@@ -296,11 +288,7 @@ fn settings(record: &DisplayRecord) -> DisplaySettings {
         brightness: record.light,
         mode: BackgroundMode(record.mode),
         bg3: record.bg3,
-        tiles: match record.tiles.as_str() {
-            "Small" => TileSize::Small,
-            "Large" => TileSize::Large,
-            other => panic!("unknown tile size {other}"),
-        },
+        tiles: record.tiles,
         object_sizes: ObjectSizes { small, large },
         primary: layers(&record.primary),
         secondary: layers(&record.secondary),
@@ -319,7 +307,7 @@ fn record_of(settings: &DisplaySettings) -> DisplayRecord {
         light: settings.brightness,
         mode: settings.mode.0,
         bg3: settings.bg3,
-        tiles: format!("{:?}", settings.tiles),
+        tiles: settings.tiles,
         object_sizes: [settings.object_sizes.small, settings.object_sizes.large],
         primary: layer_names(settings.primary),
         secondary: layer_names(settings.secondary),
@@ -422,7 +410,7 @@ impl Run {
             destination: destination(before.target.as_deref().unwrap_or("LandingSite")),
             phase: LoadPhase::Pending,
             selection: Selection {
-                area: area(before.area.as_deref().unwrap_or("Ceres")),
+                area: before.area.unwrap_or(Area::Ceres),
                 entrance: entrance(before.entrance.as_deref().unwrap_or("Shaft")),
             },
             explored: explored(&[1, 2], MapAvailability::Mapped),
@@ -576,11 +564,7 @@ fn expand(runs: &[RunRecord], before: &PreparedMap) -> Vec<MapCell> {
                 let cell = MapCell {
                     tile: tile_name(tile),
                     row: ColourRow::new(row.to_owned()).unwrap(),
-                    priority: match priority.as_str() {
-                        "Front" => CellPriority::Front,
-                        "Behind" => CellPriority::Behind,
-                        other => panic!("unknown priority {other}"),
-                    },
+                    priority: priority.to_owned(),
                 };
                 cells.extend(std::iter::repeat_n(cell, count.to_owned()));
             }
@@ -602,12 +586,7 @@ fn check<T: PartialEq + std::fmt::Debug + ?Sized>(
 
 fn check_load(id: &str, after: &After, run: &Run) {
     let state = &run.state;
-    check(
-        id,
-        "area",
-        after.area.as_deref().map(area).as_ref(),
-        &state.selection.area,
-    );
+    check(id, "area", after.area.as_ref(), &state.selection.area);
     check(
         id,
         "entrance",
