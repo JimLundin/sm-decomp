@@ -253,9 +253,9 @@ fn prepared_body(
     content: &PowerBeam,
 ) -> ShotBody {
     let fractions = match old {
-        ShotState::Free {
+        &ShotState::Free {
             retained_fraction, ..
-        } => *retained_fraction,
+        } => retained_fraction,
         ShotState::Flying { body, .. } | ShotState::Impact { body } => Pair {
             x: body.position.x.fraction(),
             y: body.position.y.fraction(),
