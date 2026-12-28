@@ -515,7 +515,7 @@ impl MusicBank {
     }
 
     pub fn validate_state(&self, state: &MusicRequestState) -> Result<(), MusicOfferError> {
-        let inner = &state.0;
+        let MusicRequestState(inner) = state;
         if let Some(set) = &inner.set {
             self.check_selected_set(set)?;
         }
