@@ -24,12 +24,12 @@ fn check_batch(
     let before = cut(cache, number.wrapping_sub(1));
     let after = cut(cache, number);
     let span = tiles::warning_sheet(drawing, patch).unwrap();
-    let held = &before.vram[span.clone()];
-    let expected = &drawing[span.clone()];
+    let held = before.vram.get(span.clone()).expect("held sheet span");
+    let expected = drawing.get(span.clone()).expect("drawn sheet span");
     let pending = held != expected;
     assert!(pending, "{row} {number} held art");
     assert!(
-        &after.vram[span] == expected,
+        after.vram.get(span) == Some(expected),
         "{row} {number} transferred art"
     );
 }
@@ -45,10 +45,13 @@ fn check_text(drawing: &mut [u16], cache: &mut Cache, row: &str, art: &Art) {
     let heading = cut(cache, HEADING);
     let done = cut(cache, TYPING_DONE);
     let span = tiles::warning_line(drawing, &art.heading).unwrap();
-    let drawn_heading = &heading.vram[span.clone()];
-    let expected = &drawing[span.clone()];
+    let drawn_heading = heading.vram.get(span.clone()).expect("heading span");
+    let expected = drawing.get(span.clone()).expect("drawn heading span");
     assert!(drawn_heading == expected, "{row} heading cells");
-    assert!(&done.vram[span] == expected, "{row} carried heading cells");
+    assert!(
+        done.vram.get(span) == Some(expected),
+        "{row} carried heading cells"
+    );
     for (index, step) in art.english.cells.steps().iter().enumerate() {
         let types::program::Step::Show { shows, .. } = step else {
             continue;
@@ -68,7 +71,8 @@ fn check_text(drawing: &mut [u16], cache: &mut Cache, row: &str, art: &Art) {
         };
         let letter_span = tiles::warning_letter(drawing, &letter).unwrap();
         assert!(
-            done.vram[letter_span.clone()] == drawing[letter_span],
+            done.vram.get(letter_span.clone())
+                == Some(drawing.get(letter_span).expect("drawn letter span")),
             "{row} English slot {index}"
         );
     }

@@ -51,13 +51,18 @@ fn standard(check: &mut Check, rom: Lorom<'_>, content: &Content) {
     check.planar_2.bytes(
         "standard BG3 installed",
         words(view.standard_bg3().unwrap().iter().copied()),
-        &background[..0x1000],
+        background.get(..0x1000).expect("standard BG3 page"),
     );
     view.finish_standard_objects(&standard.sprites).unwrap();
     check.planar_4.bytes(
         "standard objects",
         words(
-            view.video.memory.vram.as_slice()[0x6000..0x7700]
+            view.video
+                .memory
+                .vram
+                .as_slice()
+                .get(0x6000..0x7700)
+                .expect("standard object page")
                 .iter()
                 .copied(),
         ),
@@ -98,7 +103,7 @@ impl Departure {
         .unwrap();
         let [map, pixels, sprites] = &expected.station;
         let vram = video.memory.vram.as_slice();
-        let affine_page = &vram[..AFFINE_PAGE];
+        let affine_page = vram.get(..AFFINE_PAGE).expect("affine page");
         check.affine_map.bytes(
             "station map",
             AffineLane::Map.bytes(affine_page),
@@ -111,7 +116,7 @@ impl Departure {
         );
         check.planar_4.bytes(
             "station sprites",
-            words(vram[SPRITES].iter().copied()),
+            words(vram.get(SPRITES).expect("sprite page").iter().copied()),
             &sprites.bytes,
         );
         check.palette.bytes(
@@ -126,17 +131,17 @@ impl Departure {
         let video_vram = video.memory.vram.as_slice();
         check.affine_map.bytes(
             "station draw ship",
-            AffineLane::Map.bytes(&video_vram[SHIP_MAP]),
+            AffineLane::Map.bytes(video_vram.get(SHIP_MAP).expect("ship map")),
             &ship.bytes,
         );
         check.affine_map.bytes(
             "station draw blank lower map",
-            AffineLane::Map.bytes(&video_vram[LOWER_MAP]),
+            AffineLane::Map.bytes(video_vram.get(LOWER_MAP).expect("lower map")),
             &empty.bytes,
         );
         check.affine_pixels.bytes(
             "station redraw preserves pixels",
-            AffineLane::Pixels.bytes(&video_vram[..AFFINE_PAGE]),
+            AffineLane::Pixels.bytes(video_vram.get(..AFFINE_PAGE).expect("affine page")),
             &pixels.bytes,
         );
     }
@@ -149,22 +154,22 @@ impl Departure {
         let vram = video.memory.vram.as_slice();
         check.affine_map.bytes(
             "Zebes ship map",
-            AffineLane::Map.bytes(&vram[SHIP_MAP]),
+            AffineLane::Map.bytes(vram.get(SHIP_MAP).expect("ship map")),
             &ship.bytes,
         );
         check.tilemap_word.bytes(
             "Zebes flat map",
-            words(vram[0x5c00..0x6000].iter().copied()),
+            words(vram.get(0x5c00..0x6000).expect("flat map").iter().copied()),
             &flat.bytes,
         );
         check.planar_4.bytes(
             "Zebes tiles",
-            words(vram[SPRITES].iter().copied()),
+            words(vram.get(SPRITES).expect("sprite page").iter().copied()),
             &graphics.bytes,
         );
         check.affine_pixels.bytes(
             "Zebes map upload preserves pixels",
-            AffineLane::Pixels.bytes(&vram[..AFFINE_PAGE]),
+            AffineLane::Pixels.bytes(vram.get(..AFFINE_PAGE).expect("affine page")),
             &pixels.bytes,
         );
 
@@ -264,7 +269,11 @@ fn descriptors(
         "{} {name} OAM slot count",
         check.path
     );
-    let actual = batch.oam.low[..slots]
+    let actual = batch
+        .oam
+        .low
+        .get(..slots)
+        .expect("used OAM slots")
         .iter()
         .enumerate()
         .flat_map(|(slot, entry)| {
@@ -334,7 +343,7 @@ fn warning(check: &mut Check, rom: Lorom<'_>, warning: &Art) {
         );
         check.planar_4.bytes(
             &format!("{name} {id}"),
-            words(vram[written].iter().copied()),
+            words(vram.get(written).expect("written span").iter().copied()),
             transfer.bytes,
         );
     };
@@ -353,7 +362,7 @@ fn warning(check: &mut Check, rom: Lorom<'_>, warning: &Art) {
     );
     check.tilemap_word.bytes(
         "warning heading",
-        words(vram[written].iter().copied()),
+        words(vram.get(written).expect("written span").iter().copied()),
         transfer.bytes,
     );
 }
