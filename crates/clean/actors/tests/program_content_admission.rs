@@ -7,16 +7,20 @@ mod vent_fixture;
 
 use actors::bosses::ridley::baby::BabyProgram;
 use actors::bosses::ridley::picture_program::{PictureProgramKind, PictureSignal, RidleyPictures};
-use actors::door::DoorProgram;
+use actors::door::{CeresDoor, DoorKind, DoorProgram, DoorVariant};
+use actors::population::{rules::Rules, stage::Stage};
 use actors::shaft::look::FigureId;
 use actors::shaft::overlay::OverlayProgram;
 use actors::shaft::pad::PadProgram;
 use actors::vent::program::{VentHold, VentProgram};
 use actors::vent::puff::VentFacing;
+use collision::DoorContact;
+use core::num::Wrapping;
 use enum_map::EnumMap;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use types::program::{Frames, Program, Step, StepIndex};
+use types::{Hitbox, Pair, Px, Radius};
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct Stored<T> {
@@ -188,44 +192,44 @@ fn reading_a_vent_requires_authored_puffs_followed_by_rest_and_return() {
     rejected::<VentProgram>(Program(left_rows), "invalid vent program");
 }
 
+const DOOR_POSITION: Pair<Px> = Pair {
+    x: Wrapping(37),
+    y: Wrapping(59),
+};
+const ORDINARY_RADIUS: Radius = Pair {
+    x: Wrapping(3),
+    y: Wrapping(8),
+};
+const RIDLEY_RADIUS: Radius = Pair {
+    x: Wrapping(13),
+    y: Wrapping(21),
+};
+
+fn restored_door(variant: DoorVariant, program: &DoorProgram) -> CeresDoor {
+    let initial = CeresDoor::place(variant, DOOR_POSITION, Stage::Calm, program).door;
+    let saved = toml::to_string(&initial).unwrap();
+    let restored: CeresDoor = toml::from_str(&saved).unwrap();
+    assert_eq!(
+        Some(restored.cursor).filter(|&cursor| program.admits(restored.variant, cursor)),
+        Some(restored.cursor)
+    );
+    restored
+}
+
+const fn door_radius(kind: DoorKind) -> Radius {
+    match kind {
+        DoorKind::Door | DoorKind::ShaftDoor => ORDINARY_RADIUS,
+        DoorKind::RidleyDoor | DoorKind::GetawayWall => RIDLEY_RADIUS,
+    }
+}
+
 #[test]
 fn restored_doors_keep_independent_contact_roles_and_supplied_radii() {
-    use actors::door::{CeresDoor, DoorKind, DoorVariant};
-    use actors::population::{rules::Rules, stage::Stage};
-    use collision::DoorContact;
-    use core::num::Wrapping;
-    use types::{Hitbox, Pair};
-
     let program = door_fixture::reference();
-    let position = Pair {
-        x: Wrapping(37),
-        y: Wrapping(59),
-    };
-    let restore = |variant| {
-        let initial = CeresDoor::place(variant, position, Stage::Calm, &program).door;
-        let saved = toml::to_string(&initial).unwrap();
-        let restored: CeresDoor = toml::from_str(&saved).unwrap();
-        assert_eq!(
-            Some(restored.cursor).filter(|&cursor| program.admits(restored.variant, cursor)),
-            Some(restored.cursor)
-        );
-        restored
-    };
-    let ordinary = restore(DoorVariant::DoorLeft);
-    let ridley = restore(DoorVariant::RidleyDoor);
-    let ordinary_radius = Pair {
-        x: Wrapping(3),
-        y: Wrapping(8),
-    };
-    let ridley_radius = Pair {
-        x: Wrapping(13),
-        y: Wrapping(21),
-    };
+    let ordinary = restored_door(DoorVariant::DoorLeft, &program);
+    let ridley = restored_door(DoorVariant::RidleyDoor, &program);
     let rules = Rules {
-        door_radii: EnumMap::from_fn(|kind| match kind {
-            DoorKind::Door | DoorKind::ShaftDoor => ordinary_radius,
-            DoorKind::RidleyDoor | DoorKind::GetawayWall => ridley_radius,
-        }),
+        door_radii: EnumMap::from_fn(door_radius),
         ..Rules::default()
     };
 
@@ -237,15 +241,15 @@ fn restored_doors_keep_independent_contact_roles_and_supplied_radii() {
     assert_eq!(
         ordinary.blocking(&rules, &program),
         Some(Hitbox {
-            centre: position,
-            radius: ordinary_radius
+            centre: DOOR_POSITION,
+            radius: ORDINARY_RADIUS
         })
     );
     assert_eq!(
         ridley.blocking(&rules, &program),
         Some(Hitbox {
-            centre: position,
-            radius: ridley_radius
+            centre: DOOR_POSITION,
+            radius: RIDLEY_RADIUS
         })
     );
 }
