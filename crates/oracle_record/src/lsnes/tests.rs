@@ -3,6 +3,12 @@ use super::{
     RawError, STREAMS_MAGIC, Streams, blank, decode, decode_selected, read,
 };
 
+fn with_byte(bytes: &[u8], at: usize, value: u8) -> Option<Vec<u8>> {
+    let (head, tail) = bytes.split_at_checked(at)?;
+    let (_, rest) = tail.split_first()?;
+    Some([head, core::slice::from_ref(&value), rest].concat())
+}
+
 fn header() -> [u8; HEADER] {
     capture_header(0, b'R')
 }
@@ -103,7 +109,7 @@ fn check_stream_choices(packets: &[StreamPacket], sample: &StreamPacket) {
     let mismatches = packets
         .iter()
         .map(|choice| choice.selection)
-        .filter(|expected| *expected != actual);
+        .filter(|&expected| expected != actual);
     for expected in mismatches {
         record.ppu.inidisp = 0x55;
         let result = decode_selected(packet, &mut record, Capture::Registers, expected);
@@ -124,11 +130,8 @@ fn legacy_headers_and_tags_are_refused() {
     );
 
     let valid = header();
-    assert!(decode(&valid, &mut blank()).is_ok());
-    assert!(matches!(
-        read(&valid),
-        Err(RawError::ShortOfMemories(HEADER))
-    ));
+    assert_eq!(decode(&valid, &mut blank()).err(), None);
+    assert_eq!(read(&valid).err(), Some(RawError::ShortOfMemories(HEADER)));
     for (offset, field) in [
         (9, "pad poll"),
         (14, "wait entry"),
@@ -136,16 +139,14 @@ fn legacy_headers_and_tags_are_refused() {
         (41, "cpu mode"),
         (42, "payload"),
     ] {
-        let mut malformed = valid;
-        malformed[offset] = 1;
+        let malformed = with_byte(&valid, offset, 1).expect(field);
         assert_eq!(
             decode(&malformed, &mut blank()),
             Err(RawError::Tag { field, tag: 1 }),
         );
     }
 
-    let mut unknown_cut = valid;
-    unknown_cut[4] = 3;
+    let unknown_cut = with_byte(&valid, 4, 3).expect("cut kind");
     assert_eq!(decode(&unknown_cut, &mut blank()), Err(RawError::Kind(3)));
 
     let old_streams: Vec<u8> = [valid.as_slice(), b"OHS1\x04"].concat();
@@ -199,9 +200,8 @@ fn optional_streams_are_exact_and_bare_records_clear_observations() {
         value: 0,
     }
     .into_tail();
-    let mut invalid = streams(b'A', &refused);
-    invalid[20] = 8;
-    assert!(decode(&invalid, &mut record).is_err());
+    let invalid = with_byte(&streams(b'A', &refused), 20, 8).expect("apu kind");
+    assert_ne!(decode(&invalid, &mut record).err(), None);
     assert_eq!(record.video_frame, 0);
     assert_eq!(record.apu_log[0].port, 3);
     decode(&header(), &mut record).unwrap();

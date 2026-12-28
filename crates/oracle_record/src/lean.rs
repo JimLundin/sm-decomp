@@ -187,27 +187,23 @@ pub fn decode(bytes: &[u8], memories: &mut Memories) -> Result<FrameRecord, Code
 
 fn decode_into(bytes: &[u8], memories: &mut Memories) -> Result<FrameRecord, CodecError> {
     let mut r = Reader { rest: bytes };
-    if r.take(WireField::Magic, MAGIC.len())? != MAGIC {
-        return Err(CodecError::BadMagic);
-    }
-    let version = r.u8(WireField::Version)?;
-    if version != VERSION {
-        return Err(CodecError::BadVersion(version));
-    }
+    r.magic(MAGIC)?;
+    r.version(VERSION)?;
     let encoding = match r.u8(WireField::Kind)? {
-        b'W' => Encoding::Whole,
-        b'D' => Encoding::Delta,
-        tag => return Err(WireField::Kind.bad_tag(tag)),
-    };
+        b'W' => Ok(Encoding::Whole),
+        b'D' => Ok(Encoding::Delta),
+        tag => Err(WireField::Kind.bad_tag(tag)),
+    }?;
     let rest_len = r.len(WireField::Rest)?;
     let mut record = codec::decode(r.take(WireField::Rest, rest_len)?)?;
     let lengths = MemoryLengths::from_reader(&mut r)?;
     read_memories(&mut r, memories, &encoding, lengths)?;
-    if !r.rest.is_empty() {
-        return Err(CodecError::Trailing(r.rest.len()));
+    if r.rest.is_empty() {
+        record.restore_image(&memories.image, lengths)?;
+        Ok(record)
+    } else {
+        Err(CodecError::Trailing(r.rest.len()))
     }
-    record.restore_image(&memories.image, lengths)?;
-    Ok(record)
 }
 
 fn read_memories(

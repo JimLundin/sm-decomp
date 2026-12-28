@@ -2,14 +2,13 @@ use super::{CodecError, FrameRecord, Memories, MemoryRecord, decode, encode};
 use crate::Pad;
 
 fn record(index: u64, change: u8) -> FrameRecord {
-    let mut wram = vec![0x55; 0x2_0000];
-    if let Some(byte) = wram.get_mut(0x1234) {
-        *byte = change;
-    }
-    let mut vram: Box<[u16]> = (0..0x8000u16).collect();
-    if let Some(word) = vram.get_mut(0x4000) {
-        *word = u16::from(change);
-    }
+    let wram = (0..0x2_0000)
+        .map(|offset| if offset == 0x1234 { change } else { 0x55 })
+        .collect();
+    let vram = (0..0x4000u16)
+        .chain([u16::from(change)])
+        .chain(0x4001..0x8000)
+        .collect();
     FrameRecord {
         video_frame: 100,
         pad: Pad(0x8010),

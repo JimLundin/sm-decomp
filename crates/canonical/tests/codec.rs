@@ -37,6 +37,12 @@ struct State {
     marker: Marker,
 }
 
+fn with_byte(bytes: &[u8], at: usize, value: u8) -> Option<Vec<u8>> {
+    let (head, tail) = bytes.split_at_checked(at)?;
+    let (_, rest) = tail.split_first()?;
+    Some([head, core::slice::from_ref(&value), rest].concat())
+}
+
 fn sample() -> State {
     State {
         samus: Samus {
@@ -340,8 +346,7 @@ fn bytes_that_dont_hold_the_state_are_refused_by_the_codecs_errors() {
     const PHASE_TAG: usize = 1;
     const DOOR_TAG: usize = 2;
     let mut encoding = try_to_bytes(&busy()).unwrap().into_vec();
-    let mut bad_phase = encoding.clone();
-    *bad_phase.get_mut(PHASE_TAG).expect("phase tag") = 7;
+    let bad_phase = with_byte(&encoding, PHASE_TAG, 7).expect("phase tag");
     assert_eq!(
         from_raw_bytes::<Lift>(&bad_phase),
         Err(DecodeError::UnknownVariant {
@@ -349,8 +354,7 @@ fn bytes_that_dont_hold_the_state_are_refused_by_the_codecs_errors() {
             tag: 7
         })
     );
-    let mut bad_door = encoding.clone();
-    *bad_door.get_mut(DOOR_TAG).expect("door tag") = 2;
+    let bad_door = with_byte(&encoding, DOOR_TAG, 2).expect("door tag");
     assert_eq!(
         from_raw_bytes::<Lift>(&bad_door),
         Err(DecodeError::UnknownVariant {

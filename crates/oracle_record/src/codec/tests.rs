@@ -3,6 +3,12 @@ use super::{
     Pad, PpuRegisters, decode, encode,
 };
 
+fn with_byte(bytes: &[u8], at: usize, value: u8) -> Option<Vec<u8>> {
+    let (head, tail) = bytes.split_at_checked(at)?;
+    let (_, rest) = tail.split_first()?;
+    Some([head, core::slice::from_ref(&value), rest].concat())
+}
+
 fn sample() -> FrameRecord {
     FrameRecord {
         index: 7,
@@ -23,11 +29,11 @@ fn sample() -> FrameRecord {
             mode: crate::CpuMode::Native,
             ..CpuRegisters::default()
         },
-        wram: vec![0x55; 0x2_0000].into_boxed_slice(),
+        wram: std::iter::repeat_n(0x55, 0x2_0000).collect(),
         vram: (0..0x8000u16).collect(),
-        cgram: vec![0x7FFF; 0x100].into_boxed_slice(),
-        oam: vec![1; 0x220].into_boxed_slice(),
-        sram: vec![2; 0x2000].into_boxed_slice(),
+        cgram: std::iter::repeat_n(0x7FFF, 0x100).collect(),
+        oam: std::iter::repeat_n(1, 0x220).collect(),
+        sram: std::iter::repeat_n(2, 0x2000).collect(),
         ppu: PpuRegisters {
             inidisp: 0x0F,
             m7: [-1, 2, -3, 4, -5, 6],
@@ -85,8 +91,11 @@ fn short_and_long_bytes_are_refused() {
     bytes.push(0);
     assert_eq!(decode(&bytes).map(|_| ()), Err(CodecError::Trailing(1)));
     assert_eq!(decode(b"NOPE").map(|_| ()), Err(CodecError::BadMagic));
-    bytes[4] = 2;
-    assert_eq!(decode(&bytes).map(|_| ()), Err(CodecError::BadVersion(2)));
+    let other_version = with_byte(&bytes, 4, 2).expect("version");
+    assert_eq!(
+        decode(&other_version).map(|_| ()),
+        Err(CodecError::BadVersion(2))
+    );
 }
 
 #[test]
@@ -110,8 +119,7 @@ fn named_frame_tags_and_apu_ports_are_checked() {
     ] {
         assert_eq!(bytes[offset], encoded, "{field}");
         for tag in candidates {
-            let mut malformed = bytes.clone();
-            malformed[offset] = tag;
+            let malformed = with_byte(&bytes, offset, tag).expect(field);
             assert_eq!(
                 decode(&malformed).map(|_| ()),
                 Err(CodecError::BadTag { field, tag }),

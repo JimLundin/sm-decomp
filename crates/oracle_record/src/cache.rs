@@ -97,10 +97,10 @@ impl CacheError {
     #[must_use]
     pub const fn frame(&self) -> Option<Frame> {
         match self {
-            Self::Read { frame, .. }
-            | Self::OutOfRange(frame)
-            | Self::Record { frame, .. }
-            | Self::Mismatch(frame) => Some(*frame),
+            &Self::Read { frame, .. }
+            | &Self::OutOfRange(frame)
+            | &Self::Record { frame, .. }
+            | &Self::Mismatch(frame) => Some(frame),
             Self::Io { .. }
             | Self::OlderFormat(_)
             | Self::Malformed { .. }
@@ -172,10 +172,12 @@ struct Records {
 impl Records {
     fn read(&mut self, entry: &Entry, bytes: &mut Vec<u8>) -> Result<FrameRecord, CacheError> {
         let range = CacheError::OutOfRange(entry.frame);
-        if !matches!(entry.offset.checked_add(entry.length), Some(end) if end <= self.length) {
-            return Err(range);
-        }
-        let start = u64::try_from(entry.offset).map_err(|_| range)?;
+        let start = entry
+            .offset
+            .checked_add(entry.length)
+            .filter(|&end| end <= self.length)
+            .and_then(|_| u64::try_from(entry.offset).ok())
+            .ok_or(range)?;
         bytes.resize(entry.length, 0);
         self.file
             .seek(SeekFrom::Start(start))
@@ -436,7 +438,7 @@ fn read_index(path: &Path) -> Result<Index, CacheError> {
         line: bytes
             .iter()
             .take(error.valid_up_to())
-            .filter(|byte| **byte == b'\n')
+            .filter(|&&byte| byte == b'\n')
             .count()
             .saturating_add(1),
     })?;
@@ -545,7 +547,7 @@ impl Cache {
     pub fn record(&mut self, frame: Frame) -> Result<FrameRecord, CacheError> {
         let position = usize::try_from(frame.0)
             .ok()
-            .filter(|position| *position < self.entries.len())
+            .filter(|&position| position < self.entries.len())
             .ok_or(CacheError::OutOfRange(frame))?;
         self.read(position, &mut Vec::new())
     }

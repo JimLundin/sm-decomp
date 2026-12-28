@@ -151,7 +151,7 @@ fn the_entries_of_every_array_of_tables_are_cited() {
 
 #[test]
 fn entries_that_are_not_names_are_refused() {
-    assert!(cited("[[vector]]\nentries = \"DoorOpens\"\n").is_err());
+    assert_eq!(cited("[[vector]]\nentries = \"DoorOpens\"\n").ok(), None);
 }
 
 #[test]
@@ -162,7 +162,7 @@ fn citation_scanning_refuses_boolean_values() {
         "[[vector]]\n[vector.start]\nfield = [true]",
         "entries = { ignored = [true] }",
     ] {
-        assert!(cited(input).is_err(), "{input}");
+        assert_eq!(cited(input).ok(), None, "{input}");
     }
     assert_eq!(cited("entries = { ignored = [1] }"), Ok(Vec::new()));
 }

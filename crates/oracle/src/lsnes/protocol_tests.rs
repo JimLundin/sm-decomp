@@ -134,10 +134,10 @@ fn check_lua_capture(capture: Capture, streams: Option<Streams>) {
             assert_eq!(full.cgram[0], 0x0303);
             assert_eq!(full.oam[0], 4);
             assert_eq!(full.sram[0], 5);
-            assert!(matches!(
-                read(&bytes[..43]),
-                Err(RawError::ShortOfMemories(43))
-            ));
+            assert_eq!(
+                read(&bytes[..43]).err(),
+                Some(RawError::ShortOfMemories(43))
+            );
         }
     }
     match streams {

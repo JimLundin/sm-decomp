@@ -121,8 +121,15 @@ impl core::str::FromStr for Start {
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         if text == "power-on" {
-            return Ok(Self::PowerOn);
+            Ok(Self::PowerOn)
+        } else {
+            Self::seed(text)
         }
+    }
+}
+
+impl Start {
+    fn seed(text: &str) -> Result<Self, ErrorKind> {
         let (capture, index) = text.split_once(':').ok_or(ErrorKind::BadStart)?;
         if !capture.is_empty() && index.bytes().all(|byte| byte.is_ascii_digit()) {
             Ok(Self::Seed {
@@ -353,6 +360,6 @@ impl Lock {
 
     #[must_use]
     pub fn row(&self, id: &RowId) -> Option<&Row> {
-        self.rows.iter().find(|row| row.id == *id)
+        self.rows.iter().find(|row| &row.id == id)
     }
 }
