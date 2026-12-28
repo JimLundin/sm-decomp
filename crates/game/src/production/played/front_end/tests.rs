@@ -94,6 +94,10 @@ const fn end(work: scenes::menu::FrameEnd) -> FrameInput {
     }
 }
 
+const fn unfinished() -> FrameInput {
+    end(scenes::menu::FrameEnd::NoneFinished)
+}
+
 fn finished() -> FrameInput {
     end(scenes::menu::FrameEnd::OneFinished(Set::default()))
 }
@@ -140,17 +144,21 @@ fn power_on(state: &State) -> scenes::boot::PowerOnState {
     state.boot().expect("the title has begun")
 }
 
+const fn driver_ended() -> FrameInput {
+    FrameInput {
+        load: flow::modes::MusicLoadTiming::MayReturn,
+        work_end: flow::modes::OpeningWorkTiming::AtFrameEnd,
+        work: scenes::menu::FrameEnd::NoneFinished,
+        upload: DriverUpload::Ended,
+    }
+}
+
 #[test]
 fn the_boot_runs_from_power_on_until_the_title_begins() {
     let mut clock = None;
     let mut state = State::AT_POWER_ON;
     for _ in 0..17 {
-        let _ = step(
-            &mut state,
-            &mut clock,
-            end(scenes::menu::FrameEnd::NoneFinished),
-        )
-        .unwrap();
+        let _ = step(&mut state, &mut clock, unfinished()).unwrap();
     }
     assert_eq!(power_on(&state).position, BEFORE_LOGO);
     let _ = step(&mut state, &mut clock, finished()).unwrap();
@@ -160,19 +168,8 @@ fn the_boot_runs_from_power_on_until_the_title_begins() {
     while power_on(&state).position != SOUND_LOADING {
         let _ = step(&mut state, &mut clock, finished()).unwrap();
     }
-    let _ = step(
-        &mut state,
-        &mut clock,
-        end(scenes::menu::FrameEnd::NoneFinished),
-    )
-    .unwrap();
-    let ended = FrameInput {
-        load: flow::modes::MusicLoadTiming::MayReturn,
-        work_end: flow::modes::OpeningWorkTiming::AtFrameEnd,
-        work: scenes::menu::FrameEnd::NoneFinished,
-        upload: DriverUpload::Ended,
-    };
-    let _ = step(&mut state, &mut clock, ended).unwrap();
+    let _ = step(&mut state, &mut clock, unfinished()).unwrap();
+    let _ = step(&mut state, &mut clock, driver_ended()).unwrap();
     assert_eq!(power_on(&state).position, SETTLING);
     assert_eq!(power_on(&state).frames, FinishedFrames::ZERO);
     let _ = step(&mut state, &mut clock, finished()).unwrap();
@@ -183,11 +180,7 @@ fn the_boot_runs_from_power_on_until_the_title_begins() {
     );
     assert_eq!(clock.unwrap().finished_frames, 1);
     assert_eq!(clock.unwrap().random.number, RandomNumber(758));
-    let two = step(
-        &mut state,
-        &mut clock,
-        end(scenes::menu::FrameEnd::TwoFinished([Set::default(); 2])),
-    );
+    let two = step(&mut state, &mut clock, two_finished_idle());
     assert_eq!(
         two,
         Err(Fault::TitleLeft),
@@ -200,20 +193,8 @@ fn the_boot_runs_from_power_on_until_the_title_begins() {
     );
 }
 
-#[test]
-fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
-    use scenes::intro::state::IntroStage;
-    use scenes::options::{OptionsStage, WayOut};
+fn y_shoot_run() -> RunSnapshot {
     use types::save_files::{Binding, Control};
-
-    let settings = Settings {
-        moonwalk: SpecialSetting::On,
-        ..Settings::default()
-    };
-    let menu = scenes::options::OptionsState {
-        stage: OptionsStage::HandedOn(WayOut::IntroBegins),
-        ..scenes::options::OptionsState::begin(settings)
-    };
     let base = selected_run(Destination::Intro);
     let PlayerProfile {
         energy,
@@ -222,7 +203,7 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
     } = base.profile;
     controls[Control::Shoot] = Binding::Button(ControllerButton::Y);
     let profile = base.profile;
-    let run = RunSnapshot {
+    RunSnapshot {
         profile: PlayerProfile {
             energy: types::supplies::Stock {
                 count: 73,
@@ -232,16 +213,33 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
             ..profile
         },
         ..base
+    }
+}
+
+fn intro_stage(current: &State) -> Option<scenes::intro::state::IntroStage> {
+    current
+        .screens()
+        .and_then(|screens| screens.screen.intro())
+        .map(|intro| intro.scene.intro.stage)
+}
+
+#[test]
+fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
+    use scenes::intro::state::IntroStage;
+    use scenes::options::{OptionsStage, WayOut};
+
+    let settings = Settings {
+        moonwalk: SpecialSetting::On,
+        ..Settings::default()
     };
+    let menu = scenes::options::OptionsState {
+        stage: OptionsStage::HandedOn(WayOut::IntroBegins),
+        ..scenes::options::OptionsState::begin(settings)
+    };
+    let run = y_shoot_run();
+    let controls = run.profile.controls;
     let mut clock = Some(fixture_clock());
     let mut state = options_with_selection(menu, file_start(FileBegins::Intro, run));
-    let intro_stage = |current: &State| match current {
-        State::Screens(Screens {
-            screen: Screen::Intro(intro),
-            ..
-        }) => Some(intro.scene.intro.stage),
-        State::PowerOn(_) | State::Screens(_) => None,
-    };
     assert_eq!(step(&mut state, &mut clock, finished()), Ok(Vec::new()));
     assert_eq!(intro_stage(&state), Some(IntroStage::Begins));
     let admitted = state.screens().expect("the intro has not been admitted");
@@ -252,12 +250,7 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
     assert_eq!(intro.actors.entry.settings, settings);
     assert_eq!(intro.actors.buttons(), &controls);
 
-    let _ = step(
-        &mut state,
-        &mut clock,
-        end(scenes::menu::FrameEnd::NoneFinished),
-    )
-    .unwrap();
+    let _ = step(&mut state, &mut clock, unfinished()).unwrap();
     assert_eq!(
         intro_stage(&state),
         Some(IntroStage::Begins),
@@ -265,16 +258,25 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
     );
     let sounds = step(&mut state, &mut clock, finished()).unwrap();
     assert_eq!(intro_stage(&state), Some(IntroStage::OpeningLoads));
-    assert_eq!(
-        sounds,
-        [
-            Sound::Music(sound::MusicRequest::stop()),
-            Sound::Music(sound::MusicRequest::usual(sound::MusicChange::Set(
-                sound::MusicSet::OPENING_FIRST
-            )))
-        ]
-    );
+    assert_eq!(sounds, opening_sounds());
     assert_eq!(clock.unwrap().finished_frames, 7);
+    first_work_carries(&state, settings, &controls);
+}
+
+fn opening_sounds() -> [Sound; 2] {
+    [
+        Sound::Music(sound::MusicRequest::stop()),
+        Sound::Music(sound::MusicRequest::usual(sound::MusicChange::Set(
+            sound::MusicSet::OPENING_FIRST,
+        ))),
+    ]
+}
+
+fn first_work_carries(
+    state: &State,
+    settings: Settings,
+    controls: &types::save_files::ControlBindings,
+) {
     let scene = state
         .screens()
         .and_then(|screens| screens.screen.intro())
@@ -296,7 +298,7 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
     );
     assert_eq!(
         scene.actors.players_map(),
-        Some(&controls),
+        Some(controls),
         "selected file controls after the loan"
     );
 }
