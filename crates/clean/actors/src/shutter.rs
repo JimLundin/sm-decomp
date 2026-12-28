@@ -102,7 +102,9 @@ impl ShutterSlots {
         }
     }
 
-    pub(crate) fn occupants(&self) -> impl Iterator<Item = Shutter> + '_ {
+    pub(crate) fn occupants(
+        &self,
+    ) -> core::iter::Copied<core::iter::Flatten<core::slice::Iter<'_, Option<Shutter>>>> {
         self.places.iter().flatten().copied()
     }
 
