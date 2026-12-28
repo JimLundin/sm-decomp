@@ -245,7 +245,12 @@ fn ridley_and_the_baby_decode_from_his_slot_and_its_words() {
         ridley.ribs,
         actors::bosses::ridley::fight::ribs::FightRibs::PLACED
     );
-    assert!(matches!(ridley.phase, RidleyPhase::Waiting { wait } if wait.runs() == 7));
+    assert_eq!(
+        ridley.phase,
+        RidleyPhase::Waiting {
+            wait: actors::bosses::ridley::wait::RidleyWait::new(7).unwrap()
+        }
+    );
     assert_eq!(
         ridley.baby.showing(&content.baby_program).unwrap().figure,
         BabyFigure::Glow(2)
@@ -292,7 +297,12 @@ fn check_roar_and_removal(wram: &mut [u8], content: &RidleyContent) {
     let ridley = seed(wram, content).unwrap().unwrap();
     let seen = presentation(wram, 2, ridley.phase, content).unwrap();
     assert_eq!(ridley.look(content), Some(RidleyLook::Wide));
-    assert!(matches!(ridley.phase, RidleyPhase::Roaring { wait } if wait.runs() == 200));
+    assert_eq!(
+        ridley.phase,
+        RidleyPhase::Roaring {
+            wait: actors::bosses::ridley::waking::RoarWait::new(200).unwrap()
+        }
+    );
     assert!(matches!(
         ridley.picture,
         Some(RidleyPicture {

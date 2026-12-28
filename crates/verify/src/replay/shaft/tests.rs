@@ -70,7 +70,7 @@ fn the_pad_and_the_cover_are_read_from_their_slots_and_hold_her() {
 
 #[test]
 fn equal_art_does_not_hide_a_different_pad_row_or_hold() {
-    let mut wram = vec![0; 0x2000];
+    let mut wram = Vec::from_iter(std::iter::repeat_n(0, 0x2000));
     write(&mut wram, ID, PAD);
     write(&mut wram, SAMUS_NEW_STATE_HANDLER, HELD_HANDLER);
     write(&mut wram, INSTRUCTION, 0xa295);

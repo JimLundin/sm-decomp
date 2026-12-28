@@ -143,11 +143,13 @@ fn every_selectable_pose_has_a_unique_valid_clip() {
     let poses = clips.poses();
     assert_eq!(poses.len(), data::assets::samus::map::MAP.len());
     for (at, imported) in poses.iter().enumerate() {
-        assert!(
+        assert_eq!(
             poses
                 .iter()
                 .skip(at.saturating_add(1))
-                .all(|other| other.figure != imported.figure)
+                .position(|other| other.figure == imported.figure),
+            None,
+            "pose {at} figure is shared by a later pose"
         );
         let clip = assets.samus_body.clips.get(imported.figure).unwrap();
         let shown = |step| clip.hold(step).is_some();
@@ -158,7 +160,11 @@ fn every_selectable_pose_has_a_unique_valid_clip() {
                 .tiles
                 .into_iter()
                 .flat_map(|t| [Some(t.top), t.bottom]);
-            assert!(ids.flatten().all(|id| usize::from(id.0) < uploads.len()));
+            assert_eq!(
+                ids.flatten().find(|id| usize::from(id.0) >= uploads.len()),
+                None,
+                "frame tile beyond the uploads"
+            );
             assert!(match *row {
                 Step::Family(Control::Again(to)) => shown(to),
                 Step::Family(Control::Branch(branch)) =>
@@ -273,12 +279,11 @@ fn collect_pickup(image: Lorom<'_>, entry: PlmEntry, items: &mut BTreeMap<Locati
         return;
     };
     let kind = entry.kind.id();
-    if !(0xEED7..=0xEFCF).contains(&kind) {
-        return;
-    }
-    let item = pickup(image, kind);
-    if let Some(previous) = items.insert(LocationId(argument), item) {
-        assert_eq!(previous, item, "one pickup kind per location");
+    if (0xEED7..=0xEFCF).contains(&kind) {
+        let item = pickup(image, kind);
+        if let Some(previous) = items.insert(LocationId(argument), item) {
+            assert_eq!(previous, item, "one pickup kind per location");
+        }
     }
 }
 
