@@ -146,6 +146,13 @@ const ROAR_WORDS: &[WordWrite] = &[
     },
 ];
 
+fn timed_hold(progress: PictureProgress) -> Option<u16> {
+    match progress {
+        PictureProgress::Timed(cursor) => Some(cursor.hold.get()),
+        PictureProgress::Settled => None,
+    }
+}
+
 fn write_words(wram: &mut [u8], words: &[WordWrite]) {
     for word in words {
         write_word(wram, word.offset, word.value);
@@ -193,13 +200,16 @@ fn his_take_off_decodes_from_his_slot_and_his_hovers_word() {
     assert_eq!(flying.ribs.remaining.get(), 7);
     assert_eq!(flying.phase, RidleyPhase::InFlight(FlightPhase::TakingOff));
     assert_eq!(flying.look(&content), Some(RidleyLook::TakeOff1));
-    assert!(matches!(
-        flying.picture,
-        Some(RidleyPicture {
-            program: PictureProgramKind::Takeoff,
-            progress: PictureProgress::Timed(cursor),
-        }) if cursor.hold.get() == 299
-    ));
+    assert_eq!(
+        flying.picture.map(|picture| picture.program),
+        Some(PictureProgramKind::Takeoff)
+    );
+    assert_eq!(
+        flying
+            .picture
+            .and_then(|picture| timed_hold(picture.progress)),
+        Some(299)
+    );
     let fields = expected(&wram, &content).unwrap();
     let figure = Observation::encoded("ridley.takeoff.figure", &Some(2_usize)).unwrap();
     assert_eq!(fields.iter().find(|&field| field == &figure), Some(&figure));
@@ -259,7 +269,7 @@ fn ridley_and_the_baby_decode_from_his_slot_and_its_words() {
     assert_eq!(seen.flags, Shows::of(&ridley, &content));
     assert_eq!(ridley.curl.get(), 16);
     let tail = tail_segments(&wram, ridley.phase).unwrap();
-    assert_eq!(tail, vec![None; 7]);
+    assert_eq!(tail, [None; 7]);
     let fields = expected(&wram, &content).unwrap();
     assert_eq!(fields.len(), 29);
     let routine = Observation::encoded("ridley.baby.routine", &Some(BabyFigure::Glow(2))).unwrap();
@@ -303,13 +313,16 @@ fn check_roar_and_removal(wram: &mut [u8], content: &RidleyContent) {
             wait: actors::bosses::ridley::waking::RoarWait::new(200).unwrap()
         }
     );
-    assert!(matches!(
-        ridley.picture,
-        Some(RidleyPicture {
-            program: PictureProgramKind::Roar,
-            progress: PictureProgress::Timed(cursor),
-        }) if cursor.hold.get() == 90
-    ));
+    assert_eq!(
+        ridley.picture.map(|picture| picture.program),
+        Some(PictureProgramKind::Roar)
+    );
+    assert_eq!(
+        ridley
+            .picture
+            .and_then(|picture| timed_hold(picture.progress)),
+        Some(90)
+    );
     assert_eq!(seen.flags, Shows::of(&ridley, content));
     assert_eq!(seen.picture.unwrap().runs, Some(7));
     write_word(wram, slot.strict_add(0x1C), 97);

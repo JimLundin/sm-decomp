@@ -3,6 +3,8 @@ use super::{
     rows::{ReportSeed, Rows, SeededCuts},
 };
 use crate::replay::{data_failure, result::Outcome, zebes};
+use game::production::Production;
+use oracle_record::FrameRecord;
 use std::path::Path;
 
 const SEED: &[&str] = &[
@@ -16,14 +18,21 @@ pub(crate) const MASKED: &[&str] = &[
     "Landing Site room initialization (R2)",
 ];
 
+struct Flown {
+    previous: FrameRecord,
+    held: u64,
+}
+
+enum Landing {
+    Failed(Outcome),
+    Stopped { held: u64, outcome: Outcome },
+}
+
 pub(crate) fn play(
     rows: &mut Rows<'_>,
     rom: &Path,
     row: &str,
-    SeededCuts {
-        seed: mut previous,
-        cuts,
-    }: SeededCuts,
+    SeededCuts { seed, cuts }: SeededCuts,
 ) -> Result<Report, Outcome> {
     let &start = cuts.start();
     let report_seed = ReportSeed {
@@ -33,19 +42,46 @@ pub(crate) fn play(
     };
 
     let &end = cuts.end();
-    let mut production = zebes::admit_seed(rom, &previous)?;
-    let mut held = 0u64;
-    for cut in start.saturating_add(1)..=end {
-        rows.admit(BORROWED, MASKED);
-        let current = rows.record(cut)?;
-        if current.video_frame != previous.video_frame.wrapping_add(1) {
-            return Err(data_failure(Some(cut), "played flight row join"));
+    let mut production = zebes::admit_seed(rom, &seed)?;
+    let flown = (start.saturating_add(1)..=end).try_fold(
+        Flown {
+            previous: seed,
+            held: 0,
+        },
+        |flown, cut| fly(rows, &mut production, &flown, cut),
+    );
+    match flown {
+        Ok(Flown { held, .. }) => Ok(rows.report(report_seed, held, Stop::End)),
+        Err(Landing::Stopped { held, outcome }) => {
+            Ok(rows.report(report_seed, held, Stop::At(outcome)))
         }
-        if let Err(outcome) = zebes::play_cut(&mut production, &previous, &current, cut) {
-            return Ok(rows.report(report_seed, held, Stop::At(outcome)));
-        }
-        held = held.saturating_add(1);
-        previous = current;
+        Err(Landing::Failed(outcome)) => Err(outcome),
     }
-    Ok(rows.report(report_seed, held, Stop::End))
+}
+
+fn fly(
+    rows: &mut Rows<'_>,
+    production: &mut Production,
+    flown: &Flown,
+    cut: u64,
+) -> Result<Flown, Landing> {
+    rows.admit(BORROWED, MASKED);
+    let current = rows.record(cut).map_err(Landing::Failed)?;
+    if current.video_frame == flown.previous.video_frame.wrapping_add(1) {
+        match zebes::play_cut(production, &flown.previous, &current, cut) {
+            Ok(()) => Ok(Flown {
+                previous: current,
+                held: flown.held.saturating_add(1),
+            }),
+            Err(outcome) => Err(Landing::Stopped {
+                held: flown.held,
+                outcome,
+            }),
+        }
+    } else {
+        Err(Landing::Failed(data_failure(
+            Some(cut),
+            "played flight row join",
+        )))
+    }
 }

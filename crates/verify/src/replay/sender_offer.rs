@@ -342,44 +342,11 @@ fn native_records(
     packet: &SenderPacket,
     selected: NativeCut,
 ) -> Result<OfferBracket, Outcome> {
-    let NativeCut {
-        source_id,
-        cut,
-        scope,
-    } = selected;
+    let NativeCut { source_id, cut, .. } = selected;
     let offers = packet.offers(path)?;
     let header: Recording = packet.expected.read(path)?;
-    if !header.is_valid(packet) {
-        return Err(data_failure(None, "sender offer source order or bracket"));
-    }
-    let fifos = header.fifos()?;
-    if fifos.len() != packet.windows
-        || offers.windows(2).any(|pair| matches!(pair, [first, second] if first.exec_master_ticks >= second.exec_master_ticks || first.cut > second.cut))
-        || !offers.iter().zip(&fifos).enumerate().all(|(id, (offer, fifo))| id == offer.source_id
-            && id == fifo.source_id
-            && offer.has_valid_bracket(fifo))
-        || !packet.is_order_consistent(&offers)
-    {
-        return Err(data_failure(None, "sender offer source order or bracket"));
-    }
-    if matches!(scope, ReplayCut::UninterruptedContact) {
-        let (offer, fifo) = offers
-            .get(source_id)
-            .zip(fifos.get(source_id))
-            .ok_or_else(|| data_failure(Some(cut), "native Contact offer bracket"))?;
-        if offer.group != SoundGroup::Contact
-            || offers.iter().any(|later| {
-                later.group == SoundGroup::Contact
-                    && later.exec_master_ticks > offer.exec_master_ticks
-                    && later.prefetch_master_ticks < fifo.master_ticks
-            })
-        {
-            return Err(data_failure(
-                Some(cut),
-                "intervening Contact offer before FIFO observation",
-            ));
-        }
-    }
+    let fifos = ordered_fifos(packet, header, &offers)?;
+    uninterrupted_contact(&offers, &fifos, selected)?;
     offers
         .into_iter()
         .zip(fifos)
@@ -387,6 +354,63 @@ fn native_records(
         .filter(|(offer, _)| offer.cut == cut)
         .map(|(offer, fifo)| OfferBracket { offer, fifo })
         .ok_or_else(|| data_failure(Some(cut), "sender offer source identity"))
+}
+
+fn ordered_fifos(
+    packet: &SenderPacket,
+    header: Recording,
+    offers: &[NativeOffer],
+) -> Result<Vec<Fifo>, Outcome> {
+    if header.is_valid(packet) {
+        let fifos = header.fifos()?;
+        if is_bracketed(packet, offers, &fifos) {
+            Ok(fifos)
+        } else {
+            Err(data_failure(None, "sender offer source order or bracket"))
+        }
+    } else {
+        Err(data_failure(None, "sender offer source order or bracket"))
+    }
+}
+
+fn is_bracketed(packet: &SenderPacket, offers: &[NativeOffer], fifos: &[Fifo]) -> bool {
+    fifos.len() == packet.windows
+        && !offers.windows(2).any(|pair| matches!(pair, [first, second] if first.exec_master_ticks >= second.exec_master_ticks || first.cut > second.cut))
+        && offers.iter().zip(fifos).enumerate().all(|(id, (offer, fifo))| id == offer.source_id
+            && id == fifo.source_id
+            && offer.has_valid_bracket(fifo))
+        && packet.is_order_consistent(offers)
+}
+
+fn uninterrupted_contact(
+    offers: &[NativeOffer],
+    fifos: &[Fifo],
+    selected: NativeCut,
+) -> Result<(), Outcome> {
+    match selected.scope {
+        ReplayCut::SingleOffer => Ok(()),
+        ReplayCut::UninterruptedContact => {
+            let NativeCut { source_id, cut, .. } = selected;
+            let (offer, fifo) = offers
+                .get(source_id)
+                .zip(fifos.get(source_id))
+                .ok_or_else(|| data_failure(Some(cut), "native Contact offer bracket"))?;
+            if offer.group != SoundGroup::Contact
+                || offers.iter().any(|later| {
+                    later.group == SoundGroup::Contact
+                        && later.exec_master_ticks > offer.exec_master_ticks
+                        && later.prefetch_master_ticks < fifo.master_ticks
+                })
+            {
+                Err(data_failure(
+                    Some(cut),
+                    "intervening Contact offer before FIFO observation",
+                ))
+            } else {
+                Ok(())
+            }
+        }
+    }
 }
 
 fn native(
@@ -554,16 +578,22 @@ fn constructed_bank(control: &SenderOfferControl, cut: u64) -> Result<EffectBank
     EffectBank::new(rows).map_err(|_| data_failure(Some(cut), "constructed sender effect bank"))
 }
 
+struct StartedOffer {
+    window: Window,
+    bank: EffectBank,
+}
+
 pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     let cut = case.end.cut_inclusive;
-    let (window, bank) = match case.start {
-        Start::NativeSenderOffer { source_id } => Ok((
-            native(&sources.native, case.sender_packet()?, source_id, cut)?,
-            native_bank(&sources.rom)?,
-        )),
-        Start::ConstructedSenderOffer { ref control } => {
-            Ok((constructed(control)?, constructed_bank(control, cut)?))
-        }
+    let StartedOffer { window, bank } = match &case.start {
+        &Start::NativeSenderOffer { source_id } => Ok(StartedOffer {
+            window: native(&sources.native, case.sender_packet()?, source_id, cut)?,
+            bank: native_bank(&sources.rom)?,
+        }),
+        Start::ConstructedSenderOffer { control } => Ok(StartedOffer {
+            window: constructed(control)?,
+            bank: constructed_bank(control, cut)?,
+        }),
         Start::NativeOpportunity { .. }
         | Start::PlayedContinuation { .. }
         | Start::CacheCut { .. }
