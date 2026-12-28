@@ -289,44 +289,74 @@ struct CompactLettering {
     silent_after: Vec<StrokeBeat>,
 }
 
+struct Lettering {
+    glyph_names: Vec<String>,
+    silent_after: Vec<StrokeBeat>,
+    cells: Vec<Step<clip::Clip<WarningEnglishCell>>>,
+}
+
+impl Lettering {
+    fn with_row(mut self, index: usize, row: &EnglishCellRow) -> Self {
+        let cell = row.cell();
+        let shows = match row.name() {
+            None => WarningEnglishCell::Blank(cell),
+            Some(name) => {
+                let glyph = look(self.glyph_names.len());
+                let stroke = alternating_stroke(self.glyph_names.len());
+                self.glyph_names.push(name.clone());
+                WarningEnglishCell::Letter {
+                    glyph: PositionedGlyph { cell, glyph },
+                    stroke,
+                }
+            }
+        };
+        self.silent_after
+            .push(match alternating_stroke(self.glyph_names.len()) {
+                Some(_) => StrokeBeat::Audible,
+                None => StrokeBeat::Silent,
+            });
+        let hold = if index == 0 {
+            Frames::ONE
+        } else {
+            Frames::of::<3>()
+        };
+        self.cells.push(clip::show(shows, hold));
+        self
+    }
+}
+
+impl EnglishCellRow {
+    const fn cell(&self) -> Pair<u16> {
+        match *self {
+            Self::Letter(x, y, _) | Self::Blank(x, y) => Pair { x, y },
+        }
+    }
+
+    const fn name(&self) -> Option<&String> {
+        match self {
+            Self::Letter(_, _, name) => Some(name),
+            Self::Blank(..) => None,
+        }
+    }
+}
+
 fn english_cells(rows: &[EnglishCellRow]) -> CompactLettering {
-    let mut glyph_names = Vec::new();
-    let mut silent_after = ::std::vec::Vec::from([StrokeBeat::Silent]);
-    let cells = rows
+    let start = Lettering {
+        glyph_names: Vec::new(),
+        silent_after: Vec::from([StrokeBeat::Silent]),
+        cells: Vec::new(),
+    };
+    let Lettering {
+        glyph_names,
+        silent_after,
+        cells,
+    } = rows
         .iter()
         .enumerate()
-        .map(|(index, row)| {
-            let shows = match row {
-                &EnglishCellRow::Blank(x, y) => WarningEnglishCell::Blank(Pair { x, y }),
-                EnglishCellRow::Letter(x, y, name) => {
-                    let glyph = look(glyph_names.len());
-                    let stroke = alternating_stroke(glyph_names.len());
-                    glyph_names.push(name.clone());
-                    WarningEnglishCell::Letter {
-                        glyph: PositionedGlyph {
-                            cell: Pair { x: *x, y: *y },
-                            glyph,
-                        },
-                        stroke,
-                    }
-                }
-            };
-            silent_after.push(if alternating_stroke(glyph_names.len()).is_some() {
-                StrokeBeat::Audible
-            } else {
-                StrokeBeat::Silent
-            });
-            let hold = if index == 0 {
-                Frames::ONE
-            } else {
-                Frames::of::<3>()
-            };
-            clip::show(shows, hold)
-        })
-        .chain([Step::End])
-        .collect();
+        .fold(start, |acc, (index, row)| acc.with_row(index, row));
+    let ended = cells.into_iter().chain([Step::End]).collect();
     let english = WarningEnglishProgram {
-        cells: Program(cells),
+        cells: Program(ended),
         terminal_rest: REFERENCE_REST,
     };
     assert_eq!(
