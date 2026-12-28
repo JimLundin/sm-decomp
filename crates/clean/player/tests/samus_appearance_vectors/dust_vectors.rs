@@ -40,11 +40,13 @@ impl ClipFixture {
     fn content(&self) -> DustClip {
         match self {
             Self::Reference => DustClip::reference(),
-            Self::Adjusted => DustClip(EnumMap::from_array([1, 4, 2, 3].map(|visits| {
-                num::NonZeroU16::new(visits).expect("expected positive visit length")
-            }))),
+            Self::Adjusted => DustClip(EnumMap::from_array([1, 4, 2, 3].map(visit_length))),
         }
     }
+}
+
+fn visit_length(visits: u16) -> num::NonZeroU16 {
+    num::NonZeroU16::new(visits).expect("expected positive visit length")
 }
 
 #[derive(Deserialize)]
