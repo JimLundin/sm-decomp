@@ -704,11 +704,18 @@ fn late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies() {
     );
     assert_eq!(production.state(), restored.state());
     let shots = production.world().projectiles.as_deref().unwrap();
-    assert!(matches!(
-        shots.slots[projectiles::ShotSlot::Slot0],
-        projectiles::ShotState::Free { .. }
-    ));
+    assert_eq!(shots.slots[projectiles::ShotSlot::Slot0], freed_shot());
     assert_eq!(shots.count.0, 0);
+}
+
+fn freed_shot() -> projectiles::ShotState {
+    projectiles::ShotState::Free {
+        trail: projectiles::WrappingTimer(4),
+        retained_fraction: types::Pair {
+            x: projectiles::PixelFraction(0),
+            y: projectiles::PixelFraction(0),
+        },
+    }
 }
 
 #[test]

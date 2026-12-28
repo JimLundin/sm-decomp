@@ -152,10 +152,12 @@ fn audio_admits_the_appended_cue_with_its_checked_clip() {
     state.sender.senders[SoundGroup::Ambient].progress =
         sound::SenderProgress::AwaitCue(CueId::ShaftExplosion);
     state.sender.request_lines[SoundGroup::Ambient] = Request::Cue(CueId::ShaftExplosion);
-    assert!(matches!(
-        fixtures::admit_audio(state.clone(), fixtures::audio_content()),
-        Err(AdmissionFault::Audio(_)),
-    ));
+    assert_eq!(
+        fixtures::admit_audio(state.clone(), fixtures::audio_content()).err(),
+        Some(AdmissionFault::Audio(
+            crate::production::audio::Fault::Refused(sound::Inadmissible::SenderGroup)
+        )),
+    );
 
     let mut graph = fixtures::audio_content().graph().clone();
     let clip = graph.effects.get(&CueId::Land).cloned().expect("land");

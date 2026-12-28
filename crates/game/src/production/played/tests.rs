@@ -790,7 +790,10 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
             &rules,
         )
         .unwrap();
-    assert!(matches!(fixture.state.passage.doors, Doors::Passing(_)));
+    assert_eq!(
+        fixture.state.passage.doors,
+        doors_at(rooms::doors::Phase::Brightening(rooms::doors::FadeTime(14)))
+    );
     assert_eq!(fixture.state.samus.last_draw_jump, JumpButton::Up);
 
     let _ = fixture
