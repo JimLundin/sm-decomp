@@ -114,9 +114,9 @@ impl TryFrom<NonEmpty<NonEmpty<ScreenKind>>> for ScreenGrid {
 
     fn try_from(rows: NonEmpty<NonEmpty<ScreenKind>>) -> Result<Self, Self::Error> {
         let width = rows.first().len();
-        if rows.iter().any(|row| row.len() != width) {
+        let None = rows.iter().find(|row| row.len() != width) else {
             return Err("scroll screen rows differ in width");
-        }
+        };
         let across = u8::try_from(width).map_err(|_| "room too wide")?;
         let down = u8::try_from(rows.len()).map_err(|_| "room too tall")?;
         let size = ScreensSize::new(across, down).ok_or("invalid screen count")?;
@@ -270,7 +270,8 @@ fn air() -> RoomCell {
 
 impl RoomRow {
     fn install(&self, preceding: Option<&Screens>) -> RoomInstallation {
-        let ScreenGrid { size, preset } = &self.screens;
+        let size = self.screens.size;
+        let preset = &self.screens.preset;
         let across = usize::from(size.across());
         let down = usize::from(size.down());
         let [standing, rising] = self.heights;
@@ -292,7 +293,7 @@ impl RoomRow {
             )
             .unwrap(),
             places: Places::default(),
-            screens: Screens::at_room_start(*size, preset, preceding),
+            screens: Screens::at_room_start(size, preset, preceding),
         };
         let scroll = self.scroll.as_ref().map(|row| InstalledScroll {
             cell: xy(row.cell),
@@ -319,24 +320,22 @@ impl RoomRow {
 
 fn falling(at: Position, action: Action, speed: types::Fixed) -> player::State {
     let player = player::State::appears(at, Facing::Right, energy());
-    let pose = Pose {
-        action,
-        ..player.figure.pose
-    };
+    let figure = player.figure;
+    let movement = player.movement;
+    let appeared = figure.pose;
+    let vertical = movement.vertical;
+    let pose = Pose { action, ..appeared };
     player::State {
-        figure: Figure {
-            pose,
-            ..player.figure
-        },
+        figure: Figure { pose, ..figure },
         movement: player::movement::Samus {
             pose,
             choices: Choices::starting_in(pose),
             vertical: player::movement::Vertical {
                 phase: Phase::Falling,
                 speed,
-                ..player.movement.vertical
+                ..vertical
             },
-            ..player.movement
+            ..movement
         },
         ..player
     }
@@ -349,10 +348,11 @@ struct BodySize {
 
 impl HerPoses for BodySize {
     fn radius(&self, pose: Pose) -> Option<Radius> {
+        let radius = self.radius;
         Some(if pose.action == Action::Jumping {
             Pair {
                 y: Wrapping(self.jumping),
-                ..self.radius
+                ..radius
             }
         } else {
             self.radius
@@ -629,9 +629,10 @@ fn check_contacts(label: &str, expected: &[Contact], actual: &[Request]) {
 fn complete(receivers: &mut Receivers<'_>, candidate: Candidate) -> Result<Carried, ScrollRefusal> {
     let samples = ordinary_samples(receivers, candidate)?;
     let finished = ordinary_doors(receivers, samples)?;
+    let carried = finished.candidate.carried;
     Ok(Carried {
         camera: finished.camera,
-        ..finished.candidate.carried
+        ..carried
     })
 }
 
@@ -680,7 +681,7 @@ pub(crate) fn check(vector: &Vector) {
     for (number, cut) in vector.cut.iter().enumerate() {
         let label = format!("{} cut {}", vector.id.0, number.saturating_add(1));
         if let Some(name) = &cut.restore {
-            let checkpoint = &saved[name];
+            let checkpoint = saved.get(name).expect("a restore names a saved checkpoint");
             installed = checkpoint.installed.clone();
             carried = toml::from_str(&checkpoint.carried).unwrap();
             carried.blocks.admit_scroll(&no_reactions()).unwrap();
@@ -769,7 +770,7 @@ impl Expect {
             let InstalledScroll { change, .. } =
                 installed.scroll.expect("a changed screen needs a scroll");
             let index = screen_index(&carried.blocks.screens, change.screen);
-            assert_eq!(kinds[index], kind, "{label}: changed kind");
+            assert_eq!(kinds.get(index), Some(&kind), "{label}: changed kind");
         }
         let reserved = reserved_places(carried);
         assert_eq!(reserved, self.reserved, "{label}: reservations");
@@ -886,21 +887,21 @@ fn a_stand_in_keeps_the_centre_point_at_the_scrolling_cell() {
     carried.player.movement.position.x = at(144, 355).x;
     let report = player_report(&carried, &body, PlayerVisit::Admitted(Parity::Even)).unwrap();
     assert_eq!(
-        report.outcome.as_ref().unwrap().inside[1],
-        types::InsideTouch {
+        report.outcome.as_ref().unwrap().inside.get(1),
+        Some(&types::InsideTouch {
             cell: scroll,
             room_cell: scroll,
             point: InsidePoint::Centre,
-        }
+        })
     );
     let mut receivers = Receivers::new(&installed, carried.camera, Run::Runs);
     let finished = complete(&mut receivers, Candidate { carried, report }).unwrap();
     assert_eq!(
-        receivers.requests[1],
-        Request::Meets {
+        receivers.requests.get(1),
+        Some(&Request::Meets {
             cell: scroll,
             meeting: Meeting::Inside(InsidePoint::Centre)
-        }
+        })
     );
     assert_eq!(finished.blocks.screens.kinds[2], ScreenKind::Open);
 }
