@@ -205,11 +205,11 @@ impl CueRows {
         Ok(())
     }
 
-    fn bank_rows(&self, cue: CueId) -> impl Iterator<Item = EffectBankRow> + '_ {
-        let queue = self.queue;
+    fn bank_rows(&self, cue: CueId) -> Vec<EffectBankRow> {
         self.allowances
             .iter()
-            .map(move |(&occasion, &allowance)| EffectBankRow::new(cue, queue, occasion, allowance))
+            .map(|(&occasion, &allowance)| EffectBankRow::new(cue, self.queue, occasion, allowance))
+            .collect()
     }
 }
 
@@ -217,9 +217,10 @@ impl CueRows {
 #[serde(try_from = "Vec<EffectBankRow>", into = "Vec<EffectBankRow>")]
 pub struct EffectBank(Arc<BTreeMap<CueId, CueRows>>);
 
-pub(crate) struct OfferRule {
-    pub(crate) group: SoundGroup,
-    pub(crate) allowance: CueAllowance,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OfferRule {
+    pub group: SoundGroup,
+    pub allowance: CueAllowance,
 }
 
 impl EffectBank {
@@ -242,7 +243,7 @@ impl EffectBank {
     ) -> Result<(), EffectBankError> {
         let queue = row.queue.ok_or(EffectBankError::UnknownQueue)?;
         let allowance = CueAllowance::from_count(row.allowance)?;
-        let cue = cues.entry(row.cue).or_insert_with(|| CueRows {
+        let cue = cues.entry(row.cue).or_insert(CueRows {
             queue,
             allowances: BTreeMap::new(),
         });
@@ -268,12 +269,7 @@ impl EffectBank {
         }
     }
 
-    pub fn resolve(&self, offer: EffectOffer) -> Result<(SoundGroup, CueAllowance), EffectRefusal> {
-        let OfferRule { group, allowance } = self.offer_rule(offer)?;
-        Ok((group, allowance))
-    }
-
-    pub(crate) fn offer_rule(&self, offer: EffectOffer) -> Result<OfferRule, EffectRefusal> {
+    pub fn resolve(&self, offer: EffectOffer) -> Result<OfferRule, EffectRefusal> {
         let rows = self.0.get(&offer.cue).ok_or(EffectRefusal::UnknownCue)?;
         let &allowance = rows
             .allowances

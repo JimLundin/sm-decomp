@@ -8,8 +8,8 @@ use sound::frame::{AudioFrameReport, EffectCadence, FrameCadence, TurnCount};
 use sound::{
     CueAllowance, CueId, CueQueue, DemoPlayback, EffectBank, EffectBankRow, EffectOccasion,
     EffectOffer, EffectWork, ExplosionSuppression, GroupState, Loudness, OfferCurrent,
-    OfferPermission, Playback, ReleaseMemory, Request, ResidentMusicReply, SenderCheckpoint,
-    SenderProgress, SenderState, SongMix, SongState, SoundGroup, Sounds, State,
+    OfferPermission, OfferRule, Playback, ReleaseMemory, Request, ResidentMusicReply,
+    SenderCheckpoint, SenderProgress, SenderState, SongMix, SongState, SoundGroup, Sounds, State,
 };
 
 use super::audio::fixture_cue;
@@ -717,7 +717,7 @@ pub(super) struct OpeningCue {
 }
 
 pub(crate) fn opening(bank: &EffectBank, offer: EffectOffer) -> Result<OpeningCue, Outcome> {
-    let (group, allowance) = bank
+    let OfferRule { group, allowance } = bank
         .resolve(offer)
         .map_err(|_| data_failure(None, "opening effect bank"))?;
     let byte =

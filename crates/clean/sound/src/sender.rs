@@ -261,12 +261,18 @@ impl SenderState {
             SenderProgress::AwaitCue(cue) => self.await_reply(Request::Cue(cue), reply),
             SenderProgress::AwaitInterruptedClear => self.await_reply(Request::Absent, reply),
             SenderProgress::ClearDelay(turns) => self.advance_clear_delay(turns),
-            SenderProgress::AwaitClear if reply == Request::Absent => self.deliver(),
-            SenderProgress::AwaitClear => Some(Request::Absent),
+            SenderProgress::AwaitClear => self.await_clear(reply),
             SenderProgress::ResetDelay(turns) => {
                 self.reset_delay(turns);
                 None
             }
+        }
+    }
+
+    fn await_clear(&mut self, reply: Request) -> Option<Request> {
+        match reply {
+            Request::Absent => self.deliver(),
+            Request::Cue(_) => Some(Request::Absent),
         }
     }
 
@@ -368,7 +374,7 @@ impl SenderCheckpoint {
         offer: EffectOffer,
         current: OfferCurrent,
     ) -> Result<EffectOfferResult, EffectRefusal> {
-        let rule = bank.offer_rule(offer)?;
+        let rule = bank.resolve(offer)?;
         let pending = &mut self.senders[rule.group].queue;
         Ok(rule.receive(pending, offer, current))
     }
