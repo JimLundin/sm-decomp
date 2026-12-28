@@ -289,11 +289,8 @@ fn run_view(vector: &Vector) {
     assert_eq!(before.carried(), after.carried(), "{}", vector.id);
 }
 
-fn run_door(vector: &Vector) {
-    let before = vector.before.as_door().expect("a door record");
-    let after = vector.after.as_door().expect("a door record");
-    let mut grid = grid_of(&before.cells);
-    let carried_placement = if before.placement == PlacementPresence::Pending {
+fn carried_placement(before: &DoorRecord) -> DoorPlacement {
+    if before.placement == PlacementPresence::Pending {
         DoorPlacement::Pending(cell(
             before
                 .cells
@@ -303,8 +300,11 @@ fn run_door(vector: &Vector) {
         ))
     } else {
         DoorPlacement::Absent
-    };
-    let version = match vector.input.setup {
+    }
+}
+
+const fn version_of(setup: Setup) -> Option<ShaftVersion> {
+    match setup {
         Setup::SealEntrance => Some(ShaftVersion::Escape),
         Setup::OrdinaryVersion => Some(ShaftVersion::Ordinary),
         Setup::ShaftView
@@ -314,7 +314,15 @@ fn run_door(vector: &Vector) {
         | Setup::RoomLoaded
         | Setup::ShaftExit
         | Setup::RunBlockScripts => None,
-    };
+    }
+}
+
+fn run_door(vector: &Vector) {
+    let before = vector.before.as_door().expect("a door record");
+    let after = vector.after.as_door().expect("a door record");
+    let mut grid = grid_of(&before.cells);
+    let carried_placement = carried_placement(before);
+    let version = version_of(vector.input.setup);
     let sealed = match version {
         Some(selected) => {
             let top = cell(vector.input.door_top.expect("a door top"));

@@ -403,51 +403,59 @@ fn colour([red, green, blue]: [u16; 3]) -> Colour {
     Colour::from_channels([red, green, blue])
 }
 
+fn base_state(before: &Before) -> LandingLoadState {
+    let display = starting_display(before.display.as_ref());
+    LandingLoadState {
+        destination: destination(before.target.as_deref().unwrap_or("LandingSite")),
+        phase: LoadPhase::Pending,
+        selection: Selection {
+            area: before.area.unwrap_or(Area::Ceres),
+            entrance: entrance(before.entrance.as_deref().unwrap_or("Shaft")),
+        },
+        explored: explored(&[1, 2], MapAvailability::Mapped),
+        finished: Vec::new(),
+        first_map: map_of(9, 1, CellPriority::Behind),
+        second_map: map_of(8, 2, CellPriority::Front),
+        display: Display {
+            live: display,
+            next: display,
+        },
+        colours: Colours {
+            backdrop: colour([2, 3, 4]),
+            queued: before.queued_colour.map(colour),
+        },
+    }
+}
+
+fn surroundings(before: &Before) -> Surroundings {
+    Surroundings {
+        room: before.room.as_deref().unwrap_or("Shaft").to_owned(),
+        count: before.count.unwrap_or(12),
+        energy: before.energy.unwrap_or(37),
+        random: RandomSequence {
+            number: RandomNumber(before.random.unwrap_or(19)),
+        },
+        camera: [0, 256],
+        samus: [100, 200],
+        affine: "Cleared".to_owned(),
+        published: "Prior".to_owned(),
+        objects: Vec::from([[61, 62], [63, 64]]),
+        queued_sprites: 5,
+        palette: Vec::from([51, 52, 53, 54]),
+        refused: 0,
+        hud_uploads_carried_out: 0,
+    }
+}
+
 impl Run {
     fn from_base(before: &Before) -> Self {
-        let display = starting_display(before.display.as_ref());
-        let state = LandingLoadState {
-            destination: destination(before.target.as_deref().unwrap_or("LandingSite")),
-            phase: LoadPhase::Pending,
-            selection: Selection {
-                area: before.area.unwrap_or(Area::Ceres),
-                entrance: entrance(before.entrance.as_deref().unwrap_or("Shaft")),
-            },
-            explored: explored(&[1, 2], MapAvailability::Mapped),
-            finished: Vec::new(),
-            first_map: map_of(9, 1, CellPriority::Behind),
-            second_map: map_of(8, 2, CellPriority::Front),
-            display: Display {
-                live: display,
-                next: display,
-            },
-            colours: Colours {
-                backdrop: colour([2, 3, 4]),
-                queued: before.queued_colour.map(colour),
-            },
-        };
+        let state = base_state(before);
         let crateria = crateria_map(before.stored.as_ref());
         Self {
             first_before: state.first_map.clone(),
             second_before: state.second_map.clone(),
             state,
-            around: Surroundings {
-                room: before.room.as_deref().unwrap_or("Shaft").to_owned(),
-                count: before.count.unwrap_or(12),
-                energy: before.energy.unwrap_or(37),
-                random: RandomSequence {
-                    number: RandomNumber(before.random.unwrap_or(19)),
-                },
-                camera: [0, 256],
-                samus: [100, 200],
-                affine: "Cleared".to_owned(),
-                published: "Prior".to_owned(),
-                objects: Vec::from([[61, 62], [63, 64]]),
-                queued_sprites: 5,
-                palette: Vec::from([51, 52, 53, 54]),
-                refused: 0,
-                hud_uploads_carried_out: 0,
-            },
+            around: surroundings(before),
             content: LandingContent {
                 lengths: enum_map! {
                     UploadContent::HudGraphics => Bytes(before.hud_length.unwrap_or(6)),
