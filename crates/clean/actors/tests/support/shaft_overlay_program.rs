@@ -18,8 +18,8 @@ use actors::shaft::overlay::{
 use actors::shaft::picture::{DrawView, FigureId, PreScrollView, ScreenPoint, ShaftPictureOrder};
 use actors::shaft::{ActorPictures, ShaftDrawViews};
 use actors::{
-    ActorFamily, Population, PopulationEntry, PopulationScope, SupplementaryActors,
-    answer_population, take_population_turn,
+    ActorFamily, Population, PopulationEntry, PopulationFrame, PopulationScope,
+    SupplementaryActors, answer_population, take_population_turn,
 };
 use collision::DoorContact;
 use serde::Deserialize;
@@ -349,7 +349,11 @@ impl OverlayProgramVector {
 impl OverlayTrace {
     fn admitted_before(&self, prior: &OverlayRow, id: &str) -> StationActors {
         let saved = round_trip(&roster(prior.saved(self.anchor).unwrap()));
-        assert!(saved.overlay_admitted(&self.program), "{id}: before");
+        assert_eq!(
+            Some(&saved).filter(|kept| kept.overlay_admitted(&self.program)),
+            Some(&saved),
+            "{id}: before"
+        );
         saved
     }
 
@@ -397,7 +401,11 @@ fn check_rejected(row: &OverlayRow, program: &OverlayProgram, anchor: Pair<Px>) 
     match row.saved(anchor) {
         Ok(overlay) => {
             let saved = round_trip(&roster(overlay));
-            assert!(!saved.overlay_admitted(program), "{overlay:?}");
+            assert_eq!(
+                Some(&saved).filter(|kept| kept.overlay_admitted(program)),
+                None,
+                "{overlay:?}"
+            );
         }
         Err(hold) => assert_eq!(hold, 0),
     }
@@ -411,7 +419,11 @@ fn step(
     match row.op.unwrap() {
         Operation::Place => {
             let placed = place(row, trace);
-            assert!(round_trip(&placed).overlay_admitted(&trace.program));
+            let saved = round_trip(&placed);
+            assert_eq!(
+                Some(&saved).filter(|kept| kept.overlay_admitted(&trace.program)),
+                Some(&saved)
+            );
             *actors = Some(placed);
             None
         }
@@ -419,7 +431,10 @@ fn step(
         Operation::Turn => {
             let live = actors.as_mut().unwrap();
             let mut restored = round_trip(live);
-            assert!(restored.overlay_admitted(&trace.program));
+            assert_eq!(
+                Some(&restored).filter(|kept| kept.overlay_admitted(&trace.program)),
+                Some(&restored)
+            );
             let actual = turn(row, live, trace);
             let replay = turn(row, &mut restored, trace);
             assert_eq!(actual, replay);
@@ -471,10 +486,7 @@ fn place(row: &OverlayRow, trace: &OverlayTrace) -> StationActors {
     let first_colour = reply.colours.first().expect("missing door-colour reply");
     assert_eq!(first_colour.over, sets.owners.of(DoorOwner::Doors));
     assert_eq!(first_colour.colours, sets.doors[row.colours.unwrap()].0);
-    assert!(matches!(
-        placement.actors.head(),
-        Some(HeadActor::Overlay(_))
-    ));
+    assert_ne!(placement.actors.overlay(), None);
     if row.placed_door.is_some() {
         check_placed_door(&placement.actors, row, trace);
     }
@@ -527,40 +539,14 @@ fn progress(row: &OverlayRow) -> StationProgress {
 fn turn(row: &OverlayRow, actors: &mut StationActors, trace: &OverlayTrace) -> TurnObservation {
     let anchor = trace.anchor;
     let program = &trace.program;
-    let progress = progress(row);
     let start = FrameStart {
         her: anchor,
         presence: HerPresence::InTheRoom,
-        progress,
+        progress: progress(row),
         shake_frames_left: 0,
         random: 0,
     };
-    let vent_content = crate::vent_fixture::vent_content();
-    let inputs = TurnInputs {
-        ridley: None,
-        ridley_content: &ridley_content(&stand_in_content()),
-        door_program: &trace.door_program,
-        vent_content: &vent_content,
-        overlay_program: program,
-        owners: PALETTE_OWNERS,
-        warning: None,
-        lights: Some(LightsInputs {
-            stage: progress.stage,
-            finished_frames: row.finished.unwrap_or(0),
-            fade_steps_taken: FadeSteps::new(u8::from(row.fading == FadeWork::Fading)).unwrap(),
-        }),
-        camera: anchor,
-        contact: None,
-        view: None,
-        drawn: row.drawn.unwrap_or(0),
-    };
-    let frame = take_population_turn(
-        (actors, &SupplementaryActors::empty()),
-        (&start, PopulationScope::Room),
-        inputs,
-        &Rules::default(),
-    )
-    .unwrap();
+    let frame = take_turn(row, actors, &start, trace);
     let drawn: Vec<u16> = frame
         .station
         .turns
@@ -578,15 +564,71 @@ fn turn(row: &OverlayRow, actors: &mut StationActors, trace: &OverlayTrace) -> T
     );
     *actors = frame.actors;
     if matches!(row.op, Some(Operation::Turn)) {
+        let shown = ShownTurn {
+            offer,
+            anchor,
+            turns: frame.station.turns,
+        };
+        shown.check(row, actors);
+    }
+    TurnObservation {
+        turn: offer,
+        draws: drawn.len(),
+    }
+}
+
+fn take_turn(
+    row: &OverlayRow,
+    actors: &StationActors,
+    start: &FrameStart,
+    trace: &OverlayTrace,
+) -> PopulationFrame {
+    let vent_content = crate::vent_fixture::vent_content();
+    let inputs = TurnInputs {
+        ridley: None,
+        ridley_content: &ridley_content(&stand_in_content()),
+        door_program: &trace.door_program,
+        vent_content: &vent_content,
+        overlay_program: &trace.program,
+        owners: PALETTE_OWNERS,
+        warning: None,
+        lights: Some(LightsInputs {
+            stage: start.progress.stage,
+            finished_frames: row.finished.unwrap_or(0),
+            fade_steps_taken: FadeSteps::new(u8::from(row.fading == FadeWork::Fading)).unwrap(),
+        }),
+        camera: trace.anchor,
+        contact: None,
+        view: None,
+        drawn: row.drawn.unwrap_or(0),
+    };
+    take_population_turn(
+        (actors, &SupplementaryActors::empty()),
+        (start, PopulationScope::Room),
+        inputs,
+        &Rules::default(),
+    )
+    .unwrap()
+}
+
+struct ShownTurn {
+    offer: OverlayTurn,
+    anchor: Pair<Px>,
+    turns: Vec<ActorTurn>,
+}
+
+impl ShownTurn {
+    fn check(&self, row: &OverlayRow, actors: &mut StationActors) {
+        let vent_content = crate::vent_fixture::vent_content();
         let views = ShaftDrawViews {
-            before: PreScrollView(anchor.into()),
+            before: PreScrollView(self.anchor.into()),
             draw: DrawView(point([0, 0]).into()),
             refresh: ActorShake::Unasked,
         };
         let picture = ActorPictures::resolve(
             actors,
-            (offer, 0),
-            &frame.station.turns,
+            (self.offer, 0),
+            &self.turns,
             (views, (&vent_content, |_| VENT_STYLE)),
         )
         .unwrap();
@@ -609,16 +651,9 @@ fn turn(row: &OverlayRow, actors: &mut StationActors, trace: &OverlayTrace) -> T
             assert_eq!(request.order, ShaftPictureOrder::Overlay);
         }
     }
-    TurnObservation {
-        turn: offer,
-        draws: drawn.len(),
-    }
 }
 
-#[test]
-fn only_fresh_admission_requires_the_full_placement_clock() {
-    let program = OverlayProgram::new(FigureId(7), Frames::ONE);
-    let placed = actors::shaft::overlay::place_shaft_overlay(Stage::Calm, point([17, 89])).overlay;
+fn check_shaken_refused(program: &OverlayProgram, placed: ShaftOverlay) {
     let overlay = ShaftOverlay {
         clock: ActorClock {
             count: placed.clock.count,
@@ -626,7 +661,18 @@ fn only_fresh_admission_requires_the_full_placement_clock() {
         },
         ..placed
     };
-    assert!(!round_trip(&roster(overlay)).overlay_admitted(&program));
+    let shaken = round_trip(&roster(overlay));
+    assert_eq!(
+        Some(&shaken).filter(|kept| kept.overlay_admitted(program)),
+        None
+    );
+}
+
+#[test]
+fn only_fresh_admission_requires_the_full_placement_clock() {
+    let program = OverlayProgram::new(FigureId(7), Frames::ONE);
+    let placed = actors::shaft::overlay::place_shaft_overlay(Stage::Calm, point([17, 89])).overlay;
+    check_shaken_refused(&program, placed);
     let continued = ShaftOverlay {
         clock: ActorClock {
             count: u16::MAX,
@@ -640,7 +686,10 @@ fn only_fresh_admission_requires_the_full_placement_clock() {
         ..placed
     };
     let mut actors = round_trip(&roster(continued));
-    assert!(actors.overlay_admitted(&program));
+    assert_eq!(
+        Some(&actors).filter(|saved| saved.overlay_admitted(&program)),
+        Some(&actors)
+    );
     let offer = actors::shaft::overlay::turn_shaft_overlay(
         actors.overlay_mut().unwrap(),
         LightsInputs {
@@ -654,5 +703,8 @@ fn only_fresh_admission_requires_the_full_placement_clock() {
     assert_ne!(offer.figure, None, "offer.figure must not be None");
     let restored = round_trip(&actors);
     assert_eq!(restored.overlay().unwrap().clock, ActorClock::PLACED);
-    assert!(restored.overlay_admitted(&program));
+    assert_eq!(
+        Some(&restored).filter(|kept| kept.overlay_admitted(&program)),
+        Some(&restored)
+    );
 }
