@@ -15,24 +15,20 @@ const TABLE_BYTES: usize = 4 * ENTRY_BYTES + 2;
 pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
     let read = Reader::new(rom, "Ceres Ridley ribs cycle");
     let (entries, terminator) = read.bytes(TABLE, TABLE_BYTES)?.as_chunks::<ENTRY_BYTES>();
-    let [closed, opening, wide, closing] = entries else {
+    let &[closed, opening, wide, closing] = entries else {
         return Err(read.refused(Why::Layout));
     };
     if terminator != TABLE.offset.to_le_bytes() || opening != closing {
         Err(read.refused(Why::Layout))
     } else {
         Ok(Art {
-            closed: strips(
-                read.record("Ceres Ridley ribs closed"),
-                *closed,
-                RIBS_CLOSED,
-            )?,
+            closed: strips(read.record("Ceres Ridley ribs closed"), closed, RIBS_CLOSED)?,
             partly_open: strips(
                 read.record("Ceres Ridley ribs partly open"),
-                *opening,
+                opening,
                 RIBS_PARTLY_OPEN,
             )?,
-            wide: strips(read.record("Ceres Ridley ribs wide"), *wide, RIBS_WIDE)?,
+            wide: strips(read.record("Ceres Ridley ribs wide"), wide, RIBS_WIDE)?,
         })
     }
 }
