@@ -2035,7 +2035,6 @@ fn check_restored_cut(case: &RestoredCut, explosion: &Explosion<'_>, id: &str) {
     }
 }
 
-/// One restored cut's station, passes and outcome, read after the step.
 struct RestoredRun {
     station: Station,
     finished: FinishedPasses,
