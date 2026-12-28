@@ -4,7 +4,8 @@ use types::{Fixed, Pair};
 pub struct ViewPosition(pub Pair<Fixed>);
 
 impl ViewPosition {
-    pub(crate) const fn position(self) -> Pair<Fixed> {
+    #[must_use]
+    pub const fn position(self) -> Pair<Fixed> {
         self.0
     }
 }

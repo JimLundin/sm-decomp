@@ -249,7 +249,7 @@ impl Report {
         self.back = self
             .exposure
             .service_view()
-            .map(|service| BackPreparation::ShaftSlide(service.0));
+            .map(|service| BackPreparation::ShaftSlide(service.position()));
     }
 }
 
