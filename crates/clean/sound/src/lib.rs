@@ -20,6 +20,7 @@ pub mod sender;
 pub use admission::Admission;
 pub use effect_bank::{
     EffectBank, EffectBankError, EffectBankRow, EffectOccasion, EffectOffer, EffectRefusal,
+    OfferRule,
 };
 pub use music::ramp_from;
 pub use music_request::{
