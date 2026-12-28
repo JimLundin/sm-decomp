@@ -1830,9 +1830,13 @@ fn check_palette(
     plan: Option<&VersionPlan>,
     found: &mut Found,
 ) {
-    let (name, palette) = match phase {
-        PalettePhase::Heading(palettes) => ("heading", &palettes.target),
-        PalettePhase::Showing(palettes) => ("showing", &palettes.current),
+    let name = match phase {
+        PalettePhase::Heading(_) => "heading",
+        PalettePhase::Showing(_) => "showing",
+    };
+    let palette = match phase {
+        PalettePhase::Heading(palettes) => &palettes.target,
+        PalettePhase::Showing(palettes) => &palettes.current,
     };
     let owners = match expected {
         ColoursRecord::Listed(owners) => owners,
