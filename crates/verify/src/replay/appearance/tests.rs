@@ -229,7 +229,7 @@ fn reject_pack_edits(run: &mut Production, pack: &Pack) {
         run.switch_look(Some(&unknown)),
         Err(Fault::UnknownFigure("missing".into()))
     );
-    assert_eq!(run, &before, "a refused pack changed the admitted game");
+    assert_eq!(*run, before, "a refused pack changed the admitted game");
 }
 
 #[test]

@@ -37,7 +37,7 @@ fn native_show_looks(rom: Lorom<'_>) -> Vec<NativeShow> {
         let hold = source_word(rom, at);
         assert!((1..=32767).contains(&hold));
         let pattern = source_word(rom, at.checked_add(2).unwrap());
-        assert_eq!(source_word(rom, pattern), 1, "expected a one-cell draw");
+        assert!(source_word(rom, pattern) == 1, "expected a one-cell draw");
         shows.push(NativeShow {
             turn,
             look: source_look(rom, pattern.checked_add(2).unwrap()),
@@ -56,7 +56,7 @@ fn one_cell_draw(report: &Report, look: types::Look) {
         direction: Direction::Across,
         looks: Vec::from([look]),
     };
-    assert_eq!(report.drawn, [expected], "the cell draws its native look");
+    assert!(report.drawn == [expected], "the cell draws its native look");
 }
 
 #[test]
@@ -131,9 +131,10 @@ fn native_block_import_runs_to_retirement() {
             assert_eq!(report.drawn.len(), 0, "{turn}");
         }
         let loaded_cell = state.cells.get(AT).unwrap();
-        assert_eq!(loaded_cell.kind, kind, "cell at turn {turn}");
-        assert_eq!(loaded_cell.look, look, "cell at turn {turn}");
-        assert_eq!(loaded_cell.mark, stock.mark, "cell at turn {turn}");
+        assert!(
+            loaded_cell.kind == kind && loaded_cell.look == look && loaded_cell.mark == stock.mark,
+            "cell at turn {turn}"
+        );
         assert!(matches!(loaded_cell.mark, Mark::Reacting(_)));
         let place = &state.places.0[tilemap::PLACE_COUNT - 1];
         assert_place(place, turn, &shows);

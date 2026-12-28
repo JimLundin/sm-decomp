@@ -18,7 +18,7 @@ struct Scenario {
     hud: played::HudFrame,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 struct PassageOwners {
     progress: Progress,
     clock: frame::State,
@@ -127,11 +127,11 @@ impl Scenario {
         fresh
             .restore_passage(&state.passage_checkpoint().unwrap())
             .unwrap();
-        assert_eq!(
-            fresh.passage.room.blocks.cells, state.passage.room.blocks.cells,
+        assert!(
+            fresh.passage.room.blocks.cells == state.passage.room.blocks.cells,
             "checkpoint restores live room geometry"
         );
-        assert_eq!(&fresh, state, "checkpoint restores the passage and Samus");
+        assert!(fresh == *state, "checkpoint restores the passage and Samus");
         fresh
     }
 
@@ -207,9 +207,9 @@ impl Scenario {
         let mut restored_owners = owners.clone();
         let output = self.step(state, owners);
         let restored_output = self.step(&mut restored, &mut restored_owners);
-        assert_eq!(output, restored_output, "{message}");
-        assert_eq!(&restored, state, "{message}");
-        assert_eq!(&restored_owners, owners, "{message}");
+        let same_output = output == restored_output;
+        let same_state = restored == *state && restored_owners == *owners;
+        assert!(same_output && same_state, "{message}");
     }
 }
 
@@ -468,8 +468,8 @@ impl Scenario {
         let mut restored = self.restore(&live);
         self.observe(case, &mut live, expected);
         self.observe(case, &mut restored, expected);
-        assert_eq!(
-            live, restored,
+        assert!(
+            live == restored,
             "freshly restored approach follows the same door transition"
         );
     }

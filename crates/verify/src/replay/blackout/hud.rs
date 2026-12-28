@@ -33,7 +33,7 @@ pub(crate) fn admit(
 
 fn fields(
     mut observed: Vec<Observation>,
-    count: u8,
+    count: ::hud::FrameCount,
     pending: Vec<u8>,
     vram: &[u16],
 ) -> Result<Vec<Observation>, Outcome> {
@@ -41,7 +41,7 @@ fn fields(
         .get(0x5820..0x5880)
         .ok_or_else(|| data_failure(None, "published HUD grid"))?;
     observed.extend([
-        Observation::quantity("hud.frame-count", i64::from(count)),
+        Observation::quantity("hud.frame-count", i64::from(count.count())),
         Observation {
             field: "hud.pending-grid".into(),
             bytes: pending,
@@ -69,7 +69,7 @@ pub(crate) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome
     }?;
     fields(
         hud::native_fields(&record.wram)?,
-        hud::frame_count(&record.wram)?.0,
+        hud::frame_count(&record.wram)?,
         pending,
         &record.vram,
     )
@@ -94,7 +94,7 @@ pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
     }?;
     fields(
         hud::state_fields(&hud.model)?,
-        clock.count.0,
+        clock.count,
         pending,
         video.memory.vram.as_slice(),
     )

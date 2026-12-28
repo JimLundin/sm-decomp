@@ -6,6 +6,13 @@ use types::bounded::add_words;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RandomNumber(pub u16);
 
+impl RandomNumber {
+    #[must_use]
+    pub const fn value(self) -> u16 {
+        self.0
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RandomSequence {

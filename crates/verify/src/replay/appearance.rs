@@ -452,10 +452,10 @@ pub(crate) fn initial(state: Animation, _content: &Content) -> Result<Vec<Observ
         LapsLeft::WithBooster(laps) => laps.count(),
     };
     Ok(Vec::from([
-        Observation::quantity("appearance.step", i64::from(state.progress.step().0)),
+        Observation::quantity("appearance.step", i64::from(state.progress.step().number())),
         Observation::quantity(
             "appearance.time-left",
-            i64::from(state.progress.time_left().0),
+            i64::from(state.progress.time_left().count()),
         ),
         Observation::encoded("appearance.boost-stage", &state.stage)?,
         Observation::quantity("appearance.laps-left", i64::from(laps)),
