@@ -1021,7 +1021,11 @@ impl ProbeRow {
         assert_eq!(moved, self.after.x);
         let num::Wrapping(moved_pixel) = moved.pixel();
         let column = usize::from(moved_pixel % CELL_PIXELS);
-        let num::Wrapping(depth) = surface.depth[column];
+        let num::Wrapping(depth) = surface
+            .depth
+            .get(column)
+            .copied()
+            .expect("a column of the surface");
         let num::Wrapping(top_pixel) = y.pixel() - num::Wrapping(self.pose.radius.y);
         let top = top_pixel % CELL_PIXELS;
         let ceiling = CELL_PIXELS.saturating_sub(depth);
@@ -1057,7 +1061,12 @@ impl TerrainMove {
         let num::Wrapping(foot_pixel) = foot.pixel();
         let column = usize::from(x_pixel % 16 / 8);
         let row = usize::from(foot_pixel % 16 / 8);
-        assert_eq!(quarters[row][column], types::Quarter::Solid);
+        assert_eq!(
+            quarters
+                .get(row)
+                .and_then(|quarter_row| quarter_row.get(column)),
+            Some(&types::Quarter::Solid)
+        );
         let surface = foot_pixel & !7;
         let landing = fixed(
             num::Wrapping(surface) - num::Wrapping(self.pose.radius.y),

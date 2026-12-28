@@ -954,6 +954,13 @@ impl ReactionRow {
         }
     }
 
+    fn admitted(&self, name: &str) -> Reaction {
+        match self.admit(&self.look_overrides) {
+            Ok(reaction) => reaction,
+            Err(error) => panic!("{name}: imported reaction refused: {error:?}"),
+        }
+    }
+
     fn admit(&self, replacements: &[ReplacementRow]) -> Result<Reaction, ContentRefusal> {
         self.rows()
             .admit(replacements.iter().map(ReplacementRow::replacement))
@@ -963,13 +970,7 @@ impl ReactionRow {
 fn reactions(file: &VectorFile) -> Reactions {
     file.reaction
         .iter()
-        .map(|(name, row)| {
-            let reaction = match row.admit(&row.look_overrides) {
-                Ok(reaction) => reaction,
-                Err(error) => panic!("{name}: imported reaction refused: {error:?}"),
-            };
-            (ReactionName(name.clone()), reaction)
-        })
+        .map(|(name, row)| (ReactionName(name.clone()), row.admitted(name)))
         .collect()
 }
 
@@ -1074,6 +1075,12 @@ fn rules(given: Option<&RulesRow>) -> Rules {
     let Some(supplied) = given else {
         return defaults;
     };
+    let DrawLimits {
+        row: row_limit,
+        crossing_row,
+        column,
+        buffer_blocks,
+    } = defaults.limits;
     let families = defaults
         .families
         .map(|family, row| adjusted(row, supplied.family_override(family), family_act));
@@ -1087,14 +1094,10 @@ fn rules(given: Option<&RulesRow>) -> Rules {
         families,
         marked_nothing,
         limits: DrawLimits {
-            row: supplied.row.unwrap_or(defaults.limits.row),
-            crossing_row: supplied
-                .crossing_row
-                .unwrap_or(defaults.limits.crossing_row),
-            column: supplied.column.unwrap_or(defaults.limits.column),
-            buffer_blocks: supplied
-                .buffer_blocks
-                .unwrap_or(defaults.limits.buffer_blocks),
+            row: supplied.row.unwrap_or(row_limit),
+            crossing_row: supplied.crossing_row.unwrap_or(crossing_row),
+            column: supplied.column.unwrap_or(column),
+            buffer_blocks: supplied.buffer_blocks.unwrap_or(buffer_blocks),
         },
     }
 }
@@ -1676,25 +1679,28 @@ fn drawing_reaction(labels: &Labels, rows: &[LineRow], number: usize) -> Drawing
 }
 
 fn drawing_room_size(frame: &DrawFrameRow) -> Pair<usize> {
-    step_lines(frame).fold(Pair { x: 1, y: 1 }, |size, row| {
-        let length = row.looks.len();
-        let x = usize::from(row.at.x);
-        let y = usize::from(row.at.y);
-        let end = match row.way {
-            Direction::Across => Pair {
-                x: x.saturating_add(length),
-                y: y.saturating_add(1),
-            },
-            Direction::Down => Pair {
-                x: x.saturating_add(1),
-                y: y.saturating_add(length),
-            },
-        };
-        Pair {
+    step_lines(frame)
+        .map(line_end)
+        .fold(Pair { x: 1, y: 1 }, |size, end| Pair {
             x: size.x.max(end.x),
             y: size.y.max(end.y),
-        }
-    })
+        })
+}
+
+fn line_end(row: &LineRow) -> Pair<usize> {
+    let length = row.looks.len();
+    let x = usize::from(row.at.x);
+    let y = usize::from(row.at.y);
+    match row.way {
+        Direction::Across => Pair {
+            x: x.saturating_add(length),
+            y: y.saturating_add(1),
+        },
+        Direction::Down => Pair {
+            x: x.saturating_add(1),
+            y: y.saturating_add(length),
+        },
+    }
 }
 
 struct DrawingRun {
@@ -1755,17 +1761,25 @@ fn drawing_run(labels: &Labels, frame: &DrawFrameRow) -> DrawingRun {
         put(&mut run.places, number, Place::OtherPart);
     }
     for draw in frame.draws_by_place.iter().flatten() {
-        let rows = draw.lines.as_deref().unwrap_or_default();
-        if draw.source.is_some() {
-            run.others
-                .draws
-                .push(other_draw(labels, draw.place, draw.transfers, rows));
-        } else {
-            assert_eq!(draw.transfers, None, "transfers are another part's");
-            run.step_at(labels, draw.place, rows);
-        }
+        run.draw_at_place(labels, draw);
     }
     run
+}
+
+impl DrawingRun {
+    fn draw_at_place(&mut self, labels: &Labels, draw: &PlacedDrawRow) {
+        let rows = draw.lines.as_deref().unwrap_or_default();
+        match draw.source {
+            Some(_) => self
+                .others
+                .draws
+                .push(other_draw(labels, draw.place, draw.transfers, rows)),
+            None => {
+                assert_eq!(draw.transfers, None, "transfers are another part's");
+                self.step_at(labels, draw.place, rows);
+            }
+        }
+    }
 }
 
 fn run_drawing_frame(
