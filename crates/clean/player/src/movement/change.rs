@@ -119,17 +119,27 @@ impl Samus {
         } = self.fit_choice(stepped, t)?;
         let fitted_contact = contact.filter(|_| fitted.has_accepted_pose());
         self.pose = accepted.pose;
-        let picked = if chosen.chooses_anew(start.pose) {
-            Some(self.pose)
-        } else {
-            None
-        };
-        let recorded = self.choices.record(picked);
+        let recorded = self.choices.record(self.picked(chosen, start));
         let pending_aim = transition_firing_aim(start.pose, accepted.pose, t.frame);
         if let Some(lower) = accepted.lower {
             self.lower(lower, t)?;
         }
-        let placed = if matches!(
+        let placed = self.placed(fitted, accepted, start);
+        let response = fitted_contact.and_then(|c| self.respond(c, start, t));
+        self.apply_effects(moves, accepted, t);
+        Ok(PoseChange {
+            pose: self.changed_pose(start),
+            handed_over: chosen.handed_over,
+            placed,
+            pending_aim,
+            floor_response: response.or(moves.floor_stop),
+            contact: fitted_contact,
+            recorded,
+        })
+    }
+
+    fn placed(&self, fitted: Fitted, accepted: Choice, start: &Self) -> Option<Fixed> {
+        if matches!(
             fitted,
             Fitted::Pushed
                 | Fitted::Crouched {
@@ -140,22 +150,23 @@ impl Samus {
             Some(self.position.y.with_sub(start.position.y.sub()))
         } else {
             None
-        };
-        let response = fitted_contact.and_then(|c| self.respond(c, start, t));
-        self.apply_effects(moves, accepted, t);
-        Ok(PoseChange {
-            pose: if self.pose == start.pose {
-                None
-            } else {
-                Some(self.pose)
-            },
-            handed_over: chosen.handed_over,
-            placed,
-            pending_aim,
-            floor_response: response.or(moves.floor_stop),
-            contact: fitted_contact,
-            recorded,
-        })
+        }
+    }
+
+    fn picked(&self, chosen: Choice, start: &Self) -> Option<crate::pose::Pose> {
+        if chosen.chooses_anew(start.pose) {
+            Some(self.pose)
+        } else {
+            None
+        }
+    }
+
+    fn changed_pose(&self, start: &Self) -> Option<crate::pose::Pose> {
+        if self.pose == start.pose {
+            None
+        } else {
+            Some(self.pose)
+        }
     }
 
     const fn support_after(&self, contact: Option<Contact>) -> PoseSupport {
@@ -198,24 +209,21 @@ impl Samus {
         chosen: Choice,
         t: &mut MovementTurn<W>,
     ) -> Asked<FittedChoice, W> {
-        if chosen.handed_over == AnimationHandover::HandedOver
-            || chosen.pose == self.pose
-            || chosen.pose.facing == Facing::Screen
-        {
+        let Some(changing) = self.pose_to_fit(chosen) else {
             return Ok(FittedChoice {
                 accepted: chosen,
                 fitting: Fitted::Taken,
             });
-        }
-        let fitted = if chosen.pose.action == Action::Morphing
+        };
+        let fitted = if changing.pose.action == Action::Morphing
             && !t.frame.items.switched_on().contains(Item::MorphBall)
         {
             Fitted::Refused
         } else {
-            self.fit(chosen.pose, t)?
+            self.fit(changing.pose, t)?
         };
         let accepted = match fitted {
-            Fitted::Taken | Fitted::Pushed => chosen,
+            Fitted::Taken | Fitted::Pushed => changing,
             Fitted::Refused => Choice::instead(self.pose),
             Fitted::Crouched { .. } => Choice::instead(crouched(self.pose.facing)),
         };
@@ -223,6 +231,17 @@ impl Samus {
             accepted,
             fitting: fitted,
         })
+    }
+
+    fn pose_to_fit(&self, chosen: Choice) -> Option<Choice> {
+        if chosen.handed_over == AnimationHandover::HandedOver
+            || chosen.pose == self.pose
+            || chosen.pose.facing == Facing::Screen
+        {
+            None
+        } else {
+            Some(chosen)
+        }
     }
 
     fn lower<W: World>(&mut self, lower: Lowers, t: &mut MovementTurn<W>) -> Asked<(), W> {
