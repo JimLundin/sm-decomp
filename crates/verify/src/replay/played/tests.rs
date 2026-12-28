@@ -1073,7 +1073,10 @@ pub(super) fn restored_shaft(
     let mut selected_audio = admit(types::set_of([System::Scene, System::Audio]));
     let before = selected_audio.save().unwrap();
     assert_eq!(enter(&mut selected_audio), Err(ShaftAdmissionFault::Scope));
-    assert_eq!(selected_audio.save().unwrap(), before);
+    assert!(
+        selected_audio.save().unwrap() == before,
+        "refused shaft entry keeps the save"
+    );
 
     let mut carried = admit(types::set_of([System::Scene]));
     let mut restored = carried.restore_from(&carried.save().unwrap()).unwrap();
@@ -1366,7 +1369,7 @@ fn ordinary_running_carries_contact_and_first_wrap() {
     assert_eq!(wraps, [14]);
     let resumed = Production::restore(&run.production.save().unwrap(), queued_content, rules)
         .expect("ordinary play changed audio content or camera rules");
-    assert_eq!(resumed, run.production);
+    assert!(resumed == run.production, "resumed production");
 }
 
 #[test]
