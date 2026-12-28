@@ -5,7 +5,7 @@ use core::num::Wrapping;
 use camera::{ExposureState, ExposureTurn, ViewPosition};
 use render::level_lines::{
     BackPreparation, BackgroundPicture, FrontDeparture, FrontLine, FrontPicture, LineAxis,
-    PassagePicture, PictureCut, PlacedLine, ShaftDeparture,
+    PassagePicture, PictureCut, PictureRequest, PlacedLine, ShaftDeparture,
 };
 use render::{PALETTE_SLOTS, Palettes};
 use rooms::doors::{
@@ -112,7 +112,10 @@ fn the_escape_departure_toward_the_elevator_anchors_the_back_picture() {
         })
     );
     assert_eq!(report.back, Some(BackPreparation::ShaftSlide(service.0)));
+    check_anchored_back(&report);
+}
 
+fn check_anchored_back(report: &Report) {
     let mut exposure = ExposureState {
         serviced: Pair { x: 0, y: 0 },
     };
@@ -137,6 +140,10 @@ fn the_escape_departure_toward_the_elevator_anchors_the_back_picture() {
         shaft_departure: report.shaft_departure,
         back: report.back,
     });
+    check_picture_request(&request);
+}
+
+fn check_picture_request(request: &PictureRequest) {
     assert_eq!(
         request.front_lines,
         [FrontLine {
