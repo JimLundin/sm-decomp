@@ -1852,7 +1852,11 @@ impl RefusingWorld {
         let Some(refuse_at) = self.refuse_at else {
             return Ok(response);
         };
-        assert!(index <= refuse_at, "query after refusal");
+        assert_ne!(
+            index.cmp(&refuse_at),
+            core::cmp::Ordering::Greater,
+            "query after refusal"
+        );
         if index == refuse_at {
             Err(RefusedAt(index))
         } else {
@@ -2840,7 +2844,7 @@ fn fresh_muzzle_impact_outside_view() {
     assert_eq!(state, expected);
     assert_eq!(
         events,
-        vec![
+        [
             Event::FireSound {
                 slot: ShotSlot::Slot0,
                 offer: EffectOffer::usual(CueId::Beam),
@@ -2864,9 +2868,9 @@ fn fresh_muzzle_impact_outside_view() {
     };
     assert_eq!(
         world.visits,
-        vec![ContactVisit {
+        [ContactVisit {
             contact,
-            cells: vec![0],
+            cells: Vec::from([0]),
         }]
     );
 }
@@ -3107,11 +3111,11 @@ fn ordinary_late_consumption_and_drawing() -> Result<(), String> {
     assert_eq!(
         pictures(&s, FlickerPhase::Odd, &DrawView::Normal(i.camera)),
         PictureIntents {
-            flying: vec![PictureIntent {
+            flying: Vec::from([PictureIntent {
                 slot: ShotSlot::Slot0,
                 picture: SPARK,
                 screen: ScreenCentre(axes([100, 200]))
-            }],
+            }]),
             impact: Vec::new(),
         }
     );

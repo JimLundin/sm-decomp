@@ -333,6 +333,13 @@ struct RequestPicture {
     picture: SpritePicture,
 }
 
+const fn admitted_cap(outcome: &SpriteRequestOutcome) -> Option<u16> {
+    match outcome {
+        SpriteRequestOutcome::Admitted { capped, .. } => Some(capped.0),
+        SpriteRequestOutcome::MissingLayer | SpriteRequestOutcome::OutsideWindow => None,
+    }
+}
+
 fn check_placed(
     vector: &CountdownVector,
     placed: &render::sprite::SpriteContribution,
@@ -353,13 +360,9 @@ fn check_placed(
     let unshown = placed
         .outcomes
         .iter()
-        .map(|outcome| match outcome {
-            SpriteRequestOutcome::Admitted { capped, .. } => capped.0,
-            SpriteRequestOutcome::MissingLayer | SpriteRequestOutcome::OutsideWindow => {
-                panic!("each countdown request is admitted")
-            }
-        })
-        .sum::<u16>();
+        .map(admitted_cap)
+        .sum::<Option<u16>>()
+        .expect("each countdown request is admitted");
     same(
         "written pieces",
         vector.writes.as_deref(),
