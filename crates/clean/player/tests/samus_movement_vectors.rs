@@ -161,22 +161,25 @@ fn the_first_enemy_in_order_decides() {
 #[test]
 fn push_started_is_reported_where_a_push_starts() {
     let vectors = file().vector;
-    let mut started = 0_usize;
-    for vector in vectors
+    let started = vectors
         .iter()
         .filter(|v| v.lead_in.is_empty() && v.after.refused.is_none())
-    {
-        let before = start(&vector.before, vector.pose.pose()).knockback.push;
-        let moved = receipt(vector);
-        let expected = if before.is_none() && moved.state.knockback.push.is_some() {
-            started += 1;
-            PushStart::Started
-        } else {
-            PushStart::NoPush
-        };
-        assert_eq!(moved.outcome.push_started, expected, "{}", vector.id);
-    }
+        .map(checked_push_start)
+        .filter(|&start| start == PushStart::Started)
+        .count();
     assert_ne!(started, 0, "no vector starts a push");
+}
+
+fn checked_push_start(vector: &Vector) -> PushStart {
+    let before = start(&vector.before, vector.pose.pose()).knockback.push;
+    let moved = receipt(vector);
+    let expected = if before.is_none() && moved.state.knockback.push.is_some() {
+        PushStart::Started
+    } else {
+        PushStart::NoPush
+    };
+    assert_eq!(moved.outcome.push_started, expected, "{}", vector.id);
+    expected
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -536,21 +539,22 @@ impl OrdinaryTable {
 
 impl PoseStep {
     fn support(&self, met: Option<Met>) -> PoseSupport {
-        if let Some(support) = self.support {
-            return support;
+        match self.support {
+            Some(support) => support,
+            None => met_support(self.pose.action, met),
         }
-        let in_air_pose = matches!(
-            self.pose.action,
-            ActionName::Jumping
-                | ActionName::Spinning
-                | ActionName::Falling
-                | ActionName::WallJumping
-        );
-        if met == Some(Met::NoFloor) || met != Some(Met::Floor) && in_air_pose {
-            PoseSupport::Airborne
-        } else {
-            PoseSupport::Grounded
-        }
+    }
+}
+
+fn met_support(action: ActionName, met: Option<Met>) -> PoseSupport {
+    let in_air_pose = matches!(
+        action,
+        ActionName::Jumping | ActionName::Spinning | ActionName::Falling | ActionName::WallJumping
+    );
+    if met == Some(Met::NoFloor) || met != Some(Met::Floor) && in_air_pose {
+        PoseSupport::Airborne
+    } else {
+        PoseSupport::Grounded
     }
 }
 
@@ -925,10 +929,14 @@ fn show_floor(response: Option<player::movement::FloorResponse>) -> String {
         FloorResponseKind::TurningStops => FloorKindName::TurningStops,
         FloorResponseKind::GroundedBallStops => FloorKindName::GroundedBallStops,
     };
-    let count = if let FloorResponseKind::Rebound(ball) = floor.kind {
-        Some(bounces(ball))
-    } else {
-        None
+    let count = match floor.kind {
+        FloorResponseKind::Rebound(ball) => Some(bounces(ball)),
+        FloorResponseKind::UprightTouchdown
+        | FloorResponseKind::BallSettles
+        | FloorResponseKind::SpringHop
+        | FloorResponseKind::ChangingBodyStops
+        | FloorResponseKind::TurningStops
+        | FloorResponseKind::GroundedBallStops => None,
     };
     format!("{kind:?} {count:?} {}", speed_y(floor.speed.0).show())
 }
@@ -1556,21 +1564,38 @@ enum Refusal {
 impl Room {
     fn answer(&self, cell: Cell) -> Result<Block, Refusal> {
         if self.refused.contains(&cell) {
-            return Err(Refusal::Outside);
+            Err(Refusal::Outside)
+        } else {
+            Ok(self.block(cell))
         }
-        if let Some(answer) = self.blocks.iter().find(|answer| answer.cell == cell) {
-            return Ok(answer.block);
+    }
+
+    fn block(&self, cell: Cell) -> Block {
+        match self.blocks.iter().find(|answer| answer.cell == cell) {
+            Some(answer) => answer.block,
+            None => self.face_block(cell),
         }
-        Ok(
-            if is_from_face(cell.y, self.floor_top)
-                || is_from_face(cell.x, self.wall_right)
-                || is_above_face(cell.y, self.ceiling_bottom)
-            {
-                Block::Solid
-            } else {
-                Block::Air
-            },
-        )
+    }
+
+    fn face_block(&self, cell: Cell) -> Block {
+        if is_from_face(cell.y, self.floor_top)
+            || is_from_face(cell.x, self.wall_right)
+            || is_above_face(cell.y, self.ceiling_bottom)
+        {
+            Block::Solid
+        } else {
+            Block::Air
+        }
+    }
+}
+
+impl Room {
+    fn passage(&self, cell: Cell) -> types::TouchPassage {
+        if self.through.contains(&cell) {
+            types::TouchPassage::Open
+        } else {
+            types::TouchPassage::Blocked
+        }
     }
 }
 
@@ -1594,13 +1619,10 @@ impl World for Room {
     }
     fn lets_through(&self, cell: Cell, _: Way) -> Result<types::TouchPassage, Refusal> {
         if self.unanswered.contains(&cell) {
-            return Err(Refusal::Unanswered);
-        }
-        Ok(if self.through.contains(&cell) {
-            types::TouchPassage::Open
+            Err(Refusal::Unanswered)
         } else {
-            types::TouchPassage::Blocked
-        })
+            Ok(self.passage(cell))
+        }
     }
     fn solid_enemies(&self) -> &[Hitbox] {
         &self.enemies
@@ -1652,13 +1674,34 @@ fn table_cell(c: &CellTable) -> SpanCell {
 }
 
 fn room(world: &WorldTable) -> Room {
+    let answering = |answer: AnswerName| {
+        world
+            .cells
+            .iter()
+            .filter(move |c| c.answer == answer)
+            .map(|c| corner(c.block))
+            .collect()
+    };
+    Room {
+        floor_top: world.floor_top,
+        wall_right: world.wall_right,
+        ceiling_bottom: world.ceiling_bottom,
+        blocks: world_blocks(world),
+        through: answering(AnswerName::Air),
+        refused: world.refused.iter().map(|&cell| corner(cell)).collect(),
+        unanswered: answering(AnswerName::Refused),
+        enemies: world_enemies(world),
+    }
+}
+
+fn world_blocks(world: &WorldTable) -> Vec<SpanCell> {
     let cells = world.cells.iter().map(table_cell);
     let floors = match &world.slope_floor {
         Some(OneOrMore::One(one)) => core::slice::from_ref(one),
         Some(OneOrMore::More(more)) => more.as_slice(),
         None => &[],
     };
-    let blocks = cells
+    cells
         .chain(floors.iter().map(|s| slope(s, SlopeFaces::Floor)))
         .chain(
             world
@@ -1671,16 +1714,11 @@ fn room(world: &WorldTable) -> Room {
             block: Block::Solid,
         }))
         .chain(world.stepped.iter().map(stepped))
-        .collect();
-    let answering = |answer: AnswerName| {
-        world
-            .cells
-            .iter()
-            .filter(move |c| c.answer == answer)
-            .map(|c| corner(c.block))
-            .collect()
-    };
-    let enemies = world
+        .collect()
+}
+
+fn world_enemies(world: &WorldTable) -> Vec<Hitbox> {
+    world
         .enemy
         .iter()
         .chain(&world.enemies)
@@ -1688,77 +1726,19 @@ fn room(world: &WorldTable) -> Room {
             centre: px_pair(e.centre),
             radius: px_pair(e.radius),
         })
-        .collect();
-    Room {
-        floor_top: world.floor_top,
-        wall_right: world.wall_right,
-        ceiling_bottom: world.ceiling_bottom,
-        blocks,
-        through: answering(AnswerName::Air),
-        refused: world.refused.iter().map(|&cell| corner(cell)).collect(),
-        unanswered: answering(AnswerName::Refused),
-        enemies,
-    }
+        .collect()
 }
 
 fn start(before: &Before, pose: Pose) -> Samus {
     let speed_x = before.speed_x.unwrap_or(STILL);
     let speed_y = before.speed_y.unwrap_or(STILL);
-    let dash = before.dash.unwrap_or(ZERO);
     let [x, y] = before.position;
     let bounces = model_bounces(before.bounces);
     let facing = Side::of(pose.facing);
     let knockback = before.knockback();
-    let pushed = pushes(pose, knockback);
-    if let Some(points) = pushed.filter(|_| speed_x.size != ZERO) {
-        assert_eq!(
-            speed_x.sign == Sign::Negative,
-            points == Side::Left,
-            "a push's pose: speed_x points its side"
-        );
-    }
-    let motion = match (before.motion, pushed) {
-        (Some(motion), _) => motion,
-        (None, Some(_)) => MotionName::Follows,
-        (None, None) => {
-            let way = if speed_x.size == ZERO {
-                facing
-            } else {
-                match speed_x.sign {
-                    Sign::Negative => Side::Left,
-                    Sign::Positive => Side::Right,
-                }
-            };
-            if way == facing {
-                MotionName::Follows
-            } else {
-                MotionName::Skids
-            }
-        }
-    };
+    let motion = start_motion(before.motion, pushes(pose, knockback), speed_x, facing);
     let RunDirection { way, carry } = motion.model(facing);
-    let airborne = matches!(
-        pose.action,
-        Action::TakingOff
-            | Action::Jumping
-            | Action::Spinning
-            | Action::Falling
-            | Action::WallJumping
-            | Action::Leaping
-            | Action::Turning(Turn::Jump | Turn::Fall)
-    );
-    let phase = if speed_y.sign == Sign::Negative && (airborne || pose.action == Action::Recoiling)
-    {
-        Phase::Rising
-    } else if before.vertical_motion == VerticalPermission::NoMotion {
-        Phase::Ground
-    } else if airborne {
-        Phase::Falling
-    } else if before.falling == VerticalFall::Falling {
-        Phase::GroundFalling
-    } else {
-        Phase::Ground
-    };
+    let phase = start_phase(before, pose, speed_y);
     let jump_held = JumpHeld {
         frames: Wrapping(before.jump_held),
         before: before.landed_or_ended,
@@ -1769,7 +1749,7 @@ fn start(before: &Before, pose: Pose) -> Samus {
             speed: speed_x.size,
             way,
             carry,
-            dash,
+            dash: before.dash.unwrap_or(ZERO),
             dashing: before.dashing,
         },
         vertical: Vertical {
@@ -1785,6 +1765,66 @@ fn start(before: &Before, pose: Pose) -> Samus {
         getaway: Getaway::Idle,
         getaway_release_speed: None,
         pending_proposal: None,
+    }
+}
+
+fn start_motion(
+    given: Option<MotionName>,
+    pushed: Option<Side>,
+    speed_x: Signed,
+    facing: Side,
+) -> MotionName {
+    if let Some(points) = pushed.filter(|_| speed_x.size != ZERO) {
+        assert_eq!(
+            speed_x.sign == Sign::Negative,
+            points == Side::Left,
+            "a push's pose: speed_x points its side"
+        );
+    }
+    match (given, pushed) {
+        (Some(motion), _) => motion,
+        (None, Some(_)) => MotionName::Follows,
+        (None, None) => unpushed_motion(speed_x, facing),
+    }
+}
+
+fn unpushed_motion(speed_x: Signed, facing: Side) -> MotionName {
+    let way = if speed_x.size == ZERO {
+        facing
+    } else {
+        match speed_x.sign {
+            Sign::Negative => Side::Left,
+            Sign::Positive => Side::Right,
+        }
+    };
+    if way == facing {
+        MotionName::Follows
+    } else {
+        MotionName::Skids
+    }
+}
+
+fn start_phase(before: &Before, pose: Pose, speed_y: Signed) -> Phase {
+    let airborne = matches!(
+        pose.action,
+        Action::TakingOff
+            | Action::Jumping
+            | Action::Spinning
+            | Action::Falling
+            | Action::WallJumping
+            | Action::Leaping
+            | Action::Turning(Turn::Jump | Turn::Fall)
+    );
+    if speed_y.sign == Sign::Negative && (airborne || pose.action == Action::Recoiling) {
+        Phase::Rising
+    } else if before.vertical_motion == VerticalPermission::NoMotion {
+        Phase::Ground
+    } else if airborne {
+        Phase::Falling
+    } else if before.falling == VerticalFall::Falling {
+        Phase::GroundFalling
+    } else {
+        Phase::Ground
     }
 }
 
@@ -2016,13 +2056,17 @@ fn mismatches(
 }
 
 fn run_pose_step(step: &PoseStep) -> Option<String> {
-    let id = &step.id;
     if [&step.pose, &step.after.pose]
         .iter()
         .any(|p| p.radius.is_some())
     {
-        return Some(format!("{id}: a pose step's poses give no radius"));
+        Some(format!("{}: a pose step's poses give no radius", step.id))
+    } else {
+        pose_step_misses(step)
     }
+}
+
+fn pose_step_misses(step: &PoseStep) -> Option<String> {
     let start = step.pose.pose();
     let held = buttons(&step.pad);
     let jump = if step.jump_pressed == JumpPress::Pressed {
@@ -2043,29 +2087,50 @@ fn run_pose_step(step: &PoseStep) -> Option<String> {
         support: step.support(met),
         met,
     };
-    let mut misses = Vec::new();
-    if let Some(ordinary) = &step.ordinary {
-        let formed = moment.ordinary_proposal(start).map(|p| p.map(proposed));
-        let expected = Ok(ordinary.expected());
-        if formed != expected {
-            misses.push(format!(
-                "{id} ({}): ordinary proposal expected {expected:?}, actual {formed:?}",
-                step.source
-            ));
-        }
-    }
-    let chosen = moment.next_pose(start);
-    let expected = Ok(step.after.pose.pose());
-    if chosen != expected {
-        misses.push(format!(
-            "{id} ({}): pose expected {expected:?}, actual {chosen:?}",
-            step.source
-        ));
-    }
+    let misses: Vec<String> = [
+        step.ordinary
+            .as_ref()
+            .and_then(|ordinary| ordinary_miss(step, &moment, start, ordinary)),
+        pose_miss(step, &moment, start),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
     if misses.is_empty() {
         None
     } else {
         Some(misses.join("; "))
+    }
+}
+
+fn ordinary_miss(
+    step: &PoseStep,
+    moment: &Moment,
+    start: Pose,
+    ordinary: &OrdinaryTable,
+) -> Option<String> {
+    let formed = moment.ordinary_proposal(start).map(|p| p.map(proposed));
+    let expected = Ok(ordinary.expected());
+    if formed == expected {
+        None
+    } else {
+        Some(format!(
+            "{} ({}): ordinary proposal expected {expected:?}, actual {formed:?}",
+            step.id, step.source
+        ))
+    }
+}
+
+fn pose_miss(step: &PoseStep, moment: &Moment, start: Pose) -> Option<String> {
+    let chosen = moment.next_pose(start);
+    let expected = Ok(step.after.pose.pose());
+    if chosen == expected {
+        None
+    } else {
+        Some(format!(
+            "{} ({}): pose expected {expected:?}, actual {chosen:?}",
+            step.id, step.source
+        ))
     }
 }
 
@@ -2077,9 +2142,7 @@ fn proposed(c: player::movement::Choice) -> OrdinaryObservation {
     }
 }
 
-#[test]
-fn the_discovery_release_keeps_the_ordinary_proposal_pending() {
-    let steps = file().pose_step;
+fn discovery_step(steps: &vector_file::NonEmpty<PoseStep>) -> &PoseStep {
     let step = steps
         .iter()
         .find(|s| s.id == "R-discovery-ordinary-pose")
@@ -2097,7 +2160,10 @@ fn the_discovery_release_keeps_the_ordinary_proposal_pending() {
         PoseSupport::Grounded,
         "she is released on the ground"
     );
-    let expected = step.ordinary.as_ref().expect("a proposal").expected();
+    step
+}
+
+fn released_samus(step: &PoseStep) -> Samus {
     let pose = step.pose.pose();
     let speed = step.speed_x.expect("her running speed");
     let fresh = Samus::appears(Position { x: ZERO, y: ZERO }, pose.facing).samus;
@@ -2105,7 +2171,7 @@ fn the_discovery_release_keeps_the_ordinary_proposal_pending() {
         fresh.pending_proposal, None,
         "a new actor holds no proposal"
     );
-    let mut samus = Samus {
+    Samus {
         pose,
         run: Run {
             speed: speed.size,
@@ -2124,7 +2190,15 @@ fn the_discovery_release_keeps_the_ordinary_proposal_pending() {
             }),
         },
         ..fresh
-    };
+    }
+}
+
+#[test]
+fn the_discovery_release_keeps_the_ordinary_proposal_pending() {
+    let steps = file().pose_step;
+    let step = discovery_step(&steps);
+    let expected = step.ordinary.as_ref().expect("a proposal").expected();
+    let mut samus = released_samus(step);
     let entered = samus;
     let items: Set<Item> = step.items.iter().map(|i| i.model()).collect();
 
@@ -2150,18 +2224,21 @@ fn the_discovery_release_keeps_the_ordinary_proposal_pending() {
         entered,
         "pose, motion, choice history and the rest of movement State hold"
     );
+    check_held_restores(&samus, &entered, expected);
+}
 
-    let restored = restored_samus(&samus);
-    assert_eq!(restored, samus, "the held State restores whole");
+fn check_held_restores(samus: &Samus, entered: &Samus, expected: Option<OrdinaryObservation>) {
+    let restored = restored_samus(samus);
+    assert_eq!(restored, *samus, "the held State restores whole");
     let kept = restored.pending_proposal.expect("the restored proposal");
     assert_eq!(kept.entry(), entered.pose);
     assert_eq!(kept.proposal().map(|p| p.map(proposed)), Ok(expected));
 
-    let earlier = toml::to_string(&entered).unwrap();
+    let earlier = toml::to_string(entered).unwrap();
     assert_eq!(earlier.find("pending_proposal"), None, "{earlier}");
     assert_eq!(
-        restored_samus(&entered),
-        entered,
+        restored_samus(entered),
+        *entered,
         "an old checkpoint has none"
     );
 }
@@ -2320,8 +2397,15 @@ fn her_motion(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
 }
 
 fn her_memory(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
+    push_memory(e, samus)
+        .into_iter()
+        .chain(choice_memory(e, samus))
+        .collect()
+}
+
+fn push_memory(e: &ExpectedState, samus: &Samus) -> [Compared; 5] {
     let k = samus.knockback;
-    Vec::from([
+    [
         part(
             "jump_held",
             e.jump_held,
@@ -2347,6 +2431,11 @@ fn her_memory(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
             k.push,
             debug_value,
         ),
+    ]
+}
+
+fn choice_memory(e: &ExpectedState, samus: &Samus) -> [Compared; 4] {
+    [
         part(
             "getaway",
             e.getaway.map(GetawaySide::model),
@@ -2371,7 +2460,7 @@ fn her_memory(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
             samus.choices.before,
             debug_value,
         ),
-    ])
+    ]
 }
 
 fn bounce_text(count: u8) -> String {
@@ -2407,8 +2496,15 @@ fn touch_text(touch: &TouchTable) -> String {
 }
 
 fn outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
+    placement_outputs(after, outcome)
+        .into_iter()
+        .chain(contact_outputs(after, outcome))
+        .collect()
+}
+
+fn placement_outputs(after: &After, outcome: &Outcome) -> [Compared; 4] {
     let moved_to = outcome.position_after_moves;
-    Vec::from([
+    [
         Compared::new(
             "placed",
             after.placed.map(|p| show_placed(p.into())),
@@ -2423,6 +2519,11 @@ fn outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
         ),
         part("rising", after.rising, outcome.rising, debug_value),
         part("skidding", after.skidding, outcome.skidding, debug_value),
+    ]
+}
+
+fn contact_outputs(after: &After, outcome: &Outcome) -> [Compared; 4] {
+    [
         Compared::new(
             "reached",
             after.reached.as_ref().map(|r| listed(r, touch_text)),
@@ -2452,7 +2553,7 @@ fn outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
             WallTestName::of(outcome.wall_test),
             debug_value,
         ),
-    ])
+    ]
 }
 
 fn for_her_animation(after: &After, outcome: &Outcome) -> Vec<Compared> {
@@ -2559,30 +2660,31 @@ fn history_miss(history: &DistanceHistory, comparison: &Compared) -> String {
     )
 }
 
+fn history_misses(history: &DistanceHistory) -> Vec<String> {
+    let mut memory = TravelledDistances {
+        travels: history.before.model(),
+    };
+    if history.refresh == TravelRefresh::Refreshed {
+        memory.refresh();
+    }
+    for travel in &history.travels {
+        memory.record(
+            travel.kind.model(),
+            travel.direction.model(),
+            TravelDistance(travel.accepted.value()),
+        );
+    }
+    compared_travels(Some(&history.after), &memory.travels)
+        .into_iter()
+        .filter(|comparison| comparison.expected.as_ref() != Some(&comparison.actual))
+        .map(|comparison| history_miss(history, &comparison))
+        .collect()
+}
+
 #[test]
 fn every_distance_history() {
     let histories = file().distance_history;
-    let mut misses = Vec::new();
-    for history in &histories {
-        let mut memory = TravelledDistances {
-            travels: history.before.model(),
-        };
-        if history.refresh == TravelRefresh::Refreshed {
-            memory.refresh();
-        }
-        for travel in &history.travels {
-            memory.record(
-                travel.kind.model(),
-                travel.direction.model(),
-                TravelDistance(travel.accepted.value()),
-            );
-        }
-        let travels = compared_travels(Some(&history.after), &memory.travels);
-        let differ = travels
-            .into_iter()
-            .filter(|comparison| comparison.expected.as_ref() != Some(&comparison.actual));
-        misses.extend(differ.map(|comparison| history_miss(history, &comparison)));
-    }
+    let misses: Vec<String> = histories.iter().flat_map(history_misses).collect();
     assert_eq!(
         misses.len(),
         0,
@@ -3096,16 +3198,18 @@ const REFUSED_TOUCH_AFTER: &str = r#"after = { refused = { touch = { cell = [16,
 
 const REFUSED_MARKS: usize = 5;
 
+fn known_refused(after: &str) -> String {
+    let tables = format!("{REFUSED_TABLES}{after}");
+    assert_eq!(
+        misread_keys::<Vector>(&tables, REFUSED_MARKS),
+        Vec::<String>::new()
+    );
+    with_unknown_key(&tables, REFUSED_MARKS, None)
+}
+
 #[test]
 fn a_refusal_refuses_unknown_keys_and_names() {
-    let [span, touch] = [REFUSED_SPAN_AFTER, REFUSED_TOUCH_AFTER].map(|after| {
-        let tables = format!("{REFUSED_TABLES}{after}");
-        assert_eq!(
-            misread_keys::<Vector>(&tables, REFUSED_MARKS),
-            Vec::<String>::new()
-        );
-        with_unknown_key(&tables, REFUSED_MARKS, None)
-    });
+    let [span, touch] = [REFUSED_SPAN_AFTER, REFUSED_TOUCH_AFTER].map(known_refused);
     for (text, from, to) in [
         (&span, "way = \"Down\"", "way = \"Up\""),
         (&span, "\"Outside\"", "\"Elsewhere\""),
@@ -3174,10 +3278,10 @@ fn caller_memory_preserves_complete_wrapping_values() {
     let values = [0_u32, 1, 0xFFFF_C000, 0x8000_0000, u32::MAX];
     for bits in values {
         let travels = DirectionalTravels::from_fn(|_| TravelDistance(Wrapping(bits)));
-        let mut memory = TravelledDistances { travels };
-        let saved = memory;
-        memory.refresh();
-        memory = saved;
+        let mut refreshed = TravelledDistances { travels };
+        let saved = refreshed;
+        refreshed.refresh();
+        let mut memory = saved;
         assert_eq!(memory.travels, travels);
         memory.record(TravelKind::Walk, Direction::Right, TravelDistance::ZERO);
         for direction in [Direction::Left, Direction::Up, Direction::Down] {
@@ -4096,21 +4200,25 @@ enum HistoryPose {
 
 impl HistoryPose {
     fn model(self) -> Option<Pose> {
-        Some(Pose {
+        self.action().map(|action| Pose {
             body: Body::Upright,
-            action: match self {
-                Self::None => return None,
-                Self::Standing => Action::Still,
-                Self::Crouching => Action::Crouching,
-                Self::Recoiling => Action::Recoiling,
-                Self::Falling => Action::Falling,
-                Self::JumpLanding => Action::Landing(LandedFrom::Jump),
-            },
+            action,
             facing: Facing::Right,
             aim: Aim::Forward,
             gun: Gun::Stowed,
             legs: Legs::Together,
         })
+    }
+
+    const fn action(self) -> Option<Action> {
+        match self {
+            Self::None => None,
+            Self::Standing => Some(Action::Still),
+            Self::Crouching => Some(Action::Crouching),
+            Self::Recoiling => Some(Action::Recoiling),
+            Self::Falling => Some(Action::Falling),
+            Self::JumpLanding => Some(Action::Landing(LandedFrom::Jump)),
+        }
     }
 }
 
@@ -4227,10 +4335,7 @@ impl HistoryTurn {
         })
     }
 
-    fn room(&self, release: Option<&GetawayVector>) -> Room {
-        if let Some(released) = release {
-            return released.room();
-        }
+    fn held_room(&self) -> Room {
         let mut world = room(&toml::from_str("floor_top = 160").unwrap());
         if self.turn == GetawayTurn::Release {
             world.enemies.push(Hitbox {
@@ -4380,7 +4485,10 @@ radius = 21
     let mut checkpoint = None;
     let mut comparison = vector.without_handoff.as_ref();
     for turn in &vector.turns {
-        let world = turn.room(release);
+        let world = match release {
+            Some(released) => released.room(),
+            None => turn.held_room(),
+        };
         let label = turn.turn;
         let stop = release.filter(|_| label == GetawayTurn::Release);
         let frame = match stop {
@@ -5144,21 +5252,25 @@ mod spin_end_offers {
         let mut seed = SenderCheckpoint::new(OfferCurrent::ENABLED);
         seed.senders[SoundGroup::Action].queue = CueQueue::try_from(initial).unwrap();
         let mut sender = EffectSender::restore(&bank, seed.clone()).unwrap();
-        let mut actual = Vec::new();
-        for &offer in offers {
-            let report = sender.offer(offer).unwrap();
-            assert_eq!(EffectOffer::new(report.cue, report.occasion), offer);
-            assert_eq!(report.permission, OfferPermission::Enabled);
-            actual.push(Admission {
-                offer,
-                queue: report.queue,
-                allowance: report.allowance,
-                waiting: report.waiting.get(),
-                result: report.result,
-            });
-        }
+        let actual: Vec<Admission> = offers
+            .iter()
+            .map(|&offer| admitted(&mut sender, offer))
+            .collect();
         assert_eq!(actual, expected);
         assert_final_queues(&seed, sender.state(), expected);
+    }
+
+    fn admitted(sender: &mut EffectSender, offer: EffectOffer) -> Admission {
+        let report = sender.offer(offer).unwrap();
+        assert_eq!(EffectOffer::new(report.cue, report.occasion), offer);
+        assert_eq!(report.permission, OfferPermission::Enabled);
+        Admission {
+            offer,
+            queue: report.queue,
+            allowance: report.allowance,
+            waiting: report.waiting.get(),
+            result: report.result,
+        }
     }
 
     fn assert_final_queues(
