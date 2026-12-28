@@ -51,7 +51,8 @@ fn the_trace_splits_its_hits_at_each_cut() -> std::io::Result<()> {
     let log = directory.join("trace.log");
     let owed = "pc 900000 10 0\npc 809601 250 0\npc 900001 20 0\ncut 1\npc 809601 244 0\npc 900002 88 0\ncut 2\n";
     let early = "pc 900003 30 0\npc 809601 235 0\npc 900004 238 0\ncut 3\npc 900005 50 0\ncut 4\n";
-    std::fs::write(&log, format!("{owed}{early}"))?;
+    let written = std::fs::write(&log, format!("{owed}{early}"));
+    assert!(written.is_ok());
     let mut resumed = trace(&log, TraceStart::DiscardUntilReturn);
     let steps: Vec<Option<Vec<u32>>> = [
         nmi_return(),
