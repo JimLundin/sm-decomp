@@ -18,7 +18,7 @@ use actors::population::inputs::GameFrames;
 use actors::population::roster::{HeadActor, StationActor, StationActors};
 use actors::population::rules::Rules;
 use serde::Deserialize;
-use sound::CueId;
+use sound::{CueId, EffectOffer};
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex, Times};
 use types::{Pair, Px};
 
@@ -48,7 +48,7 @@ pub(crate) enum RidleyPhaseName {
     Waiting,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum RowName {
     Waiting,
     Cue,
@@ -134,7 +134,7 @@ enum SavedForm {
     Absent,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, PartialEq, Eq, Deserialize)]
 enum CursorPlace {
     Before,
     On,
@@ -168,13 +168,17 @@ pub(crate) struct PictureProgramVector {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 enum PictureCase {
-    Trace {
-        before: Snapshot,
-        restore_after: vector_file::NonEmpty<usize>,
-        steps: vector_file::NonEmpty<TurnRow>,
-    },
+    Trace(PictureTrace),
     Invalid(vector_file::NonEmpty<InvalidRow>),
     Content(vector_file::NonEmpty<PictureEdit>),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PictureTrace {
+    before: Snapshot,
+    restore_after: vector_file::NonEmpty<usize>,
+    steps: vector_file::NonEmpty<TurnRow>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -230,8 +234,8 @@ impl PictureEdit {
             let StepIndex(show) = step_index(self.program, row, program.steps());
             let index = show.checked_sub(1).unwrap();
             assert!(matches!(
-                program.0[index],
-                Step::Signal(PictureSignal::Hop(_))
+                program.steps().get(index),
+                Some(Step::Signal(PictureSignal::Hop(_)))
             ));
             index
         };
@@ -419,11 +423,11 @@ impl ShowRow {
 
 fn settled_at(rows: &Program<PictureFamily>, index: StepIndex) -> PictureProgress {
     assert!(matches!(
-        rows.0[index.0],
-        Step::Show {
+        rows.step(index),
+        Some(Step::Show {
             hold: PictureHold::Settled,
             ..
-        }
+        })
     ));
     PictureProgress::Settled
 }
@@ -577,20 +581,8 @@ fn check_parts_anchor(run: &RidleyRun, expected: Pair<Px>) {
     assert_eq!(parts.wing.unwrap().anchor, expected, "wing anchor");
     let base = run.ridley.flight_tail.unwrap().segments[0];
     let root = Pair {
-        x: Wrapping(
-            expected
-                .x
-                .0
-                .wrapping_add(32)
-                .wrapping_add_signed(base.offset.x),
-        ),
-        y: Wrapping(
-            expected
-                .y
-                .0
-                .wrapping_add(16)
-                .wrapping_add_signed(base.offset.y),
-        ),
+        x: expected.x + Wrapping(32) + Wrapping(base.offset.x.cast_unsigned()),
+        y: expected.y + Wrapping(16) + Wrapping(base.offset.y.cast_unsigned()),
     };
     assert_eq!(
         parts.tail.unwrap().anchors.last().copied(),
@@ -599,30 +591,35 @@ fn check_parts_anchor(run: &RidleyRun, expected: Pair<Px>) {
     );
 }
 
+fn roar_cue(offer: EffectOffer) -> PictureEvent {
+    let result = super::effects::resolve(offer, CueId::RidleyRoar);
+    assert_eq!(
+        (result.queue, result.allowance.cues()),
+        (sound::SoundGroup::Ambient, 6)
+    );
+    PictureEvent::Cue
+}
+
 fn picture_events(before: CeresRidley, run: &RidleyRun) -> Vec<PictureEvent> {
-    let mut events = Vec::new();
-    events.extend(run.sounds.iter().filter_map(|&offer| {
-        if offer.cue != CueId::RidleyRoar {
-            return None;
-        }
-        let result = super::effects::resolve(offer, CueId::RidleyRoar);
-        assert_eq!(
-            (result.queue, result.allowance.cues()),
-            (sound::SoundGroup::Ambient, 6)
-        );
-        Some(PictureEvent::Cue)
-    }));
-    if let Some(wing) = run.parts.and_then(|parts| parts.wing)
-        && wing.anchor != run.ridley.position
-    {
-        events.push(PictureEvent::Hop);
-    }
-    if before.phase == RidleyPhase::InFlight(FlightPhase::TakingOff)
-        && run.ridley.phase == RidleyPhase::InFlight(FlightPhase::Rising)
-    {
-        events.push(PictureEvent::Lift);
-    }
-    events
+    let cues = run
+        .sounds
+        .iter()
+        .filter(|offer| offer.cue == CueId::RidleyRoar)
+        .copied()
+        .map(roar_cue);
+    let hop = run
+        .parts
+        .and_then(|parts| parts.wing)
+        .filter(|wing| wing.anchor != run.ridley.position)
+        .map(|_| PictureEvent::Hop);
+    let lift = match (before.phase, run.ridley.phase) {
+        (
+            RidleyPhase::InFlight(FlightPhase::TakingOff),
+            RidleyPhase::InFlight(FlightPhase::Rising),
+        ) => Some(PictureEvent::Lift),
+        _ => None,
+    };
+    cues.chain(hop).chain(lift).collect()
 }
 
 fn placed() -> CeresRidley {
@@ -720,65 +717,72 @@ impl InvalidRow {
             phase: phase(self.phase, wait),
             ..initial
         };
-        if matches!(self.form, SavedForm::Absent) {
-            assert!(
-                self.program.is_none()
-                    && self.row.is_none()
-                    && self.at.is_none()
-                    && self.hold.is_none()
-                    && self.count.is_none()
-            );
+        let saved = match self.form {
+            SavedForm::Absent => {
+                assert_eq!(self.program, None);
+                assert_eq!(self.row, None);
+                assert_eq!(self.at, None);
+                assert_eq!(self.hold, None);
+                assert_eq!(self.count, None);
+                Some(phased)
+            }
+            SavedForm::Timed | SavedForm::Settled => self.pictured(phased, content),
+        };
+        if let Some(ridley) = saved {
             assert_eq!(
-                round_trip(phased, content).map(|admitted| admitted.picture),
+                round_trip(ridley, content).map(|admitted| admitted.picture),
                 None,
                 "admitted {self:?}"
             );
-            return;
         }
+    }
+
+    fn pictured(&self, phased: CeresRidley, content: &RidleyContent) -> Option<CeresRidley> {
         let program = self.program.unwrap();
         let rows = content.picture_program(program).rows();
         let index = step_index(program, self.row.unwrap(), rows.steps());
         let progress = match self.form {
-            SavedForm::Timed => match self.timed(index) {
-                Some(progress) => progress,
-                None => return,
-            },
+            SavedForm::Timed => self.timed(index)?,
             SavedForm::Settled => {
-                assert!(self.at.is_none() && self.hold.is_none() && self.count.is_none());
+                assert_eq!(self.at, None);
+                assert_eq!(self.hold, None);
+                assert_eq!(self.count, None);
                 settled_at(rows, index)
             }
             SavedForm::Absent => panic!("absence has no program or progress"),
         };
-        let ridley = CeresRidley {
+        Some(CeresRidley {
             picture: Some(RidleyPicture { program, progress }),
             ..phased
-        };
-        assert_eq!(
-            round_trip(ridley, content).map(|admitted| admitted.picture),
-            None,
-            "admitted {self:?}"
-        );
+        })
     }
+
     fn timed(&self, index: StepIndex) -> Option<PictureProgress> {
-        let Some(hold) = Frames::new(self.hold.unwrap()) else {
-            assert_eq!(
-                self.hold,
-                Some(0),
-                "only zero hold is refused before the cursor is built"
-            );
-            return None;
-        };
-        let at = match self.at.as_ref().unwrap() {
-            CursorPlace::Before => At::Before(index),
-            CursorPlace::On => At::On(index),
-        };
-        Some(PictureProgress::Timed(Cursor {
-            at,
-            hold,
-            counter: self.count.map(|count| Times::new(count).unwrap()),
-        }))
+        match Frames::new(self.hold.unwrap()) {
+            Some(hold) => Some(PictureProgress::Timed(Cursor {
+                at: match self.at.as_ref().unwrap() {
+                    CursorPlace::Before => At::Before(index),
+                    CursorPlace::On => At::On(index),
+                },
+                hold,
+                counter: self.count.map(|count| Times::new(count).unwrap()),
+            })),
+            None => {
+                assert_eq!(
+                    self.hold,
+                    Some(0),
+                    "only zero hold is refused before the cursor is built"
+                );
+                None
+            }
+        }
     }
 }
+
+const UNHURT_FIGHT: Fight = Fight {
+    her_energy: 99,
+    hits_taken: 0,
+};
 
 impl TurnRow {
     fn run(&self, ridley: CeresRidley, step: usize, content: RidleySetup<'_>) -> Option<RidleyRun> {
@@ -789,10 +793,7 @@ impl TurnRow {
                 RidleyFrame {
                     random: self.random.unwrap_or(0),
                     her: None,
-                    fight: self.fight.unwrap_or(Fight {
-                        her_energy: 99,
-                        hits_taken: 0,
-                    }),
+                    fight: self.fight.unwrap_or(UNHURT_FIGHT),
                     passage: RidleyPassage::Clear,
                     finished: GameFrames(step.try_into().unwrap()),
                     picture: FightPictureInputs::LEFT_UNHURT,
@@ -813,27 +814,41 @@ impl PictureProgramVector {
             .expect("admitted authored content"),
             ..reference.clone()
         };
-        let PictureCase::Trace {
+        match &self.case {
+            PictureCase::Invalid(rows) => check_invalid(rows, &content),
+            PictureCase::Content(edits) => check_content_edits(edits),
+            PictureCase::Trace(trace) => trace.check(
+                &self.id,
+                RidleySetup {
+                    content: &content,
+                    rules,
+                    door_program: doors,
+                },
+            ),
+        }
+    }
+
+    fn rows(&self, kind: PictureProgramKind) -> Program<PictureFamily> {
+        let mut rows = ridley_fixture::rows(kind);
+        for row in self.authored.iter().filter(|row| row.program == kind) {
+            row.edit(&mut rows);
+        }
+        rows
+    }
+}
+
+impl PictureTrace {
+    fn check(&self, id: &str, turn_content: RidleySetup<'_>) {
+        let Self {
             before,
             restore_after,
             steps,
-        } = &self.case
-        else {
-            return match &self.case {
-                PictureCase::Invalid(rows) => check_invalid(rows, &content),
-                PictureCase::Content(edits) => check_content_edits(edits),
-                PictureCase::Trace { .. } => (),
-            };
-        };
-        let initial = before.actor(&content);
+        } = self;
+        let content = turn_content.content;
+        let initial = before.actor(content);
         let mut prior = initial;
-        let turn_content = RidleySetup {
-            content: &content,
-            rules,
-            door_program: doors,
-        };
         let mut trace = RidleyTrace {
-            id: &self.id,
+            id,
             initial,
             turns: Vec::new(),
         };
@@ -847,16 +862,16 @@ impl PictureProgramVector {
             };
             record.check(
                 prior,
-                &content,
+                content,
                 PlaybackCut {
-                    id: &self.id,
+                    id,
                     cut: step.saturating_add(1),
                 },
             );
             assert!(
                 record.receipt.is_some() || ridley == prior,
                 "{} turn {}: a pause preserves the full actor",
-                self.id,
+                id,
                 step.saturating_add(1)
             );
             trace.turns.push(record);
@@ -864,16 +879,8 @@ impl PictureProgramVector {
         }
         let replay_turn = |row: &TurnRow, ridley, step| row.run(ridley, step, turn_content);
         for &start in restore_after {
-            trace.check_replay(start, &content, replay_turn);
+            trace.check_replay(start, content, replay_turn);
         }
-    }
-
-    fn rows(&self, kind: PictureProgramKind) -> Program<PictureFamily> {
-        let mut rows = ridley_fixture::rows(kind);
-        for row in self.authored.iter().filter(|row| row.program == kind) {
-            row.edit(&mut rows);
-        }
-        rows
     }
 }
 
