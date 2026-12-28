@@ -169,17 +169,28 @@ pub(crate) fn played_state(
         None => EncounterPresence::Offstage,
     };
     let field = "intro-encounter.started";
-    let mut expected = Vec::from([Observation::encoded(field, &recorded)?]);
-    let mut actual = Vec::from([Observation::encoded(field, &played)?]);
-    if matches!(recorded, EncounterPresence::Onstage) {
-        let observed = expected::decode(record, expected::pending_start(record))
-            .ok_or_else(|| data_failure(None, "played intro encounter"))?;
-        expected.extend(expected::state(&observed)?);
-    }
-    if let Some(current) = encounter {
-        actual.extend(expected::state(current)?);
-    }
-    Ok(crate::replay::compare::ObservationLanes { expected, actual })
+    let recorded_start = Observation::encoded(field, &recorded)?;
+    let played_start = Observation::encoded(field, &played)?;
+    let recorded_state = match recorded {
+        EncounterPresence::Onstage => recorded_encounter(record)?,
+        EncounterPresence::Offstage => Vec::new(),
+    };
+    let played_state = match encounter {
+        Some(current) => expected::state(current)?,
+        None => Vec::new(),
+    };
+    Ok(crate::replay::compare::ObservationLanes {
+        expected: std::iter::once(recorded_start)
+            .chain(recorded_state)
+            .collect(),
+        actual: std::iter::once(played_start).chain(played_state).collect(),
+    })
+}
+
+fn recorded_encounter(record: &FrameRecord) -> Result<Vec<Observation>, Outcome> {
+    let observed = expected::decode(record, expected::pending_start(record))
+        .ok_or_else(|| data_failure(None, "played intro encounter"))?;
+    expected::state(&observed)
 }
 
 #[test]
