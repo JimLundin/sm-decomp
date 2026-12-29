@@ -40,12 +40,19 @@ pub fn countdown_art(figures: &Figures) -> Result<CountdownArt, CountdownFault> 
         .frame
         .wrapping_figure()
         .ok_or(CountdownFault::Pieces)?;
-    let digits = EnumMap::<hud::Digit, _>::from_array(figures.digits.each_ref())
-        .try_map(|_, digit| digit.wrapping_figure().ok_or(CountdownFault::Pieces))?;
+    let digits =
+        EnumMap::<hud::Digit, _>::from_array(figures.digits.each_ref()).try_map(digit_figure)?;
     Ok(CountdownArt { time, digits })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CountdownFault {
     Pieces,
+}
+
+fn digit_figure(
+    _: hud::Digit,
+    digit: &data::spritemap::Spritemap,
+) -> Result<render::sprite::SpriteFigure, CountdownFault> {
+    digit.wrapping_figure().ok_or(CountdownFault::Pieces)
 }
