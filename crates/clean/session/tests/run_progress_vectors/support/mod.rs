@@ -195,7 +195,9 @@ impl<K: Enum + Ord + Copy> UniqueMembers<K> {
 
 #[derive(Deserialize)]
 #[serde(try_from = "BTreeMap<Area, MapStatus>")]
-struct KnownMaps(BTreeMap<Area, MapStatus>);
+struct KnownMaps {
+    by_area: BTreeMap<Area, MapStatus>,
+}
 
 impl TryFrom<BTreeMap<Area, MapStatus>> for KnownMaps {
     type Error = &'static str;
@@ -204,7 +206,7 @@ impl TryFrom<BTreeMap<Area, MapStatus>> for KnownMaps {
         if maps.values().any(|status| !status.is_known()) {
             Err("omit unmapped areas from maps")
         } else {
-            Ok(Self(maps))
+            Ok(Self { by_area: maps })
         }
     }
 }
@@ -261,7 +263,9 @@ impl Default for State {
             defeated: BTreeMap::new(),
             emptied: UniqueMembers::default(),
             opened: UniqueMembers::default(),
-            maps: KnownMaps(BTreeMap::new()),
+            maps: KnownMaps {
+                by_area: BTreeMap::new(),
+            },
             stations: BTreeMap::new(),
             items_placed: 0,
         }
@@ -333,7 +337,7 @@ impl State {
             defeated: per_member(&self.defeated, UniqueMembers::enum_set),
             emptied: self.emptied.remembered(),
             opened: self.opened.remembered(),
-            maps: per_member(&self.maps.0, Clone::clone),
+            maps: per_member(&self.maps.by_area, Clone::clone),
             stations: per_member(&self.stations, UniqueMembers::members),
             items_placed: num::Wrapping(self.items_placed),
         }
