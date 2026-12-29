@@ -191,18 +191,10 @@ pub(crate) fn run(
     };
     let last = case.end.cut_inclusive;
     let mut pending = None;
-    compared(
-        seed,
-        &expected(&room.seed.wram, Visit::None, seed)?.fields,
-        &actual(&room.run.view()?.state.sender, &[])?.fields,
-    )?;
+    compare_seed(&room, seed)?;
     room.replay(case, |live, turn, _| {
         let cut = turn.cut;
-        let mut checkpoint = if cut > frame {
-            Some(live.restore_room(cut.saturating_sub(1))?)
-        } else {
-            None
-        };
+        let mut checkpoint = live.checkpoint_after(frame, cut)?;
         let null = actual(&live.view()?.state.sender, &[])?;
         let outputs = turn.advance(live)?;
         let visit = match checkpoint.as_mut() {
@@ -221,23 +213,40 @@ pub(crate) fn run(
             pending = Some(live.pending_sender(cut)?);
             result.pending()?;
         }
-        if cut == last
-            && (result.counts.pending_restorations != 1
-                || live.view()?.state.sender.senders[SoundGroup::Ambient].progress
-                    != SenderProgress::Ready
-                || !live.view()?.state.sender.senders[SoundGroup::Ambient]
-                    .queue
-                    .cues()
-                    .is_empty())
-        {
-            Err(data_failure(
-                Some(last),
-                "shaft sender release after pending offer",
-            ))
+        if cut == last {
+            check_release(live, result, last)
         } else {
             Ok(())
         }
     })
+}
+
+fn compare_seed(
+    room: &crate::replay::played::indexed::AdmittedRoom<'_, '_>,
+    seed: u64,
+) -> Result<(), Outcome> {
+    compared(
+        seed,
+        &expected(&room.seed.wram, Visit::None, seed)?.fields,
+        &actual(&room.run.view()?.state.sender, &[])?.fields,
+    )
+}
+
+fn check_release(live: &Run<'_>, result: &runner::Receipt, last: u64) -> Result<(), Outcome> {
+    if result.counts.pending_restorations != 1
+        || live.view()?.state.sender.senders[SoundGroup::Ambient].progress != SenderProgress::Ready
+        || !live.view()?.state.sender.senders[SoundGroup::Ambient]
+            .queue
+            .cues()
+            .is_empty()
+    {
+        Err(data_failure(
+            Some(last),
+            "shaft sender release after pending offer",
+        ))
+    } else {
+        Ok(())
+    }
 }
 
 fn compare_sender<'content>(
@@ -265,6 +274,14 @@ fn compare_sender<'content>(
 }
 
 impl Run<'_> {
+    fn checkpoint_after(&self, frame: u64, cut: u64) -> Result<Option<Self>, Outcome> {
+        if cut > frame {
+            self.restore_room(cut.saturating_sub(1)).map(Some)
+        } else {
+            Ok(None)
+        }
+    }
+
     fn pending_sender(&self, cut: u64) -> Result<Self, Outcome> {
         let sender = &self.view()?.state.sender.senders[SoundGroup::Ambient];
         if sender.queue.cues().len() != 2 || sender.progress != SenderProgress::AwaitClear {

@@ -238,10 +238,7 @@ pub(in crate::replay::played) fn compare(
         &station::Report,
         scenes::arrival::state::ArrivalStage,
     ),
-    ObservationLanes {
-        expected,
-        actual: actual_fields,
-    }: &mut ObservationLanes<Vec<Observation>>,
+    lanes: &mut ObservationLanes<Vec<Observation>>,
 ) -> Result<(), Outcome> {
     let current = &frame.current.wram;
     let head = station.actors.overlay();
@@ -261,15 +258,7 @@ pub(in crate::replay::played) fn compare(
         return Ok(());
     };
     let picture = observed(current, value)?;
-    let previous = &frame.previous.wram;
-    let turn = if slot(previous)?.is_some()
-        && ceres::word(previous, value, ENEMY_FRAME_COUNTER)?
-            != ceres::word(current, value, ENEMY_FRAME_COUNTER)?
-    {
-        FigureReceipt::Offered(picture.figure.map(figure_value))
-    } else {
-        FigureReceipt::Withheld
-    };
+    let turn = figure_turn(frame, value, picture.figure)?;
     let shaft_turn = if shaft_cut {
         turn
     } else {
@@ -277,11 +266,39 @@ pub(in crate::replay::played) fn compare(
     };
     let native = fields(picture, turn, shaft_turn)?;
     let played = actual(head, program, Some(report))?;
+    extend_lanes(frame.cut, native, played, lanes)
+}
+
+fn extend_lanes(
+    cut: u64,
+    native: [Observation; 5],
+    played: [Observation; 5],
+    lanes: &mut ObservationLanes<Vec<Observation>>,
+) -> Result<(), Outcome> {
     crate::replay::compare::compare(&native, &played)
-        .map_err(|fault| crate::replay::played::comparison_failure(frame.cut, fault))?;
-    expected.extend(native);
-    actual_fields.extend(played);
+        .map_err(|fault| crate::replay::played::comparison_failure(cut, fault))?;
+    lanes.expected.extend(native);
+    lanes.actual.extend(played);
     Ok(())
+}
+
+fn figure_turn(
+    frame: &super::Frame<'_>,
+    value: ceres::Slot,
+    figure: Option<OverlayFigure>,
+) -> Result<FigureReceipt, Outcome> {
+    let previous = &frame.previous.wram;
+    let current = &frame.current.wram;
+    Ok(
+        if slot(previous)?.is_some()
+            && ceres::word(previous, value, ENEMY_FRAME_COUNTER)?
+                != ceres::word(current, value, ENEMY_FRAME_COUNTER)?
+        {
+            FigureReceipt::Offered(figure.map(figure_value))
+        } else {
+            FigureReceipt::Withheld
+        },
+    )
 }
 
 #[cfg(test)]
