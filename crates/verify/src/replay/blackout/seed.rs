@@ -77,7 +77,7 @@ fn start_files(
     capture: &Capture,
     slot: Slot,
 ) -> Result<SaveFilesState, Outcome> {
-    let battery = BatteryImage::new(r.sram.to_vec()).ok_or_else(|| start_fault(r))?;
+    let battery = BatteryImage::new(r.sram.clone()).ok_or_else(|| start_fault(r))?;
     let powered = production::save_files::power_on(format, &battery);
     Ok(SaveFilesState {
         active: Some(slot),
@@ -324,7 +324,7 @@ fn video_origin_failure(record: &FrameRecord) -> Outcome {
 }
 
 fn recorded_memory(r: &FrameRecord) -> Result<VideoMemory, Outcome> {
-    let vram = Vram::try_from(r.vram.to_vec()).map_err(|_| video_origin_failure(r))?;
+    let vram = Vram::try_from(r.vram.clone()).map_err(|_| video_origin_failure(r))?;
     let cgram = r
         .cgram
         .iter()

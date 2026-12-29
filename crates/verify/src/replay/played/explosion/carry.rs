@@ -189,7 +189,7 @@ pub(super) fn origin(
     };
     let video = game::state::video::Video::seeded(
         VideoMemory {
-            vram: Vram::try_from(record.vram.to_vec())
+            vram: Vram::try_from(record.vram.clone())
                 .map_err(|_| data_failure(Some(record.index), "departure video origin"))?,
             oam: sprites,
             cgram,

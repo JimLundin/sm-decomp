@@ -42,7 +42,7 @@ fn shaft_background_carries_across_native_fetch_cuts() {
         state: initial,
         video: Video {
             memory: game::state::video::VideoMemory {
-                vram: origin.vram.to_vec().try_into().unwrap(),
+                vram: origin.vram.try_into().unwrap(),
                 ..game::state::video::VideoMemory::default()
             },
             ..Video::default()

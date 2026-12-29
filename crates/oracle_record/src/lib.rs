@@ -202,11 +202,11 @@ pub struct FrameRecord {
     pub wait_entry: Option<Beam>,
     pub scan: ScanHeight,
     pub cpu: CpuRegisters,
-    pub wram: Box<[u8]>,
-    pub vram: Box<[u16]>,
-    pub cgram: Box<[u16]>,
-    pub oam: Box<[u8]>,
-    pub sram: Box<[u8]>,
+    pub wram: Vec<u8>,
+    pub vram: Vec<u16>,
+    pub cgram: Vec<u16>,
+    pub oam: Vec<u8>,
+    pub sram: Vec<u8>,
     pub ppu: PpuRegisters,
     pub apu_log: Vec<ApuAccess>,
     pub hits: Vec<Hit>,
@@ -214,7 +214,7 @@ pub struct FrameRecord {
 
 impl FrameRecord {
     #[cfg(test)]
-    fn fixture(index: u64, wram: Vec<u8>, vram: Box<[u16]>, save_size: usize) -> Self {
+    fn fixture(index: u64, wram: Vec<u8>, vram: Vec<u16>, save_size: usize) -> Self {
         Self {
             index,
             video_frame: 0,
@@ -224,7 +224,7 @@ impl FrameRecord {
             wait_entry: None,
             scan: crate::ScanHeight::Standard,
             cpu: CpuRegisters::ZERO,
-            wram: wram.into_boxed_slice(),
+            wram,
             vram,
             cgram: std::iter::repeat_n(0x7FFF, 0x100).collect(),
             oam: std::iter::repeat_n(1, 0x220).collect(),

@@ -64,7 +64,7 @@ fn differences_line(frame: usize, differences: &[&str]) -> Option<String> {
 pub(super) struct SeedObserver {
     seeds: Vec<RoomSeed>,
     directory: PathBuf,
-    history: VecDeque<Box<[u8]>>,
+    history: VecDeque<Vec<u8>>,
     next: usize,
     matched: usize,
     checked: usize,
@@ -136,7 +136,7 @@ impl SeedObserver {
 
 pub(super) struct SeedFrame<'a> {
     pub frame: u64,
-    pub history: &'a VecDeque<Box<[u8]>>,
+    pub history: &'a VecDeque<Vec<u8>>,
 }
 
 fn captured_seed(

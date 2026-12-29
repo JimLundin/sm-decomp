@@ -596,11 +596,11 @@ fn write(bytes: &mut [u8], at: usize, value: &[u8]) {
 }
 
 fn lag_record() -> crate::record::FrameRecord {
-    let mut wram = Box::new([0; 0x1000]);
+    let mut wram = [0; 0x1000];
     write(wram.as_mut_slice(), 0x05b6, &41267_u16.to_le_bytes());
     write(wram.as_mut_slice(), 0x0af6, &54128_u16.to_le_bytes());
     crate::record::FrameRecord {
-        wram,
+        wram: Vec::from(wram),
         wait_entry: Some(crate::Beam { v: 283, h: 1179 }),
         ..crate::record::lsnes::blank()
     }
@@ -663,7 +663,7 @@ fn seed_report(style: SeedReport) -> Result<String, String> {
     let mut capture = Vec::from([0; 0x1000]);
     write(&mut capture, 0x40, &[0xb2, 0xa1]);
     write(&mut capture, 0x079b, &0xadbe_u16.to_le_bytes());
-    let mut earlier = capture.clone().into_boxed_slice();
+    let mut earlier = capture.clone();
     write(&mut earlier, 0x40, &[0xd4, 0xc3]);
     write(&mut earlier, 0x079b, &[0xfa, 0xce]);
     let mut later = earlier.clone();

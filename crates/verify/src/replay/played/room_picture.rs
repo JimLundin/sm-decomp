@@ -64,7 +64,7 @@ fn assert_room_palette(
     let prepared = prepared_words
         .first_chunk::<CGRAM_COLOURS>()
         .expect("checked prepared palette extent");
-    let physical: Option<&[u16; CGRAM_COLOURS]> = current.cgram.as_ref().try_into().ok();
+    let physical: Option<&[u16; CGRAM_COLOURS]> = current.cgram.as_slice().try_into().ok();
     assert_ne!(
         physical, None,
         "cut {cut} physical palette has the wrong extent"

@@ -961,7 +961,7 @@ pub(crate) fn expected(
         field("frozen-clock", digits(&boundary.wram)?.to_le_bytes().into()),
         field("timer-drawing", drawing),
         timer_colours(&live, &boundary.vram, &boundary.cgram)?,
-        field("battery", boundary.sram.to_vec()),
+        field("battery", boundary.sram.clone()),
         Observation::unframed("blackout.requests", &reading)?,
         recorded_sprite_view(phase, boundary)?,
     ]);
@@ -1204,22 +1204,19 @@ fn harmless_changes_pass(seed: &FrameRecord, saved: &FrameRecord) {
                     mask: 0x80,
                 },
             ],
-        )
-        .into(),
-        cgram: toggled_words(&saved.cgram, &object_rows).into(),
+        ),
+        cgram: toggled_words(&saved.cgram, &object_rows),
         wram: toggled_bytes(
             &saved.wram,
             &[Toggle { at: 0x55, mask: 8 }, Toggle { at: 0x71, mask: 4 }],
-        )
-        .into(),
+        ),
         vram: toggled_words(
             &saved.vram,
             &[Toggle {
                 at: PLATFORM_ROW.start,
                 mask: 0x0100,
             }],
-        )
-        .into(),
+        ),
         ..saved.clone()
     };
     assert_eq!(suspended_compare(seed, saved, &harmless), Ok(()));
@@ -1241,7 +1238,7 @@ fn drawing_changes_fail(seed: &FrameRecord, saved: &FrameRecord) -> Result<(), O
         difference(240, "blackout.timer-drawing")
     );
     let no_objects = FrameRecord {
-        wram: toggled_bytes(&saved.wram, &[Toggle { at: 0x69, mask: 16 }]).into(),
+        wram: toggled_bytes(&saved.wram, &[Toggle { at: 0x69, mask: 16 }]),
         ..saved.clone()
     };
     assert_eq!(
@@ -1255,8 +1252,7 @@ fn drawing_changes_fail(seed: &FrameRecord, saved: &FrameRecord) -> Result<(), O
                 at: first_timer_colour(saved)?,
                 mask: 1,
             }],
-        )
-        .into(),
+        ),
         ..saved.clone()
     };
     assert_eq!(
@@ -1289,7 +1285,7 @@ fn held_platform_fails(saved: &FrameRecord, published: &FrameRecord) {
 #[cfg(test)]
 fn counted_clock_fails(arrived: &FrameRecord, waiting: &FrameRecord) -> Result<(), Outcome> {
     let counted = FrameRecord {
-        wram: toggled_bytes(&waiting.wram, &[Toggle { at: 0x945, mask: 1 }]).into(),
+        wram: toggled_bytes(&waiting.wram, &[Toggle { at: 0x945, mask: 1 }]),
         ..waiting.clone()
     };
     let expected_clock = expected(arrived, waiting, super::Entry::Ordinary)?;

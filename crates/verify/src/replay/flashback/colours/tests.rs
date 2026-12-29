@@ -7,7 +7,7 @@ const HIDDEN: [u8; 4] = [0, 240, 0, 0];
 const OAM_SPRITES: usize = 128;
 const OAM_HIGH_BYTES: usize = 32;
 
-fn sprite_table(first: [u8; 4], second: [u8; 4], high_first: u8) -> Box<[u8]> {
+fn sprite_table(first: [u8; 4], second: [u8; 4], high_first: u8) -> Vec<u8> {
     [first, second]
         .into_iter()
         .chain(repeat_n(HIDDEN, OAM_SPRITES - 2))
@@ -38,11 +38,11 @@ fn flash_frame(first: [u8; 4], high_first: u8) -> FrameRecord {
         wait_entry: None,
         scan: oracle_record::ScanHeight::Standard,
         cpu: CpuRegisters::ZERO,
-        wram: Vec::new().into_boxed_slice(),
+        wram: Vec::new(),
         vram: vram.collect(),
         cgram: cgram.collect(),
         oam: sprite_table(first, COVERED, high_first),
-        sram: Vec::new().into_boxed_slice(),
+        sram: Vec::new(),
         ppu: PpuRegisters {
             obsel: SIZES_8_16,
             ..PpuRegisters::default()

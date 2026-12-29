@@ -157,7 +157,7 @@ fn compare_held_colours(record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
 
     let recorded: &[u16; render::PALETTE_SLOTS] = record
         .cgram
-        .as_ref()
+        .as_slice()
         .try_into()
         .expect("a recorded palette holds every slot");
     let original = recorded.map(CgramWord);

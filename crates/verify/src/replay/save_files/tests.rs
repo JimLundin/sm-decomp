@@ -110,5 +110,5 @@ fn boot_memory_test_writes_the_battery_the_record_holds() {
 
 fn battery(cache: &mut crate::cache::Cache, cut: u64) -> ::save_files::BatteryImage {
     let record = crate::replay::readers::record(cache, cut).unwrap();
-    ::save_files::BatteryImage::new(record.sram.into_vec()).unwrap()
+    ::save_files::BatteryImage::new(record.sram).unwrap()
 }

@@ -476,7 +476,7 @@ pub(crate) fn compare_battery(
     record: &FrameRecord,
     cut: u64,
 ) -> Result<(), Outcome> {
-    if cartridge.image(format).as_slice() == record.sram.as_ref() {
+    if cartridge.image(format).as_slice() == record.sram.as_slice() {
         Ok(())
     } else {
         Err(Outcome::Difference {

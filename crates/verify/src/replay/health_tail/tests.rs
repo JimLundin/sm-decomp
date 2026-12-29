@@ -120,7 +120,7 @@ fn hud_operands(
         window,
         &hud_inputs::Origin {
             pin: Sha256::of(&seed.wram).to_string(),
-            wram: seed.wram.to_vec(),
+            wram: seed.wram.clone(),
         },
     )
     .unwrap();

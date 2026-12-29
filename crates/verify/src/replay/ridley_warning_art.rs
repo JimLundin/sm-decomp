@@ -122,7 +122,7 @@ fn imported_warning_art_matches_native_transfers() {
         .warning;
     for row in ["chain-any-0006-E0B5", "samus-ceres-push"] {
         let mut cache = super::row_cache(&sources, row, TYPING_DONE).unwrap();
-        let drawing = cut(&mut cache, ART_BEGIN).vram.into_vec();
+        let drawing = cut(&mut cache, ART_BEGIN).vram;
         let mut replay = WarningReplay {
             row: row.to_owned(),
             cache,

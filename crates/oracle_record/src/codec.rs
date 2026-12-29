@@ -519,12 +519,12 @@ impl Reader<'_> {
         Ok(head)
     }
 
-    fn seq8(&mut self, field: WireField) -> Result<Box<[u8]>, CodecError> {
+    fn seq8(&mut self, field: WireField) -> Result<Vec<u8>, CodecError> {
         let len = self.len(field)?;
-        self.take(field, len).map(Box::from)
+        self.take(field, len).map(Vec::from)
     }
 
-    fn seq16(&mut self, field: WireField) -> Result<Box<[u16]>, CodecError> {
+    fn seq16(&mut self, field: WireField) -> Result<Vec<u16>, CodecError> {
         let len = self.len(field)?;
         let bytes = len.checked_mul(2).ok_or_else(|| field.too_long())?;
         let (words, _) = self.take(field, bytes)?.as_chunks::<2>();
