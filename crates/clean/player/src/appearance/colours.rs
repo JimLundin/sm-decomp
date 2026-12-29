@@ -171,7 +171,7 @@ impl PaletteObservations {
         figure: Figure,
         items: &Set<Item>,
         hurt: HurtCount,
-    ) -> DryColourOutcome {
+    ) -> Result<DryColourReset, Unrecognized> {
         let suit = self.completed_suit.read()?;
         let grapple = self.pulse.grapple.read()?;
         let room_colours = self.room_colours.read()?;
@@ -207,11 +207,9 @@ pub enum DryColourReset {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Unrecognized;
 
-pub type DryColourOutcome = Result<DryColourReset, Unrecognized>;
-
 pub(super) struct DryColours {
     pub(super) sequences: ColourSequences,
-    pub(super) outcome: Option<DryColourOutcome>,
+    pub(super) outcome: Option<Result<DryColourReset, Unrecognized>>,
 }
 
 #[must_use]

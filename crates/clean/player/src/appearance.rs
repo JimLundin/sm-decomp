@@ -40,9 +40,9 @@ pub use clip::{
     Pace, Paces, ShownFrames, Step,
 };
 pub use colours::{
-    ChargeGlowPosition, ColourEffect, ColourSequences, DryColourOutcome, DryColourReset, HurtCount,
-    LiquidLevel, PaletteObservations, PaletteOpportunity, PulseObservations, Reading, RoomColours,
-    Unrecognized, VisorDelay, VisorStep,
+    ChargeGlowPosition, ColourEffect, ColourSequences, DryColourReset, HurtCount, LiquidLevel,
+    PaletteObservations, PaletteOpportunity, PulseObservations, Reading, RoomColours, Unrecognized,
+    VisorDelay, VisorStep,
 };
 pub use dust::{Dust, DustArrival, DustClip, DustDrawing, DustLook, DustPlacement, RoomPoint};
 pub use elevator::{
@@ -51,7 +51,7 @@ pub use elevator::{
     StandingPoseArt, StandingStepArt, elevator_standing_picture,
 };
 pub use flicker::{OrdinaryBodyDraw, TimedSpecialColour, push_at_the_draw};
-pub use hurt::{PulseOutcome, Pulsed};
+pub use hurt::Pulsed;
 pub use inputs::{
     Activity, AppearanceContent, ButtonHold, Charge, Dash, DashDuringMoves, DashEnd, DashReport,
     DashStart, DrawVerticalHeading, Figure, GrappleActivity, Inputs, Liquid, MissingClip,

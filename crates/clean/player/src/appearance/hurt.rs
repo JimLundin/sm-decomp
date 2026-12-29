@@ -44,8 +44,6 @@ impl Pulse {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Pulsed;
 
-pub type PulseOutcome = Result<Pulsed, Unrecognized>;
-
 #[must_use]
 pub(crate) fn pushed(count: HurtCount, inputs: &Inputs) -> HurtCount {
     if inputs.moves.contains(MoveEvent::PushStarted) {

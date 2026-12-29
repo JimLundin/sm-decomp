@@ -144,7 +144,7 @@ impl Branch {
         }
     }
 
-    pub(crate) fn shown_in(self, clip: &Clip) -> bool {
+    pub(crate) fn is_shown_in(self, clip: &Clip) -> bool {
         [self.spin, self.space_jump, self.screw_attack]
             .into_iter()
             .all(|step| clip.hold(step).is_some())

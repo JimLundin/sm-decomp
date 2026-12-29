@@ -105,7 +105,7 @@ fn wall_jump_sections(clip: &Clip) -> Option<Branch> {
     let branch = branches.next()?;
     if branch.spin < branch.space_jump
         && branch.space_jump < branch.screw_attack
-        && branch.shown_in(clip)
+        && branch.is_shown_in(clip)
         && branches.all(|other| other == branch)
     {
         Some(branch)
