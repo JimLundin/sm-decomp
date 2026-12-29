@@ -1039,22 +1039,20 @@ impl DrawReadings {
     }
 }
 
+fn admitted_row(sprite: &DrawnSprite) -> AdmittedRow {
+    let kind = match sprite.appearance {
+        Appearance::RushingStars => FlightSprite::RushingStars,
+        Appearance::Drifting(kind) => FlightSprite::Drifting(kind),
+        Appearance::Vortex(_) => FlightSprite::Vortex,
+    };
+    let SpriteRequestIndex(request) = sprite.request;
+    AdmittedRow { kind, request }
+}
+
 fn check_draw_list(output: &OutputRow, report: &FlightReport, id: &str) {
     let frame = &report.sprite_frame;
     if let Some(wanted) = &output.admitted {
-        let admitted: Vec<AdmittedRow> = report
-            .sprites
-            .iter()
-            .map(|sprite| {
-                let kind = match sprite.appearance {
-                    Appearance::RushingStars => FlightSprite::RushingStars,
-                    Appearance::Drifting(kind) => FlightSprite::Drifting(kind),
-                    Appearance::Vortex(_) => FlightSprite::Vortex,
-                };
-                let SpriteRequestIndex(request) = sprite.request;
-                AdmittedRow { kind, request }
-            })
-            .collect();
+        let admitted: Vec<AdmittedRow> = report.sprites.iter().map(admitted_row).collect();
         assert_eq!(wanted, &admitted, "{id}: admitted source ordinals");
     }
     let DrawReadings {
