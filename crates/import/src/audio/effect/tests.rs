@@ -53,14 +53,14 @@ fn physical_parts_and_cue_aliases_belong_to_their_own_list() {
         region: upload.block(0x100).unwrap(),
         directory_end: 0x104,
     };
-    check_physical_durations(&source_region, &mut resources, &mut used);
-    check_cue_refusals(&source_region, &mut resources, &mut used);
-    check_unsupported_effect(&source, &source_region, &mut resources);
+    check_physical_durations(source_region, &mut resources, &mut used);
+    check_cue_refusals(source_region, &mut resources, &mut used);
+    check_unsupported_effect(&source, source_region, &mut resources);
 }
 
 fn check_physical_durations(
-    source_region: &CueLibrary,
-    resources: &mut Resources,
+    source_region: CueLibrary<'_>,
+    resources: &mut Resources<'_, '_>,
     used: &mut Vec<Range<usize>>,
 ) {
     let first = definition(SoundGroup::Contact, 1, 2);
@@ -84,8 +84,8 @@ fn check_physical_durations(
 }
 
 fn check_cue_refusals(
-    source_region: &CueLibrary,
-    resources: &mut Resources,
+    source_region: CueLibrary<'_>,
+    resources: &mut Resources<'_, '_>,
     used: &mut Vec<Range<usize>>,
 ) {
     let duplicate = definition(SoundGroup::Contact, 2, 2);
@@ -101,7 +101,11 @@ fn check_cue_refusals(
     );
 }
 
-fn check_unsupported_effect(source: &[u8], source_region: &CueLibrary, resources: &mut Resources) {
+fn check_unsupported_effect(
+    source: &[u8],
+    source_region: CueLibrary<'_>,
+    resources: &mut Resources<'_, '_>,
+) {
     let first = definition(SoundGroup::Contact, 1, 2);
     let unsupported = patched_image(source, &[TestPatch::bytes(8, &[0xfc])]);
     let unsupported_image = blocks(&[UploadBlock {
@@ -112,7 +116,7 @@ fn check_unsupported_effect(source: &[u8], source_region: &CueLibrary, resources
     let broken = parsed.block(0x100).unwrap();
     assert_eq!(
         clip(
-            &CueLibrary {
+            CueLibrary {
                 region: broken,
                 directory_end: source_region.directory_end,
             },
@@ -157,7 +161,7 @@ fn cue_directory_slots_cannot_supply_part_lists() {
     let cue = definition(SoundGroup::Action, 1, 1);
     assert_eq!(
         clip(
-            &CueLibrary {
+            CueLibrary {
                 region,
                 directory_end: 0x10c
             },
@@ -184,7 +188,7 @@ fn the_shaft_clip_resolves_in_the_boss_resident_library() {
     };
     let mut used = Vec::new();
     let library = cue_library(&common, &area, definition.alias.group).unwrap();
-    let clip = clip(&library, definition, &mut resources, &mut used).unwrap();
+    let clip = clip(library, definition, &mut resources, &mut used).unwrap();
     assert_eq!(used.len(), 1);
     assert_eq!(used.first(), Some(&(0x3e20..0x3e41)));
     assert_eq!(clip.parts.len(), 1);

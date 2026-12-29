@@ -26,9 +26,9 @@ const VOICES: [VoiceId; 8] = [
 ];
 
 pub(super) fn decode(
-    area: &Upload,
+    area: &Upload<'_>,
     track: u8,
-    resources: &mut Resources,
+    resources: &mut Resources<'_, '_>,
 ) -> Result<DecodedMusic, Refused> {
     let song = area.block(AREA_TRACKS)?;
     let tables = area.slice(ARTICULATION..ARTICULATION.saturating_add(24))?;
@@ -39,7 +39,7 @@ pub(super) fn decode(
     );
     let directory = song.slice(AREA_TRACKS..AREA_DIRECTORY_END)?;
     let arrangement = directory.offset(AREA_TRACKS.saturating_add(slot.saturating_mul(2)))?;
-    let voices = read_voices(&song, arrangement)?;
+    let voices = read_voices(song, arrangement)?;
     let mut decoder = Tracks {
         song: song.slice(voices.events..song.end())?,
         tables,
@@ -62,7 +62,7 @@ struct Voices {
     events: usize,
 }
 
-fn read_voices(song: &Region, arrangement: usize) -> Result<Voices, Refused> {
+fn read_voices(song: Region<'_>, arrangement: usize) -> Result<Voices, Refused> {
     let mut reader = Reader {
         region: song.slice(AREA_DIRECTORY_END..song.end())?,
         at: arrangement,
@@ -100,15 +100,19 @@ fn read_voices(song: &Region, arrangement: usize) -> Result<Voices, Refused> {
     })
 }
 
-struct Tracks {
-    song: Region,
-    tables: Region,
+struct Tracks<'rom> {
+    song: Region<'rom>,
+    tables: Region<'rom>,
     echo_delay: Option<u8>,
     used: Vec<Range<usize>>,
 }
 
-impl Tracks {
-    fn track(&mut self, root: usize, resources: &mut Resources) -> Result<TrackContent, Refused> {
+impl<'rom> Tracks<'rom> {
+    fn track(
+        &mut self,
+        root: usize,
+        resources: &mut Resources<'_, '_>,
+    ) -> Result<TrackContent, Refused> {
         let mut calls = PhraseCalls {
             start: root,
             targets: Vec::new(),
@@ -129,11 +133,11 @@ impl Tracks {
         &mut self,
         start: usize,
         calls: Option<&mut PhraseCalls>,
-        resources: &mut Resources,
+        resources: &mut Resources<'_, '_>,
     ) -> Result<Vec<MusicEvent>, Refused> {
         let opening = PhraseRead {
             reader: Reader {
-                region: self.song.clone(),
+                region: self.song,
                 at: start,
             },
             events: Vec::new(),
@@ -167,10 +171,10 @@ impl Tracks {
 
     fn events_through(
         &mut self,
-        from: PhraseRead,
+        from: PhraseRead<'rom>,
         mut calls: Option<&mut PhraseCalls>,
-        resources: &mut Resources,
-    ) -> Result<PhraseRead, Refused> {
+        resources: &mut Resources<'_, '_>,
+    ) -> Result<PhraseRead<'rom>, Refused> {
         let flow = core::iter::repeat(())
             .try_fold(from, |read, ()| self.read_one(read, &mut calls, resources));
         match flow {
@@ -181,10 +185,10 @@ impl Tracks {
 
     fn read_one(
         &mut self,
-        mut read: PhraseRead,
+        mut read: PhraseRead<'rom>,
         calls: &mut Option<&mut PhraseCalls>,
-        resources: &mut Resources,
-    ) -> ControlFlow<Result<PhraseRead, Refused>, PhraseRead> {
+        resources: &mut Resources<'_, '_>,
+    ) -> ControlFlow<Result<PhraseRead<'rom>, Refused>, PhraseRead<'rom>> {
         match self.timed_event(&mut read, calls.as_deref_mut(), resources) {
             Ok(event) => read.extended(event).map_break(Ok),
             Err(fault) => ControlFlow::Break(Err(fault)),
@@ -193,9 +197,9 @@ impl Tracks {
 
     fn timed_event(
         &mut self,
-        read: &mut PhraseRead,
+        read: &mut PhraseRead<'rom>,
         calls: Option<&mut PhraseCalls>,
-        resources: &mut Resources,
+        resources: &mut Resources<'_, '_>,
     ) -> Result<MusicEvent, Refused> {
         let event = self.event(&mut read.reader, calls, resources)?;
         check_timing(read.events.last(), &event)?;
@@ -204,9 +208,9 @@ impl Tracks {
 
     fn event(
         &mut self,
-        reader: &mut Reader,
+        reader: &mut Reader<'_>,
         calls: Option<&mut PhraseCalls>,
-        resources: &mut Resources,
+        resources: &mut Resources<'_, '_>,
     ) -> Result<MusicEvent, Refused> {
         let [opcode] = reader.take()?;
         match opcode {
@@ -221,7 +225,7 @@ impl Tracks {
         }
     }
 
-    fn timing(&self, opcode: u8, reader: &mut Reader) -> Result<MusicEvent, Refused> {
+    fn timing(&self, opcode: u8, reader: &mut Reader<'_>) -> Result<MusicEvent, Refused> {
         let [next] = reader.region.get(reader.at)?;
         let articulation = if next < 0x80 {
             let _ = reader.take::<1>()?;
@@ -246,8 +250,8 @@ impl Tracks {
     fn control(
         &mut self,
         opcode: u8,
-        reader: &mut Reader,
-        resources: &mut Resources,
+        reader: &mut Reader<'_>,
+        resources: &mut Resources<'_, '_>,
     ) -> Result<MusicEvent, Refused> {
         match opcode {
             0xe0 => {
@@ -281,7 +285,7 @@ impl Tracks {
         }
     }
 
-    fn echo_space(&mut self, reader: &mut Reader) -> Result<MusicEvent, Refused> {
+    fn echo_space(&mut self, reader: &mut Reader<'_>) -> Result<MusicEvent, Refused> {
         let [delay, feedback, filter] = reader.take()?;
         if delay > 15
             || feedback > 127
@@ -304,8 +308,8 @@ struct PhraseCalls {
     targets: Vec<usize>,
 }
 
-struct PhraseRead {
-    reader: Reader,
+struct PhraseRead<'rom> {
+    reader: Reader<'rom>,
     events: Vec<MusicEvent>,
     stretch: PhraseStretch,
 }
@@ -316,7 +320,7 @@ enum PhraseStretch {
     UntilComplete,
 }
 
-impl PhraseRead {
+impl PhraseRead<'_> {
     fn extended(self, event: MusicEvent) -> ControlFlow<Self, Self> {
         match (self.stretch, &event) {
             (
@@ -336,7 +340,7 @@ impl PhraseRead {
     }
 }
 
-fn zero_offset(reader: &mut Reader) -> Result<MusicEvent, Refused> {
+fn zero_offset(reader: &mut Reader<'_>) -> Result<MusicEvent, Refused> {
     match reader.take()? {
         [0] => Ok(MusicEvent::Offset(PitchOffset::Zero)),
         _ => Err(track_fault()),
@@ -351,7 +355,7 @@ fn check_timing(last: Option<&MusicEvent>, event: &MusicEvent) -> Result<(), Ref
     }
 }
 
-fn repeat(reader: &mut Reader, calls: Option<&mut PhraseCalls>) -> Result<MusicEvent, Refused> {
+fn repeat(reader: &mut Reader<'_>, calls: Option<&mut PhraseCalls>) -> Result<MusicEvent, Refused> {
     let [lo, hi, count] = reader.take()?;
     let target = usize::from(u16::from_le_bytes([lo, hi]));
     let available = calls.ok_or_else(track_fault)?;
@@ -374,7 +378,7 @@ fn repeat(reader: &mut Reader, calls: Option<&mut PhraseCalls>) -> Result<MusicE
     }
 }
 
-fn echo_mix(reader: &mut Reader) -> Result<MusicEvent, Refused> {
+fn echo_mix(reader: &mut Reader<'_>) -> Result<MusicEvent, Refused> {
     let [members, left, right] = reader.take()?;
     if (left | right) & 0x80 != 0 {
         Err(track_fault())
