@@ -80,16 +80,9 @@ struct DropRow {
 }
 
 #[derive(Deserialize)]
-#[serde(from = "(String, u16)")]
 struct PictureRow {
     name: String,
     hold_frames: u16,
-}
-
-impl From<(String, u16)> for PictureRow {
-    fn from((name, hold_frames): (String, u16)) -> Self {
-        Self { name, hold_frames }
-    }
 }
 
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -482,28 +475,38 @@ impl Fields {
         found.expect("unknown egg phase")
     }
 
-    fn restore_baby(&self, scene: &DiscoveryScene) -> Option<Hatchling> {
+    fn baby_motion(&self) -> Option<Option<BabyMotion>> {
         let velocity = Pair {
             x: Speed(self.vx.unwrap_or(0)),
             y: Speed(self.vy.unwrap_or(0)),
         };
-        let motion = match self.baby_phase.as_deref() {
-            None | Some("absent") => None,
-            Some("inside") => Some(BabyMotion::Inside),
-            Some("rising") => Some(BabyMotion::Rising {
+        match self.baby_phase.as_deref() {
+            None | Some("absent") => Some(None),
+            Some("inside") => Some(Some(BabyMotion::Inside)),
+            Some("rising") => Some(Some(BabyMotion::Rising {
                 vertical: velocity.y,
                 slime: self.slime.unwrap_or(Slime::Clinging),
-            }),
-            Some("hover") => Some(BabyMotion::Hovering {
+            })),
+            Some("hover") => Some(Some(BabyMotion::Hovering {
                 left: self.hover.unwrap_or(0),
-            }),
-            Some("following") => Some(BabyMotion::Following {
+            })),
+            Some("following") => Some(Some(BabyMotion::Following {
                 velocity,
                 cry: self.cry.unwrap_or(0),
-            }),
-            Some(other) => panic!("unknown baby phase {other}"),
-        };
-        motion.map(|movement| Hatchling {
+            })),
+            Some(_) => None,
+        }
+    }
+
+    fn restore_baby(&self, scene: &DiscoveryScene) -> Option<Hatchling> {
+        let found = self.baby_motion();
+        assert_ne!(
+            found,
+            None,
+            "unknown baby phase {}",
+            self.baby_phase.as_deref().unwrap_or_default()
+        );
+        found.expect("unknown baby phase").map(|movement| Hatchling {
             place: Pair {
                 x: match self.x {
                     Some(x) => coord(x),
@@ -871,15 +874,16 @@ fn room_replay(id: &str) -> &str {
 }
 
 fn picture_at_age(rows: &[PictureRow], age: u16) -> Option<&str> {
-    let mut before = 0_u16;
-    rows.iter().find_map(|row| {
-        before = before.checked_add(row.hold_frames).unwrap();
-        if age < before {
-            Some(row.name.as_str())
-        } else {
-            None
-        }
-    })
+    rows.iter()
+        .try_fold(0_u16, |before, row| {
+            let after = before.checked_add(row.hold_frames).unwrap();
+            if age < after {
+                Err(row.name.as_str())
+            } else {
+                Ok(after)
+            }
+        })
+        .err()
 }
 
 fn run_recorded(
