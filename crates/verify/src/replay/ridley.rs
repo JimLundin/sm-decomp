@@ -1152,12 +1152,13 @@ fn segment_observations(index: usize, segment: &TailSegment) -> Result<[Observat
 
 pub(crate) fn places(
     published: &[Pair<Px>; actors::bosses::ridley::tail::flight::TAIL_SEGMENTS],
-) -> impl Iterator<Item = Observation> + '_ {
+) -> Vec<Observation> {
     published
         .iter()
         .copied()
         .enumerate()
         .map(|(index, at)| tail_place(index, at))
+        .collect()
 }
 
 fn tail_place(index: usize, at: Pair<Px>) -> Observation {

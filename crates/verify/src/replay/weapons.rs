@@ -102,13 +102,15 @@ pub(crate) struct Input {
 pub(crate) fn ordinary_input(
     wram: &[u8],
     content: &Content,
-    slots: impl Iterator<Item = u8>,
+    slots: &[u8],
 ) -> Result<Input, Outcome> {
     watched_callers(wram)?;
     let words = CannonWords::read(wram)?;
     let update = update_input(wram, content, &words)?;
     let world = terrain(wram)?;
     let opportunities = slots
+        .iter()
+        .copied()
         .enumerate()
         .map(|(occurrence, slot)| opportunity(wram, occurrence, slot, content.door_radius))
         .collect::<Result<Vec<DoorOpportunity>, Outcome>>()?;

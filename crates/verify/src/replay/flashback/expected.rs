@@ -155,9 +155,7 @@ impl Expectations {
     pub(crate) fn oam(&self, oam: &[u8]) -> Option<Vec<u8>> {
         let (low, high) = oam.split_at_checked(OAM_LOW_BYTES)?;
         let (pieces, _) = low.as_chunks::<4>();
-        let bytes = oam_pieces(pieces.iter().copied(), high, |attrs| {
-            self.encounter_tiles.contains(&attrs)
-        });
+        let bytes = oam_pieces(pieces, high, |attrs| self.encounter_tiles.contains(&attrs));
         Some(bytes)
     }
 }
@@ -860,9 +858,8 @@ pub(crate) fn draw(draw: &SpriteDraw) -> Result<Vec<u8>, Refusal> {
     let entries = batch
         .oam
         .low
-        .into_iter()
         .map(|entry| [entry.x, entry.y, entry.tile, entry.attributes]);
-    Ok(oam_pieces(entries, &batch.oam.high, |_| true))
+    Ok(oam_pieces(&entries, &batch.oam.high, |_| true))
 }
 
 fn oam_piece(index: usize, [x, y, tile, attrs]: [u8; 4], high: &[u8]) -> Option<[u8; 5]> {
@@ -870,12 +867,10 @@ fn oam_piece(index: usize, [x, y, tile, attrs]: [u8; 4], high: &[u8]) -> Option<
     Some([x, y, tile, attrs, bits & 3])
 }
 
-fn oam_pieces(
-    entries: impl Iterator<Item = [u8; 4]>,
-    high: &[u8],
-    included: impl Fn(u16) -> bool,
-) -> Vec<u8> {
+fn oam_pieces(entries: &[[u8; 4]], high: &[u8], included: impl Fn(u16) -> bool) -> Vec<u8> {
     entries
+        .iter()
+        .copied()
         .enumerate()
         .filter(|&(_, [_, y, _, _])| y != HIDDEN_Y)
         .filter(|&(_, [_, _, tile, attrs])| included(u16::from_le_bytes([tile, attrs])))
