@@ -204,27 +204,33 @@ pub(crate) fn prepare_art(
     (rom, sources): (Lorom<'_>, &StandingStripSources),
     entry: super::Entry,
 ) -> Result<(), Outcome> {
-    if entry != super::Entry::Suspended {
-        return Ok(());
-    }
-    let id = |source: Option<RomWords>| {
-        let Some(input) = source else {
-            return Ok(None);
+    if entry == super::Entry::Suspended {
+        let pending = pending(record, rom)?;
+        let id = |source| strip_id(sources, source, record.index);
+        video.batch.standing_strips = StandingStrips {
+            upper_first: id(pending.upper.first)?,
+            upper_second: id(pending.upper.second)?,
+            lower_first: id(pending.lower.first)?,
+            lower_second: id(pending.lower.second)?,
         };
-        let (&id, _) = sources
+    }
+    Ok(())
+}
+
+/// The prepared strip whose source the native strip reads, if the strip is drawn.
+fn strip_id(
+    sources: &StandingStripSources,
+    source: Option<RomWords>,
+    cut: u64,
+) -> Result<Option<StandingStripId>, Outcome> {
+    match source {
+        Some(input) => sources
             .iter()
             .find(|&(_, &candidate)| candidate == input)
-            .ok_or_else(|| data_failure(Some(record.index), "carried standing body strip"))?;
-        Ok(Some(id))
-    };
-    let pending = pending(record, rom)?;
-    video.batch.standing_strips = StandingStrips {
-        upper_first: id(pending.upper.first)?,
-        upper_second: id(pending.upper.second)?,
-        lower_first: id(pending.lower.first)?,
-        lower_second: id(pending.lower.second)?,
-    };
-    Ok(())
+            .map(|(&id, _)| Some(id))
+            .ok_or_else(|| data_failure(Some(cut), "carried standing body strip")),
+        None => Ok(None),
+    }
 }
 
 fn pending(record: &FrameRecord, rom: Lorom<'_>) -> Result<NativeStrips, Outcome> {
@@ -360,18 +366,24 @@ enum Publication {
     Published,
 }
 
+/// The art piece a strip tile shows, counted from the strip's base address.
+const fn piece(tile: &SpriteTile, base: usize) -> usize {
+    tile.address.wrapping_sub(base) / TILE_WORDS
+}
+
+fn strip_update(tile: &SpriteTile, shown: Option<&Tile>) -> StripUpdate {
+    match shown {
+        Some(piece_art) => StripUpdate::Replace(tile.pixels(piece_art).collect()),
+        None => StripUpdate::Retain,
+    }
+}
+
 fn strip_pixels(tiles: &[SpriteTile], base: usize, art: Option<&[Tile]>) -> Vec<StripUpdate> {
     let wanted = base..base.wrapping_add(STRIP_WORDS);
     tiles
         .iter()
         .filter(|tile| wanted.contains(&tile.address))
-        .map(|tile| {
-            let piece = tile.address.wrapping_sub(base) / TILE_WORDS;
-            let Some(piece_art) = art.and_then(|row| row.get(piece)) else {
-                return StripUpdate::Retain;
-            };
-            StripUpdate::Replace(tile.pixels(piece_art).collect())
-        })
+        .map(|tile| strip_update(tile, art.and_then(|row| row.get(piece(tile, base)))))
         .collect()
 }
 
