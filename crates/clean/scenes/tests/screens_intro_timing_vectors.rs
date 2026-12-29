@@ -1013,15 +1013,29 @@ fn music_request(event: &Event) -> Option<MusicRequest> {
     Some(request.clone())
 }
 
-fn check_cut(failures: &mut Failures, expect: &Expect, events: &[Event], run: &mut Run) {
-    for event in events {
-        if let &IntroCutEvent::Sampled { pressed, .. } = event {
-            run.sample = Some(pressed);
-        }
-        if let IntroCutEvent::Published(frame) = event {
-            run.shown = Shown::Published(frame.clone());
+impl Run {
+    fn note(&mut self, events: &[Event]) {
+        for event in events {
+            if let &IntroCutEvent::Sampled { pressed, .. } = event {
+                self.sample = Some(pressed);
+            }
+            if let IntroCutEvent::Published(frame) = event {
+                self.shown = Shown::Published(frame.clone());
+            }
         }
     }
+}
+
+fn work_completion(events: &[Event]) -> WorkCompletion {
+    if events.contains(&IntroCutEvent::WorkCompleted) {
+        WorkCompletion::Completed
+    } else {
+        WorkCompletion::Pending
+    }
+}
+
+fn check_cut(failures: &mut Failures, expect: &Expect, events: &[Event], run: &mut Run) {
+    run.note(events);
     failures.check(
         "draws",
         expect.draw,
@@ -1042,11 +1056,7 @@ fn check_cut(failures: &mut Failures, expect: &Expect, events: &[Event], run: &m
     failures.check(
         "work completed",
         expect.work_completed,
-        &if events.contains(&IntroCutEvent::WorkCompleted) {
-            WorkCompletion::Completed
-        } else {
-            WorkCompletion::Pending
-        },
+        &work_completion(events),
     );
     let music: Vec<MusicRequest> = events.iter().filter_map(music_request).collect();
     failures.check("music offers", expect.music.clone(), &music);

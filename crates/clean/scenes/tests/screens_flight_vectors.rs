@@ -702,13 +702,25 @@ fn begins_differences(vector: &Vector, expected: &State) -> Vec<String> {
     }
 }
 
-fn frame_differences(vector: &Vector, expected: &State) -> Vec<String> {
-    let rules = Rules {
+fn frame_rules(vector: &Vector) -> Rules {
+    Rules {
         rhythm: match vector.rules.as_ref() {
             Some(adjusted) => adjusted.rhythm,
             None => Rules::REFERENCE.rhythm,
         },
-    };
+    }
+}
+
+fn sprite_budget(inputs: Option<&InputsRow>) -> budget::Rules {
+    budget::Rules {
+        slots: inputs
+            .and_then(|given| given.sprite_slots)
+            .unwrap_or(budget::TableSize::REFERENCE),
+    }
+}
+
+fn frame_differences(vector: &Vector, expected: &State) -> Vec<String> {
+    let rules = frame_rules(vector);
     let inputs = vector.inputs.as_ref();
     let music = supplied_music(inputs);
     let scene = scene(inputs.and_then(|given| given.scene.as_ref()));
@@ -718,15 +730,10 @@ fn frame_differences(vector: &Vector, expected: &State) -> Vec<String> {
             .as_ref()
             .expect("a frame's vector has a before"),
     );
-    let sprite_budget = budget::Rules {
-        slots: inputs
-            .and_then(|given| given.sprite_slots)
-            .unwrap_or(budget::TableSize::REFERENCE),
-    };
     let report = Flight {
         scene,
         rules,
-        sprite_budget,
+        sprite_budget: sprite_budget(inputs),
     }
     .step(&mut actual, &music);
     assert_eq!(transform(actual.pose), report.plane, "{}", vector.id);

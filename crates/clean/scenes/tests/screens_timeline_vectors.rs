@@ -503,10 +503,9 @@ impl Vector {
     }
 }
 
-fn run_control(program: Program, state: TimelineState, work: &WorkEnd) -> TimelineReport<()> {
-    assert_eq!(work.signal, None, "control rows receive no signal");
+fn brighten_row() -> TimelineRow<()> {
     let step = Levels::new(3).unwrap();
-    let brighten = TimelineRow::Fade(
+    TimelineRow::Fade(
         FadeRow {
             way: Way::Brighten,
             step,
@@ -514,8 +513,12 @@ fn run_control(program: Program, state: TimelineState, work: &WorkEnd) -> Timeli
             at_end: AtEnd::Settles,
         },
         TimelineContinuation::NextOpportunity,
-    );
-    let rows = match program {
+    )
+}
+
+fn control_rows(program: Program) -> Vec<TimelineRow<()>> {
+    let brighten = brighten_row();
+    match program {
         Program::PressControl => Vec::from([
             TimelineRow::Wait {
                 condition: TimelineWait::Press {
@@ -543,7 +546,12 @@ fn run_control(program: Program, state: TimelineState, work: &WorkEnd) -> Timeli
             brighten,
         ]),
         Program::Boot | Program::Title => panic!("expected a control program"),
-    };
+    }
+}
+
+fn run_control(program: Program, state: TimelineState, work: &WorkEnd) -> TimelineReport<()> {
+    assert_eq!(work.signal, None, "control rows receive no signal");
+    let rows = control_rows(program);
     let reply = work.reply();
     timeline::advance(
         &rows,
