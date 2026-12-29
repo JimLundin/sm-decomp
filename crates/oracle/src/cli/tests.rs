@@ -587,16 +587,22 @@ const LAG_COMPARISON_FRAME: LagFrame = LagFrame {
     y: 0,
 };
 
+fn lag_record() -> crate::record::FrameRecord {
+    let mut wram = Box::new([0; 0x1000]);
+    wram[0x05b6..0x05b8].copy_from_slice(&41267_u16.to_le_bytes());
+    wram[0x0af6..0x0af8].copy_from_slice(&54128_u16.to_le_bytes());
+    crate::record::FrameRecord {
+        wram,
+        wait_entry: Some(crate::Beam { v: 283, h: 1179 }),
+        ..crate::record::lsnes::blank()
+    }
+}
+
 #[test]
 fn movie_lag_log_and_positions_only_report_the_compared_fields() -> Result<(), String> {
     use super::movie_report::lag_difference;
-    use crate::Beam;
 
-    let mut record = crate::record::lsnes::blank();
-    record.wram = Box::new([0; 0x1000]);
-    record.wram[0x05b6..0x05b8].copy_from_slice(&41267_u16.to_le_bytes());
-    record.wram[0x0af6..0x0af8].copy_from_slice(&54128_u16.to_le_bytes());
-    record.wait_entry = Some(Beam { v: 283, h: 1179 });
+    let record = lag_record();
     let row = lag_log::parse(&lag_log_bytes(&[LAG_COMPARISON_FRAME])).unwrap()[0];
     let payloads = ["41267", "54128", "49712", "31805", "283", "1179"];
 
