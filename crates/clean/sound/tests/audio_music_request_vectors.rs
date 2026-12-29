@@ -460,29 +460,28 @@ fn run_cut(run: &mut CutRun, cut: &Cut, bank: &MusicBank) -> CutResult {
     };
     let mut result = CutResult::default();
     for &step in requested {
-        if run.music.set_loading().is_none() || step == Opportunity::SetLoaded {
-            result.admitted.push(step);
-            match step {
-                Opportunity::Service => result.selections.extend(run.music.service()),
-                Opportunity::SetLoaded => {
-                    run.music.complete_set_load().expect("a pending set load")
-                }
-                Opportunity::Work => {
-                    let row = work_rows.next();
-                    run.sample_work(cut, row);
-                    let requests = match row {
-                        Some(work) => work.offers.as_slice(),
-                        None => cut.offers.as_slice(),
-                    };
-                    result.dispositions.extend(offers(
-                        &mut run.music,
-                        bank,
-                        requests,
-                        DemoPlayback::Inactive,
-                    ));
-                }
-                Opportunity::Effects => result.effects.push(run.music.effect_step()),
+        if run.music.set_loading().is_some() && step != Opportunity::SetLoaded {
+            continue;
+        }
+        result.admitted.push(step);
+        match step {
+            Opportunity::Service => result.selections.extend(run.music.service()),
+            Opportunity::SetLoaded => run.music.complete_set_load().expect("a pending set load"),
+            Opportunity::Work => {
+                let row = work_rows.next();
+                run.sample_work(cut, row);
+                let requests = match row {
+                    Some(work) => work.offers.as_slice(),
+                    None => cut.offers.as_slice(),
+                };
+                result.dispositions.extend(offers(
+                    &mut run.music,
+                    bank,
+                    requests,
+                    DemoPlayback::Inactive,
+                ));
             }
+            Opportunity::Effects => result.effects.push(run.music.effect_step()),
         }
     }
     assert_eq!(work_rows.count(), 0, "all work rows are used");

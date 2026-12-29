@@ -215,13 +215,13 @@ impl Places {
     pub(crate) fn run(&mut self, mut room: Room<'_>, screens: &mut Screens, others: &OtherParts) {
         for (index, place) in self.0.iter_mut().enumerate().rev() {
             match place {
-                Place::Free => {}
+                Place::Free => (),
                 Place::OtherPart => room.others_draw(others.at(index)),
                 Place::HeldUntilRun => *place = Place::Free,
                 Place::Scroll(scroll) => scroll.run(screens),
                 Place::Running(running) => match running.advance(&mut room) {
                     Progress::Ends => *place = Place::Free,
-                    Progress::Waits => {}
+                    Progress::Waits => (),
                 },
             }
         }
@@ -277,7 +277,7 @@ impl Running {
             match event {
                 program::Event::Show { shows, .. } => room.show(shows, self.cell),
                 program::Event::Signal(&offer) => room.report.sounds.push(offer),
-                program::Event::Spawn(_) => {}
+                program::Event::Spawn(_) => (),
             }
         }
         match ran.after {
