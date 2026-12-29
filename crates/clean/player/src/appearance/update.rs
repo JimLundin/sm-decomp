@@ -158,7 +158,8 @@ pub fn update(
     rules: &AppearanceRules,
 ) -> Result<AppearanceUpdate, AppearanceRefusal> {
     let prepared = prepare_appearance(state, frame);
-    let motion = appearance_motion(&prepared, (frame, &mut sound), content, rules)?;
+    let model = AppearanceModel { content, rules };
+    let motion = appearance_motion(&prepared, frame, &mut sound, &model)?;
     Ok(finish_appearance(prepared, &motion, frame, content))
 }
 
@@ -263,14 +264,19 @@ struct AppearanceMotion {
     sounds: PlayerSoundOffers,
 }
 
+struct AppearanceModel<'a, C> {
+    content: &'a C,
+    rules: &'a AppearanceRules,
+}
+
 fn appearance_motion<C: AppearanceContent>(
     state: &Appearance,
-    (frame, sound): (&AppearanceFrame, &mut BoostSound<'_>),
-    content: &C,
-    rules: &AppearanceRules,
+    frame: &AppearanceFrame,
+    sound: &mut BoostSound<'_>,
+    model: &AppearanceModel<'_, C>,
 ) -> Result<AppearanceMotion, AppearanceRefusal> {
     let motion = if frame.parts.has(FramePart::Movement) {
-        let moved = move_her(state.animation, (&frame.inputs, sound), content, rules)?;
+        let moved = move_her(state.animation, &frame.inputs, sound, model)?;
         AppearanceMotion {
             animation: moved.animation,
             contact: moved.contact,
@@ -343,11 +349,11 @@ fn clip_start(at_start: Animation, inputs: &Inputs, clip_after: &Clip) -> ClipSt
     }
 }
 
-fn move_her(
+fn move_her<C: AppearanceContent>(
     at_start: Animation,
-    (inputs, sound): (&Inputs, &mut BoostSound<'_>),
-    content: &impl AppearanceContent,
-    rules: &AppearanceRules,
+    inputs: &Inputs,
+    sound: &mut BoostSound<'_>,
+    &AppearanceModel { content, rules }: &AppearanceModel<'_, C>,
 ) -> Result<MovedAppearance, AppearanceRefusal> {
     let clip_at_start = clip_of(content, inputs.figure)?;
     let clip_after = clip_of(content, inputs.figure_after)?;
