@@ -40,7 +40,7 @@ pub enum RawError {
     UnknownStreams(u8),
     TrailingStreams(usize),
     Tag {
-        field: &'static str,
+        field: WireField,
         tag: u8,
     },
     CaptureMismatch {
@@ -63,7 +63,7 @@ impl fmt::Display for RawError {
             Self::StreamsCutShort(length) => write!(f, "streams cut short at {length} bytes"),
             Self::UnknownStreams(tag) => write!(f, "unknown stream tag {tag:#04x}"),
             Self::TrailingStreams(length) => write!(f, "{length} bytes after the streams"),
-            Self::Tag { field, tag } => write!(f, "{field}: tag {tag}"),
+            Self::Tag { field, tag } => write!(f, "{}: tag {tag}", field.name()),
             Self::CaptureMismatch { expected, actual } => {
                 write!(f, "expected {expected:?} capture, got {actual:?}")
             }
@@ -204,7 +204,10 @@ fn read_header(bytes: &[u8]) -> Result<Header, CodecError> {
 
 fn header_error(error: CodecError) -> RawError {
     match error {
-        CodecError::BadTag { field: "cut", tag } => RawError::Kind(tag),
+        CodecError::BadTag {
+            field: WireField::Cut,
+            tag,
+        } => RawError::Kind(tag),
         CodecError::BadTag { field, tag } => RawError::Tag { field, tag },
         CodecError::BadMagic
         | CodecError::BadVersion(_)
@@ -226,7 +229,7 @@ const fn capture_mode(tag: u8, length: usize) -> Result<Capture, RawError> {
         }
         b'R' => Ok(Capture::Registers),
         _ => Err(RawError::Tag {
-            field: "payload",
+            field: WireField::Payload,
             tag,
         }),
     }
@@ -297,7 +300,7 @@ impl FrameRecord {
     }
 }
 
-fn raw_tag<T: Copy>(field: &'static str, tag: u8, variants: &[Tagged<T>]) -> Result<T, RawError> {
+fn raw_tag<T: Copy>(field: WireField, tag: u8, variants: &[Tagged<T>]) -> Result<T, RawError> {
     crate::tagged(tag, variants).ok_or(RawError::Tag { field, tag })
 }
 
@@ -363,12 +366,12 @@ impl ApuRow {
         let Self { kind, port, value } = self;
         if port > 3 {
             Err(RawError::Tag {
-                field: "apu port",
+                field: WireField::ApuPort,
                 tag: port,
             })
         } else {
             Ok(ApuAccess {
-                kind: raw_tag("apu kind", kind, &ApuAccessKind::TAGS)?,
+                kind: raw_tag(WireField::ApuKind, kind, &ApuAccessKind::TAGS)?,
                 port,
                 value,
             })

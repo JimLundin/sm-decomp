@@ -2,6 +2,7 @@ use super::{
     Beam, Capture, CpuRegisters, Cut, FrameRecord, HEADER, MAGIC, MEMORIES, PPU_BYTES, Pad,
     PpuRegisters, RawError, STREAMS_MAGIC, Streams, blank, decode, decode_selected, read,
 };
+use crate::codec::WireField;
 
 fn header() -> [u8; HEADER] {
     capture_header(0, b'R')
@@ -127,13 +128,13 @@ fn legacy_headers_and_tags_are_refused() {
     assert_eq!(decode(&valid, &mut blank()).err(), None);
     assert_eq!(read(&valid).err(), Some(RawError::ShortOfMemories(HEADER)));
     for (offset, field) in [
-        (9, "pad poll"),
-        (14, "wait entry"),
-        (19, "scan"),
-        (41, "cpu mode"),
-        (42, "payload"),
+        (9, WireField::PadPoll),
+        (14, WireField::WaitEntryRaw),
+        (19, WireField::Scan),
+        (41, WireField::CpuMode),
+        (42, WireField::Payload),
     ] {
-        let malformed = crate::with_byte(&valid, offset, 1).expect(field);
+        let malformed = crate::with_byte(&valid, offset, 1).expect(field.name());
         assert_eq!(
             decode(&malformed, &mut blank()),
             Err(RawError::Tag { field, tag: 1 }),
@@ -234,7 +235,7 @@ const REJECTED_APU_SAMPLES: [RejectedApuSample; 4] = [
             value: 0x42,
         },
         expected: RawError::Tag {
-            field: "apu kind",
+            field: WireField::ApuKind,
             tag: 0,
         },
     },
@@ -245,7 +246,7 @@ const REJECTED_APU_SAMPLES: [RejectedApuSample; 4] = [
             value: 0x42,
         },
         expected: RawError::Tag {
-            field: "apu kind",
+            field: WireField::ApuKind,
             tag: 1,
         },
     },
@@ -256,7 +257,7 @@ const REJECTED_APU_SAMPLES: [RejectedApuSample; 4] = [
             value: 0x42,
         },
         expected: RawError::Tag {
-            field: "apu kind",
+            field: WireField::ApuKind,
             tag: b'?',
         },
     },
@@ -267,7 +268,7 @@ const REJECTED_APU_SAMPLES: [RejectedApuSample; 4] = [
             value: 0x42,
         },
         expected: RawError::Tag {
-            field: "apu port",
+            field: WireField::ApuPort,
             tag: 4,
         },
     },

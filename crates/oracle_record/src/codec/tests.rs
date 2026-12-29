@@ -1,6 +1,6 @@
 use super::{
     ApuAccess, ApuAccessKind, Beam, CodecError, CpuRegisters, Cut, FrameRecord, Hit, Nmi, NmiKind,
-    Pad, PpuRegisters, decode, encode,
+    Pad, PpuRegisters, WireField, decode, encode,
 };
 
 fn sample() -> FrameRecord {
@@ -74,7 +74,10 @@ fn a_record_decodes_to_itself() {
 fn short_and_long_bytes_are_refused() {
     let mut bytes = encoded(&sample());
     let (_, short) = bytes.split_last().expect("encoded sample is nonempty");
-    assert_eq!(decode(short).err(), Some(CodecError::Truncated("hit peek")));
+    assert_eq!(
+        decode(short).err(),
+        Some(CodecError::Truncated(WireField::HitPeek))
+    );
     bytes.push(0);
     assert_eq!(decode(&bytes).map(|_| ()), Err(CodecError::Trailing(1)));
     assert_eq!(decode(b"NOPE").map(|_| ()), Err(CodecError::BadMagic));
@@ -96,16 +99,16 @@ fn named_frame_tags_and_apu_ports_are_checked() {
     let cpu = 51;
     let apu_kind = bytes.len() - 7;
     for (offset, field, encoded, candidates) in [
-        (nmi_kind, "nmi kind", b'O', [0, 1, b'?']),
-        (pad_poll, "pad poll", b'R', [0, 1, b'?']),
-        (scan, "scan", b'S', [0, 1, b'?']),
-        (cpu, "cpu mode", b'N', [0, 1, b'?']),
-        (apu_kind, "apu kind", b'W', [0, 1, b'?']),
-        (apu_kind + 1, "apu port", 1, [4, 5, b'?']),
+        (nmi_kind, WireField::NmiKind, b'O', [0, 1, b'?']),
+        (pad_poll, WireField::PadPoll, b'R', [0, 1, b'?']),
+        (scan, WireField::Scan, b'S', [0, 1, b'?']),
+        (cpu, WireField::CpuMode, b'N', [0, 1, b'?']),
+        (apu_kind, WireField::ApuKind, b'W', [0, 1, b'?']),
+        (apu_kind + 1, WireField::ApuPort, 1, [4, 5, b'?']),
     ] {
-        assert_eq!(bytes[offset], encoded, "{field}");
+        assert_eq!(bytes[offset], encoded, "{}", field.name());
         for tag in candidates {
-            let malformed = crate::with_byte(&bytes, offset, tag).expect(field);
+            let malformed = crate::with_byte(&bytes, offset, tag).expect(field.name());
             assert_eq!(
                 decode(&malformed).map(|_| ()),
                 Err(CodecError::BadTag { field, tag }),
