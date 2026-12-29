@@ -18,6 +18,7 @@ pub mod menu;
 mod music;
 pub mod options;
 pub mod playback;
+pub mod refusal;
 pub mod timeline;
 pub mod title;
 pub mod zebes;

@@ -28,6 +28,7 @@ use scenes::explosion::{
     FrameAdvance, HandOn, MapRegion, OriginOutsideRows, PublishedPicture, Rules,
     SceneDrawDescription, SceneEvent, StationObservation, StationState, backdrop_frame,
 };
+use scenes::refusal::SceneDataFault;
 use scenes::zebes;
 use scenes::zebes::content::SubtitleChoice;
 use serde::{Deserialize, Serialize};
@@ -2358,55 +2359,107 @@ fn burst_repeat(from: usize, times: u16) -> program::Step<clip::Clip<BurstShow>>
 
 type BurstProgram = program::Program<clip::Clip<BurstShow>>;
 
-#[test]
-fn burst_track_rejects_malformed_construction_and_readback() {
-    use program::Step;
+struct MalformedBurst {
+    case: String,
+    program: BurstProgram,
+    fault: SceneDataFault,
+}
 
-    let show = || clip::show(BurstShow::Blank, program::Frames::ONE);
-    let repeat = || burst_repeat(0, 2);
-    for (case, rows) in [
-        ("no rows", Vec::new()),
-        ("no shows", Vec::from([Step::End])),
-        ("empty repeat", Vec::from([repeat(), Step::End])),
-        ("no end", Vec::from([show()])),
-        ("rows after end", Vec::from([show(), Step::End, show()])),
-        ("second end", Vec::from([show(), Step::End, Step::End])),
-        (
-            "jump",
-            Vec::from([show(), Step::Goto(program::StepIndex(0)), Step::End]),
-        ),
-        ("repeat without an end", Vec::from([show(), repeat()])),
-        (
-            "interior repeat",
-            Vec::from([show(), repeat(), show(), Step::End]),
-        ),
-        (
-            "second repeat",
-            Vec::from([show(), repeat(), repeat(), Step::End]),
-        ),
-        (
-            "repeat from another show",
-            Vec::from([show(), show(), burst_repeat(1, 2), Step::End]),
-        ),
-    ] {
-        assert_burst_refused(case, program::Program(rows));
+fn blank_show() -> program::Step<clip::Clip<BurstShow>> {
+    clip::show(BurstShow::Blank, program::Frames::ONE)
+}
+
+fn first_repeat() -> program::Step<clip::Clip<BurstShow>> {
+    burst_repeat(0, 2)
+}
+
+fn malformed(
+    fault: SceneDataFault,
+    case: &str,
+    rows: Vec<program::Step<clip::Clip<BurstShow>>>,
+) -> MalformedBurst {
+    MalformedBurst {
+        case: case.to_owned(),
+        program: program::Program(rows),
+        fault,
     }
 }
 
-fn assert_burst_refused(case: &str, program: BurstProgram) {
+fn unshaped_bursts() -> [MalformedBurst; 5] {
+    use program::Step;
+
+    let unshaped = |case, rows| malformed(SceneDataFault::BurstTrackShape, case, rows);
+    [
+        unshaped("no rows", Vec::new()),
+        unshaped("no end", Vec::from([blank_show()])),
+        unshaped(
+            "rows after end",
+            Vec::from([blank_show(), Step::End, blank_show()]),
+        ),
+        unshaped(
+            "repeat without an end",
+            Vec::from([blank_show(), first_repeat()]),
+        ),
+        unshaped(
+            "repeat from another show",
+            Vec::from([blank_show(), blank_show(), burst_repeat(1, 2), Step::End]),
+        ),
+    ]
+}
+
+fn untimed_bursts() -> [MalformedBurst; 6] {
+    use program::Step;
+
+    let untimed = |case, rows| malformed(SceneDataFault::BurstTrackShows, case, rows);
+    [
+        untimed("no shows", Vec::from([Step::End])),
+        untimed("empty repeat", Vec::from([first_repeat(), Step::End])),
+        untimed(
+            "second end",
+            Vec::from([blank_show(), Step::End, Step::End]),
+        ),
+        untimed(
+            "jump",
+            Vec::from([blank_show(), Step::Goto(program::StepIndex(0)), Step::End]),
+        ),
+        untimed(
+            "interior repeat",
+            Vec::from([blank_show(), first_repeat(), blank_show(), Step::End]),
+        ),
+        untimed(
+            "second repeat",
+            Vec::from([blank_show(), first_repeat(), first_repeat(), Step::End]),
+        ),
+    ]
+}
+
+#[test]
+fn burst_track_rejects_malformed_construction_and_readback() {
+    for burst in unshaped_bursts().into_iter().chain(untimed_bursts()) {
+        assert_burst_refused(burst);
+    }
+}
+
+fn assert_burst_refused(burst: MalformedBurst) {
+    let MalformedBurst {
+        case,
+        program,
+        fault,
+    } = burst;
     let expected =
         "a burst track must have timed shows, an optional repeat from the first show, and an end";
     assert_eq!(
         BurstTrack::new(program.clone(), colours("Bursts")),
-        Err(expected),
+        Err(fault),
         "{case}"
     );
+    assert_eq!(fault.to_string(), expected, "{case}");
     let encoded = toml::to_string(&SavedBurstTrack {
         program,
         palette: colours("Bursts"),
     })
     .unwrap();
-    let refusal = toml::from_str::<BurstTrack>(&encoded).expect_err(case);
+    let refusal = toml::from_str::<BurstTrack>(&encoded).expect_err(&case);
     assert_eq!(refusal.message(), expected, "{case}: {refusal}");
 }
 

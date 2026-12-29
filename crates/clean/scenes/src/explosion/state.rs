@@ -3,6 +3,8 @@ use core::num;
 use enum_map::{Enum, EnumMap};
 use render::light::{FadeCount, ScreenLight};
 use serde::{Deserialize, Serialize};
+
+use crate::refusal::SceneDataFault;
 use types::program::Frames;
 
 use render::colour_effects::ColourEffectRef;
@@ -171,21 +173,19 @@ pub struct BurstTrack {
     pub palette: PictureColours,
 }
 
-const INVALID_BURST_TRACK: &str =
-    "a burst track must have timed shows, an optional repeat from the first show, and an end";
-
 impl BurstTrack {
     pub fn new(
         program: program::Program<Clip<BurstShow>>,
         palette: PictureColours,
-    ) -> Result<Self, &'static str> {
-        let BurstPass { shows, .. } = burst_pass(program.steps()).ok_or(INVALID_BURST_TRACK)?;
+    ) -> Result<Self, SceneDataFault> {
+        let BurstPass { shows, .. } =
+            burst_pass(program.steps()).ok_or(SceneDataFault::BurstTrackShape)?;
         if shows.is_empty()
             || shows
                 .iter()
                 .any(|step| !matches!(step, program::Step::Show { .. }))
         {
-            Err(INVALID_BURST_TRACK)
+            Err(SceneDataFault::BurstTrackShows)
         } else {
             Ok(Self { program, palette })
         }
@@ -256,7 +256,7 @@ struct BurstTrackContent {
 }
 
 impl TryFrom<BurstTrackContent> for BurstTrack {
-    type Error = &'static str;
+    type Error = SceneDataFault;
 
     fn try_from(content: BurstTrackContent) -> Result<Self, Self::Error> {
         Self::new(content.program, content.palette)
