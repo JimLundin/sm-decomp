@@ -83,9 +83,8 @@ enum Submission {
     Submitted,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum DrawingPass {
-    #[default]
     Continues,
     Suspended,
 }
@@ -490,9 +489,10 @@ fn slowdown(frames: u8) -> ClipSlowdown {
 fn rules(given: &RulesTable) -> AppearanceRules {
     let game = AppearanceRules::VANILLA;
     AppearanceRules {
-        breathing_threshold: given
-            .breathing_threshold
-            .unwrap_or(game.breathing_threshold),
+        breathing_threshold: match given.breathing_threshold {
+            Some(threshold) => threshold,
+            None => game.breathing_threshold,
+        },
         restart_frames: match given.restart_frames {
             Some(frames) => shown(frames),
             None => game.restart_frames,
