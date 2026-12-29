@@ -9,13 +9,12 @@ use core::num::Wrapping;
 use types::button::{DOWN, UP};
 use types::{Buttons, Facing, Fixed, Item, Set, ZERO, px};
 
-fn situations() -> Vec<&'static Situation> {
+fn situations() -> impl Iterator<Item = &'static Situation> {
     CLASSES
         .iter()
         .enumerate()
         .filter(|&(index, class)| first_class_of(class.is) == Some(index))
         .map(|(_, class)| class.is)
-        .collect()
 }
 
 fn first_class_of(situation: &Situation) -> Option<usize> {
@@ -29,10 +28,8 @@ struct Outcome {
     row: String,
 }
 
-fn every_outcome() -> Vec<Outcome> {
-    let pad = situations()
-        .into_iter()
-        .flat_map(|s| s.rows.iter().chain([&s.last]));
+fn every_outcome() -> impl Iterator<Item = Outcome> {
+    let pad = situations().flat_map(|s| s.rows.iter().chain([&s.last]));
     pad.chain(table::MOVES_MET)
         .chain(table::ANIMATION_ENDS)
         .map(|r| Outcome {
@@ -43,7 +40,6 @@ fn every_outcome() -> Vec<Outcome> {
             next: table::STEP_BLOCKED,
             row: "the blocked step's".to_owned(),
         }])
-        .collect()
 }
 
 #[test]
@@ -227,10 +223,8 @@ fn pads(s: &Situation) -> Vec<PadProbe> {
         .collect()
 }
 
-fn probes_holding(held: u16, pressed: u16) -> Vec<PadProbe> {
-    subsets(pressed & held)
-        .map(|p| PadProbe::of(held, p))
-        .collect()
+fn probes_holding(held: u16, pressed: u16) -> impl Iterator<Item = PadProbe> {
+    subsets(pressed & held).map(move |p| PadProbe::of(held, p))
 }
 
 fn unbeaten(reading: &Reading, fit: &[&Row]) -> Vec<RowId> {
@@ -274,7 +268,6 @@ fn shared(ids: &[RowId]) -> Vec<RowId> {
 #[test]
 fn beats_clauses_name_rows_of_their_situation_and_go_one_way() {
     let problems: Vec<String> = situations()
-        .into_iter()
         .flat_map(|s| s.rows.iter().filter_map(|a| misnamed(s.rows, a)))
         .collect();
     assert_eq!(problems.len(), 0, "{problems:?}");
@@ -340,12 +333,11 @@ const ITEMS_READ: [Option<Item>; 4] = [
     Some(Item::SpaceJump),
 ];
 
-fn moments() -> Vec<Moment> {
+fn moments() -> impl Iterator<Item = Moment> {
     MOTIONS
         .into_iter()
         .flat_map(still_moments)
         .flat_map(|moment| EVERY_MET.map(|met| Moment { met, ..moment }))
-        .collect()
 }
 
 fn still_moments(MotionCase { support, speed }: MotionCase) -> Vec<Moment> {
@@ -407,7 +399,6 @@ fn tie(s: &'static Situation, pose: Pose, moment: Moment) -> Option<Tie> {
 fn ties(s: &'static Situation) -> Vec<Tie> {
     let pads = pads(s);
     let moments: Vec<Moment> = moments()
-        .into_iter()
         .flat_map(|m| pads.iter().map(move |&pad| pad.moment(m)))
         .collect();
     poses(s)
@@ -426,7 +417,6 @@ fn with_new_tie(mut failures: Vec<Tie>, found: Tie) -> Vec<Tie> {
 #[test]
 fn every_tie_is_decided() {
     let failures = situations()
-        .into_iter()
         .flat_map(ties)
         .fold(Vec::<Tie>::new(), with_new_tie);
     assert_eq!(
