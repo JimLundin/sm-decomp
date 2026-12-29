@@ -2,7 +2,7 @@ use sound::{EffectOccasion, EffectOffer};
 use types::program;
 
 use crate::appearance::body::{BodyContent, BodyDraw, BodyDrawing, MissingLook};
-use crate::appearance::clip::{Branch, Clip, Control, Step};
+use crate::appearance::clip::{Branch, Clip, Control};
 use crate::appearance::flicker::OrdinaryBodyDraw;
 use crate::appearance::inputs::{AppearanceContent, Figure};
 use crate::appearance::progress::ClipProgress;
@@ -77,18 +77,12 @@ fn wall_jump_spin(clip: Option<&Clip>, progress: ClipProgress) -> Result<Spin, P
     let step = progress.step();
     let spin = if step < branch.space_jump {
         Spin::Plain
-    } else {
-        later_spin(branch, step)
-    };
-    Ok(spin)
-}
-
-fn later_spin(branch: Branch, step: Step) -> Spin {
-    if step < branch.screw_attack {
+    } else if step < branch.screw_attack {
         Spin::SpaceJump
     } else {
         Spin::ScrewAttack
-    }
+    };
+    Ok(spin)
 }
 
 const fn branch_of(

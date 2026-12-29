@@ -9,16 +9,6 @@ pub enum Spin {
     ScrewAttack,
 }
 
-impl Spin {
-    fn jumping(switched_on: &Set<Item>) -> Self {
-        if switched_on.has(Item::SpaceJump) {
-            Self::SpaceJump
-        } else {
-            Self::Plain
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "Set<Item>", into = "Set<Item>")]
 pub struct Equipment {
@@ -48,8 +38,10 @@ impl From<Set<Item>> for Equipment {
     fn from(switched_on: Set<Item>) -> Self {
         let spin = if switched_on.has(Item::ScrewAttack) {
             Spin::ScrewAttack
+        } else if switched_on.has(Item::SpaceJump) {
+            Spin::SpaceJump
         } else {
-            Spin::jumping(&switched_on)
+            Spin::Plain
         };
         Self {
             suit: Suit::of(&switched_on),
