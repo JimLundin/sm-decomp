@@ -28,6 +28,9 @@ struct Opportunity {
     doors: Vec<actors::door::CeresDoor>,
 }
 
+const FLYBY_FLYING: u16 = 0xaa4f;
+const FLYBY_LAST_PICTURE: u16 = 2 * 104;
+
 fn input(wram: &[u8], content: &ordinary::Content) -> Result<Opportunity, Outcome> {
     let borrowed = movement::borrowed(wram, wram, content)?;
     if borrowed.is_in_cinematic() || borrowed.is_riding_elevator() {
@@ -42,7 +45,16 @@ fn input(wram: &[u8], content: &ordinary::Content) -> Result<Opportunity, Outcom
         parity: borrowed.parity,
         ..seed
     };
-    let flying = field(wram, "Ridley flyby mode", 0x0fa8)? == 0xaa4f;
+    Ok(Opportunity {
+        geometry: borrowed.world,
+        samus: inputs,
+        getaway: getaway_inputs(wram)?,
+        doors: ceres_doors::seed(wram, &content.assets.looks.door_program)?,
+    })
+}
+
+fn getaway_inputs(wram: &[u8]) -> Result<GetawayInputs, Outcome> {
+    let flyby = field(wram, "Ridley flyby mode", 0x0fa8)?;
     let picture_cursor = field(wram, "Ridley flyby picture cursor", 0x8026)?;
     let slowdown = u8::try_from(field(wram, "Samus horizontal slowdown", 0x0a66)?)
         .ok()
@@ -52,22 +64,16 @@ fn input(wram: &[u8], content: &ordinary::Content) -> Result<Opportunity, Outcom
         Wrapping(field(wram, "Samus horizontal room carry", 0x0b58)?),
         field(wram, "Samus horizontal room carry fraction", 0x0b56)?,
     );
-    Ok(Opportunity {
-        geometry: borrowed.world,
-        samus: inputs,
-        getaway: GetawayInputs {
-            energy: appearance::energy(wram)?,
-            waiting: appearance::sounds_waiting(wram)?,
-            view_left: Wrapping(field(wram, "front layer view left", 0x0911)?),
-            pass: if flying && picture_cursor == 2 * 104 {
-                Some(GetawayPass)
-            } else {
-                None
-            },
-            slowdown,
-            carry,
+    Ok(GetawayInputs {
+        energy: appearance::energy(wram)?,
+        waiting: appearance::sounds_waiting(wram)?,
+        view_left: Wrapping(field(wram, "front layer view left", 0x0911)?),
+        pass: match (flyby, picture_cursor) {
+            (FLYBY_FLYING, FLYBY_LAST_PICTURE) => Some(GetawayPass),
+            _ => None,
         },
-        doors: ceres_doors::seed(wram, &content.assets.looks.door_program)?,
+        slowdown,
+        carry,
     })
 }
 
