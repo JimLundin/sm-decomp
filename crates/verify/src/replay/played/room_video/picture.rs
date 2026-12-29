@@ -2,7 +2,7 @@ use super::super::background::{BackgroundPixel, HEIGHT, TiledLayer, WIDTH};
 use super::{ComparedField, Fields, Lane, Outcome, RoomVideo};
 use crate::replay::played::cinematic::{art::AffineSample, lit};
 use crate::replay::sprites::{SpriteInk, SpritePicture, SpriteTile, oam_bytes, read_tile};
-use crate::replay::{compare::encode, data_failure, shaft_entry::is_small_tiled_room};
+use crate::replay::{compare::encode, data_failure, shaft_entry::is_small_tiled};
 use data::assets::art::{BackgroundPriority, TILE_SIDE, Tile};
 use game::state::video::{
     BgMode, CgramWord, Layer, Mode7Select, OAM_SPRITES, ObjectSelect, Registers, Video,
@@ -397,7 +397,7 @@ pub(super) fn compare_borrowed_draw_art(
     let view = crate::ppu::registers(&record.ppu);
     if lit(&view) && view.main_screen.contains(Layer::Objects) {
         let draws = SpritePicture::published(&record.oam, &view)?;
-        let banked = if is_small_tiled_room(view.mode) {
+        let banked = if is_small_tiled(view.mode) {
             art.carried_objects()
         } else {
             None

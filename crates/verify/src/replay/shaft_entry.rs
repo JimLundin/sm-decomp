@@ -219,7 +219,7 @@ const HUD_BACKGROUNDS: [HudBackground; HUD_LAYERS] = [
     },
 ];
 
-pub(super) const fn is_small_tiled_room(mode: BgMode) -> bool {
+pub(super) const fn is_small_tiled(mode: BgMode) -> bool {
     const DRAWING_BITS: u8 = MODE_BITS | BG1_LARGE_TILES | BG2_LARGE_TILES;
     mode.0 & DRAWING_BITS == THREE_TILED_BACKGROUNDS
 }
