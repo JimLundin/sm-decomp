@@ -1,6 +1,6 @@
 use render::plane::PlanePose;
 
-use crate::zebes::report::{BeginLandingSiteLoad, LandingHandoff, Requests, RestoreFullEnergy};
+use crate::zebes::report::{EnergyRequest, LandingHandoff, LandingSiteRequest, Requests};
 use crate::zebes::state::{PlacedPictures, ZebesStage, ZebesState};
 use render::light::ScreenLight;
 
@@ -13,8 +13,8 @@ impl ZebesState {
         self.stage = ZebesStage::Complete;
         Requests {
             handoff: Some(LandingHandoff {
-                health: RestoreFullEnergy,
-                landing_site: BeginLandingSiteLoad,
+                health: EnergyRequest::RestoreFull,
+                landing_site: LandingSiteRequest::BeginLoad,
             }),
             ..Requests::NONE
         }
