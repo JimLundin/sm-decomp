@@ -406,6 +406,25 @@ fn published_pictures_follow_compositing_order() {
     assert_eq!(drawn(&english_only), expected[..expected.len() - 1]);
 }
 
+fn sliding_state(zero: PictureMotion, before_subpixel: u16) -> ZebesState {
+    let start = zero.position;
+    let motion = PictureMotion {
+        position: Pair {
+            y: start.y.with_sub(before_subpixel),
+            ..start
+        },
+        ..zero
+    };
+    ZebesState {
+        stage: ZebesStage::Sliding,
+        pictures: PlacedPictures::from_fn(|kind| match kind {
+            ZebesPicture::Planet => Some(motion),
+            ZebesPicture::Stars(_) | ZebesPicture::English | ZebesPicture::Japanese => None,
+        }),
+        ..ZebesState::pending()
+    }
+}
+
 #[test]
 fn sliding_planet_publishes_signed_whole_pixel_anchor() {
     let file = load();
@@ -418,22 +437,7 @@ fn sliding_planet_publishes_signed_whole_pixel_anchor() {
         (quarter_pixel + 1, 0),
         (quarter_pixel, 0),
     ] {
-        let start = zero.position;
-        let motion = PictureMotion {
-            position: Pair {
-                y: start.y.with_sub(before_subpixel),
-                ..start
-            },
-            ..zero
-        };
-        let mut state = ZebesState {
-            stage: ZebesStage::Sliding,
-            pictures: PlacedPictures::from_fn(|kind| match kind {
-                ZebesPicture::Planet => Some(motion),
-                ZebesPicture::Stars(_) | ZebesPicture::English | ZebesPicture::Japanese => None,
-            }),
-            ..ZebesState::pending()
-        };
+        let mut state = sliding_state(zero, before_subpixel);
 
         let report = scenes::zebes::step(
             &mut state,
@@ -615,15 +619,10 @@ fn the_hold_lasts_the_adjusted_frames() {
     }
 }
 
-#[test]
-fn a_borrowed_lag_cut_holds_the_picture_and_sends_nothing() {
-    let file = load();
-    let scene = file.scene;
-    let mut state = ZebesState::pending();
-    let subtitles = SubtitleChoice::WithJapanese;
+const fn next_pack(scene: ZebesScene) -> ZebesScene {
     let ZebesScene { pages, planet, .. } = scene;
     let shipped_planet = planet.planet;
-    let next_pack = ZebesScene {
+    ZebesScene {
         pages: DrawingPages {
             ship_origin: point([-17, 23]),
             ..pages
@@ -636,7 +635,16 @@ fn a_borrowed_lag_cut_holds_the_picture_and_sends_nothing() {
             ..planet
         },
         ..scene
-    };
+    }
+}
+
+#[test]
+fn a_borrowed_lag_cut_holds_the_picture_and_sends_nothing() {
+    let file = load();
+    let scene = file.scene;
+    let mut state = ZebesState::pending();
+    let subtitles = SubtitleChoice::WithJapanese;
+    let next_pack = next_pack(scene);
     for _ in 0..400 {
         let published = scenes::zebes::step(
             &mut state,
