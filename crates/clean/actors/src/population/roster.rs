@@ -381,6 +381,10 @@ impl<F: FnMut(Slot, &mut StationActor, u16, Option<FrameHit>) -> Option<ActorTur
 }
 
 impl StationProgress {
+    pub(crate) const fn reach(&mut self, stage: Stage) {
+        self.stage = stage;
+    }
+
     const fn after_turn(self, turn: &ActorTurn) -> Self {
         let ridley = if matches!(
             turn.action,
