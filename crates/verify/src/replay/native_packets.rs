@@ -51,7 +51,7 @@ impl Case {
         };
         Ok(ReplayContract {
             packet: packet.clone(),
-            arm: self.row.as_str().parse::<NativeAudioArm>()?,
+            arm: NativeAudioArm::from_row(&self.row)?,
         })
     }
 }
