@@ -1,4 +1,4 @@
-use crate::production::played::{Content, Rules, arrival, shaft, warning};
+use crate::production::played::{Content, OpeningHudArt, Rules, arrival, shaft, warning};
 use crate::production::{
     AdmissionFault, AppearanceContent, MovementContent, RoomAdmission, ridley,
 };
@@ -246,9 +246,7 @@ const fn preview_cell(glyph: Option<types::Look>) -> hud::PreviewCell {
     }
 }
 
-fn opening(
-    asset: &data::assets::start::Hud,
-) -> Result<(hud::OpeningFrame, hud::OpeningPreview), ImportFault> {
+fn opening(asset: &data::assets::start::Hud) -> Result<OpeningHudArt, ImportFault> {
     use hud::{HudGrid, OpeningFrame, Tile};
 
     let [upper, lower @ ..] = asset.frame;
@@ -267,11 +265,11 @@ fn opening(
     }) {
         grid.set(place, hud_tile(cell).ok_or(ImportFault::Hud)?);
     }
-    Ok((
-        OpeningFrame {
+    Ok(OpeningHudArt {
+        frame: OpeningFrame {
             upper_row,
             lower_rows: grid,
         },
-        asset.preview.map(|row| row.map(preview_cell)),
-    ))
+        preview: asset.preview.map(|row| row.map(preview_cell)),
+    })
 }

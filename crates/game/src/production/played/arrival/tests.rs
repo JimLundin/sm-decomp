@@ -3,7 +3,7 @@ use crate::production::played::frame::RoomTurnFrame;
 use crate::production::played::passage::{Admitted, Passing, Timing};
 use crate::production::played::room_video::RoomVideo;
 use crate::production::played::tests::{clock, content, hud_frame, inputs, passing, rules, state};
-use crate::production::played::{Content, Fault, Frame, Outputs, PictureSinks};
+use crate::production::played::{Content, Fault, Frame, OpeningHudArt, Outputs, PictureSinks};
 use core::num::Wrapping;
 use render::light::{Level, ScreenLight};
 use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};
@@ -195,12 +195,15 @@ fn with_energy(
 }
 
 fn with_opening_hud(content: Content, tile: hud::Tile) -> Content {
-    let opening = hud::OpeningFrame {
-        upper_row: repeat(tile),
-        lower_rows: hud::HudGrid::filled(tile),
+    let opening = OpeningHudArt {
+        frame: hud::OpeningFrame {
+            upper_row: repeat(tile),
+            lower_rows: hud::HudGrid::filled(tile),
+        },
+        preview: repeat(repeat(hud::PreviewCell::Empty)),
     };
     Content {
-        opening_hud: Some((opening, repeat(repeat(hud::PreviewCell::Empty)))),
+        opening_hud: Some(opening),
         ..content
     }
 }
