@@ -25,9 +25,9 @@ pub struct NewFileHud {
 }
 
 #[derive(Clone, Copy)]
-pub struct OpeningHud<'a> {
-    pub opening: &'a OpeningFrame,
-    pub preview: &'a OpeningPreview,
+pub struct OpeningHud {
+    pub opening: OpeningFrame,
+    pub preview: OpeningPreview,
     pub frame: FrameCount,
 }
 
@@ -56,7 +56,7 @@ impl HudState {
             opening,
             preview,
             frame,
-        }: OpeningHud<'_>,
+        }: OpeningHud,
         fresh_energy: WholeEnergy,
         fresh_supplies: &Supplies,
     ) -> NewFileHud {
@@ -65,7 +65,7 @@ impl HudState {
             ..Self::before_new_file()
         };
         state.energy_gauge(look.pictures, fresh_energy, fresh_supplies);
-        state.draw_opening_preview(look, preview, frame);
+        state.draw_opening_preview(look, &preview, frame);
         NewFileHud {
             upper_row: opening.upper_row,
             state,

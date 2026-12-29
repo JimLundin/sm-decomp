@@ -1107,7 +1107,7 @@ rule = "interface-hud/NewFileMiniMap"
 responsibility = "played"
 file = "crates/game/src/production/played/arrival.rs"
 before = "                preview,"
-after = "                preview: &[[hud::PreviewCell::Empty; 5]; 3],"
+after = "                preview: [[hud::PreviewCell::Empty; 5]; 3],"
 case = "any-ceres-arrival/0-222"
 
 [[fault]]
