@@ -29,10 +29,8 @@ struct Vector {
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     room: CameraRoom,
-    #[serde(default)]
     lead: LeadSetting,
     lead_set: Option<LeadSetting>,
-    #[serde(default)]
     time: CameraTime,
     before: State,
     samus: SamusShape,
@@ -97,7 +95,6 @@ struct LeadVector {
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     before: LeadSetting,
-    #[serde(default)]
     room_build: RoomBuild,
     lead_set: Option<LeadSetting>,
     after: LeadSetting,
@@ -526,7 +523,9 @@ const ONE: &str = r#"
 id = "one"
 source = "constructed"
 entries = ["Settling"]
-room = { screens = [["Open"]], heights = [104, 150] }
+room = { screens = [["Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
+lead = "Ahead"
+time = "Running"
 before = { camera = { x = 0x0000_0000, y = 0x0000_0000 }, seen = { x = 0x0000_0000, y = 0x0000_0000 } }
 samus = { position = { x = 0x0000_0000, y = 0x0000_0000 }, facing = "Right" }
 after = { camera = { x = 0x0000_0000, y = 0x0000_0000 }, seen = { x = 0x0000_0000, y = 0x0000_0000 } }
@@ -547,8 +546,8 @@ const REFUSED_EDITS: &[TextEdit] = &[
         to: "id = \"one\"\nextra = 1",
     },
     TextEdit {
-        from: "heights = [104, 150]",
-        to: "heights = [104, 150], extra = 1",
+        from: "while_rising = 150 }",
+        to: "while_rising = 150 }, extra = 1",
     },
     TextEdit {
         from: "before = { camera",
@@ -603,8 +602,8 @@ const REFUSED_EDITS: &[TextEdit] = &[
         to: "lead_set = \"Far\"\nsource",
     },
     TextEdit {
-        from: "source",
-        to: "lead = \"Far\"\nsource",
+        from: "lead = \"Ahead\"",
+        to: "lead = \"Far\"",
     },
     TextEdit {
         from: "0x0000_0000",

@@ -4,18 +4,16 @@ use types::{DoorwayId, Facing, Position, ScreenKind};
 
 use crate::room::Room;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum LeadSetting {
-    #[default]
     Ahead,
     KeepLeft,
     KeepRight,
     Near,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize)]
 pub enum RoomBuild {
-    #[default]
     Unchanged,
     Built,
 }
@@ -110,9 +108,8 @@ pub struct Samus {
     pub motion: Motion,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum CameraTime {
-    #[default]
     Running,
     Stopped,
 }
