@@ -132,40 +132,33 @@ pub(super) struct CorpusRequest {
     pub cache: Option<PathBuf>,
 }
 
-fn required(
-    options: &mut impl Iterator<Item = String>,
-    usage: &str,
-) -> Result<String, RequestError> {
+type Options = std::vec::IntoIter<String>;
+
+fn required(options: &mut Options, usage: &str) -> Result<String, RequestError> {
     options
         .next()
         .ok_or_else(|| RequestError::Invalid(usage.to_owned()))
 }
 
-fn number<T: std::str::FromStr>(
-    options: &mut impl Iterator<Item = String>,
-    usage: &str,
-) -> Result<T, RequestError> {
+fn number<T: std::str::FromStr>(options: &mut Options, usage: &str) -> Result<T, RequestError> {
     required(options, usage)?
         .parse()
         .map_err(|_| RequestError::Invalid(usage.to_owned()))
 }
 
-fn seed_paths(
-    options: &mut impl Iterator<Item = String>,
-    usage: &str,
-) -> Result<SeedPaths, RequestError> {
+fn seed_paths(options: &mut Options, usage: &str) -> Result<SeedPaths, RequestError> {
     let table = required(options, usage)?.into();
     let directory = required(options, usage)?.into();
     Ok(SeedPaths { table, directory })
 }
 
-fn movie_start(options: &mut impl Iterator<Item = String>) -> Result<MovieStart, RequestError> {
+fn movie_start(options: &mut Options) -> Result<MovieStart, RequestError> {
     let state = required(options, "--from STATE FRAME")?.into();
     let frame = number(options, "--from STATE FRAME")?;
     Ok(MovieStart::Saved { state, frame })
 }
 
-fn ladder_cut(options: &mut impl Iterator<Item = String>) -> Result<LadderCut, RequestError> {
+fn ladder_cut(options: &mut Options) -> Result<LadderCut, RequestError> {
     let every = number(options, "--ladder N DIR")?;
     let directory = required(options, "--ladder N DIR")?.into();
     if every == 0 {
@@ -177,7 +170,7 @@ fn ladder_cut(options: &mut impl Iterator<Item = String>) -> Result<LadderCut, R
     }
 }
 
-fn trace_cut(options: &mut impl Iterator<Item = String>) -> Result<MovieTrace, RequestError> {
+fn trace_cut(options: &mut Options) -> Result<MovieTrace, RequestError> {
     const USAGE: &str = "--trace FROM TO PC,...";
     let from = number(options, USAGE)?;
     let to = number(options, USAGE)?;
@@ -213,7 +206,7 @@ impl MovieRequest {
             cutting: None,
             from_ladder: None,
         };
-        let mut options = rest.iter().cloned();
+        let mut options = Vec::from(rest).into_iter();
         while let Some(option) = options.next() {
             request.option(&option, &mut options)?;
         }
@@ -226,11 +219,7 @@ impl MovieRequest {
         }
     }
 
-    fn option(
-        &mut self,
-        option: &str,
-        options: &mut impl Iterator<Item = String>,
-    ) -> Result<(), RequestError> {
+    fn option(&mut self, option: &str, options: &mut Options) -> Result<(), RequestError> {
         match option {
             "--frames" => self.frames = Some(number(options, "--frames N")?),
             "--seeds" => self.seeds = Some(seed_paths(options, "--seeds TABLE DIR")?),
@@ -271,7 +260,7 @@ impl MovieRequest {
     }
 }
 
-fn shard_option(options: &mut impl Iterator<Item = String>) -> Result<Shard, RequestError> {
+fn shard_option(options: &mut Options) -> Result<Shard, RequestError> {
     let usage = "--shard I/N";
     let shard = required(options, usage)?;
     let (index, count) = shard
@@ -339,7 +328,7 @@ impl CorpusRequest {
             capture: Capture::Full,
             cache: None,
         };
-        let mut options = rest.iter().cloned();
+        let mut options = Vec::from(rest).into_iter();
         while let Some(option) = options.next() {
             request.option(&option, &mut options)?;
         }
@@ -352,11 +341,7 @@ impl CorpusRequest {
         }
     }
 
-    fn option(
-        &mut self,
-        option: &str,
-        options: &mut impl Iterator<Item = String>,
-    ) -> Result<(), RequestError> {
+    fn option(&mut self, option: &str, options: &mut Options) -> Result<(), RequestError> {
         match option {
             "--only" => self.only.push(required(options, "--only ID")?),
             "--shard" => self.shard = shard_option(options)?,
