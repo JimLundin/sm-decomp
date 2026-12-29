@@ -54,7 +54,7 @@ pub struct Actors {
 pub struct Battle {
     pub playback: Playback,
     pub encounter_draw: SpriteDraw,
-    pub weapon_draws: intro_missiles::WeaponDraws,
+    pub weapon_draws: [crate::intent::SpriteDraw; projectiles::INTRO_PRESENTATIONS],
     pub encounter: flashback::EncounterState,
 }
 
@@ -90,7 +90,7 @@ pub(in crate::production) struct FightTurn {
 impl Battle {
     pub(crate) fn drawn(
         &mut self,
-        weapon_draws: intro_missiles::WeaponDraws,
+        weapon_draws: [crate::intent::SpriteDraw; projectiles::INTRO_PRESENTATIONS],
         encounter_draw: SpriteDraw,
     ) {
         self.weapon_draws = weapon_draws;
