@@ -2,7 +2,6 @@ pub mod wait;
 
 use core::num::Wrapping;
 
-use serde::Deserialize;
 use types::program::clip::{self, Clip};
 use types::program::{Cursor, Frames, Program, Step, StepIndex};
 use types::{Fixed, Pair, Parts, Px, is_pixel_below};
@@ -24,26 +23,26 @@ pub struct PadFrame {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct PadProgram(
-    #[serde(deserialize_with = "PadProgram::read_rows")] Program<Clip<AlternatingLook>>,
-);
+#[serde(try_from = "Program<Clip<AlternatingLook>>")]
+pub struct PadProgram(Program<Clip<AlternatingLook>>);
 
-impl PadProgram {
-    fn read_rows<'de, D: serde::Deserializer<'de>>(
-        deserializer: D,
-    ) -> Result<Program<Clip<AlternatingLook>>, D::Error> {
-        let rows = Program::deserialize(deserializer)?;
+impl TryFrom<Program<Clip<AlternatingLook>>> for PadProgram {
+    type Error = &'static str;
+
+    fn try_from(rows: Program<Clip<AlternatingLook>>) -> Result<Self, Self::Error> {
         if matches!(
             rows.steps().split_last(),
             Some((Step::Goto(FIRST_ROW), shows @ [_, ..]))
                 if shows.iter().all(|row| matches!(row, Step::Show { .. }))
         ) {
-            Ok(rows)
+            Ok(Self(rows))
         } else {
-            Err(serde::de::Error::custom("invalid pad program"))
+            Err("invalid pad program")
         }
     }
+}
 
+impl PadProgram {
     #[must_use]
     pub fn new(first: PadFrame, rest: impl IntoIterator<Item = PadFrame>) -> Self {
         let shows = core::iter::once(first)
