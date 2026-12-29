@@ -342,16 +342,24 @@ impl ProgramLookVector {
         resumed
     }
 
-    fn resume(&self, mut state: Appearance, looks: &MountedLooks<'_>, tail: &[PlayedCut<'_>]) {
-        for PlayedCut {
+    fn resume(&self, state: Appearance, looks: &MountedLooks<'_>, tail: &[PlayedCut<'_>]) {
+        let _ = tail
+            .iter()
+            .fold(state, |now, cut| self.replayed(now, looks, cut));
+    }
+
+    fn replayed(
+        &self,
+        state: Appearance,
+        looks: &MountedLooks<'_>,
+        PlayedCut {
             input,
             observed: expected,
-        } in tail
-        {
-            let observed = input.play(state, looks, &self.id);
-            assert_eq!(&observed, expected, "{}: resumed history", self.id);
-            state = observed.after;
-        }
+        }: &PlayedCut<'_>,
+    ) -> Appearance {
+        let observed = input.play(state, looks, &self.id);
+        assert_eq!(&observed, expected, "{}: resumed history", self.id);
+        observed.after
     }
 }
 

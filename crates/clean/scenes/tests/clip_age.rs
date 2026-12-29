@@ -1,5 +1,5 @@
 use scenes::clip;
-use types::program::clip::show;
+use types::program::clip::{Clip, show};
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex};
 
 #[test]
@@ -26,11 +26,13 @@ fn age_is_defined_only_for_the_pictures_before_the_first_control_row() {
         show(2, Frames::ONE),
         Step::Goto(StepIndex(0)),
     ]));
-    let mut cursor = clip::begun(&clip).unwrap();
-    for age in 0..3 {
-        assert_eq!(clip::at_age(&clip, age), Some(cursor));
-        assert_eq!(clip::age(cursor, &clip), Some(age));
-        cursor = clip::advanced(cursor, &clip);
-    }
+    let start = clip::begun(&clip).unwrap();
+    let _ = (0..3).fold(start, |cursor, age| aged(&clip, cursor, age));
     assert_eq!(clip::at_age(&clip, 3), None);
+}
+
+fn aged(clip: &Program<Clip<u8>>, cursor: Cursor, age: u16) -> Cursor {
+    assert_eq!(clip::at_age(clip, age), Some(cursor));
+    assert_eq!(clip::age(cursor, clip), Some(age));
+    clip::advanced(cursor, clip)
 }
