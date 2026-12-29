@@ -22,7 +22,12 @@ fn clipped_and_held_dust_preserve_the_next_slot_until_a_whole_sprite_uses_it() {
             SpriteAttributes::default(),
             SpriteAttributes::from_word(0x24ad),
         ],
-        visits: [NonZeroU16::MIN; 4],
+        visits: [
+            NonZeroU16::MIN,
+            NonZeroU16::MIN,
+            NonZeroU16::MIN,
+            NonZeroU16::MIN,
+        ],
     };
     append(
         &mut batch,

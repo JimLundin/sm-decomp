@@ -688,10 +688,9 @@ struct RoomFixture {
 }
 
 impl RoomFixture {
-    fn new(clock: frame::State, starting_room: impl FnOnce() -> State) -> Self {
+    fn new(clock: frame::State, state: State) -> Self {
         let room_video = RoomVideo::default();
         let progress = Progress::default();
-        let state = starting_room();
         Self {
             state,
             progress,
@@ -717,7 +716,7 @@ impl RoomFixture {
 
 #[test]
 fn each_falling_frame_leaves_the_camera_at_her_new_remembered_centre() {
-    let mut fixture = RoomFixture::new(clock(), falling);
+    let mut fixture = RoomFixture::new(clock(), falling());
     let content = content();
     let input = inputs(types::Buttons::default());
     for fall in [
@@ -744,7 +743,7 @@ fn two_finished_room_frames_draw_twice_and_wrap_their_own_counters() {
         finished_frames: u16::MAX,
         ..clock()
     };
-    let mut fixture = RoomFixture::new(initial_clock, || state(Vec::new()));
+    let mut fixture = RoomFixture::new(initial_clock, state(Vec::new()));
     let mut sequence = initial_clock.random;
     let content = content();
     let input = inputs(types::Buttons::default());
@@ -775,12 +774,13 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     use player::movement::JumpButton;
     use types::{Buttons, button::JUMP};
 
-    let mut fixture = RoomFixture::new(clock(), || {
+    let mut fixture = RoomFixture::new(
+        clock(),
         with_doors(
             state(Vec::new()),
             doors_at(rooms::doors::Phase::Brightening(rooms::doors::FadeTime(14))),
-        )
-    });
+        ),
+    );
     let content = content();
     let _ = fixture.play(&inputs(Buttons::default()), &held_passage(), &content);
     assert_eq!(
@@ -913,7 +913,7 @@ fn fresh_jump_still_selects_takeoff_when_the_last_draw_held_jump() {
     use player::pose::Action;
     use types::button::JUMP;
 
-    let mut fixture = RoomFixture::new(clock(), grounded);
+    let mut fixture = RoomFixture::new(clock(), grounded());
     let _ = fixture.play(&inputs(JUMP), &passing(), &content());
     let samus = &fixture.state.samus.movement;
     assert_eq!(samus.pose.action, Action::TakingOff);
@@ -926,14 +926,12 @@ fn armed_jump_is_spent_before_the_active_draw_counts() {
     use player::pose::Action;
     use types::{Buttons, button::JUMP};
 
-    let mut fixture = RoomFixture::new(clock(), || {
-        let mut room = grounded();
-        room.samus.movement.hold_jump(JumpHeld {
-            frames: Wrapping(5),
-            before: FrameBefore::LandedOrEnded,
-        });
-        room
+    let mut room = grounded();
+    room.samus.movement.hold_jump(JumpHeld {
+        frames: Wrapping(5),
+        before: FrameBefore::LandedOrEnded,
     });
+    let mut fixture = RoomFixture::new(clock(), room);
     let input = Inputs {
         pressed: Buttons::default(),
         ..inputs(JUMP)

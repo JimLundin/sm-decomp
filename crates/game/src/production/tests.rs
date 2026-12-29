@@ -159,7 +159,10 @@ pub(super) fn cell(kind: types::room_cell::CellKind) -> types::room_cell::RoomCe
             flag: RoomMarkFlag::Clear,
         })),
         CellKind::Slope => Some(Mark::Slope(SlopeMark {
-            geometry: TerrainGeometry::Quarters([[types::Quarter::Solid; 2]; 2]),
+            geometry: TerrainGeometry::Quarters([
+                [types::Quarter::Solid, types::Quarter::Solid],
+                [types::Quarter::Solid, types::Quarter::Solid],
+            ]),
             flag: RoomMarkFlag::Clear,
         })),
         CellKind::StandIn(_) => Some(Mark::Reach(0)),
@@ -510,9 +513,16 @@ fn the_rooms_refusal_reaches_the_caller_and_leaves_her_state() {
         Vec::from_iter(std::iter::repeat_n(types::room_cell::CellKind::Air, 32)),
     );
     let refused = production.advance(movement_frame(stimuli(), &world));
-    let Err(ProductionFault::Movement(player::movement::Unmoved::Refused(reason))) = refused else {
-        panic!("a refused frame: {refused:?}");
+    let reason = match &refused {
+        Err(ProductionFault::Movement(player::movement::Unmoved::Refused(refusal))) => {
+            Some(refusal.reason)
+        }
+        _ => None,
     };
-    assert_eq!(reason.reason, tilemap::MotionRefusal::Outside);
+    assert_eq!(
+        reason,
+        Some(tilemap::MotionRefusal::Outside),
+        "a refused frame: {refused:?}"
+    );
     assert_eq!(production, before);
 }
