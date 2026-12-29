@@ -252,16 +252,16 @@ impl Occupant {
 
 pub(in crate::replay::played) fn compare(
     frame: &super::Frame<'_>,
-    (station, program, report, stage): (
-        &station::State,
-        &OverlayProgram,
-        &station::Report,
-        scenes::arrival::state::ArrivalStage,
-    ),
+    run: &crate::replay::played::Run,
+    outputs: &game::production::played::Outputs,
     lanes: &mut ObservationLanes<Vec<Observation>>,
 ) -> Result<(), Outcome> {
+    let live = run.view()?;
+    let program = &run.played.content().overlay_program;
+    let report = &outputs.station;
+    let stage = live.state.arrival.arrival.stage;
     let current = &frame.current.wram;
-    let head = station.actors.overlay();
+    let head = live.state.station.actors.overlay();
     let recorded = slot(current)?;
     let shaft_cut = frame.witnesses.shaft()?.has_actors(frame.place);
     let occupant = Occupant {
