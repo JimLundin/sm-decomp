@@ -128,8 +128,6 @@ fn arrival_strips(rom: import::rom::Lorom<'_>) -> [ArrivalStrip; 2] {
 #[ignore = "pinned record cache and player ROM"]
 fn arrival_beam_cut_accepts_channel_residue_and_rejects_changed_art() -> Result<(), Outcome> {
     use super::rows::Turn;
-    use game::production::RoomAdmission;
-    use std::sync::Arc;
 
     const CUT: u64 = 86;
     const FIELD: &str = "room-video.beam-tiles";
@@ -147,29 +145,18 @@ fn arrival_beam_cut_accepts_channel_residue_and_rejects_changed_art() -> Result<
         place: place.borrowed(),
     };
     let mut alternate = run.clone();
-    let mut faulty = run.clone();
+    let before_fault = run.clone();
     let baseline = turn.fields(&mut run)?;
     compare_beam_upload(&run.view()?.video.video, &current, CUT)?;
 
-    let mut with_residue = current.clone();
-    with_residue.ppu.dma[1][2] ^= 1;
-    let residual_turn = Turn {
-        current: &with_residue,
-        ..turn
-    };
-    let fields = residual_turn.fields(&mut alternate)?;
+    let fields = residue_fields(&mut alternate, turn)?;
     assert!(
         fields == baseline,
         "same observations with a different channel byte"
     );
     assert!(Turn::is_same_room(&alternate, &run));
 
-    let mut changed = faulty.played.content().clone();
-    let graphics = Arc::make_mut(changed.graphics.as_mut().unwrap());
-    graphics.beam.0[0].0[0][0] ^= 1;
-    faulty.played = RoomAdmission::new(changed, faulty.played.rules().clone()).unwrap();
-    let snapshot = RoomAdmission::into_room(faulty.production).unwrap();
-    faulty.production = faulty.played.admit(snapshot).unwrap();
+    let mut faulty = with_changed_beam(before_fault);
     let _ = turn.fields(&mut faulty)?;
     assert_eq!(
         compare_beam_upload(&faulty.view()?.video.video, &current, CUT),
@@ -179,6 +166,36 @@ fn arrival_beam_cut_accepts_channel_residue_and_rejects_changed_art() -> Result<
         }),
     );
     Ok(())
+}
+
+#[cfg(test)]
+fn residue_fields(
+    run: &mut super::Run<'_>,
+    turn: super::rows::Turn<'_>,
+) -> Result<Vec<Observation>, Outcome> {
+    let mut with_residue = turn.current.clone();
+    with_residue.ppu.dma[1][2] ^= 1;
+    super::rows::Turn {
+        current: &with_residue,
+        ..turn
+    }
+    .fields(run)
+}
+
+#[cfg(test)]
+fn with_changed_beam(run: super::Run<'_>) -> super::Run<'_> {
+    use game::production::RoomAdmission;
+    let mut changed = run.played.content().clone();
+    let graphics = std::sync::Arc::make_mut(changed.graphics.as_mut().unwrap());
+    graphics.beam.0[0].0[0][0] ^= 1;
+    let played = RoomAdmission::new(changed, run.played.rules().clone()).unwrap();
+    let snapshot = RoomAdmission::into_room(run.production).unwrap();
+    let production = played.admit(snapshot).unwrap();
+    super::Run {
+        production,
+        played,
+        ..run
+    }
 }
 
 #[cfg(test)]
@@ -220,8 +237,13 @@ fn shaft_overlay_placement_publishes_its_complete_strip() {
     let mut rows = open_rows(&sources, &lock, "chain-any-0010-DF8D").unwrap();
     let prior = rows.record(224).unwrap();
     let placed = rows.record(225).unwrap();
-    let mut video = Video::default();
-    video.memory.vram = prior.vram.to_vec().try_into().unwrap();
+    let mut video = Video {
+        memory: game::state::video::VideoMemory {
+            vram: prior.vram.to_vec().try_into().unwrap(),
+            ..game::state::video::VideoMemory::default()
+        },
+        ..Video::default()
+    };
     let before = video.clone();
     let strip = 0x7000..0x7200;
 
@@ -238,18 +260,20 @@ fn shaft_overlay_placement_publishes_its_complete_strip() {
         has_native_vram(&video, &placed, strip.clone()),
         "published strip"
     );
+    check_rom_strip(&rom, &video, strip.clone());
+    check_outside_strip(&video, &before, strip);
+}
+
+#[cfg(test)]
+fn check_rom_strip(rom: &Rom, video: &Video, strip: std::ops::Range<usize>) {
     let source = rom
         .lorom()
         .read(import::rom::RomAddress::new(0xb0, 0xc400), 0x400)
         .unwrap();
     assert!(
-        rom_words_match(
-            source,
-            video.memory.vram.as_slice().get(strip.clone()).unwrap()
-        ),
+        rom_words_match(source, video.memory.vram.as_slice().get(strip).unwrap()),
         "ROM strip"
     );
-    check_outside_strip(&video, &before, strip);
 }
 
 #[cfg(test)]
@@ -583,21 +607,56 @@ fn return_hall_publishes_the_complete_shaft_sheet() -> Result<(), Outcome> {
     )
 }
 
+#[cfg(test)]
+const SHAFT_BACK_DISPLACEMENT: game::state::video::Scroll =
+    game::state::video::Scroll { x: 512, y: 256 };
+
+#[cfg(test)]
+const fn shifted(scroll: game::state::video::Scroll) -> game::state::video::Scroll {
+    game::state::video::Scroll {
+        x: types::bounded::add_words(scroll.x, SHAFT_BACK_DISPLACEMENT.x)
+            .value
+            .get(),
+        y: types::bounded::add_words(scroll.y, SHAFT_BACK_DISPLACEMENT.y)
+            .value
+            .get(),
+    }
+}
+
+#[cfg(test)]
+fn check_overrun_latch(
+    turn: &super::rows::Turn<'_>,
+    mut resumed: super::Run<'_>,
+    run: &super::Run<'_>,
+    direct: &super::TurnOutput,
+) -> Result<(), Outcome> {
+    let current = turn.current;
+    let cut = turn.cut;
+    turn.check_continuation(&mut resumed, run, direct)?;
+    assert_eq!(current.nmi().unwrap().kind, oracle_record::NmiKind::Overrun);
+    assert_eq!(direct.outputs.serviced_vram.len(), 0);
+
+    let mut wrapped = Video::clone(&run.view()?.video.video);
+    wrapped.batch.registers.scroll[1] = shifted(wrapped.batch.registers.scroll[1]);
+    wrapped.committed.scroll[1] = shifted(wrapped.committed.scroll[1]);
+    compare_shaft_bg2_scroll(&wrapped, current, cut)?;
+
+    let [x, y] = turn.previous.ppu.bg_scroll[1];
+    wrapped.committed.scroll[1] = game::state::video::Scroll { x, y };
+    assert_eq!(
+        compare_shaft_bg2_scroll(&wrapped, current, cut),
+        Err(Outcome::Difference {
+            cut,
+            field: "room-video.shaft-bg2-scroll".into()
+        }),
+        "a missed latch changes the back picture",
+    );
+    Ok(())
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn shaft_slide_latches_back_scroll_on_an_overrun() -> Result<(), super::Outcome> {
-    const DISPLACEMENT: game::state::video::Scroll = game::state::video::Scroll { x: 512, y: 256 };
-    fn shifted(scroll: game::state::video::Scroll) -> game::state::video::Scroll {
-        game::state::video::Scroll {
-            x: types::bounded::add_words(scroll.x, DISPLACEMENT.x)
-                .value
-                .get(),
-            y: types::bounded::add_words(scroll.y, DISPLACEMENT.y)
-                .value
-                .get(),
-        }
-    }
-
     let fixture = super::tests::RoomFixture::load()?;
     let (mut run, mut rows, seed) = fixture.start("chain-any-0010-DF8D", 0)?;
     play_span(&mut run, &mut rows, seed, 1..=169)?;
@@ -628,26 +687,8 @@ fn shaft_slide_latches_back_scroll_on_an_overrun() -> Result<(), super::Outcome>
             shaft_back_offset(prepared_back_scroll(&current)?),
             "model-prepared back offset at {cut}",
         );
-        if let Some(mut resumed) = restored {
-            turn.check_continuation(&mut resumed, &run, &direct)?;
-            assert_eq!(current.nmi().unwrap().kind, oracle_record::NmiKind::Overrun);
-            assert_eq!(direct.outputs.serviced_vram.len(), 0);
-
-            let mut wrapped = (*room.video).clone();
-            wrapped.batch.registers.scroll[1] = shifted(wrapped.batch.registers.scroll[1]);
-            wrapped.committed.scroll[1] = shifted(wrapped.committed.scroll[1]);
-            compare_shaft_bg2_scroll(&wrapped, &current, cut)?;
-
-            let [x, y] = cursor.previous.ppu.bg_scroll[1];
-            wrapped.committed.scroll[1] = game::state::video::Scroll { x, y };
-            assert_eq!(
-                compare_shaft_bg2_scroll(&wrapped, &current, cut),
-                Err(Outcome::Difference {
-                    cut,
-                    field: "room-video.shaft-bg2-scroll".into()
-                }),
-                "a missed latch changes the back picture",
-            );
+        if let Some(resumed) = restored {
+            check_overrun_latch(&turn, resumed, &run, &direct)?;
         }
         cursor.finish(current);
     }
