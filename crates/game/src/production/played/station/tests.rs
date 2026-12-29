@@ -100,14 +100,8 @@ fn his_sideways_shake_reaches_the_rooms_quake() {
     assert_eq!(shake.remaining.get(), 11);
 }
 
-#[test]
-fn a_locked_player_has_no_movement_receipt_but_the_population_runs_once() {
-    use crate::production::played::Frame;
-    use crate::production::played::tests::{clock, hud_frame, inputs};
-    use actors::shaft::picture::ElevatorAtStart;
-    use session::progress::Progress;
-
-    let mut room = his_room(
+fn locked_shaft_room() -> super::super::State {
+    let room = his_room(
         flying(
             FlightPhase::Hovering,
             Pair { x: 100, y: 40 },
@@ -117,10 +111,26 @@ fn a_locked_player_has_no_movement_receipt_but_the_population_runs_once() {
         Vec::from([far_door()]),
     );
     let shaft = super::shaft::EscapeShaft {
-        locked: ElevatorAtStart::Locked,
+        locked: actors::shaft::picture::ElevatorAtStart::Locked,
         ..super::shaft::EscapeShaft::place(&room.passage.room.entry.view).unwrap()
     };
-    room.station.escape_shaft = Some(shaft);
+    let station = room.station;
+    super::super::State {
+        station: super::State {
+            escape_shaft: Some(shaft),
+            ..station
+        },
+        ..room
+    }
+}
+
+#[test]
+fn a_locked_player_has_no_movement_receipt_but_the_population_runs_once() {
+    use crate::production::played::Frame;
+    use crate::production::played::tests::{clock, hud_frame, inputs};
+    use session::progress::Progress;
+
+    let room = locked_shaft_room();
     let position = room.samus.movement.position;
     let data = content();
     let mut sound = ::play::RoomSound::new(room.effect_sender(&data).unwrap());

@@ -77,9 +77,8 @@ fn standalone_flight_seed(health: player::health::State) -> SceneSeed {
     }
 }
 
-#[test]
-fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
-    let health = player::health::State {
+fn overfull_health() -> player::health::State {
+    player::health::State {
         energy: EnergyAmount {
             whole: WholeEnergy::new(100).unwrap(),
             fraction: 0x1234,
@@ -90,7 +89,12 @@ fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
         },
         warning: Warning::On,
         protection: ProtectionFrames::new(5).unwrap(),
-    };
+    }
+}
+
+#[test]
+fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
+    let health = overfull_health();
     let mut flight = State::start(standalone_flight_seed(health), NamedStart::LandingSite);
     flight.scene.stage = scenes::zebes::ZebesStage::Leaving;
     let content = bare_content();
