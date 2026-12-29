@@ -1831,11 +1831,13 @@ fn check_entry_vector(gaps: &mut Mismatches, vector: &EntryVector, explosion: &E
     }
 }
 
+fn staged_station(initial: &ObservedBefore) -> Station {
+    observed_station(initial, initial.stage.as_deref().expect("a before stage"))
+}
+
 fn check_one_run(gaps: &mut Mismatches, vector: &EntryVector, explosion: &Explosion<'_>) {
     let before = vector.before.as_ref();
-    let station = before.map(|initial| {
-        observed_station(initial, initial.stage.as_deref().expect("a before stage"))
-    });
+    let station = before.map(staged_station);
     let run = run_entry(vector, explosion, station);
     let after = &vector.after;
     if let Some(current) = &run.station {
