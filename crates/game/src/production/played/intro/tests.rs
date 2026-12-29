@@ -204,10 +204,7 @@ fn room_play_sees_the_start_and_the_last_visible_frame() {
     };
     let room = begin_frame(&mut state.intro, AdvancePress::Any, &NONE_WAITS, script);
     assert_eq!(room.state().stage, IntroStage::IntoFight);
-    assert_eq!(
-        Vec::from_iter(room.requests()),
-        [FlashbackRequest::StartZebesFight]
-    );
+    assert_eq!(room.requests(), [FlashbackRequest::StartZebesFight]);
     let _ = room.finish(EncounterReplies::QUIET);
 
     let entered = state.intro;
@@ -220,7 +217,7 @@ fn room_play_sees_the_start_and_the_last_visible_frame() {
     assert_eq!(frame_room.state().dissolve, 0);
     assert_eq!(frame_room.state().fight, FightVisibility::InFront);
     assert_eq!(
-        Vec::from_iter(frame_room.requests()),
+        frame_room.requests(),
         [FlashbackRequest::HideFightSamusAndShots]
     );
     let report = frame_room.finish(EncounterReplies::QUIET);

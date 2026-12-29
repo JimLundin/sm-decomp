@@ -119,7 +119,7 @@ fn at(stage: IntroStage, dissolve: u16) -> IntroState {
 }
 
 fn requests(frame: &FrameAwaitingReply<'_>) -> Vec<FlashbackRequest> {
-    frame.requests().collect()
+    frame.requests()
 }
 
 fn text_updates(report: &IntroReport) -> Vec<TextTiles> {
@@ -278,7 +278,7 @@ fn the_discovery_finish_is_handed_before_room_play_ends() {
     let scene = scene();
     let mut state = at(IntroStage::OutOfDiscovery, 1);
     let frame = begin_frame(&mut state, AdvancePress::None, &NONE_WAITS, script(&scene));
-    let requests: Vec<DiscoveryRequest> = frame.discovery_requests().collect();
+    let requests: Vec<DiscoveryRequest> = frame.discovery_requests();
     assert_eq!(requests, [DiscoveryRequest::FinishDiscovery]);
     assert_eq!(frame.state().dissolve, 0);
     let _report = frame.finish(EncounterReplies::QUIET);
