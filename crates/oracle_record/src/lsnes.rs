@@ -199,11 +199,7 @@ fn read_header(bytes: &[u8]) -> Result<Header, CodecError> {
         pad: Pad(fields.u16(WireField::Pad)?),
         cpu: fields.cpu()?,
     };
-    if fields.rest.is_empty() {
-        Ok(header)
-    } else {
-        Err(CodecError::Trailing(fields.rest.len()))
-    }
+    fields.finished(header)
 }
 
 fn header_error(error: CodecError) -> RawError {
