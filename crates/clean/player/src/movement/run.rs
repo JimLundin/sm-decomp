@@ -1,4 +1,4 @@
-use crate::movement::rows::{Drift, FORWARD, Moves, SIDES, seen};
+use crate::movement::rows::{BuildSpeed, Drift, FORWARD, Moves, SIDES, seen};
 use crate::movement::rules::{Gait, Limits, MovementRules};
 use crate::movement::tick::{MovementFrame, MovementTurn};
 use crate::movement::vertical::{Contact, Vertical};
@@ -152,12 +152,8 @@ impl Run {
         rules: &MovementRules,
     ) -> RunButtonDash {
         match moves {
-            Moves::Build(run) if can_build_dash(run.gait, frame.pad) => {
-                self.dashing = Dashing::On;
-                self.grow_dash(rules.dash_cap.of(frame.items.switched_on()), rules);
-                RunButtonDash::Gained
-            }
-            Moves::Build(..) | Moves::Leap => {
+            Moves::Build(run) => self.build_dash(run, frame, rules),
+            Moves::Leap => {
                 self.lose_dash();
                 RunButtonDash::Unchanged
             }
@@ -170,6 +166,22 @@ impl Run {
         }
     }
 
+    fn build_dash(
+        &mut self,
+        run: BuildSpeed,
+        frame: &MovementFrame,
+        rules: &MovementRules,
+    ) -> RunButtonDash {
+        if can_build_dash(run.gait, frame.pad) {
+            self.dashing = Dashing::On;
+            self.grow_dash(rules.dash_cap.of(frame.items.switched_on()), rules);
+            RunButtonDash::Gained
+        } else {
+            self.lose_dash();
+            RunButtonDash::Unchanged
+        }
+    }
+
     pub(crate) fn stride(
         &mut self,
         moves: Moves,
@@ -178,9 +190,11 @@ impl Run {
     ) -> Stride {
         match moves {
             Moves::Build(run) => self.drift(run, facing, t),
-            Moves::Rest if self.carry == Carry::CarriesOn => self.brake(Drift::Ground, facing, t),
-            Moves::Rest if vertical.has_motion() => Stride::DashAlone,
-            Moves::Rest | Moves::HaltsAfterDash => Stride::DashThenHalt,
+            Moves::Rest => match self.carry {
+                Carry::CarriesOn => self.brake(Drift::Ground, facing, t),
+                Carry::FollowsPad => rest_stride(vertical),
+            },
+            Moves::HaltsAfterDash => Stride::DashThenHalt,
             Moves::TakeOff => {
                 self.lose_dash();
                 self.carry = Carry::FollowsPad;
@@ -298,11 +312,16 @@ impl Run {
     fn brake(&mut self, drift: Drift, facing: Facing, t: &MovementTurn<impl World>) -> Stride {
         if self.speed >= t.rules.brake {
             self.speed -= t.rules.brake;
-            return Stride::SpeedWithDash;
+            Stride::SpeedWithDash
+        } else {
+            self.speed = ZERO;
+            self.drift_after_stop(drift, facing, t.frame.pad)
         }
-        self.speed = ZERO;
-        if drift == Drift::Spin {
-            self.spin_drift(SpeedGain::WithinLimit, facing, t.frame.pad)
+    }
+
+    const fn drift_after_stop(&mut self, drift: Drift, facing: Facing, pad: Buttons) -> Stride {
+        if matches!(drift, Drift::Spin) {
+            self.spin_drift(SpeedGain::WithinLimit, facing, pad)
         } else {
             self.carry = Carry::FollowsPad;
             Stride::SpeedWithDash
@@ -322,5 +341,13 @@ impl Run {
         if self.dashing == Dashing::Off {
             self.dash = ZERO;
         }
+    }
+}
+
+fn rest_stride(vertical: Vertical) -> Stride {
+    if vertical.has_motion() {
+        Stride::DashAlone
+    } else {
+        Stride::DashThenHalt
     }
 }
