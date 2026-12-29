@@ -11,10 +11,7 @@ impl super::State {
         self.health.play_frame(impact(hit), &rules.health)
     }
 
-    pub(super) const fn energy_the_hit_leaves(
-        &self,
-        hit: Option<PopulationHit>,
-    ) -> types::WholeEnergy {
+    pub(super) const fn energy_after_hit(&self, hit: Option<PopulationHit>) -> types::WholeEnergy {
         self.health.energy_after_hit(impact(hit))
     }
 }
