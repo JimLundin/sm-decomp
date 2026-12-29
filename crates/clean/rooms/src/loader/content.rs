@@ -118,7 +118,6 @@ pub struct Tileset {
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct HerColours {
     pub beams: BeamPalettes,
-    #[serde(with = "types::suit::rows")]
     pub suits: EnumMap<Suit, SeenColours>,
     pub flashing: SeenColours,
     pub common: SeenColours,
