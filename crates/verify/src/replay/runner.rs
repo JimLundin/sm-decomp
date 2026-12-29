@@ -556,8 +556,8 @@ fn origin_checkpoint(
         (Checkpoints::Required, &Start::CacheCut { frame }) => {
             if matches!(actual, ActualReader::StandingBody)
                 || matches!(inputs, InputReader::MovementTouchdown(_))
-                || case.inputs == InputProvider::ObservedFixedProgressEvents
-                || (case.inputs == InputProvider::PrecedingCutMovementInputs
+                || case.inputs == InputProvider::ObservedProgressEvents
+                || (case.inputs == InputProvider::PrecedingCutMovement
                     && case
                         .checked_expectations(&super::movement::NAMES)?
                         .declares(super::movement::LANDING_FLOOR)

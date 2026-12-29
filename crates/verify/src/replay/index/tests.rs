@@ -122,7 +122,7 @@ fn native_packets_remain_attached_to_cases_extracted_from_the_index() {
     packets.push(packets.first().unwrap().clone());
     assert_eq!(
         Index::try_from(document).map(|_| ()),
-        Err(super::INVALID_NATIVE_PACKET)
+        Err(super::DocumentFault::NativePacket)
     );
 }
 
@@ -143,8 +143,8 @@ fn current_indexes_require_each_consumed_native_declaration() {
             .retain(|packet| !is_packet_kind(kind, packet));
         assert_eq!(
             Index::try_from(doc)
-                .and_then(|index| index.validate().map_err(|_| "invalid index"))
-                .ok(),
+                .ok()
+                .and_then(|index| index.validate().ok()),
             None,
             "Index::try_from(doc) .and_then(|index| index.validate().map_err(|_| \"invalid index\")) must be refused"
         );
@@ -223,7 +223,7 @@ fn shared_fixture_pairs_travel_with_selected_cases() {
             fixture: index
                 .cases
                 .iter()
-                .find(|case| case.inputs == super::InputProvider::ScopedShotDrawingInputs)
+                .find(|case| case.inputs == super::InputProvider::ScopedShotDrawing)
                 .unwrap()
                 .fixture
                 .clone(),
@@ -250,7 +250,7 @@ fn shared_fixtures_have_one_valid_declaration_per_provider() {
     doc.fixture.push(doc.fixture.first().unwrap().clone());
     assert_eq!(
         Index::try_from(doc).map(|_| ()),
-        Err("invalid or duplicate provider fixture")
+        Err(super::DocumentFault::ProviderFixture)
     );
     let document: super::IndexDocument = toml::from_str(INDEX).unwrap();
     let (first, rest) = document.fixture.split_first().unwrap();
@@ -269,7 +269,7 @@ fn shared_fixtures_have_one_valid_declaration_per_provider() {
     };
     assert_eq!(
         Index::try_from(index_document).map(|_| ()),
-        Err("invalid or duplicate provider fixture")
+        Err(super::DocumentFault::ProviderFixture)
     );
 }
 

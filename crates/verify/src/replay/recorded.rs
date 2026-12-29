@@ -258,7 +258,7 @@ fn weapons_recipe(
         ))),
         ..production::Content::default()
     };
-    let WeaponSource { source, actual } = if case.inputs == InputProvider::ScopedShotDrawingInputs {
+    let WeaponSource { source, actual } = if case.inputs == InputProvider::ScopedShotDrawing {
         shot_drawing_source(case, sources, content)?
     } else {
         door_visit_source(case, sources, cache, content)?
