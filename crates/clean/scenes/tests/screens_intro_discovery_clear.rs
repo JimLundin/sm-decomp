@@ -2,6 +2,7 @@
 
 mod screens_intro_fixture;
 
+use core::convert::Infallible;
 use scenes::intro::state::{FightVisibility, IntroStage};
 use scenes::intro::{
     DiscoveryPictureClear, EncounterReplies, Installation, IntroCutEvent, IntroInstallation,
@@ -19,7 +20,7 @@ struct CountedDiscovery {
 
 impl IntroRoomPlay for CountedDiscovery {
     type Picture = ();
-    type Refusal = ();
+    type Refusal = Infallible;
 
     fn install(&mut self, _request: IntroInstallation) -> Installation {
         Installation::Accepted
@@ -29,7 +30,7 @@ impl IntroRoomPlay for CountedDiscovery {
         &mut self,
         turn: IntroRoomTurn,
         _context: IntroRoomContext<'_>,
-    ) -> Result<IntroRoomTurned<()>, ()> {
+    ) -> Result<IntroRoomTurned<()>, Self::Refusal> {
         self.turns.push(turn);
         Ok(IntroRoomTurned {
             replies: EncounterReplies::QUIET,
