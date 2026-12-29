@@ -47,7 +47,7 @@ fn a_door_that_opens_this_frame_still_blocks_her_moves() {
         blocked
             .station
             .doors()
-            .first()
+            .next()
             .unwrap()
             .blocking(&rules().ceres, &content().door_program),
         None,

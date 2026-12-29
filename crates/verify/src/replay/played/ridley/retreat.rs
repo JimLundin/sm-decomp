@@ -72,9 +72,8 @@ fn native_fields(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
     let native_walls = walls
         .into_iter()
         .flatten()
-        .map(|ceres::PlacedWall { side, at }| WallSighting { side, at })
-        .collect::<Vec<WallSighting>>();
-    fields.extend(wall_fields(&native_walls)?);
+        .map(|ceres::PlacedWall { side, at }| WallSighting { side, at });
+    fields.extend(wall_fields(native_walls)?);
     fields.push(Observation::encoded(
         "ridley.retreat.bound",
         &RetreatBound::read(word(wram, 0x783e)?),
@@ -104,15 +103,13 @@ fn played_fields(
     };
     let mut fields = state(&ObservedStage::Known(own.station.stage), &tail)?;
     fields.extend(wall_fields(
-        &own.station
+        own.station
             .doors()
-            .into_iter()
             .filter(|door| is_waiting_wall(door))
             .map(|door| WallSighting {
                 side: door.facing(),
                 at: door.position,
-            })
-            .collect::<Vec<WallSighting>>(),
+            }),
     )?);
     let bound = match run.and_then(|current| current.bound) {
         None => RetreatBound::Unreached,
@@ -270,11 +267,8 @@ impl WallPositions {
     }
 }
 
-fn wall_fields(walls: &[WallSighting]) -> Result<[Observation; 2], Outcome> {
-    let WallPositions { left, right } = walls
-        .iter()
-        .copied()
-        .fold(WallPositions::default(), WallPositions::place);
+fn wall_fields(walls: impl Iterator<Item = WallSighting>) -> Result<[Observation; 2], Outcome> {
+    let WallPositions { left, right } = walls.fold(WallPositions::default(), WallPositions::place);
     Ok([
         Observation::encoded("ridley.backdrop.left-wall", &left)?,
         Observation::encoded("ridley.backdrop.right-wall", &right)?,

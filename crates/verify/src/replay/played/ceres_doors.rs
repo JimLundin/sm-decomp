@@ -137,14 +137,11 @@ pub(crate) fn actual(
     station: &played::station::State,
     program: &DoorProgram,
 ) -> Result<Vec<Observation>, Outcome> {
-    Result::and_then(
-        station
-            .doors()
-            .into_iter()
-            .map(|door| ceres::initial(door, program))
-            .collect(),
-        observations,
-    )
+    station
+        .doors()
+        .map(|door| ceres::initial(door, program))
+        .collect::<Result<_, _>>()
+        .and_then(observations)
 }
 
 fn observations(doors: Vec<Vec<Observation>>) -> Result<Vec<Observation>, Outcome> {
