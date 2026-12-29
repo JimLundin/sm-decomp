@@ -64,7 +64,7 @@ fn named_look_changes_the_pending_and_published_played_body() -> Result<(), Outc
     Ok(())
 }
 
-fn station_run(station: RoomAdmission, seeded: Run<'_>) -> Run<'_> {
+fn station_run(station: RoomAdmission, seeded: Run) -> Run {
     let production = station
         .admit(RoomAdmission::into_room(seeded.production).unwrap())
         .unwrap();
@@ -108,7 +108,7 @@ fn installations(assets: &data::assets::Content) -> Installations {
 
 pub(crate) fn check_receivers(
     fixture: &RoomFixture,
-    rows: &played::rows::Rows<'_>,
+    rows: &played::rows::Rows,
 ) -> Result<Production, Outcome> {
     let Installations {
         plain,
@@ -126,7 +126,7 @@ pub(crate) fn check_receivers(
     Ok(active)
 }
 
-fn check_restore_order(fixture: &RoomFixture, plain: &Production, rows: &played::rows::Rows<'_>) {
+fn check_restore_order(fixture: &RoomFixture, plain: &Production, rows: &played::rows::Rows) {
     use game::production::AdmissionFault;
 
     let at = |cut| &rows.handoff(cut).saved;
@@ -310,7 +310,7 @@ struct StationLooks {
 }
 
 impl StationLooks {
-    fn advance(&mut self, run: &mut Run<'_>, turn: &Turn<'_>) -> Result<(), Outcome> {
+    fn advance(&mut self, run: &mut Run, turn: &Turn<'_>) -> Result<(), Outcome> {
         use game::production::SceneFrame;
         run.production = self.plain.clone();
         let passing = run.room_work(turn)?;
@@ -396,12 +396,12 @@ fn mounted_look(
     switched.restore_from(saved).unwrap()
 }
 
-fn compare_look<'a>(
-    base: &mut Run<'a>,
+fn compare_look(
+    base: &mut Run,
     admission: &RoomAdmission,
     pack: &Pack,
     turn: Turn<'_>,
-) -> Result<PendingLook<Run<'a>>, Outcome> {
+) -> Result<PendingLook<Run>, Outcome> {
     let origin = base.clone();
     let saved = origin.production.save().unwrap();
     let mut mounted = Run {
@@ -542,9 +542,9 @@ struct LookSpans {
 }
 
 fn check_oam(
-    base: &Run<'_>,
-    mounted: &Run<'_>,
-    pending: &Run<'_>,
+    base: &Run,
+    mounted: &Run,
+    pending: &Run,
     LookSpans {
         base_span,
         published_span: mounted_span,
@@ -573,7 +573,7 @@ fn check_oam(
     Ok(())
 }
 
-fn standing_batch(base: &Run<'_>, live: &played::Room<'_>, start: usize) -> NmiBatch {
+fn standing_batch(base: &Run, live: &played::Room<'_>, start: usize) -> NmiBatch {
     let current_drawing = live
         .state
         .samus
@@ -595,7 +595,7 @@ fn standing_batch(base: &Run<'_>, live: &played::Room<'_>, start: usize) -> NmiB
     expected
 }
 
-fn standing_upload(base: &Run<'_>) -> SamusTileUploads {
+fn standing_upload(base: &Run) -> SamusTileUploads {
     let tiles = base
         .played
         .content()
@@ -610,7 +610,7 @@ fn standing_upload(base: &Run<'_>) -> SamusTileUploads {
     }
 }
 
-fn uploaded_video(live_before: &Video, upload: SamusTileUploads, base: &Run<'_>) -> Video {
+fn uploaded_video(live_before: &Video, upload: SamusTileUploads, base: &Run) -> Video {
     let before = live_before.clone();
     let batch = before.batch;
     let mut expected = Video {
@@ -628,7 +628,7 @@ fn uploaded_video(live_before: &Video, upload: SamusTileUploads, base: &Run<'_>)
 
 fn check_pending_upload(
     pending: &Video,
-    plain_pending: &Run<'_>,
+    plain_pending: &Run,
     expected_upload: SamusTileUploads,
 ) -> Result<(), Outcome> {
     assert_eq!(
@@ -643,13 +643,13 @@ fn check_pending_upload(
 }
 
 fn check_vram(
-    origin: &Run<'_>,
-    base: &Run<'_>,
-    mounted: &Run<'_>,
+    origin: &Run,
+    base: &Run,
+    mounted: &Run,
     PendingLook {
         plain_pending,
         mounted_pending,
-    }: &PendingLook<&Run<'_>>,
+    }: &PendingLook<&Run>,
 ) -> Result<(), Outcome> {
     let expected_upload = standing_upload(base);
     let pending = video(mounted_pending)?;
@@ -678,7 +678,7 @@ fn check_vram(
     Ok(())
 }
 
-fn continue_pending(look: &mut PendingLook<Run<'_>>, turn: Turn<'_>) -> Result<(), Outcome> {
+fn continue_pending(look: &mut PendingLook<Run>, turn: Turn<'_>) -> Result<(), Outcome> {
     let PendingLook {
         plain_pending: plain,
         mounted_pending: mounted,
@@ -708,7 +708,7 @@ fn look(figure: &str) -> BodyLook {
     }
 }
 
-fn video<'a>(run: &'a Run<'_>) -> Result<&'a Video, Outcome> {
+fn video(run: &Run) -> Result<&Video, Outcome> {
     Ok(&run.view()?.video.video)
 }
 
@@ -744,8 +744,8 @@ fn copy_samus_tiles(vram: &mut [u16], seed: &[u16]) {
         .copy_from_slice(samus_tiles(seed));
 }
 
-fn same_gameplay(base: &Run<'_>, other: &Run<'_>, cut: u64) {
-    let without_video = |run: &Run<'_>| game::State {
+fn same_gameplay(base: &Run, other: &Run, cut: u64) {
+    let without_video = |run: &Run| game::State {
         video: None,
         ..run.production.world().clone()
     };

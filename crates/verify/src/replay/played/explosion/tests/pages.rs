@@ -375,7 +375,7 @@ fn project_page(
     }
 }
 
-fn standalone_pages(rom: &std::path::Path, rows: &mut super::super::Rows<'_>) -> Production {
+fn standalone_pages(rom: &std::path::Path, rows: &mut super::super::Rows) -> Production {
     let mut previous = rows.record(ZEBES_SEED).unwrap();
     let mut standalone = zebes::admit_seed(rom, &previous).unwrap();
     for cut in ZEBES_SEED + 1..=ZEBES_SETUP {

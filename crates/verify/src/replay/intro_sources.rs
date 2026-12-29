@@ -23,7 +23,7 @@ impl Segment {
         self.last.checked_sub(self.first)?.checked_add(1)
     }
 
-    pub(crate) fn qualify(&self, rows: &mut Rows<'_>, first: u64) -> Result<u64, Outcome> {
+    pub(crate) fn qualify(&self, rows: &mut Rows, first: u64) -> Result<u64, Outcome> {
         let last = self
             .last
             .checked_sub(self.first)
@@ -34,7 +34,7 @@ impl Segment {
         Ok(last)
     }
 
-    fn qualify_cut(&self, rows: &mut Rows<'_>, cut: u64, local: u64) -> Result<(), Outcome> {
+    fn qualify_cut(&self, rows: &mut Rows, cut: u64, local: u64) -> Result<(), Outcome> {
         let RowLocation {
             row,
             local_cut: frame,
@@ -128,23 +128,14 @@ impl Join {
     }
 }
 
-pub(crate) fn origin<'a>(
-    case: &Case,
-    sources: &'a Sources,
-    lock: &'a Lock,
-) -> Result<RecordedRun<'a>, Outcome> {
+pub(crate) fn origin(case: &Case, sources: &Sources, lock: &Lock) -> Result<RecordedRun, Outcome> {
     let Start::CacheCut { frame } = case.start else {
         return Err(data_failure(None, "intro cache origin"));
     };
     source(&case.row, frame, sources, lock)
 }
 
-fn source<'a>(
-    id: &str,
-    frame: u64,
-    sources: &'a Sources,
-    lock: &'a Lock,
-) -> Result<RecordedRun<'a>, Outcome> {
+fn source(id: &str, frame: u64, sources: &Sources, lock: &Lock) -> Result<RecordedRun, Outcome> {
     let mut rows = super::played::open_rows(sources, lock, id)?;
     let RowLocation {
         row,
@@ -166,12 +157,12 @@ pub(crate) struct RecordCut {
 }
 
 impl RecordCut {
-    pub(crate) fn before<'a>(
+    pub(crate) fn before(
         &self,
         first: &SegmentStart,
-        sources: &'a Sources,
-        lock: &'a Lock,
-    ) -> Result<RecordedRun<'a>, Outcome> {
+        sources: &Sources,
+        lock: &Lock,
+    ) -> Result<RecordedRun, Outcome> {
         let mut records = source(&self.row, self.cut, sources, lock)?;
         let successor = self
             .cut
@@ -194,13 +185,13 @@ pub(crate) struct SegmentStart {
     pub cut: u64,
 }
 
-pub(crate) struct RecordedRun<'a> {
-    pub rows: Rows<'a>,
+pub(crate) struct RecordedRun {
+    pub rows: Rows,
     pub seed: FrameRecord,
 }
 
 pub(crate) fn visit(
-    records: RecordedRun<'_>,
+    records: RecordedRun,
     segments: &[Segment],
     mut cuts: RangeInclusive<u64>,
     mut compare: impl FnMut(u64, &FrameRecord, &FrameRecord) -> Result<(), Outcome>,

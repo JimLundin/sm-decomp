@@ -182,7 +182,7 @@ fn actual(state: &SenderCheckpoint, offers: &[EffectOfferResult]) -> Result<Expe
 }
 
 pub(crate) fn run(
-    room: crate::replay::played::indexed::AdmittedRoom<'_, '_>,
+    room: crate::replay::played::indexed::AdmittedRoom,
     case: &Case,
     result: &mut runner::Receipt,
 ) -> Result<(), Outcome> {
@@ -222,7 +222,7 @@ pub(crate) fn run(
 }
 
 fn compare_seed(
-    room: &crate::replay::played::indexed::AdmittedRoom<'_, '_>,
+    room: &crate::replay::played::indexed::AdmittedRoom,
     seed: u64,
 ) -> Result<(), Outcome> {
     compared(
@@ -232,7 +232,7 @@ fn compare_seed(
     )
 }
 
-fn check_release(live: &Run<'_>, result: &runner::Receipt, last: u64) -> Result<(), Outcome> {
+fn check_release(live: &Run, result: &runner::Receipt, last: u64) -> Result<(), Outcome> {
     if result.counts.pending_restorations != 1
         || live.view()?.state.sender.senders[SoundGroup::Ambient].progress != SenderProgress::Ready
         || !live.view()?.state.sender.senders[SoundGroup::Ambient]
@@ -249,8 +249,8 @@ fn check_release(live: &Run<'_>, result: &runner::Receipt, last: u64) -> Result<
     }
 }
 
-fn compare_sender<'content>(
-    (live, restored): (&Run<'content>, &mut Run<'content>),
+fn compare_sender(
+    (live, restored): (&Run, &mut Run),
     turn: Turn<'_>,
     (direct, null): (&TurnOutput, &ExpectedCut),
     result: &mut runner::Receipt,
@@ -273,7 +273,7 @@ fn compare_sender<'content>(
     Ok(visit)
 }
 
-impl Run<'_> {
+impl Run {
     fn checkpoint_after(&self, frame: u64, cut: u64) -> Result<Option<Self>, Outcome> {
         if cut > frame {
             self.restore_room(cut.saturating_sub(1)).map(Some)

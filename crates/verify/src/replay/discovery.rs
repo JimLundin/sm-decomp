@@ -102,7 +102,7 @@ struct NativeCuts {
 }
 
 fn native_cuts(
-    records: intro_sources::RecordedRun<'_>,
+    records: intro_sources::RecordedRun,
     segments: &[intro_sources::Segment],
     cuts: std::ops::RangeInclusive<u64>,
 ) -> Result<NativeCuts, Outcome> {

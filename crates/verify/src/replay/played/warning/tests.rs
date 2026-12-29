@@ -154,7 +154,7 @@ fn check_clock_mutations(
 }
 
 fn resumed_turn(
-    resumed: &mut crate::replay::played::Run<'_>,
+    resumed: &mut crate::replay::played::Run,
     turn: crate::replay::played::rows::Turn<'_>,
     pending: &[[u8; 5]],
 ) -> Result<(), Outcome> {
@@ -167,7 +167,7 @@ fn resumed_turn(
 }
 
 fn check_stale_publication(
-    resumed: &crate::replay::played::Run<'_>,
+    resumed: &crate::replay::played::Run,
     turn: crate::replay::played::rows::Turn<'_>,
     pending: &[[u8; 5]],
 ) -> Result<(), Outcome> {

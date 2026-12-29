@@ -452,7 +452,7 @@ pub(super) struct Origin {
 }
 
 pub(super) fn play(
-    rows: &mut Rows<'_>,
+    rows: &mut Rows,
     rom: &Path,
     part: Part,
     Origin { span, seed }: Origin,
@@ -544,7 +544,7 @@ struct Playback {
     controller: Controller,
 }
 
-fn admit_intro(rows: &mut Rows<'_>, part: Part, current: &FrameRecord) {
+fn admit_intro(rows: &mut Rows, part: Part, current: &FrameRecord) {
     let masked = match part {
         Part::Opening => OPENING_MASKED,
         Part::LastPages => MASKED,
@@ -562,7 +562,7 @@ fn admit_intro(rows: &mut Rows<'_>, part: Part, current: &FrameRecord) {
 
 fn through(
     run: Run,
-    rows: &mut Rows<'_>,
+    rows: &mut Rows,
     rom: &Path,
     Playback {
         seed,
@@ -622,7 +622,7 @@ struct IntroCuts {
 impl IntroCuts {
     fn walk(
         mut self,
-        rows: &mut Rows<'_>,
+        rows: &mut Rows,
         cuts: RangeInclusive<u64>,
         seeded: Progress,
     ) -> Result<ReplayStop, Outcome> {
@@ -640,7 +640,7 @@ impl IntroCuts {
 
     fn cut(
         &mut self,
-        rows: &mut Rows<'_>,
+        rows: &mut Rows,
         before: Progress,
         cut: u64,
     ) -> ControlFlow<Result<ReplayStop, Outcome>, Progress> {
@@ -679,7 +679,7 @@ impl IntroCuts {
 
     fn played(
         &mut self,
-        rows: &mut Rows<'_>,
+        rows: &mut Rows,
         progress: &Progress,
         cut: u64,
     ) -> ControlFlow<Result<ReplayStop, Outcome>, FrameRecord> {

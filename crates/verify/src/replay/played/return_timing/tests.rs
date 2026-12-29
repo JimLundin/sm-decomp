@@ -322,7 +322,7 @@ fn check_vent(
 impl VentPopulationCase {
     fn check_turn(
         &self,
-        live: &mut crate::replay::played::Run<'_>,
+        live: &mut crate::replay::played::Run,
         turn: &crate::replay::played::rows::Turn<'_>,
     ) -> Result<(), crate::replay::result::Outcome> {
         let &Self {
@@ -373,9 +373,9 @@ fn an_unlisted_passage_has_no_default_timing() {
     use crate::replay::result::Outcome;
     let fixture = RoomFixture::load().unwrap();
     let (mut live, mut rows, seed) = fixture.start(CONTENTS_ROW, 0).unwrap();
-    let mut witnesses = live.witnesses.clone();
+    let mut witnesses = live.witnesses.as_ref().clone();
     let _ = witnesses.passages.remove(CONTENTS_ROW);
-    live.witnesses = &witnesses;
+    live.witnesses = std::rc::Rc::new(witnesses);
     let controller = seed_controller(&seed).unwrap();
     let result = rows.replay(
         Playback::new(seed, controller, 1..=95),

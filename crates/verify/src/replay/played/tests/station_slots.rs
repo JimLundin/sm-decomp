@@ -14,11 +14,7 @@ fn walls_and_warning_keep_their_slots_across_live_station_turns() {
     }
 }
 
-fn live_station_turn(
-    run: &Run<'_>,
-    outputs: &Outputs,
-    turn: rows::Turn<'_>,
-) -> Result<(), Outcome> {
+fn live_station_turn(run: &Run, outputs: &Outputs, turn: rows::Turn<'_>) -> Result<(), Outcome> {
     match turn.cut {
         1157 | 1158 => wall_slots(run, turn),
         1270 | 1271 => warning_changes_head(run, outputs, turn),
@@ -42,7 +38,7 @@ fn room_transfer_does_not_offer_the_cleared_ceres_population() {
     carry("chain-any-0006-E0B5", 1..=1690, transfer_turn);
 }
 
-fn transfer_turn(_: &Run<'_>, outputs: &Outputs, turn: rows::Turn<'_>) -> Result<(), Outcome> {
+fn transfer_turn(_: &Run, outputs: &Outputs, turn: rows::Turn<'_>) -> Result<(), Outcome> {
     match turn.cut {
         1690 => cleared_population(outputs, &turn),
         _ => Ok(()),
@@ -72,7 +68,7 @@ fn mounted_vent_offers_distinguish_skipped_from_held() {
     carry("chain-any-0010-DF8D", 1..=241, vent_turn);
 }
 
-fn vent_turn(run: &Run<'_>, outputs: &Outputs, turn: rows::Turn<'_>) -> Result<(), Outcome> {
+fn vent_turn(run: &Run, outputs: &Outputs, turn: rows::Turn<'_>) -> Result<(), Outcome> {
     match turn.cut {
         239 | 241 => {
             assert_ne!(run.view()?.state.station.escape_shaft, None);
@@ -100,7 +96,7 @@ fn held_vents(outputs: &Outputs, cut: u64) -> Result<(), Outcome> {
 fn carry(
     row: &str,
     cuts: std::ops::RangeInclusive<u64>,
-    mut observe: impl FnMut(&Run<'_>, &Outputs, rows::Turn<'_>) -> Result<(), Outcome>,
+    mut observe: impl FnMut(&Run, &Outputs, rows::Turn<'_>) -> Result<(), Outcome>,
 ) {
     at_station(row, cuts, |mut run, mut records, playback| {
         records
@@ -111,7 +107,7 @@ fn carry(
     });
 }
 
-fn roster_turn(run: &mut Run<'_>, turn: rows::Turn<'_>) -> Result<Outputs, Outcome> {
+fn roster_turn(run: &mut Run, turn: rows::Turn<'_>) -> Result<Outputs, Outcome> {
     let restored = match turn.cut {
         184 | 239..=241 | 247 | 1157 | 1158 | 1270 | 1271 => {
             Some(run.restore_room(turn.cut.saturating_sub(1))?)
@@ -131,7 +127,7 @@ fn the_added_shutter_opens_once_during_ordinary_replay() {
     at_station("chain-any-0005-E06B", 1..=340, shutter_replay);
 }
 
-fn shutter_replay(seeded: Run<'_>, mut records: rows::Rows<'_>, playback: rows::Playback) {
+fn shutter_replay(seeded: Run, mut records: rows::Rows, playback: rows::Playback) {
     use data::assets::world::rooms::CERES_RIDLEY_ROOM;
     use game::production::RoomAdmission;
     const FIXTURE_SHUTTER_TEXT: &str =
@@ -158,7 +154,7 @@ fn shutter_replay(seeded: Run<'_>, mut records: rows::Rows<'_>, playback: rows::
         .expect("a single door offer on the first ordinary turn");
 }
 
-fn shutter_turn(run: &mut Run<'_>, turn: rows::Turn<'_>) -> Result<(), Outcome> {
+fn shutter_turn(run: &mut Run, turn: rows::Turn<'_>) -> Result<(), Outcome> {
     let resumed = match turn.cut {
         147 | 185 | 321 | 322 => Some(run.restore_room(turn.cut.saturating_sub(1))?),
         _ => None,
@@ -172,7 +168,7 @@ fn shutter_turn(run: &mut Run<'_>, turn: rows::Turn<'_>) -> Result<(), Outcome> 
     check_shutter(run, &direct.outputs, turn.cut)
 }
 
-fn check_shutter(run: &Run<'_>, output: &Outputs, cut: u64) -> Result<(), Outcome> {
+fn check_shutter(run: &Run, output: &Outputs, cut: u64) -> Result<(), Outcome> {
     let click = sound::EffectOffer::new(sound::CueId::Door, sound::EffectOccasion::ShutterOpening);
     let expected = if cut == 321 { Some(click) } else { None };
     let offered: Vec<sound::EffectOffer> = output
@@ -191,7 +187,7 @@ fn check_shutter(run: &Run<'_>, output: &Outputs, cut: u64) -> Result<(), Outcom
     }
 }
 
-fn check_blocking(run: &Run<'_>, cut: u64) -> Result<(), Outcome> {
+fn check_blocking(run: &Run, cut: u64) -> Result<(), Outcome> {
     let added = &run.view().unwrap().state.station.supplementary;
     if added.occupants().count() != usize::from(cut >= 146)
         || added.blocking().len() != usize::from((146..=320).contains(&cut))
@@ -216,7 +212,7 @@ impl ObservedOccupant {
     }
 }
 
-fn room_population(run: &Run<'_>, turn: rows::Turn<'_>, change: u64) -> Result<(), Outcome> {
+fn room_population(run: &Run, turn: rows::Turn<'_>, change: u64) -> Result<(), Outcome> {
     if turn.cut == change {
         check_room_population(run, &turn)
     } else {
@@ -224,7 +220,7 @@ fn room_population(run: &Run<'_>, turn: rows::Turn<'_>, change: u64) -> Result<(
     }
 }
 
-fn expected_occupants(run: &Run<'_>, wram: &[u8]) -> Result<Vec<ObservedOccupant>, Outcome> {
+fn expected_occupants(run: &Run, wram: &[u8]) -> Result<Vec<ObservedOccupant>, Outcome> {
     let mut expected = ceres::doors(wram)?
         .into_iter()
         .map(|slot| door_occupant(run, wram, slot))
@@ -245,11 +241,7 @@ fn expected_occupants(run: &Run<'_>, wram: &[u8]) -> Result<Vec<ObservedOccupant
     Ok(expected)
 }
 
-fn door_occupant(
-    run: &Run<'_>,
-    wram: &[u8],
-    slot: ceres::Slot,
-) -> Result<ObservedOccupant, Outcome> {
+fn door_occupant(run: &Run, wram: &[u8], slot: ceres::Slot) -> Result<ObservedOccupant, Outcome> {
     Ok(ObservedOccupant {
         slot: slot.index(),
         actor: RoomActor::Door(ceres::seed(wram, slot, &run.played.content().door_program)?),
@@ -262,7 +254,7 @@ struct SlotActor {
     actor: StationActor,
 }
 
-fn check_room_population(run: &Run<'_>, turn: &rows::Turn<'_>) -> Result<(), Outcome> {
+fn check_room_population(run: &Run, turn: &rows::Turn<'_>) -> Result<(), Outcome> {
     let actors = &run.view()?.state.station.actors;
     let wram = &turn.current.wram;
     let expected = expected_occupants(run, wram)?;
@@ -298,7 +290,7 @@ fn check_room_population(run: &Run<'_>, turn: &rows::Turn<'_>) -> Result<(), Out
     }
 }
 
-fn wall_slots(run: &Run<'_>, turn: rows::Turn<'_>) -> Result<(), Outcome> {
+fn wall_slots(run: &Run, turn: rows::Turn<'_>) -> Result<(), Outcome> {
     let actors = &run.view()?.state.station.actors;
     for slot in [2, 3] {
         wall_slot(run, actors, &turn, slot)?;
@@ -307,7 +299,7 @@ fn wall_slots(run: &Run<'_>, turn: rows::Turn<'_>) -> Result<(), Outcome> {
 }
 
 fn wall_slot(
-    run: &Run<'_>,
+    run: &Run,
     actors: &StationActors,
     turn: &rows::Turn<'_>,
     slot: u16,
@@ -331,11 +323,7 @@ fn wall_slot(
     }
 }
 
-fn warning_changes_head(
-    run: &Run<'_>,
-    outputs: &Outputs,
-    turn: rows::Turn<'_>,
-) -> Result<(), Outcome> {
+fn warning_changes_head(run: &Run, outputs: &Outputs, turn: rows::Turn<'_>) -> Result<(), Outcome> {
     let native = ridley_warning_native::state(turn.current)?;
     let station = &run.view().unwrap().state.station;
     let first = station.actors.head();
@@ -523,7 +511,7 @@ fn warning_restores_only_a_live_english_position_in_the_admitted_program() {
     at_station("samus-ceres-push", 1271..=1413, refused_positions);
 }
 
-fn refused_positions(mut run: Run<'_>, mut records: rows::Rows<'_>, cuts: rows::Playback) {
+fn refused_positions(mut run: Run, mut records: rows::Rows, cuts: rows::Playback) {
     use actors::warning::state::WarningTypingProgress::{EarlyEnd, Running};
     use actors::warning::text::WarningTerminalRest;
     use game::production::{AdmissionFault, RoomAdmission};

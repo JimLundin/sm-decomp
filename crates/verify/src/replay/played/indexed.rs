@@ -67,22 +67,22 @@ fn tail_selection(field: &str, retreat: TailCoverage) -> Option<FieldRole> {
     }
 }
 
-pub(crate) struct AdmittedRoom<'content, 'sources> {
-    pub(crate) run: Run<'content>,
-    pub(crate) rows: super::rows::Rows<'sources>,
+pub(crate) struct AdmittedRoom {
+    pub(crate) run: Run,
+    pub(crate) rows: super::rows::Rows,
     pub(crate) seed: oracle_record::FrameRecord,
     controller: super::Controller,
     origin: u64,
 }
 
-impl<'content> AdmittedRoom<'content, '_> {
+impl AdmittedRoom {
     pub(crate) fn replay(
         mut self,
         case: &Case,
         mut step: impl FnMut(
-            &mut Run<'content>,
+            &mut Run,
             super::rows::Turn<'_>,
-            &mut super::rows::Rows<'_>,
+            &mut super::rows::Rows,
         ) -> Result<(), Outcome>,
     ) -> Result<(), Outcome> {
         self.rows.replay(
@@ -97,7 +97,7 @@ impl<'content> AdmittedRoom<'content, '_> {
     }
 }
 
-type RoomAdapter = fn(AdmittedRoom<'_, '_>, &Case, &mut runner::Receipt) -> Result<(), Outcome>;
+type RoomAdapter = fn(AdmittedRoom, &Case, &mut runner::Receipt) -> Result<(), Outcome>;
 
 struct AdapterRow {
     inputs: InputProvider,
@@ -163,7 +163,7 @@ fn run(
     let mut rows = open_rows(sources, &lock, &case.row)?;
     let seed = rows.record(start)?;
     let controller = seed_controller(&seed)?;
-    let content = ordinary::Content::load(&sources.rom)?;
+    let content = std::rc::Rc::new(ordinary::Content::load(&sources.rom)?);
     let run = Run::for_case(&seed, &content, case)?;
     adapter(
         AdmittedRoom {
@@ -226,7 +226,7 @@ impl RoomOutput {
 
     fn actual(
         &self,
-        run: &Run<'_>,
+        run: &Run,
         outputs: &game::production::played::Outputs,
     ) -> Result<Observation, Outcome> {
         match self.kind {
@@ -280,7 +280,7 @@ fn latched_scroll(
 }
 
 fn room_outputs(
-    room: AdmittedRoom<'_, '_>,
+    room: AdmittedRoom,
     case: &Case,
     result: &mut runner::Receipt,
 ) -> Result<(), Outcome> {
@@ -348,7 +348,7 @@ fn room_outputs(
     })
 }
 
-impl Run<'_> {
+impl Run {
     fn restore_passage(&self, cut: u64) -> Result<Self, Outcome> {
         match self.view()?.state.passage.held() {
             None => Err(Outcome::CheckpointFailure { cut }),
@@ -371,11 +371,7 @@ pub(crate) const TAIL_NAMES: [&str; 10] = [
     "ridley.backdrop.colours",
 ];
 
-fn tail(
-    mut room: AdmittedRoom<'_, '_>,
-    case: &Case,
-    result: &mut runner::Receipt,
-) -> Result<(), Outcome> {
+fn tail(mut room: AdmittedRoom, case: &Case, result: &mut runner::Receipt) -> Result<(), Outcome> {
     let start = room.origin;
     let retreat = tail_coverage(case)?;
     let mut held = tail_held(&room.run, retreat)?;
@@ -423,7 +419,7 @@ fn paced(fields: &[Observation], cut: u64) -> Result<(), Outcome> {
     }
 }
 
-fn tail_held(run: &Run<'_>, retreat: TailCoverage) -> Result<Vec<Observation>, Outcome> {
+fn tail_held(run: &Run, retreat: TailCoverage) -> Result<Vec<Observation>, Outcome> {
     let samus = super::samus::actual(&run.view()?.state.samus, &run.content.appearance)?;
     let health = super::health::parts(&run.view()?.state.health)?;
     let station = ridley::actual(&run.view()?.state.station, &run.played.content().ridley)?;
@@ -453,11 +449,7 @@ fn tail_held(run: &Run<'_>, retreat: TailCoverage) -> Result<Vec<Observation>, O
         .collect())
 }
 
-fn flyby(
-    mut room: AdmittedRoom<'_, '_>,
-    case: &Case,
-    result: &mut runner::Receipt,
-) -> Result<(), Outcome> {
+fn flyby(mut room: AdmittedRoom, case: &Case, result: &mut runner::Receipt) -> Result<(), Outcome> {
     let Some(crate::replay::index::PlayedWindow::Flyby {
         first,
         output_fields,
@@ -502,11 +494,7 @@ fn is_warning_observation(field: &str) -> bool {
         || field == "finished-frames"
 }
 
-fn warning(
-    room: AdmittedRoom<'_, '_>,
-    case: &Case,
-    result: &mut runner::Receipt,
-) -> Result<(), Outcome> {
+fn warning(room: AdmittedRoom, case: &Case, result: &mut runner::Receipt) -> Result<(), Outcome> {
     check_warning_origin(&room.seed)?;
     room.replay(case, |run, turn, _| {
         let cut = turn.cut;

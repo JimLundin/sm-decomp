@@ -20,10 +20,10 @@ struct FlybyCut {
     actual: Vec<Observation>,
 }
 
-impl Run<'_> {
+impl Run {
     pub(crate) fn flyby_scope(
         &mut self,
-        rows: &mut Rows<'_>,
+        rows: &mut Rows,
         SeededCuts {
             seed: previous,
             cuts,
@@ -120,7 +120,7 @@ impl Run<'_> {
 
     fn prepare_flyby_origin(
         &mut self,
-        rows: &mut Rows<'_>,
+        rows: &mut Rows,
         previous: FrameRecord,
         ready: u64,
     ) -> Result<FrameRecord, Outcome> {
@@ -133,7 +133,7 @@ impl Run<'_> {
 
     fn play_to_origin(
         &mut self,
-        rows: &mut Rows<'_>,
+        rows: &mut Rows,
         previous: FrameRecord,
         ready: u64,
     ) -> Result<FrameRecord, Outcome> {
@@ -213,7 +213,7 @@ const fn flyby_passing() -> played::passage::Passing {
 }
 
 fn origin_record(
-    rows: &mut Rows<'_>,
+    rows: &mut Rows,
     held: u64,
     start: u64,
     ready: u64,

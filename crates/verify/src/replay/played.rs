@@ -66,6 +66,7 @@ use rooms::doors::{Doors, PassagePublication};
 use rows::{ReportSeed, RowLocation};
 use std::ops::ControlFlow;
 use std::path::Path;
+use std::rc::Rc;
 
 const ROOM_SEED: &[&str] = &[
     "equipped items",
@@ -201,11 +202,11 @@ fn warning_vram(seed: &FrameRecord) -> Result<game::state::video::Vram, Outcome>
         .map_err(|_| data_failure(None, "warning admitted drawing"))
 }
 
-pub(crate) fn open_rows<'a>(
-    sources: &'a Sources,
-    lock: &'a crate::lock::Lock,
+pub(crate) fn open_rows(
+    sources: &Sources,
+    lock: &crate::lock::Lock,
     row: &str,
-) -> Result<rows::Rows<'a>, Outcome> {
+) -> Result<rows::Rows, Outcome> {
     rows::Rows::open(lock, lock_root(sources)?, &sources.cache, row)
 }
 
@@ -219,7 +220,7 @@ fn lock_root(sources: &Sources) -> Result<&Path, Outcome> {
 
 pub fn play_scheduled(
     sources: &Sources,
-    schedule: &lag_schedule::Schedule,
+    schedule: Rc<lag_schedule::Schedule>,
 ) -> Result<Report, Outcome> {
     let lock = read_lock(sources)?;
     let mut rows = open_rows(sources, &lock, lag_schedule::ROW)?;
@@ -297,7 +298,7 @@ enum Route {
 
 fn play_seeded(
     sources: &Sources,
-    rows: &mut rows::Rows<'_>,
+    rows: &mut rows::Rows,
     span: &ReplaySpan,
 ) -> Result<Report, Outcome> {
     let seed = rows.record(span.start)?;
@@ -318,33 +319,21 @@ fn play_seeded(
     }
 }
 
-fn zebes_route(
-    rows: &mut rows::Rows<'_>,
-    seed: &FrameRecord,
-    start: u64,
-) -> Result<Route, Outcome> {
+fn zebes_route(rows: &mut rows::Rows, seed: &FrameRecord, start: u64) -> Result<Route, Outcome> {
     match super::zebes::entry(seed).map_err(|outcome| at(start, outcome))? {
         super::zebes::Entry::BlankHandoff => Ok(Route::Zebes),
         super::zebes::Entry::Elsewhere => shaft_route(rows, seed, start),
     }
 }
 
-fn shaft_route(
-    rows: &mut rows::Rows<'_>,
-    seed: &FrameRecord,
-    start: u64,
-) -> Result<Route, Outcome> {
+fn shaft_route(rows: &mut rows::Rows, seed: &FrameRecord, start: u64) -> Result<Route, Outcome> {
     match explosion::shaft_starts(seed)? {
         Some(_) => Ok(Route::Explosion),
         None => opening_route(rows, seed, start),
     }
 }
 
-fn opening_route(
-    rows: &mut rows::Rows<'_>,
-    seed: &FrameRecord,
-    start: u64,
-) -> Result<Route, Outcome> {
+fn opening_route(rows: &mut rows::Rows, seed: &FrameRecord, start: u64) -> Result<Route, Outcome> {
     match start.checked_sub(1) {
         Some(before) => pending_opening_route(rows, seed, before, start),
         None => flight_route(seed, start),
@@ -352,7 +341,7 @@ fn opening_route(
 }
 
 fn pending_opening_route(
-    rows: &mut rows::Rows<'_>,
+    rows: &mut rows::Rows,
     seed: &FrameRecord,
     before: u64,
     start: u64,
@@ -382,11 +371,11 @@ fn flight_route(seed: &FrameRecord, start: u64) -> Result<Route, Outcome> {
 
 fn play_ordinary(
     sources: &Sources,
-    rows: &mut rows::Rows<'_>,
+    rows: &mut rows::Rows,
     span: &ReplaySpan,
     seed: FrameRecord,
 ) -> Result<Report, Outcome> {
-    let content = ordinary::Content::load(&sources.rom)?;
+    let content = std::rc::Rc::new(ordinary::Content::load(&sources.rom)?);
     let witnesses = rows.witnesses()?;
     match Run::from_record(&seed, &content, &witnesses) {
         Ok(mut run) => {
@@ -405,14 +394,18 @@ struct Started {
 }
 
 fn play_run(
-    rows: &mut rows::Rows<'_>,
+    rows: &mut rows::Rows,
     span: &ReplaySpan,
     seed: FrameRecord,
-    mut run: Run<'_>,
+    mut run: Run,
 ) -> Result<Report, Outcome> {
     let preparing = run.view()?.state.arrival.preparing();
     let report_seed = span.report_seed(if preparing { ARRIVAL_SEED } else { ROOM_SEED });
-    let battery_content = if preparing { None } else { Some(run.content) };
+    let battery_content = if preparing {
+        None
+    } else {
+        Some(run.content.as_ref())
+    };
     match Started::load(seed, span.following(), battery_content) {
         Ok(started) => observe_battery(rows, &mut run, report_seed, started),
         Err(outcome) => Ok(rows.report(report_seed, 0, Stop::At(at(span.start, outcome)))),
@@ -438,8 +431,8 @@ impl Started {
 }
 
 fn observe_battery(
-    rows: &mut rows::Rows<'_>,
-    run: &mut Run<'_>,
+    rows: &mut rows::Rows,
+    run: &mut Run,
     report_seed: ReportSeed<'_>,
     Started {
         playback,
@@ -504,19 +497,19 @@ impl Frame<'_> {
 }
 
 #[derive(Clone)]
-pub(crate) struct Run<'a> {
+pub(crate) struct Run {
     production: Production,
     outgoing: Option<Production>,
     played: game::production::RoomAdmission,
     room: Option<seed::Room>,
-    content: &'a ordinary::Content,
+    content: Rc<ordinary::Content>,
     warning_picture: warning::Picture,
     picture_scope: PictureScope,
     #[cfg(test)]
     paired_gameplay: Option<shaft_native::indexed::paired::Witness>,
-    health_tail: Option<std::rc::Rc<[health_tail::Expected]>>,
-    early_map: Option<std::rc::Rc<super::early_map::Expectations>>,
-    witnesses: &'a witnesses::Witnesses,
+    health_tail: Option<Rc<[health_tail::Expected]>>,
+    early_map: Option<Rc<super::early_map::Expectations>>,
+    witnesses: Rc<witnesses::Witnesses>,
     return_timing: return_timing::ReturnTiming,
     cartridge_witness: Option<power_on::CartridgeWitness>,
     language: types::options::Language,
@@ -712,16 +705,15 @@ struct ComparedTurn {
     handoff: Option<ReadyForBlank>,
 }
 
-type ComparedCheck<'a, 'content> =
-    dyn FnMut(&Run<'content>, u64, Vec<Observation>) -> Result<(), Outcome> + 'a;
+type ComparedCheck<'check> = dyn FnMut(&Run, u64, Vec<Observation>) -> Result<(), Outcome> + 'check;
 
-enum CutCheck<'a, 'content> {
+enum CutCheck<'check> {
     None,
-    Battery(&'a mut seed::Battery),
-    Compared(&'a mut ComparedCheck<'a, 'content>),
+    Battery(&'check mut seed::Battery),
+    Compared(&'check mut ComparedCheck<'check>),
 }
 
-impl<'content> CutCheck<'_, 'content> {
+impl CutCheck<'_> {
     fn recorded(&mut self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
         match self {
             Self::Battery(saved) => saved.held(record, cut),
@@ -729,12 +721,7 @@ impl<'content> CutCheck<'_, 'content> {
         }
     }
 
-    fn compared(
-        &mut self,
-        run: &Run<'content>,
-        cut: u64,
-        fields: Vec<Observation>,
-    ) -> Result<(), Outcome> {
+    fn compared(&mut self, run: &Run, cut: u64, fields: Vec<Observation>) -> Result<(), Outcome> {
         match self {
             Self::Compared(check) => check(run, cut, fields),
             Self::Battery(_) | Self::None => Ok(()),
@@ -806,7 +793,7 @@ fn played_failure(fault: &game::production::ProductionFault, cut: u64) -> Outcom
     flight::advance_failure(reason, cut)
 }
 
-fn admit_readiness(rows: &mut rows::Rows<'_>, start: played::arrival::Readiness) {
+fn admit_readiness(rows: &mut rows::Rows, start: played::arrival::Readiness) {
     use played::arrival::Readiness;
     match start {
         Readiness::FinalMusicWait => rows.admit(&[FINAL_MUSIC], &[]),
@@ -857,15 +844,15 @@ fn room(production: &Production) -> Result<Room<'_>, Outcome> {
     }
 }
 
-fn through_with<'a>(
-    run: &mut Run<'a>,
-    rows: &mut rows::Rows<'_>,
+fn through_with(
+    run: &mut Run,
+    rows: &mut rows::Rows,
     rows::Playback {
         mut previous,
         mut controller,
         cuts,
     }: rows::Playback,
-    mut check: CutCheck<'_, 'a>,
+    mut check: CutCheck<'_>,
 ) -> Result<ReplayStop, Outcome> {
     let mut held: u64 = 0;
     let &end = cuts.end();
@@ -1111,12 +1098,12 @@ const fn cuts_after(seed: FrameRecord, cut: u64, end: u64) -> rows::SeededCuts {
     }
 }
 
-impl<'a> Run<'a> {
+impl Run {
     fn expect_witnesses(&mut self, sources: &Sources, span: &ReplaySpan) -> Result<(), Outcome> {
         let row = span.row.as_str();
         let start = span.start;
         let end = span.end;
-        let witnesses = self.witnesses;
+        let witnesses = Rc::clone(&self.witnesses);
         if witnesses.health_tail.has_tail_overlap(row, start, end) {
             self.health_tail = Some(witnesses.health_tail.load(&sources.native)?);
         }
@@ -1127,14 +1114,12 @@ impl<'a> Run<'a> {
                 origin: map.window.first.saturating_sub(1),
                 cuts: map.window.first..=map.window.last,
             };
-            self.early_map = Some(std::rc::Rc::new(
-                super::early_map::Expectations::for_played(
-                    &map.expected,
-                    &window,
-                    sources,
-                    self.content,
-                )?,
-            ));
+            self.early_map = Some(Rc::new(super::early_map::Expectations::for_played(
+                &map.expected,
+                &window,
+                sources,
+                &self.content,
+            )?));
         }
         Ok(())
     }
@@ -1164,14 +1149,14 @@ impl<'a> Run<'a> {
             outgoing: None,
             played: self.played.clone(),
             room: self.room.clone(),
-            content: self.content,
+            content: Rc::clone(&self.content),
             warning_picture: self.warning_picture.clone(),
             picture_scope: self.picture_scope,
             #[cfg(test)]
             paired_gameplay: None,
             health_tail: self.health_tail.clone(),
             early_map: self.early_map.clone(),
-            witnesses: self.witnesses,
+            witnesses: Rc::clone(&self.witnesses),
             return_timing: self.return_timing,
             cartridge_witness: self.cartridge_witness.clone(),
             language: self.language,
@@ -1180,8 +1165,8 @@ impl<'a> Run<'a> {
 
     fn for_case(
         seed: &FrameRecord,
-        content: &'a ordinary::Content,
-        case: &'a super::index::Case,
+        content: &Rc<ordinary::Content>,
+        case: &super::index::Case,
     ) -> Result<Self, Outcome> {
         let witnesses = witnesses::selected(case)?;
         if matches!(
@@ -1196,8 +1181,8 @@ impl<'a> Run<'a> {
 
     fn from_record(
         seed: &FrameRecord,
-        content: &'a ordinary::Content,
-        witnesses: &'a witnesses::Witnesses,
+        content: &Rc<ordinary::Content>,
+        witnesses: &witnesses::Witnesses,
     ) -> Result<Self, Outcome> {
         let arrival = arrival::seed(&seed.wram)?;
         let origin = if arrival.preparing() {
@@ -1210,8 +1195,8 @@ impl<'a> Run<'a> {
 
     fn load(
         origin: Start<'_>,
-        content: &'a ordinary::Content,
-        witnesses: &'a witnesses::Witnesses,
+        content: &Rc<ordinary::Content>,
+        witnesses: &witnesses::Witnesses,
     ) -> Result<Self, Outcome> {
         let language = match &origin {
             Start::Live(production, _) => {
@@ -1234,14 +1219,14 @@ impl<'a> Run<'a> {
             outgoing: None,
             played: entry.played,
             room: entry.room,
-            content,
+            content: Rc::clone(content),
             warning_picture: entry.warning_picture,
             picture_scope: PictureScope::Room,
             #[cfg(test)]
             paired_gameplay: None,
             health_tail: None,
             early_map: None,
-            witnesses,
+            witnesses: Rc::new(witnesses.clone()),
             return_timing: return_timing::ReturnTiming::default(),
             cartridge_witness: entry.cartridge_witness,
             language,
@@ -1287,7 +1272,7 @@ impl<'a> Run<'a> {
 
     fn through(
         &mut self,
-        rows: &mut rows::Rows<'_>,
+        rows: &mut rows::Rows,
         playback: rows::Playback,
     ) -> Result<ReplayStop, Outcome> {
         through_with(self, rows, playback, CutCheck::None)
@@ -1295,7 +1280,7 @@ impl<'a> Run<'a> {
 
     fn through_observing(
         &mut self,
-        rows: &mut rows::Rows<'_>,
+        rows: &mut rows::Rows,
         playback: rows::Playback,
         battery: Option<&mut seed::Battery>,
     ) -> Result<ReplayStop, Outcome> {
@@ -1312,7 +1297,7 @@ impl<'a> Run<'a> {
 
     fn witness_through(
         &mut self,
-        rows: &mut rows::Rows<'_>,
+        rows: &mut rows::Rows,
         playback: rows::Playback,
         mut matched: impl FnMut(&Self, u64, Vec<Observation>) -> Result<(), Outcome>,
     ) -> Result<ReplayStop, Outcome> {
@@ -1321,9 +1306,9 @@ impl<'a> Run<'a> {
 
     fn compared_turn(
         &mut self,
-        rows: &mut rows::Rows<'_>,
+        rows: &mut rows::Rows,
         turn: &rows::Turn<'_>,
-        check: &mut CutCheck<'_, 'a>,
+        check: &mut CutCheck<'_>,
     ) -> Result<ComparedTurn, Outcome> {
         let checkpoint = if rows.is_proving_checkpoints() || matches!(check, CutCheck::Compared(_))
         {
@@ -1390,7 +1375,7 @@ impl<'a> Run<'a> {
 
     fn finish_shaft(
         &mut self,
-        rows: &mut rows::Rows<'_>,
+        rows: &mut rows::Rows,
         window: rows::SeededCuts,
         held: u64,
     ) -> Result<ReplayStop, Outcome> {
@@ -1422,7 +1407,7 @@ impl<'a> Run<'a> {
 
     fn depart_shaft(
         &mut self,
-        rows: &mut rows::Rows<'_>,
+        rows: &mut rows::Rows,
         departure: explosion::DepartureRun,
         held: u64,
     ) -> Result<ReplayStop, Outcome> {
@@ -1564,7 +1549,7 @@ impl<'a> Run<'a> {
 
     fn report_room_inputs(
         &self,
-        rows: &mut rows::Rows<'_>,
+        rows: &mut rows::Rows,
         inputs: &played::passage::Admitted,
     ) -> Result<(), Outcome> {
         let state = self.view()?.state;
@@ -1593,7 +1578,7 @@ impl<'a> Run<'a> {
     fn advance_room_frame(
         &mut self,
         turn: &rows::Turn<'_>,
-        reporting: Option<&mut rows::Rows<'_>>,
+        reporting: Option<&mut rows::Rows>,
     ) -> Result<RoomFrameResult, Outcome> {
         let before = self.view()?.state;
         let arrival_before = before.arrival;
@@ -1609,8 +1594,9 @@ impl<'a> Run<'a> {
             blackout,
         } = self.room_output(turn, &doors, &passing)?;
         self.check_next_mode(turn, &outputs)?;
+        let witnesses = Rc::clone(&self.witnesses);
         let frame = Frame {
-            witnesses: self.witnesses,
+            witnesses: &witnesses,
             previous: turn.previous,
             current: turn.current,
             cut: turn.cut,
@@ -2286,7 +2272,7 @@ pub(crate) fn authored_play() -> AuthoredPlay {
     let sources = tests::sources();
     let lock = read_lock(&sources).unwrap();
     let mut rows = open_rows(&sources, &lock, "chain-any-0009-DFD7").unwrap();
-    let content = ordinary::Content::load(&sources.rom).unwrap();
+    let content = std::rc::Rc::new(ordinary::Content::load(&sources.rom).unwrap());
     let seed = rows.record(0).unwrap();
     let witnesses = witnesses::indexed().unwrap();
     let run = Run::from_record(&seed, &content, &witnesses).unwrap();

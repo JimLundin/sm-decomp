@@ -75,7 +75,7 @@ fn expected(
     Ok([Observation::encoded(STATE, &state)?, prepared, published])
 }
 
-fn actual(run: &Run<'_>, looks: &[SpriteAttributes; 4]) -> Result<[Observation; 3], Outcome> {
+fn actual(run: &Run, looks: &[SpriteAttributes; 4]) -> Result<[Observation; 3], Outcome> {
     let state = run
         .view()?
         .state
@@ -137,7 +137,7 @@ fn piece(slot: usize, [x, y, tile, attributes]: [u8; 4], high: &[u8]) -> Option<
 }
 
 pub(crate) fn observations(
-    run: &Run<'_>,
+    run: &Run,
     frame: &super::Frame<'_>,
     ObservationLanes {
         expected: native,

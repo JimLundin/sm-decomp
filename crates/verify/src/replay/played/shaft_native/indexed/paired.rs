@@ -174,7 +174,7 @@ impl FrontScrollEvidence {
 }
 
 impl Witness {
-    fn new(run: &Run<'_>, cut: u64, front: Option<FrontScrollEvidence>) -> Result<Self, Outcome> {
+    fn new(run: &Run, cut: u64, front: Option<FrontScrollEvidence>) -> Result<Self, Outcome> {
         match run.production.state().cartridge {
             Some(_) => Err(Outcome::CheckpointFailure { cut }),
             None => Ok(Self {
@@ -391,9 +391,9 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
     report_shaft_pair(run, checked_pictures)
 }
 
-fn hall_picture(run: &Run<'_>, turn: &Turn<'_>, held: HallSeed) -> Result<usize, Outcome> {
+fn hall_picture(run: &Run, turn: &Turn<'_>, held: HallSeed) -> Result<usize, Outcome> {
     let HallSeed { video, station } = held;
-    let selected = Selection::at(run.witnesses, turn)?;
+    let selected = Selection::at(&run.witnesses, turn)?;
     check_hall_publication(
         super::HeldHall {
             video: &video,
@@ -418,7 +418,7 @@ fn hall_picture(run: &Run<'_>, turn: &Turn<'_>, held: HallSeed) -> Result<usize,
     Ok(physical.len())
 }
 
-fn report_shaft_pair(run: Run<'_>, checked_pictures: usize) -> Result<(), Outcome> {
+fn report_shaft_pair(run: Run, checked_pictures: usize) -> Result<(), Outcome> {
     let pair = run.paired_gameplay.expect("shaft pair admitted at cut 224");
     let front = pair.front.expect("combined discarded writers");
     (if pair.ordinary_turns != 0
@@ -476,7 +476,7 @@ fn carried_passage_jump_history_without_front_scroll_writes() -> Result<(), Outc
     report_jump_coverage(run, history_checks)
 }
 
-fn report_jump_coverage(run: Run<'_>, history_checks: usize) -> Result<(), Outcome> {
+fn report_jump_coverage(run: Run, history_checks: usize) -> Result<(), Outcome> {
     let resumed = resumed_ordinary(&run)
         .filter(|&cut| cut == 331)
         .ok_or_else(|| data_failure(Some(331), "paired ordinary work after passage"))?;
@@ -498,7 +498,7 @@ fn report_jump_coverage(run: Run<'_>, history_checks: usize) -> Result<(), Outco
     }
 }
 
-fn resumed_ordinary(run: &Run<'_>) -> Option<u64> {
+fn resumed_ordinary(run: &Run) -> Option<u64> {
     run.paired_gameplay.as_ref()?.front.as_ref()?.resumed
 }
 
@@ -506,7 +506,7 @@ const fn checkpoint_failure(cut: u64) -> Outcome {
     Outcome::CheckpointFailure { cut }
 }
 
-fn restore_front_pair(run: &mut Run<'_>, cut: u64) -> Result<(), Outcome> {
+fn restore_front_pair(run: &mut Run, cut: u64) -> Result<(), Outcome> {
     let mut pair = run
         .paired_gameplay
         .take()
@@ -530,7 +530,7 @@ fn restore_front_pair(run: &mut Run<'_>, cut: u64) -> Result<(), Outcome> {
     Ok(())
 }
 
-fn check_jump(turn: &Turn<'_>, run: &Run<'_>) -> Result<usize, Outcome> {
+fn check_jump(turn: &Turn<'_>, run: &Run) -> Result<usize, Outcome> {
     use crate::replay::{compare::compare, played::samus};
     let keep = |field: &crate::replay::compare::Observation| {
         matches!(
@@ -596,7 +596,7 @@ fn fresh_arrival_keeps_transfer_progress_with_display_discarded() -> Result<(), 
 }
 
 fn check_discarded_arrival(
-    run: &Run<'_>,
+    run: &Run,
     initial: &game::state::video::VideoMemory,
     cut: u64,
 ) -> Result<(), Outcome> {
@@ -654,8 +654,8 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
 }
 
 fn paired_turn(
-    run: &mut Run<'_>,
-    rows: &mut crate::replay::played::rows::Rows<'_>,
+    run: &mut Run,
+    rows: &mut crate::replay::played::rows::Rows,
     cursor: &mut super::super::super::RoomTurnCursor,
     cut: u64,
 ) -> Result<u64, Outcome> {

@@ -160,7 +160,7 @@ fn a_new_file_supplies_the_room_goal_and_resumes_in_a_fresh_receiver() -> Result
 }
 
 fn advance_fresh(
-    source: &mut played::Run<'_>,
+    source: &mut played::Run,
     fresh: &mut Production,
     turn: &played::rows::Turn<'_>,
 ) -> Result<(), Outcome> {
@@ -191,7 +191,7 @@ fn reload_pending(
 
 fn check_published_room(
     fresh: &Production,
-    movie: &played::rows::Rows<'_>,
+    movie: &played::rows::Rows,
     dark: [Colour; 2],
 ) -> Result<(), Outcome> {
     let ready = played::room(fresh)?;
@@ -350,8 +350,8 @@ impl ArrivalReplay {
 }
 
 fn check_room_picture(
-    run: &mut played::Run<'_>,
-    rows: &mut played::rows::Rows<'_>,
+    run: &mut played::Run,
+    rows: &mut played::rows::Rows,
     previous: oracle_record::FrameRecord,
     ArrivalPictures { held, ready }: ArrivalPictures,
 ) -> Result<(), Outcome> {

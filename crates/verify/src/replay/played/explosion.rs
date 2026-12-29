@@ -26,7 +26,7 @@ pub(crate) const MASKED: &[&str] = &[
 ];
 
 pub(super) fn play(
-    rows: &mut Rows<'_>,
+    rows: &mut Rows,
     path: &Path,
     previous: FrameRecord,
     span: &ReplaySpan,
@@ -63,7 +63,7 @@ const SPRITE_LOAD: &str = "Landing Site sprite load progress";
 
 pub(super) fn through_shaft(
     shaft::ShaftSeed { world, content }: shaft::ShaftSeed,
-    rows: &mut Rows<'_>,
+    rows: &mut Rows,
     window: SeededCuts,
 ) -> Result<ReplayStop, Outcome> {
     let mut production = shaft::admit_owned(world, content, window.cuts.start().saturating_sub(1))?;
@@ -79,7 +79,7 @@ pub(super) fn through_shaft(
     )
 }
 
-fn admit_departure(rows: &mut Rows<'_>, input: &Input) {
+fn admit_departure(rows: &mut Rows, input: &Input) {
     match input {
         Input::Loader(Work::Open(_)) => rows.admit(&[SPRITE_LOAD], &[]),
         Input::Loader(Work::Hold | Work::Transfer(_) | Work::Drain) => {}
@@ -91,7 +91,7 @@ fn admit_departure(rows: &mut Rows<'_>, input: &Input) {
     }
 }
 
-fn admit_station(rows: &mut Rows<'_>, work: &game::production::played::explosion::Cut) {
+fn admit_station(rows: &mut Rows, work: &game::production::played::explosion::Cut) {
     rows.admit(&[STATION_WORK], MASKED);
     if let &game::production::played::explosion::Cut::Finished { frames, .. } = work {
         rows.admit(&[MUSIC_REPLY], &[]);
@@ -110,7 +110,7 @@ pub(super) struct DepartureRun {
 
 pub(super) fn through(
     production: &mut Production,
-    rows: &mut Rows<'_>,
+    rows: &mut Rows,
     run: DepartureRun,
 ) -> Result<ReplayStop, Outcome> {
     let SeededCuts { seed, cuts } = run.window;
@@ -155,7 +155,7 @@ impl Departing {
     fn cut(
         mut self,
         production: &mut Production,
-        rows: &mut Rows<'_>,
+        rows: &mut Rows,
         cut: u64,
     ) -> ControlFlow<Result<ReplayStop, Outcome>, Self> {
         let received = self.received(production, rows, cut)?;
@@ -185,7 +185,7 @@ impl Departing {
     fn received(
         &self,
         production: &Production,
-        rows: &mut Rows<'_>,
+        rows: &mut Rows,
         cut: u64,
     ) -> ControlFlow<Result<ReplayStop, Outcome>, Received> {
         let current = halted(rows.record(cut))?;
@@ -213,7 +213,7 @@ impl Departing {
     fn restore_point(
         &self,
         production: &Production,
-        rows: &Rows<'_>,
+        rows: &Rows,
         received: &Received,
     ) -> ControlFlow<Result<ReplayStop, Outcome>, Option<Production>> {
         let cut = received.cut;
@@ -235,7 +235,7 @@ impl Departing {
         ControlFlow::Continue(restored)
     }
 
-    fn next(self, rows: &mut Rows<'_>, received: Received, output: &ProductionOutputs) -> Self {
+    fn next(self, rows: &mut Rows, received: Received, output: &ProductionOutputs) -> Self {
         let Received { cut, current, .. } = received;
         if let Some(work) = departure_work(output) {
             rows.lag_work(cut, &current, work);

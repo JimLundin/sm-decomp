@@ -125,7 +125,7 @@ fn live_bursts_restore_pending_fade_and_ordinary_room_effects() -> Result<(), Ou
     let mut rows = open_rows(&sources, &lock, HALL)?;
     let previous = rows.record(0)?;
     let controller = seed_controller(&previous)?;
-    let content = ordinary::Content::load(&sources.rom).unwrap();
+    let content = std::rc::Rc::new(ordinary::Content::load(&sources.rom).unwrap());
     let witnesses = crate::replay::played::witnesses::indexed()?;
     let mut run = Run::from_record(&previous, &content, &witnesses)?;
     let mut restored = Vec::new();
@@ -163,8 +163,8 @@ fn effect_slot_fields(fields: &[Observation]) -> usize {
 
 #[cfg(test)]
 fn check_continuations(
-    restored: &mut [super::super::Run<'_>],
-    run: &super::super::Run<'_>,
+    restored: &mut [super::super::Run],
+    run: &super::super::Run,
     turn: &super::super::rows::Turn<'_>,
     fields: &[Observation],
 ) -> Result<(), Outcome> {
@@ -189,7 +189,7 @@ fn check_continuations(
 }
 
 #[cfg(test)]
-fn restore_effects<'a>(run: &super::super::Run<'a>, cut: u64) -> super::super::Run<'a> {
+fn restore_effects(run: &super::super::Run, cut: u64) -> super::super::Run {
     let shaft = run
         .view()
         .unwrap()
@@ -228,7 +228,7 @@ fn restore_effects<'a>(run: &super::super::Run<'a>, cut: u64) -> super::super::R
 
 #[cfg(test)]
 fn checkpoint_bytes(
-    run: &super::super::Run<'_>,
+    run: &super::super::Run,
     shaft: &game::production::played::shaft::EscapeShaft,
     cut: u64,
 ) -> canonical::CheckpointBytes {

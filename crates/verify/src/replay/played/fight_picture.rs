@@ -88,7 +88,7 @@ impl HeldPicture {
 }
 
 pub(crate) fn run(
-    room: crate::replay::played::indexed::AdmittedRoom<'_, '_>,
+    room: crate::replay::played::indexed::AdmittedRoom,
     case: &crate::replay::index::Case,
     result: &mut crate::replay::runner::Receipt,
 ) -> Result<(), Outcome> {
@@ -107,7 +107,7 @@ pub(crate) fn run(
             Some(picture) => picture.scope,
             None => super::PictureScope::Room,
         };
-        let frame = |current: &mut super::Run<'_>| {
+        let frame = |current: &mut super::Run| {
             current.picture_scope = scope;
             turn.fields(current)
         };
@@ -116,7 +116,7 @@ pub(crate) fn run(
             None => None,
         };
         let fields = frame(run)?;
-        let compare_checkpoint = |resumed: &mut super::Run<'_>| {
+        let compare_checkpoint = |resumed: &mut super::Run| {
             let rerun = frame(resumed).map_err(|_| Outcome::CheckpointFailure { cut })?;
             let restored = resumed.view()?.state;
             let live = run.view()?.state;

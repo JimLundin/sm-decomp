@@ -29,7 +29,7 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
     let window = &fade.window;
     let mut rows = super::open_rows(sources, &lock, &window.row)?;
     let seed = rows.record(0)?;
-    let content = super::ordinary::Content::load(&sources.rom)?;
+    let content = std::rc::Rc::new(super::ordinary::Content::load(&sources.rom)?);
     let controller = super::seed_controller(&seed)?;
     let mut replay = FadeRun {
         run: super::Run::from_record(&seed, &content, &witnesses)?,
@@ -52,12 +52,12 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
     Ok(())
 }
 
-struct FadeRun<'a> {
-    run: super::Run<'a>,
-    restored: Option<super::Run<'a>>,
+struct FadeRun {
+    run: super::Run,
+    restored: Option<super::Run>,
 }
 
-impl FadeRun<'_> {
+impl FadeRun {
     fn turn(
         &mut self,
         fade: &super::witnesses::shaft::Fade,
@@ -80,7 +80,7 @@ impl FadeRun<'_> {
         turn: &Turn<'_>,
         FadeStep { timing, direct }: FadeStep,
     ) -> Result<FadeWork, Outcome> {
-        let FadeRun { run, restored } = self;
+        let Self { run, restored } = self;
         if let Some(mut saved) = restored.take() {
             turn.check_continuation(&mut saved, run, &direct)?;
         }
@@ -154,7 +154,7 @@ impl FadeWork {
     }
 }
 
-fn observed_timing(run: &super::Run<'_>, turn: &Turn<'_>) -> Result<CutTiming, Outcome> {
+fn observed_timing(run: &super::Run, turn: &Turn<'_>) -> Result<CutTiming, Outcome> {
     let passage = &run.view()?.state.passage;
     let mut timing = run.return_timing;
     let work = timing.room_work(&passage.doors, turn, &run.witnesses.passages)?;
@@ -177,7 +177,7 @@ struct ShownColours {
 
 fn compare(
     turn: &Turn<'_>,
-    run: &super::Run<'_>,
+    run: &super::Run,
     door: DoorTurn,
     fade: &super::witnesses::shaft::Fade,
 ) -> Result<(), Outcome> {
@@ -200,7 +200,7 @@ fn compare(
     }
 }
 
-fn compare_phase(run: &super::Run<'_>, current: &FrameRecord, cut: u64) -> Result<(), Outcome> {
+fn compare_phase(run: &super::Run, current: &FrameRecord, cut: u64) -> Result<(), Outcome> {
     let read = |at| super::shaft_native::word(current, at);
     let expected_phase = match read(0x099c)? {
         0xe29e => Some(Phase::Quieting {
@@ -222,7 +222,7 @@ fn compare_phase(run: &super::Run<'_>, current: &FrameRecord, cut: u64) -> Resul
     }
 }
 
-fn compare_held(run: &super::Run<'_>, current: &FrameRecord, cut: u64) -> Result<(), Outcome> {
+fn compare_held(run: &super::Run, current: &FrameRecord, cut: u64) -> Result<(), Outcome> {
     let expected_clock = frame::seed(&current.wram)?;
     (if run.view()?.clock.finished_frames == expected_clock.finished_frames {
         Ok(())

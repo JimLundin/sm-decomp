@@ -136,7 +136,7 @@ struct FlightOrigin {
     crateria: ExploredMap,
 }
 
-fn flight_origin(rows: &mut Rows<'_>, departure: u64) -> Result<FlightOrigin, Outcome> {
+fn flight_origin(rows: &mut Rows, departure: u64) -> Result<FlightOrigin, Outcome> {
     let start = OriginSearch::Searching {
         previous: rows.record(0)?,
         crateria: None,
@@ -159,7 +159,7 @@ enum OriginSearch {
 }
 
 impl OriginSearch {
-    fn step(self, rows: &mut Rows<'_>, cut: u64) -> Result<Self, Outcome> {
+    fn step(self, rows: &mut Rows, cut: u64) -> Result<Self, Outcome> {
         match self {
             Self::Searching { previous, crateria } => {
                 search_cut(rows, cut, &previous, crateria.as_ref())
@@ -170,7 +170,7 @@ impl OriginSearch {
 }
 
 fn search_cut(
-    rows: &mut Rows<'_>,
+    rows: &mut Rows,
     cut: u64,
     previous: &FrameRecord,
     crateria: Option<&ExploredMap>,
@@ -213,7 +213,7 @@ struct CarriedZebes {
 
 fn carry_zebes(
     sources: &Sources,
-    rows: &mut Rows<'_>,
+    rows: &mut Rows,
     cuts: std::ops::RangeInclusive<u64>,
     seed: FrameRecord,
 ) -> Result<CarriedZebes, Outcome> {
@@ -232,7 +232,7 @@ fn carry_zebes(
 }
 
 impl CarriedZebes {
-    fn advance(mut self, rows: &mut Rows<'_>, cut: u64) -> Result<Self, Outcome> {
+    fn advance(mut self, rows: &mut Rows, cut: u64) -> Result<Self, Outcome> {
         let current = rows.successor(cut, &self.last)?;
         if finished(&self.last) {
             let _ = shared_random::advance_random(&mut self.random);
@@ -279,7 +279,7 @@ fn loading_landing(flow: Flow, departure: u64) -> Result<(), Outcome> {
 
 fn carry_flight(
     sources: &Sources,
-    rows: &mut Rows<'_>,
+    rows: &mut Rows,
     departure: u64,
 ) -> Result<CarriedFlight, Outcome> {
     let FlightOrigin {

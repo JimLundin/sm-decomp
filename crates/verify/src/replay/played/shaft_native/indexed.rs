@@ -426,7 +426,7 @@ fn check_hall_publication(
         video: before,
         station: previous_station,
     }: HeldHall<'_>,
-    after: &Run<'_>,
+    after: &Run,
     turn: &Turn<'_>,
     writer: Option<Picture>,
 ) -> Result<(), Outcome> {
@@ -557,7 +557,7 @@ fn live_picture(video: &Video, oam: &Oam, display: &Registers) -> Result<LivePic
 }
 
 pub(crate) fn run(
-    mut room: crate::replay::played::indexed::AdmittedRoom<'_, '_>,
+    mut room: crate::replay::played::indexed::AdmittedRoom,
     case: &Case,
     result: &mut runner::Receipt,
 ) -> Result<(), Outcome> {
@@ -588,7 +588,7 @@ struct HallReplay {
 impl HallReplay {
     fn turn(
         &mut self,
-        run: &mut Run<'_>,
+        run: &mut Run,
         turn: &Turn<'_>,
         result: &mut runner::Receipt,
     ) -> Result<(), Outcome> {
@@ -627,11 +627,11 @@ impl HallReplay {
 
     fn held_selection(
         &mut self,
-        run: &Run<'_>,
-        restored: &Run<'_>,
+        run: &Run,
+        restored: &Run,
         turn: &Turn<'_>,
     ) -> Result<Selection, Outcome> {
-        let selected = Selection::at(run.witnesses, turn)?;
+        let selected = Selection::at(&run.witnesses, turn)?;
         check_hall_publication(
             HeldHall {
                 video: restored.view()?.video,
@@ -668,7 +668,7 @@ fn count_turn(result: &mut runner::Receipt, writer: Option<Picture>) -> Result<(
     Ok(())
 }
 
-fn held_fields(restored: &Run<'_>) -> Result<Vec<Observation>, Outcome> {
+fn held_fields(restored: &Run) -> Result<Vec<Observation>, Outcome> {
     let mut frozen = super::actual(restored.view()?.state, None)?;
     frozen.extend(overlay_picture::actual(
         restored.view()?.state.station.actors.overlay(),
