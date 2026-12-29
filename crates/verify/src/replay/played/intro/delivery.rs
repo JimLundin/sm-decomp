@@ -230,16 +230,41 @@ impl Publications {
     }
 }
 
-fn publications_for(
+fn publications_for(cut: super::FlashbackCut, stage: IntroStage) -> Publications {
+    use IntroStage::{
+        IntoDelivery, IntoDiscovery, OutOfDelivery, OutOfDiscovery, PageFourPending, PageFourWaits,
+        PageThreePending, PageThreeWaits, PageTwoWaits, ToScene,
+    };
+    use PictureLayout::SplitBlend;
+    match (cut.stage, stage) {
+        (PageTwoWaits, IntoDiscovery) => Publications::published(discovery_start().to_vec()),
+        (PageThreePending, OutOfDiscovery) | (PageFourPending, OutOfDelivery) => {
+            Publications::published(Vec::from([
+                IntroEvent::Layout(SplitBlend),
+                IntroEvent::TextUpdates(TextTiles::Resumed),
+            ]))
+        }
+        (PageThreeWaits, IntoDelivery) => Publications::published(Vec::from([
+            IntroEvent::PictureSelected(ScenePicture::Delivery),
+            IntroEvent::Layout(SplitBlend),
+        ])),
+        (PageFourWaits, ToScene) => Publications::published(Vec::from([
+            IntroEvent::PictureSelected(ScenePicture::Examination),
+            IntroEvent::Layout(SplitBlend),
+        ])),
+        _ => faded_publications(cut, stage),
+    }
+}
+
+fn faded_publications(
     super::FlashbackCut { stage: from, count }: super::FlashbackCut,
     stage: IntroStage,
 ) -> Publications {
     use IntroStage::{
         Delivery, Discovery, IntoDelivery, IntoDiscovery, OutOfDelivery, OutOfDiscovery,
-        PageFourPending, PageFourWaits, PageThreePending, PageThreeWaits, PageTwoWaits, Text,
-        ToScene,
+        PageFourPending, PageThreePending, Text,
     };
-    use PictureLayout::{PlainScene, PlainText, SplitBlend};
+    use PictureLayout::{PlainScene, PlainText};
     let fade = if matches!(
         from,
         IntoDiscovery | IntoDelivery | OutOfDiscovery | OutOfDelivery
@@ -249,42 +274,20 @@ fn publications_for(
     } else {
         PalettePublication::Held
     };
-
-    match (from, stage, count) {
-        (PageTwoWaits, IntoDiscovery, _) => Publications::published(discovery_start().to_vec()),
-        (PageThreePending, OutOfDiscovery, _) | (PageFourPending, OutOfDelivery, _) => {
-            Publications::published(Vec::from([
-                IntroEvent::Layout(SplitBlend),
-                IntroEvent::TextUpdates(TextTiles::Resumed),
-            ]))
+    let events = match (from, stage, count) {
+        (IntoDiscovery, Discovery, _) | (IntoDelivery, Delivery, _) => {
+            Vec::from([IntroEvent::TextCleared, IntroEvent::Layout(PlainScene)])
         }
-        (PageThreeWaits, IntoDelivery, _) => Publications::published(Vec::from([
-            IntroEvent::PictureSelected(ScenePicture::Delivery),
-            IntroEvent::Layout(SplitBlend),
-        ])),
-        (PageFourWaits, ToScene, _) => Publications::published(Vec::from([
-            IntroEvent::PictureSelected(ScenePicture::Examination),
-            IntroEvent::Layout(SplitBlend),
-        ])),
-        (IntoDiscovery, Discovery, _) | (IntoDelivery, Delivery, _) => Publications::during_fade(
-            fade,
-            Vec::from([IntroEvent::TextCleared, IntroEvent::Layout(PlainScene)]),
-        ),
         (Discovery, PageThreePending, _) | (Delivery, PageFourPending, _) => {
-            Publications::during_fade(
-                fade,
-                Vec::from([IntroEvent::TextUpdates(TextTiles::Paused)]),
-            )
+            Vec::from([IntroEvent::TextUpdates(TextTiles::Paused)])
         }
-        (OutOfDiscovery, OutOfDiscovery, 1) => Publications::during_fade(
-            fade,
-            Vec::from([IntroEvent::Discovery(DiscoveryRequest::FinishDiscovery)]),
-        ),
-        (OutOfDiscovery | OutOfDelivery, Text, _) => {
-            Publications::during_fade(fade, Vec::from([IntroEvent::Layout(PlainText)]))
+        (OutOfDiscovery, OutOfDiscovery, 1) => {
+            Vec::from([IntroEvent::Discovery(DiscoveryRequest::FinishDiscovery)])
         }
-        _ => Publications::during_fade(fade, Vec::new()),
-    }
+        (OutOfDiscovery | OutOfDelivery, Text, _) => Vec::from([IntroEvent::Layout(PlainText)]),
+        _ => Vec::new(),
+    };
+    Publications::during_fade(fade, events)
 }
 
 const TEXT_UPDATES: super::WramWord = super::WramWord {
