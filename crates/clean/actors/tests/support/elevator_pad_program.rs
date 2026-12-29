@@ -190,9 +190,9 @@ impl Shaft {
     }
 
     fn turn(&mut self, row: &TurnRow, rules: &Rules, program: &PadProgram) -> AssemblyRow {
-        let was_held = self.assembly.is_holding_her();
+        let was_held = pad_hold(&self.assembly);
         let drawn = self.offer(row, rules, program);
-        let held = self.assembly.is_holding_her();
+        let held = pad_hold(&self.assembly);
         let Wrapping(her_y) = self.her_y.pixel();
         assert_eq!(
             Some(self.assembly).filter(|assembly| assembly.is_admitted_by(program)),
@@ -201,13 +201,13 @@ impl Shaft {
         AssemblyRow {
             her_y,
             her_fraction: self.her_y.sub(),
-            held: if held { PadHold::Holds } else { PadHold::Free },
+            held,
             pad: self
                 .assembly
                 .pad
                 .map(|pad| SavedPad::observed(pad, program)),
             cover: self.assembly.cover.map(|cover| point_row(cover.position)),
-            released: if was_held && !held {
+            released: if was_held == PadHold::Holds && held == PadHold::Free {
                 PadRelease::Released
             } else {
                 PadRelease::Held
@@ -509,4 +509,12 @@ fn does_not_project_an_overlong_pad_show() {
 #[test]
 fn does_not_project_a_pad_show_with_a_repeat_count() {
     assert_refused_projection(Frames::ONE, Some(Times::new(1).unwrap()));
+}
+
+fn pad_hold(assembly: &PadAndCover) -> PadHold {
+    if assembly.is_holding_her() {
+        PadHold::Holds
+    } else {
+        PadHold::Free
+    }
 }
