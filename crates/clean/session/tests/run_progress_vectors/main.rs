@@ -8,8 +8,8 @@ use std::fmt::Debug;
 use enum_map::enum_map;
 
 use session::progress::{
-    Ammo, Asked, Condition, EnteredRoom, Inventory, Progress, Reserve, Rules, Stock, Supplies,
-    Version, WholeEnergy,
+    Ammo, Asked, Condition, DoorId, EnteredRoom, Inventory, LocationId, Progress, Reserve, Rules,
+    Stock, Supplies, Version, WholeEnergy,
 };
 use support::{
     Answers, Asks, Check, DoorMemory, ItemLocation, MapKnowledge, State, Vector, VectorFile,
@@ -25,6 +25,51 @@ fn vectors() -> Vec<Vector> {
     file.vector
 }
 
+fn item_at(progress: &Progress, location: LocationId) -> ItemLocation {
+    if progress.emptied.has(location) {
+        ItemLocation::Emptied
+    } else {
+        ItemLocation::Stocked
+    }
+}
+
+fn remembered_door(progress: &Progress, door: DoorId) -> DoorMemory {
+    if progress.opened.has(door) {
+        DoorMemory::Opened
+    } else {
+        DoorMemory::Unopened
+    }
+}
+
+fn map_knowledge(progress: &Progress, region: Area) -> MapKnowledge {
+    if progress.maps[region].is_known() {
+        MapKnowledge::Known
+    } else {
+        MapKnowledge::Unknown
+    }
+}
+
+fn items_at(progress: &Progress, locations: Vec<LocationId>) -> Vec<ItemLocation> {
+    locations
+        .into_iter()
+        .map(|location| item_at(progress, location))
+        .collect()
+}
+
+fn remembered_doors(progress: &Progress, doors: Vec<DoorId>) -> Vec<DoorMemory> {
+    doors
+        .into_iter()
+        .map(|door| remembered_door(progress, door))
+        .collect()
+}
+
+fn map_knowledges(progress: &Progress, regions: &[Area]) -> Vec<MapKnowledge> {
+    regions
+        .iter()
+        .map(|&region| map_knowledge(progress, region))
+        .collect()
+}
+
 fn answer(asks: &Asks, progress: &Progress, area: Area, rules: &Rules) -> Answers {
     let room = EnteredRoom {
         area,
@@ -35,27 +80,6 @@ fn answer(asks: &Asks, progress: &Progress, area: Area, rules: &Rules) -> Answer
             Version::Conditional(index) => index,
             Version::Default => conditional.len(),
         };
-    let item_at = |location| {
-        if progress.emptied.has(location) {
-            ItemLocation::Emptied
-        } else {
-            ItemLocation::Stocked
-        }
-    };
-    let remembered_door = |door| {
-        if progress.opened.has(door) {
-            DoorMemory::Opened
-        } else {
-            DoorMemory::Unopened
-        }
-    };
-    let map_knowledge = |&region| {
-        if progress.maps[region].is_known() {
-            MapKnowledge::Known
-        } else {
-            MapKnowledge::Unknown
-        }
-    };
     Answers {
         room_state: asks.room_states().map(room_state),
         percentage: if asks.percentage == support::AskFor::Read {
@@ -63,14 +87,9 @@ fn answer(asks: &Asks, progress: &Progress, area: Area, rules: &Rules) -> Answer
         } else {
             None
         },
-        emptied: asks.emptied().map(|q| q.into_iter().map(item_at).collect()),
-        opened: asks
-            .opened()
-            .map(|q| q.into_iter().map(remembered_door).collect()),
-        map_known: asks
-            .map_known
-            .as_ref()
-            .map(|q| q.iter().map(map_knowledge).collect()),
+        emptied: asks.emptied().map(|q| items_at(progress, q)),
+        opened: asks.opened().map(|q| remembered_doors(progress, q)),
+        map_known: asks.map_known.as_ref().map(|q| map_knowledges(progress, q)),
         zebetites: if asks.zebetites == support::AskFor::Read {
             Some(progress.zebetites.get())
         } else {
@@ -95,17 +114,13 @@ fn ammo_difference(ammo: Ammo, stock: Stock, expected: &Supplies) -> Option<Stri
     )
 }
 
-fn differences(actual: &Progress, expected: &Progress) -> Vec<String> {
-    let a = &actual.inventory;
-    let e = &expected.inventory;
+fn inventory_differences(a: &Inventory, e: &Inventory) -> Vec<String> {
     let ammunition = a
         .supplies
         .ammunition
         .iter()
         .map(|(ammo, &stock)| ammo_difference(ammo, stock, &e.supplies));
-    let observed = actual;
-    let wanted = expected;
-    let fields: Vec<String> = [
+    [
         difference("items", &a.items, &e.items),
         difference("equipped", &a.items_switched_on, &e.items_switched_on),
         difference("beams", &a.beams, &e.beams),
@@ -119,7 +134,12 @@ fn differences(actual: &Progress, expected: &Progress) -> Vec<String> {
     ]
     .into_iter()
     .chain(ammunition)
-    .chain([
+    .flatten()
+    .collect()
+}
+
+fn record_differences(observed: &Progress, wanted: &Progress) -> Vec<String> {
+    [
         difference("events", &observed.events, &wanted.events),
         difference("zebetites", &observed.zebetites, &wanted.zebetites),
         difference("defeated", &observed.defeated, &wanted.defeated),
@@ -128,9 +148,17 @@ fn differences(actual: &Progress, expected: &Progress) -> Vec<String> {
         difference("maps", &observed.maps, &wanted.maps),
         difference("stations", &observed.stations, &wanted.stations),
         difference("items_placed", &observed.items_placed, &wanted.items_placed),
-    ])
+    ]
+    .into_iter()
     .flatten()
-    .collect();
+    .collect()
+}
+
+fn differences(actual: &Progress, expected: &Progress) -> Vec<String> {
+    let fields: Vec<String> = inventory_differences(&actual.inventory, &expected.inventory)
+        .into_iter()
+        .chain(record_differences(actual, expected))
+        .collect();
     if fields.is_empty() {
         difference("progress", actual, expected)
             .into_iter()
@@ -239,9 +267,8 @@ fn questions(asks: &str, answers: &str) -> String {
     )
 }
 
-#[test]
-fn unknown_keys_and_names_fail_in_every_table() {
-    let known = [
+fn known_vectors() -> [String; 9] {
+    [
         frame("{}", "{ report = \"ZebetiteDestroyed\" }"),
         frame("{ reserve_mode = \"NoTank\" }", ""),
         frame(
@@ -268,16 +295,12 @@ fn unknown_keys_and_names_fail_in_every_table() {
         ruled(&format!(
             "{{ switches_off = {{ Ice = [\"Charge\", \"Wave\"] }}, {DIVISORS} }}"
         )),
-    ];
-    for text in &known {
-        assert_eq!(
-            read(text).err(),
-            None,
-            "a known vector fails to read:\n{text}"
-        );
-    }
-    let unknown = [
-        format!("{}extra = 1\n", known[0]),
+    ]
+}
+
+fn unknown_frames(known: &str) -> Vec<String> {
+    Vec::from([
+        format!("{known}extra = 1\n"),
         frame("{ extra = 1 }", ""),
         frame("{ capacity = { extra = 1 } }", ""),
         frame("{ maps = { Zebes = \"Downloaded\" } }", ""),
@@ -299,6 +322,11 @@ fn unknown_keys_and_names_fail_in_every_table() {
             "{}",
             "{ report = \"ItemsPlaced\", count = 1, area = \"Norfair\" }",
         ),
+    ])
+}
+
+fn unknown_queries() -> Vec<String> {
+    Vec::from([
         questions("{ extra = true }", "{}"),
         questions("{}", "{ extra = 0 }"),
         questions("{ room_states = [{ when = \"Always\", extra = 1 }] }", "{}"),
@@ -315,10 +343,24 @@ fn unknown_keys_and_names_fail_in_every_table() {
         )),
         ruled(&format!("{{ {} }}", DIVISORS.replace("energy", "health"))),
         ruled(&format!("{{ {} }}", DIVISORS.replace("100,", "0,"))),
-    ];
-    for text in &unknown {
-        assert_ne!(
+    ])
+}
+
+#[test]
+fn unknown_keys_and_names_fail_in_every_table() {
+    let known = known_vectors();
+    for text in &known {
+        assert_eq!(
             read(text).err(),
+            None,
+            "a known vector fails to read:\n{text}"
+        );
+    }
+    let [first, ..] = &known;
+    let unknown = unknown_frames(first).into_iter().chain(unknown_queries());
+    for text in unknown {
+        assert_ne!(
+            read(&text).err(),
             None,
             "an unknown key or name reads:\n{text}"
         );
@@ -347,10 +389,14 @@ fn duplicate_members_fail_to_read() {
         ),
     ];
     for text in &duplicate {
-        let error = match read(text) {
-            Err(error) => error,
-            Ok(_) => panic!("duplicate members read:\n{text}"),
-        };
-        assert_ne!(error.to_string().find("duplicate member"), None, "{error}");
+        let error = read(text)
+            .err()
+            .map(|error| error.to_string())
+            .unwrap_or_default();
+        assert_ne!(
+            error.find("duplicate member"),
+            None,
+            "duplicate members read:\n{text}\n{error}"
+        );
     }
 }
