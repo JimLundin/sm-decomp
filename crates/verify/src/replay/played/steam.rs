@@ -260,7 +260,6 @@ pub(crate) fn station(
     let readings = station
         .actors
         .vents()
-        .into_iter()
         .map(|vent| vent_reading(programs, vent))
         .collect::<Result<Vec<Reading>, Outcome>>()?;
     state(&readings)

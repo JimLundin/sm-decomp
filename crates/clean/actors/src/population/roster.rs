@@ -395,20 +395,14 @@ impl StationProgress {
 }
 
 impl ActorsFrame {
-    #[must_use]
-    pub fn colours(&self) -> Vec<ShownColours> {
-        self.turns
-            .iter()
-            .flat_map(|turn| turn.colours.iter().cloned())
-            .collect()
+    pub fn colours(&self) -> impl Iterator<Item = &ShownColours> {
+        self.turns.iter().flat_map(|turn| &turn.colours)
     }
 
-    #[must_use]
-    pub fn sounds(&self) -> Vec<EffectOffer> {
+    pub fn sounds(&self) -> impl Iterator<Item = EffectOffer> {
         self.turns
             .iter()
             .flat_map(|turn| turn.sounds().iter().copied())
-            .collect()
     }
 
     #[must_use]
@@ -600,8 +594,7 @@ impl StationActors {
         Slots::<StationActor, STATION_SLOTS>::slot(ordinal)
     }
 
-    #[must_use]
-    pub fn occupied(&self) -> Vec<(Slot, &StationActor)> {
+    pub fn occupied(&self) -> impl DoubleEndedIterator<Item = (Slot, &StationActor)> {
         self.slots.occupied()
     }
 
@@ -679,7 +672,7 @@ impl StationActors {
 
     #[must_use]
     pub fn is_contact_needed(&self) -> bool {
-        self.last_ridley().is_some() || self.overlay().is_some() || !self.vents().is_empty()
+        self.last_ridley().is_some() || self.overlay().is_some() || self.vents().next().is_some()
     }
 
     #[must_use]
@@ -716,45 +709,30 @@ impl StationActors {
         Some(overlay)
     }
 
-    #[must_use]
-    pub fn room_actors(&self) -> Vec<&RoomActor> {
-        self.occupied()
-            .into_iter()
-            .filter_map(|(_, actor)| match actor {
-                StationActor::Room(room) => Some(room),
-                StationActor::Head(_) => None,
-            })
-            .collect()
+    pub fn room_actors(&self) -> impl DoubleEndedIterator<Item = &RoomActor> {
+        self.occupied().filter_map(|(_, actor)| match actor {
+            StationActor::Room(room) => Some(room),
+            StationActor::Head(_) => None,
+        })
     }
 
-    #[must_use]
-    pub fn doors(&self) -> Vec<&CeresDoor> {
-        self.room_actors()
-            .into_iter()
-            .filter_map(|actor| match actor {
-                RoomActor::Door(door) => Some(door),
-                RoomActor::Vent(_) | RoomActor::MountedVent(_) => None,
-            })
-            .collect()
+    pub fn doors(&self) -> impl DoubleEndedIterator<Item = &CeresDoor> {
+        self.room_actors().filter_map(|actor| match actor {
+            RoomActor::Door(door) => Some(door),
+            RoomActor::Vent(_) | RoomActor::MountedVent(_) => None,
+        })
     }
 
-    #[must_use]
-    pub fn vents(&self) -> Vec<&Vent> {
-        self.room_actors()
-            .into_iter()
-            .filter_map(|actor| match actor {
-                RoomActor::Vent(vent) | RoomActor::MountedVent(MountedVent { vent, .. }) => {
-                    Some(vent)
-                }
-                RoomActor::Door(_) => None,
-            })
-            .collect()
+    pub fn vents(&self) -> impl DoubleEndedIterator<Item = &Vent> {
+        self.room_actors().filter_map(|actor| match actor {
+            RoomActor::Vent(vent) | RoomActor::MountedVent(MountedVent { vent, .. }) => Some(vent),
+            RoomActor::Door(_) => None,
+        })
     }
 
     #[must_use]
     pub fn mounted_vents(&self) -> Vec<(Slot, &MountedVent)> {
         self.occupied()
-            .into_iter()
             .filter_map(|(at, actor)| match actor {
                 StationActor::Room(RoomActor::MountedVent(vent)) => Some((at, vent)),
                 StationActor::Head(_)
@@ -779,25 +757,18 @@ impl StationActors {
 
     #[must_use]
     pub fn blocking(&self, rules: &Rules, program: &DoorProgram) -> Vec<Hitbox> {
-        blocking(
-            &Vec::from_iter(self.doors().into_iter().copied()),
-            rules,
-            program,
-        )
+        blocking(&Vec::from_iter(self.doors().copied()), rules, program)
     }
 
     #[must_use]
     pub fn can_restore_doors(&self, program: &DoorProgram) -> bool {
         self.doors()
-            .into_iter()
             .all(|door| program.can_admit(door.variant, door.cursor))
     }
 
     #[must_use]
     pub fn can_restore_vents(&self, programs: &VentPrograms) -> bool {
-        self.vents()
-            .into_iter()
-            .all(|vent| vent.restore(programs).is_some())
+        self.vents().all(|vent| vent.restore(programs).is_some())
     }
 
     #[must_use]
@@ -901,7 +872,7 @@ impl From<StationActors> for SavedRoster {
     fn from(actors: StationActors) -> Self {
         Self {
             head: actors.head().copied(),
-            rest: actors.room_actors().into_iter().copied().collect(),
+            rest: actors.room_actors().copied().collect(),
         }
     }
 }

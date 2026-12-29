@@ -369,7 +369,7 @@ impl Enemies {
 
 impl State {
     pub fn doors(&self) -> Vec<&CeresDoor> {
-        self.actors.doors().into_iter().collect()
+        self.actors.doors().collect()
     }
 
     #[must_use]
@@ -612,7 +612,7 @@ fn show_colours(
 ) -> Result<(), Fault> {
     let frame = &receipt.station;
     let lights = receipt.overlay.and_then(|turn| turn.lights);
-    for shown in &frame.colours() {
+    for shown in frame.colours() {
         match shown {
             ShownColours::Ridley(_, run) => ridley::show(run, content, palette)?,
             ShownColours::Beacon => {

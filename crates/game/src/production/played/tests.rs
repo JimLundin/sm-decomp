@@ -1288,11 +1288,7 @@ pub(super) fn set_station_head(
     &head: &actors::population::roster::HeadActor,
 ) {
     use actors::population::roster::StationActor;
-    let rest = actors
-        .room_actors()
-        .into_iter()
-        .copied()
-        .map(StationActor::Room);
+    let rest = actors.room_actors().copied().map(StationActor::Room);
     let roster = core::iter::once(StationActor::Head(Box::new(head)))
         .chain(rest)
         .collect();

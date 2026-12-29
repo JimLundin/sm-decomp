@@ -221,7 +221,7 @@ fn check_blocking(run: &Run, cut: u64) -> Result<(), Outcome> {
         146..=320 => 1,
         _ => 0,
     };
-    if added.occupants().len() != occupants || added.blocking().len() != blocking {
+    if added.occupants().count() != occupants || added.blocking().len() != blocking {
         Err(Outcome::Difference {
             cut,
             field: "ceres.shutter.blocking".into(),
@@ -305,7 +305,6 @@ fn check_room_population(run: &Run, turn: &rows::Turn) -> Result<(), Outcome> {
         .collect();
     let actual: Vec<SlotActor> = actors
         .occupied()
-        .into_iter()
         .map(|(slot, actor)| SlotActor {
             slot: slot.index(),
             actor: actor.clone(),
@@ -473,7 +472,6 @@ fn check_roster(
     assert_eq!(
         restored
             .occupied()
-            .into_iter()
             .map(|(slot, _)| slot.index())
             .collect::<Vec<usize>>(),
         (0..expected.len()).collect::<Vec<usize>>()
@@ -481,7 +479,6 @@ fn check_roster(
     assert_eq!(
         restored
             .occupied()
-            .into_iter()
             .map(|(_, actor)| actor.clone())
             .collect::<Vec<StationActor>>(),
         expected
@@ -590,11 +587,7 @@ fn set_warning_typing(
     actors: &mut StationActors,
     progress: actors::warning::state::WarningTypingProgress,
 ) {
-    let occupied: Vec<StationActor> = actors
-        .occupied()
-        .into_iter()
-        .map(|(_, actor)| actor.clone())
-        .collect();
+    let occupied: Vec<StationActor> = actors.occupied().map(|(_, actor)| actor.clone()).collect();
     let (first, rest) = occupied.split_first().expect("missing warning head");
     let head = match first {
         StationActor::Head(head) => Some(head.as_ref()),
