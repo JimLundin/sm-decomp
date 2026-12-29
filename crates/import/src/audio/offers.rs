@@ -59,14 +59,22 @@ struct CueIndex {
 }
 
 fn index_cues(sources: &EnumMap<CueId, CueSource>) -> Option<CueIndex> {
-    let mut cues = BTreeMap::new();
-    for (cue, entry) in sources {
-        let key = NativeCue::from_alias(entry.alias)?;
-        if cues.insert(key, cue).is_some() {
-            return None;
-        }
+    sources
+        .iter()
+        .try_fold(BTreeMap::new(), |map, (cue, row)| with_cue(map, cue, row))
+        .map(|cues| CueIndex { cues })
+}
+
+fn with_cue(
+    mut cues: BTreeMap<NativeCue, CueId>,
+    cue: CueId,
+    entry: &CueSource,
+) -> Option<BTreeMap<NativeCue, CueId>> {
+    let key = NativeCue::from_alias(entry.alias)?;
+    match cues.insert(key, cue) {
+        None => Some(cues),
+        Some(_) => None,
     }
-    Some(CueIndex { cues })
 }
 
 impl CueIndex {
