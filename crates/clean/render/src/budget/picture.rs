@@ -3,19 +3,24 @@ use super::draws::{Draw, Pieces, Placing};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TooManyPieces;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PictureRun<'pieces, T> {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PictureRun<T> {
     pub draw: Draw,
-    pub pieces: &'pieces [T],
+    pub pieces: Vec<T>,
+}
+
+struct RunShape {
+    draw: Draw,
+    length: usize,
 }
 
 pub fn picture_draws<T>(
     placing: Placing,
-    pieces: &[T],
+    pieces: Vec<T>,
     lone: impl Fn(&T) -> bool,
-) -> Result<Vec<PictureRun<'_, T>>, TooManyPieces> {
+) -> Result<Vec<PictureRun<T>>, TooManyPieces> {
     let pictured = |piece: &T| placing != Placing::Lone && !lone(piece);
-    pieces
+    let shapes = pieces
         .chunk_by(|a, b| pictured(a) && pictured(b))
         .map(|run| {
             let count = Pieces(u16::try_from(run.len()).map_err(|_| TooManyPieces)?);
@@ -29,7 +34,25 @@ pub fn picture_draws<T>(
                 Placing::Capped => Draw::Capped(count),
                 Placing::Lone => Draw::Lone,
             };
-            Ok(PictureRun { draw, pieces: run })
+            Ok(RunShape {
+                draw,
+                length: run.len(),
+            })
         })
-        .collect()
+        .collect::<Result<Vec<RunShape>, TooManyPieces>>()?;
+    let remaining = pieces.into_iter();
+    let runs = shapes.into_iter();
+    Ok(runs
+        .scan(remaining, |rest, shape| Some(next_run(rest, shape)))
+        .collect())
+}
+
+fn next_run<T>(
+    rest: &mut std::vec::IntoIter<T>,
+    RunShape { draw, length }: RunShape,
+) -> PictureRun<T> {
+    PictureRun {
+        draw,
+        pieces: rest.by_ref().take(length).collect(),
+    }
 }

@@ -84,16 +84,15 @@ fn a_picture_s_lone_pieces_each_take_a_lone_draw() {
         Placing::Lone,
         Placing::Capped,
     ];
-    let draws: Vec<Draw> = picture_draws(Placing::Capped, &pieces, |&piece| piece == Placing::Lone)
-        .unwrap()
-        .into_iter()
-        .map(|run| run.draw)
-        .collect();
+    let capped = Placing::Capped;
+    let runs = picture_draws(capped, pieces.into(), |&kind| kind == Placing::Lone);
+    let draws: Vec<Draw> = runs.unwrap().into_iter().map(|run| run.draw).collect();
     assert_eq!(
         draws,
         [Draw::Capped(Pieces(2)), Draw::Lone, Draw::Capped(Pieces(1))]
     );
-    let lone = picture_draws(Placing::Lone, &pieces, |&piece| piece == Placing::Lone).unwrap();
+    let lone_runs = picture_draws(Placing::Lone, pieces.into(), |&kind| kind == Placing::Lone);
+    let lone = lone_runs.unwrap();
     assert_eq!(
         lone.iter()
             .position(|run| run.draw != Draw::Lone || run.pieces.len() != 1),

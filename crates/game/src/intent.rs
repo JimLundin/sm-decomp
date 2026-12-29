@@ -50,8 +50,8 @@ impl SpriteDraw {
     pub(crate) fn runs(
         &self,
         placing: budget::Placing,
-    ) -> Result<Vec<PictureRun<'_, SpritePiece>>, TooManyPieces> {
-        budget::picture_draws(placing, &self.pieces, SpritePiece::is_lone)
+    ) -> Result<Vec<PictureRun<SpritePiece>>, TooManyPieces> {
+        budget::picture_draws(placing, self.pieces.clone(), SpritePiece::is_lone)
     }
 
     pub fn place(&mut self, map: &Spritemap, origin: ScreenPoint) {
