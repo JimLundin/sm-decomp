@@ -4466,17 +4466,15 @@ impl StationVector {
 
     fn check(&self) -> Vec<String> {
         let start = self.start();
-        let mut actors = self.actors();
-        let asked = actors.blocking(&Rules::default(), &door_fixture::reference());
-        let frame = match self.run(&actors, &start) {
-            Some(advance) => {
-                actors = advance.actors;
-                Some(advance.frame)
-            }
-            None => None,
+        let initial = self.actors();
+        let asked = initial.blocking(&Rules::default(), &door_fixture::reference());
+        let advanced = self.run(&initial, &start);
+        let actors = match &advanced {
+            Some(advance) => &advance.actors,
+            None => &initial,
         };
+        let frame = advanced.as_ref().map(|advance| &advance.frame);
         let turns = frame
-            .as_ref()
             .map(|observed| observed.turns.as_slice())
             .unwrap_or_default();
         let mut checks = Checks {
@@ -4488,7 +4486,7 @@ impl StationVector {
             let actual: Vec<TurnRow> = turns.iter().map(turn_row).collect();
             checks.compare("turns", expected, &actual);
         }
-        self.check_doors(&mut checks, &actors, turns);
+        self.check_doors(&mut checks, actors, turns);
         let started: Vec<usize> = turns
             .iter()
             .filter(|turn| turn.shake().is_some())
@@ -4497,10 +4495,10 @@ impl StationVector {
         if let Some(expected) = &after.started {
             checks.compare("started", expected, &started);
         }
-        self.check_blocking(&mut checks, &asked, frame.as_ref());
-        self.check_frame(&mut checks, frame.as_ref(), &start);
+        self.check_blocking(&mut checks, &asked, frame);
+        self.check_frame(&mut checks, frame, &start);
         if let Some(expected) = &after.actors {
-            checks.compare("actors", expected, &actor_names(&actors));
+            checks.compare("actors", expected, &actor_names(actors));
         }
         checks.failures
     }
