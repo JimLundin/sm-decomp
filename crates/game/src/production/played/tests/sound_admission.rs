@@ -246,8 +246,7 @@ fn quieting_orders_both_silences_before_the_disabled_draw() {
 
 #[test]
 fn brightening_draws_once_at_work_start_and_releases_on_completion() {
-    let mut room = sound_start(SoundStart::Crossing);
-    room.sender.current.sounds = Sounds::Disabled;
+    let mut room = muted(sound_start(SoundStart::Crossing));
     room.passage.replace_doors(Doors::Passing(Passage {
         phase: Phase::Brightening(FadeTime(14)),
         ..doorway()
@@ -259,6 +258,21 @@ fn brightening_draws_once_at_work_start_and_releases_on_completion() {
     let resumed = advance(&mut game, &completing_passage(), RoomDisplay::Discard).unwrap();
     assert_eq!(resumed.effects, []);
     assert_eq!(sender(&game).current.sounds, Sounds::Enabled);
+}
+
+fn muted(room: State) -> State {
+    let sender = room.sender;
+    let current = sender.current;
+    State {
+        sender: sound::SenderCheckpoint {
+            current: sound::OfferCurrent {
+                sounds: Sounds::Disabled,
+                ..current
+            },
+            ..sender
+        },
+        ..room
+    }
 }
 
 enum RoomSoundWork {

@@ -16,34 +16,40 @@ fn aiming_up(world: &crate::production::world::MovementWorld) -> super::super::A
 }
 
 fn drop_selected_pose(
-    content: &mut super::super::ProductionContent,
+    content: super::super::ProductionContent,
     initial: player::pose::Pose,
     selected: player::pose::Pose,
-) {
-    let movement = content.movement.as_mut().unwrap();
+) -> super::super::ProductionContent {
+    let movement = content.movement.as_deref().unwrap();
     let remaining = data::assets::samus::map::MAP
         .iter()
         .filter(|entry| entry.key != selected)
         .map(|entry| movement.pose(entry.key).copied().unwrap())
         .collect();
-    movement.poses = super::MovementPoses::new(remaining).unwrap();
+    let trimmed = super::super::MovementContent {
+        poses: super::MovementPoses::new(remaining).unwrap(),
+    };
     assert_ne!(
-        movement.pose(initial),
+        trimmed.pose(initial),
         None,
         "movement.pose(initial) must not be None"
     );
     assert_eq!(
-        movement.pose(selected),
+        trimmed.pose(selected),
         None,
         "movement.pose(selected) must be None"
     );
+    super::super::ProductionContent {
+        movement: Some(Box::new(trimmed)),
+        ..content
+    }
 }
 
 #[test]
 fn missing_selected_body_refuses_after_an_actual_pose_transition() {
     let super::super::tests::MovementFixture {
         production: admitted,
-        content: mut candidate,
+        content: complete,
         rules,
     } = movement();
     let mut control = admitted.clone();
@@ -58,7 +64,7 @@ fn missing_selected_body_refuses_after_an_actual_pose_transition() {
     };
     assert_eq!(selected, aimed);
 
-    drop_selected_pose(&mut candidate, initial, selected);
+    let candidate = drop_selected_pose(complete, initial, selected);
     let identity = Identity::new(&candidate, &rules).unwrap();
     let mut production = super::super::Production {
         context: Arc::new(Context {
