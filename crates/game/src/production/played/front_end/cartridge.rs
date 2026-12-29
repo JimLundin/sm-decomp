@@ -191,17 +191,21 @@ fn after_screen(before: &State, after: &State) -> Option<FrameOfWork> {
         return None;
     };
     if prior_screens.is_retiring_options() || matches!(prior_screens.screen, Screen::Options(_)) {
-        return crate::production::scene_mode::options_settings(&next_screens.screen)
-            .map(FrameOfWork::Options);
+        crate::production::scene_mode::options_settings(&next_screens.screen)
+            .map(FrameOfWork::Options)
+    } else {
+        after_file_select(&prior_screens.screen, &next_screens.screen)
     }
-    let Screen::FileSelect(file) = &prior_screens.screen else {
+}
+
+fn after_file_select(prior: &Screen, next: &Screen) -> Option<FrameOfWork> {
+    let Screen::FileSelect(file) = prior else {
         return None;
     };
     let FileSelectStage::Menu(_) = file.menu.stage else {
         return None;
     };
-    let chosen =
-        confirming(&next_screens.screen).filter(|_| confirming(&prior_screens.screen).is_none());
+    let chosen = confirming(next).filter(|_| confirming(prior).is_none());
     Some(FrameOfWork::FileSelect(FileSelectFrame::Menu(chosen)))
 }
 
