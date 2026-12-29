@@ -134,7 +134,9 @@ impl MovieSaves {
                 target.display()
             )?;
         }
-        if let (Some(PendingRung { frame, record }), Some(plan)) = (save.rung, &mut self.cutting) {
+        if let Some(PendingRung { frame, record }) = save.rung
+            && let Some(plan) = &mut self.cutting
+        {
             plan.ladder.add(frame, &record, &save.state)?;
             write!(
                 Output::Line,
