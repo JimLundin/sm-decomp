@@ -194,9 +194,14 @@ impl ScriptTurn {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FightTurnRefusal {
+    OutOfScope,
+}
+
 impl IntroRoomPlay for FightInput {
     type Picture = ();
-    type Refusal = ();
+    type Refusal = FightTurnRefusal;
 
     fn install(&mut self, _: IntroInstallation) -> Installation {
         Installation::Accepted
@@ -206,14 +211,14 @@ impl IntroRoomPlay for FightInput {
         &mut self,
         turn: IntroRoomTurn,
         _: IntroRoomContext<'_>,
-    ) -> Result<IntroRoomTurned<()>, ()> {
+    ) -> Result<IntroRoomTurned<()>, FightTurnRefusal> {
         let replies = match (*self, turn) {
             (Self::Scoped(fight), IntroRoomTurn::Fight { .. }) => Ok(EncounterReplies {
                 fight,
                 ..EncounterReplies::QUIET
             }),
             (Self::ScopedScene(replies), _) => Ok(replies),
-            _ => Err(()),
+            _ => Err(FightTurnRefusal::OutOfScope),
         }?;
         Ok(IntroRoomTurned {
             replies,
