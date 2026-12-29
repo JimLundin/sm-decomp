@@ -490,10 +490,10 @@ fn run_drawn(vector: &DrawnEnergyVector, library: &Library) {
         after, expected,
         "{id} ({source}): expected the energy her drawing keeps and the hurt count `after` gives"
     );
-    let only_initialized = vector.parts.contains(&HurtPart::Initialization)
+    if vector.parts.contains(&HurtPart::Initialization)
         && !vector.parts.contains(&HurtPart::Movement)
-        && !vector.parts.contains(&HurtPart::Palette);
-    if only_initialized {
+        && !vector.parts.contains(&HurtPart::Palette)
+    {
         assert_eq!(
             after,
             Appearance {
