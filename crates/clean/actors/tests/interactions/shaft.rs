@@ -573,7 +573,7 @@ fn resolve_vents(
         .unwrap()
         .vents
         .into_iter()
-        .map(|(at, request)| vent_contribution(at, &request))
+        .map(|vent| vent_contribution(vent.slot, &vent.request))
         .collect()
 }
 

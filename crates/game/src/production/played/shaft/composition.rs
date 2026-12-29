@@ -244,7 +244,7 @@ impl State {
                 actors
                     .vents
                     .into_iter()
-                    .map(|(slot, request)| vent_draw(slot, request)),
+                    .map(|vent| vent_draw(vent.slot, vent.request)),
             );
         let sampled = SampledPicture {
             platform: turn.lights.and_then(|lights| lights.platform),
