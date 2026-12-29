@@ -62,6 +62,7 @@ pub enum ExplosionSuppression {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct OfferCurrent {
     pub sounds: Sounds,
     pub demo: DemoPlayback,
