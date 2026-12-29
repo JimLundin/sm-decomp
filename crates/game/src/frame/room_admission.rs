@@ -302,7 +302,8 @@ impl Production {
             .played
             .as_ref()
             .ok_or(ShaftAdmissionFault::Scope)?;
-        let (hud, pictures) = room.locked_hud(assets, rules, progress);
+        let hud = room.locked_hud();
+        let pictures = room.locked_hud_content(assets, rules, progress);
         let content = super::escape_departure::Content {
             shaft: super::blackout::Content {
                 figures: assets.clock_figures.clone(),
@@ -383,21 +384,24 @@ fn room_snapshot(world: crate::State) -> Result<RoomSnapshot, AdmissionFault> {
 
 impl played::HudFrame {
     #[must_use]
-    pub(in crate::production) fn supplies(
-        progress: &Progress,
-        area: types::Area,
-    ) -> (hud::StockAtStart, hud::AreaMap) {
+    pub(in crate::production) fn stock_at_start(progress: &Progress) -> hud::StockAtStart {
         let inventory = &progress.inventory;
-        let stock = hud::StockAtStart {
+        hud::StockAtStart {
             counts: inventory.supplies.ammunition.map(|_, stock| stock.count),
             equipped: inventory.items_switched_on,
-        };
-        let map = if progress.maps[area].is_known() {
+        }
+    }
+
+    #[must_use]
+    pub(in crate::production) fn map_collected(
+        progress: &Progress,
+        area: types::Area,
+    ) -> hud::AreaMap {
+        if progress.maps[area].is_known() {
             hud::AreaMap::Collected
         } else {
             hud::AreaMap::Uncollected
-        };
-        (stock, map)
+        }
     }
 }
 

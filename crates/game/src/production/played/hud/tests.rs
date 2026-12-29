@@ -264,7 +264,7 @@ fn locked_hud_takes_stock_and_the_current_map_from_live_progress() {
 
     let room = state(Vec::new());
     let mut progress = Progress::default();
-    let (_, empty) = room.locked_hud(&content(), &rules(), &progress);
+    let empty = room.locked_hud_content(&content(), &rules(), &progress);
     assert_eq!(empty.map_collected, hud::AreaMap::Uncollected);
     assert_eq!(empty.stock, hud_frame().stock_at_start);
     progress
@@ -273,7 +273,7 @@ fn locked_hud_takes_stock_and_the_current_map_from_live_progress() {
         .insert(types::Item::VariaSuit);
     progress.inventory.supplies.ammunition[Ammo::Missiles].count = 3;
     progress.maps[room.passage.room.area] = MapStatus::Downloaded;
-    let (_, loaded) = room.locked_hud(&content(), &rules(), &progress);
+    let loaded = room.locked_hud_content(&content(), &rules(), &progress);
     assert_eq!(loaded.map_collected, hud::AreaMap::Collected);
     assert_eq!(loaded.stock.counts[Ammo::Missiles], 3);
     assert_eq!(loaded.stock.equipped, progress.inventory.items_switched_on);
@@ -284,8 +284,9 @@ fn the_locked_hud_refuses_a_frame_with_a_selection() {
     use crate::production::blackout::Fault;
     let content = content();
     let prepare = |played: &State| {
-        let (mut locked, assets) =
-            played.locked_hud(&content, &rules(), &session::progress::Progress::default());
+        let mut locked = played.locked_hud();
+        let assets =
+            played.locked_hud_content(&content, &rules(), &session::progress::Progress::default());
         locked
             .prepare(
                 &assets,
