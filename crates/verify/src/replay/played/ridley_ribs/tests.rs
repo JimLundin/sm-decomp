@@ -434,8 +434,8 @@ fn receipts(record: &FrameRecord) -> Result<Vec<Receipt>, Outcome> {
         .read(&record.wram)
         .map_err(|_| data_failure(Some(record.index), "native ribs art"))?;
     let (descriptors, _) = table.as_chunks::<7>();
-    let strips = descriptors
-        .first_chunk::<{ STRIP_STARTS.len() }>()
+    let strips: &[[u8; 7]; 2] = descriptors
+        .first_chunk()
         .ok_or_else(|| data_failure(Some(record.index), "native ribs art"))?;
     Ok(strips
         .iter()
