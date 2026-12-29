@@ -30,6 +30,11 @@ pub(crate) fn oam_low(bytes: &[u8]) -> Option<[OamEntry; OAM_SPRITES]> {
     }))
 }
 
+fn high_bits(high: &[u8], slot: usize) -> Option<u8> {
+    high.get(slot / 4)
+        .map(|byte| (byte >> ((slot % 4).strict_mul(2))) & 3)
+}
+
 pub(crate) fn packed_oam(raw: &[u8], slots: core::ops::Range<usize>) -> Option<Vec<u8>> {
     const LOW_ENTRY_BYTES: usize = 4;
     let (low, high) = raw.split_at_checked(OAM_SPRITES * LOW_ENTRY_BYTES)?;
@@ -39,11 +44,11 @@ pub(crate) fn packed_oam(raw: &[u8], slots: core::ops::Range<usize>) -> Option<V
         .iter()
         .enumerate()
         .flat_map(|(offset, entry)| {
-            let slot = slots.start.strict_add(offset);
-            let bits = high
-                .get(slot / 4)
-                .map(|byte| (byte >> ((slot % 4).strict_mul(2))) & 3);
-            entry.iter().copied().map(Some).chain([bits])
+            entry
+                .iter()
+                .copied()
+                .map(Some)
+                .chain([high_bits(high, slots.start.strict_add(offset))])
         })
         .collect()
 }
@@ -190,12 +195,13 @@ impl Sprite {
             .wrapping_add(i16::from(column).wrapping_mul(i16::from(TILE_PIXELS)))
     }
 
+    fn is_fetched_column(&self, column: u8) -> bool {
+        self.x == -SCREEN_WIDTH || (LEFTMOST_TILE_X..SCREEN_WIDTH).contains(&self.tile_x(column))
+    }
+
     fn fetch(&mut self, row: u8, available: usize) -> usize {
         let fetched_columns = (0..self.size.width / TILE_PIXELS)
-            .filter(|&column| {
-                self.x == -SCREEN_WIDTH
-                    || (LEFTMOST_TILE_X..SCREEN_WIDTH).contains(&self.tile_x(column))
-            })
+            .filter(|&column| self.is_fetched_column(column))
             .take(available);
         let remaining = available.saturating_sub(fetched_columns.clone().count());
         let mask = fetched_columns.fold(0u8, |mask, column| mask | (1 << column));
@@ -323,6 +329,22 @@ impl Sprite {
     }
 }
 
+fn sample_at(
+    tile: &data::assets::art::Tile,
+    flip_x: AxisFlip,
+    flip_y: AxisFlip,
+    offset: Pair<u8>,
+) -> Option<SpriteSample> {
+    let Pair { x, y } = offset;
+    let row = flipped_offset(y, TILE_PIXELS, flip_y);
+    let col = flipped_offset(x, TILE_PIXELS, flip_x);
+    let &index = tile.0.get(usize::from(row))?.get(usize::from(col))?;
+    Some(SpriteSample {
+        offset,
+        palette_index: index,
+    })
+}
+
 const fn flipped_offset(at: u8, width: u8, flipped: AxisFlip) -> u8 {
     if flipped.reversed() {
         width.wrapping_sub(1).wrapping_sub(at)
@@ -407,16 +429,7 @@ impl SpriteTile {
             .filter(move |y| shown_rows & (1 << y) != 0)
             .flat_map(move |y| (0..TILE_PIXELS).map(move |x| Pair { x, y }))
             .filter(move |Pair { x, .. }| shown_columns & (1 << x) != 0)
-            .filter_map(move |offset| {
-                let Pair { x, y } = offset;
-                let row = flipped_offset(y, TILE_PIXELS, flip_y);
-                let col = flipped_offset(x, TILE_PIXELS, flip_x);
-                let &index = tile.0.get(usize::from(row))?.get(usize::from(col))?;
-                Some(SpriteSample {
-                    offset,
-                    palette_index: index,
-                })
-            })
+            .filter_map(move |offset| sample_at(tile, flip_x, flip_y, offset))
     }
 
     fn drawing(&self, art: &data::assets::art::Tile) -> Vec<u8> {

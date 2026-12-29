@@ -37,6 +37,16 @@ struct OfferOrder {
     offers: Vec<(SoundGroup, CueId)>,
 }
 
+impl OfferOrder {
+    fn is_kept_by(&self, offers: &[NativeOffer]) -> bool {
+        offers
+            .iter()
+            .filter(|offer| offer.cut == self.cut)
+            .map(|offer| (offer.group, offer.cue))
+            .eq(self.offers.iter().copied())
+    }
+}
+
 impl SenderPacket {
     pub(crate) fn input_path(&self) -> &str {
         &self.inputs.path
@@ -60,16 +70,15 @@ impl SenderPacket {
     }
 
     fn is_order_consistent(&self, offers: &[NativeOffer]) -> bool {
-        self.simultaneous.iter().all(|order| {
-            offers
-                .iter()
-                .filter(|offer| offer.cut == order.cut)
-                .map(|offer| (offer.group, offer.cue))
-                .eq(order.offers.iter().copied())
-        }) && !offers.windows(2).any(|pair| {
-            matches!(pair, [first, second] if first.cut == second.cut && first.group != second.group
-                && !self.simultaneous.iter().any(|order| order.cut == first.cut))
-        })
+        self.simultaneous
+            .iter()
+            .all(|order| order.is_kept_by(offers))
+            && !offers.windows(2).any(|pair| self.is_unordered_pair(pair))
+    }
+
+    fn is_unordered_pair(&self, pair: &[NativeOffer]) -> bool {
+        matches!(pair, [first, second] if first.cut == second.cut && first.group != second.group
+            && !self.simultaneous.iter().any(|order| order.cut == first.cut))
     }
 }
 
@@ -212,6 +221,18 @@ pub(super) enum RecordedProgress {
 }
 
 impl NativeOffer {
+    fn is_intervening_contact(&self, offer: &Self, fifo: &Fifo) -> bool {
+        self.group == SoundGroup::Contact
+            && self.exec_master_ticks > offer.exec_master_ticks
+            && self.prefetch_master_ticks < fifo.master_ticks
+    }
+
+    fn is_contact_seed(&self, cut: u64, seed_master_ticks: u64) -> bool {
+        self.group == SoundGroup::Contact
+            && self.cut == cut
+            && self.seed.now_master_ticks == seed_master_ticks
+    }
+
     fn checked_current(&self, cut: u64) -> Result<OfferCurrent, Outcome> {
         if self.current.permission() == self.permission {
             Ok(self.current)
@@ -396,11 +417,9 @@ fn uninterrupted_contact(
                 .zip(fifos.get(source_id))
                 .ok_or_else(|| data_failure(Some(cut), "native Contact offer bracket"))?;
             if offer.group != SoundGroup::Contact
-                || offers.iter().any(|later| {
-                    later.group == SoundGroup::Contact
-                        && later.exec_master_ticks > offer.exec_master_ticks
-                        && later.prefetch_master_ticks < fifo.master_ticks
-                })
+                || offers
+                    .iter()
+                    .any(|later| later.is_intervening_contact(offer, fifo))
             {
                 Err(data_failure(
                     Some(cut),
@@ -470,11 +489,7 @@ pub(crate) fn contact_ingress(
         .offers(path)?
         .into_iter()
         .enumerate()
-        .filter(|(_, offer)| {
-            offer.group == SoundGroup::Contact
-                && offer.cut == cut
-                && offer.seed.now_master_ticks == seed_master_ticks
-        });
+        .filter(|(_, offer)| offer.is_contact_seed(cut, seed_master_ticks));
     let (Some((id, offer)), None) = (matching.next(), matching.next()) else {
         return Err(data_failure(Some(cut), "native Contact ingress identity"));
     };
@@ -572,9 +587,12 @@ fn constructed_bank(control: &SenderOfferControl, cut: u64) -> Result<EffectBank
         .chain(&control.cues)
         .copied()
         .collect();
-    let rows = cues.into_iter().map(|cue| {
-        EffectBankRow::new(cue, control.group, EffectOccasion::Usual, control.allowance)
-    });
+    let &SenderOfferControl {
+        group, allowance, ..
+    } = control;
+    let rows = cues
+        .into_iter()
+        .map(|cue| EffectBankRow::new(cue, group, EffectOccasion::Usual, allowance));
     EffectBank::new(rows).map_err(|_| data_failure(Some(cut), "constructed sender effect bank"))
 }
 
