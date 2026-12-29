@@ -45,7 +45,7 @@ impl State {
         answers: &impl Answers,
     ) -> Result<FrameReport, Fault> {
         let mut output = ScreenOutput {
-            clock: *clock,
+            clock: clock.as_ref().copied(),
             ..ScreenOutput::default()
         };
         let retiring_options = matches!(self, Self::Screens(screens) if screens.retiring_options());
@@ -194,12 +194,16 @@ impl ScreenOutput {
 }
 
 fn flight_handoff(event: &OpeningEvent) -> Option<flow::modes::HandOn<()>> {
-    if let OpeningEvent::Admitted(handoff) = event
-        && handoff.owner == Mode::FlightToCeres
-    {
-        Some(handoff.clone())
-    } else {
-        None
+    match event {
+        OpeningEvent::Admitted(handoff) => Some(handoff)
+            .filter(|offered| offered.owner == Mode::FlightToCeres)
+            .cloned(),
+        OpeningEvent::Work(_)
+        | OpeningEvent::Service(_)
+        | OpeningEvent::LoadReturned(_)
+        | OpeningEvent::Sample(..)
+        | OpeningEvent::Offer { .. }
+        | OpeningEvent::Effects(_) => None,
     }
 }
 

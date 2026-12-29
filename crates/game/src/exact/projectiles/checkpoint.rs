@@ -171,7 +171,8 @@ fn serialize_clip<S: Serializer>(
     clip: impl Borrow<beam::ClipId>,
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
-    serializer.serialize_str(archived_clip_name(*clip.borrow()))
+    let &id = clip.borrow();
+    serializer.serialize_str(archived_clip_name(id))
 }
 
 fn deserialize_clip<'de, D: Deserializer<'de>>(deserializer: D) -> Result<beam::ClipId, D::Error> {
@@ -202,7 +203,8 @@ fn serialize_appearance<S: Serializer>(
     appearance: impl Borrow<beam::TrailAppearanceId>,
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
-    serializer.serialize_str(&appearance_name(*appearance.borrow()))
+    let &id = appearance.borrow();
+    serializer.serialize_str(&appearance_name(id))
 }
 
 fn deserialize_appearance<'de, D: Deserializer<'de>>(
@@ -230,12 +232,9 @@ mod picture {
         deserializer: D,
     ) -> Result<Option<PictureId>, D::Error> {
         Option::<String>::deserialize(deserializer)?
-            .map(|name| {
-                name.parse::<u16>()
-                    .map(PictureId)
-                    .map_err(|_| serde::de::Error::custom("projectile picture identifier"))
-            })
+            .map(|name| name.parse::<u16>().map(PictureId))
             .transpose()
+            .map_err(|_| serde::de::Error::custom("projectile picture identifier"))
     }
 }
 
