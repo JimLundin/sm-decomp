@@ -94,9 +94,9 @@ const fn is_past_table(kind: u8, bts: u8) -> bool {
     )
 }
 
-fn by_area<T: Copy>(tables: &[[T; 256]], area: Area, bts: u8) -> Option<T> {
+fn by_area<T>(tables: &[[T; 256]], area: Area, bts: u8) -> Option<&T> {
     let row = usize::from(u8::from(area));
-    tables.get(row)?.get(usize::from(bts)).copied()
+    tables.get(row)?.get(usize::from(bts))
 }
 
 impl Reactions {
@@ -177,6 +177,7 @@ impl Reactions {
             }
             BlockKind::ShootableAir(PlmChoice::Common(_)) | BlockKind::Shootable(_) => Some(
                 by_area(&self.tables.shootable, area, bts)
+                    .copied()
                     .flatten()
                     .unwrap_or(Mark::NO_FAMILY),
             ),
@@ -205,7 +206,7 @@ impl Reactions {
     }
 
     fn special_mark(&self, kind: BlockKind, area: Area, bts: u8) -> Mark {
-        match by_area(&self.tables.special, area, bts).flatten() {
+        match by_area(&self.tables.special, area, bts).copied().flatten() {
             Some(mark) => mark,
             None => Mark::Other(self.bombed_special(kind, area, bts)),
         }
@@ -215,7 +216,9 @@ impl Reactions {
         let BlockKind::Special(_) = kind else {
             return OtherMetAs::NoFamily;
         };
-        by_area(&self.tables.special_bombed, area, bts).unwrap_or(OtherMetAs::NoFamily)
+        by_area(&self.tables.special_bombed, area, bts)
+            .copied()
+            .unwrap_or(OtherMetAs::NoFamily)
     }
 
     fn inside(&self, kind: BlockKind, area: Area) -> Inside {
@@ -225,7 +228,9 @@ impl Reactions {
         if raw & AREA_TABLE == 0 {
             Inside::HoldsNoPlace
         } else {
-            by_area(&self.tables.inside, area, raw).unwrap_or(Inside::HoldsNoPlace)
+            by_area(&self.tables.inside, area, raw)
+                .copied()
+                .unwrap_or(Inside::HoldsNoPlace)
         }
     }
 
