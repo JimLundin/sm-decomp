@@ -1,4 +1,3 @@
-use crate::fading::fades;
 use crate::music::AFTER_ITS_SET;
 use core::num::Wrapping;
 
@@ -231,12 +230,10 @@ impl State {
     }
 
     fn fade_out(&mut self, rules: Rules) {
-        if fades(
-            &mut self.brightness,
-            &mut self.fade_count,
-            rules.picture_darkens(),
-        ) == Progress::Done
-        {
+        let fading = render::light::fade(self.brightness, self.fade_count, rules.picture_darkens());
+        self.brightness = fading.light;
+        self.fade_count = fading.count;
+        if fading.progress == Progress::Done {
             self.end();
         }
     }

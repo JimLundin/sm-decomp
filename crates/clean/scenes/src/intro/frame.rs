@@ -13,7 +13,6 @@ use crate::intro::content::IntroContent;
 use crate::intro::delivery::page_four_begins;
 use crate::intro::discovery::{DiscoveryReply, discovery_signals, page_three_begins};
 use crate::intro::dissolve::Crossing;
-use crate::intro::fade::light_fades;
 use crate::intro::flashback::{FightReply, fight_signals, hide_asked_in, page_two_begins};
 use crate::intro::pages::letters_glow;
 use crate::intro::report::{
@@ -353,7 +352,7 @@ impl FrameAwaitingReply<'_> {
 }
 
 fn fade_out(state: &mut IntroState, rules: Rules, report: &mut IntroReport) {
-    if light_fades(state, rules.picture_darkens()) == Progress::Done {
+    if state.light_fades(rules.picture_darkens()) == Progress::Done {
         state.intro_ends(report);
     }
 }

@@ -3,6 +3,7 @@ use crate::file_select::state::{FileSelectStage, FileSelectState, MenuState};
 use crate::menu::FrameEnd;
 use types::{ControllerButton, Set};
 
+use crate::file_select::fade::MenuFrame;
 use crate::file_select::input::SaveMemory;
 use crate::file_select::report::{FileSelectReport, UnsupportedWayOut};
 use crate::file_select::rules::Rules;
@@ -41,7 +42,9 @@ impl FileSelectState {
         match self.stage {
             FileSelectStage::Loading(step) => self.load_frame(step, save, rules.menu_pace),
             FileSelectStage::Menu(ref mut menu) => {
-                menu.menu_frame(pressed, &mut self.screen, rules)
+                let framed = menu.menu_frame(pressed, self.screen, rules);
+                self.screen = framed.screen;
+                framed.report
             }
         }
     }
@@ -51,24 +54,34 @@ impl MenuState {
     fn menu_frame(
         &mut self,
         pressed: Set<ControllerButton>,
-        screen: &mut render::light::ScreenLight,
+        screen: render::light::ScreenLight,
         rules: Rules,
-    ) -> FileSelectReport {
+    ) -> MenuFrame {
         match self.phase {
-            MenuPhase::LoadEnding => self.end_load(),
+            MenuPhase::LoadEnding => MenuFrame {
+                report: self.end_load(),
+                screen,
+            },
             MenuPhase::Brightening => {
                 self.fade(screen, rules.menu_brightens(), MenuPhase::Choosing)
             }
-            MenuPhase::Choosing => self.choose(menu::actions(pressed), rules.helmet_turn),
-            MenuPhase::Confirming { chosen, turn_left } => {
-                self.turn(chosen, turn_left, menu::actions(pressed))
-            }
+            MenuPhase::Choosing => MenuFrame {
+                report: self.choose(menu::actions(pressed), rules.helmet_turn),
+                screen,
+            },
+            MenuPhase::Confirming { chosen, turn_left } => MenuFrame {
+                report: self.turn(chosen, turn_left, menu::actions(pressed)),
+                screen,
+            },
             MenuPhase::Leaving => self.fade(
                 screen,
                 rules.menu_dims(),
                 MenuPhase::Out(WayOut::OptionsBegin),
             ),
-            MenuPhase::Out(_) => FileSelectReport::NOTHING,
+            MenuPhase::Out(_) => MenuFrame {
+                report: FileSelectReport::NOTHING,
+                screen,
+            },
         }
     }
 }

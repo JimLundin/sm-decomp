@@ -1,4 +1,3 @@
-use crate::fading::fades;
 use crate::intro::state::{IntroStage, IntroState};
 use render::light::{AtEnd, Due, FadeCount, FadeRow, Levels, Pace, Progress, Way};
 
@@ -22,11 +21,14 @@ pub(crate) const SLOW_DARKENS: FadeRow = FadeRow {
     ..SLOW_BRIGHTENS
 };
 
-pub(crate) const fn light_fades(state: &mut IntroState, row: FadeRow) -> Progress {
-    fades(&mut state.brightness, &mut state.fade, row)
-}
-
 impl IntroState {
+    pub(crate) const fn light_fades(&mut self, row: FadeRow) -> Progress {
+        let fading = render::light::fade(self.brightness, self.fade, row);
+        self.brightness = fading.light;
+        self.fade = fading.count;
+        fading.progress
+    }
+
     pub(crate) fn intro_ends(&mut self, report: &mut IntroReport) {
         self.stage = IntroStage::Done;
         self.clear_scene();
