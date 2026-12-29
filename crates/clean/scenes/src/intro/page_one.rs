@@ -3,7 +3,7 @@ use render::light::Progress;
 
 use crate::intro::content::IntroContent;
 use crate::intro::dissolve::DISSOLVE_FROM;
-use crate::intro::fade::{SLOW_BRIGHTENS, light_fades};
+use crate::intro::fade::SLOW_BRIGHTENS;
 use crate::intro::report::{IntroEvent, IntroReport};
 use crate::intro::scene::SETTLED_PICTURE_HEIGHT;
 use crate::music::AFTER_ITS_SET;
@@ -38,7 +38,7 @@ impl IntroState {
     }
 
     pub(crate) fn page_one_brightens(&mut self) {
-        if light_fades(self, SLOW_BRIGHTENS) == Progress::Done {
+        if self.light_fades(SLOW_BRIGHTENS) == Progress::Done {
             self.stage = IntroStage::Text;
         }
     }

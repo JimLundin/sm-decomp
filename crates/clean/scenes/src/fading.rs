@@ -1,4 +1,4 @@
-use render::light::{AtEnd, FadeCount, FadeRow, Levels, Pace, Progress, ScreenLight, Way, fade};
+use render::light::{AtEnd, FadeRow, Levels, Pace, Way};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct FadeBothWays {
@@ -32,15 +32,4 @@ impl FadeBothWays {
             at_end: self.at_end,
         }
     }
-}
-
-pub(crate) const fn fades(
-    light: &mut ScreenLight,
-    count: &mut FadeCount,
-    row: FadeRow,
-) -> Progress {
-    let faded = fade(*light, *count, row);
-    *light = faded.light;
-    *count = faded.count;
-    faded.progress
 }

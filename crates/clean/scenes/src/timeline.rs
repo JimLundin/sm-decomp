@@ -5,7 +5,6 @@ use types::program::{self, At, Cursor, Flow, Frames, StepIndex};
 use types::{ControllerButton, Set};
 
 use crate::cut::CutEnd;
-use crate::fading::fades;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TimelineLight {
@@ -32,6 +31,13 @@ impl TimelineLight {
 
     const fn showing(self, light: ScreenLight) -> Self {
         Self { light, ..self }
+    }
+
+    const fn fade(&mut self, row: FadeRow) -> Progress {
+        let fading = render::light::fade(self.light, self.fade_count, row);
+        self.light = fading.light;
+        self.fade_count = fading.count;
+        fading.progress
     }
 }
 
@@ -285,7 +291,7 @@ impl<T: Copy + Eq> TimelineTurn<'_, T> {
     }
 
     const fn fade(&mut self, row: FadeRow, then: TimelineContinuation) -> Flow {
-        match fades(&mut self.display.light, &mut self.display.fade_count, row) {
+        match self.display.fade(row) {
             Progress::Going => Flow::Stay,
             Progress::Done => then.flow(),
         }

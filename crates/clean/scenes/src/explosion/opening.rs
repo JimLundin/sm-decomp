@@ -1,7 +1,6 @@
 use crate::explosion::state::{
     DarkFrames, ExplosionScene, ExplosionStage, ExplosionState, PictureAge, PlaneView,
 };
-use crate::fading::fades;
 use render::light::{AtEnd, Due, FadeCount, FadeRow, Levels, Pace, Progress, ScreenLight, Way};
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom};
 use sound::{MusicAdmission, MusicReply, MusicRequest, MusicSet, MusicTrack};
@@ -78,7 +77,7 @@ impl ExplosionState {
 
     pub(super) fn brighten(&mut self) {
         self.pose = plane::receding(self.pose);
-        if fades(&mut self.light, &mut self.fade, STATION_BRIGHTENS) == Progress::Done {
+        if self.fade_light(STATION_BRIGHTENS) == Progress::Done {
             self.stage = ExplosionStage::Station;
         }
     }

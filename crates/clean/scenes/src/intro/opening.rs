@@ -3,7 +3,7 @@ use crate::music::AFTER_ITS_SET;
 use render::light::{FadeCount, Progress, ScreenLight};
 use sound::{MusicAdmission, MusicChange, MusicReply, MusicRequest, MusicSet, MusicTrack};
 
-use crate::intro::fade::{SLOW_BRIGHTENS, SLOW_DARKENS, light_fades};
+use crate::intro::fade::{SLOW_BRIGHTENS, SLOW_DARKENS};
 use crate::intro::report::{IntroEvent, IntroReport, LENT_EQUIPMENT};
 
 const OPENING_FADE_FRAMES: u16 = 3;
@@ -43,7 +43,7 @@ impl IntroState {
     }
 
     pub(crate) fn opening_brightens(&mut self) {
-        if light_fades(self, SLOW_BRIGHTENS) == Progress::Done {
+        if self.light_fades(SLOW_BRIGHTENS) == Progress::Done {
             self.stage = IntroStage::OpeningPause;
             self.wait = StageWait::BEFORE_FIRST_TUNE;
         }
@@ -80,7 +80,7 @@ impl IntroState {
     }
 
     pub(crate) fn opening_darkens(&mut self) {
-        if light_fades(self, SLOW_DARKENS) == Progress::Done {
+        if self.light_fades(SLOW_DARKENS) == Progress::Done {
             self.stage = IntroStage::PageOneMadeReady;
         }
     }
