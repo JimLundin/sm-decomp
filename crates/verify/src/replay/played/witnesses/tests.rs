@@ -81,14 +81,41 @@ impl OmittedTable {
 
 #[test]
 fn indexes_declare_every_played_witness_table() {
-    use OmittedTable::{FrontEnd, RoomVideo, Shaft, Shared};
-
-    let mut document = OneCaseIndex::with_case("ridley/alternate-rise-hit");
+    let document = OneCaseIndex::with_case("ridley/alternate-rise-hit");
     assert_eq!(Index::parse(&document.text()).err(), None);
     let refusal = Outcome::DataFailure {
         cut: None,
         source: "played witness catalogue".into(),
     };
+    check_omitted_tables(&document, &refusal);
+
+    let mut local = document.played_witnesses.clone().unwrap();
+    local.room_video.as_mut().unwrap().overlay_pieces = 10;
+    let overridden = OneCaseIndex {
+        case: Vec::from_iter(document.case.into_iter().map(|case| Case {
+            played_witnesses: Some(local.clone()),
+            ..case
+        })),
+        ..document
+    };
+    let index = Index::parse(&overridden.text()).unwrap();
+    let resolved = super::selected(index.cases.first().expect("the indexed case")).unwrap();
+    assert_eq!(resolved.room_video().unwrap().overlay_pieces, 10);
+
+    let obsolete = OneCaseIndex {
+        format: 1,
+        ..overridden
+    };
+    assert_eq!(
+        Index::parse(&obsolete.text()).err(),
+        Some(IndexFault::Schema)
+    );
+    assert_eq!(super::parse(&obsolete.text()).err(), Some(refusal));
+}
+
+fn check_omitted_tables(document: &OneCaseIndex, refusal: &Outcome) {
+    use OmittedTable::{FrontEnd, RoomVideo, Shaft, Shared};
+
     for missing in [Shared, RoomVideo, Shaft, FrontEnd] {
         let copied = document.clone();
         let partial = OneCaseIndex {
@@ -109,27 +136,10 @@ fn indexes_declare_every_played_witness_table() {
         );
         assert_eq!(
             super::parse(&text).as_ref().err(),
-            Some(&refusal),
+            Some(refusal),
             "{omitted}"
         );
     }
-
-    let mut local = document.played_witnesses.clone().unwrap();
-    local.room_video.as_mut().unwrap().overlay_pieces = 10;
-    document.case[0].played_witnesses = Some(local);
-    let index = Index::parse(&document.text()).unwrap();
-    let resolved = super::selected(index.cases.first().expect("the indexed case")).unwrap();
-    assert_eq!(resolved.room_video().unwrap().overlay_pieces, 10);
-
-    let obsolete = OneCaseIndex {
-        format: 1,
-        ..document
-    };
-    assert_eq!(
-        Index::parse(&obsolete.text()).err(),
-        Some(IndexFault::Schema)
-    );
-    assert_eq!(super::parse(&obsolete.text()).err(), Some(refusal));
 }
 
 #[test]
@@ -148,11 +158,18 @@ fn witness_windows_include_both_cuts_of_the_named_row() {
         first: 239,
         last: 241,
     };
-    assert!(window.contains(RowLocation::new("hall", 239)));
-    assert!(window.contains(RowLocation::new("hall", 241)));
-    assert!(!window.contains(RowLocation::new("hall", 238)));
-    assert!(!window.contains(RowLocation::new("hall", 242)));
-    assert!(!window.contains(RowLocation::new("shaft", 239)));
+    let places = [
+        RowLocation::new("hall", 238),
+        RowLocation::new("hall", 239),
+        RowLocation::new("hall", 241),
+        RowLocation::new("hall", 242),
+        RowLocation::new("shaft", 239),
+    ];
+    let covered = Vec::from_iter(places.into_iter().filter(|&place| window.contains(place)));
+    assert_eq!(
+        covered,
+        [RowLocation::new("hall", 239), RowLocation::new("hall", 241)]
+    );
 }
 
 #[test]

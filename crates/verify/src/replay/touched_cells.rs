@@ -29,13 +29,13 @@ struct Reached {
     cell: Xy<u16>,
     way: Way,
 }
-#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum MovementSkip {
     Absent,
     Present,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, PartialEq, Eq, Deserialize)]
 enum SkipReason {
     FacingPlayer,
 }

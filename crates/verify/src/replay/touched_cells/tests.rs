@@ -1,4 +1,4 @@
-use super::Receipt;
+use super::{MovementSkip, Receipt, SkipReason};
 
 const CUT: &str = r#"
 format = 1
@@ -11,13 +11,19 @@ inside = []
 
 #[test]
 fn skip_presence_and_reason_agree() {
-    for (presence, reason) in [
-        ("Absent", ""),
-        ("Present", "movement_skip = 'FacingPlayer'"),
+    for (presence, reason, status, skip) in [
+        ("Absent", "", MovementSkip::Absent, None),
+        (
+            "Present",
+            "movement_skip = 'FacingPlayer'",
+            MovementSkip::Present,
+            Some(SkipReason::FacingPlayer),
+        ),
     ] {
         let header = format!("{CUT}movement_skip_status = '{presence}'\n");
         let receipt: Receipt = toml::from_str(&format!("{header}{reason}")).unwrap();
-        assert!(receipt.has_consistent_skip());
+        assert_eq!(receipt.movement_skip_status, status);
+        assert_eq!(receipt.movement_skip, skip);
         for extra in [
             "movement_skip_present = false",
             "movement_skip = false",
@@ -32,12 +38,25 @@ fn skip_presence_and_reason_agree() {
             );
         }
     }
-    for fields in [
-        "movement_skip_status = 'Present'",
-        "movement_skip_status = 'Absent'\nmovement_skip = 'FacingPlayer'",
+}
+
+#[test]
+fn disagreeing_skip_fields_parse_and_retired_fields_refuse() {
+    for (fields, status, skip) in [
+        (
+            "movement_skip_status = 'Present'",
+            MovementSkip::Present,
+            None,
+        ),
+        (
+            "movement_skip_status = 'Absent'\nmovement_skip = 'FacingPlayer'",
+            MovementSkip::Absent,
+            Some(SkipReason::FacingPlayer),
+        ),
     ] {
         let receipt: Receipt = toml::from_str(&format!("{CUT}{fields}")).unwrap();
-        assert!(!receipt.has_consistent_skip());
+        assert_eq!(receipt.movement_skip_status, status);
+        assert_eq!(receipt.movement_skip, skip);
     }
     for retired in [
         "movement_skip_present = false",

@@ -26,8 +26,7 @@ fn check_batch(
     let span = tiles::warning_sheet(drawing, patch).unwrap();
     let held = before.vram.get(span.clone()).expect("held sheet span");
     let expected = drawing.get(span.clone()).expect("drawn sheet span");
-    let pending = held != expected;
-    assert!(pending, "{row} {number} held art");
+    assert!(held.ne(expected), "{row} {number} held art");
     assert!(
         after.vram.get(span) == Some(expected),
         "{row} {number} transferred art"
