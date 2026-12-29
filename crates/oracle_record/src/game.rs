@@ -5,7 +5,7 @@ pub struct WaitSite {
     pub loop_pcs: &'static [u32],
 }
 
-pub const WAIT_SITES: [WaitSite; 3] = [
+pub const WAIT_SITES: &[WaitSite] = &[
     WaitSite {
         routine: "$80:8338 Wait for NMI (LDA $05B4; BNE)",
         entry: 0x80_8338,
