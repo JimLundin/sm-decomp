@@ -491,10 +491,14 @@ fn assert_dispatch_events(
 }
 
 fn admission(event: &OpeningEvent) -> Option<&flow::modes::HandOn<()>> {
-    if let OpeningEvent::Admitted(entry) = event {
-        Some(entry)
-    } else {
-        None
+    match event {
+        OpeningEvent::Admitted(entry) => Some(entry),
+        OpeningEvent::Work(_)
+        | OpeningEvent::Service(_)
+        | OpeningEvent::LoadReturned(_)
+        | OpeningEvent::Sample(..)
+        | OpeningEvent::Offer { .. }
+        | OpeningEvent::Effects(_) => None,
     }
 }
 
