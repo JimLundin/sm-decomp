@@ -27,15 +27,22 @@ fn pixels(view: Position) -> Pair<Px> {
 }
 
 fn write_all(batch: &mut NmiBatch, draws: &SideDraws<'_>) -> Result<Option<Range<usize>>, Fault> {
-    let mut door = None;
-    for (index, draw) in draws.requests().iter().enumerate() {
-        let start = batch.sprites;
-        batch.append_sprite_request(draw).map_err(Fault::Sprites)?;
-        if draws.is_attached_door(SpriteRequestIndex(index)) {
-            door = Some(batch.sprite_slots_from(start));
-        }
-    }
-    Ok(door)
+    let written = draws
+        .requests()
+        .iter()
+        .map(|draw| appended(batch, draw))
+        .collect::<Result<Vec<Range<usize>>, Fault>>()?;
+    Ok(written
+        .into_iter()
+        .enumerate()
+        .rfind(|&(index, _)| draws.is_attached_door(SpriteRequestIndex(index)))
+        .map(|(_, slots)| slots))
+}
+
+fn appended(batch: &mut NmiBatch, draw: &SpriteDrawRequest<'_>) -> Result<Range<usize>, Fault> {
+    let start = batch.sprites;
+    batch.append_sprite_request(draw).map_err(Fault::Sprites)?;
+    Ok(batch.sprite_slots_from(start))
 }
 
 #[derive(Default)]
