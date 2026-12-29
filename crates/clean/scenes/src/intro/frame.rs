@@ -379,12 +379,12 @@ fn take_picture_event(
     rules: Rules,
     report: &mut IntroReport,
 ) -> Option<TypedStep> {
-    match *event {
-        program::Event::Signal(&signal) => {
+    match event {
+        &program::Event::Signal(&signal) => {
             state.take_signal(signal, rules, report);
             None
         }
-        program::Event::Show {
+        &program::Event::Show {
             step,
             shows: &Shows::Text(letter),
         } => Some(TypedStep { step, letter }),
