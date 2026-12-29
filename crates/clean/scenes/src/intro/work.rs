@@ -31,6 +31,14 @@ impl<Picture> IntroTiming<Picture> {
             | IntroWork::AwaitingRoom { .. } => Publication::None,
         }
     }
+
+    fn await_work(&mut self, work: IntroWork<Picture>) {
+        self.work = work;
+    }
+
+    const fn install_room(&mut self, room: IntroRoom) {
+        self.room = Some(room);
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -321,7 +329,7 @@ impl<Picture> CutRun<'_, Picture> {
         }
         let needed = find_room_transition(&frame.stage_step, RoomTransition::FinalTurn)
             .or_else(|| state.scene.stage.room());
-        state.work = IntroWork::held(needed, kind, frame, sample);
+        state.await_work(IntroWork::held(needed, kind, frame, sample));
     }
 
     fn sampled(&mut self, sample: &IntroSample) {
@@ -345,7 +353,7 @@ impl<Picture> CutRun<'_, Picture> {
             let delivered = Delivered::before_scene_end(&frame.stage_step, kind);
             let report = frame.finish(&mut state.scene, self.script, EncounterReplies::QUIET);
             self.deliver_completed(&report, delivered);
-            state.work = prepared(&state.scene, sample, report, None);
+            state.await_work(prepared(&state.scene, sample, report, None));
         }
     }
 
@@ -357,7 +365,7 @@ impl<Picture> CutRun<'_, Picture> {
     ) {
         match room.install(IntroInstallation::starting(started, &state.scene)) {
             Installation::Accepted => {
-                state.room = Some(started);
+                state.install_room(started);
                 self.events.push(IntroCutEvent::Installed(started));
             }
             Installation::Refused => {
@@ -415,7 +423,7 @@ impl<Picture> CutRun<'_, Picture> {
             let report = waiting_frame.finish(&mut state.scene, self.script, turned.replies);
             let picture = shown_room(needed, state.scene.fight, turned.picture);
             self.deliver_completed(&report, delivered);
-            state.work = prepared(&state.scene, sample, report, Some(picture));
+            state.await_work(prepared(&state.scene, sample, report, Some(picture)));
         }
     }
 

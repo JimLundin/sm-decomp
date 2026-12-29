@@ -118,7 +118,7 @@ impl IntroState {
             place: caret_ahead(letter.at, next),
             ..caret
         });
-        report.typed = Some(letter);
+        report.type_letter(letter);
     }
 
     pub(crate) const fn begin_page(&mut self, page: PageScript, content: &IntroContent) {

@@ -206,7 +206,7 @@ impl IntroState {
         for &IntroPaletteSlot(index) in black {
             self.colours.colour_mut(index).blacken();
         }
-        report.colours = Some(shown(&self.colours));
+        report.show_colours(shown(&self.colours));
         self.dissolve = DISSOLVE_FROM;
     }
 
@@ -240,7 +240,7 @@ impl IntroState {
             self.stage = crossing.settles_on();
             dissolve_ends(crossing, content, &mut report.events, &mut colours);
         }
-        report.colours = Some(colours);
+        report.show_colours(colours);
     }
 }
 

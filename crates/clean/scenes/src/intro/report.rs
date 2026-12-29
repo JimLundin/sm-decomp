@@ -92,6 +92,14 @@ pub struct IntroReport {
 }
 
 impl IntroReport {
+    pub(crate) const fn show_colours(&mut self, colours: Palette) {
+        self.colours = Some(colours);
+    }
+
+    pub(crate) const fn type_letter(&mut self, letter: Letter) {
+        self.typed = Some(letter);
+    }
+
     pub fn publish_colours(&self, palette: &mut Palette, flash: Option<FlashRow>) {
         if let Some(colours) = &self.colours {
             palette.clone_from(colours);
