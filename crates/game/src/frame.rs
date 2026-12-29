@@ -67,7 +67,6 @@ pub struct Rules {
     pub zebes: played::zebes::Rules,
     pub played: Option<Arc<played::Rules>>,
     pub front_end: Option<front_end::Rules>,
-    #[serde(skip)]
     pub ceres_flight: Option<flight_admission::Rules>,
 }
 
