@@ -213,25 +213,22 @@ impl Production {
 
     #[must_use]
     pub fn blackout(&self) -> Option<&blackout::State> {
-        match self.escape() {
-            Some(Escape::Shaft(shaft)) => Some(&shaft.blackout),
-            _ => self.scoped_blackout(),
+        if let Some(Escape::Shaft(shaft)) = self.escape() {
+            Some(&shaft.blackout)
+        } else {
+            self.scoped_blackout()
         }
     }
 
     #[must_use]
     pub fn blackout_supplies(&self) -> Option<types::supplies::Supplies> {
-        match self.escape() {
-            Some(Escape::Shaft(_)) => self
+        if let Some(Escape::Shaft(_)) = self.escape() {
+            return self
                 .world()
                 .progress
                 .as_ref()
-                .map(|progress| progress.inventory.supplies),
-            _ => self.scoped_supplies(),
+                .map(|progress| progress.inventory.supplies);
         }
-    }
-
-    fn scoped_supplies(&self) -> Option<types::supplies::Supplies> {
         let content = self.content();
         let SceneContent::Blackout(blackout) = content.scene.as_ref()? else {
             return None;
@@ -251,27 +248,15 @@ impl Production {
     pub fn battery(&self) -> Option<::save_files::BatteryImage> {
         let cartridge = self.world().cartridge.as_deref()?;
         let scene = self.content().scene.as_ref()?;
-        match scene {
-            SceneContent::Blackout(content) => {
-                let _ = self.scoped_blackout()?;
-                Some(cartridge.image(&content.format))
-            }
-            SceneContent::Escape(content) => {
-                let _ = self.escape()?;
-                Some(cartridge.image(&content.shaft.format))
-            }
-            SceneContent::IntroRooms(_)
-            | SceneContent::Playback(_)
-            | SceneContent::Flashback(_)
-            | SceneContent::Discovery(_)
-            | SceneContent::Intro(..)
-            | SceneContent::Departure(_)
-            | SceneContent::Zebes(_)
-            | SceneContent::LandingSite(_)
-            | SceneContent::Played(_)
-            | SceneContent::FrontEnd(_)
-            | SceneContent::CeresFlight(_) => None,
+        if let SceneContent::Blackout(content) = scene {
+            let _ = self.scoped_blackout()?;
+            return Some(cartridge.image(&content.format));
         }
+        let SceneContent::Escape(content) = scene else {
+            return None;
+        };
+        let _ = self.escape()?;
+        Some(cartridge.image(&content.shaft.format))
     }
 
     #[must_use]
