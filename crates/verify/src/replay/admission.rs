@@ -181,20 +181,29 @@ pub(crate) fn admit_movement(
 
 fn movement(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     if case.inputs == InputProvider::NativeSearchInputs {
-        let super::native_search::Admission {
-            input: inputs,
-            expected,
-        } = super::native_search::load(case, sources)?;
-        let production = admit_movement(inputs.seed, inputs.content.movement.clone())
-            .map_err(|_| data_failure(None, "native search production admission"))?;
-        return Ok(AdmittedCase {
-            production,
-            actual: ActualReader::NativeSearch(None),
-            schedule: Vec::from([case.end.cut_inclusive]),
-            inputs: InputReader::NativeSearch(Box::new(inputs)),
-            expected: ExpectedReader::NativeSearch(expected),
-        });
+        native_search_movement(case, sources)
+    } else {
+        recorded_movement(case, sources)
     }
+}
+
+fn native_search_movement(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
+    let super::native_search::Admission {
+        input: inputs,
+        expected,
+    } = super::native_search::load(case, sources)?;
+    let production = admit_movement(inputs.seed, inputs.content.movement.clone())
+        .map_err(|_| data_failure(None, "native search production admission"))?;
+    Ok(AdmittedCase {
+        production,
+        actual: ActualReader::NativeSearch(None),
+        schedule: Vec::from([case.end.cut_inclusive]),
+        inputs: InputReader::NativeSearch(Box::new(inputs)),
+        expected: ExpectedReader::NativeSearch(expected),
+    })
+}
+
+fn movement_contract(case: &Case) -> Result<(), Outcome> {
     if case.content != ContentProvider::PlayerRomImport
         || case.inputs != InputProvider::PrecedingCutMovementInputs
         || !matches!(
@@ -205,7 +214,11 @@ fn movement(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
         Err(data_failure(None, "movement provider contract"))
     } else {
         Ok(())
-    }?;
+    }
+}
+
+fn recorded_movement(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
+    movement_contract(case)?;
     let Start::CacheCut { frame: start } = case.start else {
         return Err(data_failure(None, "movement start contract"));
     };

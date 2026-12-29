@@ -233,59 +233,79 @@ fn strip_id(
 }
 
 fn pending(record: &FrameRecord, rom: Lorom<'_>) -> Result<NativeStrips, Outcome> {
-    let ram = &record.wram;
-    let half = |flag, pointer| {
-        let bad = || data_failure(Some(record.index), "standing body tile descriptor");
-        if super::byte(ram, flag)? == 0 {
-            return Ok(NativeHalf {
-                first: None,
-                second: None,
-            });
-        }
-        let descriptor = RomAddress::new(0x92, word(ram, pointer)?);
-        let bytes = rom
-            .read(descriptor, 7)
-            .ok()
-            .and_then(<[u8]>::first_chunk::<7>)
-            .ok_or_else(bad)?;
-        let &[
-            low,
-            high,
-            bank,
-            first_low,
-            first_high,
-            second_low,
-            second_high,
-        ] = bytes;
-        let source = GraphicsRef {
-            bank,
-            offset: u16::from_le_bytes([low, high]),
-        };
-        let first = u16::from_le_bytes([first_low, first_high]);
-        let second = u16::from_le_bytes([second_low, second_high]);
-        let strip = |from: GraphicsRef, size| RomWords {
-            from,
-            words: size / 2,
-        };
-        Ok(NativeHalf {
-            first: Some(strip(source, first)),
-            second: if second == 0 {
-                None
-            } else {
-                Some(strip(
-                    GraphicsRef {
-                        offset: source.offset.wrapping_add(first),
-                        ..source
-                    },
-                    second,
-                ))
-            },
-        })
-    };
     Ok(NativeStrips {
-        upper: half(0x71d, 0x71f)?,
-        lower: half(0x71e, 0x721)?,
+        upper: pending_half(record, rom, 0x71d, 0x71f)?,
+        lower: pending_half(record, rom, 0x71e, 0x721)?,
     })
+}
+
+fn pending_half(
+    record: &FrameRecord,
+    rom: Lorom<'_>,
+    flag: usize,
+    pointer: usize,
+) -> Result<NativeHalf, Outcome> {
+    if super::byte(&record.wram, flag)? == 0 {
+        Ok(NativeHalf {
+            first: None,
+            second: None,
+        })
+    } else {
+        described_half(record, rom, pointer)
+    }
+}
+
+fn described_half(
+    record: &FrameRecord,
+    rom: Lorom<'_>,
+    pointer: usize,
+) -> Result<NativeHalf, Outcome> {
+    let bad = || data_failure(Some(record.index), "standing body tile descriptor");
+    let descriptor = RomAddress::new(0x92, word(&record.wram, pointer)?);
+    let bytes = rom
+        .read(descriptor, 7)
+        .ok()
+        .and_then(<[u8]>::first_chunk::<7>)
+        .ok_or_else(bad)?;
+    let &[
+        low,
+        high,
+        bank,
+        first_low,
+        first_high,
+        second_low,
+        second_high,
+    ] = bytes;
+    let source = GraphicsRef {
+        bank,
+        offset: u16::from_le_bytes([low, high]),
+    };
+    Ok(strip_pair(
+        source,
+        u16::from_le_bytes([first_low, first_high]),
+        u16::from_le_bytes([second_low, second_high]),
+    ))
+}
+
+fn strip_pair(source: GraphicsRef, first: u16, second: u16) -> NativeHalf {
+    let strip = |from: GraphicsRef, size| RomWords {
+        from,
+        words: size / 2,
+    };
+    NativeHalf {
+        first: Some(strip(source, first)),
+        second: if second == 0 {
+            None
+        } else {
+            Some(strip(
+                GraphicsRef {
+                    offset: source.offset.wrapping_add(first),
+                    ..source
+                },
+                second,
+            ))
+        },
+    }
 }
 
 fn native_art(strips: &NativeStrips, rom: Lorom<'_>) -> Result<StripArt, Outcome> {
