@@ -137,7 +137,7 @@ impl EffectSlots {
     }
 
     #[must_use]
-    pub fn admitted_by(&self, clips: &EffectClips) -> bool {
+    pub fn is_admitted_by(&self, clips: &EffectClips) -> bool {
         self.0
             .occupied()
             .into_iter()
