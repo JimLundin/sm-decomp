@@ -400,9 +400,10 @@ impl ProgramTrace {
         let TomlCheckpoint(restored) =
             toml::from_str(&saved).expect("the encounter state restores");
         assert_eq!(&restored, checkpoint, "{} saved state", self.id);
-        assert_eq!(
-            Some(&restored).filter(|kept| can_admit(kept, content)),
-            Some(&restored),
+        assert!(
+            Some(&restored)
+                .filter(|kept| can_admit(kept, content))
+                .eq(&Some(&restored)),
             "{} admits checkpoint",
             self.id
         );
@@ -525,9 +526,11 @@ fn burst_state(&BurstAdmissionCase { place, clip }: &BurstAdmissionCase) -> Enco
 fn active_brain_and_rings_require_shows_within_their_holds() {
     let content = vectors().picture_programs.content();
     let state = EncounterState::before_encounter(RoomBackgroundY(0));
-    assert_eq!(
-        Some(&state).filter(|kept| can_admit(kept, &content)),
+    assert!(
         Some(&state)
+            .filter(|kept| can_admit(kept, &content))
+            .eq(&Some(&state)),
+        "the scene admits its own state"
     );
     let admitted_brain: Vec<Cursor> = [cursor(0, 2), cursor(0, 3), cursor(2, 1), START]
         .into_iter()

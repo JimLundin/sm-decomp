@@ -1160,9 +1160,11 @@ impl ProbeRow {
         let correction = ceiling.saturating_sub(top);
         assert_eq!(y + types::px(num::Wrapping(correction)), self.after.y);
         assert_eq!(self.before.speed_y.unwrap(), ZERO);
-        assert_eq!(
-            Some(self.after.speed_y.unwrap()).filter(types::Parts::is_negative),
-            None
+        assert!(
+            Some(self.after.speed_y.unwrap())
+                .filter(types::Parts::is_negative)
+                .eq(&None),
+            "the speed after the block is not negative"
         );
     }
 }

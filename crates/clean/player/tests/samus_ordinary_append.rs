@@ -482,9 +482,8 @@ fn check_empty(vector: &AppendVector) {
             (Opportunity::None, GivenArt::Unread)
             | (Opportunity::Ordinary, GivenArt::Unavailable) => {}
             (Opportunity::Flicker, GivenArt::MissingLook) => {
-                assert_eq!(
-                    Some(hidden()).filter(|draw| draw.is_body_drawn()),
-                    None,
+                assert!(
+                    Some(hidden()).filter(|draw| draw.is_body_drawn()).eq(&None),
                     "{id}: the flicker hides her body"
                 );
                 assert_eq!(
