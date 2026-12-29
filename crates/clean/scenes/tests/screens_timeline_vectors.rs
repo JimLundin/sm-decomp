@@ -582,10 +582,11 @@ fn every_vector_passes() {
 fn resumed(vector: &Vector, completed: &BTreeMap<String, Fixture>) -> Fixture {
     match &vector.continues {
         None => Fixture::from_sample(vector),
-        Some(prior) => match completed.get(prior) {
-            Some(&fixture) => fixture,
-            None => panic!("{}: {prior} has not run", vector.id),
-        },
+        Some(prior) => {
+            let found = completed.get(prior).copied();
+            assert_ne!(found, None, "{}: {prior} has not run", vector.id);
+            found.expect("a prior run")
+        }
     }
 }
 

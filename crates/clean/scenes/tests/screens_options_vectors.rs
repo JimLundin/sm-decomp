@@ -156,11 +156,13 @@ impl fmt::Debug for ScreenRow {
 
 impl ScreenRow {
     fn screen(&self) -> ScreenLight {
-        match self.light.as_str() {
-            "blank" => ScreenLight::Blank(level(self.level)),
-            "lit" => ScreenLight::Lit(level(self.level)),
-            other => panic!("unknown screen {other}"),
-        }
+        let found = match self.light.as_str() {
+            "blank" => Some(ScreenLight::Blank(level(self.level))),
+            "lit" => Some(ScreenLight::Lit(level(self.level))),
+            _ => None,
+        };
+        assert_ne!(found, None, "unknown screen {}", self.light);
+        found.expect("unknown screen")
     }
 }
 
@@ -171,14 +173,16 @@ const OPTIONS_CONTROLLER_SETTINGS: &str = "controls";
 const OPTIONS_SPECIAL_SETTINGS: &str = "special";
 
 fn options_item(name: &str) -> OptionsItem {
-    match name {
-        OPTIONS_START_GAME => OptionsItem::StartGame,
-        OPTIONS_ENGLISH_TEXT => OptionsItem::EnglishText,
-        OPTIONS_JAPANESE_TEXT => OptionsItem::JapaneseText,
-        OPTIONS_CONTROLLER_SETTINGS => OptionsItem::ControllerSettings,
-        OPTIONS_SPECIAL_SETTINGS => OptionsItem::SpecialSettings,
-        other => panic!("unknown options item {other}"),
-    }
+    let found = match name {
+        OPTIONS_START_GAME => Some(OptionsItem::StartGame),
+        OPTIONS_ENGLISH_TEXT => Some(OptionsItem::EnglishText),
+        OPTIONS_JAPANESE_TEXT => Some(OptionsItem::JapaneseText),
+        OPTIONS_CONTROLLER_SETTINGS => Some(OptionsItem::ControllerSettings),
+        OPTIONS_SPECIAL_SETTINGS => Some(OptionsItem::SpecialSettings),
+        _ => None,
+    };
+    assert_ne!(found, None, "unknown options item {name}");
+    found.expect("unknown options item")
 }
 
 fn options_item_name(item: OptionsItem) -> String {
@@ -197,12 +201,14 @@ const SPECIAL_MOONWALK: &str = "moonwalk";
 const SPECIAL_END: &str = "end";
 
 fn special_item(name: &str) -> SpecialItem {
-    match name {
-        SPECIAL_WEAPON_RESET => SpecialItem::WeaponReset,
-        SPECIAL_MOONWALK => SpecialItem::Moonwalk,
-        SPECIAL_END => SpecialItem::End,
-        other => panic!("unknown special item {other}"),
-    }
+    let found = match name {
+        SPECIAL_WEAPON_RESET => Some(SpecialItem::WeaponReset),
+        SPECIAL_MOONWALK => Some(SpecialItem::Moonwalk),
+        SPECIAL_END => Some(SpecialItem::End),
+        _ => None,
+    };
+    assert_ne!(found, None, "unknown special item {name}");
+    found.expect("unknown special item")
 }
 
 fn special_item_name(item: SpecialItem) -> String {
@@ -219,12 +225,14 @@ const DISSOLVE_SPECIAL_SETTINGS: &str = "special";
 const DISSOLVE_CONTROLLER_SETTINGS: &str = "controls";
 
 fn dissolve_cursor(name: &str) -> DissolveCursor {
-    match name {
-        DISSOLVE_START_GAME => DissolveCursor::StartGame,
-        DISSOLVE_SPECIAL_SETTINGS => DissolveCursor::SpecialSettings,
-        DISSOLVE_CONTROLLER_SETTINGS => DissolveCursor::ControllerSettings,
-        other => panic!("unknown dissolve destination {other}"),
-    }
+    let found = match name {
+        DISSOLVE_START_GAME => Some(DissolveCursor::StartGame),
+        DISSOLVE_SPECIAL_SETTINGS => Some(DissolveCursor::SpecialSettings),
+        DISSOLVE_CONTROLLER_SETTINGS => Some(DissolveCursor::ControllerSettings),
+        _ => None,
+    };
+    assert_ne!(found, None, "unknown dissolve destination {name}");
+    found.expect("unknown dissolve destination")
 }
 
 fn dissolve_cursor_name(cursor: DissolveCursor) -> String {
@@ -242,13 +250,15 @@ const START_CERES_ARRIVAL: &str = "ceres-arrival";
 const START_IN_PLAY: &str = "play";
 
 fn file_begins(name: &str) -> FileBegins {
-    match name {
-        START_INTRO => FileBegins::Intro,
-        START_ESCAPE => FileBegins::Escape,
-        START_CERES_ARRIVAL => FileBegins::CeresArrival,
-        START_IN_PLAY => FileBegins::InPlay,
-        other => panic!("unknown file beginning {other}"),
-    }
+    let found = match name {
+        START_INTRO => Some(FileBegins::Intro),
+        START_ESCAPE => Some(FileBegins::Escape),
+        START_CERES_ARRIVAL => Some(FileBegins::CeresArrival),
+        START_IN_PLAY => Some(FileBegins::InPlay),
+        _ => None,
+    };
+    assert_ne!(found, None, "unknown file beginning {name}");
+    found.expect("unknown file beginning")
 }
 
 fn file_begins_name(begins: FileBegins) -> String {
@@ -269,15 +279,17 @@ const EXIT_FILE_SELECT: &str = "file-select-again";
 const EXIT_CONTROLS_BEGIN: &str = "controls-begin";
 
 fn way_out(name: &str) -> WayOut {
-    match name {
-        EXIT_INTRO_BEGINS => WayOut::IntroBegins,
-        EXIT_ESCAPE_BEGINS => WayOut::EscapeBegins,
-        EXIT_CERES_BEGINS => WayOut::CeresBegins,
-        EXIT_PLAY_CONTINUES => WayOut::PlayContinues,
-        EXIT_FILE_SELECT => WayOut::FileSelectAgain,
-        EXIT_CONTROLS_BEGIN => WayOut::ControlsBegin,
-        other => panic!("unknown stage {other}"),
-    }
+    let found = match name {
+        EXIT_INTRO_BEGINS => Some(WayOut::IntroBegins),
+        EXIT_ESCAPE_BEGINS => Some(WayOut::EscapeBegins),
+        EXIT_CERES_BEGINS => Some(WayOut::CeresBegins),
+        EXIT_PLAY_CONTINUES => Some(WayOut::PlayContinues),
+        EXIT_FILE_SELECT => Some(WayOut::FileSelectAgain),
+        EXIT_CONTROLS_BEGIN => Some(WayOut::ControlsBegin),
+        _ => None,
+    };
+    assert_ne!(found, None, "unknown stage {name}");
+    found.expect("unknown stage")
 }
 
 fn way_out_name(way_out: WayOut) -> String {
@@ -313,11 +325,13 @@ fn file_start(input: &Input) -> FileStart {
 
 fn file_select_stage(name: &str) -> FileSelectStage {
     let phase = match name {
-        "options-begin" => MenuPhase::Out(file_select::WayOut::OptionsBegin),
-        "title-returns" => MenuPhase::Out(file_select::WayOut::TitleReturns),
-        "leaving" => MenuPhase::Leaving,
-        other => panic!("unknown file select stage {other}"),
+        "options-begin" => Some(MenuPhase::Out(file_select::WayOut::OptionsBegin)),
+        "title-returns" => Some(MenuPhase::Out(file_select::WayOut::TitleReturns)),
+        "leaving" => Some(MenuPhase::Leaving),
+        _ => None,
     };
+    assert_ne!(phase, None, "unknown file select stage {name}");
+    let phase = phase.expect("unknown file select stage");
     FileSelectStage::Menu(MenuState {
         phase,
         cursor: MenuItem::File(Slot::First),
@@ -464,11 +478,13 @@ fn differing_field<T: PartialEq + core::fmt::Debug>(
     }
 }
 
+#[derive(Debug, PartialEq)]
 struct PlayedOptions {
     state: OptionsState,
     sounds: Vec<EffectOffer>,
 }
 
+#[derive(Debug, PartialEq)]
 enum Outcome {
     Played(PlayedOptions),
     Unsupported,
@@ -477,15 +493,15 @@ enum Outcome {
 
 fn outcome(vector: &Vector) -> Outcome {
     let frame_end = frame_end(vector);
-    match (&vector.before, &vector.file_select) {
-        (Some(before), None) => {
+    let found = match (&vector.before, &vector.file_select) {
+        (Some(before), None) => Some({
             let mut state = before_state(before);
             let Ok(sounds) = step(&mut state, frame_end, reported_begins(&vector.input)) else {
                 return Outcome::Unsupported;
             };
             Outcome::Played(PlayedOptions { state, sounds })
-        }
-        (None, Some(stage)) => {
+        }),
+        (None, Some(stage)) => Some({
             match begin(
                 file_select_stage(stage),
                 file_start(&vector.input),
@@ -498,9 +514,15 @@ fn outcome(vector: &Vector) -> Outcome {
                 MenuBegins::NotYet => Outcome::NotBegun,
                 MenuBegins::NoWayToStart => Outcome::Unsupported,
             }
-        }
-        _ => panic!("{}: either `before` or `file_select`", vector.id),
-    }
+        }),
+        _ => None,
+    };
+    assert_ne!(
+        found, None,
+        "{}: either `before` or `file_select`",
+        vector.id
+    );
+    found.expect("either `before` or `file_select`")
 }
 
 fn differences(vector: &Vector) -> Vec<String> {

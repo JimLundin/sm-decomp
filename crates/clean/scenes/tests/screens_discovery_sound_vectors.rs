@@ -197,14 +197,16 @@ impl Scene {
 }
 
 fn motion(name: &str, speed: Option<i8>) -> BabyMotion {
-    match name {
-        "Inside" => BabyMotion::Inside,
-        "Rising" => BabyMotion::Rising {
+    let found = match name {
+        "Inside" => Some(BabyMotion::Inside),
+        "Rising" => Some(BabyMotion::Rising {
             vertical: Speed(speed.expect("the rising fixture gives a speed")),
             slime: Slime::Clinging,
-        },
-        other => panic!("unknown baby motion {other}"),
-    }
+        }),
+        _ => None,
+    };
+    assert_ne!(found, None, "unknown baby motion {name}");
+    found.expect("unknown baby motion")
 }
 
 impl Before {

@@ -312,17 +312,21 @@ impl Names {
 }
 
 fn named_offer(name: &str) -> EffectOffer {
-    match SOUND_NAMES.iter().find(|sound| sound.label == name) {
-        Some(sound) => sound.offer,
-        None => panic!("unknown sound {name}"),
-    }
+    let found = SOUND_NAMES
+        .iter()
+        .find(|sound| sound.label == name)
+        .map(|sound| sound.offer);
+    assert_ne!(found, None, "unknown sound {name}");
+    found.expect("a known sound")
 }
 
 fn sound_name(offer: EffectOffer) -> String {
-    match SOUND_NAMES.iter().find(|sound| sound.offer == offer) {
-        Some(sound) => sound.label.to_owned(),
-        None => panic!("unexpected offer {offer:?}"),
-    }
+    let found = SOUND_NAMES
+        .iter()
+        .find(|sound| sound.offer == offer)
+        .map(|sound| sound.label.to_owned());
+    assert_ne!(found, None, "unexpected offer {offer:?}");
+    found.expect("a named offer")
 }
 
 fn index_of(names: &mut Vec<String>, name: &str) -> u16 {
@@ -452,19 +456,21 @@ fn scene(rows: &SceneRows, names: &mut Names) -> DiscoveryScene {
 
 impl Fields {
     fn restore_egg(&self, shell: &ShellPictures) -> Egg {
-        match self.phase.as_deref() {
-            None | Some("absent") => Egg::Absent,
-            Some("closed") => Egg::Waiting,
-            Some("hatching") => {
+        let found = match self.phase.as_deref() {
+            None | Some("absent") => Some(Egg::Absent),
+            Some("closed") => Some(Egg::Waiting),
+            Some("hatching") => Some({
                 let age = self.hatch_age.unwrap_or(0);
                 Egg::Hatching {
                     age,
                     show: cursor_at(&shell.hatch, age),
                 }
-            }
-            Some("spent") => Egg::Spent,
-            Some(other) => panic!("unknown egg phase {other}"),
-        }
+            }),
+            Some("spent") => Some(Egg::Spent),
+            Some(_) => None,
+        };
+        assert_ne!(found, None, "unknown egg phase {:?}", self.phase);
+        found.expect("unknown egg phase")
     }
 
     fn restore_baby(&self, scene: &DiscoveryScene) -> Option<Hatchling> {
@@ -754,16 +760,18 @@ fn restored_egg_mismatch(
 }
 
 fn room_replay(id: &str) -> &str {
-    match id {
-        "R-placement" => "C-start",
-        "R-first-draw" => "C-boundary",
-        "R-order-zero" => "C-follow-equal",
-        "R-page-cue" => "C-page-cue",
-        "R-return-start" => "C-lag",
-        "R-hide" => "C-hide",
-        "R-after-hide" => "C-absent",
-        _ => panic!("no constructed room replay for {id}"),
-    }
+    let found = match id {
+        "R-placement" => Some("C-start"),
+        "R-first-draw" => Some("C-boundary"),
+        "R-order-zero" => Some("C-follow-equal"),
+        "R-page-cue" => Some("C-page-cue"),
+        "R-return-start" => Some("C-lag"),
+        "R-hide" => Some("C-hide"),
+        "R-after-hide" => Some("C-absent"),
+        _ => None,
+    };
+    assert_ne!(found, None, "no constructed room replay for {id}");
+    found.expect("no constructed room replay for")
 }
 
 fn picture_at_age(rows: &[PictureRow], age: u16) -> Option<&str> {
