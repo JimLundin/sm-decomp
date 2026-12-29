@@ -130,7 +130,7 @@ fn admission_error(admitted: &Admitted, why: Invalid) -> String {
     format!("{PATH}: {}: {why}", admitted.item)
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum Admits {
     Borrowed,
