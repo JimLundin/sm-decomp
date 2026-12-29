@@ -68,17 +68,21 @@ impl DelayWalk {
     }
 }
 
+fn walk_end(walk: &mut DelayWalk, bytes: &[u8]) -> Option<usize> {
+    if walk.next >= LIST_LIMIT {
+        None
+    } else {
+        match walk.advance(item(bytes.get(walk.next..)?)?) {
+            Some(end) => Some(end),
+            None => walk_end(walk, bytes),
+        }
+    }
+}
+
 #[must_use]
 fn decode_through(bytes: &[u8], reached: Option<AnimationFrame>) -> Option<DelayList> {
     let mut walk = DelayWalk::through(reached);
-    let end = loop {
-        if walk.next >= LIST_LIMIT {
-            return None;
-        }
-        if let Some(end) = walk.advance(item(bytes.get(walk.next..)?)?) {
-            break end;
-        }
-    };
+    let end = walk_end(&mut walk, bytes)?;
     let items = (0..end)
         .map(|offset| bytes.get(offset..).and_then(item))
         .collect::<Option<_>>()?;
