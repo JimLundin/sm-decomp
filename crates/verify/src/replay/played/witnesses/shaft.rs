@@ -97,14 +97,12 @@ impl Fade {
 impl Shaft {
     fn can_use_sound(&self, trace: &Sound) -> bool {
         let w = &trace.window;
-        if trace.cue == sound::CueId::ShaftExplosion {
-            self.hall.is_covering(&w.row, w.first, w.last)
-                || self.elevator.is_covering(&w.row, w.first, w.last)
-        } else {
-            trace.cue == sound::CueId::BackgroundSilence
+        trace.cue == sound::CueId::ShaftExplosion
+            && (self.hall.is_covering(&w.row, w.first, w.last)
+                || self.elevator.is_covering(&w.row, w.first, w.last))
+            || trace.cue == sound::CueId::BackgroundSilence
                 && !self.hall.is_overlapping(w)
                 && !self.elevator.is_overlapping(w)
-        }
     }
 
     pub(crate) fn is_valid(&self) -> bool {
