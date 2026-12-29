@@ -153,14 +153,6 @@ impl SenderPacket {
 }
 
 #[derive(Deserialize)]
-#[serde(remote = "OfferCurrent", deny_unknown_fields)]
-struct RecordedCurrent {
-    sounds: Sounds,
-    demo: DemoPlayback,
-    power_bomb: ExplosionSuppression,
-}
-
-#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct NativeOffer {
     source_id: usize,
@@ -172,7 +164,6 @@ struct NativeOffer {
     permission: OfferPermission,
     prefetch_master_ticks: u64,
     exec_master_ticks: u64,
-    #[serde(with = "RecordedCurrent")]
     current: OfferCurrent,
     previous_group_service_id: Option<u64>,
     previous_group_service_end_master_ticks: Option<u64>,
@@ -795,7 +786,6 @@ pub(crate) fn opening(bank: &EffectBank, offer: EffectOffer) -> Result<OpeningCu
 fn named_sender_permission_rejects_a_legacy_disable_flag() {
     #[derive(Deserialize)]
     struct Offer {
-        #[serde(with = "RecordedCurrent")]
         current: OfferCurrent,
     }
     let input = r#"
