@@ -83,15 +83,15 @@ pub(crate) fn load(case: &Case, sources: &super::Sources) -> Result<Admission, O
         video_frame,
         source_start_index,
         source_completion_index,
-    } = &case.start
+    } = case.start.clone()
     else {
         return Err(bad());
     };
     let projection = projection(case).ok_or_else(bad)?;
     let coordinates = Coordinates {
-        video_frame: *video_frame,
-        source_start_index: *source_start_index,
-        source_completion_index: *source_completion_index,
+        video_frame,
+        source_start_index,
+        source_completion_index,
     };
     let input_root = sources.native.join(path);
     let root = input_root.as_path();
@@ -100,13 +100,27 @@ pub(crate) fn load(case: &Case, sources: &super::Sources) -> Result<Admission, O
     } else {
         sources.native.as_path()
     };
+    let pins_text = pinned_manifest(root, &sha256)?;
+    check_inventory(root, &pins_text, coordinates)?;
+    Ok(Admission {
+        input: admitted_inputs(root, &pins_text, sources, coordinates.video_frame)?,
+        expected: Expected {
+            coordinates,
+            projection: projection.clone(),
+            work_root: projection_root.join(&projection.directory),
+        },
+    })
+}
+
+fn pinned_manifest(root: &Path, sha256: &str) -> Result<String, Outcome> {
     let pins = std::fs::read(root.join("packet-pins.txt"))
         .map_err(|_| data_failure(None, "native search packet manifest"))?;
     admission_pin(sha256, &pins)?;
+    String::from_utf8(pins).map_err(|_| data_failure(None, "native search manifest encoding"))
+}
 
-    let pins_text = String::from_utf8(pins)
-        .map_err(|_| data_failure(None, "native search manifest encoding"))?;
-    let inventory = pinned(root, &pins_text, "input-inventory.toml")?;
+fn check_inventory(root: &Path, pins_text: &str, coordinates: Coordinates) -> Result<(), Outcome> {
+    let inventory = pinned(root, pins_text, "input-inventory.toml")?;
     let parsed_inventory: Inventory = std::str::from_utf8(&inventory)
         .ok()
         .and_then(|s| toml::from_str(s).ok())
@@ -116,38 +130,40 @@ pub(crate) fn load(case: &Case, sources: &super::Sources) -> Result<Admission, O
     {
         Err(data_failure(None, "native search input coordinates"))
     } else {
-        let Images {
-            frame,
-            world,
-            seed: seed_bytes,
-        } = images(root, &pins_text)?;
-        let width = source::ROOM_WIDTH_IN_BLOCKS
-            .read(&world)
-            .map_err(|_| data_failure(None, "native search width"))?;
-        let height = source::ROOM_HEIGHT_IN_BLOCKS
-            .read(&world)
-            .map_err(|_| data_failure(None, "native search height"))?;
-        let content = super::ordinary::Content::load(&sources.rom)?;
-        let seed = movement::seed(&seed_bytes)?;
-        let input = movement::input_at(&frame, &world, seed.pose, &content)?;
-        let cells = input.world.cells();
-        if u16::from(cells.width()) != width || cells.height() != usize::from(height) {
-            Err(data_failure(None, "native search admitted grid"))
-        } else {
-            Ok(Admission {
-                input: Inputs {
-                    seed,
-                    content,
-                    input,
-                    video_frame: coordinates.video_frame,
-                },
-                expected: Expected {
-                    coordinates,
-                    projection: projection.clone(),
-                    work_root: projection_root.join(&projection.directory),
-                },
-            })
-        }
+        Ok(())
+    }
+}
+
+fn admitted_inputs(
+    root: &Path,
+    pins_text: &str,
+    sources: &super::Sources,
+    video_frame: u64,
+) -> Result<Inputs, Outcome> {
+    let Images {
+        frame,
+        world,
+        seed: seed_bytes,
+    } = images(root, pins_text)?;
+    let width = source::ROOM_WIDTH_IN_BLOCKS
+        .read(&world)
+        .map_err(|_| data_failure(None, "native search width"))?;
+    let height = source::ROOM_HEIGHT_IN_BLOCKS
+        .read(&world)
+        .map_err(|_| data_failure(None, "native search height"))?;
+    let content = super::ordinary::Content::load(&sources.rom)?;
+    let seed = movement::seed(&seed_bytes)?;
+    let input = movement::input_at(&frame, &world, seed.pose, &content)?;
+    let cells = input.world.cells();
+    if u16::from(cells.width()) != width || cells.height() != usize::from(height) {
+        Err(data_failure(None, "native search admitted grid"))
+    } else {
+        Ok(Inputs {
+            seed,
+            content,
+            input,
+            video_frame,
+        })
     }
 }
 
