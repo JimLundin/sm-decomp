@@ -143,18 +143,8 @@ impl EscapeShaft {
     ) -> Result<(), Fault> {
         self.effects.validate(art)?;
         if arrival.is_none() && self.effects.has_no_bursts() {
-            Ok(())
-        } else {
-            self.advance_bursts(arrival, view, art)
+            return Ok(());
         }
-    }
-
-    fn advance_bursts(
-        &mut self,
-        arrival: Option<RumbleBurst>,
-        view: Pair<Px>,
-        art: Option<&BurstArt>,
-    ) -> Result<(), Fault> {
         let effects = art.ok_or(Fault::Actor(ActorFault::SHAFT_EFFECT_CONTENT))?;
         self.effects.art = Some(effects.fingerprint);
         let arriving = arrival.map(|burst| Burst {
