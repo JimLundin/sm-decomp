@@ -8,8 +8,7 @@ const TEST_LOCK_PATH: &str = concat!(
 #[test]
 fn a_run_reaches_the_rows_that_continue_it_and_counts_its_cuts_on_through_them() {
     use crate::lock::{Lock, RowId};
-    let path = TEST_LOCK_PATH;
-    let lock = Lock::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let lock = Lock::parse(&std::fs::read_to_string(TEST_LOCK_PATH).unwrap()).unwrap();
     let frames = |id: &str| lock.row(&RowId(id.into())).unwrap().frames.count();
     let first = frames("chain-any-0003-DFD7");
     let second = frames("chain-any-0004-E021");
@@ -40,6 +39,15 @@ fn a_run_reaches_the_rows_that_continue_it_and_counts_its_cuts_on_through_them()
         super::RowPosition { index: 2, local: 2 }
     );
     assert_eq!(chain.reached.len(), 3, "reached row count");
+    check_reached_rows(&chain, first, second);
+    assert_eq!(
+        chain.place(u64::MAX - 1).ok(),
+        None,
+        "no row continues the capture's last"
+    );
+}
+
+fn check_reached_rows(chain: &super::Chain<'_>, first: u64, second: u64) {
     let [opening, continuation, following]: &[super::ReachedRow; 3] =
         chain.reached.as_slice().try_into().unwrap();
     assert_eq!(opening.first, 0);
@@ -52,15 +60,10 @@ fn a_run_reaches_the_rows_that_continue_it_and_counts_its_cuts_on_through_them()
         chain.locked(continuation).unwrap().id.as_str(),
         "chain-any-0004-E021"
     );
-    assert_eq!(following.first, first + second);
+    assert_eq!(following.first, first.strict_add(second));
     assert_eq!(
         chain.locked(following).unwrap().id.as_str(),
         "chain-any-0005-E06B"
-    );
-    assert_eq!(
-        chain.place(u64::MAX - 1).ok(),
-        None,
-        "no row continues the capture's last"
     );
 }
 
@@ -130,11 +133,10 @@ fn recording(root: &std::path::Path, row: &crate::lock::Row, bytes: &[u8]) {
 
 #[test]
 fn a_broken_continuation_reports_the_run_cut_instead_of_the_local_frame() {
-    use super::{Outcome, Rows};
-    use crate::cache::{Cache, CacheError};
-    use crate::lock::{Frame, Lock, RowId};
+    use super::Rows;
+    use crate::cache::Cache;
+    use crate::lock::{Lock, RowId};
     use crate::replay::readers::record;
-    use oracle_record::codec::CodecError;
 
     let root = std::path::Path::new(super::super::TEST_REPOSITORY_ROOT);
     let text = std::fs::read_to_string(root.join("scenarios/locks/lsnes.toml")).unwrap();
@@ -159,23 +161,41 @@ fn a_broken_continuation_reports_the_run_cut_instead_of_the_local_frame() {
     let missing_error = missing_cache.unwrap_err();
     std::fs::remove_dir_all(cache).unwrap();
 
+    check_missing_continuation(&missing_error, missing, join);
+    check_bad_continuation([sought, at_join], indexed, join);
+}
+
+fn check_missing_continuation(
+    missing_error: &crate::cache::CacheError,
+    missing: Result<oracle_record::FrameRecord, super::Outcome>,
+    join: u64,
+) {
+    use crate::cache::CacheError;
     assert!(matches!(
-        &missing_error,
+        missing_error,
         CacheError::Io { error, .. } if error.kind() == std::io::ErrorKind::NotFound
     ));
     assert_eq!(
         missing.unwrap_err(),
-        Outcome::DataFailure {
+        super::Outcome::DataFailure {
             cut: Some(join),
             source: missing_error.to_string(),
         }
     );
-    let source = CacheError::Record {
-        frame: Frame(0),
-        error: CodecError::BadMagic,
+}
+
+fn check_bad_continuation(
+    failures: [Result<oracle_record::FrameRecord, super::Outcome>; 2],
+    indexed: Result<Result<oracle_record::FrameRecord, super::Outcome>, crate::cache::CacheError>,
+    join: u64,
+) {
+    use super::Outcome;
+    let source = crate::cache::CacheError::Record {
+        frame: crate::lock::Frame(0),
+        error: oracle_record::codec::CodecError::BadMagic,
     }
     .to_string();
-    for failure in [sought, at_join] {
+    for failure in failures {
         assert_eq!(
             failure.unwrap_err(),
             Outcome::DataFailure {
