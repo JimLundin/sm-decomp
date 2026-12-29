@@ -14,7 +14,7 @@ use sound::{DemoPlayback, MusicBank, MusicReply, MusicRequest};
 use types::options::FileBegins;
 
 use crate::modes::file_start::file_start_end;
-use crate::modes::hand_on::{Admission, FirstWork, HandOn, hand_on};
+use crate::modes::hand_on::{Admission, FirstWork, HandOn, WorkOpportunity, hand_on};
 use crate::modes::intro_cut::{
     FirstIntroWork, IntroAdmission, IntroCutTiming, IntroWorkTiming, OpeningWorkTiming,
     admit_intro_cut,
@@ -570,12 +570,21 @@ impl<E> CutRun<'_, E> {
         hand_on(self.active, end, ()).ok_or(OpeningCutRefusal::WrongReport)
     }
 
-    fn admit(&mut self, mut entry: HandOn<()>) {
-        if matches!(self.state.continuation, Continuation::OptionsDispatched(_)) {
-            entry.opportunity.first_work = FirstWork::NextNewWork;
-        }
-        self.active = entry.owner;
-        self.events.push(OpeningEvent::Admitted(entry));
+    fn admit(&mut self, entry: HandOn<()>) {
+        let admitted = if matches!(self.state.continuation, Continuation::OptionsDispatched(_)) {
+            let opportunity = entry.opportunity;
+            HandOn {
+                opportunity: WorkOpportunity {
+                    first_work: FirstWork::NextNewWork,
+                    ..opportunity
+                },
+                ..entry
+            }
+        } else {
+            entry
+        };
+        self.active = admitted.owner;
+        self.events.push(OpeningEvent::Admitted(admitted));
     }
 }
 
