@@ -404,8 +404,24 @@ fn checkpoint_rejects_unrelated_rows_counters_and_malformed_holds() {
         At::Before(brightening),
         "brightening is a pending row"
     );
+    for position in unrelated_positions(whole, active, settling, brightening) {
+        assert!(!rules.admits_position(position), "{position:?}");
+    }
+    let no_hold = Rules {
+        hold: LogoHoldFrames(0),
+        ..rules
+    };
+    assert!(!no_hold.admits_position(active));
+}
+
+fn unrelated_positions(
+    whole: Cursor,
+    active: Cursor,
+    settling: StepIndex,
+    brightening: StepIndex,
+) -> [Cursor; 9] {
     let counter = Times::new(1);
-    for position in [
+    [
         Cursor {
             at: At::Before(settling.next()),
             ..SETTLING
@@ -436,12 +452,5 @@ fn checkpoint_rejects_unrelated_rows_counters_and_malformed_holds() {
             hold: Frames::of::<4>(),
             ..active
         },
-    ] {
-        assert!(!rules.admits_position(position), "{position:?}");
-    }
-    let no_hold = Rules {
-        hold: LogoHoldFrames(0),
-        ..rules
-    };
-    assert!(!no_hold.admits_position(active));
+    ]
 }
