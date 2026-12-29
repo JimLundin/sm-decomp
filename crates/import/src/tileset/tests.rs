@@ -66,7 +66,7 @@ fn a_tile_takes_each_pixel_from_a_bit_of_each_of_four_planes() {
         .first()
         .copied()
         .expect("one tile");
-    assert_eq!(pixels[0][..2], [1, 2]);
+    assert_eq!(pixels[0].first_chunk::<2>(), Some(&[1, 2]));
     assert_eq!(pixels[7][7], 12);
     let lit = pixels.iter().flatten().filter(|&&pixel| pixel != 0).count();
     assert_eq!(lit, 3);
