@@ -228,11 +228,11 @@ fn ordinary_samus_strips_publish_through_restore() -> Result<(), Outcome> {
         })
         .map_err(|_| data_failure(Some(6), "ordinary Samus live strip seed"))?;
     let controller = seed_controller(&seed)?;
-    let changed = rows.replay(
-        Playback::new(seed, controller, 7..=15),
-        0_usize,
-        |changed, turn, _| strip_turn(&mut run, strips, changed, &turn),
-    )?;
+    let changed = rows
+        .replay(Playback::new(seed, controller, 7..=15))
+        .try_fold(0_usize, |changed, cut| {
+            strip_turn(&mut run, strips, changed, &cut?.turn())
+        })?;
     assert_ne!(changed, 0, "the native run must change a Samus strip");
     super::tests::diagnostic(&format!(
         "ORDINARY SAMUS STRIPS row={row} cuts=7..15 changed={changed} restored=9"

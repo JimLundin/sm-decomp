@@ -71,32 +71,16 @@ pub(crate) struct Receipt {
     digest: Vec<u8>,
 }
 
-struct Continuation<S> {
-    saved_cut: u64,
-    restored: S,
-}
-
-pub(crate) struct Continuations<S>(Vec<Continuation<S>>);
+pub(crate) struct Continuations<S>(Vec<S>);
 
 impl<S> Continuations<S> {
     pub(crate) const fn new() -> Self {
         Self(Vec::new())
     }
 
-    pub(crate) fn check(
-        &mut self,
-        origin: u64,
-        restored: S,
-        mut compare: impl FnMut(u64, &mut S) -> Result<(), Outcome>,
-    ) -> Result<(), Outcome> {
-        self.0.push(Continuation {
-            saved_cut: origin,
-            restored,
-        });
-        for continuation in &mut self.0 {
-            compare(continuation.saved_cut, &mut continuation.restored)?;
-        }
-        Ok(())
+    pub(crate) fn held(&mut self, restored: S) -> core::slice::IterMut<'_, S> {
+        self.0.push(restored);
+        self.0.iter_mut()
     }
 
     pub(crate) fn finish(self, result: &mut Receipt) -> Result<(), Outcome> {

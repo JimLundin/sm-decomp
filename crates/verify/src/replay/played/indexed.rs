@@ -75,25 +75,23 @@ pub(crate) struct AdmittedRoom {
     origin: u64,
 }
 
+pub(crate) struct RoomPlayback {
+    pub(crate) run: Run,
+    pub(crate) rows: super::rows::Rows,
+    pub(crate) playback: Playback,
+}
+
 impl AdmittedRoom {
-    pub(crate) fn replay(
-        mut self,
-        case: &Case,
-        mut step: impl FnMut(
-            &mut Run,
-            super::rows::Turn<'_>,
-            &mut super::rows::Rows,
-        ) -> Result<(), Outcome>,
-    ) -> Result<(), Outcome> {
-        self.rows.replay(
-            Playback::new(
+    pub(crate) fn playback(self, case: &Case) -> RoomPlayback {
+        RoomPlayback {
+            run: self.run,
+            rows: self.rows,
+            playback: Playback::new(
                 self.seed,
                 self.controller,
                 self.origin.saturating_add(1)..=case.end.cut_inclusive,
             ),
-            (),
-            |(), turn, rows| step(&mut self.run, turn, rows),
-        )
+        }
     }
 }
 
@@ -307,24 +305,29 @@ fn room_outputs(
         .map(|reader| reader.quiet(&room.seed))
         .collect::<Result<Vec<Observation>, Outcome>>()?;
     let mut continuation = None;
-    room.replay(case, |live, turn, _| {
+    let RoomPlayback {
+        run: mut live,
+        mut rows,
+        playback,
+    } = room.playback(case);
+    let mut replay = rows.replay(playback);
+    replay.advance_before(&mut live, first)?;
+    for played in replay {
+        let joined = played?;
+        let turn = joined.turn();
         let cut = turn.cut;
-        if cut < first {
-            let _ = turn.advance(live)?;
-            return Ok(());
-        }
         let checkpoint = if case.checkpoints == Checkpoints::Required {
             Some(live.restore_room(cut)?)
         } else {
             None
         };
-        let step = turn.advance(live)?;
+        let step = turn.advance(&mut live)?;
         if let Some(mut restored) = checkpoint {
-            turn.check_continuation(&mut restored, live, &step)?;
+            turn.check_continuation(&mut restored, &live, &step)?;
             result.restored(1)?;
         }
         if let Some(restored) = &mut continuation {
-            turn.check_continuation(restored, live, &step)?;
+            turn.check_continuation(restored, &live, &step)?;
         }
         let recorded = readers
             .iter()
@@ -332,7 +335,7 @@ fn room_outputs(
             .collect::<Result<Vec<Observation>, Outcome>>()?;
         let actual = readers
             .iter()
-            .map(|reader| reader.actual(live, &step.outputs))
+            .map(|reader| reader.actual(&live, &step.outputs))
             .collect::<Result<Vec<Observation>, Outcome>>()?;
         compare(&recorded, &actual).map_err(|fault| super::comparison_failure(cut, fault))?;
         let expected = ExpectedCut::select(recorded, |_| Some(FieldRole::Output));
@@ -344,8 +347,8 @@ fn room_outputs(
         if cut == case.end.cut_inclusive && cut > first && continuation.is_some() {
             result.resumed()?;
         }
-        Ok(())
-    })
+    }
+    Ok(())
 }
 
 impl Run {
@@ -496,15 +499,22 @@ fn is_warning_observation(field: &str) -> bool {
 
 fn warning(room: AdmittedRoom, case: &Case, result: &mut runner::Receipt) -> Result<(), Outcome> {
     check_warning_origin(&room.seed)?;
-    room.replay(case, |run, turn, _| {
+    let RoomPlayback {
+        mut run,
+        mut rows,
+        playback,
+    } = room.playback(case);
+    for played in rows.replay(playback) {
+        let joined = played?;
+        let turn = joined.turn();
         let cut = turn.cut;
         let held = run
             .warning_picture
             .held(&run.played.content().door_program, &run.view()?)?;
         let mut restored = run.restore_room(cut)?;
-        let fields = turn.fields(run)?;
+        let fields = turn.fields(&mut run)?;
         let replayed = turn.fields(&mut restored);
-        if replayed.as_ref() != Ok(&fields) || !super::rows::Turn::is_same_room(&restored, run) {
+        if replayed.as_ref() != Ok(&fields) || !super::rows::Turn::is_same_room(&restored, &run) {
             Err(Outcome::CheckpointFailure { cut })
         } else {
             Ok(())
@@ -520,9 +530,7 @@ fn warning(room: AdmittedRoom, case: &Case, result: &mut runner::Receipt) -> Res
         }?;
         let observed = ExpectedCut::select(fields, warning_role);
         result.record(&observed, &held, cut)?;
-        Ok(())
-    })?;
-
+    }
     Ok(())
 }
 

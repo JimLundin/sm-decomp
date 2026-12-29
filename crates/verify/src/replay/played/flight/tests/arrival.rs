@@ -145,18 +145,15 @@ fn a_new_file_supplies_the_room_goal_and_resumes_in_a_fresh_receiver() -> Result
     let room = played::room(&fresh)?;
     assert_eq!(unfilled(&room.state.palette.target), dark);
     let controller = played::seed_controller(&previous)?;
-    rows.replay(
-        played::rows::Playback::new(previous, controller, 1..=192),
-        (),
-        |(), turn, _| {
-            advance_fresh(&mut source, &mut fresh, &turn)?;
-            if turn.cut == 191 {
-                let held = &movie.handoff(8506).saved;
-                fresh = reload_pending(&fresh, held, &fixture);
-            }
-            Ok(())
-        },
-    )?;
+    for played in rows.replay(played::rows::Playback::new(previous, controller, 1..=192)) {
+        let joined = played?;
+        let turn = joined.turn();
+        advance_fresh(&mut source, &mut fresh, &turn)?;
+        if turn.cut == 191 {
+            let held = &movie.handoff(8506).saved;
+            fresh = reload_pending(&fresh, held, &fixture);
+        }
+    }
     check_published_room(&fresh, &movie, dark)
 }
 
@@ -357,33 +354,31 @@ fn check_room_picture(
     ArrivalPictures { held, ready }: ArrivalPictures,
 ) -> Result<(), Outcome> {
     let controller = played::seed_controller(&previous)?;
-    rows.replay(
-        played::rows::Playback::new(previous, controller, 1..=192),
-        (),
-        |(), turn, _| {
-            let cut = turn.cut;
-            let passing = run.room_work(&turn)?;
-            let inputs = run.room_inputs(&turn, &rooms::doors::Doors::Play)?;
-            let hud = played::hud::frame(&run.room.as_ref().unwrap().hud, turn.controller);
-            let _ = run.advance_room(
-                game::production::played::Frame {
-                    inputs: &inputs,
-                    hud: &hud,
-                    passing: &passing,
-                },
-                &turn,
-            )?;
-            if cut == 191 {
-                run.production = run.decode_room(cut)?;
-            }
-            let live = run.view()?;
-            assert_eq!(live.state.arrival.is_preparing(), cut < 192);
-            assert_eq!(
-                &picture(&live.video.video),
-                if cut < 192 { &held } else { &ready },
-                "cut {cut}"
-            );
-            Ok(())
-        },
-    )
+    for played in rows.replay(played::rows::Playback::new(previous, controller, 1..=192)) {
+        let joined = played?;
+        let turn = joined.turn();
+        let cut = turn.cut;
+        let passing = run.room_work(&turn)?;
+        let inputs = run.room_inputs(&turn, &rooms::doors::Doors::Play)?;
+        let hud = played::hud::frame(&run.room.as_ref().unwrap().hud, turn.controller);
+        let _ = run.advance_room(
+            game::production::played::Frame {
+                inputs: &inputs,
+                hud: &hud,
+                passing: &passing,
+            },
+            &turn,
+        )?;
+        if cut == 191 {
+            run.production = run.decode_room(cut)?;
+        }
+        let live = run.view()?;
+        assert_eq!(live.state.arrival.is_preparing(), cut < 192);
+        assert_eq!(
+            &picture(&live.video.video),
+            if cut < 192 { &held } else { &ready },
+            "cut {cut}"
+        );
+    }
+    Ok(())
 }

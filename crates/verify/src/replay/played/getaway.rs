@@ -280,6 +280,16 @@ fn advance(
     })
 }
 
+fn body_radius(
+    content: &ordinary::Content,
+    current: &player::State,
+) -> Result<types::Radius, Outcome> {
+    content
+        .movement
+        .radius(current.movement.pose)
+        .ok_or_else(|| data_failure(None, "getaway pose body"))
+}
+
 fn checkpoint_matches(
     cut: u64,
     [restored, live]: [&player::State; 2],
@@ -326,40 +336,32 @@ pub(crate) fn run(
     } else {
         Err(data_failure(Some(start), "getaway seed before arming"))
     }?;
-    let radius = |current: &player::State| {
-        movement
-            .movement
-            .radius(current.movement.pose)
-            .ok_or_else(|| data_failure(None, "getaway pose body"))
-    };
     let mut restored = runner::Continuations::new();
     let controller = super::Controller::seeded(&seed.wram)?;
-    inputs.replay(
-        super::rows::Playback::new(
-            seed,
-            controller,
-            start.saturating_add(1)..=case.end.cut_inclusive,
-        ),
-        (),
-        |(), turn, _| {
-            let cut = turn.cut;
-            let prior = cut.saturating_sub(1);
-            let bytes = canonical::try_to_bytes(&state)
-                .map_err(|_| Outcome::CheckpointFailure { cut: prior })?;
-            let saved = canonical::from_bytes(&bytes)
-                .map_err(|_| Outcome::CheckpointFailure { cut: prior })?;
-            let input = input(&turn.previous.wram, &movement)?;
-            let body = radius(&state)?;
-            let null = actual(&state, appearance, body)?;
-            let publication = advance(&mut state, &input, &content, cut)?;
-            let expected = expected(&records.record(cut)?.wram, appearance)?;
-            compared(cut, &expected.fields, &actual(&state, appearance, body)?)?;
-            result.record(&expected, &null, cut)?;
-            restored.check(prior, saved, |_, continuation| {
-                let output = advance(continuation, &input, &content, cut)?;
-                checkpoint_matches(cut, [continuation, &state], [&output, &publication])
-            })
-        },
-    )?;
+    for played in inputs.replay(super::rows::Playback::new(
+        seed,
+        controller,
+        start.saturating_add(1)..=case.end.cut_inclusive,
+    )) {
+        let joined = played?;
+        let turn = joined.turn();
+        let cut = turn.cut;
+        let prior = cut.saturating_sub(1);
+        let bytes = canonical::try_to_bytes(&state)
+            .map_err(|_| Outcome::CheckpointFailure { cut: prior })?;
+        let saved =
+            canonical::from_bytes(&bytes).map_err(|_| Outcome::CheckpointFailure { cut: prior })?;
+        let input = input(&turn.previous.wram, &movement)?;
+        let body = body_radius(&movement, &state)?;
+        let null = actual(&state, appearance, body)?;
+        let publication = advance(&mut state, &input, &content, cut)?;
+        let expected = expected(&records.record(cut)?.wram, appearance)?;
+        compared(cut, &expected.fields, &actual(&state, appearance, body)?)?;
+        result.record(&expected, &null, cut)?;
+        for continuation in restored.held(saved) {
+            let output = advance(continuation, &input, &content, cut)?;
+            checkpoint_matches(cut, [continuation, &state], [&output, &publication])?;
+        }
+    }
     restored.finish(result)
 }

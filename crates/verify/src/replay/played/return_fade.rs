@@ -35,14 +35,15 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
         run: super::Run::from_record(&seed, &content, &witnesses)?,
         restored: None,
     };
-    let counts = rows.replay(
-        Playback::new(seed, controller, 1..=window.last),
-        FadeCounts {
-            interrupted: 0,
-            prepared: 0,
-        },
-        |counts, turn, _| replay.turn(fade, counts, &turn),
-    )?;
+    let counts = rows
+        .replay(Playback::new(seed, controller, 1..=window.last))
+        .try_fold(
+            FadeCounts {
+                interrupted: 0,
+                prepared: 0,
+            },
+            |counts, played| replay.turn(fade, counts, &played?.turn()),
+        )?;
     let FadeCounts {
         interrupted: early,
         prepared,
