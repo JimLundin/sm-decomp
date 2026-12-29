@@ -136,10 +136,7 @@ pub struct RoomWorld<'a> {
 }
 
 impl RoomWorld<'_> {
-    pub fn door_contacts(
-        &self,
-        reached: impl IntoIterator<Item = Cell>,
-    ) -> Result<Vec<DoorContact>, DoorRefusal> {
+    pub fn door_contacts(&self, reached: &[Cell]) -> Result<Vec<DoorContact>, DoorRefusal> {
         self.cells.door_contacts(self.content, reached)
     }
 }

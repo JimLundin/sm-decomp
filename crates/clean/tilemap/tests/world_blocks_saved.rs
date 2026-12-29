@@ -287,7 +287,7 @@ fn a_late_placement_refusal_leaves_the_entire_batch_unchanged() {
     let outside = Cell { x: 2, y: 0 };
     let place = DoorPlace(128);
     assert_eq!(
-        cells.place_doors([
+        cells.place_doors(&[
             DoorStamp {
                 door: place,
                 at: inside,
