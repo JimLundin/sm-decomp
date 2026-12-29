@@ -4,7 +4,7 @@ use player::movement::{ElevatorMotion, MovementCinematic};
 use player::pose::{ClipEnd, Pose, Sprite};
 use serde::{Deserialize, Serialize};
 use types::weapons::FiringDirection;
-use types::{Buttons, Item, Parity, Radius, Set};
+use types::{Buttons, Item, Parity, Set};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MovementInputs {
@@ -54,9 +54,14 @@ fn check_elevator(pose: Pose, elevator: ElevatorMotion) -> Result<(), Production
     }
 }
 
+pub(super) struct Scope<'a> {
+    pub content: &'a MovementContent,
+    pub rules: &'a player::movement::MovementRules,
+}
+
 pub(super) fn advance_scoped<W: types::World>(
     samus: &mut player::movement::Samus,
-    (content, rules): (&MovementContent, &player::movement::MovementRules),
+    Scope { content, rules }: Scope<'_>,
     inputs: &MovementInputs,
     world: &W,
 ) -> Result<Result<player::movement::Outcome, player::movement::Unmoved<W::Reason>>, ProductionFault>
@@ -77,7 +82,10 @@ pub(super) fn advance_scoped<W: types::World>(
     };
     let heading = |pose| content.pose(pose).and_then(|entry| entry.cannon_heading);
     check_elevator(current_pose, inputs.elevator)?;
-    let value = step(samus, &inputs.frame(&heading), &mut body, (world, rules));
+    let value = step(
+        samus,
+        player::movement::MovementTurn::new(&inputs.frame(&heading), &mut body, world, rules),
+    );
     if let Some(pose) = missing {
         return Err(ProductionFault::Unsupported(Unsupported::PoseContent(pose)));
     }
@@ -86,12 +94,8 @@ pub(super) fn advance_scoped<W: types::World>(
 
 fn step<W: types::World>(
     samus: &mut player::movement::Samus,
-    admitted: &player::movement::MovementFrame<'_>,
-    body: &mut dyn FnMut(Pose) -> Radius,
-    (world, rules): (&W, &player::movement::MovementRules),
+    turn: player::movement::MovementTurn<'_, W>,
 ) -> Result<player::movement::Outcome, player::movement::Unmoved<W::Reason>> {
-    let moves = samus.moves(player::movement::MovementTurn::new(
-        admitted, body, world, rules,
-    ))?;
+    let moves = samus.moves(turn)?;
     Ok(samus.react(moves, None)?)
 }
