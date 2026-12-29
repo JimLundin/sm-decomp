@@ -6,44 +6,53 @@ use player::movement::Hit;
 use player::pose::Action;
 use types::{PushFrames, Side};
 
-#[test]
-fn a_hit_throws_her_back_in_her_hurt_colours() {
-    let palettes = SamusPalettes {
+fn rising_hurt() -> SamusPalettes {
+    SamusPalettes {
         hurt: RowColours(core::array::from_fn(|place| {
-            Colour::new(0x1000 + u16::try_from(place).unwrap()).unwrap()
+            Colour::new(0x1000_u16.strict_add(u16::try_from(place).unwrap())).unwrap()
         })),
         ..SamusPalettes::default()
-    };
-    let content = content_with(&palettes);
-    let hurt = crate::production::pulse_colours(&palettes).hurt;
-    let mut state = state(Vec::new());
-    let frame_inputs = inputs(types::Buttons::default());
+    }
+}
+
+fn left_shove() -> play::PopulationHit {
     let hit = Hit {
         side: Side::Left,
         push: PushFrames::new(5).unwrap(),
     };
-    let contact = play::PopulationHit {
+    play::PopulationHit {
         hit,
         worth: types::WholeEnergy::new(15).unwrap(),
-    };
-    let energy = types::WholeEnergy::new(84).unwrap();
-    let mut sounds = state.effect_sender(&content).unwrap().batch();
-    let her = MovingPlayer {
-        state: &state,
-        inputs: &frame_inputs,
-        content: &content,
+    }
+}
+
+fn her_turn(
+    state: &crate::production::played::State,
+    content: &crate::production::played::Content,
+    sounds: &mut sound::EffectBatch,
+    contact: HerContact,
+) -> player::PlayerReport {
+    MovingPlayer {
+        state,
+        inputs: &inputs(types::Buttons::default()),
+        content,
         rules: &rules(),
     }
-    .her_frame(
-        &[],
-        &mut sounds,
-        HerContact {
-            hit: Some(contact),
-            energy,
-        },
-    )
+    .her_frame(&[], sounds, contact)
     .unwrap()
-    .report;
+    .report
+}
+
+#[test]
+fn a_hit_throws_her_back_in_her_hurt_colours() {
+    let palettes = rising_hurt();
+    let content = content_with(&palettes);
+    let hurt = crate::production::pulse_colours(&palettes).hurt;
+    let mut state = state(Vec::new());
+    let energy = types::WholeEnergy::new(84).unwrap();
+    let mut sounds = state.effect_sender(&content).unwrap().batch();
+    let hit = Some(left_shove());
+    let her = her_turn(&state, &content, &mut sounds, HerContact { hit, energy });
     assert_eq!(
         her.outcome.as_ref().unwrap().push_started,
         player::movement::PushStart::Started
@@ -63,22 +72,11 @@ fn a_hit_throws_her_back_in_her_hurt_colours() {
         .samus
         .played(her.samus, &her, player::movement::JumpButton::Up);
     let initial_energy = types::WholeEnergy::new(99).unwrap();
-    let next = MovingPlayer {
-        state: &state,
-        inputs: &frame_inputs,
-        content: &content,
-        rules: &rules(),
-    }
-    .her_frame(
-        &[],
-        &mut sounds,
-        HerContact {
-            hit: None,
-            energy: initial_energy,
-        },
-    )
-    .unwrap()
-    .report;
+    let calm = HerContact {
+        hit: None,
+        energy: initial_energy,
+    };
+    let next = her_turn(&state, &content, &mut sounds, calm);
     assert_eq!(next.samus.knockback.time_left, PushFrames::new(3).unwrap());
     assert_eq!(next.samus.pose.action, Action::Recoiling);
     assert_eq!(next.appearance.hurt_count.frames(), 3);

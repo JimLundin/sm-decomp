@@ -383,28 +383,26 @@ fn restoring_and_finishing_a_pending_picture_share_the_physical_reach() {
     assert_eq!(restored_room.video.memory.oam.low[0].x, 17);
 }
 
-#[test]
-fn flyby_holds_pending_affine_patches_in_a_checkpoint() {
-    use actors::bosses::ridley::flyby::{FlybyTransform, FlybyZoom, GetawayView};
+fn one_patch_art() -> data::assets::ridley_flyby::Art {
     use data::assets::art::AffineTileIndex;
     use data::assets::ridley_flyby::{Art, MapPatch};
-    use types::Pair;
-
-    let art = Art {
+    Art {
         baby: [
             Vec::from([MapPatch {
-                first: Pair { x: 3, y: 2 },
+                first: types::Pair { x: 3, y: 2 },
                 tiles: Vec::from([AffineTileIndex(0x56)]),
             }]),
             Vec::new(),
             Vec::new(),
         ],
         wings: [Vec::new(), Vec::new()],
-    };
-    let mut room = RoomVideo::default();
-    let cell = 0x0103;
-    room.video.memory.vram.write_word(cell, 0x3412);
-    let flyby = GetawayView::Flyby {
+    }
+}
+
+fn tilted_flyby() -> actors::bosses::ridley::flyby::GetawayView {
+    use actors::bosses::ridley::flyby::{FlybyTransform, FlybyZoom, GetawayView};
+    use types::Pair;
+    GetawayView::Flyby {
         transform: FlybyTransform {
             scroll: Pair { x: -1, y: 20 },
             pivot: Pair { x: 64, y: 64 },
@@ -414,8 +412,35 @@ fn flyby_holds_pending_affine_patches_in_a_checkpoint() {
         body_colours: [render::Colour::BLACK; 15],
         baby_look: types::Picture::new(0),
         wing_look: None,
-    };
-    room.prepare_flyby(flyby, Some(&art)).unwrap();
+    }
+}
+
+fn check_room_return(restored: &mut RoomVideo, art: &data::assets::ridley_flyby::Art, cell: usize) {
+    use actors::bosses::ridley::flyby::GetawayView;
+    restored
+        .prepare_flyby(GetawayView::Room, Some(art))
+        .unwrap();
+    restored.publish_flyby().unwrap();
+    let restored_video = &restored.video;
+    assert_eq!(
+        restored_video.memory.vram.as_slice().get(cell),
+        Some(&0x3456)
+    );
+    assert_eq!(
+        restored_video.committed.mode,
+        crate::state::video::BgMode::TILED
+    );
+    assert_eq!(restored_video.batch.registers.mode7.matrix, [0; 4]);
+    assert_eq!(restored_video.published.mode7.matrix, [12, 3, -3, 12]);
+}
+
+#[test]
+fn flyby_holds_pending_affine_patches_in_a_checkpoint() {
+    let art = one_patch_art();
+    let mut room = RoomVideo::default();
+    let cell = 0x0103;
+    room.video.memory.vram.write_word(cell, 0x3412);
+    room.prepare_flyby(tilted_flyby(), Some(&art)).unwrap();
     assert_eq!(room.video.memory.vram.as_slice().get(cell), Some(&0x3412));
     let mut restored: RoomVideo =
         canonical::from_bytes(&canonical::try_to_bytes(&room).unwrap()).unwrap();
@@ -435,20 +460,5 @@ fn flyby_holds_pending_affine_patches_in_a_checkpoint() {
         video.published.scroll[0],
         crate::state::video::Scroll { x: 1023, y: 20 }
     );
-
-    restored
-        .prepare_flyby(GetawayView::Room, Some(&art))
-        .unwrap();
-    restored.publish_flyby().unwrap();
-    let restored_video = &restored.video;
-    assert_eq!(
-        restored_video.memory.vram.as_slice().get(cell),
-        Some(&0x3456)
-    );
-    assert_eq!(
-        restored_video.committed.mode,
-        crate::state::video::BgMode::TILED
-    );
-    assert_eq!(restored_video.batch.registers.mode7.matrix, [0; 4]);
-    assert_eq!(restored_video.published.mode7.matrix, [12, 3, -3, 12]);
+    check_room_return(&mut restored, &art, cell);
 }
