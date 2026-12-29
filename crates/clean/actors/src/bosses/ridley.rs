@@ -85,14 +85,16 @@ pub struct CeresRidley {
 const RIDLEY_PLACED: MusicRequest = MusicRequest::stop();
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ShakeStop;
+pub enum Shake {
+    Stop,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RidleyPlacing {
     pub ridley: CeresRidley,
     pub boss: Boss,
     pub music: MusicRequest,
-    pub shake: ShakeStop,
+    pub shake: Shake,
     pub stage: Stage,
 }
 
@@ -300,7 +302,7 @@ impl CeresRidley {
                 },
                 boss: Boss::CeresRidley,
                 music: RIDLEY_PLACED,
-                shake: ShakeStop,
+                shake: Shake::Stop,
                 stage: Stage::Calm,
             })
         }

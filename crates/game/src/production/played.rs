@@ -886,7 +886,7 @@ impl State {
         }
         if let Some(placing) = ridley {
             self.meet_the_boss(placing, content, rules);
-            let actors::bosses::ridley::ShakeStop = placing.shake;
+            let actors::bosses::ridley::Shake::Stop = placing.shake;
             quake::stop(&mut quake);
         }
         quake
