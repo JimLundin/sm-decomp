@@ -8006,8 +8006,8 @@ id = "Gm-arm"
 source = "samus-ceres-push:1262"
 entries = ["GetawayArms"]
 request = "Requested"
-before = { x = 0x00D8_FFFF, y = 0x00BB_FFFF, speed = 0x0000_0000, down = 0x0000_0000, side = "Idle", facing = "Left", radius = 21 }
-after = { x = 0x00D8_FFFF, y = 0x00BB_FFFF, speed = 0x0000_0000, down = 0x0000_0000, side = "Pending", facing = "Left", radius = 21 }
+before = { x = 0x00D8_FFFF, y = 0x00BB_FFFF, speed = 0x0000_0000, down = 0x0000_0000, side = "Idle", facing = "Left", radius = 21, recoil = "Ordinary" }
+after = { x = 0x00D8_FFFF, y = 0x00BB_FFFF, speed = 0x0000_0000, down = 0x0000_0000, side = "Pending", facing = "Left", radius = 21, recoil = "Ordinary" }
 
 [[getaway]]
 id = "Gm-movie-arm"
@@ -8016,39 +8016,43 @@ entries = ["GetawayArms"]
 request = "Requested"
 travel_before = [{ sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0006_C800 }]
 travel_after = [{ sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0006_C800 }]
-before = { x = 0x001E_8FFF, y = 0x008B_9400, speed = 0x0000_0000, down = 0xFFF9_1C00, side = "Idle", facing = "Right", radius = 19 }
-after = { x = 0x001E_8FFF, y = 0x008B_9400, speed = 0x0000_0000, down = 0xFFF9_1C00, side = "Pending", facing = "Right", radius = 19 }
+before = { x = 0x001E_8FFF, y = 0x008B_9400, speed = 0x0000_0000, down = 0xFFF9_1C00, side = "Idle", facing = "Right", radius = 19, recoil = "Ordinary" }
+after = { x = 0x001E_8FFF, y = 0x008B_9400, speed = 0x0000_0000, down = 0xFFF9_1C00, side = "Pending", facing = "Right", radius = 19, recoil = "Ordinary" }
 
 [[getaway]]
 id = "Gm-left-start"
 source = "chain-any-0006-E0B5:1263"
 entries = ["GetawayStarts"]
+request = "Idle"
 view_left = 0
 travel_before = [{ sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0006_C800 }]
-before = { x = 0x001E_8FFF, y = 0x008B_9400, speed = 0x0000_0000, down = 0xFFF9_1C00, side = "Pending", facing = "Right", radius = 19 }
+before = { x = 0x001E_8FFF, y = 0x008B_9400, speed = 0x0000_0000, down = 0xFFF9_1C00, side = "Pending", facing = "Right", radius = 19, recoil = "Ordinary" }
 after = { x = 0x001E_8FFF, y = 0x0089_9400, speed = 0x0000_0000, down = 0x0005_0000, side = "Left", facing = "Right", radius = 19, recoil = "Recoil" }
 
 [[getaway]]
 id = "Gm-right-start"
 source = "samus-ceres-push:1263"
 entries = ["GetawayStarts"]
+request = "Idle"
 view_left = 0
-before = { x = 0x00D8_FFFF, y = 0x00BB_FFFF, speed = 0x0000_0000, down = 0x0000_0000, side = "Pending", facing = "Left", radius = 21 }
+before = { x = 0x00D8_FFFF, y = 0x00BB_FFFF, speed = 0x0000_0000, down = 0x0000_0000, side = "Pending", facing = "Left", radius = 21, recoil = "Ordinary" }
 after = { x = 0x00D8_FFFF, y = 0x00BB_FFFF, speed = 0x0000_0000, down = 0x0005_0000, side = "Right", facing = "Left", radius = 21, recoil = "Recoil" }
 
 [[getaway]]
 id = "Gm-centre"
 source = "constructed"
 entries = ["GetawayStarts"]
+request = "Idle"
 view_left = 64
 travel_before = [{ sign = "Negative", size = 0x0001_2500 }, { sign = "Positive", size = 0x0002_1000 }, { sign = "Negative", size = 0x0003_8000 }, { sign = "Positive", size = 0x0004_0100 }]
-before = { x = 0x00C0_8000, y = 0x0060_2500, speed = 0x0001_0000, down = 0x0000_0000, side = "Pending", facing = "Right", radius = 17, choice = "Other" }
+before = { x = 0x00C0_8000, y = 0x0060_2500, speed = 0x0001_0000, down = 0x0000_0000, side = "Pending", facing = "Right", radius = 17, choice = "Other", recoil = "Ordinary" }
 after = { x = 0x00C0_8000, y = 0x005C_2500, speed = 0x0001_0000, down = 0x0005_0000, side = "Right", facing = "Right", radius = 17, recoil = "Recoil" }
 
 [[getaway]]
 id = "Gm-door"
 source = "constructed"
 entries = ["GetawayTravels"]
+request = "Idle"
 view_left = 0
 solid = [{ left = 8, top = 118, right = 24, bottom = 150, kind = "Enemy" }]
 travel_after = [{ sign = "Negative", size = 0x0001_0000 }, { sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0000_0000 }]
@@ -8059,6 +8063,7 @@ after = { x = 0x001D_8FFF, y = 0x0089_9400, speed = 0x0000_0000, down = 0x0000_0
 id = "Gm-right-floor"
 source = "constructed"
 entries = ["GetawayTravels"]
+request = "Idle"
 view_left = 0
 solid = [{ left = 96, top = 112, right = 112, bottom = 128, kind = "Block" }]
 travel_before = [{ sign = "Negative", size = 0x0001_2500 }, { sign = "Positive", size = 0x0002_1000 }, { sign = "Negative", size = 0x0003_8000 }, { sign = "Positive", size = 0x0004_0100 }]
@@ -8070,6 +8075,7 @@ after = { x = 0x006A_7FFF, y = 0x005B_FFFF, speed = 0x0001_8000, down = 0x0005_0
 id = "Gm-right-cap"
 source = "constructed"
 entries = ["GetawayTravels"]
+request = "Idle"
 view_left = 0
 travel_after = [{ sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0005_0000 }, { sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0005_0000 }]
 before = { x = 0x0061_0000, y = 0x0050_8000, speed = 0x0004_8000, down = 0x0005_0000, side = "Right", facing = "Left", radius = 21, recoil = "Recoil" }
@@ -8079,6 +8085,7 @@ after = { x = 0x0066_0000, y = 0x0055_8000, speed = 0x0005_0000, down = 0x0005_0
 id = "Gm-wall"
 source = "constructed"
 entries = ["GetawayTravels"]
+request = "Idle"
 view_left = 0
 solid = [{ left = 112, top = 80, right = 128, bottom = 96, kind = "Block" }]
 travel_before = [{ sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0005_0000 }, { sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0000_0000 }]
@@ -8090,6 +8097,7 @@ after = { x = 0x006B_FFFF, y = 0x005B_FFFF, speed = 0x0000_0000, down = 0x0000_0
 id = "Gm-open-drop"
 source = "constructed"
 entries = ["GetawayTravels"]
+request = "Idle"
 view_left = 0
 travel_after = [{ sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0001_8000 }, { sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0005_0000 }]
 before = { x = 0x00C0_2500, y = 0x0060_2500, speed = 0x0000_0000, down = 0x0005_0000, side = "Right", facing = "Left", radius = 21, recoil = "Recoil", choice = "Other" }
@@ -8099,6 +8107,7 @@ after = { x = 0x00C1_A500, y = 0x0065_2500, speed = 0x0001_8000, down = 0x0005_0
 id = "Gm-damage-choice"
 source = "constructed"
 entries = ["GetawayTravels"]
+request = "Idle"
 view_left = 0
 travel_after = [{ sign = "Negative", size = 0x0001_8000 }, { sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0005_0000 }]
 before = { x = 0x0060_8000, y = 0x0060_2500, speed = 0x0000_0000, down = 0x0005_0000, side = "Left", facing = "Right", radius = 21, recoil = "Recoil", choice = "BackwardLeap" }
@@ -8110,6 +8119,7 @@ after = { x = 0x005F_0000, y = 0x0065_2500, speed = 0x0001_8000, down = 0x0005_0
 id = "Gm-carry-reverses"
 source = "constructed"
 entries = ["GetawayTravels"]
+request = "Idle"
 view_left = 0
 slowdown = 1
 carry = { sign = "Negative", size = 0x0002_0002 }
@@ -8121,6 +8131,7 @@ after = { x = 0x005F_A4FF, y = 0x0065_2500, speed = 0x0001_8000, dash = 0x0001_8
 id = "Gm-left-carry-limit"
 source = "constructed"
 entries = ["GetawayTravels"]
+request = "Idle"
 view_left = 0
 slowdown = 5
 carry = { sign = "Negative", size = 0x0010_0500 }
@@ -8132,6 +8143,7 @@ after = { x = 0x0051_FFFF, y = 0x0065_2500, speed = 0x0001_8000, dash = 0x0000_8
 id = "Gm-carry-opposite-block"
 source = "constructed"
 entries = ["GetawayTravels"]
+request = "Idle"
 view_left = 0
 slowdown = 1
 carry = { sign = "Negative", size = 0x0002_0002 }
@@ -8144,15 +8156,17 @@ after = { x = 0x0065_0000, y = 0x0060_FFFF, speed = 0x0001_8000, dash = 0x0001_8
 id = "Gm-pending-lift"
 source = "constructed"
 entries = ["GetawayStarts"]
+request = "Idle"
 view_left = 0
 travel_after = [{ sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0000_0000 }]
-before = { x = 0x0080_8000, y = 0x0060_2500, speed = 0x0001_0000, down = 0x0001_2000, side = "Pending", facing = "Right", radius = 17, vertical_phase = "Falling", blast_lift = "Right" }
+before = { x = 0x0080_8000, y = 0x0060_2500, speed = 0x0001_0000, down = 0x0001_2000, side = "Pending", facing = "Right", radius = 17, vertical_phase = "Falling", blast_lift = "Right", recoil = "Ordinary" }
 after = { x = 0x0080_8000, y = 0x005C_2500, speed = 0x0001_0000, down = 0x0005_0000, side = "Right", facing = "Right", radius = 17, recoil = "Recoil", vertical_phase = "Falling" }
 
 [[getaway]]
 id = "Gm-release-drop"
 source = "constructed"
 entries = ["GetawayTravels", "AfterThePush"]
+request = "Idle"
 view_left = 0
 slowdown = 1
 carry = { sign = "Negative", size = 0x0000_8000 }
