@@ -335,14 +335,7 @@ pub(crate) struct PassageVector {
     held: Drawn,
 }
 
-#[test]
-fn passage_body_vectors() {
-    let AppearanceVectors { file, .. } = read_file();
-    let look = Look {
-        figure: super::upright(player::pose::Action::Running),
-        step: 1,
-    }
-    .look();
+fn passage_content(look: BodyLook) -> ArtContent {
     let piece = Piece {
         x: -8,
         y: -16,
@@ -352,7 +345,7 @@ fn passage_body_vectors() {
         priority: 2,
         flip: Flip::None,
     };
-    let content = ArtContent {
+    ArtContent {
         frames: Vec::from([MountedArt::with_picture(
             look,
             StepPicture {
@@ -363,47 +356,59 @@ fn passage_body_vectors() {
             },
         )]),
         half_heights: Vec::new(),
+    }
+}
+
+fn check_passage(vector: &PassageVector, look: BodyLook, content: &ArtContent) {
+    let drawing = PassageDrawing {
+        body: BodyDrawing {
+            look,
+            centre: point([100, 100]),
+            layer_origin: point([0, 0]),
+            rotating: None,
+        },
+        flicker: OrdinaryBodyDraw {
+            protection_while_drawn: vector.protection,
+            push_time: vector.push,
+            timed_special_colour: player::appearance::TimedSpecialColour::Inactive,
+            finished_frame_parity: vector.parity,
+        },
     };
+    let bodies = drawing
+        .bodies(content)
+        .expect("expected the held look's picture");
+    let set = drawing.body.picture(content).expect("expected the picture");
+    let PassageVector { id, source, .. } = vector;
+    assert_eq!(
+        bodies.ordinary.is_some(),
+        vector.ordinary == Drawn::Visible,
+        "{id} ({source}): her ordinary body"
+    );
+    assert_eq!(
+        !bodies.held.is_empty(),
+        vector.held == Drawn::Visible,
+        "{id} ({source}): her held body"
+    );
+    assert_eq!(
+        bodies.held, set,
+        "{id}: the held body is the look's picture"
+    );
+    if let Some(ordinary) = bodies.ordinary {
+        assert_eq!(ordinary, set, "{id}: the ordinary body is the same picture");
+    }
+}
+
+#[test]
+fn passage_body_vectors() {
+    let AppearanceVectors { file, .. } = read_file();
+    let look = Look {
+        figure: super::upright(player::pose::Action::Running),
+        step: 1,
+    }
+    .look();
+    let content = passage_content(look);
     for vector in &file.passage_body {
-        let drawing = PassageDrawing {
-            body: BodyDrawing {
-                look,
-                centre: point([100, 100]),
-                layer_origin: point([0, 0]),
-                rotating: None,
-            },
-            flicker: OrdinaryBodyDraw {
-                protection_while_drawn: vector.protection,
-                push_time: vector.push,
-                timed_special_colour: player::appearance::TimedSpecialColour::Inactive,
-                finished_frame_parity: vector.parity,
-            },
-        };
-        let bodies = drawing
-            .bodies(&content)
-            .expect("expected the held look's picture");
-        let set = drawing
-            .body
-            .picture(&content)
-            .expect("expected the picture");
-        let PassageVector { id, source, .. } = vector;
-        assert_eq!(
-            bodies.ordinary.is_some(),
-            vector.ordinary == Drawn::Visible,
-            "{id} ({source}): her ordinary body"
-        );
-        assert_eq!(
-            !bodies.held.is_empty(),
-            vector.held == Drawn::Visible,
-            "{id} ({source}): her held body"
-        );
-        assert_eq!(
-            bodies.held, set,
-            "{id}: the held body is the look's picture"
-        );
-        if let Some(ordinary) = bodies.ordinary {
-            assert_eq!(ordinary, set, "{id}: the ordinary body is the same picture");
-        }
+        check_passage(vector, look, &content);
     }
     assert_ne!(
         file.passage_body.len(),
