@@ -76,7 +76,7 @@ fn camera_room() -> camera::Room {
     .unwrap()
 }
 
-fn stopped_camera<'a>(camera: &camera::Camera, room: &'a camera::Room) -> camera::Frame<'a> {
+fn stopped_camera(camera: camera::Camera, room: &camera::Room) -> camera::Frame<'_> {
     camera::Frame {
         samus: camera::Samus {
             position: Pair {
@@ -119,7 +119,7 @@ fn stopped_camera_carries_fractional_receipt_through_checkpoint() {
     )
     .unwrap();
     let room = camera_room();
-    let frame = stopped_camera(&camera, &room);
+    let frame = stopped_camera(camera, &room);
     let saved = production.save().unwrap();
     assert_eq!(
         production.advance(FrameInput::default()),
@@ -371,7 +371,7 @@ fn selected_systems_commit_together_after_the_later_input_arrives() {
     assert_eq!(production.save().unwrap(), saved);
 
     let room = camera_room();
-    let camera_frame = stopped_camera(&camera, &room);
+    let camera_frame = stopped_camera(camera, &room);
     let borrowed = Borrowed {
         appearance: Some((&frame, sound::SoundsWaiting::new(0).unwrap())),
         camera: Some(&camera_frame),
