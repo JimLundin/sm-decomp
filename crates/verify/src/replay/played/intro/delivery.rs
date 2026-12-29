@@ -528,12 +528,9 @@ fn checked_advance(
         turn,
         load: flow::modes::MusicLoadTiming::NoReturn,
     });
-    let output = live.advance(scene_input.into()).map_err(|fault| {
-        let ProductionFault::Unsupported(Unsupported::Intro(intro_fault)) = fault else {
-            return crate::replay::production_failure(cut, fault);
-        };
-        frame_fault(intro_fault)
-    })?;
+    let output = live
+        .advance(scene_input.into())
+        .map_err(|fault| advance_fault(cut, fault))?;
     if restored.advance(scene_input.into()).as_ref() != Ok(&output) || &restored != live {
         Err(Outcome::CheckpointFailure { cut })
     } else {
@@ -564,6 +561,13 @@ fn restoring_turn(input: super::InputCut<'_>, cut: u64) -> Result<ScriptTurn, Ou
     } else {
         Err(data_failure(Some(cut), "discovery room work timing"))
     }
+}
+
+fn advance_fault(cut: u64, fault: ProductionFault) -> Outcome {
+    let ProductionFault::Unsupported(Unsupported::Intro(intro_fault)) = fault else {
+        return crate::replay::production_failure(cut, fault);
+    };
+    frame_fault(intro_fault)
 }
 
 fn frame_fault(fault: intro::Fault) -> Outcome {
