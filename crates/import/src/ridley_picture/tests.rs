@@ -31,7 +31,8 @@ fn imports_ordinary_ridley_art() {
         }
     }
     assert_eq!(art.front.len(), 1);
-    assert_eq!(art.front[0].figure.contact_boxes().len(), 2);
+    let front = art.front.first().expect("a front picture");
+    assert_eq!(front.figure.contact_boxes().len(), 2);
     assert_ne!(
         art.ordinary.body_reactions, None,
         "art.ordinary.body_reactions must not be None"

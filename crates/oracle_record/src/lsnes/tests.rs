@@ -47,7 +47,7 @@ fn selected_capture_must_match_before_the_record_changes() {
     full.resize(HEADER + MEMORIES, 0);
     let registers = capture_header(1, b'R');
     let mut record = blank();
-    record.wram[0] = 0x20;
+    record.wram.get_mut(..1).expect("a WRAM byte").fill(0x20);
     assert_eq!(
         decode_selected(&full, &mut record, Capture::Registers, None),
         Err(RawError::CaptureMismatch {
@@ -118,7 +118,10 @@ fn check_stream_choices(packets: &[StreamPacket], sample: &StreamPacket) {
 #[test]
 fn legacy_headers_and_tags_are_refused() {
     let mut bytes = [0; HEADER];
-    bytes[..4].copy_from_slice(b"OHR1");
+    bytes
+        .get_mut(..4)
+        .expect("a magic")
+        .copy_from_slice(b"OHR1");
     assert_eq!(
         decode(&bytes, &mut blank()),
         Err(RawError::NoHeader(HEADER))
@@ -187,7 +190,9 @@ fn optional_streams_are_exact_and_bare_records_clear_observations() {
     assert_eq!(record.apu_log, Vec::new());
 
     check_trailing_streams(&mut record);
-    for (bytes, length) in [(&ppu[..ppu.len() - 1], 150), (&apu[..apu.len() - 1], 157)] {
+    let (_, cut_registers) = ppu.split_last().expect("a PPU stream");
+    let (_, cut_log) = apu.split_last().expect("an APU stream");
+    for (bytes, length) in [(cut_registers, 150), (cut_log, 157)] {
         assert_eq!(
             decode(bytes, &mut record),
             Err(RawError::StreamsCutShort(length))

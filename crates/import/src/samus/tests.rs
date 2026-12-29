@@ -360,13 +360,17 @@ fn the_bottom_half_handlers_follow_the_movement_type() {
     );
 }
 
+fn packed_bit(packed: &[u8; 32], at: usize, shift: usize) -> u8 {
+    (packed.get(at).copied().expect("a packed byte") >> shift) & 1
+}
+
 fn check_pixels(tile: &data::assets::art::Tile, packed: &[u8; 32], id: TileDefinitionId) {
     let data::assets::art::Tile(rows) = tile;
     for (row, pixels) in rows.iter().enumerate() {
         let row_offset = row.wrapping_mul(2);
         for (x, &pixel) in pixels.iter().enumerate() {
             let shift = 7_usize.wrapping_sub(x);
-            let bit = |offset| (packed[row_offset.wrapping_add(offset)] >> shift) & 1;
+            let bit = |offset| packed_bit(packed, row_offset.wrapping_add(offset), shift);
             let expected = bit(0) | (bit(1) << 1) | (bit(16) << 2) | (bit(17) << 3);
             assert!(pixel.eq(&expected), "Samus upload {id:?} pixel differs");
         }
