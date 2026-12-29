@@ -220,58 +220,8 @@ fn picture(
 ) -> Result<PictureRead<Vec<Observation>>, Outcome> {
     let &Turn { current, cut, .. } = turn;
     let video = &videos.produced.video;
-    let prefix = usize::from(selected.prepared_prefix);
     let observations = match (selected.writer, selected.elevator) {
-        (Some(Picture::Prepare), _) => {
-            (if word(current, 0x0590)? == video.batch.sprites.count().saturating_mul(4)
-                && video.batch.sprites.count() == u16::from(selected.prepared_prefix)
-            {
-                Ok(())
-            } else {
-                Err(difference(cut, "shaft-picture.pending-cursor"))
-            })?;
-            Vec::from([DrawComparison::at(videos, turn, Lane::Prepared)?.compare(
-                turn.cut,
-                "shaft-picture.prepared-prefix",
-                0..prefix,
-            )?])
-        }
-        (Some(Picture::Publish), _) => {
-            (if video.batch.sprites.count() == 0 {
-                Ok(())
-            } else {
-                Err(difference(cut, "shaft-picture.consumed-cursor"))
-            })?;
-            Vec::from([DrawComparison::at(videos, turn, Lane::Published)?.compare(
-                turn.cut,
-                "shaft-picture.published-prefix",
-                0..prefix,
-            )?])
-        }
-        (Some(Picture::FirstEffect { lane, slot }), _) => {
-            let first = usize::from(slot);
-            let span = first..first.saturating_add(1);
-            Vec::from([match lane {
-                Lane::Prepared => DrawComparison::at(videos, turn, Lane::Prepared)?.compare(
-                    turn.cut,
-                    "shaft-picture.pending-first-effect",
-                    span,
-                )?,
-                Lane::Published => DrawComparison::at(videos, turn, Lane::Published)?.compare(
-                    turn.cut,
-                    "shaft-picture.published-first-effect",
-                    span,
-                )?,
-            }])
-        }
-        (Some(Picture::Overlay { slot }), _) => {
-            let first = usize::from(slot);
-            Vec::from([DrawComparison::at(videos, turn, Lane::Prepared)?.compare(
-                turn.cut,
-                "shaft-picture.overlay-after-effects",
-                first..first.saturating_add(usize::from(selected.overlay_pieces)),
-            )?])
-        }
+        (Some(writer), _) => Vec::from([writer_picture(videos, turn, selected, writer)?]),
         (None, ElevatorCut::Locked | ElevatorCut::Suspended) => {
             let observations = locked_picture(selected.locked_prefix, retained, videos, turn)?;
             (if selected.elevator != ElevatorCut::Suspended
@@ -290,6 +240,80 @@ fn picture(
         .map(|read| (read.native, read.held))
         .unzip();
     Ok(PictureRead { native, held })
+}
+
+fn writer_picture(
+    videos: PictureVideos<'_>,
+    turn: &Turn<'_>,
+    selected: &Selection,
+    writer: Picture,
+) -> Result<PictureRead<Observation>, Outcome> {
+    match writer {
+        Picture::Prepare => prepared_prefix(videos, turn, selected.prepared_prefix),
+        Picture::Publish => published_prefix(videos, turn, selected.prepared_prefix),
+        Picture::FirstEffect { lane, slot } => {
+            let first = usize::from(slot);
+            let span = first..first.saturating_add(1);
+            match lane {
+                Lane::Prepared => DrawComparison::at(videos, turn, Lane::Prepared)?.compare(
+                    turn.cut,
+                    "shaft-picture.pending-first-effect",
+                    span,
+                ),
+                Lane::Published => DrawComparison::at(videos, turn, Lane::Published)?.compare(
+                    turn.cut,
+                    "shaft-picture.published-first-effect",
+                    span,
+                ),
+            }
+        }
+        Picture::Overlay { slot } => {
+            let first = usize::from(slot);
+            DrawComparison::at(videos, turn, Lane::Prepared)?.compare(
+                turn.cut,
+                "shaft-picture.overlay-after-effects",
+                first..first.saturating_add(usize::from(selected.overlay_pieces)),
+            )
+        }
+    }
+}
+
+fn prepared_prefix(
+    videos: PictureVideos<'_>,
+    turn: &Turn<'_>,
+    prefix: u8,
+) -> Result<PictureRead<Observation>, Outcome> {
+    let &Turn { current, cut, .. } = turn;
+    let video = &videos.produced.video;
+    (if word(current, 0x0590)? == video.batch.sprites.count().saturating_mul(4)
+        && video.batch.sprites.count() == u16::from(prefix)
+    {
+        Ok(())
+    } else {
+        Err(difference(cut, "shaft-picture.pending-cursor"))
+    })?;
+    DrawComparison::at(videos, turn, Lane::Prepared)?.compare(
+        turn.cut,
+        "shaft-picture.prepared-prefix",
+        0..usize::from(prefix),
+    )
+}
+
+fn published_prefix(
+    videos: PictureVideos<'_>,
+    turn: &Turn<'_>,
+    prefix: u8,
+) -> Result<PictureRead<Observation>, Outcome> {
+    (if videos.produced.video.batch.sprites.count() == 0 {
+        Ok(())
+    } else {
+        Err(difference(turn.cut, "shaft-picture.consumed-cursor"))
+    })?;
+    DrawComparison::at(videos, turn, Lane::Published)?.compare(
+        turn.cut,
+        "shaft-picture.published-prefix",
+        0..usize::from(prefix),
+    )
 }
 
 struct PictureRead<T> {
@@ -394,71 +418,96 @@ fn check_hall_publication(
         cut,
         ..
     } = turn;
-    let previous = &before.video;
     let room = after.view()?.video;
-    let video = &room.video;
     let display = crate::ppu::registers(&record.ppu);
     if matches!(writer, Some(Picture::Prepare)) {
-        let prior = live_picture(previous, &previous.memory.oam, &display)?;
-        let shown = live_picture(video, &video.memory.oam, &display)?;
-        (if prior == shown {
-            Ok(())
-        } else {
-            Err(difference(cut, "shaft-picture.physical-hold"))
-        })?;
-        let platform = room
-            .pending_platform()
-            .ok_or_else(|| data_failure(Some(cut), "shaft prepared platform"))?;
-        (if platform_tiles(previous, platform.start)? == platform_tiles(video, platform.start)? {
-            Ok(())
-        } else {
-            Err(difference(cut, "shaft-picture.platform-hold"))
-        })?;
+        check_prepared_hold(&before.video, room, &display, cut)?;
     }
     if matches!(writer, Some(Picture::Publish)) {
-        let Some(platform) = before.pending_platform() else {
-            return Err(Outcome::Difference {
-                cut,
-                field: "shaft-picture.pending-publication".into(),
-            });
-        };
-        (if room.pending_platform().is_none()
-            && platform_tiles(video, platform.start)? == platform.tiles
-        {
-            Ok(())
-        } else {
-            Err(difference(cut, "shaft-picture.pending-publication"))
-        })?;
-        let mut batch = previous.batch.clone();
-        batch
-            .finalise_oam()
-            .map_err(crate::replay::sprite_refusal(Some(cut)))?;
-        (if live_picture(video, &batch.oam, &display)?
-            == live_picture(video, &video.memory.oam, &display)?
-        {
-            Ok(())
-        } else {
-            Err(difference(cut, "shaft-picture.publish-held-batch"))
-        })?;
-        let current_station = &after.view()?.state.station;
-        let (Some(prior), Some(continued)) = (
-            &previous_station.escape_shaft,
-            &current_station.escape_shaft,
-        ) else {
-            return Err(data_failure(Some(cut), "shaft publication owners"));
-        };
-        (if super::clocks(&previous_station.actors).eq(super::clocks(&current_station.actors)) {
-            Ok(())
-        } else {
-            Err(difference(cut, "shaft-picture.hold-actor-clocks"))
-        })?;
-        (if prior.effects == continued.effects {
-            Ok(())
-        } else {
-            Err(difference(cut, "shaft-picture.hold-effect-slots"))
-        })?;
+        check_published_hold(before, room, &display, cut)?;
+        check_held_owners(previous_station, &after.view()?.state.station, cut)?;
     }
     Ok(())
+}
+
+fn check_prepared_hold(
+    previous: &Video,
+    room: &RoomVideo,
+    display: &Registers,
+    cut: u64,
+) -> Result<(), Outcome> {
+    let video = &room.video;
+    let prior = live_picture(previous, &previous.memory.oam, display)?;
+    let shown = live_picture(video, &video.memory.oam, display)?;
+    (if prior == shown {
+        Ok(())
+    } else {
+        Err(difference(cut, "shaft-picture.physical-hold"))
+    })?;
+    let platform = room
+        .pending_platform()
+        .ok_or_else(|| data_failure(Some(cut), "shaft prepared platform"))?;
+    if platform_tiles(previous, platform.start)? == platform_tiles(video, platform.start)? {
+        Ok(())
+    } else {
+        Err(difference(cut, "shaft-picture.platform-hold"))
+    }
+}
+
+fn check_published_hold(
+    before: &RoomVideo,
+    room: &RoomVideo,
+    display: &Registers,
+    cut: u64,
+) -> Result<(), Outcome> {
+    let previous = &before.video;
+    let video = &room.video;
+    let Some(platform) = before.pending_platform() else {
+        return Err(Outcome::Difference {
+            cut,
+            field: "shaft-picture.pending-publication".into(),
+        });
+    };
+    (if room.pending_platform().is_none()
+        && platform_tiles(video, platform.start)? == platform.tiles
+    {
+        Ok(())
+    } else {
+        Err(difference(cut, "shaft-picture.pending-publication"))
+    })?;
+    let mut batch = previous.batch.clone();
+    batch
+        .finalise_oam()
+        .map_err(crate::replay::sprite_refusal(Some(cut)))?;
+    if live_picture(video, &batch.oam, display)? == live_picture(video, &video.memory.oam, display)?
+    {
+        Ok(())
+    } else {
+        Err(difference(cut, "shaft-picture.publish-held-batch"))
+    }
+}
+
+fn check_held_owners(
+    previous_station: &station::State,
+    current_station: &station::State,
+    cut: u64,
+) -> Result<(), Outcome> {
+    let (Some(prior), Some(continued)) = (
+        &previous_station.escape_shaft,
+        &current_station.escape_shaft,
+    ) else {
+        return Err(data_failure(Some(cut), "shaft publication owners"));
+    };
+    (if super::clocks(&previous_station.actors).eq(super::clocks(&current_station.actors)) {
+        Ok(())
+    } else {
+        Err(difference(cut, "shaft-picture.hold-actor-clocks"))
+    })?;
+    if prior.effects == continued.effects {
+        Ok(())
+    } else {
+        Err(difference(cut, "shaft-picture.hold-effect-slots"))
+    }
 }
 
 fn platform_tiles(
@@ -499,14 +548,35 @@ pub(crate) fn run(
         return Err(data_failure(None, "shaft picture continuation start"));
     };
     room.run.picture_scope = PictureScope::ShaftActors;
-    let mut retained = usize::from(room.run.witnesses.shaft()?.locked_prefix);
-    room.replay(case, |run, turn, _| {
-        let cut = turn.cut;
-        let current = turn.current;
-        let previous = turn.previous;
-        let prior = cut.saturating_sub(1);
-        let mut checkpoint = if cut > frame {
-            Some(run.restore_room(prior)?)
+    let mut hall = HallReplay {
+        frame,
+        retained: usize::from(room.run.witnesses.shaft()?.locked_prefix),
+    };
+    room.replay(case, |run, turn, _| hall.turn(run, &turn, result))?;
+    if result.counts.publications != 1 || result.counts.outputs == 0 {
+        Err(data_failure(
+            Some(case.end.cut_inclusive),
+            "shaft picture publication witness",
+        ))
+    } else {
+        Ok(())
+    }
+}
+
+struct HallReplay {
+    frame: u64,
+    retained: usize,
+}
+
+impl HallReplay {
+    fn turn(
+        &mut self,
+        run: &mut Run<'_>,
+        turn: &Turn<'_>,
+        result: &mut runner::Receipt,
+    ) -> Result<(), Outcome> {
+        let mut checkpoint = if turn.cut > self.frame {
+            Some(run.restore_room(turn.cut.saturating_sub(1))?)
         } else {
             None
         };
@@ -515,16 +585,43 @@ pub(crate) fn run(
             return Ok(());
         };
         if restored.view()?.state.station.escape_shaft.is_some() {
-            check_vent_offers(&turn, &direct.outputs.station)?;
+            check_vent_offers(turn, &direct.outputs.station)?;
         }
-        let selected = Selection::at(run.witnesses, &turn)?;
+        let selected = self.held_selection(run, restored, turn)?;
+        let mut frozen = held_fields(restored)?;
+        let PictureRead {
+            native: outputs,
+            held: held_picture,
+        } = picture(
+            PictureVideos {
+                produced: run.view()?.video,
+                held: restored.view()?.video,
+            },
+            turn,
+            &selected,
+            self.retained,
+        )?;
+        frozen.extend(held_picture);
+        turn.check_continuation(restored, run, &direct)?;
+        let observed = expected_cut(direct.fields, outputs);
+        count_turn(result, selected.writer)?;
+        result.record(&observed, &frozen, turn.cut)
+    }
+
+    fn held_selection(
+        &mut self,
+        run: &Run<'_>,
+        restored: &Run<'_>,
+        turn: &Turn<'_>,
+    ) -> Result<Selection, Outcome> {
+        let selected = Selection::at(run.witnesses, turn)?;
         check_hall_publication(
             HeldHall {
                 video: restored.view()?.video,
                 station: &restored.view()?.state.station,
             },
             run,
-            &turn,
+            turn,
             selected.writer,
         )?;
         if matches!(
@@ -532,61 +629,52 @@ pub(crate) fn run(
             ElevatorCut::Locked | ElevatorCut::Suspended
         ) {
             let art = &run.played.content().vent_content.figures;
-            retained = retained.max(super::super::steam::mounted_picture::live_end(
-                previous, current, art,
-            )?);
+            self.retained = self
+                .retained
+                .max(super::super::steam::mounted_picture::live_end(
+                    turn.previous,
+                    turn.current,
+                    art,
+                )?);
         }
-        let mut frozen = super::actual(restored.view()?.state, None)?;
-        frozen.extend(overlay_picture::actual(
-            restored.view()?.state.station.actors.overlay(),
-            &restored.played.content().overlay_program,
-            None,
-        )?);
-        let PictureRead {
-            native: mut outputs,
-            held: held_picture,
-        } = picture(
-            PictureVideos {
-                produced: run.view()?.video,
-                held: restored.view()?.video,
-            },
-            &turn,
-            &selected,
-            retained,
-        )?;
-        frozen.extend(held_picture);
-        turn.check_continuation(restored, run, &direct)?;
-        outputs.extend(
-            direct
-                .fields
-                .iter()
-                .filter(|field| field.field == overlay_picture::SHAFT_TURN)
-                .cloned(),
-        );
-        let semantics = Vec::from_iter(direct.fields.into_iter().filter(is_c1_field));
-        let observed = ExpectedCut {
-            semantic_count: semantics.len(),
-            output_count: outputs.len(),
-            fields: semantics.iter().cloned().chain(outputs).collect(),
-            semantics,
-            replies: 0,
-        };
-        result.restored(1)?;
-        if matches!(selected.writer, Some(Picture::Publish)) {
-            result.published()?;
-            result.pending()?;
-            result.resumed()?;
-        }
-        result.record(&observed, &frozen, cut)?;
-        Ok(())
-    })?;
-    if result.counts.publications != 1 || result.counts.outputs == 0 {
-        Err(data_failure(
-            Some(case.end.cut_inclusive),
-            "shaft picture publication witness",
-        ))
-    } else {
-        Ok(())
+        Ok(selected)
+    }
+}
+
+fn count_turn(result: &mut runner::Receipt, writer: Option<Picture>) -> Result<(), Outcome> {
+    result.restored(1)?;
+    if matches!(writer, Some(Picture::Publish)) {
+        result.published()?;
+        result.pending()?;
+        result.resumed()?;
+    }
+    Ok(())
+}
+
+fn held_fields(restored: &Run<'_>) -> Result<Vec<Observation>, Outcome> {
+    let mut frozen = super::actual(restored.view()?.state, None)?;
+    frozen.extend(overlay_picture::actual(
+        restored.view()?.state.station.actors.overlay(),
+        &restored.played.content().overlay_program,
+        None,
+    )?);
+    Ok(frozen)
+}
+
+fn expected_cut(fields: Vec<Observation>, mut outputs: Vec<Observation>) -> ExpectedCut {
+    outputs.extend(
+        fields
+            .iter()
+            .filter(|field| field.field == overlay_picture::SHAFT_TURN)
+            .cloned(),
+    );
+    let semantics = Vec::from_iter(fields.into_iter().filter(is_c1_field));
+    ExpectedCut {
+        semantic_count: semantics.len(),
+        output_count: outputs.len(),
+        fields: semantics.iter().cloned().chain(outputs).collect(),
+        semantics,
+        replies: 0,
     }
 }
 

@@ -364,42 +364,49 @@ fn finished_pairs(
         Screen::SavedArrival(pending) => settings(&mut pairs, wram, pending.start.settings)?,
         Screen::FileSelect(file_select) => {
             if let FileSelectStage::Menu(MenuState { cursor, .. }) = file_select.menu.stage {
-                let raw = word(wram, FILE_SELECT_CURSOR)?;
-                let recorded = RecordedChoice::read(
-                    raw,
-                    MenuItem::TOP_TO_BOTTOM.get(usize::from(raw)).copied(),
-                );
-                pairs.push_named(
-                    "file-select.cursor",
-                    &recorded,
-                    &RecordedChoice::Recognized(cursor),
-                )?;
+                file_select_cursor(&mut pairs, wram, cursor)?;
             }
         }
-        Screen::Options(options) => {
-            let menu = options.menu;
-            if let Some(cursor) = options_cursor(menu.stage) {
-                let raw = word(wram, OPTIONS_CURSOR)?;
-                pairs.push_named(
-                    "options.cursor",
-                    &cursor.recorded(raw),
-                    &RecordedChoice::Recognized(cursor),
-                )?;
-            }
-            let mosaic = wram
-                .get(MOSAIC)
-                .copied()
-                .ok_or_else(|| data_failure(None, "played mosaic"))?;
-            let recorded = if mosaic & MOSAIC_ON == MOSAIC_ON {
-                Some(mosaic >> 4)
-            } else {
-                None
-            };
-            pairs.push_named("options.blocks", &recorded, &blocks(menu.stage))?;
-            settings(&mut pairs, wram, menu.settings)?;
-        }
+        Screen::Options(options) => options_pairs(&mut pairs, wram, options.menu)?,
     }
     Ok(pairs)
+}
+
+fn file_select_cursor(pairs: &mut Pairs, wram: &[u8], cursor: MenuItem) -> Result<(), Outcome> {
+    let raw = word(wram, FILE_SELECT_CURSOR)?;
+    let recorded =
+        RecordedChoice::read(raw, MenuItem::TOP_TO_BOTTOM.get(usize::from(raw)).copied());
+    pairs.push_named(
+        "file-select.cursor",
+        &recorded,
+        &RecordedChoice::Recognized(cursor),
+    )
+}
+
+fn options_pairs(
+    pairs: &mut Pairs,
+    wram: &[u8],
+    menu: scenes::options::OptionsState,
+) -> Result<(), Outcome> {
+    if let Some(cursor) = options_cursor(menu.stage) {
+        let raw = word(wram, OPTIONS_CURSOR)?;
+        pairs.push_named(
+            "options.cursor",
+            &cursor.recorded(raw),
+            &RecordedChoice::Recognized(cursor),
+        )?;
+    }
+    let mosaic = wram
+        .get(MOSAIC)
+        .copied()
+        .ok_or_else(|| data_failure(None, "played mosaic"))?;
+    let recorded = if mosaic & MOSAIC_ON == MOSAIC_ON {
+        Some(mosaic >> 4)
+    } else {
+        None
+    };
+    pairs.push_named("options.blocks", &recorded, &blocks(menu.stage))?;
+    settings(pairs, wram, menu.settings)
 }
 
 #[derive(serde::Serialize)]
