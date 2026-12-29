@@ -19,11 +19,18 @@ pub(crate) struct EggAdvance {
 
 pub(crate) fn advance(egg: Egg, shell: &ShellPictures, rules: &Rules, samus_x: i32) -> EggAdvance {
     match egg {
-        Egg::Waiting if samus_x < rules.approach_x => {
-            let next = clip::begun(&shell.hatch).map(|show| Egg::Hatching { age: 0, show });
-            publish_hatch(egg, next)
+        Egg::Waiting => {
+            if samus_x < rules.approach_x {
+                let next = clip::begun(&shell.hatch).map(|show| Egg::Hatching { age: 0, show });
+                publish_hatch(egg, next)
+            } else {
+                EggAdvance {
+                    egg,
+                    turn: EggTurn::Unchanged,
+                }
+            }
         }
-        Egg::Absent | Egg::Waiting | Egg::Spent => EggAdvance {
+        Egg::Absent | Egg::Spent => EggAdvance {
             egg,
             turn: EggTurn::Unchanged,
         },
@@ -43,8 +50,13 @@ fn publish_hatch(egg: Egg, hatched: Option<Egg>) -> EggAdvance {
     EggAdvance {
         egg: next,
         turn: match next {
-            Egg::Hatching { .. } if was_saturated => EggTurn::Unchanged,
-            Egg::Hatching { age, .. } => EggTurn::Hatches(age),
+            Egg::Hatching { age, .. } => {
+                if was_saturated {
+                    EggTurn::Unchanged
+                } else {
+                    EggTurn::Hatches(age)
+                }
+            }
             Egg::Absent | Egg::Waiting | Egg::Spent => EggTurn::Opens,
         },
     }

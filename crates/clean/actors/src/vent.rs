@@ -135,12 +135,16 @@ impl Vent {
     #[must_use]
     pub fn restore(self, programs: &VentPrograms) -> Option<Self> {
         match self.phase {
-            VentPhase::Playing(cursor) if !programs.for_facing(self.facing).can_admit(cursor) => {
-                None
-            }
-            VentPhase::AwaitingFirstPuff(_) | VentPhase::Placed(_) | VentPhase::Playing(_) => {
-                Some(self)
-            }
+            VentPhase::Playing(cursor) => self.restore_playing(programs, cursor),
+            VentPhase::AwaitingFirstPuff(_) | VentPhase::Placed(_) => Some(self),
+        }
+    }
+
+    fn restore_playing(self, programs: &VentPrograms, cursor: Cursor) -> Option<Self> {
+        if programs.for_facing(self.facing).can_admit(cursor) {
+            Some(self)
+        } else {
+            None
         }
     }
 

@@ -485,11 +485,14 @@ impl TailSegment {
     fn resize(&mut self, limits: SegmentLimits) {
         let length = self.length.subpixels();
         match self.stretch {
-            TailStretch::Restoring if self.length > limits.rest => {
-                self.length = TailLength(Bounded::clamped(length.saturating_sub(SHRINKAGE)));
-            }
-            TailStretch::Restoring => {}
+            TailStretch::Restoring => self.restore(length, limits.rest),
             TailStretch::Growing => self.grow(length, limits.cap),
+        }
+    }
+
+    fn restore(&mut self, length: u16, rest: TailLength) {
+        if self.length > rest {
+            self.length = TailLength(Bounded::clamped(length.saturating_sub(SHRINKAGE)));
         }
     }
 

@@ -98,7 +98,13 @@ impl Pad {
                 pad: Some(Self { wait, ..self }),
                 her_y,
             },
-            None if is_pixel_below(her_y, floor) => PadRun {
+            None => self.run_out(her_y, floor),
+        }
+    }
+
+    fn run_out(self, her_y: Px, floor: Px) -> PadRun {
+        if is_pixel_below(her_y, floor) {
+            PadRun {
                 pad: Some(Self {
                     wait: PadWait::OVER,
                     position: Pair {
@@ -108,11 +114,12 @@ impl Pad {
                     ..self
                 }),
                 her_y: her_y + ONE_PIXEL,
-            },
-            None => PadRun {
+            }
+        } else {
+            PadRun {
                 pad: None,
                 her_y: floor,
-            },
+            }
         }
     }
 

@@ -61,6 +61,16 @@ struct TitleTurn {
 }
 
 impl TitleTurn {
+    fn load(self, display: &mut TimelineLight) -> TimelinePhaseProgress {
+        if self.work.is_unfinished() {
+            display.show(ScreenLight::BLACK);
+            TimelinePhaseProgress::Going
+        } else {
+            display.show(ScreenLight::FULL);
+            TimelinePhaseProgress::Done
+        }
+    }
+
     fn phase(
         self,
         cue: Cue,
@@ -68,14 +78,7 @@ impl TitleTurn {
         countdown: &mut Option<DemoCountdown>,
     ) -> TimelinePhaseProgress {
         match cue {
-            Cue::Load if self.work.is_unfinished() => {
-                display.show(ScreenLight::BLACK);
-                TimelinePhaseProgress::Going
-            }
-            Cue::Load => {
-                display.show(ScreenLight::FULL);
-                TimelinePhaseProgress::Done
-            }
+            Cue::Load => self.load(display),
             Cue::Prepare => TimelinePhaseProgress::Done,
             Cue::StartCountdown => {
                 *countdown = Some(DemoCountdown::whole(self.rules.demo_wait));
