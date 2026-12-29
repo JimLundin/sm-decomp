@@ -3,21 +3,6 @@ use tilemap::MotionRefusal;
 use tilemap::{RoomContent, RoomWorld};
 use types::{Block, Cell, GridCell, Hitbox, Span, World};
 
-pub type Room<'a> = RoomWorld<'a>;
-
-#[must_use]
-pub const fn room<'a>(
-    cells: &'a tilemap::RoomCells,
-    content: &'a RoomContent,
-    enemies: &'a [Hitbox],
-) -> Room<'a> {
-    RoomWorld {
-        cells,
-        content,
-        enemies,
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WorldFault {
     StandInLoop(Cell),
@@ -104,8 +89,12 @@ impl MovementWorld {
     }
 
     #[must_use]
-    pub fn room(&self) -> Room<'_> {
-        room(&self.cells, &self.content, &self.enemies)
+    pub fn room(&self) -> RoomWorld<'_> {
+        RoomWorld {
+            cells: &self.cells,
+            content: &self.content,
+            enemies: &self.enemies,
+        }
     }
 
     #[must_use]
