@@ -170,19 +170,24 @@ impl Expected {
 
 pub(super) fn gauge_words(hud: &hud::HudState) -> Result<[u16; GAUGE_WORDS], Outcome> {
     let encoded = tilemap(hud).map_err(|_| data_failure(None, "Health tail HUD tile encoding"))?;
-    let mut gauge = [0; GAUGE_WORDS];
-    for (slot, cell) in gauge
-        .iter_mut()
-        .zip((33_usize..40).chain(1..8).chain(70..72))
-    {
-        *slot = encoded
-            .get(cell.saturating_mul(2)..)
-            .and_then(<[u8]>::first_chunk::<2>)
-            .copied()
-            .map(u16::from_le_bytes)
-            .ok_or_else(|| data_failure(None, "Health tail gauge cell"))?;
-    }
-    Ok(gauge)
+    let words = (33_usize..40)
+        .chain(1..8)
+        .chain(70..72)
+        .map(|cell| gauge_cell(&encoded, cell))
+        .collect::<Result<Vec<u16>, Outcome>>()?;
+    words
+        .as_array::<GAUGE_WORDS>()
+        .copied()
+        .ok_or_else(|| data_failure(None, "Health tail gauge cell"))
+}
+
+fn gauge_cell(encoded: &[u8], cell: usize) -> Result<u16, Outcome> {
+    encoded
+        .get(cell.saturating_mul(2)..)
+        .and_then(<[u8]>::first_chunk::<2>)
+        .copied()
+        .map(u16::from_le_bytes)
+        .ok_or_else(|| data_failure(None, "Health tail gauge cell"))
 }
 
 #[derive(Deserialize)]
