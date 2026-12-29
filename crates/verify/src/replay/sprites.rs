@@ -396,15 +396,12 @@ fn fetch_line(sprites: &mut [Sprite], y: u8) {
         Some((slot, _)) => slot,
         None => sprites.len(),
     };
-    let mut available = TILES_PER_LINE;
-    for sprite in sprites
+    let _unfetched = sprites
         .iter_mut()
         .take(stop)
         .rev()
         .filter(|sprite| sprite.intersects(y))
-    {
-        available = sprite.fetch(y, available);
-    }
+        .fold(TILES_PER_LINE, |left, sprite| sprite.fetch(y, left));
 }
 
 pub(super) struct SpriteTile {
