@@ -16,7 +16,7 @@ use actors::shaft::lights::LightsInputs;
 use actors::shaft::overlay::{OverlayTurn, ShaftOverlay, ShaftOverlayPhase, place_shaft_overlay};
 use actors::shaft::picture::{DrawView, PreScrollView};
 use actors::shaft::rotation::{ShaftRotation, ShaftRotationMode, TiltDirection};
-use actors::shaft::{ActorPictures, ShaftDrawViews};
+use actors::shaft::{ActorPictures, ShaftDrawViews, ShownOverlay, VentDrawing};
 use actors::slots::Slot;
 use actors::vent::program::{
     VentFamily, VentHold, VentPicture, VentProgram, VentPrograms, VentShow,
@@ -644,9 +644,16 @@ impl Room {
         };
         let pictures = ActorPictures::resolve(
             &mut self.actors,
-            (shown, 0),
+            ShownOverlay {
+                turn: shown,
+                radius: 0,
+            },
             &station.turns,
-            (views, (content, |_| VENT_STYLE)),
+            &VentDrawing {
+                views,
+                content,
+                style: |_| VENT_STYLE,
+            },
         )
         .unwrap();
         pictures

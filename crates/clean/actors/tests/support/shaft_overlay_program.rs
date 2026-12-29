@@ -18,7 +18,7 @@ use actors::shaft::overlay::{
 use actors::shaft::picture::{
     DrawView, FigureId, FigureRequest, PreScrollView, ScreenPoint, ShaftPictureOrder,
 };
-use actors::shaft::{ActorPictures, ShaftDrawViews};
+use actors::shaft::{ActorPictures, ShaftDrawViews, ShownOverlay, VentDrawing};
 use actors::{
     ActorFamily, Population, PopulationEntry, PopulationFrame, ScopedFrameStart,
     SupplementaryActors, answer_population, take_population_turn,
@@ -631,9 +631,16 @@ impl ShownTurn {
         };
         let picture = ActorPictures::resolve(
             actors,
-            (self.offer, 0),
+            ShownOverlay {
+                turn: self.offer,
+                radius: 0,
+            },
             &self.turns,
-            (views, (&vent_content, |_| VENT_STYLE)),
+            &VentDrawing {
+                views,
+                content: &vent_content,
+                style: |_| VENT_STYLE,
+            },
         )
         .unwrap();
         let expected = row.shown.as_ref().map(|shown| FigureRequest {
