@@ -7,10 +7,9 @@ fn the_wrong_size_is_rejected_before_hashing() {
 
 #[test]
 fn the_right_size_with_other_bytes_is_rejected_by_hash() {
-    assert!(matches!(
-        Rom::new(vec![0; Rom::SIZE]),
-        Err(RomError::Hash(_))
-    ));
+    let image: Vec<u8> = core::iter::repeat_n(0, Rom::SIZE).collect();
+    let hash: [u8; 32] = Sha256::digest(&image).into();
+    assert_eq!(Rom::new(image), Err(RomError::Hash(hash)));
 }
 
 #[test]
