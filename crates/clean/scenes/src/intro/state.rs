@@ -215,7 +215,6 @@ impl From<FadingColour> for SavedFadingColour {
 
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(transparent)]
-#[repr(transparent)]
 pub struct IntroPaletteSlot(pub u8);
 
 impl fmt::Debug for IntroPaletteSlot {

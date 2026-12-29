@@ -184,17 +184,15 @@ struct Carried {
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct Input {
-    #[serde(default)]
-    reach: ShaftReach,
+    reach: Option<ShaftReach>,
     drawn_timer: Option<u32>,
     accepted_hold: Option<u8>,
     prepared_timer_pieces: Option<Vec<u16>>,
     published_colours: Option<Colour>,
 }
 
-#[derive(Deserialize, Clone, Copy, Default)]
+#[derive(Deserialize, Clone, Copy)]
 enum ShaftReach {
-    #[default]
     BeforePlatform,
     AtPlatform,
 }
@@ -467,8 +465,8 @@ fn prepared(input: &Input) -> PreparedPicture {
 fn result(input: &Input) -> RoomPassResult {
     RoomPassResult {
         reach: match input.reach {
-            ShaftReach::AtPlatform => Reach::Reached(scoped_reach(input)),
-            ShaftReach::BeforePlatform => Reach::NotReached,
+            Some(ShaftReach::AtPlatform) => Reach::Reached(scoped_reach(input)),
+            None | Some(ShaftReach::BeforePlatform) => Reach::NotReached,
         },
         picture: prepared(input),
     }
