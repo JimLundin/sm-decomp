@@ -1563,7 +1563,7 @@ fn move_encounter_piece(encounter: &super::encounter_picture::Expectations, oam:
     let (chunks, _) = oam.get_mut(..512).expect("low OAM").as_chunks_mut::<4>();
     let first = chunks
         .iter_mut()
-        .find(|piece| **piece == [x, y, tile, attributes])
+        .find(|piece| piece.as_slice() == [x, y, tile, attributes])
         .unwrap();
     first[0] = first[0].wrapping_add(1);
 }
