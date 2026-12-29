@@ -456,8 +456,7 @@ fn run_admitted(
     for stage in &checks.stage {
         let rule = TerrainRule {
             movement: stage.movement,
-            meets: &stage.meets,
-            frame: &checks.movement,
+            meets: stage.meets.block(),
         };
         match &stage.action {
             StageAction::Replace { replace, save } => replay.replace(replace, *save, rule),
@@ -465,6 +464,7 @@ fn run_admitted(
                 replay.restore(load(case, assets).unwrap(), restored, rule);
             }
         }
+        replay.check_movement(&stage.action, rule.movement, &checks.movement);
     }
 }
 
@@ -475,10 +475,9 @@ struct TerrainReplay {
 }
 
 #[derive(Clone, Copy)]
-struct TerrainRule<'a> {
+struct TerrainRule {
     movement: MovementCheck,
-    meets: &'a Geometry,
-    frame: &'a Movement,
+    meets: Block,
 }
 
 #[derive(Deserialize)]
@@ -502,38 +501,38 @@ enum RestoreCheck {
 }
 
 impl TerrainReplay {
-    fn replace(&mut self, replacement: &Replacement, save: SaveCheck, rule: TerrainRule<'_>) {
+    fn replace(&mut self, replacement: &Replacement, save: SaveCheck, rule: TerrainRule) {
         self.room.blocks.cells = replace_terrain(&super::geometry(&self.room), replacement)
             .cells()
             .clone();
         assert_eq!(
             block_at(&super::geometry(&self.room), replacement.at),
-            rule.meets.block()
+            rule.meets
         );
-        if matches!(rule.movement, MovementCheck::Compare) {
-            self.live_cut = Some(movement(rule.frame, &super::geometry(&self.room)));
-        }
         if matches!(save, SaveCheck::Saved) {
             self.checkpoint = Some(self.room.checkpoint().unwrap());
         }
     }
 
-    fn restore(&self, mut target: passage::Room, stage: &RestoreStage, rule: TerrainRule<'_>) {
+    fn check_movement(&mut self, action: &StageAction, check: MovementCheck, frame: &Movement) {
+        if matches!(check, MovementCheck::Compare) {
+            let moved = movement(frame, &super::geometry(&self.room));
+            match action {
+                StageAction::Replace { .. } => self.live_cut = Some(moved),
+                StageAction::Restore(_) => assert_eq!(Some(moved), self.live_cut),
+            }
+        }
+    }
+
+    fn restore(&self, mut target: passage::Room, stage: &RestoreStage, rule: TerrainRule) {
         assert_eq!(
             block_at(&super::geometry(&target), stage.at),
             stage.fresh.meets.block()
         );
         assert_eq!(stage.restore, RestoreCheck::Requested);
         target.restore(self.checkpoint.as_ref().unwrap()).unwrap();
-        assert_eq!(
-            block_at(&super::geometry(&target), stage.at),
-            rule.meets.block()
-        );
+        assert_eq!(block_at(&super::geometry(&target), stage.at), rule.meets);
         assert_eq!(target, self.room);
-        if matches!(rule.movement, MovementCheck::Compare) {
-            let restored = movement(rule.frame, &super::geometry(&target));
-            assert_eq!(Some(restored), self.live_cut);
-        }
     }
 }
 
