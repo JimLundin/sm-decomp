@@ -584,21 +584,8 @@ struct Turning {
     sample_reads: usize,
 }
 
-#[test]
-#[ignore = "pinned record cache"]
-fn shaft_native_cuts_preserve_placement_and_reach() -> Result<(), Outcome> {
-    use super::platform::ActorFetch;
-    use super::{platform::actor_fetch, tests};
-
-    let sources: Sources = tests::sources();
-    let lock = read_lock(&sources)?;
-    let mut hall = open_rows(&sources, &lock, HALL)?;
-    let before = hall.record(224)?;
-    let installed = hall.record(225)?;
-    assert_eq!(actor_fetch(&installed), ActorFetch::Place);
-    assert_eq!(overlay(&installed)?, Overlay::Opening);
-    check_placement(&sources, &before, &installed)?;
-
+#[cfg(test)]
+fn check_first_rumble(hall: &mut super::rows::Rows<'_>) -> Result<(), Outcome> {
     let before_first = hall.record(238)?;
     let first = hall.record(239)?;
     let published = hall.record(240)?;
@@ -616,6 +603,25 @@ fn shaft_native_cuts_preserve_placement_and_reach() -> Result<(), Outcome> {
     );
 
     assert_eq!(overlay(&first)?, overlay(&published)?);
+    Ok(())
+}
+
+#[test]
+#[ignore = "pinned record cache"]
+fn shaft_native_cuts_preserve_placement_and_reach() -> Result<(), Outcome> {
+    use super::platform::ActorFetch;
+    use super::{platform::actor_fetch, tests};
+
+    let sources: Sources = tests::sources();
+    let lock = read_lock(&sources)?;
+    let mut hall = open_rows(&sources, &lock, HALL)?;
+    let before = hall.record(224)?;
+    let installed = hall.record(225)?;
+    assert_eq!(actor_fetch(&installed), ActorFetch::Place);
+    assert_eq!(overlay(&installed)?, Overlay::Opening);
+    check_placement(&sources, &before, &installed)?;
+
+    check_first_rumble(&mut hall)?;
 
     let mut shaft = open_rows(&sources, &lock, SHAFT)?;
     let turned = (0..=239).try_fold(
