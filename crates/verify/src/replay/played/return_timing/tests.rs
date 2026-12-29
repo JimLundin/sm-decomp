@@ -293,52 +293,64 @@ fn each_vent_population_spends_its_pending_draws_once() -> Result<(), crate::rep
 
 fn check_vent(
     fixture: &RoomFixture,
-    &VentPopulationCase {
-        archive: row,
-        loaded_cut: loaded,
-        placement_cut: placement,
-        pending_draws: count,
-        replay_end: end,
-    }: &VentPopulationCase,
+    case: &VentPopulationCase,
 ) -> Result<(), crate::replay::result::Outcome> {
-    let (mut live, mut rows, seed) = fixture.start(row, 0)?;
+    let (mut live, mut rows, seed) = fixture.start(case.archive, 0)?;
     let controller = seed_controller(&seed)?;
     rows.replay(
-        Playback::new(seed, controller, 1..=end),
+        Playback::new(seed, controller, 1..=case.replay_end),
         (),
-        |(), turn, _| {
-            let output = if turn.cut == placement {
-                turn.advance_checked(&mut live)?
-            } else {
-                turn.advance(&mut live)?.outputs
-            };
-            let state = live.view()?;
-            let pending = match &state.state.passage.doors {
-                Doors::Passing(passage) => passage.pending_draws,
-                Doors::Play => 0,
-            };
-            assert_eq!(
-                output.doors.load.is_some(),
-                turn.cut == loaded,
-                "{row} cut {}",
-                turn.cut
-            );
-            let expected = if (loaded..placement).contains(&turn.cut) {
-                count
-            } else {
-                0
-            };
-            let spent = if turn.cut == placement { count } else { 0 };
-            assert_eq!(
-                (pending, output.doors.population_draws),
-                (expected, spent),
-                "{row} cut {}",
-                turn.cut
-            );
-            Ok(())
-        },
+        |(), turn, _| case.check_turn(&mut live, &turn),
     )?;
     Ok(())
+}
+
+impl VentPopulationCase {
+    fn check_turn(
+        &self,
+        live: &mut crate::replay::played::Run<'_>,
+        turn: &crate::replay::played::rows::Turn<'_>,
+    ) -> Result<(), crate::replay::result::Outcome> {
+        let &Self {
+            archive: row,
+            loaded_cut: loaded,
+            placement_cut: placement,
+            pending_draws: count,
+            ..
+        } = self;
+        let output = if turn.cut == placement {
+            turn.advance_checked(live)?
+        } else {
+            turn.advance(live)?.outputs
+        };
+        let pending = match &live.view()?.state.passage.doors {
+            Doors::Passing(passage) => passage.pending_draws,
+            Doors::Play => 0,
+        };
+        assert_eq!(
+            output.doors.load.is_some(),
+            turn.cut == loaded,
+            "{row} cut {}",
+            turn.cut
+        );
+        let expected = self.pending_at(turn.cut);
+        let spent = if turn.cut == placement { count } else { 0 };
+        assert_eq!(
+            (pending, output.doors.population_draws),
+            (expected, spent),
+            "{row} cut {}",
+            turn.cut
+        );
+        Ok(())
+    }
+
+    fn pending_at(&self, cut: u64) -> u16 {
+        if (self.loaded_cut..self.placement_cut).contains(&cut) {
+            self.pending_draws
+        } else {
+            0
+        }
+    }
 }
 
 #[test]
