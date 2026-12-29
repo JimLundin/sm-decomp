@@ -957,8 +957,6 @@ fn frames(count: u16) -> Frames {
     content_frames(count).expect("frames within the content's bound, 1 to 32,767")
 }
 
-type Reactions = BTreeMap<ReactionName, Reaction>;
-
 fn sample_offer(row: &SoundRow) -> EffectOffer {
     known(
         "invented sound pair",
@@ -1079,14 +1077,14 @@ impl ReactionRow {
     }
 }
 
-fn reactions(file: &VectorFile) -> Reactions {
+fn reactions(file: &VectorFile) -> BTreeMap<ReactionName, Reaction> {
     file.reaction
         .iter()
         .map(|(name, row)| (ReactionName(name.clone()), row.admitted(name)))
         .collect()
 }
 
-fn content(reactions: &Reactions) -> RoomContent {
+fn content(reactions: &BTreeMap<ReactionName, Reaction>) -> RoomContent {
     RoomContent {
         reactions: reactions.clone(),
         doors: DoorExits::empty(),
@@ -1214,7 +1212,7 @@ fn rules(given: Option<&RulesRow>) -> Rules {
     }
 }
 
-fn named(reactions: &Reactions, name: &str) -> ReactionName {
+fn named(reactions: &BTreeMap<ReactionName, Reaction>, name: &str) -> ReactionName {
     let reaction_name = ReactionName(name.to_owned());
     assert_ne!(
         reactions.get(&reaction_name),
@@ -1226,7 +1224,7 @@ fn named(reactions: &Reactions, name: &str) -> ReactionName {
 }
 
 struct Names<'a> {
-    reactions: &'a Reactions,
+    reactions: &'a BTreeMap<ReactionName, Reaction>,
     shapes: BTreeMap<String, SlopeShape>,
 }
 
@@ -1380,7 +1378,7 @@ fn changes(rows: &[ChangeRow]) -> Vec<ScreenChange> {
         .collect()
 }
 
-fn running(reactions: &Reactions, row: &RunningRow) -> Place {
+fn running(reactions: &BTreeMap<ReactionName, Reaction>, row: &RunningRow) -> Place {
     let name = named(reactions, &row.reaction);
     let script = script(&row.script);
     let grows_back_as = row.remembers.as_deref().map(remembers);
@@ -1462,7 +1460,7 @@ fn put(places: &mut Places, number: usize, place: Place) {
 }
 
 fn places(
-    reactions: &Reactions,
+    reactions: &BTreeMap<ReactionName, Reaction>,
     rows: &[PlaceRow],
     other_parts: Option<&Vec<usize>>,
     held_until_run: Option<&Vec<usize>>,
@@ -1542,7 +1540,7 @@ fn closed_to_fifty(kinds: Vec<ScreenKind>) -> Vec<ScreenKind> {
         .collect()
 }
 
-fn before(reactions: &Reactions, vector: &Vector) -> State {
+fn before(reactions: &BTreeMap<ReactionName, Reaction>, vector: &Vector) -> State {
     let side = &vector.before;
     let names = Names {
         reactions,
@@ -1565,7 +1563,7 @@ struct ExpectedFrame {
     report: Report,
 }
 
-fn after(reactions: &Reactions, vector: &Vector) -> ExpectedFrame {
+fn after(reactions: &BTreeMap<ReactionName, Reaction>, vector: &Vector) -> ExpectedFrame {
     let side = &vector.after;
     let names = Names {
         reactions,
@@ -1691,8 +1689,6 @@ fn run_frame(
         .expect("requests in the room")
 }
 
-type Labels = BTreeMap<String, Look>;
-
 fn given_lines(frame: &DrawFrameRow) -> Vec<&LineRow> {
     let in_order = frame.draws.iter().flatten().flat_map(|draw| match draw {
         DrawRow::Step(rows) => rows.as_slice(),
@@ -1729,7 +1725,7 @@ impl DrawnRow {
     }
 }
 
-fn labels(vector: &DrawingVector) -> Labels {
+fn labels(vector: &DrawingVector) -> BTreeMap<String, Look> {
     let given = vector
         .frames
         .iter()
@@ -1742,10 +1738,10 @@ fn labels(vector: &DrawingVector) -> Labels {
     given
         .chain(expected)
         .flat_map(|row| &row.looks)
-        .fold(Labels::new(), |labels, label| with_label(labels, label))
+        .fold(BTreeMap::new(), |labels, label| with_label(labels, label))
 }
 
-fn with_label(mut labels: Labels, label: &str) -> Labels {
+fn with_label(mut labels: BTreeMap<String, Look>, label: &str) -> BTreeMap<String, Look> {
     let next = u16::try_from(labels.len()).expect("few labels");
     if !labels.contains_key(label) {
         let look = Look::unflipped(Picture::new(next).expect("a picture"));
@@ -1754,14 +1750,14 @@ fn with_label(mut labels: Labels, label: &str) -> Labels {
     labels
 }
 
-fn labelled(labels: &Labels, label: &str) -> Look {
+fn labelled(labels: &BTreeMap<String, Look>, label: &str) -> Look {
     labels
         .get(label)
         .copied()
         .expect("a look the vector labels")
 }
 
-fn line(labels: &Labels, row: &LineRow) -> Line {
+fn line(labels: &BTreeMap<String, Look>, row: &LineRow) -> Line {
     Line {
         first: row.at.pair(),
         direction: row.way,
@@ -1773,7 +1769,7 @@ fn line(labels: &Labels, row: &LineRow) -> Line {
     }
 }
 
-fn lines(labels: &Labels, rows: &[LineRow]) -> Vec<Line> {
+fn lines(labels: &BTreeMap<String, Look>, rows: &[LineRow]) -> Vec<Line> {
     rows.iter().map(|row| line(labels, row)).collect()
 }
 
@@ -1782,7 +1778,7 @@ struct DrawingStep {
     running: Running,
 }
 
-fn pattern_line(labels: &Labels, row: &LineRow) -> PatternLine {
+fn pattern_line(labels: &BTreeMap<String, Look>, row: &LineRow) -> PatternLine {
     PatternLine {
         offset: Pair {
             x: i16::try_from(row.at.x).expect("a line's first column within an offset"),
@@ -1800,7 +1796,11 @@ fn pattern_line(labels: &Labels, row: &LineRow) -> PatternLine {
     }
 }
 
-fn drawing_reaction(labels: &Labels, rows: &[LineRow], number: usize) -> DrawingStep {
+fn drawing_reaction(
+    labels: &BTreeMap<String, Look>,
+    rows: &[LineRow],
+    number: usize,
+) -> DrawingStep {
     let pattern: Vec<PatternLine> = rows.iter().map(|row| pattern_line(labels, row)).collect();
     let reaction = Reaction {
         family: Family::Crumble,
@@ -1862,7 +1862,7 @@ struct DrawingRun {
 }
 
 impl DrawingRun {
-    fn step_at(&mut self, labels: &Labels, number: usize, rows: &[LineRow]) {
+    fn step_at(&mut self, labels: &BTreeMap<String, Look>, number: usize, rows: &[LineRow]) {
         let DrawingStep { reaction, running } = drawing_reaction(labels, rows, number);
         let _ = self
             .content
@@ -1873,7 +1873,7 @@ impl DrawingRun {
 }
 
 fn other_draw(
-    labels: &Labels,
+    labels: &BTreeMap<String, Look>,
     number: usize,
     transfers: Option<u32>,
     rows: &[LineRow],
@@ -1885,10 +1885,10 @@ fn other_draw(
     }
 }
 
-fn drawing_run(labels: &Labels, frame: &DrawFrameRow) -> DrawingRun {
+fn drawing_run(labels: &BTreeMap<String, Look>, frame: &DrawFrameRow) -> DrawingRun {
     let mut run = DrawingRun {
         places: Places::default(),
-        content: content(&Reactions::new()),
+        content: content(&BTreeMap::new()),
         others: OtherParts {
             transfers_before: frame.others.unwrap_or(0),
             draws: Vec::new(),
@@ -1919,7 +1919,7 @@ fn drawing_run(labels: &Labels, frame: &DrawFrameRow) -> DrawingRun {
 }
 
 impl DrawingRun {
-    fn draw_at_place(&mut self, labels: &Labels, draw: &PlacedDrawRow) {
+    fn draw_at_place(&mut self, labels: &BTreeMap<String, Look>, draw: &PlacedDrawRow) {
         let rows = draw.lines.as_deref().unwrap_or_default();
         match draw.source {
             Some(_) => self
@@ -1936,7 +1936,7 @@ impl DrawingRun {
 
 fn run_drawing_frame(
     rules: &Rules,
-    labels: &Labels,
+    labels: &BTreeMap<String, Look>,
     frame: &DrawFrameRow,
 ) -> Result<Vec<Line>, Refused> {
     let run = drawing_run(labels, frame);
@@ -1975,7 +1975,12 @@ fn check_drawing(rules: &Rules, vector: &DrawingVector) -> Vec<String> {
 }
 
 impl DrawCheck {
-    fn difference(&self, rules: &Rules, labels: &Labels, number: usize) -> Option<String> {
+    fn difference(
+        &self,
+        rules: &Rules,
+        labels: &BTreeMap<String, Look>,
+        number: usize,
+    ) -> Option<String> {
         let drawn = run_drawing_frame(rules, labels, &self.frame);
         let expected = self.after.lines().map(|rows| lines(labels, rows));
         differ(&format!("frame {number} drawn"), &drawn.ok(), &expected)
@@ -1997,7 +2002,10 @@ fn slope_shape(row: &SlopeRow) -> SlopeShape {
     }
 }
 
-fn motion_content(reactions: &Reactions, room: &MotionRoomRow) -> RoomContent {
+fn motion_content(
+    reactions: &BTreeMap<ReactionName, Reaction>,
+    room: &MotionRoomRow,
+) -> RoomContent {
     let content = content(reactions);
     let doors = room
         .doors
@@ -2058,7 +2066,10 @@ fn met(row: &MetRow) -> Result<Block, MotionRefusal> {
     }
 }
 
-fn check_motion(reactions: &Reactions, vector: &MotionVector) -> Vec<String> {
+fn check_motion(
+    reactions: &BTreeMap<ReactionName, Reaction>,
+    vector: &MotionVector,
+) -> Vec<String> {
     let room = &vector.room;
     let content = motion_content(reactions, room);
     let names = Names {
@@ -2139,7 +2150,11 @@ fn cell_difference(
     )
 }
 
-fn check(rules: &Rules, reactions: &Reactions, vector: &Vector) -> Vec<String> {
+fn check(
+    rules: &Rules,
+    reactions: &BTreeMap<ReactionName, Reaction>,
+    vector: &Vector,
+) -> Vec<String> {
     let mut state = before(reactions, vector);
     let report = run_frame(
         rules,
@@ -2189,7 +2204,7 @@ fn round_trip_save(state: &State) -> State {
         .state
 }
 
-fn run_vector(vector: &VectorRow, reactions: &Reactions) -> Vec<String> {
+fn run_vector(vector: &VectorRow, reactions: &BTreeMap<ReactionName, Reaction>) -> Vec<String> {
     let id = vector.id();
     assert_eq!(vector.source(), "constructed", "{id}: unknown source");
     let rules = rules(vector.rules());
@@ -2431,13 +2446,13 @@ fn motion_compares_each_span_against_the_authored_expectation() {
     let vector =
         motion_case(r#"[{ ask = { at = [0, 0], way = "Right" }, meets = ["Air"] }]"#).unwrap();
     assert_eq!(
-        check_motion(&Reactions::new(), &vector),
+        check_motion(&BTreeMap::new(), &vector),
         Vec::<String>::new()
     );
 
     let wrong =
         motion_case(r#"[{ ask = { at = [0, 0], way = "Right" }, meets = ["Solid"] }]"#).unwrap();
-    let differences = check_motion(&Reactions::new(), &wrong);
+    let differences = check_motion(&BTreeMap::new(), &wrong);
     assert_eq!(differences.len(), 1);
     assert_eq!(
         differences

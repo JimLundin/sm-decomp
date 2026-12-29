@@ -3,11 +3,11 @@
 use core::num::Wrapping;
 
 use camera::{ExposureState, ExposureTurn, ViewPosition};
+use render::Palettes;
 use render::level_lines::{
     BackPreparation, BackgroundPicture, FrontDeparture, FrontLine, FrontPicture, LineAxis,
     PassagePicture, PictureCut, PictureRequest, PlacedLine, ShaftDeparture,
 };
-use render::{PALETTE_SLOTS, Palettes};
 use rooms::doors::{
     Arrival, ColourGroup, ContentsProgress, Door, Doors, EscapeContext, EscapeRoute, FrameOfPlay,
     Inputs, ItemVisibility, Passage, Phase, Report, RoomMusic, Rules, Scene, WorkFrames,
@@ -79,7 +79,7 @@ fn departure_cut(escape: EscapeContext) -> Report {
         sounds_sent: rooms::doors::PassageSounds::Sent,
         timer_running: rooms::doors::PassageTimer::Dormant,
         doorway: None,
-        groups: [ColourGroup::Other; PALETTE_SLOTS],
+        groups: std::array::repeat(ColourGroup::Other),
         music_reply: &reply,
         room_music: &room_music,
         contents: ContentsProgress::BeforeSet,

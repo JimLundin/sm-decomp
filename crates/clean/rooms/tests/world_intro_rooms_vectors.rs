@@ -125,10 +125,8 @@ impl Actor {
     }
 }
 
-type RoomCase = Case<CollisionGrid, Option<Opening>, Show>;
-
 fn room_after(
-    case: &RoomCase,
+    case: &Case<CollisionGrid, Option<Opening>, Show>,
     show: impl FnOnce(&mut CollisionGrid, RoomCue<'_>),
 ) -> CollisionGrid {
     let mut room = case.before.clone();
@@ -155,7 +153,9 @@ fn vectors() -> vector_file::NonEmpty<Vector> {
     vector_file::load_vectors("world-intro-rooms").expect("the vector file reads")
 }
 
-fn room_vectors(vectors: &vector_file::NonEmpty<Vector>) -> Vec<&RoomCase> {
+fn room_vectors(
+    vectors: &vector_file::NonEmpty<Vector>,
+) -> Vec<&Case<CollisionGrid, Option<Opening>, Show>> {
     vectors
         .iter()
         .filter_map(|vector| match vector {
@@ -202,7 +202,7 @@ struct File {
     _cases: vector_file::NonEmpty<Vector>,
 }
 
-fn has_mixed_kinds(case: &RoomCase) -> bool {
+fn has_mixed_kinds(case: &Case<CollisionGrid, Option<Opening>, Show>) -> bool {
     case.before
         .cells
         .array_windows::<2>()

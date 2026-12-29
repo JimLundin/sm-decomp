@@ -32,11 +32,9 @@ impl program::Family for Blocks {
     type Shows = Vec<PatternLine>;
     type Hold = Frames;
     type Signal = EffectOffer;
-    type Spawn = NoSpawn;
+    type Spawn = program::NoRow;
     type Own = OwnStep;
 }
-
-pub use types::program::NoRow as NoSpawn;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum OwnStep {
