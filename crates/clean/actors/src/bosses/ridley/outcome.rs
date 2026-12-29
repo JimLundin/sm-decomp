@@ -7,17 +7,26 @@ pub enum CeresDefeat {
     MainBoss,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AreaBoss {
+    pub area: Area,
+    pub boss: BossKind,
+}
+
 impl CeresDefeat {
     #[must_use]
-    pub const fn boss(self) -> (Area, BossKind) {
+    pub const fn boss(self) -> AreaBoss {
         match self {
-            Self::MainBoss => (Area::Ceres, BossKind::MainBoss),
+            Self::MainBoss => AreaBoss {
+                area: Area::Ceres,
+                boss: BossKind::MainBoss,
+            },
         }
     }
 
     #[must_use]
     pub fn outcome(self, defeated: &EnumMap<Area, Set<BossKind>>) -> RidleyOutcome {
-        let (area, boss) = self.boss();
+        let AreaBoss { area, boss } = self.boss();
         if defeated[area].contains(boss) {
             RidleyOutcome::Defeated
         } else {

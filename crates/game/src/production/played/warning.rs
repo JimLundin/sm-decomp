@@ -1,5 +1,6 @@
 use super::{Fault, frame};
 use crate::production::played::station::ActorFault;
+use actors::bosses::ridley::outcome::AreaBoss;
 use actors::passage_fade::FadeSteps;
 use actors::population::inputs::GameFrames;
 use actors::warning::picture::{
@@ -114,7 +115,7 @@ impl Output {
     pub const fn progress_report(&self) -> Option<session::progress::Report> {
         match self.activation {
             Some(activation) => {
-                let (area, boss) = activation.defeat.boss();
+                let AreaBoss { area, boss } = activation.defeat.boss();
                 Some(session::progress::Report::Defeated { area, boss })
             }
             None => None,

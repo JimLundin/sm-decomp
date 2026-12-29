@@ -69,7 +69,7 @@ use actors::bosses::ridley::getaway::progress::{
 use actors::bosses::ridley::getaway::{GetawayBackdrop, GetawayContent};
 use actors::bosses::ridley::outcome::{CeresDefeat, RidleyOutcome};
 use actors::bosses::ridley::phase::{Attack, CoastRuns, FlightPhase, RidleyPassage, RidleyPhase};
-use actors::bosses::ridley::picture_program::PictureProgramKind;
+use actors::bosses::ridley::picture_program::{FigureRuns, PictureProgramKind};
 use actors::bosses::ridley::roar::RidleyLook;
 use actors::bosses::ridley::tail::TailCurl;
 use actors::bosses::ridley::tail::flight::{
@@ -1276,7 +1276,7 @@ fn observed_figure(
     let picture = ridley
         .picture
         .filter(|picture| picture.program == program)?;
-    let (figure, runs) = content
+    let FigureRuns { figure, runs } = content
         .picture_program(program)
         .figure_runs(picture.progress)
         .unwrap();
