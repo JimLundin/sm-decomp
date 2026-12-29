@@ -1,5 +1,6 @@
 use super::Rules;
 use super::{Colours, Cut, Flow, Frame, SceneSeed, State};
+use crate::production::played::frame::Screen;
 use crate::state::video::{Oam, Video};
 use data::assets::zebes::{EffectContent, Zebes};
 use enum_map::EnumMap;
@@ -113,21 +114,8 @@ fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
     let restored: State =
         canonical::from_bytes(&canonical::try_to_bytes(&flight).unwrap()).unwrap();
     for mut live in [flight, restored] {
-        let mut clock = crate::production::played::tests::clock();
         assert_eq!(live.validate(&content, Rules::REFERENCE), Ok(()));
-        let out = live
-            .advance(
-                (&mut Video::default(), &content),
-                (
-                    Frame {
-                        rules: Rules::REFERENCE,
-                        cut: Cut::Finished,
-                    },
-                    &mut clock,
-                ),
-                capacity,
-            )
-            .unwrap();
+        let out = finish_flight_frame(&mut live, &content, capacity);
         assert_ne!(
             out.scene.requests.handoff, None,
             "out.scene.requests.handoff must not be None"
@@ -136,6 +124,23 @@ fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
         assert_eq!(live.health, health.refilled(capacity));
         assert_eq!(live.validate(&content, Rules::REFERENCE), Ok(()));
     }
+}
+
+fn finish_flight_frame(live: &mut State, content: &Zebes, capacity: WholeEnergy) -> super::Output {
+    let mut clock = crate::production::played::tests::clock();
+    live.advance(
+        Screen {
+            video: &mut Video::default(),
+            clock: &mut clock,
+        },
+        content,
+        Frame {
+            rules: Rules::REFERENCE,
+            cut: Cut::Finished,
+            capacity,
+        },
+    )
+    .unwrap()
 }
 
 #[test]

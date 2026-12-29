@@ -83,6 +83,7 @@ impl Colours {
 pub(crate) struct Frame {
     pub rules: Rules,
     pub cut: Cut,
+    pub capacity: types::WholeEnergy,
 }
 
 pub struct SceneSeed {
@@ -152,12 +153,16 @@ impl State {
 
     pub(in crate::production) fn advance(
         &mut self,
-        (video, content): (&mut Video, &Zebes),
-        (frame, clock): (Frame, &mut super::frame::State),
-        capacity: types::WholeEnergy,
+        super::frame::Screen { video, clock }: super::frame::Screen<'_>,
+        content: &Zebes,
+        frame: Frame,
     ) -> Result<Output, Fault> {
         self.flow.flying()?;
-        let Frame { rules, cut } = frame;
+        let Frame {
+            rules,
+            cut,
+            capacity,
+        } = frame;
         let scene = crate::production::systems::zebes::step(
             &mut self.scene,
             &content.scene,

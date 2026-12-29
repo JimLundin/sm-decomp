@@ -411,7 +411,8 @@ pub struct Placement {
 impl Run {
     pub(in crate::production) fn advance(
         &mut self,
-        (video, clock, content): (&mut Video, &mut super::frame::State, &Graphics),
+        super::frame::Screen { video, clock }: super::frame::Screen<'_>,
+        content: &Graphics,
         work: Work,
     ) -> Result<(), Fault> {
         let Flow::Loading(NamedStart::LandingSite) = self.flow else {
