@@ -56,9 +56,9 @@ const fn has_name(names: &[&str], name: &str) -> bool {
 }
 
 const fn is_same_name(left: &[u8], right: &[u8]) -> bool {
-    match (left, right) {
-        ([byte, rest @ ..], [other, tail @ ..]) => *byte == *other && is_same_name(rest, tail),
-        (rest, tail) => rest.is_empty() && tail.is_empty(),
+    match (left.split_first(), right.split_first()) {
+        (Some((&byte, rest)), Some((&other, tail))) => byte == other && is_same_name(rest, tail),
+        (None, _) | (Some(_), None) => left.is_empty() && right.is_empty(),
     }
 }
 
