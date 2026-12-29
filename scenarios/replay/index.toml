@@ -130,11 +130,28 @@ early_work_end = { any-power-on = [471] }
 row = "any-power-on"
 first_eligible = 569
 last_intro_work = 7512
-empty_holds = [[570, 621], [639, 672], [980, 1003], [1307, 1341]]
-begin_only = [569, 2219, 2350, 2739, 3517, 3646, 4323, 4941, 5070, 5344, 6012, 6141, 6415]
-begin_and_room = [2320, 2325]
-room_and_publish = [2220, 2351, 2740, 3518, 3647, 4324]
-publish_only = [622, 2321, 2326, 4942, 5071, 5345, 6013, 6142, 6416]
+empty_holds = [
+    { first = 570, last = 621 },
+    { first = 639, last = 672 },
+    { first = 980, last = 1003 },
+    { first = 1307, last = 1341 },
+]
+
+[[played_witnesses.front_end.intro_permissions.granted]]
+permission = "Begin"
+cuts = [569, 2219, 2350, 2739, 3517, 3646, 4323, 4941, 5070, 5344, 6012, 6141, 6415]
+
+[[played_witnesses.front_end.intro_permissions.granted]]
+permission = "BeginAndRoom"
+cuts = [2320, 2325]
+
+[[played_witnesses.front_end.intro_permissions.granted]]
+permission = "RoomAndPublish"
+cuts = [2220, 2351, 2740, 3518, 3647, 4324]
+
+[[played_witnesses.front_end.intro_permissions.granted]]
+permission = "Publish"
+cuts = [622, 2321, 2326, 4942, 5071, 5345, 6013, 6142, 6416]
 
 # Body drawer writes attributed by the native trace, including the seed cut.
 [[played_witnesses.samus_body]]
