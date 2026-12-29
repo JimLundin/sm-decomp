@@ -796,12 +796,19 @@ impl<T> RidleyTrace<T> {
             Some(last) => last.after,
             None => self.initial,
         };
-        let mut ridley = round_trip(checkpoint, content).expect("an admitted checkpoint");
-        assert_eq!(ridley, checkpoint, "{id} checkpoint {start}");
+        let resumed = round_trip(checkpoint, content).expect("an admitted checkpoint");
+        assert_eq!(resumed, checkpoint, "{id} checkpoint {start}");
         for (offset, record) in remaining.iter().enumerate() {
             let step = start.strict_add(offset);
-            let run = turn(&record.row, ridley, step);
-            ridley = after_turn(ridley, run.as_ref());
+            let before = match offset
+                .checked_sub(1)
+                .and_then(|previous| remaining.get(previous))
+            {
+                Some(previous) => previous.after,
+                None => resumed,
+            };
+            let run = turn(&record.row, before, step);
+            let ridley = after_turn(before, run.as_ref());
             let cut = step.strict_add(1);
             assert_eq!(
                 ridley, record.after,
