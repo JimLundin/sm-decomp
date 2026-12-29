@@ -11,6 +11,7 @@ description = "The one binary codec of every State type, through serde (K6)"
 path = "src/lib.rs"
 
 [dependencies]
+thiserror = { workspace = true }
 serde.workspace = true
 
 [dev-dependencies]
