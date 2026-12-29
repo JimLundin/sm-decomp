@@ -4,6 +4,7 @@ use super::requests::{
     SeedPaths, SeedReport,
 };
 use super::{MovieSaves, MovieStep, NativeSeeds, RoomSeed, movie};
+use crate::lsnes::protocol_tests::Setting;
 use crate::record::room_seeds::Room;
 use std::path::{Path, PathBuf};
 
@@ -797,10 +798,11 @@ fn lua_lag_and_seed_callbacks_match_the_rust_readers() -> Result<(), String> {
     for mode in [None, Some("room"), Some("form")] {
         let sandbox = Sandbox::new();
         let path = sandbox.path().join("lag.bin");
-        let output = sandbox.run_lua(&lag_scenario(), &[], |command| {
-            let _ = command.env("SM_LSNES_LOG", &path);
-            lag_seed_mode(command, sandbox.path(), mode);
-        });
+        let settings = Vec::from_iter(
+            std::iter::once(Setting::new("SM_LSNES_LOG", path.as_os_str()))
+                .chain(lag_seed_mode(sandbox.path(), mode)),
+        );
+        let output = sandbox.run_lua(&lag_scenario(), &[], &settings);
         if output.status.success() {
             Ok(())
         } else {
@@ -857,11 +859,13 @@ fn check_lag_seeds(directory: &Path, expected: &[RoomSeed]) -> Result<(), String
     Ok(())
 }
 
-fn lag_seed_mode(command: &mut std::process::Command, directory: &Path, mode: Option<&str>) {
-    if let Some(selection) = mode {
-        let _ = command
-            .env("SM_LSNES_SEEDS", directory)
-            .env("SM_LSNES_MB_PHASE_SEEDS", selection);
+fn lag_seed_mode(directory: &Path, mode: Option<&str>) -> Vec<Setting> {
+    match mode {
+        Some(selection) => Vec::from([
+            Setting::new("SM_LSNES_SEEDS", directory.as_os_str()),
+            Setting::new("SM_LSNES_MB_PHASE_SEEDS", std::ffi::OsStr::new(selection)),
+        ]),
+        None => Vec::new(),
     }
 }
 
@@ -945,11 +949,14 @@ fn lua_rejects_retired_and_unknown_seed_modes_before_opening_the_log() -> Result
     for mode in ["0", "1", "phase"] {
         let sandbox = Sandbox::new();
         let path = sandbox.path().join("lag.bin");
-        let output = sandbox.run_lua(&lag_scenario(), &[], |command| {
-            let _ = command
-                .env("SM_LSNES_LOG", &path)
-                .env("SM_LSNES_MB_PHASE_SEEDS", mode);
-        });
+        let output = sandbox.run_lua(
+            &lag_scenario(),
+            &[],
+            &[
+                Setting::new("SM_LSNES_LOG", path.as_os_str()),
+                Setting::new("SM_LSNES_MB_PHASE_SEEDS", std::ffi::OsStr::new(mode)),
+            ],
+        );
         if output.status.success() {
             Err(format!("Lua accepted seed mode {mode:?}"))
         } else {

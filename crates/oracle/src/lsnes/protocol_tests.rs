@@ -7,7 +7,19 @@ use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
-fn unconfigured(_: &mut Command) {}
+pub(crate) struct Setting {
+    name: String,
+    value: std::ffi::OsString,
+}
+
+impl Setting {
+    pub(crate) fn new(name: &str, value: &std::ffi::OsStr) -> Self {
+        Self {
+            name: name.to_owned(),
+            value: value.to_owned(),
+        }
+    }
+}
 
 fn unclaimed(directory: PathBuf) -> Option<std::io::Result<PathBuf>> {
     match std::fs::create_dir(&directory) {
@@ -39,7 +51,7 @@ impl Sandbox {
         &self,
         lua: &LuaScenario,
         requests: &[String],
-        configure: impl FnOnce(&mut Command),
+        settings: &[Setting],
     ) -> Output {
         let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
         let mut command = Command::new("lua");
@@ -54,7 +66,9 @@ impl Sandbox {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        configure(&mut command);
+        for Setting { name, value } in settings {
+            let _ = command.env(name, value);
+        }
         let mut process = command.spawn().expect("Lua 5.2 or later");
         let mut input = process.stdin.take().expect("stdin is piped");
         for request in requests {
@@ -64,14 +78,9 @@ impl Sandbox {
         process.wait_with_output().unwrap()
     }
 
-    fn server(
-        &self,
-        scenario: &str,
-        requests: &[String],
-        configure: impl FnOnce(&mut Command),
-    ) -> String {
+    fn server(&self, scenario: &str, requests: &[String], settings: &[Setting]) -> String {
         let lua = LuaScenario::new("../../tools/oracle/lsnes_server.lua", scenario);
-        let output = self.run_lua(&lua, requests, configure);
+        let output = self.run_lua(&lua, requests, settings);
         assert_eq!(
             output.status.code(),
             Some(0),
@@ -129,7 +138,7 @@ fn check_lua_capture(capture: Capture, streams: Option<Streams>) {
         .into_iter()
         .chain([step_request(capture, Pad(0x8000), None), "Q".into()])
         .collect();
-    let answer = sandbox.server("capture", &requests, unconfigured);
+    let answer = sandbox.server("capture", &requests, &[]);
     let bytes = sandbox.record("first");
     assert_eq!(answer, format!("R {}\n", bytes.len()));
     let mut record = blank();
@@ -209,7 +218,7 @@ fn lua_boundary_reports_an_unfinished_nmi_when_no_pad_was_previewed() {
     let _ = sandbox.server(
         "running",
         &[step_request(Capture::Registers, Pad(0), None), "Q".into()],
-        unconfigured,
+        &[],
     );
     let mut record = blank();
     decode(&sandbox.record("first"), &mut record).unwrap();
@@ -235,9 +244,10 @@ fn lua_resumed_nmi_delivers_at_the_return_and_keeps_the_announced_pad() {
             step_request(Capture::Full, Pad(0x4000), None),
             "Q".into(),
         ],
-        |command| {
-            let _ = command.env("OH_START", sandbox.0.join("start.lss"));
-        },
+        &[Setting::new(
+            "OH_START",
+            sandbox.0.join("start.lss").as_os_str(),
+        )],
     );
     assert_eq!(reply.lines().count(), 2);
     let mut first = blank();
@@ -285,11 +295,7 @@ fn lua_rejects_retired_and_unknown_requests_and_late_apu_registration() {
         ("W 0000 null", "bad write"),
     ] {
         let sandbox = Sandbox::new();
-        let answer = sandbox.server(
-            "refuse",
-            &[request.into(), "S 0000 full".into()],
-            unconfigured,
-        );
+        let answer = sandbox.server("refuse", &[request.into(), "S 0000 full".into()], &[]);
         assert_ne!(answer.find(expected), None, "{answer}");
         assert_ne!(answer.get(..2), Some("R "));
     }
@@ -300,7 +306,7 @@ fn lua_rejects_retired_and_unknown_requests_and_late_apu_registration() {
             step_request(Capture::Registers, Pad(0), None),
             stream_request(Streams::PpuAndApuLog).into(),
         ],
-        unconfigured,
+        &[],
     );
     assert_ne!(answer.find("APU log asked for after the first step"), None);
 }
