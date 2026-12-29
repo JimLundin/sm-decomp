@@ -1,9 +1,8 @@
 pub(super) mod art;
 
-#[derive(Clone, Copy)]
-struct VideoWords<'a> {
-    vram: &'a [u16],
-    palette: &'a [u16],
+struct VideoWords {
+    vram: Vec<u16>,
+    palette: Vec<u16>,
 }
 mod visibility;
 
