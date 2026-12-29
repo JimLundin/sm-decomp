@@ -164,11 +164,8 @@ fn check_mismatched_delta(fault: DeltaFault) -> Result<(), String> {
         return Err("two consecutive deltas".to_owned());
     };
     match fault {
-        DeltaFault::OtherRecordLocation => {
-            entry.offset = following.offset;
-            entry.length = following.length;
-        }
-        DeltaFault::WrongCut => entry.cut = CutKind::NmiStillRunning,
+        DeltaFault::OtherRecordLocation => entry.point_at(following),
+        DeltaFault::WrongCut => entry.recut(CutKind::NmiStillRunning),
     }
     let sought = cache.record(next);
     let walked = Vec::from_iter(cache.records().take(3));
@@ -190,6 +187,17 @@ fn check_mismatched_delta(fault: DeltaFault) -> Result<(), String> {
     check_frame(&past_broken, after);
     check_frame(&recovered, 0);
     Ok(())
+}
+
+impl Entry {
+    const fn point_at(&mut self, other: &Self) {
+        self.offset = other.offset;
+        self.length = other.length;
+    }
+
+    const fn recut(&mut self, cut: CutKind) {
+        self.cut = cut;
+    }
 }
 
 fn check_mismatch(error: &CacheError, expected: Frame) -> Result<(), String> {
@@ -214,8 +222,7 @@ fn a_key_record_cannot_borrow_memory_from_an_earlier_read() -> Result<(), String
     let [_, delta, .., next_key] = cache.entries.as_mut_slice() else {
         return Err("a delta and an independent key".to_owned());
     };
-    next_key.offset = delta.offset;
-    next_key.length = delta.length;
+    next_key.point_at(delta);
     let fresh = cache.record(key);
     let _ = cache.record(Frame(0)).expect("intact first record");
     let seek = cache.record(key);

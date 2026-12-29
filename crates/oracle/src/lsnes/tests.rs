@@ -239,6 +239,12 @@ fn session_with_disposal(parent: &Path, disposal: SessionDirectory) -> Lsnes {
     Lsnes::launch(command, directory, None, disposal).unwrap()
 }
 
+impl Lsnes {
+    fn move_directory(&mut self, directory: PathBuf) {
+        self.directory = directory;
+    }
+}
+
 fn test_session(parent: &Path) -> Lsnes {
     session_with_disposal(parent, SessionDirectory::Remove)
 }
@@ -618,7 +624,7 @@ fn cleanup_accepts_absence_and_reports_other_removal_errors() {
 
     let file = sandbox.path().join("file");
     std::fs::write(&file, b"synthetic").unwrap();
-    session.directory = file.join("not-a-directory");
+    session.move_directory(file.join("not-a-directory"));
     let expected = std::fs::remove_dir_all(&session.directory)
         .unwrap_err()
         .kind();

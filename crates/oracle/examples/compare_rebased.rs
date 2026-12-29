@@ -118,32 +118,61 @@ impl RebaseRequest {
     }
 }
 
+impl RebaseRequest {
+    fn resumed_rows(&self) -> Vec<ResumedRow> {
+        let resumed_candidate = match &self.short_candidate {
+            CandidateRow::OriginalId => Some(self.candidate.as_str()),
+            CandidateRow::Override(row) => Some(row.as_str()),
+            CandidateRow::StockOnly => None,
+        };
+        std::iter::once(ResumedRow {
+            id: self.control.clone(),
+            short_id: self.control.clone(),
+        })
+        .chain(resumed_candidate.map(|short_id| ResumedRow {
+            id: self.candidate.clone(),
+            short_id: short_id.to_owned(),
+        }))
+        .collect()
+    }
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
-    let args = std::env::args().skip(1).collect();
-    let RebaseRequest {
-        full_path,
-        short_path,
-        start_frame,
-        predecessor,
-        control,
-        candidate,
-        watch_list,
-        short_candidate,
-    } = RebaseRequest::parse(args)?;
-    let resumed_candidate = match &short_candidate {
-        CandidateRow::OriginalId => Some(candidate.as_str()),
-        CandidateRow::Override(row) => Some(row.as_str()),
-        CandidateRow::StockOnly => None,
-    };
-    let full = Path::new(&full_path);
-    let short = Path::new(&short_path);
-    let start: u64 = start_frame.parse()?;
-    let watch = watch_list
+    let request = RebaseRequest::parse(std::env::args().skip(1).collect())?;
+    let full = Path::new(&request.full_path);
+    let short = Path::new(&request.short_path);
+    let start: u64 = request.start_frame.parse()?;
+    let watch = request
+        .watch_list
         .split(',')
         .map(|pc| u32::from_str_radix(pc, 16))
         .collect::<Result<Vec<_>, _>>()?;
-    let mut base = open(full, &control)?;
-    let mut branch = open(full, &candidate)?;
+    compare_original(full, &request, &watch, start)?;
+    for row in request.resumed_rows() {
+        compare_resumed(full, short, row, start)?;
+    }
+    Ok(())
+}
+
+struct ResumedRow {
+    id: String,
+    short_id: String,
+}
+
+fn compare_original(
+    full: &Path,
+    request: &RebaseRequest,
+    watch: &[u32],
+    start: u64,
+) -> Result<(), Box<dyn Error>> {
+    let RebaseRequest {
+        control,
+        candidate,
+        predecessor,
+        ..
+    } = request;
+    let mut base = open(full, control)?;
+    let mut branch = open(full, candidate)?;
     for cache in [&base, &branch] {
         if cache.watched() == watch && cache.recorder() == base.recorder() {
             Ok(())
@@ -165,41 +194,45 @@ fn main() -> Result<(), Box<dyn Error>> {
     previous.hits.clear();
     let mut raw = lsnes::blank();
     lsnes::decode(&std::fs::read(predecessor)?, &mut raw).map_err(|error| error.to_string())?;
-    compare(&previous, raw, "native predecessor")?;
+    compare(&previous, raw, "native predecessor")
+}
 
-    let rows = std::iter::once((control.as_str(), control.as_str()))
-        .chain(resumed_candidate.map(|row| (candidate.as_str(), row)));
-    for (id, short_id) in rows {
-        let mut expected = open(full, id)?;
-        let mut actual = open(short, short_id)?;
-        if expected.watched() == actual.watched() && expected.recorder() == actual.recorder() {
-            Ok(())
-        } else {
-            Err(format!("{id} resumed watch coverage or recorder differs"))
-        }?;
-        let count = actual.entries().len();
-        if start
-            .checked_add(u64::try_from(count)?)
-            .ok_or("frame count overflow")?
-            > u64::try_from(expected.entries().len())?
-        {
-            Err(format!("{id} resumes beyond the original recording"))
-        } else {
-            Ok(())
-        }?;
-        for (a, b) in expected
-            .records()
-            .skip(usize::try_from(start)?)
-            .zip(actual.records())
-        {
-            let (_, original) = a?;
-            let (_, resumed) = b?;
-            compare(&original, resumed, id)?;
-        }
-        writeln!(
-            std::io::stdout().lock(),
-            "{id}: {count} resumed records and watch traces match"
-        )?;
+fn compare_resumed(
+    full: &Path,
+    short: &Path,
+    row: ResumedRow,
+    start: u64,
+) -> Result<(), Box<dyn Error>> {
+    let ResumedRow { id, short_id } = row;
+    let mut expected = open(full, &id)?;
+    let mut actual = open(short, &short_id)?;
+    if expected.watched() == actual.watched() && expected.recorder() == actual.recorder() {
+        Ok(())
+    } else {
+        Err(format!("{id} resumed watch coverage or recorder differs"))
+    }?;
+    let count = actual.entries().len();
+    if start
+        .checked_add(u64::try_from(count)?)
+        .ok_or("frame count overflow")?
+        > u64::try_from(expected.entries().len())?
+    {
+        Err(format!("{id} resumes beyond the original recording"))
+    } else {
+        Ok(())
+    }?;
+    for (a, b) in expected
+        .records()
+        .skip(usize::try_from(start)?)
+        .zip(actual.records())
+    {
+        let (_, original) = a?;
+        let (_, resumed) = b?;
+        compare(&original, resumed, &id)?;
     }
+    writeln!(
+        std::io::stdout().lock(),
+        "{id}: {count} resumed records and watch traces match"
+    )?;
     Ok(())
 }
