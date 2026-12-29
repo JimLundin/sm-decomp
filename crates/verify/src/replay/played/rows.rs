@@ -577,7 +577,7 @@ impl Rows {
                 .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
             let join = self.opened.last().map(|_| reached.first);
             self.opened
-                .push(Cache::open(&self.cache, row).map_err(cache_failure(join))?);
+                .push(Cache::open(&self.cache, row).map_err(|error| cache_failure(join, &error))?);
         }
         Ok(())
     }

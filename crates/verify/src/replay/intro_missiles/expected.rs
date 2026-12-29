@@ -342,7 +342,7 @@ fn placed_piece(piece: &data::spritemap::SpritemapEntry, x: u16, y: u16) -> OamP
 
 fn drawn_sprites(draws: &[game::intent::SpriteDraw; 2]) -> Result<Vec<OamPiece>, Outcome> {
     let oam = game::production::played::intro_missiles::prepare_sprite_visits(draws)
-        .map_err(crate::replay::sprite_refusal(None))?;
+        .map_err(|refusal| crate::replay::sprite_refusal(None, refusal))?;
     Ok(super::observe::actual_oam(&oam))
 }
 

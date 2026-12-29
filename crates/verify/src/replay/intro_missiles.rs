@@ -40,7 +40,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
         let frame = records
             .next()
             .ok_or_else(|| data_failure(Some(cut), "missile record cut"))?
-            .map_err(cache_failure(Some(cut)))?;
+            .map_err(|error| cache_failure(Some(cut), &error))?;
         if frame.index == cut {
             Ok(frame)
         } else {

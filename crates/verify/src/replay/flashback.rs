@@ -95,7 +95,7 @@ pub(crate) fn actual(
         .as_ref()
         .map(expected::draw)
         .transpose()
-        .map_err(super::sprite_refusal(cut))?;
+        .map_err(|refusal| super::sprite_refusal(cut, refusal))?;
     let oam = expected::oam(drawn.as_deref())?;
     let background = expected::background(output.background_y.map(|RoomBackgroundY(y)| y))?;
     Ok(semantics

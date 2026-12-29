@@ -798,8 +798,8 @@ fn played_controls(
     name: &str,
     controls: &types::save_files::ControlBindings,
 ) -> Result<Observation, Outcome> {
-    let words =
-        game::exact::save_files::control_words(controls).map_err(super::unencodable(None))?;
+    let words = game::exact::save_files::control_words(controls)
+        .map_err(|button| super::unencodable(None, button))?;
     Ok(Observation {
         field: name.to_owned(),
         bytes: words.into_iter().flat_map(u16::to_le_bytes).collect(),

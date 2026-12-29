@@ -118,7 +118,8 @@ fn row_cache(sources: &Sources, row: &str, last: u64) -> Result<crate::cache::Ca
     if last >= locked_row.frames.count() {
         Err(data_failure(Some(last), "comparison beyond locked row"))
     } else {
-        crate::cache::Cache::open(&sources.cache, locked_row).map_err(cache_failure(None))
+        crate::cache::Cache::open(&sources.cache, locked_row)
+            .map_err(|error| cache_failure(None, &error))
     }
 }
 
@@ -221,24 +222,22 @@ fn data_failure(cut: Option<u64>, source: &str) -> Outcome {
     }
 }
 
-fn sprite_refusal(
-    cut: Option<u64>,
-) -> impl FnOnce(game::production::sprite_budget::Refusal) -> Outcome {
-    move |refusal| Outcome::Unsupported {
+fn sprite_refusal(cut: Option<u64>, refusal: game::production::sprite_budget::Refusal) -> Outcome {
+    Outcome::Unsupported {
         cut,
         dependency: format!("sprite budget {}", failure_text(&refusal)),
     }
 }
 
-fn unencodable(cut: Option<u64>) -> impl FnOnce(game::exact::save_files::Unencodable) -> Outcome {
-    move |button| Outcome::Unsupported {
+fn unencodable(cut: Option<u64>, button: game::exact::save_files::Unencodable) -> Outcome {
+    Outcome::Unsupported {
         cut,
         dependency: format!("a save format word for {}", failure_text(&button)),
     }
 }
 
-fn cache_failure(cut: Option<u64>) -> impl FnOnce(CacheError) -> Outcome {
-    move |error| data_failure(cut, &error.to_string())
+fn cache_failure(cut: Option<u64>, error: &CacheError) -> Outcome {
+    data_failure(cut, &error.to_string())
 }
 
 fn production_failure(cut: u64, fault: game::production::ProductionFault) -> Outcome {

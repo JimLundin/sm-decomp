@@ -771,7 +771,8 @@ impl Run {
         let Some(run) = self.cartridge()?.started() else {
             return Ok(());
         };
-        let profile = profile_bytes(&run.profile).map_err(unencodable(Some(cut)))?;
+        let profile =
+            profile_bytes(&run.profile).map_err(|button| unencodable(Some(cut), button))?;
         if SAMUS_PROFILE.read(&record.wram).ok() == Some(&profile) {
             Ok(())
         } else {
@@ -861,7 +862,7 @@ impl Run {
             .as_ref()
             .ok_or(Outcome::CheckpointFailure { cut })?;
         let draw = expected::draw(&battle.encounter_draw)
-            .map_err(crate::replay::sprite_refusal(Some(cut)))?;
+            .map_err(|refusal| crate::replay::sprite_refusal(Some(cut), refusal))?;
         let native = self
             .encounter_picture
             .oam(&observed.record.oam)
