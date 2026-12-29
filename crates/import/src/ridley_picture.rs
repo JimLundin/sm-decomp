@@ -125,7 +125,12 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
             tail_link(read, 0xdc97)?,
             tail_link(read, 0xdc9e)?,
         ]),
-        tips: maps(tip, (0..TIP_LOOKS).map(|look| tail_tip(tip, look)))?,
+        tips: maps(
+            tip,
+            (0..TIP_LOOKS)
+                .map(|look| tail_tip(tip, look))
+                .collect::<Result<Vec<SpriteFigure>, Refused>>()?,
+        )?,
         door: actor_figure(
             read.record("Ceres Ridley door"),
             &crate::actors::attached_ridley_door(rom)?,
@@ -169,7 +174,8 @@ fn wings(
         WING_PIECES
             .into_iter()
             .enumerate()
-            .map(|(beat, count)| wing(wings_reader, side, beat, count)),
+            .map(|(beat, count)| wing(wings_reader, side, beat, count))
+            .collect::<Result<Vec<SpriteFigure>, Refused>>()?,
     )
 }
 
@@ -208,11 +214,8 @@ fn simple(read: Reader<'_>, at: Place, count: usize) -> Result<SpriteFigure, Ref
 
 fn maps<const N: usize>(
     read: Reader<'_>,
-    input: impl IntoIterator<Item = Result<SpriteFigure, Refused>>,
+    maps: Vec<SpriteFigure>,
 ) -> Result<[SpriteFigure; N], Refused> {
-    let maps = input
-        .into_iter()
-        .collect::<Result<Vec<SpriteFigure>, Refused>>()?;
     maps.try_into().map_err(|_| read.refused(Why::Layout))
 }
 
