@@ -356,13 +356,13 @@ impl Samus {
         frame: &MovementFrame,
     ) -> HitSelection {
         let recoil = Recoil::of(start.pose);
-        let forward = seen(frame.pad, start.pose.facing).has_any(FORWARD);
-        self.knockback
-            .start_push(if recoil == Recoil::Recoils && forward {
+        self.knockback.start_push(
+            if recoil == Recoil::Recoils && seen(frame.pad, start.pose.facing).has_any(FORWARD) {
                 Push::Down
             } else {
                 Push::Up
-            });
+            },
+        );
         let taken = if recoil == Recoil::Recoils {
             Selection::only(recoiling(start.pose.facing))
         } else {
