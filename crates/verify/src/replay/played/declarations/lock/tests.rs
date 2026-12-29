@@ -180,6 +180,10 @@ struct Planted {
     mutation: Listed,
 }
 
+fn planted(text: &str, index: usize, fault: Fault) -> Option<Planted> {
+    faulted(text, index, fault).map(|mutation| Planted { index, mutation })
+}
+
 fn faulted(text: &str, index: usize, fault: Fault) -> Option<Listed> {
     fault.plant(Listed::parse(text).unwrap(), index)
 }
@@ -208,9 +212,7 @@ fn the_committed_runs_agree_with_the_lock() {
         Fault::LaterBoundary,
         Fault::CompletedAtRefusal,
     ] {
-        let planted = Vec::from_iter((0..count).filter_map(|index| {
-            faulted(&text, index, fault).map(|mutation| Planted { index, mutation })
-        }));
+        let planted = Vec::from_iter((0..count).filter_map(|index| planted(&text, index, fault)));
         assert_ne!(planted.len(), 0, "{fault:?} fits no run");
         for Planted { index, mutation } in planted {
             assert_eq!(listed(mutation).ok(), None, "run {index}: {fault:?}");

@@ -1618,7 +1618,7 @@ fn flashback_outputs(
     let Some(shown) = prior else {
         return Err(data_failure(None, "flashback preceding finished stage"));
     };
-    let palette = if publishes_palette(shown, state.stage) {
+    let palette = if is_palette_published(shown, state.stage) {
         Some(colours)
     } else {
         None
@@ -1667,7 +1667,7 @@ fn flashback_events(
     }
 }
 
-const fn publishes_palette(
+const fn is_palette_published(
     FlashbackCut {
         stage: before,
         count,
@@ -1686,7 +1686,7 @@ fn published_rows(
     stage: IntroStage,
     began: &FrameRecord,
 ) -> Result<Vec<PaletteRows>, Outcome> {
-    Ok(if publishes_palette(shown, stage) {
+    Ok(if is_palette_published(shown, stage) {
         if shown.stage != IntroStage::IntoFight || word(&began.wram, BOSS_FLASH_TIMER)? == 0 {
             Vec::from([PaletteRows::Main, PaletteRows::SpriteSeven])
         } else {
