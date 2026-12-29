@@ -33,7 +33,11 @@ impl RoomMap {
 
     #[must_use]
     pub fn id(&self, key: RoomKey) -> Option<RoomId> {
-        self.iter().find(|room| room.key == key).map(|room| room.id)
+        self.keys
+            .iter()
+            .position(|&known| known == key)
+            .and_then(|index| u16::try_from(index).ok())
+            .map(RoomId)
     }
 
     #[must_use]
@@ -41,14 +45,12 @@ impl RoomMap {
         self.keys.get(usize::from(id.0)).copied()
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = MappedRoom> + '_ {
-        self.keys
-            .iter()
-            .zip(0..u16::MAX)
-            .map(|(&key, id)| MappedRoom {
-                key,
-                id: RoomId(id),
-            })
+    #[must_use]
+    pub fn rooms(&self) -> Vec<MappedRoom> {
+        (0..u16::MAX)
+            .map(RoomId)
+            .map_while(|id| self.key(id).map(|key| MappedRoom { key, id }))
+            .collect()
     }
 }
 
@@ -248,7 +250,8 @@ impl Rooms {
             RoomMap::new(keys.to_vec()).ok_or_else(|| Refused::new("room list", Why::Layout))?;
         let mut addresses = AddressMap::default();
         let rooms = map
-            .iter()
+            .rooms()
+            .into_iter()
             .map(|room| decode_recorded(rom, room, &mut addresses))
             .collect::<Result<Vec<Room>, Refused>>()?;
         Ok(LoadedRooms {

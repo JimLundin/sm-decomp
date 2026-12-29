@@ -84,14 +84,19 @@ impl SpeciesMap {
 
     #[must_use]
     pub fn get(&self, key: SpeciesKey) -> Option<MappedSpecies> {
-        self.iter().find(|mapped| mapped.key == key)
+        let index = self.species.iter().position(|known| known.key == key)?;
+        self.mapped(u16::try_from(index).ok()?)
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = MappedSpecies> + '_ {
+    #[must_use]
+    pub fn all(&self) -> Vec<MappedSpecies> {
+        (0..u16::MAX).map_while(|id| self.mapped(id)).collect()
+    }
+
+    fn mapped(&self, id: u16) -> Option<MappedSpecies> {
         self.species
-            .iter()
-            .zip(0..u16::MAX)
-            .map(|(known, id)| known.with_id(SpeciesId(id)))
+            .get(usize::from(id))
+            .map(|known| known.with_id(SpeciesId(id)))
     }
 }
 
