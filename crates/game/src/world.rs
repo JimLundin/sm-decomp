@@ -9,7 +9,6 @@ pub struct State<Opening = OpeningMusicState> {
     pub appearance: Option<player::appearance::Appearance>,
     pub camera: Option<camera::Camera>,
     pub progress: Option<session::progress::Progress>,
-    #[serde(with = "crate::exact::projectiles::checkpoint")]
     pub projectiles: Option<Box<projectiles::State>>,
     pub audio: Option<Box<sound::State>>,
     pub video: Option<VideoState>,
