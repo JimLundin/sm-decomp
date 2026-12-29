@@ -465,14 +465,14 @@ fn every_recorded_timeline_snapshot_has_invented_holds() {
 #[test]
 fn every_before_state_lies_in_valid_content() {
     let invented = invented();
-    for vector in vectors() {
-        let scene_pad = scene_pad(&vector, &invented);
-        assert!(
-            scene_pad.accepts_phase(phase(&vector.id, &vector.before)),
-            "{}: invalid phase",
-            vector.id
-        );
-    }
+    let invalid: Vec<String> = vectors()
+        .into_iter()
+        .filter(|vector| {
+            !scene_pad(vector, &invented).accepts_phase(phase(&vector.id, &vector.before))
+        })
+        .map(|vector| vector.id)
+        .collect();
+    assert_eq!(invalid, Vec::<String>::new(), "invalid phase");
 }
 
 #[test]
