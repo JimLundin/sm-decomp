@@ -691,24 +691,23 @@ fn unpack_map(map: &mut [u8], indices: &[u8], packed: &mut impl Iterator<Item = 
     }
 }
 
-fn pack_map<'a>(
-    map: &[u8],
-    indices: &[u8],
-    old: &mut impl Iterator<Item = u8>,
-    packed: &mut impl Iterator<Item = &'a mut u8>,
-) {
+fn pack_map(map: &[u8], indices: &[u8], old: &mut impl Iterator<Item = u8>) -> Vec<u8> {
     let mut original = [0; types::save_files::MAP_BYTES];
     let values: Vec<u8> = old.take(indices.len()).collect();
     unpack_map(&mut original, indices, &mut values.iter().copied());
-    for ((&index, previous), out) in indices.iter().zip(values).zip(packed) {
-        let position = usize::from(index);
-        let current = read(map, position);
-        *out = if current == read(&original, position) {
-            previous
-        } else {
-            current
-        };
-    }
+    indices
+        .iter()
+        .zip(values)
+        .map(|(&index, previous)| {
+            let position = usize::from(index);
+            let current = read(map, position);
+            if current == read(&original, position) {
+                previous
+            } else {
+                current
+            }
+        })
+        .collect()
 }
 
 impl Format {
@@ -754,7 +753,8 @@ impl Format {
             let _ = encode_profile(&run.profile, profile);
         }
         write(words, 170, destination_word(run.restart.destination));
-        write(words, 171, run.restart.station.0);
+        let StationId(station) = run.restart.station;
+        write(words, 171, station);
         write(words, 172, area_word(run.restart.area));
         write(words, 173, run.progress.item_count);
         let mut bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
@@ -768,14 +768,17 @@ impl Format {
             .copied()
             .chain(std::iter::repeat(0))
             .map(low_byte);
-        let mut packed = bytes.get_mut(MAP).unwrap_or_default().iter_mut();
-        for (current_area, indices) in MAP_AREAS.into_iter().zip(&self.0.projection) {
-            pack_map(
-                run.maps[current_area].as_slice(),
-                indices,
-                &mut old,
-                &mut packed,
-            );
+        let mut packed: Vec<u8> = MAP_AREAS
+            .into_iter()
+            .zip(&self.0.projection)
+            .flat_map(|(current_area, indices)| {
+                pack_map(run.maps[current_area].as_slice(), indices, &mut old)
+            })
+            .collect();
+        let map_bytes = bytes.get_mut(MAP).unwrap_or_default();
+        packed.truncate(map_bytes.len());
+        if let Some(filled) = map_bytes.get_mut(..packed.len()) {
+            filled.copy_from_slice(&packed);
         }
         write_tail(bytes.get_mut(TAIL..).unwrap_or_default(), &run.tail);
         let (pairs, _) = bytes.as_chunks::<2>();
