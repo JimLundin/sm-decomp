@@ -617,8 +617,8 @@ fn check_ordinary(row: &OrdinaryVector, player: PlayerTurn) {
     }
 }
 
-struct PassageReceivers<'cells> {
-    entered_cells: &'cells MapCellSet,
+struct PassageReceivers {
+    entered_cells: MapCellSet,
     seen: Vec<PassageSeen>,
 }
 
@@ -638,9 +638,9 @@ struct PadReading {
 const HISTORY_AIM: Aim = Aim::Up;
 const PAD_AIM: Aim = Aim::Down;
 
-impl<'cells> PassageRoom for PassageReceivers<'cells> {
+impl PassageRoom for PassageReceivers {
     type Pad = PadReading;
-    type Hud = OutOfPlayInputs<'cells>;
+    type Hud = OutOfPlayInputs;
 
     fn jump_history(&mut self, player: &mut player::State, report: &Report) {
         self.seen.push(PassageSeen {
@@ -665,7 +665,7 @@ impl<'cells> PassageRoom for PassageReceivers<'cells> {
         reading
     }
 
-    fn hud(&mut self, report: &Report) -> OutOfPlayInputs<'cells> {
+    fn hud(&mut self, report: &Report) -> OutOfPlayInputs {
         self.seen.push(PassageSeen {
             visit: Visit::Hud,
             position: None,
@@ -673,7 +673,7 @@ impl<'cells> PassageRoom for PassageReceivers<'cells> {
         });
         OutOfPlayInputs {
             mini_map_turned_on: MiniMapWake::TurnOn,
-            new_area: NewArea::Entered(self.entered_cells),
+            new_area: NewArea::Entered(Box::new(self.entered_cells)),
             dropped: Dropped::Nothing,
             doors_draw: PassageDraws::Countdown,
         }
@@ -734,7 +734,7 @@ fn check_passage(row: &PassageVector) {
     check_fixture_differs(id, &carried, exported);
     let entered = MapCellSet::filled(types::Membership::Present);
     let mut room = PassageReceivers {
-        entered_cells: &entered,
+        entered_cells: entered,
         seen: Vec::new(),
     };
     let PassageSamples { drawn, pad, hud } = passage_samples(&mut room, carried.clone(), &exports);
@@ -754,7 +754,7 @@ fn check_passage(row: &PassageVector) {
         hud,
         OutOfPlayInputs {
             mini_map_turned_on: MiniMapWake::TurnOn,
-            new_area: NewArea::Entered(&entered),
+            new_area: NewArea::Entered(Box::new(entered)),
             dropped: Dropped::Nothing,
             doors_draw: PassageDraws::Countdown,
         },

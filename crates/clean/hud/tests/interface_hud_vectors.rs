@@ -715,9 +715,9 @@ mod convert {
     const MAP_COLUMNS: i32 = 64;
     const MAP_ROWS: i32 = 32;
 
-    enum Step<'a> {
+    enum Step {
         FrameOfPlay(FrameInputs),
-        OutOfPlay(OutOfPlayInputs<'a>),
+        OutOfPlay(OutOfPlayInputs),
         BossEncountered(Boss, Place),
     }
 
@@ -727,7 +727,7 @@ mod convert {
         selection_after_controls: Option<Selection>,
     }
 
-    fn outside_step(state: &mut HudState, inputs: &OutOfPlayInputs<'_>) -> StepObservation {
+    fn outside_step(state: &mut HudState, inputs: &OutOfPlayInputs) -> StepObservation {
         let _ = state.out_of_play(inputs);
         StepObservation::default()
     }
@@ -760,7 +760,7 @@ mod convert {
         })
     }
 
-    impl Step<'_> {
+    impl Step {
         fn take(
             &self,
             state: &mut HudState,
@@ -873,11 +873,11 @@ mod convert {
             Ok(problems)
         }
 
-        fn step<'a>(
+        fn step(
             &self,
             frame: Option<FrameCount>,
-            new_area: Option<&'a MapCellSet>,
-        ) -> Result<Step<'a>, String> {
+            new_area: Option<&MapCellSet>,
+        ) -> Result<Step, String> {
             let inputs = &self.inputs;
             match (self.step, frame) {
                 (StepIn::Frame, Some(at)) => frame_inputs(at, inputs).map(Step::FrameOfPlay),
@@ -1742,7 +1742,7 @@ mod convert {
         }
     }
 
-    fn boss_event(inputs: &InputsIn) -> Result<Step<'static>, String> {
+    fn boss_event(inputs: &InputsIn) -> Result<Step, String> {
         let refusal = "a BossEvent's only inputs are mini_map's room cell and boss";
         check_event_inputs(inputs, refusal)?;
         let &InputsIn {
@@ -1774,10 +1774,10 @@ mod convert {
         Ok(Step::BossEncountered(boss_state, point(cell)))
     }
 
-    fn out_of_play<'a>(
+    fn out_of_play(
         inputs: &InputsIn,
-        new_area: Option<&'a MapCellSet>,
-    ) -> Result<OutOfPlayInputs<'a>, String> {
+        new_area: Option<&MapCellSet>,
+    ) -> Result<OutOfPlayInputs, String> {
         let refusal = "an OutOfPlay step's only inputs are mini_map's turned_on, new_area and dropped \
              without its when";
         check_event_inputs(inputs, refusal)?;
@@ -1810,11 +1810,11 @@ mod convert {
         })
     }
 
-    fn new_area_of(explored: Option<&MapCellSet>) -> NewArea<'_> {
-        let Some(visited) = explored else {
+    fn new_area_of(explored: Option<&MapCellSet>) -> NewArea {
+        let Some(&visited) = explored else {
             return NewArea::SameArea;
         };
-        NewArea::Entered(visited)
+        NewArea::Entered(Box::new(visited))
     }
 
     const fn drop_of(what: DropWhatIn) -> Dropped {

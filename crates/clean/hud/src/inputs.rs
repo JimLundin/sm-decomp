@@ -149,16 +149,16 @@ pub struct FrameInputs {
     pub countdown: CountdownInputs,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NewArea<'cells> {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NewArea {
     SameArea,
-    Entered(&'cells MapCellSet),
+    Entered(Box<MapCellSet>),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct OutOfPlayInputs<'cells> {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OutOfPlayInputs {
     pub mini_map_turned_on: MiniMapWake,
-    pub new_area: NewArea<'cells>,
+    pub new_area: NewArea,
     pub dropped: Dropped,
     pub doors_draw: PassageDraws,
 }

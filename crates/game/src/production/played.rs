@@ -327,7 +327,7 @@ struct PassageVideo {
 struct PassageDraw {
     drawn: player::State,
     pad: actors::shaft::pad::PadAndCover,
-    hud: ::hud::OutOfPlayInputs<'static>,
+    hud: ::hud::OutOfPlayInputs,
 }
 
 struct ActorsFinish {
