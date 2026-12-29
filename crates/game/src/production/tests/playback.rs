@@ -10,12 +10,11 @@ use crate::{IntroState, ModeState};
 
 fn paced_content(hold: PadHold) -> SceneContent {
     SceneContent::Playback(
-        ScenePad {
+        crate::production::playback::Content::admit(ScenePad {
             battle: Vec::from([hold]),
             approach: Vec::from_iter(std::iter::repeat_n(hold, 2)),
             watch: Vec::from_iter(std::iter::repeat_n(hold, 3)),
-        }
-        .try_into()
+        })
         .unwrap(),
     )
 }
@@ -89,11 +88,11 @@ fn playback_refuses_invalid_timelines_after_asset_decode() {
         .chain(misshapen(&valid, hold))
     {
         assert_eq!(
-            crate::production::playback::Content::try_from(decoded(&pad)),
+            crate::production::playback::Content::admit(decoded(&pad)),
             Err(fault)
         );
     }
-    let accepted = crate::production::playback::Content::try_from(decoded(&valid)).unwrap();
+    let accepted = crate::production::playback::Content::admit(decoded(&valid)).unwrap();
     assert_eq!(
         canonical::try_identity_bytes(&accepted).unwrap(),
         canonical::try_identity_bytes(&valid).unwrap()
@@ -224,15 +223,14 @@ fn selected_playback(
 
 fn left_walk_content(hold: PadHold) -> crate::production::Content {
     let scene = SceneContent::Playback(
-        ScenePad {
+        crate::production::playback::Content::admit(ScenePad {
             battle: Vec::from([PadHold {
                 turns: NonZeroU16::new(3).unwrap(),
                 ..hold
             }]),
             approach: Vec::from_iter(std::iter::repeat_n(hold, 3)),
             watch: Vec::from_iter(std::iter::repeat_n(hold, 3)),
-        }
-        .try_into()
+        })
         .unwrap(),
     );
     crate::production::Content {
