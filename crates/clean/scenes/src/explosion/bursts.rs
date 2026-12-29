@@ -247,17 +247,25 @@ pub(crate) fn validate(
     bursts: &[Burst],
     tracks: Option<&EnumMap<BurstGroup, BurstTrack>>,
 ) -> Result<(), ExplosionRefusal> {
-    let mut seen = BTreeSet::new();
-    for burst in bursts {
-        if !seen.insert(burst.id) {
-            return Err(ExplosionRefusal::DuplicateBurstId(burst.id));
-        }
+    bursts
+        .iter()
+        .try_fold(BTreeSet::new(), |ids, burst| admit(ids, burst, tracks))
+        .and(Ok(()))
+}
 
-        let _ = tracks
+fn admit(
+    mut seen: BTreeSet<BurstId>,
+    burst: &Burst,
+    tracks: Option<&EnumMap<BurstGroup, BurstTrack>>,
+) -> Result<BTreeSet<BurstId>, ExplosionRefusal> {
+    if seen.insert(burst.id) {
+        tracks
             .filter(|available| available[burst.id.group].is_cursor_valid(burst.cursor))
-            .ok_or(ExplosionRefusal::InvalidBurstCursor(burst.id))?;
+            .ok_or(ExplosionRefusal::InvalidBurstCursor(burst.id))
+            .and(Ok(seen))
+    } else {
+        Err(ExplosionRefusal::DuplicateBurstId(burst.id))
     }
-    Ok(())
 }
 
 pub(crate) fn shown_drawing(track: &BurstTrack, cursor: program::Cursor) -> Option<&SpriteDrawing> {
