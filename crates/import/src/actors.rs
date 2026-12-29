@@ -168,19 +168,28 @@ fn ceres_tail_worth(rom: Lorom<'_>) -> Result<u16, Refused> {
 
 const MOST_WORTH: u16 = 0x7fff;
 
+fn beacon_set<const SHADE_BYTES: usize>(
+    read: Reader<'_>,
+    row: &[u8],
+) -> Result<[Colour; BeaconColours::SHADES], Refused> {
+    let shades = row
+        .first_chunk::<SHADE_BYTES>()
+        .ok_or_else(|| read.refused(Why::Layout))?;
+    crate::art::colours(shades).ok_or_else(|| read.refused(Why::Range))
+}
+
 fn beacon(rom: Lorom<'_>) -> Result<BeaconColours, Refused> {
     const ROW_BYTES: usize = 16;
     const SHADE_BYTES: usize = 2 * BeaconColours::SHADES;
     let read = Reader::new(rom, "shaft beacon palettes");
     let rows = read.records::<ROW_BYTES>(BEACON, BeaconColours::STEPS)?;
-    let mut sets = std::array::repeat(std::array::repeat(Colour::BLACK));
-    for (set, row) in sets.iter_mut().zip(rows) {
-        let shades = row
-            .first_chunk::<SHADE_BYTES>()
-            .ok_or_else(|| read.refused(Why::Layout))?;
-        *set = crate::art::colours(shades).ok_or_else(|| read.refused(Why::Range))?;
-    }
-    Ok(BeaconColours { sets })
+    let sets = rows
+        .iter()
+        .map(|row| beacon_set::<SHADE_BYTES>(read, row))
+        .collect::<Result<Vec<[Colour; BeaconColours::SHADES]>, Refused>>()?;
+    Ok(BeaconColours {
+        sets: sets.try_into().map_err(|_| read.refused(Why::Layout))?,
+    })
 }
 
 pub fn room_population(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<PopulationEntry>, Refused> {
