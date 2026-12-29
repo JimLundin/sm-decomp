@@ -99,7 +99,7 @@ fn native_packets_remain_attached_to_cases_extracted_from_the_index() {
         operations: sender.operations.clone(),
         ..toml::from_str(&toml::to_string(sender).unwrap()).unwrap()
     };
-    assert!(standalone.native_packet.is_some());
+    assert_eq!(standalone.native_packet.iter().len(), 1);
     assert_eq!(standalone.validate(), Ok(()));
     let constructed = index
         .cases
@@ -107,7 +107,7 @@ fn native_packets_remain_attached_to_cases_extracted_from_the_index() {
         .find(|case| matches!(case.start, super::Start::ConstructedSenderOffer { .. }))
         .unwrap()
         .clone();
-    assert!(constructed.native_packet.is_none());
+    assert_eq!(constructed.native_packet.iter().len(), 0);
     let with_packet = super::Case {
         native_packet: standalone.native_packet,
         ..constructed
@@ -368,7 +368,11 @@ fn a_misspelled_flag_name_fails_the_reader_that_checks_it() {
             .iter()
             .find(|case| case.id.as_str() == id)
             .unwrap();
-        assert!(case.checked_expectations(known).unwrap().has_field(flag));
+        let checked = case.checked_expectations(known).unwrap();
+        assert_eq!(
+            Some(flag).filter(|&name| checked.has_field(name)),
+            Some(flag)
+        );
         let misspelled = with_misspelled(case, flag);
         assert_eq!(
             misspelled.checked_expectations(known).unwrap_err(),
