@@ -152,7 +152,7 @@ fn program_admission_cases_at_construction_and_load() {
         let program = Program(steps);
         let built = ColourEffect::new(first_colour, program.clone());
         assert_eq!(
-            built.as_ref().map(|_| ()).map_err(|error| *error),
+            built.as_ref().map(|_| ()).map_err(|&error| error),
             want,
             "{id}"
         );

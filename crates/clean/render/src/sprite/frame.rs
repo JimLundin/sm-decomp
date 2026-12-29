@@ -58,9 +58,9 @@ impl SpriteFrame {
         let hidden = self.hidden;
         last_ordinary_writes(&self.writes)
             .into_iter()
-            .filter(move |(slot, write)| {
+            .filter(move |&(slot, write)| {
                 matches!(write.decoded, SpriteDecodedPlace::Point(_))
-                    && !matches!(hidden, Some(slots) if slots.has_slot(*slot))
+                    && !matches!(hidden, Some(slots) if slots.has_slot(slot))
             })
             .map(|(_, write)| write)
             .collect()
