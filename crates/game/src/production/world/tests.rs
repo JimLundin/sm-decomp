@@ -37,8 +37,8 @@ fn a_saved_world_loads_only_through_its_stand_in_check() {
     };
     let looped = saved(Vec::from([reaching(across, 1), reaching(across, -1)]));
     assert_eq!(
-        MovementWorld::try_from(looped).ok(),
-        None,
+        MovementWorld::try_from(looped).err(),
+        Some(WorldFault::StandInLoop(Pair { x: 0, y: 0 })),
         "the looped world must be refused"
     );
     let ended = saved(Vec::from([reaching(across, 1), cell(CellKind::Solid)]));

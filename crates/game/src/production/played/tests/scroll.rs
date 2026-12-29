@@ -171,11 +171,28 @@ fn install(snapshot: RoomSnapshot, shape: &ScrollRoom) -> Production {
         progress,
     } = snapshot;
     room.load_seeded(
-        (&mut video, clock, &progress),
         types::DoorwayId(0),
-        (entry.content(), entry.rules()),
+        super::super::passage::Seeded {
+            room_video: &mut video,
+            clock,
+            progress: &progress,
+            content: entry.content(),
+            rules: entry.rules(),
+        },
     )
     .unwrap();
+    entry
+        .admit(RoomSnapshot {
+            room: falling_into(room, shape),
+            video,
+            cartridge,
+            clock,
+            progress,
+        })
+        .unwrap()
+}
+
+fn falling_into(room: State, shape: &ScrollRoom) -> State {
     let her = at(128, shape.her_y);
     let samus = falling_at(&room, her);
     let loaded_station = room.station;
@@ -184,22 +201,13 @@ fn install(snapshot: RoomSnapshot, shape: &ScrollRoom) -> Production {
         ..loaded_station
     };
     let view = ViewPosition(at(0, shape.view_top));
-    let installed = State {
+    State {
         samus,
         station,
         camera: ::camera::Camera::initialise(view, RememberedPosition(her)),
         exposure: ::camera::ExposureState::filled(view),
         ..room
-    };
-    entry
-        .admit(RoomSnapshot {
-            room: installed,
-            video,
-            cartridge,
-            clock,
-            progress,
-        })
-        .unwrap()
+    }
 }
 
 fn room_turn(

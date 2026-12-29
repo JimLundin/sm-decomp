@@ -1703,9 +1703,14 @@ fn load_at_seed(
     content: &Content,
 ) -> Result<(), Fault> {
     room.load_seeded(
-        (video, clock(), progress),
         types::DoorwayId(0),
-        (content, &rules()),
+        super::passage::Seeded {
+            room_video: video,
+            clock: clock(),
+            progress,
+            content,
+            rules: &rules(),
+        },
     )
 }
 

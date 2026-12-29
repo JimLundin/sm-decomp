@@ -97,14 +97,27 @@ impl Vram {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VramFault {
+    WordCount,
+}
+
+impl core::fmt::Display for VramFault {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::WordCount => f.write_str("VRAM has the wrong word count"),
+        }
+    }
+}
+
 impl TryFrom<Vec<u16>> for Vram {
-    type Error = &'static str;
+    type Error = VramFault;
 
     fn try_from(words: Vec<u16>) -> Result<Self, Self::Error> {
         if words.len() == VRAM_WORDS {
             Ok(Self(words))
         } else {
-            Err("VRAM has the wrong word count")
+            Err(VramFault::WordCount)
         }
     }
 }

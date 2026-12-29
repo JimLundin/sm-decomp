@@ -660,9 +660,14 @@ impl SeededRoom {
         if let Some(through) = self.room.seeded_inside_contents {
             self.state
                 .load_seeded(
-                    (&mut self.video, self.clock, &self.progress),
                     through,
-                    (played.content(), played.rules()),
+                    played::passage::Seeded {
+                        room_video: &mut self.video,
+                        clock: self.clock,
+                        progress: &self.progress,
+                        content: played.content(),
+                        rules: played.rules(),
+                    },
                 )
                 .map_err(seed_contents_failure)?;
         }
