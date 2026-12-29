@@ -186,7 +186,6 @@ fn index_with_operations_edited(edit: impl Fn(&str, &str) -> Option<String>) -> 
         .collect()
 }
 
-/// The name of the borrowed operation a section of the index defines, if it defines one.
 fn operation_name(section: &str) -> Option<&str> {
     section
         .split_inclusive('\n')

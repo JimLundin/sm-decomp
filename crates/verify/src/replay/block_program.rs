@@ -41,7 +41,6 @@ fn native_show_looks(rom: Lorom<'_>) -> Vec<NativeShow> {
     shows
 }
 
-/// Reads the show at `at`, which starts at `turn`, and moves `turn` past its hold.
 fn native_show(rom: Lorom<'_>, at: u16, turn: &mut usize) -> NativeShow {
     let hold = source_word(rom, at);
     assert!((1..=32767).contains(&hold));
@@ -56,7 +55,6 @@ fn native_show(rom: Lorom<'_>, at: u16, turn: &mut usize) -> NativeShow {
     }
 }
 
-/// The kind and look the crumbling cell holds after a turn.
 struct HeldCell {
     kind: CellKind,
     look: types::Look,

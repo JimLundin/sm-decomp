@@ -57,12 +57,9 @@ pub(crate) enum Elevator {
     Continuing,
 }
 
-/// Which recorded observations a blackout case checks.
 #[derive(Clone, Copy)]
 enum Checks {
-    /// The standing body's drawing, under the standing rule.
     Standing,
-    /// The whole blackout scene.
     Scene,
 }
 
@@ -207,7 +204,6 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     })
 }
 
-/// The recorded cuts after a blackout seed, read in order into the run's inputs and expectations.
 struct CutReader {
     cache: crate::cache::Cache,
     previous: oracle_record::FrameRecord,
@@ -319,7 +315,6 @@ pub(crate) fn word(r: &[u8], at: usize) -> Result<u16, Outcome> {
     read_le_word(r, at).ok_or_else(|| data_failure(None, "blackout record word"))
 }
 
-/// The value of two binary-coded decimal digits.
 fn packed_decimal(n: u8) -> u32 {
     u32::from(n >> 4)
         .saturating_mul(10)

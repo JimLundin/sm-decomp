@@ -173,7 +173,6 @@ fn show(program: &DoorProgram, variant: DoorVariant, phase: Phase) -> Result<At,
     }
 }
 
-/// The one program step that shows the variant's facing in the phase.
 fn shown_step(program: &DoorProgram, variant: DoorVariant, phase: Phase) -> Result<At, Outcome> {
     let found: Vec<At> = program
         .rows()

@@ -287,7 +287,6 @@ fn running(figure: player::appearance::Figure) -> Result<(), Outcome> {
     }
 }
 
-/// Whether a clip row only shows a picture, breathes or repeats, as a standing clip does.
 const fn is_standing_row(
     row: &types::program::Step<player::appearance::AppearanceProgram>,
 ) -> bool {

@@ -170,7 +170,6 @@ fn field_set(fields: &[String]) -> Option<BTreeSet<String>> {
     }
 }
 
-/// The identities as a set, when every one is known and none repeats.
 fn identity_set(found: Option<Vec<OperationIdentity>>) -> Option<BTreeSet<OperationIdentity>> {
     let identities = found?;
     let count = identities.len();

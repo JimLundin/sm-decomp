@@ -217,7 +217,6 @@ pub(crate) fn prepare_art(
     Ok(())
 }
 
-/// The prepared strip whose source the native strip reads, if the strip is drawn.
 fn strip_id(
     sources: &StandingStripSources,
     source: Option<RomWords>,
@@ -366,7 +365,6 @@ enum Publication {
     Published,
 }
 
-/// The art piece a strip tile shows, counted from the strip's base address.
 const fn piece(tile: &SpriteTile, base: usize) -> usize {
     tile.address.wrapping_sub(base) / TILE_WORDS
 }

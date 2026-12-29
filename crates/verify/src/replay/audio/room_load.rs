@@ -83,7 +83,6 @@ pub(crate) struct Admitted {
     pub(crate) aliases: CueAliases,
 }
 
-/// Whether the ROM-selected audio matches the native graph, music, aliases and routing.
 fn is_native_graph(bank: &data::assets::audio::ResidentAudio, tape: &InputTape) -> bool {
     bank.content.tracks == tape.content.tracks
         && bank.content.effects == tape.content.effects
@@ -100,7 +99,6 @@ fn is_routed(bank: &data::assets::audio::ResidentAudio, alias: &super::Alias) ->
     )
 }
 
-/// Whether the tape's initial reply for a group encodes the seed's reply.
 fn is_initial_reply(tape: &InputTape, line: SoundGroup) -> bool {
     encode(&tape.aliases, line, tape.seed.groups[line].reply)
         == tape.initial_replies.get(super::slot(line)).copied()

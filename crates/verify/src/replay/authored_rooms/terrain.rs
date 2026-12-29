@@ -337,7 +337,6 @@ fn place(
 }
 
 impl Terrain {
-    /// The last shape the case declares for a slot.
     fn shape_at(&self, slot: usize) -> Option<level::slope::Shape> {
         self.shapes
             .iter()
