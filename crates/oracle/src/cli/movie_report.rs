@@ -164,12 +164,12 @@ pub(super) struct SeedComparison {
     pub report: String,
 }
 
-impl SeedRoom {
-    const fn label(self) -> &'static str {
-        match self {
+impl std::fmt::Display for SeedRoom {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(match self {
             Self::Same => "match",
             Self::Different => "DIFFERS",
-        }
+        })
     }
 }
 
@@ -205,9 +205,7 @@ pub(super) fn seed_comparison(
     };
     let report = format!(
         "{ranged}seed {:4} frame {:6}: room {}; WRAM bytes differing {best} at frame offset {at:+}\n",
-        seed.room_index,
-        seed.movie_frame,
-        room.label()
+        seed.room_index, seed.movie_frame, room
     );
     Ok(SeedComparison { room, report })
 }

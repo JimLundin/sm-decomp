@@ -566,7 +566,7 @@ fn native_save_uses_absolute_movie_step_when_resumed() {
     };
     let due: Vec<u64> = [40, 0, 41]
         .into_iter()
-        .filter(|&number| saves.due(hundred_frame_step(number)))
+        .filter(|&number| saves.is_due(hundred_frame_step(number)))
         .collect();
     assert_eq!(due, [40]);
 }
