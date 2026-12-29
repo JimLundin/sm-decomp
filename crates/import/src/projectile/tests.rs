@@ -1,10 +1,12 @@
 use super::{
-    ClipEnding, ClipFrame, ClipId, ClipPlaces, Content, FiringDirection, Frame, Imported, Lorom,
-    Muzzle, MuzzleAim, Offset, POSE_DEFINITIONS, Pair, Place, PowerBeam, Radius, Reader, Refused,
-    TrailAppearance, TrailAppearanceId, TrailOffsets, Why, import, map, muzzle_aim, validate,
+    Clip, ClipEnding, ClipFrame, ClipId, ClipPlaces, Content, FiringDirection, Frame, Imported,
+    Lorom, Muzzle, MuzzleAim, Offset, POSE_DEFINITIONS, Pair, Place, PowerBeam, Radius, Reader,
+    Refused, TrailAppearance, TrailAppearanceId, TrailOffsets, Why, import, map, muzzle_aim,
+    validate,
 };
 use crate::rom::{Rom, blank_image};
 use data::assets::samus::SpriteId;
+use enum_map::EnumMap;
 
 struct WireHeading {
     slot: usize,
@@ -439,47 +441,81 @@ fn every_heading_and_aim_descriptor_is_named() {
     );
 }
 
-fn right_frame(content: &mut Content) -> &mut Frame {
-    let [frame]: &mut [Frame; 1] = content.power.flight[FiringDirection::Right]
+fn right_frame(content: &Content) -> Frame {
+    let [frame]: [Frame; 1] = content.power.flight[FiringDirection::Right]
         .frames
-        .as_mut_slice()
+        .as_slice()
         .try_into()
         .unwrap();
     frame
 }
 
-#[test]
-fn owned_content_validation_checks_references_and_complete_pose_coverage() {
-    let mut content = import(Lorom::new(&fixture())).unwrap().content;
-    check_flight_refusals(&mut content);
-    check_muzzle_refusals(&mut content);
+fn with_right_clip(content: &Content, end: ClipEnding, frame: Frame) -> Content {
+    let flight = EnumMap::from_fn(|direction| {
+        if direction == FiringDirection::Right {
+            Clip {
+                frames: Vec::from([frame]),
+                end,
+            }
+        } else {
+            content.power.flight[direction].clone()
+        }
+    });
+    Content {
+        power: PowerBeam {
+            flight,
+            ..content.power.clone()
+        },
+        ..content.clone()
+    }
 }
 
-fn check_flight_refusals(content: &mut Content) {
-    content.power.flight[FiringDirection::Right].end =
-        ClipEnding::RepeatFrom(ClipFrame::new(1, 1).unwrap());
-    assert_eq!(
-        validate(content),
-        Err(Refused::new("power beam flight Right", Why::Unknown)),
-        "invented field equality"
-    );
-    content.power.flight[FiringDirection::Right].end =
-        ClipEnding::RepeatFrom(ClipFrame::new(0, 1).unwrap());
-    right_frame(content).picture = SpriteId(u16::MAX);
-    assert_eq!(
-        validate(content),
-        Err(Refused::new("power beam flight Right", Why::Unknown)),
-        "invented field equality"
-    );
+#[test]
+fn owned_content_validation_checks_references_and_complete_pose_coverage() {
+    let content = import(Lorom::new(&fixture())).unwrap().content;
+    let mut checked = check_flight_refusals(&content);
+    check_muzzle_refusals(&mut checked);
+}
+
+fn check_flight_refusals(content: &Content) -> Content {
     let frame = right_frame(content);
-    frame.picture = SpriteId(0);
-    frame.trail_appearance = TrailAppearanceId(u16::MAX);
+    let first_end = ClipEnding::RepeatFrom(ClipFrame::new(0, 1).unwrap());
     assert_eq!(
-        validate(content),
+        validate(&with_right_clip(
+            content,
+            ClipEnding::RepeatFrom(ClipFrame::new(1, 1).unwrap()),
+            frame
+        )),
         Err(Refused::new("power beam flight Right", Why::Unknown)),
         "invented field equality"
     );
-    right_frame(content).trail_appearance = TrailAppearanceId(0);
+    let unknown_picture = Frame {
+        picture: SpriteId(u16::MAX),
+        ..frame
+    };
+    assert_eq!(
+        validate(&with_right_clip(content, first_end, unknown_picture)),
+        Err(Refused::new("power beam flight Right", Why::Unknown)),
+        "invented field equality"
+    );
+    let unknown_trail = Frame {
+        picture: SpriteId(0),
+        trail_appearance: TrailAppearanceId(u16::MAX),
+        ..frame
+    };
+    assert_eq!(
+        validate(&with_right_clip(content, first_end, unknown_trail)),
+        Err(Refused::new("power beam flight Right", Why::Unknown)),
+        "invented field equality"
+    );
+    with_right_clip(
+        content,
+        first_end,
+        Frame {
+            trail_appearance: TrailAppearanceId(0),
+            ..unknown_trail
+        },
+    )
 }
 
 fn check_muzzle_refusals(content: &mut Content) {

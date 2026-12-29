@@ -2,7 +2,7 @@ use super::{
     CERES_ELEVATOR_ROOM, DEAD_SCIENTIST_ROOM, MAGNET_STAIRS_ROOM, Refused, ResidentAudio, Upload,
     Why, effect_bank, resident_ceres, selection_fault,
 };
-use data::assets::audio::{CueId, SoundGroup, Unfit, cue_name};
+use data::assets::audio::{CueAlias, CueId, SoundGroup, Unfit, cue_name};
 
 #[test]
 #[ignore = "requires the player's ROM"]
@@ -31,9 +31,7 @@ fn corridor_carries_the_arrangement_selected_at_its_entrance() {
     );
     check_shaft_explosion(&opening);
     assert_eq!(opening.fits(), Ok(()));
-    let mut mismatched = opening.clone();
-    mismatched.aliases.get_mut("Spin").unwrap().group = SoundGroup::Contact;
-    assert_eq!(mismatched.fits(), Err(Unfit::CueAliases));
+    check_mismatched_spin(&opening);
     assert_eq!(opening.instruments.len(), 8);
     assert_eq!(opening.samples.len(), 8);
     let outside = data::assets::world::rooms::MORPH_BALL_ROOM;
@@ -41,6 +39,19 @@ fn corridor_carries_the_arrangement_selected_at_its_entrance() {
         resident_ceres(&rom, outside).err(),
         Some(selection_fault(outside))
     );
+}
+
+fn check_mismatched_spin(opening: &ResidentAudio) {
+    let spin = opening.aliases.get("Spin").copied().unwrap();
+    let mut mismatched = opening.clone();
+    let _ = mismatched.aliases.insert(
+        "Spin".to_owned(),
+        CueAlias {
+            group: SoundGroup::Contact,
+            ..spin
+        },
+    );
+    assert_eq!(mismatched.fits(), Err(Unfit::CueAliases));
 }
 
 fn check_shaft_explosion(opening: &ResidentAudio) {
