@@ -76,7 +76,7 @@ pub(crate) enum Join {
 
 fn room_provider(records: &Segment) -> Option<InputProvider> {
     if records.len() == Some(2) {
-        Some(InputProvider::IntroRoomJoinInputs)
+        Some(InputProvider::IntroRoomJoin)
     } else {
         None
     }
@@ -84,7 +84,7 @@ fn room_provider(records: &Segment) -> Option<InputProvider> {
 
 const fn flashback_provider(handoff: &RecordCut) -> Option<InputProvider> {
     if !handoff.row.is_empty() && handoff.cut != u64::MAX {
-        Some(InputProvider::FlashbackInputs)
+        Some(InputProvider::FlashbackSegments)
     } else {
         None
     }
@@ -94,8 +94,8 @@ impl Join {
     fn provider(&self) -> Option<InputProvider> {
         match self {
             Self::Room { records, .. } => room_provider(records),
-            Self::Playback { .. } => Some(InputProvider::CinematicActorOpportunities),
-            Self::Discovery { .. } => Some(InputProvider::DiscoveryInputs),
+            Self::Playback { .. } => Some(InputProvider::CinematicActorSegments),
+            Self::Discovery { .. } => Some(InputProvider::DiscoverySegments),
             Self::Flashback { handoff, .. } => flashback_provider(handoff),
         }
     }

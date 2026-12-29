@@ -8,10 +8,10 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     match case.inputs {
         InputProvider::Blackout => super::blackout::admit(case, sources),
         InputProvider::ScopedIntroInputs => super::played::intro::indexed::admit(case, sources),
-        InputProvider::IntroRoomJoinInputs => super::intro_rooms::admit(case, sources),
-        InputProvider::FlashbackInputs => super::flashback::admit(case, sources),
+        InputProvider::IntroRoomJoin => super::intro_rooms::admit(case, sources),
+        InputProvider::FlashbackSegments => super::flashback::admit(case, sources),
         InputProvider::IntroMissileInputs => super::intro_missiles::admit(case, sources),
-        InputProvider::DiscoveryInputs => super::discovery::admit(case, sources),
+        InputProvider::DiscoverySegments => super::discovery::admit(case, sources),
         InputProvider::LandingSiteTiming => super::landing_site::admit(case, sources),
         InputProvider::NativeTouchdownInputs => super::movement_touchdown::admit(case, sources),
         InputProvider::Unavailable => unavailable(case),
@@ -21,21 +21,21 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         | InputProvider::PlayedShaftSound
         | InputProvider::PlayedRoomOutputs
         | InputProvider::PlayedShaftScroll
-        | InputProvider::ScopedCeresFightPicture
+        | InputProvider::ScopedFightPicture
         | InputProvider::ShaftPictures
         | InputProvider::ScopedGetawayInputs
-        | InputProvider::CinematicActorOpportunities
-        | InputProvider::ScopedIntroDeliveryInputs
+        | InputProvider::CinematicActorSegments
+        | InputProvider::ScopedIntroDelivery
         | InputProvider::FlightFinishedFrames
         | InputProvider::StationFinishedFrames
         | InputProvider::DepartureCuts
         | InputProvider::NativeSearchInputs
-        | InputProvider::PrecedingCutMovementInputs
-        | InputProvider::PrecedingCutCameraInputs
-        | InputProvider::PrecedingCutWeaponsContactInputs
-        | InputProvider::ScopedShotDrawingInputs
-        | InputProvider::PrecedingCutAppearanceInputs
-        | InputProvider::ObservedFixedProgressEvents
+        | InputProvider::PrecedingCutMovement
+        | InputProvider::PrecedingCutCamera
+        | InputProvider::PrecedingWeaponsContact
+        | InputProvider::ScopedShotDrawing
+        | InputProvider::PrecedingCutAppearance
+        | InputProvider::ObservedProgressEvents
         | InputProvider::SenderOffers
         | InputProvider::NativeFrameInputs => by_responsibility(case, sources),
     }
@@ -205,7 +205,7 @@ fn native_search_movement(case: &Case, sources: &Sources) -> Result<AdmittedCase
 
 fn movement_contract(case: &Case) -> Result<(), Outcome> {
     if case.content != ContentProvider::PlayerRomImport
-        || case.inputs != InputProvider::PrecedingCutMovementInputs
+        || case.inputs != InputProvider::PrecedingCutMovement
         || !matches!(
             case.expectations.provider,
             ExpectedProvider::PinnedRecordCache | ExpectedProvider::WitnessedRecordCache

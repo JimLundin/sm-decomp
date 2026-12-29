@@ -11,7 +11,7 @@ pub(crate) const CURRENT_FORMAT: u16 = 2;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
 #[serde(transparent)]
-pub struct CaseId(#[doc = "Committed witness identity."] pub String);
+pub struct CaseId(pub String);
 
 impl CaseId {
     #[must_use]
@@ -133,32 +133,28 @@ pub enum InputProvider {
     PlayedShaftSound,
     PlayedRoomOutputs,
     PlayedShaftScroll,
-    ScopedCeresFightPicture,
+    ScopedFightPicture,
     ShaftPictures,
     ScopedGetawayInputs,
     ScopedIntroInputs,
-    #[serde(rename = "intro-room-join")]
-    IntroRoomJoinInputs,
-    #[serde(rename = "flashback-segments")]
-    FlashbackInputs,
-    #[serde(rename = "cinematic-actor-segments")]
-    CinematicActorOpportunities,
+    IntroRoomJoin,
+    FlashbackSegments,
+    CinematicActorSegments,
     IntroMissileInputs,
-    ScopedIntroDeliveryInputs,
-    #[serde(rename = "discovery-segments")]
-    DiscoveryInputs,
+    ScopedIntroDelivery,
+    DiscoverySegments,
     LandingSiteTiming,
     FlightFinishedFrames,
     StationFinishedFrames,
     DepartureCuts,
     NativeSearchInputs,
     NativeTouchdownInputs,
-    PrecedingCutMovementInputs,
-    PrecedingCutCameraInputs,
-    PrecedingCutWeaponsContactInputs,
-    ScopedShotDrawingInputs,
-    PrecedingCutAppearanceInputs,
-    ObservedFixedProgressEvents,
+    PrecedingCutMovement,
+    PrecedingCutCamera,
+    PrecedingWeaponsContact,
+    ScopedShotDrawing,
+    PrecedingCutAppearance,
+    ObservedProgressEvents,
     Unavailable,
     SenderOffers,
     NativeFrameInputs,
@@ -177,12 +173,12 @@ pub enum ContentProvider {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ExpectedProvider {
-    NativeCompleteMovementWork,
+    NativeMovementWork,
     NativeTouchdownObservations,
     WitnessedRecordCache,
     PinnedRecordCache,
     SenderOfferQueue,
-    PinnedShotDrawingObservations,
+    PinnedShotDrawing,
     NativeDecodedCuts,
 }
 
@@ -235,7 +231,7 @@ pub(crate) enum PlayedWindow {
 impl PlayedWindow {
     fn is_for(&self, provider: InputProvider) -> bool {
         match self {
-            Self::FightPicture { .. } => provider == InputProvider::ScopedCeresFightPicture,
+            Self::FightPicture { .. } => provider == InputProvider::ScopedFightPicture,
             Self::Flyby { .. } => provider == InputProvider::ScopedCeresFlyby,
         }
     }
@@ -329,7 +325,7 @@ impl FixturePair {
     }
 
     fn is_valid(&self) -> bool {
-        let slots_valid = if self.provider == InputProvider::ScopedShotDrawingInputs {
+        let slots_valid = if self.provider == InputProvider::ScopedShotDrawing {
             matches!(self.door_slots(), Some(slots) if super::shot_drawing::has_valid_slots(slots))
         } else {
             self.door_slots.is_none()
@@ -349,7 +345,7 @@ impl InputProvider {
             self,
             Self::PlayedCeresInputs
                 | Self::ScopedCeresFlyby
-                | Self::ScopedCeresFightPicture
+                | Self::ScopedFightPicture
                 | Self::ScopedCeresWarning
                 | Self::PlayedShaftSound
                 | Self::PlayedRoomOutputs
@@ -359,10 +355,7 @@ impl InputProvider {
     }
 
     const fn is_paired_fixture(self) -> bool {
-        matches!(
-            self,
-            Self::NativeTouchdownInputs | Self::ScopedShotDrawingInputs
-        )
+        matches!(self, Self::NativeTouchdownInputs | Self::ScopedShotDrawing)
     }
 }
 
@@ -489,8 +482,29 @@ fn case(declared: Case<Declaration>, operations: &Operations) -> Option<Case> {
     })
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DocumentFault {
+    ProviderFixture,
+    NativePacket,
+    CaseOperation,
+    PlayedWitnesses,
+}
+
+const PLAYED_WITNESSES: DocumentFault = DocumentFault::PlayedWitnesses;
+
+impl std::fmt::Display for DocumentFault {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(match self {
+            Self::ProviderFixture => "invalid or duplicate provider fixture",
+            Self::NativePacket => "invalid or duplicate native packet",
+            Self::CaseOperation => "invalid case or borrowed input operation",
+            Self::PlayedWitnesses => "missing or invalid played witnesses",
+        })
+    }
+}
+
 impl TryFrom<IndexDocument> for Index {
-    type Error = &'static str;
+    type Error = DocumentFault;
 
     fn try_from(doc: IndexDocument) -> Result<Self, Self::Error> {
         let by_provider = fixture_pairs(doc.fixture)?;
@@ -499,13 +513,14 @@ impl TryFrom<IndexDocument> for Index {
         let shared_witnesses = doc
             .played_witnesses
             .map(|data| Witnesses::resolve(Some(data)))
-            .transpose()?;
+            .transpose()
+            .or(Err(PLAYED_WITNESSES))?;
         let mut cases = doc
             .cases
             .into_iter()
             .map(|declared| case(declared, &doc.operations))
             .collect::<Option<Vec<Case>>>()
-            .ok_or("invalid case or borrowed input operation")?;
+            .ok_or(DocumentFault::CaseOperation)?;
         for case in &mut cases {
             case.inherit_requirements(shared_witnesses.as_ref(), &declarations, &by_provider)?;
         }
@@ -521,11 +536,11 @@ impl TryFrom<IndexDocument> for Index {
 
 fn fixture_pairs(
     pairs: Vec<FixturePair>,
-) -> Result<BTreeMap<InputProvider, FixturePair>, &'static str> {
+) -> Result<BTreeMap<InputProvider, FixturePair>, DocumentFault> {
     pairs
         .into_iter()
         .try_fold(BTreeMap::new(), admit_pair)
-        .ok_or("invalid or duplicate provider fixture")
+        .ok_or(DocumentFault::ProviderFixture)
 }
 
 fn admit_pair(
@@ -545,8 +560,6 @@ enum PacketRoles {
     Audio,
     Both,
 }
-
-const INVALID_NATIVE_PACKET: &str = "invalid or duplicate native packet";
 
 impl PacketRoles {
     fn admitting(self, packet: &NativePacket) -> Option<Self> {
@@ -570,13 +583,13 @@ impl PacketRoles {
     }
 }
 
-fn validate_native_packets(packets: &[NativePacket]) -> Result<(), &'static str> {
+fn validate_native_packets(packets: &[NativePacket]) -> Result<(), DocumentFault> {
     match packets
         .iter()
         .try_fold(PacketRoles::Empty, PacketRoles::admitting)
     {
         Some(_) => Ok(()),
-        None => Err(INVALID_NATIVE_PACKET),
+        None => Err(DocumentFault::NativePacket),
     }
 }
 
@@ -586,12 +599,12 @@ impl Case {
         shared_witnesses: Option<&Witnesses>,
         declarations: &[NativePacket],
         by_provider: &BTreeMap<InputProvider, FixturePair>,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), DocumentFault> {
         if self.inputs.is_witness_backed() {
             let declared = self.played_witnesses.take();
             self.played_witnesses = Some(match (declared, shared_witnesses) {
                 (None, Some(shared)) => shared.clone(),
-                (witnesses, _) => Witnesses::resolve(witnesses)?,
+                (witnesses, _) => Witnesses::resolve(witnesses).or(Err(PLAYED_WITNESSES))?,
             });
         }
         let declared_packet = self.native_packet.take();
@@ -864,7 +877,7 @@ impl Case {
     const fn cache_first_cut(&self, frame: u64) -> Option<u64> {
         if matches!(
             self.inputs,
-            InputProvider::FlashbackInputs | InputProvider::IntroMissileInputs
+            InputProvider::FlashbackSegments | InputProvider::IntroMissileInputs
         ) {
             Some(frame)
         } else {

@@ -106,7 +106,7 @@ struct AdapterRow {
 
 const ADAPTERS: &[AdapterRow] = &[
     AdapterRow {
-        inputs: InputProvider::ScopedCeresFightPicture,
+        inputs: InputProvider::ScopedFightPicture,
         adapter: fight_picture::run,
     },
     AdapterRow {

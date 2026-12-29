@@ -161,7 +161,7 @@ inputs = { path = "movement-touchdown-v1/borrowed.toml", sha256 = "f390f35b9690e
 expected = { path = "movement-touchdown-v1/expected.toml", sha256 = "e9df747c3d586c589614b27f751909c8516a2ffe076bcf1f72a22c3a165efe46" }
 
 [[fixture]]
-provider = "scoped-shot-drawing-inputs"
+provider = "scoped-shot-drawing"
 door_slots = [0, 1]
 inputs = { path = "shot-contact-v1/inputs.toml", sha256 = "7c413bafddac45445dc89bf8fa557e50e2eb81e9bc10ef7272191b7abc94ad5a" }
 expected = { path = "shot-contact-v1/expected.toml", sha256 = "9f8ec0fedf7c40388d44436a5b2dc71babb6f939d9921ff268adddd60e6f9856" }
@@ -206,14 +206,14 @@ fields = ["frame.offers", "frame.cadence"]
 phase = "per frame"
 
 [borrowed.unchanged-camera-neighbours]
-readers = ["preceding-cut-camera-inputs"]
+readers = ["preceding-cut-camera"]
 dependency = "camera.movement-and-room"
 provider = "preceding-cut-unchanged-producer-facts"
 fields = ["movement.physical-centre", "movement.facing", "movement.skid", "movement.moonwalk", "movement.push", "movement.rising", "movement.no-placement", "room.screens", "room.heights", "camera.lead-setting", "clock.time-stopped"]
 phase = "preceding-record-cut"
 
 [borrowed.watched-progress-reports]
-readers = ["observed-fixed-progress-events"]
+readers = ["observed-progress-events"]
 dependency = "progress.event-reports"
 provider = "pinned-record-executed-fixed-event-setter-visits"
 fields = ["progress.reports.identity", "progress.reports.order", "progress.reports.count"]
@@ -257,7 +257,7 @@ fields = ["frame of work finished", "audio readiness"]
 phase = "frame boundary"
 
 [borrowed.fight-picture-boundaries]
-readers = ["scoped-ceres-fight-picture"]
+readers = ["scoped-fight-picture"]
 dependency = "played.platform"
 provider = "preceding pinned record and locked NMI boundaries"
 fields = ["frame of work finished", "requested publication", "audio readiness"]
@@ -280,7 +280,7 @@ phase = "frame boundary"
 # Recorded ordinary inputs and scoped native opportunities.
 
 [borrowed.recorded-movement-animation]
-readers = ["preceding-cut-movement-inputs"]
+readers = ["preceding-cut-movement"]
 selection = "movement"
 dependency = "movement.animation"
 provider = "preceding-cut-appearance-state-and-production-ahead"
@@ -288,7 +288,7 @@ fields = ["appearance.playhead", "appearance.figure", "appearance.boost"]
 phase = "before-movement"
 
 [borrowed.recorded-movement-frame]
-readers = ["preceding-cut-movement-inputs"]
+readers = ["preceding-cut-movement"]
 selection = "movement"
 dependency = "movement.world-and-controller"
 provider = "preceding-cut-independent-observations"
@@ -296,42 +296,42 @@ fields = ["world.blocks", "world.interactive_roster", "world.observed_solid_geom
 phase = "preceding-record-cut"
 
 [borrowed.preceding-cannon-and-world]
-readers = ["preceding-cut-weapons-contact-inputs"]
+readers = ["preceding-weapons-contact"]
 dependency = "weapons.cannon-and-world"
 provider = "preceding-cut-recorded-ordinary-weapons-inputs"
 fields = ["controller.held", "controller.pressed", "controller.previous_pressed", "pose.current", "pose.previous", "pose.pending_aim", "muzzle.centre", "movement.directional_travel", "camera.origin", "camera.vertical_fraction", "world.blocks", "world.bts", "world.dimensions", "mode.time_stopped"]
 phase = "preceding-record-cut"
 
 [borrowed.watched-door-opportunities]
-readers = ["preceding-cut-weapons-contact-inputs"]
+readers = ["preceding-weapons-contact"]
 dependency = "contact.actor-opportunities"
 provider = "independent-watched-m0-door-membership"
 fields = ["actor.processing_order", "actor.permissions", "actor.geometry", "actor.protection", "actor.figure", "actor.tangibility"]
 phase = "before-each-door-contact"
 
 [borrowed.watched-cannon-and-world]
-readers = ["scoped-shot-drawing-inputs"]
+readers = ["scoped-shot-drawing"]
 dependency = "weapons.cannon-and-world"
 provider = "preceding-cut-records-and-independent-shot-contact-watch"
 fields = ["mapped.controller", "pose.current", "pose.previous", "pose.pending-aim", "muzzle.centre", "movement.directional-travel", "camera.update-origin", "camera.vertical-fraction", "world.terrain", "mode.time-stopped"]
 phase = "before-ordinary-power-update"
 
 [borrowed.watched-shot-contacts]
-readers = ["scoped-shot-drawing-inputs"]
+readers = ["scoped-shot-drawing"]
 dependency = "contact.actor-opportunities"
 provider = "independent-shot-contact-watch"
 fields = ["actor.identity", "actor.processing-order", "actor.geometry", "actor.permissions"]
 phase = "before-each-door-contact"
 
 [borrowed.watched-drawing-insertion]
-readers = ["scoped-shot-drawing-inputs"]
+readers = ["scoped-shot-drawing"]
 dependency = "weapons.drawing-insertion"
 provider = "independent-shot-contact-watch"
 fields = ["camera.drawing-origin", "drawing.counter-parity", "drawing.incoming-cursor"]
 phase = "before-flying-picture-insertion"
 
 [borrowed.standing-appearance-neighbours]
-readers = ["preceding-cut-appearance-inputs"]
+readers = ["preceding-cut-appearance"]
 dependency = "appearance.movement-equipment-liquid-and-controller"
 provider = "preceding-cut-standing-interval"
 fields = ["appearance.figure", "movement.standing_restart", "controller.held", "controller.bindings", "progress.equipment", "progress.energy", "liquid.slowdown", "sound.queue_count", "appearance.activities (cinematic, boss, special colour time)", "appearance.charge", "controller.shoot_held"]
@@ -493,7 +493,7 @@ fields = ["work finished"]
 phase = "at the frame cut"
 
 [borrowed.intro-polled-buttons]
-readers = ["scoped-intro-inputs", "scoped-intro-delivery-inputs"]
+readers = ["scoped-intro-inputs", "scoped-intro-delivery"]
 dependency = "controller.buttons"
 provider = "movie pad and polling NMI"
 fields = ["origin held and fresh latch", "movie buttons", "controller polled"]
@@ -635,14 +635,14 @@ fields = ["work opportunity", "NMI completion", "actors visible", "current view 
 phase = "after the weapon update and at publication"
 
 [borrowed.intro-delivery-work]
-readers = ["scoped-intro-delivery-inputs"]
+readers = ["scoped-intro-delivery"]
 dependency = "platform.work"
 provider = "current NMI return"
 fields = ["interrupted start", "resumed room turn", "work finished"]
 phase = "at the setup cut, its successor and each later frame cut"
 
 [borrowed.intro-egg-reply]
-readers = ["scoped-intro-delivery-inputs"]
+readers = ["scoped-intro-delivery"]
 dependency = "discovery encounter"
 provider = "pinned egg instruction and hold"
 fields = ["ready for page 3"]
@@ -687,7 +687,7 @@ rules = ["samus-movement/TravelledDistances"]
 profile = "reference"
 responsibilities = ["movement"]
 content = "player-rom-import"
-inputs = "preceding-cut-movement-inputs"
+inputs = "preceding-cut-movement"
 expectations = { provider = "pinned-record-cache", fields = [], outputs = ["movement.travel.Left", "movement.travel.Right", "movement.travel.Up", "movement.travel.Down"] }
 checkpoints = "required"
 limits = ["one-step travel witness", "upstream producers externally admitted", "prior-cut observed actor roster; current actor-selection update and request timing unproved", "movement receipts and downstream consumers outside declared comparisons", "pixel composition omitted"]
@@ -711,7 +711,7 @@ rules = ["samus-movement/WallJump", "samus-movement/TouchedCells"]
 profile = "reference"
 responsibilities = ["movement"]
 content = "player-rom-import"
-inputs = "preceding-cut-movement-inputs"
+inputs = "preceding-cut-movement"
 expectations = { provider = "witnessed-record-cache", fields = ["movement.position.x", "movement.position.y", "movement.vertical_speed"], outputs = ["movement.wall_test", "movement.reached"], output_cut = 817 }
 checkpoints = "required"
 limits = ["appearance feedback externally admitted", "upstream producers externally admitted", "prior-cut observed actor roster; current actor-selection update and request timing unproved", "camera and pixel composition omitted"]
@@ -790,7 +790,7 @@ rules = ["weapons-projectiles/ShotSpacing", "weapons-projectiles/HoldingShoot", 
 profile = "reference"
 responsibilities = ["weapons", "contact"]
 content = "player-rom-import"
-inputs = "preceding-cut-weapons-contact-inputs"
+inputs = "preceding-weapons-contact"
 expectations = { provider = "witnessed-record-cache", fields = ["weapons.state"], outputs = ["contact.consumed-markers"] }
 checkpoints = "required"
 limits = ["four-step scoped weapons/contact witness", "controller, movement inheritance, muzzle context, room geometry and actor opportunities externally admitted", "actor selection and AI not executed; watch validates preceding contact fields", "retained trail appearance, event consumers, OAM, pixels, door response and sound/shake effects uncompared", "occupied starts require independent retained appearance and are unsupported"]
@@ -819,8 +819,8 @@ rules = ["weapons-projectiles/ShotSpacing", "weapons-projectiles/HoldingShoot", 
 profile = "reference"
 responsibilities = ["weapons", "contact"]
 content = "player-rom-import"
-inputs = "scoped-shot-drawing-inputs"
-expectations = { provider = "pinned-shot-drawing-observations", fields = ["weapons.state"], outputs = ["contact.consumed-markers", "weapons.update-events", "contact.receivers", "weapons.flying-pictures", "weapons.oam-insertion"] }
+inputs = "scoped-shot-drawing"
+expectations = { provider = "pinned-shot-drawing", fields = ["weapons.state"], outputs = ["contact.consumed-markers", "weapons.update-events", "contact.receivers", "weapons.flying-pictures", "weapons.oam-insertion"] }
 checkpoints = "required"
 limits = ["actual ordinary shot owner advances once from the vacant pool through removal", "Frame lacks live fire PRE, complete controller and cannon handoff, active actor progression and surrounding drawing production", "trail request and contact marker covered; trail allocation, door opening and receiver execution are excluded", "flying picture inserts through the exact sprite encoder at an observed incoming cursor; full OAM image, hardware transfer and pixels are excluded"]
 
@@ -847,7 +847,7 @@ rules = ["world-camera/FollowingHer", "world-camera/Remembering", "world-camera/
 profile = "reference"
 responsibilities = ["camera"]
 content = "recorded-scroll-run"
-inputs = "preceding-cut-camera-inputs"
+inputs = "preceding-cut-camera"
 expectations = { provider = "witnessed-record-cache", fields = ["camera.view.x.pixel", "camera.view.x.fraction", "camera.view.y.pixel", "camera.view.y.fraction", "camera.remembered.x.pixel", "camera.remembered.x.fraction", "camera.remembered.y.pixel", "camera.remembered.y.fraction", "camera.vertical-fraction"], outputs = [] }
 checkpoints = "required"
 limits = ["one ordinary follow externally scheduled", "movement centre and unchanged pose externally observed; no placement supplied", "scroll producer externally observed", "gameplay update scheduling and other room writers unproved", "screen reads past the captured 50-byte run unsupported", "downstream weapons receipt consumption and pixels omitted"]
@@ -871,7 +871,7 @@ rules = ["samus-appearance/ClipPlays"]
 profile = "reference"
 responsibilities = ["appearance"]
 content = "player-rom-import"
-inputs = "preceding-cut-appearance-inputs"
+inputs = "preceding-cut-appearance"
 expectations = { provider = "pinned-record-cache", fields = ["appearance.step", "appearance.time-left", "appearance.boost-stage", "appearance.laps-left"], outputs = [] }
 checkpoints = "required"
 limits = ["unchanged dry standing figure", "one ordinary animation update per advancing gameplay tick", "movement, equipment and liquid producers externally admitted", "appearance sound and drawing opportunities outside comparison", "her kept action, cannon delay and colour sequences decoded once from the start record, carried and not compared", "upstream timing and downstream pixels unproved"]
@@ -891,7 +891,7 @@ rules = ["run-progress/EventsHappen"]
 profile = "reference"
 responsibilities = ["progress"]
 content = "player-rom-import"
-inputs = "observed-fixed-progress-events"
+inputs = "observed-progress-events"
 expectations = { provider = "pinned-record-cache", fields = ["progress.events.PlanetAwake", "progress.events.MotherBrainTankBroken", "progress.events.PhantoonStatueGrey", "progress.events.RidleyStatueGrey", "progress.events.DraygonStatueGrey", "progress.events.KraidStatueGrey", "progress.events.TourianOpen", "progress.events.GlassTunnelBroken", "progress.events.AcidReceded", "progress.events.ShaktoolPath", "progress.events.TimeBombSet", "progress.events.AnimalsFreed", "progress.events.MetroidRoom1Empty", "progress.events.MetroidRoom2Empty", "progress.events.MetroidRoom3Empty", "progress.events.MetroidRoom4Empty", "progress.events.TourianRoomsUnset", "progress.events.LavaQuakeOutrun", "progress.zebetites"], outputs = [] }
 checkpoints = "required"
 limits = ["event-store comparison only; inventory, places and other Progress fields retained but unselected", "other report producers are outside this witness", "two observed fixed PlanetAwake setter visits; generic event arguments unavailable", "upstream trigger timing is externally observed"]
@@ -959,7 +959,7 @@ rules = ["samus-movement/TravelledDistances"]
 profile = "reference"
 responsibilities = ["movement", "audio"]
 content = "player-rom-import"
-inputs = "preceding-cut-movement-inputs"
+inputs = "preceding-cut-movement"
 expectations = { provider = "pinned-record-cache", fields = ["movement.travel.Left", "movement.travel.Right", "movement.travel.Up", "movement.travel.Down"], outputs = [] }
 checkpoints = "omitted"
 limits = ["complete production dependency closure unavailable", "boundary holds unsupported; no behaviour Pass"]
@@ -982,7 +982,7 @@ limits = [
   "The complete ordered reached cells and the inside cells are compared. The original's work inside the step (motion, support and fit work, collision tests, the first request's enemy candidates, skip status) has no whole-frame counterpart and is not compared. Elapsed CPU timing remains unproved.",
   "Actor selection, Frame production, full dispatcher and played-alone production remain external; actual outside-grid queries reject before retained state or outputs change."
 ]
-expectations = { provider = "native-complete-movement-work", projection = { directory = "native-search-work-v2", sha256 = "d93aa7b2ca61528f0d76b837ae41df7f9a9db05cd63addcb6ea9727d53962a80", member = "baseline-expected.toml" }, fields = ["movement.reached.complete", "movement.inside"], outputs = [] }
+expectations = { provider = "native-movement-work", projection = { directory = "native-search-work-v2", sha256 = "d93aa7b2ca61528f0d76b837ae41df7f9a9db05cd63addcb6ea9727d53962a80", member = "baseline-expected.toml" }, fields = ["movement.reached.complete", "movement.inside"], outputs = [] }
 qualifications = [
   "The seed and Frame snapshots come from selector 424. The World snapshot follows actor selection at 2189.",
   "The independent projection supplies the complete reached and inside cells after Movement advances.",
@@ -1014,7 +1014,7 @@ limits = [
   "The complete ordered reached cells and the inside cells are compared, as the enemy stop leaves them. The original's work inside the step (the ordinary-right terrain tests the stop skips, motion, support and fit work, the first request's enemy candidates, skip status) has no whole-frame counterpart and is not compared.",
   "Actor selection, Frame producers, full dispatcher, elapsed CPU timing and played-alone production remain external. Actual unadmitted grid queries reject atomically."
 ]
-expectations = { provider = "native-complete-movement-work", projection = { directory = "native-search-work-v2", sha256 = "d93aa7b2ca61528f0d76b837ae41df7f9a9db05cd63addcb6ea9727d53962a80", member = "intervention-expected.toml" }, fields = ["movement.reached.complete", "movement.inside"], outputs = [] }
+expectations = { provider = "native-movement-work", projection = { directory = "native-search-work-v2", sha256 = "d93aa7b2ca61528f0d76b837ae41df7f9a9db05cd63addcb6ea9727d53962a80", member = "intervention-expected.toml" }, fields = ["movement.reached.complete", "movement.inside"], outputs = [] }
 qualifications = [
   "The seed and Frame snapshots come from selector 424. The World snapshot follows actor selection at 2215.",
   "The independent projection supplies the complete reached and inside cells after Movement advances.",
@@ -1911,7 +1911,7 @@ rules = ["samus-movement/PadChart"]
 profile = "reference"
 responsibilities = ["movement"]
 content = "player-rom-import"
-inputs = "preceding-cut-movement-inputs"
+inputs = "preceding-cut-movement"
 expectations = { provider = "pinned-record-cache", fields = ["movement.pose"], outputs = [] }
 checkpoints = "required"
 limits = ["The fresh Down press and subsequent empty pad select and retain downward aim. A fresh Up press takes precedence, then releasing it returns the pose to forward.", "Only ordinary movement runs during the selected cuts."]
@@ -1934,7 +1934,7 @@ rules = ["samus-movement/PadChart"]
 profile = "reference"
 responsibilities = ["movement"]
 content = "player-rom-import"
-inputs = "preceding-cut-movement-inputs"
+inputs = "preceding-cut-movement"
 expectations = { provider = "pinned-record-cache", fields = ["movement.pose"], outputs = [] }
 checkpoints = "required"
 limits = ["Releasing shoot retains the forward falling pose with the cannon drawn.", "Only ordinary movement runs during the selected cuts."]
@@ -1957,7 +1957,7 @@ rules = ["samus-movement/PadChart"]
 profile = "reference"
 responsibilities = ["movement"]
 content = "player-rom-import"
-inputs = "preceding-cut-movement-inputs"
+inputs = "preceding-cut-movement"
 expectations = { provider = "pinned-record-cache", fields = ["movement.pose"], outputs = [] }
 checkpoints = "required"
 limits = ["Releasing Down retains the downward falling pose.", "Only ordinary movement runs during the selected cuts."]
@@ -1980,7 +1980,7 @@ rules = ["samus-movement/BackwardLeap", "samus-movement/WhatHerMovesMet"]
 profile = "reference"
 responsibilities = ["movement"]
 content = "player-rom-import"
-inputs = "preceding-cut-movement-inputs"
+inputs = "preceding-cut-movement"
 expectations = { provider = "pinned-record-cache", fields = ["movement.landing.pose", "movement.position.x", "movement.position.y", "movement.base-speed", "movement.vertical_speed", "movement.drawn-jump-held"], outputs = ["movement.landing.floor"] }
 checkpoints = "required"
 limits = ["One grounded leap opportunity through the production floor and pose-fit path.", "The compared state covers the chosen pose, centre, base speeds and next active jump check."]
@@ -2003,7 +2003,7 @@ rules = ["boss-ceres-ridley/FightParts", "boss-ceres-ridley/FightPictureOrder", 
 profile = "reference"
 responsibilities = ["ceres"]
 content = "player-rom-import"
-inputs = "scoped-ceres-fight-picture"
+inputs = "scoped-fight-picture"
 expectations = { played = { kind = "fight-picture", appends = [{ cut = 682, cursor = 59 }, { cut = 702, cursor = 58 }] }, provider = "pinned-record-cache", fields = ["ridley.ordinary.door-cursor"], outputs = ["ridley.ordinary.prepared-draws", "ridley.ordinary.published-draws"] }
 checkpoints = "required"
 limits = ["One admitted ordinary fight with carried gameplay and OAM. Door, baby, body, Samus, wings and tail write at the real shared cursor. Compare prepared and published sprite draws in order, clipped to the visible lines and sprite budget, at cuts 682 and 702. No weapon draws before the door at these cuts.", "The other cuts advance the room. Cut 675 includes a native weapon append. Weapon appends, ongoing hit-phase colours, the getaway and later actors are outside the picture comparison. Canonical restores the incoming room at each compared cut. A separate continuation restores the pending sprite publication at cut 682 and continues through cut 702."]
@@ -2063,7 +2063,7 @@ rules = ["modes/OpeningMusicPass", "screens-intro/DiscoveryBegins", "screens-int
 profile = "reference"
 responsibilities = ["intro"]
 content = "player-rom-import"
-inputs = "scoped-intro-delivery-inputs"
+inputs = "scoped-intro-delivery"
 expectations = { provider = "pinned-record-cache", fields = ["intro.state", "music.state"], outputs = ["intro.publications"] }
 checkpoints = "required"
 limits = ["The last finished cut of page 2 seeds the script, latched press and music queue. No set load returns here. Compare the carried requests, effect hold and reply at every cut. The start publishes on movie cut 3517. Canonical restores the incoming script on every compared cut, including the staged state and pending room token before cut 3518.", "Other interrupted cuts compare brightness and music state. The palette includes the backdrop and nontransparent sprite colours. Encounter, room, movement, graphics and driver playback have separate owners."]

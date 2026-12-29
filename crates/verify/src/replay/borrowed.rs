@@ -37,8 +37,7 @@ impl fmt::Debug for Operations {
     }
 }
 
-#[derive(Deserialize)]
-#[cfg_attr(test, derive(serde::Serialize))]
+#[derive(Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 struct Operation {
     readers: Vec<InputProvider>,
@@ -50,8 +49,7 @@ struct Operation {
     phase: String,
 }
 
-#[derive(Default, Deserialize)]
-#[cfg_attr(test, derive(serde::Serialize))]
+#[derive(Default, Deserialize, serde::Serialize)]
 #[serde(rename_all = "kebab-case")]
 enum Selection {
     #[default]
@@ -78,8 +76,7 @@ impl Selection {
     }
 }
 
-#[derive(Deserialize)]
-#[cfg_attr(test, derive(serde::Serialize))]
+#[derive(Deserialize, serde::Serialize)]
 #[serde(untagged, deny_unknown_fields)]
 enum Provider {
     Fixed(String),
@@ -92,8 +89,7 @@ enum Provider {
     },
 }
 
-#[derive(Deserialize)]
-#[cfg_attr(test, derive(serde::Serialize))]
+#[derive(Deserialize, serde::Serialize)]
 #[serde(rename_all = "kebab-case")]
 enum Packet {
     SenderInputs,

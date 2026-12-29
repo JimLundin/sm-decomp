@@ -157,7 +157,7 @@ fn execute(case: &Case, sources: &Sources, receipt: &mut runner::Receipt) -> Res
 fn unindexed(case: &Case, sources: &Sources, receipt: &mut runner::Receipt) -> Result<(), Outcome> {
     match case.inputs {
         index::InputProvider::ScopedGetawayInputs => played::getaway::run(case, sources, receipt),
-        index::InputProvider::ScopedIntroDeliveryInputs => {
+        index::InputProvider::ScopedIntroDelivery => {
             played::intro::delivery::run(case, sources, receipt)
         }
         index::InputProvider::PlayedCeresInputs
@@ -167,26 +167,26 @@ fn unindexed(case: &Case, sources: &Sources, receipt: &mut runner::Receipt) -> R
         | index::InputProvider::PlayedShaftSound
         | index::InputProvider::PlayedRoomOutputs
         | index::InputProvider::PlayedShaftScroll
-        | index::InputProvider::ScopedCeresFightPicture
+        | index::InputProvider::ScopedFightPicture
         | index::InputProvider::ShaftPictures
         | index::InputProvider::ScopedIntroInputs
-        | index::InputProvider::IntroRoomJoinInputs
-        | index::InputProvider::FlashbackInputs
-        | index::InputProvider::CinematicActorOpportunities
+        | index::InputProvider::IntroRoomJoin
+        | index::InputProvider::FlashbackSegments
+        | index::InputProvider::CinematicActorSegments
         | index::InputProvider::IntroMissileInputs
-        | index::InputProvider::DiscoveryInputs
+        | index::InputProvider::DiscoverySegments
         | index::InputProvider::LandingSiteTiming
         | index::InputProvider::FlightFinishedFrames
         | index::InputProvider::StationFinishedFrames
         | index::InputProvider::DepartureCuts
         | index::InputProvider::NativeSearchInputs
         | index::InputProvider::NativeTouchdownInputs
-        | index::InputProvider::PrecedingCutMovementInputs
-        | index::InputProvider::PrecedingCutCameraInputs
-        | index::InputProvider::PrecedingCutWeaponsContactInputs
-        | index::InputProvider::ScopedShotDrawingInputs
-        | index::InputProvider::PrecedingCutAppearanceInputs
-        | index::InputProvider::ObservedFixedProgressEvents
+        | index::InputProvider::PrecedingCutMovement
+        | index::InputProvider::PrecedingCutCamera
+        | index::InputProvider::PrecedingWeaponsContact
+        | index::InputProvider::ScopedShotDrawing
+        | index::InputProvider::PrecedingCutAppearance
+        | index::InputProvider::ObservedProgressEvents
         | index::InputProvider::Unavailable
         | index::InputProvider::SenderOffers
         | index::InputProvider::NativeFrameInputs => {
