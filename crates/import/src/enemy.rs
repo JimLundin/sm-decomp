@@ -27,14 +27,12 @@ pub enum Behaviour {
     FaceBlock,
 }
 
-/// A species the map knows, with the behaviour it is imported for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct KnownSpecies {
     pub key: SpeciesKey,
     pub behaviour: Behaviour,
 }
 
-/// A known species with the dense id its place in the map gives it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MappedSpecies {
     pub key: SpeciesKey,

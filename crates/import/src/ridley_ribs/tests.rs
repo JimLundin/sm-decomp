@@ -33,7 +33,6 @@ fn rib_sources_must_match_every_published_transfer() {
     }
 }
 
-/// The entry at `slot` once `index` points elsewhere, where slots 10 and 11 repeat slots 4 and 5.
 fn changed_entry(entries: &[u16], index: usize, slot: usize) -> Option<u16> {
     let source = match slot {
         10 => 4,

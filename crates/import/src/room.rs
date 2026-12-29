@@ -33,8 +33,7 @@ impl RoomMap {
 
     #[must_use]
     pub fn id(&self, key: RoomKey) -> Option<RoomId> {
-        self.iter()
-            .find_map(|(known, id)| if known == key { Some(id) } else { None })
+        self.iter().find(|room| room.key == key).map(|room| room.id)
     }
 
     #[must_use]
@@ -42,12 +41,21 @@ impl RoomMap {
         self.keys.get(usize::from(id.0)).copied()
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = (RoomKey, RoomId)> + '_ {
+    pub fn iter(&self) -> impl Iterator<Item = MappedRoom> + '_ {
         self.keys
             .iter()
             .zip(0..u16::MAX)
-            .map(|(&key, id)| (key, RoomId(id)))
+            .map(|(&key, id)| MappedRoom {
+                key,
+                id: RoomId(id),
+            })
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MappedRoom {
+    pub key: RoomKey,
+    pub id: RoomId,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -231,7 +239,6 @@ pub struct Rooms {
     rooms: Vec<Room>,
 }
 
-/// Decoded rooms with the address map their decoding recorded.
 pub struct LoadedRooms {
     pub rooms: Rooms,
     pub addresses: AddressMap,
@@ -244,9 +251,9 @@ impl Rooms {
         let mut addresses = AddressMap::default();
         let rooms = map
             .iter()
-            .map(|(key, id)| {
-                let decoded = decode(rom, key)?;
-                addresses.record_room(id, &decoded);
+            .map(|room| {
+                let decoded = decode(rom, room.key)?;
+                addresses.record_room(room.id, &decoded);
                 Ok(decoded)
             })
             .collect::<Result<Vec<Room>, Refused>>()?;
