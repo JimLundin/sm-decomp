@@ -262,8 +262,8 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
     assert_eq!(state.hud.shown.energy, 81);
     assert_eq!(state.arrival.arrival.status_bar, StatusBarWait::Up);
     assert_eq!(
-        state.palette.target.0[192..208],
-        with_opening.start.own.0,
+        state.palette.target.0.get(192..208),
+        Some(with_opening.start.own.0.as_slice()),
         "her block's goal takes the start's own as the status bar goes up"
     );
     publishes_once(&mut cut, &mut state, &passing, &with_opening);
@@ -313,16 +313,20 @@ fn fades_in(cut: &mut ArrivalCut, arriving: &mut crate::production::played::Stat
     assert_eq!(arriving.arrival.arrival.brightness, ScreenLight::FULL);
 }
 
+fn slot_bits(screen: &[render::Colour], slots: std::ops::Range<usize>) -> Vec<u16> {
+    Vec::from_iter(
+        screen
+            .get(slots)
+            .expect("the slots are on the screen")
+            .iter()
+            .map(|colour| colour.bits()),
+    )
+}
+
 fn shows_suit_colours(arriving: &crate::production::played::State) {
     let render::Palette(screen) = arriving.palette.current;
-    assert_eq!(
-        Vec::from_iter(screen[191..193].iter().map(|colour| colour.bits())),
-        [0x7fff; 2]
-    );
-    assert_eq!(
-        Vec::from_iter(screen[193..208].iter().map(|colour| colour.bits())),
-        [0x0123; 15]
-    );
+    assert_eq!(slot_bits(&screen, 191..193), [0x7fff; 2]);
+    assert_eq!(slot_bits(&screen, 193..208), [0x0123; 15]);
     assert_eq!(screen[223], render::Colour::BLACK);
     assert_eq!(
         arriving.palette.target.0[200].bits(),
