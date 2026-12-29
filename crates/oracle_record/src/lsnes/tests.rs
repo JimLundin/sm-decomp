@@ -208,11 +208,11 @@ fn optional_streams_are_exact_and_bare_records_clear_observations() {
             Err(RawError::TrailingStreams(1))
         );
     }
-    for bytes in [&ppu[..ppu.len() - 1], &apu[..apu.len() - 1]] {
-        assert!(matches!(
+    for (bytes, length) in [(&ppu[..ppu.len() - 1], 150), (&apu[..apu.len() - 1], 157)] {
+        assert_eq!(
             decode(bytes, &mut record),
-            Err(RawError::StreamsCutShort(_))
-        ));
+            Err(RawError::StreamsCutShort(length))
+        );
     }
     for RejectedApuSample { sample, expected } in [
         RejectedApuSample {

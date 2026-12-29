@@ -81,7 +81,7 @@ fn short_and_long_bytes_are_refused() {
     let mut bytes = Vec::new();
     encode(&sample(), &mut bytes).expect("sample record encodes");
     let (_, short) = bytes.split_last().expect("encoded sample is nonempty");
-    assert!(matches!(decode(short), Err(CodecError::Truncated(_))));
+    assert_eq!(decode(short).err(), Some(CodecError::Truncated("hit peek")));
     bytes.push(0);
     assert_eq!(decode(&bytes).map(|_| ()), Err(CodecError::Trailing(1)));
     assert_eq!(decode(b"NOPE").map(|_| ()), Err(CodecError::BadMagic));
