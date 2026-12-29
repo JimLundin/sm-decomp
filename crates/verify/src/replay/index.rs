@@ -510,15 +510,15 @@ impl TryFrom<IndexDocument> for Index {
             .map(|data| Witnesses::resolve(Some(data)))
             .transpose()
             .or(Err(PLAYED_WITNESSES))?;
-        let mut cases = doc
+        let cases = doc
             .cases
             .into_iter()
             .map(|declared| case(declared, &doc.operations))
             .collect::<Option<Vec<Case>>>()
-            .ok_or(DocumentFault::CaseOperation)?;
-        for case in &mut cases {
-            case.inherit_requirements(shared_witnesses.as_ref(), &declarations, &by_provider)?;
-        }
+            .ok_or(DocumentFault::CaseOperation)?
+            .into_iter()
+            .map(|case| case.inherited(shared_witnesses.as_ref(), &declarations, &by_provider))
+            .collect::<Result<Vec<Case>, DocumentFault>>()?;
         Ok(Self {
             format: doc.format,
             engine_api: doc.engine_api,
@@ -589,26 +589,33 @@ fn validate_native_packets(packets: &[NativePacket]) -> Result<(), DocumentFault
 }
 
 impl Case {
-    fn inherit_requirements(
-        &mut self,
+    fn inherited(
+        self,
         shared_witnesses: Option<&Witnesses>,
         declarations: &[NativePacket],
         by_provider: &BTreeMap<InputProvider, FixturePair>,
-    ) -> Result<(), DocumentFault> {
-        if self.inputs.is_witness_backed() {
-            let declared = self.played_witnesses.take();
-            self.played_witnesses = Some(match (declared, shared_witnesses) {
+    ) -> Result<Self, DocumentFault> {
+        let native_packet = match self.native_packet {
+            Some(declared) => Some(declared),
+            None => self.inherited_packet(declarations),
+        };
+        let played_witnesses = if self.inputs.is_witness_backed() {
+            Some(match (self.played_witnesses, shared_witnesses) {
                 (None, Some(shared)) => shared.clone(),
                 (witnesses, _) => Witnesses::resolve(witnesses).or(Err(PLAYED_WITNESSES))?,
-            });
-        }
-        let declared_packet = self.native_packet.take();
-        self.native_packet = declared_packet.or_else(|| self.inherited_packet(declarations));
-        self.fixture = self
+            })
+        } else {
+            self.played_witnesses
+        };
+        let fixture = self
             .fixture
-            .take()
             .or_else(|| by_provider.get(&self.inputs).cloned());
-        Ok(())
+        Ok(Self {
+            fixture,
+            native_packet,
+            played_witnesses,
+            ..self
+        })
     }
 
     fn inherited_packet(&self, declarations: &[NativePacket]) -> Option<NativePacket> {
