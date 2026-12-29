@@ -174,8 +174,8 @@ fn check_cursor(cursor: Cursor) -> Result<(), Outcome> {
                 Err(cursor_failure())
             }
         }
-        At::On(index) => {
-            if cursor.counter.is_none() && index.0 < usize::from(u16::MAX) {
+        At::On(StepIndex(index)) => {
+            if cursor.counter.is_none() && index < usize::from(u16::MAX) {
                 Ok(())
             } else {
                 Err(cursor_failure())
@@ -224,11 +224,10 @@ pub(crate) fn actual(
     for place in &colours.effects.places {
         validate(place)?;
     }
+    let render::Palette(palette) = &colours.palette;
     observations(
         &colours.effects.places,
-        colours
-            .palette
-            .0
+        palette
             .iter()
             .flat_map(|colour| colour.bits().to_le_bytes())
             .collect(),

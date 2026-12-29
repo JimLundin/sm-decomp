@@ -6,7 +6,7 @@ use crate::replay::compare::ObservationLanes;
 use crate::replay::sprites::{
     SpritePicture, SpriteTile, TILE_WORDS, decode_tile, oam_bytes, read_tile,
 };
-use data::assets::art::Tile;
+use data::assets::art::{Tile, TileSheet};
 use data::assets::samus::body::Standing;
 use data::assets::samus::body::StandingStripId;
 use data::assets::samus::map::key_of;
@@ -376,7 +376,8 @@ fn prepared_strip(
 fn prepared_tiles(art: &Standing, selected: StandingStripId) -> Result<Vec<Tile>, Outcome> {
     art.uploads
         .get(&selected)
-        .map(|strip| strip.tiles().0.clone())
+        .map(data::assets::samus::TileStrip::tiles)
+        .map(|TileSheet(tiles)| tiles.clone())
         .ok_or_else(|| data_failure(None, "production standing body art"))
 }
 

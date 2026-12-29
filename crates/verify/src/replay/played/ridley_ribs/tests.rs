@@ -16,6 +16,7 @@ use crate::source::VRAM_WRITE_QUEUE;
 use crate::source::VRAM_WRITE_QUEUE_TAIL;
 use actors::bosses::ridley::fight::{RibLook, ribs::RibWait};
 use data::dma::GraphicsRef;
+use game::state::video::VramWord;
 const STRIP_BYTES: u16 = 64;
 use game::exact::encode::ridley::queue_ribs;
 use import::rom::Rom;
@@ -228,14 +229,14 @@ fn real_rib_reveals_publish_and_only_drawn_pixels_are_compared() -> Result<(), O
 
 #[derive(Debug, PartialEq, Eq)]
 struct StripWrite {
-    start: u16,
+    start: VramWord,
     words: usize,
     step: game::state::video::VramStep,
 }
 
 const fn row_strip(start: u16) -> StripWrite {
     StripWrite {
-        start,
+        start: VramWord(start),
         words: STRIP_WORDS,
         step: game::state::video::VramStep::Row,
     }
@@ -251,9 +252,9 @@ fn check_reveal_turn(
             output
                 .serviced_vram
                 .iter()
-                .filter(|write| STRIP_STARTS.contains(&write.to.0))
+                .filter(|write| STRIP_STARTS.map(VramWord).contains(&write.to))
                 .map(|write| StripWrite {
-                    start: write.to.0,
+                    start: write.to,
                     words: write.words.len(),
                     step: write.step,
                 }),
@@ -388,7 +389,7 @@ fn check_reveal_receipt(cut: u64, video: &mut Video, native: &[Receipt]) {
         omitted.batch.vram.clear();
         assert_eq!(restored_rows(&mut omitted), []);
         let mut shifted = video.clone();
-        let start = &mut shifted.batch.vram[0].to.0;
+        let VramWord(start) = &mut shifted.batch.vram[0].to;
         *start = start.checked_add(1).unwrap();
         let rows = restored_rows(&mut shifted);
         assert_ne!(rows, destinations);
@@ -407,7 +408,8 @@ fn restored_rows(video: &mut Video) -> Vec<u16> {
 fn row_start(write: &game::state::video::VramTransfer) -> u16 {
     assert_eq!(write.words.len(), STRIP_WORDS);
     assert_eq!(write.step, game::state::video::VramStep::Row);
-    write.to.0
+    let VramWord(start) = write.to;
+    start
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

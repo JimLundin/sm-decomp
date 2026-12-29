@@ -847,8 +847,9 @@ fn check_prepared_prefix(
     interrupted: &FrameRecord,
 ) -> core::ops::Range<usize> {
     let native_count = super::super::blackout::word(&interrupted.wram, 0x0590).unwrap();
-    assert_eq!(pending.sprites.0.strict_mul(4), native_count);
-    let owned = 0..usize::from(pending.sprites.0);
+    let render::budget::SlotsUsed(sprites) = pending.sprites;
+    assert_eq!(sprites.strict_mul(4), native_count);
+    let owned = 0..usize::from(sprites);
     let native = interrupted
         .wram
         .get(super::super::ridley_warning_native::SHADOW_OAM)

@@ -199,7 +199,8 @@ fn every_selectable_pose_has_a_unique_valid_clip() {
             "pose {at} figure is shared by a later pose"
         );
         let clip = assets.samus_body.clips.get(imported.figure).unwrap();
-        for (index, row) in (0..=u8::MAX).zip(&clip.program().0) {
+        let types::program::Program(rows) = clip.program();
+        for (index, row) in (0..=u8::MAX).zip(rows) {
             let frame = clip.frame(player::appearance::Step(index)).unwrap();
             let uploads = &assets.samus_body.uploads;
             let ids = frame

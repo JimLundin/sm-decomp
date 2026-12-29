@@ -9,7 +9,7 @@ use game::exact::{
     encode::{colours, tiles},
 };
 use game::production::played::room_video::RoomVideo;
-use game::state::video::{NmiBatch, Oam, OamEntry, Video};
+use game::state::video::{CgramWord, NmiBatch, Oam, OamEntry, Video};
 use import::{reader::Reader, rom::Lorom};
 use render::sprite::{SpriteDrawRequest, SpriteFigure, SpriteLayer};
 use scenes::explosion::MapRegion;
@@ -31,7 +31,7 @@ pub(super) fn compare(check: &mut Check, rom: Lorom<'_>, content: &Content) {
     departure.zebes(check, rom, &scenes.zebes);
     check.palette.bytes(
         "Intro colours",
-        words(colours::palette(&scenes.intro.scene.full).map(|word| word.0)),
+        words(colours::palette(&scenes.intro.scene.full).map(|CgramWord(word)| word)),
         span(rom, 0x8c, 0xe3e9, 0x200),
     );
     descriptors(
@@ -129,7 +129,7 @@ impl Departure {
         );
         check.palette.bytes(
             "station colours",
-            words(colours::palette(&station.art.palette).map(|word| word.0)),
+            words(colours::palette(&station.art.palette).map(|CgramWord(word)| word)),
             span(rom, 0x8c, 0xe5e9, 0x200),
         );
 

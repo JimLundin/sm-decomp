@@ -145,8 +145,8 @@ pub(super) fn record_in_row(
 }
 
 fn row_failure(first: u64, requested: Frame, error: crate::cache::CacheError) -> Outcome {
-    let frame = error.frame().unwrap_or(requested);
-    cache_failure(Some(first.saturating_add(frame.0)))(error)
+    let Frame(frame) = error.frame().unwrap_or(requested);
+    cache_failure(Some(first.saturating_add(frame)))(error)
 }
 
 impl InputReader {
@@ -221,6 +221,7 @@ fn movement_state_fields(state: &player::movement::Samus) -> Result<Vec<Observat
         x: Wrapping(x),
         y: Wrapping(y),
     } = state.position;
+    let Wrapping(vertical_speed) = state.vertical.speed.size();
     Ok(Vec::from([
         movement::landing_pose(state.pose)?,
         movement::movement_pose(state.pose)?,
@@ -228,10 +229,7 @@ fn movement_state_fields(state: &player::movement::Samus) -> Result<Vec<Observat
         Observation::quantity("movement.base-speed", i64::from(base_speed)),
         Observation::quantity("movement.position.x", i64::from(x)),
         Observation::quantity("movement.position.y", i64::from(y)),
-        Observation::quantity(
-            "movement.vertical_speed",
-            i64::from(state.vertical.speed.size().0),
-        ),
+        Observation::quantity("movement.vertical_speed", i64::from(vertical_speed)),
     ]))
 }
 
@@ -244,9 +242,11 @@ fn movement_actual(
         return Err(data_failure(Some(cut), "movement owned scope"));
     };
     let fields = movement_state_fields(state)?;
-    let travelled = Vec::from_iter(outputs.travelled.iter().map(|(direction, travel)| {
-        Observation::quantity(movement::travel_field(direction), i64::from(travel.0.0))
-    }));
+    let travelled = Vec::from_iter(outputs.travelled.iter().map(
+        |(direction, &player::movement::TravelDistance(core::num::Wrapping(travel)))| {
+            Observation::quantity(movement::travel_field(direction), i64::from(travel))
+        },
+    ));
     let closing = [
         movement::wall(outputs.wall_test)?,
         movement::reached(outputs.reached_touches())?,

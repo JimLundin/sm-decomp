@@ -675,10 +675,8 @@ fn refuse_wrong_format(
     first_cut: FirstCut<'_>,
 ) {
     let mut wrong = Arc::unwrap_or_clone(Arc::clone(first_cut.content));
-    std::mem::swap(
-        &mut wrong.cartridge_format.0.completed,
-        &mut wrong.cartridge_format.0.incomplete,
-    );
+    let game::exact::save_files::Format(layout) = &mut wrong.cartridge_format;
+    std::mem::swap(&mut layout.completed, &mut layout.incomplete);
     let shared_wrong = Arc::new(wrong);
     let bad_cut = SceneFrame::SavedArrival(FirstCut {
         content: &shared_wrong,

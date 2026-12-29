@@ -354,7 +354,7 @@ impl Sprite {
 }
 
 fn sample_at(
-    tile: &data::assets::art::Tile,
+    data::assets::art::Tile(tile): &data::assets::art::Tile,
     flip_x: AxisFlip,
     flip_y: AxisFlip,
     offset: Pair<u8>,
@@ -362,7 +362,7 @@ fn sample_at(
     let Pair { x, y } = offset;
     let row = flipped_offset(y, TILE_PIXELS, flip_y);
     let col = flipped_offset(x, TILE_PIXELS, flip_x);
-    let &index = tile.0.get(usize::from(row))?.get(usize::from(col))?;
+    let &index = tile.get(usize::from(row))?.get(usize::from(col))?;
     Some(SpriteSample {
         offset,
         palette_index: index,

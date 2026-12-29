@@ -341,7 +341,7 @@ fn muzzle(
 ) -> Result<projectiles::Muzzle, Outcome> {
     let pose = data::assets::samus::map::MAP
         .iter()
-        .find(|entry| entry.id.0 == raw)
+        .find(|entry| entry.id == data::pose::PoseId(raw))
         .ok_or_else(|| data_failure(Some(prior.index), "cinematic cannon pose"))?;
     content
         .muzzle_for(pose.key)

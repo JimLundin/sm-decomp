@@ -1,3 +1,4 @@
+use core::num::Wrapping;
 use game::production::escape_departure;
 
 use game::production::played::zebes::Cut;
@@ -10,7 +11,9 @@ use game::state::video::{NmiBatch, Oam, VideoMemory, Vram};
 use oracle_record::FrameRecord;
 use render::light::FadeCount;
 use scenes::zebes::content::{StarField, SubtitleChoice};
-use scenes::zebes::{ColourEffectRequest, ZebesPicture, ZebesStage, ZebesView};
+use scenes::zebes::{
+    CaptionAge, ColourEffectRequest, UpwardSpeed, ZebesPicture, ZebesStage, ZebesView,
+};
 use types::Fixed;
 use types::NamedStart;
 
@@ -442,13 +445,8 @@ fn motion_words(state: &State, kind: ZebesPicture) -> Option<[u16; 5]> {
     state.scene.pictures[kind].map(|motion| {
         let [position_x, fraction_x] = fixed_words(motion.position.x);
         let [position_y, fraction_y] = fixed_words(motion.position.y);
-        [
-            position_x,
-            fraction_x,
-            position_y,
-            fraction_y,
-            motion.speed.0,
-        ]
+        let UpwardSpeed(speed) = motion.speed;
+        [position_x, fraction_x, position_y, fraction_y, speed]
     })
 }
 
@@ -493,9 +491,11 @@ fn flight_stage(stage: ZebesStage) -> FlightStage {
                 beat: u16::from(beat.get()),
             },
         },
-        ZebesStage::Caption { age } => FlightStage {
+        ZebesStage::Caption {
+            age: CaptionAge(age),
+        } => FlightStage {
             phase: Stage::Caption,
-            counter: Counter::CaptionAge(age.0),
+            counter: Counter::CaptionAge(age),
         },
         ZebesStage::Rightward => FlightStage::idle(Stage::Rightward),
         ZebesStage::Banking => FlightStage::idle(Stage::Banking),
@@ -518,8 +518,8 @@ pub(crate) const fn destination(word: u16) -> Option<NamedStart> {
     }
 }
 
-const fn fixed_words(position: Fixed) -> [u16; 2] {
-    let [fraction_low, fraction_high, whole_low, whole_high] = position.0.to_le_bytes();
+const fn fixed_words(Wrapping(position): Fixed) -> [u16; 2] {
+    let [fraction_low, fraction_high, whole_low, whole_high] = position.to_le_bytes();
     [
         u16::from_le_bytes([whole_low, whole_high]),
         u16::from_le_bytes([fraction_low, fraction_high]),

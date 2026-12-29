@@ -392,7 +392,8 @@ impl DoorCase {
             .filter_map(|walk| walk.report.load)
             .map(|id| super::load_through(rooms, program, id).unwrap().id)
             .collect();
-        let target = usize::from(loads.last().unwrap().0);
+        let &RoomId(room) = loads.last().unwrap();
+        let target = usize::from(room);
         assert_eq!(Some(&self.arrivals[target].room), expected.room.as_ref());
         check_spawn(&cut.scene, expected);
         let next = step(&cut);

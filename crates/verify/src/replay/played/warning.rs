@@ -7,7 +7,7 @@ use actors::bosses::ridley::outcome::{CeresDefeat, RidleyOutcome};
 use actors::warning::state::{WarningPhase, WarningTypingProgress};
 use game::exact::encode::tiles;
 use std::ops::Range;
-use types::program::{At, Cursor, clip};
+use types::program::{At, Cursor, StepIndex, clip};
 
 mod clock;
 
@@ -230,8 +230,9 @@ impl Footprint {
     fn typing(&self, cursor: Cursor) -> Option<ridley_warning_native::Phase> {
         let count = match cursor {
             Cursor {
-                at: At::On(index), ..
-            } => index.0.checked_add(1),
+                at: At::On(StepIndex(index)),
+                ..
+            } => index.checked_add(1),
             clip::START => Some(0),
             Cursor {
                 at: At::Before(_), ..

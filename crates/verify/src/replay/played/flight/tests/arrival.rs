@@ -5,7 +5,7 @@ use game::production::flight_admission::{self, CheckpointContent};
 use game::production::played::flight::Stage;
 use game::production::{Production, ProductionRules, RoomAdmission, SceneContent};
 use game::state::video::{NmiBatch, Video, VideoMemory};
-use render::{Colour, Palette, light::ScreenLight};
+use render::{Colour, Palette, RowColours, SeenColours, TileColours, light::ScreenLight};
 use std::sync::Arc;
 
 const BEAM: usize = 225;
@@ -52,10 +52,11 @@ fn prepare(rooms: &RoomAdmission, loaded: Colour) -> RoomAdmission {
     let content = rooms.content().clone();
     let mut plans = content.loader.into_plans();
     for tileset in plans.tilesets.values_mut() {
-        tileset.colours.0[0].0[1] = loaded;
+        let TileColours([RowColours(first_row), ..]) = &mut tileset.colours;
+        first_row[1] = loaded;
     }
-    for colours in plans.her.beams.colours_mut() {
-        colours.0[0] = colour(21);
+    for SeenColours(colours) in plans.her.beams.colours_mut() {
+        colours[0] = colour(21);
     }
     RoomAdmission::new(
         game::production::played::Content {

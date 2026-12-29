@@ -24,7 +24,7 @@ pub(crate) fn seed(
     } else {
         ceres::doors(wram)?
             .iter()
-            .map(|slot| usize::from(slot.0))
+            .map(|slot| usize::from(slot.index()))
             .collect()
     };
     let vents = super::steam::decode_station(wram, &content.vent_content.programs)?;
