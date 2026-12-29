@@ -17,13 +17,18 @@ pub(in crate::production) struct SavedStart {
     pub(in crate::production) staging: Option<super::room_video::EnemyStaging>,
 }
 
+pub(in crate::production) struct NewGame {
+    pub arrival: crate::production::flight_admission::ArrivalCarry,
+    pub brightness: render::light::ScreenLight,
+}
+
 impl State {
     pub(in crate::production) fn new_game(
         content: &super::Content,
-        (arrival, brightness): (
-            crate::production::flight_admission::ArrivalCarry,
-            render::light::ScreenLight,
-        ),
+        NewGame {
+            arrival,
+            brightness,
+        }: NewGame,
         colours: Palettes,
         clock: &mut frame::State,
     ) -> Result<StartedRoom, Fault> {
