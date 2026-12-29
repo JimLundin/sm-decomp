@@ -83,8 +83,9 @@ pub(crate) fn publish_warning(
 
 fn cells(vram: &mut [u16], place: Place, updates: &[Cell]) -> Option<Range<usize>> {
     let span = warning_text_span(place, updates.len())?;
-    let words: Vec<u16> = updates.iter().map(|&cell| cell_word(cell)).collect();
-    vram.get_mut(span.clone())?.copy_from_slice(&words);
+    for (word, &cell) in vram.get_mut(span.clone())?.iter_mut().zip(updates) {
+        *word = cell_word(cell);
+    }
     Some(span)
 }
 

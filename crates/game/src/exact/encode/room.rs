@@ -94,16 +94,10 @@ pub(crate) fn opening_hud(
         .as_mut_slice()
         .get_mut(room_region(RoomRegion::OpeningHud))
         .ok_or(VideoFault::OutsideVram)?;
-    let words: Vec<u16> = cells
-        .into_iter()
-        .take(region.len())
-        .map(cell_word)
-        .collect();
-    let slots = region
-        .get_mut(..words.len())
-        .ok_or(VideoFault::OutsideVram)?;
     if matches!(display, RoomDisplay::Encode) {
-        slots.copy_from_slice(&words);
+        for (slot, word) in region.iter_mut().zip(cells.into_iter().map(cell_word)) {
+            *slot = word;
+        }
     }
     Ok(())
 }
@@ -135,11 +129,8 @@ pub(crate) fn platform(
         .checked_span(tiles.len())
         .and_then(|span| vram.get_mut(span))
         .ok_or(VideoFault::OutsideVram)?;
-    let patched: Vec<u16> = words
-        .iter()
-        .zip(tiles)
-        .map(|(&word, PlatformTile(tile))| (word & 0xff00) | u16::from(tile))
-        .collect();
-    words.copy_from_slice(&patched);
+    for (word, PlatformTile(tile)) in words.iter_mut().zip(tiles) {
+        *word = (*word & 0xff00) | u16::from(tile);
+    }
     Ok(())
 }
