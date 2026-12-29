@@ -36,9 +36,9 @@ pub struct EffectClip(Program<Clip<FigureId>>);
 
 impl EffectClip {
     #[must_use]
-    pub fn showing(first: EffectShow, rest: impl IntoIterator<Item = EffectShow>) -> Self {
+    pub fn showing(first: EffectShow, rest: &[EffectShow]) -> Self {
         let shows = core::iter::once(first)
-            .chain(rest)
+            .chain(rest.iter().copied())
             .map(|EffectShow { figure, hold }| clip::show(figure, hold));
         Self(Program(shows.chain([Step::End]).collect()))
     }
@@ -136,8 +136,8 @@ impl EffectSlots {
             .all(|(_, effect)| clips[effect.burst.kind].can_admit(effect.cursor))
     }
 
-    pub fn accept(&mut self, bursts: impl IntoIterator<Item = Burst>) {
-        self.0.place(bursts.into_iter().map(|burst| ActiveEffect {
+    pub fn accept(&mut self, bursts: &[Burst]) {
+        self.0.place(bursts.iter().map(|&burst| ActiveEffect {
             burst,
             cursor: clip::START,
         }));

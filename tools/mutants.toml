@@ -2635,8 +2635,8 @@ name = "shaft-effect-arrival-withheld"
 rule = "enemy-interactions/EffectSlots"
 responsibility = "shaft-picture"
 file = "crates/game/src/production/played/shaft/burst.rs"
-before = "self.effects.slots.accept(arrival.map(|burst| Burst {"
-after = "self.effects.slots.accept(arrival.filter(|_| false).map(|burst| Burst {"
+before = "let arriving = arrival.map(|burst| Burst {"
+after = "let arriving = arrival.filter(|_| false).map(|burst| Burst {"
 case = "enemy-interactions/shaft-actor-picture"
 
 [[fault]]

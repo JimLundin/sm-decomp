@@ -1404,9 +1404,9 @@ fn check_culled_burst(room: &PopulationFrame) {
         figure: FigureId(0),
         hold: Frames::ONE,
     };
-    let clips: EffectClips = enum_map! { _ => EffectClip::showing(smoke, []) };
+    let clips: EffectClips = enum_map! { _ => EffectClip::showing(smoke, &[]) };
     let mut particles = EffectSlots::default();
-    particles.accept([Burst {
+    particles.accept(&[Burst {
         kind: BurstKind::Smoke,
         centre: burst.centre.into(),
     }]);

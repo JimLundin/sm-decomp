@@ -327,7 +327,7 @@ fn clip(shows: &[ClipShow]) -> EffectClip {
         figure: FigureId(u16::MAX),
         hold: Frames::ONE,
     });
-    EffectClip::showing(first, frames)
+    EffectClip::showing(first, &frames.collect::<Vec<EffectShow>>())
 }
 
 const fn point([x, y]: [u16; 2]) -> RoomPoint {
@@ -685,7 +685,14 @@ fn advanced_pool(vector: &Vector, clips: &EffectClips) -> EffectSlots {
         "{} effects",
         vector.id
     );
-    pool.accept(vector.bursts.iter().copied().map(Arrival::burst));
+    pool.accept(
+        &vector
+            .bursts
+            .iter()
+            .copied()
+            .map(Arrival::burst)
+            .collect::<Vec<Burst>>(),
+    );
     if let Some(view) = vector.lifetime_view {
         pool.advance(PreScrollView(point(view)), clips);
     }
