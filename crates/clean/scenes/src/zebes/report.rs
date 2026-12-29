@@ -2,7 +2,7 @@ use crate::zebes::content::{DrawingPages, PaletteRef, PixelPoint, SpritePictureR
 use render::colour_effects::ColourEffectRef;
 use render::plane::{PlaneTransform, transform};
 
-use crate::zebes::state::{MosaicWidth, ZebesState};
+use crate::zebes::state::{MosaicWidth, PictureMotion, ZebesPicture, ZebesState};
 use render::CinematicView;
 use render::light::ScreenLight;
 
@@ -104,20 +104,26 @@ pub struct ZebesReport {
     pub requests: Requests,
 }
 
+fn sprite_draw(
+    which: ZebesPicture,
+    motion: Option<PictureMotion>,
+    scene: &ZebesScene,
+) -> Option<SpriteDraw> {
+    let placed = motion?;
+    let content = which.content(scene)?;
+    Some(SpriteDraw {
+        picture: content.picture,
+        palette: content.palette,
+        anchor: placed.whole_pixels(),
+    })
+}
+
 #[must_use]
 pub fn publish(state: &ZebesState, scene: &ZebesScene) -> ZebesPublication {
     let sprites = state
         .pictures
         .iter()
-        .filter_map(|(which, &motion)| {
-            let placed = motion?;
-            let content = which.content(scene)?;
-            Some(SpriteDraw {
-                picture: content.picture,
-                palette: content.palette,
-                anchor: placed.whole_pixels(),
-            })
-        })
+        .filter_map(|(which, &motion)| sprite_draw(which, motion, scene))
         .collect();
     ZebesPublication {
         view: state.view,

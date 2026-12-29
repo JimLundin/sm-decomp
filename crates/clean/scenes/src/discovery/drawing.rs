@@ -1,5 +1,6 @@
 use crate::discovery::state::{
-    DiscoveryState, DropletStage, Hatchling, PieceId, Pulse, RoomPointParts, SlimeDroplet,
+    DiscoveryState, DropletStage, FlyingFragment, Hatchling, PieceId, Pulse, RoomPointParts,
+    SlimeDroplet,
 };
 use types::Pair;
 
@@ -62,21 +63,12 @@ pub(crate) fn drawings(state: &DiscoveryState, scene: &DiscoveryScene) -> Vec<Di
             anchor: scene.home.whole(),
         }),
     };
-    let baby = state.baby.and_then(|baby| {
-        pulse::picture(baby.pulse, &scene.baby).map(|sprite| DiscoveryDrawing {
-            figure: Figure::Baby,
-            sprite,
-            anchor: baby.place.whole(),
-        })
-    });
-    let fragments = state.fragments.as_slice().iter().filter_map(|fragment| {
-        let content = fragment.fragment_content(&scene.fragments)?;
-        Some(DiscoveryDrawing {
-            figure: Figure::Fragment(fragment.identity),
-            sprite: content.sprite,
-            anchor: fragment.place.whole(),
-        })
-    });
+    let baby = state.baby.and_then(|baby| baby_drawing(baby, scene));
+    let fragments = state
+        .fragments
+        .as_slice()
+        .iter()
+        .filter_map(|fragment| fragment_drawing(fragment, scene));
     let droplets = state
         .droplets
         .as_slice()
@@ -88,6 +80,23 @@ pub(crate) fn drawings(state: &DiscoveryState, scene: &DiscoveryScene) -> Vec<Di
         .chain(fragments)
         .chain(droplets)
         .collect()
+}
+
+fn baby_drawing(baby: Hatchling, scene: &DiscoveryScene) -> Option<DiscoveryDrawing> {
+    pulse::picture(baby.pulse, &scene.baby).map(|sprite| DiscoveryDrawing {
+        figure: Figure::Baby,
+        sprite,
+        anchor: baby.place.whole(),
+    })
+}
+
+fn fragment_drawing(fragment: &FlyingFragment, scene: &DiscoveryScene) -> Option<DiscoveryDrawing> {
+    let content = fragment.fragment_content(&scene.fragments)?;
+    Some(DiscoveryDrawing {
+        figure: Figure::Fragment(fragment.identity),
+        sprite: content.sprite,
+        anchor: fragment.place.whole(),
+    })
 }
 
 fn droplet_drawing(droplet: &SlimeDroplet, scene: &DiscoveryScene) -> Option<DiscoveryDrawing> {

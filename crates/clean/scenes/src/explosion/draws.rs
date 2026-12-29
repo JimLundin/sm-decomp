@@ -44,14 +44,16 @@ struct SceneDraw<'scene> {
 }
 
 impl<'scene> SceneDraw<'scene> {
+    const fn outside_rows(&self) -> ExplosionRefusal {
+        ExplosionRefusal::OriginOutsideRows(OriginOutsideRows {
+            subject: self.subject,
+            row: self.place.y,
+        })
+    }
+
     fn describe(&self) -> Result<SceneDrawDescription, ExplosionRefusal> {
         let row = self.place.y;
-        let _ = u8::try_from(row).map_err(|_| {
-            ExplosionRefusal::OriginOutsideRows(OriginOutsideRows {
-                subject: self.subject,
-                row,
-            })
-        })?;
+        let _ = u8::try_from(row).map_err(|_| self.outside_rows())?;
         Ok(SceneDrawDescription {
             subject: self.subject,
             drawing: self.drawing.reference.clone(),

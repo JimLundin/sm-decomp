@@ -148,15 +148,17 @@ impl Wave {
                 Cadence::Together => age == self.starts,
                 Cadence::Every { .. } => Some(index) == launch,
             })
-            .filter_map(|(index, placement)| {
-                let occurrence = num::NonZeroU8::MIN.checked_add(u8::try_from(index).ok()?)?;
-                let id = BurstId {
-                    group: self.group,
-                    occurrence,
-                };
-                Some(ScheduledBurst { id, placement })
-            })
+            .filter_map(|(index, placement)| self.scheduled(index, placement))
             .collect()
+    }
+
+    fn scheduled(&self, index: usize, placement: Placement) -> Option<ScheduledBurst> {
+        let occurrence = num::NonZeroU8::MIN.checked_add(u8::try_from(index).ok()?)?;
+        let id = BurstId {
+            group: self.group,
+            occurrence,
+        };
+        Some(ScheduledBurst { id, placement })
     }
 }
 
