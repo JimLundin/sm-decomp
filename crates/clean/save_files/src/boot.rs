@@ -18,7 +18,7 @@ pub struct BootReport {
 impl<F: SaveFormat> SaveFiles<F> {
     pub fn boot_files(&mut self) -> Result<BootReport, Refusal> {
         self.admit()?;
-        self.state.menu = MenuInspection::Uninspected;
+        self.state.note_menu(MenuInspection::Uninspected);
         match MENU_ORDER
             .iter()
             .try_fold(Vec::new(), |seen, &slot| self.inspect(seen, slot))
