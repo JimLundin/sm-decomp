@@ -37,8 +37,10 @@ const fn with_physical(registers: Registers, physical: &Registers) -> Registers 
 }
 
 pub(crate) fn observations(
-    (previous, current): (&FrameRecord, &FrameRecord),
-    (room, video, effects): (&played::State, &Video, Option<GetawayEffects>),
+    previous: &FrameRecord,
+    current: &FrameRecord,
+    live: &super::super::Room<'_>,
+    effects: Option<GetawayEffects>,
 ) -> Result<ObservationLanes<Vec<Observation>>, Outcome> {
     let Some(state @ (native::State::Flying { .. } | native::State::Warning)) =
         native::state(current)?
@@ -53,7 +55,7 @@ pub(crate) fn observations(
         fields: expected,
     } = native::expected(previous, current, state)?;
     let actual = effects
-        .map(|active| actual(room, video, active, &picture))
+        .map(|active| actual(live.state, &live.video.video, active, &picture))
         .transpose()?
         .unwrap_or_default();
     Ok(ObservationLanes { expected, actual })

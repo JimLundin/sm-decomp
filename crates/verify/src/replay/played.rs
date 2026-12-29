@@ -967,12 +967,10 @@ fn ridley_retreat_fields(
         expected: native,
         actual: produced,
     } = ridley::flyby::observations(
-        (previous, current),
-        (
-            live.state,
-            &live.video.video,
-            outputs.station.ridley.as_ref().and_then(|run| run.getaway),
-        ),
+        previous,
+        current,
+        live,
+        outputs.station.ridley.as_ref().and_then(|run| run.getaway),
     )?;
     expected.extend(native);
     actual.extend(produced);
