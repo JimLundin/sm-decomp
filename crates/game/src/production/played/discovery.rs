@@ -1,7 +1,7 @@
 use actors::clock::Participation;
 use core::convert::Infallible;
 use core::num::Wrapping;
-use data::assets::{discovery as assets, intro::CARET_COLOUR_ROW};
+use data::assets::{discovery, intro::CARET_COLOUR_ROW};
 use data::spritemap::Spritemap;
 use render::budget::Rules;
 use render::sprite::{
@@ -27,7 +27,7 @@ pub struct Discovery {
 }
 
 impl Discovery {
-    pub fn new(scene: assets::Scene) -> Result<Self, &'static str> {
+    pub fn new(scene: discovery::Scene) -> Result<Self, &'static str> {
         scene.scene.validate_production()?;
         let figures = scene.prepare_pictures()?;
         Ok(Self {
