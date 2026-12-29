@@ -290,10 +290,13 @@ fn known_vectors() -> [String; 9] {
              { report = \"MapOnArrival\", area = \"WreckedShip\" }",
         ),
         questions(
-            "{ room_states = [{ when = \"Always\" }] }",
+            "{ room_states = [{ when = \"Always\" }], percentage = \"Skip\", zebetites = \"Skip\" }",
             "{ room_state = 0 }",
         ),
-        questions("{ emptied = [1], opened = [0, 2] }", "{}"),
+        questions(
+            "{ emptied = [1], opened = [0, 2], percentage = \"Skip\", zebetites = \"Skip\" }",
+            "{}",
+        ),
         ruled("{}"),
         ruled(&format!(
             "{{ switches_off = {{ Ice = [\"Charge\", \"Wave\"] }}, {DIVISORS} }}"

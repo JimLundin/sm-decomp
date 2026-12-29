@@ -74,11 +74,11 @@
 #     { when = "MorphBallAndMissiles" }, { when = "PowerBombs" } or
 #     { when = "EnteredBy", entrance }. An entrance is the way she came into the room, a whole
 #     number from 0 in a space of its own: it is never one of opened's door ids.
-#   - percentage = "Read": answers percentage, the item percentage (ItemPercentage).
+#   - percentage, "Read" or "Skip": "Read" answers percentage, the item percentage (ItemPercentage).
 #   - emptied = [location ids], opened = [door ids]: answers "Emptied" or "Stocked", and "Opened" or "Unopened", one per id asked;
 #     nothing is asked about an item or a door placed without an id (spec §1.2).
 #   - map_known = [areas]: answers "Known" or "Unknown" for each area.
-#   - zebetites = "Read": answers zebetites.
+#   - zebetites, "Read" or "Skip": "Read" answers zebetites.
 # - Recorded vectors (R): from the cached rows, holding only what the record shows of progress and
 #   reports that carry none of the game's content (a boss's kind, the gunship's station, an
 #   event); their before is record N-1's progress and their after record N's. Row ids r01 and
@@ -149,7 +149,7 @@ source = "constructed"
 entries = ["ZebetitesCounted"]
 area = "Tourian"
 before = { zebetites = 2 }
-asks = { zebetites = "Read" }
+asks = { zebetites = "Read", percentage = "Skip" }
 answers = { zebetites = 2 }
 
 [[vector]]
@@ -209,7 +209,7 @@ source = "constructed"
 entries = ["EmptiedLocations"]
 area = "Brinstar"
 before = { emptied = [0, 12] }
-asks = { emptied = [12, 13, 0] }
+asks = { emptied = [12, 13, 0], percentage = "Skip", zebetites = "Skip" }
 answers = { emptied = ["Emptied", "Stocked", "Emptied"] }
 
 [[vector]]
@@ -393,7 +393,7 @@ source = "constructed"
 entries = ["DoorsStayOpen"]
 area = "Brinstar"
 before = { opened = [17] }
-asks = { opened = [17, 18, 16] }
+asks = { opened = [17, 18, 16], percentage = "Skip", zebetites = "Skip" }
 answers = { opened = ["Opened", "Unopened", "Unopened"] }
 
 [[vector]]
@@ -477,7 +477,7 @@ source = "constructed"
 entries = ["MapsByArea", "MapOnArrival"]
 area = "Tourian"
 before = { maps = { Tourian = "OnArrival", Norfair = "Downloaded" } }
-asks = { map_known = ["Tourian", "Norfair", "Maridia"] }
+asks = { map_known = ["Tourian", "Norfair", "Maridia"], percentage = "Skip", zebetites = "Skip" }
 answers = { map_known = ["Known", "Known", "Unknown"] }
 
 [[vector]]
@@ -589,7 +589,7 @@ source = "constructed"
 entries = ["RoomStates"]
 area = "Crateria"
 before = { events = ["ShaktoolPath"] }
-asks = { room_states = [{ when = "Happened", event = "AnimalsFreed" }, { when = "Has", item = "SpaceJump" }, { when = "Happened", event = "ShaktoolPath" }, { when = "Always" }] }
+asks = { room_states = [{ when = "Happened", event = "AnimalsFreed" }, { when = "Has", item = "SpaceJump" }, { when = "Happened", event = "ShaktoolPath" }, { when = "Always" }], percentage = "Skip", zebetites = "Skip" }
 answers = { room_state = 2 }
 
 [[vector]]
@@ -599,7 +599,7 @@ source = "constructed"
 entries = ["RoomStates"]
 area = "Crateria"
 before = { items = ["GrappleBeam"], capacity = { power_bombs = 10 }, events = ["AcidReceded"] }
-asks = { room_states = [{ when = "Happened", event = "AcidReceded" }, { when = "PowerBombs" }, { when = "Has", item = "GrappleBeam" }, { when = "Always" }] }
+asks = { room_states = [{ when = "Happened", event = "AcidReceded" }, { when = "PowerBombs" }, { when = "Has", item = "GrappleBeam" }, { when = "Always" }], percentage = "Skip", zebetites = "Skip" }
 answers = { room_state = 0 }
 
 [[vector]]
@@ -610,7 +610,7 @@ source = "constructed"
 entries = ["RoomStates"]
 area = "Crateria"
 before = { capacity = { power_bombs = 20 }, power_bombs = 3, events = ["LavaQuakeOutrun"] }
-asks = { room_states = [{ when = "Has", item = "ScrewAttack" }, { when = "PowerBombs" }, { when = "Happened", event = "LavaQuakeOutrun" }, { when = "Always" }] }
+asks = { room_states = [{ when = "Has", item = "ScrewAttack" }, { when = "PowerBombs" }, { when = "Happened", event = "LavaQuakeOutrun" }, { when = "Always" }], percentage = "Skip", zebetites = "Skip" }
 answers = { room_state = 1 }
 
 [[vector]]
@@ -620,7 +620,7 @@ source = "constructed"
 entries = ["RoomStates"]
 area = "Crateria"
 before = { defeated = { Ceres = ["MainBoss"] } }
-asks = { room_states = [{ when = "Has", item = "ScrewAttack" }, { when = "PowerBombs" }, { when = "Happened", event = "LavaQuakeOutrun" }, { when = "Always" }] }
+asks = { room_states = [{ when = "Has", item = "ScrewAttack" }, { when = "PowerBombs" }, { when = "Happened", event = "LavaQuakeOutrun" }, { when = "Always" }], percentage = "Skip", zebetites = "Skip" }
 answers = { room_state = 3 }
 
 [[vector]]
@@ -630,7 +630,7 @@ source = "constructed"
 entries = ["RoomStates"]
 area = "Brinstar"
 before = { defeated = { Ceres = ["MainBoss"] }, stations = { Crateria = [0] }, items_placed = 1 }
-asks = { room_states = [{ when = "Happened", event = "AcidReceded" }, { when = "Always" }] }
+asks = { room_states = [{ when = "Happened", event = "AcidReceded" }, { when = "Always" }], percentage = "Skip", zebetites = "Skip" }
 answers = { room_state = 1 }
 
 [[vector]]
@@ -640,7 +640,7 @@ source = "constructed"
 entries = ["RoomStates"]
 area = "Maridia"
 before = { events = ["KraidStatueGrey", "PlanetAwake"] }
-asks = { room_states = [{ when = "Happened", event = "DraygonStatueGrey" }, { when = "Always" }] }
+asks = { room_states = [{ when = "Happened", event = "DraygonStatueGrey" }, { when = "Always" }], percentage = "Skip", zebetites = "Skip" }
 answers = { room_state = 1 }
 
 [[vector]]
@@ -650,7 +650,7 @@ source = "constructed"
 entries = ["RoomStates"]
 area = "Norfair"
 before = { defeated = { Norfair = ["Torizo"] } }
-asks = { room_states = [{ when = "Has", item = "VariaSuit" }, { when = "Defeated", bosses = ["Torizo"] }, { when = "Always" }] }
+asks = { room_states = [{ when = "Has", item = "VariaSuit" }, { when = "Defeated", bosses = ["Torizo"] }, { when = "Always" }], percentage = "Skip", zebetites = "Skip" }
 answers = { room_state = 1 }
 
 [[vector]]
@@ -660,7 +660,7 @@ source = "constructed"
 entries = ["RoomStates"]
 area = "WreckedShip"
 before = { defeated = { WreckedShip = ["MainBoss"] } }
-asks = { room_states = [{ when = "PowerBombs" }, { when = "Defeated", bosses = ["Torizo"] }, { when = "Always" }] }
+asks = { room_states = [{ when = "PowerBombs" }, { when = "Defeated", bosses = ["Torizo"] }, { when = "Always" }], percentage = "Skip", zebetites = "Skip" }
 answers = { room_state = 2 }
 
 [[vector]]
@@ -670,7 +670,7 @@ source = "constructed"
 entries = ["RoomStates"]
 area = "Ceres"
 before = {  }
-asks = { room_states = [{ when = "Defeated", bosses = ["MiniBoss", "Torizo"] }, { when = "Always" }] }
+asks = { room_states = [{ when = "Defeated", bosses = ["MiniBoss", "Torizo"] }, { when = "Always" }], percentage = "Skip", zebetites = "Skip" }
 answers = { room_state = 1 }
 
 [[vector]]
@@ -680,7 +680,7 @@ source = "constructed"
 entries = ["RoomStates"]
 area = "Brinstar"
 before = { defeated = { Norfair = ["MainBoss"] } }
-asks = { room_states = [{ when = "Defeated", bosses = ["MainBoss"] }, { when = "Has", item = "SpringBall" }, { when = "Always" }] }
+asks = { room_states = [{ when = "Defeated", bosses = ["MainBoss"] }, { when = "Has", item = "SpringBall" }, { when = "Always" }], percentage = "Skip", zebetites = "Skip" }
 answers = { room_state = 2 }
 
 [[vector]]
@@ -690,7 +690,7 @@ source = "constructed"
 entries = ["RoomStates"]
 area = "Maridia"
 before = { defeated = { Maridia = ["MiniBoss"] } }
-asks = { room_states = [{ when = "Defeated", bosses = ["MainBoss", "MiniBoss"] }, { when = "Always" }] }
+asks = { room_states = [{ when = "Defeated", bosses = ["MainBoss", "MiniBoss"] }, { when = "Always" }], percentage = "Skip", zebetites = "Skip" }
 answers = { room_state = 0 }
 
 [[vector]]
@@ -700,7 +700,7 @@ source = "constructed"
 entries = ["RoomStates"]
 area = "Brinstar"
 before = { items = ["MorphBall"], equipped = ["MorphBall"], capacity = { missiles = 5 } }
-asks = { room_states = [{ when = "Happened", event = "RidleyStatueGrey" }, { when = "MorphBallAndMissiles" }, { when = "Always" }] }
+asks = { room_states = [{ when = "Happened", event = "RidleyStatueGrey" }, { when = "MorphBallAndMissiles" }, { when = "Always" }], percentage = "Skip", zebetites = "Skip" }
 answers = { room_state = 1 }
 
 [[vector]]
@@ -710,7 +710,7 @@ source = "constructed"
 entries = ["RoomStates"]
 area = "Brinstar"
 before = { capacity = { missiles = 5 }, missiles = 5 }
-asks = { room_states = [{ when = "Happened", event = "RidleyStatueGrey" }, { when = "MorphBallAndMissiles" }, { when = "Always" }] }
+asks = { room_states = [{ when = "Happened", event = "RidleyStatueGrey" }, { when = "MorphBallAndMissiles" }, { when = "Always" }], percentage = "Skip", zebetites = "Skip" }
 answers = { room_state = 2 }
 
 [[vector]]
@@ -720,7 +720,7 @@ source = "constructed"
 entries = ["RoomStates"]
 area = "Crateria"
 before = { items = ["MorphBall"], equipped = ["MorphBall"], defeated = { Ceres = ["MainBoss"] }, stations = { Crateria = [0] } }
-asks = { room_states = [{ when = "Happened", event = "RidleyStatueGrey" }, { when = "MorphBallAndMissiles" }, { when = "Always" }] }
+asks = { room_states = [{ when = "Happened", event = "RidleyStatueGrey" }, { when = "MorphBallAndMissiles" }, { when = "Always" }], percentage = "Skip", zebetites = "Skip" }
 answers = { room_state = 2 }
 
 [[vector]]
@@ -730,7 +730,7 @@ source = "constructed"
 entries = ["RoomStates"]
 area = "Crateria"
 before = { capacity = { power_bombs = 5 } }
-asks = { room_states = [{ when = "PowerBombs" }, { when = "Always" }] }
+asks = { room_states = [{ when = "PowerBombs" }, { when = "Always" }], percentage = "Skip", zebetites = "Skip" }
 answers = { room_state = 0 }
 
 [[vector]]
@@ -740,7 +740,7 @@ source = "constructed"
 entries = ["RoomStates"]
 area = "Norfair"
 before = { items = ["SpeedBooster"] }
-asks = { room_states = [{ when = "Has", item = "SpeedBooster" }, { when = "Always" }] }
+asks = { room_states = [{ when = "Has", item = "SpeedBooster" }, { when = "Always" }], percentage = "Skip", zebetites = "Skip" }
 answers = { room_state = 0 }
 
 [[vector]]
@@ -750,7 +750,7 @@ source = "constructed"
 entries = ["RoomStates"]
 area = "Crateria"
 before = {  }
-asks = { room_states = [{ when = "EnteredBy", entrance = 7 }, { when = "Always" }], entered_by = 7 }
+asks = { room_states = [{ when = "EnteredBy", entrance = 7 }, { when = "Always" }], entered_by = 7, percentage = "Skip", zebetites = "Skip" }
 answers = { room_state = 0 }
 
 [[vector]]
@@ -760,7 +760,7 @@ source = "constructed"
 entries = ["RoomStates"]
 area = "Crateria"
 before = {  }
-asks = { room_states = [{ when = "EnteredBy", entrance = 7 }, { when = "Always" }], entered_by = 8 }
+asks = { room_states = [{ when = "EnteredBy", entrance = 7 }, { when = "Always" }], entered_by = 8, percentage = "Skip", zebetites = "Skip" }
 answers = { room_state = 1 }
 
 [[vector]]
@@ -770,7 +770,7 @@ source = "constructed"
 entries = ["ItemPercentage"]
 area = "Crateria"
 before = {  }
-asks = { percentage = "Read" }
+asks = { percentage = "Read", zebetites = "Skip" }
 answers = { percentage = 0 }
 
 [[vector]]
@@ -782,7 +782,7 @@ source = "constructed"
 entries = ["ItemPercentage"]
 area = "Crateria"
 before = { items = ["Bombs", "GrappleBeam", "GravitySuit", "HiJumpBoots", "MorphBall", "ScrewAttack", "SpaceJump", "SpeedBooster", "SpringBall", "VariaSuit", "XRayScope"], beams = ["Charge", "Ice", "Plasma", "Spazer", "Wave"], capacity = { energy = 999, reserve = 250, missiles = 101, super_missiles = 7, power_bombs = 23 } }
-asks = { percentage = "Read" }
+asks = { percentage = "Read", zebetites = "Skip" }
 answers = { percentage = 52 }
 
 [[vector]]
@@ -792,7 +792,7 @@ source = "constructed"
 entries = ["ItemPercentage"]
 area = "Crateria"
 before = { items = ["Bombs", "MorphBall"], beams = ["Charge"], capacity = { energy = 299, missiles = 24, super_missiles = 5 } }
-asks = { percentage = "Read" }
+asks = { percentage = "Read", zebetites = "Skip" }
 answers = { percentage = 10 }
 
 [[vector]]
@@ -804,7 +804,7 @@ source = "constructed"
 entries = ["ItemPercentage"]
 area = "Tourian"
 before = { beams = ["Charge", "Ice", "Spazer", "Wave"], beams_equipped = ["Charge", "Plasma", "Wave"] }
-asks = { percentage = "Read" }
+asks = { percentage = "Read", zebetites = "Skip" }
 answers = { percentage = 4 }
 
 [[vector]]
@@ -900,7 +900,7 @@ entries = ["ItemPercentage"]
 rules = { divisors = { energy = 50, reserve = 200, missiles = 10, super_missiles = 2, power_bombs = 3 } }
 area = "Crateria"
 before = { items = ["Bombs", "MorphBall"], beams = ["Charge"], capacity = { energy = 299, reserve = 400, missiles = 45, super_missiles = 7, power_bombs = 10 } }
-asks = { percentage = "Read" }
+asks = { percentage = "Read", zebetites = "Skip" }
 answers = { percentage = 20 }
 
 [[vector]]
