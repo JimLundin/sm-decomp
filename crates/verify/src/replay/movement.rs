@@ -62,26 +62,34 @@ struct VerticalMotion {
     speed: Fixed,
 }
 
+const fn is_airborne(action: Action) -> bool {
+    matches!(
+        action,
+        Action::Jumping
+            | Action::Spinning
+            | Action::Falling
+            | Action::WallJumping
+            | Action::Leaping
+    )
+}
+
+const fn is_turning(action: Action) -> bool {
+    matches!(action, Action::Turning(Turn::Jump | Turn::Fall))
+}
+
 impl VerticalMotion {
     fn read(wram: &[u8], action: Action) -> Result<Self, Outcome> {
         let magnitude = fixed(wram, source::SAMUS_Y_SPEED, source::SAMUS_Y_SUBSPEED)?;
-        let airborne = matches!(
-            action,
-            Action::Jumping
-                | Action::Spinning
-                | Action::Falling
-                | Action::WallJumping
-                | Action::Leaping
-        );
-        let turning = matches!(action, Action::Turning(Turn::Jump | Turn::Fall));
         match word(wram, source::SAMUS_Y_DIR)? {
-            0 => Ok(if airborne || (turning && magnitude != ZERO) {
-                Self::new(Phase::Moonfall, -magnitude)
-            } else {
-                Self::new(Phase::Ground, -magnitude)
-            }),
+            0 => Ok(
+                if is_airborne(action) || (is_turning(action) && magnitude != ZERO) {
+                    Self::new(Phase::Moonfall, -magnitude)
+                } else {
+                    Self::new(Phase::Ground, -magnitude)
+                },
+            ),
             1 => Ok(Self::new(Phase::Rising, -magnitude)),
-            2 => Ok(if airborne || turning {
+            2 => Ok(if is_airborne(action) || is_turning(action) {
                 Self::new(Phase::Falling, magnitude)
             } else {
                 Self::settling(magnitude)
@@ -576,9 +584,9 @@ fn enemy_hitbox(wram: &[u8], slot: u16) -> Result<Option<types::Hitbox>, Outcome
             "prior-cut interactive roster occupied slot",
         ))
     } else {
-        let observed_solid = (read(source::ENEMY_PROPERTIES)? & 0x8000) != 0;
-        let observed_frozen = read(source::ENEMY_FROZEN_TIMER)? != 0;
-        Ok(if observed_solid || observed_frozen {
+        let properties = read(source::ENEMY_PROPERTIES)?;
+        let frozen_timer = read(source::ENEMY_FROZEN_TIMER)?;
+        Ok(if (properties & 0x8000) != 0 || frozen_timer != 0 {
             Some(types::Hitbox {
                 centre: types::Pair {
                     x: Wrapping(read(source::ENEMY_X_POS)?),
@@ -715,20 +723,23 @@ pub(crate) struct Expected {
 }
 
 impl Expected {
+    const fn is_output_cut(&self, cut: u64) -> bool {
+        !matches!(self.selection.output_cut, Some(at) if at != cut)
+    }
+
     pub(crate) fn read(&mut self, cut: u64) -> Result<super::readers::ExpectedCut, Outcome> {
         let record = super::readers::record(&mut self.cache, cut)?;
         let wram = &record.wram;
-        let outputs_selected = !matches!(self.selection.output_cut, Some(at) if at != cut);
         let semantics = expected(wram, &self.selection.fields)?;
         let mut fields = semantics.clone();
-        if outputs_selected {
+        if self.is_output_cut(cut) {
             fields.extend(self.outputs(wram)?);
         }
         Ok(super::readers::ExpectedCut {
             fields,
             semantic_count: semantics.len(),
             semantics,
-            output_count: if outputs_selected {
+            output_count: if self.is_output_cut(cut) {
                 self.selection.outputs.len()
             } else {
                 0
