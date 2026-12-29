@@ -12,12 +12,12 @@ fn pinned_rom_installation_reads_back_and_replaces_a_damaged_cache() {
     let loaded = cache::load(&file).unwrap();
     assert!(assets.eq(&loaded));
 
-    let mut bytes = std::fs::read(&file).unwrap();
-    *bytes.last_mut().unwrap() ^= 1;
-    std::fs::write(&file, &bytes).unwrap();
+    let bytes = std::fs::read(&file).unwrap();
+    let (&last, body) = bytes.split_last().unwrap();
+    let damaged: Vec<u8> = body.iter().copied().chain([last ^ 1]).collect();
+    std::fs::write(&file, &damaged).unwrap();
     assert_eq!(cache::load(&file).err(), Some(Fault::Fingerprint));
-    let _ = bytes.pop().unwrap();
-    std::fs::write(&file, &bytes).unwrap();
+    std::fs::write(&file, body).unwrap();
     assert!(matches!(cache::load(&file), Err(Fault::Decode(_))));
     install(&rom, &file).unwrap();
     assert!(cache::load(&file).unwrap().eq(&loaded));
