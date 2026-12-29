@@ -605,13 +605,19 @@ fn page_number(page: PageScript) -> u8 {
     }
 }
 
-fn room_named(name: &str) -> Option<IntroRoom> {
+fn room_lookup(name: &str) -> Option<Option<IntroRoom>> {
     match name {
-        "" => None,
-        "fight" => Some(IntroRoom::Fight),
-        "discovery" => Some(IntroRoom::Discovery),
-        _ => panic!("no room {name}"),
+        "" => Some(None),
+        "fight" => Some(Some(IntroRoom::Fight)),
+        "discovery" => Some(Some(IntroRoom::Discovery)),
+        _ => None,
     }
+}
+
+fn room_named(name: &str) -> Option<IntroRoom> {
+    let found = room_lookup(name);
+    assert_ne!(found, None, "no room {name}");
+    found.expect("no room")
 }
 
 fn room_name(room: IntroRoom) -> String {
