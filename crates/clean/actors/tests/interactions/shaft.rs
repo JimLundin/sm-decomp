@@ -275,7 +275,7 @@ fn expected_slots(rows: &[OccupiedSlot]) -> Vec<ProjectedSlot> {
 }
 
 fn restore(all_slots: Option<SavedEffect>, occupied: &[OccupiedSlot]) -> EffectSlots {
-    let mut places = *EffectSlots::default().places();
+    let &(mut places) = EffectSlots::default().places();
     places.fill(all_slots.map(SavedEffect::effect));
     for entry in occupied {
         let saved = SavedEffect {
