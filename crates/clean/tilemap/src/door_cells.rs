@@ -42,6 +42,19 @@ impl DoorContact {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LocatedDoorContact {
+    pub cell: Cell,
+    pub contact: DoorContact,
+}
+
+impl LocatedDoorContact {
+    fn of(at: Cell, cell: &RoomCell, content: &RoomContent) -> Result<Self, DoorRefusal> {
+        let contact = DoorContact::at(cell, content)?;
+        Ok(Self { cell: at, contact })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DoorStamp {
     pub door: DoorPlace,
     pub at: Cell,
@@ -82,10 +95,10 @@ impl RoomCells {
     pub fn room_door_contacts(
         &self,
         content: &RoomContent,
-    ) -> impl Iterator<Item = Result<(Cell, DoorContact), DoorRefusal>> {
+    ) -> impl Iterator<Item = Result<LocatedDoorContact, DoorRefusal>> {
         self.iter_cells()
             .filter(|(_, cell)| cell.kind == CellKind::Door)
-            .map(|(at, cell)| DoorContact::at(cell, content).map(|contact| (at, contact)))
+            .map(|(at, cell)| LocatedDoorContact::of(at, cell, content))
     }
 
     pub fn door_contacts(

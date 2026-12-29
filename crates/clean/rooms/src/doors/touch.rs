@@ -34,7 +34,7 @@ impl DoorCell {
         cells
             .room_door_contacts(content)
             .filter_map(|row| match row {
-                Ok((cell, contact)) => Self::from_contact(cell, contact, &mut dark_beyond)
+                Ok(located) => Self::from_contact(located.cell, located.contact, &mut dark_beyond)
                     .map_err(Unlisted::Beyond)
                     .transpose(),
                 Err(refusal) => Some(Err(Unlisted::Refused(refusal))),

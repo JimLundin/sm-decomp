@@ -4,9 +4,10 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 use session::progress::Version;
 use tilemap::{
-    DoorContact, DoorRefusal, Places, RoomCells, Screens, ScreensAtStart, ScreensSize, State,
+    DoorContact, DoorRefusal, LocatedDoorContact, Places, RoomCells, Screens, ScreensAtStart,
+    ScreensSize, State,
 };
-use types::{Cell, Pair};
+use types::Pair;
 
 use crate::doors::DoorCell;
 use crate::loader::content::{LoaderPlans, RoomPlan, VersionPlan};
@@ -173,11 +174,6 @@ fn build_sized(
     })
 }
 
-struct LocatedDoorContact {
-    cell: Cell,
-    contact: DoorContact,
-}
-
 fn door_cells(
     cells: &RoomCells,
     plan: &VersionPlan,
@@ -185,7 +181,6 @@ fn door_cells(
 ) -> Result<Vec<DoorCell>, RoomLoadRefusal> {
     let contacts = cells
         .room_door_contacts(&plan.blocks)
-        .map(|row| row.map(|(cell, contact)| LocatedDoorContact { cell, contact }))
         .collect::<Result<Vec<LocatedDoorContact>, DoorRefusal>>()
         .map_err(RoomLoadRefusal::DoorCellRefused)?;
     if plan.blocks.doors.iter().any(|exit|
