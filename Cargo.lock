@@ -12,6 +12,7 @@ dependencies = [
  "serde",
  "shared_random",
  "sound",
+ "thiserror",
  "toml",
  "types",
  "vector_file",
@@ -46,6 +47,7 @@ version = "0.1.0"
 dependencies = [
  "render",
  "serde",
+ "thiserror",
  "toml",
  "types",
  "vector_file",
@@ -58,6 +60,7 @@ dependencies = [
  "enum-map",
  "serde",
  "serde-big-array",
+ "thiserror",
 ]
 
 [[package]]
@@ -311,6 +314,7 @@ dependencies = [
  "serde",
  "serde-big-array",
  "sound",
+ "thiserror",
  "toml",
  "types",
  "vector_file",
@@ -404,6 +408,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "sha2",
+ "thiserror",
  "toml",
  "winnow",
 ]
@@ -439,6 +444,7 @@ dependencies = [
  "render",
  "serde",
  "sound",
+ "thiserror",
  "toml",
  "types",
  "vector_file",
@@ -516,6 +522,7 @@ name = "render"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "thiserror",
  "toml",
  "types",
  "vector_file",
@@ -536,6 +543,7 @@ dependencies = [
  "session",
  "shared_random",
  "sound",
+ "thiserror",
  "tilemap",
  "toml",
  "types",
@@ -681,6 +689,7 @@ version = "0.1.0"
 dependencies = [
  "enum-map",
  "serde",
+ "thiserror",
  "toml",
  "types",
  "vector_file",
@@ -739,6 +748,7 @@ dependencies = [
  "player",
  "serde",
  "sound",
+ "thiserror",
  "toml",
  "types",
  "vector_file",
@@ -795,6 +805,7 @@ version = "0.1.0"
 dependencies = [
  "enum-map",
  "serde",
+ "thiserror",
 ]
 
 [[package]]
@@ -808,6 +819,7 @@ name = "vector_file"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "thiserror",
  "toml",
 ]
 
@@ -839,6 +851,7 @@ dependencies = [
  "shared_random",
  "sound",
  "tempfile",
+ "thiserror",
  "tilemap",
  "toml",
  "types",

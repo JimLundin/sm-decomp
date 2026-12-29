@@ -7,6 +7,7 @@ publish.workspace = true
 description = "The world-doors, world-intro-rooms, world-landing-load, world-room-loader and world-shaft-entry models, built from their behaviour specs"
 
 [dependencies]
+thiserror = { workspace = true }
 actors = { path = "../actors" }
 camera = { path = "../camera" }
 effects = { path = "../effects" }

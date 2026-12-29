@@ -8,12 +8,10 @@ publish.workspace = true
 description = "The oracle harness: the unmodified ROM on an emulator, recorded per video frame"
 
 [dependencies]
+thiserror = { workspace = true }
 oracle_record = { path = "../oracle_record" }
 sha2.workspace = true
 winnow.workspace = true
-
-[dev-dependencies]
-thiserror = { workspace = true }
 
 [[bin]]
 name = "oracle"
