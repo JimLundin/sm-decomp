@@ -20,10 +20,18 @@ impl OpeningReplay {
     fn play_cuts(&mut self, rows: &mut super::Rows, cuts: core::ops::RangeInclusive<u64>) {
         for cut in cuts {
             let current = rows.record(cut).unwrap();
-            let observed = ObservedCut::new(&self.previous, &current, cut);
-            let _ = self.run.step(observed, None).unwrap();
-            self.previous = current;
+            self.advance(current, cut);
         }
+    }
+
+    fn advance(&mut self, current: oracle_record::FrameRecord, cut: u64) {
+        let observed = ObservedCut::new(&self.previous, &current, cut);
+        let _ = self.run.step(observed, None).unwrap();
+        self.settle(current);
+    }
+
+    fn settle(&mut self, current: oracle_record::FrameRecord) {
+        self.previous = current;
     }
 }
 
@@ -90,16 +98,13 @@ fn first_requested_nmi_begins_the_logo_fade() {
     let sources = crate::replay::played::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
     let mut rows = super::super::open_rows(&sources, &lock, "any-power-on").unwrap();
-    let OpeningReplay {
-        mut run,
-        mut previous,
-    } = start_opening(&sources.rom, &mut rows);
+    let mut opening = start_opening(&sources.rom, &mut rows);
     for cut in 1..=FIRST_REQUESTED {
         let current = rows.record(cut).unwrap();
-        let observed = ObservedCut::new(&previous, &current, cut);
+        let observed = ObservedCut::new(&opening.previous, &current, cut);
         assert_eq!(observed.is_finished(), cut == FIRST_REQUESTED);
-        let _ = run.step(observed, None).unwrap();
-        let found = power_on(run.state().unwrap());
+        opening.advance(current, cut);
+        let found = power_on(opening.run.state().unwrap());
         assert_ne!(found, None, "boot at cut {cut}");
         let boot = found.unwrap();
         if cut == FIRST_REQUESTED {
@@ -111,7 +116,6 @@ fn first_requested_nmi_begins_the_logo_fade() {
         } else {
             assert_eq!(boot.screen, super::ScreenLight::Blank(boot.screen.level()));
         }
-        previous = current;
     }
 }
 
@@ -242,6 +246,19 @@ fn check_hidden_draws(run: &super::Run, intro: &super::front_end::PlayingIntro) 
     );
 }
 
+const UNFINISHED_RESUMES: [u64; 7] = [569, 2219, 2320, 2325, 2350, 3517, 4323];
+const RESUME_CHECKPOINTS: [u64; 17] = [
+    0, 17, 32, 33, 152, 167, 168, 252, 253, 270, 271, 307, 308, 309, 2474, 2614, 2615,
+];
+
+fn is_resume_point(cut: u64) -> bool {
+    RESUME_CHECKPOINTS.contains(&cut) || UNFINISHED_RESUMES.contains(&cut)
+}
+
+fn resume_checkpoint_before(cut: u64) -> Option<u64> {
+    Some(cut.saturating_sub(1)).filter(|&earlier| is_resume_point(earlier))
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn power_on_resumes_after_opening_and_battle_setup() {
@@ -249,39 +266,34 @@ fn power_on_resumes_after_opening_and_battle_setup() {
     let sources = crate::replay::played::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
     let mut rows = super::super::open_rows(&sources, &lock, "any-power-on").unwrap();
-    let OpeningReplay {
-        run: mut uninterrupted,
-        mut previous,
-    } = start_opening(&sources.rom, &mut rows);
-    let mut restored = 0;
-    let unfinished = [569, 2219, 2320, 2325, 2350, 3517, 4323];
-    let checkpoints = [
-        0, 17, 32, 33, 152, 167, 168, 252, 253, 270, 271, 307, 308, 309, 2474, 2614, 2615,
-    ];
+    let mut opening = start_opening(&sources.rom, &mut rows);
     for cut in 1..=LAST_HELD_CUT {
         let frame = rows.record(cut).unwrap();
         check_first_missile(&frame, cut);
-        let prior = cut.saturating_sub(1);
-        let checkpoint = Some(prior)
-            .filter(|earlier| checkpoints.contains(earlier) || unfinished.contains(earlier));
-        let super::TurnResult { journey, .. } = uninterrupted
-            .step(ObservedCut::new(&previous, &frame, cut), checkpoint)
+        let checkpoint = resume_checkpoint_before(cut);
+        let super::TurnResult { journey, .. } = opening
+            .run
+            .step(ObservedCut::new(&opening.previous, &frame, cut), checkpoint)
             .unwrap();
-        restored += usize::from(checkpoint.is_some());
         if cut == LAST_HELD_CUT {
             check_flight_entry(
-                &uninterrupted.fork(cut).unwrap(),
+                &opening.run.fork(cut).unwrap(),
                 &journey.unwrap(),
-                ObservedCut::new(&previous, &frame, cut),
+                ObservedCut::new(&opening.previous, &frame, cut),
             );
         }
-        check_opening_cut(&uninterrupted, &frame, cut);
-        if unfinished.contains(&cut) {
+        check_opening_cut(&opening.run, &frame, cut);
+        if UNFINISHED_RESUMES.contains(&cut) {
             assert_eq!(super::cut_end(&frame), CutEnd::Unfinished);
         }
-        previous = frame;
+        opening.settle(frame);
     }
-    assert_eq!(restored, checkpoints.len() + unfinished.len());
+    assert_eq!(
+        (1..=LAST_HELD_CUT)
+            .filter_map(resume_checkpoint_before)
+            .count(),
+        RESUME_CHECKPOINTS.len() + UNFINISHED_RESUMES.len()
+    );
 }
 
 fn check_first_missile(frame: &oracle_record::FrameRecord, cut: u64) {
@@ -1459,24 +1471,20 @@ fn flashback_picture_exposes_encounter_draw_and_colours_when_work_resumes() {
     let sources = super::super::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
     let mut rows = super::super::open_rows(&sources, &lock, "any-power-on").unwrap();
-    let OpeningReplay {
-        mut run,
-        mut previous,
-    } = start_opening(&sources.rom, &mut rows);
+    let mut opening = start_opening(&sources.rom, &mut rows);
     for cut in 1..=RECOVERY {
         let current = rows.record(cut).unwrap();
+        let OpeningReplay { run, previous } = &opening;
         if super::intro_picture_boundary(cut).is_some() {
-            check_unsampled_colour(&run, ObservedCut::new(&previous, &current, cut));
+            check_unsampled_colour(run, ObservedCut::new(previous, &current, cut));
         }
         if super::intro_picture_boundary(cut) == Some(super::IntroPicture::Published) {
-            check_moved_encounter(&run, ObservedCut::new(&previous, &current, cut));
+            check_moved_encounter(run, ObservedCut::new(previous, &current, cut));
         }
         if matches!(cut, 2_388 | 2_389 | 2_394 | 2_426) {
-            check_suit_tint(&run, &previous, &current, cut);
+            check_suit_tint(run, previous, &current, cut);
         }
-        let cut_observation = ObservedCut::new(&previous, &current, cut);
-        let _ = run.step(cut_observation, None).unwrap();
-        previous = current;
+        opening.advance(current, cut);
     }
 }
 
