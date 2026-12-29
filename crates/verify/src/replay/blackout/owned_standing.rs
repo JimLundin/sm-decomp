@@ -77,12 +77,12 @@ fn first_owners(
     let format = game::exact::save_files::Format(assets.save.clone());
     let rom = image.lorom();
     let seed::StartOwners {
-        mut state,
+        state: started,
         video,
         cartridge,
         clock,
     } = seed::read(prior, rom, &format, super::Entry::Ordinary)?;
-    let hud = carried_hud(prior, &assets.screens, &mut state)?;
+    let CarriedHud { state, assets: hud } = carried_hud(prior, &assets.screens, started)?;
     let standing = assets.standing_samus.clone();
     Ok(StandingOwners {
         state: game::State {
@@ -93,7 +93,7 @@ fn first_owners(
             ..game::State::default()
         },
         content: blackout::Content {
-            figures: assets.looks.clock.clone(),
+            figures: assets.looks.clock,
             format,
             standing: Some(standing),
             hud: Some(hud),
@@ -109,11 +109,16 @@ fn first_owners(
     })
 }
 
+struct CarriedHud {
+    state: blackout::State,
+    assets: blackout::HudContent,
+}
+
 fn carried_hud(
     prior: &oracle_record::FrameRecord,
     screens: &data::assets::Screens,
-    state: &mut blackout::State,
-) -> Result<blackout::HudContent, Outcome> {
+    state: blackout::State,
+) -> Result<CarriedHud, Outcome> {
     let wram = &prior.wram;
     let map = crate::replay::hud::map(screens, wram)?;
     let map_room = crate::replay::hud::room_from_words(
@@ -129,9 +134,10 @@ fn carried_hud(
             crate::replay::hud::map_collection(wram)?,
         ),
     );
-    state.hud = Some(model);
-    state.owners.countdown = ::hud::Countdown::Dormant;
-    Ok(assets)
+    Ok(CarriedHud {
+        state: super::hud::locked(state, model),
+        assets,
+    })
 }
 
 #[test]

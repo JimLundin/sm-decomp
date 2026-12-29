@@ -109,14 +109,20 @@ fn doorway(id: DoorwayId, room: RoomId, way: Heading) -> Doorway {
 }
 
 fn install(
-    rooms: &mut Rooms,
+    rooms: Rooms,
     source: world::Room,
-    mut others: Vec<world::Room>,
-    mut doors: Vec<Doorway>,
-) {
-    others.push(source);
-    doors.push(doorway(ENTRY, SOURCE, Heading::Right));
-    rooms.world = World::new(others, doors).unwrap();
+    others: Vec<world::Room>,
+    doors: Vec<Doorway>,
+) -> Rooms {
+    let world = World::new(
+        others.into_iter().chain([source]).collect(),
+        doors
+            .into_iter()
+            .chain([doorway(ENTRY, SOURCE, Heading::Right)])
+            .collect(),
+    )
+    .unwrap();
+    Rooms { world, ..rooms }
 }
 
 fn geometry(room: &passage::Room) -> game::production::world::MovementWorld {

@@ -86,6 +86,20 @@ pub enum Start {
     },
 }
 
+impl Start {
+    #[must_use]
+    pub const fn sender_control(&self) -> Option<&SenderOfferControl> {
+        match self {
+            Self::ConstructedSenderOffer { control } => Some(control),
+            Self::PlayedContinuation { .. }
+            | Self::NativeOpportunity { .. }
+            | Self::NativeSenderOffer { .. }
+            | Self::CacheCut { .. }
+            | Self::NativeSeed { .. } => None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct SenderOfferControl {

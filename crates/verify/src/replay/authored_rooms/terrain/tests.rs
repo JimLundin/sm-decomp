@@ -1,6 +1,7 @@
 use super::{Geometry, LoadFault, Placement, Shape, Stage, Terrain, place};
-use data::level::{Block, BlockKind};
+use data::level::{Block, BlockKind, Slope};
 use types::Flip;
+use types::room_cell::RoomMarkFlag;
 
 const STEPPED: &str = r#"stepped = ["Open", "Solid", "Open", "Solid"]"#;
 const FLOOR: &str = "floor = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]";
@@ -24,7 +25,13 @@ fn terrain_placement_rejects_columns_before_they_can_alias_another_row() {
 
     place(&mut level, 2, &valid).unwrap();
     let [_, shifted, next_row, ..] = level;
-    assert!(matches!(shifted.kind, BlockKind::Slope(_)));
+    assert_eq!(
+        shifted,
+        Block {
+            kind: BlockKind::Slope(Slope::packed(valid.shape, valid.flip, RoomMarkFlag::Clear)),
+            ..blank
+        }
+    );
     assert_eq!(next_row, blank);
 }
 

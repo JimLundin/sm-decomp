@@ -18,7 +18,7 @@ enum SemanticValue {
     EchoWrites(EchoWrites),
 }
 
-#[derive(PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 enum ValueKind {
     Quantity,
     ReleasePhase,

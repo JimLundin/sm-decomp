@@ -50,12 +50,15 @@ pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<ShaftSeed, Outco
     let entry =
         entry_at(explosion::word(record, 0x998)?, record.cut).unwrap_or(blackout::Entry::Ordinary);
     let blackout::seed::StartOwners {
-        state: mut blackout,
+        state: started,
         mut video,
         cartridge,
         clock,
     } = blackout::seed::read(record, rom, &format, entry)?;
-    let hud = blackout::hud::admit(record, &assets.screens, &mut blackout)?;
+    let blackout::hud::AdmittedHud {
+        state: blackout,
+        content: hud,
+    } = blackout::hud::admit(record, &assets.screens, started)?;
     blackout::standing::prepare_art(
         record,
         &mut video,
