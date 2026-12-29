@@ -242,6 +242,45 @@ struct PhaseTurn {
     effect: PhaseEffect,
 }
 
+const fn rumbling_on(
+    remaining: RumbleTurns,
+    wait: BurstWait,
+    point: BurstPoint,
+) -> ShaftOverlayPhase {
+    ShaftOverlayPhase::Rumbling {
+        remaining: remaining.count_down(),
+        wait: wait.count_down(),
+        point,
+    }
+}
+
+fn hidden_turn(lights: LightsInputs, rules: &Rules) -> PhaseTurn {
+    PhaseTurn {
+        phase: ShaftOverlayPhase::Hidden,
+        effect: PhaseEffect::Lights(Lights::step(lights, rules)),
+    }
+}
+
+fn opening_turn(lights: LightsInputs, rules: &Rules) -> PhaseTurn {
+    let effect = PhaseEffect::Lights(Lights::step(lights, rules));
+    let phase = match lights.stage {
+        Stage::Escape => rumble_starts(),
+        Stage::Calm | Stage::Getaway => ShaftOverlayPhase::Opening,
+    };
+    PhaseTurn { phase, effect }
+}
+
+const fn bursting_turn(remaining: RumbleTurns, point: BurstPoint, burst: RumbleBurst) -> PhaseTurn {
+    PhaseTurn {
+        phase: ShaftOverlayPhase::Rumbling {
+            remaining: remaining.count_down(),
+            wait: BurstWait::MAX,
+            point: next_point(point),
+        },
+        effect: PhaseEffect::Burst(burst),
+    }
+}
+
 pub fn turn_shaft_overlay(
     overlay: &mut ShaftOverlay,
     lights: LightsInputs,
@@ -250,14 +289,7 @@ pub fn turn_shaft_overlay(
 ) -> OverlayTurn {
     overlay.clock.advance(Participation::Ran);
     let PhaseTurn { phase, effect } = match overlay.phase {
-        ShaftOverlayPhase::Opening => {
-            let effect = PhaseEffect::Lights(Lights::step(lights, rules));
-            let phase = match lights.stage {
-                Stage::Escape => rumble_starts(),
-                Stage::Calm | Stage::Getaway => ShaftOverlayPhase::Opening,
-            };
-            PhaseTurn { phase, effect }
-        }
+        ShaftOverlayPhase::Opening => opening_turn(lights, rules),
         ShaftOverlayPhase::Rumbling {
             remaining: RumbleTurns::ZERO,
             ..
@@ -269,33 +301,20 @@ pub fn turn_shaft_overlay(
             remaining,
             wait: BurstWait::ZERO,
             point,
-        } => {
-            let effect = PhaseEffect::Burst(burst(overlay.anchor, point, draw_random()));
-            PhaseTurn {
-                phase: ShaftOverlayPhase::Rumbling {
-                    remaining: remaining.count_down(),
-                    wait: BurstWait::MAX,
-                    point: next_point(point),
-                },
-                effect,
-            }
-        }
+        } => bursting_turn(
+            remaining,
+            point,
+            burst(overlay.anchor, point, draw_random()),
+        ),
         ShaftOverlayPhase::Rumbling {
             remaining,
             wait,
             point,
         } => PhaseTurn {
-            phase: ShaftOverlayPhase::Rumbling {
-                remaining: remaining.count_down(),
-                wait: wait.count_down(),
-                point,
-            },
+            phase: rumbling_on(remaining, wait, point),
             effect: PhaseEffect::Quiet,
         },
-        ShaftOverlayPhase::Hidden => PhaseTurn {
-            phase: ShaftOverlayPhase::Hidden,
-            effect: PhaseEffect::Lights(Lights::step(lights, rules)),
-        },
+        ShaftOverlayPhase::Hidden => hidden_turn(lights, rules),
     };
     overlay.enter(phase, program);
     effect.with_figure(overlay.figure(program))
