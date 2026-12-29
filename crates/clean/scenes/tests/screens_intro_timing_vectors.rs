@@ -390,6 +390,10 @@ impl Room {
             heard: Vec::new(),
         }
     }
+
+    const fn show_art(&mut self, art: EncounterArt) {
+        self.art = art;
+    }
 }
 
 const fn turned_room(turn: IntroRoomTurn) -> IntroRoom {
@@ -940,7 +944,7 @@ impl Run {
         self.pad = cut.pad.unwrap_or(self.pad);
         self.track_waits = cut.track_waits.unwrap_or(self.track_waits);
         if let Some(next) = EncounterArt::of(cut.next_picture) {
-            self.room.art = next;
+            self.room.show_art(next);
         }
         let offered = IntroCut {
             permissions: cut
@@ -1383,8 +1387,17 @@ const PAGE_ONE_HEIGHT: i16 = 8;
 
 #[test]
 fn the_fight_starts_from_the_current_picture_height() {
-    let mut fight = FightTurn::from_vector(Installation::Accepted);
-    fight.state.scene.height = PAGE_ONE_HEIGHT;
+    let start = FightTurn::from_vector(Installation::Accepted);
+    let mut fight = FightTurn {
+        state: Timing {
+            scene: IntroState {
+                height: PAGE_ONE_HEIGHT,
+                ..start.state.scene
+            },
+            ..start.state
+        },
+        ..start
+    };
     fight.take_cut();
     let FightTurn { room, events, .. } = fight;
     assert_eq!(

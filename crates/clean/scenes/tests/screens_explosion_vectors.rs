@@ -1204,15 +1204,17 @@ fn held_draws_matches_the_unfinished_report() {
 #[test]
 fn held_draws_uses_the_scene_tracks_to_admit_the_cursor() {
     let scene = shipped_scene(None);
-    let mut other_scene = scene.clone();
-    other_scene.tracks[BurstGroup::First] = track(
-        TrackPlan {
-            pictures: 1,
-            frames: 1,
-            blank: None,
-            passes: 1,
-        },
-        colours("Bursts"),
+    let other_scene = with_first_track(
+        scene.clone(),
+        track(
+            TrackPlan {
+                pictures: 1,
+                frames: 1,
+                blank: None,
+                passes: 1,
+            },
+            colours("Bursts"),
+        ),
     );
     let burst = Burst {
         id: BurstId {
@@ -1278,8 +1280,26 @@ fn held_draws_admits_bursts_even_while_the_scene_is_pending() {
 
 #[test]
 fn imported_asteroid_motion_wraps_a_negative_fraction_after_addition() {
-    let mut scene = shipped_scene(None);
-    scene.sky.asteroids[AsteroidField::Large].speed = subpixels(-0.25);
+    let shipped = shipped_scene(None);
+    let SkyContent {
+        asteroids,
+        backdrop,
+        palette,
+    } = shipped.sky;
+    let scene = ExplosionScene {
+        sky: SkyContent {
+            asteroids: asteroids.map(|field, asteroid| match field {
+                AsteroidField::Large => AsteroidContent {
+                    speed: subpixels(-0.25),
+                    ..asteroid
+                },
+                AsteroidField::Small => asteroid,
+            }),
+            backdrop,
+            palette,
+        },
+        ..shipped
+    };
     let mut station = stand_in_station(ExplosionState {
         stage: ExplosionStage::WaitingForMusic,
         asteroids: EnumMap::from_array([subpixels(0.125), types::ZERO]),
@@ -1305,12 +1325,12 @@ fn imported_asteroid_motion_wraps_a_negative_fraction_after_addition() {
 
 fn blank_burst_scene(blank_hold: program::Frames) -> ExplosionScene {
     let shipped = shipped_scene(None);
-    let mut scene = ExplosionScene {
+    let scene = ExplosionScene {
         pivot: Pair { x: 30, y: 60 },
         ..shipped
     };
     let palette = scene.tracks[BurstGroup::First].palette.clone();
-    scene.tracks[BurstGroup::First] = BurstTrack::new(
+    let first = BurstTrack::new(
         program::Program(Vec::from([
             clip::show(BurstShow::Blank, blank_hold),
             program::Step::End,
@@ -1318,7 +1338,15 @@ fn blank_burst_scene(blank_hold: program::Frames) -> ExplosionScene {
         palette,
     )
     .unwrap();
-    scene
+    with_first_track(scene, first)
+}
+
+fn with_first_track(scene: ExplosionScene, first: BurstTrack) -> ExplosionScene {
+    let [final_track, _replaced, middle, last] = scene.tracks.into_array();
+    ExplosionScene {
+        tracks: EnumMap::from_array([final_track, first, middle, last]),
+        ..scene
+    }
 }
 
 fn advance_blank(explosion: &Explosion<'_>, current: &mut Station) {
