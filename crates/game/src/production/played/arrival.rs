@@ -158,16 +158,18 @@ impl super::State {
         let passing = frame.turn.passing;
         let content = frame.content;
         let news = news(passing.admitted.start);
-        if passing.timing.work_done.is_ready() {
-            Ok(Some(
+        if !passing.timing.work_done.is_ready() && news != types::Set::default() {
+            return Err(Fault::ArrivalNews);
+        }
+        let report = if passing.timing.work_done.is_ready() {
+            Some(
                 Self::arrival_scene(frame.progress, content, &self.palette.target, frame.rules)
                     .step(arrival, news, &content.owner_sets),
-            ))
-        } else if news == types::Set::default() {
-            Ok(None)
+            )
         } else {
-            Err(Fault::ArrivalNews)
-        }
+            None
+        };
+        Ok(report)
     }
 
     const fn show_opening(&mut self, visible: hud::NewFileHud) -> hud::UpperRow {
@@ -217,19 +219,14 @@ impl super::State {
         &mut self,
         work: &mut frame::RoomTurnFrame<'_>,
     ) -> Result<Option<Mode>, Fault> {
-        if self.arrival.arrival.stage == ArrivalStage::FadingIn {
-            self.fade_in(work)
-        } else {
-            Ok(None)
-        }
-    }
-
-    fn fade_in(&mut self, work: &mut frame::RoomTurnFrame<'_>) -> Result<Option<Mode>, Fault> {
         let timing = work.turn.passing.timing;
         let display = work.sinks.display;
         let progress: &Progress = work.progress;
         let content = work.content;
         let rules = work.rules;
+        if self.arrival.arrival.stage != ArrivalStage::FadingIn {
+            return Ok(None);
+        }
         let mut arrival = self.arrival.arrival;
         let report = Self::arrival_scene(progress, content, &self.palette.target, rules).step(
             &mut arrival,
