@@ -66,14 +66,20 @@ pub(crate) fn doors(wram: &[u8]) -> Result<Vec<Slot>, Outcome> {
 }
 
 pub(super) fn shaft_overlay_slot(wram: &[u8]) -> Result<Option<Slot>, Outcome> {
-    for slot in (0..SLOTS).map(Slot) {
-        if word(wram, slot, source::ENEMY_SPECIES)? == SPECIES
-            && word(wram, slot, source::ENEMY_PARAMETER_1)? == SHAFT_OVERLAY
-        {
-            return Ok(Some(slot));
-        }
+    (0..SLOTS)
+        .map(Slot)
+        .find_map(|slot| overlay_at(wram, slot).transpose())
+        .transpose()
+}
+
+fn overlay_at(wram: &[u8], slot: Slot) -> Result<Option<Slot>, Outcome> {
+    if word(wram, slot, source::ENEMY_SPECIES)? == SPECIES
+        && word(wram, slot, source::ENEMY_PARAMETER_1)? == SHAFT_OVERLAY
+    {
+        Ok(Some(slot))
+    } else {
+        Ok(None)
     }
-    Ok(None)
 }
 
 fn identity(wram: &[u8], slot: Slot) -> Result<DoorVariant, Outcome> {
