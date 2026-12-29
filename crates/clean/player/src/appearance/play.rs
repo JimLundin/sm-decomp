@@ -41,9 +41,6 @@ impl ClipPlay<'_> {
             self.clip.program(),
             &mut turn,
         );
-        if let Some(refusal) = turn.refused {
-            return Err(refusal);
-        }
         let left = ran
             .after
             .and_then(|cursor| ClipProgress::try_from(cursor).ok());
@@ -52,10 +49,13 @@ impl ClipPlay<'_> {
             (Some(remaining), _) => remaining,
             (None, _) => animation.progress,
         };
-        Ok(PlayedClip {
-            animation: turn.animation.with_progress(progress),
-            sound: turn.sound,
-        })
+        match turn.refused {
+            Some(refusal) => Err(refusal),
+            None => Ok(PlayedClip {
+                animation: turn.animation.with_progress(progress),
+                sound: turn.sound,
+            }),
+        }
     }
 }
 
