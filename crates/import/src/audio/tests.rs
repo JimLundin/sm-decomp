@@ -67,13 +67,18 @@ pub(super) struct UploadBlock<'a> {
     pub(super) payload: &'a [u8],
 }
 
+fn block_bytes(block: &UploadBlock<'_>) -> Vec<u8> {
+    [
+        u16::try_from(block.payload.len())
+            .unwrap()
+            .to_le_bytes()
+            .as_slice(),
+        &block.destination.to_le_bytes(),
+        block.payload,
+    ]
+    .concat()
+}
+
 pub(super) fn blocks(entries: &[UploadBlock<'_>]) -> Vec<u8> {
-    let mut image = Vec::new();
-    for block in entries {
-        image.extend(u16::try_from(block.payload.len()).unwrap().to_le_bytes());
-        image.extend(block.destination.to_le_bytes());
-        image.extend_from_slice(block.payload);
-    }
-    image.extend([0; 4]);
-    image
+    entries.iter().flat_map(block_bytes).chain([0; 4]).collect()
 }

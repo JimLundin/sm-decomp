@@ -144,8 +144,10 @@ impl Tracks {
             events.push(event);
         }
         if events.last() == Some(&MusicEvent::Complete) {
-            return Err(track_fault());
-        }
+            Err(track_fault())
+        } else {
+            Ok(())
+        }?;
         while events.last() != Some(&MusicEvent::Complete) {
             let event = self.event(&mut reader, calls.as_deref_mut(), resources)?;
             check_timing(events.last(), &event)?;
@@ -156,10 +158,11 @@ impl Tracks {
             .iter()
             .any(|old| start < old.end && old.start < reader.at)
         {
-            return Err(track_fault());
+            Err(track_fault())
+        } else {
+            self.used.push(start..reader.at);
+            Ok(events)
         }
-        self.used.push(start..reader.at);
-        Ok(events)
     }
 
     fn event(

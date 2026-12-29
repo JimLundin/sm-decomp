@@ -307,13 +307,12 @@ fn every_population_entry_keeps_its_slot_place_and_parameter() {
 fn a_room_can_omit_ridley_but_cannot_repeat_him_or_name_an_unregistered_species() {
     let at = RomAddress::new(0xa1, 0x8000);
     let none = population(&[entry(CERES_DOOR_PLACE, 0x10, [3, 0])]);
-    assert!(matches!(
-        room_population(Lorom::new(&none), at).unwrap().as_slice(),
-        [PopulationEntry {
-            family: ActorFamily::RidleyDoor,
-            ..
-        }]
-    ));
+    let families: Vec<ActorFamily> = room_population(Lorom::new(&none), at)
+        .unwrap()
+        .iter()
+        .map(|entry| entry.family)
+        .collect();
+    assert_eq!(families, [ActorFamily::RidleyDoor]);
     let twice = population(&[
         entry(CERES_RIDLEY_PLACE, 0x10, [0, 0]),
         entry(CERES_RIDLEY_PLACE, 0x20, [0, 0]),
