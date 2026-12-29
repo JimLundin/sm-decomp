@@ -153,8 +153,8 @@ rule = "samus-appearance/ClipPlays"
 responsibility = "played"
 file = "crates/game/src/production/played/samus.rs"
 before = '''        let player = play::Player {
-            state: &self.samus,'''
-after = '''        let mut reseeded = self.samus.clone();
+            state: &self.state.samus,'''
+after = '''        let mut reseeded = self.state.samus.clone();
         reseeded.appearance.animation.progress = player::appearance::ClipProgress::INITIAL;
         let player = play::Player {
             state: &reseeded,'''
@@ -229,9 +229,9 @@ name = "connected-stale-run"
 rule = "samus-movement/Dash"
 responsibility = "played"
 file = "crates/game/src/production/played/samus.rs"
-before = '''view_left: self.camera.position().x.pixel(),'''
-after = '''view_left: self.camera.position().x.pixel(),
-                    held: types::Buttons(inputs.held.0 | types::button::RUN.0),'''
+before = '''view_left: self.state.camera.position().x.pixel(),'''
+after = '''view_left: self.state.camera.position().x.pixel(),
+                    held: types::Buttons(self.inputs.held.0 | types::button::RUN.0),'''
 case = "chain-any-0003-DFD7/0-142"
 
 [[fault]]
@@ -577,8 +577,8 @@ name = "played-movement-choices-forgotten"
 responsibility = "played"
 file = "crates/game/src/production/played/samus.rs"
 before = '''        let player = play::Player {
-            state: &self.samus,'''
-after = '''        let mut forgetful = self.samus.clone();
+            state: &self.state.samus,'''
+after = '''        let mut forgetful = self.state.samus.clone();
         forgetful.movement.choices = player::movement::Choices::starting_in(forgetful.movement.pose);
         let player = play::Player {
             state: &forgetful,'''
@@ -607,8 +607,8 @@ case = "any-power-on/0-8600"
 name = "played-tail-hit-not-reacted"
 responsibility = "played"
 file = "crates/game/src/production/played/samus.rs"
-before = "(encounter.hit, energy),"
-after = "(None, energy),"
+before = "hit: encounter.hit,"
+after = "hit: None,"
 case = "chain-any-0006-E0B5/0-620"
 
 [[fault]]
@@ -966,9 +966,9 @@ case = "chain-any-0006-E0B5/0-727"
 name = "played-leap-letgo-jump-held"
 responsibility = "played"
 file = "crates/game/src/production/played/samus.rs"
-before = '''view_left: self.camera.position().x.pixel(),'''
-after = '''view_left: self.camera.position().x.pixel(),
-                    held: if self.samus.movement.run.dashing == player::movement::Dashing::On && self.samus.movement.pose.action == player::pose::Action::Leaping { types::Buttons(inputs.held.0 | types::button::JUMP.0) } else { inputs.held },'''
+before = '''view_left: self.state.camera.position().x.pixel(),'''
+after = '''view_left: self.state.camera.position().x.pixel(),
+                    held: if self.state.samus.movement.run.dashing == player::movement::Dashing::On && self.state.samus.movement.pose.action == player::pose::Action::Leaping { types::Buttons(self.inputs.held.0 | types::button::JUMP.0) } else { self.inputs.held },'''
 case = "chain-any-0006-E0B5/0-867"
 
 [[fault]]
@@ -1413,10 +1413,10 @@ before = '''        .and_then(RoomTurn::running)
     }'''
 after = '''        .and_then(RoomTurn::running)
         .map(|mut turn| {
-            if self.samus.movement.pose.action == player::pose::Action::Leaping
+            if self.state.samus.movement.pose.action == player::pose::Action::Leaping
                 && turn.report.outcome.as_ref().is_some_and(|outcome| outcome.floor_response.is_some())
             {
-                turn.report.samus.pose.facing = self.samus.movement.pose.facing;
+                turn.report.samus.pose.facing = self.state.samus.movement.pose.facing;
             }
             turn
         })

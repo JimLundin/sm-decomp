@@ -44,7 +44,7 @@ fn quiet_quake_prepares_back_scroll_and_absent_output_holds_it() {
     absent_video.picture.anchor = Some(ShaftAnchor(Scroll { x: 16, y: 32 }.pixels()));
     let prior = Scroll { x: 7, y: 9 };
     absent_video.picture.prepared = prior.pixels();
-    absent_video.video.batch.registers.scroll[1] = prior;
+    absent_video.video.batch.registers.set_back_scroll(prior);
     let quiet = absent.clone();
     let mut quiet_video = absent_video.clone();
 

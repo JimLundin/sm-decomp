@@ -1,3 +1,4 @@
+use super::{HerContact, MovingPlayer};
 use crate::production::played::tests::{content_with, inputs, rules, state};
 use data::assets::art::{Colour, RowColours};
 use data::assets::samus::palettes::SamusPalettes;
@@ -27,14 +28,22 @@ fn a_hit_throws_her_back_in_her_hurt_colours() {
     };
     let energy = types::WholeEnergy::new(84).unwrap();
     let mut sounds = state.effect_sender(&content).unwrap().batch();
-    let her = state
-        .her_frame(
-            (&frame_inputs, &[], &mut sounds),
-            (&content, &rules()),
-            (Some(contact), energy),
-        )
-        .unwrap()
-        .report;
+    let her = MovingPlayer {
+        state: &state,
+        inputs: &frame_inputs,
+        content: &content,
+        rules: &rules(),
+    }
+    .her_frame(
+        &[],
+        &mut sounds,
+        HerContact {
+            hit: Some(contact),
+            energy,
+        },
+    )
+    .unwrap()
+    .report;
     assert_eq!(
         her.outcome.as_ref().unwrap().push_started,
         player::movement::PushStart::Started
@@ -54,14 +63,22 @@ fn a_hit_throws_her_back_in_her_hurt_colours() {
         .samus
         .played(her.samus, &her, player::movement::JumpButton::Up);
     let initial_energy = types::WholeEnergy::new(99).unwrap();
-    let next = state
-        .her_frame(
-            (&frame_inputs, &[], &mut sounds),
-            (&content, &rules()),
-            (None, initial_energy),
-        )
-        .unwrap()
-        .report;
+    let next = MovingPlayer {
+        state: &state,
+        inputs: &frame_inputs,
+        content: &content,
+        rules: &rules(),
+    }
+    .her_frame(
+        &[],
+        &mut sounds,
+        HerContact {
+            hit: None,
+            energy: initial_energy,
+        },
+    )
+    .unwrap()
+    .report;
     assert_eq!(next.samus.knockback.time_left, PushFrames::new(3).unwrap());
     assert_eq!(next.samus.pose.action, Action::Recoiling);
     assert_eq!(next.appearance.hurt_count.frames(), 3);

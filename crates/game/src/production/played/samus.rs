@@ -102,10 +102,13 @@ impl play::EncounteredPlayerTurn for MovingPlayer<'_> {
     ) -> Result<RoomTurn, Fault> {
         let energy = self.state.energy_the_hit_leaves(encounter.hit);
         let play::FrameStartBlocking(blocking) = &encounter.blocking;
-        self.state.her_frame(
-            (self.inputs, blocking, sound),
-            (self.content, self.rules),
-            (encounter.hit, energy),
+        self.her_frame(
+            blocking,
+            sound,
+            HerContact {
+                hit: encounter.hit,
+                energy,
+            },
         )
     }
 }
@@ -149,21 +152,28 @@ impl RoomTurn {
     }
 }
 
-impl super::State {
-    pub(super) fn her_frame(
+#[derive(Clone, Copy, Debug)]
+struct HerContact {
+    hit: Option<play::PopulationHit>,
+    energy: types::WholeEnergy,
+}
+
+impl MovingPlayer<'_> {
+    fn her_frame(
         &self,
-        (inputs, blocking, sound): (&Inputs, &[types::Hitbox], &mut sound::EffectBatch),
-        (room_content, rules): (&Content, &Rules),
-        (hit, energy): (Option<play::PopulationHit>, types::WholeEnergy),
+        blocking: &[types::Hitbox],
+        sound: &mut sound::EffectBatch,
+        HerContact { hit, energy }: HerContact,
     ) -> Result<RoomTurn, Fault> {
-        play::admit_scroll_player(&self.samus, &inputs.items).map_err(Fault::ScrollPlayer)?;
-        let room = &self.passage.room;
+        play::admit_scroll_player(&self.state.samus, &self.inputs.items)
+            .map_err(Fault::ScrollPlayer)?;
+        let room = &self.state.passage.room;
         let terrain = world::room(&room.blocks.cells, &room.content, &room.enemies);
         let world = super::ceres_doors::WithDoors::new(terrain, blocking);
         let player = play::Player {
-            state: &self.samus,
+            state: &self.state.samus,
             world: &world,
-            content: content(room_content, rules),
+            content: content(self.content, self.rules),
         };
         play::RunningFrame {
             player,
@@ -171,8 +181,8 @@ impl super::State {
         }
         .run(
             &PlayerFrame {
-                view_left: self.camera.position().x.pixel(),
-                ..frame_inputs(inputs, hit.map(|contact| contact.hit), energy)
+                view_left: self.state.camera.position().x.pixel(),
+                ..frame_inputs(self.inputs, hit.map(|contact| contact.hit), energy)
             },
             player::appearance::BoostSound::Live(sound),
         )

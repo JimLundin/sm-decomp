@@ -304,7 +304,6 @@ impl PassageTiles<'_> {
     fn overlay(&mut self) -> Result<(), Fault> {
         let art = &self.content.graphics.as_ref().ok_or(Fault::Escape)?.shaft;
         super::room_video::ShaftOverlay::install(&mut self.room_video.video, art, self.display)
-            .ok_or(Fault::Escape)
     }
 
     fn tileset(&mut self, tileset: TilesetId) -> Result<(), Fault> {
@@ -315,9 +314,7 @@ impl PassageTiles<'_> {
             .get(tileset)
             .map(|selected| &selected.sheet)
             .ok_or(Fault::Load(LoadFault::Tileset))?;
-        self.room_video
-            .tileset(sheet, self.display)
-            .ok_or(Fault::Load(LoadFault::Tileset))
+        self.room_video.tileset(sheet, self.display)
     }
 
     fn background(&mut self, background: super::ShaftBackground) -> Result<(), Fault> {
@@ -335,7 +332,6 @@ impl PassageTiles<'_> {
     fn door_tiles(&mut self) -> Result<(), Fault> {
         self.room_video
             .install_door_tiles(self.content.rooms.world.enemy_sheets(), self.display)
-            .ok_or(Fault::DoorEnemyGraphics)
     }
 }
 
