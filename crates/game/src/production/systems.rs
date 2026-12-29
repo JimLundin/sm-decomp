@@ -738,17 +738,18 @@ fn advance_video_mode(
             SceneFrame::RidleyFlyby(passing),
         ) => played
             .step_flyby(
-                (
-                    world
+                played::station::FlybyWork {
+                    room_video: world
                         .video
                         .as_mut()
                         .and_then(VideoState::room_mut)
                         .ok_or(MISSING)?,
-                    world.frame_clock.as_mut().ok_or(MISSING)?,
-                    world.progress.as_mut().ok_or(MISSING)?,
-                ),
-                passing,
-                (content, rules.played.as_deref().ok_or(MISSING)?),
+                    clock: world.frame_clock.as_mut().ok_or(MISSING)?,
+                    progress: world.progress.as_mut().ok_or(MISSING)?,
+                    passing,
+                },
+                content,
+                rules.played.as_deref().ok_or(MISSING)?,
             )
             .map(|out| SceneOutputs::RidleyFlyby(Box::new(out)))
             .map_err(|fault| ProductionFault::Unsupported(Unsupported::Played(fault))),
