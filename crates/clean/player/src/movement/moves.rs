@@ -9,7 +9,7 @@ use crate::movement::run::{RunButtonDash, Stride};
 use crate::movement::samus::{Samus, Seat, WallTest};
 use crate::movement::tick::MovementTurn;
 use crate::movement::touchdown::FloorResponse;
-use crate::movement::travel::{DirectionalTravels, TravelDistance};
+use crate::movement::travel::{DirectionalTravels, TravelDistance, TravelKind, TravelledDistances};
 use crate::movement::vertical::{Course, VerticalTravel};
 use crate::pose::{Action, Body};
 use types::button::{JUMP, LEFT};
@@ -93,14 +93,26 @@ impl PosedMovement {
     };
 }
 
+fn getaway_heading(by: Fixed, stored: Heading) -> Heading {
+    if by == ZERO {
+        stored
+    } else {
+        horizontal_heading(by)
+    }
+}
+
+fn is_getaway_stopped(stop: Option<Stop>, actual: Heading, stored: Heading) -> bool {
+    stop == Some(Stop::Enemy) || stop.is_some() && actual == stored
+}
+
 impl Samus {
     pub(crate) fn getaway_moves<W: World>(
         &mut self,
         side: Side,
         t: &mut MovementTurn<W>,
     ) -> Asked<MovesMade, W> {
-        let start = *self;
-        let mut travelled = DirectionalTravels::default();
+        let &start: &Self = self;
+        let mut travelled = TravelledDistances::fresh();
         self.run.pushed(t.rules);
         self.run.head(side);
         let reduced = t
@@ -109,24 +121,29 @@ impl Samus {
             .reduce(self.run.speed + self.run.dash);
         let by = displacement(reduced, side, t.frame.getaway_carry, t.rules.move_limit);
         let stored = side.heading();
-        let actual = if by == ZERO {
-            stored
-        } else {
-            horizontal_heading(by)
-        };
+        let actual = getaway_heading(by, stored);
         let from = self.bounds(t);
         let terrain = from.axis(actual, by.size(), Probe::Move);
         let enemy = from.axis(stored, by.size(), Probe::Move);
         let moved = t.shove_sideways(terrain, enemy)?;
         self.position = moved.to;
-        travelled[actual] = moved.accepted;
+        travelled.record(TravelKind::Walk, actual, moved.accepted);
         self.slope_checks(t)?;
-        if moved.stop == Some(Stop::Enemy) || moved.stop.is_some() && actual == stored {
+        let falling = if is_getaway_stopped(moved.stop, actual, stored) {
             self.stop_getaway(reduced);
-        } else if let Some(down) = self.getaway.downward_speed() {
+            None
+        } else {
+            self.getaway.downward_speed()
+        };
+        if let Some(down) = falling {
             let _ = self.vertical_step(down, &mut travelled, t)?;
         }
-        Ok(MovesMade::without_pose_contacts(start, *self, travelled))
+        let &left: &Self = self;
+        Ok(MovesMade::without_pose_contacts(
+            start,
+            left,
+            travelled.travels,
+        ))
     }
 
     const fn stop_getaway(&mut self, release_speed: Fixed) {
@@ -142,8 +159,8 @@ impl Samus {
         situation: &Situation,
         t: &mut MovementTurn<W>,
     ) -> Asked<MovesMade, W> {
-        let start = *self;
-        let mut travelled = DirectionalTravels::default();
+        let &start: &Self = self;
+        let mut travelled = TravelledDistances::fresh();
         self.vertical.end_rise(situation.doing, t.frame.pad);
         let posed = if self.is_riding_elevator(t.frame) {
             let _ = self.vertical_step(t.rules.elevator_descent, &mut travelled, t)?;
@@ -154,7 +171,7 @@ impl Samus {
                 Facing::Left | Facing::Right => self.move_as_posed(situation, &mut travelled, t)?,
             }
         };
-        let left = *self;
+        let &left: &Self = self;
         self.vertical.meet_in_moves(posed.contact.met);
         let met = if posed.horizontal_stop.is_some() && self.pose.action == Action::Running {
             Some(Met::Wall)
@@ -166,7 +183,7 @@ impl Samus {
             met,
             floor_stop: posed.contact.floor_stop,
             wall_test: posed.wall_test,
-            travelled,
+            travelled: travelled.travels,
             run_button_dash: posed.run_button_dash,
             left,
         })
@@ -197,7 +214,7 @@ impl Samus {
     fn move_as_posed<W: World>(
         &mut self,
         s: &Situation,
-        travelled: &mut DirectionalTravels,
+        travelled: &mut TravelledDistances,
         t: &mut MovementTurn<W>,
     ) -> Asked<PosedMovement, W> {
         let moves = self.motion(s);
@@ -208,13 +225,13 @@ impl Samus {
         let horizontal = self.walk_as_posed(plan, travelled, t)?;
         let wall_test = self.near_wall(t)?;
         self.vertical.space_jump(s.doing, self.run.dash, t);
-        let contact = if wall_test == WallTest::Kicked {
-            VerticalContact {
+        let contact = match (wall_test, s.doing) {
+            (WallTest::Kicked, _) => VerticalContact {
                 met: Some(Met::WallKick),
                 floor_stop: None,
-            }
-        } else if s.doing != Doing::TakingOff {
-            self.vertical_move(
+            },
+            (_, Doing::TakingOff) => VerticalContact::NONE,
+            (_, _) => self.vertical_move(
                 VerticalMove {
                     footing: s.footing,
                     moves,
@@ -222,9 +239,7 @@ impl Samus {
                 },
                 travelled,
                 t,
-            )?
-        } else {
-            VerticalContact::NONE
+            )?,
         };
         Ok(PosedMovement {
             contact,
@@ -237,7 +252,7 @@ impl Samus {
     fn walk_as_posed<W: World>(
         &mut self,
         HorizontalPlan { moves, doing }: HorizontalPlan,
-        travelled: &mut DirectionalTravels,
+        travelled: &mut TravelledDistances,
         t: &mut MovementTurn<W>,
     ) -> Asked<HorizontalMovement, W> {
         let dash = self.run.dash_for_moves(moves, t.frame, t.rules);
@@ -256,7 +271,7 @@ impl Samus {
             let probe = self.horizontal_probe();
             let moved = t.sideways(from.axis(heading, by, probe))?;
             self.position = moved.to;
-            travelled[heading] = moved.accepted;
+            travelled.record(TravelKind::Walk, heading, moved.accepted);
             self.finish_walk(moved.stop, stride, doing);
             self.slope_checks(t)?;
             moved.stop
@@ -270,7 +285,7 @@ impl Samus {
     fn vertical_move<W: World>(
         &mut self,
         motion: VerticalMove,
-        travelled: &mut DirectionalTravels,
+        travelled: &mut TravelledDistances,
         t: &mut MovementTurn<W>,
     ) -> Asked<VerticalContact, W> {
         match motion.moves {
@@ -317,7 +332,7 @@ impl Samus {
     fn drop_after_push<W: World>(
         &mut self,
         amount: Fixed,
-        travelled: &mut DirectionalTravels,
+        travelled: &mut TravelledDistances,
         t: &mut MovementTurn<W>,
     ) -> Asked<Met, W> {
         self.run.head(Side::of(self.pose.facing));
@@ -340,11 +355,11 @@ impl Samus {
     fn vertical_step<W: World>(
         &mut self,
         by: Fixed,
-        travelled: &mut DirectionalTravels,
+        travelled: &mut TravelledDistances,
         t: &mut MovementTurn<W>,
     ) -> Asked<Option<Stop>, W> {
         let moved = self.move_vertical(by, t)?;
-        travelled[vertical_heading(by)] = moved.accepted;
+        travelled.record(TravelKind::Vertical, vertical_heading(by), moved.accepted);
         self.take_result(&moved);
         Ok(moved.stop)
     }
@@ -395,7 +410,7 @@ impl Samus {
     fn move_vertically<W: World>(
         &mut self,
         motion: VerticalMove,
-        travelled: &mut DirectionalTravels,
+        travelled: &mut TravelledDistances,
         t: &mut MovementTurn<W>,
     ) -> Asked<VerticalContact, W> {
         let footing = motion.footing;
@@ -407,21 +422,27 @@ impl Samus {
             Course::BallMovesByIt | Course::InTheAir => self.vertical.speed,
         };
         let moved = self.move_vertical(by, t)?;
+        let heading = vertical_heading(by);
         if course == Course::Pulled && footing == Footing::ChangingShape && moved.stop.is_none() {
-            travelled[vertical_heading(by)] = TravelDistance::ZERO;
-            return Ok(VerticalContact::NONE);
+            travelled.record(TravelKind::Vertical, heading, TravelDistance::ZERO);
+            Ok(VerticalContact::NONE)
+        } else {
+            travelled.record(TravelKind::Vertical, heading, moved.accepted);
+            self.take_result(&moved);
+            let travel = VerticalTravel::of(by, &moved);
+            self.grow_unless_pulled(course, t.rules);
+            let floor_stop = self.vertical.floor_stop(course, travel, footing);
+            Ok(VerticalContact {
+                met: self.vertical.end_move(course, travel, footing),
+                floor_stop,
+            })
         }
-        travelled[vertical_heading(by)] = moved.accepted;
-        self.take_result(&moved);
-        let travel = VerticalTravel::of(by, &moved);
+    }
+
+    fn grow_unless_pulled(&mut self, course: Course, rules: &MovementRules) {
         if course != Course::Pulled {
-            self.vertical.grow(t.rules);
+            self.vertical.grow(rules);
         }
-        let floor_stop = self.vertical.floor_stop(course, travel, footing);
-        Ok(VerticalContact {
-            met: self.vertical.end_move(course, travel, footing),
-            floor_stop,
-        })
     }
 
     fn moving_course(&self, footing: Footing) -> Option<Course> {
