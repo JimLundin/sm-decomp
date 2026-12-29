@@ -62,14 +62,47 @@ fn clearance_covers_flight_and_impact_frames_on_each_axis() {
     );
 }
 
+struct InvalidGeometry {
+    width: u16,
+    height: u16,
+    supplied_cells: usize,
+}
+
+const INVALID_GEOMETRY: [InvalidGeometry; 6] = [
+    InvalidGeometry {
+        width: 0,
+        height: 1,
+        supplied_cells: 0,
+    },
+    InvalidGeometry {
+        width: 1,
+        height: 0,
+        supplied_cells: 0,
+    },
+    InvalidGeometry {
+        width: 256,
+        height: 1,
+        supplied_cells: 256,
+    },
+    InvalidGeometry {
+        width: 1,
+        height: 256,
+        supplied_cells: 256,
+    },
+    InvalidGeometry {
+        width: 1,
+        height: 1,
+        supplied_cells: 2,
+    },
+    InvalidGeometry {
+        width: 2,
+        height: 1,
+        supplied_cells: 1,
+    },
+];
+
 #[test]
 fn the_quiet_grid_accepts_exactly_the_declared_cells_in_each_supported_dimension() {
-    struct InvalidGeometry {
-        width: u16,
-        height: u16,
-        supplied_cells: usize,
-    }
-
     let row = Vec::from_iter(std::iter::repeat_n(data::level::BlockKind::default(), 255));
     for (width, height) in [(1, 255), (255, 1)] {
         assert_eq!(
@@ -82,38 +115,8 @@ fn the_quiet_grid_accepts_exactly_the_declared_cells_in_each_supported_dimension
         width,
         height,
         supplied_cells,
-    } in [
-        InvalidGeometry {
-            width: 0,
-            height: 1,
-            supplied_cells: 0,
-        },
-        InvalidGeometry {
-            width: 1,
-            height: 0,
-            supplied_cells: 0,
-        },
-        InvalidGeometry {
-            width: 256,
-            height: 1,
-            supplied_cells: 256,
-        },
-        InvalidGeometry {
-            width: 1,
-            height: 256,
-            supplied_cells: 256,
-        },
-        InvalidGeometry {
-            width: 1,
-            height: 1,
-            supplied_cells: 2,
-        },
-        InvalidGeometry {
-            width: 2,
-            height: 1,
-            supplied_cells: 1,
-        },
-    ] {
+    } in INVALID_GEOMETRY
+    {
         let cells = Vec::from_iter(std::iter::repeat_n(
             data::level::BlockKind::default(),
             supplied_cells,
@@ -326,10 +329,51 @@ fn ordinary_world(bottom: data::level::BlockKind) -> QuietBeamWorld {
     QuietBeamWorld::new(16, 16, &cells).unwrap()
 }
 
+fn check_contact(
+    response: projectiles::ContactResponse,
+    first: &projectiles::ShotState,
+    events: &[projectiles::Event],
+) {
+    use projectiles::{ContactResponse, ShotState};
+    let trail = projectiles::Event::Trail {
+        slot: projectiles::ShotSlot::Slot0,
+        position: at_centre(128, 0),
+        picture: Some(projectiles::PictureId(0)),
+        appearance: None,
+    };
+    if response == ContactResponse::Blocks {
+        assert_eq!(
+            first,
+            &ShotState::Impact {
+                body: advanced_body(at_centre(134, 0x1000), 1040, impact_clip()),
+            }
+        );
+        assert_eq!(
+            events,
+            Vec::from([
+                trail,
+                projectiles::Event::ImpactSound {
+                    slot: projectiles::ShotSlot::Slot0,
+                    offer: sound::EffectOffer::usual(sound::CueId::BeamImpact),
+                }
+            ])
+        );
+    } else {
+        assert_eq!(
+            first,
+            &ShotState::Flying {
+                body: advanced_body(at_centre(132, 0x1000), 1040, flight_clip()),
+                consumed: projectiles::ShotConsumption::Available,
+            }
+        );
+        assert_eq!(events, Vec::from([trail]));
+    }
+}
+
 #[test]
 fn actual_solid_cells_block_only_when_every_contact_cell_blocks() {
     use data::level::{BlockKind, Bts};
-    use projectiles::{ContactResponse, ShotState};
+    use projectiles::ContactResponse;
     for (bottom, response) in [
         (BlockKind::default(), ContactResponse::Passes),
         (BlockKind::Solid(Bts(0)), ContactResponse::Blocks),
@@ -337,56 +381,30 @@ fn actual_solid_cells_block_only_when_every_contact_cell_blocks() {
         let world = ordinary_world(bottom);
         let input = input();
         let ProjectileFixture { mut production, .. } = admit(state(128, 2));
-        let bus = production
-            .advance(
-                Opportunity {
-                    input: &input,
-                    world: &world,
-                    contacts: &[],
-                }
-                .into(),
-            )
-            .unwrap();
+        let bus = quiet_turn(&mut production, &input, &world).unwrap();
         let output = bus
             .projectiles
             .and_then(ProjectileOutputs::contact)
             .expect("projectile contact");
         let held = production.world().projectiles.as_deref().unwrap();
         let first = &held.slots[projectiles::ShotSlot::Slot0];
-        let trail = projectiles::Event::Trail {
-            slot: projectiles::ShotSlot::Slot0,
-            position: at_centre(128, 0),
-            picture: Some(projectiles::PictureId(0)),
-            appearance: None,
-        };
-        if response == ContactResponse::Blocks {
-            assert_eq!(
-                first,
-                &ShotState::Impact {
-                    body: advanced_body(at_centre(134, 0x1000), 1040, impact_clip()),
-                }
-            );
-            assert_eq!(
-                output.events,
-                Vec::from([
-                    trail,
-                    projectiles::Event::ImpactSound {
-                        slot: projectiles::ShotSlot::Slot0,
-                        offer: sound::EffectOffer::usual(sound::CueId::BeamImpact),
-                    }
-                ])
-            );
-        } else {
-            assert_eq!(
-                first,
-                &ShotState::Flying {
-                    body: advanced_body(at_centre(132, 0x1000), 1040, flight_clip()),
-                    consumed: projectiles::ShotConsumption::Available,
-                }
-            );
-            assert_eq!(output.events, Vec::from([trail]));
-        }
+        check_contact(response, first, &output.events);
     }
+}
+
+fn quiet_turn(
+    production: &mut Production,
+    input: &projectiles::UpdateInput,
+    world: &QuietBeamWorld,
+) -> Result<super::super::ProductionOutputs, ProductionFault> {
+    production.advance(
+        Opportunity {
+            input,
+            world,
+            contacts: &[],
+        }
+        .into(),
+    )
 }
 
 fn at_centre(x: u16, fraction: u16) -> types::Pair<projectiles::FixedPosition> {
@@ -778,27 +796,8 @@ fn late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies() {
         }
     );
     let mut restored = Production::restore(&production.save().unwrap(), content, rules).unwrap();
-    let next = production
-        .advance(
-            Opportunity {
-                input: &input,
-                world: &world,
-                contacts: &[],
-            }
-            .into(),
-        )
-        .unwrap();
-    assert_eq!(
-        restored.advance(
-            Opportunity {
-                input: &input,
-                world: &world,
-                contacts: &[]
-            }
-            .into()
-        ),
-        Ok(next)
-    );
+    let next = quiet_turn(&mut production, &input, &world).unwrap();
+    assert_eq!(quiet_turn(&mut restored, &input, &world), Ok(next));
     assert_eq!(production.state(), restored.state());
     let shots = production.world().projectiles.as_deref().unwrap();
     assert_eq!(shots.slots[projectiles::ShotSlot::Slot0], freed_shot());
@@ -838,14 +837,7 @@ fn callback_suppressed_outside_and_oversized_spans_refuse_before_any_publication
         let ProjectileFixture { mut production, .. } = admit(state(x, radius));
         let saved = production.save().unwrap();
         assert_eq!(
-            production.advance(
-                Opportunity {
-                    input: &input,
-                    world: &world,
-                    contacts: &[]
-                }
-                .into()
-            ),
+            quiet_turn(&mut production, &input, &world),
             Err(ProductionFault::Unsupported(reason))
         );
         assert_eq!(production.save().unwrap(), saved);
@@ -859,14 +851,7 @@ fn post_update_continuation_failure_discards_movement_and_trail_publication() {
     let world = world();
     let saved = production.save().unwrap();
     assert_eq!(
-        production.advance(
-            Opportunity {
-                input: &input,
-                world: &world,
-                contacts: &[],
-            }
-            .into()
-        ),
+        quiet_turn(&mut production, &input, &world),
         Err(ProductionFault::Unsupported(Unsupported::BeamContinuation))
     );
     assert_eq!(production.save().unwrap(), saved);
@@ -881,16 +866,8 @@ fn room_mismatch_and_outside_muzzle_cannot_create_shots_or_requests() {
         ..input()
     };
     let saved = production.save().unwrap();
-    let advance = |run: &mut Production, given: &projectiles::UpdateInput| {
-        run.advance(
-            Opportunity {
-                input: given,
-                world: &world,
-                contacts: &[],
-            }
-            .into(),
-        )
-    };
+    let advance =
+        |run: &mut Production, given: &projectiles::UpdateInput| quiet_turn(run, given, &world);
     assert_eq!(
         advance(&mut production, &input),
         Err(ProductionFault::Unsupported(Unsupported::BeamWorld))

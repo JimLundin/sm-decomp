@@ -424,12 +424,21 @@ fn systems_checkpoint_keeps_owner_bytes_and_selection() {
     assert_eq!(saved.selection, selection);
 }
 
-#[test]
-fn falling_pad_chart_cancels_the_dash_only_on_the_fallback() {
-    let MovementFixture { content, rules, .. } = movement();
+fn pressed_frame(button: types::Buttons, world: &world::MovementWorld) -> AdvanceInput<'_> {
+    movement_frame(
+        MovementInputs {
+            pad: button,
+            pressed: button,
+            ..stimuli()
+        },
+        world,
+    )
+}
+
+fn dashing_down() -> player::movement::Samus {
     let base = fixtures::samus();
     let player::movement::Samus { pose, run, .. } = base;
-    let seed = player::movement::Samus {
+    player::movement::Samus {
         pose: player::pose::Pose {
             aim: player::pose::Aim::Down,
             ..pose
@@ -440,7 +449,13 @@ fn falling_pad_chart_cancels_the_dash_only_on_the_fallback() {
             ..run
         },
         ..base
-    };
+    }
+}
+
+#[test]
+fn falling_pad_chart_cancels_the_dash_only_on_the_fallback() {
+    let MovementFixture { content, rules, .. } = movement();
+    let seed = dashing_down();
     let world = empty_world();
     let current_world = &world;
 
@@ -461,14 +476,7 @@ fn falling_pad_chart_cancels_the_dash_only_on_the_fallback() {
         let mut production =
             Production::admit(movement_seed(seed), content.clone(), rules.clone()).unwrap();
         let outputs = production
-            .advance(movement_frame(
-                MovementInputs {
-                    pad: button,
-                    pressed: button,
-                    ..stimuli()
-                },
-                current_world,
-            ))
+            .advance(pressed_frame(button, current_world))
             .unwrap();
         let after = production.world().movement.as_ref().unwrap();
         let movement = outputs.movement.unwrap();
