@@ -265,8 +265,11 @@ fn a_column_on_the_second_screen_goes_down_it_whole() {
             }
         )
     );
-    assert_eq!(column.left[..3], [entry(0), entry(2), entry(4)]);
-    assert_eq!(column.right[..2], [entry(1), entry(3)]);
+    assert_eq!(
+        column.left.first_chunk(),
+        Some(&[entry(0), entry(2), entry(4)])
+    );
+    assert_eq!(column.right.first_chunk(), Some(&[entry(1), entry(3)]));
     assert_eq!(column.requests, UploadRequests(1));
     assert_eq!(uploads.bg1.row, RowUpload::default());
     assert_eq!(uploads.bg2, LayerUploads::default());
@@ -318,8 +321,8 @@ fn a_row_runs_to_its_screens_end_and_wraps_to_the_other_screens_start() {
             }
         )
     );
-    assert_eq!(row.top[..3], [entry(0), entry(1), entry(4)]);
-    assert_eq!(row.bottom[..2], [entry(2), entry(3)]);
+    assert_eq!(row.top.first_chunk(), Some(&[entry(0), entry(1), entry(4)]));
+    assert_eq!(row.bottom.first_chunk(), Some(&[entry(2), entry(3)]));
     assert_eq!(row.requests, UploadRequests(1));
 }
 
@@ -364,7 +367,7 @@ fn a_second_line_before_the_nmi_counts_another_request() {
     expose(&mut uploads, ExposureTarget::Front, placed, [look(0x100)]);
     assert_eq!(uploads.bg1.row.requests, UploadRequests(2));
     assert_eq!(
-        uploads.bg1.row.top[..3],
-        [entry(0x100), entry(0x101), entry(4)]
+        uploads.bg1.row.top.first_chunk(),
+        Some(&[entry(0x100), entry(0x101), entry(4)])
     );
 }
