@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 use shared_random::{
-    RandomNumber, RandomSequence, advance_random, power_on_random_reset, work_start_draw,
+    RandomNumber, RandomSequence, advance_random, power_on_sequence, work_start_draw,
 };
 
 type Checked<T> = Result<T, Box<dyn std::error::Error>>;
@@ -92,7 +92,7 @@ impl PowerOn {
         let sequence = toml::from_str(&toml::to_string(&initial)?)?;
         assert_eq!(sequence, self.before, "{id}: before");
         let next_sequence = match transition {
-            PowerOnTransition::Reset => power_on_random_reset(),
+            PowerOnTransition::Reset => power_on_sequence(),
             PowerOnTransition::Wait => sequence,
         };
         assert_eq!(next_sequence, self.after, "{id}: after");

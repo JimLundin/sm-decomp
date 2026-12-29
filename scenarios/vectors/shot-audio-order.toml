@@ -285,7 +285,7 @@ id = "C-warning-with-highlight"
 entries = ["RoomSoundWork"]
 source = "constructed"
 low_energy = "Low"
-drew_end_of_spin = "EndOfSpin"
+player_picture = "EndOfSpin"
 changed_item = "Changed"
 offers = [
   ["LowEnergyWarning", "Usual", "Contact", "Six", 0, "Enabled", "Joined"],
@@ -300,7 +300,7 @@ id = "C-warning-without-highlight"
 entries = ["RoomSoundWork"]
 source = "constructed"
 low_energy = "Low"
-drew_end_of_spin = "EndOfSpin"
+player_picture = "EndOfSpin"
 offers = [
   ["LowEnergyWarning", "Usual", "Contact", "Six", 0, "Enabled", "Joined"],
   ["SpinEnded", "Usual", "Action", "Fifteen", 0, "Enabled", "Joined"],
@@ -315,7 +315,7 @@ source = "constructed"
 before = { Contact = ["Land", "Land", "Land", "Land", "Land"] }
 cry_at_picture = "ActorTurn"
 low_energy = "Low"
-drew_end_of_spin = "EndOfSpin"
+player_picture = "EndOfSpin"
 changed_item = "Changed"
 offers = [
   ["CeresBabyCry", "Usual", "Contact", "Six", 5, "Enabled", "Joined"],
@@ -333,7 +333,7 @@ source = "constructed"
 before = { Contact = ["Land", "Land", "Land", "Land", "Land"] }
 cry_at_picture = "ActorPicture"
 low_energy = "Low"
-drew_end_of_spin = "EndOfSpin"
+player_picture = "EndOfSpin"
 changed_item = "Changed"
 offers = [
   ["LowEnergyWarning", "Usual", "Contact", "Six", 5, "Enabled", "Joined"],
@@ -352,7 +352,7 @@ before = { Contact = ["Land", "Land", "Land", "Land", "Land"] }
 cry_at_picture = "ActorPicture"
 discard_picture = "Discarded"
 low_energy = "Low"
-drew_end_of_spin = "EndOfSpin"
+player_picture = "EndOfSpin"
 changed_item = "Changed"
 offers = [
   ["LowEnergyWarning", "Usual", "Contact", "Six", 5, "Enabled", "Joined"],

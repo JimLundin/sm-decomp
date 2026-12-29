@@ -8,8 +8,8 @@ fn place(area: Area, number: u16, room: Option<RoomId>) -> StartPlace {
         key: StartKey { area, number },
         room,
         doorway: None,
-        view: (number, 0),
-        her: (0x80, 0x48),
+        view: types::Pair { x: number, y: 0 },
+        her: types::Pair { x: 0x80, y: 0x48 },
     }
 }
 

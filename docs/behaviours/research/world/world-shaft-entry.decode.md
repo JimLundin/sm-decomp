@@ -43,7 +43,7 @@ escape version at the end of its tile fetch (`rS2:221`) have the same tiles poin
 `$7E:07C3..07C5` and the same 2800h uploaded words. The exit fetch `rS1:303..324` uploads the
 hall's tileset in the same way. So the sheet is a plain tileset upload with no choice of
 version in it, and it belongs to room loading's platform side (R2's VRAM uploads, AF2's
-tilesets). Game's `room_loading::shaft_sheet` test for `CeresHazeDoorShut` is a stand-in
+tilesets). Game's `room_loading::shaft_sheet` test for `ShutHazeDoor` is a stand-in
 for "upload the version's tileset". Once the passage uploads tilesets generally, that test
 goes. The BG2 staging shadow is the decompressed tileset left in `$7E:2000..`, which later
 fetch work overwrites from `rS2:225`.
@@ -87,7 +87,7 @@ where their owners put them.
 ## Production join
 
 The door rule and room setup already have typed variants `ToCeresElevatorShaft` and
-`CeresHazeDoorShut`. The loader can run this static setup from those variants. Its
+`ShutHazeDoor`. The loader can run this static setup from those variants. Its
 current `PlmPopulation::placed_blocks` sees only population scroll and extension
 entries, so filtering that population cannot find this separate room setup. The
 setup variant identifies one fixed closing placement. Attach its anchor in the

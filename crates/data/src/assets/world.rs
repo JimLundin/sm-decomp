@@ -59,7 +59,7 @@ impl Doorway {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum RoomSetup {
     CeresHaze,
-    CeresHazeDoorShut { top: [u16; 2] },
+    ShutHazeDoor { top: [u16; 2] },
     CeresRidleyHaze,
     Nothing,
 }
@@ -68,7 +68,7 @@ impl RoomSetup {
     #[must_use]
     pub const fn closing_anchor(self) -> Option<[u16; 2]> {
         match self {
-            Self::CeresHazeDoorShut { top } => Some(top),
+            Self::ShutHazeDoor { top } => Some(top),
             Self::CeresHaze | Self::CeresRidleyHaze | Self::Nothing => None,
         }
     }

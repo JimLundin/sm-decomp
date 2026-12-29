@@ -2,7 +2,7 @@
 # Conditions are named current facts; protection is measured before this opportunity's countdown.
 # All cases constructed; observation cases translate actor and shot centres together to invented centres.
 # Observations use invented centres. No imported content is present.
-# Five stable shots; after.slot=-1 means no consumption; all behaviours Fixed.
+# Five stable shots; after names the consumed slot, or Unconsumed; all behaviours Fixed.
 
 [[vector]]
 count = 1
@@ -11,7 +11,7 @@ shots = [{ kind = "Power", centre = [1000, 2000], radius = [4, 4], consumed = "A
 id = "C-inside"
 entries = ["ContactAllowed", "BoxOverlap", "FirstPowerShot"]
 source = "constructed"
-after = { slot = 0 }
+after = { Consumed = 0 }
 conditions = { actor_updates = "Enabled", interactions = "Enabled", samus_time = "Running", enemies_time = "Running", processing_membership = "Present", protection = 0 }
 
 [[vector]]
@@ -21,7 +21,7 @@ shots = [{ kind = "Power", centre = [1000, 2000], radius = [4, 4], consumed = "A
 id = "C-disabled-actors"
 entries = ["ContactAllowed"]
 source = "constructed"
-after = { slot = -1 }
+after = "Unconsumed"
 conditions = { actor_updates = "Disabled", interactions = "Enabled", samus_time = "Running", enemies_time = "Running", processing_membership = "Present", protection = 0 }
 
 [[vector]]
@@ -31,7 +31,7 @@ shots = [{ kind = "Power", centre = [1000, 2000], radius = [4, 4], consumed = "A
 id = "C-passable"
 entries = ["ContactAllowed"]
 source = "constructed"
-after = { slot = -1 }
+after = "Unconsumed"
 conditions = { actor_updates = "Enabled", interactions = "Enabled", samus_time = "Running", enemies_time = "Running", processing_membership = "Present", protection = 0 }
 
 [[vector]]
@@ -41,7 +41,7 @@ shots = [{ kind = "Power", centre = [1000, 2000], radius = [4, 4], consumed = "A
 id = "C-no-figure"
 entries = ["ContactAllowed"]
 source = "constructed"
-after = { slot = -1 }
+after = "Unconsumed"
 conditions = { actor_updates = "Enabled", interactions = "Enabled", samus_time = "Running", enemies_time = "Running", processing_membership = "Present", protection = 0 }
 
 [[vector]]
@@ -51,7 +51,7 @@ shots = [{ kind = "Power", centre = [1000, 2000], radius = [4, 4], consumed = "A
 id = "C-count-zero"
 entries = ["ContactAllowed"]
 source = "constructed"
-after = { slot = -1 }
+after = "Unconsumed"
 conditions = { actor_updates = "Enabled", interactions = "Enabled", samus_time = "Running", enemies_time = "Running", processing_membership = "Present", protection = 0 }
 
 [[vector]]
@@ -61,7 +61,7 @@ shots = [{ kind = "Power", centre = [1012, 2000], radius = [4, 4], consumed = "A
 id = "C-edge"
 entries = ["BoxOverlap", "ContactAllowed"]
 source = "constructed"
-after = { slot = -1 }
+after = "Unconsumed"
 conditions = { actor_updates = "Enabled", interactions = "Enabled", samus_time = "Running", enemies_time = "Running", processing_membership = "Present", protection = 0 }
 
 [[vector]]
@@ -71,7 +71,7 @@ shots = [{ kind = "Power", centre = [1000, 2036], radius = [4, 4], consumed = "A
 id = "C-y-edge"
 entries = ["BoxOverlap"]
 source = "constructed"
-after = { slot = -1 }
+after = "Unconsumed"
 conditions = { actor_updates = "Enabled", interactions = "Enabled", samus_time = "Running", enemies_time = "Running", processing_membership = "Present", protection = 0 }
 
 [[vector]]
@@ -81,7 +81,7 @@ shots = [{ kind = "Power", centre = [989, 1965], radius = [4, 4], consumed = "Av
 id = "C-negative"
 entries = ["BoxOverlap"]
 source = "constructed"
-after = { slot = 0 }
+after = { Consumed = 0 }
 conditions = { actor_updates = "Enabled", interactions = "Enabled", samus_time = "Running", enemies_time = "Running", processing_membership = "Present", protection = 0 }
 
 [[vector]]
@@ -91,7 +91,7 @@ shots = [{ kind = "Power", centre = [65535, 65535], radius = [4, 4], consumed = 
 id = "C-wrap"
 entries = ["BoxOverlap"]
 source = "constructed"
-after = { slot = 0 }
+after = { Consumed = 0 }
 conditions = { actor_updates = "Enabled", interactions = "Enabled", samus_time = "Running", enemies_time = "Running", processing_membership = "Present", protection = 0 }
 
 [[vector]]
@@ -101,7 +101,7 @@ shots = [{ kind = "Power", centre = [33768, 2000], radius = [4, 4], consumed = "
 id = "C-half-world"
 entries = ["BoxOverlap"]
 source = "constructed"
-after = { slot = -1 }
+after = "Unconsumed"
 conditions = { actor_updates = "Enabled", interactions = "Enabled", samus_time = "Running", enemies_time = "Running", processing_membership = "Present", protection = 0 }
 
 [[vector]]
@@ -111,7 +111,7 @@ shots = [{ kind = "Power", centre = [1000, 2000], radius = [4, 4], consumed = "A
 id = "C-zero-radius"
 entries = ["BoxOverlap"]
 source = "constructed"
-after = { slot = 0 }
+after = { Consumed = 0 }
 conditions = { actor_updates = "Enabled", interactions = "Enabled", samus_time = "Running", enemies_time = "Running", processing_membership = "Present", protection = 0 }
 
 [[vector]]
@@ -121,7 +121,7 @@ shots = [{ kind = "Power", centre = [1000, 2000], radius = [4, 4], consumed = "A
 id = "C-first"
 entries = ["FirstPowerShot"]
 source = "constructed"
-after = { slot = 0 }
+after = { Consumed = 0 }
 conditions = { actor_updates = "Enabled", interactions = "Enabled", samus_time = "Running", enemies_time = "Running", processing_membership = "Present", protection = 0 }
 
 [[vector]]
@@ -131,7 +131,7 @@ shots = [{ kind = "Free" }, { kind = "Impact" }, { kind = "Power", centre = [100
 id = "C-skip-free-impact"
 entries = ["FirstPowerShot"]
 source = "constructed"
-after = { slot = 2 }
+after = { Consumed = 2 }
 conditions = { actor_updates = "Enabled", interactions = "Enabled", samus_time = "Running", enemies_time = "Running", processing_membership = "Present", protection = 0 }
 
 [[vector]]
@@ -141,7 +141,7 @@ shots = [{ kind = "Power", centre = [1000, 2000], radius = [4, 4], consumed = "C
 id = "C-already-consumed"
 entries = ["FirstPowerShot"]
 source = "constructed"
-after = { slot = 0 }
+after = { Consumed = 0 }
 conditions = { actor_updates = "Enabled", interactions = "Enabled", samus_time = "Running", enemies_time = "Running", processing_membership = "Present", protection = 0 }
 
 [[vector]]
@@ -151,7 +151,7 @@ shots = [{ kind = "Power", centre = [2000, 2000], radius = [4, 4], consumed = "A
 id = "C-miss"
 entries = ["FirstPowerShot"]
 source = "constructed"
-after = { slot = -1 }
+after = "Unconsumed"
 conditions = { actor_updates = "Enabled", interactions = "Enabled", samus_time = "Running", enemies_time = "Running", processing_membership = "Present", protection = 0 }
 
 [[vector]]
@@ -162,7 +162,7 @@ repeat = 2
 id = "C-two-doors"
 entries = ["FirstPowerShot"]
 source = "constructed"
-after = { slot = 0 }
+after = { Consumed = 0 }
 conditions = { actor_updates = "Enabled", interactions = "Enabled", samus_time = "Running", enemies_time = "Running", processing_membership = "Present", protection = 0 }
 
 [[vector]]
@@ -174,7 +174,7 @@ entries = ["ContactAllowed", "BoxOverlap", "FirstPowerShot"]
 source = "constructed"
 frame = 157
 actor = 0
-after = { slot = -1 }
+after = "Unconsumed"
 conditions = { actor_updates = "Enabled", interactions = "Enabled", samus_time = "Running", enemies_time = "Running", processing_membership = "Present", protection = 0 }
 observation = "translated geometry"
 
@@ -187,7 +187,7 @@ entries = ["ContactAllowed", "BoxOverlap", "FirstPowerShot"]
 source = "constructed"
 frame = 157
 actor = 1
-after = { slot = -1 }
+after = "Unconsumed"
 conditions = { actor_updates = "Enabled", interactions = "Enabled", samus_time = "Running", enemies_time = "Running", processing_membership = "Present", protection = 0 }
 observation = "translated geometry"
 
@@ -200,7 +200,7 @@ entries = ["ContactAllowed", "BoxOverlap", "FirstPowerShot"]
 source = "constructed"
 frame = 158
 actor = 0
-after = { slot = -1 }
+after = "Unconsumed"
 conditions = { actor_updates = "Enabled", interactions = "Enabled", samus_time = "Running", enemies_time = "Running", processing_membership = "Present", protection = 0 }
 observation = "translated geometry"
 
@@ -213,7 +213,7 @@ entries = ["ContactAllowed", "BoxOverlap", "FirstPowerShot"]
 source = "constructed"
 frame = 158
 actor = 1
-after = { slot = -1 }
+after = "Unconsumed"
 conditions = { actor_updates = "Enabled", interactions = "Enabled", samus_time = "Running", enemies_time = "Running", processing_membership = "Present", protection = 0 }
 observation = "translated geometry"
 
@@ -226,7 +226,7 @@ entries = ["ContactAllowed", "BoxOverlap", "FirstPowerShot"]
 source = "constructed"
 frame = 159
 actor = 0
-after = { slot = -1 }
+after = "Unconsumed"
 conditions = { actor_updates = "Enabled", interactions = "Enabled", samus_time = "Running", enemies_time = "Running", processing_membership = "Present", protection = 0 }
 observation = "translated geometry"
 
@@ -239,7 +239,7 @@ entries = ["ContactAllowed", "BoxOverlap", "FirstPowerShot"]
 source = "constructed"
 frame = 159
 actor = 1
-after = { slot = -1 }
+after = "Unconsumed"
 conditions = { actor_updates = "Enabled", interactions = "Enabled", samus_time = "Running", enemies_time = "Running", processing_membership = "Present", protection = 0 }
 observation = "translated geometry"
 
@@ -252,7 +252,7 @@ entries = ["ContactAllowed", "BoxOverlap", "FirstPowerShot"]
 source = "constructed"
 frame = 160
 actor = 0
-after = { slot = -1 }
+after = "Unconsumed"
 conditions = { actor_updates = "Enabled", interactions = "Enabled", samus_time = "Running", enemies_time = "Running", processing_membership = "Present", protection = 0 }
 observation = "translated geometry"
 
@@ -265,7 +265,7 @@ entries = ["ContactAllowed", "BoxOverlap", "FirstPowerShot"]
 source = "constructed"
 frame = 160
 actor = 1
-after = { slot = 0 }
+after = { Consumed = 0 }
 conditions = { actor_updates = "Enabled", interactions = "Enabled", samus_time = "Running", enemies_time = "Running", processing_membership = "Present", protection = 0 }
 observation = "translated geometry"
 
@@ -276,7 +276,7 @@ shots = [{ kind = "Power", centre = [1000, 2000], radius = [4, 4], consumed = "A
 id = "C-disabled-interactions"
 entries = ["ContactAllowed"]
 source = "constructed"
-after = { slot = -1 }
+after = "Unconsumed"
 conditions = { actor_updates = "Enabled", interactions = "Disabled", samus_time = "Running", enemies_time = "Running", processing_membership = "Present", protection = 0 }
 
 [[vector]]
@@ -286,7 +286,7 @@ shots = [{ kind = "Power", centre = [1000, 2000], radius = [4, 4], consumed = "A
 id = "C-Samus-stopped"
 entries = ["ContactAllowed"]
 source = "constructed"
-after = { slot = -1 }
+after = "Unconsumed"
 conditions = { actor_updates = "Enabled", interactions = "Enabled", samus_time = "Stopped", enemies_time = "Running", processing_membership = "Present", protection = 0 }
 
 [[vector]]
@@ -296,7 +296,7 @@ shots = [{ kind = "Power", centre = [1000, 2000], radius = [4, 4], consumed = "A
 id = "C-enemies-stopped"
 entries = ["ContactAllowed"]
 source = "constructed"
-after = { slot = -1 }
+after = "Unconsumed"
 conditions = { actor_updates = "Enabled", interactions = "Enabled", samus_time = "Running", enemies_time = "Stopped", processing_membership = "Present", protection = 0 }
 
 [[vector]]
@@ -306,7 +306,7 @@ shots = [{ kind = "Power", centre = [1000, 2000], radius = [4, 4], consumed = "A
 id = "C-not-processing"
 entries = ["ContactAllowed"]
 source = "constructed"
-after = { slot = -1 }
+after = "Unconsumed"
 conditions = { actor_updates = "Enabled", interactions = "Enabled", samus_time = "Running", enemies_time = "Running", processing_membership = "Absent", protection = 0 }
 
 [[vector]]
@@ -316,7 +316,7 @@ shots = [{ kind = "Power", centre = [1000, 2000], radius = [4, 4], consumed = "A
 id = "C-protected-one"
 entries = ["ContactAllowed"]
 source = "constructed"
-after = { slot = -1 }
+after = "Unconsumed"
 conditions = { actor_updates = "Enabled", interactions = "Enabled", samus_time = "Running", enemies_time = "Running", processing_membership = "Present", protection = 1 }
 
 [[vector]]
@@ -326,5 +326,5 @@ shots = [{ kind = "Power", centre = [1000, 2000], radius = [4, 4], consumed = "A
 id = "C-protected-two"
 entries = ["ContactAllowed"]
 source = "constructed"
-after = { slot = -1 }
+after = "Unconsumed"
 conditions = { actor_updates = "Enabled", interactions = "Enabled", samus_time = "Running", enemies_time = "Running", processing_membership = "Present", protection = 2 }

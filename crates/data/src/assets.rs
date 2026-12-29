@@ -33,6 +33,31 @@ pub use content::{
     Ceres, Content, InvalidContent, Looks, RoomGraphics, Rooms, Scene, Scenes, Screens,
 };
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RowFault {
+    RowOutsidePalette,
+    InvalidStart,
+    StripTileCount,
+    StripPixel,
+    DuplicatePoseArt,
+    DuplicateUnkeyedPose,
+    DuplicateClip,
+}
+
+impl core::fmt::Display for RowFault {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(match self {
+            Self::RowOutsidePalette => "sprite row outside palette",
+            Self::InvalidStart => "invalid start place or name",
+            Self::StripTileCount => "Samus strip tile count",
+            Self::StripPixel => "Samus strip pixel",
+            Self::DuplicatePoseArt => "duplicate Samus pose art",
+            Self::DuplicateUnkeyedPose => "duplicate unkeyed Samus pose",
+            Self::DuplicateClip => "duplicate Samus clip",
+        })
+    }
+}
+
 fn positions<T, K: Eq + core::hash::Hash + Copy>(
     rows: &[T],
     key: impl Fn(&T) -> K,

@@ -7,7 +7,7 @@ use render::light::{Level, ScreenLight};
 use scenes::boot::{BEFORE_LOGO, DriverUpload, FinishedFrames, SETTLING, SOUND_LOADING};
 use scenes::intro::IntroContent;
 use scenes::title::TitleStage;
-use shared_random::{RandomNumber, power_on_random_reset};
+use shared_random::{RandomNumber, power_on_sequence};
 use types::file_select::Slot;
 use types::options::{FileBegins, Settings, SpecialSetting};
 use types::{ControllerButton, Set, set_of};
@@ -135,7 +135,7 @@ const fn no_dissolve(_: scenes::intro::Dissolve) -> scenes::intro::DissolveSets 
 }
 
 fn fixture_clock() -> FrameClock {
-    FrameClock::opening(5, power_on_random_reset())
+    FrameClock::opening(5, power_on_sequence())
 }
 
 fn step(
@@ -533,7 +533,7 @@ fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
     assert_eq!(file_select.menu.screen, ScreenLight::Blank(Level::BLACK));
     assert_eq!(file_select.frame, FrameOfWork::Ends);
     assert_eq!(clock.unwrap().finished_frames, 7);
-    let mut once = power_on_random_reset();
+    let mut once = power_on_sequence();
     let _ = shared_random::advance_random(&mut once);
     assert_eq!(
         clock.unwrap().random,
@@ -582,7 +582,7 @@ fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
     assert_eq!(file_select.menu.stage, choosing(MenuItem::Clear));
     assert_eq!(file_select.frame, FrameOfWork::Ends);
     assert_eq!(clock.unwrap().finished_frames, 7);
-    let mut twice = power_on_random_reset();
+    let mut twice = power_on_sequence();
     let _ = shared_random::advance_random(&mut twice);
     let _ = shared_random::advance_random(&mut twice);
     assert_eq!(

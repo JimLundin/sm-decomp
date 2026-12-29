@@ -10,11 +10,7 @@ impl<K> Registry<K> {
     #[must_use]
     pub(crate) const fn new(names: &'static [&'static str], key: fn(u16) -> K) -> Self {
         assert!(names.len() <= CAPACITY, "too many registry names");
-        let mut remaining = names;
-        while let Some((&name, rest)) = remaining.split_first() {
-            assert!(!has_name(rest, name), "duplicate registry name");
-            remaining = rest;
-        }
+        assert!(!has_repeat(names), "duplicate registry name");
         Self { names, key }
     }
 
@@ -43,14 +39,20 @@ impl<K> Registry<K> {
     }
 }
 
-const fn has_name(mut names: &[&str], name: &str) -> bool {
-    while let Some((&other, tail)) = names.split_first() {
-        if is_same_name(name.as_bytes(), other.as_bytes()) {
-            return true;
-        }
-        names = tail;
+const fn has_repeat(names: &[&str]) -> bool {
+    match names.split_first() {
+        Some((&name, rest)) => has_name(rest, name) || has_repeat(rest),
+        None => false,
     }
-    false
+}
+
+const fn has_name(names: &[&str], name: &str) -> bool {
+    match names.split_first() {
+        Some((&other, tail)) => {
+            is_same_name(name.as_bytes(), other.as_bytes()) || has_name(tail, name)
+        }
+        None => false,
+    }
 }
 
 const fn is_same_name(left: &[u8], right: &[u8]) -> bool {

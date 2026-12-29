@@ -530,7 +530,7 @@ fn tileset_id(room: RoomId, index: TilesetIndex) -> Result<TilesetId, Refused> {
 fn room_setup(room: RoomId, setup_code: RomAddress) -> Result<RoomSetup, Refused> {
     match (setup_code.bank, setup_code.offset) {
         (ROOM_BANK, 0x91bc | 0x91d5) => Ok(RoomSetup::Nothing),
-        (ROOM_BANK, 0xc96e) => Ok(RoomSetup::CeresHazeDoorShut { top: [15, 38] }),
+        (ROOM_BANK, 0xc96e) => Ok(RoomSetup::ShutHazeDoor { top: [15, 38] }),
         (ROOM_BANK, 0xc976) => Ok(RoomSetup::CeresHaze),
         (ROOM_BANK, 0xc97b) => Ok(RoomSetup::CeresRidleyHaze),
         _ => Err(room_refusal(room, "setup", Why::Unknown)),

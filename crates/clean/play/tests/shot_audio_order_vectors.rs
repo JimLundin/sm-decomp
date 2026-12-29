@@ -281,7 +281,7 @@ struct RoomOrderVector {
     #[serde(default)]
     low_energy: RoomEnergy,
     #[serde(default)]
-    drew_end_of_spin: PlayerPicture,
+    player_picture: PlayerPicture,
     #[serde(default)]
     changed_item: ItemChange,
     #[serde(default)]

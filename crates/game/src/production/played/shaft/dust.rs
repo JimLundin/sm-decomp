@@ -1,4 +1,4 @@
-use data::assets::samus::WallJumpDustArt;
+use data::assets::samus::JumpDustArt;
 use player::appearance::{DustPlacement, MissingHalfHeight};
 use render::budget::Placing;
 use types::{Pair, Px};
@@ -29,7 +29,7 @@ pub(super) fn advance(
 pub(crate) fn append(
     batch: &mut NmiBatch,
     placement: DustPlacement,
-    art: Option<&WallJumpDustArt>,
+    art: Option<&JumpDustArt>,
 ) -> Result<(), Fault> {
     match placement {
         DustPlacement::None => (),

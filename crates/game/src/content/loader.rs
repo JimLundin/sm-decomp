@@ -6,7 +6,7 @@ use actors::colour::PaletteOwners;
 use actors::population::placing::{PopulationColourSets, RidleyRoomColours};
 use actors::population::stage::ColourSet;
 use data::assets::Rooms;
-use data::assets::actors::{Actors, FLYBY_TILE_ROW, GETAWAY_WALLS_TILE_ROW, SpriteRow};
+use data::assets::actors::{Actors, FLYBY_TILE_ROW, GETAWAY_TILE_ROW, SpriteRow};
 use data::assets::samus::palettes::SamusPalettes;
 use data::assets::start::Starts;
 use data::assets::world::{self, Door, PlacedDoor};
@@ -132,7 +132,7 @@ pub fn owner_sets() -> Result<OwnerSets, ContentFault> {
     let extra: EnumMap<CeresExtraOwner, Option<ActorSet>> = EnumMap::from_array([
         Some(ActorSet::Sprite(set(SpriteRow::CERES_DOORS)?)),
         TileSet::new(FLYBY_TILE_ROW).map(ActorSet::Tile),
-        TileSet::new(GETAWAY_WALLS_TILE_ROW).map(ActorSet::Tile),
+        TileSet::new(GETAWAY_TILE_ROW).map(ActorSet::Tile),
     ]);
     Ok(OwnerSets {
         beam: set(SpriteRow::BEAM)?,
@@ -190,7 +190,7 @@ pub fn flashback_rooms(
 }
 
 fn start_place(place: &data::assets::start::StartPlace) -> StartPlacePlan {
-    let whole = |(x, y)| Pair {
+    let whole = |Pair { x, y }| Pair {
         x: types::fixed(core::num::Wrapping(x), 0),
         y: types::fixed(core::num::Wrapping(y), 0),
     };
@@ -355,7 +355,7 @@ fn species(version: &world::Version) -> Vec<SpeciesRow> {
 const fn haze(version: &world::Version) -> HazePlacement {
     match version.setup {
         world::RoomSetup::CeresHaze
-        | world::RoomSetup::CeresHazeDoorShut { .. }
+        | world::RoomSetup::ShutHazeDoor { .. }
         | world::RoomSetup::CeresRidleyHaze => HazePlacement::Ceres,
         world::RoomSetup::Nothing => HazePlacement::None,
     }
