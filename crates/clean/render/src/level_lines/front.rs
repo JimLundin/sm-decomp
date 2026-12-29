@@ -50,9 +50,8 @@ impl FrontAlignment {
         });
         let edge = u16::from(line.edge.get());
         let cell = Cell::from(in_picture);
-        let first_block = line
-            .axis
-            .moved_along(cell, |block| add_words(block, edge).value.get());
+        let moved = add_words(line.axis.along(cell), edge).value.get();
+        let first_block = line.axis.with_along(cell, moved);
         PlacedLine {
             axis: line.axis,
             first_block,
