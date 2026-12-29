@@ -103,23 +103,16 @@ pub struct AreaMaps {
     order: Vec<types::Area>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum AreaMapFault {
+    #[error("area {0:?} has no map")]
     Unmapped(Area),
+    #[error("duplicate map for {0:?}")]
     Duplicate(Area),
+    #[error("missing map for {0:?}")]
     Missing(Area),
+    #[error("wrong map picture count for {0:?}")]
     PictureCount(Area),
-}
-
-impl core::fmt::Display for AreaMapFault {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::Unmapped(area) => write!(f, "area {area:?} has no map"),
-            Self::Duplicate(area) => write!(f, "duplicate map for {area:?}"),
-            Self::Missing(area) => write!(f, "missing map for {area:?}"),
-            Self::PictureCount(area) => write!(f, "wrong map picture count for {area:?}"),
-        }
-    }
 }
 
 fn insert_map(
