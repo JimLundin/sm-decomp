@@ -1,10 +1,14 @@
 use super::at_station;
+use crate::replay::played::indexed::RoomPlayback;
 use crate::replay::played::{Run, rows};
 use crate::replay::{ceres, result::Outcome, ridley_warning_native};
 use actors::bosses::ridley::CeresRidley;
 use actors::bosses::ridley::outcome::RidleyOutcome;
 use actors::population::roster::{HeadActor, RoomActor, StationActor, StationActors};
 use game::production::played::Outputs;
+
+const CARRIED: &str = "carried Ceres station comparisons";
+const SINGLE_OFFER: &str = "a single door offer on the first ordinary turn";
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
@@ -26,9 +30,17 @@ fn live_station_turn(run: &Run, outputs: &Outputs, turn: rows::Turn<'_>) -> Resu
 #[ignore = "pinned record cache and player ROM"]
 fn room_load_replaces_the_carried_ceres_population_in_order() {
     for (row, change) in [("chain-any-0005-E06B", 184), ("chain-any-0009-DFD7", 247)] {
-        carry(row, 1..=change, |run, _, turn| {
-            room_population(run, turn, change)
-        });
+        let RoomPlayback {
+            mut run,
+            mut rows,
+            playback,
+        } = at_station(row, 1..=change);
+        for played in rows.replay(playback) {
+            let joined = played.expect(CARRIED);
+            let turn = joined.turn();
+            let _ = roster_turn(&mut run, turn).expect(CARRIED);
+            room_population(&run, turn, change).expect(CARRIED);
+        }
     }
 }
 
@@ -98,13 +110,17 @@ fn carry(
     cuts: std::ops::RangeInclusive<u64>,
     mut observe: impl FnMut(&Run, &Outputs, rows::Turn<'_>) -> Result<(), Outcome>,
 ) {
-    at_station(row, cuts, |mut run, mut records, playback| {
-        records
-            .replay(playback, (), |(), turn, _| {
-                roster_turn(&mut run, turn).and_then(|outputs| observe(&run, &outputs, turn))
-            })
-            .expect("carried Ceres station comparisons");
-    });
+    let RoomPlayback {
+        mut run,
+        mut rows,
+        playback,
+    } = at_station(row, cuts);
+    for played in rows.replay(playback) {
+        let joined = played.expect(CARRIED);
+        let turn = joined.turn();
+        let outputs = roster_turn(&mut run, turn).expect(CARRIED);
+        observe(&run, &outputs, turn).expect(CARRIED);
+    }
 }
 
 fn roster_turn(run: &mut Run, turn: rows::Turn<'_>) -> Result<Outputs, Outcome> {
@@ -124,10 +140,16 @@ fn roster_turn(run: &mut Run, turn: rows::Turn<'_>) -> Result<Outputs, Outcome> 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn the_added_shutter_opens_once_during_ordinary_replay() {
-    at_station("chain-any-0005-E06B", 1..=340, shutter_replay);
+    shutter_replay(at_station("chain-any-0005-E06B", 1..=340));
 }
 
-fn shutter_replay(seeded: Run, mut records: rows::Rows, playback: rows::Playback) {
+fn shutter_replay(
+    RoomPlayback {
+        run: seeded,
+        mut rows,
+        playback,
+    }: RoomPlayback,
+) {
     use data::assets::world::rooms::CERES_RIDLEY_ROOM;
     use game::production::RoomAdmission;
     const FIXTURE_SHUTTER_TEXT: &str =
@@ -149,9 +171,10 @@ fn shutter_replay(seeded: Run, mut records: rows::Rows, playback: rows::Playback
         played,
         ..seeded
     };
-    records
-        .replay(playback, (), |(), turn, _| shutter_turn(&mut run, turn))
-        .expect("a single door offer on the first ordinary turn");
+    for replayed in rows.replay(playback) {
+        let joined = replayed.expect(SINGLE_OFFER);
+        shutter_turn(&mut run, joined.turn()).expect(SINGLE_OFFER);
+    }
 }
 
 fn shutter_turn(run: &mut Run, turn: rows::Turn<'_>) -> Result<(), Outcome> {
@@ -514,17 +537,21 @@ fn unknown_station_head_tags_are_refused() {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn warning_restores_only_a_live_english_position_in_the_admitted_program() {
-    at_station("samus-ceres-push", 1271..=1413, refused_positions);
+    refused_positions(at_station("samus-ceres-push", 1271..=1413));
 }
 
-fn refused_positions(mut run: Run, mut records: rows::Rows, cuts: rows::Playback) {
+fn refused_positions(
+    RoomPlayback {
+        mut run,
+        mut rows,
+        playback,
+    }: RoomPlayback,
+) {
     use actors::warning::state::WarningTypingProgress::{EarlyEnd, Running};
     use actors::warning::text::WarningTerminalRest;
     use game::production::{AdmissionFault, RoomAdmission};
     use types::program::{At, Cursor, Frames, StepIndex};
-    records
-        .replay(cuts, (), |(), turn, _| turn.advance(&mut run).and(Ok(())))
-        .unwrap();
+    rows.replay(playback).advance(&mut run).unwrap();
     let saved = run.production.save().unwrap();
     let restored = run.production.restore_from(&saved).unwrap();
     assert!(restored == run.production, "restored production");

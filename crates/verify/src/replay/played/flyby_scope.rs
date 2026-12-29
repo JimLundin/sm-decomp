@@ -39,20 +39,18 @@ impl Run {
         let prepared = self.prepare_flyby_origin(rows, previous, ready)?;
         let mut held = self.flyby_held(&prepared)?;
         let controller = super::Controller::seeded(&prepared.wram)?;
-        rows.replay(
-            Playback::new(prepared, controller, cuts),
-            (),
-            |(), turn, _| {
-                let restored = self.restore_room(turn.cut)?;
-                let compared = self.flyby_scoped_turn(turn)?;
-                self.compare_flyby_checkpoint(restored, turn, &compared)?;
-                let FlybyCut { expected, actual } = compared;
-                record(turn.cut, expected, &held)?;
-                held = actual;
-                hold_flyby_outputs(self.view()?.state, &mut held)?;
-                Ok(())
-            },
-        )
+        for played in rows.replay(Playback::new(prepared, controller, cuts)) {
+            let joined = played?;
+            let turn = joined.turn();
+            let restored = self.restore_room(turn.cut)?;
+            let compared = self.flyby_scoped_turn(turn)?;
+            self.compare_flyby_checkpoint(restored, turn, &compared)?;
+            let FlybyCut { expected, actual } = compared;
+            record(turn.cut, expected, &held)?;
+            held = actual;
+            hold_flyby_outputs(self.view()?.state, &mut held)?;
+        }
+        Ok(())
     }
 
     fn flyby_held(&self, prepared: &FrameRecord) -> Result<Vec<Observation>, Outcome> {

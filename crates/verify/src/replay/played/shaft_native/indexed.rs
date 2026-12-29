@@ -568,7 +568,14 @@ pub(crate) fn run(
         frame,
         retained: usize::from(room.run.witnesses.shaft()?.locked_prefix),
     };
-    room.replay(case, |run, turn, _| hall.turn(run, &turn, result))?;
+    let crate::replay::played::indexed::RoomPlayback {
+        mut run,
+        mut rows,
+        playback,
+    } = room.playback(case);
+    for played in rows.replay(playback) {
+        hall.turn(&mut run, &played?.turn(), result)?;
+    }
     if result.counts.publications != 1 || result.counts.outputs == 0 {
         Err(data_failure(
             Some(case.end.cut_inclusive),

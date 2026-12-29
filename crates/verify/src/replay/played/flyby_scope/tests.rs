@@ -208,16 +208,16 @@ fn all_flyby_looks_publish_the_cartridge_tiles_into_the_live_room() {
         patches: cartridge_patches(content.rom.lorom()),
         initial: expected_origin.vram.to_vec(),
     };
+    let unseen = ShownLooks { baby: 0, wings: 0 };
     let shown = rows
-        .replay(
-            Playback::new(
-                expected_origin.clone(),
-                seed_controller(&expected_origin).unwrap(),
-                1158..=1270,
-            ),
-            ShownLooks { baby: 0, wings: 0 },
-            |shown, turn, _| shown.after(&mut run, turn, &baseline),
-        )
+        .replay(Playback::new(
+            expected_origin.clone(),
+            seed_controller(&expected_origin).unwrap(),
+            1158..=1270,
+        ))
+        .try_fold(unseen, |shown, cut| {
+            shown.after(&mut run, cut?.turn(), &baseline)
+        })
         .unwrap();
     assert_eq!(
         shown,

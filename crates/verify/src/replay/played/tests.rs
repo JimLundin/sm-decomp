@@ -1342,15 +1342,15 @@ fn every_masked_field_names_its_owner() {
     );
 }
 
-fn at_station(
-    row: &str,
-    cuts: std::ops::RangeInclusive<u64>,
-    check: impl FnOnce(super::Run, super::rows::Rows, Playback),
-) {
+fn at_station(row: &str, cuts: std::ops::RangeInclusive<u64>) -> super::indexed::RoomPlayback {
     let fixture = RoomFixture::load().unwrap();
-    let (run, records, origin) = fixture.start(row, cuts.start().saturating_sub(1)).unwrap();
+    let (run, rows, origin) = fixture.start(row, cuts.start().saturating_sub(1)).unwrap();
     let controller = super::seed_controller(&origin).unwrap();
-    check(run, records, Playback::new(origin, controller, cuts));
+    super::indexed::RoomPlayback {
+        run,
+        rows,
+        playback: Playback::new(origin, controller, cuts),
+    }
 }
 
 #[test]
@@ -1365,17 +1365,29 @@ fn first_spin_offers_the_equipped_cue() {
         .iter()
         .find(|entry| entry.row == ROW && entry.start == 0 && entry.end == 411)
         .unwrap();
-    at_station(ROW, 1..=103, |mut run, mut records, playback| {
-        let spin = records
-            .replay(playback, None, |previous, turn, _| {
-                assert_eq!(previous, None, "spin began before the last cut");
-                first_spin(&mut run, turn)
-            })
-            .unwrap()
-            .expect("the first spin must occur");
-        assert_eq!(spin, 103);
-        assert_eq!(shaft.seed_frame + spin, 8641);
-    });
+    let super::indexed::RoomPlayback {
+        mut run,
+        mut rows,
+        playback,
+    } = at_station(ROW, 1..=103);
+    let spin = rows
+        .replay(playback)
+        .try_fold(None, |previous, cut| {
+            later_spin(previous, &mut run, cut?.turn())
+        })
+        .unwrap()
+        .expect("the first spin must occur");
+    assert_eq!(spin, 103);
+    assert_eq!(shaft.seed_frame + spin, 8641);
+}
+
+fn later_spin(
+    previous: Option<u64>,
+    run: &mut super::Run,
+    turn: super::rows::Turn<'_>,
+) -> Result<Option<u64>, super::Outcome> {
+    assert_eq!(previous, None, "spin began before the last cut");
+    first_spin(run, turn)
 }
 
 fn first_spin(
@@ -1606,12 +1618,12 @@ fn ordinary_running_carries_contact_and_first_wrap() {
         ..seeded
     };
     let controller = super::seed_controller(&seed).unwrap();
+    let start = ContactSteps::starting(current_contact(&run));
     let steps = rows
-        .replay(
-            Playback::new(seed, controller, 7..=15),
-            ContactSteps::starting(current_contact(&run)),
-            |steps, turn, _| contact_step(&mut run, &queue, steps, &turn),
-        )
+        .replay(Playback::new(seed, controller, 7..=15))
+        .try_fold(start, |steps, cut| {
+            contact_step(&mut run, &queue, steps, &cut?.turn())
+        })
         .unwrap();
     assert_eq!(steps.holds, 5);
     assert_eq!(steps.advances, 4);
@@ -1782,12 +1794,9 @@ fn replay_passage_turns(cases: &[PassageRecording]) {
         let witnesses = rows.witnesses().unwrap();
         let mut run = super::Run::from_record(&seed, &content, &witnesses).unwrap();
         let controller = super::seed_controller(&seed).unwrap();
-        rows.replay(
-            Playback::new(seed, controller, 1..=end),
-            (),
-            |(), turn, _| check_passage_turn(&mut run, &turn, windows),
-        )
-        .unwrap();
+        for played in rows.replay(Playback::new(seed, controller, 1..=end)) {
+            check_passage_turn(&mut run, &played.unwrap().turn(), windows).unwrap();
+        }
     }
 }
 
@@ -1871,24 +1880,24 @@ fn check_room_offers(row: &str, cut: u64, offers: [sound::EffectOfferResult; 2])
     use sound::{SenderCheckpoint, SoundGroup};
     use std::collections::VecDeque;
 
-    at_station(row, cut..=cut, |mut run, mut records, playback| {
-        let mut expected = SenderCheckpoint::new(sound::OfferCurrent::ENABLED);
-        for group in [SoundGroup::Contact, SoundGroup::Action] {
-            expected.senders[group].queue = offers
-                .iter()
-                .filter(|offer| offer.queue == group)
-                .map(|offer| offer.cue)
-                .collect::<VecDeque<sound::CueId>>()
-                .try_into()
-                .unwrap();
-        }
-        records
-            .replay(playback, (), |(), turn, _| {
-                let out = turn.advance_checked(&mut run)?;
-                assert_eq!(out.effects, offers, "{row} at {cut}");
-                assert_eq!(run.view()?.state.sender, expected, "{row} at {cut}");
-                Ok(())
-            })
+    let super::indexed::RoomPlayback {
+        mut run,
+        mut rows,
+        playback,
+    } = at_station(row, cut..=cut);
+    let mut expected = SenderCheckpoint::new(sound::OfferCurrent::ENABLED);
+    for group in [SoundGroup::Contact, SoundGroup::Action] {
+        expected.senders[group].queue = offers
+            .iter()
+            .filter(|offer| offer.queue == group)
+            .map(|offer| offer.cue)
+            .collect::<VecDeque<sound::CueId>>()
+            .try_into()
             .unwrap();
-    });
+    }
+    for played in rows.replay(playback) {
+        let out = played.unwrap().turn().advance_checked(&mut run).unwrap();
+        assert_eq!(out.effects, offers, "{row} at {cut}");
+        assert_eq!(run.view().unwrap().state.sender, expected, "{row} at {cut}");
+    }
 }

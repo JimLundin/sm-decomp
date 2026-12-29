@@ -41,24 +41,20 @@ fn named_look_changes_the_pending_and_published_played_body() -> Result<(), Outc
     let mounted_station = mounted.station().unwrap();
     let mut base = station_run(plain_station, seeded);
     let controller = played::seed_controller(&seed)?;
-    let _ = rows.replay(
-        Playback::new(
-            seed,
-            controller,
-            SEED.saturating_add(1)..=LOOK_CUT.saturating_add(1),
-        ),
-        None,
-        |pending, turn, _| {
-            if turn.cut == LOOK_CUT {
-                compare_look(&mut base, mounted_station, &pack, turn).map(Some)
-            } else {
-                let _ = turn.advance(&mut base)?;
-                pending
-                    .map(|mut look| continue_pending(&mut look, turn).map(|()| look))
-                    .transpose()
-            }
-        },
-    )?;
+    let mut pending = None;
+    for played in rows.replay(Playback::new(
+        seed,
+        controller,
+        SEED.saturating_add(1)..=LOOK_CUT.saturating_add(1),
+    )) {
+        let joined = played?;
+        let turn = joined.turn();
+        pending = if turn.cut == LOOK_CUT {
+            Some(compare_look(&mut base, mounted_station, &pack, turn)?)
+        } else {
+            pending_turn(&mut base, pending, turn)?
+        };
+    }
     diagnostic(&format!(
         "PLAYED SAMUS LOOK row={ROW} seed={SEED} target={LOOK_CUT} continued={}",
         LOOK_CUT.saturating_add(1)
@@ -291,18 +287,15 @@ fn check_station_picture(
         switched,
         restored,
     };
-    rows.replay(
-        Playback::new(previous, controller, SEED + 1..=LOOK_CUT + 1),
-        (),
-        |(), turn, _| {
-            if turn.cut < LOOK_CUT {
-                Ok(())
-            } else {
-                looks.advance(&mut run, &turn)?;
-                looks.compare_pictures(turn.cut)
-            }
-        },
-    )
+    for played in rows.replay(Playback::new(previous, controller, SEED + 1..=LOOK_CUT + 1)) {
+        let joined = played?;
+        let turn = joined.turn();
+        if turn.cut >= LOOK_CUT {
+            looks.advance(&mut run, &turn)?;
+            looks.compare_pictures(turn.cut)?;
+        }
+    }
+    Ok(())
 }
 
 struct StationLooks {
@@ -678,6 +671,17 @@ fn check_vram(
         "stale Samus tiles at cut {LOOK_CUT}"
     );
     Ok(())
+}
+
+fn pending_turn(
+    base: &mut Run,
+    pending: Option<PendingLook<Run>>,
+    turn: Turn<'_>,
+) -> Result<Option<PendingLook<Run>>, Outcome> {
+    let _ = turn.advance(base)?;
+    pending
+        .map(|mut look| continue_pending(&mut look, turn).map(|()| look))
+        .transpose()
 }
 
 fn continue_pending(look: &mut PendingLook<Run>, turn: Turn<'_>) -> Result<(), Outcome> {

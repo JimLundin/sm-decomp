@@ -567,35 +567,30 @@ fn return_hall_publishes_the_complete_shaft_sheet() -> Result<(), Outcome> {
     play_span(&mut run, &mut rows, seed, 1..=220)?;
     let start = rows.record(220)?;
     let start_controller = seed_controller(&start)?;
-    rows.replay(
-        Playback::new(start, start_controller, 221..=278),
-        (),
-        |(), turn, _| {
-            let _ = turn.fields(&mut run)?;
-            let room = run.view()?.video;
-            if turn.cut <= 224 {
-                assert!(
-                    has_native_vram(&room.video, turn.current, 0..0x4000),
-                    "shaft tileset layout at hall cut {}",
-                    turn.cut
-                );
-            }
-            let shadow = crate::source::BG2_TILEMAP_BUFFER
-                .read(&turn.current.wram)
-                .map_err(|_| super::data_failure(Some(turn.cut), "shaft BG2 shadow extent"))?;
-            let (shadow_words, _) = shadow.as_chunks::<2>();
-            let expected = shadow_words
-                .iter()
-                .copied()
-                .map(u16::from_le_bytes);
+    for played in rows.replay(Playback::new(start, start_controller, 221..=278)) {
+        let joined = played?;
+        let turn = joined.turn();
+        let _ = turn.fields(&mut run)?;
+        let room = run.view()?.video;
+        if turn.cut <= 224 {
             assert!(
-                matches!(room.shaft_bg2_shadow(), Some(words) if words.iter().copied().eq(expected)),
-                "shaft tileset shadow at hall cut {}",
+                has_native_vram(&room.video, turn.current, 0..0x4000),
+                "shaft tileset layout at hall cut {}",
                 turn.cut
             );
-            Ok(())
-        },
-    )
+        }
+        let shadow = crate::source::BG2_TILEMAP_BUFFER
+            .read(&turn.current.wram)
+            .map_err(|_| super::data_failure(Some(turn.cut), "shaft BG2 shadow extent"))?;
+        let (shadow_words, _) = shadow.as_chunks::<2>();
+        let expected = shadow_words.iter().copied().map(u16::from_le_bytes);
+        assert!(
+            matches!(room.shaft_bg2_shadow(), Some(words) if words.iter().copied().eq(expected)),
+            "shaft tileset shadow at hall cut {}",
+            turn.cut
+        );
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -787,21 +782,17 @@ fn resume_enemy_staging(run: &mut super::Run, rows: &mut super::rows::Rows) {
     let resume_controller = seed_controller(&before_resume).unwrap();
     let mut occupied = run.clone();
     occupied.edit_room(occupy_enemy_art);
-    let _ = rows
-        .replay(
-            Playback::new(before_resume, resume_controller, 184..=188),
-            None,
-            |mut restored, turn, _| {
-                check_enemy_upload(run, &mut occupied, &turn)?;
-                if let Some(reloaded) = &mut restored {
-                    check_reloaded_staging(reloaded, run, &turn)?;
-                } else if turn.cut == 185 {
-                    restored = Some(run.restore_room(turn.cut)?);
-                }
-                Ok(restored)
-            },
-        )
-        .unwrap();
+    let mut restored = None;
+    for played in rows.replay(Playback::new(before_resume, resume_controller, 184..=188)) {
+        let joined = played.unwrap();
+        let turn = joined.turn();
+        check_enemy_upload(run, &mut occupied, &turn).unwrap();
+        if let Some(reloaded) = &mut restored {
+            check_reloaded_staging(reloaded, run, &turn).unwrap();
+        } else if turn.cut == 185 {
+            restored = Some(run.restore_room(turn.cut).unwrap());
+        }
+    }
 }
 
 #[cfg(test)]

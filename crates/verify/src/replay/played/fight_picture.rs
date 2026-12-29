@@ -96,7 +96,14 @@ pub(crate) fn run(
         return Err(data_failure(None, "ordinary fight picture witnesses"));
     };
     let mut continuation = None;
-    room.replay(case, |run, turn, _| {
+    let crate::replay::played::indexed::RoomPlayback {
+        mut run,
+        mut rows,
+        playback,
+    } = room.playback(case);
+    for played in rows.replay(playback) {
+        let joined = played?;
+        let turn = joined.turn();
         let cut = turn.cut;
         let append = appends.iter().find(|append| append.cut == cut);
         let video = &run.view()?.video.video;
@@ -107,27 +114,17 @@ pub(crate) fn run(
             Some(picture) => picture.scope,
             None => super::PictureScope::Room,
         };
-        let frame = |current: &mut super::Run| {
-            current.picture_scope = scope;
-            turn.fields(current)
-        };
         let checkpoint = match held {
             Some(_) => Some(run.restore_room(cut)?),
             None => None,
         };
-        let fields = frame(run)?;
-        let compare_checkpoint = |resumed: &mut super::Run| {
-            let rerun = frame(resumed).map_err(|_| Outcome::CheckpointFailure { cut })?;
-            let restored = resumed.view()?.state;
-            let live = run.view()?.state;
-            checkpoint_kept(rerun, &fields, [restored, live], cut)
-        };
+        let fields = scoped_fields(&mut run, scope, turn)?;
         if let Some(mut saved) = checkpoint {
-            let _rerun = compare_checkpoint(&mut saved)?;
+            let _rerun = resumed_kept(&mut saved, &run, turn, &fields)?;
             result.restored(1)?;
         }
         if let Some(resumed) = &mut continuation {
-            let _rerun = compare_checkpoint(resumed)?;
+            let _rerun = resumed_kept(resumed, &run, turn, &fields)?;
         }
         if matches!(appends.first(), Some(first) if first.cut == cut) {
             continuation = Some(run.restore_room(cut)?);
@@ -135,8 +132,7 @@ pub(crate) fn run(
         if let Some(value) = held {
             record_picture(result, cut, fields, &value.observations)?;
         }
-        Ok(())
-    })?;
+    }
     match continuation {
         None => Err(data_failure(
             Some(case.end.cut_inclusive),
@@ -144,6 +140,28 @@ pub(crate) fn run(
         )),
         Some(_) => Ok(()),
     }
+}
+
+fn scoped_fields(
+    current: &mut super::Run,
+    scope: super::PictureScope,
+    turn: super::rows::Turn<'_>,
+) -> Result<Vec<Observation>, Outcome> {
+    current.picture_scope = scope;
+    turn.fields(current)
+}
+
+fn resumed_kept(
+    resumed: &mut super::Run,
+    live: &super::Run,
+    turn: super::rows::Turn<'_>,
+    fields: &[Observation],
+) -> Result<Vec<Observation>, Outcome> {
+    let cut = turn.cut;
+    let rerun = scoped_fields(resumed, live.picture_scope, turn)
+        .map_err(|_| Outcome::CheckpointFailure { cut })?;
+    let restored = resumed.view()?.state;
+    checkpoint_kept(rerun, fields, [restored, live.view()?.state], cut)
 }
 
 fn checkpoint_kept(

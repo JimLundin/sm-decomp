@@ -389,7 +389,7 @@ pub(crate) fn run(
     let state = reading
         .page_seed(&previous, IntroStage::PageTwoWaits)
         .map_err(|outcome| crate::replay::played::at(start, outcome))?;
-    let production = Production::admit_scene(
+    let mut live = Production::admit_scene(
         ModeState::Intro(IntroState::Script(Box::new(super::playback(
             state, &previous,
         )?))),
@@ -402,70 +402,67 @@ pub(crate) fn run(
     .map_err(|_| data_failure(Some(start), "delivery scene admission"))?;
     let controller = super::Controller::seeded(&previous.wram)?;
     let mut began = previous.clone();
-    rows.replay(
-        Playback::new(
-            previous,
-            controller,
-            start.saturating_add(1)..=case.end.cut_inclusive,
-        ),
-        production,
-        |mut live, turn, _| {
-            let cut = turn.cut;
-            let current = turn.current;
-            let before = turn.previous;
-            let active_controller = turn.controller;
-            let delivery_state = delivery(&live, cut)?;
-            let admission = if delivery_state.is_interrupted() {
-                Admission::Restoring
-            } else {
-                Admission::starting(cut, start)
-            };
-            let input = super::InputCut {
-                controller: active_controller,
-                began: &began,
-                previous: before,
-                current,
-            };
-            let mut null = observations(&View {
-                part: Part::Delivery,
-                state: delivery_state.scene.intro.clone(),
-                colours: delivery_state.scene.colours.clone(),
-            })?;
-            null.extend(publications(&[], None)?);
-            null.push(super::indexed::music(delivery_state.opening.music())?);
-            let output = checked_advance(&mut live, admission, input, cut)
-                .map_err(|outcome| crate::replay::played::at(cut, outcome))?;
-            let produced = Projection {
-                state: delivery(&live, cut)?.scene.clone(),
-                report: output,
-                admission,
-            };
-            let Presented {
-                expected: projected,
-                mut actual,
-            } = project(&mut reading, input, produced)
-                .map_err(|outcome| crate::replay::played::at(cut, outcome))?;
-            let expected = super::indexed::with_music(projected, current)
-                .map_err(|outcome| crate::replay::played::at(cut, outcome))?;
-            actual.push(super::indexed::music(
-                delivery(&live, cut)?.opening.music(),
-            )?);
-            compared(cut, &expected.fields, &actual)?;
-            result.record(&expected, &null, cut)?;
-            result.restored(1)?;
-            match admission {
-                Admission::Opening => result.pending()?,
-                Admission::Restoring => result.resumed()?,
-                Admission::Running => {}
-            }
+    for played in rows.replay(Playback::new(
+        previous,
+        controller,
+        start.saturating_add(1)..=case.end.cut_inclusive,
+    )) {
+        let joined = played?;
+        let turn = joined.turn();
+        let cut = turn.cut;
+        let current = turn.current;
+        let before = turn.previous;
+        let active_controller = turn.controller;
+        let delivery_state = delivery(&live, cut)?;
+        let admission = if delivery_state.is_interrupted() {
+            Admission::Restoring
+        } else {
+            Admission::starting(cut, start)
+        };
+        let input = super::InputCut {
+            controller: active_controller,
+            began: &began,
+            previous: before,
+            current,
+        };
+        let mut null = observations(&View {
+            part: Part::Delivery,
+            state: delivery_state.scene.intro.clone(),
+            colours: delivery_state.scene.colours.clone(),
+        })?;
+        null.extend(publications(&[], None)?);
+        null.push(super::indexed::music(delivery_state.opening.music())?);
+        let output = checked_advance(&mut live, admission, input, cut)
+            .map_err(|outcome| crate::replay::played::at(cut, outcome))?;
+        let produced = Projection {
+            state: delivery(&live, cut)?.scene.clone(),
+            report: output,
+            admission,
+        };
+        let Presented {
+            expected: projected,
+            mut actual,
+        } = project(&mut reading, input, produced)
+            .map_err(|outcome| crate::replay::played::at(cut, outcome))?;
+        let expected = super::indexed::with_music(projected, current)
+            .map_err(|outcome| crate::replay::played::at(cut, outcome))?;
+        actual.push(super::indexed::music(
+            delivery(&live, cut)?.opening.music(),
+        )?);
+        compared(cut, &expected.fields, &actual)?;
+        result.record(&expected, &null, cut)?;
+        result.restored(1)?;
+        match admission {
+            Admission::Opening => result.pending()?,
+            Admission::Restoring => result.resumed()?,
+            Admission::Running => {}
+        }
 
-            if is_finished(current) {
-                began = current.clone();
-            }
-            Ok(live)
-        },
-    )
-    .map(|_| ())
+        if is_finished(current) {
+            began = current.clone();
+        }
+    }
+    Ok(())
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

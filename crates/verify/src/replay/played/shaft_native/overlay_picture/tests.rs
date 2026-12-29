@@ -108,11 +108,9 @@ fn authored_overlay_changes_fail_at_the_first_production_show() -> Result<(), Ou
             ..seeded
         };
 
-        let outcome = rows.replay(
-            Playback::new(seed, controller, 1..=240),
-            (),
-            |(), turn, _| turn.advance(&mut run).map(|_| ()),
-        );
+        let outcome = rows
+            .replay(Playback::new(seed, controller, 1..=240))
+            .advance(&mut run);
         assert_eq!(
             outcome,
             Err(Outcome::Difference {

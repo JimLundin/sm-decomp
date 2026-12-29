@@ -187,31 +187,28 @@ fn the_room_set_checkpoint_keeps_population_placement_pending() {
     let fixture = RoomFixture::load().unwrap();
     let (mut live, mut rows, seed) = fixture.start(CONTENTS_ROW, 0).unwrap();
     let controller = seed_controller(&seed).unwrap();
-    let _ = rows
-        .replay(
-            Playback::new(seed, controller, 1..=279),
-            None,
-            |mut restored, turn, _| {
-                let live_output = turn.advance(&mut live)?;
-                if let Some(replayed) = restored.as_mut() {
-                    turn.check_continuation(replayed, &live, &live_output)?;
-                }
-                if (178..=186).contains(&turn.cut) {
-                    check_contents_opportunities(turn.cut, &live_output.outputs.doors.contents);
-                }
-                match turn.cut {
-                    179 => {
-                        let replayed = live.restore_room(turn.cut)?;
-                        check_room_set(&replayed.view().unwrap().state.passage.doors);
-                        restored = Some(replayed);
-                    }
-                    186 => check_population_pending(&live.view().unwrap().state.passage.doors),
-                    _ => {}
-                }
-                Ok(restored)
-            },
-        )
-        .unwrap();
+    let mut restored = None;
+    for played in rows.replay(Playback::new(seed, controller, 1..=279)) {
+        let joined = played.unwrap();
+        let turn = joined.turn();
+        let live_output = turn.advance(&mut live).unwrap();
+        if let Some(replayed) = restored.as_mut() {
+            turn.check_continuation(replayed, &live, &live_output)
+                .unwrap();
+        }
+        if (178..=186).contains(&turn.cut) {
+            check_contents_opportunities(turn.cut, &live_output.outputs.doors.contents);
+        }
+        match turn.cut {
+            179 => {
+                let replayed = live.restore_room(turn.cut).unwrap();
+                check_room_set(&replayed.view().unwrap().state.passage.doors);
+                restored = Some(replayed);
+            }
+            186 => check_population_pending(&live.view().unwrap().state.passage.doors),
+            _ => {}
+        }
+    }
 }
 
 fn check_contents_opportunities(cut: u64, contents: &[rooms::doors::ContentsOpportunity]) {
@@ -311,11 +308,9 @@ fn check_vent(
 ) -> Result<(), crate::replay::result::Outcome> {
     let (mut live, mut rows, seed) = fixture.start(case.archive, 0)?;
     let controller = seed_controller(&seed)?;
-    rows.replay(
-        Playback::new(seed, controller, 1..=case.replay_end),
-        (),
-        |(), turn, _| case.check_turn(&mut live, &turn),
-    )?;
+    for played in rows.replay(Playback::new(seed, controller, 1..=case.replay_end)) {
+        case.check_turn(&mut live, &played?.turn())?;
+    }
     Ok(())
 }
 
@@ -380,11 +375,9 @@ fn an_unlisted_passage_has_no_default_timing() {
         ..seeded
     };
     let controller = seed_controller(&seed).unwrap();
-    let result = rows.replay(
-        Playback::new(seed, controller, 1..=95),
-        (),
-        |(), turn, _| turn.advance(&mut live).map(|_| ()),
-    );
+    let result = rows
+        .replay(Playback::new(seed, controller, 1..=95))
+        .advance(&mut live);
     assert_eq!(
         result,
         Err(Outcome::Unsupported {

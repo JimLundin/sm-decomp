@@ -227,11 +227,10 @@ fn real_rib_reveals_publish_and_only_drawn_pixels_are_compared() -> Result<(), O
     let fixture = RoomFixture::load()?;
     let (mut run, mut rows, seed) = fixture.start(FIGHT, FIRST_REVEAL - 1)?;
     let controller = seed_controller(&seed)?;
-    rows.replay(
-        Playback::new(seed, controller, FIRST_REVEAL..=1158),
-        (),
-        |(), turn, _| check_reveal_turn(&mut run, &turn),
-    )
+    for played in rows.replay(Playback::new(seed, controller, FIRST_REVEAL..=1158)) {
+        check_reveal_turn(&mut run, &played?.turn())?;
+    }
+    Ok(())
 }
 
 #[derive(Debug, PartialEq, Eq)]

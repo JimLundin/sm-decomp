@@ -190,36 +190,63 @@ pub(crate) fn run(
     let Start::PlayedContinuation { seed, frame } = case.start else {
         return Err(data_failure(None, "shaft sound continuation start"));
     };
-    let last = case.end.cut_inclusive;
-    let mut pending = None;
     compare_seed(&room, seed)?;
-    room.replay(case, |live, turn, _| {
+    let mut sender = SenderReplay {
+        frame,
+        last: case.end.cut_inclusive,
+        pending: None,
+    };
+    let crate::replay::played::indexed::RoomPlayback {
+        run: mut live,
+        mut rows,
+        playback,
+    } = room.playback(case);
+    for played in rows.replay(playback) {
+        sender.turn(&mut live, played?.turn(), result)?;
+    }
+    Ok(())
+}
+
+struct SenderReplay {
+    frame: u64,
+    last: u64,
+    pending: Option<Run>,
+}
+
+impl SenderReplay {
+    fn turn(
+        &mut self,
+        live: &mut Run,
+        turn: Turn<'_>,
+        result: &mut runner::Receipt,
+    ) -> Result<(), Outcome> {
         let cut = turn.cut;
-        let mut checkpoint = live.checkpoint_after(frame, cut)?;
+        let mut checkpoint = live.checkpoint_after(self.frame, cut)?;
         let null = actual(&live.view()?.state.sender, &[])?;
         let outputs = turn.advance(live)?;
         let visit = match checkpoint.as_mut() {
             Some(saved) => compare_sender(live, saved, turn, &outputs)?.record(result, &null)?,
             None => Visit::None,
         };
-        let continued = pending
+        let continued = self
+            .pending
             .as_mut()
             .map(|restored| turn.check_continuation(restored, live, &outputs))
             .transpose()
             .map_err(|_| Outcome::CheckpointFailure { cut })?;
-        if continued.is_some() && cut == last {
+        if continued.is_some() && cut == self.last {
             result.resumed()?;
         }
         if visit == Visit::FinalBurst {
-            pending = Some(live.pending_sender(cut)?);
+            self.pending = Some(live.pending_sender(cut)?);
             result.pending()?;
         }
-        if cut == last {
-            check_release(live, result, last)
+        if cut == self.last {
+            check_release(live, result, self.last)
         } else {
             Ok(())
         }
-    })
+    }
 }
 
 fn compare_seed(

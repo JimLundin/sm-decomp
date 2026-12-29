@@ -108,11 +108,10 @@ fn warning_clock_checks_visible_art_and_the_held_publication() -> Result<(), Out
 
     let mut resumed = run.restore_room(1610)?;
     let prior_controller = seed_controller(&before)?;
-    rows.replay(
-        Playback::new(before, prior_controller, 1611..=1613),
-        (),
-        |(), turn, _| resumed_turn(&mut resumed, turn, &pending),
-    )
+    for played in rows.replay(Playback::new(before, prior_controller, 1611..=1613)) {
+        resumed_turn(&mut resumed, played?.turn(), &pending)?;
+    }
+    Ok(())
 }
 
 fn clock_compared(
