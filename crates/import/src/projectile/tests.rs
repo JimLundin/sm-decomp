@@ -237,7 +237,7 @@ fn check_invented_heading(
         Some(ClipId::Flight(heading))
     );
     let clip = &power.flight[heading];
-    let frame = clip.frames.first().unwrap();
+    let frame = clip.frames.first().copied().unwrap();
     assert_eq!(frame.hold.get(), 0, "invented field equality");
     assert_eq!(
         frame.radius,
@@ -252,6 +252,15 @@ fn check_invented_heading(
         ClipEnding::RepeatFrom(ClipFrame::new(0, 1).unwrap()),
         "invented field equality"
     );
+    check_invented_trail(power, frame, index);
+    let picture = power.sheet.sprite(frame.picture).unwrap();
+    let entry = picture.entries.first().unwrap();
+    assert_eq!(entry.x, -7, "invented field equality");
+    assert_eq!(entry.y, 254, "invented field equality");
+    check_invented_muzzles(&imported.content.muzzles, index, heading);
+}
+
+fn check_invented_trail(power: &PowerBeam, frame: Frame, index: usize) {
     assert_eq!(
         power.trails.get(usize::from(frame.trail_appearance.0)),
         Some(&TrailAppearance::PowerBeam(TrailOffsets {
@@ -263,11 +272,6 @@ fn check_invented_heading(
         })),
         "invented field equality"
     );
-    let picture = power.sheet.sprite(frame.picture).unwrap();
-    let entry = picture.entries.first().unwrap();
-    assert_eq!(entry.x, -7, "invented field equality");
-    assert_eq!(entry.y, 254, "invented field equality");
-    check_invented_muzzles(&imported.content.muzzles, index, heading);
 }
 
 fn check_invented_muzzles(muzzles: &[Muzzle], index: usize, heading: FiringDirection) {

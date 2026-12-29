@@ -224,63 +224,23 @@ fn the_ids_are_in_order_and_168_of_253_are_hers() {
 #[test]
 fn the_equipment_draws_the_spin_and_the_suit_facing_the_screen() {
     let native = NativeFigures::from_map().unwrap();
+    let id_of = |pose, sprite| native.id_of(Figure { pose, sprite });
     let spin = key_of(PoseId(0x19)).unwrap();
-    assert_eq!(
-        native.id_of(Figure {
-            pose: spin,
-            sprite: Sprite::Plain
-        }),
-        Some(PoseId(0x19))
-    );
-    assert_eq!(
-        native.id_of(Figure {
-            pose: spin,
-            sprite: Sprite::SpaceJump
-        }),
-        Some(PoseId(0x1B))
-    );
-    assert_eq!(
-        native.id_of(Figure {
-            pose: spin,
-            sprite: Sprite::ScrewAttack
-        }),
-        Some(PoseId(0x81))
-    );
-    assert_eq!(
-        native.id_of(Figure {
-            pose: spin,
-            sprite: Sprite::OtherSuit
-        }),
-        Some(PoseId(0x19))
-    );
+    assert_eq!(id_of(spin, Sprite::Plain), Some(PoseId(0x19)));
+    assert_eq!(id_of(spin, Sprite::SpaceJump), Some(PoseId(0x1B)));
+    assert_eq!(id_of(spin, Sprite::ScrewAttack), Some(PoseId(0x81)));
+    assert_eq!(id_of(spin, Sprite::OtherSuit), Some(PoseId(0x19)));
     let screen = key_of(PoseId(0x00)).unwrap();
-    assert_eq!(
-        native.id_of(Figure {
-            pose: screen,
-            sprite: Sprite::OtherSuit
-        }),
-        Some(PoseId(0x9B))
-    );
-    assert_eq!(
-        native.id_of(Figure {
-            pose: screen,
-            sprite: Sprite::ScrewAttack
-        }),
-        Some(PoseId(0x00))
-    );
+    assert_eq!(id_of(screen, Sprite::OtherSuit), Some(PoseId(0x9B)));
+    assert_eq!(id_of(screen, Sprite::ScrewAttack), Some(PoseId(0x00)));
     let wall = key_of(PoseId(0x83)).unwrap();
-    assert_eq!(
-        native.id_of(Figure {
-            pose: wall,
-            sprite: Sprite::SpaceJump
-        }),
-        Some(PoseId(0x83))
-    );
+    assert_eq!(id_of(wall, Sprite::SpaceJump), Some(PoseId(0x83)));
 }
 
 #[test]
 fn the_landing_turn_gun_and_legs_tell_apart_the_sprites_one_action_shares() {
     let native = NativeFigures::from_map().unwrap();
+    let id_of = |pose, sprite| native.id_of(Figure { pose, sprite });
     let jump = pose(Body::Upright, Action::Jumping, Facing::Right, Aim::Forward);
     let landing = |from| {
         pose(
@@ -298,32 +258,11 @@ fn the_landing_turn_gun_and_legs_tell_apart_the_sprites_one_action_shares() {
         legs: Legs::Striding,
         ..jump
     };
+    assert_eq!(id_of(jump, Sprite::Plain), Some(PoseId(0x4D)));
+    assert_eq!(id_of(striding, Sprite::Plain), Some(PoseId(0x51)));
+    assert_eq!(id_of(firing, Sprite::Plain), Some(PoseId(0xE6)));
     assert_eq!(
-        native.id_of(Figure {
-            pose: jump,
-            sprite: Sprite::Plain
-        }),
-        Some(PoseId(0x4D))
-    );
-    assert_eq!(
-        native.id_of(Figure {
-            pose: striding,
-            sprite: Sprite::Plain
-        }),
-        Some(PoseId(0x51))
-    );
-    assert_eq!(
-        native.id_of(Figure {
-            pose: firing,
-            sprite: Sprite::Plain
-        }),
-        Some(PoseId(0xE6))
-    );
-    assert_eq!(
-        native.id_of(Figure {
-            pose: landing(LandedFrom::Spin),
-            sprite: Sprite::Plain
-        }),
+        id_of(landing(LandedFrom::Spin), Sprite::Plain),
         Some(PoseId(0xA6))
     );
     let moonwalk_turn = pose(
@@ -332,13 +271,7 @@ fn the_landing_turn_gun_and_legs_tell_apart_the_sprites_one_action_shares() {
         Facing::Right,
         Aim::Forward,
     );
-    assert_eq!(
-        native.id_of(Figure {
-            pose: moonwalk_turn,
-            sprite: Sprite::Plain
-        }),
-        Some(PoseId(0xC0))
-    );
+    assert_eq!(id_of(moonwalk_turn, Sprite::Plain), Some(PoseId(0xC0)));
 }
 
 #[test]

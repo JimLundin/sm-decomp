@@ -797,19 +797,9 @@ fn room_configuration_selects_tile_admission() {
     assert_eq!(sheets.get(&EnemyTileSource::Common), Some(&cached));
 }
 
-#[test]
-fn room_configuration_reaches_every_version() {
-    use super::{EnemyTiles, NativeRoom};
-    use data::assets::{
-        actors::{EnemyTileSource, MORPH_BALL_EYE},
-        art::TileSheet,
-    };
-
-    let synthetic = SyntheticEnemyRead::new();
-    let image = Lorom::new(&synthetic.image);
-    let source = NativeRoom::new(RoomId(242), 0x8700, EnemyTiles::Passage);
-    let room = room::Room {
-        key: data::room::RoomKey::from_room_pointer(source.address),
+fn morph_gated_room(synthetic: &SyntheticEnemyRead, address: u16) -> room::Room {
+    room::Room {
+        key: data::room::RoomKey::from_room_pointer(address),
         index: 0,
         area: data::room::Area::Ceres,
         map_position: data::room::MapPosition::default(),
@@ -828,7 +818,21 @@ fn room_configuration_reaches_every_version() {
             state: synthetic.decoded(),
         }]),
         default: synthetic.decoded(),
+    }
+}
+
+#[test]
+fn room_configuration_reaches_every_version() {
+    use super::{EnemyTiles, NativeRoom};
+    use data::assets::{
+        actors::{EnemyTileSource, MORPH_BALL_EYE},
+        art::TileSheet,
     };
+
+    let synthetic = SyntheticEnemyRead::new();
+    let image = Lorom::new(&synthetic.image);
+    let source = NativeRoom::new(RoomId(242), 0x8700, EnemyTiles::Passage);
+    let room = morph_gated_room(&synthetic, source.address);
     let species = EnemyTileSource::Species(MORPH_BALL_EYE);
     let mut imported = ImportedWorld {
         enemy_sheets: EnemySheets::from([(species, TileSheet::default())]),
