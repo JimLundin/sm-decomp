@@ -613,14 +613,20 @@ fn a_large_inside_sample_is_refused_before_it_can_alias_room_cells() {
     room.samus.movement.place(at(4096, 355));
     let mut game = admission(&WITH_TOUCH).admit(snapshot).unwrap();
     let reason = refused(&mut game, &inputs(types::Buttons::default()), &hud_frame());
-    let Fault::Player(player::Unplayed::Refused(player::movement::Refused {
-        reason: tilemap::MotionRefusal::OutsideInsidePoint(cell),
-        ..
-    })) = reason
-    else {
-        panic!("unexpected refusal {reason:?}");
+    let cell = types::GridCell::new(256, 23).unwrap();
+    let span = types::Span {
+        first: cell,
+        way: types::SpanWay::Right,
+        length: types::SpanLength::new(1).unwrap(),
     };
-    assert_eq!(cell.x(), 256);
+    assert_eq!(
+        reason,
+        Fault::Player(player::Unplayed::Refused(player::movement::Refused {
+            question: player::movement::Question::Span { span, cell },
+            reason: tilemap::MotionRefusal::OutsideInsidePoint(cell),
+        })),
+        "unexpected refusal"
+    );
 }
 
 #[test]
