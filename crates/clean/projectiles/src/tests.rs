@@ -1181,7 +1181,11 @@ fn exhaust_age(puff: &ExhaustPuff, frames: &[ExhaustFrame]) -> i64 {
 }
 
 fn plume_frames(missile: &MissileContent) -> &[ExhaustFrame] {
-    &missile.exhaust[&PLUME].frames
+    &missile
+        .exhaust
+        .get(&PLUME)
+        .expect("the plume exhaust")
+        .frames
 }
 struct IntroPuff {
     index: usize,
@@ -1268,7 +1272,10 @@ fn restore_puffs(
 ) -> Result<(), String> {
     for record in records {
         let IntroPuff { index, puff } = intro_puff(record, plume_frames(missile))?;
-        exhaust[index] = ExhaustSlot::Puff(puff);
+        exhaust
+            .get_mut(index)
+            .expect("an exhaust slot")
+            .clone_from(&ExhaustSlot::Puff(puff));
     }
     Ok(())
 }
