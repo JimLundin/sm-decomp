@@ -50,15 +50,16 @@ pub(super) struct OrdinaryBodyFrame {
 impl State {
     const fn rotating_view(&self) -> Option<RotatingView> {
         let view = self.passage.room.entry.view;
-        let true = view.affine() else {
-            return None;
-        };
         let transform = view.room.transform;
         let [diagonal, cross, ..] = transform.matrix;
-        Some(RotatingView {
-            pivot: transform.pivot,
-            view: ShaftView { diagonal, cross },
-        })
+        if view.affine() {
+            Some(RotatingView {
+                pivot: transform.pivot,
+                view: ShaftView { diagonal, cross },
+            })
+        } else {
+            None
+        }
     }
 
     pub(super) fn ordinary_fight_body(
@@ -102,16 +103,25 @@ impl State {
     pub(super) fn passage_shaft_body(
         &self,
         samus: player::movement::Samus,
+        frame: DrawFrame,
+        content: &Content,
+    ) -> Result<Option<PassageBodies>, Fault> {
+        match content.samus_uploads {
+            Some(_) => self.passage_bodies(samus, frame, content).map(Some),
+            None => Ok(None),
+        }
+    }
+
+    fn passage_bodies(
+        &self,
+        samus: player::movement::Samus,
         DrawFrame {
             camera,
             parity,
             timed_special_colour,
         }: DrawFrame,
         content: &Content,
-    ) -> Result<Option<PassageBodies>, Fault> {
-        if content.samus_uploads.is_none() {
-            return Ok(None);
-        }
+    ) -> Result<PassageBodies, Fault> {
         let her = PlayerReport {
             samus,
             ..self.samus.held()
@@ -127,7 +137,6 @@ impl State {
         };
         drawing
             .bodies(content)
-            .map(Some)
             .map_err(|MissingLook(look)| Fault::SamusBody(look.figure))
     }
 }

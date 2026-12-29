@@ -216,12 +216,14 @@ impl RoomVideo {
         graphics: &data::assets::landing_site::Graphics,
         display: super::RoomDisplay,
     ) -> Option<()> {
-        if self.standard_objects.is_some() {
-            return None;
+        match self.standard_objects {
+            Some(_) => None,
+            None => {
+                room::standard_graphics(&mut self.video, graphics, display)?;
+                self.standard_objects = Some(StandardObjects::Loading);
+                Some(())
+            }
         }
-        room::standard_graphics(&mut self.video, graphics, display)?;
-        self.standard_objects = Some(StandardObjects::Loading);
-        Some(())
     }
 
     pub(super) fn tileset(
@@ -352,16 +354,17 @@ impl super::State {
         room_video: &RoomVideo,
     ) -> Option<super::landing_site::ShadowTilemaps> {
         use super::ShaftBackground;
-        if self.room_tiles != ShaftBackground::BackgroundTransferred {
-            return None;
+        if self.room_tiles == ShaftBackground::BackgroundTransferred {
+            Some(super::landing_site::ShadowTilemaps {
+                bg1: Vec::from_iter(std::iter::repeat_n(
+                    self.room_tiles.shadow_word()?,
+                    SHADOW_WORDS,
+                )),
+                bg2: room_video.shaft_bg2_shadow()?.to_vec(),
+            })
+        } else {
+            None
         }
-        Some(super::landing_site::ShadowTilemaps {
-            bg1: Vec::from_iter(std::iter::repeat_n(
-                self.room_tiles.shadow_word()?,
-                SHADOW_WORDS,
-            )),
-            bg2: room_video.shaft_bg2_shadow()?.to_vec(),
-        })
     }
 }
 
