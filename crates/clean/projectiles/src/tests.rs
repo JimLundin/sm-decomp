@@ -1064,13 +1064,7 @@ fn intro_shot(r: &IntroShotRecord) -> Result<IntroShot, String> {
     let slot = slot(r.slot.ok_or("missing slot")?)?;
     let kind = r.kind.unwrap_or(LAUNCHED_MISSILE);
     let phase = r.phase.unwrap_or(ShotPhase::Flying);
-    let clip = match (kind, phase) {
-        (ShotKind::Beam, ShotPhase::Flying) => Ok(POWER),
-        (ShotKind::Beam, ShotPhase::Impact) => Ok(IMPACT),
-        (ShotKind::Missile(_), ShotPhase::Flying) => Ok(ClipId::CinematicMissileFlight),
-        (ShotKind::Missile(_), ShotPhase::Impact) => Ok(ClipId::CinematicMissileImpact),
-        (_, ShotPhase::Free) => Err("use an empty slot list for a free intro shot".to_owned()),
-    }?;
+    let clip = intro_clip(kind, phase)?;
     let [x, y] = MISSILE_AT;
     let body = ShotBody {
         kind,
@@ -1093,18 +1087,29 @@ fn intro_shot(r: &IntroShotRecord) -> Result<IntroShot, String> {
         picture: Some(r.picture.unwrap_or(DART)),
         trail_appearance: Some(PLUME),
     };
-    let projectile = if phase == ShotPhase::Impact {
+    Ok(IntroShot {
+        slot,
+        shot: intro_projectile(phase, body),
+    })
+}
+fn intro_clip(kind: ShotKind, phase: ShotPhase) -> Result<ClipId, String> {
+    match (kind, phase) {
+        (ShotKind::Beam, ShotPhase::Flying) => Ok(POWER),
+        (ShotKind::Beam, ShotPhase::Impact) => Ok(IMPACT),
+        (ShotKind::Missile(_), ShotPhase::Flying) => Ok(ClipId::CinematicMissileFlight),
+        (ShotKind::Missile(_), ShotPhase::Impact) => Ok(ClipId::CinematicMissileImpact),
+        (_, ShotPhase::Free) => Err("use an empty slot list for a free intro shot".to_owned()),
+    }
+}
+fn intro_projectile(phase: ShotPhase, body: ShotBody) -> ShotState {
+    if phase == ShotPhase::Impact {
         ShotState::Impact { body }
     } else {
         ShotState::Flying {
             body,
             consumed: ShotConsumption::Available,
         }
-    };
-    Ok(IntroShot {
-        slot,
-        shot: projectile,
-    })
+    }
 }
 fn intro_shot_value(slot: ShotSlot, projectile: &ShotState) -> Option<IntroShotRecord> {
     let b = projectile.body()?;
@@ -1421,16 +1426,8 @@ fn intro_outcome(
         selection,
         exhaust,
     } = intro_events(&outcome.events);
-    let contacts = world
-        .points
-        .iter()
-        .map(|point| point_row(point.slot, point.centre))
-        .collect();
-    let candidates = outcome
-        .candidates
-        .iter()
-        .map(|c| [slot_number(c.slot), usize::from(c.whole_x)])
-        .collect();
+    let contacts = world_contacts(world);
+    let candidates = candidate_rows(&outcome.candidates);
     let shots = s
         .slots
         .iter()
@@ -1451,6 +1448,19 @@ fn intro_outcome(
         puffs: Some(puffs_value(s, plume_frames(missile))),
         hit: None,
     }
+}
+fn world_contacts(world: &ScriptedWorld) -> Vec<[usize; 3]> {
+    world
+        .points
+        .iter()
+        .map(|point| point_row(point.slot, point.centre))
+        .collect()
+}
+fn candidate_rows(candidates: &[MissileCandidate]) -> Vec<[usize; 2]> {
+    candidates
+        .iter()
+        .map(|c| [slot_number(c.slot), usize::from(c.whole_x)])
+        .collect()
 }
 impl IntroUpdateAfter {
     fn with_ammo(self, ammo: u16) -> Self {
@@ -1965,11 +1975,7 @@ fn refused_intro_point_restores_the_complete_and_spaced_turns() {
         },
         UpdateMode::CannonAndShots,
     );
-    let supply = MissileSupply {
-        release: MissileRelease::Allowed,
-        selection: MissileSelection::OneShot,
-        ammo: 1,
-    };
+    let supply = ONE_SHOT_SUPPLY;
     let before = State {
         cooldown: ShotCooldown(1),
         ..empty_state()
@@ -2453,8 +2459,8 @@ fn animated(mut b: ShotBody, c: Clip) -> Result<BodyAfter, String> {
         ..body_after(clip_body, &shot)
     })
 }
-fn mode_observation(r: &SpacingBefore, rules: Rules) -> Result<ModeAfter, String> {
-    let initial = ShotState::Flying {
+fn spaced_flight() -> Result<ShotState, String> {
+    Ok(ShotState::Flying {
         body: body(&BodyRecord {
             remaining: Some(2),
             trail: Some(2),
@@ -2462,7 +2468,10 @@ fn mode_observation(r: &SpacingBefore, rules: Rules) -> Result<ModeAfter, String
             ..BodyRecord::default()
         })?,
         consumed: ShotConsumption::Available,
-    };
+    })
+}
+fn mode_observation(r: &SpacingBefore, rules: Rules) -> Result<ModeAfter, String> {
+    let initial = spaced_flight()?;
     let mut s = slot_zero_state(ShotCooldown(r.cooldown), ShotCount(1), initial.clone());
     let before = initial;
     let i = input(&InputRecord {
@@ -2684,6 +2693,11 @@ fn supplied_vectors() -> Result<(), String> {
         Err(failures.join("\n"))
     }
 }
+const ONE_SHOT_SUPPLY: MissileSupply = MissileSupply {
+    release: MissileRelease::Allowed,
+    selection: MissileSelection::OneShot,
+    ammo: 1,
+};
 const RELEASED_MISSILE_SUPPLY: MissileSupply = MissileSupply {
     release: MissileRelease::Allowed,
     selection: MissileSelection::Selected,
@@ -2780,9 +2794,14 @@ fn power_beam_and_cinematic_missile_offers_at_release_and_impact() {
         UpdateMode::CannonAndShots,
     );
     let content = arsenal(invented_content(radius(TEST_RADIUS)));
+    check_beam_offers(&input, &content);
+    check_missile_offers(&input, &content);
+}
+
+fn check_beam_offers(input: &UpdateInput, content: &WeaponContent) {
     let mut beam = empty_state();
     let mut beam_world = ScriptedWorld::cells(Vec::from([Vec::from([ContactResponse::Blocks])]));
-    let beam_events = BeamTurn::new(&input, &content.beam, Rules::REFERENCE, &mut beam_world)
+    let beam_events = BeamTurn::new(input, &content.beam, Rules::REFERENCE, &mut beam_world)
         .update(&mut beam)
         .unwrap();
     assert_eq!(phase(&beam.slots[ShotSlot::Slot0]), ShotPhase::Impact);
@@ -2800,13 +2819,15 @@ fn power_beam_and_cinematic_missile_offers_at_release_and_impact() {
             },
         ],
     );
+}
 
+fn check_missile_offers(input: &UpdateInput, content: &WeaponContent) {
     let mut missile = empty_state();
     let mut missile_world = ScriptedWorld {
         point_response: ContactResponse::Blocks,
         ..ScriptedWorld::default()
     };
-    let result = IntroFightTurn::new(&input, &content, Rules::REFERENCE, &mut missile_world)
+    let result = IntroFightTurn::new(input, content, Rules::REFERENCE, &mut missile_world)
         .update(&mut missile, RELEASED_MISSILE_SUPPLY)
         .unwrap();
     assert_eq!(phase(&missile.slots[ShotSlot::Slot0]), ShotPhase::Impact);
@@ -3145,10 +3166,8 @@ fn ordinary_late_consumption_and_drawing() -> Result<(), String> {
     Ok(())
 }
 
-#[test]
-fn ordinary_failed_preparation_and_existing_impact() -> Result<(), String> {
-    const RESTORED_COOLDOWN: u16 = 257;
-    let i = input(&InputRecord {
+fn forbidden_aim_input() -> UpdateInput {
+    input(&InputRecord {
         camera: Some([500, 500]),
         cannon: CannonRecord {
             shoot: Some(ShootButton::Held),
@@ -3156,8 +3175,10 @@ fn ordinary_failed_preparation_and_existing_impact() -> Result<(), String> {
             ..CannonRecord::default()
         },
         ..InputRecord::default()
-    });
-    let initial = body(&BodyRecord {
+    })
+}
+fn old_impact_body() -> Result<ShotBody, String> {
+    body(&BodyRecord {
         clip: Some(IMPACT),
         remaining: Some(2),
         next: Some(1),
@@ -3165,7 +3186,13 @@ fn ordinary_failed_preparation_and_existing_impact() -> Result<(), String> {
         appearance: Some(DOTS),
         trail: Some(1),
         ..BodyRecord::default()
-    })?;
+    })
+}
+#[test]
+fn ordinary_failed_preparation_and_existing_impact() -> Result<(), String> {
+    const RESTORED_COOLDOWN: u16 = 257;
+    let i = forbidden_aim_input();
+    let initial = old_impact_body()?;
     let mut s = slot_zero_state(
         ShotCooldown(RESTORED_COOLDOWN),
         ShotCount(1),
@@ -3810,11 +3837,7 @@ fn discovery_spacing_rolls_back_to_the_final_advance() {
         },
         UpdateMode::CannonAndShots,
     );
-    let supply = MissileSupply {
-        release: MissileRelease::Allowed,
-        selection: MissileSelection::OneShot,
-        ammo: 1,
-    };
+    let supply = ONE_SHOT_SUPPLY;
     let before = State {
         cooldown: ShotCooldown(1),
         ..empty_state()
