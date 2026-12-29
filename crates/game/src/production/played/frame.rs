@@ -273,7 +273,7 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_> {
 
     fn hud(&mut self, candidate: &OrdinaryCandidate) -> Result<play::HudSample, Fault> {
         let &hud = self.turn.hud;
-        let (state, outputs) = self.state.hud_frame(
+        self.state.hud_frame(
             super::hud::HudTurn {
                 clock: self.clock,
                 supplies: self.progress.inventory.supplies,
@@ -287,8 +287,7 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_> {
             },
             self.content,
             self.rules,
-        )?;
-        Ok(play::HudSample { state, outputs })
+        )
     }
 
     fn flight(&mut self, candidate: &mut OrdinaryCandidate) -> Result<Self::Quake, Fault> {

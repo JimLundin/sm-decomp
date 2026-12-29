@@ -1,6 +1,7 @@
 use super::{compare::Observation, data_failure, result::Outcome};
 use enum_map::EnumMap;
 use game::production::hud::TilemapFault;
+use game::production::played::ItemButtons;
 use hud::{
     Ammo, BegunCountdown, CancelButton, ColourSet, Countdown, CountdownAge, CountdownPlace,
     CountdownRuns, Flip, FrameCount, HerMap, HudGrid, HudState, Look, MapCellSet, MiniMapPower,
@@ -370,7 +371,7 @@ impl Bindings {
         Self { select, cancel }
     }
 
-    pub(crate) const fn buttons(self, pressed: u16, held: u16) -> (SelectButton, CancelButton) {
+    pub(crate) const fn buttons(self, pressed: u16, held: u16) -> ItemButtons {
         let select = if pressed & self.select != 0 {
             SelectButton::Pressed
         } else {
@@ -381,7 +382,7 @@ impl Bindings {
         } else {
             self.held_cancel(held)
         };
-        (select, cancel)
+        ItemButtons { select, cancel }
     }
 
     const fn held_cancel(self, held: u16) -> CancelButton {
