@@ -162,7 +162,7 @@ fn check_captured_memories(capture: Capture, bytes: &[u8], record: &FrameRecord)
             assert_eq!(full.oam.first(), Some(&4));
             assert_eq!(full.sram.first(), Some(&5));
             assert_eq!(
-                read(&bytes[..43]).err(),
+                read(bytes.get(..43).expect("a short capture")).err(),
                 Some(RawError::ShortOfMemories(43))
             );
         }

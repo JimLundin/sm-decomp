@@ -22,7 +22,8 @@ fn a_row_reads_the_pinned_native_seed_and_pads_without_movies() {
 
     let sources = Sources::read(&bundle, &row).unwrap();
     assert_eq!(sources.pads, [Pad(0), Pad(1)]);
-    assert_eq!(sources.seed.unwrap().words[0].offset, 0x12);
+    let seed = sources.seed.unwrap();
+    assert_eq!(seed.words.first().expect("a seed word").offset, 0x12);
 
     let two_frames = Row {
         frames: FrameCount(2),
