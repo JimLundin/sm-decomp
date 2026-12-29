@@ -35,18 +35,20 @@ fn chain(records: &[FrameRecord]) -> Vec<Vec<u8>> {
     records
         .iter()
         .enumerate()
-        .map(|(position, record)| {
-            let mut bytes = Vec::new();
-            encode(
-                record,
-                &mut memories,
-                MemoryRecord::at(u64::try_from(position).unwrap()),
-                &mut bytes,
-            )
-            .expect("sample record encodes");
-            bytes
-        })
+        .map(|(position, record)| encoded_at(record, &mut memories, position))
         .collect()
+}
+
+fn encoded_at(record: &FrameRecord, memories: &mut Memories, position: usize) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    encode(
+        record,
+        memories,
+        MemoryRecord::at(u64::try_from(position).unwrap()),
+        &mut bytes,
+    )
+    .expect("sample record encodes");
+    bytes
 }
 
 #[test]
@@ -62,11 +64,12 @@ fn a_chain_decodes_to_its_records() {
         Some(bytes) => bytes.len(),
         None => 0,
     };
-    assert!(
+    assert_eq!(
         encoded
             .iter()
             .skip(1)
-            .all(|bytes| bytes.len() * 100 < whole)
+            .position(|bytes| bytes.len() * 100 >= whole),
+        None
     );
 }
 
@@ -86,10 +89,10 @@ fn short_and_long_bytes_are_refused() {
     let encoded = chain(&[record(0, 0)]);
     let mut bytes = encoded.into_iter().next().expect("encoded sample");
     let (_, short) = bytes.split_last().expect("encoded sample is nonempty");
-    assert!(matches!(
-        decode(short, &mut Memories::default()),
-        Err(CodecError::Truncated(_))
-    ));
+    assert_eq!(
+        decode(short, &mut Memories::default()).err(),
+        Some(CodecError::Truncated("memories"))
+    );
     bytes.push(0);
     assert_eq!(
         decode(&bytes, &mut Memories::default()).map(|_| ()),
