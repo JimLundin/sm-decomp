@@ -9,7 +9,8 @@ pub(crate) fn scatter(cohort: &[FragmentContent]) -> Fragments {
         cohort
             .iter()
             .enumerate()
-            .map_while(|(index, content)| scattered(index, content)),
+            .map_while(|(index, content)| scattered(index, content))
+            .collect(),
     )
 }
 
