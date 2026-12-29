@@ -89,14 +89,15 @@ fn check_shaft_programs(assets: &data::assets::Content) {
     let Some(Step::Show { shows, .. }) = looks.overlay_program.rows().steps().first() else {
         panic!("missing overlay show");
     };
-    assert!(
+    assert_ne!(
         assets
             .ceres
             .graphics
             .shaft
             .overlays
             .iter()
-            .any(|overlay| &overlay.figure == shows && !overlay.drawing.pieces().is_empty())
+            .position(|overlay| &overlay.figure == shows && !overlay.drawing.pieces().is_empty()),
+        None
     );
 }
 

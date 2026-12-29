@@ -372,54 +372,68 @@ fn next_condition(reader: &mut Cursor, read: Reader<'_>) -> Result<Option<Condit
 }
 
 fn every_room(image: Lorom<'_>) -> BTreeMap<u16, Vec<Condition>> {
-    let room_headers = 0x91f8..0xe900;
-    let mut todo: Vec<u16> = (0..8_u16)
-        .map(|area| {
-            let list = source_word(
-                image,
-                RomAddress::new(0x80, 0xc4b5_u16.wrapping_add(area.wrapping_mul(2))),
-            );
-            source_word(image, RomAddress::new(0x80, list))
-        })
-        .collect();
-    let mut rooms = BTreeMap::new();
-    while let Some(pointer) = todo.pop() {
-        if rooms.contains_key(&pointer) {
-            continue;
-        }
-        let HeaderConditions {
-            doors: list,
-            conditions: read,
-        } = match conditions(image, pointer) {
-            Ok(conditions) => conditions,
-            Err(error) => panic!("room {pointer:#06X}: {error:?}"),
-        };
-        append_room_targets(image, list, &room_headers, &mut todo);
-        let _ = rooms.insert(pointer, read);
-    }
-    rooms
+    let headers = 0x91f8..0xe900;
+    let empty = BTreeMap::new();
+    (0..8_u16)
+        .rev()
+        .map(|area| area_list(image, area))
+        .map(|list| source_word(image, RomAddress::new(0x80, list)))
+        .fold(empty, |rooms, at| visited(image, rooms, at, &headers))
 }
 
-fn append_room_targets(
+fn area_list(image: Lorom<'_>, area: u16) -> u16 {
+    source_word(
+        image,
+        RomAddress::new(0x80, 0xc4b5_u16.wrapping_add(area.wrapping_mul(2))),
+    )
+}
+
+fn visited(
+    image: Lorom<'_>,
+    rooms: BTreeMap<u16, Vec<Condition>>,
+    pointer: u16,
+    headers: &std::ops::Range<u16>,
+) -> BTreeMap<u16, Vec<Condition>> {
+    if rooms.contains_key(&pointer) {
+        rooms
+    } else {
+        explored(image, rooms, pointer, headers)
+    }
+}
+
+fn explored(
+    image: Lorom<'_>,
+    mut rooms: BTreeMap<u16, Vec<Condition>>,
+    pointer: u16,
+    headers: &std::ops::Range<u16>,
+) -> BTreeMap<u16, Vec<Condition>> {
+    let HeaderConditions {
+        doors: list,
+        conditions: read,
+    } = match conditions(image, pointer) {
+        Ok(conditions) => conditions,
+        Err(error) => panic!("room {pointer:#06X}: {error:?}"),
+    };
+    let _ = rooms.insert(pointer, read);
+    room_targets(image, list, headers)
+        .into_iter()
+        .rev()
+        .fold(rooms, |found, next| visited(image, found, next, headers))
+}
+
+fn room_targets(
     image: Lorom<'_>,
     list: RomAddress,
     room_headers: &std::ops::Range<u16>,
-    todo: &mut Vec<u16>,
-) {
-    let doors = (0_u16..).map(|door| {
-        let at = list.offset.wrapping_add(door.wrapping_mul(2));
-        source_word(image, RomAddress::new(list.bank, at))
-    });
-    for entry in doors {
-        if entry < 0x8000 {
-            break;
-        }
-        match source_word(image, RomAddress::new(0x83, entry)) {
-            0 => {}
-            next if room_headers.contains(&next) => todo.push(next),
-            _ => break,
-        }
-    }
+) -> Vec<u16> {
+    (0..=u16::MAX)
+        .map(|door| list.offset.wrapping_add(door.wrapping_mul(2)))
+        .map(|at| source_word(image, RomAddress::new(list.bank, at)))
+        .take_while(|&entry| entry >= 0x8000)
+        .map(|entry| source_word(image, RomAddress::new(0x83, entry)))
+        .take_while(|&next| next == 0 || room_headers.contains(&next))
+        .filter(|&next| next != 0)
+        .collect()
 }
 
 #[test]
