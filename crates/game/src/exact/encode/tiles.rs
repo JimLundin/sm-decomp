@@ -223,7 +223,7 @@ pub fn station_pages(
             video.memory.vram.as_mut_slice(),
             place(Station(StationTarget::SpritePage)),
             1,
-            planar_words(sprites),
+            &planar_words(sprites),
         );
         Some(())
     }
@@ -265,13 +265,18 @@ pub fn zebes_pages(video: &mut Video, pages: &data::assets::zebes::Art) -> Optio
         vram,
         place(Zebes(ZebesTarget::FlatMap)),
         1,
-        pages.flat_map.iter().copied().map(cell_word),
+        &pages
+            .flat_map
+            .iter()
+            .copied()
+            .map(cell_word)
+            .collect::<Vec<u16>>(),
     );
     write_words(
         vram,
         place(Zebes(ZebesTarget::Tiles)),
         1,
-        planar_words(&pages.zebes_tiles),
+        &planar_words(&pages.zebes_tiles),
     );
     Some(())
 }

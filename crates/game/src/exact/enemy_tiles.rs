@@ -98,7 +98,7 @@ impl SheetPlacement {
             let start = base_word.checked_add(usize::from(first_tile).checked_mul(TILE_WORDS)?)?;
             let end = start.checked_add(sheet.as_slice().len().checked_mul(TILE_WORDS)?)?;
             Self {
-                planar: planar_words(sheet).collect(),
+                planar: planar_words(sheet),
                 words: start..end,
             }
             .within(available_words)

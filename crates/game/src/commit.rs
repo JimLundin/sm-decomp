@@ -65,7 +65,7 @@ impl Video {
         self.park_first_sprite();
     }
 
-    pub(crate) fn install_row(&mut self, to: VramWord, words: impl Iterator<Item = u16>) {
+    pub(crate) fn install_row(&mut self, to: VramWord, words: &[u16]) {
         write_words(self.memory.vram.as_mut_slice(), to, 1, words);
     }
 
@@ -119,7 +119,7 @@ impl Video {
                 self.memory.vram.as_mut_slice(),
                 transfer.to,
                 transfer.step.words(),
-                transfer.words.iter().copied(),
+                &transfer.words,
             );
         }
     }
@@ -167,18 +167,13 @@ impl Video {
     }
 
     fn publish_samus_strip(&mut self, to: VramWord, strip: &TileStrip) {
-        self.install_row(to, planar_words(strip.tiles()));
+        self.install_row(to, &planar_words(strip.tiles()));
     }
 }
 
-pub(crate) fn write_words(
-    vram: &mut [u16],
-    VramWord(to): VramWord,
-    stride: usize,
-    words: impl Iterator<Item = u16>,
-) {
+pub(crate) fn write_words(vram: &mut [u16], VramWord(to): VramWord, stride: usize, words: &[u16]) {
     let start = usize::from(to);
-    for (index, word) in words.enumerate() {
+    for (index, &word) in words.iter().enumerate() {
         let address = start.wrapping_add(index.wrapping_mul(stride)) & VRAM_ADDRESS_MASK;
         if let Some(slot) = vram.get_mut(address) {
             *slot = word;
