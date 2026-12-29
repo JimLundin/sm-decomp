@@ -4,6 +4,24 @@ use session::progress::{Pickup, Report, Rules};
 use types::WholeEnergy;
 use types::supplies::{Ammo, Stock};
 
+fn with_capacity(
+    progress: &session::progress::Progress,
+    capacity: WholeEnergy,
+) -> session::progress::Progress {
+    let inventory = progress.inventory.clone();
+    let supplies = inventory.supplies;
+    session::progress::Progress {
+        inventory: session::progress::Inventory {
+            supplies: types::supplies::Supplies {
+                energy_capacity: capacity,
+                ..supplies
+            },
+            ..inventory
+        },
+        ..progress.clone()
+    }
+}
+
 #[test]
 fn the_tank_request_updates_health_without_adding_energy_to_progress() {
     let seed = tests::state(Vec::new());
@@ -24,9 +42,8 @@ fn the_tank_request_updates_health_without_adding_energy_to_progress() {
         capacity: 5,
     };
     let health = room.health;
-    let mut expected = progress.clone();
     let capacity = WholeEnergy::new(199).unwrap();
-    expected.inventory.supplies.energy_capacity = capacity;
+    let expected = with_capacity(&progress, capacity);
     let rules = Rules::reference();
     room.record_progress(
         &mut progress,
