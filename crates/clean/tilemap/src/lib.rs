@@ -33,7 +33,7 @@ pub use places::{
 };
 pub use report::{Answer, Report};
 pub use rules::{
-    Bodies, Change, FirstStep, HitRule, HoldUntilRun, List, Row, Rules, Start, Starter, TouchRule,
+    Bodies, Change, FirstStep, HitRule, List, MarkedNothing, Row, Rules, Start, Starter, TouchRule,
 };
 pub use screens::{SCREEN_COUNT, Screens, ScreensAtStart, ScreensSize};
 pub use state::{ScrollRefusal, ScrollUnsupported, State};
