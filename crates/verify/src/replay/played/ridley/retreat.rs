@@ -16,7 +16,7 @@ struct WallColourStrip {
     palette_slots: std::ops::Range<usize>,
 }
 
-const WALL_COLOURS: [WallColourStrip; 2] = [
+const WALL_COLOURS: &[WallColourStrip; 2] = &[
     WallColourStrip {
         diagnostic_name: "ridley.backdrop.bg-walls",
         palette_slots: 33..41,
@@ -179,9 +179,9 @@ fn room_colours(
         let bad = || data_failure(Some(record.index), name);
         let slots = shown.get(row.clone()).ok_or_else(bad)?;
         let native = record.cgram.get(row.clone()).ok_or_else(bad)?;
-        let played = video.memory.cgram.get(row).ok_or_else(bad)?;
+        let played = video.memory.cgram.get(row.clone()).ok_or_else(bad)?;
         let field = |bytes: Vec<u8>| Observation {
-            field: name.into(),
+            field: name.to_string(),
             bytes,
         };
         expected.push(field(visible_bytes(slots, native)));

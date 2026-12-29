@@ -32,7 +32,7 @@ struct SoundObservation {
     played: EffectOffer,
 }
 
-const SOUND_OBSERVATIONS: [SoundObservation; 3] = [
+const SOUND_OBSERVATIONS: &[SoundObservation; 3] = &[
     SoundObservation {
         label: "ridley.roar-request",
         recorded: QueuedSound {
@@ -65,8 +65,9 @@ pub(crate) fn expected_sounds(
 ) -> Result<[Observation; 3], Outcome> {
     let added =
         super::screens::Queues::read(previous)?.added(current, super::screens::SoundQueues::All)?;
-    let [roar, cry, swish] =
-        SOUND_OBSERVATIONS.map(|row| recorded_sound(&added, &row, current.index));
+    let [roar, cry, swish] = SOUND_OBSERVATIONS
+        .each_ref()
+        .map(|row| recorded_sound(&added, row, current.index));
     Ok([roar?, cry?, swish?])
 }
 
@@ -83,7 +84,9 @@ fn recorded_sound(
 
 pub(crate) fn sounds(run: Option<&RidleyRun>) -> Result<[Observation; 3], Outcome> {
     let offers: Vec<EffectOffer> = run.into_iter().flat_map(offered_sounds).collect();
-    let [roar, cry, swish] = SOUND_OBSERVATIONS.map(|row| produced_sound(&offers, &row));
+    let [roar, cry, swish] = SOUND_OBSERVATIONS
+        .each_ref()
+        .map(|row| produced_sound(&offers, row));
     Ok([roar?, cry?, swish?])
 }
 
