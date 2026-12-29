@@ -608,12 +608,13 @@ fn the_options_load_work_cuts_report_the_reached_end() {
 
 #[test]
 fn every_vector_passes() {
-    let _ = vector_file::check_cases(vectors().vector.iter().map(|vector| {
-        vector_file::check_source(&vector.id, &vector.source)
-            .expect("the case source is recognized");
-        vector_file::case_result(&vector.id, &differences(vector))
-    }))
-    .expect("every vector case passes");
+    let _ = vector_file::check_cases(vectors().vector.iter().map(checked_case))
+        .expect("every vector case passes");
+}
+
+fn checked_case(vector: &Vector) -> Result<(), String> {
+    vector_file::check_source(&vector.id, &vector.source).expect("the case source is recognized");
+    vector_file::case_result(&vector.id, &differences(vector))
 }
 
 #[test]
