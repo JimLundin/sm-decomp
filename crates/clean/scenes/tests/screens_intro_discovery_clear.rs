@@ -43,6 +43,13 @@ impl IntroRoomPlay for CountedDiscovery {
     }
 }
 
+fn published_frame(event: IntroCutEvent<()>) -> Option<PreparedFrame<()>> {
+    let IntroCutEvent::Published(frame) = event else {
+        return None;
+    };
+    Some(*frame)
+}
+
 struct PublishedCut {
     frame: PreparedFrame<()>,
     turns: Vec<IntroRoomTurn>,
@@ -59,12 +66,7 @@ fn published(dissolve: u16) -> PublishedCut {
     let events = take_cut(&mut state, &discovery_cut(), script, &mut room);
     let frame = events
         .into_iter()
-        .find_map(|event| {
-            let IntroCutEvent::Published(frame) = event else {
-                return None;
-            };
-            Some(*frame)
-        })
+        .find_map(published_frame)
         .expect("the frame is published");
     PublishedCut {
         frame,
