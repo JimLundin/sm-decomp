@@ -2,6 +2,7 @@
 
 mod passage_fixture;
 
+use core::convert::Infallible;
 use core::num::Wrapping;
 use std::collections::BTreeMap;
 
@@ -220,17 +221,17 @@ struct ChosenTurn;
 
 impl RoomWork for ChosenTurn {
     type Outcome = RoomTurn;
-    type Refusal = ();
+    type Refusal = Infallible;
 
-    fn preparation(self) -> Result<RoomTurn, ()> {
+    fn preparation(self) -> Result<RoomTurn, Infallible> {
         Ok(RoomTurn::Preparation)
     }
 
-    fn passage(self) -> Result<RoomTurn, ()> {
+    fn passage(self) -> Result<RoomTurn, Infallible> {
         Ok(RoomTurn::Passage)
     }
 
-    fn play(self) -> Result<RoomTurn, ()> {
+    fn play(self) -> Result<RoomTurn, Infallible> {
         Ok(RoomTurn::Play)
     }
 }
@@ -238,18 +239,18 @@ impl RoomWork for ChosenTurn {
 struct RefusedTurn;
 
 impl RoomWork for RefusedTurn {
-    type Outcome = ();
+    type Outcome = Infallible;
     type Refusal = RoomTurn;
 
-    fn preparation(self) -> Result<(), RoomTurn> {
+    fn preparation(self) -> Result<Infallible, RoomTurn> {
         Err(RoomTurn::Preparation)
     }
 
-    fn passage(self) -> Result<(), RoomTurn> {
+    fn passage(self) -> Result<Infallible, RoomTurn> {
         Err(RoomTurn::Passage)
     }
 
-    fn play(self) -> Result<(), RoomTurn> {
+    fn play(self) -> Result<Infallible, RoomTurn> {
         Err(RoomTurn::Play)
     }
 }

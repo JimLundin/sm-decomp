@@ -495,15 +495,20 @@ impl Receivers {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Unmodelled {
+    Stage,
+}
+
 impl OrdinaryRoom for Receivers {
     type Candidate = Candidate;
     type CameraSubject = camera::Samus;
     type Camera = camera::Camera;
-    type Body = ();
-    type Quake = ();
-    type DrawShake = ();
-    type QuakeEffects = ();
-    type Reach = ();
+    type Body = Unmodelled;
+    type Quake = Unmodelled;
+    type DrawShake = Unmodelled;
+    type QuakeEffects = Unmodelled;
+    type Reach = Unmodelled;
     type Refusal = ScrollRefusal;
 
     fn pad(&mut self, candidate: &mut Candidate) {
@@ -592,21 +597,23 @@ impl OrdinaryRoom for Receivers {
         ))
     }
 
-    fn body(&mut self, _: &Candidate, _: &camera::Camera) -> Result<(), ScrollRefusal> {
-        Ok(())
+    fn body(&mut self, _: &Candidate, _: &camera::Camera) -> Result<Unmodelled, ScrollRefusal> {
+        Ok(Unmodelled::Stage)
     }
     fn hud(&mut self, _: &Candidate) -> Result<(HudState, FrameOutputs), ScrollRefusal> {
         Ok((hud_state(), hud_outputs()))
     }
-    fn flight(&mut self, _: &mut Candidate) -> Result<(), ScrollRefusal> {
-        Ok(())
+    fn flight(&mut self, _: &mut Candidate) -> Result<Unmodelled, ScrollRefusal> {
+        Ok(Unmodelled::Stage)
     }
-    fn reach(&mut self, _: &mut Candidate) -> Result<(), ScrollRefusal> {
-        Ok(())
+    fn reach(&mut self, _: &mut Candidate) -> Result<Unmodelled, ScrollRefusal> {
+        Ok(Unmodelled::Stage)
     }
-    fn quake_sample(&mut self, (): &()) {}
-    fn quake_advance(&mut self, (): &mut ()) -> Result<(), ScrollRefusal> {
-        Ok(())
+    fn quake_sample(&mut self, _: &Unmodelled) -> Unmodelled {
+        Unmodelled::Stage
+    }
+    fn quake_advance(&mut self, _: &mut Unmodelled) -> Result<Unmodelled, ScrollRefusal> {
+        Ok(Unmodelled::Stage)
     }
     fn door(
         &mut self,
