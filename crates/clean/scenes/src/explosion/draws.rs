@@ -100,12 +100,12 @@ impl ExplosionScene {
         state: &ExplosionState,
         sprite_budget: budget::Rules,
     ) -> Result<FrameDraws, ExplosionRefusal> {
-        let mut descriptions = Vec::new();
-        let mut requests = Vec::new();
-        for draw in self.draws(state, &state.bursts) {
-            descriptions.push(draw.describe()?);
-            requests.push(draw.request());
-        }
+        let draws: Vec<SceneDraw<'_>> = self.draws(state, &state.bursts).collect();
+        let descriptions = draws
+            .iter()
+            .map(SceneDraw::describe)
+            .collect::<Result<Vec<SceneDrawDescription>, ExplosionRefusal>>()?;
+        let requests: Vec<SpriteDrawRequest<'_>> = draws.iter().map(SceneDraw::request).collect();
         let picture = PublishedPicture {
             sprite_frame: sprite::frame(
                 sprite_budget,

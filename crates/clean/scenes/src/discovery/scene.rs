@@ -140,13 +140,18 @@ impl DiscoveryScene {
     }
 }
 
+fn is_ended_show(steps: &[Step<Clip<SpriteRef>>]) -> bool {
+    matches!(steps.last(), Some(Step::End))
+        && steps
+            .iter()
+            .rev()
+            .skip(1)
+            .all(|step| matches!(step, Step::Show { .. }))
+}
+
 impl ShellPictures {
     fn has_reachable_markers(&self) -> bool {
-        let Some((Step::End, shows)) = self.hatch.steps().split_last() else {
-            return false;
-        };
         let latest = self.scatter_at.max(self.release_at);
-        shows.iter().all(|step| matches!(step, Step::Show { .. }))
-            && crate::clip::at_age(&self.hatch, latest).is_some()
+        is_ended_show(self.hatch.steps()) && crate::clip::at_age(&self.hatch, latest).is_some()
     }
 }
