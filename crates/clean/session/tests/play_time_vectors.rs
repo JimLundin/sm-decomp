@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use serde::Deserialize;
-use session::play_time::{Clock, PlayTime, QualifiedOpportunity};
+use session::play_time::{Clock, PlayOpportunity, PlayTime};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -49,7 +49,7 @@ fn run_vector(
     let mut clock = start_clock(&vector, &completed);
     assert_eq!(clock.time(), vector.before, "{id}: starting time");
     assert_eq!(
-        clock.advance(QualifiedOpportunity),
+        clock.advance(PlayOpportunity::Qualified),
         vector.after,
         "{id}: advance result"
     );
