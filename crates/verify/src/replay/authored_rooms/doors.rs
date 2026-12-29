@@ -295,10 +295,11 @@ impl DoorCase {
 
     fn observe(
         &self,
-        (rooms, program): (&Rooms, &actors::door::DoorProgram),
-        live: &passage::Room,
+        progress: &Progress,
+        program: &actors::door::DoorProgram,
         expected: &Transition,
     ) -> Vec<rooms::doors::Exports> {
+        let Progress { rooms, live, .. } = progress;
         let approach = self
             .approaches
             .iter()
@@ -350,11 +351,13 @@ impl DoorCase {
             doorway: Some(arrival),
             ..inputs
         };
-        self.follow((rooms, program, expected), start, |cut| {
+        let step = |cut: &rooms::doors::Exports| {
             cut.doors()
                 .clone()
                 .step(cut.scene.clone(), &passage, &rules)
-        })
+        };
+        let walk = Walk::through(rooms, program, start, step);
+        self.follow(walk, expected, step)
     }
 
     fn check_touches(&self, reached: &[Touch], expected: &Transition, approach: &str) {
@@ -375,10 +378,44 @@ impl DoorCase {
 
     fn follow(
         &self,
-        (rooms, program, expected): (&Rooms, &actors::door::DoorProgram, &Transition),
-        start: rooms::doors::Exports,
+        walk: Walk,
+        expected: &Transition,
         step: impl Fn(&rooms::doors::Exports) -> rooms::doors::Exports,
     ) -> Vec<rooms::doors::Exports> {
+        let Walk {
+            walked,
+            cut,
+            room: RoomId(room),
+        } = walk;
+        let target = usize::from(room);
+        let arrival = self
+            .arrivals
+            .get(target)
+            .expect("the loaded room has an authored arrival");
+        assert_eq!(Some(&arrival.room), expected.room.as_ref());
+        check_spawn(&cut.scene, expected);
+        let next = step(&cut);
+        assert_eq!(
+            ahead(expected.travel.unwrap(), cut.scene.her, next.scene.her),
+            core::cmp::Ordering::Less
+        );
+        walked.into_iter().chain([cut, next]).collect()
+    }
+}
+
+struct Walk {
+    walked: Vec<rooms::doors::Exports>,
+    cut: rooms::doors::Exports,
+    room: RoomId,
+}
+
+impl Walk {
+    fn through(
+        rooms: &Rooms,
+        program: &actors::door::DoorProgram,
+        start: rooms::doors::Exports,
+        step: impl Fn(&rooms::doors::Exports) -> rooms::doors::Exports,
+    ) -> Self {
         let walked: Vec<rooms::doors::Exports> = core::iter::successors(Some(start), |cut| {
             Some(cut).filter(|&current| !is_placing(current)).map(&step)
         })
@@ -393,20 +430,8 @@ impl DoorCase {
             .filter_map(|walk| walk.report.load)
             .map(|id| super::load_through(rooms, program, id).unwrap().id)
             .collect();
-        let &RoomId(room) = loads.last().unwrap();
-        let target = usize::from(room);
-        let arrival = self
-            .arrivals
-            .get(target)
-            .expect("the loaded room has an authored arrival");
-        assert_eq!(Some(&arrival.room), expected.room.as_ref());
-        check_spawn(&cut.scene, expected);
-        let next = step(&cut);
-        assert_eq!(
-            ahead(expected.travel.unwrap(), cut.scene.her, next.scene.her),
-            core::cmp::Ordering::Less
-        );
-        walked.into_iter().chain([cut, next]).collect()
+        let &room = loads.last().unwrap();
+        Self { walked, cut, room }
     }
 }
 
@@ -642,7 +667,7 @@ impl Progress {
         let cuts: Vec<Vec<rooms::doors::Exports>> = stage
             .transition
             .iter()
-            .map(|expected| case.observe((&self.rooms, program), &self.live, expected))
+            .map(|expected| case.observe(&self, program, expected))
             .collect();
         if stage.restore.is_some() {
             assert_eq!(self.saved_cuts.as_ref(), Some(&cuts));
