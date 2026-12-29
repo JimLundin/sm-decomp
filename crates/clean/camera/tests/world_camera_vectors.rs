@@ -350,7 +350,7 @@ fn camera_differences(
     .collect()
 }
 
-fn view_differences(got: &Camera, after_camera: &Camera) -> Vec<String> {
+fn view_differences(got: &Camera, after_camera: &Camera) -> impl Iterator<Item = String> {
     [
         if got.position() == after_camera.position() {
             None
@@ -382,7 +382,6 @@ fn view_differences(got: &Camera, after_camera: &Camera) -> Vec<String> {
     ]
     .into_iter()
     .flatten()
-    .collect()
 }
 
 fn followed(camera: Camera, zero: Fixed, samus_y: Fixed, placed: Option<u16>) -> Camera {
