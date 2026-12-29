@@ -286,11 +286,12 @@ pub fn writable(profile: &PlayerProfile) -> Result<(), Unencodable> {
     Ok(())
 }
 
-fn read<T: Copy + Default>(raw: &[T], index: usize) -> T {
-    match raw.get(index) {
-        Some(&value) => value,
-        None => T::default(),
-    }
+fn read(raw: &[u16], index: usize) -> u16 {
+    raw.get(index).copied().unwrap_or(0)
+}
+
+fn byte_at(raw: &[u8], index: usize) -> u8 {
+    raw.get(index).copied().unwrap_or(0)
 }
 
 fn write<T>(raw: &mut [T], index: usize, value: T) {
@@ -509,7 +510,7 @@ fn content(bytes: &[u8]) -> ContentFlags {
     ContentFlags(
         (0..=u16::MAX)
             .take(bytes.len().saturating_mul(8))
-            .filter(|&index| read(bytes, usize::from(index / 8)) & (1 << (index % 8)) != 0)
+            .filter(|&index| byte_at(bytes, usize::from(index / 8)) & (1 << (index % 8)) != 0)
             .collect(),
     )
 }
@@ -577,21 +578,24 @@ fn area_index(area: Area) -> Option<usize> {
 
 fn area_bosses(raw: &[u8], area: Area, none: Set<BossKind>) -> Set<BossKind> {
     match area_index(area) {
-        Some(index) => bits(u16::from(read(raw, 8_usize.wrapping_add(index))), &BOSSES),
+        Some(index) => bits(
+            u16::from(byte_at(raw, 8_usize.wrapping_add(index))),
+            &BOSSES,
+        ),
         None => none,
     }
 }
 
 fn area_bytes(raw: &[u8], first: usize) -> Vec<u8> {
     (0..AREAS.len())
-        .map(|index| read(raw, first.wrapping_add(index.wrapping_mul(2))))
+        .map(|index| byte_at(raw, first.wrapping_add(index.wrapping_mul(2))))
         .collect()
 }
 
 fn decode_progress(raw: &[u8], item_count: u16, packed: &[u8]) -> Progress {
     let events = EVENTS
         .into_iter()
-        .filter(|&EventFlag { bit, .. }| read(raw, usize::from(bit / 8)) & (1 << (bit % 8)) != 0)
+        .filter(|&EventFlag { bit, .. }| byte_at(raw, usize::from(bit / 8)) & (1 << (bit % 8)) != 0)
         .map(|flag| flag.event)
         .collect();
     let bosses =
@@ -599,7 +603,7 @@ fn decode_progress(raw: &[u8], item_count: u16, packed: &[u8]) -> Progress {
     let maps_collected = AREAS
         .into_iter()
         .enumerate()
-        .filter(|&(index, _)| read(raw, 232_usize.wrapping_add(index)) != 0)
+        .filter(|&(index, _)| byte_at(raw, 232_usize.wrapping_add(index)) != 0)
         .map(|(_, area)| area)
         .collect();
     let stations = area_bytes(raw, 216);
@@ -644,7 +648,7 @@ fn encode_progress(progress: &Progress, raw: &mut [u8]) {
             raw,
             boss,
             low_byte(overlay(
-                u16::from(read(raw, boss)),
+                u16::from(byte_at(raw, boss)),
                 &BOSSES,
                 &progress.bosses[area],
             )),
@@ -692,12 +696,12 @@ fn write_progress_event(progress: &Progress, raw: &mut [u8], number: u8, event: 
     let position = usize::from(number / 8);
     let mask = 1 << (number % 8);
     let set = if progress.events.has(event) { mask } else { 0 };
-    write(raw, position, (read(raw, position) & !mask) | set);
+    write(raw, position, (byte_at(raw, position) & !mask) | set);
 }
 
 fn write_collected_map(progress: &Progress, raw: &mut [u8], index: usize, area: Area) {
     let position = 232_usize.wrapping_add(index);
-    if progress.maps_collected.has(area) != (read(raw, position) != 0) {
+    if progress.maps_collected.has(area) != (byte_at(raw, position) != 0) {
         let marked = if progress.maps_collected.has(area) {
             u8::MAX
         } else {
@@ -722,8 +726,8 @@ fn pack_map(map: &[u8], indices: &[u8], old: &mut std::slice::Iter<'_, u8>) -> V
         .zip(values)
         .map(|(&index, previous)| {
             let position = usize::from(index);
-            let current = read(map, position);
-            if current == read(&original, position) {
+            let current = byte_at(map, position);
+            if current == byte_at(&original, position) {
                 previous
             } else {
                 current
@@ -762,7 +766,7 @@ impl Format {
                     .get(TAIL..)
                     .into_iter()
                     .flat_map(|tail| tail.chunks(2))
-                    .map(|pair| u16::from_le_bytes([read(pair, 0), read(pair, 1)]))
+                    .map(|pair| u16::from_le_bytes([byte_at(pair, 0), byte_at(pair, 1)]))
                     .collect(),
             ),
         }
