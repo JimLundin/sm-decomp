@@ -44,10 +44,11 @@ fn a_chain_decodes_to_its_records() {
     let records = [record(0, 0), record(1, 9), record(2, 9), record(3, 0xA0)];
     let encoded = chain(&records);
     let mut memories = Memories::default();
-    for (bytes, record) in encoded.iter().zip(&records) {
-        let decoded = decode(bytes, &mut memories);
-        assert_eq!(&decoded.expect("record decodes"), record);
-    }
+    let decoded: Vec<FrameRecord> = encoded
+        .iter()
+        .map(|bytes| decode(bytes, &mut memories).expect("record decodes"))
+        .collect();
+    assert_eq!(decoded, records);
     let whole = match encoded.first() {
         Some(bytes) => bytes.len(),
         None => 0,
