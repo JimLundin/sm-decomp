@@ -52,7 +52,7 @@ fn restart(tracks: &mut [AdmittedTrack], mix: &mut SongMix) {
 }
 
 fn consume(track: &mut TrackState, graph: &TrackContent, mix: &mut SongMix) -> Pass {
-    match graph.event_at(&track.position) {
+    match graph.event_at(track.position) {
         Some(event) => match track.take(mix, event) {
             Some(end) => end,
             None => consume(track, graph, mix),
@@ -62,8 +62,8 @@ fn consume(track: &mut TrackState, graph: &TrackContent, mix: &mut SongMix) -> P
 }
 
 impl TrackPosition {
-    const fn advanced(&self) -> Self {
-        match *self {
+    const fn advanced(self) -> Self {
+        match self {
             Self::Root { cursor } => Self::Root {
                 cursor: cursor.saturating_add(1),
             },

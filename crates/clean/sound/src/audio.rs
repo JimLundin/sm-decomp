@@ -55,7 +55,7 @@ pub struct LoudnessRamp {
     pub target: u8,
     pub increment: i16,
 }
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TrackPosition {
     Root {
         cursor: usize,
@@ -110,8 +110,8 @@ pub struct TrackContent {
     pub phrases: Vec<Vec<MusicEvent>>,
 }
 impl TrackContent {
-    pub(crate) fn event_at(&self, position: &TrackPosition) -> Option<&MusicEvent> {
-        match *position {
+    pub(crate) fn event_at(&self, position: TrackPosition) -> Option<&MusicEvent> {
+        match position {
             TrackPosition::Root { cursor } => self.event(0, cursor),
             TrackPosition::Repeated { phrase, cursor, .. } => self.event(phrase, cursor),
         }
