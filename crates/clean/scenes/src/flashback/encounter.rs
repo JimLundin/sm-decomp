@@ -11,7 +11,9 @@ use crate::flashback::content::EncounterContent;
 use crate::flashback::palette::FlashRow;
 use crate::flashback::rings::{self, RingKnockback};
 use crate::flashback::rules::{Rules, ShakeTravel};
-use crate::flashback::state::{BrainPhase, EncounterState, PendingStart, RoomBackgroundY};
+use crate::flashback::state::{
+    BrainPhase, BurstPlace, EncounterState, FlashbackBurst, PendingStart, RoomBackgroundY,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Effects {
@@ -23,10 +25,6 @@ pub struct Effects {
 
 #[must_use]
 pub fn admits(state: &EncounterState, content: &EncounterContent) -> bool {
-    let mut occupied_bursts = state
-        .bursts
-        .iter()
-        .filter_map(|(place, slot)| slot.map(|burst| (place, burst)));
     state
         .brain
         .iter()
@@ -36,7 +34,19 @@ pub fn admits(state: &EncounterState, content: &EncounterContent) -> bool {
             .values()
             .flatten()
             .all(|ring| is_show_admitted(ring.clip, &content.ring))
-        && occupied_bursts.all(|(place, burst)| bursts::is_valid(place, burst.clip, content))
+        && state
+            .bursts
+            .iter()
+            .all(|(place, &slot)| is_burst_admitted(place, slot, content))
+}
+
+fn is_burst_admitted(
+    place: BurstPlace,
+    slot: Option<FlashbackBurst>,
+    content: &EncounterContent,
+) -> bool {
+    slot.iter()
+        .all(|burst| bursts::is_valid(place, burst.clip, content))
 }
 
 fn is_show_admitted<T: Row>(cursor: Cursor, program: &Program<Clip<T>>) -> bool {
