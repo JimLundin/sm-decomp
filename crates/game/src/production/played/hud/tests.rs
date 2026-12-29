@@ -20,7 +20,7 @@ fn frame_of_play(
             turn: crate::production::played::Frame {
                 inputs: &inputs(types::Buttons::default()),
                 passing: &passing(),
-                hud,
+                hud: *hud,
             },
             content: &content(),
             rules: &rules(),

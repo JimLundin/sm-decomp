@@ -213,7 +213,7 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_> {
     fn pad(&mut self, candidate: &mut OrdinaryCandidate) {
         candidate.pad_and_cover = self.state.station.pad(
             &mut candidate.movement,
-            self.rules,
+            &self.rules.ceres,
             &self.content.pad_program,
         );
     }
@@ -281,7 +281,7 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_> {
     }
 
     fn hud(&mut self, candidate: &OrdinaryCandidate) -> Result<play::HudSample, Fault> {
-        let &hud = self.turn.hud;
+        let hud = self.turn.hud;
         self.state.hud_frame(
             super::hud::HudTurn {
                 clock: self.clock,
@@ -334,7 +334,7 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_> {
             passing: self.turn.passing,
             timer: super::hud::countdown_begun(hud),
             content: self.content,
-            rules: self.rules,
+            doors: self.rules.doors,
         };
         let scene = passage::scene(&candidate.movement, camera, &candidate.palette);
         self.state
@@ -348,7 +348,7 @@ pub(super) struct PassageReceivers<'a> {
     pub visit: play::JumpHistoryVisit,
     pub pad_program: &'a actors::shaft::pad::PadProgram,
     pub held: JumpButton,
-    pub rules: &'a Rules,
+    pub ceres: actors::population::rules::Rules,
 }
 
 impl play::PassageRoom for PassageReceivers<'_> {
@@ -361,7 +361,7 @@ impl play::PassageRoom for PassageReceivers<'_> {
 
     fn pad(&mut self, moved: &mut Samus, report: &Report) -> PadAndCover {
         play::passage_pad(report, self.state.station.pad_and_cover, |_| {
-            self.state.station.pad(moved, self.rules, self.pad_program)
+            self.state.station.pad(moved, &self.ceres, self.pad_program)
         })
     }
 

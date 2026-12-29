@@ -271,14 +271,14 @@ pub enum Fault {
 pub struct Frame<'a> {
     pub inputs: &'a Inputs,
     pub passing: &'a Passing,
-    pub hud: &'a HudFrame,
+    pub hud: HudFrame,
 }
 
 struct Work<'a> {
     passing: &'a Passing,
     timer: rooms::doors::PassageTimer,
     content: &'a Content,
-    rules: &'a Rules,
+    doors: rooms::doors::Rules,
 }
 
 struct OrdinaryCandidates {
@@ -829,7 +829,7 @@ impl State {
                 visit,
                 pad_program: &work.content.pad_program,
                 held: JumpButton::of(work.turn.inputs.held),
-                rules: work.rules,
+                ceres: work.rules.ceres,
             },
             self.samus.clone(),
             exports,

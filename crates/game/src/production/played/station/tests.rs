@@ -145,7 +145,7 @@ fn a_locked_player_has_no_movement_receipt_but_the_population_runs_once() {
                 turn: Frame {
                     inputs: &inputs(types::button::RIGHT),
                     passing: &passing(),
-                    hud: &hud_frame(),
+                    hud: hud_frame(),
                 },
                 content: &data,
                 rules: &rules(),

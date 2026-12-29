@@ -99,7 +99,7 @@ impl Scenario {
         let frame = played::Frame {
             inputs: &self.input,
             passing: &passing(),
-            hud: &self.hud,
+            hud: self.hud,
         };
         let output = production
             .advance(SceneFrame::Played(frame.into()).into())

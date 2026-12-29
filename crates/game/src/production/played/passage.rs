@@ -110,7 +110,8 @@ impl play::DoorExport for ExportTurn<'_> {
                 turn_ready: fade,
                 doorway: arrival,
                 escape: state.escape_picture_context(),
-                ..self.passing.doors_inputs(DoorsTurn {
+                ..doors_inputs(DoorsTurn {
+                    passing: self.passing,
                     play: OUT_OF_PLAY,
                     timer_running: super::hud::countdown_begun(&state.hud),
                     room_music: &state.passage.room.music,
@@ -274,6 +275,7 @@ impl State {
                 .flat_map(player::movement::Outcome::reached_touches),
         );
         let turn = DoorsTurn {
+            passing: inputs.passing,
             play: FrameOfPlay {
                 reached: &reached,
                 door_cells: &door_cells,
@@ -283,11 +285,10 @@ impl State {
             room_music: &self.room.music,
             content,
         };
-        let exports = self.doors.clone().step(
-            scene,
-            &inputs.passing.doors_inputs(turn),
-            &inputs.rules.doors,
-        );
+        let exports = self
+            .doors
+            .clone()
+            .step(scene, &doors_inputs(turn), &inputs.doors);
         self.kept_in_area(exports, content)
     }
 
@@ -389,7 +390,7 @@ impl super::State {
         let visit = Visit {
             progress,
             carry: Carry {
-                palettes: &self.palette,
+                palettes: self.palette.clone(),
                 random: clock.random,
             },
         };
@@ -432,7 +433,7 @@ impl super::State {
                 Visit {
                     progress,
                     carry: Carry {
-                        palettes: &owners.palette,
+                        palettes: owners.palette.clone(),
                         random: owners.random,
                     },
                 },
@@ -609,9 +610,9 @@ pub struct Leaving<'a> {
     pub view: shaft_entry::View,
 }
 
-#[derive(Clone, Copy)]
-pub struct Carry<'a> {
-    pub palettes: &'a Palettes,
+#[derive(Clone)]
+pub struct Carry {
+    pub palettes: Palettes,
     pub random: shared_random::RandomSequence,
 }
 
@@ -625,7 +626,7 @@ pub struct Placing<'a> {
 pub fn load(
     turn: &LoadTurn<'_>,
     leaving: Leaving<'_>,
-    carry: Carry<'_>,
+    carry: Carry,
     placing: Placing<'_>,
 ) -> Result<LoadedRoom, Fault> {
     let Placing {
@@ -637,7 +638,7 @@ pub fn load(
     let rooms::loader::ResolvedRoom { parts, placed } = turn
         .resolve(
             &rooms::loader::LoadCarry {
-                palettes: carry.palettes.clone(),
+                palettes: carry.palettes,
                 random: carry.random,
             },
             rooms::ceres_setup::haze_colour(station.ridley),
@@ -709,10 +710,9 @@ pub struct Seeded<'a> {
     pub rules: &'a Rules,
 }
 
-#[derive(Clone, Copy)]
 struct Visit<'a> {
     progress: &'a Progress,
-    carry: Carry<'a>,
+    carry: Carry,
 }
 
 pub(super) struct Taken {
@@ -750,36 +750,33 @@ pub(super) fn scene(
 
 #[derive(Clone, Copy)]
 pub(super) struct DoorsTurn<'a> {
+    passing: &'a Passing,
     play: FrameOfPlay<'a>,
     timer_running: PassageTimer,
     room_music: &'a RoomMusic,
     content: &'a Content,
 }
 
-impl Passing {
-    pub(super) const fn doors_inputs<'a>(
-        &'a self,
-        turn: DoorsTurn<'a>,
-    ) -> rooms::doors::Inputs<'a> {
-        let DoorsTurn {
-            play,
-            timer_running,
-            room_music,
-            content,
-        } = turn;
-        rooms::doors::Inputs {
-            play,
-            turn_ready: self.timing.work_done,
-            contents: self.admitted.contents,
-            publishes: self.timing.publishes,
-            sounds_sent: self.admitted.audio.sounds_sent,
-            timer_running,
-            doorway: None,
-            escape: rooms::doors::EscapeContext::NoEscape,
-            groups: content.colour_groups,
-            music_reply: &self.admitted.audio.music,
-            room_music,
-        }
+const fn doors_inputs(turn: DoorsTurn<'_>) -> rooms::doors::Inputs<'_> {
+    let DoorsTurn {
+        passing,
+        play,
+        timer_running,
+        room_music,
+        content,
+    } = turn;
+    rooms::doors::Inputs {
+        play,
+        turn_ready: passing.timing.work_done,
+        contents: passing.admitted.contents,
+        publishes: passing.timing.publishes,
+        sounds_sent: passing.admitted.audio.sounds_sent,
+        timer_running,
+        doorway: None,
+        escape: rooms::doors::EscapeContext::NoEscape,
+        groups: content.colour_groups,
+        music_reply: &passing.admitted.audio.music,
+        room_music,
     }
 }
 

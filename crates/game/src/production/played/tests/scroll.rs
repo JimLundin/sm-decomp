@@ -224,7 +224,7 @@ fn room_turn(
     };
     let frame = Frame {
         inputs,
-        hud,
+        hud: *hud,
         passing: &passing,
     };
     game.advance(SceneFrame::Played(frame.into()).into())

@@ -191,7 +191,7 @@ fn load_through(
         &turn,
         passage::Leaving::default(),
         passage::Carry {
-            palettes: &render::Palettes::BLACK,
+            palettes: render::Palettes::BLACK,
             random: shared_random::RandomSequence {
                 number: shared_random::RandomNumber(0),
             },

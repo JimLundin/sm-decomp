@@ -346,7 +346,7 @@ fn advance_shaft(
         turn: Frame {
             inputs: &inputs(types::Buttons::default()),
             passing: &passage,
-            hud: &hud_frame(),
+            hud: hud_frame(),
         },
         content: admission.content(),
         rules: admission.rules(),

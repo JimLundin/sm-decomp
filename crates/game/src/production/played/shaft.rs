@@ -1,7 +1,7 @@
 use super::passage::Timing;
 use rooms::doors::PassagePublication;
 
-use super::{Content, Fault, Rules, station};
+use super::{Content, Fault, station};
 use crate::production::shaft;
 use crate::production::shaft_entry;
 use actors::shaft::lights::LightsInputs;
@@ -181,12 +181,10 @@ impl station::State {
     pub(super) fn pad(
         &self,
         samus: &mut player::movement::Samus,
-        rules: &Rules,
+        ceres: &actors::population::rules::Rules,
         program: &actors::shaft::pad::PadProgram,
     ) -> PadAndCover {
-        let step = self
-            .pad_and_cover
-            .run(samus.position.y, &rules.ceres, program);
+        let step = self.pad_and_cover.run(samus.position.y, ceres, program);
         samus.place_at_height(step.her_y);
         step.pad_and_cover
     }

@@ -144,7 +144,7 @@ fn load_start(
         &turn,
         super::passage::Leaving::default(),
         super::passage::Carry {
-            palettes: &initial.palettes,
+            palettes: initial.palettes.clone(),
             random,
         },
         super::passage::Placing {
