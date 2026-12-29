@@ -8,14 +8,8 @@ use scenes::playback::{
 use crate::production::{AdmissionFault, Production, Rules, SceneContent};
 use crate::{IntroState, ModeState};
 
-#[test]
-fn playback_admission_checks_the_saved_phase_against_its_content() {
-    let sample = PadSample::walking_left();
-    let hold = PadHold {
-        turns: NonZeroU16::MIN,
-        sample,
-    };
-    let content = SceneContent::Playback(
+fn paced_content(hold: PadHold) -> SceneContent {
+    SceneContent::Playback(
         ScenePad {
             battle: Vec::from([hold]),
             approach: Vec::from_iter(std::iter::repeat_n(hold, 2)),
@@ -23,18 +17,33 @@ fn playback_admission_checks_the_saved_phase_against_its_content() {
         }
         .try_into()
         .unwrap(),
-    );
-    let admit = |phase| {
-        Production::admit_scene(
-            ModeState::Intro(IntroState::Playback(phase)),
-            content.clone(),
-            Rules::default(),
-        )
-        .map(|run| match &run.state().mode {
-            &Some(ModeState::Intro(IntroState::Playback(selected))) => Some(selected),
-            _ => None,
-        })
+    )
+}
+
+fn admitted_phase(
+    phase: ScenePhase,
+    content: &SceneContent,
+) -> Result<Option<ScenePhase>, AdmissionFault> {
+    Production::admit_scene(
+        ModeState::Intro(IntroState::Playback(phase)),
+        content.clone(),
+        Rules::default(),
+    )
+    .map(|run| match &run.state().mode {
+        &Some(ModeState::Intro(IntroState::Playback(selected))) => Some(selected),
+        _ => None,
+    })
+}
+
+#[test]
+fn playback_admission_checks_the_saved_phase_against_its_content() {
+    let sample = PadSample::walking_left();
+    let hold = PadHold {
+        turns: NonZeroU16::MIN,
+        sample,
     };
+    let content = paced_content(hold);
+    let admit = |phase| admitted_phase(phase, &content);
     let place = TimelinePlace {
         progress: TimelineProgress(2),
         last: sample,
