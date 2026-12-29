@@ -426,15 +426,15 @@ fn authored_sets(given: Option<&Sets>, kind: Dissolve) -> Option<&SetsOfDissolve
 }
 
 fn full(scene: &Scene) -> Palette {
-    let Palette(mut slots) = ALL_BLACK;
+    let mut full = ALL_BLACK;
     for (&key, &channels) in scene
         .full
         .iter()
         .flat_map(|vector_file::Indexed(entries)| entries)
     {
-        slots[usize::from(key)] = Colour::from_channels(channels);
+        full.lay_from(usize::from(key), &[Colour::from_channels(channels)]);
     }
-    Palette(slots)
+    full
 }
 
 fn content(scene: Option<&Scene>) -> IntroContent {
