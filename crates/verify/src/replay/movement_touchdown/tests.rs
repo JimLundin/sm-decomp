@@ -4,7 +4,8 @@ use super::{
     Outputs, Production, Sources, Sprite, admit, outputs,
 };
 use game::production::{
-    ProductionFault, Unsupported, movement_touchdown::Publication, world::MovementWorld,
+    MovementFrame, ProductionFault, Unsupported, movement_touchdown::Publication,
+    world::MovementWorld,
 };
 use player::appearance::TouchdownGraphics;
 
@@ -52,8 +53,10 @@ fn touchdown_inputs(reader: InputReader) -> Option<Box<Inputs>> {
 
 fn opportunity<'a>(inputs: &'a Inputs, world: &'a MovementWorld) -> Input<'a> {
     Input {
-        movement: inputs.movement,
-        world,
+        movement: MovementFrame {
+            inputs: inputs.movement,
+            world,
+        },
         suppression: inputs.suppression,
         audio: crate::replay::sender_offer::offers_only(),
         graphics_area: inputs.air,
@@ -62,13 +65,16 @@ fn opportunity<'a>(inputs: &'a Inputs, world: &'a MovementWorld) -> Input<'a> {
 
 fn refuses_incoherent_figure(production: &mut Production, inputs: &Inputs) {
     let before = production.save().unwrap();
-    let movement = inputs.movement;
+    let base = opportunity(inputs, &inputs.world);
     let wrong_figure = Input {
-        movement: MovementInputs {
-            sprite_before_movement: Sprite::ScrewAttack,
-            ..movement
+        movement: MovementFrame {
+            inputs: MovementInputs {
+                sprite_before_movement: Sprite::ScrewAttack,
+                ..base.movement.inputs
+            },
+            ..base.movement
         },
-        ..opportunity(inputs, &inputs.world)
+        ..base
     };
     assert_eq!(
         production.advance(wrong_figure.into()).err(),
@@ -164,13 +170,16 @@ fn floorless_holds_graphics(mut owner: Production, inputs: &Inputs, open: &Movem
 }
 
 fn cinematic_publishes_graphics(mut production: Production, inputs: &Inputs) -> Outputs {
-    let movement = inputs.movement;
+    let base = opportunity(inputs, &inputs.world);
     let cinematic = Input {
-        movement: MovementInputs {
-            cinematic: player::movement::MovementCinematic::Active,
-            ..movement
+        movement: MovementFrame {
+            inputs: MovementInputs {
+                cinematic: player::movement::MovementCinematic::Active,
+                ..base.movement.inputs
+            },
+            ..base.movement
         },
-        ..opportunity(inputs, &inputs.world)
+        ..base
     };
     advance_without_enqueue(&mut production, cinematic)
 }

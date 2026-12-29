@@ -1083,7 +1083,7 @@ impl<'a> FrameWork<'a> {
         let content = self.content.movement.as_deref().ok_or(wrong)?;
         let frame = match work {
             MovementAudioWork::Separate { movement, .. } => movement.ok_or(missing)?,
-            MovementAudioWork::Touchdown(input) => input.movement_frame(),
+            MovementAudioWork::Touchdown(input) => input.movement,
         };
         match self
             .world

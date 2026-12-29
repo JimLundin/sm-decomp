@@ -1,7 +1,6 @@
 use super::audio;
 use super::{
-    AdvanceInput, Borrowed, MovementAudioWork, MovementFrame, MovementInputs, ProductionFault,
-    Unsupported,
+    AdvanceInput, Borrowed, MovementAudioWork, MovementFrame, ProductionFault, Unsupported,
 };
 use player::appearance::{Air, AppearanceMoves, Figure, LandingAtmosphereCleared, UnsupportedAir};
 use sound::frame::FrameCadence;
@@ -9,20 +8,10 @@ use sound::{EffectOffer, EffectOfferResult, EffectServiceResult, EffectWork, Off
 
 #[derive(Clone, Copy, Debug)]
 pub struct Input<'a> {
-    pub movement: MovementInputs,
-    pub world: &'a super::world::MovementWorld,
+    pub movement: MovementFrame<'a>,
     pub suppression: OfferCurrent,
     pub audio: FrameCadence,
     pub graphics_area: Air,
-}
-
-impl<'a> Input<'a> {
-    pub(super) const fn movement_frame(self) -> MovementFrame<'a> {
-        MovementFrame {
-            inputs: self.movement,
-            world: self.world,
-        }
-    }
 }
 
 impl<'a> From<Input<'a>> for AdvanceInput<'a> {
