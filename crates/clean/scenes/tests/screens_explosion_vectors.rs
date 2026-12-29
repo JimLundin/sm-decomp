@@ -1076,36 +1076,32 @@ fn checked_case(vector: &Vector) -> Result<(), String> {
         &Admission::of(&result),
     );
     let events = match result {
-        Ok(report) => reported_events(&mut gaps, vector, &station.scene, scene, report),
-        Err(refusal) => refused_events(&mut gaps, vector, &before, &station, finished, refusal),
+        Ok(report) => {
+            check_draws(&mut gaps, vector, &report);
+            check_draw_sources(&mut gaps, &station.scene, scene, &report);
+            check_picture(
+                &mut gaps,
+                vector.output.picture.as_deref(),
+                &report,
+                &station.scene,
+            );
+            report.events
+        }
+        Err(refusal) => {
+            assert_ne!(origin_outside_rows(refusal), None, "{}", vector.id);
+            gaps.check("refused state", &before, &station);
+            refused_events(&mut gaps, vector, finished)
+        }
     };
     gaps.check("output", &expected_events(&vector.output), &events);
     vector_file::case_result(&vector.id, &gaps.found)
 }
 
-fn reported_events(
-    gaps: &mut Mismatches,
-    vector: &Vector,
-    state: &ExplosionState,
-    scene: &ExplosionScene,
-    report: ExplosionReport,
-) -> Vec<SceneEvent> {
-    check_draws(gaps, vector, &report);
-    check_draw_sources(gaps, state, scene, &report);
-    check_picture(gaps, vector.output.picture.as_deref(), &report, state);
-    report.events
-}
-
 fn refused_events(
     gaps: &mut Mismatches,
     vector: &Vector,
-    before: &Station,
-    station: &Station,
     finished: FinishedPasses,
-    refusal: ExplosionRefusal,
 ) -> Vec<SceneEvent> {
-    assert_ne!(origin_outside_rows(refusal), None, "{}", vector.id);
-    gaps.check("refused state", before, station);
     gaps.check("refused picture", &None, &vector.output.picture);
     gaps.check(
         "refused completed passes",
