@@ -433,35 +433,59 @@ fn a_version_short_of_blocks_or_scroll_areas_or_with_unknown_setup_code_is_refus
     let cartridge = crate::rom::required_rom();
     let id = DEAD_SCIENTIST_ROOM;
     let decoded = room::decode(cartridge.lorom(), key(id).unwrap()).unwrap();
-    let import = |change: fn(&mut RoomState)| {
-        let mut state = decoded.default.clone();
-        change(&mut state);
+    let import = |cut: VersionCut| {
         version(
             cartridge.lorom(),
             VersionSource {
                 room: native_room(id).unwrap(),
                 size: decoded.size,
             },
-            state,
+            cut.applied(decoded.default.clone()),
             &mut EnemySheets::new(),
         )
         .map(|version| version.setup)
     };
-    assert_eq!(import(|_| {}), Ok(RoomSetup::CeresHaze));
+    assert_eq!(import(VersionCut::Whole), Ok(RoomSetup::CeresHaze));
     assert_eq!(
-        import(|state| {
-            let _ = state.layers.layer1.pop();
-        }),
+        import(VersionCut::LastLayer1Block),
         Err(room_refusal(id, "level size", Why::Layout))
     );
     assert_eq!(
-        import(|state| state.scroll_areas.clear()),
+        import(VersionCut::ScrollAreas),
         Err(room_refusal(id, "scroll size", Why::Layout))
     );
     assert_eq!(
-        import(|state| state.setup_code = RomAddress::new(ROOM_BANK, 0x8000)),
+        import(VersionCut::SetupCode),
         Err(room_refusal(id, "setup", Why::Unknown))
     );
+}
+
+#[derive(Clone, Copy)]
+enum VersionCut {
+    Whole,
+    LastLayer1Block,
+    ScrollAreas,
+    SetupCode,
+}
+
+impl VersionCut {
+    fn applied(self, mut state: RoomState) -> RoomState {
+        match self {
+            Self::Whole => state,
+            Self::LastLayer1Block => {
+                let _ = state.layers.layer1.pop();
+                state
+            }
+            Self::ScrollAreas => RoomState {
+                scroll_areas: Vec::new(),
+                ..state
+            },
+            Self::SetupCode => RoomState {
+                setup_code: RomAddress::new(ROOM_BANK, 0x8000),
+                ..state
+            },
+        }
+    }
 }
 
 #[test]
