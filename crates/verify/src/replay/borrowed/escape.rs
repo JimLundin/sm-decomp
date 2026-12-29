@@ -16,19 +16,25 @@ pub(crate) enum Origin {
 }
 
 impl Origin {
-    pub(crate) fn candidates(case: &Case) -> &'static [Self] {
-        use Origin::{Locked, Reach, Standing, Suspended, SuspendedStanding};
-        if case.inputs != InputProvider::Blackout {
-            &[]
-        } else if case.responsibilities == [Responsibility::Appearance] {
-            &[Standing, SuspendedStanding]
+    pub(crate) fn candidates(case: &Case) -> Vec<Self> {
+        if case.inputs == InputProvider::Blackout {
+            Self::blackout_candidates(case)
         } else {
-            &[Reach, Locked, Suspended]
+            Vec::new()
+        }
+    }
+
+    fn blackout_candidates(case: &Case) -> Vec<Self> {
+        use Origin::{Locked, Reach, Standing, Suspended, SuspendedStanding};
+        if case.responsibilities == [Responsibility::Appearance] {
+            Vec::from([Standing, SuspendedStanding])
+        } else {
+            Vec::from([Reach, Locked, Suspended])
         }
     }
 
     pub(crate) fn check(self, case: &Case, cut: u64) -> Result<(), Outcome> {
-        if super::valid_for(case, Some(self)) {
+        if super::is_valid_for(case, Some(self)) {
             Ok(())
         } else {
             Err(data_failure(
