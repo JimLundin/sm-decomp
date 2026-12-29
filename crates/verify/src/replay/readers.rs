@@ -139,10 +139,14 @@ pub(super) fn record_in_row(
     first: u64,
     requested: Frame,
 ) -> Result<oracle_record::FrameRecord, Outcome> {
-    cache.record(requested).map_err(|error| {
-        let frame = error.frame().unwrap_or(requested);
-        cache_failure(Some(first.saturating_add(frame.0)))(error)
-    })
+    cache
+        .record(requested)
+        .map_err(|error| row_failure(first, requested, error))
+}
+
+fn row_failure(first: u64, requested: Frame, error: crate::cache::CacheError) -> Outcome {
+    let frame = error.frame().unwrap_or(requested);
+    cache_failure(Some(first.saturating_add(frame.0)))(error)
 }
 
 impl InputReader {
