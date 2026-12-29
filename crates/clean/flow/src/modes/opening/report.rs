@@ -140,17 +140,16 @@ impl IntroOpeningReport {
         events: &[IntroCutEvent<Picture>],
         publication: Publication,
     ) -> Self {
-        let mut report = Self {
-            completed: IntroCompletion::Pending,
-            publication,
-            end: None,
-            sample: None,
-            offers: Vec::new(),
-        };
-        for event in events {
-            report.record(event);
-        }
-        report
+        events.iter().fold(
+            Self {
+                completed: IntroCompletion::Pending,
+                publication,
+                end: None,
+                sample: None,
+                offers: Vec::new(),
+            },
+            Self::recorded,
+        )
     }
 
     pub(super) const fn checked_end(&self) -> Result<Option<ModeEnd>, OpeningCutRefusal> {
@@ -161,22 +160,32 @@ impl IntroOpeningReport {
         }
     }
 
-    fn record<Picture>(&mut self, event: &IntroCutEvent<Picture>) {
+    fn recorded<Picture>(self, event: &IntroCutEvent<Picture>) -> Self {
         match event {
-            IntroCutEvent::Sampled { music, .. } => self.sample = Some(music.clone()),
-            IntroCutEvent::WorkCompleted => self.completed = IntroCompletion::Completed,
-            IntroCutEvent::Music(request) => self.offers.push(request.clone()),
-            IntroCutEvent::Published(frame) => {
-                self.publication = Publication::Published;
-                self.end = intro_end(frame.scene.stage);
-            }
+            IntroCutEvent::Sampled { music, .. } => Self {
+                sample: Some(music.clone()),
+                ..self
+            },
+            IntroCutEvent::WorkCompleted => Self {
+                completed: IntroCompletion::Completed,
+                ..self
+            },
+            IntroCutEvent::Music(request) => Self {
+                offers: self.offers.into_iter().chain([request.clone()]).collect(),
+                ..self
+            },
+            IntroCutEvent::Published(frame) => Self {
+                publication: Publication::Published,
+                end: intro_end(frame.scene.stage),
+                ..self
+            },
             IntroCutEvent::DrawAsked
             | IntroCutEvent::Scene(_)
             | IntroCutEvent::Installed(_)
             | IntroCutEvent::InstallationRefused(_)
             | IntroCutEvent::RoomRefused(_)
             | IntroCutEvent::RoomTurned(_)
-            | IntroCutEvent::RoomSound(_) => {}
+            | IntroCutEvent::RoomSound(_) => self,
         }
     }
 }
