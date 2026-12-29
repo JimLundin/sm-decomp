@@ -74,14 +74,13 @@ fn intro_handoff(
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Refused;
-
-pub(super) fn arrival_mode(stage: ArrivalStage) -> Result<Option<Mode>, Refused> {
+pub(super) fn arrival_mode(
+    stage: ArrivalStage,
+) -> Result<Option<Mode>, crate::production::played::Fault> {
     if matches!(stage, ArrivalStage::Playing) {
         require(Mode::Arrival, ModeEnd::ArrivalFinished, Mode::Rooms)
             .map(Some)
-            .ok_or(Refused)
+            .ok_or(crate::production::played::Fault::ArrivalHandoff)
     } else {
         Ok(None)
     }
