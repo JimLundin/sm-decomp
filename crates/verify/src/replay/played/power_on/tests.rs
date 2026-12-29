@@ -271,7 +271,9 @@ fn power_on_resumes_after_opening_and_battle_setup() {
         let super::TurnResult { journey, .. } = uninterrupted
             .step(ObservedCut::new(&previous, &frame, cut), checkpoint)
             .unwrap();
-        restored += usize::from(checkpoint.is_some());
+        if checkpoint.is_some() {
+            restored += 1;
+        }
         if cut == LAST_HELD_CUT {
             check_flight_entry(
                 &uninterrupted.fork(cut).unwrap(),
