@@ -306,7 +306,10 @@ fn run(v: Vector) -> Result<(), String> {
     };
     let before_camera = v.before.camera(v.lead);
     let got = before_camera.step(&v.rules.rules(), &frame);
-    let lead_after = v.lead_set.unwrap_or(v.lead);
+    let lead_after = match v.lead_set {
+        Some(lead) => lead,
+        None => v.lead,
+    };
     let last_after = match v.after.last {
         Some(last) => last,
         None => v.samus.reading(before_camera.last_read()),

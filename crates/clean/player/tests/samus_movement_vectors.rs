@@ -1655,7 +1655,10 @@ fn slope_depth(n: u16, faces: SlopeFaces) -> Wrapping<u16> {
 
 fn slope(table: &SlopeTable, faces: SlopeFaces) -> SpanCell {
     let depth = table.surface.map(|n| slope_depth(n, faces));
-    let factor = table.factor.unwrap_or(types::SlopeFactor(0x100));
+    let factor = match table.factor {
+        Some(factor) => factor,
+        None => types::SlopeFactor(0x100),
+    };
     SpanCell {
         cell: corner(table.block),
         block: Block::Slope(Slope {
@@ -2298,7 +2301,10 @@ fn show_placed(placed: Option<Fixed>) -> String {
 }
 
 fn speed_x(samus: &Samus) -> Signed {
-    let way = pushes(samus.pose, samus.knockback).unwrap_or(samus.run.way);
+    let way = match pushes(samus.pose, samus.knockback) {
+        Some(way) => way,
+        None => samus.run.way,
+    };
     Signed {
         sign: if way == Side::Left {
             Sign::Negative

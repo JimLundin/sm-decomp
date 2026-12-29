@@ -351,7 +351,11 @@ fn build(part: &Part) -> IntroState {
         brightness: part
             .screen
             .unwrap_or(ScreenRow::Shown)
-            .at(Level::new(part.level.unwrap_or(Level::FULL.get())).unwrap()),
+            .at(Level::new(match part.level {
+                Some(level) => level,
+                None => Level::FULL.get(),
+            })
+            .unwrap()),
         fade: FadeCount::new(part.count.unwrap_or(0)).unwrap(),
     }
 }
