@@ -3,16 +3,10 @@ use tilemap::MotionRefusal;
 use tilemap::{RoomContent, RoomWorld};
 use types::{Block, Cell, GridCell, Hitbox, Span, World};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum WorldFault {
+    #[error("a stand-in chain of the saved world loops")]
     StandInLoop(Cell),
-}
-
-impl core::fmt::Display for WorldFault {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        let Self::StandInLoop(_) = self;
-        f.write_str("a stand-in chain of the saved world loops")
-    }
 }
 
 pub struct Geometry {
