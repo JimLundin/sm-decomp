@@ -166,72 +166,71 @@ fn redirects_and_marks_name_rows_with_the_required_shape() {
     );
 }
 
+fn marks() -> ClipMarks {
+    ClipMarks {
+        kick: Some(Step(2)),
+        fast_fall: Some(Step::SECOND),
+        rising: Some(Step::FIRST),
+        contacts: [Step::FIRST, Step::SECOND].into_iter().collect(),
+    }
+}
+
+fn marked(marks: ClipMarks) -> Clip {
+    Clip::new(Program(Vec::from([show(), show(), AGAIN])), marks)
+}
+
 #[test]
-fn marks_name_shown_rows_and_a_kick_after_the_first() {
+fn a_kick_marks_a_shown_row_after_the_first() {
     let paces = paces(0);
-    let mut clip = Clip::new(
-        Program(Vec::from([show(), show(), AGAIN])),
-        ClipMarks {
-            kick: Some(Step(2)),
-            fast_fall: Some(Step::SECOND),
-            rising: Some(Step::FIRST),
-            contacts: [Step::FIRST, Step::SECOND].into_iter().collect(),
-        },
-    );
-    assert_eq!(clip.admission(BASE, &paces), Ok(()));
-    let marks = clip.marks.clone();
-    for (invalid, at) in [
-        (
-            ClipMarks {
-                kick: Some(Step::FIRST),
-                ..marks.clone()
-            },
-            Step::FIRST,
-        ),
-        (
-            ClipMarks {
-                kick: Some(Step(3)),
-                ..marks.clone()
-            },
-            Step(3),
-        ),
-        (
-            ClipMarks {
-                fast_fall: Some(Step(2)),
-                ..marks.clone()
-            },
-            Step(2),
-        ),
-        (
-            ClipMarks {
-                rising: Some(Step(3)),
-                ..marks.clone()
-            },
-            Step(3),
-        ),
-        (
-            ClipMarks {
-                contacts: std::iter::once(Step(2)).collect(),
-                ..marks
-            },
-            Step(2),
-        ),
-    ] {
-        clip.marks = invalid;
+    assert_eq!(marked(marks()).admission(BASE, &paces), Ok(()));
+    for at in [Step::FIRST, Step(3)] {
+        let kicked = ClipMarks {
+            kick: Some(at),
+            ..marks()
+        };
         assert_eq!(
-            clip.admission(BASE, &paces),
+            marked(kicked).admission(BASE, &paces),
             Err(ClipRefusal::Mark(at)),
-            "{:?}",
-            clip.marks
+            "{at:?}"
         );
     }
+}
+
+#[test]
+fn the_other_marks_name_shown_rows() {
+    let paces = paces(0);
+    let fast_fall = ClipMarks {
+        fast_fall: Some(Step(2)),
+        ..marks()
+    };
+    assert_eq!(
+        marked(fast_fall).admission(BASE, &paces),
+        Err(ClipRefusal::Mark(Step(2)))
+    );
+    let rising = ClipMarks {
+        rising: Some(Step(3)),
+        ..marks()
+    };
+    assert_eq!(
+        marked(rising).admission(BASE, &paces),
+        Err(ClipRefusal::Mark(Step(3)))
+    );
+    let contacts = ClipMarks {
+        contacts: std::iter::once(Step(2)).collect(),
+        ..marks()
+    };
+    assert_eq!(
+        marked(contacts).admission(BASE, &paces),
+        Err(ClipRefusal::Mark(Step(2)))
+    );
 }
 
 #[test]
 fn her_ends_preserve_the_read_ahead_and_use_family_controls() {
     let paces = paces(3);
     for control in [Control::End, Control::EndUnlessJump] {
-        let mut clip = clip(&[show(), show(), Row::Family(control)]);
+        let rows = [show(), show(), Row::Family(control)];
+        let clip = clip(&rows);
         assert_eq!(clip.admission(BASE, &paces), Ok(()));
         assert_eq!(
             [
@@ -247,6 +246,14 @@ fn her_ends_preserve_the_read_ahead_and_use_family_controls() {
             }),
             None
         );
+    }
+}
+
+#[test]
+fn her_ends_refuse_a_kick_fast_fall_or_rising_mark() {
+    let paces = paces(3);
+    for control in [Control::End, Control::EndUnlessJump] {
+        let rows = [show(), show(), Row::Family(control)];
         for marks in [
             ClipMarks {
                 kick: Some(Step::SECOND),
@@ -261,10 +268,18 @@ fn her_ends_preserve_the_read_ahead_and_use_family_controls() {
                 ..ClipMarks::default()
             },
         ] {
-            clip.marks = marks;
-            assert_eq!(clip.admission(BASE, &paces), Err(ClipRefusal::Row(Step(2))));
+            let marked = Clip::new(Program(rows.to_vec()), marks);
+            assert_eq!(
+                marked.admission(BASE, &paces),
+                Err(ClipRefusal::Row(Step(2)))
+            );
         }
     }
+}
+
+#[test]
+fn her_clips_end_with_her_own_controls() {
+    let paces = paces(3);
     for row in [
         Row::Goto(StepIndex(0)),
         Row::Repeat {
