@@ -306,7 +306,7 @@ pub(super) fn through(
         cuts,
     }: SeededCuts,
 ) -> Result<ReplayStop, Outcome> {
-    let content = std::rc::Rc::new(super::ordinary::Content::load(rom)?);
+    let content = super::ordinary::Content::load(rom)?;
     let AdmittedFlight { run, controller } = admit(
         continuation,
         &content.assets,
@@ -323,7 +323,7 @@ pub(super) fn through(
 pub(super) fn fly(
     mut run: Run,
     rows: &mut Rows,
-    content: &std::rc::Rc<super::ordinary::Content>,
+    content: &super::ordinary::Content,
     Playback {
         previous,
         controller,
@@ -374,7 +374,7 @@ impl Flying {
     fn cut(
         mut self,
         rows: &mut Rows,
-        content: &std::rc::Rc<super::ordinary::Content>,
+        content: &super::ordinary::Content,
         cut: u64,
     ) -> ControlFlow<Result<ReplayStop, Outcome>, Self> {
         let current = self.stepped(rows, cut)?;
@@ -510,7 +510,7 @@ fn new_game(
         controller,
     }: ArrivalTurn,
     rows: &mut Rows,
-    content: &std::rc::Rc<super::ordinary::Content>,
+    content: &super::ordinary::Content,
     cuts: core::ops::RangeInclusive<u64>,
 ) -> Result<ReplayStop, Outcome> {
     let (cut, end) = cuts.into_inner();

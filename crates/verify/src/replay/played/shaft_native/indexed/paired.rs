@@ -381,7 +381,7 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
 }
 
 fn hall_picture(run: &Run, turn: &Turn, held: &super::HeldHall) -> Result<usize, Outcome> {
-    let selected = Selection::at(&run.witnesses, turn)?;
+    let selected = Selection::at(run.witnesses, turn)?;
     check_hall_publication(held, run, turn, selected.writer)?;
     let retained = usize::from(run.witnesses.shaft()?.locked_prefix);
     let super::PictureRead {

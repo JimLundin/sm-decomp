@@ -66,7 +66,6 @@ use rooms::doors::{Doors, PassagePublication};
 use rows::{ReportSeed, RowLocation};
 use std::ops::ControlFlow;
 use std::path::Path;
-use std::rc::Rc;
 
 const ROOM_SEED: &[&str] = &[
     "equipped items",
@@ -206,7 +205,7 @@ pub(crate) fn open_rows(
     sources: &Sources,
     lock: &crate::lock::Lock,
     row: &str,
-) -> Result<rows::Rows, Outcome> {
+) -> Result<rows::Rows<'static>, Outcome> {
     rows::Rows::open(lock, lock_root(sources)?, &sources.cache, row)
 }
 
@@ -220,7 +219,7 @@ fn lock_root(sources: &Sources) -> Result<&Path, Outcome> {
 
 pub fn play_scheduled(
     sources: &Sources,
-    schedule: Rc<lag_schedule::Schedule>,
+    schedule: &lag_schedule::Schedule,
 ) -> Result<Report, Outcome> {
     let lock = read_lock(sources)?;
     let mut rows = open_rows(sources, &lock, lag_schedule::ROW)?;
@@ -375,12 +374,12 @@ fn play_ordinary(
     span: &ReplaySpan,
     seed: FrameRecord,
 ) -> Result<Report, Outcome> {
-    let content = std::rc::Rc::new(ordinary::Content::load(&sources.rom)?);
+    let content = ordinary::Content::load(&sources.rom)?;
     let witnesses = rows.witnesses()?;
     match Run::from_record(&seed, &content, &witnesses) {
-        Ok(mut run) => {
-            run.expect_witnesses(sources, span)?;
-            play_run(rows, span, seed, run)
+        Ok(run) => {
+            let expected = Witnessed::load(sources, span, &content, &witnesses)?;
+            play_run(rows, span, seed, run.expecting(&expected))
         }
         Err(outcome) => {
             Ok(rows.report(span.report_seed(&[]), 0, Stop::At(at(span.start, outcome))))
@@ -401,11 +400,7 @@ fn play_run(
 ) -> Result<Report, Outcome> {
     let preparing = run.view()?.state.arrival.is_preparing();
     let report_seed = span.report_seed(if preparing { ARRIVAL_SEED } else { ROOM_SEED });
-    let battery_content = if preparing {
-        None
-    } else {
-        Some(run.content.as_ref())
-    };
+    let battery_content = if preparing { None } else { Some(run.content) };
     match Started::load(seed, span.following(), battery_content) {
         Ok(started) => observe_battery(rows, &mut run, report_seed, started),
         Err(outcome) => Ok(rows.report(report_seed, 0, Stop::At(at(span.start, outcome)))),
@@ -494,19 +489,19 @@ impl Frame<'_> {
 }
 
 #[derive(Clone)]
-pub(crate) struct Run {
+pub(crate) struct Run<'a> {
     production: Production,
     outgoing: Option<Production>,
     played: game::production::RoomAdmission,
     room: Option<seed::Room>,
-    content: Rc<ordinary::Content>,
+    content: &'a ordinary::Content,
     warning_picture: warning::Picture,
     picture_scope: PictureScope,
     #[cfg(test)]
     paired_gameplay: Option<shaft_native::indexed::paired::Witness>,
-    health_tail: Option<Rc<[health_tail::Expected]>>,
-    early_map: Option<Rc<super::early_map::Expectations>>,
-    witnesses: Rc<witnesses::Witnesses>,
+    health_tail: Option<&'a [health_tail::Expected]>,
+    early_map: Option<&'a super::early_map::Expectations>,
+    witnesses: &'a witnesses::Witnesses,
     return_timing: return_timing::ReturnTiming,
     cartridge_witness: Option<power_on::CartridgeWitness>,
     language: types::options::Language,
@@ -1113,30 +1108,57 @@ const fn cuts_after(seed: FrameRecord, cut: u64, end: u64) -> rows::SeededCuts {
     }
 }
 
-impl Run {
-    fn expect_witnesses(&mut self, sources: &Sources, span: &ReplaySpan) -> Result<(), Outcome> {
+struct Witnessed {
+    health_tail: Option<Vec<health_tail::Expected>>,
+    early_map: Option<super::early_map::Expectations>,
+}
+
+impl Witnessed {
+    fn load(
+        sources: &Sources,
+        span: &ReplaySpan,
+        content: &ordinary::Content,
+        witnesses: &witnesses::Witnesses,
+    ) -> Result<Self, Outcome> {
         let row = span.row.as_str();
         let start = span.start;
         let end = span.end;
-        let witnesses = Rc::clone(&self.witnesses);
-        if witnesses.health_tail.has_tail_overlap(row, start, end) {
-            self.health_tail = Some(witnesses.health_tail.load(&sources.native)?);
-        }
+        let health_tail = if witnesses.health_tail.has_tail_overlap(row, start, end) {
+            Some(witnesses.health_tail.load(&sources.native)?)
+        } else {
+            None
+        };
         let map = &witnesses.early_map;
-        if map.window.row == row && start < map.window.last && end >= map.window.first {
-            let window = super::index::Window {
-                row: row.to_owned(),
-                origin: map.window.first.saturating_sub(1),
-                cuts: map.window.first..=map.window.last,
+        let early_map =
+            if map.window.row == row && start < map.window.last && end >= map.window.first {
+                let window = super::index::Window {
+                    row: row.to_owned(),
+                    origin: map.window.first.saturating_sub(1),
+                    cuts: map.window.first..=map.window.last,
+                };
+                Some(super::early_map::Expectations::for_played(
+                    &map.expected,
+                    &window,
+                    sources,
+                    content,
+                )?)
+            } else {
+                None
             };
-            self.early_map = Some(Rc::new(super::early_map::Expectations::for_played(
-                &map.expected,
-                &window,
-                sources,
-                &self.content,
-            )?));
+        Ok(Self {
+            health_tail,
+            early_map,
+        })
+    }
+}
+
+impl<'a> Run<'a> {
+    fn expecting(self, witnessed: &'a Witnessed) -> Self {
+        Self {
+            health_tail: witnessed.health_tail.as_deref(),
+            early_map: witnessed.early_map.as_ref(),
+            ..self
         }
-        Ok(())
     }
 
     fn view(&self) -> Result<Room<'_>, Outcome> {
@@ -1201,14 +1223,14 @@ impl Run {
             outgoing: None,
             played: self.played.clone(),
             room: self.room.clone(),
-            content: Rc::clone(&self.content),
+            content: self.content,
             warning_picture: self.warning_picture.clone(),
             picture_scope: self.picture_scope,
             #[cfg(test)]
             paired_gameplay: None,
-            health_tail: self.health_tail.clone(),
-            early_map: self.early_map.clone(),
-            witnesses: Rc::clone(&self.witnesses),
+            health_tail: self.health_tail,
+            early_map: self.early_map,
+            witnesses: self.witnesses,
             return_timing: self.return_timing,
             cartridge_witness: self.cartridge_witness.clone(),
             language: self.language,
@@ -1217,8 +1239,8 @@ impl Run {
 
     fn for_case(
         seed: &FrameRecord,
-        content: &Rc<ordinary::Content>,
-        case: &super::index::Case,
+        content: &'a ordinary::Content,
+        case: &'a super::index::Case,
     ) -> Result<Self, Outcome> {
         let witnesses = witnesses::selected(case)?;
         if matches!(
@@ -1240,8 +1262,8 @@ impl Run {
 
     fn from_record(
         seed: &FrameRecord,
-        content: &Rc<ordinary::Content>,
-        witnesses: &witnesses::Witnesses,
+        content: &'a ordinary::Content,
+        witnesses: &'a witnesses::Witnesses,
     ) -> Result<Self, Outcome> {
         let arrival = arrival::seed(&seed.wram)?;
         let origin = if arrival.is_preparing() {
@@ -1260,8 +1282,8 @@ impl Run {
 
     fn load(
         origin: Start,
-        content: &Rc<ordinary::Content>,
-        witnesses: &witnesses::Witnesses,
+        content: &'a ordinary::Content,
+        witnesses: &'a witnesses::Witnesses,
     ) -> Result<Self, Outcome> {
         let language = match &origin {
             Start::Live(production, _) => {
@@ -1284,14 +1306,14 @@ impl Run {
             outgoing: None,
             played: entry.played,
             room: entry.room,
-            content: Rc::clone(content),
+            content,
             warning_picture: entry.warning_picture,
             picture_scope: PictureScope::Room,
             #[cfg(test)]
             paired_gameplay: None,
             health_tail: None,
             early_map: None,
-            witnesses: Rc::new(witnesses.clone()),
+            witnesses,
             return_timing: return_timing::ReturnTiming::default(),
             cartridge_witness: entry.cartridge_witness,
             language,
@@ -1364,7 +1386,7 @@ impl Run {
         &mut self,
         rows: &mut rows::Rows,
         playback: rows::Playback,
-        mut matched: impl FnMut(&Self, u64, Vec<Observation>) -> Result<(), Outcome>,
+        mut matched: impl FnMut(&Run<'_>, u64, Vec<Observation>) -> Result<(), Outcome>,
     ) -> Result<ReplayStop, Outcome> {
         through_with(self, rows, playback, CutCheck::Compared(&mut matched))
     }
@@ -1662,9 +1684,8 @@ impl Run {
             blackout,
         } = self.room_output(turn, &doors, &passing)?;
         self.check_next_mode(turn, &outputs)?;
-        let witnesses = Rc::clone(&self.witnesses);
         let frame = Frame {
-            witnesses: &witnesses,
+            witnesses: self.witnesses,
             previous: &turn.previous,
             current: &turn.current,
             cut: turn.cut,
@@ -2356,7 +2377,7 @@ pub(crate) fn authored_play() -> AuthoredPlay {
     let sources = tests::sources();
     let lock = read_lock(&sources).unwrap();
     let mut rows = open_rows(&sources, &lock, "chain-any-0009-DFD7").unwrap();
-    let content = std::rc::Rc::new(ordinary::Content::load(&sources.rom).unwrap());
+    let content = ordinary::Content::load(&sources.rom).unwrap();
     let seed = rows.record(0).unwrap();
     let witnesses = witnesses::indexed().unwrap();
     let run = Run::from_record(&seed, &content, &witnesses).unwrap();

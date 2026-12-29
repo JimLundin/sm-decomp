@@ -20,7 +20,7 @@ struct FlybyCut {
     actual: Vec<Observation>,
 }
 
-impl Run {
+impl Run<'_> {
     pub(crate) fn flyby_scope(
         &mut self,
         rows: &mut Rows,

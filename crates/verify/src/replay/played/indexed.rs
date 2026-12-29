@@ -67,22 +67,22 @@ fn tail_selection(field: &str, retreat: TailCoverage) -> Option<FieldRole> {
     }
 }
 
-pub(crate) struct AdmittedRoom {
-    pub(crate) run: Run,
-    pub(crate) rows: super::rows::Rows,
+pub(crate) struct AdmittedRoom<'a> {
+    pub(crate) run: Run<'a>,
+    pub(crate) rows: super::rows::Rows<'a>,
     pub(crate) seed: oracle_record::FrameRecord,
     controller: super::Controller,
     origin: u64,
 }
 
-pub(crate) struct RoomPlayback {
-    pub(crate) run: Run,
-    pub(crate) rows: super::rows::Rows,
+pub(crate) struct RoomPlayback<'a> {
+    pub(crate) run: Run<'a>,
+    pub(crate) rows: super::rows::Rows<'a>,
     pub(crate) playback: Playback,
 }
 
-impl AdmittedRoom {
-    pub(crate) fn playback(self, case: &Case) -> RoomPlayback {
+impl<'a> AdmittedRoom<'a> {
+    pub(crate) fn playback(self, case: &Case) -> RoomPlayback<'a> {
         RoomPlayback {
             run: self.run,
             rows: self.rows,
@@ -161,7 +161,7 @@ fn run(
     let mut rows = open_rows(sources, &lock, &case.row)?;
     let seed = rows.record(start)?;
     let controller = seed_controller(&seed)?;
-    let content = std::rc::Rc::new(ordinary::Content::load(&sources.rom)?);
+    let content = ordinary::Content::load(&sources.rom)?;
     let run = Run::for_case(&seed, &content, case)?;
     adapter(
         AdmittedRoom {
@@ -349,7 +349,7 @@ fn room_outputs(
     Ok(())
 }
 
-impl Run {
+impl Run<'_> {
     fn restore_passage(&self, cut: u64) -> Result<Self, Outcome> {
         match self.view()?.state.passage.held() {
             None => Err(Outcome::CheckpointFailure { cut }),

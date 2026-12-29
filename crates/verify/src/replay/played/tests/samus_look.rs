@@ -394,12 +394,12 @@ fn mounted_look(
     switched.restore_from(saved).unwrap()
 }
 
-fn compare_look(
-    base: &mut Run,
+fn compare_look<'a>(
+    base: &mut Run<'a>,
     admission: &RoomAdmission,
     pack: &Pack,
     turn: &Turn,
-) -> Result<PendingLook<Run>, Outcome> {
+) -> Result<PendingLook<Run<'a>>, Outcome> {
     let origin = base.clone();
     let saved = origin.production.save().unwrap();
     let mut mounted = Run {
@@ -676,11 +676,11 @@ fn check_vram(
     Ok(())
 }
 
-fn pending_turn(
-    base: &mut Run,
-    pending: Option<PendingLook<Run>>,
+fn pending_turn<'a>(
+    base: &mut Run<'_>,
+    pending: Option<PendingLook<Run<'a>>>,
     turn: &Turn,
-) -> Result<Option<PendingLook<Run>>, Outcome> {
+) -> Result<Option<PendingLook<Run<'a>>>, Outcome> {
     let _ = turn.advance(base)?;
     pending
         .map(|mut look| continue_pending(&mut look, turn).map(|()| look))
@@ -717,7 +717,7 @@ fn look(figure: &str) -> BodyLook {
     }
 }
 
-fn video(run: &Run) -> Result<&Video, Outcome> {
+fn video<'a>(run: &'a Run<'_>) -> Result<&'a Video, Outcome> {
     Ok(&run.view()?.video.video)
 }
 

@@ -370,10 +370,10 @@ fn an_unlisted_passage_has_no_default_timing() {
     use crate::replay::result::Outcome;
     let fixture = RoomFixture::load().unwrap();
     let (seeded, mut rows, seed) = fixture.start(CONTENTS_ROW, 0).unwrap();
-    let mut witnesses = seeded.witnesses.as_ref().clone();
+    let mut witnesses = seeded.witnesses.clone();
     let _ = witnesses.passages.remove(CONTENTS_ROW);
     let mut live = crate::replay::played::Run {
-        witnesses: std::rc::Rc::new(witnesses),
+        witnesses: &witnesses,
         ..seeded
     };
     let controller = seed_controller(&seed).unwrap();

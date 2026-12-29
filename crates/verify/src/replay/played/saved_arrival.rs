@@ -267,7 +267,7 @@ fn saved_ceres_reaches_rooms_through_ordinary_production() -> Result<(), Outcome
     let native = rows.record(1).unwrap();
     let first_upload = rows.record(2).unwrap();
     let standard_bg3 = first_upload.vram.get(0x4000..0x4800).expect("BG3 tiles");
-    let imported = std::rc::Rc::new(ordinary::Content::load(&sources.rom).unwrap());
+    let imported = ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = witnesses::indexed().unwrap();
     let borrowed = Run::from_record(&native, &imported, &witnesses).unwrap();
     let opening_scenes = imported.assets.scenes.intro.scene.clone();

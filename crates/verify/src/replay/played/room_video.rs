@@ -58,7 +58,7 @@ fn arrival_sprite_strips_match_rom_and_native_publication() -> Result<(), Outcom
     use super::{Run, ordinary};
 
     let sources = sources();
-    let content = std::rc::Rc::new(ordinary::Content::load(&sources.rom)?);
+    let content = ordinary::Content::load(&sources.rom)?;
     let strips = arrival_strips(content.rom.lorom());
     let lock = read_lock(&sources)?;
     let mut rows = open_rows(&sources, &lock, "any-ceres-arrival")?;
@@ -743,7 +743,7 @@ fn arrival_stages_enemy_tiles_before_publication() {
 
     let mut rows = open_rows(&sources, &lock, "any-ceres-arrival").unwrap();
     let seed = rows.record(0).unwrap();
-    let content = std::rc::Rc::new(super::ordinary::Content::load(&sources.rom).unwrap());
+    let content = super::ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = crate::replay::played::witnesses::indexed().unwrap();
     let mut run = super::Run::from_record(&seed, &content, &witnesses).unwrap();
     play_span(&mut run, &mut rows, seed, 1..=105).unwrap();
@@ -1145,7 +1145,7 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
 
     let fixture = super::tests::RoomFixture::load()?;
     let (mut run, mut rows, seed) = fixture.start("any-ceres-arrival", 0)?;
-    let content = std::rc::Rc::clone(&run.content);
+    let content = run.content;
     let controller = seed_controller(&seed)?;
     let previous = seed;
     let first_locked = 4922;
@@ -1171,7 +1171,7 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
                 ..shown.clone()
             };
             assert_eq!(
-                compare_live(&wrong, &turn.current, &content, local),
+                compare_live(&wrong, &turn.current, content, local),
                 Err(super::Outcome::Difference {
                     cut: local,
                     field: "live-shaft.timer-published-oam".into()
@@ -1182,7 +1182,7 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
             assert_eq!(turn.place.row, "chain-any-0011-DF45");
             assert_eq!(local, cut - first_locked + 165);
             let video = &run.view()?.video.video;
-            compare_live(video, &turn.current, &content, local)?;
+            compare_live(video, &turn.current, content, local)?;
             let written = &run.view().unwrap().video.video;
             retained = retained.max(super::steam::mounted_picture::live_end(
                 &turn.previous,

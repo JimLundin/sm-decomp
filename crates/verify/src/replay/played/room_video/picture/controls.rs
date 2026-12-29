@@ -218,11 +218,11 @@ fn restored_shaft_draw_publishes_selected_overlay_art() -> Result<(), Outcome> {
     check_colour_residue(&turn, palette, colour, &baseline)
 }
 
-fn changed_tile(
-    run: &crate::replay::played::Run,
+fn changed_tile<'a>(
+    run: &crate::replay::played::Run<'a>,
     cut: u64,
     address: usize,
-) -> Result<crate::replay::played::Run, Outcome> {
+) -> Result<crate::replay::played::Run<'a>, Outcome> {
     let mut restored = run.restore_room(cut)?;
     let mut room = restored.room_snapshot();
     change_tile(&mut room.video.video, address);
@@ -230,11 +230,11 @@ fn changed_tile(
     Ok(restored)
 }
 
-fn cleared_tile(
-    run: &crate::replay::played::Run,
+fn cleared_tile<'a>(
+    run: &crate::replay::played::Run<'a>,
     cut: u64,
     address: usize,
-) -> Result<crate::replay::played::Run, Outcome> {
+) -> Result<crate::replay::played::Run<'a>, Outcome> {
     let mut restored = run.restore_room(cut)?;
     let mut room = restored.room_snapshot();
     clear_tile(&mut room.video.video, address);

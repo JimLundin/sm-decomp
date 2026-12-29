@@ -178,7 +178,7 @@ pub(crate) struct SegmentStart {
 }
 
 pub(crate) struct RecordedRun {
-    pub rows: Rows,
+    pub rows: Rows<'static>,
     pub seed: FrameRecord,
 }
 
