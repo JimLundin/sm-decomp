@@ -383,8 +383,14 @@ fn refuse_publication(
     use game::production::blackout::Fault;
     use game::production::{ProductionFault, SceneFrame, Unsupported};
 
-    let mut missing = Box::new(assets.clone());
-    missing.shaft.standing = None;
+    let shaft = assets.shaft.clone();
+    let missing = Box::new(game::production::escape_departure::Content {
+        shaft: game::production::blackout::Content {
+            standing: None,
+            ..shaft
+        },
+        departure: assets.departure.clone(),
+    });
     let fail = |_| super::Outcome::CheckpointFailure { cut };
     let mut refused = admit_escape(live.world().clone(), missing, cut)?;
     let before = refused.save().map_err(fail)?;
