@@ -125,7 +125,6 @@ pub enum Scene {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Run {
     pub scene: Scene,
-    #[serde(with = "crate::exact::checkpoint::departure")]
     pub departure: DepartureState,
     pub carry: Carry,
 }

@@ -150,10 +150,7 @@ fn departure_checkpoint_round_trips_with_and_without_an_entry_door() {
     use flow::modes::DepartureState;
     use types::DoorwayId;
 
-    #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-    struct Saved(#[serde(with = "super::departure")] DepartureState);
-
     for door in [Some(DoorwayId(0x1234)), None] {
-        round_trips(&Saved(DepartureState::dispatched(door)));
+        round_trips(&DepartureState::dispatched(door));
     }
 }
