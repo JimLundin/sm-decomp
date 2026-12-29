@@ -313,6 +313,14 @@ fn block_at(world: &MovementWorld, [x, y]: [u16; 2]) -> Block {
         .block
 }
 
+fn slope_at(world: &MovementWorld, at: [u16; 2]) -> Option<Slope> {
+    if let Block::Slope(slope) = block_at(world, at) {
+        Some(slope)
+    } else {
+        None
+    }
+}
+
 fn place(
     level: &mut [data::level::Block],
     stride: usize,
@@ -441,10 +449,7 @@ fn run_admitted(
         );
     }
     for probe in &checks.probe {
-        assert!(matches!(
-            block_at(&super::geometry(&room), probe.at.unwrap()),
-            Block::Slope(_)
-        ));
+        assert_ne!(slope_at(&super::geometry(&room), probe.at.unwrap()), None);
         let _ = movement(probe, &super::geometry(&room));
     }
 

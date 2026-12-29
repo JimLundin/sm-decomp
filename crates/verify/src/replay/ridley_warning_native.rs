@@ -420,6 +420,15 @@ fn track_turn(
 }
 
 #[cfg(test)]
+const fn typed(phase: Phase) -> Option<u16> {
+    if let Phase::Typing { consumed, .. } = phase {
+        Some(consumed)
+    } else {
+        None
+    }
+}
+
+#[cfg(test)]
 struct StrokeCount {
     prior: FrameRecord,
     count: u16,
@@ -433,10 +442,7 @@ fn stroke_turn(
     number: u64,
 ) -> StrokeCount {
     let after = native_record(cache, number);
-    assert!(
-        matches!(state(&after).unwrap().phase, Phase::Typing { .. }),
-        "{row} {number}"
-    );
+    assert_ne!(typed(state(&after).unwrap().phase), None, "{row} {number}");
     StrokeCount {
         count: count.saturating_add(u16::from(strokes(&prior, &after).unwrap())),
         prior: after,
@@ -445,10 +451,10 @@ fn stroke_turn(
 
 #[cfg(test)]
 fn check_strokes(cache: &mut crate::cache::Cache, row: &str) {
-    assert!(matches!(
-        state(&native_record(cache, 1412)).unwrap().phase,
-        Phase::Typing { consumed: 0, .. }
-    ));
+    assert_eq!(
+        typed(state(&native_record(cache, 1412)).unwrap().phase),
+        Some(0)
+    );
     let mut unknown_beat = native_record(cache, 1412);
     unknown_beat
         .wram
