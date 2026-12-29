@@ -4,17 +4,43 @@ use crate::lsnes::protocol_tests::Sandbox;
 use crate::record::cache::{Cache, CutKind};
 use crate::{Beam, CpuMode, Cut, Hit, Nmi, NmiKind, PadPoll, ScanHeight};
 
-#[test]
-fn the_writer_and_reader_agree_on_lean_v3_keys_deltas_and_pins() {
-    let sandbox = Sandbox::new();
-    let row = Row {
+fn synthetic_row() -> Row {
+    Row {
         id: RowId("synthetic-row".into()),
         start: Start::PowerOn,
         seed_record: None,
         seed_words: None,
         pads: Sha256::of(b"synthetic pads"),
         frames: FrameCount(2),
-    };
+    }
+}
+
+fn second_frame(first_frame: crate::FrameRecord) -> crate::FrameRecord {
+    let wram = crate::with_byte(&first_frame.wram, 0x1234, 0x5A)
+        .expect("a work-RAM byte")
+        .into_boxed_slice();
+    crate::FrameRecord {
+        index: 1,
+        wram,
+        scan: ScanHeight::Overscan,
+        cut: Cut::NmiReturn(Nmi {
+            kind: NmiKind::Requested,
+            interrupted_pc: 0x80_8343,
+            pad_poll: PadPoll::Read,
+        }),
+        hits: Vec::from([Hit {
+            pc: 0x80_9000,
+            beam: Beam { v: 18, h: 20 },
+            peek: [1, 2, 3, 4],
+        }]),
+        ..first_frame
+    }
+}
+
+#[test]
+fn the_writer_and_reader_agree_on_lean_v3_keys_deltas_and_pins() {
+    let sandbox = Sandbox::new();
+    let row = synthetic_row();
     let lsnes = Sha256::of(b"synthetic recorder");
     let path = sandbox.path();
     let mut writer = Writer::create(path, row.id.as_str())
@@ -30,25 +56,7 @@ fn the_writer_and_reader_agree_on_lean_v3_keys_deltas_and_pins() {
         ..blank
     };
     writer.push(&first_frame).unwrap();
-    let wram = crate::with_byte(&first_frame.wram, 0x1234, 0x5A)
-        .expect("a work-RAM byte")
-        .into_boxed_slice();
-    let mut record = crate::FrameRecord {
-        index: 1,
-        wram,
-        scan: ScanHeight::Overscan,
-        cut: Cut::NmiReturn(Nmi {
-            kind: NmiKind::Requested,
-            interrupted_pc: 0x80_8343,
-            pad_poll: PadPoll::Read,
-        }),
-        ..first_frame
-    };
-    record.hits.push(Hit {
-        pc: 0x80_9000,
-        beam: Beam { v: 18, h: 20 },
-        peek: [1, 2, 3, 4],
-    });
+    let record = second_frame(first_frame);
     writer.push(&record).unwrap();
     let length = writer.finish(&row, lsnes).unwrap();
     let root = path.join(row.id.as_str());
@@ -63,7 +71,11 @@ fn the_writer_and_reader_agree_on_lean_v3_keys_deltas_and_pins() {
     assert_eq!(cache.watched(), [0x80_9000]);
     assert_eq!(cache.bytes(), length);
     assert_eq!(cache.entries()[1].cut, CutKind::Requested);
-    let data = std::fs::read(root.join("lean.bin")).unwrap();
+    check_lean_records(&mut cache, &root.join("lean.bin"), &record);
+}
+
+fn check_lean_records(cache: &mut Cache, lean: &std::path::Path, record: &crate::FrameRecord) {
+    let data = std::fs::read(lean).unwrap();
     assert_eq!(&data[..6], b"SMFL\x02W");
     assert_eq!(&data[cache.entries()[1].offset..][..6], b"SMFL\x02D");
     let delta = cache.record(Frame(1)).unwrap();
