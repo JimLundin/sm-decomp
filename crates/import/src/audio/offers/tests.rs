@@ -157,51 +157,86 @@ fn overwrite(image: &mut [u8], place: Place, replacement: &[u8]) {
     target.copy_from_slice(replacement);
 }
 
+struct Corruption {
+    place: Place,
+    replacement: Patch,
+    cue: super::CueId,
+    why: Why,
+}
+
+#[derive(Clone, Copy)]
+enum Patch {
+    Byte(u8),
+    Word(u16),
+}
+
+impl Patch {
+    fn bytes(self) -> Vec<u8> {
+        match self {
+            Self::Byte(byte) => Vec::from([byte]),
+            Self::Word(word) => Vec::from(word.to_le_bytes()),
+        }
+    }
+}
+
+const CORRUPTIONS: [Corruption; 7] = [
+    Corruption {
+        place: Place::new(0x90, 0xa41c),
+        replacement: Patch::Byte(0x03),
+        cue: Footstep,
+        why: Why::Unknown,
+    },
+    Corruption {
+        place: Place::new(0x90, 0xb8df),
+        replacement: Patch::Word(0xc291),
+        cue: Beam,
+        why: Why::Unknown,
+    },
+    Corruption {
+        place: Place::new(0x8b, 0xbb4e),
+        replacement: Patch::Word(0x90cb),
+        cue: DiscoveryCry,
+        why: Why::Unknown,
+    },
+    Corruption {
+        place: Place::new(0x80, 0x90d2),
+        replacement: Patch::Byte(2),
+        cue: ShaftExplosion,
+        why: Why::Range,
+    },
+    Corruption {
+        place: Place::new(0x82, 0x8405),
+        replacement: Patch::Word(0x90cb),
+        cue: BackgroundSilence,
+        why: Why::Layout,
+    },
+    Corruption {
+        place: Place::new(0x84, 0xcc22),
+        replacement: Patch::Byte(0x06),
+        cue: BlockCrumbles,
+        why: Why::Unknown,
+    },
+    Corruption {
+        place: Place::new(0x90, 0xf45a),
+        replacement: Patch::Word(0x9049),
+        cue: PlainSpin,
+        why: Why::Layout,
+    },
+];
+
 #[test]
 #[ignore = "player ROM"]
 fn bank_refuses_corrupt_calls_operands_and_script_bindings() {
     let image = crate::rom::test_image();
-    for (place, replacement, cue, why) in [
-        (
-            Place::new(0x90, 0xa41c),
-            [0x03].as_slice(),
-            Footstep,
-            Why::Unknown,
-        ),
-        (
-            Place::new(0x90, 0xb8df),
-            &0xc291_u16.to_le_bytes(),
-            Beam,
-            Why::Unknown,
-        ),
-        (
-            Place::new(0x8b, 0xbb4e),
-            &0x90cb_u16.to_le_bytes(),
-            DiscoveryCry,
-            Why::Unknown,
-        ),
-        (Place::new(0x80, 0x90d2), &[2], ShaftExplosion, Why::Range),
-        (
-            Place::new(0x82, 0x8405),
-            &0x90cb_u16.to_le_bytes(),
-            BackgroundSilence,
-            Why::Layout,
-        ),
-        (
-            Place::new(0x84, 0xcc22),
-            &[0x06],
-            BlockCrumbles,
-            Why::Unknown,
-        ),
-        (
-            Place::new(0x90, 0xf45a),
-            &0x9049_u16.to_le_bytes(),
-            PlainSpin,
-            Why::Layout,
-        ),
-    ] {
+    for Corruption {
+        place,
+        replacement,
+        cue,
+        why,
+    } in CORRUPTIONS
+    {
         let mut changed = image.clone();
-        overwrite(&mut changed, place, replacement);
+        overwrite(&mut changed, place, &replacement.bytes());
         assert_eq!(
             decode(Lorom::new(&changed)).err(),
             Some(Refused::new(&format!("effect offers {cue:?}"), why))
