@@ -359,6 +359,11 @@ fn write_cpu(out: &mut Vec<u8>, cpu: &CpuRegisters) {
 }
 
 fn write_ppu(out: &mut Vec<u8>, ppu: &PpuRegisters) {
+    write_ppu_layers(out, ppu);
+    write_ppu_windows(out, ppu);
+}
+
+fn write_ppu_layers(out: &mut Vec<u8>, ppu: &PpuRegisters) {
     let &PpuRegisters {
         inidisp,
         obsel,
@@ -370,6 +375,22 @@ fn write_ppu(out: &mut Vec<u8>, ppu: &PpuRegisters) {
         bg_scroll,
         m7sel,
         m7,
+        ..
+    } = ppu;
+    out.extend_from_slice(&[inidisp, obsel, bgmode, mosaic]);
+    out.extend_from_slice(&bg_sc);
+    out.extend_from_slice(&[bg12nba, bg34nba]);
+    for &scroll in bg_scroll.as_flattened() {
+        write_u16(out, scroll);
+    }
+    out.push(m7sel);
+    for value in m7 {
+        out.extend_from_slice(&value.to_le_bytes());
+    }
+}
+
+fn write_ppu_windows(out: &mut Vec<u8>, ppu: &PpuRegisters) {
+    let &PpuRegisters {
         window_select,
         window_positions,
         wbglog,
@@ -385,17 +406,8 @@ fn write_ppu(out: &mut Vec<u8>, ppu: &PpuRegisters) {
         hdmaen,
         memsel,
         dma,
+        ..
     } = ppu;
-    out.extend_from_slice(&[inidisp, obsel, bgmode, mosaic]);
-    out.extend_from_slice(&bg_sc);
-    out.extend_from_slice(&[bg12nba, bg34nba]);
-    for &scroll in bg_scroll.as_flattened() {
-        write_u16(out, scroll);
-    }
-    out.push(m7sel);
-    for value in m7 {
-        out.extend_from_slice(&value.to_le_bytes());
-    }
     out.extend_from_slice(&window_select);
     out.extend_from_slice(&window_positions);
     out.extend_from_slice(&[wbglog, wobjlog]);

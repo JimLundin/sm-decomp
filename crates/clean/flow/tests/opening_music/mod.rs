@@ -472,21 +472,48 @@ impl OpeningVector {
     }
 }
 
+fn restored_journey(journey: &Journey, bank: &MusicBank) -> Journey {
+    let saved = toml::to_string(journey).expect("save the opening journey");
+    let wire: Journey<flow::modes::SavedOpeningMusicState> =
+        toml::from_str(&saved).expect("read saved music names");
+    Journey {
+        active: wire.active,
+        scene: wire.scene,
+        state: wire.state.restore(bank).expect("restore opening music"),
+    }
+}
+
 impl Cut {
     fn check(&self, journey: &mut Journey, bank: &MusicBank, at: &str) {
         if self.restore == Some(ContinuationRestore::Restore) {
-            let saved = toml::to_string(journey).expect("save the opening journey");
-            let wire: Journey<flow::modes::SavedOpeningMusicState> =
-                toml::from_str(&saved).expect("read saved music names");
-            let restored = Journey {
-                active: wire.active,
-                scene: wire.scene,
-                state: wire.state.restore(bank).expect("restore opening music"),
-            };
+            let restored = restored_journey(journey, bank);
             assert_eq!(*journey, restored);
             *journey = restored;
         }
         let before = journey.clone();
+        let reply = match self.take(journey, bank, at) {
+            Ok(reply) => reply,
+            Err(OpeningCutFailure::Scene(error)) => match error {},
+            Err(OpeningCutFailure::Opening(error)) => {
+                assert_eq!(
+                    Some(error),
+                    self.unsupported.as_ref().map(refusal_of),
+                    "{at}"
+                );
+                assert_eq!(*journey, before, "{at}: rejected cut changed state");
+                assert_eq!(self.schedule.len(), 0, "{at}: rejected cut has no schedule");
+                journey.state.music().reply()
+            }
+        };
+        self.expected.check(journey, &reply, at);
+    }
+
+    fn take(
+        &self,
+        journey: &mut Journey,
+        bank: &MusicBank,
+        at: &str,
+    ) -> Result<MusicReply, OpeningCutFailure<Infallible>> {
         let declaration = self.intro.map(IntroTiming::declaration);
         let intro = intro_timing(declaration.as_ref());
         let mut work = self.work.iter();
@@ -510,27 +537,12 @@ impl Cut {
             },
         );
         assert_eq!(work.len(), 0, "{at}: unreached fixture work");
-        let reply = match result {
-            Ok(report) => {
-                assert_eq!(self.unsupported, None, "{at}: expected refusal");
-                self.check_events(&report, at);
-                journey.active = report.active;
-                journey.scene = staged;
-                report.reply
-            }
-            Err(OpeningCutFailure::Scene(error)) => match error {},
-            Err(OpeningCutFailure::Opening(error)) => {
-                assert_eq!(
-                    Some(error),
-                    self.unsupported.as_ref().map(refusal_of),
-                    "{at}"
-                );
-                assert_eq!(*journey, before, "{at}: rejected cut changed state");
-                assert_eq!(self.schedule.len(), 0, "{at}: rejected cut has no schedule");
-                journey.state.music().reply()
-            }
-        };
-        self.expected.check(journey, &reply, at);
+        let report = result?;
+        assert_eq!(self.unsupported, None, "{at}: expected refusal");
+        self.check_events(&report, at);
+        journey.active = report.active;
+        journey.scene = staged;
+        Ok(report.reply)
     }
 
     fn check_events(&self, report: &OpeningCutReport, at: &str) {
@@ -722,27 +734,13 @@ impl Work {
         music: &MusicReply,
         scene: &mut FixtureScene,
     ) -> OpeningWorkReport {
-        if self.permissions == Some(Permissions::PublishOnly) {
-            assert_eq!(
-                permissions,
-                CutPermissions {
-                    publication: Offer::Offered,
-                    ..CutPermissions::NONE
-                }
-            );
-        }
+        self.check_intro_permissions(permissions);
         let sample = self.sample.as_ref().map(|_| {
             assert_eq!(permissions.new_work, Offer::Offered);
             scene.intro_sample = Some(music.clone());
             music.clone()
         });
-        if let Some(carried) = &self.carried_sample {
-            assert_eq!(
-                scene.intro_sample.as_ref(),
-                Some(&carried.reply()),
-                "carried sample"
-            );
-        }
+        self.check_carried_sample(scene);
         let publication = self.publication.unwrap_or(scene.intro);
         scene.intro = match publication {
             Publication::Published | Publication::None => Publication::None,
@@ -756,6 +754,28 @@ impl Work {
             sample,
             offers: self.offers.clone(),
         })
+    }
+
+    fn check_intro_permissions(&self, permissions: CutPermissions) {
+        if self.permissions == Some(Permissions::PublishOnly) {
+            assert_eq!(
+                permissions,
+                CutPermissions {
+                    publication: Offer::Offered,
+                    ..CutPermissions::NONE
+                }
+            );
+        }
+    }
+
+    fn check_carried_sample(&self, scene: &FixtureScene) {
+        if let Some(carried) = &self.carried_sample {
+            assert_eq!(
+                scene.intro_sample.as_ref(),
+                Some(&carried.reply()),
+                "carried sample"
+            );
+        }
     }
 
     fn flight_report(&self, music: &MusicReply) -> OpeningWorkReport {

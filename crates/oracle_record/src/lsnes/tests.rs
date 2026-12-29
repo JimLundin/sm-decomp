@@ -1,6 +1,6 @@
 use super::{
-    Beam, Capture, CpuRegisters, Cut, HEADER, MAGIC, MEMORIES, PPU_BYTES, Pad, PpuRegisters,
-    RawError, STREAMS_MAGIC, Streams, blank, decode, decode_selected, read,
+    Beam, Capture, CpuRegisters, Cut, FrameRecord, HEADER, MAGIC, MEMORIES, PPU_BYTES, Pad,
+    PpuRegisters, RawError, STREAMS_MAGIC, Streams, blank, decode, decode_selected, read,
 };
 
 fn header() -> [u8; HEADER] {
@@ -179,6 +179,25 @@ fn optional_streams_are_exact_and_bare_records_clear_observations() {
             Err(RawError::UnknownStreams(tag))
         );
     }
+    let apu = check_apu_capture(&mut record);
+    decode(&header(), &mut record).unwrap();
+    assert_eq!(record.ppu, PpuRegisters::default());
+    assert_eq!(record.apu_log, Vec::new());
+
+    check_trailing_streams(&mut record);
+    for (bytes, length) in [(&ppu[..ppu.len() - 1], 150), (&apu[..apu.len() - 1], 157)] {
+        assert_eq!(
+            decode(bytes, &mut record),
+            Err(RawError::StreamsCutShort(length))
+        );
+    }
+    for RejectedApuSample { sample, expected } in REJECTED_APU_SAMPLES {
+        let bytes = streams(b'A', &sample.into_tail());
+        assert_eq!(decode(&bytes, &mut record), Err(expected));
+    }
+}
+
+fn check_apu_capture(record: &mut FrameRecord) -> Vec<u8> {
     let captured = ApuSample {
         kind: b'R',
         port: 3,
@@ -186,7 +205,7 @@ fn optional_streams_are_exact_and_bare_records_clear_observations() {
     }
     .into_tail();
     let apu = streams(b'A', &captured);
-    decode(&apu, &mut record).unwrap();
+    decode(&apu, record).unwrap();
     assert_eq!(record.apu_log.first().map(|access| access.port), Some(3));
     let refused = ApuSample {
         kind: b'W',
@@ -195,75 +214,64 @@ fn optional_streams_are_exact_and_bare_records_clear_observations() {
     }
     .into_tail();
     let invalid = crate::with_byte(&streams(b'A', &refused), 20, 8).expect("apu kind");
-    assert_ne!(decode(&invalid, &mut record).err(), None);
+    assert_ne!(decode(&invalid, record).err(), None);
     assert_eq!(record.video_frame, 0);
     assert_eq!(record.apu_log.first().map(|access| access.port), Some(3));
-    decode(&header(), &mut record).unwrap();
-    assert_eq!(record.ppu, PpuRegisters::default());
-    assert_eq!(record.apu_log, Vec::new());
+    apu
+}
 
+fn check_trailing_streams(record: &mut FrameRecord) {
     for bytes in [streams(b'P', &[0]), streams(b'A', &[0, 0, 0, 0, 0])] {
-        assert_eq!(
-            decode(&bytes, &mut record),
-            Err(RawError::TrailingStreams(1))
-        );
-    }
-    for (bytes, length) in [(&ppu[..ppu.len() - 1], 150), (&apu[..apu.len() - 1], 157)] {
-        assert_eq!(
-            decode(bytes, &mut record),
-            Err(RawError::StreamsCutShort(length))
-        );
-    }
-    for RejectedApuSample { sample, expected } in [
-        RejectedApuSample {
-            sample: ApuSample {
-                kind: 0,
-                port: 0,
-                value: 0x42,
-            },
-            expected: RawError::Tag {
-                field: "apu kind",
-                tag: 0,
-            },
-        },
-        RejectedApuSample {
-            sample: ApuSample {
-                kind: 1,
-                port: 0,
-                value: 0x42,
-            },
-            expected: RawError::Tag {
-                field: "apu kind",
-                tag: 1,
-            },
-        },
-        RejectedApuSample {
-            sample: ApuSample {
-                kind: b'?',
-                port: 0,
-                value: 0x42,
-            },
-            expected: RawError::Tag {
-                field: "apu kind",
-                tag: b'?',
-            },
-        },
-        RejectedApuSample {
-            sample: ApuSample {
-                kind: b'W',
-                port: 4,
-                value: 0x42,
-            },
-            expected: RawError::Tag {
-                field: "apu port",
-                tag: 4,
-            },
-        },
-    ] {
-        let bytes = streams(b'A', &sample.into_tail());
-        assert_eq!(decode(&bytes, &mut record), Err(expected));
+        assert_eq!(decode(&bytes, record), Err(RawError::TrailingStreams(1)));
     }
 }
+
+const REJECTED_APU_SAMPLES: [RejectedApuSample; 4] = [
+    RejectedApuSample {
+        sample: ApuSample {
+            kind: 0,
+            port: 0,
+            value: 0x42,
+        },
+        expected: RawError::Tag {
+            field: "apu kind",
+            tag: 0,
+        },
+    },
+    RejectedApuSample {
+        sample: ApuSample {
+            kind: 1,
+            port: 0,
+            value: 0x42,
+        },
+        expected: RawError::Tag {
+            field: "apu kind",
+            tag: 1,
+        },
+    },
+    RejectedApuSample {
+        sample: ApuSample {
+            kind: b'?',
+            port: 0,
+            value: 0x42,
+        },
+        expected: RawError::Tag {
+            field: "apu kind",
+            tag: b'?',
+        },
+    },
+    RejectedApuSample {
+        sample: ApuSample {
+            kind: b'W',
+            port: 4,
+            value: 0x42,
+        },
+        expected: RawError::Tag {
+            field: "apu port",
+            tag: 4,
+        },
+    },
+];
 
 fn register_packet() -> Vec<u8> {
     [
