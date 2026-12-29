@@ -59,7 +59,7 @@ fn shaft_to_flight(
     );
     let mut flight = super::super::open_rows(sources, lock, "chain-any-0011-DF45").unwrap();
     let flight_seed = flight.record(1004).unwrap();
-    crate::replay::zebes::assert_checkpoint_holds_the_admitted_picture(&sources.rom, &flight_seed);
+    crate::replay::zebes::assert_admitted_picture(&sources.rom, &flight_seed);
 }
 
 fn copy_bg2_scroll(world: &mut game::State, room: &game::state::video::Video) {
