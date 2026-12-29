@@ -118,7 +118,9 @@ impl Labels {
     }
 
     fn name(&self, index: u16) -> &str {
-        &self.0[usize::from(index)]
+        self.0
+            .get(usize::from(index))
+            .expect("expected a fixture art name")
     }
 
     fn frame(&self, art: &Art) -> MountedFrame {
