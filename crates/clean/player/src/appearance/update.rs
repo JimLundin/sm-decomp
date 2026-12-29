@@ -151,16 +151,15 @@ impl From<MissingClip> for AppearanceRefusal {
     }
 }
 
-pub fn update(
+pub fn update<C: AppearanceContent>(
     state: Appearance,
-    (frame, mut sound): (&AppearanceFrame, BoostSound<'_>),
-    content: &impl AppearanceContent,
-    rules: &AppearanceRules,
+    frame: &AppearanceFrame,
+    mut sound: BoostSound<'_>,
+    model: &AppearanceModel<'_, C>,
 ) -> Result<AppearanceUpdate, AppearanceRefusal> {
     let prepared = prepare_appearance(state, frame);
-    let model = AppearanceModel { content, rules };
-    let motion = appearance_motion(&prepared, frame, &mut sound, &model)?;
-    Ok(finish_appearance(prepared, &motion, frame, content))
+    let motion = appearance_motion(&prepared, frame, &mut sound, model)?;
+    Ok(finish_appearance(prepared, &motion, frame, model.content))
 }
 
 fn finish_appearance<C: AppearanceContent>(
@@ -264,9 +263,9 @@ struct AppearanceMotion {
     sounds: PlayerSoundOffers,
 }
 
-struct AppearanceModel<'a, C> {
-    content: &'a C,
-    rules: &'a AppearanceRules,
+pub struct AppearanceModel<'a, C> {
+    pub content: &'a C,
+    pub rules: &'a AppearanceRules,
 }
 
 fn appearance_motion<C: AppearanceContent>(

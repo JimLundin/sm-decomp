@@ -1,5 +1,5 @@
 use player::appearance::{AppearanceContent, BoostSound};
-use player::{HerPoses, PlayerContent, PlayerFrame, PlayerReport, State, Unplayed};
+use player::{FrameTurn, HerPoses, PlayerContent, PlayerFrame, PlayerReport, State, Unplayed};
 use serde::Deserialize;
 use types::{Position, World};
 
@@ -33,7 +33,8 @@ impl<W: World, P: HerPoses, A: AppearanceContent> PlayerTurn for Player<'_, W, P
         inputs: &PlayerFrame,
         sound: BoostSound<'_>,
     ) -> Result<PlayerReport, Self::Refusal> {
-        self.state.frame((inputs, sound), self.world, self.content)
+        self.state
+            .frame(FrameTurn { inputs, sound }, self.world, self.content)
     }
 }
 

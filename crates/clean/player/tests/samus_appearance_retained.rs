@@ -164,10 +164,20 @@ fn try_play(
 ) -> Result<AppearanceUpdate, player::appearance::AppearanceRefusal> {
     update(
         state,
-        (frame, BoostSound::Observed(SoundsWaiting::NONE)),
-        content,
-        &AppearanceRules::VANILLA,
+        frame,
+        BoostSound::Observed(SoundsWaiting::NONE),
+        &player::appearance::AppearanceModel {
+            content,
+            rules: &AppearanceRules::VANILLA,
+        },
     )
+}
+
+fn quiet(inputs: &player::PlayerFrame) -> player::FrameTurn<'_> {
+    player::FrameTurn {
+        inputs,
+        sound: BoostSound::Observed(SoundsWaiting::NONE),
+    }
 }
 
 fn play(state: Appearance, frame: &AppearanceFrame) -> AppearanceUpdate {
@@ -417,13 +427,7 @@ fn played_frame_reports_the_graphical_contact_from_its_start() {
         figure: state.figure,
         progress: state.appearance.animation.progress,
     };
-    let played = state
-        .frame(
-            (&frame, BoostSound::Observed(SoundsWaiting::NONE)),
-            &floor,
-            content,
-        )
-        .unwrap();
+    let played = state.frame(quiet(&frame), &floor, content).unwrap();
 
     assert_eq!(played.contact, Some(expected));
     assert_eq!(played.sound_offers.stride, None);
@@ -456,13 +460,7 @@ fn a_player_turn_uses_the_same_spin_for_its_figure_and_offer() {
             items: items.into(),
             ..frame
         };
-        let played = state
-            .frame(
-                (&player_frame, BoostSound::Observed(SoundsWaiting::NONE)),
-                &floor,
-                content,
-            )
-            .unwrap();
+        let played = state.frame(quiet(&player_frame), &floor, content).unwrap();
         assert_eq!(played.figure.pose.action, Action::Spinning);
         assert_eq!(played.figure.sprite, sprite);
         assert_eq!(
