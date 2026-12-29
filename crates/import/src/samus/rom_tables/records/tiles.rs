@@ -1,6 +1,7 @@
 use super::PoseId;
 use super::animation::AnimationFrame;
 use crate::reader::Why;
+use data::assets::samus::TilesId;
 use data::dma::GraphicsRef;
 use serde::{Deserialize, Serialize};
 
@@ -13,6 +14,11 @@ impl TileDefinitionId {
     #[must_use]
     pub const fn index(self) -> usize {
         types::bounded::word_index(self.0)
+    }
+
+    #[must_use]
+    pub const fn tiles(self) -> TilesId {
+        TilesId(self.0)
     }
 }
 
