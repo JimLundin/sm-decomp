@@ -478,7 +478,7 @@ fn ordinary_slot(placement: Placement) -> u16 {
 fn check_survivors(vector: &FrameVector, frame: &SpriteFrame) {
     if let Some(rows) = &vector.survivors {
         let expected = Vec::from_iter(rows.iter().flat_map(SurvivorRow::looks));
-        let got = Vec::from_iter(frame.ordinary_points().into_iter().map(
+        let got = Vec::from_iter(frame.ordinary_points().map(
             |&SpritePlacedPiece {
                  placement,
                  request: SpriteRequestIndex(request),
@@ -493,7 +493,7 @@ fn check_survivors(vector: &FrameVector, frame: &SpriteFrame) {
         assert_eq!(got, expected, "ordinary writes");
     }
     if let Some(expected) = &vector.surviving_points {
-        let got = Vec::from_iter(frame.ordinary_points().into_iter().map(
+        let got = Vec::from_iter(frame.ordinary_points().map(
             |&SpritePlacedPiece {
                  placement,
                  request: SpriteRequestIndex(request),

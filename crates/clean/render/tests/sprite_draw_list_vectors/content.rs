@@ -525,7 +525,7 @@ impl MultipartContent {
                 .map(|placed| placed.request(self.origin, layer)),
         );
         let planned = frame(Rules::REFERENCE, &SpriteFrameOrder::only(layer), &requests);
-        let points = Vec::from_iter(planned.ordinary_points().into_iter().map(projected_point));
+        let points = Vec::from_iter(planned.ordinary_points().map(projected_point));
         let boxes = Vec::from_iter(requests.iter().flat_map(translated_boxes));
         assert_eq!(points, self.expected_points, "{}", self.id);
         assert_eq!(boxes, self.expected_boxes, "{}", self.id);
@@ -644,7 +644,7 @@ fn a_sunk_or_parked_write_has_no_point_at_an_identical_encoded_position() {
             .iter()
             .map(|write| write.decoded.encoded_position()),
     );
-    let surviving = Vec::from_iter(plan.ordinary_points().into_iter().map(projected_point));
+    let surviving = Vec::from_iter(plan.ordinary_points().map(projected_point));
     assert_eq!(
         positions,
         [
