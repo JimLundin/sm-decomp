@@ -484,24 +484,21 @@ impl When {
     }
 }
 
-#[derive(Clone, Copy, Deserialize, PartialEq, Eq, Default)]
+#[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
 pub(crate) enum AskFor {
-    #[default]
     Skip,
     Read,
 }
 
-#[derive(Clone, Deserialize, Default)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Asks {
     room_states: Option<Vec<When>>,
     pub entered_by: Option<u16>,
-    #[serde(default)]
     pub percentage: AskFor,
     emptied: Option<Vec<u16>>,
     opened: Option<Vec<u16>>,
     pub map_known: Option<Vec<Area>>,
-    #[serde(default)]
     pub zebetites: AskFor,
 }
 
