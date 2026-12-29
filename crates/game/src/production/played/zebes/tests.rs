@@ -158,40 +158,11 @@ fn distinct_seed_contexts_survive_checkpoint_encoding() {
 #[test]
 fn draw_requires_one_nonempty_binding_for_each_reached_picture() {
     let content = bare_content();
-    let mut flight = State::start(
-        standalone_flight_seed(player::health::State {
-            energy: EnergyAmount::ZERO,
-            pending_loss: EnergyAmount::ZERO,
-            warning: Warning::Off,
-            protection: ProtectionFrames::ZERO,
-        }),
-        NamedStart::LandingSite,
-    );
+    let mut flight = depleted_flight();
     let reached = SpritePictureRef(41);
     let unused_key = SpritePictureRef(42);
-    let intent = scenes::zebes::report::SpriteDraw {
-        picture: reached,
-        palette: PaletteRef(1),
-        anchor: PixelPoint { x: 23, y: 37 },
-    };
-    let later = scenes::zebes::report::SpriteDraw {
-        anchor: PixelPoint { x: 61, y: 79 },
-        ..intent
-    };
-    let publication = scenes::zebes::report::publish(&flight.scene, &content.scene);
-    let report = scenes::zebes::ZebesReport {
-        picture: scenes::zebes::report::ZebesPublication {
-            sprites: Vec::from_iter([intent, later]),
-            ..publication
-        },
-        requests: scenes::zebes::report::Requests::NONE,
-    };
-    let valid = (
-        reached,
-        data::spritemap::Spritemap {
-            entries: Vec::from_iter([data::spritemap::SpritemapEntry::default()]),
-        },
-    );
+    let report = two_sprite_report(&flight, &content.scene, reached);
+    let valid = (reached, one_entry_map());
     let empty = (reached, data::spritemap::Spritemap::default());
     let unused = (unused_key, data::spritemap::Spritemap::default());
     let with_pictures = |pictures| Zebes {
@@ -215,18 +186,55 @@ fn draw_requires_one_nonempty_binding_for_each_reached_picture() {
         assert_eq!(flight.oam, Oam::default());
     }
     let untouched = flight.clone();
-    let first_valid = with_pictures(Vec::from_iter([
-        valid.clone(),
-        unused.clone(),
-        unused.clone(),
-    ]));
+    let first_valid = with_pictures(Vec::from([valid.clone(), unused.clone(), unused.clone()]));
     assert_eq!(flight.draw(&first_valid, &report), Ok(()));
     let [first, second, ..] = &flight.oam.low;
     assert_eq!([first.x, second.x], [23, 61]);
     assert_eq!([first.y, second.y], [37, 79]);
-
     let mut reordered = untouched;
     let last_valid = with_pictures(Vec::from_iter([unused.clone(), unused, valid]));
     assert_eq!(reordered.draw(&last_valid, &report), Ok(()));
     assert_eq!(reordered.oam, flight.oam);
+}
+
+fn depleted_flight() -> State {
+    State::start(
+        standalone_flight_seed(player::health::State {
+            energy: EnergyAmount::ZERO,
+            pending_loss: EnergyAmount::ZERO,
+            warning: Warning::Off,
+            protection: ProtectionFrames::ZERO,
+        }),
+        NamedStart::LandingSite,
+    )
+}
+
+fn two_sprite_report(
+    flight: &State,
+    scene: &ZebesScene,
+    reached: SpritePictureRef,
+) -> scenes::zebes::ZebesReport {
+    let intent = scenes::zebes::report::SpriteDraw {
+        picture: reached,
+        palette: PaletteRef(1),
+        anchor: PixelPoint { x: 23, y: 37 },
+    };
+    let later = scenes::zebes::report::SpriteDraw {
+        anchor: PixelPoint { x: 61, y: 79 },
+        ..intent
+    };
+    let publication = scenes::zebes::report::publish(&flight.scene, scene);
+    scenes::zebes::ZebesReport {
+        picture: scenes::zebes::report::ZebesPublication {
+            sprites: Vec::from_iter([intent, later]),
+            ..publication
+        },
+        requests: scenes::zebes::report::Requests::NONE,
+    }
+}
+
+fn one_entry_map() -> data::spritemap::Spritemap {
+    data::spritemap::Spritemap {
+        entries: Vec::from_iter([data::spritemap::SpritemapEntry::default()]),
+    }
 }

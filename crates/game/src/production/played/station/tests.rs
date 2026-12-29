@@ -180,10 +180,52 @@ fn still_escape_shaft(pivot: Pair<types::Px>) -> super::shaft::EscapeShaft {
 
 #[test]
 fn the_shaft_door_reads_the_overlay_bursts_draw() {
-    use actors::shaft::overlay::ShaftOverlay;
-    use actors::shaft::overlay::{BurstPoint, BurstWait, RumbleTurns, ShaftOverlayPhase};
+    let room = escape_room();
+    let clock = super::super::tests::clock();
+    let mut owners = OwnerInputs {
+        random: clock.random,
+        palette: room.palette.clone(),
+    };
+    let content = super::super::Content {
+        shaft_burst_art: Some(crate::production::played::tests::plain_burst_art()),
+        ..content()
+    };
+    let actors = Population {
+        state: &room,
+        timing: passing().timing,
+        clock,
+        progress: &session::progress::Progress::default(),
+        content: &content,
+        rules: &rules(),
+    }
+    .enemies(passage_visit(room.samus.movement.position), &mut owners)
+    .unwrap()
+    .owner
+    .candidate;
+    assert_ne!(
+        actors.shaft_actors.and_then(|turn| turn.burst),
+        None,
+        "actors.shaft_actors.and_then(|turn| turn.burst) must not be None"
+    );
+    let shake = actors.quake.shake.unwrap();
+    assert_eq!(shake.kind.reach, QuakeReach::Whole);
+    assert_eq!(shake.kind.direction, QuakeDirection::Diagonal);
+    assert_eq!(shake.kind.size.pixels(), 1);
+    assert_eq!(shake.remaining.get(), 2);
+}
 
-    use types::program::{At, Cursor, Frames, StepIndex};
+const fn passage_visit(position: types::Position) -> EnemyVisit {
+    EnemyVisit {
+        running: Running {
+            presence: play::PlayerPresence::Passage,
+            contact: None,
+        },
+        position,
+        scope: PopulationScope::Room,
+    }
+}
+
+fn escape_room() -> State {
     let door = crate::production::played::tests::held_door(
         DoorVariant::ShaftDoor,
         Phase::Wall,
@@ -202,64 +244,30 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
     };
     crate::production::played::tests::set_station_head(
         &mut room.station.actors,
-        &actors::population::roster::HeadActor::Overlay(ShaftOverlay {
-            clock: actors::clock::ActorClock::PLACED,
-            anchor: door.position,
-            picture: Some(Cursor {
-                at: At::On(StepIndex(0)),
-                hold: Frames::ONE,
-                counter: None,
-            }),
-            phase: ShaftOverlayPhase::Rumbling {
-                remaining: RumbleTurns::MAX,
-                wait: BurstWait::ZERO,
-                point: BurstPoint::First,
-            },
+        &rumbling_overlay(door.position),
+    );
+    room
+}
+
+fn rumbling_overlay(anchor: Pair<types::Px>) -> actors::population::roster::HeadActor {
+    use actors::shaft::overlay::ShaftOverlay;
+    use actors::shaft::overlay::{BurstPoint, BurstWait, RumbleTurns, ShaftOverlayPhase};
+    use types::program::{At, Cursor, Frames, StepIndex};
+
+    actors::population::roster::HeadActor::Overlay(ShaftOverlay {
+        clock: actors::clock::ActorClock::PLACED,
+        anchor,
+        picture: Some(Cursor {
+            at: At::On(StepIndex(0)),
+            hold: Frames::ONE,
+            counter: None,
         }),
-    );
-    let clock = super::super::tests::clock();
-    let mut owners = OwnerInputs {
-        random: clock.random,
-        palette: room.palette.clone(),
-    };
-    let initial = content();
-    let art = crate::production::played::tests::plain_burst_art();
-    let content = super::super::Content {
-        shaft_burst_art: Some(art),
-        ..initial
-    };
-    let actors = Population {
-        state: &room,
-        timing: passing().timing,
-        clock,
-        progress: &session::progress::Progress::default(),
-        content: &content,
-        rules: &rules(),
-    }
-    .enemies(
-        EnemyVisit {
-            running: Running {
-                presence: play::PlayerPresence::Passage,
-                contact: None,
-            },
-            position: room.samus.movement.position,
-            scope: PopulationScope::Room,
+        phase: ShaftOverlayPhase::Rumbling {
+            remaining: RumbleTurns::MAX,
+            wait: BurstWait::ZERO,
+            point: BurstPoint::First,
         },
-        &mut owners,
-    )
-    .unwrap()
-    .owner
-    .candidate;
-    assert_ne!(
-        actors.shaft_actors.and_then(|turn| turn.burst),
-        None,
-        "actors.shaft_actors.and_then(|turn| turn.burst) must not be None"
-    );
-    let shake = actors.quake.shake.unwrap();
-    assert_eq!(shake.kind.reach, QuakeReach::Whole);
-    assert_eq!(shake.kind.direction, QuakeDirection::Diagonal);
-    assert_eq!(shake.kind.size.pixels(), 1);
-    assert_eq!(shake.remaining.get(), 2);
+    })
 }
 
 #[test]
