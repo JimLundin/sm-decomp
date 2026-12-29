@@ -762,20 +762,21 @@ struct TerrainSurface {
 }
 
 impl TerrainRow {
-    fn shape(&self) -> (ShapeNumber, tilemap::SlopeShape) {
+    const fn key(&self) -> ShapeNumber {
         match self {
-            Self::Square(row) => (
-                row.key,
-                slope_shape(&SlopeRow::Square(SquareRow { square: row.square })),
-            ),
-            Self::Surface(row) => (
-                row.key,
-                slope_shape(&SlopeRow::Surface(SurfaceRow {
-                    depths: row.depths,
-                    factor: row.factor,
-                })),
-            ),
+            Self::Square(row) => row.key,
+            Self::Surface(row) => row.key,
         }
+    }
+
+    fn slope(&self) -> tilemap::SlopeShape {
+        slope_shape(&match self {
+            Self::Square(row) => SlopeRow::Square(SquareRow { square: row.square }),
+            Self::Surface(row) => SlopeRow::Surface(SurfaceRow {
+                depths: row.depths,
+                factor: row.factor,
+            }),
+        })
     }
 }
 
@@ -875,7 +876,12 @@ struct TerrainMove {
 impl TerrainRoomRow {
     fn prepare(&self) -> Result<RoomCells, MissingShape> {
         let mut cells = empty(self.size);
-        let shapes = SlopeShapes(self.terrain.iter().map(TerrainRow::shape).collect());
+        let shapes = SlopeShapes(
+            self.terrain
+                .iter()
+                .map(|row| (row.key(), row.slope()))
+                .collect(),
+        );
         let slopes = PackedSlopes(
             self.cells
                 .iter()
