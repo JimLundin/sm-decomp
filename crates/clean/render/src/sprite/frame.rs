@@ -208,24 +208,23 @@ fn draw_pieces(
 ) -> SpriteRequestOutcome {
     let mut tally = PieceTally::default();
     for (number, piece) in request.figure.pieces().iter().enumerate() {
-        let Some(decoded) = spot(request.clip, request.place, piece) else {
-            tally.clip_one();
-            continue;
-        };
-        match drawing.used.place(drawing.rules, request.placing) {
-            Ok(Some(placement)) => {
-                tally.write_one();
-                drawing.writes.push(SpritePlacedPiece {
-                    request: index,
-                    piece: SpritePieceIndex(number),
-                    placement,
-                    decoded,
-                    mode: request.placing,
-                    look: piece.look.resolved(request.art_base, request.colours),
-                });
-            }
-            Ok(None) => tally.cap_one(),
-            Err(PastTheReach) => tally.refuse_one(),
+        match spot(request.clip, request.place, piece) {
+            None => tally.clip_one(),
+            Some(decoded) => match drawing.used.place(drawing.rules, request.placing) {
+                Ok(Some(placement)) => {
+                    tally.write_one();
+                    drawing.writes.push(SpritePlacedPiece {
+                        request: index,
+                        piece: SpritePieceIndex(number),
+                        placement,
+                        decoded,
+                        mode: request.placing,
+                        look: piece.look.resolved(request.art_base, request.colours),
+                    });
+                }
+                Ok(None) => tally.cap_one(),
+                Err(PastTheReach) => tally.refuse_one(),
+            },
         }
     }
     tally.outcome()
