@@ -1831,14 +1831,19 @@ fn start_phase(before: &Before, pose: Pose, speed_y: Signed) -> Phase {
     );
     if speed_y.sign == Sign::Negative && (airborne || pose.action == Action::Recoiling) {
         Phase::Rising
-    } else if before.vertical_motion == VerticalPermission::NoMotion {
-        Phase::Ground
-    } else if airborne {
-        Phase::Falling
-    } else if before.falling == VerticalFall::Falling {
-        Phase::GroundFalling
     } else {
-        Phase::Ground
+        match before.vertical_motion {
+            VerticalPermission::NoMotion => Phase::Ground,
+            VerticalPermission::MayMove if airborne => Phase::Falling,
+            VerticalPermission::MayMove => settled_phase(before.falling),
+        }
+    }
+}
+
+const fn settled_phase(falling: VerticalFall) -> Phase {
+    match falling {
+        VerticalFall::Falling => Phase::GroundFalling,
+        VerticalFall::Steady => Phase::Ground,
     }
 }
 
@@ -2193,6 +2198,7 @@ fn released_samus(step: &PoseStep) -> Samus {
         fresh.pending_proposal, None,
         "a new actor holds no proposal"
     );
+    let fresh_run = fresh.run;
     Samus {
         pose,
         run: Run {
@@ -2202,7 +2208,7 @@ fn released_samus(step: &PoseStep) -> Samus {
             } else {
                 Side::Right
             },
-            ..fresh.run
+            ..fresh_run
         },
         choices: Choices {
             latest: pose,
@@ -3055,8 +3061,10 @@ const STEP_MARKS: usize = 5;
 
 fn with_unknown_key(text: &str, marks: usize, n: Option<usize>) -> String {
     (0..marks).fold(text.to_owned(), |accumulated, mark| {
-        let key = if Some(mark) == n { ", bogus = 1" } else { "" };
-        accumulated.replace(&format!("%{mark}%"), key)
+        accumulated.replace(
+            &format!("%{mark}%"),
+            if Some(mark) == n { ", bogus = 1" } else { "" },
+        )
     })
 }
 
@@ -4176,9 +4184,10 @@ fn getaway_retains_non_leap_candidates_and_their_commands() {
             &frame, &mut body, &world, &rules,
         ))
         .unwrap();
+    let standing = samus.pose;
     let candidate = Pose {
         action: Action::Falling,
-        ..samus.pose
+        ..standing
     };
     moves.supply_getaway_candidate(Some(player::movement::Choice {
         effects: &[player::movement::Effect::AlongHerFacing],
@@ -5236,10 +5245,11 @@ mod spin_end_offers {
             landed_from: None,
             ..original.next_pose.unwrap()
         };
+        let ground = original.world;
         let air = Vector {
             world: WorldTable {
                 floor_top: None,
-                ..original.world
+                ..ground
             },
             next_pose: Some(next),
             pad: Vec::from([ButtonName::Shoot]),
