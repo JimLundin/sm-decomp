@@ -1,3 +1,5 @@
+use core::ops::ControlFlow;
+
 pub(crate) const OUTPUT_LIMIT: usize = 0x1_0000;
 
 const END: u8 = 0xff;
@@ -118,15 +120,46 @@ impl SourceOffset {
 }
 
 pub(crate) fn decompress(source: &[u8]) -> Result<Decompressed, DecompressError> {
-    let mut input = SourceOffset::default();
-    let mut output = Vec::new();
-    while let Some(instruction) = Instruction::read(source, &mut input)? {
-        run(instruction, source, &mut input, &mut output)?;
+    let flow =
+        core::iter::repeat(()).try_fold(Decompression::default(), |state, ()| state.step(source));
+    match flow {
+        ControlFlow::Break(outcome) => outcome,
+        ControlFlow::Continue(state) => Ok(state.finished()),
     }
-    Ok(Decompressed {
-        bytes: output,
-        consumed: input.consumed,
-    })
+}
+
+#[derive(Default)]
+struct Decompression {
+    input: SourceOffset,
+    output: Vec<u8>,
+}
+
+impl Decompression {
+    fn step(mut self, source: &[u8]) -> ControlFlow<Result<Decompressed, DecompressError>, Self> {
+        match Instruction::read(source, &mut self.input) {
+            Ok(Some(instruction)) => self.ran(instruction, source),
+            Ok(None) => ControlFlow::Break(Ok(self.finished())),
+            Err(fault) => ControlFlow::Break(Err(fault)),
+        }
+    }
+
+    fn ran(
+        mut self,
+        instruction: Instruction,
+        source: &[u8],
+    ) -> ControlFlow<Result<Decompressed, DecompressError>, Self> {
+        match run(instruction, source, &mut self.input, &mut self.output) {
+            Ok(()) => ControlFlow::Continue(self),
+            Err(fault) => ControlFlow::Break(Err(fault)),
+        }
+    }
+
+    fn finished(self) -> Decompressed {
+        Decompressed {
+            bytes: self.output,
+            consumed: self.input.consumed,
+        }
+    }
 }
 
 fn run(
@@ -136,8 +169,10 @@ fn run(
     output: &mut Vec<u8>,
 ) -> Result<(), DecompressError> {
     if output.len().saturating_add(length) > OUTPUT_LIMIT {
-        return Err(DecompressError::TooLong);
-    }
+        Err(DecompressError::TooLong)
+    } else {
+        Ok(())
+    }?;
     match command {
         Command::DirectCopy => input.copy_to(source, length, output)?,
         Command::ByteFill => {
@@ -150,10 +185,7 @@ fn run(
         }
         Command::SigmaFill => {
             let first = input.byte(source)?;
-            output.extend(
-                core::iter::successors(Some(first), |value| Some(value.wrapping_add(1)))
-                    .take(length),
-            );
+            output.extend((first..=u8::MAX).chain(0..first).cycle().take(length));
         }
         Command::DictionaryCopy(bits) => {
             let offset = usize::from(u16::from_le_bytes([

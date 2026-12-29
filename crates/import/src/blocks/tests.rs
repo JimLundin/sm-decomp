@@ -163,7 +163,7 @@ fn the_games_reactions_import_with_their_marks() {
         assert_eq!(reactions.named(&reaction.name), Some(id));
         assert!(
             reaction.rows.scripts[Script::Broken]
-                .0
+                .steps()
                 .last()
                 .eq(&Some(&Step::End)),
             "{} does not end its broken script",
@@ -171,7 +171,7 @@ fn the_games_reactions_import_with_their_marks() {
         );
         let touched = reaction.rows.family == Family::Bomb;
         assert_eq!(
-            !reaction.rows.scripts[Script::Touched].0.is_empty(),
+            !reaction.rows.scripts[Script::Touched].steps().is_empty(),
             touched,
             "{}",
             reaction.name
@@ -184,7 +184,7 @@ fn the_games_reactions_import_with_their_marks() {
     assert_eq!(reactions.get(crumble).unwrap().rows.first_wait.get(), 4);
     assert!(
         reactions.get(crumble).unwrap().rows.scripts[Script::Broken]
-            .0
+            .steps()
             .first()
             .eq(&Some(&Step::Signal(EffectOffer::usual(
                 CueId::BlockCrumbles

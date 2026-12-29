@@ -14,15 +14,17 @@ pub fn load(rom: Lorom<'_>) -> Result<Layout, Refused> {
     if completed == incomplete {
         Err(read.refused(Why::Layout))
     } else {
-        let projection_reader = read.record("packed map projection");
-        let counts = projection_reader.array::<MAP_AREAS>(Place::new(0x81, 0x8131))?;
-        let pointers = projection_reader.word_array::<MAP_AREAS>(Place::new(0x81, 0x82d6))?;
-        let mut projection: [Vec<u8>; MAP_AREAS] = Default::default();
-        for ((list, count), pointer) in projection.iter_mut().zip(counts).zip(pointers) {
-            *list = projection_reader
-                .bytes(Place::new(0x81, pointer), usize::from(count))?
-                .to_vec();
-        }
+        let packed = read.record("packed map projection");
+        let counts = packed.array::<MAP_AREAS>(Place::new(0x81, 0x8131))?;
+        let pointers = packed.word_array::<MAP_AREAS>(Place::new(0x81, 0x82d6))?;
+        let projection: [Vec<u8>; MAP_AREAS] = counts
+            .into_iter()
+            .zip(pointers)
+            .map(|(count, pointer)| packed.bytes(Place::new(0x81, pointer), count.into()))
+            .map(|list| list.map(Vec::from))
+            .collect::<Result<Vec<Vec<u8>>, Refused>>()?
+            .try_into()
+            .map_err(|_| packed.refused(Why::Layout))?;
         if projection.iter().map(Vec::len).sum::<usize>() == PACKED_BYTES {
             Ok(Layout {
                 completed,
@@ -30,7 +32,7 @@ pub fn load(rom: Lorom<'_>) -> Result<Layout, Refused> {
                 projection,
             })
         } else {
-            Err(projection_reader.refused(Why::Layout))
+            Err(packed.refused(Why::Layout))
         }
     }
 }
