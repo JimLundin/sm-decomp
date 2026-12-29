@@ -159,37 +159,38 @@ impl Scenario {
             "played {} reach order",
             expected.approach
         );
-        let Some(exit) = expected.doorway else {
-            assert_eq!(state.passage.doors, Doors::Play);
-            return;
-        };
-        assert_eq!(state.passage.held(), Some(types::DoorwayId(exit)));
+        match expected.doorway {
+            None => assert_eq!(state.passage.doors, Doors::Play),
+            Some(exit) => {
+                assert_eq!(state.passage.held(), Some(types::DoorwayId(exit)));
 
-        let turns = self.until_placement(state, &mut owners, 0);
-        assert_ne!(turns, 1024, "played passage did not offer placement");
-        let before = PlacementOrigin {
-            seen: state.camera.seen(),
-            view: state.camera.position(),
-        };
-        self.same_turn(
-            state,
-            &mut owners,
-            "restored turn produces the same placement",
-        );
-        let wanted = case.check_placement(state, &before, expected);
-        self.same_turn(
-            state,
-            &mut owners,
-            "restored turn continues from the placed body",
-        );
-        let moved = state.samus.movement.position;
-        let ahead = match expected.travel.unwrap() {
-            Heading::Left => moved.x.cmp(&wanted.x),
-            Heading::Right => wanted.x.cmp(&moved.x),
-            Heading::Up => moved.y.cmp(&wanted.y),
-            Heading::Down => wanted.y.cmp(&moved.y),
-        };
-        assert_eq!(ahead, core::cmp::Ordering::Less);
+                let turns = self.until_placement(state, &mut owners, 0);
+                assert_ne!(turns, 1024, "played passage did not offer placement");
+                let before = PlacementOrigin {
+                    seen: state.camera.seen(),
+                    view: state.camera.position(),
+                };
+                self.same_turn(
+                    state,
+                    &mut owners,
+                    "restored turn produces the same placement",
+                );
+                let wanted = case.check_placement(state, &before, expected);
+                self.same_turn(
+                    state,
+                    &mut owners,
+                    "restored turn continues from the placed body",
+                );
+                let moved = state.samus.movement.position;
+                let ahead = match expected.travel.unwrap() {
+                    Heading::Left => moved.x.cmp(&wanted.x),
+                    Heading::Right => wanted.x.cmp(&moved.x),
+                    Heading::Up => moved.y.cmp(&wanted.y),
+                    Heading::Down => wanted.y.cmp(&moved.y),
+                };
+                assert_eq!(ahead, core::cmp::Ordering::Less);
+            }
+        }
     }
 
     fn until_placement(

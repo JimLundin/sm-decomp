@@ -274,10 +274,10 @@ fn transfer(ram: &[u8], [ll, lh, sl, sh, bank, dl, dh]: [u8; 7]) -> Option<VramT
     let bytes = usize::from(u16::from_le_bytes([ll, lh]));
     let in_bank = usize::from(u16::from_le_bytes([sl, sh]));
     let source = match bank {
-        0x7e => in_bank,
-        0x7f => (1 << 16) | in_bank,
-        _ => return None,
-    };
+        0x7e => Some(in_bank),
+        0x7f => Some((1 << 16) | in_bank),
+        _ => None,
+    }?;
     let (pairs, []) = ram.get(source..)?.get(..bytes)?.as_chunks::<2>() else {
         return None;
     };
