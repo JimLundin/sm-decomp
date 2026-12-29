@@ -11,9 +11,9 @@ pub const VERSION: u8 = 3;
 pub enum CodecError {
     BadMagic,
     BadVersion(u8),
-    Truncated(&'static str),
-    BadTag { field: &'static str, tag: u8 },
-    TooLong(&'static str),
+    Truncated(WireField),
+    BadTag { field: WireField, tag: u8 },
+    TooLong(WireField),
     Trailing(usize),
     NoBase,
 }
@@ -23,9 +23,9 @@ impl fmt::Display for CodecError {
         match self {
             Self::BadMagic => f.write_str("not an encoded frame record"),
             Self::BadVersion(version) => write!(f, "record encoding version {version}"),
-            Self::Truncated(field) => write!(f, "the bytes end inside {field}"),
-            Self::BadTag { field, tag } => write!(f, "{field}: tag {tag}"),
-            Self::TooLong(field) => write!(f, "{field}: too long"),
+            Self::Truncated(field) => write!(f, "the bytes end inside {}", field.name()),
+            Self::BadTag { field, tag } => write!(f, "{}: tag {tag}", field.name()),
+            Self::TooLong(field) => write!(f, "{}: too long", field.name()),
             Self::Trailing(count) => write!(f, "{count} bytes after the record"),
             Self::NoBase => f.write_str("changes without the record before"),
         }
@@ -49,8 +49,8 @@ impl Payload {
     }
 }
 
-#[derive(Clone, Copy)]
-pub(crate) enum WireField {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WireField {
     ApuKind,
     ApuPort,
     ApuValue,
@@ -85,6 +85,7 @@ pub(crate) enum WireField {
     Oam,
     Pad,
     PadPoll,
+    Payload,
     Ppu,
     Rest,
     Run,
@@ -103,7 +104,7 @@ pub(crate) enum WireField {
 }
 
 impl WireField {
-    const fn name(self) -> &'static str {
+    pub(crate) const fn name(self) -> &'static str {
         match self {
             Self::ApuKind => "apu kind",
             Self::ApuPort => "apu port",
@@ -139,6 +140,7 @@ impl WireField {
             Self::Oam => "oam",
             Self::Pad => "pad",
             Self::PadPoll => "pad poll",
+            Self::Payload => "payload",
             Self::Ppu => "ppu",
             Self::Rest => "rest",
             Self::Run => "run",
@@ -158,18 +160,15 @@ impl WireField {
     }
 
     pub(crate) const fn truncated(self) -> CodecError {
-        CodecError::Truncated(self.name())
+        CodecError::Truncated(self)
     }
 
     pub(crate) const fn too_long(self) -> CodecError {
-        CodecError::TooLong(self.name())
+        CodecError::TooLong(self)
     }
 
     pub(crate) const fn bad_tag(self, tag: u8) -> CodecError {
-        CodecError::BadTag {
-            field: self.name(),
-            tag,
-        }
+        CodecError::BadTag { field: self, tag }
     }
 }
 

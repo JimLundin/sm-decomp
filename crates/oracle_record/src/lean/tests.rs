@@ -1,5 +1,6 @@
 use super::{CodecError, FrameRecord, Memories, MemoryRecord, decode, encode};
 use crate::Pad;
+use crate::codec::WireField;
 
 fn record(index: u64, change: u8) -> FrameRecord {
     let wram = (0..0x2_0000)
@@ -78,7 +79,7 @@ fn short_and_long_bytes_are_refused() {
     let (_, short) = bytes.split_last().expect("encoded sample is nonempty");
     assert_eq!(
         decode(short, &mut Memories::default()).err(),
-        Some(CodecError::Truncated("memories"))
+        Some(CodecError::Truncated(WireField::Memories))
     );
     bytes.push(0);
     assert_eq!(
@@ -114,7 +115,10 @@ fn retired_versions_and_unknown_memory_tags_are_refused() {
         let unknown = crate::with_byte(whole, KIND, tag).expect("memory kind");
         assert_eq!(
             decode(&unknown, &mut Memories::default()).map(|_| ()),
-            Err(CodecError::BadTag { field: "kind", tag })
+            Err(CodecError::BadTag {
+                field: WireField::Kind,
+                tag
+            })
         );
     }
 }
