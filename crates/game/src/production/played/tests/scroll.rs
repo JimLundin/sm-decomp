@@ -12,6 +12,7 @@ use ::camera::{RememberedPosition, ViewPosition};
 use actors::shaft::pad::PadAndCover;
 use core::num::Wrapping;
 use data::assets::art::{TILE_SIDE, Tile};
+use rooms::loader::{RoomPlan, VersionPlan};
 use session::progress::Progress;
 use tilemap::{Place, Placement, Run, ScreenChange, ScreensAtStart, Touched};
 use types::Pair;
@@ -72,37 +73,62 @@ fn admission(shape: &ScrollRoom) -> RoomAdmission {
     };
     let SupplementaryFixture { room, content, .. } = supplementary_fixture(None);
     let mut plans = content.loader.into_plans();
-    let plan = plans.rooms.get_mut(&room.passage.room.id).unwrap();
-    plan.size = Pair { x: width, y: 2 };
-    plan.heights = ::camera::Heights {
-        while_not_rising: Wrapping(shape.lower_threshold),
-        while_rising: Wrapping(150),
-    };
+    let id = room.passage.room.id;
+    let plan = plans.rooms.remove(&id).unwrap();
     let cell_width = width.strict_mul(16);
-    let version = &mut plan.usual;
-    version.cells = GridExtent {
+    let cells = GridExtent {
         width: cell_width,
         cells: usize::from(cell_width) * 32,
     }
     .air();
-    version.screens = match shape.layout {
-        ScreenLayout::WithContact => {
-            version.placements.push(Placement::Scroll {
-                cell: Pair { x: 7, y: 23 },
-                changes: Vec::from([ScreenChange {
-                    screen: Pair { x: 0, y: 1 },
-                    becomes: Open,
-                }]),
-            });
-            ScreensAtStart::Preset(Vec::from([Open, Short, Closed, Short]))
-        }
-        ScreenLayout::Carried => ScreensAtStart::Preset(Vec::from([Open, Open])),
-    };
+    let version = shaped_version(shape, cells, plan.usual);
+    let _ = plans.rooms.insert(
+        id,
+        RoomPlan {
+            size: Pair { x: width, y: 2 },
+            heights: ::camera::Heights {
+                while_not_rising: Wrapping(shape.lower_threshold),
+                while_rising: Wrapping(150),
+            },
+            usual: version,
+            ..plan
+        },
+    );
     let prepared = super::Content {
         loader: plans.prepare(),
         ..content
     };
     RoomAdmission::new(prepared, rules()).unwrap()
+}
+
+fn shaped_version(
+    shape: &ScrollRoom,
+    cells: tilemap::RoomCells,
+    usual: VersionPlan,
+) -> VersionPlan {
+    match shape.layout {
+        ScreenLayout::WithContact => VersionPlan {
+            cells,
+            screens: ScreensAtStart::Preset(Vec::from([Open, Short, Closed, Short])),
+            placements: usual
+                .placements
+                .into_iter()
+                .chain([Placement::Scroll {
+                    cell: Pair { x: 7, y: 23 },
+                    changes: Vec::from([ScreenChange {
+                        screen: Pair { x: 0, y: 1 },
+                        becomes: Open,
+                    }]),
+                }])
+                .collect(),
+            ..usual
+        },
+        ScreenLayout::Carried => VersionPlan {
+            cells,
+            screens: ScreensAtStart::Preset(Vec::from([Open, Open])),
+            ..usual
+        },
+    }
 }
 
 fn start() -> RoomSnapshot {
@@ -588,19 +614,40 @@ fn a_large_inside_sample_is_refused_before_it_can_alias_room_cells() {
 
 #[test]
 fn a_passage_refuses_a_grid_smaller_than_its_destination_before_replacing_the_room() {
-    let mut snapshot = RoomAdmission::into_room(install(start(), &WITH_TOUCH)).unwrap();
-    let RoomSnapshot { room, .. } = &mut snapshot;
-    room.passage.doors = doors_at(rooms::doors::Phase::BUILDING);
+    let installed = RoomAdmission::into_room(install(start(), &WITH_TOUCH)).unwrap();
+    let room = installed.room;
+    let passage = room.passage;
+    let id = passage.room.id;
+    let snapshot = RoomSnapshot {
+        room: State {
+            passage: passage::State {
+                doors: doors_at(rooms::doors::Phase::BUILDING),
+                ..passage
+            },
+            ..room
+        },
+        ..installed
+    };
     let entry = admission(&WITH_TOUCH);
     let content = entry.content().clone();
     let mut plans = content.loader.into_plans();
-    let plan = plans.rooms.get_mut(&room.passage.room.id).unwrap();
-    plan.usual.cells = GridExtent {
-        width: 16,
-        cells: 256,
-    }
-    .air();
-    plan.usual.placements.clear();
+    let plan = plans.rooms.remove(&id).unwrap();
+    let usual = plan.usual;
+    let _ = plans.rooms.insert(
+        id,
+        RoomPlan {
+            usual: VersionPlan {
+                cells: GridExtent {
+                    width: 16,
+                    cells: 256,
+                }
+                .air(),
+                placements: Vec::new(),
+                ..usual
+            },
+            ..plan
+        },
+    );
     let mut prepared = super::Content {
         loader: plans.prepare(),
         ..content

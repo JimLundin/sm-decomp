@@ -158,12 +158,30 @@ fn a_locked_player_has_no_movement_receipt_but_the_population_runs_once() {
     assert_eq!(candidate.enemies.frame.unwrap().turns.len(), 2);
 }
 
+fn still_escape_shaft(pivot: Pair<types::Px>) -> super::shaft::EscapeShaft {
+    use actors::shaft::rotation::{ShaftRotation, ShaftRotationMode, TiltDirection};
+    use types::ceres_shaft::ShaftView;
+
+    super::shaft::EscapeShaft {
+        rotation: ShaftRotation {
+            mode: ShaftRotationMode::Still,
+            next: 34,
+            direction: TiltDirection::Forward,
+            hold: 0,
+            view: ShaftView {
+                pivot,
+                matrix: [256, 0, 0, 256],
+            },
+        },
+        effects: super::shaft::ShaftEffects::default(),
+        locked: actors::shaft::picture::ElevatorAtStart::Unlocked,
+    }
+}
+
 #[test]
 fn the_shaft_door_reads_the_overlay_bursts_draw() {
     use actors::shaft::overlay::ShaftOverlay;
     use actors::shaft::overlay::{BurstPoint, BurstWait, RumbleTurns, ShaftOverlayPhase};
-    use actors::shaft::rotation::{ShaftRotation, ShaftRotationMode, TiltDirection};
-    use types::ceres_shaft::ShaftView;
 
     use types::program::{At, Cursor, Frames, StepIndex};
     let door = crate::production::played::tests::held_door(
@@ -172,8 +190,16 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
         1,
         far_door().position,
     );
-    let mut room = state(Vec::from([door]));
-    room.station.stage = Stage::Escape;
+    let placed = state(Vec::from([door]));
+    let station = placed.station;
+    let mut room = State {
+        station: super::State {
+            stage: Stage::Escape,
+            escape_shaft: Some(still_escape_shaft(door.position)),
+            ..station
+        },
+        ..placed
+    };
     crate::production::played::tests::set_station_head(
         &mut room.station.actors,
         &actors::population::roster::HeadActor::Overlay(ShaftOverlay {
@@ -191,20 +217,6 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
             },
         }),
     );
-    room.station.escape_shaft = Some(super::shaft::EscapeShaft {
-        rotation: ShaftRotation {
-            mode: ShaftRotationMode::Still,
-            next: 34,
-            direction: TiltDirection::Forward,
-            hold: 0,
-            view: ShaftView {
-                pivot: door.position,
-                matrix: [256, 0, 0, 256],
-            },
-        },
-        effects: super::shaft::ShaftEffects::default(),
-        locked: actors::shaft::picture::ElevatorAtStart::Unlocked,
-    });
     let clock = super::super::tests::clock();
     let mut owners = OwnerInputs {
         random: clock.random,

@@ -99,8 +99,15 @@ fn overfull_health() -> player::health::State {
 #[test]
 fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
     let health = overfull_health();
-    let mut flight = State::start(standalone_flight_seed(health), NamedStart::LandingSite);
-    flight.scene.stage = scenes::zebes::ZebesStage::Leaving;
+    let started = State::start(standalone_flight_seed(health), NamedStart::LandingSite);
+    let scene = started.scene;
+    let flight = State {
+        scene: scenes::zebes::ZebesState {
+            stage: scenes::zebes::ZebesStage::Leaving,
+            ..scene
+        },
+        ..started
+    };
     let content = bare_content();
     let capacity = WholeEnergy::new(99).unwrap();
     let restored: State =

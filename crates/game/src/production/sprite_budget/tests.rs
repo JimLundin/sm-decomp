@@ -44,7 +44,10 @@ fn a_picture_reaches_the_table_end_from_its_last_slot_on() {
         "28 pieces reach the end"
     );
     assert_eq!((28..30).find(|&count| !is_at_end(count)), None);
-    assert!(from(128).is_overflowing(&pieces(0, SMALL)));
+    assert_eq!(
+        (0..1).find(|&count| from(128).is_overflowing(&pieces(count, SMALL))),
+        Some(0)
+    );
 }
 
 #[test]
