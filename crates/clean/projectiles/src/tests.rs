@@ -1965,21 +1965,45 @@ fn refused_beam_contact_leaves_the_whole_turn_available_for_retry() {
     }
 }
 
-#[test]
-fn refused_intro_point_restores_the_complete_and_spaced_turns() {
-    let content = arsenal(invented_content(radius(TEST_RADIUS)));
-    let input = intro_input(
+fn first_point_refused() -> ContactRefusal<RefusedAt> {
+    ContactRefusal::Point {
+        slot: ShotSlot::Slot0,
+        centre: axes([20, 27]),
+        reason: RefusedAt(0),
+    }
+}
+fn new_press_input() -> UpdateInput {
+    intro_input(
         &IntroInputRecord {
             new_press: Some(ShootPress::New),
             ..IntroInputRecord::default()
         },
         UpdateMode::CannonAndShots,
-    );
-    let supply = ONE_SHOT_SUPPLY;
-    let before = State {
+    )
+}
+fn spaced_by_one() -> State {
+    State {
         cooldown: ShotCooldown(1),
         ..empty_state()
-    };
+    }
+}
+fn check_released(update: &IntroFightUpdate) {
+    assert_eq!(
+        update.events,
+        [
+            Event::MissileDebit,
+            Event::Protection(MISSILE_PROTECTION),
+            Event::ClearSelection
+        ]
+    );
+    assert_eq!(update.candidates, Vec::<MissileCandidate>::new());
+}
+#[test]
+fn refused_intro_point_restores_the_complete_and_spaced_turns() {
+    let content = arsenal(invented_content(radius(TEST_RADIUS)));
+    let input = new_press_input();
+    let supply = ONE_SHOT_SUPPLY;
+    let before = spaced_by_one();
     let run = |state: &mut State, world: &mut RefusingWorld, route: WeaponsRoute| {
         let turn = IntroFightTurn::new(&input, &content, Rules::REFERENCE, world);
         match route {
@@ -1993,15 +2017,7 @@ fn refused_intro_point_restores_the_complete_and_spaced_turns() {
     let mut accepted = before.clone();
     let update = run(&mut accepted, &mut accepted_world, WeaponsRoute::Complete).unwrap();
     assert_eq!(accepted_world.answers, [ContactResponse::Blocks]);
-    assert_eq!(
-        update.events,
-        [
-            Event::MissileDebit,
-            Event::Protection(MISSILE_PROTECTION),
-            Event::ClearSelection
-        ]
-    );
-    assert_eq!(update.candidates, Vec::<MissileCandidate>::new());
+    check_released(&update);
     for route in [WeaponsRoute::Complete, DISCOVERY] {
         let mut state = before.clone();
         let mut world = RefusingWorld {
@@ -2011,11 +2027,7 @@ fn refused_intro_point_restores_the_complete_and_spaced_turns() {
         let world_before = world.clone();
         assert_eq!(
             run(&mut state, &mut world, route),
-            Err(ContactRefusal::Point {
-                slot: ShotSlot::Slot0,
-                centre: axes([20, 27]),
-                reason: RefusedAt(0),
-            })
+            Err(first_point_refused())
         );
         assert_eq!(state, before);
         assert_eq!(world, world_before);
@@ -2373,12 +2385,10 @@ enum Ending {
     Consume,
     Update,
 }
-fn ending(r: &EndBefore, operation: Ending) -> Result<EndAfter, String> {
-    let flying = r.phase == ShotPhase::Flying;
-    let count = ShotCount(r.count.unwrap_or(1));
-    let initial = shot(&ShotRecord {
+fn end_initial(r: &EndBefore) -> Result<ShotState, String> {
+    shot(&ShotRecord {
         phase: r.phase,
-        consumed: if flying {
+        consumed: if r.phase == ShotPhase::Flying {
             Some(r.consumed.unwrap_or(ShotConsumption::Available))
         } else {
             None
@@ -2388,8 +2398,17 @@ fn ending(r: &EndBefore, operation: Ending) -> Result<EndAfter, String> {
             trail: Some(r.trail.unwrap_or(0)),
             ..BodyRecord::default()
         },
-    })?;
-    let mut s = slot_zero_state(ShotCooldown(0), count, initial);
+    })
+}
+const fn trail_word(current: &ShotState) -> u16 {
+    match current {
+        ShotState::Free { trail, .. } => trail.counter_word(),
+        ShotState::Flying { body, .. } | ShotState::Impact { body } => body.trail.counter_word(),
+    }
+}
+fn ending(r: &EndBefore, operation: Ending) -> Result<EndAfter, String> {
+    let initial = end_initial(r)?;
+    let mut s = slot_zero_state(ShotCooldown(0), ShotCount(r.count.unwrap_or(1)), initial);
     if operation == Ending::Consume {
         s.consume(ShotSlot::Slot0);
     } else {
@@ -2414,10 +2433,7 @@ fn ending(r: &EndBefore, operation: Ending) -> Result<EndAfter, String> {
             ..
         }
     );
-    let actual_trail = match current {
-        ShotState::Free { trail, .. } => trail.counter_word(),
-        ShotState::Flying { body, .. } | ShotState::Impact { body } => body.trail.counter_word(),
-    };
+    let actual_trail = trail_word(current);
     Ok(EndAfter {
         phase: Some(phase(current)),
         consumed: Some(if spent {
@@ -2805,20 +2821,7 @@ fn check_beam_offers(input: &UpdateInput, content: &WeaponContent) {
         .update(&mut beam)
         .unwrap();
     assert_eq!(phase(&beam.slots[ShotSlot::Slot0]), ShotPhase::Impact);
-    assert_eq!(
-        beam_events,
-        [
-            Event::FireSound {
-                slot: ShotSlot::Slot0,
-                offer: EffectOffer::usual(CueId::Beam),
-            },
-            Event::Protection(PROTECTION),
-            Event::ImpactSound {
-                slot: ShotSlot::Slot0,
-                offer: EffectOffer::usual(CueId::BeamImpact),
-            },
-        ],
-    );
+    assert_eq!(beam_events, blocked_beam_events());
 }
 
 fn check_missile_offers(input: &UpdateInput, content: &WeaponContent) {
@@ -2837,6 +2840,31 @@ fn check_missile_offers(input: &UpdateInput, content: &WeaponContent) {
     );
 }
 
+fn blocked_beam_events() -> [Event; 3] {
+    [
+        Event::FireSound {
+            slot: ShotSlot::Slot0,
+            offer: EffectOffer::usual(CueId::Beam),
+        },
+        Event::Protection(PROTECTION),
+        Event::ImpactSound {
+            slot: ShotSlot::Slot0,
+            offer: EffectOffer::usual(CueId::BeamImpact),
+        },
+    ]
+}
+fn far_contact(centre: [u16; 2]) -> Contact {
+    Contact {
+        slot: ShotSlot::Slot0,
+        heading: FiringDirection::Right,
+        axis: Axis::Horizontal,
+        centre: axes(centre),
+        radius: radius(TEST_RADIUS),
+        leading_boundary: 102,
+        perpendicular_start: 198,
+        cell_count: 1,
+    }
+}
 #[test]
 fn fresh_muzzle_impact_outside_view() {
     const FAR_CAMERA: [u16; 2] = [500, 500];
@@ -2865,30 +2893,8 @@ fn fresh_muzzle_impact_outside_view() {
         },
     );
     assert_eq!(state, expected);
-    assert_eq!(
-        events,
-        [
-            Event::FireSound {
-                slot: ShotSlot::Slot0,
-                offer: EffectOffer::usual(CueId::Beam),
-            },
-            Event::Protection(PROTECTION),
-            Event::ImpactSound {
-                slot: ShotSlot::Slot0,
-                offer: EffectOffer::usual(CueId::BeamImpact),
-            }
-        ]
-    );
-    let contact = Contact {
-        slot: ShotSlot::Slot0,
-        heading: FiringDirection::Right,
-        axis: Axis::Horizontal,
-        centre: axes(TEST_CENTRE),
-        radius: radius(TEST_RADIUS),
-        leading_boundary: 102,
-        perpendicular_start: 198,
-        cell_count: 1,
-    };
+    assert_eq!(events, blocked_beam_events());
+    let contact = far_contact(TEST_CENTRE);
     assert_eq!(
         world.visits,
         [ContactVisit {
@@ -3346,6 +3352,26 @@ fn ordinary_countdown_boundaries_and_modes() -> Result<(), String> {
     Ok(())
 }
 
+const STILL_RULES: Rules = Rules {
+    acceleration: BeamSpeed(0),
+    trail_interval: WrappingTimer(0),
+};
+fn stopped_shots_input() -> UpdateInput {
+    input(&InputRecord {
+        mode: Some(UpdateMode::ShotsOnly),
+        clock: Some(CannonClock::Stopped),
+        room_screens: Some([0, 0]),
+        ..InputRecord::default()
+    })
+}
+const fn trail_of(body: &ShotBody) -> Event {
+    Event::Trail {
+        slot: ShotSlot::Slot0,
+        position: body.position,
+        picture: body.picture,
+        appearance: body.trail_appearance,
+    }
+}
 #[test]
 fn ordinary_zero_content_hold_and_trail_interval() -> Result<(), String> {
     let initial = body(&BodyRecord {
@@ -3356,16 +3382,8 @@ fn ordinary_zero_content_hold_and_trail_interval() -> Result<(), String> {
     })?;
     let mut s = flying_alone(initial.clone());
     let c = beam_with_hold(radius(TEST_RADIUS), FrameHold::new(0).unwrap());
-    let i = input(&InputRecord {
-        mode: Some(UpdateMode::ShotsOnly),
-        clock: Some(CannonClock::Stopped),
-        room_screens: Some([0, 0]),
-        ..InputRecord::default()
-    });
-    let rules = Rules {
-        acceleration: BeamSpeed(0),
-        trail_interval: WrappingTimer(0),
-    };
+    let i = stopped_shots_input();
+    let rules = STILL_RULES;
     let expected_body = ShotBody {
         trail: WrappingTimer(0),
         remaining_hold: WrappingTimer(0),
@@ -3379,15 +3397,7 @@ fn ordinary_zero_content_hold_and_trail_interval() -> Result<(), String> {
         .update(&mut s)
         .unwrap();
     assert_eq!(s, after_zero_hold);
-    assert_eq!(
-        events,
-        [Event::Trail {
-            slot: ShotSlot::Slot0,
-            position: initial.position,
-            picture: initial.picture,
-            appearance: initial.trail_appearance
-        }]
-    );
+    assert_eq!(events, [trail_of(&initial)]);
     assert_eq!(world.visits, []);
     let after_wrap = flying_alone(ShotBody {
         trail: WrappingTimer(u16::MAX),
@@ -3457,22 +3467,14 @@ fn restored_zero_exhaust_hold_wraps() -> Result<(), String> {
     Ok(())
 }
 
-#[test]
-fn beam_only_update_holds_a_missile() -> Result<(), String> {
+fn beam_beside(missile_slot: ShotSlot, missile: ShotState) -> Result<State, String> {
     let State {
         mut slots,
         exhaust,
         cooldown,
         ..
     } = empty_state();
-    let IntroShot {
-        slot: missile_slot,
-        shot: missile,
-    } = intro_shot(&IntroShotRecord {
-        slot: Some(1),
-        ..IntroShotRecord::default()
-    })?;
-    slots[missile_slot] = missile.clone();
+    slots[missile_slot] = missile;
     slots[ShotSlot::Slot0] = ShotState::Flying {
         body: body(&BodyRecord {
             remaining: Some(2),
@@ -3481,12 +3483,23 @@ fn beam_only_update_holds_a_missile() -> Result<(), String> {
         })?,
         consumed: ShotConsumption::Available,
     };
-    let mut s = State {
+    Ok(State {
         count: ShotCount(2),
         slots,
         exhaust,
         cooldown,
-    };
+    })
+}
+#[test]
+fn beam_only_update_holds_a_missile() -> Result<(), String> {
+    let IntroShot {
+        slot: missile_slot,
+        shot: missile,
+    } = intro_shot(&IntroShotRecord {
+        slot: Some(1),
+        ..IntroShotRecord::default()
+    })?;
+    let mut s = beam_beside(missile_slot, missile.clone())?;
     let beam_before = s.slots[ShotSlot::Slot0].clone();
     let i = input(&InputRecord {
         mode: Some(UpdateMode::ShotsOnly),
@@ -3830,18 +3843,9 @@ fn damage_and_holds_accept_zero_and_the_signed_nonnegative_limit() {
 #[test]
 fn discovery_spacing_rolls_back_to_the_final_advance() {
     let content = arsenal(invented_content(radius(TEST_RADIUS)));
-    let input = intro_input(
-        &IntroInputRecord {
-            new_press: Some(ShootPress::New),
-            ..IntroInputRecord::default()
-        },
-        UpdateMode::CannonAndShots,
-    );
+    let input = new_press_input();
     let supply = ONE_SHOT_SUPPLY;
-    let before = State {
-        cooldown: ShotCooldown(1),
-        ..empty_state()
-    };
+    let before = spaced_by_one();
     let mut state = before.clone();
     let prepared = discovery_spacing(&mut state, 2);
     assert_eq!(prepared.prior_cooldown, ShotCooldown(0));
@@ -3857,11 +3861,7 @@ fn discovery_spacing_rolls_back_to_the_final_advance() {
     let turn = IntroFightTurn::new(&input, &content, Rules::REFERENCE, &mut world);
     assert_eq!(
         prepared.continue_release(turn, &mut state, supply),
-        Err(ContactRefusal::Point {
-            slot: ShotSlot::Slot0,
-            centre: axes([20, 27]),
-            reason: RefusedAt(0),
-        })
+        Err(first_point_refused())
     );
     assert_eq!(state, expected);
     assert_eq!(world, world_before);
