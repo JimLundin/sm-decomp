@@ -26,7 +26,7 @@ use scenes::flight::{
     Appearance, Completion, DrawnSprite, Flight, FlightReport, FlightView, PlaneOverflow,
     RandomDraws, Rules, State, hands_on,
 };
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 use sound::{MusicHeard, MusicReply, MusicRequest, MusicSet, MusicTrackSelection, MusicWaiting};
 use types::program::clip::Clip;
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex};
@@ -127,17 +127,7 @@ struct InputsRow {
     music: Option<MusicWaiting>,
     music_reply: Option<MusicReplyRow>,
     scene: Option<SceneRow>,
-    #[serde(default, deserialize_with = "table_size")]
-    sprite_slots: Option<budget::TableSize>,
-}
-
-fn table_size<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<budget::TableSize>, D::Error> {
-    let slots = u16::deserialize(deserializer)?;
-    budget::TableSize::new(slots)
-        .map(Some)
-        .ok_or_else(|| serde::de::Error::custom("invalid sprite table size"))
+    sprite_slots: Option<u16>,
 }
 
 #[derive(PartialEq, Debug, Default, Deserialize)]
@@ -747,9 +737,10 @@ fn frame_rules(vector: &Vector) -> Rules {
 
 fn sprite_budget(inputs: Option<&InputsRow>) -> budget::Rules {
     budget::Rules {
-        slots: inputs
-            .and_then(|given| given.sprite_slots)
-            .unwrap_or(budget::TableSize::REFERENCE),
+        slots: match inputs.and_then(|given| given.sprite_slots) {
+            Some(slots) => budget::TableSize::new(slots).expect("invalid sprite table size"),
+            None => budget::TableSize::REFERENCE,
+        },
     }
 }
 
