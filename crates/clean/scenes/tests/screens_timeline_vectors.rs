@@ -351,11 +351,13 @@ impl Fixture {
         report: TimelineReport<T>,
         exit: impl FnOnce(T) -> Exit,
     ) -> Vec<MusicRequest> {
-        self.position = match report.position {
-            TimelinePosition::At(cursor) => WalkPosition::At(cursor),
-            TimelinePosition::HandOn(hand_on) => WalkPosition::Exit(exit(hand_on)),
-            TimelinePosition::Exhausted => panic!("the fixture ran out of rows"),
+        let walked = match report.position {
+            TimelinePosition::At(cursor) => Some(WalkPosition::At(cursor)),
+            TimelinePosition::HandOn(hand_on) => Some(WalkPosition::Exit(exit(hand_on))),
+            TimelinePosition::Exhausted => None,
         };
+        assert_ne!(walked, None, "the fixture ran out of rows");
+        self.position = walked.expect("the fixture ran out of rows");
         self.display = report.display;
         report.music
     }
@@ -435,43 +437,56 @@ impl Vector {
     }
 
     fn position(&self, sample: &Sample) -> WalkPosition {
-        use WalkPosition::At;
-
         assert_eq!(
             sample.hold_left.is_some(),
             sample.at == Place::Hold,
             "{}",
             self.id
         );
+        let found = self.listed_position(sample);
+        assert_ne!(
+            found, None,
+            "{} has an unknown program position {:?}",
+            self.id, sample.at
+        );
+        found.expect("a known program position")
+    }
+
+    fn listed_position(&self, sample: &Sample) -> Option<WalkPosition> {
+        use WalkPosition::At;
+
         match (self.program, sample.at) {
-            (Program::Boot, Place::Brighten) => At(boot::BRIGHTENING),
-            (Program::Boot, Place::Hold) => At(self
+            (Program::Boot, Place::Brighten) => Some(At(boot::BRIGHTENING)),
+            (Program::Boot, Place::Hold) => Some(At(self
                 .boot_rules()
                 .logo_hold_at(sample.hold_left.unwrap())
-                .unwrap()),
-            (Program::Boot, Place::Dim) => At(boot::DIMMING),
-            (Program::Boot, Place::Upload) => At(boot::SOUND_LOADING),
-            (Program::Boot, Place::Settle) => At(boot::SETTLING),
-            (Program::Boot, Place::Ended) => WalkPosition::Exit(Exit::Title),
-            (Program::Title, Place::Load) => At(timeline::before(timeline_title::LOAD)),
-            (Program::Title, Place::SkipDim) => At(timeline::before(timeline_title::SKIP_DIM)),
-            (Program::Title, Place::Prepare) => At(timeline::before(timeline_title::PREPARE)),
-            (Program::Title, Place::Brighten) => At(timeline::before(timeline_title::BRIGHTEN)),
-            (Program::Title, Place::TitleWait) => At(timeline::before(timeline_title::TITLE_WAIT)),
-            (Program::Title, Place::Leave) => At(timeline::before(timeline_title::LEAVE)),
-            (Program::Title, Place::DemoBegins) => WalkPosition::Exit(Exit::Demo),
-            (Program::Title, Place::OpeningPlays) => WalkPosition::Exit(Exit::Opening),
-            (Program::Title, Place::Ended) => WalkPosition::Exit(Exit::FileSelect),
+                .unwrap())),
+            (Program::Boot, Place::Dim) => Some(At(boot::DIMMING)),
+            (Program::Boot, Place::Upload) => Some(At(boot::SOUND_LOADING)),
+            (Program::Boot, Place::Settle) => Some(At(boot::SETTLING)),
+            (Program::Boot, Place::Ended) => Some(WalkPosition::Exit(Exit::Title)),
+            (Program::Title, Place::Load) => Some(At(timeline::before(timeline_title::LOAD))),
+            (Program::Title, Place::SkipDim) => {
+                Some(At(timeline::before(timeline_title::SKIP_DIM)))
+            }
+            (Program::Title, Place::Prepare) => Some(At(timeline::before(timeline_title::PREPARE))),
+            (Program::Title, Place::Brighten) => {
+                Some(At(timeline::before(timeline_title::BRIGHTEN)))
+            }
+            (Program::Title, Place::TitleWait) => {
+                Some(At(timeline::before(timeline_title::TITLE_WAIT)))
+            }
+            (Program::Title, Place::Leave) => Some(At(timeline::before(timeline_title::LEAVE))),
+            (Program::Title, Place::DemoBegins) => Some(WalkPosition::Exit(Exit::Demo)),
+            (Program::Title, Place::OpeningPlays) => Some(WalkPosition::Exit(Exit::Opening)),
+            (Program::Title, Place::Ended) => Some(WalkPosition::Exit(Exit::FileSelect)),
             (Program::PressControl, Place::Press)
             | (Program::TrackControl, Place::Offer)
-            | (Program::PhaseControl, Place::Phase) => At(timeline::before(StepIndex(0))),
+            | (Program::PhaseControl, Place::Phase) => Some(At(timeline::before(StepIndex(0)))),
             (Program::PressControl | Program::PhaseControl, Place::Brighten)
-            | (Program::TrackControl, Place::Track) => At(timeline::before(StepIndex(1))),
-            (Program::TrackControl, Place::Brighten) => At(timeline::before(StepIndex(2))),
-            _ => panic!(
-                "{} has an unknown program position {:?}",
-                self.id, sample.at
-            ),
+            | (Program::TrackControl, Place::Track) => Some(At(timeline::before(StepIndex(1)))),
+            (Program::TrackControl, Place::Brighten) => Some(At(timeline::before(StepIndex(2)))),
+            _ => None,
         }
     }
 
