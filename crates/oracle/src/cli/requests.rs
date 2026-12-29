@@ -3,10 +3,13 @@ use crate::lsnes::Capture;
 use std::num::NonZeroUsize;
 use std::path::PathBuf;
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub(super) enum RequestError {
+    #[error("{0}")]
     Invalid(String),
+    #[error("incompatible options")]
     Compatibility,
+    #[error("--shard I/N requires N > 0 and I < N")]
     Shard,
 }
 impl From<String> for RequestError {
@@ -18,16 +21,6 @@ impl From<String> for RequestError {
 impl From<&str> for RequestError {
     fn from(message: &str) -> Self {
         Self::Invalid(message.to_owned())
-    }
-}
-
-impl std::fmt::Display for RequestError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Invalid(message) => f.write_str(message),
-            Self::Compatibility => f.write_str("incompatible options"),
-            Self::Shard => f.write_str("--shard I/N requires N > 0 and I < N"),
-        }
     }
 }
 

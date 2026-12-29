@@ -23,26 +23,17 @@ pub enum Start {
     State(Vec<u8>),
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum OracleError {
+    #[error("the emulator rejected the ROM")]
     Rom,
+    #[error("the emulator rejected the saved state")]
     State,
+    #[error("a watched address exceeds 24 bits")]
     Watch,
+    #[error("{0}")]
     Lsnes(lsnes::Failure),
 }
-
-impl core::fmt::Display for OracleError {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::Rom => write!(f, "the emulator rejected the ROM"),
-            Self::State => write!(f, "the emulator rejected the saved state"),
-            Self::Watch => write!(f, "a watched address exceeds 24 bits"),
-            Self::Lsnes(failure) => write!(f, "{failure}"),
-        }
-    }
-}
-
-impl std::error::Error for OracleError {}
 
 #[cfg(test)]
 fn with_byte(bytes: &[u8], at: usize, value: u8) -> Option<Vec<u8>> {

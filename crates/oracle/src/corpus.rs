@@ -32,23 +32,16 @@ impl InputPin {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum RowError {
+    #[error("not run: {0:?} pin differs from the lock")]
     Pin(InputPin),
+    #[error("not run: {0}")]
     Source(String),
+    #[error("failed: {0}")]
     Oracle(OracleError),
+    #[error("{0}")]
     Observation(String),
-}
-
-impl core::fmt::Display for RowError {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::Pin(pin) => write!(f, "not run: {pin:?} pin differs from the lock"),
-            Self::Source(reason) => write!(f, "not run: {reason}"),
-            Self::Observation(error) => f.write_str(error),
-            Self::Oracle(error) => write!(f, "failed: {error}"),
-        }
-    }
 }
 
 impl From<String> for RowError {
