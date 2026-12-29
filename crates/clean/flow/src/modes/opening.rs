@@ -425,7 +425,10 @@ impl<E> CutRun<'_, E> {
         }
     }
 
-    fn transfer_published(&mut self, report: &IntroOpeningReport) -> Result<(), OpeningCutFailure<E>> {
+    fn transfer_published(
+        &mut self,
+        report: &IntroOpeningReport,
+    ) -> Result<(), OpeningCutFailure<E>> {
         if let Some(end) = report.checked_end()? {
             self.transfer(end)?;
         }
