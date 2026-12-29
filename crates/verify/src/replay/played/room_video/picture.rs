@@ -1,5 +1,5 @@
 use super::super::background::{BackgroundPixel, HEIGHT, TiledLayer, WIDTH};
-use super::{ComparedField, Lane, Outcome, RoomVideo};
+use super::{ComparedField, Lane, Outcome, RoomVideo, RoomVideoField};
 use crate::replay::compare::Observation;
 use crate::replay::compare::ObservationLanes;
 use crate::replay::played::cinematic::{art::AffineSample, is_lit};
@@ -25,7 +25,7 @@ pub(super) enum ShaftSprite {
 }
 
 pub(super) struct ShaftDraw {
-    pub(super) field: &'static str,
+    pub(super) field: RoomVideoField,
     pub(super) lane: Lane,
     pub(super) kind: ShaftSprite,
     pub(super) slots: core::ops::Range<usize>,
@@ -129,7 +129,10 @@ impl ShaftDraw {
             .iter()
             .map(|tile| self.tile(tile, art))
             .collect::<Result<Vec<TilePicture>, Outcome>>()?;
-        encode(self.field, &SpriteDrawing { placements, tiles })
+        encode(
+            &self.field.to_string(),
+            &SpriteDrawing { placements, tiles },
+        )
     }
 
     fn tile(&self, tile: &SpriteTile, art: &Art) -> Result<TilePicture, Outcome> {
