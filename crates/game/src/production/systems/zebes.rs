@@ -12,8 +12,11 @@ impl Cut {
         matches!(self, Self::Finished)
     }
 
-    pub(crate) fn finished_frames(self) -> u8 {
-        u8::from(self.is_finished())
+    pub(crate) const fn finished_frames(self) -> u8 {
+        match self {
+            Self::Finished => 1,
+            Self::BorrowedLag => 0,
+        }
     }
 }
 
