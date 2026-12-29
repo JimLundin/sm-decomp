@@ -59,6 +59,13 @@ pub struct State {
     pub hud: Option<LockedHud>,
 }
 
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Machine {
+    pub video: Video,
+    pub cartridge: Cartridge,
+    pub clock: Clock,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Work {
     Fresh(ElevatorArrival),
@@ -181,24 +188,24 @@ impl State {
 
     pub fn advance(
         &mut self,
-        (video, cartridge, clock): (&mut Video, &mut Cartridge, &mut Clock),
+        machine: &mut Machine,
         cut: Cut,
         content: &Content,
     ) -> Result<Output, Fault> {
         let mut next = self.clone();
-        let mut next_video = video.clone();
-        let mut next_cartridge = cartridge.clone();
-        let mut next_clock = *clock;
+        let mut next_machine = machine.clone();
         let supplies = content.scoped_supplies.ok_or(Fault::OrdinaryHud)?;
         let output = next.step(
-            (&mut next_video, &mut next_cartridge, &mut next_clock),
+            (
+                &mut next_machine.video,
+                &mut next_machine.cartridge,
+                &mut next_machine.clock,
+            ),
             cut,
             (content, supplies),
         )?;
         *self = next;
-        *video = next_video;
-        *cartridge = next_cartridge;
-        *clock = next_clock;
+        *machine = next_machine;
         Ok(output)
     }
 

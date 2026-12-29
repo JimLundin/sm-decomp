@@ -1,8 +1,8 @@
 use super::{
     Area, BlackoutPhase, BlackoutState, Cartridge, Clock, Content, Countdown, Cut, ElevatorArrival,
-    ExploredCells, Fault, Figures, Format, OrdinaryHudInputs, Owners, Publication, ScreenLight,
-    ShaftStage, StandingFrame, StandingStrips, State, StationId, TimerActivity, TimerCentiseconds,
-    Video, Work, WorkPass, save_files,
+    ExploredCells, Fault, Figures, Format, Machine, OrdinaryHudInputs, Owners, Publication,
+    ScreenLight, ShaftStage, StandingFrame, StandingStrips, State, StationId, TimerActivity,
+    TimerCentiseconds, Video, Work, WorkPass, save_files,
 };
 use crate::state::video::VramWord;
 use ::save_files::SaveFormat;
@@ -42,9 +42,7 @@ pub(in crate::production) fn supplies() -> Supplies {
 
 struct Pending {
     state: State,
-    video: Video,
-    cartridge: Cartridge,
-    clock: Clock,
+    machine: Machine,
     content: Content,
 }
 
@@ -60,13 +58,15 @@ fn pending() -> Pending {
             platform: None,
             hud: None,
         },
-        video: Video::default(),
-        cartridge: Cartridge::from_saved_state(files),
-        clock: Clock {
-            count: ::hud::FrameCount(7),
-            finished_frames: 19,
-            random: shared_random::RandomSequence {
-                number: shared_random::RandomNumber(17),
+        machine: Machine {
+            video: Video::default(),
+            cartridge: Cartridge::from_saved_state(files),
+            clock: Clock {
+                count: ::hud::FrameCount(7),
+                finished_frames: 19,
+                random: shared_random::RandomSequence {
+                    number: shared_random::RandomNumber(17),
+                },
             },
         },
         content: Content {
@@ -155,9 +155,7 @@ fn restored_save(pending_state: State) -> State {
 fn a_restored_save_publishes_the_room_before_dispatching_once() {
     let Pending {
         state: pending_state,
-        mut video,
-        mut cartridge,
-        mut clock,
+        mut machine,
         content,
     } = pending();
     let mut state = restored_save(pending_state);
@@ -181,12 +179,12 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
             ..new
         },
     ] {
-        let report = state
-            .advance((&mut video, &mut cartridge, &mut clock), cut, &content)
-            .unwrap();
+        let report = state.advance(&mut machine, cut, &content).unwrap();
         assert_eq!(report.dispatch, None, "report.dispatch must be None");
         assert_eq!(
-            state.validate((Some(&video), &cartridge), &content).err(),
+            state
+                .validate((Some(&machine.video), &machine.cartridge), &content)
+                .err(),
             None,
             "the advanced state must validate"
         );
@@ -194,7 +192,7 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
         assert_eq!(canonical::from_bytes::<State>(&bytes).unwrap(), state);
     }
     let run = &state.owners.run;
-    let saved = &cartridge.state.cartridge.slots[types::file_select::Slot::Second];
+    let saved = &machine.cartridge.state.cartridge.slots[types::file_select::Slot::Second];
     assert_eq!(run.profile.energy.count, 42);
     assert_eq!(
         content.format.decode(&saved.payload).profile.energy.count,
@@ -207,7 +205,7 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
     assert_eq!(
         state
             .advance(
-                (&mut video, &mut cartridge, &mut clock),
+                &mut machine,
                 Cut {
                     work: Work::Interrupted,
                     publication: Publication::Publishes,
@@ -220,26 +218,23 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
         None,
         "an interrupted cut must not dispatch"
     );
-    let mut invalid = video.clone();
-    invalid.memory.cgram.last_mut().unwrap().0 = 0x8000;
+    let mut invalid = machine.clone();
+    invalid.video.memory.cgram.last_mut().unwrap().0 = 0x8000;
     assert_eq!(
-        state.advance((&mut invalid, &mut cartridge, &mut clock), new, &content),
+        state.advance(&mut invalid, new, &content),
         Err(Fault::Picture)
     );
     let grey = render::Colour::from_channels([16; 3]);
-    video.memory.cgram.last_mut().unwrap().0 = grey.bits();
-    video.batch.cgram.last_mut().unwrap().0 = 0x1234;
+    machine.video.memory.cgram.last_mut().unwrap().0 = grey.bits();
+    machine.video.batch.cgram.last_mut().unwrap().0 = 0x1234;
     let dispatch = state
-        .advance((&mut video, &mut cartridge, &mut clock), new, &content)
+        .advance(&mut machine, new, &content)
         .unwrap()
         .dispatch
         .unwrap();
     assert_eq!(dispatch.colours.0.last(), Some(&grey));
     assert_eq!(
-        state
-            .advance((&mut video, &mut cartridge, &mut clock), new, &content)
-            .unwrap()
-            .dispatch,
+        state.advance(&mut machine, new, &content).unwrap().dispatch,
         None,
         "an unchanged picture must not dispatch again"
     );
@@ -289,9 +284,7 @@ const RESTORED_CUTS: [Cut; 4] = [
 fn a_checkpoint_restores_the_scene_and_the_carried_owners() {
     let Pending {
         mut state,
-        mut video,
-        mut cartridge,
-        mut clock,
+        mut machine,
         content,
     } = pending();
     let blank = state.owners.scene.clone();
@@ -301,16 +294,20 @@ fn a_checkpoint_restores_the_scene_and_the_carried_owners() {
         BlackoutPhase::Fade,
     ] {
         state = lit_room(state, phase);
-        assert_eq!(state.validate((Some(&video), &cartridge), &content), Ok(()));
+        assert_eq!(
+            state.validate((Some(&machine.video), &machine.cartridge), &content),
+            Ok(())
+        );
         assert_restores(&state.owners);
     }
     state.owners.scene = blank;
     assert_restores(&state.owners);
     for cut in RESTORED_CUTS {
-        let _ = state
-            .advance((&mut video, &mut cartridge, &mut clock), cut, &content)
-            .unwrap();
-        assert_eq!(state.validate((Some(&video), &cartridge), &content), Ok(()));
+        let _ = state.advance(&mut machine, cut, &content).unwrap();
+        assert_eq!(
+            state.validate((Some(&machine.video), &machine.cartridge), &content),
+            Ok(())
+        );
         assert_restores(&state.owners);
     }
 }
@@ -342,8 +339,7 @@ fn stored_shaft_and_fade_tags_restore_distinct_room_phases() {
 fn an_unpublished_departure_cannot_be_admitted_as_finished() {
     let Pending {
         state: pending_state,
-        video,
-        cartridge,
+        machine,
         content,
         ..
     } = pending();
@@ -360,7 +356,7 @@ fn an_unpublished_departure_cannot_be_admitted_as_finished() {
         ..pending_state
     };
     assert_eq!(
-        state.validate((Some(&video), &cartridge), &content),
+        state.validate((Some(&machine.video), &machine.cartridge), &content),
         Err(Fault::State)
     );
 }
@@ -458,17 +454,13 @@ fn standing_frame() -> StandingFrame {
 fn pending_standing() -> Pending {
     let Pending {
         state: unlit,
-        video,
-        cartridge,
-        clock,
+        machine,
         content,
     } = pending();
     let state = lit_room(unlit, BlackoutPhase::Hold(WaitPasses::new(37).unwrap()));
     Pending {
         state,
-        video,
-        cartridge,
-        clock,
+        machine,
         content: Content {
             standing: Some(standing_art()),
             ..content
@@ -482,22 +474,20 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
 
     let Pending {
         mut state,
-        mut video,
-        mut cartridge,
-        mut clock,
+        mut machine,
         content,
     } = pending_standing();
-    video.memory.vram.as_mut_slice()[0x6100] = 0x55;
-    video.batch.oam.low[2] = OamEntry {
+    machine.video.memory.vram.as_mut_slice()[0x6100] = 0x55;
+    machine.video.batch.oam.low[2] = OamEntry {
         x: 11,
         y: 18,
         tile: 29,
         attributes: 33,
     };
-    let live = video.memory.clone();
+    let live = machine.video.memory.clone();
     let prepared = state
         .advance(
-            (&mut video, &mut cartridge, &mut clock),
+            &mut machine,
             Cut {
                 work: Work::Fresh(ElevatorArrival::Continuing),
                 publication: Publication::Held,
@@ -506,12 +496,19 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
             &content,
         )
         .unwrap();
-    assert_eq!(video.memory, live);
+    assert_eq!(machine.video.memory, live);
     assert_eq!(prepared.standing_publication, StandingStrips::default());
-    let saved = canonical::try_to_bytes(&(&state, &video, &cartridge, &clock)).unwrap();
-    let restored: (State, Video, Cartridge, Clock) = canonical::from_bytes(&saved).unwrap();
-    assert_eq!(restored, (state, video, cartridge, clock));
+    let checkpoint = Checkpoint { state, machine };
+    let saved = canonical::try_to_bytes(&checkpoint).unwrap();
+    let restored: Checkpoint = canonical::from_bytes(&saved).unwrap();
+    assert_eq!(restored, checkpoint);
     check_standing_publication(restored, &content, &live);
+}
+
+#[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq, Eq)]
+struct Checkpoint {
+    state: State,
+    machine: Machine,
 }
 
 struct ExpectedWord {
@@ -539,17 +536,17 @@ const STANDING_VRAM_WORDS: [ExpectedWord; 4] = [
 ];
 
 fn check_standing_publication(
-    restored: (State, Video, Cartridge, Clock),
+    restored: Checkpoint,
     content: &Content,
     live: &crate::state::video::VideoMemory,
 ) {
     use render::budget::SlotsUsed;
 
-    let (mut state, mut video, mut cartridge, mut clock) = restored;
-    let strips = video.batch.standing_strips;
+    let mut checkpoint = restored;
+    let strips = checkpoint.machine.video.batch.standing_strips;
     assert_eq!(strips.upper_second, None);
-    let pending_oam = video.batch.oam;
-    assert_eq!(video.batch.sprites, SlotsUsed(2));
+    let pending_oam = checkpoint.machine.video.batch.oam;
+    assert_eq!(checkpoint.machine.video.batch.sprites, SlotsUsed(2));
     assert_ne!(pending_oam, live.oam);
 
     let suspended = Cut {
@@ -557,13 +554,14 @@ fn check_standing_publication(
         publication: Publication::Held,
         standing: None,
     };
-    let held = state
-        .advance((&mut video, &mut cartridge, &mut clock), suspended, content)
+    let held = checkpoint
+        .state
+        .advance(&mut checkpoint.machine, suspended, content)
         .unwrap();
-    assert_eq!(&video.memory, live);
-    assert_eq!(video.batch.oam, pending_oam);
-    assert_eq!(video.batch.sprites, SlotsUsed(2));
-    assert_eq!(video.batch.standing_strips, strips);
+    assert_eq!(&checkpoint.machine.video.memory, live);
+    assert_eq!(checkpoint.machine.video.batch.oam, pending_oam);
+    assert_eq!(checkpoint.machine.video.batch.sprites, SlotsUsed(2));
+    assert_eq!(checkpoint.machine.video.batch.standing_strips, strips);
     assert_eq!(held.standing_publication, StandingStrips::default());
 
     let publish = Cut {
@@ -572,28 +570,24 @@ fn check_standing_publication(
     };
     let mut incomplete = content.clone();
     incomplete.standing.as_mut().unwrap().uploads.clear();
-    let encoded = canonical::try_to_bytes(&(&state, &video, &cartridge, &clock)).unwrap();
+    let encoded = canonical::try_to_bytes(&checkpoint).unwrap();
     assert_eq!(
-        state.advance(
-            (&mut video, &mut cartridge, &mut clock),
-            publish,
-            &incomplete
-        ),
+        checkpoint
+            .state
+            .advance(&mut checkpoint.machine, publish, &incomplete),
         Err(Fault::StandingPicture)
     );
-    assert_eq!(
-        canonical::try_to_bytes(&(&state, &video, &cartridge, &clock)).unwrap(),
-        encoded
-    );
-    let published = state
-        .advance((&mut video, &mut cartridge, &mut clock), publish, content)
+    assert_eq!(canonical::try_to_bytes(&checkpoint).unwrap(), encoded);
+    let published = checkpoint
+        .state
+        .advance(&mut checkpoint.machine, publish, content)
         .unwrap();
     let mut expected_oam = pending_oam;
     for unused in &mut expected_oam.low[2..] {
         unused.y = 240;
     }
-    assert_eq!(video.memory.oam, expected_oam);
-    assert_eq!(video.batch.sprites, SlotsUsed(0));
+    assert_eq!(checkpoint.machine.video.memory.oam, expected_oam);
+    assert_eq!(checkpoint.machine.video.batch.sprites, SlotsUsed(0));
     assert_eq!(published.standing_publication, strips);
     for ExpectedWord {
         address: VramWord(address),
@@ -601,10 +595,14 @@ fn check_standing_publication(
     } in STANDING_VRAM_WORDS
     {
         let word = usize::from(address);
-        assert_eq!(video.memory.vram.as_slice()[word], expected);
+        assert_eq!(
+            checkpoint.machine.video.memory.vram.as_slice()[word],
+            expected
+        );
     }
-    let repeated = state
-        .advance((&mut video, &mut cartridge, &mut clock), publish, content)
+    let repeated = checkpoint
+        .state
+        .advance(&mut checkpoint.machine, publish, content)
         .unwrap();
     assert_eq!(repeated.standing_publication, StandingStrips::default());
 }
@@ -645,18 +643,14 @@ fn standing_refusals() -> [StandingRefusal; 2] {
 fn unsupported_standing_looks_leave_the_room_unchanged() {
     let Pending {
         mut state,
-        mut video,
-        mut cartridge,
-        mut clock,
+        mut machine,
         content,
     } = pending_standing();
     let before = state.clone();
-    let prior_video = video.clone();
-    let prior_cartridge = cartridge.clone();
-    let prior_clock = clock;
+    let prior_machine = machine.clone();
     for StandingRefusal { standing, expected } in standing_refusals() {
         let result = state.advance(
-            (&mut video, &mut cartridge, &mut clock),
+            &mut machine,
             Cut {
                 work: Work::Fresh(ElevatorArrival::Continuing),
                 publication: Publication::Publishes,
@@ -666,9 +660,7 @@ fn unsupported_standing_looks_leave_the_room_unchanged() {
         );
         assert_eq!(result, Err(expected));
         assert_eq!(state, before);
-        assert_eq!(video, prior_video);
-        assert_eq!(cartridge, prior_cartridge);
-        assert_eq!(clock, prior_clock);
+        assert_eq!(machine, prior_machine);
     }
 }
 
