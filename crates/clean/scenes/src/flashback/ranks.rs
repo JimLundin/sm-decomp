@@ -10,10 +10,9 @@ pub(crate) fn taken(state: &EncounterState) -> Vec<DrawRank> {
 }
 
 pub(crate) fn claim(taken: &mut Vec<DrawRank>) -> DrawRank {
-    let mut rank = DrawRank::FOREMOST;
-    while taken.contains(&rank) {
-        rank = rank.behind();
-    }
+    let rank = core::iter::successors(Some(DrawRank::FOREMOST), |rank| Some(rank.behind()))
+        .find(|rank| !taken.contains(rank))
+        .unwrap_or(DrawRank::FOREMOST);
     taken.push(rank);
     rank
 }

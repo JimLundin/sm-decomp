@@ -107,15 +107,16 @@ pub(crate) fn is_valid(place: BurstPlace, cursor: Cursor, content: &EncounterCon
     }
 }
 
-pub(crate) fn pulse(
-    bursts: &mut EnumMap<BurstPlace, Option<FlashbackBurst>>,
+pub(crate) fn pulsed(
+    bursts: EnumMap<BurstPlace, Option<FlashbackBurst>>,
     content: &EncounterContent,
-) {
-    for (place, slot) in bursts.iter_mut() {
-        if let Some(burst) = slot {
-            burst.clip = clip::advanced(burst.clip, content.burst(size(place)));
-        }
-    }
+) -> EnumMap<BurstPlace, Option<FlashbackBurst>> {
+    bursts.map(|place, slot| {
+        slot.map(|burst| FlashbackBurst {
+            clip: clip::advanced(burst.clip, content.burst(size(place))),
+            ..burst
+        })
+    })
 }
 
 const BURST_ORDER: [BurstPlace; 8] = [

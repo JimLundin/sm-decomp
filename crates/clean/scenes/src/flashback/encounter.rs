@@ -98,11 +98,11 @@ impl EncounterState {
         let brain_beat = brain::step(self.brain, rules, turn, content);
         self.brain = brain_beat.brain;
         let ring_knockback = self.advance_rings(phase_at_start, turn.play, &content.ring);
-        if brain_beat.intro == Some(FightCue::HideSamus) {
-            self.bursts = EnumMap::default();
+        self.bursts = if brain_beat.intro == Some(FightCue::HideSamus) {
+            EnumMap::default()
         } else {
-            bursts::pulse(&mut self.bursts, content);
-        }
+            bursts::pulsed(self.bursts, content)
+        };
         self.land(brain_beat.impact);
         if let Some(BrainPhase::Shaking { .. } | BrainPhase::Returning) = phase_at_start {
             self.background_y = bobbed(self.background_y, turn.parity, rules.shake_travel);
