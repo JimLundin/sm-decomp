@@ -83,6 +83,7 @@ struct StripTally {
     null_fields: usize,
     first_omitted_difference: Option<u64>,
     clock_departure: Option<u64>,
+    reveals: usize,
 }
 
 impl StripTally {
@@ -94,7 +95,12 @@ impl StripTally {
             null_fields: 0,
             first_omitted_difference: None,
             clock_departure: None,
+            reveals: 0,
         }
+    }
+
+    fn note_reveal(&mut self) {
+        self.reveals = self.reveals.strict_add(1);
     }
 
     fn note_clock(&mut self, cut: u64, clock: FightRibs) {
@@ -142,12 +148,13 @@ impl StripTally {
         }
     }
 
-    fn finish(self, reveals: usize) {
+    fn finish(self) {
         let Self {
             null_cuts,
             null_fields,
             first_omitted_difference,
             clock_departure,
+            reveals,
             ..
         } = self;
         assert_eq!(reveals, 30);
@@ -186,7 +193,6 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
     admit(&mut video, &seed).unwrap();
 
     let mut tally = StripTally::new(&seed);
-    let mut reveals = 0_usize;
     for cut in 0..=LAST_FIGHT_CUT {
         let record = rows.record(cut).unwrap();
         let clock = decode_clock(&record.wram).unwrap();
@@ -201,15 +207,16 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
             );
             assert_eq!(VRAM_WRITE_QUEUE_TAIL.read(&record.wram).unwrap(), 0);
             let revealed = revealed_look(clock.beat);
-            check_first_reveal(reveals, Reveal { cut, revealed }, &video, &record.vram);
+            let reveal = Reveal { cut, revealed };
+            check_first_reveal(tally.reveals, reveal, &video, &record.vram);
             queue_ribs(&mut video.batch, revealed, &art).unwrap();
             check_reveal_receipt(cut, &mut video, &native);
             compare_cartridge_strips(rom.lorom(), &native, &video, cut);
-            reveals += 1;
+            tally.note_reveal();
         }
         tally.note_strips(cut, &video, &record);
     }
-    tally.finish(reveals);
+    tally.finish();
 }
 
 #[test]
