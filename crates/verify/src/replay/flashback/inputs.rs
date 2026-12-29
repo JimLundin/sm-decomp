@@ -219,7 +219,7 @@ impl Inputs {
     ) -> Result<ProductionOutputs, Outcome> {
         let input = &self.tape.at(cut)?.input;
         let phase = match &input.work {
-            Work::Start(y) => Phase::Start(*y),
+            &Work::Start(y) => Phase::Start(y),
             Work::Held => Phase::Held,
             Work::Turn {
                 parity,
