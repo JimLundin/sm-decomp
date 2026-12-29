@@ -328,13 +328,13 @@ fn check_morph_layout(room: &Room, state: &RoomState) {
         .split_at_checked(layer1)
         .unwrap();
     let (pairs, _) = words.as_chunks::<2>();
-    for ((block, word), attribute) in blocks.iter().zip(pairs).zip(attributes) {
+    for ((block, word), &attribute) in blocks.iter().zip(pairs).zip(attributes) {
         assert!(
             block.word().to_le_bytes().eq(word),
             "a block differs from its cartridge word"
         );
         assert!(
-            block.kind.cartridge_bts().eq(&Some(*attribute)),
+            block.kind.cartridge_bts().eq(&Some(attribute)),
             "a block differs from its cartridge attribute"
         );
     }
