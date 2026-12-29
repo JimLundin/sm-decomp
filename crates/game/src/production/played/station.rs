@@ -384,6 +384,10 @@ impl State {
         )
     }
 
+    pub(super) const fn cover(&mut self, cover: PadAndCover) {
+        self.pad_and_cover = cover;
+    }
+
     pub(super) fn ran(&mut self, enemies: &mut Enemies) {
         if let Some(actors) = enemies.actors.take() {
             self.actors = actors;

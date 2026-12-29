@@ -162,6 +162,15 @@ impl State {
         crate::appearance::spin_end(self.appearance.kept_action, self.figure.pose.action)
     }
 
+    pub const fn show(&mut self, figure: Figure) {
+        self.figure = figure;
+    }
+
+    pub const fn drawn_in_passage(&mut self, drawn: &Self) {
+        self.movement = drawn.movement;
+        self.last_draw_jump = drawn.last_draw_jump;
+    }
+
     pub fn passage_draw(&mut self, jump: JumpButton) {
         let mut history = crate::movement::DrawnJumpHistory {
             jump_held: self.movement.jump_held,

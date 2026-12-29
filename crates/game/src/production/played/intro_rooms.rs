@@ -124,7 +124,7 @@ impl<Shots> Actor<Shots> {
     }
 
     const fn enter_room(&mut self, placed: &IntroActor, standing: Pose, selection: Selection) {
-        self.samus.movement.position = placed.centre;
+        self.samus.movement.place_at(placed.centre);
         self.turns.start_room(standing, placed.previous);
         self.carry = ActorCarry {
             selection,
@@ -189,7 +189,7 @@ impl<Shots> Actor<Shots> {
             )
             .map_err(unclipped)?;
         self.samus.movement.stand_facing_left();
-        self.samus.figure = figure;
+        self.samus.show(figure);
         Ok(figure.pose)
     }
 }
