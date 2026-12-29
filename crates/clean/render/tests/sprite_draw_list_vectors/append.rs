@@ -122,7 +122,7 @@ fn hidden_range(slots: HiddenSlots) -> [u16; 2] {
 }
 
 fn outcomes(rows: &[OutcomeRow]) -> Vec<SpriteRequestOutcome> {
-    rows.iter().map(OutcomeRow::outcome).collect()
+    rows.iter().copied().map(OutcomeRow::outcome).collect()
 }
 
 impl FigureRun {
