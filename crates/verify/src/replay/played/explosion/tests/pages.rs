@@ -39,19 +39,50 @@ fn station_and_zebes_art_encoders_round_trip_the_cartridge() {
     }
     let DepartureReplay {
         departure,
-        mut previous,
+        previous,
         ..
     } = replay;
 
-    let mut standalone = standalone_pages(&sources.rom, &mut rows);
+    let standalone = standalone_pages(&sources.rom, &mut rows);
     check_handoff_vram(&standalone, &departure);
+    let mut pages = StandalonePages {
+        production: standalone,
+        previous,
+    };
     for cut in ZEBES_SETUP + 1..=1985 {
+        pages.clear_view_cut(&mut rows, cut);
+    }
+}
+
+struct StandalonePages {
+    production: Production,
+    previous: oracle_record::FrameRecord,
+}
+
+impl StandalonePages {
+    fn clear_view_cut(&mut self, rows: &mut super::super::Rows, cut: u64) {
         let current = rows.record(cut).unwrap();
-        zebes::play_cut(&mut standalone, &previous, &current, cut).unwrap();
+        zebes::play_cut(&mut self.production, &self.previous, &current, cut).unwrap();
         if matches!(cut, 1016 | 1046 | 1500 | 1985) {
-            check_clear_view(&standalone, &current, cut);
+            check_clear_view(&self.production, &current, cut);
         }
-        previous = current;
+        self.previous = current;
+    }
+
+    fn compared_cut(&mut self, rows: &mut super::super::Rows, cut: u64) {
+        let current = rows.record(cut).unwrap();
+        let input = SceneFrame::Zebes(zebes::cadence(&current));
+        let output = replayed_cut(&mut self.production, input);
+        let Some(Output::Zebes(zebes)) = output.escape() else {
+            panic!("standalone Zebes cut {cut}");
+        };
+        compared(
+            cut,
+            &zebes::expected(&self.previous, &current).unwrap().fields,
+            &zebes::actual(&self.production, zebes).unwrap(),
+        )
+        .unwrap();
+        self.previous = current;
     }
 }
 
@@ -376,24 +407,15 @@ fn project_page(
 }
 
 fn standalone_pages(rom: &std::path::Path, rows: &mut super::super::Rows) -> Production {
-    let mut previous = rows.record(ZEBES_SEED).unwrap();
-    let mut standalone = zebes::admit_seed(rom, &previous).unwrap();
+    let previous = rows.record(ZEBES_SEED).unwrap();
+    let mut pages = StandalonePages {
+        production: zebes::admit_seed(rom, &previous).unwrap(),
+        previous,
+    };
     for cut in ZEBES_SEED + 1..=ZEBES_SETUP {
-        let current = rows.record(cut).unwrap();
-        let input = SceneFrame::Zebes(zebes::cadence(&current));
-        let output = replayed_cut(&mut standalone, input);
-        let Some(Output::Zebes(zebes)) = output.escape() else {
-            panic!("standalone Zebes cut {cut}");
-        };
-        compared(
-            cut,
-            &zebes::expected(&previous, &current).unwrap().fields,
-            &zebes::actual(&standalone, zebes).unwrap(),
-        )
-        .unwrap();
-        previous = current;
+        pages.compared_cut(rows, cut);
     }
-    standalone
+    pages.production
 }
 
 fn replayed_cut(
