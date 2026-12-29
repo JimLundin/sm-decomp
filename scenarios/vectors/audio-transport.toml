@@ -483,6 +483,7 @@ pitch = 13
 duration = 255
 motion = { speed = 200, target = 14 }
 release = ["Inactive", "Inactive"]
+first_part = "Live"
 turns = 4
 after_pitch = 14
 after_fraction = 144
@@ -494,6 +495,7 @@ pitch = 13
 duration = 255
 motion = { speed = 200, target = 14 }
 release = [{ Active = 1 }, { Active = 1 }]
+first_part = "Live"
 turns = 3
 after_pitch = 14
 after_fraction = 144
@@ -505,6 +507,7 @@ pitch = 13
 duration = 255
 motion = { speed = 200, target = 15 }
 release = [{ Active = 1 }, { Active = 1 }]
+first_part = "Live"
 turns = 4
 after_pitch = 15
 after_fraction = 88
@@ -516,6 +519,7 @@ pitch = 13
 duration = 255
 motion = { speed = 200, target = 14 }
 release = [{ Active = 2 }, { Active = 2 }]
+first_part = "Live"
 turns = 2
 after_instruction = 255
 after_release = 1
@@ -527,6 +531,7 @@ pitch = 13
 duration = 255
 motion = { speed = 200, target = 14 }
 prepared_remaining = 3
+first_part = "Live"
 turns = 1
 after_instruction = 2
 
@@ -548,6 +553,7 @@ duration = 1
 intro_parts = 3
 loop_parts = 1
 release = [{ Active = 1 }]
+first_part = "Live"
 turns = 13
 after_span = 3
 
@@ -559,6 +565,7 @@ duration = 255
 motion = { speed = 200, target = 14 }
 release = [{ Active = 1 }, { Active = 1 }]
 occupied = ["V7", "V4"]
+first_part = "Live"
 turns = 1
 after_voices = ["V6", "V5"]
 
@@ -569,6 +576,7 @@ pitch = 24
 duration = 20
 release = [{ Active = 1 }]
 occupied = ["V7", "V4"]
+first_part = "Live"
 turns = 1
 after_voices = ["V6"]
 
@@ -579,6 +587,7 @@ pitch = 24
 duration = 20
 release = [{ Active = 1 }]
 occupied = ["V7", "V4"]
+first_part = "Live"
 turns = 1
 after_voices = ["V6"]
 
@@ -589,6 +598,7 @@ pitch = 24
 duration = 20
 release = [{ Active = 1 }]
 occupied = ["V7", "V4"]
+first_part = "Live"
 turns = 1
 after_voices = ["V6"]
 
@@ -598,6 +608,7 @@ group = "Contact"
 pitch = 24
 duration = 1
 release = [{ Active = 1 }]
+first_part = "Live"
 turns = 3
 after_owned = 0
 
@@ -608,6 +619,7 @@ pitch = 13
 duration = 1
 motion = { speed = 200, target = 14 }
 release = [{ Active = 1 }, { Active = 1 }]
+first_part = "Live"
 turns = 2
 after_owned = 0
 

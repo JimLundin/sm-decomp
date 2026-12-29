@@ -229,9 +229,8 @@ pub(crate) struct StagedRow {
     pub after_handled: Request,
     pub after_reply: Request,
 }
-#[derive(Deserialize, PartialEq, Eq, Default)]
+#[derive(Deserialize, PartialEq, Eq)]
 pub(crate) enum FirstPart {
-    #[default]
     Live,
     Finished,
 }
@@ -252,7 +251,6 @@ pub(crate) struct EffectRow {
     pub after_instruction: Option<u8>,
     pub after_release: Option<u8>,
     pub prepared_remaining: Option<u8>,
-    #[serde(default)]
     pub first_part: FirstPart,
     #[serde(default)]
     pub intro_parts: usize,
