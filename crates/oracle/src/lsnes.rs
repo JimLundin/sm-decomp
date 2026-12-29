@@ -534,8 +534,8 @@ impl core::str::FromStr for WramWord {
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         let bad = || format!("{text}: expected OFFSET=VALUE in hexadecimal");
         let (offset, value) = text.split_once('=').ok_or_else(bad)?;
-        let address = hex_word(offset).map_err(|_| bad())?;
-        let word = u16::from_str_radix(value, 16).map_err(|_| bad())?;
+        let address = hex_word(offset).ok().ok_or_else(bad)?;
+        let word = u16::from_str_radix(value, 16).ok().ok_or_else(bad)?;
         if matches!(usize::try_from(address), Ok(index) if index < WRAM.strict_sub(1)) {
             Ok(Self {
                 offset: address,

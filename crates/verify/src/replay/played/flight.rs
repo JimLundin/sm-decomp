@@ -225,15 +225,14 @@ pub(crate) fn restored<T: serde::Serialize + PartialEq, Saved: serde::de::Deseri
     owner: &str,
     restore: impl FnOnce(Saved) -> Result<T, Outcome>,
 ) -> Result<T, Outcome> {
-    let failure = || data_failure(Some(cut), owner);
     let bytes =
         canonical::try_to_bytes(original).map_err(|_| Outcome::CheckpointFailure { cut })?;
-    let saved = canonical::from_bytes(&bytes).map_err(|_| failure())?;
+    let saved = canonical::from_bytes(&bytes).map_err(|_| data_failure(Some(cut), owner))?;
     let restored = restore(saved)?;
     if original == &restored {
         Ok(())
     } else {
-        Err(failure())
+        Err(data_failure(Some(cut), owner))
     }?;
     Ok(restored)
 }

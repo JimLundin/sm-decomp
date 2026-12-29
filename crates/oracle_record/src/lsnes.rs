@@ -381,7 +381,9 @@ impl ApuRow {
 fn decode_apu(bytes: &[u8], stream_length: usize) -> Result<Vec<ApuAccess>, RawError> {
     let short = || RawError::StreamsCutShort(stream_length);
     let (&count, records) = bytes.split_first_chunk::<4>().ok_or_else(short)?;
-    let total = usize::try_from(u32::from_le_bytes(count)).map_err(|_| short())?;
+    let total = usize::try_from(u32::from_le_bytes(count))
+        .ok()
+        .ok_or_else(short)?;
     let length = total.checked_mul(APU_ROW_WIDTH).ok_or_else(short)?;
     let (accesses, tail) = records.split_at_checked(length).ok_or_else(short)?;
     if tail.is_empty() {

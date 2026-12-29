@@ -57,7 +57,7 @@ impl Picture {
             .map(|range| reached.get(range).map(patch_mask))
             .collect::<Option<Vec<u16>>>()
             .ok_or_else(bad)?;
-        self.cells = masks.try_into().map_err(|_| bad())?;
+        self.cells = masks.try_into().ok().ok_or_else(bad)?;
         Ok(())
     }
 

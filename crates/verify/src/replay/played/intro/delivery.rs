@@ -497,9 +497,12 @@ fn checked_advance(
     input: super::InputCut<'_>,
     cut: u64,
 ) -> Result<Option<Box<IntroReport>>, Outcome> {
-    let failure = || Outcome::CheckpointFailure { cut };
-    let saved = live.save().map_err(|_| failure())?;
-    let mut restored = live.restore_from(&saved).map_err(|_| failure())?;
+    let saved = live
+        .save()
+        .map_err(|_| Outcome::CheckpointFailure { cut })?;
+    let mut restored = live
+        .restore_from(&saved)
+        .map_err(|_| Outcome::CheckpointFailure { cut })?;
     let turn = match admission {
         Admission::Opening => opening_turn(input, cut)?,
         Admission::Restoring => restoring_turn(input, cut)?,
@@ -516,7 +519,7 @@ fn checked_advance(
         frame_fault(intro_fault)
     })?;
     if restored.advance(scene_input.into()).as_ref() != Ok(&output) || &restored != live {
-        Err(failure())
+        Err(Outcome::CheckpointFailure { cut })
     } else {
         Ok(())
     }?;
