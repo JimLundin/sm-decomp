@@ -477,7 +477,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
         standing: None,
         shaft_track: None,
         graphics: None,
-        wall_jump_dust_art: None,
+        jump_dust_art: None,
         depths: depths(),
         door_program: door_fixture::reference(),
         vent_content: vent_fixture::vent_content(),

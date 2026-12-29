@@ -14,10 +14,7 @@ pub(super) fn advance(
     let Some(player) = her else {
         return Ok(DustPlacement::None);
     };
-    let art = content
-        .wall_jump_dust_art
-        .as_ref()
-        .ok_or(Fault::WallJumpDustArt)?;
+    let art = content.jump_dust_art.as_ref().ok_or(Fault::DustArt)?;
     let clip = art.clip();
     let drawing = player
         .touchdown_moves()
@@ -39,7 +36,7 @@ pub(crate) fn append(
         DustPlacement::SmallSprite { left, top, look } => {
             let attributes = art
                 .map(|sheet| sheet.attributes(look))
-                .ok_or(Fault::WallJumpDustArt)?;
+                .ok_or(Fault::DustArt)?;
             let mut draw = SpriteDraw::default();
             draw.lone(
                 Pair {

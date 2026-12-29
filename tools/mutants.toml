@@ -2693,7 +2693,7 @@ name = "shaft-wall-jump-dust-omits-picture"
 responsibility = "played"
 rule = "samus-appearance/WallJumpDustPicture"
 file = "crates/game/src/production/systems/shaft_picture.rs"
-before = "dust::append(batch, dust, content.wall_jump_dust_art.as_ref())?;"
+before = "dust::append(batch, dust, content.jump_dust_art.as_ref())?;"
 after = "let _ = dust;"
 case = "chain-any-0010-DF8D/0-518"
 
