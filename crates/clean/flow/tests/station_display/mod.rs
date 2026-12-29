@@ -59,16 +59,20 @@ pub(crate) struct DisplayVector {
 }
 
 fn display_observation(vector: &DisplayVector) -> SceneObservation<(), ()> {
-    let observed = match (vector.station, vector.destination) {
-        (StageName::Dark, None) => StationObservation::Stage(StationStage::Dark),
-        (StageName::Setup, None) => StationObservation::Stage(StationStage::Setup),
-        (StageName::Running, None) => StationObservation::Stage(StationStage::Running),
-        (StageName::HandedOff, Some(destination)) => {
-            StationObservation::HandOnPending(hands_on(destination))
-        }
-        (_, _) => panic!("a hand-off alone names its destination"),
-    };
+    let observed = station_observation(vector).expect("a hand-off alone names its destination");
     SceneObservation::Station(observed)
+}
+
+fn station_observation(vector: &DisplayVector) -> Option<StationObservation<(), ()>> {
+    match (vector.station, vector.destination) {
+        (StageName::Dark, None) => Some(StationObservation::Stage(StationStage::Dark)),
+        (StageName::Setup, None) => Some(StationObservation::Stage(StationStage::Setup)),
+        (StageName::Running, None) => Some(StationObservation::Stage(StationStage::Running)),
+        (StageName::HandedOff, Some(destination)) => {
+            Some(StationObservation::HandOnPending(hands_on(destination)))
+        }
+        (_, _) => None,
+    }
 }
 
 const fn opening_name(opening: StationOpening) -> Opening {

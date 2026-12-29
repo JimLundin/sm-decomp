@@ -590,10 +590,14 @@ fn event_name(event: &OpeningEvent) -> Option<String> {
 }
 
 fn selected(event: &OpeningEvent) -> Option<&MusicSelection> {
-    if let OpeningEvent::Service(selection) = event {
-        selection.as_ref()
-    } else {
-        None
+    match event {
+        OpeningEvent::Service(selection) => selection.as_ref(),
+        OpeningEvent::Work(_)
+        | OpeningEvent::LoadReturned(_)
+        | OpeningEvent::Sample(..)
+        | OpeningEvent::Offer { .. }
+        | OpeningEvent::Effects(_)
+        | OpeningEvent::Admitted(_) => None,
     }
 }
 
@@ -604,21 +608,29 @@ struct SceneSample {
 }
 
 fn sampled(event: &OpeningEvent) -> Option<SceneSample> {
-    if let OpeningEvent::Sample(owner, sample) = event {
-        Some(SceneSample {
+    match event {
+        OpeningEvent::Sample(owner, sample) => Some(SceneSample {
             owner: *owner,
             reply: sample.clone(),
-        })
-    } else {
-        None
+        }),
+        OpeningEvent::Work(_)
+        | OpeningEvent::Service(_)
+        | OpeningEvent::LoadReturned(_)
+        | OpeningEvent::Offer { .. }
+        | OpeningEvent::Effects(_)
+        | OpeningEvent::Admitted(_) => None,
     }
 }
 
 fn offered(event: &OpeningEvent) -> Option<&MusicRequest> {
-    if let OpeningEvent::Offer { request, .. } = event {
-        Some(request)
-    } else {
-        None
+    match event {
+        OpeningEvent::Offer { request, .. } => Some(request),
+        OpeningEvent::Work(_)
+        | OpeningEvent::Service(_)
+        | OpeningEvent::LoadReturned(_)
+        | OpeningEvent::Sample(..)
+        | OpeningEvent::Effects(_)
+        | OpeningEvent::Admitted(_) => None,
     }
 }
 
@@ -631,11 +643,7 @@ impl Work {
     ) -> OpeningWorkReport {
         match (self.owner, reached) {
             (Mode::PowerOn, OpeningSceneWork::PowerOn(_)) => {
-                OpeningWorkReport::PowerOn(match self.end {
-                    None => BootProgress::Running,
-                    Some(ModeEnd::BootSettled) => BootProgress::Settled,
-                    Some(end) => panic!("{at}: PowerOn cannot report {end:?}"),
-                })
+                OpeningWorkReport::PowerOn(self.boot_progress(at))
             }
             (Mode::Title, &OpeningSceneWork::Title(frame)) => self.title_report(frame, scene),
             (Mode::Options, OpeningSceneWork::Options(_)) => self.options_report(scene),
@@ -648,6 +656,18 @@ impl Work {
             }
             (Mode::FlightToCeres, OpeningSceneWork::Flight(music)) => self.flight_report(music),
             (owner, actual) => panic!("{at}: {owner:?} expected work, got {actual:?}"),
+        }
+    }
+
+    fn boot_progress(&self, at: &str) -> BootProgress {
+        assert_eq!(
+            self.end.filter(|&end| end != ModeEnd::BootSettled),
+            None,
+            "{at}: PowerOn cannot report it"
+        );
+        match self.end {
+            None => BootProgress::Running,
+            Some(_) => BootProgress::Settled,
         }
     }
 

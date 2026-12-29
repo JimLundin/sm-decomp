@@ -50,6 +50,15 @@ enum MenuExit {
     Offered(WayOut),
 }
 
+impl MenuExit {
+    const fn way_out(self) -> Option<WayOut> {
+        match self {
+            Self::Offered(way_out) => Some(way_out),
+            Self::NoReport => None,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum Target {
     Refused,
@@ -169,10 +178,8 @@ fn check_refused(vector: &FileStartVector) {
 fn check_routed(vector: &FileStartVector) {
     let id = &vector.id;
     let route = vector.route.expect("a route");
-    let way_out = match vector.menu_exit {
-        MenuExit::Offered(way_out) => way_out,
-        MenuExit::NoReport => panic!("{id}: a menu exit"),
-    };
+    assert_ne!(vector.menu_exit, MenuExit::NoReport, "{id}: a menu exit");
+    let way_out = vector.menu_exit.way_out().expect("a menu exit");
     assert_eq!(way_out.file_begins(), Some(route), "{id}: menu exit");
     let end = file_start_end(route);
     assert_eq!(Report::End(end), vector.report, "{id}: report");
