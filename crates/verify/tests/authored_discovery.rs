@@ -292,9 +292,19 @@ fn check_window_edges(scenes: &Hatches) {
 fn an_unresolved_hatch_drawing_is_refused_at_admission() {
     let scenes = scenes().unwrap();
     let mut hatch = scenes.quick.clip.clone();
-    let Some(types::program::Step::Show { shows, .. }) = hatch.steps_mut().first_mut() else {
-        panic!("quick hatch starts with a picture");
-    };
+    let shows = hatch
+        .steps_mut()
+        .first_mut()
+        .and_then(|step| match step {
+            types::program::Step::Show { shows, .. } => Some(shows),
+            types::program::Step::Goto(_)
+            | types::program::Step::Repeat { .. }
+            | types::program::Step::Signal(_)
+            | types::program::Step::Spawn(_)
+            | types::program::Step::Family(_)
+            | types::program::Step::End => None,
+        })
+        .expect("quick hatch starts with a picture");
     shows.drawing = scenes::discovery::scene::DrawingRef(1);
     assert_eq!(scenes.scene(hatch), Err("discovery picture"));
 }
