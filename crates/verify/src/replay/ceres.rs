@@ -313,9 +313,9 @@ pub(crate) fn initial(
 }
 
 fn modeled_presentation(door: &CeresDoor, program: &DoorProgram) -> Option<DoorObservation> {
-    let show = door.presentation(program)?;
+    let show = door.presentation(program).copied()?;
     Some(DoorObservation {
-        presentation: *show,
+        presentation: show,
         ridley_draw: show.ridley_draw(door.kind()),
     })
 }
