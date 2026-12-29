@@ -2122,7 +2122,7 @@ fn differ<T: PartialEq + Debug>(field: &str, actual: &T, expected: &T) -> Option
     }
 }
 
-fn cell_differences(actual: &RoomCells, expected: &RoomCells) -> Vec<String> {
+fn cell_differences(actual: &RoomCells, expected: &RoomCells) -> impl Iterator<Item = String> {
     let width = usize::from(actual.width());
     [
         differ("room width", &actual.width(), &expected.width()),
@@ -2134,10 +2134,9 @@ fn cell_differences(actual: &RoomCells, expected: &RoomCells) -> Vec<String> {
             .cells()
             .iter()
             .enumerate()
-            .map(|(count, got)| cell_difference(width, count, got, expected)),
+            .map(move |(count, got)| cell_difference(width, count, got, expected)),
     )
     .flatten()
-    .collect()
 }
 
 fn cell_difference(
@@ -2180,7 +2179,6 @@ fn check(
         .enumerate()
         .filter_map(|(number, (got, want))| differ(&format!("place {number}"), got, want));
     cell_differences(&state.cells, &expected.cells)
-        .into_iter()
         .chain(places)
         .chain(
             [

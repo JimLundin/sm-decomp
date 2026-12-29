@@ -465,7 +465,7 @@ fn reported_frame(report: Option<&FileSelectReport>) -> FrameOfWork {
     observed.frame
 }
 
-fn report_failures(after: &After, reports: &[FileSelectReport]) -> Vec<String> {
+fn report_failures(after: &After, reports: &[FileSelectReport]) -> impl Iterator<Item = String> {
     let expected = menu_offers::expected(after.requests.as_deref().unwrap_or_default());
     let actual = Vec::from_iter(
         reports
@@ -491,10 +491,9 @@ fn report_failures(after: &After, reports: &[FileSelectReport]) -> Vec<String> {
     ]
     .into_iter()
     .flatten()
-    .collect()
 }
 
-fn state_failures(after: &After, state: &Flat) -> Vec<String> {
+fn state_failures(after: &After, state: &Flat) -> impl Iterator<Item = String> {
     [
         compare("stage", after.stage.as_ref(), Some(&state.stage)),
         compare(
@@ -523,7 +522,6 @@ fn state_failures(after: &After, state: &Flat) -> Vec<String> {
     ]
     .into_iter()
     .flatten()
-    .collect()
 }
 
 fn played_failures(
@@ -532,7 +530,6 @@ fn played_failures(
     state: FileSelectState,
 ) -> Vec<String> {
     report_failures(after, reports)
-        .into_iter()
         .chain(state_failures(after, &flat(state)))
         .collect()
 }

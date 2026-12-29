@@ -890,7 +890,7 @@ fn hand_on_difference(output: &OutputRow, actual: &State) -> Option<String> {
     }
 }
 
-fn event_differences(output: &OutputRow, report: &FlightReport) -> Vec<String> {
+fn event_differences(output: &OutputRow, report: &FlightReport) -> impl Iterator<Item = String> {
     [
         completion_difference(output, report),
         typed_difference(output, report),
@@ -899,7 +899,6 @@ fn event_differences(output: &OutputRow, report: &FlightReport) -> Vec<String> {
     ]
     .into_iter()
     .flatten()
-    .collect()
 }
 
 fn completion_difference(output: &OutputRow, report: &FlightReport) -> Option<String> {

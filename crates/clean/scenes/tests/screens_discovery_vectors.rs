@@ -675,13 +675,12 @@ fn observe(
 
 fn mismatches(expected: &Fields, observed: &Fields) -> Vec<String> {
     egg_mismatches(expected, observed)
-        .into_iter()
         .chain(baby_mismatches(expected, observed))
         .chain(output_mismatches(expected, observed))
         .collect()
 }
 
-fn egg_mismatches(expected: &Fields, observed: &Fields) -> Vec<String> {
+fn egg_mismatches(expected: &Fields, observed: &Fields) -> impl Iterator<Item = String> {
     [
         mismatch("phase", expected.phase.as_ref(), observed.phase.as_ref()),
         mismatch(
@@ -700,10 +699,9 @@ fn egg_mismatches(expected: &Fields, observed: &Fields) -> Vec<String> {
     ]
     .into_iter()
     .flatten()
-    .collect()
 }
 
-fn baby_mismatches(expected: &Fields, observed: &Fields) -> Vec<String> {
+fn baby_mismatches(expected: &Fields, observed: &Fields) -> impl Iterator<Item = String> {
     [
         mismatch("x", expected.x.as_ref(), observed.x.as_ref()),
         mismatch("y", expected.y.as_ref(), observed.y.as_ref()),
@@ -720,10 +718,9 @@ fn baby_mismatches(expected: &Fields, observed: &Fields) -> Vec<String> {
     ]
     .into_iter()
     .flatten()
-    .collect()
 }
 
-fn output_mismatches(expected: &Fields, observed: &Fields) -> Vec<String> {
+fn output_mismatches(expected: &Fields, observed: &Fields) -> impl Iterator<Item = String> {
     [
         mismatch("sound", expected.sound.as_ref(), observed.sound.as_ref()),
         mismatch("reply", expected.reply.as_ref(), observed.reply.as_ref()),
@@ -746,7 +743,6 @@ fn output_mismatches(expected: &Fields, observed: &Fields) -> Vec<String> {
     ]
     .into_iter()
     .flatten()
-    .collect()
 }
 
 fn mismatch<T: PartialEq + fmt::Debug>(

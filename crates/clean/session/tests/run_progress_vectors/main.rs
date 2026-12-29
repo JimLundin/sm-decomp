@@ -113,7 +113,7 @@ fn ammo_difference(ammo: Ammo, stock: Stock, expected: &Supplies) -> Option<Stri
     )
 }
 
-fn inventory_differences(a: &Inventory, e: &Inventory) -> Vec<String> {
+fn inventory_differences(a: &Inventory, e: &Inventory) -> impl Iterator<Item = String> {
     let ammunition = a
         .supplies
         .ammunition
@@ -134,10 +134,9 @@ fn inventory_differences(a: &Inventory, e: &Inventory) -> Vec<String> {
     .into_iter()
     .chain(ammunition)
     .flatten()
-    .collect()
 }
 
-fn record_differences(observed: &Progress, wanted: &Progress) -> Vec<String> {
+fn record_differences(observed: &Progress, wanted: &Progress) -> impl Iterator<Item = String> {
     [
         difference("events", &observed.events, &wanted.events),
         difference("zebetites", &observed.zebetites, &wanted.zebetites),
@@ -150,12 +149,10 @@ fn record_differences(observed: &Progress, wanted: &Progress) -> Vec<String> {
     ]
     .into_iter()
     .flatten()
-    .collect()
 }
 
 fn differences(actual: &Progress, expected: &Progress) -> Vec<String> {
     let fields: Vec<String> = inventory_differences(&actual.inventory, &expected.inventory)
-        .into_iter()
         .chain(record_differences(actual, expected))
         .collect();
     if fields.is_empty() {
