@@ -472,35 +472,63 @@ fn version(
     enemy_sheets: &mut EnemySheets,
 ) -> Result<Version, Refused> {
     let room = source.room.id;
-    let index = TilesetIndex(state.tileset);
-    let tileset = TILESETS
-        .iter()
-        .find(|entry| entry.address == index)
-        .map(|entry| entry.id)
-        .ok_or_else(|| room_refusal(room, "tileset", Why::Unknown))?;
+    let tileset = tileset_id(room, TilesetIndex(state.tileset))?;
     let back = match state.layers.layer2 {
         Some(_) => Back::Level,
         None => Back::Background,
     };
     source.validate_shape(&state)?;
     let in_room = |error: Refused| error.in_record(&format!("room {}", room.0));
-    let setup = match (state.setup_code.bank, state.setup_code.offset) {
+    let setup = room_setup(room, state.setup_code)?;
+    let music = data::assets::music::room_music(state.music.data, state.music.track)
+        .ok_or_else(|| room_refusal(room, "music", Why::Unknown))?;
+    let enemies = crate::actors::graphics_set(image, state.enemy_set).map_err(in_room)?;
+    let EnemyTileLoads {
+        starting_enemy_tiles,
+        door_enemy_tiles,
+    } = enemy_tile_loads(image, source.room, state.enemy_set, enemy_sheets)?;
+    Ok(Version {
+        music,
+        level: state.layers.layer1,
+        scrolls: state.scroll_areas,
+        tileset,
+        back,
+        plms: state.plms,
+        enemies,
+        starting_enemy_tiles,
+        door_enemy_tiles,
+        population: crate::actors::room_population(image, state.enemy_population)
+            .map_err(in_room)?,
+        setup,
+    })
+}
+
+fn tileset_id(room: RoomId, index: TilesetIndex) -> Result<TilesetId, Refused> {
+    TILESETS
+        .iter()
+        .find(|entry| entry.address == index)
+        .map(|entry| entry.id)
+        .ok_or_else(|| room_refusal(room, "tileset", Why::Unknown))
+}
+
+fn room_setup(room: RoomId, setup_code: RomAddress) -> Result<RoomSetup, Refused> {
+    match (setup_code.bank, setup_code.offset) {
         (ROOM_BANK, 0x91bc | 0x91d5) => Ok(RoomSetup::Nothing),
         (ROOM_BANK, 0xc96e) => Ok(RoomSetup::CeresHazeDoorShut { top: [15, 38] }),
         (ROOM_BANK, 0xc976) => Ok(RoomSetup::CeresHaze),
         (ROOM_BANK, 0xc97b) => Ok(RoomSetup::CeresRidleyHaze),
         _ => Err(room_refusal(room, "setup", Why::Unknown)),
-    }?;
-    let music = data::assets::music::room_music(state.music.data, state.music.track)
-        .ok_or_else(|| room_refusal(room, "music", Why::Unknown))?;
-    let level = state.layers.layer1;
-    let scrolls = state.scroll_areas;
-    let plms = state.plms;
-    let enemies = crate::actors::graphics_set(image, state.enemy_set).map_err(in_room)?;
-    let EnemyTileLoads {
-        starting_enemy_tiles,
-        door_enemy_tiles,
-    } = match source.room.enemy_tiles {
+    }
+}
+
+fn enemy_tile_loads(
+    image: Lorom<'_>,
+    native: NativeRoom,
+    enemy_set: RomAddress,
+    enemy_sheets: &mut EnemySheets,
+) -> Result<EnemyTileLoads, Refused> {
+    let in_room = |error: Refused| error.in_record(&format!("room {}", native.id.0));
+    Ok(match native.enemy_tiles {
         EnemyTiles::None => EnemyTileLoads {
             starting_enemy_tiles: Vec::new(),
             door_enemy_tiles: Vec::new(),
@@ -508,7 +536,7 @@ fn version(
         EnemyTiles::Initial => EnemyTileLoads {
             starting_enemy_tiles: crate::actors::starting_enemy_tiles(
                 image,
-                state.enemy_set,
+                enemy_set,
                 enemy_sheets,
             )
             .map_err(in_room)?,
@@ -516,23 +544,9 @@ fn version(
         },
         EnemyTiles::Passage => EnemyTileLoads {
             starting_enemy_tiles: Vec::new(),
-            door_enemy_tiles: crate::actors::door_enemy_tiles(image, state.enemy_set, enemy_sheets)
+            door_enemy_tiles: crate::actors::door_enemy_tiles(image, enemy_set, enemy_sheets)
                 .map_err(in_room)?,
         },
-    };
-    Ok(Version {
-        music,
-        level,
-        scrolls,
-        tileset,
-        back,
-        plms,
-        enemies,
-        starting_enemy_tiles,
-        door_enemy_tiles,
-        population: crate::actors::room_population(image, state.enemy_population)
-            .map_err(in_room)?,
-        setup,
     })
 }
 
