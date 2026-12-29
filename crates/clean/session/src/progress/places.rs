@@ -12,8 +12,9 @@ pub struct DoorId(pub u16);
 pub struct Remembered<Id: Ord>(pub BTreeSet<Id>);
 
 impl<Id: Ord + Copy> Remembered<Id> {
-    pub(crate) fn remember(&mut self, id: Option<Id>) {
-        self.0.extend(id);
+    #[must_use]
+    pub(crate) fn remembered(&self, id: Option<Id>) -> Self {
+        Self(self.0.iter().copied().chain(id).collect())
     }
 
     #[must_use]

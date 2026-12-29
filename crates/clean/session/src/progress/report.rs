@@ -53,10 +53,10 @@ impl Progress {
             Report::ZebetiteDestroyed => self.zebetites = self.zebetites.destroyed_one(),
             Report::Defeated { boss, area } => self.defeated[area].insert(boss),
             Report::Taken { pickup, location } => {
-                self.emptied.remember(location);
+                self.emptied = self.emptied.remembered(location);
                 return self.inventory.take(pickup, &rules.switches_off);
             }
-            Report::DoorOpened(door) => self.opened.remember(door),
+            Report::DoorOpened(door) => self.opened = self.opened.remembered(door),
             Report::MapStation(area) => self.maps = changed_in(self.maps, area, downloaded),
             Report::MapOnArrival(entered) => {
                 self.maps = changed_in(self.maps, entered, MapStatus::entered);
