@@ -73,7 +73,7 @@ impl Playback {
                     sample,
                 },
                 OpeningMusicPass::Open,
-            ) if Some(*room) == self.scene.intro.stage.room()
+            ) if Some(room) == self.scene.intro.stage.room().as_ref()
                 && self.opening.music().set_loading().is_none()
                 && sample.music == self.opening.music().reply()
                 && frame.stage_step == IntroReport::empty() =>
