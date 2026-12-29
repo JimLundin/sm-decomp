@@ -125,7 +125,6 @@ pub struct Content {
     pub samus_uploads: Option<std::sync::Arc<[data::assets::samus::TileUpload]>>,
     #[serde(with = "serde_big_array::BigArray")]
     pub colour_groups: [ColourGroup; PALETTE_SLOTS],
-    #[serde(serialize_with = "serialize_rooms")]
     pub rooms: Rooms,
     pub loader: rooms::loader::LoaderContent,
     pub owner_sets: render::OwnerSets,
@@ -139,10 +138,6 @@ pub struct Content {
     pub ridley_ribs_art: Option<data::assets::ridley_ribs::Art>,
     pub warning: Option<warning::Content>,
     pub ridley_picture: Option<actors::bosses::ridley::art::RidleyArt>,
-}
-
-fn serialize_rooms<S: serde::Serializer>(rooms: &Rooms, serializer: S) -> Result<S::Ok, S::Error> {
-    (&rooms.world, &rooms.tilesets, &rooms.actors.beacon).serialize(serializer)
 }
 
 fn serialize_track<S: serde::Serializer>(
