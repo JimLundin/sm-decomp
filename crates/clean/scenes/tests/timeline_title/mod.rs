@@ -81,8 +81,14 @@ impl TitleTurn {
                 *countdown = Some(DemoCountdown::whole(self.rules.demo_wait));
                 TimelinePhaseProgress::Done
             }
-            Cue::CountOrLeave => self.counted_turn(display, countdown),
-            Cue::Exit(_) => panic!("a title exit doesn't run phase work"),
+            other @ (Cue::CountOrLeave | Cue::Exit(_)) => {
+                assert_eq!(
+                    other,
+                    Cue::CountOrLeave,
+                    "a title exit doesn't run phase work"
+                );
+                self.counted_turn(display, countdown)
+            }
         }
     }
 

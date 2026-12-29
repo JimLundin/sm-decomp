@@ -526,16 +526,30 @@ fn check_geometry_origin(
             assert_redirect_refusal(label, case, admitted, &at_origin);
             case.expect.retained(label, &installed, &at_origin);
         }
-        ResultKind::StandInCycle => assert_eq!(
-            admitted,
-            Err(ScrollUnsupported::StandInCycle(xy(first_stand_in(case)))),
-            "{label}"
-        ),
-        other @ (ResultKind::Movement
+        other @ (ResultKind::StandInCycle
+        | ResultKind::Movement
         | ResultKind::DuplicatePlacement
         | ResultKind::PendingPlacement
-        | ResultKind::Inside) => panic!("{label}: unexpected geometry result {other:?}"),
+        | ResultKind::Inside) => assert_cycle_refusal(label, case, other, admitted),
     }
+}
+
+fn assert_cycle_refusal(
+    label: &str,
+    case: &GeometryCase,
+    result: ResultKind,
+    admitted: Result<(), ScrollUnsupported>,
+) {
+    assert_eq!(
+        result,
+        ResultKind::StandInCycle,
+        "{label}: unexpected geometry result {result:?}"
+    );
+    assert_eq!(
+        admitted,
+        Err(ScrollUnsupported::StandInCycle(xy(first_stand_in(case)))),
+        "{label}"
+    );
 }
 
 fn complete_geometry(label: &str, case: &GeometryCase, admitted: InitialRoom) {
@@ -708,12 +722,19 @@ fn assert_places_refusal(label: &str, case: &PlacesCase, actual: Result<(), Scro
         ResultKind::DuplicatePlacement => {
             ScrollUnsupported::DuplicatePlacement(xy(case.scrolls.first().cell))
         }
-        ResultKind::PendingPlacement => ScrollUnsupported::PendingPlacement,
-        other @ (ResultKind::Visits
+        other @ (ResultKind::PendingPlacement
+        | ResultKind::Visits
         | ResultKind::Movement
         | ResultKind::StandIn
         | ResultKind::StandInCycle
-        | ResultKind::Inside) => panic!("{label}: unexpected place result {other:?}"),
+        | ResultKind::Inside) => {
+            assert_eq!(
+                other,
+                ResultKind::PendingPlacement,
+                "{label}: unexpected place result {other:?}"
+            );
+            ScrollUnsupported::PendingPlacement
+        }
     };
     assert_eq!(actual, Err(expected), "{label}");
 }
