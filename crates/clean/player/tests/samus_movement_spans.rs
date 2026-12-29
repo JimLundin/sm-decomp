@@ -29,7 +29,10 @@ impl World for SolidRoom {
             None
         };
         let mut cells = span.geometric_cells().enumerate();
-        move || answer(span, cells.next(), whole_row_limit)
+        move || {
+            let (number, cell) = cells.next().ok_or(Overread::Span(span))?;
+            answer(span, number, cell, whole_row_limit)
+        }
     }
     fn lets_through(&self, _: Cell, _: Way) -> Result<types::TouchPassage, Overread> {
         Ok(types::TouchPassage::Blocked)
@@ -41,10 +44,10 @@ impl World for SolidRoom {
 
 fn answer(
     span: Span,
-    read: Option<(usize, GridCell)>,
+    number: usize,
+    cell: GridCell,
     whole_row_limit: Option<u16>,
 ) -> Result<SpanCell, Overread> {
-    let (number, cell) = read.ok_or(Overread::Span(span))?;
     if matches!(whole_row_limit, Some(limit) if number >= usize::from(limit)) {
         Err(Overread::Row(span))
     } else {
