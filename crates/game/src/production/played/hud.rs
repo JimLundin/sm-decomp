@@ -178,28 +178,16 @@ fn hud_inputs(
     }: HudTurn,
 ) -> FrameInputs {
     let ItemButtons { select, cancel } = hud.buttons;
-    let Wrapping(x) = after_moves.x.pixel();
-    let Wrapping(y) = after_moves.y.pixel();
     FrameInputs {
         frame: clock.count,
         stock_at_start: hud.stock_at_start,
-        moved_by: if state.is_elevator_locked() {
-            MovedBy::Elevator
-        } else {
-            MovedBy::Player
-        },
+        moved_by: moved_by(state),
         controls: Controls {
             select,
             cancel,
             facing: state.samus.movement.pose.facing,
         },
-        mini_map: MiniMapInputs {
-            runs: hud::MiniMapTurn::Runs,
-            turned_on: hud::MiniMapWake::Unchanged,
-            position: Pair { x, y },
-            room: state.passage.map_room,
-            map_collected: hud.map_collected,
-        },
+        mini_map: mini_map(state, &hud, after_moves),
         mother_brain_falls: hud::MotherBrainFall::NoFall,
         energy,
         supplies,
@@ -212,6 +200,26 @@ fn hud_inputs(
             start: countdown_start,
             finished: FinishedFrames(clock.finished_frames),
         },
+    }
+}
+
+const fn moved_by(state: &super::State) -> MovedBy {
+    if state.is_elevator_locked() {
+        MovedBy::Elevator
+    } else {
+        MovedBy::Player
+    }
+}
+
+fn mini_map(state: &super::State, hud: &HudFrame, after_moves: types::Position) -> MiniMapInputs {
+    let Wrapping(x) = after_moves.x.pixel();
+    let Wrapping(y) = after_moves.y.pixel();
+    MiniMapInputs {
+        runs: hud::MiniMapTurn::Runs,
+        turned_on: hud::MiniMapWake::Unchanged,
+        position: Pair { x, y },
+        room: state.passage.map_room,
+        map_collected: hud.map_collected,
     }
 }
 
