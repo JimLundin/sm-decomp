@@ -906,7 +906,7 @@ fn run(vector: &Vector, library: &Library) -> Result<(), String> {
             vector.id, vector.source
         ));
     }
-    if before.cannon.may_follow() == after.cannon.may_follow() {
+    if before.cannon.can_follow() == after.cannon.can_follow() {
         Ok(())
     } else {
         Err(format!(
