@@ -94,15 +94,13 @@ impl Cartridge {
 
     pub fn capture_shaft_save(
         &self,
-        room: (
-            &crate::production::played::State,
-            &session::progress::Progress,
-        ),
-        location: (types::Area, types::StationId),
+        room: &crate::production::played::State,
+        progress: &session::progress::Progress,
+        location: crate::production::played::save_snapshot::SaveLocation,
     ) -> Result<crate::production::played::save_snapshot::Capture, Fault> {
         let selected = self.started().ok_or(Fault::FileUnstarted)?;
         if self.state.active.is_some() && self.state.pending == PendingAction::Idle {
-            crate::production::played::save_snapshot::capture(selected, room, location)
+            crate::production::played::save_snapshot::capture(selected, room, progress, location)
                 .ok_or(Fault::CartridgeReceipt)
         } else {
             Err(Fault::CartridgeReceipt)

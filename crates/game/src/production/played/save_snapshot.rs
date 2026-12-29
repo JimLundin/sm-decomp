@@ -6,11 +6,17 @@ use types::save_files::ExploredCells;
 use types::supplies::Stock;
 use types::{Area, StationId};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct SaveLocation {
+    pub area: Area,
+    pub station: StationId,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Capture {
     pub run: RunSnapshot,
     pub live_map: ExploredCells,
-    pub location: (Area, StationId),
+    pub location: SaveLocation,
 }
 
 pub(in crate::production) const fn equipped(
@@ -27,8 +33,9 @@ pub(in crate::production) const fn equipped(
 #[must_use]
 pub fn capture(
     selected: &RunSnapshot,
-    (room, progress): (&super::State, &session::progress::Progress),
-    location: (Area, StationId),
+    room: &super::State,
+    progress: &session::progress::Progress,
+    location: SaveLocation,
 ) -> Option<Capture> {
     let session::progress::Progress {
         inventory,

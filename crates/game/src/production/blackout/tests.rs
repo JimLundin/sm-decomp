@@ -1,9 +1,10 @@
 use super::{
-    Area, BlackoutPhase, BlackoutState, Cartridge, Clock, Content, Countdown, Cut, ElevatorArrival,
+    BlackoutPhase, BlackoutState, Cartridge, Clock, Content, Countdown, Cut, ElevatorArrival,
     ExploredCells, Fault, Figures, Format, Machine, OrdinaryHudInputs, Owners, Publication,
-    ScreenLight, ShaftStage, StandingFrame, StandingStrips, State, StationId, TimerActivity,
+    ScreenLight, ShaftStage, StandingFrame, StandingStrips, State, TimerActivity,
     TimerCentiseconds, Video, Work, WorkPass, save_files,
 };
+use crate::production::played::save_snapshot::SaveLocation;
 use crate::state::video::VramWord;
 use ::save_files::SaveFormat;
 use ::save_files::{BatteryImage, EncodedRun, SaveFilesState};
@@ -12,6 +13,7 @@ use scenes::blackout::{
     WaitPasses,
 };
 use types::supplies::{Reserve, ReserveMode, Supplies};
+use types::{Area, StationId};
 
 pub(in crate::production) fn ordinary() -> OrdinaryHudInputs {
     OrdinaryHudInputs {
@@ -83,6 +85,11 @@ fn pending() -> Pending {
     }
 }
 
+const CERES_START: SaveLocation = SaveLocation {
+    area: Area::Ceres,
+    station: StationId(0),
+};
+
 fn pending_owners(format: &Format) -> Owners {
     Owners {
         scene: BlackoutState {
@@ -112,7 +119,7 @@ fn pending_owners(format: &Format) -> Owners {
         }),
         run: format.decode(&EncodedRun::zeroed()),
         live_map: ExploredCells::zeroed(),
-        location: (Area::Ceres, StationId(0)),
+        location: CERES_START,
         health: player::health::State {
             energy: player::health::EnergyAmount::ZERO,
             pending_loss: player::health::EnergyAmount::ZERO,

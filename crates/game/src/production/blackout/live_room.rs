@@ -3,6 +3,7 @@ use super::{
     OrdinaryHudInputs, Owners, Publication, Reach, RoomWork, State, TimerCentiseconds, WorkPass,
 };
 use crate::production::played::room_video::RoomVideo;
+use crate::production::played::save_snapshot::SaveLocation;
 use crate::production::played::{self, front_end};
 use actors::shaft::rotation::ElevatorLock;
 use flow::modes::HandOn;
@@ -160,9 +161,12 @@ impl LiveRoom {
         hud: LockedHud,
     ) -> Result<(State, Box<crate::state::video::Video>), TransferFault> {
         if self.is_awaiting_blank() && self.standing.is_some() {
-            let location = (room.passage.room.area, room.passage.station);
+            let location = SaveLocation {
+                area: room.passage.room.area,
+                station: room.passage.station,
+            };
             let capture = cartridge
-                .capture_shaft_save((room, progress), location)
+                .capture_shaft_save(room, progress, location)
                 .map_err(TransferFault::Cartridge)?;
             let state = State {
                 owners: Owners {
