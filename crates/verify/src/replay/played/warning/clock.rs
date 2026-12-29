@@ -57,25 +57,32 @@ pub(super) fn fields(
     clock: hud::BegunCountdown,
     publication: rooms::doors::PassagePublication,
 ) -> Result<ClockObservations, Outcome> {
-    let bad = || data_failure(Some(record.index), "Ceres countdown drawing");
     let display = crate::ppu::registers(&record.ppu);
-    if display.is_forced_blank()
-        || display.brightness == game::state::video::Brightness(0)
-        || !display.main_screen.contains(Layer::Objects)
-    {
-        return Ok(ClockObservations::default());
-    }
-
-    let area = Bounds::from_clock(clock);
-    let clock_picture = &room_video.clock_picture;
     let context = ClockScene {
         display: &display,
-        area,
+        area: Bounds::from_clock(clock),
         native_vram: &record.vram,
         played_vram: room_video.video.memory.vram.as_slice(),
         native_cgram: &record.cgram,
         played_cgram: room_video.video.memory.cgram.map(|CgramWord(bits)| bits),
     };
+    if display.is_forced_blank()
+        || display.brightness == game::state::video::Brightness(0)
+        || !display.main_screen.contains(Layer::Objects)
+    {
+        Ok(ClockObservations::default())
+    } else {
+        shown_clock(record, &room_video.clock_picture, publication, &context)
+    }
+}
+
+fn shown_clock(
+    record: &FrameRecord,
+    clock_picture: &game::production::played::clock_picture::ClockPicture,
+    publication: rooms::doors::PassagePublication,
+    context: &ClockScene<'_>,
+) -> Result<ClockObservations, Outcome> {
+    let bad = || data_failure(Some(record.index), "Ceres countdown drawing");
     let mut observations =
         context.draws(Drawing::Published, &record.oam, &clock_picture.published)?;
     if !publication.publishes() {
@@ -187,11 +194,11 @@ impl Bounds {
         let types::Pair { x, y } = clock.place.whole_pixels().pixels();
         Self {
             x: x.cast_signed(),
-            y: y.to_le_bytes()[0],
+            y: low_byte(y),
         }
     }
 
-    fn contains(self, &Piece { entry, obj_bits }: &Piece) -> bool {
+    fn has_piece(self, &Piece { entry, obj_bits }: &Piece) -> bool {
         let screen_x = i16::from(entry.x).wrapping_sub(i16::from(obj_bits & 1) << 8);
         let screen_y = i16::from(entry.y.wrapping_sub(self.y).cast_signed());
         (entry.attributes >> 1) & 7 == CLOCK_PALETTE
@@ -200,11 +207,16 @@ impl Bounds {
     }
 }
 
+const fn low_byte(value: u16) -> u8 {
+    let [low, _] = value.to_le_bytes();
+    low
+}
+
 fn attributed(pieces: &[Piece], area: Bounds) -> Vec<usize> {
     pieces
         .iter()
         .enumerate()
-        .filter(|&(_, piece)| area.contains(piece))
+        .filter(|&(_, piece)| area.has_piece(piece))
         .map(|(at, _)| at)
         .collect()
 }
