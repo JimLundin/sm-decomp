@@ -372,7 +372,7 @@ fn grid(grid: &CollisionGrid) -> Result<Vec<Observation>, Outcome> {
         .cells
         .iter()
         .map(cell_reading)
-        .collect::<Result<Vec<_>, Outcome>>()?;
+        .collect::<Result<Vec<CellReading>, Outcome>>()?;
     Ok(grid_fields(grid.size, cells))
 }
 

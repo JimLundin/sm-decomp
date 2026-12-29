@@ -890,7 +890,7 @@ pub(crate) fn wall(result: player::movement::WallTest) -> Result<Observation, Ou
 }
 
 pub(crate) fn reached(cells: impl Iterator<Item = types::Touch>) -> Result<Observation, Outcome> {
-    Observation::encoded(REACHED, &cells.collect::<Vec<_>>())
+    Observation::encoded(REACHED, &cells.collect::<Vec<types::Touch>>())
 }
 
 #[cfg(test)]
