@@ -243,13 +243,21 @@ fn native_shaft_lights_reach_the_palette_and_platform_on_their_own_cuts() {
 
 #[cfg(test)]
 fn platform_words(record: &FrameRecord) -> [u16; 4] {
-    record.vram[0x060e..=0x0611].try_into().unwrap()
+    record
+        .vram
+        .get(0x060e..=0x0611)
+        .expect("the platform words")
+        .try_into()
+        .unwrap()
 }
 
 #[cfg(test)]
 fn show_beacon(beacon: &data::assets::actors::BeaconColours, cut: &FrameRecord, request: Lights) {
     let step = request.beacon.unwrap();
-    let set = &beacon.sets[usize::from(step.place())];
+    let set = beacon
+        .sets
+        .get(usize::from(step.place()))
+        .expect("a beacon colour set");
     assert!(
         set.iter()
             .enumerate()
@@ -272,13 +280,13 @@ fn show_platform(
     after: &FrameRecord,
     request: Lights,
 ) {
-    let asset_index = match request.platform.unwrap() {
-        AlternatingLook::First => 0,
-        AlternatingLook::Second => 1,
+    let [first_tiles, second_tiles] = platform_rom;
+    let expected_tiles = match request.platform.unwrap() {
+        AlternatingLook::First => first_tiles,
+        AlternatingLook::Second => second_tiles,
     };
     let words = platform_words(after);
     let tiles = words.map(|word| word.to_le_bytes()[0]);
-    let expected_tiles = platform_rom[asset_index];
     assert!(tiles == expected_tiles, "platform tiles at {}", after.index);
     let high = words.map(|word| word.to_le_bytes()[1]);
     let before_high = platform_words(before).map(|word| word.to_le_bytes()[1]);

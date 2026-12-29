@@ -486,7 +486,7 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
         mut machine,
         content,
     } = pending_standing();
-    machine.video.memory.vram.as_mut_slice()[0x6100] = 0x55;
+    machine.video.memory.vram.write_word(0x6100, 0x55);
     machine.video.batch.oam.low[2] = OamEntry {
         x: 11,
         y: 18,
@@ -624,7 +624,7 @@ fn assert_standing_words(memory: &crate::state::video::VideoMemory) {
     } in STANDING_VRAM_WORDS
     {
         let word = usize::from(address);
-        assert_eq!(memory.vram.as_slice()[word], expected);
+        assert_eq!(memory.vram.as_slice().get(word), Some(&expected));
     }
 }
 
