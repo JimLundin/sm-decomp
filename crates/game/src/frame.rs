@@ -652,36 +652,35 @@ fn validate_blackout(
     }
 }
 
+const MISSING: ProductionFault = ProductionFault::WrongScope;
+
 fn advance_video_mode(
     world: &mut crate::State,
     scene: Option<&SceneContent>,
     rules: &Rules,
     input: SceneFrame<'_>,
 ) -> Result<SceneOutputs, ProductionFault> {
-    let video = world.video.as_mut();
-    let cartridge = world.cartridge.as_deref_mut();
-    let clock = &mut world.frame_clock;
-    let missing = ProductionFault::WrongScope;
     match (world.mode.as_mut(), scene, input) {
         (
             Some(ModeState::FrontEnd(front_end)),
             Some(SceneContent::FrontEnd(content)),
             SceneFrame::FrontEnd(cut),
-        ) => {
-            let front_end_rules = rules.front_end.as_ref().ok_or(missing)?;
-            front_end
-                .advance(
-                    (
-                        video.and_then(VideoState::platform_mut).ok_or(missing)?,
-                        cartridge.ok_or(missing)?,
-                        clock,
-                    ),
-                    (content, front_end_rules),
-                    cut,
-                )
-                .map(|out| SceneOutputs::FrontEnd(Box::new(out)))
-                .map_err(|fault| ProductionFault::Unsupported(Unsupported::FrontEnd(fault)))
-        }
+        ) => front_end
+            .advance(
+                (
+                    world
+                        .video
+                        .as_mut()
+                        .and_then(VideoState::platform_mut)
+                        .ok_or(MISSING)?,
+                    world.cartridge.as_deref_mut().ok_or(MISSING)?,
+                    &mut world.frame_clock,
+                ),
+                (content, rules.front_end.as_ref().ok_or(MISSING)?),
+                cut,
+            )
+            .map(|out| SceneOutputs::FrontEnd(Box::new(out)))
+            .map_err(|fault| ProductionFault::Unsupported(Unsupported::FrontEnd(fault))),
         (
             Some(ModeState::CeresFlight(flight)),
             Some(SceneContent::CeresFlight(content)),
@@ -692,9 +691,13 @@ fn advance_video_mode(
                     .advance(
                         (
                             flight,
-                            video.and_then(VideoState::platform_mut).ok_or(missing)?,
-                            cartridge,
-                            clock.as_mut().ok_or(missing)?,
+                            world
+                                .video
+                                .as_mut()
+                                .and_then(VideoState::platform_mut)
+                                .ok_or(MISSING)?,
+                            world.cartridge.as_deref_mut(),
+                            world.frame_clock.as_mut().ok_or(MISSING)?,
                         ),
                         cut,
                     )
@@ -715,12 +718,16 @@ fn advance_video_mode(
         ) => played
             .step_flyby(
                 (
-                    video.and_then(VideoState::room_mut).ok_or(missing)?,
-                    clock.as_mut().ok_or(missing)?,
-                    world.progress.as_mut().ok_or(missing)?,
+                    world
+                        .video
+                        .as_mut()
+                        .and_then(VideoState::room_mut)
+                        .ok_or(MISSING)?,
+                    world.frame_clock.as_mut().ok_or(MISSING)?,
+                    world.progress.as_mut().ok_or(MISSING)?,
                 ),
                 passing,
-                (content, rules.played.as_deref().ok_or(missing)?),
+                (content, rules.played.as_deref().ok_or(MISSING)?),
             )
             .map(|out| SceneOutputs::RidleyFlyby(Box::new(out)))
             .map_err(|fault| ProductionFault::Unsupported(Unsupported::Played(fault))),
@@ -731,9 +738,13 @@ fn advance_video_mode(
         ) => blackout
             .output(
                 (
-                    video.and_then(VideoState::platform_mut).ok_or(missing)?,
-                    cartridge.ok_or(missing)?,
-                    clock.as_mut().ok_or(missing)?,
+                    world
+                        .video
+                        .as_mut()
+                        .and_then(VideoState::platform_mut)
+                        .ok_or(MISSING)?,
+                    world.cartridge.as_deref_mut().ok_or(MISSING)?,
+                    world.frame_clock.as_mut().ok_or(MISSING)?,
                 ),
                 content,
                 cut,
@@ -743,6 +754,15 @@ fn advance_video_mode(
     }
 }
 
+fn escape_scope(world: &State) -> Result<(), AdmissionFault> {
+    let _ = world.progress.as_ref().ok_or(AdmissionFault::WrongScope)?;
+    let _ = world
+        .frame_clock
+        .as_ref()
+        .ok_or(AdmissionFault::WrongScope)?;
+    Ok(())
+}
+
 fn validate_escape(
     state: &escape_departure::State,
     world: &State,
@@ -750,12 +770,8 @@ fn validate_escape(
     rules: &Rules,
 ) -> Result<(), AdmissionFault> {
     let video = world.video.as_ref().and_then(VideoState::platform);
-    let _ = world.progress.as_ref().ok_or(AdmissionFault::WrongScope)?;
+    escape_scope(world)?;
     let cartridge = world.cartridge.as_deref();
-    let _ = world
-        .frame_clock
-        .as_ref()
-        .ok_or(AdmissionFault::WrongScope)?;
     match (state, content) {
         (
             escape_departure::State::Shaft(_) | escape_departure::State::Cinematics(_),
@@ -799,8 +815,6 @@ fn advance_escape(
     rules: &Rules,
     input: SceneFrame<'_>,
 ) -> Result<escape_departure::Output, ProductionFault> {
-    use escape_departure::Output;
-    let missing = ProductionFault::WrongScope;
     match (state, content, input) {
         (
             active @ (escape_departure::State::Shaft(_) | escape_departure::State::Cinematics(_)),
@@ -808,11 +822,11 @@ fn advance_escape(
             SceneFrame::Departure(departure_input),
         ) => active.advance(
             (
-                video.ok_or(missing)?,
-                cartridge.ok_or(missing)?,
-                clock.ok_or(missing)?,
+                video.ok_or(MISSING)?,
+                cartridge.ok_or(MISSING)?,
+                clock.ok_or(MISSING)?,
             ),
-            (progress.ok_or(missing)?, escape_content, rules.departure),
+            (progress.ok_or(MISSING)?, escape_content, rules.departure),
             departure_input.clone(),
         ),
         (
@@ -821,8 +835,8 @@ fn advance_escape(
             SceneFrame::Departure(departure_input),
         ) => run
             .advance(
-                (video.ok_or(missing)?, clock.ok_or(missing)?),
-                (progress.ok_or(missing)?, departure_content, rules.departure),
+                (video.ok_or(MISSING)?, clock.ok_or(MISSING)?),
+                (progress.ok_or(MISSING)?, departure_content, rules.departure),
                 departure_input.clone(),
             )
             .map_err(|fault| ProductionFault::Unsupported(Unsupported::Departure(fault))),
@@ -832,17 +846,17 @@ fn advance_escape(
             SceneFrame::Zebes(cut),
         ) => zebes
             .advance(
-                (video.ok_or(missing)?, zebes_content),
+                (video.ok_or(MISSING)?, zebes_content),
                 (
                     played::zebes::Frame {
                         rules: rules.zebes,
                         cut,
                     },
-                    clock.ok_or(missing)?,
+                    clock.ok_or(MISSING)?,
                 ),
-                progress.ok_or(missing)?.inventory.supplies.energy_capacity,
+                progress.ok_or(MISSING)?.inventory.supplies.energy_capacity,
             )
-            .map(|out| Output::Zebes(Box::new(out)))
+            .map(|out| escape_departure::Output::Zebes(Box::new(out)))
             .map_err(|fault| ProductionFault::Unsupported(Unsupported::Zebes(fault))),
         (
             escape_departure::State::LandingSite(landing),
@@ -851,13 +865,13 @@ fn advance_escape(
         ) => landing
             .advance(
                 (
-                    video.ok_or(missing)?,
-                    clock.ok_or(missing)?,
+                    video.ok_or(MISSING)?,
+                    clock.ok_or(MISSING)?,
                     landing_content,
                 ),
                 work,
             )
-            .map(|()| Output::LandingSite)
+            .map(|()| escape_departure::Output::LandingSite)
             .map_err(|fault| ProductionFault::Unsupported(Unsupported::LandingSite(fault))),
         _ => Err(ProductionFault::WrongScope),
     }
