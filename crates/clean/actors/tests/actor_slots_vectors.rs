@@ -260,10 +260,31 @@ fn occupied_slots_are_listed_in_ascending_order() {
     };
     let mut pool = Slots::<&str, 3>::new(family);
     pool.place(Vec::from(["top", "middle"]));
-    let listed: Vec<(u8, &str)> = pool
+    let listed: Vec<Listed> = pool
         .occupied()
         .into_iter()
-        .map(|(slot, &name)| (slot.ordinal(), name))
+        .map(|(slot, &name)| Listed {
+            slot: slot.ordinal(),
+            name: name.to_owned(),
+        })
         .collect();
-    assert_eq!(listed, [(1, "middle"), (2, "top")]);
+    assert_eq!(
+        listed,
+        [
+            Listed {
+                slot: 1,
+                name: "middle".to_owned()
+            },
+            Listed {
+                slot: 2,
+                name: "top".to_owned()
+            }
+        ]
+    );
+}
+
+#[derive(Debug, PartialEq)]
+struct Listed {
+    slot: u8,
+    name: String,
 }
