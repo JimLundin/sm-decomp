@@ -151,61 +151,77 @@ pub(super) fn state_at_stage(doors: Vec<CeresDoor>, stage: Stage) -> State {
         },
         camera: ::camera::Camera::initialise(view, RememberedPosition(movement.position)),
         exposure: ::camera::ExposureState::filled(view),
-        passage: passage::State {
-            doors: Doors::Play,
-            station: types::StationId(0),
-            room: room(),
-            map_room: hud::Room {
-                cell: Pair { x: 0, y: 0 },
-                blocks: Pair { x: 0, y: 0 },
-            },
-        },
+        passage: first_passage(),
         palette: Palettes {
             current: render::Palette::BLACK,
             target: render::Palette::BLACK,
         },
-        health: player::health::State {
-            energy: player::health::EnergyAmount {
-                whole: types::WholeEnergy::new(99).unwrap(),
-                fraction: 0,
-            },
-            pending_loss: player::health::EnergyAmount {
-                whole: types::WholeEnergy::ZERO,
-                fraction: 0,
-            },
-            warning: player::health::Warning::Off,
-            protection: player::health::ProtectionFrames::ZERO,
-        },
-        hud: hud::HudState {
-            countdown: hud::Countdown::Dormant,
-            grid: hud::HudGrid::filled(hud::Tile::new(
-                types::Look::default(),
-                hud::ColourSet::new(0).unwrap(),
-            )),
-            shown: hud::Shown::default(),
-            selection: hud::Selection::None,
-            explored: hud::MapCellSet::default(),
-            mini_map: hud::MiniMapPower::On,
-        },
-        station: station::State {
-            supplementary: actors::SupplementaryActors::empty(),
-            actors: actors::population::roster::StationActors::new(
-                doors
-                    .into_iter()
-                    .map(actors::population::roster::RoomActor::Door)
-                    .map(actors::population::roster::StationActor::Room)
-                    .collect(),
-            )
-            .unwrap(),
-            pad_and_cover: crate::production::shaft::GONE,
-            escape_shaft: None,
-            stage,
-        },
+        health: full_health(),
+        hud: blank_hud(),
+        station: calm_station(doors, stage),
         quake: effects::quake::State {
             phase: effects::quake::QuakePhase(0),
             shake: None,
         },
         arrival: arrival::State::PLAYING,
+    }
+}
+
+fn first_passage() -> passage::State {
+    passage::State {
+        doors: Doors::Play,
+        station: types::StationId(0),
+        room: room(),
+        map_room: hud::Room {
+            cell: Pair { x: 0, y: 0 },
+            blocks: Pair { x: 0, y: 0 },
+        },
+    }
+}
+
+fn full_health() -> player::health::State {
+    player::health::State {
+        energy: player::health::EnergyAmount {
+            whole: types::WholeEnergy::new(99).unwrap(),
+            fraction: 0,
+        },
+        pending_loss: player::health::EnergyAmount {
+            whole: types::WholeEnergy::ZERO,
+            fraction: 0,
+        },
+        warning: player::health::Warning::Off,
+        protection: player::health::ProtectionFrames::ZERO,
+    }
+}
+
+fn blank_hud() -> hud::HudState {
+    hud::HudState {
+        countdown: hud::Countdown::Dormant,
+        grid: hud::HudGrid::filled(hud::Tile::new(
+            types::Look::default(),
+            hud::ColourSet::new(0).unwrap(),
+        )),
+        shown: hud::Shown::default(),
+        selection: hud::Selection::None,
+        explored: hud::MapCellSet::default(),
+        mini_map: hud::MiniMapPower::On,
+    }
+}
+
+fn calm_station(doors: Vec<CeresDoor>, stage: Stage) -> station::State {
+    station::State {
+        supplementary: actors::SupplementaryActors::empty(),
+        actors: actors::population::roster::StationActors::new(
+            doors
+                .into_iter()
+                .map(actors::population::roster::RoomActor::Door)
+                .map(actors::population::roster::StationActor::Room)
+                .collect(),
+        )
+        .unwrap(),
+        pad_and_cover: crate::production::shaft::GONE,
+        escape_shaft: None,
+        stage,
     }
 }
 
@@ -423,13 +439,7 @@ fn room_bank() -> sound::EffectBank {
 }
 
 pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalettes) -> Content {
-    let map = data::assets::samus::map::MAP;
-    let poses = map
-        .iter()
-        .enumerate()
-        .filter(|&(at, entry)| map.iter().position(|first| first.key == entry.key) == Some(at))
-        .map(|(_, entry)| entry.key)
-        .collect::<Vec<player::pose::Pose>>();
+    let poses = distinct_poses();
     let rooms = rooms();
     Content {
         effect_bank: room_bank(),
@@ -448,76 +458,104 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
         door_program: door_fixture::reference(),
         vent_content: vent_fixture::vent_content(),
         pad_program: pad_fixture::reference(),
-        overlay_program: actors::shaft::overlay::OverlayProgram::new(
-            actors::shaft::look::FigureId(1),
-            types::program::Frames::ONE,
-        ),
+        overlay_program: first_overlay(),
         shaft_burst_art: None,
-        movement: MovementContent::new(
-            poses
-                .iter()
-                .copied()
-                .map(|pose| PoseContent {
-                    pose,
-                    radius: Pair {
-                        x: Wrapping(5),
-                        y: Wrapping(21),
-                    },
-                    cannon_heading: None,
-                })
-                .collect(),
-        )
-        .unwrap(),
-        appearance: AppearanceContent::new(
-            poses
-                .into_iter()
-                .map(|pose| FigureClip {
-                    figure: Figure {
-                        pose,
-                        sprite: player::pose::Sprite::Plain,
-                    },
-                    clip: player::appearance::Clip::new(
-                        types::program::Program(Vec::from([
-                            player::appearance::AppearanceProgram::show(
-                                player::appearance::Hold::new(4).unwrap(),
-                                None,
-                            ),
-                            types::program::Step::Family(player::appearance::Control::Again(
-                                player::appearance::Step::FIRST,
-                            )),
-                        ])),
-                        player::appearance::ClipMarks::default(),
-                    ),
-                })
-                .collect(),
-            player::appearance::Paces {
-                plain: player::appearance::Pace(Vec::new()),
-                boosted: enum_map::EnumMap::from_fn(|_| player::appearance::Pace(Vec::new())),
-            },
-            crate::production::pulse_colours(palettes),
-        )
-        .unwrap(),
+        movement: plain_movement(&poses),
+        appearance: looping_appearance(poses, palettes),
         colour_groups: repeat(ColourGroup::Other),
         rooms,
         hud: hud_pictures(),
         opening_hud: None,
         map: HerMap::default(),
-        start: scenes::arrival::Start {
-            place: types::Pair {
-                x: Wrapping(0x80),
-                y: Wrapping(0x48),
-            },
-            view: types::Pair {
-                x: Wrapping(0),
-                y: Wrapping(0),
-            },
-            station: types::StationId(0),
-            own: render::RowColours(repeat(render::Colour::new(0x0123).unwrap())),
-        },
+        start: station_start(),
         ridley: ridley_content(),
         ridley_flyby_art: None,
         ridley_ribs_art: Some(ribs_art()),
         warning: None,
+    }
+}
+
+fn distinct_poses() -> Vec<player::pose::Pose> {
+    let map = data::assets::samus::map::MAP;
+    map.iter()
+        .enumerate()
+        .filter(|&(at, entry)| map.iter().position(|first| first.key == entry.key) == Some(at))
+        .map(|(_, entry)| entry.key)
+        .collect::<Vec<player::pose::Pose>>()
+}
+
+fn first_overlay() -> actors::shaft::overlay::OverlayProgram {
+    actors::shaft::overlay::OverlayProgram::new(
+        actors::shaft::look::FigureId(1),
+        types::program::Frames::ONE,
+    )
+}
+
+fn plain_movement(poses: &[player::pose::Pose]) -> MovementContent {
+    MovementContent::new(
+        poses
+            .iter()
+            .copied()
+            .map(|pose| PoseContent {
+                pose,
+                radius: Pair {
+                    x: Wrapping(5),
+                    y: Wrapping(21),
+                },
+                cannon_heading: None,
+            })
+            .collect(),
+    )
+    .unwrap()
+}
+
+fn looping_appearance(
+    poses: Vec<player::pose::Pose>,
+    palettes: &data::assets::samus::palettes::SamusPalettes,
+) -> AppearanceContent {
+    AppearanceContent::new(
+        poses
+            .into_iter()
+            .map(|pose| FigureClip {
+                figure: Figure {
+                    pose,
+                    sprite: player::pose::Sprite::Plain,
+                },
+                clip: player::appearance::Clip::new(
+                    types::program::Program(Vec::from([
+                        player::appearance::AppearanceProgram::show(
+                            player::appearance::Hold::new(4).unwrap(),
+                            None,
+                        ),
+                        types::program::Step::Family(player::appearance::Control::Again(
+                            player::appearance::Step::FIRST,
+                        )),
+                    ])),
+                    player::appearance::ClipMarks::default(),
+                ),
+            })
+            .collect(),
+        player::appearance::Paces {
+            plain: player::appearance::Pace(Vec::new()),
+            boosted: enum_map::EnumMap::from_fn(|_| player::appearance::Pace(Vec::new())),
+        },
+        crate::production::pulse_colours(palettes),
+    )
+    .unwrap()
+}
+
+fn station_start() -> scenes::arrival::Start {
+    scenes::arrival::Start {
+        place: types::Pair {
+            x: Wrapping(0x80),
+            y: Wrapping(0x48),
+        },
+        view: types::Pair {
+            x: Wrapping(0),
+            y: Wrapping(0),
+        },
+        station: types::StationId(0),
+        own: render::RowColours(repeat(render::Colour::new(0x0123).unwrap())),
     }
 }
 
