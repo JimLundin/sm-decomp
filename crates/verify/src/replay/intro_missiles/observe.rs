@@ -431,20 +431,21 @@ fn observe_slot(
 
 #[test]
 fn recorded_flight_and_stock_changes_report_events_even_with_stationary_scene_clocks() {
-    let mut before = Vec::from_iter(std::iter::repeat_n(0, 0x2000));
     let slot = 2;
-    let set = |ram: &mut [u8], address: usize, value: u16| {
-        ram[address..address + 2].copy_from_slice(&value.to_le_bytes());
-    };
-    set(&mut before, 0x09c6, 4);
-    set(&mut before, 0x0c18 + slot, 0x8100);
-    set(&mut before, 0x0c90 + slot, 1);
-    set(&mut before, 0x0b64 + slot, 50);
-    set(&mut before, 0x0b78 + slot, 30);
-    let mut after = before.clone();
-    set(&mut after, 0x09c6, 3);
-    set(&mut after, 0x0c90 + slot, 4);
-    set(&mut after, 0x0b64 + slot, 48);
+    let before = crate::replay::tests::FixtureWram::from_bytes(Vec::from_iter(
+        std::iter::repeat_n(0, 0x2000),
+    ))
+    .word(0x09c6, 4)
+    .word(0x0c18 + slot, 0x8100)
+    .word(0x0c90 + slot, 1)
+    .word(0x0b64 + slot, 50)
+    .word(0x0b78 + slot, 30)
+    .bytes();
+    let after = crate::replay::tests::FixtureWram::from_bytes(before.clone())
+        .word(0x09c6, 3)
+        .word(0x0c90 + slot, 4)
+        .word(0x0b64 + slot, 48)
+        .bytes();
     let moving = expected_events(Some(&before), &after, 1).unwrap();
     let held = expected_events(Some(&after), &after, 2).unwrap();
     for (events, wanted) in [

@@ -277,7 +277,8 @@ enum Composition {
 
 const GAMEPLAY_MODE: u8 = 1;
 const MODE: u8 = 0x07;
-const OBJECT_OR_BACKDROP_MATH: u8 = 0x30;
+const OBJECT_MATH: u8 = 0x10;
+const BACKDROP_MATH: u8 = 0x20;
 
 struct LayerComposition {
     layer: Layer,
@@ -310,25 +311,38 @@ fn sprite_view(registers: &game::state::video::Registers) -> Vec<Composition> {
     let BgMode(mode) = registers.mode;
     let clip_mode = select >> 6;
     let active = registers.main_screen;
-    let mut view = Vec::new();
-    if mode & MODE == GAMEPLAY_MODE {
-        view.push(Composition::Gameplay);
-    }
-    for LayerComposition { layer, part } in LAYER_COMPOSITIONS {
-        if active.contains(layer) {
-            view.push(part);
-        }
-    }
-    if object_and_colour & 0x0a != 0 && registers.main_window_mask.contains(Layer::Objects) {
-        view.push(Composition::MaskedObjects);
-    }
-    if math_layers & OBJECT_OR_BACKDROP_MATH != 0 {
-        view.push(Composition::BlendedObjectsOrBackdrop);
-    }
-    if clip_mode != 0 && (clip_mode != 2 || object_and_colour & 0xa0 != 0) {
-        view.push(Composition::Clipped);
-    }
-    view
+    let gameplay = if mode & MODE == GAMEPLAY_MODE {
+        Some(Composition::Gameplay)
+    } else {
+        None
+    };
+    let layers = LAYER_COMPOSITIONS
+        .into_iter()
+        .filter(|row| active.contains(row.layer))
+        .map(|row| row.part);
+    let masked =
+        if object_and_colour & 0x0a != 0 && registers.main_window_mask.contains(Layer::Objects) {
+            Some(Composition::MaskedObjects)
+        } else {
+            None
+        };
+    let blended = if math_layers & (OBJECT_MATH | BACKDROP_MATH) != 0 {
+        Some(Composition::BlendedObjectsOrBackdrop)
+    } else {
+        None
+    };
+    let clipped = if clip_mode != 0 && (clip_mode != 2 || object_and_colour & 0xa0 != 0) {
+        Some(Composition::Clipped)
+    } else {
+        None
+    };
+    gameplay
+        .into_iter()
+        .chain(layers)
+        .chain(masked)
+        .chain(blended)
+        .chain(clipped)
+        .collect()
 }
 
 fn recorded_view(record: &FrameRecord) -> Result<Vec<Composition>, Outcome> {
