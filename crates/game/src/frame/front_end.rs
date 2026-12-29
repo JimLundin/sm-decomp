@@ -44,43 +44,26 @@ impl State {
         context: &Session<'_>,
         answers: &impl Answers,
     ) -> Result<FrameReport, Fault> {
-        let mut output = ScreenOutput {
-            clock: clock.as_ref().copied(),
-            ..ScreenOutput::default()
-        };
+        let mut output = ScreenOutput::starting(clock.as_ref().copied());
         let retiring_options =
             matches!(self, Self::Screens(screens) if screens.is_retiring_options());
-        let (recipient, mut opening) = match self {
-            Self::PowerOn(_) => Ok((OpeningRecipient::PowerOn, OpeningMusicState::POWER_ON)),
-            Self::Screens(screens) if !screens.can_step_opening() => Err(Fault::ModeEnd),
-            Self::Screens(screens) => Ok((
-                screens.recipient(),
-                std::mem::replace(&mut screens.opening, OpeningMusicState::POWER_ON),
-            )),
-        }?;
+        let TakenOpening {
+            recipient,
+            mut opening,
+        } = self.take_opening()?;
         if let Self::Screens(screens) = self
             && matches!(recipient, OpeningRecipient::Options(_))
         {
             screens.screen.admit_options(answers)?;
         }
-        let cut = OpeningCut {
-            recipient,
-            frames: end.work,
-            intro: answers.intro_timing(),
-            work: end.work_end,
-            load: end.load,
-        };
-        let bank = OpeningMusicContext {
-            bank: &context.content.music,
-            demo: sound::DemoPlayback::Inactive,
-        };
-        let music = take_opening_cut(&mut opening, cut, bank, |work| {
-            self.produce((work, end), (context, answers), &mut output)
-        })
-        .map_err(|failure| match failure {
-            OpeningCutFailure::Scene(fault) => fault,
-            OpeningCutFailure::Opening(reason) => opening_fault(reason, recipient, end.work),
-        })?;
+        let cut = opening_cut(recipient, end, answers.intro_timing());
+        let music = take_opening_cut(
+            &mut opening,
+            cut,
+            quiet_music(&context.content.music),
+            |work| self.produce((work, end), (context, answers), &mut output),
+        )
+        .map_err(|failure| cut_fault(failure, recipient, end.work))?;
         let ceres_flight = music.events.iter().find_map(flight_handoff);
         let draws = if retiring_options || matches!(recipient, OpeningRecipient::Options(_)) {
             finished(end.work)
@@ -91,15 +74,21 @@ impl State {
             screens.opening = opening;
             *clock = Some(output.next_clock(end.work, draws)?);
         }
-        Ok(FrameReport {
-            intro_picture: output.intro_picture,
-            cartridge_boot: None,
-            cartridge_work: None,
-            sounds: output.sounds,
-            discovery: output.discovery,
-            ceres_flight,
-            music,
-        })
+        Ok(output.report(ceres_flight, music))
+    }
+
+    fn take_opening(&mut self) -> Result<TakenOpening, Fault> {
+        match self {
+            Self::PowerOn(_) => Ok(TakenOpening {
+                recipient: OpeningRecipient::PowerOn,
+                opening: OpeningMusicState::POWER_ON,
+            }),
+            Self::Screens(screens) if !screens.can_step_opening() => Err(Fault::ModeEnd),
+            Self::Screens(screens) => Ok(TakenOpening {
+                recipient: screens.recipient(),
+                opening: std::mem::replace(&mut screens.opening, OpeningMusicState::POWER_ON),
+            }),
+        }
     }
 
     fn produce(
@@ -176,7 +165,56 @@ impl State {
     }
 }
 
+struct TakenOpening {
+    recipient: OpeningRecipient,
+    opening: OpeningMusicState,
+}
+
+fn opening_cut(
+    recipient: OpeningRecipient,
+    end: FrameInput,
+    intro: flow::modes::IntroCutTiming<'_>,
+) -> OpeningCut<'_> {
+    OpeningCut {
+        recipient,
+        frames: end.work,
+        intro,
+        work: end.work_end,
+        load: end.load,
+    }
+}
+
+const fn quiet_music(bank: &sound::MusicBank) -> OpeningMusicContext<'_> {
+    OpeningMusicContext {
+        bank,
+        demo: sound::DemoPlayback::Inactive,
+    }
+}
+
 impl ScreenOutput {
+    fn starting(clock: Option<FrameClock>) -> Self {
+        Self {
+            clock,
+            ..Self::default()
+        }
+    }
+
+    fn report(
+        self,
+        ceres_flight: Option<flow::modes::HandOn<()>>,
+        music: flow::modes::OpeningCutReport,
+    ) -> FrameReport {
+        FrameReport {
+            intro_picture: self.intro_picture,
+            cartridge_boot: None,
+            cartridge_work: None,
+            sounds: self.sounds,
+            discovery: self.discovery,
+            ceres_flight,
+            music,
+        }
+    }
+
     const fn start_title(
         &mut self,
         screen: render::light::ScreenLight,
@@ -205,6 +243,17 @@ fn flight_handoff(event: &OpeningEvent) -> Option<flow::modes::HandOn<()>> {
         Some(handoff.clone())
     } else {
         None
+    }
+}
+
+const fn cut_fault(
+    failure: OpeningCutFailure<Fault>,
+    recipient: OpeningRecipient,
+    frame: FrameEnd,
+) -> Fault {
+    match failure {
+        OpeningCutFailure::Scene(fault) => fault,
+        OpeningCutFailure::Opening(reason) => opening_fault(reason, recipient, frame),
     }
 }
 
