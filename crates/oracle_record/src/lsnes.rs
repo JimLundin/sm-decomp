@@ -114,21 +114,45 @@ enum Expected {
 impl Expected {
     fn capture(self, actual: Capture, length: usize) -> Result<(), RawError> {
         match self {
-            Self::Full if actual != Capture::Full => Err(RawError::ShortOfMemories(length)),
+            Self::Any => Ok(()),
+            Self::Full => full_capture(actual, length),
             Self::Selected {
                 capture: expected, ..
-            } if actual != expected => Err(RawError::CaptureMismatch { expected, actual }),
-            Self::Any | Self::Full | Self::Selected { .. } => Ok(()),
+            } => selected_capture(expected, actual),
         }
     }
 
     fn streams(self, actual: Option<Streams>) -> Result<(), RawError> {
         match self {
+            Self::Any | Self::Full => Ok(()),
             Self::Selected {
                 streams: expected, ..
-            } if actual != expected => Err(RawError::StreamsMismatch { expected, actual }),
-            Self::Any | Self::Full | Self::Selected { .. } => Ok(()),
+            } => selected_streams(expected, actual),
         }
+    }
+}
+
+fn full_capture(actual: Capture, length: usize) -> Result<(), RawError> {
+    if actual == Capture::Full {
+        Ok(())
+    } else {
+        Err(RawError::ShortOfMemories(length))
+    }
+}
+
+fn selected_capture(expected: Capture, actual: Capture) -> Result<(), RawError> {
+    if actual == expected {
+        Ok(())
+    } else {
+        Err(RawError::CaptureMismatch { expected, actual })
+    }
+}
+
+fn selected_streams(expected: Option<Streams>, actual: Option<Streams>) -> Result<(), RawError> {
+    if actual == expected {
+        Ok(())
+    } else {
+        Err(RawError::StreamsMismatch { expected, actual })
     }
 }
 
