@@ -500,10 +500,12 @@ fn knockback_doc(knockback: RingKnockback) -> RingHitDoc {
 }
 
 fn normal_palette() -> RowColours {
-    RowColours(std::array::from_fn(|index| {
-        let channel = u16::try_from(index).expect("row index fits in a channel");
-        Colour::from_channels([channel, 21, 3])
-    }))
+    RowColours(std::array::from_fn(normal_colour))
+}
+
+fn normal_colour(index: usize) -> Colour {
+    let channel = u16::try_from(index).expect("row index fits in a channel");
+    Colour::from_channels([channel, 21, 3])
 }
 
 fn flash_row_doc(write: FlashRow) -> FlashRowDoc {

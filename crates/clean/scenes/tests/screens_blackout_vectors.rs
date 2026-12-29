@@ -197,7 +197,7 @@ enum ShaftReach {
     AtPlatform,
 }
 
-#[derive(Deserialize, Clone, Copy, Debug)]
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 enum Take {
     Begin,
     Publish,
@@ -627,9 +627,7 @@ fn run(vector: &Vector) -> Run {
                 continue;
             }
             Take::Offer => {
-                let completion = takes
-                    .next_if(|next| matches!(next, Take::Complete))
-                    .map(|_| result(input));
+                let completion = takes.next_if_eq(&&Take::Complete).map(|_| result(input));
                 run.offer(owners(&vector.before), completion);
                 continue;
             }

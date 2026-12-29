@@ -504,15 +504,7 @@ impl Cut {
         let expected = self
             .work
             .iter()
-            .flat_map(|work| {
-                work.sample
-                    .iter()
-                    .chain(&work.music_sample)
-                    .map(|sample| SceneSample {
-                        owner: work.owner,
-                        reply: sample.reply(),
-                    })
-            })
+            .flat_map(work_samples)
             .collect::<Vec<SceneSample>>();
         assert_eq!(actual_samples, expected, "{at}: actual scene reads");
         assert_eq!(
@@ -562,6 +554,17 @@ fn selected(event: &OpeningEvent) -> Option<&MusicSelection> {
 struct SceneSample {
     owner: Mode,
     reply: MusicReply,
+}
+
+fn work_samples(work: &Work) -> Vec<SceneSample> {
+    work.sample
+        .iter()
+        .chain(&work.music_sample)
+        .map(|sample| SceneSample {
+            owner: work.owner,
+            reply: sample.reply(),
+        })
+        .collect()
 }
 
 fn sampled(event: &OpeningEvent) -> Option<SceneSample> {

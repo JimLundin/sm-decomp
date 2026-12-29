@@ -320,14 +320,13 @@ fn repeated_piece(row: &PieceRow) -> std::iter::RepeatN<SpritePiece> {
     std::iter::repeat_n(piece, row.count.unwrap_or(1))
 }
 
+fn figure(entries: &[PieceRow]) -> SpriteFigure {
+    SpriteFigure::new(piece_rows(entries), Vec::new()).unwrap()
+}
+
 fn figures(rows: &FigureRows) -> BTreeMap<String, SpriteFigure> {
     rows.iter()
-        .map(|(key, entries)| {
-            (
-                key.clone(),
-                SpriteFigure::new(piece_rows(entries), Vec::new()).unwrap(),
-            )
-        })
+        .map(|(key, entries)| (key.clone(), figure(entries)))
         .collect()
 }
 
