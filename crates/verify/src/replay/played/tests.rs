@@ -77,7 +77,7 @@ pub(super) fn play_span(
     let &last = cuts.end();
     assert_eq!(
         run.through(rows, Playback::new(previous, controller, cuts))?,
-        ReplayStop::expected_end(last.saturating_sub(first).saturating_add(1))
+        ReplayStop::expected_end(last.saturating_add(1).saturating_sub(first))
     );
     Ok(())
 }
