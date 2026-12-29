@@ -5144,6 +5144,22 @@ mod spin_end_offers {
         }
     }
 
+    fn landing_offers(frame: &Vector, sprite: Sprite) -> Vec<EffectOffer> {
+        let before = Figure {
+            pose: frame.pose.pose(),
+            sprite,
+        };
+        let moved = receipt(frame);
+        assert_ne!(moved.outcome.floor_response, None);
+        let after = Figure {
+            pose: moved.state.pose,
+            sprite: moved.outcome.sprite,
+        };
+        let mut offers = moved.outcome.touchdown_requests;
+        offers.extend(drawing(before, after));
+        offers
+    }
+
     #[test]
     fn accepted_touchdown_and_drawing_have_distinct_ordered_offers() {
         let movement = file();
@@ -5164,18 +5180,7 @@ mod spin_end_offers {
                 sprite_before_movement: Some(sprite),
                 ..vector.clone()
             };
-            let before = Figure {
-                pose: frame.pose.pose(),
-                sprite,
-            };
-            let moved = receipt(&frame);
-            assert_ne!(moved.outcome.floor_response, None);
-            let after = Figure {
-                pose: moved.state.pose,
-                sprite: moved.outcome.sprite,
-            };
-            let mut offers = moved.outcome.touchdown_requests;
-            offers.extend(drawing(before, after));
+            let offers = landing_offers(&frame, sprite);
             assert_eq!(offers, expected);
             assert_admission(
                 &offers,
@@ -5196,18 +5201,7 @@ mod spin_end_offers {
             .into_iter()
             .find(|row| row.id == "C-output-spin-end")
             .unwrap();
-        let before = Figure {
-            pose: frame.pose.pose(),
-            sprite: Sprite::Plain,
-        };
-        let moved = receipt(&frame);
-        assert_ne!(moved.outcome.floor_response, None);
-        let after = Figure {
-            pose: moved.state.pose,
-            sprite: moved.outcome.sprite,
-        };
-        let mut offers = moved.outcome.touchdown_requests;
-        offers.extend(drawing(before, after));
+        let offers = landing_offers(&frame, Sprite::Plain);
         assert_eq!(offers, [TOUCHDOWN_END, DRAW_END]);
         for (waiting, drawing) in [
             (
@@ -5233,29 +5227,7 @@ mod spin_end_offers {
 
     #[test]
     fn ending_a_spin_in_the_air_only_offers_at_drawing() {
-        let original = file()
-            .vector
-            .into_iter()
-            .find(|row| row.id == "C-output-spin-end")
-            .unwrap();
-        let next = PoseTable {
-            action: ActionName::Jumping,
-            radius: Some([5, 19]),
-            gun: Some(Gun::Drawn),
-            landed_from: None,
-            ..original.next_pose.unwrap()
-        };
-        let ground = original.world;
-        let air = Vector {
-            world: WorldTable {
-                floor_top: None,
-                ..ground
-            },
-            next_pose: Some(next),
-            pad: Vec::from([ButtonName::Shoot]),
-            pressed: Vec::from([ButtonName::Shoot]),
-            ..original
-        };
+        let air = airborne_spin_end();
         let before = Figure {
             pose: air.pose.pose(),
             sprite: Sprite::Plain,
@@ -5280,6 +5252,32 @@ mod spin_end_offers {
                 6,
             )],
         );
+    }
+
+    fn airborne_spin_end() -> Vector {
+        let original = file()
+            .vector
+            .into_iter()
+            .find(|row| row.id == "C-output-spin-end")
+            .unwrap();
+        let next = PoseTable {
+            action: ActionName::Jumping,
+            radius: Some([5, 19]),
+            gun: Some(Gun::Drawn),
+            landed_from: None,
+            ..original.next_pose.unwrap()
+        };
+        let ground = original.world;
+        Vector {
+            world: WorldTable {
+                floor_top: None,
+                ..ground
+            },
+            next_pose: Some(next),
+            pad: Vec::from([ButtonName::Shoot]),
+            pressed: Vec::from([ButtonName::Shoot]),
+            ..original
+        }
     }
 
     fn assert_admission(offers: &[EffectOffer], waiting: u8, expected: &[Admission]) {
