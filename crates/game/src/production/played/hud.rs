@@ -132,7 +132,7 @@ impl super::State {
         content: &Content,
         rules: &Rules,
     ) {
-        self.hud.boss_blanks_the_map(
+        self.hud.blank_boss_map(
             hud::HudLook {
                 rules: &rules.hud,
                 pictures: &content.hud,

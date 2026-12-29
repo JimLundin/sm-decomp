@@ -1041,7 +1041,7 @@ countdown as the frame leaves it.
 - [src/item.rs](../../../crates/clean/hud/src/item.rs)
   - `CyclingItems` (`SelectableItem`, `SelectableItem::ORDER`)
 - [src/mini_map.rs](../../../crates/clean/hud/src/mini_map.rs)
-  - `BossBlanksTheMap` (`HudState::boss_blanks_the_map`)
+  - `BossBlanksTheMap` (`HudState::blank_boss_map`)
   - `DiagonalPicture` (`ABOVE`, `HudState::explore_and_draw_mini_map`, `PICTURE_NUMBER_MODULUS`,
     `is_diagonal`)
   - `Exploring` (`HudState::explore_and_draw_mini_map`, `SCREEN_PX`, `her_screen`)

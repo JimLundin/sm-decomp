@@ -89,7 +89,7 @@ enum AnswerKind {
 }
 
 fn answer_kind(
-    answer: &Result<CountdownContribution, CountdownRefusal<TooManyPiecesInContent>>,
+    answer: &Result<CountdownContribution, CountdownRefusal<ContentOverflow>>,
 ) -> AnswerKind {
     match answer {
         Ok(_) => AnswerKind::Accepted,
@@ -196,7 +196,7 @@ fn plain_piece(picture: SpritePicture) -> SpritePiece {
 }
 
 #[derive(Debug)]
-struct TooManyPiecesInContent;
+struct ContentOverflow;
 
 enum Content {
     OnePieceEach,
@@ -223,13 +223,13 @@ impl Content {
         }
     }
 
-    fn resolve(&self) -> Result<CountdownArt, TooManyPiecesInContent> {
+    fn resolve(&self) -> Result<CountdownArt, ContentOverflow> {
         let figure = |figure: Figure, count: usize| {
             SpriteFigure::new(
                 Vec::from_iter(std::iter::repeat_n(plain_piece(identity(figure)), count)),
                 Vec::new(),
             )
-            .ok_or(TooManyPiecesInContent)
+            .ok_or(ContentOverflow)
         };
         match self {
             Self::OnePieceEach => Ok(CountdownArt {
@@ -282,7 +282,7 @@ enum ArtRead {
 }
 
 struct Run {
-    answer: Result<CountdownContribution, CountdownRefusal<TooManyPiecesInContent>>,
+    answer: Result<CountdownContribution, CountdownRefusal<ContentOverflow>>,
     art: ArtRead,
 }
 
@@ -301,7 +301,7 @@ fn run(picture: CountdownPicture, content: &Content, from: SlotsUsed) -> Run {
 
 fn prepared_after(
     before: &str,
-    answer: &Result<CountdownContribution, CountdownRefusal<TooManyPiecesInContent>>,
+    answer: &Result<CountdownContribution, CountdownRefusal<ContentOverflow>>,
 ) -> Option<String> {
     match answer {
         Ok(CountdownContribution::Kept) | Err(_) => Some(before.to_owned()),

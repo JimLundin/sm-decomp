@@ -730,7 +730,7 @@ mod convert {
         boss: Boss,
         room: Place,
     ) -> StepObservation {
-        state.boss_blanks_the_map(look, boss, room);
+        state.blank_boss_map(look, boss, room);
         StepObservation::default()
     }
 
