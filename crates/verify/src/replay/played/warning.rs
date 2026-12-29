@@ -34,19 +34,18 @@ pub(crate) struct Picture {
 
 impl Picture {
     pub(super) fn at_entry(
-        origin: &super::Start<'_>,
+        origin: &super::SeedStart,
         source: &crate::replay::ordinary::Content,
         video: &mut played::room_video::RoomVideo,
     ) -> Result<Self, Outcome> {
-        let plane = match origin {
-            super::Start::Room(seed) if ridley_warning_native::is_warning_room(seed) => {
-                video.video.memory.vram = super::warning_vram(seed)?;
-                WarningPlane::Admitted
-            }
-            super::Start::Room(_)
-            | super::Start::Fight(_)
-            | super::Start::Preparing(..)
-            | super::Start::Live(..) => WarningPlane::Unadmitted,
+        let seed = &origin.record;
+        let plane = if origin.picture == super::SeedPicture::Room
+            && ridley_warning_native::is_warning_room(seed)
+        {
+            video.video.memory.vram = super::warning_vram(seed)?;
+            WarningPlane::Admitted
+        } else {
+            WarningPlane::Unadmitted
         };
         Self::new(source, plane)
     }
