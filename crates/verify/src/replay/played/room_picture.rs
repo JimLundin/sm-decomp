@@ -50,7 +50,7 @@ fn assert_room_palette(
     video: &game::state::video::Video,
     current: &oracle_record::FrameRecord,
 ) {
-    use game::state::video::{CGRAM_COLOURS, CgramWord};
+    use game::state::video::CGRAM_COLOURS;
 
     const PREPARED_PALETTE_START: usize = 0xc000;
     const COLOUR_BYTES: usize = size_of::<u16>();
@@ -72,19 +72,34 @@ fn assert_room_palette(
         physical, None,
         "cut {cut} physical palette has the wrong extent"
     );
-    for (slot, (actual, &expected)) in video.memory.cgram.iter().zip(physical.unwrap()).enumerate()
-    {
+    check_physical_palette(cut, video, physical.unwrap());
+    check_prepared_palette(cut, video, prepared);
+}
+
+fn check_physical_palette(
+    cut: u64,
+    video: &game::state::video::Video,
+    physical: &[u16; game::state::video::CGRAM_COLOURS],
+) {
+    for (slot, (actual, &expected)) in video.memory.cgram.iter().zip(physical).enumerate() {
         if colours::is_slot_shown(slot) {
             assert!(
-                *actual == CgramWord(expected),
+                *actual == game::state::video::CgramWord(expected),
                 "cut {cut} physical palette at slot {slot}"
             );
         }
     }
+}
+
+fn check_prepared_palette(
+    cut: u64,
+    video: &game::state::video::Video,
+    prepared: &[[u8; 2]; game::state::video::CGRAM_COLOURS],
+) {
     for (slot, (actual, &expected)) in video.batch.cgram.iter().zip(prepared).enumerate() {
         if colours::is_slot_shown(slot) {
             assert!(
-                *actual == CgramWord(u16::from_le_bytes(expected)),
+                *actual == game::state::video::CgramWord(u16::from_le_bytes(expected)),
                 "cut {cut} prepared palette at slot {slot}"
             );
         }
