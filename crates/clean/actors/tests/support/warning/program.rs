@@ -394,11 +394,21 @@ impl ProgramVector {
                 early_end: i32::from(rest.get()),
             },
             WarningPhase::EscapeReady => self.finished(cut, PhaseName::EscapeReady),
-            WarningPhase::Escape => self.finished(cut, PhaseName::Escape),
-            WarningPhase::WarningReady | WarningPhase::SettingArt(_) | WarningPhase::Heading(_) => {
-                panic!("{} got {phase:?} on cut {cut}", self.id)
-            }
+            other @ (WarningPhase::Escape
+            | WarningPhase::WarningReady
+            | WarningPhase::SettingArt(_)
+            | WarningPhase::Heading(_)) => self.escaped(cut, other),
         }
+    }
+
+    fn escaped(&self, cut: u16, phase: WarningPhase) -> AfterCut {
+        assert_eq!(
+            phase,
+            WarningPhase::Escape,
+            "{} got {phase:?} on cut {cut}",
+            self.id
+        );
+        self.finished(cut, super::PhaseName::Escape)
     }
 }
 

@@ -91,8 +91,10 @@ fn destination_of(code: u16) -> Destination {
 fn area_code(area: StoredArea) -> u16 {
     match area {
         StoredArea::Known(Area::Crateria) => CRATERIA,
-        StoredArea::Known(Area::Ceres) => CERES,
-        StoredArea::Known(other) => panic!("the fixture has no code for {other:?}"),
+        StoredArea::Known(other) => {
+            assert_eq!(other, Area::Ceres, "the fixture has no code for {other:?}");
+            CERES
+        }
         StoredArea::Unrecognized(value) => opaque_word(value),
     }
 }

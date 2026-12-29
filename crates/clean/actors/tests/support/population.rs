@@ -327,8 +327,10 @@ fn expected_run(row: &ReplyRow, sets: &PopulationColourSets) -> ColourRun {
         (ColoursName::Calm, _) => sets.doors[ColourSet::Calm],
         (ColoursName::Escape, _) => sets.doors[ColourSet::Escape],
         (ColoursName::RoomContent, OwnerName::Baby) => sets.ridley_room.baby,
-        (ColoursName::RoomContent, OwnerName::HisDoor) => sets.ridley_room.his_door,
-        (ColoursName::RoomContent, owner) => panic!("no room content for {owner:?}"),
+        (ColoursName::RoomContent, owner) => {
+            assert_eq!(owner, OwnerName::HisDoor, "no room content for {owner:?}");
+            sets.ridley_room.his_door
+        }
         (ColoursName::Black, _) => SeenColours::BLACK,
     };
     let SeenColours(seen) = colours;
