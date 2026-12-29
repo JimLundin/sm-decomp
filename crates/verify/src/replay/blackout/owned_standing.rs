@@ -199,7 +199,10 @@ fn standing_lower_second_fault_changes_a_sampled_pixel() -> Result<(), Outcome> 
     let current = record(&mut cache, 165)?;
     let before = standing::expected(&current, rom)?.fields;
     let mut held = current;
-    held.vram[lower_second.clone()].copy_from_slice(&seed.vram[lower_second]);
+    held.vram
+        .get_mut(lower_second.clone())
+        .expect("the lower strip is in VRAM")
+        .copy_from_slice(seed.vram.get(lower_second).expect("the seeded lower strip"));
     assert_eq!(
         compared(165, &before, &standing::expected(&held, rom)?.fields),
         Err(Outcome::Difference {

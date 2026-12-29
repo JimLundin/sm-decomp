@@ -1,5 +1,6 @@
 use crate::replay::index::{Index, SenderOfferControl, Start};
 use crate::replay::{Sources, admission, result::Outcome};
+use std::ops::BitXorAssign;
 
 #[test]
 #[ignore = "uses the pinned landing row and ROM"]
@@ -216,7 +217,7 @@ fn native_expected_mutation_cannot_change_carried_production() {
         .fields
         .first_mut()
         .unwrap();
-    observed.bytes[0] ^= 1;
+    observed.bytes.first_mut().expect("a byte").bitxor_assign(1);
     let field = observed.field.clone();
     let _ = reference.execute(1).unwrap();
     assert_eq!(

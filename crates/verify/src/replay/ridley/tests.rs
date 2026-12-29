@@ -202,7 +202,7 @@ fn his_take_off_decodes_from_his_slot_and_his_hovers_word() {
 
 fn takeoff_content() -> RidleyContent {
     let mut takeoff = ridley_fixture::rows(PictureProgramKind::Takeoff);
-    let Step::Show { hold, .. } = &mut takeoff.steps_mut()[2] else {
+    let Some(Step::Show { hold, .. }) = takeoff.steps_mut().get_mut(2) else {
         panic!("second takeoff show");
     };
     *hold = PictureHold::Timed(Frames::of::<300>());

@@ -37,6 +37,17 @@ fn flipped_words(words: &[u16], at: usize, bits: u16) -> Vec<u16> {
         .collect()
 }
 
+fn replaced_word(words: &[u16], at: usize, word: u16) -> Vec<u16> {
+    let (before, rest) = words.split_at_checked(at).expect("replaced word");
+    let (_, after) = rest.split_first().expect("replaced word");
+    before
+        .iter()
+        .copied()
+        .chain([word])
+        .chain(after.iter().copied())
+        .collect()
+}
+
 fn with_vram_flipped(video: &Video, at: usize, bits: u16) -> Video {
     let vram = flipped_words(video.memory.vram.as_slice(), at, bits);
     Video {
@@ -438,8 +449,8 @@ fn first_light_shows_the_ready_common_sprite_colour() -> Result<(), Outcome> {
     let actual = video.memory.cgram.map(|rgb| rgb.0);
     assert_eq!(shown(&sample.cgram), render::Colour::BLACK);
     assert_eq!(shown(&actual), shown(&sample.cgram));
-    let mut unchanged = actual;
-    unchanged[slot] = run.view()?.state.palette.target.0[slot].bits();
+    let target = run.view()?.state.palette.target.0.get(slot).copied();
+    let unchanged = replaced_word(&actual, slot, target.expect("sampled colour slot").bits());
     assert_ne!(shown(&unchanged), shown(&actual));
     Ok(())
 }

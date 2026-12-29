@@ -87,7 +87,12 @@ fn the_pinned_cartridge_supplies_the_required_content() {
     let installer = Installer::new(directory.path().join("base.sm-content"), &content);
     assert_eq!(installer.installed(&content), None);
     let mut changed = content.clone();
-    std::sync::Arc::make_mut(&mut changed.ceres.graphics).beam.0[0].0[0][0] ^= 1;
+    std::sync::Arc::make_mut(&mut changed.ceres.graphics)
+        .beam
+        .0
+        .first_mut()
+        .expect("a beam tile")
+        .0[0][0] ^= 1;
     assert_eq!(
         installer.installed(&changed),
         Some(LoadFault::Base(Fault::Fingerprint))
