@@ -171,9 +171,8 @@ fn played_arrival(
         .pending
         .begin(&content.start, current.clone())
         .map_err(|_| wrong)?;
-    publish_arrival_light(&mut video, &begun);
+    let owned = owners_once_lit(&mut video, &begun).ok_or(wrong)?;
     let station = begun.station;
-    let owned = owners(&begun).ok_or(wrong)?;
     let (state, room_video) = played::State::saved_arrival(
         begun,
         (content, &owned.progress),
@@ -192,12 +191,16 @@ fn played_arrival(
     })
 }
 
-const fn publish_arrival_light(video: &mut crate::state::video::Video, begun: &SavedArrivalBegun) {
+fn owners_once_lit(
+    video: &mut crate::state::video::Video,
+    begun: &SavedArrivalBegun,
+) -> Option<ArrivalOwners> {
     crate::exact::encode::light::held_or_published(
         video,
         begun.state.brightness,
         rooms::doors::PassagePublication::Publishes,
     );
+    owners(begun)
 }
 
 impl Bus {
