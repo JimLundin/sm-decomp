@@ -140,7 +140,10 @@ fn the_eyes_step_shows_after_his_black_body_on_his_palette() {
         })
     );
     let mut shown = unlit().current.0;
-    paint(&mut shown, HIS + 1, &[Colour::BLACK; 11]);
+    shown
+        .get_mut(HIS + 1..HIS + 12)
+        .expect("his body's slots")
+        .fill(Colour::BLACK);
     paint(
         &mut shown,
         HIS + 12,
