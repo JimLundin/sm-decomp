@@ -570,11 +570,29 @@ fn assert_motion(row: &RoomOrderVector, report: Option<&PlayerReport>) {
     }
 }
 
-fn crossing(row: &RoomOrderVector, cut: PassageCut, sender: &EffectSender) -> RoomSoundReport {
-    let mut state = State::appears(Pair { x: ZERO, y: ZERO }, Facing::Right, WholeEnergy::ZERO);
-    if row.held_spin == Some(CueId::PlainSpin) {
-        state.figure.pose.action = player::pose::Action::Spinning;
+fn spinning(appeared: &State) -> State {
+    let state = appeared.clone();
+    let figure = state.figure;
+    let pose = figure.pose;
+    State {
+        figure: player::appearance::Figure {
+            pose: player::pose::Pose {
+                action: player::pose::Action::Spinning,
+                ..pose
+            },
+            ..figure
+        },
+        ..state
     }
+}
+
+fn crossing(row: &RoomOrderVector, cut: PassageCut, sender: &EffectSender) -> RoomSoundReport {
+    let appeared = State::appears(Pair { x: ZERO, y: ZERO }, Facing::Right, WholeEnergy::ZERO);
+    let state = if row.held_spin == Some(CueId::PlainSpin) {
+        spinning(&appeared)
+    } else {
+        appeared
+    };
     let rooms = match cut {
         PassageCut::FirstQuieting => passage_cut(
             Doors::Passing(passage()),
@@ -729,14 +747,19 @@ fn service_write(writes: EffectServiceResult, group: SoundGroup) -> Option<super
     writes[group].map(|write| super::ServiceWrite { group, write })
 }
 
+fn picture_moment(row: &RoomOrderVector) -> Option<ActorMoment> {
+    row.actor_offers
+        .iter()
+        .map(|offer| offer.moment)
+        .rfind(|moment| matches!(moment, ActorMoment::ActorPicture))
+        .or(row.cry_at_picture)
+}
+
 fn actor_sound_moments(row: &mut RoomOrderVector) {
     for &super::ActorOffer { cue, moment, .. } in &row.actor_offers {
         match moment {
             ActorMoment::ActorTurn => row.actor_turn.push(EffectOffer::usual(cue)),
-            ActorMoment::ActorPicture => {
-                assert_eq!(cue, CueId::CeresBabyCry);
-                row.cry_at_picture = Some(moment);
-            }
+            ActorMoment::ActorPicture => assert_eq!(cue, CueId::CeresBabyCry),
             ActorMoment::LateRoom => row.late_room.push(EffectOffer::usual(cue)),
         }
     }
@@ -786,7 +809,11 @@ fn check_recorded(mut row: RoomOrderVector, sender: &EffectSender) {
         }
         "R-actor-sound-moments" => {
             actor_sound_moments(&mut row);
-            assert_actor_cues(&ordinary(&row, sender).unwrap());
+            let pictured = RoomOrderVector {
+                cry_at_picture: picture_moment(&row),
+                ..row
+            };
+            assert_actor_cues(&ordinary(&pictured, sender).unwrap());
         }
         id => panic!("unrecognized recorded case {id}"),
     }
