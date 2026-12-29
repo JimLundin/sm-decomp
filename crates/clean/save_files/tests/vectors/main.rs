@@ -275,11 +275,11 @@ struct FrameCheck {
 struct ExpectedFacts(FrameFacts);
 
 impl TryFrom<FrameFacts> for ExpectedFacts {
-    type Error = &'static str;
+    type Error = String;
 
     fn try_from(facts: FrameFacts) -> Result<Self, Self::Error> {
         if facts == FrameFacts::default() {
-            Err("expected at least one fact after the frame")
+            Err("expected at least one fact after the frame".to_owned())
         } else {
             Ok(Self(facts))
         }
@@ -379,12 +379,19 @@ enum Action {
 }
 
 impl TryFrom<VectorInput> for Vector {
-    type Error = &'static str;
+    type Error = String;
 
     fn try_from(input: VectorInput) -> Result<Self, Self::Error> {
         if input.want == Some(Facts::default()) {
-            return Err("expected at least one fact in want");
+            Err("expected at least one fact in want".to_owned())
+        } else {
+            Self::from_input(input)
         }
+    }
+}
+
+impl Vector {
+    fn from_input(input: VectorInput) -> Result<Self, String> {
         let action = match (input.action, input.frames, input.row, input.want) {
             (Some(AuthoredAction::Work(steps)), None, None, None) => Ok(Action::Work(steps.work)),
             (Some(AuthoredAction::Single(action)), None, None, Some(want)) => {
@@ -397,7 +404,8 @@ impl TryFrom<VectorInput> for Vector {
                 want,
             }),
             _ => Err(
-                "expected paired work, an action with expectations, or an observation row with frames",
+                "expected paired work, an action with expectations, or an observation row with frames"
+                    .to_owned(),
             ),
         }?;
         Ok(Self {
