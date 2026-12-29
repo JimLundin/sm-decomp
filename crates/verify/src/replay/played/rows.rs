@@ -64,32 +64,34 @@ impl Chain {
         reached.locked(&self.lock)
     }
 
-    fn place(&mut self, cut: u64) -> Result<RowPosition, Outcome> {
-        let mut current = self
+    fn reach(&mut self, cut: u64) -> Result<ReachedRow, Outcome> {
+        let current = self
             .reached
             .last()
             .copied()
             .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
-        let mut row = current
+        let row = current
             .locked(&self.lock)
             .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
-        while let end = current.end(row)
-            && cut >= end
-        {
+        let end = current.end(row);
+        if cut >= end {
             let following = self
                 .seeds
                 .following(&self.lock, row)
                 .map_err(|_| data_failure(Some(cut), "played seed frames"))?
                 .ok_or_else(|| data_failure(Some(cut), "played row continuing the last row"))?;
-            current = ReachedRow {
+            self.reached.push(ReachedRow {
                 first: end,
                 index: following,
-            };
-            self.reached.push(current);
-            row = current
-                .locked(&self.lock)
-                .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
+            });
+            self.reach(cut)
+        } else {
+            Ok(current)
         }
+    }
+
+    fn place(&mut self, cut: u64) -> Result<RowPosition, Outcome> {
+        let current = self.reach(cut)?;
         let own = cut
             .checked_sub(current.first)
             .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
