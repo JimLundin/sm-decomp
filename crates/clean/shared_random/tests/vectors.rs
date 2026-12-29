@@ -1,11 +1,11 @@
+#![cfg(test)]
+
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
 use shared_random::{
     RandomNumber, RandomSequence, advance_random, power_on_sequence, work_start_draw,
 };
-
-type Checked<T> = Result<T, Box<dyn std::error::Error>>;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -67,14 +67,14 @@ impl PowerOn {
     fn reset(
         completed: BTreeMap<String, RandomSequence>,
         vector: Self,
-    ) -> Checked<BTreeMap<String, RandomSequence>> {
+    ) -> BTreeMap<String, RandomSequence> {
         vector.check_transition(completed, PowerOnTransition::Reset)
     }
 
     fn wait(
         completed: BTreeMap<String, RandomSequence>,
         vector: Self,
-    ) -> Checked<BTreeMap<String, RandomSequence>> {
+    ) -> BTreeMap<String, RandomSequence> {
         vector.check_transition(completed, PowerOnTransition::Wait)
     }
 
@@ -82,14 +82,14 @@ impl PowerOn {
         self,
         mut completed: BTreeMap<String, RandomSequence>,
         transition: PowerOnTransition,
-    ) -> Checked<BTreeMap<String, RandomSequence>> {
+    ) -> BTreeMap<String, RandomSequence> {
         let id = &self.id;
         assert_ne!(self.entries.len(), 0, "{id} has no entries");
         let initial = match &self.continues {
             None => self.before,
-            Some(previous) => completed_continuation(&completed, id, previous)?,
+            Some(previous) => completed_continuation(&completed, id, previous),
         };
-        let sequence = toml::from_str(&toml::to_string(&initial)?)?;
+        let sequence = restored(initial);
         assert_eq!(sequence, self.before, "{id}: before");
         let next_sequence = match transition {
             PowerOnTransition::Reset => power_on_sequence(),
@@ -97,7 +97,7 @@ impl PowerOn {
         };
         assert_eq!(next_sequence, self.after, "{id}: after");
         register_completed(&mut completed, self.id, next_sequence);
-        Ok(completed)
+        completed
     }
 }
 
@@ -112,74 +112,68 @@ fn is_recorded_for(source: Source, entries: &[String], name: &str) -> bool {
     source == Source::Recorded && entries.iter().any(|entry| entry == name)
 }
 
-fn all_vectors() -> Checked<Vectors> {
-    Ok(toml::from_str(&vector_file::read("shared-random")?)?)
+fn all_vectors() -> Vectors {
+    let text = vector_file::read("shared-random").expect("shared-random vectors are readable");
+    toml::from_str(&text).expect("shared-random vectors parse")
 }
 
 #[test]
-fn passage_work_frames() -> Checked<()> {
-    let passages = all_vectors()?.passage_work;
+fn passage_work_frames() {
+    let passages = all_vectors().passage_work;
     let count = passages.len();
-    let completed = passages
-        .into_iter()
-        .try_fold(BTreeMap::new(), with_passage)?;
+    let completed = passages.into_iter().fold(BTreeMap::new(), with_passage);
     assert_eq!(completed.len(), count, "every passage completes");
-    Ok(())
 }
 
 fn with_passage(
     mut completed: BTreeMap<String, RandomSequence>,
     work: PassageWork,
-) -> Checked<BTreeMap<String, RandomSequence>> {
+) -> BTreeMap<String, RandomSequence> {
     let id = &work.id;
     assert_ne!(work.entries.len(), 0, "{id} has no entries");
     assert_eq!(work.source, Source::Constructed, "{id}: source");
     if let Some(previous) = &work.continues {
-        let saved = completed_continuation(&completed, id, previous)?;
+        let saved = completed_continuation(&completed, id, previous);
         assert_eq!(saved, work.before, "{id}: before continues {previous}");
     }
-    let mut sequence: RandomSequence = toml::from_str(&toml::to_string(&work.before)?)?;
+    let mut sequence: RandomSequence = restored(work.before);
     if matches!(work.turn, PassageTurn::StartWork) {
         let drawn = work_start_draw(&mut sequence);
         assert_eq!(drawn, sequence.number, "{id}: drawn");
     }
     assert_eq!(sequence, work.after, "{id}: after");
     register_completed(&mut completed, work.id, sequence);
-    Ok(completed)
+    completed
 }
 
 #[test]
-fn supplied_draws() -> Checked<()> {
-    let vectors = all_vectors()?;
+fn supplied_draws() {
+    let vectors = all_vectors();
     let reset = vectors
         .power_on_reset
         .into_iter()
-        .try_fold(BTreeMap::new(), PowerOn::reset)?;
-    let waited = vectors
-        .power_on_wait
-        .into_iter()
-        .try_fold(reset, PowerOn::wait)?;
-    let _ = vectors.vector.into_iter().try_fold(waited, with_draw)?;
-    Ok(())
+        .fold(BTreeMap::new(), PowerOn::reset);
+    let waited = vectors.power_on_wait.into_iter().fold(reset, PowerOn::wait);
+    let _ = vectors.vector.into_iter().fold(waited, with_draw);
 }
 
 fn with_draw(
     mut completed: BTreeMap<String, RandomSequence>,
     vector: Vector,
-) -> Checked<BTreeMap<String, RandomSequence>> {
+) -> BTreeMap<String, RandomSequence> {
     let initial = match &vector.continues {
         None => vector.before,
         Some(previous) => {
-            let saved = completed_continuation(&completed, &vector.id, previous)?;
+            let saved = completed_continuation(&completed, &vector.id, previous);
             let mut carried = saved;
             assert_draw(&vector, &mut carried);
             saved
         }
     };
-    let mut sequence = toml::from_str(&toml::to_string(&initial)?)?;
+    let mut sequence = restored(initial);
     assert_draw(&vector, &mut sequence);
     register_completed(&mut completed, vector.id, sequence);
-    Ok(completed)
+    completed
 }
 
 fn register_completed(
@@ -194,11 +188,18 @@ fn completed_continuation(
     completed: &BTreeMap<String, RandomSequence>,
     id: &str,
     previous: &str,
-) -> Result<RandomSequence, String> {
-    completed
-        .get(previous)
-        .copied()
-        .ok_or_else(|| format!("{id}: continuation {previous} has not completed"))
+) -> RandomSequence {
+    let saved = completed.get(previous).copied();
+    assert_ne!(
+        saved, None,
+        "{id}: continuation {previous} has not completed"
+    );
+    saved.expect("a completed continuation")
+}
+
+fn restored(sequence: RandomSequence) -> RandomSequence {
+    let text = toml::to_string(&sequence).expect("a random sequence serializes");
+    toml::from_str(&text).expect("a serialized random sequence restores")
 }
 
 fn assert_draw(vector: &Vector, sequence: &mut RandomSequence) {
@@ -219,8 +220,8 @@ const ADVANCE_ORACLE_IDS: [&str; 6] = [
 ];
 
 #[test]
-fn recorded_vectors_check_reset_and_advance() -> Checked<()> {
-    let vectors = all_vectors()?;
+fn recorded_vectors_check_reset_and_advance() {
+    let vectors = all_vectors();
     let name = "PowerOnRandomReset";
     let oracle_ids: Vec<&str> = vectors
         .power_on_reset
@@ -248,5 +249,4 @@ fn recorded_vectors_check_reset_and_advance() -> Checked<()> {
     for vector in &vectors.vector {
         assert_ne!(vector.entries.len(), 0, "{} has no entries", vector.id);
     }
-    Ok(())
 }
