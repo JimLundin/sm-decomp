@@ -324,17 +324,32 @@ fn header(
 }
 
 fn rows(text: &str, fields: Vec<Spanned<RowFields>>) -> Result<Vec<Row>, LockError> {
-    let mut ids = HashSet::with_capacity(fields.len());
-    let mut rows = Vec::with_capacity(fields.len());
-    for entry in fields {
+    let unique = UniqueRows {
+        ids: HashSet::with_capacity(fields.len()),
+        rows: Vec::with_capacity(fields.len()),
+    };
+    fields
+        .into_iter()
+        .try_fold(unique, |kept, entry| kept.with(text, entry))
+        .map(|kept| kept.rows)
+}
+
+struct UniqueRows {
+    ids: HashSet<RowId>,
+    rows: Vec<Row>,
+}
+
+impl UniqueRows {
+    fn with(mut self, text: &str, entry: Spanned<RowFields>) -> Result<Self, LockError> {
         let offset = entry.span().start;
         let row = converted(text, entry, Row::try_from)?;
-        if !ids.insert(row.id.clone()) {
-            return Err(lock_error(text, offset, ErrorKind::DuplicateRow(row.id)));
+        if self.ids.insert(row.id.clone()) {
+            self.rows.push(row);
+            Ok(self)
+        } else {
+            Err(lock_error(text, offset, ErrorKind::DuplicateRow(row.id)))
         }
-        rows.push(row);
     }
-    Ok(rows)
 }
 
 impl Lock {
