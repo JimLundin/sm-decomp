@@ -24,7 +24,7 @@ fn differences_include_streams_of_the_same_length() {
     assert_eq!(
         differences(&first, &second),
         [PartDifference {
-            part: "streams",
+            part: "streams".to_owned(),
             bytes: 1
         }]
     );
