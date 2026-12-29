@@ -57,12 +57,41 @@ fn first_controls(
         .zip(picture.colours)
         .find(|&(_, shown)| shown == Sample::Unused)
         .unwrap();
+    check(&spare_video(live, spare_slot))?;
+
+    let (shown_slot, _) = FLYBY_COLOURS
+        .zip(picture.colours)
+        .find(|&(_, shown)| shown == Sample::Fetched)
+        .unwrap();
+    assert_eq!(
+        check(&with_colour_flipped(live, shown_slot)),
+        Err(change(1158, "ridley.flyby.body.cgram"))
+    );
+    register_controls(first, native, live);
+    let [mask, ..] = picture.cells;
+    assert_ne!(mask, 0);
+    let [first_tiles, ..] = TILES;
+    let at = first_tiles
+        .start
+        .strict_add(usize::try_from(mask.trailing_zeros()).unwrap());
+    let altered = Video {
+        memory: VideoMemory {
+            vram: flipped_word(&live.memory.vram, at),
+            ..live.memory.clone()
+        },
+        ..live.clone()
+    };
+    assert_eq!(check(&altered), Err(change(1158, "ridley.flyby.tiles.0")));
+    Ok(Disturbance { at, shown_slot })
+}
+
+fn spare_video(live: &Video, spare_slot: usize) -> Video {
     let committed = live.committed;
     let mode7 = committed.mode7;
     let batch_registers = live.batch.registers;
     let batch_mode7 = batch_registers.mode7;
     let Mode7Select(live_select) = mode7.select;
-    let spare = Video {
+    Video {
         memory: VideoMemory {
             cgram: flipped_colour(&live.memory.cgram, spare_slot),
             ..live.memory.clone()
@@ -85,61 +114,23 @@ fn first_controls(
             ..live.batch.clone()
         },
         ..live.clone()
-    };
-    check(&spare)?;
-
-    let (shown_slot, _) = FLYBY_COLOURS
-        .zip(picture.colours)
-        .find(|&(_, shown)| shown == Sample::Fetched)
-        .unwrap();
-    let visible = Video {
-        memory: VideoMemory {
-            cgram: flipped_colour(&live.memory.cgram, shown_slot),
-            ..live.memory.clone()
-        },
-        ..live.clone()
-    };
-    assert_eq!(
-        check(&visible),
-        Err(change(1158, "ridley.flyby.body.cgram"))
-    );
-    register_controls(first, native, live);
-    let [mask, ..] = picture.cells;
-    assert_ne!(mask, 0);
-    let [first_tiles, ..] = TILES;
-    let at = first_tiles
-        .start
-        .strict_add(usize::try_from(mask.trailing_zeros()).unwrap());
-    let altered = Video {
-        memory: VideoMemory {
-            vram: flipped_word(&live.memory.vram, at),
-            ..live.memory.clone()
-        },
-        ..live.clone()
-    };
-    assert_eq!(check(&altered), Err(change(1158, "ridley.flyby.tiles.0")));
-    Ok(Disturbance { at, shown_slot })
+    }
 }
 
-fn register_controls(first: &FrameRecord, native: &NativePicture, live: &Video) {
-    let check = |video: &Video| compare(first, &native.picture, &native.expected, video);
-    let committed = live.committed;
-    let mode7 = committed.mode7;
-    let batch_registers = live.batch.registers;
-    let [centre_x, centre_y] = mode7.centre;
-    let changed = Video {
-        committed: Registers {
-            mode7: Mode7 {
-                centre: [centre_x.strict_add(1), centre_y],
-                ..mode7
-            },
-            ..committed
+fn with_colour_flipped(live: &Video, slot: usize) -> Video {
+    Video {
+        memory: VideoMemory {
+            cgram: flipped_colour(&live.memory.cgram, slot),
+            ..live.memory.clone()
         },
         ..live.clone()
-    };
-    assert_eq!(check(&changed), Err(change(1158, "ridley.flyby.pivot")));
+    }
+}
+
+fn shifted_scroll(live: &Video) -> Video {
+    let batch_registers = live.batch.registers;
     let [first_scroll, second_scroll, third_scroll, fourth_scroll] = batch_registers.scroll;
-    let modified = Video {
+    Video {
         batch: NmiBatch {
             registers: Registers {
                 scroll: [
@@ -156,8 +147,29 @@ fn register_controls(first: &FrameRecord, native: &NativePicture, live: &Video) 
             ..live.batch.clone()
         },
         ..live.clone()
+    }
+}
+
+fn register_controls(first: &FrameRecord, native: &NativePicture, live: &Video) {
+    let check = |video: &Video| compare(first, &native.picture, &native.expected, video);
+    let committed = live.committed;
+    let mode7 = committed.mode7;
+    let [centre_x, centre_y] = mode7.centre;
+    let changed = Video {
+        committed: Registers {
+            mode7: Mode7 {
+                centre: [centre_x.strict_add(1), centre_y],
+                ..mode7
+            },
+            ..committed
+        },
+        ..live.clone()
     };
-    assert_eq!(check(&modified), Err(change(1158, "ridley.flyby.scroll")));
+    assert_eq!(check(&changed), Err(change(1158, "ridley.flyby.pivot")));
+    assert_eq!(
+        check(&shifted_scroll(live)),
+        Err(change(1158, "ridley.flyby.scroll"))
+    );
     let Mode7Select(native_select) = native.display.mode7.select;
     let adjusted = Video {
         committed: Registers {
