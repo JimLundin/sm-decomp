@@ -222,6 +222,24 @@ fn compare_tiles(
     words: ComparedVideoWords<'_>,
     cut: u64,
 ) -> Result<(), Outcome> {
+    if mosaic(native) == mosaic(issued)
+        && native.tilemaps.first() == issued.tilemaps.first()
+        && native.tile_bases.first() == issued.tile_bases.first()
+        && words.original.vram == words.produced.vram
+        && words.original.palette.get(..128) == words.produced.palette.get(..128)
+    {
+        Ok(())
+    } else {
+        compare_samples(native, issued, words, cut)
+    }
+}
+
+fn compare_samples(
+    native: &Registers,
+    issued: &Registers,
+    words: ComparedVideoWords<'_>,
+    cut: u64,
+) -> Result<(), Outcome> {
     let expected_step = mosaic(native);
     let actual_step = mosaic(issued);
     let step = if expected_step == actual_step {
@@ -229,14 +247,6 @@ fn compare_tiles(
     } else {
         1
     };
-    if expected_step == actual_step
-        && native.tilemaps.first() == issued.tilemaps.first()
-        && native.tile_bases.first() == issued.tile_bases.first()
-        && words.original.vram == words.produced.vram
-        && words.original.palette.get(..128) == words.produced.palette.get(..128)
-    {
-        return Ok(());
-    }
     let front = TiledLayer::from_screen(native, 0)?;
     let game = TiledLayer::from_screen(issued, 0)?;
     let samples = (1..=HEIGHT)
@@ -264,10 +274,11 @@ fn compare_tiles(
 
 pub(super) fn mosaic(view: &Registers) -> std::num::NonZeroUsize {
     use std::num::NonZeroUsize;
-    if view.mosaic.0 & 1 == 0 {
+    let game::state::video::Mosaic(bits) = view.mosaic;
+    if bits & 1 == 0 {
         NonZeroUsize::MIN
     } else {
-        NonZeroUsize::MIN.saturating_add(usize::from(view.mosaic.0 >> 4))
+        NonZeroUsize::MIN.saturating_add(usize::from(bits >> 4))
     }
 }
 

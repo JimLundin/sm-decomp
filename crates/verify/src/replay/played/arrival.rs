@@ -17,7 +17,8 @@ const FADE_COUNTER: source::WramWord = source::WramWord {
 };
 const PREPARING: u16 = 0x1F;
 const FADING_IN: u16 = 0x07;
-const PLAYING: core::ops::RangeInclusive<u16> = 0x08..=0x0B;
+const PLAYING_FIRST: u16 = 0x08;
+const PLAYING_LAST: u16 = 0x0B;
 const LOCKED: u16 = 0x20;
 const BLANK: u8 = 0x80;
 const LEVEL: u8 = 0x0F;
@@ -29,7 +30,7 @@ pub(crate) fn handoff(
     let before = word(&previous.wram, source::GAME_STATE)?;
     let after = word(&current.wram, source::GAME_STATE)?;
     Ok(match (before, after) {
-        (FADING_IN, next) if PLAYING.contains(&next) => Some(Mode::Rooms),
+        (FADING_IN, PLAYING_FIRST..=PLAYING_LAST) => Some(Mode::Rooms),
         (LOCKED, LOCKED) => None,
         (_, LOCKED) => Some(Mode::Blackout),
         _ => None,
@@ -40,7 +41,7 @@ fn stage(wram: &[u8]) -> Result<ArrivalStage, Outcome> {
     match word(wram, source::GAME_STATE)? {
         PREPARING => Ok(ArrivalStage::Preparing),
         FADING_IN => Ok(ArrivalStage::FadingIn),
-        state if PLAYING.contains(&state) => Ok(ArrivalStage::Playing),
+        PLAYING_FIRST..=PLAYING_LAST => Ok(ArrivalStage::Playing),
         _ => Err(Outcome::Unsupported {
             cut: None,
             dependency: "played game state outside the arrival and play".into(),
@@ -296,7 +297,7 @@ fn fade_work(previous: &FrameRecord, current: &FrameRecord) -> Result<Readiness,
 
 #[cfg(test)]
 fn music_work(previous: &FrameRecord, current: &FrameRecord) -> Readiness {
-    if final_music_wait(current) && !final_music_wait(previous) {
+    if is_music_waiting(current) && !is_music_waiting(previous) {
         Readiness::FinalMusicWait
     } else {
         Readiness::NotYet
@@ -382,16 +383,19 @@ fn uploaded_words(
 }
 
 #[cfg(test)]
-fn final_music_wait(record: &FrameRecord) -> bool {
-    const WAIT_FOR_NMI: core::ops::RangeInclusive<u32> = 0x0080_8343..=0x0080_8346;
+fn is_music_waiting(record: &FrameRecord) -> bool {
+    const WAIT_FIRST: u32 = 0x0080_8343;
+    const WAIT_LAST: u32 = 0x0080_8346;
     const MUSIC_CALLER: u16 = 0xa119;
     const CALLER_OFFSET: usize = 9;
-    let Cut::NmiReturn(nmi) = record.cut else {
-        return false;
-    };
     let address = usize::from(record.cpu.s).saturating_add(CALLER_OFFSET);
-    super::finished(record)
-        && WAIT_FOR_NMI.contains(&nmi.interrupted_pc)
+    matches!(
+        record.cut,
+        Cut::NmiReturn(oracle_record::Nmi {
+            interrupted_pc: WAIT_FIRST..=WAIT_LAST,
+            ..
+        })
+    ) && super::finished(record)
         && record.wram.get(address..address.saturating_add(2)) == Some(&MUSIC_CALLER.to_le_bytes())
 }
 
