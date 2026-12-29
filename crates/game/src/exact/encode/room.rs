@@ -55,7 +55,7 @@ impl StandardBackground {
     }
 
     pub(crate) fn install(self, video: &mut Video, display: super::display::RoomDisplay) {
-        display.stage(|| video.install_row(self.to, self.words.into_iter()));
+        display.stage(|| video.install_row(self.to, &self.words));
     }
 }
 
@@ -64,7 +64,7 @@ pub(crate) fn tileset(
     sheet: &TileSheet,
     display: super::display::RoomDisplay,
 ) -> Option<Vec<u16>> {
-    let source: Vec<u16> = planar_words(sheet).collect();
+    let source = planar_words(sheet);
     let start = place(Room(RoomTarget::Tileset));
     let vram = video
         .memory
@@ -102,7 +102,7 @@ pub(crate) fn finish_standard_objects(
 ) -> Option<()> {
     if OBJECT_LAYOUT.accepts(sheet) {
         display
-            .stage(|| video.install_row(place(Room(RoomTarget::SpritePage)), planar_words(sheet)));
+            .stage(|| video.install_row(place(Room(RoomTarget::SpritePage)), &planar_words(sheet)));
         Some(())
     } else {
         None

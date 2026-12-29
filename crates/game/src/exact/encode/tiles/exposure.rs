@@ -268,8 +268,9 @@ impl TransferRoute {
             .skip(self.skip_words)
             .take(self.words)
             .copied()
-            .map(crate::exact::art::cell_word);
-        write_words(vram, to, self.step.words(), entries);
+            .map(crate::exact::art::cell_word)
+            .collect::<Vec<u16>>();
+        write_words(vram, to, self.step.words(), &entries);
     }
 }
 

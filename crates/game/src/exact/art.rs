@@ -18,27 +18,30 @@ pub fn planar_2bpp(tiles: &[Tile]) -> Option<Vec<u16>> {
 
 #[must_use]
 pub fn planar_4bpp(sheet: &TileSheet) -> Vec<u8> {
-    planar_words(sheet).flat_map(u16::to_le_bytes).collect()
+    planar_words(sheet)
+        .into_iter()
+        .flat_map(u16::to_le_bytes)
+        .collect()
 }
 
-pub(crate) fn planar_words(sheet: &TileSheet) -> impl Iterator<Item = u16> {
-    sheet.as_slice().iter().flat_map(planar_tile)
+pub(crate) fn planar_words(sheet: &TileSheet) -> Vec<u16> {
+    sheet.as_slice().iter().flat_map(planar_tile).collect()
 }
 
 pub(super) fn write_planar_sheet(sheet: &TileSheet, destination: &mut [u16]) -> Option<()> {
     if sheet.as_slice().len().checked_mul(TILE_WORDS)? == destination.len() {
-        destination.copy_from_slice(&planar_words(sheet).collect::<Vec<u16>>());
+        destination.copy_from_slice(&planar_words(sheet));
         Some(())
     } else {
         None
     }
 }
 
-pub(crate) fn planar_tile(Tile(rows): &Tile) -> impl Iterator<Item = u16> {
+pub(crate) fn planar_tile(Tile(rows): &Tile) -> Vec<u16> {
     let planes = rows.map(row_planes);
     let low = planes.each_ref().map(|row| row.low);
     let high = planes.map(|row| row.high);
-    low.into_iter().chain(high)
+    [low, high].concat()
 }
 
 fn two_plane_row(row: [u8; TILE_SIDE]) -> Option<u16> {
