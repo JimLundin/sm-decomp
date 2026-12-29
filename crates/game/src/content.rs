@@ -141,7 +141,7 @@ fn ridley_content(
         &assets.ceres.flyby,
         &assets.looks.ridley,
     )
-    .map_err(|ridley::ColourFault| ImportFault::Ridley)
+    .map_err(|_| ImportFault::Ridley)
 }
 
 fn warning_content(
