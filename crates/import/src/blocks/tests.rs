@@ -34,13 +34,9 @@ fn invented() -> Vec<u8> {
     invented_with(Vec::new())
 }
 
-#[test]
-fn a_list_reads_as_its_steps_its_go_to_followed() {
-    let image = invented();
-    let ImportedScript { program, positions } =
-        script(Reader::new(Lorom::new(&image), "test block script"), 0x9000).unwrap();
+fn invented_pattern() -> Vec<PatternLine> {
     let picture = |index| Picture::new(index).unwrap();
-    let pattern = Vec::from([
+    Vec::from([
         PatternLine {
             offset: Pair { x: 0, y: 0 },
             direction: Direction::Across,
@@ -75,9 +71,17 @@ fn a_list_reads_as_its_steps_its_go_to_followed() {
                 },
             ]),
         },
-    ]);
+    ])
+}
+
+#[test]
+fn a_list_reads_as_its_steps_its_go_to_followed() {
+    let image = invented();
+    let ImportedScript { program, positions } =
+        script(Reader::new(Lorom::new(&image), "test block script"), 0x9000).unwrap();
+    let pattern = invented_pattern();
     assert_eq!(
-        program.0,
+        program.steps(),
         [
             Step::Show {
                 shows: pattern,
