@@ -201,12 +201,12 @@ fn played_cut(
         Boundary::Menu => rows.admit(MENU, &[]),
         Boundary::Intro(..) => rows.admit(&[INTRO], MASKED),
     }
-    let observed = ObservedCut::new(previous, current, cut);
-    match run.step(&observed, rows.checkpoint_before(cut)) {
+    let observed = ObservedCut::new(&previous, &current, cut);
+    match run.step(observed, rows.checkpoint_before(cut)) {
         Ok(turn) => {
             let stepped = Stepped {
                 run,
-                current: observed.record,
+                current,
                 boundary,
                 turn,
                 held,
@@ -372,25 +372,26 @@ fn sound_queues(
     }
 }
 
-struct ObservedCut {
-    previous: FrameRecord,
-    record: FrameRecord,
+#[derive(Clone, Copy)]
+struct ObservedCut<'a> {
+    previous: &'a FrameRecord,
+    record: &'a FrameRecord,
     cut: u64,
     ending: CutEnd,
 }
 
-impl ObservedCut {
-    const fn new(previous: FrameRecord, record: FrameRecord, cut: u64) -> Self {
+impl<'a> ObservedCut<'a> {
+    const fn new(previous: &'a FrameRecord, record: &'a FrameRecord, cut: u64) -> Self {
         Self {
-            ending: cut_end(&record),
             previous,
             record,
             cut,
+            ending: cut_end(record),
         }
     }
 
     fn music_window(
-        &self,
+        self,
         finished: u16,
         declared: Option<&[scenes::intro::CutPermissions]>,
     ) -> Result<crate::replay::music_request::Window, Outcome> {
@@ -418,7 +419,7 @@ impl ObservedCut {
         }
     }
 
-    const fn is_finished(&self) -> bool {
+    const fn is_finished(self) -> bool {
         matches!(self.ending, CutEnd::Finished)
     }
 }
@@ -620,7 +621,7 @@ impl Run {
 
     fn intro_permissions(
         &self,
-        observed: &ObservedCut,
+        observed: ObservedCut<'_>,
     ) -> Option<Vec<scenes::intro::CutPermissions>> {
         let intro = self.timing.intro_permissions();
         if intro.is_covering(&self.row, observed.cut) {
@@ -632,10 +633,10 @@ impl Run {
 
     fn step(
         &mut self,
-        observed: &ObservedCut,
+        observed: ObservedCut<'_>,
         checkpoint: Option<u64>,
     ) -> Result<TurnResult, Outcome> {
-        let record = &observed.record;
+        let record = observed.record;
         let cut = observed.cut;
         let before = self.state()?.clone();
         let upload = if matches!(before, front_end::State::PowerOn(_))
@@ -653,7 +654,7 @@ impl Run {
                 CutEnd::Unfinished => 0,
             },
             front_end::State::Screens(_) => screens::finished_frames(
-                &observed.previous,
+                observed.previous,
                 record,
                 match self.extra_finished.binary_search(&cut) {
                     Ok(_) => screens::Completion::Extra,
@@ -728,7 +729,7 @@ impl Run {
     fn advance(
         &mut self,
         input: front_end::Cut<'_>,
-        observed: &ObservedCut,
+        observed: ObservedCut<'_>,
         checkpoint: Option<u64>,
     ) -> Result<front_end::FrameReport, Outcome> {
         let cut = observed.cut;
@@ -756,11 +757,11 @@ impl Run {
         }
     }
 
-    fn admit_queues(&mut self, observed: &ObservedCut) -> Result<(), Outcome> {
+    fn admit_queues(&mut self, observed: ObservedCut<'_>) -> Result<(), Outcome> {
         self.queues = match self.queues.take() {
             Some(queues) => Some(queues),
             None => Some(
-                Queues::read(&observed.previous)
+                Queues::read(observed.previous)
                     .map_err(|outcome| super::at(observed.cut, outcome))?,
             ),
         };
@@ -783,8 +784,12 @@ impl Run {
         }
     }
 
-    fn compare_power_on(&self, after: PowerOnState, observed: &ObservedCut) -> Result<(), Outcome> {
-        let record = &observed.record;
+    fn compare_power_on(
+        &self,
+        after: PowerOnState,
+        observed: ObservedCut<'_>,
+    ) -> Result<(), Outcome> {
+        let record = observed.record;
         let cut = observed.cut;
         let ending = observed.ending;
         let compared = Compared::at(ending, self.ended, cut);
@@ -796,7 +801,7 @@ impl Run {
     fn compare_music(
         &self,
         report: &front_end::FrameReport,
-        observed: &ObservedCut,
+        observed: ObservedCut<'_>,
         window: crate::replay::music_request::Window,
     ) -> Result<(), Outcome> {
         use crate::replay::music_request;
@@ -805,14 +810,14 @@ impl Run {
         };
         let cut = observed.cut;
         music_request::compare(
-            &observed.record,
+            observed.record,
             cut,
             screens.opening.music(),
             &report.music.reply,
         )?;
         let records = crate::replay::departure::ReceivingCut {
-            previous: &observed.previous,
-            current: &observed.record,
+            previous: observed.previous,
+            current: observed.record,
             cut,
         };
         music_request::compare_opening(records, window, &report.music)
@@ -822,7 +827,7 @@ impl Run {
     fn compare_intro_publication(
         &self,
         report: &front_end::FrameReport,
-        observed: &ObservedCut,
+        observed: ObservedCut<'_>,
     ) -> Result<(), Outcome> {
         if self
             .timing
@@ -838,7 +843,7 @@ impl Run {
     fn compare_covered_intro(
         &self,
         report: &front_end::FrameReport,
-        observed: &ObservedCut,
+        observed: ObservedCut<'_>,
     ) -> Result<(), Outcome> {
         let Some(expected) = intro_picture_boundary(observed.cut) else {
             return Ok(());
@@ -869,7 +874,7 @@ impl Run {
             .ok_or_else(|| data_failure(Some(cut), "intro encounter drawing"))?;
         compare_encounter_draw(&draw, &native, cut)?;
         let composite =
-            super::intro::flashback_composite_row(&observed.record, &intro.scene.colours)?;
+            super::intro::flashback_composite_row(observed.record, &intro.scene.colours)?;
         differs(&[composite.expected], &[composite.actual], cut)
     }
 
@@ -893,10 +898,10 @@ impl Run {
 
     fn asked(
         &mut self,
-        observed: &ObservedCut,
+        observed: ObservedCut<'_>,
         sound_queues: screens::SoundQueues,
     ) -> Result<Option<Asked>, Outcome> {
-        let record = &observed.record;
+        let record = observed.record;
         let cut = observed.cut;
         match (observed.ending, &self.queues) {
             (CutEnd::Finished, Some(queues)) => {
@@ -916,9 +921,9 @@ impl Run {
     fn compare_screens(
         &mut self,
         after: &front_end::Screens<OpeningMusicState>,
-        observed: &ObservedCut,
+        observed: ObservedCut<'_>,
     ) -> Result<(), Outcome> {
-        let record = &observed.record;
+        let record = observed.record;
         let cut = observed.cut;
         self.controller = self.controller.read(record);
         self.compare_pad(record, cut)?;
@@ -940,7 +945,7 @@ impl Run {
     }
     fn compare_intro_random(
         &self,
-        observed: &ObservedCut,
+        observed: ObservedCut<'_>,
         counts: frame::State,
         pairs: &mut screens::Pairs,
     ) -> Result<(), Outcome> {
@@ -966,12 +971,12 @@ impl Run {
         &mut self,
         intro: &front_end::PlayingIntro,
         counts: frame::State,
-        observed: &ObservedCut,
+        observed: ObservedCut<'_>,
     ) -> Result<screens::Pairs, Outcome> {
         use game::production::played::intro_rooms;
         use scenes::intro::state::FightVisibility;
 
-        let record = &observed.record;
+        let record = observed.record;
         let cut = observed.cut;
         let mut pairs = screens::Pairs::default();
         self.compare_intro_random(observed, counts, &mut pairs)?;
@@ -1041,7 +1046,7 @@ impl Run {
         let discovery = self
             .discovery_observations
             .compared(
-                &observed.previous,
+                observed.previous,
                 record,
                 intro
                     .actors
@@ -1059,10 +1064,10 @@ impl Run {
     fn compare_weapons(
         &self,
         intro: &front_end::PlayingIntro,
-        observed: &ObservedCut,
+        observed: ObservedCut<'_>,
         pairs: &mut screens::Pairs,
     ) -> Result<(), Outcome> {
-        let record = &observed.record;
+        let record = observed.record;
         let cut = observed.cut;
         let ending = observed.ending;
         match &intro.actors.battle {
@@ -1119,7 +1124,7 @@ fn is_fight_pending(
 
 fn declared_permissions(
     declarations: Vec<super::witnesses::IntroPermission>,
-    observed: &ObservedCut,
+    observed: ObservedCut<'_>,
 ) -> Option<Vec<scenes::intro::CutPermissions>> {
     if observed.is_finished() && declarations.is_empty() {
         None
