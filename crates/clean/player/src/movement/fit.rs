@@ -126,7 +126,7 @@ impl Samus {
         match clearance {
             Clearance::Clear => Fitted::Taken,
             Clearance::Shifts(push) => {
-                self.position.y += px(push);
+                self.place_at_height(self.position.y + px(push));
                 Fitted::Pushed
             }
             Clearance::Blocked => self.crouch_fit(old_height, t),
@@ -139,7 +139,7 @@ impl Samus {
         } else {
             let crouch = t.radius(crouched(self.pose.facing));
             let rise = crouch.y.max(old_height) - old_height;
-            self.position.y -= px(rise);
+            self.place_at_height(self.position.y - px(rise));
             Fitted::Crouched { rise }
         }
     }
