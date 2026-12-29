@@ -1,14 +1,13 @@
 #![cfg(test)]
 
-const TEST_LOCK_PATH: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../scenarios/locks/lsnes.toml"
-);
+fn test_lock_path() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scenarios/locks/lsnes.toml")
+}
 
 #[test]
 fn a_run_reaches_the_rows_that_continue_it_and_counts_its_cuts_on_through_them() {
     use crate::lock::{Lock, RowId};
-    let lock = Lock::parse(&std::fs::read_to_string(TEST_LOCK_PATH).unwrap()).unwrap();
+    let lock = Lock::parse(&std::fs::read_to_string(test_lock_path()).unwrap()).unwrap();
     let frames = |id: &str| lock.row(&RowId(id.into())).unwrap().frames.count();
     let first = frames("chain-any-0003-DFD7");
     let second = frames("chain-any-0004-E021");
@@ -70,7 +69,7 @@ fn check_reached_rows(chain: &super::Chain, first: u64, second: u64) {
 #[test]
 fn a_run_goes_on_into_the_row_of_another_capture_seeded_at_the_next_movie_frame() {
     use crate::lock::{Lock, RowId};
-    let path = TEST_LOCK_PATH;
+    let path = test_lock_path();
     let lock = Lock::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
     let arrival = lock
         .row(&RowId("any-ceres-arrival".into()))
@@ -172,10 +171,18 @@ fn check_missing_continuation(
     join: u64,
 ) {
     use crate::cache::CacheError;
-    assert!(matches!(
-        missing_error,
-        CacheError::Io { error, .. } if error.kind() == std::io::ErrorKind::NotFound
-    ));
+    let missing_kind = match missing_error {
+        CacheError::Io { error, .. } => Some(error.kind()),
+        CacheError::Read { .. }
+        | CacheError::OlderFormat(_)
+        | CacheError::Malformed { .. }
+        | CacheError::WrongRow(_)
+        | CacheError::Stale(_)
+        | CacheError::OutOfRange(_)
+        | CacheError::Record { .. }
+        | CacheError::Mismatch(_) => None,
+    };
+    assert_eq!(missing_kind, Some(std::io::ErrorKind::NotFound));
     assert_eq!(
         missing.unwrap_err(),
         super::Outcome::DataFailure {
