@@ -254,6 +254,24 @@ fn animation() -> AnimationFixture {
     }
 }
 
+fn screw_attack_frame(
+    frame: &player::appearance::AppearanceFrame,
+) -> player::appearance::AppearanceFrame {
+    let base = frame.clone();
+    let inputs = base.inputs;
+    let figure = inputs.figure_after;
+    player::appearance::AppearanceFrame {
+        inputs: player::appearance::Inputs {
+            figure_after: player::appearance::Figure {
+                sprite: player::pose::Sprite::ScrewAttack,
+                ..figure
+            },
+            ..inputs
+        },
+        ..base
+    }
+}
+
 #[test]
 fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advancing() {
     let AnimationFixture {
@@ -275,8 +293,7 @@ fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advan
         held.animation.progress.time_left(),
         player::appearance::Frames(2)
     );
-    let mut absent = frame.clone();
-    absent.inputs.figure_after.sprite = player::pose::Sprite::ScrewAttack;
+    let absent = screw_attack_frame(&frame);
     assert_eq!(
         production.advance(appearance_frame(&absent)),
         Err(ProductionFault::Appearance(

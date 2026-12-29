@@ -426,10 +426,8 @@ fn the_shaft_projects_the_consumed_matrix_and_next_turn_before_publication() {
         assert_eq!(hidden.passage.room.entry.displayed, previously_shown);
         let shown = entry.displayed;
         let _ = step_shaft(&mut live, &admission).unwrap();
-        let RoomSnapshot {
-            room: held_room, ..
-        } = &live;
-        let held = &held_room.passage.room.entry;
+        let RoomSnapshot { room: later, .. } = &live;
+        let held = &later.passage.room.entry;
         assert_eq!(held.displayed, shown);
         assert_eq!(held.view.rotation.sample, next);
         assert_eq!(held.view.rotation.hold, 1);
