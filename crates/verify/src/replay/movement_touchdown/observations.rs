@@ -318,8 +318,8 @@ fn published_calls(publications: &[Publication], shown_figure: Figure) -> Publis
         offers: Vec::new(),
         graphics: Vec::new(),
     };
-    for (index, publication) in publications.iter().enumerate() {
-        match *publication {
+    for (index, publication) in publications.iter().copied().enumerate() {
+        match publication {
             Publication::Effect(report) => calls.offers.push(ContactPublication {
                 index,
                 cue: report.cue,

@@ -690,21 +690,8 @@ impl Run {
         let crate::replay::departure::ReceivingCut { current, cut, .. } = observed;
         let at = |outcome| super::at(cut, outcome);
         let journey = self.owners()?.journey.stage;
-        let recorded_flight = word(&current.wram, source::GAME_STATE).map_err(at)? == FLIGHT
-            && stage_of(previous_function).is_some();
-        if recorded_flight == matches!(journey, flight::Stage::Flight(_)) {
-            Ok(())
-        } else {
-            Err(Outcome::Difference {
-                cut,
-                field: "flight.active".into(),
-            })
-        }?;
-        let recorded_stage = if recorded_flight {
-            stage_of(word(&current.wram, source::CINEMATIC_ACTIVE).map_err(at)?)
-        } else {
-            None
-        };
+        let recorded = recorded(current, cut, previous_function, journey)?;
+        let recorded_stage = recorded.stage();
         let native = crate::ppu::registers(&current.ppu);
         let mut lanes = match journey {
             flight::Stage::Flight(state) => self
@@ -725,26 +712,32 @@ impl Run {
         let video = self.video()?;
         match (journey, recorded_stage) {
             (flight::Stage::Flight(state), Some(Stage::Starting)) => {
-                let mut light = Registers::default();
-                game::exact::light::write(&mut light, state.brightness);
-                lanes.expected.push(cinematic::light(&native));
-                lanes.actual.push(cinematic::light(&light));
+                push_light_lanes(&mut lanes, &native, state.brightness);
             }
             _ => cinematic::observe(&mut lanes, current, &native, video).map_err(at)?,
         }
-        lanes
-            .expected
-            .extend(frame::expected(&current.wram).map_err(at)?);
+        self.push_frame_lanes(&mut lanes, current, recorded)
+            .map_err(at)?;
+        flight_compared(&lanes.expected, &lanes.actual, cut)
+    }
+
+    fn push_frame_lanes(
+        &self,
+        lanes: &mut ObservationLanes<Vec<Observation>>,
+        current: &FrameRecord,
+        recorded: Recorded,
+    ) -> Result<(), Outcome> {
+        lanes.expected.extend(frame::expected(&current.wram)?);
         lanes.actual.extend(frame::actual(self.clock()?));
-        if !recorded_flight || super::finished(current) {
-            lanes.expected.push(frame::random_observation(
-                frame::random(&current.wram).map_err(at)?,
-            ));
+        if recorded == Recorded::Elsewhere || super::finished(current) {
+            lanes
+                .expected
+                .push(frame::random_observation(frame::random(&current.wram)?));
             lanes
                 .actual
                 .push(frame::random_observation(self.clock()?.random));
         }
-        flight_compared(&lanes.expected, &lanes.actual, cut)
+        Ok(())
     }
 
     fn check_handoff(
@@ -797,12 +790,7 @@ impl Run {
             }
             None => (None, Vec::new()),
         };
-        if word(&current.wram, source::CINEMATIC_ACTIVE)? == LABEL_FUNCTION
-            && (word(&previous.wram, source::CINEMATIC_ACTIVE)? != LABEL_FUNCTION
-                || word(&previous.wram, LABEL_LIST)? != word(&current.wram, LABEL_LIST)?)
-        {
-            self.label_steps = self.label_steps.saturating_add(1);
-        }
+        self.label_steps = label_steps(self.label_steps, previous, current)?;
         let recorded = native.fields(self.label_steps)?;
         let ObservationLanes {
             mut expected,
@@ -818,18 +806,33 @@ impl Run {
                 actual: Fields::brightness_of(state).brightness()?,
             },
         };
-        let effects = super::screens::Queues::read(previous)?
-            .added(current, super::screens::SoundQueues::Common)?;
-        expected.push(Observation::encoded("flight.sound-effects", &effects)?);
-        let no_effects: &[super::screens::QueuedSound] = &[];
-        actual.push(Observation::encoded("flight.sound-effects", no_effects)?);
-        expected.push(music_observation(music_request::QueueEntry::appended(
-            &previous.wram,
-            &current.wram,
-        )?));
-        actual.push(music_observation(music));
+        let queued = queued_sounds(previous, current, music)?;
+        expected.extend(queued.expected);
+        actual.extend(queued.actual);
         Ok(ObservationLanes { expected, actual })
     }
+}
+
+fn queued_sounds(
+    previous: &FrameRecord,
+    current: &FrameRecord,
+    music: Vec<music_request::QueueEntry>,
+) -> Result<ObservationLanes<[Observation; 2]>, Outcome> {
+    let effects = super::screens::Queues::read(previous)?
+        .added(current, super::screens::SoundQueues::Common)?;
+    let recorded_effects = Observation::encoded("flight.sound-effects", &effects)?;
+    let no_effects: &[super::screens::QueuedSound] = &[];
+    let played_effects = Observation::encoded("flight.sound-effects", no_effects)?;
+    Ok(ObservationLanes {
+        expected: [
+            recorded_effects,
+            music_observation(music_request::QueueEntry::appended(
+                &previous.wram,
+                &current.wram,
+            )?),
+        ],
+        actual: [played_effects, music_observation(music)],
+    })
 }
 
 const fn work_counts(report: Option<&FlightReport>) -> ModelWork {
@@ -1139,27 +1142,14 @@ fn played(
     scene: &Scene,
 ) -> Result<Fields, Outcome> {
     let stars = state.sprites.rushing_stars.map(rushing_sprite);
-    let drifting = state.sprites.drifting.map(|_, sprite| {
-        sprite.map(|piece| Sprite {
-            x: fixed(piece.place.x),
-            y: fixed(piece.place.y),
-            speed: None,
-        })
-    });
-    let vortex = state.sprites.vortex.map(|vortex| {
-        let look = vortex
-            .cursor
-            .and_then(|cursor| scene.vortex.showing(cursor))
-            .copied();
-        Vortex {
-            sprite: Sprite {
-                x: fixed(vortex.motion.place.x),
-                y: fixed(vortex.motion.place.y),
-                speed: None,
-            },
-            look,
-        }
-    });
+    let drifting = state
+        .sprites
+        .drifting
+        .map(|_, sprite| sprite.map(drifting_sprite));
+    let vortex = state
+        .sprites
+        .vortex
+        .map(|vortex| vortex_sprite(vortex, scene));
     let label = shown_label(state.stage)?;
     let PlaneAngle(angle) = state.pose.angle;
     Ok(Fields {
@@ -1175,33 +1165,61 @@ fn played(
         drifting,
         vortex,
         others: 0,
-        views: report
-            .sprites
-            .iter()
-            .map(|view| SpriteView {
-                kind: match view.appearance {
-                    Appearance::RushingStars => ViewKind::RushingStars,
-                    Appearance::Drifting(drifter) => ViewKind::Drifting(drifter),
-                    Appearance::Vortex(look) => ViewKind::Vortex(look),
-                },
-                x: view.place.x,
-                y: view.place.y,
-            })
-            .collect(),
-        end: match report.completion {
-            scenes::flight::Completion::Flying => FlightEnd::Continues,
-            scenes::flight::Completion::Arrived => FlightEnd::Done,
-        },
-        typed: typed
-            .map(|current| LetterObservation {
-                row: u32::from(current.place.row),
-                column: u32::from(current.place.column),
-                letter: current.letter,
-            })
-            .into_iter()
-            .collect(),
+        views: report.sprites.iter().map(sprite_view).collect(),
+        end: flight_end(report.completion),
+        typed: typed.map(letter_observation).into_iter().collect(),
         ..Fields::brightness_of(state)
     })
+}
+
+const fn flight_end(completion: scenes::flight::Completion) -> FlightEnd {
+    match completion {
+        scenes::flight::Completion::Flying => FlightEnd::Continues,
+        scenes::flight::Completion::Arrived => FlightEnd::Done,
+    }
+}
+
+fn letter_observation(current: TypedLetter) -> LetterObservation {
+    LetterObservation {
+        row: u32::from(current.place.row),
+        column: u32::from(current.place.column),
+        letter: current.letter,
+    }
+}
+
+fn drifting_sprite(piece: scenes::flight::state::DriftingSprite) -> Sprite {
+    Sprite {
+        x: fixed(piece.place.x),
+        y: fixed(piece.place.y),
+        speed: None,
+    }
+}
+
+fn vortex_sprite(vortex: scenes::flight::state::VortexSprite, scene: &Scene) -> Vortex {
+    let look = vortex
+        .cursor
+        .and_then(|cursor| scene.vortex.showing(cursor))
+        .copied();
+    Vortex {
+        sprite: Sprite {
+            x: fixed(vortex.motion.place.x),
+            y: fixed(vortex.motion.place.y),
+            speed: None,
+        },
+        look,
+    }
+}
+
+const fn sprite_view(view: &scenes::flight::DrawnSprite) -> SpriteView {
+    SpriteView {
+        kind: match view.appearance {
+            Appearance::RushingStars => ViewKind::RushingStars,
+            Appearance::Drifting(drifter) => ViewKind::Drifting(drifter),
+            Appearance::Vortex(look) => ViewKind::Vortex(look),
+        },
+        x: view.place.x,
+        y: view.place.y,
+    }
 }
 
 const fn stage_of(function: u16) -> Option<Stage> {
@@ -1229,17 +1247,6 @@ impl NativeFlight<'_> {
         } = self.observed;
         let stage = self.stage;
         let wram = &current.wram;
-        let place = |ScrollWords { whole, fraction }| -> Result<i64, Outcome> {
-            Ok(fixed(types::fixed(
-                Wrapping(word(wram, whole)?),
-                word(wram, fraction)?,
-            )))
-        };
-        let byte = |at: usize| -> Result<u8, Outcome> {
-            wram.get(at)
-                .copied()
-                .ok_or_else(|| data_failure(None, "played flight work RAM"))
-        };
         let Sprites {
             stars,
             drifting,
@@ -1247,32 +1254,17 @@ impl NativeFlight<'_> {
             others,
             drawn,
         } = sprites(wram, SpritePhase::at(stage))?;
-        let label = if stage == Some(Stage::Label) {
-            Some(Label {
-                step: LabelStep::Showing(label_steps.saturating_sub(1)),
-                hold: word(wram, LABEL_TIMER)?,
-            })
-        } else {
-            None
-        };
-        let display = byte(usize::from(source::REG_INIDISP.offset))?;
+        let label = recorded_label(wram, stage, label_steps)?;
+        let display = wram_byte(wram, usize::from(source::REG_INIDISP.offset))?;
         Ok(Fields {
             stage,
             angle: i64::from(word(wram, ANGLE)?),
             zoom: i64::from(word(wram, ZOOM)?),
-            scroll_x: place(SCROLL_X)?,
-            scroll_y: place(SCROLL_Y)?,
-            flash: [
-                i64::from(byte(FLASH_RED)? & CHANNEL),
-                i64::from(byte(FLASH_GREEN)? & CHANNEL),
-                i64::from(byte(FLASH_BLUE)? & CHANNEL),
-            ],
+            scroll_x: scroll_place(wram, SCROLL_X)?,
+            scroll_y: scroll_place(wram, SCROLL_Y)?,
+            flash: recorded_flash(wram)?,
             level: i64::from(display & LEVEL),
-            display: if display & BLANK == 0 {
-                Display::Lit
-            } else {
-                Display::Blanked
-            },
+            display: display_of(display),
             fade_count: i64::from(word(wram, FADE_COUNT)?),
             label,
             stars,
@@ -1280,14 +1272,73 @@ impl NativeFlight<'_> {
             vortex,
             others,
             views: drawn,
-            end: if stage == Some(Stage::Done) {
-                FlightEnd::Done
-            } else {
-                FlightEnd::Continues
-            },
+            end: recorded_end(stage),
             typed: typed(previous, current)?,
         })
     }
+}
+
+const fn display_of(display: u8) -> Display {
+    if display & BLANK == 0 {
+        Display::Lit
+    } else {
+        Display::Blanked
+    }
+}
+
+fn recorded_end(stage: Option<Stage>) -> FlightEnd {
+    if stage == Some(Stage::Done) {
+        FlightEnd::Done
+    } else {
+        FlightEnd::Continues
+    }
+}
+
+fn label_steps(steps: u64, previous: &FrameRecord, current: &FrameRecord) -> Result<u64, Outcome> {
+    if word(&current.wram, source::CINEMATIC_ACTIVE)? == LABEL_FUNCTION
+        && (word(&previous.wram, source::CINEMATIC_ACTIVE)? != LABEL_FUNCTION
+            || word(&previous.wram, LABEL_LIST)? != word(&current.wram, LABEL_LIST)?)
+    {
+        Ok(steps.saturating_add(1))
+    } else {
+        Ok(steps)
+    }
+}
+
+fn scroll_place(wram: &[u8], ScrollWords { whole, fraction }: ScrollWords) -> Result<i64, Outcome> {
+    Ok(fixed(types::fixed(
+        Wrapping(word(wram, whole)?),
+        word(wram, fraction)?,
+    )))
+}
+
+fn wram_byte(wram: &[u8], at: usize) -> Result<u8, Outcome> {
+    wram.get(at)
+        .copied()
+        .ok_or_else(|| data_failure(None, "played flight work RAM"))
+}
+
+fn recorded_label(
+    wram: &[u8],
+    stage: Option<Stage>,
+    label_steps: u64,
+) -> Result<Option<Label>, Outcome> {
+    if stage == Some(Stage::Label) {
+        Ok(Some(Label {
+            step: LabelStep::Showing(label_steps.saturating_sub(1)),
+            hold: word(wram, LABEL_TIMER)?,
+        }))
+    } else {
+        Ok(None)
+    }
+}
+
+fn recorded_flash(wram: &[u8]) -> Result<[i64; 3], Outcome> {
+    Ok([
+        i64::from(wram_byte(wram, FLASH_RED)? & CHANNEL),
+        i64::from(wram_byte(wram, FLASH_GREEN)? & CHANNEL),
+        i64::from(wram_byte(wram, FLASH_BLUE)? & CHANNEL),
+    ])
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
@@ -1415,12 +1466,7 @@ fn sprites(wram: &[u8], phase: SpritePhase) -> Result<Sprites, Outcome> {
         .into_iter()
         .map(|at| drawn_view(wram, phase, look, at))
         .collect::<Result<Vec<SpriteView>, Outcome>>()?;
-    let mut others: i64 = 0;
-    for at in (0..SLOTS).filter(|&at| phase.named_slot(at).is_none()) {
-        if slot(SPRITE_LIST, at)? != 0 {
-            others = others.saturating_add(1);
-        }
-    }
+    let others = other_sprites(wram, phase)?;
     Ok(Sprites {
         stars,
         drifting,
@@ -1448,6 +1494,17 @@ fn drawn_view(
     let kind = phase.drawn_kind(at, look);
     let x = slot_word(wram, SPRITE_X, at)?.cast_signed();
     Ok(SpriteView { kind, x, y })
+}
+
+fn other_sprites(wram: &[u8], phase: SpritePhase) -> Result<i64, Outcome> {
+    let listed = (0..SLOTS)
+        .filter(|&at| phase.named_slot(at).is_none())
+        .map(|at| slot_word(wram, SPRITE_LIST, at))
+        .collect::<Result<Vec<u16>, Outcome>>()?;
+    Ok(listed
+        .into_iter()
+        .filter(|&list| list != 0)
+        .fold(0_i64, |others, _| others.saturating_add(1)))
 }
 
 fn drawn_slots(wram: &[u8]) -> Result<Vec<usize>, Outcome> {
@@ -1512,6 +1569,58 @@ fn typed(previous: &FrameRecord, current: &FrameRecord) -> Result<Vec<LetterObse
                 })
         })
         .collect())
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Recorded {
+    Flight(Option<Stage>),
+    Elsewhere,
+}
+
+impl Recorded {
+    const fn stage(self) -> Option<Stage> {
+        match self {
+            Self::Flight(stage) => stage,
+            Self::Elsewhere => None,
+        }
+    }
+}
+
+fn recorded(
+    current: &FrameRecord,
+    cut: u64,
+    previous_function: u16,
+    journey: flight::Stage,
+) -> Result<Recorded, Outcome> {
+    let at = |outcome| super::at(cut, outcome);
+    let recorded_flight = word(&current.wram, source::GAME_STATE).map_err(at)? == FLIGHT
+        && stage_of(previous_function).is_some();
+    if recorded_flight == matches!(journey, flight::Stage::Flight(_)) {
+        Ok(())
+    } else {
+        Err(Outcome::Difference {
+            cut,
+            field: "flight.active".into(),
+        })
+    }?;
+    if recorded_flight {
+        Ok(Recorded::Flight(stage_of(
+            word(&current.wram, source::CINEMATIC_ACTIVE).map_err(at)?,
+        )))
+    } else {
+        Ok(Recorded::Elsewhere)
+    }
+}
+
+fn push_light_lanes(
+    lanes: &mut ObservationLanes<Vec<Observation>>,
+    native: &Registers,
+    brightness: ScreenLight,
+) {
+    let mut light = Registers::default();
+    game::exact::light::write(&mut light, brightness);
+    lanes.expected.push(cinematic::light(native));
+    lanes.actual.push(cinematic::light(&light));
 }
 
 #[cfg(test)]
