@@ -110,15 +110,82 @@ fn suspended_picture(
         Ok(())
     }?;
     let source = RomAddress::new(super::byte(ram, 0x2d3)?, word(ram, 0x2d1)?);
+    let start = VramWord(word(ram, 0x2d6)?);
+    let tiles: [u8; 4] = rom
+        .read(source, 4)
+        .map_err(|_| start_fault(r))?
+        .try_into()
+        .map_err(|_| start_fault(r))?;
     let platform = Platform {
-        start: VramWord(word(ram, 0x2d6)?),
-        tiles: <[u8; 4]>::try_from(rom.read(source, 4).map_err(|_| start_fault(r))?)
-            .map_err(|_| start_fault(r))?
-            .map(PlatformTile),
+        start,
+        tiles: tiles.map(PlatformTile),
     };
     Ok(StartPicture {
         video,
         platform: Some(platform),
+    })
+}
+
+fn recorded_phase(r: &FrameRecord) -> Result<BlackoutPhase, Outcome> {
+    let ram = &r.wram;
+    match word(ram, 0x998)? {
+        8 => Ok(BlackoutPhase::Shaft),
+        32 => Ok(BlackoutPhase::Hold(
+            scenes::blackout::WaitPasses::new(
+                u8::try_from(word(ram, 0xaa0)?).map_err(|_| start_fault(r))?,
+            )
+            .ok_or_else(|| start_fault(r))?,
+        )),
+        33 => Ok(BlackoutPhase::Fade),
+        _ => Err(start_fault(r)),
+    }
+}
+
+fn start_picture(
+    r: &FrameRecord,
+    rom: Lorom<'_>,
+    entry: super::Entry,
+) -> Result<StartPicture, Outcome> {
+    let shown = display(r)?;
+    Ok(if entry == super::Entry::Suspended {
+        suspended_picture(r, rom, shown)?
+    } else {
+        StartPicture {
+            video: shown,
+            platform: None,
+        }
+    })
+}
+
+fn start_scene(
+    r: &FrameRecord,
+    video: &Video,
+    entry: super::Entry,
+) -> Result<BlackoutState, Outcome> {
+    let ram = &r.wram;
+    Ok(BlackoutState {
+        phase: if entry == super::Entry::Suspended {
+            BlackoutPhase::AwaitBlank
+        } else {
+            recorded_phase(r)?
+        },
+        light: screen_light(super::byte(ram, 0x51)? & 15),
+        published: BlackoutPicture {
+            light: screen_light(r.ppu.inidisp & 15),
+            timer_sprites: timer_sprites(&video.memory.oam),
+        },
+        pass: if entry == super::Entry::Suspended {
+            WorkPass::Prepared(PreparedPicture {
+                timer_sprites: timer_sprites(&video.batch.oam),
+            })
+        } else {
+            WorkPass::Finished
+        },
+        timer: BlackoutTimer {
+            activity: TimerActivity::Active,
+            time: TimerCentiseconds(digits(ram)?),
+        },
+        shaft: ShaftStage::Rotating,
     })
 }
 
@@ -139,49 +206,8 @@ pub(crate) fn read(
         maps: capture.maps,
         ..decoded
     };
-    let shown = display(r)?;
-    let StartPicture { video, platform } = if entry == super::Entry::Suspended {
-        suspended_picture(r, rom, shown)?
-    } else {
-        StartPicture {
-            video: shown,
-            platform: None,
-        }
-    };
-    let scene = BlackoutState {
-        phase: if entry == super::Entry::Suspended {
-            BlackoutPhase::AwaitBlank
-        } else {
-            match word(ram, 0x998)? {
-                8 => Ok(BlackoutPhase::Shaft),
-                32 => Ok(BlackoutPhase::Hold(
-                    scenes::blackout::WaitPasses::new(
-                        u8::try_from(word(ram, 0xaa0)?).map_err(|_| start_fault(r))?,
-                    )
-                    .ok_or_else(|| start_fault(r))?,
-                )),
-                33 => Ok(BlackoutPhase::Fade),
-                _ => Err(start_fault(r)),
-            }?
-        },
-        light: screen_light(super::byte(ram, 0x51)? & 15),
-        published: BlackoutPicture {
-            light: screen_light(r.ppu.inidisp & 15),
-            timer_sprites: timer_sprites(&video.memory.oam),
-        },
-        pass: if entry == super::Entry::Suspended {
-            WorkPass::Prepared(PreparedPicture {
-                timer_sprites: timer_sprites(&video.batch.oam),
-            })
-        } else {
-            WorkPass::Finished
-        },
-        timer: BlackoutTimer {
-            activity: TimerActivity::Active,
-            time: TimerCentiseconds(digits(ram)?),
-        },
-        shaft: ShaftStage::Rotating,
-    };
+    let StartPicture { video, platform } = start_picture(r, rom, entry)?;
+    let scene = start_scene(r, &video, entry)?;
     let state = State {
         owners: Owners {
             scene,
