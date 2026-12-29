@@ -11,11 +11,11 @@ use sound::{EffectOffer, PopulationSoundOffers};
 use types::ceres_shaft::ShaftView;
 use types::{Hitbox, Pair, Px};
 
-use crate::bosses::ridley::RidleyRun;
 use crate::bosses::ridley::fight::picture::RoomLayerOrder;
 use crate::bosses::ridley::outcome::CeresDefeat;
 use crate::bosses::ridley::tail::TAIL_DAMAGE;
 use crate::bosses::ridley::waking::RidleyContent;
+use crate::bosses::ridley::{PictureCry, RidleyRun};
 use crate::colour::PaletteOwners;
 use crate::door::DoorProgram;
 use crate::population::contact::Her;
@@ -263,11 +263,17 @@ struct PictureCues {
 impl PictureCues {
     const fn from_run(run: &RidleyRun) -> Self {
         match run.baby_picture_sound() {
-            Some((RoomLayerOrder::Before, cry)) => Self {
+            Some(PictureCry {
+                order: RoomLayerOrder::Before,
+                cry,
+            }) => Self {
                 turn: Some(cry),
                 picture: None,
             },
-            Some((RoomLayerOrder::After, cry)) => Self {
+            Some(PictureCry {
+                order: RoomLayerOrder::After,
+                cry,
+            }) => Self {
                 turn: None,
                 picture: Some(cry),
             },

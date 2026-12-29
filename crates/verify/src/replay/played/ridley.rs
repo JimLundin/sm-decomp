@@ -92,7 +92,7 @@ fn offered_sounds(current: &RidleyRun) -> Vec<EffectOffer> {
         .sounds
         .iter()
         .copied()
-        .chain(current.baby_picture_sound().map(|(_, cry)| cry))
+        .chain(current.baby_picture_sound().map(|picture| picture.cry))
         .collect()
 }
 
