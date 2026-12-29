@@ -12,7 +12,7 @@
 # RestartFigure records the held figure at a passage restart.
 # In a producer step, offers supplies the ordered cue and occasion inputs for
 # sender-only checks. The producer input and result describe the originating turn.
-# BoostAtLapEnd records a dry, ordinary Appearance turn. The running pose is kept,
+# LapEndBoost records a dry, ordinary Appearance turn. The running pose is kept,
 # dash is on, run is held and the booster is switched on. The last shown step's hold
 # leads to a lap end. If the clip marks that step as a contact, Appearance offers
 # a stride before its boost. Observe both offers and the chosen first hold and laps.
@@ -490,7 +490,7 @@ rows = [
 [vector.run.Work]
 before = { Ambient = { queue = ["ShaftExplosion"], progress = { AwaitCue = "BackgroundSilence" }, line = { Cue = "BackgroundSilence" } }, Contact = { queue = ["Land", "Land", "Land", "Land"] } }
 driver_staged = { Ambient = { Cue = "BackgroundSilence" } }
-steps = [{ producer = { BoostAtLapEnd = { input = { stage = 3, laps_left = 1, step = 4, hold = 1, contact_step = 4, first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }, offers = [{ cue = "Footstep", occasion = "Usual" }, { cue = "Boosting", occasion = "Usual" }], after = { stage = 4, first_hold = 5, laps_left = 4 } } } }]
+steps = [{ producer = { LapEndBoost = { input = { stage = 3, laps_left = 1, step = 4, hold = 1, contact_step = 4, first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }, offers = [{ cue = "Footstep", occasion = "Usual" }, { cue = "Boosting", occasion = "Usual" }], after = { stage = 4, first_hold = 5, laps_left = 4 } } } }]
 [vector.run.Work.expect]
 after = { Ambient = { queue = ["ShaftExplosion", "Footstep", "Boosting"], progress = { AwaitCue = "BackgroundSilence" }, line = { Cue = "BackgroundSilence" } }, Contact = { queue = ["Land", "Land", "Land", "Land"] } }
 reports = [
@@ -505,7 +505,7 @@ entries = ["EffectJoins"]
 bank = "opening"
 [vector.run.Work]
 before = { Contact = { queue = ["Footstep", "Footstep", "Footstep", "Footstep", "Footstep"] } }
-steps = [{ producer = { BoostAtLapEnd = { input = { stage = 3, laps_left = 1, step = 4, hold = 1, clip = { holds = [4, 4, 3, 2, 4], again = 0 }, contacts = [], first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }, offers = [{ cue = "Boosting", occasion = "Usual" }], after = { stage = 4, first_hold = 3, laps_left = 3 } } } }]
+steps = [{ producer = { LapEndBoost = { input = { stage = 3, laps_left = 1, step = 4, hold = 1, clip = { holds = [4, 4, 3, 2, 4], again = 0 }, contacts = [], first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }, offers = [{ cue = "Boosting", occasion = "Usual" }], after = { stage = 4, first_hold = 3, laps_left = 3 } } } }]
 [vector.run.Work.expect]
 after = { Contact = { queue = ["Footstep", "Footstep", "Footstep", "Footstep", "Footstep", "Boosting"] } }
 reports = [["Boosting", "Usual", "Contact", "Six", 5, "Enabled", "Joined"]]
