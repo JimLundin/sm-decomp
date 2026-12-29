@@ -533,26 +533,52 @@ fn admit(roster: &[StationActor]) -> Result<(), RosterRefused> {
         StationActor::Head(head) => Some(head.as_ref()),
         StationActor::Room(_) => None,
     };
-    if rest
+    refuse_late_head(head, rest)?;
+    refuse_early_warning(head)?;
+    refuse_lone_vent(head, roster)
+}
+
+fn refuse_late_head(head: Option<&HeadActor>, rest: &[StationActor]) -> Result<(), RosterRefused> {
+    match rest
         .iter()
-        .any(|actor| matches!(actor, StationActor::Head(_)))
+        .find(|actor| matches!(actor, StationActor::Head(_)))
     {
-        Err(match head {
+        Some(_) => Err(match head {
             Some(_) => RosterRefused::SecondHead,
             None => RosterRefused::LateHead,
-        })
-    } else if let Some(HeadActor::Warning { last, .. }) = head
-        && !last.phase.is_warning_ready()
-    {
-        Err(RosterRefused::WarningBeforeReturn)
-    } else if !matches!(head, Some(HeadActor::Overlay(_)))
-        && roster
-            .iter()
-            .any(|actor| matches!(actor, StationActor::Room(RoomActor::MountedVent(_))))
-    {
-        Err(RosterRefused::MountedVentWithoutOverlay)
-    } else {
-        Ok(())
+        }),
+        None => Ok(()),
+    }
+}
+
+const fn refuse_early_warning(head: Option<&HeadActor>) -> Result<(), RosterRefused> {
+    match head {
+        Some(HeadActor::Warning { last, .. }) => {
+            if last.phase.is_warning_ready() {
+                Ok(())
+            } else {
+                Err(RosterRefused::WarningBeforeReturn)
+            }
+        }
+        Some(HeadActor::Lights | HeadActor::Overlay(_) | HeadActor::Ridley(_)) | None => Ok(()),
+    }
+}
+
+fn refuse_lone_vent(
+    head: Option<&HeadActor>,
+    roster: &[StationActor],
+) -> Result<(), RosterRefused> {
+    match head {
+        Some(HeadActor::Overlay(_)) => Ok(()),
+        Some(HeadActor::Lights | HeadActor::Ridley(_) | HeadActor::Warning { .. }) | None => {
+            match roster
+                .iter()
+                .find(|actor| matches!(actor, StationActor::Room(RoomActor::MountedVent(_))))
+            {
+                Some(_) => Err(RosterRefused::MountedVentWithoutOverlay),
+                None => Ok(()),
+            }
+        }
     }
 }
 
@@ -735,14 +761,8 @@ impl StationActors {
     }
 
     fn advance_to_warning(&mut self) {
-        if let Some(head) = self.head_mut()
-            && let &mut HeadActor::Ridley(last) = head
-            && last.phase.is_warning_ready()
-        {
-            *head = HeadActor::Warning {
-                state: WarningState::ready(),
-                last,
-            };
+        if let Some(head) = self.head_mut() {
+            warn_after_ridley(head);
         }
     }
 
@@ -865,5 +885,27 @@ impl From<StationActors> for SavedRoster {
             head: actors.head().copied(),
             rest: actors.room_actors().copied().collect(),
         }
+    }
+}
+
+const fn warn_after_ridley(head: &mut HeadActor) {
+    if let Some(warning) = warning_after(head) {
+        *head = warning;
+    }
+}
+
+const fn warning_after(head: &HeadActor) -> Option<HeadActor> {
+    match head {
+        &HeadActor::Ridley(last) => {
+            if last.phase.is_warning_ready() {
+                Some(HeadActor::Warning {
+                    state: WarningState::ready(),
+                    last,
+                })
+            } else {
+                None
+            }
+        }
+        HeadActor::Lights | HeadActor::Overlay(_) | HeadActor::Warning { .. } => None,
     }
 }
