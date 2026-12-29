@@ -1,4 +1,12 @@
 use super::DRAW_ORDER;
+use crate::CinematicSpritePolicy;
+use render::budget::{Placing, Rules, TableSize};
+use render::piece::PieceOffset;
+use render::sprite::{
+    SpriteColourRow, SpriteFigure, SpriteFrameOrder, SpriteLayer, SpriteLook, SpritePicture,
+    SpritePiece, SpritePriority, SpriteRank, SpriteRequestOutcome, SpriteSize, frame,
+};
+use types::{Flip, Pair};
 
 #[test]
 fn the_order_names_each_kind_once() {
@@ -11,19 +19,7 @@ fn the_order_names_each_kind_once() {
     }
 }
 
-#[test]
-fn cinematic_requests_keep_authored_picture_palette_and_window_choice() {
-    use crate::CinematicSpritePolicy;
-    use render::budget::{Placing, Rules, TableSize};
-    use render::piece::PieceOffset;
-    use render::sprite::{
-        SpriteColourRow, SpriteFigure, SpriteFrameOrder, SpriteLayer, SpriteLook, SpritePicture,
-        SpritePiece, SpritePriority, SpriteRank, SpriteRequestOutcome, SpriteSize, frame,
-    };
-    use types::{Flip, Pair};
-
-    let picture = SpritePicture::new(41).unwrap();
-    let row = SpriteColourRow::of::<5>();
+fn small_figure(picture: SpritePicture) -> SpriteFigure {
     let piece = SpritePiece {
         offset: PieceOffset::new(0, 0).unwrap(),
         look: SpriteLook {
@@ -34,10 +30,12 @@ fn cinematic_requests_keep_authored_picture_palette_and_window_choice() {
             flip: Flip::None,
         },
     };
-    let figure = SpriteFigure::new(Vec::from([piece; 17]), Vec::new()).unwrap();
-    let rank = SpriteRank::of::<7>();
+    SpriteFigure::new(Vec::from([piece; 17]), Vec::new()).unwrap()
+}
+
+fn check_window_edges(figure: &SpriteFigure, rank: SpriteRank, row: SpriteColourRow) {
     let windowed =
-        |y| CinematicSpritePolicy::windowed(rank).request(&figure, Pair { x: 23, y }, row);
+        |y| CinematicSpritePolicy::windowed(rank).request(figure, Pair { x: 23, y }, row);
     let order = SpriteFrameOrder::only(SpriteLayer::SceneObjects);
     let edges = frame(
         Rules::REFERENCE,
@@ -53,9 +51,19 @@ fn cinematic_requests_keep_authored_picture_palette_and_window_choice() {
             SpriteRequestOutcome::OutsideWindow
         ]
     ));
+}
+
+#[test]
+fn cinematic_requests_keep_authored_picture_palette_and_window_choice() {
+    let picture = SpritePicture::new(41).unwrap();
+    let row = SpriteColourRow::of::<5>();
+    let figure = small_figure(picture);
+    let rank = SpriteRank::of::<7>();
+    check_window_edges(&figure, rank, row);
 
     let admitted =
         CinematicSpritePolicy::unwindowed(rank).request(&figure, Pair { x: 23, y: 383 }, row);
+    let order = SpriteFrameOrder::only(SpriteLayer::SceneObjects);
     assert_eq!(admitted.rank, rank);
     let plan = frame(
         Rules {
