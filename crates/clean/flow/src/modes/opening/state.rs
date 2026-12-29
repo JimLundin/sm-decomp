@@ -129,7 +129,16 @@ impl OpeningMusicState {
 
     pub fn validate(&self, active: Mode, bank: &MusicBank) -> Result<(), OpeningCutRefusal> {
         self.validate_continuation()?;
-        let valid_owner = match self.continuation {
+        if self.is_continued_by(active) {
+            bank.validate_state(&self.music)
+                .map_err(|_| OpeningCutRefusal::InvalidContinuation)
+        } else {
+            Err(OpeningCutRefusal::InvalidContinuation)
+        }
+    }
+
+    fn is_continued_by(&self, active: Mode) -> bool {
+        match self.continuation {
             Continuation::OptionsDispatched(file) => {
                 matches!(hand_on(Mode::Options, file_start_end(file), ()), Some(entry) if entry.owner == active)
             }
@@ -138,12 +147,6 @@ impl OpeningMusicState {
             Continuation::WorkEnded => matches!(active, Mode::Intro | Mode::Options),
             Continuation::Open => active.is_opening() && active != Mode::PowerOn,
             Continuation::Ready => true,
-        };
-        if valid_owner {
-            bank.validate_state(&self.music)
-                .map_err(|_| OpeningCutRefusal::InvalidContinuation)
-        } else {
-            Err(OpeningCutRefusal::InvalidContinuation)
         }
     }
 

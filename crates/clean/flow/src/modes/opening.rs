@@ -183,16 +183,16 @@ impl<E> CutRun<'_, E> {
     }
 
     fn check_timing(&self, cut: OpeningCut<'_>) -> Result<(), OpeningCutRefusal> {
-        let early_owner = matches!(
-            cut.recipient,
-            OpeningRecipient::Options(_) | OpeningRecipient::Intro(_)
-        );
-        let may_finish = matches!(
-            self.state.continuation,
-            Continuation::Ready | Continuation::Open
-        );
         if (cut.work == OpeningWorkTiming::MayEnd
-            && (cut.frames.cut() == CutEnd::Finished || !early_owner || !may_finish))
+            && (cut.frames.cut() == CutEnd::Finished
+                || !matches!(
+                    cut.recipient,
+                    OpeningRecipient::Options(_) | OpeningRecipient::Intro(_)
+                )
+                || !matches!(
+                    self.state.continuation,
+                    Continuation::Ready | Continuation::Open
+                )))
             || (matches!(cut.frames, FrameEnd::TwoFinished(_))
                 && (matches!(self.state.continuation, Continuation::OptionsDispatched(_))
                     || matches!(
