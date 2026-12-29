@@ -95,23 +95,34 @@ pub(super) const fn native_alias(cue: CueId) -> CueAlias {
 pub(super) fn decode(rom: Lorom<'_>) -> Result<EffectBank, Refused> {
     let cues = EnumMap::from_fn(cue_source);
     let _ = index_cues(&cues).ok_or_else(|| Refused::new("effect aliases", Why::Layout))?;
-    let mut rows = Vec::new();
-    for (cue, entry) in &cues {
-        let record = format!("effect offers {cue:?}");
-        let read = Reader::new(rom, &record);
-        for source in entry.sources {
-            add_rows(read, cue, source, &mut rows)?;
-        }
-    }
+    let rows: Vec<EffectBankRow> = cues
+        .iter()
+        .map(|(cue, entry)| cue_rows(rom, cue, entry))
+        .collect::<Result<Vec<Vec<EffectBankRow>>, Refused>>()?
+        .into_iter()
+        .flatten()
+        .collect();
     EffectBank::new(rows).map_err(|_| Refused::new("effect bank", Why::Layout))
 }
 
-fn add_rows(
+fn cue_rows(rom: Lorom<'_>, cue: CueId, entry: &CueSource) -> Result<Vec<EffectBankRow>, Refused> {
+    let record = format!("effect offers {cue:?}");
+    let read = Reader::new(rom, &record);
+    Ok(entry
+        .sources
+        .iter()
+        .map(|source| source_rows(read, cue, source))
+        .collect::<Result<Vec<Vec<EffectBankRow>>, Refused>>()?
+        .into_iter()
+        .flatten()
+        .collect())
+}
+
+fn source_rows(
     read: Reader<'_>,
     cue: CueId,
     source: &Source,
-    rows: &mut Vec<EffectBankRow>,
-) -> Result<(), Refused> {
+) -> Result<Vec<EffectBankRow>, Refused> {
     let alias = native_alias(cue);
     let row = |occasion, allowance| EffectBankRow::new(cue, alias.group, occasion, allowance);
     match source {
@@ -119,30 +130,48 @@ fn add_rows(
             occasion,
             addresses,
             load,
-        } => rows.push(row(occasion, call_allowance(read, alias, addresses, load)?)),
-        &Source::SpinRestart(at) => {
-            let allowance = read_call(read, alias, at, Load::Immediate)?;
-            if allowance == CueAllowance::Nine {
-                Ok(())
-            } else {
-                Err(read.refused(Why::Layout))
-            }?;
-            rows.push(row(EffectOccasion::PassageSpinRestart, allowance));
-            rows.push(row(EffectOccasion::HurtSpinRestart, CueAllowance::Six));
-        }
+        } => Ok(Vec::from([row(
+            occasion,
+            call_allowance(read, alias, addresses, load)?,
+        )])),
+        &Source::SpinRestart(at) => spin_restart(read, cue, at),
         &Source::Block {
             occasion,
             opcode,
             scripts,
-        } => {
-            let allowance = block_allowance(read, alias, opcode, scripts)?;
-            rows.push(row(occasion, allowance));
-        }
-        Source::Shutter => {
-            rows.push(row(EffectOccasion::ShutterOpening, CueAllowance::One));
-        }
+        } => Ok(Vec::from([row(
+            occasion,
+            block_allowance(read, alias, opcode, scripts)?,
+        )])),
+        Source::Shutter => Ok(Vec::from([row(
+            EffectOccasion::ShutterOpening,
+            CueAllowance::One,
+        )])),
     }
-    Ok(())
+}
+
+fn spin_restart(read: Reader<'_>, cue: CueId, at: u32) -> Result<Vec<EffectBankRow>, Refused> {
+    let alias = native_alias(cue);
+    let allowance = read_call(read, alias, at, Load::Immediate)?;
+    if allowance == CueAllowance::Nine {
+        Ok(())
+    } else {
+        Err(read.refused(Why::Layout))
+    }?;
+    Ok(Vec::from([
+        EffectBankRow::new(
+            cue,
+            alias.group,
+            EffectOccasion::PassageSpinRestart,
+            allowance,
+        ),
+        EffectBankRow::new(
+            cue,
+            alias.group,
+            EffectOccasion::HurtSpinRestart,
+            CueAllowance::Six,
+        ),
+    ]))
 }
 
 fn block_allowance(
