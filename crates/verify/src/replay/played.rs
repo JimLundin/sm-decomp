@@ -504,7 +504,7 @@ pub(crate) struct Run {
     picture_scope: PictureScope,
     #[cfg(test)]
     paired_gameplay: Option<shaft_native::indexed::paired::Witness>,
-    health_tail: Option<Rc<[health_tail::Expected]>>,
+    health_tail: Option<Vec<health_tail::Expected>>,
     early_map: Option<Rc<super::early_map::Expectations>>,
     witnesses: Rc<witnesses::Witnesses>,
     return_timing: return_timing::ReturnTiming,

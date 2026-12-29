@@ -11,7 +11,7 @@ use crate::replay::{
 };
 
 const GAUGE_WORDS: usize = 16;
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Maintenance {
     energy_whole: u16,
@@ -65,7 +65,7 @@ enum GaugePublication {
     Held,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Status {
     shown_after: u16,
@@ -73,7 +73,7 @@ struct Status {
     gauge_words: [u16; GAUGE_WORDS],
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Expected {
     pub(crate) end_cut: u64,
