@@ -124,7 +124,7 @@ fn validate_family_coverage(plan: &VersionPlan) -> Result<(), RoomLoadRefusal> {
 
 fn door_into(entered: Option<EnteredDoor>, room_id: RoomId) -> Result<(), RoomLoadRefusal> {
     if matches!(entered, Some(door) if door.room != room_id) {
-        Err(RoomLoadRefusal::DoorwayIntoOtherRoom)
+        Err(RoomLoadRefusal::ForeignDoorway)
     } else {
         Ok(())
     }

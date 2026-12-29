@@ -133,7 +133,7 @@ fn build(
     let own_screens = usize::from(across).saturating_mul(usize::from(down));
     let screens = &plan.screens;
     if matches!(screens, ScreensAtStart::Preset(own) if own.len() != own_screens) {
-        Err(RoomLoadRefusal::ScreensNotRoomSize)
+        Err(RoomLoadRefusal::ScreenCountMismatch)
     } else {
         build_sized(room, plan, content)
     }
@@ -188,14 +188,14 @@ fn door_cells(
             matches!(contact, DoorContact::NoPassage(place) | DoorContact::Passage { place, .. } if place == exit.key)
         )
     ) {
-        Err(RoomLoadRefusal::ExitWithoutDoorCell)
+        Err(RoomLoadRefusal::DoorlessExit)
     } else {
         let dark_beyond = |exit| {
             content
                 .doorways
                 .get(&exit)
                 .map(|doorway| doorway.items_dark)
-                .ok_or(RoomLoadRefusal::ExitToUnknownDoorway(exit))
+                .ok_or(RoomLoadRefusal::UnknownExitDoorway(exit))
         };
         contacts
             .into_iter()
