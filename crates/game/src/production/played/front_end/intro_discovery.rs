@@ -1,5 +1,7 @@
 use super::super::{discovery, intro::Fault, intro_missiles, intro_rooms};
-use super::{ActorsContent, intro_actor::TurnOwners, intro_cannon::RecordedFire};
+use super::{
+    ActorsContent, intro_actor::TurnOwners, intro_cannon::Launcher, intro_cannon::RecordedFire,
+};
 use crate::production::playback::{self, Playback};
 use core::num::Wrapping;
 use player::movement::UnknownPose;
@@ -242,7 +244,14 @@ fn release(
         actor.recorded_item_controls(control.item_controls, owners.stock_at_start(motion.items));
     actor.samus.apply_item_controls(item_controls);
     let stock = &mut owners.entry.supplies.ammunition[Ammo::Missiles];
-    let prepared = input.continue_release(spaced, (&actor, *stock), &content.missiles)?;
+    let prepared = input.continue_release(
+        spaced,
+        Launcher {
+            actor: &actor,
+            stock: *stock,
+        },
+        &content.missiles,
+    )?;
     let _ = owners.cannon.publish(&mut actor, stock, prepared)?;
     actor.carry.demo = pad;
     Ok(actor)
