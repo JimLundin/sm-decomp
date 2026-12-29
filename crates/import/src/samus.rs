@@ -399,8 +399,12 @@ enum BottomHalf {
     Hidden,
 }
 
-const fn bottom_half(movement: MovementType, pose: PoseId, frame: AnimationFrame) -> BottomHalf {
-    match (movement, pose.0, frame.signed()) {
+const fn bottom_half(
+    movement: MovementType,
+    PoseId(pose): PoseId,
+    frame: AnimationFrame,
+) -> BottomHalf {
+    match (movement, pose, frame.signed()) {
         (MovementType::Standing, FACING_SCREEN_PRIMARY, _) => BottomHalf::WithChest,
         (
             MovementType::Standing
