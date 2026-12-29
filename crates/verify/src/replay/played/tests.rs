@@ -66,6 +66,22 @@ fn decoded_cartridge_and_import_admit_the_same_production_inputs() {
     assert_eq!(restored.rules(), imported.rules());
 }
 
+pub(super) fn play_span(
+    run: &mut super::Run<'_>,
+    rows: &mut super::rows::Rows<'_>,
+    previous: oracle_record::FrameRecord,
+    cuts: std::ops::RangeInclusive<u64>,
+) -> Result<(), super::Outcome> {
+    let controller = super::seed_controller(&previous)?;
+    let &first = cuts.start();
+    let &last = cuts.end();
+    assert_eq!(
+        run.through(rows, Playback::new(previous, controller, cuts))?,
+        ReplayStop::expected_end(last.saturating_sub(first).saturating_add(1))
+    );
+    Ok(())
+}
+
 pub(crate) fn diagnostic(text: &str) {
     use std::io::Write;
     writeln!(std::io::stdout().lock(), "{text}").unwrap();
@@ -259,12 +275,7 @@ fn restore_stopped_station(sources: &super::Sources, row: &str) {
     let content = ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = crate::replay::played::witnesses::indexed().unwrap();
     let mut run = Run::from_record(&coast, &content, &witnesses).unwrap();
-    let controller = super::seed_controller(&coast).unwrap();
-    assert_eq!(
-        run.through(&mut rows, Playback::new(coast, controller, 1157..=1157))
-            .unwrap(),
-        ReplayStop::expected_end(1)
-    );
+    play_span(&mut run, &mut rows, coast, 1157..=1157).unwrap();
     let carried = run.view().unwrap().state.clone();
     let boxes = movement::enemy_roster(&stopped.wram).unwrap();
     let doors = ceres_doors::seed_with_roster(&stopped.wram, &boxes, None, &run.played)
@@ -279,15 +290,7 @@ fn restore_stopped_station(sources: &super::Sources, row: &str) {
     .unwrap();
     run.edit_room(|RoomSnapshot { room: state, .. }| state.station = station);
     assert_eq!(run.view().unwrap().state.station, carried.station);
-    let stopped_controller = super::seed_controller(&stopped).unwrap();
-    assert_eq!(
-        run.through(
-            &mut rows,
-            Playback::new(stopped, stopped_controller, 1158..=1261)
-        )
-        .unwrap(),
-        ReplayStop::expected_end(104)
-    );
+    play_span(&mut run, &mut rows, stopped, 1158..=1261).unwrap();
     let flying = rows.record(1261).unwrap();
     let flying_controller = super::seed_controller(&flying).unwrap();
     let ReplayStop { held, stop } = run
@@ -309,8 +312,8 @@ fn check_escape_clock(
     countdown: ::hud::Countdown,
     cut: u64,
     row: &str,
-    before_passage: &mut Option<::hud::BegunCountdown>,
-) {
+    before_passage: Option<::hud::BegunCountdown>,
+) -> Option<::hud::BegunCountdown> {
     let ::hud::Countdown::Begun(timer) = countdown else {
         panic!("{row} cut {cut} countdown dormant");
     };
@@ -318,102 +321,124 @@ fn check_escape_clock(
         COUNTDOWN_START_CUT => {
             assert_eq!(timer.time_left.hundredths(), 6000);
             assert_eq!(timer.age, ::hud::CountdownAge::BEGUN);
+            before_passage
         }
-        1587 => assert_eq!(timer.age.frames(), 1),
-        1610 => *before_passage = Some(timer),
+        1587 => {
+            assert_eq!(timer.age.frames(), 1);
+            before_passage
+        }
+        1610 => Some(timer),
         1611 | 1612 if row == MAIN_ESCAPE_ROUTE => {
             assert_eq!(timer.time_left.hundredths(), 5987);
-            assert_eq!(&Some(timer), before_passage);
+            assert_eq!(Some(timer), before_passage);
+            before_passage
         }
         1611 => {
             assert!(timer.time_left.hundredths() < before_passage.unwrap().time_left.hundredths());
+            before_passage
         }
-        _ => {}
+        _ => before_passage,
     }
 }
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn warning_defeat_is_carried_by_production() {
-    use super::{Run, ordinary};
+    let fixture = RoomFixture::load().unwrap();
+    for (row, end) in [(MAIN_ESCAPE_ROUTE, 1612), ("samus-ceres-push", 1611)] {
+        carry_warning_defeat(&fixture, row, end);
+    }
+}
+
+fn carry_warning_defeat(fixture: &RoomFixture, row: &str, end: u64) {
+    let ready_cut = COUNTDOWN_START_CUT - 1;
+    let (mut run, mut rows, origin) = fixture.start(row, 1270).unwrap();
+    play_span(&mut run, &mut rows, origin, 1271..=ready_cut).unwrap();
+    let ready = rows.record(ready_cut).unwrap();
+    let active = rows.record(COUNTDOWN_START_CUT).unwrap();
+    let next = rows.record(COUNTDOWN_START_CUT + 1).unwrap();
+    let expected = defeat_after_warning(run.view().unwrap().progress.clone(), &ready, &active);
+    check_dormant_countdown(&run, &ready, &active, &next);
+    let ready_controller = super::seed_controller(&ready).unwrap();
+    let mut before_passage = None;
+    let result = run
+        .witness_through(
+            &mut rows,
+            Playback::new(ready, ready_controller, COUNTDOWN_START_CUT..=end),
+            |played, cut, _| {
+                assert!(
+                    played.view()?.progress == &expected,
+                    "{row} {cut} carried MainBoss"
+                );
+                before_passage = check_escape_clock(
+                    played.view()?.state.hud.countdown,
+                    cut,
+                    row,
+                    before_passage,
+                );
+                Ok(())
+            },
+        )
+        .unwrap();
+    let restored_turns = end.strict_sub(ready_cut);
+    assert_eq!(result, ReplayStop::expected_end(restored_turns), "{row}");
+    held_native_defeat(row, &active, &next);
+    diagnostic(&format!(
+        "COUNTDOWN row={row} start={COUNTDOWN_START_CUT} restored_turns={restored_turns}"
+    ));
+}
+
+fn held_native_defeat(
+    row: &str,
+    active: &oracle_record::FrameRecord,
+    next: &oracle_record::FrameRecord,
+) {
+    assert!(
+        crate::replay::progress::decode(&next.wram)
+            .unwrap()
+            .defeated
+            == crate::replay::progress::decode(&active.wram)
+                .unwrap()
+                .defeated,
+        "{row} 1587 native defeat held"
+    );
+}
+
+fn defeat_after_warning(
+    before: session::progress::Progress,
+    ready: &oracle_record::FrameRecord,
+    active: &oracle_record::FrameRecord,
+) -> session::progress::Progress {
     use types::{Area, BossKind};
 
-    let sources = sources();
-    let lock = super::read_lock(&sources).unwrap();
-    let content = ordinary::Content::load(&sources.rom).unwrap();
-    let witnesses = crate::replay::played::witnesses::indexed().unwrap();
-    for (row, end) in [(MAIN_ESCAPE_ROUTE, 1612), ("samus-ceres-push", 1611)] {
-        let ready_cut = COUNTDOWN_START_CUT - 1;
-        let mut rows = super::open_rows(&sources, &lock, row).unwrap();
-        let origin = rows.record(1270).unwrap();
-        let mut run = Run::from_record(&origin, &content, &witnesses).unwrap();
-        let controller = super::seed_controller(&origin).unwrap();
-        assert_eq!(
-            run.through(
-                &mut rows,
-                Playback::new(origin, controller, 1271..=ready_cut)
-            )
-            .unwrap(),
-            ReplayStop::expected_end(ready_cut - 1270),
-        );
-        let ready = rows.record(ready_cut).unwrap();
-        let active = rows.record(COUNTDOWN_START_CUT).unwrap();
-        let next = rows.record(COUNTDOWN_START_CUT + 1).unwrap();
-        let before = run.view().unwrap().progress.clone();
-        let native_before = crate::replay::progress::decode(&ready.wram).unwrap();
-        let native_after = crate::replay::progress::decode(&active.wram).unwrap();
-        assert!(!native_before.defeated[Area::Ceres].contains(BossKind::MainBoss));
-        assert!(native_after.defeated[Area::Ceres].contains(BossKind::MainBoss));
-        assert!(!before.defeated[Area::Ceres].contains(BossKind::MainBoss));
-        let mut expected = before;
-        expected.defeated[Area::Ceres].insert(BossKind::MainBoss);
+    let native_before = crate::replay::progress::decode(&ready.wram).unwrap();
+    let native_after = crate::replay::progress::decode(&active.wram).unwrap();
+    assert!(!native_before.defeated[Area::Ceres].contains(BossKind::MainBoss));
+    assert!(native_after.defeated[Area::Ceres].contains(BossKind::MainBoss));
+    assert!(!before.defeated[Area::Ceres].contains(BossKind::MainBoss));
+    let mut expected = before;
+    expected.defeated[Area::Ceres].insert(BossKind::MainBoss);
+    expected
+}
 
-        assert_eq!(
-            run.view().unwrap().state.hud.countdown,
-            ::hud::Countdown::Dormant
-        );
-        assert_eq!(
-            crate::replay::hud::expected_countdown_start(&ready.wram, &active.wram).unwrap(),
-            ::hud::StartTime::new(1, 0),
-        );
-        assert_eq!(
-            crate::replay::hud::expected_countdown_start(&active.wram, &next.wram).unwrap(),
-            None,
-        );
-        let ready_controller = super::seed_controller(&ready).unwrap();
-        let mut before_passage = None;
-        let result = run
-            .witness_through(
-                &mut rows,
-                Playback::new(ready, ready_controller, COUNTDOWN_START_CUT..=end),
-                |played, cut, _| {
-                    assert!(
-                        played.view()?.progress == &expected,
-                        "{row} {cut} carried MainBoss"
-                    );
-                    check_escape_clock(
-                        played.view()?.state.hud.countdown,
-                        cut,
-                        row,
-                        &mut before_passage,
-                    );
-                    Ok(())
-                },
-            )
-            .unwrap();
-        assert_eq!(result, ReplayStop::expected_end(end - ready_cut), "{row}");
-        assert!(
-            crate::replay::progress::decode(&next.wram)
-                .unwrap()
-                .defeated
-                == native_after.defeated,
-            "{row} 1587 native defeat held"
-        );
-        diagnostic(&format!(
-            "COUNTDOWN row={row} start={COUNTDOWN_START_CUT} restored_turns={}",
-            end - ready_cut,
-        ));
-    }
+fn check_dormant_countdown(
+    run: &super::Run<'_>,
+    ready: &oracle_record::FrameRecord,
+    active: &oracle_record::FrameRecord,
+    next: &oracle_record::FrameRecord,
+) {
+    assert_eq!(
+        run.view().unwrap().state.hud.countdown,
+        ::hud::Countdown::Dormant
+    );
+    assert_eq!(
+        crate::replay::hud::expected_countdown_start(&ready.wram, &active.wram).unwrap(),
+        ::hud::StartTime::new(1, 0),
+    );
+    assert_eq!(
+        crate::replay::hud::expected_countdown_start(&active.wram, &next.wram).unwrap(),
+        None,
+    );
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
@@ -471,8 +496,7 @@ fn review_run(
     run: &super::declarations::Listing,
     played: Result<super::Report, super::Outcome>,
 ) -> ReviewedRun {
-    use super::declarations::{Admits, Origin};
-    use super::{Outcome, Stop};
+    use super::declarations::Admits;
     let report = played.as_ref().ok();
     let observed_held = report.map(|summary| summary.held);
     let borrowed = report.map(|summary| summary.borrowed.as_slice());
@@ -484,25 +508,74 @@ fn review_run(
         listed.unowned(Admits::Masked, masked.unwrap_or_default()),
     ]
     .concat();
+    let boundary = boundary_verdict(run, report);
+    let borrowed_labels = borrowed.map(labels);
+    let masked_labels = masked.map(labels);
+    let observed_outcome = observed_outcome(played);
+    let verdict = owned_verdict(boundary, run, &unowned, seed_held);
+    ReviewedRun {
+        row: run.row.clone(),
+        start: run.start,
+        end: run.end,
+        reviewed_held: run.held,
+        reviewed_outcome: run.outcome.clone(),
+        observed_held,
+        first_deviation: deviation(boundary, run, observed_held, &observed_outcome),
+        observed_outcome,
+        unowned: labels(&unowned),
+        seed_held: labels(seed_held),
+        borrowed: borrowed_labels,
+        masked: masked_labels,
+        verdict,
+    }
+}
+
+fn boundary_verdict(run: &super::declarations::Listing, report: Option<&super::Report>) -> Verdict {
+    use super::{Outcome, Stop};
     let expected = if run.outcome == Outcome::Pass {
         Stop::End
     } else {
         Stop::At(run.outcome.clone())
     };
-    let boundary = match report {
+    match report {
         Some(observed) if observed.held == run.held && observed.stop == expected => Verdict::Held,
         Some(_) | None => Verdict::Deviated,
-    };
-    let labels = |items: &[&str]| {
-        items
-            .iter()
-            .copied()
-            .map(str::to_owned)
-            .collect::<Vec<String>>()
-    };
-    let borrowed_labels = borrowed.map(labels);
-    let masked_labels = masked.map(labels);
-    let observed_outcome = match played {
+    }
+}
+
+fn owned_verdict(
+    boundary: Verdict,
+    run: &super::declarations::Listing,
+    unowned: &[&str],
+    seed_held: &[&str],
+) -> Verdict {
+    use super::declarations::Origin;
+    if unowned.is_empty() && (run.origin != Origin::PowerOn || seed_held.is_empty()) {
+        boundary
+    } else {
+        Verdict::Deviated
+    }
+}
+
+fn deviation(
+    boundary: Verdict,
+    run: &super::declarations::Listing,
+    held: Option<u64>,
+    outcome: &super::Outcome,
+) -> Option<u64> {
+    match boundary {
+        Verdict::Held => None,
+        Verdict::Deviated => first_deviation(run, held, outcome),
+    }
+}
+
+fn labels(items: &[&str]) -> Vec<String> {
+    items.iter().copied().map(str::to_owned).collect()
+}
+
+fn observed_outcome(played: Result<super::Report, super::Outcome>) -> super::Outcome {
+    use super::{Outcome, Stop};
+    match played {
         Ok(super::Report {
             stop: Stop::End, ..
         }) => Outcome::Pass,
@@ -511,29 +584,6 @@ fn review_run(
             ..
         })
         | Err(outcome) => outcome,
-    };
-    let verdict = if unowned.is_empty() && (run.origin != Origin::PowerOn || seed_held.is_empty()) {
-        boundary
-    } else {
-        Verdict::Deviated
-    };
-    ReviewedRun {
-        row: run.row.clone(),
-        start: run.start,
-        end: run.end,
-        reviewed_held: run.held,
-        reviewed_outcome: run.outcome.clone(),
-        observed_held,
-        first_deviation: match boundary {
-            Verdict::Held => None,
-            Verdict::Deviated => first_deviation(run, observed_held, &observed_outcome),
-        },
-        observed_outcome,
-        unowned: labels(&unowned),
-        seed_held: labels(seed_held),
-        borrowed: borrowed_labels,
-        masked: masked_labels,
-        verdict,
     }
 }
 
@@ -653,31 +703,9 @@ fn the_first_changed_boundary_precedes_a_later_stop() {
 
 #[test]
 fn the_receipt_names_only_the_inputs_reported_by_this_run() {
-    use super::declarations::{Admits, Admitted, Listed};
+    use super::declarations::Listed;
     use super::{Outcome, Report, Stop};
-    let listed = Listed::test_run(
-        test_listing(2, Outcome::Pass),
-        Vec::from([
-            Admitted {
-                kind: Admits::Borrowed,
-                item: "finish".to_owned(),
-                issues: Vec::from([1049]),
-                tags: Vec::new(),
-            },
-            Admitted {
-                kind: Admits::Borrowed,
-                item: "reply".to_owned(),
-                issues: Vec::from([1050]),
-                tags: Vec::new(),
-            },
-            Admitted {
-                kind: Admits::Masked,
-                item: "palette".to_owned(),
-                issues: Vec::new(),
-                tags: Vec::from(["E1".to_owned()]),
-            },
-        ]),
-    );
+    let listed = Listed::test_run(test_listing(2, Outcome::Pass), reported_admissions());
     let run = listed.run.first().unwrap();
     let played = Report {
         row: run.row.clone(),
@@ -701,6 +729,30 @@ fn the_receipt_names_only_the_inputs_reported_by_this_run() {
     assert_eq!(other.verdict, Verdict::Deviated);
     assert_eq!(other.unowned, ["unknown"]);
     assert_eq!(other.first_deviation, None);
+}
+
+fn reported_admissions() -> Vec<super::declarations::Admitted> {
+    use super::declarations::{Admits, Admitted};
+    Vec::from([
+        Admitted {
+            kind: Admits::Borrowed,
+            item: "finish".to_owned(),
+            issues: Vec::from([1049]),
+            tags: Vec::new(),
+        },
+        Admitted {
+            kind: Admits::Borrowed,
+            item: "reply".to_owned(),
+            issues: Vec::from([1050]),
+            tags: Vec::new(),
+        },
+        Admitted {
+            kind: Admits::Masked,
+            item: "palette".to_owned(),
+            issues: Vec::new(),
+            tags: Vec::from(["E1".to_owned()]),
+        },
+    ])
 }
 
 #[test]
@@ -870,10 +922,41 @@ struct TimedReview {
     duration: std::time::Duration,
 }
 
+fn review_pool() -> rayon::ThreadPool {
+    let workers = std::env::var("NEXTEST_TEST_THREADS")
+        .ok()
+        .and_then(|n| n.parse::<usize>().ok())
+        .unwrap_or_default()
+        .min(4);
+    rayon::ThreadPoolBuilder::new()
+        .num_threads(workers)
+        .build()
+        .unwrap()
+}
+
+fn report_review(name: &str, observed: &ReviewedRun, elapsed: std::time::Duration) {
+    diagnostic(&format!(
+        "TIMING played case={name} seconds={:.6}",
+        elapsed.as_secs_f64()
+    ));
+    diagnostic(&format!(
+        "PLAYED {name} held={:?} outcome={:?} reviewed held={} outcome={:?} first_deviation={:?} {}",
+        observed.observed_held,
+        observed.observed_outcome,
+        observed.reviewed_held,
+        observed.reviewed_outcome,
+        observed.first_deviation,
+        match observed.verdict {
+            Verdict::Held => "HOLDS",
+            Verdict::Deviated => "DIFFERS",
+        }
+    ));
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn reviewed_runs_hold() -> Result<(), String> {
-    use super::declarations::{Listed, Listing, PATH};
+    use super::declarations::{Listed, PATH};
     use rayon::prelude::{IntoParallelIterator, ParallelIterator};
 
     let root = std::path::Path::new(super::TEST_REPOSITORY_ROOT);
@@ -884,31 +967,47 @@ fn reviewed_runs_hold() -> Result<(), String> {
         selected_runs(&listed)
     }?;
     let sources = sources();
-    let workers = std::env::var("NEXTEST_TEST_THREADS")
-        .ok()
-        .and_then(|n| n.parse::<usize>().ok())
-        .unwrap_or_default()
-        .min(4);
-    let pool = rayon::ThreadPoolBuilder::new()
-        .num_threads(workers)
-        .build()
-        .unwrap();
-    let review = |run: &Listing| {
-        let crate::timing::Measured {
-            result: observed,
-            duration,
-        } = crate::timing::measured(|| {
-            let played = super::play(&sources, &run.row, run.start, run.end);
-            review_run(&listed, run, played)
-        });
-        TimedReview {
-            name: run.name(),
-            observed,
-            duration,
-        }
-    };
+    let pool = review_pool();
+    let review = |run| timed_review(&listed, &sources, run);
     let reviewed: Vec<TimedReview> =
         pool.install(|| selected.into_par_iter().map(review).collect());
+    let Tally { receipt, wrong } = tally(reviewed);
+    if let Some(path) = std::env::var_os("SM_PLAYED_RECEIPT") {
+        let text = toml::to_string(&receipt).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    if wrong.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("played runs that differ from {PATH}: {wrong:?}"))
+    }
+}
+
+fn timed_review(
+    listed: &super::declarations::Listed,
+    sources: &super::Sources,
+    run: &super::declarations::Listing,
+) -> TimedReview {
+    let crate::timing::Measured {
+        result: observed,
+        duration,
+    } = crate::timing::measured(|| {
+        let played = super::play(sources, &run.row, run.start, run.end);
+        review_run(listed, run, played)
+    });
+    TimedReview {
+        name: run.name(),
+        observed,
+        duration,
+    }
+}
+
+struct Tally {
+    receipt: Receipt,
+    wrong: Vec<String>,
+}
+
+fn tally(reviewed: Vec<TimedReview>) -> Tally {
     let mut receipt = Receipt {
         format: 1,
         run: Vec::with_capacity(reviewed.len()),
@@ -920,36 +1019,13 @@ fn reviewed_runs_hold() -> Result<(), String> {
         duration: elapsed,
     } in reviewed
     {
-        diagnostic(&format!(
-            "TIMING played case={name} seconds={:.6}",
-            elapsed.as_secs_f64()
-        ));
-        diagnostic(&format!(
-            "PLAYED {name} held={:?} outcome={:?} reviewed held={} outcome={:?} first_deviation={:?} {}",
-            observed.observed_held,
-            observed.observed_outcome,
-            observed.reviewed_held,
-            observed.reviewed_outcome,
-            observed.first_deviation,
-            match observed.verdict {
-                Verdict::Held => "HOLDS",
-                Verdict::Deviated => "DIFFERS",
-            }
-        ));
+        report_review(&name, &observed, elapsed);
         if observed.verdict == Verdict::Deviated {
             wrong.push(name);
         }
         receipt.run.push(observed);
     }
-    if let Some(path) = std::env::var_os("SM_PLAYED_RECEIPT") {
-        let text = toml::to_string(&receipt).unwrap();
-        std::fs::write(path, text).unwrap();
-    }
-    if wrong.is_empty() {
-        Ok(())
-    } else {
-        Err(format!("played runs that differ from {PATH}: {wrong:?}"))
-    }
+    Tally { receipt, wrong }
 }
 
 #[test]
@@ -1063,8 +1139,7 @@ pub(super) fn restored_shaft(
     departure: &game::production::played::departure::Content,
     cut: u64,
 ) -> game::production::Production {
-    use game::production::played::front_end::Cartridge;
-    use game::production::{Production, SceneContent, ShaftAdmissionFault, System};
+    use game::production::{Production, SceneContent, System};
 
     let QueuedRoom {
         world,
@@ -1074,40 +1149,18 @@ pub(super) fn restored_shaft(
     let admit = |selection| {
         Production::admit_world(world.clone(), selection, content.clone(), rules.clone()).unwrap()
     };
-    let enter = |production: &mut Production| production.enter_shaft(departure);
-    let mut selected_audio = admit(types::set_of([System::Scene, System::Audio]));
-    let before = selected_audio.save().unwrap();
-    assert_eq!(enter(&mut selected_audio), Err(ShaftAdmissionFault::Scope));
-    assert!(
-        selected_audio.save().unwrap() == before,
-        "refused shaft entry keeps the save"
+    refuse_audio_scope(
+        admit(types::set_of([System::Scene, System::Audio])),
+        departure,
     );
-
-    let mut carried = admit(types::set_of([System::Scene]));
-    let mut restored = carried.restore_from(&carried.save().unwrap()).unwrap();
-    enter(&mut carried).unwrap();
-    enter(&mut restored).unwrap();
-    assert!(
-        carried == restored,
-        "a restored room must enter the same shaft"
-    );
+    let carried = enter_restorable_shaft(admit(types::set_of([System::Scene])), departure);
     assert!(
         carried.transport() == world.audio.as_deref(),
         "shaft lost audio at cut {cut}"
     );
-    let controls = |production: &Production| {
-        production
-            .state()
-            .cartridge
-            .as_deref()
-            .and_then(Cartridge::started)
-            .unwrap()
-            .profile
-            .controls
-    };
     assert_eq!(
-        controls(&carried),
-        controls(&run.production),
+        started_controls(&carried),
+        started_controls(&run.production),
         "shaft controls at cut {cut}"
     );
 
@@ -1115,18 +1168,70 @@ pub(super) fn restored_shaft(
         panic!("missing shaft context at cut {cut}");
     };
     assert_eq!(&assets.departure, departure);
+    let resumed = restore_escape(&carried, assets, content, rules);
+    assert!(carried == resumed, "saved shaft changed at cut {cut}");
+    resumed
+}
+
+fn refuse_audio_scope(
+    mut selected_audio: game::production::Production,
+    departure: &game::production::played::departure::Content,
+) {
+    let before = selected_audio.save().unwrap();
+    assert_eq!(
+        selected_audio.enter_shaft(departure),
+        Err(game::production::ShaftAdmissionFault::Scope)
+    );
+    assert!(
+        selected_audio.save().unwrap() == before,
+        "refused shaft entry keeps the save"
+    );
+}
+
+fn enter_restorable_shaft(
+    mut carried: game::production::Production,
+    departure: &game::production::played::departure::Content,
+) -> game::production::Production {
+    let mut restored = carried.restore_from(&carried.save().unwrap()).unwrap();
+    carried.enter_shaft(departure).unwrap();
+    restored.enter_shaft(departure).unwrap();
+    assert!(
+        carried == restored,
+        "a restored room must enter the same shaft"
+    );
+    carried
+}
+
+fn started_controls(
+    production: &game::production::Production,
+) -> types::save_files::ControlBindings {
+    production
+        .state()
+        .cartridge
+        .as_deref()
+        .and_then(game::production::played::front_end::Cartridge::started)
+        .unwrap()
+        .profile
+        .controls
+}
+
+fn restore_escape(
+    carried: &game::production::Production,
+    assets: &game::production::escape_departure::Content,
+    content: game::production::Content,
+    rules: game::production::Rules,
+) -> game::production::Production {
+    use game::production::SceneContent;
     let escape_content = game::production::Content {
-        scene: Some(SceneContent::Escape(assets.clone())),
+        scene: Some(SceneContent::Escape(Box::new(assets.clone()))),
         ..content
     };
     let escape_rules = game::production::Rules {
         played: None,
         ..rules
     };
-    let resumed = Production::restore(&carried.save().unwrap(), escape_content, escape_rules)
-        .expect("shaft lost the expected audio content or camera rule");
-    assert!(carried == resumed, "saved shaft changed at cut {cut}");
-    resumed
+    game::production::Production::restore(&carried.save().unwrap(), escape_content, escape_rules)
+        .expect("shaft lost the expected audio content or camera rule")
 }
 
 #[test]
@@ -1205,8 +1310,6 @@ fn first_spin(
     turn: super::rows::Turn<'_>,
 ) -> Result<Option<u64>, super::Outcome> {
     use player::pose::{Action, Sprite, Turn};
-    use sound::CueId as Sound;
-    let offer = sound::EffectOffer::usual;
     let mut restored = run.restore_room(turn.cut.saturating_sub(1))?;
     let state = run.view()?.state;
     let before = state.samus.clone();
@@ -1217,53 +1320,83 @@ fn first_spin(
     let after = run.view()?.state.samus.figure;
     let outputs = &direct.outputs;
     if !after.pose.action.is_spin() {
-        assert_eq!(
-            outputs.sound_offers.offers().position(|cue| matches!(
-                cue.cue,
-                Sound::PlainSpin | Sound::SpaceJump | Sound::ScrewAttack
-            )),
-            None
-        );
+        no_spin_offer(&outputs.sound_offers);
         return Ok(None);
     }
     assert_eq!(before.figure.pose.action, Action::Turning(Turn::Ground));
     assert_eq!(after.pose.action, Action::Spinning);
     assert_eq!(after.sprite, Sprite::Plain);
-    assert_eq!(
-        outputs.sound_offers.selected_figure,
-        Some(offer(Sound::PlainSpin))
-    );
-    assert_eq!(
-        outputs
-            .sound_offers
-            .offers()
-            .collect::<Vec<sound::EffectOffer>>(),
-        [offer(Sound::PlainSpin)]
-    );
+    plain_spin_offers(&outputs.sound_offers);
     let movement = outputs.movement.as_ref().unwrap();
     let frame = game::production::played::samus::frame_inputs(&inputs, None, energy);
     let waiting = crate::replay::appearance::sounds_waiting(&turn.previous.wram)?;
-    let cues = |sample: &player::PlayerFrame| {
-        let observed = player::appearance_inputs(before.figure, after, movement, sample);
-        let turn_frame = player::appearance::AppearanceFrame::of_play(observed, Some(sample.hurt));
-        player::appearance::update(
-            before.appearance,
-            (
-                &turn_frame,
-                player::appearance::BoostSound::Observed(waiting),
-            ),
-            &run.played.content().appearance,
-            &run.played.rules().appearance,
-        )
-        .unwrap()
-        .1
-        .sounds
+    let change = SpinChange {
+        before,
+        after,
+        waiting,
     };
     assert_eq!(
-        cues(&frame),
+        spin_cues(run, &change, movement, &frame),
         outputs.sound_offers,
         "spin cue at movie cut 8641"
     );
+    screw_attack_cue(run, &change, movement, frame);
+    Ok(Some(turn.cut))
+}
+
+fn no_spin_offer(offers: &player::PlayerSoundOffers) {
+    use sound::CueId;
+    assert_eq!(
+        offers.offers().position(|cue| matches!(
+            cue.cue,
+            CueId::PlainSpin | CueId::SpaceJump | CueId::ScrewAttack
+        )),
+        None
+    );
+}
+
+fn plain_spin_offers(offers: &player::PlayerSoundOffers) {
+    let plain = sound::EffectOffer::usual(sound::CueId::PlainSpin);
+    assert_eq!(offers.selected_figure, Some(plain));
+    assert_eq!(
+        offers.offers().collect::<Vec<sound::EffectOffer>>(),
+        [plain]
+    );
+}
+
+struct SpinChange {
+    before: player::State,
+    after: player::appearance::Figure,
+    waiting: sound::SoundsWaiting,
+}
+
+fn spin_cues(
+    run: &super::Run<'_>,
+    change: &SpinChange,
+    movement: &player::movement::Outcome,
+    sample: &player::PlayerFrame,
+) -> player::PlayerSoundOffers {
+    let observed = player::appearance_inputs(change.before.figure, change.after, movement, sample);
+    let turn_frame = player::appearance::AppearanceFrame::of_play(observed, Some(sample.hurt));
+    let (_, updated) = player::appearance::update(
+        change.before.appearance,
+        (
+            &turn_frame,
+            player::appearance::BoostSound::Observed(change.waiting),
+        ),
+        &run.played.content().appearance,
+        &run.played.rules().appearance,
+    )
+    .unwrap();
+    updated.sounds
+}
+
+fn screw_attack_cue(
+    run: &super::Run<'_>,
+    change: &SpinChange,
+    movement: &player::movement::Outcome,
+    frame: player::PlayerFrame,
+) {
     let &(mut changed) = frame.items.switched_on();
     changed.insert(types::Item::ScrewAttack);
     let screw_attack_frame = player::PlayerFrame {
@@ -1271,14 +1404,13 @@ fn first_spin(
         ..frame
     };
     assert_eq!(
-        cues(&screw_attack_frame),
+        spin_cues(run, change, movement, &screw_attack_frame),
         player::PlayerSoundOffers {
-            selected_figure: Some(offer(Sound::ScrewAttack)),
+            selected_figure: Some(sound::EffectOffer::usual(sound::CueId::ScrewAttack)),
             ..player::PlayerSoundOffers::NONE
         },
         "spin cue at movie cut 8641"
     );
-    Ok(Some(turn.cut))
 }
 
 struct ContactSteps {
@@ -1288,6 +1420,15 @@ struct ContactSteps {
     wraps: Vec<u64>,
 }
 impl ContactSteps {
+    const fn starting(contact: player::appearance::GraphicalContact) -> Self {
+        Self {
+            contact,
+            holds: 0,
+            advances: 0,
+            wraps: Vec::new(),
+        }
+    }
+
     fn after(self, contact: player::appearance::GraphicalContact, cut: u64) -> Self {
         use core::cmp::Ordering;
         let Self {
@@ -1319,11 +1460,54 @@ impl ContactSteps {
     }
 }
 
+fn current_contact(run: &super::Run<'_>) -> player::appearance::GraphicalContact {
+    player::appearance::GraphicalContact {
+        figure: run.view().unwrap().state.samus.figure,
+        progress: run
+            .view()
+            .unwrap()
+            .state
+            .samus
+            .appearance
+            .animation
+            .progress,
+    }
+}
+
+fn contact_step(
+    run: &mut super::Run<'_>,
+    queue: &sound::State,
+    steps: ContactSteps,
+    turn: &super::rows::Turn<'_>,
+) -> Result<ContactSteps, super::Outcome> {
+    let output = turn.advance_checked(run)?;
+    assert!(
+        run.production.transport() == Some(queue),
+        "lost queued sound at cut {}",
+        turn.cut
+    );
+    let expected_contact = if turn.cut == 10 {
+        Some(steps.contact)
+    } else {
+        None
+    };
+    assert_eq!(output.contact, expected_contact);
+    let expected_sound =
+        expected_contact.map(|_| sound::EffectOffer::usual(sound::CueId::Footstep));
+    assert_eq!(
+        output
+            .sound_offers
+            .offers()
+            .collect::<Vec<sound::EffectOffer>>(),
+        Vec::from_iter(expected_sound)
+    );
+    Ok(steps.after(current_contact(run), turn.cut))
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn ordinary_running_carries_contact_and_first_wrap() {
     use game::production::{Production, System};
-    use player::appearance::GraphicalContact;
     let sources = sources();
     let lock = super::read_lock(&sources).unwrap();
     let mut rows = super::open_rows(&sources, &lock, "chain-any-0003-DFD7").unwrap();
@@ -1349,70 +1533,28 @@ fn ordinary_running_carries_contact_and_first_wrap() {
         ..seeded
     };
     let controller = super::seed_controller(&seed).unwrap();
-    let first = GraphicalContact {
-        figure: run.view().unwrap().state.samus.figure,
-        progress: run
-            .view()
-            .unwrap()
-            .state
-            .samus
-            .appearance
-            .animation
-            .progress,
-    };
     let steps = rows
         .replay(
             Playback::new(seed, controller, 7..=15),
-            ContactSteps {
-                contact: first,
-                holds: 0,
-                advances: 0,
-                wraps: Vec::new(),
-            },
-            |steps, turn, _| {
-                let output = turn.advance_checked(&mut run)?;
-                assert!(
-                    run.production.transport() == Some(&queue),
-                    "lost queued sound at cut {}",
-                    turn.cut
-                );
-                let expected_contact = if turn.cut == 10 {
-                    Some(steps.contact)
-                } else {
-                    None
-                };
-                assert_eq!(output.contact, expected_contact);
-                let expected_sound =
-                    expected_contact.map(|_| sound::EffectOffer::usual(sound::CueId::Footstep));
-                assert_eq!(
-                    output
-                        .sound_offers
-                        .offers()
-                        .collect::<Vec<sound::EffectOffer>>(),
-                    Vec::from_iter(expected_sound)
-                );
-                let next = run
-                    .view()
-                    .unwrap()
-                    .state
-                    .samus
-                    .appearance
-                    .animation
-                    .progress;
-                let contact = GraphicalContact {
-                    figure: run.view().unwrap().state.samus.figure,
-                    progress: next,
-                };
-                Ok(steps.after(contact, turn.cut))
-            },
+            ContactSteps::starting(current_contact(&run)),
+            |steps, turn, _| contact_step(&mut run, &queue, steps, &turn),
         )
         .unwrap();
     assert_eq!(steps.holds, 5);
     assert_eq!(steps.advances, 4);
     assert_eq!(steps.wraps, [14]);
-    let resumed = Production::restore(&run.production.save().unwrap(), queued_content, rules)
-        .expect("ordinary play changed audio content or camera rules");
-    assert!(resumed == run.production, "resumed production");
+    resume_ordinary(&run.production, queued_content, rules);
+}
+
+fn resume_ordinary(
+    production: &game::production::Production,
+    content: game::production::Content,
+    rules: game::production::Rules,
+) {
+    let resumed =
+        game::production::Production::restore(&production.save().unwrap(), content, rules)
+            .expect("ordinary play changed audio content or camera rules");
+    assert!(&resumed == production, "resumed production");
 }
 
 #[test]
@@ -1474,38 +1616,18 @@ fn native_ceres_door_turns(turn: &super::rows::Turn<'_>) -> Result<usize, super:
 }
 
 fn compare_passage_fade(
-    (state, clock): (
-        &game::production::played::State,
-        game::production::played::frame::State,
-    ),
+    state: &game::production::played::State,
+    clock: game::production::played::frame::State,
     turn: &super::rows::Turn<'_>,
 ) -> Result<(), super::Outcome> {
-    use rooms::doors::{Doors, FadeTime, Passage, Phase};
-
-    let wram = &turn.current.wram;
-    let read = |at| super::shaft_native::word(turn.current, at);
-    let expected_fade = if read(0x0998)? == 11 {
-        match read(0x099c)? {
-            0xe2db => Some(Phase::Darkening(FadeTime(read(0xc400)?))),
-            0xe737 => Some(Phase::Brightening(FadeTime(read(0xc400)?))),
-            _ => None,
-        }
-    } else {
-        None
-    };
-    let actual_fade = match &state.passage.doors {
-        &Doors::Passing(Passage {
-            phase: phase @ (Phase::Darkening(_) | Phase::Brightening(_)),
-            ..
-        }) => Some(phase),
-        Doors::Passing(_) | Doors::Play => None,
-    };
+    let expected_fade = native_fade(turn)?;
+    let actual_fade = played_fade(&state.passage.doors);
     assert_eq!(
         actual_fade, expected_fade,
         "{} cut {}: shade",
         turn.place.row, turn.cut
     );
-    let expected_clock = super::frame::seed(wram)?;
+    let expected_clock = super::frame::seed(&turn.current.wram)?;
     assert_eq!(
         clock.count, expected_clock.count,
         "{} cut {}: HUD frame count",
@@ -1517,6 +1639,33 @@ fn compare_passage_fade(
         turn.place.row, turn.cut
     );
     Ok(())
+}
+
+fn native_fade(
+    turn: &super::rows::Turn<'_>,
+) -> Result<Option<rooms::doors::Phase>, super::Outcome> {
+    use rooms::doors::{FadeTime, Phase};
+    let read = |at| super::shaft_native::word(turn.current, at);
+    Ok(if read(0x0998)? == 11 {
+        match read(0x099c)? {
+            0xe2db => Some(Phase::Darkening(FadeTime(read(0xc400)?))),
+            0xe737 => Some(Phase::Brightening(FadeTime(read(0xc400)?))),
+            _ => None,
+        }
+    } else {
+        None
+    })
+}
+
+fn played_fade(doors: &rooms::doors::Doors) -> Option<rooms::doors::Phase> {
+    use rooms::doors::{Doors, Passage, Phase};
+    match doors {
+        &Doors::Passing(Passage {
+            phase: phase @ (Phase::Darkening(_) | Phase::Brightening(_)),
+            ..
+        }) => Some(phase),
+        Doors::Passing(_) | Doors::Play => None,
+    }
 }
 
 fn check_passage_turn(
@@ -1533,22 +1682,22 @@ fn check_passage_turn(
             turn.place.row,
             turn.cut
         );
-        compare_passage_fade((run.view().unwrap().state, run.view().unwrap().clock), turn)
+        compare_passage_fade(run.view().unwrap().state, run.view().unwrap().clock, turn)
     } else {
         Ok(())
     }
 }
 
-struct PassageRecording<'a> {
-    row: &'a str,
-    windows: &'a [std::ops::RangeInclusive<u64>],
+struct PassageRecording {
+    row: String,
+    windows: Vec<std::ops::RangeInclusive<u64>>,
 }
 
-fn replay_passage_turns(cases: &[PassageRecording<'_>]) {
+fn replay_passage_turns(cases: &[PassageRecording]) {
     let sources = sources();
     let lock = super::read_lock(&sources).unwrap();
     let content = super::ordinary::Content::load(&sources.rom).unwrap();
-    for &PassageRecording { row, windows } in cases {
+    for PassageRecording { row, windows } in cases {
         let end = windows
             .iter()
             .map(std::ops::RangeInclusive::end)
@@ -1574,16 +1723,16 @@ fn replay_passage_turns(cases: &[PassageRecording<'_>]) {
 fn brightening_steps_doors_on_work_start() {
     replay_passage_turns(&[
         PassageRecording {
-            row: "chain-any-0003-DFD7",
-            windows: &[305..=309, 343..=344],
+            row: "chain-any-0003-DFD7".to_owned(),
+            windows: Vec::from([305..=309, 343..=344]),
         },
         PassageRecording {
-            row: "chain-any-0005-E06B",
-            windows: &[281..=285, 319..=320],
+            row: "chain-any-0005-E06B".to_owned(),
+            windows: Vec::from([281..=285, 319..=320]),
         },
         PassageRecording {
-            row: "chain-any-0010-DF8D",
-            windows: &[239..=243, 277..=278],
+            row: "chain-any-0010-DF8D".to_owned(),
+            windows: Vec::from([239..=243, 277..=278]),
         },
     ]);
 }
@@ -1593,12 +1742,12 @@ fn brightening_steps_doors_on_work_start() {
 fn darkening_applies_only_reported_actor_turns() {
     replay_passage_turns(&[
         PassageRecording {
-            row: "chain-any-0003-DFD7",
-            windows: &[185..=189, 223..=224],
+            row: "chain-any-0003-DFD7".to_owned(),
+            windows: Vec::from([185..=189, 223..=224]),
         },
         PassageRecording {
-            row: "chain-any-0006-E0B5",
-            windows: std::slice::from_ref(&(1615..=1634)),
+            row: "chain-any-0006-E0B5".to_owned(),
+            windows: Vec::from(std::slice::from_ref(&(1615..=1634))),
         },
     ]);
 }
