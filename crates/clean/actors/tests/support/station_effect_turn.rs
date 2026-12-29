@@ -215,7 +215,6 @@ impl StationEffectVector {
     ) -> StationEffectObservation {
         let start = self.start();
         let rules = Rules::default();
-        let opening = frame(0, start.random, None, UNHURT);
         let setup = RidleySetup {
             content,
             rules: &rules,
@@ -223,9 +222,10 @@ impl StationEffectVector {
         };
         let boss_turn = actors
             .ridley_for_turn()
-            .map(|ridley| ridley.run(opening, setup));
+            .map(|ridley| ridley.run(frame(0, start.random, None, UNHURT), setup));
         let turn = take_population_turn(
-            (actors, &SupplementaryActors::empty()),
+            actors,
+            &SupplementaryActors::empty(),
             ScopedFrameStart::room(start),
             TurnInputs {
                 ridley: boss_turn.as_ref(),
@@ -240,8 +240,8 @@ impl StationEffectVector {
                 contact: None,
                 view: None,
                 drawn: 0,
+                rules: &rules,
             },
-            &rules,
         )
         .unwrap();
         let offers = turn_offers(&turn);

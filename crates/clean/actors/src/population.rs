@@ -70,6 +70,7 @@ pub struct TurnInputs<'a> {
     pub contact: Option<Her>,
     pub view: Option<ShaftView>,
     pub drawn: u16,
+    pub rules: &'a Rules,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -92,14 +93,13 @@ pub struct PopulationFrame {
 
 #[must_use]
 pub fn take_population_turn(
-    (actors, supplementary): (&StationActors, &SupplementaryActors),
+    actors: &StationActors,
+    supplementary: &SupplementaryActors,
     ScopedFrameStart { start, scope }: ScopedFrameStart,
     inputs: TurnInputs<'_>,
-    rules: &Rules,
 ) -> Option<PopulationFrame> {
     let turns = ActorTurns {
         inputs,
-        rules,
         presence: start.presence,
     };
     let StationTurn {
@@ -108,7 +108,7 @@ pub fn take_population_turn(
     } = actors.take_turns(
         &start,
         DoorRules {
-            rules,
+            rules: turns.inputs.rules,
             program: turns.inputs.door_program,
         },
         |at, actor, _, hit| turns.answer(at, actor, hit),
@@ -164,7 +164,6 @@ fn collect_sound_offers(station: &ActorsFrame) -> PopulationSoundOffers {
 
 struct ActorTurns<'a> {
     inputs: TurnInputs<'a>,
-    rules: &'a Rules,
     presence: HerPresence,
 }
 
@@ -182,10 +181,10 @@ impl ActorTurns<'_> {
         };
         let setup = VentSetup {
             content: inputs.vent_content,
-            rules: self.rules,
+            rules: inputs.rules,
         };
         match actor {
-            StationActor::Head(head) => head_turn(at, head, inputs, self.rules),
+            StationActor::Head(head) => head_turn(at, head, inputs),
             StationActor::Room(RoomActor::Door(_)) => None,
             StationActor::Room(RoomActor::Vent(vent)) => {
                 let touch = vent.run(inputs.camera, contact, setup);
@@ -203,18 +202,13 @@ impl ActorTurns<'_> {
     }
 }
 
-fn head_turn(
-    at: Slot,
-    head: &mut HeadActor,
-    inputs: &TurnInputs<'_>,
-    rules: &Rules,
-) -> Option<ActorTurn> {
+fn head_turn(at: Slot, head: &mut HeadActor, inputs: &TurnInputs<'_>) -> Option<ActorTurn> {
     let turn = match head {
         HeadActor::Lights => overlay_turn(
             at,
             OverlayTurn {
                 figure: None,
-                lights: Some(Lights::step(inputs.lights?, rules)),
+                lights: Some(Lights::step(inputs.lights?, inputs.rules)),
                 burst: None,
                 start_rotation: None,
             },
@@ -225,7 +219,7 @@ fn head_turn(
                 overlay,
                 inputs.lights?,
                 || inputs.drawn,
-                (inputs.overlay_program, rules),
+                (inputs.overlay_program, inputs.rules),
             );
             overlay_turn(at, out, inputs.drawn)
         }
@@ -313,7 +307,7 @@ fn ridley_turn(at: Slot, run: &RidleyRun, inputs: &TurnInputs<'_>) -> ActorTurn 
         }),
         colours: colours
             .into_iter()
-            .map(|(set, palette_run)| ShownColours::Ridley(set, palette_run))
+            .map(|laid| ShownColours::Ridley(laid.set, laid.run))
             .collect(),
     }
 }

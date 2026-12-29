@@ -11,6 +11,7 @@ use crate::bosses::ridley::phase::RidleyPhase;
 use crate::bosses::ridley::tail::aim::TailAim;
 use crate::bosses::ridley::tail::{TailCurl, place_at_rest};
 use crate::population::contact::Her;
+use crate::refusal::ContentRefused;
 use render::plane::PlaneAngle;
 
 pub const TAIL_SEGMENTS: usize = 7;
@@ -186,10 +187,10 @@ pub struct TailSegment {
 pub struct TailMark(TailAngle);
 
 impl TryFrom<TailAngle> for TailMark {
-    type Error = &'static str;
+    type Error = ContentRefused;
 
     fn try_from(value: TailAngle) -> Result<Self, Self::Error> {
-        Self::new(value).ok_or("invalid tail mark")
+        Self::new(value).ok_or(ContentRefused::TailMark)
     }
 }
 

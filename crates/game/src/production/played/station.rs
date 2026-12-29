@@ -549,12 +549,13 @@ impl Population<'_> {
                 .as_ref()
                 .map(|shaft| shaft.rotation.view),
             drawn: owners.random.number.next_draw().word(),
+            rules: &self.rules.ceres,
         };
         let population = take_population_turn(
-            (&station.actors, &station.supplementary),
+            &station.actors,
+            &station.supplementary,
             ScopedFrameStart { start, scope },
             inputs,
-            &self.rules.ceres,
         )
         .ok_or(Fault::Actor(ActorFault::STATION_STATE))?;
         let frame = &population.station;

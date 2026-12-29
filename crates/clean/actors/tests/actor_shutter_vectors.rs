@@ -111,13 +111,30 @@ struct Vector {
     id: String,
     entries: Vec<Entry>,
     source: Source,
-    takes: Vec<Take>,
-    states: Vec<Seen>,
-    blocking: Vec<ShutterBlocking>,
-    clicks: Vec<usize>,
-    proposed_clicks: Option<Vec<usize>>,
+    takes: Vec<TakeRow>,
     radius: Option<[u16; 2]>,
     draws: Option<Vec<u16>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TakeRow {
+    take: Take,
+    state: Seen,
+    blocking: ShutterBlocking,
+    clicks: usize,
+    proposed_clicks: usize,
+}
+
+impl TakeRow {
+    const fn observed(&self) -> Observed {
+        Observed {
+            state: self.state,
+            blocking: self.blocking,
+            clicks: self.clicks,
+            proposed: self.proposed_clicks,
+        }
+    }
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -320,21 +337,8 @@ fn check(vector: &Vector) {
     assert_ne!(vector.entries.len(), 0, "{id} must cite its spec entries");
     let bank = EffectBank::new([DOOR_ROW, SHUTTER_ROW]).unwrap();
     let mut room = Room::fixture(&bank);
-    let observed: Vec<Observed> = vector.takes.iter().map(|&take| room.take(take)).collect();
-    let proposed: &[usize] = vector.proposed_clicks.as_deref().unwrap_or(&vector.clicks);
-    let takes = vector.takes.len();
-    assert_eq!(vector.states.len(), takes, "{id}: states per take");
-    assert_eq!(vector.blocking.len(), takes, "{id}: blocking per take");
-    assert_eq!(vector.clicks.len(), takes, "{id}: clicks per take");
-    assert_eq!(proposed.len(), takes, "{id}: proposed clicks per take");
-    let expected: Vec<Observed> = (0..takes)
-        .map(|at| Observed {
-            state: vector.states[at],
-            blocking: vector.blocking[at],
-            clicks: vector.clicks[at],
-            proposed: proposed[at],
-        })
-        .collect();
+    let observed: Vec<Observed> = vector.takes.iter().map(|row| room.take(row.take)).collect();
+    let expected: Vec<Observed> = vector.takes.iter().map(TakeRow::observed).collect();
     assert_eq!(observed, expected, "{id}");
     check_shutter_box(vector);
 }

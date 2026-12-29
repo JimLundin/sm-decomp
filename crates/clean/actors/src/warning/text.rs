@@ -3,6 +3,8 @@ use types::program::clip::{self, Clip};
 use types::program::{Cursor, Frames, Program, Ran, Step};
 use types::{Look, Pair, bounded_quantity};
 
+use crate::refusal::ContentRefused;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PositionedGlyph {
     pub cell: Pair<u16>,
@@ -77,7 +79,7 @@ struct WarningSubtitleRows {
 }
 
 impl TryFrom<WarningSubtitleRows> for WarningSubtitle {
-    type Error = &'static str;
+    type Error = ContentRefused;
 
     fn try_from(subtitle: WarningSubtitleRows) -> Result<Self, Self::Error> {
         if matches!(
@@ -89,7 +91,7 @@ impl TryFrom<WarningSubtitleRows> for WarningSubtitle {
                 rows: subtitle.rows,
             })
         } else {
-            Err("invalid warning subtitle program")
+            Err(ContentRefused::WarningSubtitle)
         }
     }
 }

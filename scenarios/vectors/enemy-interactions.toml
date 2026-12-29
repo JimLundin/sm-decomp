@@ -2,7 +2,7 @@
 # actor = { count, shake } holds the incoming clock. For placement it is omitted.
 # vents contain B8's draws, one per vent: position, the vent's position among the station's
 # actors (boss-ceres-ridley §22, the population's order); absent figure means no visible puff.
-# effects contain occupied slots only. Missing frame means waiting for the first figure.
+# effects contain occupied slots only. Missing showing means waiting for the first figure.
 # A clip is [[figure, duration], ...]. after.effects lists the surviving slots.
 # after.draw lists ordered [figure, screen x, screen y] triples when drawing is requested.
 # A nonexecuted turn supplies no requests and after.draw is omitted.
@@ -84,17 +84,17 @@ id = "C-effects-reuse"
 source = "constructed"
 entries = ["EffectSlots", "EffectClip"]
 clips = { Smoke = [[244, 7]], SmallExplosion = [[215, 1]] }
-effects = [{ slot = 16, kind = "Smoke", centre = [11, 10], frame = 0, remaining = 3 }]
+effects = [{ slot = 16, kind = "Smoke", centre = [11, 10], showing = { frame = 0, remaining = 3 } }]
 bursts = [{ kind = "Smoke", centre = [256, 10] }, { kind = "SmallExplosion", centre = [12, 10] }]
 lifetime_view = [0, 0]
-after = { effects = [{ slot = 15, kind = "SmallExplosion", centre = [12, 10], frame = 0, remaining = 1 }, { slot = 16, kind = "Smoke", centre = [11, 10], frame = 0, remaining = 2 }] }
+after = { effects = [{ slot = 15, kind = "SmallExplosion", centre = [12, 10], showing = { frame = 0, remaining = 1 } }, { slot = 16, kind = "Smoke", centre = [11, 10], showing = { frame = 0, remaining = 2 } }] }
 
 [[vector]]
 id = "C-effects-full"
 source = "constructed"
 entries = ["EffectSlots", "EffectClip"]
 clips = { Smoke = [[247, 1]], SmallExplosion = [[218, 3]] }
-all_slots = { kind = "Smoke", centre = [10, 10], frame = 0, remaining = 1 }
+all_slots = { kind = "Smoke", centre = [10, 10], showing = { frame = 0, remaining = 1 } }
 bursts = [{ kind = "SmallExplosion", centre = [11, 10] }]
 lifetime_view = [0, 0]
 after = { effects = [] }
@@ -106,7 +106,7 @@ entries = ["EffectClip", "EffectSlots"]
 clips = { Smoke = [[255, 11]] }
 bursts = [{ kind = "Smoke", centre = [5, 8] }]
 lifetime_view = [5, 8]
-after = { effects = [{ slot = 17, kind = "Smoke", centre = [5, 8], frame = 0, remaining = 11 }] }
+after = { effects = [{ slot = 17, kind = "Smoke", centre = [5, 8], showing = { frame = 0, remaining = 11 } }] }
 
 [[vector]]
 id = "C-effect-life-window"
@@ -114,14 +114,14 @@ source = "constructed"
 entries = ["EffectClip"]
 clips = { Smoke = [[245, 7]] }
 effects = [
-  { slot = 17, kind = "Smoke", centre = [254, 255], frame = 0, remaining = 2 },
-  { slot = 16, kind = "Smoke", centre = [65534, 1], frame = 0, remaining = 2 },
-  { slot = 15, kind = "Smoke", centre = [255, 0], frame = 0, remaining = 2 },
-  { slot = 14, kind = "Smoke", centre = [0, 256], frame = 0, remaining = 2 },
-  { slot = 13, kind = "Smoke", centre = [65535, 0], frame = 0, remaining = 2 },
+  { slot = 17, kind = "Smoke", centre = [254, 255], showing = { frame = 0, remaining = 2 } },
+  { slot = 16, kind = "Smoke", centre = [65534, 1], showing = { frame = 0, remaining = 2 } },
+  { slot = 15, kind = "Smoke", centre = [255, 0], showing = { frame = 0, remaining = 2 } },
+  { slot = 14, kind = "Smoke", centre = [0, 256], showing = { frame = 0, remaining = 2 } },
+  { slot = 13, kind = "Smoke", centre = [65535, 0], showing = { frame = 0, remaining = 2 } },
 ]
 lifetime_view = [65535, 0]
-after = { effects = [{ slot = 13, kind = "Smoke", centre = [65535, 0], frame = 0, remaining = 1 }, { slot = 17, kind = "Smoke", centre = [254, 255], frame = 0, remaining = 1 }] }
+after = { effects = [{ slot = 13, kind = "Smoke", centre = [65535, 0], showing = { frame = 0, remaining = 1 } }, { slot = 17, kind = "Smoke", centre = [254, 255], showing = { frame = 0, remaining = 1 } }] }
 
 [[vector]]
 id = "C-effect-clip"
@@ -129,29 +129,29 @@ source = "constructed"
 entries = ["EffectClip"]
 clips = { Smoke = [[200, 4], [201, 2]] }
 effects = [
-  { slot = 17, kind = "Smoke", centre = [10, 10], frame = 0, remaining = 2 },
-  { slot = 16, kind = "Smoke", centre = [11, 10], frame = 0, remaining = 1 },
-  { slot = 15, kind = "Smoke", centre = [12, 10], frame = 1, remaining = 1 },
+  { slot = 17, kind = "Smoke", centre = [10, 10], showing = { frame = 0, remaining = 2 } },
+  { slot = 16, kind = "Smoke", centre = [11, 10], showing = { frame = 0, remaining = 1 } },
+  { slot = 15, kind = "Smoke", centre = [12, 10], showing = { frame = 1, remaining = 1 } },
 ]
 lifetime_view = [0, 0]
-after = { effects = [{ slot = 16, kind = "Smoke", centre = [11, 10], frame = 1, remaining = 2 }, { slot = 17, kind = "Smoke", centre = [10, 10], frame = 0, remaining = 1 }] }
+after = { effects = [{ slot = 16, kind = "Smoke", centre = [11, 10], showing = { frame = 1, remaining = 2 } }, { slot = 17, kind = "Smoke", centre = [10, 10], showing = { frame = 0, remaining = 1 } }] }
 
 [[vector]]
 id = "C-effects-hold"
 source = "constructed"
 entries = ["EffectSlots", "EffectClip"]
 clips = { Smoke = [[228, 10]] }
-effects = [{ slot = 17, kind = "Smoke", centre = [400, 10], frame = 0, remaining = 3 }]
-after = { effects = [{ slot = 17, kind = "Smoke", centre = [400, 10], frame = 0, remaining = 3 }] }
+effects = [{ slot = 17, kind = "Smoke", centre = [400, 10], showing = { frame = 0, remaining = 3 } }]
+after = { effects = [{ slot = 17, kind = "Smoke", centre = [400, 10], showing = { frame = 0, remaining = 3 } }] }
 
 [[vector]]
 id = "C-effect-waiting"
 source = "constructed"
 entries = ["EffectClip", "ShaftPictureOrder"]
 clips = { Smoke = [[256, 5]] }
-effects = [{ slot = 17, kind = "Smoke", centre = [10, 10] }, { slot = 16, kind = "Smoke", centre = [15, 10], frame = 0, remaining = 4 }]
+effects = [{ slot = 17, kind = "Smoke", centre = [10, 10] }, { slot = 16, kind = "Smoke", centre = [15, 10], showing = { frame = 0, remaining = 4 } }]
 draw_view = [0, 0]
-after = { effects = [{ slot = 16, kind = "Smoke", centre = [15, 10], frame = 0, remaining = 4 }, { slot = 17, kind = "Smoke", centre = [10, 10] }], draw = [[256, 15, 10]] }
+after = { effects = [{ slot = 16, kind = "Smoke", centre = [15, 10], showing = { frame = 0, remaining = 4 } }, { slot = 17, kind = "Smoke", centre = [10, 10] }], draw = [[256, 15, 10]] }
 
 [[vector]]
 id = "C-effect-picture-window"
@@ -159,10 +159,10 @@ source = "constructed"
 entries = ["PictureWindow"]
 clips = { Smoke = [[230, 2]] }
 effects = [
-  { slot = 17, kind = "Smoke", centre = [650, 11], frame = 0, remaining = 2 },
-  { slot = 16, kind = "Smoke", centre = [651, 11], frame = 0, remaining = 2 },
-  { slot = 15, kind = "Smoke", centre = [139, 11], frame = 0, remaining = 2 },
-  { slot = 14, kind = "Smoke", centre = [138, 11], frame = 0, remaining = 2 },
+  { slot = 17, kind = "Smoke", centre = [650, 11], showing = { frame = 0, remaining = 2 } },
+  { slot = 16, kind = "Smoke", centre = [651, 11], showing = { frame = 0, remaining = 2 } },
+  { slot = 15, kind = "Smoke", centre = [139, 11], showing = { frame = 0, remaining = 2 } },
+  { slot = 14, kind = "Smoke", centre = [138, 11], showing = { frame = 0, remaining = 2 } },
 ]
 draw_view = [269, 9]
 effect_shake = [2, -2]
@@ -173,7 +173,7 @@ id = "C-effects-order"
 source = "constructed"
 entries = ["ShaftPictureOrder"]
 clips = { Smoke = [[231, 5]], SmallExplosion = [[235, 3]] }
-effects = [{ slot = 1, kind = "Smoke", centre = [10, 10], frame = 0, remaining = 2 }, { slot = 12, kind = "SmallExplosion", centre = [12, 11], frame = 0, remaining = 2 }]
+effects = [{ slot = 1, kind = "Smoke", centre = [10, 10], showing = { frame = 0, remaining = 2 } }, { slot = 12, kind = "SmallExplosion", centre = [12, 11], showing = { frame = 0, remaining = 2 } }]
 vents = [{ position = 5, participation = "Ran", figure = 307, mount = [55, 65], offset = [0, 0] }, { position = 2, participation = "Ran", figure = 306, mount = [45, 70], offset = [0, 0] }]
 overlay = [495, 33, 35]
 samus = [500, 10, 11]
@@ -234,15 +234,15 @@ bursts = [{ kind = "Smoke", centre = [20, 30] }]
 lifetime_view = [10, 15]
 draw_view = [11, 14]
 effect_shake = [-1, -1]
-after = { effects = [{ slot = 17, kind = "Smoke", centre = [20, 30], frame = 0, remaining = 7 }], draw = [[220, 8, 15]] }
+after = { effects = [{ slot = 17, kind = "Smoke", centre = [20, 30], showing = { frame = 0, remaining = 7 } }], draw = [[220, 8, 15]] }
 
 [[vector]]
 id = "R-effect-hold"
 source = "constructed"
 entries = ["EffectSlots", "EffectClip"]
 observation = "chain-any-0010-DF8D, cut 242, first effect holds. Translated centre and clip."
-effects = [{ slot = 17, kind = "Smoke", centre = [20, 30], frame = 0, remaining = 7 }]
-after = { effects = [{ slot = 17, kind = "Smoke", centre = [20, 30], frame = 0, remaining = 7 }] }
+effects = [{ slot = 17, kind = "Smoke", centre = [20, 30], showing = { frame = 0, remaining = 7 } }]
+after = { effects = [{ slot = 17, kind = "Smoke", centre = [20, 30], showing = { frame = 0, remaining = 7 } }] }
 
 [[vector]]
 id = "R-effect-change"
@@ -250,9 +250,9 @@ source = "constructed"
 entries = ["EffectClip"]
 observation = "chain-any-0010-DF8D, cut 265, first effect changes phase. Translated centre, art and duration."
 clips = { Smoke = [[220, 7], [221, 11]] }
-effects = [{ slot = 17, kind = "Smoke", centre = [20, 30], frame = 0, remaining = 1 }]
+effects = [{ slot = 17, kind = "Smoke", centre = [20, 30], showing = { frame = 0, remaining = 1 } }]
 lifetime_view = [10, 15]
-after = { effects = [{ slot = 17, kind = "Smoke", centre = [20, 30], frame = 1, remaining = 11 }] }
+after = { effects = [{ slot = 17, kind = "Smoke", centre = [20, 30], showing = { frame = 1, remaining = 11 } }] }
 
 [[vector]]
 id = "R-effect-finishes"
@@ -260,7 +260,7 @@ source = "constructed"
 entries = ["EffectClip"]
 observation = "chain-any-0011-DF45, cut 18, first effect ends. Translated centre and clip."
 clips = { Smoke = [[220, 7], [221, 11]] }
-effects = [{ slot = 17, kind = "Smoke", centre = [20, 30], frame = 1, remaining = 1 }]
+effects = [{ slot = 17, kind = "Smoke", centre = [20, 30], showing = { frame = 1, remaining = 1 } }]
 lifetime_view = [10, 15]
 after = { effects = [] }
 
@@ -281,7 +281,7 @@ source = "constructed"
 entries = ["ShaftPictureOrder"]
 observation = "chain-any-0010-DF8D, cut 256, two effect figures ahead of overlay. Translated origins and art."
 clips = { Smoke = [[220, 7]] }
-effects = [{ slot = 16, kind = "Smoke", centre = [20, 30], frame = 0, remaining = 7 }, { slot = 17, kind = "Smoke", centre = [30, 40], frame = 0, remaining = 3 }]
+effects = [{ slot = 16, kind = "Smoke", centre = [20, 30], showing = { frame = 0, remaining = 7 } }, { slot = 17, kind = "Smoke", centre = [30, 40], showing = { frame = 0, remaining = 3 } }]
 effect_shake = [-1, -1]
 draw_view = [10, 15]
 overlay = [495, 33, 35]
@@ -353,10 +353,10 @@ source = "constructed"
 entries = ["PictureWindow"]
 clips = { Smoke = [[230, 2]] }
 effects = [
-  { slot = 17, kind = "Smoke", centre = [300, 174], frame = 0, remaining = 2 },
-  { slot = 16, kind = "Smoke", centre = [300, 173], frame = 0, remaining = 2 },
-  { slot = 15, kind = "Smoke", centre = [300, 685], frame = 0, remaining = 2 },
-  { slot = 14, kind = "Smoke", centre = [300, 686], frame = 0, remaining = 2 },
+  { slot = 17, kind = "Smoke", centre = [300, 174], showing = { frame = 0, remaining = 2 } },
+  { slot = 16, kind = "Smoke", centre = [300, 173], showing = { frame = 0, remaining = 2 } },
+  { slot = 15, kind = "Smoke", centre = [300, 685], showing = { frame = 0, remaining = 2 } },
+  { slot = 14, kind = "Smoke", centre = [300, 686], showing = { frame = 0, remaining = 2 } },
 ]
 draw_view = [269, 300]
 effect_shake = [2, -2]

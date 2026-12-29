@@ -8,6 +8,7 @@ use crate::bosses::ridley::getaway::GetawayContent;
 use crate::bosses::ridley::picture_program::{
     PictureProgramKind, RidleyPictureProgram, RidleyPictures,
 };
+use crate::refusal::ContentRefused;
 
 const EYE_COLOURS: usize = 3;
 const BODY_COLOURS: usize = 11;
@@ -83,10 +84,10 @@ impl RidleyContent {
 pub struct RemainingTurns<const LONGEST: u16>(Bounded<u8, 0, LONGEST>);
 
 impl<const LONGEST: u16> TryFrom<u8> for RemainingTurns<LONGEST> {
-    type Error = &'static str;
+    type Error = ContentRefused;
 
     fn try_from(runs: u8) -> Result<Self, Self::Error> {
-        Self::new(runs).ok_or("invalid remaining turns")
+        Self::new(runs).ok_or(ContentRefused::RemainingTurns)
     }
 }
 

@@ -16,14 +16,20 @@ pub enum RidleyColours {
     FlybyBody,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RidleyColourRun {
+    pub set: RidleyColours,
+    pub run: ColourRun,
+}
+
 impl RidleyRun {
     #[must_use]
     pub fn colour_runs(
         &self,
         content: &RidleyContent,
         owners: PaletteOwners,
-    ) -> Vec<(RidleyColours, ColourRun)> {
-        let laid = |set, run: ColourRun| (set, run);
+    ) -> Vec<RidleyColourRun> {
+        let laid = |set, run| RidleyColourRun { set, run };
         let mut runs = Vec::new();
         if let Some(set) = self.colours {
             let SeenColours(shades) = &content.baby_sets[set];
