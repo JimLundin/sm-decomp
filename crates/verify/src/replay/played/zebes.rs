@@ -29,7 +29,7 @@ enum Landing {
 }
 
 pub(crate) fn play(
-    rows: &mut Rows<'_>,
+    rows: &mut Rows,
     rom: &Path,
     row: &str,
     SeededCuts { seed, cuts }: SeededCuts,
@@ -60,7 +60,7 @@ pub(crate) fn play(
 }
 
 fn fly(
-    rows: &mut Rows<'_>,
+    rows: &mut Rows,
     production: &mut Production,
     flown: &Flown,
     cut: u64,

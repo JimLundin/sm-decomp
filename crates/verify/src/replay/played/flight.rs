@@ -209,7 +209,7 @@ pub(crate) fn start(wram: &[u8]) -> Result<Start, Outcome> {
 }
 
 pub(super) fn play(
-    rows: &mut Rows<'_>,
+    rows: &mut Rows,
     rom: &Path,
     seed: &FrameRecord,
     span: &ReplaySpan,
@@ -299,14 +299,14 @@ fn admit(
 
 pub(super) fn through(
     continuation: Continuation,
-    rows: &mut Rows<'_>,
+    rows: &mut Rows,
     rom: &Path,
     SeededCuts {
         seed: previous,
         cuts,
     }: SeededCuts,
 ) -> Result<ReplayStop, Outcome> {
-    let content = super::ordinary::Content::load(rom)?;
+    let content = std::rc::Rc::new(super::ordinary::Content::load(rom)?);
     let AdmittedFlight { run, controller } = admit(
         continuation,
         &content.assets,
@@ -322,8 +322,8 @@ pub(super) fn through(
 
 pub(super) fn fly(
     mut run: Run,
-    rows: &mut Rows<'_>,
-    content: &super::ordinary::Content,
+    rows: &mut Rows,
+    content: &std::rc::Rc<super::ordinary::Content>,
     Playback {
         previous,
         controller,
@@ -373,8 +373,8 @@ struct Flying {
 impl Flying {
     fn cut(
         mut self,
-        rows: &mut Rows<'_>,
-        content: &super::ordinary::Content,
+        rows: &mut Rows,
+        content: &std::rc::Rc<super::ordinary::Content>,
         cut: u64,
     ) -> ControlFlow<Result<ReplayStop, Outcome>, Self> {
         let current = self.stepped(rows, cut)?;
@@ -409,7 +409,7 @@ impl Flying {
 
     fn stepped(
         &mut self,
-        rows: &mut Rows<'_>,
+        rows: &mut Rows,
         cut: u64,
     ) -> ControlFlow<Result<ReplayStop, Outcome>, FrameRecord> {
         let current = halted(rows.joined(cut, &self.previous))?;
@@ -448,7 +448,7 @@ impl Flying {
 
     fn worked(
         &mut self,
-        rows: &mut Rows<'_>,
+        rows: &mut Rows,
         current: &FrameRecord,
         cut: u64,
     ) -> ControlFlow<Result<ReplayStop, Outcome>, FlightWork> {
@@ -509,8 +509,8 @@ fn new_game(
         current,
         controller,
     }: ArrivalTurn,
-    rows: &mut Rows<'_>,
-    content: &super::ordinary::Content,
+    rows: &mut Rows,
+    content: &std::rc::Rc<super::ordinary::Content>,
     cuts: core::ops::RangeInclusive<u64>,
 ) -> Result<ReplayStop, Outcome> {
     let (cut, end) = cuts.into_inner();
@@ -533,8 +533,8 @@ fn new_game(
 }
 
 fn played_on(
-    play: super::Run<'_>,
-    rows: &mut Rows<'_>,
+    play: super::Run,
+    rows: &mut Rows,
     Playback {
         previous: current,
         controller,

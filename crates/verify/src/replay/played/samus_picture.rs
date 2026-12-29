@@ -208,7 +208,7 @@ fn ordinary_samus_strips_publish_through_restore() -> Result<(), Outcome> {
     let row = "chain-any-0003-DFD7";
     let mut rows = super::open_rows(&sources, &lock, row)?;
     let seed = rows.record(6)?;
-    let content = ordinary::Content::load(&sources.rom)?;
+    let content = std::rc::Rc::new(ordinary::Content::load(&sources.rom)?);
     let witnesses = rows.witnesses()?;
     let mut run = Run::from_record(&seed, &content, &witnesses)?;
     let live = run.view()?;
@@ -312,7 +312,7 @@ impl ComparedStrip {
 
 #[cfg(test)]
 fn strip_turn(
-    run: &mut super::Run<'_>,
+    run: &mut super::Run,
     strips: &[ComparedStrip],
     changed: usize,
     turn: &super::rows::Turn<'_>,

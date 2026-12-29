@@ -267,7 +267,7 @@ fn clear_tile(video: &mut Video, address: usize) {
 
 fn check_colour_residue(
     turn: Turn<'_>,
-    mut palette: crate::replay::played::Run<'_>,
+    mut palette: crate::replay::played::Run,
     colour: usize,
     baseline: &[crate::replay::compare::Observation],
 ) -> Result<(), Outcome> {
@@ -336,10 +336,7 @@ fn carried_arrival_art_uses_the_published_object_bank() -> Result<(), Outcome> {
     check_dormant_bank(&mut run, &mut rows, dormant)
 }
 
-fn check_beam_edits(
-    turn: Turn<'_>,
-    run: &mut crate::replay::played::Run<'_>,
-) -> Result<(), Outcome> {
+fn check_beam_edits(turn: Turn<'_>, run: &mut crate::replay::played::Run) -> Result<(), Outcome> {
     let current = turn.current;
     let objects = SpritePicture::published(&current.oam, &crate::ppu::registers(&current.ppu))?;
     let tiles = objects.tiles(0..OAM_SPRITES);
@@ -376,8 +373,8 @@ fn select_alternate_bank(RoomSnapshot { video: room, .. }: &mut RoomSnapshot) {
 }
 
 fn check_dormant_bank(
-    run: &mut crate::replay::played::Run<'_>,
-    rows: &mut crate::replay::played::rows::Rows<'_>,
+    run: &mut crate::replay::played::Run,
+    rows: &mut crate::replay::played::rows::Rows,
     dormant: u64,
 ) -> Result<(), Outcome> {
     let before_dormant = rows.record(dormant.strict_sub(1))?;

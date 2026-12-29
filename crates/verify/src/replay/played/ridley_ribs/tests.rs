@@ -30,7 +30,7 @@ fn production_ribs_advance_all_thirty_reveals() {
     let mut rows = open_rows(&sources, &lock, FIGHT).unwrap();
     let seed = rows.record(0).unwrap();
     let controller = seed_controller(&seed).unwrap();
-    let content = ordinary::Content::load(&sources.rom).unwrap();
+    let content = std::rc::Rc::new(ordinary::Content::load(&sources.rom).unwrap());
     let witnesses = crate::replay::played::witnesses::indexed().unwrap();
     let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let mut beats = Vec::from([Observation::encoded(BEAT_FIELD, &RibBeat::Closed).unwrap()]);
@@ -242,7 +242,7 @@ const fn row_strip(start: u16) -> StripWrite {
 }
 
 fn check_reveal_turn(
-    run: &mut super::super::Run<'_>,
+    run: &mut super::super::Run,
     turn: &super::super::rows::Turn<'_>,
 ) -> Result<(), Outcome> {
     let output = turn.advance(run)?.outputs;

@@ -62,7 +62,7 @@ fn arrival_sprite_strips_match_rom_and_native_publication() -> Result<(), Outcom
     use super::{Run, ordinary};
 
     let sources = sources();
-    let content = ordinary::Content::load(&sources.rom)?;
+    let content = std::rc::Rc::new(ordinary::Content::load(&sources.rom)?);
     let strips = arrival_strips(content.rom.lorom());
     let lock = read_lock(&sources)?;
     let mut rows = open_rows(&sources, &lock, "any-ceres-arrival")?;
@@ -169,7 +169,7 @@ fn arrival_beam_cut_accepts_channel_residue_and_rejects_changed_art() -> Result<
 
 #[cfg(test)]
 fn residue_fields(
-    run: &mut super::Run<'_>,
+    run: &mut super::Run,
     turn: super::rows::Turn<'_>,
 ) -> Result<Vec<Observation>, Outcome> {
     let mut with_residue = turn.current.clone();
@@ -182,7 +182,7 @@ fn residue_fields(
 }
 
 #[cfg(test)]
-fn with_changed_beam(run: super::Run<'_>) -> super::Run<'_> {
+fn with_changed_beam(run: super::Run) -> super::Run {
     use game::production::RoomAdmission;
     let mut changed = run.played.content().clone();
     let graphics = std::sync::Arc::make_mut(changed.graphics.as_mut().unwrap());
@@ -623,8 +623,8 @@ const fn shifted(scroll: game::state::video::Scroll) -> game::state::video::Scro
 #[cfg(test)]
 fn check_overrun_latch(
     turn: &super::rows::Turn<'_>,
-    mut resumed: super::Run<'_>,
-    run: &super::Run<'_>,
+    mut resumed: super::Run,
+    run: &super::Run,
     direct: &super::TurnOutput,
 ) -> Result<(), Outcome> {
     let current = turn.current;
@@ -762,7 +762,7 @@ fn arrival_stages_enemy_tiles_before_publication() {
 
     let mut rows = open_rows(&sources, &lock, "any-ceres-arrival").unwrap();
     let seed = rows.record(0).unwrap();
-    let content = super::ordinary::Content::load(&sources.rom).unwrap();
+    let content = std::rc::Rc::new(super::ordinary::Content::load(&sources.rom).unwrap());
     let witnesses = crate::replay::played::witnesses::indexed().unwrap();
     let mut run = super::Run::from_record(&seed, &content, &witnesses).unwrap();
     play_span(&mut run, &mut rows, seed, 1..=105).unwrap();
@@ -785,7 +785,7 @@ fn arrival_stages_enemy_tiles_before_publication() {
 }
 
 #[cfg(test)]
-fn resume_enemy_staging(run: &mut super::Run<'_>, rows: &mut super::rows::Rows<'_>) {
+fn resume_enemy_staging(run: &mut super::Run, rows: &mut super::rows::Rows) {
     let before_resume = rows.record(183).unwrap();
     let resume_controller = seed_controller(&before_resume).unwrap();
     let mut occupied = run.clone();
@@ -809,8 +809,8 @@ fn resume_enemy_staging(run: &mut super::Run<'_>, rows: &mut super::rows::Rows<'
 
 #[cfg(test)]
 fn retained_platform(
-    run: &super::Run<'_>,
-    restored: &super::Run<'_>,
+    run: &super::Run,
+    restored: &super::Run,
 ) -> game::production::blackout::Platform {
     let pending_platform = run.view().unwrap().video.pending_platform().unwrap();
     let restored_platform = restored.view().unwrap().video.pending_platform().unwrap();
@@ -886,8 +886,8 @@ fn occupy_enemy_art(
 
 #[cfg(test)]
 fn check_enemy_upload(
-    run: &mut super::Run<'_>,
-    occupied: &mut super::Run<'_>,
+    run: &mut super::Run,
+    occupied: &mut super::Run,
     turn: &super::rows::Turn<'_>,
 ) -> Result<(), Outcome> {
     let _ = turn.fields(run)?;
@@ -905,7 +905,7 @@ fn check_enemy_upload(
 }
 
 #[cfg(test)]
-fn sampled_enemy_art(candidate: &super::Run<'_>, native: &[u16], cut: u64) -> Result<(), Outcome> {
+fn sampled_enemy_art(candidate: &super::Run, native: &[u16], cut: u64) -> Result<(), Outcome> {
     let sampled = candidate.view()?.video.uploaded_enemy_tiles();
     assert!(sampled == Some(native), "encoded enemy art at cut {cut}");
     Ok(())
@@ -913,8 +913,8 @@ fn sampled_enemy_art(candidate: &super::Run<'_>, native: &[u16], cut: u64) -> Re
 
 #[cfg(test)]
 fn check_reloaded_staging(
-    reloaded: &mut super::Run<'_>,
-    run: &super::Run<'_>,
+    reloaded: &mut super::Run,
+    run: &super::Run,
     turn: &super::rows::Turn<'_>,
 ) -> Result<(), Outcome> {
     let _ = turn.fields(reloaded)?;
@@ -1128,7 +1128,7 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
 }
 
 #[cfg(test)]
-fn publish_passage_prefix(run: &mut super::Run<'_>, rows: &mut super::rows::Rows<'_>) {
+fn publish_passage_prefix(run: &mut super::Run, rows: &mut super::rows::Rows) {
     let completed = rows.record(240).unwrap();
     let completed_controller = seed_controller(&completed).unwrap();
     let passage = rows.record(278).unwrap();
@@ -1167,7 +1167,7 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
 
     let fixture = super::tests::RoomFixture::load()?;
     let (mut run, mut rows, seed) = fixture.start("any-ceres-arrival", 0)?;
-    let content = run.content;
+    let content = std::rc::Rc::clone(&run.content);
     let art = (content.rom.lorom(), &content.assets.standing_samus);
     let controller = seed_controller(&seed)?;
     let previous = seed;

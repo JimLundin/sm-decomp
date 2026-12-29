@@ -16,9 +16,9 @@ const SHAFT_START: u64 = 2910;
 const HALL_CHECKPOINTS: [u64; 10] = [222, 224, 225, 234, 235, 238, 239, 240, 241, 278];
 const SHAFT_CHECKPOINTS: [u64; 9] = [0, 33, 34, 93, 94, 96, 162, 163, 164];
 
-struct Restored<'a> {
+struct Restored {
     origin: RowLocation<String>,
-    run: Run<'a>,
+    run: Run,
 }
 
 #[test]
@@ -28,7 +28,7 @@ fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome
     let start = 1270_u64;
     let (mut live, mut rows, previous) = fixture.start(RETURN, start)?;
     let mut cursor = super::RoomTurnCursor::seeded(previous)?;
-    let mut restored: Vec<Restored<'_>> = Vec::new();
+    let mut restored: Vec<Restored> = Vec::new();
     let mut edges = WorkEdges::default();
     let mut suffix_cuts = 0_usize;
     for cut in start.saturating_add(1)..=SHAFT_START + 165 {
@@ -113,8 +113,8 @@ fn check_next_frame(previous: &oracle_record::FrameRecord, current: &oracle_reco
 }
 
 fn check_checkpoints(
-    restored: &mut [Restored<'_>],
-    live: &Run<'_>,
+    restored: &mut [Restored],
+    live: &Run,
     turn: &super::rows::Turn<'_>,
     direct: &super::TurnOutput,
 ) -> Result<(), Outcome> {
@@ -128,8 +128,8 @@ fn check_restored(
     Restored {
         origin: checkpoint,
         run,
-    }: &mut Restored<'_>,
-    live: &Run<'_>,
+    }: &mut Restored,
+    live: &Run,
     turn: &super::rows::Turn<'_>,
     direct: &super::TurnOutput,
 ) -> Result<(), Outcome> {
@@ -164,7 +164,7 @@ fn check_restored(
     Ok(())
 }
 
-fn check_admission(live: &Run<'_>) {
+fn check_admission(live: &Run) {
     let saved = live.production.save().unwrap();
     refuse_changed_content(live, &saved);
     refuse_changed_rules(live, &saved);
@@ -178,7 +178,7 @@ fn admit(
     RoomAdmission::new(content, rules).unwrap()
 }
 
-fn refuse_changed_content(live: &Run<'_>, saved: &game::production::SavedProduction) {
+fn refuse_changed_content(live: &Run, saved: &game::production::SavedProduction) {
     let mut content = live.played.content().clone();
     content.shaft_track.as_mut().unwrap().reverse();
     assert_restore_fault(
@@ -194,7 +194,7 @@ fn refuse_changed_content(live: &Run<'_>, saved: &game::production::SavedProduct
     );
 }
 
-fn refuse_changed_rules(live: &Run<'_>, saved: &game::production::SavedProduction) {
+fn refuse_changed_rules(live: &Run, saved: &game::production::SavedProduction) {
     let live_rules = live.played.rules();
     let ceres = live_rules.ceres;
     let rules = game::production::played::Rules {
@@ -210,7 +210,7 @@ fn refuse_changed_rules(live: &Run<'_>, saved: &game::production::SavedProductio
     );
 }
 
-fn refuse_corrupt_cursor(live: &Run<'_>) {
+fn refuse_corrupt_cursor(live: &Run) {
     let current = live.view().unwrap();
     let mut corrupt = current.state.clone();
     corrupt.station.escape_shaft.as_mut().unwrap().rotation.next =

@@ -602,7 +602,7 @@ fn check_physical(current: &FrameRecord, state: &Rotation, cut: u64) {
 
 #[cfg(test)]
 fn turn_shaft(
-    shaft: &mut super::rows::Rows<'_>,
+    shaft: &mut super::rows::Rows,
     Turning {
         previous,
         reached,
@@ -646,7 +646,7 @@ struct Turning {
 }
 
 #[cfg(test)]
-fn check_first_rumble(hall: &mut super::rows::Rows<'_>) -> Result<(), Outcome> {
+fn check_first_rumble(hall: &mut super::rows::Rows) -> Result<(), Outcome> {
     let before_first = hall.record(238)?;
     let first = hall.record(239)?;
     let published = hall.record(240)?;

@@ -109,7 +109,7 @@ fn pinned_bounds(
 }
 
 fn check_row_places(
-    rows: &mut crate::replay::played::rows::Rows<'_>,
+    rows: &mut crate::replay::played::rows::Rows,
     pinned_rows: &[PinnedRow],
     bounds: &BTreeMap<String, RowBounds>,
 ) {

@@ -72,7 +72,7 @@ pub(super) const MASKED: &[&str] = &[
 ];
 
 pub(crate) fn play(
-    rows: &mut Rows<'_>,
+    rows: &mut Rows,
     rom: &Path,
     row: &str,
     cuts: RangeInclusive<u64>,
@@ -96,7 +96,7 @@ pub(crate) fn play(
 }
 
 fn play_from_boot(
-    rows: &mut Rows<'_>,
+    rows: &mut Rows,
     rom: &Path,
     report_seed: ReportSeed<'_>,
     end: u64,
@@ -115,7 +115,7 @@ struct Booted {
 }
 
 fn play_cuts(
-    rows: &mut Rows<'_>,
+    rows: &mut Rows,
     Booted { run, previous }: Booted,
     report_seed: ReportSeed<'_>,
     end: u64,
@@ -171,7 +171,7 @@ struct Flying {
 }
 
 fn next_cut(
-    rows: &mut Rows<'_>,
+    rows: &mut Rows,
     played: Played,
     cut: u64,
     end: u64,
@@ -183,7 +183,7 @@ fn next_cut(
 }
 
 fn played_cut(
-    rows: &mut Rows<'_>,
+    rows: &mut Rows,
     Played {
         mut run,
         previous,
@@ -221,7 +221,7 @@ fn played_cut(
 }
 
 fn stepped_cut(
-    rows: &mut Rows<'_>,
+    rows: &mut Rows,
     stepped: Stepped,
     at: CutOf,
 ) -> Result<ControlFlow<Ended, Played>, Outcome> {
@@ -271,7 +271,7 @@ fn mode_difference(expected: front_end::Mode, owner: front_end::Mode) -> Option<
 }
 
 fn owned_cut(
-    rows: &mut Rows<'_>,
+    rows: &mut Rows,
     Stepped {
         mut run,
         current,
@@ -312,7 +312,7 @@ fn owned_cut(
 }
 
 fn fly_from(
-    rows: &mut Rows<'_>,
+    rows: &mut Rows,
     Flying { run, current, held }: Flying,
     CutOf { cut, end }: CutOf,
 ) -> Result<Ended, Outcome> {
@@ -587,7 +587,7 @@ impl Run {
         })
     }
 
-    fn begin(rom: &Path, rows: &Rows<'_>, row: &str) -> Result<Self, Outcome> {
+    fn begin(rom: &Path, rows: &Rows, row: &str) -> Result<Self, Outcome> {
         let super::ordinary::WithIntro { content, intro } =
             super::ordinary::Content::with_intro(rom)?;
         let shared_content = std::rc::Rc::new(content);

@@ -47,7 +47,7 @@ fn a_run_reaches_the_rows_that_continue_it_and_counts_its_cuts_on_through_them()
     );
 }
 
-fn check_reached_rows(chain: &super::Chain<'_>, first: u64, second: u64) {
+fn check_reached_rows(chain: &super::Chain, first: u64, second: u64) {
     let [opening, continuation, following]: &[super::ReachedRow; 3] =
         chain.reached.as_slice().try_into().unwrap();
     assert_eq!(opening.first, 0);

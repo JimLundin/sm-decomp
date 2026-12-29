@@ -9,14 +9,14 @@ struct OpeningReplay {
     run: super::Run,
 }
 
-fn start_opening(rom: &std::path::Path, rows: &mut super::Rows<'_>) -> OpeningReplay {
+fn start_opening(rom: &std::path::Path, rows: &mut super::Rows) -> OpeningReplay {
     let previous = rows.record(0).unwrap();
     let run = super::Run::begin(rom, rows, "any-power-on").unwrap();
     OpeningReplay { previous, run }
 }
 
 impl OpeningReplay {
-    fn play_cuts(&mut self, rows: &mut super::Rows<'_>, cuts: core::ops::RangeInclusive<u64>) {
+    fn play_cuts(&mut self, rows: &mut super::Rows, cuts: core::ops::RangeInclusive<u64>) {
         for cut in cuts {
             let current = rows.record(cut).unwrap();
             let observed = ObservedCut::new(&self.previous, &current, cut);
@@ -531,7 +531,7 @@ fn check_room_entry(mut trial: Production, rules: game::production::flight_admis
     let lock = played::read_lock(&sources).unwrap();
     let mut rows = played::open_rows(&sources, &lock, "any-ceres-arrival").unwrap();
     let seed = rows.record(0).unwrap();
-    let content = played::ordinary::Content::load(&sources.rom).unwrap();
+    let content = std::rc::Rc::new(played::ordinary::Content::load(&sources.rom).unwrap());
     let witnesses = rows.witnesses().unwrap();
     let rooms = played::Run::from_record(&seed, &content, &witnesses)
         .unwrap()

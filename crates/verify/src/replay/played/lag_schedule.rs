@@ -290,16 +290,16 @@ struct Census {
 impl Census {
     fn taken(
         self,
-        rows: &mut super::rows::Rows<'_>,
-        played: &mut super::rows::Rows<'_>,
+        rows: &mut super::rows::Rows,
+        played: &mut super::rows::Rows,
     ) -> Result<Self, Outcome> {
         (1..=LAST).try_fold(self, |census, frame| census.cut(rows, played, frame))
     }
 
     fn cut(
         mut self,
-        rows: &mut super::rows::Rows<'_>,
-        played: &mut super::rows::Rows<'_>,
+        rows: &mut super::rows::Rows,
+        played: &mut super::rows::Rows,
         frame: u64,
     ) -> Result<Self, Outcome> {
         let current = rows.successor(frame, &self.previous)?;
