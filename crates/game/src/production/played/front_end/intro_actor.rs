@@ -384,8 +384,8 @@ impl Actors {
             });
         };
         let room = self.rooms.as_mut().ok_or(Fault::ActorUnstarted)?;
-        let visible = turn.participation.should_play();
-        let samus = if visible {
+        let participation = turn.participation;
+        let samus = if participation.should_play() {
             let mut owners = TurnOwners {
                 room,
                 entry: &mut self.entry,
@@ -419,7 +419,7 @@ impl Actors {
         if let Some(flashback::ShotId(hit)) = effects.missile_impact {
             apply_impact(&mut room.actor.shots, hit, &content.missiles)?;
         }
-        if visible {
+        if participation.should_play() {
             room.actor
                 .health
                 .count_down_protection(&player::health::HealthRules::REFERENCE);
