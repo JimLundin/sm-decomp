@@ -81,6 +81,18 @@ fn drifted(pose: PlanePose, shift: Pair<Fixed>) -> PlanePose {
     }
 }
 
+fn banked(pose: PlanePose) -> PlanePose {
+    PlanePose {
+        zoom: pose.zoom.shifted(BANKING_ZOOM_STEP),
+        angle: if pose.angle == BANKED_ANGLE {
+            pose.angle
+        } else {
+            pose.angle.turned(BANKING_ANGLE_STEP)
+        },
+        scroll: pose.scroll,
+    }
+}
+
 impl ZebesState {
     pub(crate) fn fly_rightward(&mut self) {
         let beat = RIGHTWARD.advance(self.pose);
@@ -95,17 +107,9 @@ impl ZebesState {
         if pose.whole_pixels().x < LEFT_BOUND {
             self.pose = pose;
             self.stage = ZebesStage::Leftward;
-            return;
+        } else {
+            self.pose = banked(pose);
         }
-        self.pose = PlanePose {
-            zoom: pose.zoom.shifted(BANKING_ZOOM_STEP),
-            angle: if pose.angle == BANKED_ANGLE {
-                pose.angle
-            } else {
-                pose.angle.turned(BANKING_ANGLE_STEP)
-            },
-            scroll: pose.scroll,
-        };
     }
 
     pub(crate) fn fly_leftward(&mut self, rules: Rules) {

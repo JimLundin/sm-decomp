@@ -151,31 +151,30 @@ mod end {
         pressed: &Set<ControllerButton>,
         music: &mut Vec<MusicRequest>,
     ) -> Result<TitleState, UnsupportedStage> {
-        let next = match state.stage {
-            TitleStage::Begun => TitleState {
+        match state.stage {
+            TitleStage::Begun => Ok(TitleState {
                 stage: TitleStage::Loading,
                 screen: state.screen,
-            },
-            TitleStage::Loading => finish_load(music, rules, pressed),
-            TitleStage::SkipDimming => skip_dim(state.screen, music, rules),
-            TitleStage::Preparing => TitleState {
+            }),
+            TitleStage::Loading => Ok(finish_load(music, rules, pressed)),
+            TitleStage::SkipDimming => Ok(skip_dim(state.screen, music, rules)),
+            TitleStage::Preparing => Ok(TitleState {
                 stage: TitleStage::Brightening,
                 screen: state.screen,
-            },
-            TitleStage::Brightening => brighten(state.screen, rules),
-            TitleStage::TitleScreen { countdown } => TitleState {
+            }),
+            TitleStage::Brightening => Ok(brighten(state.screen, rules)),
+            TitleStage::TitleScreen { countdown } => Ok(TitleState {
                 stage: waiting_stage(rules, countdown, pressed),
                 screen: state.screen,
-            },
+            }),
             TitleStage::Leaving {
                 countdown,
                 next_dim,
-            } => leave(state.screen, rules, countdown, next_dim),
+            } => Ok(leave(state.screen, rules, countdown, next_dim)),
             TitleStage::OpeningPlays | TitleStage::DemoBegins | TitleStage::FileSelectBegins => {
-                return Err(UnsupportedStage);
+                Err(UnsupportedStage)
             }
-        };
-        Ok(next)
+        }
     }
 
     const fn finished(frame_end: &FrameEnd) -> &[Set<ControllerButton>] {
