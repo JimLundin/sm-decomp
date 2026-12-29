@@ -1,5 +1,5 @@
 use super::{
-    Sources, append_digest, camera, compare::Observation, failure_text, readers::record,
+    Sources, camera, compare::Observation, digest_bytes, failure_text, readers::record,
     result::Outcome, row_cache,
 };
 use crate::cache::Cache;
@@ -37,26 +37,28 @@ fn changes(prior: &[Observation], current: &[Observation]) -> BTreeMap<String, S
         .iter()
         .zip(current)
         .filter(|(previous, next)| previous.bytes != next.bytes)
-        .map(|(previous, next)| {
-            (
-                next.field.clone(),
-                Sha256::of(&[previous.bytes.as_slice(), next.bytes.as_slice()].concat())
-                    .to_string(),
-            )
-        })
+        .map(|(previous, next)| (next.field.clone(), change_digest(previous, next)))
         .collect()
+}
+
+fn change_digest(previous: &Observation, next: &Observation) -> String {
+    Sha256::of(&[previous.bytes.as_slice(), next.bytes.as_slice()].concat()).to_string()
 }
 
 fn expected(wram: &[u8]) -> Result<Vec<Observation>, String> {
     camera::expected(wram).map_err(|error| failure_text(&error))
 }
 
+struct CutReference {
+    reference: Reference,
+    digest: Vec<u8>,
+}
+
 fn reference(
     candidate: &mut Cache,
     cut: u64,
     control: Option<&[Observation]>,
-    digest: &mut Vec<u8>,
-) -> Result<Reference, String> {
+) -> Result<CutReference, String> {
     let preceding = cut
         .checked_sub(1)
         .ok_or_else(|| "camera requires a preceding cut".to_owned())?;
@@ -65,10 +67,8 @@ fn reference(
     let step_refusal = camera::validate_step(&prior.wram, &current.wram).err();
     let before = expected(&prior.wram)?;
     let after = expected(&current.wram)?;
-    let mut cut_bytes = Vec::new();
-    append_digest(&mut cut_bytes, cut, &after).map_err(|error| failure_text(&error))?;
-    digest.extend_from_slice(&cut_bytes);
-    Ok(Reference {
+    let cut_bytes = digest_bytes(cut, &after).map_err(|error| failure_text(&error))?;
+    let reference = Reference {
         cut,
         preceding_wram_sha256: Sha256::of(&prior.wram).to_string(),
         changed_from_control: control.and_then(|stock| first_change(&after, stock)),
@@ -77,6 +77,10 @@ fn reference(
         observation_sha256: Sha256::of(&cut_bytes).to_string(),
         fields: after.len(),
         changes: changes(&before, &after),
+    };
+    Ok(CutReference {
+        reference,
+        digest: cut_bytes,
     })
 }
 
@@ -91,12 +95,9 @@ pub fn compare(
     let mut candidate_cache =
         row_cache(sources, candidate, cut).map_err(|error| failure_text(&error))?;
     let stock = record(&mut control_cache, cut).map_err(|error| failure_text(&error))?;
-    reference(
-        &mut candidate_cache,
-        cut,
-        Some(&expected(&stock.wram)?),
-        &mut Vec::new(),
-    )
+    let CutReference { reference, .. } =
+        reference(&mut candidate_cache, cut, Some(&expected(&stock.wram)?))?;
+    Ok(reference)
 }
 
 pub fn window(sources: &Sources, candidate: &str, first: u64, last: u64) -> Result<Window, String> {
@@ -105,13 +106,16 @@ pub fn window(sources: &Sources, candidate: &str, first: u64, last: u64) -> Resu
     } else {
         let mut last_cache =
             row_cache(sources, candidate, last).map_err(|error| failure_text(&error))?;
-        let mut digest = Vec::new();
         let cuts = (first..=last)
-            .map(|cut| reference(&mut last_cache, cut, None, &mut digest))
-            .collect::<Result<Vec<Reference>, String>>()?;
+            .map(|cut| reference(&mut last_cache, cut, None))
+            .collect::<Result<Vec<CutReference>, String>>()?;
+        let digest: Vec<u8> = cuts
+            .iter()
+            .flat_map(|cut| cut.digest.iter().copied())
+            .collect();
         Ok(Window {
             reference_sha256: Sha256::of(&digest).to_string(),
-            cuts,
+            cuts: cuts.into_iter().map(|cut| cut.reference).collect(),
         })
     }
 }
