@@ -660,7 +660,7 @@ fn check_warning_arrival(
     );
     for actors in [&mut resumed, &mut restored] {
         assert_eq!(advance(actors, start()), expected);
-        assert_eq!(*actors, live);
+        assert_eq!(actors, &live);
     }
 }
 

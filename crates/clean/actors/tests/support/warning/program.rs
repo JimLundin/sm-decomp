@@ -308,8 +308,8 @@ impl ProgramVector {
                 .warning
                 .phase;
             assert_eq!(
-                *expected,
-                self.progress(cut, phase),
+                expected,
+                &self.progress(cut, phase),
                 "{} cut {}",
                 self.id,
                 cut

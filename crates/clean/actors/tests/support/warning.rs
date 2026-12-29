@@ -80,8 +80,8 @@ impl WarningRow {
             glow: WarningGlow::new(self.glow).unwrap(),
         };
         assert_eq!(
-            *self,
-            Self::record(state, lettering),
+            self,
+            &Self::record(state, lettering),
             "only fields of the restored phase belong in the row"
         );
         state
@@ -549,8 +549,8 @@ fn english_letter(cells: &[PositionedGlyph], glyph_names: &[String]) -> GlyphRow
 
 fn record_music(request: &MusicRequest) -> u16 {
     assert_eq!(
-        *request,
-        MusicRequest {
+        request,
+        &MusicRequest {
             change: MusicChange::Track(MusicTrack::ESCAPE),
             delay: MusicPasses::new(8).expect("the usual delay"),
             admission: MusicAdmission::DropAtSeven,
