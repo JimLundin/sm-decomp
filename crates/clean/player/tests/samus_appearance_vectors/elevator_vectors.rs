@@ -16,17 +16,17 @@ use types::{Facing, Flip, Pair, Side};
 use super::read_file;
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct ElevatorVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
     pub(crate) _entries: Vec<String>,
-    #[serde(flatten)]
     case: Case,
 }
 
 #[derive(Deserialize)]
-#[serde(untagged)]
+#[serde(rename_all = "snake_case")]
 enum Case {
     Drawing(DrawingCase),
     OutsidePose(OutsidePoseCase),
@@ -519,7 +519,7 @@ impl RecordedCut {
 
 #[test]
 fn elevator_reader_rejects_unknown_keys() {
-    let recorded = "id='test'\nsource='cut'\nentries=[]\nlook=['Left',0]\ncentre=[0,0]\norigin=[0,0]\npiece_counts=[4,3]";
+    let recorded = "id='test'\nsource='cut'\nentries=[]\n[case.recorded]\nlook=['Left',0]\ncentre=[0,0]\norigin=[0,0]\npiece_counts=[4,3]";
     assert_eq!(
         toml::from_str::<ElevatorVector>(recorded).err(),
         None,
