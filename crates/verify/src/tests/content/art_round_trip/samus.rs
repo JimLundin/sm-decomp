@@ -265,9 +265,7 @@ fn uploaded(video: &Video, start: usize, span: Span, tiles: usize) -> Vec<u8> {
             .vram
             .as_slice()
             .get(start..end)
-            .expect("uploaded span")
-            .iter()
-            .copied(),
+            .expect("uploaded span"),
     )
 }
 
@@ -385,5 +383,11 @@ fn row_bytes(row: render::RowColours) -> Vec<u8> {
     ))
     .expect("a full palette");
     let encoded = game::exact::encode::colours::palette(&palette);
-    words(encoded.iter().take(render::ROW_COLOURS).map(|word| word.0))
+    words(
+        &encoded
+            .iter()
+            .take(render::ROW_COLOURS)
+            .map(|word| word.0)
+            .collect::<Vec<u16>>(),
+    )
 }

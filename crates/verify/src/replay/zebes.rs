@@ -288,14 +288,14 @@ fn word(record: &FrameRecord, index: usize) -> Result<u16, Outcome> {
     ]))
 }
 
-fn quantity(field: &str, value: impl Into<i64>) -> Observation {
-    Observation::quantity(format!("zebes.{field}"), value.into())
+fn quantity(field: &str, value: i64) -> Observation {
+    Observation::quantity(&format!("zebes.{field}"), value)
 }
 
-fn packed(field: &str, values: impl IntoIterator<Item = u16>) -> Observation {
+fn packed(field: &str, values: &[u16]) -> Observation {
     bytes(
         field,
-        values.into_iter().flat_map(u16::to_le_bytes).collect(),
+        values.iter().copied().flat_map(u16::to_le_bytes).collect(),
     )
 }
 
@@ -384,9 +384,9 @@ pub(crate) fn actual(
         .ok_or_else(|| data_failure(None, "flight actual clock"))?;
     let scene = scene_fields(state, output)?;
     let flight = [
-        quantity("energy", state.health.energy.whole.get()),
-        quantity("maximum", capacity.get()),
-        quantity("finished", clock.finished_frames),
+        quantity("energy", i64::from(state.health.energy.whole.get())),
+        quantity("maximum", i64::from(capacity.get())),
+        quantity("finished", i64::from(clock.finished_frames)),
         Observation::encoded(
             "zebes.flow",
             &match state.flow {
@@ -401,7 +401,7 @@ pub(crate) fn actual(
              picture: kind,
              field,
              ..
-         }| packed(field, motion_words(state, kind).into_iter().flatten()),
+         }| packed(field, motion_words(state, kind).as_slice().as_flattened()),
     );
     let request = Observation::encoded("zebes.request", &request(output))?;
     Ok(scene
@@ -421,12 +421,12 @@ fn scene_fields(state: &State, output: &Output) -> Result<[Observation; 6], Outc
     Ok([
         Observation::encoded("zebes.stage", &phase)?,
         Observation::encoded("zebes.light", &ObservedLight::carried(picture.light))?,
-        quantity("mosaic", picture.mosaic.get()),
+        quantity("mosaic", i64::from(picture.mosaic.get())),
         Observation::encoded("zebes.view", &picture.view)?,
         Observation::encoded("zebes.counter", &counter)?,
         packed(
             "pose",
-            [
+            &[
                 u16::from(owned.pose.angle.0),
                 owned.pose.zoom.get(),
                 x_whole,
@@ -568,9 +568,9 @@ fn recorded_fields(current: &FrameRecord, flow: u16) -> Result<[Observation; 6],
             "zebes.light",
             &ObservedLight::recorded(byte(current, 0x0051)?),
         )?,
-        quantity("energy", word(current, ENERGY)?),
-        quantity("maximum", word(current, ENERGY_CAPACITY)?),
-        quantity("finished", word(current, FINISHED)?),
+        quantity("energy", i64::from(word(current, ENERGY)?)),
+        quantity("maximum", i64::from(word(current, ENERGY_CAPACITY)?)),
+        quantity("finished", i64::from(word(current, FINISHED)?)),
         Observation::encoded("zebes.flow", &route)?,
         Observation::encoded("zebes.destination", &start)?,
     ])
@@ -610,12 +610,15 @@ fn expected_picture(current: &FrameRecord, stage: Stage) -> Result<Vec<Observati
     let counter = expected_counter(current, stage)?;
     let scene = [
         Observation::encoded("zebes.stage", &stage)?,
-        quantity("mosaic", (byte(current, 0x0057)? >> 4).saturating_add(1)),
+        quantity(
+            "mosaic",
+            i64::from((byte(current, 0x0057)? >> 4).saturating_add(1)),
+        ),
         Observation::encoded("zebes.view", &observed_view(current)?)?,
         Observation::encoded("zebes.counter", &counter)?,
         packed(
             "pose",
-            words_at(current, [0x198d, 0x198f, 0x1993, 0x1991, 0x1997, 0x1995])?,
+            &words_at(current, [0x198d, 0x198f, 0x1993, 0x1991, 0x1997, 0x1995])?,
         ),
     ];
     let pictures = PICTURES
@@ -693,7 +696,10 @@ fn observed_motion(
             "flight observed sprite picture",
         )),
     }?;
-    Ok(packed(field, at.into_iter().flatten()))
+    Ok(packed(
+        field,
+        &at.into_iter().flatten().collect::<Vec<u16>>(),
+    ))
 }
 
 #[derive(Clone, Copy)]

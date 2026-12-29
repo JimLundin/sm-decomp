@@ -25,10 +25,10 @@ const WORLD: &str = "weapons.intro-point-reads";
 pub(crate) const OAM: &str = "weapons.intro-oam";
 const SOUND: &str = "weapons.intro-sound";
 
-pub(crate) fn field(name: &str, values: impl IntoIterator<Item = u16>) -> Observation {
+pub(crate) fn field(name: &str, values: &[u16]) -> Observation {
     Observation {
         field: name.to_owned(),
-        bytes: values.into_iter().flat_map(u16::to_le_bytes).collect(),
+        bytes: values.iter().copied().flat_map(u16::to_le_bytes).collect(),
     }
 }
 
@@ -180,7 +180,7 @@ pub(crate) fn shots(weapons: &projectiles::State) -> Result<[Observation; 3], Ou
         })
         .collect::<Result<Vec<Exhaust>, Outcome>>()?;
     Ok([
-        field(CLOCK, [cooldown, count]),
+        field(CLOCK, &[cooldown, count]),
         Observation::encoded(SLOTS, &shots)?,
         Observation::encoded(EXHAUST, &active_exhaust)?,
     ])
@@ -290,6 +290,13 @@ fn puff_words(event: &projectiles::Event) -> Option<[u16; 3]> {
     }
 }
 
+fn candidate_words(turn: Option<&projectiles::IntroFightUpdate>) -> Vec<u16> {
+    turn.into_iter()
+        .flat_map(|step| step.candidates.iter())
+        .flat_map(|shot| [u16::from(slot_id(shot.slot)), shot.whole_x])
+        .collect()
+}
+
 pub(crate) fn actual_output(output: Option<&Output>) -> Result<Vec<Observation>, Outcome> {
     let turn = output.and_then(|out| out.turn.as_ref());
     let events = turn.into_iter().flat_map(|step| &step.events);
@@ -300,7 +307,10 @@ pub(crate) fn actual_output(output: Option<&Output>) -> Result<Vec<Observation>,
             .count(),
     )?;
     let sound = index(events.clone().filter(|event| is_sound(event)).count())?;
-    let puffs = events.filter_map(puff_words).flatten();
+    let puffs = events
+        .filter_map(puff_words)
+        .flatten()
+        .collect::<Vec<u16>>();
     let contacts = output.map(|out| out.point_contacts).unwrap_or_default();
     let sprites = output
         .and_then(|out| out.sprites.as_ref())
@@ -308,22 +318,18 @@ pub(crate) fn actual_output(output: Option<&Output>) -> Result<Vec<Observation>,
         .flat_map(actual_oam)
         .collect::<Vec<OamPiece>>();
     Ok(Vec::from([
-        field(DEBIT, [debit]),
+        field(DEBIT, &[debit]),
         field(
             IMPACT,
             output
                 .and_then(|out| out.impact)
-                .map(|slot| u16::from(slot_id(slot))),
+                .map(|slot| u16::from(slot_id(slot)))
+                .as_slice(),
         ),
-        field(PUFFS, puffs),
-        field(
-            CANDIDATES,
-            turn.into_iter()
-                .flat_map(|step| step.candidates.iter())
-                .flat_map(|shot| [u16::from(slot_id(shot.slot)), shot.whole_x]),
-        ),
-        field(WORLD, [index(contacts)?]),
-        field(SOUND, [sound]),
+        field(PUFFS, &puffs),
+        field(CANDIDATES, &candidate_words(turn)),
+        field(WORLD, &[index(contacts)?]),
+        field(SOUND, &[sound]),
         Observation::encoded(OAM, &sprites)?,
     ]))
 }
@@ -336,8 +342,9 @@ pub(super) struct OamPiece {
     pub size: SpriteSize,
 }
 
-pub(super) fn pieces(low: impl IntoIterator<Item = [u8; 4]>, high: &[u8]) -> Vec<OamPiece> {
-    low.into_iter()
+pub(super) fn pieces(low: &[[u8; 4]], high: &[u8]) -> Vec<OamPiece> {
+    low.iter()
+        .copied()
         .enumerate()
         .filter(|&(_, [_, y, _, _])| y != HIDDEN_Y)
         .filter_map(|(index, entry)| oam_piece(index, entry, high))
@@ -360,9 +367,10 @@ fn oam_piece(index: usize, [x, y, tile, attrs]: [u8; 4], high: &[u8]) -> Option<
 
 pub(super) fn actual_oam(oam: &Oam) -> Vec<OamPiece> {
     pieces(
-        oam.low
+        &oam.low
             .iter()
-            .map(|piece| [piece.x, piece.y, piece.tile, piece.attributes]),
+            .map(|piece| [piece.x, piece.y, piece.tile, piece.attributes])
+            .collect::<Vec<[u8; 4]>>(),
         &oam.high,
     )
 }
@@ -391,12 +399,12 @@ pub(crate) fn expected_events(
         candidates,
     } = events;
     Ok(Vec::from([
-        field(DEBIT, [debit]),
-        field(IMPACT, impact),
-        field(PUFFS, puffs),
-        field(CANDIDATES, candidates),
-        field(WORLD, [0]),
-        field(SOUND, [0]),
+        field(DEBIT, &[debit]),
+        field(IMPACT, &impact),
+        field(PUFFS, &puffs),
+        field(CANDIDATES, &candidates),
+        field(WORLD, &[0]),
+        field(SOUND, &[0]),
     ]))
 }
 
@@ -452,12 +460,12 @@ fn recorded_flight_and_stock_changes_report_events_even_with_stationary_scene_cl
     let moving = expected_events(Some(&before), &after, 1).unwrap();
     let held = expected_events(Some(&after), &after, 2).unwrap();
     for (events, wanted) in [
-        (&moving, field(PUFFS, [1, 50, 30])),
-        (&moving, field(CANDIDATES, [1, 48])),
-        (&moving, field(DEBIT, [1])),
-        (&held, field(PUFFS, [])),
-        (&held, field(CANDIDATES, [])),
-        (&held, field(DEBIT, [0])),
+        (&moving, field(PUFFS, &[1, 50, 30])),
+        (&moving, field(CANDIDATES, &[1, 48])),
+        (&moving, field(DEBIT, &[1])),
+        (&held, field(PUFFS, &[])),
+        (&held, field(CANDIDATES, &[])),
+        (&held, field(DEBIT, &[0])),
     ] {
         assert_ne!(
             events.iter().position(|event| event == &wanted),

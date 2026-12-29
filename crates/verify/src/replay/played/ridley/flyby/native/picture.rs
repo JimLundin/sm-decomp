@@ -121,7 +121,7 @@ impl Picture {
             .ok_or_else(|| data_failure(None, "Ridley flyby body colours"))?;
         Ok(words(
             "ridley.flyby.body.cgram",
-            visible::rgb(&self.colours, colours.iter().copied()),
+            &visible::rgb(&self.colours, colours),
         ))
     }
 }

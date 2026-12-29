@@ -90,8 +90,8 @@ impl KindCheck {
     }
 }
 
-fn words(bytes: impl IntoIterator<Item = u16>) -> Vec<u8> {
-    bytes.into_iter().flat_map(u16::to_le_bytes).collect()
+fn words(bytes: &[u16]) -> Vec<u8> {
+    bytes.iter().copied().flat_map(u16::to_le_bytes).collect()
 }
 
 fn span(rom: Lorom<'_>, bank: u8, offset: u16, count: usize) -> &[u8] {

@@ -136,7 +136,7 @@ impl Expected {
             .map(|offset| self.puff(frame, offset))
             .collect::<Result<Vec<Exhaust>, Outcome>>()?;
         Ok(Vec::from([
-            field(CLOCK, [w(0x0ccc)?, w(0x0cce)?]),
+            field(CLOCK, &[w(0x0ccc)?, w(0x0cce)?]),
             Observation::encoded(SLOTS, &slots)?,
             Observation::encoded(EXHAUST, &exhaust)?,
         ]))
@@ -229,7 +229,7 @@ impl Expected {
             .oam
             .split_at_checked(512)
             .ok_or_else(|| data_failure(Some(frame.index), "cinematic missile OAM"))?;
-        let visible = pieces(low.as_chunks::<4>().0.iter().copied(), high);
+        let visible = pieces(low.as_chunks::<4>().0, high);
         self.check_impact_omission(frame, &visible)?;
         Ok(visible
             .into_iter()

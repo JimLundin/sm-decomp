@@ -253,29 +253,24 @@ fn compare_colours(
     timing: CutTiming,
 ) -> Result<(), Outcome> {
     let shown = visible::shown(current)?;
-    let visible = |colours: &render::Palette| {
-        visible::rgb(&shown, colours.0.map(render::Colour::bits)).collect::<Vec<u16>>()
-    };
+    let visible =
+        |colours: &render::Palette| visible::rgb(&shown, &colours.0.map(render::Colour::bits));
     if super::shaft_native::word(current, 0x099c)? == 0xe2db {
-        (if visible(&palette.target)
-            == visible::rgb(&shown, native_colours(current, 0xc200)?).collect::<Vec<u16>>()
-        {
+        (if visible(&palette.target) == visible::rgb(&shown, &native_colours(current, 0xc200)?) {
             Ok(())
         } else {
             Err(difference(cut, "doors.colours.goal"))
         })?;
     }
     if FadeWork::from_timing(timing).has_colours() {
-        (if visible(&palette.current)
-            == visible::rgb(&shown, native_colours(current, 0xc000)?).collect::<Vec<u16>>()
-        {
+        (if visible(&palette.current) == visible::rgb(&shown, &native_colours(current, 0xc000)?) {
             Ok(())
         } else {
             Err(difference(cut, "doors.colours.screen"))
         })?;
     }
-    if visible::rgb(&shown, physical.map(|CgramWord(word)| word)).collect::<Vec<u16>>()
-        == visible::rgb(&shown, current.cgram.iter().copied()).collect::<Vec<u16>>()
+    if visible::rgb(&shown, &physical.map(|CgramWord(word)| word))
+        == visible::rgb(&shown, &current.cgram)
     {
         Ok(())
     } else {
@@ -283,10 +278,7 @@ fn compare_colours(
     }
 }
 
-fn native_colours(
-    record: &FrameRecord,
-    first: usize,
-) -> Result<impl Iterator<Item = u16> + '_, Outcome> {
+fn native_colours(record: &FrameRecord, first: usize) -> Result<Vec<u16>, Outcome> {
     let (bank, _) = record
         .wram
         .get(first..)
@@ -295,7 +287,7 @@ fn native_colours(
     let words = bank
         .get(..render::PALETTE_SLOTS)
         .ok_or_else(|| super::data_failure(Some(record.index), "return fade colours"))?;
-    Ok(words.iter().copied().map(u16::from_le_bytes))
+    Ok(words.iter().copied().map(u16::from_le_bytes).collect())
 }
 
 fn colour_controls(

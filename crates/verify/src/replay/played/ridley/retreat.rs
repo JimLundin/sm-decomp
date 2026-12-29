@@ -150,6 +150,16 @@ fn room_view(mode: game::state::video::BgMode) -> Result<Observation, Outcome> {
     Observation::encoded("ridley.backdrop.room-view", &view)
 }
 
+fn visible_bytes(
+    slots: &[crate::replay::played::colours::visible::Sample],
+    colours: &[u16],
+) -> Vec<u8> {
+    crate::replay::played::colours::visible::rgb(slots, colours)
+        .into_iter()
+        .flat_map(u16::to_le_bytes)
+        .collect()
+}
+
 fn room_colours(
     record: &FrameRecord,
     video: &Video,
@@ -174,16 +184,11 @@ fn room_colours(
             field: name.into(),
             bytes,
         };
-        expected.push(field(
-            crate::replay::played::colours::visible::rgb(slots, native.iter().copied())
-                .flat_map(u16::to_le_bytes)
-                .collect(),
-        ));
-        actual.push(field(
-            crate::replay::played::colours::visible::rgb(slots, played.iter().map(|word| word.0))
-                .flat_map(u16::to_le_bytes)
-                .collect(),
-        ));
+        expected.push(field(visible_bytes(slots, native)));
+        actual.push(field(visible_bytes(
+            slots,
+            &played.iter().map(|word| word.0).collect::<Vec<u16>>(),
+        )));
     }
     Ok(())
 }
