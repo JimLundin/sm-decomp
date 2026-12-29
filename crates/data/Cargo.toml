@@ -11,6 +11,7 @@ description = "Records, IDs and platform types, with ROM readers for retained fo
 path = "src/lib.rs"
 
 [dependencies]
+thiserror = { workspace = true }
 actors = { path = "../clean/actors" }
 canonical = { path = "../canonical" }
 enum-map = { workspace = true, features = ["serde"] }

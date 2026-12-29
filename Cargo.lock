@@ -143,6 +143,7 @@ dependencies = [
  "session",
  "sha2",
  "sound",
+ "thiserror",
  "tilemap",
  "types",
 ]
