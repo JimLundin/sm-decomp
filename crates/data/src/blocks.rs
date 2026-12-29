@@ -267,25 +267,6 @@ impl Reactions {
             .or_else(|| slope.map(types::room_cell::Mark::Slope));
         crate::level::cell::room_cell(block, supplied).ok_or(refused)
     }
-
-    #[must_use]
-    pub const fn class(family: Family) -> (u8, u8) {
-        let met = match family {
-            Family::Crumble | Family::Speed => MetAs::Crumble,
-            Family::PowerBomb | Family::Shot | Family::SuperMissile => MetAs::Shot,
-            Family::Bomb => MetAs::Bomb,
-        };
-        Self::met_class(met)
-    }
-
-    #[must_use]
-    pub const fn met_class(met: MetAs) -> (u8, u8) {
-        match met {
-            MetAs::Crumble => (0xb, 0x3),
-            MetAs::Shot => (0xc, 0x4),
-            MetAs::Bomb => (0xf, 0x7),
-        }
-    }
 }
 
 #[cfg(test)]

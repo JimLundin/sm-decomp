@@ -121,10 +121,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Refused> {
             ship_map,
             flat_map,
             zebes_tiles,
-            pictures: placements
-                .into_iter()
-                .map(|drawing| (drawing.placement.picture, drawing.map))
-                .collect(),
+            pictures: placements.into_iter().map(picture_binding).collect(),
             effects,
             navigation_light,
         },
@@ -246,6 +243,13 @@ pub fn navigation_light(rom: Lorom<'_>) -> Result<EffectEntry, Refused> {
             Ending::StartsOver,
         )?,
     })
+}
+
+fn picture_binding(drawing: DecodedDrawing) -> data::assets::zebes::PictureBinding {
+    data::assets::zebes::PictureBinding {
+        picture: drawing.placement.picture,
+        map: drawing.map,
+    }
 }
 
 struct DecodedDrawing {

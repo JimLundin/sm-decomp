@@ -9,7 +9,7 @@ fn look(source: u16, block: u16) -> BlockLook {
         tile: TileRef((source << 12) | block),
         ..Cell::default()
     };
-    BlockLook::from_cells([cell; 4])
+    BlockLook::from_cells(std::array::repeat(cell))
 }
 
 fn tilesets() -> Tilesets {

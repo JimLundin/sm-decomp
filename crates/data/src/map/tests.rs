@@ -72,7 +72,7 @@ fn area_rows() -> Vec<AreaMap> {
         .map(|(position, area)| AreaMap {
             area,
             pictures: Vec::from_iter(std::iter::repeat_n(types::Look::default(), size)),
-            station: MapCells([u64::try_from(position).unwrap(); 32]),
+            station: MapCells(std::array::repeat(u64::try_from(position).unwrap())),
         })
         .collect()
 }

@@ -72,7 +72,7 @@ fn remove_zebes_planet(content: &mut data::assets::Content) {
         .zebes
         .art
         .pictures
-        .retain(|&(id, _)| id != planet);
+        .retain(|binding| binding.picture != planet);
 }
 
 #[test]

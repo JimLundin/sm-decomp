@@ -78,7 +78,9 @@ fn the_selected_sprite_picks_the_art_of_one_pose() {
 fn samus_strip_content_round_trips_and_refuses_invalid_tiles() {
     use crate::assets::art::Tile;
 
-    let tiles = TileSheet(Vec::from([Tile([[15; 8]; 8])]));
+    let tiles = TileSheet(Vec::from([Tile(std::array::repeat(std::array::repeat(
+        15,
+    )))]));
     let upload = TileUpload {
         first: TileStrip::new(tiles).unwrap(),
         second: None,
@@ -88,7 +90,9 @@ fn samus_strip_content_round_trips_and_refuses_invalid_tiles() {
     for sample in [
         TileSheet::default(),
         TileSheet(Vec::from_iter(std::iter::repeat_n(Tile::default(), 9))),
-        TileSheet(Vec::from([Tile([[16; 8]; 8])])),
+        TileSheet(Vec::from([Tile(std::array::repeat(std::array::repeat(
+            16,
+        )))])),
     ] {
         let encoded_tiles = canonical::try_to_bytes(&sample).unwrap();
         assert_eq!(TileStrip::new(sample), None);
@@ -223,7 +227,7 @@ fn suit_rows_restore_each_suits_colours() {
     use crate::assets::art::RowColours;
     use palettes::SamusPalettes;
 
-    let row = |colour| RowColours([render::Colour::from_channels(colour); render::ROW_COLOURS]);
+    let row = |colour| RowColours(std::array::repeat(render::Colour::from_channels(colour)));
     let [power, varia, gravity, hurt, cinematic_grey] =
         [[1, 2, 3], [4, 5, 6], [7, 8, 9], [3, 6, 9], [2, 4, 6]].map(row);
     let current = SamusPalettes {

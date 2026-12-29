@@ -271,15 +271,6 @@ const fn doorway_id(doorway: &Doorway) -> DoorwayId {
     doorway.id
 }
 
-fn repeated<T, K: Copy + PartialEq>(items: &[T], key: impl Fn(&T) -> K) -> Option<K> {
-    items
-        .iter()
-        .map(&key)
-        .enumerate()
-        .find(|&(seen, id)| items.iter().take(seen).map(&key).any(|other| other == id))
-        .map(|(_, id)| id)
-}
-
 impl World {
     pub fn new(rooms: Vec<Room>, doorways: Vec<Doorway>) -> Result<Self, Inconsistent> {
         Self::with_enemy_sheets(rooms, doorways, EnemySheets::new())
@@ -305,14 +296,8 @@ impl World {
             doorways,
             enemy_sheets,
         } = self;
-        match repeated(rooms, room_id) {
-            Some(id) => Err(Inconsistent::RepeatedRoom(id)),
-            None => Ok(()),
-        }?;
-        match repeated(doorways, doorway_id) {
-            Some(id) => Err(Inconsistent::RepeatedDoorway(id)),
-            None => Ok(()),
-        }?;
+        let _ = super::positions(rooms, room_id).map_err(Inconsistent::RepeatedRoom)?;
+        let _ = super::positions(doorways, doorway_id).map_err(Inconsistent::RepeatedDoorway)?;
         for room in rooms {
             let _ = u16::try_from(room.doors.len().saturating_sub(1))
                 .map_err(|_| Inconsistent::DoorCapacity(room.id))?;

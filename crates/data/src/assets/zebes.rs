@@ -12,11 +12,17 @@ pub use scenes::zebes::content::{
 pub type Zebes = super::Scene<ZebesScene, Art>;
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq, serde::Deserialize)]
+pub struct PictureBinding {
+    pub picture: SpritePictureRef,
+    pub map: Spritemap,
+}
+
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq, serde::Deserialize)]
 pub struct Art {
     pub ship_map: Vec<AffineTileIndex>,
     pub flat_map: Vec<Cell>,
     pub zebes_tiles: TileSheet,
-    pub pictures: Vec<(SpritePictureRef, Spritemap)>,
+    pub pictures: Vec<PictureBinding>,
     pub effects: EffectContent,
     pub navigation_light: ColourEffectRef,
 }
@@ -27,8 +33,11 @@ const ZEBES_TILE_LAYOUT: SheetLayout =
 impl Art {
     #[must_use]
     pub fn picture(&self, picture: SpritePictureRef) -> Option<&Spritemap> {
-        let mut matches = self.pictures.iter().filter(|&&(id, _)| id == picture);
-        let (_, art) = matches.next()?;
+        let mut matches = self
+            .pictures
+            .iter()
+            .filter(|binding| binding.picture == picture);
+        let PictureBinding { map: art, .. } = matches.next()?;
         if art.entries.is_empty() || matches.next().is_some() {
             None
         } else {

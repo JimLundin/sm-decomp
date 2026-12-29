@@ -196,7 +196,10 @@ fn zebes_pictures(check: &mut Check, rom: Lorom<'_>, zebes: &Zebes) {
     let original_references = &ZEBES_PICTURE_SOURCES;
     assert_eq!(zebes.art.pictures.len(), original_references.len());
     for (
-        (reference, drawing),
+        data::assets::zebes::PictureBinding {
+            picture: reference,
+            map: drawing,
+        },
         &OriginalZebesPicture {
             id,
             pointer: original,

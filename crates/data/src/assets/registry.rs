@@ -53,20 +53,11 @@ const fn has_name(mut names: &[&str], name: &str) -> bool {
     false
 }
 
-const fn is_same_name(mut left: &[u8], mut right: &[u8]) -> bool {
-    if left.len() != right.len() {
-        return false;
+const fn is_same_name(left: &[u8], right: &[u8]) -> bool {
+    match (left, right) {
+        ([byte, rest @ ..], [other, tail @ ..]) => *byte == *other && is_same_name(rest, tail),
+        (rest, tail) => rest.is_empty() && tail.is_empty(),
     }
-    while let (Some((&byte, rest)), Some((&other, tail))) =
-        (left.split_first(), right.split_first())
-    {
-        if byte != other {
-            return false;
-        }
-        left = rest;
-        right = tail;
-    }
-    true
 }
 
 macro_rules! define_registry {

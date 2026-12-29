@@ -1,7 +1,8 @@
 use crate::art::Depth;
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
-use data::assets::ridley_ribs::{Art, STRIP_TILES, Strip, Strips};
+use data::assets::art::Tile;
+use data::assets::ridley_ribs::{Art, STRIP_TILES};
 const RIBS_TILE_BANK: u8 = 0xb0;
 const RIBS_CLOSED: [u16; 2] = [0x9840, 0x9a40];
 const RIBS_PARTLY_OPEN: [u16; 2] = [0xb800, 0xb900];
@@ -37,7 +38,7 @@ fn strips(
     read: Reader<'_>,
     [wait_lo, wait_hi, top_lo, top_hi, bottom_lo, bottom_hi]: [u8; ENTRY_BYTES],
     observed_source: [u16; 2],
-) -> Result<Strips, Refused> {
+) -> Result<[[Tile; STRIP_TILES]; 2], Refused> {
     let top = u16::from_le_bytes([top_lo, top_hi]);
     let bottom = u16::from_le_bytes([bottom_lo, bottom_hi]);
     if u16::from_le_bytes([wait_lo, wait_hi]) != 20 || [top, bottom] != observed_source {
@@ -47,7 +48,7 @@ fn strips(
     }
 }
 
-fn strip(read: Reader<'_>, offset: u16) -> Result<Strip, Refused> {
+fn strip(read: Reader<'_>, offset: u16) -> Result<[Tile; STRIP_TILES], Refused> {
     read.sheet(Place::new(RIBS_TILE_BANK, offset), Depth::Four, STRIP_TILES)?
         .as_slice()
         .try_into()

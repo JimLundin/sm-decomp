@@ -35,15 +35,25 @@ const fn bitmap_slot(byte: usize) -> BitmapSlot {
     BitmapSlot { row, column }
 }
 
+const fn bitmap_byte(BitmapSlot { row, column }: BitmapSlot) -> usize {
+    (column / ROW_BYTES)
+        .strict_mul(PAGE_BYTES)
+        .strict_add(row.strict_mul(ROW_BYTES))
+        .strict_add(column % ROW_BYTES)
+}
+
+fn bitmap_row(bitmap: &[u8; MAP_BIT_BYTES], row: usize) -> [u8; 8] {
+    core::array::from_fn(|column| {
+        bitmap
+            .get(bitmap_byte(BitmapSlot { row, column }))
+            .copied()
+            .unwrap_or(0)
+            .reverse_bits()
+    })
+}
+
 fn bitmap_rows(bitmap: &[u8; MAP_BIT_BYTES]) -> [[u8; 8]; 32] {
-    let mut rows = [[0; 8]; 32];
-    for (index, &byte) in bitmap.iter().enumerate() {
-        let BitmapSlot { row, column } = bitmap_slot(index);
-        if let Some(slot) = rows.get_mut(row).and_then(|word| word.get_mut(column)) {
-            *slot = byte.reverse_bits();
-        }
-    }
-    rows
+    core::array::from_fn(|row| bitmap_row(bitmap, row))
 }
 
 impl MapCells {
