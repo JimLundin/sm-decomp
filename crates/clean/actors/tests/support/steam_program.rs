@@ -568,7 +568,7 @@ impl Room {
             contact: her,
             view: self.rotation.as_ref().map(|rotation| rotation.view),
             drawn,
-            rules: &rules,
+            rules,
         };
         let PopulationFrame {
             actors,

@@ -806,7 +806,7 @@ fn with_palette(reference: &RidleyContent) -> RidleyContent {
 }
 
 impl BabyProgramVector {
-    pub(crate) fn check(&self, reference: &RidleyContent, doors: &DoorProgram, rules: &Rules) {
+    pub(crate) fn check(&self, reference: &RidleyContent, doors: &DoorProgram, rules: Rules) {
         let palette = with_palette(reference);
         let mut rows = reference.baby_program.rows().clone();
         for row in &self.authored {

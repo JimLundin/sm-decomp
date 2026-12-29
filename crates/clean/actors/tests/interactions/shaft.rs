@@ -500,7 +500,7 @@ impl VentRow {
             None,
             VentSetup {
                 content,
-                rules: &Rules::default(),
+                rules: Rules::default(),
             },
         );
         assert_eq!(participation.participation(), self.participation);

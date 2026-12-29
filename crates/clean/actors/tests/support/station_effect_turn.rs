@@ -221,7 +221,7 @@ impl StationEffectVector {
         let rules = Rules::default();
         let setup = RidleySetup {
             content,
-            rules: &rules,
+            rules,
             door_program: doors,
         };
         let boss_turn = actors
@@ -244,7 +244,7 @@ impl StationEffectVector {
                 contact: None,
                 view: None,
                 drawn: 0,
-                rules: &rules,
+                rules,
             },
         )
         .unwrap();

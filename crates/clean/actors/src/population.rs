@@ -70,7 +70,7 @@ pub struct TurnInputs<'a> {
     pub contact: Option<Her>,
     pub view: Option<ShaftView>,
     pub drawn: u16,
-    pub rules: &'a Rules,
+    pub rules: Rules,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -208,7 +208,7 @@ fn head_turn(at: Slot, head: &mut HeadActor, inputs: &TurnInputs<'_>) -> Option<
             at,
             OverlayTurn {
                 figure: None,
-                lights: Some(Lights::step(inputs.lights?, inputs.rules)),
+                lights: Some(Lights::step(inputs.lights?, &inputs.rules)),
                 burst: None,
                 start_rotation: None,
             },
@@ -219,7 +219,7 @@ fn head_turn(at: Slot, head: &mut HeadActor, inputs: &TurnInputs<'_>) -> Option<
                 overlay,
                 inputs.lights?,
                 || inputs.drawn,
-                (inputs.overlay_program, inputs.rules),
+                (inputs.overlay_program, &inputs.rules),
             );
             overlay_turn(at, out, inputs.drawn)
         }

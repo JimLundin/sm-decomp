@@ -75,7 +75,7 @@ struct RidleyObservation {
 
 fn ran_by(
     phase: RidleyPhase,
-    her: &Her,
+    her: Her,
     palette: &mut Palettes,
 ) -> Result<RidleyObservation, Fault> {
     let base = content();
@@ -117,7 +117,7 @@ fn observe_shown(
 }
 
 fn ran(phase: RidleyPhase, palette: &mut Palettes) -> Result<RidleyPhase, Fault> {
-    ran_by(phase, &far(), palette).map(|observation| observation.phase)
+    ran_by(phase, far(), palette).map(|observation| observation.phase)
 }
 
 fn unlit() -> Palettes {
@@ -185,7 +185,7 @@ fn the_run_he_turns_tangible_hits_her_at_his_tails_tip() {
         x: tip.x - Wrapping(1),
         ..tip
     };
-    let RidleyObservation { phase, hit } = ran_by(turning, &her(left_of_it), &mut unlit()).unwrap();
+    let RidleyObservation { phase, hit } = ran_by(turning, her(left_of_it), &mut unlit()).unwrap();
     assert_eq!(
         phase,
         RidleyPhase::ReadyToRoar {
@@ -199,7 +199,7 @@ fn the_run_he_turns_tangible_hits_her_at_his_tails_tip() {
             push: PushFrames::new(5).unwrap(),
         })
     );
-    assert_eq!(ran_by(turning, &far(), &mut unlit()).unwrap().hit, None);
+    assert_eq!(ran_by(turning, far(), &mut unlit()).unwrap().hit, None);
 }
 
 #[test]

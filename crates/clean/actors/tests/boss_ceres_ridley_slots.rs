@@ -146,7 +146,7 @@ fn content() -> RidleyContent {
     ridley_content::basic_content(PLACE, PLACE, FlybyZoom::new(256).unwrap())
 }
 
-fn ridley_run(ridley: &CeresRidley, content: &RidleyContent, rules: &Rules) -> RidleyRun {
+fn ridley_run(ridley: &CeresRidley, content: &RidleyContent, rules: Rules) -> RidleyRun {
     ridley.run(
         RidleyFrame {
             random: 0,
@@ -185,7 +185,7 @@ fn advance(actors: &mut StationActors, start: FrameStart) -> PopulationFrame {
     let rules = Rules::default();
     let ridley = actors
         .ridley_for_turn()
-        .map(|ridley| ridley_run(ridley, &content, &rules));
+        .map(|ridley| ridley_run(ridley, &content, rules));
     let fixture = ShaftTurnContent::with_ridley(content);
     let inputs = fixture.inputs(actors, ridley.as_ref(), start.progress.stage);
     let frame = isolated_room_turn(actors, start, inputs).unwrap();
@@ -1045,7 +1045,7 @@ impl ShaftTurnContent {
                 matrix: [256, 0, 0, 256],
             }),
             drawn: 0,
-            rules: &self.rules,
+            rules: self.rules,
         }
     }
 
@@ -1500,7 +1500,7 @@ fn moving_ridleys(baby: Baby) -> [CeresRidley; 2] {
     [roaring, flying]
 }
 
-fn check_offer_case(case: &RidleyOfferCase, baby: Baby, content: &RidleyContent, rules: &Rules) {
+fn check_offer_case(case: &RidleyOfferCase, baby: Baby, content: &RidleyContent, rules: Rules) {
     let &RidleyOfferCase {
         boss,
         turn_cue,
@@ -1585,7 +1585,7 @@ fn ridley_offers_the_roar_or_swish_before_the_babys_cry() {
         },
     ];
     for case in cases {
-        check_offer_case(&case, baby, &content, &rules);
+        check_offer_case(&case, baby, &content, rules);
     }
 }
 

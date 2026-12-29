@@ -71,7 +71,7 @@ fn shaft_turn_publishes_after_vent_and_locks_only_in_play() {
     let content = vent_content();
     let setup = VentSetup {
         content: &content,
-        rules: &rules,
+        rules,
     };
     let sight = VentSight {
         camera: anchor,
@@ -646,7 +646,7 @@ fn run_untouched(
 ) -> MountedVentParticipation {
     let setup = VentSetup {
         content,
-        rules: &Rules::default(),
+        rules: Rules::default(),
     };
     vent.run(VentSight { camera, view }, None, setup)
 }
@@ -824,7 +824,7 @@ fn mounted_vent_keeps_touch_at_its_mount_even_when_hidden_and_projected() {
         Some(&her),
         VentSetup {
             content: &vent_content(),
-            rules: &Rules::default(),
+            rules: Rules::default(),
         },
     );
     assert_eq!(
