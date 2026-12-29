@@ -186,8 +186,15 @@ fn the_scene_runs_from_the_reach_to_the_dispatch() {
     }
     assert_eq!(state.light, ScreenLight::Lit(Level::new(1).unwrap()));
     let before_blank = counts.finished;
+    check_blank(&mut state, &mut counts, before_blank);
+    let route = FlightRoute::ZebesFlight;
+    check_shaft_clears(&mut state, &mut counts, route);
+    check_dispatch(&mut state, &mut counts, before_blank);
+    assert_eq!(state.phase, BlackoutPhase::Dispatched(route));
+}
 
-    let blank = advance(&mut state, &mut counts, begin(Reach::NotReached));
+fn check_blank(state: &mut BlackoutState, counts: &mut Counts, before_blank: FinishedPasses) {
+    let blank = advance(state, counts, begin(Reach::NotReached));
     assert_ne!(only_pass(&blank).work.locked(), None);
     assert_eq!(state.phase, BlackoutPhase::AwaitBlank);
     assert_eq!(state.light, ScreenLight::BLACK);
@@ -196,33 +203,28 @@ fn the_scene_runs_from_the_reach_to_the_dispatch() {
         BlackoutCut::Published,
         begin(Reach::NotReached),
     ] {
-        assert_eq!(advance(&mut state, &mut counts, held), NOTHING);
+        assert_eq!(advance(state, counts, held), NOTHING);
     }
     assert_eq!(counts.finished, before_blank);
     assert_eq!(
         state.published.light,
         ScreenLight::Lit(Level::new(1).unwrap())
     );
+}
 
-    let route = FlightRoute::ZebesFlight;
+fn check_shaft_clears(state: &mut BlackoutState, counts: &mut Counts, route: FlightRoute) {
     assert_eq!(
-        advance(&mut state, &mut counts, BlackoutCut::VerticalIntervalEnded),
+        advance(state, counts, BlackoutCut::VerticalIntervalEnded),
         vec![
             Request::DisableShaftInterrupts,
             Request::PrepareSpriteOnly,
             Request::CaptureEscapeSave(route),
         ]
     );
+    assert_eq!(advance(state, counts, BlackoutCut::Continue), NOTHING);
+    assert_eq!(advance(state, counts, begin(Reach::NotReached)), NOTHING);
     assert_eq!(
-        advance(&mut state, &mut counts, BlackoutCut::Continue),
-        NOTHING
-    );
-    assert_eq!(
-        advance(&mut state, &mut counts, begin(Reach::NotReached)),
-        NOTHING
-    );
-    assert_eq!(
-        advance(&mut state, &mut counts, BlackoutCut::SaveCompleted),
+        advance(state, counts, BlackoutCut::SaveCompleted),
         vec![
             Request::FinishSaveWrite,
             Request::Music(MusicRequest {
@@ -242,26 +244,19 @@ fn the_scene_runs_from_the_reach_to_the_dispatch() {
     assert_eq!(state.timer.activity, TimerActivity::Retired);
     assert_eq!(state.timer.time, TimerCentiseconds(4_990));
     assert_eq!(state.shaft, ShaftStage::Cleared);
-    assert_eq!(
-        advance(&mut state, &mut counts, begin(Reach::NotReached)),
-        NOTHING
-    );
+    assert_eq!(advance(state, counts, begin(Reach::NotReached)), NOTHING);
+}
 
-    assert_eq!(
-        advance(&mut state, &mut counts, BlackoutCut::Published),
-        NOTHING
-    );
+fn check_dispatch(state: &mut BlackoutState, counts: &mut Counts, before_blank: FinishedPasses) {
+    assert_eq!(advance(state, counts, BlackoutCut::Published), NOTHING);
     assert_eq!(counts.finished, before_blank.counted_up());
     assert_eq!(state.published.light, ScreenLight::BLACK);
     assert_eq!(state.published.timer_sprites, timer_sprites());
-    assert_eq!(
-        advance(&mut state, &mut counts, BlackoutCut::Published),
-        NOTHING
-    );
+    assert_eq!(advance(state, counts, BlackoutCut::Published), NOTHING);
     assert_eq!(counts.finished, before_blank.counted_up());
 
     assert_eq!(
-        advance(&mut state, &mut counts, begin(Reach::NotReached)),
+        advance(state, counts, begin(Reach::NotReached)),
         [Request::DispatchExplosion(Box::new(DepartureHandoff {
             finished: before_blank.counted_up(),
             subtitles: SubtitleChoice::WithJapanese,
@@ -269,11 +264,7 @@ fn the_scene_runs_from_the_reach_to_the_dispatch() {
             sprites: timer_sprites(),
         }))],
     );
-    assert_eq!(
-        advance(&mut state, &mut counts, begin(Reach::NotReached)),
-        NOTHING
-    );
-    assert_eq!(state.phase, BlackoutPhase::Dispatched(route));
+    assert_eq!(advance(state, counts, begin(Reach::NotReached)), NOTHING);
 }
 
 #[test]
