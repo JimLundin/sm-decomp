@@ -51,11 +51,15 @@ impl SpriteFrameOrder {
 
     #[must_use]
     pub fn new(layers: Vec<SpriteLayer>) -> Option<Self> {
-        let each_once = layers
+        if layers
             .iter()
             .enumerate()
-            .all(|(place, layer)| !layers.iter().take(place).any(|earlier| earlier == layer));
-        if each_once { Some(Self(layers)) } else { None }
+            .all(|(place, layer)| !layers.iter().take(place).any(|earlier| earlier == layer))
+        {
+            Some(Self(layers))
+        } else {
+            None
+        }
     }
 
     #[must_use]
