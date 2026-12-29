@@ -79,19 +79,12 @@ impl<'a> Reader<'a> {
     }
 
     pub fn words(self, at: Place, count: usize) -> Result<Vec<u16>, Refused> {
-        Ok(self.word_values(at, count)?.collect())
-    }
-
-    fn word_values(
-        self,
-        at: Place,
-        count: usize,
-    ) -> Result<impl Iterator<Item = u16> + 'a, Refused> {
         Ok(self
             .records(at, count)?
             .iter()
             .copied()
-            .map(u16::from_le_bytes))
+            .map(u16::from_le_bytes)
+            .collect())
     }
 
     pub fn word_array<const N: usize>(self, at: Place) -> Result<[u16; N], Refused> {
@@ -148,7 +141,11 @@ impl<'a> Reader<'a> {
     }
 
     pub fn cells(self, at: Place, count: usize) -> Result<Vec<Cell>, Refused> {
-        Ok(self.word_values(at, count)?.map(crate::art::cell).collect())
+        Ok(self
+            .words(at, count)?
+            .into_iter()
+            .map(crate::art::cell)
+            .collect())
     }
 
     pub fn sheet(self, at: Place, depth: Depth, tiles: usize) -> Result<TileSheet, Refused> {
