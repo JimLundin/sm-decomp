@@ -681,25 +681,12 @@ fn counts_down(frame: &AppearanceFrame, content: &VectorContent, left: u8, next:
     assert_eq!(outputs.offers().collect::<Vec<_>>(), []);
 }
 
-#[test]
-fn replacing_a_show_leaves_an_identical_neighbour_at_its_own_step() {
-    use player::appearance::{
-        AppearanceProgram, ClipMarks, ClipProgress, Control, FramePart, Frames,
-    };
+fn neighbour_clips(labels: &Labels, base_art: &Art, new_art: &Art) -> [Clip; 2] {
+    use player::appearance::{AppearanceProgram, ClipMarks, Control};
     use types::program::Program;
 
-    let AppearanceVectors { library, .. } = read_file();
-    let base_art = Art {
-        body: "base body".to_owned(),
-        tiles: "base tiles".to_owned(),
-    };
-    let new_art = Art {
-        body: "new body".to_owned(),
-        tiles: "new tiles".to_owned(),
-    };
-    let labels = Labels::from_art(Vec::from([&base_art, &new_art]));
-    let base_frame = labels.frame(&base_art);
-    let new_frame = labels.frame(&new_art);
+    let base_frame = labels.frame(base_art);
+    let new_frame = labels.frame(new_art);
     let program = Program(Vec::from([
         AppearanceProgram::show(super::hold(2), Some(base_frame.clone())),
         AppearanceProgram::show(super::hold(3), None),
@@ -721,32 +708,82 @@ fn replacing_a_show_leaves_an_identical_neighbour_at_its_own_step() {
     assert_eq!(alternate.frame(Step::FIRST), Some(&new_frame));
     assert_eq!(alternate.at(Step::SECOND), base.at(Step::SECOND));
     assert_same_playback(&base, &alternate);
+    [base, alternate]
+}
 
-    let given = VectorInputs {
-        pose: super::upright(player::pose::Action::Running),
-        ..VectorInputs::default()
-    };
-    let frame = frame(&given, types::set_of([FramePart::Movement]));
+#[derive(Clone, Copy)]
+enum Shown {
+    Base,
+    New,
+}
+
+#[derive(Clone, Copy)]
+struct Due {
+    step: Step,
+    left: u8,
+    shown: Shown,
+    sound: Option<CueId>,
+}
+
+const NEIGHBOUR_STEPS: [Due; 5] = [
+    Due {
+        step: Step::FIRST,
+        left: 1,
+        shown: Shown::New,
+        sound: None,
+    },
+    Due {
+        step: Step::SECOND,
+        left: 3,
+        shown: Shown::Base,
+        sound: None,
+    },
+    Due {
+        step: Step::SECOND,
+        left: 2,
+        shown: Shown::Base,
+        sound: None,
+    },
+    Due {
+        step: Step::SECOND,
+        left: 1,
+        shown: Shown::Base,
+        sound: None,
+    },
+    Due {
+        step: Step::FIRST,
+        left: 2,
+        shown: Shown::New,
+        sound: Some(CueId::Footstep),
+    },
+];
+
+fn play_neighbours(looks: &MountedLooks, frame: &AppearanceFrame, base_art: &Art, new_art: &Art) {
+    use player::appearance::{ClipProgress, Frames};
+
     let figure = frame.inputs.figure;
-    let looks = MountedLooks {
-        base: library.content(Vec::from([super::clip_for(figure, &base)])),
-        alternate: library.content(Vec::from([super::clip_for(figure, &alternate)])),
-        labels,
-    };
-    let mut state = untouched();
-    state.animation.progress = ClipProgress::new(Step::FIRST, Frames(2));
-    state = kept(state);
-    looks.check_art(figure, state, [&base_art, &new_art]);
-    for (step, left, replacement, sound) in [
-        (Step::FIRST, 1, &new_art, None),
-        (Step::SECOND, 3, &base_art, None),
-        (Step::SECOND, 2, &base_art, None),
-        (Step::SECOND, 1, &base_art, None),
-        (Step::FIRST, 2, &new_art, Some(CueId::Footstep)),
-    ] {
+    let start = untouched();
+    let mut state = kept(Appearance {
+        animation: start
+            .animation
+            .with_progress(ClipProgress::new(Step::FIRST, Frames(2))),
+        ..start
+    });
+    looks.check_art(figure, state, [base_art, new_art]);
+    for Due {
+        step,
+        left,
+        shown,
+        sound,
+    } in NEIGHBOUR_STEPS
+    {
+        let replacement = match shown {
+            Shown::Base => base_art,
+            Shown::New => new_art,
+        };
         let read_ahead = |look| Ahead::of(&state, figure, look).unwrap();
         assert_eq!(read_ahead(&looks.base), read_ahead(&looks.alternate));
-        let play = |look| observed(state, &frame, look).unwrap();
+        let play = |look| observed(state, frame, look).unwrap();
         let played = play(&looks.base);
         assert_eq!(play(&looks.alternate), played);
         let ObservedCut { after, outputs } = played;
@@ -758,7 +795,36 @@ fn replacing_a_show_leaves_an_identical_neighbour_at_its_own_step() {
             outputs.offers().collect::<Vec<_>>(),
             sound.map(sound::EffectOffer::usual).as_slice()
         );
-        looks.check_art(figure, after, [&base_art, replacement]);
+        looks.check_art(figure, after, [base_art, replacement]);
         state = after;
     }
+}
+
+#[test]
+fn replacing_a_show_leaves_an_identical_neighbour_at_its_own_step() {
+    use player::appearance::FramePart;
+
+    let AppearanceVectors { library, .. } = read_file();
+    let base_art = Art {
+        body: "base body".to_owned(),
+        tiles: "base tiles".to_owned(),
+    };
+    let new_art = Art {
+        body: "new body".to_owned(),
+        tiles: "new tiles".to_owned(),
+    };
+    let labels = Labels::from_art(Vec::from([&base_art, &new_art]));
+    let [base, alternate] = neighbour_clips(&labels, &base_art, &new_art);
+    let given = VectorInputs {
+        pose: super::upright(player::pose::Action::Running),
+        ..VectorInputs::default()
+    };
+    let frame = frame(&given, types::set_of([FramePart::Movement]));
+    let figure = frame.inputs.figure;
+    let looks = MountedLooks {
+        base: library.content(Vec::from([super::clip_for(figure, &base)])),
+        alternate: library.content(Vec::from([super::clip_for(figure, &alternate)])),
+        labels,
+    };
+    play_neighbours(&looks, &frame, &base_art, &new_art);
 }
