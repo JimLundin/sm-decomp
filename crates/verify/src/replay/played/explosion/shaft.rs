@@ -46,7 +46,6 @@ pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<ShaftSeed, Outco
         crate::replay::cartridge::with_places(&image)?;
     let rom = image.lorom();
     let format = Format(assets.save.clone());
-    let figures = assets.looks.clock.clone();
     let entry =
         entry_at(explosion::word(record, 0x998)?, record.cut).unwrap_or(blackout::Entry::Ordinary);
     let blackout::seed::StartOwners {
@@ -68,24 +67,8 @@ pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<ShaftSeed, Outco
     video.batch.fixed_colour =
         crate::replay::landing_site::queued_colour(record)?.map(game::state::video::ColourWrite);
     video.batch.registers.scroll = scroll_mirrors(record)?;
-    let carry::RecordedRoom { placement, shadow } = carry::room(record)?;
-    let shaft = Shaft {
-        blackout,
-        room: placement.room,
-        entry_door: placement.door,
-        landing: landing_site::State::new(placement.area, placement.maps, shadow),
-    };
-    let content = Content {
-        shaft: production::blackout::Content {
-            figures,
-            format,
-            standing: Some(assets.standing_samus.clone()),
-            hud: Some(hud),
-            ordinary: Some(blackout::seed::ordinary(record)?),
-            scoped_supplies: None,
-        },
-        departure: game::production::played::departure::Content::from_cartridge(&assets),
-    };
+    let shaft = seeded_shaft(blackout, record)?;
+    let content = seed_content(&assets, record, hud, format)?;
     Ok(ShaftSeed {
         world: world(
             shaft,
@@ -97,6 +80,38 @@ pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<ShaftSeed, Outco
             crate::replay::progress::decode(&record.wram)?,
         ),
         content,
+    })
+}
+
+fn seeded_shaft(
+    blackout: game::production::blackout::State,
+    record: &FrameRecord,
+) -> Result<Shaft, Outcome> {
+    let carry::RecordedRoom { placement, shadow } = carry::room(record)?;
+    Ok(Shaft {
+        blackout,
+        room: placement.room,
+        entry_door: placement.door,
+        landing: landing_site::State::new(placement.area, placement.maps, shadow),
+    })
+}
+
+fn seed_content(
+    assets: &data::assets::Content,
+    record: &FrameRecord,
+    hud: production::blackout::HudContent,
+    format: Format,
+) -> Result<Content, Outcome> {
+    Ok(Content {
+        shaft: production::blackout::Content {
+            figures: assets.looks.clock.clone(),
+            format,
+            standing: Some(assets.standing_samus.clone()),
+            hud: Some(hud),
+            ordinary: Some(blackout::seed::ordinary(record)?),
+            scoped_supplies: None,
+        },
+        departure: game::production::played::departure::Content::from_cartridge(assets),
     })
 }
 

@@ -1,25 +1,31 @@
-use crate::replay::index::{DoorAppend, Index, IndexFault, PlayedWindow};
+use crate::replay::index::{Case, DoorAppend, Expectations, Index, IndexFault, PlayedWindow};
 
 #[test]
 fn a_played_window_belongs_to_its_provider() {
     let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
-    let mut flyby = index
+    let declared = index
         .cases
         .iter()
         .find(|case| case.id.as_str() == "ridley/alternate-flyby")
         .unwrap()
         .clone();
     assert_eq!(
-        flyby.validate().err(),
+        declared.validate().err(),
         None,
         "flyby.validate() must be accepted"
     );
-    flyby.expectations.played = Some(PlayedWindow::FightPicture {
-        appends: [
-            DoorAppend { cut: 10, cursor: 3 },
-            DoorAppend { cut: 14, cursor: 4 },
-        ],
-    });
+    let flyby = Case {
+        expectations: Expectations {
+            played: Some(PlayedWindow::FightPicture {
+                appends: [
+                    DoorAppend { cut: 10, cursor: 3 },
+                    DoorAppend { cut: 14, cursor: 4 },
+                ],
+            }),
+            ..declared.expectations.clone()
+        },
+        ..declared
+    };
     assert_eq!(
         flyby.validate().err(),
         Some(IndexFault::InvalidCase(flyby.id))
