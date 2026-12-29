@@ -245,23 +245,28 @@ pub(crate) fn ordinary(r: &FrameRecord) -> Result<OrdinaryHudInputs, Outcome> {
     })
 }
 
+fn transfer_failure(record: &FrameRecord) -> Outcome {
+    data_failure(Some(record.index), "pending regular room transfer")
+}
+
 fn uploads(record: &FrameRecord) -> Result<Vec<VramTransfer>, Outcome> {
     use crate::source::{VRAM_WRITE_QUEUE, VRAM_WRITE_QUEUE_TAIL};
-    let bad = || data_failure(Some(record.index), "pending regular room transfer");
     let ram = &record.wram;
-    let length = VRAM_WRITE_QUEUE_TAIL.read(ram).map_err(|_| bad())?;
+    let length = VRAM_WRITE_QUEUE_TAIL
+        .read(ram)
+        .map_err(|_| transfer_failure(record))?;
     let (queue, partial) = VRAM_WRITE_QUEUE
         .read(ram)
-        .map_err(|_| bad())?
+        .map_err(|_| transfer_failure(record))?
         .get(..usize::from(length))
-        .ok_or_else(bad)?
+        .ok_or_else(|| transfer_failure(record))?
         .as_chunks::<7>();
     let [] = partial else {
-        return Err(bad());
+        return Err(transfer_failure(record));
     };
     queue
         .iter()
-        .map(|&entry| transfer(ram, entry).ok_or_else(bad))
+        .map(|&entry| transfer(ram, entry).ok_or_else(|| transfer_failure(record)))
         .collect()
 }
 
@@ -288,10 +293,12 @@ fn transfer(ram: &[u8], [ll, lh, sl, sh, bank, dl, dh]: [u8; 7]) -> Option<VramT
     })
 }
 
-fn display(r: &FrameRecord) -> Result<Video, Outcome> {
-    let bad = || data_failure(Some(r.index), "blackout video origin");
-    let ram = &r.wram;
-    let vram = Vram::try_from(r.vram.to_vec()).map_err(|_| bad())?;
+fn video_origin_failure(record: &FrameRecord) -> Outcome {
+    data_failure(Some(record.index), "blackout video origin")
+}
+
+fn recorded_memory(r: &FrameRecord) -> Result<VideoMemory, Outcome> {
+    let vram = Vram::try_from(r.vram.to_vec()).map_err(|_| video_origin_failure(r))?;
     let cgram = r
         .cgram
         .iter()
@@ -299,17 +306,25 @@ fn display(r: &FrameRecord) -> Result<Video, Outcome> {
         .map(CgramWord)
         .collect::<Vec<CgramWord>>()
         .try_into()
-        .map_err(|_| bad())?;
-    let memory = VideoMemory {
+        .map_err(|_| video_origin_failure(r))?;
+    Ok(VideoMemory {
         vram,
         cgram,
-        oam: oam(&r.oam).ok_or_else(bad)?,
-    };
+        oam: oam(&r.oam).ok_or_else(|| video_origin_failure(r))?,
+    })
+}
+
+fn display(r: &FrameRecord) -> Result<Video, Outcome> {
+    let ram = &r.wram;
+    let memory = recorded_memory(r)?;
     let committed = crate::ppu::registers(&r.ppu);
-    let batch_oam = oam(crate::source::OAM.read(ram).map_err(|_| bad())?).ok_or_else(bad)?;
+    let batch_oam = oam(crate::source::OAM
+        .read(ram)
+        .map_err(|_| video_origin_failure(r))?)
+    .ok_or_else(|| video_origin_failure(r))?;
     let (palette, _) = crate::source::PALETTE_BUFFER
         .read(ram)
-        .map_err(|_| bad())?
+        .map_err(|_| video_origin_failure(r))?
         .as_chunks::<2>();
     let batch_cgram = std::array::from_fn(|index| match palette.get(index) {
         Some(&bytes) => CgramWord(u16::from_le_bytes(bytes)),
