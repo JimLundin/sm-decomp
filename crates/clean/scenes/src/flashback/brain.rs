@@ -74,35 +74,17 @@ pub(crate) fn step(
         return BrainBeat::QUIET;
     };
     match active.phase {
-        BrainPhase::Endures { hits } => {
-            let palette = active.flash_row(content.normal_palette);
-            let breathing = Brain {
-                flash: active.flash.spent(),
-                breath: clip::advanced(active.breath, &content.brain),
-                ..active
-            };
-            BrainBeat {
-                palette,
-                ..breathing.endures(hits, rules.contact, turn.play)
-            }
-        }
+        BrainPhase::Endures { hits } => BrainBeat {
+            palette: active.flash_row(content.normal_palette),
+            ..active
+                .breathing(content)
+                .endures(hits, rules.contact, turn.play)
+        },
         BrainPhase::Shaking { elapsed } => BrainBeat {
             palette: active.flash_row(content.normal_palette),
             ..active.shakes(elapsed, rules, content)
         },
-        BrainPhase::Returning => match turn.dissolve {
-            ReturnDissolve::Continuing => BrainBeat {
-                brain: Some(Brain {
-                    breath: clip::advanced(active.breath, &content.brain),
-                    ..active
-                }),
-                ..BrainBeat::QUIET
-            },
-            ReturnDissolve::ReachesZero => BrainBeat {
-                intro: Some(FightCue::HideSamus),
-                ..BrainBeat::QUIET
-            },
-        },
+        BrainPhase::Returning => active.returns(turn.dissolve, content),
     }
 }
 
@@ -134,6 +116,30 @@ impl ShakeBeats {
 }
 
 impl Brain {
+    fn breathing(self, content: &EncounterContent) -> Self {
+        Self {
+            flash: self.flash.spent(),
+            breath: clip::advanced(self.breath, &content.brain),
+            ..self
+        }
+    }
+
+    fn returns(self, dissolve: ReturnDissolve, content: &EncounterContent) -> BrainBeat {
+        match dissolve {
+            ReturnDissolve::Continuing => BrainBeat {
+                brain: Some(Self {
+                    breath: clip::advanced(self.breath, &content.brain),
+                    ..self
+                }),
+                ..BrainBeat::QUIET
+            },
+            ReturnDissolve::ReachesZero => BrainBeat {
+                intro: Some(FightCue::HideSamus),
+                ..BrainBeat::QUIET
+            },
+        }
+    }
+
     fn endures(self, hits: PriorHits, contact: ContactRules, play: &RoomPlay) -> BrainBeat {
         let Some(shot) = play.first_missile().filter(|shot| contact.has_x(shot.x)) else {
             return BrainBeat {

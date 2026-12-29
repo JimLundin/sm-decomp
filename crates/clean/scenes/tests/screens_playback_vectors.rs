@@ -330,7 +330,7 @@ fn turn_readings(vector: &Vector, start: Option<SceneStart>) -> TurnReadings {
             "{}: watch requires crossfade",
             vector.id
         ),
-        _ => {}
+        PhaseName::Off | PhaseName::Battle | PhaseName::Locked | PhaseName::Ended => {}
     }
     let x = vector.input.x.unwrap_or_default();
     let crossfade = vector.input.crossfade.unwrap_or_default();

@@ -300,9 +300,12 @@ fn continued(
 ) -> PowerOnState {
     let actual = step(rules, restored, frame(opportunity.work, opportunity.upload));
     check_outcome(actual, &opportunity.after, rules, id);
-    let state = powered_on(actual);
-    assert_ne!(state, None, "{id}: the series continues after leaving boot");
-    let state = state.expect("the series continues after leaving boot");
+    let powered = powered_on(actual);
+    assert_ne!(
+        powered, None,
+        "{id}: the series continues after leaving boot"
+    );
+    let state = powered.expect("the series continues after leaving boot");
     let checkpoint = toml::to_string(&state).unwrap();
     toml::from_str(&checkpoint).unwrap()
 }
