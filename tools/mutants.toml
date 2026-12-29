@@ -2082,10 +2082,9 @@ name = "blackout-early-live-blank"
 rule = "screens-blackout/PlatformWait"
 responsibility = "blackout"
 file = "crates/game/src/production/blackout.rs"
-before = "        if cut.publication.publishes()\n            && matches!(self.published_pass(), WorkPass::Finished)"
+before = "        if !cut.publication.publishes() {"
 after = '''        if self.state.owners.scene.light == render::light::ScreenLight::BLACK { self.video.commit_registers(); }
-        if cut.publication.publishes()
-            && matches!(self.published_pass(), WorkPass::Finished)'''
+        if !cut.publication.publishes() {'''
 case = "blackout/elevator-through-dispatch"
 
 [[fault]]
@@ -2490,18 +2489,13 @@ name = "appearance-elevator-body-publishes-before-nmi"
 rule = "samus-appearance/ElevatorStandingPicture"
 responsibility = "appearance"
 file = "crates/game/src/production/blackout.rs"
-before = '''        if cut.publication.publishes()
-            && matches!(self.published_pass(), WorkPass::Finished)
-            && unpublished
-        {'''
+before = '''        if !cut.publication.publishes() {
+            return Ok(PublishedVideo::default());
+        }'''
 after = '''        if !cut.publication.publishes() {
             let standing = self.video.publish_standing_strips(content.standing.as_ref())?;
             return Ok(PublishedVideo { standing, regular: Vec::new() });
-        }
-        if cut.publication.publishes()
-            && matches!(self.published_pass(), WorkPass::Finished)
-            && unpublished
-        {'''
+        }'''
 case = "appearance/elevator-standing-picture"
 
 [[fault]]
