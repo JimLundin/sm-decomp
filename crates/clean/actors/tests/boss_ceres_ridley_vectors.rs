@@ -3359,10 +3359,9 @@ impl FightPictureVector {
                 RoomLayerOrder::After => OrderOpportunity::After,
             },
             baby: order.baby,
-            door: if door.position_beside_ridley(program).is_some() {
-                RidleyDraw::WithRidley
-            } else {
-                RidleyDraw::Separate
+            door: match door.position_beside_ridley(program) {
+                Some(_) => RidleyDraw::WithRidley,
+                None => RidleyDraw::Separate,
             },
         };
         assert_eq!(Some(actual), self.order, "{}: draw order", self.id);
@@ -4451,10 +4450,9 @@ impl StationVector {
     fn start(&self) -> FrameStart {
         FrameStart {
             her: self.her.map(position).unwrap_or(ROOM_ORIGIN),
-            presence: if self.her.is_some() {
-                HerPresence::InTheRoom
-            } else {
-                HerPresence::InPassage
+            presence: match self.her {
+                Some(_) => HerPresence::InTheRoom,
+                None => HerPresence::InPassage,
             },
             progress: StationProgress {
                 stage: self.stage.unwrap_or(Stage::Calm),
