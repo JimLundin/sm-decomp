@@ -277,20 +277,13 @@ impl projectiles::World for &QuietBeamWorld {
     }
 }
 
-pub(super) fn advance(
-    state: &mut projectiles::State,
-    (shot, drawing): (Opportunity<'_>, Option<FlyingDraw<'_>>),
-    content: &PowerContent,
-    rules: projectiles::Rules,
+pub(super) fn advance<'input>(
+    mut owner: ShotOwner<'_, 'input>,
+    drawing: Option<FlyingDraw<'input>>,
 ) -> Result<ShotTurn, ProductionFault> {
-    let mut owner = ShotOwner {
-        state,
-        shot,
-        content,
-        rules,
-    };
+    let contacts = owner.shot.contacts;
     let report = play::ShotWork {
-        contacts: shot.contacts.iter().copied(),
+        contacts: contacts.iter().copied(),
         draw: drawing,
     }
     .run(&mut owner)?;
@@ -314,11 +307,11 @@ pub(super) struct FlyingPicture {
     pub batch: NmiBatch,
 }
 
-struct ShotOwner<'state, 'input> {
-    state: &'state mut projectiles::State,
-    shot: Opportunity<'input>,
-    content: &'state PowerContent,
-    rules: projectiles::Rules,
+pub(super) struct ShotOwner<'state, 'input> {
+    pub state: &'state mut projectiles::State,
+    pub shot: Opportunity<'input>,
+    pub content: &'state PowerContent,
+    pub rules: projectiles::Rules,
 }
 
 impl<'input> play::ShotOwner for ShotOwner<'_, 'input> {
