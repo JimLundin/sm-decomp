@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use actors::{PopulationEntry, Species};
 use camera::{Heights, ViewPosition};
-use enum_map::{Enum, EnumMap};
+use enum_map::EnumMap;
 use render::{ColourOwner, SeenColours, TileColours};
 use serde::{Deserialize, Serialize};
 use session::progress::{Condition, Version};
@@ -133,7 +133,7 @@ pub struct BeamColours {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DuplicateBeamPalette(pub Set<Beam>);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct BeamPaletteKey {
     wave: Membership,
     ice: Membership,
@@ -156,8 +156,6 @@ impl BeamPaletteKey {
 #[serde(transparent)]
 pub struct BeamPalettes {
     rows: Vec<BeamColours>,
-    #[serde(skip)]
-    by_beam: EnumMap<BeamPaletteKey, Option<usize>>,
 }
 
 impl BeamPalettes {
@@ -171,11 +169,9 @@ impl BeamPalettes {
 
     pub fn insert(&mut self, mut row: BeamColours) -> Result<(), DuplicateBeamPalette> {
         row.switched_on.remove(Beam::Charge);
-        let entry = &mut self.by_beam[BeamPaletteKey::of(row.switched_on)];
-        match entry {
+        match self.get(BeamPaletteKey::of(row.switched_on)) {
             Some(_) => Err(DuplicateBeamPalette(row.switched_on)),
             None => {
-                let _ = entry.insert(self.rows.len());
                 self.rows.push(row);
                 Ok(())
             }
@@ -187,8 +183,10 @@ impl BeamPalettes {
     }
 
     fn get(&self, switched_on: BeamPaletteKey) -> Option<&SeenColours> {
-        let index = self.by_beam[switched_on]?;
-        self.rows.get(index).map(|row| &row.colours)
+        self.rows
+            .iter()
+            .find(|row| BeamPaletteKey::of(row.switched_on) == switched_on)
+            .map(|row| &row.colours)
     }
 }
 
