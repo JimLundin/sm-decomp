@@ -812,16 +812,7 @@ fn observe_run(facts: Facts, run: &RunSnapshot) -> Facts {
         startup_word: Some(profile.startup_word),
         maps_collected: Some(run.progress.maps_collected.members().collect()),
         settings: Some(settings_names(profile.settings)),
-        directions: Some(
-            [
-                MoveDirection::Up,
-                MoveDirection::Down,
-                MoveDirection::Left,
-                MoveDirection::Right,
-            ]
-            .map(|direction| button_name(profile.directions[direction]))
-            .to_vec(),
-        ),
+        directions: Some(direction_names(profile)),
         reserve_mode: Some(reserve_mode_name(profile.reserve_mode)),
         spare_supply_word: Some(profile.spare_supply_word),
         unnamed_gear: Some(UnnamedGear {
@@ -830,6 +821,17 @@ fn observe_run(facts: Facts, run: &RunSnapshot) -> Facts {
         }),
         ..facts
     }
+}
+
+fn direction_names(profile: &PlayerProfile) -> Vec<String> {
+    [
+        MoveDirection::Up,
+        MoveDirection::Down,
+        MoveDirection::Left,
+        MoveDirection::Right,
+    ]
+    .map(|direction| button_name(profile.directions[direction]))
+    .to_vec()
 }
 
 fn trimmed(payload: &EncodedRun) -> Vec<u16> {
