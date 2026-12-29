@@ -9,7 +9,7 @@ pub(crate) enum Source {
 }
 
 impl TryFrom<String> for Source {
-    type Error = &'static str;
+    type Error = String;
 
     fn try_from(text: String) -> Result<Self, Self::Error> {
         match text.as_str() {
@@ -21,7 +21,7 @@ impl TryFrom<String> for Source {
                 .filter(|&(route, cut)| is_recorded_cut(route, cut))
             {
                 Some(_) => Ok(Self::Recorded),
-                None => Err("unknown vector source"),
+                None => Err(String::from("unknown vector source")),
             },
         }
     }

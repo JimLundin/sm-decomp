@@ -93,10 +93,10 @@ impl OccupantName {
 }
 
 impl TryFrom<String> for OccupantName {
-    type Error = &'static str;
+    type Error = String;
 
     fn try_from(name: String) -> Result<Self, Self::Error> {
-        Self::new(name).ok_or("an occupant name cannot be empty")
+        Self::new(name).ok_or_else(|| String::from("an occupant name cannot be empty"))
     }
 }
 
