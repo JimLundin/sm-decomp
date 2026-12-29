@@ -162,6 +162,10 @@ impl State {
         crate::appearance::spin_end(self.appearance.kept_action, self.figure.pose.action)
     }
 
+    pub fn apply_item_controls(&mut self, outcome: ItemControlOutcome) {
+        self.appearance = self.appearance.after_item_controls(outcome);
+    }
+
     pub const fn show(&mut self, figure: Figure) {
         self.figure = figure;
     }

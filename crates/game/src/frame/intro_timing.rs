@@ -235,11 +235,13 @@ impl PlayingIntro {
             discovery.retain_publication(current.encounter.discovery);
         }
         if let Some(battle) = &mut self.actors.battle {
-            battle.weapon_draws = current
-                .shots
-                .map(|picture| picture.weapons)
-                .unwrap_or_default();
-            battle.encounter_draw = current.encounter.encounter;
+            battle.drawn(
+                current
+                    .shots
+                    .map(|picture| picture.weapons)
+                    .unwrap_or_default(),
+                current.encounter.encounter,
+            );
         }
     }
 }

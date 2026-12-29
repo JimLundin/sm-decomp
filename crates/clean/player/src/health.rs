@@ -182,6 +182,14 @@ impl State {
         }
     }
 
+    pub const fn ring_protect(&mut self, protection: ProtectionFrames) {
+        self.protection = protection;
+    }
+
+    pub const fn count_down_protection(&mut self, rules: &HealthRules) {
+        self.protection = self.play_frame(Impact::Absent, rules).state.protection;
+    }
+
     #[must_use]
     pub const fn apply_ring_protection(self, protection: ProtectionFrames) -> Self {
         Self { protection, ..self }
