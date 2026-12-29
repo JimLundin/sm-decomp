@@ -316,7 +316,7 @@ impl FrameAwaitingReply<'_> {
                 .page_five_begins(self.script.content, &mut self.report),
             (IntroStage::WaitingForPress, AdvancePress::Any) => {
                 self.state
-                    .press_turns_the_page(self.script.content, &mut self.report);
+                    .press_turns_page(self.script.content, &mut self.report);
             }
             (IntroStage::FadingOut, _) => fade_out(self.state, self.script.rules, &mut self.report),
             (
