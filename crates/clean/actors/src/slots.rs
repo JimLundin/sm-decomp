@@ -104,8 +104,8 @@ impl<T, const N: usize> Slots<T, N> {
     pub fn place(&mut self, arrivals: impl IntoIterator<Item = T>) {
         let free = self.places.iter_mut().filter(|place| place.is_none());
         match self.family.placement {
-            Placement::LowestFree => fill(free, arrivals),
-            Placement::HighestFree => fill(free.rev(), arrivals),
+            Placement::LowestFree => fill(free.collect(), arrivals),
+            Placement::HighestFree => fill(free.rev().collect(), arrivals),
         }
     }
 
@@ -157,8 +157,8 @@ fn stay<T>(place: &mut Option<T>, stays: Option<T>) {
     }
 }
 
-fn fill<'p, T: 'p>(
-    free: impl Iterator<Item = &'p mut Option<T>>,
+fn fill<T>(
+    free: Vec<&mut Option<T>>,
     arrivals: impl IntoIterator<Item = T>,
 ) {
     let mut pending = arrivals.into_iter();
