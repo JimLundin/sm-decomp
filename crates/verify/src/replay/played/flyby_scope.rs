@@ -107,9 +107,8 @@ impl Run<'_> {
             Playback::new(previous, controller, start.saturating_add(1)..=ready),
         )?;
         match stop {
-            Stop::End if held == ready.saturating_sub(start) => rows.record(ready),
+            Stop::End => origin_record(rows, held, start, ready),
             Stop::At(outcome) => Err(outcome),
-            Stop::End => Err(data_failure(Some(start), "stopped flyby origin")),
         }
     }
 
@@ -189,6 +188,19 @@ impl Run<'_> {
         actual.extend(frame::actual(live.clock));
         compare(&expected, &actual).map_err(|fault| comparison_failure(cut, fault))?;
         Ok(FlybyCut { expected, actual })
+    }
+}
+
+fn origin_record(
+    rows: &mut Rows<'_>,
+    held: u64,
+    start: u64,
+    ready: u64,
+) -> Result<FrameRecord, Outcome> {
+    if held == ready.saturating_sub(start) {
+        rows.record(ready)
+    } else {
+        Err(data_failure(Some(start), "stopped flyby origin"))
     }
 }
 
