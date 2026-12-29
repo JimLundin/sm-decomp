@@ -675,20 +675,19 @@ fn has_loop_hold(steps: &[Step<IntroPictures>], to: StepIndex) -> bool {
         .iter()
         .enumerate()
         .skip(to.0)
-        .any(|(at, step)| match step {
-            Step::Show { .. } => true,
-            Step::Repeat { from, times } if times.get() > 1 => steps
-                .get(from.0..at)
-                .into_iter()
-                .flatten()
-                .any(|instruction| matches!(instruction, Step::Show { .. })),
-            Step::Repeat { .. }
-            | Step::Goto(_)
-            | Step::Signal(_)
-            | Step::Spawn(_)
-            | Step::Family(_)
-            | Step::End => false,
-        })
+        .any(|(at, step)| is_show(step) || is_repeated_show(steps, at, step))
+}
+
+const fn is_show(step: &Step<IntroPictures>) -> bool {
+    matches!(step, Step::Show { .. })
+}
+
+fn is_repeated_show(steps: &[Step<IntroPictures>], at: usize, step: &Step<IntroPictures>) -> bool {
+    matches!(step, Step::Repeat { from, times } if times.get() > 1 && steps
+        .get(from.0..at)
+        .into_iter()
+        .flatten()
+        .any(is_show))
 }
 
 fn text_drawing(read: Reader<'_>, step: Place) -> Result<Shows, Refused> {
