@@ -73,15 +73,7 @@ impl Measurements {
             .filter(|hit| HDMA_HANDLER_RETURNS.contains(&hit.pc))
             .map(|hit| hit.beam.v)
             .next_back();
-        for access in &record.apu_log {
-            let port = usize::from(access.port & 3);
-            let counts = match access.kind {
-                ApuAccessKind::CpuWrite => &mut self.cpu_port_writes,
-                ApuAccessKind::CpuRead => &mut self.cpu_port_reads,
-            };
-            let count = counts.get_mut(port).ok_or("invalid APU port")?;
-            *count = count.strict_add(1);
-        }
+        self.count_port_accesses(record)?;
         let apu_writes = record
             .apu_log
             .iter()
@@ -98,6 +90,19 @@ impl Measurements {
             hdma_end,
             apu_writes,
         });
+        Ok(())
+    }
+
+    fn count_port_accesses(&mut self, record: &FrameRecord) -> Result<(), String> {
+        for access in &record.apu_log {
+            let port = usize::from(access.port & 3);
+            let counts = match access.kind {
+                ApuAccessKind::CpuWrite => &mut self.cpu_port_writes,
+                ApuAccessKind::CpuRead => &mut self.cpu_port_reads,
+            };
+            let count = counts.get_mut(port).ok_or("invalid APU port")?;
+            *count = count.strict_add(1);
+        }
         Ok(())
     }
 

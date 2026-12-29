@@ -1,7 +1,7 @@
 use super::{Capture, Pad, Streams, step_request, stream_request};
 use crate::record::lsnes::{RawError, blank, decode, decode_selected, read};
 use crate::record::{
-    ApuAccess, ApuAccessKind, Beam, CpuMode, Cut, Nmi, NmiKind, PadPoll, ScanHeight,
+    ApuAccess, ApuAccessKind, Beam, CpuMode, Cut, FrameRecord, Nmi, NmiKind, PadPoll, ScanHeight,
 };
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
@@ -130,16 +130,21 @@ fn check_lua_capture(capture: Capture, streams: Option<Streams>) {
     assert_eq!(record.cpu.a, 0x1234);
     assert_eq!(record.scan, ScanHeight::Standard);
     assert_eq!(record.wait_entry, None);
+    check_captured_memories(capture, &bytes, &record);
+    check_streamed(streams, &record);
+}
+
+fn check_captured_memories(capture: Capture, bytes: &[u8], record: &FrameRecord) {
     match capture {
         Capture::Registers => {
             assert_eq!(record.wram.first(), Some(&0));
             assert_eq!(
-                read(&bytes).err(),
+                read(bytes).err(),
                 Some(RawError::ShortOfMemories(bytes.len()))
             );
         }
         Capture::Full => {
-            let full = read(&bytes).unwrap();
+            let full = read(bytes).unwrap();
             assert_eq!(full.wram.first(), Some(&1));
             assert_eq!(full.vram.first(), Some(&0x0202));
             assert_eq!(full.cgram.first(), Some(&0x0303));
@@ -151,6 +156,9 @@ fn check_lua_capture(capture: Capture, streams: Option<Streams>) {
             );
         }
     }
+}
+
+fn check_streamed(streams: Option<Streams>, record: &FrameRecord) {
     match streams {
         Some(_) => {
             assert_eq!(record.ppu.inidisp, 11);
@@ -239,7 +247,11 @@ fn lua_resumed_nmi_delivers_at_the_return_and_keeps_the_announced_pad() {
         (first.cpu.mode, first.cpu.pc, first.cpu.s, first.cpu.x),
         (CpuMode::Native, 0x8343, 0x1FF4, 0x00CD)
     );
-    let second = read(&sandbox.record("second")).unwrap();
+    check_skipped_poll(&sandbox.record("second"));
+}
+
+fn check_skipped_poll(bytes: &[u8]) {
+    let second = read(bytes).unwrap();
     assert_eq!(second.video_frame, 11);
     assert_eq!(second.pad, Pad(0x4000));
     assert_eq!(second.joypad_reads, 0);

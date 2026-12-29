@@ -187,6 +187,29 @@ impl MovieSaves {
     }
 }
 
+fn show_watch(frame: usize, sample: &FrameRecord) -> Result<(), String> {
+    let wram = &sample.wram;
+    let state = word(wram, 0x0998)?;
+    let room = word(wram, 0x079b)?;
+    let x = word(wram, 0x0af6)?;
+    let y = word(wram, 0x0afa)?;
+    let pose = word(wram, 0x0a1c)?;
+    let hp = word(wram, 0x09c2)?;
+    write!(
+        Output::Line,
+        "watch {frame}: state {:04x} room {:04x} x {:04x} y {:04x} pose {:04x} hp {:04x} cut {:?} pad {:04x}",
+        state,
+        room,
+        x,
+        y,
+        pose,
+        hp,
+        sample.cut,
+        sample.pad.0
+    )?;
+    Ok(())
+}
+
 fn show_trace(frame: usize, record: &FrameRecord) -> Result<(), String> {
     write!(
         Output::Line,
@@ -285,25 +308,7 @@ impl MovieTiming {
             request.watch.as_ref(),
             Some(watch) if frame >= watch.from && frame.is_multiple_of(watch.every)
         ) {
-            let wram = &sample.wram;
-            let state = word(wram, 0x0998)?;
-            let room = word(wram, 0x079b)?;
-            let x = word(wram, 0x0af6)?;
-            let y = word(wram, 0x0afa)?;
-            let pose = word(wram, 0x0a1c)?;
-            let hp = word(wram, 0x09c2)?;
-            write!(
-                Output::Line,
-                "watch {frame}: state {:04x} room {:04x} x {:04x} y {:04x} pose {:04x} hp {:04x} cut {:?} pad {:04x}",
-                state,
-                room,
-                x,
-                y,
-                pose,
-                hp,
-                sample.cut,
-                sample.pad.0
-            )?;
+            show_watch(frame, sample)?;
         }
         Ok(())
     }
@@ -700,10 +705,19 @@ fn check_rung(
             .record_streams(selection)
             .map_err(|error| error.to_string())?;
     }
-    let last = steps.len().saturating_sub(1);
     let after = usize::try_from(to)
         .ok()
         .and_then(|end_index| pads.get(end_index));
+    replay_steps(&mut lsnes, steps, after)?;
+    Ok(crate::ladder::differences(lsnes.raw(), &stored))
+}
+
+fn replay_steps(
+    lsnes: &mut Lsnes,
+    steps: &[crate::Pad],
+    after: Option<&crate::Pad>,
+) -> Result<(), String> {
+    let last = steps.len().saturating_sub(1);
     for (step, &pad) in steps.iter().enumerate() {
         lsnes.capture = if step == last {
             Capture::Full
@@ -715,7 +729,7 @@ fn check_rung(
         }
         let _ = lsnes.step(pad).map_err(|error| error.to_string())?;
     }
-    Ok(crate::ladder::differences(lsnes.raw(), &stored))
+    Ok(())
 }
 
 fn ladder_rung(arguments: &[String]) -> Result<(), String> {
