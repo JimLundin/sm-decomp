@@ -264,12 +264,16 @@ fn shaft_room() -> RoomSnapshot {
     }
 }
 
-fn shaft_content() -> Content {
-    let track = core::array::from_fn(|index| TiltSample {
+fn rising_tilt(index: usize) -> TiltSample {
+    TiltSample {
         hold: 2,
         diagonal: i16::try_from(index).unwrap(),
         cross: 5,
-    });
+    }
+}
+
+fn shaft_content() -> Content {
+    let track = core::array::from_fn(rising_tilt);
     Content {
         shaft_burst_art: Some(crate::production::played::tests::plain_burst_art()),
         shaft_track: Some(track),
