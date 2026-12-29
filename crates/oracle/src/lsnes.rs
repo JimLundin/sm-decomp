@@ -488,29 +488,32 @@ const EPILOGUE: [u8; 6] = [0x7A, 0xFA, 0x68, 0x2B, 0xAB, 0x40];
 
 const NMI_ENTRY_PREFIX: [u8; 3] = [0xC2, 0x30, 0x5C];
 
+fn rom_byte(rom: &[u8], address: u32) -> Option<u8> {
+    let offset = (((address >> 16) & 0x7F) << 15) | (address & 0x7FFF);
+    usize::try_from(offset)
+        .ok()
+        .and_then(|index| rom.get(index))
+        .copied()
+}
+
+fn has_epilogue(rom: &[u8], at: u32) -> bool {
+    EPILOGUE
+        .iter()
+        .zip(at..)
+        .all(|(&value, address)| rom_byte(rom, address) == Some(value))
+}
+
 fn nmi_rti(rom: &[u8]) -> Option<u32> {
-    let byte = |address: u32| {
-        let offset = (((address >> 16) & 0x7F) << 15) | (address & 0x7FFF);
-        usize::try_from(offset)
-            .ok()
-            .and_then(|index| rom.get(index))
-            .copied()
-    };
-    let vector = u32::from(byte(0xFFEA)?) | (u32::from(byte(0xFFEB)?) << 8);
+    let vector = u32::from(rom_byte(rom, 0xFFEA)?) | (u32::from(rom_byte(rom, 0xFFEB)?) << 8);
     let entry: Vec<u8> = (0..6)
-        .map(|at| byte(vector.checked_add(at)?))
+        .map(|at| rom_byte(rom, vector.checked_add(at)?))
         .collect::<Option<Vec<u8>>>()?;
     let &[low, high, bank] = entry.strip_prefix(&NMI_ENTRY_PREFIX)? else {
         return None;
     };
     let handler = u32::from(low) | (u32::from(high) << 8) | (u32::from(bank) << 16);
     let span = u32::try_from(0x200_usize.checked_sub(EPILOGUE.len())?).ok()?;
-    let mut found = (handler..handler.checked_add(span)?).filter(|&at| {
-        EPILOGUE
-            .iter()
-            .zip(at..)
-            .all(|(&value, address)| byte(address) == Some(value))
-    });
+    let mut found = (handler..handler.checked_add(span)?).filter(|&at| has_epilogue(rom, at));
     let at = found.next()?;
     let last = u32::try_from(EPILOGUE.len().checked_sub(1)?).ok()?;
     match found.next() {
@@ -622,11 +625,12 @@ impl NativeSeed {
     }
 
     pub fn write(&self, path: &Path) -> Result<(), String> {
-        use std::fmt::Write;
-        let mut words = String::new();
-        for word in &self.words {
-            let _ = writeln!(words, "{:04X}={:04X}", word.offset, word.value);
-        }
+        let words = self
+            .words
+            .iter()
+            .map(|word| format!("{:04X}={:04X}\n", word.offset, word.value))
+            .collect::<Vec<String>>()
+            .concat();
         let words_path = Self::words_path(path);
         std::fs::write(path, &self.state)
             .map_err(|error| format!("{}: {error}", path.display()))?;
