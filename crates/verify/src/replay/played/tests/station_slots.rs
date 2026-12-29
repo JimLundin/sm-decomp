@@ -333,28 +333,37 @@ fn warning_changes_head(
     let native = ridley_warning_native::state(turn.current)?;
     let station = &run.view().unwrap().state.station;
     let first = station.actors.head();
-    let agrees = match native.phase {
+    match native.phase {
         ridley_warning_native::Phase::Ready => {
-            matches!(first, Some(HeadActor::Ridley(ridley)) if ridley.phase.is_warning_ready())
+            if matches!(first, Some(HeadActor::Ridley(ridley)) if ridley.phase.is_warning_ready())
                 && outputs.station.warning.is_none()
+            {
+                Ok(())
+            } else {
+                Err(handoff_difference(turn.cut))
+            }
         }
         ridley_warning_native::Phase::Art(_) => {
-            matches!(first, Some(HeadActor::Warning { last, .. }) if last.phase.is_warning_ready())
+            if matches!(first, Some(HeadActor::Warning { last, .. }) if last.phase.is_warning_ready())
                 && station.actors.ridley().is_none()
                 && outputs.station.warning.is_some()
+            {
+                Ok(())
+            } else {
+                Err(handoff_difference(turn.cut))
+            }
         }
         ridley_warning_native::Phase::Heading(_)
         | ridley_warning_native::Phase::Typing { .. }
         | ridley_warning_native::Phase::EscapeReady
-        | ridley_warning_native::Phase::Escape => false,
-    };
-    if agrees {
-        Ok(())
-    } else {
-        Err(Outcome::Difference {
-            cut: turn.cut,
-            field: "ceres.station.warning-handoff".into(),
-        })
+        | ridley_warning_native::Phase::Escape => Err(handoff_difference(turn.cut)),
+    }
+}
+
+fn handoff_difference(cut: u64) -> Outcome {
+    Outcome::Difference {
+        cut,
+        field: "ceres.station.warning-handoff".into(),
     }
 }
 

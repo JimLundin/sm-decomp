@@ -1,7 +1,7 @@
 use super::station::ObservedStage;
 use super::{Frame, Room, played};
 use crate::replay::compare::{Observation, ObservationLanes};
-use crate::replay::ridley_warning_native as native;
+use crate::replay::ridley_warning_native;
 use crate::replay::{data_failure, result::Outcome};
 use actors::bosses::ridley::outcome::{CeresDefeat, RidleyOutcome};
 use actors::warning::state::{WarningPhase, WarningTypingProgress};
@@ -39,7 +39,7 @@ impl Picture {
         video: &mut played::room_video::RoomVideo,
     ) -> Result<Self, Outcome> {
         let plane = match origin {
-            super::Start::Room(seed) if native::is_warning_room(seed) => {
+            super::Start::Room(seed) if ridley_warning_native::is_warning_room(seed) => {
                 video.video.memory.vram = super::warning_vram(seed)?;
                 WarningPlane::Admitted
             }
@@ -79,8 +79,8 @@ impl Picture {
         } = frame;
         let bad = || data_failure(Some(cut), "Ceres warning picture");
         let state = room.state.station.actors.warning().ok_or_else(bad)?;
-        let before = native::state(previous)?;
-        let expected = native::state(current)?;
+        let before = ridley_warning_native::state(previous)?;
+        let expected = ridley_warning_native::state(current)?;
         self.footprint.check_writes(
             cut,
             PhaseChange {
@@ -89,19 +89,7 @@ impl Picture {
             },
             outputs.station.warning.as_ref(),
         )?;
-        let defeat = match (before.ridley, expected.ridley) {
-            (RidleyOutcome::Undefeated, RidleyOutcome::Defeated) => Some(CeresDefeat::MainBoss),
-            _ => None,
-        };
-        let fields = [
-            outcome("phase", &expected.phase)?,
-            named("glow", i64::from(expected.glow)),
-            outcome("stage", &ObservedStage::read(expected.station))?,
-            outcome("main-boss", &expected.ridley)?,
-            outcome("defeat-offer", &defeat)?,
-            outcome("music", &native::music(previous, current)?)?,
-            named("stroke", i64::from(native::strokes(previous, current)?)),
-        ];
+        let fields = expected_fields(frame, &before, &expected)?;
         let activity = self.warning_activity(room, state, outputs.station.warning.as_ref())?;
         let sign = sign::compare(self, expected.phase, current, &room.video.video)?;
         self.last_sign.clone_from(&sign.actual);
@@ -215,29 +203,31 @@ fn letter_start(letter: data::assets::ridley_warning::Letter) -> Option<usize> {
 }
 
 struct PhaseChange {
-    previous: native::Phase,
-    current: native::Phase,
+    previous: ridley_warning_native::Phase,
+    current: ridley_warning_native::Phase,
 }
 
 impl Footprint {
-    fn model_phase(&self, phase: WarningPhase) -> Result<native::Phase, Outcome> {
+    fn model_phase(&self, phase: WarningPhase) -> Result<ridley_warning_native::Phase, Outcome> {
         match phase {
-            WarningPhase::WarningReady => Ok(native::Phase::Ready),
-            WarningPhase::SettingArt(progress) => Ok(native::Phase::Art(
+            WarningPhase::WarningReady => Ok(ridley_warning_native::Phase::Ready),
+            WarningPhase::SettingArt(progress) => Ok(ridley_warning_native::Phase::Art(
                 u16::try_from(progress.get()).map_err(|_| progress_failure())?,
             )),
-            WarningPhase::Heading(left) => Ok(native::Phase::Heading(u16::from(left.get()))),
+            WarningPhase::Heading(left) => {
+                Ok(ridley_warning_native::Phase::Heading(u16::from(left.get())))
+            }
             WarningPhase::Typing(WarningTypingProgress::Running(cursor)) => {
                 self.typing(cursor).ok_or_else(progress_failure)
             }
-            WarningPhase::EscapeReady => Ok(native::Phase::EscapeReady),
-            WarningPhase::Escape => Ok(native::Phase::Escape),
+            WarningPhase::EscapeReady => Ok(ridley_warning_native::Phase::EscapeReady),
+            WarningPhase::Escape => Ok(ridley_warning_native::Phase::Escape),
             WarningPhase::Typing(WarningTypingProgress::EarlyEnd(_))
             | WarningPhase::SubtitleWait { .. } => Err(progress_failure()),
         }
     }
 
-    fn typing(&self, cursor: Cursor) -> Option<native::Phase> {
+    fn typing(&self, cursor: Cursor) -> Option<ridley_warning_native::Phase> {
         let count = match cursor {
             Cursor {
                 at: At::On(index), ..
@@ -251,18 +241,47 @@ impl Footprint {
             .english
             .get(..count)?
             .iter()
-            .filter(|cell| matches!(cell, native::TextCell::Letter(_)))
+            .filter(|cell| matches!(cell, ridley_warning_native::TextCell::Letter(_)))
             .count();
-        Some(native::Phase::Typing {
+        Some(ridley_warning_native::Phase::Typing {
             consumed: u16::try_from(count).ok()?,
             wait: cursor.hold.get().checked_sub(1)?,
             beat: if printed % 2 == 1 {
-                native::StrokeBeat::Audible
+                ridley_warning_native::StrokeBeat::Audible
             } else {
-                native::StrokeBeat::Silent
+                ridley_warning_native::StrokeBeat::Silent
             },
         })
     }
+}
+
+fn expected_fields(
+    frame: &Frame<'_>,
+    before: &ridley_warning_native::Cut,
+    expected: &ridley_warning_native::Cut,
+) -> Result<[Observation; 7], Outcome> {
+    let defeat = match (before.ridley, expected.ridley) {
+        (RidleyOutcome::Undefeated, RidleyOutcome::Defeated) => Some(CeresDefeat::MainBoss),
+        _ => None,
+    };
+    Ok([
+        outcome("phase", &expected.phase)?,
+        named("glow", i64::from(expected.glow)),
+        outcome("stage", &ObservedStage::read(expected.station))?,
+        outcome("main-boss", &expected.ridley)?,
+        outcome("defeat-offer", &defeat)?,
+        outcome(
+            "music",
+            &ridley_warning_native::music(frame.previous, frame.current)?,
+        )?,
+        named(
+            "stroke",
+            i64::from(ridley_warning_native::strokes(
+                frame.previous,
+                frame.current,
+            )?),
+        ),
+    ])
 }
 
 fn outcome<T: serde::Serialize>(field: &str, value: &T) -> Result<Observation, Outcome> {
@@ -277,31 +296,35 @@ fn named(field: &str, value: i64) -> Observation {
 struct Footprint {
     sheets: Vec<Range<usize>>,
     heading: Range<usize>,
-    english: Vec<native::TextCell>,
+    english: Vec<ridley_warning_native::TextCell>,
 }
 
 impl Footprint {
     fn new(rom: import::rom::Lorom<'_>) -> Option<Self> {
         Some(Self {
-            sheets: native::transfers(rom)?,
+            sheets: ridley_warning_native::transfers(rom)?,
             heading: 0x50cb..0x50d4,
-            english: native::text_cells(rom)?,
+            english: ridley_warning_native::text_cells(rom)?,
         })
     }
 
-    fn loaded(&self, phase: native::Phase) -> usize {
+    fn loaded(&self, phase: ridley_warning_native::Phase) -> usize {
         match phase {
-            native::Phase::Ready => 0,
-            native::Phase::Art(turn) => art_loaded(turn),
-            native::Phase::Heading(_)
-            | native::Phase::Typing { .. }
-            | native::Phase::EscapeReady
-            | native::Phase::Escape => self.sheets.len(),
+            ridley_warning_native::Phase::Ready => 0,
+            ridley_warning_native::Phase::Art(turn) => art_loaded(turn),
+            ridley_warning_native::Phase::Heading(_)
+            | ridley_warning_native::Phase::Typing { .. }
+            | ridley_warning_native::Phase::EscapeReady
+            | ridley_warning_native::Phase::Escape => self.sheets.len(),
         }
     }
 
-    fn text_writes(&self, previous: native::Phase, current: native::Phase) -> Range<usize> {
-        use native::{Phase, TextCell};
+    fn text_writes(
+        &self,
+        previous: ridley_warning_native::Phase,
+        current: ridley_warning_native::Phase,
+    ) -> Range<usize> {
+        use ridley_warning_native::{Phase, TextCell};
         match (previous, current) {
             (Phase::Art(_), Phase::Heading(_)) => self.heading.clone(),
             (
@@ -367,29 +390,33 @@ impl Footprint {
         }
     }
 
-    fn loaded_art(&self, phase: native::Phase) -> &[Range<usize>] {
+    fn loaded_art(&self, phase: ridley_warning_native::Phase) -> &[Range<usize>] {
         self.sheets.get(..self.loaded(phase)).unwrap_or_default()
     }
 
-    const fn caption_heading(&self, phase: native::Phase) -> Option<&Range<usize>> {
+    const fn caption_heading(&self, phase: ridley_warning_native::Phase) -> Option<&Range<usize>> {
         match phase {
-            native::Phase::Ready | native::Phase::Art(_) => None,
-            native::Phase::Heading(_)
-            | native::Phase::Typing { .. }
-            | native::Phase::EscapeReady
-            | native::Phase::Escape => Some(&self.heading),
+            ridley_warning_native::Phase::Ready | ridley_warning_native::Phase::Art(_) => None,
+            ridley_warning_native::Phase::Heading(_)
+            | ridley_warning_native::Phase::Typing { .. }
+            | ridley_warning_native::Phase::EscapeReady
+            | ridley_warning_native::Phase::Escape => Some(&self.heading),
         }
     }
 
-    fn consumed_letters(&self, phase: native::Phase) -> usize {
+    fn consumed_letters(&self, phase: ridley_warning_native::Phase) -> usize {
         match phase {
-            native::Phase::Ready | native::Phase::Art(_) | native::Phase::Heading(_) => 0,
-            native::Phase::Typing { consumed, .. } => usize::from(consumed),
-            native::Phase::EscapeReady | native::Phase::Escape => self.english.len(),
+            ridley_warning_native::Phase::Ready
+            | ridley_warning_native::Phase::Art(_)
+            | ridley_warning_native::Phase::Heading(_) => 0,
+            ridley_warning_native::Phase::Typing { consumed, .. } => usize::from(consumed),
+            ridley_warning_native::Phase::EscapeReady | ridley_warning_native::Phase::Escape => {
+                self.english.len()
+            }
         }
     }
 
-    fn captions(&self, phase: native::Phase, plane: WarningPlane) -> Vec<usize> {
+    fn captions(&self, phase: ridley_warning_native::Phase, plane: WarningPlane) -> Vec<usize> {
         self.caption_heading(phase)
             .cloned()
             .into_iter()
@@ -399,10 +426,12 @@ impl Footprint {
                     .iter()
                     .take(self.consumed_letters(phase))
                     .filter_map(|cell| match (cell, plane) {
-                        (native::TextCell::Blank(_), WarningPlane::Unadmitted) => None,
+                        (ridley_warning_native::TextCell::Blank(_), WarningPlane::Unadmitted) => {
+                            None
+                        }
                         (
-                            &native::TextCell::Letter(position)
-                            | &native::TextCell::Blank(position),
+                            &ridley_warning_native::TextCell::Letter(position)
+                            | &ridley_warning_native::TextCell::Blank(position),
                             _,
                         ) => Some(position),
                     }),

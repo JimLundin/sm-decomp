@@ -1,8 +1,15 @@
 use super::{Mark, ShapeNumber, Slope, State, live_grid};
 use types::room_cell::{CellKind, RoomCell, RoomMarkFlag, TerrainGeometry};
 
-#[test]
-fn shaft_grid_projection_checks_the_resolved_mark_even_after_a_seal() {
+struct SealedSlope {
+    geometry: [[types::Quarter; 2]; 2],
+    slopes: tilemap::SlopeShapes,
+    state: State,
+    mark: types::room_cell::SlopeMark,
+    original: RoomCell,
+}
+
+fn sealed_slope() -> SealedSlope {
     use types::Quarter::{Open, Solid};
     let geometry = [[Solid, Open], [Open, Open]];
     let slopes =
@@ -30,6 +37,24 @@ fn shaft_grid_projection_checks_the_resolved_mark_even_after_a_seal() {
         look: types::Look::default(),
         mark: Mark::Slope(mark),
     };
+    SealedSlope {
+        geometry,
+        slopes,
+        state,
+        mark,
+        original,
+    }
+}
+
+#[test]
+fn shaft_grid_projection_checks_the_resolved_mark_even_after_a_seal() {
+    let SealedSlope {
+        geometry,
+        slopes,
+        state,
+        mark,
+        original,
+    } = sealed_slope();
     let admit = |cell| tilemap::RoomCells::new(1, Vec::from([cell])).unwrap();
     assert_eq!(
         live_grid(&state, &admit(original.clone()), &slopes).unwrap(),

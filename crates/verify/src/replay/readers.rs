@@ -4,7 +4,7 @@ use super::{audio, data_failure, movement};
 use crate::cache::Cache;
 use crate::lock::Frame;
 use crate::replay::cache_failure;
-use game::production::{Production, ProductionOutputs};
+use game::production::{Production, ProductionOutputs, SceneOutputs};
 
 pub(crate) enum InputReader {
     Blackout(CutTape<game::production::blackout::Cut>),
@@ -267,44 +267,47 @@ impl ActualReader {
     fn accept_scene(
         &self,
         inputs: &InputReader,
-        scene: game::production::SceneOutputs,
-        (production, cut): (&Production, u64),
+        scene: SceneOutputs,
+        turn: &Projection<'_>,
     ) -> Result<Vec<Observation>, Outcome> {
-        use game::production::SceneOutputs;
         match (self, inputs, scene) {
             (Self::Intro, InputReader::Intro(_), SceneOutputs::Intro(report)) => {
-                super::played::intro::indexed::actual(production, report.as_deref())
+                super::played::intro::indexed::actual(turn.production, report.as_deref())
             }
             (
                 &Self::IntroRooms { missiles },
                 InputReader::IntroRooms(_),
                 SceneOutputs::IntroRooms(_),
-            ) => super::intro_rooms::actual(production, missiles),
+            ) => super::intro_rooms::actual(turn.production, missiles),
             (
                 Self::Flashback,
                 InputReader::Flashback(flashback_inputs),
                 SceneOutputs::Flashback(output),
-            ) => super::flashback::actual(production, &output, Some((flashback_inputs, cut))),
+            ) => super::flashback::actual(
+                turn.production,
+                &output,
+                Some((flashback_inputs, turn.cut)),
+            ),
             (Self::Playback, InputReader::Playback(_), SceneOutputs::Playback(output)) => {
-                super::playback::actual(production, output)
+                super::playback::actual(turn.production, output)
             }
             (
                 Self::Discovery(projection),
                 InputReader::Discovery(_),
                 SceneOutputs::Discovery(output),
-            ) => super::discovery::actual(production, projection, Some(&output)),
+            ) => super::discovery::actual(turn.production, projection, Some(&output)),
             (
                 Self::LandingSite,
                 InputReader::LandingSite(_),
                 SceneOutputs::Escape(game::production::escape_departure::Output::LandingSite),
-            ) => super::landing_site::actual(production),
+            ) => super::landing_site::actual(turn.production),
             (Self::StandingBody, InputReader::Blackout(_), SceneOutputs::Blackout(out)) => {
-                super::blackout::standing::actual(production, &out)
+                super::blackout::standing::actual(turn.production, &out)
             }
             (&Self::Blackout(entry), InputReader::Blackout(_), SceneOutputs::Blackout(out)) => {
-                super::blackout::actual(production, &out, entry)
+                super::blackout::actual(turn.production, &out, entry)
             }
-            _ => Err(data_failure(Some(cut), "selected scene output")),
+            _ => Err(data_failure(Some(turn.cut), "selected scene output")),
         }
     }
 
@@ -323,23 +326,11 @@ impl ActualReader {
     fn accept_any(
         &mut self,
         inputs: &InputReader,
-        projection: Projection<'_>,
+        mut projection: Projection<'_>,
     ) -> Result<Vec<Observation>, Outcome> {
-        let Projection {
-            production,
-            mut outputs,
-            cut,
-        } = projection;
-        match outputs.scene.take() {
-            Some(scene) => self.accept_scene(inputs, scene, (production, cut)),
-            None => self.accept_bus(
-                inputs,
-                Projection {
-                    production,
-                    outputs,
-                    cut,
-                },
-            ),
+        match projection.outputs.scene.take() {
+            Some(scene) => self.accept_scene(inputs, scene, &projection),
+            None => self.accept_bus(inputs, projection),
         }
     }
 
@@ -358,10 +349,7 @@ impl ActualReader {
                 super::intro_missiles::actual_turn(production, bus, cut)
             }
             (Self::MovementTouchdown(retained), InputReader::MovementTouchdown(_), bus) => {
-                let touchdown_outputs = Box::new(super::movement_touchdown::outputs(bus, cut)?);
-                let fields = super::movement_touchdown::actual(production, &touchdown_outputs)?;
-                let _ = retained.replace(touchdown_outputs);
-                Ok(fields)
+                touchdown_turn(retained, production, bus, cut)
             }
             (Self::SenderOffer(group, observed), InputReader::SenderOffer(_), bus) => {
                 super::sender_offer::verify_report(
@@ -373,22 +361,14 @@ impl ActualReader {
                 super::sender_offer::actual(production, *group)
             }
             (Self::NativeSearch(retained), InputReader::NativeSearch(_), search_outputs) => {
-                let recorded_outputs = search_outputs
-                    .movement
-                    .ok_or_else(|| data_failure(Some(cut), "native search movement output"))?;
-                let fields = super::touched_cells::actual(&recorded_outputs)?;
-                let _ = retained.replace(Box::new(recorded_outputs));
-                Ok(fields)
+                native_search_turn(retained, search_outputs, cut)
             }
             (Self::Recorded(actual), InputReader::Recorded(_), recorded) => {
                 actual.accept(production, &recorded, cut)
             }
             (Self::Audio(aliases), InputReader::Audio(_), _) => audio::actual(production, aliases),
             (Self::Movement, InputReader::Movement { .. }, movement_outputs) => {
-                let movement = movement_outputs
-                    .movement
-                    .ok_or_else(|| data_failure(Some(cut), "movement output"))?;
-                movement_actual(production, &movement, cut)
+                movement_turn(production, movement_outputs, cut)
             }
             _ => Err(data_failure(Some(cut), "actual projection scope")),
         }
@@ -448,6 +428,42 @@ impl ActualReader {
             | Self::Movement => None,
         }
     }
+}
+
+fn touchdown_turn(
+    retained: &mut Option<Box<super::movement_touchdown::Outputs>>,
+    production: &Production,
+    bus: ProductionOutputs,
+    cut: u64,
+) -> Result<Vec<Observation>, Outcome> {
+    let touchdown_outputs = Box::new(super::movement_touchdown::outputs(bus, cut)?);
+    let fields = super::movement_touchdown::actual(production, &touchdown_outputs)?;
+    let _ = retained.replace(touchdown_outputs);
+    Ok(fields)
+}
+
+fn native_search_turn(
+    retained: &mut Option<Box<player::movement::Outcome>>,
+    search_outputs: ProductionOutputs,
+    cut: u64,
+) -> Result<Vec<Observation>, Outcome> {
+    let recorded_outputs = search_outputs
+        .movement
+        .ok_or_else(|| data_failure(Some(cut), "native search movement output"))?;
+    let fields = super::touched_cells::actual(&recorded_outputs)?;
+    let _ = retained.replace(Box::new(recorded_outputs));
+    Ok(fields)
+}
+
+fn movement_turn(
+    production: &Production,
+    movement_outputs: ProductionOutputs,
+    cut: u64,
+) -> Result<Vec<Observation>, Outcome> {
+    let movement = movement_outputs
+        .movement
+        .ok_or_else(|| data_failure(Some(cut), "movement output"))?;
+    movement_actual(production, &movement, cut)
 }
 
 fn movement_null(production: &Production) -> Result<Vec<Observation>, Outcome> {

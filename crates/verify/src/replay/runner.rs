@@ -392,20 +392,9 @@ fn continue_checkpoint(
     suffix: CheckpointSuffix<'_>,
     checkpoint: &CutCheckpoint,
 ) -> Result<SaveWrite, Outcome> {
-    let CutCheckpoint {
-        saved,
-        actual: projection,
-        ..
-    } = checkpoint;
     let start = checkpoint.cut;
     let failed = Outcome::CheckpointFailure { cut: start };
-    let mut restored = Restored {
-        production: proof
-            .production
-            .restore_from(saved)
-            .map_err(|_| failed.clone())?,
-        actual: projection.clone(),
-    };
+    let mut restored = restore_checkpoint(proof, checkpoint, &failed)?;
     let write = pending_write(&restored.production);
     let compared_suffix = proof
         .schedule
@@ -434,6 +423,34 @@ fn continue_checkpoint(
         }
     }
     check_boundary(proof, &mut restored, suffix.stop, &failed)?;
+    settled(proof, &restored, write, failed)
+}
+
+fn restore_checkpoint(
+    proof: &ScheduledReplay,
+    checkpoint: &CutCheckpoint,
+    failed: &Outcome,
+) -> Result<Restored, Outcome> {
+    let CutCheckpoint {
+        saved,
+        actual: projection,
+        ..
+    } = checkpoint;
+    Ok(Restored {
+        production: proof
+            .production
+            .restore_from(saved)
+            .map_err(|_| failed.clone())?,
+        actual: projection.clone(),
+    })
+}
+
+fn settled(
+    proof: &ScheduledReplay,
+    restored: &Restored,
+    write: SaveWrite,
+    failed: Outcome,
+) -> Result<SaveWrite, Outcome> {
     if restored.production.state() != proof.production.state()
         || !has_touchdown_agreement(&proof.inputs, &restored.actual, &proof.actual)
     {

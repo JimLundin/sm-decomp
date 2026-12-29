@@ -7,6 +7,23 @@ use types::Pair;
 use verify::cache::Cache;
 use verify::lock::{Frame, Lock, RowId};
 
+fn word(wram: &[u8], offset: usize) -> Option<u16> {
+    wram.get(offset..)
+        .and_then(|tail| tail.first_chunk::<2>())
+        .copied()
+        .map(u16::from_le_bytes)
+}
+
+fn smoke_origin(wram: &[u8]) -> Option<Pair<i32>> {
+    let first = (0_usize..36)
+        .step_by(2)
+        .find(|&slot| word(wram, slot.strict_add(0x1997)) == Some(0xe509))?;
+    Some(Pair {
+        x: on_screen(word(wram, first.strict_add(0x1a4b))?, word(wram, 0x0911)?).saturating_sub(1),
+        y: on_screen(word(wram, first.strict_add(0x1a93))?, word(wram, 0x0915)?).saturating_sub(1),
+    })
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn first_smoke_picture_matches_the_prepared_and_published_oam_prefix() {
@@ -17,24 +34,7 @@ fn first_smoke_picture_matches_the_prepared_and_published_oam_prefix() {
     let mut record = |cut| cache.record(Frame(cut)).unwrap();
     let actor = record(241);
     let published = record(243);
-    let word = |offset: usize| {
-        u16::from_le_bytes(
-            actor
-                .wram
-                .get(offset..)
-                .and_then(|tail| tail.first_chunk::<2>())
-                .copied()
-                .unwrap(),
-        )
-    };
-    let first = (0_usize..36)
-        .step_by(2)
-        .find(|slot| word(0x1997 + slot) == 0xe509)
-        .unwrap();
-    let origin = Pair {
-        x: on_screen(word(0x1a4b + first), word(0x0911)).saturating_sub(1),
-        y: on_screen(word(0x1a93 + first), word(0x0915)).saturating_sub(1),
-    };
+    let origin = smoke_origin(&actor.wram).unwrap();
 
     let rom = Rom::new(std::fs::read(path("SM_ROM")).unwrap()).unwrap();
     let content = import::content(&rom).unwrap().content;

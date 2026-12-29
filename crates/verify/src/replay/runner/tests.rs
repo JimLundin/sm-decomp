@@ -169,9 +169,7 @@ fn check_divergent(proof: &mut super::ScheduledReplay, divergent: &[super::CutCh
     assert_eq!(fresh.counts.restorations, 1);
 }
 
-#[test]
-#[ignore = "private pinned native capture"]
-fn native_expected_mutation_cannot_change_carried_production() {
+fn native_control_case() -> super::Case {
     let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
     let indexed_case = index
         .cases
@@ -180,16 +178,26 @@ fn native_expected_mutation_cannot_change_carried_production() {
         .unwrap()
         .clone();
     let end = crate::replay::index::End { cut_inclusive: 1 };
-    let case = super::Case {
+    super::Case {
         end,
         checkpoints: super::Checkpoints::Omitted,
         ..indexed_case
-    };
-    let sources = Sources {
+    }
+}
+
+fn native_control_sources() -> Sources {
+    Sources {
         native: std::env::var_os("SM_AUDIO_NATIVE").unwrap().into(),
         rom: std::env::var_os("SM_ROM").unwrap().into(),
         ..Sources::default()
-    };
+    }
+}
+
+#[test]
+#[ignore = "private pinned native capture"]
+fn native_expected_mutation_cannot_change_carried_production() {
+    let case = native_control_case();
+    let sources = native_control_sources();
     let mut reference = admission::admit(&case, &sources).unwrap();
     let mut altered = admission::admit(&case, &sources).unwrap();
     for admitted in [&mut reference, &mut altered] {
