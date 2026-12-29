@@ -24,7 +24,7 @@ fn scene(brain: Vec<Step<Clip<ClipImage>>>) -> Scene {
     let ring = |motion| show(RingLook { image, motion }, Frames::ONE);
     Scene {
         scene: EncounterContent {
-            normal_palette: render::RowColours([render::Colour::BLACK; 16]),
+            normal_palette: render::RowColours::BLACK,
             brain: Program(brain),
             ring: Program(Vec::from([
                 ring(RingMotion::Forming),

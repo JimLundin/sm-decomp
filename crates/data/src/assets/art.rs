@@ -5,8 +5,6 @@ pub const TILE_SIDE: usize = 8;
 
 pub use render::{Colour, ROW_COLOURS, RowColours};
 
-pub const BLACK_ROW: RowColours = RowColours([Colour::BLACK; ROW_COLOURS]);
-
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 #[serde(from = "Vec<[u16; ROW_COLOURS]>", into = "Vec<[u16; ROW_COLOURS]>")]
 pub struct PaletteSet(Vec<PaletteRowBits>);

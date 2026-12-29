@@ -57,8 +57,6 @@ struct OneClip {
     pulse_colours: PulseColours,
 }
 
-const BLACK_ROW: RowColours = RowColours([Colour::BLACK; 16]);
-
 fn even_pace() -> Pace {
     Pace(Vec::from([hold(3), hold(3)]))
 }
@@ -68,7 +66,7 @@ fn stage_pace(_: BoostStage) -> Pace {
 }
 
 const fn black_suit(_: Suit) -> RowColours {
-    BLACK_ROW
+    RowColours::BLACK
 }
 
 impl OneClip {
@@ -80,9 +78,9 @@ impl OneClip {
                 boosted: EnumMap::from_fn(stage_pace),
             },
             pulse_colours: PulseColours {
-                hurt: BLACK_ROW,
+                hurt: RowColours::BLACK,
                 suits: EnumMap::from_fn(black_suit),
-                cinematic_grey: BLACK_ROW,
+                cinematic_grey: RowColours::BLACK,
             },
         }
     }
@@ -552,7 +550,7 @@ const VARIA_MARK: RowColours = RowColours([Colour::from_channels([0, 1, 0]); ren
 const fn varia_marked(suit: Suit) -> RowColours {
     match suit {
         Suit::Varia => VARIA_MARK,
-        Suit::Power | Suit::Gravity => BLACK_ROW,
+        Suit::Power | Suit::Gravity => RowColours::BLACK,
     }
 }
 

@@ -7,7 +7,7 @@ use core::num;
 
 use light_vectors::{RulesRow, ScreenRow};
 use render::light::{FadeCount, Level};
-use render::{Colour, OwnerSets, Palette, ROW_COLOURS, RowColours, SeenColours, SpriteSet};
+use render::{Colour, OwnerSets, Palette, RowColours, SeenColours, SpriteSet};
 use scenes::arrival::state::{ArrivalStage, ArrivalState, PauseFrames, StatusBarWait};
 use scenes::arrival::{
     ArrivalReport, ArrivalScene, LoadingNews, NewGameBegun, NewGameStart, Rules, Start,
@@ -211,8 +211,6 @@ struct IndexedNow {
     now: Colour,
 }
 
-const BLACK_ROW: RowColours = RowColours([Colour::BLACK; ROW_COLOURS]);
-
 const HER_SPRITE_SET: u8 = 4;
 
 fn owner_sets() -> OwnerSets {
@@ -259,7 +257,7 @@ fn goal_after(Palette(before): &Palette, listed: Option<&Vec<IndexedGoal>>) -> P
 
 fn start(inputs: Option<&InputsRow>) -> Start {
     let arrival_x = inputs.map(|row| row.arrival_x).unwrap_or_default();
-    let own = || inputs.and_then(|row| row.own).unwrap_or(BLACK_ROW);
+    let own = || inputs.and_then(|row| row.own).unwrap_or(RowColours::BLACK);
     let Some(given) = inputs.and_then(|row| row.start.as_ref()) else {
         return Start {
             place: Pair {

@@ -67,6 +67,8 @@ pub const ROW_COLOURS: usize = 16;
 pub struct RowColours(pub [Colour; ROW_COLOURS]);
 
 impl RowColours {
+    pub const BLACK: Self = Self([Colour::BLACK; ROW_COLOURS]);
+
     #[must_use]
     pub const fn seen(self) -> SeenColours {
         let [_, visible @ ..] = self.0;
