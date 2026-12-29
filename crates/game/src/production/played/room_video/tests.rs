@@ -271,17 +271,26 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
 
     let mut restored_room = restore(staged);
     assert_eq!(restored_room.picture, picture);
-    assert_eq!(restored_room.shaft_bg2_shadow().unwrap()[0], 0x00ff);
-    assert_eq!(restored_room.video.memory.vram.as_slice()[shadow.start], 0);
+    assert_eq!(
+        restored_room.shaft_bg2_shadow().unwrap().first(),
+        Some(&0x00ff)
+    );
+    assert_eq!(
+        restored_room.video.memory.vram.as_slice().get(shadow.start),
+        Some(&0)
+    );
     assert_eq!(restored_room.video.memory.oam.low[0].x, 0);
     assert_eq!(restored_room.video.committed.scroll[1], Scroll::default());
 
     publish_restored_shaft(&mut restored_room, source);
     let published = restored_room.video.memory.vram.as_slice();
-    assert_eq!(published[enemy_sheet], 0x4888);
-    assert_eq!(published[enemy_sheet + TILE_SIDE], 0x1424);
-    assert_eq!(published[shadow.start], 0);
-    assert_eq!(restored_room.shaft_bg2_shadow().unwrap()[0], 0x00ff);
+    assert_eq!(published.get(enemy_sheet), Some(&0x4888));
+    assert_eq!(published.get(enemy_sheet + TILE_SIDE), Some(&0x1424));
+    assert_eq!(published.get(shadow.start), Some(&0));
+    assert_eq!(
+        restored_room.shaft_bg2_shadow().unwrap().first(),
+        Some(&0x00ff)
+    );
     assert_eq!(restored_room.video.committed.scroll[1], STAGED_BACK_SCROLL);
     assert_eq!(
         restored_room.pending_platform(),
