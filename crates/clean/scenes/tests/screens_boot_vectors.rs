@@ -243,8 +243,7 @@ fn stage_at(position: Cursor, hold_left: Option<LogoHoldFrames>) -> StageRecord 
         DIMMING => Some(StageRecord::Dimming),
         SOUND_LOADING => Some(StageRecord::SoundLoading),
         SETTLING => Some(StageRecord::Settling),
-        _ if hold_left.is_some() => Some(StageRecord::Held),
-        _ => None,
+        _ => hold_left.map(|_| StageRecord::Held),
     };
     assert_ne!(found, None, "unrecognized boot position {position:?}");
     found.expect("unrecognized boot position")
