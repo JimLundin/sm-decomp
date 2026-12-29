@@ -826,10 +826,7 @@ fn check_warning_roster(frame: &PopulationFrame, returned: &CeresRidley, next: W
     assert_eq!(current_actors.warning(), Some(next));
     assert_eq!(current_actors.ridley(), None);
     assert_eq!(current_actors.last_ridley(), Some(returned));
-    assert_eq!(
-        frame.station.colours().cloned().collect::<Vec<_>>(),
-        [ShownColours::Glow]
-    );
+    assert_eq!(frame.station.colours(), [ShownColours::Glow]);
     let vent = Vent {
         phase: VentPhase::AwaitingFirstPuff(FirstPuffWait::new(1).unwrap()),
         ..VENT

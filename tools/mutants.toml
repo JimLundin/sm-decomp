@@ -664,8 +664,8 @@ case = "chain-any-0005-E06B/0-320"
 name = "played-baby-glow-skipped"
 responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
-before = "for shown in frame.colours() {"
-after = "for shown in frame.colours() {\n        if matches!(shown, ShownColours::Ridley(actors::bosses::ridley::colours::RidleyColours::Baby, _)) { continue; }"
+before = "for shown in &frame.colours() {"
+after = "for shown in &frame.colours() {\n        if matches!(shown, ShownColours::Ridley(actors::bosses::ridley::colours::RidleyColours::Baby, _)) { continue; }"
 case = "chain-any-0006-E0B5/0-300"
 
 [[fault]]
@@ -836,8 +836,8 @@ name = "played-ridley-eye-not-shown"
 rule = "boss-ceres-ridley/EyeFadesIn"
 responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
-before = "for shown in frame.colours() {"
-after = "for shown in frame.colours() {\n        if matches!(shown, ShownColours::Ridley(actors::bosses::ridley::colours::RidleyColours::Eye, _)) { continue; }"
+before = "for shown in &frame.colours() {"
+after = "for shown in &frame.colours() {\n        if matches!(shown, ShownColours::Ridley(actors::bosses::ridley::colours::RidleyColours::Eye, _)) { continue; }"
 case = "chain-any-0006-E0B5/0-538"
 
 [[fault]]
