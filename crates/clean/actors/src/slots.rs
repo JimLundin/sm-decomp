@@ -137,12 +137,16 @@ impl<T, const N: usize> Slots<T, N> {
         slot: Slot,
         turn: &mut impl FnMut(Slot, T) -> Turned<T, A>,
     ) {
-        if let Some(place) = self.places.get_mut(slot.index())
-            && let Some(occupant) = place.take()
-        {
+        if let Some(occupant) = self.places.get_mut(slot.index()).and_then(Option::take) {
             let Turned { stays, arrivals } = turn(slot, occupant);
-            stay(place, stays);
+            self.keep(slot, stays);
             self.place(arrivals);
+        }
+    }
+
+    fn keep(&mut self, slot: Slot, stays: Option<T>) {
+        if let Some(place) = self.places.get_mut(slot.index()) {
+            stay(place, stays);
         }
     }
 

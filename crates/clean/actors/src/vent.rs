@@ -125,12 +125,10 @@ impl Vent {
     #[must_use]
     pub fn restore(self, programs: &VentPrograms) -> Option<Self> {
         match self.phase {
-            VentPhase::Playing(cursor) if !programs.for_facing(self.facing).can_admit(cursor) => {
-                None
+            VentPhase::Playing(cursor) => {
+                Some(self).filter(|vent| programs.for_facing(vent.facing).can_admit(cursor))
             }
-            VentPhase::AwaitingFirstPuff(_) | VentPhase::Placed(_) | VentPhase::Playing(_) => {
-                Some(self)
-            }
+            VentPhase::AwaitingFirstPuff(_) | VentPhase::Placed(_) => Some(self),
         }
     }
 

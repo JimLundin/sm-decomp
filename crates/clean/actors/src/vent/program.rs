@@ -191,7 +191,7 @@ impl VentProgram {
             Step::Show {
                 shows: VentImage::Hidden,
                 hold: VentHold::Rest,
-            } if hold.get() <= LONGEST_REST => Some(VentPicture::Rest { hold }),
+            } => rest_picture(hold),
             Step::Show { .. }
             | Step::Goto(_)
             | Step::Repeat { .. }
@@ -215,6 +215,14 @@ impl VentProgram {
 
     pub(super) fn run(&self, cursor: Cursor, rest: NonZeroU8) -> Option<Cursor> {
         program::run(cursor, &self.0, &mut VentTurnHold(rest)).after
+    }
+}
+
+const fn rest_picture(hold: Frames) -> Option<VentPicture> {
+    if hold.get() <= LONGEST_REST {
+        Some(VentPicture::Rest { hold })
+    } else {
+        None
     }
 }
 

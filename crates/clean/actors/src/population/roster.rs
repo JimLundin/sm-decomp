@@ -524,11 +524,20 @@ pub fn blocking<'a>(
 
 fn admit(roster: &[StationActor]) -> Result<(), RosterRefused> {
     if roster.len() > STATION_SLOTS {
-        return Err(RosterRefused::OverCapacity);
+        Err(RosterRefused::OverCapacity)
+    } else {
+        match roster.split_first() {
+            Some((first, rest)) => admit_order(first, rest, roster),
+            None => Ok(()),
+        }
     }
-    let Some((first, rest)) = roster.split_first() else {
-        return Ok(());
-    };
+}
+
+fn admit_order(
+    first: &StationActor,
+    rest: &[StationActor],
+    roster: &[StationActor],
+) -> Result<(), RosterRefused> {
     let head = match first {
         StationActor::Head(head) => Some(head.as_ref()),
         StationActor::Room(_) => None,
@@ -541,14 +550,29 @@ fn admit(roster: &[StationActor]) -> Result<(), RosterRefused> {
             Some(_) => RosterRefused::SecondHead,
             None => RosterRefused::LateHead,
         })
-    } else if let Some(HeadActor::Warning { last, .. }) = head
-        && !last.phase.is_warning_ready()
-    {
-        Err(RosterRefused::WarningBeforeReturn)
-    } else if !matches!(head, Some(HeadActor::Overlay(_)))
-        && roster
-            .iter()
-            .any(|actor| matches!(actor, StationActor::Room(RoomActor::MountedVent(_))))
+    } else {
+        admit_head(head, roster)
+    }
+}
+
+fn admit_head(head: Option<&HeadActor>, roster: &[StationActor]) -> Result<(), RosterRefused> {
+    match head {
+        Some(HeadActor::Overlay(_)) => Ok(()),
+        Some(HeadActor::Warning { last, .. }) => {
+            if last.phase.is_warning_ready() {
+                admit_vents(roster)
+            } else {
+                Err(RosterRefused::WarningBeforeReturn)
+            }
+        }
+        Some(HeadActor::Lights | HeadActor::Ridley(_)) | None => admit_vents(roster),
+    }
+}
+
+fn admit_vents(roster: &[StationActor]) -> Result<(), RosterRefused> {
+    if roster
+        .iter()
+        .any(|actor| matches!(actor, StationActor::Room(RoomActor::MountedVent(_))))
     {
         Err(RosterRefused::MountedVentWithoutOverlay)
     } else {
