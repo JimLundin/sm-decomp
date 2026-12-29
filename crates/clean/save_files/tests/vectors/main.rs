@@ -1045,10 +1045,11 @@ fn resumed_after_checkpoint(
 fn save(vector: &Vector, path: SavePath) -> Facts {
     let slot = vector.setup.slot();
     let initial = vector.owner();
+    let initial_state = initial.state;
     let mut pending_owner = SaveFiles {
         state: SaveFilesState {
             active: Some(slot),
-            ..initial.state
+            ..initial_state
         },
         ..initial
     };

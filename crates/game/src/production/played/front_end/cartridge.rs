@@ -331,9 +331,10 @@ impl State {
     ) -> Result<Option<FrameOfWork>, Fault> {
         if is_reporting_menu(self) {
             let mut ahead = self.clone();
+            let unfinished = frame.end;
             let ending = FrameInput {
                 work: scenes::menu::FrameEnd::OneFinished(frame.in_flight),
-                ..frame.end
+                ..unfinished
             };
             let mut ahead_clock = clock;
             let session = Session {
