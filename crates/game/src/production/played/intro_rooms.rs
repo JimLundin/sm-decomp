@@ -590,6 +590,21 @@ impl Scoped {
         )
     }
 
+    const fn scoped_samus(
+        &self,
+        movement: &player::movement::Samus,
+        appearance: &player::appearance::Appearance,
+        figure: Figure,
+    ) -> player::State {
+        player::State {
+            movement: *movement,
+            appearance: *appearance,
+            figure,
+            last_draw_jump: self.last_draw_jump,
+            travelled: self.travelled,
+        }
+    }
+
     pub(crate) fn advance(
         &mut self,
         (movement, appearance, figure): (
@@ -600,16 +615,9 @@ impl Scoped {
         input: Opportunity,
         environment: RoomMotion<'_>,
     ) -> Result<Option<FirstTurn>, Fault> {
-        let samus = player::State {
-            movement: *movement,
-            appearance: *appearance,
-            figure: *figure,
-            last_draw_jump: self.last_draw_jump,
-            travelled: self.travelled,
-        };
         let mut state = State {
             actor: Actor {
-                samus,
+                samus: self.scoped_samus(movement, appearance, *figure),
                 health: self.health,
                 shots: (),
                 carry: self.carry.clone(),
