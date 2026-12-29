@@ -576,14 +576,14 @@ pub fn check_mounted_vents(world: &World, starts: &Starts) -> Result<(), Refused
 fn has_invalid_entry(world: &World, starts: &Starts, room: RoomId) -> bool {
     world
         .doorways()
-        .any(|doorway| doorway.room == room && !turns_to_shaft(world, doorway.id))
+        .any(|doorway| doorway.room == room && !is_shaft_turn(world, doorway.id))
         || key(room).is_none()
         || !starts
             .entering(room)
-            .all(|place| matches!(place.doorway, Some(door) if turns_to_shaft(world, door)))
+            .all(|place| matches!(place.doorway, Some(door) if is_shaft_turn(world, door)))
 }
 
-fn turns_to_shaft(world: &World, door: DoorwayId) -> bool {
+fn is_shaft_turn(world: &World, door: DoorwayId) -> bool {
     matches!(world.doorway(door), Some(doorway) if doorway.rule == DoorRule::ToCeresElevatorShaft)
 }
 
