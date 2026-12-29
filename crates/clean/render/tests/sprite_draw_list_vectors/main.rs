@@ -38,7 +38,7 @@ struct FrameVector {
     id: String,
     slots: Option<u16>,
     order: SpriteFrameOrder,
-    figures: FigureRows,
+    figures: BTreeMap<String, Vec<PieceRow>>,
     requests: Vec<RequestRow>,
     sprites: Vec<WriteRow>,
     #[serde(default)]
@@ -51,8 +51,6 @@ struct FrameVector {
     #[serde(rename = "entries")]
     _entries: Vec<String>,
 }
-
-type FigureRows = BTreeMap<String, Vec<PieceRow>>;
 
 #[derive(Debug, PartialEq, Eq)]
 struct SurvivingLook {
@@ -324,7 +322,7 @@ fn figure(entries: &[PieceRow]) -> SpriteFigure {
     SpriteFigure::new(piece_rows(entries), Vec::new()).unwrap()
 }
 
-fn figures(rows: &FigureRows) -> BTreeMap<String, SpriteFigure> {
+fn figures(rows: &BTreeMap<String, Vec<PieceRow>>) -> BTreeMap<String, SpriteFigure> {
     rows.iter()
         .map(|(key, entries)| (key.clone(), figure(entries)))
         .collect()
