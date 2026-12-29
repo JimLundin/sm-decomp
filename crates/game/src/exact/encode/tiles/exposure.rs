@@ -69,7 +69,10 @@ pub fn expose(
     };
     let base = match target {
         ExposureTarget::Front => front,
-        ExposureTarget::Back { gap } => VramWord(types::bounded::subtract_words(front.0, gap.0)),
+        ExposureTarget::Back { gap: VramWord(gap) } => {
+            let VramWord(front_word) = front;
+            VramWord(types::bounded::subtract_words(front_word, gap))
+        }
     };
     let blocks: Vec<BlockLook> = looks.into_iter().collect();
     let parts = UploadParts::at(Tilemap { base }, placed.first_block, placed.axis);
@@ -240,7 +243,10 @@ impl TransferRoute {
         };
         let second = match axis {
             LineAxis::Column => to.wrapping_offset(1),
-            LineAxis::Row => VramWord(to.0 | ROW_HALF_OFFSET),
+            LineAxis::Row => {
+                let VramWord(first) = to;
+                VramWord(first | ROW_HALF_OFFSET)
+            }
         };
         Self {
             step,
