@@ -231,17 +231,20 @@ pub(crate) fn expected(
     bytes: &[u8],
     content: &appearance::Content,
 ) -> Result<Vec<Observation>, Outcome> {
-    let mut fields = Vec::from([state_observation(
-        COMPLETE_MOVEMENT,
-        &movement::seed(bytes)?,
-    )?]);
-    fields.extend(movement::expected(bytes, &movement::POSITION)?);
+    let seed = state_observation(COMPLETE_MOVEMENT, &movement::seed(bytes)?)?;
+    let position = movement::expected(bytes, &movement::POSITION)?;
     let drawn = appearance::running_animation(bytes, content)?;
-    fields.extend(appearance::initial(drawn.animation, content)?);
-    fields.push(playing_observation(drawn.figure)?);
-    fields.extend(camera::expected(bytes)?);
-    fields.extend(movement::expected(bytes, &movement::TRAVELS)?);
-    Ok(fields)
+    let initial = appearance::initial(drawn.animation, content)?;
+    let playing = playing_observation(drawn.figure)?;
+    let camera = camera::expected(bytes)?;
+    let travels = movement::expected(bytes, &movement::TRAVELS)?;
+    Ok(std::iter::once(seed)
+        .chain(position)
+        .chain(initial)
+        .chain([playing])
+        .chain(camera)
+        .chain(travels)
+        .collect())
 }
 
 pub(crate) fn played_observations(
@@ -250,24 +253,27 @@ pub(crate) fn played_observations(
     movement: Option<&player::movement::Outcome>,
 ) -> Result<Vec<Observation>, Outcome> {
     let samus = &state.samus.movement;
-    let mut fields = Vec::from([
+    let carried = [
         state_observation(COMPLETE_MOVEMENT, samus)?,
         Observation::quantity("movement.position.x", i64::from(samus.position.x.0)),
         Observation::quantity("movement.position.y", i64::from(samus.position.y.0)),
-    ]);
-    fields.extend(appearance::actual(&state.samus.appearance, content)?);
-    fields.push(playing_observation(state.samus.figure)?);
-    fields.extend(camera::initial(&state.camera));
-    fields.extend(
-        [
-            player::movement::Direction::Left,
-            player::movement::Direction::Right,
-            player::movement::Direction::Up,
-            player::movement::Direction::Down,
-        ]
-        .map(|direction| travel_observation(movement, direction)),
-    );
-    Ok(fields)
+    ];
+    let appearance = appearance::actual(&state.samus.appearance, content)?;
+    let playing = playing_observation(state.samus.figure)?;
+    let travels = [
+        player::movement::Direction::Left,
+        player::movement::Direction::Right,
+        player::movement::Direction::Up,
+        player::movement::Direction::Down,
+    ]
+    .map(|direction| travel_observation(movement, direction));
+    Ok(carried
+        .into_iter()
+        .chain(appearance)
+        .chain([playing])
+        .chain(camera::initial(&state.camera))
+        .chain(travels)
+        .collect())
 }
 
 fn travel_observation(
