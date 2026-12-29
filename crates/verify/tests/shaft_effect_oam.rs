@@ -29,7 +29,7 @@ fn first_smoke_picture_matches_the_prepared_and_published_oam_prefix() {
     };
 
     let rom = Rom::new(std::fs::read(path("SM_ROM")).unwrap()).unwrap();
-    let (content, _) = import::content(&rom).unwrap();
+    let content = import::content(&rom).unwrap().content;
     let art = content.ceres.shaft_burst;
     let mut batch = NmiBatch::default();
     let picture = burst_picture(&art.smoke[0].sprites, origin);

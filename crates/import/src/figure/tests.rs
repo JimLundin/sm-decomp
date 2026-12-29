@@ -165,7 +165,7 @@ fn invisible_parts_keep_their_point_and_recoloured_art_requires_a_blank_row() {
         ],
     );
     let read = Reader::new(Lorom::new(&bytes), "placed");
-    let (_, art) = ContactFamily::default().part(read, AT, 0).unwrap();
+    let art = ContactFamily::default().part(read, AT, 0).unwrap().figure;
     assert_eq!(art.pieces().len(), 0);
     assert_eq!(
         art.contact_boxes(),

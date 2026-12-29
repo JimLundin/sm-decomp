@@ -6,9 +6,10 @@ use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
 use actors::shaft::look::{AlternatingLook, FigureId};
 use actors::shaft::overlay::OverlayProgram;
-use actors::shaft::pad::PadProgram;
-use data::assets::shaft::{OVERLAY_TILES, PlatformTile, ROTATION_SAMPLES, RotationSample, Shaft};
-use data::spritemap::SpriteFigure;
+use actors::shaft::pad::{PadFrame, PadProgram};
+use data::assets::shaft::{
+    OVERLAY_TILES, OverlayDrawing, PlatformTile, ROTATION_SAMPLES, RotationSample, Shaft,
+};
 
 const OVERLAY_RADIUS: RomAddress = RomAddress::new(0xa0, 0xe247);
 const OVERLAY: RomAddress = RomAddress::new(0xb0, 0xc400);
@@ -93,16 +94,17 @@ fn rotation(read: Reader<'_>) -> Result<[RotationSample; ROTATION_SAMPLES], Refu
     ))
 }
 
-fn overlays(rom: Lorom<'_>) -> Result<[(FigureId, SpriteFigure); 2], Refused> {
+fn overlays(rom: Lorom<'_>) -> Result<[OverlayDrawing; 2], Refused> {
     let read = Reader::new(rom, "shaft overlay figures");
     let [whole, alternate] = OVERLAY_FIGURES.map(|OverlayFigure { id, offset, pieces }| {
         let map = read.spritemap(RomAddress::new(DOOR_BANK, offset))?;
         if map.entries.len() == pieces {
-            Ok((
-                id,
-                map.wrapping_figure()
+            Ok(OverlayDrawing {
+                figure: id,
+                drawing: map
+                    .wrapping_figure()
                     .ok_or_else(|| read.refused(Why::Range))?,
-            ))
+            })
         } else {
             Err(read.refused(Why::Layout))
         }
@@ -140,7 +142,7 @@ pub fn pad_program(rom: Lorom<'_>) -> Result<PadProgram, Refused> {
         if map.entries.len() != 4 || map.figure().is_none() {
             Err(read.refused(Why::Layout))
         } else {
-            Ok((look, hold))
+            Ok(PadFrame { look, hold })
         }
     };
     let first = show()?;

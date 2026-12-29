@@ -100,7 +100,7 @@ fn span(rom: Lorom<'_>, bank: u8, offset: u16, count: usize) -> &[u8] {
 #[ignore = "requires the player's ROM"]
 fn exact_art_matches_rom_after_import_and_cache_decode() {
     let rom = super::player_rom();
-    let (imported, places) = import::content(&rom).unwrap();
+    let imported = import::content(&rom).unwrap();
 
     let compare = |path: Origin, content: &Content| {
         let mut check = Check {
@@ -114,7 +114,7 @@ fn exact_art_matches_rom_after_import_and_cache_decode() {
             sprite_descriptor: KindCheck::new(path, Kind::SpriteDescriptor),
         };
         scenes::compare(&mut check, rom.lorom(), content);
-        samus::compare(&mut check, rom.lorom(), content, &places);
+        samus::compare(&mut check, rom.lorom(), content, &imported.places);
         for kind_check in [
             check.planar_2,
             check.planar_4,
@@ -133,8 +133,8 @@ fn exact_art_matches_rom_after_import_and_cache_decode() {
             .unwrap();
         }
     };
-    compare(Origin::DirectImport, &imported);
-    let encoded = cache::encode(&imported).unwrap();
+    compare(Origin::DirectImport, &imported.content);
+    let encoded = cache::encode(&imported.content).unwrap();
     let decoded = cache::decode(&encoded).unwrap();
     compare(Origin::CacheDecode, &decoded);
 }

@@ -74,7 +74,7 @@ fn the_pinned_cartridge_supplies_the_required_content() {
         payload: Vec<u8>,
     }
 
-    let (content, _) = import::content(&player_rom()).unwrap();
+    let content = import::content(&player_rom()).unwrap().content;
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("base.sm-content");
     let Envelope {
@@ -138,7 +138,10 @@ fn every_selectable_pose_has_a_unique_valid_clip() {
     use player::appearance::Control;
     use types::program::Step;
     let rom = player_rom();
-    let (assets, places) = import::content(&rom).unwrap();
+    let import::ImportedContent {
+        content: assets,
+        places,
+    } = import::content(&rom).unwrap();
     let clips = places.samus_clips;
     let poses = clips.poses();
     assert_eq!(poses.len(), data::assets::samus::map::MAP.len());

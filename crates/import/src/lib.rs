@@ -41,7 +41,7 @@ pub mod tileset;
 pub mod world;
 pub mod zebes;
 
-pub use content::{Places, content};
+pub use content::{ImportedContent, Places, content};
 
 fn admits_ordinals<Key: Ord>(keys: impl ExactSizeIterator<Item = Key>) -> bool {
     let count = keys.len();

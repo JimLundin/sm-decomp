@@ -1,5 +1,5 @@
 use actors::shaft::look::AlternatingLook;
-use actors::shaft::pad::PadProgram;
+use actors::shaft::pad::{PadFrame, PadProgram};
 use types::program::Frames;
 
 pub(crate) struct PadShow {
@@ -9,10 +9,14 @@ pub(crate) struct PadShow {
 
 impl PadShow {
     pub(crate) fn program<const REST: usize>(self, rest: [Self; REST]) -> PadProgram {
-        PadProgram::new(
-            (self.look, self.hold),
-            rest.into_iter().map(|show| (show.look, show.hold)),
-        )
+        PadProgram::new(self.frame(), rest.into_iter().map(Self::frame))
+    }
+
+    const fn frame(self) -> PadFrame {
+        PadFrame {
+            look: self.look,
+            hold: self.hold,
+        }
     }
 }
 

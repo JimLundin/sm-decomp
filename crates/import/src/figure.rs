@@ -8,6 +8,12 @@ use types::{ContactBoxOffsets, Pair};
 const BOX_BYTES: usize = 12;
 const PART_BYTES: usize = 8;
 
+#[derive(Debug, PartialEq)]
+pub(crate) struct PlacedFigure {
+    pub(crate) offset: Pair<i16>,
+    pub(crate) figure: SpriteFigure,
+}
+
 #[derive(Default)]
 pub(crate) struct ContactFamily {
     pub(crate) reactions: Option<FigureContactReactions>,
@@ -19,7 +25,7 @@ impl ContactFamily {
         read: Reader<'_>,
         map: Place,
         index: usize,
-    ) -> Result<(Pair<i16>, SpriteFigure), Refused> {
+    ) -> Result<PlacedFigure, Refused> {
         let at = read.advance(map, index.saturating_mul(PART_BYTES).saturating_add(2))?;
         let _ = read.advance(at, PART_BYTES - 1)?;
         let [x, y, pieces, boxes] = read.word_array(at)?;
@@ -36,7 +42,10 @@ impl ContactFamily {
             crate::spritemap::ENTRY_BYTES,
         )?;
         let hitboxes = self.boxes(read, Place::new(at.bank, boxes))?;
-        Ok((offset, actor_figure(read, &sprites, hitboxes)?))
+        Ok(PlacedFigure {
+            offset,
+            figure: actor_figure(read, &sprites, hitboxes)?,
+        })
     }
 
     fn boxes(&mut self, read: Reader<'_>, at: Place) -> Result<Vec<ContactBoxOffsets>, Refused> {

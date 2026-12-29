@@ -1,6 +1,6 @@
 mod programs;
 
-use crate::figure::{ContactFamily, actor_figure};
+use crate::figure::{ContactFamily, PlacedFigure, actor_figure};
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
 use actors::bosses::ridley::art::{BodyPart, LinkFigure, RidleyArt, TIP_LOOKS, WingFigures};
@@ -194,7 +194,7 @@ fn extended(
     require_header_count(read, at, count)?;
     (0..count)
         .map(|index| {
-            let (offset, figure) = contacts.part(read, at, index)?;
+            let PlacedFigure { offset, figure } = contacts.part(read, at, index)?;
             if (1..=32).contains(&figure.pieces().len()) {
                 Ok(BodyPart { offset, figure })
             } else {
