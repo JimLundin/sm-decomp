@@ -47,9 +47,7 @@ impl PowerContent {
             .collect::<Result<projectiles::ClipLibrary, Fault>>()?;
         let model = projectiles::PowerBeam {
             damage: source.damage,
-            flying_clips: EnumMap::from_fn(|h| {
-                projectiles::ClipId::PowerBeam(projectile::ClipId::Flight(h))
-            }),
+            flying_clips: EnumMap::from_fn(flight_clip),
             impact_clip: projectiles::ClipId::PowerBeam(projectile::ClipId::Impact),
             clips,
         };
@@ -71,13 +69,14 @@ impl PowerContent {
         self.largest_radius
     }
     pub fn validate_state(&self, state: &projectiles::State) -> Result<(), Fault> {
-        if state
+        match state
             .exhaust
             .iter()
-            .any(|puff| !matches!(puff, projectiles::ExhaustSlot::Free))
+            .find(|puff| !matches!(puff, projectiles::ExhaustSlot::Free))
         {
-            return Err(Fault::Applicability);
-        }
+            Some(_) => Err(Fault::Applicability),
+            None => Ok(()),
+        }?;
         for shot in state.slots.values() {
             self.validate_shot(shot)?;
         }
@@ -85,10 +84,10 @@ impl PowerContent {
             .slots
             .values()
             .find(|shot| matches!(shot, projectiles::ShotState::Flying { .. }));
-        if let (projectiles::ShotCount(0), Some(_)) = (state.count, flying) {
-            return Err(Fault::Applicability);
+        match (state.count, flying) {
+            (projectiles::ShotCount(0), Some(_)) => Err(Fault::Applicability),
+            _ => Ok(()),
         }
-        Ok(())
     }
 
     fn validate_shot(&self, shot: &projectiles::ShotState) -> Result<(), Fault> {
@@ -108,16 +107,15 @@ impl PowerContent {
         body: &projectiles::ShotBody,
         expected: projectiles::ClipId,
     ) -> Result<(), Fault> {
-        if body.kind != projectiles::ShotKind::Beam {
-            return Err(Fault::Applicability);
-        }
-        if body.clip != expected {
-            return Err(Fault::Content);
-        }
-        let clip = self.model.clips.get(&body.clip).ok_or(Fault::Content)?;
-        if body.next_frame.index() > clip.frames.len() {
-            return Err(Fault::Content);
-        }
+        match body.kind {
+            projectiles::ShotKind::Beam => Ok(()),
+            projectiles::ShotKind::Missile(_) => Err(Fault::Applicability),
+        }?;
+        let _ = Some(body.clip)
+            .filter(|&clip| clip == expected)
+            .and_then(|clip| self.model.clips.get(&clip))
+            .filter(|clip| body.next_frame.index() <= clip.frames.len())
+            .ok_or(Fault::Content)?;
         if let Some(picture) = body.picture {
             let _ = sprite(&self.assets.power.sheet, picture)?;
         }
@@ -180,9 +178,6 @@ pub(crate) fn projectile_clip(
         projectile::TrailAppearanceId,
     ) -> Result<Option<projectiles::TrailAppearanceId>, Fault>,
 ) -> Result<projectiles::Clip, Fault> {
-    if clip.frames.is_empty() {
-        return Err(Fault::Content);
-    }
     let frames = clip
         .frames
         .iter()
@@ -198,7 +193,7 @@ pub(crate) fn projectile_clip(
             })
         })
         .collect::<Result<Vec<projectiles::Frame>, Fault>>()?;
-    if clip.end.can_fit(frames.len()) {
+    if !frames.is_empty() && clip.end.can_fit(frames.len()) {
         Ok(projectiles::Clip {
             frames,
             ending: clip.end,
@@ -291,6 +286,10 @@ fn largest_radii(
         x: projectiles::Radius(widest.max(width)),
         y: projectiles::Radius(tallest.max(height)),
     }
+}
+
+const fn flight_clip(heading: FiringDirection) -> projectiles::ClipId {
+    projectiles::ClipId::PowerBeam(projectile::ClipId::Flight(heading))
 }
 
 fn model_offsets(

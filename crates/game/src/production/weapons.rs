@@ -127,11 +127,9 @@ impl QuietBeamWorld {
         &self,
         cell: types::Pair<u16>,
     ) -> Result<projectiles::ContactResponse, ProductionFault> {
-        if cell.y >= self.height || cell.x >= self.width {
-            return Err(unsupported(Unsupported::BeamContinuation));
-        }
-        let block = usize::from(cell.y)
-            .checked_mul(usize::from(self.width))
+        let block = Some(cell)
+            .filter(|inside| inside.y < self.height && inside.x < self.width)
+            .and_then(|inside| usize::from(inside.y).checked_mul(usize::from(self.width)))
             .and_then(|start| start.checked_add(usize::from(cell.x)))
             .and_then(|index| self.cells.get(index))
             .ok_or_else(|| unsupported(Unsupported::BeamContinuation))?;
@@ -179,10 +177,7 @@ impl QuietBeamWorld {
             acceleration,
         }: ClearanceMotion,
     ) -> Result<(), ProductionFault> {
-        let projectiles::Radius(radius_limit) = largest_radius(radius.x, radius.y);
-        if radius_limit > MAX_SAFE_RADIUS {
-            return Err(unsupported(Unsupported::BeamSpan));
-        }
+        safe_span(largest_radius(radius.x, radius.y))?;
         let axes = [
             ClearanceAxis {
                 centre: centre.x,
@@ -352,12 +347,10 @@ fn update(
         .map_err(ProductionFault::Weapons)?;
     world.validate_room(input.room)?;
     world.check_shots(state, largest, rules.acceleration)?;
-    if input.mode == types::weapons::UpdateMode::CannonAndShots
-        && input.clock.is_running()
-        && input.cannon.is_firing()
-        && let Some((heading, projectiles::SamusCentre(centre))) =
-            projectiles::cannon_origin(&input.cannon)
-    {
+    let origin = Some(input)
+        .filter(|launch| is_launching(launch))
+        .and_then(|launch| projectiles::cannon_origin(&launch.cannon));
+    if let Some((heading, projectiles::SamusCentre(centre))) = origin {
         let speed = projectiles::inherited_motion(heading, input.inheritance);
         world.check_clearance(
             centre,
@@ -382,6 +375,28 @@ pub(super) fn contact(state: &mut projectiles::State, opportunity: DoorOpportuni
     DoorReceipt {
         opportunity,
         consumed: state.contact_door(opportunity.conditions, opportunity.door),
+    }
+}
+
+fn is_launching(input: &projectiles::UpdateInput) -> bool {
+    input.mode == types::weapons::UpdateMode::CannonAndShots
+        && input.clock.is_running()
+        && input.cannon.is_firing()
+}
+
+const fn shots_fit(used: render::budget::SlotsUsed, pieces: Pieces) -> Result<(), ProductionFault> {
+    if budget::Rules::REFERENCE.slots.reaches_the_end(used, pieces) {
+        Err(unsupported(Unsupported::BeamDrawing))
+    } else {
+        Ok(())
+    }
+}
+
+const fn safe_span(projectiles::Radius(limit): projectiles::Radius) -> Result<(), ProductionFault> {
+    if limit > MAX_SAFE_RADIUS {
+        Err(unsupported(Unsupported::BeamSpan))
+    } else {
+        Ok(())
     }
 }
 
@@ -417,9 +432,10 @@ fn draw_flying(
 ) -> Result<FlyingPicture, ProductionFault> {
     let projectiles::PictureIntents { flying, impact } =
         projectiles::pictures(state, drawing.phase, drawing.view);
-    if !impact.is_empty() {
-        return Err(unsupported(Unsupported::BeamDrawing));
-    }
+    match impact.as_slice() {
+        [] => Ok(()),
+        [_, ..] => Err(unsupported(Unsupported::BeamDrawing)),
+    }?;
     let art = content
         .flying_art(&flying)
         .map_err(ProductionFault::Weapons)?;
@@ -429,9 +445,7 @@ fn draw_flying(
         .try_fold(0_u16, add_pieces)
         .map(Pieces)
         .ok_or_else(|| unsupported(Unsupported::BeamDrawing))?;
-    if budget::Rules::REFERENCE.slots.reaches_the_end(used, pieces) {
-        return Err(unsupported(Unsupported::BeamDrawing));
-    }
+    shots_fit(used, pieces)?;
     let figures = art
         .iter()
         .map(ShotFigure::of)

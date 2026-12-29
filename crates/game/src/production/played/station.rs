@@ -154,12 +154,11 @@ impl Running {
 
     const fn warning_mode(self, timing: Timing) -> actors::warning::WarningTurnMode {
         use actors::warning::WarningTurnMode;
-        if let (PlayerPresence::Ordinary(_), super::passage::WorkStart::Began) =
-            (self.presence, timing.work_begun)
-        {
-            WarningTurnMode::Playing
-        } else {
-            WarningTurnMode::Held
+        match (self.presence, timing.work_begun) {
+            (PlayerPresence::Ordinary(_), super::passage::WorkStart::Began) => {
+                WarningTurnMode::Playing
+            }
+            _ => WarningTurnMode::Held,
         }
     }
 }
@@ -313,9 +312,12 @@ impl Enemies {
     }
 
     pub(super) fn shake_ridley(&mut self, actors_asked: effects::quake::ActorShake) {
-        if actors_asked.asked()
-            && let Some(ridley) = self.actors.as_mut().and_then(StationActors::ridley_mut)
-        {
+        let shaken = self
+            .actors
+            .as_mut()
+            .filter(|_| actors_asked.asked())
+            .and_then(StationActors::ridley_mut);
+        if let Some(ridley) = shaken {
             ridley.clock.refresh(Participation::Ran);
         }
     }
@@ -403,21 +405,26 @@ impl super::State {
     ) -> Result<Option<Her>, Fault> {
         if matches!(geometry, ContactGeometry::Withheld) || !self.station.actors.is_contact_needed()
         {
-            return Ok(None);
+            Ok(None)
+        } else {
+            self.her_contact(position, content).map(Some)
         }
+    }
+
+    fn her_contact(&self, position: Position, content: &Content) -> Result<Her, Fault> {
         let samus = &self.samus.movement;
         let body = content
             .movement
             .radius(samus.pose)
             .ok_or(Fault::Player(player::Unplayed::Body(samus.pose)))?;
-        Ok(Some(Her {
+        Ok(Her {
             position: Pair {
                 x: position.x.pixel(),
                 y: position.y.pixel(),
             },
             body,
             protection: u16::from(self.health.protection.get()),
-        }))
+        })
     }
 
     pub(super) fn vent_camera(&self) -> Pair<types::Px> {
@@ -616,6 +623,17 @@ fn show_colours(
     Ok(())
 }
 
+fn flyby_ready(passing: &Passing, doors: &rooms::doors::Doors) -> Result<(), Fault> {
+    if !passing.timing.work_begun.began()
+        || !passing.timing.work_done.is_ready()
+        || doors != &rooms::doors::Doors::Play
+    {
+        Err(Fault::Actor(ActorFault::RIDLEY_GETAWAY_PUSH))
+    } else {
+        Ok(())
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FlybyOutput {
     pub effects: Vec<sound::EffectOfferResult>,
@@ -635,12 +653,7 @@ impl super::State {
         passing: &Passing,
         (content, rules): (&Content, &Rules),
     ) -> Result<FlybyOutput, Fault> {
-        if !passing.timing.work_begun.began()
-            || !passing.timing.work_done.is_ready()
-            || self.passage.doors != rooms::doors::Doors::Play
-        {
-            return Err(Fault::Actor(ActorFault::RIDLEY_GETAWAY_PUSH));
-        }
+        flyby_ready(passing, &self.passage.doors)?;
         let mut owners = OwnerInputs {
             random: clock.drawn(passing.timing),
             palette: self.palette.clone(),
