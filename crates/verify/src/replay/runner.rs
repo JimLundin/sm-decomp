@@ -339,15 +339,13 @@ enum SaveWrite {
     Pending,
 }
 
-type JoinedCheckpoints = BTreeMap<usize, SaveWrite>;
-
 fn verify_checkpoints(
     proof: &mut ScheduledReplay,
     checkpoints: &[CutCheckpoint],
     stop: Option<&UnsupportedBoundary>,
     result: &mut Receipt,
 ) -> Result<(), Outcome> {
-    let mut joined = JoinedCheckpoints::new();
+    let mut joined = BTreeMap::<usize, SaveWrite>::new();
     for (index, saved) in checkpoints.iter().enumerate() {
         let write = match joined.remove(&index) {
             Some(write) => write,
@@ -388,7 +386,7 @@ impl Restored {
 
 fn continue_checkpoint(
     proof: &mut ScheduledReplay,
-    joined: &mut JoinedCheckpoints,
+    joined: &mut BTreeMap<usize, SaveWrite>,
     suffix: CheckpointSuffix<'_>,
     checkpoint: &CutCheckpoint,
 ) -> Result<SaveWrite, Outcome> {
