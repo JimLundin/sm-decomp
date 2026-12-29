@@ -532,11 +532,19 @@ impl AreaFlag {
 }
 
 fn area_flag_bytes(ContentFlags(flags): &ContentFlags) -> EnumMap<Area, u8> {
-    let mut bytes = EnumMap::default();
-    for AreaFlag { area, slot } in flags.iter().copied().filter_map(AreaFlag::from_bit) {
-        bytes[area] |= 1 << slot;
-    }
-    bytes
+    let placed: Vec<AreaFlag> = flags
+        .iter()
+        .copied()
+        .filter_map(AreaFlag::from_bit)
+        .collect();
+    EnumMap::<Area, u8>::default().map(|area, empty| area_byte(&placed, area, empty))
+}
+
+fn area_byte(placed: &[AreaFlag], area: Area, empty: u8) -> u8 {
+    placed
+        .iter()
+        .filter(|flag| flag.area == area)
+        .fold(empty, |byte, flag| byte | (1 << flag.slot))
 }
 
 struct ProgressFlagSpans {
@@ -551,33 +559,39 @@ const PROGRESS_FLAGS: ProgressFlagSpans = ProgressFlagSpans {
     doors: 144..208,
 };
 
+fn area_index(area: Area) -> Option<usize> {
+    AREAS.iter().position(|&known| known == area)
+}
+
+fn area_bosses(raw: &[u8], area: Area, none: Set<BossKind>) -> Set<BossKind> {
+    match area_index(area) {
+        Some(index) => bits(u16::from(read(raw, 8_usize.wrapping_add(index))), &BOSSES),
+        None => none,
+    }
+}
+
+fn area_bytes(raw: &[u8], first: usize) -> Vec<u8> {
+    (0..AREAS.len())
+        .map(|index| read(raw, first.wrapping_add(index.wrapping_mul(2))))
+        .collect()
+}
+
 fn decode_progress(raw: &[u8], item_count: u16, packed: &[u8]) -> Progress {
     let events = EVENTS
         .into_iter()
         .filter(|&EventFlag { bit, .. }| read(raw, usize::from(bit / 8)) & (1 << (bit % 8)) != 0)
         .map(|flag| flag.event)
         .collect();
-    let mut bosses = EnumMap::default();
-    let mut maps_collected = Set::default();
-    let mut stations = [0; AREAS.len()];
-    let mut elevators = [0; AREAS.len()];
-    for (index, area) in AREAS.into_iter().enumerate() {
-        bosses[area] = bits(u16::from(read(raw, 8_usize.wrapping_add(index))), &BOSSES);
-        if read(raw, 232_usize.wrapping_add(index)) != 0 {
-            maps_collected.insert(area);
-        }
-        let offset = index.wrapping_mul(2);
-        write(
-            &mut stations,
-            index,
-            read(raw, 216_usize.wrapping_add(offset)),
-        );
-        write(
-            &mut elevators,
-            index,
-            read(raw, 217_usize.wrapping_add(offset)),
-        );
-    }
+    let bosses =
+        EnumMap::<Area, Set<BossKind>>::default().map(|area, none| area_bosses(raw, area, none));
+    let maps_collected = AREAS
+        .into_iter()
+        .enumerate()
+        .filter(|&(index, _)| read(raw, 232_usize.wrapping_add(index)) != 0)
+        .map(|(_, area)| area)
+        .collect();
+    let stations = area_bytes(raw, 216);
+    let elevators = area_bytes(raw, 217);
     Progress {
         events,
         bosses,
