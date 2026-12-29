@@ -184,7 +184,24 @@ fn read_vent(wram: &[u8], slot: u16, place: Place) -> Result<Reading, Outcome> {
         facing,
         list,
         first_figure,
-    } = match (read(source::ENEMY_PARAMETER_1)?, place) {
+    } = vent_encoding(read(source::ENEMY_PARAMETER_1)?, place)?;
+    let picture = vent_picture(wram, slot, list, first_figure)?;
+    if (read(source::ENEMY_PROPERTIES)? & 0x0500 == 0) == is_visible(&picture) {
+        Ok(Reading {
+            facing,
+            position: Pair {
+                x: Wrapping(read(source::ENEMY_X_POS)?),
+                y: Wrapping(read(source::ENEMY_Y_POS)?),
+            },
+            picture,
+        })
+    } else {
+        Err(vent_failure())
+    }
+}
+
+fn vent_encoding(parameter: u16, place: Place) -> Result<VentEncoding, Outcome> {
+    match (parameter, place) {
         (0, _) => Ok(VentEncoding::UP),
         (1, _) | (4, Place::TurningShaft) => Ok(VentEncoding::LEFT),
         (2, _) => Ok(VentEncoding::DOWN),
@@ -194,10 +211,13 @@ fn read_vent(wram: &[u8], slot: u16, place: Place) -> Result<Reading, Outcome> {
             dependency: "steam vents on the turning shaft".into(),
         }),
         _ => Err(vent_failure()),
-    }?;
-    let instruction = read(source::ENEMY_INSTRUCTION)?;
-    let figure = read(source::ENEMY_SPRITEMAP)?;
-    let picture = match (instruction.checked_sub(list), figure) {
+    }
+}
+
+fn vent_picture(wram: &[u8], slot: u16, list: u16, first_figure: u16) -> Result<Picture, Outcome> {
+    let instruction = vent_word(wram, slot, source::ENEMY_INSTRUCTION)?;
+    let figure = vent_word(wram, slot, source::ENEMY_SPRITEMAP)?;
+    match (instruction.checked_sub(list), figure) {
         (Some(0), 0x804f) => Ok(Picture::Placed(first_wait(wram, slot)?)),
         (Some(6), _) => Ok(Picture::Waiting(first_wait(wram, slot)?)),
         (Some(0x12), current) if current == first_figure => {
@@ -212,18 +232,6 @@ fn read_vent(wram: &[u8], slot: u16, place: Place) -> Result<Reading, Outcome> {
             })
         }
         _ => Err(vent_failure()),
-    }?;
-    if (read(source::ENEMY_PROPERTIES)? & 0x0500 == 0) == is_visible(&picture) {
-        Ok(Reading {
-            facing,
-            position: Pair {
-                x: Wrapping(read(source::ENEMY_X_POS)?),
-                y: Wrapping(read(source::ENEMY_Y_POS)?),
-            },
-            picture,
-        })
-    } else {
-        Err(vent_failure())
     }
 }
 
