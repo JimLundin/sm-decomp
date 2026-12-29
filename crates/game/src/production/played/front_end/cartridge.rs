@@ -86,6 +86,14 @@ impl Cartridge {
         })
     }
 
+    fn settled(&self) -> Result<(), Fault> {
+        if self.state.active.is_none() || self.state.pending != PendingAction::Idle {
+            Err(Fault::CartridgeReceipt)
+        } else {
+            Ok(())
+        }
+    }
+
     pub fn capture_shaft_save(
         &self,
         room: (
@@ -95,9 +103,7 @@ impl Cartridge {
         location: (types::Area, types::StationId),
     ) -> Result<crate::production::played::save_snapshot::Capture, Fault> {
         let selected = self.started().ok_or(Fault::FileUnstarted)?;
-        if self.state.active.is_none() || self.state.pending != PendingAction::Idle {
-            return Err(Fault::CartridgeReceipt);
-        }
+        self.settled()?;
         let capture = crate::production::played::save_snapshot::capture(selected, room, location)
             .ok_or(Fault::CartridgeReceipt)?;
         Ok(capture)
@@ -191,9 +197,17 @@ fn after_screen(before: &State, after: &State) -> Option<FrameOfWork> {
         return None;
     };
     if prior_screens.retiring_options() || matches!(prior_screens.screen, Screen::Options(_)) {
-        return crate::production::scene_mode::options_settings(&next_screens.screen)
-            .map(FrameOfWork::Options);
+        crate::production::scene_mode::options_settings(&next_screens.screen)
+            .map(FrameOfWork::Options)
+    } else {
+        after_file_select(prior_screens, next_screens)
     }
+}
+
+fn after_file_select(
+    prior_screens: &super::Screens,
+    next_screens: &super::Screens,
+) -> Option<FrameOfWork> {
     let Screen::FileSelect(file) = &prior_screens.screen else {
         return None;
     };

@@ -112,14 +112,27 @@ impl State {
     }
 
     pub(crate) fn validate(&self, content: &Station, rules: Rules) -> Result<(), Fault> {
-        if self.model.carried.destination != NamedStart::LandingSite {
+        let NamedStart::LandingSite = self.model.carried.destination else {
             return Err(Fault::State);
-        }
+        };
         self.model
             .validate_bursts(Some(&content.scene.tracks))
             .map_err(Fault::Scene)?;
         effects::palette::check_state(&self.model.places, &content.art.effects, rules.effects)
             .map_err(Fault::ColourEffect)
+    }
+
+    const fn in_flight(&self) -> Result<(), Fault> {
+        match self.model.scene.stage {
+            ExplosionStage::Complete => Err(Fault::ZebesFlight),
+            ExplosionStage::Pending(_)
+            | ExplosionStage::WaitingForMusic
+            | ExplosionStage::Revealing
+            | ExplosionStage::Station
+            | ExplosionStage::Departing
+            | ExplosionStage::Holding(_)
+            | ExplosionStage::Dimming => Ok(()),
+        }
     }
 
     pub(crate) fn advance(
@@ -128,9 +141,7 @@ impl State {
         (rules, clock): (Rules, &mut super::frame::State),
         cut: &Cut,
     ) -> Result<Output, Fault> {
-        if self.model.scene.stage == ExplosionStage::Complete {
-            return Err(Fault::ZebesFlight);
-        }
+        self.in_flight()?;
         let (advance, frames) = match cut {
             Cut::Unfinished => (FrameAdvance::Unfinished, 0),
             &Cut::Finished { ref music, frames } => (

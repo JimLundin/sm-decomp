@@ -112,13 +112,13 @@ impl Battle {
             room.actor.turns.place_at_handoff(standing);
         }
         let pad = match (control.item_controls, turn.pad) {
-            (ItemControls::Ran, Some(pad)) => rooms::DemoPad {
+            (ItemControls::Ran, Some(pad)) => Ok(rooms::DemoPad {
                 held: playback::buttons(pad.current.held),
                 pressed: playback::buttons(pad.current.pressed),
-            },
-            (ItemControls::Skipped, None) => rooms::DemoPad::default(),
-            _ => return Err(Fault::IntroControls),
-        };
+            }),
+            (ItemControls::Skipped, None) => Ok(rooms::DemoPad::default()),
+            _ => Err(Fault::IntroControls),
+        }?;
         let mode = control.weapons;
         let previous = owners
             .cannon
@@ -232,15 +232,18 @@ impl Actors {
 
     #[must_use]
     pub const fn energy(&self) -> Option<Stock> {
-        let current = match (&self.rooms, self.entry.samus) {
-            (Some(room), _) => room.actor.health.energy.whole.get(),
-            (None, Presence::Waiting { energy }) => energy,
-            (None, Presence::Created { .. }) => return None,
-        };
-        Some(Stock {
-            count: current,
-            capacity: self.entry.supplies.energy_capacity,
-        })
+        let capacity = self.entry.supplies.energy_capacity;
+        match (&self.rooms, self.entry.samus) {
+            (Some(room), _) => Some(Stock {
+                count: room.actor.health.energy.whole.get(),
+                capacity,
+            }),
+            (None, Presence::Waiting { energy }) => Some(Stock {
+                count: energy,
+                capacity,
+            }),
+            (None, Presence::Created { .. }) => None,
+        }
     }
 
     #[must_use]
@@ -277,10 +280,11 @@ impl Actors {
             (Some(created), None) => {
                 let actor = rooms::Actor::created(&created).map_err(Fault::IntroRoom)?;
                 self.rooms = Some(rooms::State::new(actor, None));
+                Ok(())
             }
-            (None, Some(_)) => {}
-            (Some(_), Some(_)) | (None, None) => return Err(Fault::ActorUnstarted),
-        }
+            (None, Some(_)) => Ok(()),
+            (Some(_), Some(_)) | (None, None) => Err(Fault::ActorUnstarted),
+        }?;
         self.entry = entry;
         Ok(())
     }
@@ -301,11 +305,11 @@ impl Actors {
         let mut encounter = flashback::EncounterState::before_encounter(background);
         encounter.admit_start(background);
         let mut playback = Playback::OFF;
-        if playback.start(&content.pad, playback::SceneStart::Battle)
-            != Some(playback::Handoff::StartBattle)
-        {
+        let Some(playback::Handoff::StartBattle) =
+            playback.start(&content.pad, playback::SceneStart::Battle)
+        else {
             return Err(Fault::IntroControls);
-        }
+        };
         self.battle = Some(Battle {
             playback,
             encounter_draw: SpriteDraw::default(),

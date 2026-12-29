@@ -68,9 +68,12 @@ impl Content {
         let projectiles::ClipEnding::RepeatFrom(_) = art.flight.end else {
             return Err(Fault::Content);
         };
-        if art.impact.end != projectiles::ClipEnding::Remove || art.exhaust.is_empty() {
+        let projectiles::ClipEnding::Remove = art.impact.end else {
             return Err(Fault::Content);
-        }
+        };
+        let [_, ..] = art.exhaust.as_slice() else {
+            return Err(Fault::Content);
+        };
         let missile = missile_content(&art)?;
         let model = projectiles::WeaponContent {
             beam: power.model().clone(),

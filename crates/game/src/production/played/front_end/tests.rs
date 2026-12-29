@@ -199,16 +199,23 @@ fn the_boot_runs_from_power_on_until_the_title_begins() {
     );
 }
 
+fn rebound(
+    control: types::save_files::Control,
+    binding: types::save_files::Binding,
+    button: ControllerButton,
+) -> types::save_files::Binding {
+    if control == types::save_files::Control::Shoot {
+        types::save_files::Binding::Button(button)
+    } else {
+        binding
+    }
+}
+
 fn shooting_with(run: RunSnapshot, button: ControllerButton) -> RunSnapshot {
-    use types::save_files::{Binding, Control};
     let profile = run.profile;
-    let controls = profile.controls.map(|control, binding| {
-        if control == Control::Shoot {
-            Binding::Button(button)
-        } else {
-            binding
-        }
-    });
+    let controls = profile
+        .controls
+        .map(|control, binding| rebound(control, binding, button));
     RunSnapshot {
         profile: PlayerProfile {
             controls,
@@ -1000,18 +1007,15 @@ fn boot_checkpoints_require_a_reachable_timeline_position() {
     use scenes::boot::{LogoHoldFrames, PowerOnState};
     use types::program::{At, Cursor, Frames, StepIndex};
     let opening = power_on_production();
+    let world = opening.world();
     let restore = |position| {
         let state = State::PowerOn(PowerOnState {
             position,
             ..PowerOnState::AT_POWER_ON
         });
-        restore_checkpoint(
-            &opening,
-            opening.world().clone(),
-            super::Continuation { state },
-        )
-        .map(|restored| restored.front_end().and_then(State::boot))
-        .map(|boot| boot.map(|power_on| power_on.position))
+        restore_checkpoint(&opening, world.clone(), super::Continuation { state })
+            .map(|restored| restored.front_end().and_then(State::boot))
+            .map(|boot| boot.map(|power_on| power_on.position))
     };
     let holding = Rules::REFERENCE
         .power_on

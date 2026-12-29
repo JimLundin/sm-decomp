@@ -154,9 +154,9 @@ impl State {
         else {
             return Err(Fault::Work);
         };
-        if load.selection.area != types::Area::Crateria {
+        let types::Area::Crateria = load.selection.area else {
             return Err(Fault::Carried);
-        }
+        };
         let background = room::StandardBackground::prepare(
             &content.background,
             tiles::upload_page(hud.destination),

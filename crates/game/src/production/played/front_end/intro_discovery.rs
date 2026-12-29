@@ -59,11 +59,11 @@ impl DiscoveryRoom {
         )
         .map_err(Fault::IntroRoom)?;
         let mut playback = Playback::OFF;
-        if playback.start(&content.pad, playback::SceneStart::Discovery)
-            != Some(playback::Handoff::StartDiscovery)
-        {
+        let Some(playback::Handoff::StartDiscovery) =
+            playback.start(&content.pad, playback::SceneStart::Discovery)
+        else {
             return Err(Fault::IntroControls);
-        }
+        };
         let mut encounter = discovery::DiscoveryState::dormant();
         let publication = art.turn(
             &mut encounter,

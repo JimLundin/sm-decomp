@@ -1157,8 +1157,8 @@ name = "intro-fight-room-start-delayed"
 rule = "world-intro-rooms/ShowIntroRoom"
 responsibility = "intro-rooms"
 file = "crates/game/src/production/played/intro_rooms.rs"
-before = "if let Some(start) = input.start {"
-after = "if !input.cut.is_unfinished() && let Some(start) = input.start {"
+before = "match input.start {"
+after = "match input.start.filter(|_| !input.cut.is_unfinished()) {"
 case = "intro-rooms/fight-first-turn"
 
 [[fault]]
@@ -1166,8 +1166,8 @@ name = "played-intro-room-start-keeps-her-previous-centre"
 rule = "samus-intro-turns/RememberIntroPose"
 responsibility = "played"
 file = "crates/game/src/production/played/intro_rooms.rs"
-before = "actor.turns.start_room(standing, placed.previous);"
-after = "actor.turns.start_room(standing, actor.turns.previous_centre);"
+before = "self.turns.start_room(standing, placed.previous);"
+after = "self.turns.start_room(standing, self.turns.previous_centre);"
 case = "any-power-on/0-2309"
 
 [[fault]]
@@ -1175,8 +1175,8 @@ name = "intro-discovery-room-start-delayed"
 rule = "world-intro-rooms/ShowIntroRoom"
 responsibility = "intro-rooms"
 file = "crates/game/src/production/played/intro_rooms.rs"
-before = "if let Some(start) = input.start {"
-after = "if !input.cut.is_unfinished() && let Some(start) = input.start {"
+before = "match input.start {"
+after = "match input.start.filter(|_| !input.cut.is_unfinished()) {"
 case = "intro-rooms/discovery-first-turn"
 
 [[fault]]
@@ -1747,13 +1747,13 @@ before = '''        let control = room
             room.actor.turns.place_at_handoff(standing);
         }
         let pad = match (control.item_controls, turn.pad) {
-            (ItemControls::Ran, Some(pad)) => rooms::DemoPad {
+            (ItemControls::Ran, Some(pad)) => Ok(rooms::DemoPad {
                 held: playback::buttons(pad.current.held),
                 pressed: playback::buttons(pad.current.pressed),
-            },
-            (ItemControls::Skipped, None) => rooms::DemoPad::default(),
-            _ => return Err(Fault::IntroControls),
-        };
+            }),
+            (ItemControls::Skipped, None) => Ok(rooms::DemoPad::default()),
+            _ => Err(Fault::IntroControls),
+        }?;
         let mode = control.weapons;
         let previous = owners
             .cannon
@@ -1792,13 +1792,13 @@ after = '''        let control = room
             room.actor.turns.place_at_handoff(standing);
         }
         let pad = match (control.item_controls, turn.pad) {
-            (ItemControls::Ran, Some(pad)) => rooms::DemoPad {
+            (ItemControls::Ran, Some(pad)) => Ok(rooms::DemoPad {
                 held: playback::buttons(pad.current.held),
                 pressed: playback::buttons(pad.current.pressed),
-            },
-            (ItemControls::Skipped, None) => rooms::DemoPad::default(),
-            _ => return Err(Fault::IntroControls),
-        };
+            }),
+            (ItemControls::Skipped, None) => Ok(rooms::DemoPad::default()),
+            _ => Err(Fault::IntroControls),
+        }?;
         let mode = control.weapons;
         let previous = owners
             .cannon
@@ -1985,8 +1985,8 @@ name = "played-intro-flight-waits-until-shown"
 rule = "screens-intro/IntroEnds"
 responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
-before = "if intro.intro.stage != scenes::intro::state::IntroStage::Done {"
-after = "if intro.intro.stage != scenes::intro::state::IntroStage::Done || intro.intro.brightness == render::light::ScreenLight::BLACK {"
+before = "let scenes::intro::state::IntroStage::Done = intro.intro.stage else {"
+after = "let (scenes::intro::state::IntroStage::Done, false) = (intro.intro.stage, intro.intro.brightness == render::light::ScreenLight::BLACK) else {"
 case = "any-intro-6012/1-1532"
 
 [[fault]]

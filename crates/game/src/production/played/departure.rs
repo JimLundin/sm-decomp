@@ -149,15 +149,21 @@ impl Run {
         }
     }
 
+    const fn taken_in(&self, video: Option<&Video>) -> Result<(), Fault> {
+        if Video::has_valid_image(video) && self.carry.landing.holds_maps() {
+            Ok(())
+        } else {
+            Err(Fault::Intake)
+        }
+    }
+
     pub(in crate::production) fn validate(
         &self,
         video: Option<&Video>,
         content: &Content,
         rules: Rules,
     ) -> Result<(), Fault> {
-        if !Video::has_valid_image(video) || !self.carry.landing.holds_maps() {
-            return Err(Fault::Intake);
-        }
+        self.taken_in(video)?;
         match (&self.scene, self.departure.scene) {
             (Scene::Station(state), DepartureScene::Station(_)) => {
                 state
