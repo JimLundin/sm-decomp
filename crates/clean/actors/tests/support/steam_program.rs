@@ -90,8 +90,7 @@ struct SavedVent {
     phase: PhaseName,
     hold: Frames,
     row: Option<usize>,
-    #[serde(default)]
-    mounted: VentPlacement,
+    mounted: Option<VentPlacement>,
     clock: Option<u16>,
     offset: Option<[i32; 2]>,
 }
@@ -133,8 +132,12 @@ impl SavedVent {
         StationActors::new(occupants).unwrap()
     }
 
+    fn placement(&self) -> VentPlacement {
+        self.mounted.unwrap_or(VentPlacement::Floor)
+    }
+
     fn head(&self, position: Pair<Px>) -> Option<StationActor> {
-        match self.mounted {
+        match self.placement() {
             VentPlacement::Shaft => {
                 let placed = place_shaft_overlay(Stage::Escape, position).overlay;
                 let overlay = ShaftOverlay {
@@ -149,7 +152,7 @@ impl SavedVent {
     }
 
     fn room_actor(&self, vent: Vent) -> RoomActor {
-        match (self.mounted, self.clock, self.offset) {
+        match (self.placement(), self.clock, self.offset) {
             (VentPlacement::Shaft, Some(count), Some([x, y])) => {
                 Some(RoomActor::MountedVent(MountedVent {
                     vent,
@@ -986,7 +989,7 @@ impl SteamProgramVector {
         );
     }
     fn opening_room(before: &SavedVent, steps: &[TurnRow], programs: &VentPrograms) -> Room {
-        let first_vent_slot = match before.mounted {
+        let first_vent_slot = match before.placement() {
             VentPlacement::Shaft => 1,
             VentPlacement::Floor => 0,
         };
@@ -1001,7 +1004,7 @@ impl SteamProgramVector {
         Room {
             actors,
             station: StationProgress {
-                stage: match before.mounted {
+                stage: match before.placement() {
                     VentPlacement::Shaft => Stage::Escape,
                     VentPlacement::Floor => Stage::Calm,
                 },
@@ -1014,7 +1017,7 @@ impl SteamProgramVector {
     }
 
     fn rotation(before: &SavedVent, steps: &[TurnRow]) -> Option<ShaftRotation> {
-        if before.mounted == VentPlacement::Floor {
+        if before.placement() == VentPlacement::Floor {
             None
         } else {
             let identity = ShaftView {
