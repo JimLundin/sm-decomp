@@ -45,7 +45,7 @@ fn the_length_says_whether_layer_2_is_there() {
         unread: 7,
     };
     assert_eq!(
-        layer2.iter().position(|block| *block != background_block),
+        layer2.iter().position(|&block| block != background_block),
         None,
         "background blocks differ from the authored sequence"
     );
