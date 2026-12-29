@@ -62,37 +62,33 @@ impl TileSource {
     }
 }
 
+struct PoseFrame {
+    image_name: &'static str,
+    pose_index: u8,
+}
+
+const POSE_FRAMES: &[PoseFrame; 4] = &[
+    PoseFrame {
+        image_name: "samus.standing.right",
+        pose_index: 0x01,
+    },
+    PoseFrame {
+        image_name: "samus.standing.left",
+        pose_index: 0x02,
+    },
+    PoseFrame {
+        image_name: "samus.crouching.right",
+        pose_index: 0x27,
+    },
+    PoseFrame {
+        image_name: "samus.crouching.left",
+        pose_index: 0x28,
+    },
+];
+
 fn named_poses(check: &mut Check, rom: Lorom<'_>, content: &Content) {
-    struct PoseFrame {
-        image_name: &'static str,
-        pose_index: u8,
-    }
-
-    const POSE_FRAMES: &[PoseFrame; 4] = &[
-        PoseFrame {
-            image_name: "samus.standing.right",
-            pose_index: 0x01,
-        },
-        PoseFrame {
-            image_name: "samus.standing.left",
-            pose_index: 0x02,
-        },
-        PoseFrame {
-            image_name: "samus.crouching.right",
-            pose_index: 0x27,
-        },
-        PoseFrame {
-            image_name: "samus.crouching.left",
-            pose_index: 0x28,
-        },
-    ];
-
-    for &PoseFrame {
-        image_name: name,
-        pose_index: pose,
-    } in POSE_FRAMES
-    {
-        named_frame(check, rom, content, (name, pose_word(rom, 0xd94e, pose)));
+    for pose in POSE_FRAMES {
+        named_frame(check, rom, content, pose);
     }
 }
 
@@ -101,33 +97,63 @@ fn pose_word(rom: Lorom<'_>, table: u16, index: u8) -> u16 {
     u16::from_le_bytes(span(rom, 0x92, at, 2).first_chunk().copied().unwrap())
 }
 
-fn named_frame(check: &mut Check, rom: Lorom<'_>, content: &Content, (name, start): (&str, u16)) {
+struct FrameHalf {
+    table: u16,
+    list: u8,
+    index: u8,
+    selected: Option<TilesId>,
+    label: String,
+}
+
+fn named_frame(check: &mut Check, rom: Lorom<'_>, content: &Content, pose: &PoseFrame) {
     use data::assets::samus::looks::FIGURES;
     use player::appearance::{BodyLook, Step};
-    let body = &content.samus_body;
+    let name = pose.image_name;
+    let start = pose_word(rom, 0xd94e, pose.pose_index);
     let look = BodyLook {
         figure: FIGURES.id(name).unwrap(),
         step: Step::FIRST,
     };
-    let frame = body.clips.frame(look).unwrap().tiles.unwrap();
+    let frame = content.samus_body.clips.frame(look).unwrap().tiles.unwrap();
     let &[upper, top, lower, bottom] = span(rom, 0x92, start, 4).first_chunk().unwrap();
-    for (table, list, index, selected, half) in [
-        (0xd91e, upper, top, Some(frame.top), "top"),
-        (0xd938, lower, bottom, frame.bottom, "bottom"),
+    for half in [
+        FrameHalf {
+            table: 0xd91e,
+            list: upper,
+            index: top,
+            selected: Some(frame.top),
+            label: format!("{name} first frame top"),
+        },
+        FrameHalf {
+            table: 0xd938,
+            list: lower,
+            index: bottom,
+            selected: frame.bottom,
+            label: format!("{name} first frame bottom"),
+        },
     ] {
-        let label = format!("{name} first frame {half}");
-        assert_eq!(selected.is_some(), list != 0xff, "{label} presence");
-        let Some(id) = selected else {
-            continue;
-        };
-        let descriptor = pose_word(rom, table, list).strict_add(u16::from(index).strict_mul(7));
+        frame_half(check, rom, content, &half);
+    }
+}
+
+fn frame_half(check: &mut Check, rom: Lorom<'_>, content: &Content, half: &FrameHalf) {
+    let label = &half.label;
+    assert_eq!(
+        half.selected.is_some(),
+        half.list != 0xff,
+        "{label} presence"
+    );
+    if let Some(id) = half.selected {
+        let descriptor =
+            pose_word(rom, half.table, half.list).strict_add(u16::from(half.index).strict_mul(7));
         let TileSource { first, second } = TileSource::read(rom, descriptor);
-        let actual = body
+        let actual = content
+            .samus_body
             .uploads
-            .get(usize::from(id.0))
+            .get(id.index())
             .expect("the selected upload");
         check.planar_4.bytes(
-            &label,
+            label,
             planar_4bpp(actual.first.tiles()),
             first.expected(rom),
         );
@@ -139,7 +165,7 @@ fn named_frame(check: &mut Check, rom: Lorom<'_>, content: &Content, (name, star
         if let Some((strip, source)) = actual.second.as_ref().zip(second) {
             check
                 .planar_4
-                .bytes(&label, planar_4bpp(strip.tiles()), source.expected(rom));
+                .bytes(label, planar_4bpp(strip.tiles()), source.expected(rom));
         }
     }
 }
@@ -151,6 +177,36 @@ pub(super) fn compare(
     places: &import::Places,
 ) {
     named_poses(check, rom, content);
+    let observed_spans = ordinary(check, rom, content, places);
+    standing(
+        check,
+        rom,
+        content,
+        (&places.samus_standing_sources, &observed_spans),
+    );
+    palettes(check, rom, content);
+}
+
+struct SecondUpload {
+    id: usize,
+    span: Span,
+    tiles: usize,
+}
+
+fn second_upload(check: &mut Check, rom: Lorom<'_>, video: &Video, second: &SecondUpload) {
+    check.planar_4.bytes(
+        &format!("Samus ordinary second {}", second.id),
+        uploaded(video, 0x6100, second.span, second.tiles),
+        second.span.expected(rom),
+    );
+}
+
+fn ordinary(
+    check: &mut Check,
+    rom: Lorom<'_>,
+    content: &Content,
+    places: &import::Places,
+) -> BTreeSet<Span> {
     let uploads = &content.samus_body.uploads;
     let pointers = &places.samus_tile_pointers;
     let mut video = Video::default();
@@ -184,26 +240,20 @@ pub(super) fn compare(
         );
         let _ = observed_spans.insert(first);
         if let Some((strip, second_source)) = upload.second.as_ref().zip(second) {
-            check.planar_4.bytes(
-                &format!("Samus ordinary second {id}"),
-                uploaded(
-                    &video,
-                    0x6100,
-                    second_source,
-                    strip.tiles().as_slice().len(),
-                ),
-                second_source.expected(rom),
+            second_upload(
+                check,
+                rom,
+                &video,
+                &SecondUpload {
+                    id,
+                    span: second_source,
+                    tiles: strip.tiles().as_slice().len(),
+                },
             );
             let _ = observed_spans.insert(second_source);
         }
     }
-    standing(
-        check,
-        rom,
-        content,
-        (&places.samus_standing_sources, &observed_spans),
-    );
-    palettes(check, rom, content);
+    observed_spans
 }
 
 fn uploaded(video: &Video, start: usize, span: Span, tiles: usize) -> Vec<u8> {
