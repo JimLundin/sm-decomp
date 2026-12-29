@@ -134,20 +134,14 @@ fn live_bursts_restore_pending_fade_and_ordinary_room_effects() -> Result<(), Ou
     for cut in 1..=518 {
         let current = rows.record(cut)?;
         let place = rows.place(cut)?;
-        let turn = super::super::rows::Turn {
-            controller: cursor.controller,
-            previous: &cursor.previous,
-            current: &current,
-            cut,
-            place: place.borrowed(),
-        };
+        let turn = cursor.turn(current, cut, place);
         let fields = run.step(&turn)?;
         slot_checks = slot_checks.saturating_add(effect_slot_fields(&fields));
         check_continuations(&mut restored, &run, &turn, &fields)?;
         if matches!(cut, 241 | 285) {
             restored.push(restore_effects(&run, cut));
         }
-        cursor.finish(current);
+        cursor.finish(turn.current);
     }
     assert_eq!(slot_checks, 5292);
     Ok(())
@@ -165,7 +159,7 @@ fn effect_slot_fields(fields: &[Observation]) -> usize {
 fn check_continuations(
     restored: &mut [super::super::Run],
     run: &super::super::Run,
-    turn: &super::super::rows::Turn<'_>,
+    turn: &super::super::rows::Turn,
     fields: &[Observation],
 ) -> Result<(), Outcome> {
     let cut = turn.cut;

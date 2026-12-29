@@ -159,35 +159,57 @@ impl Playback {
     }
 }
 
-pub(crate) struct Replay<'rows> {
-    rows: &'rows mut Rows,
+pub(crate) struct Replay {
     cuts: std::ops::RangeInclusive<u64>,
-    previous: Rc<FrameRecord>,
     controller: super::Controller,
+    seed: FrameRecord,
+    turn: Option<Turn>,
 }
 
-impl Replay<'_> {
-    fn joined(&mut self, cut: u64) -> Result<ReplayedCut, Outcome> {
-        let JoinedCut {
-            current: record,
-            place,
-        } = self.rows.joined_cut(cut, &self.previous)?;
-        let current = Rc::new(record);
+impl Replay {
+    pub(crate) fn new(
+        Playback {
+            previous,
+            controller,
+            cuts,
+        }: Playback,
+    ) -> Self {
+        Self {
+            cuts,
+            controller,
+            seed: previous,
+            turn: None,
+        }
+    }
+
+    pub(crate) fn turn_at(&mut self, rows: &mut Rows, cut: u64) -> Result<&Turn, Outcome> {
+        let latest = match &self.turn {
+            Some(turn) => &turn.current,
+            None => &self.seed,
+        };
+        let JoinedCut { current, place } = rows.joined_cut(cut, latest)?;
         let controller = self.controller;
         self.controller = controller.read(&current);
-        Ok(ReplayedCut {
+        let previous = match self.turn.take() {
+            Some(turn) => turn.current,
+            None => self.seed.clone(),
+        };
+        Ok(self.turn.insert(Turn {
             controller,
-            previous: std::mem::replace(&mut self.previous, Rc::clone(&current)),
+            previous,
             current,
             cut,
             place,
-        })
+        }))
     }
-}
 
-impl Replay<'_> {
+    pub(crate) fn cuts(&self) -> std::ops::RangeInclusive<u64> {
+        self.cuts.clone()
+    }
+
     pub(crate) fn advance_before(
         &mut self,
+        rows: &mut Rows,
         run: &mut super::Run,
         first: u64,
     ) -> Result<(), Outcome> {
@@ -196,46 +218,17 @@ impl Replay<'_> {
         let split = first.max(start).min(end.saturating_add(1));
         self.cuts = split..=end;
         for cut in start..split {
-            let _ = self.joined(cut)?.turn().advance(run)?;
+            let _ = self.turn_at(rows, cut)?.advance(run)?;
         }
         Ok(())
     }
 
     #[cfg(test)]
-    pub(crate) fn advance(self, run: &mut super::Run) -> Result<(), Outcome> {
-        for played in self {
-            let _ = played?.turn().advance(run)?;
+    pub(crate) fn advance(mut self, rows: &mut Rows, run: &mut super::Run) -> Result<(), Outcome> {
+        for cut in self.cuts() {
+            let _ = self.turn_at(rows, cut)?.advance(run)?;
         }
         Ok(())
-    }
-}
-
-impl Iterator for Replay<'_> {
-    type Item = Result<ReplayedCut, Outcome>;
-
-    fn next(&mut self) -> Option<Self::Item> {
-        let cut = self.cuts.next()?;
-        Some(self.joined(cut))
-    }
-}
-
-pub(crate) struct ReplayedCut {
-    controller: super::Controller,
-    previous: Rc<FrameRecord>,
-    current: Rc<FrameRecord>,
-    cut: u64,
-    place: RowLocation<String>,
-}
-
-impl ReplayedCut {
-    pub(crate) fn turn(&self) -> Turn<'_> {
-        Turn {
-            controller: self.controller,
-            previous: &self.previous,
-            current: &self.current,
-            cut: self.cut,
-            place: self.place.borrowed(),
-        }
     }
 }
 
@@ -257,16 +250,16 @@ impl RowLocation<String> {
     }
 }
 
-#[derive(Clone, Copy)]
-pub(crate) struct Turn<'a> {
+#[derive(Clone)]
+pub(crate) struct Turn {
     pub(crate) controller: super::Controller,
-    pub(crate) previous: &'a FrameRecord,
-    pub(crate) current: &'a FrameRecord,
+    pub(crate) previous: FrameRecord,
+    pub(crate) current: FrameRecord,
     pub(crate) cut: u64,
-    pub(crate) place: RowLocation<&'a str>,
+    pub(crate) place: RowLocation<String>,
 }
 
-impl Turn<'_> {
+impl Turn {
     pub(super) fn advance(&self, run: &mut super::Run) -> Result<super::TurnOutput, Outcome> {
         run.step_with_outputs(self)
     }
@@ -330,15 +323,6 @@ fn admit_once(seen: &mut Vec<&'static str>, items: &[&'static str]) {
 }
 
 impl Rows {
-    pub(crate) fn replay(&mut self, playback: Playback) -> Replay<'_> {
-        Replay {
-            rows: self,
-            cuts: playback.cuts,
-            previous: Rc::new(playback.previous),
-            controller: playback.controller,
-        }
-    }
-
     pub(super) fn admit(&mut self, borrowed: &[&'static str], masked: &[&'static str]) {
         admit_once(&mut self.borrowed, borrowed);
         admit_once(&mut self.masked, masked);

@@ -1,4 +1,4 @@
-use crate::replay::played::rows::Playback;
+use crate::replay::played::rows::{Playback, Replay};
 use flow::modes::OpeningMusicState;
 
 use super::{
@@ -402,16 +402,15 @@ pub(crate) fn run(
     .map_err(|_| data_failure(Some(start), "delivery scene admission"))?;
     let controller = super::Controller::seeded(&previous.wram)?;
     let mut began = previous.clone();
-    for played in rows.replay(Playback::new(
+    let mut replay = Replay::new(Playback::new(
         previous,
         controller,
         start.saturating_add(1)..=case.end.cut_inclusive,
-    )) {
-        let joined = played?;
-        let turn = joined.turn();
-        let cut = turn.cut;
-        let current = turn.current;
-        let before = turn.previous;
+    ));
+    for cut in replay.cuts() {
+        let turn = replay.turn_at(&mut rows, cut)?;
+        let current = &turn.current;
+        let before = &turn.previous;
         let active_controller = turn.controller;
         let delivery_state = delivery(&live, cut)?;
         let admission = if delivery_state.is_interrupted() {

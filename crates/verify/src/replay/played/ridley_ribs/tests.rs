@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use crate::replay::played::ReplayStop;
-use crate::replay::played::rows::Playback;
+use crate::replay::played::rows::{Playback, Replay};
 
 const LAST_FIGHT_CUT: u64 = 1614;
 const FIGHT: &str = "chain-any-0006-E0B5";
@@ -227,8 +227,10 @@ fn real_rib_reveals_publish_and_only_drawn_pixels_are_compared() -> Result<(), O
     let fixture = RoomFixture::load()?;
     let (mut run, mut rows, seed) = fixture.start(FIGHT, FIRST_REVEAL - 1)?;
     let controller = seed_controller(&seed)?;
-    for played in rows.replay(Playback::new(seed, controller, FIRST_REVEAL..=1158)) {
-        check_reveal_turn(&mut run, &played?.turn())?;
+    let mut replay = Replay::new(Playback::new(seed, controller, FIRST_REVEAL..=1158));
+    for cut in replay.cuts() {
+        let turn = replay.turn_at(&mut rows, cut)?;
+        check_reveal_turn(&mut run, turn)?;
     }
     Ok(())
 }
@@ -250,7 +252,7 @@ const fn row_strip(start: u16) -> StripWrite {
 
 fn check_reveal_turn(
     run: &mut super::super::Run,
-    turn: &super::super::rows::Turn<'_>,
+    turn: &super::super::rows::Turn,
 ) -> Result<(), Outcome> {
     let output = turn.advance(run)?.outputs;
     if turn.cut == FIRST_REVEAL {
@@ -269,7 +271,7 @@ fn check_reveal_turn(
     }
     if matches!(turn.cut, 597 | 1158) {
         let vram = run.view()?.video.video.memory.vram.as_slice();
-        check_drawn_pixels(turn.current, vram)?;
+        check_drawn_pixels(&turn.current, vram)?;
     }
     Ok(())
 }

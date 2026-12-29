@@ -145,10 +145,14 @@ fn a_new_file_supplies_the_room_goal_and_resumes_in_a_fresh_receiver() -> Result
     let room = played::room(&fresh)?;
     assert_eq!(unfilled(&room.state.palette.target), dark);
     let controller = played::seed_controller(&previous)?;
-    for played in rows.replay(played::rows::Playback::new(previous, controller, 1..=192)) {
-        let joined = played?;
-        let turn = joined.turn();
-        advance_fresh(&mut source, &mut fresh, &turn)?;
+    let mut replay = crate::replay::played::rows::Replay::new(played::rows::Playback::new(
+        previous,
+        controller,
+        1..=192,
+    ));
+    for cut in replay.cuts() {
+        let turn = replay.turn_at(&mut rows, cut)?;
+        advance_fresh(&mut source, &mut fresh, turn)?;
         if turn.cut == 191 {
             let held = &movie.handoff(8506).saved;
             fresh = reload_pending(&fresh, held, &fixture);
@@ -160,7 +164,7 @@ fn a_new_file_supplies_the_room_goal_and_resumes_in_a_fresh_receiver() -> Result
 fn advance_fresh(
     source: &mut played::Run,
     fresh: &mut Production,
-    turn: &played::rows::Turn<'_>,
+    turn: &played::rows::Turn,
 ) -> Result<(), Outcome> {
     source.production = fresh.clone();
     let passing = source.room_work(turn)?;
@@ -354,12 +358,15 @@ fn check_room_picture(
     ArrivalPictures { held, ready }: ArrivalPictures,
 ) -> Result<(), Outcome> {
     let controller = played::seed_controller(&previous)?;
-    for played in rows.replay(played::rows::Playback::new(previous, controller, 1..=192)) {
-        let joined = played?;
-        let turn = joined.turn();
-        let cut = turn.cut;
-        let passing = run.room_work(&turn)?;
-        let inputs = run.room_inputs(&turn, &rooms::doors::Doors::Play)?;
+    let mut replay = crate::replay::played::rows::Replay::new(played::rows::Playback::new(
+        previous,
+        controller,
+        1..=192,
+    ));
+    for cut in replay.cuts() {
+        let turn = replay.turn_at(rows, cut)?;
+        let passing = run.room_work(turn)?;
+        let inputs = run.room_inputs(turn, &rooms::doors::Doors::Play)?;
         let hud = played::hud::frame(&run.room.as_ref().unwrap().hud, turn.controller);
         let _ = run.advance_room(
             game::production::played::Frame {
@@ -367,7 +374,7 @@ fn check_room_picture(
                 hud: &hud,
                 passing: &passing,
             },
-            &turn,
+            turn,
         )?;
         if cut == 191 {
             run.production = run.decode_room(cut)?;

@@ -4,7 +4,7 @@ use super::{
 use crate::replay::compared;
 use crate::replay::played::ReplayStop;
 use crate::replay::played::tests::{flip_word, flipped_colour, flipped_vram, write_words};
-use crate::replay::played::{rows::Playback, seed_controller, tests::RoomFixture};
+use crate::replay::played::{rows::Playback, rows::Replay, seed_controller, tests::RoomFixture};
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
@@ -108,8 +108,10 @@ fn warning_clock_checks_visible_art_and_the_held_publication() -> Result<(), Out
 
     let mut resumed = run.restore_room(1610)?;
     let prior_controller = seed_controller(&before)?;
-    for played in rows.replay(Playback::new(before, prior_controller, 1611..=1613)) {
-        resumed_turn(&mut resumed, played?.turn(), &pending)?;
+    let mut replay = Replay::new(Playback::new(before, prior_controller, 1611..=1613));
+    for cut in replay.cuts() {
+        let turn = replay.turn_at(&mut rows, cut)?;
+        resumed_turn(&mut resumed, turn, &pending)?;
     }
     Ok(())
 }
@@ -164,28 +166,28 @@ fn check_clock_mutations(
 
 fn resumed_turn(
     resumed: &mut crate::replay::played::Run,
-    turn: crate::replay::played::rows::Turn<'_>,
+    turn: &crate::replay::played::rows::Turn,
     pending: &[[u8; 5]],
 ) -> Result<(), Outcome> {
     let _ = turn.advance_checked(resumed)?;
     match turn.cut {
         1611 => check_stale_publication(resumed, turn, pending),
-        1613 => check_pending(resumed.view()?.video, turn.current),
+        1613 => check_pending(resumed.view()?.video, &turn.current),
         _ => Ok(()),
     }
 }
 
 fn check_stale_publication(
     resumed: &crate::replay::played::Run,
-    turn: crate::replay::played::rows::Turn<'_>,
+    turn: &crate::replay::played::rows::Turn,
     pending: &[[u8; 5]],
 ) -> Result<(), Outcome> {
-    let current_countdown = begun(turn.current)?;
+    let current_countdown = begun(&turn.current)?;
     let mut stale = resumed.view()?.video.clone();
     stale.clock_picture.published.clear();
     stale.clock_picture.published.extend_from_slice(pending);
     let super::ClockObservations { expected, actual } = clock::fields(
-        turn.current,
+        &turn.current,
         &stale,
         current_countdown,
         rooms::doors::PassagePublication::Publishes,

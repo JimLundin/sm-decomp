@@ -20,25 +20,18 @@ fn arrival_writes_the_first_oam_word_and_publishes_the_room_palette() {
     let mut cursor = super::RoomTurnCursor::new(seed, controller);
     for cut in 1..=222 {
         let current = rows.record(cut).unwrap();
-        let _ = run
-            .step(&super::rows::Turn {
-                controller: cursor.controller,
-                previous: &cursor.previous,
-                current: &current,
-                cut,
-                place: RowLocation::new(row, cut),
-            })
-            .unwrap();
+        let turn = cursor.turn(current, cut, RowLocation::new(row.to_owned(), cut));
+        let _ = run.step(&turn).unwrap();
         let video = &run.view().unwrap().video.video;
         if cut <= 192 {
-            let native = landing_site::oam(&current).unwrap();
+            let native = landing_site::oam(&turn.current).unwrap();
             assert!(video.memory.oam == native, "physical OAM at cut {cut}");
             assert!(video.batch.oam == carried, "prepared OAM at cut {cut}");
         }
         if cut >= 192 {
-            assert_room_palette(cut, video, &current);
+            assert_room_palette(cut, video, &turn.current);
         }
-        cursor.finish(current);
+        cursor.finish(turn.current);
     }
 }
 

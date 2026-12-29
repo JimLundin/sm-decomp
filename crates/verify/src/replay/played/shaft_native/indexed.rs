@@ -51,10 +51,10 @@ impl DrawComparison {
             produced: room,
             held: prior,
         }: &PictureVideos,
-        turn: &Turn<'_>,
+        turn: &Turn,
         lane: Lane,
     ) -> Result<Self, Outcome> {
-        let record = turn.current;
+        let record = &turn.current;
         let display = crate::ppu::registers(&record.ppu);
         Ok(match lane {
             Lane::Published => Self {
@@ -169,15 +169,12 @@ struct Selection {
 impl Selection {
     fn at(
         witnesses: &crate::replay::played::witnesses::Witnesses,
-        turn: &Turn<'_>,
+        turn: &Turn,
     ) -> Result<Self, Outcome> {
-        let &Turn {
-            place,
-            previous,
-            current,
-            cut,
-            ..
-        } = turn;
+        let previous = &turn.previous;
+        let current = &turn.current;
+        let cut = turn.cut;
+        let place = turn.place.borrowed();
         let shaft = witnesses.shaft()?;
         (if shaft.has_actors(place) {
             Ok(())
@@ -213,11 +210,12 @@ fn held_elevator(previous: &FrameRecord, current: &FrameRecord) -> ElevatorCut {
 
 fn picture(
     videos: &PictureVideos,
-    turn: &Turn<'_>,
+    turn: &Turn,
     selected: &Selection,
     retained: usize,
 ) -> Result<PictureRead<Vec<Observation>>, Outcome> {
-    let &Turn { current, cut, .. } = turn;
+    let current = &turn.current;
+    let cut = turn.cut;
     let video = &videos.produced;
     let observations = match (selected.writer, selected.elevator) {
         (Some(writer), _) => Vec::from([writer_picture(videos, turn, selected, writer)?]),
@@ -243,7 +241,7 @@ fn picture(
 
 fn writer_picture(
     videos: &PictureVideos,
-    turn: &Turn<'_>,
+    turn: &Turn,
     selected: &Selection,
     writer: Picture,
 ) -> Result<PictureRead<Observation>, Outcome> {
@@ -279,10 +277,11 @@ fn writer_picture(
 
 fn prepared_prefix(
     videos: &PictureVideos,
-    turn: &Turn<'_>,
+    turn: &Turn,
     prefix: u8,
 ) -> Result<PictureRead<Observation>, Outcome> {
-    let &Turn { current, cut, .. } = turn;
+    let current = &turn.current;
+    let cut = turn.cut;
     let video = &videos.produced;
     (if word(current, 0x0590)? == video.batch.sprites.count().saturating_mul(4)
         && video.batch.sprites.count() == u16::from(prefix)
@@ -300,7 +299,7 @@ fn prepared_prefix(
 
 fn published_prefix(
     videos: &PictureVideos,
-    turn: &Turn<'_>,
+    turn: &Turn,
     prefix: u8,
 ) -> Result<PictureRead<Observation>, Outcome> {
     (if videos.produced.batch.sprites.count() == 0 {
@@ -324,7 +323,7 @@ fn locked_picture(
     prefix: usize,
     retained: usize,
     videos: &PictureVideos,
-    turn: &Turn<'_>,
+    turn: &Turn,
 ) -> Result<Vec<PictureRead<Observation>>, Outcome> {
     let locked = [
         DrawComparison::at(videos, turn, Lane::Prepared)?.compare(
@@ -367,7 +366,7 @@ struct VentOffer {
 }
 
 pub(in crate::replay::played) fn check_vent_offers(
-    turn: &Turn<'_>,
+    turn: &Turn,
     report: &station::Report,
 ) -> Result<(), Outcome> {
     let Some(pass) = &report.actor_pass else {
@@ -394,7 +393,7 @@ pub(in crate::replay::played) fn check_vent_offers(
     }
 }
 
-fn native_vent_offer(turn: &Turn<'_>, slot: u16) -> Result<VentOffer, Outcome> {
+fn native_vent_offer(turn: &Turn, slot: u16) -> Result<VentOffer, Outcome> {
     use crate::source::{ENEMY_DATA, ENEMY_FRAME_COUNTER};
     use actors::clock::Participation;
 
@@ -404,7 +403,7 @@ fn native_vent_offer(turn: &Turn<'_>, slot: u16) -> Result<VentOffer, Outcome> {
             .and_then(|field| field.read(&record.wram))
             .map_err(|_| data_failure(Some(turn.cut), "mounted vent clock"))
     };
-    let participation = if count(turn.previous)? == count(turn.current)? {
+    let participation = if count(&turn.previous)? == count(&turn.current)? {
         Participation::Skipped
     } else {
         Participation::Ran
@@ -426,14 +425,11 @@ fn check_hall_publication(
         station: previous_station,
     }: &HeldHall,
     after: &Run,
-    turn: &Turn<'_>,
+    turn: &Turn,
     writer: Option<Picture>,
 ) -> Result<(), Outcome> {
-    let &Turn {
-        current: record,
-        cut,
-        ..
-    } = turn;
+    let record = &turn.current;
+    let cut = turn.cut;
     let room = after.view()?.video;
     let display = crate::ppu::registers(&record.ppu);
     if matches!(writer, Some(Picture::Prepare)) {
@@ -573,8 +569,10 @@ pub(crate) fn run(
         mut rows,
         playback,
     } = room.playback(case);
-    for played in rows.replay(playback) {
-        hall.turn(&mut run, &played?.turn(), result)?;
+    let mut replay = crate::replay::played::rows::Replay::new(playback);
+    for cut in replay.cuts() {
+        let turn = replay.turn_at(&mut rows, cut)?;
+        hall.turn(&mut run, turn, result)?;
     }
     if result.counts.publications != 1 || result.counts.outputs == 0 {
         Err(data_failure(
@@ -595,7 +593,7 @@ impl HallReplay {
     fn turn(
         &mut self,
         run: &mut Run,
-        turn: &Turn<'_>,
+        turn: &Turn,
         result: &mut runner::Receipt,
     ) -> Result<(), Outcome> {
         let mut checkpoint = if turn.cut > self.frame {
@@ -635,7 +633,7 @@ impl HallReplay {
         &mut self,
         run: &Run,
         restored: &Run,
-        turn: &Turn<'_>,
+        turn: &Turn,
     ) -> Result<Selection, Outcome> {
         let selected = Selection::at(&run.witnesses, turn)?;
         check_hall_publication(
@@ -655,8 +653,8 @@ impl HallReplay {
             self.retained = self
                 .retained
                 .max(super::super::steam::mounted_picture::live_end(
-                    turn.previous,
-                    turn.current,
+                    &turn.previous,
+                    &turn.current,
                     art,
                 )?);
         }

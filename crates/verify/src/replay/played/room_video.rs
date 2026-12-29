@@ -3,7 +3,7 @@ use super::rows::RowLocation;
 #[cfg(test)]
 use crate::replay::played::ReplayStop;
 #[cfg(test)]
-use crate::replay::played::rows::Playback;
+use crate::replay::played::rows::{Playback, Replay};
 
 mod picture;
 mod witnesses;
@@ -134,17 +134,17 @@ fn arrival_beam_cut_accepts_channel_residue_and_rejects_changed_art() -> Result<
     let place = rows.place(CUT)?;
     let turn = Turn {
         controller: seed_controller(&previous)?,
-        previous: &previous,
-        current: &current,
+        previous,
+        current,
         cut: CUT,
-        place: place.borrowed(),
+        place,
     };
     let mut alternate = run.clone();
     let before_fault = run.clone();
     let baseline = turn.fields(&mut run)?;
-    compare_beam_upload(&run.view()?.video.video, &current, CUT)?;
+    compare_beam_upload(&run.view()?.video.video, &turn.current, CUT)?;
 
-    let fields = residue_fields(&mut alternate, turn)?;
+    let fields = residue_fields(&mut alternate, &turn)?;
     assert!(
         fields == baseline,
         "same observations with a different channel byte"
@@ -154,7 +154,7 @@ fn arrival_beam_cut_accepts_channel_residue_and_rejects_changed_art() -> Result<
     let mut faulty = with_changed_beam(before_fault);
     let _ = turn.fields(&mut faulty)?;
     assert_eq!(
-        compare_beam_upload(&faulty.view()?.video.video, &current, CUT),
+        compare_beam_upload(&faulty.view()?.video.video, &turn.current, CUT),
         Err(Outcome::Difference {
             cut: CUT,
             field: "room-video.beam-tiles".into()
@@ -166,15 +166,11 @@ fn arrival_beam_cut_accepts_channel_residue_and_rejects_changed_art() -> Result<
 #[cfg(test)]
 fn residue_fields(
     run: &mut super::Run,
-    turn: super::rows::Turn<'_>,
+    turn: &super::rows::Turn,
 ) -> Result<Vec<Observation>, Outcome> {
-    let mut with_residue = turn.current.clone();
-    with_residue.ppu.dma[1][2] ^= 1;
-    super::rows::Turn {
-        current: &with_residue,
-        ..turn
-    }
-    .fields(run)
+    let mut with_residue = turn.clone();
+    with_residue.current.ppu.dma[1][2] ^= 1;
+    with_residue.fields(run)
 }
 
 #[cfg(test)]
@@ -567,14 +563,14 @@ fn return_hall_publishes_the_complete_shaft_sheet() -> Result<(), Outcome> {
     play_span(&mut run, &mut rows, seed, 1..=220)?;
     let start = rows.record(220)?;
     let start_controller = seed_controller(&start)?;
-    for played in rows.replay(Playback::new(start, start_controller, 221..=278)) {
-        let joined = played?;
-        let turn = joined.turn();
+    let mut replay = Replay::new(Playback::new(start, start_controller, 221..=278));
+    for cut in replay.cuts() {
+        let turn = replay.turn_at(&mut rows, cut)?;
         let _ = turn.fields(&mut run)?;
         let room = run.view()?.video;
         if turn.cut <= 224 {
             assert!(
-                has_native_vram(&room.video, turn.current, 0..0x4000),
+                has_native_vram(&room.video, &turn.current, 0..0x4000),
                 "shaft tileset layout at hall cut {}",
                 turn.cut
             );
@@ -611,12 +607,12 @@ const fn shifted(scroll: game::state::video::Scroll) -> game::state::video::Scro
 
 #[cfg(test)]
 fn check_overrun_latch(
-    turn: &super::rows::Turn<'_>,
+    turn: &super::rows::Turn,
     mut resumed: super::Run,
     run: &super::Run,
     direct: &super::TurnOutput,
 ) -> Result<(), Outcome> {
-    let current = turn.current;
+    let current = &turn.current;
     let cut = turn.cut;
     turn.check_continuation(&mut resumed, run, direct)?;
     assert_eq!(current.nmi().unwrap().kind, oracle_record::NmiKind::Overrun);
@@ -652,13 +648,7 @@ fn shaft_slide_latches_back_scroll_on_an_overrun() -> Result<(), super::Outcome>
     for cut in 170..=233 {
         let current = rows.record(cut)?;
         let place = rows.place(cut)?;
-        let turn = super::rows::Turn {
-            controller: cursor.controller,
-            previous: &cursor.previous,
-            current: &current,
-            cut,
-            place: place.borrowed(),
-        };
+        let turn = cursor.turn(current, cut, place);
         let restored = if cut == 172 {
             Some(run.restore_room(171)?)
         } else {
@@ -666,17 +656,17 @@ fn shaft_slide_latches_back_scroll_on_an_overrun() -> Result<(), super::Outcome>
         };
         let direct = run.step_with_outputs(&turn)?;
         let room = run.view()?.video;
-        compare_shaft_bg2_scroll(&room.video, &current, cut)?;
+        compare_shaft_bg2_scroll(&room.video, &turn.current, cut)?;
         let prepared = room.picture.prepared;
         assert_eq!(
             shaft_back_offset([prepared.x.0, prepared.y.0]),
-            shaft_back_offset(prepared_back_scroll(&current)?),
+            shaft_back_offset(prepared_back_scroll(&turn.current)?),
             "model-prepared back offset at {cut}",
         );
         if let Some(resumed) = restored {
             check_overrun_latch(&turn, resumed, &run, &direct)?;
         }
-        cursor.finish(current);
+        cursor.finish(turn.current);
     }
     Ok(())
 }
@@ -783,12 +773,12 @@ fn resume_enemy_staging(run: &mut super::Run, rows: &mut super::rows::Rows) {
     let mut occupied = run.clone();
     occupied.edit_room(occupy_enemy_art);
     let mut restored = None;
-    for played in rows.replay(Playback::new(before_resume, resume_controller, 184..=188)) {
-        let joined = played.unwrap();
-        let turn = joined.turn();
-        check_enemy_upload(run, &mut occupied, &turn).unwrap();
+    let mut replay = Replay::new(Playback::new(before_resume, resume_controller, 184..=188));
+    for cut in replay.cuts() {
+        let turn = replay.turn_at(rows, cut).unwrap();
+        check_enemy_upload(run, &mut occupied, turn).unwrap();
         if let Some(reloaded) = &mut restored {
-            check_reloaded_staging(reloaded, run, &turn).unwrap();
+            check_reloaded_staging(reloaded, run, turn).unwrap();
         } else if turn.cut == 185 {
             restored = Some(run.restore_room(turn.cut).unwrap());
         }
@@ -877,7 +867,7 @@ fn occupy_enemy_art(
 fn check_enemy_upload(
     run: &mut super::Run,
     occupied: &mut super::Run,
-    turn: &super::rows::Turn<'_>,
+    turn: &super::rows::Turn,
 ) -> Result<(), Outcome> {
     let _ = turn.fields(run)?;
     let _ = turn.fields(occupied)?;
@@ -904,7 +894,7 @@ fn sampled_enemy_art(candidate: &super::Run, native: &[u16], cut: u64) -> Result
 fn check_reloaded_staging(
     reloaded: &mut super::Run,
     run: &super::Run,
-    turn: &super::rows::Turn<'_>,
+    turn: &super::rows::Turn,
 ) -> Result<(), Outcome> {
     let _ = turn.fields(reloaded)?;
     assert!(
@@ -1164,14 +1154,9 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
     for cut in 1..=final_overrun {
         let current = rows.record(cut)?;
         let place = rows.place(cut)?;
-        let _ = run.step(&super::rows::Turn {
-            controller: cursor.controller,
-            previous: &cursor.previous,
-            current: &current,
-            cut,
-            place: place.borrowed(),
-        })?;
-        let local = place.local_cut;
+        let turn = cursor.turn(current, cut, place);
+        let _ = run.step(&turn)?;
+        let local = turn.place.local_cut;
         if cut == first_locked {
             let shown = run.view()?.video.video.as_ref();
             let committed = shown.committed;
@@ -1184,7 +1169,7 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
                 ..shown.clone()
             };
             assert_eq!(
-                compare_live(&wrong, &current, &content, local),
+                compare_live(&wrong, &turn.current, &content, local),
                 Err(super::Outcome::Difference {
                     cut: local,
                     field: "live-shaft.timer-published-oam".into()
@@ -1192,19 +1177,19 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
             );
         }
         if cut >= first_locked {
-            assert_eq!(place.row, "chain-any-0011-DF45");
+            assert_eq!(turn.place.row, "chain-any-0011-DF45");
             assert_eq!(local, cut - first_locked + 165);
             let video = &run.view()?.video.video;
-            compare_live(video, &current, &content, local)?;
+            compare_live(video, &turn.current, &content, local)?;
             let written = &run.view().unwrap().video.video;
             retained = retained.max(super::steam::mounted_picture::live_end(
-                &cursor.previous,
-                &current,
+                &turn.previous,
+                &turn.current,
                 vents,
             )?);
-            super::steam::mounted_picture::compare_live_written(&current, written, retained)?;
+            super::steam::mounted_picture::compare_live_written(&turn.current, written, retained)?;
         }
-        cursor.finish(current);
+        cursor.finish(turn.current);
     }
     assert!(
         matches!(&run.view().unwrap().state.blackout, Some(blackout) if blackout.is_awaiting_blank())

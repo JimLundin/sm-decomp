@@ -1,6 +1,7 @@
 use super::{ALTERNATE, EMPTY, ENTRY, FIGURE, HIDDEN, HOLD, LOOP, OPENING, WHOLE, seed};
 use crate::replay::played::{
-    Run, open_rows, ordinary, read_lock, rows::Playback, seed_controller, tests::sources, witnesses,
+    Run, open_rows, ordinary, read_lock, rows::Playback, rows::Replay, seed_controller,
+    tests::sources, witnesses,
 };
 use crate::replay::result::Outcome;
 use crate::source::{self, ENEMY_DATA, SlotField};
@@ -108,9 +109,8 @@ fn authored_overlay_changes_fail_at_the_first_production_show() -> Result<(), Ou
             ..seeded
         };
 
-        let outcome = rows
-            .replay(Playback::new(seed, controller, 1..=240))
-            .advance(&mut run);
+        let outcome =
+            Replay::new(Playback::new(seed, controller, 1..=240)).advance(&mut rows, &mut run);
         assert_eq!(
             outcome,
             Err(Outcome::Difference {

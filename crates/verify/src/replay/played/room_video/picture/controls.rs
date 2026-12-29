@@ -196,10 +196,10 @@ fn restored_shaft_draw_publishes_selected_overlay_art() -> Result<(), Outcome> {
     } = overlay_tiles(&current)?;
     let turn = Turn {
         controller: seed_controller(&previous)?,
-        previous: &previous,
-        current: &current,
+        previous,
+        current,
         cut,
-        place: RowLocation::new(HALL, cut),
+        place: RowLocation::new(HALL.to_owned(), cut),
     };
     let mut equivalent = changed_tile(&run, cut - 1, unused)?;
     let mut changed = cleared_tile(&run, cut - 1, shown)?;
@@ -215,7 +215,7 @@ fn restored_shaft_draw_publishes_selected_overlay_art() -> Result<(), Outcome> {
         field: "room-video.shaft-overlay-published".into(),
     });
     assert_eq!(turn.fields(&mut changed).map(|_| ()), difference);
-    check_colour_residue(turn, palette, colour, &baseline)
+    check_colour_residue(&turn, palette, colour, &baseline)
 }
 
 fn changed_tile(
@@ -289,7 +289,7 @@ fn clear_tile(video: &mut Video, address: usize) {
 }
 
 fn check_colour_residue(
-    turn: Turn<'_>,
+    turn: &Turn,
     mut palette: crate::replay::played::Run,
     colour: usize,
     baseline: &[crate::replay::compare::Observation],
@@ -299,20 +299,20 @@ fn check_colour_residue(
         ..turn.current.clone()
     };
     let alternative = Turn {
-        current: &decorated,
-        ..turn
+        current: decorated,
+        ..turn.clone()
     };
     assert!(
         alternative.fields(&mut palette.clone())? == baseline,
         "colour residue is inert"
     );
     let redecorated = FrameRecord {
-        cgram: flipped_words(&decorated.cgram, colour, 0x001f),
-        ..decorated.clone()
+        cgram: flipped_words(&alternative.current.cgram, colour, 0x001f),
+        ..alternative.current.clone()
     };
     let alternate_turn = Turn {
-        current: &redecorated,
-        ..turn
+        current: redecorated,
+        ..alternative
     };
     assert_eq!(
         alternate_turn.fields(&mut palette).map(|_| ()),
@@ -340,27 +340,27 @@ fn carried_arrival_art_uses_the_published_object_bank() -> Result<(), Outcome> {
     );
     let turn = Turn {
         controller: seed_controller(&previous)?,
-        previous: &previous,
-        current: &current,
+        previous,
+        current,
         cut,
-        place: place.borrowed(),
+        place,
     };
-    check_beam_edits(turn, &mut run)?;
+    check_beam_edits(&turn, &mut run)?;
 
     let dormant = 514;
-    let next_controller = turn.controller.read(&current);
+    let next_controller = turn.controller.read(&turn.current);
     assert_eq!(
         run.through(
             &mut rows,
-            Playback::new(current, next_controller, cut + 1..=dormant - 1)
+            Playback::new(turn.current, next_controller, cut + 1..=dormant - 1)
         )?,
         ReplayStop::expected_end(dormant - cut - 1)
     );
     check_dormant_bank(&mut run, &mut rows, dormant)
 }
 
-fn check_beam_edits(turn: Turn<'_>, run: &mut crate::replay::played::Run) -> Result<(), Outcome> {
-    let current = turn.current;
+fn check_beam_edits(turn: &Turn, run: &mut crate::replay::played::Run) -> Result<(), Outcome> {
+    let current = &turn.current;
     let objects = SpritePicture::published(&current.oam, &crate::ppu::registers(&current.ppu))?;
     let tiles = objects.tiles(0..OAM_SPRITES);
     let beam = 0x6300..0x6380;
@@ -413,10 +413,10 @@ fn check_dormant_bank(
     );
     let dormant_turn = Turn {
         controller: seed_controller(&before_dormant)?,
-        previous: &before_dormant,
-        current: &dormant_record,
+        previous: before_dormant,
+        current: dormant_record,
         cut: dormant,
-        place: dormant_place.borrowed(),
+        place: dormant_place,
     };
     let mut dormant_copy = run.clone();
     dormant_copy.edit_room(select_alternate_bank);

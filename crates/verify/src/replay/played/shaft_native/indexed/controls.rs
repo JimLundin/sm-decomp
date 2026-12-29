@@ -31,16 +31,16 @@ fn locked_vent_picture_ignores_a_hidden_tail_but_checks_a_shown_piece() -> Resul
     );
     let turn = Turn {
         controller: seed_controller(&previous)?,
-        previous: &previous,
-        current: &current,
+        previous,
+        current,
         cut: CUT,
-        place: place.borrowed(),
+        place,
     };
     let prior = run.restore_room(CUT - 1)?;
     let _ = turn.fields(&mut run)?;
     let video = run.view()?.video;
-    let display = crate::ppu::registers(&current.ppu);
-    let native = SpritePicture::published(&current.oam, &display)?;
+    let display = crate::ppu::registers(&turn.current.ppu);
+    let native = SpritePicture::published(&turn.current.oam, &display)?;
     let VentSlots { visible, hidden } = vent_slots(&native, START);
     let span = START..hidden.saturating_add(1);
     let compare = |candidate: &RoomVideo| {

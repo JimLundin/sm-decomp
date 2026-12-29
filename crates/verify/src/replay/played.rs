@@ -440,14 +440,11 @@ fn observe_battery(
     Ok(rows.report(report_seed, held, stop))
 }
 
-fn check_play_cut(before: &played::State, turn: &rows::Turn<'_>) -> Result<(), Outcome> {
-    let &rows::Turn {
-        controller,
-        previous,
-        current,
-        cut,
-        ..
-    } = turn;
+fn check_play_cut(before: &played::State, turn: &rows::Turn) -> Result<(), Outcome> {
+    let previous = &turn.previous;
+    let current = &turn.current;
+    let controller = turn.controller;
+    let cut = turn.cut;
     let preparing = before.arrival.is_preparing();
     if !preparing && is_polled(previous) {
         controller.check_poll(&previous.wram, cut)?;
@@ -870,10 +867,10 @@ fn through_with(
         let rows::JoinedCut { current, place } = rows.joined_cut(cut, &previous)?;
         let turn = rows::Turn {
             controller,
-            previous: &previous,
-            current: &current,
+            previous,
+            current,
             cut,
-            place: place.borrowed(),
+            place,
         };
         let ComparedTurn { fields, handoff } = match run.compared_turn(rows, &turn, &mut check) {
             Ok(compared) => compared,
@@ -885,10 +882,10 @@ fn through_with(
         rows.sample(cut, &run.production, run.outgoing.as_ref());
         held = held.saturating_add(1);
         if handoff.is_some() && cut < end {
-            return run.finish_shaft(rows, cuts_after(current, cut, end), held);
+            return run.finish_shaft(rows, cuts_after(turn.current, cut, end), held);
         }
-        controller = controller.read(&current);
-        previous = current;
+        controller = controller.read(&turn.current);
+        previous = turn.current;
     }
     Ok(ReplayStop::expected_end(held))
 }
@@ -1354,7 +1351,7 @@ impl Run {
     fn compared_turn(
         &mut self,
         rows: &mut rows::Rows,
-        turn: &rows::Turn<'_>,
+        turn: &rows::Turn,
         check: &mut CutCheck<'_>,
     ) -> Result<ComparedTurn, Outcome> {
         let checkpoint = if rows.is_proving_checkpoints() || matches!(check, CutCheck::Compared(_))
@@ -1364,7 +1361,8 @@ impl Run {
             None
         };
         let direct = self.advance_room_frame(turn, Some(rows))?;
-        let &rows::Turn { current, cut, .. } = turn;
+        let current = &turn.current;
+        let cut = turn.cut;
         self.compare_departure_room(current, cut)?;
         self.compare_cartridge(current, cut)?;
         if let Some(restored) = checkpoint {
@@ -1406,13 +1404,13 @@ impl Run {
     fn compare_room_checkpoint(
         &self,
         mut restored: Self,
-        turn: &rows::Turn<'_>,
+        turn: &rows::Turn,
         direct: &RoomFrameResult,
     ) -> Result<(), Outcome> {
         let replayed = restored
             .advance_room_frame(turn, None)
             .map_err(|_| Outcome::CheckpointFailure { cut: turn.cut })?;
-        restored.compare_cartridge(turn.current, turn.cut)?;
+        restored.compare_cartridge(&turn.current, turn.cut)?;
         if &replayed != direct || !rows::Turn::is_same_room(&restored, self) {
             Err(Outcome::CheckpointFailure { cut: turn.cut })
         } else {
@@ -1503,8 +1501,9 @@ impl Run {
         }
     }
 
-    fn room_work(&mut self, turn: &rows::Turn<'_>) -> Result<played::passage::Passing, Outcome> {
-        let &rows::Turn { current, place, .. } = turn;
+    fn room_work(&mut self, turn: &rows::Turn) -> Result<played::passage::Passing, Outcome> {
+        let current = &turn.current;
+        let place = turn.place.borrowed();
         let state = room(self.outgoing.as_ref().unwrap_or(&self.production))?.state;
         let doors = &state.passage.doors;
         let work = self
@@ -1538,13 +1537,11 @@ impl Run {
     fn passage_audio(
         &self,
         doors: &Doors,
-        &rows::Turn {
-            previous,
-            current,
-            place,
-            ..
-        }: &rows::Turn<'_>,
+        turn: &rows::Turn,
     ) -> Result<played::passage::PassageAudio, Outcome> {
+        let previous = &turn.previous;
+        let current = &turn.current;
+        let place = turn.place.borrowed();
         let service = shaft_sound::service(
             self.witnesses.shaft()?.sound(place),
             place.local_cut,
@@ -1560,11 +1557,11 @@ impl Run {
         })
     }
 
-    fn step(&mut self, turn: &rows::Turn<'_>) -> Result<Vec<Observation>, Outcome> {
+    fn step(&mut self, turn: &rows::Turn) -> Result<Vec<Observation>, Outcome> {
         self.step_with_outputs(turn).map(|output| output.fields)
     }
 
-    fn step_with_outputs(&mut self, turn: &rows::Turn<'_>) -> Result<TurnOutput, Outcome> {
+    fn step_with_outputs(&mut self, turn: &rows::Turn) -> Result<TurnOutput, Outcome> {
         self.advance_room_frame(turn, None)
             .map(|result| TurnOutput {
                 fields: result.fields,
@@ -1575,7 +1572,7 @@ impl Run {
     #[cfg(test)]
     fn compare_paired(
         &mut self,
-        turn: &rows::Turn<'_>,
+        turn: &rows::Turn,
         frame: played::Frame<'_>,
         result: &game::production::RoomOutput,
     ) -> Result<(), Outcome> {
@@ -1627,7 +1624,7 @@ impl Run {
 
     fn advance_room_frame(
         &mut self,
-        turn: &rows::Turn<'_>,
+        turn: &rows::Turn,
         reporting: Option<&mut rows::Rows>,
     ) -> Result<RoomFrameResult, Outcome> {
         let before = self.view()?.state;
@@ -1647,12 +1644,12 @@ impl Run {
         let witnesses = Rc::clone(&self.witnesses);
         let frame = Frame {
             witnesses: &witnesses,
-            previous: turn.previous,
-            current: turn.current,
+            previous: &turn.previous,
+            current: &turn.current,
             cut: turn.cut,
             doors_before: &doors,
             passing: &passing,
-            place: turn.place,
+            place: turn.place.borrowed(),
         };
         let mut fields = self.turn_fields(&frame, &outputs, arrival_before)?;
         self.compare_health_tail(&frame, &outputs, previous_shown)?;
@@ -1689,7 +1686,7 @@ impl Run {
 
     fn room_output(
         &mut self,
-        turn: &rows::Turn<'_>,
+        turn: &rows::Turn,
         doors: &Doors,
         passing: &played::passage::Passing,
     ) -> Result<game::production::RoomOutput, Outcome> {
@@ -1714,13 +1711,9 @@ impl Run {
         }
     }
 
-    fn check_next_mode(
-        &self,
-        turn: &rows::Turn<'_>,
-        outputs: &played::Outputs,
-    ) -> Result<(), Outcome> {
+    fn check_next_mode(&self, turn: &rows::Turn, outputs: &played::Outputs) -> Result<(), Outcome> {
         if self.production.state().cartridge.is_some()
-            && arrival::handoff(turn.previous, turn.current)? != outputs.next_mode
+            && arrival::handoff(&turn.previous, &turn.current)? != outputs.next_mode
         {
             Err(Outcome::Difference {
                 cut: turn.cut,
@@ -1731,13 +1724,10 @@ impl Run {
         }
     }
 
-    fn room_inputs(&self, turn: &rows::Turn<'_>, doors: &Doors) -> Result<played::Inputs, Outcome> {
-        let &rows::Turn {
-            previous,
-            current,
-            controller,
-            ..
-        } = turn;
+    fn room_inputs(&self, turn: &rows::Turn, doors: &Doors) -> Result<played::Inputs, Outcome> {
+        let previous = &turn.previous;
+        let current = &turn.current;
+        let controller = turn.controller;
         let played::CameraFrame { time, lead_set } =
             ordinary::camera_frame(&previous.wram, &current.wram)?;
         let camera = played::CameraFrame {
@@ -1900,7 +1890,7 @@ impl Run {
     fn advance_room(
         &mut self,
         frame: played::Frame<'_>,
-        turn: &rows::Turn<'_>,
+        turn: &rows::Turn,
     ) -> Result<game::production::RoomOutput, Outcome> {
         self.run_room(
             game::production::SceneFrame::Played(game::production::RoomCut {
@@ -1915,7 +1905,7 @@ impl Run {
     fn run_room(
         &mut self,
         input: game::production::SceneFrame<'_>,
-        turn: &rows::Turn<'_>,
+        turn: &rows::Turn,
     ) -> Result<game::production::RoomOutput, Outcome> {
         use game::production::SceneOutputs;
         let cut = turn.cut;
@@ -1930,7 +1920,7 @@ impl Run {
             return Err(Outcome::CheckpointFailure { cut });
         };
         if before_blackout && let Some(scene) = &self.view()?.state.blackout {
-            super::blackout::observe::check_entry(turn.previous, scene.ordinary(), cut)?;
+            super::blackout::observe::check_entry(&turn.previous, scene.ordinary(), cut)?;
         }
         Ok(*played)
     }
@@ -2304,6 +2294,21 @@ impl RoomTurnCursor {
     fn seeded(previous: oracle_record::FrameRecord) -> Result<Self, Outcome> {
         let controller = seed_controller(&previous)?;
         Ok(Self::new(previous, controller))
+    }
+
+    fn turn(
+        &self,
+        current: oracle_record::FrameRecord,
+        cut: u64,
+        place: RowLocation<String>,
+    ) -> rows::Turn {
+        rows::Turn {
+            controller: self.controller,
+            previous: self.previous.clone(),
+            current,
+            cut,
+            place,
+        }
     }
 
     fn finish(&mut self, current: oracle_record::FrameRecord) {

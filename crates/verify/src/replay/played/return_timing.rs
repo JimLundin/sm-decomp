@@ -233,13 +233,13 @@ impl ReturnTiming {
     pub(super) fn room_work(
         &mut self,
         doors: &Doors,
-        turn: &super::rows::Turn<'_>,
+        turn: &super::rows::Turn,
         schedule: &std::collections::BTreeMap<String, PassageTiming>,
     ) -> Result<RoomWork, crate::replay::result::Outcome> {
         let super::rows::RowLocation {
             row,
             local_cut: cut,
-        } = turn.place;
+        } = turn.place.borrowed();
         let missing = || crate::replay::result::Outcome::Unsupported {
             cut: Some(turn.cut),
             dependency: format!("passage work timing for {row}"),
@@ -249,14 +249,14 @@ impl ReturnTiming {
             Doors::Passing(_) => Some(schedule.get(row).ok_or_else(missing)?),
         };
         let began = match passage {
-            Some(timing) => timing.work_start(cut, turn_start(turn.previous)),
-            None => turn_start(turn.previous),
+            Some(timing) => timing.work_start(cut, turn_start(&turn.previous)),
+            None => turn_start(&turn.previous),
         };
         let early = match passage {
             Some(timing) => timing.fade(cut),
             None => PassageWork::Pending,
         };
-        let platform = self.at(doors, turn_publication(turn.current), early);
+        let platform = self.at(doors, turn_publication(&turn.current), early);
         let fetching = super::platform::contents_readiness(doors);
         let milestone = match fetching {
             PassageWork::Ready => passage.map(|timing| timing.contents(cut)),
