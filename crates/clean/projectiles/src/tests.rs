@@ -213,7 +213,7 @@ exact!(
     ClipId,
     PictureId,
     TrailAppearanceId,
-    (PictureId, u16, u16)
+    PictureRow
 );
 impl<T: Expect> Expect for [T] {
     fn check(&self, actual: &Self, path: &str) -> Result<(), String> {
@@ -436,11 +436,11 @@ observation!(IntroUpdateAfter {
     hit: usize,
 });
 observation!(IntroDrawAfter {
-    pictures: Vec<(PictureId, u16, u16)>,
+    pictures: Vec<PictureRow>,
     puffs: Vec<PuffRecord>,
 });
 observation!(IntroPresentationAfter {
-    batches: [Vec<(PictureId, u16, u16)>; 2],
+    batches: [Vec<PictureRow>; 2],
     puffs: Vec<PuffRecord>,
 });
 #[derive(Deserialize, Default)]
@@ -1150,21 +1150,36 @@ fn exhaust_clip_position(age: i64, frames: &[ExhaustFrame]) -> Result<ExhaustCli
         held_clip_position(age, frames)
     }
 }
+struct HeldFrame {
+    picture: PictureId,
+    next_frame: ClipFrame,
+    end: i64,
+}
+fn with_held_frame(held: Vec<HeldFrame>, frame: &ExhaustFrame) -> Vec<HeldFrame> {
+    let start = match held.last() {
+        Some(previous) => previous.end,
+        None => 0,
+    };
+    let next = HeldFrame {
+        picture: frame.picture,
+        next_frame: ClipFrame::at(held.len().wrapping_add(1)),
+        end: start.wrapping_add(i64::from(frame.hold.get())),
+    };
+    held.into_iter().chain([next]).collect()
+}
 fn held_clip_position(age: i64, frames: &[ExhaustFrame]) -> Result<ExhaustClipPosition, String> {
-    let mut start: i64 = 0;
-    for (index, frame) in frames.iter().enumerate() {
-        let end = start.wrapping_add(i64::from(frame.hold.get()));
-        if age < end {
-            let remaining = u16::try_from(end.wrapping_sub(age)).map_err(|e| e.to_string())?;
-            return Ok(ExhaustClipPosition {
-                picture: Some(frame.picture),
-                next_frame: ClipFrame::at(index.wrapping_add(1)),
-                remaining_hold: WrappingTimer(remaining),
-            });
-        }
-        start = end;
-    }
-    Err("age beyond exhaust clip".into())
+    let held = frames
+        .iter()
+        .fold(Vec::new(), with_held_frame)
+        .into_iter()
+        .find(|frame| age < frame.end)
+        .ok_or_else(|| String::from("age beyond exhaust clip"))?;
+    let remaining = u16::try_from(held.end.wrapping_sub(age)).map_err(|e| e.to_string())?;
+    Ok(ExhaustClipPosition {
+        picture: Some(held.picture),
+        next_frame: held.next_frame,
+        remaining_hold: WrappingTimer(remaining),
+    })
 }
 fn exhaust_age(puff: &ExhaustPuff, frames: &[ExhaustFrame]) -> i64 {
     match puff.picture {
@@ -1479,7 +1494,7 @@ fn intro_draw(r: &IntroDrawBefore) -> Result<IntroDrawAfter, String> {
     let mut s = intro_state(&r.state, &missile)?;
     let view = screen_origin(r.view);
     let drawn = (0..r.visits)
-        .flat_map(|_| batch_rows(intro_pictures(&mut s, view, &missile)))
+        .flat_map(|_| batch_rows(&intro_pictures(&mut s, view, &missile)))
         .collect();
     Ok(IntroDrawAfter {
         pictures: Some(drawn),
@@ -1492,20 +1507,30 @@ fn intro_presented(r: &IntroPresentationBefore) -> Result<IntroPresentationAfter
     let view = screen_origin(r.view);
     let IntroPresentation { first, second } = intro_presentation(&mut s, view, &missile);
     Ok(IntroPresentationAfter {
-        batches: Some([batch_rows(first), batch_rows(second)]),
+        batches: Some([batch_rows(&first), batch_rows(&second)]),
         puffs: Some(puffs_value(&s, plume_frames(&missile))),
     })
 }
-fn batch_rows(p: IntroPictures) -> Vec<(PictureId, u16, u16)> {
-    let row = |picture, ScreenCentre(Pair { x, y })| (picture, x, y);
+#[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+struct PictureRow {
+    picture: PictureId,
+    x: u16,
+    y: u16,
+}
+fn picture_row(picture: PictureId, ScreenCentre(Pair { x, y }): ScreenCentre) -> PictureRow {
+    PictureRow { picture, x, y }
+}
+fn missile_row(intent: &PictureIntent) -> PictureRow {
+    picture_row(intent.picture, intent.screen)
+}
+fn exhaust_row(intent: &ExhaustIntent) -> PictureRow {
+    picture_row(intent.picture, intent.screen)
+}
+fn batch_rows(p: &IntroPictures) -> Vec<PictureRow> {
     p.missiles
-        .into_iter()
-        .map(|intent| row(intent.picture, intent.screen))
-        .chain(
-            p.exhaust
-                .into_iter()
-                .map(|intent| row(intent.picture, intent.screen)),
-        )
+        .iter()
+        .map(missile_row)
+        .chain(p.exhaust.iter().map(exhaust_row))
         .collect()
 }
 
@@ -1599,14 +1624,12 @@ fn empty_state() -> State {
     State::newly_created()
 }
 fn slot_zero_state(cooldown: ShotCooldown, count: ShotCount, shot: ShotState) -> State {
-    let State {
-        mut slots, exhaust, ..
-    } = empty_state();
-    slots[ShotSlot::Slot0] = shot;
+    let State { slots, exhaust, .. } = empty_state();
+    let [_, slot1, slot2, slot3, slot4] = slots.into_array();
     State {
         cooldown,
         count,
-        slots,
+        slots: EnumMap::from_array([shot, slot1, slot2, slot3, slot4]),
         exhaust,
     }
 }
@@ -2095,22 +2118,28 @@ fn complete(r: &UpdateBefore, rules: Rules) -> Result<UpdateAfter, String> {
         contacts: world.visits.iter().map(contact_value).collect(),
     })
 }
-fn spawning(r: &SpawnBefore) -> Result<SpawnAfter, String> {
-    let cinput = cannon(&r.cannon);
+fn spawn_content(r: &SpawnBefore) -> Result<PowerBeam, String> {
+    let template = invented_content(radius(r.radius));
+    Ok(PowerBeam {
+        damage: Damage::try_from(r.damage).map_err(|error| error.to_string())?,
+        ..template
+    })
+}
+fn seeded_state(r: &SpawnBefore) -> Result<State, String> {
     let initial = State {
         cooldown: ShotCooldown(r.cooldown),
         count: ShotCount(r.count),
         ..empty_state()
     };
-    let template = invented_content(radius(r.radius));
-    let content = PowerBeam {
-        damage: Damage::try_from(r.damage).map_err(|error| error.to_string())?,
-        ..template
-    };
     let slots = initial
         .slots
         .try_map(|key, empty| seeded_shot(slot_damage(key, r.damages), empty))?;
-    let mut state = State { slots, ..initial };
+    Ok(State { slots, ..initial })
+}
+fn spawning(r: &SpawnBefore) -> Result<SpawnAfter, String> {
+    let cinput = cannon(&r.cannon);
+    let content = spawn_content(r)?;
+    let mut state = seeded_state(r)?;
     update_spacing(
         &mut state.cooldown,
         UpdateMode::CannonAndShots,
@@ -2124,14 +2153,18 @@ fn spawning(r: &SpawnBefore) -> Result<SpawnAfter, String> {
         count: Some(state.count.active_shots()),
         ..SpawnAfter::default()
     };
-    let Some(s) = spawned else {
-        assert_eq!(events.len(), 0, "a refused beam spawn emits no events");
-        return Ok(out);
-    };
-    let b = state.slots[s]
-        .body()
-        .ok_or("the spawned shot has no body")?;
-    spawned_after(s, b, &events, &out)
+    match spawned {
+        None => {
+            assert_eq!(events.len(), 0, "a refused beam spawn emits no events");
+            Ok(out)
+        }
+        Some(s) => {
+            let b = state.slots[s]
+                .body()
+                .ok_or("the spawned shot has no body")?;
+            spawned_after(s, b, &events, &out)
+        }
+    }
 }
 fn slot_damage(key: ShotSlot, damages: [u16; 5]) -> u16 {
     let [first, second, third, fourth, fifth] = damages;
@@ -2703,35 +2736,78 @@ impl Case {
     }
 }
 
+#[derive(Default)]
+struct SuiteProgress {
+    failures: Vec<String>,
+    scenarios: BTreeMap<String, ScenarioCheckpoint>,
+}
+
+impl Case {
+    fn rules(&self) -> Rules {
+        match &self.rules {
+            Some(overrides) => overrides.rules(),
+            None => Rules::REFERENCE,
+        }
+    }
+
+    fn check_scenario(
+        &self,
+        scenarios: &BTreeMap<String, ScenarioCheckpoint>,
+    ) -> Result<(), String> {
+        match self.step {
+            Some(step) => self.check_step(step, scenarios),
+            None => Ok(()),
+        }
+    }
+
+    fn check_step(
+        &self,
+        step: u16,
+        scenarios: &BTreeMap<String, ScenarioCheckpoint>,
+    ) -> Result<(), String> {
+        match self
+            .scenario
+            .as_ref()
+            .and_then(|scenario| scenarios.get(scenario))
+        {
+            Some(last) => {
+                assert_eq!(step, last.step.wrapping_add(1));
+                self.check_predecessor(&last.state)
+            }
+            None => Ok(()),
+        }
+    }
+}
+
+fn with_case(mut progress: SuiteProgress, case: &Case) -> Result<SuiteProgress, String> {
+    case.check_source()?;
+    let rules = case.rules();
+    case.check_scenario(&progress.scenarios)?;
+    match (case.operation.check(rules), &case.scenario, case.step) {
+        (Ok(Some(state)), Some(scenario), Some(step)) => {
+            let _ = progress
+                .scenarios
+                .insert(scenario.clone(), ScenarioCheckpoint { step, state });
+        }
+        (Ok(_), _, _) => {}
+        (Err(e), _, _) => {
+            progress
+                .failures
+                .push(format!("{}: {e}; entries {:?}", case.id, case.entries));
+        }
+    }
+    Ok(progress)
+}
+
 #[test]
 fn supplied_vectors() -> Result<(), String> {
     let suite: Suite =
         toml::from_str(&vector_file::read("weapons-projectiles")?).map_err(|e| e.to_string())?;
     assert_eq!(suite.vector.len(), SUPPLIED_CASES);
-    let mut failures = Vec::new();
-    let mut scenarios = BTreeMap::<&str, ScenarioCheckpoint>::new();
-    for case in &suite.vector {
-        case.check_source()?;
-        let rules = match &case.rules {
-            Some(overrides) => overrides.rules(),
-            None => Rules::REFERENCE,
-        };
-        if let (Some(scenario), Some(step)) = (&case.scenario, case.step)
-            && let Some(last) = scenarios.get(scenario.as_str())
-        {
-            assert_eq!(step, last.step.wrapping_add(1));
-            case.check_predecessor(&last.state)?;
-        }
-        match (case.operation.check(rules), &case.scenario, case.step) {
-            (Ok(Some(state)), Some(scenario), Some(step)) => {
-                let _ = scenarios.insert(scenario.as_str(), ScenarioCheckpoint { step, state });
-            }
-            (Ok(_), _, _) => {}
-            (Err(e), _, _) => {
-                failures.push(format!("{}: {e}; entries {:?}", case.id, case.entries));
-            }
-        }
-    }
+    let SuiteProgress { failures, .. } = suite
+        .vector
+        .iter()
+        .try_fold(SuiteProgress::default(), with_case)?;
     if failures.is_empty() {
         Ok(())
     } else {
@@ -3005,8 +3081,6 @@ fn wide_cannon() -> CannonInput {
 
 fn restored_count_wraps() -> Result<(), String> {
     const RESTORED_COUNT: u16 = 32773;
-    const REMOVAL_COUNT: u16 = 32768;
-    const CLAMP_BOUNDARY: u16 = 32767;
     let cannon = wide_cannon();
     let mut state = State {
         count: ShotCount(RESTORED_COUNT),
@@ -3019,24 +3093,36 @@ fn restored_count_wraps() -> Result<(), String> {
     let mut events = Vec::new();
     let first = prepare_shot(&mut state, &cannon, &content, &mut events);
     assert_eq!(first, Some(ShotSlot::Slot0));
-    state.cooldown = ShotCooldown(0);
-    let second = prepare_shot(&mut state, &cannon, &content, &mut events);
+    let mut spaced = State {
+        cooldown: ShotCooldown(0),
+        ..state
+    };
+    let second = prepare_shot(&mut spaced, &cannon, &content, &mut events);
     assert_eq!(second, first);
     assert_eq!(
-        state.count.0,
+        spaced.count.0,
         RESTORED_COUNT.wrapping_add(1).wrapping_add(1)
     );
-    if let Some(body) = state.slots[ShotSlot::Slot0].body_mut() {
+    if let Some(body) = spaced.slots[ShotSlot::Slot0].body_mut() {
         assert!(!update_clip(body, &content.clips));
         assert_eq!(body.remaining_hold, WrappingTimer(0));
         assert!(!update_clip(body, &content.clips));
         assert_eq!(body.remaining_hold, WrappingTimer(u16::MAX));
     }
-    assert_eq!(state, roundtrip(&state)?);
-    state.count = ShotCount(REMOVAL_COUNT);
-    remove_shot(&mut state.slots[ShotSlot::Slot0], &mut state.count);
-    assert_eq!(state.count, ShotCount(CLAMP_BOUNDARY));
+    assert_eq!(spaced, roundtrip(&spaced)?);
+    removal_clamps(spaced);
     Ok(())
+}
+
+fn removal_clamps(spaced: State) {
+    const REMOVAL_COUNT: u16 = 32768;
+    const CLAMP_BOUNDARY: u16 = 32767;
+    let mut removing = State {
+        count: ShotCount(REMOVAL_COUNT),
+        ..spaced
+    };
+    remove_shot(&mut removing.slots[ShotSlot::Slot0], &mut removing.count);
+    assert_eq!(removing.count, ShotCount(CLAMP_BOUNDARY));
 }
 
 fn observation_refusals() -> Result<(), String> {
@@ -3349,14 +3435,14 @@ fn cooldown_readiness_uses_the_low_byte_after_signed_run_down() {
     );
     assert_eq!(cooldown, ShotCooldown(u16::from(u8::MAX)));
     assert!(!cooldown.is_ready());
-    cooldown = ShotCooldown(u16::MAX);
+    let mut wrapped = ShotCooldown(u16::MAX);
     update_spacing(
-        &mut cooldown,
+        &mut wrapped,
         UpdateMode::CannonAndShots,
         CannonClock::Running,
     );
-    assert_eq!(cooldown, ShotCooldown(0));
-    assert!(cooldown.is_ready());
+    assert_eq!(wrapped, ShotCooldown(0));
+    assert!(wrapped.is_ready());
 }
 
 #[test]

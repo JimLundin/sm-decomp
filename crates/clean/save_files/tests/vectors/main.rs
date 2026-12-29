@@ -759,10 +759,11 @@ fn cut_for(run: &RunSnapshot) -> SaveCut {
 
 fn digest(cartridge: &Cartridge) -> String {
     let bytes = Sha256::digest(Fixture.image(cartridge).as_slice());
-    let mut hex = String::new();
-    for byte in bytes {
-        write!(hex, "{byte:02x}").unwrap();
-    }
+    bytes.into_iter().fold(String::new(), with_hex)
+}
+
+fn with_hex(mut hex: String, byte: u8) -> String {
+    write!(hex, "{byte:02x}").unwrap();
     hex
 }
 
