@@ -178,10 +178,7 @@ impl Run {
         let ObservationLanes {
             mut expected,
             mut actual,
-        } = ridley::flyby::observations(
-            (previous, current),
-            (live.state, &live.video.video, Some(effects.picture)),
-        )?;
+        } = ridley::flyby::observations(previous, current, &live, Some(effects.picture))?;
         expected.extend(self.flyby_expected(previous, current)?);
         actual.extend(self.flyby_actual(&live, effects.quake)?);
         compare(&expected, &actual).map_err(|fault| comparison_failure(cut, fault))?;
