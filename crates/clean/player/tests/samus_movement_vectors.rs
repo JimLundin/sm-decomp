@@ -8,9 +8,9 @@ use player::movement::rules::Limits;
 use player::movement::{
     AimStep, AnimationHandover, Bounces, Carry, Choices, Dashing, Direction, DirectionalTravels,
     DrawnJumpHistory, Effect, FrameBefore, Getaway, Hit, JumpButton, JumpHeld, Knockback, Met,
-    Moment, MovementFrame, MovementRules, Outcome, Phase, PoseSupport, Push, PushFrames, PushStart,
-    Question, Refused, Run, Samus, Seat, SpeedCap, TravelDistance, TravelKind, TravelledDistances,
-    Unmoved, Vertical, WallTest, WithItem,
+    Moment, MovementFrame, MovementRules, MovementTurn, Outcome, Phase, PoseSupport, Push,
+    PushFrames, PushStart, Question, Refused, Run, Samus, Seat, SpeedCap, TravelDistance,
+    TravelKind, TravelledDistances, Unmoved, Vertical, WallTest, WithItem,
 };
 use player::pose::{Action, Aim, Body, ClipEnd, Gun, LandedFrom, Legs, Pose, Sprite, Turn};
 use serde::Deserialize;
@@ -1990,7 +1990,7 @@ fn run(vector: &Vector) -> Vec<String> {
     let mut samus = start(&vector.before, lead_in.first().unwrap_or(checked).body.pose);
     let last_next = vector.next_pose.as_ref().map(PoseTable::sized);
     let after_pose = ending(vector);
-    let known: Vec<_> = frames
+    let known: Vec<SizedPose> = frames
         .iter()
         .map(|frame| frame.body)
         .chain(last_next)
@@ -3064,12 +3064,14 @@ after = { pose = { body = "Upright", action = "Still", facing = "Right"%1% }%2% 
 const STEP_MARKS: usize = 5;
 
 fn with_unknown_key(text: &str, marks: usize, n: Option<usize>) -> String {
-    (0..marks).fold(text.to_owned(), |accumulated, mark| {
-        accumulated.replace(
-            &format!("%{mark}%"),
-            if Some(mark) == n { ", bogus = 1" } else { "" },
-        )
-    })
+    (0..marks).fold(text.to_owned(), |sample, mark| marked(&sample, mark, n))
+}
+
+fn marked(text: &str, mark: usize, n: Option<usize>) -> String {
+    text.replace(
+        &format!("%{mark}%"),
+        if Some(mark) == n { ", bogus = 1" } else { "" },
+    )
 }
 
 fn misread_keys<T: serde::de::DeserializeOwned>(text: &str, marks: usize) -> Vec<String> {
@@ -4064,57 +4066,44 @@ fn check_getaway_request(
     }
 }
 
-fn check_getaway(vector: &GetawayVector) {
+fn getaway_cut(vector: &GetawayVector, samus: &mut Samus, radius: u16, start: Getaway) -> Outcome {
     let name = format!("{} ({})", vector.id, vector.source);
-    let mut samus = vector.before.samus();
-    let mut travelled = getaway_travels(vector.travel_before);
-    let mut deferred = vector.before.deferred();
-    let mut blast_lift = vector.before.blast_lift;
-    let start = samus.getaway;
-    let radius = if matches!(start, Getaway::Travelling(_)) {
-        21
-    } else {
-        vector.before.radius
-    };
-    if vector.request == GetawayRequest::Requested {
-        samus.request_getaway();
-    } else {
-        let mut body = |pose| {
-            assert_eq!(
-                pose,
-                vector.before.pose(),
-                "{name}: only the start body applies"
-            );
-            px_pair([5, radius])
-        };
-        let frame = vector.movement_frame(Wrapping(vector.view_left));
-        let outcome = ordinary_cut(&mut samus, &frame, &mut body, &vector.room());
-        check_getaway_request(vector, &frame, &mut body);
+    let mut body = |pose| {
         assert_eq!(
-            outcome.pose_change,
-            if start == Getaway::Pending {
-                Some(samus.pose)
-            } else {
-                None
-            },
-            "{name}: pose change"
+            pose,
+            vector.before.pose(),
+            "{name}: only the start body applies"
         );
-        assert_eq!(outcome.floor_response, None, "{name}: floor response");
+        px_pair([5, radius])
+    };
+    let frame = vector.movement_frame(Wrapping(vector.view_left));
+    let outcome = ordinary_cut(samus, &frame, &mut body, &vector.room());
+    check_getaway_request(vector, &frame, &mut body);
+    assert_eq!(
+        outcome.pose_change,
         if start == Getaway::Pending {
-            assert_eq!(
-                outcome.position_after_moves,
-                vector.before.position(),
-                "{name}: lift is not travel"
-            );
-            assert_eq!(
-                samus.vertical.speed, vector.before.down,
-                "{name}: ordinary motion retained"
-            );
-        }
-        outcome.deferred_motion.discard_pose(&mut deferred);
-        outcome.deferred_motion.discard_blast_lift(&mut blast_lift);
-        travelled = outcome.travelled;
+            Some(samus.pose)
+        } else {
+            None
+        },
+        "{name}: pose change"
+    );
+    assert_eq!(outcome.floor_response, None, "{name}: floor response");
+    if start == Getaway::Pending {
+        assert_eq!(
+            outcome.position_after_moves,
+            vector.before.position(),
+            "{name}: lift is not travel"
+        );
+        assert_eq!(
+            samus.vertical.speed, vector.before.down,
+            "{name}: ordinary motion retained"
+        );
     }
+    outcome
+}
+
+fn check_getaway_motion(vector: &GetawayVector, samus: &Samus, radius: u16, name: &str) {
     let after = &vector.after;
     assert_eq!(samus.position, after.position(), "{name}: position");
     assert_eq!(samus.pose, after.pose(), "{name}: pose");
@@ -4131,15 +4120,43 @@ fn check_getaway(vector: &GetawayVector) {
         after.vertical_phase.unwrap_or(Phase::Ground),
         "{name}: vertical phase"
     );
-    assert_eq!(blast_lift, after.blast_lift, "{name}: pending blast lift");
+}
+
+fn check_getaway_speeds(vector: &GetawayVector, samus: &Samus, name: &str) {
     assert_eq!(
         samus
             .getaway
             .downward_speed()
             .unwrap_or(samus.vertical.speed),
-        after.down,
+        vector.after.down,
         "{name}: downward speed"
     );
+}
+
+fn check_getaway(vector: &GetawayVector) {
+    let name = format!("{} ({})", vector.id, vector.source);
+    let mut samus = vector.before.samus();
+    let mut deferred = vector.before.deferred();
+    let mut blast_lift = vector.before.blast_lift;
+    let start = samus.getaway;
+    let radius = if matches!(start, Getaway::Travelling(_)) {
+        21
+    } else {
+        vector.before.radius
+    };
+    let travelled = if vector.request == GetawayRequest::Requested {
+        samus.request_getaway();
+        getaway_travels(vector.travel_before)
+    } else {
+        let outcome = getaway_cut(vector, &mut samus, radius, start);
+        outcome.deferred_motion.discard_pose(&mut deferred);
+        outcome.deferred_motion.discard_blast_lift(&mut blast_lift);
+        outcome.travelled
+    };
+    let after = &vector.after;
+    check_getaway_motion(vector, &samus, radius, &name);
+    assert_eq!(blast_lift, after.blast_lift, "{name}: pending blast lift");
+    check_getaway_speeds(vector, &samus, &name);
     assert_eq!(
         travelled,
         getaway_travels(vector.travel_after),
@@ -4150,7 +4167,11 @@ fn check_getaway(vector: &GetawayVector) {
         after.deferred(),
         "{name}: deferred pose and command"
     );
-    if let Some(speed) = after.release_speed {
+    check_getaway_release(vector, samus, &name);
+}
+
+fn check_getaway_release(vector: &GetawayVector, samus: Samus, name: &str) {
+    if let Some(speed) = vector.after.release_speed {
         assert_eq!(
             samus.getaway_release_speed,
             Some(speed),
@@ -4533,9 +4554,8 @@ fn history_start(
     }
 }
 
-fn check_getaway_history(vector: &GetawayHistory, release_drop: &GetawayVector) {
-    let name = format!("{} ({})", vector.id, vector.source);
-    let before: GetawayTable = toml::from_str(
+fn history_before() -> GetawayTable {
+    toml::from_str(
         r#"
 x = 0x0060_0000
 y = 0x008B_FFFF
@@ -4546,63 +4566,95 @@ facing = "Right"
 radius = 21
 "#,
     )
-    .unwrap();
-    let release = if vector.turns.first().turn == GetawayTurn::Release {
-        Some(release_drop)
-    } else {
-        None
-    };
-    let mut samus = history_start(vector, &before, release);
-    let mut body = upright_body;
-    let mut checkpoint = None;
-    let mut comparison = vector.without_handoff.as_ref();
-    for turn in &vector.turns {
-        let world = match release {
-            Some(released) => released.room(),
-            None => turn.held_room(),
-        };
-        let label = turn.turn;
-        let stop = release.filter(|_| label == GetawayTurn::Release);
-        let frame = match stop {
-            Some(base) => base.movement_frame(Wrapping(0)),
-            None => getaway_frame(),
-        };
-        let rules = MovementRules::default();
-        let out = turn.play(
-            &mut samus,
-            player::movement::MovementTurn::new(&frame, &mut body, &world, &rules),
-        );
-        turn.check_motion(&samus, &out, &format!("{name}: {label:?}"));
-        if let Some(base) = stop {
-            check_release_motion(&samus, &out, base, &name);
+    .unwrap()
+}
+
+impl GetawayVector {
+    fn released_for(&self, history: &GetawayHistory) -> Option<&Self> {
+        if history.turns.first().turn == GetawayTurn::Release {
+            Some(self)
+        } else {
+            None
         }
+    }
+}
+
+fn turn_room(turn: &HistoryTurn, release: Option<&GetawayVector>) -> Room {
+    match release {
+        Some(released) => released.room(),
+        None => turn.held_room(),
+    }
+}
+
+fn stop_frame(stop: Option<&GetawayVector>) -> MovementFrame<'_> {
+    match stop {
+        Some(base) => base.movement_frame(Wrapping(0)),
+        None => getaway_frame(),
+    }
+}
+
+impl HistoryTurn {
+    fn played(&self, player: &mut Samus, release: Option<&GetawayVector>) -> Outcome {
+        let world = turn_room(self, release);
+        let frame = stop_frame(release.filter(|_| self.turn == GetawayTurn::Release));
+        let rules = MovementRules::default();
+        let mut body = upright_body;
+        self.play(player, MovementTurn::new(&frame, &mut body, &world, &rules))
+    }
+
+    fn check_choices(&self, samus: &Samus, out: &Outcome, name: &str) {
+        let label = self.turn;
         assert_eq!(
             out.recorded_choice,
-            turn.recorded_choice.model(),
+            self.recorded_choice.model(),
             "{name}: {label:?} recorded choice"
         );
         assert_eq!(
             samus.choices.latest,
-            turn.prior.model().unwrap(),
+            self.prior.model().unwrap(),
             "{name}: {label:?} prior pose"
         );
         assert_eq!(
             samus.choices.before,
-            turn.older.model(),
+            self.older.model(),
             "{name}: {label:?} older pose"
         );
+    }
+}
+
+fn checkpoint_after(label: GetawayTurn, samus: &Samus, name: &str) -> Option<Samus> {
+    match label {
+        GetawayTurn::Start | GetawayTurn::Release => {
+            let reloaded = restored_samus(samus);
+            assert_eq!(&reloaded, samus, "{name}: {label:?} checkpoint");
+            Some(reloaded)
+        }
+        GetawayTurn::Arm | GetawayTurn::Travel | GetawayTurn::Ordinary => None,
+    }
+}
+
+fn check_getaway_history(vector: &GetawayHistory, release_drop: &GetawayVector) {
+    let name = format!("{} ({})", vector.id, vector.source);
+    let release = release_drop.released_for(vector);
+    let mut samus = history_start(vector, &history_before(), release);
+    let mut checkpoint = None;
+    let mut comparison = vector.without_handoff.as_ref();
+    for turn in &vector.turns {
+        let label = turn.turn;
+        let stop = release.filter(|_| label == GetawayTurn::Release);
+        let play = |player: &mut Samus| turn.played(player, release);
+        let out = play(&mut samus);
+        turn.check_motion(&samus, &out, &format!("{name}: {label:?}"));
+        if let Some(base) = stop {
+            check_release_motion(&samus, &out, base, &name);
+        }
+        turn.check_choices(&samus, &out, &name);
         let restored = checkpoint.take();
-        let mut play = |player: &mut Samus| {
-            turn.play(
-                player,
-                player::movement::MovementTurn::new(&frame, &mut body, &world, &rules),
-            )
-        };
         if let Some(restored_state) = restored
             && label == GetawayTurn::Ordinary
             && let Some(expected) = comparison.take()
         {
-            expected.check(restored_state, &mut play, &name);
+            expected.check(restored_state, play, &name);
         }
         if let Some(mut restored_player) = restored {
             let resumed = play(&mut restored_player);
@@ -4612,11 +4664,7 @@ radius = 21
                 "{name}: replay of {label:?}"
             );
         }
-        if matches!(label, GetawayTurn::Start | GetawayTurn::Release) {
-            let reloaded = restored_samus(&samus);
-            assert_eq!(reloaded, samus, "{name}: {label:?} checkpoint");
-            checkpoint = Some(reloaded);
-        }
+        checkpoint = checkpoint_after(label, &samus, &name);
     }
     assert_eq!(checkpoint, None, "{name}: checkpoint has no continuation");
     assert_eq!(comparison, None, "{name}: missing handoff comparison");
@@ -5333,8 +5381,18 @@ mod spin_end_offers {
         let bank = EffectBank::new(SPIN_ROWS).unwrap();
         let initial = std::iter::repeat_n(CueId::PlainSpin, usize::from(waiting))
             .collect::<VecDeque<CueId>>();
-        let mut seed = SenderCheckpoint::new(OfferCurrent::ENABLED);
-        seed.senders[SoundGroup::Action].queue = CueQueue::try_from(initial).unwrap();
+        let queue = CueQueue::try_from(initial).unwrap();
+        let defaults = SenderCheckpoint::new(OfferCurrent::ENABLED);
+        let seed = SenderCheckpoint {
+            senders: defaults.senders.map(|group, sender| match group {
+                SoundGroup::Action => sound::sender::SenderState {
+                    queue: queue.clone(),
+                    ..sender
+                },
+                SoundGroup::Ambient | SoundGroup::Contact => sender,
+            }),
+            ..defaults
+        };
         let mut sender = EffectSender::restore(&bank, seed.clone()).unwrap();
         let actual: Vec<Admission> = offers
             .iter()

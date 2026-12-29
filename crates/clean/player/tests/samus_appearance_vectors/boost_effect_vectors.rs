@@ -30,16 +30,12 @@ fn boost_uses_the_chosen_queue_after_the_earlier_stride() {
     let AppearanceVectors { file, library } = read_file();
     let clip = running_clip(file.clips.get("run").unwrap().steps.clone(), Vec::from([4]));
     let bank = effect_bank(SoundGroup::Ambient);
-    let mut before = SenderCheckpoint::new(OfferCurrent::ENABLED);
-    before.senders[SoundGroup::Contact].queue = queue(&[CueId::Land; 4]);
-    before.senders[SoundGroup::Ambient] = sound::sender::SenderState {
-        queue: queue(&[CueId::ShaftExplosion]),
-        progress: SenderProgress::AwaitCue(CueId::BackgroundSilence),
-    };
-    before.request_lines[SoundGroup::Ambient] = Request::Cue(CueId::BackgroundSilence);
-    let mut expected_after = before.clone();
-    expected_after.senders[SoundGroup::Ambient].queue =
-        queue(&[CueId::ShaftExplosion, CueId::Footstep, CueId::Boosting]);
+    let before = awaiting_silence();
+    let expected_after = with_queue(
+        before.clone(),
+        SoundGroup::Ambient,
+        &[CueId::ShaftExplosion, CueId::Footstep, CueId::Boosting],
+    );
     let sender = EffectSender::restore(&bank, before.clone()).unwrap();
 
     let mut batch = sender.clone().batch();
@@ -70,21 +66,25 @@ fn boost_uses_the_chosen_queue_after_the_earlier_stride() {
 fn five_waiting_uses_stage_three_pace_and_joins_the_boost() {
     let AppearanceVectors { library, .. } = read_file();
     let rows = [4, 4, 3, 2, 4].map(|frames| AppearanceProgram::show(hold(frames), None));
-    let mut steps = Vec::from(rows);
-    steps.push(program::Step::Family(Control::Again(Step::FIRST)));
+    let steps = rows
+        .into_iter()
+        .chain([program::Step::Family(Control::Again(Step::FIRST))])
+        .collect::<Vec<program::Step<AppearanceProgram>>>();
     let clip = running_clip(NonEmpty::try_from(steps).unwrap(), Vec::new());
     let bank = effect_bank(SoundGroup::Contact);
-    let mut before = SenderCheckpoint::new(OfferCurrent::ENABLED);
-    before.senders[SoundGroup::Contact].queue = queue(&[CueId::Footstep; 5]);
-    let mut expected_after = before.clone();
-    expected_after.senders[SoundGroup::Contact].queue = queue(&[
-        CueId::Footstep,
-        CueId::Footstep,
-        CueId::Footstep,
-        CueId::Footstep,
-        CueId::Footstep,
-        CueId::Boosting,
-    ]);
+    let before = with_queue(
+        SenderCheckpoint::new(OfferCurrent::ENABLED),
+        SoundGroup::Contact,
+        &[CueId::Footstep; 5],
+    );
+    let expected_after = with_queue(
+        before.clone(),
+        SoundGroup::Contact,
+        &[CueId::Footstep; 5]
+            .into_iter()
+            .chain([CueId::Boosting])
+            .collect::<Vec<CueId>>(),
+    );
     let sender = EffectSender::restore(&bank, before.clone()).unwrap();
 
     let mut batch = sender.clone().batch();
@@ -116,6 +116,84 @@ fn effect_bank(boost_queue: SoundGroup) -> EffectBank {
         ),
     ])
     .unwrap()
+}
+
+fn awaiting_silence() -> SenderCheckpoint {
+    let contact = with_queue(
+        SenderCheckpoint::new(OfferCurrent::ENABLED),
+        SoundGroup::Contact,
+        &[CueId::Land; 4],
+    );
+    let awaiting = with_sender(
+        contact,
+        SoundGroup::Ambient,
+        &sound::sender::SenderState {
+            queue: queue(&[CueId::ShaftExplosion]),
+            progress: SenderProgress::AwaitCue(CueId::BackgroundSilence),
+        },
+    );
+    SenderCheckpoint {
+        request_lines: awaiting.request_lines.map(ambient_line),
+        ..awaiting
+    }
+}
+
+fn with_queue(checkpoint: SenderCheckpoint, group: SoundGroup, cues: &[CueId]) -> SenderCheckpoint {
+    SenderCheckpoint {
+        senders: checkpoint
+            .senders
+            .map(|each, sender| requeued(each, sender, group, cues)),
+        ..checkpoint
+    }
+}
+
+fn requeued(
+    each: SoundGroup,
+    sender: sound::sender::SenderState,
+    chosen: SoundGroup,
+    cues: &[CueId],
+) -> sound::sender::SenderState {
+    if each == chosen {
+        sound::sender::SenderState {
+            queue: queue(cues),
+            ..sender
+        }
+    } else {
+        sender
+    }
+}
+
+fn with_sender(
+    checkpoint: SenderCheckpoint,
+    group: SoundGroup,
+    replacement: &sound::sender::SenderState,
+) -> SenderCheckpoint {
+    SenderCheckpoint {
+        senders: checkpoint
+            .senders
+            .map(|each, sender| replaced(each, sender, group, replacement)),
+        ..checkpoint
+    }
+}
+
+fn replaced(
+    each: SoundGroup,
+    sender: sound::sender::SenderState,
+    chosen: SoundGroup,
+    replacement: &sound::sender::SenderState,
+) -> sound::sender::SenderState {
+    if each == chosen {
+        replacement.clone()
+    } else {
+        sender
+    }
+}
+
+fn ambient_line(group: SoundGroup, line: Request) -> Request {
+    match group {
+        SoundGroup::Ambient => Request::Cue(CueId::BackgroundSilence),
+        SoundGroup::Action | SoundGroup::Contact => line,
+    }
 }
 
 fn queue(cues: &[CueId]) -> CueQueue {
@@ -167,27 +245,21 @@ fn boost(
     library: &Library,
     sound: BoostSound<'_>,
 ) -> Result<(Appearance, FrameOutputs), AppearanceRefusal> {
-    let fixture = clip(running, []);
-    let mut paces = library.paces.clone();
-    for (stage, pace) in &mut paces.boosted {
-        let first_hold = stage_timing(stage).first_hold;
-        *pace.0.first_mut().unwrap() = hold(first_hold);
-    }
+    let fixture = clip(running, Vec::new());
+    let paces = player::appearance::Paces {
+        boosted: library
+            .paces
+            .boosted
+            .clone()
+            .map(|stage, pace| first_held(&pace, stage_timing(stage).first_hold)),
+        ..library.paces.clone()
+    };
     let updated_library = Library {
         clips: BTreeMap::new(),
         pulse_colours: library.pulse_colours,
         paces,
     };
-    let frame = frame(
-        &VectorInputs {
-            pose: super::upright(player::pose::Action::Running),
-            dash: player::appearance::Dash::On,
-            run_held: player::appearance::ButtonHold::Held,
-            items: Vec::from([types::Item::SpeedBooster]),
-            ..VectorInputs::default()
-        },
-        set_of([FramePart::Movement]),
-    );
+    let frame = boosting_frame();
     let content = VectorContent {
         clips: Vec::from([super::clip_for(frame.inputs.figure, &fixture)]),
         library: &updated_library,
@@ -201,6 +273,28 @@ fn boost(
         ..AppearanceRules::VANILLA
     };
     update(before, (&frame, sound), &content, &rules)
+}
+
+fn boosting_frame() -> player::appearance::AppearanceFrame {
+    frame(
+        &VectorInputs {
+            pose: super::upright(player::pose::Action::Running),
+            dash: player::appearance::Dash::On,
+            run_held: player::appearance::ButtonHold::Held,
+            items: Vec::from([types::Item::SpeedBooster]),
+            ..VectorInputs::default()
+        },
+        set_of([FramePart::Movement]),
+    )
+}
+
+fn first_held(pace: &player::appearance::Pace, first_hold: u8) -> player::appearance::Pace {
+    let (_, rest) = pace.0.split_first().unwrap();
+    player::appearance::Pace(
+        std::iter::once(hold(first_hold))
+            .chain(rest.iter().copied())
+            .collect(),
+    )
 }
 
 fn assert_boost(after: Appearance, first_hold: Frames, laps: u8) {

@@ -163,15 +163,23 @@ struct PlayedAppearance {
     outputs: FrameOutputs,
 }
 
-fn play(state: Appearance, frame: &AppearanceFrame) -> PlayedAppearance {
-    let (after, outputs) = update(
+fn try_play(
+    state: Appearance,
+    frame: &AppearanceFrame,
+    content: &OneClip,
+) -> Result<PlayedAppearance, player::appearance::AppearanceRefusal> {
+    update(
         state,
         (frame, BoostSound::Observed(SoundsWaiting::NONE)),
-        &OneClip::of(stride_clip(Step::FIRST)),
+        content,
         &AppearanceRules::VANILLA,
     )
-    .expect("expected a clip for every figure");
-    PlayedAppearance { after, outputs }
+    .map(|(after, outputs)| PlayedAppearance { after, outputs })
+}
+
+fn play(state: Appearance, frame: &AppearanceFrame) -> PlayedAppearance {
+    try_play(state, frame, &OneClip::of(stride_clip(Step::FIRST)))
+        .expect("expected a clip for every figure")
 }
 
 fn asked(outputs: &FrameOutputs) -> Vec<CueId> {
@@ -544,6 +552,15 @@ fn pulse_frame(given: Inputs, pulse: PulseObservations) -> AppearanceFrame {
     frame
 }
 
+const VARIA_MARK: RowColours = RowColours([Colour::from_channels([0, 1, 0]); render::ROW_COLOURS]);
+
+const fn varia_marked(suit: Suit) -> RowColours {
+    match suit {
+        Suit::Varia => VARIA_MARK,
+        Suit::Power | Suit::Gravity => BLACK_ROW,
+    }
+}
+
 #[test]
 fn ordinary_play_uses_the_pulse_suit_with_no_completed_selection() {
     let running = upright(Action::Running);
@@ -558,22 +575,29 @@ fn ordinary_play_uses_the_pulse_suit_with_no_completed_selection() {
     let frame = pulse_frame(given, pulse);
     assert_eq!(frame.inputs.items.suit(), Suit::Gravity);
 
-    let mut content = OneClip::of(stride_clip(Step::FIRST));
-    let varia = RowColours([Colour::from_channels([0, 1, 0]); render::ROW_COLOURS]);
-    content.pulse_colours.suits[Suit::Varia] = varia;
+    let OneClip {
+        clip,
+        paces,
+        pulse_colours,
+    } = OneClip::of(stride_clip(Step::FIRST));
+    let content = OneClip {
+        clip,
+        paces,
+        pulse_colours: PulseColours {
+            suits: EnumMap::from_fn(varia_marked),
+            ..pulse_colours
+        },
+    };
     let before = Appearance {
         hurt_count: HurtCount::new(2).unwrap(),
         ..Appearance::initialized(given.energy)
     };
-    let (after, shown) = update(
-        before,
-        (&frame, BoostSound::Observed(SoundsWaiting::NONE)),
-        &content,
-        &AppearanceRules::VANILLA,
-    )
-    .unwrap();
+    let PlayedAppearance {
+        after,
+        outputs: shown,
+    } = try_play(before, &frame, &content).unwrap();
     assert_eq!(shown.dry_colours, Some(Err(Unrecognized)));
-    assert_eq!(shown.her_colours, Some(varia));
+    assert_eq!(shown.her_colours, Some(VARIA_MARK));
     assert_eq!(after.hurt_count, HurtCount::new(3).unwrap());
 }
 
@@ -687,14 +711,10 @@ fn a_contact_on_a_control_is_none() {
         ..on_contact(BoostStage::Stage0, LapsLeft::WithoutBooster)
     };
     let running = upright(Action::Running);
-    let (_, outputs) = update(
+    let PlayedAppearance { outputs, .. } = try_play(
         appearance(animation),
-        (
-            &frame(inputs(running, running), [FramePart::Movement]),
-            BoostSound::Observed(SoundsWaiting::NONE),
-        ),
+        &frame(inputs(running, running), [FramePart::Movement]),
         &OneClip::of(clip),
-        &AppearanceRules::VANILLA,
     )
     .expect("expected a clip for every figure");
     assert_eq!(outputs.contact, None, "expected no contact on a control");

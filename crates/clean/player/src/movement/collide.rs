@@ -237,6 +237,12 @@ struct FlushBoundary {
 }
 
 impl Axis {
+    fn shorten(&mut self, block: Block) {
+        if let Some(dist) = slope_walk(self, block) {
+            self.dist = dist;
+        }
+    }
+
     fn signed_travel(&self, distance: Fixed) -> TravelDistance {
         TravelDistance(if is_positive_heading(self.heading) {
             distance
@@ -555,12 +561,6 @@ impl<W: World> MovementTurn<'_, W> {
         })
     }
 
-    fn shorten(a: &mut Axis, block: Block) {
-        if let Some(dist) = slope_walk(a, block) {
-            a.dist = dist;
-        }
-    }
-
     fn enemies(&self, a: &Axis) -> Option<Moved> {
         self.world.solid_enemies().iter().find_map(|&e| a.enemy(e))
     }
@@ -654,7 +654,7 @@ impl<W: World> MovementTurn<'_, W> {
             room_cell,
         };
         self.reached.push(reached);
-        Self::shorten(axis, block);
+        axis.shorten(block);
         if matches!(block, Block::Answered) && self.touch(reached)? == TouchPassage::Open {
             Ok(None)
         } else {

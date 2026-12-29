@@ -82,10 +82,15 @@ impl AuthoredClip {
             space_jump: sections.space_jump,
             screw_attack: sections.screw_attack,
         };
-        let mut rows = shown_rows(usize::from(self.steps));
-        *rows.get_mut(2).unwrap() = program::Step::Family(Control::Branch(branch));
-        *rows.last_mut().unwrap() = program::Step::Family(Control::Again(branch.spin));
-        Clip::new(Program(rows), ClipMarks::default())
+        let rows = shown_rows(usize::from(self.steps));
+        let branched = replaced(rows, 2, &program::Step::Family(Control::Branch(branch)));
+        let last = branched.len().checked_sub(1).unwrap();
+        let looped = replaced(
+            branched,
+            last,
+            &program::Step::Family(Control::Again(branch.spin)),
+        );
+        Clip::new(Program(looped), ClipMarks::default())
     }
 }
 
@@ -93,10 +98,27 @@ fn shown_rows(steps: usize) -> Vec<program::Step<AppearanceProgram>> {
     std::iter::repeat_n(AppearanceProgram::show(Hold::new(5).unwrap(), None), steps).collect()
 }
 
+fn replaced(
+    rows: Vec<program::Step<AppearanceProgram>>,
+    index: usize,
+    row: &program::Step<AppearanceProgram>,
+) -> Vec<program::Step<AppearanceProgram>> {
+    assert_ne!(rows.get(index), None, "expected a row to replace");
+    rows.into_iter()
+        .enumerate()
+        .map(|(at, old)| if at == index { row.clone() } else { old })
+        .collect()
+}
+
 fn figure_clip(step: Step) -> Clip {
-    let mut rows = shown_rows(usize::from(step.0).saturating_add(2).max(3));
-    *rows.last_mut().unwrap() = program::Step::Family(Control::Again(Step::FIRST));
-    Clip::new(Program(rows), ClipMarks::default())
+    let rows = shown_rows(usize::from(step.0).saturating_add(2).max(3));
+    let last = rows.len().checked_sub(1).unwrap();
+    let looped = replaced(
+        rows,
+        last,
+        &program::Step::Family(Control::Again(Step::FIRST)),
+    );
+    Clip::new(Program(looped), ClipMarks::default())
 }
 
 struct ClipContent {

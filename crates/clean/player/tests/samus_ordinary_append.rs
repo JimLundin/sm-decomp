@@ -394,7 +394,7 @@ fn check_writes(vector: &AppendVector, draws: &[BodyDraw]) {
     let expected = vector.writes.as_ref().unwrap();
     let placed = appended(draws, vector.start.unwrap()).writes;
     let actual = Vec::from_iter(placed.iter().map(written));
-    let written: Vec<_> = expected
+    let written: Vec<WrittenObject> = expected
         .iter()
         .map(|piece| WrittenObject {
             plane: piece.plane,

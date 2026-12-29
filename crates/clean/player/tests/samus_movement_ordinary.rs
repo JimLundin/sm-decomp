@@ -201,7 +201,6 @@ fn on_ground(jump_held: JumpHeld, x: Fixed, action: Action) -> Samus {
 #[test]
 fn first_ordinary_cut_after_the_getaway_releases() {
     let content = Content::imported();
-    let mut body = Content::body;
     let frame = MovementFrame {
         view_left: Wrapping(0),
         getaway_slowdown: player::movement::GetawaySlowdown::NONE,
@@ -218,15 +217,7 @@ fn first_ordinary_cut_after_the_getaway_releases() {
         cannon_heading: &no_cannon_heading,
     };
     let mut samus = on_ground(HELD_5, Wrapping(0x0026_4000), Action::Running);
-    let moves = samus
-        .moves(player::movement::MovementTurn::new(
-            &frame,
-            &mut body,
-            &content,
-            &content.rules,
-        ))
-        .unwrap();
-    let signal = samus.react(moves, None).unwrap();
+    let signal = ordinary_turn(&mut samus, &frame, &content);
     let ordinary = samus;
     samus.request_getaway();
     assert_eq!(
@@ -236,17 +227,53 @@ fn first_ordinary_cut_after_the_getaway_releases() {
             ..ordinary
         }
     );
-    let prior = signal.travelled;
+    let start = start_getaway(&mut samus, signal.travelled, &frame, &content);
+    let wall = with_wall(content);
+    let release = continue_after_restore(&mut samus, start.travelled, &frame, &wall);
+    check_released(&samus, &release);
+    let next_frame = MovementFrame {
+        pad: button::JUMP,
+        ..frame
+    };
+    check_next_jump(&mut samus, &next_frame, &wall);
+}
+
+fn ordinary_turn(
+    samus: &mut Samus,
+    frame: &MovementFrame<'_>,
+    content: &Content,
+) -> player::movement::Outcome {
+    let mut body = Content::body;
+    let moves = samus
+        .moves(player::movement::MovementTurn::new(
+            frame,
+            &mut body,
+            content,
+            &content.rules,
+        ))
+        .unwrap();
+    samus.react(moves, None).unwrap()
+}
+
+fn start_getaway(
+    samus: &mut Samus,
+    prior: player::movement::DirectionalTravels,
+    frame: &MovementFrame<'_>,
+    content: &Content,
+) -> player::movement::Outcome {
     assert_eq!(prior[Direction::Right], TravelDistance(Wrapping(0x3000)));
 
-    let start = continue_after_restore(&mut samus, prior, &frame, &content);
+    let start = continue_after_restore(samus, prior, frame, content);
     assert_eq!(start.travelled, TravelledDistances::fresh().travels);
     assert_eq!(samus.getaway, Getaway::Travelling(Side::Left));
     assert_eq!(start.pose_change, Some(samus.pose));
     assert_eq!(samus.pose.action, Action::Recoiling);
     assert_eq!(samus.pose.facing, types::Facing::Right);
+    start
+}
 
-    let wall = Content {
+fn with_wall(content: Content) -> Content {
+    Content {
         eligible: Vec::from([Hitbox {
             centre: Pair {
                 x: Wrapping(24),
@@ -258,8 +285,10 @@ fn first_ordinary_cut_after_the_getaway_releases() {
             },
         }]),
         ..content
-    };
-    let release = continue_after_restore(&mut samus, start.travelled, &frame, &wall);
+    }
+}
+
+fn check_released(samus: &Samus, release: &player::movement::Outcome) {
     assert_eq!(samus.getaway, Getaway::Idle);
     assert_eq!(samus.run.speed, types::ZERO);
     assert_eq!(samus.run.dash, types::ZERO);
@@ -272,14 +301,12 @@ fn first_ordinary_cut_after_the_getaway_releases() {
         TravelDistance(Wrapping(0xFFFF_0000))
     );
     assert_eq!(release.travelled[Direction::Down], TravelDistance::ZERO);
+}
 
-    let next_frame = MovementFrame {
-        pad: button::JUMP,
-        ..frame
-    };
+fn check_next_jump(samus: &mut Samus, next_frame: &MovementFrame<'_>, wall: &Content) {
     let mut next_body = Content::body;
     let next_turn =
-        player::movement::MovementTurn::new(&next_frame, &mut next_body, &wall, &wall.rules);
+        player::movement::MovementTurn::new(next_frame, &mut next_body, wall, &wall.rules);
     let next_moves = samus.moves(next_turn).unwrap();
     let continued = samus
         .react_after_draw(next_moves, None, JumpButton::Up)
