@@ -1482,15 +1482,13 @@ fn sprite(wram: &[u8], at: usize, motion: SpriteMotion) -> Result<Option<Sprite>
 }
 
 fn listed_sprite(wram: &[u8], at: usize, motion: SpriteMotion) -> Result<Sprite, Outcome> {
-    let slot = |table| slot_word(wram, table, at);
-    let part = |whole, fraction| -> Result<i64, Outcome> {
-        Ok(fixed(types::fixed(Wrapping(slot(whole)?), slot(fraction)?)))
-    };
     Ok(Sprite {
-        x: part(SPRITE_X, SPRITE_X_FRACTION)?,
-        y: part(SPRITE_Y, SPRITE_Y_FRACTION)?,
+        x: sprite_part(wram, at, SPRITE_X, SPRITE_X_FRACTION)?,
+        y: sprite_part(wram, at, SPRITE_Y, SPRITE_Y_FRACTION)?,
         speed: match motion {
-            SpriteMotion::Rushing => Some(i64::from(slot(SPRITE_SPEED)?.cast_signed())),
+            SpriteMotion::Rushing => {
+                Some(i64::from(slot_word(wram, SPRITE_SPEED, at)?.cast_signed()))
+            }
             SpriteMotion::Placed => None,
         },
     })
@@ -1590,6 +1588,17 @@ fn drawn_slot(wram: &[u8], at: usize) -> Result<Option<usize>, Outcome> {
             }
         }
     }
+}
+
+fn sprite_part(
+    wram: &[u8],
+    at: usize,
+    whole_table: usize,
+    fraction_table: usize,
+) -> Result<i64, Outcome> {
+    let whole = slot_word(wram, whole_table, at)?;
+    let fraction = slot_word(wram, fraction_table, at)?;
+    Ok(fixed(types::fixed(Wrapping(whole), fraction)))
 }
 
 fn slot_word(wram: &[u8], table: usize, slot: usize) -> Result<u16, Outcome> {
