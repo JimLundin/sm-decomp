@@ -172,10 +172,10 @@ fn imported(
     contacts: &[AnimationFrame],
 ) -> Result<ClipFrames, Refused> {
     let id = entry.id;
-    let frames: Vec<AnimationFrame> = list.steps().map(|(frame, _)| frame).collect();
+    let frames: Vec<AnimationFrame> = list.steps().map(|step| step.frame).collect();
     let rows = list
         .steps()
-        .map(|(frame, item)| clip_row(id, &frames, frame, item))
+        .map(|step| clip_row(id, &frames, step.frame, step.item))
         .collect::<Result<Vec<program::Step<AppearanceProgram>>, Refused>>()?;
     let FrameMarks {
         kick,

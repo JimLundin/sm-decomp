@@ -54,10 +54,13 @@ impl Strips {
         let steps = list
             .steps()
             .enumerate()
-            .filter(|(_, (_, item))| matches!(item, DelayItem::Delay(_)))
-            .map(|(index, (frame, _))| {
+            .filter(|(_, step)| matches!(step.item, DelayItem::Delay(_)))
+            .map(|(index, delay)| {
                 let step = Step(u8::try_from(index).map_err(|_| bad_layout())?);
-                let picture = pictures.frames.get(frame.index()).ok_or_else(bad_layout)?;
+                let picture = pictures
+                    .frames
+                    .get(delay.frame.index())
+                    .ok_or_else(bad_layout)?;
                 Ok((
                     step,
                     step_art(tables, body, picture, self).ok_or_else(bad_layout)?,
