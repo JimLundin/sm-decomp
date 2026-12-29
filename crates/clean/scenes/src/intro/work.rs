@@ -277,7 +277,7 @@ pub fn take_cut<Room: IntroRoomPlay>(
         script,
         events: Vec::new(),
     };
-    if cut.permissions.new_work.is_offered() {
+    if cut.permissions.new_work.is_offered() && matches!(state.work, IntroWork::AtRest) {
         run.begin_work(state, cut, room);
     }
     if cut.permissions.scene_work_end.is_offered() {
@@ -304,9 +304,6 @@ impl<Picture> CutRun<'_, Picture> {
         cut: &IntroCut,
         room: &mut Room,
     ) {
-        if !matches!(state.work, IntroWork::AtRest) {
-            return;
-        }
         let sample = IntroSample {
             pressed: cut.pressed,
             music: cut.music.clone(),
