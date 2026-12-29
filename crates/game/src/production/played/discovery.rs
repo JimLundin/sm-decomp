@@ -183,7 +183,12 @@ impl DrawGroup {
         match self {
             Self::Encounter(figures) => {
                 layers.push(CinematicSpritePolicy::LAYER);
-                requests.extend(figures.iter().enumerate().filter_map(scene_request));
+                requests.extend(
+                    figures
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(rank, figure)| scene_request(rank, figure)),
+                );
             }
             Self::Room => {
                 layers.extend([SpriteLayer::Samus, SpriteLayer::SamusShots]);
@@ -262,7 +267,7 @@ impl Publication {
     }
 }
 
-fn scene_request((rank, figure): (usize, &SceneFigure)) -> Option<SpriteDrawRequest> {
+fn scene_request(rank: usize, figure: &SceneFigure) -> Option<SpriteDrawRequest> {
     let sprite_rank = SpriteRank::new(u8::try_from(rank.checked_add(1)?).ok()?)?;
     Some(CinematicSpritePolicy::windowed(sprite_rank).request(
         SpriteFigure::clone(&figure.figure),
