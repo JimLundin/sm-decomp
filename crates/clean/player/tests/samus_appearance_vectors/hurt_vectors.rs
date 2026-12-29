@@ -50,7 +50,6 @@ pub(crate) struct HurtVector {
     pulse_suit: Option<String>,
     #[serde(default)]
     unavailable: Vec<Unavailable>,
-    #[serde(default)]
     outcome: Outcome,
     after: After,
 }
@@ -64,9 +63,8 @@ enum Unavailable {
     Effects,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum Outcome {
-    #[default]
     Pulsed,
     Unrecognized,
 }

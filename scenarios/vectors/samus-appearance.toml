@@ -2382,7 +2382,7 @@ replacements = [
 # after gives the count, current row fixture and sound offers in order. after.allowances,
 # when present, gives the queue allowance for each offer. Target colours stay as they were.
 # unavailable lists other unreadable facts from "grapple", "room_colours", "levels" and "effects".
-# outcome defaults to "Pulsed". An "Unrecognized" pulse leaves the count and row as they were.
+# outcome is "Pulsed" or "Unrecognized". An "Unrecognized" pulse leaves the count and row as they were.
 # The recorded ones are chain-any-0006-E0B5's first hit (record N is the state before frame N+1);
 # its other four hits give the same counts and colours at the same offsets from the hit.
 
@@ -2394,6 +2394,7 @@ parts = ["movement", "palette", "drawing"]
 before = { count = 0 }
 energy_fell = "Fell"
 push_started = "Started"
+outcome = "Pulsed"
 after = { count = 2, row = "hurt", sounds = [] }
 
 [[hurt_colours]]
@@ -2405,6 +2406,7 @@ before = { count = 2 }
 energy_fell = "Kept"
 push_started = "NoPush"
 pose_after = { body = "Upright", action = "Recoiling" }
+outcome = "Pulsed"
 after = { count = 3, row = "suit", sounds = ["Hurt"] }
 
 [[hurt_colours]]
@@ -2417,6 +2419,7 @@ energy_fell = "Kept"
 push_started = "NoPush"
 completed_suit = "Power"
 pulse_suit = "Varia"
+outcome = "Pulsed"
 after = { count = 3, row = "varia", sounds = ["Hurt"] }
 
 [[hurt_colours]]
@@ -2429,6 +2432,7 @@ energy_fell = "Kept"
 push_started = "NoPush"
 completed_suit = "Power"
 pulse_suit = "Gravity"
+outcome = "Pulsed"
 after = { count = 3, row = "gravity", sounds = ["Hurt"] }
 
 [[hurt_colours]]
@@ -2440,6 +2444,7 @@ before = { count = 3 }
 energy_fell = "Kept"
 push_started = "NoPush"
 pose_after = { body = "Upright", action = "Leaping" }
+outcome = "Pulsed"
 after = { count = 4, row = "hurt", sounds = [] }
 
 [[hurt_colours]]
@@ -2450,6 +2455,7 @@ parts = ["movement", "palette", "drawing"]
 before = { count = 39 }
 energy_fell = "Kept"
 push_started = "NoPush"
+outcome = "Pulsed"
 after = { count = 40, row = "before", sounds = [] }
 
 [[hurt_colours]]
@@ -2460,6 +2466,7 @@ parts = ["movement", "palette", "drawing"]
 before = { count = 59 }
 energy_fell = "Kept"
 push_started = "NoPush"
+outcome = "Pulsed"
 after = { count = 0, row = "before", sounds = [] }
 
 [[hurt_colours]]
@@ -2471,6 +2478,7 @@ before = { count = 0 }
 energy_fell = "Fell"
 push_started = "NoPush"
 pose_after = { body = "Upright", action = { Turning = "Ground" } }
+outcome = "Pulsed"
 after = { count = 1, row = "before", sounds = [] }
 
 [[hurt_colours]]
@@ -2482,6 +2490,7 @@ before = { count = 2 }
 energy_fell = "Kept"
 push_started = "NoPush"
 cinematic = "Active"
+outcome = "Pulsed"
 after = { count = 3, row = "grey", sounds = [] }
 
 [[hurt_colours]]
@@ -2493,6 +2502,7 @@ before = { count = 39 }
 energy_fell = "Kept"
 push_started = "NoPush"
 pose_after = { body = "Upright", action = "Spinning" }
+outcome = "Pulsed"
 after = { count = 40, row = "before", sounds = ["PlainSpin"] }
 
 # The active pose is a plain spin with Screw Attack switched on.
@@ -2506,6 +2516,7 @@ energy_fell = "Kept"
 push_started = "NoPush"
 pose_after = { body = "Upright", action = "Spinning" }
 items = ["ScrewAttack"]
+outcome = "Pulsed"
 after = { count = 40, row = "before", sounds = ["ScrewAttack"], allowances = [6] }
 
 [[hurt_colours]]
@@ -2516,6 +2527,7 @@ parts = ["movement", "palette", "drawing"]
 before = { count = 20 }
 energy_fell = "Kept"
 push_started = "Started"
+outcome = "Pulsed"
 after = { count = 2, row = "hurt", sounds = [] }
 
 [[hurt_colours]]
@@ -2526,6 +2538,7 @@ parts = ["movement", "palette", "drawing"]
 before = { count = 0 }
 energy_fell = "Kept"
 push_started = "NoPush"
+outcome = "Pulsed"
 after = { count = 0, row = "before", sounds = [] }
 
 [[hurt_colours]]
@@ -2536,6 +2549,7 @@ parts = ["movement", "palette", "drawing"]
 before = { count = 5 }
 energy_fell = "Kept"
 push_started = "NoPush"
+outcome = "Pulsed"
 after = { count = 6, row = "hurt", sounds = [] }
 
 [[hurt_colours]]
@@ -2546,6 +2560,7 @@ parts = ["movement", "palette", "drawing"]
 before = { count = 6 }
 energy_fell = "Kept"
 push_started = "NoPush"
+outcome = "Pulsed"
 after = { count = 7, row = "suit", sounds = [] }
 
 [[hurt_colours]]
@@ -2556,6 +2571,7 @@ parts = ["movement", "palette", "drawing"]
 before = { count = 7 }
 energy_fell = "Kept"
 push_started = "NoPush"
+outcome = "Pulsed"
 after = { count = 8, row = "before", sounds = [] }
 
 [[hurt_colours]]
@@ -2566,6 +2582,7 @@ parts = ["movement", "palette", "drawing"]
 before = { count = 20 }
 energy_fell = "Fell"
 push_started = "NoPush"
+outcome = "Pulsed"
 after = { count = 21, row = "before", sounds = [] }
 
 # The energy her drawing keeps (spec §1.6 and §12, `HurtColours`). Each [[drawn_energy]] is one
@@ -2709,6 +2726,7 @@ energy_fell = "Kept"
 push_started = "NoPush"
 completed_suit = "Unavailable"
 unavailable = ["room_colours", "levels", "effects"]
+outcome = "Pulsed"
 after = { count = 4, row = "hurt", sounds = [] }
 
 # the suit selection unreadable on count 2 with no cinematic: the pulse would read it for her
@@ -2737,6 +2755,7 @@ energy_fell = "Kept"
 push_started = "NoPush"
 cinematic = "Active"
 pulse_suit = "Unavailable"
+outcome = "Pulsed"
 after = { count = 3, row = "grey", sounds = [] }
 
 # the grapple's activity unreadable as the count reaches 40: outside what HurtColours decides
@@ -2882,6 +2901,7 @@ id = "R-elevator-body"
 source = "chain-any-0011-DF45:165"
 entries = ["ElevatorStandingPicture"]
 [elevator_body.case.recorded]
+suspended = "Continues"
 look = ["Left", 0]
 centre = [144, 75]
 origin = [208, 75]

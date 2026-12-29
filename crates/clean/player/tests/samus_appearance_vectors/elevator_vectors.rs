@@ -480,7 +480,6 @@ fn publish_pending(
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RecordedCut {
-    #[serde(default)]
     suspended: DrawingPass,
     #[serde(rename = "look")]
     _look: LookRow,
@@ -526,7 +525,7 @@ impl RecordedCut {
 
 #[test]
 fn elevator_reader_rejects_unknown_keys() {
-    let recorded = "id='test'\nsource='cut'\nentries=[]\n[case.recorded]\nlook=['Left',0]\ncentre=[0,0]\norigin=[0,0]\npiece_counts=[4,3]";
+    let recorded = "id='test'\nsource='cut'\nentries=[]\n[case.recorded]\nsuspended='Continues'\nlook=['Left',0]\ncentre=[0,0]\norigin=[0,0]\npiece_counts=[4,3]";
     assert_eq!(
         toml::from_str::<ElevatorVector>(recorded).err(),
         None,
