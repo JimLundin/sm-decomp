@@ -7,7 +7,6 @@ publish.workspace = true
 description = "The samus-movement, samus-appearance, samus-health, samus-intro-entry and samus-intro-turns models, built from their behaviour specs"
 
 [dependencies]
-thiserror = { workspace = true }
 sound = { path = "../sound" }
 collision = { path = "../collision" }
 render = { path = "../render" }
