@@ -1713,8 +1713,8 @@ fn owners_with_palettes(palettes: Palettes) -> Owners {
     }
 }
 
-fn beams_of(beams: Option<&[Beam]>) -> Set<Beam> {
-    let Some(equipped) = beams else {
+fn beams_of(before: &Before) -> Set<Beam> {
+    let Some(equipped) = &before.beams else {
         return set_of([Beam::Wave]);
     };
     members(equipped.iter().copied())
@@ -1722,7 +1722,7 @@ fn beams_of(beams: Option<&[Beam]>) -> Set<Beam> {
 
 fn run_of(before: &Before) -> Progress {
     let inventory = Inventory {
-        beams_switched_on: beams_of(before.beams.as_deref()),
+        beams_switched_on: beams_of(before),
         items_switched_on: members(before.suit.iter().flatten().copied()),
         items: members(before.items.iter().flatten().copied()),
         ..Inventory::default()
