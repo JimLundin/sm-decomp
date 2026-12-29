@@ -89,7 +89,7 @@ pub struct AudioFrameReport {
     pub service: EffectServiceResult,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct AudioPlayback<'a> {
     content: &'a Content,
     state: LiveState,
