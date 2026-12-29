@@ -137,12 +137,10 @@ impl Starts {
     }
 }
 
-pub type MapPreview = [[Option<Look>; 5]; 3];
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Hud {
     pub frame: [[Cell; 32]; 4],
-    pub preview: MapPreview,
+    pub preview: [[Option<Look>; 5]; 3],
 }
 
 #[cfg(test)]

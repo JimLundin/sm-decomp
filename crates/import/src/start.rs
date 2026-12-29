@@ -273,7 +273,7 @@ fn preview(
     loaded: &crate::room::Room,
     start: &StartPlace,
     masks: [u16; 3],
-) -> Result<data::assets::start::MapPreview, Refused> {
+) -> Result<[[Option<types::Look>; 5]; 3], Refused> {
     let read = Reader::new(rom, "opening HUD map preview");
     let maps = crate::map::load(rom).map_err(|error| error.in_record("opening HUD"))?;
     let area = types::Area::try_from(loaded.area).map_err(|_| read.refused(Why::Layout))?;
