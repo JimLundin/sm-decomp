@@ -405,14 +405,10 @@ pub(super) fn compare_borrowed_art(
         } else {
             None
         };
-        let native = NativeDraw {
-            record,
-            view: &view,
-            draws: &draws,
-        };
+        let native = NativeDraw { view, draws, cut };
         match banked {
-            Some(carried) => compare_banked_art(native, video, carried, cut),
-            None => compare_borrowed_tiles(native, video, art, cut),
+            Some(carried) => compare_banked_art(native, record, video, carried),
+            None => compare_borrowed_tiles(native, record, video, art),
         }
     } else {
         Ok(())
@@ -420,10 +416,10 @@ pub(super) fn compare_borrowed_art(
 }
 
 fn compare_borrowed_tiles(
-    NativeDraw { record, draws, .. }: NativeDraw<'_>,
+    NativeDraw { draws, cut, .. }: NativeDraw,
+    record: &FrameRecord,
     video: &Video,
     art: BorrowedArt,
-    cut: u64,
 ) -> Result<(), Outcome> {
     let borrowed = BorrowedTile { art, cut };
     for tile in draws.tiles(0..OAM_SPRITES) {
@@ -475,21 +471,17 @@ struct ComparedInk {
     played: Option<SpriteInk>,
 }
 
-struct NativeDraw<'a> {
-    record: &'a FrameRecord,
-    view: &'a Registers,
-    draws: &'a SpritePicture,
+struct NativeDraw {
+    view: Registers,
+    draws: SpritePicture,
+    cut: u64,
 }
 
 fn compare_banked_art(
-    NativeDraw {
-        record,
-        view,
-        draws,
-    }: NativeDraw<'_>,
+    NativeDraw { view, draws, cut }: NativeDraw,
+    record: &FrameRecord,
     video: &Video,
     banks: ObjectSelect,
-    cut: u64,
 ) -> Result<(), Outcome> {
     let art = BorrowedArt::Arrival(banks);
     let natives = placed_ink(draws.ink(&record.vram)?);
@@ -500,8 +492,8 @@ fn compare_banked_art(
         })?,
     );
     let scene = BankedScene {
-        front: shown_plane(view, 0, Layer::Bg1)?,
-        back: shown_plane(view, 1, Layer::Bg2)?,
+        front: shown_plane(&view, 0, Layer::Bg1)?,
+        back: shown_plane(&view, 1, Layer::Bg2)?,
         points: natives.keys().chain(produced.keys()).copied().collect(),
         natives,
         produced,
