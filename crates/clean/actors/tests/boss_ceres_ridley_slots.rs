@@ -240,11 +240,11 @@ fn colour_sets() -> PopulationColourSets {
     }
 }
 
-fn population(entries: impl IntoIterator<Item = ActorFamily>) -> Population {
+fn population(entries: &[ActorFamily]) -> Population {
     Population {
         entries: entries
-            .into_iter()
-            .map(|entry| PopulationEntry {
+            .iter()
+            .map(|&entry| PopulationEntry {
                 family: entry,
                 place: PLACE,
             })
@@ -279,7 +279,7 @@ fn the_family_refuses_an_unadmitted_population() {
     ] {
         assert_eq!(
             answer_population(
-                &population(entries),
+                &population(&entries),
                 CALM,
                 &colour_sets(),
                 &door_fixture::reference()
@@ -334,7 +334,7 @@ fn the_family_admits_a_full_dense_population() {
         let name = label.name();
         let count = entries.len();
         let (placement, _) = answer_population(
-            &population(entries),
+            &population(&entries),
             CALM,
             &colour_sets(),
             &door_fixture::reference(),
@@ -352,7 +352,7 @@ fn the_family_admits_a_full_dense_population() {
 #[test]
 fn the_authored_calm_overlay_retains_its_anchor_and_lights_after_restore() {
     let (placement, _) = answer_population(
-        &population([OVERLAY_ENTRY]),
+        &population(&[OVERLAY_ENTRY]),
         CALM,
         &colour_sets(),
         &door_fixture::reference(),
@@ -1388,7 +1388,7 @@ fn in_the_room() -> FrameStart {
 
 fn placed_shutter(doors: &DoorProgram) -> PopulationPlacement {
     let (placed, _) = answer_population(
-        &population([ActorFamily::Shutter]),
+        &population(&[ActorFamily::Shutter]),
         CALM,
         &colour_sets(),
         doors,

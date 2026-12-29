@@ -176,7 +176,7 @@ impl VectorFile {
             .expect("the vector suite contains cases");
     }
 
-    fn later_cases(&self) -> impl Iterator<Item = Option<String>> {
+    fn later_cases(&self) -> Vec<Option<String>> {
         assert_eq!(self.figure_contact.len(), 3);
         let _ = vector_file::for_each_case(&self.figure_contact, FigureVector::check)
             .expect("the vector suite contains cases");
@@ -194,6 +194,7 @@ impl VectorFile {
             .map(PictureVector::check)
             .chain(self.fade_steps.iter().map(FadeStepsVector::check))
             .chain(self.warning_schedule.iter().map(ScheduleVector::check))
+            .collect()
     }
 }
 
@@ -3614,7 +3615,7 @@ fn every_vector_passes() {
     file.check_tilting_room();
     check_fight_cases(&file);
     check_station_cases(&file);
-    let _ = vector_file::check_cases(file.later_cases().map(case_result))
+    let _ = vector_file::check_cases(file.later_cases().into_iter().map(case_result))
         .expect("every vector case passes");
     check_ridley_vectors(&file);
 }
@@ -4319,8 +4320,8 @@ fn named_actor(name: ActorName) -> StationActor {
     }
 }
 
-fn station_actors(roster: impl Iterator<Item = StationActor>) -> StationActors {
-    StationActors::new(roster.collect()).expect("a vector states an admitted roster")
+fn station_actors(roster: Vec<StationActor>) -> StationActors {
+    StationActors::new(roster).expect("a vector states an admitted roster")
 }
 
 fn actor_names(actors: &StationActors) -> Vec<ActorName> {
@@ -4428,7 +4429,12 @@ impl StationVector {
     }
 
     fn actors(&self) -> StationActors {
-        station_actors(self.actors.iter().map(|row| row.occupant(&self.id)))
+        station_actors(
+            self.actors
+                .iter()
+                .map(|row| row.occupant(&self.id))
+                .collect(),
+        )
     }
 
     fn run(&self, actors: &StationActors, start: &FrameStart) -> Option<StationAdvance> {
@@ -4578,7 +4584,7 @@ impl StationVector {
 
 impl RoomsVector {
     fn check(&self) -> Vec<String> {
-        let mut actors = station_actors(self.actors.iter().copied().map(named_actor));
+        let mut actors = station_actors(self.actors.iter().copied().map(named_actor).collect());
         let before = StationProgress {
             stage: self.stage.unwrap_or(Stage::Calm),
             ridley: self.ridley_outcome.unwrap_or(RidleyOutcome::Undefeated),
@@ -4586,7 +4592,7 @@ impl RoomsVector {
         actors.leave();
         let progress = match &self.next {
             Some(next) => {
-                let placed = station_actors(next.iter().copied().map(named_actor));
+                let placed = station_actors(next.iter().copied().map(named_actor).collect());
                 actors.arrive(placed, self.placing_stage, before)
             }
             None => before,
