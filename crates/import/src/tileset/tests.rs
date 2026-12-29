@@ -90,7 +90,7 @@ fn every_registered_tileset_imports_from_the_rom() {
     let world = crate::world::import(cartridge.lorom(), &crate::world::LOADED).unwrap();
     let tilesets = import(cartridge.lorom(), &world).unwrap();
     assert_eq!(tilesets.shared.looks.len(), usize::from(SHARED_BLOCKS));
-    assert_eq!(tilesets.sets.len(), TILESETS.names().len());
+    assert_eq!(tilesets.sets.len(), TILESETS.count());
     for (id, tileset) in TILESETS.ids().into_iter().zip(&tilesets.sets) {
         assert_eq!(tileset.id, id);
         assert_ne!(tileset.sheet.0.len(), 0, "{id:?}");

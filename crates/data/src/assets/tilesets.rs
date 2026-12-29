@@ -1,5 +1,5 @@
 use crate::assets::art::{BlockLook, PaletteSet, TileSheet};
-use crate::assets::registry::define_registry;
+use crate::assets::registry::{Registered, Registry};
 use rooms::loader::TilesetId;
 use serde::{Deserialize, Serialize};
 
@@ -38,7 +38,7 @@ impl Tilesets {
         for id in TILESETS.ids() {
             let _ = self.get(id).filter(|row| row.id == id).ok_or(id)?;
         }
-        match self.sets.get(TILESETS.names().len()) {
+        match self.sets.get(TILESETS.count()) {
             Some(row) => Err(row.id),
             None => Ok(()),
         }
@@ -61,21 +61,48 @@ impl Tilesets {
     }
 }
 
-define_registry! {
-    TILESETS: TilesetId {
-        BRINSTAR = 0 => "Brinstar",
-        CERES = 1 => "Ceres",
-        CERES_ESCAPE = 2 => "Ceres, escape",
-        CERES_ELEVATOR = 3 => "Ceres elevator",
-        CERES_ELEVATOR_ESCAPE = 4 => "Ceres elevator, escape",
-        CERES_RIDLEY = 5 => "Ceres Ridley",
-        CERES_RIDLEY_ESCAPE = 6 => "Ceres Ridley, escape",
-    }
-}
+pub const BRINSTAR: TilesetId = TilesetId(0);
+pub const CERES: TilesetId = TilesetId(1);
+pub const CERES_ESCAPE: TilesetId = TilesetId(2);
+pub const CERES_ELEVATOR: TilesetId = TilesetId(3);
+pub const CERES_ELEVATOR_ESCAPE: TilesetId = TilesetId(4);
+pub const CERES_RIDLEY: TilesetId = TilesetId(5);
+pub const CERES_RIDLEY_ESCAPE: TilesetId = TilesetId(6);
+
+pub const TILESETS: Registry<TilesetId> = Registry::new(&[
+    Registered {
+        key: BRINSTAR,
+        name: "Brinstar",
+    },
+    Registered {
+        key: CERES,
+        name: "Ceres",
+    },
+    Registered {
+        key: CERES_ESCAPE,
+        name: "Ceres, escape",
+    },
+    Registered {
+        key: CERES_ELEVATOR,
+        name: "Ceres elevator",
+    },
+    Registered {
+        key: CERES_ELEVATOR_ESCAPE,
+        name: "Ceres elevator, escape",
+    },
+    Registered {
+        key: CERES_RIDLEY,
+        name: "Ceres Ridley",
+    },
+    Registered {
+        key: CERES_RIDLEY_ESCAPE,
+        name: "Ceres Ridley, escape",
+    },
+]);
 
 #[must_use]
 pub fn name(id: TilesetId) -> Option<&'static str> {
-    TILESETS.name_of(id)
+    TILESETS.name(id)
 }
 
 #[cfg(test)]

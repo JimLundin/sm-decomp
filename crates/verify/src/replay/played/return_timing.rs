@@ -1,4 +1,4 @@
-use data::assets::world::doorways::RIDLEY_TO_ESCAPE_58;
+use data::assets::world::doorways::ridley;
 use game::production::played::{ShaftBackground, passage::EnemyTileTransfer};
 use rooms::doors::{ContentsProgress, Doors, Passage, PassagePublication, PassageWork, Phase};
 use serde::{Deserialize, Serialize};
@@ -277,7 +277,7 @@ impl ReturnTiming {
         publication: PassagePublication,
         fade: PassageWork,
     ) -> CutTiming {
-        let early = if doors.doorway() == Some(RIDLEY_TO_ESCAPE_58)
+        let early = if doors.doorway() == Some(ridley::TO_ESCAPE_58)
             && matches!(
                 doors,
                 Doors::Passing(Passage {

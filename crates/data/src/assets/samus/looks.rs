@@ -1,5 +1,5 @@
 use super::{body::Clips, map};
-use crate::assets::Registry;
+use crate::assets::registry::{Registered, Registry};
 use player::appearance::{BodyLook, Figure, Hold, Step};
 use player::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite};
 use serde::{Deserialize, Serialize};
@@ -7,30 +7,31 @@ use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 use types::Facing;
 
-pub const FIGURES: Registry<Figure> = Registry::new(
-    &[
-        "samus.standing.right",
-        "samus.standing.left",
-        "samus.crouching.right",
-        "samus.crouching.left",
-    ],
-    still_figure,
-);
+pub const FIGURES: Registry<Figure> = Registry::new(&[
+    Registered {
+        key: still_figure(Body::Upright, Facing::Right),
+        name: "samus.standing.right",
+    },
+    Registered {
+        key: still_figure(Body::Upright, Facing::Left),
+        name: "samus.standing.left",
+    },
+    Registered {
+        key: still_figure(Body::Crouched, Facing::Right),
+        name: "samus.crouching.right",
+    },
+    Registered {
+        key: still_figure(Body::Crouched, Facing::Left),
+        name: "samus.crouching.left",
+    },
+]);
 
-const fn still_figure(index: u16) -> Figure {
+const fn still_figure(body: Body, facing: Facing) -> Figure {
     Figure {
         sprite: Sprite::Plain,
         pose: Pose {
-            body: if index < 2 {
-                Body::Upright
-            } else {
-                Body::Crouched
-            },
-            facing: if index.is_multiple_of(2) {
-                Facing::Right
-            } else {
-                Facing::Left
-            },
+            body,
+            facing,
             action: Action::Still,
             aim: Aim::Forward,
             gun: Gun::Stowed,

@@ -491,17 +491,17 @@ fn escape_population(
     random: shared_random::RandomNumber,
 ) -> Result<actors::PopulationAnswer, Outcome> {
     use actors::population::stage::Stage;
-    use data::assets::world::doorways::FALLING_TILE_TO_ELEVATOR;
+    use data::assets::world::doorways::falling_tile;
 
     let rooms = &assets.rooms;
     let progress = crate::replay::progress::decode(&before.wram)?;
     let view = crate::replay::shaft_entry::observed(before)?.view;
     let room = rooms
         .world
-        .doorway(FALLING_TILE_TO_ELEVATOR)
+        .doorway(falling_tile::TO_ELEVATOR)
         .and_then(|doorway| rooms.world.room(doorway.room))
         .ok_or_else(|| population_failure(installed.index))?;
-    let version = super::seed::version_choice(room, Some(FALLING_TILE_TO_ELEVATOR), &progress)
+    let version = super::seed::version_choice(room, Some(falling_tile::TO_ELEVATOR), &progress)
         .and_then(|choice| room.selected(choice))
         .ok_or_else(|| population_failure(installed.index))?;
     let _ = view;

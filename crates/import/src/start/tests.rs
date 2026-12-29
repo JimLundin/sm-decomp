@@ -1,6 +1,6 @@
 use crate::rom::{Lorom, TestPatch, blank_image, patched_image};
 use data::assets::start::StartKey;
-use data::assets::world::{doorways::FALLING_TILE_TO_ELEVATOR, rooms::CERES_ELEVATOR_ROOM};
+use data::assets::world::{doorways::falling_tile, rooms::CERES_ELEVATOR_ROOM};
 use data::room::Area;
 use types::NamedStart;
 
@@ -171,7 +171,7 @@ fn the_named_starts_are_the_landing_site_and_ceres_elevator_shaft() {
     let starts = super::starts(cartridge.lorom()).unwrap();
     let station = starts.named(NamedStart::StationStart).unwrap();
     assert_eq!(station.room, Some(CERES_ELEVATOR_ROOM));
-    assert_eq!(station.doorway, Some(FALLING_TILE_TO_ELEVATOR));
+    assert_eq!(station.doorway, Some(falling_tile::TO_ELEVATOR));
     assert_eq!(station.view, types::Pair { x: 0, y: 0 });
     assert_eq!(station.her, types::Pair { x: 128, y: 72 });
     let landing = starts.named(NamedStart::LandingSite).unwrap();

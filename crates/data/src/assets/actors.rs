@@ -1,24 +1,63 @@
 use crate::assets::art::{Colour, ROW_COLOURS, RowColours, TileRef, TileSheet};
-use crate::assets::registry::define_registry;
+use crate::assets::registry::{Registered, Registry};
 use crate::id::SpeciesId;
 use actors::shaft::lights::BeaconStep;
 use std::collections::BTreeMap;
 use types::bounded::Bounded;
 
-define_registry! {
-    SPECIES: SpeciesId {
-        MORPH_BALL_EYE = 0 => "Morph Ball Eye",
-        ELEVATOR = 1 => "Elevator",
-        BRINSTAR_FACE_BLOCK = 2 => "Blue Brinstar Face Block",
-        SUPER_SIDEHOPPER = 3 => "Super Sidehopper",
-        CERES_DOOR = 4 => "Ceres Door",
-        CERES_RIDLEY = 5 => "Ceres Ridley",
-        SIDEHOPPER = 6 => "Sidehopper",
-        GEEGA = 7 => "Geega",
-        ZOOMER = 8 => "Zoomer",
-        ROACH = 9 => "Roach",
-    }
-}
+pub const MORPH_BALL_EYE: SpeciesId = SpeciesId(0);
+pub const ELEVATOR: SpeciesId = SpeciesId(1);
+pub const BRINSTAR_FACE_BLOCK: SpeciesId = SpeciesId(2);
+pub const SUPER_SIDEHOPPER: SpeciesId = SpeciesId(3);
+pub const CERES_DOOR: SpeciesId = SpeciesId(4);
+pub const CERES_RIDLEY: SpeciesId = SpeciesId(5);
+pub const SIDEHOPPER: SpeciesId = SpeciesId(6);
+pub const GEEGA: SpeciesId = SpeciesId(7);
+pub const ZOOMER: SpeciesId = SpeciesId(8);
+pub const ROACH: SpeciesId = SpeciesId(9);
+
+pub const SPECIES: Registry<SpeciesId> = Registry::new(&[
+    Registered {
+        key: MORPH_BALL_EYE,
+        name: "Morph Ball Eye",
+    },
+    Registered {
+        key: ELEVATOR,
+        name: "Elevator",
+    },
+    Registered {
+        key: BRINSTAR_FACE_BLOCK,
+        name: "Blue Brinstar Face Block",
+    },
+    Registered {
+        key: SUPER_SIDEHOPPER,
+        name: "Super Sidehopper",
+    },
+    Registered {
+        key: CERES_DOOR,
+        name: "Ceres Door",
+    },
+    Registered {
+        key: CERES_RIDLEY,
+        name: "Ceres Ridley",
+    },
+    Registered {
+        key: SIDEHOPPER,
+        name: "Sidehopper",
+    },
+    Registered {
+        key: GEEGA,
+        name: "Geega",
+    },
+    Registered {
+        key: ZOOMER,
+        name: "Zoomer",
+    },
+    Registered {
+        key: ROACH,
+        name: "Roach",
+    },
+]);
 
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
@@ -229,7 +268,7 @@ impl Actors {
         for id in SPECIES.ids() {
             let _ = self.species(id).filter(|row| row.id == id).ok_or(id)?;
         }
-        match self.species.get(SPECIES.names().len()) {
+        match self.species.get(SPECIES.count()) {
             Some(row) => Err(row.id),
             None => Ok(()),
         }

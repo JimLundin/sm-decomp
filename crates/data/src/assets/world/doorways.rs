@@ -1,25 +1,110 @@
-use crate::assets::registry::define_registry;
+use crate::assets::registry::{Registered, Registry};
 use types::DoorwayId;
 
-define_registry! {
-    DOORWAYS: DoorwayId {
-        MORPH_BALL_TO_GREEN_HILL = 0 => "Morph Ball Room to Green Hill Zone",
-        MORPH_BALL_TO_CONSTRUCTION = 1 => "Morph Ball Room to Construction Zone",
-        MORPH_BALL_TO_ELEVATOR = 2 => "Morph Ball Room to Blue Brinstar Elevator Room",
-        ELEVATOR_TO_FALLING_TILE = 3 => "Ceres Elevator Room to Falling Tile Room",
-        FALLING_TILE_TO_ELEVATOR = 4 => "Falling Tile Room to Ceres Elevator Room",
-        FALLING_TILE_TO_MAGNET_STAIRS = 5 => "Falling Tile Room to Magnet Stairs Room",
-        MAGNET_STAIRS_TO_FALLING_TILE = 6 => "Magnet Stairs Room to Falling Tile Room",
-        MAGNET_STAIRS_TO_DEAD_SCIENTIST = 7 => "Magnet Stairs Room to Dead Scientist Room",
-        DEAD_SCIENTIST_TO_MAGNET_STAIRS = 8 => "Dead Scientist Room to Magnet Stairs Room",
-        DEAD_SCIENTIST_TO_ESCAPE_58 = 9 => "Dead Scientist Room to 58 Escape Room",
-        ESCAPE_58_TO_DEAD_SCIENTIST = 10 => "58 Escape Room to Dead Scientist Room",
-        ESCAPE_58_TO_RIDLEY = 11 => "58 Escape Room to Ceres Ridley's Room",
-        RIDLEY_TO_ESCAPE_58 = 12 => "Ceres Ridley's Room to 58 Escape Room",
-    }
+pub mod morph_ball {
+    use types::DoorwayId;
+
+    pub const TO_GREEN_HILL: DoorwayId = DoorwayId(0);
+    pub const TO_CONSTRUCTION: DoorwayId = DoorwayId(1);
+    pub const TO_ELEVATOR: DoorwayId = DoorwayId(2);
 }
+
+pub mod elevator {
+    use types::DoorwayId;
+
+    pub const TO_FALLING_TILE: DoorwayId = DoorwayId(3);
+}
+
+pub mod falling_tile {
+    use types::DoorwayId;
+
+    pub const TO_ELEVATOR: DoorwayId = DoorwayId(4);
+    pub const TO_MAGNET_STAIRS: DoorwayId = DoorwayId(5);
+}
+
+pub mod magnet_stairs {
+    use types::DoorwayId;
+
+    pub const TO_FALLING_TILE: DoorwayId = DoorwayId(6);
+    pub const TO_DEAD_SCIENTIST: DoorwayId = DoorwayId(7);
+}
+
+pub mod dead_scientist {
+    use types::DoorwayId;
+
+    pub const TO_MAGNET_STAIRS: DoorwayId = DoorwayId(8);
+    pub const TO_ESCAPE_58: DoorwayId = DoorwayId(9);
+}
+
+pub mod escape_58 {
+    use types::DoorwayId;
+
+    pub const TO_DEAD_SCIENTIST: DoorwayId = DoorwayId(10);
+    pub const TO_RIDLEY: DoorwayId = DoorwayId(11);
+}
+
+pub mod ridley {
+    use types::DoorwayId;
+
+    pub const TO_ESCAPE_58: DoorwayId = DoorwayId(12);
+}
+
+pub const DOORWAYS: Registry<DoorwayId> = Registry::new(&[
+    Registered {
+        key: morph_ball::TO_GREEN_HILL,
+        name: "Morph Ball Room to Green Hill Zone",
+    },
+    Registered {
+        key: morph_ball::TO_CONSTRUCTION,
+        name: "Morph Ball Room to Construction Zone",
+    },
+    Registered {
+        key: morph_ball::TO_ELEVATOR,
+        name: "Morph Ball Room to Blue Brinstar Elevator Room",
+    },
+    Registered {
+        key: elevator::TO_FALLING_TILE,
+        name: "Ceres Elevator Room to Falling Tile Room",
+    },
+    Registered {
+        key: falling_tile::TO_ELEVATOR,
+        name: "Falling Tile Room to Ceres Elevator Room",
+    },
+    Registered {
+        key: falling_tile::TO_MAGNET_STAIRS,
+        name: "Falling Tile Room to Magnet Stairs Room",
+    },
+    Registered {
+        key: magnet_stairs::TO_FALLING_TILE,
+        name: "Magnet Stairs Room to Falling Tile Room",
+    },
+    Registered {
+        key: magnet_stairs::TO_DEAD_SCIENTIST,
+        name: "Magnet Stairs Room to Dead Scientist Room",
+    },
+    Registered {
+        key: dead_scientist::TO_MAGNET_STAIRS,
+        name: "Dead Scientist Room to Magnet Stairs Room",
+    },
+    Registered {
+        key: dead_scientist::TO_ESCAPE_58,
+        name: "Dead Scientist Room to 58 Escape Room",
+    },
+    Registered {
+        key: escape_58::TO_DEAD_SCIENTIST,
+        name: "58 Escape Room to Dead Scientist Room",
+    },
+    Registered {
+        key: escape_58::TO_RIDLEY,
+        name: "58 Escape Room to Ceres Ridley's Room",
+    },
+    Registered {
+        key: ridley::TO_ESCAPE_58,
+        name: "Ceres Ridley's Room to 58 Escape Room",
+    },
+]);
 
 #[must_use]
 pub fn name(id: DoorwayId) -> Option<&'static str> {
-    DOORWAYS.name_of(id)
+    DOORWAYS.name(id)
 }

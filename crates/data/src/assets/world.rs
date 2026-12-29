@@ -48,7 +48,7 @@ pub struct Doorway {
 impl Doorway {
     #[must_use]
     pub fn escape_route(&self) -> EscapeRoute {
-        if self.id == doorways::FALLING_TILE_TO_ELEVATOR {
+        if self.id == doorways::falling_tile::TO_ELEVATOR {
             EscapeRoute::FallingTilesToElevator
         } else {
             EscapeRoute::Elsewhere

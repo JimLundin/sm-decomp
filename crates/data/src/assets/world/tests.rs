@@ -41,7 +41,7 @@ fn room(id: RoomId) -> Room {
             down: 0xa0,
         },
         item_lighting: ItemLighting::Lit,
-        doors: [Door::Nowhere, Door::To(doorways::ELEVATOR_TO_FALLING_TILE)]
+        doors: [Door::Nowhere, Door::To(doorways::elevator::TO_FALLING_TILE)]
             .map(|exit| PlacedDoor {
                 exit,
                 footprint: Vec::new(),
@@ -121,7 +121,7 @@ fn assert_typed_choice(room: &Room) {
 }
 
 const INTO_FALLING_TILE: Doorway = Doorway {
-    id: doorways::ELEVATOR_TO_FALLING_TILE,
+    id: doorways::elevator::TO_FALLING_TILE,
     room: rooms::FALLING_TILE_ROOM,
     arrival: Arrival {
         way: Heading::Right,

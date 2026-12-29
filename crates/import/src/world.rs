@@ -12,15 +12,11 @@ use data::assets::tilesets::{
     CERES_RIDLEY_ESCAPE,
 };
 use data::assets::world::doorways::{
-    DEAD_SCIENTIST_TO_ESCAPE_58, DEAD_SCIENTIST_TO_MAGNET_STAIRS, ELEVATOR_TO_FALLING_TILE,
-    ESCAPE_58_TO_DEAD_SCIENTIST, ESCAPE_58_TO_RIDLEY, FALLING_TILE_TO_ELEVATOR,
-    FALLING_TILE_TO_MAGNET_STAIRS, MAGNET_STAIRS_TO_DEAD_SCIENTIST, MAGNET_STAIRS_TO_FALLING_TILE,
-    MORPH_BALL_TO_CONSTRUCTION, MORPH_BALL_TO_ELEVATOR, MORPH_BALL_TO_GREEN_HILL,
-    RIDLEY_TO_ESCAPE_58,
+    dead_scientist, elevator, escape_58, falling_tile, magnet_stairs, morph_ball, ridley,
 };
 pub use data::assets::world::rooms::LOADED;
 use data::assets::world::rooms::{
-    BLUE_BRINSTAR_ELEVATOR_ROOM, CERES_ELEVATOR_ROOM, CERES_RIDLEY_ROOM, CONSTRUCTION_ZONE,
+    BLUE_BRINSTAR_ELEVATOR, CERES_ELEVATOR_ROOM, CERES_RIDLEY_ROOM, CONSTRUCTION_ZONE,
     DEAD_SCIENTIST_ROOM, ESCAPE_ROOM_58, FALLING_TILE_ROOM, GREEN_HILL_ZONE, MAGNET_STAIRS_ROOM,
     MORPH_BALL_ROOM,
 };
@@ -87,25 +83,25 @@ const PLACES: [NativeRoom; 10] = [
     NativeRoom::new(CERES_RIDLEY_ROOM, 0xe0b5, EnemyTiles::Passage),
     NativeRoom::new(GREEN_HILL_ZONE, 0x9e52, EnemyTiles::None),
     NativeRoom::new(CONSTRUCTION_ZONE, 0x9f11, EnemyTiles::None),
-    NativeRoom::new(BLUE_BRINSTAR_ELEVATOR_ROOM, 0x97b5, EnemyTiles::None),
+    NativeRoom::new(BLUE_BRINSTAR_ELEVATOR, 0x97b5, EnemyTiles::None),
 ];
 
 const ROOM_BANK: u8 = 0x8f;
 
 const DOORWAYS: [NativeLocation<DoorwayId, u16>; 13] = [
-    NativeLocation::new(MORPH_BALL_TO_GREEN_HILL, 0x8e9e),
-    NativeLocation::new(MORPH_BALL_TO_CONSTRUCTION, 0x8eaa),
-    NativeLocation::new(MORPH_BALL_TO_ELEVATOR, 0x8eb6),
-    NativeLocation::new(ELEVATOR_TO_FALLING_TILE, 0xab4c),
-    NativeLocation::new(FALLING_TILE_TO_ELEVATOR, 0xab58),
-    NativeLocation::new(FALLING_TILE_TO_MAGNET_STAIRS, 0xab64),
-    NativeLocation::new(MAGNET_STAIRS_TO_FALLING_TILE, 0xab70),
-    NativeLocation::new(MAGNET_STAIRS_TO_DEAD_SCIENTIST, 0xab7c),
-    NativeLocation::new(DEAD_SCIENTIST_TO_MAGNET_STAIRS, 0xab88),
-    NativeLocation::new(DEAD_SCIENTIST_TO_ESCAPE_58, 0xab94),
-    NativeLocation::new(ESCAPE_58_TO_DEAD_SCIENTIST, 0xaba0),
-    NativeLocation::new(ESCAPE_58_TO_RIDLEY, 0xabac),
-    NativeLocation::new(RIDLEY_TO_ESCAPE_58, 0xabb8),
+    NativeLocation::new(morph_ball::TO_GREEN_HILL, 0x8e9e),
+    NativeLocation::new(morph_ball::TO_CONSTRUCTION, 0x8eaa),
+    NativeLocation::new(morph_ball::TO_ELEVATOR, 0x8eb6),
+    NativeLocation::new(elevator::TO_FALLING_TILE, 0xab4c),
+    NativeLocation::new(falling_tile::TO_ELEVATOR, 0xab58),
+    NativeLocation::new(falling_tile::TO_MAGNET_STAIRS, 0xab64),
+    NativeLocation::new(magnet_stairs::TO_FALLING_TILE, 0xab70),
+    NativeLocation::new(magnet_stairs::TO_DEAD_SCIENTIST, 0xab7c),
+    NativeLocation::new(dead_scientist::TO_MAGNET_STAIRS, 0xab88),
+    NativeLocation::new(dead_scientist::TO_ESCAPE_58, 0xab94),
+    NativeLocation::new(escape_58::TO_DEAD_SCIENTIST, 0xaba0),
+    NativeLocation::new(escape_58::TO_RIDLEY, 0xabac),
+    NativeLocation::new(ridley::TO_ESCAPE_58, 0xabb8),
 ];
 
 const TILESETS: [NativeLocation<TilesetId, TilesetIndex>; 7] = [

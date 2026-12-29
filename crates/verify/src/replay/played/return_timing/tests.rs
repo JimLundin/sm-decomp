@@ -4,10 +4,10 @@ use crate::replay::played::{rows::Playback, seed_controller, tests::RoomFixture}
 
 use super::{
     ContentsProgress, ContentsWork, CutTiming, Doors, Passage, PassagePublication, PassageTiming,
-    PassageWork, Phase, RIDLEY_TO_ESCAPE_58, ReturnTiming, WorkStart,
+    PassageWork, Phase, ReturnTiming, WorkStart, ridley,
 };
 use PassagePublication::{Held, Publishes};
-use data::assets::world::doorways::ESCAPE_58_TO_RIDLEY;
+use data::assets::world::doorways::escape_58;
 use rooms::doors::{FadeTime, LAST_ARRIVING};
 
 const CONTENTS_ROW: &str = "chain-any-0005-E06B";
@@ -112,7 +112,7 @@ fn misplaced_fades(no_service: &PassageTiming) -> [PassageTiming; 3] {
 }
 
 const START: Passage = Passage::through(rooms::doors::Door {
-    doorway: RIDLEY_TO_ESCAPE_58,
+    doorway: ridley::TO_ESCAPE_58,
     items_dark: rooms::doors::ItemVisibility::Visible,
 });
 
@@ -164,7 +164,7 @@ fn return_work_precedes_publication_once() {
     let other = Doors::Passing(Passage {
         phase: Phase::Darkening(FadeTime::START),
         door: rooms::doors::Door {
-            doorway: ESCAPE_58_TO_RIDLEY,
+            doorway: escape_58::TO_RIDLEY,
             ..start_door
         },
         ..START

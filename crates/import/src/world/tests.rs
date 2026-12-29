@@ -1,13 +1,13 @@
 use super::{
     Arrival, BTreeMap, Back, BossBits, CERES_ELEVATOR, CERES_ELEVATOR_ROOM, CERES_RIDLEY_ROOM,
     Conditional, DEAD_SCIENTIST_ROOM, DOOR_BANK, DOORWAYS, DoorRule, Doorway, DoorwayId,
-    ELEVATOR_TO_FALLING_TILE, ESCAPE_ROOM_58, EnemySheets, FALLING_TILE_ROOM,
-    FALLING_TILE_TO_ELEVATOR, GREEN_HILL_ZONE, Heading, ImportedWorld, Lorom, MAGNET_STAIRS_ROOM,
-    MORPH_BALL_ROOM, MapPlace, NativeLocation, PLACES, Pair, ROOM_BANK, Reader, Refused,
-    RomAddress, Room, RoomId, RoomSetup, RoomState, ScreenCoordinate, Screens, TILESETS,
+    ESCAPE_ROOM_58, EnemySheets, FALLING_TILE_ROOM, GREEN_HILL_ZONE, Heading, ImportedWorld, Lorom,
+    MAGNET_STAIRS_ROOM, MORPH_BALL_ROOM, MapPlace, NativeLocation, PLACES, Pair, ROOM_BANK, Reader,
+    Refused, RomAddress, Room, RoomId, RoomSetup, RoomState, ScreenCoordinate, Screens, TILESETS,
     TilesetIndex, Version, VersionSource, Why, World, arrival, check_mounted_vents, condition,
-    decode, door_rule, doorway, from_decoded, has_mounted_vents, id, import, item_lighting, key,
-    native_room, room, room_refusal, tileset_index, version, version_places, world,
+    decode, door_rule, doorway, elevator, falling_tile, from_decoded, has_mounted_vents, id,
+    import, item_lighting, key, native_room, room, room_refusal, tileset_index, version,
+    version_places, world,
 };
 use crate::rom::{TestPatch, blank_image, patched_image};
 use data::assets::actors::{EnemyTileSource, MORPH_BALL_EYE};
@@ -48,7 +48,7 @@ fn every_registered_doorway_and_tileset_has_one_place() {
             Some(id)
         );
     }
-    assert_eq!(DOORWAYS.len(), doorways::DOORWAYS.names().len());
+    assert_eq!(DOORWAYS.len(), doorways::DOORWAYS.count());
     for id in tilesets::TILESETS.ids() {
         let label = tilesets::name(id).unwrap();
         let index = tileset_index(id);
@@ -61,7 +61,7 @@ fn every_registered_doorway_and_tileset_has_one_place() {
             1
         );
     }
-    assert_eq!(TILESETS.len(), tilesets::TILESETS.names().len());
+    assert_eq!(TILESETS.len(), tilesets::TILESETS.count());
 }
 
 #[test]
@@ -460,8 +460,8 @@ fn each_doorway_names_the_rule_its_door_code_runs() {
     for NativeLocation { id, .. } in DOORWAYS {
         let rule = world.doorway(id).map(|doorway| doorway.rule);
         let expected = match id {
-            ELEVATOR_TO_FALLING_TILE => DoorRule::FromCeresElevatorShaft,
-            FALLING_TILE_TO_ELEVATOR => DoorRule::ToCeresElevatorShaft,
+            elevator::TO_FALLING_TILE => DoorRule::FromCeresElevatorShaft,
+            falling_tile::TO_ELEVATOR => DoorRule::ToCeresElevatorShaft,
             _ => DoorRule::Nothing,
         };
         assert_eq!(rule, Some(expected), "{:?}", doorways::name(id));
@@ -561,12 +561,12 @@ fn starts_by(door: Option<DoorwayId>) -> data::assets::start::Starts {
 #[test]
 fn a_room_with_mounted_vents_is_entered_only_by_the_shafts_entry_rule() {
     let entry = ShaftEntrance {
-        id: FALLING_TILE_TO_ELEVATOR,
+        id: falling_tile::TO_ELEVATOR,
         rule: DoorRule::ToCeresElevatorShaft,
     };
     let by_rule = shaft(world::VentMount::ShaftLeft, &[entry]);
     assert_eq!(
-        check_mounted_vents(&by_rule, &starts_by(Some(FALLING_TILE_TO_ELEVATOR))),
+        check_mounted_vents(&by_rule, &starts_by(Some(falling_tile::TO_ELEVATOR))),
         Ok(())
     );
     let refused = Err(room_refusal(
@@ -579,18 +579,18 @@ fn a_room_with_mounted_vents_is_entered_only_by_the_shafts_entry_rule() {
         &[
             entry,
             ShaftEntrance {
-                id: ELEVATOR_TO_FALLING_TILE,
+                id: elevator::TO_FALLING_TILE,
                 rule: DoorRule::Nothing,
             },
         ],
     );
     assert_eq!(
-        check_mounted_vents(&by_other_door, &starts_by(Some(FALLING_TILE_TO_ELEVATOR))),
+        check_mounted_vents(&by_other_door, &starts_by(Some(falling_tile::TO_ELEVATOR))),
         refused
     );
     assert_eq!(check_mounted_vents(&by_rule, &starts_by(None)), refused);
     assert_eq!(
-        check_mounted_vents(&by_rule, &starts_by(Some(ELEVATOR_TO_FALLING_TILE))),
+        check_mounted_vents(&by_rule, &starts_by(Some(elevator::TO_FALLING_TILE))),
         refused
     );
     assert_eq!(
@@ -604,7 +604,7 @@ fn a_room_without_mounted_vents_may_be_entered_any_way() {
     let unmounted = shaft(
         world::VentMount::Facing(world::VentFacing::Left),
         &[ShaftEntrance {
-            id: FALLING_TILE_TO_ELEVATOR,
+            id: falling_tile::TO_ELEVATOR,
             rule: DoorRule::Nothing,
         }],
     );
