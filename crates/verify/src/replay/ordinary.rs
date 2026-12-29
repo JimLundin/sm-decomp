@@ -127,10 +127,7 @@ impl HeldTurn {
     }
 
     pub(crate) fn at_seed(&self, seed: &[u8]) -> Result<Inputs, Outcome> {
-        Ok(self.for_turn(
-            appearance::suit_and_grapple(seed)?,
-            camera_frame(seed, seed)?,
-        ))
+        Ok(self.for_turn(appearance::pose_inputs(seed)?, camera_frame(seed, seed)?))
     }
 
     pub(super) fn for_turn(

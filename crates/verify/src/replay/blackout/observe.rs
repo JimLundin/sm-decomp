@@ -113,7 +113,7 @@ pub(crate) fn check_entry(
     actual: &scenes::blackout::OrdinaryHudInputs,
     cut: u64,
 ) -> Result<(), Outcome> {
-    let super::seed::EntryHud { stock, room } = super::seed::stock_and_room(previous)
+    let super::seed::EntryHud { stock, room } = super::seed::entry_hud(previous)
         .map_err(|_| data_failure(Some(cut), "Blackout entry stock and room"))?;
     let differs = |field: &str| Outcome::Difference {
         cut,

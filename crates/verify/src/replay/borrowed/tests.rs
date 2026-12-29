@@ -75,11 +75,8 @@ fn a_case_borrows_what_its_own_index_defines() {
         "the committed phases must include \"per frame\""
     );
 
-    assert_eq!(
-        index_with_operations_edited(|_, table| Some(table.to_owned())),
-        INDEX
-    );
-    let other = index_with_operations_edited(|name, table| Some(per_field_audio(name, table)));
+    assert_eq!(edited_index(|_, table| Some(table.to_owned())), INDEX);
+    let other = edited_index(|name, table| Some(per_field_audio(name, table)));
     let selected = phases(&other).unwrap();
     assert_eq!(selected.len(), committed.len());
     assert_ne!(
@@ -93,14 +90,14 @@ fn a_case_borrows_what_its_own_index_defines() {
         "the selected phases must not include \"per frame\""
     );
 
-    let undefined = index_with_operations_edited(without_audio);
+    let undefined = edited_index(without_audio);
     assert_ne!(
         Index::parse(&undefined).err(),
         None,
         "Index::parse(&undefined) must be refused"
     );
     assert_ne!(
-        Index::parse(&index_with_operations_edited(|_, _| None)).err(),
+        Index::parse(&edited_index(|_, _| None)).err(),
         None,
         "an index without operations must be refused"
     );
@@ -127,7 +124,7 @@ fn borrowed_field_sets_ignore_order_and_refuse_duplicates() {
 }
 
 fn with_second_operation(original: &str, replacement: &str) -> String {
-    index_with_operations_edited(|name, table| {
+    edited_index(|name, table| {
         Some(if name == AUDIO_OPERATION {
             let second = table
                 .replacen(AUDIO_OPERATION, "second-audio-frame", 1)
@@ -193,7 +190,7 @@ fn assert_invalid_audio(source: &str) {
     );
 }
 
-fn index_with_operations_edited(edit: impl Fn(&str, &str) -> Option<String>) -> String {
+fn edited_index(edit: impl Fn(&str, &str) -> Option<String>) -> String {
     INDEX
         .match_indices("\n[")
         .map(|(at, _)| at.saturating_add(1))

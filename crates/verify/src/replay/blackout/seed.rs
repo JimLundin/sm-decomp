@@ -233,7 +233,7 @@ pub(crate) struct EntryHud {
     pub(crate) room: RoomName,
 }
 
-pub(crate) fn stock_and_room(r: &FrameRecord) -> Result<EntryHud, Outcome> {
+pub(crate) fn entry_hud(r: &FrameRecord) -> Result<EntryHud, Outcome> {
     let room = data::room::RoomKey::from_room_pointer(word(&r.wram, 0x079b)?);
     let name = import::world::id(room)
         .and_then(data::assets::world::rooms::name)
@@ -249,7 +249,7 @@ pub(crate) fn ordinary(r: &FrameRecord) -> Result<OrdinaryHudInputs, Outcome> {
     let capture = Capture::from_record(r)
         .ok_or_else(|| data_failure(Some(r.index), "blackout ordinary HUD inputs"))?;
     let facing = hud::facing(ram)?;
-    let EntryHud { stock, room } = stock_and_room(r)?;
+    let EntryHud { stock, room } = entry_hud(r)?;
     Ok(OrdinaryHudInputs {
         stock,
         facing,

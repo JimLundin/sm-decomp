@@ -102,7 +102,7 @@ with the unchanged preceding and following pulse cuts. These controls distinguis
 source. They supply no new played input provenance for the model's hurt opportunity.
 
 Played `room_inputs` takes the preceding cut's `$0A74` through
-`verify::replay::appearance::suit_and_grapple`, which only admits Power.
+`verify::replay::appearance::pose_inputs`, which only admits Power.
 `game::production::played::samus::frame_inputs` uses it for `PulseObservations::suit`.
 The ordinary dry rule reads the completed selection. The model takes that reading and the
 pulse suit independently. The scoped played cases hold Power. Producing the pulse's live input
