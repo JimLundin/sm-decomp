@@ -54,14 +54,14 @@ fn check_elevator(pose: Pose, elevator: ElevatorMotion) -> Result<(), Production
     }
 }
 
-fn with_pose_content<R>(
-    current_pose: Pose,
-    content: &MovementContent,
-    operation: impl FnOnce(
-        &mut dyn FnMut(Pose) -> Radius,
-        &dyn Fn(Pose) -> Option<FiringDirection>,
-    ) -> Result<R, ProductionFault>,
-) -> Result<R, ProductionFault> {
+pub(super) fn advance_scoped<W: types::World>(
+    samus: &mut player::movement::Samus,
+    (content, rules): (&MovementContent, &player::movement::MovementRules),
+    inputs: &MovementInputs,
+    world: &W,
+) -> Result<Result<player::movement::Outcome, player::movement::Unmoved<W::Reason>>, ProductionFault>
+{
+    let current_pose = samus.pose;
     let initial = content
         .pose(current_pose)
         .ok_or(ProductionFault::Unsupported(Unsupported::PoseContent(
@@ -76,25 +76,12 @@ fn with_pose_content<R>(
         radius
     };
     let heading = |pose| content.pose(pose).and_then(|entry| entry.cannon_heading);
-    let value = operation(&mut body, &heading)?;
+    check_elevator(current_pose, inputs.elevator)?;
+    let value = step(samus, &inputs.frame(&heading), &mut body, (world, rules));
     if let Some(pose) = missing {
         return Err(ProductionFault::Unsupported(Unsupported::PoseContent(pose)));
     }
     Ok(value)
-}
-
-pub(super) fn advance_scoped<W: types::World>(
-    samus: &mut player::movement::Samus,
-    (content, rules): (&MovementContent, &player::movement::MovementRules),
-    inputs: &MovementInputs,
-    world: &W,
-) -> Result<Result<player::movement::Outcome, player::movement::Unmoved<W::Reason>>, ProductionFault>
-{
-    let pose = samus.pose;
-    with_pose_content(pose, content, |body, heading| {
-        check_elevator(pose, inputs.elevator)?;
-        Ok(step(samus, &inputs.frame(heading), body, (world, rules)))
-    })
 }
 
 fn step<W: types::World>(
