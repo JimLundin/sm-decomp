@@ -36,7 +36,7 @@ impl EnemyUploads {
         let Self::Waiting(tiles) = self else {
             return None;
         };
-        let mut words = vec![0; ENEMY_SHEET_BYTES / WORD_BYTES];
+        let mut words = [0_u16; ENEMY_SHEET_BYTES / WORD_BYTES];
         for patch in tiles {
             let sheet = sheets.get(&patch.source)?;
             SheetPlacement::checked(sheet, patch.first_sheet_tile, 0, words.len())?
