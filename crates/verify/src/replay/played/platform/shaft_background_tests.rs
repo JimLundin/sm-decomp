@@ -1,12 +1,21 @@
 #![cfg(test)]
 
-use super::*;
+use super::{
+    BACK_LAYER, FRONT_LAYER, SCREEN_COLUMNS, compare_shaft_background, compare_shaft_hud_backdrop,
+    shaft_background, visible_backdrop,
+};
 use crate::lock::Lock;
 use crate::replay::played::ReplayStop;
+use crate::replay::played::background::TiledLayer;
+use crate::replay::result::Outcome;
 use crate::replay::sprites::TILE_WORDS;
+use crate::source;
 use data::assets::art::Cell;
+use game::production::played::{ShaftBackground, room_video::RoomVideo};
 use game::state::video::Video;
+use oracle_record::FrameRecord;
 use rooms::doors::Door;
+use rooms::doors::{Doors, Passage, Phase, WorkFrames};
 use std::path::Path;
 use types::DoorwayId;
 
@@ -26,12 +35,17 @@ fn shaft_background_carries_across_native_fetch_cuts() {
     let trace = &witnesses.shaft().unwrap().background;
     let initial = ShaftBackground::default();
     let ShaftSources { effects, source } = shaft_sources();
+    let origin = rows.record(221).unwrap();
     let mut background = BackgroundReplay {
         state: initial,
-        video: Video::default(),
+        video: Video {
+            memory: game::state::video::VideoMemory {
+                vram: origin.vram.to_vec().try_into().unwrap(),
+                ..game::state::video::VideoMemory::default()
+            },
+            ..Video::default()
+        },
     };
-    let origin = rows.record(221).unwrap();
-    background.video.memory.vram = origin.vram.to_vec().try_into().unwrap();
     for cut in 222..=278 {
         let current = rows.record(cut).unwrap();
         let transition = background.advance(shaft_background(&current, &fetching), &effects);
@@ -156,11 +170,10 @@ impl BackgroundReplay {
                 .unwrap();
         }
         match (self.state, before) {
-            (ShaftBackground::EffectsTransferred, previous)
-                if previous != ShaftBackground::EffectsTransferred =>
-            {
-                BackgroundTransition::TransferredEffects
+            (ShaftBackground::EffectsTransferred, ShaftBackground::EffectsTransferred) => {
+                BackgroundTransition::Other
             }
+            (ShaftBackground::EffectsTransferred, _) => BackgroundTransition::TransferredEffects,
             _ => BackgroundTransition::Other,
         }
     }
@@ -232,16 +245,25 @@ fn shaft_backdrop_reads_the_published_upper_picture() -> Result<(), Outcome> {
         compare_shaft_background(trace, (state, &room), &sample, cut),
         difference(cut, "shaft-entry.hud-backdrop"),
     );
+    assert_unready_refused(trace, &room, &sample, cut);
+    Ok(())
+}
+
+fn assert_unready_refused(
+    trace: &crate::replay::played::witnesses::shaft::Background,
+    room: &RoomVideo,
+    sample: &FrameRecord,
+    cut: u64,
+) {
     assert_eq!(
         compare_shaft_background(
             trace,
-            (ShaftBackground::EffectsTransferred, &room),
-            &sample,
+            (ShaftBackground::EffectsTransferred, room),
+            sample,
             cut
         ),
         difference(cut, "shaft-entry.background-readiness"),
     );
-    Ok(())
 }
 
 fn disturb_unread(room: &mut RoomVideo, sample: &mut FrameRecord) {

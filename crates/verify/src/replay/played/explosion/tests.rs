@@ -196,9 +196,9 @@ fn check_dispatch_owners(
         return Err(crate::replay::data_failure(Some(cut), "shaft admission"));
     };
     let slot = 0xfe;
-    let colour = &mut video.memory.cgram[slot].0;
-    *colour ^= 1;
-    let expected = *colour;
+    let game::state::video::CgramWord(original) = video.memory.cgram[slot];
+    let expected = original ^ 1;
+    video.memory.cgram[slot] = game::state::video::CgramWord(expected);
     let preserved = edit_preserved(&mut world, input);
     let mut live = super::shaft::admit_owned(world, (**content).clone(), cut)?;
     let mut restored = live.restore_from(&live.save().unwrap()).unwrap();
@@ -227,10 +227,11 @@ fn edit_preserved(
     input: &game::production::played::departure::Input,
 ) -> Preserved {
     let original = world.frame_clock.unwrap();
+    let shared_random::RandomNumber(number) = original.random.number;
     let admitted_clock = game::production::played::frame::State {
         finished_frames: original.finished_frames ^ 256,
         random: shared_random::RandomSequence {
-            number: shared_random::RandomNumber(original.random.number.0 ^ 1),
+            number: shared_random::RandomNumber(number ^ 1),
         },
         ..original
     };
