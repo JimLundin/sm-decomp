@@ -30,7 +30,7 @@ impl State {
         let scenes::arrival::NewGameBegun {
             state: arrival_state,
             start: handed_on,
-        } = scenes::arrival::a_new_game_begins(brightness, colours.target.clone(), &content.start);
+        } = scenes::arrival::new_game_begins(brightness, colours.target.clone(), &content.start);
         Self::start_at(
             StartRoom {
                 palettes: Palettes {

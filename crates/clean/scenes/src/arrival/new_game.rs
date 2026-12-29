@@ -23,7 +23,7 @@ pub struct NewGameBegun {
 }
 
 #[must_use]
-pub const fn a_new_game_begins(
+pub const fn new_game_begins(
     brightness: ScreenLight,
     goal: Palette,
     start: &Start,
