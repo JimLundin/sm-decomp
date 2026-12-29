@@ -9,11 +9,17 @@ pub(crate) fn finished_frame(places: &mut [Place], content: &EffectContent, pale
 }
 
 fn advance_place(place: &mut Place, content: &EffectContent, palette: &mut Palette) {
-    if let Place::Running(running) = place
-        && let Some(effect) = content.get(&running.effect)
-    {
-        let next = run_place(running, effect, palette);
+    if let Some(next) = advanced(place, content, palette) {
         *place = next;
+    }
+}
+
+fn advanced(place: &Place, content: &EffectContent, palette: &mut Palette) -> Option<Place> {
+    match place {
+        Place::Running(running) => content
+            .get(&running.effect)
+            .map(|effect| run_place(running, effect, palette)),
+        Place::Free => None,
     }
 }
 
