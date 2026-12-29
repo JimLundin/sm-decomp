@@ -104,17 +104,10 @@ impl TryFrom<RidleyPictureRows> for RidleyPictures {
 impl RidleyPictures {
     #[must_use]
     pub fn new(roar: Program<PictureFamily>, takeoff: Program<PictureFamily>) -> Option<Self> {
-        if is_roar_sequence(&roar) {
-            let lift_show = lift_show(&takeoff)?;
+        if is_roar_sequence(&roar) && lift_show(&takeoff).is_some() {
             Some(Self {
-                roar_picture: RidleyPictureProgram {
-                    rows: roar,
-                    lift_show: None,
-                },
-                takeoff_picture: RidleyPictureProgram {
-                    rows: takeoff,
-                    lift_show: Some(lift_show),
-                },
+                roar_picture: RidleyPictureProgram { rows: roar },
+                takeoff_picture: RidleyPictureProgram { rows: takeoff },
             })
         } else {
             None
@@ -232,8 +225,6 @@ fn lift_show(rows: &Program<PictureFamily>) -> Option<StepIndex> {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct RidleyPictureProgram {
     rows: Program<PictureFamily>,
-    #[serde(skip)]
-    lift_show: Option<StepIndex>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -261,7 +252,7 @@ pub(super) struct PictureAdvance<T> {
 impl RidleyPictureProgram {
     pub(super) fn is_before_lift(&self, progress: PictureProgress) -> bool {
         matches!(
-            (progress, self.lift_show),
+            (progress, lift_show(&self.rows)),
             (
                 PictureProgress::Timed(Cursor {
                     at: At::On(step), ..
