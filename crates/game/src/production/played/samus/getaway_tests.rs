@@ -41,6 +41,24 @@ impl GetawayFixture {
         }
     }
 
+    fn arm(&self, her: &mut player::State) {
+        let at_arm = Inputs {
+            held: types::Buttons::default(),
+            pressed: types::Buttons::default(),
+            ..tests::inputs(button::RIGHT)
+        };
+        let cue = GetawayInputs {
+            pass: Some(GetawayPass),
+            ..NO_PASS
+        };
+        let _ = self.step(her, &at_arm, cue).unwrap();
+    }
+
+    fn advance_right(&self, current: &mut player::State) -> Outcome {
+        self.step(current, &tests::inputs(button::RIGHT), NO_PASS)
+            .unwrap()
+    }
+
     fn step(
         &self,
         state: &mut player::State,
@@ -136,53 +154,65 @@ fn getaway_radii(previous: player::pose::Pose) -> crate::production::MovementCon
 fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
     let mut her = tests::state(Vec::new()).samus;
     her.movement.place_at_height(fixed(Wrapping(74), 0x8000));
-    let inputs = tests::inputs(button::RIGHT);
-    let geometry = corner_terrain();
     let previous = her.movement.pose;
-    let base_content = tests::content();
-    let content = Content {
-        movement: getaway_radii(previous),
-        ..base_content
-    };
-    let fixture = GetawayFixture {
-        content,
-        rules: tests::rules(),
-        room: Some(geometry),
-    };
-    let advance = |current: &mut player::State| -> Outcome {
-        fixture.step(current, &inputs, NO_PASS).unwrap()
-    };
-    let at_arm = crate::production::played::Inputs {
-        held: types::Buttons::default(),
-        pressed: types::Buttons::default(),
-        ..inputs.clone()
-    };
-    let cue = GetawayInputs {
-        pass: Some(GetawayPass),
-        ..NO_PASS
-    };
-    let _ = fixture.step(&mut her, &at_arm, cue).unwrap();
+    let fixture = corner_fixture(previous);
+    fixture.arm(&mut her);
     assert_eq!(her.movement.getaway, Getaway::Pending);
 
-    let start = advance(&mut her);
+    let start = fixture.advance_right(&mut her);
     assert_eq!(her.movement.position.y, fixed(Wrapping(72), 0x8000));
-    let backward_leap = data::assets::samus::map::MAP
-        .iter()
-        .find(|entry| entry.key.action == Action::Leaping)
-        .unwrap()
-        .key;
+    assert_start_discards(&start, previous);
+
+    let first = fixture.advance_right(&mut her);
+    assert_eq!(her.movement.getaway, Getaway::Travelling(Side::Left));
+    assert_eq!(her.movement.position.y.pixel(), Wrapping(75));
+    assert_eq!(first.travelled[Direction::Down].0, types::px(Wrapping(3)));
+    assert_eq!(first.floor_response, None);
+    assert_others_kept(&first, previous);
+    let floor_y = her.movement.position.y;
+    let saved = canonical::try_to_bytes(&her).unwrap();
+    let mut resumed = canonical::from_bytes(&saved).unwrap();
+    let adjusted = adjusted_push(&fixture, &her);
+
+    let next = fixture.advance_right(&mut her);
+    assert_eq!(fixture.advance_right(&mut resumed), next);
+    assert_eq!(resumed, her);
+    assert_eq!(her.movement.getaway, Getaway::Travelling(Side::Left));
+    assert_eq!(her.movement.position.y, floor_y);
+    assert_eq!(next.travelled[Direction::Left].0, leftward(3));
+    assert_eq!(next.travelled[Direction::Down].0, ZERO);
+    assert_eq!(adjusted.movement.position.x, types::px(Wrapping(94)));
+    assert_eq!(her.movement.position.x, fixed(Wrapping(95), 0x8000));
+    assert_released(&fixture, &mut her, &mut resumed, floor_y);
+}
+
+fn corner_fixture(previous: player::pose::Pose) -> GetawayFixture {
+    let base_content = tests::content();
+    GetawayFixture {
+        content: Content {
+            movement: getaway_radii(previous),
+            ..base_content
+        },
+        rules: tests::rules(),
+        room: Some(corner_terrain()),
+    }
+}
+
+fn assert_start_discards(start: &Outcome, previous: player::pose::Pose) {
     let mut blast = Some(11u8);
     let mut deferred = Some((previous, 29u16));
     start.deferred_motion.discard_blast_lift(&mut blast);
     start.deferred_motion.discard_pose(&mut deferred);
     assert_eq!(blast, None);
     assert_eq!(deferred, None);
+}
 
-    let first = advance(&mut her);
-    assert_eq!(her.movement.getaway, Getaway::Travelling(Side::Left));
-    assert_eq!(her.movement.position.y.pixel(), Wrapping(75));
-    assert_eq!(first.travelled[Direction::Down].0, types::px(Wrapping(3)));
-    assert_eq!(first.floor_response, None);
+fn assert_others_kept(first: &Outcome, previous: player::pose::Pose) {
+    let backward_leap = data::assets::samus::map::MAP
+        .iter()
+        .find(|entry| entry.key.action == Action::Leaping)
+        .unwrap()
+        .key;
     let mut pending_blast = Some(37u8);
     let mut leap = Some((backward_leap, 53u16));
     let mut other = Some((previous, 71u16));
@@ -192,10 +222,10 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
     assert_eq!(pending_blast, Some(37));
     assert_eq!(leap, None);
     assert_eq!(other, Some((previous, 71)));
-    let floor_y = her.movement.position.y;
-    let saved = canonical::try_to_bytes(&her).unwrap();
-    let mut resumed = canonical::from_bytes(&saved).unwrap();
+}
 
+fn adjusted_push(fixture: &GetawayFixture, her: &player::State) -> player::State {
+    let inputs = tests::inputs(button::RIGHT);
     let mut adjusted = her.clone();
     let mut adjusted_rules = fixture.rules.clone();
     adjusted_rules.movement.push.step = types::px(Wrapping(3));
@@ -210,20 +240,18 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
         },
     )
     .unwrap();
+    adjusted
+}
 
-    let next = advance(&mut her);
-    assert_eq!(advance(&mut resumed), next);
-    assert_eq!(resumed, her);
-    assert_eq!(her.movement.getaway, Getaway::Travelling(Side::Left));
-    assert_eq!(her.movement.position.y, floor_y);
-    assert_eq!(next.travelled[Direction::Left].0, leftward(3));
-    assert_eq!(next.travelled[Direction::Down].0, ZERO);
-    assert_eq!(adjusted.movement.position.x, types::px(Wrapping(94)));
-    assert_eq!(her.movement.position.x, fixed(Wrapping(95), 0x8000));
-
+fn assert_released(
+    fixture: &GetawayFixture,
+    her: &mut player::State,
+    resumed: &mut player::State,
+    floor_y: types::Fixed,
+) {
     for _ in 0..5 {
-        let direct = advance(&mut her);
-        assert_eq!(advance(&mut resumed), direct);
+        let direct = fixture.advance_right(her);
+        assert_eq!(fixture.advance_right(resumed), direct);
         assert_eq!(resumed, her);
         if her.movement.getaway == Getaway::Idle {
             assert_eq!(her.movement.position.x.pixel(), Wrapping(85));
@@ -233,7 +261,10 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
             assert_eq!(direct.travelled[Direction::Down].0, ZERO);
             assert_eq!(direct.travelled[Direction::Left].0, leftward(1));
             assert_eq!(her.travelled.travels, direct.travelled);
-            assert_ne!(advance(&mut her).deferred_motion, direct.deferred_motion);
+            assert_ne!(
+                fixture.advance_right(her).deferred_motion,
+                direct.deferred_motion
+            );
             return;
         }
     }
