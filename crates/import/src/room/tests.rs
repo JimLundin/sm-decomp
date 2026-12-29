@@ -1,7 +1,7 @@
 use super::{
     Area, Condition, Cursor, Door, Event, LoadedRooms, Location, Lorom, MapPosition, Music,
-    ROOM_BANK, Reader, Refused, RomAddress, RoomId, RoomKey, RoomMap, Rooms, Screens, ScrollArea,
-    Scrollers, StateIndex, StatePart, Why, condition, decode,
+    ROOM_BANK, Reader, Refused, RomAddress, Room, RoomId, RoomKey, RoomMap, RoomState, Rooms,
+    Screens, ScrollArea, Scrollers, StateIndex, StatePart, Why, condition, decode,
 };
 use crate::rom::{TestPatch, blank_image};
 use std::collections::{BTreeMap, BTreeSet};
@@ -257,6 +257,17 @@ fn the_morph_ball_room_decodes_as_the_bank_log_says() {
 
     let index = StateIndex(1);
     let state = room.state(index).unwrap();
+    check_morph_header(state);
+    check_morph_layout(room, state);
+    check_morph_doors(room, state);
+
+    assert_eq!(
+        addresses.get(Location::State(id, index, StatePart::PlmPopulation)),
+        Some(RomAddress::new(0x8f, 0x867e))
+    );
+}
+
+fn check_morph_header(state: &RoomState) {
     assert_eq!(state.at, RomAddress::new(0x8f, 0x9eb1));
     assert_eq!(state.level.at, RomAddress::new(0xc5, 0xded5));
     assert_eq!(state.tileset, 6);
@@ -268,7 +279,27 @@ fn the_morph_ball_room_decodes_as_the_bank_log_says() {
     assert_eq!(state.plm_population, RomAddress::new(0x8f, 0x867e));
     assert_eq!(state.library_background, RomAddress::new(0x8f, 0xbaf4));
     assert_eq!(state.setup_code, RomAddress::new(0x8f, 0x91d5));
+}
 
+fn check_morph_doors(room: &Room, state: &RoomState) {
+    assert!(matches!(
+        room.doors.doors.as_slice(),
+        [
+            Door::ToRoom(_),
+            Door::ToRoom(_),
+            Door::ToRoom(_),
+            Door::Nowhere | Door::HeaderInRam(_),
+        ],
+    ));
+    let areas: Vec<ScrollArea> = std::iter::repeat_n(ScrollArea::Red, 5)
+        .chain([ScrollArea::Green])
+        .chain(std::iter::repeat_n(ScrollArea::Red, 10))
+        .chain(std::iter::repeat_n(ScrollArea::Blue, 8))
+        .collect();
+    assert_eq!(state.scroll_areas.get(..24), Some(areas.as_slice()));
+}
+
+fn check_morph_layout(room: &Room, state: &RoomState) {
     let layer1 = room.size.blocks().wrapping_mul(2);
     assert_eq!(state.level.layer1_bytes().map(usize::from), Some(layer1));
     let bts = room.size.blocks();
@@ -295,26 +326,6 @@ fn the_morph_ball_room_decodes_as_the_bank_log_says() {
     assert_eq!(state.scroll_areas.len(), data::level::SCROLL_TABLE_BYTES);
     let kinds: BTreeSet<u8> = blocks.iter().map(|block| block.kind.nybble()).collect();
     assert_eq!(kinds, BTreeSet::from([0x0, 0x1, 0x8, 0x9, 0xc, 0xd, 0xf]));
-    assert!(matches!(
-        room.doors.doors.as_slice(),
-        [
-            Door::ToRoom(_),
-            Door::ToRoom(_),
-            Door::ToRoom(_),
-            Door::Nowhere | Door::HeaderInRam(_),
-        ],
-    ));
-    let areas: Vec<ScrollArea> = std::iter::repeat_n(ScrollArea::Red, 5)
-        .chain([ScrollArea::Green])
-        .chain(std::iter::repeat_n(ScrollArea::Red, 10))
-        .chain(std::iter::repeat_n(ScrollArea::Blue, 8))
-        .collect();
-    assert_eq!(state.scroll_areas.get(..24), Some(areas.as_slice()));
-
-    assert_eq!(
-        addresses.get(Location::State(id, index, StatePart::PlmPopulation)),
-        Some(RomAddress::new(0x8f, 0x867e))
-    );
 }
 
 fn source_word(rom: Lorom<'_>, address: RomAddress) -> u16 {

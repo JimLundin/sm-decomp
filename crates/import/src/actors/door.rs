@@ -213,6 +213,31 @@ impl DoorList<'_> {
         Ok(target)
     }
 
+    fn closing_slides(&mut self, variant: DoorVariant) -> Result<(), Refused> {
+        self.source.expect_words(self.read, [SOLID, VISIBLE])?;
+        for quarter in QUARTERS {
+            self.show(
+                variant,
+                SHOWN_SOLID.at(Phase::Closing(quarter)),
+                DoorHold::Slide,
+            )?;
+        }
+        Ok(())
+    }
+
+    fn opening_slides(&mut self, variant: DoorVariant) -> Result<(), Refused> {
+        self.source.expect_words(self.read, [SOUND])?;
+        self.rows.push(Row::Typed(Step::Signal(OpeningSound)));
+        for quarter in QUARTERS {
+            self.show(
+                variant,
+                SHOWN_SOLID.at(Phase::Opening(quarter)),
+                DoorHold::Slide,
+            )?;
+        }
+        self.source.expect_words(self.read, [PASSABLE, HIDE])
+    }
+
     fn ordinary(&mut self, variant: DoorVariant) -> Result<(), Refused> {
         self.source.expect_words(self.read, [PASSABLE, HIDE])?;
         self.show(variant, HIDDEN_OPEN.at(Phase::Starting), DoorHold::Poll)?;
@@ -224,30 +249,14 @@ impl DoorList<'_> {
         let stay_open = self.jump()?;
 
         let closing = self.mark();
-        self.source.expect_words(self.read, [SOLID, VISIBLE])?;
-        for quarter in QUARTERS {
-            self.show(
-                variant,
-                SHOWN_SOLID.at(Phase::Closing(quarter)),
-                DoorHold::Slide,
-            )?;
-        }
+        self.closing_slides(variant)?;
         let closing_done = self.mark();
         self.source.expect_words(self.read, [SOLID, VISIBLE])?;
         let closed = self.offset();
         self.show(variant, SHOWN_SOLID.at(Phase::Closed), DoorHold::Poll)?;
         let closed_far = self.branch(IF_FAR, DoorCondition::SamusNear)?;
 
-        self.source.expect_words(self.read, [SOUND])?;
-        self.rows.push(Row::Typed(Step::Signal(OpeningSound)));
-        for quarter in QUARTERS {
-            self.show(
-                variant,
-                SHOWN_SOLID.at(Phase::Opening(quarter)),
-                DoorHold::Slide,
-            )?;
-        }
-        self.source.expect_words(self.read, [PASSABLE, HIDE])?;
+        self.opening_slides(variant)?;
         let opened = self.jump()?;
         self.expect_offset(start_far, closing_done)?;
         self.expect_offset(open_far, closing)?;
