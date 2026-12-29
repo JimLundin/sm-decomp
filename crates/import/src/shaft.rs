@@ -96,20 +96,25 @@ fn rotation(read: Reader<'_>) -> Result<[RotationSample; ROTATION_SAMPLES], Refu
 
 fn overlays(rom: Lorom<'_>) -> Result<[OverlayDrawing; 2], Refused> {
     let read = Reader::new(rom, "shaft overlay figures");
-    let [whole, alternate] = OVERLAY_FIGURES.map(|OverlayFigure { id, offset, pieces }| {
-        let map = read.spritemap(RomAddress::new(DOOR_BANK, offset))?;
-        if map.entries.len() == pieces {
-            Ok(OverlayDrawing {
-                figure: id,
-                drawing: map
-                    .wrapping_figure()
-                    .ok_or_else(|| read.refused(Why::Range))?,
-            })
-        } else {
-            Err(read.refused(Why::Layout))
-        }
-    });
+    let [whole, alternate] = OVERLAY_FIGURES.map(|figure| overlay(read, figure));
     Ok([whole?, alternate?])
+}
+
+fn overlay(
+    read: Reader<'_>,
+    OverlayFigure { id, offset, pieces }: OverlayFigure,
+) -> Result<OverlayDrawing, Refused> {
+    let map = read.spritemap(RomAddress::new(DOOR_BANK, offset))?;
+    if map.entries.len() == pieces {
+        Ok(OverlayDrawing {
+            figure: id,
+            drawing: map
+                .wrapping_figure()
+                .ok_or_else(|| read.refused(Why::Range))?,
+        })
+    } else {
+        Err(read.refused(Why::Layout))
+    }
 }
 
 pub fn overlay_program(rom: Lorom<'_>) -> Result<OverlayProgram, Refused> {
