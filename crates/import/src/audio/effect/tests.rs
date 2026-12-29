@@ -7,6 +7,7 @@ use crate::audio::{
     tests::{UploadBlock, blocks},
 };
 use crate::reader::Reader;
+use crate::rom::{TestPatch, patched_image};
 
 const fn definition(group: SoundGroup, byte: u8, parts: usize) -> ClipSource {
     ClipSource {
@@ -82,8 +83,7 @@ fn physical_parts_and_cue_aliases_belong_to_their_own_list() {
         Err(cue_fault())
     );
 
-    let mut unsupported = source;
-    unsupported[8] = 0xfc;
+    let unsupported = patched_image(&source, &[TestPatch::bytes(8, &[0xfc])]);
     let unsupported_image = blocks(&[UploadBlock {
         destination: 0x100,
         payload: &unsupported,

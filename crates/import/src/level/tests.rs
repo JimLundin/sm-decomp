@@ -2,20 +2,24 @@ use super::{
     Layer2Block, Lorom, Refused, RomAddress, SCROLL_TABLE_BYTES, Screens, ScrollArea, Why, decode,
     scroll_areas,
 };
+use crate::rom::{TestPatch, blank_image};
 use data::level::{BlockKind, Bts, Tile};
 
 fn level(blocks: u16, word: u16, bts: u8, layer2: Option<u16>) -> Vec<u8> {
-    let mut bytes = blocks.wrapping_mul(2).to_le_bytes().to_vec();
-    for _ in 0..blocks {
-        bytes.extend(word.to_le_bytes());
-    }
-    bytes.extend(std::iter::repeat_n(bts, usize::from(blocks)));
-    if let Some(second_layer) = layer2 {
-        for _ in 0..blocks {
-            bytes.extend(second_layer.to_le_bytes());
-        }
-    }
-    bytes
+    let count = usize::from(blocks);
+    blocks
+        .wrapping_mul(2)
+        .to_le_bytes()
+        .into_iter()
+        .chain(std::iter::repeat_n(word, count).flat_map(u16::to_le_bytes))
+        .chain(std::iter::repeat_n(bts, count))
+        .chain(
+            layer2
+                .into_iter()
+                .flat_map(|layer| std::iter::repeat_n(layer, count))
+                .flat_map(u16::to_le_bytes),
+        )
+        .collect()
 }
 
 #[test]
@@ -68,13 +72,11 @@ fn level_data_of_another_length_is_an_error() {
 
 #[test]
 fn scroll_tables_give_an_area_a_screen() {
-    let mut image = vec![0; 0x8000];
-    image[0x10..0x16].copy_from_slice(&[0, 1, 2, 2, 1, 0]);
+    let image = blank_image(0x8000, &[TestPatch::bytes(0x10, &[0, 1, 2, 2, 1, 0, 0x1f])]);
     let size = Screens {
         width: 3,
         height: 2,
     };
-    image[0x16] = 0x1f;
     let table = scroll_areas(Lorom::new(&image), RomAddress::new(0x80, 0x8010), size).unwrap();
     let (screens, run) = table.split_at_checked(6).unwrap();
     assert_eq!(
@@ -98,7 +100,7 @@ fn scroll_tables_give_an_area_a_screen() {
 
 #[test]
 fn a_pointer_below_8000_generates_the_areas() {
-    let image = vec![0; 0x8000];
+    let image = blank_image(0x8000, &[]);
     let rom = Lorom::new(&image);
     let size = Screens {
         width: 2,

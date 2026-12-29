@@ -52,22 +52,24 @@ pub fn import_intro_missile(rom: Lorom<'_>) -> Result<IntroMissile, Refused> {
 }
 
 fn exhaust(read: Reader<'_>) -> Result<Vec<ExhaustFrame>, Refused> {
-    let mut frames = Vec::new();
-    let mut pointer = Place::new(TRAIL_CODE, EXHAUST);
-    for _ in 0..EXHAUST_FRAME_LIMIT {
-        let hold = match NonZeroU16::new(read.word(pointer)?) {
-            Some(hold) => hold,
-            None if frames.is_empty() => return Err(read.refused(Why::Layout)),
-            None => return Ok(frames),
-        };
-        if hold.get() > i16::MAX.unsigned_abs() {
-            Err(read.refused(Why::Layout))
-        } else {
-            Ok(())
-        }?;
-        let look = SpriteAttributes::from_word(read.word(read.advance(pointer, 2)?)?);
-        frames.push(ExhaustFrame { hold, look });
-        pointer = read.advance(pointer, 4)?;
+    let frames = (0..EXHAUST_FRAME_LIMIT)
+        .map(|index| exhaust_frame(read, index))
+        .map_while(Result::transpose)
+        .collect::<Result<Vec<ExhaustFrame>, Refused>>()?;
+    match frames.len() {
+        0 | EXHAUST_FRAME_LIMIT => Err(read.refused(Why::Layout)),
+        _ => Ok(frames),
     }
-    Err(read.refused(Why::Layout))
+}
+
+fn exhaust_frame(read: Reader<'_>, index: usize) -> Result<Option<ExhaustFrame>, Refused> {
+    let pointer = read.advance(Place::new(TRAIL_CODE, EXHAUST), index.saturating_mul(4))?;
+    match NonZeroU16::new(read.word(pointer)?) {
+        None => Ok(None),
+        Some(hold) if hold.get() > i16::MAX.unsigned_abs() => Err(read.refused(Why::Layout)),
+        Some(hold) => Ok(Some(ExhaustFrame {
+            hold,
+            look: SpriteAttributes::from_word(read.word(read.advance(pointer, 2)?)?),
+        })),
+    }
 }
