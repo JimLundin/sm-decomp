@@ -546,8 +546,8 @@ fn starts_by(door: Option<DoorwayId>) -> data::assets::start::Starts {
             key,
             room: Some(CERES_ELEVATOR_ROOM),
             doorway: door,
-            view: (0, 0),
-            her: (0x80, 0x48),
+            view: [0, 0],
+            her: [0x80, 0x48],
         }]),
         Vec::new(),
     )

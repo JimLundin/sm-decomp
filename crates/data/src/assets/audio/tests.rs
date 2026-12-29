@@ -65,7 +65,7 @@ fn resident_audio_refuses_identical_and_conflicting_alias_declarations() {
         canonical::from_bytes::<ResidentAudio>(&single).as_ref(),
         Ok(&audio)
     );
-    for (first, second) in [(1, 1), (1, 2), (2, 1)] {
+    for [first, second] in [[1, 1], [1, 2], [2, 1]] {
         let repeated = wire(&[("Land", alias(first)), ("Land", alias(second))]);
         assert_eq!(
             canonical::from_bytes::<ResidentAudio>(&repeated),

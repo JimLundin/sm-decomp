@@ -228,6 +228,28 @@ impl Default for BlockKind {
 
 impl BlockKind {
     #[must_use]
+    pub const fn slope(self) -> Option<Slope> {
+        match self {
+            Self::Slope(slope) => Some(slope),
+            Self::Air(_)
+            | Self::SpikeAir(_)
+            | Self::SpecialAir(_)
+            | Self::ShootableAir(_)
+            | Self::HorizontalExtension(_)
+            | Self::UnusedAir(_)
+            | Self::BombableAir(_)
+            | Self::Solid(_)
+            | Self::Door(_)
+            | Self::Spike(_)
+            | Self::Special(_)
+            | Self::Shootable(_)
+            | Self::VerticalExtension(_)
+            | Self::Grapple(_)
+            | Self::Bombable(_) => None,
+        }
+    }
+
+    #[must_use]
     pub const fn new(nybble: u8, bts: u8) -> Self {
         let raw = Bts(bts);
         let offset = Offset(i8::from_le_bytes([bts]));

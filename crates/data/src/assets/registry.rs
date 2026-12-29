@@ -12,7 +12,7 @@ impl<K> Registry<K> {
         assert!(names.len() <= CAPACITY, "too many registry names");
         let mut remaining = names;
         while let Some((&name, rest)) = remaining.split_first() {
-            assert!(!has_name(rest, name), "duplicate registry name");
+            assert!(first_named(rest, name).is_none(), "duplicate registry name");
             remaining = rest;
         }
         Self { names, key }
@@ -43,30 +43,24 @@ impl<K> Registry<K> {
     }
 }
 
-const fn has_name(mut names: &[&str], name: &str) -> bool {
-    while let Some((&other, tail)) = names.split_first() {
-        if is_same_name(name.as_bytes(), other.as_bytes()) {
-            return true;
+const fn first_named(names: &'static [&'static str], name: &str) -> Option<&'static str> {
+    match names.split_first() {
+        Some((&other, tail)) => {
+            if is_same_name(name.as_bytes(), other.as_bytes()) {
+                Some(other)
+            } else {
+                first_named(tail, name)
+            }
         }
-        names = tail;
+        None => None,
     }
-    false
 }
 
-const fn is_same_name(mut left: &[u8], mut right: &[u8]) -> bool {
-    if left.len() != right.len() {
-        return false;
+const fn is_same_name(left: &[u8], right: &[u8]) -> bool {
+    match (left.split_first(), right.split_first()) {
+        (Some((&byte, rest)), Some((&other, tail))) => byte == other && is_same_name(rest, tail),
+        (first, second) => first.is_none() && second.is_none(),
     }
-    while let (Some((&byte, rest)), Some((&other, tail))) =
-        (left.split_first(), right.split_first())
-    {
-        if byte != other {
-            return false;
-        }
-        left = rest;
-        right = tail;
-    }
-    true
 }
 
 macro_rules! define_registry {

@@ -66,8 +66,8 @@ enum Handed {
     Spawn(char),
 }
 
-fn handed(event: &Event<'_, Letters>) -> Handed {
-    match *event {
+fn handed(event: Event<'_, Letters>) -> Handed {
+    match event {
         Event::Show {
             step: StepIndex(step),
             shows: &shows,
@@ -162,7 +162,7 @@ fn case<const N: usize>(
 ) {
     let ran = run(cursor, program, &mut owner);
     assert_eq!(ran.after, after, "the cursor after");
-    let given: Vec<Handed> = ran.handed.iter().map(handed).collect();
+    let given: Vec<Handed> = ran.handed.into_iter().map(handed).collect();
     let expected = expected_events.as_slice();
     assert_eq!(given, expected, "what was handed out");
     assert_eq!(owner.carried_out, carried_out, "times own was carried out");

@@ -102,11 +102,11 @@ fn each_area_but_debug_lists_its_start_places_up_to_the_next_list() {
     );
     assert_eq!(landing.room, None);
     assert_eq!(landing.doorway, None);
-    assert_eq!(landing.view, (0x1200, 0));
-    assert_eq!(landing.her, (0x1200 + 0x80 + 0x10, 0x48));
+    assert_eq!(landing.view, [0x1200, 0]);
+    assert_eq!(landing.her, [0x1200 + 0x80 + 0x10, 0x48]);
     let station = starts.named(NamedStart::StationStart).unwrap();
     assert_eq!(station.room, None);
-    assert_eq!(station.view, (0, 0x0600));
+    assert_eq!(station.view, [0, 0x0600]);
     let second = starts
         .place(StartKey {
             area: Area::Ceres,
@@ -166,13 +166,13 @@ fn the_named_starts_are_the_landing_site_and_ceres_elevator_shaft() {
     let station = starts.named(NamedStart::StationStart).unwrap();
     assert_eq!(station.room, Some(CERES_ELEVATOR_ROOM));
     assert_eq!(station.doorway, Some(FALLING_TILE_TO_ELEVATOR));
-    assert_eq!(station.view, (0, 0));
-    assert_eq!(station.her, (128, 72));
+    assert_eq!(station.view, [0, 0]);
+    assert_eq!(station.her, [128, 72]);
     let landing = starts.named(NamedStart::LandingSite).unwrap();
     assert_eq!(landing.room, None);
     assert_eq!(landing.doorway, None);
-    assert_eq!(landing.view, (0x0400, 0));
-    assert_eq!(landing.her, (0x0480, 0x0080));
+    assert_eq!(landing.view, [0x0400, 0]);
+    assert_eq!(landing.her, [0x0480, 0x0080]);
 }
 
 #[test]

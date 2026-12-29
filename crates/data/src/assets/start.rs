@@ -24,8 +24,8 @@ pub struct StartPlace {
     pub key: StartKey,
     pub room: Option<RoomId>,
     pub doorway: Option<DoorwayId>,
-    pub view: (u16, u16),
-    pub her: (u16, u16),
+    pub view: [u16; 2],
+    pub her: [u16; 2],
 }
 
 impl StartPlace {
