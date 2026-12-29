@@ -914,13 +914,14 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
 fn with_starting_pose(base: &player::State, movement: player::movement::Samus) -> player::State {
     let pose = movement.pose;
     let figure = base.figure;
+    let unchanged = *base;
     player::State {
         movement: player::movement::Samus {
             choices: player::movement::Choices::starting_in(pose),
             ..movement
         },
         figure: Figure { pose, ..figure },
-        ..*base
+        ..unchanged
     }
 }
 
