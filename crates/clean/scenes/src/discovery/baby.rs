@@ -1,5 +1,5 @@
 use crate::discovery::state::{
-    BabyMotion, DiscoveryOrder, DiscoveryState, Hatchling, RoomPoint, RoomPointParts, Slime, Speed,
+    BabyMotion, DiscoveryOrder, DiscoveryState, Hatchling, RoomPoint, Slime, Speed, snapped_point,
 };
 use types::Pair;
 
@@ -63,7 +63,7 @@ fn rise(baby: Hatchling, samus_y: i32, rules: &Rules) -> BabyTurn {
         return BabyTurn::quiet(baby);
     };
     let call = if slime == Slime::Clinging && baby.place.y.whole() == rules.shed_y {
-        BabyCall::Sheds(baby.place.snapped())
+        BabyCall::Sheds(snapped_point(baby.place))
     } else {
         BabyCall::Silent
     };

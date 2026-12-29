@@ -1,6 +1,6 @@
 use crate::discovery::state::{
-    DiscoveryState, DropletStage, FlyingFragment, Hatchling, PieceId, Pulse, RoomPointParts,
-    SlimeDroplet,
+    DiscoveryState, DropletStage, FlyingFragment, Hatchling, PieceId, Pulse, SlimeDroplet,
+    whole_point,
 };
 use types::Pair;
 
@@ -60,7 +60,7 @@ pub(crate) fn drawings(state: &DiscoveryState, scene: &DiscoveryScene) -> Vec<Di
         _ => egg::picture(state.egg, &scene.shell).map(|sprite| DiscoveryDrawing {
             figure: Figure::Shell,
             sprite,
-            anchor: scene.home.whole(),
+            anchor: whole_point(scene.home),
         }),
     };
     let baby = state.baby.and_then(|baby| baby_drawing(baby, scene));
@@ -86,7 +86,7 @@ fn baby_drawing(baby: Hatchling, scene: &DiscoveryScene) -> Option<DiscoveryDraw
     pulse::picture(baby.pulse, &scene.baby).map(|sprite| DiscoveryDrawing {
         figure: Figure::Baby,
         sprite,
-        anchor: baby.place.whole(),
+        anchor: whole_point(baby.place),
     })
 }
 
@@ -95,7 +95,7 @@ fn fragment_drawing(fragment: &FlyingFragment, scene: &DiscoveryScene) -> Option
     Some(DiscoveryDrawing {
         figure: Figure::Fragment(fragment.identity),
         sprite: content.sprite,
-        anchor: fragment.place.whole(),
+        anchor: whole_point(fragment.place),
     })
 }
 
@@ -107,6 +107,6 @@ fn droplet_drawing(droplet: &SlimeDroplet, scene: &DiscoveryScene) -> Option<Dis
     Some(DiscoveryDrawing {
         figure: Figure::Droplet(droplet.identity),
         sprite,
-        anchor: droplet.place.whole(),
+        anchor: whole_point(droplet.place),
     })
 }
