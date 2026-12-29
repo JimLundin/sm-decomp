@@ -139,7 +139,7 @@ impl SupplyFields {
                 mode: self.reserve_mode.unwrap_or(ReserveMode::Manual),
             },
             ammunition: EnumMap::from_fn(|ammo| {
-                let [count, capacity] = self.ammunition(ammo).unwrap_or([0, 0]);
+                let [count, capacity] = self.ammunition(ammo).unwrap_or_default();
                 Stock { count, capacity }
             }),
         }
@@ -227,7 +227,7 @@ fn room_name(name: Option<RoomName>) -> RoomName {
 
 fn ordinary_hud(ordinary: Option<&Ordinary>) -> OrdinaryHudInputs {
     let given = ordinary.cloned().unwrap_or_default();
-    let [x, y] = given.position.unwrap_or([0, 0]);
+    let [x, y] = given.position.unwrap_or_default();
     OrdinaryHudInputs {
         stock: StatusBarStock(0),
         facing: Facing::Right,

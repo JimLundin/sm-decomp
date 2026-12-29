@@ -161,7 +161,7 @@ fn restored(picture: &BackgroundPicture) -> BackgroundPicture {
 }
 
 fn starting(start: &Start) -> BackgroundPicture {
-    let fresh = BackgroundPicture::fresh(pixels(start.prepared.unwrap_or([0, 0])));
+    let fresh = BackgroundPicture::fresh(pixels(start.prepared.unwrap_or_default()));
     BackgroundPicture {
         alignment: match start.alignment {
             Some(alignment) => FrontAlignment(pixels(alignment)),
