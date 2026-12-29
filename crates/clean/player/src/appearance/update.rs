@@ -276,7 +276,7 @@ fn appearance_motion<C: AppearanceContent>(
     model: &AppearanceModel<'_, C>,
 ) -> Result<AppearanceMotion, AppearanceRefusal> {
     let motion = if frame.parts.has(FramePart::Movement) {
-        let moved = move_her(state.animation, &frame.inputs, sound, model)?;
+        let moved = move_her(state.animation, frame.inputs, sound, model)?;
         AppearanceMotion {
             animation: moved.animation,
             contact: moved.contact,
@@ -351,17 +351,17 @@ fn clip_start(at_start: Animation, inputs: &Inputs, clip_after: &Clip) -> ClipSt
 
 fn move_her<C: AppearanceContent>(
     at_start: Animation,
-    inputs: &Inputs,
+    inputs: Inputs,
     sound: &mut BoostSound<'_>,
     &AppearanceModel { content, rules }: &AppearanceModel<'_, C>,
 ) -> Result<MovedAppearance, AppearanceRefusal> {
     let clip_at_start = clip_of(content, inputs.figure)?;
     let clip_after = clip_of(content, inputs.figure_after)?;
-    let FootContact { contact, footstep } = foot_contact(at_start, inputs, clip_at_start);
+    let FootContact { contact, footstep } = foot_contact(at_start, &inputs, clip_at_start);
     if let Some(offer) = footstep {
         let _ = sound.at_offer(offer).map_err(AppearanceRefusal::Sound)?;
     }
-    let begun = clip_start(at_start, inputs, clip_after);
+    let begun = clip_start(at_start, &inputs, clip_after);
     let from = begun.from;
     let playing = ClipPlay {
         inputs,
@@ -371,11 +371,11 @@ fn move_her<C: AppearanceContent>(
     };
     let played =
         play_her_clip(begun.animation, &playing, sound).map_err(AppearanceRefusal::Sound)?;
-    let spin = spin_start(inputs);
+    let spin = spin_start(&inputs);
     let animation = played.animation;
-    let started = animation.with_progress(start(animation.progress, from, inputs, clip_after));
+    let started = animation.with_progress(start(animation.progress, from, &inputs, clip_after));
     Ok(MovedAppearance {
-        animation: dash_lost(started, inputs),
+        animation: dash_lost(started, &inputs),
         contact,
         sounds: PlayerSoundOffers {
             stride: footstep,
@@ -391,12 +391,8 @@ fn play_her_clip(
     playing: &ClipPlay<'_>,
     sound: &mut BoostSound<'_>,
 ) -> Result<PlayedClip, EffectRefusal> {
-    let &ClipPlay {
-        inputs,
-        clip,
-        rules,
-        ..
-    } = playing;
+    let &ClipPlay { clip, rules, .. } = playing;
+    let inputs = &playing.inputs;
     let begun = dash_began(animation, inputs, rules);
     let progress = standing_restart(begun.progress, inputs, rules);
     let wall_ready = wall_jump_ready(progress, inputs, clip);
