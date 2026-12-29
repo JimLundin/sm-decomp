@@ -2662,26 +2662,50 @@ fn case_result(failure: Option<String>) -> Result<(), String> {
 }
 
 fn check(vector: &Vector, reference: &WarningReference) -> Option<String> {
-    match (
-        &vector.after,
-        &vector.shaft_after,
-        &vector.lights_after,
-        &vector.ridley_after,
-        &vector.vents_after,
-        &vector.getaway_after,
-        &vector.warning_after,
-    ) {
-        (Some(after), None, None, None, None, None, None) => check_door(vector, after),
-        (None, Some(after), None, None, None, None, None) => check_pad(vector, after),
-        (None, None, Some(after), None, None, None, None) => check_lights(vector, after),
-        (None, None, None, Some(after), None, None, None) => check_ridley(vector, after),
-        (None, None, None, None, Some(after), None, None) => check_steam(vector, after),
-        (None, None, None, None, None, Some(after), None) => check_getaway(vector, after),
-        (None, None, None, None, None, None, Some(after)) => {
-            check_warning(vector, after, reference)
-        }
-        _ => panic!("{}: a vector names exactly one result", vector.id),
-    }
+    let results = named_results(vector, reference);
+    assert_eq!(
+        results.len(),
+        1,
+        "{}: a vector names exactly one result",
+        vector.id
+    );
+    results
+        .into_iter()
+        .next()
+        .expect("a vector names exactly one result")
+}
+
+fn named_results(vector: &Vector, reference: &WarningReference) -> Vec<Option<String>> {
+    [
+        vector.after.as_ref().map(|after| check_door(vector, after)),
+        vector
+            .shaft_after
+            .as_ref()
+            .map(|after| check_pad(vector, after)),
+        vector
+            .lights_after
+            .as_ref()
+            .map(|after| check_lights(vector, after)),
+        vector
+            .ridley_after
+            .as_ref()
+            .map(|after| check_ridley(vector, after)),
+        vector
+            .vents_after
+            .as_ref()
+            .map(|after| check_steam(vector, after)),
+        vector
+            .getaway_after
+            .as_ref()
+            .map(|after| check_getaway(vector, after)),
+        vector
+            .warning_after
+            .as_ref()
+            .map(|after| check_warning(vector, after, reference)),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 fn settled_roar() -> CeresRidley {
