@@ -9,7 +9,7 @@ use super::{
 use crate::cache::Cache;
 use serde::Deserialize;
 use std::num::Wrapping;
-use types::{Pair, Parts, Position};
+use types::{Pair, Position};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -64,18 +64,20 @@ impl Expectations {
         position: Position,
         cut: u64,
     ) -> Result<Vec<Observation>, Outcome> {
-        let mut fields = map_actual(&state.hud, position, cut)?;
-        if cut == self.captured.required_carried_owner_cut {
-            fields.extend(carry(
+        let mapped = map_actual(&state.hud, position, cut)?;
+        let carried = if cut == self.captured.required_carried_owner_cut {
+            carry(
                 &state.samus.movement,
                 CompletedPicture {
                     appearance: state.samus.appearance.animation,
                     playing: state.samus.figure,
                     camera: state.camera,
                 },
-            )?);
-        }
-        Ok(fields)
+            )?
+        } else {
+            Vec::new()
+        };
+        Ok(mapped.into_iter().chain(carried).collect())
     }
 
     fn load(
@@ -111,17 +113,21 @@ impl Expectations {
         }?;
         let record = record(cache, carry_cut)?;
         let movement = movement::seed(&record.wram)?;
-        let position = movement.position;
-        if [position.x.words(), position.y.words()] != {
-            let [x, y] = carried.late_whole;
-            let [sub_x, sub_y] = carried.late_fraction;
-            [(x, sub_x), (y, sub_y)]
-        } {
-            return Err(data_failure(
+        let [x, y] = carried.late_whole;
+        let [sub_x, sub_y] = carried.late_fraction;
+        if movement.position
+            == (Pair {
+                x: types::fixed(Wrapping(x), sub_x),
+                y: types::fixed(Wrapping(y), sub_y),
+            })
+        {
+            Ok(())
+        } else {
+            Err(data_failure(
                 Some(carry_cut),
                 "early Map independent carry alignment",
-            ));
-        }
+            ))
+        }?;
         let drawn = appearance::running_animation(&record.wram, &content.appearance)?;
         let camera = camera::seed(&record.wram)?;
         let carry = carry(
@@ -157,13 +163,11 @@ impl Expectations {
         let (chunks, _) = explore_hex.as_chunks::<2>();
         let explored = chunks
             .iter()
-            .map(|digits| {
-                let hex = core::str::from_utf8(digits).ok()?;
-                u8::from_str_radix(hex, 16).ok()
-            })
+            .copied()
+            .map(hex_byte)
             .collect::<Option<Vec<u8>>>()
             .ok_or_else(|| data_failure(Some(cut), "early Map bitmap encoding"))?;
-        let mut fields = Vec::from(map_observations(
+        let mapped = Vec::from(map_observations(
             position,
             explored,
             each.map_words
@@ -171,9 +175,12 @@ impl Expectations {
                 .flat_map(|coordinate| coordinate.to_le_bytes())
                 .collect(),
         ));
-        if cut == self.captured.required_carried_owner_cut {
-            fields.extend(self.carry.iter().cloned());
-        }
+        let carried = if cut == self.captured.required_carried_owner_cut {
+            self.carry.clone()
+        } else {
+            Vec::new()
+        };
+        let fields: Vec<Observation> = mapped.into_iter().chain(carried).collect();
         Ok(ExpectedCut {
             semantic_count: fields.len(),
             semantics: fields.clone(),
@@ -255,4 +262,8 @@ fn map_actual(
         hud::explored_bitmap(hud),
         window,
     )))
+}
+
+fn hex_byte(digits: [u8; 2]) -> Option<u8> {
+    u8::from_str_radix(core::str::from_utf8(&digits).ok()?, 16).ok()
 }
