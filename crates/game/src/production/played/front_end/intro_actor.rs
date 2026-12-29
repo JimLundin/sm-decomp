@@ -43,7 +43,7 @@ pub struct Actors {
     pub entry: IntroEntryState,
     pub owned: Gear,
     pub gear: Gear,
-    pub rooms: Option<rooms::State>,
+    pub rooms: Option<rooms::State<Box<projectiles::State>>>,
     pub battle: Option<Battle>,
     pub discovery: Option<super::DiscoveryRoom>,
     cannon: Cannon,
@@ -98,7 +98,10 @@ impl Battle {
 
     fn actor_turn(
         &mut self,
-        (room, owners): (&mut rooms::State, &mut TurnOwners<'_>),
+        (room, owners): (
+            &mut rooms::State<Box<projectiles::State>>,
+            &mut TurnOwners<'_>,
+        ),
         ActorTiming { dissolve, parity }: ActorTiming,
         content: &ActorsContent,
     ) -> Result<SamusTurn, Fault> {

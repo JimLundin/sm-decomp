@@ -48,7 +48,7 @@ impl DiscoveryRoom {
     }
 
     pub(super) fn start(
-        room: &mut intro_rooms::State,
+        room: &mut intro_rooms::State<Box<projectiles::State>>,
         content: &ActorsContent,
     ) -> Result<Self, Fault> {
         let art = content.discovery.as_ref().ok_or(Fault::DiscoveryRoom)?;
@@ -88,7 +88,10 @@ impl DiscoveryRoom {
 
     pub(super) fn turn(
         &mut self,
-        (room, owners): (&mut intro_rooms::State, &mut TurnOwners<'_>),
+        (room, owners): (
+            &mut intro_rooms::State<Box<projectiles::State>>,
+            &mut TurnOwners<'_>,
+        ),
         frame: Frame,
         (motion, content): (&intro_rooms::Motion<'_>, &ActorsContent),
     ) -> Result<DiscoveryTurn, Fault> {
@@ -124,7 +127,10 @@ impl DiscoveryRoom {
 
 fn advance_room(
     playback: &mut Playback,
-    (room, owners): (&mut intro_rooms::State, &mut TurnOwners<'_>),
+    (room, owners): (
+        &mut intro_rooms::State<Box<projectiles::State>>,
+        &mut TurnOwners<'_>,
+    ),
     frame: Frame,
     (motion, content): (&intro_rooms::Motion<'_>, &ActorsContent),
 ) -> Result<Vec<sound::EffectOffer>, Fault> {
@@ -196,14 +202,17 @@ struct ReleaseControl {
 }
 
 fn release(
-    (before, owners): (&intro_rooms::Actor, &mut TurnOwners<'_>),
+    (before, owners): (
+        &intro_rooms::Actor<Box<projectiles::State>>,
+        &mut TurnOwners<'_>,
+    ),
     ReleaseControl {
         phase,
         pad,
         previous,
     }: ReleaseControl,
     (motion, content): (&intro_rooms::Motion<'_>, &ActorsContent),
-) -> Result<intro_rooms::Actor, Fault> {
+) -> Result<intro_rooms::Actor<Box<projectiles::State>>, Fault> {
     let mut actor = before.clone();
     let control = actor
         .enter_turn(phase, motion.movement)
