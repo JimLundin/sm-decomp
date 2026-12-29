@@ -1,3 +1,5 @@
+use core::num::Wrapping;
+
 use render::level_lines::{EdgeDistance, LevelLine, LevelLines, LineAxis, RoomBlock};
 use serde::{Deserialize, Serialize};
 use types::bounded::{add_words, subtract_words};
@@ -139,5 +141,6 @@ fn block_of(view: Position) -> RoomBlock {
 }
 
 fn block(at: Fixed) -> i16 {
-    at.pixel().0.cast_signed().div_euclid(BLOCK_PIXELS)
+    let Wrapping(pixel) = at.pixel();
+    pixel.cast_signed().div_euclid(BLOCK_PIXELS)
 }

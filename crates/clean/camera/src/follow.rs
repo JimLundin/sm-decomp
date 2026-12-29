@@ -1,3 +1,5 @@
+use core::num::Wrapping;
+
 use types::{Fixed, Pair, Parts, Px, is_pixel_below, px};
 
 use crate::input::{Ascent, Frame, LeadSetting, Reading, Travel};
@@ -7,8 +9,8 @@ pub(crate) const fn is_before(a: Px, b: Px) -> bool {
     is_pixel_below(a, b)
 }
 
-pub(crate) const fn is_exceeding(a: Px, b: Px) -> bool {
-    a.0 > b.0
+pub(crate) const fn is_exceeding(Wrapping(a): Px, Wrapping(b): Px) -> bool {
+    a > b
 }
 
 pub(crate) const fn max_by_before(a: Px, b: Px) -> Px {

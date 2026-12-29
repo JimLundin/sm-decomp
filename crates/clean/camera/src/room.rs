@@ -62,6 +62,7 @@ fn last_edge(count: usize) -> Result<Px, RoomError> {
 }
 
 fn screen_number(p: Px) -> usize {
-    let [number, _] = p.0.to_be_bytes();
+    let Wrapping(pixel) = p;
+    let [number, _] = pixel.to_be_bytes();
     usize::from(number)
 }

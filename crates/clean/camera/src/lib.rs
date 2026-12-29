@@ -133,7 +133,7 @@ impl Camera {
         let motion = frame.samus.motion;
         let reading = motion.reading(self.last_read);
         let seen_y = match motion.placed() {
-            Some(placed) => fixed(num::Wrapping(placed.0), self.seen.y.sub()),
+            Some(PlacementY(placed)) => fixed(num::Wrapping(placed), self.seen.y.sub()),
             None => self.seen.y,
         };
         let seen = Pair {
