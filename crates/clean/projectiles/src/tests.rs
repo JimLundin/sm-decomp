@@ -1242,21 +1242,38 @@ fn puffs_value(s: &State, frames: &[ExhaustFrame]) -> Vec<PuffRecord> {
         .collect()
 }
 fn intro_state(r: &IntroStateRecord, missile: &MissileContent) -> Result<State, String> {
+    let empty = empty_state();
+    let slots = r
+        .shots
+        .iter()
+        .flatten()
+        .try_fold(empty.slots, with_intro_shot)?;
     let mut s = State {
         count: ShotCount(r.count.unwrap_or(0)),
         cooldown: ShotCooldown(r.cooldown.unwrap_or(0)),
-        ..empty_state()
+        slots,
+        exhaust: empty.exhaust,
     };
-    for v in r.shots.iter().flatten() {
-        let IntroShot { slot, shot } = intro_shot(v)?;
-        s.slots[slot] = shot;
-    }
     restore_puffs(
         &mut s.exhaust,
         r.puffs.as_deref().unwrap_or_default(),
         missile,
     )?;
     Ok(s)
+}
+fn with_slot(
+    slots: EnumMap<ShotSlot, ShotState>,
+    at: ShotSlot,
+    shot: &ShotState,
+) -> EnumMap<ShotSlot, ShotState> {
+    slots.map(|key, held| if key == at { shot.clone() } else { held })
+}
+fn with_intro_shot(
+    slots: EnumMap<ShotSlot, ShotState>,
+    record: &IntroShotRecord,
+) -> Result<EnumMap<ShotSlot, ShotState>, String> {
+    let IntroShot { slot, shot } = intro_shot(record)?;
+    Ok(with_slot(slots, slot, &shot))
 }
 fn restore_puffs(
     exhaust: &mut [ExhaustSlot; EXHAUST_POSITIONS],
@@ -2638,22 +2655,31 @@ fn draw_view(r: &DrawBefore, s: &State) -> Result<DrawView, String> {
         }
     }
 }
+fn with_drawn_slot(
+    slots: EnumMap<ShotSlot, ShotState>,
+    v: &DrawSlot,
+) -> Result<EnumMap<ShotSlot, ShotState>, String> {
+    let b = body(&v.body)?;
+    let shot = match v.phase {
+        ShotPhase::Free => ShotState::Free {
+            trail: WrappingTimer(0),
+            retained_fraction: axes([PixelFraction(0), PixelFraction(0)]),
+        },
+        ShotPhase::Flying => ShotState::Flying {
+            body: b,
+            consumed: v.consumed.unwrap_or(ShotConsumption::Available),
+        },
+        ShotPhase::Impact => ShotState::Impact { body: b },
+    };
+    let at = slot(v.slot)?;
+    Ok(with_slot(slots, at, &shot))
+}
 fn draw(r: &DrawBefore) -> Result<DrawAfter, String> {
-    let mut s = empty_state();
-    for v in &r.slots {
-        let b = body(&v.body)?;
-        s.slots[slot(v.slot)?] = match v.phase {
-            ShotPhase::Free => ShotState::Free {
-                trail: WrappingTimer(0),
-                retained_fraction: axes([PixelFraction(0), PixelFraction(0)]),
-            },
-            ShotPhase::Flying => ShotState::Flying {
-                body: b,
-                consumed: v.consumed.unwrap_or(ShotConsumption::Available),
-            },
-            ShotPhase::Impact => ShotState::Impact { body: b },
-        };
-    }
+    let empty = empty_state();
+    let s = State {
+        slots: r.slots.iter().try_fold(empty.slots, with_drawn_slot)?,
+        ..empty
+    };
     let view = draw_view(r, &s)?;
     let pictures = pictures(&s, r.flicker, &view);
     let intent = |PictureIntent {
@@ -3664,15 +3690,14 @@ fn restored_zero_exhaust_hold_wraps() -> Result<(), String> {
     Ok(())
 }
 
-fn beam_beside(missile_slot: ShotSlot, missile: ShotState) -> Result<State, String> {
+fn beam_beside(missile_slot: ShotSlot, missile: &ShotState) -> Result<State, String> {
     let State {
-        mut slots,
+        slots,
         exhaust,
         cooldown,
         ..
     } = empty_state();
-    slots[missile_slot] = missile;
-    slots[ShotSlot::Slot0] = ShotState::Flying {
+    let beam = ShotState::Flying {
         body: body(&BodyRecord {
             remaining: Some(2),
             trail: Some(2),
@@ -3682,7 +3707,11 @@ fn beam_beside(missile_slot: ShotSlot, missile: ShotState) -> Result<State, Stri
     };
     Ok(State {
         count: ShotCount(2),
-        slots,
+        slots: with_slot(
+            with_slot(slots, missile_slot, missile),
+            ShotSlot::Slot0,
+            &beam,
+        ),
         exhaust,
         cooldown,
     })
@@ -3696,7 +3725,7 @@ fn beam_only_update_holds_a_missile() -> Result<(), String> {
         slot: Some(1),
         ..IntroShotRecord::default()
     })?;
-    let mut s = beam_beside(missile_slot, missile.clone())?;
+    let mut s = beam_beside(missile_slot, &missile)?;
     let beam_before = s.slots[ShotSlot::Slot0].clone();
     let i = input(&InputRecord {
         mode: Some(UpdateMode::ShotsOnly),
