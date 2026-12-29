@@ -1132,11 +1132,11 @@ fn segment_observations(index: usize, segment: &TailSegment) -> Result<[Observat
         Observation::encoded(&field("swinging"), &segment.swing)?,
         Observation::encoded(&field("lag"), &segment.lag)?,
         Observation::encoded(&field("ahead"), &segment.way)?,
-        Observation::quantity(field("length"), i64::from(segment.length.subpixels())),
+        Observation::quantity(&field("length"), i64::from(segment.length.subpixels())),
         Observation::encoded(&field("stretching"), &segment.stretch)?,
-        Observation::quantity(field("angle"), i64::from(segment.angle.0)),
-        Observation::quantity(field("offset.x"), i64::from(segment.offset.x)),
-        Observation::quantity(field("offset.y"), i64::from(segment.offset.y)),
+        Observation::quantity(&field("angle"), i64::from(segment.angle.0)),
+        Observation::quantity(&field("offset.x"), i64::from(segment.offset.x)),
+        Observation::quantity(&field("offset.y"), i64::from(segment.offset.y)),
     ])
 }
 
@@ -1144,7 +1144,7 @@ pub(crate) fn places(
     published: &[Pair<Px>; actors::bosses::ridley::tail::flight::TAIL_SEGMENTS],
 ) -> impl Iterator<Item = Observation> + '_ {
     published.iter().copied().enumerate().map(|(index, at)| {
-        Observation::quantity(format!("ridley.tail.place.{index}"), position(at))
+        Observation::quantity(&format!("ridley.tail.place.{index}"), position(at))
     })
 }
 

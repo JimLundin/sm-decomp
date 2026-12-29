@@ -289,7 +289,7 @@ fn outcome<T: serde::Serialize>(field: &str, value: &T) -> Result<Observation, O
 }
 
 fn named(field: &str, value: i64) -> Observation {
-    Observation::quantity(format!("ridley.warning.{field}"), value)
+    Observation::quantity(&format!("ridley.warning.{field}"), value)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

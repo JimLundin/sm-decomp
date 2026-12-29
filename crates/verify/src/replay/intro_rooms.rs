@@ -393,8 +393,8 @@ fn grid_fields(size: GridSize, cells: impl IntoIterator<Item = CellReading>) -> 
 
 fn cell_fields(index: usize, CellReading { word, mark }: CellReading) -> [Observation; 2] {
     [
-        Observation::quantity(format!("intro-room.cell.{index}"), i64::from(word)),
-        Observation::quantity(format!("intro-room.mark.{index}"), i64::from(mark)),
+        Observation::quantity(&format!("intro-room.cell.{index}"), i64::from(word)),
+        Observation::quantity(&format!("intro-room.mark.{index}"), i64::from(mark)),
     ]
 }
 
@@ -479,7 +479,7 @@ impl ActorView {
 
     fn observations(&self) -> Result<[Observation; ACTOR_FIELDS], Outcome> {
         let quantity =
-            |field, value| Observation::quantity(format!("intro-room.actor.{field}"), value);
+            |field, value| Observation::quantity(&format!("intro-room.actor.{field}"), value);
         let Pair {
             x: Wrapping(centre_x),
             y: Wrapping(centre_y),
