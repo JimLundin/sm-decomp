@@ -100,6 +100,12 @@ impl VentPhase {
 }
 
 #[derive(Clone, Copy)]
+pub struct VentSight {
+    pub camera: Pair<Px>,
+    pub view: ShaftView,
+}
+
+#[derive(Clone, Copy)]
 pub struct VentSetup<'a> {
     pub content: &'a VentContent,
     pub rules: &'a Rules,
@@ -327,7 +333,7 @@ impl MountedVent {
 
     pub fn run(
         &mut self,
-        (camera, view): (Pair<Px>, ShaftView),
+        VentSight { camera, view }: VentSight,
         her: Option<&Her>,
         VentSetup { content, rules }: VentSetup,
     ) -> MountedVentParticipation {

@@ -29,7 +29,7 @@ use crate::population::supplementary::{SupplementaryActors, SupplementaryTurn};
 use crate::shaft::lights::{Lights, LightsInputs};
 use crate::shaft::overlay::{OverlayProgram, OverlayTurn, turn_shaft_overlay};
 use crate::slots::Slot;
-use crate::vent::{VentContent, VentSetup, VentTurn};
+use crate::vent::{VentContent, VentSetup, VentSight, VentTurn};
 use crate::warning::state::WarningState;
 
 const PUFF_WORTH: u16 = 0;
@@ -176,7 +176,11 @@ impl ActorTurns<'_> {
                 Some(vent_turn(at, VentTurn::Unmounted { touch }))
             }
             StationActor::Room(RoomActor::MountedVent(mounted)) => {
-                let participation = mounted.run((inputs.camera, inputs.view?), contact, setup);
+                let sight = VentSight {
+                    camera: inputs.camera,
+                    view: inputs.view?,
+                };
+                let participation = mounted.run(sight, contact, setup);
                 Some(vent_turn(at, VentTurn::Mounted(participation)))
             }
         }
