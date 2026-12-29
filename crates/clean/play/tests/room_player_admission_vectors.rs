@@ -6,6 +6,7 @@ use play::{
 };
 use rooms::doors::{Activity, Report};
 use serde::Deserialize;
+use std::sync::mpsc::{Sender, channel};
 use types::{Pair, Position};
 
 #[derive(Deserialize)]
@@ -84,9 +85,21 @@ fn admission_of<T>(turn: &ScheduledTurn<T>) -> Admission {
     }
 }
 
+#[derive(Debug)]
+enum Built {
+    Ordinary,
+}
+
+fn ordinary_player(built: &Sender<Built>) -> &str {
+    built
+        .send(Built::Ordinary)
+        .expect("expected the row runner to count the player builds");
+    ORDINARY
+}
+
 fn check_start(row: &StartVector) {
     let id = &row.id;
-    let mut built = 0_u8;
+    let (built, builds) = channel();
     let admission = RoomPlayerAdmission {
         lock: row.lock,
         pad: row.pad,
@@ -98,10 +111,7 @@ fn check_start(row: &StartVector) {
         contact_geometry,
     } = admission.running_cut(
         ScheduledTurn::Admitted(POPULATION),
-        || {
-            built = built.wrapping_add(1);
-            ORDINARY
-        },
+        || ordinary_player(&built),
         start(),
     );
     assert_eq!(
@@ -117,7 +127,11 @@ fn check_start(row: &StartVector) {
         Admission::Admitted => 1,
         Admission::Held => 0,
     };
-    assert_eq!(built, expected_builds, "{id}: player adapter builds");
+    let built_players = builds.try_iter().count();
+    assert_eq!(
+        built_players, expected_builds,
+        "{id}: player adapter builds"
+    );
     assert_eq!(given_start, start(), "{id}: start position");
     assert_eq!(contact_geometry, row.contact, "{id}: contact geometry");
 }
@@ -125,6 +139,27 @@ fn check_start(row: &StartVector) {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Cover {
     byte: u8,
+}
+
+struct PadVisitor {
+    id: String,
+    carried: Cover,
+    visited: Cover,
+    visits: Sender<Cover>,
+}
+
+impl PadVisitor {
+    fn visit(&self, prior: Cover) -> Cover {
+        let id = &self.id;
+        assert_eq!(
+            prior, self.carried,
+            "{id}: the pad visit reads the carried value"
+        );
+        self.visits
+            .send(prior)
+            .expect("expected the row runner to count the pad visits");
+        self.visited
+    }
 }
 
 fn check_passage(row: &PassageVector) {
@@ -135,17 +170,17 @@ fn check_passage(row: &PassageVector) {
     } else {
         report.runs.remove(Activity::Projectiles);
     }
-    let mut visits = 0_u8;
+    let (visit, visits_seen) = channel();
     let carried = Cover { byte: 0x12 };
     let visited = Cover { byte: 0x34 };
-    let returned = passage_pad(&report, carried, |prior| {
-        assert_eq!(
-            prior, carried,
-            "{id}: the pad visit reads the carried value"
-        );
-        visits = visits.wrapping_add(1);
-        visited
-    });
+    let pad = PadVisitor {
+        id: id.clone(),
+        carried,
+        visited,
+        visits: visit,
+    };
+    let returned = passage_pad(&report, carried, |prior| pad.visit(prior));
+    let visits = visits_seen.try_iter().count();
     let expected_visits = match row.pad_visit {
         PadVisit::Visited => 1,
         PadVisit::Carried => 0,
