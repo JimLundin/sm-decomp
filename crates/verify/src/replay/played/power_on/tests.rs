@@ -1016,13 +1016,9 @@ fn check_discovery_resume(run: &super::Run, controller: super::Controller, cut: 
     use flow::modes::OpeningWorkTiming::{AtFrameEnd, MayEnd};
     use scenes::intro::state::IntroStage;
 
-    let advance = |current: &mut super::Run, permission: IntroPermission, work_end| {
-        advance_held(current, controller, permission, work_end)
-    };
     let mut held = run.fork(cut.saturating_sub(1)).unwrap();
-    let first = advance(&mut held, IntroPermission::Begin, AtFrameEnd);
-    assert_eq!(first.intro_picture, None);
-    assert_eq!(first.discovery.as_ref().map(|shown| shown.reply), None);
+    let first = advance_held(&mut held, controller, IntroPermission::Begin, AtFrameEnd);
+    assert_unpublished(&first);
     assert_eq!(
         held_stage(held.state().unwrap()),
         HeldStage {
@@ -1030,16 +1026,29 @@ fn check_discovery_resume(run: &super::Run, controller: super::Controller, cut: 
             work: super::IntroWork::Pending
         }
     );
-    let publish = IntroPermission::Publish;
-    let early = advance(&mut held, publish, AtFrameEnd);
-    assert_eq!(early.intro_picture, None);
-    assert_eq!(early.discovery.as_ref().map(|shown| shown.reply), None);
-    let prepared = advance(&mut held, IntroPermission::Hold, MayEnd);
-    assert_eq!(prepared.intro_picture, None);
-    assert_eq!(prepared.discovery.as_ref().map(|shown| shown.reply), None);
+    let early = advance_held(&mut held, controller, IntroPermission::Publish, AtFrameEnd);
+    assert_unpublished(&early);
+    let prepared = advance_held(&mut held, controller, IntroPermission::Hold, MayEnd);
+    assert_unpublished(&prepared);
+    check_resumed_publication(held, controller, cut);
+}
+
+fn assert_unpublished(report: &super::front_end::FrameReport) {
+    assert_eq!(report.intro_picture, None);
+    assert_eq!(report.discovery.as_ref().map(|shown| shown.reply), None);
+}
+
+fn check_resumed_publication(mut held: super::Run, controller: super::Controller, cut: u64) {
+    use flow::modes::OpeningWorkTiming::AtFrameEnd;
+    use scenes::intro::state::IntroStage;
+
+    let publish = super::super::witnesses::IntroPermission::Publish;
     let mut restored = held.fork(cut).unwrap();
-    let direct = advance(&mut held, publish, AtFrameEnd);
-    assert_eq!(advance(&mut restored, publish, AtFrameEnd), direct);
+    let direct = advance_held(&mut held, controller, publish, AtFrameEnd);
+    assert_eq!(
+        advance_held(&mut restored, controller, publish, AtFrameEnd),
+        direct
+    );
     assert_eq!(restored.production, held.production);
     assert_eq!(
         held_stage(restored.state().unwrap()),
@@ -1053,9 +1062,8 @@ fn check_discovery_resume(run: &super::Run, controller: super::Controller, cut: 
         Some(super::front_end::IntroPicturePublication)
     );
     assert_ne!(direct.discovery, None, "direct.discovery must not be None");
-    let repeated = advance(&mut restored, publish, AtFrameEnd);
-    assert_eq!(repeated.intro_picture, None);
-    assert_eq!(repeated.discovery.as_ref().map(|shown| shown.reply), None);
+    let repeated = advance_held(&mut restored, controller, publish, AtFrameEnd);
+    assert_unpublished(&repeated);
 }
 
 #[test]
@@ -1083,20 +1091,9 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
         run.effects.clone(),
         caret_figure,
     );
-    let &first = cuts.start();
-    let &last = cuts.end();
-    let mut replay = DiscoveryReplay {
-        controller: super::Controller::seeded(&previous.wram).unwrap(),
-        run,
-        scenes,
-        witness,
-        restored: Vec::new(),
-        restored_release: None,
-        interruptions: 0,
-        releases: 0,
-        first,
-        last,
-    };
+    let controller = super::Controller::seeded(&previous.wram).unwrap();
+    let mut replay =
+        DiscoveryReplay::new(DiscoverySeed { run, scenes }, witness, controller, &cuts);
     for cut in cuts {
         let current = rows.record(cut).unwrap();
         replay.play(&previous, &current, cut);
@@ -1128,6 +1125,28 @@ struct DiscoveryReplay {
 }
 
 impl DiscoveryReplay {
+    fn new(
+        DiscoverySeed { run, scenes }: DiscoverySeed,
+        witness: crate::replay::discovery::PlayedWitness,
+        controller: super::Controller,
+        cuts: &std::ops::RangeInclusive<u64>,
+    ) -> Self {
+        let &first = cuts.start();
+        let &last = cuts.end();
+        Self {
+            run,
+            scenes,
+            witness,
+            controller,
+            restored: Vec::new(),
+            restored_release: None,
+            interruptions: 0,
+            releases: 0,
+            first,
+            last,
+        }
+    }
+
     fn play(
         &mut self,
         previous: &oracle_record::FrameRecord,
