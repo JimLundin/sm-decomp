@@ -1,9 +1,9 @@
 #![cfg(test)]
 
 use player::appearance::{
-    Appearance, AppearanceContent, AppearanceProgram, Branch, Clip, ClipMarks, ClipProgress,
-    Control, Figure, Frames, Hold, Pace, Paces, PassageSpinOpportunity, PassageSpinRefusal,
-    PulseColours, Step, passage_spin_restart,
+    Appearance, AppearanceContent, AppearanceProgram, BoostStage, Branch, Clip, ClipMarks,
+    ClipProgress, Control, Figure, Frames, Hold, Pace, Paces, PassageSpinOpportunity,
+    PassageSpinRefusal, PulseColours, Step, passage_spin_restart,
 };
 use player::equipment::Spin;
 use player::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite};
@@ -126,9 +126,65 @@ impl AppearanceContent for ClipContent {
 #[test]
 fn every_held_passage_spin_vector_passes() {
     let file: Vectors = vector_file::load("samus-passage-spin").expect("the vector file reads");
-    let count = vector_file::for_each_case(&file.vector, |case| check(case, &file.clip))
-        .expect("the vector suite contains cases");
-    assert_eq!(count, file.vector.len());
+    assert_ne!(file.vector.len(), 0, "the vector suite contains cases");
+    for case in &file.vector {
+        check(case, &file.clip);
+    }
+}
+
+const fn no_pace(_: BoostStage) -> Pace {
+    Pace(Vec::new())
+}
+
+fn spin_content(case: &Case, authored: &AuthoredClip, figure: Figure) -> ClipContent {
+    let clip = if case.action == Action::WallJumping {
+        authored.with_sections(case.sections(authored.branch))
+    } else {
+        figure_clip(case.step)
+    };
+    ClipContent {
+        figure,
+        clip,
+        paces: Paces {
+            plain: Pace(Vec::new()),
+            boosted: enum_map::EnumMap::from_fn(no_pace),
+        },
+    }
+}
+
+fn held_state(case: &Case, figure: Figure) -> player::State {
+    let base = player::State::appears(
+        types::Pair {
+            x: types::ZERO,
+            y: types::ZERO,
+        },
+        figure.pose.facing,
+        WholeEnergy::ZERO,
+    );
+    let movement = base.movement;
+    let appearance = Appearance::initialized(WholeEnergy::ZERO);
+    player::State {
+        figure,
+        movement: player::movement::Samus {
+            pose: figure.pose,
+            ..movement
+        },
+        appearance: Appearance {
+            animation: appearance
+                .animation
+                .with_progress(ClipProgress::new(case.step, case.hold)),
+            ..appearance
+        },
+        ..base
+    }
+}
+
+fn equipped_items(spin: Spin) -> Set<Item> {
+    match spin {
+        Spin::Plain => Set::default(),
+        Spin::SpaceJump => types::set_of([Item::SpaceJump]),
+        Spin::ScrewAttack => types::set_of([Item::ScrewAttack]),
+    }
 }
 
 fn check(case: &Case, authored: &AuthoredClip) {
@@ -146,55 +202,15 @@ fn check(case: &Case, authored: &AuthoredClip) {
         },
         sprite: case.sprite,
     };
-    let clip = if case.action == Action::WallJumping {
-        authored.with_sections(case.sections(authored.branch))
-    } else {
-        figure_clip(case.step)
-    };
-    let content = ClipContent {
-        figure,
-        clip,
-        paces: Paces {
-            plain: Pace(Vec::new()),
-            boosted: enum_map::EnumMap::from_fn(|_| Pace(Vec::new())),
-        },
-    };
+    let content = spin_content(case, authored, figure);
     assert_eq!(
         content.clip.admission(figure, content.paces()),
         Ok(()),
         "{id}: structurally valid clip"
     );
-    let base = player::State::appears(
-        types::Pair {
-            x: types::ZERO,
-            y: types::ZERO,
-        },
-        figure.pose.facing,
-        WholeEnergy::ZERO,
-    );
-    let movement = base.movement;
-    let appearance = Appearance::initialized(WholeEnergy::ZERO);
-    let state = player::State {
-        figure,
-        movement: player::movement::Samus {
-            pose: figure.pose,
-            ..movement
-        },
-        appearance: Appearance {
-            animation: appearance
-                .animation
-                .with_progress(ClipProgress::new(case.step, case.hold)),
-            ..appearance
-        },
-        ..base
-    };
+    let state = held_state(case, figure);
     let before = state.clone();
-    let equipped = match case.equipped {
-        Spin::Plain => Set::default(),
-        Spin::SpaceJump => types::set_of([Item::SpaceJump]),
-        Spin::ScrewAttack => types::set_of([Item::ScrewAttack]),
-    };
-    let equipment = player::equipment::Equipment::from(equipped);
+    let equipment = player::equipment::Equipment::from(equipped_items(case.equipped));
     assert_eq!(equipment.spin(), case.equipped, "{id}");
     let actual = passage_spin_restart(
         case.restart,

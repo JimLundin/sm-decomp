@@ -167,8 +167,7 @@ fn knockback_round_trips_within_its_range() {
     );
 }
 
-#[test]
-fn pose_payloads_round_trip() {
+fn payload_poses() -> [player::pose::Pose; 6] {
     let upright = player::pose::Pose {
         body: Body::Upright,
         action: Action::Jumping,
@@ -177,7 +176,7 @@ fn pose_payloads_round_trip() {
         gun: Gun::Stowed,
         legs: Legs::Together,
     };
-    for pose in [
+    [
         player::pose::Pose {
             action: Action::Turning(Turn::MoonwalkJump),
             aim: Aim::UpForward,
@@ -203,7 +202,12 @@ fn pose_payloads_round_trip() {
             action: Action::Leaping,
             ..upright
         },
-    ] {
+    ]
+}
+
+#[test]
+fn pose_payloads_round_trip() {
+    for pose in payload_poses() {
         let base = saved_movement();
         let samus = base.samus;
         let saved = SavedMovement {
