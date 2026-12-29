@@ -436,6 +436,11 @@ const fn vortex_show(look: VortexLook) -> StepIndex {
 }
 
 fn sprites(row: &SpritesRow, vortex_cursor: Option<Cursor>) -> FlightSprites {
+    assert_eq!(
+        row.vortex.is_none(),
+        vortex_cursor.is_none(),
+        "a vortex_look is given exactly when the vortex is placed"
+    );
     FlightSprites {
         rushing_stars: row.rushing_stars.map(|rush| StarRush {
             place: PositionWords {
@@ -461,8 +466,7 @@ fn sprites(row: &SpritesRow, vortex_cursor: Option<Cursor>) -> FlightSprites {
                 motion: drifting(vortex),
                 cursor: Some(cursor),
             }),
-            (None, None) => None,
-            _ => panic!("a vortex_look is given exactly when the vortex is placed"),
+            _ => None,
         },
     }
 }
@@ -1013,7 +1017,7 @@ impl DrawReadings {
     }
 
     fn observe(&mut self, index: usize, outcome: SpriteRequestOutcome, id: &str) {
-        let (written, capped) = match outcome {
+        let counts = match outcome {
             SpriteRequestOutcome::Admitted {
                 written: Pieces(written),
                 capped: Pieces(capped),
@@ -1026,17 +1030,25 @@ impl DrawReadings {
                     Pieces(0),
                     "{id}: capped draws always fit their budget"
                 );
-                (written, capped)
+                PieceCounts { written, capped }
             }
             SpriteRequestOutcome::OutsideWindow => {
                 self.outside.push(index);
-                (0, 0)
+                PieceCounts {
+                    written: 0,
+                    capped: 0,
+                }
             }
             SpriteRequestOutcome::MissingLayer => panic!("{id}: flight offers its own layer"),
         };
-        self.written.push(written);
-        self.capped.push(capped);
+        self.written.push(counts.written);
+        self.capped.push(counts.capped);
     }
+}
+
+struct PieceCounts {
+    written: u16,
+    capped: u16,
 }
 
 fn admitted_row(sprite: &DrawnSprite) -> AdmittedRow {

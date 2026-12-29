@@ -265,6 +265,13 @@ fn vectors() -> VectorFile {
     vector_file::load("screens-boot").expect("the vector file reads")
 }
 
+const fn powered_on(outcome: Outcome) -> Option<PowerOnState> {
+    match outcome {
+        Outcome::PowerOn(state) => Some(state),
+        Outcome::TitleBegins { .. } => None,
+    }
+}
+
 #[test]
 fn every_vector_passes() {
     let _ = vector_file::for_each_case(vectors().vector, check_vector)
@@ -293,12 +300,13 @@ fn continued(
 ) -> PowerOnState {
     let actual = step(rules, restored, frame(opportunity.work, opportunity.upload));
     check_outcome(actual, &opportunity.after, rules, id);
-    let state = match actual {
-        Outcome::PowerOn(state) => state,
-        Outcome::TitleBegins { .. } => {
-            panic!("{id}: the series continues after leaving boot")
-        }
-    };
+    let state = powered_on(actual);
+    assert_ne!(
+        state,
+        None,
+        "{id}: the series continues after leaving boot"
+    );
+    let state = state.expect("the series continues after leaving boot");
     let checkpoint = toml::to_string(&state).unwrap();
     toml::from_str(&checkpoint).unwrap()
 }
