@@ -8,6 +8,7 @@ use crate::audio::{
 };
 use crate::reader::Reader;
 use crate::rom::{TestPatch, patched_image};
+use std::ops::Range;
 
 const fn definition(group: SoundGroup, byte: u8, parts: usize) -> ClipSource {
     ClipSource {
@@ -40,7 +41,6 @@ fn physical_parts_and_cue_aliases_belong_to_their_own_list() {
     let area = Upload::parse(&[0; 4]).unwrap();
     let mut resources = Resources::new(&common, &area);
     let mut used = Vec::new();
-    let first = definition(SoundGroup::Contact, 1, 2);
     let source = [
         0x04, 1, 0x04, 1, 0x08, 1, 0x0e, 1, 0, 30, 30, 0x93, 5, 0xff, 0, 30, 30, 0x99, 6, 0xff,
     ];
@@ -53,7 +53,18 @@ fn physical_parts_and_cue_aliases_belong_to_their_own_list() {
         region: upload.block(0x100).unwrap(),
         directory_end: 0x104,
     };
-    let content = clip(&source_region, first, &mut resources, &mut used).unwrap();
+    check_physical_durations(&source_region, &mut resources, &mut used);
+    check_cue_refusals(&source_region, &mut resources, &mut used);
+    check_unsupported_effect(&source, &source_region, &mut resources);
+}
+
+fn check_physical_durations(
+    source_region: &CueLibrary,
+    resources: &mut Resources,
+    used: &mut Vec<Range<usize>>,
+) {
+    let first = definition(SoundGroup::Contact, 1, 2);
+    let content = clip(source_region, first, resources, used).unwrap();
     assert_eq!(content.parts.len(), 2);
     let first_part = content.parts.first().expect("first physical effect part");
     let second_part = content.parts.last().expect("second physical effect part");
@@ -70,20 +81,29 @@ fn physical_parts_and_cue_aliases_belong_to_their_own_list() {
         [5, 6],
         "physical effect durations in list order",
     );
+}
 
+fn check_cue_refusals(
+    source_region: &CueLibrary,
+    resources: &mut Resources,
+    used: &mut Vec<Range<usize>>,
+) {
     let duplicate = definition(SoundGroup::Contact, 2, 2);
     assert_eq!(
-        clip(&source_region, duplicate, &mut resources, &mut used),
+        clip(source_region, duplicate, resources, used),
         Err(cue_fault())
     );
 
     let wrong_arity = definition(SoundGroup::Contact, 1, 1);
     assert_eq!(
-        clip(&source_region, wrong_arity, &mut resources, &mut Vec::new()),
+        clip(source_region, wrong_arity, resources, &mut Vec::new()),
         Err(cue_fault())
     );
+}
 
-    let unsupported = patched_image(&source, &[TestPatch::bytes(8, &[0xfc])]);
+fn check_unsupported_effect(source: &[u8], source_region: &CueLibrary, resources: &mut Resources) {
+    let first = definition(SoundGroup::Contact, 1, 2);
+    let unsupported = patched_image(source, &[TestPatch::bytes(8, &[0xfc])]);
     let unsupported_image = blocks(&[UploadBlock {
         destination: 0x100,
         payload: &unsupported,
@@ -94,10 +114,10 @@ fn physical_parts_and_cue_aliases_belong_to_their_own_list() {
         clip(
             &CueLibrary {
                 region: broken,
-                ..source_region
+                directory_end: source_region.directory_end,
             },
             first,
-            &mut resources,
+            resources,
             &mut Vec::new()
         ),
         Err(effect_fault())

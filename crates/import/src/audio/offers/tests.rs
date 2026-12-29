@@ -23,30 +23,45 @@ use data::assets::audio::{
 #[ignore = "player ROM"]
 fn cartridge_and_authored_occasions_import_as_one_complete_bank() {
     let rom = crate::rom::required_rom();
-    let mut rows = Vec::from(audio::effect_bank(&rom).unwrap());
-    let mut expected = usual_rows();
-    assert_eq!(expected.len(), 32);
-    for cue in [PlainSpin, SpaceJump, ScrewAttack] {
-        expected.push(EffectBankRow::new(cue, Action, PassageSpinRestart, Nine));
-        expected.push(EffectBankRow::new(cue, Action, HurtSpinRestart, Six));
-    }
-    expected.extend([
-        EffectBankRow::new(SpinEnded, Action, Touchdown, Six),
-        EffectBankRow::new(ContactSilence, Contact, Blackout, Fifteen),
-        EffectBankRow::new(BlockCrumbles, Ambient, BombBlock, Three),
-        EffectBankRow::new(BlockBreaksOnContact, Ambient, BombBlock, Three),
-        EffectBankRow::new(BlockCrumbles, Ambient, SuperMissileBlock, Six),
-        EffectBankRow::new(Door, Contact, ShutterOpening, One),
-    ]);
-
-    let order = |left: &EffectBankRow, right: &EffectBankRow| {
-        left.cue
-            .cmp(&right.cue)
-            .then(left.occasion.cmp(&right.occasion))
-    };
-    rows.sort_unstable_by(order);
-    expected.sort_unstable_by(order);
+    let rows = sorted(Vec::from(audio::effect_bank(&rom).unwrap()));
+    let usual = usual_rows();
+    assert_eq!(usual.len(), 32);
+    let restarts = [PlainSpin, SpaceJump, ScrewAttack]
+        .into_iter()
+        .flat_map(spin_restarts);
+    let expected = sorted(
+        usual
+            .into_iter()
+            .chain(restarts)
+            .chain([
+                EffectBankRow::new(SpinEnded, Action, Touchdown, Six),
+                EffectBankRow::new(ContactSilence, Contact, Blackout, Fifteen),
+                EffectBankRow::new(BlockCrumbles, Ambient, BombBlock, Three),
+                EffectBankRow::new(BlockBreaksOnContact, Ambient, BombBlock, Three),
+                EffectBankRow::new(BlockCrumbles, Ambient, SuperMissileBlock, Six),
+                EffectBankRow::new(Door, Contact, ShutterOpening, One),
+            ])
+            .collect(),
+    );
     assert_eq!(rows, expected);
+}
+
+fn spin_restarts(cue: super::CueId) -> [EffectBankRow; 2] {
+    [
+        EffectBankRow::new(cue, Action, PassageSpinRestart, Nine),
+        EffectBankRow::new(cue, Action, HurtSpinRestart, Six),
+    ]
+}
+
+fn sorted(mut rows: Vec<EffectBankRow>) -> Vec<EffectBankRow> {
+    rows.sort_unstable_by(order);
+    rows
+}
+
+fn order(left: &EffectBankRow, right: &EffectBankRow) -> std::cmp::Ordering {
+    left.cue
+        .cmp(&right.cue)
+        .then(left.occasion.cmp(&right.occasion))
 }
 
 struct UsualExpectation {

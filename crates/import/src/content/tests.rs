@@ -65,10 +65,12 @@ fn pinned_rom_samus_art_round_trips_through_the_runtime_codec() {
     let paces = samus::rom_tables::animation::paces(lorom).unwrap();
     let samus::ImportedArt { body, standing, .. } =
         samus::art_from_tables(&tables, &paces).unwrap();
-    let encoded = canonical::try_to_bytes(&(&body, &standing)).unwrap();
-    let decoded: (Body, Standing) = canonical::from_bytes(&encoded).unwrap();
+    let encoded_body = canonical::try_to_bytes(&body).unwrap();
+    let encoded_standing = canonical::try_to_bytes(&standing).unwrap();
+    let decoded_body: Body = canonical::from_bytes(&encoded_body).unwrap();
+    let decoded_standing: Standing = canonical::from_bytes(&encoded_standing).unwrap();
     assert!(
-        decoded.eq(&(body, standing)),
+        decoded_body.eq(&body) && decoded_standing.eq(&standing),
         "decoded Samus art differs from direct import"
     );
 }

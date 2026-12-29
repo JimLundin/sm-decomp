@@ -39,7 +39,7 @@ fn sheets_read_two_plane_tiles_and_mode_7_pixels_in_picture_order() {
         Err(read.refused(Why::Outside))
     );
 
-    let chunky: [u8; 64] = std::array::from_fn(|index| u8::try_from(index).unwrap());
+    let chunky: Vec<u8> = (0..64).collect();
     let chunky_reader = Reader::new(Lorom::new(&chunky), "test Mode 7 tile");
     let chunky_picture = chunky_reader.sheet(START, Depth::Eight, 1).unwrap();
     assert_eq!(chunky_picture.0[0].0[0], [0, 1, 2, 3, 4, 5, 6, 7]);
