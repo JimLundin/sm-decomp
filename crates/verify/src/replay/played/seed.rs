@@ -68,58 +68,98 @@ pub(crate) fn room_picture(
     stage: actors::population::stage::Stage,
 ) -> Result<(), Outcome> {
     use game::state::video::{CgramWord, Scroll};
-    use render::level_lines::{BackgroundPicture, FrontAlignment, ShaftAnchor};
     let colours: [u16; render::PALETTE_SLOTS] = seed
         .cgram
         .as_ref()
         .try_into()
         .map_err(|_| data_failure(Some(seed.index), "seed room displayed colours"))?;
-    video.video.memory.cgram = colours.map(CgramWord);
+    let SeededPicture {
+        front,
+        back,
+        picture,
+    } = seeded_picture(seed, room, stage)?;
+    let [_, [live_x, live_y], ..] = seed.ppu.bg_scroll;
+    let shown = &mut video.video;
+    shown.memory.cgram = colours.map(CgramWord);
+    let [_, _, third, fourth] = shown.batch.registers.scroll;
+    shown.batch.registers.scroll = [front, back, third, fourth];
+    let [committed_front, _, committed_third, committed_fourth] = shown.committed.scroll;
+    shown.committed.scroll = [
+        committed_front,
+        Scroll {
+            x: live_x,
+            y: live_y,
+        },
+        committed_third,
+        committed_fourth,
+    ];
+    video.picture = picture;
+    Ok(())
+}
 
-    let words = |[x, y]: [u16; 2], name| {
-        [x, y].map(|offset| word(&seed.wram, source::WramWord { name, offset }))
-    };
-    let [x, y] = words([0x091d, 0x091f], "front picture alignment");
+struct SeededPicture {
+    front: game::state::video::Scroll,
+    back: game::state::video::Scroll,
+    picture: render::level_lines::BackgroundPicture,
+}
+
+fn seeded_picture(
+    seed: &oracle_record::FrameRecord,
+    room: &played::passage::Room,
+    stage: actors::population::stage::Stage,
+) -> Result<SeededPicture, Outcome> {
+    use game::state::video::Scroll;
+    use render::level_lines::{BackgroundPicture, FrontAlignment};
+
+    let [x, y] = word_pair(&seed.wram, [0x091d, 0x091f], "front picture alignment");
     let alignment = FrontAlignment(types::Pair {
         x: core::num::Wrapping(x?),
         y: core::num::Wrapping(y?),
     });
-    let anchor = if stage == actors::population::stage::Stage::Escape
-        && room.entered_through == Some(world::doorways::FALLING_TILE_TO_ELEVATOR)
-    {
-        let [back_x, back_y] = words([0x0921, 0x0923], "shaft back picture offset");
-        Some(ShaftAnchor(types::Pair {
-            x: core::num::Wrapping(back_x?.wrapping_neg()),
-            y: core::num::Wrapping(back_y?.wrapping_neg()),
-        }))
-    } else {
-        None
-    };
-    let [front_x, front_y] = words([0xb1, 0xb3], "prepared front scroll");
-    video.video.batch.registers.scroll[0] = Scroll {
+    let anchor = shaft_anchor(&seed.wram, room, stage)?;
+    let [front_x, front_y] = word_pair(&seed.wram, [0xb1, 0xb3], "prepared front scroll");
+    let front = Scroll {
         x: front_x?,
         y: front_y?,
     };
     let [prepared_x, prepared_y] = super::room_video::prepared_back_scroll(seed)?;
-    video.video.batch.registers.scroll[1] = Scroll {
-        x: prepared_x,
-        y: prepared_y,
-    };
-    let prepared = types::Pair {
-        x: core::num::Wrapping(prepared_x),
-        y: core::num::Wrapping(prepared_y),
-    };
-    let [_, [live_x, live_y], ..] = seed.ppu.bg_scroll;
-    video.video.committed.scroll[1] = Scroll {
-        x: live_x,
-        y: live_y,
-    };
-    video.picture = BackgroundPicture {
-        alignment,
-        anchor,
-        prepared,
-    };
-    Ok(())
+    Ok(SeededPicture {
+        front,
+        back: Scroll {
+            x: prepared_x,
+            y: prepared_y,
+        },
+        picture: BackgroundPicture {
+            alignment,
+            anchor,
+            prepared: types::Pair {
+                x: core::num::Wrapping(prepared_x),
+                y: core::num::Wrapping(prepared_y),
+            },
+        },
+    })
+}
+
+fn shaft_anchor(
+    wram: &[u8],
+    room: &played::passage::Room,
+    stage: actors::population::stage::Stage,
+) -> Result<Option<render::level_lines::ShaftAnchor>, Outcome> {
+    if stage == actors::population::stage::Stage::Escape
+        && room.entered_through == Some(world::doorways::FALLING_TILE_TO_ELEVATOR)
+    {
+        let [back_x, back_y] = word_pair(wram, [0x0921, 0x0923], "shaft back picture offset");
+        Ok(Some(render::level_lines::ShaftAnchor(types::Pair {
+            x: core::num::Wrapping(back_x?.wrapping_neg()),
+            y: core::num::Wrapping(back_y?.wrapping_neg()),
+        })))
+    } else {
+        Ok(None)
+    }
+}
+
+fn word_pair(wram: &[u8], offsets: [u16; 2], name: &'static str) -> [Result<u16, Outcome>; 2] {
+    offsets.map(|offset| word(wram, source::WramWord { name, offset }))
 }
 
 pub(crate) fn language(wram: &[u8]) -> Result<types::options::Language, Outcome> {
@@ -189,20 +229,97 @@ fn ordinary_room(
     world: &world::World,
 ) -> Result<RecordedRoom, Outcome> {
     let seed = &record.wram;
-    let items = movement::items(word(seed, source::EQUIPPED_ITEMS)?);
-    let inside_contents =
-        return_fetch(record, world)?.filter(|candidate| candidate.actors == ReturnActors::Awaited);
-    let geometry = match inside_contents {
-        Some(_) => movement::level_world(seed, content, Vec::new())?,
-        None => movement::borrowed(seed, seed, content)?.world,
-    };
+    let SeededWorld {
+        items,
+        inside,
+        geometry,
+    } = seeded_world(record, content, world)?;
     let room = imported_room(seed, world)?;
-    let (cells, enemies) = geometry.into_geometry();
     let inputs = ordinary::HeldTurn::seed(seed, items)?;
+    let SeededPassage {
+        passage,
+        map_location,
+        progress,
+    } = seeded_passage(record, room, geometry)?;
+    Ok(RecordedRoom {
+        held: Room {
+            inputs,
+            map_location,
+            area: passage.area,
+            seeded_inside_contents: inside.map(|fetch| fetch.passage.door.doorway),
+            hud: super::hud::held(seed)?,
+            ceres: ceres_stage(seed)?,
+        },
+        passage,
+        progress,
+    })
+}
+
+struct SeededPassage {
+    passage: played::passage::Room,
+    map_location: hud::Room,
+    progress: session::progress::Progress,
+}
+
+fn seeded_passage(
+    record: &oracle_record::FrameRecord,
+    room: &world::Room,
+    geometry: game::production::world::MovementWorld,
+) -> Result<SeededPassage, Outcome> {
+    let seed = &record.wram;
+    let (cells, enemies) = geometry.into_geometry();
     let area = types::Area::try_from(room.place.area)
         .map_err(|_| data_failure(None, "played room area"))?;
     let map_location = game::content::loader::room_map(room);
     let progress = progress::decode(seed)?;
+    let doorway = incoming_doorway(seed)?;
+    let passage = played::passage::Room {
+        id: room.id,
+        area,
+        entered_through: doorway,
+        tileset: version_of(room, doorway, &progress).map(|version| version.tileset),
+        entry: crate::replay::shaft_entry::seeded(record)?,
+        blocks: seeded_blocks(seed, cells)?,
+        content: game::content::loader::room_content(room)
+            .map_err(|_| data_failure(None, "played room doors"))?,
+        enemies,
+        camera: ordinary::camera_room(seed)?,
+        music: played::passage::NO_MUSIC_NAMED,
+    };
+    Ok(SeededPassage {
+        passage,
+        map_location,
+        progress,
+    })
+}
+
+struct SeededWorld {
+    items: types::Set<types::Item>,
+    inside: Option<ReturnFetch>,
+    geometry: game::production::world::MovementWorld,
+}
+
+fn seeded_world(
+    record: &oracle_record::FrameRecord,
+    content: &ordinary::Content,
+    world: &world::World,
+) -> Result<SeededWorld, Outcome> {
+    let seed = &record.wram;
+    let items = movement::items(word(seed, source::EQUIPPED_ITEMS)?);
+    let inside =
+        return_fetch(record, world)?.filter(|candidate| candidate.actors == ReturnActors::Awaited);
+    let geometry = match inside {
+        Some(_) => movement::level_world(seed, content, Vec::new())?,
+        None => movement::borrowed(seed, seed, content)?.world,
+    };
+    Ok(SeededWorld {
+        items,
+        inside,
+        geometry,
+    })
+}
+
+fn incoming_doorway(seed: &[u8]) -> Result<Option<types::DoorwayId>, Outcome> {
     let entrance = word(
         seed,
         source::WramWord {
@@ -210,46 +327,27 @@ fn ordinary_room(
             offset: 0x078d,
         },
     )?;
-    let doorway = import::world::doorway(RomAddress::new(0x83, entrance));
-    let tileset = version_of(room, doorway, &progress).map(|version| version.tileset);
-    let played = played::passage::Room {
-        id: room.id,
-        area,
-        entered_through: doorway,
-        tileset,
-        entry: crate::replay::shaft_entry::seeded(record)?,
-        blocks: tilemap::State {
-            cells,
-            places: tilemap::Places::default(),
-            screens: screens(seed)?,
-        },
-        content: game::content::loader::room_content(room)
-            .map_err(|_| data_failure(None, "played room doors"))?,
-        enemies,
-        camera: ordinary::camera_room(seed)?,
-        music: played::passage::NO_MUSIC_NAMED,
-    };
-    let held = Room {
-        inputs,
-        map_location,
-        area,
-        seeded_inside_contents: inside_contents.map(|inside| inside.passage.door.doorway),
-        hud: super::hud::held(seed)?,
-        ceres: match word(seed, source::CERES_STATUS)? {
-            0 => Ok(actors::population::stage::Stage::Calm),
-            1 => Ok(actors::population::stage::Stage::Getaway),
-            2 => Ok(actors::population::stage::Stage::Escape),
-            _ => Err(Outcome::Unsupported {
-                cut: None,
-                dependency: "played seed in the Ceres escape".into(),
-            }),
-        }?,
-    };
-    Ok(RecordedRoom {
-        held,
-        passage: played,
-        progress,
+    Ok(import::world::doorway(RomAddress::new(0x83, entrance)))
+}
+
+fn seeded_blocks(seed: &[u8], cells: tilemap::RoomCells) -> Result<tilemap::State, Outcome> {
+    Ok(tilemap::State {
+        cells,
+        places: tilemap::Places::default(),
+        screens: screens(seed)?,
     })
+}
+
+fn ceres_stage(seed: &[u8]) -> Result<actors::population::stage::Stage, Outcome> {
+    match word(seed, source::CERES_STATUS)? {
+        0 => Ok(actors::population::stage::Stage::Calm),
+        1 => Ok(actors::population::stage::Stage::Getaway),
+        2 => Ok(actors::population::stage::Stage::Escape),
+        _ => Err(Outcome::Unsupported {
+            cut: None,
+            dependency: "played seed in the Ceres escape".into(),
+        }),
+    }
 }
 
 fn imported_room<'a>(seed: &[u8], world: &'a world::World) -> Result<&'a world::Room, Outcome> {
