@@ -100,12 +100,12 @@ impl super::State {
 
     pub(super) fn prepare_play_picture(
         &mut self,
-        room_video: &mut RoomVideo,
-        content: &super::Content,
-        (view, shake, sinks): (ViewPosition, effects::quake::Offset, PictureSinks),
+        work: &mut super::frame::RoomTurnFrame<'_>,
+        view: ViewPosition,
+        shake: effects::quake::Offset,
     ) {
         let lines = self.exposure.play(view);
-        sinks.display.stage(|| {
+        work.sinks.display.stage(|| {
             let cut = PictureCut {
                 lines,
                 ..self.ordinary_picture_cut()
@@ -114,8 +114,8 @@ impl super::State {
                 cut,
                 back_publication: PassagePublication::Held,
             };
-            self.prepare_room_picture(room_video, content, &picture);
-            Self::prepare_front_scroll(room_video, view, shake, sinks.front_scroll);
+            self.prepare_room_picture(work.room_video, work.content, &picture);
+            Self::prepare_front_scroll(work.room_video, view, shake, work.sinks.front_scroll);
         });
     }
 

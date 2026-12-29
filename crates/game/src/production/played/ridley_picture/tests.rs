@@ -80,9 +80,14 @@ fn without_ridley_only_her_picture_is_written() {
     let mut enemies = Enemies::none(room.quake);
     let spans = room
         .write_ordinary_sprites(
-            &mut RoomVideo::default(),
-            (Some(&samus), room.camera.position()),
-            (&mut enemies, &content(), super::super::PictureSinks::ENCODE),
+            super::SpriteWork {
+                room_video: &mut RoomVideo::default(),
+                sinks: super::super::PictureSinks::ENCODE,
+                enemies: &mut enemies,
+                content: &content(),
+            },
+            Some(&samus),
+            room.camera.position(),
         )
         .unwrap();
     assert_eq!(spans.samus, Some(0..1));
@@ -174,16 +179,17 @@ fn written_ridley(
     };
     let _ = room
         .write_ordinary_sprites(
-            &mut video,
-            (None, room.camera.position()),
-            (
-                enemies,
-                &content,
-                super::super::PictureSinks {
+            super::SpriteWork {
+                room_video: &mut video,
+                sinks: super::super::PictureSinks {
                     ridley_body: sink,
                     ..super::super::PictureSinks::ENCODE
                 },
-            ),
+                enemies,
+                content: &content,
+            },
+            None,
+            room.camera.position(),
         )
         .unwrap();
     video
