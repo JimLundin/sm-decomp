@@ -211,7 +211,8 @@ fn frame_shift(
             let expected = body::step_picture(&raw.sheet, raw.chest, original);
             assert!(actual.picture.eq(&expected), "{:?} {step:?}", pose.id);
             assert_eq!(actual.tiles, original.tiles, "{:?} {step:?}", pose.id);
-            usize::from(usize::from(step.0) != index)
+            let player::appearance::Step(step_number) = step;
+            usize::from(usize::from(step_number) != index)
         }
         None => 0,
     }

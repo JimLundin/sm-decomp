@@ -547,14 +547,13 @@ fn impact_has_no_trail_selector_and_one_pose_cannot_have_two_muzzle_heights() {
     put_word(&mut image, 0x93, 0x9406, u16::MAX);
     assert_eq!(import(Lorom::new(&image)).err(), None);
     let duplicate = map::MAP.iter().find(|entry| has_twin(entry)).unwrap();
+    let data::pose::PoseId(duplicate_pose) = duplicate.id;
     put(
         &mut image,
         0x91,
         advance(
             POSE_DEFINITIONS.offset,
-            duplicate
-                .id
-                .0
+            duplicate_pose
                 .checked_mul(8)
                 .unwrap()
                 .checked_add(4)
