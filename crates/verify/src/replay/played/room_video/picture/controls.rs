@@ -8,7 +8,8 @@ use crate::replay::played::{rows::Playback, rows::Turn, seed_controller, tests::
 use crate::replay::sprites::TILE_WORDS;
 use data::assets::art::{Cell, TileRef};
 use game::production::RoomSnapshot;
-use game::state::video::ObjectSelect;
+use game::state::video::{ObjectSelect, Registers, TileBases, TilemapBase, VideoMemory, Vram};
+use oracle_record::{FrameRecord, PpuRegisters};
 
 fn change_tile(video: &mut Video, address: usize) {
     let tile = video
@@ -17,8 +18,29 @@ fn change_tile(video: &mut Video, address: usize) {
         .as_mut_slice()
         .get_mut(address..address.strict_add(TILE_WORDS))
         .expect("changed tile words");
-    for word in tile {
-        *word ^= u16::MAX;
+    let inverted: Vec<u16> = tile.iter().map(|word| word ^ u16::MAX).collect();
+    tile.copy_from_slice(&inverted);
+}
+
+fn flipped_words(words: &[u16], at: usize, bits: u16) -> Vec<u16> {
+    let (before, rest) = words.split_at_checked(at).expect("flipped word");
+    let (&word, after) = rest.split_first().expect("flipped word");
+    before
+        .iter()
+        .copied()
+        .chain([word ^ bits])
+        .chain(after.iter().copied())
+        .collect()
+}
+
+fn with_vram_flipped(video: &Video, at: usize, bits: u16) -> Video {
+    let vram = flipped_words(video.memory.vram.as_slice(), at, bits);
+    Video {
+        memory: VideoMemory {
+            vram: Vram::try_from(vram).expect("flipped VRAM"),
+            ..video.memory.clone()
+        },
+        ..video.clone()
     }
 }
 
@@ -40,7 +62,7 @@ fn arrival_hud_reads_only_the_selected_glyphs() -> Result<(), Outcome> {
         ReplayStop::expected_end(cut)
     );
     let sample = rows.record(cut)?;
-    let mut video = run.view()?.video.video.as_ref().clone();
+    let video = run.view()?.video.video.as_ref().clone();
     let native = crate::ppu::registers(&sample.ppu);
     let hud = TiledLayer::from_screen(&native, 2)?;
     let range = hud.map();
@@ -54,10 +76,23 @@ fn arrival_hud_reads_only_the_selected_glyphs() -> Result<(), Outcome> {
         .map(TileRef)
         .find(|&tile| !tiles.clone().any(|occupied| occupied == tile))
         .unwrap();
-    let mut map = video.clone();
-    map.committed.tilemaps[2] = game::state::video::TilemapBase(0);
-    let mut bank = video.clone();
-    bank.committed.tile_bases[1] = game::state::video::TileBases(0);
+    let committed = video.committed;
+    let [first_map, second_map, _, fourth_map] = committed.tilemaps;
+    let map = Video {
+        committed: Registers {
+            tilemaps: [first_map, second_map, TilemapBase(0), fourth_map],
+            ..committed
+        },
+        ..video.clone()
+    };
+    let [first_bank, _] = committed.tile_bases;
+    let bank = Video {
+        committed: Registers {
+            tile_bases: [first_bank, TileBases(0)],
+            ..committed
+        },
+        ..video.clone()
+    };
     for wrong in [&map, &bank] {
         assert_eq!(
             compare_arrival_hud(wrong, &sample, cut),
@@ -67,11 +102,11 @@ fn arrival_hud_reads_only_the_selected_glyphs() -> Result<(), Outcome> {
             })
         );
     }
-    video.memory.vram.as_mut_slice()[hud.tile_address(unused)] ^= u16::MAX;
-    compare_arrival_hud(&video, &sample, cut)?;
-    video.memory.vram.as_mut_slice()[hud.tile_address(used)] ^= u16::MAX;
+    let unused_changed = with_vram_flipped(&video, hud.tile_address(unused), u16::MAX);
+    compare_arrival_hud(&unused_changed, &sample, cut)?;
+    let used_changed = with_vram_flipped(&unused_changed, hud.tile_address(used), u16::MAX);
     assert_eq!(
-        compare_arrival_hud(&video, &sample, cut),
+        compare_arrival_hud(&used_changed, &sample, cut),
         Err(Outcome::Difference {
             cut,
             field: "room-video.arrival-hud-glyphs".into()
@@ -91,30 +126,49 @@ fn shaft_affine_picture_reads_only_the_sampled_texels() -> Result<(), Outcome> {
         run.through(&mut rows, Playback::new(seed, controller, 1..=cut))?,
         ReplayStop::expected_end(cut)
     );
-    let mut sample = rows.record(cut)?;
-    let mut video = run.view()?.video.video.as_ref().clone();
-    let view = crate::ppu::registers(&sample.ppu);
+    let recorded = rows.record(cut)?;
+    let live = run.view()?.video.video.as_ref().clone();
+    let view = crate::ppu::registers(&recorded.ppu);
     let [x, y] = picture_origin(&view).unwrap();
-    let exposed = texel_address(&sample.vram, [x, y + SHAFT_HUD_LINES + 1]).unwrap();
+    let exposed = texel_address(&recorded.vram, [x, y + SHAFT_HUD_LINES + 1]).unwrap();
 
-    video.memory.vram.as_mut_slice()[0x3fff] ^= 1;
-    sample.ppu.bgmode ^= 0x0e;
+    let video = with_vram_flipped(&live, 0x3fff, 1);
+    let ppu = recorded.ppu;
+    let sample = FrameRecord {
+        ppu: PpuRegisters {
+            bgmode: ppu.bgmode ^ 0x0e,
+            ..ppu
+        },
+        ..recorded
+    };
     compare_shaft_backdrop(&video, &sample, cut)?;
 
-    let index = video.memory.vram.as_slice()[exposed].to_le_bytes()[1];
-    video.memory.vram.as_mut_slice()[exposed] ^= if index == 0 {
-        0x100
-    } else {
-        u16::from(index) << 8
-    };
+    let exposed_changed = with_texel_changed(&video, exposed);
     assert_eq!(
-        compare_shaft_backdrop(&video, &sample, cut),
+        compare_shaft_backdrop(&exposed_changed, &sample, cut),
         Err(Outcome::Difference {
             cut,
             field: "room-video.shaft-affine-art".into()
         }),
     );
     Ok(())
+}
+
+fn with_texel_changed(video: &Video, exposed: usize) -> Video {
+    let [_, index] = video
+        .memory
+        .vram
+        .as_slice()
+        .get(exposed)
+        .copied()
+        .expect("exposed texel")
+        .to_le_bytes();
+    let bits = if index == 0 {
+        0x100
+    } else {
+        u16::from(index) << 8
+    };
+    with_vram_flipped(video, exposed, bits)
 }
 
 struct VisibleTile {
@@ -189,17 +243,22 @@ fn restored_shaft_draw_publishes_selected_overlay_art() -> Result<(), Outcome> {
     });
     assert_eq!(turn.fields(&mut changed).map(|_| ()), difference);
 
-    let mut decorated = current.clone();
-    decorated.cgram[colour] ^= 0x8000;
+    let decorated = FrameRecord {
+        cgram: flipped_words(&current.cgram, colour, 0x8000).into_boxed_slice(),
+        ..current.clone()
+    };
     let alternative = Turn {
         current: &decorated,
         ..turn
     };
     let colour_residue_is_inert = alternative.fields(&mut palette.clone())? == baseline;
     assert!(colour_residue_is_inert);
-    decorated.cgram[colour] ^= 0x001f;
+    let redecorated = FrameRecord {
+        cgram: flipped_words(&decorated.cgram, colour, 0x001f).into_boxed_slice(),
+        ..decorated.clone()
+    };
     let alternate_turn = Turn {
-        current: &decorated,
+        current: &redecorated,
         ..turn
     };
     assert_eq!(
