@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use data::spritemap::{SpriteAttributes, SpriteSize, SpritemapEntry};
 use game::exact::oam::Unencodable;
 use game::production::sprite_budget::Refusal;
-use game::state::video::{NmiBatch, OAM_HIGH_BYTES, OAM_SPRITES, Oam, Video};
+use game::state::video::{NmiBatch, OAM_HIGH_BYTES, OAM_SPRITES, Oam, OamEntry, Video};
 use render::budget::{Placing, Rules, SlotsUsed, TableSize};
 use render::sprite::{
     self, SpriteClip, SpriteDrawRequest, SpriteFigure, SpriteFrameOrder, SpriteLayer, SpritePiece,
@@ -123,10 +123,11 @@ fn piece(x: i16, y: u8, tile: u16, size: u8) -> SpritePiece {
         x,
         y,
         size: match size {
-            0 => SpriteSize::Small,
-            1 => SpriteSize::Large,
-            _ => panic!("invalid size"),
-        },
+            0 => Some(SpriteSize::Small),
+            1 => Some(SpriteSize::Large),
+            _ => None,
+        }
+        .expect("invalid size"),
         attributes: SpriteAttributes {
             tile,
             ..SpriteAttributes::default()
@@ -205,25 +206,26 @@ impl Piece {
 
 fn placing(name: &str) -> Placing {
     match name {
-        "lone" => Placing::Lone,
-        "wrapping" => Placing::Wrapping,
-        "capped" => Placing::Capped,
-        _ => panic!("unknown placement"),
+        "lone" => Some(Placing::Lone),
+        "wrapping" => Some(Placing::Wrapping),
+        "capped" => Some(Placing::Capped),
+        _ => None,
     }
+    .expect("unknown placement")
 }
 
 impl Frame {
     fn write(&self, batch: &mut NmiBatch) -> Result<(), Refusal> {
-        let figures = BTreeMap::from_iter(
-            self.figures
-                .iter()
-                .map(|(name, rows)| (name, Piece::figure(rows))),
-        );
+        let figures: BTreeMap<&String, SpriteFigure> = self
+            .figures
+            .iter()
+            .map(|(name, rows)| (name, Piece::figure(rows)))
+            .collect();
         let requests = Vec::from_iter(self.requests.iter().map(|row| SpriteDrawRequest {
             clip: row.clip,
             ..SpriteDrawRequest::unclipped(
                 row.layer,
-                &figures[&row.figure],
+                figures.get(&row.figure).expect("a named figure"),
                 row.place,
                 placing(&row.placing),
             )
@@ -233,7 +235,7 @@ impl Frame {
     }
 }
 
-fn slots<T>(map: &Slots<T>) -> Vec<(usize, &T)> {
+fn slots<T>(map: &Slots<T>) -> BTreeMap<usize, &T> {
     map.iter()
         .map(|(slot, value)| (slot.parse().unwrap(), value))
         .collect()
@@ -295,7 +297,7 @@ impl Publication {
             );
         }
         if let Some(bytes) = self.after_settings_bytes {
-            assert_eq!(oam.high[..4], bytes, "{id}");
+            assert_eq!(oam.high.first_chunk(), Some(&bytes), "{id}");
         }
         for (i, &expected) in slots(&self.final_rows) {
             assert_eq!(oam.low[i].y, expected, "{id} row {i}");
@@ -304,7 +306,7 @@ impl Publication {
             assert_eq!(shown.low[i].y, expected, "{id} display {i}");
         }
         for (i, &expected) in slots(&self.final_low) {
-            let entry = oam.low[i];
+            let entry = oam.low.get(i).expect("a low OAM slot");
             assert_eq!(
                 [entry.x, entry.y, entry.tile, entry.attributes],
                 expected,
@@ -334,12 +336,15 @@ impl Publication {
 
     fn expected(&self) -> Result<(), Refusal> {
         match self.refusal.as_deref() {
-            None => Ok(()),
-            Some("PastTheReach") => Err(Refusal::PastTheReach),
-            Some("OutsideTheTable") => Err(Refusal::Unencodable(Unencodable::OutsideTheTable)),
-            Some("StrayWrite") => Err(Refusal::Unencodable(Unencodable::StrayWrite)),
-            _ => panic!("unknown refusal"),
+            None => Some(Ok(())),
+            Some("PastTheReach") => Some(Err(Refusal::PastTheReach)),
+            Some("OutsideTheTable") => {
+                Some(Err(Refusal::Unencodable(Unencodable::OutsideTheTable)))
+            }
+            Some("StrayWrite") => Some(Err(Refusal::Unencodable(Unencodable::StrayWrite))),
+            _ => None,
         }
+        .expect("unknown refusal")
     }
 
     fn write_before_settings(&self, oam: &mut Oam) {
@@ -353,7 +358,18 @@ impl Publication {
             slot.merge(oam, value);
         }
         if let Some(bytes) = self.before_settings_bytes {
-            oam.high[..4].copy_from_slice(&bytes);
+            oam.high
+                .first_chunk_mut::<4>()
+                .expect("four high OAM bytes")
+                .copy_from_slice(&bytes);
+        }
+    }
+
+    fn write_frame(&self, frame: &Frame, batch: &mut NmiBatch) -> Result<(), Refusal> {
+        if self.publish == Some(DisplayAction::Hold) {
+            Ok(())
+        } else {
+            frame.write(batch)
         }
     }
 
@@ -362,30 +378,45 @@ impl Publication {
         assert_eq!(self.entries, ["SpritePicturePublication"]);
         let appends: Vec<&Append> = cases.append.iter().filter(|a| a.id == self.plan).collect();
         let frames: Vec<&Frame> = cases.vector.iter().filter(|v| v.id == self.plan).collect();
-        let mut video = Video::default();
-        let batch = &mut video.batch;
-        batch.sprites = SlotsUsed(
+        let start = SlotsUsed(
             self.start
                 .or_else(|| appends.first().map(|a| a.start))
                 .unwrap_or(0),
         );
-        for row in &mut batch.oam.low {
-            row.y = 200;
-        }
+        let mut video = cleared_video(start);
+        let batch = &mut video.batch;
         self.write_before_settings(&mut batch.oam);
         let prepared = batch.oam;
         let display = video.memory.oam;
-        let result = match (appends.as_slice(), frames.as_slice()) {
-            ([group], []) => append(batch, &group.groups, &self.preclear),
-            ([], [_]) if self.publish == Some(DisplayAction::Hold) => Ok(()),
-            ([], [frame]) => frame.write(batch),
-            _ => panic!("no unique plan for {}", self.id),
+        let planned = match (appends.as_slice(), frames.as_slice()) {
+            ([group], []) => Some(append(batch, &group.groups, &self.preclear)),
+            ([], [frame]) => Some(self.write_frame(frame, batch)),
+            _ => None,
         };
+        assert_ne!(planned, None, "no unique plan for {}", self.id);
+        let result = planned.expect("a unique plan");
         assert_eq!(result, self.expected(), "{}", self.id);
         if result.is_ok() && self.publish != Some(DisplayAction::Hold) {
             video.upload_oam_and_cgram();
         }
         self.check(&video, &prepared, &display);
+    }
+}
+
+fn cleared_video(start: SlotsUsed) -> Video {
+    let defaults = Video::default();
+    let cleared = defaults.batch;
+    let blank = cleared.oam;
+    Video {
+        batch: NmiBatch {
+            sprites: start,
+            oam: Oam {
+                low: blank.low.map(|row| OamEntry { y: 200, ..row }),
+                ..blank
+            },
+            ..cleared
+        },
+        ..defaults
     }
 }
 
