@@ -60,7 +60,12 @@ fn a_tile_takes_each_pixel_from_a_bit_of_each_of_four_planes() {
     ];
     let pairs = [low_rows, high_rows];
     let bytes = pairs.as_flattened().as_flattened();
-    let tile = sheet(bytes, Depth::Four).unwrap().as_slice()[0];
+    let tile = sheet(bytes, Depth::Four)
+        .unwrap()
+        .as_slice()
+        .first()
+        .copied()
+        .expect("one tile");
     assert_eq!(tile.0[0][..2], [1, 2]);
     assert_eq!(tile.0[7][7], 12);
     let lit = tile.0.iter().flatten().filter(|&&pixel| pixel != 0).count();
@@ -146,16 +151,30 @@ fn tilesets_come_back_from_the_content_codec_as_they_went_in() {
 
 #[test]
 fn a_tileset_palette_keeps_the_ignored_bits_in_its_exact_words_and_codec() {
-    let mut words = [0x001f; ROW_COLOURS];
-    words[2] = 0xda93;
-    words[ROW_COLOURS - 1] |= 0x8000;
+    let words: [u16; ROW_COLOURS] = std::array::from_fn(exact_word);
     let bytes: Vec<u8> = words.into_iter().flat_map(u16::to_le_bytes).collect();
     let palette = palettes(&bytes).unwrap();
-    let mut expected = [Colour::new(0x001f).unwrap(); ROW_COLOURS];
-    expected[2] = Colour::new(0x5a93).unwrap();
+    let expected: [Colour; ROW_COLOURS] = std::array::from_fn(stored_colour);
     assert_eq!(palette.rows().next().unwrap().0, expected);
     assert_eq!(palette.words().collect::<Vec<_>>(), [words]);
     let encoded = canonical::try_to_bytes(&palette).unwrap();
     let restored: PaletteSet = canonical::from_bytes(&encoded).unwrap();
     assert_eq!(restored.words().collect::<Vec<_>>(), [words]);
+}
+
+const LAST_COLOUR: usize = ROW_COLOURS - 1;
+
+const fn exact_word(index: usize) -> u16 {
+    match index {
+        2 => 0xda93,
+        LAST_COLOUR => 0x801f,
+        _ => 0x001f,
+    }
+}
+
+fn stored_colour(index: usize) -> Colour {
+    match index {
+        2 => Colour::new(0x5a93).unwrap(),
+        _ => Colour::new(0x001f).unwrap(),
+    }
 }
