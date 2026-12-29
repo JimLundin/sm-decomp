@@ -365,7 +365,7 @@ impl State {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Deserialize)]
 #[serde(tag = "report", deny_unknown_fields)]
 enum ReportRow {
     Happened {
@@ -429,8 +429,8 @@ fn without_amount(amount: Option<u16>, pickup: Pickup) -> Pickup {
 }
 
 impl ReportRow {
-    fn report(&self, frame_area: Area) -> Report {
-        match *self {
+    fn report(self, frame_area: Area) -> Report {
+        match self {
             Self::Happened { event } => Report::Happened(event),
             Self::ZebetiteDestroyed(_) => Report::ZebetiteDestroyed,
             Self::Defeated { boss, area } => Report::Defeated {
