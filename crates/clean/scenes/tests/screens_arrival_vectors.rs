@@ -365,14 +365,16 @@ fn palette_mismatches(
         .zip(got)
         .enumerate()
         .filter(|(_, (wanted, found))| wanted != found)
-        .map(|(i, (wanted, found))| {
-            format!(
-                "{what} {i}: expected {:04X}, got {:04X}",
-                wanted.bits(),
-                found.bits()
-            )
-        })
+        .map(|(i, (&wanted, &found))| colour_mismatch(what, i, wanted, found))
         .collect()
+}
+
+fn colour_mismatch(what: &str, i: usize, wanted: Colour, found: Colour) -> String {
+    format!(
+        "{what} {i}: expected {:04X}, got {:04X}",
+        wanted.bits(),
+        found.bits()
+    )
 }
 
 fn start_mismatches(row: &StartOutRow, handed: &NewGameStart, goal: &Palette) -> Vec<String> {
