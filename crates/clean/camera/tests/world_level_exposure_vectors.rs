@@ -144,15 +144,32 @@ fn every_vector_holds() {
     let text = vector_file::read("world-level-exposure").unwrap();
     for vector in vector_file::spec::cut_vectors(&text).unwrap() {
         let start: Start = vector.start;
-        let mut state = start.old.map(|old| ExposureState {
-            serviced: blocks(old),
-        });
-        for (number, cut) in vector.cuts.iter().enumerate() {
-            let at = format!("{} cut {number}", vector.id);
-            let ExposureCut { after, lines } = run_cut(&at, state, cut);
-            assert_eq!(after.serviced, blocks(cut.after), "{at}: last serviced");
-            assert_eq!(lines, expected(cut), "{at}: lines");
-            state = Some(after);
-        }
+        let first = Reached {
+            state: start.old.map(|old| ExposureState {
+                serviced: blocks(old),
+            }),
+            number: 0,
+        };
+        let id = &vector.id;
+        let _ = vector
+            .cuts
+            .iter()
+            .fold(first, |reached, cut| check_cut(id, reached, cut));
+    }
+}
+
+struct Reached {
+    state: Option<ExposureState>,
+    number: usize,
+}
+
+fn check_cut(id: &str, Reached { state, number }: Reached, cut: &Cut) -> Reached {
+    let at = format!("{id} cut {number}");
+    let ExposureCut { after, lines } = run_cut(&at, state, cut);
+    assert_eq!(after.serviced, blocks(cut.after), "{at}: last serviced");
+    assert_eq!(lines, expected(cut), "{at}: lines");
+    Reached {
+        state: Some(after),
+        number: number.checked_add(1).unwrap(),
     }
 }

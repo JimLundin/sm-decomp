@@ -92,7 +92,7 @@ fn a_range_refuses_the_numbers_outside_it() {
 #[test]
 fn a_range_of_inverted_bounds_holds_no_value() {
     type Inverted = Bounded<u8, 9, 3>;
-    const { assert!(!Inverted::has_values()) };
+    assert_eq!(Inverted::COUNT, 0);
     for number in [0, 3, 6, 9, 255] {
         assert_eq!(Inverted::new(number), None);
     }
@@ -102,8 +102,8 @@ fn a_range_of_inverted_bounds_holds_no_value() {
 fn a_range_past_its_storage_holds_no_value() {
     type PastTheByte = Bounded<u8, 0, 256>;
     type ZeroInAPositiveWord = Bounded<num::NonZeroU16, 0, 5>;
-    const { assert!(!PastTheByte::has_values()) };
-    const { assert!(!ZeroInAPositiveWord::has_values()) };
+    assert_eq!(PastTheByte::COUNT, 0);
+    assert_eq!(ZeroInAPositiveWord::COUNT, 0);
     assert_eq!(PastTheByte::new(0), None);
     assert_eq!(PastTheByte::new(255), None);
     assert_eq!(ZeroInAPositiveWord::new(1), None);
