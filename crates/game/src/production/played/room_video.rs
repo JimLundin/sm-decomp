@@ -57,7 +57,7 @@ pub struct RoomVideo {
     pending_platform: Option<Platform>,
     sprite_pending: Sprites,
     pub picture: BackgroundPicture,
-    shaft_bg2: Option<Box<[u16]>>,
+    shaft_bg2: Option<Vec<u16>>,
     enemy_uploads: Option<EnemyUploads>,
     door_enemy_tiles: Vec<DoorEnemyTiles>,
     flyby: Option<ridley::FlybyBatch>,
@@ -237,7 +237,7 @@ impl RoomVideo {
             .ok_or(Fault::Load(super::LoadFault::Tileset))?;
         self.shaft_bg2 = source
             .get(room_region(RoomRegion::ShaftBg2Staging))
-            .map(Box::from);
+            .map(Vec::from);
         Ok(())
     }
 
