@@ -1252,14 +1252,12 @@ fn imported_asteroid_motion_wraps_a_negative_fraction_after_addition() {
     assert_eq!(report.draws.first().unwrap().place.x, 511);
 }
 
-#[test]
-fn an_authored_blank_holds_while_drifting_then_ends() {
+fn blank_burst_scene(blank_hold: program::Frames) -> ExplosionScene {
     let shipped = shipped_scene(None);
     let mut scene = ExplosionScene {
         pivot: Pair { x: 30, y: 60 },
         ..shipped
     };
-    let blank_hold = program::Frames::new(2).unwrap();
     let palette = scene.tracks[BurstGroup::First].palette.clone();
     scene.tracks[BurstGroup::First] = BurstTrack::new(
         program::Program(Vec::from([
@@ -1269,35 +1267,32 @@ fn an_authored_blank_holds_while_drifting_then_ends() {
         palette,
     )
     .unwrap();
-    let mut station = stand_in_station(ExplosionState {
-        stage: ExplosionStage::Station,
-        age: PictureAge(128),
-        ..ExplosionState::begun()
-    });
-    let explosion = model(&scene, Rules::SPACE_REFERENCE);
-    let advance = |current: &mut Station| {
-        let music = music_reply(MusicWaiting::Pending);
-        let report = explosion
-            .step(
-                current,
-                &mut FinishedPasses::default(),
-                finished_cut(&music),
-            )
-            .unwrap();
-        assert_ne!(
-            report.picture, None,
-            "the sky should publish even when the burst is blank"
-        );
-        assert_eq!(
-            report
-                .draws
-                .iter()
-                .position(|draw| matches!(draw.subject, DrawSubject::Burst(_))),
-            None
-        );
-    };
+    scene
+}
 
-    advance(&mut station);
+fn advance_blank(explosion: &Explosion<'_>, current: &mut Station) {
+    let music = music_reply(MusicWaiting::Pending);
+    let report = explosion
+        .step(
+            current,
+            &mut FinishedPasses::default(),
+            finished_cut(&music),
+        )
+        .unwrap();
+    assert_ne!(
+        report.picture, None,
+        "the sky should publish even when the burst is blank"
+    );
+    assert_eq!(
+        report
+            .draws
+            .iter()
+            .position(|draw| matches!(draw.subject, DrawSubject::Burst(_))),
+        None
+    );
+}
+
+fn started_blank_burst(station: &Station, blank_hold: program::Frames) -> Burst {
     let burst = station
         .scene
         .bursts
@@ -1313,8 +1308,24 @@ fn an_authored_blank_holds_while_drifting_then_ends() {
         }
     );
     assert_eq!(burst.position, point(47.25, 43.9375));
+    burst
+}
 
-    advance(&mut station);
+#[test]
+fn an_authored_blank_holds_while_drifting_then_ends() {
+    let blank_hold = program::Frames::new(2).unwrap();
+    let scene = blank_burst_scene(blank_hold);
+    let mut station = stand_in_station(ExplosionState {
+        stage: ExplosionStage::Station,
+        age: PictureAge(128),
+        ..ExplosionState::begun()
+    });
+    let explosion = model(&scene, Rules::SPACE_REFERENCE);
+
+    advance_blank(&explosion, &mut station);
+    let burst = started_blank_burst(&station, blank_hold);
+
+    advance_blank(&explosion, &mut station);
     let held_burst = station
         .scene
         .bursts
@@ -1323,7 +1334,7 @@ fn an_authored_blank_holds_while_drifting_then_ends() {
     assert_eq!(held_burst.position, point(47.5, 43.875));
     assert_eq!(held_burst.cursor.hold, program::Frames::ONE);
 
-    advance(&mut station);
+    advance_blank(&explosion, &mut station);
     assert_eq!(
         station
             .scene
@@ -2154,25 +2165,54 @@ impl RestoredRun {
     }
 }
 
-fn check_duplicate(vector: &DuplicateVector, explosion: &Explosion<'_>) {
-    assert_eq!(vector.source, "constructed", "{}", vector.id);
-    let music = music_reply(MusicWaiting::Pending);
-    let mut before_finished = FinishedPasses(300);
+fn previous_display(
+    explosion: &Explosion<'_>,
+    music: &MusicReply,
+    finished: &mut FinishedPasses,
+) -> PublishedPicture {
     let mut previous = restore_station(700, Vec::new());
     let previous_report = explosion
-        .step(&mut previous, &mut before_finished, finished_cut(&music))
+        .step(&mut previous, finished, finished_cut(music))
         .unwrap();
-    let previously_displayed = previous_report
+    previous_report
         .picture
-        .expect("the previous finished cut publishes");
-    let before = restore_station(
+        .expect("the previous finished cut publishes")
+}
+
+fn duplicate_station(vector: &DuplicateVector) -> Station {
+    restore_station(
         vector.age.unwrap_or(700),
         vector
             .bursts
             .iter()
             .map(|burst| restored_burst(burst.id, burst.cursor, burst.at))
             .collect(),
+    )
+}
+
+fn check_duplicate_refused(
+    explosion: &Explosion<'_>,
+    before: &Station,
+    before_finished: FinishedPasses,
+    expected: ExplosionRefusal,
+) {
+    assert_eq!(
+        before.validate_bursts(Some(&explosion.scene.tracks)),
+        Err(expected)
     );
+    assert_eq!(explosion.scene.held_draws(&before.scene), Err(expected));
+    assert_eq!(
+        before.observe(before_finished, Some(&explosion.scene.tracks)),
+        Err(expected)
+    );
+}
+
+fn check_duplicate(vector: &DuplicateVector, explosion: &Explosion<'_>) {
+    assert_eq!(vector.source, "constructed", "{}", vector.id);
+    let music = music_reply(MusicWaiting::Pending);
+    let mut before_finished = FinishedPasses(300);
+    let previously_displayed = previous_display(explosion, &music, &mut before_finished);
+    let before = duplicate_station(vector);
     let id = vector.refusal.id;
     let expected = vector.refusal.reason.at(id);
     if before
@@ -2183,45 +2223,59 @@ fn check_duplicate(vector: &DuplicateVector, explosion: &Explosion<'_>) {
         .count()
         > 1
     {
-        assert_eq!(
-            before.validate_bursts(Some(&explosion.scene.tracks)),
-            Err(expected)
-        );
-        assert_eq!(explosion.scene.held_draws(&before.scene), Err(expected));
-        assert_eq!(
-            before.observe(before_finished, Some(&explosion.scene.tracks)),
-            Err(expected)
-        );
+        check_duplicate_refused(explosion, &before, before_finished, expected);
     }
+    let start = DuplicateStart {
+        station: before,
+        finished: before_finished,
+        displayed: previously_displayed,
+    };
     for &advance in &vector.advance {
-        let mut station = before.clone();
-        let mut finished = before_finished;
-        let result = explosion.step(&mut station, &mut finished, advance.advance(&music));
-        let display = result
-            .as_ref()
-            .ok()
-            .and_then(|report| report.picture.as_ref())
-            .unwrap_or(&previously_displayed);
-        assert_eq!(
-            vector.state_retained,
-            Retention::comparing(&before, &station),
-            "{}",
-            vector.id
-        );
-        assert_eq!(
-            vector.completed_retained,
-            Retention::comparing(&before_finished, &finished),
-            "{}",
-            vector.id
-        );
-        assert_eq!(
-            vector.display_retained,
-            Retention::comparing(&previously_displayed, display),
-            "{}",
-            vector.id
-        );
-        assert_eq!(result, Err(expected), "{}", vector.id);
+        check_duplicate_advance(vector, explosion, &start, advance.advance(&music));
     }
+}
+
+struct DuplicateStart {
+    station: Station,
+    finished: FinishedPasses,
+    displayed: PublishedPicture,
+}
+
+fn check_duplicate_advance(
+    vector: &DuplicateVector,
+    explosion: &Explosion<'_>,
+    start: &DuplicateStart,
+    advance: FrameAdvance<'_>,
+) {
+    let expected = vector.refusal.reason.at(vector.refusal.id);
+    let mut station = start.station.clone();
+    let mut finished = start.finished;
+    let result = explosion.step(&mut station, &mut finished, advance);
+    let previously_displayed = &start.displayed;
+    let display = result
+        .as_ref()
+        .ok()
+        .and_then(|report| report.picture.as_ref())
+        .unwrap_or(previously_displayed);
+    assert_eq!(
+        vector.state_retained,
+        Retention::comparing(&start.station, &station),
+        "{}",
+        vector.id
+    );
+    assert_eq!(
+        vector.completed_retained,
+        Retention::comparing(&start.finished, &finished),
+        "{}",
+        vector.id
+    );
+    assert_eq!(
+        vector.display_retained,
+        Retention::comparing(previously_displayed, display),
+        "{}",
+        vector.id
+    );
+    assert_eq!(result, Err(expected), "{}", vector.id);
 }
 
 #[test]
