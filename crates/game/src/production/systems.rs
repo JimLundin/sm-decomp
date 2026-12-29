@@ -1217,8 +1217,7 @@ impl<'a> FrameWork<'a> {
     }
 
     fn shot_outputs(
-        weapons: super::weapons::WeaponsOutputs,
-        drawing: Option<super::weapons::FlyingPicture>,
+        super::weapons::ShotTurn { weapons, drawing }: super::weapons::ShotTurn,
     ) -> ProjectileOutputs {
         match drawing {
             Some(picture) => {
@@ -1246,11 +1245,8 @@ impl<'a> FrameWork<'a> {
                 ProjectileContent::Ordinary(ordinary),
                 ProjectileFrame::Ordinary { shot, drawing },
                 None,
-            ) => {
-                let (weapons, shot_drawing) =
-                    super::weapons::advance(state, (shot, drawing), ordinary, rules)?;
-                Ok(Self::shot_outputs(weapons, shot_drawing))
-            }
+            ) => super::weapons::advance(state, (shot, drawing), ordinary, rules)
+                .map(Self::shot_outputs),
             (
                 ProjectileContent::IntroMissiles(missiles),
                 ProjectileFrame::IntroMissiles(input),
