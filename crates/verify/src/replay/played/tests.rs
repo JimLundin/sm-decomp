@@ -1404,29 +1404,30 @@ fn first_spin(
     turn.check_continuation(&mut restored, run, &direct)?;
     let after = run.view()?.state.samus.figure;
     let outputs = &direct.outputs;
-    if !after.pose.action.is_spin() {
+    if after.pose.action.is_spin() {
+        assert_eq!(before.figure.pose.action, Action::Turning(Turn::Ground));
+        assert_eq!(after.pose.action, Action::Spinning);
+        assert_eq!(after.sprite, Sprite::Plain);
+        plain_spin_offers(&outputs.sound_offers);
+        let movement = outputs.movement.as_ref().unwrap();
+        let frame = game::production::played::samus::frame_inputs(&inputs, None, energy);
+        let waiting = crate::replay::appearance::sounds_waiting(&turn.previous.wram)?;
+        let change = SpinChange {
+            before,
+            after,
+            waiting,
+        };
+        assert_eq!(
+            spin_cues(run, &change, movement, &frame),
+            outputs.sound_offers,
+            "spin cue at movie cut 8641"
+        );
+        screw_attack_cue(run, &change, movement, frame);
+        Ok(Some(turn.cut))
+    } else {
         no_spin_offer(&outputs.sound_offers);
-        return Ok(None);
+        Ok(None)
     }
-    assert_eq!(before.figure.pose.action, Action::Turning(Turn::Ground));
-    assert_eq!(after.pose.action, Action::Spinning);
-    assert_eq!(after.sprite, Sprite::Plain);
-    plain_spin_offers(&outputs.sound_offers);
-    let movement = outputs.movement.as_ref().unwrap();
-    let frame = game::production::played::samus::frame_inputs(&inputs, None, energy);
-    let waiting = crate::replay::appearance::sounds_waiting(&turn.previous.wram)?;
-    let change = SpinChange {
-        before,
-        after,
-        waiting,
-    };
-    assert_eq!(
-        spin_cues(run, &change, movement, &frame),
-        outputs.sound_offers,
-        "spin cue at movie cut 8641"
-    );
-    screw_attack_cue(run, &change, movement, frame);
-    Ok(Some(turn.cut))
 }
 
 fn no_spin_offer(offers: &player::PlayerSoundOffers) {
