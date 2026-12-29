@@ -115,17 +115,28 @@ fn a_restored_transport_plays_its_next_frame_as_the_carried_one() {
 fn restore_requires_the_same_effect_bank_even_when_the_playback_graph_matches() {
     let carried = admit();
     let saved = carried.save().unwrap();
-    let mut content = carried.content().clone();
-    let mut graph = content.audio.as_ref().unwrap().graph().clone();
-    let mut rows: Vec<EffectBankRow> = graph.effect_bank.clone().into();
-    rows.push(EffectBankRow::new(
+    let current = carried.content().clone();
+    let graph = current.audio.as_ref().unwrap().graph().clone();
+    let rows: Vec<EffectBankRow> = graph.effect_bank.clone().into();
+    let silence = EffectBankRow::new(
         CueId::ContactSilence,
         SoundGroup::Contact,
         EffectOccasion::Usual,
         CueAllowance::Six,
-    ));
-    graph.effect_bank = EffectBank::new(rows).unwrap();
-    content.audio = Some(Box::new(super::Content::checked(graph, 1, 2).unwrap()));
+    );
+    let extended = sound::Content {
+        effect_bank: EffectBank::new(
+            rows.into_iter()
+                .chain([silence])
+                .collect::<Vec<EffectBankRow>>(),
+        )
+        .unwrap(),
+        ..graph
+    };
+    let content = crate::production::ProductionContent {
+        audio: Some(Box::new(super::Content::checked(extended, 1, 2).unwrap())),
+        ..current
+    };
     assert_eq!(
         Production::restore(&saved, content, crate::production::Rules::default()),
         Err(AdmissionFault::ContentChanged),
@@ -171,29 +182,23 @@ fn an_unknown_offer_and_a_missing_playback_clip_refuse_at_distinct_turns() {
     assert_eq!(restored_production.save().unwrap(), checkpoint);
 }
 
+const HELD_SERVICE: FrameCadence = FrameCadence {
+    effects: EffectCadence::AroundHeldService {
+        before: TurnCount::ZERO,
+        after: TurnCount::ZERO,
+    },
+    music: TurnCount::ZERO,
+};
+
 #[test]
 fn held_service_reports_each_clear_and_the_rejected_offer() {
     let mut production = admit();
-    let _ = production
-        .advance(
-            AudioFrame {
-                work: &[offer(CueId::Land)],
-                cadence: fixtures::busy_cadence(),
-            }
-            .into(),
-        )
-        .unwrap();
+    let _ = production.advance(busy(&[offer(CueId::Land)])).unwrap();
     let report = production
         .advance(
             AudioFrame {
                 work: &[EffectWork::Hold, offer(CueId::Door)],
-                cadence: FrameCadence {
-                    effects: EffectCadence::AroundHeldService {
-                        before: TurnCount::ZERO,
-                        after: TurnCount::ZERO,
-                    },
-                    music: TurnCount::ZERO,
-                },
+                cadence: HELD_SERVICE,
             }
             .into(),
         )
