@@ -107,25 +107,20 @@ struct ActorOffers {
     drawing: super::ActorPicture,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Untracked {
-    Nothing,
-}
-
 impl PopulationTurn for ActorOffers {
-    type Inputs = Untracked;
-    type Candidate = Untracked;
+    type Inputs = ();
+    type Candidate = ();
     type Deferred = super::ActorPicture;
     type Refusal = Infallible;
 
     fn turn(
         self,
         _: PopulationOffer,
-        _: &mut Untracked,
+        (): &mut (),
     ) -> Result<PopulationReceipt<Self::Candidate, Self::Deferred>, Self::Refusal> {
         Ok(PopulationReceipt {
             owner: OwnerCandidate {
-                candidate: Untracked::Nothing,
+                candidate: (),
                 deferred: self.drawing,
             },
             encounter: PopulationEncounter::QUIET,
@@ -542,7 +537,7 @@ fn run_cut(
         start: position,
         contact_geometry: ContactGeometry::Available,
     }
-    .run(Untracked::Nothing, sound);
+    .run((), sound);
     let result = cut.expect(&row.id);
     RanCut {
         report: result.player.map(Running::into_candidate),
