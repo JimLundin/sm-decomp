@@ -457,7 +457,7 @@ fn restored_journey(journey: &Journey, bank: &MusicBank) -> Journey {
 impl Journey {
     fn restore(&mut self, bank: &MusicBank) {
         let restored = restored_journey(self, bank);
-        assert_eq!(*self, restored);
+        assert_eq!(self, &restored);
         let Self {
             active,
             state,
@@ -489,7 +489,7 @@ impl Cut {
                     self.unsupported.as_ref().map(refusal_of),
                     "{at}"
                 );
-                assert_eq!(*journey, before, "{at}: rejected cut changed state");
+                assert_eq!(journey, &before, "{at}: rejected cut changed state");
                 assert_eq!(self.schedule.len(), 0, "{at}: rejected cut has no schedule");
                 journey.state.music().reply()
             }
@@ -836,7 +836,7 @@ fn file_stage(out: file_select::WayOut) -> FileSelectStage {
 fn round_trip(state: &OpeningMusicCheckpoint) -> OpeningMusicCheckpoint {
     let restored =
         toml::from_str(&toml::to_string(state).expect("a cut saves")).expect("a cut restores");
-    assert_eq!(*state, restored);
+    assert_eq!(state, &restored);
     restored
 }
 
@@ -893,7 +893,7 @@ impl Expected {
 
     fn check_music(&self, music: &sound::MusicRequestState, reply: &MusicReply, at: &str) {
         let state = music.checkpoint();
-        assert_eq!(*reply, music.reply(), "{at}: live music reply");
+        assert_eq!(reply, &music.reply(), "{at}: live music reply");
         assert_eq!(state.hold, self.hold, "{at}: hold");
         if let Some(waiting) = self.waiting {
             assert_eq!(reply.waiting, waiting, "{at}: waiting");

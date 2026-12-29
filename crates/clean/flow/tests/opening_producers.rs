@@ -79,7 +79,7 @@ fn two() -> FrameEnd {
 
 fn restore<T: Serialize + DeserializeOwned + Eq + core::fmt::Debug>(state: &T) -> T {
     let loaded = toml::from_str(&toml::to_string(state).unwrap()).unwrap();
-    assert_eq!(*state, loaded);
+    assert_eq!(state, &loaded);
     loaded
 }
 
@@ -87,7 +87,7 @@ fn restore_music(state: &OpeningMusicState) -> OpeningMusicState {
     let saved = toml::to_string(state).unwrap();
     let wire: flow::modes::SavedOpeningMusicState = toml::from_str(&saved).unwrap();
     let loaded = wire.restore(&bank()).unwrap();
-    assert_eq!(*state, loaded);
+    assert_eq!(state, &loaded);
     loaded
 }
 
