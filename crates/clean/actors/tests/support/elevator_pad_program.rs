@@ -398,7 +398,6 @@ fn show_index(row: usize) -> StepIndex {
 
 impl ElevatorPadProgramVector {
     pub(crate) fn check(&self) {
-        let program = self.program();
         match self {
             Self {
                 before: Some(before),
@@ -407,7 +406,7 @@ impl ElevatorPadProgramVector {
                 invalid: None,
                 ..
             } => {
-                self.check_playback(before, (steps, restores), &program);
+                self.check_playback(before, steps, restores);
             }
             Self {
                 before: None,
@@ -415,15 +414,16 @@ impl ElevatorPadProgramVector {
                 restore_after: None,
                 invalid: Some(invalid),
                 ..
-            } => self.check_invalid(invalid, &program),
+            } => self.check_invalid(invalid),
             _ => panic!("{} names either playback or invalid restores", self.id),
         }
     }
 
-    fn check_invalid(&self, invalid: &[InvalidRestore], program: &PadProgram) {
+    fn check_invalid(&self, invalid: &[InvalidRestore]) {
+        let program = self.program();
         let admitted: Vec<&InvalidRestore> = invalid
             .iter()
-            .filter_map(|row| row.restorable(program))
+            .filter_map(|row| row.restorable(&program))
             .collect();
         assert_eq!(
             admitted,
@@ -447,12 +447,8 @@ impl ElevatorPadProgramVector {
         first.program([second])
     }
 
-    fn check_playback(
-        &self,
-        before: &AssemblyRow,
-        (steps, restores): (&[TurnRow], &[usize]),
-        program: &PadProgram,
-    ) {
+    fn check_playback(&self, before: &AssemblyRow, steps: &[TurnRow], restores: &[usize]) {
+        let program = &self.program();
         let mut shaft = Shaft::before(before, program);
         let rules = self.rules.rules();
         let mut pending_restores = restores.iter().copied().peekable();
