@@ -165,7 +165,11 @@ impl MovingPlayer<'_> {
         play::admit_scroll_player(&self.state.samus, &self.inputs.items)
             .map_err(Fault::ScrollPlayer)?;
         let room = &self.state.passage.room;
-        let terrain = world::room(&room.blocks.cells, &room.content, &room.enemies);
+        let terrain = tilemap::RoomWorld {
+            cells: &room.blocks.cells,
+            content: &room.content,
+            enemies: &room.enemies,
+        };
         let world = super::ceres_doors::WithDoors::new(terrain, blocking);
         let player = play::Player {
             state: &self.state.samus,

@@ -1,7 +1,7 @@
 use super::Fault;
-use crate::production::world::Room;
 use actors::population::stage::{ShakeLayers, ShakeMotion, ShakeStart};
 use effects::quake::{QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeSize, ShakeOrder};
+use tilemap::RoomWorld;
 use types::Hitbox;
 
 pub(super) fn order(start: ShakeStart) -> Result<ShakeOrder, Fault> {
@@ -27,19 +27,19 @@ pub(super) fn order(start: ShakeStart) -> Result<ShakeOrder, Fault> {
 }
 
 pub(super) struct WithDoors<'a> {
-    geometry: Room<'a>,
+    geometry: RoomWorld<'a>,
     solid: Vec<Hitbox>,
 }
 
 impl<'a> WithDoors<'a> {
-    pub(super) fn movement(&self) -> Room<'_> {
-        Room {
+    pub(super) fn movement(&self) -> RoomWorld<'_> {
+        RoomWorld {
             enemies: &self.solid,
             ..self.geometry
         }
     }
 
-    pub(super) fn new(geometry: Room<'a>, blocking: &[Hitbox]) -> Self {
+    pub(super) fn new(geometry: RoomWorld<'a>, blocking: &[Hitbox]) -> Self {
         Self {
             solid: geometry.enemies.iter().chain(blocking).copied().collect(),
             geometry,
