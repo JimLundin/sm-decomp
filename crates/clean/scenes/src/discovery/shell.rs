@@ -22,8 +22,9 @@ fn scattered(index: usize, content: &FragmentContent) -> Option<FlyingFragment> 
     })
 }
 
-pub(crate) fn fly(fragments: &mut Fragments, cohort: &[FragmentContent], floor_y: i32) {
-    fragments.update(|fragment| flown(fragment, cohort, floor_y));
+#[must_use]
+pub(crate) fn flying(fragments: &Fragments, cohort: &[FragmentContent], floor_y: i32) -> Fragments {
+    fragments.updated(|&fragment| flown(fragment, cohort, floor_y))
 }
 
 fn flown(
