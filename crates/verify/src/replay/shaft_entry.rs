@@ -110,7 +110,7 @@ pub(crate) fn observed(record: &FrameRecord) -> Result<State, Outcome> {
 
 fn observed_placement(wram: &[u8]) -> Result<DoorPlacement, Outcome> {
     let get = |at| word(wram, at);
-    let width = get(source::ROOM_WIDTH_IN_BLOCKS.offset)?;
+    let width = get(source::ROOM_BLOCK_WIDTH.offset)?;
     Ok(if get(0x1c85)? == 0xba48 {
         let index = get(0x1cd5)? / 2;
         DoorPlacement::Pending(Pair {
@@ -491,8 +491,8 @@ struct RecordedCells {
 fn recorded_cells(record: &FrameRecord) -> Result<RecordedCells, Outcome> {
     let wram = &record.wram;
     let get = |at| word(wram, at);
-    let width = get(source::ROOM_WIDTH_IN_BLOCKS.offset)?;
-    let height = get(source::ROOM_HEIGHT_IN_BLOCKS.offset)?;
+    let width = get(source::ROOM_BLOCK_WIDTH.offset)?;
+    let height = get(source::ROOM_BLOCK_HEIGHT.offset)?;
     let length = usize::from(width).saturating_mul(usize::from(height));
     let words = source::LEVEL_DATA
         .read(wram)

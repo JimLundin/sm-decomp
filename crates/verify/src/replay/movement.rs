@@ -44,7 +44,7 @@ struct HorizontalMotion {
 
 impl HorizontalMotion {
     fn read(wram: &[u8], facing: Facing) -> Result<Self, Outcome> {
-        match word(wram, source::SAMUS_X_ACCEL_MODE)? {
+        match word(wram, source::SAMUS_ACCELERATION_MODE)? {
             0 => Ok(Self::new(Carry::FollowsPad, Side::of(facing))),
             1 => Ok(Self::new(Carry::CarriesOn, Side::of(facing.back()))),
             2 => Ok(Self::new(Carry::CarriesOn, Side::of(facing))),
@@ -121,7 +121,7 @@ pub(crate) fn observed_state(wram: &[u8]) -> Result<Samus, Outcome> {
     let bounces = observed_bounces(wram)?;
     let choices = Choices {
         latest: remembered_pose(wram, source::SAMUS_PREV_POSE)?.unwrap_or(pose),
-        before: remembered_pose(wram, source::SAMUS_LAST_DIFFERENT_POSE)?,
+        before: remembered_pose(wram, source::SAMUS_DIFFERENT_POSE)?,
     };
     let knockback = knockback(wram)?;
     Ok(Samus {
@@ -162,19 +162,15 @@ fn observed_run(
     HorizontalMotion { carry, way }: HorizontalMotion,
 ) -> Result<Run, Outcome> {
     Ok(Run {
-        speed: fixed(
-            wram,
-            source::SAMUS_X_BASE_SPEED,
-            source::SAMUS_X_BASE_SUBSPEED,
-        )?,
+        speed: fixed(wram, source::SAMUS_BASE_SPEED, source::SAMUS_BASE_SUBSPEED)?,
         way,
         carry,
         dash: fixed(
             wram,
-            source::SAMUS_X_EXTRA_RUN_SPEED,
-            source::SAMUS_X_EXTRA_RUN_SUBSPEED,
+            source::SAMUS_EXTRA_SPEED,
+            source::SAMUS_EXTRA_SUBSPEED,
         )?,
-        dashing: if word(wram, source::SAMUS_HAS_MOMENTUM_FLAG)? == 0 {
+        dashing: if word(wram, source::SAMUS_MOMENTUM_FLAG)? == 0 {
             Dashing::Off
         } else {
             Dashing::On
@@ -200,8 +196,8 @@ pub(crate) fn getaway(wram: &[u8]) -> Result<player::movement::Getaway, Outcome>
 
 pub(crate) fn jump_held(wram: &[u8]) -> Result<JumpHeld, Outcome> {
     Ok(JumpHeld {
-        frames: Wrapping(word(wram, source::SAMUS_JUMP_HELD_FRAMES)?),
-        before: if word(wram, source::SAMUS_POSE_INPUT_HANDLER)? == 0xE926 {
+        frames: Wrapping(word(wram, source::JUMP_HELD_FRAMES)?),
+        before: if word(wram, source::POSE_INPUT_HANDLER)? == 0xE926 {
             FrameBefore::LandedOrEnded
         } else {
             FrameBefore::Other
@@ -214,7 +210,7 @@ fn knockback(wram: &[u8]) -> Result<Knockback, Outcome> {
         .ok()
         .and_then(PushFrames::new)
         .ok_or_else(|| data_failure(None, "movement push time"))?;
-    let side = match word(wram, source::SAMUS_KNOCKBACK_X_DIRECTION)? {
+    let side = match word(wram, source::KNOCKBACK_X_DIRECTION)? {
         0 => Ok(Side::Left),
         1 => Ok(Side::Right),
         _ => Err(data_failure(None, "movement push side")),
@@ -396,7 +392,7 @@ pub(crate) fn borrowed(
         } else {
             ElevatorMotion::Held
         },
-        parity: if word(current, source::NMI_FRAME_COUNTER_WORD)? & 1 == 0 {
+        parity: if word(current, source::NMI_FRAME_COUNTER)? & 1 == 0 {
             Parity::Even
         } else {
             Parity::Odd
@@ -436,7 +432,7 @@ fn observed_appearance(
     let step = imported
         .step_of(AnimationFrame(word(wram, source::SAMUS_ANIM_FRAME)?))
         .ok_or_else(|| data_failure(None, "appearance observed playhead"))?;
-    let timer = u8::try_from(word(wram, source::SAMUS_ANIM_FRAME_TIMER)?)
+    let timer = u8::try_from(word(wram, source::SAMUS_ANIMATION_TIMER)?)
         .map_err(|_| data_failure(None, "appearance observed frame count"))?;
     let [laps, stage] = word(wram, source::SPEED_BOOSTER_LEVEL)?.to_le_bytes();
     let boost_stage = player::appearance::BoostStage::ALL
@@ -501,7 +497,7 @@ pub(crate) fn input_at(
         items: items(word(wram, source::EQUIPPED_ITEMS)?),
         ahead,
         elevator: elevator(wram)?,
-        parity: if word(wram, source::NMI_FRAME_COUNTER_WORD)? & 1 == 0 {
+        parity: if word(wram, source::NMI_FRAME_COUNTER)? & 1 == 0 {
             Parity::Even
         } else {
             Parity::Odd
@@ -630,8 +626,8 @@ struct MovementEntry {
 }
 
 fn level_cells(wram: &[u8], content: &Content) -> Result<MovementEntry, Outcome> {
-    let width = word(wram, source::ROOM_WIDTH_IN_BLOCKS)?;
-    let height = word(wram, source::ROOM_HEIGHT_IN_BLOCKS)?;
+    let width = word(wram, source::ROOM_BLOCK_WIDTH)?;
+    let height = word(wram, source::ROOM_BLOCK_HEIGHT)?;
     if width > 255 {
         Err(unsupported("movement wrapped level addressing"))
     } else {
@@ -835,9 +831,7 @@ fn expected_field(
         "movement.position.x" => fixed_at(source::SAMUS_X_POS, source::SAMUS_X_SUBPOS),
         "movement.position.y" => fixed_at(source::SAMUS_Y_POS, source::SAMUS_Y_SUBPOS),
         "movement.vertical_speed" => fixed_at(source::SAMUS_Y_SPEED, source::SAMUS_Y_SUBSPEED),
-        "movement.base-speed" => {
-            fixed_at(source::SAMUS_X_BASE_SPEED, source::SAMUS_X_BASE_SUBSPEED)
-        }
+        "movement.base-speed" => fixed_at(source::SAMUS_BASE_SPEED, source::SAMUS_BASE_SUBSPEED),
         "movement.travel.Left" => travel(Direction::Left),
         "movement.travel.Right" => travel(Direction::Right),
         "movement.travel.Up" => travel(Direction::Up),
