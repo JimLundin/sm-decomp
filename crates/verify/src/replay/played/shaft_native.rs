@@ -654,9 +654,18 @@ fn check_first_rumble(hall: &mut super::rows::Rows) -> Result<(), Outcome> {
     let before_first = hall.record(238)?;
     let first = hall.record(239)?;
     let published = hall.record(240)?;
-    assert!(super::is_finished(&before_first));
-    assert!(!super::is_finished(&first));
-    assert!(super::is_finished(&published));
+    assert_eq!(
+        super::tests::nmi_kind(&before_first),
+        Some(oracle_record::NmiKind::Requested)
+    );
+    assert_ne!(
+        super::tests::nmi_kind(&first),
+        Some(oracle_record::NmiKind::Requested)
+    );
+    assert_eq!(
+        super::tests::nmi_kind(&published),
+        Some(oracle_record::NmiKind::Requested)
+    );
     assert_eq!(overlay(&before_first)?, Overlay::Opening);
     assert_eq!(
         overlay(&first)?,

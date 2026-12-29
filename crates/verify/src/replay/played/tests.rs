@@ -141,6 +141,15 @@ pub(super) fn play_span(
     Ok(())
 }
 
+pub(super) const fn nmi_kind(
+    record: &oracle_record::FrameRecord,
+) -> Option<oracle_record::NmiKind> {
+    match record.cut {
+        oracle_record::Cut::NmiReturn(nmi) => Some(nmi.kind),
+        oracle_record::Cut::VblankWithoutNmi | oracle_record::Cut::NmiStillRunning { .. } => None,
+    }
+}
+
 pub(crate) fn diagnostic(text: &str) {
     use std::io::Write;
     writeln!(std::io::stdout().lock(), "{text}").unwrap();
@@ -418,8 +427,9 @@ fn carry_warning_defeat(fixture: &RoomFixture, row: &str, end: u64) {
             &mut rows,
             Playback::new(ready, ready_controller, COUNTDOWN_START_CUT..=end),
             |played, cut, _| {
-                assert!(
-                    played.view()?.progress == &expected,
+                assert_eq!(
+                    played.view()?.progress,
+                    &expected,
                     "{row} {cut} carried MainBoss"
                 );
                 before_passage = check_escape_clock(
