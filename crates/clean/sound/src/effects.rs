@@ -306,20 +306,20 @@ enum PartStep {
 
 impl PlayingPart {
     fn advance(&mut self) {
-        let PartState::Live(live) = &mut self.state else {
-            return;
-        };
-        match live.step(self.release) {
-            PartStep::KeepPart => {}
-            PartStep::WaitForRelease(left) => self.release = ReleaseMemory::Active(left),
-            PartStep::NextSpan => {
-                self.release = ReleaseMemory::Inactive;
-                let index = self.graph.span_index(live.cursor);
-                match self.graph.spans.get(index) {
-                    Some(span) => live.start_span(index, span),
-                    None => self.state = PartState::Finished,
+        match &mut self.state {
+            PartState::Live(live) => match live.step(self.release) {
+                PartStep::KeepPart => {}
+                PartStep::WaitForRelease(left) => self.release = ReleaseMemory::Active(left),
+                PartStep::NextSpan => {
+                    self.release = ReleaseMemory::Inactive;
+                    let index = self.graph.span_index(live.cursor);
+                    match self.graph.spans.get(index) {
+                        Some(span) => live.start_span(index, span),
+                        None => self.state = PartState::Finished,
+                    }
                 }
-            }
+            },
+            PartState::Finished => {}
         }
     }
 }
