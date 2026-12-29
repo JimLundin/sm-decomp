@@ -711,7 +711,6 @@ struct EnemyTable {
 struct CellTable {
     block: [u16; 2],
     kind: CellKind,
-    #[serde(default)]
     answer: AnswerName,
     names: Option<[u16; 2]>,
 }
@@ -1381,9 +1380,8 @@ impl CellKind {
     }
 }
 
-#[derive(Deserialize, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Deserialize, Clone, Copy, PartialEq, Eq)]
 enum AnswerName {
-    #[default]
     Solid,
     Air,
     Refused,
@@ -3037,7 +3035,7 @@ source = "constructed"
 entries = ["Landing"]
 rules = { speed_cap = "Wordwise", dash_gain = 0x0000_1000, aim_step = 0x0001_0000, elevator_descent = 0x0001_0000, jump_speed = 0x0004_E000, ground_pull = 0x0001_0000, crouch_lowers = 0x0005_0000, gravity = 0x0000_1C00, wall_reach = 0x0008_0000, small_body = 8, bounce_threshold = 3, move_limit = 15, push_rise = 0x0005_0000, push_gain = 0x0001_8000, push_brake = 0x0000_8000, push_top = 0x0005_0000, leap_gain = 0x0000_C000, leap_top = 0x0005_0000%0% }
 items = ["MorphBall"]
-world = { floor_top = 288, slope_floor = { block = [256, 272], surface = [16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16], factor = 0x1_00%1% }, slope_ceiling = { block = [256, 0], surface = [17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17]%2% }, stepped = { block = [0, 0], quarters = [["Open", "Open"], ["Open", "Open"]]%3% }, enemy = { centre = [8, 8], radius = [1, 1]%4% }, cells = [{ block = [16, 0], kind = "Spikes"%5% }]%6% }
+world = { floor_top = 288, slope_floor = { block = [256, 272], surface = [16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16], factor = 0x1_00%1% }, slope_ceiling = { block = [256, 0], surface = [17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17]%2% }, stepped = { block = [0, 0], quarters = [["Open", "Open"], ["Open", "Open"]]%3% }, enemy = { centre = [8, 8], radius = [1, 1]%4% }, cells = [{ block = [16, 0], kind = "Spikes", answer = "Solid"%5% }]%6% }
 before = { position = [0x0100_0000, 0x0100_0000], speed_y = { sign = "Positive", size = 0x0000_0000 }, motion = "Follows", vertical_motion = "MayMove", knockback = { time = 0, side = "Right", push = "None"%16% }%7% }
 lead_in = [
   { pose = { body = "Upright", action = "Still", facing = "Right", radius = [5, 21]%8% }, pad = [], jump_pressed = "NotPressed", hit = { side = "Left", time = 5%17% }%9% },
