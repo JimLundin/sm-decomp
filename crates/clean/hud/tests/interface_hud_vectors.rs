@@ -1179,7 +1179,11 @@ mod convert {
             let Pair { x, y } = place.place();
             let column = usize::try_from(x).map_err(|_| format!("no column {x}"))?;
             match y {
-                0 => opening.upper_row[column] = tile,
+                0 => opening
+                    .upper_row
+                    .get_mut(column)
+                    .expect("the upper row holds the column")
+                    .clone_from(&tile),
                 row => opening.lower_rows.set(
                     Pair {
                         x,
@@ -1198,7 +1202,13 @@ mod convert {
         for (place, &picture) in cells.ordered() {
             let Pair { x, y } = place.place();
             let index = |n: i32| usize::try_from(n).map_err(|_| format!("no preview cell {n}"));
-            preview[index(y)?][index(x)?] = PreviewCell::Shows(picture);
+            let row = index(y)?;
+            let column = index(x)?;
+            preview
+                .get_mut(row)
+                .and_then(|preview_row| preview_row.get_mut(column))
+                .expect("the preview holds the cell")
+                .clone_from(&PreviewCell::Shows(picture));
         }
         Ok(preview)
     }
