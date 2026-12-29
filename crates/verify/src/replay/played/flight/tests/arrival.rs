@@ -180,7 +180,7 @@ fn reload_pending(
     held: &game::production::SavedProduction,
     fixture: &played::tests::RoomFixture,
 ) -> Production {
-    assert_eq!(fresh.save().unwrap(), *held, "pending room");
+    assert_eq!(&fresh.save().unwrap(), held, "pending room");
     Production::start(
         &fixture.content.assets,
         game::production::played::front_end::Rules::REFERENCE,

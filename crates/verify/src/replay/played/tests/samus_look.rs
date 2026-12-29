@@ -151,7 +151,7 @@ fn check_restore_order(fixture: &RoomFixture, plain: &Production, rows: &played:
         let cold = plain.restore_from(saved).unwrap();
         later = later.restore_from(saved).unwrap();
         assert!(cold == later, "restore backwards at {cut}");
-        assert!(cold.save().unwrap() == *saved, "fresh receiver at {cut}");
+        assert!(&cold.save().unwrap() == saved, "fresh receiver at {cut}");
     }
 }
 
@@ -195,7 +195,7 @@ fn check_switched_looks(
         "switched look shows the replacement"
     );
     assert!(
-        active.save().unwrap() == *saved,
+        &active.save().unwrap() == saved,
         "switched look keeps the save"
     );
     check_refused_look(&mut active, pack, saved, &expected);
@@ -211,16 +211,16 @@ fn check_cleared_look(
 ) {
     active.switch_look(None).unwrap();
     assert!(
-        shown(active) == *original,
+        &shown(active) == original,
         "cleared look shows the original"
     );
     mounted.switch_look(None).unwrap();
     assert!(
-        shown(&mounted.restore_from(saved).unwrap()) == *original,
+        &shown(&mounted.restore_from(saved).unwrap()) == original,
         "cleared mounted restore shows the original"
     );
     assert!(
-        active.save().unwrap() == *saved,
+        &active.save().unwrap() == saved,
         "cleared look keeps the save"
     );
 }
@@ -245,11 +245,11 @@ fn check_refused_look(
         ))
     );
     assert!(
-        shown(active) == *expected,
+        &shown(active) == expected,
         "refused look keeps the replacement"
     );
     assert!(
-        shown(&active.restore_from(saved).unwrap()) == *expected,
+        &shown(&active.restore_from(saved).unwrap()) == expected,
         "restore keeps the replacement"
     );
 }
