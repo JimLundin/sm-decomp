@@ -2,7 +2,7 @@ use crate::FrameRecord;
 use crate::codec::{self, CodecError, Reader, WireField};
 
 pub const LEAN_HEAD: &str = "# sm-decomp record cache lean 3";
-pub const MAGIC: [u8; 4] = *b"SMFL";
+pub const MAGIC: &[u8; 4] = b"SMFL";
 pub const VERSION: u8 = 2;
 pub const KEY_INTERVAL: usize = 256;
 
@@ -142,7 +142,7 @@ fn write_header(
     lengths: MemoryLengths,
     out: &mut Vec<u8>,
 ) -> Result<(), CodecError> {
-    out.extend_from_slice(&MAGIC);
+    out.extend_from_slice(MAGIC);
     out.push(VERSION);
     out.push(match encoding {
         Encoding::Whole => b'W',
