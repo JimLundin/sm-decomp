@@ -50,6 +50,26 @@ pub enum IntroWork<Picture> {
 }
 
 impl<Picture> IntroWork<Picture> {
+    fn held(
+        needed: Option<IntroRoom>,
+        kind: SceneWorkKind,
+        frame: HeldFrame,
+        sample: IntroSample,
+    ) -> Self {
+        match needed {
+            Some(requirement) => Self::AwaitingRoom {
+                room: requirement,
+                frame: Box::new(frame),
+                sample,
+            },
+            None => Self::AwaitingSceneEnd {
+                kind,
+                frame: Box::new(frame),
+                sample,
+            },
+        }
+    }
+
     #[must_use]
     pub const fn awaited_room(&self) -> Option<IntroRoom> {
         match self {
@@ -283,13 +303,7 @@ impl<Picture> CutRun<'_, Picture> {
             pressed: cut.pressed,
             music: cut.music.clone(),
         };
-        self.events.extend([
-            IntroCutEvent::Sampled {
-                pressed: sample.pressed,
-                music: sample.music.clone(),
-            },
-            IntroCutEvent::DrawAsked,
-        ]);
+        self.sampled(&sample);
         let kind = if state.scene.stage == IntroStage::Begins {
             SceneWorkKind::OpeningSetup
         } else {
@@ -307,18 +321,17 @@ impl<Picture> CutRun<'_, Picture> {
         }
         let needed = find_room_transition(&frame.stage_step, RoomTransition::FinalTurn)
             .or_else(|| state.scene.stage.room());
-        state.work = match needed {
-            Some(requirement) => IntroWork::AwaitingRoom {
-                room: requirement,
-                frame: Box::new(frame),
-                sample,
+        state.work = IntroWork::held(needed, kind, frame, sample);
+    }
+
+    fn sampled(&mut self, sample: &IntroSample) {
+        self.events.extend([
+            IntroCutEvent::Sampled {
+                pressed: sample.pressed,
+                music: sample.music.clone(),
             },
-            None => IntroWork::AwaitingSceneEnd {
-                kind,
-                frame: Box::new(frame),
-                sample,
-            },
-        };
+            IntroCutEvent::DrawAsked,
+        ]);
     }
 
     fn end_scene_work(&mut self, state: &mut IntroTiming<Picture>) {
