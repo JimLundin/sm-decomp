@@ -11,7 +11,6 @@ description = "Record and input admission, the indexed production replay runner 
 path = "src/lib.rs"
 
 [dependencies]
-thiserror = { workspace = true }
 sound = { path = "../clean/sound" }
 canonical = { path = "../canonical" }
 actors = { path = "../clean/actors" }
