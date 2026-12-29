@@ -303,7 +303,7 @@ fn every_cleanup_fixture_admission_vector_passes() {
         for row in &vector.cases {
             let bounds = row.range.range(rules(Some(vector.slots)).slots);
             assert_eq!(
-                bounds.is_ok(),
+                bounds.is_some(),
                 row.accepted == FixtureCheck::Yes,
                 "{}",
                 vector.id
@@ -534,20 +534,21 @@ fn projected_point(write: &SpritePlacedPiece) -> DrawPoint {
 }
 
 fn translated_boxes(request: &SpriteDrawRequest<'_>) -> Vec<[i16; 4]> {
-    let Pair { x, y } = request.place;
     request
         .figure
         .contact_boxes()
         .iter()
-        .map(move |offsets| {
-            [
-                x.strict_add(offsets.left()),
-                y.strict_add(offsets.top()),
-                x.strict_add(offsets.right()),
-                y.strict_add(offsets.bottom()),
-            ]
-        })
+        .map(|offsets| translated_box(request.place, offsets))
         .collect()
+}
+
+fn translated_box(Pair { x, y }: Pair<i16>, offsets: &ContactBoxOffsets) -> [i16; 4] {
+    [
+        x.strict_add(offsets.left()),
+        y.strict_add(offsets.top()),
+        x.strict_add(offsets.right()),
+        y.strict_add(offsets.bottom()),
+    ]
 }
 
 #[test]

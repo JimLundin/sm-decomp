@@ -5,8 +5,9 @@ use hud::{
     Ammo, BegunCountdown, CancelButton, ClickContext, ColourSet, Controls, Countdown, CountdownAge,
     CountdownInputs, CountdownPlace, CountdownRuns, Dropped, FinishedFrames, Flip, FrameCount,
     FrameInputs, Grid, HerMap, HudEvent, HudGrid, HudPictures, HudState, Icons, Look, MapCellSet,
-    MiniMapInputs, MiniMapPower, MovedBy, Pair, Picture, Room, Rules, SelectButton, Selectable,
-    Selection, Shown, StartTime, StockAtStart, Tile, TimeLeft, UnsupportedFrame,
+    MiniMapInputs, MiniMapPower, MovedBy, Pair, Picture, RejectedCountdown, Room, Rules,
+    SelectButton, Selectable, Selection, Shown, StartTime, StockAtStart, Tile, TimeLeft,
+    UnsupportedFrame,
 };
 use sound::{
     CueAllowance, CueId, CueQueue, EffectBank, EffectBankRow, EffectDisposition, EffectOccasion,
@@ -487,7 +488,10 @@ fn a_begun_countdown_round_trips_and_its_parts_keep_their_ranges() {
             max: 96
         })
     );
-    assert_eq!(TimeLeft::try_from(600_000).ok(), None);
+    assert_eq!(
+        TimeLeft::try_from(600_000),
+        Err(RejectedCountdown::TimeTooLong)
+    );
     for outside in [
         Pair {
             x: 220 * 256 + 1,
@@ -498,7 +502,11 @@ fn a_begun_countdown_round_trips_and_its_parts_keep_their_ranges() {
             y: 48 * 256 - 1,
         },
     ] {
-        assert_eq!(CountdownPlace::try_from(outside).ok(), None, "{outside:?}");
+        assert_eq!(
+            CountdownPlace::try_from(outside),
+            Err(RejectedCountdown::PlaceOffSlide),
+            "{outside:?}"
+        );
     }
 }
 

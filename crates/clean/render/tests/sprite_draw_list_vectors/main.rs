@@ -213,14 +213,11 @@ struct HiddenRow {
 }
 
 impl HiddenRow {
-    fn range(
-        self,
-        table: TableSize,
-    ) -> Result<Option<std::ops::RangeInclusive<u16>>, &'static str> {
+    fn range(self, table: TableSize) -> Option<Option<std::ops::RangeInclusive<u16>>> {
         match (self.from, self.to) {
-            (None, None) => Ok(None),
-            (Some(from), Some(to)) if from <= to && to < table.slots() => Ok(Some(from..=to)),
-            _ => Err("cleanup needs two ordered endpoints inside the table"),
+            (None, None) => Some(None),
+            (Some(from), Some(to)) if from <= to && to < table.slots() => Some(Some(from..=to)),
+            _ => None,
         }
     }
 }
@@ -300,21 +297,21 @@ fn flip(word: Option<&String>) -> Flip {
 }
 
 fn piece_rows(rows: &[PieceRow]) -> Vec<SpritePiece> {
-    rows.iter()
-        .flat_map(|row| {
-            let piece = SpritePiece {
-                offset: PieceOffset::new(row.x, row.y).expect("an x offset of -256 to 255"),
-                look: SpriteLook {
-                    size: row.size.unwrap_or(SpriteSize::Small),
-                    picture: row.picture,
-                    colour_row: row.row.unwrap_or(SpriteColourRow::FIRST),
-                    priority: row.priority.unwrap_or(SpritePriority::BEHIND_ALL),
-                    flip: flip(row.flip.as_ref()),
-                },
-            };
-            std::iter::repeat_n(piece, row.count.unwrap_or(1))
-        })
-        .collect()
+    rows.iter().flat_map(repeated_piece).collect()
+}
+
+fn repeated_piece(row: &PieceRow) -> std::iter::RepeatN<SpritePiece> {
+    let piece = SpritePiece {
+        offset: PieceOffset::new(row.x, row.y).expect("an x offset of -256 to 255"),
+        look: SpriteLook {
+            size: row.size.unwrap_or(SpriteSize::Small),
+            picture: row.picture,
+            colour_row: row.row.unwrap_or(SpriteColourRow::FIRST),
+            priority: row.priority.unwrap_or(SpritePriority::BEHIND_ALL),
+            flip: flip(row.flip.as_ref()),
+        },
+    };
+    std::iter::repeat_n(piece, row.count.unwrap_or(1))
 }
 
 fn figures(rows: &FigureRows) -> BTreeMap<String, SpriteFigure> {
@@ -725,7 +722,14 @@ fn check_frame(vector: &FrameVector) {
     let hidden = frame
         .hidden
         .map(|slots| slots.first.get()..=slots.last.get());
-    assert_eq!(hidden, vector.hidden.range(rules.slots).unwrap(), "cleanup");
+    assert_eq!(
+        hidden,
+        vector
+            .hidden
+            .range(rules.slots)
+            .expect("cleanup needs two ordered endpoints inside the table"),
+        "cleanup"
+    );
     check_survivors(vector, &frame);
 }
 

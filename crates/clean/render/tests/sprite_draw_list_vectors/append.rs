@@ -199,16 +199,16 @@ fn every_append_plan_passes() {
     let vectors = fixtures().append;
     let order = SpriteFrameOrder::only(SpriteLayer::SceneObjects);
     for vector in &vectors {
-        let mut cursor = SlotsUsed::restore(Rules::REFERENCE, vector.start).unwrap();
+        let start = SlotsUsed::restore(Rules::REFERENCE, vector.start).unwrap();
         assert_ne!(
             vector.groups.len(),
             0,
             "{}: groups must contain a group",
             vector.id
         );
-        for group in &vector.groups {
-            cursor = group.check(&order, cursor, &vector.id);
-        }
+        let mut cursor = vector.groups.iter().fold(start, |cursor, group| {
+            group.check(&order, cursor, &vector.id)
+        });
         let hidden = finish_checked(Rules::REFERENCE, &mut cursor)
             .unwrap()
             .map(hidden_range);
@@ -268,14 +268,25 @@ impl OrderedVector {
 
     fn check_calls(&self, offerings: &[SpriteDrawRequest<'_>], calls: &[CallRow], field: &str) {
         let rules = rules(Some(self.slots));
-        let mut cursor = SlotsUsed::restore(rules, self.start.unwrap_or(0)).unwrap();
+        let start = SlotsUsed::restore(rules, self.start.unwrap_or(0)).unwrap();
         assert_ne!(calls.len(), 0, "{}: {field} must contain a call", self.id);
-        for call in calls {
-            let requests = Vec::from_iter(call.requests.iter().map(|&index| offerings[index]));
-            let result = contribution(rules, &self.order, cursor, &requests);
-            cursor = call.check_result(result, cursor, &self.id);
-            assert_eq!(cursor, SlotsUsed(call.next), "{}", self.id);
-        }
+        let _ = calls.iter().fold(start, |cursor, call| {
+            self.next_cursor(rules, offerings, cursor, call)
+        });
+    }
+
+    fn next_cursor(
+        &self,
+        rules: Rules,
+        offerings: &[SpriteDrawRequest<'_>],
+        cursor: SlotsUsed,
+        call: &CallRow,
+    ) -> SlotsUsed {
+        let requests = Vec::from_iter(call.requests.iter().map(|&index| offerings[index]));
+        let result = contribution(rules, &self.order, cursor, &requests);
+        let next = call.check_result(result, cursor, &self.id);
+        assert_eq!(next, SlotsUsed(call.next), "{}", self.id);
+        next
     }
 }
 
