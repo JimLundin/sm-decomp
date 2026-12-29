@@ -412,24 +412,28 @@ fn destinations(image: Lorom<'_>, door_list: u16) -> Vec<u16> {
         .collect()
 }
 
+fn room_states(rom: &Rom, keys: &[RoomKey]) -> usize {
+    keys.iter().map(|&key| version_states(rom, key)).sum()
+}
+
+fn version_states(rom: &Rom, key: RoomKey) -> usize {
+    decode(rom.lorom(), key)
+        .expect("room version content")
+        .states()
+        .len()
+}
+
 #[test]
 #[ignore = "requires the player's ROM"]
 fn all_room_versions_decode() {
     let rom = player_rom();
     let population = population(rom.lorom());
-    let states = |keys: &[RoomKey]| {
-        keys.iter()
-            .map(|&key| {
-                decode(rom.lorom(), key)
-                    .expect("room version content")
-                    .states()
-                    .len()
-            })
-            .sum::<usize>()
-    };
     assert_eq!(population.rooms.len(), 261);
-    assert_eq!(states(&population.rooms), 322);
-    assert_eq!(states(&[0xB3E1, 0xE82C].map(RoomKey::from_room_pointer)), 2);
+    assert_eq!(room_states(&rom, &population.rooms), 322);
+    assert_eq!(
+        room_states(&rom, &[0xB3E1, 0xE82C].map(RoomKey::from_room_pointer)),
+        2
+    );
 }
 
 #[test]

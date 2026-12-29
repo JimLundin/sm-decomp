@@ -74,12 +74,17 @@ impl RoomVideoWitnesses {
 }
 
 fn has_distinct_places(pictures: &[Point]) -> bool {
-    pictures.iter().enumerate().all(|(at, point)| {
-        pictures
-            .iter()
-            .take(at)
-            .all(|earlier| earlier.row != point.row || earlier.cut != point.cut)
-    })
+    pictures
+        .iter()
+        .enumerate()
+        .all(|(at, point)| is_new_place(pictures, at, point))
+}
+
+fn is_new_place(pictures: &[Point], at: usize, point: &Point) -> bool {
+    pictures
+        .iter()
+        .take(at)
+        .all(|earlier| earlier.row != point.row || earlier.cut != point.cut)
 }
 
 impl Picture {
