@@ -1098,7 +1098,7 @@ impl Run {
         let map = &witnesses.early_map;
         if map.window.row == row && start < map.window.last && end >= map.window.first {
             let window = super::index::Window {
-                row,
+                row: row.to_owned(),
                 origin: map.window.first.saturating_sub(1),
                 cuts: map.window.first..=map.window.last,
             };

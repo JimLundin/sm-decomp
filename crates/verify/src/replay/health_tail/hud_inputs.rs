@@ -152,7 +152,7 @@ impl HudCursor {
 pub(crate) fn load(
     file: &FixtureFile,
     native: &Path,
-    window: &Window<'_>,
+    window: &Window,
     origin: &Origin,
 ) -> Result<Vec<FrameInputs>, Outcome> {
     let Origin {
@@ -173,7 +173,7 @@ pub(crate) fn load(
     Ok(frames)
 }
 
-fn schedule(source: &HudOperands, window: &Window<'_>, origin_pin: &str) -> Result<(), Outcome> {
+fn schedule(source: &HudOperands, window: &Window, origin_pin: &str) -> Result<(), Outcome> {
     if source.format != "ceres-health-hud-operands-v2"
         || source.row != window.row
         || source.initial_cut != window.origin

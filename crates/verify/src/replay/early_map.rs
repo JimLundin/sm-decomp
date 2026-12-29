@@ -47,11 +47,7 @@ pub(crate) struct Expectations {
 
 const EARLY_FIELDS: usize = 4;
 
-fn check_alignment(
-    window: &Window<'_>,
-    captured: &Expected,
-    carried: &Carried,
-) -> Result<(), Outcome> {
+fn check_alignment(window: &Window, captured: &Expected, carried: &Carried) -> Result<(), Outcome> {
     let &carry_cut = window.cuts.start();
     let &map_cut = window.cuts.end();
     let [first, second] = &captured.opportunity;
@@ -98,12 +94,12 @@ fn check_carry(
 impl Expectations {
     pub(crate) fn for_played(
         file: &FixtureFile,
-        window: &Window<'_>,
+        window: &Window,
         sources: &Sources,
         content: &ordinary::Content,
     ) -> Result<Self, Outcome> {
         let &last = window.cuts.end();
-        let mut cache = super::row_cache(sources, window.row, last)?;
+        let mut cache = super::row_cache(sources, &window.row, last)?;
         Self::load(window, file.read(&sources.native)?, &mut cache, content)
     }
 
@@ -130,7 +126,7 @@ impl Expectations {
     }
 
     fn load(
-        window: &Window<'_>,
+        window: &Window,
         captured: Expected,
         cache: &mut Cache,
         content: &ordinary::Content,

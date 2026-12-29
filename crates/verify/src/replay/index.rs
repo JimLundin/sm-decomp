@@ -670,20 +670,20 @@ pub enum IndexFault {
     DuplicateSelection(CaseId),
 }
 
-pub(crate) struct Window<'a> {
-    pub row: &'a str,
+pub(crate) struct Window {
+    pub row: String,
     pub origin: u64,
     pub cuts: std::ops::RangeInclusive<u64>,
 }
 
-impl Window<'_> {
-    pub(crate) fn after(case: &Case, origin: u64) -> Result<Window<'_>, super::result::Outcome> {
+impl Window {
+    pub(crate) fn after(case: &Case, origin: u64) -> Result<Self, super::result::Outcome> {
         let first = origin
             .checked_add(1)
             .filter(|&cut| cut <= case.end.cut_inclusive)
             .ok_or_else(|| super::data_failure(Some(origin), "empty replay window"))?;
-        Ok(Window {
-            row: &case.row,
+        Ok(Self {
+            row: case.row.clone(),
             origin,
             cuts: first..=case.end.cut_inclusive,
         })
@@ -703,7 +703,7 @@ impl Case {
         }
     }
 
-    pub(crate) fn cache_window(&self) -> Result<Window<'_>, super::result::Outcome> {
+    pub(crate) fn cache_window(&self) -> Result<Window, super::result::Outcome> {
         let Start::CacheCut { frame } = self.start else {
             return Err(super::data_failure(None, "cache window origin"));
         };
