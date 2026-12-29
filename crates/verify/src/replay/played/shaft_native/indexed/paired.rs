@@ -689,7 +689,7 @@ fn check_discarded_arrival(
         run.view()?.video.standard_objects()
     );
     assert!(
-        right.video.video.memory == *initial,
+        &right.video.video.memory == initial,
         "discarded Arrival picture at {cut}"
     );
     if cut < 192 {

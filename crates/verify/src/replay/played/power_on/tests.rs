@@ -1219,7 +1219,7 @@ impl DiscoveryPlay {
                 report,
                 "report at {cut}"
             );
-            assert_eq!(*fork, self.run.production, "restored Discovery at {cut}");
+            assert_eq!(fork, &self.run.production, "restored Discovery at {cut}");
         }
         let interrupted = self.observe(observed, report);
         DiscoveryTally {

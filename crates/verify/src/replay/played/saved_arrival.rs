@@ -217,7 +217,7 @@ fn held_dispatch(production: &Production) -> Production {
 }
 
 fn retired_dispatch(whole: &Production, mut split: Production, end: front_end::Cut<'_>) {
-    assert!(*whole == split, "split dispatch must commit the same world");
+    assert!(whole == &split, "split dispatch must commit the same world");
     assert_eq!(
         split.advance(SceneFrame::FrontEnd(end).into()).err(),
         Some(game::production::ProductionFault::Unsupported(
@@ -947,7 +947,7 @@ fn check_saved_hud(
     cut: usize,
 ) {
     assert!(
-        room(production).hud.explored == *before_hud,
+        &room(production).hud.explored == before_hud,
         "saved Ceres map"
     );
     assert_eq!(

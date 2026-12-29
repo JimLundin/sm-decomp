@@ -145,7 +145,7 @@ impl Scenario {
             fresh.passage.room.blocks.cells == state.passage.room.blocks.cells,
             "checkpoint restores live room geometry"
         );
-        assert!(fresh == *state, "checkpoint restores the passage and Samus");
+        assert!(&fresh == state, "checkpoint restores the passage and Samus");
         fresh
     }
 
