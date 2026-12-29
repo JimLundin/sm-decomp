@@ -102,7 +102,7 @@ impl Content {
             standing: Some(assets.standing_samus.clone()),
             graphics: Some(Arc::clone(&assets.ceres.graphics)),
             shaft_track: Some(shaft::track(&assets.ceres.graphics.shaft)),
-            wall_jump_dust_art: Some(assets.ceres.wall_jump_dust),
+            jump_dust_art: Some(assets.ceres.wall_jump_dust),
             depths: assets.looks.depths,
             door_program: assets.looks.door_program.clone(),
             vent_content: assets.looks.shaft_vents.clone(),

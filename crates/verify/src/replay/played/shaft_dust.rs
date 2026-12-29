@@ -149,7 +149,7 @@ pub(crate) fn observations(
         let looks = run
             .played
             .content()
-            .wall_jump_dust_art
+            .jump_dust_art
             .as_ref()
             .map(|art| &art.looks)
             .ok_or_else(|| data_failure(None, "wall-jump dust art"))?;

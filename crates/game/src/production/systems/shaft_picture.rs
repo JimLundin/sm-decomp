@@ -84,7 +84,7 @@ pub(crate) fn encode(
                 overlay(batch, art, request, content.depths.overlay).map_err(Fault::Sprites)?;
             }
             ShaftSprite::Dust(dust) => {
-                dust::append(batch, dust, content.wall_jump_dust_art.as_ref())?;
+                dust::append(batch, dust, content.jump_dust_art.as_ref())?;
             }
             ShaftSprite::Standing(standing) => {
                 let body = content
