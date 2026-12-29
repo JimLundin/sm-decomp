@@ -765,10 +765,10 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
         .expect("Options did not report the saved Arrival");
     assert_eq!(
         report.cartridge_work,
-        Some((
-            ::save_files::FrameOfWork::Options(Settings::default()),
-            ::save_files::SaveWork::SettingsFollowed
-        ))
+        Some(super::CartridgeWork {
+            frame: ::save_files::FrameOfWork::Options(Settings::default()),
+            receipt: ::save_files::SaveWork::SettingsFollowed,
+        })
     );
     assert_ne!(
         state

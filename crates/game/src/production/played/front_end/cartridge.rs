@@ -16,6 +16,12 @@ use scenes::file_select::MenuPhase;
 use types::file_select::Slot;
 use types::{ControllerButton, Set};
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CartridgeWork {
+    pub frame: FrameOfWork,
+    pub receipt: SaveWork,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Cartridge {
     pub state: SaveFilesState,
@@ -116,10 +122,18 @@ impl Cartridge {
     pub(in crate::production) fn arrival_published(
         &mut self,
         format: &Format,
-    ) -> Result<(FrameOfWork, SaveWork), Fault> {
-        let arrival = FrameOfWork::Arrival;
-        let receipt = self.frame_end_report(format, arrival, CutEnd::Finished)?;
-        Ok((arrival, receipt))
+    ) -> Result<CartridgeWork, Fault> {
+        self.work_receipt(format, FrameOfWork::Arrival, CutEnd::Finished)
+    }
+
+    fn work_receipt(
+        &mut self,
+        format: &Format,
+        frame: FrameOfWork,
+        cut: CutEnd,
+    ) -> Result<CartridgeWork, Fault> {
+        let receipt = self.frame_end_report(format, frame, cut)?;
+        Ok(CartridgeWork { frame, receipt })
     }
 
     pub(in crate::production) fn frame_end_report(
@@ -282,8 +296,7 @@ impl State {
             after_screen(self, &next)
         };
         if let Some(work) = ran {
-            let receipt = save.frame_end_report(format, work, cut)?;
-            report.cartridge_work = Some((work, receipt));
+            report.cartridge_work = Some(save.work_receipt(format, work, cut)?);
         }
         let cartridge_boot = self.finish_boot(&next, &mut save, format)?;
         *self = next;
