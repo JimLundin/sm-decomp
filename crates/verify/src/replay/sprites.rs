@@ -258,7 +258,6 @@ impl Sprite {
         Pair { x, y }: Pair<u8>,
         ObjectSize { width, height }: ObjectSize,
     ) -> Option<SpriteTile> {
-        const NAME_ROW_TILES: usize = 16;
         let flip_x = AxisFlip::from_mask(u16::from(self.attributes & 0x40));
         let flip_y = AxisFlip::from_mask(u16::from(self.attributes & 0x80));
         let shown_x = self.tile_x(x);
@@ -274,14 +273,13 @@ impl Sprite {
         } else {
             let page = self.page(settings);
             let colour = self.colour();
-            let tile = usize::from(self.tile);
-            let column =
-                tile.strict_add(usize::from(flipped_offset(x, width, flip_x))) % NAME_ROW_TILES;
-            let row = tile.strict_add(
-                usize::from(flipped_offset(y, height, flip_y)).strict_mul(NAME_ROW_TILES),
-            ) & 0xf0;
-            let address = page.strict_add((row | column).strict_mul(TILE_WORDS))
-                % game::state::video::VRAM_WORDS;
+            let named = self.named_tile(
+                Pair { x, y },
+                ObjectSize { width, height },
+                [flip_x, flip_y],
+            );
+            let address =
+                page.strict_add(named.strict_mul(TILE_WORDS)) % game::state::video::VRAM_WORDS;
             Some(SpriteTile {
                 address,
                 colour,
@@ -292,6 +290,22 @@ impl Sprite {
                 location: Pair { x, y },
             })
         }
+    }
+
+    fn named_tile(
+        &self,
+        Pair { x, y }: Pair<u8>,
+        ObjectSize { width, height }: ObjectSize,
+        [flip_x, flip_y]: [AxisFlip; 2],
+    ) -> usize {
+        const NAME_ROW_TILES: usize = 16;
+        let tile = usize::from(self.tile);
+        let column =
+            tile.strict_add(usize::from(flipped_offset(x, width, flip_x))) % NAME_ROW_TILES;
+        let row = tile
+            .strict_add(usize::from(flipped_offset(y, height, flip_y)).strict_mul(NAME_ROW_TILES))
+            & 0xf0;
+        row | column
     }
 
     fn inks(&self, piece: &SpriteTile, art: &data::assets::art::Tile) -> Vec<SpriteInk> {

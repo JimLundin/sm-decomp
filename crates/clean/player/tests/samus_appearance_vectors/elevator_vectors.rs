@@ -458,9 +458,16 @@ fn publish(
     live_picture: &mut Vec<BodyPlacement>,
     live_rows: &mut EnumMap<BodyRow, Option<String>>,
 ) {
-    if !matches!(opportunity, Opportunity::Publish) {
-        return;
+    if matches!(opportunity, Opportunity::Publish) {
+        publish_pending(pending, live_picture, live_rows);
     }
+}
+
+fn publish_pending(
+    pending: &mut Option<ElevatorBody<&String>>,
+    live_picture: &mut Vec<BodyPlacement>,
+    live_rows: &mut EnumMap<BodyRow, Option<String>>,
+) {
     let work = pending.take().expect("publication of prepared room work");
     *live_picture = work.placements;
     for (row, strip) in work.strips {
