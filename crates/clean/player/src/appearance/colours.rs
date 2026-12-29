@@ -145,7 +145,7 @@ impl<T> Reading<T> {
     pub fn read(self) -> Result<T, Unrecognized> {
         match self {
             Self::Read(value) => Ok(value),
-            Self::Unreadable => Err(Unrecognized),
+            Self::Unreadable => Err(Unrecognized::Unreadable),
         }
     }
 }
@@ -205,7 +205,9 @@ pub enum DryColourReset {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Unrecognized;
+pub enum Unrecognized {
+    Unreadable,
+}
 
 pub(super) struct DryColours {
     pub(super) sequences: ColourSequences,

@@ -73,7 +73,7 @@ impl Outcome {
     const fn expected(self) -> Result<Pulsed, Unrecognized> {
         match self {
             Self::Pulsed => Ok(Pulsed),
-            Self::Unrecognized => Err(Unrecognized),
+            Self::Unrecognized => Err(Unrecognized::Unreadable),
         }
     }
 }
