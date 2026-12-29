@@ -202,17 +202,16 @@ impl BurstTrack {
         if cursor.at == clip::START.at {
             cursor.counter.is_none()
         } else {
-            let admitted = clip::can_admit(
+            clip::can_admit(
                 program::Cursor {
                     counter: None,
                     ..cursor
                 },
                 self.program(),
-            );
-            match cursor.counter {
-                Some(counter) => admitted && self.has_repeat_after(counter),
-                None => admitted,
-            }
+            ) && cursor
+                .counter
+                .iter()
+                .all(|&counter| self.has_repeat_after(counter))
         }
     }
 }

@@ -13,8 +13,9 @@ impl IntroState {
     }
 
     const fn hide_baby(&mut self) {
-        let leaving = matches!(self.stage, IntroStage::ToText | IntroStage::OutOfDelivery);
-        if leaving && self.dissolve == 0 {
+        if matches!(self.stage, IntroStage::ToText | IntroStage::OutOfDelivery)
+            && self.dissolve == 0
+        {
             self.baby = None;
         }
     }

@@ -138,11 +138,10 @@ impl HudState {
 
     fn icon_appears(&mut self, pictures: &HudPictures, item: Selectable) {
         let top_left = icon_top_left(item);
-        let shows_blank_picture = matches!(
+        if matches!(
             self.grid.get(top_left),
             Some(tile) if tile.look.picture == pictures.blank
-        );
-        if shows_blank_picture {
+        ) {
             self.write(laid(top_left, pictures.icons.of(item)), PLAIN);
         }
     }
