@@ -138,29 +138,8 @@ fn invented_names_and_room_silence_are_invalid_active_choices() {
 
 #[test]
 fn a_saved_countdown_keeps_the_active_command_and_waiting_order() {
-    let mut wram = music_memory();
-    write_word(&mut wram, START, 14);
-    write_word(&mut wram, NEXT, 2);
-    write_word(&mut wram, ACTIVE, 7);
-    write_word(&mut wram, REMAINING, 3);
-    write_word(&mut wram, COMMANDS + 14, 7);
-    write_word(&mut wram, DELAYS + 14, 8);
-    write_word(&mut wram, DELAYS, 14);
-    write_word(&mut wram, COMMANDS, 5);
-    write_word(&mut wram, HOLD, 4);
-    let mut state = restore(&wram, SetUpload::Idle);
-    assert_eq!(state.reply().waiting, MusicWaiting::Pending);
-    assert_eq!(state.checkpoint().hold.get(), 4);
-    assert_eq!(state.checkpoint().waiting.len(), 1);
-    for _ in 0..3 {
-        let _ = state.service();
-    }
-    assert_eq!(state.reply().track, track_at(7).unwrap());
-    for _ in 0..14 {
-        let _ = state.service();
-    }
-    assert_eq!(state.reply().track, track_at(5).unwrap());
-    assert_eq!(state.reply().waiting, MusicWaiting::Ready);
+    let wram = saved_countdown();
+    check_countdown(restore(&wram, SetUpload::Idle));
     for (offset, value) in [
         (START, 1),
         (NEXT, 16),
@@ -187,6 +166,35 @@ fn a_saved_countdown_keeps_the_active_command_and_waiting_order() {
             .map(|saved| saved.active),
         None
     );
+}
+
+fn check_countdown(mut state: MusicRequestState) {
+    assert_eq!(state.reply().waiting, MusicWaiting::Pending);
+    assert_eq!(state.checkpoint().hold.get(), 4);
+    assert_eq!(state.checkpoint().waiting.len(), 1);
+    for _ in 0..3 {
+        let _ = state.service();
+    }
+    assert_eq!(state.reply().track, track_at(7).unwrap());
+    for _ in 0..14 {
+        let _ = state.service();
+    }
+    assert_eq!(state.reply().track, track_at(5).unwrap());
+    assert_eq!(state.reply().waiting, MusicWaiting::Ready);
+}
+
+fn saved_countdown() -> Vec<u8> {
+    let mut wram = music_memory();
+    write_word(&mut wram, START, 14);
+    write_word(&mut wram, NEXT, 2);
+    write_word(&mut wram, ACTIVE, 7);
+    write_word(&mut wram, REMAINING, 3);
+    write_word(&mut wram, COMMANDS + 14, 7);
+    write_word(&mut wram, DELAYS + 14, 8);
+    write_word(&mut wram, DELAYS, 14);
+    write_word(&mut wram, COMMANDS, 5);
+    write_word(&mut wram, HOLD, 4);
+    wram
 }
 
 #[test]
