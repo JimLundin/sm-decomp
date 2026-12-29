@@ -8,7 +8,7 @@
 far, as `NmiBatch::sprites`, a plain `SlotsUsed`. `restart_sprites` is the frame's begin,
 `draw_sprites` hands the model each draw, and `finalise_oam` is the finish. A draw is checked
 whole before it commits: the model steps a copy of the State, the encoder checks every placement,
-and only then are the bytes written and the State moved on. `exact::oam` writes each piece's bytes
+and only then are the bytes written and the State moved on. `exact::sprites` writes each piece's bytes
 at the slot or setting the model gives.
 
 Each call site passes the placing the engine used before this round: `Wrapping` for what

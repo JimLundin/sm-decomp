@@ -4,7 +4,7 @@ use actors::clock::Participation;
 use core::num::Wrapping;
 use game::production::sprite_budget::Refusal;
 use game::{
-    exact::oam::HIDDEN_Y,
+    exact::sprites::HIDDEN_Y,
     intent::SpriteDraw,
     production::played::flashback::{Effects, FightCue, RingKnockback, ShotId},
     state::video::NmiBatch,

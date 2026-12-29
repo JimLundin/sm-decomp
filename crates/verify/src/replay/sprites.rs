@@ -500,7 +500,7 @@ pub(super) struct SpriteInk {
 }
 
 fn hidden_after(oam: &[u8], count: usize) -> Result<Vec<u8>, Outcome> {
-    use game::exact::oam::HIDDEN_Y;
+    use game::exact::sprites::HIDDEN_Y;
     let (low, rest) = oam
         .split_at_checked(OAM_SPRITES.strict_mul(4))
         .ok_or_else(|| data_failure(None, "prepared sprite entries"))?;

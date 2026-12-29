@@ -1,5 +1,5 @@
 use super::EscapeShaft;
-use crate::exact::oam::HIDDEN_Y;
+use crate::exact::sprites::HIDDEN_Y;
 use crate::intent::{PiecePlacement, ScreenPoint, SpriteDraw};
 use crate::production::played::Fault;
 use crate::production::played::station::ActorFault;
