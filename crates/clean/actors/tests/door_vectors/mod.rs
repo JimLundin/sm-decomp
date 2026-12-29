@@ -873,7 +873,7 @@ impl Opportunity {
                         rules: &content.rules,
                         program: &content.program,
                     },
-                    |_, _, _| None,
+                    no_actor_turn,
                 )
                 .unwrap();
             let [turn]: [Run; 1] = frame.door_runs().try_into().unwrap();
@@ -1240,4 +1240,12 @@ fn power_shots_have_no_answer_for_unsupported_doors_or_an_invalid_cursor() {
         None
     );
     assert_eq!(door.shot_contact(&rules, &program), None);
+}
+
+fn no_actor_turn(
+    _: actors::slots::Slot,
+    _: &actors::population::roster::StationActor,
+    _: u16,
+) -> Option<actors::population::roster::ActorTurn> {
+    None
 }

@@ -30,7 +30,7 @@ use types::program::{At, Cursor, Frames, StepIndex, Times};
 use types::quake::ActorShake;
 use types::{Pair, Px, Side};
 
-use super::figure_vectors::VENT_STYLE;
+use super::figure_vectors::slot_vent_style;
 use super::population::{PALETTE_OWNERS, colour_sets};
 use super::source::Source;
 use crate::{point, ridley_content, stand_in_content};
@@ -640,7 +640,7 @@ impl ShownTurn {
             &VentDrawing {
                 views,
                 content: &vent_content,
-                style: |_| VENT_STYLE,
+                style: slot_vent_style,
             },
         )
         .unwrap();
@@ -705,7 +705,7 @@ fn only_fresh_admission_requires_the_full_placement_clock() {
             finished_frames: 0,
             fade_steps_taken: FadeSteps::NONE,
         },
-        || panic!("opening draws no random number"),
+        opening_random,
         (&program, &Rules::default()),
     );
     assert_ne!(offer.figure, None, "offer.figure must not be None");
@@ -715,4 +715,8 @@ fn only_fresh_admission_requires_the_full_placement_clock() {
         Some(&restored).filter(|kept| kept.is_overlay_admitted(&program)),
         Some(&restored)
     );
+}
+
+fn opening_random() -> u16 {
+    panic!("opening draws no random number")
 }
