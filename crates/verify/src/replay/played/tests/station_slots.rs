@@ -578,8 +578,8 @@ fn typed_warning(
 ) -> Option<HeadActor> {
     use actors::warning::state::{WarningPhase, WarningState};
 
-    match *head {
-        HeadActor::Warning {
+    match head {
+        &HeadActor::Warning {
             state:
                 WarningState {
                     phase: WarningPhase::Typing(_),
