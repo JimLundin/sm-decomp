@@ -1,6 +1,5 @@
 use crate::record::{ApuAccessKind, FrameRecord, Hit, NmiKind};
-use std::collections::BTreeMap;
-use std::fmt::Write;
+use std::collections::BinaryHeap;
 
 pub const HDMA_HANDLER_RETURNS: [u32; 2] = [0x88_8516, 0x88_851b];
 pub const DECOMPRESSION_ENTRIES: [u32; 2] = [0x80_b119, 0x80_b271];
@@ -47,6 +46,21 @@ struct Frame {
     state: u16,
     hdma_end: Option<u16>,
     apu_writes: usize,
+}
+
+#[derive(Clone, Copy)]
+enum Watch {
+    Busy,
+    Door,
+}
+
+impl Watch {
+    fn is_watched(self, frame: &Frame) -> bool {
+        match self {
+            Self::Busy => frame.overrun.is_some(),
+            Self::Door => DOOR_STATES.contains(&frame.state),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -132,82 +146,76 @@ impl Measurements {
         }
     }
 
-    fn report_decompressions(&self, text: &mut String, rom: &[u8]) {
-        for call in &self.decompressions {
-            let DecompressedSize { output, commands } = inspect_commands(rom, call.source);
-            let mix: Vec<String> = commands
-                .iter()
-                .enumerate()
-                .filter(|&(_, &count)| count > 0)
-                .map(|(command, count)| format!("{command}:{count}"))
-                .collect();
-            let duration = decompression_duration(call);
-            let _ = writeln!(
-                text,
-                "  - decompression ${:06X} at frame {} line {}: source ${:06X}, {output} bytes out, commands {}; {duration}",
-                call.entry,
-                call.start.frame,
-                call.start.line,
-                call.source,
-                mix.join(" ")
-            );
-        }
-    }
-
-    fn report_hdma(&self, text: &mut String) {
+    fn report_hdma(&self) -> String {
         let ends: Vec<u16> = self
             .frames
             .iter()
             .filter_map(|frame| frame.hdma_end)
-            .collect::<std::collections::BinaryHeap<u16>>()
+            .collect::<BinaryHeap<u16>>()
             .into_sorted_vec();
-        if let (Some(min), Some(median), Some(max)) =
-            (ends.first(), ends.get(ends.len() / 2), ends.last())
-        {
-            let _ = writeln!(
-                text,
-                "- HDMA object handler finished on {} frames: line min {}, median {}, max {}",
+        match (ends.first(), ends.get(ends.len() / 2), ends.last()) {
+            (Some(min), Some(median), Some(max)) => format!(
+                "- HDMA object handler finished on {} frames: line min {}, median {}, max {}\n",
                 ends.len(),
                 min,
                 median,
                 max
-            );
+            ),
+            _ => String::new(),
         }
     }
 
+    fn spans(&self, include: Watch) -> Vec<Span> {
+        consecutive_frames(&self.frames, include)
+            .into_iter()
+            .filter_map(|run| span(&self.frames, run))
+            .collect()
+    }
+
     pub fn report(&self, rom: &[u8]) -> String {
-        let mut text = String::new();
         let frames = self.frames.len();
         let overrun = self
             .frames
             .iter()
             .filter(|frame| frame.overrun.is_some())
             .count();
-        let _ = writeln!(
-            text,
-            "- frames {frames}, busy (overrun NMI) frames {overrun}"
-        );
-        for found in consecutive_frames(&self.frames, |frame| frame.overrun.is_some())
-            .into_iter()
-            .filter_map(|run| span(&self.frames, run))
-        {
-            busy_report(&mut text, &found);
-        }
-        for found in consecutive_frames(&self.frames, |frame| DOOR_STATES.contains(&frame.state))
-            .into_iter()
-            .filter_map(|run| span(&self.frames, run))
-        {
-            door_report(&mut text, &found);
-        }
-        self.report_decompressions(&mut text, rom);
-        self.report_hdma(&mut text);
-        let _ = writeln!(
-            text,
-            "- APU ports: CPU writes {:?}, CPU reads {:?} (ports 0-3)",
+        let summary = format!("- frames {frames}, busy (overrun NMI) frames {overrun}\n");
+        let busy = self.spans(Watch::Busy);
+        let doors = self.spans(Watch::Door);
+        let ports = format!(
+            "- APU ports: CPU writes {:?}, CPU reads {:?} (ports 0-3)\n",
             self.cpu_port_writes, self.cpu_port_reads
         );
-        text
+        std::iter::once(summary)
+            .chain(busy.iter().map(busy_report))
+            .chain(doors.iter().map(door_report))
+            .chain(
+                self.decompressions
+                    .iter()
+                    .map(|call| decompression_report(call, rom)),
+            )
+            .chain([self.report_hdma(), ports])
+            .collect()
     }
+}
+
+fn decompression_report(call: &Decompression, rom: &[u8]) -> String {
+    let DecompressedSize { output, commands } = inspect_commands(rom, call.source);
+    let mix: Vec<String> = commands
+        .iter()
+        .enumerate()
+        .filter(|&(_, &count)| count > 0)
+        .map(|(command, count)| format!("{command}:{count}"))
+        .collect();
+    let duration = decompression_duration(call);
+    format!(
+        "  - decompression ${:06X} at frame {} line {}: source ${:06X}, {output} bytes out, commands {}; {duration}\n",
+        call.entry,
+        call.start.frame,
+        call.start.line,
+        call.source,
+        mix.join(" ")
+    )
 }
 
 #[derive(Clone, Copy)]
@@ -216,22 +224,24 @@ struct FrameRun {
     last: usize,
 }
 
-fn consecutive_frames(frames: &[Frame], include: impl Fn(&Frame) -> bool) -> Vec<FrameRun> {
-    let mut spans: Vec<FrameRun> = Vec::new();
-    for (index, _) in frames
+fn consecutive_frames(frames: &[Frame], include: Watch) -> Vec<FrameRun> {
+    let included: Vec<usize> = frames
         .iter()
         .enumerate()
-        .filter(|(_, frame)| include(frame))
-    {
-        match spans.last_mut() {
-            Some(run) if run.last.checked_add(1) == Some(index) => run.last = index,
-            _ => spans.push(FrameRun {
-                first: index,
-                last: index,
-            }),
-        }
-    }
-    spans
+        .filter(|(_, frame)| include.is_watched(frame))
+        .map(|(index, _)| index)
+        .collect();
+    included
+        .chunk_by(|&earlier, &later| earlier.checked_add(1) == Some(later))
+        .filter_map(frame_run)
+        .collect()
+}
+
+fn frame_run(indices: &[usize]) -> Option<FrameRun> {
+    Some(FrameRun {
+        first: indices.first().copied()?,
+        last: indices.last().copied()?,
+    })
 }
 
 struct Span {
@@ -254,48 +264,52 @@ fn span(frames: &[Frame], run: FrameRun) -> Option<Span> {
     })
 }
 
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
 struct InterruptedAddress {
-    pc: u32,
     count: usize,
+    pc: u32,
 }
 
-fn busy_report(text: &mut String, found: &Span) {
+fn interrupted_address(run: &[u32]) -> Option<InterruptedAddress> {
+    run.first().map(|&pc| InterruptedAddress {
+        count: run.len(),
+        pc,
+    })
+}
+
+fn busy_report(found: &Span) -> String {
     let Span {
         run: FrameRun { first, last },
         before,
         during,
         after,
     } = found;
-    let mut pcs: BTreeMap<u32, usize> = BTreeMap::new();
-    for pc in during.iter().filter_map(|frame| frame.overrun) {
-        let count = pcs.entry(pc).or_default();
-        *count = count.strict_add(1);
-    }
-    let mut ranked: Vec<InterruptedAddress> = pcs
-        .into_iter()
-        .map(|(pc, count)| InterruptedAddress { pc, count })
-        .collect();
-    ranked.sort_unstable_by(|a, b| match b.count.cmp(&a.count) {
-        std::cmp::Ordering::Equal => b.pc.cmp(&a.pc),
-        order @ (std::cmp::Ordering::Less | std::cmp::Ordering::Greater) => order,
-    });
+    let ranked = during
+        .iter()
+        .filter_map(|frame| frame.overrun)
+        .collect::<BinaryHeap<u32>>()
+        .into_sorted_vec()
+        .chunk_by(u32::eq)
+        .filter_map(interrupted_address)
+        .collect::<BinaryHeap<InterruptedAddress>>()
+        .into_sorted_vec();
     let histogram: Vec<String> = ranked
         .iter()
+        .rev()
         .take(4)
         .map(|InterruptedAddress { pc, count }| format!("${pc:06X}:{count}"))
         .collect();
-    let _ = writeln!(
-        text,
-        "  - busy span frames {first}-{last} ({} frames): room {:04X} -> {:04X}, door {:04X}; interrupted {}",
+    format!(
+        "  - busy span frames {first}-{last} ({} frames): room {:04X} -> {:04X}, door {:04X}; interrupted {}\n",
         during.len(),
         before.room,
         after.room,
         after.door,
         histogram.join(" ")
-    );
+    )
 }
 
-fn door_report(text: &mut String, found: &Span) {
+fn door_report(found: &Span) -> String {
     let Span {
         run: FrameRun { first, last },
         before,
@@ -307,13 +321,12 @@ fn door_report(text: &mut String, found: &Span) {
         .filter(|frame| frame.overrun.is_some())
         .count();
     let uploads: usize = during.iter().map(|frame| frame.apu_writes).sum();
-    let _ = writeln!(
-        text,
-        "  - door transition frames {first}-{last} ({} frames, {busy} busy): room {:04X} -> {:04X}; APU port writes {uploads}",
+    format!(
+        "  - door transition frames {first}-{last} ({} frames, {busy} busy): room {:04X} -> {:04X}; APU port writes {uploads}\n",
         during.len(),
         before.room,
         after.room
-    );
+    )
 }
 
 fn decompression_duration(call: &Decompression) -> String {
@@ -386,11 +399,6 @@ impl DecompressedSize {
         }
         self.output = self.output.strict_add(command.output_bytes);
     }
-}
-
-pub fn decompressed_size(rom: &[u8], source: u32) -> (usize, [usize; 8]) {
-    let DecompressedSize { output, commands } = inspect_commands(rom, source);
-    (output, commands)
 }
 
 fn inspect_commands(rom: &[u8], source: u32) -> DecompressedSize {
