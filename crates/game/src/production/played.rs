@@ -107,7 +107,7 @@ pub struct Content {
     #[serde(serialize_with = "serialize_track")]
     pub shaft_track: Option<shaft::Track>,
     pub graphics: Option<std::sync::Arc<data::assets::RoomGraphics>>,
-    pub wall_jump_dust_art: Option<data::assets::samus::WallJumpDustArt>,
+    pub wall_jump_dust_art: Option<data::assets::samus::JumpDustArt>,
     pub depths: data::assets::actors::DrawingDepths,
     pub door_program: actors::door::DoorProgram,
     pub vent_content: actors::vent::VentContent,

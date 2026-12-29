@@ -11,8 +11,8 @@ player = "Admitted"
 trace = ["PopulationBeforePlayer", "Player"]
 owner_inputs = "AfterPopulation"
 contact_geometry = "Available"
-offered_reply = "ContactAndBlocking"
-player_received = "ContactAndBlocking"
+offered_reply = "BlockingContact"
+player_received = "BlockingContact"
 returned = ["Population", "Deferred", "Player"]
 
 [[running]]
@@ -36,7 +36,7 @@ player = "Held"
 trace = ["PopulationBeforePlayer"]
 owner_inputs = "AfterPopulation"
 contact_geometry = "Available"
-offered_reply = "ContactAndBlocking"
+offered_reply = "BlockingContact"
 returned = ["Population", "Deferred"]
 
 [[running]]
@@ -98,8 +98,8 @@ player = "Admitted"
 refused = "Player"
 trace = ["PopulationBeforePlayer", "Player"]
 contact_geometry = "Available"
-offered_reply = "ContactAndBlocking"
-player_received = "ContactAndBlocking"
+offered_reply = "BlockingContact"
+player_received = "BlockingContact"
 returned = []
 
 [[passage]]

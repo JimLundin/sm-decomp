@@ -147,7 +147,7 @@ pub fn from_tables(tables: &Tables) -> Result<SamusAssets, Refused> {
         unkeyed,
         CHEST,
     )
-    .map_err(|fault| Refused::new(fault, Why::Layout))
+    .map_err(|fault| Refused::new(&fault.to_string(), Why::Layout))
 }
 
 fn pose_art(tables: &Tables, entry: &map::Entry, pools: &mut Pools) -> Result<PoseArt, Refused> {

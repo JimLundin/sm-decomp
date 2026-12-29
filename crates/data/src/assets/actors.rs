@@ -54,10 +54,10 @@ impl SpriteRow {
 }
 
 impl TryFrom<u8> for SpriteRow {
-    type Error = &'static str;
+    type Error = super::RowFault;
 
     fn try_from(row: u8) -> Result<Self, Self::Error> {
-        Self::new(row).ok_or("sprite row outside palette")
+        Self::new(row).ok_or(super::RowFault::RowOutsidePalette)
     }
 }
 
@@ -69,7 +69,7 @@ pub struct DrawingDepths {
 }
 
 pub const FLYBY_TILE_ROW: u8 = 5;
-pub const GETAWAY_WALLS_TILE_ROW: u8 = 2;
+pub const GETAWAY_TILE_ROW: u8 = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EnemyGraphics {

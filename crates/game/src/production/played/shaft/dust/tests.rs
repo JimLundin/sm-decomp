@@ -1,4 +1,4 @@
-use super::{DustPlacement, NmiBatch, WallJumpDustArt, append};
+use super::{DustPlacement, JumpDustArt, NmiBatch, append};
 use player::appearance::DustLook;
 
 #[test]
@@ -31,11 +31,11 @@ fn clipped_and_held_dust_preserve_the_next_slot_until_a_whole_sprite_uses_it() {
     assert_eq!(batch.sprites.0, 1);
 }
 
-fn fourth_look_art() -> WallJumpDustArt {
+fn fourth_look_art() -> JumpDustArt {
     use core::num::NonZeroU16;
     use data::spritemap::SpriteAttributes;
 
-    WallJumpDustArt {
+    JumpDustArt {
         looks: [
             SpriteAttributes::default(),
             SpriteAttributes::default(),

@@ -83,7 +83,7 @@ enum InputsName {
 
 #[derive(Clone, Copy, Deserialize)]
 enum EncounterName {
-    ContactAndBlocking,
+    BlockingContact,
     Blocking,
     Quiet,
 }
@@ -465,7 +465,7 @@ fn blocking() -> FrameStartBlocking {
 
 fn encounter_named(name: EncounterName) -> PopulationEncounter {
     match name {
-        EncounterName::ContactAndBlocking => PopulationEncounter {
+        EncounterName::BlockingContact => PopulationEncounter {
             hit: Some(PopulationHit {
                 hit: Hit {
                     side: Side::Left,
@@ -695,7 +695,7 @@ fn run_passage(row: &PassageVector) -> ObservedCut<play::PassageOutcome<Actors, 
         start: start(),
         population: Actors {
             log: log.clone(),
-            reply: encounter_named(EncounterName::ContactAndBlocking),
+            reply: encounter_named(EncounterName::BlockingContact),
             answer: Answer::of(refused, Owner::Population),
         },
         export: Export {

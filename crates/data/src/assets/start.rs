@@ -5,7 +5,7 @@ use crate::assets::art::{Cell, RowColours};
 use crate::room::Area;
 use enum_map::EnumMap;
 use rooms::loader::RoomId;
-use types::{DoorwayId, NamedStart};
+use types::{DoorwayId, NamedStart, Pair};
 pub use types::{Flip, Look, Picture};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -24,8 +24,8 @@ pub struct StartPlace {
     pub key: StartKey,
     pub room: Option<RoomId>,
     pub doorway: Option<DoorwayId>,
-    pub view: (u16, u16),
-    pub her: (u16, u16),
+    pub view: Pair<u16>,
+    pub her: Pair<u16>,
 }
 
 impl StartPlace {
@@ -65,10 +65,10 @@ struct StartRows {
 }
 
 impl TryFrom<StartRows> for Starts {
-    type Error = &'static str;
+    type Error = super::RowFault;
 
     fn try_from(rows: StartRows) -> Result<Self, Self::Error> {
-        Self::new(rows.places, rows.named).map_err(|_| "invalid start place or name")
+        Self::new(rows.places, rows.named).map_err(|_| super::RowFault::InvalidStart)
     }
 }
 

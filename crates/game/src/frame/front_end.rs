@@ -220,7 +220,7 @@ impl ScreenOutput {
         screen: render::light::ScreenLight,
         scenes::boot::FinishedFrames(frames): scenes::boot::FinishedFrames,
     ) -> Screens {
-        let sequence = shared_random::power_on_random_reset();
+        let sequence = shared_random::power_on_sequence();
         self.clock = Some(FrameClock::opening(frames, sequence));
         Screens::settled(screen)
     }

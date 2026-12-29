@@ -26,7 +26,7 @@ const HIGH_DIGIT_BIAS: u16 = DIGIT_BASE;
 const FINAL_BIAS: u16 = 17;
 
 #[must_use]
-pub const fn power_on_random_reset() -> RandomSequence {
+pub const fn power_on_sequence() -> RandomSequence {
     RandomSequence {
         number: POWER_ON_NUMBER,
     }

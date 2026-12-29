@@ -245,7 +245,7 @@ struct StartingMotion {
 
 impl PlayerStart {
     fn from_row(row: &RoomOrderVector) -> Self {
-        match (row.drew_end_of_spin, &row.boost, row.touchdown) {
+        match (row.player_picture, &row.boost, row.touchdown) {
             (super::PlayerPicture::EndOfSpin, _, _) => Self::FallingSpin,
             (super::PlayerPicture::Other, Some(_), _)
             | (super::PlayerPicture::Other, None, Some(_)) => Self::FallingRun,
@@ -798,7 +798,7 @@ fn check_recorded(mut row: RoomOrderVector, sender: &EffectSender) {
         "R-warning-before-drawing" => {
             let warning = RoomOrderVector {
                 low_energy: super::RoomEnergy::Low,
-                drew_end_of_spin: super::PlayerPicture::EndOfSpin,
+                player_picture: super::PlayerPicture::EndOfSpin,
                 ..row
             };
             assert_receipts(&warning, &ordinary(&warning, sender).unwrap());

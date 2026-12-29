@@ -50,10 +50,10 @@ enum Source {
     Constructed,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct After {
-    slot: i16,
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum After {
+    Unconsumed,
+    Consumed(usize),
 }
 
 #[derive(Deserialize)]
@@ -171,21 +171,14 @@ fn contact_once(vector: &Vector, shots: Vec<ContactShot>) -> Vec<ContactShot> {
     let door = vector.door.contact();
     let facts = vector.conditions.facts();
     let count = ShotCount(vector.count);
-    let selected = consumption(facts, door, count, shots.iter().copied().enumerate());
-    match selected {
-        None => {
-            assert_eq!(vector.after.slot, -1, "{} consumption", vector.id);
-            shots
-        }
-        Some(index) => {
-            assert_eq!(
-                i16::try_from(index),
-                Ok(vector.after.slot),
-                "{} consumption",
-                vector.id
-            );
-            consume(shots, index)
-        }
+    let after = match consumption(facts, door, count, shots.iter().copied().enumerate()) {
+        None => After::Unconsumed,
+        Some(index) => After::Consumed(index),
+    };
+    assert_eq!(after, vector.after, "{} consumption", vector.id);
+    match after {
+        After::Unconsumed => shots,
+        After::Consumed(index) => consume(shots, index),
     }
 }
 

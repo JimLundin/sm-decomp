@@ -159,17 +159,17 @@ impl TileStrip {
 }
 
 impl TryFrom<TileSheet> for TileStrip {
-    type Error = &'static str;
+    type Error = super::RowFault;
 
     fn try_from(tiles: TileSheet) -> Result<Self, Self::Error> {
         const TILES_PER_STRIP: usize = 8;
         if !(1..=TILES_PER_STRIP).contains(&tiles.as_slice().len()) {
-            return Err("Samus strip tile count");
+            return Err(super::RowFault::StripTileCount);
         }
         if tiles.is_4bpp() {
             Ok(Self(tiles))
         } else {
-            Err("Samus strip pixel")
+            Err(super::RowFault::StripPixel)
         }
     }
 }
@@ -220,12 +220,12 @@ pub struct Chest {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct WallJumpDustArt {
+pub struct JumpDustArt {
     pub looks: [SpriteAttributes; 4],
     pub visits: [NonZeroU16; 4],
 }
 
-impl WallJumpDustArt {
+impl JumpDustArt {
     #[must_use]
     pub fn clip(&self) -> DustClip {
         DustClip(EnumMap::from_fn(|look| self.visit(look)))
@@ -307,7 +307,7 @@ const fn unkeyed_id(pose: &Unkeyed) -> PoseId {
 }
 
 impl TryFrom<SamusAssetRows> for SamusAssets {
-    type Error = &'static str;
+    type Error = super::RowFault;
 
     fn try_from(rows: SamusAssetRows) -> Result<Self, Self::Error> {
         Self::new(rows.sheet, rows.clips, rows.unkeyed, rows.chest)
@@ -320,11 +320,11 @@ impl SamusAssets {
         clips: Vec<PoseArt>,
         unkeyed: Vec<Unkeyed>,
         chest: Chest,
-    ) -> Result<Self, &'static str> {
+    ) -> Result<Self, super::RowFault> {
         let by_figure =
-            super::positions(&clips, art_figure).map_err(|_| "duplicate Samus pose art")?;
-        let by_id =
-            super::positions(&unkeyed, unkeyed_id).map_err(|_| "duplicate unkeyed Samus pose")?;
+            super::positions(&clips, art_figure).map_err(|_| super::RowFault::DuplicatePoseArt)?;
+        let by_id = super::positions(&unkeyed, unkeyed_id)
+            .map_err(|_| super::RowFault::DuplicateUnkeyedPose)?;
         Ok(Self {
             sheet,
             clips,
