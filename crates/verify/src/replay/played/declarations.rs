@@ -93,37 +93,26 @@ impl Listed {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 enum Invalid {
+    #[error("listed twice")]
     ListedTwice,
+    #[error("an item has no text")]
     EmptyItem,
+    #[error("a tag is not a domain tag such as E1")]
     NotDomainTag,
+    #[error("a masked item names no issue and no domain tag")]
     MaskedUnowned,
+    #[error("only a masked item may name a domain tag")]
     TagOutsideMask,
+    #[error("an item names no issue")]
     NoIssue,
+    #[error("the end must follow the seed cut")]
     EndBeforeSeed,
+    #[error("the outcome contradicts the held cuts or omits its field or dependency")]
     Contradicts,
+    #[error("the outcome must describe a completed run, a difference or an unsupported dependency")]
     Unfinished,
-}
-
-impl std::fmt::Display for Invalid {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(match self {
-            Self::ListedTwice => "listed twice",
-            Self::EmptyItem => "an item has no text",
-            Self::NotDomainTag => "a tag is not a domain tag such as E1",
-            Self::MaskedUnowned => "a masked item names no issue and no domain tag",
-            Self::TagOutsideMask => "only a masked item may name a domain tag",
-            Self::NoIssue => "an item names no issue",
-            Self::EndBeforeSeed => "the end must follow the seed cut",
-            Self::Contradicts => {
-                "the outcome contradicts the held cuts or omits its field or dependency"
-            }
-            Self::Unfinished => {
-                "the outcome must describe a completed run, a difference or an unsupported dependency"
-            }
-        })
-    }
 }
 
 fn admission_error(admitted: &Admitted, why: Invalid) -> String {

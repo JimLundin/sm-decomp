@@ -24,7 +24,7 @@ impl WramBlock {
         usize::try_from(self.offset)
             .ok()
             .and_then(|start| wram.get(start..start.checked_add(usize::from(self.len))?))
-            .ok_or(DecodeError::WramTooShort { source: self.name })
+            .ok_or(DecodeError::WramTooShort { region: self.name })
     }
 }
 
@@ -32,7 +32,7 @@ impl WramByte {
     pub fn read(self, wram: &[u8]) -> Result<u8, DecodeError> {
         wram.get(usize::from(self.offset))
             .copied()
-            .ok_or(DecodeError::WramTooShort { source: self.name })
+            .ok_or(DecodeError::WramTooShort { region: self.name })
     }
 }
 
@@ -41,7 +41,7 @@ impl WramWord {
         wram.get(usize::from(self.offset)..)
             .and_then(|tail| tail.first_chunk().copied())
             .map(u16::from_le_bytes)
-            .ok_or(DecodeError::WramTooShort { source: self.name })
+            .ok_or(DecodeError::WramTooShort { region: self.name })
     }
 }
 
@@ -887,7 +887,7 @@ impl WramTable {
                 name: field.name,
                 offset,
             })
-            .ok_or(DecodeError::WramTooShort { source: field.name })
+            .ok_or(DecodeError::WramTooShort { region: field.name })
     }
 }
 
@@ -953,7 +953,7 @@ impl WramArray {
                 name: self.name,
                 offset,
             })
-            .ok_or(DecodeError::WramTooShort { source: self.name })
+            .ok_or(DecodeError::WramTooShort { region: self.name })
     }
 }
 

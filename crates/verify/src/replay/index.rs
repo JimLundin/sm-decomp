@@ -477,26 +477,19 @@ fn case(declared: Case<Declaration>, operations: &Operations) -> Option<Case> {
     })
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum DocumentFault {
+    #[error("invalid or duplicate provider fixture")]
     ProviderFixture,
+    #[error("invalid or duplicate native packet")]
     NativePacket,
+    #[error("invalid case or borrowed input operation")]
     CaseOperation,
+    #[error("missing or invalid played witnesses")]
     PlayedWitnesses,
 }
 
 const PLAYED_WITNESSES: DocumentFault = DocumentFault::PlayedWitnesses;
-
-impl std::fmt::Display for DocumentFault {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(match self {
-            Self::ProviderFixture => "invalid or duplicate provider fixture",
-            Self::NativePacket => "invalid or duplicate native packet",
-            Self::CaseOperation => "invalid case or borrowed input operation",
-            Self::PlayedWitnesses => "missing or invalid played witnesses",
-        })
-    }
-}
 
 impl TryFrom<IndexDocument> for Index {
     type Error = DocumentFault;

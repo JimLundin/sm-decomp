@@ -846,6 +846,7 @@ dependencies = [
  "shared_random",
  "sound",
  "tempfile",
+ "thiserror",
  "tilemap",
  "toml",
  "types",
