@@ -619,13 +619,13 @@ fn actual_picture(
     .fields(live, video.memory.vram.as_slice(), cgram)
 }
 
+fn is_hud(transfer: &game::state::video::VramTransfer) -> bool {
+    usize::from(transfer.to.address()) == HUD_GRID.start
+        && transfer.step == game::state::video::VramStep::Row
+        && transfer.words.len() == HUD_GRID.len()
+}
+
 fn hud_transfer(video: &game::state::video::Video, out: &Output) -> HudTransfers {
-    use game::state::video::VramStep;
-    let is_hud = |transfer: &game::state::video::VramTransfer| {
-        usize::from(transfer.to.address()) == HUD_GRID.start
-            && transfer.step == VramStep::Row
-            && transfer.words.len() == HUD_GRID.len()
-    };
     let pending = video.batch.vram.iter().find(|transfer| is_hud(transfer));
     let published = out
         .regular_publication
