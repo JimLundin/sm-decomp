@@ -126,15 +126,15 @@ fn stopped_camera_carries_fractional_receipt_through_checkpoint() {
         Err(missing_input(System::Camera)),
     );
     assert_eq!(production.save().unwrap(), saved);
-    let _ = production.advance(camera_frame(&frame)).unwrap();
+    let _ = production.advance(camera_frame(frame)).unwrap();
     let first = production.world().camera.unwrap();
     assert_eq!(first.position(), camera.position());
     assert_eq!(first.vertical_fraction(), camera::VerticalFraction(0x8000));
     assert_eq!(first.seen(), frame.samus.position);
     let mut restored = Production::restore(&production.save().unwrap(), content, rules).unwrap();
     let lowered = quarter_lower(frame);
-    let expected = production.advance(camera_frame(&lowered)).unwrap();
-    assert_eq!(restored.advance(camera_frame(&lowered)), Ok(expected));
+    let expected = production.advance(camera_frame(lowered)).unwrap();
+    assert_eq!(restored.advance(camera_frame(lowered)), Ok(expected));
     assert_eq!(restored.world(), production.world());
     let held = restored.world().camera.unwrap();
     assert_eq!(held.vertical_fraction(), camera::VerticalFraction(0x4000));
@@ -155,7 +155,7 @@ fn quarter_lower(frame: camera::Frame<'_>) -> camera::Frame<'_> {
     }
 }
 
-fn camera_frame<'a>(frame: &'a camera::Frame<'a>) -> AdvanceInput<'a> {
+fn camera_frame(frame: camera::Frame<'_>) -> AdvanceInput<'_> {
     FrameInput {
         borrowed: Borrowed {
             camera: Some(frame),
@@ -374,7 +374,7 @@ fn selected_systems_commit_together_after_the_later_input_arrives() {
     let camera_frame = stopped_camera(camera, &room);
     let borrowed = Borrowed {
         appearance: Some((&frame, sound::SoundsWaiting::new(0).unwrap())),
-        camera: Some(&camera_frame),
+        camera: Some(camera_frame),
         ..Borrowed::default()
     };
     assert_eq!(

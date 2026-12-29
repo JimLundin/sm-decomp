@@ -669,7 +669,7 @@ fn advance_camera(
     advanced(
         production.advance(FrameInput {
             borrowed: Borrowed {
-                camera: Some(&input.frame()),
+                camera: Some(input.frame()),
                 ..Borrowed::default()
             },
         }),

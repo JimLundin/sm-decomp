@@ -239,7 +239,7 @@ name = "camera-centre-follow-omitted"
 rule = "world-camera/FollowingHer"
 responsibility = "camera"
 file = "crates/game/src/production/systems.rs"
-before = "*state = state.step(rules, borrowed.camera.ok_or(missing)?);"
+before = "*state = state.step(rules, &borrowed.camera.ok_or(missing)?);"
 after = "let _ = (state, rules, borrowed.camera.ok_or(missing)?);"
 case = "camera/unchanged-centre-follow"
 
