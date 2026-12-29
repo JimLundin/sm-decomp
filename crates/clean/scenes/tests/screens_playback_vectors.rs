@@ -142,7 +142,7 @@ enum ActionName {
     AimUp,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, PartialEq, Debug)]
 #[serde(deny_unknown_fields)]
 struct SampleRecord {
     held: Vec<ActionName>,
@@ -233,17 +233,18 @@ const fn handoff(name: HandoffName) -> Handoff {
     }
 }
 
+fn place(id: &str, record: &StateRecord) -> TimelinePlace {
+    assert_ne!(record.progress, None, "{id}: no progress");
+    let last = record.last.as_ref();
+    assert_ne!(last, None, "{id}: no last pad");
+    TimelinePlace {
+        progress: TimelineProgress(record.progress.expect("no progress")),
+        last: sample(last.expect("no last pad")),
+    }
+}
+
 fn phase(id: &str, record: &StateRecord) -> ScenePhase {
-    let place = || TimelinePlace {
-        progress: TimelineProgress(match record.progress {
-            Some(progress) => progress,
-            None => panic!("{id}: no progress"),
-        }),
-        last: match record.last.as_ref() {
-            Some(last) => sample(last),
-            None => panic!("{id}: no last pad"),
-        },
-    };
+    let place = || place(id, record);
     match record.phase {
         PhaseName::Off => ScenePhase::Off,
         PhaseName::Battle => ScenePhase::Battle(place()),
@@ -320,14 +321,20 @@ fn turn_readings(vector: &Vector, start: Option<SceneStart>) -> TurnReadings {
         Some(SceneStart::Discovery) => PhaseName::Approach,
         None => vector.before.phase,
     };
-    let x = match (phase, vector.input.x) {
-        (PhaseName::Approach, None) => panic!("{}: approach requires x", vector.id),
-        (_, x) => x.unwrap_or_default(),
-    };
-    let crossfade = match (phase, vector.input.crossfade) {
-        (PhaseName::Watch, None) => panic!("{}: watch requires crossfade", vector.id),
-        (_, crossfade) => crossfade.unwrap_or_default(),
-    };
+    match phase {
+        PhaseName::Approach => {
+            assert_ne!(vector.input.x, None, "{}: approach requires x", vector.id);
+        }
+        PhaseName::Watch => assert_ne!(
+            vector.input.crossfade,
+            None,
+            "{}: watch requires crossfade",
+            vector.id
+        ),
+        _ => {}
+    }
+    let x = vector.input.x.unwrap_or_default();
+    let crossfade = vector.input.crossfade.unwrap_or_default();
     TurnReadings {
         samus_x: WholeX(x),
         crossfade: CrossfadeCount(crossfade),
@@ -382,13 +389,17 @@ fn failure<T: PartialEq + Debug>(name: &str, actual: &T, expected: &T) -> Option
 }
 
 fn expected_pad(id: &str, output: &OutputRecord) -> Option<DemoPad> {
+    assert_eq!(
+        output.pad.is_none(),
+        output.previous.is_none(),
+        "{id}: pad and previous come together"
+    );
     match (&output.pad, &output.previous) {
         (Some(current), Some(previous)) => Some(DemoPad {
             current: sample(current),
             previous: sample(previous),
         }),
-        (None, None) => None,
-        _ => panic!("{id}: pad and previous come together"),
+        _ => None,
     }
 }
 
@@ -437,9 +448,10 @@ fn every_recorded_timeline_snapshot_has_invented_holds() {
             );
         }
     }
-    for id in invented.keys() {
-        assert!(
-            id == "default" || vectors.iter().any(|v| &v.id == id),
+    for id in invented.keys().filter(|id| id.as_str() != "default") {
+        assert_ne!(
+            vectors.iter().position(|v| &v.id == id),
+            None,
             "{id}: invented holds for no vector"
         );
     }
