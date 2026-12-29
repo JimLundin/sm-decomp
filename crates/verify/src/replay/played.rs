@@ -1841,16 +1841,7 @@ impl Run {
     ) -> Result<(), Outcome> {
         let live = self.view()?;
         self.opening_fields(outputs, frame, fields)?;
-        shaft_native::overlay_picture::compare(
-            frame,
-            (
-                &live.state.station,
-                &self.played.content().overlay_program,
-                &outputs.station,
-                live.state.arrival.arrival.stage,
-            ),
-            fields,
-        )?;
+        shaft_native::overlay_picture::compare(frame, self, outputs, fields)?;
         room_video::compare(live.video, &live.state.station, frame, fields)?;
         if let Some(scene) = &live.state.blackout {
             super::blackout::observe::live_scene(
