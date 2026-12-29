@@ -724,16 +724,17 @@ fn pack_map(map: &[u8], indices: &[u8], old: &mut std::slice::Iter<'_, u8>) -> V
     indices
         .iter()
         .zip(values)
-        .map(|(&index, previous)| {
-            let position = usize::from(index);
-            let current = byte_at(map, position);
-            if current == byte_at(&original, position) {
-                previous
-            } else {
-                current
-            }
-        })
+        .map(|(&index, previous)| packed_byte(map, &original, usize::from(index), previous))
         .collect()
+}
+
+fn packed_byte(map: &[u8], original: &[u8], position: usize, previous: u8) -> u8 {
+    let current = byte_at(map, position);
+    if current == byte_at(original, position) {
+        previous
+    } else {
+        current
+    }
 }
 
 impl Format {

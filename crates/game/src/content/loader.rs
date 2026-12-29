@@ -12,7 +12,7 @@ use data::assets::start::Starts;
 use data::assets::world::{self, Door, PlacedDoor};
 use data::level::slope::{Shape, Slopes};
 use data::level::{BlockKind, ScrollArea};
-use data::plm::{PlmKind, PlmPopulation};
+use data::plm::{PlmEntry, PlmKind, PlmPopulation};
 use enum_map::{Enum, EnumMap};
 use render::{
     ActorOwner, ActorSet, ColourOwner, OwnerSets, SeenColours, SpriteSet, TileColours, TileSet,
@@ -394,32 +394,34 @@ fn screens(scrolls: &[ScrollArea]) -> Result<ScreensAtStart, ContentFault> {
 fn placements(plms: &PlmPopulation, across: u8) -> Result<Vec<Placement>, ContentFault> {
     plms.entries
         .iter()
-        .map(|entry| {
-            let cell = Cell {
-                x: u16::from(entry.x),
-                y: u16::from(entry.y),
-            };
-            Ok(match entry.kind {
-                PlmKind::Scroll(id) => Placement::Scroll {
-                    cell,
-                    changes: plms
-                        .changes(id)
-                        .ok_or(ContentFault::Geometry)?
-                        .iter()
-                        .map(|change| ScreenChange {
-                            screen: Pair {
-                                x: u16::from(change.screen.checked_rem(across).unwrap_or(0)),
-                                y: u16::from(change.screen.checked_div(across).unwrap_or(0)),
-                            },
-                            becomes: change.area.screen(),
-                        })
-                        .collect(),
-                },
-                PlmKind::Extension(extension) => stand_in(cell, BlockKind::from(extension))?,
-                PlmKind::Item(..) | PlmKind::Unmodelled { .. } => Placement::OtherPart,
-            })
-        })
+        .map(|&entry| placement(plms, entry, across))
         .collect()
+}
+
+fn placement(plms: &PlmPopulation, entry: PlmEntry, across: u8) -> Result<Placement, ContentFault> {
+    let cell = Cell {
+        x: u16::from(entry.x),
+        y: u16::from(entry.y),
+    };
+    Ok(match entry.kind {
+        PlmKind::Scroll(id) => Placement::Scroll {
+            cell,
+            changes: plms
+                .changes(id)
+                .ok_or(ContentFault::Geometry)?
+                .iter()
+                .map(|change| ScreenChange {
+                    screen: Pair {
+                        x: u16::from(change.screen.checked_rem(across).unwrap_or(0)),
+                        y: u16::from(change.screen.checked_div(across).unwrap_or(0)),
+                    },
+                    becomes: change.area.screen(),
+                })
+                .collect(),
+        },
+        PlmKind::Extension(extension) => stand_in(cell, BlockKind::from(extension))?,
+        PlmKind::Item(..) | PlmKind::Unmodelled { .. } => Placement::OtherPart,
+    })
 }
 
 fn stand_in(cell: Cell, kind: BlockKind) -> Result<Placement, ContentFault> {

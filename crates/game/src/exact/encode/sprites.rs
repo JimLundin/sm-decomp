@@ -380,14 +380,22 @@ fn timer_sprites(batch: &NmiBatch, count: usize) -> Vec<[u8; 5]> {
         .0
         .iter()
         .zip(batch.oam.high)
-        .flat_map(|(entries, bits)| {
-            entries.iter().enumerate().map(move |(i, entry)| {
-                let high = (bits >> high_slot_shift(i)) & HIGH_SLOT_MASK;
-                [entry.x, entry.y, entry.tile, entry.attributes, high]
-            })
-        })
+        .flat_map(|(entries, bits)| clock_lanes(entries, bits))
         .take(count)
         .collect()
+}
+
+fn clock_lanes(entries: &[OamEntry], bits: u8) -> Vec<ClockSprite> {
+    entries
+        .iter()
+        .enumerate()
+        .map(|(lane, &entry)| clock_sprite(entry, bits, lane))
+        .collect()
+}
+
+const fn clock_sprite(entry: OamEntry, bits: u8, lane: usize) -> ClockSprite {
+    let high = (bits >> high_slot_shift(lane)) & HIGH_SLOT_MASK;
+    [entry.x, entry.y, entry.tile, entry.attributes, high]
 }
 
 #[cfg(test)]
