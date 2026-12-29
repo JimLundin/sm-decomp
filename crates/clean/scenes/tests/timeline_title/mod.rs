@@ -69,11 +69,11 @@ impl TitleTurn {
     ) -> TimelinePhaseProgress {
         match cue {
             Cue::Load if self.work.is_unfinished() => {
-                display.light = ScreenLight::BLACK;
+                display.show(ScreenLight::BLACK);
                 TimelinePhaseProgress::Going
             }
             Cue::Load => {
-                display.light = ScreenLight::FULL;
+                display.show(ScreenLight::FULL);
                 TimelinePhaseProgress::Done
             }
             Cue::Prepare => TimelinePhaseProgress::Done,
@@ -96,7 +96,7 @@ impl TitleTurn {
         if left == DemoCountdown::RAN_OUT {
             TimelinePhaseProgress::GoTo(DEMO_BEGINS)
         } else if self.pressed.intersects(&self.buttons) {
-            display.fade_count = self.leave.begins();
+            display.begin_fade(self.leave.begins());
             TimelinePhaseProgress::Done
         } else {
             TimelinePhaseProgress::Going

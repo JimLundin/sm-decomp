@@ -22,6 +22,14 @@ impl TimelineLight {
         }
     }
 
+    pub const fn show(&mut self, light: ScreenLight) {
+        self.light = light;
+    }
+
+    pub const fn begin_fade(&mut self, count: FadeCount) {
+        self.fade_count = count;
+    }
+
     const fn showing(self, light: ScreenLight) -> Self {
         Self { light, ..self }
     }
