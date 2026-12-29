@@ -55,14 +55,34 @@ pub struct LiveRun<'a> {
     pub explored: &'a ExploredCells,
 }
 
+fn observed_cells(
+    area: Area,
+    current: Area,
+    cells: ExploredCells,
+    explored: &ExploredCells,
+) -> ExploredCells {
+    if area == current {
+        explored.clone()
+    } else {
+        cells
+    }
+}
+
 impl SaveCut {
     fn capture(self, snapshot: &RunSnapshot, observed: Option<&ExploredCells>) -> RunSnapshot {
-        let mut captured = snapshot.clone();
-        if let Some(explored) = observed {
-            captured.maps[self.current_area()] = explored.clone();
+        let captured = snapshot.clone();
+        let current = self.current_area();
+        let maps = match observed {
+            Some(explored) => captured
+                .maps
+                .map(|area, cells| observed_cells(area, current, cells, explored)),
+            None => captured.maps,
+        };
+        RunSnapshot {
+            maps,
+            restart: self.restart_point(),
+            ..captured
         }
-        captured.restart = self.restart_point();
-        captured
     }
 }
 
