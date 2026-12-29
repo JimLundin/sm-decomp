@@ -136,12 +136,14 @@ impl Starts {
         self.places.get(self.by_name[name]?)
     }
 
-    pub fn names_at(&self, key: StartKey) -> impl Iterator<Item = NamedStart> {
+    #[must_use]
+    pub fn names_at(&self, key: StartKey) -> Vec<NamedStart> {
         let at = self.by_place.get(&key);
         self.by_name
             .iter()
             .filter(move |(_, place)| at.is_some() && place.as_ref() == at)
             .map(|(name, _)| name)
+            .collect()
     }
 
     #[must_use]
@@ -149,10 +151,12 @@ impl Starts {
         self.named(NamedStart::StationStart)
     }
 
-    pub fn entering(&self, room: RoomId) -> impl Iterator<Item = &StartPlace> {
+    #[must_use]
+    pub fn entering(&self, room: RoomId) -> Vec<&StartPlace> {
         self.places
             .iter()
             .filter(move |place| place.room == Some(room))
+            .collect()
     }
 }
 
