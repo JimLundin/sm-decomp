@@ -29,7 +29,7 @@ use sound::{
     ActiveMusicChange, DemoPlayback, MusicBank, MusicBankRow, MusicEffectHold, MusicHeard,
     MusicQueueSize, MusicRequestCheckpoint, MusicSet, MusicTrack,
 };
-use types::file_select::{LoadStep as FileLoadStep, Slot};
+use types::file_select::{LoadStep, Slot};
 use types::options::{FileBegins, Settings};
 use types::program::Program;
 use types::{Pair, Parity, Set};
@@ -246,7 +246,7 @@ fn title_exit_projects_file_select_across_an_unfinished_cut() {
     let recipient = OpeningRecipient::from_title(title);
     assert_eq!(
         recipient,
-        OpeningRecipient::FileSelect(FileSelectStage::Loading(FileLoadStep::Step0))
+        OpeningRecipient::FileSelect(FileSelectStage::Loading(LoadStep::Step0))
     );
     let mut flow = held_menu(OpeningMusicState::POWER_ON, recipient);
     let restored_title = restore(&title);
@@ -284,7 +284,7 @@ fn file_select_report(
     state: FileSelectState,
     reports: Vec<file_select::FileSelectReport>,
 ) -> OpeningWorkReport {
-    let expected = FileSelectStage::Loading(FileLoadStep::Step1);
+    let expected = FileSelectStage::Loading(LoadStep::Step1);
     assert_eq!(state.stage, expected);
     assert_eq!(
         OpeningRecipient::from_file_select(state),
