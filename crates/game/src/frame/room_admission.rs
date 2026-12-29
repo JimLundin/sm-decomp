@@ -449,7 +449,7 @@ pub(super) fn advance_room(
             (content, rules, cut.pictures),
         )
         .map_err(played_fault)?;
-    if let Some(published) = cartridge.filter(|_| timing.publishes()) {
+    if let Some(published) = cartridge.filter(|_| timing.is_publishing()) {
         let receipt = published.arrival_published(&content.cartridge_format);
         output.cartridge_work = Some(receipt.map_err(cartridge_fault).map_err(played_fault)?);
     }
@@ -551,7 +551,7 @@ pub(super) fn validate(
         .check(&content.effect_bank)
         .map_err(Fault::Sound)
         .map_err(AdmissionFault::Played)?;
-    if video.video.valid_image() {
+    if video.video.is_valid_image() {
         warning_admitted(state, content)?;
         station_admitted(state, content)
     } else {
@@ -586,7 +586,7 @@ fn warning_admitted(
 ) -> Result<(), AdmissionFault> {
     match state.station.actors.warning() {
         Some(warning) => {
-            if matches!(content.warning.as_ref(), Some(art) if art.accepts(warning)) {
+            if matches!(content.warning.as_ref(), Some(art) if art.can_accept(warning)) {
                 Ok(())
             } else {
                 Err(AdmissionFault::Played(played::Fault::Actor(

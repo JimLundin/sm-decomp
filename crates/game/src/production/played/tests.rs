@@ -48,8 +48,8 @@ fn quiet_quake_prepares_back_scroll_and_absent_output_holds_it() {
     let quiet = absent.clone();
     let mut quiet_video = absent_video.clone();
 
-    absent.prepare_ordinary_back_scroll(&mut absent_video, None, Held);
-    quiet.prepare_ordinary_back_scroll(
+    absent.prepare_back_scroll(&mut absent_video, None, Held);
+    quiet.prepare_back_scroll(
         &mut quiet_video,
         Some(Effects {
             front: NO_OFFSET,
@@ -1524,7 +1524,7 @@ fn load_at_seed(
     progress: &Progress,
     content: &Content,
 ) -> Result<(), Fault> {
-    room.load_whole_at_seed(
+    room.load_seeded(
         (video, clock(), progress),
         types::DoorwayId(0),
         (content, &rules()),

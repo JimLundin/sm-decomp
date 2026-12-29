@@ -28,7 +28,7 @@ pub(crate) fn queue(
         lower_first: body.strips[BodyRow::LowerFirst].copied(),
         lower_second: body.strips[BodyRow::LowerSecond].copied(),
     };
-    if batch.reaches_the_table_end(&draw) || !strips.has_matching_upload(art) {
+    if batch.is_overflowing(&draw) || !strips.has_matching_upload(art) {
         Err(Fault::StandingPicture)
     } else {
         let group = batch

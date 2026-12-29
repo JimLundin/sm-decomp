@@ -154,7 +154,7 @@ impl Timing {
     }
 
     #[must_use]
-    pub const fn publishes(&self) -> bool {
+    pub const fn is_publishing(&self) -> bool {
         self.publishes.publishes()
     }
 }
@@ -344,7 +344,7 @@ impl super::State {
         tiles: &mut PassageTiles<'_>,
         work: super::ShaftBackground,
     ) -> Result<(), Fault> {
-        if self.passage.room.entry.view.affine() {
+        if self.passage.room.entry.view.is_affine() {
             self.advance_room_tiles(tiles, work)?;
         }
         Ok(())
@@ -368,7 +368,7 @@ impl super::State {
         self.passage.finish(doors, report);
     }
 
-    pub fn load_whole_at_seed(
+    pub fn load_seeded(
         &mut self,
         (room_video, clock, progress): (&mut RoomVideo, super::frame::State, &Progress),
         through: types::DoorwayId,

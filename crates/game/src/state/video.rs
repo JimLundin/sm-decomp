@@ -418,7 +418,7 @@ impl UploadRequests {
     }
 
     #[must_use]
-    pub const fn pending(self) -> bool {
+    pub const fn is_pending(self) -> bool {
         self.0 & 0x00FF != 0
     }
 
@@ -584,11 +584,11 @@ pub struct Video {
 
 impl Video {
     pub(crate) const fn has_valid_image(video: Option<&Self>) -> bool {
-        matches!(video, Some(image) if image.valid_image())
+        matches!(video, Some(image) if image.is_valid_image())
     }
 
     #[must_use]
-    pub(crate) const fn valid_image(&self) -> bool {
+    pub(crate) const fn is_valid_image(&self) -> bool {
         self.batch.is_cursor_admitted()
     }
 

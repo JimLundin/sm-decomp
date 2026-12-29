@@ -40,7 +40,7 @@ impl TextColours {
             row(palette, ENGLISH).ok_or(Fault::Actor(ActorFault::WARNING_STATE))?,
             row(palette, HEADING).ok_or(Fault::Actor(ActorFault::WARNING_STATE))?,
         ];
-        if timing.publishes() {
+        if timing.is_publishing() {
             self.published = self.live;
         }
         Ok(())

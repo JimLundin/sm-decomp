@@ -128,7 +128,7 @@ fn a_lone_sprite_keeps_the_low_table_only() {
 #[test]
 fn clipping_a_puff_leaves_the_sprite_slot_available() {
     let mut written = batch(3);
-    written.write_clipped_puff_x(29).unwrap();
+    written.write_puff_x(29).unwrap();
     assert_eq!(
         written.oam.low[3],
         OamEntry {

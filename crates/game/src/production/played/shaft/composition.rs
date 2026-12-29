@@ -119,7 +119,7 @@ impl State {
         Ok(ordinary)
     }
 
-    pub(in crate::production::played) fn prepare_passage_shaft_picture(
+    pub(in crate::production::played) fn prepare_passage_shaft(
         &self,
         (room_video, sink): (&mut RoomVideo, ShaftPictureSink),
         (enemies, content): (&mut Enemies, &Content),
