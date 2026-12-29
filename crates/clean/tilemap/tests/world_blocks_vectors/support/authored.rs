@@ -392,6 +392,7 @@ impl DoorsRow {
             doors: DoorExits::new(
                 content
                     .doors
+                    .exits()
                     .iter()
                     .filter(|placed| placed.key != key)
                     .cloned(),
@@ -515,7 +516,7 @@ impl RedirectRow {
     fn exits(&self, content: &RoomContent) -> DoorExits {
         let key = self.key;
         let _ = content.door(key).expect("redirected door");
-        let exits = content.doors.iter().map(|row| DoorExit {
+        let exits = content.doors.exits().iter().map(|row| DoorExit {
             key: row.key,
             exit: if row.key == key {
                 DoorLeads::ToAnotherRoom(self.exit)

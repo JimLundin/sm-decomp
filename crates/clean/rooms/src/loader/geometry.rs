@@ -184,7 +184,7 @@ fn door_cells(
         .into_iter()
         .collect::<Result<Vec<LocatedDoorContact>, DoorRefusal>>()
         .map_err(RoomLoadRefusal::DoorCellRefused)?;
-    if plan.blocks.doors.iter().any(|exit|
+    if plan.blocks.doors.exits().iter().any(|exit|
         !contacts.iter().any(|&LocatedDoorContact { contact, .. }|
             matches!(contact, DoorContact::NoPassage(place) | DoorContact::Passage { place, .. } if place == exit.key)
         )
