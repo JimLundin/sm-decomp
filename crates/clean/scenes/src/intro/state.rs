@@ -222,7 +222,7 @@ impl fmt::Debug for IntroPaletteSlot {
 
 pub const SCENE_COLOURS: usize = render::PALETTE_SLOTS;
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "Vec<FadingColour>", into = "Vec<FadingColour>")]
 pub struct FadingColours(pub EnumMap<u8, FadingColour>);
 
