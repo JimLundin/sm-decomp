@@ -15,7 +15,7 @@ use actors::population::stage::Stage;
 use actors::shaft::lights::Lights;
 use actors::shaft::overlay::OverlayTurn;
 use actors::shaft::pad::PadAndCover;
-use actors::{PopulationFrame, PopulationScope, take_population_turn};
+use actors::{PopulationFrame, PopulationScope, ScopedFrameStart, take_population_turn};
 use effects::quake::QuakeDuration;
 use play::{
     ContactGeometry, FrameStartBlocking, OwnerCandidate, PlayerPresence, PopulationEncounter,
@@ -552,7 +552,7 @@ impl Population<'_> {
         };
         let population = take_population_turn(
             (&station.actors, &station.supplementary),
-            (&start, scope),
+            ScopedFrameStart { start, scope },
             inputs,
             &self.rules.ceres,
         )

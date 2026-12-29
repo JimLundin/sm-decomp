@@ -27,7 +27,7 @@ use actors::vent::{
     FirstPuffWait, MountedVent, Vent, VentContent, VentDrawOffset, VentMount, VentPhase,
 };
 use actors::{
-    ActorFamily, Population, PopulationEntry, PopulationFrame, PopulationScope,
+    ActorFamily, Population, PopulationEntry, PopulationFrame, ScopedFrameStart,
     SupplementaryActors, answer_population, take_population_turn,
 };
 use render::budget;
@@ -573,7 +573,7 @@ impl Room {
             ..
         } = take_population_turn(
             (&self.actors, &SupplementaryActors::empty()),
-            (&start, PopulationScope::Room),
+            ScopedFrameStart::room(start),
             inputs,
             &rules,
         )
