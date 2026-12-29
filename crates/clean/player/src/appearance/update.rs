@@ -7,12 +7,15 @@ use sound::{EffectOffer, EffectRefusal};
 use types::Set;
 use types::item_controls::ItemControlOutcome;
 
+use crate::appearance::clip::Clip;
 use crate::appearance::colours::{
     ColourSequences, DryColourReset, HurtCount, PaletteObservations, PaletteOpportunity,
     PulseObservations, Reading, Unrecognized, ordinary_dry_colours,
 };
 use crate::appearance::hurt::{AppearanceDraw, Pulse, Pulsed, drawn, pulse, pushed};
-use crate::appearance::inputs::{AppearanceContent, Inputs, MissingClip, MoveEvent, clip_of};
+use crate::appearance::inputs::{
+    AppearanceContent, Figure, Inputs, MissingClip, MoveEvent, clip_of,
+};
 use crate::appearance::moves::{
     fast_fall, recoil_restart, rising_hold, standing_restart, wall_jump_ready,
 };
@@ -321,6 +324,25 @@ struct MovedAppearance {
     sounds: PlayerSoundOffers,
 }
 
+struct ClipStart {
+    from: Figure,
+    animation: Animation,
+}
+
+fn clip_start(at_start: Animation, inputs: &Inputs, clip_after: &Clip) -> ClipStart {
+    if inputs.moves.has(MoveEvent::ForcedRecoil) {
+        ClipStart {
+            from: inputs.figure_after,
+            animation: at_start.with_progress(recoil_restart(inputs, clip_after)),
+        }
+    } else {
+        ClipStart {
+            from: inputs.figure,
+            animation: at_start,
+        }
+    }
+}
+
 fn move_her(
     at_start: Animation,
     (inputs, sound): (&Inputs, &mut BoostSound<'_>),
@@ -333,20 +355,16 @@ fn move_her(
     if let Some(offer) = footstep {
         let _ = sound.at_offer(offer).map_err(AppearanceRefusal::Sound)?;
     }
-    let (from, clip, starting_progress) = if inputs.moves.has(MoveEvent::ForcedRecoil) {
-        let restarted = at_start.with_progress(recoil_restart(inputs, clip_after));
-        (inputs.figure_after, clip_after, restarted)
-    } else {
-        (inputs.figure, clip_at_start, at_start)
-    };
+    let begun = clip_start(at_start, inputs, clip_after);
+    let from = begun.from;
     let playing = ClipPlay {
         inputs,
-        clip,
+        clip: clip_of(content, from)?,
         paces: content.paces(),
         rules,
     };
     let played =
-        play_her_clip(starting_progress, &playing, sound).map_err(AppearanceRefusal::Sound)?;
+        play_her_clip(begun.animation, &playing, sound).map_err(AppearanceRefusal::Sound)?;
     let spin = spin_start(inputs);
     let animation = played.animation;
     let started = animation.with_progress(start(animation.progress, from, inputs, clip_after));
