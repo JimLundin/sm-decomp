@@ -459,6 +459,47 @@ fn picture_programs_run_and_restore() {
     }
 }
 
+fn with_brain(state: &EncounterState, breath: Cursor) -> EncounterState {
+    let base = state.clone();
+    EncounterState {
+        brain: Some(Brain {
+            phase: BrainPhase::Endures {
+                hits: PriorHits::NONE,
+            },
+            flash: FlashBeats::NONE,
+            breath,
+        }),
+        ..base
+    }
+}
+
+fn with_first_ring(state: &EncounterState, clip: Cursor) -> EncounterState {
+    let base = state.clone();
+    let mut rings = EnumMap::default();
+    rings[RingPath::FirstToward] = Some(Ring {
+        position: Pair {
+            x: Wrapping(0),
+            y: Wrapping(0),
+        },
+        clip,
+        rank: DrawRank::FOREMOST,
+    });
+    EncounterState { rings, ..base }
+}
+
+fn burst_state(&BurstAdmissionCase { place, clip }: &BurstAdmissionCase) -> EncounterState {
+    let mut state = EncounterState::before_encounter(RoomBackgroundY(0));
+    state.bursts[place] = Some(FlashbackBurst {
+        at: Pair {
+            x: Wrapping(0),
+            y: Wrapping(0),
+        },
+        clip,
+        rank: DrawRank::FOREMOST,
+    });
+    state
+}
+
 #[test]
 fn active_brain_and_rings_require_shows_within_their_holds() {
     let content = vectors().picture_programs.content();
@@ -466,36 +507,13 @@ fn active_brain_and_rings_require_shows_within_their_holds() {
     assert!(admits(&state, &content));
     let admitted_brain: Vec<Cursor> = [cursor(0, 2), cursor(0, 3), cursor(2, 1), START]
         .into_iter()
-        .filter(|&breath| {
-            let candidate = EncounterState {
-                brain: Some(Brain {
-                    phase: BrainPhase::Endures {
-                        hits: PriorHits::NONE,
-                    },
-                    flash: FlashBeats::NONE,
-                    breath,
-                }),
-                ..state
-            };
-            admits(&candidate, &content)
-        })
+        .filter(|&breath| admits(&with_brain(&state, breath), &content))
         .collect();
     assert_eq!(admitted_brain, [cursor(0, 2)], "brain cursors");
 
     let admitted_ring: Vec<Cursor> = [cursor(1, 3), cursor(1, 4), cursor(4, 1), START]
         .into_iter()
-        .filter(|&clip| {
-            let mut rings = EnumMap::default();
-            rings[RingPath::FirstToward] = Some(Ring {
-                position: Pair {
-                    x: Wrapping(0),
-                    y: Wrapping(0),
-                },
-                clip,
-                rank: DrawRank::FOREMOST,
-            });
-            admits(&EncounterState { rings, ..state }, &content)
-        })
+        .filter(|&clip| admits(&with_first_ring(&state, clip), &content))
         .collect();
     assert_eq!(admitted_ring, [cursor(1, 3)], "ring cursors");
 }
@@ -567,18 +585,7 @@ fn burst_cursors_use_their_places_delay_and_program() {
             },
         ]
         .into_iter()
-        .filter(|&BurstAdmissionCase { place, clip }| {
-            let mut state = EncounterState::before_encounter(RoomBackgroundY(0));
-            state.bursts[place] = Some(FlashbackBurst {
-                at: Pair {
-                    x: Wrapping(0),
-                    y: Wrapping(0),
-                },
-                clip,
-                rank: DrawRank::FOREMOST,
-            });
-            admits(&state, &content)
-        }),
+        .filter(|case| admits(&burst_state(case), &content)),
     );
     assert_eq!(
         admitted,
