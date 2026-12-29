@@ -182,6 +182,27 @@ struct AuthoredPieceCounts {
     refused: u16,
 }
 
+impl AuthoredPieceCounts {
+    fn add(
+        &mut self,
+        index: usize,
+        kind: PieceExpectation,
+        count: u16,
+    ) -> Result<(), OutcomeFault> {
+        let added = |total: u16| {
+            total
+                .checked_add(count)
+                .ok_or(OutcomeFault::InvalidCounts(index))
+        };
+        match kind {
+            PieceExpectation::Written => self.written = added(self.written)?,
+            PieceExpectation::Capped => self.capped = added(self.capped)?,
+            PieceExpectation::Refused => self.refused = added(self.refused)?,
+        }
+        Ok(())
+    }
+}
+
 #[derive(Clone, Copy)]
 enum PieceExpectation {
     Written,
@@ -513,23 +534,10 @@ impl RequestExpectation {
         kind: PieceExpectation,
         count: u16,
     ) -> Result<(), OutcomeFault> {
-        let Self::Admitted(AuthoredPieceCounts {
-            written,
-            capped,
-            refused,
-        }) = self
-        else {
+        let Self::Admitted(counts) = self else {
             return Err(OutcomeFault::ConflictingRequest(index));
         };
-        let total = match kind {
-            PieceExpectation::Written => written,
-            PieceExpectation::Capped => capped,
-            PieceExpectation::Refused => refused,
-        };
-        *total = total
-            .checked_add(count)
-            .ok_or(OutcomeFault::InvalidCounts(index))?;
-        Ok(())
+        counts.add(index, kind, count)
     }
 
     fn outcome(
