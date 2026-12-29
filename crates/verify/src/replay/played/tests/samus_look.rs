@@ -163,7 +163,10 @@ pub(crate) fn check_receivers(
         .frame(look(STANDING))
         .unwrap()
         .clone();
-    assert!(original != expected, "standing and crouching station looks");
+    assert!(
+        original.ne(&expected),
+        "standing and crouching station looks"
+    );
     assert!(
         shown(&mounted.restore_from(saved).unwrap()) == expected,
         "mounted restore shows the replacement"
@@ -270,7 +273,7 @@ fn check_station_picture(
             let base_video = &base.video.video;
             let other_video = &other.video.video;
             if turn.cut == LOOK_CUT {
-                assert!(vram(base_video) != vram(other_video), "station body tiles");
+                assert!(vram(base_video).ne(vram(other_video)), "station body tiles");
                 assert!(
                     base_video.memory.oam != other_video.memory.oam,
                     "station picture"
