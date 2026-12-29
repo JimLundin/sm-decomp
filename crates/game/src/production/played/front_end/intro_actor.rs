@@ -87,6 +87,15 @@ pub(in crate::production) struct FightTurn {
 }
 
 impl Battle {
+    pub(crate) fn drawn(
+        &mut self,
+        weapon_draws: intro_missiles::WeaponDraws,
+        encounter_draw: SpriteDraw,
+    ) {
+        self.weapon_draws = weapon_draws;
+        self.encounter_draw = encounter_draw;
+    }
+
     fn actor_turn(
         &mut self,
         (room, owners): (&mut rooms::State, &mut TurnOwners<'_>),
@@ -402,15 +411,9 @@ impl Actors {
             apply_impact(&mut room.actor.shots, hit, &content.missiles)?;
         }
         if visible {
-            room.actor.health.protection = room
-                .actor
+            room.actor
                 .health
-                .play_frame(
-                    player::health::Impact::Absent,
-                    &player::health::HealthRules::REFERENCE,
-                )
-                .state
-                .protection;
+                .count_down_protection(&player::health::HealthRules::REFERENCE);
         }
         if let Some(ring) = effects.ring_knockback {
             let protection = player::health::ProtectionFrames::new(ring.invincible_beats)
@@ -419,17 +422,17 @@ impl Actors {
                 side: ring.direction,
                 push: types::PushFrames::new(ring.knockback_beats).ok_or(Fault::IntroRoomTurn)?,
             };
-            room.actor.health = room.actor.health.apply_ring_protection(protection);
+            room.actor.health.ring_protect(protection);
             room.actor.samus.movement.apply_ring_push(hit);
         }
-        battle.weapon_draws = if turn.participation.draws_after(effects.intro) {
+        let weapon_draws = if turn.participation.draws_after(effects.intro) {
             self.cannon.drawn(turn.movie_pressed);
             intro_missiles::draw_twice(&mut room.actor.shots, VIEW, &content.missiles)
                 .map_err(Fault::IntroWeapon)?
         } else {
             Default::default()
         };
-        battle.encounter_draw = flashback::draw(
+        let encounter_draw = flashback::draw(
             &battle.encounter,
             &content.encounter,
             types::Pair {
@@ -437,6 +440,7 @@ impl Actors {
                 y: core::num::Wrapping(VIEW.0.y),
             },
         );
+        battle.drawn(weapon_draws, encounter_draw);
         Ok(FightTurn {
             reply: if effects.intro == Some(flashback::FightCue::CuePageTwo) {
                 FightReply::ReadyToReturn

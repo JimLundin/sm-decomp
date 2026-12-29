@@ -221,7 +221,7 @@ fn release(
     let spaced = intro_missiles::SpacedRelease::begin(&actor.shots);
     let item_controls =
         actor.recorded_item_controls(control.item_controls, owners.stock_at_start(motion.items));
-    actor.samus.appearance = actor.samus.appearance.after_item_controls(item_controls);
+    actor.samus.apply_item_controls(item_controls);
     let stock = &mut owners.entry.supplies.ammunition[Ammo::Missiles];
     let prepared = input.continue_release(spaced, (&actor, *stock), &content.missiles)?;
     let _ = owners.cannon.publish(&mut actor, stock, prepared)?;
