@@ -498,20 +498,18 @@ fn selection_fields(
 
 fn explored_byte(state: &HudState, index: u16) -> u8 {
     (0..8)
-        .map(|bit| explored_bit(state, index, bit))
-        .fold(0_u8, |byte, bit| (byte << 1) | bit)
+        .filter(|&bit| is_explored(state, index, bit))
+        .fold(0_u8, |byte, bit| byte | (0x80 >> bit))
 }
 
-fn explored_bit(state: &HudState, index: u16, bit: u16) -> u8 {
-    u8::from(
-        state.explored.has_place(place(
-            (index / 128)
-                .saturating_mul(32)
-                .saturating_add((index % 4).saturating_mul(8))
-                .saturating_add(bit),
-            (index % 128) / 4,
-        )),
-    )
+fn is_explored(state: &HudState, index: u16, bit: u16) -> bool {
+    state.explored.has_place(place(
+        (index / 128)
+            .saturating_mul(32)
+            .saturating_add((index % 4).saturating_mul(8))
+            .saturating_add(bit),
+        (index % 128) / 4,
+    ))
 }
 
 const fn low_byte(word: u16) -> u8 {
