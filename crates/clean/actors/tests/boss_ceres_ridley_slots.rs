@@ -60,7 +60,7 @@ use actors::{
     PopulationScope, ScopedFrameStart, SupplementaryActors, answer_population,
     take_population_turn,
 };
-use enum_map::{EnumMap, enum_map};
+use enum_map::EnumMap;
 use render::budget::Placing;
 use render::sprite::{SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteRank};
 use render::{ActorOwner, Colour, SeenColours};
@@ -1407,7 +1407,10 @@ fn check_culled_burst(room: &PopulationFrame) {
         figure: FigureId(0),
         hold: Frames::ONE,
     };
-    let clips: EffectClips = enum_map! { _ => EffectClip::showing(smoke, []) };
+    let clips: EffectClips = EnumMap::from_array([
+        EffectClip::showing(smoke, []),
+        EffectClip::showing(smoke, []),
+    ]);
     let mut particles = EffectSlots::default();
     particles.accept([Burst {
         kind: BurstKind::Smoke,

@@ -1,6 +1,6 @@
 use core::num;
 
-use enum_map::{Enum, EnumMap, enum_map};
+use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 use types::bounded::subtract_words;
 use types::{Pair, Px, Side};
@@ -51,17 +51,12 @@ impl DustClip {
     }
 
     #[must_use]
-    pub fn reference() -> Self {
+    pub const fn reference() -> Self {
         const FIRST: num::NonZeroU16 = num::NonZeroU16::new(FIRST_VISITS).unwrap();
         const SECOND: num::NonZeroU16 = num::NonZeroU16::new(SECOND_VISITS).unwrap();
         const THIRD: num::NonZeroU16 = num::NonZeroU16::new(THIRD_VISITS).unwrap();
         const FOURTH: num::NonZeroU16 = num::NonZeroU16::new(FOURTH_VISITS).unwrap();
-        Self(enum_map! {
-            DustLook::First => FIRST,
-            DustLook::Second => SECOND,
-            DustLook::Third => THIRD,
-            DustLook::Fourth => FOURTH,
-        })
+        Self(EnumMap::from_array([FIRST, SECOND, THIRD, FOURTH]))
     }
 }
 

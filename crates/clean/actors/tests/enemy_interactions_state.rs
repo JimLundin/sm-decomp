@@ -7,7 +7,7 @@ use actors::shaft::overlay::OverlayFigure;
 use actors::shaft::picture::{
     Displacement, DrawView, FigureId, FigureRequest, PreScrollView, RoomPoint, ScreenPoint,
 };
-use enum_map::enum_map;
+use enum_map::EnumMap;
 use serde::{Deserialize, Serialize};
 use types::program::{At, Cursor, Frames, StepIndex, Times, clip};
 
@@ -100,13 +100,10 @@ fn cursor_at(pool: &EffectSlots, slot: usize) -> Option<Cursor> {
 fn restored_effect_continues_at_its_stored_show() {
     let centre = RoomPoint { x: 10, y: 20 };
     let view = PreScrollView(centre);
-    let clips = enum_map! {
-        BurstKind::Smoke => EffectClip::showing(shown(1, Frames::ONE), []),
-        BurstKind::SmallExplosion => EffectClip::showing(
-            shown(1, Frames::ONE),
-            [shown(2, Frames::ONE)],
-        ),
-    };
+    let clips = EnumMap::from_array([
+        EffectClip::showing(shown(1, Frames::ONE), []),
+        EffectClip::showing(shown(1, Frames::ONE), [shown(2, Frames::ONE)]),
+    ]);
     let mut original = EffectSlots::default();
     original.accept([Burst {
         kind: BurstKind::SmallExplosion,
@@ -147,13 +144,10 @@ const SHOWING_SLOT: usize = 17;
 const WAITING_SLOT: usize = 16;
 
 fn mixed_clips() -> EffectClips {
-    enum_map! {
-        BurstKind::Smoke => EffectClip::showing(
-            shown(1, Frames::of::<3>()),
-            [shown(2, Frames::of::<2>())],
-        ),
-        BurstKind::SmallExplosion => EffectClip::showing(shown(5, Frames::of::<4>()), []),
-    }
+    EnumMap::from_array([
+        EffectClip::showing(shown(1, Frames::of::<3>()), [shown(2, Frames::of::<2>())]),
+        EffectClip::showing(shown(5, Frames::of::<4>()), []),
+    ])
 }
 
 fn mixed_pool(clips: &EffectClips, view: PreScrollView) -> EffectSlots {

@@ -4,7 +4,7 @@ use actors::door::{
     DoorChoice, DoorCondition, DoorFamily, DoorHold, DoorProgram, DoorShow, DoorVariant,
     OpeningSound, Presentation, RidleyDraw, Solidity, Visibility,
 };
-use enum_map::{EnumMap, enum_map};
+use enum_map::EnumMap;
 use types::Side;
 use types::program::{Frames, Program, Step, StepIndex};
 
@@ -33,14 +33,14 @@ pub(crate) fn reference_rows() -> FixtureRows {
     let ridley = ridley(&mut rows, right.closed);
     let wall_left = wall(&mut rows, DoorVariant::WallLeft);
     let wall_right = wall(&mut rows, DoorVariant::WallRight);
-    let entries = enum_map! {
-        DoorVariant::DoorLeft => push(&mut rows, Step::Goto(left)),
-        DoorVariant::DoorRight => push(&mut rows, Step::Goto(right.starting)),
-        DoorVariant::ShaftDoor => shaft,
-        DoorVariant::RidleyDoor => push(&mut rows, Step::Goto(ridley)),
-        DoorVariant::WallLeft => wall_left,
-        DoorVariant::WallRight => wall_right,
-    };
+    let entries = EnumMap::from_array([
+        push(&mut rows, Step::Goto(left)),
+        push(&mut rows, Step::Goto(right.starting)),
+        shaft,
+        push(&mut rows, Step::Goto(ridley)),
+        wall_left,
+        wall_right,
+    ]);
     FixtureRows {
         entries,
         rows: Program(rows),

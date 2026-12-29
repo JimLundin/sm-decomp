@@ -22,7 +22,7 @@ use actors::vent::puff::VentFacing;
 use actors::vent::{
     MountedVent, Vent, VentContent, VentDrawOffset, VentPhase, VentSetup, VentSight, VentTurn,
 };
-use enum_map::enum_map;
+use enum_map::EnumMap;
 use render::budget::Placing;
 use render::piece::PieceOffset;
 use render::sprite::{
@@ -704,10 +704,10 @@ pub(crate) fn run(vector: &Vector) {
     assert_eq!(vector.source, Source::Constructed);
     assert_ne!(vector.observation.as_deref(), Some(""));
 
-    let clips: EffectClips = enum_map! {
-        BurstKind::Smoke => clip(&vector.clips.smoke),
-        BurstKind::SmallExplosion => clip(&vector.clips.small_explosion),
-    };
+    let clips: EffectClips = EnumMap::from_array([
+        clip(&vector.clips.smoke),
+        clip(&vector.clips.small_explosion),
+    ]);
     let pool = advanced_pool(vector, &clips);
     let mut requests = actor_requests(vector);
     if let Some(view) = vector.draw_view {
