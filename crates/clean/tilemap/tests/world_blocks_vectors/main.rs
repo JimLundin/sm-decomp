@@ -547,13 +547,15 @@ struct AskRow {
 
 #[derive(Clone, Copy, Deserialize)]
 #[serde(try_from = "VectorPoint<u16>")]
-struct RecordedCell(GridCell);
+struct RecordedCell {
+    cell: GridCell,
+}
 
 impl TryFrom<VectorPoint<u16>> for RecordedCell {
     type Error = types::ShapeFault;
 
     fn try_from(at: VectorPoint<u16>) -> Result<Self, Self::Error> {
-        GridCell::try_from(at.pair()).map(Self)
+        GridCell::try_from(at.pair()).map(|cell| Self { cell })
     }
 }
 
@@ -2030,7 +2032,7 @@ fn motion_content(
 
 fn span(row: &AskRow) -> Span {
     Span {
-        first: row.at.0,
+        first: row.at.cell,
         way: row.way,
         length: row.cells.unwrap_or(SpanLength::ONE),
     }
@@ -2066,7 +2068,7 @@ fn met(row: &MetRow) -> Result<Block, MotionRefusal> {
             factor: SlopeFactor(ceiling.factor),
         })),
         MetRow::StandsFor(substitute) => Ok(Block::StandsFor(match &substitute.stands_for {
-            &StandsForTarget::Cell(RecordedCell(at)) => Some(at),
+            &StandsForTarget::Cell(RecordedCell { cell }) => Some(cell),
             StandsForTarget::Word(NoTarget::None) => None,
         })),
     }
