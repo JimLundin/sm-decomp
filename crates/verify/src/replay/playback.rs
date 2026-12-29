@@ -39,27 +39,10 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
             "prior page with no demo or actors",
         ))
     } else {
-        let playback = assets
-            .scenes
-            .demo
-            .try_into()
-            .map_err(|_| data_failure(Some(origin), "playback timeline"))?;
-        let production = admit_playback(playback)
-            .map_err(|_| data_failure(Some(origin), "playback origin admission"))?;
+        let production = demo_production(assets.scenes.demo, origin)?;
         records.rows.require_watch(SAMUS_POSE_UPDATE);
         let native = NativeTimelines::read(rom.lorom())?;
-        let mut inputs = Vec::new();
-        let mut expected = Vec::new();
-        intro_sources::visit(
-            records,
-            segments,
-            window.cuts.clone(),
-            |_, previous, current| {
-                inputs.push(stimulus(&previous.wram, &current.wram)?);
-                expected.push(native.observe(&previous.wram, current)?);
-                Ok(())
-            },
-        )?;
+        let Tapes { inputs, expected } = native.recorded(records, segments, window.cuts.clone())?;
         Ok(AdmittedCase {
             production,
             inputs: InputReader::Playback(CutTape::new(first, inputs)),
@@ -68,6 +51,16 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
             schedule: window.cuts.collect(),
         })
     }
+}
+
+fn demo_production(
+    demo: data::assets::playback::ScenePad,
+    origin: u64,
+) -> Result<Production, Outcome> {
+    let playback = demo
+        .try_into()
+        .map_err(|_| data_failure(Some(origin), "playback timeline"))?;
+    admit_playback(playback).map_err(|_| data_failure(Some(origin), "playback origin admission"))
 }
 
 fn admit_playback(
@@ -350,6 +343,45 @@ fn require_pose(found: u16, expected: u16, detail: &'static str) -> Result<(), O
     }
 }
 
+fn stand_left(after: &[u8]) -> Result<NativePublication, Outcome> {
+    require_pose(
+        word(after, 0x0a1c)?,
+        2,
+        "native terminal standing-left pose",
+    )?;
+    Ok(NativePublication::WithPad {
+        finish: Some(Handoff::StandLeft),
+        authority: Authority::Controlled,
+    })
+}
+
+fn release(before: &[u8], after: &[u8]) -> Result<NativePublication, Outcome> {
+    require_pose(
+        word(after, 0x0a1c)?,
+        word(before, 0x0a1c)?,
+        "native release pose continuity",
+    )?;
+    Ok(NativePublication::WithPad {
+        finish: Some(Handoff::Release),
+        authority: Authority::Releasing,
+    })
+}
+
+fn expected_cut(semantics: Vec<Observation>, outputs: &[Observation]) -> ExpectedCut {
+    ExpectedCut {
+        fields: semantics.iter().chain(outputs).cloned().collect(),
+        semantic_count: semantics.len(),
+        output_count: outputs.len(),
+        semantics,
+        replies: 0,
+    }
+}
+
+struct Tapes {
+    inputs: Vec<Cut>,
+    expected: Vec<ExpectedCut>,
+}
+
 struct NativeTimelines {
     battle: NativeTimeline,
     approach: NativeTimeline,
@@ -365,6 +397,31 @@ impl NativeTimelines {
         })
     }
 
+    fn recorded(
+        &self,
+        records: intro_sources::RecordedRun<'_>,
+        segments: &[intro_sources::Segment],
+        cuts: std::ops::RangeInclusive<u64>,
+    ) -> Result<Tapes, Outcome> {
+        let mut inputs = Vec::new();
+        let mut expected = Vec::new();
+        intro_sources::visit(records, segments, cuts, |_, previous, current| {
+            inputs.push(stimulus(&previous.wram, &current.wram)?);
+            expected.push(self.observe(&previous.wram, current)?);
+            Ok(())
+        })?;
+        Ok(Tapes { inputs, expected })
+    }
+
+    fn progress(&self, phase: Phase, after: &[u8]) -> Result<Option<i64>, Outcome> {
+        Ok(match phase {
+            Phase::Battle => Some(self.battle.progress(after)?),
+            Phase::Approach => Some(self.approach.progress(after)?),
+            Phase::Watch => Some(self.watch.progress(after)?),
+            Phase::Off | Phase::Locked | Phase::Released => None,
+        })
+    }
+
     fn observe(
         &self,
         before: &[u8],
@@ -373,12 +430,7 @@ impl NativeTimelines {
         let after = &record.wram;
         let phase = Phase::native(after)?;
         let prior = Phase::native(before)?;
-        let progress = match phase {
-            Phase::Battle => Some(self.battle.progress(after)?),
-            Phase::Approach => Some(self.approach.progress(after)?),
-            Phase::Watch => Some(self.watch.progress(after)?),
-            Phase::Off | Phase::Locked | Phase::Released => None,
-        };
+        let progress = self.progress(phase, after)?;
         let pose_updated = pose_update(record)?.is_some();
         let last = Pad::retained(after)?;
         let transition = match (prior, phase, progress) {
@@ -386,28 +438,8 @@ impl NativeTimelines {
             (Phase::Locked, Phase::Approach, Some(0)) => {
                 NativePublication::Start(Handoff::StartDiscovery)
             }
-            (Phase::Battle, Phase::Locked, _) => {
-                require_pose(
-                    word(after, 0x0a1c)?,
-                    2,
-                    "native terminal standing-left pose",
-                )?;
-                NativePublication::WithPad {
-                    finish: Some(Handoff::StandLeft),
-                    authority: Authority::Controlled,
-                }
-            }
-            (Phase::Watch, Phase::Released, _) => {
-                require_pose(
-                    word(after, 0x0a1c)?,
-                    word(before, 0x0a1c)?,
-                    "native release pose continuity",
-                )?;
-                NativePublication::WithPad {
-                    finish: Some(Handoff::Release),
-                    authority: Authority::Releasing,
-                }
-            }
+            (Phase::Battle, Phase::Locked, _) => stand_left(after)?,
+            (Phase::Watch, Phase::Released, _) => release(before, after)?,
             _ if pose_updated => match phase {
                 Phase::Battle | Phase::Approach | Phase::Watch => NativePublication::WithPad {
                     finish: None,
@@ -425,18 +457,7 @@ impl NativeTimelines {
             last,
         }
         .fields()?;
-        let outputs = publication.fields()?;
-        let semantic_count = semantics.len();
-        let output_count = outputs.len();
-        let mut fields = semantics.clone();
-        fields.extend(outputs);
-        Ok(ExpectedCut {
-            fields,
-            semantics,
-            semantic_count,
-            output_count,
-            replies: 0,
-        })
+        Ok(expected_cut(semantics, &publication.fields()?))
     }
 }
 
@@ -606,13 +627,13 @@ pub(crate) fn initial(production: &Production) -> Result<Vec<Observation>, Outco
     )
 }
 
-#[test]
-fn holding_a_started_scene_keeps_its_phase_without_reissuing_the_handoff() {
+#[cfg(test)]
+fn walking_production() -> Production {
     let walking = scenes::playback::PadHold {
         turns: core::num::NonZeroU16::MIN,
         sample: PadSample::walking_left(),
     };
-    let mut production = admit_playback(
+    admit_playback(
         data::assets::playback::ScenePad {
             battle: Vec::from([walking]),
             approach: Vec::from([walking]),
@@ -621,7 +642,12 @@ fn holding_a_started_scene_keeps_its_phase_without_reissuing_the_handoff() {
         .try_into()
         .unwrap(),
     )
-    .unwrap();
+    .unwrap()
+}
+
+#[test]
+fn holding_a_started_scene_keeps_its_phase_without_reissuing_the_handoff() {
+    let mut production = walking_production();
     let cut = Cut {
         start: Some(SceneStart::Battle),
         actor: None,
