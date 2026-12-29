@@ -9,7 +9,9 @@ use render::sprite::{
     SpriteLayer, SpriteRank,
 };
 use scenes::CinematicSpritePolicy;
-use scenes::discovery::scene::{DiscoveryScene, DrawingRef, PaletteRef, SpriteRef};
+use scenes::discovery::scene::{
+    DiscoveryScene, DrawingRef, PaletteRef, ProductionRefusal, SpriteRef,
+};
 pub use scenes::discovery::state::{DiscoveryOrder, DiscoveryState};
 pub use scenes::discovery::{Cut, CutEnd, DiscoveryReply, DiscoveryRequest, RoomView};
 use scenes::discovery::{DiscoveryDrawing, DiscoveryRoom, Encounter, PictureGroup};
@@ -25,8 +27,26 @@ pub struct Discovery {
     figures: BTreeMap<u16, Arc<SpriteFigure>>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DiscoveryRefusal {
+    Production(ProductionRefusal),
+    Picture(discovery::InvalidPicture),
+}
+
+impl From<ProductionRefusal> for DiscoveryRefusal {
+    fn from(refusal: ProductionRefusal) -> Self {
+        Self::Production(refusal)
+    }
+}
+
+impl From<discovery::InvalidPicture> for DiscoveryRefusal {
+    fn from(refusal: discovery::InvalidPicture) -> Self {
+        Self::Picture(refusal)
+    }
+}
+
 impl Discovery {
-    pub fn new(scene: discovery::Scene) -> Result<Self, &'static str> {
+    pub fn new(scene: discovery::Scene) -> Result<Self, DiscoveryRefusal> {
         scene.scene.validate_production()?;
         let figures = scene.prepare_pictures()?;
         Ok(Self {
