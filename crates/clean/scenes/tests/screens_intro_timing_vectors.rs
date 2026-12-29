@@ -1388,13 +1388,15 @@ const PAGE_ONE_HEIGHT: i16 = 8;
 #[test]
 fn the_fight_starts_from_the_current_picture_height() {
     let start = FightTurn::from_vector(Installation::Accepted);
+    let state = start.state;
+    let scene = state.scene;
     let mut fight = FightTurn {
         state: Timing {
             scene: IntroState {
                 height: PAGE_ONE_HEIGHT,
-                ..start.state.scene
+                ..scene
             },
-            ..start.state
+            ..state
         },
         ..start
     };

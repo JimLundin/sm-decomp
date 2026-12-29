@@ -354,9 +354,12 @@ fn row_binding(row: &ProfileRow, control: Control, binding: Binding) -> Binding 
 }
 
 fn with_profile_row(profile: PlayerProfile, row: ProfileRow) -> PlayerProfile {
-    let ammunition = EnumMap::from_fn(|ammo| row_stock(&row, ammo, profile.ammunition[ammo]));
-    let controls =
-        EnumMap::from_fn(|control| row_binding(&row, control, profile.controls[control]));
+    let ammunition = profile
+        .ammunition
+        .map(|ammo, stock| row_stock(&row, ammo, stock));
+    let controls = profile
+        .controls
+        .map(|control, binding| row_binding(&row, control, binding));
     PlayerProfile {
         ammunition,
         controls,
