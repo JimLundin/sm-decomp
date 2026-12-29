@@ -469,8 +469,8 @@ fn movement_report(
         .map(play::Running::into_candidate)
 }
 
-struct Receivers<'a> {
-    installed: &'a Installed,
+struct Receivers {
+    installed: Installed,
     previous: camera::Camera,
     run: Run,
     camera_time: camera::CameraTime,
@@ -480,10 +480,10 @@ struct Receivers<'a> {
     visits: Vec<super::Visit>,
 }
 
-impl Receivers<'_> {
-    fn new(installed: &Installed, previous: camera::Camera, run: Run) -> Receivers<'_> {
-        Receivers {
-            installed,
+impl Receivers {
+    fn new(installed: &Installed, previous: camera::Camera, run: Run) -> Self {
+        Self {
+            installed: installed.clone(),
             previous,
             run,
             camera_time: camera::CameraTime::Running,
@@ -495,7 +495,7 @@ impl Receivers<'_> {
     }
 }
 
-impl OrdinaryRoom for Receivers<'_> {
+impl OrdinaryRoom for Receivers {
     type Candidate = Candidate;
     type CameraSubject = camera::Samus;
     type Camera = camera::Camera;
@@ -642,7 +642,7 @@ fn check_contacts(label: &str, expected: &[Contact], actual: &[Request]) {
     assert_eq!(actual, requests, "{label}: contacts");
 }
 
-fn complete(receivers: &mut Receivers<'_>, candidate: Candidate) -> Result<Carried, ScrollRefusal> {
+fn complete(receivers: &mut Receivers, candidate: Candidate) -> Result<Carried, ScrollRefusal> {
     let samples = ordinary_samples(receivers, candidate)?;
     let finished = ordinary_doors(receivers, samples)?;
     let carried = finished.candidate.carried;
