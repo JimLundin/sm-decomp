@@ -509,12 +509,12 @@ struct PublishedObjects {
 
 fn published_objects(video: &game::state::video::Video, out: &Output) -> PublishedObjects {
     match out.dispatch.as_deref() {
-        Some(game::production::blackout::Dispatch {
+        Some(&game::production::blackout::Dispatch {
             oam,
             colours: render::Palette(colours),
             ..
         }) => PublishedObjects {
-            oam: *oam,
+            oam,
             colours: colours.map(render::Colour::bits),
         },
         None => PublishedObjects {
