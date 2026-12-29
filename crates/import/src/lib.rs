@@ -43,7 +43,11 @@ pub mod zebes;
 
 pub use content::{ImportedContent, Places, content};
 
-fn admits_ordinals<Key: Ord>(keys: impl ExactSizeIterator<Item = Key>) -> bool {
-    let count = keys.len();
-    u16::try_from(count).is_ok() && keys.collect::<std::collections::BTreeSet<Key>>().len() == count
+fn has_ordinal_keys<Key: Ord>(keys: &[Key]) -> bool {
+    u16::try_from(keys.len()).is_ok()
+        && keys
+            .iter()
+            .collect::<std::collections::BTreeSet<&Key>>()
+            .len()
+            == keys.len()
 }

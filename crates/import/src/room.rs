@@ -24,7 +24,7 @@ pub struct RoomMap {
 impl RoomMap {
     #[must_use]
     pub fn new(keys: Vec<RoomKey>) -> Option<Self> {
-        if crate::admits_ordinals(keys.iter().copied()) {
+        if crate::has_ordinal_keys(&keys) {
             Some(Self { keys })
         } else {
             None
