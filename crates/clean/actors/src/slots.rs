@@ -157,10 +157,7 @@ fn stay<T>(place: &mut Option<T>, stays: Option<T>) {
     }
 }
 
-fn fill<T>(
-    free: Vec<&mut Option<T>>,
-    arrivals: impl IntoIterator<Item = T>,
-) {
+fn fill<T>(free: Vec<&mut Option<T>>, arrivals: impl IntoIterator<Item = T>) {
     let mut pending = arrivals.into_iter();
     for place in free {
         let Some(arrival) = pending.next() else {
