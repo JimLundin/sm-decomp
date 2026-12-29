@@ -55,7 +55,7 @@ pub struct RoomEntry {
 impl RoomEntry {
     #[must_use]
     pub fn build(
-        parts: RoomParts<'_>,
+        parts: RoomParts,
         preceding_screens: Option<&Screens>,
         initial_view: RoomView,
     ) -> Self {
@@ -82,10 +82,10 @@ impl RoomEntry {
                 .map(|completed| completed.doorway),
             arrival,
             blocks,
-            content: plan.blocks.clone(),
-            slopes: plan.slopes.clone(),
+            content: plan.blocks,
+            slopes: plan.slopes,
             door_cells: geometry.door_cells().to_vec(),
-            music: plan.music.clone(),
+            music: plan.music,
             view,
             camera: geometry.camera().clone(),
             map: room_map(room.map_place, room.size),

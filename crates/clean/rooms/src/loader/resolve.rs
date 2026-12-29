@@ -38,12 +38,12 @@ pub(crate) struct ContentsColours {
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct Chosen<'c> {
+pub(crate) struct Chosen {
     pub destination: RoomVersion,
-    pub room: &'c RoomPlan,
-    pub plan: &'c VersionPlan,
+    pub room: RoomPlan,
+    pub plan: VersionPlan,
     pub tiles: TileColours,
-    pub built: &'c BuiltRoom,
+    pub built: BuiltRoom,
     pub colours: ContentsColours,
 }
 
@@ -219,12 +219,12 @@ impl Entering {
         )
     }
 
-    pub(crate) fn choose<'c>(
+    pub(crate) fn choose(
         &self,
-        content: &'c LoaderContent,
+        content: &LoaderContent,
         sets: &OwnerSets,
         run: &Progress,
-    ) -> Result<Chosen<'c>, RoomLoadRefusal> {
+    ) -> Result<Chosen, RoomLoadRefusal> {
         let room = room_plan(content, self.room_id)?;
         let version = self.version_for_run(room, run);
         let plan = room
@@ -245,10 +245,10 @@ impl Entering {
         validate_population_coverage(plan)?;
         Ok(Chosen {
             destination,
-            room,
-            plan,
+            room: room.clone(),
+            plan: plan.clone(),
             tiles: tileset.colours,
-            built,
+            built: built.clone(),
             colours: ContentsColours { beam, species },
         })
     }
