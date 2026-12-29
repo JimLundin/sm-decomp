@@ -267,42 +267,58 @@ impl FrameAwaitingReply<'_> {
     }
 
     fn advance_page(&mut self, pressed: AdvancePress, music: &MusicReply) {
-        let ScriptContext { content, rules } = self.script;
-        let Self { state, report, .. } = self;
-        match (state.stage, pressed) {
-            (IntroStage::Begins, _) => state.intro_begins(report),
-            (IntroStage::OpeningLoads, _) => state.opening_loads(music),
-            (IntroStage::OpeningBrightens, _) => state.opening_brightens(),
-            (IntroStage::OpeningPause, _) => state.opening_pause(report),
-            (IntroStage::FirstTune, _) => state.first_tune(report),
-            (IntroStage::SecondTuneLoads, _) => state.second_tune_loads(music),
-            (IntroStage::SecondTune, _) => state.second_tune(),
-            (IntroStage::OpeningDarkens, _) => state.opening_darkens(),
-            (IntroStage::PageOneMadeReady, _) => state.prepare_first_page(content, report),
-            (IntroStage::PageOneLoads, _) => state.page_one_loads(music),
-            (IntroStage::PageOneBrightens, _) => state.page_one_brightens(),
-            (IntroStage::PageOneWaits, AdvancePress::Any) => state.battle_begins(content, report),
-            (IntroStage::PageTwoPending, _) => page_two_begins(state, content, report),
+        match (self.state.stage, pressed) {
+            (IntroStage::Begins, _) => self.state.intro_begins(&mut self.report),
+            (IntroStage::OpeningLoads, _) => self.state.opening_loads(music),
+            (IntroStage::OpeningBrightens, _) => self.state.opening_brightens(),
+            (IntroStage::OpeningPause, _) => self.state.opening_pause(&mut self.report),
+            (IntroStage::FirstTune, _) => self.state.first_tune(&mut self.report),
+            (IntroStage::SecondTuneLoads, _) => self.state.second_tune_loads(music),
+            (IntroStage::SecondTune, _) => self.state.second_tune(),
+            (IntroStage::OpeningDarkens, _) => self.state.opening_darkens(),
+            (IntroStage::PageOneMadeReady, _) => self
+                .state
+                .prepare_first_page(self.script.content, &mut self.report),
+            (IntroStage::PageOneLoads, _) => self.state.page_one_loads(music),
+            (IntroStage::PageOneBrightens, _) => self.state.page_one_brightens(),
+            (IntroStage::PageOneWaits, AdvancePress::Any) => self
+                .state
+                .battle_begins(self.script.content, &mut self.report),
+            (IntroStage::PageTwoPending, _) => {
+                page_two_begins(self.state, self.script.content, &mut self.report);
+            }
             (IntroStage::PageTwoWaits, AdvancePress::Any) => {
-                state.discovery_begins(content, report);
+                self.state
+                    .discovery_begins(self.script.content, &mut self.report);
             }
-            (IntroStage::PageThreePending, _) => page_three_begins(state, content, report),
+            (IntroStage::PageThreePending, _) => {
+                page_three_begins(self.state, self.script.content, &mut self.report);
+            }
             (IntroStage::PageThreeWaits, AdvancePress::Any) => {
-                state.begin_baby_scene(crate::intro::state::BabyScript::Delivery, content, report);
-            }
-            (IntroStage::PageFourPending, _) => page_four_begins(state, content, report),
-            (IntroStage::PageFourWaits, AdvancePress::Any) => {
-                state.begin_baby_scene(
-                    crate::intro::state::BabyScript::Examination,
-                    content,
-                    report,
+                self.state.begin_baby_scene(
+                    crate::intro::state::BabyScript::Delivery,
+                    self.script.content,
+                    &mut self.report,
                 );
             }
-            (IntroStage::ToPageFive, _) => state.page_five_begins(content, report),
-            (IntroStage::WaitingForPress, AdvancePress::Any) => {
-                state.press_turns_the_page(content, report);
+            (IntroStage::PageFourPending, _) => {
+                page_four_begins(self.state, self.script.content, &mut self.report);
             }
-            (IntroStage::FadingOut, _) => fade_out(state, rules, report),
+            (IntroStage::PageFourWaits, AdvancePress::Any) => {
+                self.state.begin_baby_scene(
+                    crate::intro::state::BabyScript::Examination,
+                    self.script.content,
+                    &mut self.report,
+                );
+            }
+            (IntroStage::ToPageFive, _) => self
+                .state
+                .page_five_begins(self.script.content, &mut self.report),
+            (IntroStage::WaitingForPress, AdvancePress::Any) => {
+                self.state
+                    .press_turns_the_page(self.script.content, &mut self.report);
+            }
+            (IntroStage::FadingOut, _) => fade_out(self.state, self.script.rules, &mut self.report),
             (
                 IntroStage::PageOneWaits
                 | IntroStage::PageTwoWaits
