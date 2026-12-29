@@ -101,14 +101,14 @@ fn restored_effect_continues_at_its_stored_show() {
     let centre = RoomPoint { x: 10, y: 20 };
     let view = PreScrollView(centre);
     let clips = enum_map! {
-        BurstKind::Smoke => EffectClip::showing(shown(1, Frames::ONE), []),
+        BurstKind::Smoke => EffectClip::showing(shown(1, Frames::ONE), &[]),
         BurstKind::SmallExplosion => EffectClip::showing(
             shown(1, Frames::ONE),
-            [shown(2, Frames::ONE)],
+            &[shown(2, Frames::ONE)],
         ),
     };
     let mut original = EffectSlots::default();
-    original.accept([Burst {
+    original.accept(&[Burst {
         kind: BurstKind::SmallExplosion,
         centre,
     }]);
@@ -119,7 +119,7 @@ fn restored_effect_continues_at_its_stored_show() {
         kind: BurstKind::Smoke,
         centre,
     };
-    original.accept(std::iter::repeat_n(smoke, original.places().len()));
+    original.accept(&std::iter::repeat_n(smoke, original.places().len()).collect::<Vec<Burst>>());
     let saved_pool = SavedPool { effects: original };
     let saved = toml::to_string(&saved_pool).unwrap();
     let SavedPool { effects } = toml::from_str(&saved).unwrap();
@@ -150,21 +150,21 @@ fn mixed_clips() -> EffectClips {
     enum_map! {
         BurstKind::Smoke => EffectClip::showing(
             shown(1, Frames::of::<3>()),
-            [shown(2, Frames::of::<2>())],
+            &[shown(2, Frames::of::<2>())],
         ),
-        BurstKind::SmallExplosion => EffectClip::showing(shown(5, Frames::of::<4>()), []),
+        BurstKind::SmallExplosion => EffectClip::showing(shown(5, Frames::of::<4>()), &[]),
     }
 }
 
 fn mixed_pool(clips: &EffectClips, view: PreScrollView) -> EffectSlots {
     let mut pool = EffectSlots::default();
-    pool.accept([Burst {
+    pool.accept(&[Burst {
         kind: BurstKind::Smoke,
         centre: RoomPoint { x: 10, y: 20 },
     }]);
     pool.advance(view, clips);
     pool.advance(view, clips);
-    pool.accept([Burst {
+    pool.accept(&[Burst {
         kind: BurstKind::SmallExplosion,
         centre: RoomPoint { x: 200, y: 20 },
     }]);

@@ -99,7 +99,10 @@ fn effect_clip(mut next: u16, first: &Picture, rest: &[Picture]) -> EffectClip {
             hold: Frames::new(picture.hold.get()).unwrap_or(Frames::ONE),
         }
     };
-    EffectClip::showing(show(first), rest.iter().map(show))
+    EffectClip::showing(
+        show(first),
+        &rest.iter().map(show).collect::<Vec<EffectShow>>(),
+    )
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
@@ -144,13 +147,14 @@ impl EscapeShaft {
         }
         let effects = art.ok_or(Fault::Actor(ActorFault::SHAFT_EFFECT_CONTENT))?;
         self.effects.art = Some(effects.fingerprint);
-        self.effects.slots.accept(arrival.map(|burst| Burst {
+        let arriving = arrival.map(|burst| Burst {
             kind: match burst.particle {
                 RumbleParticle::Smoke => BurstKind::Smoke,
                 RumbleParticle::SmallExplosion => BurstKind::SmallExplosion,
             },
             centre: burst.centre.into(),
-        }));
+        });
+        self.effects.slots.accept(arriving.as_slice());
         self.effects
             .slots
             .advance(PreScrollView(view.into()), &effects.clips);
