@@ -311,7 +311,7 @@ fn an_unresolved_hatch_drawing_is_refused_at_admission() {
     assert_eq!(
         scenes.scene(hatch),
         Err(DiscoveryRefusal::Picture(
-            data::assets::discovery::InvalidPicture
+            data::assets::discovery::PictureRefusal::Drawing
         ))
     );
 }
