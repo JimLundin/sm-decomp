@@ -21,7 +21,7 @@ pub(crate) fn standing_restart(
     rules: &AppearanceRules,
 ) -> ClipProgress {
     if inputs.moves.contains(MoveEvent::StandingRestart) {
-        ClipProgress::new(Step::FIRST, rules.restart_frames.before_the_run_down())
+        ClipProgress::new(Step::FIRST, rules.restart_frames.before_run_down())
     } else {
         progress
     }
@@ -52,7 +52,7 @@ pub(crate) fn fast_fall(
     let ahead = clip.marks.fast_fall.filter(|&step| progress.step() < step);
     match ahead {
         Some(step) if inputs.vertical_speed.size() >= rules.fast_fall_speed => {
-            ClipProgress::new(step, rules.fast_fall_frames.before_the_run_down())
+            ClipProgress::new(step, rules.fast_fall_frames.before_run_down())
         }
         Some(_) | None => progress,
     }
@@ -69,7 +69,7 @@ pub(crate) fn rising_hold(
         && clip.marks.rising == Some(progress.step())
         && progress.time_left() == Frames::LAST
     {
-        ClipProgress::new(progress.step(), rules.rising_frames.before_the_run_down())
+        ClipProgress::new(progress.step(), rules.rising_frames.before_run_down())
     } else {
         progress
     }

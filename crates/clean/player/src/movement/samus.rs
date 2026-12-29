@@ -230,6 +230,10 @@ impl Samus {
         self.jump_held = held;
     }
 
+    pub(crate) const fn adopt_pose(&mut self, pose: Pose) {
+        self.pose = pose;
+    }
+
     pub const fn face(&mut self, facing: Facing) {
         let pose = self.pose;
         self.pose = Pose { facing, ..pose };

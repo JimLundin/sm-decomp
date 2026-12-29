@@ -38,7 +38,7 @@ impl Paces {
 
 #[must_use]
 pub(crate) fn stride(inputs: &Inputs, stage: BoostStage) -> Option<RunPace> {
-    if inputs.figure.pose.action == Action::Running && inputs.dash.dashing_as_the_clip_moves_on() {
+    if inputs.figure.pose.action == Action::Running && inputs.dash.is_dashing_on() {
         let pace = if inputs.items.switched_on().contains(Item::SpeedBooster) {
             RunPace::Boosted(stage)
         } else {
@@ -76,7 +76,7 @@ pub(crate) fn dash_began(
     inputs: &Inputs,
     rules: &AppearanceRules,
 ) -> Animation {
-    if inputs.dash.began() {
+    if inputs.dash.has_begun() {
         let laps_left = if inputs.items.switched_on().contains(Item::SpeedBooster) {
             LapsLeft::WithBooster(rules.laps_per_stage[BoostStage::Stage0])
         } else {
@@ -94,7 +94,7 @@ pub(crate) fn dash_began(
 
 #[must_use]
 pub(crate) const fn dash_lost(animation: Animation, inputs: &Inputs) -> Animation {
-    if inputs.dash.lost() {
+    if inputs.dash.is_lost() {
         Animation {
             stage: BoostStage::Stage0,
             laps_left: LapsLeft::WithoutBooster,

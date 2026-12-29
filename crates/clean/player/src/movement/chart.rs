@@ -51,7 +51,7 @@ pub enum Decider {
 
 impl Choice {
     #[must_use]
-    pub fn chooses_anew(&self, had: Pose) -> bool {
+    pub fn is_new_choice(&self, had: Pose) -> bool {
         self.pose != had
             || matches!(
                 self.decided_by,
@@ -140,7 +140,7 @@ impl Moment {
             situation: classify(pose)?,
         }
         .pad_chart();
-        Ok(if proposed.chooses_anew(pose) {
+        Ok(if proposed.is_new_choice(pose) {
             Some(proposed)
         } else {
             None
