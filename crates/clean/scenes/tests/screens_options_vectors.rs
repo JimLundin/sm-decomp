@@ -364,26 +364,29 @@ fn before_state(before: &Before) -> OptionsState {
 }
 
 fn before_stage(before: &Before) -> OptionsStage {
-    let cursor = || before.cursor.as_deref().expect("a cursor for this stage");
     let dissolving = || Dissolving {
-        cursor: dissolve_cursor(cursor()),
+        cursor: dissolve_cursor(before_cursor(before)),
         blocks: BlockSize::new(before.mosaic.expect("a block size while dissolving"))
             .expect("a block size 0 to 15"),
     };
     match before.stage.as_str() {
         "loading" => OptionsStage::Loading(before.load_step.unwrap_or(LoadStep::First)),
-        "brightening" => OptionsStage::Brightening(options_item(cursor())),
-        "choosing" => OptionsStage::Choosing(options_item(cursor())),
-        "special" => OptionsStage::Special(special_item(cursor())),
+        "brightening" => OptionsStage::Brightening(options_item(before_cursor(before))),
+        "choosing" => OptionsStage::Choosing(options_item(before_cursor(before))),
+        "special" => OptionsStage::Special(special_item(before_cursor(before))),
         "dissolving-out" => OptionsStage::DissolvingOut(dissolving()),
         "dissolving-in" => OptionsStage::DissolvingIn(dissolving()),
         "leaving" => OptionsStage::Leaving {
-            cursor: options_item(cursor()),
+            cursor: options_item(before_cursor(before)),
             begins: file_begins(before.begins.as_deref().expect("how the file begins")),
         },
-        "returning" => OptionsStage::Returning(options_item(cursor())),
+        "returning" => OptionsStage::Returning(options_item(before_cursor(before))),
         other => OptionsStage::HandedOn(way_out(other)),
     }
+}
+
+fn before_cursor(before: &Before) -> &str {
+    before.cursor.as_deref().expect("a cursor for this stage")
 }
 
 fn screen_row(screen: ScreenLight) -> ScreenRow {

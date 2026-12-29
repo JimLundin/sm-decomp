@@ -274,7 +274,9 @@ fn timeline(id: &str, holds: &[HoldRecord]) -> Vec<PadHold> {
 }
 
 fn scene_pad(vector: &Vector, invented: &BTreeMap<String, ContentRecord>) -> ScenePad {
-    let fallback = &invented["default"];
+    let fallback = invented
+        .get("default")
+        .expect("the invented content names a default");
     let invented_own = invented.get(&vector.id);
     let chosen = vector.content.as_ref().or(invented_own);
     let pick = |own: Option<&Vec<HoldRecord>>, standard: &Option<Vec<HoldRecord>>| {
