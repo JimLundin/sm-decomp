@@ -146,8 +146,7 @@ impl Encounter {
 
 impl DiscoveryState {
     fn finished<F>(mut self, encounter: &Encounter, samus: Pair<i32>) -> DiscoveryReport<F> {
-        let mut sounds = Vec::new();
-        let reply = self.finished_frame(encounter, samus, &mut sounds);
+        let FinishedFrame { reply, sounds } = self.finished_frame(encounter, samus);
         DiscoveryReport {
             state: self,
             sounds,
@@ -156,12 +155,7 @@ impl DiscoveryState {
         }
     }
 
-    fn finished_frame(
-        &mut self,
-        encounter: &Encounter,
-        samus: Pair<i32>,
-        sounds: &mut Vec<EffectOffer>,
-    ) -> DiscoveryReply {
+    fn finished_frame(&mut self, encounter: &Encounter, samus: Pair<i32>) -> FinishedFrame {
         let Encounter { scene, rules } = encounter;
         let EggAdvance { egg, turn } = egg::advance(self.egg, &scene.shell, rules, samus.x);
         self.egg = egg;
@@ -169,10 +163,12 @@ impl DiscoveryState {
             EggTurn::Hatches(age) => Some(age),
             EggTurn::Unchanged | EggTurn::Opens => None,
         };
-        if shown == Some(scene.shell.scatter_at) {
+        let hatch = if shown == Some(scene.shell.scatter_at) {
             self.fragments = shell::scatter(&scene.fragments);
-            sounds.push(scene.hatch_sound);
-        }
+            Some(scene.hatch_sound)
+        } else {
+            None
+        };
         shell::fly(&mut self.fragments, &scene.fragments, rules.floor_y);
         let release = if shown == Some(scene.shell.release_at) {
             HatchRelease::Released
@@ -180,11 +176,15 @@ impl DiscoveryState {
             HatchRelease::Inside
         };
         let call = self.advance_hatchling(release, samus, rules);
-        self.finish_hatchling(call, encounter, sounds);
-        if turn == EggTurn::Opens {
+        let cry = self.finish_hatchling(call, encounter);
+        let reply = if turn == EggTurn::Opens {
             DiscoveryReply::ReadyForPageThree
         } else {
             DiscoveryReply::Playing
+        };
+        FinishedFrame {
+            reply,
+            sounds: hatch.into_iter().chain(cry).collect(),
         }
     }
 
@@ -192,20 +192,25 @@ impl DiscoveryState {
         &mut self,
         call: BabyCall,
         Encounter { scene, rules }: &Encounter,
-        sounds: &mut Vec<EffectOffer>,
-    ) {
-        match call {
-            BabyCall::Silent => {}
-            BabyCall::Cries => sounds.push(scene.cry_sound),
+    ) -> Option<EffectOffer> {
+        let cry = match call {
+            BabyCall::Silent => None,
+            BabyCall::Cries => Some(scene.cry_sound),
             BabyCall::Sheds(anchor) => {
                 self.droplets = slime::shed(&scene.droplets, anchor);
-                sounds.push(scene.cry_sound);
+                Some(scene.cry_sound)
             }
-        }
+        };
         self.baby = self.baby.map(|hatchling| Hatchling {
             pulse: pulse::advanced(hatchling.pulse, &scene.baby),
             ..hatchling
         });
         slime::fall(&mut self.droplets, scene, rules.floor_y);
+        cry
     }
+}
+
+struct FinishedFrame {
+    reply: DiscoveryReply,
+    sounds: Vec<EffectOffer>,
 }
