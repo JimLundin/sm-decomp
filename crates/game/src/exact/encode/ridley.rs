@@ -63,6 +63,24 @@ impl Registers {
     }
 }
 
+fn flyby_plane(view: GetawayView, select: Mode7Select) -> Option<plane::PlaneRegisters> {
+    let transform = view.transform();
+    let [a, b, c, d] = transform.matrix.map(i16::try_from);
+    Some(plane::prepare(
+        PlaneTransform {
+            matrix: PlaneMatrix {
+                a: a.ok()?,
+                b: b.ok()?,
+                c: c.ok()?,
+                d: d.ok()?,
+            },
+            scroll: transform.scroll,
+        },
+        transform.pivot,
+        select,
+    ))
+}
+
 pub(crate) fn prepare_flyby(
     video: &mut Video,
     pending: &mut Option<FlybyBatch>,
@@ -77,21 +95,7 @@ pub(crate) fn prepare_flyby(
     for patch in &patches {
         let _ = video.memory.vram.as_slice().get(patch.span()?)?;
     }
-    let transform = view.transform();
-    let [a, b, c, d] = transform.matrix.map(i16::try_from);
-    let plane = plane::prepare(
-        PlaneTransform {
-            matrix: PlaneMatrix {
-                a: a.ok()?,
-                b: b.ok()?,
-                c: c.ok()?,
-                d: d.ok()?,
-            },
-            scroll: transform.scroll,
-        },
-        transform.pivot,
-        select,
-    );
+    let plane = flyby_plane(view, select)?;
     let mut staged = pending
         .take()
         .map(|batch| batch.patches)
