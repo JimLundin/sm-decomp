@@ -107,10 +107,15 @@ pub(crate) fn compare(
 }
 
 fn difference_suffix(expected: &Observation, actual: &Observation) -> String {
-    if expected.field != "save-files.battery" {
-        return super::touched_cells::difference(&expected.field, &expected.bytes, &actual.bytes)
-            .unwrap_or_default();
+    if expected.field == "save-files.battery" {
+        battery_suffix(expected, actual)
+    } else {
+        super::touched_cells::difference(&expected.field, &expected.bytes, &actual.bytes)
+            .unwrap_or_default()
     }
+}
+
+fn battery_suffix(expected: &Observation, actual: &Observation) -> String {
     let shared_size = expected.bytes.len().min(actual.bytes.len());
     let offset = expected
         .bytes
