@@ -273,7 +273,7 @@ fn power_on_resumes_after_opening_and_battle_setup() {
         }
         check_opening_cut(&uninterrupted, &frame, cut);
         if unfinished.contains(&cut) {
-            assert!(!super::super::finished(&frame));
+            assert_eq!(super::cut_end(&frame), CutEnd::Unfinished);
         }
         previous = frame;
     }
@@ -288,7 +288,7 @@ fn check_first_missile(frame: &oracle_record::FrameRecord, cut: u64) {
     const SHOOT: u16 = 0x0040;
     const FIRST_MISSILE: u64 = 2310;
     if cut == FIRST_MISSILE {
-        assert!(super::super::finished(frame));
+        assert_eq!(super::cut_end(frame), CutEnd::Finished);
         assert_ne!(super::word(&frame.wram, DEMO_NEW_KEYS).unwrap() & SHOOT, 0);
     }
 }
@@ -970,9 +970,11 @@ fn check_discovery_resume(run: &super::Run, controller: super::Controller, cut: 
     );
     let publish = IntroPermission::Publish;
     let early = advance(&mut held, publish, AtFrameEnd);
-    assert!(early.intro_picture.is_none() && early.discovery.is_none());
+    assert_eq!(early.intro_picture, None);
+    assert_eq!(early.discovery.as_ref().map(|shown| shown.reply), None);
     let prepared = advance(&mut held, IntroPermission::Hold, MayEnd);
-    assert!(prepared.intro_picture.is_none() && prepared.discovery.is_none());
+    assert_eq!(prepared.intro_picture, None);
+    assert_eq!(prepared.discovery.as_ref().map(|shown| shown.reply), None);
     let mut restored = held.fork(cut).unwrap();
     let direct = advance(&mut held, publish, AtFrameEnd);
     assert_eq!(advance(&mut restored, publish, AtFrameEnd), direct);
