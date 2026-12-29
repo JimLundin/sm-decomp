@@ -24,7 +24,6 @@ fn a_published_slide_and_an_interrupted_music_transfer_hold_room_work() {
         service: Some(33..38),
         early_fade: ::std::vec::Vec::from([3]),
     };
-    assert!(timing.is_valid());
     check_work_start(&timing);
     check_contents(&timing);
     check_timing_validity(timing);
@@ -66,35 +65,50 @@ fn check_contents(timing: &PassageTiming) {
 fn check_timing_validity(timing: PassageTiming) {
     let empty_service = PassageTiming {
         service: Some(30..30),
-        ..timing
+        ..timing.clone()
     };
-    assert!(!empty_service.is_valid());
     let premature_service = PassageTiming {
         service: Some(29..34),
-        ..empty_service
+        ..empty_service.clone()
     };
-    assert!(!premature_service.is_valid());
     let no_service = PassageTiming {
         service: None,
-        ..premature_service
+        ..premature_service.clone()
     };
-    assert!(no_service.is_valid());
+    let [repeated_fade, late_fade, early_ready] = misplaced_fades(&no_service);
+    let refused: Vec<PassageTiming> = [timing, no_service]
+        .into_iter()
+        .filter(|valid| !valid.is_valid())
+        .collect();
+    assert_eq!(refused, []);
+    let accepted: Vec<PassageTiming> = [
+        empty_service,
+        premature_service,
+        repeated_fade,
+        late_fade,
+        early_ready,
+    ]
+    .into_iter()
+    .filter(PassageTiming::is_valid)
+    .collect();
+    assert_eq!(accepted, []);
+}
+
+fn misplaced_fades(no_service: &PassageTiming) -> [PassageTiming; 3] {
     let repeated_fade = PassageTiming {
         early_fade: ::std::vec::Vec::from([3, 3]),
         ..no_service.clone()
     };
-    assert!(!repeated_fade.is_valid());
     let late_fade = PassageTiming {
         early_fade: ::std::vec::Vec::from([12]),
         ..no_service.clone()
     };
-    assert!(!late_fade.is_valid());
     let early_ready = PassageTiming {
         ready: 13,
         early_fade: ::std::vec::Vec::new(),
-        ..no_service
+        ..no_service.clone()
     };
-    assert!(!early_ready.is_valid());
+    [repeated_fade, late_fade, early_ready]
 }
 
 const START: Passage = Passage::through(rooms::doors::Door {
