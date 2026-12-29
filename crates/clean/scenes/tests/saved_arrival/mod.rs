@@ -238,7 +238,7 @@ struct CompletionInput {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct RoomHandOnRow {
+struct HandOnRow {
     cut: u32,
     #[serde(rename = "owner")]
     _owner: de::IgnoredAny,
@@ -253,7 +253,7 @@ struct RoomHandOnRow {
 #[serde(deny_unknown_fields)]
 struct CompletionRow {
     lights: [CompletionInput; 3],
-    handons: [RoomHandOnRow; 1],
+    handons: [HandOnRow; 1],
     #[serde(rename = "first_room_work")]
     _first_room_work: de::IgnoredAny,
     #[serde(rename = "requests")]
