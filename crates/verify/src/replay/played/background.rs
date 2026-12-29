@@ -199,7 +199,7 @@ pub(super) struct Clip {
 }
 
 const fn axis(offset: usize, flip: data::level::AxisFlip) -> usize {
-    if flip.reversed() {
+    if flip.is_reversed() {
         (TILE_SIDE - 1) ^ offset
     } else {
         offset

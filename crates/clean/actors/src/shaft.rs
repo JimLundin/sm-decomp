@@ -105,7 +105,7 @@ impl MountedVentVisit {
             Participation::Ran => vent.draw(content, views.draw, || style(self.slot)),
             Participation::Skipped => None,
         };
-        if views.refresh.asked() {
+        if views.refresh.is_asked() {
             vent.clock.refresh(self.participation);
         }
         request
@@ -135,7 +135,7 @@ impl<'figure> ActorPictures<'figure> {
         let picture =
             ActorDrawVisit::schedule(Participation::Ran, overlay.figure, radius, views.before)
                 .map(|visit| visit.draw(&mut head.clock, views.draw));
-        if views.refresh.asked() {
+        if views.refresh.is_asked() {
             head.clock.refresh(Participation::Ran);
         }
         let mut vents = Vec::new();

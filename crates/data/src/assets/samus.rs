@@ -166,7 +166,7 @@ impl TryFrom<TileSheet> for TileStrip {
         if !(1..=TILES_PER_STRIP).contains(&tiles.as_slice().len()) {
             return Err("Samus strip tile count");
         }
-        if tiles.fits_4bpp() {
+        if tiles.is_4bpp() {
             Ok(Self(tiles))
         } else {
             Err("Samus strip pixel")

@@ -42,14 +42,14 @@ pub const STATION_SPRITE_LAYOUT: SheetLayout =
 
 impl StationMap {
     #[must_use]
-    pub const fn fits_page(&self) -> bool {
+    pub const fn is_within_page(&self) -> bool {
         self.drawing.len() <= AFFINE_PAGE_CELLS
     }
 }
 
 impl Art {
     pub(crate) fn validate(&self) -> Result<(), super::InvalidContent> {
-        if !self.station_map.fits_page()
+        if !self.station_map.is_within_page()
             || self.ship_front.len() != AFFINE_DRAWING_CELLS
             || self.empty_map.len() != AFFINE_DRAWING_CELLS
         {

@@ -49,7 +49,7 @@ pub enum ActorShake {
 
 impl ActorShake {
     #[must_use]
-    pub const fn asked(self) -> bool {
+    pub const fn is_asked(self) -> bool {
         matches!(self, Self::Asked)
     }
 }

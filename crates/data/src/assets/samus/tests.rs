@@ -221,15 +221,13 @@ fn pose_art_admission_rejects_duplicate_figure_and_id_rows() {
 #[test]
 fn suit_rows_restore_each_suits_colours() {
     use crate::assets::art::RowColours;
-    use enum_map::enum_map;
     use palettes::SamusPalettes;
-    use types::suit::Suit;
 
     let row = |colour| RowColours([render::Colour::from_channels(colour); render::ROW_COLOURS]);
     let [power, varia, gravity, hurt, cinematic_grey] =
         [[1, 2, 3], [4, 5, 6], [7, 8, 9], [3, 6, 9], [2, 4, 6]].map(row);
     let current = SamusPalettes {
-        suits: enum_map! { Suit::Power => power, Suit::Varia => varia, Suit::Gravity => gravity },
+        suits: enum_map::EnumMap::from_array([power, varia, gravity]),
         hurt,
         cinematic_grey,
         beams: Vec::new(),
