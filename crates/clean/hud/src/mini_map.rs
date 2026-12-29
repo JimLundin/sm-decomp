@@ -118,10 +118,8 @@ const fn is_diagonal(picture: Picture, diagonal: Picture) -> bool {
     picture.index() % PICTURE_NUMBER_MODULUS == diagonal.index() % PICTURE_NUMBER_MODULUS
 }
 
-fn window_offsets() -> Vec<Place> {
-    ROWS.into_iter()
-        .flat_map(|y| COLUMNS.map(|x| at(x, y)))
-        .collect()
+fn window_offsets() -> impl Iterator<Item = Place> {
+    ROWS.into_iter().flat_map(|y| COLUMNS.map(|x| at(x, y)))
 }
 
 struct PlacedPreviewCell {
@@ -129,19 +127,16 @@ struct PlacedPreviewCell {
     cell: PreviewCell,
 }
 
-fn preview_cells(preview: &OpeningPreview) -> Vec<PlacedPreviewCell> {
-    ROWS.into_iter()
-        .zip(preview)
-        .flat_map(|(y, cells)| {
-            COLUMNS
-                .into_iter()
-                .zip(cells)
-                .map(move |(x, &cell)| PlacedPreviewCell {
-                    place: plus(HER_CELL, at(x, y)),
-                    cell,
-                })
-        })
-        .collect()
+fn preview_cells(preview: &OpeningPreview) -> impl Iterator<Item = PlacedPreviewCell> {
+    ROWS.into_iter().zip(preview).flat_map(|(y, cells)| {
+        COLUMNS
+            .into_iter()
+            .zip(cells)
+            .map(move |(x, &cell)| PlacedPreviewCell {
+                place: plus(HER_CELL, at(x, y)),
+                cell,
+            })
+    })
 }
 
 impl HudState {

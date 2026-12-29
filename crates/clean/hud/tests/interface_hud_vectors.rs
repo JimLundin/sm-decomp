@@ -2320,7 +2320,6 @@ mod convert {
 
     fn grid_differences(expected: &HudGrid, actual: &HudGrid) -> Vec<String> {
         hud_cells()
-            .into_iter()
             .filter(|&at| expected.get(at) != actual.get(at))
             .map(|at| cell_difference(at, expected, actual))
             .collect()
@@ -2336,10 +2335,8 @@ mod convert {
         )
     }
 
-    fn hud_cells() -> Vec<Place> {
-        (0..HUD_ROWS)
-            .flat_map(|y| (0..HUD_COLUMNS).map(move |x| Pair { x, y }))
-            .collect()
+    fn hud_cells() -> impl Iterator<Item = Place> {
+        (0..HUD_ROWS).flat_map(|y| (0..HUD_COLUMNS).map(move |x| Pair { x, y }))
     }
 
     fn cell_list(cells: &MapCellSet) -> Vec<[i32; 2]> {
