@@ -5,7 +5,7 @@ use crate::movement::knockback::Push;
 use crate::movement::refused::Asked;
 use crate::movement::rows::{Doing, Footing, Met, Moves, SIDES, Situation};
 use crate::movement::rules::MovementRules;
-use crate::movement::run::{RunButtonDash, Stride};
+use crate::movement::run::{RunButtonDash, Stride, StrideBasis};
 use crate::movement::samus::{Samus, Seat, WallTest};
 use crate::movement::tick::MovementTurn;
 use crate::movement::touchdown::FloorResponse;
@@ -256,7 +256,14 @@ impl Samus {
         t: &mut MovementTurn<W>,
     ) -> Asked<HorizontalMovement, W> {
         let dash = self.run.dash_for_moves(moves, t.frame, t.rules);
-        let stride = self.run.stride(moves, (self.pose.facing, self.vertical), t);
+        let stride = self.run.stride(
+            moves,
+            StrideBasis {
+                facing: self.pose.facing,
+                vertical: self.vertical,
+            },
+            t,
+        );
         let speed = self.run.speed + self.run.dash;
         let heading = self.moving_to(moves).heading();
         let by = if stride == Stride::SpeedWithDash {

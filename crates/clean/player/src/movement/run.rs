@@ -31,6 +31,12 @@ pub(crate) enum Stride {
     SpeedWithDash,
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct StrideBasis {
+    pub facing: Facing,
+    pub vertical: Vertical,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RunButtonDash {
     Unchanged,
@@ -185,7 +191,7 @@ impl Run {
     pub(crate) fn stride(
         &mut self,
         moves: Moves,
-        (facing, vertical): (Facing, Vertical),
+        StrideBasis { facing, vertical }: StrideBasis,
         t: &MovementTurn<impl World>,
     ) -> Stride {
         match moves {
@@ -329,7 +335,8 @@ impl Run {
     }
 
     fn grow_dash(&mut self, cap: Fixed, r: &MovementRules) {
-        let ((p, s), (cp, cs)) = (self.dash.words(), cap.words());
+        let (p, s) = self.dash.words();
+        let (cp, cs) = cap.words();
         self.dash = if is_part_below(p, cp) || is_part_below(s, cs) {
             self.dash + r.dash_gain
         } else {
