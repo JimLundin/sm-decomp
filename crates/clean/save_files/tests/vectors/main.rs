@@ -177,17 +177,13 @@ enum Code {
 
 macro_rules! facts {
     ($name:ident { $($field:ident: $kind:ty),* $(,)? }) => {
-        #[derive(Debug, Default, Deserialize)]
+        #[derive(Debug, Default, PartialEq, Deserialize)]
         #[serde(deny_unknown_fields)]
         struct $name {
             $($field: Option<$kind>,)*
         }
 
         impl $name {
-            fn is_empty(&self) -> bool {
-                true $(&& self.$field.is_none())*
-            }
-
             fn check(&self, id: &str, observed: &Self) {
                 $(if let Some(want) = &self.$field {
                     assert_eq!(
@@ -288,7 +284,7 @@ struct FrameCheck {
 
 fn frame_expectation<'de, D: Deserializer<'de>>(deserializer: D) -> Result<FrameFacts, D::Error> {
     let facts = FrameFacts::deserialize(deserializer)?;
-    if facts.is_empty() {
+    if facts == FrameFacts::default() {
         Err(serde::de::Error::custom(
             "expected at least one fact after the frame",
         ))
@@ -393,7 +389,7 @@ impl TryFrom<VectorInput> for Vector {
     type Error = &'static str;
 
     fn try_from(input: VectorInput) -> Result<Self, Self::Error> {
-        if matches!(&input.want, Some(want) if want.is_empty()) {
+        if input.want == Some(Facts::default()) {
             return Err("expected at least one fact in want");
         }
         let action = match (input.action, input.frames, input.row, input.want) {
