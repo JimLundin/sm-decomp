@@ -157,7 +157,7 @@ fn world_checkpoint_restores_occupied_shot_and_exhaust_slots() {
         crate::production::Selection::default(),
     )
     .unwrap();
-    assert_eq!(*restored, world);
+    assert_eq!(restored.as_ref(), &world);
 }
 
 #[test]
