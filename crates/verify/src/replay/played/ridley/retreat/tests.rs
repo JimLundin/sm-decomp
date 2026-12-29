@@ -3,7 +3,7 @@
 use super::{ObservationLanes, Outcome, Video, WALL_COLOURS, colours};
 use crate::replay::compared;
 use crate::replay::played::colours::visible::Sample;
-use crate::replay::played::tests::{RoomFixture, play_span};
+use crate::replay::played::tests::{RoomFixture, flipped_colour, play_span};
 use game::state::video::BgMode;
 
 #[test]
@@ -104,7 +104,12 @@ fn fetched_wall(shown: &[Sample]) -> FetchedWall {
 }
 
 fn with_colour_flipped(live: &Video, slot: usize) -> Video {
-    let mut changed = live.clone();
-    changed.memory.cgram.get_mut(slot).expect("a colour slot").0 ^= 1;
-    changed
+    let memory = &live.memory;
+    Video {
+        memory: game::state::video::VideoMemory {
+            cgram: flipped_colour(&memory.cgram, slot, 1),
+            ..memory.clone()
+        },
+        ..live.clone()
+    }
 }

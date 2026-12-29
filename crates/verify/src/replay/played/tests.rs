@@ -40,6 +40,42 @@ pub(super) fn flip_word(vram: &mut game::state::video::Vram, at: usize, bits: u1
         .bitxor_assign(bits);
 }
 
+pub(crate) fn flipped_words(words: &[u16], at: usize, bits: u16) -> Vec<u16> {
+    let (before, rest) = words.split_at_checked(at).expect("flipped word");
+    let (&word, after) = rest.split_first().expect("flipped word");
+    before
+        .iter()
+        .copied()
+        .chain([word ^ bits])
+        .chain(after.iter().copied())
+        .collect()
+}
+
+pub(crate) fn flipped_vram(
+    vram: &game::state::video::Vram,
+    at: usize,
+    bits: u16,
+) -> game::state::video::Vram {
+    game::state::video::Vram::try_from(flipped_words(vram.as_slice(), at, bits))
+        .expect("flipped VRAM")
+}
+
+pub(crate) fn flipped_colour<const COLOURS: usize>(
+    cgram: &[game::state::video::CgramWord; COLOURS],
+    at: usize,
+    bits: u16,
+) -> [game::state::video::CgramWord; COLOURS] {
+    let words: Vec<u16> = cgram
+        .iter()
+        .map(|&game::state::video::CgramWord(word)| word)
+        .collect();
+    let colours: Vec<game::state::video::CgramWord> = flipped_words(&words, at, bits)
+        .into_iter()
+        .map(game::state::video::CgramWord)
+        .collect();
+    colours.try_into().expect("flipped colours")
+}
+
 pub(super) fn write_words(vram: &mut game::state::video::Vram, at: usize, words: &[u16]) {
     vram.as_mut_slice()
         .get_mut(at..at.strict_add(words.len()))
