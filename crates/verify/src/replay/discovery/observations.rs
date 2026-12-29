@@ -756,17 +756,11 @@ fn caret_projection(entries: &[[u8; 4]], high: &[u8]) -> Result<[Observation; 2]
         .filter(|&&(_, sprite)| layer(sprite) == Layer::Caret)
         .flat_map(|&(slot, sprite)| caret_bytes(slot, sprite, high))
         .collect();
-    let layers = shown
+    let mut order = shown
         .iter()
         .map(|&(_, sprite)| layer(sprite))
         .collect::<Vec<Layer>>();
-    let earlier = std::iter::once(None).chain(layers.iter().map(Some));
-    let order = layers
-        .iter()
-        .zip(earlier)
-        .filter(|&(now, before)| before != Some(now))
-        .map(|(&now, _)| now)
-        .collect::<Vec<Layer>>();
+    order.dedup();
     Ok([
         Observation {
             field: "discovery.caret".to_owned(),
