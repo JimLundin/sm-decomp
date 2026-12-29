@@ -1041,82 +1041,28 @@ fn room_restore_binds_the_camera_and_screen_extent_to_the_admitted_room() {
 
 #[test]
 fn station_rejects_scoped_cartridges_and_binds_movement_before_item_buttons() {
-    use crate::production::{ProductionFault, RoomAdmission, SceneFrame};
+    use crate::production::{RoomAdmission, SceneFrame};
     use player::controls::ControllerSample;
     use player::movement::JumpButton;
-    use save_files::{EncodedRun, SaveFormat};
     use types::ControllerButton::R;
     use types::save_files::{Binding, Control, OpaqueValue, default_controls};
 
     let entry = RoomAdmission::new(content(), rules()).unwrap();
-    let start = |controls| {
-        let format = &entry.content().cartridge_format;
-        let powered = crate::production::save_files::power_on(
-            format,
-            &crate::production::save_files::fresh_battery(),
-        );
-        let decoded = format.decode(&EncodedRun::zeroed());
-        let profile = decoded.profile;
-        let restart = decoded.restart;
-        let file = save_files::RunSnapshot {
-            profile: save_files::PlayerProfile {
-                controls,
-                ..profile
-            },
-            restart: save_files::RestartPoint {
-                destination: save_files::Destination::CeresArrival,
-                ..restart
-            },
-            ..decoded
-        };
-        let cartridge = front_end::Cartridge::from_saved_state(save_files::SaveFilesState {
-            active: Some(types::file_select::Slot::First),
-            run: Some(file),
-            ..powered
-        });
-        let room = falling();
-        entry
-            .admit(RoomSnapshot {
-                room,
-                video: Box::default(),
-                cartridge: Some(Box::new(cartridge)),
-                clock: clock(),
-                progress: Progress::default(),
-            })
-            .unwrap()
-    };
     let work = passing();
     let mut pad = ControllerSample {
         held: Set::default(),
         pressed: Set::default(),
     };
-    let mut controls = default_controls();
-    controls[Control::Jump] = Binding::Unrecognized(OpaqueValue::Word(222));
-    controls[Control::ItemCancel] = Binding::Unrecognized(OpaqueValue::Word(111));
-    for refused in [Control::Jump, Control::ItemCancel] {
-        let mut run = start(controls);
-        let before = run.save().unwrap();
-        let input = SceneFrame::Station {
-            pad,
-            passing: &work,
-        };
-        assert_eq!(
-            run.advance(input.into()).unwrap_err(),
-            ProductionFault::WrongScope,
-        );
-        assert_eq!(
-            run.station_turn(pad, &controls).err(),
-            Some(ProductionFault::UnrecognizedBinding(refused))
-        );
-        assert_eq!(run.save().unwrap(), before);
-        controls[refused] = Binding::Button(R);
-    }
+    let mut unrecognized = default_controls();
+    unrecognized[Control::Jump] = Binding::Unrecognized(OpaqueValue::Word(222));
+    unrecognized[Control::ItemCancel] = Binding::Unrecognized(OpaqueValue::Word(111));
+    let controls = refuse_unrecognized(&entry, unrecognized, pad, &work);
     pad.held.insert(R);
     for (map, expected_jump, expected_cancel) in [
         (controls, JumpButton::Held, CancelButton::Held),
         (default_controls(), JumpButton::Up, CancelButton::NotPressed),
     ] {
-        let run = start(map);
+        let run = station_run(&entry, map);
         let mut resumed = run.restore_from(&run.save().unwrap()).unwrap();
         let station = resumed.station_turn(pad, &map).unwrap();
         let (_, cancel) = station.hud.buttons;
@@ -1132,6 +1078,73 @@ fn station_rejects_scoped_cartridges_and_binds_movement_before_item_buttons() {
         let RoomSnapshot { room, .. } = RoomAdmission::into_room(resumed).unwrap();
         assert_eq!(room.samus.last_draw_jump, expected_jump);
     }
+}
+fn refuse_unrecognized(
+    entry: &crate::production::RoomAdmission,
+    mut controls: types::save_files::ControlBindings,
+    pad: player::controls::ControllerSample,
+    work: &Passing,
+) -> types::save_files::ControlBindings {
+    use crate::production::{ProductionFault, SceneFrame};
+    use types::ControllerButton::R;
+    use types::save_files::{Binding, Control};
+    for refused in [Control::Jump, Control::ItemCancel] {
+        let mut run = station_run(entry, controls);
+        let before = run.save().unwrap();
+        let input = SceneFrame::Station { pad, passing: work };
+        assert_eq!(
+            run.advance(input.into()).unwrap_err(),
+            ProductionFault::WrongScope,
+        );
+        assert_eq!(
+            run.station_turn(pad, &controls).err(),
+            Some(ProductionFault::UnrecognizedBinding(refused))
+        );
+        assert_eq!(run.save().unwrap(), before);
+        controls[refused] = Binding::Button(R);
+    }
+    controls
+}
+
+fn station_run(
+    entry: &crate::production::RoomAdmission,
+    controls: types::save_files::ControlBindings,
+) -> crate::production::Production {
+    use save_files::{EncodedRun, SaveFormat};
+    let format = &entry.content().cartridge_format;
+    let powered = crate::production::save_files::power_on(
+        format,
+        &crate::production::save_files::fresh_battery(),
+    );
+    let decoded = format.decode(&EncodedRun::zeroed());
+    let profile = decoded.profile;
+    let restart = decoded.restart;
+    let file = save_files::RunSnapshot {
+        profile: save_files::PlayerProfile {
+            controls,
+            ..profile
+        },
+        restart: save_files::RestartPoint {
+            destination: save_files::Destination::CeresArrival,
+            ..restart
+        },
+        ..decoded
+    };
+    let cartridge = front_end::Cartridge::from_saved_state(save_files::SaveFilesState {
+        active: Some(types::file_select::Slot::First),
+        run: Some(file),
+        ..powered
+    });
+    let room = falling();
+    entry
+        .admit(RoomSnapshot {
+            room,
+            video: Box::default(),
+            cartridge: Some(Box::new(cartridge)),
+            clock: clock(),
+            progress: Progress::default(),
+        })
+        .unwrap()
 }
 
 #[test]
@@ -1360,20 +1373,24 @@ fn advance_shutter(
 
 #[test]
 fn selected_population_commits_the_supplementary_turn_once() {
-    let fixture = seed_entry(actors::ActorFamily::Shutter);
-    let SupplementaryFixture {
-        mut room,
-        mut video,
-        content,
-    } = supplementary_fixture(Some(fixture));
+    let mut seeded = supplementary_fixture(Some(seed_entry(actors::ActorFamily::Shutter)));
     let progress = Progress::default();
-    let rules = rules();
-    let clock = clock();
-    load_at_seed(&mut room, &mut video, &progress, &content).unwrap();
-    assert_eq!(room.station.supplementary.blocking().len(), 1);
+    let entry = ShutterEntry {
+        rules: rules(),
+        clock: clock(),
+        progress: progress.clone(),
+    };
+    load_at_seed(
+        &mut seeded.room,
+        &mut seeded.video,
+        &progress,
+        &seeded.content,
+    )
+    .unwrap();
+    assert_eq!(seeded.room.station.supplementary.blocking().len(), 1);
     let approaching = State {
-        samus: approaching_shutter(&room.samus),
-        ..with_doors(room, Doors::Play)
+        samus: approaching_shutter(&seeded.room.samus),
+        ..with_doors(seeded.room, Doors::Play)
     };
     let at = approaching.samus.movement.position.x;
 
@@ -1385,55 +1402,83 @@ fn selected_population_commits_the_supplementary_turn_once() {
         passing: &passing,
         hud: &hud,
     };
-    let admit = |candidate_room, candidate_video, candidate_content| {
-        crate::production::RoomAdmission::new(candidate_content, rules.clone())
+    let video = seeded.video;
+    let mut live = entry.admit(approaching.clone(), video.clone(), seeded.content.clone());
+    let mut refused = entry.admit(approaching, video, without_clips(seeded.content));
+    let before = refused.save().unwrap();
+    assert_refuses(&mut refused, cut(&inputs));
+    assert_eq!(refused.save().unwrap(), before);
+    assert_opens_once(&mut live, cut(&inputs), at);
+}
+
+fn assert_opens_once(live: &mut crate::production::Production, frame: Frame, at: types::Fixed) {
+    let saved = live.save().unwrap();
+    let mut restored = live.restore_from(&saved).unwrap();
+    let expected = ShutterObservation {
+        clicks: Vec::from([sound::EffectOffer::new(
+            sound::CueId::Door,
+            sound::EffectOccasion::ShutterOpening,
+        )]),
+        position_x: at,
+    };
+    assert_eq!(advance_shutter(live, frame), expected);
+    assert_eq!(advance_shutter(&mut restored, frame), expected);
+    assert_eq!(live.save().unwrap(), restored.save().unwrap());
+    let opened = live.save().unwrap();
+    let mut reopened = live.restore_from(&opened).unwrap();
+    assert_stays_open(&mut reopened, frame, at);
+}
+
+struct ShutterEntry {
+    rules: Rules,
+    clock: frame::State,
+    progress: Progress,
+}
+
+impl ShutterEntry {
+    fn admit(
+        &self,
+        room: State,
+        video: super::room_video::RoomVideo,
+        content: Content,
+    ) -> crate::production::Production {
+        crate::production::RoomAdmission::new(content, self.rules.clone())
             .unwrap()
             .admit(RoomSnapshot {
-                room: candidate_room,
-                video: Box::new(candidate_video),
+                room,
+                video: Box::new(video),
                 cartridge: None,
-                clock,
-                progress: progress.clone(),
+                clock: self.clock,
+                progress: self.progress.clone(),
             })
             .unwrap()
-    };
-    let mut live = admit(approaching.clone(), video.clone(), content.clone());
-    let incomplete = {
-        let base = content;
-        let paces = player::appearance::AppearanceContent::paces(&base.appearance).clone();
-        let &pulse_colours = player::appearance::AppearanceContent::pulse_colours(&base.appearance);
-        Content {
-            appearance: AppearanceContent::new(Vec::new(), paces, pulse_colours).unwrap(),
-            ..base
-        }
-    };
-    let mut refused = admit(approaching, video, incomplete);
-    let before = refused.save().unwrap();
+    }
+}
+
+fn without_clips(base: Content) -> Content {
+    let paces = player::appearance::AppearanceContent::paces(&base.appearance).clone();
+    let &pulse_colours = player::appearance::AppearanceContent::pulse_colours(&base.appearance);
+    Content {
+        appearance: AppearanceContent::new(Vec::new(), paces, pulse_colours).unwrap(),
+        ..base
+    }
+}
+
+fn assert_refuses(refused: &mut crate::production::Production, frame: Frame) {
     assert_ne!(
         refused
-            .advance(crate::production::SceneFrame::Played(cut(&inputs).into()).into())
+            .advance(crate::production::SceneFrame::Played(frame.into()).into())
             .err(),
         None,
         "the refused production must refuse the cut"
     );
-    assert_eq!(refused.save().unwrap(), before);
-    let saved = live.save().unwrap();
-    let mut restored = live.restore_from(&saved).unwrap();
-    let door_sound =
-        sound::EffectOffer::new(sound::CueId::Door, sound::EffectOccasion::ShutterOpening);
-    let expected = || ShutterObservation {
-        clicks: Vec::from([door_sound]),
-        position_x: at,
-    };
-    assert_eq!(advance_shutter(&mut live, cut(&inputs)), expected());
-    assert_eq!(advance_shutter(&mut restored, cut(&inputs)), expected());
-    assert_eq!(live.save().unwrap(), restored.save().unwrap());
-    let opened = live.save().unwrap();
-    let mut reopened = live.restore_from(&opened).unwrap();
+}
+
+fn assert_stays_open(reopened: &mut crate::production::Production, frame: Frame, at: types::Fixed) {
     let ShutterObservation {
         clicks,
         position_x: to,
-    } = advance_shutter(&mut reopened, cut(&inputs));
+    } = advance_shutter(reopened, frame);
     assert_eq!(clicks, []);
     assert_eq!(at, types::px(Wrapping(67)));
     assert_eq!(
