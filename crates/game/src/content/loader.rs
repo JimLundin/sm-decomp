@@ -325,34 +325,50 @@ fn version_plan(
         screens: screens(&version.scrolls)?,
         placements: placements(&version.plms, across)?,
         tileset: version.tileset,
-        patches: (0..version.starting_enemy_tiles.len())
-            .map(|patch| u16::try_from(patch).map(TilePatchId))
-            .collect::<Result<Vec<TilePatchId>, std::num::TryFromIntError>>()
-            .map_err(|_| ContentFault::Geometry)?,
-        species: version
-            .enemies
-            .iter()
-            .map(|loaded| SpeciesRow {
-                species: Species(loaded.species.0),
-                owner: actor_owner(loaded.row),
-            })
-            .collect(),
+        patches: patches(version)?,
+        species: species(version),
         population: version.population.clone(),
-        haze: match version.setup {
-            world::RoomSetup::CeresHaze
-            | world::RoomSetup::CeresHazeDoorShut { .. }
-            | world::RoomSetup::CeresRidleyHaze => HazePlacement::Ceres,
-            world::RoomSetup::Nothing => HazePlacement::None,
-        },
-        setup: match version.setup.closing_anchor() {
-            Some([x, y]) => VersionSetup::Shaft {
-                version: ShaftVersion::Escape,
-                door_top: Cell { x, y },
-            },
-            None => VersionSetup::Nothing,
-        },
+        haze: haze(version),
+        setup: version_setup(version),
         music: version.music.clone(),
     })
+}
+
+fn patches(version: &world::Version) -> Result<Vec<TilePatchId>, ContentFault> {
+    (0..version.starting_enemy_tiles.len())
+        .map(|patch| u16::try_from(patch).map(TilePatchId))
+        .collect::<Result<Vec<TilePatchId>, std::num::TryFromIntError>>()
+        .map_err(|_| ContentFault::Geometry)
+}
+
+fn species(version: &world::Version) -> Vec<SpeciesRow> {
+    version
+        .enemies
+        .iter()
+        .map(|loaded| SpeciesRow {
+            species: Species(loaded.species.0),
+            owner: actor_owner(loaded.row),
+        })
+        .collect()
+}
+
+const fn haze(version: &world::Version) -> HazePlacement {
+    match version.setup {
+        world::RoomSetup::CeresHaze
+        | world::RoomSetup::CeresHazeDoorShut { .. }
+        | world::RoomSetup::CeresRidleyHaze => HazePlacement::Ceres,
+        world::RoomSetup::Nothing => HazePlacement::None,
+    }
+}
+
+const fn version_setup(version: &world::Version) -> VersionSetup {
+    match version.setup.closing_anchor() {
+        Some([x, y]) => VersionSetup::Shaft {
+            version: ShaftVersion::Escape,
+            door_top: Cell { x, y },
+        },
+        None => VersionSetup::Nothing,
+    }
 }
 
 fn screens(scrolls: &[ScrollArea]) -> Result<ScreensAtStart, ContentFault> {

@@ -753,26 +753,9 @@ impl Format {
         if let Some(profile) = words.first_chunk_mut::<PROFILE>() {
             let _ = encode_profile(&run.profile, profile);
         }
-        let destination = match run.restart.destination {
-            Destination::Intro => 0,
-            Destination::InPlay => 5,
-            Destination::CeresArrival => 0x1f,
-            Destination::ZebesFlight => 0x22,
-            Destination::Unrecognized(value) => word(value),
-        };
-        write(words, 170, destination);
+        write(words, 170, destination_word(run.restart.destination));
         write(words, 171, run.restart.station.0);
-        let area = match run.restart.area {
-            StoredArea::Known(Area::Crateria) => 0,
-            StoredArea::Known(Area::Brinstar) => 1,
-            StoredArea::Known(Area::Norfair) => 2,
-            StoredArea::Known(Area::WreckedShip) => 3,
-            StoredArea::Known(Area::Maridia) => 4,
-            StoredArea::Known(Area::Tourian) => 5,
-            StoredArea::Known(Area::Ceres) => 6,
-            StoredArea::Unrecognized(value) => word(value),
-        };
-        write(words, 172, area);
+        write(words, 172, area_word(run.restart.area));
         write(words, 173, run.progress.item_count);
         let mut bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
         encode_progress(&run.progress, bytes.get_mut(PROGRESS).unwrap_or_default());
@@ -794,23 +777,48 @@ impl Format {
                 &mut packed,
             );
         }
-        let tail_slot = bytes.get_mut(TAIL..).unwrap_or_default();
-        let tail: Vec<u8> = run
-            .tail
-            .words()
-            .iter()
-            .flat_map(|word| word.to_le_bytes())
-            .take(tail_slot.len())
-            .collect();
-        tail_slot
-            .get_mut(..tail.len())
-            .unwrap_or_default()
-            .copy_from_slice(&tail);
+        write_tail(bytes.get_mut(TAIL..).unwrap_or_default(), &run.tail);
         let (pairs, _) = bytes.as_chunks::<2>();
         let encoded: Vec<u16> = pairs.iter().copied().map(u16::from_le_bytes).collect();
         words.copy_from_slice(&encoded);
         payload
     }
+}
+
+fn destination_word(destination: Destination) -> u16 {
+    match destination {
+        Destination::Intro => 0,
+        Destination::InPlay => 5,
+        Destination::CeresArrival => 0x1f,
+        Destination::ZebesFlight => 0x22,
+        Destination::Unrecognized(value) => word(value),
+    }
+}
+
+fn area_word(area: StoredArea) -> u16 {
+    match area {
+        StoredArea::Known(Area::Crateria) => 0,
+        StoredArea::Known(Area::Brinstar) => 1,
+        StoredArea::Known(Area::Norfair) => 2,
+        StoredArea::Known(Area::WreckedShip) => 3,
+        StoredArea::Known(Area::Maridia) => 4,
+        StoredArea::Known(Area::Tourian) => 5,
+        StoredArea::Known(Area::Ceres) => 6,
+        StoredArea::Unrecognized(value) => word(value),
+    }
+}
+
+fn write_tail(tail_slot: &mut [u8], retained: &RetainedWords) {
+    let tail: Vec<u8> = retained
+        .words()
+        .iter()
+        .flat_map(|word| word.to_le_bytes())
+        .take(tail_slot.len())
+        .collect();
+    tail_slot
+        .get_mut(..tail.len())
+        .unwrap_or_default()
+        .copy_from_slice(&tail);
 }
 
 #[must_use]

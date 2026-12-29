@@ -39,6 +39,28 @@ fn slot_record(SaveFile(bytes): &SaveFile, primary: Check, mirror: Check) -> Slo
     }
 }
 
+fn save_file(slot: &SlotRecord) -> SaveFile {
+    let mut file = SaveFile::default();
+    file.0.copy_from_slice(slot.payload.as_slice());
+    file
+}
+
+fn unused_words(cartridge: &Cartridge) -> Unused {
+    let mut unused = Unused::default();
+    let (retained_pairs, _) = cartridge.retained.bytes.as_slice().as_chunks::<2>();
+    let (mark_pairs, _) = cartridge.mark.0.as_chunks::<2>();
+    let words = retained_pairs
+        .iter()
+        .chain(mark_pairs)
+        .map(|&bytes| u16::from_le_bytes(bytes))
+        .chain([
+            cartridge.selection.slot_word,
+            cartridge.selection.check_word,
+        ]);
+    unused.0.copy_from_slice(&words.collect::<Vec<u16>>());
+    unused
+}
+
 impl SaveFormat for Format {
     fn completed_mark(&self) -> CompletionMark {
         self.0.completed
@@ -99,25 +121,10 @@ impl SaveFormat for Format {
 
     fn image(&self, cartridge: &Cartridge) -> BatteryImage {
         let slots = [First, Second, Third].map(|slot| &cartridge.slots[slot]);
-        let files = slots.map(|slot| {
-            let mut file = SaveFile::default();
-            file.0.copy_from_slice(slot.payload.as_slice());
-            file
-        });
+        let files = slots.map(save_file);
         let primary = slots.map(|slot| check(slot.primary));
         let mirror = slots.map(|slot| check(slot.mirror));
-        let mut unused = Unused::default();
-        let (retained_pairs, _) = cartridge.retained.bytes.as_slice().as_chunks::<2>();
-        let (mark_pairs, _) = cartridge.mark.0.as_chunks::<2>();
-        let words = retained_pairs
-            .iter()
-            .chain(mark_pairs)
-            .map(|&bytes| u16::from_le_bytes(bytes))
-            .chain([
-                cartridge.selection.slot_word,
-                cartridge.selection.check_word,
-            ]);
-        unused.0.copy_from_slice(&words.collect::<Vec<u16>>());
+        let unused = unused_words(cartridge);
         let [sum, complement, mirror_sum, mirror_complement] = cartridge.retained.spare_words;
         let ram = SaveRam {
             checks: Checks {
