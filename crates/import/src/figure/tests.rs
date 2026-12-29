@@ -171,8 +171,11 @@ fn invisible_parts_keep_their_point_and_recoloured_art_requires_a_blank_row() {
         art.contact_boxes(),
         &[ContactBoxOffsets::try_from([0; 4]).unwrap()]
     );
+    check_recoloured_art(&bytes);
+}
 
-    let coloured = patched_image(&bytes, &[TestPatch::bytes(16, &[1, 0, 255, 1, 255, 1, 2])]);
+fn check_recoloured_art(bytes: &[u8]) {
+    let coloured = patched_image(bytes, &[TestPatch::bytes(16, &[1, 0, 255, 1, 255, 1, 2])]);
     let nonzero = Reader::new(Lorom::new(&coloured), "nonzero colour");
     let authored = nonzero
         .spritemap(Place::new(0x80, 0x8010))
