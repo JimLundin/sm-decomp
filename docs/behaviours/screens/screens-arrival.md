@@ -418,7 +418,7 @@ saved forms. The rhythm uses the same checked quantity as the fade count and is 
   - `StartsInTheDark` (`step`)
   - `TheStatusBarGoesUp` (`preparing_frame`)
 - [src/arrival/new_game.rs](../../../crates/clean/scenes/src/arrival/new_game.rs)
-  - `ANewGameBegins` (module, `NewGameStart`, `a_new_game_begins`)
+  - `ANewGameBegins` (module, `NewGameStart`, `new_game_begins`)
 - [src/arrival/report.rs](../../../crates/clean/scenes/src/arrival/report.rs)
   - `ArrivesAtTheTop` (`Arrival`)
 - [src/fade_rhythm.rs](../../../crates/clean/scenes/src/fade_rhythm.rs)

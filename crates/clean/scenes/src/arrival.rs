@@ -11,7 +11,7 @@ mod status_bar;
 
 pub use crate::fade_rhythm::Rules;
 pub use entry::HandOn;
-pub use new_game::{NewGameBegun, NewGameStart, a_new_game_begins};
+pub use new_game::{NewGameBegun, NewGameStart, new_game_begins};
 pub use report::{Arrival, ArrivalReport};
 pub use save_files::SavedStart;
 pub use saved::{SavedArrival, SavedArrivalBegun, SavedArrivalStation};

@@ -13,7 +13,7 @@ use render::{
 use scenes::arrival::state::{ArrivalStage, ArrivalState, PauseFrames, StatusBarWait};
 use scenes::arrival::{
     ArrivalReport, ArrivalScene, LoadingNews, NewGameBegun, NewGameStart, Rules, Start,
-    a_new_game_begins,
+    new_game_begins,
 };
 use serde::Deserialize;
 use types::{Facing, Pair, Px, Set, StationId};
@@ -403,7 +403,7 @@ fn run_begins(vector: &Vector, begins: &BeginsRow) -> Vec<String> {
     let NewGameBegun {
         state,
         start: handed,
-    } = a_new_game_begins(brightness, handed_goal.clone(), &start(inputs));
+    } = new_game_begins(brightness, handed_goal.clone(), &start(inputs));
     let expected = vector.after.state();
     let after_wrong = if state == expected {
         None
