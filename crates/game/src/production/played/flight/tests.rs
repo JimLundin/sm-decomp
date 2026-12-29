@@ -133,15 +133,11 @@ fn the_flight_plays_to_its_end_and_then_hands_on() {
     let mut opening = OpeningMusicState::POWER_ON;
     let mut step =
         |current: &mut Journey, end| current.step((&mut frame, &mut opening), end, (&scene, &bank));
-    let mut frames = 0;
-    let brightness = loop {
-        let report = step(&mut journey, finished()).unwrap().scene.unwrap();
-        frames += 1;
-        assert_ne!(frames, 1000, "the flight ends");
-        if report.arrived() {
-            break report.brightness;
-        }
-    };
+    let brightness = (1..1000)
+        .map(|_| step(&mut journey, finished()).unwrap().scene.unwrap())
+        .find(scenes::flight::FlightReport::arrived)
+        .expect("the flight ends")
+        .brightness;
     assert_eq!(brightness, ScreenLight::BLACK);
     assert_eq!(
         step(&mut journey, cut(FrameEnd::NoneFinished))

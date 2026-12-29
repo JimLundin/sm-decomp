@@ -298,7 +298,7 @@ fn fades_in(cut: &mut ArrivalCut, arriving: &mut crate::production::played::Stat
 }
 
 fn shows_suit_colours(arriving: &crate::production::played::State) {
-    let screen = arriving.palette.current.0;
+    let render::Palette(screen) = arriving.palette.current;
     assert_eq!(
         Vec::from_iter(screen[191..193].iter().map(|colour| colour.bits())),
         [0x7fff; 2]
