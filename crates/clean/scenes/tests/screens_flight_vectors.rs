@@ -1009,11 +1009,12 @@ fn capped_draws(report: &FlightReport) -> Vec<Draw> {
 }
 
 fn is_expected_sprite(row: &DrawnRow, got: &DrawnSprite, frame: &SpriteFrame) -> bool {
-    let placed = row.kind == got.appearance && Pair { x: row.x, y: row.y } == got.place;
-    let Some(pieces) = row.pieces.as_ref() else {
-        return placed;
-    };
-    placed && Vec::from_iter(pieces.iter().map(landing)) == pieces_of(got, frame)
+    row.kind == got.appearance
+        && Pair { x: row.x, y: row.y } == got.place
+        && match row.pieces.as_ref() {
+            Some(pieces) => Vec::from_iter(pieces.iter().map(landing)) == pieces_of(got, frame),
+            None => true,
+        }
 }
 
 fn drawn_difference(
@@ -1023,11 +1024,11 @@ fn drawn_difference(
 ) -> Option<String> {
     let wanted = output.drawn.as_ref()?;
     let mut actual = got.iter();
-    let same = wanted
+    if wanted
         .iter()
         .all(|row| matches!(actual.next(), Some(sprite) if is_expected_sprite(row, sprite, frame)))
-        && actual.next().is_none();
-    if same {
+        && actual.next().is_none()
+    {
         None
     } else {
         Some(format!("drawn: got {got:?}, frame {frame:?}"))

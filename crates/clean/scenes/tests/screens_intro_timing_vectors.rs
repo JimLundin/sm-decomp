@@ -1112,10 +1112,10 @@ fn check_outputs(
 }
 
 fn check_room_events(failures: &mut Failures, expect: &Expect, events: &[IntroCutEvent<Drawn>]) {
-    let refused = events
+    let refusal = if events
         .iter()
-        .any(|event| matches!(event, IntroCutEvent::RoomRefused(_)));
-    let refusal = if refused {
+        .any(|event| matches!(event, IntroCutEvent::RoomRefused(_)))
+    {
         RoomRefusal::Refused
     } else {
         RoomRefusal::NoRefusal
