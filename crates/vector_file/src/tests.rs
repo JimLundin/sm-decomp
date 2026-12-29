@@ -112,14 +112,15 @@ fn a_vector_list_has_only_the_vector_field() -> Result<(), String> {
 
 #[test]
 fn decoded_cases_require_a_first_entry_and_preserve_order() -> Result<(), String> {
-    type List = super::VectorList<u8>;
-    let _ = toml::from_str::<List>("vector = []")
+    let _ = toml::from_str::<super::VectorList<u8>>("vector = []")
         .err()
         .ok_or("decoded a vector list with no entries")?;
     let _ = super::NonEmpty::<u8>::try_from(Vec::new())
         .err()
         .ok_or("constructed NonEmpty from an empty Vec")?;
-    let cases = toml::from_str::<List>("vector = [4, 2, 3]").unwrap().vector;
+    let cases = toml::from_str::<super::VectorList<u8>>("vector = [4, 2, 3]")
+        .unwrap()
+        .vector;
     assert_eq!(cases.len(), 3);
     if cases.is_empty() {
         Err("a vector list with three entries reports itself as empty")
