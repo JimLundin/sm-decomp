@@ -29,15 +29,15 @@ impl LineAxis {
     }
 
     #[must_use]
-    pub fn moved_along<T: Copy>(self, pair: Pair<T>, along: impl FnOnce(T) -> T) -> Pair<T> {
+    pub const fn with_along<T: Copy>(self, pair: Pair<T>, along: T) -> Pair<T> {
         match self {
             Self::Column => Pair {
-                x: along(pair.x),
+                x: along,
                 y: pair.y,
             },
             Self::Row => Pair {
                 x: pair.x,
-                y: along(pair.y),
+                y: along,
             },
         }
     }

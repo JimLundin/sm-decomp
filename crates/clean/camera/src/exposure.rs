@@ -119,7 +119,7 @@ fn line(axis: LineAxis, view_block: RoomBlock, travel: Heading) -> LevelLine {
     let edge = EdgeDistance::toward(travel);
     LevelLine {
         axis,
-        first_block: axis.moved_along(view_block, |block| edge_block(block, edge)),
+        first_block: axis.with_along(view_block, edge_block(axis.along(view_block), edge)),
         edge,
     }
 }
