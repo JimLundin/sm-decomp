@@ -22,7 +22,7 @@ const NO_SPRITEMAP: u16 = 0x8000;
 const FIRST_LOOK: u16 = 0xb1ba;
 const SECOND_LOOK: u16 = 0xb1d0;
 
-const SAMUS_NEW_STATE_HANDLER: u16 = 0x0a44;
+const SAMUS_STATE_HANDLER: u16 = 0x0a44;
 const HELD_HANDLER: u16 = 0xe8dc;
 
 fn word(wram: &[u8], offset: u16) -> Result<u16, Outcome> {
@@ -124,7 +124,7 @@ fn read(wram: &[u8], elevator: ElevatorAtStart) -> Result<ShaftReading, Outcome>
     let cover = slot(wram, COVER)?
         .map(|slot| position(wram, slot).map(|position| Cover { position }))
         .transpose()?;
-    if (word(wram, SAMUS_NEW_STATE_HANDLER)? == HELD_HANDLER)
+    if (word(wram, SAMUS_STATE_HANDLER)? == HELD_HANDLER)
         == (recorded_pad.is_some() || elevator.is_locked())
     {
         Ok(ShaftReading {

@@ -1,6 +1,6 @@
 use super::{
     AlternatingLook, COVER, ElevatorAtStart, FIRST_LOOK, Frames, HELD_HANDLER, HOLD, ID,
-    INSTRUCTION, PAD, PadProgram, PadWait, SAMUS_NEW_STATE_HANDLER, SECOND_LOOK, SPRITEMAP, TIMER,
+    INSTRUCTION, PAD, PadProgram, PadWait, SAMUS_STATE_HANDLER, SECOND_LOOK, SPRITEMAP, TIMER,
     Wrapping, X, Y, actual, expected, pad_and_cover,
 };
 use crate::replay::result::Outcome;
@@ -59,7 +59,7 @@ fn the_pad_and_the_cover_are_read_from_their_slots_and_hold_her() {
         Some(held_state.clone()),
         "the pad without her lock"
     );
-    write(&mut wram, SAMUS_NEW_STATE_HANDLER, HELD_HANDLER);
+    write(&mut wram, SAMUS_STATE_HANDLER, HELD_HANDLER);
     let read = pad_and_cover(&wram, &program).unwrap();
     let pad = read.pad.unwrap();
     assert_eq!(pad.wait, PadWait::new(29).unwrap());
@@ -93,7 +93,7 @@ fn equal_art_does_not_hide_a_different_pad_row_or_hold() {
         0, 0x2000,
     )))
     .word(usize::from(ID), PAD)
-    .word(usize::from(SAMUS_NEW_STATE_HANDLER), HELD_HANDLER)
+    .word(usize::from(SAMUS_STATE_HANDLER), HELD_HANDLER)
     .word(usize::from(INSTRUCTION), 0xa295)
     .word(usize::from(SPRITEMAP), FIRST_LOOK)
     .word(usize::from(HOLD), 2)
