@@ -2,7 +2,7 @@ pub(crate) mod escape;
 
 use super::index::{Borrowed, Case, InputProvider, Responsibility, Start};
 use super::intro_sources::{Join, Room};
-use game::production::played::intro_rooms::Start as Scene;
+use game::production::played::intro_rooms;
 use serde::Deserialize;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -60,7 +60,7 @@ enum Selection {
     Escape(Vec<escape::Origin>),
     NativeOffer,
     ConstructedOffer,
-    IntroRoom(#[serde(with = "Room")] Scene),
+    IntroRoom(#[serde(with = "Room")] intro_rooms::Start),
 }
 
 impl Selection {

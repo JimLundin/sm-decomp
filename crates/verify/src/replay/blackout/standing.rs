@@ -546,8 +546,9 @@ pub(crate) fn compare_live(
     (rom, art): (Lorom<'_>, &Standing),
     cut: u64,
 ) -> Result<(), Outcome> {
-    let bad = || data_failure(Some(cut), "live locked OAM");
-    let shadow = crate::source::OAM.read(&record.wram).map_err(|_| bad())?;
+    let shadow = crate::source::OAM
+        .read(&record.wram)
+        .map_err(|_| data_failure(Some(cut), "live locked OAM"))?;
     let native_pending = SpritePicture::read(shadow, record.ppu.obsel)?;
     let native_live = SpritePicture::read(&record.oam, record.ppu.obsel)?;
     let pending =

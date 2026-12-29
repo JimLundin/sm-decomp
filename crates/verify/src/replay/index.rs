@@ -275,11 +275,16 @@ pub struct FixtureFile {
     pub sha256: String,
 }
 
+fn is_clean_component(part: &str) -> bool {
+    is_fixture_component(part) && !part.contains('\0')
+}
+
 impl FixtureFile {
     pub(crate) fn is_valid(&self) -> bool {
-        let component = |part: &str| is_fixture_component(part) && !part.contains('\0');
-        matches!(self.path.split_once('/'), Some((directory, name)) if component(directory) && component(name))
-            && valid_hash(&self.sha256)
+        matches!(
+            self.path.split_once('/'),
+            Some((directory, name)) if is_clean_component(directory) && is_clean_component(name)
+        ) && valid_hash(&self.sha256)
     }
 
     pub(crate) fn read<T: serde::de::DeserializeOwned>(
@@ -845,29 +850,36 @@ impl Case {
 
     #[must_use]
     pub const fn first_cut(&self) -> Option<u64> {
-        if let Start::CacheCut { frame } = self.start
-            && matches!(
-                self.inputs,
-                InputProvider::FlashbackInputs | InputProvider::IntroMissileInputs
-            )
-        {
-            return Some(frame);
-        }
         match self.start {
-            Start::CacheCut { .. } if matches!(self.inputs, InputProvider::ScopedCeresFlyby) => {
-                match self.expectations.played {
-                    Some(PlayedWindow::Flyby { first, .. }) => Some(first),
-                    _ => None,
-                }
-            }
-            Start::CacheCut { frame } | Start::PlayedContinuation { frame, .. } => {
-                frame.checked_add(1)
-            }
+            Start::CacheCut { frame } => self.cache_first_cut(frame),
+            Start::PlayedContinuation { frame, .. } => frame.checked_add(1),
             Start::NativeOpportunity { video_frame, .. } => Some(video_frame),
             Start::NativeSenderOffer { .. } | Start::ConstructedSenderOffer { .. } => {
                 Some(self.end.cut_inclusive)
             }
             Start::NativeSeed { .. } => Some(0),
+        }
+    }
+
+    const fn cache_first_cut(&self, frame: u64) -> Option<u64> {
+        if matches!(
+            self.inputs,
+            InputProvider::FlashbackInputs | InputProvider::IntroMissileInputs
+        ) {
+            Some(frame)
+        } else {
+            self.flyby_first_cut(frame)
+        }
+    }
+
+    const fn flyby_first_cut(&self, frame: u64) -> Option<u64> {
+        if matches!(self.inputs, InputProvider::ScopedCeresFlyby) {
+            match self.expectations.played {
+                Some(PlayedWindow::Flyby { first, .. }) => Some(first),
+                _ => None,
+            }
+        } else {
+            frame.checked_add(1)
         }
     }
 }

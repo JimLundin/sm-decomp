@@ -124,6 +124,23 @@ fn installed_appearance(rom: &std::path::Path) -> AppearanceInstallation {
     let mounted = Production::load(&base, Some(&look)).unwrap();
     let plain_content = plain.station().unwrap().content();
     let mounted_content = mounted.station().unwrap().content();
+    assert_unmodified(plain_content, &assets);
+    let [change] = pack.replacements.as_array::<1>().expect("one substitution");
+    let to = named(&change.target);
+    assert_mounted(mounted_content, plain_content, change);
+    reject_changed_holds(&base, &look, &pack);
+    let clip = plain_content.appearance.get(to.figure).unwrap();
+    reject_control_step(&base, &look, &pack, clip);
+    AppearanceInstallation {
+        unmodified: plain_content.appearance.clone(),
+        pack,
+    }
+}
+
+fn assert_unmodified(
+    plain_content: &game::production::played::Content,
+    assets: &data::assets::Content,
+) {
     assert!(
         plain_content
             .standing
@@ -144,11 +161,20 @@ fn installed_appearance(rom: &std::path::Path) -> AppearanceInstallation {
             .paces()
             .eq(&assets.samus_body.clips.paces)
     );
-    let named = |step: &NamedStep| BodyLook {
+}
+
+fn named(step: &NamedStep) -> BodyLook {
+    BodyLook {
         figure: FIGURES.id(&step.figure).unwrap(),
         step: step.step,
-    };
-    let [change] = pack.replacements.as_array::<1>().expect("one substitution");
+    }
+}
+
+fn assert_mounted(
+    mounted_content: &game::production::played::Content,
+    plain_content: &game::production::played::Content,
+    change: &Replacement,
+) {
     let to = named(&change.target);
     assert!(
         mounted_content
@@ -162,23 +188,10 @@ fn installed_appearance(rom: &std::path::Path) -> AppearanceInstallation {
             .get(to.figure)
             .eq(&plain_content.appearance.get(to.figure))
     );
-    for hold in [0, 11, 128, u8::MAX] {
-        let wrong = with_replacements(
-            &pack,
-            [Replacement {
-                hold,
-                ..change.clone()
-            }],
-        );
-        std::fs::write(&look, canonical::try_to_bytes(&wrong).unwrap().as_slice()).unwrap();
-        assert_eq!(
-            Production::load(&base, Some(&look)).err(),
-            Some(game::content::LoadFault::Look(Fault::ChangedHold(
-                change.target.clone()
-            )))
-        );
-    }
-    let clip = plain_content.appearance.get(to.figure).unwrap();
+}
+
+fn reject_control_step(base: &std::path::Path, look: &std::path::Path, pack: &Pack, clip: &Clip) {
+    let [change] = pack.replacements.as_array::<1>().expect("one substitution");
     let row = (0..=u8::MAX)
         .map(Step)
         .find(|&step| matches!(clip.at(step), Some(types::program::Step::Family(_))))
@@ -190,17 +203,33 @@ fn installed_appearance(rom: &std::path::Path) -> AppearanceInstallation {
         },
         ..change.clone()
     };
-    let control = with_replacements(&pack, [installed_control.clone()]);
-    std::fs::write(&look, canonical::try_to_bytes(&control).unwrap().as_slice()).unwrap();
+    let control = with_replacements(pack, [installed_control.clone()]);
+    std::fs::write(look, canonical::try_to_bytes(&control).unwrap().as_slice()).unwrap();
     assert_eq!(
-        Production::load(&base, Some(&look)).err(),
+        Production::load(base, Some(look)).err(),
         Some(game::content::LoadFault::Look(Fault::ControlStep(
             installed_control.target
         )))
     );
-    AppearanceInstallation {
-        unmodified: plain_content.appearance.clone(),
-        pack,
+}
+
+fn reject_changed_holds(base: &std::path::Path, look: &std::path::Path, pack: &Pack) {
+    let [change] = pack.replacements.as_array::<1>().expect("one substitution");
+    for hold in [0, 11, 128, u8::MAX] {
+        let wrong = with_replacements(
+            pack,
+            [Replacement {
+                hold,
+                ..change.clone()
+            }],
+        );
+        std::fs::write(look, canonical::try_to_bytes(&wrong).unwrap().as_slice()).unwrap();
+        assert_eq!(
+            Production::load(base, Some(look)).err(),
+            Some(game::content::LoadFault::Look(Fault::ChangedHold(
+                change.target.clone()
+            )))
+        );
     }
 }
 
@@ -271,6 +300,29 @@ fn standing_look_changes_only_its_picture_and_tiles_across_restore() {
     assert!(loaded.eq(&content.model));
     assert_eq!(figure, FIGURES.id("samus.standing.right").unwrap());
     assert_eq!(step, Step::FIRST);
+    let look = LookStep {
+        figure,
+        step,
+        original: original.clone(),
+        replacement: crouching_frame(&loaded, original),
+    };
+    reject_changed_content(initial, &content, base, &look);
+    let plain = standing_run(initial, loaded);
+    let mut other = plain.clone();
+    other.switch_look(Some(&pack)).unwrap();
+    reject_pack_edits(&mut other, &pack);
+    assert!(plain.save().unwrap().eq(&other.save().unwrap()));
+    let start = LookRun::start(prior, plain, other);
+    let mut finished = replay_cuts(&mut cache, start, &content, &look);
+    assert!((1..16).contains(&finished.differences));
+    finished.other.switch_look(None).unwrap();
+    assert!(
+        finished.other.eq(&finished.plain),
+        "switching back must restore the base look"
+    );
+}
+
+fn crouching_frame(loaded: &AppearanceContent, original: &MountedFrame) -> MountedFrame {
     let replacement = loaded
         .get(FIGURES.id("samus.crouching.right").unwrap())
         .unwrap()
@@ -279,52 +331,34 @@ fn standing_look_changes_only_its_picture_and_tiles_across_restore() {
         .clone();
     assert!(replacement.picture.ne(&original.picture));
     assert!(replacement.tiles.ne(&original.tiles));
+    replacement
+}
+
+fn reject_changed_content(initial: Appearance, content: &Content, base: &Clip, look: &LookStep) {
     let mut changed = base.clone();
     assert!(
         changed
-            .replace_frame(step, replacement.clone())
+            .replace_frame(look.step, look.replacement.clone())
             .as_ref()
-            .eq(&Some(original))
+            .eq(&Some(&look.original))
     );
-    let unmodified = standing_run(initial, one_figure(&content, figure, base.clone()));
-    let changed_run = standing_run(initial, one_figure(&content, figure, changed));
+    let unmodified = standing_run(initial, one_figure(content, look.figure, base.clone()));
+    let changed_run = standing_run(initial, one_figure(content, look.figure, changed));
     assert_eq!(
         changed_run.restore_from(&unmodified.save().unwrap()),
         Err(game::production::AdmissionFault::ContentChanged)
     );
-    let plain = standing_run(initial, loaded);
-    let mut other = plain.clone();
-    other.switch_look(Some(&pack)).unwrap();
-    reject_pack_edits(&mut other, &pack);
-    assert!(plain.save().unwrap().eq(&other.save().unwrap()));
-    let look = LookStep {
-        figure,
-        step,
-        original: original.clone(),
-        replacement,
-    };
-    let LookRun {
-        plain: ended,
-        other: mut looked,
-        differences,
-        ..
-    } = (435..=450)
-        .map(|cut| record(&mut cache, cut).unwrap())
-        .fold(
-            LookRun {
-                prior,
-                plain,
-                other,
-                differences: 0,
-            },
-            |run, now| run.next(now, &content, &look),
-        );
-    assert!((1..16).contains(&differences));
-    looked.switch_look(None).unwrap();
-    assert!(
-        looked.eq(&ended),
-        "switching back must restore the base look"
-    );
+}
+
+fn replay_cuts(
+    cache: &mut crate::cache::Cache,
+    start: LookRun,
+    content: &Content,
+    look: &LookStep,
+) -> LookRun {
+    (435..=450)
+        .map(|cut| record(cache, cut).unwrap())
+        .fold(start, |run, now| run.next(now, content, look))
 }
 
 struct LookStep {
@@ -342,6 +376,19 @@ struct LookRun {
 }
 
 impl LookRun {
+    const fn start(
+        prior: oracle_record::FrameRecord,
+        plain: Production,
+        other: Production,
+    ) -> Self {
+        Self {
+            prior,
+            plain,
+            other,
+            differences: 0,
+        }
+    }
+
     fn next(self, now: oracle_record::FrameRecord, content: &Content, look: &LookStep) -> Self {
         let Self {
             prior,
@@ -349,7 +396,6 @@ impl LookRun {
             other: before_other,
             differences,
         } = self;
-        let cut = now.index;
         validate_step(&prior.wram, &now.wram).unwrap();
         let frame = input(&prior.wram, content).unwrap();
         let turn = FrameInput {
@@ -359,12 +405,7 @@ impl LookRun {
             },
         };
         let mut plain = before.restore_from(&before.save().unwrap()).unwrap();
-        let mut other = Production::restore(
-            &plain.save().unwrap(),
-            before_other.content().clone(),
-            Rules::default(),
-        )
-        .unwrap();
+        let mut other = restored_with(&plain, &before_other);
         assert!(plain.save().unwrap().eq(&other.save().unwrap()));
         let shown = replaced_showings(&plain, &other, look);
         assert!(
@@ -374,12 +415,7 @@ impl LookRun {
                 .eq(&other.advance(turn).unwrap())
         );
         assert!(plain.state().eq(other.state()));
-        assert!(
-            actual(&plain.state().appearance.unwrap(), content)
-                .unwrap()
-                .eq(&expected(&now.wram, content).unwrap()),
-            "cut {cut}"
-        );
+        assert_matches_record(&plain, &now, content);
         Self {
             prior: now,
             plain,
@@ -387,6 +423,25 @@ impl LookRun {
             differences: differences.saturating_add(shown),
         }
     }
+}
+
+fn restored_with(plain: &Production, content_of: &Production) -> Production {
+    Production::restore(
+        &plain.save().unwrap(),
+        content_of.content().clone(),
+        Rules::default(),
+    )
+    .unwrap()
+}
+
+fn assert_matches_record(plain: &Production, now: &oracle_record::FrameRecord, content: &Content) {
+    let cut = now.index;
+    assert!(
+        actual(&plain.state().appearance.unwrap(), content)
+            .unwrap()
+            .eq(&expected(&now.wram, content).unwrap()),
+        "cut {cut}"
+    );
 }
 
 fn replaced_showings(plain: &Production, other: &Production, look: &LookStep) -> usize {

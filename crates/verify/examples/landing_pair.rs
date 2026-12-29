@@ -257,16 +257,41 @@ struct Landing {
 
 impl Landing {
     fn failure(&self, expected_cut: u64) -> Option<Failure> {
+        self.hard_offer()
+            .or_else(|| self.event_order())
+            .or_else(|| self.cut_request())
+            .or_else(|| self.cut_mismatch(expected_cut))
+    }
+
+    fn hard_offer(&self) -> Option<Failure> {
         if self.events.contains(&HARD_OFFER) {
             Some(Failure::HardOffer)
-        } else if self.events != ORDERED_EVENTS {
-            Some(Failure::EventOrder)
-        } else if self.completion != CutCompletion::RequestedNmi {
-            Some(Failure::CutNotRequested)
-        } else if self.cut != expected_cut {
-            Some(Failure::UnexpectedCut)
         } else {
             None
+        }
+    }
+
+    fn event_order(&self) -> Option<Failure> {
+        if self.events == ORDERED_EVENTS {
+            None
+        } else {
+            Some(Failure::EventOrder)
+        }
+    }
+
+    fn cut_request(&self) -> Option<Failure> {
+        if self.completion == CutCompletion::RequestedNmi {
+            None
+        } else {
+            Some(Failure::CutNotRequested)
+        }
+    }
+
+    const fn cut_mismatch(&self, expected_cut: u64) -> Option<Failure> {
+        if self.cut == expected_cut {
+            None
+        } else {
+            Some(Failure::UnexpectedCut)
         }
     }
 }

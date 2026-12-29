@@ -390,31 +390,46 @@ fn hud_grid(vram: &[u16]) -> Result<Vec<u8>, Outcome> {
     Ok(words(grid.iter().copied()))
 }
 
-pub(crate) fn actual(
-    prod: &Production,
-    out: &Output,
-    entry: super::Entry,
-) -> Result<Vec<Observation>, Outcome> {
-    let state = prod
-        .blackout()
-        .ok_or_else(|| data_failure(None, "blackout projection"))?;
-    let capacity = prod
+fn carried_blackout(prod: &Production) -> Result<&game::production::blackout::State, Outcome> {
+    prod.blackout()
+        .ok_or_else(|| data_failure(None, "blackout projection"))
+}
+
+fn carried_capacity(prod: &Production) -> Result<u16, Outcome> {
+    Ok(prod
         .blackout_supplies()
         .ok_or_else(|| data_failure(None, "blackout supplies"))?
         .energy_capacity
-        .get();
-    let video = prod
-        .video()
-        .ok_or_else(|| data_failure(None, "blackout video"))?;
-    let clock = prod
-        .world()
+        .get())
+}
+
+fn carried_video(prod: &Production) -> Result<&game::state::video::Video, Outcome> {
+    prod.video()
+        .ok_or_else(|| data_failure(None, "blackout video"))
+}
+
+fn carried_clock(prod: &Production) -> Result<game::production::played::frame::State, Outcome> {
+    prod.world()
         .frame_clock
-        .ok_or_else(|| data_failure(None, "blackout frame clock"))?;
-    let o = &state.owners;
-    let scene = &o.scene;
+        .ok_or_else(|| data_failure(None, "blackout frame clock"))
+}
+
+fn carried_battery(prod: &Production) -> Result<Observation, Outcome> {
+    Ok(field(
+        "battery",
+        prod.battery()
+            .ok_or_else(|| data_failure(None, "blackout cartridge"))?
+            .into(),
+    ))
+}
+
+fn scene_shape(
+    scene: &scenes::blackout::BlackoutState,
+    regs: &game::state::video::Registers,
+    finished_frames: u16,
+) -> Result<Vec<u8>, Outcome> {
     let PhaseReading { stage: phase, wait } = PhaseReading::carried(scene.phase);
-    let regs = &video.committed;
-    let shape = encode(
+    encode(
         "blackout.scene",
         &SceneReading {
             phase,
@@ -422,14 +437,21 @@ pub(crate) fn actual(
             prepared_light: ObservedLight::carried(scene.light),
             published_light: ObservedLight::carried(scene.published.light),
             display_light: ObservedLight::committed(regs),
-            finished_frames: clock.finished_frames,
+            finished_frames,
             pass: PassStage::carried(&scene.pass),
             shaft: scene.shaft,
             timer: scene.timer.activity,
         },
-    )?;
+    )
+}
+
+fn room_words(
+    o: &game::production::blackout::Owners,
+    clock: game::production::played::frame::State,
+    capacity: u16,
+) -> Vec<u8> {
     let play_time = o.run.profile.play_time;
-    let room = words([
+    words([
         u16::from(play_time.frames.get()),
         u16::from(play_time.seconds.get()),
         u16::from(play_time.minutes.get()),
@@ -437,7 +459,24 @@ pub(crate) fn actual(
         clock.random.number.value(),
         o.health.energy.whole.get(),
         capacity,
-    ]);
+    ])
+}
+
+pub(crate) fn actual(
+    prod: &Production,
+    out: &Output,
+    entry: super::Entry,
+) -> Result<Vec<Observation>, Outcome> {
+    let state = carried_blackout(prod)?;
+    let capacity = carried_capacity(prod)?;
+    let video = carried_video(prod)?;
+    let clock = carried_clock(prod)?;
+    let o = &state.owners;
+    let scene = &o.scene;
+    let PhaseReading { stage: phase, .. } = PhaseReading::carried(scene.phase);
+    let regs = &video.committed;
+    let shape = scene_shape(scene, regs, clock.finished_frames)?;
+    let room = room_words(o, clock, capacity);
     let objects = published_objects(video, out);
     let live = SpritePicture::read_selected(&oam_bytes(objects.oam), regs.objects)?;
     let vram = video.memory.vram.as_slice();
@@ -448,12 +487,7 @@ pub(crate) fn actual(
         field("frozen-clock", scene.timer.time.to_le_bytes().into()),
         field("timer-drawing", drawing),
         timer_colours(&live, vram, &objects.colours)?,
-        field(
-            "battery",
-            prod.battery()
-                .ok_or_else(|| data_failure(None, "blackout cartridge"))?
-                .into(),
-        ),
+        carried_battery(prod)?,
         requests(out, capacity)?,
         field(
             "sprite-view",
@@ -831,6 +865,13 @@ impl StationProgress {
             Self::Dispatched => SceneStage::Dispatched,
         }
     }
+
+    const fn preceding_work(self, prior: &FrameRecord) -> Option<&FrameRecord> {
+        match self {
+            Self::Dispatched => None,
+            Self::InShaft | Self::AtStation => Some(prior),
+        }
+    }
 }
 
 struct FlowChange {
@@ -899,26 +940,70 @@ pub(crate) fn expected(
     current: &FrameRecord,
     entry: super::Entry,
 ) -> Result<ExpectedCut, Outcome> {
-    let last = &prior.wram;
     let now = &current.wram;
-    let previous_flow = word(last, 0x998)?;
+    let previous_flow = word(&prior.wram, 0x998)?;
     let flow = word(now, 0x998)?;
-    let station = StationProgress::read(last, now)?;
+    let station = StationProgress::read(&prior.wram, now)?;
     let boundary = match station {
         StationProgress::Dispatched => prior,
         StationProgress::InShaft | StationProgress::AtStation => current,
     };
-    let ram = &boundary.wram;
-    let phase = match (flow, super::byte(now, 0x51)? & 128) {
+    let phase = escape_phase(flow, now, station, current)?;
+    let shape = recorded_shape(boundary, phase, PassStage::recorded(current.cut))?;
+    let room = recorded_room(&boundary.wram)?;
+    let live = SpritePicture::read(&boundary.oam, boundary.ppu.obsel)?;
+    let drawing = live.drawing(0..TIMER_END, &boundary.vram)?;
+    let change = FlowChange {
+        previous: previous_flow,
+        current: flow,
+    };
+    let reading = recorded_requests(station, prior, current, change)?;
+    let recorded = Vec::from([
+        field("scene", shape),
+        field("room", room),
+        field("frozen-clock", digits(&boundary.wram)?.to_le_bytes().into()),
+        field("timer-drawing", drawing),
+        timer_colours(&live, &boundary.vram, &boundary.cgram)?,
+        field("battery", boundary.sram.to_vec()),
+        Observation::unframed("blackout.requests", &reading)?,
+        recorded_sprite_view(phase, boundary)?,
+    ]);
+    let picture = if entry == super::Entry::Suspended {
+        expected_picture(station.preceding_work(prior), boundary, &live)?
+    } else {
+        Vec::new()
+    };
+    Ok(scene_cut(recorded.into_iter().chain(picture).collect()))
+}
+
+fn scene_cut(fields: Vec<Observation>) -> ExpectedCut {
+    ExpectedCut {
+        semantics: fields.iter().take(3).cloned().collect(),
+        semantic_count: 3,
+        output_count: fields.len().saturating_sub(3),
+        replies: 0,
+        fields,
+    }
+}
+
+fn escape_phase(
+    flow: u16,
+    now: &[u8],
+    station: StationProgress,
+    current: &FrameRecord,
+) -> Result<SceneStage, Outcome> {
+    match (flow, super::byte(now, 0x51)? & 128) {
         (8, _) => Ok(SceneStage::Shaft),
         (32, _) => Ok(SceneStage::Hold),
         (33, 0) => Ok(SceneStage::Fade),
         (33, _) => Ok(SceneStage::AwaitBlank),
         (34, _) => Ok(station.scene()),
         _ => Err(data_failure(Some(current.index), "escape phase")),
-    }?;
-    let shape = recorded_shape(boundary, phase, PassStage::recorded(current.cut))?;
-    let room = words([
+    }
+}
+
+fn recorded_room(ram: &[u8]) -> Result<Vec<u8>, Outcome> {
+    Ok(words([
         word(ram, 0x9da)?,
         word(ram, 0x9dc)?,
         word(ram, 0x9de)?,
@@ -926,52 +1011,18 @@ pub(crate) fn expected(
         word(ram, 0x5e5)?,
         word(ram, 0x9c2)?,
         word(ram, 0x9c4)?,
-    ]);
-    let live = SpritePicture::read(&boundary.oam, boundary.ppu.obsel)?;
-    let drawing = live.drawing(0..TIMER_END, &boundary.vram)?;
-    let reading = recorded_requests(
-        station,
-        prior,
-        current,
-        FlowChange {
-            previous: previous_flow,
-            current: flow,
-        },
-    )?;
-    let recorded = Vec::from([
-        field("scene", shape),
-        field("room", room),
-        field("frozen-clock", digits(ram)?.to_le_bytes().into()),
-        field("timer-drawing", drawing),
-        timer_colours(&live, &boundary.vram, &boundary.cgram)?,
-        field("battery", boundary.sram.to_vec()),
-        Observation::unframed("blackout.requests", &reading)?,
-        field(
-            "sprite-view",
-            view(
-                phase,
-                || recorded_view(boundary),
-                &crate::ppu::registers(&boundary.ppu),
-            )?,
-        ),
-    ]);
-    let picture = if entry == super::Entry::Suspended {
-        let preceding_work = match station {
-            StationProgress::Dispatched => None,
-            StationProgress::InShaft | StationProgress::AtStation => Some(prior),
-        };
-        expected_picture(preceding_work, boundary, &live)?
-    } else {
-        Vec::new()
-    };
-    let fields: Vec<Observation> = recorded.into_iter().chain(picture).collect();
-    Ok(ExpectedCut {
-        semantics: fields.iter().take(3).cloned().collect(),
-        semantic_count: 3,
-        output_count: fields.len().saturating_sub(3),
-        replies: 0,
-        fields,
-    })
+    ]))
+}
+
+fn recorded_sprite_view(phase: SceneStage, boundary: &FrameRecord) -> Result<Observation, Outcome> {
+    Ok(field(
+        "sprite-view",
+        view(
+            phase,
+            || recorded_view(boundary),
+            &crate::ppu::registers(&boundary.ppu),
+        )?,
+    ))
 }
 
 struct SilenceQueue {
@@ -1071,9 +1122,9 @@ fn difference(cut: u64, field: &str) -> Result<(), Outcome> {
 
 #[cfg(test)]
 #[derive(Clone, Copy)]
-pub(super) struct Toggle<T> {
-    pub(super) at: usize,
-    pub(super) mask: T,
+struct Toggle<T> {
+    at: usize,
+    mask: T,
 }
 
 #[cfg(test)]
@@ -1102,7 +1153,7 @@ fn toggled_bytes(cells: &[u8], toggles: &[Toggle<u8>]) -> Vec<u8> {
 }
 
 #[cfg(test)]
-pub(super) fn toggled_words(cells: &[u16], toggles: &[Toggle<u16>]) -> Vec<u16> {
+fn toggled_words(cells: &[u16], toggles: &[Toggle<u16>]) -> Vec<u16> {
     cells
         .iter()
         .enumerate()

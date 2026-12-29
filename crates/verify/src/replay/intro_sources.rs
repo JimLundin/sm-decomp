@@ -5,7 +5,7 @@ use super::{
     result::Outcome,
 };
 use crate::lock::Lock;
-use game::production::played::intro_rooms::Start as Scene;
+use game::production::played::intro_rooms;
 use oracle_record::FrameRecord;
 use serde::{Deserialize, Serialize};
 use std::ops::RangeInclusive;
@@ -48,7 +48,7 @@ impl Segment {
 }
 
 #[derive(Deserialize, Serialize)]
-#[serde(remote = "Scene", rename_all = "kebab-case")]
+#[serde(remote = "intro_rooms::Start", rename_all = "kebab-case")]
 pub(crate) enum Room {
     Fight,
     Discovery,
@@ -59,7 +59,7 @@ pub(crate) enum Room {
 pub(crate) enum Join {
     Room {
         #[serde(with = "Room")]
-        scene: Scene,
+        scene: intro_rooms::Start,
         records: Segment,
     },
     Playback {

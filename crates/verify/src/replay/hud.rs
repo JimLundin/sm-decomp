@@ -378,12 +378,18 @@ impl Bindings {
         };
         let cancel = if pressed & self.cancel != 0 {
             CancelButton::Pressed
-        } else if held & self.cancel != 0 {
+        } else {
+            self.held_cancel(held)
+        };
+        (select, cancel)
+    }
+
+    const fn held_cancel(self, held: u16) -> CancelButton {
+        if held & self.cancel != 0 {
             CancelButton::Held
         } else {
             CancelButton::NotPressed
-        };
-        (select, cancel)
+        }
     }
 }
 
