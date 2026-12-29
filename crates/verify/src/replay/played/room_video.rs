@@ -779,10 +779,10 @@ fn resume_enemy_staging(run: &mut super::Run, rows: &mut super::rows::Rows) {
     for cut in replay.cuts() {
         let turn = replay.turn_at(rows, cut).unwrap();
         check_enemy_upload(run, &mut occupied, turn).unwrap();
-        if let Some(reloaded) = &mut restored {
-            check_reloaded_staging(reloaded, run, turn).unwrap();
-        } else if turn.cut == 185 {
-            restored = Some(run.restore_room(turn.cut).unwrap());
+        match &mut restored {
+            Some(reloaded) => check_reloaded_staging(reloaded, run, turn).unwrap(),
+            None if turn.cut == 185 => restored = Some(run.restore_room(turn.cut).unwrap()),
+            None => {}
         }
     }
 }
@@ -1141,8 +1141,6 @@ fn compare_passage_prefix(
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
-    use super::super::blackout::standing::compare_live;
-
     let fixture = super::tests::RoomFixture::load()?;
     let (mut run, mut rows, seed) = fixture.start("any-ceres-arrival", 0)?;
     let content = std::rc::Rc::clone(&run.content);
@@ -1150,7 +1148,6 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
     let previous = seed;
     let first_locked = 4922;
     let final_overrun = 4996;
-    let vents = &content.assets.looks.shaft_vents.figures;
     let mut retained = 24;
     let mut cursor = super::RoomTurnCursor::new(previous, controller);
     for cut in 1..=final_overrun {
@@ -1160,36 +1157,12 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
         let _ = run.step(&turn)?;
         let local = turn.place.local_cut;
         if cut == first_locked {
-            let shown = run.view()?.video.video.as_ref();
-            let committed = shown.committed;
-            let game::state::video::ObjectSelect(objects) = committed.objects;
-            let wrong = game::state::video::Video {
-                committed: game::state::video::Registers {
-                    objects: game::state::video::ObjectSelect(objects ^ 1),
-                    ..committed
-                },
-                ..shown.clone()
-            };
-            assert_eq!(
-                compare_live(&wrong, &turn.current, &content, local),
-                Err(super::Outcome::Difference {
-                    cut: local,
-                    field: "live-shaft.timer-published-oam".into()
-                }),
-            );
+            flipped_objects_differ(run.view()?.video.video.as_ref(), &turn, &content);
         }
         if cut >= first_locked {
             assert_eq!(turn.place.row, "chain-any-0011-DF45");
             assert_eq!(local, cut - first_locked + 165);
-            let video = &run.view()?.video.video;
-            compare_live(video, &turn.current, &content, local)?;
-            let written = &run.view().unwrap().video.video;
-            retained = retained.max(super::steam::mounted_picture::live_end(
-                &turn.previous,
-                &turn.current,
-                vents,
-            )?);
-            super::steam::mounted_picture::compare_live_written(&turn.current, written, retained)?;
+            retained = compare_locked(&run, &turn, &content, retained)?;
         }
         cursor.finish(turn.current);
     }
@@ -1201,6 +1174,51 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
         final_overrun - first_locked + 1
     ));
     Ok(())
+}
+
+#[cfg(test)]
+fn flipped_objects_differ(
+    shown: &game::state::video::Video,
+    turn: &super::rows::Turn,
+    content: &crate::replay::ordinary::Content,
+) {
+    let local = turn.place.local_cut;
+    let committed = shown.committed;
+    let game::state::video::ObjectSelect(objects) = committed.objects;
+    let wrong = game::state::video::Video {
+        committed: game::state::video::Registers {
+            objects: game::state::video::ObjectSelect(objects ^ 1),
+            ..committed
+        },
+        ..shown.clone()
+    };
+    assert_eq!(
+        super::super::blackout::standing::compare_live(&wrong, &turn.current, content, local),
+        Err(super::Outcome::Difference {
+            cut: local,
+            field: "live-shaft.timer-published-oam".into()
+        }),
+    );
+}
+
+#[cfg(test)]
+fn compare_locked(
+    run: &super::Run,
+    turn: &super::rows::Turn,
+    content: &crate::replay::ordinary::Content,
+    retained_before: usize,
+) -> Result<usize, super::Outcome> {
+    let local = turn.place.local_cut;
+    let video = &run.view()?.video.video;
+    super::super::blackout::standing::compare_live(video, &turn.current, content, local)?;
+    let written = &run.view().unwrap().video.video;
+    let retained = retained_before.max(super::steam::mounted_picture::live_end(
+        &turn.previous,
+        &turn.current,
+        &content.assets.looks.shaft_vents.figures,
+    )?);
+    super::steam::mounted_picture::compare_live_written(&turn.current, written, retained)?;
+    Ok(retained)
 }
 
 #[test]
