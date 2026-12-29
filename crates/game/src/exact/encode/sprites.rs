@@ -366,16 +366,12 @@ pub(crate) fn clock(picture: CountdownContribution) -> Result<Option<Vec<ClockSp
         CountdownContribution::Placed(contribution) => {
             let mut batch = NmiBatch::default();
             batch.append_sprite_writes(&contribution)?;
-            Ok(Some(
-                timer_sprites(&batch)
-                    .take(contribution.writes.len())
-                    .collect(),
-            ))
+            Ok(Some(timer_sprites(&batch, contribution.writes.len())))
         }
     }
 }
 
-fn timer_sprites(batch: &NmiBatch) -> impl Iterator<Item = ClockSprite> + '_ {
+fn timer_sprites(batch: &NmiBatch, count: usize) -> Vec<ClockSprite> {
     batch
         .oam
         .low
@@ -389,6 +385,8 @@ fn timer_sprites(batch: &NmiBatch) -> impl Iterator<Item = ClockSprite> + '_ {
                 [entry.x, entry.y, entry.tile, entry.attributes, high]
             })
         })
+        .take(count)
+        .collect()
 }
 
 #[cfg(test)]
