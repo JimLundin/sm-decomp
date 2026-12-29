@@ -51,11 +51,11 @@ fn touchdown_inputs(reader: InputReader) -> Option<Box<Inputs>> {
     }
 }
 
-fn opportunity<'a>(inputs: &'a Inputs, world: &'a MovementWorld) -> Input<'a> {
+fn opportunity(inputs: &Inputs) -> Input<'_> {
     Input {
         movement: MovementFrame {
             inputs: inputs.movement,
-            world,
+            world: &inputs.world,
         },
         suppression: inputs.suppression,
         audio: crate::replay::sender_offer::offers_only(),
@@ -65,7 +65,7 @@ fn opportunity<'a>(inputs: &'a Inputs, world: &'a MovementWorld) -> Input<'a> {
 
 fn refuses_incoherent_figure(production: &mut Production, inputs: &Inputs) {
     let before = production.save().unwrap();
-    let base = opportunity(inputs, &inputs.world);
+    let base = opportunity(inputs);
     let wrong_figure = Input {
         movement: MovementFrame {
             inputs: MovementInputs {
@@ -94,7 +94,6 @@ fn refuses_incoherent_figure(production: &mut Production, inputs: &Inputs) {
 fn incoherent_figure_refuses_and_restored_owner_plays_on() {
     for mut admitted in admitted_windows() {
         let inputs = touchdown_inputs(admitted.inputs).expect("touchdown inputs");
-        let asking = &inputs.world;
         refuses_incoherent_figure(&mut admitted.production, &inputs);
         let _ = inputs
             .advance(&mut admitted.production, inputs.cut)
@@ -105,10 +104,8 @@ fn incoherent_figure_refuses_and_restored_owner_plays_on() {
             restored, admitted.production,
             "complete post-opportunity restore"
         );
-        let direct = admitted
-            .production
-            .advance(opportunity(&inputs, asking).into());
-        let resumed = restored.advance(opportunity(&inputs, asking).into());
+        let direct = admitted.production.advance(opportunity(&inputs).into());
+        let resumed = restored.advance(opportunity(&inputs).into());
         assert_eq!(direct, resumed, "restored and direct next frames agree");
         assert_eq!(
             restored, admitted.production,
@@ -122,7 +119,7 @@ fn incoherent_figure_refuses_and_restored_owner_plays_on() {
 fn graphics_refusal_rolls_back_the_contact_visit() {
     for admitted in admitted_windows() {
         let inputs = touchdown_inputs(admitted.inputs).expect("touchdown inputs");
-        let accepted = opportunity(&inputs, &inputs.world);
+        let accepted = opportunity(&inputs);
         let unsupported = Input {
             graphics_area: player::appearance::Air::Other,
             ..accepted
@@ -159,7 +156,14 @@ fn advance_without_enqueue(owner: &mut Production, input: Input<'_>) -> Outputs 
 }
 
 fn floorless_holds_graphics(mut owner: Production, inputs: &Inputs, open: &MovementWorld) {
-    let no_floor = opportunity(inputs, open);
+    let base = opportunity(inputs);
+    let no_floor = Input {
+        movement: MovementFrame {
+            world: open,
+            ..base.movement
+        },
+        ..base
+    };
     let no_contact = advance_without_enqueue(&mut owner, no_floor);
     assert_eq!(no_contact.movement.floor_response, None);
     assert_eq!(
@@ -170,7 +174,7 @@ fn floorless_holds_graphics(mut owner: Production, inputs: &Inputs, open: &Movem
 }
 
 fn cinematic_publishes_graphics(mut production: Production, inputs: &Inputs) -> Outputs {
-    let base = opportunity(inputs, &inputs.world);
+    let base = opportunity(inputs);
     let cinematic = Input {
         movement: MovementFrame {
             inputs: MovementInputs {
@@ -209,7 +213,7 @@ fn demo_offer(mut restored: Production, inputs: &Inputs) -> Outputs {
             demo: sound::DemoPlayback::Active,
             ..suppression
         },
-        ..opportunity(inputs, &inputs.world)
+        ..opportunity(inputs)
     };
     advance_without_enqueue(&mut restored, demo)
 }
