@@ -341,7 +341,7 @@ fn movie_start(
     inputs: &Path,
     native_seeds: &[NativeSeeds],
 ) -> Result<MovieResume, requests::RequestError> {
-    let mut resume = match start {
+    let resume = match start {
         requests::MovieStart::PowerOn => MovieResume {
             start: Start::PowerOn,
             first: 0,
@@ -355,34 +355,47 @@ fn movie_start(
             first: *frame,
         },
     };
-    if let Some(directory) = from_ladder {
-        let Some(target) = native_seeds
-            .iter()
-            .flat_map(|list| &list.seeds)
-            .map(|seed| seed.movie_frame.saturating_sub(1))
-            .min()
-        else {
-            return Err(requests::RequestError::Compatibility);
-        };
-        let ladder = crate::ladder::Ladder::open(directory, inputs)?;
-        match ladder.nearest(target) {
-            Some(rung) => {
-                let path = ladder.resume_path(rung)?;
-                resume.start = Start::State(read_file(&path)?);
-                resume.first = usize::try_from(rung).map_err(|_| "rung past the movie")?;
-                write!(
-                    Output::Line,
-                    "from rung {} for step {target}",
-                    path.display()
-                )?;
-            }
-            None => write!(
+    match from_ladder {
+        Some(directory) => ladder_resume(directory, inputs, native_seeds, resume),
+        None => Ok(resume),
+    }
+}
+
+fn ladder_resume(
+    directory: &Path,
+    inputs: &Path,
+    native_seeds: &[NativeSeeds],
+    resume: MovieResume,
+) -> Result<MovieResume, requests::RequestError> {
+    let Some(target) = native_seeds
+        .iter()
+        .flat_map(|list| &list.seeds)
+        .map(|seed| seed.movie_frame.saturating_sub(1))
+        .min()
+    else {
+        return Err(requests::RequestError::Compatibility);
+    };
+    let ladder = crate::ladder::Ladder::open(directory, inputs)?;
+    match ladder.nearest(target) {
+        Some(rung) => {
+            let path = ladder.resume_path(rung)?;
+            let start = Start::State(read_file(&path)?);
+            let first = usize::try_from(rung).map_err(|_| "rung past the movie")?;
+            write!(
+                Output::Line,
+                "from rung {} for step {target}",
+                path.display()
+            )?;
+            Ok(MovieResume { start, first })
+        }
+        None => {
+            write!(
                 Output::Line,
                 "no rung at or before step {target}: from power-on"
-            )?,
+            )?;
+            Ok(resume)
         }
     }
-    Ok(resume)
 }
 
 fn open_movie(
@@ -487,19 +500,15 @@ fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
     Ok(())
 }
 
-fn derive_seed(arguments: &[String]) -> Result<(), String> {
-    use crate::lsnes::NativeSeed;
-    let [rom, base, out, rest @ ..] = arguments else {
-        return Err("derive-seed ROM BASE.lss OUT.lss [--word OFFSET=VALUE]...".into());
-    };
-    let image = read_file(Path::new(rom))?;
-    let original = NativeSeed::read(Path::new(base))?;
-    let mut seed = original.clone();
+fn read_word_options(
+    rest: &[String],
+    words: &mut Vec<crate::lsnes::WramWord>,
+) -> Result<(), String> {
     let mut options = rest.iter();
     while let Some(option) = options.next() {
         match option.as_str() {
             "--word" => {
-                seed.words.push(
+                words.push(
                     options
                         .next()
                         .ok_or("--word OFFSET=VALUE")?
@@ -510,6 +519,35 @@ fn derive_seed(arguments: &[String]) -> Result<(), String> {
             other => Err(format!("unknown option {other}")),
         }?;
     }
+    Ok(())
+}
+
+fn report_kept_words(
+    words: &[crate::lsnes::WramWord],
+    plain: &[u8],
+    derived: &[u8],
+) -> Result<(), String> {
+    for &word in words {
+        let kept = SeedWrite::compare(word, plain, derived);
+        write!(Output::Line, "{}", kept.report(word))?;
+        if kept == SeedWrite::Lost {
+            Err(format!("${:05X} did not keep its write", word.offset))
+        } else {
+            Ok(())
+        }?;
+    }
+    Ok(())
+}
+
+fn derive_seed(arguments: &[String]) -> Result<(), String> {
+    use crate::lsnes::NativeSeed;
+    let [rom, base, out, rest @ ..] = arguments else {
+        return Err("derive-seed ROM BASE.lss OUT.lss [--word OFFSET=VALUE]...".into());
+    };
+    let image = read_file(Path::new(rom))?;
+    let original = NativeSeed::read(Path::new(base))?;
+    let mut seed = original.clone();
+    read_word_options(rest, &mut seed.words)?;
     let destination = Path::new(out);
     if let Some(parent) = destination.parent() {
         std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
@@ -527,15 +565,7 @@ fn derive_seed(arguments: &[String]) -> Result<(), String> {
     };
     let plain = step(&original)?;
     let derived = step(&NativeSeed::read(destination)?)?;
-    for &word in &seed.words {
-        let kept = SeedWrite::compare(word, &plain, &derived);
-        write!(Output::Line, "{}", kept.report(word))?;
-        if kept == SeedWrite::Lost {
-            Err(format!("${:05X} did not keep its write", word.offset))
-        } else {
-            Ok(())
-        }?;
-    }
+    report_kept_words(&seed.words, &plain, &derived)?;
     write!(
         Output::Line,
         "derived {}: every word kept at load; {} work-RAM bytes differ from the base after one step",
@@ -643,31 +673,7 @@ fn ladder_check(arguments: &[String]) -> Result<i32, String> {
         .array_windows()
         .filter(|[from, _]| rungs.contains(from))
     {
-        let started = Instant::now();
-        let verdict = check_rung(&image, &pads, &ladder, from..to);
-        let seconds = started.elapsed().as_secs_f64();
-        match verdict {
-            Ok(parts) if parts.is_empty() => {
-                counts.count_equal();
-                write!(Output::Line, "rung {from} -> {to}: equal ({seconds:.0}s)")?;
-            }
-            Ok(parts) => {
-                counts.count_difference();
-                let descriptions: Vec<String> = parts
-                    .iter()
-                    .map(|(part, bytes)| format!("{part} {bytes}"))
-                    .collect();
-                write!(
-                    Output::Line,
-                    "rung {from} -> {to}: different, bytes {} ({seconds:.0}s)",
-                    descriptions.join(", ")
-                )?;
-            }
-            Err(error) => {
-                counts.count_difference();
-                write!(Output::Line, "rung {from} -> {to}: failed: {error}")?;
-            }
-        }
+        report_rung(&mut counts, &image, &pads, &ladder, from..to)?;
     }
     let LadderCounts { equal, different } = counts;
     write!(
@@ -676,6 +682,45 @@ fn ladder_check(arguments: &[String]) -> Result<i32, String> {
         equal.strict_add(different)
     )?;
     Ok(i32::from(different > 0))
+}
+
+fn report_rung(
+    counts: &mut LadderCounts,
+    image: &[u8],
+    pads: &[crate::Pad],
+    ladder: &crate::ladder::Ladder,
+    frames: std::ops::Range<u64>,
+) -> Result<(), String> {
+    let std::ops::Range {
+        start: from,
+        end: to,
+    } = frames;
+    let started = Instant::now();
+    let verdict = check_rung(image, pads, ladder, from..to);
+    let seconds = started.elapsed().as_secs_f64();
+    match verdict {
+        Ok(parts) if parts.is_empty() => {
+            counts.count_equal();
+            write!(Output::Line, "rung {from} -> {to}: equal ({seconds:.0}s)")?;
+        }
+        Ok(parts) => {
+            counts.count_difference();
+            let descriptions: Vec<String> = parts
+                .iter()
+                .map(|(part, bytes)| format!("{part} {bytes}"))
+                .collect();
+            write!(
+                Output::Line,
+                "rung {from} -> {to}: different, bytes {} ({seconds:.0}s)",
+                descriptions.join(", ")
+            )?;
+        }
+        Err(error) => {
+            counts.count_difference();
+            write!(Output::Line, "rung {from} -> {to}: failed: {error}")?;
+        }
+    }
+    Ok(())
 }
 
 fn check_rung(
@@ -1035,6 +1080,33 @@ fn trace_frame(value: &str) -> usize {
     }
 }
 
+fn show_traced_frame(frame: usize, record: &FrameRecord) -> Result<(), String> {
+    let wram = &record.wram;
+    let apu: Vec<String> = record
+        .apu_log
+        .iter()
+        .take(12)
+        .map(|access| format!("{:?}{}={:02x}", access.kind, access.port, access.value))
+        .collect();
+    let cut = record.cut;
+    let bank = record.cpu.k;
+    let pc = record.cpu.pc;
+    let state = word(wram, 0x0998)?;
+    let room_id = word(wram, 0x079b)?;
+    write!(
+        Output::Line,
+        "frame {frame}: cut {:?} cpu {:02x}:{:04x} state {:04x} room {:04x} apu[{}] {}",
+        cut,
+        bank,
+        pc,
+        state,
+        room_id,
+        record.apu_log.len(),
+        apu.join(" ")
+    )?;
+    Ok(())
+}
+
 fn trace(arguments: &[String]) -> Result<(), String> {
     let [rom, lock, bundle, id, from, to] = arguments else {
         return Err("trace ROM LOCK BUNDLE ID FROM TO".into());
@@ -1057,29 +1129,7 @@ fn trace(arguments: &[String]) -> Result<(), String> {
         },
         &mut |record| {
             if range.contains(&frame) {
-                let wram = &record.wram;
-                let apu: Vec<String> = record
-                    .apu_log
-                    .iter()
-                    .take(12)
-                    .map(|access| format!("{:?}{}={:02x}", access.kind, access.port, access.value))
-                    .collect();
-                let cut = record.cut;
-                let bank = record.cpu.k;
-                let pc = record.cpu.pc;
-                let state = word(wram, 0x0998)?;
-                let room_id = word(wram, 0x079b)?;
-                write!(
-                    Output::Line,
-                    "frame {frame}: cut {:?} cpu {:02x}:{:04x} state {:04x} room {:04x} apu[{}] {}",
-                    cut,
-                    bank,
-                    pc,
-                    state,
-                    room_id,
-                    record.apu_log.len(),
-                    apu.join(" ")
-                )?;
+                show_traced_frame(frame, record)?;
             }
             frame = frame.strict_add(1);
             Ok(())
