@@ -71,13 +71,13 @@ decisions = 1
 decisions = 9
 
 ["crates/game/src/production/played/explosion.rs"]
-decisions = 25
+decisions = 27
 
 ["crates/game/src/production/played/flashback.rs"]
 decisions = 9
 
 ["crates/game/src/production/played/flight.rs"]
-decisions = 7
+decisions = 9
 
 ["crates/game/src/production/played/frame.rs"]
 decisions = 3
@@ -95,10 +95,10 @@ decisions = 5
 decisions = 0
 
 ["crates/game/src/production/played/front_end/intro_actor.rs"]
-decisions = 21
+decisions = 23
 
 ["crates/game/src/production/played/front_end/intro_discovery.rs"]
-decisions = 4
+decisions = 6
 
 ["crates/game/src/production/played/front_end/options.rs"]
 decisions = 2
@@ -113,13 +113,13 @@ decisions = 5
 decisions = 0
 
 ["crates/game/src/production/played/intro_missiles.rs"]
-decisions = 18
+decisions = 20
 
 ["crates/game/src/production/played/intro_rooms.rs"]
 decisions = 13
 
 ["crates/game/src/production/played/landing_site.rs"]
-decisions = 33
+decisions = 35
 
 ["crates/game/src/production/played/passage.rs"]
 decisions = 17

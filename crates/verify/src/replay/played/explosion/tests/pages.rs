@@ -55,9 +55,8 @@ fn station_and_zebes_art_encoders_round_trip_the_cartridge() {
 
 fn check_handoff_vram(standalone: &Production, departure: &Production) {
     let setup = standalone.video().unwrap().memory.vram.as_slice();
-    assert_eq!(
-        setup,
-        departure.video().unwrap().memory.vram.as_slice(),
+    assert!(
+        setup.eq(departure.video().unwrap().memory.vram.as_slice()),
         "the standalone seed and Station handoff publish the same Zebes VRAM"
     );
 }
