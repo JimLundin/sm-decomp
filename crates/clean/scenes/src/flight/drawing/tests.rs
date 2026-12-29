@@ -1,6 +1,6 @@
 use super::DRAW_ORDER;
 use crate::CinematicSpritePolicy;
-use render::budget::{Placing, Rules, TableSize};
+use render::budget::{Pieces, Placing, Rules, TableSize};
 use render::piece::PieceOffset;
 use render::sprite::{
     SpriteColourRow, SpriteFigure, SpriteFrameOrder, SpriteLayer, SpriteLook, SpritePicture,
@@ -42,15 +42,21 @@ fn check_window_edges(figure: &SpriteFigure, rank: SpriteRank, row: SpriteColour
         &order,
         &[-129, -128, 382, 383].map(windowed),
     );
-    assert!(matches!(
-        edges.outcomes.as_slice(),
+    let whole = SpriteRequestOutcome::Admitted {
+        clipped: Pieces(0),
+        written: Pieces(17),
+        capped: Pieces(0),
+        refused: Pieces(0),
+    };
+    assert_eq!(
+        edges.outcomes,
         [
             SpriteRequestOutcome::OutsideWindow,
-            SpriteRequestOutcome::Admitted { .. },
-            SpriteRequestOutcome::Admitted { .. },
+            whole,
+            whole,
             SpriteRequestOutcome::OutsideWindow
         ]
-    ));
+    );
 }
 
 #[test]
