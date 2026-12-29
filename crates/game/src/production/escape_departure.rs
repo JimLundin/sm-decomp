@@ -96,7 +96,7 @@ impl State {
         let Some(dispatch) = out.dispatch else {
             return Ok(Output::Blackout(Box::new(out)));
         };
-        video.published = video.committed;
+        video.publish_committed();
         let mut run = shaft
             .dispatch(&dispatch, rules.station.effects)
             .map_err(departure_fault)?;

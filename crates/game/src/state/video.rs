@@ -482,6 +482,16 @@ pub struct LayerUploads {
     pub row: RowUpload,
 }
 
+impl LayerUploads {
+    pub(crate) const fn stage_column(&mut self, &column: &ColumnUpload) {
+        self.column = column;
+    }
+
+    pub(crate) const fn stage_row(&mut self, &row: &RowUpload) {
+        self.row = row;
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct LevelUploads {
     pub bg1: LayerUploads,
@@ -566,6 +576,14 @@ impl NmiBatch {
             standing_strips: self.standing_strips,
             ..Self::default()
         }
+    }
+
+    pub(crate) const fn stage_level(&mut self, &level: &LevelUploads) {
+        self.level = level;
+    }
+
+    pub(crate) const fn stage_oam(&mut self, &oam: &Oam) {
+        self.oam = oam;
     }
 
     pub(crate) const fn queue_samus_tiles(&mut self, uploads: SamusTileUploads) {

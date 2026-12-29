@@ -159,7 +159,7 @@ impl Run {
             display::station(video, station, picture);
         }
         if done.end() == CutEnd::Finished {
-            video.published = video.committed;
+            video.publish_committed();
         }
         Ok(output)
     }
