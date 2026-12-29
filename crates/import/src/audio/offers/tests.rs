@@ -121,16 +121,16 @@ const USUAL_EXPECTATIONS: [UsualExpectation; 7] = [
     },
 ];
 
-fn usual_rows() -> Vec<EffectBankRow> {
-    USUAL_EXPECTATIONS
-        .into_iter()
-        .flat_map(|group| {
-            group
-                .cues
-                .iter()
-                .map(move |&cue| EffectBankRow::new(cue, group.queue, Usual, group.allowance))
-        })
+fn group_rows(group: &UsualExpectation) -> Vec<EffectBankRow> {
+    group
+        .cues
+        .iter()
+        .map(|&cue| EffectBankRow::new(cue, group.queue, Usual, group.allowance))
         .collect()
+}
+
+fn usual_rows() -> Vec<EffectBankRow> {
+    USUAL_EXPECTATIONS.iter().flat_map(group_rows).collect()
 }
 
 #[test]
