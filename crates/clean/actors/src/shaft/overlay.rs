@@ -141,7 +141,9 @@ impl ShaftOverlay {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct OverlaySpriteUpload;
+pub enum OverlaySpriteUpload {
+    Queued,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OverlayPlacement {
@@ -159,7 +161,7 @@ pub const fn place_shaft_overlay(stage: Stage, anchor: Pair<Px>) -> OverlayPlace
             phase: ShaftOverlayPhase::Opening,
             picture: Some(clip::START),
         },
-        upload: OverlaySpriteUpload,
+        upload: OverlaySpriteUpload::Queued,
         door_colours: DoorColours {
             colours: stage.door_colours(),
             over: DoorOwner::Doors,
@@ -181,7 +183,9 @@ pub struct RumbleBurst {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct StartShaftRotation;
+pub enum StartShaftRotation {
+    Requested,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OverlayFigure {
@@ -230,7 +234,7 @@ impl PhaseEffect {
                 ..draw
             },
             Self::StartRotation => OverlayTurn {
-                start_rotation: Some(StartShaftRotation),
+                start_rotation: Some(StartShaftRotation::Requested),
                 ..draw
             },
             Self::Quiet => draw,
