@@ -477,7 +477,10 @@ fn arrival_after_frame(
 }
 
 fn two_finished_idle() -> FrameInput {
-    end(scenes::menu::FrameEnd::TwoFinished([Set::default(); 2]))
+    end(scenes::menu::FrameEnd::TwoFinished([
+        Set::default(),
+        Set::default(),
+    ]))
 }
 
 #[test]
@@ -543,7 +546,7 @@ fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
     let sounds = step(
         &mut state,
         &mut clock,
-        end(scenes::menu::FrameEnd::TwoFinished([up; 2])),
+        end(scenes::menu::FrameEnd::TwoFinished([up, up])),
     );
     assert_eq!(
         sounds,

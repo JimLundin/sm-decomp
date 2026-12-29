@@ -17,11 +17,12 @@ enum DoorPlacement {
 impl DoorPlacement {
     fn door(self, phase: Phase, hold: u16) -> CeresDoor {
         let her = fixtures::samus().position;
-        let near = Wrapping(her.x.pixel().0.wrapping_add(13));
-        let x = match self {
+        let Wrapping(her_x) = her.x.pixel();
+        let near = her_x.wrapping_add(13);
+        let x = Wrapping(match self {
             Self::NearSamus => near,
-            Self::FartherRight => Wrapping(near.0.wrapping_add(200)),
-        };
+            Self::FartherRight => near.wrapping_add(200),
+        });
         crate::production::played::tests::held_door(
             DoorVariant::DoorLeft,
             phase,
