@@ -13,8 +13,9 @@ completion and U1's music reply as a `TrackReply` value. The scene's `StopColour
 `effects::palette::play_cut` in the order the scene asks, the start carrying the
 `ColourEffectRef` the scene's content names, then one advance for each frame the cut finished. The
 engine publishes the picture the step reports. On a cut whose picture is its draws, they go to the
-sprite budget as the `Capped` draws `SceneDraw::budget` gives, in the scene's order, `exact::sprites`
-writes each piece at the column and row the scene gives, or parked when it hides, and the affine
+sprite budget as the `Capped` draws `SceneDraw::budget` gives, in the scene's order,
+`exact::sprites` writes each piece at the column and row the scene gives, or parked when it hides,
+and the affine
 plane of the scene's pose is handed over. A cut whose picture is none holds the sprite table and the
 plane.
 The departure reads the scene's stage and dark wait for its own first dark frame and the setup.
