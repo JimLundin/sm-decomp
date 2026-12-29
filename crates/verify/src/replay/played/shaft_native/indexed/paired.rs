@@ -11,7 +11,6 @@ use crate::replay::{
 use game::production::{Production, RoomCut, RoomOutput, SceneFrame, SceneOutputs, played};
 use game::state::video::Scroll;
 use rooms::doors::Doors;
-use session::progress::Progress;
 
 #[derive(Clone)]
 pub(in crate::replay::played) struct Witness {
@@ -20,6 +19,15 @@ pub(in crate::replay::played) struct Witness {
     dust_changes: u64,
     sinks: played::PictureSinks,
     front: Option<FrontScrollEvidence>,
+    language: types::options::Language,
+}
+
+pub(in crate::replay::played) struct PairedTurn {
+    cut: u64,
+    route: RoomRoute,
+    previous_dust: Option<player::appearance::Dust>,
+    before: PriorPicture,
+    output: RoomOutput,
 }
 
 #[derive(Clone, Copy)]
@@ -188,23 +196,16 @@ impl Witness {
                     ridley_body: played::RidleyBodySink::Discard,
                 },
                 front,
+                language: run.language,
             }),
         }
     }
 
-    pub(in crate::replay::played) fn advance(
+    pub(in crate::replay::played) fn turn(
         &mut self,
         cut: u64,
-        (frame, language): (played::Frame<'_>, types::options::Language),
-        (left, left_video, left_clock, progress, output, expected_blackout): (
-            &played::State,
-            &played::room_video::RoomVideo,
-            played::frame::State,
-            &Progress,
-            &played::Outputs,
-            Option<game::production::blackout::ReadyForBlank>,
-        ),
-    ) -> Result<(), Outcome> {
+        frame: played::Frame<'_>,
+    ) -> Result<PairedTurn, Outcome> {
         let prior = room(&self.right)?;
         let route =
             if prior.state.passage.doors == Doors::Play && !prior.state.arrival.is_preparing() {
@@ -215,21 +216,46 @@ impl Witness {
             };
         let previous_dust = prior.state.samus.appearance.dust;
         let before = PriorPicture::of(&prior.video.video);
-        let RoomOutput {
-            room: right_output,
-            blackout,
-        } = self.advance_production(cut, frame, language)?;
+        let output = self.advance_production(cut, frame, self.language)?;
+        Ok(PairedTurn {
+            cut,
+            route,
+            previous_dust,
+            before,
+            output,
+        })
+    }
+
+    pub(in crate::replay::played) fn check(
+        &mut self,
+        turn: PairedTurn,
+        live: &crate::replay::played::Room<'_>,
+        result: &RoomOutput,
+    ) -> Result<(), Outcome> {
+        let PairedTurn {
+            cut,
+            route,
+            previous_dust,
+            before,
+            output:
+                RoomOutput {
+                    room: right_output,
+                    blackout,
+                },
+        } = turn;
+        let left = live.state;
+        let left_video = live.video;
         let right = room(&self.right)?;
-        (if blackout == expected_blackout && right.state.blackout == left.blackout {
+        (if blackout == result.blackout && right.state.blackout == left.blackout {
             Ok(())
         } else {
             Err(data_failure(Some(cut), "paired live Blackout fact"))
         })?;
-        assert_eq!(right.clock, left_clock, "frame clock at {cut}");
+        assert_eq!(right.clock, live.clock, "frame clock at {cut}");
         if right.state.samus.appearance.dust != previous_dust {
             self.dust_changes = self.dust_changes.saturating_add(1);
         }
-        (if right.progress == progress {
+        (if right.progress == live.progress {
             Ok(())
         } else {
             Err(Outcome::Difference {
@@ -268,7 +294,7 @@ impl Witness {
                     right: right.state,
                 },
                 Sides {
-                    left: output,
+                    left: &result.room,
                     right: &right_output,
                 },
             )
