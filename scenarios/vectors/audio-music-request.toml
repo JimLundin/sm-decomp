@@ -471,7 +471,7 @@ id = "C-refuse-eight-before-service"
 source = "constructed"
 entries = ["MusicStateAtACut"]
 before = { waiting = [{ change = "Silence", delay = 8 }, { change = "Silence", delay = 8 }, { change = "Silence", delay = 8 }, { change = "Silence", delay = 8 }, { change = "Silence", delay = 8 }, { change = "Silence", delay = 8 }, { change = "Silence", delay = 8 }, { change = "Silence", delay = 8 }], hold = 0 }
-refused = "FullWaitingBeforeService"
+refused = "FullBeforeService"
 
 # Service retires the old track before work reads the reply. Work offers a new
 # set. Later work in the same pass uses the original sample and effects run once.
@@ -601,7 +601,7 @@ id = "C-refuse-load-without-set"
 source = "constructed"
 entries = ["MusicStateAtACut"]
 before = { waiting = [], active = { loading = "LoadingSet" }, hold = 0 }
-refused = "LoadingWithoutCurrentSet"
+refused = "LoadingWithoutSet"
 
 # The in-flight set remains one of the eight places until it finishes loading.
 [[vector]]

@@ -598,8 +598,8 @@ fn checkpoint_refusal(reason: MusicCheckpointError) -> String {
     match reason {
         MusicCheckpointError::Selection(error) => format!("{error:?}"),
         rejected @ (MusicCheckpointError::Capacity
-        | MusicCheckpointError::FullWaitingBeforeService
-        | MusicCheckpointError::LoadingWithoutCurrentSet) => format!("{rejected:?}"),
+        | MusicCheckpointError::FullBeforeService
+        | MusicCheckpointError::LoadingWithoutSet) => format!("{rejected:?}"),
     }
 }
 
