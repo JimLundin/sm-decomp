@@ -555,7 +555,8 @@ impl MoviePlay {
         capture: Capture,
     ) -> Result<FrameRecord, String> {
         let save = self.saves.due(step);
-        self.oracle.capture = if save { Capture::Full } else { capture };
+        self.oracle
+            .capture_as(if save { Capture::Full } else { capture });
         let requested = if save {
             Some(
                 self.oracle
@@ -838,11 +839,11 @@ fn replay_steps(
 ) -> Result<(), String> {
     let last = steps.len().saturating_sub(1);
     for (step, &pad) in steps.iter().enumerate() {
-        lsnes.capture = if step == last {
+        lsnes.capture_as(if step == last {
             Capture::Full
         } else {
             Capture::Registers
-        };
+        });
         if let Some(&next) = steps.get(step.strict_add(1)).or(after) {
             lsnes.preview(next);
         }

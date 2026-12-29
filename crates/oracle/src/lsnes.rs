@@ -765,6 +765,10 @@ fn last_lines(bytes: &[u8]) -> String {
 }
 
 impl Lsnes {
+    pub const fn capture_as(&mut self, capture: Capture) {
+        self.capture = capture;
+    }
+
     pub fn open_watching(rom: &[u8], start: Start, addresses: &[u32]) -> Result<Self, OracleError> {
         Self::spawn(rom, start, addresses, None)
     }
