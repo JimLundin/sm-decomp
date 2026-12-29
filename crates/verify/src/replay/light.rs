@@ -45,7 +45,8 @@ impl ObservedLight {
         if registers.is_forced_blank() {
             Self::Blank
         } else {
-            Self::Lit(registers.brightness.0)
+            let game::state::video::Brightness(level) = registers.brightness;
+            Self::Lit(level)
         }
     }
 }

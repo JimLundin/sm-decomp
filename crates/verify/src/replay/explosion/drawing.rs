@@ -8,13 +8,15 @@ use data::assets::explosion::Station;
 use game::production::Production;
 use game::production::played::explosion::Output;
 use render::light::FadeCount;
+use render::plane::PlaneAngle;
 use scenes::explosion::state::{
     AsteroidField, BackdropFrame, Burst, BurstGroup, BurstShow, BurstTrack, ExplosionScene,
-    ExplosionStage,
+    ExplosionStage, PictureAge,
 };
 use scenes::explosion::{MapRegion, SceneEvent};
 use scenes::zebes::content::SubtitleChoice;
-use types::program::{At, Step, StepIndex};
+use types::program::clip::Clip;
+use types::program::{At, Step, StepIndex, Times};
 use types::{Fixed, fixed};
 
 pub(crate) fn bytes(field: &str, bytes: Vec<u8>) -> Observation {
@@ -23,18 +25,18 @@ pub(crate) fn bytes(field: &str, bytes: Vec<u8>) -> Observation {
         bytes,
     }
 }
-pub(crate) fn words(field: &str, values: impl IntoIterator<Item = u16>) -> Observation {
+pub(crate) fn words(field: &str, values: Vec<u16>) -> Observation {
     bytes(
         field,
         values.into_iter().flat_map(u16::to_le_bytes).collect(),
     )
 }
-pub(crate) fn quantity(field: &str, value: impl Into<i64>) -> Observation {
-    Observation::quantity(format!("explosion.{field}"), value.into())
+pub(crate) fn quantity(field: &str, value: u16) -> Observation {
+    Observation::quantity(format!("explosion.{field}"), i64::from(value))
 }
 
-const fn fixed_pair(value: Fixed) -> [u16; 2] {
-    let [a, b, c, d] = value.0.to_le_bytes();
+const fn fixed_pair(Wrapping(value): Fixed) -> [u16; 2] {
+    let [a, b, c, d] = value.to_le_bytes();
     [u16::from_le_bytes([c, d]), u16::from_le_bytes([a, b])]
 }
 
@@ -80,6 +82,7 @@ impl EscapeRoute {
     }
 }
 
+#[derive(serde::Serialize)]
 pub(super) struct Context {
     pub(super) finished: u16,
     pub(super) destination: EscapeRoute,
@@ -88,19 +91,8 @@ pub(super) struct Context {
     pub(super) handoff: StationHandoff,
 }
 
-pub(super) fn context(
-    Context {
-        finished,
-        destination,
-        maximum,
-        subtitles,
-        handoff,
-    }: Context,
-) -> Result<Observation, Outcome> {
-    Observation::encoded(
-        "explosion.context",
-        &(finished, destination, maximum, subtitles, handoff),
-    )
+pub(super) fn context(context: &Context) -> Result<Observation, Outcome> {
+    Observation::encoded("explosion.context", context)
 }
 
 #[derive(serde::Serialize)]
@@ -167,7 +159,7 @@ pub(crate) fn actual(
     Ok(Vec::from([
         Observation::encoded("explosion.stage", &Stage::carried(scene.stage))?,
         Observation::encoded("explosion.light", &ObservedLight::carried(scene.light))?,
-        context(Context {
+        context(&Context {
             finished: clock.finished_frames,
             destination: EscapeRoute::to(state.model.carried.destination),
             maximum: progress.inventory.supplies.energy_capacity.get(),
@@ -192,7 +184,7 @@ fn scene_fields(
     let shown = state.model.scene.stage;
     let mut fields = Vec::new();
     if let ExplosionStage::Pending(dark) = shown {
-        fields.push(quantity("dark", dark.get()));
+        fields.push(quantity("dark", u16::from(dark.get())));
     }
     match output {
         Some(observed) => {
@@ -225,10 +217,8 @@ impl Request {
                 Self::music(super::super::music_request::QueueEntry::requested(request)?)?
             }
             SceneEvent::StartStationFlash { center, .. } => Self::Flash {
-                x: u16::try_from(center.x.0 >> 16)
-                    .map_err(|_| data_failure(None, "station flash x"))?,
-                y: u16::try_from(center.y.0 >> 16)
-                    .map_err(|_| data_failure(None, "station flash y"))?,
+                x: whole(center.x),
+                y: whole(center.y),
             },
             SceneEvent::InstallMapDrawing {
                 region: MapRegion::Upper,
@@ -247,9 +237,11 @@ impl Request {
 
 fn burst_sample(burst: &Burst, track: &BurstTrack) -> Result<Option<u16>, Outcome> {
     match (burst.cursor.at, track.program().showing(burst.cursor)) {
-        (At::On(step), Some(BurstShow::Drawing(_))) => u16::try_from(step.0.saturating_add(1))
-            .map(Some)
-            .map_err(|_| data_failure(None, "station burst sample")),
+        (At::On(StepIndex(step)), Some(BurstShow::Drawing(_))) => {
+            u16::try_from(step.saturating_add(1))
+                .map(Some)
+                .map_err(|_| data_failure(None, "station burst sample"))
+        }
         (At::On(_), None) => Err(data_failure(None, "station burst sample")),
         _ => Ok(None),
     }
@@ -257,45 +249,97 @@ fn burst_sample(burst: &Burst, track: &BurstTrack) -> Result<Option<u16>, Outcom
 
 fn burst_age(burst: &Burst, track: &BurstTrack) -> Option<i16> {
     let remaining = u32::from(burst.cursor.hold.get());
-    let At::On(step) = burst.cursor.at else {
+    let At::On(step @ StepIndex(current)) = burst.cursor.at else {
         return i16::try_from(remaining).ok()?.checked_neg();
     };
     let Step::Show { hold, .. } = track.program().step(step)? else {
         return None;
     };
-    let mut pass = 0_u32;
-    let mut before = 0_u32;
-    let mut prior_passes = 0;
-    for (index, row) in track.program().steps().iter().enumerate() {
+    let walk = BurstWalk {
+        current,
+        counter: burst.cursor.counter,
+    };
+    let frames = track
+        .program()
+        .steps()
+        .iter()
+        .enumerate()
+        .take_while(|(_, row)| !matches!(row, Step::End))
+        .try_fold(BurstFrames::NONE, |sum, (at, row)| walk.after(sum, at, row))?;
+    let in_show = u32::from(hold.get()).checked_sub(remaining)?;
+    let elapsed = frames
+        .pass
+        .checked_mul(u32::from(frames.prior_passes))?
+        .checked_add(frames.before)?
+        .checked_add(in_show)?;
+    i16::try_from(elapsed).ok()
+}
+
+#[derive(Clone, Copy)]
+struct BurstFrames {
+    pass: u32,
+    before: u32,
+    prior_passes: u16,
+}
+
+impl BurstFrames {
+    const NONE: Self = Self {
+        pass: 0,
+        before: 0,
+        prior_passes: 0,
+    };
+}
+
+#[derive(Clone, Copy)]
+struct BurstWalk {
+    current: usize,
+    counter: Option<Times>,
+}
+
+impl BurstWalk {
+    fn after(
+        self,
+        frames: BurstFrames,
+        index: usize,
+        row: &Step<Clip<BurstShow>>,
+    ) -> Option<BurstFrames> {
         match row {
             Step::Show { hold: duration, .. } => {
-                let frames = u32::from(duration.get());
-                pass = pass.checked_add(frames)?;
-                before = before.checked_add(earlier_frames(index, step.0, frames))?;
+                let shown = u32::from(duration.get());
+                Some(BurstFrames {
+                    pass: frames.pass.checked_add(shown)?,
+                    before: frames.before.checked_add(earlier_frames(
+                        index,
+                        self.current,
+                        shown,
+                    ))?,
+                    prior_passes: frames.prior_passes,
+                })
             }
             Step::Repeat {
                 from: StepIndex(0),
                 times,
-            } => {
-                prior_passes = match burst.cursor.counter {
+            } => Some(BurstFrames {
+                pass: frames.pass,
+                before: frames.before,
+                prior_passes: match self.counter {
                     Some(left) => times.get().checked_sub(left.get())?,
                     None => 0,
-                };
-            }
-            Step::End => break,
+                },
+            }),
+            Step::End => Some(frames),
             Step::Goto(_)
             | Step::Repeat { .. }
             | Step::Signal(_)
             | Step::Spawn(_)
-            | Step::Family(_) => return None,
+            | Step::Family(_) => None,
         }
     }
-    let in_show = u32::from(hold.get()).checked_sub(remaining)?;
-    let elapsed = pass
-        .checked_mul(u32::from(prior_passes))?
-        .checked_add(before)?
-        .checked_add(in_show)?;
-    i16::try_from(elapsed).ok()
+}
+
+const fn whole(value: Fixed) -> u16 {
+    let [pixel, _] = fixed_pair(value);
+    pixel
 }
 
 const fn earlier_frames(index: usize, current: usize, frames: u32) -> u32 {
@@ -307,10 +351,13 @@ fn drawn(
     content: &Station,
 ) -> Result<Vec<Observation>, Outcome> {
     let scene = &state.model.scene;
-    let pose = [u16::from(scene.pose.angle.0), scene.pose.zoom.get()]
+    let PlaneAngle(angle) = scene.pose.angle;
+    let PictureAge(age) = scene.age;
+    let pose = [u16::from(angle), scene.pose.zoom.get()]
         .into_iter()
         .chain(fixed_pair(scene.pose.scroll.x))
-        .chain(fixed_pair(scene.pose.scroll.y));
+        .chain(fixed_pair(scene.pose.scroll.y))
+        .collect();
     let fade = FadeSchedule::of(scene);
     let hold = holding(scene.stage);
     let sky = [AsteroidField::Large, AsteroidField::Small]
@@ -320,7 +367,7 @@ fn drawn(
     Ok(Vec::from([
         words("pose", pose),
         timers(
-            u16::try_from(scene.age.0).map_err(|_| data_failure(None, "station picture age"))?,
+            u16::try_from(age).map_err(|_| data_failure(None, "station picture age"))?,
             fade,
             hold,
         )?,

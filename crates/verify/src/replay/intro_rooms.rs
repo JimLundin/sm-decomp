@@ -24,7 +24,7 @@ use oracle_record::FrameRecord;
 use player::pose::Pose;
 use scenes::intro::state::FightVisibility;
 use types::options::SpecialSetting;
-use types::{Pair, Position};
+use types::{Buttons, Pair, Position};
 
 const ACTOR_FIELDS: usize = 18;
 
@@ -469,23 +469,39 @@ impl ActorView {
     fn observations(&self) -> Result<[Observation; ACTOR_FIELDS], Outcome> {
         let quantity =
             |field, value| Observation::quantity(format!("intro-room.actor.{field}"), value);
+        let Pair {
+            x: Wrapping(centre_x),
+            y: Wrapping(centre_y),
+        } = self.centre;
+        let Pair {
+            x: Wrapping(previous_x),
+            y: Wrapping(previous_y),
+        } = self.previous;
+        let Pair {
+            x: Wrapping(radius_x),
+            y: Wrapping(radius_y),
+        } = self.radius;
+        let intro_rooms::DemoPad {
+            held: Buttons(held),
+            pressed: Buttons(pressed),
+        } = self.demo;
         Ok([
-            quantity("centre.x", i64::from(self.centre.x.0)),
-            quantity("centre.y", i64::from(self.centre.y.0)),
-            quantity("previous.x", i64::from(self.previous.x.0)),
-            quantity("previous.y", i64::from(self.previous.y.0)),
+            quantity("centre.x", i64::from(centre_x)),
+            quantity("centre.y", i64::from(centre_y)),
+            quantity("previous.x", i64::from(previous_x)),
+            quantity("previous.y", i64::from(previous_y)),
             Observation::encoded("intro-room.actor.pose", &self.pose)?,
             Observation::encoded("intro-room.actor.prior-pose", &self.prior_pose)?,
             Observation::encoded("intro-room.actor.older-pose", &self.older_pose)?,
-            quantity("radius.x", i64::from(self.radius.x.0)),
-            quantity("radius.y", i64::from(self.radius.y.0)),
+            quantity("radius.x", i64::from(radius_x)),
+            quantity("radius.y", i64::from(radius_y)),
             quantity("clip-step", i64::from(self.step)),
             quantity("clip-hold", i64::from(self.hold)),
             Observation::encoded("intro-room.actor.selected", &self.selected)?,
             quantity("missiles", i64::from(self.missiles)),
             quantity("energy", i64::from(self.energy)),
-            quantity("demo-held", i64::from(self.demo.held.0)),
-            quantity("demo-pressed", i64::from(self.demo.pressed.0)),
+            quantity("demo-held", i64::from(held)),
+            quantity("demo-pressed", i64::from(pressed)),
             quantity("shot-cooldown", i64::from(self.cooldown)),
             quantity("shot-count", i64::from(self.shots)),
         ])

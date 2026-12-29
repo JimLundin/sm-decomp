@@ -43,10 +43,10 @@ impl Reached {
         Ok(self.observation(field, row.iter().copied()))
     }
 
-    pub(super) fn produced(self, palette: &Palette, field: &str) -> Observation {
+    pub(super) fn produced(self, Palette(colours): &Palette, field: &str) -> Observation {
         self.observation(
             field,
-            palette.0.iter().skip(FLASH_CGRAM).copied().map(u16::from),
+            colours.iter().skip(FLASH_CGRAM).copied().map(u16::from),
         )
     }
 

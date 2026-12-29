@@ -13,7 +13,7 @@ use game::production::{Production, Rules, SceneContent};
 
 use game::{IntroState, ModeState};
 use import::rom::{Lorom, RomAddress};
-use scenes::playback::{PadSample, ScenePhase, TimelinePlace};
+use scenes::playback::{PadSample, ScenePhase, TimelinePlace, TimelineProgress};
 
 const SAMUS_POSE_UPDATE: u32 = 0x91_eb88;
 
@@ -153,9 +153,11 @@ impl Pad {
     const NEUTRAL: Self = Self { held: 0, fresh: 0 };
 
     fn actual(sample: PadSample) -> Self {
+        let types::Buttons(held) = buttons(sample.held);
+        let types::Buttons(fresh) = buttons(sample.pressed);
         Self {
-            held: i64::from(buttons(sample.held).0),
-            fresh: i64::from(buttons(sample.pressed).0),
+            held: i64::from(held),
+            fresh: i64::from(fresh),
         }
     }
 
@@ -183,7 +185,12 @@ fn native_buttons(word: u16) -> Result<i64, Outcome> {
         Ok(NATIVE_BUTTONS
             .into_iter()
             .filter(|binding| word & binding.mask != 0)
-            .map(|binding| i64::from(binding.control.0))
+            .map(
+                |NativeButton {
+                     control: types::Buttons(bits),
+                     ..
+                 }| i64::from(bits),
+            )
             .sum())
     } else {
         Err(data_failure(None, "native recorded pad button"))
@@ -479,10 +486,16 @@ impl PlaybackState {
         }
     }
 
-    fn playing(phase: Phase, TimelinePlace { progress, last }: TimelinePlace) -> Self {
+    fn playing(
+        phase: Phase,
+        TimelinePlace {
+            progress: TimelineProgress(progress),
+            last,
+        }: TimelinePlace,
+    ) -> Self {
         Self {
             phase,
-            progress: Some(i64::from(progress.0)),
+            progress: Some(i64::from(progress)),
             last: Pad::actual(last),
         }
     }

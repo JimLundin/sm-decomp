@@ -99,7 +99,7 @@ pub(crate) fn actual(
         .transpose()
         .map_err(super::sprite_refusal(cut))?;
     let oam = expected::oam(drawn.as_deref())?;
-    let background = expected::background(output.background_y.map(|y| y.0))?;
+    let background = expected::background(output.background_y.map(|RoomBackgroundY(y)| y))?;
     Ok(semantics
         .into_iter()
         .chain(effects)
@@ -211,7 +211,11 @@ fn an_observed_actor_turn_survives_a_held_input_clock() -> Result<(), Outcome> {
     let first_turn = pending.index.checked_add(1).unwrap();
     let mut current = rows.record(first_turn).unwrap();
     let clock = inputs::CINEMATIC_FRAME..inputs::CINEMATIC_FRAME + 2;
-    current.wram[clock.clone()].copy_from_slice(&pending.wram[clock]);
+    current
+        .wram
+        .get_mut(clock.clone())
+        .expect("current cinematic clock")
+        .copy_from_slice(pending.wram.get(clock).expect("pending cinematic clock"));
     assert!(
         !inputs::timing(&pending, &current, first_turn, inputs::CutPhase::Ongoing)
             .unwrap()

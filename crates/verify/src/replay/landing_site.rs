@@ -121,11 +121,11 @@ fn landing_observations(
         .collect()
 }
 
-fn work_span(accepted: Bytes, first: u64, cut: u64) -> Result<Bytes, Outcome> {
+fn work_span(Bytes(accepted): Bytes, first: u64, cut: u64) -> Result<Bytes, Outcome> {
     u32::try_from(cut.saturating_sub(first))
         .ok()
         .and_then(|step| step.checked_mul(2))
-        .and_then(|transferred| accepted.0.checked_add(transferred))
+        .and_then(|transferred| accepted.checked_add(transferred))
         .map(Bytes)
         .ok_or_else(|| data_failure(Some(cut), "landing work span"))
 }
@@ -612,8 +612,9 @@ pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
     if run.flow.destination() == NamedStart::Elsewhere {
         Err(data_failure(None, "a destination without a word"))
     } else {
+        let RandomNumber(random) = clock.random.number;
         Ok(Vec::from([
-            Observation::quantity("landing.random", i64::from(clock.random.number.0)),
+            Observation::quantity("landing.random", i64::from(random)),
             Observation::unframed(
                 "landing.carried",
                 &CarriedReading::played(run, clock, progress),
@@ -627,10 +628,11 @@ pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
 }
 
 pub(crate) fn light(registers: &game::state::video::Registers) -> Observation {
+    let game::state::video::Brightness(level) = registers.brightness;
     let brightness = if registers.is_forced_blank() {
         0
     } else {
-        registers.brightness.0
+        level
     };
     Observation::quantity("landing.light", i64::from(brightness))
 }

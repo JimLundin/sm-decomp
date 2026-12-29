@@ -323,7 +323,7 @@ pub(crate) fn actual(
     };
     Ok(Vec::from([
         Observation::encoded("explosion.stage", &stage)?,
-        quantity("dark", dark),
+        quantity("dark", u16::from(dark)),
         Observation::encoded("explosion.colour-requests", &requests)?,
         draws(&drawn)?,
         PicturePublication {
