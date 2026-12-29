@@ -350,7 +350,7 @@ fn pending(
         colours: Colours {
             backdrop: colours::colour(fixed),
             queued: colours::queued(fixed, video.batch.fixed_colour)
-                .map_err(|colours::PartialWrite| Fault::Carried)?,
+                .map_err(|colours::ColourWriteFault::Partial| Fault::Carried)?,
         },
     })
 }

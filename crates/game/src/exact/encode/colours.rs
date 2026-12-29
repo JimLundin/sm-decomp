@@ -42,15 +42,20 @@ pub fn fixed(colour: Colour) -> FixedColour {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PartialWrite;
+pub enum ColourWriteFault {
+    Partial,
+}
 
-pub fn queued(base: FixedColour, writes: [ColourWrite; 3]) -> Result<Option<Colour>, PartialWrite> {
+pub fn queued(
+    base: FixedColour,
+    writes: [ColourWrite; 3],
+) -> Result<Option<Colour>, ColourWriteFault> {
     match ColourWrite::coverage(writes) {
         ColourCoverage::None => Ok(None),
         ColourCoverage::All => Ok(Some(colour(
             writes.into_iter().fold(base, FixedColour::with),
         ))),
-        ColourCoverage::Partial => Err(PartialWrite),
+        ColourCoverage::Partial => Err(ColourWriteFault::Partial),
     }
 }
 
