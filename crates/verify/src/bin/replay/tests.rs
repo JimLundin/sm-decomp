@@ -123,7 +123,13 @@ fn check_selected_movie_preserves_the_reviewed_boundary() {
         .find(|floor| floor.id.as_str() == id)
         .unwrap();
     assert_eq!(case.id, floor.id);
-    assert!(matches!(case.outcome, Outcome::Unsupported { .. }));
+    assert_eq!(
+        case.outcome,
+        Outcome::Unsupported {
+            cut: None,
+            dependency: "independent complete block seed and ordered reaction requests".to_owned(),
+        }
+    );
     assert_eq!(case.outcome, floor.expected);
     assert_eq!(case.counts, floor.counts);
     assert_eq!(case.observation_sha256, floor.observation_sha256);

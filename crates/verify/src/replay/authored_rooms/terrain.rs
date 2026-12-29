@@ -358,7 +358,7 @@ fn slope_shape(form: ShapeForm) -> level::slope::Shape {
 
 fn load(case: &Terrain, assets: &data::assets::Content) -> Result<passage::Room, played::Fault> {
     let [width, height] = case.size;
-    let mut rooms = assets.rooms.clone();
+    let rooms = assets.rooms.clone();
     let mut room = super::authored_room(&rooms, width, height);
     let blank = level::slope::Shape::Square(Square {
         quarters: [Quarter::Open; 4],
@@ -380,9 +380,16 @@ fn load(case: &Terrain, assets: &data::assets::Content) -> Result<passage::Room,
     for placement in &case.cells {
         place(&mut room.default.level, stride, placement).map_err(played::Fault::Load)?;
     }
-    rooms.slopes = Slopes::from_shapes(shapes);
-    super::install(&mut rooms, room, Vec::new(), Vec::new());
-    super::load(&rooms, &assets.looks.door_program)
+    let installed = super::install(
+        data::assets::Rooms {
+            slopes: Slopes::from_shapes(shapes),
+            ..rooms
+        },
+        room,
+        Vec::new(),
+        Vec::new(),
+    );
+    super::load(&installed, &assets.looks.door_program)
 }
 
 fn replace_terrain(world: &MovementWorld, replace: &Replacement) -> MovementWorld {
@@ -411,12 +418,12 @@ pub(crate) fn run(case: &Terrain) {
     let loaded = load(case, &assets);
     match &case.outcome {
         LoadExpectation::Admitted(checks) => run_admitted(case, &assets, loaded.unwrap(), checks),
-        LoadExpectation::Refused { .. } => assert!(matches!(
-            loaded,
-            Err(played::Fault::Load(LoadFault::Content(
+        LoadExpectation::Refused { .. } => assert_eq!(
+            loaded.err(),
+            Some(played::Fault::Load(LoadFault::Content(
                 game::content::loader::ContentFault::Slope
             )))
-        )),
+        ),
     }
 }
 
@@ -488,7 +495,7 @@ enum SaveCheck {
     Omitted,
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum RestoreCheck {
     Requested,
     Omitted,
@@ -516,7 +523,7 @@ impl TerrainReplay {
             block_at(&super::geometry(&target), stage.at),
             stage.fresh.meets.block()
         );
-        assert!(matches!(stage.restore, RestoreCheck::Requested));
+        assert_eq!(stage.restore, RestoreCheck::Requested);
         target.restore(self.checkpoint.as_ref().unwrap()).unwrap();
         assert_eq!(
             block_at(&super::geometry(&target), stage.at),

@@ -176,7 +176,7 @@ fn check_reversed_contacts(
 }
 
 impl DoorCase {
-    fn rooms(&self, mut rooms: Rooms, redirect: Option<&Redirect>) -> Rooms {
+    fn rooms(&self, rooms: Rooms, redirect: Option<&Redirect>) -> Rooms {
         let [w, h] = self.size;
         let base = super::authored_room(&rooms, w, h);
         let conditional = base
@@ -208,8 +208,7 @@ impl DoorCase {
             .enumerate()
             .map(|(i, a)| a.doorway(arrival_room(i)))
             .collect();
-        super::install(&mut rooms, source, targets, exits);
-        rooms
+        super::install(rooms, source, targets, exits)
     }
 
     fn placed_doors(&self, redirect: Option<&Redirect>) -> Vec<world::PlacedDoor> {

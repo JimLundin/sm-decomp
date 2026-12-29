@@ -57,21 +57,28 @@ fn a_constructed_sender_uses_the_authored_group_for_its_bank() {
         .iter()
         .find(|case| case.id.as_str() == "sender-offer/ordered-pair")
         .unwrap();
-    let candidate = case.clone();
-    let super::Start::ConstructedSenderOffer { control } = candidate.start else {
-        panic!("expected a ConstructedSenderOffer start")
+    let control = case
+        .start
+        .sender_control()
+        .expect("expected a ConstructedSenderOffer start");
+    let silent = super::Case {
+        start: super::Start::ConstructedSenderOffer {
+            control: super::SenderOfferControl {
+                cues: Vec::new(),
+                ..control.clone()
+            },
+        },
+        ..case.clone()
     };
-    let mut invalid = control.clone();
-    invalid.cues.clear();
-    assert!(!invalid.has_cues());
+    assert_eq!(silent.validate(), Err(IndexFault::InvalidCase(silent.id)));
     let alternate = super::Case {
         start: super::Start::ConstructedSenderOffer {
             control: super::SenderOfferControl {
                 group: sound::SoundGroup::Action,
-                ..control
+                ..control.clone()
             },
         },
-        ..candidate
+        ..case.clone()
     };
     assert_eq!(alternate.validate(), Ok(()));
     assert_eq!(
@@ -245,8 +252,21 @@ fn shared_fixtures_have_one_valid_declaration_per_provider() {
         Index::try_from(doc).map(|_| ()),
         Err("invalid or duplicate provider fixture")
     );
-    let mut index_document: super::IndexDocument = toml::from_str(INDEX).unwrap();
-    index_document.fixture.first_mut().unwrap().inputs.sha256 = "uncounted".to_owned();
+    let document: super::IndexDocument = toml::from_str(INDEX).unwrap();
+    let (first, rest) = document.fixture.split_first().unwrap();
+    let uncounted = super::FixturePair {
+        inputs: super::FixtureFile {
+            sha256: "uncounted".to_owned(),
+            ..first.inputs.clone()
+        },
+        ..first.clone()
+    };
+    let index_document = super::IndexDocument {
+        fixture: std::iter::once(uncounted)
+            .chain(rest.iter().cloned())
+            .collect(),
+        ..document
+    };
     assert_eq!(
         Index::try_from(index_document).map(|_| ()),
         Err("invalid or duplicate provider fixture")

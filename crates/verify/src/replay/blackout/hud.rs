@@ -3,32 +3,65 @@ use crate::replay::{compare::Observation, hud};
 use crate::source::{HUD_TILEMAP, VRAM_WRITE_QUEUE_TAIL};
 use ::hud::Countdown;
 use game::production::Production;
-use game::production::blackout::{HudContent, LockedHud, State};
+use game::production::blackout::{HudContent, LockedHud, Owners, State};
 use game::state::video::{VramStep, VramTransfer};
 use oracle_record::FrameRecord;
+
+pub(crate) struct AdmittedHud {
+    pub(crate) state: State,
+    pub(crate) content: HudContent,
+}
 
 pub(crate) fn admit(
     record: &FrameRecord,
     screens: &data::assets::Screens,
-    state: &mut State,
-) -> Result<HudContent, Outcome> {
+    state: State,
+) -> Result<AdmittedHud, Outcome> {
     let ram = &record.wram;
     let map = hud::map(screens, ram)?;
-    state.hud = Some(LockedHud {
-        model: hud::decode_state(ram)?,
-    });
-    state.owners.countdown = Countdown::Dormant;
-    Ok(HudContent {
-        rules: ::hud::Rules::reference(),
-        pictures: game::content::hud_pictures(screens.hud),
-        map,
-        room: hud::room_from_words(
-            [word(ram, 0x07a1)?, word(ram, 0x07a3)?],
-            [word(ram, 0x07a5)?, word(ram, 0x07a7)?],
-        ),
-        map_collected: hud::map_collection(ram)?,
-        stock: hud::stock_at_start(ram)?,
+    let model = hud::decode_state(ram)?;
+    Ok(AdmittedHud {
+        state: locked(state, LockedHud { model }),
+        content: HudContent {
+            rules: ::hud::Rules::reference(),
+            pictures: game::content::hud_pictures(screens.hud),
+            map,
+            room: hud::room_from_words(
+                [word(ram, 0x07a1)?, word(ram, 0x07a3)?],
+                [word(ram, 0x07a5)?, word(ram, 0x07a7)?],
+            ),
+            map_collected: hud::map_collection(ram)?,
+            stock: hud::stock_at_start(ram)?,
+        },
     })
+}
+
+pub(crate) fn locked(state: State, hud: LockedHud) -> State {
+    let State {
+        owners:
+            Owners {
+                scene,
+                run,
+                live_map,
+                location,
+                health,
+                ..
+            },
+        platform,
+        ..
+    } = state;
+    State {
+        owners: Owners {
+            scene,
+            countdown: Countdown::Dormant,
+            run,
+            live_map,
+            location,
+            health,
+        },
+        platform,
+        hud: Some(hud),
+    }
 }
 
 fn fields(

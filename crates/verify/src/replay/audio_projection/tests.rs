@@ -1,4 +1,4 @@
-use super::SemanticObservation;
+use super::{SemanticObservation, declared_kind};
 
 #[test]
 fn typed_audio_rows_match_their_fields() -> Result<(), toml::de::Error> {
@@ -13,7 +13,7 @@ value = { echo_input = "Included" }"#,
 value = { echo_writes = "Disabled" }"#,
     ] {
         let row: SemanticObservation = toml::from_str(text)?;
-        assert!(row.has_declared_value(), "{text}");
+        assert_eq!(row.value.kind(), declared_kind(&row.field), "{text}");
     }
     Ok(())
 }
@@ -33,6 +33,6 @@ fn audio_flags_reject_old_scalar_values_and_numeric_wrappers() -> Result<(), tom
     }
     let number: SemanticObservation =
         toml::from_str("field = \"mix.echo_enabled\"\nvalue = { quantity = 1 }")?;
-    assert!(!number.has_declared_value());
+    assert_ne!(number.value.kind(), declared_kind(&number.field));
     Ok(())
 }
