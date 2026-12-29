@@ -2,7 +2,7 @@ use core::num::NonZeroU16;
 use serde::{Deserialize, Serialize};
 
 use enum_map::Enum;
-use render::{Colour, PALETTE_SLOTS, Palettes};
+use render::{Colour, PALETTE_SLOTS, Palette, Palettes};
 use types::Set;
 use types::bounded::{add_words, subtract_words};
 
@@ -20,8 +20,11 @@ pub(crate) fn head_for_dark(
     groups: &[ColourGroup; PALETTE_SLOTS],
     kept: Set<ColourGroup>,
 ) {
-    let Palettes { current, target } = palettes;
-    for ((goal, &now), &group) in target.0.iter_mut().zip(&current.0).zip(groups) {
+    let Palettes {
+        current: Palette(current),
+        target: Palette(target),
+    } = palettes;
+    for ((goal, &now), &group) in target.iter_mut().zip(current.iter()).zip(groups) {
         *goal = if kept.contains(group) {
             now
         } else {
@@ -33,7 +36,8 @@ pub(crate) fn head_for_dark(
 const VISOR_LIT: [u16; 3] = [0, 31, 14];
 
 pub(crate) fn light_visor(palettes: &mut Palettes, groups: &[ColourGroup; PALETTE_SLOTS]) {
-    for (now, &group) in palettes.current.0.iter_mut().zip(groups) {
+    let Palette(current) = &mut palettes.current;
+    for (now, &group) in current.iter_mut().zip(groups) {
         if group == ColourGroup::Visor {
             *now = Colour::from_channels(VISOR_LIT);
         }
@@ -87,7 +91,9 @@ pub(crate) fn fade(palettes: &mut Palettes, t: FadeTime, steps: u8) {
     match t.stage(steps) {
         FadeStage::Start | FadeStage::End => {}
         FadeStage::Toward(left) => {
-            for (now, &goal) in current.0.iter_mut().zip(&target.0) {
+            let Palette(now_colours) = current;
+            let Palette(goal_colours) = target;
+            for (now, &goal) in now_colours.iter_mut().zip(goal_colours.iter()) {
                 *now = faded(*now, goal, left);
             }
         }

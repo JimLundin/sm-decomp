@@ -20,7 +20,7 @@ use effects::haze::HazeColour;
 use play::{Belonging, RoomEntry};
 use render::{
     ActorOwner, ActorSet, Colour, ColourOwner, OwnerSets, PALETTE_SLOTS, Palette, Palettes,
-    ROW_COLOURS, RowColours, SeenColours, SpriteSet, TileColours, TileSet,
+    ROW_COLOURS, RowColours, SEEN_COLOURS, SeenColours, SpriteSet, TileColours, TileSet,
 };
 use rooms::doors::{DoorRule, Phase, RoomLoadCompletion, RoomMusic};
 use rooms::intro_rooms::state::{CollisionGrid, DemoPad, GridSize, IntroActor, RoomStart};
@@ -2493,7 +2493,8 @@ fn changed_content(vector: &Vector, content: &LoaderContent) -> Option<LoaderCon
 fn with_family_reply(content: &LoaderContent) -> LoaderContent {
     let mut plans = LoaderPlans::clone(content);
     let steel = plans.tilesets.get_mut(&STEEL).unwrap();
-    steel.colours.0[FAMILY_TILE_ROW] = RowColours(fixture_colours(14_000));
+    let TileColours(rows) = &mut steel.colours;
+    rows[FAMILY_TILE_ROW] = RowColours(fixture_colours(14_000));
     let _ = plans
         .species
         .insert(species("Drone"), SeenColours(fixture_colours(15_000)));
@@ -2666,12 +2667,20 @@ fn owners_sharing_a_set_show_the_colours_laid_last() {
     let mut palette = old_palette();
     let vent = owner("VentOwner");
     let hatch = owner("HatchOwner");
-    palette.lay(&sets, vent, &colours("VentColours").0).unwrap();
     palette
-        .lay(&sets, hatch, &colours("HatchColours").0)
+        .lay(&sets, vent, &named_colours::<SEEN_COLOURS>("VentColours"))
         .unwrap();
-    assert_eq!(shown_by(&palette, vent), colours("HatchColours").0);
-    assert_eq!(shown_by(&palette, hatch), colours("HatchColours").0);
+    palette
+        .lay(&sets, hatch, &named_colours::<SEEN_COLOURS>("HatchColours"))
+        .unwrap();
+    assert_eq!(
+        shown_by(&palette, vent),
+        named_colours::<SEEN_COLOURS>("HatchColours")
+    );
+    assert_eq!(
+        shown_by(&palette, hatch),
+        named_colours::<SEEN_COLOURS>("HatchColours")
+    );
 }
 
 #[test]
