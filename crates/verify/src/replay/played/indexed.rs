@@ -95,7 +95,35 @@ impl AdmittedRoom {
     }
 }
 
-type RoomAdapter = fn(AdmittedRoom, &Case, &mut runner::Receipt) -> Result<(), Outcome>;
+#[derive(Clone, Copy)]
+enum RoomAdapter {
+    FightPicture,
+    Warning,
+    Flyby,
+    Tail,
+    ShaftSound,
+    RoomOutputs,
+    ShaftPictures,
+}
+
+impl RoomAdapter {
+    fn run(
+        self,
+        room: AdmittedRoom,
+        case: &Case,
+        result: &mut runner::Receipt,
+    ) -> Result<(), Outcome> {
+        match self {
+            Self::FightPicture => fight_picture::run(room, case, result),
+            Self::Warning => warning(room, case, result),
+            Self::Flyby => flyby(room, case, result),
+            Self::Tail => tail(room, case, result),
+            Self::ShaftSound => super::shaft_sound::run(room, case, result),
+            Self::RoomOutputs => room_outputs(room, case, result),
+            Self::ShaftPictures => super::shaft_native::indexed::run(room, case, result),
+        }
+    }
+}
 
 struct AdapterRow {
     inputs: InputProvider,
@@ -105,35 +133,35 @@ struct AdapterRow {
 const ADAPTERS: &[AdapterRow] = &[
     AdapterRow {
         inputs: InputProvider::ScopedFightPicture,
-        adapter: fight_picture::run,
+        adapter: RoomAdapter::FightPicture,
     },
     AdapterRow {
         inputs: InputProvider::ScopedCeresWarning,
-        adapter: warning,
+        adapter: RoomAdapter::Warning,
     },
     AdapterRow {
         inputs: InputProvider::ScopedCeresFlyby,
-        adapter: flyby,
+        adapter: RoomAdapter::Flyby,
     },
     AdapterRow {
         inputs: InputProvider::PlayedCeresInputs,
-        adapter: tail,
+        adapter: RoomAdapter::Tail,
     },
     AdapterRow {
         inputs: InputProvider::PlayedShaftSound,
-        adapter: super::shaft_sound::run,
+        adapter: RoomAdapter::ShaftSound,
     },
     AdapterRow {
         inputs: InputProvider::PlayedRoomOutputs,
-        adapter: room_outputs,
+        adapter: RoomAdapter::RoomOutputs,
     },
     AdapterRow {
         inputs: InputProvider::PlayedShaftScroll,
-        adapter: room_outputs,
+        adapter: RoomAdapter::RoomOutputs,
     },
     AdapterRow {
         inputs: InputProvider::ShaftPictures,
-        adapter: super::shaft_native::indexed::run,
+        adapter: RoomAdapter::ShaftPictures,
     },
 ];
 
@@ -163,7 +191,7 @@ fn run(
     let controller = seed_controller(&seed)?;
     let content = std::rc::Rc::new(ordinary::Content::load(&sources.rom)?);
     let run = Run::for_case(&seed, &content, case)?;
-    adapter(
+    adapter.run(
         AdmittedRoom {
             run,
             rows,
