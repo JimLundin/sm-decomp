@@ -2,7 +2,7 @@
 
 use core::num::Wrapping;
 
-use camera::{ExposureState, ExposureTurn, HorizontalTravel, ViewPosition};
+use camera::{ExposureState, ExposureTurn, ViewPosition};
 use render::level_lines::{EdgeDistance, LevelLine, LevelLines, LineAxis, RoomBlock};
 use serde::Deserialize;
 use types::{Pair, fixed};
@@ -33,7 +33,7 @@ enum Checkpoint {
 struct Cut {
     restore: Option<Checkpoint>,
     turn: TurnShape,
-    direction: Option<HorizontalTravel>,
+    direction: Option<types::Side>,
     service_view: Option<Pair<i32>>,
     #[serde(rename = "carried_view")]
     _carried_view: Option<Pair<i32>>,

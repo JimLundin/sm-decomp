@@ -7,14 +7,9 @@ use types::{Fixed, Heading, Pair, Parts, Position, Side};
 
 use crate::view::ViewPosition;
 
-pub type HorizontalTravel = Side;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ExposureTurn {
-    Depart {
-        service: ViewPosition,
-        travel: HorizontalTravel,
-    },
+    Depart { service: ViewPosition, travel: Side },
     Slide(ViewPosition),
     Hold,
 }
@@ -88,7 +83,7 @@ impl ExposureState {
         })
     }
 
-    fn set_off(&mut self, service_view: Position, travel: HorizontalTravel) -> LevelLines {
+    fn set_off(&mut self, service_view: Position, travel: Side) -> LevelLines {
         self.serviced = block_of(service_view);
         LevelLines {
             service_view,
