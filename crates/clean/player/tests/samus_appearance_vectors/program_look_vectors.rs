@@ -53,7 +53,7 @@ struct ArtRows {
 }
 
 impl TryFrom<ArtRows> for ClipArt {
-    type Error = &'static str;
+    type Error = String;
     fn try_from(rows: ArtRows) -> Result<Self, Self::Error> {
         let mut art = BTreeMap::new();
         if rows
@@ -61,7 +61,7 @@ impl TryFrom<ArtRows> for ClipArt {
             .into_iter()
             .any(|row| art.insert(row.step, row.art).is_some())
         {
-            Err("duplicate art for a clip step")
+            Err(String::from("duplicate art for a clip step"))
         } else {
             Ok(Self { by_step: art })
         }
