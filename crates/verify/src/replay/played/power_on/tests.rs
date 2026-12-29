@@ -3,6 +3,7 @@
 use super::{Compared, Counter, CutEnd, ObservedCut, Screen, upload_end};
 use game::production::{Production, ProductionRules, SceneContent};
 use oracle_record::{ApuAccess, ApuAccessKind};
+use std::ops::BitXorAssign;
 
 struct OpeningReplay {
     previous: oracle_record::FrameRecord,
@@ -59,7 +60,11 @@ fn fresh_cartridge_is_independent_of_the_recording() {
     let OpeningReplay { run, previous } = &opening;
     check_scoped_restoration(run);
     let mut edited = previous.clone();
-    edited.sram[0] ^= 1;
+    edited
+        .sram
+        .first_mut()
+        .expect("a battery byte")
+        .bitxor_assign(1);
     assert_eq!(
         super::compare_battery(run.cartridge().unwrap(), &run.admitted.format, &edited, 0),
         Err(super::Outcome::Difference {
@@ -581,10 +586,7 @@ fn check_restored_room(restored: &Production, trial: &Production) {
     assert_eq!(restored.state().cartridge, trial.state().cartridge);
     assert_eq!(restored.video(), trial.video());
     let target = &played::room(restored).unwrap().state.palette.target;
-    assert_eq!(
-        [145, 177].map(|slot| target.0[slot]),
-        [render::Colour::BLACK; 2]
-    );
+    assert_eq!([target.0[145], target.0[177]], [render::Colour::BLACK; 2]);
     assert_eq!(
         played::room(restored)
             .unwrap()
@@ -1492,7 +1494,11 @@ fn unsampled_encounter(current: &oracle_record::FrameRecord) -> oracle_record::F
     .fold(current.clone(), |record, slot| {
         flipped_colour(&record, slot)
     });
-    let (chunks, _) = changed.oam[..512].as_chunks_mut::<4>();
+    let (chunks, _) = changed
+        .oam
+        .get_mut(..512)
+        .expect("low OAM")
+        .as_chunks_mut::<4>();
     let hidden = chunks
         .iter_mut()
         .find(|piece| piece[1] == game::exact::sprites::HIDDEN_Y)
@@ -1554,7 +1560,7 @@ fn flipped_colour(record: &oracle_record::FrameRecord, slot: usize) -> oracle_re
 fn move_encounter_piece(encounter: &super::encounter_picture::Expectations, oam: &mut [u8]) {
     let draw = encounter.oam(oam).unwrap();
     let &[x, y, tile, attributes, ..] = draw.first_chunk::<5>().unwrap();
-    let (chunks, _) = oam[..512].as_chunks_mut::<4>();
+    let (chunks, _) = oam.get_mut(..512).expect("low OAM").as_chunks_mut::<4>();
     let first = chunks
         .iter_mut()
         .find(|piece| **piece == [x, y, tile, attributes])

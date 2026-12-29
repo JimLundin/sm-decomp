@@ -28,8 +28,12 @@ fn a_polling_read_reports_only_buttons_that_went_down() {
 #[test]
 fn a_button_held_through_the_seed_is_not_pressed_on_the_first_cut() {
     let mut wram = [0; 0x100];
-    wram[0x8b..0x8d].copy_from_slice(&0x0180_u16.to_le_bytes());
-    wram[0x8f..0x91].copy_from_slice(&0x0100_u16.to_le_bytes());
+    wram.get_mut(0x8b..0x8d)
+        .expect("held pad bytes")
+        .copy_from_slice(&0x0180_u16.to_le_bytes());
+    wram.get_mut(0x8f..0x91)
+        .expect("pressed pad bytes")
+        .copy_from_slice(&0x0100_u16.to_le_bytes());
     let seeded = Controller::seeded(&wram).unwrap();
     assert_eq!((seeded.held, seeded.pressed), (0x0180, 0x0100));
     assert_eq!(seeded.read(&polled_pad(0x0180)).pressed, 0);
