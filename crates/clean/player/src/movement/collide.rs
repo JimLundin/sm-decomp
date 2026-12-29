@@ -4,9 +4,9 @@ use crate::movement::travel::TravelDistance;
 use collision::is_wrapped_overlap;
 use core::num::Wrapping;
 use types::{
-    Block, Fixed, GridCell, Heading, Hitbox, InsidePoint, InsideTouch, Pair, Parity, Parts,
-    Position, Px, Quarter, Radius, ReachedTouch, Slope, SlopeFaces, Span, SpanCell, SpanLength,
-    SpanWay, Touch, TouchPassage, Way, World, ZERO, fixed, px,
+    Block, Fixed, GridCell, Heading, Hitbox, InsidePoint, InsideTouch, Oriented, Pair, Parity,
+    Parts, Position, Px, Quarter, Radius, ReachedTouch, Slope, SlopeFaces, Span, SpanCell,
+    SpanLength, SpanWay, Touch, TouchPassage, Way, World, ZERO, fixed, px,
 };
 
 const ONE: Px = Wrapping(1);
@@ -210,8 +210,14 @@ impl Bounds {
     }
 
     pub const fn axis(self, heading: Heading, dist: Fixed, probe: Probe) -> Axis {
-        let (from, across) = self.at.along(heading);
-        let (ra, rc) = self.r.along(heading);
+        let Oriented {
+            along: from,
+            across,
+        } = self.at.along(heading);
+        let Oriented {
+            along: ra,
+            across: rc,
+        } = self.r.along(heading);
         let way = if matches!(probe, Probe::Walk | Probe::Move) {
             Way::Move(heading)
         } else {
@@ -299,8 +305,8 @@ impl Axis {
     }
 
     fn enemy(&self, e: Hitbox) -> Option<Moved> {
-        let (ea, _) = e.centre.along(self.heading);
-        let (era, _) = e.radius.along(self.heading);
+        let ea = e.centre.along(self.heading).along;
+        let era = e.radius.along(self.heading).along;
         let gap = self.ahead(ea) - era - self.ra;
         let fraction = if is_positive_heading(self.heading) {
             self.from.sub() | self.dist.sub()
