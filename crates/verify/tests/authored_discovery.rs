@@ -72,16 +72,18 @@ impl Hatches {
 }
 
 const fn frame(cut: u64) -> Frame {
-    let (request, x) = if cut == 1 {
-        (Some(DiscoveryRequest::StartDiscovery), 200)
-    } else {
-        (None, 100)
-    };
     Frame {
         cut: CutEnd::Finished,
-        request,
+        request: if cut == 1 {
+            Some(DiscoveryRequest::StartDiscovery)
+        } else {
+            None
+        },
         room: RoomView {
-            centre: Pair { x, y: 0 },
+            centre: Pair {
+                x: if cut == 1 { 200 } else { 100 },
+                y: 0,
+            },
             scroll: Pair { x: 0, y: 0 },
         },
     }
@@ -147,14 +149,20 @@ fn authored_hatches_share_production_admission_and_replay() {
             "surplus authored hatch observation",
         );
         check_error(
-            inputs[..count - 1].to_vec(),
+            inputs
+                .get(..count - 1)
+                .expect("the inputs before the last cut")
+                .to_vec(),
             &surplus_expected,
             last,
             "cut outside recorded tape",
         );
         check_error(
             surplus_inputs,
-            &hatch.expected[..count - 1],
+            hatch
+                .expected
+                .get(..count - 1)
+                .expect("the observations before the last cut"),
             last,
             "cut outside recorded tape",
         );

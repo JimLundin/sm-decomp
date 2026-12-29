@@ -37,24 +37,42 @@ impl MissingArt {
             Self::ShaftEffects => std::sync::Arc::make_mut(&mut content.ceres.graphics)
                 .shaft_effects
                 .clear(),
-            Self::FlybyBaby => content.ceres.flyby.art.baby[1].clear(),
-            Self::FlybyWing => content.ceres.flyby.art.wings[0][1].tiles.clear(),
+            Self::FlybyBaby => content
+                .ceres
+                .flyby
+                .art
+                .baby
+                .get_mut(1)
+                .expect("a second flyby baby picture")
+                .clear(),
+            Self::FlybyWing => content
+                .ceres
+                .flyby
+                .art
+                .wings
+                .get_mut(0)
+                .and_then(|wing| wing.get_mut(1))
+                .expect("a second picture of the first flyby wing")
+                .tiles
+                .clear(),
             Self::FlashbackBrain => content.scenes.flashback.art.brain.clear(),
             Self::ArrivalBeam => std::sync::Arc::make_mut(&mut content.ceres.graphics)
                 .beam
                 .0
                 .clear(),
-            Self::ZebesPlanet => {
-                let planet = content.scenes.zebes.scene.planet.planet.picture;
-                content
-                    .scenes
-                    .zebes
-                    .art
-                    .pictures
-                    .retain(|&(id, _)| id != planet);
-            }
+            Self::ZebesPlanet => remove_zebes_planet(content),
         }
     }
+}
+
+fn remove_zebes_planet(content: &mut data::assets::Content) {
+    let planet = content.scenes.zebes.scene.planet.planet.picture;
+    content
+        .scenes
+        .zebes
+        .art
+        .pictures
+        .retain(|&(id, _)| id != planet);
 }
 
 #[test]
@@ -220,34 +238,47 @@ fn pickup(rom: Lorom<'_>, header: u16) -> Pickup {
         amount: argument,
     };
     match u16::from_le_bytes([code_lo, code_hi]) {
-        0x88B0 => Pickup::Beam(match argument {
-            0x0001 => Beam::Wave,
-            0x0002 => Beam::Ice,
-            0x0004 => Beam::Spazer,
-            0x0008 => Beam::Plasma,
-            0x1000 => Beam::Charge,
-            _ => panic!("single known beam pickup"),
-        }),
-        0x88F3 | 0x891A | 0x8941 => Pickup::Item(match argument {
-            0x0001 => Item::VariaSuit,
-            0x0002 => Item::SpringBall,
-            0x0004 => Item::MorphBall,
-            0x0008 => Item::ScrewAttack,
-            0x0020 => Item::GravitySuit,
-            0x0100 => Item::HiJumpBoots,
-            0x0200 => Item::SpaceJump,
-            0x1000 => Item::Bombs,
-            0x2000 => Item::SpeedBooster,
-            0x4000 => Item::GrappleBeam,
-            0x8000 => Item::XRayScope,
-            _ => panic!("single known item pickup"),
-        }),
-        0x8968 => tank(Supply::Energy),
-        0x8986 => tank(Supply::Reserve),
-        0x89A9 => tank(Supply::Ammo(Ammo::Missiles)),
-        0x89D2 => tank(Supply::Ammo(Ammo::SuperMissiles)),
-        0x89FB => tank(Supply::Ammo(Ammo::PowerBombs)),
-        _ => panic!("known pickup content"),
+        0x88B0 => Some(Pickup::Beam(
+            beam_pickup(argument).expect("single known beam pickup"),
+        )),
+        0x88F3 | 0x891A | 0x8941 => Some(Pickup::Item(
+            item_pickup(argument).expect("single known item pickup"),
+        )),
+        0x8968 => Some(tank(Supply::Energy)),
+        0x8986 => Some(tank(Supply::Reserve)),
+        0x89A9 => Some(tank(Supply::Ammo(Ammo::Missiles))),
+        0x89D2 => Some(tank(Supply::Ammo(Ammo::SuperMissiles))),
+        0x89FB => Some(tank(Supply::Ammo(Ammo::PowerBombs))),
+        _ => None,
+    }
+    .expect("known pickup content")
+}
+
+const fn beam_pickup(argument: u16) -> Option<Beam> {
+    match argument {
+        0x0001 => Some(Beam::Wave),
+        0x0002 => Some(Beam::Ice),
+        0x0004 => Some(Beam::Spazer),
+        0x0008 => Some(Beam::Plasma),
+        0x1000 => Some(Beam::Charge),
+        _ => None,
+    }
+}
+
+const fn item_pickup(argument: u16) -> Option<Item> {
+    match argument {
+        0x0001 => Some(Item::VariaSuit),
+        0x0002 => Some(Item::SpringBall),
+        0x0004 => Some(Item::MorphBall),
+        0x0008 => Some(Item::ScrewAttack),
+        0x0020 => Some(Item::GravitySuit),
+        0x0100 => Some(Item::HiJumpBoots),
+        0x0200 => Some(Item::SpaceJump),
+        0x1000 => Some(Item::Bombs),
+        0x2000 => Some(Item::SpeedBooster),
+        0x4000 => Some(Item::GrappleBeam),
+        0x8000 => Some(Item::XRayScope),
+        _ => None,
     }
 }
 
@@ -291,16 +322,13 @@ fn collect_pickup(image: Lorom<'_>, entry: PlmEntry, items: &mut BTreeMap<Locati
 }
 
 fn collect_destinations(image: Lorom<'_>, door_list: u16, todo: &mut Vec<u16>) {
-    for place in 0_u16..64 {
-        let door = word(image, 0x8F, door_list.wrapping_add(place.wrapping_mul(2)));
-        if !(0x88FC..0xAC00).contains(&door) {
-            break;
-        }
-        let destination = word(image, 0x83, door);
-        if destination != 0 {
-            todo.push(destination);
-        }
-    }
+    todo.extend(
+        (0_u16..64)
+            .map(|place| word(image, 0x8F, door_list.wrapping_add(place.wrapping_mul(2))))
+            .take_while(|door| (0x88FC..0xAC00).contains(door))
+            .map(|door| word(image, 0x83, door))
+            .filter(|&destination| destination != 0),
+    );
 }
 
 #[test]

@@ -59,7 +59,7 @@ impl KindCheck {
         }
     }
 
-    fn bytes(&mut self, name: &str, mut actual: Vec<u8>, expected: &[u8]) {
+    fn bytes(&mut self, name: &str, actual: Vec<u8>, expected: &[u8]) {
         let different_at =
             |candidate: &[u8]| candidate.iter().zip(expected).position(|(a, b)| a != b);
         let Self { path, kind, .. } = self;
@@ -74,16 +74,19 @@ impl KindCheck {
             "{path} {kind:?} {name} byte offset"
         );
 
-        let count = self.compared.get_or_insert(0);
-        if *count == 0 {
-            *actual.first_mut().expect("nonempty art fault control") ^= 1;
+        let count = self.compared.unwrap_or(0);
+        let length = actual.len();
+        if count == 0 {
+            let mut bytes = actual.into_iter();
+            let first = bytes.next().expect("nonempty art fault control");
+            let control = Vec::from_iter(core::iter::once(first ^ 1).chain(bytes));
             assert_eq!(
-                different_at(&actual),
+                different_at(&control),
                 Some(0),
                 "{path} {kind:?} {name} fault control byte offset",
             );
         }
-        *count = count.saturating_add(actual.len());
+        self.compared = Some(count.saturating_add(length));
     }
 }
 
