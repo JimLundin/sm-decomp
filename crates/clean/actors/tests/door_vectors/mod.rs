@@ -872,7 +872,7 @@ impl Opportunity {
                 .take_turns_with(
                     &start,
                     DoorRules {
-                        rules: &content.rules,
+                        rules: content.rules,
                         program: &content.program,
                     },
                     no_actor_turn,

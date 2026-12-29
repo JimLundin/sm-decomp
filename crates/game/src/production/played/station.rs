@@ -479,7 +479,7 @@ impl Population<'_> {
     fn ridley_turn(
         &self,
         passage: RidleyPassage,
-        contact: Option<&Her>,
+        contact: Option<Her>,
         random: shared_random::RandomSequence,
     ) -> Result<Option<RidleyRun>, Fault> {
         self.state
@@ -535,7 +535,7 @@ impl Population<'_> {
             shake_frames_left,
             random: owners.random.number.word(),
         };
-        let ridley = self.ridley_turn(passage.ridley, running.contact.as_ref(), owners.random)?;
+        let ridley = self.ridley_turn(passage.ridley, running.contact, owners.random)?;
         let warning = station
             .actors
             .warning_for_turn()
@@ -568,7 +568,7 @@ impl Population<'_> {
                 .as_ref()
                 .map(|shaft| shaft.rotation.view),
             drawn: owners.random.number.next_draw().word(),
-            rules: &self.rules.ceres,
+            rules: self.rules.ceres,
         };
         let population = take_population_turn(
             &station.actors,

@@ -8,7 +8,7 @@ use render::Palettes;
 
 pub(super) fn run(
     ridley: CeresRidley,
-    frame: actors::bosses::ridley::RidleyFrame<'_>,
+    frame: actors::bosses::ridley::RidleyFrame,
     content: &Content,
     rules: &Rules,
 ) -> Result<RidleyRun, Fault> {
@@ -17,7 +17,7 @@ pub(super) fn run(
         frame,
         RidleySetup {
             content: &content.ridley,
-            rules: &rules.ceres,
+            rules: rules.ceres,
             door_program: &content.door_program,
         },
     );

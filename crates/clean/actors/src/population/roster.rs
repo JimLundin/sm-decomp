@@ -297,7 +297,7 @@ pub struct ActorsFrame {
 
 #[derive(Clone, Copy, Debug)]
 pub struct DoorRules<'a> {
-    pub rules: &'a Rules,
+    pub rules: Rules,
     pub program: &'a DoorProgram,
 }
 
@@ -369,7 +369,7 @@ impl<F: FnMut(Slot, &mut StationActor, u16, Option<FrameHit>) -> Option<ActorTur
             return (self.address)(at, actor, self.frame.random, self.frame.hit);
         };
         let inputs = self.frame.door_inputs(&self.start);
-        let run = door.advance(&inputs, self.doors.rules, self.doors.program)?;
+        let run = door.advance(&inputs, &self.doors.rules, self.doors.program)?;
         Some(ActorTurn::new(
             at,
             ActorAction::Door {
@@ -831,7 +831,7 @@ impl StationActors {
                 turns: Vec::new(),
                 shake: None,
                 hit: None,
-                blocking: self.blocking(door_rules.rules, door_rules.program),
+                blocking: self.blocking(&door_rules.rules, door_rules.program),
                 goal: None,
                 flyby: None,
                 progress: start.progress,

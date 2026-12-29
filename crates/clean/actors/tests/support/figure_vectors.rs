@@ -361,7 +361,7 @@ impl SteamVector {
             Some(&her),
             VentSetup {
                 content,
-                rules: &Rules::default(),
+                rules: Rules::default(),
             },
         );
         let RanTurn { touch } = ran_touch(turn).expect("the vent took its turn");

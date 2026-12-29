@@ -605,7 +605,7 @@ fn take_turn(
         contact: None,
         view: None,
         drawn: row.drawn.unwrap_or(0),
-        rules: &Rules::default(),
+        rules: Rules::default(),
     };
     take_population_turn(
         actors,

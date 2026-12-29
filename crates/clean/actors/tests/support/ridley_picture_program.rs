@@ -923,7 +923,7 @@ impl TurnRow {
 }
 
 impl PictureProgramVector {
-    pub(crate) fn check(&self, reference: &RidleyContent, doors: &DoorProgram, rules: &Rules) {
+    pub(crate) fn check(&self, reference: &RidleyContent, doors: &DoorProgram, rules: Rules) {
         let content = RidleyContent {
             pictures: RidleyPictures::new(
                 self.rows(PictureProgramKind::Roar),

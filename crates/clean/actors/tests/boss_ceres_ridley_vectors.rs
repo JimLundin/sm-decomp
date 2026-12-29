@@ -1771,7 +1771,7 @@ fn run_ridley_vector(vector: &Vector, content: &RidleyContent) -> RidleyRun {
     ridley(vector, content).run(
         actors::bosses::ridley::RidleyFrame {
             random: vector.random(),
-            her: vector.hitter_her().as_ref(),
+            her: vector.hitter_her(),
             fight: vector.fight(),
             passage: vector.passing.unwrap_or(RidleyPassage::Clear),
             finished: GameFrames(0),
@@ -1779,7 +1779,7 @@ fn run_ridley_vector(vector: &Vector, content: &RidleyContent) -> RidleyRun {
         },
         RidleySetup {
             content,
-            rules: &rules(&vector.rules),
+            rules: rules(&vector.rules),
             door_program: &door_fixture::reference(),
         },
     )
@@ -2176,7 +2176,7 @@ fn running_steam(vector: &Vector, content: &VentContent) -> SteamStep {
         vector.hitter_her().as_ref(),
         VentSetup {
             content,
-            rules: &rules(&vector.rules),
+            rules: rules(&vector.rules),
         },
     );
     SteamStep { vents, hit }
@@ -2298,9 +2298,9 @@ const BABY_BEATS: [FlybyBabyBeat; 4] = [
 const fn frame(
     finished: u16,
     random: u16,
-    her: Option<&actors::population::contact::Her>,
+    her: Option<actors::population::contact::Her>,
     fight: Fight,
-) -> actors::bosses::ridley::RidleyFrame<'_> {
+) -> actors::bosses::ridley::RidleyFrame {
     actors::bosses::ridley::RidleyFrame {
         random,
         her,
@@ -2572,7 +2572,7 @@ fn run_getaway(vector: &Vector, restored: GetawayState, content: &RidleyContent)
         frame(vector.finished.unwrap(), 0, None, vector.fight()),
         RidleySetup {
             content,
-            rules: &Rules::default(),
+            rules: Rules::default(),
             door_program: &door_fixture::reference(),
         },
     )
@@ -2740,10 +2740,10 @@ fn takeoff_hit_reads_the_new_tip() {
         hits_taken: 11,
     };
     let run = ridley.run(
-        frame(0, 0xFF00, Some(&her), fight),
+        frame(0, 0xFF00, Some(her), fight),
         RidleySetup {
             content: &content,
-            rules: &rules,
+            rules,
             door_program: &door_fixture::reference(),
         },
     );
@@ -2782,7 +2782,7 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
     let program = &door_fixture::reference();
     let turn_content = RidleySetup {
         content: &content,
-        rules: &rules,
+        rules,
         door_program: program,
     };
     check_fake_retreat(saved, fight, turn_content);
@@ -3258,11 +3258,11 @@ impl FightPictureVector {
         with_tail.run(
             actors::bosses::ridley::RidleyFrame {
                 picture: self.inputs(),
-                ..frame(0, seed.random(), her.as_ref(), seed.fight())
+                ..frame(0, seed.random(), her, seed.fight())
             },
             RidleySetup {
                 content: &ridley_content(&stand_in_content()),
-                rules: &Rules::default(),
+                rules: Rules::default(),
                 door_program: &door_fixture::reference(),
             },
         )
@@ -3383,7 +3383,7 @@ fn picture_turn(ridley: CeresRidley, picture: FightPictureInputs) -> RidleyRun {
         },
         RidleySetup {
             content: &ridley_content(&stand_in_content()),
-            rules: &Rules::default(),
+            rules: Rules::default(),
             door_program: &door_fixture::reference(),
         },
     )
@@ -4481,7 +4481,7 @@ impl StationVector {
         let taken = actors.take_turns_with(
             start,
             DoorRules {
-                rules: &Rules::default(),
+                rules: Rules::default(),
                 program: &door_fixture::reference(),
             },
             |at, actor, random| {
@@ -4688,7 +4688,7 @@ fn ridley_picture_program_traces_survive_restore() {
     let doors = door_fixture::reference();
     let rules = Rules::default();
     for vector in vectors {
-        vector.check(&content, &doors, &rules);
+        vector.check(&content, &doors, rules);
     }
 }
 
@@ -4705,7 +4705,7 @@ fn the_held_baby_program_carries_and_restores_its_shows() {
     let doors = door_fixture::reference();
     let rules = Rules::default();
     for vector in vectors {
-        vector.check(&content, &doors, &rules);
+        vector.check(&content, &doors, rules);
     }
 }
 

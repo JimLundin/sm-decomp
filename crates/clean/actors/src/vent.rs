@@ -106,7 +106,7 @@ pub struct VentSight {
 #[derive(Clone, Copy)]
 pub struct VentSetup<'a> {
     pub content: &'a VentContent,
-    pub rules: &'a Rules,
+    pub rules: Rules,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -216,7 +216,7 @@ impl Vent {
         VentSetup { content, rules }: VentSetup,
     ) -> Option<Hit> {
         if self.is_in_view(camera) {
-            self.run_in_view(her, content, rules)
+            self.run_in_view(her, content, &rules)
         } else {
             None
         }
@@ -341,7 +341,7 @@ impl MountedVent {
             self.clock.advance(Participation::Ran);
             self.offset = projected_vent_offset(self.vent.position, view);
             MountedVentParticipation::Ran {
-                touch: self.vent.run_in_view(her, content, rules),
+                touch: self.vent.run_in_view(her, content, &rules),
             }
         } else {
             MountedVentParticipation::Skipped
