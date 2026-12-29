@@ -1431,9 +1431,12 @@ impl Run {
             .cartridge_witness
             .as_ref()
             .ok_or_else(|| data_failure(Some(cut), "played cartridge witness"))?;
-        witness.compare(
-            (cartridge, &self.played.content().cartridge_format),
-            (record, cut),
+        witness.compare_selection(cartridge, cut)?;
+        power_on::compare_battery(
+            cartridge,
+            &self.played.content().cartridge_format,
+            record,
+            cut,
         )
     }
 

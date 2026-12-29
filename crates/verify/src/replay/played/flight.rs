@@ -792,7 +792,9 @@ impl Run {
         else {
             return Ok(());
         };
-        witness.compare((cartridge, self.content()?.format()), (current, cut))
+        let format = self.content()?.format();
+        witness.compare_selection(cartridge, cut)?;
+        super::power_on::compare_battery(cartridge, format, current, cut)
     }
 
     fn compared(
