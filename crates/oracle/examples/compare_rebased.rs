@@ -22,7 +22,7 @@ enum Refusal {
     Usage,
     CandidateOption,
     MissingRow,
-    WatchOrRecorderDiffers,
+    OriginalDiffers,
     NoPredecessorCut,
     FrameCountOverflow,
 }
@@ -33,7 +33,7 @@ impl std::fmt::Display for Refusal {
             Self::Usage => "compare_rebased FULL SHORT START PREDECESSOR CONTROL CANDIDATE WATCH",
             Self::CandidateOption => "expected --short-candidate ROW or --stock-only",
             Self::MissingRow => "missing row",
-            Self::WatchOrRecorderDiffers => "original watch coverage or recorder differs",
+            Self::OriginalDiffers => "original watch coverage or recorder differs",
             Self::NoPredecessorCut => "no predecessor cut",
             Self::FrameCountOverflow => "frame count overflow",
         })
@@ -235,7 +235,7 @@ fn compare_original(
         if cache.watched() == watch && cache.recorder() == base.recorder() {
             Ok(())
         } else {
-            Err(Fault::Refused(Refusal::WatchOrRecorderDiffers))
+            Err(Fault::Refused(Refusal::OriginalDiffers))
         }?;
     }
     for (a, b) in base
