@@ -16,36 +16,36 @@ fn played_flight_compares_the_picture_on_its_publication_cut() {
     let mut rows = played::open_rows(&sources, &lock, "any-fly-to-ceres").unwrap();
     let witnesses = rows.witnesses().unwrap();
     let timing = witnesses.front_end().unwrap();
-    let mut previous = rows.record(0).unwrap();
+    let previous = rows.record(0).unwrap();
     let AdmittedFlight {
         mut run,
-        mut controller,
+        controller,
     } = admit(
         seeded(&previous).unwrap(),
         &crate::replay::cartridge::load(&sources.rom).unwrap(),
         0,
     )
     .unwrap();
+    let mut cursor = played::RoomTurnCursor::new(previous, controller);
     for cut in 1..=803 {
-        let current = rows.joined(cut, &previous).unwrap();
+        let current = rows.joined(cut, &cursor.previous).unwrap();
         let crate::replay::played::rows::RowLocation {
             row,
             local_cut: local,
         } = rows.place(cut).unwrap();
         let input = flight_admission::Cut {
-            work: work_start(&previous),
-            end: played::screens::frame_end(&current, controller),
+            work: work_start(&cursor.previous),
+            end: played::screens::frame_end(&current, cursor.controller),
             load: timing.load(&row, local),
         };
         let observed = ReceivingCut {
-            previous: &previous,
+            previous: &cursor.previous,
             current: &current,
             cut,
         };
         check_picture(&run, input, observed);
         let _ = run.step(input, observed, Some(cut - 1)).unwrap();
-        controller = controller.read(&current);
-        previous = current;
+        cursor.finish(current);
     }
 }
 
