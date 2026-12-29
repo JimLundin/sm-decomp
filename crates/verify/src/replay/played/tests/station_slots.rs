@@ -88,13 +88,12 @@ fn vent_turn(run: &Run<'_>, outputs: &Outputs, turn: rows::Turn<'_>) -> Result<(
 }
 
 fn held_vents(outputs: &Outputs, cut: u64) -> Result<(), Outcome> {
-    if outputs.station.actor_pass.is_some() {
-        Err(Outcome::Difference {
+    match outputs.station.actor_pass {
+        Some(_) => Err(Outcome::Difference {
             cut,
             field: "ceres.station.held-vent-offers".into(),
-        })
-    } else {
-        Ok(())
+        }),
+        None => Ok(()),
     }
 }
 
@@ -503,15 +502,13 @@ fn warning_restores_only_a_live_english_position_in_the_admitted_program() {
     at_station("samus-ceres-push", 1271..=1413, refused_positions);
 }
 
-fn refused_positions(mut run: Run<'_>, mut records: rows::Rows<'_>, playback: rows::Playback) {
+fn refused_positions(mut run: Run<'_>, mut records: rows::Rows<'_>, cuts: rows::Playback) {
     use actors::warning::state::WarningTypingProgress::{EarlyEnd, Running};
     use actors::warning::text::WarningTerminalRest;
     use game::production::{AdmissionFault, RoomAdmission};
     use types::program::{At, Cursor, Frames, StepIndex};
     records
-        .replay(playback, (), |(), turn, _| {
-            turn.advance(&mut run).and(Ok(()))
-        })
+        .replay(cuts, (), |(), turn, _| turn.advance(&mut run).and(Ok(())))
         .unwrap();
     let saved = run.production.save().unwrap();
     let restored = run.production.restore_from(&saved).unwrap();
