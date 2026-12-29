@@ -74,8 +74,8 @@ pub(in crate::production) fn admit_audio(
     )
 }
 
-pub(in crate::production) fn audio_content() -> crate::production::audio::Content {
-    let clip = EffectClip {
+fn one_span_clip() -> EffectClip {
+    EffectClip {
         parts: Vec::from([EffectPartContent {
             spans: Vec::from([EffectSpan {
                 duration: EffectTurns(NonZeroU8::MIN),
@@ -85,7 +85,11 @@ pub(in crate::production) fn audio_content() -> crate::production::audio::Conten
             }]),
             loop_start: None,
         }]),
-    };
+    }
+}
+
+pub(in crate::production) fn audio_content() -> crate::production::audio::Content {
+    let clip = one_span_clip();
     crate::production::audio::Content::checked(
         Content {
             effect_bank: EffectBank::new([
