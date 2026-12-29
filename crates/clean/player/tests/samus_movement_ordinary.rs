@@ -348,7 +348,7 @@ fn continue_after_restore(
     uninterrupted
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ExpectedTakeoff {
     StaysDown,
     TakesOff,
@@ -489,10 +489,13 @@ fn check_after_passage(case: &AfterPassage, drawn: Samus, ordinary: Samus) {
     let name = case.name;
     assert_eq!(drawn.jump_held.frames.0, case.after_draw, "{name}");
     assert_eq!(ordinary.jump_held.frames.0, case.ordinary, "{name}");
-    let took_off = drawn.pose.action == player::pose::Action::TakingOff;
     assert_eq!(
-        took_off,
-        case.takes_off == ExpectedTakeoff::TakesOff,
+        if drawn.pose.action == player::pose::Action::TakingOff {
+            ExpectedTakeoff::TakesOff
+        } else {
+            ExpectedTakeoff::StaysDown
+        },
+        case.takes_off,
         "{name}"
     );
     let drawn_held = drawn.jump_held;
