@@ -14,8 +14,6 @@ use types::save_files::{Binding, Control, ControlBindings};
 use types::supplies::{Ammo, Selectable, Stock};
 use types::{ControllerButton, Facing, Fixed, Parts, Position};
 
-type ControlMapNames = [String; 7];
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Vector {
@@ -68,7 +66,7 @@ struct FileRecord {
     missiles: u16,
     missile_capacity: u16,
     other_supplies: [u16; 6],
-    bindings: ControlMapNames,
+    bindings: [String; 7],
     moonwalk: SpecialSetting,
 }
 
@@ -96,7 +94,7 @@ enum ActorPresence {
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct RuleOverrides {
-    default_map: Option<ControlMapNames>,
+    default_map: Option<[String; 7]>,
 }
 
 #[derive(Deserialize, Default)]
@@ -108,8 +106,8 @@ struct StateFields {
     missiles: Option<u16>,
     missile_capacity: Option<u16>,
     other_supplies: Option<[u16; 6]>,
-    bindings: Option<ControlMapNames>,
-    saved_bindings: Option<ControlMapNames>,
+    bindings: Option<[String; 7]>,
+    saved_bindings: Option<[String; 7]>,
     moonwalk: Option<SpecialSetting>,
     created: Option<Created>,
 }
@@ -141,7 +139,7 @@ fn vectors() -> vector_file::NonEmpty<Vector> {
     vector_file::load_vectors("samus-intro-entry").expect("the vector file reads")
 }
 
-fn map(buttons: &ControlMapNames) -> ControlBindings {
+fn map(buttons: &[String; 7]) -> ControlBindings {
     let [shoot, jump, run, item_cancel, item_select, aim_down, aim_up] = buttons;
     EnumMap::from_fn(|control| {
         let name = match control {

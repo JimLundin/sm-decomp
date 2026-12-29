@@ -67,7 +67,6 @@ impl TryFrom<ArtRows> for ClipArt {
         }
     }
 }
-type ArtTable = BTreeMap<String, ClipArt>;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -93,8 +92,8 @@ pub(crate) struct ProgramLookVector {
     initial_look: Art,
     #[serde(default)]
     clips: BTreeMap<String, ClipTable>,
-    base: ArtTable,
-    replacement: ArtTable,
+    base: BTreeMap<String, ClipArt>,
+    replacement: BTreeMap<String, ClipArt>,
     cut: vector_file::NonEmpty<Cut>,
 }
 
