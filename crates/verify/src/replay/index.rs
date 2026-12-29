@@ -650,6 +650,18 @@ impl<'a> Window<'a> {
 }
 
 impl Case {
+    #[cfg(test)]
+    pub(crate) const fn sender_control(&self) -> Option<&SenderOfferControl> {
+        match &self.start {
+            Start::ConstructedSenderOffer { control } => Some(control),
+            Start::PlayedContinuation { .. }
+            | Start::NativeOpportunity { .. }
+            | Start::NativeSenderOffer { .. }
+            | Start::CacheCut { .. }
+            | Start::NativeSeed { .. } => None,
+        }
+    }
+
     pub(crate) fn cache_window(&self) -> Result<Window<'_>, super::result::Outcome> {
         let Start::CacheCut { frame } = self.start else {
             return Err(super::data_failure(None, "cache window origin"));

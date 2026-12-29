@@ -413,6 +413,19 @@ fn movement_null(production: &Production) -> Result<Vec<Observation>, Outcome> {
 }
 
 impl ExpectedReader {
+    #[cfg(test)]
+    pub(crate) fn audio_mut(&mut self) -> Option<&mut audio::ExpectedTape> {
+        match self {
+            Self::Audio(tape) => Some(tape),
+            Self::RecordedCuts(_)
+            | Self::SenderOffer(_)
+            | Self::MovementTouchdown(_)
+            | Self::NativeSearch(_)
+            | Self::Recorded(_)
+            | Self::Movement(_) => None,
+        }
+    }
+
     pub(crate) fn read(&mut self, cut: u64) -> Result<ExpectedCut, Outcome> {
         match self {
             Self::RecordedCuts(expected) => expected.at(cut).cloned(),

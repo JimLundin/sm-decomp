@@ -1,4 +1,5 @@
-use crate::replay::{Sources, admission, index::Index, readers::ExpectedReader, result::Outcome};
+use crate::replay::index::{Index, SenderOfferControl, Start};
+use crate::replay::{Sources, admission, result::Outcome};
 
 #[test]
 #[ignore = "uses the pinned landing row and ROM"]
@@ -37,16 +38,7 @@ fn a_single_floor_opportunity_restores_from_its_predecessor() {
 
 #[test]
 fn an_early_difference_keeps_the_matching_prefix_digest() {
-    let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
-    let ordered_pair = index
-        .cases
-        .iter()
-        .find(|case| case.id.as_str() == "sender-offer/ordered-pair")
-        .unwrap();
-    let mut case = super::Case {
-        checkpoints: super::Checkpoints::Omitted,
-        ..ordered_pair.clone()
-    };
+    let case = without_checkpoints("sender-offer/ordered-pair");
     let sources = Sources::default();
     let complete = crate::replay::run(&case, &sources);
     assert!(complete.passed());
@@ -56,11 +48,15 @@ fn an_early_difference_keeps_the_matching_prefix_digest() {
         end: crate::replay::index::End { cut_inclusive: 1 },
         ..baseline
     };
-    let crate::replay::index::Start::ConstructedSenderOffer { control } = &mut case.start else {
-        panic!("sender offer control");
-    };
-    control.allowance = sound::CueAllowance::Nine;
-    let mut admitted = admission::admit(&case, &sources).unwrap();
+    let control = case.sender_control().expect("sender offer control");
+    let changed = with_control(
+        &case,
+        SenderOfferControl {
+            allowance: sound::CueAllowance::Nine,
+            ..control.clone()
+        },
+    );
+    let mut admitted = admission::admit(&changed, &sources).unwrap();
     admitted.schedule.push(1);
     let mut partial = super::Receipt::default();
 
@@ -73,6 +69,26 @@ fn an_early_difference_keeps_the_matching_prefix_digest() {
     );
     assert_eq!(partial.counts, complete.counts);
     assert_eq!(partial.digest(), complete.observation_sha256);
+}
+
+fn without_checkpoints(id: &str) -> super::Case {
+    let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
+    let indexed = index
+        .cases
+        .into_iter()
+        .find(|case| case.id.as_str() == id)
+        .unwrap();
+    super::Case {
+        checkpoints: super::Checkpoints::Omitted,
+        ..indexed
+    }
+}
+
+fn with_control(case: &super::Case, control: SenderOfferControl) -> super::Case {
+    super::Case {
+        start: Start::ConstructedSenderOffer { control },
+        ..case.clone()
+    }
 }
 
 fn executed_checkpoint(
@@ -99,20 +115,23 @@ fn a_divergent_checkpoint_runs_its_own_suffix_in_capture_order() {
     let case = find("sender-offer/ordered-pair");
     let sources = Sources::default();
     let mut admitted = admission::admit(case, &sources).unwrap();
-    let mut other = case.clone();
-    let crate::replay::index::Start::ConstructedSenderOffer { control } = &mut other.start else {
-        panic!("sender offer control");
-    };
-    control.seed = sound::CueQueue::try_from(
-        control
-            .seed
-            .cues()
-            .iter()
-            .skip(1)
-            .copied()
-            .collect::<std::collections::VecDeque<_>>(),
-    )
-    .unwrap();
+    let control = case.sender_control().expect("sender offer control");
+    let other = with_control(
+        case,
+        SenderOfferControl {
+            seed: sound::CueQueue::try_from(
+                control
+                    .seed
+                    .cues()
+                    .iter()
+                    .skip(1)
+                    .copied()
+                    .collect::<std::collections::VecDeque<_>>(),
+            )
+            .unwrap(),
+            ..control.clone()
+        },
+    );
     let alternative = admission::admit(&other, &sources).unwrap();
     let checkpoints = [0, 1, 2].map(|cut| executed_checkpoint(&mut admitted, cut));
     let mut proof = super::ScheduledReplay {
@@ -171,9 +190,10 @@ fn native_expected_mutation_cannot_change_carried_production() {
     for admitted in [&mut reference, &mut altered] {
         let _ = admitted.execute(0).unwrap();
     }
-    let ExpectedReader::Audio(tape) = &mut altered.expected else {
-        panic!("expected the Audio reader before corrupting the observation")
-    };
+    let tape = altered
+        .expected
+        .audio_mut()
+        .expect("expected the Audio reader before corrupting the observation");
     let observed = tape
         .cuts
         .iter_mut()
@@ -191,9 +211,10 @@ fn native_expected_mutation_cannot_change_carried_production() {
         Some(Outcome::Difference { cut: 1, field })
     );
     assert_eq!(altered.production.state(), reference.production.state());
-    let ExpectedReader::Audio(audio_tape) = &mut altered.expected else {
-        panic!("expected the Audio reader before removing the cut")
-    };
+    let audio_tape = altered
+        .expected
+        .audio_mut()
+        .expect("expected the Audio reader before removing the cut");
     audio_tape.cuts.retain(|cut| cut.number != 1);
     assert!(matches!(
         altered.expected.read(1),
