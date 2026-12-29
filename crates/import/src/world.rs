@@ -340,12 +340,7 @@ fn from_decoded(
     let mut conditional = decoded
         .conditional
         .into_iter()
-        .map(|entry| {
-            Ok(Conditional {
-                condition: condition(from, entry.condition)?,
-                version: version(rom, source, entry.state, &mut imported.enemy_sheets)?,
-            })
-        })
+        .map(|entry| conditional_version(rom, source, entry, &mut imported.enemy_sheets))
         .collect::<Result<Vec<Conditional>, Refused>>()?;
     let mut default = version(rom, source, decoded.default, &mut imported.enemy_sheets)?;
     let width = usize::from(decoded.size.blocks_across());
@@ -371,6 +366,18 @@ fn from_decoded(
         doors,
         conditional,
         default,
+    })
+}
+
+fn conditional_version(
+    rom: Lorom<'_>,
+    source: VersionSource,
+    entry: room::ConditionalState,
+    enemy_sheets: &mut EnemySheets,
+) -> Result<Conditional, Refused> {
+    Ok(Conditional {
+        condition: condition(source.room.id, entry.condition)?,
+        version: version(rom, source, entry.state, enemy_sheets)?,
     })
 }
 

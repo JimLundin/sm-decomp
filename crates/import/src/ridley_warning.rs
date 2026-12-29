@@ -32,6 +32,21 @@ const VRAM_WORDS: u16 = 0x8000;
 const TILE_WORDS: u16 = 16;
 const MAP_WIDTH: u16 = 32;
 
+struct Transfers<T> {
+    values: Vec<T>,
+    offset: u16,
+}
+
+impl<T> Transfers<T> {
+    fn with(mut self, value: T) -> Self {
+        self.values.push(value);
+        Self {
+            offset: add_words(self.offset, TRANSFER_BYTES).value.get(),
+            ..self
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct TransferShape {
     destination: u16,
@@ -120,6 +135,44 @@ const SUBTITLE: [TransferShape; 4] = [
         bytes: 22,
     },
 ];
+
+struct EnglishLetters {
+    letters: Vec<Letter>,
+    cursor: u16,
+}
+
+impl EnglishLetters {
+    fn read_row(
+        mut self,
+        read: Reader<'_>,
+        EnglishRow { destination, count }: EnglishRow,
+    ) -> Result<Self, Refused> {
+        if read.word(RomAddress::new(BANK, self.cursor))? != ENGLISH_PLACE
+            || read.word(RomAddress::new(BANK, add_words(self.cursor, 2).value.get()))?
+                != destination
+        {
+            Err(read.refused(Why::Layout))
+        } else {
+            Ok(())
+        }?;
+        let start = add_words(self.cursor, 4).value.get();
+        for (column, &letter) in
+            (0..count).zip(read.bytes(RomAddress::new(BANK, start), usize::from(count))?)
+        {
+            let glyph = english_glyph(read, letter)?;
+            self.letters.push(Letter {
+                place: place(add_words(destination, column).value.get())
+                    .ok_or_else(|| read.refused(Why::Layout))?,
+                glyph,
+            });
+        }
+        Ok(Self {
+            cursor: add_words(start, count).value.get(),
+            ..self
+        })
+    }
+}
+
 struct EnglishRow {
     destination: u16,
     count: u16,
@@ -322,16 +375,21 @@ fn caption_glyph(
 
 fn transfer_list<T, const N: usize>(
     read: Reader<'_>,
-    mut offset: u16,
+    first: u16,
     shape: [TransferShape; N],
     convert: impl Fn(u16, &[u8]) -> Result<T, Refused>,
 ) -> Result<[T; N], Refused> {
-    let mut values = Vec::with_capacity(N);
-    for expected in shape {
-        let bytes = transfer_bytes(read, offset, expected)?;
-        values.push(convert(expected.destination, bytes)?);
-        offset = add_words(offset, TRANSFER_BYTES).value.get();
-    }
+    let Transfers { values, offset } = shape.into_iter().try_fold(
+        Transfers {
+            values: Vec::with_capacity(N),
+            offset: first,
+        },
+        |transfers, expected| {
+            transfer_bytes(read, transfers.offset, expected)
+                .and_then(|bytes| convert(expected.destination, bytes))
+                .map(|value| transfers.with(value))
+        },
+    )?;
     if read.word(RomAddress::new(BANK, offset))? != 0 {
         Err(read.refused(Why::Layout))
     } else {
@@ -442,29 +500,16 @@ fn english(read: Reader<'_>) -> Result<EnglishScript, Refused> {
     } else {
         Ok(())
     }?;
-    let mut cursor = add_words(ENGLISH, 4).value.get();
-    let mut slots = Vec::new();
-    for EnglishRow { destination, count } in ENGLISH_ROWS {
-        if read.word(RomAddress::new(BANK, cursor))? != ENGLISH_PLACE
-            || read.word(RomAddress::new(BANK, add_words(cursor, 2).value.get()))? != destination
-        {
-            Err(read.refused(Why::Layout))
-        } else {
-            Ok(())
-        }?;
-        cursor = add_words(cursor, 4).value.get();
-        for (column, &letter) in
-            (0..count).zip(read.bytes(RomAddress::new(BANK, cursor), usize::from(count))?)
-        {
-            let glyph = english_glyph(read, letter)?;
-            slots.push(Letter {
-                place: place(add_words(destination, column).value.get())
-                    .ok_or_else(|| read.refused(Why::Layout))?,
-                glyph,
-            });
-        }
-        cursor = add_words(cursor, count).value.get();
-    }
+    let EnglishLetters {
+        letters: slots,
+        cursor,
+    } = ENGLISH_ROWS.into_iter().try_fold(
+        EnglishLetters {
+            letters: Vec::new(),
+            cursor: add_words(ENGLISH, 4).value.get(),
+        },
+        |letters, row| letters.read_row(read, row),
+    )?;
     if read.word(RomAddress::new(BANK, cursor))? == 0 {
         Ok(EnglishScript {
             letters: slots,
