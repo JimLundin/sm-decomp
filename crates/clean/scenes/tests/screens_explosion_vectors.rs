@@ -415,34 +415,38 @@ fn shipped_scene(row: Option<&SceneRow>) -> ExplosionScene {
         ship_front: MapDrawing(pick(row.and_then(|r| r.ship_front.as_ref()), "ShipFront")),
         empty_drawing: MapDrawing(pick(row.and_then(|r| r.empty_map.as_ref()), "Empty")),
         pivot: Pair { x: 52, y: 48 },
-        sky: SkyContent {
-            asteroids: enum_map! {
-                AsteroidField::Large => AsteroidContent {
-                    start: Pair { x: 80, y: 159 },
-                    speed: subpixels(0.25),
-                    drawing: pieced(row, "large", "LargeAsteroids"),
-                },
-                AsteroidField::Small => AsteroidContent {
-                    start: Pair { x: 128, y: 96 },
-                    speed: subpixels(0.03125),
-                    drawing: pieced(row, "small", "SmallAsteroids"),
-                },
-            },
-            backdrop: BackdropContent {
-                place: Pair { x: 112, y: 87 },
-                drawings: enum_map! {
-                    BackdropFrame::First => pieced(row, "backdrop-1", "PurpleFirst"),
-                    BackdropFrame::Second => pieced(row, "backdrop-2", "PurpleSecond"),
-                },
-            },
-            palette: palette_for(row, "sky", "Sky"),
-        },
+        sky: shipped_sky(row),
         tracks: enum_map! {
             BurstGroup::Final => track(TrackPlan { pictures: 6, frames: 5, blank: None, passes: 1 }, palette_for(row, "final", "Bursts")),
             BurstGroup::First => track(TrackPlan { pictures: 6, frames: 3, blank: None, passes: 1 }, palette_for(row, "first", "Bursts")),
             BurstGroup::Middle => track(TrackPlan { pictures: 6, frames: 3, blank: Some(16), passes: 6 }, palette_for(row, "middle", "Bursts")),
             BurstGroup::Last => track(TrackPlan { pictures: 4, frames: 5, blank: Some(8), passes: 7 }, palette_for(row, "last", "Bursts")),
         },
+    }
+}
+
+fn shipped_sky(row: Option<&SceneRow>) -> SkyContent {
+    SkyContent {
+        asteroids: enum_map! {
+            AsteroidField::Large => AsteroidContent {
+                start: Pair { x: 80, y: 159 },
+                speed: subpixels(0.25),
+                drawing: pieced(row, "large", "LargeAsteroids"),
+            },
+            AsteroidField::Small => AsteroidContent {
+                start: Pair { x: 128, y: 96 },
+                speed: subpixels(0.03125),
+                drawing: pieced(row, "small", "SmallAsteroids"),
+            },
+        },
+        backdrop: BackdropContent {
+            place: Pair { x: 112, y: 87 },
+            drawings: enum_map! {
+                BackdropFrame::First => pieced(row, "backdrop-1", "PurpleFirst"),
+                BackdropFrame::Second => pieced(row, "backdrop-2", "PurpleSecond"),
+            },
+        },
+        palette: palette_for(row, "sky", "Sky"),
     }
 }
 
@@ -909,22 +913,8 @@ fn expected_events(output: &Output) -> Vec<SceneEvent> {
         .flatten()
         .cloned()
         .map(SceneEvent::Music);
-    let flash = output
-        .flash
-        .iter()
-        .map(|flash| SceneEvent::StartStationFlash {
-            style: StationFlashStyle(flash.style.clone()),
-            center: point(flash.center.x, flash.center.y),
-        });
-    let map_writes =
-        output
-            .map_writes
-            .iter()
-            .flatten()
-            .map(|write| SceneEvent::InstallMapDrawing {
-                drawing: MapDrawing(write.drawing.clone()),
-                region: map_region(&write.region).expect("unknown map region"),
-            });
+    let flash = output.flash.iter().map(flash_event);
+    let map_writes = output.map_writes.iter().flatten().map(map_event);
     let effects = output
         .effects
         .iter()
@@ -942,6 +932,20 @@ fn expected_events(output: &Output) -> Vec<SceneEvent> {
         .chain(map_writes)
         .chain(handoff)
         .collect()
+}
+
+fn flash_event(flash: &FlashRow) -> SceneEvent {
+    SceneEvent::StartStationFlash {
+        style: StationFlashStyle(flash.style.clone()),
+        center: point(flash.center.x, flash.center.y),
+    }
+}
+
+fn map_event(write: &MapWriteRow) -> SceneEvent {
+    SceneEvent::InstallMapDrawing {
+        drawing: MapDrawing(write.drawing.clone()),
+        region: map_region(&write.region).expect("unknown map region"),
+    }
 }
 
 fn effect_event(request: &[String]) -> Result<SceneEvent, &[String]> {
