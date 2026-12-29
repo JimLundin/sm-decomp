@@ -146,7 +146,7 @@ impl<Shots> Actor<Shots> {
     }
 
     pub(super) fn recorded_item_controls(
-        &mut self,
+        &self,
         decision: ItemControls,
         stock: StockAtStart,
     ) -> ItemControlOutcome {
@@ -164,7 +164,7 @@ impl<Shots> Actor<Shots> {
                 ),
                 stock,
             )
-            .0
+            .outcome
     }
 
     pub(super) fn stand_left(

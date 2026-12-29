@@ -43,6 +43,7 @@ pub use new_file::{NewFileHud, OpeningFrame, OpeningHud, UpperRow};
 pub use pictures::{HudPictures, Icons};
 pub use render::budget::{Draw, Pieces};
 pub use rules::{Alternation, Boss, Rules};
+pub use selection::ItemControlRun;
 pub use state::{HudState, MiniMapPower, Selection, Shown};
 pub use step::{FrameOutputs, HudContent, HudLook};
 pub use tile::{ColourSet, HudGrid, Tile};

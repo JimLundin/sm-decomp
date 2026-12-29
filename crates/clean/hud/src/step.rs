@@ -35,20 +35,20 @@ impl HudState {
         inputs: &FrameInputs,
     ) -> Result<FrameOutputs, UnsupportedFrame> {
         let countdown = self.countdown.play(inputs.countdown, inputs.moved_by)?;
-        let (item_control_outcome, switched) = self.selection.run_item_controls(
+        let controlled = self.selection.run_item_controls(
             ItemControls::Ran,
             (inputs.controls, inputs.moved_by),
             inputs.stock_at_start,
         );
-        let selection_after_controls = self.selection;
+        self.selection = controlled.selection;
         self.mini_map_turn(content, inputs);
-        self.selection.apply_drop(inputs.dropped_before_status_bar);
+        self.selection = self.selection.dropped(inputs.dropped_before_status_bar);
         let click = self.draw_status_bar(content.look.rules, content.look.pictures, inputs);
-        self.selection.apply_drop(inputs.dropped_after_status_bar);
+        self.selection = self.selection.dropped(inputs.dropped_after_status_bar);
         Ok(FrameOutputs {
-            selection_after_controls,
-            item_control_outcome,
-            events: switched.into_iter().chain(click).collect(),
+            selection_after_controls: controlled.selection,
+            item_control_outcome: controlled.outcome,
+            events: controlled.event.into_iter().chain(click).collect(),
             countdown,
         })
     }
@@ -58,7 +58,7 @@ impl HudState {
         if let NewArea::Entered(explored) = &inputs.new_area {
             self.explored = **explored;
         }
-        self.selection.apply_drop(inputs.dropped);
+        self.selection = self.selection.dropped(inputs.dropped);
         self.countdown.passage_picture(inputs.doors_draw)
     }
 }
