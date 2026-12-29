@@ -246,7 +246,7 @@ fn lua_resumed_nmi_delivers_at_the_return_and_keeps_the_announced_pad() {
         ],
         &[Setting::new(
             "OH_START",
-            sandbox.0.join("start.lss").as_os_str(),
+            sandbox.path().join("start.lss").as_os_str(),
         )],
     );
     assert_eq!(reply.lines().count(), 2);
