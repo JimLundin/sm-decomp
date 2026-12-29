@@ -175,11 +175,11 @@ pub(crate) fn live_scene(
 ) -> Result<(), Outcome> {
     let display_mirror = super::byte(&r.wram, 0x51)?;
     let prepared_light = ObservedLight::recorded(display_mirror);
-    let phase = match word(&r.wram, 0x998)? {
-        8 => Ok(SceneStage::Shaft),
-        32 => Ok(SceneStage::Hold),
-        33 if matches!(prepared_light, ObservedLight::Lit(_)) => Ok(SceneStage::Fade),
-        33 => Ok(SceneStage::AwaitBlank),
+    let phase = match (word(&r.wram, 0x998)?, prepared_light) {
+        (8, _) => Ok(SceneStage::Shaft),
+        (32, _) => Ok(SceneStage::Hold),
+        (33, ObservedLight::Lit(_)) => Ok(SceneStage::Fade),
+        (33, _) => Ok(SceneStage::AwaitBlank),
         _ => Err(data_failure(Some(r.index), "live blackout phase")),
     }?;
     let PhaseReading {
@@ -651,12 +651,11 @@ fn expected_picture(
     };
     let hud = if word(&record.wram, 0x330)? != 0 {
         HudTransfers::Pending
-    } else if let Some(before) = prior
-        && word(&before.wram, 0x330)? != 0
-    {
-        HudTransfers::Published
     } else {
-        HudTransfers::None
+        match prior.map(|before| word(&before.wram, 0x330)).transpose()? {
+            Some(0) | None => HudTransfers::None,
+            Some(_) => HudTransfers::Published,
+        }
     };
     ShaftPicture {
         prepared,
@@ -798,9 +797,13 @@ impl StationProgress {
     fn read(last: &[u8], now: &[u8]) -> Result<Self, Outcome> {
         if word(now, 0x1f51)? == 0 {
             Ok(Self::InShaft)
-        } else if word(last, 0x1f51)? != 0
-            && word(now, 0x5b6)? == word(last, 0x5b6)?.wrapping_add(1)
-        {
+        } else {
+            Self::beyond_shaft(last, now)
+        }
+    }
+
+    fn beyond_shaft(last: &[u8], now: &[u8]) -> Result<Self, Outcome> {
+        if word(last, 0x1f51)? != 0 && word(now, 0x5b6)? == word(last, 0x5b6)?.wrapping_add(1) {
             Ok(Self::Dispatched)
         } else {
             Ok(Self::AtStation)
@@ -823,21 +826,18 @@ struct FlowChange {
 
 impl FlowChange {
     fn shaft_requests(self) -> Vec<ObservedRequest> {
-        if self.current == 34 && self.previous == 33 {
-            Vec::from([
+        match (self.previous, self.current) {
+            (33, 34) => Vec::from([
                 ObservedRequest::DisableShaftInterrupts,
                 ObservedRequest::PrepareSpriteOnly,
                 ObservedRequest::CaptureEscapeSave,
-            ])
-        } else if self.previous == 8 && self.current == 32 {
-            Vec::from([
+            ]),
+            (8, 32) => Vec::from([
                 ObservedRequest::OrdinaryRoomPass,
                 ObservedRequest::StandAndLock,
-            ])
-        } else if matches!(self.previous, 32 | 33) {
-            Vec::from([ObservedRequest::LockedRoomPass])
-        } else {
-            Vec::new()
+            ]),
+            (32 | 33, _) => Vec::from([ObservedRequest::LockedRoomPass]),
+            _ => Vec::new(),
         }
     }
 }
@@ -895,12 +895,12 @@ pub(crate) fn expected(
         StationProgress::InShaft | StationProgress::AtStation => current,
     };
     let ram = &boundary.wram;
-    let phase = match flow {
-        8 => Ok(SceneStage::Shaft),
-        32 => Ok(SceneStage::Hold),
-        33 if super::byte(now, 0x51)? & 128 == 0 => Ok(SceneStage::Fade),
-        33 => Ok(SceneStage::AwaitBlank),
-        34 => Ok(station.scene()),
+    let phase = match (flow, super::byte(now, 0x51)? & 128) {
+        (8, _) => Ok(SceneStage::Shaft),
+        (32, _) => Ok(SceneStage::Hold),
+        (33, 0) => Ok(SceneStage::Fade),
+        (33, _) => Ok(SceneStage::AwaitBlank),
+        (34, _) => Ok(station.scene()),
         _ => Err(data_failure(Some(current.index), "escape phase")),
     }?;
     let shape = recorded_shape(boundary, phase, PassStage::recorded(current.cut))?;
