@@ -141,16 +141,15 @@ pub(crate) fn laid<const ACROSS: usize, const DOWN: usize>(
     top_left: Place,
     rows: &[[Look; ACROSS]; DOWN],
 ) -> Vec<PictureCell> {
+    let mut cells = Vec::new();
     let mut y = top_left.y;
-    rows.iter()
-        .flat_map(move |row| {
-            let mut place = at(top_left.x, y);
-            y = y.saturating_add(1);
-            row.iter().map(move |&look| {
-                let cell = PictureCell { place, look };
-                place.x = place.x.saturating_add(1);
-                cell
-            })
-        })
-        .collect()
+    for row in rows {
+        let mut place = at(top_left.x, y);
+        y = y.saturating_add(1);
+        for &look in row {
+            cells.push(PictureCell { place, look });
+            place.x = place.x.saturating_add(1);
+        }
+    }
+    cells
 }
