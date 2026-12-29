@@ -26,16 +26,27 @@ impl PartialEq for Content {
 
 impl Eq for Content {}
 
+fn exhaust_frame(
+    index: usize,
+    frame: projectile::ExhaustFrame,
+) -> Result<projectiles::ExhaustFrame, Fault> {
+    Ok(projectiles::ExhaustFrame {
+        hold: frame.hold,
+        picture: projectiles::PictureId(u16::try_from(index).map_err(|_| Fault::Picture)?),
+    })
+}
+
 fn missile_content(art: &projectile::IntroMissile) -> Result<projectiles::MissileContent, Fault> {
     let flight_clip = projectiles::ClipId::CinematicMissileFlight;
     let impact_clip = projectiles::ClipId::CinematicMissileImpact;
     let exhaust_id = projectiles::TrailAppearanceId::CinematicMissileExhaust;
-    let exhaust = Result::from_iter(art.exhaust.iter().enumerate().map(|(index, frame)| {
-        Ok(projectiles::ExhaustFrame {
-            hold: frame.hold,
-            picture: projectiles::PictureId(u16::try_from(index).map_err(|_| Fault::Picture)?),
-        })
-    }))?;
+    let exhaust = Result::from_iter(
+        art.exhaust
+            .iter()
+            .copied()
+            .enumerate()
+            .map(|(index, frame)| exhaust_frame(index, frame)),
+    )?;
     Ok(projectiles::MissileContent {
         damage: art.damage,
         clips: BTreeMap::from([

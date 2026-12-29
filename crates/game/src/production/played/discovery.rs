@@ -87,23 +87,25 @@ impl Discovery {
     fn draw(&self, figures: Vec<DiscoveryDrawing>, scroll: Pair<i32>) -> Vec<SceneFigure> {
         figures
             .into_iter()
-            .filter_map(|drawing| {
-                let SpriteRef {
-                    drawing: DrawingRef(id),
-                    palette: PaletteRef(row),
-                } = drawing.sprite;
-                let figure = Arc::clone(self.figures.get(&id)?);
-                let position = drawing.on_screen(scroll);
-                Some(SceneFigure {
-                    figure,
-                    place: Pair {
-                        x: scene_coordinate(position.x),
-                        y: scene_coordinate(position.y),
-                    },
-                    row: SpriteColourRow::from_wrapped(row),
-                })
-            })
+            .filter_map(|drawing| self.placed(drawing, scroll))
             .collect()
+    }
+
+    fn placed(&self, drawing: DiscoveryDrawing, scroll: Pair<i32>) -> Option<SceneFigure> {
+        let SpriteRef {
+            drawing: DrawingRef(id),
+            palette: PaletteRef(row),
+        } = drawing.sprite;
+        let figure = Arc::clone(self.figures.get(&id)?);
+        let position = drawing.on_screen(scroll);
+        Some(SceneFigure {
+            figure,
+            place: Pair {
+                x: scene_coordinate(position.x),
+                y: scene_coordinate(position.y),
+            },
+            row: SpriteColourRow::from_wrapped(row),
+        })
     }
 
     pub(crate) fn scoped(&self, state: &mut DiscoveryState, frame: Frame) -> Publication {
