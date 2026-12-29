@@ -1156,15 +1156,14 @@ fn reference_flight(scene: Scene) -> Flight {
     }
 }
 
-#[test]
-fn flight_display_selects_picture() {
+fn display_scene() -> Scene {
     let mut defaults = scene(None);
     defaults.label.0.push(Step::Show {
         shows: Keystroke::Pause,
         hold: Frames::ONE,
     });
     let Scene { setup, turn, .. } = defaults.clone();
-    let scene = Scene {
+    Scene {
         setup: SceneSetup {
             zoom: PlaneZoom::held(16),
             ..setup
@@ -1180,7 +1179,12 @@ fn flight_display_selects_picture() {
             ..turn
         },
         ..defaults
-    };
+    }
+}
+
+#[test]
+fn flight_display_selects_picture() {
+    let scene = display_scene();
     let mut state = State::begins();
     let origin = whole([56, 24]);
     let reference = reference_flight(scene);
@@ -1211,14 +1215,23 @@ fn flight_display_selects_picture() {
         let flying = finish(&ready);
         check_picture(&flying, FlightView::GunshipPlane, origin, ScreenRow::Shown);
     }
-    let station = finish(&ready);
+    check_station_arrival(&reference, &mut state, &ready, origin);
+}
+
+fn check_station_arrival(
+    reference: &Flight,
+    state: &mut State,
+    ready: &MusicReply,
+    origin: Pair<i16>,
+) {
+    let station = reference.step(state, ready);
     check_picture(&station, FlightView::StationTiles, origin, ScreenRow::Shown);
     assert_eq!(station.sprites.len(), 1);
     for _ in 0..30 {
-        let fading = finish(&ready);
+        let fading = reference.step(state, ready);
         check_picture(&fading, FlightView::StationTiles, origin, ScreenRow::Shown);
     }
-    let last = finish(&ready);
+    let last = reference.step(state, ready);
     check_picture(&last, FlightView::StationTiles, origin, ScreenRow::Blanked);
     assert_eq!(last.completion, Completion::Arrived);
     assert_eq!(last.plane, transform(PlanePose::CLEARED));
