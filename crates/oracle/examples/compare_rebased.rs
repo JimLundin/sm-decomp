@@ -6,7 +6,7 @@ use std::path::Path;
 
 enum Fault {
     Lock(String),
-    Refused(Refusal),
+    Refused(RebaseError),
     Cache(CacheError),
     Codec(codec::CodecError),
     Number(std::num::ParseIntError),
@@ -17,27 +17,20 @@ enum Fault {
     Differs(String),
 }
 
-#[derive(Clone, Copy)]
-enum Refusal {
+#[derive(Clone, Copy, Debug, thiserror::Error)]
+enum RebaseError {
+    #[error("compare_rebased FULL SHORT START PREDECESSOR CONTROL CANDIDATE WATCH")]
     Usage,
+    #[error("expected --short-candidate ROW or --stock-only")]
     CandidateOption,
+    #[error("missing row")]
     MissingRow,
+    #[error("original watch coverage or recorder differs")]
     OriginalDiffers,
+    #[error("no predecessor cut")]
     NoPredecessorCut,
+    #[error("frame count overflow")]
     FrameCountOverflow,
-}
-
-impl std::fmt::Display for Refusal {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(match self {
-            Self::Usage => "compare_rebased FULL SHORT START PREDECESSOR CONTROL CANDIDATE WATCH",
-            Self::CandidateOption => "expected --short-candidate ROW or --stock-only",
-            Self::MissingRow => "missing row",
-            Self::OriginalDiffers => "original watch coverage or recorder differs",
-            Self::NoPredecessorCut => "no predecessor cut",
-            Self::FrameCountOverflow => "frame count overflow",
-        })
-    }
 }
 
 impl std::fmt::Debug for Fault {
@@ -59,7 +52,7 @@ fn open(root: &Path, id: &str) -> Result<Cache, Fault> {
     let lock = Lock::read(&root.join("lsnes.toml")).map_err(Fault::Lock)?;
     let row = lock
         .row(&RowId(id.to_owned()))
-        .ok_or(Fault::Refused(Refusal::MissingRow))?;
+        .ok_or(Fault::Refused(RebaseError::MissingRow))?;
     Cache::open(&root.join("cache"), row).map_err(Fault::Cache)
 }
 
@@ -141,25 +134,25 @@ struct RebaseRequest {
 }
 
 impl RebaseRequest {
-    fn parse(args: Vec<String>) -> Result<Self, Refusal> {
+    fn parse(args: Vec<String>) -> Result<Self, RebaseError> {
         let mut arguments = args.into_iter();
-        let full_path = arguments.next().ok_or(Refusal::Usage)?;
-        let short_path = arguments.next().ok_or(Refusal::Usage)?;
-        let start_frame = arguments.next().ok_or(Refusal::Usage)?;
-        let predecessor = arguments.next().ok_or(Refusal::Usage)?;
-        let control = arguments.next().ok_or(Refusal::Usage)?;
-        let candidate = arguments.next().ok_or(Refusal::Usage)?;
-        let watch_list = arguments.next().ok_or(Refusal::Usage)?;
+        let full_path = arguments.next().ok_or(RebaseError::Usage)?;
+        let short_path = arguments.next().ok_or(RebaseError::Usage)?;
+        let start_frame = arguments.next().ok_or(RebaseError::Usage)?;
+        let predecessor = arguments.next().ok_or(RebaseError::Usage)?;
+        let control = arguments.next().ok_or(RebaseError::Usage)?;
+        let candidate = arguments.next().ok_or(RebaseError::Usage)?;
+        let watch_list = arguments.next().ok_or(RebaseError::Usage)?;
         let short_candidate = match arguments.next() {
             None => Ok(CandidateRow::OriginalId),
             Some(flag) if flag == "--short-candidate" && arguments.len() == 1 => arguments
                 .next()
                 .map(CandidateRow::Override)
-                .ok_or(Refusal::CandidateOption),
+                .ok_or(RebaseError::CandidateOption),
             Some(flag) if flag == "--stock-only" && arguments.len() == 0 => {
                 Ok(CandidateRow::StockOnly)
             }
-            Some(_) => Err(Refusal::CandidateOption),
+            Some(_) => Err(RebaseError::CandidateOption),
         }?;
         Ok(Self {
             full_path,
@@ -235,7 +228,7 @@ fn compare_original(
         if cache.watched() == watch && cache.recorder() == base.recorder() {
             Ok(())
         } else {
-            Err(Fault::Refused(Refusal::OriginalDiffers))
+            Err(Fault::Refused(RebaseError::OriginalDiffers))
         }?;
     }
     for (a, b) in base
@@ -256,7 +249,7 @@ fn compare_predecessor(base: &mut Cache, predecessor: &str, start: u64) -> Resul
     let before = Frame(
         start
             .checked_sub(1)
-            .ok_or(Fault::Refused(Refusal::NoPredecessorCut))?,
+            .ok_or(Fault::Refused(RebaseError::NoPredecessorCut))?,
     );
     let mut previous = base.record(before).map_err(Fault::Cache)?;
     previous.hits.clear();
@@ -280,7 +273,7 @@ fn compare_resumed(full: &Path, short: &Path, row: ResumedRow, start: u64) -> Re
     let count = actual.entries().len();
     if start
         .checked_add(u64::try_from(count).map_err(Fault::Count)?)
-        .ok_or(Fault::Refused(Refusal::FrameCountOverflow))?
+        .ok_or(Fault::Refused(RebaseError::FrameCountOverflow))?
         > u64::try_from(expected.entries().len()).map_err(Fault::Count)?
     {
         Err(Fault::Differs(format!(
