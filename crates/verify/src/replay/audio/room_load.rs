@@ -1,5 +1,5 @@
 use super::super::index::valid_hash;
-use super::{AudioPacket, InputTape, NativeAudioArm, aliases_match, encode};
+use super::{AudioPacket, InputTape, NativeAudioArm, encode, is_alias_match};
 use crate::lock::{Lock, RowId, Sha256};
 use crate::replay::{Outcome, Sources, data_failure, read_lock};
 use data::assets::audio::CueAliases;
@@ -88,7 +88,7 @@ fn is_native_graph(bank: &data::assets::audio::ResidentAudio, tape: &InputTape) 
         && bank.content.effects == tape.content.effects
         && bank.music_reply == tape.seed.resident_music_reply
         && bank.echo_delay == tape.seed.song.mix.echo_delay
-        && aliases_match(&bank.aliases, &tape.aliases)
+        && is_alias_match(&bank.aliases, &tape.aliases)
         && tape.aliases.iter().all(|alias| is_routed(bank, alias))
 }
 
@@ -104,47 +104,56 @@ fn is_initial_reply(tape: &InputTape, line: SoundGroup) -> bool {
         == tape.initial_replies.get(super::slot(line)).copied()
 }
 
-pub(crate) fn admit(
-    sources: &Sources,
-    origin: Origin,
+fn is_opening_load(
     tape: &InputTape,
-) -> Result<Admitted, Outcome> {
+    senders: &enum_map::EnumMap<SoundGroup, SenderState>,
+    request_lines: enum_map::EnumMap<SoundGroup, Request>,
+    history: &enum_map::EnumMap<SoundGroup, ReleaseHistory>,
+) -> bool {
+    let seed = &tape.seed;
+    senders
+        .values()
+        .all(|sender| sender.progress == SenderProgress::Ready && sender.queue.cues().is_empty())
+        && request_lines == seed.requests
+        && !seed
+            .groups
+            .iter()
+            .any(|(line, saved)| saved.history != history[line])
+        && SoundGroup::IN_TURN_ORDER
+            .into_iter()
+            .all(|line| is_initial_reply(tape, line))
+        && tape.initial_replies.first() == Some(&seed.resident_music_reply.original_byte)
+}
+
+fn ceres_bank(
+    sources: &Sources,
+    tape: &InputTape,
+) -> Result<data::assets::audio::ResidentAudio, Outcome> {
     let image = std::fs::read(&sources.rom).map_err(|_| data_failure(None, "opening Ceres ROM"))?;
     let rom = import::rom::Rom::new(image)
         .map_err(|_| data_failure(None, "opening Ceres ROM identity"))?;
     let bank = crate::replay::cartridge::from_rom(&rom)?.sound;
     if is_native_graph(&bank, tape) {
-        Ok(())
+        Ok(bank)
     } else {
         Err(data_failure(
             None,
             "ROM-selected audio and native graph disagree",
         ))
-    }?;
-    let [action, ambient, contact] = origin.requests;
-    let request_lines = enum_map::EnumMap::from_fn(|group| match group {
-        SoundGroup::Action => action,
-        SoundGroup::Ambient => ambient,
-        SoundGroup::Contact => contact,
-    });
+    }
+}
+
+pub(crate) fn admit(
+    sources: &Sources,
+    origin: Origin,
+    tape: &InputTape,
+) -> Result<Admitted, Outcome> {
+    let bank = ceres_bank(sources, tape)?;
+    let request_lines = enum_map::EnumMap::from_array(origin.requests);
     let history = by_group(origin.history);
     let senders = by_group(origin.sender);
     let seed = &tape.seed;
-    if !senders
-        .values()
-        .all(|sender| sender.progress == SenderProgress::Ready && sender.queue.cues().is_empty())
-        || request_lines != seed.requests
-        || seed
-            .groups
-            .iter()
-            .any(|(line, saved)| saved.history != history[line])
-        || !SoundGroup::IN_TURN_ORDER
-            .into_iter()
-            .all(|line| is_initial_reply(tape, line))
-        || tape.initial_replies.first() != Some(&seed.resident_music_reply.original_byte)
-    {
-        Err(data_failure(None, "opening Ceres audio load"))
-    } else {
+    if is_opening_load(tape, &senders, request_lines, &history) {
         let state = State {
             sender: SenderCheckpoint {
                 senders,
@@ -165,5 +174,7 @@ pub(crate) fn admit(
             content,
             aliases,
         })
+    } else {
+        Err(data_failure(None, "opening Ceres audio load"))
     }
 }
