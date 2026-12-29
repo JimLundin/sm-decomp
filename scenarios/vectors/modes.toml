@@ -205,12 +205,12 @@ admission = { active = "Intro", first_work = "Eligible", cut = "exceptional", co
 expected_admission = { unsupported = "coverage" }
 
 # The opening music vectors drive the Flow schedule with fixture scene reports.
-# Each cut gives the admitted number of requested frame ends and optional
-# `load = "MayReturn"`. The default load timing is "NoReturn". `work` gives
+# Each cut gives the admitted number of requested frame ends and its `load`
+# timing, "NoReturn" or "MayReturn". `work` gives
 # reports returned by the owners called during that cut. A report can include
 # the file select frame result, a hand-on, a sample or ordered delivered offers.
-# `intro` gives permission to start, carry on or publish Intro work.
-# `work_timing = "MayEnd"` can admit a work end before the requested frame end.
+# `intro` gives each Intro permission: new work, scene work end, room advance and publication.
+# `work_timing` is "AtFrameEnd", or "MayEnd" to admit a work end before the requested frame end.
 # An Intro report can give the completed room work or opening setup separately
 # from its publication. A flight report can give its actual `music_sample`.
 # `expected.hand_on` observes the deferred admission carried from the
@@ -243,12 +243,16 @@ before = { mode = "PowerOn" }
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "PowerOn" }]
 schedule = ["PowerOn"]
 expected = { mode = "PowerOn", hold = 0, waiting = "Ready" }
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "PowerOn", end = "BootSettled" }, { owner = "Title" }]
 schedule = ["PowerOn", "Service", "Title", "Effects"]
 expected = { mode = "Title", hold = 0, waiting = "Ready" }
@@ -261,12 +265,16 @@ before = { mode = "PowerOn" }
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "PowerOn", end = "BootSettled" }, { owner = "Title", frame = "Ends", light = { level = 6, screen = "Lit" } }]
 schedule = ["PowerOn", "Service", "Title", "Effects"]
 expected = { mode = "Title", hold = 0, waiting = "Ready", light = { level = 6, screen = "Lit" } }
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "Title", frame = "GoesOn", light = { level = 0, screen = "Blank" } }]
 schedule = ["Service", "Title"]
 expected = { mode = "Title", pass = "Open", hold = 0, waiting = "Ready", light = { level = 0, screen = "Blank" } }
@@ -279,18 +287,24 @@ before = { mode = "Title" }
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "Title", frame = "GoesOn" }]
 schedule = ["Service", "Title"]
 expected = { mode = "Title", pass = "Open", hold = 0, waiting = "Ready" }
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "Title", frame = "GoesOn" }]
 schedule = ["Title"]
 expected = { mode = "Title", pass = "Open", hold = 0, waiting = "Ready" }
 
 [[music_cut_vector.cut]]
 finished = 2
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [
     { owner = "Title", offers = [
         { change = { Set = "beta" }, delay = 8, admission = "DropAtSeven" },
@@ -313,40 +327,54 @@ before = { mode = "Title", hold = 7, waiting = [{ change = { Track = { Shared = 
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "Title", end = "FileSelectReady" }]
 schedule = ["Service", "Title", "Effects"]
 expected = { mode = "FileSelect", hold = 6, countdown = 8 }
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "FileSelect", frame = "GoesOn" }]
 schedule = ["Service", "FileSelect"]
 expected = { mode = "FileSelect", pass = "Open", hold = 6, countdown = 7 }
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 schedule = []
 expected = { mode = "FileSelect", pass = "Open", hold = 6, countdown = 7 }
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "FileSelect", frame = "Ends" }]
 schedule = ["FileSelect", "Effects"]
 expected = { mode = "FileSelect", hold = 5, countdown = 7 }
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "FileSelect", frame = "Ends" }]
 schedule = ["Service", "FileSelect", "Effects"]
 expected = { mode = "FileSelect", hold = 4, countdown = 6 }
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 schedule = ["Service"]
 expected = { mode = "FileSelect", pass = "Open", hold = 4, countdown = 5 }
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 restore = "Restore"
 work = [{ owner = "FileSelect", frame = "GoesOn" }]
 schedule = ["FileSelect"]
@@ -354,12 +382,16 @@ expected = { mode = "FileSelect", pass = "Open", hold = 4, countdown = 5 }
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "FileSelect", frame = "Ends" }]
 schedule = ["FileSelect", "Effects"]
 expected = { mode = "FileSelect", hold = 3, countdown = 5 }
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "FileSelect", frame = "Ends" }]
 schedule = ["Service", "FileSelect", "Effects"]
 expected = { mode = "FileSelect", hold = 2, countdown = 4 }
@@ -372,6 +404,8 @@ before = { mode = "FileSelect", hold = 3 }
 
 [[music_cut_vector.cut]]
 finished = 2
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "FileSelect", frame = "GoesOn" }, { owner = "FileSelect", frame = "Ends" }]
 schedule = ["Service", "FileSelect", "FileSelect", "Effects"]
 expected = { mode = "FileSelect", hold = 2, waiting = "Ready" }
@@ -384,18 +418,24 @@ before = { mode = "Options", set = "alpha", track = { Shared = "first_tune" } }
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "Options", way_out = "IntroBegins" }]
 schedule = ["Service", "Options", "Effects"]
 expected = { mode = "Options", hold = 0, waiting = "Ready", set = "alpha", track = { Shared = "first_tune" } }
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "Options", next_piece = "IntroBegins", end = "NewFileReady" }]
 schedule = ["Service", "Options", "Effects"]
 expected = { mode = "Intro", hold = 0, waiting = "Ready", set = "alpha", track = { Shared = "first_tune" } }
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Offered", scene_work_end = "Withheld", room_advance = "Withheld", publication = "Withheld" }
 work = [
     { owner = "Intro", sample = { waiting = "Ready", set = "alpha", track = { Shared = "first_tune" } } },
@@ -405,6 +445,7 @@ expected = { mode = "Intro", pass = "Open", hold = 0, waiting = "Ready", set = "
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
 restore = "Restore"
 intro = { new_work = "Withheld", scene_work_end = "Withheld", room_advance = "Withheld", publication = "Withheld" }
 work_timing = "MayEnd"
@@ -423,6 +464,8 @@ expected = { mode = "Intro", pass = "AwaitingFrameEnd", hold = 0, waiting = "Pen
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Withheld", scene_work_end = "Withheld", room_advance = "Withheld", publication = "Offered" }
 work = [{ owner = "Intro", publication = "Published" }]
 schedule = ["Intro"]
@@ -436,6 +479,8 @@ before = { mode = "Intro", active = { change = { Track = { Place = 2 } }, remain
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Offered", scene_work_end = "Withheld", room_advance = "Withheld", publication = "Withheld" }
 work = [
     { owner = "Intro", sample = { waiting = "Ready", set = "alpha", track = { Place = 2 } }, offers = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }] },
@@ -446,6 +491,8 @@ expected = { mode = "Intro", pass = "Open", hold = 8, waiting = "Pending", track
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Withheld", scene_work_end = "Withheld", room_advance = "Offered", publication = "Withheld" }
 restore = "Restore"
 work = [{ owner = "Intro", carried_sample = { waiting = "Ready", set = "alpha", track = { Place = 2 } } }]
@@ -454,6 +501,8 @@ expected = { mode = "Intro", pass = "Open", hold = 8, waiting = "Pending", track
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Withheld", scene_work_end = "Withheld", room_advance = "Offered", publication = "Offered" }
 work = [{ owner = "Intro", work_completed = "Completed", publication = "Published", carried_sample = { waiting = "Ready", set = "alpha", track = { Place = 2 } } }]
 schedule = ["Intro", "Effects"]
@@ -467,6 +516,8 @@ before = { mode = "Intro", set = "alpha", active = { change = { Track = { Place 
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Offered", scene_work_end = "Withheld", room_advance = "Offered", publication = "Offered" }
 work = [{ owner = "Intro", end = "IntroFinished", work_completed = "Completed", publication = "Published", sample = { waiting = "Pending", set = "alpha" } }]
 schedule = ["Service", "Intro", "Sample", "Effects"]
@@ -474,12 +525,16 @@ expected = { mode = "FlightToCeres", set = "alpha", waiting = "Pending", countdo
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 schedule = ["Service"]
 selection = { Track = { Place = 2 } }
 expected = { mode = "FlightToCeres", pass = "Open", set = "alpha", waiting = "Ready", track = { Place = 2 }, hold = 8 }
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 restore = "Restore"
 work = [{ owner = "FlightToCeres" }]
 schedule = ["FlightToCeres", "Effects"]
@@ -493,12 +548,16 @@ before = { mode = "FlightToCeres", pass = "Open", set = "beta", track = { Place 
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "FlightToCeres", end = "CeresFlightFinished" }]
 schedule = ["FlightToCeres", "Effects"]
 expected = { mode = "FlightToCeres", hand_on = "Arrival", hold = 2, waiting = "Ready", set = "beta", track = { Place = 2 } }
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 restore = "Restore"
 schedule = []
 expected = { mode = "Arrival", hold = 2, waiting = "Ready", set = "beta", track = { Place = 2 } }
@@ -511,18 +570,24 @@ before = { mode = "FlightToCeres", set = "alpha", active = { change = { Set = "b
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 schedule = ["Service"]
 selection = { Set = "beta" }
 expected = { mode = "FlightToCeres", pass = "Open", waiting = "Pending", set = "beta", loading = "LoadingSet", hold = 2 }
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 restore = "Restore"
 schedule = []
 expected = { mode = "FlightToCeres", pass = "Open", waiting = "Pending", set = "beta", loading = "LoadingSet", hold = 2 }
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 restore = "Restore"
 schedule = []
 unsupported = "TimingCoverage"
@@ -530,6 +595,7 @@ expected = { mode = "FlightToCeres", pass = "Open", waiting = "Pending", set = "
 
 [[music_cut_vector.cut]]
 finished = 1
+work_timing = "AtFrameEnd"
 load = "MayReturn"
 work = [{ owner = "FlightToCeres", music_sample = { waiting = "Pending", set = "beta" } }]
 schedule = ["LoadReturned", "FlightToCeres", "Sample", "Effects"]
@@ -537,6 +603,8 @@ expected = { mode = "FlightToCeres", waiting = "Pending", set = "beta", loading 
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "FlightToCeres", music_sample = { waiting = "Pending", set = "beta" } }]
 schedule = ["Service", "FlightToCeres", "Sample", "Effects"]
 expected = { mode = "FlightToCeres", waiting = "Pending", set = "beta", loading = "Ready", countdown = 14, hold = 6 }
@@ -549,6 +617,7 @@ before = { mode = "Intro", set = "alpha", active = { change = { Set = "beta" }, 
 
 [[music_cut_vector.cut]]
 finished = 1
+work_timing = "AtFrameEnd"
 load = "MayReturn"
 intro = { new_work = "Offered", scene_work_end = "Withheld", room_advance = "Offered", publication = "Offered" }
 work = [{ owner = "Intro", work_completed = "Completed", publication = "Published", sample = { waiting = "Ready", set = "beta" } }]
@@ -564,12 +633,14 @@ before = { mode = "FlightToCeres", pass = "Open", set = "beta", active = { loadi
 
 [[music_cut_vector.cut]]
 finished = 0
+work_timing = "AtFrameEnd"
 load = "MayReturn"
 schedule = ["LoadReturned"]
 expected = { mode = "FlightToCeres", pass = "Open", set = "beta", loading = "Ready", waiting = "Ready", hold = 8 }
 
 [[music_cut_vector.cut]]
 finished = 1
+work_timing = "AtFrameEnd"
 load = "MayReturn"
 work = [{ owner = "FlightToCeres", music_sample = { waiting = "Ready", set = "beta" } }]
 schedule = ["FlightToCeres", "Sample", "Effects"]
@@ -583,6 +654,7 @@ before = { mode = "Title", pass = "Open", hold = 3 }
 
 [[music_cut_vector.cut]]
 finished = 0
+work_timing = "AtFrameEnd"
 load = "MayReturn"
 work = [{ owner = "Title", frame = "GoesOn" }]
 schedule = ["Title"]
@@ -596,11 +668,14 @@ before = { mode = "Options", hold = 3 }
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 schedule = ["Service"]
 expected = { mode = "Options", pass = "Open", hold = 3 }
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
 work_timing = "MayEnd"
 work = [{ owner = "Options", load_work_end = "NoWork" }]
 schedule = ["Options"]
@@ -608,6 +683,7 @@ expected = { mode = "Options", pass = "Open", hold = 3 }
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
 work_timing = "MayEnd"
 work = [{ owner = "Options", load_work_end = "Ended" }]
 schedule = ["Options", "Effects"]
@@ -615,17 +691,23 @@ expected = { mode = "Options", pass = "AwaitingFrameEnd", hold = 2 }
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 restore = "Restore"
 schedule = []
 expected = { mode = "Options", pass = "AwaitingFrameEnd", hold = 2 }
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 schedule = []
 expected = { mode = "Options", hold = 2 }
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "Options" }]
 schedule = ["Service", "Options", "Effects"]
 expected = { mode = "Options", hold = 1 }
@@ -638,6 +720,7 @@ before = { mode = "Options", hold = 3 }
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
 work_timing = "MayEnd"
 schedule = []
 unsupported = "TimingCoverage"
@@ -645,6 +728,7 @@ expected = { mode = "Options", hold = 3 }
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
 work_timing = "MayEnd"
 work = [{ owner = "Options", load_work_end = "Ended" }]
 schedule = ["Service", "Options", "Effects"]
@@ -652,6 +736,7 @@ expected = { mode = "Options", pass = "AwaitingFrameEnd", hold = 2 }
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
 work_timing = "MayEnd"
 schedule = []
 unsupported = "TimingCoverage"
@@ -665,6 +750,8 @@ before = { mode = "Options", hold = 3 }
 
 [[music_cut_vector.cut]]
 finished = 2
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "Options", way_out = "IntroBegins" }]
 schedule = []
 unsupported = "SceneWayOut"
@@ -672,12 +759,16 @@ expected = { mode = "Options", hold = 3 }
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "Options", way_out = "IntroBegins" }]
 schedule = ["Service", "Options", "Effects"]
 expected = { mode = "Options", hold = 2 }
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "Options", next_piece = "IntroBegins", end = "NewFileReady" }]
 schedule = ["Service", "Options", "Effects"]
 expected = { mode = "Intro", hold = 1 }
@@ -690,6 +781,7 @@ before = { mode = "FileSelect", pass = "Open", hold = 3 }
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
 work_timing = "MayEnd"
 schedule = []
 unsupported = "TimingCoverage"
@@ -697,6 +789,8 @@ expected = { mode = "FileSelect", pass = "Open", hold = 3 }
 
 [[music_cut_vector.cut]]
 finished = 2
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "FileSelect", frame = "Ends", end = "OptionsReady" }]
 schedule = []
 unsupported = "SceneWayOut"
@@ -704,6 +798,8 @@ expected = { mode = "FileSelect", pass = "Open", hold = 3 }
 
 [[music_cut_vector.cut]]
 finished = 2
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "FileSelect", frame = "Ends" }, { owner = "FileSelect", frame = "Ends", end = "OptionsReady" }]
 schedule = ["FileSelect", "Effects", "Service", "FileSelect", "Effects"]
 expected = { mode = "Options", hold = 1 }
@@ -716,6 +812,8 @@ before = { mode = "Intro", set = "alpha", active = { change = { Track = { Place 
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Offered", scene_work_end = "Withheld", room_advance = "Offered", publication = "Withheld" }
 work = [
     { owner = "Intro", sample = { waiting = "Ready", set = "alpha", track = { Place = 2 } } },
@@ -726,6 +824,8 @@ expected = { mode = "Intro", pass = "Open", hold = 8, waiting = "Ready" }
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Withheld", scene_work_end = "Withheld", room_advance = "Offered", publication = "Withheld" }
 work = [
     { owner = "Intro", work_completed = "Completed", publication = "Pending", offers = [
@@ -737,6 +837,8 @@ expected = { mode = "Intro", pass = "AwaitingFrameEnd", hold = 7, waiting = "Pen
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Withheld", scene_work_end = "Withheld", room_advance = "Withheld", publication = "Offered" }
 restore = "Restore"
 work = [{ owner = "Intro", publication = "Published", carried_sample = { waiting = "Ready", set = "alpha", track = { Place = 2 } } }]
@@ -745,6 +847,8 @@ expected = { mode = "Intro", hold = 7, waiting = "Pending" }
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Offered", scene_work_end = "Withheld", room_advance = "Offered", publication = "Offered" }
 work = [{ owner = "Intro", work_completed = "Completed", publication = "Published", sample = { waiting = "Pending", set = "alpha", track = { Place = 2 } } }]
 schedule = ["Service", "Intro", "Sample", "Effects"]
@@ -758,6 +862,8 @@ before = { mode = "Intro", pass = "Open", set = "alpha", hold = 3 }
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Withheld", scene_work_end = "Withheld", room_advance = "Withheld", publication = "Withheld" }
 work = [{ owner = "Intro" }]
 schedule = []
@@ -766,6 +872,8 @@ expected = { mode = "Intro", pass = "Open", hold = 3, waiting = "Ready", set = "
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Withheld", scene_work_end = "Withheld", room_advance = "Withheld", publication = "Offered" }
 work = [{ owner = "Intro" }]
 schedule = []
@@ -774,6 +882,8 @@ expected = { mode = "Intro", pass = "Open", hold = 3, waiting = "Ready", set = "
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Withheld", scene_work_end = "Withheld", room_advance = "Offered", publication = "Offered" }
 work = [{ owner = "Intro", work_completed = "Completed", publication = "Published" }]
 schedule = ["Intro", "Effects"]
@@ -787,6 +897,8 @@ before = { mode = "Intro", set = "alpha", hold = 3, active = { change = { Track 
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Offered", scene_work_end = "Withheld", room_advance = "Withheld", publication = "Withheld" }
 work = [{ owner = "Intro", work_completed = "Completed", publication = "Pending" }]
 schedule = ["Service", "Intro", "Effects"]
@@ -794,6 +906,8 @@ expected = { mode = "Intro", publication_pending = "Pending", countdown = 3, hol
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Withheld", scene_work_end = "Withheld", room_advance = "Withheld", publication = "Withheld" }
 restore = "Restore"
 schedule = []
@@ -801,6 +915,8 @@ expected = { mode = "Intro", publication_pending = "Pending", countdown = 3, hol
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Offered", scene_work_end = "Withheld", room_advance = "Offered", publication = "Offered" }
 work = [{ owner = "Intro", permissions = "PublishOnly", publication = "Published", end = "IntroFinished" }]
 schedule = ["Intro"]
@@ -808,6 +924,8 @@ expected = { mode = "FlightToCeres", publication_pending = "None", countdown = 3
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 schedule = ["Service"]
 expected = { mode = "FlightToCeres", pass = "Open", countdown = 2, hold = 2, waiting = "Pending", set = "alpha" }
 
@@ -819,6 +937,8 @@ before = { mode = "Intro", set = "alpha", hold = 3, active = { change = { Track 
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Offered", scene_work_end = "Withheld", room_advance = "Offered", publication = "Withheld" }
 work = [{ owner = "Intro", work_completed = "Completed", publication = "Pending" }]
 schedule = ["Service", "Intro", "Effects"]
@@ -826,12 +946,16 @@ expected = { mode = "Intro", pass = "AwaitingFrameEnd", countdown = 3, hold = 2,
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Withheld", scene_work_end = "Withheld", room_advance = "Withheld", publication = "Withheld" }
 schedule = []
 expected = { mode = "Intro", publication_pending = "Pending", countdown = 3, hold = 2, waiting = "Pending", set = "alpha" }
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Withheld", scene_work_end = "Withheld", room_advance = "Withheld", publication = "Offered" }
 restore = "Restore"
 work = [{ owner = "Intro", permissions = "PublishOnly", publication = "Published" }]
@@ -840,6 +964,8 @@ expected = { mode = "Intro", publication_pending = "None", countdown = 3, hold =
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Offered", scene_work_end = "Withheld", room_advance = "Offered", publication = "Offered" }
 work = [{ owner = "Intro", work_completed = "Completed", publication = "Published" }]
 schedule = ["Service", "Intro", "Effects"]
@@ -853,6 +979,8 @@ before = { mode = "Intro", set = "alpha", hold = 3, active = { change = { Track 
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Offered", scene_work_end = "Withheld", room_advance = "Withheld", publication = "Withheld" }
 work = [{ owner = "Intro", work_completed = "Completed", publication = "Pending" }]
 schedule = ["Service", "Intro", "Effects"]
@@ -860,6 +988,8 @@ expected = { mode = "Intro", publication_pending = "Pending", countdown = 3, hol
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Withheld", scene_work_end = "Withheld", room_advance = "Withheld", publication = "Withheld" }
 restore = "Restore"
 schedule = []
@@ -867,6 +997,8 @@ expected = { mode = "Intro", publication_pending = "Pending", countdown = 3, hol
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Withheld", scene_work_end = "Withheld", room_advance = "Withheld", publication = "Offered" }
 work = [{ owner = "Intro", permissions = "PublishOnly", publication = "Published", end = "IntroFinished" }]
 schedule = ["Intro"]
@@ -874,6 +1006,8 @@ expected = { mode = "FlightToCeres", publication_pending = "None", countdown = 3
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 schedule = ["Service"]
 expected = { mode = "FlightToCeres", pass = "Open", countdown = 2, hold = 2, waiting = "Pending", set = "alpha" }
 
@@ -885,6 +1019,8 @@ before = { mode = "Intro", set = "alpha", hold = 3, active = { change = { Track 
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Offered", scene_work_end = "Withheld", room_advance = "Offered", publication = "Withheld" }
 work = [{ owner = "Intro", work_completed = "Completed", publication = "Pending" }]
 schedule = ["Service", "Intro", "Effects"]
@@ -892,12 +1028,16 @@ expected = { mode = "Intro", pass = "AwaitingFrameEnd", countdown = 3, hold = 2,
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Withheld", scene_work_end = "Withheld", room_advance = "Withheld", publication = "Withheld" }
 schedule = []
 expected = { mode = "Intro", publication_pending = "Pending", countdown = 3, hold = 2, waiting = "Pending", set = "alpha" }
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Offered", scene_work_end = "Withheld", room_advance = "Offered", publication = "Offered" }
 restore = "Restore"
 work = [{ owner = "Intro", permissions = "PublishOnly", publication = "Published" }]
@@ -906,6 +1046,8 @@ expected = { mode = "Intro", publication_pending = "None", countdown = 3, hold =
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Offered", scene_work_end = "Withheld", room_advance = "Offered", publication = "Offered" }
 work = [{ owner = "Intro", work_completed = "Completed", publication = "Published" }]
 schedule = ["Service", "Intro", "Effects"]
@@ -919,6 +1061,8 @@ before = { mode = "Title", hold = 3 }
 
 [[music_cut_vector.cut]]
 finished = 2
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "Title", way_out = "OpeningPlays", offers = [{ change = { Set = "alpha" }, delay = 8, admission = "DropAtSeven" }] }]
 schedule = []
 unsupported = "SceneWayOut"
@@ -926,12 +1070,16 @@ expected = { mode = "Title", hold = 3, waiting = "Ready" }
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "Title", way_out = "OpeningPlays", offers = [{ change = { Set = "alpha" }, delay = 8, admission = "DropAtSeven" }] }]
 schedule = ["Service", "Title", "Offer", "Effects"]
 expected = { mode = "Title", way_out = "OpeningPlays", hold = 2, waiting = "Pending" }
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 restore = "Restore"
 schedule = []
 unsupported = "UnscheduledWayOut"
@@ -945,12 +1093,16 @@ before = { mode = "FileSelect", pass = "Open", hold = 3 }
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "FileSelect", frame = "Ends", way_out = "CopyBegins" }]
 schedule = ["FileSelect", "Effects"]
 expected = { mode = "FileSelect", way_out = "CopyBegins", hold = 2, waiting = "Ready" }
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 schedule = []
 unsupported = "UnscheduledWayOut"
 expected = { mode = "FileSelect", way_out = "CopyBegins", hold = 2, waiting = "Ready" }
@@ -963,12 +1115,16 @@ before = { mode = "Options", hold = 3 }
 
 [[music_cut_vector.cut]]
 finished = 2
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "Options" }, { owner = "Options", way_out = "FileSelectAgain" }]
 schedule = ["Service", "Options", "Effects", "Service", "Options", "Effects"]
 expected = { mode = "Options", way_out = "FileSelectAgain", hold = 1, waiting = "Ready" }
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "Options", next_piece = "FileSelectAgain" }]
 schedule = []
 unsupported = "UnscheduledWayOut"
@@ -982,23 +1138,31 @@ before = { mode = "Options", options_stage = "HandedOn", options_way_out = "Intr
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "Options", next_piece = "IntroBegins", end = "NewFileReady" }]
 schedule = ["Service", "Options"]
 expected = { mode = "Intro", pass = "AwaitingDispatchEnd", hold = 3, countdown = 3, waiting = "Pending", set = "alpha" }
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 restore = "Restore"
 schedule = []
 expected = { mode = "Intro", pass = "AwaitingDispatchEnd", hold = 3, countdown = 3, waiting = "Pending", set = "alpha" }
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 schedule = ["Effects"]
 expected = { mode = "Intro", hold = 2, countdown = 3, waiting = "Pending", set = "alpha" }
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Offered", scene_work_end = "Withheld", room_advance = "Offered", publication = "Offered" }
 work = [{ owner = "Intro", work_completed = "Completed", publication = "Published" }]
 schedule = ["Service", "Intro", "Effects"]
@@ -1012,6 +1176,8 @@ before = { mode = "Options", options_stage = "HandedOn", options_way_out = "Intr
 
 [[music_cut_vector.cut]]
 finished = 2
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "Options", next_piece = "IntroBegins", end = "NewFileReady" }]
 schedule = []
 unsupported = "SceneWayOut"
@@ -1019,6 +1185,8 @@ expected = { mode = "Options", options_stage = "HandedOn", options_way_out = "In
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 work = [{ owner = "Options", next_piece = "IntroBegins", end = "NewFileReady" }]
 schedule = ["Service", "Options", "Effects"]
 expected = { mode = "Intro", hold = 2, countdown = 3, waiting = "Pending", set = "alpha" }
@@ -1031,6 +1199,7 @@ before = { mode = "Intro", set = "alpha", hold = 3, active = { change = { Track 
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
 work_timing = "MayEnd"
 intro = { new_work = "Offered", scene_work_end = "Withheld", room_advance = "Withheld", publication = "Withheld" }
 work = [{ owner = "Intro", work_completed = "Completed", publication = "Pending" }]
@@ -1039,6 +1208,8 @@ expected = { mode = "Intro", pass = "AwaitingFrameEnd", hold = 2, countdown = 3,
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Withheld", scene_work_end = "Withheld", room_advance = "Withheld", publication = "Offered" }
 work = [{ owner = "Intro", permissions = "PublishOnly", publication = "Published", end = "IntroFinished" }]
 schedule = ["Intro"]
@@ -1046,6 +1217,8 @@ expected = { mode = "Intro", pass = "AwaitingFrameEnd", pending_end = "IntroFini
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Withheld", scene_work_end = "Withheld", room_advance = "Withheld", publication = "Offered" }
 restore = "Restore"
 schedule = []
@@ -1053,12 +1226,16 @@ expected = { mode = "Intro", pass = "AwaitingFrameEnd", pending_end = "IntroFini
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 intro = { new_work = "Offered", scene_work_end = "Withheld", room_advance = "Offered", publication = "Offered" }
 schedule = []
 expected = { mode = "FlightToCeres", hold = 2, countdown = 3, waiting = "Pending", set = "alpha" }
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 schedule = ["Service"]
 expected = { mode = "FlightToCeres", pass = "Open", hold = 2, countdown = 2, waiting = "Pending", set = "alpha" }
 
@@ -1070,6 +1247,7 @@ before = { mode = "Title", set = "alpha", hold = 3, active = { loading = "Loadin
 
 [[music_cut_vector.cut]]
 finished = 0
+work_timing = "AtFrameEnd"
 load = "MayReturn"
 restore = "Restore"
 schedule = []
@@ -1084,6 +1262,8 @@ before = { mode = "Arrival", pending_end = "CeresFlightFinished", set = "alpha",
 
 [[music_cut_vector.cut]]
 finished = 0
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 restore = "Restore"
 schedule = []
 unsupported = "InvalidContinuation"
@@ -1097,6 +1277,8 @@ before = { mode = "FlightToCeres", pass = "Open", pending_end = "CeresFlightFini
 
 [[music_cut_vector.cut]]
 finished = 1
+load = "NoReturn"
+work_timing = "AtFrameEnd"
 restore = "Restore"
 schedule = []
 unsupported = "InvalidContinuation"

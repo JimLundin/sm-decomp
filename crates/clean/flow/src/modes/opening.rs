@@ -32,9 +32,8 @@ pub use work::{OpeningRecipient, OpeningSceneWork};
 
 use self::state::Continuation;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum MusicLoadTiming {
-    #[default]
     NoReturn,
     MayReturn,
 }
