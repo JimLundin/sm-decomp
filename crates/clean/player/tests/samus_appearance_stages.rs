@@ -1,10 +1,10 @@
 #![cfg(test)]
 
-use enum_map::{Enum, EnumMap};
+use enum_map::EnumMap;
 use player::appearance::BoostStage;
 
-fn members<K: Enum>() -> Vec<K> {
-    EnumMap::<K, ()>::default()
+fn stages() -> Vec<BoostStage> {
+    EnumMap::<BoostStage, ()>::default()
         .into_iter()
         .map(|(member, ())| member)
         .collect()
@@ -14,7 +14,7 @@ fn members<K: Enum>() -> Vec<K> {
 fn the_stages_name_every_stage_once_in_order() {
     assert_eq!(
         BoostStage::ALL.to_vec(),
-        members::<BoostStage>(),
+        stages(),
         "expected every stage once, in the order they go up"
     );
 }

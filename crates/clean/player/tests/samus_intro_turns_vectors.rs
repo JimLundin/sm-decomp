@@ -280,8 +280,8 @@ fn vectors() -> vector_file::NonEmpty<Vector> {
 #[test]
 fn every_vector_passes() {
     let vectors = vectors();
-    let _ = vector_file::for_each_case(&vectors, |vector| {
+    assert_ne!(vectors.len(), 0, "the vector suite contains cases");
+    for vector in &vectors {
         check_after(&run(vector), vector);
-    })
-    .expect("the vector suite contains cases");
+    }
 }
