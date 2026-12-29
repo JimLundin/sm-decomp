@@ -199,7 +199,7 @@ pub(crate) fn run(
         let null = actual(&live.view()?.state.sender, &[])?;
         let outputs = turn.advance(live)?;
         let visit = match checkpoint.as_mut() {
-            Some(restored) => compare_sender((live, restored), turn, (&outputs, &null), result)?,
+            Some(saved) => compare_sender(live, saved, turn, &outputs)?.record(result, &null)?,
             None => Visit::None,
         };
         let continued = pending
@@ -250,12 +250,26 @@ fn check_release(live: &Run, result: &runner::Receipt, last: u64) -> Result<(), 
     }
 }
 
+struct SenderVisit {
+    visit: Visit,
+    observed: ExpectedCut,
+    cut: u64,
+}
+
+impl SenderVisit {
+    fn record(&self, result: &mut runner::Receipt, null: &ExpectedCut) -> Result<Visit, Outcome> {
+        result.restored(1)?;
+        result.record(&self.observed, &null.fields, self.cut)?;
+        Ok(self.visit)
+    }
+}
+
 fn compare_sender(
-    (live, restored): (&Run, &mut Run),
+    live: &Run,
+    restored: &mut Run,
     turn: Turn<'_>,
-    (direct, null): (&TurnOutput, &ExpectedCut),
-    result: &mut runner::Receipt,
-) -> Result<Visit, Outcome> {
+    direct: &TurnOutput,
+) -> Result<SenderVisit, Outcome> {
     let cut = turn.cut;
     let Some(_) = live.witnesses.shaft()?.sound(turn.place) else {
         return Err(data_failure(Some(cut), "shaft sender reply trace"));
@@ -269,9 +283,11 @@ fn compare_sender(
     )?;
     turn.check_continuation(restored, live, direct)
         .map_err(|_| Outcome::CheckpointFailure { cut })?;
-    result.restored(1)?;
-    result.record(&observed, &null.fields, cut)?;
-    Ok(visit)
+    Ok(SenderVisit {
+        visit,
+        observed,
+        cut,
+    })
 }
 
 impl Run {
