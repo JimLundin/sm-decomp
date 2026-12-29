@@ -565,14 +565,16 @@ fn native_save_uses_absolute_movie_step_when_resumed() {
     };
     let due: Vec<u64> = [40, 0, 41]
         .into_iter()
-        .filter(|&number| {
-            saves.due(MovieStep {
-                number,
-                frames: 100,
-            })
-        })
+        .filter(|&number| saves.due(hundred_frame_step(number)))
         .collect();
     assert_eq!(due, [40]);
+}
+
+const fn hundred_frame_step(number: u64) -> MovieStep {
+    MovieStep {
+        number,
+        frames: 100,
+    }
 }
 
 const LAG_COMPARISON_FRAME: LagFrame = LagFrame {
@@ -628,6 +630,14 @@ fn movie_lag_log_and_positions_only_report_the_compared_fields() -> Result<(), S
 
 #[test]
 fn movie_seed_comparisons_report_room_status_and_optional_range_locations() -> Result<(), String> {
+    for style in [SeedReport::Summary, SeedReport::Ranges] {
+        let report = seed_report(style)?;
+        check_seed_report(&report, style)?;
+    }
+    Ok(())
+}
+
+fn seed_report(style: SeedReport) -> Result<String, String> {
     use super::movie_report::{SeedComparison, SeedFrame, SeedRoom, seed_comparison};
     use std::collections::VecDeque;
 
@@ -641,52 +651,52 @@ fn movie_seed_comparisons_report_room_status_and_optional_range_locations() -> R
     let mut later = earlier.clone();
     later[0x12] = 1;
     let history = VecDeque::from([earlier, later]);
-
-    for style in [SeedReport::Summary, SeedReport::Ranges] {
-        let mut command = args(&["rom", "inputs", "--seeds", "rooms.toml", "captures"]);
-        if style == SeedReport::Ranges {
-            command.push("--ranges".to_owned());
-        }
-        let request = MovieRequest::parse(&command).unwrap();
-        let _ = request.seeds.ok_or("movie options lost the seed input")?;
-        let SeedComparison { room, report } = seed_comparison(
-            &seed,
-            SeedFrame {
-                frame: 14,
-                history: &history,
-            },
-            &capture,
-            request.seed_report,
-        )
-        .unwrap();
-        assert_eq!(room, SeedRoom::Different);
-        let seed_line = report
-            .lines()
-            .find(|line| line.starts_with("seed"))
-            .unwrap();
-        let mut words = seed_line.split_whitespace();
-        assert_eq!(words.next(), Some("seed"));
-        assert_eq!(words.next(), Some("17"));
-        contains_text(seed_line, "10:")?;
-        contains_text(seed_line, "room DIFFERS")?;
-        contains_text(seed_line, "differing 4")?;
-        contains_text(seed_line, "+2")?;
-        assert_eq!(report.contains("[4, 5]"), style == SeedReport::Ranges);
-        assert_eq!(report.contains("2 ranges"), style == SeedReport::Ranges);
-        assert_eq!(
-            report.contains("00040-00041 2 bytes"),
-            style == SeedReport::Ranges
-        );
-        assert_eq!(
-            report.contains("0079B-0079C 2 bytes"),
-            style == SeedReport::Ranges
-        );
-        omits_payloads(
-            &report,
-            &["adbe", "cefa", "b2, a1", "d4, c3", "be, ad", "fa, ce"],
-        )?;
+    let mut command = args(&["rom", "inputs", "--seeds", "rooms.toml", "captures"]);
+    if style == SeedReport::Ranges {
+        command.push("--ranges".to_owned());
     }
-    Ok(())
+    let request = MovieRequest::parse(&command).unwrap();
+    let _ = request.seeds.ok_or("movie options lost the seed input")?;
+    let SeedComparison { room, report } = seed_comparison(
+        &seed,
+        SeedFrame {
+            frame: 14,
+            history: &history,
+        },
+        &capture,
+        request.seed_report,
+    )
+    .unwrap();
+    assert_eq!(room, SeedRoom::Different);
+    Ok(report)
+}
+
+fn check_seed_report(report: &str, style: SeedReport) -> Result<(), String> {
+    let seed_line = report
+        .lines()
+        .find(|line| line.starts_with("seed"))
+        .unwrap();
+    let mut words = seed_line.split_whitespace();
+    assert_eq!(words.next(), Some("seed"));
+    assert_eq!(words.next(), Some("17"));
+    contains_text(seed_line, "10:")?;
+    contains_text(seed_line, "room DIFFERS")?;
+    contains_text(seed_line, "differing 4")?;
+    contains_text(seed_line, "+2")?;
+    assert_eq!(report.contains("[4, 5]"), style == SeedReport::Ranges);
+    assert_eq!(report.contains("2 ranges"), style == SeedReport::Ranges);
+    assert_eq!(
+        report.contains("00040-00041 2 bytes"),
+        style == SeedReport::Ranges
+    );
+    assert_eq!(
+        report.contains("0079B-0079C 2 bytes"),
+        style == SeedReport::Ranges
+    );
+    omits_payloads(
+        report,
+        &["adbe", "cefa", "b2, a1", "d4, c3", "be, ad", "fa, ce"],
+    )
 }
 
 fn omits_payloads(text: &str, payloads: &[&str]) -> Result<(), String> {
@@ -730,6 +740,45 @@ fn derived_seed_write_comparison_reports_offset_and_status_without_words() -> Re
     Ok(())
 }
 
+const LUA_LAG_FRAMES: [LagFrame; 4] = [
+    LagFrame {
+        frame_counter: 1,
+        nmi_counter: 11,
+        input: FrameInput::Unread,
+        game_state: 7,
+        room: 0xDD58,
+        x: 21,
+        y: 31,
+    },
+    LagFrame {
+        frame_counter: 2,
+        nmi_counter: 12,
+        input: FrameInput::Read,
+        game_state: 8,
+        room: 0xDD58,
+        x: 22,
+        y: 32,
+    },
+    LagFrame {
+        frame_counter: 3,
+        nmi_counter: 13,
+        input: FrameInput::Unread,
+        game_state: 8,
+        room: 0xDD58,
+        x: 23,
+        y: 33,
+    },
+    LagFrame {
+        frame_counter: 4,
+        nmi_counter: 14,
+        input: FrameInput::Read,
+        game_state: 8,
+        room: 0x1234,
+        x: 24,
+        y: 34,
+    },
+];
+
 #[test]
 #[ignore = "requires Lua 5.2 or later"]
 fn lua_lag_and_seed_callbacks_match_the_rust_readers() -> Result<(), String> {
@@ -749,47 +798,7 @@ fn lua_lag_and_seed_callbacks_match_the_rust_readers() -> Result<(), String> {
         }?;
         let bytes = std::fs::read(&path).unwrap();
         let log = lag_log::parse(&bytes).unwrap();
-        assert_eq!(
-            log,
-            [
-                LagFrame {
-                    frame_counter: 1,
-                    nmi_counter: 11,
-                    input: FrameInput::Unread,
-                    game_state: 7,
-                    room: 0xDD58,
-                    x: 21,
-                    y: 31
-                },
-                LagFrame {
-                    frame_counter: 2,
-                    nmi_counter: 12,
-                    input: FrameInput::Read,
-                    game_state: 8,
-                    room: 0xDD58,
-                    x: 22,
-                    y: 32
-                },
-                LagFrame {
-                    frame_counter: 3,
-                    nmi_counter: 13,
-                    input: FrameInput::Unread,
-                    game_state: 8,
-                    room: 0xDD58,
-                    x: 23,
-                    y: 33
-                },
-                LagFrame {
-                    frame_counter: 4,
-                    nmi_counter: 14,
-                    input: FrameInput::Read,
-                    game_state: 8,
-                    room: 0x1234,
-                    x: 24,
-                    y: 34
-                },
-            ]
-        );
+        assert_eq!(log, LUA_LAG_FRAMES);
         match mode {
             None => check_no_seeds(sandbox.path()),
             Some("form") => check_lag_seeds(sandbox.path(), &[lag_seed(1, 2), lag_seed(2, 3)]),
