@@ -5,39 +5,21 @@ use super::super::{
 use super::{Context, Identity};
 use std::sync::Arc;
 
-#[test]
-fn missing_selected_body_refuses_after_an_actual_pose_transition() {
-    let super::super::tests::MovementFixture {
-        mut production,
-        content: mut candidate,
-        rules,
-    } = movement();
-    let mut control = production.clone();
-    let world = empty_world();
-    let current_world = &world;
-    let input = || {
-        movement_frame(
-            super::super::MovementInputs {
-                pad: types::button::UP,
-                ..stimuli()
-            },
-            current_world,
-        )
-    };
-    let _ = control.advance(input()).unwrap();
-    let before = production.world().movement.as_ref().unwrap();
-    let after = control.world().movement.as_ref().unwrap();
-    let initial = before.pose;
-    let selected = after.pose;
-    assert_eq!(
-        selected,
-        player::pose::Pose {
-            aim: player::pose::Aim::Up,
-            ..initial
-        }
-    );
+fn aiming_up(world: &crate::production::world::MovementWorld) -> super::super::AdvanceInput<'_> {
+    movement_frame(
+        super::super::MovementInputs {
+            pad: types::button::UP,
+            ..stimuli()
+        },
+        world,
+    )
+}
 
-    let content = &mut candidate;
+fn drop_selected_pose(
+    content: &mut super::super::ProductionContent,
+    initial: player::pose::Pose,
+    selected: player::pose::Pose,
+) {
     let movement = content.movement.as_mut().unwrap();
     let remaining = data::assets::samus::map::MAP
         .iter()
@@ -55,12 +37,37 @@ fn missing_selected_body_refuses_after_an_actual_pose_transition() {
         None,
         "movement.pose(selected) must be None"
     );
-    let identity = Identity::new(&candidate, &rules).unwrap();
-    production.context = Arc::new(Context {
-        content: candidate,
+}
+
+#[test]
+fn missing_selected_body_refuses_after_an_actual_pose_transition() {
+    let super::super::tests::MovementFixture {
+        production: admitted,
+        content: mut candidate,
         rules,
-        identity,
-    });
+    } = movement();
+    let mut control = admitted.clone();
+    let world = empty_world();
+    let input = || aiming_up(&world);
+    let _ = control.advance(input()).unwrap();
+    let initial = admitted.world().movement.as_ref().unwrap().pose;
+    let selected = control.world().movement.as_ref().unwrap().pose;
+    let aimed = player::pose::Pose {
+        aim: player::pose::Aim::Up,
+        ..initial
+    };
+    assert_eq!(selected, aimed);
+
+    drop_selected_pose(&mut candidate, initial, selected);
+    let identity = Identity::new(&candidate, &rules).unwrap();
+    let mut production = super::super::Production {
+        context: Arc::new(Context {
+            content: candidate,
+            rules,
+            identity,
+        }),
+        ..admitted
+    };
 
     let original = production.clone();
     let checkpoint = production.save().unwrap();
