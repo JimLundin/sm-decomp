@@ -200,19 +200,36 @@ fn expected_failure(packet: &Path, rom: PathBuf, case_id: &str, complete_name: &
         std::fs::remove_dir_all(root).unwrap();
     }
 }
+fn without_detail(outcome: Outcome) -> Outcome {
+    match outcome {
+        Outcome::Difference { cut, .. } => Outcome::Difference {
+            cut,
+            field: String::new(),
+        },
+        Outcome::Unsupported { cut, .. } => Outcome::Unsupported {
+            cut,
+            dependency: String::new(),
+        },
+        Outcome::DataFailure { cut, .. } => Outcome::DataFailure {
+            cut,
+            source: String::new(),
+        },
+        Outcome::Pass | Outcome::CheckpointFailure { .. } => outcome,
+    }
+}
 fn check_retained(
     failure: &Outcome,
     admitted: &crate::replay::readers::AdmittedCase,
     baseline: &crate::replay::readers::AdmittedCase,
     end: u64,
 ) {
-    assert!(matches!(
-        failure,
+    assert_eq!(
+        without_detail(failure.clone()),
         Outcome::DataFailure {
-            cut: Some(cut),
-            ..
-        } if cut == &end
-    ));
+            cut: Some(end),
+            source: String::new(),
+        }
+    );
     assert_eq!(
         admitted.production, baseline.production,
         "complete native production equality"
@@ -267,16 +284,21 @@ fn native_search_corrupt_inputs_refuse_before_execution() {
                 std::fs::write(root.join("packet-pins.txt"), "invalid\n").unwrap();
             }
         }
-        assert!(matches!(
-            load(
-                &native_case(&root),
-                &Sources {
-                    rom: rom.clone(),
-                    ..Sources::default()
-                }
-            ),
-            Err(Outcome::DataFailure { cut: None, .. })
-        ));
+        let refused = load(
+            &native_case(&root),
+            &Sources {
+                rom: rom.clone(),
+                ..Sources::default()
+            },
+        )
+        .err();
+        assert_eq!(
+            refused.map(without_detail),
+            Some(Outcome::DataFailure {
+                cut: None,
+                source: String::new(),
+            })
+        );
         std::fs::remove_dir_all(root).unwrap();
     }
 }
@@ -314,13 +336,13 @@ fn native_search_actual_query_refusal_retains_complete_state_and_output() {
     inputs.input.world = open_air();
     let failure = inputs.advance(&mut production, case.end.cut_inclusive);
     let retained = Some(failure.as_ref().unwrap_or(&output).clone());
-    assert!(matches!(
-        failure,
-        Err(Outcome::Unsupported {
-            cut: Some(cut),
-            ..
-        }) if cut == case.end.cut_inclusive
-    ));
+    assert_eq!(
+        failure.err().map(without_detail),
+        Some(Outcome::Unsupported {
+            cut: Some(case.end.cut_inclusive),
+            dependency: String::new(),
+        })
+    );
     assert_eq!(
         production, before,
         "atomic complete native production retention"
@@ -359,10 +381,12 @@ fn native_search_null_and_one_cell_omission_are_distinct() {
     assert!(
         matches!(omitted.inside.pop(), Some(removed) if vanilla.inside.last() == Some(&removed))
     );
-    assert!(matches!(
-        compare::compare(&expected, &touched_cells::actual(&omitted).unwrap()),
-        Err(compare::CompareFault::Difference(field)) if field.strip_prefix("movement.inside") == Some(".count")
-    ));
+    assert_eq!(
+        compare::compare(&expected, &touched_cells::actual(&omitted).unwrap()).err(),
+        Some(compare::CompareFault::Difference(
+            "movement.inside.count".into()
+        ))
+    );
     omitted.inside.clone_from(&vanilla.inside);
     assert_eq!(
         &omitted, vanilla,
@@ -388,10 +412,13 @@ fn native_search_production_fault_receipt() {
     )
     .unwrap();
     match std::env::var_os("SM_SEARCH_EXPECT_FAULT") {
-        Some(_) => assert!(matches!(
-            result.outcome,
-            Outcome::Difference { cut, .. } if cut == case.end.cut_inclusive
-        )),
+        Some(_) => assert_eq!(
+            without_detail(result.outcome),
+            Outcome::Difference {
+                cut: case.end.cut_inclusive,
+                field: String::new(),
+            }
+        ),
         None => assert_eq!(result.outcome, Outcome::Pass),
     }
 }
