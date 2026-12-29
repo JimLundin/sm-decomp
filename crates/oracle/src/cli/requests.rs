@@ -131,34 +131,41 @@ pub(super) struct CorpusRequest {
     pub capture: Capture,
     pub cache: Option<PathBuf>,
 }
-type Options<'a> = std::slice::Iter<'a, String>;
 
-fn required<'a>(options: &mut Options<'a>, usage: &str) -> Result<&'a str, RequestError> {
+fn required(
+    options: &mut impl Iterator<Item = String>,
+    usage: &str,
+) -> Result<String, RequestError> {
     options
         .next()
-        .map(String::as_str)
         .ok_or_else(|| RequestError::Invalid(usage.to_owned()))
 }
 
-fn number<T: std::str::FromStr>(options: &mut Options<'_>, usage: &str) -> Result<T, RequestError> {
+fn number<T: std::str::FromStr>(
+    options: &mut impl Iterator<Item = String>,
+    usage: &str,
+) -> Result<T, RequestError> {
     required(options, usage)?
         .parse()
         .map_err(|_| RequestError::Invalid(usage.to_owned()))
 }
 
-fn seed_paths(options: &mut Options<'_>, usage: &str) -> Result<SeedPaths, RequestError> {
+fn seed_paths(
+    options: &mut impl Iterator<Item = String>,
+    usage: &str,
+) -> Result<SeedPaths, RequestError> {
     let table = required(options, usage)?.into();
     let directory = required(options, usage)?.into();
     Ok(SeedPaths { table, directory })
 }
 
-fn movie_start(options: &mut Options<'_>) -> Result<MovieStart, RequestError> {
+fn movie_start(options: &mut impl Iterator<Item = String>) -> Result<MovieStart, RequestError> {
     let state = required(options, "--from STATE FRAME")?.into();
     let frame = number(options, "--from STATE FRAME")?;
     Ok(MovieStart::Saved { state, frame })
 }
 
-fn ladder_cut(options: &mut Options<'_>) -> Result<LadderCut, RequestError> {
+fn ladder_cut(options: &mut impl Iterator<Item = String>) -> Result<LadderCut, RequestError> {
     let every = number(options, "--ladder N DIR")?;
     let directory = required(options, "--ladder N DIR")?.into();
     if every == 0 {
@@ -170,7 +177,7 @@ fn ladder_cut(options: &mut Options<'_>) -> Result<LadderCut, RequestError> {
     }
 }
 
-fn trace_cut(options: &mut Options<'_>) -> Result<MovieTrace, RequestError> {
+fn trace_cut(options: &mut impl Iterator<Item = String>) -> Result<MovieTrace, RequestError> {
     const USAGE: &str = "--trace FROM TO PC,...";
     let from = number(options, USAGE)?;
     let to = number(options, USAGE)?;
@@ -206,9 +213,9 @@ impl MovieRequest {
             cutting: None,
             from_ladder: None,
         };
-        let mut options = rest.iter();
+        let mut options = rest.iter().cloned();
         while let Some(option) = options.next() {
-            request.option(option, &mut options)?;
+            request.option(&option, &mut options)?;
         }
         if request.from_ladder.is_some()
             && (request.native.is_empty() || matches!(request.start, MovieStart::InitialMovie(_)))
@@ -219,7 +226,11 @@ impl MovieRequest {
         }
     }
 
-    fn option(&mut self, option: &str, options: &mut Options<'_>) -> Result<(), RequestError> {
+    fn option(
+        &mut self,
+        option: &str,
+        options: &mut impl Iterator<Item = String>,
+    ) -> Result<(), RequestError> {
         match option {
             "--frames" => self.frames = Some(number(options, "--frames N")?),
             "--seeds" => self.seeds = Some(seed_paths(options, "--seeds TABLE DIR")?),
@@ -260,9 +271,10 @@ impl MovieRequest {
     }
 }
 
-fn shard_option(options: &mut Options<'_>) -> Result<Shard, RequestError> {
+fn shard_option(options: &mut impl Iterator<Item = String>) -> Result<Shard, RequestError> {
     let usage = "--shard I/N";
-    let (index, count) = required(options, usage)?
+    let shard = required(options, usage)?;
+    let (index, count) = shard
         .split_once('/')
         .ok_or_else(|| RequestError::Invalid(usage.to_owned()))?;
     Shard::new(
@@ -327,9 +339,9 @@ impl CorpusRequest {
             capture: Capture::Full,
             cache: None,
         };
-        let mut options = rest.iter();
+        let mut options = rest.iter().cloned();
         while let Some(option) = options.next() {
-            request.option(option, &mut options)?;
+            request.option(&option, &mut options)?;
         }
         if request.capture == Capture::Registers
             && (request.cache.is_some() || !request.watched.is_empty())
@@ -340,16 +352,20 @@ impl CorpusRequest {
         }
     }
 
-    fn option(&mut self, option: &str, options: &mut Options<'_>) -> Result<(), RequestError> {
+    fn option(
+        &mut self,
+        option: &str,
+        options: &mut impl Iterator<Item = String>,
+    ) -> Result<(), RequestError> {
         match option {
-            "--only" => self.only.push(required(options, "--only ID")?.to_owned()),
+            "--only" => self.only.push(required(options, "--only ID")?),
             "--shard" => self.shard = shard_option(options)?,
             "--watch-words" => watched_words(
-                required(options, "--watch-words ADDR,...")?,
+                &required(options, "--watch-words ADDR,...")?,
                 &mut self.watched,
             )?,
             "--watch-pcs" => watched_pcs(
-                required(options, "--watch-pcs ADDR,...")?,
+                &required(options, "--watch-pcs ADDR,...")?,
                 &mut self.watched_pcs,
             )?,
             "--limit" => self.limit = number(options, "--limit N")?,
