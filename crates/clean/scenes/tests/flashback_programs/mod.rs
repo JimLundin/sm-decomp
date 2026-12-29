@@ -8,7 +8,6 @@ use scenes::flashback::{
 use std::collections::BTreeMap;
 
 use enum_map::{Enum, EnumMap};
-use serde::de::value::StringDeserializer;
 use serde::{Deserialize, Deserializer};
 use types::program::clip::{Clip, START, show};
 use types::program::{At, Cursor, Frames, Program, Row, Step, StepIndex, Times};
@@ -427,16 +426,14 @@ struct EncounterCheckpoint {
 fn toml_places<'de, D, K, T>(deserializer: D) -> Result<EnumMap<K, Option<T>>, D::Error>
 where
     D: Deserializer<'de>,
-    K: Enum + Deserialize<'de>,
+    K: Enum + Ord + Deserialize<'de>,
     T: Deserialize<'de>,
 {
-    let occupied = BTreeMap::<String, T>::deserialize(deserializer)?;
-    let mut places = EnumMap::default();
-    for (name, picture) in occupied {
-        let place = K::deserialize(StringDeserializer::<D::Error>::new(name))?;
-        places[place] = Some(picture);
-    }
-    Ok(places)
+    let occupied = BTreeMap::<K, T>::deserialize(deserializer)?;
+    Ok(occupied
+        .into_iter()
+        .map(|(place, picture)| (place, Some(picture)))
+        .collect())
 }
 
 #[test]
