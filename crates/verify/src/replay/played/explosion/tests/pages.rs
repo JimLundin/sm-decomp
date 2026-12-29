@@ -439,10 +439,13 @@ impl PageChange {
         let Some(game::VideoState::Platform(video)) = world.video.as_mut() else {
             panic!("departure video at cut {cut}");
         };
-        let Some(cell) = video.memory.vram.as_mut_slice().get_mut(word) else {
-            panic!("departure control {field} at cut {cut}: VRAM word {word:#x}");
-        };
-        *cell ^= mask;
+        let vram = video.memory.vram.as_mut_slice();
+        assert_ne!(
+            vram.get(word),
+            None,
+            "departure control {field} at cut {cut}: VRAM word {word:#x}"
+        );
+        vram[word] ^= mask;
         Production::admit_scene_state(
             world,
             production.content().scene.clone().unwrap(),
