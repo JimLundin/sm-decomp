@@ -1,6 +1,6 @@
 use super::{Progress, equipment_at_start};
 use crate::exact::save_files::{Format, gear_words};
-use ::save_files::{EncodedRun, SaveFormat, UnnamedParts};
+use ::save_files::{EncodedRun, Gear, PlayerProfile, RunSnapshot, SaveFormat, UnnamedParts};
 
 #[test]
 fn blackout_entry_takes_live_items_and_only_the_selected_unnamed_bits() {
@@ -13,14 +13,7 @@ fn blackout_entry_takes_live_items_and_only_the_selected_unnamed_bits() {
         .inventory
         .beams_switched_on
         .insert(types::Beam::Ice);
-    let mut selected = Format::test_format().decode(&EncodedRun::zeroed());
-    selected
-        .profile
-        .in_use
-        .items
-        .insert(types::Item::SpringBall);
-    selected.profile.in_use.unnamed = UnnamedParts(1);
-    selected.profile.owned.unnamed = UnnamedParts(2);
+    let selected = selected_run();
     let snapshot = equipment_at_start(&progress, Some(&selected));
     progress
         .inventory
@@ -31,4 +24,30 @@ fn blackout_entry_takes_live_items_and_only_the_selected_unnamed_bits() {
     assert_eq!(gear_words(&snapshot), [0x11, 2]);
     assert_eq!(gear_words(&current), [0x10, 2]);
     assert_eq!(gear_words(&scoped), [0, 2]);
+}
+
+fn selected_run() -> RunSnapshot {
+    let zeroed = Format::test_format().decode(&EncodedRun::zeroed());
+    let profile = zeroed.profile.clone();
+    let in_use = profile.in_use;
+    let owned = profile.owned;
+    RunSnapshot {
+        profile: PlayerProfile {
+            in_use: Gear {
+                items: in_use
+                    .items
+                    .members()
+                    .chain([types::Item::SpringBall])
+                    .collect(),
+                unnamed: UnnamedParts(1),
+                ..in_use
+            },
+            owned: Gear {
+                unnamed: UnnamedParts(2),
+                ..owned
+            },
+            ..profile
+        },
+        ..zeroed
+    }
 }
