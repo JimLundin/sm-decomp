@@ -160,10 +160,9 @@ fn service_room(
         RoomSoundService::All(opportunity) => sender.service(opportunity)?,
         RoomSoundService::Ambient(reply) => sender.service_group(SoundGroup::Ambient, reply)?,
     };
-    let (finished_sender, offers) = sender.finish();
     Ok(RoomSoundReport {
-        sender: finished_sender,
-        offers,
+        sender: sender.sender,
+        offers: sender.offers,
         writes,
     })
 }

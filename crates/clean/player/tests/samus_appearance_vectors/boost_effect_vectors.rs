@@ -51,9 +51,8 @@ fn boost_uses_the_chosen_queue_after_the_earlier_stride() {
         joined(FOOTSTEP, SoundGroup::Ambient, 1),
         joined(BOOSTING, SoundGroup::Ambient, 2),
     ];
-    let (finished_state, actual) = batch.finish();
-    assert_eq!(actual, reports);
-    assert_eq!(finished_state.state(), &expected_after);
+    assert_eq!(batch.offers, reports);
+    assert_eq!(batch.sender.state(), &expected_after);
     check_staged(
         &bank,
         before,
@@ -96,9 +95,8 @@ fn five_waiting_uses_stage_three_pace_and_joins_the_boost() {
     assert_boost(after, Frames(3), 3);
 
     let reports = [joined(BOOSTING, SoundGroup::Contact, 5)];
-    let (final_state, actual) = batch.finish();
-    assert_eq!(actual, reports);
-    assert_eq!(final_state.state(), &expected_after);
+    assert_eq!(batch.offers, reports);
+    assert_eq!(batch.sender.state(), &expected_after);
 }
 
 fn effect_bank(boost_queue: SoundGroup) -> EffectBank {

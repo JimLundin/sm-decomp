@@ -936,7 +936,10 @@ fn assert_live_offers(live: PlayerReport, observed: &PlayerReport) {
 }
 
 fn assert_joined_batch(sound: EffectBatch) {
-    let (next, reports) = sound.finish();
+    let EffectBatch {
+        sender: next,
+        offers: reports,
+    } = sound;
     assert_eq!(
         reports
             .iter()

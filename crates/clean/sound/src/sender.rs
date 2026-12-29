@@ -582,16 +582,16 @@ impl EffectSender {
         for &step in work {
             batch.apply(step)?;
         }
-        let (sender, reports) = batch.finish();
+        let EffectBatch { sender, offers } = batch;
         self.state = sender.state;
-        Ok(reports)
+        Ok(offers)
     }
 }
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct EffectBatch {
-    sender: EffectSender,
-    offers: Vec<EffectOfferResult>,
+    pub sender: EffectSender,
+    pub offers: Vec<EffectOfferResult>,
 }
 
 impl EffectBatch {
@@ -635,11 +635,6 @@ impl EffectBatch {
         reply.check(&self.sender.bank, group)?;
         let write = self.sender.state.serve(group, reply);
         Ok(written(EffectServiceResult::default(), group, write))
-    }
-
-    #[must_use]
-    pub fn finish(self) -> (EffectSender, Vec<EffectOfferResult>) {
-        (self.sender, self.offers)
     }
 }
 
