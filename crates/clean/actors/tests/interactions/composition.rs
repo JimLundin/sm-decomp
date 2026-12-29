@@ -77,6 +77,13 @@ struct After {
     order: Option<Vec<String>>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Drawn {
+    Top,
+    Bottom,
+    Time,
+}
+
 const fn sprite<T, H>(order: ShaftPictureOrder, draw: T) -> ShaftContribution<T, H> {
     ShaftContribution::Sprite { order, draw }
 }
@@ -193,9 +200,9 @@ fn same_row_keeps_owner_order_and_budget() {
         ElevatorAtStart::Unlocked,
     );
     let body = ShaftPictureOrder::Body(BodyChoice::Ordinary);
-    let top = sprite(body, ("top", 7));
-    let bottom = sprite(body, ("bottom", 4));
-    let timer = sprite(ShaftPictureOrder::Countdown, ("time", 1));
+    let top = sprite(body, Drawn::Top);
+    let bottom = sprite(body, Drawn::Bottom);
+    let timer = sprite(ShaftPictureOrder::Countdown, Drawn::Time);
     let dust = ShaftContribution::HorizontalDust(10);
     assert_eq!(
         opportunity.compose([top, dust, timer, bottom]),
