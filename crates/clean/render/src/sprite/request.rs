@@ -34,7 +34,7 @@ impl SpriteSpan {
         self.to
     }
 
-    pub(super) fn holds(self, value: i16) -> bool {
+    pub(super) fn can_hold(self, value: i16) -> bool {
         (self.from..=self.to).contains(&value)
     }
 }
@@ -72,9 +72,9 @@ pub struct SpriteWindow {
 
 impl SpriteWindow {
     pub(super) fn has_point(self, place: Pair<i16>) -> bool {
-        self.rows.holds(place.y)
+        self.rows.can_hold(place.y)
             && match self.columns {
-                Some(columns) => columns.holds(place.x),
+                Some(columns) => columns.can_hold(place.x),
                 None => true,
             }
     }

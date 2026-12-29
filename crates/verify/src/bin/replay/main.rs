@@ -346,7 +346,7 @@ fn report(
         std::fs::write(path, &output).map_err(|_| "receipt write failed".to_owned())?;
     }
     if !matches!(action, Operation::Check | Operation::Merge)
-        && results.iter().any(|result| !result.passed())
+        && results.iter().any(|result| !result.has_passed())
     {
         Err(output)
     } else {
@@ -505,7 +505,7 @@ fn measure(command: Operation, cases: &[&Case], sources: &Sources) -> Result<Mea
     }
     let warmup = run();
     let warmup_receipt = receipt(&warmup)?;
-    let output = if warmup.iter().any(|result| !result.passed()) {
+    let output = if warmup.iter().any(|result| !result.has_passed()) {
         Err(warmup_receipt)
     } else {
         Ok(warmup_receipt)

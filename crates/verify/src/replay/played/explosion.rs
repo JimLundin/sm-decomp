@@ -328,7 +328,7 @@ fn playing_input(
     let crate::replay::departure::ReceivingCut {
         previous, current, ..
     } = observed;
-    let timing = if super::finished(current) {
+    let timing = if super::is_finished(current) {
         Cut::Finished {
             music: crate::replay::music_request::reply(&current.wram)?,
             frames: if extra_finished.contains(&current.index) {

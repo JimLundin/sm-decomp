@@ -1,4 +1,4 @@
-use super::index::{Case, CaseId, IndexSnapshot, Start, valid_hash};
+use super::index::{Case, CaseId, IndexSnapshot, Start, is_valid_hash};
 use super::result::{CaseResult, Counts, Outcome};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, btree_map::Entry};
@@ -157,13 +157,13 @@ fn with_floor(
 fn is_valid_floor(floor: &Floor) -> bool {
     match (&floor.claim, &floor.expected) {
         (Claim::Behaviour, Outcome::Pass) => {
-            floor.counts.cuts != 0 && valid_hash(&floor.observation_sha256)
+            floor.counts.cuts != 0 && is_valid_hash(&floor.observation_sha256)
         }
         (Claim::Boundary, Outcome::Unsupported { .. }) => {
             if floor.counts.cuts == 0 {
                 floor.observation_sha256.is_empty()
             } else {
-                valid_hash(&floor.observation_sha256)
+                is_valid_hash(&floor.observation_sha256)
             }
         }
         _ => false,

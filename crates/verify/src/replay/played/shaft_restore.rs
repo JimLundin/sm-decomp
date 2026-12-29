@@ -241,7 +241,7 @@ fn check_work_edge(
             row: HALL,
             local_cut: 239,
         } => {
-            assert!(!super::finished(record));
+            assert!(!super::is_finished(record));
             assert_ne!(
                 outputs.station.shaft_actors.and_then(|turn| turn.figure),
                 None
@@ -251,7 +251,7 @@ fn check_work_edge(
             row: HALL,
             local_cut: 240,
         } => {
-            assert!(super::finished(record));
+            assert!(super::is_finished(record));
             assert_eq!(outputs.station.shaft_actors, None);
         }
         RowLocation {

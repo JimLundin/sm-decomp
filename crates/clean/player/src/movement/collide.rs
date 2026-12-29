@@ -55,7 +55,7 @@ const fn is_positive_heading(h: Heading) -> bool {
 }
 
 pub(crate) fn horizontal_heading(by: Fixed) -> Heading {
-    if by.negative() {
+    if by.is_negative() {
         Heading::Left
     } else {
         Heading::Right
@@ -63,7 +63,7 @@ pub(crate) fn horizontal_heading(by: Fixed) -> Heading {
 }
 
 pub(crate) fn vertical_heading(by: Fixed) -> Heading {
-    if by.negative() {
+    if by.is_negative() {
         Heading::Up
     } else {
         Heading::Down
@@ -366,7 +366,7 @@ impl Axis {
     }
 
     fn centre_slope(&self, slope: Slope, k: u16) -> Option<Moved> {
-        if self.heading.vertical() && k == cell(self.across.pixel()) {
+        if self.heading.is_vertical() && k == cell(self.across.pixel()) {
             self.slope(slope)
         } else {
             None
@@ -434,7 +434,7 @@ fn walked_slope(a: &Axis, slope: Slope) -> Fixed {
 }
 
 const fn across(heading: Heading, cell: GridCell) -> u16 {
-    if heading.vertical() {
+    if heading.is_vertical() {
         cell.x()
     } else {
         cell.y()

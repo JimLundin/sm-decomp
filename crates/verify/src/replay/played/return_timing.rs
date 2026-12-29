@@ -147,7 +147,7 @@ impl PassageTiming {
 }
 
 const fn turn_start(previous: &oracle_record::FrameRecord) -> WorkStart {
-    if super::finished(previous) {
+    if super::is_finished(previous) {
         WorkStart::Began
     } else {
         WorkStart::Continues
@@ -155,7 +155,7 @@ const fn turn_start(previous: &oracle_record::FrameRecord) -> WorkStart {
 }
 
 const fn turn_publication(current: &oracle_record::FrameRecord) -> PassagePublication {
-    if super::finished(current) {
+    if super::is_finished(current) {
         PassagePublication::Publishes
     } else {
         PassagePublication::Held

@@ -53,7 +53,7 @@ impl Native {
         prev: &FrameRecord,
         r: &FrameRecord,
     ) -> Option<Result<ExpectedCut, Outcome>> {
-        let publication = if crate::replay::played::platform::finished(r) {
+        let publication = if crate::replay::played::platform::is_finished(r) {
             PassagePublication::Publishes
         } else {
             PassagePublication::Held

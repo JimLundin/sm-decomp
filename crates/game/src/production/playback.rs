@@ -123,6 +123,6 @@ pub fn buttons(actions: Set<PadAction>) -> Buttons {
     ];
     bindings
         .into_iter()
-        .filter(|row| actions.contains(row.action))
+        .filter(|row| actions.has(row.action))
         .fold(Buttons::default(), |bits, row| bits.union(row.button))
 }

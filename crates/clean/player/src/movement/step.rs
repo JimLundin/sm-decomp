@@ -356,7 +356,7 @@ impl Samus {
         frame: &MovementFrame,
     ) -> HitSelection {
         let recoil = Recoil::of(start.pose);
-        let forward = seen(frame.pad, start.pose.facing).any(FORWARD);
+        let forward = seen(frame.pad, start.pose.facing).has_any(FORWARD);
         self.knockback
             .start_push(if recoil == Recoil::Recoils && forward {
                 Push::Down

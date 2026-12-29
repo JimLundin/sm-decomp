@@ -118,7 +118,7 @@ const fn plane_row(y: i16) -> u8 {
 }
 
 fn left_out(rows: SpriteSpan, column: u16, y: i16) -> Option<SpriteDecodedPlace> {
-    if rows.holds(y) {
+    if rows.can_hold(y) {
         Some(
             PlanePosition {
                 column,

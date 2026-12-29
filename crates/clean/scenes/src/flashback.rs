@@ -13,7 +13,7 @@ mod state;
 pub use brain::FightCue;
 pub use contacts::{EncounterTurn, ReturnDissolve, RoomPlay, ShotCandidate, ShotId, ShotKind};
 pub use content::{BurstSize, EncounterContent, RingLook, RingMotion};
-pub use encounter::{Effects, admits, beat};
+pub use encounter::{Effects, beat, can_admit};
 pub use palette::{FlashContents, FlashRow, ImagePalette};
 pub use pictures::{Art, FightDrawing, pictures};
 pub use rings::RingKnockback;

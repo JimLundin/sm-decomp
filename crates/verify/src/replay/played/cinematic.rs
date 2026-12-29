@@ -55,7 +55,7 @@ pub(super) fn observe(
 ) -> Result<(), super::Outcome> {
     plane(lanes, native, &video.committed)?;
     let ObservationLanes { expected, actual } = lanes;
-    if lit(native) && native.main_screen.contains(Layer::Objects) {
+    if is_lit(native) && native.main_screen.has(Layer::Objects) {
         let field = |picture: SpritePicture| Observation {
             field: "cinematic.sprites".into(),
             bytes: picture.draws(),
@@ -76,7 +76,7 @@ fn plane(
 ) -> Result<(), super::Outcome> {
     lanes.expected.push(light(native));
     lanes.actual.push(light(committed));
-    if lit(native) {
+    if is_lit(native) {
         shown_plane(lanes, native, committed)
     } else {
         Ok(())
@@ -92,7 +92,7 @@ fn shown_plane(
     let main = |registers| quantity("main", main_layers(registers).into());
     expected.push(main(native));
     actual.push(main(committed));
-    if native.main_screen.contains(Layer::Bg1) {
+    if native.main_screen.has(Layer::Bg1) {
         expected.extend(background(native));
         actual.extend(background(committed));
         if native.mode.is_mode7() {
@@ -113,7 +113,7 @@ pub(super) fn light(registers: &Registers) -> Observation {
     )
 }
 
-pub(super) const fn lit(registers: &Registers) -> bool {
+pub(super) const fn is_lit(registers: &Registers) -> bool {
     crate::replay::light::visible_brightness(registers) != 0
 }
 

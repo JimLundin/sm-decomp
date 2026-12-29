@@ -517,7 +517,7 @@ impl Approach {
             ..start_pose
         };
         let choices = player::movement::Choices::starting_in(pose);
-        let way = if motion.speed_x.negative() {
+        let way = if motion.speed_x.is_negative() {
             types::Side::Left
         } else {
             types::Side::Right

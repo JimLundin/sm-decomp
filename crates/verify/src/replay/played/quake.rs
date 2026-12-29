@@ -1,4 +1,4 @@
-use super::platform::finished;
+use super::platform::is_finished;
 use super::word;
 use crate::replay::compare::Observation;
 use crate::replay::result::Outcome;
@@ -126,12 +126,14 @@ pub(crate) fn expected(
         shaking_kind(wram, remaining)?,
     ];
     let state = word(&previous.wram, source::GAME_STATE)?;
-    let played =
-        if finished(previous) && finished(current) && matches!(state, PLAY_FADING_IN | PLAY) {
-            played_fields(previous, current, front_layer)?
-        } else {
-            Vec::new()
-        };
+    let played = if is_finished(previous)
+        && is_finished(current)
+        && matches!(state, PLAY_FADING_IN | PLAY)
+    {
+        played_fields(previous, current, front_layer)?
+    } else {
+        Vec::new()
+    };
     Ok(shown.into_iter().flatten().chain(played).collect())
 }
 

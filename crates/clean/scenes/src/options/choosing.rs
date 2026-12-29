@@ -24,12 +24,12 @@ pub(crate) fn choose(
     sounds: &mut Vec<EffectOffer>,
 ) -> OptionsState {
     let moved = cursor::options(cursor, actions, sounds);
-    if actions.contains(MenuAction::Back) {
+    if actions.has(MenuAction::Back) {
         OptionsState {
             stage: OptionsStage::Returning(moved),
             ..state
         }
-    } else if !actions.contains(MenuAction::Choose) {
+    } else if !actions.has(MenuAction::Choose) {
         OptionsState {
             stage: OptionsStage::Choosing(moved),
             ..state

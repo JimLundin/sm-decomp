@@ -19,7 +19,7 @@ impl NativePacket {
         }
     }
 
-    pub(crate) fn applies_to(&self, case: &Case) -> bool {
+    pub(crate) fn is_applicable_to(&self, case: &Case) -> bool {
         match self {
             Self::Audio(_) => case.inputs == InputProvider::NativeFrameInputs,
             Self::Sender(_) => {
@@ -34,7 +34,7 @@ impl Case {
     fn native_packet(&self) -> Result<&NativePacket, Outcome> {
         self.native_packet
             .as_ref()
-            .filter(|packet| packet.applies_to(self) && packet.is_valid())
+            .filter(|packet| packet.is_applicable_to(self) && packet.is_valid())
             .ok_or_else(|| super::data_failure(None, "native packet declaration"))
     }
 

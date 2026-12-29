@@ -91,7 +91,7 @@ impl Samus {
         if met == Met::Floor
             && situation.footing == Footing::Ball
             && moves.start.pose.body == Body::SpringBall
-            && t.frame.pad.any(types::button::JUMP)
+            && t.frame.pad.has_any(types::button::JUMP)
         {
             Some(Contact::Hop)
         } else {
@@ -218,7 +218,7 @@ impl Samus {
             });
         };
         let fitted = if changing.pose.action == Action::Morphing
-            && !t.frame.items.switched_on().contains(Item::MorphBall)
+            && !t.frame.items.switched_on().has(Item::MorphBall)
         {
             Fitted::Refused
         } else {
@@ -355,7 +355,7 @@ fn firing_pose(
 ) -> Option<crate::pose::Pose> {
     if new.body == Body::Upright
         && new.action == Action::Jumping
-        && frame.pressed.any(types::button::SHOOT)
+        && frame.pressed.has_any(types::button::SHOOT)
     {
         Some(new)
     } else {

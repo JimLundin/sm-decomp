@@ -3,7 +3,7 @@ use crate::replay::played::ReplayStop;
 pub(crate) mod delivery;
 pub(crate) mod indexed;
 
-use super::platform::{Controller, finished, polled};
+use super::platform::{Controller, is_finished, is_polled};
 use super::{Report, Stop, halted, rows::Rows, word};
 use crate::replay::compare::{Observation, ObservationLanes};
 use crate::replay::music_request::{self, QueueCommand};
@@ -369,7 +369,7 @@ impl Scenes {
         current: &FrameRecord,
         state: &intro::State,
     ) -> Result<ObservationLanes<Vec<Observation>>, Outcome> {
-        if !finished(current) || state.intro.stage == IntroStage::Begins {
+        if !is_finished(current) || state.intro.stage == IntroStage::Begins {
             not_begun(current, state)
         } else {
             self.begun(current, state)
@@ -403,7 +403,7 @@ fn not_begun(
 ) -> Result<ObservationLanes<Vec<Observation>>, Outcome> {
     let mut expected = brightness(brightness_of(&current.wram)?)?;
     let mut actual = brightness(state.intro.brightness)?;
-    if finished(current) {
+    if is_finished(current) {
         let function = word(&current.wram, source::CINEMATIC_ACTIVE)?;
         expected.push(Observation::encoded(
             "intro.stage",
@@ -551,7 +551,7 @@ fn admit_intro(rows: &mut Rows, part: Part, current: &FrameRecord) {
         Part::Delivery | Part::Flashback => FLASHBACK_MASKED,
     };
     rows.admit(BORROWED, masked);
-    if finished(current) {
+    if is_finished(current) {
         match part {
             Part::Flashback => rows.admit(&[FLASHBACK], &[]),
             Part::Delivery => rows.admit(&[DISCOVERY], &[]),
@@ -601,7 +601,7 @@ impl Progress {
     fn held_cut(self, current: FrameRecord) -> Self {
         Self {
             held: self.held.saturating_add(1),
-            began: if finished(&current) {
+            began: if is_finished(&current) {
                 current.clone()
             } else {
                 self.began
@@ -744,7 +744,7 @@ impl LastPages {
         current: &FrameRecord,
     ) -> Result<ObservationLanes<Vec<Observation>>, Outcome> {
         use rooms::doors::PassageWork;
-        let work = if finished(current) {
+        let work = if is_finished(current) {
             PassageWork::Ready
         } else {
             PassageWork::Pending
@@ -989,12 +989,12 @@ fn frame_input(
         current,
     }: InputCut<'_>,
 ) -> Result<ScriptTurn, Outcome> {
-    if polled(previous) && word(&previous.wram, source::JOYPAD1_LASTKEYS)? != controller.held {
+    if is_polled(previous) && word(&previous.wram, source::JOYPAD1_LASTKEYS)? != controller.held {
         Err(data_failure(None, "played pad alignment"))
     } else {
         Ok(())
     }?;
-    let fight = if finished(current) {
+    let fight = if is_finished(current) {
         finished_fight(part, began, current)?
     } else {
         FightInput::Integrated
@@ -1155,7 +1155,7 @@ pub(super) fn suit_tint(record: &FrameRecord, Palette(shown): &Palette) -> Resul
     const SUIT: std::ops::Range<usize> = 192..208;
     let display = crate::ppu::registers(&record.ppu);
     let missing = || data_failure(Some(record.index), "Intro fight suit drawing");
-    if !super::cinematic::lit(&display) || !display.main_screen.contains(Layer::Objects) {
+    if !super::cinematic::is_lit(&display) || !display.main_screen.has(Layer::Objects) {
         Err(missing())
     } else {
         Ok(())
@@ -1254,7 +1254,7 @@ impl Reading {
         record: &FrameRecord,
         page: IntroStage,
     ) -> Result<intro::State, Outcome> {
-        if !finished(record)
+        if !is_finished(record)
             || intro_mode(&record.wram)?.is_none()
             || word(&record.wram, LANGUAGE)? != 0
         {
@@ -1281,7 +1281,7 @@ impl Reading {
         current: &FrameRecord,
         content: &IntroContent,
     ) -> Result<ExpectedCut, Outcome> {
-        let IntroObservations { semantics, outputs } = if finished(current) {
+        let IntroObservations { semantics, outputs } = if is_finished(current) {
             self.expected_finished(began, current, content)?
         } else {
             IntroObservations::lag(self.part, brightness_of(&current.wram)?)?

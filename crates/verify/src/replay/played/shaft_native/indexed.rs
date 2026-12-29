@@ -180,13 +180,13 @@ impl Selection {
             ..
         } = turn;
         let shaft = witnesses.shaft()?;
-        (if shaft.actors(place) {
+        (if shaft.has_actors(place) {
             Ok(())
         } else {
             Err(data_failure(Some(cut), "shaft picture actor trace"))
         })?;
         let writers = witnesses.room_video()?;
-        let elevator = if shaft.elevator.contains(place)
+        let elevator = if shaft.elevator.has(place)
             && matches!(word(previous, 0x0998)?, 32 | 33)
             && matches!(word(current, 0x0998)?, 32 | 33)
         {

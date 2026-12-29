@@ -1,5 +1,5 @@
 use super::super::background::{HEIGHT, TiledLayer, WIDTH};
-use super::{Layer, Registers, SpritePicture, VideoWords, art, lit, oam_bytes};
+use super::{Layer, Registers, SpritePicture, VideoWords, art, is_lit, oam_bytes};
 use crate::replay::{
     data_failure,
     result::Outcome,
@@ -20,7 +20,7 @@ const BACKDROP: u8 = 0x20;
 
 pub(super) fn check(record: &FrameRecord, video: &Video, cut: u64) -> Result<(), Outcome> {
     let native = crate::ppu::registers(&record.ppu);
-    if !lit(&native) || (is_plain_display(&native) && is_plain_display(&video.committed)) {
+    if !is_lit(&native) || (is_plain_display(&native) && is_plain_display(&video.committed)) {
         Ok(())
     } else {
         compare_shown(record, video, &native, cut)
@@ -121,7 +121,7 @@ fn is_plain_display(view: &Registers) -> bool {
         && select & 0xc0 == 0
         && layers & 0x31 == 0
         && (!view.mode.is_mode7()
-            || !view.main_screen.contains(Layer::Bg1)
+            || !view.main_screen.has(Layer::Bg1)
             || (select & 1 == 0 && art::mosaic(view).get() == 1))
 }
 
@@ -252,8 +252,7 @@ impl Picture {
             hidden.insert(Layer::Objects);
         }
         let get = |layers: Layers, mask: Layers| {
-            let shown =
-                |layer| layers.contains(layer) && !(hidden.contains(layer) && mask.contains(layer));
+            let shown = |layer| layers.has(layer) && !(hidden.has(layer) && mask.has(layer));
             pixel(
                 view,
                 palette,

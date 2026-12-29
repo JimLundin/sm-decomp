@@ -67,7 +67,7 @@ pub struct CaseResult {
 
 impl CaseResult {
     #[must_use]
-    pub fn passed(&self) -> bool {
+    pub fn has_passed(&self) -> bool {
         self.outcome == Outcome::Pass
     }
 }

@@ -198,8 +198,8 @@ impl Reading {
         let pose = self.pose;
         let moment = self.moment;
         match test {
-            Test::Held(b) => seen(moment.pad, pose.facing).any(b),
-            Test::Pressed(b) => seen(moment.pressed, pose.facing).any(b),
+            Test::Held(b) => seen(moment.pad, pose.facing).has_any(b),
+            Test::Pressed(b) => seen(moment.pressed, pose.facing).has_any(b),
             Test::Not(t) => !self.is_test_met(t),
             Test::Aimed(aims) => aims.contains(&pose.aim),
             Test::Gun(gun) => pose.gun == gun,
@@ -208,7 +208,7 @@ impl Reading {
             Test::Action(actions) => actions.contains(&pose.action),
             Test::Doing(doings) => doings.contains(&self.situation.doing),
             Test::Airborne => moment.support == PoseSupport::Airborne,
-            Test::With(items) => items.iter().any(|&i| moment.items.contains(i)),
+            Test::With(items) => items.iter().any(|&i| moment.items.has(i)),
             Test::Moving => moment.speed != ZERO,
             Test::Met(met) => moment.met == Some(met),
         }

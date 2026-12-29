@@ -78,7 +78,7 @@ impl Vertical {
     pub(crate) fn ascent(self) -> Ascent {
         match self.phase {
             Phase::Rising => Ascent::Rising,
-            Phase::Ground if self.speed.negative() => Ascent::Rising,
+            Phase::Ground if self.speed.is_negative() => Ascent::Rising,
             Phase::Ground | Phase::GroundFalling | Phase::Falling | Phase::Moonfall => {
                 Ascent::NotRising
             }
@@ -88,7 +88,7 @@ impl Vertical {
     pub(crate) fn drawing_heading(self) -> DrawVerticalHeading {
         match self.phase {
             Phase::Falling | Phase::GroundFalling => DrawVerticalHeading::Down,
-            Phase::Ground if !self.speed.negative() && self.speed != ZERO => {
+            Phase::Ground if !self.speed.is_negative() && self.speed != ZERO => {
                 DrawVerticalHeading::Down
             }
             Phase::Ground | Phase::Rising | Phase::Moonfall => DrawVerticalHeading::UpOrStill,
@@ -134,12 +134,12 @@ impl Vertical {
     }
 
     pub(crate) fn end_rise(&mut self, doing: Doing, pad: Buttons) {
-        let lets_go = !pad.any(JUMP)
+        let lets_go = !pad.has_any(JUMP)
             && matches!(
                 doing,
                 Doing::StraightJump | Doing::Spinning | Doing::WallJumping | Doing::Hop
             );
-        let spent = !self.speed.negative() && self.speed != ZERO;
+        let spent = !self.speed.is_negative() && self.speed != ZERO;
         if self.phase == Phase::Rising && (lets_go || spent) {
             self.fall_from_rest();
         }
@@ -152,8 +152,8 @@ impl Vertical {
         let Wrapping(speed) = self.speed.to_8_8();
         if self.phase == Phase::Falling
             && doing == Doing::Spinning
-            && f.pressed.any(JUMP)
-            && f.items.switched_on().contains(Item::SpaceJump)
+            && f.pressed.has_any(JUMP)
+            && f.items.switched_on().has(Item::SpaceJump)
             && r.space_jump.contains(&speed)
         {
             self.jump(dash, &t.frame.items, t.rules);
@@ -166,7 +166,7 @@ impl Vertical {
         frame: &MovementFrame,
         rules: &MovementRules,
     ) {
-        if frame.pressed.any(JUMP) {
+        if frame.pressed.has_any(JUMP) {
             self.jump(dash, &frame.items, rules);
         } else {
             self.phase = Phase::Moonfall;
@@ -200,7 +200,7 @@ impl Vertical {
     }
 
     fn walk_off(&mut self) {
-        if self.speed.negative() {
+        if self.speed.is_negative() {
             self.phase = Phase::Rising;
         } else {
             self.fall_from_rest();

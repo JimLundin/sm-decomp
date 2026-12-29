@@ -488,7 +488,7 @@ const fn return_phase_of(
 ) -> Option<rooms::doors::Phase> {
     use rooms::doors::{Phase, WorkFrames};
 
-    if has_slide_ended(slide_status) && super::finished(record) {
+    if has_slide_ended(slide_status) && super::is_finished(record) {
         Some(Phase::Landing(WorkFrames::LOWEST))
     } else {
         arriving_phase(record, slide_status, actors)

@@ -328,7 +328,7 @@ impl Played {
             .compared_state(previous, current)
             .ok_or_else(|| data_failure(None, "played discovery native observations"))?
             .fields()?;
-        if super::played::platform::finished(current) {
+        if super::played::platform::is_finished(current) {
             let dormant = DiscoveryState::dormant();
             let actual = observations::state(
                 state.unwrap_or(&dormant),

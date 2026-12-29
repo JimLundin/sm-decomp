@@ -399,12 +399,12 @@ impl Samus {
 
     fn near_wall<W: World>(&mut self, t: &mut MovementTurn<W>) -> Asked<WallTest, W> {
         let frame = t.frame;
-        let heading = if frame.pad.any(LEFT) {
+        let heading = if frame.pad.has_any(LEFT) {
             Heading::Right
         } else {
             Heading::Left
         };
-        if self.choices.is_continuing_spin(self.pose) && frame.pad.any(SIDES) {
+        if self.choices.is_continuing_spin(self.pose) && frame.pad.has_any(SIDES) {
             let from = self.bounds(t);
             let tested = t.sideways(from.axis(heading, t.rules.wall_reach, Probe::NearWall))?;
             self.take_result(&tested);
@@ -480,7 +480,7 @@ const fn wall_response(stop: Option<Stop>, spin: SpinTurn, pressed: Buttons) -> 
         (None, _) => WallTest::Neither,
         (Some(_), SpinTurn::NotFarEnough) => WallTest::Readied,
         (Some(_), SpinTurn::FarEnough) => {
-            if pressed.any(JUMP) {
+            if pressed.has_any(JUMP) {
                 WallTest::Kicked
             } else {
                 WallTest::Neither

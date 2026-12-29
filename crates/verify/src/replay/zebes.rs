@@ -252,7 +252,7 @@ fn admission_failure(cut: u64, fault: &game::production::AdmissionFault) -> Outc
 }
 
 pub(crate) const fn cadence(record: &FrameRecord) -> Cut {
-    if super::played::platform::finished(record) {
+    if super::played::platform::is_finished(record) {
         Cut::Finished
     } else {
         Cut::BorrowedLag

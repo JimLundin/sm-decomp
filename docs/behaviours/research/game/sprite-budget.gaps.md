@@ -45,7 +45,7 @@ receipt and the played runs don't see either.
 Two producers refuse a wrapping picture that would reach the table's end before handing it over:
 `production::weapons::draw_flying` (`Unsupported::BeamDrawing`) and
 `production::blackout::body::prepare` (`Fault::StandingPicture`). Both ask the model through
-`NmiBatch::is_overflowing`, which is `TableSize::reaches_the_end`: `u + n` at least `S`,
+`NmiBatch::is_overflowing`, which is `TableSize::can_reach_end`: `u + n` at least `S`,
 the reach of `WrappingDrawWraps`. The engine holds no count of its own (#1353). The blackout's
 check used to pass a picture ending exactly on the last slot. Each refusal is its domain's scope
 limit; its round replaces it with the wrapped picture.

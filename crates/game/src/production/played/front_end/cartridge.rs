@@ -75,7 +75,7 @@ impl Cartridge {
             return None;
         };
         self.started().filter(|run| {
-            !self.files.contains(slot) && run.restart.destination == save_files::Destination::Intro
+            !self.files.has(slot) && run.restart.destination == save_files::Destination::Intro
         })
     }
 

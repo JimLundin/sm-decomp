@@ -84,7 +84,7 @@ pub(super) fn frame_end(
     record: &oracle_record::FrameRecord,
     controller: Controller,
 ) -> scenes::menu::FrameEnd {
-    if super::finished(record) {
+    if super::is_finished(record) {
         scenes::menu::FrameEnd::OneFinished(pressed(controller))
     } else {
         scenes::menu::FrameEnd::NoneFinished
@@ -103,7 +103,7 @@ enum FrameState {
 
 impl FrameState {
     const fn of(record: &FrameRecord) -> Self {
-        if super::finished(record) {
+        if super::is_finished(record) {
             Self::Finished
         } else {
             Self::Open

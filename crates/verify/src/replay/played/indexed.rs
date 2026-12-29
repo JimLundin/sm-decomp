@@ -400,7 +400,7 @@ fn tail(mut room: AdmittedRoom, case: &Case, result: &mut runner::Receipt) -> Re
 fn tail_coverage(case: &Case) -> Result<TailCoverage, Outcome> {
     if case
         .checked_expectations(&TAIL_NAMES)?
-        .declares(RETREAT_BODY)
+        .has_field(RETREAT_BODY)
     {
         Ok(TailCoverage::Retreat)
     } else {

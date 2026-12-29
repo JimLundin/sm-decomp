@@ -11,7 +11,7 @@ pub enum Spin {
 
 impl Spin {
     fn jumping(switched_on: &Set<Item>) -> Self {
-        if switched_on.contains(Item::SpaceJump) {
+        if switched_on.has(Item::SpaceJump) {
             Self::SpaceJump
         } else {
             Self::Plain
@@ -46,7 +46,7 @@ impl Equipment {
 
 impl From<Set<Item>> for Equipment {
     fn from(switched_on: Set<Item>) -> Self {
-        let spin = if switched_on.contains(Item::ScrewAttack) {
+        let spin = if switched_on.has(Item::ScrewAttack) {
             Spin::ScrewAttack
         } else {
             Spin::jumping(&switched_on)

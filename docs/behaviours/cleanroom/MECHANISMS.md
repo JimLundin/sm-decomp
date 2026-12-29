@@ -165,7 +165,7 @@ holds, waits, music requests, phases and hand-on.
 Scenes, Actors and palette effects use `types::program::clip::Clip<T>` for fixed holds.
 Each `Show` names a picture or a run of colours and its hold in `program::Frames`.
 Each starts at `clip::START` and uses `clip::run`. Actors and palette effects validate
-the saved cursor of a checked sequence of shows with `clip::admits`. When playback ends,
+the saved cursor of a checked sequence of shows with `clip::can_admit`. When playback ends,
 `scenes::clip::advanced` keeps the last picture, Actors retires the effect and palette
 effects free the place. A palette look replacement keeps the destination and show width.
 

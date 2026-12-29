@@ -2301,7 +2301,7 @@ fn speed_x(samus: &Samus) -> Signed {
 
 fn speed_y(speed: Fixed) -> Signed {
     Signed {
-        sign: if speed.negative() {
+        sign: if speed.is_negative() {
             Sign::Negative
         } else {
             Sign::Positive
@@ -4067,7 +4067,7 @@ fn check_getaway_request(
         let mut room = vector.room();
         room.enemies.clear();
         let unclipped = ordinary_cut(&mut vector.before.samus(), frame, body, &room);
-        let direction = if attempt.value().negative() {
+        let direction = if attempt.value().is_negative() {
             Direction::Left
         } else {
             Direction::Right

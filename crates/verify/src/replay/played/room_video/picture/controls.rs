@@ -2,7 +2,7 @@
 
 use super::{
     OAM_SPRITES, Outcome, SHAFT_HUD_LINES, SpritePicture, TiledLayer, Video, compare_arrival_hud,
-    compare_shaft_backdrop, lit, picture_origin, read_tile, texel_address,
+    compare_shaft_backdrop, is_lit, picture_origin, read_tile, texel_address,
 };
 use crate::replay::played::ReplayStop;
 use crate::replay::played::rows::RowLocation;
@@ -422,7 +422,7 @@ fn first_light_shows_the_ready_common_sprite_colour() -> Result<(), Outcome> {
         Playback::new(seed, controller, 1..=194),
         |current, cut, _| {
             if cut >= 192 {
-                assert_eq!(lit(&current.view()?.video.video.committed), cut == 194);
+                assert_eq!(is_lit(&current.view()?.video.video.committed), cut == 194);
             }
             Ok(())
         },
@@ -430,7 +430,7 @@ fn first_light_shows_the_ready_common_sprite_colour() -> Result<(), Outcome> {
     assert_eq!(ReplayStop { held, stop }, ReplayStop::expected_end(194));
     let sample = rows.record(194)?;
     let native = crate::ppu::registers(&sample.ppu);
-    assert!(lit(&native));
+    assert!(is_lit(&native));
     let sprites = SpritePicture::published(&sample.oam, &native)?;
     let ink = sprites.ink(&sample.vram)?;
     let hits = Vec::from_iter(ink.iter().filter(|pixel| pixel.x == 136 && pixel.y == 93));

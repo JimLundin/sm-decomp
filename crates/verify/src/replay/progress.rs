@@ -365,7 +365,7 @@ fn modelled_membership(
     progress: &Progress,
     &EventBit { event, label, .. }: &EventBit,
 ) -> Result<Observation, Outcome> {
-    let membership = if progress.events.contains(event) {
+    let membership = if progress.events.has(event) {
         Membership::Present
     } else {
         Membership::Absent

@@ -3,7 +3,7 @@ use core::num::Wrapping;
 use scenes::flashback::{
     Art, Brain, BrainPhase, BurstPlace, ClipImage, DrawRank, Effects, EncounterContent,
     EncounterState, FightCue, FightDrawing, FlashBeats, FlashbackBurst, PairSchedule, PendingStart,
-    PriorHits, Ring, RingLook, RingMotion, RingPath, RoomBackgroundY, Rules, admits, pictures,
+    PriorHits, Ring, RingLook, RingMotion, RingPath, RoomBackgroundY, Rules, can_admit, pictures,
 };
 use std::collections::BTreeMap;
 
@@ -395,7 +395,11 @@ impl ProgramTrace {
         let TomlCheckpoint(restored) =
             toml::from_str(&saved).expect("the encounter state restores");
         assert_eq!(&restored, checkpoint, "{} saved state", self.id);
-        assert!(admits(&restored, content), "{} admits checkpoint", self.id);
+        assert!(
+            can_admit(&restored, content),
+            "{} admits checkpoint",
+            self.id
+        );
         let restored_cuts = self.run(restored, content, prefix.len());
         assert_eq!(restored_cuts, suffix, "{} restored suffix", self.id);
     }
@@ -517,16 +521,16 @@ fn burst_state(&BurstAdmissionCase { place, clip }: &BurstAdmissionCase) -> Enco
 fn active_brain_and_rings_require_shows_within_their_holds() {
     let content = vectors().picture_programs.content();
     let state = EncounterState::before_encounter(RoomBackgroundY(0));
-    assert!(admits(&state, &content));
+    assert!(can_admit(&state, &content));
     let admitted_brain: Vec<Cursor> = [cursor(0, 2), cursor(0, 3), cursor(2, 1), START]
         .into_iter()
-        .filter(|&breath| admits(&with_brain(&state, breath), &content))
+        .filter(|&breath| can_admit(&with_brain(&state, breath), &content))
         .collect();
     assert_eq!(admitted_brain, [cursor(0, 2)], "brain cursors");
 
     let admitted_ring: Vec<Cursor> = [cursor(1, 3), cursor(1, 4), cursor(4, 1), START]
         .into_iter()
-        .filter(|&clip| admits(&with_first_ring(&state, clip), &content))
+        .filter(|&clip| can_admit(&with_first_ring(&state, clip), &content))
         .collect();
     assert_eq!(admitted_ring, [cursor(1, 3)], "ring cursors");
 }
@@ -582,7 +586,7 @@ fn burst_cursors_use_their_places_delay_and_program() {
     let admitted = Vec::from_iter(
         burst_candidates()
             .into_iter()
-            .filter(|case| admits(&burst_state(case), &content)),
+            .filter(|case| can_admit(&burst_state(case), &content)),
     );
     assert_eq!(
         admitted,

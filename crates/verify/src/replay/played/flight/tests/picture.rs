@@ -50,7 +50,7 @@ fn played_flight_compares_the_picture_on_its_publication_cut() {
 }
 
 const fn work_start(previous: &FrameRecord) -> Option<flight::WorkStart> {
-    if played::finished(previous) {
+    if played::is_finished(previous) {
         Some(flight::WorkStart)
     } else {
         None

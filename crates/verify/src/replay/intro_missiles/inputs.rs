@@ -1,5 +1,5 @@
 use super::{data_failure, word};
-use crate::replay::{played::platform::finished, readers::CutTape, result::Outcome, weapons};
+use crate::replay::{played::platform::is_finished, readers::CutTape, result::Outcome, weapons};
 use game::production::{
     Production, ProductionOutputs,
     intro_missile_scope::{Input, Presentation, Turn},
@@ -121,7 +121,7 @@ fn opportunity(previous: &FrameRecord, frame: &FrameRecord) -> Result<Opportunit
     } else {
         PriorWork::Waits
     };
-    let ending = if finished(frame) {
+    let ending = if is_finished(frame) {
         CutEnd::Finished
     } else {
         CutEnd::Unfinished
@@ -135,7 +135,7 @@ fn opportunity(previous: &FrameRecord, frame: &FrameRecord) -> Result<Opportunit
         }
         (PriorWork::Runs, CutEnd::Finished, FightVisibility::Hidden) => Presentation::Hidden,
         (PriorWork::Waits, CutEnd::Finished, _) => {
-            if finished(previous) {
+            if is_finished(previous) {
                 Presentation::Hold
             } else {
                 Presentation::Publish

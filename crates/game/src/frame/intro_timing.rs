@@ -316,7 +316,7 @@ pub(in crate::production) fn motion(
     items: types::Set<types::Item>,
 ) -> Result<super::intro_rooms::Motion<'_>, intro::Fault> {
     use player::appearance::{GrappleActivity, PulseObservations, Reading};
-    if items.contains(types::Item::SpeedBooster) || items.contains(types::Item::GrappleBeam) {
+    if items.has(types::Item::SpeedBooster) || items.has(types::Item::GrappleBeam) {
         Err(intro::Fault::UnsupportedEquipment)
     } else {
         Ok(super::intro_rooms::Motion {

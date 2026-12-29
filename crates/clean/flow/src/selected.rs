@@ -21,7 +21,7 @@ pub struct SelectedFrame<Turn> {
 impl SelectedFrame<System> {
     #[must_use]
     pub fn from_selection(selection: Set<System>) -> Self {
-        let selected = |system| Some(system).filter(|&key| selection.contains(key));
+        let selected = |system| Some(system).filter(|&key| selection.has(key));
         Self {
             systems: SelectedSystems {
                 movement: selected(System::Movement),

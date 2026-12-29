@@ -1,6 +1,6 @@
 use super::compare::{Observation, encode};
 use super::index::Case;
-use super::played::{explosion, open_rows, platform::finished, rows::Rows};
+use super::played::{explosion, open_rows, platform::is_finished, rows::Rows};
 use super::readers::{
     ActualReader, AdmittedCase, CutTape, ExpectedCut, ExpectedReader, InputReader,
 };
@@ -234,7 +234,7 @@ fn carry_zebes(
 impl CarriedZebes {
     fn advance(mut self, rows: &mut Rows, cut: u64) -> Result<Self, Outcome> {
         let current = rows.successor(cut, &self.last)?;
-        if finished(&self.last) {
+        if is_finished(&self.last) {
             let _ = shared_random::advance_random(&mut self.random);
         }
         let output = self

@@ -173,7 +173,7 @@ fn finish_appearance<C: AppearanceContent>(
         pulse: pulsed,
         outcome: hurt_colours,
     } = palette_pulse(hurt_count, frame.palette, inputs, content);
-    let passage_entry = if parts.contains(FramePart::PassageEntry) {
+    let passage_entry = if parts.has(FramePart::PassageEntry) {
         at_the_door(inputs.figure_after, inputs.shoot_held, inputs.charge)
     } else {
         None
@@ -224,7 +224,7 @@ fn post_movement_draw(
     frame: &AppearanceFrame,
     count: HurtCount,
 ) -> MovementDrawing {
-    if frame.parts.contains(FramePart::Drawing) {
+    if frame.parts.has(FramePart::Drawing) {
         MovementDrawing {
             sound: spin_end(state.kept_action, frame.inputs.figure_after.pose.action),
             appearance: drawn(count, state.drawn_energy, frame.inputs.energy),
@@ -241,13 +241,13 @@ fn post_movement_draw(
 }
 
 fn prepare_appearance(state: Appearance, frame: &AppearanceFrame) -> Appearance {
-    let mut next = if frame.parts.contains(FramePart::Initialization) {
+    let mut next = if frame.parts.has(FramePart::Initialization) {
         Appearance::initialized(frame.inputs.energy)
     } else {
         state
     }
     .after_item_controls(frame.item_controls);
-    if frame.parts.contains(FramePart::Preparation) {
+    if frame.parts.has(FramePart::Preparation) {
         next.prepare_action(frame.inputs.figure.pose.action);
     }
     next
@@ -266,7 +266,7 @@ fn appearance_motion<C: AppearanceContent>(
     content: &C,
     rules: &AppearanceRules,
 ) -> Result<AppearanceMotion, AppearanceRefusal> {
-    let motion = if frame.parts.contains(FramePart::Movement) {
+    let motion = if frame.parts.has(FramePart::Movement) {
         let moved = move_her(state.animation, (&frame.inputs, sound), content, rules)?;
         AppearanceMotion {
             animation: moved.animation,
@@ -333,7 +333,7 @@ fn move_her(
     if let Some(offer) = footstep {
         let _ = sound.at_offer(offer).map_err(AppearanceRefusal::Sound)?;
     }
-    let (from, clip, starting_progress) = if inputs.moves.contains(MoveEvent::ForcedRecoil) {
+    let (from, clip, starting_progress) = if inputs.moves.has(MoveEvent::ForcedRecoil) {
         let restarted = at_start.with_progress(recoil_restart(inputs, clip_after));
         (inputs.figure_after, clip_after, restarted)
     } else {

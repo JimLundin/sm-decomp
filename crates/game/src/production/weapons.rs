@@ -389,7 +389,7 @@ fn is_launching(input: &projectiles::UpdateInput) -> bool {
 }
 
 const fn shots_fit(used: render::budget::SlotsUsed, pieces: Pieces) -> Result<(), ProductionFault> {
-    if budget::Rules::REFERENCE.slots.reaches_the_end(used, pieces) {
+    if budget::Rules::REFERENCE.slots.can_reach_end(used, pieces) {
         Err(unsupported(Unsupported::BeamDrawing))
     } else {
         Ok(())

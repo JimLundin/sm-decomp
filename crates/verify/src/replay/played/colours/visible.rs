@@ -16,7 +16,7 @@ const HUD_LINES: usize = 31;
 
 pub(in crate::replay::played) fn shown(record: &FrameRecord) -> Result<Shown, Outcome> {
     let display = crate::ppu::registers(&record.ppu);
-    if super::super::cinematic::lit(&display) {
+    if super::super::cinematic::is_lit(&display) {
         lit(record, &display).map(Samples::into_shown)
     } else {
         Ok(std::array::repeat(Sample::Unused))
@@ -30,13 +30,13 @@ fn lit(record: &FrameRecord, display: &Registers) -> Result<Samples, Outcome> {
         _ => HEIGHT,
     };
     for band in background_bands(rows) {
-        if display.main_screen.contains(band.layer)
-            || (band.layer == Layer::Bg3 && display.sub_screen.contains(band.layer))
+        if display.main_screen.has(band.layer)
+            || (band.layer == Layer::Bg3 && display.sub_screen.has(band.layer))
         {
             background(record, display, band, &mut seen)?;
         }
     }
-    if display.main_screen.contains(Layer::Objects) {
+    if display.main_screen.has(Layer::Objects) {
         let picture = sprites::SpritePicture::published(&record.oam, display)?;
         for tile in picture.tiles(0..OAM_SPRITES) {
             object(record, &tile, &mut seen)?;

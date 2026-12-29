@@ -40,7 +40,7 @@ impl RowWindow {
         self.row == row && self.first <= first && first <= last && last <= self.last
     }
 
-    pub(crate) fn contains(&self, place: RowLocation<&str>) -> bool {
+    pub(crate) fn has(&self, place: RowLocation<&str>) -> bool {
         self.is_covering(place.row, place.local_cut, place.local_cut)
     }
 
@@ -132,7 +132,7 @@ impl FrontEnd {
     }
 
     pub(crate) fn is_hud_visible(&self, place: RowLocation<&str>) -> bool {
-        self.opening_hud.contains(place)
+        self.opening_hud.has(place)
     }
 }
 

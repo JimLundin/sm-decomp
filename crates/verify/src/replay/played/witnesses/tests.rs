@@ -165,7 +165,7 @@ fn witness_windows_include_both_cuts_of_the_named_row() {
         RowLocation::new("hall", 242),
         RowLocation::new("shaft", 239),
     ];
-    let covered = Vec::from_iter(places.into_iter().filter(|&place| window.contains(place)));
+    let covered = Vec::from_iter(places.into_iter().filter(|&place| window.has(place)));
     assert_eq!(
         covered,
         [RowLocation::new("hall", 239), RowLocation::new("hall", 241)]

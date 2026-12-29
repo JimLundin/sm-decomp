@@ -219,7 +219,7 @@ the frame's first sprites under `Wrapping`.
   - `PastTheEndLandsBeyond` (`Placement::Beyond`, `SLOTS_PER_SETTING`)
   - `PastTheReachRefused` (`TableSize::reach`)
   - `WrappingDrawTakesTheNextSlots` (`LARGEST_TABLE`, `REFERENCE_SLOTS`, `SMALLEST_TABLE`)
-  - `WrappingDrawWraps` (`TableSize::reaches_the_end`, `TableSize::wrapped`)
+  - `WrappingDrawWraps` (`TableSize::can_reach_end`, `TableSize::wrapped`)
 - [clean/render/src/budget/draws.rs](../../../crates/clean/render/src/budget/draws.rs)
   - `CappedDrawStopsWhenFull` (`Placing::Capped`)
   - `FrameBeginsEmpty` (`SlotsUsed::NONE`)
