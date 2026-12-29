@@ -1,11 +1,11 @@
-use super::{Discovery, DiscoveryOrder, DiscoveryRefusal, DiscoveryState, Frame};
+use super::{Discovery, DiscoveryError, DiscoveryOrder, DiscoveryState, Frame};
 use crate::production::{AdmissionFault, Production, Rules, SceneContent, SceneFrame};
 use crate::{IntroState, ModeState};
-use data::assets::discovery::{PictureRefusal, Scene};
+use data::assets::discovery::{PictureError, Scene};
 use data::spritemap::{Spritemap, SpritemapEntry};
 use flow::modes::OpeningMusicState;
 use scenes::discovery::scene::{
-    DiscoveryScene, DrawingRef, DropletContent, FragmentContent, PaletteRef, ProductionRefusal,
+    DiscoveryScene, DrawingRef, DropletContent, FragmentContent, PaletteRef, ProductionError,
     ShellPictures, SpriteRef, Track,
 };
 use scenes::discovery::state::{
@@ -18,15 +18,12 @@ use types::Pair;
 use types::program::clip::show;
 use types::program::{Frames, Program, Step, StepIndex};
 
-const BAD_DRAWING: DiscoveryRefusal = DiscoveryRefusal::Picture(PictureRefusal::Drawing);
-const BAD_PALETTE: DiscoveryRefusal = DiscoveryRefusal::Picture(PictureRefusal::Palette);
-const FRAGMENT_COUNT: DiscoveryRefusal =
-    DiscoveryRefusal::Production(ProductionRefusal::FragmentCount);
-const HATCH_MARKER: DiscoveryRefusal = DiscoveryRefusal::Production(ProductionRefusal::HatchMarker);
-const DROPLET_DESCENT: DiscoveryRefusal =
-    DiscoveryRefusal::Production(ProductionRefusal::DropletDescent);
-const FRAGMENT_TRACK: DiscoveryRefusal =
-    DiscoveryRefusal::Production(ProductionRefusal::FragmentTrack);
+const BAD_DRAWING: DiscoveryError = DiscoveryError::Picture(PictureError::Drawing);
+const BAD_PALETTE: DiscoveryError = DiscoveryError::Picture(PictureError::Palette);
+const FRAGMENT_COUNT: DiscoveryError = DiscoveryError::Production(ProductionError::FragmentCount);
+const HATCH_MARKER: DiscoveryError = DiscoveryError::Production(ProductionError::HatchMarker);
+const DROPLET_DESCENT: DiscoveryError = DiscoveryError::Production(ProductionError::DropletDescent);
+const FRAGMENT_TRACK: DiscoveryError = DiscoveryError::Production(ProductionError::FragmentTrack);
 
 const SPRITE: SpriteRef = SpriteRef {
     drawing: DrawingRef(0),

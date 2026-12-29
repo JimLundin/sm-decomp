@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use game::production::played::discovery::{
-    CutEnd, Discovery, DiscoveryRefusal, DiscoveryRequest, Frame, RoomView,
+    CutEnd, Discovery, DiscoveryError, DiscoveryRequest, Frame, RoomView,
 };
 use types::Pair;
 use verify::replay::{
@@ -46,7 +46,7 @@ impl Hatches {
     fn scene(
         &self,
         hatch: scenes::discovery::scene::PictureShow,
-    ) -> Result<Discovery, DiscoveryRefusal> {
+    ) -> Result<Discovery, DiscoveryError> {
         use data::assets::discovery::Scene;
         use data::spritemap::{Spritemap, SpritemapEntry};
         use scenes::discovery::scene::{DiscoveryScene, ShellPictures};
@@ -310,8 +310,8 @@ fn an_unresolved_hatch_drawing_is_refused_at_admission() {
     shows.drawing = scenes::discovery::scene::DrawingRef(1);
     assert_eq!(
         scenes.scene(hatch),
-        Err(DiscoveryRefusal::Picture(
-            data::assets::discovery::PictureRefusal::Drawing
+        Err(DiscoveryError::Picture(
+            data::assets::discovery::PictureError::Drawing
         ))
     );
 }
