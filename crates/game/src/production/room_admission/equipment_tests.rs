@@ -37,7 +37,6 @@ fn selected_run() -> RunSnapshot {
                 items: in_use
                     .items
                     .members()
-                    .into_iter()
                     .chain([types::Item::SpringBall])
                     .collect(),
                 unnamed: UnnamedParts(1),

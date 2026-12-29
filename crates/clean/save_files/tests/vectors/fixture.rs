@@ -109,7 +109,6 @@ fn area_of(code: u16) -> StoredArea {
 
 fn members_word<K: Enum + Copy>(set: &Set<K>) -> u16 {
     set.members()
-        .into_iter()
         .filter(|&member| member.into_usize() < WORD_BITS)
         .fold(0, |word, member| word | 1 << member.into_usize())
 }
@@ -127,17 +126,14 @@ fn defeat_flag(area: Area, kind: BossKind) -> usize {
         .wrapping_add(kind.into_usize())
 }
 
-fn defeat_flags(area: Area, kinds: Set<BossKind>) -> impl Iterator<Item = usize> {
-    kinds
-        .members()
-        .into_iter()
-        .map(move |kind| defeat_flag(area, kind))
+fn defeat_flags(area: Area, kinds: &Set<BossKind>) -> impl Iterator<Item = usize> {
+    kinds.members().map(move |kind| defeat_flag(area, kind))
 }
 
 fn bosses_word(bosses: &EnumMap<Area, Set<BossKind>>) -> u16 {
     bosses
         .iter()
-        .flat_map(|(area, &kinds)| defeat_flags(area, kinds))
+        .flat_map(|(area, kinds)| defeat_flags(area, kinds))
         .filter(|&flag| flag < WORD_BITS)
         .fold(0, |word, flag| word | 1 << flag)
 }

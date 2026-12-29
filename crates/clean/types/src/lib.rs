@@ -456,8 +456,7 @@ impl Span {
         }
     }
 
-    #[must_use]
-    pub fn geometric_cells(self) -> Vec<GridCell> {
+    pub fn geometric_cells(self) -> impl Iterator<Item = GridCell> {
         core::iter::successors(Some(self.first), move |&at| {
             Some(match self.way {
                 SpanWay::Down => GridCell {
@@ -475,7 +474,6 @@ impl Span {
             })
         })
         .take(usize::from(self.length.get()))
-        .collect()
     }
 }
 
@@ -661,7 +659,7 @@ impl<K: Enum> Set<K> {
 
     #[must_use]
     pub fn has_overlap(&self, other: &Self) -> bool {
-        self.members().into_iter().any(|member| other.has(member))
+        self.members().any(|member| other.has(member))
     }
 
     #[must_use]
@@ -673,15 +671,11 @@ impl<K: Enum> Set<K> {
             .sum()
     }
 
-    #[must_use]
-    pub fn members(&self) -> Vec<K> {
-        self.0
-            .iter()
-            .filter_map(|(key, &member)| match member {
-                Membership::Present => Some(key),
-                Membership::Absent => None,
-            })
-            .collect()
+    pub fn members(&self) -> impl Iterator<Item = K> {
+        self.0.iter().filter_map(|(key, &member)| match member {
+            Membership::Present => Some(key),
+            Membership::Absent => None,
+        })
     }
 }
 
