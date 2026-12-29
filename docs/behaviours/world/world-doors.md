@@ -158,7 +158,7 @@ Restoring an explicit zero leaves the supplied shared sequence in place
 | what runs | per frame of work: the enemies, their projectiles, the animated tiles, what is drawn, the escape's timer drawn, each a `bool` (`WhatRuns`) | C1, R4, samus-appearance, B8 |
 | a finished frame | `bool`, per frame (`FinishedFrames`) | the Tick |
 | the frame count restarts | `bool`, per frame: the HUD's frame count is 0 before this frame counts (`FinishedFrames`) | H2 |
-| the slide's screen | on the frames that restart the count: what is shown below the HUD, `FrontAndSprites` or `Sprites` (`FinishedFrames`) | the video encoder (E2) |
+| the slide's screen | on the frames that restart the count: what is shown below the HUD, `Front` (the front layer with the sprites) or `Sprites` (`FinishedFrames`) | the video encoder (E2) |
 | her position | x, y: `P.S`, set by `WhereSheLands` and `Carrying` | samus-movement; output |
 | the camera | x, y: the pixel parts, set by `Squaring`, `SettingOff` and `Sliding`; the subpixel parts are kept | the camera; output |
 | where the camera last saw her | x, y: the pixel parts, set to hers at each placement and slide step; the subpixel parts are kept | the camera (`Remembering`) |

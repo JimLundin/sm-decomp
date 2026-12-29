@@ -120,10 +120,10 @@ fn passage(phase: rooms::doors::Phase) -> rooms::doors::Passage {
 #[test]
 fn work_frames_past_the_last_frame_are_refused() {
     let past_the_slide =
-        canonical::try_to_bytes(&u8::try_from(rooms::doors::LAST_BEFORE_THE_SLIDE + 1).unwrap())
+        canonical::try_to_bytes(&u8::try_from(rooms::doors::LAST_BEFORE_SLIDE + 1).unwrap())
             .unwrap();
     assert_eq!(
-        canonical::from_bytes::<rooms::doors::WorkFrames<{ rooms::doors::LAST_BEFORE_THE_SLIDE }>>(
+        canonical::from_bytes::<rooms::doors::WorkFrames<{ rooms::doors::LAST_BEFORE_SLIDE }>>(
             &past_the_slide
         )
         .err(),

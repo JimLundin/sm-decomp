@@ -6,11 +6,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use render::{Colour, PALETTE_SLOTS, Palette, Palettes};
 use rooms::doors::{
-    Activity, Arrival, Axis, ColourGroup, ContentsOpportunity, ContentsProgress, Door, DoorCell,
-    Doors, Exports, FadeTime, Finishing, FrameOfPlay, HerSound, Inputs, Leads, Passage,
-    PassageLineEffects, PassageMiniMap, PassagePublication, PassageSoundPermission, PassageSounds,
-    PassageTimer, PassageWork, Phase, RoomLoadCompletion, RoomLoadCompletionRefusal, RoomMusic,
-    Rules, Scene, SlideScreen, StepParts, WorkFrames,
+    Activity, Arrival, Axis, ColourGroup, CompletionRefusal, ContentsOpportunity, ContentsProgress,
+    Door, DoorCell, Doors, Exports, FadeTime, Finishing, FrameOfPlay, HerSound, Inputs, Leads,
+    Passage, PassageLineEffects, PassageMiniMap, PassagePublication, PassageSoundPermission,
+    PassageSounds, PassageTimer, PassageWork, Phase, RoomLoadCompletion, RoomMusic, Rules, Scene,
+    SlideScreen, StepParts, WorkFrames,
 };
 use serde::Deserialize;
 use serde::de::{IgnoredAny, MapAccess, Visitor};
@@ -321,7 +321,7 @@ enum HerSoundName {
 
 #[derive(Deserialize, Clone, Copy)]
 enum ScreenName {
-    FrontAndSprites,
+    Front,
     Sprites,
 }
 
@@ -669,7 +669,7 @@ fn finishing(after: &AfterRecord) -> Finishing {
     use rooms::doors::PassagePublication::{Held, Publishes};
 
     let screen = after.screen.map(|name| match name {
-        ScreenName::FrontAndSprites => SlideScreen::FrontAndSprites,
+        ScreenName::Front => SlideScreen::Front,
         ScreenName::Sprites => SlideScreen::Sprites,
     });
     let finishing = match (after.finished, after.restart, screen) {
@@ -751,7 +751,7 @@ impl Vector {
 #[derive(Debug, PartialEq, Eq)]
 enum NotCompleted {
     NotAsked,
-    Refused(RoomLoadCompletionRefusal),
+    Refused(CompletionRefusal),
 }
 
 fn complete(exports: &mut Exports, requests: &[MusicRequest]) -> Result<(), NotCompleted> {
@@ -1565,10 +1565,7 @@ fn a_missing_or_mismatched_reply_is_refused() {
 fn check_missing_reply(expected: &StepParts) {
     let mut exports = asked_load_step();
     let pending = exports.room_load().expect("the asked load");
-    assert_eq!(
-        pending.loaded(None),
-        Err(RoomLoadCompletionRefusal::Missing)
-    );
+    assert_eq!(pending.loaded(None), Err(CompletionRefusal::Missing));
     assert_eq!(
         exports.room_load().map(|load| load.doorway()),
         None,
@@ -1591,7 +1588,7 @@ fn check_other_doorway(expected: &StepParts) {
     };
     assert_eq!(
         requested.loaded(Some(other)),
-        Err(RoomLoadCompletionRefusal::OtherDoorway {
+        Err(CompletionRefusal::OtherDoorway {
             asked: DoorwayId(5),
             completed: DoorwayId(6),
         })

@@ -7,7 +7,7 @@ use types::{DoorwayId, Fixed, Heading, Pair, Position, Px, Set, Side};
 
 use crate::doors::colours::ColourGroup;
 use crate::doors::contents::{ContentsOpportunity, ContentsProgress, ContentsTransition};
-use crate::doors::load::{RoomLoadCompletion, RoomLoadCompletionRefusal};
+use crate::doors::load::{CompletionRefusal, RoomLoadCompletion};
 use crate::doors::music::RoomMusic;
 use crate::doors::passage::{Arrival, Doors, EscapeContext, Passage};
 use crate::doors::touch::FrameOfPlay;
@@ -123,7 +123,7 @@ pub enum HerSound {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SlideScreen {
-    FrontAndSprites,
+    Front,
     Sprites,
 }
 
@@ -350,18 +350,15 @@ impl PendingRoomLoad<'_> {
         self.doorway
     }
 
-    pub fn loaded(
-        self,
-        reply: Option<RoomLoadCompletion>,
-    ) -> Result<(), RoomLoadCompletionRefusal> {
+    pub fn loaded(self, reply: Option<RoomLoadCompletion>) -> Result<(), CompletionRefusal> {
         *self.request = RoomLoadRequest::None;
-        let completion = reply.ok_or(RoomLoadCompletionRefusal::Missing)?;
+        let completion = reply.ok_or(CompletionRefusal::Missing)?;
         let asked = self.doorway;
         if completion.doorway == asked {
             self.passage.accept_load(completion);
             Ok(())
         } else {
-            Err(RoomLoadCompletionRefusal::OtherDoorway {
+            Err(CompletionRefusal::OtherDoorway {
                 asked,
                 completed: completion.doorway,
             })

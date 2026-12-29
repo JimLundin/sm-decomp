@@ -96,7 +96,7 @@ pub enum Phase {
         placed: ArrivalPlacement,
         n: WorkFrames<LAST_ARRIVING>,
     },
-    BeforeTheSlide(WorkFrames<LAST_BEFORE_THE_SLIDE>),
+    BeforeTheSlide(WorkFrames<LAST_BEFORE_SLIDE>),
     Brightening(FadeTime),
     Darkening(FadeTime),
     Landing(WorkFrames<LAST_LANDING>),
@@ -127,7 +127,7 @@ pub enum ArrivalMusic {
     Started,
 }
 
-pub const LAST_BEFORE_THE_SLIDE: u16 = 2;
+pub const LAST_BEFORE_SLIDE: u16 = 2;
 const BUILDING_FRAME: u16 = 1;
 const CONTENTS_WORK_FRAME: u16 = 1;
 pub const LAST_ARRIVING: u16 = 2;
@@ -140,7 +140,7 @@ impl Phase {
         n: WorkFrames::constant::<CONTENTS_WORK_FRAME>(),
     };
     pub const POPULATION_WORK_STARTS: PopulationWorkStarts = const {
-        let before_slide = LAST_BEFORE_THE_SLIDE.strict_sub(BUILDING_FRAME);
+        let before_slide = LAST_BEFORE_SLIDE.strict_sub(BUILDING_FRAME);
         let through_contents = CONTENTS_WORK_FRAME.strict_add(1);
         match PopulationWorkStarts::new(before_slide.strict_add(through_contents)) {
             Some(starts) => starts,

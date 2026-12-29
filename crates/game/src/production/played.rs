@@ -238,7 +238,7 @@ pub enum Fault {
     Geometry,
     Load(LoadFault),
     RoomLoad(rooms::RoomLoadRefusal),
-    RoomLoadCompletion(rooms::doors::RoomLoadCompletionRefusal),
+    RoomLoadCompletion(rooms::doors::CompletionRefusal),
     UnansweredRoomLoad(rooms::doors::UnansweredRoomLoad),
     Suit,
     NewArea,

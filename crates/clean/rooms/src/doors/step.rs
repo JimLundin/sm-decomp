@@ -12,7 +12,7 @@ use crate::doors::io::{
     PassageSoundPermission, PassageSounds, PassageTimer, PassageWork, Report, Scene, SlideScreen,
 };
 use crate::doors::passage::{
-    Arrival, ArrivalMusic, ArrivalPlacement, Door, Doors, LAST_ARRIVING, LAST_BEFORE_THE_SLIDE,
+    Arrival, ArrivalMusic, ArrivalPlacement, Door, Doors, LAST_ARRIVING, LAST_BEFORE_SLIDE,
     LAST_LANDING, Passage, Phase, SilenceRequest, WorkFrames,
 };
 use crate::doors::rules::{Axis, Rules};
@@ -315,7 +315,7 @@ impl Passage {
 
     fn before_the_slide(
         &mut self,
-        n: WorkFrames<LAST_BEFORE_THE_SLIDE>,
+        n: WorkFrames<LAST_BEFORE_SLIDE>,
         PassageChange { scene, report }: PassageChange<'_>,
         rules: &Rules,
     ) -> Phase {
@@ -592,7 +592,7 @@ impl SlideScreen {
         if items_dark.is_dark() {
             Self::Sprites
         } else {
-            Self::FrontAndSprites
+            Self::Front
         }
     }
 }
