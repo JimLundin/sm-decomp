@@ -437,6 +437,15 @@ fn draw_flying(
         .map(ShotFigure::of)
         .collect::<Option<Vec<ShotFigure>>>()
         .ok_or_else(|| unsupported(Unsupported::BeamDrawing))?;
+    place_shots(&figures, used, drawing.batch, flying)
+}
+
+fn place_shots(
+    figures: &[ShotFigure],
+    used: render::budget::SlotsUsed,
+    drawn: &NmiBatch,
+    flying: Vec<projectiles::PictureIntent>,
+) -> Result<FlyingPicture, ProductionFault> {
     let layer = SpriteLayer::SamusShots;
     let requests = Vec::from_iter(figures.iter().map(|shot| shot.request(layer)));
     let placed = sprite::contribution(
@@ -450,7 +459,7 @@ fn draw_flying(
             super::sprite_budget::Refusal::PastTheReach,
         ))
     })?;
-    let mut batch = drawing.batch.clone();
+    let mut batch = drawn.clone();
     batch
         .append_sprite_writes(&placed)
         .map_err(|refusal| unsupported(Unsupported::Sprites(refusal)))?;
