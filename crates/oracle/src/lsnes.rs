@@ -529,10 +529,8 @@ pub struct WramWord {
     pub value: u16,
 }
 
-impl core::str::FromStr for WramWord {
-    type Err = String;
-
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+impl WramWord {
+    pub fn parse(text: &str) -> Result<Self, String> {
         let bad = || format!("{text}: expected OFFSET=VALUE in hexadecimal");
         let (offset, value) = text.split_once('=').ok_or_else(bad)?;
         let address = hex_word(offset).ok().ok_or_else(bad)?;
@@ -616,7 +614,7 @@ impl NativeSeed {
                     .map_err(|error| format!("{}: {error}", words_path.display()))?;
                 text.lines()
                     .filter(|line| !line.is_empty())
-                    .map(str::parse)
+                    .map(WramWord::parse)
                     .collect::<Result<Vec<WramWord>, String>>()
                     .map_err(|error| format!("{}: {error}", words_path.display()))?
             }
