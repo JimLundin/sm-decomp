@@ -41,7 +41,7 @@ source = "constructed"
 entries = ["RoomStart", "TheDoorsColours"]
 placing = "Place"
 door = { kind = "Door", facing = "Right", position = [0x0140, 0x0090] }
-after = { phase = "Placed", wait = 1, visibility = "Shown", solidity = "Solid", sound = "Quiet", colours = "Calm" }
+after = { phase = "Placed", wait = 1, visibility = "Shown", solidity = "Solid", sound = "Quiet", colours = "Calm", ridley_draw = "Separate" }
 
 [[vector]]
 # recorded case H2: placed in the escape, the escape set
@@ -51,7 +51,7 @@ entries = ["RoomStart", "TheDoorsColours"]
 placing = "Place"
 door = { kind = "Door", facing = "Left", position = [0x0300, 0x0090] }
 stage = "Escape"
-after = { phase = "Placed", wait = 1, visibility = "Shown", solidity = "Solid", sound = "Quiet", colours = "Escape" }
+after = { phase = "Placed", wait = 1, visibility = "Shown", solidity = "Solid", sound = "Quiet", colours = "Escape", ridley_draw = "Separate" }
 
 [[vector]]
 # placed during the getaway (no row places one then): the escape set
@@ -61,7 +61,7 @@ entries = ["TheDoorsColours"]
 placing = "Place"
 door = { kind = "ShaftDoor", facing = "Left", position = [0x0200, 0x0300] }
 stage = "Getaway"
-after = { phase = "Placed", wait = 1, visibility = "Shown", solidity = "Solid", sound = "Quiet", colours = "Escape" }
+after = { phase = "Placed", wait = 1, visibility = "Shown", solidity = "Solid", sound = "Quiet", colours = "Escape", ridley_draw = "Separate" }
 
 [[vector]]
 # recorded case R1, the door she came through: its first run hides it with the closed
@@ -72,7 +72,7 @@ entries = ["RoomStart", "Waiting", "Solid", "Shown"]
 door = { kind = "Door", facing = "Right", position = [0x0140, 0x0090] }
 before = { phase = "Placed", wait = 1 }
 her = [0x0147, 0x009C]
-after = { phase = "Starting", wait = 2, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet" }
+after = { phase = "Starting", wait = 2, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # recorded case R1, the far door, facing left: its first run holds the closed figure
@@ -83,7 +83,7 @@ entries = ["RoomStart", "Waiting"]
 door = { kind = "Door", facing = "Left", position = [0x0300, 0x0090] }
 before = { phase = "Placed", wait = 1 }
 her = [0x0147, 0x009C]
-after = { phase = "Starting", wait = 2, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet" }
+after = { phase = "Starting", wait = 2, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # recorded case R2: a run with a wait over 1 only counts it
@@ -93,7 +93,7 @@ entries = ["Waiting", "Solid", "Shown"]
 door = { kind = "Door", facing = "Right", position = [0x0140, 0x0090] }
 before = { phase = "Starting", wait = 2 }
 her = [0x0147, 0x009C]
-after = { phase = "Starting", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet" }
+after = { phase = "Starting", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # recorded case R3, the door she came through: she is 7 px from it, so it stands open,
@@ -104,7 +104,7 @@ entries = ["RoomStart", "SheIsNear", "Shown", "Solid"]
 door = { kind = "Door", facing = "Right", position = [0x0140, 0x0090] }
 before = { phase = "Starting", wait = 1 }
 her = [0x0147, 0x009C]
-after = { phase = "Open", wait = 2, figure = { look = "Open", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet" }
+after = { phase = "Open", wait = 2, figure = { look = "Open", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # as D-start-near-opens, facing left: the open door holds its closed figure
@@ -114,7 +114,7 @@ entries = ["RoomStart", "SheIsNear"]
 door = { kind = "Door", facing = "Left", position = [0x0140, 0x0090] }
 before = { phase = "Starting", wait = 1 }
 her = [0x0130, 0x009C]
-after = { phase = "Open", wait = 2, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet" }
+after = { phase = "Open", wait = 2, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # recorded case R3, the far door: closed, shown and solid
@@ -124,7 +124,7 @@ entries = ["RoomStart", "SheIsNear", "Shown", "Solid"]
 door = { kind = "Door", facing = "Left", position = [0x0300, 0x0090] }
 before = { phase = "Starting", wait = 1 }
 her = [0x0147, 0x009C]
-after = { phase = "Closed", wait = 2, figure = { look = "Closed", facing = "Left" }, visibility = "Shown", solidity = "Solid", sound = "Quiet" }
+after = { phase = "Closed", wait = 2, figure = { look = "Closed", facing = "Left" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # the shaft's door placed while calm starts as a left-facing door
@@ -134,7 +134,7 @@ entries = ["RoomStart", "ShaftWall"]
 door = { kind = "ShaftDoor", facing = "Left", position = [0x0200, 0x0300] }
 before = { phase = "Placed", wait = 1 }
 her = [0x0080, 0x0310]
-after = { phase = "Starting", wait = 2, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet" }
+after = { phase = "Starting", wait = 2, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # recorded case R15 has the wall standing; placed in the escape, the shaft's door is a wall,
@@ -147,7 +147,7 @@ before = { phase = "Placed", wait = 1 }
 her = [0x0080, 0x0310]
 stage = "Escape"
 shaking = 1
-after = { phase = "Wall", wait = 1, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Solid", sound = "Quiet" }
+after = { phase = "Wall", wait = 1, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Solid", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # placed during the getaway (no row places one then), it is a wall too
@@ -158,7 +158,7 @@ door = { kind = "ShaftDoor", facing = "Left", position = [0x0200, 0x0300] }
 before = { phase = "Placed", wait = 1 }
 her = [0x0080, 0x0310]
 stage = "Getaway"
-after = { phase = "Wall", wait = 1, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Solid", sound = "Quiet" }
+after = { phase = "Wall", wait = 1, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Solid", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # recorded case R16: the wall stays a wall, wait 1, and doesn't open for her
@@ -170,7 +170,7 @@ before = { phase = "Wall", wait = 1 }
 her = [0x01F0, 0x0300]
 stage = "Escape"
 shaking = 1
-after = { phase = "Wall", wait = 1, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Solid", sound = "Quiet" }
+after = { phase = "Wall", wait = 1, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Solid", sound = "Quiet", ridley_draw = "Separate" }
 
 # ---------------------------------------------------------------- closed
 
@@ -183,7 +183,7 @@ entries = ["Polling", "SheIsNear", "Waiting", "Solid", "Shown"]
 door = { kind = "Door", facing = "Left", position = [0x0300, 0x0190] }
 before = { phase = "Closed", wait = 1 }
 her = [0x02C8, 0x019C]
-after = { phase = "Closed", wait = 2, figure = { look = "Closed", facing = "Left" }, visibility = "Shown", solidity = "Solid", sound = "Quiet" }
+after = { phase = "Closed", wait = 2, figure = { look = "Closed", facing = "Left" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # recorded case R5
@@ -193,7 +193,7 @@ entries = ["Waiting"]
 door = { kind = "Door", facing = "Left", position = [0x0300, 0x0190] }
 before = { phase = "Closed", wait = 2 }
 her = [0x02CD, 0x019C]
-after = { phase = "Closed", wait = 1, figure = { look = "Closed", facing = "Left" }, visibility = "Shown", solidity = "Solid", sound = "Quiet" }
+after = { phase = "Closed", wait = 1, figure = { look = "Closed", facing = "Left" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # recorded case R6: she was 47 px left of it at the end of the last frame: it hisses and
@@ -204,7 +204,7 @@ entries = ["Opening", "SheIsNear", "Solid", "Shown"]
 door = { kind = "Door", facing = "Left", position = [0x0300, 0x0190] }
 before = { phase = "Closed", wait = 1 }
 her = [0x02D1, 0x019C]
-after = { phase = "Opening", step = 1, wait = 5, figure = { look = "Ajar1", facing = "Left" }, visibility = "Shown", solidity = "Solid", sound = "Opening" }
+after = { phase = "Opening", step = 1, wait = 5, figure = { look = "Ajar1", facing = "Left" }, visibility = "Shown", solidity = "Solid", sound = "Opening", ridley_draw = "Separate" }
 
 [[vector]]
 # a right-facing door, she 47 px right of it and 47 px down: near
@@ -214,7 +214,7 @@ entries = ["Opening", "SheIsNear"]
 door = { kind = "Door", facing = "Right", position = [0x0140, 0x00A0] }
 before = { phase = "Closed", wait = 1 }
 her = [0x016F, 0x00CF]
-after = { phase = "Opening", step = 1, wait = 5, figure = { look = "Ajar1", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Opening" }
+after = { phase = "Opening", step = 1, wait = 5, figure = { look = "Ajar1", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Opening", ridley_draw = "Separate" }
 
 [[vector]]
 # 47 px above it, straight above: near
@@ -224,7 +224,7 @@ entries = ["Opening", "SheIsNear"]
 door = { kind = "Door", facing = "Right", position = [0x0140, 0x0090] }
 before = { phase = "Closed", wait = 1 }
 her = [0x0140, 0x0061]
-after = { phase = "Opening", step = 1, wait = 5, figure = { look = "Ajar1", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Opening" }
+after = { phase = "Opening", step = 1, wait = 5, figure = { look = "Ajar1", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Opening", ridley_draw = "Separate" }
 
 [[vector]]
 # 48 px left of it, level with it: not near
@@ -234,7 +234,7 @@ entries = ["SheIsNear", "Polling"]
 door = { kind = "Door", facing = "Right", position = [0x0140, 0x0090] }
 before = { phase = "Closed", wait = 1 }
 her = [0x0110, 0x0090]
-after = { phase = "Closed", wait = 2, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet" }
+after = { phase = "Closed", wait = 2, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # level across, 48 px below: not near
@@ -244,7 +244,7 @@ entries = ["SheIsNear", "Polling"]
 door = { kind = "Door", facing = "Right", position = [0x0140, 0x0090] }
 before = { phase = "Closed", wait = 1 }
 her = [0x0140, 0x00C0]
-after = { phase = "Closed", wait = 2, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet" }
+after = { phase = "Closed", wait = 2, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # 8000 apart across: the gap's negation is itself, not near
@@ -254,7 +254,7 @@ entries = ["SheIsNear", "Polling"]
 door = { kind = "Door", facing = "Right", position = [0x0010, 0x0090] }
 before = { phase = "Closed", wait = 1 }
 her = [0x8010, 0x0090]
-after = { phase = "Closed", wait = 2, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet" }
+after = { phase = "Closed", wait = 2, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # her position left of the room, FFF0, is 24 px from a door at 0008: near
@@ -264,7 +264,7 @@ entries = ["SheIsNear", "Opening"]
 door = { kind = "Door", facing = "Right", position = [0x0008, 0x0090] }
 before = { phase = "Closed", wait = 1 }
 her = [0xFFF0, 0x009C]
-after = { phase = "Opening", step = 1, wait = 5, figure = { look = "Ajar1", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Opening" }
+after = { phase = "Opening", step = 1, wait = 5, figure = { look = "Ajar1", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Opening", ridley_draw = "Separate" }
 
 # ---------------------------------------------------------------- opening
 
@@ -276,7 +276,7 @@ entries = ["Opening", "Solid", "Shown"]
 door = { kind = "Door", facing = "Left", position = [0x0300, 0x0190] }
 before = { phase = "Opening", step = 1, wait = 1 }
 her = [0x02D3, 0x019C]
-after = { phase = "Opening", step = 2, wait = 5, figure = { look = "Ajar2", facing = "Left" }, visibility = "Shown", solidity = "Solid", sound = "Quiet" }
+after = { phase = "Opening", step = 2, wait = 5, figure = { look = "Ajar2", facing = "Left" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # recorded case R8
@@ -286,7 +286,7 @@ entries = ["Waiting"]
 door = { kind = "Door", facing = "Left", position = [0x0300, 0x0190] }
 before = { phase = "Opening", step = 3, wait = 3 }
 her = [0x02D9, 0x019C]
-after = { phase = "Opening", step = 3, wait = 2, figure = { look = "Ajar3", facing = "Left" }, visibility = "Shown", solidity = "Solid", sound = "Quiet" }
+after = { phase = "Opening", step = 3, wait = 2, figure = { look = "Ajar3", facing = "Left" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # an opening door goes on opening when she has gone
@@ -296,7 +296,7 @@ entries = ["Opening"]
 door = { kind = "Door", facing = "Right", position = [0x0140, 0x0090] }
 before = { phase = "Opening", step = 2, wait = 1 }
 her = [0x0200, 0x0090]
-after = { phase = "Opening", step = 3, wait = 5, figure = { look = "Ajar3", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet" }
+after = { phase = "Opening", step = 3, wait = 5, figure = { look = "Ajar3", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # the last figure's wait runs out: hidden and passable, holding its open figure
@@ -306,7 +306,7 @@ entries = ["Opening", "Solid", "Shown"]
 door = { kind = "Door", facing = "Right", position = [0x0140, 0x0090] }
 before = { phase = "Opening", step = 4, wait = 1 }
 her = [0x0120, 0x0090]
-after = { phase = "Open", wait = 2, figure = { look = "Open", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet" }
+after = { phase = "Open", wait = 2, figure = { look = "Open", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # recorded case R9: facing left, the open door holds its closed figure
@@ -316,7 +316,7 @@ entries = ["Opening"]
 door = { kind = "Door", facing = "Left", position = [0x0300, 0x0190] }
 before = { phase = "Opening", step = 4, wait = 1 }
 her = [0x02EE, 0x019C]
-after = { phase = "Open", wait = 2, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet" }
+after = { phase = "Open", wait = 2, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet", ridley_draw = "Separate" }
 
 # ---------------------------------------------------------------- open
 
@@ -328,7 +328,7 @@ entries = ["Polling", "SheIsNear", "Waiting", "Solid", "Shown"]
 door = { kind = "Door", facing = "Right", position = [0x0140, 0x0090] }
 before = { phase = "Open", wait = 1 }
 her = [0x016D, 0x009C]
-after = { phase = "Open", wait = 2, figure = { look = "Open", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet" }
+after = { phase = "Open", wait = 2, figure = { look = "Open", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # recorded case R11
@@ -338,7 +338,7 @@ entries = ["Waiting"]
 door = { kind = "Door", facing = "Right", position = [0x0140, 0x0090] }
 before = { phase = "Open", wait = 2 }
 her = [0x0173, 0x009C]
-after = { phase = "Open", wait = 1, figure = { look = "Open", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet" }
+after = { phase = "Open", wait = 1, figure = { look = "Open", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # recorded case R12: she was 57 px past it: it shows itself open and starts to close,
@@ -349,7 +349,7 @@ entries = ["Closing", "SheIsNear"]
 door = { kind = "Door", facing = "Right", position = [0x0140, 0x0090] }
 before = { phase = "Open", wait = 1 }
 her = [0x0179, 0x009C]
-after = { phase = "Closing", step = 1, wait = 5, figure = { look = "Open", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet" }
+after = { phase = "Closing", step = 1, wait = 5, figure = { look = "Open", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", ridley_draw = "Separate" }
 
 # ---------------------------------------------------------------- closing
 
@@ -361,7 +361,7 @@ entries = ["Closing", "Solid", "Shown"]
 door = { kind = "Door", facing = "Right", position = [0x0140, 0x0090] }
 before = { phase = "Closing", step = 1, wait = 1 }
 her = [0x0199, 0x009C]
-after = { phase = "Closing", step = 2, wait = 5, figure = { look = "Ajar3", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet" }
+after = { phase = "Closing", step = 2, wait = 5, figure = { look = "Ajar3", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # she is back beside it while it closes: it goes on closing
@@ -371,7 +371,7 @@ entries = ["Closing"]
 door = { kind = "Door", facing = "Left", position = [0x0300, 0x0190] }
 before = { phase = "Closing", step = 3, wait = 1 }
 her = [0x02F0, 0x019C]
-after = { phase = "Closing", step = 4, wait = 5, figure = { look = "Ajar1", facing = "Left" }, visibility = "Shown", solidity = "Solid", sound = "Quiet" }
+after = { phase = "Closing", step = 4, wait = 5, figure = { look = "Ajar1", facing = "Left" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # recorded case R14: closed again, looking for her every two frames
@@ -381,7 +381,7 @@ entries = ["Closing"]
 door = { kind = "Door", facing = "Right", position = [0x0140, 0x0090] }
 before = { phase = "Closing", step = 4, wait = 1 }
 her = [0x01CE, 0x009C]
-after = { phase = "Closed", wait = 2, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet" }
+after = { phase = "Closed", wait = 2, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", ridley_draw = "Separate" }
 
 # ---------------------------------------------------------------- the escape's shaking
 
@@ -396,7 +396,7 @@ her = [0x0200, 0x009C]
 stage = "Escape"
 random = 0xC080
 shaking = 0
-after = { phase = "Closed", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", shake = { pixels = 1, frames = 2 } }
+after = { phase = "Closed", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", shake = { pixels = 1, frames = 2 }, ridley_draw = "Separate" }
 
 [[vector]]
 # the low 12 bits, 256, are not under 128, though the low 8 bits, 0, are: a small shake
@@ -409,7 +409,7 @@ her = [0x0200, 0x009C]
 stage = "Escape"
 random = 0x0100
 shaking = 0
-after = { phase = "Closed", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", shake = { pixels = 1, frames = 2 } }
+after = { phase = "Closed", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", shake = { pixels = 1, frames = 2 }, ridley_draw = "Separate" }
 
 [[vector]]
 # recorded case R17: the low 12 bits, 127, are under 128: a strong shake
@@ -422,7 +422,7 @@ her = [0x0200, 0x009C]
 stage = "Escape"
 random = 0xC07F
 shaking = 0
-after = { phase = "Closed", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", shake = { pixels = 3, frames = 4 } }
+after = { phase = "Closed", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", shake = { pixels = 3, frames = 4 }, ridley_draw = "Separate" }
 
 [[vector]]
 # only the low 12 bits count: F000 + 7F is under 128
@@ -435,7 +435,7 @@ her = [0x0300, 0x009C]
 stage = "Escape"
 random = 0xF07F
 shaking = 0
-after = { phase = "Open", wait = 1, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet", shake = { pixels = 3, frames = 4 } }
+after = { phase = "Open", wait = 1, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet", shake = { pixels = 3, frames = 4 }, ridley_draw = "Separate" }
 
 [[vector]]
 # a door that steps shakes the screen in the same run
@@ -448,7 +448,7 @@ her = [0x0150, 0x009C]
 stage = "Escape"
 random = 0x0FFF
 shaking = 0
-after = { phase = "Opening", step = 1, wait = 5, figure = { look = "Ajar1", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Opening", shake = { pixels = 1, frames = 2 } }
+after = { phase = "Opening", step = 1, wait = 5, figure = { look = "Ajar1", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Opening", shake = { pixels = 1, frames = 2 }, ridley_draw = "Separate" }
 
 [[vector]]
 # recorded case R18: the screen is still shaking: no new shake
@@ -461,7 +461,7 @@ her = [0x0200, 0x009C]
 stage = "Escape"
 random = 0x0000
 shaking = 1
-after = { phase = "Closed", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet" }
+after = { phase = "Closed", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # calm: no shake
@@ -472,7 +472,7 @@ door = { kind = "Door", facing = "Right", position = [0x0140, 0x0090] }
 before = { phase = "Closed", wait = 2 }
 her = [0x0200, 0x009C]
 random = 0x0000
-after = { phase = "Closed", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet" }
+after = { phase = "Closed", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # the getaway, before the escape: no shake
@@ -484,7 +484,7 @@ before = { phase = "Closed", wait = 2 }
 her = [0x0200, 0x009C]
 stage = "Getaway"
 random = 0x0000
-after = { phase = "Closed", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet" }
+after = { phase = "Closed", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", ridley_draw = "Separate" }
 
 # ---------------------------------------------------------------- adjusted rules
 
@@ -497,7 +497,7 @@ rules = { reach = 64 }
 door = { kind = "Door", facing = "Right", position = [0x0140, 0x0090] }
 before = { phase = "Closed", wait = 1 }
 her = [0x0172, 0x0090]
-after = { phase = "Opening", step = 1, wait = 5, figure = { look = "Ajar1", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Opening" }
+after = { phase = "Opening", step = 1, wait = 5, figure = { look = "Ajar1", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Opening", ridley_draw = "Separate" }
 
 [[vector]]
 # poll 4: a closed door that doesn't see her waits for 4
@@ -508,7 +508,7 @@ rules = { poll = 4 }
 door = { kind = "Door", facing = "Right", position = [0x0140, 0x0090] }
 before = { phase = "Closed", wait = 1 }
 her = [0x0200, 0x0090]
-after = { phase = "Closed", wait = 4, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet" }
+after = { phase = "Closed", wait = 4, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # hold 3: each figure of the opening lasts 3 frames
@@ -519,7 +519,7 @@ rules = { hold = 3 }
 door = { kind = "Door", facing = "Right", position = [0x0140, 0x0090] }
 before = { phase = "Closed", wait = 1 }
 her = [0x0150, 0x0090]
-after = { phase = "Opening", step = 1, wait = 3, figure = { look = "Ajar1", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Opening" }
+after = { phase = "Opening", step = 1, wait = 3, figure = { look = "Ajar1", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Opening", ridley_draw = "Separate" }
 
 [[vector]]
 # hold 3: each figure of the closing lasts 3 frames
@@ -530,7 +530,7 @@ rules = { hold = 3 }
 door = { kind = "Door", facing = "Left", position = [0x0300, 0x0090] }
 before = { phase = "Open", wait = 1 }
 her = [0x0200, 0x0090]
-after = { phase = "Closing", step = 1, wait = 3, figure = { look = "Open", facing = "Left" }, visibility = "Shown", solidity = "Solid", sound = "Quiet" }
+after = { phase = "Closing", step = 1, wait = 3, figure = { look = "Open", facing = "Left" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # a chance of 256 in 4,096 and a strong shake of 2 px for 6 frames: C0C0's low bits, 192, are
@@ -544,7 +544,7 @@ before = { phase = "Closed", wait = 2 }
 her = [0x0200, 0x009C]
 stage = "Escape"
 random = 0xC0C0
-after = { phase = "Closed", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", shake = { pixels = 2, frames = 6 } }
+after = { phase = "Closed", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", shake = { pixels = 2, frames = 6 }, ridley_draw = "Separate" }
 
 [[vector]]
 # a small shake of 1 px for 3 frames
@@ -557,7 +557,7 @@ before = { phase = "Closed", wait = 2 }
 her = [0x0200, 0x009C]
 stage = "Escape"
 random = 0xC080
-after = { phase = "Closed", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", shake = { pixels = 1, frames = 3 } }
+after = { phase = "Closed", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", shake = { pixels = 1, frames = 3 }, ridley_draw = "Separate" }
 
 [[vector]]
 # reach 64: 50 px away across and 50 px away down is near
@@ -568,7 +568,7 @@ rules = { reach = 64 }
 door = { kind = "Door", facing = "Left", position = [0x0300, 0x0190] }
 before = { phase = "Closed", wait = 1 }
 her = [0x02CE, 0x01C2]
-after = { phase = "Opening", step = 1, wait = 5, figure = { look = "Ajar1", facing = "Left" }, visibility = "Shown", solidity = "Solid", sound = "Opening" }
+after = { phase = "Opening", step = 1, wait = 5, figure = { look = "Ajar1", facing = "Left" }, visibility = "Shown", solidity = "Solid", sound = "Opening", ridley_draw = "Separate" }
 
 [[vector]]
 # poll 4: the first run of a placed door starts it with a wait of 4
@@ -579,7 +579,7 @@ rules = { poll = 4 }
 door = { kind = "Door", facing = "Right", position = [0x0140, 0x0090] }
 before = { phase = "Placed", wait = 1 }
 her = [0x0147, 0x009C]
-after = { phase = "Starting", wait = 4, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet" }
+after = { phase = "Starting", wait = 4, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # poll 4: the door that finishes opening waits 4 before it first looks for her
@@ -590,7 +590,7 @@ rules = { poll = 4 }
 door = { kind = "Door", facing = "Left", position = [0x0300, 0x0190] }
 before = { phase = "Opening", step = 4, wait = 1 }
 her = [0x02EE, 0x019C]
-after = { phase = "Open", wait = 4, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet" }
+after = { phase = "Open", wait = 4, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # poll 4: the door that finishes closing waits 4 before it first looks for her
@@ -601,7 +601,7 @@ rules = { poll = 4 }
 door = { kind = "Door", facing = "Right", position = [0x0140, 0x0090] }
 before = { phase = "Closing", step = 4, wait = 1 }
 her = [0x01CE, 0x009C]
-after = { phase = "Closed", wait = 4, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet" }
+after = { phase = "Closed", wait = 4, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # hold 3: the opening's second figure steps to its third, which lasts 3 frames
@@ -612,7 +612,7 @@ rules = { hold = 3 }
 door = { kind = "Door", facing = "Right", position = [0x0140, 0x0090] }
 before = { phase = "Opening", step = 2, wait = 1 }
 her = [0x0150, 0x0090]
-after = { phase = "Opening", step = 3, wait = 3, figure = { look = "Ajar3", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet" }
+after = { phase = "Opening", step = 3, wait = 3, figure = { look = "Ajar3", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # hold 3: the closing's second figure steps to its third, which lasts 3 frames
@@ -623,7 +623,7 @@ rules = { hold = 3 }
 door = { kind = "Door", facing = "Left", position = [0x0300, 0x0090] }
 before = { phase = "Closing", step = 2, wait = 1 }
 her = [0x0200, 0x0090]
-after = { phase = "Closing", step = 3, wait = 3, figure = { look = "Ajar2", facing = "Left" }, visibility = "Shown", solidity = "Solid", sound = "Quiet" }
+after = { phase = "Closing", step = 3, wait = 3, figure = { look = "Ajar2", facing = "Left" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # a small shake of 2 px for 2 frames
@@ -636,7 +636,7 @@ before = { phase = "Closed", wait = 2 }
 her = [0x0200, 0x009C]
 stage = "Escape"
 random = 0xC080
-after = { phase = "Closed", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", shake = { pixels = 2, frames = 2 } }
+after = { phase = "Closed", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", shake = { pixels = 2, frames = 2 }, ridley_draw = "Separate" }
 
 [[vector]]
 # poll 4: a starting door that sees her stands open and waits 4
@@ -647,7 +647,7 @@ rules = { poll = 4 }
 door = { kind = "Door", facing = "Right", position = [0x0140, 0x0090] }
 before = { phase = "Starting", wait = 1 }
 her = [0x0147, 0x009C]
-after = { phase = "Open", wait = 4, figure = { look = "Open", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet" }
+after = { phase = "Open", wait = 4, figure = { look = "Open", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # poll 4: an open door that still sees her waits 4
@@ -658,7 +658,7 @@ rules = { poll = 4 }
 door = { kind = "Door", facing = "Right", position = [0x0140, 0x0090] }
 before = { phase = "Open", wait = 1 }
 her = [0x016D, 0x009C]
-after = { phase = "Open", wait = 4, figure = { look = "Open", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet" }
+after = { phase = "Open", wait = 4, figure = { look = "Open", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet", ridley_draw = "Separate" }
 
 # ================================================================ part 2: the shaft as she arrives
 #
@@ -1018,8 +1018,8 @@ lights_after = { step = 4, platform = "Second" }
 #   - before.phase and after.phase also "Lingering", "Locked", "Slammed", "Slamming" (with step,
 #     1 to 4), "Standing" or "Unseen"; figure.look also "Side";
 #   - ridley_outcome (optional, default "Undefeated"): whether Ridley is beaten (spec §1.3);
-#   - after.ridley_draw ("Separate" by default, compared on every door vector, part 1's
-#     included): "WithRidley" when Ridley's drawing draws the door;
+#   - after.ridley_draw (compared on every door vector, part 1's included): "Separate",
+#     or "WithRidley" when Ridley's drawing draws the door;
 #   - after.shake.layers (optional, default "Whole"): "Back" or "Whole";
 #   - after.over (placing only, optional, default "Doors"): the owner whose colours the doors'
 #     set goes over, "Doors" or "HisDoor" (spec §22.5's owners).
@@ -1052,7 +1052,7 @@ source = "constructed"
 entries = ["RoomStart", "TheDoorsColours"]
 placing = "Place"
 door = { kind = "RidleyDoor", facing = "Right", position = [0x0140, 0x0090] }
-after = { phase = "Placed", wait = 1, visibility = "Shown", solidity = "Solid", sound = "Quiet", colours = "Calm", over = "HisDoor" }
+after = { phase = "Placed", wait = 1, visibility = "Shown", solidity = "Solid", sound = "Quiet", colours = "Calm", over = "HisDoor", ridley_draw = "Separate" }
 
 [[vector]]
 # placed in the escape (no row): the escape set, in the doors' palette
@@ -1062,7 +1062,7 @@ entries = ["TheDoorsColours"]
 placing = "Place"
 door = { kind = "RidleyDoor", facing = "Right", position = [0x0140, 0x0090] }
 stage = "Escape"
-after = { phase = "Placed", wait = 1, visibility = "Shown", solidity = "Solid", sound = "Quiet", colours = "Escape", over = "Doors" }
+after = { phase = "Placed", wait = 1, visibility = "Shown", solidity = "Solid", sound = "Quiet", colours = "Escape", over = "Doors", ridley_draw = "Separate" }
 
 [[vector]]
 # recorded case N2: its first run, with her near: it stands open, hidden, and lets her by
@@ -1072,7 +1072,7 @@ entries = ["RidleyRoomStart", "Solid", "Shown"]
 door = { kind = "RidleyDoor", facing = "Right", position = [0x0140, 0x0090] }
 before = { phase = "Placed", wait = 1 }
 her = [0x0157, 0x009C]
-after = { phase = "Lingering", wait = 2, figure = { look = "Open", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet" }
+after = { phase = "Lingering", wait = 2, figure = { look = "Open", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # placed in the escape with Ridley beaten (no row): it still lingers, and shakes the back layer
@@ -1086,7 +1086,7 @@ stage = "Escape"
 ridley_outcome = "Defeated"
 random = 0x0100
 shaking = 0
-after = { phase = "Lingering", wait = 2, figure = { look = "Open", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet", shake = { pixels = 1, frames = 2, layers = "Back" } }
+after = { phase = "Lingering", wait = 2, figure = { look = "Open", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet", shake = { pixels = 1, frames = 2, layers = "Back" }, ridley_draw = "Separate" }
 
 [[vector]]
 # recorded case N3: the pause counts down
@@ -1096,7 +1096,7 @@ entries = ["Waiting"]
 door = { kind = "RidleyDoor", facing = "Right", position = [0x0140, 0x0090] }
 before = { phase = "Lingering", wait = 2 }
 her = [0x0157, 0x009C]
-after = { phase = "Lingering", wait = 1, figure = { look = "Open", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet" }
+after = { phase = "Lingering", wait = 1, figure = { look = "Open", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # recorded case N4: the slam's first figure, shown and solid, silent
@@ -1106,7 +1106,7 @@ entries = ["SlamShut", "Solid", "Shown", "DrawnWithRidley"]
 door = { kind = "RidleyDoor", facing = "Right", position = [0x0140, 0x0090] }
 before = { phase = "Lingering", wait = 1 }
 her = [0x0157, 0x009C]
-after = { phase = "Slamming", step = 1, wait = 2, figure = { look = "Open", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet" }
+after = { phase = "Slamming", step = 1, wait = 2, figure = { look = "Open", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # recorded case N5: the slam's second figure
@@ -1116,7 +1116,7 @@ entries = ["SlamShut"]
 door = { kind = "RidleyDoor", facing = "Right", position = [0x0140, 0x0090] }
 before = { phase = "Slamming", step = 1, wait = 1 }
 her = [0x0157, 0x009C]
-after = { phase = "Slamming", step = 2, wait = 2, figure = { look = "Ajar3", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet" }
+after = { phase = "Slamming", step = 2, wait = 2, figure = { look = "Ajar3", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # far from her too, it slams on
@@ -1126,7 +1126,7 @@ entries = ["SlamShut"]
 door = { kind = "RidleyDoor", facing = "Right", position = [0x0140, 0x0090] }
 before = { phase = "Slamming", step = 2, wait = 1 }
 her = [0x0400, 0x0090]
-after = { phase = "Slamming", step = 3, wait = 2, figure = { look = "Ajar2", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet" }
+after = { phase = "Slamming", step = 3, wait = 2, figure = { look = "Ajar2", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # recorded case N6: shut, for one frame shown by both the framework and Ridley
@@ -1202,7 +1202,7 @@ stage = "Escape"
 ridley_outcome = "Defeated"
 random = 0x24E5
 shaking = 0
-after = { phase = "Closed", wait = 2, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", shake = { pixels = 1, frames = 2, layers = "Back" } }
+after = { phase = "Closed", wait = 2, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", shake = { pixels = 1, frames = 2, layers = "Back" }, ridley_draw = "Separate" }
 
 [[vector]]
 # poll 4: let go, it waits the poll
@@ -1216,7 +1216,7 @@ her = [0x0400, 0x0400]
 stage = "Escape"
 ridley_outcome = "Defeated"
 shaking = 1
-after = { phase = "Closed", wait = 4, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet" }
+after = { phase = "Closed", wait = 4, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # recorded case N11: let go, it opens for her as any door does, with the opening's sound
@@ -1230,7 +1230,7 @@ stage = "Escape"
 ridley_outcome = "Defeated"
 random = 0xA0C3
 shaking = 0
-after = { phase = "Opening", step = 1, wait = 5, figure = { look = "Ajar1", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Opening", shake = { pixels = 1, frames = 2, layers = "Back" } }
+after = { phase = "Opening", step = 1, wait = 5, figure = { look = "Ajar1", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Opening", shake = { pixels = 1, frames = 2, layers = "Back" }, ridley_draw = "Separate" }
 
 [[vector]]
 # recorded case N16: a strong shake of the back layer
@@ -1244,7 +1244,7 @@ stage = "Escape"
 ridley_outcome = "Defeated"
 random = 0xC01A
 shaking = 0
-after = { phase = "Open", wait = 2, figure = { look = "Open", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet", shake = { pixels = 3, frames = 4, layers = "Back" } }
+after = { phase = "Open", wait = 2, figure = { look = "Open", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet", shake = { pixels = 3, frames = 4, layers = "Back" }, ridley_draw = "Separate" }
 
 [[vector]]
 # slam 3: the first figure lasts 3 frames
@@ -1255,7 +1255,7 @@ rules = { slam = 3 }
 door = { kind = "RidleyDoor", facing = "Right", position = [0x0140, 0x0090] }
 before = { phase = "Lingering", wait = 1 }
 her = [0x0157, 0x009C]
-after = { phase = "Slamming", step = 1, wait = 3, figure = { look = "Open", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet" }
+after = { phase = "Slamming", step = 1, wait = 3, figure = { look = "Open", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # slam 3: so does the fourth
@@ -1266,7 +1266,7 @@ rules = { slam = 3 }
 door = { kind = "RidleyDoor", facing = "Right", position = [0x0140, 0x0090] }
 before = { phase = "Slamming", step = 3, wait = 1 }
 her = [0x0157, 0x009C]
-after = { phase = "Slamming", step = 4, wait = 3, figure = { look = "Ajar1", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet" }
+after = { phase = "Slamming", step = 4, wait = 3, figure = { look = "Ajar1", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # slam 3: the shut frame is still 1
@@ -1288,7 +1288,7 @@ source = "constructed"
 entries = ["TheDoorsColours"]
 placing = "Place"
 door = { kind = "GetawayWall", facing = "Left", position = [0x0100, 0x0200] }
-after = { phase = "Placed", wait = 1, visibility = "Shown", solidity = "Solid", sound = "Quiet", colours = "Calm", over = "Doors" }
+after = { phase = "Placed", wait = 1, visibility = "Shown", solidity = "Solid", sound = "Quiet", colours = "Calm", over = "Doors", ridley_draw = "Separate" }
 
 [[vector]]
 # placed in the getaway (no row): the escape set
@@ -1298,7 +1298,7 @@ entries = ["TheDoorsColours"]
 placing = "Place"
 door = { kind = "GetawayWall", facing = "Right", position = [0x01F0, 0x0200] }
 stage = "Getaway"
-after = { phase = "Placed", wait = 1, visibility = "Shown", solidity = "Solid", sound = "Quiet", colours = "Escape", over = "Doors" }
+after = { phase = "Placed", wait = 1, visibility = "Shown", solidity = "Solid", sound = "Quiet", colours = "Escape", over = "Doors", ridley_draw = "Separate" }
 
 [[vector]]
 # recorded case N13: its first run in the getaway: shown, passable
@@ -1309,7 +1309,7 @@ door = { kind = "GetawayWall", facing = "Left", position = [0x0100, 0x0200] }
 before = { phase = "Placed", wait = 1 }
 her = [0x0112, 0x01CD]
 stage = "Getaway"
-after = { phase = "Standing", wait = 1, figure = { look = "Side", facing = "Left" }, visibility = "Shown", solidity = "Passable", sound = "Quiet" }
+after = { phase = "Standing", wait = 1, figure = { look = "Side", facing = "Left" }, visibility = "Shown", solidity = "Passable", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # recorded case N13, the right wall
@@ -1320,7 +1320,7 @@ door = { kind = "GetawayWall", facing = "Right", position = [0x01F0, 0x0200] }
 before = { phase = "Placed", wait = 1 }
 her = [0x0112, 0x01CD]
 stage = "Getaway"
-after = { phase = "Standing", wait = 1, figure = { look = "Side", facing = "Right" }, visibility = "Shown", solidity = "Passable", sound = "Quiet" }
+after = { phase = "Standing", wait = 1, figure = { look = "Side", facing = "Right" }, visibility = "Shown", solidity = "Passable", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # recorded case N14: it stays shown through the getaway
@@ -1331,7 +1331,7 @@ door = { kind = "GetawayWall", facing = "Left", position = [0x0100, 0x0200] }
 before = { phase = "Standing", wait = 1 }
 her = [0x0112, 0x01CD]
 stage = "Getaway"
-after = { phase = "Standing", wait = 1, figure = { look = "Side", facing = "Left" }, visibility = "Shown", solidity = "Passable", sound = "Quiet" }
+after = { phase = "Standing", wait = 1, figure = { look = "Side", facing = "Left" }, visibility = "Shown", solidity = "Passable", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # she at the wall: it looks for nobody
@@ -1342,7 +1342,7 @@ door = { kind = "GetawayWall", facing = "Right", position = [0x01F0, 0x0200] }
 before = { phase = "Standing", wait = 1 }
 her = [0x01F0, 0x0200]
 stage = "Getaway"
-after = { phase = "Standing", wait = 1, figure = { look = "Side", facing = "Right" }, visibility = "Shown", solidity = "Passable", sound = "Quiet" }
+after = { phase = "Standing", wait = 1, figure = { look = "Side", facing = "Right" }, visibility = "Shown", solidity = "Passable", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # recorded case N15: the escape starts: it hides, and starts no shake
@@ -1356,7 +1356,7 @@ stage = "Escape"
 ridley_outcome = "Defeated"
 random = 0x0000
 shaking = 0
-after = { phase = "Unseen", wait = 1, figure = { look = "Side", facing = "Left" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet" }
+after = { phase = "Unseen", wait = 1, figure = { look = "Side", facing = "Left" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet", ridley_draw = "Separate" }
 
 [[vector]]
 # placed and run while calm (no row): hidden
@@ -1366,7 +1366,7 @@ entries = ["GetawayWalls"]
 door = { kind = "GetawayWall", facing = "Right", position = [0x01F0, 0x0200] }
 before = { phase = "Placed", wait = 1 }
 her = [0x0112, 0x01CD]
-after = { phase = "Unseen", wait = 1, figure = { look = "Side", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet" }
+after = { phase = "Unseen", wait = 1, figure = { look = "Side", facing = "Right" }, visibility = "Hidden", solidity = "Passable", sound = "Quiet", ridley_draw = "Separate" }
 
 # ---------------------------------------------------------------- Ceres Ridley placed and waiting
 
@@ -8220,34 +8220,34 @@ her = [0x0149, 0x0097]
 restore_after = [0, 1, 2, 8, 15, 18, 19, 20, 26, 28]
 rules = { poll = 3, hold = 2 }
 steps = [
-    { her = [0x0500, 0x0300], after = { phase = "Starting", wait = 3, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable" } },
-    { advance = "Skipped", after = { phase = "Starting", wait = 3, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable" } },
-    { her = [0x0500, 0x0300], after = { phase = "Starting", wait = 2, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable" } },
-    { her = [0x0500, 0x0300], after = { phase = "Starting", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable" } },
-    { after = { phase = "Open", wait = 3, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Passable" } },
-    { her = [0x0500, 0x0300], after = { phase = "Open", wait = 2, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Passable" } },
-    { her = [0x0500, 0x0300], after = { phase = "Open", wait = 1, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Passable" } },
-    { her = [0x0500, 0x0300], after = { phase = "Closing", wait = 2, step = 1, figure = { look = "Open", facing = "Left" }, visibility = "Shown", solidity = "Solid" } },
-    { after = { phase = "Closing", wait = 1, step = 1, figure = { look = "Open", facing = "Left" }, visibility = "Shown", solidity = "Solid" } },
-    { after = { phase = "Closing", wait = 2, step = 2, figure = { look = "Ajar3", facing = "Left" }, visibility = "Shown", solidity = "Solid" } },
-    { after = { phase = "Closing", wait = 1, step = 2, figure = { look = "Ajar3", facing = "Left" }, visibility = "Shown", solidity = "Solid" } },
-    { after = { phase = "Closing", wait = 2, step = 3, figure = { look = "Ajar2", facing = "Left" }, visibility = "Shown", solidity = "Solid" } },
-    { after = { phase = "Closing", wait = 1, step = 3, figure = { look = "Ajar2", facing = "Left" }, visibility = "Shown", solidity = "Solid" } },
-    { after = { phase = "Closing", wait = 2, step = 4, figure = { look = "Ajar1", facing = "Left" }, visibility = "Shown", solidity = "Solid" } },
-    { after = { phase = "Closing", wait = 1, step = 4, figure = { look = "Ajar1", facing = "Left" }, visibility = "Shown", solidity = "Solid" } },
-    { after = { phase = "Closed", wait = 3, figure = { look = "Closed", facing = "Left" }, visibility = "Shown", solidity = "Solid" } },
-    { after = { phase = "Closed", wait = 2, figure = { look = "Closed", facing = "Left" }, visibility = "Shown", solidity = "Solid" } },
-    { after = { phase = "Closed", wait = 1, figure = { look = "Closed", facing = "Left" }, visibility = "Shown", solidity = "Solid" } },
-    { after = { phase = "Opening", wait = 2, step = 1, figure = { look = "Ajar1", facing = "Left" }, visibility = "Shown", solidity = "Solid", sound = "Opening" } },
-    { advance = "Skipped", after = { phase = "Opening", wait = 2, step = 1, figure = { look = "Ajar1", facing = "Left" }, visibility = "Shown", solidity = "Solid" } },
-    { her = [0x0500, 0x0300], after = { phase = "Opening", wait = 1, step = 1, figure = { look = "Ajar1", facing = "Left" }, visibility = "Shown", solidity = "Solid" } },
-    { her = [0x0500, 0x0300], after = { phase = "Opening", wait = 2, step = 2, figure = { look = "Ajar2", facing = "Left" }, visibility = "Shown", solidity = "Solid" } },
-    { her = [0x0500, 0x0300], after = { phase = "Opening", wait = 1, step = 2, figure = { look = "Ajar2", facing = "Left" }, visibility = "Shown", solidity = "Solid" } },
-    { her = [0x0500, 0x0300], after = { phase = "Opening", wait = 2, step = 3, figure = { look = "Ajar3", facing = "Left" }, visibility = "Shown", solidity = "Solid" } },
-    { her = [0x0500, 0x0300], after = { phase = "Opening", wait = 1, step = 3, figure = { look = "Ajar3", facing = "Left" }, visibility = "Shown", solidity = "Solid" } },
-    { her = [0x0500, 0x0300], after = { phase = "Opening", wait = 2, step = 4, figure = { look = "Open", facing = "Left" }, visibility = "Shown", solidity = "Solid" } },
-    { her = [0x0500, 0x0300], after = { phase = "Opening", wait = 1, step = 4, figure = { look = "Open", facing = "Left" }, visibility = "Shown", solidity = "Solid" } },
-    { her = [0x0500, 0x0300], after = { phase = "Open", wait = 3, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Passable" } },
+    { her = [0x0500, 0x0300], after = { phase = "Starting", wait = 3, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable", ridley_draw = "Separate" } },
+    { advance = "Skipped", after = { phase = "Starting", wait = 3, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable", ridley_draw = "Separate" } },
+    { her = [0x0500, 0x0300], after = { phase = "Starting", wait = 2, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable", ridley_draw = "Separate" } },
+    { her = [0x0500, 0x0300], after = { phase = "Starting", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable", ridley_draw = "Separate" } },
+    { after = { phase = "Open", wait = 3, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Passable", ridley_draw = "Separate" } },
+    { her = [0x0500, 0x0300], after = { phase = "Open", wait = 2, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Passable", ridley_draw = "Separate" } },
+    { her = [0x0500, 0x0300], after = { phase = "Open", wait = 1, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Passable", ridley_draw = "Separate" } },
+    { her = [0x0500, 0x0300], after = { phase = "Closing", wait = 2, step = 1, figure = { look = "Open", facing = "Left" }, visibility = "Shown", solidity = "Solid", ridley_draw = "Separate" } },
+    { after = { phase = "Closing", wait = 1, step = 1, figure = { look = "Open", facing = "Left" }, visibility = "Shown", solidity = "Solid", ridley_draw = "Separate" } },
+    { after = { phase = "Closing", wait = 2, step = 2, figure = { look = "Ajar3", facing = "Left" }, visibility = "Shown", solidity = "Solid", ridley_draw = "Separate" } },
+    { after = { phase = "Closing", wait = 1, step = 2, figure = { look = "Ajar3", facing = "Left" }, visibility = "Shown", solidity = "Solid", ridley_draw = "Separate" } },
+    { after = { phase = "Closing", wait = 2, step = 3, figure = { look = "Ajar2", facing = "Left" }, visibility = "Shown", solidity = "Solid", ridley_draw = "Separate" } },
+    { after = { phase = "Closing", wait = 1, step = 3, figure = { look = "Ajar2", facing = "Left" }, visibility = "Shown", solidity = "Solid", ridley_draw = "Separate" } },
+    { after = { phase = "Closing", wait = 2, step = 4, figure = { look = "Ajar1", facing = "Left" }, visibility = "Shown", solidity = "Solid", ridley_draw = "Separate" } },
+    { after = { phase = "Closing", wait = 1, step = 4, figure = { look = "Ajar1", facing = "Left" }, visibility = "Shown", solidity = "Solid", ridley_draw = "Separate" } },
+    { after = { phase = "Closed", wait = 3, figure = { look = "Closed", facing = "Left" }, visibility = "Shown", solidity = "Solid", ridley_draw = "Separate" } },
+    { after = { phase = "Closed", wait = 2, figure = { look = "Closed", facing = "Left" }, visibility = "Shown", solidity = "Solid", ridley_draw = "Separate" } },
+    { after = { phase = "Closed", wait = 1, figure = { look = "Closed", facing = "Left" }, visibility = "Shown", solidity = "Solid", ridley_draw = "Separate" } },
+    { after = { phase = "Opening", wait = 2, step = 1, figure = { look = "Ajar1", facing = "Left" }, visibility = "Shown", solidity = "Solid", sound = "Opening", ridley_draw = "Separate" } },
+    { advance = "Skipped", after = { phase = "Opening", wait = 2, step = 1, figure = { look = "Ajar1", facing = "Left" }, visibility = "Shown", solidity = "Solid", ridley_draw = "Separate" } },
+    { her = [0x0500, 0x0300], after = { phase = "Opening", wait = 1, step = 1, figure = { look = "Ajar1", facing = "Left" }, visibility = "Shown", solidity = "Solid", ridley_draw = "Separate" } },
+    { her = [0x0500, 0x0300], after = { phase = "Opening", wait = 2, step = 2, figure = { look = "Ajar2", facing = "Left" }, visibility = "Shown", solidity = "Solid", ridley_draw = "Separate" } },
+    { her = [0x0500, 0x0300], after = { phase = "Opening", wait = 1, step = 2, figure = { look = "Ajar2", facing = "Left" }, visibility = "Shown", solidity = "Solid", ridley_draw = "Separate" } },
+    { her = [0x0500, 0x0300], after = { phase = "Opening", wait = 2, step = 3, figure = { look = "Ajar3", facing = "Left" }, visibility = "Shown", solidity = "Solid", ridley_draw = "Separate" } },
+    { her = [0x0500, 0x0300], after = { phase = "Opening", wait = 1, step = 3, figure = { look = "Ajar3", facing = "Left" }, visibility = "Shown", solidity = "Solid", ridley_draw = "Separate" } },
+    { her = [0x0500, 0x0300], after = { phase = "Opening", wait = 2, step = 4, figure = { look = "Open", facing = "Left" }, visibility = "Shown", solidity = "Solid", ridley_draw = "Separate" } },
+    { her = [0x0500, 0x0300], after = { phase = "Opening", wait = 1, step = 4, figure = { look = "Open", facing = "Left" }, visibility = "Shown", solidity = "Solid", ridley_draw = "Separate" } },
+    { her = [0x0500, 0x0300], after = { phase = "Open", wait = 3, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Passable", ridley_draw = "Separate" } },
 ]
 
 [[door_program]]
@@ -8265,10 +8265,10 @@ steps = [
     { stage = "Escape", ridley_outcome = "Defeated", shaking = 2, after = { phase = "Locked", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Solid", ridley_draw = "WithRidley" } },
     { stage = "Escape", ridley_outcome = "Undefeated", shaking = 1, after = { phase = "Locked", wait = 2, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Solid", ridley_draw = "WithRidley" } },
     { stage = "Escape", ridley_outcome = "Defeated", random = 0x0080, after = { phase = "Locked", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Solid", ridley_draw = "WithRidley", shake = { pixels = 1, frames = 2, layers = "Back" } } },
-    { stage = "Escape", ridley_outcome = "Defeated", shaking = 1, after = { phase = "Closed", wait = 2, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid" } },
-    { stage = "Escape", ridley_outcome = "Defeated", shaking = 1, after = { phase = "Closed", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid" } },
-    { stage = "Escape", ridley_outcome = "Defeated", random = 0x0080, after = { phase = "Opening", wait = 5, step = 1, figure = { look = "Ajar1", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Opening", shake = { pixels = 1, frames = 2, layers = "Back" } } },
-    { stage = "Escape", ridley_outcome = "Defeated", shaking = 1, after = { phase = "Opening", wait = 4, step = 1, figure = { look = "Ajar1", facing = "Right" }, visibility = "Shown", solidity = "Solid" } },
+    { stage = "Escape", ridley_outcome = "Defeated", shaking = 1, after = { phase = "Closed", wait = 2, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", ridley_draw = "Separate" } },
+    { stage = "Escape", ridley_outcome = "Defeated", shaking = 1, after = { phase = "Closed", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", ridley_draw = "Separate" } },
+    { stage = "Escape", ridley_outcome = "Defeated", random = 0x0080, after = { phase = "Opening", wait = 5, step = 1, figure = { look = "Ajar1", facing = "Right" }, visibility = "Shown", solidity = "Solid", sound = "Opening", shake = { pixels = 1, frames = 2, layers = "Back" }, ridley_draw = "Separate" } },
+    { stage = "Escape", ridley_outcome = "Defeated", shaking = 1, after = { phase = "Opening", wait = 4, step = 1, figure = { look = "Ajar1", facing = "Right" }, visibility = "Shown", solidity = "Solid", ridley_draw = "Separate" } },
 ]
 
 [[door_program]]
@@ -8280,10 +8280,10 @@ before = { phase = "Placed", wait = 1 }
 her = [0x0149, 0x0097]
 restore_after = [0, 1, 3]
 steps = [
-    { after = { phase = "Starting", wait = 2, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable" } },
-    { stage = "Getaway", after = { phase = "Starting", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable" } },
-    { stage = "Escape", shaking = 1, after = { phase = "Open", wait = 2, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Passable" } },
-    { stage = "Escape", shaking = 1, after = { phase = "Open", wait = 1, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Passable" } },
+    { after = { phase = "Starting", wait = 2, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable", ridley_draw = "Separate" } },
+    { stage = "Getaway", after = { phase = "Starting", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable", ridley_draw = "Separate" } },
+    { stage = "Escape", shaking = 1, after = { phase = "Open", wait = 2, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Passable", ridley_draw = "Separate" } },
+    { stage = "Escape", shaking = 1, after = { phase = "Open", wait = 1, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Passable", ridley_draw = "Separate" } },
 ]
 
 [[door_program]]
@@ -8295,11 +8295,11 @@ before = { phase = "Placed", wait = 1 }
 her = [0x0149, 0x0097]
 restore_after = [0, 1, 3, 4]
 steps = [
-    { stage = "Getaway", after = { phase = "Wall", wait = 1, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Solid" } },
-    { after = { phase = "Wall", wait = 1, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Solid" } },
-    { stage = "Escape", random = 0x007F, after = { phase = "Wall", wait = 1, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Solid", shake = { pixels = 3, frames = 4, layers = "Whole" } } },
-    { advance = "Skipped", stage = "Escape", random = 0x007F, after = { phase = "Wall", wait = 1, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Solid" } },
-    { stage = "Escape", shaking = 3, after = { phase = "Wall", wait = 1, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Solid" } },
+    { stage = "Getaway", after = { phase = "Wall", wait = 1, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Solid", ridley_draw = "Separate" } },
+    { after = { phase = "Wall", wait = 1, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Solid", ridley_draw = "Separate" } },
+    { stage = "Escape", random = 0x007F, after = { phase = "Wall", wait = 1, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Solid", shake = { pixels = 3, frames = 4, layers = "Whole" }, ridley_draw = "Separate" } },
+    { advance = "Skipped", stage = "Escape", random = 0x007F, after = { phase = "Wall", wait = 1, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Solid", ridley_draw = "Separate" } },
+    { stage = "Escape", shaking = 3, after = { phase = "Wall", wait = 1, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Solid", ridley_draw = "Separate" } },
 ]
 
 [[door_program]]
@@ -8311,12 +8311,12 @@ before = { phase = "Placed", wait = 1 }
 her = [0x0149, 0x0097]
 restore_after = [0, 1, 2, 3, 4]
 steps = [
-    { after = { phase = "Unseen", wait = 1, figure = { look = "Side", facing = "Right" }, visibility = "Hidden", solidity = "Passable" } },
-    { stage = "Getaway", after = { phase = "Standing", wait = 1, figure = { look = "Side", facing = "Right" }, visibility = "Shown", solidity = "Passable" } },
-    { stage = "Escape", advance = "Skipped", after = { phase = "Standing", wait = 1, figure = { look = "Side", facing = "Right" }, visibility = "Shown", solidity = "Passable" } },
-    { stage = "Escape", after = { phase = "Unseen", wait = 1, figure = { look = "Side", facing = "Right" }, visibility = "Hidden", solidity = "Passable" } },
-    { stage = "Escape", after = { phase = "Unseen", wait = 1, figure = { look = "Side", facing = "Right" }, visibility = "Hidden", solidity = "Passable" } },
-    { stage = "Getaway", after = { phase = "Standing", wait = 1, figure = { look = "Side", facing = "Right" }, visibility = "Shown", solidity = "Passable" } },
+    { after = { phase = "Unseen", wait = 1, figure = { look = "Side", facing = "Right" }, visibility = "Hidden", solidity = "Passable", ridley_draw = "Separate" } },
+    { stage = "Getaway", after = { phase = "Standing", wait = 1, figure = { look = "Side", facing = "Right" }, visibility = "Shown", solidity = "Passable", ridley_draw = "Separate" } },
+    { stage = "Escape", advance = "Skipped", after = { phase = "Standing", wait = 1, figure = { look = "Side", facing = "Right" }, visibility = "Shown", solidity = "Passable", ridley_draw = "Separate" } },
+    { stage = "Escape", after = { phase = "Unseen", wait = 1, figure = { look = "Side", facing = "Right" }, visibility = "Hidden", solidity = "Passable", ridley_draw = "Separate" } },
+    { stage = "Escape", after = { phase = "Unseen", wait = 1, figure = { look = "Side", facing = "Right" }, visibility = "Hidden", solidity = "Passable", ridley_draw = "Separate" } },
+    { stage = "Getaway", after = { phase = "Standing", wait = 1, figure = { look = "Side", facing = "Right" }, visibility = "Shown", solidity = "Passable", ridley_draw = "Separate" } },
 ]
 
 [[door_program]]
@@ -8328,9 +8328,9 @@ before = { phase = "Standing", wait = 2 }
 her = [0x0149, 0x0097]
 restore_after = [0, 1, 2]
 steps = [
-    { stage = "Escape", advance = "Skipped", after = { phase = "Standing", wait = 2, figure = { look = "Side", facing = "Left" }, visibility = "Shown", solidity = "Passable" } },
-    { stage = "Escape", after = { phase = "Standing", wait = 1, figure = { look = "Side", facing = "Left" }, visibility = "Shown", solidity = "Passable" } },
-    { stage = "Escape", after = { phase = "Unseen", wait = 1, figure = { look = "Side", facing = "Left" }, visibility = "Hidden", solidity = "Passable" } },
+    { stage = "Escape", advance = "Skipped", after = { phase = "Standing", wait = 2, figure = { look = "Side", facing = "Left" }, visibility = "Shown", solidity = "Passable", ridley_draw = "Separate" } },
+    { stage = "Escape", after = { phase = "Standing", wait = 1, figure = { look = "Side", facing = "Left" }, visibility = "Shown", solidity = "Passable", ridley_draw = "Separate" } },
+    { stage = "Escape", after = { phase = "Unseen", wait = 1, figure = { look = "Side", facing = "Left" }, visibility = "Hidden", solidity = "Passable", ridley_draw = "Separate" } },
 ]
 
 [[door_program]]
@@ -8342,9 +8342,9 @@ before = { phase = "Closed", wait = 65535 }
 her = [0x0149, 0x0097]
 restore_after = [0, 2]
 steps = [
-    { advance = "Skipped", after = { phase = "Closed", wait = 65535, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid" } },
-    { after = { phase = "Closed", wait = 65534, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid" } },
-    { after = { phase = "Closed", wait = 65533, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid" } },
+    { advance = "Skipped", after = { phase = "Closed", wait = 65535, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", ridley_draw = "Separate" } },
+    { after = { phase = "Closed", wait = 65534, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", ridley_draw = "Separate" } },
+    { after = { phase = "Closed", wait = 65533, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", ridley_draw = "Separate" } },
 ]
 
 [[door_program]]
@@ -8356,9 +8356,9 @@ before = { phase = "Placed", wait = 2 }
 her = [0x0149, 0x0097]
 restore_after = [0, 1, 2]
 steps = [
-    { after = { phase = "Placed", wait = 1, visibility = "Shown", solidity = "Solid" } },
-    { after = { phase = "Starting", wait = 2, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable" } },
-    { after = { phase = "Starting", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable" } },
+    { after = { phase = "Placed", wait = 1, visibility = "Shown", solidity = "Solid", ridley_draw = "Separate" } },
+    { after = { phase = "Starting", wait = 2, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable", ridley_draw = "Separate" } },
+    { after = { phase = "Starting", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable", ridley_draw = "Separate" } },
 ]
 
 [[door_program]]
@@ -8370,10 +8370,10 @@ before = { phase = "Placed", wait = 1 }
 her = [0x0149, 0x0097]
 restore_after = [0, 1, 2, 3]
 steps = [
-    { after = { phase = "Lingering", wait = 3, figure = { look = "Ajar2", facing = "Right" }, visibility = "Hidden", solidity = "Passable" } },
-    { after = { phase = "Lingering", wait = 2, figure = { look = "Ajar2", facing = "Right" }, visibility = "Hidden", solidity = "Passable" } },
-    { after = { phase = "Lingering", wait = 1, figure = { look = "Ajar2", facing = "Right" }, visibility = "Hidden", solidity = "Passable" } },
-    { after = { phase = "Slamming", wait = 2, step = 1, figure = { look = "Open", facing = "Right" }, visibility = "Shown", solidity = "Solid" } },
+    { after = { phase = "Lingering", wait = 3, figure = { look = "Ajar2", facing = "Right" }, visibility = "Hidden", solidity = "Passable", ridley_draw = "Separate" } },
+    { after = { phase = "Lingering", wait = 2, figure = { look = "Ajar2", facing = "Right" }, visibility = "Hidden", solidity = "Passable", ridley_draw = "Separate" } },
+    { after = { phase = "Lingering", wait = 1, figure = { look = "Ajar2", facing = "Right" }, visibility = "Hidden", solidity = "Passable", ridley_draw = "Separate" } },
+    { after = { phase = "Slamming", wait = 2, step = 1, figure = { look = "Open", facing = "Right" }, visibility = "Shown", solidity = "Solid", ridley_draw = "Separate" } },
 ]
 authored_show = { phase = "Lingering", hold = 3, figure = { look = "Ajar2", facing = "Right" } }
 
@@ -8386,10 +8386,10 @@ before = { phase = "Placed", wait = 1 }
 her = [0x0149, 0x0097]
 restore_after = []
 steps = [
-    { advance = "Skipped", after = { phase = "Placed", wait = 1, visibility = "Shown", solidity = "Solid", movement_contact = { centre = [0x0140, 0x0090], radius = [4, 23] }, power_contact = { kind = "WithoutFigure" } } },
-    { her = [0x0500, 0x0300], after = { phase = "Starting", wait = 2, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable", power_contact = { kind = "Passable" } } },
-    { her = [0x0500, 0x0300], after = { phase = "Starting", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable", power_contact = { kind = "Passable" } } },
-    { her = [0x0500, 0x0300], after = { phase = "Closed", wait = 2, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", movement_contact = { centre = [0x0140, 0x0090], radius = [4, 23] }, power_contact = { kind = "Box", box = { centre = [0x0140, 0x0090], radius = [4, 23] } } } },
+    { advance = "Skipped", after = { phase = "Placed", wait = 1, visibility = "Shown", solidity = "Solid", movement_contact = { centre = [0x0140, 0x0090], radius = [4, 23] }, power_contact = { kind = "WithoutFigure" }, ridley_draw = "Separate" } },
+    { her = [0x0500, 0x0300], after = { phase = "Starting", wait = 2, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable", power_contact = { kind = "Passable" }, ridley_draw = "Separate" } },
+    { her = [0x0500, 0x0300], after = { phase = "Starting", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable", power_contact = { kind = "Passable" }, ridley_draw = "Separate" } },
+    { her = [0x0500, 0x0300], after = { phase = "Closed", wait = 2, figure = { look = "Closed", facing = "Right" }, visibility = "Shown", solidity = "Solid", movement_contact = { centre = [0x0140, 0x0090], radius = [4, 23] }, power_contact = { kind = "Box", box = { centre = [0x0140, 0x0090], radius = [4, 23] } }, ridley_draw = "Separate" } },
 ]
 radius = [4, 23]
 
@@ -8402,8 +8402,8 @@ before = { phase = "Placed", wait = 1 }
 her = [0x0149, 0x0097]
 restore_after = []
 steps = [
-    { advance = "Skipped", stage = "Escape", shaking = 1, after = { phase = "Placed", wait = 1, visibility = "Shown", solidity = "Solid", movement_contact = { centre = [0x0140, 0x0090], radius = [4, 23] }, power_contact = { kind = "WithoutFigure" } } },
-    { stage = "Escape", shaking = 1, after = { phase = "Wall", wait = 1, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Solid", movement_contact = { centre = [0x0140, 0x0090], radius = [4, 23] }, power_contact = { kind = "Box", box = { centre = [0x0140, 0x0090], radius = [4, 23] } } } },
+    { advance = "Skipped", stage = "Escape", shaking = 1, after = { phase = "Placed", wait = 1, visibility = "Shown", solidity = "Solid", movement_contact = { centre = [0x0140, 0x0090], radius = [4, 23] }, power_contact = { kind = "WithoutFigure" }, ridley_draw = "Separate" } },
+    { stage = "Escape", shaking = 1, after = { phase = "Wall", wait = 1, figure = { look = "Closed", facing = "Left" }, visibility = "Hidden", solidity = "Solid", movement_contact = { centre = [0x0140, 0x0090], radius = [4, 23] }, power_contact = { kind = "Box", box = { centre = [0x0140, 0x0090], radius = [4, 23] } }, ridley_draw = "Separate" } },
 ]
 radius = [4, 23]
 

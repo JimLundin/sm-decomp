@@ -541,12 +541,7 @@ struct After {
     power_contact: Option<PowerContactRow>,
     colours: Option<ColoursName>,
     over: Option<DoorOwner>,
-    #[serde(default = "separate_door_draw")]
     ridley_draw: RidleyDraw,
-}
-
-const fn separate_door_draw() -> RidleyDraw {
-    RidleyDraw::Separate
 }
 
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
