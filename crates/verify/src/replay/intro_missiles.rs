@@ -235,7 +235,7 @@ pub(crate) fn actual(
         return Err(missing());
     };
     let mut observations = observe::weapon_state(WeaponState {
-        shots: weapons.clone(),
+        shots: weapons,
         stock: state.stock,
         selection: state.selection,
         protection: state.protection,
