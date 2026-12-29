@@ -87,15 +87,17 @@ fn permissions(
     })
 }
 
+fn is_conflicting(first: CutPermissions, other: CutPermissions) -> bool {
+    other.new_work != first.new_work
+        || other.room_advance != first.room_advance
+        || other.publication != first.publication
+}
+
 fn declaration(declared: &[CutPermissions]) -> Result<CutPermissions, UnsupportedCutCoverage> {
     let Some((&first, rest)) = declared.split_first() else {
         return Err(UnsupportedCutCoverage::DeclarationMissing);
     };
-    if rest.iter().any(|other| {
-        other.new_work != first.new_work
-            || other.room_advance != first.room_advance
-            || other.publication != first.publication
-    }) {
+    if rest.iter().any(|&other| is_conflicting(first, other)) {
         Err(UnsupportedCutCoverage::DeclarationsConflict)
     } else {
         Ok(first)
