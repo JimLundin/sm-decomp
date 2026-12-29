@@ -524,35 +524,36 @@ pub fn blocking<'a>(
 
 fn admit(roster: &[StationActor]) -> Result<(), RosterRefused> {
     if roster.len() > STATION_SLOTS {
-        return Err(RosterRefused::OverCapacity);
-    }
-    let Some((first, rest)) = roster.split_first() else {
-        return Ok(());
-    };
-    let head = match first {
-        StationActor::Head(head) => Some(head.as_ref()),
-        StationActor::Room(_) => None,
-    };
-    if rest
-        .iter()
-        .any(|actor| matches!(actor, StationActor::Head(_)))
-    {
-        Err(match head {
-            Some(_) => RosterRefused::SecondHead,
-            None => RosterRefused::LateHead,
-        })
-    } else if let Some(HeadActor::Warning { last, .. }) = head
-        && !last.phase.is_warning_ready()
-    {
-        Err(RosterRefused::WarningBeforeReturn)
-    } else if !matches!(head, Some(HeadActor::Overlay(_)))
-        && roster
-            .iter()
-            .any(|actor| matches!(actor, StationActor::Room(RoomActor::MountedVent(_))))
-    {
-        Err(RosterRefused::MountedVentWithoutOverlay)
+        Err(RosterRefused::OverCapacity)
     } else {
-        Ok(())
+        let Some((first, rest)) = roster.split_first() else {
+            return Ok(());
+        };
+        let head = match first {
+            StationActor::Head(head) => Some(head.as_ref()),
+            StationActor::Room(_) => None,
+        };
+        if rest
+            .iter()
+            .any(|actor| matches!(actor, StationActor::Head(_)))
+        {
+            Err(match head {
+                Some(_) => RosterRefused::SecondHead,
+                None => RosterRefused::LateHead,
+            })
+        } else if let Some(HeadActor::Warning { last, .. }) = head
+            && !last.phase.is_warning_ready()
+        {
+            Err(RosterRefused::WarningBeforeReturn)
+        } else if !matches!(head, Some(HeadActor::Overlay(_)))
+            && roster
+                .iter()
+                .any(|actor| matches!(actor, StationActor::Room(RoomActor::MountedVent(_))))
+        {
+            Err(RosterRefused::MountedVentWithoutOverlay)
+        } else {
+            Ok(())
+        }
     }
 }
 
