@@ -553,10 +553,16 @@ pub(crate) fn state_fields(state: &HudState) -> Result<Vec<Observation>, Outcome
 }
 
 #[cfg(test)]
+pub(crate) struct DrawnCountdown {
+    pub(crate) batch: game::state::video::NmiBatch,
+    pub(crate) pieces: usize,
+}
+
+#[cfg(test)]
 pub(crate) fn countdown_drawn(
     figures: &data::assets::countdown::Figures,
     clock: hud::BegunCountdown,
-) -> Option<(game::state::video::NmiBatch, usize)> {
+) -> Option<DrawnCountdown> {
     let picture = hud::CountdownPicture::Shown {
         place: clock.place.whole_pixels(),
         time: clock.time_left,
@@ -573,7 +579,10 @@ pub(crate) fn countdown_drawn(
         return None;
     };
     batch.write_sprite_group(&placed, 0..0).ok()?;
-    Some((batch, placed.writes.len()))
+    Some(DrawnCountdown {
+        batch,
+        pieces: placed.writes.len(),
+    })
 }
 
 #[cfg(test)]

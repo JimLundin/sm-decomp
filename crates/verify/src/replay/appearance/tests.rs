@@ -60,18 +60,24 @@ fn standing_run(state: Appearance, clips: AppearanceContent) -> Production {
     .unwrap()
 }
 
-fn at_step(run: &Production, figure: Figure) -> (Appearance, Ahead, &MountedFrame) {
+struct Showing {
+    state: Appearance,
+    ahead: Ahead,
+    art: MountedFrame,
+}
+
+fn at_step(run: &Production, figure: Figure) -> Showing {
     let state = run.state().appearance.unwrap();
     let clips = run.content().appearance.as_deref().unwrap();
     let look = BodyLook {
         figure,
         step: state.animation.progress.step(),
     };
-    (
+    Showing {
         state,
-        Ahead::of(&state, figure, clips).unwrap(),
-        clips.frame(look).unwrap(),
-    )
+        ahead: Ahead::of(&state, figure, clips).unwrap(),
+        art: clips.frame(look).unwrap().clone(),
+    }
 }
 
 fn one_figure(content: &Content, figure: Figure, clip: Clip) -> AppearanceContent {
@@ -384,14 +390,14 @@ impl LookRun {
 }
 
 fn replaced_showings(plain: &Production, other: &Production, look: &LookStep) -> usize {
-    let (state, ahead, art) = at_step(plain, look.figure);
-    let (paired, next, mounted) = at_step(other, look.figure);
-    assert!((state, ahead).eq(&(paired, next)));
-    if state.animation.progress.step() == look.step {
-        assert!((art, mounted).eq(&(&look.original, &look.replacement)));
+    let shown = at_step(plain, look.figure);
+    let paired = at_step(other, look.figure);
+    assert!(shown.state.eq(&paired.state) && shown.ahead.eq(&paired.ahead));
+    if shown.state.animation.progress.step() == look.step {
+        assert!(shown.art.eq(&look.original) && paired.art.eq(&look.replacement));
         1
     } else {
-        assert!(art.eq(mounted));
+        assert!(shown.art.eq(&paired.art));
         0
     }
 }

@@ -540,9 +540,18 @@ pub(crate) fn actual(production: &Production, missiles: u16) -> Result<Vec<Obser
 }
 
 #[cfg(test)]
-pub(crate) fn discovery_actor(wram: &[u8]) -> Result<(Position, intro_rooms::DemoPad), Outcome> {
+pub(crate) struct DiscoveryActor {
+    pub(crate) centre: Position,
+    pub(crate) pad: intro_rooms::DemoPad,
+}
+
+#[cfg(test)]
+pub(crate) fn discovery_actor(wram: &[u8]) -> Result<DiscoveryActor, Outcome> {
     let recorded = ActorView::read(wram)?;
-    Ok((recorded.centre, recorded.demo))
+    Ok(DiscoveryActor {
+        centre: recorded.centre,
+        pad: recorded.demo,
+    })
 }
 
 struct ActorRoom {

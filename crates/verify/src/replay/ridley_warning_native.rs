@@ -487,7 +487,10 @@ fn assert_clock_sprite(
     clock: hud::BegunCountdown,
     expected: ClockDraw,
 ) {
-    let (batch, pieces_drawn) = crate::replay::hud::countdown_drawn(figures, clock).unwrap();
+    let crate::replay::hud::DrawnCountdown {
+        batch,
+        pieces: pieces_drawn,
+    } = crate::replay::hud::countdown_drawn(figures, clock).unwrap();
     assert_eq!(
         has_oam_run(record.wram.get(SHADOW_OAM).unwrap(), &batch, pieces_drawn,),
         matches!(expected, ClockDraw::Present),

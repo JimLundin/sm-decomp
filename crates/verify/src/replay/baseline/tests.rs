@@ -51,9 +51,7 @@ fn fixture() -> BaselineFixture {
     }
 }
 
-#[test]
-fn loaded_declarations_keep_their_identity_after_file_replacement() {
-    let text_a = r#"
+const INVENTED_INDEX: &str = r#"
 format = 2
 engine_api = "production-v1"
 observation_schema = "semantic-v1"
@@ -75,6 +73,10 @@ expectations = { provider = "pinned-record-cache", fields = [], outputs = [] }
 checkpoints = "omitted"
 limits = ["invented scope A"]
 "#;
+
+#[test]
+fn loaded_declarations_keep_their_identity_after_file_replacement() {
+    let text_a = INVENTED_INDEX;
     let text_b = text_a.replace("invented scope A", "invented scope B");
     let dir = std::env::temp_dir().join(format!("replay-index-snapshot-{}", std::process::id()));
     std::fs::create_dir(&dir).unwrap();
@@ -104,29 +106,31 @@ limits = ["invented scope A"]
     );
     assert_ne!(a.sha256(), b.sha256());
 
-    let repinned = {
-        let baseline = Baseline {
-            format: 1,
-            index_sha256: a.sha256().to_owned(),
-            cases: Vec::from([Floor {
-                id: a.index().cases.first().unwrap().id.clone(),
-                claim: Claim::Boundary,
-                expected: Outcome::Unsupported {
-                    cut: None,
-                    dependency: "invented producer".to_owned(),
-                },
-                counts: Counts::default(),
-                observation_sha256: String::new(),
-            }]),
-        };
-        assert_eq!(baseline.validate_index(&a), Ok(()));
-        Baseline {
-            index_sha256: b.sha256().to_owned(),
-            ..baseline
-        }
-    };
+    let repinned = repinned(&a, &b);
     assert_eq!(repinned.validate_index(&b), Ok(()));
     assert_eq!(repinned.validate_index(&a), Err(BaselineFault::IndexPin));
+}
+
+fn repinned(a: &IndexSnapshot, b: &IndexSnapshot) -> Baseline {
+    let baseline = Baseline {
+        format: 1,
+        index_sha256: a.sha256().to_owned(),
+        cases: Vec::from([Floor {
+            id: a.index().cases.first().unwrap().id.clone(),
+            claim: Claim::Boundary,
+            expected: Outcome::Unsupported {
+                cut: None,
+                dependency: "invented producer".to_owned(),
+            },
+            counts: Counts::default(),
+            observation_sha256: String::new(),
+        }]),
+    };
+    assert_eq!(baseline.validate_index(a), Ok(()));
+    Baseline {
+        index_sha256: b.sha256().to_owned(),
+        ..baseline
+    }
 }
 
 #[test]
@@ -174,21 +178,12 @@ fn exact_receipt_metadata_and_observation_atoms_are_required() {
             .passed_cases,
         1
     );
-    let forged = CaseResult {
-        kind: crate::replay::index::CaseKind::Integrated,
-        ..result.clone()
-    };
-    assert_eq!(
-        baseline.check(&snapshot, &[forged]).err(),
-        Some(BaselineFault::Metadata(result.id.clone()))
-    );
-    let mut altered = result.clone();
-    altered.row.push_str("-other");
-    assert_eq!(
-        baseline.check(&snapshot, &[altered]).err(),
-        Some(BaselineFault::Metadata(result.id.clone()))
-    );
-    let validated = baseline.validated(&snapshot).unwrap();
+    refuses_changed_metadata(&baseline, &snapshot, &result);
+    refuses_changed_receipts(&baseline, &snapshot, &result);
+}
+
+fn refuses_changed_receipts(baseline: &Baseline, snapshot: &IndexSnapshot, result: &CaseResult) {
+    let validated = baseline.validated(snapshot).unwrap();
     let selected = std::slice::from_ref(&result.id);
     let base = result.clone();
     let counts = base.counts;
@@ -218,9 +213,28 @@ fn exact_receipt_metadata_and_observation_atoms_are_required() {
     assert_eq!(
         validated.check_selected(selected, &[modified]),
         Err(BaselineFault::Digest(vec![Observed {
-            id: result.id,
+            id: result.id.clone(),
             observation_sha256: "f".repeat(64),
         }]))
+    );
+}
+
+fn refuses_changed_metadata(baseline: &Baseline, snapshot: &IndexSnapshot, result: &CaseResult) {
+    let forged = CaseResult {
+        kind: crate::replay::index::CaseKind::Integrated,
+        ..result.clone()
+    };
+    assert_eq!(
+        baseline.check(snapshot, &[forged]).err(),
+        Some(BaselineFault::Metadata(result.id.clone()))
+    );
+    let altered = CaseResult {
+        row: format!("{}-other", result.row),
+        ..result.clone()
+    };
+    assert_eq!(
+        baseline.check(snapshot, &[altered]).err(),
+        Some(BaselineFault::Metadata(result.id.clone()))
     );
 }
 
@@ -231,19 +245,33 @@ fn boundary_credit_requires_an_unsupported_result() {
         baseline,
         result: CaseResult { id, .. },
     } = fixture();
-    let mut boundary = baseline;
-    let floor = &mut boundary.cases[0];
-    floor.claim = Claim::Boundary;
-    floor.expected = Outcome::Unsupported {
-        cut: None,
-        dependency: "producer".to_owned(),
+    let held = Floor {
+        claim: Claim::Boundary,
+        expected: Outcome::Unsupported {
+            cut: None,
+            dependency: "producer".to_owned(),
+        },
+        counts: Counts::default(),
+        observation_sha256: String::new(),
+        ..baseline.cases.first().unwrap().clone()
     };
-    floor.counts = Counts::default();
-    floor.observation_sha256.clear();
+    let boundary = with_first_floor(&baseline, held.clone());
     assert_eq!(boundary.validate_index(&snapshot), Ok(()));
-    boundary.cases[0].expected = Outcome::Pass;
+    let passing = Floor {
+        expected: Outcome::Pass,
+        ..held
+    };
     assert_eq!(
-        boundary.validate_index(&snapshot),
+        with_first_floor(&baseline, passing).validate_index(&snapshot),
         Err(BaselineFault::InvalidClaim(id))
     );
+}
+
+fn with_first_floor(baseline: &Baseline, first: Floor) -> Baseline {
+    Baseline {
+        cases: std::iter::once(first)
+            .chain(baseline.cases.iter().skip(1).cloned())
+            .collect(),
+        ..baseline.clone()
+    }
 }

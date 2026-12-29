@@ -725,7 +725,8 @@ fn checked_discovery_room<'a>(
     if discovery.encounter().order != DiscoveryOrder::Hidden
         || previous_visibility == scenes::intro::state::FightVisibility::InFront
     {
-        let (centre, pad) = intro_rooms::discovery_actor(&current.wram).unwrap();
+        let intro_rooms::DiscoveryActor { centre, pad } =
+            intro_rooms::discovery_actor(&current.wram).unwrap();
         assert_eq!(
             room.actor.samus.movement.position, centre,
             "discovery room position at {cut}"

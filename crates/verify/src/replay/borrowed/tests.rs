@@ -1,4 +1,4 @@
-use super::super::index::{CaseId, Index, IndexFault, InputProvider};
+use super::super::index::{Borrowed, Case, CaseId, Index, IndexFault, InputProvider};
 
 const INDEX: &str = include_str!("../../../../../scenarios/replay/index.toml");
 const AUDIO_OPERATION: &str = "native-audio-frame";
@@ -9,20 +9,33 @@ const REVERSED_FIELDS: &str = r#"fields = ["frame.cadence", "frame.offers"]"#;
 #[test]
 fn qualifications_can_change_without_supplying_an_input() {
     let index = Index::parse(INDEX).unwrap();
-    let mut case = index
+    let found = index
         .cases
         .into_iter()
         .find(|case| case.inputs == InputProvider::NativeSearchInputs)
         .unwrap();
-    case.qualifications.clear();
-    case.borrowed[0].claim.clear();
-    assert_eq!(case.validate(), Ok(()));
-    case.qualifications.push("moved".to_owned());
-    let _ = case.borrowed.pop();
-    assert_eq!(
-        case.validate(),
-        Err(IndexFault::InvalidCase(case.id.clone())),
-    );
+    let (first, rest) = found.borrowed.split_first().unwrap();
+    let unclaimed = Case {
+        qualifications: Vec::new(),
+        borrowed: std::iter::once(Borrowed {
+            claim: String::new(),
+            ..first.clone()
+        })
+        .chain(rest.iter().cloned())
+        .collect(),
+        ..found.clone()
+    };
+    assert_eq!(unclaimed.validate(), Ok(()));
+    let moved = Case {
+        qualifications: Vec::from(["moved".to_owned()]),
+        borrowed: unclaimed
+            .borrowed
+            .split_last()
+            .map(|(_, kept)| kept.to_vec())
+            .unwrap_or_default(),
+        ..unclaimed.clone()
+    };
+    assert_eq!(moved.validate(), Err(IndexFault::InvalidCase(moved.id)),);
 }
 
 #[test]
