@@ -133,7 +133,7 @@ impl PictureAge {
 }
 
 impl Wave {
-    fn due_at(&self, age: PictureAge) -> Vec<ScheduledBurst> {
+    fn due_at(&self, age: PictureAge) -> impl Iterator<Item = ScheduledBurst> {
         let indexed = self.placements.iter().copied().enumerate();
         let launch = match self.cadence {
             Cadence::Together => None,
@@ -144,12 +144,11 @@ impl Wave {
                 .and_then(|index| usize::try_from(index).ok()),
         };
         indexed
-            .filter(|&(index, _)| match self.cadence {
+            .filter(move |&(index, _)| match self.cadence {
                 Cadence::Together => age == self.starts,
                 Cadence::Every { .. } => Some(index) == launch,
             })
-            .filter_map(|(index, placement)| self.scheduled(index, placement))
-            .collect()
+            .filter_map(move |(index, placement)| self.scheduled(index, placement))
     }
 
     fn scheduled(&self, index: usize, placement: Placement) -> Option<ScheduledBurst> {
@@ -201,7 +200,6 @@ pub(crate) fn launch_scheduled(state: &mut ExplosionState, pivot: Pair<i16>) {
     for wave in &WAVES {
         state.bursts.extend(
             wave.due_at(state.age)
-                .into_iter()
                 .map(|ScheduledBurst { id, placement }| launched(id, placement, anchor)),
         );
     }
