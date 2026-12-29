@@ -266,7 +266,7 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
     assert_ne!(control.countdown, begun(), "the countdown ran");
     let mut another_switch = control.clone();
     let next = another_switch.frame_of_play(content, &inputs).unwrap();
-    assert_click_admission([&outputs.events, &next.events]);
+    assert_click_admission(&outputs.events, &next.events);
     let settled = settled_inputs(inputs);
     let reloaded = &mut restore(restored);
     assert_eq!(
@@ -340,8 +340,8 @@ fn check_switched(outputs: &hud::FrameOutputs) {
     check_switch_outcome(outputs.item_control_outcome, super_missiles);
 }
 
-fn assert_click_admission(turns: [&[HudEvent]; 2]) {
-    let offers = turns.map(|events| match events {
+fn assert_click_admission(first: &[HudEvent], second: &[HudEvent]) {
+    let offers = [first, second].map(|events| match events {
         &[HudEvent::Switched { .. }, HudEvent::Click(offer)] => Some(offer),
         _ => None,
     });
