@@ -3,7 +3,7 @@ mod cartridge;
 mod continuation;
 #[path = "../../frame/front_end.rs"]
 mod schedule;
-pub use cartridge::{Cartridge, CartridgeFrame};
+pub use cartridge::{Cartridge, CartridgeFrame, CartridgeWork};
 pub use continuation::{CheckpointContent, Continuation, Cut};
 mod file_select;
 pub(in crate::production) mod intro;
@@ -137,7 +137,7 @@ pub struct FrameReport {
     pub sounds: Vec<Sound>,
     pub discovery: Option<super::discovery::Publication>,
     pub cartridge_boot: Option<::save_files::BootReport>,
-    pub cartridge_work: Option<(::save_files::FrameOfWork, ::save_files::SaveWork)>,
+    pub cartridge_work: Option<CartridgeWork>,
     pub ceres_flight: Option<flow::modes::HandOn<()>>,
     pub music: flow::modes::OpeningCutReport,
 }

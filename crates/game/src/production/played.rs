@@ -182,7 +182,7 @@ pub struct State {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Outputs {
-    pub cartridge_work: Option<(::save_files::FrameOfWork, ::save_files::SaveWork)>,
+    pub cartridge_work: Option<front_end::CartridgeWork>,
     pub serviced_vram: Vec<crate::state::video::VramTransfer>,
     pub movement: Option<player::movement::Outcome>,
     pub samus_body: Option<core::ops::Range<usize>>,

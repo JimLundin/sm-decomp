@@ -148,10 +148,10 @@ fn check_saved_report(report: &front_end::FrameReport, cut: u64) {
     assert!(
         matches!(
             report.cartridge_work,
-            Some((
-                ::save_files::FrameOfWork::Options(_),
-                ::save_files::SaveWork::SettingsFollowed
-            ))
+            Some(front_end::CartridgeWork {
+                frame: ::save_files::FrameOfWork::Options(_),
+                receipt: ::save_files::SaveWork::SettingsFollowed,
+            })
         ),
         "saved report cartridge work at {cut}"
     );
@@ -929,10 +929,10 @@ fn room_work(out: Box<game::production::RoomOutput>, cut: usize) -> played::Outp
     let room_output = out.room;
     assert_eq!(
         room_output.cartridge_work.as_ref(),
-        Some(&(
-            ::save_files::FrameOfWork::Arrival,
-            ::save_files::SaveWork::Nothing
-        )),
+        Some(&front_end::CartridgeWork {
+            frame: ::save_files::FrameOfWork::Arrival,
+            receipt: ::save_files::SaveWork::Nothing,
+        }),
         "saved cartridge request and receipt at room cut {cut}"
     );
     room_output
