@@ -1,6 +1,6 @@
 use enum_map::EnumMap;
 use player::appearance::{AppearanceContent, Clip, Figure, Paces, PulseColours};
-use render::{Colour, ROW_COLOURS, RowColours};
+use render::RowColours;
 
 pub(crate) struct Clips {
     pub(crate) clip: Option<Clip>,
@@ -10,7 +10,7 @@ pub(crate) struct Clips {
 
 impl Clips {
     pub(crate) fn new(clip: Option<Clip>, paces: Paces) -> Self {
-        let black = RowColours([Colour::BLACK; ROW_COLOURS]);
+        let black = RowColours::BLACK;
         Self {
             clip,
             paces,

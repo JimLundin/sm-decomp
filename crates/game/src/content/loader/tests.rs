@@ -60,7 +60,7 @@ fn charge_cannot_add_a_second_row_for_a_beam_combination() {
             .into_iter()
             .map(|beams| BeamPalette {
                 beams,
-                palette: data::assets::art::BLACK_ROW,
+                palette: data::assets::art::RowColours::BLACK,
             })
             .collect(),
         ..SamusPalettes::default()

@@ -1,4 +1,4 @@
-use crate::assets::art::{BLACK_ROW, Colour, ROW_COLOURS, RowColours, TileRef, TileSheet};
+use crate::assets::art::{Colour, ROW_COLOURS, RowColours, TileRef, TileSheet};
 use crate::assets::registry::define_registry;
 use crate::id::SpeciesId;
 use actors::shaft::lights::BeaconStep;
@@ -161,8 +161,8 @@ pub struct CeresRidleyColours {
 impl Default for CeresRidleyColours {
     fn default() -> Self {
         Self {
-            door: BLACK_ROW,
-            baby: BLACK_ROW,
+            door: RowColours::BLACK,
+            baby: RowColours::BLACK,
             rest: std::array::repeat(Colour::BLACK),
             glow1: std::array::repeat(Colour::BLACK),
             glow2: std::array::repeat(Colour::BLACK),
@@ -213,8 +213,8 @@ impl Default for Actors {
     fn default() -> Self {
         Self {
             species: Vec::new(),
-            common: BLACK_ROW,
-            flash: BLACK_ROW,
+            common: RowColours::BLACK,
+            flash: RowColours::BLACK,
             ceres_doors: CeresDoorColours::default(),
             beacon: BeaconColours::default(),
             ceres_ridley: CeresRidleyColours::default(),

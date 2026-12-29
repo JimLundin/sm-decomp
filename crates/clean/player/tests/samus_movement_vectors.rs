@@ -5185,7 +5185,7 @@ mod spin_end_offers {
         PaletteOpportunity, PulseColours, update,
     };
     use player::pose::{Action, Gun, Sprite};
-    use render::{Colour, RowColours};
+    use render::RowColours;
     use sound::{
         CueAllowance, CueId, CueQueue, EffectBank, EffectBankRow, EffectDisposition,
         EffectOccasion, EffectOffer, EffectSender, OfferCurrent, OfferPermission, SenderCheckpoint,
@@ -5476,7 +5476,7 @@ mod spin_end_offers {
     }
 
     fn drawing(figure: Figure, figure_after: Figure) -> Vec<sound::EffectOffer> {
-        let black = RowColours([Colour::BLACK; 16]);
+        let black = RowColours::BLACK;
         let content = DrawingContent {
             colours: PulseColours {
                 hurt: black,

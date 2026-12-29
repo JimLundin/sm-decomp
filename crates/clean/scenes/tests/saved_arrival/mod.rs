@@ -463,7 +463,7 @@ fn station_content() -> Start {
         place: STATION_PLACE,
         view: STATION_VIEW,
         station: STATION_ZERO.station,
-        own: super::BLACK_ROW,
+        own: render::RowColours::BLACK,
     }
 }
 

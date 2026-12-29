@@ -1,6 +1,6 @@
 pub use types::{Beam, Set};
 
-use crate::assets::art::{BLACK_ROW, RowColours};
+use crate::assets::art::RowColours;
 use enum_map::EnumMap;
 use types::suit::Suit;
 
@@ -20,15 +20,15 @@ pub struct SamusPalettes {
 }
 
 const fn black_suit(_: Suit) -> RowColours {
-    BLACK_ROW
+    RowColours::BLACK
 }
 
 impl Default for SamusPalettes {
     fn default() -> Self {
         Self {
             suits: EnumMap::from_fn(black_suit),
-            hurt: BLACK_ROW,
-            cinematic_grey: BLACK_ROW,
+            hurt: RowColours::BLACK,
+            cinematic_grey: RowColours::BLACK,
             beams: Vec::new(),
         }
     }
