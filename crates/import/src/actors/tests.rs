@@ -17,6 +17,17 @@ fn image(at: RomAddress, bytes: &[u8]) -> Vec<u8> {
 
 const SETS: u8 = 0xb4;
 
+fn sprite_row(row: u8) -> SpriteRow {
+    SpriteRow::new(row).unwrap()
+}
+
+fn population_place(x: u16) -> Pair<Wrapping<u16>> {
+    Pair {
+        x: Wrapping(x),
+        y: Wrapping(0x48),
+    }
+}
+
 #[test]
 fn every_registered_species_has_one_place_in_id_order() {
     let ids: Vec<data::id::SpeciesId> = PLACES.iter().map(|entry| entry.id).collect();
@@ -38,19 +49,16 @@ fn a_graphics_set_names_each_species_with_the_low_byte_of_its_palette_word_as_it
     let at = RomAddress::new(SETS, 0x9000);
     let set = [0x3f, 0xe2, 0x02, 0xd0, 0x3f, 0xe1, 0x01, 0x00, 0xff, 0xff];
     let image = image(at, &set);
-    fn row(row: u8) -> SpriteRow {
-        SpriteRow::new(row).unwrap()
-    }
     assert_eq!(
         graphics_set(Lorom::new(&image), at),
         Ok(Vec::from([
             EnemyGraphics {
                 species: CERES_DOOR,
-                row: row(2),
+                row: sprite_row(2),
             },
             EnemyGraphics {
                 species: CERES_RIDLEY,
-                row: row(1),
+                row: sprite_row(1),
             },
         ]))
     );
@@ -274,33 +282,27 @@ fn every_population_entry_keeps_its_slot_place_and_parameter() {
         entry(CERES_STEAM_PLACE, 0x40, [4, 0]),
     ]);
     let rom = Lorom::new(&image);
-    fn place(x: u16) -> Pair<Wrapping<u16>> {
-        Pair {
-            x: Wrapping(x),
-            y: Wrapping(0x48),
-        }
-    }
     assert_eq!(
         room_population(rom, at).unwrap(),
         [
             PopulationEntry {
                 family: ActorFamily::RidleyDoor,
-                place: place(0x10)
+                place: population_place(0x10)
             },
             PopulationEntry {
                 family: ActorFamily::Ridley,
-                place: place(0x20)
+                place: population_place(0x20)
             },
             PopulationEntry {
                 family: ActorFamily::Other {
                     species: world::Species(SIDEHOPPER.0),
                     parameters: [7, 9]
                 },
-                place: place(0x30),
+                place: population_place(0x30),
             },
             PopulationEntry {
                 family: ActorFamily::Vent(VentMount::ShaftLeft),
-                place: place(0x40)
+                place: population_place(0x40)
             },
         ]
     );
