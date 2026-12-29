@@ -128,7 +128,7 @@ fn opportunity(previous: &FrameRecord, frame: &FrameRecord) -> Result<Opportunit
     };
     let drawing = match (&work, ending, visibility(frame)?) {
         (PriorWork::Runs, CutEnd::Finished, FightVisibility::InFront) => {
-            Presentation::DrawAndPublish(view(frame)?)
+            Presentation::Present(view(frame)?)
         }
         (PriorWork::Runs, CutEnd::Unfinished, FightVisibility::InFront) => {
             Presentation::Prepare(view(frame)?)
