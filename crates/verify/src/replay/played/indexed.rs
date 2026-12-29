@@ -189,6 +189,13 @@ struct RoomOutput {
     kind: RoomOutputKind,
 }
 
+fn room_output(field: &String) -> Result<&RoomOutput, Outcome> {
+    ROOM_OUTPUTS
+        .iter()
+        .find(|reader| reader.field == field)
+        .ok_or_else(|| data_failure(None, &format!("unknown played-room output {field}")))
+}
+
 const ROOM_OUTPUTS: &[RoomOutput] = &[
     RoomOutput {
         field: "passage.music",
@@ -293,12 +300,7 @@ fn room_outputs(
     }?;
     let readers = outputs
         .iter()
-        .map(|field| {
-            ROOM_OUTPUTS
-                .iter()
-                .find(|reader| reader.field == field)
-                .ok_or_else(|| data_failure(None, &format!("unknown played-room output {field}")))
-        })
+        .map(room_output)
         .collect::<Result<Vec<&RoomOutput>, Outcome>>()?;
     let quiet = readers
         .iter()

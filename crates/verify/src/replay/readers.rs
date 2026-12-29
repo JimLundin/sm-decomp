@@ -235,6 +235,13 @@ fn movement_state_fields(state: &player::movement::Samus) -> Result<Vec<Observat
     ]))
 }
 
+fn travel_reading(
+    direction: types::Heading,
+    travel: player::movement::TravelDistance,
+) -> Observation {
+    Observation::quantity(movement::travel_field(direction), i64::from(travel.0.0))
+}
+
 fn movement_actual(
     production: &Production,
     outputs: &player::movement::Outcome,
@@ -244,9 +251,12 @@ fn movement_actual(
         return Err(data_failure(Some(cut), "movement owned scope"));
     };
     let fields = movement_state_fields(state)?;
-    let travelled = Vec::from_iter(outputs.travelled.iter().map(|(direction, travel)| {
-        Observation::quantity(movement::travel_field(direction), i64::from(travel.0.0))
-    }));
+    let travelled = Vec::from_iter(
+        outputs
+            .travelled
+            .iter()
+            .map(|(way, &travel)| travel_reading(way, travel)),
+    );
     let closing = [
         movement::wall(outputs.wall_test)?,
         movement::reached(outputs.reached_touches())?,
