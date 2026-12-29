@@ -48,19 +48,20 @@ struct DisplayVector {
 }
 
 fn check_station_publication(rom: &std::path::Path) {
-    use game::production::played::flight;
     use game::state::video::{BgMode, Mode7Select, Video};
     use import::rom::Rom;
-    use scenes::flight::{Flight, FlightView, Rules, State, state::Scene};
+    use scenes::flight::{Flight, Rules, State, state::Scene};
     use types::Pair;
     const FLIGHT_DISPLAY_TEXT: &str =
         include_str!("../../../../../../scenarios/vectors/screens-flight-display.toml");
     let vectors: DisplayVectors = toml::from_str(FLIGHT_DISPLAY_TEXT).unwrap();
-    let (case, origin) = vectors
+    let case = vectors
         .vector
         .into_iter()
-        .find_map(|case| case.scene_origin.map(|[x, y]| (case, Pair { x, y })))
+        .find(|case| case.scene_origin.is_some())
         .unwrap();
+    let [x, y] = case.scene_origin.expect("scene origin");
+    let origin = Pair { x, y };
     let image = Rom::new(std::fs::read(rom).unwrap()).unwrap();
     let assets = crate::replay::cartridge::from_rom(&image).unwrap();
     let imported_scene = assets.scenes.flight;
@@ -75,16 +76,7 @@ fn check_station_publication(rom: &std::path::Path) {
     let mut state = State::begins();
     let mut video = Video::default();
     let report = (0..802)
-        .find_map(|_| {
-            let report =
-                flight_scene.step(&mut state, &crate::replay::music_request::READY_IN_SILENCE);
-            flight::publish(&mut video, &report).unwrap();
-            if report.view == FlightView::StationTiles {
-                Some(report)
-            } else {
-                None
-            }
-        })
+        .find_map(|_| station_report(&flight_scene, &mut state, &mut video))
         .unwrap();
 
     assert_eq!([report.origin.x, report.origin.y], case.origin);
@@ -92,6 +84,20 @@ fn check_station_publication(rom: &std::path::Path) {
     assert_eq!(video.committed.mode, BgMode(1));
     assert_eq!(video.committed.mode7.select, Mode7Select(0));
     assert_eq!(video.committed.forced_blank, case.forced_blank);
+}
+
+fn station_report(
+    flight_scene: &scenes::flight::Flight,
+    state: &mut scenes::flight::State,
+    video: &mut game::state::video::Video,
+) -> Option<scenes::flight::FlightReport> {
+    let report = flight_scene.step(state, &crate::replay::music_request::READY_IN_SILENCE);
+    game::production::played::flight::publish(video, &report).unwrap();
+    if report.view == scenes::flight::FlightView::StationTiles {
+        Some(report)
+    } else {
+        None
+    }
 }
 
 #[test]
