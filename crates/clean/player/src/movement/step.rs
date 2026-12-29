@@ -215,13 +215,13 @@ fn standing_animation(start: &Samus, frame: &MovementFrame) -> StandingAnimation
 }
 
 impl Samus {
-    pub fn moves<'a, W: World>(
-        &self,
-        mut tick: MovementTurn<'a, W>,
-    ) -> Result<MovementMoves<'a, W>, Unmoved<W::Reason>> {
+    pub fn moves<W: World>(
+        self,
+        mut tick: MovementTurn<'_, W>,
+    ) -> Result<MovementMoves<'_, W>, Unmoved<W::Reason>> {
         let bounds = self.bounds(&mut tick);
         let inside = tick.inside(bounds)?;
-        let &start = self;
+        let start = self;
         let mut her = start;
         let MovementSelection { made, selection } = match self.getaway {
             Getaway::Idle => {
