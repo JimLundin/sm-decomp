@@ -6,7 +6,7 @@ use crate::production::played::station::ActorFault;
 use crate::state::video::NmiBatch;
 use actors::shaft::overlay::{RumbleBurst, RumbleParticle};
 use actors::{
-    effect::{Burst, BurstKind, EffectClip, EffectClips, EffectSlots},
+    effect::{Burst, BurstKind, EffectClip, EffectClips, EffectShow, EffectSlots},
     shaft::picture::{
         Displacement, DrawView, FigureId, FigureRequest, PreScrollView, ShaftPictureOrder,
     },
@@ -95,10 +95,10 @@ fn effect_clip(mut next: u16, first: &Picture, rest: &[Picture]) -> EffectClip {
     let mut show = |picture: &Picture| {
         let figure = FigureId(next);
         next = next.saturating_add(1);
-        (
+        EffectShow {
             figure,
-            Frames::new(picture.hold.get()).unwrap_or(Frames::ONE),
-        )
+            hold: Frames::new(picture.hold.get()).unwrap_or(Frames::ONE),
+        }
     };
     EffectClip::showing(show(first), rest.iter().map(show))
 }

@@ -25,7 +25,7 @@ use actors::clock::ActorClock;
 use actors::colour::PaletteOwners;
 use actors::door::phase::Phase;
 use actors::door::{CeresDoor, DoorKind, DoorProgram, DoorVariant};
-use actors::effect::{Burst, BurstKind, EffectClip, EffectClips, EffectSlots};
+use actors::effect::{Burst, BurstKind, EffectClip, EffectClips, EffectShow, EffectSlots};
 use actors::passage_fade::FadeSteps;
 use actors::population::contact::Her;
 use actors::population::inputs::GameFrames;
@@ -1394,7 +1394,11 @@ fn placed_shutter(doors: &DoorProgram) -> PopulationPlacement {
 fn check_culled_burst(room: &PopulationFrame) {
     let burst = room.overlay.and_then(|shown| shown.burst).unwrap();
     assert_eq!(burst.particle, RumbleParticle::Smoke);
-    let clips: EffectClips = enum_map! { _ => EffectClip::showing((FigureId(0), Frames::ONE), []) };
+    let smoke = EffectShow {
+        figure: FigureId(0),
+        hold: Frames::ONE,
+    };
+    let clips: EffectClips = enum_map! { _ => EffectClip::showing(smoke, []) };
     let mut particles = EffectSlots::default();
     particles.accept([Burst {
         kind: BurstKind::Smoke,

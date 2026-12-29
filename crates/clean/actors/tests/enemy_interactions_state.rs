@@ -1,5 +1,7 @@
 use actors::clock::{ActorClock, Participation};
-use actors::effect::{ActiveEffect, Burst, BurstKind, EffectClip, EffectClips, EffectSlots};
+use actors::effect::{
+    ActiveEffect, Burst, BurstKind, EffectClip, EffectClips, EffectShow, EffectSlots,
+};
 use actors::shaft::ActorDrawVisit;
 use actors::shaft::overlay::OverlayFigure;
 use actors::shaft::picture::{
@@ -99,10 +101,10 @@ fn restored_effect_continues_at_its_stored_show() {
     let centre = RoomPoint { x: 10, y: 20 };
     let view = PreScrollView(centre);
     let clips = enum_map! {
-        BurstKind::Smoke => EffectClip::showing((FigureId(1), Frames::ONE), []),
+        BurstKind::Smoke => EffectClip::showing(shown(1, Frames::ONE), []),
         BurstKind::SmallExplosion => EffectClip::showing(
-            (FigureId(1), Frames::ONE),
-            [(FigureId(2), Frames::ONE)],
+            shown(1, Frames::ONE),
+            [shown(2, Frames::ONE)],
         ),
     };
     let mut original = EffectSlots::default();
@@ -134,16 +136,23 @@ fn restored_effect_continues_at_its_stored_show() {
     assert_eq!(cursor_at(&restored, 0), Some(on(0, Frames::ONE)));
 }
 
+const fn shown(figure: u16, hold: Frames) -> EffectShow {
+    EffectShow {
+        figure: FigureId(figure),
+        hold,
+    }
+}
+
 const SHOWING_SLOT: usize = 17;
 const WAITING_SLOT: usize = 16;
 
 fn mixed_clips() -> EffectClips {
     enum_map! {
         BurstKind::Smoke => EffectClip::showing(
-            (FigureId(1), Frames::of::<3>()),
-            [(FigureId(2), Frames::of::<2>())],
+            shown(1, Frames::of::<3>()),
+            [shown(2, Frames::of::<2>())],
         ),
-        BurstKind::SmallExplosion => EffectClip::showing((FigureId(5), Frames::of::<4>()), []),
+        BurstKind::SmallExplosion => EffectClip::showing(shown(5, Frames::of::<4>()), []),
     }
 }
 
