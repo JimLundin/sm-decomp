@@ -221,11 +221,11 @@ struct KnownMaps {
 }
 
 impl TryFrom<BTreeMap<Area, MapStatus>> for KnownMaps {
-    type Error = &'static str;
+    type Error = String;
 
     fn try_from(maps: BTreeMap<Area, MapStatus>) -> Result<Self, Self::Error> {
         if maps.values().any(|status| !status.is_known()) {
-            Err("omit unmapped areas from maps")
+            Err("omit unmapped areas from maps".to_owned())
         } else {
             Ok(Self { by_area: maps })
         }
@@ -484,7 +484,7 @@ impl When {
     }
 }
 
-#[derive(Clone, Copy, Deserialize, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Deserialize, PartialEq, Eq, Default)]
 pub(crate) enum AskFor {
     #[default]
     Skip,

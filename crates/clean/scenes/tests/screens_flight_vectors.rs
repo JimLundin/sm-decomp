@@ -135,12 +135,12 @@ struct InputsRow {
 struct SpriteSlots(budget::TableSize);
 
 impl TryFrom<u16> for SpriteSlots {
-    type Error = &'static str;
+    type Error = String;
 
     fn try_from(slots: u16) -> Result<Self, Self::Error> {
         budget::TableSize::new(slots)
             .map(Self)
-            .ok_or("invalid sprite table size")
+            .ok_or_else(|| "invalid sprite table size".to_owned())
     }
 }
 
