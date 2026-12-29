@@ -178,15 +178,14 @@ fn a_door_names_the_room_it_leads_to_by_id() {
     let cartridge = crate::rom::required_rom();
     let world = import(cartridge.lorom(), &[MORPH_BALL_ROOM, CERES_RIDLEY_ROOM]).unwrap();
     let leads_to = |id| {
-        let mut names: Vec<&str> = world
+        world
             .room(id)
             .unwrap()
             .doors
             .iter()
             .map(|door| destination_name(&world, door.exit))
-            .collect();
-        names.sort_unstable();
-        names
+            .collect::<std::collections::BinaryHeap<&str>>()
+            .into_sorted_vec()
     };
     assert_eq!(
         leads_to(MORPH_BALL_ROOM),
