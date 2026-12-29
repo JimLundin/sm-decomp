@@ -1,4 +1,4 @@
-use super::{Fault, Journey, Stage, State, WorkStart};
+use super::{Fault, FlightWork, Journey, Stage, State, WorkStart};
 use crate::production::flight_admission::Cut;
 use flow::modes::{MusicLoadTiming, OpeningMusicState};
 use render::budget;
@@ -73,19 +73,41 @@ fn finished() -> Cut {
     cut(FrameEnd::OneFinished(types::Set::default()))
 }
 
+struct Rig {
+    clock: crate::production::played::frame::State,
+    opening: OpeningMusicState,
+    scene: Flight,
+    bank: sound::MusicBank,
+}
+
+impl Rig {
+    fn new() -> Self {
+        Self {
+            clock: crate::production::played::tests::clock(),
+            opening: OpeningMusicState::POWER_ON,
+            scene: authored_flight(),
+            bank: data::assets::music::bank().unwrap(),
+        }
+    }
+
+    fn step(&mut self, journey: &mut Journey, end: Cut) -> Result<super::Report, Fault> {
+        journey.step(
+            FlightWork {
+                clock: &mut self.clock,
+                opening: &mut self.opening,
+                scene: &self.scene,
+                bank: &self.bank,
+            },
+            end,
+        )
+    }
+}
+
 #[test]
 fn the_setup_reports_music_requests_in_order() {
-    let mut frame = crate::production::played::tests::clock();
+    let mut rig = Rig::new();
     let mut journey = Journey::start();
-    let scene = authored_flight();
-    let bank = data::assets::music::bank().unwrap();
-    let mut opening = OpeningMusicState::POWER_ON;
-    let mut step = |end| {
-        journey
-            .step((&mut frame, &mut opening), end, (&scene, &bank))
-            .unwrap()
-            .scene
-    };
+    let mut step = |end| rig.step(&mut journey, end).unwrap().scene;
     assert_eq!(step(cut(FrameEnd::NoneFinished)), None);
     let report = step(finished()).unwrap();
     assert_eq!(
@@ -110,37 +132,26 @@ fn the_setup_reports_music_requests_in_order() {
 
 #[test]
 fn a_lagged_frame_opens_the_pass_without_advancing_the_flight() {
-    let mut frame = crate::production::played::tests::clock();
+    let mut rig = Rig::new();
     let mut journey = Journey::start();
-    let mut opening = OpeningMusicState::POWER_ON;
-    let bank = data::assets::music::bank().unwrap();
-    let report = journey.step(
-        (&mut frame, &mut opening),
-        cut(FrameEnd::NoneFinished),
-        (&authored_flight(), &bank),
-    );
+    let report = rig.step(&mut journey, cut(FrameEnd::NoneFinished));
     assert_eq!(report.unwrap().scene, None);
     assert_eq!(journey.stage, Stage::Flight(State::begins()));
-    assert_eq!(opening.pass(), flow::modes::OpeningMusicPass::Open);
+    assert_eq!(rig.opening.pass(), flow::modes::OpeningMusicPass::Open);
 }
 
 #[test]
 fn the_flight_plays_to_its_end_and_then_hands_on() {
-    let mut frame = crate::production::played::tests::clock();
+    let mut rig = Rig::new();
     let mut journey = Journey::start();
-    let scene = authored_flight();
-    let bank = data::assets::music::bank().unwrap();
-    let mut opening = OpeningMusicState::POWER_ON;
-    let mut step =
-        |current: &mut Journey, end| current.step((&mut frame, &mut opening), end, (&scene, &bank));
     let brightness = (1..1000)
-        .map(|_| step(&mut journey, finished()).unwrap().scene.unwrap())
+        .map(|_| rig.step(&mut journey, finished()).unwrap().scene.unwrap())
         .find(scenes::flight::FlightReport::has_arrived)
         .expect("the flight ends")
         .brightness;
     assert_eq!(brightness, ScreenLight::BLACK);
     assert_eq!(
-        step(&mut journey, cut(FrameEnd::NoneFinished))
+        rig.step(&mut journey, cut(FrameEnd::NoneFinished))
             .unwrap()
             .scene,
         None
@@ -152,7 +163,7 @@ fn the_flight_plays_to_its_end_and_then_hands_on() {
     );
 
     let waiting = journey;
-    assert_eq!(step(&mut journey, finished()), Err(Fault::RoomBegun));
+    assert_eq!(rig.step(&mut journey, finished()), Err(Fault::RoomBegun));
     assert_eq!(journey, waiting);
 }
 
