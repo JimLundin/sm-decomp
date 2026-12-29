@@ -213,25 +213,8 @@ fn ordinary_samus_strips_publish_through_restore() -> Result<(), Outcome> {
     let mut run = Run::from_record(&seed, &content, &witnesses)?;
     let live = run.view()?;
     let mut video = live.video.clone();
-    let strips = [
-        ComparedStrip {
-            diagnostic_name: "upper-first",
-            vram_words: 0x6000..0x6080,
-        },
-        ComparedStrip {
-            diagnostic_name: "upper-second",
-            vram_words: 0x6100..0x6180,
-        },
-        ComparedStrip {
-            diagnostic_name: "lower-first",
-            vram_words: 0x6080..0x6100,
-        },
-        ComparedStrip {
-            diagnostic_name: "lower-second",
-            vram_words: 0x6180..0x6200,
-        },
-    ];
-    for strip in &strips {
+    let strips = &COMPARED_STRIPS;
+    for strip in strips {
         strip.seed(&mut video.video, &seed);
     }
     run.production = run
@@ -248,7 +231,7 @@ fn ordinary_samus_strips_publish_through_restore() -> Result<(), Outcome> {
     let changed = rows.replay(
         Playback::new(seed, controller, 7..=15),
         0_usize,
-        |changed, turn, _| strip_turn(&mut run, &strips, changed, &turn),
+        |changed, turn, _| strip_turn(&mut run, strips, changed, &turn),
     )?;
     assert_ne!(changed, 0, "the native run must change a Samus strip");
     super::tests::diagnostic(&format!(
@@ -256,6 +239,26 @@ fn ordinary_samus_strips_publish_through_restore() -> Result<(), Outcome> {
     ));
     Ok(())
 }
+
+#[cfg(test)]
+const COMPARED_STRIPS: [ComparedStrip; 4] = [
+    ComparedStrip {
+        diagnostic_name: "upper-first",
+        vram_words: 0x6000..0x6080,
+    },
+    ComparedStrip {
+        diagnostic_name: "upper-second",
+        vram_words: 0x6100..0x6180,
+    },
+    ComparedStrip {
+        diagnostic_name: "lower-first",
+        vram_words: 0x6080..0x6100,
+    },
+    ComparedStrip {
+        diagnostic_name: "lower-second",
+        vram_words: 0x6180..0x6200,
+    },
+];
 
 #[cfg(test)]
 struct ComparedStrip {
