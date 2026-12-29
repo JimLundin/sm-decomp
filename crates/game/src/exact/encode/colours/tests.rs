@@ -1,4 +1,4 @@
-use super::{ColourWrite, FixedColour, PartialWrite, colour, queued};
+use super::{ColourWrite, ColourWriteFault, FixedColour, colour, queued};
 
 #[test]
 fn queued_writes_set_every_component_or_none() {
@@ -20,5 +20,5 @@ fn queued_writes_set_every_component_or_none() {
     );
     assert_eq!(queued(grey, [ColourWrite(0); 3]), Ok(None));
     let red_only = [ColourWrite(0x25), ColourWrite(0), ColourWrite(0)];
-    assert_eq!(queued(grey, red_only), Err(PartialWrite));
+    assert_eq!(queued(grey, red_only), Err(ColourWriteFault::Partial));
 }
