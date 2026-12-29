@@ -229,7 +229,10 @@ impl AxisReading {
     }
 
     fn played(value: types::Fixed) -> Self {
-        let (pixel, fraction) = value.words();
+        let types::FixedWords {
+            pixel,
+            sub: fraction,
+        } = value.words();
         Self { pixel, fraction }
     }
 }

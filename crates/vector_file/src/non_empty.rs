@@ -4,6 +4,8 @@ use std::vec;
 
 use serde::Deserialize;
 
+use crate::ListFault;
+
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(try_from = "Vec<T>")]
 pub struct NonEmpty<T> {
@@ -12,12 +14,12 @@ pub struct NonEmpty<T> {
 }
 
 impl<T> TryFrom<Vec<T>> for NonEmpty<T> {
-    type Error = &'static str;
+    type Error = ListFault;
 
     fn try_from(values: Vec<T>) -> Result<Self, Self::Error> {
         let mut items = values.into_iter();
         Ok(Self {
-            first: items.next().ok_or("expected at least one entry")?,
+            first: items.next().ok_or(ListFault::Empty)?,
             rest: items.collect(),
         })
     }

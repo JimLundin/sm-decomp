@@ -19,6 +19,8 @@ pub mod program;
 pub mod quake;
 pub mod room_cell;
 pub mod save_files;
+mod shape_fault;
+pub use shape_fault::ShapeFault;
 pub mod suit;
 pub mod supplies;
 pub mod weapons;
@@ -41,8 +43,14 @@ pub fn px(pixel: Px) -> Fixed {
 const PIXEL_BITS: u32 = 16;
 const BYTE: u32 = 8;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FixedWords {
+    pub pixel: u16,
+    pub sub: u16,
+}
+
 pub trait Parts {
-    fn words(self) -> (u16, u16);
+    fn words(self) -> FixedWords;
     fn pixel(self) -> Px;
     fn sub(self) -> u16;
     fn to_8_8(self) -> Px;
@@ -52,20 +60,21 @@ pub trait Parts {
 }
 
 impl Parts for Fixed {
-    fn words(self) -> (u16, u16) {
+    fn words(self) -> FixedWords {
         let [a, b, c, d] = self.0.to_be_bytes();
-        (u16::from_be_bytes([a, b]), u16::from_be_bytes([c, d]))
+        FixedWords {
+            pixel: u16::from_be_bytes([a, b]),
+            sub: u16::from_be_bytes([c, d]),
+        }
     }
     fn pixel(self) -> Px {
-        let (pixel, _) = self.words();
-        Wrapping(pixel)
+        Wrapping(self.words().pixel)
     }
     fn sub(self) -> u16 {
-        let (_, sub) = self.words();
-        sub
+        self.words().sub
     }
     fn to_8_8(self) -> Px {
-        let (pixel, sub) = self.words();
+        let FixedWords { pixel, sub } = self.words();
         Wrapping(pixel << BYTE | sub >> BYTE)
     }
     fn with_sub(self, sub: u16) -> Fixed {
@@ -389,10 +398,10 @@ impl GridCell {
 }
 
 impl TryFrom<Cell> for GridCell {
-    type Error = &'static str;
+    type Error = ShapeFault;
 
     fn try_from(cell: Cell) -> Result<Self, Self::Error> {
-        Self::new(cell.x, cell.y).ok_or("a cell's column and row are each 0 to 4,095")
+        Self::new(cell.x, cell.y).ok_or(ShapeFault::OutsideGrid)
     }
 }
 
