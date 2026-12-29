@@ -26,27 +26,65 @@ fn source_look(rom: Lorom<'_>, at: u16) -> types::Look {
 
 struct NativeShow {
     turn: usize,
+    until: usize,
     look: types::Look,
 }
 
 fn native_show_looks(rom: Lorom<'_>) -> Vec<NativeShow> {
-    let mut at = source_word(rom, CRUMBLE_HEADER + 2).checked_add(3).unwrap();
-    let mut turn = 4_usize;
-    let mut shows = Vec::new();
-    for _ in 0..7 {
-        let hold = source_word(rom, at);
-        assert!((1..=32767).contains(&hold));
-        let pattern = source_word(rom, at.checked_add(2).unwrap());
-        assert!(source_word(rom, pattern) == 1, "expected a one-cell draw");
-        shows.push(NativeShow {
-            turn,
-            look: source_look(rom, pattern.checked_add(2).unwrap()),
-        });
-        turn = turn.checked_add(usize::from(hold)).unwrap();
-        at = at.checked_add(4).unwrap();
-    }
-    assert_eq!(turn, 50);
+    let first = source_word(rom, CRUMBLE_HEADER + 2).checked_add(3).unwrap();
+    let shows: Vec<NativeShow> = (first..)
+        .step_by(4)
+        .take(7)
+        .scan(4_usize, |turn, at| Some(native_show(rom, at, turn)))
+        .collect();
+    assert_eq!(shows.last().map(|show| show.until), Some(50));
     shows
+}
+
+/// Reads the show at `at`, which starts at `turn`, and moves `turn` past its hold.
+fn native_show(rom: Lorom<'_>, at: u16, turn: &mut usize) -> NativeShow {
+    let hold = source_word(rom, at);
+    assert!((1..=32767).contains(&hold));
+    let pattern = source_word(rom, at.checked_add(2).unwrap());
+    assert!(source_word(rom, pattern) == 1, "expected a one-cell draw");
+    let look = source_look(rom, pattern.checked_add(2).unwrap());
+    let until = turn.checked_add(usize::from(hold)).unwrap();
+    NativeShow {
+        turn: std::mem::replace(turn, until),
+        until,
+        look,
+    }
+}
+
+/// The kind and look the crumbling cell holds after a turn.
+struct HeldCell {
+    kind: CellKind,
+    look: types::Look,
+}
+
+fn held_cell(
+    turn: usize,
+    shows: &[NativeShow],
+    whole_look: types::Look,
+    stock: CellKind,
+) -> HeldCell {
+    match (
+        turn.cmp(&50),
+        shows.iter().rev().find(|show| show.turn <= turn),
+    ) {
+        (std::cmp::Ordering::Less, Some(show)) => HeldCell {
+            kind: CellKind::Air,
+            look: show.look,
+        },
+        (std::cmp::Ordering::Less, None) => HeldCell {
+            kind: CellKind::Solid,
+            look: whole_look,
+        },
+        (std::cmp::Ordering::Equal | std::cmp::Ordering::Greater, _) => HeldCell {
+            kind: stock,
+            look: whole_look,
+        },
+    }
 }
 
 fn one_cell_draw(report: &Report, look: types::Look) {
@@ -76,10 +114,18 @@ fn native_block_import_runs_to_retirement() {
             None,
         )
         .unwrap();
-    let mut cells =
-        RoomCells::new(3, Vec::from_iter(std::iter::repeat_n(stock.clone(), 9))).unwrap();
-    let cell = cells.get_mut(AT).unwrap();
-    cell.look = types::Look::default();
+    let blank = types::room_cell::RoomCell {
+        look: types::Look::default(),
+        ..stock.clone()
+    };
+    let cells = RoomCells::new(
+        3,
+        std::iter::repeat_n(stock.clone(), 4)
+            .chain([blank])
+            .chain(std::iter::repeat_n(stock.clone(), 4))
+            .collect(),
+    )
+    .unwrap();
     let content = RoomContent {
         reactions: [(ReactionName(CRUMBLE.into()), reaction.rows.clone())].into(),
         doors: DoorExits::empty(),
@@ -102,8 +148,6 @@ fn native_block_import_runs_to_retirement() {
     };
     let shows = native_show_looks(rom.lorom());
     let whole_look = source_look(rom.lorom(), CRUMBLE_WHOLE_LOOK);
-    let mut look = whole_look;
-    let mut kind = CellKind::Solid;
     for turn in 1..=51 {
         let report = state
             .step(
@@ -118,18 +162,15 @@ fn native_block_import_runs_to_retirement() {
                 },
             )
             .unwrap();
-        if let Some(show) = shows.iter().find(|show| show.turn == turn) {
-            look = show.look;
-            kind = CellKind::Air;
-            one_cell_draw(&report, look);
-        } else if turn == 50 {
-            kind = stock.kind;
-            look = whole_look;
-            one_cell_draw(&report, look);
-        } else {
-            assert_eq!(report.written.len(), 0, "{turn}");
-            assert_eq!(report.drawn.len(), 0, "{turn}");
+        match (shows.iter().find(|show| show.turn == turn), turn) {
+            (Some(show), _) => one_cell_draw(&report, show.look),
+            (None, 50) => one_cell_draw(&report, whole_look),
+            (None, _) => {
+                assert_eq!(report.written.len(), 0, "{turn}");
+                assert_eq!(report.drawn.len(), 0, "{turn}");
+            }
         }
+        let HeldCell { kind, look } = held_cell(turn, &shows, whole_look, stock.kind);
         let loaded_cell = state.cells.get(AT).unwrap();
         assert!(
             loaded_cell.kind == kind && loaded_cell.look == look && loaded_cell.mark == stock.mark,
