@@ -3752,7 +3752,7 @@ order here is in the vectors' `after` tables.
   - `RibsBeat` (`RibLook`)
   - `WingsBeat` (`WingBeat`)
 - [clean/actors/src/bosses/ridley/getaway/progress.rs](../../../crates/clean/actors/src/bosses/ridley/getaway/progress.rs)
-  - `GetawayPass` (`FlybyProgress`, `FlybyTurn`, `GetawayState`, `OutOfTheWay`)
+  - `GetawayPass` (`FlybyProgress`, `FlybyTurn`, `GetawayState`, `PushAside`)
   - `GetawayPicture` (`FlybyBabyBeat`, `FlybyBeats`, `FlybyWingBeat`)
 - [clean/actors/src/bosses/ridley/outcome.rs](../../../crates/clean/actors/src/bosses/ridley/outcome.rs)
   - `WarningEnds` (`CeresDefeat`)

@@ -7,7 +7,7 @@ use types::{Hit, Hitbox, Pair, Px};
 use crate::bosses::ridley::CeresRidley;
 use crate::bosses::ridley::colours::RidleyColours;
 use crate::bosses::ridley::flyby::{FlybyColourUpdate, QuakeRequest};
-use crate::bosses::ridley::getaway::progress::OutOfTheWay;
+use crate::bosses::ridley::getaway::progress::PushAside;
 use crate::bosses::ridley::outcome::{CeresDefeat, RidleyOutcome};
 use crate::bosses::ridley::waking::RidleyContent;
 use crate::colour::ColourRun;
@@ -136,7 +136,7 @@ impl PlacedWalls {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FlybyRequests {
-    pub push: Option<OutOfTheWay>,
+    pub push: Option<PushAside>,
     pub shake: Option<QuakeRequest>,
     pub body_colours: FlybyColourUpdate,
 }

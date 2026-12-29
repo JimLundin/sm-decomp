@@ -2194,7 +2194,7 @@ getaway = { phase = "FlyingPast", shown = 104, position = [20, 40], turn = 16336
 finished = 16
 picture = { shift = [-5, 11], zoom = 640 }
 getaway_after = { phase = "FlyingPast", shown = 105, position = [15, 51], turn = 16384, baby = 2, wings = 1 }
-effects = { push = "OutOfTheWay", quake = { reach = "Back", direction = "Diagonal", pixels = 3, frames = 64 }, baby_look = "Third", wing_look = "Second", plane = "Flyby", scroll = [15, 51], origin = [64, 64], matrix = [0, 640, -640, 0], zoom = 640, shade = 2 }
+effects = { push = "Aside", quake = { reach = "Back", direction = "Diagonal", pixels = 3, frames = 64 }, baby_look = "Third", wing_look = "Second", plane = "Flyby", scroll = [15, 51], origin = [64, 64], matrix = [0, 640, -640, 0], zoom = 640, shade = 2 }
 
 [[vector]]
 id = "G-after-pass"
@@ -2254,7 +2254,7 @@ getaway = { phase = "FlyingPast", shown = 104, position = [15, 28], turn = 2001,
 finished = 3
 length = 104
 getaway_after = { phase = "WarningReady" }
-effects = { push = "OutOfTheWay", quake = { reach = "Back", direction = "Diagonal", pixels = 3, frames = 64 }, plane = "Room", scroll = [0, 0], origin = [0, 0], matrix = [0, 0, 0, 0] }
+effects = { push = "Aside", quake = { reach = "Back", direction = "Diagonal", pixels = 3, frames = 64 }, plane = "Room", scroll = [0, 0], origin = [0, 0], matrix = [0, 0, 0, 0] }
 
 [[vector]]
 id = "G-room"

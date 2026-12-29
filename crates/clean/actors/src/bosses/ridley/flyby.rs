@@ -1,7 +1,7 @@
 use core::num;
 
 use crate::bosses::ridley::getaway::progress::{
-    FlybyBabyBeat, FlybyBeats, FlybyProgress, FlybyTurn, FlybyWingBeat, GetawayState, OutOfTheWay,
+    FlybyBabyBeat, FlybyBeats, FlybyProgress, FlybyTurn, FlybyWingBeat, GetawayState, PushAside,
 };
 use crate::population::inputs::GameFrames;
 use enum_map::{Enum, EnumMap};
@@ -143,7 +143,7 @@ impl GetawayView {
 pub struct GetawayEffects {
     pub stage: Option<Stage>,
     pub sound: Option<EffectOffer>,
-    pub push: Option<OutOfTheWay>,
+    pub push: Option<PushAside>,
     pub quake: Option<QuakeRequest>,
     pub view: GetawayView,
 }
@@ -221,7 +221,7 @@ impl FlybyContent {
         let shown = progress.shown.get();
         let effects = if shown == BEFORE_PASS {
             GetawayEffects {
-                push: Some(OutOfTheWay),
+                push: Some(PushAside),
                 quake: Some(PASS_QUAKE),
                 ..GetawayEffects::QUIET_ROOM
             }

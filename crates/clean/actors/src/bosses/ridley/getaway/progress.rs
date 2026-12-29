@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use types::Pair;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct OutOfTheWay;
+pub struct PushAside;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FlybyBabyBeat {
