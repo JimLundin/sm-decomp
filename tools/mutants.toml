@@ -416,8 +416,8 @@ case = "chain-any-0005-E06B/0-320"
 name = "played-room-tileset-colours-shifted"
 responsibility = "played"
 file = "crates/game/src/content/loader.rs"
-before = "let rows: Vec<_> = tileset.palettes.rows().copied().collect();"
-after = "let rows: Vec<_> = tileset.palettes.rows().skip(1).chain(tileset.palettes.rows().take(1)).copied().collect();"
+before = "let rows: Vec<render::RowColours> = tileset.palettes.rows().copied().collect();"
+after = "let rows: Vec<render::RowColours> = tileset.palettes.rows().skip(1).chain(tileset.palettes.rows().take(1)).copied().collect();"
 case = "chain-any-0003-DFD7/0-309"
 
 [[fault]]

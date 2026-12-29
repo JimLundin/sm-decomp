@@ -61,7 +61,7 @@ fn native_fields(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
     let walls = ceres::doors(wram)?
         .into_iter()
         .map(|slot| ceres::placed_wall(wram, slot))
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<Option<ceres::PlacedWall>>, Outcome>>()?;
     let tail = match word(wram, 0x2000)? {
         0 => RetreatTail::Resting,
         1 => RetreatTail::Swinging,

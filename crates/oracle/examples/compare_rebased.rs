@@ -153,7 +153,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         .watch_list
         .split(',')
         .map(|pc| u32::from_str_radix(pc, 16))
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<u32>, std::num::ParseIntError>>()?;
     compare_original(full, &request, &watch, start)?;
     for row in request.resumed_rows() {
         compare_resumed(full, short, row, start)?;

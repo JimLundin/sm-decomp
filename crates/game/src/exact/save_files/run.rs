@@ -880,7 +880,7 @@ pub fn profile_bytes(profile: &PlayerProfile) -> Result<[u8; PROFILE_BYTES], Une
 pub(crate) fn visited_stations(
     ContentFlags(flags): &ContentFlags,
 ) -> EnumMap<Area, std::collections::BTreeSet<types::StationId>> {
-    let mut visited = EnumMap::<Area, std::collections::BTreeSet<_>>::default();
+    let mut visited = EnumMap::<Area, std::collections::BTreeSet<types::StationId>>::default();
     for AreaFlag { area, slot } in flags.iter().copied().filter_map(AreaFlag::from_bit) {
         let _ = visited[area].insert(types::StationId(slot));
     }
