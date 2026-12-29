@@ -38,6 +38,12 @@ struct Decompression {
     end: Option<BeamMoment>,
 }
 
+impl Decompression {
+    const fn returned_at(&mut self, end: BeamMoment) {
+        self.end = Some(end);
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 struct Frame {
     overrun: Option<u32>,
@@ -139,7 +145,7 @@ impl Measurements {
             && let Some(open) = self.open_decompression.take()
             && let Some(call) = self.decompressions.get_mut(open)
         {
-            call.end = Some(BeamMoment {
+            call.returned_at(BeamMoment {
                 frame: index,
                 line: beam.v,
             });
