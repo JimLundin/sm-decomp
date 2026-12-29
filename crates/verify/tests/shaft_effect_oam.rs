@@ -17,8 +17,16 @@ fn first_smoke_picture_matches_the_prepared_and_published_oam_prefix() {
     let mut record = |cut| cache.record(Frame(cut)).unwrap();
     let actor = record(241);
     let published = record(243);
-    let word =
-        |offset: usize| u16::from_le_bytes(actor.wram[offset..offset + 2].try_into().unwrap());
+    let word = |offset: usize| {
+        u16::from_le_bytes(
+            actor
+                .wram
+                .get(offset..)
+                .and_then(|tail| tail.first_chunk::<2>())
+                .copied()
+                .unwrap(),
+        )
+    };
     let first = (0_usize..36)
         .step_by(2)
         .find(|slot| word(0x1997 + slot) == 0xe509)
@@ -32,7 +40,7 @@ fn first_smoke_picture_matches_the_prepared_and_published_oam_prefix() {
     let content = import::content(&rom).unwrap().content;
     let art = content.ceres.shaft_burst;
     let mut batch = NmiBatch::default();
-    let picture = burst_picture(&art.smoke[0].sprites, origin);
+    let picture = burst_picture(&art.smoke.first().expect("a smoke picture").sprites, origin);
     batch
         .draw_sprites(render::budget::Placing::Wrapping, &picture)
         .unwrap();
