@@ -116,22 +116,7 @@ fn a_divergent_checkpoint_runs_its_own_suffix_in_capture_order() {
     let sources = Sources::default();
     let mut admitted = admission::admit(case, &sources).unwrap();
     let control = case.sender_control().expect("sender offer control");
-    let other = with_control(
-        case,
-        SenderOfferControl {
-            seed: sound::CueQueue::try_from(
-                control
-                    .seed
-                    .cues()
-                    .iter()
-                    .skip(1)
-                    .copied()
-                    .collect::<std::collections::VecDeque<sound::CueId>>(),
-            )
-            .unwrap(),
-            ..control.clone()
-        },
-    );
+    let other = with_control(case, without_first_cue(control));
     let alternative = admission::admit(&other, &sources).unwrap();
     let checkpoints = [0, 1, 2].map(|cut| executed_checkpoint(&mut admitted, cut));
     let mut proof = super::ScheduledReplay {
@@ -152,16 +137,36 @@ fn a_divergent_checkpoint_runs_its_own_suffix_in_capture_order() {
         },
     ] {
         let divergent = [first.clone(), middle, last.clone()];
-        let mut fresh = super::Receipt::default();
-        assert_eq!(
-            verify_checkpoints(&mut proof, &divergent, None, &mut fresh),
-            Err(Outcome::Difference {
-                cut: 2,
-                field: "sender.queue".to_owned()
-            })
-        );
-        assert_eq!(fresh.counts.restorations, 1);
+        check_divergent(&mut proof, &divergent);
     }
+}
+
+fn without_first_cue(control: &SenderOfferControl) -> SenderOfferControl {
+    SenderOfferControl {
+        seed: sound::CueQueue::try_from(
+            control
+                .seed
+                .cues()
+                .iter()
+                .skip(1)
+                .copied()
+                .collect::<std::collections::VecDeque<sound::CueId>>(),
+        )
+        .unwrap(),
+        ..control.clone()
+    }
+}
+
+fn check_divergent(proof: &mut super::ScheduledReplay, divergent: &[super::CutCheckpoint]) {
+    let mut fresh = super::Receipt::default();
+    assert_eq!(
+        super::verify_checkpoints(proof, divergent, None, &mut fresh),
+        Err(Outcome::Difference {
+            cut: 2,
+            field: "sender.queue".to_owned()
+        })
+    );
+    assert_eq!(fresh.counts.restorations, 1);
 }
 
 #[test]
