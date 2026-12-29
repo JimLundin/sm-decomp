@@ -158,7 +158,7 @@ impl TankNames {
 struct UniqueMembers<T: Ord>(BTreeSet<T>);
 
 impl<T: Ord> TryFrom<Vec<T>> for UniqueMembers<T> {
-    type Error = &'static str;
+    type Error = String;
 
     fn try_from(members: Vec<T>) -> Result<Self, Self::Error> {
         let supplied = members.len();
@@ -166,7 +166,7 @@ impl<T: Ord> TryFrom<Vec<T>> for UniqueMembers<T> {
         if unique.len() == supplied {
             Ok(Self(unique))
         } else {
-            Err("duplicate member")
+            Err(String::from("duplicate member"))
         }
     }
 }
