@@ -57,6 +57,7 @@ impl Discovery {
             participation: Participation::Skipped,
         };
         let report = self.encounter.step(state, &mut room, cut)?;
+        *state = report.state;
         let picture = match report.picture {
             scenes::discovery::Publication::Unpublished => None,
             scenes::discovery::Publication::Empty => Some(ScenePicture::EMPTY),

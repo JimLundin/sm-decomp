@@ -662,8 +662,9 @@ impl Inputs {
     }
 }
 
-fn quiet<F>() -> DiscoveryReport<F> {
+fn quiet<F>(state: DiscoveryState) -> DiscoveryReport<F> {
     DiscoveryReport {
+        state,
         sounds: Vec::new(),
         reply: DiscoveryReply::Playing,
         picture: Publication::Unpublished,
@@ -701,14 +702,14 @@ fn picture_observation(
 fn play_cut(
     vector: &Vector,
     encounter: &Encounter,
-    state: &mut DiscoveryState,
+    state: &DiscoveryState,
     names: &Names,
 ) -> Fields {
     let CutInputs { mut room, cut } = vector.inputs.for_cut();
     let report = encounter.step(state, &mut room, cut).unwrap();
-    let drawings = encounter.drawings(state);
+    let drawings = encounter.drawings(&report.state);
     let fields = observe(
-        state,
+        &report.state,
         &CutObservation {
             report: &report,
             drawings: &drawings,
@@ -724,13 +725,13 @@ fn play_cut(
 }
 
 fn run_constructed(vector: &Vector, encounter: &Encounter, names: &Names) -> Vec<String> {
-    let mut state = vector.before.restore(&encounter.scene);
+    let state = vector.before.restore(&encounter.scene);
     let egg_mismatch = vector
         .before
         .egg
         .as_deref()
         .and_then(|egg| restored_egg_mismatch(egg, &encounter.drawings(&state), names));
-    let observed = play_cut(vector, encounter, &mut state, names);
+    let observed = play_cut(vector, encounter, &state, names);
     egg_mismatch
         .into_iter()
         .chain(mismatches(&vector.after, &observed))
@@ -812,7 +813,7 @@ fn run_recorded(
     let observed = observe(
         &reloaded,
         &CutObservation {
-            report: &quiet(),
+            report: &quiet(reloaded.clone()),
             drawings: &encounter.drawings(&reloaded),
         },
         &encounter.scene,
@@ -837,8 +838,8 @@ fn run_recorded(
             .iter()
             .find(|row| row.id == room_replay(&vector.id))
             .unwrap();
-        let mut before = replay.before.restore(&encounter.scene);
-        let played = play_cut(replay, encounter, &mut before, names);
+        let before = replay.before.restore(&encounter.scene);
+        let played = play_cut(replay, encounter, &before, names);
         let supplemented = Fields {
             room_work: played.room_work,
             picture: played.picture,
@@ -916,17 +917,18 @@ fn an_unfinished_finish_request_does_not_carry_into_the_next_cut() {
         .iter()
         .find(|row| row.id == "C-unfinished-finish")
         .unwrap();
-    let mut state = vector.before.restore(&encounter.scene);
-    let before = state.clone();
+    let before = vector.before.restore(&encounter.scene);
     let CutInputs { mut room, cut } = vector.inputs.for_cut();
 
-    assert_eq!(encounter.step(&mut state, &mut room, cut).unwrap(), quiet());
-    assert_eq!(state, before);
+    assert_eq!(
+        encounter.step(&before, &mut room, cut).unwrap(),
+        quiet(before.clone())
+    );
     assert_eq!(room.work, []);
 
     let resumed = encounter
         .step(
-            &mut state,
+            &before,
             &mut room,
             Cut {
                 request: None,
@@ -934,7 +936,7 @@ fn an_unfinished_finish_request_does_not_carry_into_the_next_cut() {
             },
         )
         .unwrap();
-    assert_eq!(state.egg, Egg::Spent);
+    assert_eq!(resumed.state.egg, Egg::Spent);
     assert_eq!(resumed.sounds, [encounter.scene.cry_sound]);
     assert_eq!(resumed.reply, DiscoveryReply::Playing);
     assert!(matches!(resumed.picture, Publication::Visible { .. }));
@@ -943,7 +945,7 @@ fn an_unfinished_finish_request_does_not_carry_into_the_next_cut() {
     room.work.clear();
     let finished = encounter
         .step(
-            &mut state,
+            &resumed.state,
             &mut room,
             Cut {
                 request: Some(DiscoveryRequest::FinishDiscovery),
@@ -952,7 +954,7 @@ fn an_unfinished_finish_request_does_not_carry_into_the_next_cut() {
         )
         .unwrap();
     assert_eq!(finished.picture, Publication::Empty);
-    assert_eq!(state, DiscoveryState::dormant());
+    assert_eq!(finished.state, DiscoveryState::dormant());
     assert_eq!(room.work, [RoomWork::Turn]);
 }
 
@@ -960,11 +962,10 @@ fn an_unfinished_finish_request_does_not_carry_into_the_next_cut() {
 fn failed_finished_start_preserves_the_incoming_snapshot() {
     let DiscoveryVectors { encounter, .. } = load();
     let before = DiscoveryState::dormant();
-    let mut state = before.clone();
     let mut room = FailingRoom::default();
 
     let result = encounter.step(
-        &mut state,
+        &before,
         &mut room,
         Cut {
             request: Some(DiscoveryRequest::StartDiscovery),
@@ -972,7 +973,6 @@ fn failed_finished_start_preserves_the_incoming_snapshot() {
         },
     );
     assert_eq!(result, Err(RoomFailure("room turn failed")));
-    assert_eq!(state, before);
     assert_eq!(room.work, [RoomWork::Turn]);
 }
 
@@ -983,11 +983,10 @@ fn failed_last_room_turn_keeps_the_encounter_visible() {
     } = load();
     let vector = file.vector.iter().find(|row| row.id == "C-hide").unwrap();
     let before = vector.before.restore(&encounter.scene);
-    let mut state = before.clone();
     let mut room = FailingRoom::default();
 
     let result = encounter.step(
-        &mut state,
+        &before,
         &mut room,
         Cut {
             request: Some(DiscoveryRequest::FinishDiscovery),
@@ -995,15 +994,14 @@ fn failed_last_room_turn_keeps_the_encounter_visible() {
         },
     );
     assert_eq!(result, Err(RoomFailure("room turn failed")));
-    assert_eq!(state, before);
-    assert_ne!(state.order, DiscoveryOrder::Hidden);
+    assert_ne!(before.order, DiscoveryOrder::Hidden);
     assert_eq!(room.work, [RoomWork::Turn]);
 }
 
 #[test]
 fn interrupted_room_query_reads_carried_visibility() {
     let DiscoveryVectors { encounter, .. } = load();
-    let mut state = DiscoveryState::dormant();
+    let state = DiscoveryState::dormant();
     let mut room = SampleRoom {
         centre: ROOM_FIGURE.anchor,
         work: Vec::new(),
@@ -1012,7 +1010,7 @@ fn interrupted_room_query_reads_carried_visibility() {
 
     let placed = encounter
         .step(
-            &mut state,
+            &state,
             &mut room,
             Cut {
                 request: Some(DiscoveryRequest::StartDiscovery),
@@ -1020,13 +1018,13 @@ fn interrupted_room_query_reads_carried_visibility() {
             },
         )
         .unwrap();
-    assert_eq!(placed, quiet());
-    assert_ne!(state.order, DiscoveryOrder::Hidden);
+    assert_eq!(placed, quiet(placed.state.clone()));
+    assert_ne!(placed.state.order, DiscoveryOrder::Hidden);
     assert_eq!(room.work, []);
 
     let finished = encounter
         .step(
-            &mut state,
+            &placed.state,
             &mut room,
             Cut {
                 request: Some(DiscoveryRequest::FinishDiscovery),
@@ -1035,7 +1033,7 @@ fn interrupted_room_query_reads_carried_visibility() {
         )
         .unwrap();
     assert_eq!(finished.picture, Publication::Empty);
-    assert_eq!(state.order, DiscoveryOrder::Hidden);
+    assert_eq!(finished.state.order, DiscoveryOrder::Hidden);
     assert_eq!(room.work, [RoomWork::Turn]);
 }
 

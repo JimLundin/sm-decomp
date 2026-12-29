@@ -311,13 +311,13 @@ impl After {
 
 fn check_vector(scene: &Scene, bank: &EffectBank, vector: &Vector) {
     let encounter = scene.encounter(&vector.rules);
-    let mut state = vector.before.restore(&encounter.scene);
+    let before = vector.before.restore(&encounter.scene);
     let mut room = Room {
         samus_y: vector.before.samus_y.unwrap_or(SAMUS_Y),
     };
     let report = encounter
         .step(
-            &mut state,
+            &before,
             &mut room,
             Cut {
                 end: vector.finished,
@@ -325,6 +325,7 @@ fn check_vector(scene: &Scene, bank: &EffectBank, vector: &Vector) {
             },
         )
         .unwrap();
+    let state = &report.state;
     let after = &vector.after;
     after.check_hatch(state.egg, &encounter.scene.shell.hatch, &vector.id);
     assert_eq!(
@@ -333,12 +334,7 @@ fn check_vector(scene: &Scene, bank: &EffectBank, vector: &Vector) {
         "{}: shown hatch",
         vector.id
     );
-    assert_eq!(
-        baby_motion(&state),
-        after.baby,
-        "{}: baby motion",
-        vector.id
-    );
+    assert_eq!(baby_motion(state), after.baby, "{}: baby motion", vector.id);
     assert_eq!(
         if state.fragments.as_slice().is_empty() {
             FragmentPlacement::Missing

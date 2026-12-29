@@ -85,7 +85,7 @@ impl EncounterState {
         let phase_at_start = self.brain.map(|brain| brain.phase);
         let brain_beat = brain::step(self.brain, rules, turn, content);
         self.brain = brain_beat.brain;
-        let ring_knockback = rings::advance(self, phase_at_start, turn.play, &content.ring);
+        let ring_knockback = self.advance_rings(phase_at_start, turn.play, &content.ring);
         if brain_beat.intro == Some(FightCue::HideSamus) {
             self.bursts = EnumMap::default();
         } else {

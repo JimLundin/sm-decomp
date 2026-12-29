@@ -20,9 +20,21 @@ pub struct Cut {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DiscoveryReport<F> {
+    pub state: DiscoveryState,
     pub sounds: Vec<EffectOffer>,
     pub reply: DiscoveryReply,
     pub picture: Publication<F>,
+}
+
+impl<F> DiscoveryReport<F> {
+    const fn quiet(state: DiscoveryState, picture: Publication<F>) -> Self {
+        Self {
+            state,
+            sounds: Vec::new(),
+            reply: DiscoveryReply::Playing,
+            picture,
+        }
+    }
 }
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -42,47 +54,35 @@ impl Encounter {
 
     pub fn step<R: DiscoveryRoom>(
         &self,
-        state: &mut DiscoveryState,
+        state: &DiscoveryState,
         room: &mut R,
         Cut { request, end }: Cut,
     ) -> Result<DiscoveryReport<R::Figures>, R::Error> {
-        let placed =
+        let current =
             if request == Some(DiscoveryRequest::StartDiscovery) && state.egg == Egg::Absent {
-                Some(self.placed())
+                self.placed()
             } else {
-                None
+                state.clone()
             };
-        let view = if end == CutEnd::Finished
-            && Self::room_turn_pending(placed.as_ref().unwrap_or(state))
-        {
+        let view = if end == CutEnd::Finished && Self::room_turn_pending(&current) {
             Some(room.turn()?)
         } else {
             None
         };
-        if let Some(position) = placed {
-            *state = position;
-        }
-
-        let mut report = DiscoveryReport {
-            sounds: Vec::new(),
-            reply: DiscoveryReply::Playing,
-            picture: match end {
-                CutEnd::Finished => Publication::Empty,
-                CutEnd::Unfinished => Publication::Unpublished,
-            },
+        let unseen = match end {
+            CutEnd::Finished => Publication::Empty,
+            CutEnd::Unfinished => Publication::Unpublished,
         };
         let Some(RoomView { centre, scroll }) = view else {
-            return Ok(report);
+            return Ok(DiscoveryReport::quiet(current, unseen));
         };
-        let reply = if request == Some(DiscoveryRequest::FinishDiscovery) {
-            *state = DiscoveryState::dormant();
-            DiscoveryReply::Playing
+        let report = if request == Some(DiscoveryRequest::FinishDiscovery) {
+            DiscoveryReport::quiet(DiscoveryState::dormant(), Publication::Empty)
         } else {
-            state.finished_frame(self, centre, &mut report.sounds)
+            current.finished(self, centre)
         };
         Ok(DiscoveryReport {
-            reply,
-            picture: self.publish(state, room, scroll),
+            picture: self.publish(&report.state, room, scroll),
             ..report
         })
     }
@@ -138,6 +138,17 @@ impl Encounter {
 }
 
 impl DiscoveryState {
+    fn finished<F>(mut self, encounter: &Encounter, samus: Pair<i32>) -> DiscoveryReport<F> {
+        let mut sounds = Vec::new();
+        let reply = self.finished_frame(encounter, samus, &mut sounds);
+        DiscoveryReport {
+            state: self,
+            sounds,
+            reply,
+            picture: Publication::Empty,
+        }
+    }
+
     fn finished_frame(
         &mut self,
         encounter: &Encounter,

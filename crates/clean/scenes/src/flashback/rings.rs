@@ -3,7 +3,6 @@ use core::ops::Range;
 use types::program::clip::{Clip, START};
 use types::program::{Frames, Program};
 
-use enum_map::EnumMap;
 use types::{Fixed, Pair, Parts, Px, Side, px};
 
 use crate::clip;
@@ -125,39 +124,49 @@ struct RingArrival {
     ring: Ring,
 }
 
-pub(crate) fn advance(
-    state: &mut EncounterState,
-    phase_at_start: Option<BrainPhase>,
-    play: &RoomPlay,
-    ring_clip: &Program<Clip<RingLook>>,
-) -> Option<RingKnockback> {
-    let arrivals = arrivals(state, ring_clip);
-    let knockback = sweep(&mut state.rings, ring_clip, phase_at_start, play.samus_x);
-    if let Some(pair) = arrivals {
-        for RingArrival { path, ring } in pair {
-            state.rings[path] = Some(ring);
+impl EncounterState {
+    pub(crate) fn advance_rings(
+        &mut self,
+        phase_at_start: Option<BrainPhase>,
+        play: &RoomPlay,
+        ring_clip: &Program<Clip<RingLook>>,
+    ) -> Option<RingKnockback> {
+        let arrivals = self.ring_arrivals(ring_clip);
+        let fates = self
+            .rings
+            .map(|path, slot| slot.map(|ring| fate(path, ring, ring_clip, play.samus_x)));
+        let knockback = fates
+            .values()
+            .flatten()
+            .find(|fate| matches!(fate, RingFate::MeetsSamus))
+            .map(|_| RING_KNOCKBACK);
+        let landed = |path, fate: Option<RingFate>| {
+            arrived(arrivals.as_ref(), path)
+                .or_else(|| fate.and_then(|ending| swept(ending, phase_at_start, ring_clip)))
+        };
+        self.rings = fates.map(landed);
+        knockback
+    }
+
+    fn ring_arrivals(&mut self, ring_clip: &Program<Clip<RingLook>>) -> Option<[RingArrival; 2]> {
+        let schedule = self.next_pair?;
+        match schedule.hold.less_one() {
+            Some(hold) => {
+                self.next_pair = Some(PairSchedule { hold, ..schedule });
+                None
+            }
+            None => {
+                let DuePair { paths, next } = due_pair(schedule.pair);
+                let mut taken = ranks::taken(self);
+                let arrivals = paths.map(|path| RingArrival {
+                    path,
+                    ring: spawned(path, ring_clip, ranks::claim(&mut taken)),
+                });
+                self.next_pair = next;
+                Some(arrivals)
+            }
         }
     }
-    knockback
-}
-
-fn arrivals(
-    state: &mut EncounterState,
-    ring_clip: &Program<Clip<RingLook>>,
-) -> Option<[RingArrival; 2]> {
-    let schedule = state.next_pair?;
-    if let Some(hold) = schedule.hold.less_one() {
-        state.next_pair = Some(PairSchedule { hold, ..schedule });
-        return None;
-    }
-    let DuePair { paths, next } = due_pair(schedule.pair);
-    let mut taken = ranks::taken(state);
-    let arrivals = paths.map(|path| RingArrival {
-        path,
-        ring: spawned(path, ring_clip, ranks::claim(&mut taken)),
-    });
-    state.next_pair = next;
-    Some(arrivals)
 }
 
 struct DuePair {
@@ -190,27 +199,22 @@ fn spawned(path: RingPath, ring_clip: &Program<Clip<RingLook>>, rank: DrawRank) 
     }
 }
 
-fn sweep(
-    rings: &mut EnumMap<RingPath, Option<Ring>>,
-    ring_clip: &Program<Clip<RingLook>>,
+fn arrived(arrivals: Option<&[RingArrival; 2]>, path: RingPath) -> Option<Ring> {
+    arrivals?
+        .iter()
+        .find(|arrival| arrival.path == path)
+        .map(|arrival| arrival.ring)
+}
+
+fn swept(
+    fate: RingFate,
     phase_at_start: Option<BrainPhase>,
-    samus_x: Px,
-) -> Option<RingKnockback> {
-    let mut knockback = None;
-    for (path, slot) in rings.iter_mut() {
-        let Some(ring) = slot.as_ref().copied() else {
-            continue;
-        };
-        let fate = fate(path, ring, ring_clip, samus_x);
-        *slot = kept_ring(fate, phase_at_start).map(|kept| Ring {
-            clip: clip::advanced(kept.clip, ring_clip),
-            ..kept
-        });
-        if matches!(fate, RingFate::MeetsSamus) {
-            knockback = Some(RING_KNOCKBACK);
-        }
-    }
-    knockback
+    ring_clip: &Program<Clip<RingLook>>,
+) -> Option<Ring> {
+    kept_ring(fate, phase_at_start).map(|kept| Ring {
+        clip: clip::advanced(kept.clip, ring_clip),
+        ..kept
+    })
 }
 
 const fn kept_ring(fate: RingFate, phase_at_start: Option<BrainPhase>) -> Option<Ring> {
