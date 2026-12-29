@@ -17,27 +17,45 @@ struct ParticleSpawn {
 }
 
 fn fresh_particle(frame: &Frame<'_>) -> Result<Option<ParticleSpawn>, Outcome> {
-    let mut particle = None;
-    for slot in 0..EFFECT_SLOTS.count {
-        if EFFECT_SLOTS.header(frame.current, slot)? != EffectHeader::Burst
-            || EFFECT_SLOTS.header(frame.previous, slot)? == EffectHeader::Burst
-        {
-            continue;
-        }
-        let kind = match EFFECT_SLOTS.read(frame.current, slot, EFFECT_SLOTS.cursor)? {
-            0xe1ea | 0xe1ee => Ok(RumbleParticle::Smoke),
-            0xe138 | 0xe13c => Ok(RumbleParticle::SmallExplosion),
-            _ => Err(data_failure(Some(frame.cut), "shaft burst clip")),
-        }?;
-        let centre = Pair {
-            x: Wrapping(EFFECT_SLOTS.read(frame.current, slot, EFFECT_SLOTS.x)?),
-            y: Wrapping(EFFECT_SLOTS.read(frame.current, slot, EFFECT_SLOTS.y)?),
-        };
-        if particle.replace(ParticleSpawn { kind, centre }).is_some() {
-            return Err(data_failure(Some(frame.cut), "shaft burst multiplicity"));
-        }
+    (0..EFFECT_SLOTS.count).try_fold(None, |found, slot| next_particle(frame, found, slot))
+}
+
+fn next_particle(
+    frame: &Frame<'_>,
+    found: Option<ParticleSpawn>,
+    slot: usize,
+) -> Result<Option<ParticleSpawn>, Outcome> {
+    if EFFECT_SLOTS.header(frame.current, slot)? == EffectHeader::Burst
+        && EFFECT_SLOTS.header(frame.previous, slot)? != EffectHeader::Burst
+    {
+        only_particle(found.as_ref(), spawned_particle(frame, slot)?, frame.cut)
+    } else {
+        Ok(found)
     }
-    Ok(particle)
+}
+
+fn only_particle(
+    found: Option<&ParticleSpawn>,
+    spawn: ParticleSpawn,
+    cut: u64,
+) -> Result<Option<ParticleSpawn>, Outcome> {
+    match found {
+        None => Ok(Some(spawn)),
+        Some(_) => Err(data_failure(Some(cut), "shaft burst multiplicity")),
+    }
+}
+
+fn spawned_particle(frame: &Frame<'_>, slot: usize) -> Result<ParticleSpawn, Outcome> {
+    let kind = match EFFECT_SLOTS.read(frame.current, slot, EFFECT_SLOTS.cursor)? {
+        0xe1ea | 0xe1ee => Ok(RumbleParticle::Smoke),
+        0xe138 | 0xe13c => Ok(RumbleParticle::SmallExplosion),
+        _ => Err(data_failure(Some(frame.cut), "shaft burst clip")),
+    }?;
+    let centre = Pair {
+        x: Wrapping(EFFECT_SLOTS.read(frame.current, slot, EFFECT_SLOTS.x)?),
+        y: Wrapping(EFFECT_SLOTS.read(frame.current, slot, EFFECT_SLOTS.y)?),
+    };
+    Ok(ParticleSpawn { kind, centre })
 }
 
 fn culled_particle(frame: &Frame<'_>) -> Result<ParticleSpawn, Outcome> {
@@ -73,20 +91,17 @@ fn burst(
 ) -> Result<Option<RumbleBurst>, Outcome> {
     let visit = super::Visit::observed(before, after);
 
-    let spawn = match (visit, fresh_particle(frame)?) {
-        (super::Visit::Burst | super::Visit::FinalBurst, Some(spawn)) => Ok(Some(spawn)),
-        (super::Visit::FinalBurst, None)
-            if matches!(
-                before,
-                Some(Overlay::Rumble {
-                    next: actors::shaft::overlay::BurstPoint::Second,
-                    ..
-                })
-            ) =>
-        {
-            culled_particle(frame).map(Some)
-        }
-        (super::Visit::None, None) => Ok(None),
+    let spawn = match (visit, fresh_particle(frame)?, before) {
+        (super::Visit::Burst | super::Visit::FinalBurst, Some(spawn), _) => Ok(Some(spawn)),
+        (
+            super::Visit::FinalBurst,
+            None,
+            Some(Overlay::Rumble {
+                next: actors::shaft::overlay::BurstPoint::Second,
+                ..
+            }),
+        ) => culled_particle(frame).map(Some),
+        (super::Visit::None, None, _) => Ok(None),
         _ => Err(data_failure(Some(frame.cut), "shaft burst spawn cut")),
     }?;
     Ok(spawn.map(|particle| RumbleBurst {
@@ -139,19 +154,27 @@ pub(crate) fn expected(
     } else {
         Some(overlay(frame.previous)?)
     };
-    let lights_due = matches!(
+    let lights = due_lights(frame, before, after)?;
+    let burst = burst(frame, before, after)?;
+    observations(burst, burst.map(|_| SOUND_LIMIT), lights)
+}
+
+fn due_lights(
+    frame: &Frame<'_>,
+    before: Option<Overlay>,
+    after: Overlay,
+) -> Result<Option<Lights>, Outcome> {
+    if matches!(
         (before, after),
         (Some(Overlay::Opening), Overlay::Rumble { .. })
     ) || before == Some(Overlay::Hidden)
         && super::super::finished(frame.previous)
-        && word(frame.previous, 0x099c)? == 0xe737;
-    let lights = if lights_due {
-        Some(lights(frame.previous)?)
+        && word(frame.previous, 0x099c)? == 0xe737
+    {
+        Ok(Some(lights(frame.previous)?))
     } else {
-        None
-    };
-    let burst = burst(frame, before, after)?;
-    observations(burst, burst.map(|_| SOUND_LIMIT), lights)
+        Ok(None)
+    }
 }
 
 pub(crate) fn actual(

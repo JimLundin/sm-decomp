@@ -63,22 +63,22 @@ fn decode_burst(record: &FrameRecord, index: usize) -> Result<Option<ObservedEff
     let read = |field| EFFECT_SLOTS.read(record, index, field);
     let bad = || data_failure(Some(record.index), "shaft effect slot");
     let cursor = read(EFFECT_SLOTS.cursor)?;
-    let (kind, first) = match cursor {
-        0xe138..=0xe150 => Ok((BurstKind::SmallExplosion, 0xe138)),
-        0xe1ea..=0xe1fa => Ok((BurstKind::Smoke, 0xe1ea)),
+    let kind = match cursor {
+        0xe138..=0xe150 => Ok(BurstKind::SmallExplosion),
+        0xe1ea..=0xe1fa => Ok(BurstKind::Smoke),
         _ => Err(bad()),
     }?;
-    let offset = cursor.saturating_sub(first);
+    let offset = cursor.saturating_sub(first_cursor(kind));
     let map = match read(EFFECT_SLOTS.map)? {
         NO_MAP => MapState::Pending,
         _ => MapState::Mapped,
     };
     let remaining = NonZeroU16::new(read(EFFECT_SLOTS.timer)?).ok_or_else(bad)?;
-    let shown = match (offset, map) {
-        (0, MapState::Pending) if remaining == NonZeroU16::MIN => Ok(None),
-        (aligned, MapState::Mapped) if aligned.is_multiple_of(4) => Ok(Some(ShownFrame {
+    let shown = match (offset, map, remaining.get()) {
+        (0, MapState::Pending, 1) => Ok(None),
+        (aligned, MapState::Mapped, left) if aligned % 4 == 0 => Ok(Some(ShownFrame {
             index: usize::from(aligned / 4).checked_sub(1).ok_or_else(bad)?,
-            remaining: remaining.get(),
+            remaining: left,
         })),
         _ => Err(bad()),
     }?;
@@ -92,6 +92,13 @@ fn decode_burst(record: &FrameRecord, index: usize) -> Result<Option<ObservedEff
         },
         shown,
     }))
+}
+
+const fn first_cursor(kind: BurstKind) -> u16 {
+    match kind {
+        BurstKind::SmallExplosion => 0xe138,
+        BurstKind::Smoke => 0xe1ea,
+    }
 }
 
 fn observation(index: usize, effect: Option<&ObservedEffect>) -> Result<Observation, Outcome> {
