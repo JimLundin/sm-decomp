@@ -1627,14 +1627,14 @@ fn state(r: &StateRecord) -> Result<State, String> {
         ..empty_state()
     };
     let slots = match r.slots.as_slice() {
-        [slot0, slot1, slot2, slot3, slot4] => EnumMap::try_from_fn(|key| match key {
-            ShotSlot::Slot0 => shot(slot0),
-            ShotSlot::Slot1 => shot(slot1),
-            ShotSlot::Slot2 => shot(slot2),
-            ShotSlot::Slot3 => shot(slot3),
-            ShotSlot::Slot4 => shot(slot4),
-        }),
-        _ => Err("expected five slots".into()),
+        [slot0, slot1, slot2, slot3, slot4] => Ok(EnumMap::from_array([
+            shot(slot0)?,
+            shot(slot1)?,
+            shot(slot2)?,
+            shot(slot3)?,
+            shot(slot4)?,
+        ])),
+        _ => Err(String::from("expected five slots")),
     }?;
     Ok(State { slots, ..initial })
 }
