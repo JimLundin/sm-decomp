@@ -10,21 +10,26 @@ use types::program::{Program, Step};
 pub type Scene = super::Scene<DiscoveryScene, Vec<Spritemap>>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct InvalidPicture;
+pub enum PictureRefusal {
+    Palette,
+    Drawing,
+}
 
-impl core::fmt::Display for InvalidPicture {
+impl core::fmt::Display for PictureRefusal {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        formatter.write_str("discovery picture")
+        match self {
+            Self::Palette | Self::Drawing => formatter.write_str("discovery picture"),
+        }
     }
 }
 
 impl Scene {
-    pub fn validate_pictures(&self) -> Result<(), InvalidPicture> {
+    pub fn validate_pictures(&self) -> Result<(), PictureRefusal> {
         let _ = self.prepare_pictures()?;
         Ok(())
     }
 
-    pub fn prepare_pictures(&self) -> Result<BTreeMap<u16, Arc<SpriteFigure>>, InvalidPicture> {
+    pub fn prepare_pictures(&self) -> Result<BTreeMap<u16, Arc<SpriteFigure>>, PictureRefusal> {
         let content = &self.scene;
         let shows = [&content.shell.hatch, &content.baby, &content.splash]
             .into_iter()
@@ -45,18 +50,18 @@ impl Scene {
             palette: PaletteRef(palette),
         }: SpriteRef,
         mut figures: BTreeMap<u16, Arc<SpriteFigure>>,
-    ) -> Result<BTreeMap<u16, Arc<SpriteFigure>>, InvalidPicture> {
+    ) -> Result<BTreeMap<u16, Arc<SpriteFigure>>, PictureRefusal> {
         let _ = u8::try_from(palette)
             .ok()
             .and_then(SpriteColourRow::new)
-            .ok_or(InvalidPicture)?;
+            .ok_or(PictureRefusal::Palette)?;
         if let Entry::Vacant(slot) = figures.entry(drawing) {
             let figure = self
                 .art
                 .get(usize::from(drawing))
                 .and_then(Spritemap::wrapping_figure)
                 .filter(|figure| !figure.pieces().is_empty())
-                .ok_or(InvalidPicture)?;
+                .ok_or(PictureRefusal::Drawing)?;
             let _ = slot.insert(Arc::new(figure));
         }
         Ok(figures)
