@@ -94,7 +94,7 @@ pub struct IntroReport {
 impl IntroReport {
     pub fn publish_colours(&self, palette: &mut Palette, flash: Option<FlashRow>) {
         if let Some(colours) = &self.colours {
-            *palette = colours.clone();
+            palette.clone_from(colours);
         }
         if let Some(visible) = flash {
             visible.apply_to(palette);
