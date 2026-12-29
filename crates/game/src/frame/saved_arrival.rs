@@ -59,7 +59,7 @@ impl Production {
         input: Borrowed<'_>,
         cut: FirstCut<'_>,
     ) -> Result<Bus, ProductionFault> {
-        let mut candidate = self.state.clone();
+        let mut candidate = self.state.as_ref().clone();
         let wrong = ProductionFault::WrongScope;
         let Some(SceneContent::FrontEnd(opening)) = &self.context.content.scene else {
             return Err(wrong);
@@ -120,9 +120,12 @@ impl Production {
             (clock, Some(screens.enemy_staging)),
         )
         .map_err(|fault| ProductionFault::Unsupported(Unsupported::Played(fault)))?;
-        candidate.mode = Some(ModeState::Played(Box::new(state)));
-        candidate.video = Some(VideoState::Room(Box::new(room_video.showing(video))));
-        candidate.progress = Some(progress);
+        let mut arrived = Box::new(crate::State {
+            mode: Some(ModeState::Played(Box::new(state))),
+            video: Some(VideoState::Room(Box::new(room_video.showing(video)))),
+            progress: Some(progress),
+            ..candidate
+        });
 
         let content = Content {
             scene: Some(SceneContent::Played(Arc::clone(cut.content))),
@@ -136,16 +139,16 @@ impl Production {
                 ..previous
             }
         };
-        systems::validate(&candidate, self.selection, &content, &rules).map_err(|_| wrong)?;
+        systems::validate(&arrived, self.selection, &content, &rules).map_err(|_| wrong)?;
         let identity = Identity::new(&content, &rules).map_err(|_| wrong)?;
         let played_input = Borrowed {
             scene: Some(SceneFrame::Played(cut.frame.into())),
             ..input
         };
-        let bus = systems::FrameWork::systems(&mut candidate, &content, &rules)
+        let bus = systems::FrameWork::systems(&mut arrived, &content, &rules)
             .advance(self.selection, played_input)?
             .for_saved_arrival(station)?;
-        self.state = candidate;
+        self.state = arrived;
         self.journey = None;
         self.context = Arc::new(Context {
             content,
