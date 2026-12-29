@@ -401,7 +401,7 @@ impl ComparisonFailure {
 #[derive(Serialize)]
 struct Receipt {
     case: String,
-    predicate: &'static str,
+    predicate: String,
     declared_predicate: String,
     required_watch: [u32; 4],
     required_sequence: [u32; 3],
@@ -479,7 +479,7 @@ fn receipt(judged: Judged, control: Source, candidate: Source) -> Receipt {
     );
     Receipt {
         case: judged.recipe.case,
-        predicate: PREDICATE,
+        predicate: PREDICATE.to_owned(),
         declared_predicate: judged.recipe.event.predicate,
         required_watch: REQUIRED_WATCH,
         required_sequence: ORDERED_EVENTS,
