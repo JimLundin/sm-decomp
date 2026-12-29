@@ -153,7 +153,7 @@ earlier cell:
 - `UnknownDoorway`: the passage's doorway, the start's doorway or its start place's doorway is
   not in the content;
 - `UnknownRoom`: the doorway's or the request's room is not in the content;
-- `DoorwayIntoOtherRoom`: a start's doorway, or its start place's, leads into another room;
+- `ForeignDoorway`: a start's doorway, or its start place's, leads into another room;
 - `UnknownStartPlace`: the request's start place is not one of the room's;
 - `UnknownVersion`: the chosen version is not one of the room's;
 - `UnknownTileset`: the version's tileset is not in the content;
@@ -162,7 +162,7 @@ earlier cell:
   (`render::palette::OwnerSets`): a species' owner in the version's list, checked as the version
   is chosen; or an owner the families' reply names, checked with the families' answer
   (`RoomLoadPlacesActors`);
-- `ScreensNotRoomSize`: a preset version's own screens are not `w × h` for the room's size;
+- `ScreenCountMismatch`: a preset version's own screens are not `w × h` for the room's size;
 - `CameraRoom`: the camera's geometry check refuses the version's dimensions or the number
   of supplied kinds for its own rows. It carries `camera::RoomError`;
 - `ScreensNotHeld`: `tilemap::ScreensSize` refuses the room's size (at least one
@@ -181,8 +181,8 @@ earlier cell:
 - `DoorCellRefused`: `tilemap`'s door contacts over every cell of the version, in cell order,
   refuse one: a door cell with no door mark, or one whose door place no exit lists; it carries
   `tilemap::DoorRefusal`;
-- `ExitWithoutDoorCell`: an exit of the version's door exits has no door cell in its cells;
-- `ExitToUnknownDoorway`: the door cells' list (`rooms::doors::DoorCell::of_room`), in cell
+- `DoorlessExit`: an exit of the version's door exits has no door cell in its cells;
+- `UnknownExitDoorway`: the door cells' list (`rooms::doors::DoorCell::of_room`), in cell
   order, meets an exit whose doorway is not in the content (its `Beyond` arm);
 - `NoBeamColours`: the content has no beam colours for the beams she has switched on, Charge
   aside;
@@ -412,7 +412,7 @@ Listed alphabetically: the order is §3's and §6's.
   `SlopeNotPlaced`, so no cell is half laid [RL-refuse-slope-shape, RL-refuse-slope-outside].
 - The same → the passage is handed the room's door cells, each with where it leads, as
   `rooms::doors::DoorCell::of_room` lists them; a cell or exit it refuses is the turn's
-  `DoorCellRefused` or `ExitToUnknownDoorway`, so no room is laid with its door cells missing
+  `DoorCellRefused` or `UnknownExitDoorway`, so no room is laid with its door cells missing
   [RL-refuse-door-mark, RL-refuse-door-place, RL-refuse-exit-doorway].
 - A start load by a start place → the view's place is the start place's, given as
   `camera::ViewPosition`; her place is the start place's, with no receiving type yet (a gap,

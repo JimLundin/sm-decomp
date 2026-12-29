@@ -166,20 +166,20 @@ enum RefusalKind {
     UnsupportedStart,
     UnknownDoorway,
     UnknownRoom,
-    DoorwayIntoOtherRoom,
+    ForeignDoorway,
     UnknownStartPlace,
     UnknownVersion,
     UnknownTileset,
     UnknownSpecies,
     UnknownColourOwner,
-    ScreensNotRoomSize,
+    ScreenCountMismatch,
     CameraRoom,
     ScreensNotHeld,
     PlacementOutside,
     SlopeNotPlaced,
     DoorCellRefused,
-    ExitWithoutDoorCell,
-    ExitToUnknownDoorway,
+    DoorlessExit,
+    UnknownExitDoorway,
     NoBeamColours,
     PartNotTaken,
     FamilyNotTaken,
@@ -192,20 +192,20 @@ impl RefusalKind {
             RoomLoadRefusal::UnsupportedStart => Self::UnsupportedStart,
             RoomLoadRefusal::UnknownDoorway => Self::UnknownDoorway,
             RoomLoadRefusal::UnknownRoom => Self::UnknownRoom,
-            RoomLoadRefusal::DoorwayIntoOtherRoom => Self::DoorwayIntoOtherRoom,
+            RoomLoadRefusal::ForeignDoorway => Self::ForeignDoorway,
             RoomLoadRefusal::UnknownStartPlace => Self::UnknownStartPlace,
             RoomLoadRefusal::UnknownVersion => Self::UnknownVersion,
             RoomLoadRefusal::UnknownTileset => Self::UnknownTileset,
             RoomLoadRefusal::UnknownSpecies => Self::UnknownSpecies,
             RoomLoadRefusal::UnknownColourOwner(_) => Self::UnknownColourOwner,
-            RoomLoadRefusal::ScreensNotRoomSize => Self::ScreensNotRoomSize,
+            RoomLoadRefusal::ScreenCountMismatch => Self::ScreenCountMismatch,
             RoomLoadRefusal::CameraRoom(_) => Self::CameraRoom,
             RoomLoadRefusal::ScreensNotHeld => Self::ScreensNotHeld,
             RoomLoadRefusal::PlacementOutside(_) => Self::PlacementOutside,
             RoomLoadRefusal::SlopeNotPlaced(_) => Self::SlopeNotPlaced,
             RoomLoadRefusal::DoorCellRefused(_) => Self::DoorCellRefused,
-            RoomLoadRefusal::ExitWithoutDoorCell => Self::ExitWithoutDoorCell,
-            RoomLoadRefusal::ExitToUnknownDoorway(_) => Self::ExitToUnknownDoorway,
+            RoomLoadRefusal::DoorlessExit => Self::DoorlessExit,
+            RoomLoadRefusal::UnknownExitDoorway(_) => Self::UnknownExitDoorway,
             RoomLoadRefusal::NoBeamColours => Self::NoBeamColours,
             RoomLoadRefusal::PartNotTaken => Self::PartNotTaken,
             RoomLoadRefusal::FamilyNotTaken => Self::FamilyNotTaken,
@@ -353,25 +353,9 @@ enum ExpectedCameraBuild {
 }
 
 #[derive(Debug, Deserialize, PartialEq, Eq)]
-enum PlacementKind {
-    Scroll,
-    StandIn,
-}
-
-#[derive(Debug, PartialEq, Eq)]
 enum PlacedAt {
     Scroll(Cell),
     StandIn(Cell),
-}
-
-impl<'de> Deserialize<'de> for PlacedAt {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let (kind, at): (PlacementKind, [u16; 2]) = Deserialize::deserialize(deserializer)?;
-        Ok(match kind {
-            PlacementKind::Scroll => Self::Scroll(cell(at)),
-            PlacementKind::StandIn => Self::StandIn(cell(at)),
-        })
-    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -1560,21 +1544,32 @@ fn species_colours(row: &NamedNumber) -> SeenColours {
     colours(&format!("{}Colours", row.name))
 }
 
+struct TilesetRow {
+    id: TilesetId,
+    name: &'static str,
+}
+
+const TILESETS: &[TilesetRow] = &[
+    TilesetRow {
+        id: STEEL,
+        name: "Steel",
+    },
+    TilesetRow {
+        id: RUST,
+        name: "Rust",
+    },
+];
+
 fn tilesets() -> BTreeMap<TilesetId, Tileset> {
-    BTreeMap::from([
-        (
-            STEEL,
-            Tileset {
-                colours: tile_colours("Steel"),
-            },
-        ),
-        (
-            RUST,
-            Tileset {
-                colours: tile_colours("Rust"),
-            },
-        ),
-    ])
+    TILESETS.iter().map(|row| (row.id, row.tileset())).collect()
+}
+
+impl TilesetRow {
+    fn tileset(&self) -> Tileset {
+        Tileset {
+            colours: tile_colours(self.name),
+        }
+    }
 }
 
 fn plans() -> LoaderPlans {
@@ -1598,17 +1593,23 @@ fn plans() -> LoaderPlans {
             .map(|row| (Species(row.number), species_colours(row)))
             .collect(),
         her: her_colours(),
-        slope_shapes: SlopeShapes(BTreeMap::from([(
-            ShapeNumber(KNOWN_SHAPE),
-            SlopeShape::Square(std::array::repeat(std::array::repeat(
-                types::Quarter::Solid,
-            ))),
-        )])),
+        slope_shapes: SlopeShapes(
+            [ShapeNumber(KNOWN_SHAPE)]
+                .into_iter()
+                .map(|shape| (shape, solid_square()))
+                .collect(),
+        ),
         flashbacks: FlashbackRooms {
             fight: intro_grid(FIGHT_PICTURE, 0),
             discovery: intro_grid(DISCOVERY_PICTURE, 0),
         },
     }
+}
+
+fn solid_square() -> SlopeShape {
+    SlopeShape::Square(std::array::repeat(std::array::repeat(
+        types::Quarter::Solid,
+    )))
 }
 
 fn sealed_setup(seal_top: Option<[u16; 2]>) -> VersionSetup {
@@ -2385,12 +2386,25 @@ fn check_music(vector: &Vector, outcome: &Outcome, found: &mut Found) {
             .seen
             .completion
             .as_ref()
-            .map(|completion| (completion.doorway, &completion.placement_music));
-        found.check("placement_requests", &Some((doorway, requests)), &placement);
+            .map(|completion| PlacementMusic {
+                doorway: completion.doorway,
+                requests: completion.placement_music.clone(),
+            });
+        let expected = PlacementMusic {
+            doorway,
+            requests: requests.clone(),
+        };
+        found.check("placement_requests", &Some(expected), &placement);
     }
     let completes = vector.before.kind == KindName::Passage
         && after.refused.unwrap_or(RefusalKind::None) == RefusalKind::None;
     found.check("completion", &completes, &outcome.seen.completion.is_some());
+}
+
+#[derive(Debug, PartialEq)]
+struct PlacementMusic {
+    doorway: DoorwayId,
+    requests: Vec<MusicRequest>,
 }
 
 fn check_colours(after: &After, outcome: &Outcome, content: &LoaderContent, found: &mut Found) {
@@ -2552,7 +2566,7 @@ fn icy_after_ridley(vector: Vector, updated: &LoaderContent) -> Vector {
     };
     assert_eq!(
         run(&after_ridley, updated).seen.refused,
-        Some(RoomLoadRefusal::ScreensNotRoomSize)
+        Some(RoomLoadRefusal::ScreenCountMismatch)
     );
     after_ridley
 }

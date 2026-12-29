@@ -15,7 +15,7 @@
 #     - "Escape", when Ceres Ridley is defeated (run-progress's `Defeated` with Ceres's boss,
 #       the condition Ceres's rooms give their escape versions): tileset "Rust"; screens at
 #       start, the table "EscapeScreens" (50 kinds); cells "EscapeCells"; placements, in order,
-#       ["Scroll", [3, 4]] then ["StandIn", [31, 8]]; species list, in order,
+#       { Scroll = { x = 3, y = 4 } } then { StandIn = { x = 31, y = 8 } }; species list, in order,
 #       ["Drone", "DroneOwner"], ["Vent", "VentOwner"], ["Lamp", "LampOwner"] (species, its
 #       colours' owner); population, in order, "Vent", "Vent", "Drone", "Lamp" (each entry's
 #       species); setup, the shaft's escape setup
@@ -195,7 +195,7 @@ id = "RL-screens-table"
 source = "constructed"
 entries = ["RoomLoadLaysOutCells", "PassageLoad"]
 before = { kind = "Passage", doorway = "FromVault", defeated = ["CeresRidley"] }
-after = { version = "Escape", screens = { table = "EscapeScreens" }, placements = [["Scroll", [3, 4]], ["StandIn", [31, 8]]], camera = { size = [2, 1], heights = [40, 64], built = "Built" } }
+after = { version = "Escape", screens = { table = "EscapeScreens" }, placements = [{ Scroll = { x = 3, y = 4 } }, { StandIn = { x = 31, y = 8 } }], camera = { size = [2, 1], heights = [40, 64], built = "Built" } }
 
 [[vector]]
 id = "RL-screens-preset"
@@ -209,7 +209,7 @@ id = "RL-setup-order"
 source = "constructed"
 entries = ["RoomLoadSetsUp", "RoomLoadOrder"]
 before = { kind = "Passage", doorway = "IntoShaft", defeated = ["CeresRidley"] }
-after = { version = "Escape", placements = [["Scroll", [3, 4]], ["StandIn", [31, 8]]], view = { affine = "On", split = "HudAbove" }, sealed = [[31, 8], [31, 9], [31, 10], [31, 11]], kind_at = { cell = [31, 8], kind = "Solid" }, door_placement = "Pending", cap = "Placed" }
+after = { version = "Escape", placements = [{ Scroll = { x = 3, y = 4 } }, { StandIn = { x = 31, y = 8 } }], view = { affine = "On", split = "HudAbove" }, sealed = [[31, 8], [31, 9], [31, 10], [31, 11]], kind_at = { cell = [31, 8], kind = "Solid" }, door_placement = "Pending", cap = "Placed" }
 
 [[vector]]
 id = "RL-colours-layered"
@@ -366,7 +366,7 @@ id = "RL-refuse-screens"
 source = "constructed"
 entries = ["RoomLoadRefuses"]
 before = { kind = "Start", room = "BadScreens", entrance = { place = 0 }, preface = "Ready" }
-after = { refused = "ScreensNotRoomSize", done = [], let_go = [], cells = "Old", screens_after_own = "Short" }
+after = { refused = "ScreenCountMismatch", done = [], let_go = [], cells = "Old", screens_after_own = "Short" }
 
 [[vector]]
 id = "RL-refuse-placement"
@@ -380,7 +380,7 @@ id = "RL-refuse-exit"
 source = "constructed"
 entries = ["RoomLoadRefuses"]
 before = { kind = "Start", room = "BadExit", entrance = { place = 0 }, preface = "Ready" }
-after = { refused = "ExitWithoutDoorCell", done = [], let_go = [], cells = "Old" }
+after = { refused = "DoorlessExit", done = [], let_go = [], cells = "Old" }
 
 [[vector]]
 id = "RL-refuse-camera"
@@ -436,7 +436,7 @@ id = "RL-refuse-start-other-room"
 source = "constructed"
 entries = ["RoomLoadRefuses"]
 before = { kind = "Start", room = "BadTiles", entrance = "IntoShaft", preface = "Ready" }
-after = { refused = "DoorwayIntoOtherRoom", done = [], let_go = [], cells = "Old" }
+after = { refused = "ForeignDoorway", done = [], let_go = [], cells = "Old" }
 
 [[vector]]
 id = "RL-refuse-elsewhere"
@@ -513,7 +513,7 @@ id = "RL-refuse-exit-doorway"
 source = "constructed"
 entries = ["RoomLoadRefuses", "RoomLoadLaysOutCells"]
 before = { kind = "Start", room = "ExitNowhere", entrance = { place = 0 }, preface = "Ready" }
-after = { refused = "ExitToUnknownDoorway", done = [], let_go = [], cells = "Old", heading = "Old" }
+after = { refused = "UnknownExitDoorway", done = [], let_go = [], cells = "Old", heading = "Old" }
 
 [[vector]]
 id = "RL-start-station"
