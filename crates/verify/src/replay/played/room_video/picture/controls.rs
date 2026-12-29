@@ -251,8 +251,10 @@ fn restored_shaft_draw_publishes_selected_overlay_art() -> Result<(), Outcome> {
         current: &decorated,
         ..turn
     };
-    let colour_residue_is_inert = alternative.fields(&mut palette.clone())? == baseline;
-    assert!(colour_residue_is_inert);
+    assert!(
+        alternative.fields(&mut palette.clone())? == baseline,
+        "colour residue is inert"
+    );
     let redecorated = FrameRecord {
         cgram: flipped_words(&decorated.cgram, colour, 0x001f).into_boxed_slice(),
         ..decorated.clone()
@@ -357,8 +359,10 @@ fn carried_arrival_art_uses_the_published_object_bank() -> Result<(), Outcome> {
         let committed_selection = room.video.committed.objects;
         room.video.committed.objects = alternate_object_bank(committed_selection);
     });
-    let same = dormant_turn.fields(&mut dormant_copy)? == dormant_turn.fields(&mut run)?;
-    assert!(same, "the object bank has no effect on the black picture");
+    assert!(
+        dormant_turn.fields(&mut dormant_copy)? == dormant_turn.fields(&mut run)?,
+        "the object bank has no effect on the black picture"
+    );
     Ok(())
 }
 
