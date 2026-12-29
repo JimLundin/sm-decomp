@@ -200,15 +200,15 @@ fn a_step_at_black_leaves_the_count_one_less() {
     );
 }
 
-fn load_byte<T: serde::de::DeserializeOwned>(number: u8) -> Option<T> {
-    T::deserialize(
+fn load_level(number: u8) -> Option<Level> {
+    serde::Deserialize::deserialize(
         serde::de::IntoDeserializer::<serde::de::value::Error>::into_deserializer(number),
     )
     .ok()
 }
 
-fn load_word<T: serde::de::DeserializeOwned>(number: u16) -> Option<T> {
-    T::deserialize(
+fn load_fade_count(number: u16) -> Option<FadeCount> {
+    serde::Deserialize::deserialize(
         serde::de::IntoDeserializer::<serde::de::value::Error>::into_deserializer(number),
     )
     .ok()
@@ -223,8 +223,8 @@ fn a_level_is_0_to_15_and_stops_at_either_end() {
     assert_eq!(Level::FULL.brighter(), Level::FULL);
     assert_eq!(level(7).darker(), level(6));
     assert_eq!(level(7).brighter(), level(8));
-    assert_eq!(load_byte::<Level>(15), Some(Level::FULL));
-    assert_eq!(load_byte::<Level>(16), None);
+    assert_eq!(load_level(15), Some(Level::FULL));
+    assert_eq!(load_level(16), None);
 }
 
 #[test]
@@ -243,6 +243,6 @@ fn a_fade_count_is_0_to_32768_and_counts_down_to_0() {
     assert_eq!(FadeCount::ZERO.counted_down(), FadeCount::ZERO);
     assert_eq!(FadeCount::ONE.counted_down(), FadeCount::ZERO);
     assert_eq!(FadeCount::LEFT_BELOW_ZERO.get(), 255);
-    assert_eq!(load_word::<FadeCount>(32_768), Some(count(32_768)));
-    assert_eq!(load_word::<FadeCount>(32_769), None);
+    assert_eq!(load_fade_count(32_768), Some(count(32_768)));
+    assert_eq!(load_fade_count(32_769), None);
 }
