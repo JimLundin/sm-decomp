@@ -19,7 +19,7 @@ use actors::shaft::rotation::{
 use actors::vent::puff::VentFacing;
 use actors::vent::{
     FirstPuffWait, MountedVent, MountedVentParticipation, Vent, VentContent, VentDrawOffset,
-    VentPhase, VentSetup, VentTurn,
+    VentPhase, VentSetup, VentSight, VentTurn,
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use types::ceres_shaft::ShaftView;
@@ -50,28 +50,34 @@ const SHAFT_PLACEMENT: ShaftPlacement = ShaftPlacement {
     earlier_pose: EarlierShaftPose::Other,
 };
 
+const STILL_ROTATION: ShaftRotation = ShaftRotation {
+    mode: ShaftRotationMode::Still,
+    next: 0,
+    direction: TiltDirection::Forward,
+    hold: 0,
+    view: ShaftView {
+        pivot: point([100, 100]),
+        matrix: [256, 0, 0, 256],
+    },
+};
+
 #[test]
 fn shaft_turn_publishes_after_vent_and_locks_only_in_play() {
     let rules = Rules::default();
     let anchor = point([99, 99]);
     let mut vent = MountedVent::new(Vent::place(VentFacing::Left, anchor, 0));
-    let mut rotation = ShaftRotation {
-        mode: ShaftRotationMode::Still,
-        next: 0,
-        direction: TiltDirection::Forward,
-        hold: 0,
-        view: ShaftView {
-            pivot: point([100, 100]),
-            matrix: [256, 0, 0, 256],
-        },
-    };
+    let mut rotation = STILL_ROTATION;
     let track = TiltTrack::from_array(&TILT_SAMPLES);
     let content = vent_content();
     let setup = VentSetup {
         content: &content,
         rules: &rules,
     };
-    let _ = vent.run((anchor, rotation.view), None, setup);
+    let sight = VentSight {
+        camera: anchor,
+        view: rotation.view,
+    };
+    let _ = vent.run(sight, None, setup);
     let turn = actors::shaft::rotation::turn_shaft(
         &mut rotation,
         Some(StartShaftRotation),
@@ -85,7 +91,11 @@ fn shaft_turn_publishes_after_vent_and_locks_only_in_play() {
         ElevatorAnimation::StartStanding
     );
 
-    let _ = vent.run((anchor, turn.view), None, setup);
+    let turned = VentSight {
+        view: turn.view,
+        ..sight
+    };
+    let _ = vent.run(turned, None, setup);
     let during_scene = actors::shaft::rotation::turn_shaft(&mut rotation, None, track, None);
     assert_eq!(vent.offset, VentDrawOffset(Pair { x: 0, y: 1 }));
     assert_eq!(during_scene.view.matrix, [256, 0, 0, 256]);
@@ -638,7 +648,7 @@ fn run_untouched(
         content,
         rules: &Rules::default(),
     };
-    vent.run((camera, view), None, setup)
+    vent.run(VentSight { camera, view }, None, setup)
 }
 
 const fn untouched_participation(participation: Participation) -> MountedVentParticipation {
@@ -807,7 +817,10 @@ fn mounted_vent_keeps_touch_at_its_mount_even_when_hidden_and_projected() {
         matrix: [128, 0, 0, 128],
     };
     let participation = vent.run(
-        (position, view),
+        VentSight {
+            camera: position,
+            view,
+        },
         Some(&her),
         VentSetup {
             content: &vent_content(),

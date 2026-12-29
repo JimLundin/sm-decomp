@@ -18,7 +18,7 @@ use actors::slots::Slot;
 use actors::vent::figures::VentDrawStyle;
 use actors::vent::puff::VentFacing;
 use actors::vent::{
-    MountedVent, Vent, VentContent, VentDrawOffset, VentPhase, VentSetup, VentTurn,
+    MountedVent, Vent, VentContent, VentDrawOffset, VentPhase, VentSetup, VentSight, VentTurn,
 };
 use enum_map::enum_map;
 use render::budget::Placing;
@@ -478,7 +478,7 @@ impl VentRow {
             matrix: [256, 0, 0, 256],
         };
         let participation = mounted.run(
-            (camera, view),
+            VentSight { camera, view },
             None,
             VentSetup {
                 content,

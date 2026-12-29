@@ -17,7 +17,7 @@ use actors::shaft::picture::DrawView;
 use actors::vent::figures::{VentDrawStyle, VentFigures};
 use actors::vent::puff::{PuffFigure, VentFacing};
 use actors::vent::{
-    MountedVent, MountedVentParticipation, Vent, VentContent, VentPhase, VentSetup,
+    MountedVent, MountedVentParticipation, Vent, VentContent, VentPhase, VentSetup, VentSight,
 };
 use collision::{DoorContact, has_door_overlap, is_wrapped_overlap};
 use core::num::Wrapping;
@@ -350,7 +350,7 @@ impl SteamVector {
             matrix: [128, 0, 0, 128],
         };
         let turn = vent.run(
-            (camera, view),
+            VentSight { camera, view },
             Some(&her),
             VentSetup {
                 content,
