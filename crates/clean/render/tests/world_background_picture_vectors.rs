@@ -198,11 +198,13 @@ fn prepared_back(cut: &Cut, at: &str) -> Option<Pair<Px>> {
     }
 }
 
-fn run_cut(id: &str, number: usize, picture: &mut BackgroundPicture, cut: &Cut) {
+fn run_cut(id: &str, number: usize, carried: BackgroundPicture, cut: &Cut) -> BackgroundPicture {
     let at = format!("{id} cut {number}");
-    if matches!(cut.checkpoint, Some(Checkpoint::Restore)) {
-        *picture = restored(picture);
-    }
+    let mut picture = if matches!(cut.checkpoint, Some(Checkpoint::Restore)) {
+        restored(&carried)
+    } else {
+        carried
+    };
     let request = picture.step(&picture_cut(cut));
     if let Some(alignment) = cut.after_alignment {
         assert_eq!(picture.alignment, FrontAlignment(pixels(alignment)), "{at}");
@@ -224,6 +226,7 @@ fn run_cut(id: &str, number: usize, picture: &mut BackgroundPicture, cut: &Cut) 
             "{at}: published"
         );
     }
+    picture
 }
 
 #[test]
@@ -244,9 +247,13 @@ fn every_vector_holds() {
     let text = vector_file::read("world-background-picture").unwrap();
     for vector in vector_file::spec::cut_vectors(&text).unwrap() {
         let start: Start = vector.start;
-        let mut picture = starting(&start);
-        for (number, cut) in vector.cuts.iter().enumerate() {
-            run_cut(&vector.id, number, &mut picture, cut);
-        }
+        let id = &vector.id;
+        let _ = vector
+            .cuts
+            .iter()
+            .enumerate()
+            .fold(starting(&start), |picture, (number, cut)| {
+                run_cut(id, number, picture, cut)
+            });
     }
 }
