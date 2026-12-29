@@ -319,14 +319,15 @@ fn restore(fresh: &mut RoomCells, saved: &str) {
 }
 
 impl DoorsRow {
-    fn placements(&self) -> impl Iterator<Item = &PlacementRow> {
+    fn placements(&self) -> Vec<&PlacementRow> {
         self.placements
             .iter()
             .filter(|row| row.version == self.version)
+            .collect()
     }
 
     fn content(&self) -> RoomContent {
-        let exits = self.placements().map(PlacementRow::declaration);
+        let exits = self.placements().into_iter().map(PlacementRow::declaration);
         RoomContent {
             doors: DoorExits::new(exits).unwrap(),
             ..RoomContent::default()
@@ -337,13 +338,17 @@ impl DoorsRow {
         let mut cells = empty(self.size);
         let footprints = self
             .placements()
-            .flat_map(|row| row.footprint.iter().copied().map(|at| row.stamp(at)));
-        cells.place_doors(footprints).unwrap();
+            .into_iter()
+            .flat_map(|row| row.footprint.iter().copied().map(|at| row.stamp(at)))
+            .collect::<Vec<DoorStamp>>();
+        cells.place_doors(&footprints).unwrap();
         cells
     }
 
     fn placement_at(&self, at: VectorPoint<u16>) -> Option<&PlacementRow> {
-        self.placements().find(|row| row.footprint.contains(&at))
+        self.placements()
+            .into_iter()
+            .find(|row| row.footprint.contains(&at))
     }
 
     fn expected_contact(&self, at: VectorPoint<u16>, answer: Option<&ContactRow>) -> DoorContact {
@@ -354,14 +359,17 @@ impl DoorsRow {
     }
 
     fn contacts(&self, live: &RoomWorld<'_>, expected: &NonEmpty<ContactRow>) -> Vec<String> {
-        let reached = expected.iter().map(|check| check.at.pair());
+        let reached = expected
+            .iter()
+            .map(|check| check.at.pair())
+            .collect::<Vec<Cell>>();
         let contacts: Vec<DoorContact> = expected
             .iter()
             .map(|check| self.expected_contact(check.at, Some(check)))
             .collect();
         let ordered = differ(
             "ordered contacts",
-            &live.door_contacts(reached),
+            &live.door_contacts(&reached),
             &Ok(contacts),
         );
         expected
@@ -372,7 +380,7 @@ impl DoorsRow {
     }
 
     fn check_unlisted(&self, cells: &RoomCells, content: &RoomContent) {
-        let door = self.placements().next().unwrap();
+        let door = self.placements().into_iter().next().unwrap();
         let key = door.key;
         let &first = door
             .footprint
@@ -399,14 +407,14 @@ impl DoorsRow {
             x: u16::from(self.size.width),
             y: 0,
         };
-        assert_eq!(live.door_contacts([outside, at]), Err(refusal));
+        assert_eq!(live.door_contacts(&[outside, at]), Err(refusal));
         let contact = self.expected_contact(first, None);
         assert_eq!(
             cells.door_contact(content, outside),
             Ok(DoorContact::NotDoor)
         );
         assert_eq!(
-            world(cells, content).door_contacts([at, outside, at]),
+            world(cells, content).door_contacts(&[at, outside, at]),
             Ok(vec![contact, DoorContact::NotDoor, contact])
         );
     }
@@ -640,7 +648,7 @@ impl DoorRun<'_> {
             .unwrap();
         let reach = self.row.reached(live, approach);
         let reached = self.check_reach(&reach, row);
-        let actual = live.door_contacts(reach.cells.iter().copied()).unwrap();
+        let actual = live.door_contacts(&reach.cells).unwrap();
         let expected: Vec<DoorContact> = reach
             .cells
             .iter()

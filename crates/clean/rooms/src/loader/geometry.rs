@@ -181,6 +181,7 @@ fn door_cells(
 ) -> Result<Vec<DoorCell>, RoomLoadRefusal> {
     let contacts = cells
         .room_door_contacts(&plan.blocks)
+        .into_iter()
         .collect::<Result<Vec<LocatedDoorContact>, DoorRefusal>>()
         .map_err(RoomLoadRefusal::DoorCellRefused)?;
     if plan.blocks.doors.iter().any(|exit|

@@ -33,6 +33,7 @@ impl DoorCell {
     ) -> Result<Vec<Self>, Unlisted<E>> {
         cells
             .room_door_contacts(content)
+            .into_iter()
             .filter_map(|row| match row {
                 Ok(located) => Self::from_contact(located.cell, located.contact, &mut dark_beyond)
                     .map_err(Unlisted::Beyond)
