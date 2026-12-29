@@ -241,7 +241,10 @@ fn check_work_edge(
             row: HALL,
             local_cut: 239,
         } => {
-            assert!(!super::is_finished(record));
+            assert_ne!(
+                super::tests::nmi_kind(record),
+                Some(oracle_record::NmiKind::Requested)
+            );
             assert_ne!(
                 outputs.station.shaft_actors.and_then(|turn| turn.figure),
                 None
@@ -251,7 +254,10 @@ fn check_work_edge(
             row: HALL,
             local_cut: 240,
         } => {
-            assert!(super::is_finished(record));
+            assert_eq!(
+                super::tests::nmi_kind(record),
+                Some(oracle_record::NmiKind::Requested)
+            );
             assert_eq!(outputs.station.shaft_actors, None);
         }
         RowLocation {
