@@ -374,10 +374,13 @@ fn cursor(step: usize, beats: u16) -> Cursor {
 }
 
 fn step_of(cursor: Cursor) -> usize {
-    match cursor.at {
-        At::On(StepIndex(step)) => step,
-        At::Before(StepIndex(step)) => panic!("a clip stands before step {step}"),
-    }
+    let (At::On(StepIndex(step)) | At::Before(StepIndex(step))) = cursor.at;
+    assert_eq!(
+        cursor.at,
+        At::On(StepIndex(step)),
+        "a clip stands before step {step}"
+    );
+    step
 }
 
 fn burst_cursor(step: i8, beats: u16) -> Cursor {
