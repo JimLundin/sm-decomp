@@ -1601,53 +1601,86 @@ fn flashback_outputs(
     colours: &Palette,
     began: &FrameRecord,
 ) -> Result<Vec<Observation>, Outcome> {
-    use IntroStage::{Fight, IntoFight, OutOfFight, PageOneWaits, PageTwoPending, Text};
-    use PictureLayout::{PlainFight, PlainText, SplitBlend};
-    let Some(FlashbackCut {
-        stage: before,
-        count,
-    }) = prior
-    else {
+    let Some(shown) = prior else {
         return Err(data_failure(None, "flashback preceding finished stage"));
     };
-    let events: &[IntroEvent] = match (before, state.stage, count) {
-        (PageOneWaits, IntoFight, _) => &[
+    let palette = if publishes_palette(shown, state.stage) {
+        Some(colours)
+    } else {
+        None
+    };
+    let head = [
+        CutEnd::Finished.observation()?,
+        event_observation(&flashback_events(shown, state.stage))?,
+        PalettePublication::of(palette).observation()?,
+    ];
+    let rows = published_rows(shown, state.stage, began)?;
+    Ok(head
+        .into_iter()
+        .chain(rows.into_iter().map(|row| published_palette(colours, row)))
+        .collect())
+}
+
+fn flashback_events(
+    FlashbackCut {
+        stage: before,
+        count,
+    }: FlashbackCut,
+    stage: IntroStage,
+) -> Vec<IntroEvent> {
+    use IntroStage::{Fight, IntoFight, OutOfFight, PageOneWaits, PageTwoPending, Text};
+    use PictureLayout::{PlainFight, PlainText, SplitBlend};
+    match (before, stage, count) {
+        (PageOneWaits, IntoFight, _) => Vec::from([
             IntroEvent::Flashback(FlashbackRequest::StartZebesFight),
             IntroEvent::Layout(SplitBlend),
-        ],
-        (IntoFight, Fight, _) => &[
+        ]),
+        (IntoFight, Fight, _) => Vec::from([
             IntroEvent::TextCleared,
             IntroEvent::Layout(PlainFight),
             IntroEvent::FlashingLightsBegin,
-        ],
-        (Fight, PageTwoPending, _) => &[IntroEvent::TextUpdates(TextTiles::Paused)],
-        (PageTwoPending, OutOfFight, _) => &[
+        ]),
+        (Fight, PageTwoPending, _) => Vec::from([IntroEvent::TextUpdates(TextTiles::Paused)]),
+        (PageTwoPending, OutOfFight, _) => Vec::from([
             IntroEvent::Layout(SplitBlend),
             IntroEvent::TextUpdates(TextTiles::Resumed),
-        ],
-        (OutOfFight, OutOfFight, 1) => &[IntroEvent::Flashback(
+        ]),
+        (OutOfFight, OutOfFight, 1) => Vec::from([IntroEvent::Flashback(
             FlashbackRequest::HideFightSamusAndShots,
-        )],
-        (OutOfFight, Text, _) => &[IntroEvent::Layout(PlainText)],
-        _ => &[],
-    };
-    let publishes = matches!(
-        (before, state.stage),
-        (PageOneWaits, IntoFight) | (PageTwoPending, OutOfFight)
-    ) || matches!(before, IntoFight | OutOfFight) && count % 4 == 0;
-    let palette = if publishes { Some(colours) } else { None };
-    let mut outputs = Vec::from([
-        CutEnd::Finished.observation()?,
-        event_observation(events)?,
-        PalettePublication::of(palette).observation()?,
-    ]);
-    if publishes {
-        outputs.push(published_palette(colours, PaletteRows::Main));
-        if before != IntoFight || word(&began.wram, BOSS_FLASH_TIMER)? == 0 {
-            outputs.push(published_palette(colours, PaletteRows::SpriteSeven));
-        }
+        )]),
+        (OutOfFight, Text, _) => Vec::from([IntroEvent::Layout(PlainText)]),
+        _ => Vec::new(),
     }
-    Ok(outputs)
+}
+
+const fn publishes_palette(
+    FlashbackCut {
+        stage: before,
+        count,
+    }: FlashbackCut,
+    stage: IntroStage,
+) -> bool {
+    use IntroStage::{IntoFight, OutOfFight, PageOneWaits, PageTwoPending};
+    matches!(
+        (before, stage),
+        (PageOneWaits, IntoFight) | (PageTwoPending, OutOfFight)
+    ) || matches!(before, IntoFight | OutOfFight) && count % 4 == 0
+}
+
+fn published_rows(
+    shown: FlashbackCut,
+    stage: IntroStage,
+    began: &FrameRecord,
+) -> Result<Vec<PaletteRows>, Outcome> {
+    Ok(if publishes_palette(shown, stage) {
+        if shown.stage != IntroStage::IntoFight || word(&began.wram, BOSS_FLASH_TIMER)? == 0 {
+            Vec::from([PaletteRows::Main, PaletteRows::SpriteSeven])
+        } else {
+            Vec::from([PaletteRows::Main])
+        }
+    } else {
+        Vec::new()
+    })
 }
 
 const fn is_waiting(stage: IntroStage) -> bool {
