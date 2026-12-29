@@ -444,20 +444,61 @@ fn turning_shaft(
     reverse: rooms::shaft_entry::state::RotationDirection,
     index: usize,
 ) -> RoomSnapshot {
-    let mut live = shaft_room();
-    let RoomSnapshot { room, .. } = &mut live;
-    let view = &mut room.passage.room.entry.view;
-    view.rotation = crate::production::shaft_entry::Rotation {
-        sample,
-        reverse,
-        hold: 0,
+    let live = shaft_room();
+    let entry = live.room.passage.room.entry.clone();
+    let still = entry.view;
+    let view = crate::production::shaft_entry::View {
+        rotation: crate::production::shaft_entry::Rotation {
+            sample,
+            reverse,
+            hold: 0,
+        },
+        ..still
     };
-    let mut shaft = EscapeShaft::place(view).unwrap();
-    assert_eq!(shaft.rotation.next, index);
-    shaft.rotation.mode = actors::shaft::rotation::ShaftRotationMode::Turning;
-    room.station.open_shaft(shaft);
-    room.passage.room.entry.displayed.matrix = [8, 1, -1, 8];
-    live
+    let placed = EscapeShaft::place(&view).unwrap();
+    assert_eq!(placed.rotation.next, index);
+    let rotation = placed.rotation;
+    let shaft = EscapeShaft {
+        rotation: actors::shaft::rotation::ShaftRotation {
+            mode: actors::shaft::rotation::ShaftRotationMode::Turning,
+            ..rotation
+        },
+        ..placed
+    };
+    let displayed = entry.displayed;
+    let turned = crate::production::shaft_entry::State {
+        view,
+        displayed: crate::state::video::Mode7 {
+            matrix: [8, 1, -1, 8],
+            ..displayed
+        },
+        ..entry
+    };
+    RoomSnapshot {
+        room: with_turning_shaft(live.room, turned, shaft),
+        ..live
+    }
+}
+
+fn with_turning_shaft(
+    room: crate::production::played::State,
+    entry: crate::production::shaft_entry::State,
+    shaft: EscapeShaft,
+) -> crate::production::played::State {
+    let passage = room.passage;
+    let placed = passage.room;
+    let station = room.station;
+    crate::production::played::State {
+        passage: crate::production::played::passage::State {
+            room: crate::production::played::passage::Room { entry, ..placed },
+            ..passage
+        },
+        station: crate::production::played::station::State {
+            escape_shaft: Some(shaft),
+            ..station
+        },
+        ..room
+    }
 }
 
 #[test]

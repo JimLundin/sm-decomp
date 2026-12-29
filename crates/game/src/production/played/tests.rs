@@ -932,10 +932,6 @@ impl station::State {
     pub(crate) fn place_pad(&mut self, pad: actors::shaft::pad::PadAndCover) {
         self.pad_and_cover = pad;
     }
-
-    pub(crate) fn open_shaft(&mut self, shaft: super::shaft::EscapeShaft) {
-        self.escape_shaft = Some(shaft);
-    }
 }
 
 impl RoomVideo {
