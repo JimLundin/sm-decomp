@@ -33,7 +33,6 @@ fn refuses(checkpoint: MusicRequestCheckpoint, reason: MusicCheckpointError) {
 
 #[test]
 fn construction_and_loading_check_the_total_and_the_active_change() {
-    let empty = MusicRequestCheckpoint::from(MusicRequestState::POWER_ON);
     let counting = ActiveMusicChange::Counting {
         change: MusicSelection::Silence,
         remaining: MusicPassesLeft::new(1).unwrap(),
@@ -41,17 +40,17 @@ fn construction_and_loading_check_the_total_and_the_active_change() {
     for checkpoint in [
         MusicRequestCheckpoint {
             waiting: waiting(9),
-            ..empty.clone()
+            ..MusicRequestState::POWER_ON.checkpoint()
         },
         MusicRequestCheckpoint {
             waiting: waiting(8),
             active: Some(counting.clone()),
-            ..empty.clone()
+            ..MusicRequestState::POWER_ON.checkpoint()
         },
         MusicRequestCheckpoint {
             active: Some(counting),
             left_behind: MusicQueueSize::FULL,
-            ..empty.clone()
+            ..MusicRequestState::POWER_ON.checkpoint()
         },
     ] {
         refuses(checkpoint, MusicCheckpointError::Capacity);
@@ -60,7 +59,7 @@ fn construction_and_loading_check_the_total_and_the_active_change() {
     refuses(
         MusicRequestCheckpoint {
             waiting: waiting(8),
-            ..empty
+            ..MusicRequestState::POWER_ON.checkpoint()
         },
         MusicCheckpointError::FullBeforeService,
     );
@@ -77,10 +76,8 @@ fn loading_requires_the_current_set() {
         ..MusicRequestState::POWER_ON.into()
     };
     let bank = title_bank();
-    let state = bank
-        .restore(checkpoint.clone())
-        .expect("the set is current");
     let encoded = toml::to_string(&checkpoint).expect("serialize the loading checkpoint");
+    let state = bank.restore(checkpoint).expect("the set is current");
     assert_eq!(
         bank.restore(toml::from_str(&encoded).unwrap()).unwrap(),
         state
@@ -100,7 +97,7 @@ fn loading_requires_the_current_set() {
 
     let without_set = MusicRequestCheckpoint {
         set: None,
-        ..checkpoint
+        ..state.checkpoint()
     };
     refuses(without_set, MusicCheckpointError::LoadingWithoutSet);
 }
@@ -158,9 +155,9 @@ fn a_full_load_restores_and_completes_the_same_service_once() {
     assert_eq!(music.set_loading(), None);
     assert_eq!(music.checkpoint().hold, MusicEffectHold::FULL);
     assert_eq!(music.checkpoint().waiting, waiting(7));
-    let completed = music.clone();
+    let completed = music.checkpoint();
     assert_eq!(music.complete_set_load(), Err(SetLoadError::NotLoading));
-    assert_eq!(music, completed);
+    assert_eq!(music.checkpoint(), completed);
     assert_eq!(music.service(), None);
     assert_eq!(
         music.checkpoint().active,
@@ -342,10 +339,13 @@ impl SelectionBanks {
         assert_eq!(sender.validate_state(&state), Ok(()));
         assert_eq!(receiver.validate_state(&state), expected);
         assert_eq!(misclassified.validate_state(&state), expected);
-        assert_eq!(sender.restore(restored.clone()), Ok(state));
         let failure = expected.map_err(MusicCheckpointError::Selection);
-        assert_eq!(receiver.restore(restored.clone()).map(|_| ()), failure);
-        assert_eq!(misclassified.restore(restored).map(|_| ()), failure);
+        assert_eq!(receiver.restore(state.checkpoint()).map(|_| ()), failure);
+        assert_eq!(
+            misclassified.restore(state.checkpoint()).map(|_| ()),
+            failure
+        );
+        assert_eq!(sender.restore(restored), Ok(state));
     }
 }
 
@@ -368,22 +368,32 @@ struct RejectedCheckpoint {
     error: MusicOfferError,
 }
 
+fn valid_checkpoint(local: &MusicTrackSelection) -> MusicRequestCheckpoint {
+    MusicRequestCheckpoint {
+        set: Some(MusicSet::TITLE),
+        track: MusicHeard::Track(local.clone()),
+        active: Some(counting(MusicSelection::Track(local.clone()))),
+        waiting: queued(MusicSelection::Track(local.clone())),
+        ..MusicRequestState::POWER_ON.into()
+    }
+}
+
 fn foreign_current(
-    valid: &MusicRequestCheckpoint,
+    local: &MusicTrackSelection,
     foreign: &MusicTrackSelection,
 ) -> [RejectedCheckpoint; 2] {
     [
         RejectedCheckpoint {
             checkpoint: MusicRequestCheckpoint {
                 set: Some(MusicSet::CERES),
-                ..valid.clone()
+                ..valid_checkpoint(local)
             },
             error: MusicOfferError::UnknownSet,
         },
         RejectedCheckpoint {
             checkpoint: MusicRequestCheckpoint {
                 track: MusicHeard::Track(foreign.clone()),
-                ..valid.clone()
+                ..valid_checkpoint(local)
             },
             error: MusicOfferError::UnknownTrack,
         },
@@ -391,35 +401,35 @@ fn foreign_current(
 }
 
 fn foreign_changes(
-    valid: &MusicRequestCheckpoint,
+    local: &MusicTrackSelection,
     foreign: &MusicTrackSelection,
 ) -> [RejectedCheckpoint; 4] {
     [
         RejectedCheckpoint {
             checkpoint: MusicRequestCheckpoint {
                 active: Some(counting(MusicSelection::Set(MusicSet::CERES))),
-                ..valid.clone()
+                ..valid_checkpoint(local)
             },
             error: MusicOfferError::UnknownSet,
         },
         RejectedCheckpoint {
             checkpoint: MusicRequestCheckpoint {
                 active: Some(counting(MusicSelection::Track(foreign.clone()))),
-                ..valid.clone()
+                ..valid_checkpoint(local)
             },
             error: MusicOfferError::UnknownTrack,
         },
         RejectedCheckpoint {
             checkpoint: MusicRequestCheckpoint {
                 waiting: queued(MusicSelection::Set(MusicSet::CERES)),
-                ..valid.clone()
+                ..valid_checkpoint(local)
             },
             error: MusicOfferError::UnknownSet,
         },
         RejectedCheckpoint {
             checkpoint: MusicRequestCheckpoint {
                 waiting: queued(MusicSelection::Track(foreign.clone())),
-                ..valid.clone()
+                ..valid_checkpoint(local)
             },
             error: MusicOfferError::UnknownTrack,
         },
@@ -444,17 +454,10 @@ fn a_bank_checks_current_active_and_waiting_selections_at_admission_and_restore(
 
     let local = MusicTrackSelection::Place(MusicPlace::new(u16::MAX).unwrap());
     let foreign = MusicTrackSelection::Shared(name);
-    let valid = MusicRequestCheckpoint {
-        set: Some(MusicSet::TITLE),
-        track: MusicHeard::Track(local.clone()),
-        active: Some(counting(MusicSelection::Track(local.clone()))),
-        waiting: queued(MusicSelection::Track(local)),
-        ..MusicRequestState::POWER_ON.into()
-    };
-    banks.check(valid.clone(), Ok(()));
-    for RejectedCheckpoint { checkpoint, error } in foreign_current(&valid, &foreign)
+    banks.check(valid_checkpoint(&local), Ok(()));
+    for RejectedCheckpoint { checkpoint, error } in foreign_current(&local, &foreign)
         .into_iter()
-        .chain(foreign_changes(&valid, &foreign))
+        .chain(foreign_changes(&local, &foreign))
     {
         banks.check(checkpoint, Err(error));
     }
