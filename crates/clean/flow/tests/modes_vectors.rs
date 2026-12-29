@@ -75,17 +75,22 @@ fn every_intro_cut_is_admitted_as_expected() {
 }
 
 fn check_takes(vector: &TakeVector) {
-    let mut carried = None;
-    for (index, take) in vector.takes.iter().enumerate() {
-        if let Some(owner) = carried {
-            assert_eq!(take.mode, owner, "{} take {index}: active owner", vector.id);
-        }
-        let next = next_owner(take.mode, take.report);
-        assert_eq!(next, take.next, "{} take {index}: next", vector.id);
-        carried = match next {
-            Next::Owner(owner) => Some(owner),
-            Next::Unchanged => None,
-        };
+    let _ = vector
+        .takes
+        .iter()
+        .enumerate()
+        .fold(None, |owner, (at, take)| handed(vector, owner, at, take));
+}
+
+fn handed(vector: &TakeVector, carried: Option<Mode>, index: usize, take: &Take) -> Option<Mode> {
+    if let Some(owner) = carried {
+        assert_eq!(take.mode, owner, "{} take {index}: active owner", vector.id);
+    }
+    let next = next_owner(take.mode, take.report);
+    assert_eq!(next, take.next, "{} take {index}: next", vector.id);
+    match next {
+        Next::Owner(owner) => Some(owner),
+        Next::Unchanged => None,
     }
 }
 
