@@ -286,13 +286,12 @@ impl FrameRecord {
         let mut take = |size| remaining.split_off(..size).ok_or_else(short);
         self.wram.copy_from_slice(take(WRAM)?);
         let (video, _) = take(VRAM)?.as_chunks::<2>();
-        for (word, &pair) in self.vram.iter_mut().zip(video) {
-            *word = u16::from_le_bytes(pair);
-        }
+        self.vram = video.iter().map(|&pair| u16::from_le_bytes(pair)).collect();
         let (colors, _) = take(CGRAM)?.as_chunks::<2>();
-        for (word, &pair) in self.cgram.iter_mut().zip(colors) {
-            *word = u16::from_le_bytes(pair);
-        }
+        self.cgram = colors
+            .iter()
+            .map(|&pair| u16::from_le_bytes(pair))
+            .collect();
         self.oam.copy_from_slice(take(OAM)?);
         self.sram.copy_from_slice(take(SRAM)?);
         Ok(())
