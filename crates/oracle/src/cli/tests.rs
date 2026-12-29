@@ -785,6 +785,10 @@ const LUA_LAG_FRAMES: [LagFrame; 4] = [
     },
 ];
 
+fn lag_scenario() -> crate::lsnes::protocol_tests::LuaScenario {
+    crate::lsnes::protocol_tests::LuaScenario::new("../../tools/lsnes_lag_log.lua", "lag")
+}
+
 #[test]
 #[ignore = "requires Lua 5.2 or later"]
 fn lua_lag_and_seed_callbacks_match_the_rust_readers() -> Result<(), String> {
@@ -793,7 +797,7 @@ fn lua_lag_and_seed_callbacks_match_the_rust_readers() -> Result<(), String> {
     for mode in [None, Some("room"), Some("form")] {
         let sandbox = Sandbox::new();
         let path = sandbox.path().join("lag.bin");
-        let output = sandbox.run_lua(("../../tools/lsnes_lag_log.lua", "lag"), &[], |command| {
+        let output = sandbox.run_lua(&lag_scenario(), &[], |command| {
             let _ = command.env("SM_LSNES_LOG", &path);
             lag_seed_mode(command, sandbox.path(), mode);
         });
@@ -941,7 +945,7 @@ fn lua_rejects_retired_and_unknown_seed_modes_before_opening_the_log() -> Result
     for mode in ["0", "1", "phase"] {
         let sandbox = Sandbox::new();
         let path = sandbox.path().join("lag.bin");
-        let output = sandbox.run_lua(("../../tools/lsnes_lag_log.lua", "lag"), &[], |command| {
+        let output = sandbox.run_lua(&lag_scenario(), &[], |command| {
             let _ = command
                 .env("SM_LSNES_LOG", &path)
                 .env("SM_LSNES_MB_PHASE_SEEDS", mode);

@@ -37,7 +37,7 @@ impl Sandbox {
 
     pub(crate) fn run_lua(
         &self,
-        (lua_script, scenario): (&str, &str),
+        lua: &LuaScenario,
         requests: &[String],
         configure: impl FnOnce(&mut Command),
     ) -> Output {
@@ -45,8 +45,8 @@ impl Sandbox {
         let mut command = Command::new("lua");
         let _ = command
             .arg(crate_dir.join("src/lsnes/protocol_tests.lua"))
-            .arg(crate_dir.join(lua_script))
-            .arg(scenario)
+            .arg(crate_dir.join(&lua.script))
+            .arg(&lua.scenario)
             .env_clear()
             .env("OH_TEST_DIR", &self.0)
             .env("OH_RECORD", self.0.join("raw"))
@@ -70,11 +70,8 @@ impl Sandbox {
         requests: &[String],
         configure: impl FnOnce(&mut Command),
     ) -> String {
-        let output = self.run_lua(
-            ("../../tools/oracle/lsnes_server.lua", scenario),
-            requests,
-            configure,
-        );
+        let lua = LuaScenario::new("../../tools/oracle/lsnes_server.lua", scenario);
+        let output = self.run_lua(&lua, requests, configure);
         assert_eq!(
             output.status.code(),
             Some(0),
@@ -86,6 +83,20 @@ impl Sandbox {
 
     fn record(&self, name: &str) -> Vec<u8> {
         std::fs::read(self.0.join(format!("{name}.record"))).unwrap()
+    }
+}
+
+pub(crate) struct LuaScenario {
+    script: String,
+    scenario: String,
+}
+
+impl LuaScenario {
+    pub(crate) fn new(script: &str, scenario: &str) -> Self {
+        Self {
+            script: script.to_owned(),
+            scenario: scenario.to_owned(),
+        }
     }
 }
 
