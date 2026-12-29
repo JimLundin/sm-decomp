@@ -3,6 +3,7 @@
 mod append;
 mod content;
 
+use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
 use render::budget::{Pieces, Placement, Placing, Rules, TableSize};
@@ -225,7 +226,11 @@ enum OutcomeFault {
 }
 
 #[derive(Debug)]
-struct UnorderedEndpoints;
+enum HiddenRangeRefusal {
+    Unordered,
+    PastTheTable,
+    OneEndpoint,
+}
 
 #[derive(Clone, Copy, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -238,11 +243,25 @@ impl HiddenRow {
     fn range(
         self,
         table: TableSize,
-    ) -> Result<Option<std::ops::RangeInclusive<u16>>, UnorderedEndpoints> {
+    ) -> Result<Option<std::ops::RangeInclusive<u16>>, HiddenRangeRefusal> {
         match (self.from, self.to) {
             (None, None) => Ok(None),
-            (Some(from), Some(to)) if from <= to && to < table.slots() => Ok(Some(from..=to)),
-            _ => Err(UnorderedEndpoints),
+            (Some(from), Some(to)) => hidden_slots(from, to, table).map(Some),
+            (Some(_), None) | (None, Some(_)) => Err(HiddenRangeRefusal::OneEndpoint),
+        }
+    }
+}
+
+fn hidden_slots(
+    from: u16,
+    to: u16,
+    table: TableSize,
+) -> Result<std::ops::RangeInclusive<u16>, HiddenRangeRefusal> {
+    match (from.cmp(&to), to.cmp(&table.slots())) {
+        (Ordering::Greater, _) => Err(HiddenRangeRefusal::Unordered),
+        (Ordering::Less | Ordering::Equal, Ordering::Less) => Ok(from..=to),
+        (Ordering::Less | Ordering::Equal, Ordering::Equal | Ordering::Greater) => {
+            Err(HiddenRangeRefusal::PastTheTable)
         }
     }
 }
