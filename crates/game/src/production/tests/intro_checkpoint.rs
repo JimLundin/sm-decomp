@@ -36,6 +36,49 @@ fn intro_content() -> IntroContent {
     }
 }
 
+fn elevator_opening(bank: &MusicBank, elevator: MusicTrack) -> OpeningMusicState {
+    OpeningMusicState::admit(
+        OpeningMusicCheckpoint {
+            pass: OpeningMusicPass::AwaitingPass,
+            pending_end: None,
+            dispatched_file: None,
+            music: sound::MusicRequestCheckpoint {
+                set: Some(MusicSet::CERES),
+                track: MusicHeard::Track(MusicTrackSelection::Shared(elevator)),
+                ..MusicRequestState::POWER_ON.checkpoint()
+            },
+        },
+        Mode::Intro,
+        bank,
+    )
+    .unwrap()
+}
+
+fn local_bank(elevator: MusicTrack) -> MusicBank {
+    MusicBank::from_arrays(
+        [MusicSet::CERES],
+        [MusicBankRow::Local {
+            set: MusicSet::CERES,
+            place: MusicPlace::new(1).unwrap(),
+            track: Some(elevator),
+        }],
+    )
+    .unwrap()
+}
+
+fn intro_production(opening: OpeningMusicState, bank: Arc<MusicBank>) -> Production {
+    let content = SceneContent::Intro(Box::new(intro_content()), bank);
+    Production::admit_scene(
+        ModeState::Intro(IntroState::Script(Box::new(played::intro::Playback::new(
+            played::intro::begins(Language::English).unwrap(),
+            opening,
+        )))),
+        content,
+        Rules::default(),
+    )
+    .unwrap()
+}
+
 #[test]
 fn intro_checkpoints_round_trip_and_require_the_admitted_content() {
     let super::MovementFixture {
@@ -46,46 +89,13 @@ fn intro_checkpoints_round_trip_and_require_the_admitted_content() {
     let saved = systems.save().unwrap();
     let bank = Arc::new(data::assets::music::bank().unwrap());
     let elevator = MusicTrack::new("elevator".into());
-    let opening = OpeningMusicState::admit(
-        OpeningMusicCheckpoint {
-            pass: OpeningMusicPass::AwaitingPass,
-            pending_end: None,
-            dispatched_file: None,
-            music: sound::MusicRequestCheckpoint {
-                set: Some(MusicSet::CERES),
-                track: MusicHeard::Track(MusicTrackSelection::Shared(elevator.clone())),
-                ..MusicRequestState::POWER_ON.checkpoint()
-            },
-        },
-        Mode::Intro,
-        &bank,
-    )
-    .unwrap();
-    let content = SceneContent::Intro(Box::new(intro_content()), bank);
-    let intro = Production::admit_scene(
-        ModeState::Intro(IntroState::Script(Box::new(played::intro::Playback::new(
-            played::intro::begins(Language::English).unwrap(),
-            opening,
-        )))),
-        content,
-        Rules::default(),
-    )
-    .unwrap();
+    let opening = elevator_opening(&bank, elevator.clone());
+    let intro = intro_production(opening, bank);
 
     let intro_saved = intro.save().unwrap();
     assert_eq!(intro.restore_from(&intro_saved), Ok(intro.clone()));
     let bytes = crate::exact::checkpoint::save_world(intro.world()).unwrap();
-    let elevator_bank = Arc::new(
-        MusicBank::from_arrays(
-            [MusicSet::CERES],
-            [MusicBankRow::Local {
-                set: MusicSet::CERES,
-                place: MusicPlace::new(1).unwrap(),
-                track: Some(elevator),
-            }],
-        )
-        .unwrap(),
-    );
+    let elevator_bank = Arc::new(local_bank(elevator));
     let receiving = super::ProductionContent {
         scene: Some(SceneContent::Intro(
             Box::new(intro_content()),
