@@ -18,7 +18,7 @@ pub(crate) fn required_rom() -> Rom {
 
 #[cfg(test)]
 pub(crate) fn test_image() -> Vec<u8> {
-    required_rom().image.into_vec()
+    required_rom().image
 }
 
 #[cfg(test)]
@@ -104,7 +104,7 @@ pub enum RomError {
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct Rom {
-    image: Box<[u8]>,
+    image: Vec<u8>,
 }
 
 impl core::fmt::Debug for Rom {
@@ -127,9 +127,7 @@ impl Rom {
         }?;
         let hash: [u8; 32] = Sha256::digest(&image).into();
         if hash == Self::SHA256 {
-            Ok(Self {
-                image: image.into_boxed_slice(),
-            })
+            Ok(Self { image })
         } else {
             Err(RomError::Hash(hash))
         }
