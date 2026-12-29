@@ -125,7 +125,8 @@ impl ShaftEffects {
         match (self.art, art) {
             (None, _) if self.has_no_bursts() => Ok(()),
             (Some(expected), Some(supplied))
-                if expected == supplied.fingerprint && self.slots.is_admitted_by(&supplied.clips) =>
+                if expected == supplied.fingerprint
+                    && self.slots.is_admitted_by(&supplied.clips) =>
             {
                 Ok(())
             }
