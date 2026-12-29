@@ -161,11 +161,59 @@ struct HistoryFrameAction {
     item_controls: ItemControlOutcome,
 }
 
-fn frame_of(
-    step: &HistoryStep,
-    file: &VectorFile,
-    library: &Library,
-) -> Option<(AppearanceFrame, VectorContent)> {
+enum Given {
+    Standing,
+    Running,
+    Start,
+    End,
+}
+
+struct FramePlan {
+    given: Given,
+    action: HistoryFrameAction,
+}
+
+const fn skipped(given: Given, parts: Set<FramePart>) -> FramePlan {
+    FramePlan {
+        given,
+        action: HistoryFrameAction {
+            parts,
+            item_controls: ItemControlOutcome::Skipped,
+        },
+    }
+}
+
+fn plan(step: &HistoryStep) -> Option<FramePlan> {
+    Some(match step.kind {
+        Operation::Controls => FramePlan {
+            given: Given::Standing,
+            action: HistoryFrameAction {
+                parts: Set::default(),
+                item_controls: ItemControlOutcome::Ran(step.answer()),
+            },
+        },
+        Operation::Skip => skipped(Given::Standing, Set::default()),
+        Operation::Initialize => skipped(Given::Standing, set_of([FramePart::Initialization])),
+        Operation::EarlyControls | Operation::OutsideSelection | Operation::Draw => {
+            return None;
+        }
+        Operation::Unrelated => match step.event.expect("expected an unrelated event") {
+            UnrelatedEvent::PoseChange => skipped(Given::Start, set_of([FramePart::Movement])),
+            UnrelatedEvent::ClipChange => skipped(Given::End, set_of([FramePart::Movement])),
+            UnrelatedEvent::PassageWithoutInitialization => {
+                skipped(Given::Running, set_of([FramePart::PassageEntry]))
+            }
+        },
+    })
+}
+
+struct CannonFrame {
+    frame: AppearanceFrame,
+    content: VectorContent,
+}
+
+fn frame_of(step: &HistoryStep, file: &VectorFile, library: &Library) -> Option<CannonFrame> {
+    let FramePlan { given, action } = plan(step)?;
     let standing = VectorInputs {
         pose: super::upright(player::pose::Action::Still),
         ..VectorInputs::default()
@@ -174,61 +222,18 @@ fn frame_of(
         pose: super::upright(player::pose::Action::Running),
         ..VectorInputs::default()
     };
-    let play_frame = |given: &VectorInputs, action: HistoryFrameAction| {
-        let played = AppearanceFrame {
-            item_controls: action.item_controls,
-            ..frame(given, action.parts)
-        };
-        (played, moving_content("a cannon frame", given, library))
+    let inputs = match given {
+        Given::Standing => &standing,
+        Given::Running => &running,
+        Given::Start => borrowed(file, "C-start"),
+        Given::End => borrowed(file, "C-end"),
     };
-    Some(match step.kind {
-        Operation::Controls => play_frame(
-            &standing,
-            HistoryFrameAction {
-                parts: Set::default(),
-                item_controls: ItemControlOutcome::Ran(step.answer()),
-            },
-        ),
-        Operation::Skip => play_frame(
-            &standing,
-            HistoryFrameAction {
-                parts: Set::default(),
-                item_controls: ItemControlOutcome::Skipped,
-            },
-        ),
-        Operation::Initialize => play_frame(
-            &standing,
-            HistoryFrameAction {
-                parts: set_of([FramePart::Initialization]),
-                item_controls: ItemControlOutcome::Skipped,
-            },
-        ),
-        Operation::EarlyControls | Operation::OutsideSelection | Operation::Draw => {
-            return None;
-        }
-        Operation::Unrelated => match step.event.expect("expected an unrelated event") {
-            UnrelatedEvent::PoseChange => play_frame(
-                borrowed(file, "C-start"),
-                HistoryFrameAction {
-                    parts: set_of([FramePart::Movement]),
-                    item_controls: ItemControlOutcome::Skipped,
-                },
-            ),
-            UnrelatedEvent::ClipChange => play_frame(
-                borrowed(file, "C-end"),
-                HistoryFrameAction {
-                    parts: set_of([FramePart::Movement]),
-                    item_controls: ItemControlOutcome::Skipped,
-                },
-            ),
-            UnrelatedEvent::PassageWithoutInitialization => play_frame(
-                &running,
-                HistoryFrameAction {
-                    parts: set_of([FramePart::PassageEntry]),
-                    item_controls: ItemControlOutcome::Skipped,
-                },
-            ),
+    Some(CannonFrame {
+        frame: AppearanceFrame {
+            item_controls: action.item_controls,
+            ..frame(inputs, action.parts)
         },
+        content: moving_content("a cannon frame", inputs, library),
     })
 }
 
@@ -311,7 +316,7 @@ fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
         }
         if history.preserve_other_appearance == Preservation::Preserve {
             appearance = alone(appearance, step, &format!("{id} step {at}"));
-        } else if let Some((frame, content)) = frame_of(step, file, library) {
+        } else if let Some(CannonFrame { frame, content }) = frame_of(step, file, library) {
             let super::ObservedFrame { after, outputs } =
                 play(appearance, &frame, &content, &AppearanceRules::VANILLA);
             let unchanged = unchanged_by(appearance, after, step, &format!("{id} step {at}"));
