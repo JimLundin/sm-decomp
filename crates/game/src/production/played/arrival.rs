@@ -275,7 +275,7 @@ impl super::State {
                     .map(|graphics| &graphics.beam)
                     .ok_or(Fault::ArrivalGraphics)?;
                 room_video
-                    .queue_objects(&ObjectUpload::Beam(beam))
+                    .queue_objects(ObjectUpload::Beam, beam)
                     .ok_or(Fault::ArrivalGraphics)?;
                 let _ = room_video.publish_room(None, display)?;
             }
@@ -318,7 +318,7 @@ impl super::State {
                 .shaft
                 .overlay;
             room_video
-                .queue_objects(&ObjectUpload::ShaftOverlay(overlay))
+                .queue_objects(ObjectUpload::ShaftOverlay, overlay)
                 .ok_or(Fault::ArrivalGraphics)?;
             let _ = room_video.publish_room(None, display)?;
         }
