@@ -189,7 +189,6 @@ struct After {
     stage: Option<StageName>,
     draws: Option<u16>,
     reply: Option<Vec<ReplyRow>>,
-    #[serde(default)]
     support: PopulationSupport,
     held: Vec<ActorName>,
 }
@@ -492,9 +491,8 @@ enum SpriteUpload {
     Upload,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum PopulationSupport {
-    #[default]
     Supported,
     Unsupported,
 }

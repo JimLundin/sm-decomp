@@ -14,9 +14,8 @@ use crate::pad_fixture::{PadShow, REFERENCE_SHOWS};
 use crate::{DrawnRow, drawn_row, point, point_row};
 use crate::{PadHold, ProgramAdvance};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum PadRelease {
-    #[default]
     Held,
     Released,
 }
@@ -78,7 +77,6 @@ struct AssemblyRow {
     held: PadHold,
     pad: Option<SavedPad>,
     cover: Option<[u16; 2]>,
-    #[serde(default)]
     released: PadRelease,
     drawn: Option<DrawnRow>,
 }
