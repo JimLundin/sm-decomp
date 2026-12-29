@@ -94,17 +94,18 @@ impl ColourEffect {
         clip::can_admit(cursor, self.program())
     }
 
-    pub fn replace_colours(
-        &mut self,
+    pub fn with_colours(
+        &self,
         show: StepIndex,
         colours: &[Colour],
-    ) -> Result<(), ColourReplacementRefusal> {
-        let Some(Step::Show { shows, .. }) = self.0.program.step_mut(show) else {
+    ) -> Result<Self, ColourReplacementRefusal> {
+        let mut definition = self.0.clone();
+        let Some(Step::Show { shows, .. }) = definition.program.step_mut(show) else {
             return Err(ColourReplacementRefusal::MissingShow);
         };
         if shows.len() == colours.len() {
             shows.copy_from_slice(colours);
-            Ok(())
+            Ok(Self(definition))
         } else {
             Err(ColourReplacementRefusal::WrongWidth)
         }

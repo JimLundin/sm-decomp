@@ -550,11 +550,13 @@ fn check_changed_light(
 ) {
     use game::production::{AdmissionFault, Production, Rules};
 
-    let effect = light_content(&mut content).get_mut(&navigation).unwrap();
+    let lights = light_content(&mut content);
+    let effect = lights.get(&navigation).unwrap();
     let mut colours = effect.program().showing(LAST_LIGHT).unwrap().clone();
     let first = colours.first_mut().expect("a lit colour");
     first.clone_from(&render::Colour::new(first.bits() ^ 1).unwrap());
-    effect.replace_colours(LIGHT_SHOWN, &colours).unwrap();
+    let lit = effect.with_colours(LIGHT_SHOWN, &colours).unwrap();
+    let _ = lights.insert(navigation, lit);
     let changed = game::production::Content {
         scene: Some(content),
         ..Default::default()
