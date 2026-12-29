@@ -256,16 +256,15 @@ fn expected_occupants(run: &Run, wram: &[u8]) -> Result<Vec<ObservedOccupant>, O
         .map(|slot| door_occupant(run, wram, slot))
         .collect::<Result<Vec<ObservedOccupant>, Outcome>>()?;
     expected.extend(
-        crate::replay::played::steam::slots(wram)?
-            .into_iter()
-            .zip(crate::replay::played::steam::decode(
-                wram,
-                &run.played.content().vent_content.programs,
-            )?)
-            .map(|(slot, vent)| ObservedOccupant {
-                slot,
-                actor: RoomActor::Vent(vent),
-            }),
+        crate::replay::played::steam::decode_station(
+            wram,
+            &run.played.content().vent_content.programs,
+        )?
+        .into_iter()
+        .map(|entry| ObservedOccupant {
+            slot: entry.slot,
+            actor: RoomActor::Vent(entry.vent),
+        }),
     );
     expected.sort_by_key(ObservedOccupant::slot);
     Ok(expected)
