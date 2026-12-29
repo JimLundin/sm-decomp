@@ -234,7 +234,7 @@ impl Samus {
             dash: dash_report(start.run.dashing, &made, self.run.dashing),
             handed_over: change.handed_over,
             heading_down: made.left.vertical.drawing_heading(),
-            vertical_speed_after_moves: made
+            speed_y_after: made
                 .left
                 .getaway
                 .downward_speed()

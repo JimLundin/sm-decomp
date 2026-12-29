@@ -1772,8 +1772,8 @@ Holds keep the bounds in §1.5.
   - `HurtColours` (`Appearance`)
   - `OrdinaryDryColours` (`Appearance`)
   - `SpinEnds` (`Appearance`)
-  - `WallJumpDust` (`Appearance`, `Appearance::draw_wall_jump_dust`)
-  - `WallJumpDustPicture` (`Appearance::draw_wall_jump_dust`)
+  - `WallJumpDust` (`Appearance`, `Appearance::draw_kick_dust`)
+  - `WallJumpDustPicture` (`Appearance::draw_kick_dust`)
 - [src/appearance/touchdown.rs](../../../crates/clean/player/src/appearance/touchdown.rs)
   - `DustArrives` (`AppearanceMoves`, `AppearanceMoves::dust_drawing`, `MissingHalfHeight`)
   - `TouchdownAtmosphere` (`Air`, `AppearanceMoves`, `AppearanceMoves::landing_atmosphere`,

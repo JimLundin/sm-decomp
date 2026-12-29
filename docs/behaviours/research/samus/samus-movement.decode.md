@@ -842,7 +842,7 @@ word. Upright and ball responses are deferred until the proposed pose survives f
 `$91:F404`/`$91:FDAE` and `$91:FE82` establish refusal, and `$91:EFC4`/`$91:F010`
 apply the accepted landing response. Changing-body movement clears vertical motion inside
 the move at `$90:A640`; the pre-clear speed must be retained at that response, not recovered
-from `vertical_speed_after_moves`. Turning and grounded-ball contact map to no-change in
+from `speed_y_after`. Turning and grounded-ball contact map to no-change in
 `$90:E676`, so their floor stop does not call the touchdown cue writer. Ground following
 `$90:923F` is not a landing. These distinctions are the existing `Landing`/`FollowingTheGround`
 rules.

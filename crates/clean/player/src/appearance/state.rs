@@ -97,7 +97,7 @@ impl Appearance {
     }
 
     #[must_use]
-    pub fn draw_wall_jump_dust(&mut self, drawing: DustDrawing) -> DustPlacement {
+    pub fn draw_kick_dust(&mut self, drawing: DustDrawing) -> DustPlacement {
         let DustDraw { dust, placement } = drawing.prepare(self.dust);
         self.dust = dust;
         placement
