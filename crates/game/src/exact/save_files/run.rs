@@ -406,7 +406,9 @@ pub fn gear_words(gear: &Gear) -> [u16; 2] {
 
 fn copy_prefix(destination: &mut [u16], source: &[u16]) {
     let count = destination.len().min(source.len());
-    if let (Some(out), Some(words)) = (destination.get_mut(..count), source.get(..count)) {
+    if let Some(out) = destination.get_mut(..count)
+        && let Some(words) = source.get(..count)
+    {
         out.copy_from_slice(words);
     }
 }
