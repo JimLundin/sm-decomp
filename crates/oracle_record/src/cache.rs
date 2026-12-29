@@ -68,28 +68,28 @@ pub enum Pin {
     Frames,
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum CacheError {
+    #[error("{}: {error}", .path.display())]
     Io {
         path: PathBuf,
         error: std::io::Error,
     },
-    Read {
-        frame: Frame,
-        error: std::io::Error,
-    },
+    #[error("frame {}: {error}", .frame.0)]
+    Read { frame: Frame, error: std::io::Error },
+    #[error("{}: the cache is in an older format and must be recorded again", .0.display())]
     OlderFormat(PathBuf),
-    Malformed {
-        path: PathBuf,
-        line: usize,
-    },
+    #[error("{}:{line}: malformed", .path.display())]
+    Malformed { path: PathBuf, line: usize },
+    #[error("the cache is row {0}'s")]
     WrongRow(RowId),
+    #[error("stale cache: {0:?} differs from the lock")]
     Stale(Pin),
+    #[error("frame {}: outside the records", .0.0)]
     OutOfRange(Frame),
-    Record {
-        frame: Frame,
-        error: CodecError,
-    },
+    #[error("frame {}: {error}", .frame.0)]
+    Record { frame: Frame, error: CodecError },
+    #[error("frame {}: not the index's record", .0.0)]
     Mismatch(Frame),
 }
 
@@ -109,34 +109,6 @@ impl CacheError {
         }
     }
 }
-
-impl fmt::Display for CacheError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Io { path, error } => write!(f, "{}: {error}", path.display()),
-            Self::Read {
-                frame: Frame(frame),
-                error,
-            } => write!(f, "frame {frame}: {error}"),
-            Self::OlderFormat(path) => write!(
-                f,
-                "{}: the cache is in an older format and must be recorded again",
-                path.display()
-            ),
-            Self::Malformed { path, line } => write!(f, "{}:{line}: malformed", path.display()),
-            Self::WrongRow(id) => write!(f, "the cache is row {id}'s"),
-            Self::Stale(pin) => write!(f, "stale cache: {pin:?} differs from the lock"),
-            Self::OutOfRange(Frame(frame)) => write!(f, "frame {frame}: outside the records"),
-            Self::Record {
-                frame: Frame(frame),
-                error,
-            } => write!(f, "frame {frame}: {error}"),
-            Self::Mismatch(Frame(frame)) => write!(f, "frame {frame}: not the index's record"),
-        }
-    }
-}
-
-impl std::error::Error for CacheError {}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Recorder {

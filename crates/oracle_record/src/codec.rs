@@ -2,37 +2,27 @@ use crate::{
     ApuAccess, ApuAccessKind, Beam, CpuMode, CpuRegisters, Cut, FrameRecord, Hit, Nmi, NmiKind,
     Pad, PadPoll, PpuRegisters, ScanHeight,
 };
-use core::fmt;
 
 pub const MAGIC: &[u8; 4] = b"SMFR";
 pub const VERSION: u8 = 3;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum CodecError {
+    #[error("not an encoded frame record")]
     BadMagic,
+    #[error("record encoding version {0}")]
     BadVersion(u8),
+    #[error("the bytes end inside {}", .0.name())]
     Truncated(WireField),
+    #[error("{}: tag {tag}", .field.name())]
     BadTag { field: WireField, tag: u8 },
+    #[error("{}: too long", .0.name())]
     TooLong(WireField),
+    #[error("{0} bytes after the record")]
     Trailing(usize),
+    #[error("changes without the record before")]
     NoBase,
 }
-
-impl fmt::Display for CodecError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::BadMagic => f.write_str("not an encoded frame record"),
-            Self::BadVersion(version) => write!(f, "record encoding version {version}"),
-            Self::Truncated(field) => write!(f, "the bytes end inside {}", field.name()),
-            Self::BadTag { field, tag } => write!(f, "{}: tag {tag}", field.name()),
-            Self::TooLong(field) => write!(f, "{}: too long", field.name()),
-            Self::Trailing(count) => write!(f, "{count} bytes after the record"),
-            Self::NoBase => f.write_str("changes without the record before"),
-        }
-    }
-}
-
-impl std::error::Error for CodecError {}
 
 #[derive(Clone, Copy)]
 pub(crate) enum Payload {

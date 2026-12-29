@@ -178,40 +178,26 @@ pub struct Lock {
     pub rows: Vec<Row>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ErrorKind {
+    #[error("invalid TOML or lock fields")]
     InvalidToml,
+    #[error("format {0}, expected {expected}", expected = FORMAT)]
     Format(u64),
+    #[error("invalid SHA-256")]
     BadSha256,
+    #[error("invalid start")]
     BadStart,
+    #[error("row `{0}` entered twice")]
     DuplicateRow(RowId),
 }
 
-impl fmt::Display for ErrorKind {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidToml => formatter.write_str("invalid TOML or lock fields"),
-            Self::Format(format) => write!(formatter, "format {format}, expected {FORMAT}"),
-            Self::BadSha256 => formatter.write_str("invalid SHA-256"),
-            Self::BadStart => formatter.write_str("invalid start"),
-            Self::DuplicateRow(id) => write!(formatter, "row `{id}` entered twice"),
-        }
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("lock line {line}: {kind}")]
 pub struct LockError {
     pub line: usize,
     pub kind: ErrorKind,
 }
-
-impl fmt::Display for LockError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "lock line {}: {}", self.line, self.kind)
-    }
-}
-
-impl std::error::Error for LockError {}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

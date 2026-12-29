@@ -4,7 +4,6 @@ use crate::{
     ApuAccess, ApuAccessKind, Beam, CpuRegisters, Cut, FrameRecord, Nmi, NmiKind, Pad, PadPoll,
     PpuRegisters, ScanHeight, Tagged,
 };
-use core::fmt;
 
 const MAGIC: &[u8; 4] = b"OHR2";
 const HEADER: usize = 43;
@@ -29,48 +28,31 @@ pub enum Streams {
     PpuWithApu,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum RawError {
+    #[error("no header in {0} bytes")]
     NoHeader(usize),
+    #[error("{0} bytes, short of the memories")]
     ShortOfMemories(usize),
+    #[error("kind {0}")]
     Kind(u8),
+    #[error("no streams header")]
     NoStreamsHeader,
+    #[error("streams cut short at {0} bytes")]
     StreamsCutShort(usize),
+    #[error("unknown stream tag {0:#04x}")]
     UnknownStreams(u8),
+    #[error("{0} bytes after the streams")]
     TrailingStreams(usize),
-    Tag {
-        field: WireField,
-        tag: u8,
-    },
-    CaptureMismatch {
-        expected: Capture,
-        actual: Capture,
-    },
+    #[error("{}: tag {tag}", .field.name())]
+    Tag { field: WireField, tag: u8 },
+    #[error("expected {expected:?} capture, got {actual:?}")]
+    CaptureMismatch { expected: Capture, actual: Capture },
+    #[error("expected streams {expected:?}, got {actual:?}")]
     StreamsMismatch {
         expected: Option<Streams>,
         actual: Option<Streams>,
     },
-}
-
-impl fmt::Display for RawError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NoHeader(length) => write!(f, "no header in {length} bytes"),
-            Self::ShortOfMemories(length) => write!(f, "{length} bytes, short of the memories"),
-            Self::Kind(kind) => write!(f, "kind {kind}"),
-            Self::NoStreamsHeader => write!(f, "no streams header"),
-            Self::StreamsCutShort(length) => write!(f, "streams cut short at {length} bytes"),
-            Self::UnknownStreams(tag) => write!(f, "unknown stream tag {tag:#04x}"),
-            Self::TrailingStreams(length) => write!(f, "{length} bytes after the streams"),
-            Self::Tag { field, tag } => write!(f, "{}: tag {tag}", field.name()),
-            Self::CaptureMismatch { expected, actual } => {
-                write!(f, "expected {expected:?} capture, got {actual:?}")
-            }
-            Self::StreamsMismatch { expected, actual } => {
-                write!(f, "expected streams {expected:?}, got {actual:?}")
-            }
-        }
-    }
 }
 
 #[must_use]
