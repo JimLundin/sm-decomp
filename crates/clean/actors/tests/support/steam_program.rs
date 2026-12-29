@@ -39,7 +39,7 @@ use types::program::{At, Cursor, Frames, Step, StepIndex, Times};
 use types::quake::ActorShake;
 use types::{Pair, Px, Side};
 
-use super::figure_vectors::{PuffRow, VENT_STYLE, drawn_point, puff_figures};
+use super::figure_vectors::{PuffRow, VENT_STYLE, drawn_point, puff_figures, slot_vent_style};
 use super::population::{PALETTE_OWNERS, colour_sets};
 use super::shaft::reference_overlay_program;
 use super::source::Source;
@@ -656,7 +656,7 @@ impl Room {
             &VentDrawing {
                 views,
                 content,
-                style: |_| VENT_STYLE,
+                style: slot_vent_style,
             },
         )
         .unwrap();

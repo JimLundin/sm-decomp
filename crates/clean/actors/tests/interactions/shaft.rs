@@ -259,6 +259,10 @@ fn projected_slot(slot: usize, active_effect: ActiveEffect) -> ProjectedSlot {
     }
 }
 
+const fn slot_order(row: &ProjectedSlot) -> usize {
+    row.slot
+}
+
 fn expected_slots(rows: &[OccupiedSlot]) -> Vec<ProjectedSlot> {
     let mut ordered_rows = Vec::from_iter(rows.iter().map(|row| ProjectedSlot {
         slot: row.slot,
@@ -266,7 +270,7 @@ fn expected_slots(rows: &[OccupiedSlot]) -> Vec<ProjectedSlot> {
         centre: point(row.centre),
         showing: row.showing,
     }));
-    ordered_rows.sort_by_key(|row| row.slot);
+    ordered_rows.sort_by_key(slot_order);
     ordered_rows
 }
 

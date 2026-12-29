@@ -312,7 +312,7 @@ impl ShaftPreparation {
                 .into_iter()
                 .filter(|contribution| self.includes(contribution.order())),
         );
-        ordered.sort_by(|a, b| a.order().compare(b.order()));
+        ordered.sort_by(ShaftContribution::compare_order);
         ordered
     }
 
@@ -409,6 +409,10 @@ pub enum ShaftContribution<T, H = T> {
 }
 
 impl<T, H> ShaftContribution<T, H> {
+    fn compare_order(&self, other: &Self) -> Ordering {
+        self.order().compare(other.order())
+    }
+
     #[must_use]
     pub const fn order(&self) -> ShaftPictureOrder {
         match self {

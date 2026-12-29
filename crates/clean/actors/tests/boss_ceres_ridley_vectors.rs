@@ -1446,6 +1446,14 @@ const fn has_taken_off(phase: RidleyPhase) -> bool {
     )
 }
 
+fn getaway_body_colour(i: usize) -> Colour {
+    numbered_colour(10_u16.saturating_add(u16::try_from(i).unwrap()))
+}
+
+fn getaway_wall_colour(i: usize) -> Colour {
+    numbered_colour(100_u16.saturating_add(u16::try_from(i).unwrap()))
+}
+
 fn numbered_colour(number: u16) -> Colour {
     Colour::new(number).expect("a set's number is a colour")
 }
@@ -1473,12 +1481,8 @@ fn ridley_content(row: &ContentRow) -> RidleyContent {
         getaway: GetawayContent {
             left_wall: point([12, 34]),
             right_wall: point([210, 56]),
-            body_colours: core::array::from_fn(|i| {
-                numbered_colour(10_u16.saturating_add(u16::try_from(i).unwrap()))
-            }),
-            wall_colours: core::array::from_fn(|i| {
-                numbered_colour(100_u16.saturating_add(u16::try_from(i).unwrap()))
-            }),
+            body_colours: core::array::from_fn(getaway_body_colour),
+            wall_colours: core::array::from_fn(getaway_wall_colour),
         },
     }
 }
