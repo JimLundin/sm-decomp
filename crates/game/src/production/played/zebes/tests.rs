@@ -47,7 +47,7 @@ pub(in crate::production::played) fn bare_content() -> Zebes {
     };
     let pictures = PlanetPictures {
         planet: picture,
-        star_fields: EnumMap::from_fn(|_| picture),
+        star_fields: EnumMap::from_array(std::array::repeat(picture)),
         last_field: StarField::First,
     };
     let label = bare_caption(picture, hold);

@@ -328,8 +328,7 @@ fn malformed_shaft_cursor_refuses_restore_and_raw_step_without_losing_the_retry(
     assert_eq!(missing, initial);
 
     for invalid in [69, 32768] {
-        let mut retry = initial.clone();
-        set_cursor(&mut retry, invalid);
+        let mut retry = with_cursor(initial.clone(), invalid);
         let saved = save_shaft(&retry, &admission);
         assert_eq!(
             admission.restore(&saved).unwrap_err(),
@@ -338,14 +337,30 @@ fn malformed_shaft_cursor_refuses_restore_and_raw_step_without_losing_the_retry(
         let before = retry.clone();
         assert_eq!(step_shaft(&mut retry, &admission).err(), Some(fault));
         assert_eq!(retry, before);
-        set_cursor(&mut retry, 34);
-        assert_eq!(step_shaft(&mut retry, &admission).unwrap(), expected);
-        assert_eq!(retry, fresh);
+        let mut repaired = with_cursor(retry, 34);
+        assert_eq!(step_shaft(&mut repaired, &admission).unwrap(), expected);
+        assert_eq!(repaired, fresh);
     }
 }
 
-fn set_cursor(RoomSnapshot { room, .. }: &mut RoomSnapshot, next: usize) {
-    room.station.escape_shaft.as_mut().unwrap().rotation.next = next;
+fn with_cursor(snapshot: RoomSnapshot, next: usize) -> RoomSnapshot {
+    let room = snapshot.room;
+    let station = room.station;
+    let shaft = station.escape_shaft.unwrap();
+    let rotation = shaft.rotation;
+    RoomSnapshot {
+        room: crate::production::played::State {
+            station: crate::production::played::station::State {
+                escape_shaft: Some(EscapeShaft {
+                    rotation: actors::shaft::rotation::ShaftRotation { next, ..rotation },
+                    ..shaft
+                }),
+                ..station
+            },
+            ..room
+        },
+        ..snapshot
+    }
 }
 
 fn save_shaft(

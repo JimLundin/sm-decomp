@@ -239,7 +239,9 @@ fn spinning_content(figure: player::appearance::Figure) -> Content {
                 }]),
                 player::appearance::Paces {
                     plain: player::appearance::Pace(Vec::new()),
-                    boosted: enum_map::EnumMap::from_fn(|_| player::appearance::Pace(Vec::new())),
+                    boosted: enum_map::EnumMap::from_array(std::array::repeat(
+                        player::appearance::Pace(Vec::new()),
+                    )),
                 },
                 crate::production::pulse_colours(
                     &data::assets::samus::palettes::SamusPalettes::default(),
