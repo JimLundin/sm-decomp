@@ -44,7 +44,6 @@ struct Before {
     pending_end: Option<ModeEnd>,
     options_stage: Option<OptionsStart>,
     options_way_out: Option<options::WayOut>,
-    #[serde(default)]
     pass: OpeningMusicPass,
     hold: Option<MusicEffectHold>,
     set: Option<MusicSet>,
@@ -202,7 +201,6 @@ const fn refusal_of(unsupported: &Unsupported) -> OpeningCutRefusal {
 #[serde(deny_unknown_fields)]
 struct Expected {
     mode: Mode,
-    #[serde(default)]
     pass: OpeningMusicPass,
     hand_on: Option<Mode>,
     pending_end: Option<ModeEnd>,
