@@ -796,10 +796,6 @@ fn check_shown(failures: &mut Failures, expected: Option<PictureRecord>, shown: 
     }
 }
 
-fn count(events: &[Event], matches: impl Fn(&Event) -> bool) -> usize {
-    events.iter().filter(|event| matches(event)).count()
-}
-
 fn has_samus_play(event: &Event) -> bool {
     matches!(
         event,
@@ -1059,13 +1055,22 @@ fn check_cut(failures: &mut Failures, expect: &Expect, events: &[Event], run: &m
     for event in events {
         run.note(event);
     }
-    let draws = count(events, |e| matches!(e, IntroCutEvent::DrawAsked));
+    let draws = events
+        .iter()
+        .filter(|e| matches!(e, IntroCutEvent::DrawAsked))
+        .count();
     failures.check("draws", expect.draw, &draws);
     let installed: Vec<String> = events.iter().filter_map(installed_name).collect();
     failures.check("install", expect.install.clone(), &installed.concat());
-    let turns = count(events, |e| matches!(e, IntroCutEvent::RoomTurned(_)));
+    let turns = events
+        .iter()
+        .filter(|e| matches!(e, IntroCutEvent::RoomTurned(_)))
+        .count();
     failures.check("turns", expect.turn, &turns);
-    let published = count(events, |e| matches!(e, IntroCutEvent::Published(_)));
+    let published = events
+        .iter()
+        .filter(|e| matches!(e, IntroCutEvent::Published(_)))
+        .count();
     failures.check("publications", expect.publish, &published);
     let publication = if published == 0 {
         run.state.publication()
@@ -1073,6 +1078,12 @@ fn check_cut(failures: &mut Failures, expect: &Expect, events: &[Event], run: &m
         Publication::Published
     };
     failures.check("publication status", expect.publication, &publication);
+    check_outputs(failures, expect, events, run);
+    check_room_events(failures, expect, events);
+    check_fight(failures, expect, events, run);
+}
+
+fn check_outputs(failures: &mut Failures, expect: &Expect, events: &[Event], run: &Run) {
     failures.check(
         "work completed",
         expect.work_completed,
@@ -1090,8 +1101,6 @@ fn check_cut(failures: &mut Failures, expect: &Expect, events: &[Event], run: &m
     failures.check("sounds", expect.sounds.clone(), &sounds);
     failures.check("pending", expect.pending, &pending(&run.state.work));
     check_shown(failures, expect.shown, &run.shown);
-    check_room_events(failures, expect, events);
-    check_fight(failures, expect, events, run);
 }
 
 fn check_room_events(failures: &mut Failures, expect: &Expect, events: &[Event]) {
@@ -1111,7 +1120,7 @@ fn check_room_events(failures: &mut Failures, expect: &Expect, events: &[Event])
         EquipmentLoan::Unchanged
     };
     failures.check("loan", expect.loan, &loan);
-    let plays = count(events, has_samus_play);
+    let plays = events.iter().filter(|e| has_samus_play(e)).count();
     failures.check("actor turns", expect.actor, &plays);
     failures.check("weapon turns", expect.weapons, &plays);
     failures.check("health ticks", expect.health, &plays);

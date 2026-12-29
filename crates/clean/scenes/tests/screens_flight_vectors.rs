@@ -1017,7 +1017,7 @@ impl DrawReadings {
     }
 
     fn observe(&mut self, index: usize, outcome: SpriteRequestOutcome, id: &str) {
-        let counts = match outcome {
+        let offered = match outcome {
             SpriteRequestOutcome::Admitted {
                 written: Pieces(written),
                 capped: Pieces(capped),
@@ -1030,22 +1030,25 @@ impl DrawReadings {
                     Pieces(0),
                     "{id}: capped draws always fit their budget"
                 );
-                PieceCounts { written, capped }
+                Some(PieceCounts { written, capped })
             }
             SpriteRequestOutcome::OutsideWindow => {
                 self.outside.push(index);
-                PieceCounts {
+                Some(PieceCounts {
                     written: 0,
                     capped: 0,
-                }
+                })
             }
-            SpriteRequestOutcome::MissingLayer => panic!("{id}: flight offers its own layer"),
+            SpriteRequestOutcome::MissingLayer => None,
         };
+        assert_ne!(offered, None, "{id}: flight offers its own layer");
+        let counts = offered.expect("flight offers its own layer");
         self.written.push(counts.written);
         self.capped.push(counts.capped);
     }
 }
 
+#[derive(Debug, PartialEq)]
 struct PieceCounts {
     written: u16,
     capped: u16,
