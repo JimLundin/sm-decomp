@@ -501,9 +501,10 @@ fn answer_meeting(
     let outside = Refused::OutsideTheRoom(meets.cell);
     let by_motion = cells.met_at(content, meets.cell).ok_or(outside)?;
     let tile = cells.get_mut(meets.cell).ok_or(outside)?;
-    let (CellKind::Reacting(reacting), Mark::Reacting(ReactingMark { means, inside, .. })) =
-        (tile.kind, &tile.mark)
-    else {
+    let CellKind::Reacting(reacting) = tile.kind else {
+        return Ok(Answer::by_motion(by_motion.block));
+    };
+    let Mark::Reacting(ReactingMark { means, inside, .. }) = &tile.mark else {
         return Ok(Answer::by_motion(by_motion.block));
     };
     let touching = Touching::new(meets, reacting, places);
