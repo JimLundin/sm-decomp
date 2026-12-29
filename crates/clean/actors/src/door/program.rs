@@ -12,6 +12,7 @@ use crate::door::phase::{Phase, Quarter};
 use crate::population::inputs::Inputs;
 use crate::population::rules::Rules;
 use crate::population::stage::Stage;
+use crate::refusal::ContentRefused;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Visibility {
@@ -131,7 +132,7 @@ struct PresentationRow {
 }
 
 impl TryFrom<DoorShowRow> for DoorShow {
-    type Error = &'static str;
+    type Error = ContentRefused;
 
     fn try_from(row: DoorShowRow) -> Result<Self, Self::Error> {
         let PresentationRow {
@@ -151,7 +152,7 @@ impl TryFrom<DoorShowRow> for DoorShow {
             },
             ridley_draw,
         )
-        .ok_or("invalid door show kind or Ridley draw")
+        .ok_or(ContentRefused::DoorShow)
     }
 }
 
@@ -268,10 +269,10 @@ struct DoorProgramRows {
 }
 
 impl TryFrom<DoorProgramRows> for DoorProgram {
-    type Error = &'static str;
+    type Error = ContentRefused;
 
     fn try_from(program: DoorProgramRows) -> Result<Self, Self::Error> {
-        Self::new(program.entries, program.rows).ok_or("invalid door program")
+        Self::new(program.entries, program.rows).ok_or(ContentRefused::DoorProgram)
     }
 }
 

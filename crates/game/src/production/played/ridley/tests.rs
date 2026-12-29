@@ -100,8 +100,8 @@ fn observe_shown(
     content: &Content,
     palette: &mut Palettes,
 ) -> Result<RidleyObservation, Fault> {
-    for (_, colours) in run.colour_runs(&content.ridley, content.ceres_colours.owners) {
-        super::show(&colours, content, palette)?;
+    for laid in run.colour_runs(&content.ridley, content.ceres_colours.owners) {
+        super::show(&laid.run, content, palette)?;
     }
     Ok(RidleyObservation {
         phase: run.ridley.phase,

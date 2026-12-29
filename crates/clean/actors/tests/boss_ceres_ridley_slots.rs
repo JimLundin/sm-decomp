@@ -171,13 +171,12 @@ fn isolated_room_turn(
     actors: &StationActors,
     start: FrameStart,
     inputs: TurnInputs,
-    rules: &Rules,
 ) -> Option<PopulationFrame> {
     take_population_turn(
-        (actors, &SupplementaryActors::empty()),
+        actors,
+        &SupplementaryActors::empty(),
         ScopedFrameStart::room(start),
         inputs,
-        rules,
     )
 }
 
@@ -189,7 +188,7 @@ fn advance(actors: &mut StationActors, start: FrameStart) -> PopulationFrame {
         .map(|ridley| ridley_run(ridley, &content, &rules));
     let fixture = ShaftTurnContent::with_ridley(content);
     let inputs = fixture.inputs(actors, ridley.as_ref(), start.progress.stage);
-    let frame = isolated_room_turn(actors, start, inputs, &rules).unwrap();
+    let frame = isolated_room_turn(actors, start, inputs).unwrap();
     actors.clone_from(&frame.actors);
     frame
 }
@@ -722,10 +721,10 @@ fn a_mixed_population_combines_starting_boxes_only_on_an_ordinary_room_turn() {
     let content = ShaftTurnContent::reference();
     let run = |start, scope| {
         take_population_turn(
-            (&placed.actors, &placed.supplementary),
+            &placed.actors,
+            &placed.supplementary,
             ScopedFrameStart { start, scope },
             content.inputs(&placed.actors, None, Stage::Calm),
-            &Rules::default(),
         )
         .unwrap()
     };
@@ -810,7 +809,7 @@ fn the_warning_takes_his_slot_and_its_turn_and_keeps_the_others() {
         }),
         ..calm
     };
-    let frame = isolated_room_turn(&actors, start(), inputs, &Rules::default()).unwrap();
+    let frame = isolated_room_turn(&actors, start(), inputs).unwrap();
     assert_eq!(turns(&frame), ascending(3));
     check_warning_roster(&frame, &returned, next);
 }
@@ -989,6 +988,7 @@ struct ShaftTurnContent {
     vents: VentContent,
     doors: DoorProgram,
     overlay: OverlayProgram,
+    rules: Rules,
 }
 
 impl ShaftTurnContent {
@@ -1002,6 +1002,7 @@ impl ShaftTurnContent {
             vents: vent_fixture::vent_content(),
             doors: door_fixture::reference(),
             overlay: overlay_program(),
+            rules: Rules::default(),
         }
     }
 
@@ -1040,6 +1041,7 @@ impl ShaftTurnContent {
                 matrix: [256, 0, 0, 256],
             }),
             drawn: 0,
+            rules: &self.rules,
         }
     }
 
@@ -1063,7 +1065,7 @@ fn incomplete_turn_inputs_leave_all_slots_untouched() {
         ..content.escape_inputs(&actors)
     };
     assert_eq!(
-        isolated_room_turn(&actors, start(), inputs, &Rules::default()),
+        isolated_room_turn(&actors, start(), inputs),
         None,
         "the isolated room turn is refused"
     );
@@ -1086,7 +1088,7 @@ fn the_overlay_burst_changes_the_following_door_shake() {
         drawn: 0x100,
         ..content.escape_inputs(&actors)
     };
-    let run = |population| isolated_room_turn(population, start, inputs, &rules).unwrap();
+    let run = |population| isolated_room_turn(population, start, inputs).unwrap();
     let opening = run(&actors);
     assert_eq!(opening.station.random, 0);
     assert_eq!(
@@ -1135,7 +1137,7 @@ fn the_first_steam_touch_wins_in_slot_order() {
         }),
         ..calm
     };
-    let frame = isolated_room_turn(&actors, start, inputs, &Rules::default()).unwrap();
+    let frame = isolated_room_turn(&actors, start, inputs).unwrap();
     assert_eq!(
         frame.station.hit.map(|hit| (hit.by, hit.worth)),
         Some((slot(0), 0))
@@ -1422,10 +1424,10 @@ fn shaft_and_door_offers_precede_shutter_even_when_the_burst_is_culled() {
     let shutter = EffectOffer::new(CueId::Door, EffectOccasion::ShutterOpening);
     let run = |population, supplementary, start| {
         take_population_turn(
-            (population, supplementary),
+            population,
+            supplementary,
             ScopedFrameStart::room(start),
             content.escape_inputs(population),
-            &Rules::default(),
         )
         .unwrap()
     };
@@ -1509,15 +1511,10 @@ fn check_offer_case(case: &RidleyOfferCase, baby: Baby, content: &RidleyContent,
         })
     );
     assert_ne!(run.colours, None, "the run names its colours");
-    check_frame_offers(case, with_baby, &run, rules);
+    check_frame_offers(case, with_baby, &run);
 }
 
-fn check_frame_offers(
-    case: &RidleyOfferCase,
-    with_baby: CeresRidley,
-    run: &RidleyRun,
-    rules: &Rules,
-) {
+fn check_frame_offers(case: &RidleyOfferCase, with_baby: CeresRidley, run: &RidleyRun) {
     let &RidleyOfferCase {
         turn_cue,
         opportunity,
@@ -1527,7 +1524,7 @@ fn check_frame_offers(
     let actors = StationActors::new(roster(Some(head(&HeadActor::Ridley(with_baby))), 0)).unwrap();
     let fixture = ShaftTurnContent::reference();
     let inputs = fixture.inputs(&actors, Some(run), Stage::Escape);
-    let frame = isolated_room_turn(&actors, start(), inputs, rules).unwrap();
+    let frame = isolated_room_turn(&actors, start(), inputs).unwrap();
     let turn_cry = if opportunity == RoomLayerOrder::Before {
         Some(cry)
     } else {
@@ -1627,7 +1624,7 @@ fn check_stroke_turn(actors: &StationActors, next: WarningState, stroke: Option<
         }),
         ..content.escape_inputs(actors)
     };
-    let frame = isolated_room_turn(actors, start(), turns, &Rules::default()).unwrap();
+    let frame = isolated_room_turn(actors, start(), turns).unwrap();
     assert_eq!(frame.actors.warning(), Some(next));
     assert_eq!(
         frame.sound_offers.turns,

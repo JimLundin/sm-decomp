@@ -3,6 +3,7 @@ use types::Pair;
 use types::program::{self, At, Cursor, Event, Flow, Frames, NoRow, Program, Step, StepIndex};
 
 use crate::bosses::ridley::roar::RidleyLook;
+use crate::refusal::ContentRefused;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RoarPresence {
@@ -92,11 +93,11 @@ struct PictureRows {
 }
 
 impl TryFrom<RidleyPictureRows> for RidleyPictures {
-    type Error = &'static str;
+    type Error = ContentRefused;
 
     fn try_from(pictures: RidleyPictureRows) -> Result<Self, Self::Error> {
         Self::new(pictures.roar_picture.rows, pictures.takeoff_picture.rows)
-            .ok_or("invalid Ridley picture programs")
+            .ok_or(ContentRefused::RidleyPictures)
     }
 }
 

@@ -565,6 +565,7 @@ impl Room {
             contact: her,
             view: self.rotation.as_ref().map(|rotation| rotation.view),
             drawn,
+            rules: &rules,
         };
         let PopulationFrame {
             actors,
@@ -572,10 +573,10 @@ impl Room {
             overlay,
             ..
         } = take_population_turn(
-            (&self.actors, &SupplementaryActors::empty()),
+            &self.actors,
+            &SupplementaryActors::empty(),
             ScopedFrameStart::room(start),
             inputs,
-            &rules,
         )
         .unwrap();
         self.actors = actors;

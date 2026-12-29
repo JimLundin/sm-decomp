@@ -7,6 +7,7 @@ pub mod door;
 pub mod effect;
 pub mod passage_fade;
 pub mod population;
+pub mod refusal;
 pub mod shaft;
 pub mod shutter;
 pub mod slots;

@@ -186,17 +186,22 @@ impl Arrival {
 struct SavedEffect {
     kind: EffectKind,
     centre: [u16; 2],
-    frame: Option<usize>,
-    remaining: Option<Frames>,
+    showing: Option<Showing>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Showing {
+    frame: usize,
+    remaining: Frames,
 }
 
 impl SavedEffect {
     fn effect(self) -> ActiveEffect {
-        assert_eq!(self.frame.is_some(), self.remaining.is_some());
-        let cursor = match self.frame.zip(self.remaining) {
-            Some((frame, hold)) => Cursor {
+        let cursor = match self.showing {
+            Some(Showing { frame, remaining }) => Cursor {
                 at: At::On(StepIndex(frame)),
-                hold,
+                hold: remaining,
                 counter: None,
             },
             None => clip::START,
@@ -218,8 +223,7 @@ struct OccupiedSlot {
     slot: usize,
     kind: EffectKind,
     centre: [u16; 2],
-    frame: Option<usize>,
-    remaining: Option<Frames>,
+    showing: Option<Showing>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -227,8 +231,7 @@ struct ProjectedSlot {
     slot: usize,
     kind: BurstKind,
     centre: RoomPoint,
-    frame: Option<usize>,
-    remaining: Option<Frames>,
+    showing: Option<Showing>,
 }
 
 fn projected(pool: &EffectSlots) -> Vec<ProjectedSlot> {
@@ -241,16 +244,18 @@ fn projected(pool: &EffectSlots) -> Vec<ProjectedSlot> {
 }
 
 fn projected_slot(slot: usize, active_effect: ActiveEffect) -> ProjectedSlot {
-    let frame = match active_effect.cursor.at {
+    let showing = match active_effect.cursor.at {
         At::Before(_) => None,
-        At::On(StepIndex(index)) => Some(index),
+        At::On(StepIndex(frame)) => Some(Showing {
+            frame,
+            remaining: active_effect.cursor.hold,
+        }),
     };
     ProjectedSlot {
         slot,
         kind: active_effect.burst.kind,
         centre: active_effect.burst.centre,
-        frame,
-        remaining: frame.map(|_| active_effect.cursor.hold),
+        showing,
     }
 }
 
@@ -259,8 +264,7 @@ fn expected_slots(rows: &[OccupiedSlot]) -> Vec<ProjectedSlot> {
         slot: row.slot,
         kind: row.kind.burst(),
         centre: point(row.centre),
-        frame: row.frame,
-        remaining: row.remaining,
+        showing: row.showing,
     }));
     ordered_rows.sort_by_key(|row| row.slot);
     ordered_rows
@@ -273,8 +277,7 @@ fn restore(all_slots: Option<SavedEffect>, occupied: &[OccupiedSlot]) -> EffectS
         let saved = SavedEffect {
             kind: entry.kind,
             centre: entry.centre,
-            frame: entry.frame,
-            remaining: entry.remaining,
+            showing: entry.showing,
         };
         let slot = places
             .get_mut(entry.slot)
