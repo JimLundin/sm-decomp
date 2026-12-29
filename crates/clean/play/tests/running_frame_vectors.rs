@@ -18,6 +18,7 @@ use sound::{
 };
 use std::collections::VecDeque;
 use std::iter::repeat_n;
+use std::sync::mpsc::{Sender, channel};
 use types::item_controls::ItemControlOutcome;
 use types::{Buttons, Facing, Item, Pair, Position, Set, VerticalSpeed, WholeEnergy, ZERO, set_of};
 
@@ -420,12 +421,12 @@ fn player<'a>(
     }
 }
 
-struct CountedPlayerTurn<'a, T> {
+struct CountedPlayerTurn<T> {
     turn: T,
-    player_turns: &'a mut u32,
+    player_turns: Sender<PlayerFrame>,
 }
 
-impl<T: PlayerTurn> PlayerTurn for CountedPlayerTurn<'_, T> {
+impl<T: PlayerTurn> PlayerTurn for CountedPlayerTurn<T> {
     type Refusal = T::Refusal;
 
     fn turn(
@@ -433,7 +434,9 @@ impl<T: PlayerTurn> PlayerTurn for CountedPlayerTurn<'_, T> {
         inputs: &PlayerFrame,
         sound: BoostSound<'_>,
     ) -> Result<PlayerReport, Self::Refusal> {
-        *self.player_turns = self.player_turns.wrapping_add(1);
+        self.player_turns
+            .send(*inputs)
+            .expect("expected the row runner to count the player turns");
         self.turn.turn(inputs, sound)
     }
 }
@@ -487,22 +490,23 @@ fn check_admitted_frame(row: &Constructed) {
     let completed = at(row.completed_position.unwrap(), COMPLETED_FRACTION);
     let state = upright_from(at(row.previous_position, 0), Action::Running);
     let report = reported(&state, early, completed);
-    let mut player_turns = 0;
+    let (player_turns, turns_taken) = channel();
     let frame = RunningFrame {
         player: CountedPlayerTurn {
             turn: ReportedTurn(report.clone()),
-            player_turns: &mut player_turns,
+            player_turns,
         },
         map: row.map,
     };
     let running = frame
         .run(&running_right(), BoostSound::Observed(SoundsWaiting::NONE))
         .unwrap();
-
     assert_eq!(
-        player_turns, 1,
+        turns_taken.try_iter().count(),
+        1,
         "{id} ({}, entries {:?}) gets one player turn",
-        row.source, row.entries
+        row.source,
+        row.entries
     );
     let map = row.map_position.map(|place| at(place, EARLY_FRACTION));
     assert_eq!(
@@ -539,17 +543,16 @@ fn a_refused_player_candidate_supplies_nothing() {
         let state = upright_from(at(row.previous_position, 0), Action::Running);
         let clips = Clips::missing();
         let rules = MovementRules::default();
-        let mut player_turns = 0;
+        let (player_turns, turns_taken) = channel();
         let floor = Floor::new(None);
         let world = floor.world();
         let frame = RunningFrame {
             player: CountedPlayerTurn {
                 turn: player(&state, &world, clips.content(&floor, &rules)),
-                player_turns: &mut player_turns,
+                player_turns,
             },
             map: row.map,
         };
-
         let refusal = frame
             .run(&running_right(), BoostSound::Observed(SoundsWaiting::NONE))
             .err();
@@ -558,7 +561,8 @@ fn a_refused_player_candidate_supplies_nothing() {
             Some(Unplayed::Clip(RUNNING)),
             "{id}: the carried clip refusal"
         );
-        assert_eq!(player_turns, 1, "{id}: one refused player turn");
+        let turns = turns_taken.try_iter().count();
+        assert_eq!(turns, 1, "{id}: one refused player turn");
     }
 }
 
@@ -574,11 +578,11 @@ fn the_real_player_turn_gives_the_appearance_candidate() {
         let expected = player(&state, &world, clips.content(&floor, &rules))
             .turn(&inputs, BoostSound::Observed(SoundsWaiting::NONE))
             .unwrap();
-        let mut player_turns = 0;
+        let (player_turns, turns_taken) = channel();
         let frame = RunningFrame {
             player: CountedPlayerTurn {
                 turn: player(&state, &world, clips.content(&floor, &rules)),
-                player_turns: &mut player_turns,
+                player_turns,
             },
             map,
         };
@@ -586,7 +590,11 @@ fn the_real_player_turn_gives_the_appearance_candidate() {
             .run(&inputs, BoostSound::Observed(SoundsWaiting::NONE))
             .unwrap();
 
-        assert_eq!(player_turns, 1, "{map:?}: one player turn");
+        assert_eq!(
+            turns_taken.try_iter().count(),
+            1,
+            "{map:?}: one player turn"
+        );
         let early = match map {
             EarlyMiniMap::Present => Some(expected.after_moves()),
             EarlyMiniMap::Absent => None,

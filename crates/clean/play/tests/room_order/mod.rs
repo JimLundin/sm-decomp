@@ -85,7 +85,10 @@ fn opening(row: &RoomOrderVector) -> SenderCheckpoint {
     SenderCheckpoint {
         current,
         senders: senders.map(|group, _| SenderState {
-            queue: row.before.get(&group).cloned().unwrap_or_default(),
+            queue: match row.before.get(&group) {
+                Some(queue) => queue.clone(),
+                None => sound::CueQueue::default(),
+            },
             progress: row
                 .before_progress
                 .get(&group)
@@ -161,6 +164,7 @@ impl EncounteredPlayerTurn for Motion<'_> {
         encounter: &PopulationEncounter,
         sound: &mut EffectBatch,
     ) -> Result<Running, Self::Refusal> {
+        let inputs = self.inputs;
         RunningFrame {
             player: Player {
                 state: self.state,
@@ -177,15 +181,18 @@ impl EncounteredPlayerTurn for Motion<'_> {
         .run(
             &PlayerFrame {
                 hit: encounter.hit.map(|hit| hit.hit),
-                ..self.inputs
+                ..inputs
             },
             BoostSound::Live(sound),
         )
     }
 }
 
+fn hold(frames: u8) -> Hold {
+    Hold::new(frames).unwrap()
+}
+
 fn running_clips(boost: Option<&super::Boost>) -> Clips {
-    let hold = |n| Hold::new(n).unwrap();
     let shown = || AppearanceProgram::show(hold(1), None);
     let mut marks = ClipMarks::default();
     if matches!(boost, Some(stride) if stride.marked_stride == super::StrideMark::Marked) {
@@ -265,18 +272,16 @@ fn motion(row: &RoomOrderVector, start: &PlayerStart, energy: WholeEnergy) -> Pl
         pressed,
     } = start.motion(energy);
     let floor = Floor::new(row.touchdown.map(|_| 10));
-    let boosting = row.boost.is_some();
-    let moving = if boosting {
-        super::sound_motion::with_boost(
+    let moving = match row.boost {
+        Some(_) => super::sound_motion::with_boost(
             &initial,
             Animation {
                 stage: BoostStage::Stage3,
                 laps_left: LapsLeft::WithBooster(Laps::ONE),
                 progress: ClipProgress::new(Step(1), Frames::LAST),
             },
-        )
-    } else {
-        initial
+        ),
+        None => initial,
     };
     let appearance = moving.appearance;
     let state = State {
@@ -421,9 +426,9 @@ fn missile_supplies(counts: EnumMap<Ammo, u16>) -> Supplies {
             capacity: WholeEnergy::ZERO,
             mode: ReserveMode::NoTank,
         },
-        ammunition: EnumMap::from_fn(|ammo| Stock {
-            count: counts[ammo],
-            capacity: counts[ammo],
+        ammunition: counts.map(|_, count| Stock {
+            count,
+            capacity: count,
         }),
     }
 }
@@ -492,12 +497,14 @@ fn boost_rules(row: &RoomOrderVector) -> AppearanceRules {
     }
 }
 
-fn is_falling_start(row: &RoomOrderVector, start: &PlayerStart) -> bool {
-    let ready = matches!(start, PlayerStart::FallingSpin | PlayerStart::FallingRun);
-    if ready {
-        assert_ne!(row.player_held, super::PlayerWork::Held);
+fn scheduled_player<T>(row: &RoomOrderVector, start: &PlayerStart, player: T) -> ScheduledTurn<T> {
+    match start {
+        PlayerStart::FallingSpin | PlayerStart::FallingRun => {
+            assert_ne!(row.player_held, super::PlayerWork::Held);
+            ScheduledTurn::Admitted(player)
+        }
+        PlayerStart::Standing => ScheduledTurn::Held,
     }
-    ready
 }
 
 fn run_cut(
@@ -525,11 +532,7 @@ fn run_cut(
             sounds: actors,
             drawing: row.discard_picture,
         }),
-        player: if is_falling_start(row, &start) {
-            ScheduledTurn::Admitted(player)
-        } else {
-            ScheduledTurn::Held
-        },
+        player: scheduled_player(row, &start, player),
         start: state.movement.position,
         contact_geometry: ContactGeometry::Available,
     }
@@ -646,7 +649,10 @@ fn carried_checkpoint(
     let Some(name) = &row.continued_from else {
         return opening(row);
     };
-    previous[name].clone()
+    previous
+        .get(name)
+        .cloned()
+        .expect("a continued case follows its earlier case")
 }
 
 fn room_report(
@@ -741,32 +747,48 @@ fn recorded_receipts_run_with_their_stated_owner_opportunities() {
     let bank = bank();
     let sender = EffectSender::new(&bank, OfferCurrent::ENABLED);
     let file = vectors();
-    for mut row in file
+    for row in file
         .room_offer_order
         .into_iter()
         .filter(|row| row.source == Source::Recorded)
     {
-        match row.id.as_str() {
-            "R-door-then-land" => {
-                row.actor_turn.push(EffectOffer::usual(CueId::Door));
-                row.touchdown = Some(CueId::Land);
-                assert_receipts(&row, &ordinary(&row, &sender).unwrap());
-            }
-            "R-warning-before-drawing" => {
-                row.low_energy = super::RoomEnergy::Low;
-                row.drew_end_of_spin = super::PlayerPicture::EndOfSpin;
-                assert_receipts(&row, &ordinary(&row, &sender).unwrap());
-            }
-            "R-door-quieting" => {
-                row.held_spin = Some(CueId::PlainSpin);
-                assert_receipts(&row, &crossing(&row, PassageCut::FirstQuieting, &sender));
-            }
-            "R-actor-sound-moments" => {
-                actor_sound_moments(&mut row);
-                assert_actor_cues(&ordinary(&row, &sender).unwrap());
-            }
-            id => panic!("unrecognized recorded case {id}"),
+        check_recorded(row, &sender);
+    }
+}
+
+fn check_recorded(mut row: RoomOrderVector, sender: &EffectSender) {
+    match row.id.as_str() {
+        "R-door-then-land" => {
+            row.actor_turn.push(EffectOffer::usual(CueId::Door));
+            let landing = RoomOrderVector {
+                touchdown: Some(CueId::Land),
+                ..row
+            };
+            assert_receipts(&landing, &ordinary(&landing, sender).unwrap());
         }
+        "R-warning-before-drawing" => {
+            let warning = RoomOrderVector {
+                low_energy: super::RoomEnergy::Low,
+                drew_end_of_spin: super::PlayerPicture::EndOfSpin,
+                ..row
+            };
+            assert_receipts(&warning, &ordinary(&warning, sender).unwrap());
+        }
+        "R-door-quieting" => {
+            let quieting = RoomOrderVector {
+                held_spin: Some(CueId::PlainSpin),
+                ..row
+            };
+            assert_receipts(
+                &quieting,
+                &crossing(&quieting, PassageCut::FirstQuieting, sender),
+            );
+        }
+        "R-actor-sound-moments" => {
+            actor_sound_moments(&mut row);
+            assert_actor_cues(&ordinary(&row, sender).unwrap());
+        }
+        id => panic!("unrecognized recorded case {id}"),
     }
 }
 
