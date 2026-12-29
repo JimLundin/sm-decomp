@@ -435,19 +435,31 @@ fn state_of(doc: &StateDoc) -> EncounterState {
     state
 }
 
-fn brain_doc(brain: &Brain) -> BrainDoc {
-    let (phase, progress) = match brain.phase {
+fn brain_phase_name(phase: BrainPhase) -> String {
+    match phase {
+        BrainPhase::Endures { .. } => "endures",
+        BrainPhase::Shaking { .. } => "shaking",
+        BrainPhase::Returning => "returning",
+    }
+    .to_owned()
+}
+
+fn brain_phase_progress(phase: BrainPhase) -> Option<u16> {
+    match phase {
         BrainPhase::Endures {
             hits: PriorHits(hits),
-        } => ("endures", Some(u16::from(hits))),
+        } => Some(u16::from(hits)),
         BrainPhase::Shaking {
             elapsed: ShakeBeats(elapsed),
-        } => ("shaking", Some(elapsed)),
-        BrainPhase::Returning => ("returning", None),
-    };
+        } => Some(elapsed),
+        BrainPhase::Returning => None,
+    }
+}
+
+fn brain_doc(brain: &Brain) -> BrainDoc {
     BrainDoc {
-        phase: phase.to_owned(),
-        progress,
+        phase: brain_phase_name(brain.phase),
+        progress: brain_phase_progress(brain.phase),
         flash: brain.flash.get(),
         step: step_of(brain.breath),
         hold: brain.breath.hold.get(),
