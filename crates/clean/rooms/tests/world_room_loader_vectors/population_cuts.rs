@@ -180,23 +180,42 @@ impl PopulationCuts {
         }
     }
 
-    fn start(&self, vectors: &[Vector], content: &LoaderContent) -> LivePassage {
-        match (&self.load, &self.named_field_restore) {
-            (Some(load), None) => {
-                assert_eq!(
-                    load.vector, self.continues,
-                    "{}: load continuation",
-                    self.id
-                );
-                let before = match (&load.before, &load.vector) {
-                    (Some(before), None) => before,
-                    (None, Some(id)) => &vectors.iter().find(|row| &row.id == id).unwrap().before,
-                    _ => panic!("{}: expected one load request", self.id),
-                };
-                load.begin(self, before, content)
+    fn begin_load(&self, load: &Load, vectors: &[Vector], content: &LoaderContent) -> LivePassage {
+        assert_eq!(
+            load.vector, self.continues,
+            "{}: load continuation",
+            self.id
+        );
+        assert_ne!(
+            load.before.is_some(),
+            load.vector.is_some(),
+            "{}: expected one load request",
+            self.id
+        );
+        let before = match &load.before {
+            Some(before) => before,
+            None => {
+                let id = load.vector.as_ref().expect("a load names its vector");
+                &vectors.iter().find(|row| &row.id == id).unwrap().before
             }
-            (None, Some(saved)) => saved.restore(),
-            _ => panic!("{}: expected one passage start", self.id),
+        };
+        load.begin(self, before, content)
+    }
+
+    fn start(&self, vectors: &[Vector], content: &LoaderContent) -> LivePassage {
+        assert_ne!(
+            self.load.is_some(),
+            self.named_field_restore.is_some(),
+            "{}: expected one passage start",
+            self.id
+        );
+        match &self.load {
+            Some(load) => self.begin_load(load, vectors, content),
+            None => self
+                .named_field_restore
+                .as_ref()
+                .expect("a passage start restores")
+                .restore(),
         }
     }
 }

@@ -3872,12 +3872,18 @@ struct ActorRow {
 
 impl ActorRow {
     fn occupant(&self, id: &str) -> StationActor {
-        match (&self.door, &self.before) {
-            (Some(model), Some(before)) => {
+        assert_eq!(
+            self.door.is_some(),
+            self.before.is_some(),
+            "{id}: a door states its door and its before"
+        );
+        match &self.door {
+            Some(model) => {
+                let before = self.before.as_ref().expect("a door states its before");
                 assert_eq!(self.actor, ActorName::Door);
                 StationActor::Room(RoomActor::Door(door(model, before)))
             }
-            (None, None) => match self.actor {
+            None => match self.actor {
                 ActorName::Ridley => {
                     let ridley = match self.warning_ready {
                         Some(WarningHandoff::Ready) => returned_ridley(),
@@ -3890,7 +3896,6 @@ impl ActorRow {
                 | ActorName::Vent
                 | ActorName::Door) => named_actor(name),
             },
-            _ => panic!("{id}: a door states its door and its before"),
         }
     }
 }
