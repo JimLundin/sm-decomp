@@ -17,19 +17,22 @@ struct PoseRows {
 }
 
 #[derive(Debug)]
-struct InvalidPoseRows;
+enum PoseRowsRefusal {
+    Invalid,
+}
 
-impl std::fmt::Display for InvalidPoseRows {
+impl std::fmt::Display for PoseRowsRefusal {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self::Invalid = self;
         formatter.write_str("invalid Samus movement pose content")
     }
 }
 
 impl TryFrom<PoseRows> for MovementContent {
-    type Error = InvalidPoseRows;
+    type Error = PoseRowsRefusal;
 
     fn try_from(rows: PoseRows) -> Result<Self, Self::Error> {
-        Self::new(rows.poses).map_err(|_| InvalidPoseRows)
+        Self::new(rows.poses).map_err(|_| PoseRowsRefusal::Invalid)
     }
 }
 
