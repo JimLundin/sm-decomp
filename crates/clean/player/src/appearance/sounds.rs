@@ -63,8 +63,10 @@ pub(crate) fn foot_contact(at_start: Animation, inputs: &Inputs, clip: &Clip) ->
     } else {
         None
     };
-    let quiet = at_start.stage == BoostStage::Boosting || !inputs.activities.is_empty();
-    let sound = if contact.is_some() && !quiet {
+    let sound = if contact.is_some()
+        && at_start.stage != BoostStage::Boosting
+        && inputs.activities.is_empty()
+    {
         Some(EffectOffer::usual(CueId::Footstep))
     } else {
         None

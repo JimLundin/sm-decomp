@@ -29,7 +29,6 @@ fn getaway_choice(had: Pose, candidate: Option<Choice>) -> Choice {
 }
 
 fn dash_report(before: Dashing, made: &MovesMade, after: Dashing) -> DashReport {
-    let dashed = before == Dashing::On || made.run_button_dash == RunButtonDash::Gained;
     DashReport {
         dashing_after_moves: match made.left.run.dashing {
             Dashing::On => DashDuringMoves::On,
@@ -40,7 +39,9 @@ fn dash_report(before: Dashing, made: &MovesMade, after: Dashing) -> DashReport 
         } else {
             DashStart::Kept
         },
-        lost: if dashed && after == Dashing::Off {
+        lost: if (before == Dashing::On || made.run_button_dash == RunButtonDash::Gained)
+            && after == Dashing::Off
+        {
             DashEnd::Lost
         } else {
             DashEnd::Kept

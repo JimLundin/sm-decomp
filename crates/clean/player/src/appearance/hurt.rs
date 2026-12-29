@@ -74,12 +74,11 @@ fn pulsing(
     inputs: &Inputs,
     colours: &PulseColours,
 ) -> Result<Pulse, Unrecognized> {
-    let cinematic = inputs.activities.contains(Activity::Cinematic);
     let row = match tint(count) {
         None => None,
         Some(PulseTint::Hurt) => Some(colours.hurt),
         Some(PulseTint::Suit) => {
-            if cinematic {
+            if inputs.activities.contains(Activity::Cinematic) {
                 Some(colours.cinematic_grey)
             } else {
                 Some(colours.suits[observed.suit.read()?])
@@ -88,7 +87,7 @@ fn pulsing(
     };
     let next = count.next();
     let sound = if count.frames() == HURT_SOUND_COUNT {
-        if cinematic {
+        if inputs.activities.contains(Activity::Cinematic) {
             None
         } else {
             Some(EffectOffer::usual(CueId::Hurt))
@@ -132,16 +131,18 @@ fn spin_again(
     inputs: &Inputs,
 ) -> Result<Option<EffectOffer>, Unrecognized> {
     if reached.frames() == SPIN_AGAIN_COUNT {
-        let again = grapple.read()? == GrappleActivity::Dormant
-            && inputs.figure_after.pose.action.is_spin();
-        Ok(if again {
-            Some(EffectOffer::new(
-                spin_cue(inputs.items.spin()),
-                EffectOccasion::HurtSpinRestart,
-            ))
-        } else {
-            None
-        })
+        Ok(
+            if grapple.read()? == GrappleActivity::Dormant
+                && inputs.figure_after.pose.action.is_spin()
+            {
+                Some(EffectOffer::new(
+                    spin_cue(inputs.items.spin()),
+                    EffectOccasion::HurtSpinRestart,
+                ))
+            } else {
+                None
+            },
+        )
     } else {
         Ok(None)
     }

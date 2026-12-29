@@ -82,11 +82,11 @@ impl Choice {
 }
 
 fn is_jump_override(end: ClipEnd, pad_chart: Pose) -> bool {
-    let jumps = matches!(
-        (pad_chart.action, pad_chart.aim),
-        (Action::TakingOff, Aim::Forward)
-    ) || pad_chart.action == Action::Spinning;
-    end == ClipEnd::EndUnlessJump && jumps
+    end == ClipEnd::EndUnlessJump
+        && (matches!(
+            (pad_chart.action, pad_chart.aim),
+            (Action::TakingOff, Aim::Forward)
+        ) || pad_chart.action == Action::Spinning)
 }
 
 enum PadRank {

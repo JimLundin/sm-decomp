@@ -296,12 +296,17 @@ impl Axis {
         let (ea, _) = e.centre.along(self.heading);
         let (era, _) = e.radius.along(self.heading);
         let gap = self.ahead(ea) - era - self.ra;
-        let push = if is_positive_heading(self.heading) {
+        let fraction = if is_positive_heading(self.heading) {
             self.from.sub() | self.dist.sub()
         } else {
             self.to().sub()
-        } != 0;
-        let reach = self.to().pixel() + if push { onward(self.heading) } else { NONE };
+        };
+        let reach = self.to().pixel()
+            + if fraction != 0 {
+                onward(self.heading)
+            } else {
+                NONE
+            };
         let body = Hitbox {
             centre: Pair::from_along(self.heading, reach, self.across.pixel()),
             radius: Pair::from_along(self.heading, self.ra, self.rc),

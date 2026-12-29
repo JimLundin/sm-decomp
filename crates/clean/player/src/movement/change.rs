@@ -325,12 +325,10 @@ impl Samus {
         t: &MovementTurn<impl World>,
     ) {
         self.apply(effect, stopped, t);
-        let was_falling =
-            stopped.pose.body == Body::Upright && stopped.pose.action == Action::Falling;
         if effect == Effect::LoseDash
             && self.pose.body == Body::Upright
             && self.pose.action == Action::Falling
-            && !was_falling
+            && !(stopped.pose.body == Body::Upright && stopped.pose.action == Action::Falling)
         {
             self.vertical.fall_from_rest();
         }
