@@ -135,7 +135,7 @@ impl StationEffectVector {
     pub(crate) fn check(&self, content: &RidleyContent, doors: &DoorProgram) -> Result<(), String> {
         let observed = self.run(&self.restored(content, doors), content, doors);
         let mut checks = Checks {
-            id: "Actor",
+            id: "Actor".to_owned(),
             failures: Vec::new(),
         };
         self.after.check_offers(&observed, &mut checks);
@@ -278,7 +278,7 @@ fn turn_offers(turn: &PopulationFrame) -> Vec<EffectOffer> {
 }
 
 impl After {
-    fn check_offers(&self, observed: &StationEffectObservation, checks: &mut Checks<'_>) {
+    fn check_offers(&self, observed: &StationEffectObservation, checks: &mut Checks) {
         let offers: Vec<EffectOffer> = self
             .offers
             .iter()
@@ -332,7 +332,7 @@ impl After {
         checks.compare("door offer slots", &self.by_slot, &offered_by);
     }
 
-    fn check_ridley(&self, ridley: &CeresRidley, content: &RidleyContent, checks: &mut Checks<'_>) {
+    fn check_ridley(&self, ridley: &CeresRidley, content: &RidleyContent, checks: &mut Checks) {
         let picture = self.show.as_ref().map(|show| show.picture(content));
         checks.compare("held Ridley picture", &picture, &ridley.picture);
         let baby = self.baby.as_ref().unwrap().admitted(&content.baby_program);
