@@ -15,7 +15,7 @@ use save_files::{
     ChoiceProgress, ChoiceStage, FileSelectFrame, FlightFrame, FrameOfWork, LiveRun, ReadOutcome,
     ReadReceipt, Refusal, SaveCut, SaveFiles, SaveFormat, SaveWork, StartData, WriteStage,
 };
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use types::file_select::{LoadStep, Slot};
 use types::options::{FileBegins, Language, Settings, SpecialSetting};
@@ -266,18 +266,22 @@ enum FrameSpec {
 #[serde(deny_unknown_fields)]
 struct FrameCheck {
     frame: FrameSpec,
-    #[serde(deserialize_with = "frame_expectation")]
-    after: FrameFacts,
+    after: ExpectedFacts,
 }
 
-fn frame_expectation<'de, D: Deserializer<'de>>(deserializer: D) -> Result<FrameFacts, D::Error> {
-    let facts = FrameFacts::deserialize(deserializer)?;
-    if facts == FrameFacts::default() {
-        Err(serde::de::Error::custom(
-            "expected at least one fact after the frame",
-        ))
-    } else {
-        Ok(facts)
+#[derive(Deserialize)]
+#[serde(try_from = "FrameFacts")]
+struct ExpectedFacts(FrameFacts);
+
+impl TryFrom<FrameFacts> for ExpectedFacts {
+    type Error = &'static str;
+
+    fn try_from(facts: FrameFacts) -> Result<Self, Self::Error> {
+        if facts == FrameFacts::default() {
+            Err("expected at least one fact after the frame")
+        } else {
+            Ok(Self(facts))
+        }
     }
 }
 
@@ -1359,7 +1363,14 @@ fn observe_frame_slot(work_facts: FrameFacts, state: &SaveFilesState) -> FrameFa
 
 fn frames(vector: &Vector, frames: &NonEmpty<FrameCheck>) {
     let mut owner = vector.owner();
-    for (at, FrameCheck { frame, after }) in frames.iter().enumerate() {
+    for (
+        at,
+        FrameCheck {
+            frame,
+            after: ExpectedFacts(after),
+        },
+    ) in frames.iter().enumerate()
+    {
         let before = owner.state.cartridge.clone();
         let done = owner.frame_of_work(frame_of(frame)).unwrap();
         let observed = observe_frame(&owner, &before, &done);
