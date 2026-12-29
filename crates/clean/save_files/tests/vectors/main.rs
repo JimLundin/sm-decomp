@@ -51,18 +51,6 @@ struct RunFields {
 }
 
 impl RunFields {
-    const fn has_unencoded_words(&self) -> bool {
-        !matches!(
-            (
-                &self.directions,
-                &self.reserve_mode,
-                &self.spare_supply_word,
-                &self.unnamed_gear
-            ),
-            (None, None, None, None)
-        )
-    }
-
     fn working_profile(&self, profile: PlayerProfile) -> PlayerProfile {
         let directions = match &self.directions {
             Some(names) => {
@@ -485,7 +473,7 @@ fn button_name(binding: Binding) -> String {
     }
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum ReserveModeName {
     Unset,
@@ -593,10 +581,11 @@ fn payload_of(mut words: Vec<u16>) -> EncodedRun {
 }
 
 fn run_words(run: &RunFields) -> EncodedRun {
-    assert!(
-        !run.has_unencoded_words(),
-        "only a working profile gives unencoded words"
-    );
+    const UNENCODED: &str = "only a working profile gives unencoded words";
+    assert_eq!(run.directions, None, "{UNENCODED}");
+    assert_eq!(run.reserve_mode, None, "{UNENCODED}");
+    assert_eq!(run.spare_supply_word, None, "{UNENCODED}");
+    assert_eq!(run.unnamed_gear, None, "{UNENCODED}");
     payload_of((0..PAYLOAD_WORDS).map(|at| run_word(run, at)).collect())
 }
 

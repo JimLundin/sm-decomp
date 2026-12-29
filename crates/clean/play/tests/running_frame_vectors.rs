@@ -277,8 +277,10 @@ fn check_release_window(release: &Recorded, running: &Recorded) {
         Ordering::Less,
         "R-running-release: a consecutive range"
     );
-    assert!(
-        release.first > running.last || release.last < running.first,
+    let running_frames = running.first..=running.last;
+    assert_eq!(
+        (release.first..=release.last).find(|frame| running_frames.contains(frame)),
+        None,
         "R-running-release: its own range"
     );
 }
