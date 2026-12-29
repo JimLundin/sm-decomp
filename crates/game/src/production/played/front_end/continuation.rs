@@ -83,7 +83,7 @@ impl Continuation {
         (content, rules): (&CheckpointContent, &Rules),
         cut: Cut<'_>,
     ) -> Result<FrameReport, Fault> {
-        self.state.step_with_cartridge_report(
+        self.state.cartridge_step(
             (cartridge, clock),
             &content.format,
             &CartridgeFrame {

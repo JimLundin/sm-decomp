@@ -266,11 +266,11 @@ impl State {
         format: &Format,
         frame: &CartridgeFrame<'_>,
     ) -> Result<Vec<super::Sound>, Fault> {
-        self.step_with_cartridge_report((cartridge, clock), format, frame)
+        self.cartridge_step((cartridge, clock), format, frame)
             .map(|report| report.sounds)
     }
 
-    pub fn step_with_cartridge_report(
+    pub fn cartridge_step(
         &mut self,
         (cartridge, clock): (&mut Cartridge, &mut Option<FrameClock>),
         format: &Format,
