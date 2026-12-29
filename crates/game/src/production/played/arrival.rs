@@ -113,7 +113,7 @@ impl super::State {
         let upper_row = opening.map(|visible| self.show_opening(visible));
         if let Some(arrived) = report.and_then(|passage| passage.arrival) {
             self.place_arrival(arrived, frame.rules);
-            display.stage(|| self.prepare_room_palette(frame.room_video, passing.timing));
+            self.prepare_room_palette(frame.room_video, passing.timing, display);
         }
         let doors = rooms::doors::Report {
             finishing: passing.timing.work_done.finishing(),
@@ -146,7 +146,10 @@ impl super::State {
         if let Some(active) = opening {
             frame.room_video.opening_hud(active, display)?;
         }
-        display.stage(|| frame.room_video.video.publish_oam(passing.timing.publishes));
+        frame
+            .room_video
+            .video
+            .publish_oam(passing.timing.publishes, display);
         Ok(())
     }
 
@@ -239,13 +242,12 @@ impl super::State {
             report.brightness,
             timing.publishes,
         );
-        display.stage(|| {
-            crate::exact::encode::light::held_or_published(
-                &mut work.room_video.video,
-                report.brightness,
-                timing.publishes,
-            );
-        });
+        crate::exact::encode::light::held_or_published(
+            &mut work.room_video.video,
+            report.brightness,
+            timing.publishes,
+            display,
+        );
         self.arrival.arrival = arrival;
         Ok(mode)
     }

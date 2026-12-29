@@ -50,8 +50,14 @@ impl Video {
         Ok(())
     }
 
-    pub(crate) const fn publish_oam(&mut self, publication: rooms::doors::PassagePublication) {
-        if publication.should_publish() {
+    pub(crate) const fn publish_oam(
+        &mut self,
+        publication: rooms::doors::PassagePublication,
+        display: crate::exact::encode::display::RoomDisplay,
+    ) {
+        if matches!(display, crate::exact::encode::display::RoomDisplay::Encode)
+            && publication.should_publish()
+        {
             self.upload_oam();
         }
     }
@@ -127,7 +133,9 @@ impl Video {
         display: crate::exact::encode::display::RoomDisplay,
     ) -> Vec<VramTransfer> {
         let serviced = std::mem::take(&mut self.batch.vram);
-        display.stage(|| self.publish_transfers(&serviced));
+        if matches!(display, crate::exact::encode::display::RoomDisplay::Encode) {
+            self.publish_transfers(&serviced);
+        }
         serviced
     }
 

@@ -1,5 +1,6 @@
 use core::ops::Range;
 
+use super::encode::display::RoomDisplay;
 use crate::exact::art::{TILE_WORDS, planar_words};
 use crate::exact::vram_map::{RoomTarget, VideoLayout::Room, index};
 use crate::state::video::{NmiBatch, Video, VramStep, VramTransfer, VramWord};
@@ -130,7 +131,7 @@ pub(crate) fn install_door_tiles(
     video: &mut Video,
     tiles: &[DoorEnemyTiles],
     sheets: &EnemySheets,
-    display: super::encode::display::RoomDisplay,
+    display: RoomDisplay,
 ) -> Option<()> {
     install_tiles(video.memory.vram.as_mut_slice(), tiles, sheets, display)
 }
@@ -139,7 +140,7 @@ fn install_tiles(
     vram: &mut [u16],
     tiles: &[DoorEnemyTiles],
     sheets: &EnemySheets,
-    display: super::encode::display::RoomDisplay,
+    display: RoomDisplay,
 ) -> Option<()> {
     if tiles.is_empty() {
         None
@@ -149,7 +150,10 @@ fn install_tiles(
             .iter()
             .map(|&tile| placement(tile, sheets, sprite_page, vram.len()))
             .collect::<Option<Vec<SheetPlacement>>>()?;
-        display.receive((), || write_placements(vram, uploads)).ok()
+        match display {
+            RoomDisplay::Encode => write_placements(vram, uploads).ok(),
+            RoomDisplay::Discard => Some(()),
+        }
     }
 }
 

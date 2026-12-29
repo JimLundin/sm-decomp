@@ -204,6 +204,7 @@ fn owners_once_lit(
         video,
         begun.state.brightness,
         rooms::doors::PassagePublication::Publishes,
+        crate::exact::encode::display::RoomDisplay::Encode,
     );
     owners(begun)
 }
