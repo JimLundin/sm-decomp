@@ -155,6 +155,13 @@ fn distinct_seed_contexts_survive_checkpoint_encoding() {
     }
 }
 
+const fn binding(
+    picture: SpritePictureRef,
+    map: data::spritemap::Spritemap,
+) -> data::assets::zebes::PictureBinding {
+    data::assets::zebes::PictureBinding { picture, map }
+}
+
 #[test]
 fn draw_requires_one_nonempty_binding_for_each_reached_picture() {
     let content = bare_content();
@@ -162,9 +169,9 @@ fn draw_requires_one_nonempty_binding_for_each_reached_picture() {
     let reached = SpritePictureRef(41);
     let unused_key = SpritePictureRef(42);
     let report = two_sprite_report(&flight, &content.scene, reached);
-    let valid = (reached, one_entry_map());
-    let empty = (reached, data::spritemap::Spritemap::default());
-    let unused = (unused_key, data::spritemap::Spritemap::default());
+    let valid = binding(reached, one_entry_map());
+    let empty = binding(reached, data::spritemap::Spritemap::default());
+    let unused = binding(unused_key, data::spritemap::Spritemap::default());
     let with_pictures = |pictures| Zebes {
         art: data::assets::zebes::Art {
             pictures,

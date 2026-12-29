@@ -44,29 +44,52 @@ fn land_audio() -> ResidentAudio {
     }
 }
 
+#[derive(serde::Serialize)]
+struct AliasRow {
+    name: String,
+    alias: CueAlias,
+}
+
+fn land_row(byte: u8) -> AliasRow {
+    AliasRow {
+        name: "Land".to_owned(),
+        alias: contact_alias(byte),
+    }
+}
+
+#[derive(serde::Serialize)]
+struct AudioWire {
+    content: Content,
+    music_reply: ResidentMusicReply,
+    echo_delay: u8,
+    instruments: Vec<super::Instrument>,
+    samples: Vec<super::SampleSource>,
+    aliases: Vec<AliasRow>,
+}
+
+fn wire(audio: &ResidentAudio, aliases: Vec<AliasRow>) -> canonical::CheckpointBytes {
+    canonical::try_to_bytes(&AudioWire {
+        content: audio.content.clone(),
+        music_reply: audio.music_reply.clone(),
+        echo_delay: audio.echo_delay,
+        instruments: audio.instruments.clone(),
+        samples: audio.samples.clone(),
+        aliases,
+    })
+    .unwrap()
+}
+
 #[test]
 fn resident_audio_refuses_identical_and_conflicting_alias_declarations() {
-    let alias = contact_alias;
     let audio = land_audio();
-    let wire = |rows: &[(&str, CueAlias)]| {
-        canonical::try_to_bytes(&(
-            &audio.content,
-            &audio.music_reply,
-            audio.echo_delay,
-            &audio.instruments,
-            &audio.samples,
-            rows,
-        ))
-        .unwrap()
-    };
-    let single = wire(&[("Land", alias(1))]);
+    let single = wire(&audio, Vec::from([land_row(1)]));
     assert_eq!(canonical::try_to_bytes(&audio).unwrap(), single);
     assert_eq!(
         canonical::from_bytes::<ResidentAudio>(&single).as_ref(),
         Ok(&audio)
     );
-    for (first, second) in [(1, 1), (1, 2), (2, 1)] {
-        let repeated = wire(&[("Land", alias(first)), ("Land", alias(second))]);
+    for [first, second] in [[1, 1], [1, 2], [2, 1]] {
+        let repeated = wire(&audio, Vec::from([land_row(first), land_row(second)]));
         assert_eq!(
             canonical::from_bytes::<ResidentAudio>(&repeated),
             Err(canonical::DecodeError::Refused)

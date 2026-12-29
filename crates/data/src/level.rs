@@ -314,6 +314,28 @@ impl BlockKind {
             Self::Door(door) => door_bts(door),
         }
     }
+
+    #[must_use]
+    pub const fn slope(self) -> Option<Slope> {
+        match self {
+            Self::Slope(slope) => Some(slope),
+            Self::Air(_)
+            | Self::SpikeAir(_)
+            | Self::SpecialAir(_)
+            | Self::ShootableAir(_)
+            | Self::HorizontalExtension(_)
+            | Self::UnusedAir(_)
+            | Self::BombableAir(_)
+            | Self::Solid(_)
+            | Self::Door(_)
+            | Self::Spike(_)
+            | Self::Special(_)
+            | Self::Shootable(_)
+            | Self::VerticalExtension(_)
+            | Self::Grapple(_)
+            | Self::Bombable(_) => None,
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

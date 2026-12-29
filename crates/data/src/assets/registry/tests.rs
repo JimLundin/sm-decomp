@@ -8,8 +8,9 @@ use crate::assets::{
 fn check_registry<K: std::fmt::Debug + PartialEq>(registry: &Registry<K>) {
     let ids: Vec<K> = registry.ids().collect();
     assert_eq!(ids.len(), registry.names().len());
-    for (place, (&name, key)) in registry.names().iter().zip(&ids).enumerate() {
+    for (place, &name) in registry.names().iter().enumerate() {
         assert_eq!(registry.name(u16::try_from(place).unwrap()), Some(name));
+        let key = ids.get(place).expect("one key per registry name");
         assert_eq!(registry.id(name).as_ref(), Some(key));
         assert_eq!(
             ids.iter().take(place).position(|earlier| earlier == key),
@@ -35,9 +36,8 @@ fn stable_names_resolve_to_unique_dense_keys() {
 #[test]
 #[should_panic(expected = "too many registry names")]
 fn a_registry_refuses_names_past_the_id_range() {
-    const TOO_MANY_NAMES: usize = CAPACITY + 1;
-    static NAMES: [&str; TOO_MANY_NAMES] = ["name"; TOO_MANY_NAMES];
-    let _ = Registry::new(&NAMES, std::convert::identity);
+    let names: Vec<&str> = std::iter::repeat_n("name", CAPACITY + 1).collect();
+    let _ = Registry::new(names.leak(), std::convert::identity);
 }
 
 #[test]

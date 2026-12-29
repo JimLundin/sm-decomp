@@ -6,7 +6,7 @@ use super::records::animation::{AnimationDelays, DelayList};
 use super::records::tiles::{FrameTiles, SamusTiles, TileDefinition, definition_at_pointer};
 use crate::reader::{Reader, Refused};
 use crate::rom::{Lorom, RomAddress};
-use data::dma::{Graphics, GraphicsRef};
+use data::dma::{Graphics, GraphicsBank, GraphicsRef};
 use data::pose::PoseId;
 
 const BANK_BYTES: usize = 0x8000;
@@ -156,13 +156,16 @@ pub fn graphics(rom: Lorom<'_>, banks: std::ops::RangeInclusive<u8>) -> Result<G
     let read = Reader::new(rom, "Samus graphics");
     let selected_banks = banks
         .map(|bank| bank_bytes(read, bank))
-        .collect::<Result<Vec<(u8, Vec<u8>)>, Refused>>()?;
+        .collect::<Result<Vec<GraphicsBank>, Refused>>()?;
     Ok(Graphics::new(selected_banks))
 }
 
-fn bank_bytes(read: Reader<'_>, bank: u8) -> Result<(u8, Vec<u8>), Refused> {
+fn bank_bytes(read: Reader<'_>, bank: u8) -> Result<GraphicsBank, Refused> {
     let bytes = read.bytes(RomAddress::new(bank, ROM_HALF), BANK_BYTES)?;
-    Ok((bank, bytes.to_vec()))
+    Ok(GraphicsBank {
+        bank,
+        bytes: bytes.to_vec(),
+    })
 }
 
 #[cfg(test)]

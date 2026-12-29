@@ -1,14 +1,13 @@
 use super::{Art, RibLook, Video, queue_ribs};
 use data::assets::art::Tile;
-use data::assets::ridley_ribs::Strips;
 use std::array::repeat;
 
 #[test]
 fn restored_ribs_queue_publishes_two_complete_strips() {
     let art = Art {
         closed: [1, 2].map(|pixel| repeat(Tile(repeat(repeat(pixel))))),
-        partly_open: Strips::default(),
-        wide: Strips::default(),
+        partly_open: repeat(repeat(Tile::default())),
+        wide: repeat(repeat(Tile::default())),
     };
     let mut video = Video::default();
     queue_ribs(&mut video.batch, RibLook::Closed, &art).unwrap();

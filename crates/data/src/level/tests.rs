@@ -125,37 +125,24 @@ fn every_block_type_is_its_room_cell_and_back() {
     }
 }
 
-fn assert_nonreacting_roundtrip(word: u16, bts: u8) {
+fn open_slope_mark(bts: u8) -> types::room_cell::Mark {
     use types::room_cell::{Mark, SlopeMark, TerrainGeometry};
+    Mark::Slope(SlopeMark {
+        geometry: TerrainGeometry::Quarters(std::array::repeat(std::array::repeat(
+            types::Quarter::Open,
+        ))),
+        flag: if bts & 32 != 0 {
+            RoomMarkFlag::Set
+        } else {
+            RoomMarkFlag::Clear
+        },
+    })
+}
+
+fn assert_nonreacting_roundtrip(word: u16, bts: u8) {
     let block = Block::new(word, bts);
-    let (resolved, slope) = match block.kind {
-        BlockKind::Slope(slope) => (
-            Some(Mark::Slope(SlopeMark {
-                geometry: TerrainGeometry::Quarters([[types::Quarter::Open; 2]; 2]),
-                flag: if bts & 32 != 0 {
-                    RoomMarkFlag::Set
-                } else {
-                    RoomMarkFlag::Clear
-                },
-            })),
-            Some(slope),
-        ),
-        BlockKind::Air(_)
-        | BlockKind::SpikeAir(_)
-        | BlockKind::SpecialAir(_)
-        | BlockKind::ShootableAir(_)
-        | BlockKind::HorizontalExtension(_)
-        | BlockKind::UnusedAir(_)
-        | BlockKind::BombableAir(_)
-        | BlockKind::Solid(_)
-        | BlockKind::Door(_)
-        | BlockKind::Spike(_)
-        | BlockKind::Special(_)
-        | BlockKind::Shootable(_)
-        | BlockKind::VerticalExtension(_)
-        | BlockKind::Grapple(_)
-        | BlockKind::Bombable(_) => (None, None),
-    };
+    let slope = block.kind.slope();
+    let resolved = slope.map(|_| open_slope_mark(bts));
     let cell = cell::room_cell(block, resolved).unwrap();
     assert_eq!(cell::word(cell.kind, cell.look), word);
     assert_eq!(cell::packed_mark(&cell.mark, slope), Some(bts));
@@ -231,9 +218,7 @@ fn replacing_a_slope_kind_keeps_its_packed_mark() {
             mark: retained_mark,
             look,
         };
-        let BlockKind::Slope(packed) = source.kind else {
-            panic!("expected packed slope")
-        };
+        let packed = source.kind.slope().expect("expected packed slope");
         assert_eq!(cell::word(cell.kind, cell.look), 0x8c05);
         assert_eq!(cell::packed_mark(&cell.mark, Some(packed)), Some(mark));
         assert_eq!(cell::packed_mark(&cell.mark, None), None);
