@@ -495,7 +495,7 @@ pub(crate) fn actual(
         ),
     ]);
     let picture = if entry == super::Entry::Suspended {
-        actual_picture(state, video, (&live, &objects.colours), out)?
+        shaft_picture(state, video, out)?.fields(&live, vram, &objects.colours)?
     } else {
         Vec::new()
     };
@@ -643,12 +643,11 @@ impl ShaftPicture {
     }
 }
 
-fn actual_picture(
+fn shaft_picture(
     state: &game::production::blackout::State,
     video: &game::state::video::Video,
-    (live, cgram): (&SpritePicture, &[u16]),
     out: &Output,
-) -> Result<Vec<Observation>, Outcome> {
+) -> Result<ShaftPicture, Outcome> {
     let prepared = if matches!(state.owners.scene.pass, WorkPass::Prepared(_)) {
         Some(SpritePicture::read_selected(
             &oam_bytes(&video.batch.oam),
@@ -657,15 +656,14 @@ fn actual_picture(
     } else {
         None
     };
-    ShaftPicture {
+    Ok(ShaftPicture {
         prepared,
         platform: match state.platform {
             Some(_) => PlatformUpdate::Pending,
             None => PlatformUpdate::Held,
         },
         hud: hud_transfer(video, out),
-    }
-    .fields(live, video.memory.vram.as_slice(), cgram)
+    })
 }
 
 fn is_hud(transfer: &game::state::video::VramTransfer) -> bool {
