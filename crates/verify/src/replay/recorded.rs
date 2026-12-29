@@ -162,22 +162,22 @@ impl InputContext {
 
 struct Frames {
     cache: Box<Cache>,
-    last: Option<FrameRecord>,
+    last: Option<FramePair>,
 }
 
-struct FramePair<'a> {
+struct FramePair {
     prior: FrameRecord,
-    current: &'a FrameRecord,
+    current: FrameRecord,
 }
 
 impl Frames {
-    fn pair(&mut self, cut: u64) -> Result<FramePair<'_>, Outcome> {
+    fn pair(&mut self, cut: u64) -> Result<&FramePair, Outcome> {
         let prior = match self.last.take() {
-            Some(frame) if frame.index.checked_add(1) == Some(cut) => frame,
+            Some(FramePair { current, .. }) if current.index.checked_add(1) == Some(cut) => current,
             _ => preceding(&mut self.cache, cut)?,
         };
-        let current = self.last.insert(record(&mut self.cache, cut)?);
-        Ok(FramePair { prior, current })
+        let current = record(&mut self.cache, cut)?;
+        Ok(self.last.insert(FramePair { prior, current }))
     }
 }
 
@@ -527,7 +527,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let input = Box::new(Inputs {
         frames: Frames {
             cache: inputs,
-            last: Some(seed_record),
+            last: None,
         },
         recipe,
     });
@@ -704,7 +704,7 @@ fn advance_departure(
     cut: u64,
 ) -> Result<ProductionOutputs, Outcome> {
     let pair = frames.pair(cut)?;
-    let timing = super::explosion::timing(&pair.prior, pair.current)?;
+    let timing = super::explosion::timing(&pair.prior, &pair.current)?;
     advanced(
         production.advance(
             SceneFrame::Departure(&game::production::played::departure::Input::Scene(timing))
@@ -732,7 +732,7 @@ impl Expected {
             }
             &ExpectedContext::Explosion { requested } => {
                 let pair = self.frames.pair(cut)?;
-                super::explosion::scoped::expected(requested, &pair.prior, pair.current)?
+                super::explosion::scoped::expected(requested, &pair.prior, &pair.current)?
             }
             ExpectedContext::Departure => super::departure::scoped::expected(&current()?)?,
         };
