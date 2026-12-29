@@ -31,15 +31,15 @@ fn boost_uses_the_chosen_queue_after_the_earlier_stride() {
     let clip = running_clip(file.clips.get("run").unwrap().steps.clone(), Vec::from([4]));
     let bank = effect_bank(SoundGroup::Ambient);
     let mut before = SenderCheckpoint::new(OfferCurrent::ENABLED);
-    before.senders[SoundGroup::Contact].queue = queue([CueId::Land; 4]);
+    before.senders[SoundGroup::Contact].queue = queue(&[CueId::Land; 4]);
     before.senders[SoundGroup::Ambient] = sound::sender::SenderState {
-        queue: queue([CueId::ShaftExplosion]),
+        queue: queue(&[CueId::ShaftExplosion]),
         progress: SenderProgress::AwaitCue(CueId::BackgroundSilence),
     };
     before.request_lines[SoundGroup::Ambient] = Request::Cue(CueId::BackgroundSilence);
     let mut expected_after = before.clone();
     expected_after.senders[SoundGroup::Ambient].queue =
-        queue([CueId::ShaftExplosion, CueId::Footstep, CueId::Boosting]);
+        queue(&[CueId::ShaftExplosion, CueId::Footstep, CueId::Boosting]);
     let sender = EffectSender::restore(&bank, before.clone()).unwrap();
 
     let mut batch = sender.clone().batch();
@@ -75,10 +75,16 @@ fn five_waiting_uses_stage_three_pace_and_joins_the_boost() {
     let clip = running_clip(NonEmpty::try_from(steps).unwrap(), Vec::new());
     let bank = effect_bank(SoundGroup::Contact);
     let mut before = SenderCheckpoint::new(OfferCurrent::ENABLED);
-    before.senders[SoundGroup::Contact].queue = queue([CueId::Footstep; 5]);
+    before.senders[SoundGroup::Contact].queue = queue(&[CueId::Footstep; 5]);
     let mut expected_after = before.clone();
-    expected_after.senders[SoundGroup::Contact].queue =
-        queue([CueId::Footstep; 5].into_iter().chain([CueId::Boosting]));
+    expected_after.senders[SoundGroup::Contact].queue = queue(&[
+        CueId::Footstep,
+        CueId::Footstep,
+        CueId::Footstep,
+        CueId::Footstep,
+        CueId::Footstep,
+        CueId::Boosting,
+    ]);
     let sender = EffectSender::restore(&bank, before.clone()).unwrap();
 
     let mut batch = sender.clone().batch();
@@ -112,8 +118,8 @@ fn effect_bank(boost_queue: SoundGroup) -> EffectBank {
     .unwrap()
 }
 
-fn queue(cues: impl IntoIterator<Item = CueId>) -> CueQueue {
-    CueQueue::try_from(cues.into_iter().collect::<VecDeque<CueId>>()).unwrap()
+fn queue(cues: &[CueId]) -> CueQueue {
+    CueQueue::try_from(cues.iter().copied().collect::<VecDeque<CueId>>()).unwrap()
 }
 
 fn running_clip(steps: NonEmpty<program::Step<AppearanceProgram>>, contacts: Vec<u8>) -> ClipTable {

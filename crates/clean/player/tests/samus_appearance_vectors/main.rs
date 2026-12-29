@@ -663,7 +663,7 @@ struct ObservedFrame {
 fn play_observing(
     state: Appearance,
     (frame, waiting): (&AppearanceFrame, SoundsWaiting),
-    content: &impl AppearanceContent,
+    content: &VectorContent<'_>,
     rules: &AppearanceRules,
 ) -> ObservedFrame {
     let (after, outputs) = update(
@@ -682,7 +682,7 @@ fn play_observing(
 fn play(
     state: Appearance,
     frame: &AppearanceFrame,
-    content: &impl AppearanceContent,
+    content: &VectorContent<'_>,
     rules: &AppearanceRules,
 ) -> ObservedFrame {
     play_observing(state, (frame, SoundsWaiting::NONE), content, rules)

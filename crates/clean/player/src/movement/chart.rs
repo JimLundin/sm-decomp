@@ -134,7 +134,7 @@ impl Moment {
             ..*self
         };
         let proposed = Reading {
-            moment: &before_movement,
+            moment: before_movement,
             pose,
             situation: classify(pose)?,
         }
@@ -146,7 +146,7 @@ impl Moment {
         })
     }
 
-    pub(crate) fn choose(&self, pose: Pose, situation: &'static Situation) -> Choice {
+    pub(crate) fn choose(self, pose: Pose, situation: &'static Situation) -> Choice {
         Reading {
             moment: self,
             pose,
@@ -156,13 +156,13 @@ impl Moment {
     }
 }
 
-struct Reading<'a> {
-    moment: &'a Moment,
+struct Reading {
+    moment: Moment,
     pose: Pose,
     situation: &'static Situation,
 }
 
-impl Reading<'_> {
+impl Reading {
     fn precedence(&self, a: &Row, b: &Row) -> Ordering {
         if a.beats.contains(&b.id) {
             Ordering::Greater
@@ -233,7 +233,7 @@ impl Reading<'_> {
 
     fn pad_chart(&self) -> Choice {
         let s = self.situation;
-        let fit: Vec<&'static Row> = s
+        let fit: Vec<&Row> = s
             .rows
             .iter()
             .filter(|r| self.is_match_for(r.needs))

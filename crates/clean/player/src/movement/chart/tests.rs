@@ -125,7 +125,7 @@ fn a_specific_situation_takes_precedence_over_the_general_one() {
     }
 }
 
-fn poses(s: &'static Situation) -> Vec<Pose> {
+fn poses(s: &Situation) -> Vec<Pose> {
     every_pose()
         .into_iter()
         .filter(|p| p.legs == Legs::Together)
@@ -344,7 +344,7 @@ fn is_mutual(reading: &Reading, fit: &[&Row], a: &Row) -> bool {
         .any(|b| reading.has_priority(a, b) && reading.has_priority(b, a))
 }
 
-fn tie(s: &'static Situation, pose: Pose, moment: &Moment) -> Option<Tie> {
+fn tie(s: &'static Situation, pose: Pose, moment: Moment) -> Option<Tie> {
     let reading = Reading {
         moment,
         pose,
@@ -383,7 +383,7 @@ fn ties(s: &'static Situation) -> Vec<Tie> {
         .collect();
     poses(s)
         .into_iter()
-        .flat_map(|pose| moments.iter().filter_map(move |m| tie(s, pose, m)))
+        .flat_map(|pose| moments.iter().filter_map(move |&m| tie(s, pose, m)))
         .collect()
 }
 
