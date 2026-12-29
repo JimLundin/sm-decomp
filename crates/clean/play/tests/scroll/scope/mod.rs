@@ -248,7 +248,7 @@ pub(super) fn report(
 }
 
 fn visit(
-    receivers: &mut Receivers<'_>,
+    receivers: &mut Receivers,
     carried: Carried,
     report: PlayerReport,
     label: &str,
@@ -284,7 +284,7 @@ fn changed_kind(installed: &Installed, carried: &Carried) -> ScreenKind {
 }
 
 impl Expect {
-    fn completed(&self, label: &str, carried: &Carried, receivers: &Receivers<'_>) {
+    fn completed(&self, label: &str, carried: &Carried, receivers: &Receivers) {
         assert_eq!(self.result, ResultKind::Visits, "{label}");
         if let Some(requests) = &self.requests {
             check_contacts(label, requests, &receivers.requests);
@@ -300,7 +300,7 @@ impl Expect {
             assert_eq!(carried.blocks.screens.kinds[2], kind, "{label}");
         }
         if let Some(kind) = self.changed_kind {
-            assert_eq!(changed_kind(receivers.installed, carried), kind, "{label}");
+            assert_eq!(changed_kind(&receivers.installed, carried), kind, "{label}");
         }
         if let Some(count) = self.reserved {
             assert_eq!(reserved_places(carried), count, "{label}");

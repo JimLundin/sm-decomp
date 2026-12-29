@@ -146,16 +146,16 @@ fn actor_offers(row: &RoomOrderVector) -> PopulationSoundOffers {
     sounds
 }
 
-struct Motion<'a> {
-    state: &'a State,
-    floor: &'a Floor,
-    clips: &'a Clips,
+struct Motion {
+    state: State,
+    floor: Floor,
+    clips: Clips,
     movement_rules: MovementRules,
     appearance_rules: AppearanceRules,
     inputs: PlayerFrame,
 }
 
-impl EncounteredPlayerTurn for Motion<'_> {
+impl EncounteredPlayerTurn for Motion {
     type Candidate = Running;
     type Refusal = Unplayed<tilemap::MotionRefusal>;
 
@@ -167,11 +167,11 @@ impl EncounteredPlayerTurn for Motion<'_> {
         let inputs = self.inputs;
         RunningFrame {
             player: Player {
-                state: self.state,
+                state: &self.state,
                 world: &self.floor.world(),
                 content: PlayerContent {
-                    movement: self.floor,
-                    appearance: self.clips,
+                    movement: &self.floor,
+                    appearance: &self.clips,
                     movement_rules: &self.movement_rules,
                     appearance_rules: &self.appearance_rules,
                 },
@@ -519,10 +519,11 @@ fn run_cut(
         floor,
         inputs,
     } = motion(row, &start, energy);
+    let position = state.movement.position;
     let player = Motion {
-        state: &state,
-        floor: &floor,
-        clips: &running_clips(row.boost.as_ref()),
+        state,
+        floor,
+        clips: running_clips(row.boost.as_ref()),
         movement_rules: MovementRules::default(),
         appearance_rules: boost_rules(row),
         inputs,
@@ -533,7 +534,7 @@ fn run_cut(
             drawing: row.discard_picture,
         }),
         player: scheduled_player(row, &start, player),
-        start: state.movement.position,
+        start: position,
         contact_geometry: ContactGeometry::Available,
     }
     .run((), sound);
