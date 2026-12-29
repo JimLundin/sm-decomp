@@ -87,7 +87,7 @@ struct Placement {
     flip: Flip,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Deserialize)]
 #[serde(untagged, deny_unknown_fields)]
 enum Geometry {
     Floor { floor: [u16; 16], factor: u16 },
@@ -96,8 +96,8 @@ enum Geometry {
 }
 
 impl Geometry {
-    fn block(&self) -> Block {
-        match *self {
+    fn block(self) -> Block {
+        match self {
             Self::Floor { floor, factor } => slope(SlopeFaces::Floor, floor, factor),
             Self::Ceiling { ceiling, factor } => slope(SlopeFaces::Ceiling, ceiling, factor),
             Self::Stepped {
