@@ -3789,7 +3789,10 @@ fn discovery_spacing(state: &mut State, spacings: usize) -> SpacedWeaponsTurn {
     let unspaced = SpacedWeaponsTurn {
         prior_cooldown: state.cooldown,
     };
-    (0..spacings).fold(unspaced, |_, _| space_discovery_release(state))
+    (0..spacings)
+        .map(|_| space_discovery_release(state))
+        .last()
+        .unwrap_or(unspaced)
 }
 
 fn cinematic_turn(
