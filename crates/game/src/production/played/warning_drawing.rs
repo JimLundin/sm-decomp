@@ -47,8 +47,13 @@ impl TextColours {
     }
 
     #[must_use]
-    pub const fn values(&self) -> ([[Colour; 3]; 2], [[Colour; 3]; 2]) {
-        (self.live, self.published)
+    pub const fn live(&self) -> [[Colour; 3]; 2] {
+        self.live
+    }
+
+    #[must_use]
+    pub const fn published(&self) -> [[Colour; 3]; 2] {
+        self.published
     }
 }
 
