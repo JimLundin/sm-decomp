@@ -29,18 +29,23 @@ pub struct BurstArt {
 }
 
 #[derive(Debug)]
-pub struct BurstArtEncoding;
+pub enum BurstArtEncoding {
+    SmokeLength,
+    Fingerprint,
+}
 
 impl BurstArt {
     pub fn new(art: ShaftBurst) -> Result<Self, BurstArtEncoding> {
         let [smoke, smoke_rest @ ..] = &art.smoke;
         let [explosion, explosion_rest @ ..] = &art.small_explosion;
-        let explosion_start = u16::try_from(art.smoke.len()).map_err(|_| BurstArtEncoding)?;
+        let explosion_start =
+            u16::try_from(art.smoke.len()).map_err(|_| BurstArtEncoding::SmokeLength)?;
         let clips = enum_map::EnumMap::from_array([
             effect_clip(0, smoke, smoke_rest),
             effect_clip(explosion_start, explosion, explosion_rest),
         ]);
-        let fingerprint = ContentFingerprint::of(&art).map_err(|_| BurstArtEncoding)?;
+        let fingerprint =
+            ContentFingerprint::of(&art).map_err(|_| BurstArtEncoding::Fingerprint)?;
         Ok(Self {
             art,
             clips,
