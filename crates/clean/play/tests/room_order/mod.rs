@@ -813,16 +813,23 @@ fn check_recorded(mut row: RoomOrderVector, sender: &EffectSender) {
                 &crossing(&quieting, PassageCut::FirstQuieting, sender),
             );
         }
-        "R-actor-sound-moments" => {
-            actor_sound_moments(&mut row);
-            let pictured = RoomOrderVector {
-                cry_at_picture: picture_moment(&row),
-                ..row
-            };
-            assert_actor_cues(&ordinary(&pictured, sender).unwrap());
+        id => {
+            assert_eq!(
+                id, "R-actor-sound-moments",
+                "unrecognized recorded case {id}"
+            );
+            check_sound_moments(row, sender);
         }
-        id => panic!("unrecognized recorded case {id}"),
     }
+}
+
+fn check_sound_moments(mut row: RoomOrderVector, sender: &EffectSender) {
+    actor_sound_moments(&mut row);
+    let pictured = RoomOrderVector {
+        cry_at_picture: picture_moment(&row),
+        ..row
+    };
+    assert_actor_cues(&ordinary(&pictured, sender).unwrap());
 }
 
 fn assert_actor_cues(report: &RoomSoundReport) {
