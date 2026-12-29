@@ -147,7 +147,7 @@ pub fn run_row_with(
     if let Some(seed) = &sources.seed {
         seed.apply(&mut oracle)?;
     }
-    oracle.capture = observing.capture;
+    oracle.capture_as(observing.capture);
     if let Some(streams) = observing.streams {
         oracle.record_streams(streams)?;
     }
