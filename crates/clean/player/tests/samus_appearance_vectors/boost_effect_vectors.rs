@@ -55,9 +55,12 @@ fn boost_uses_the_chosen_queue_after_the_earlier_stride() {
     assert_eq!(batch.sender.state(), &expected_after);
     check_staged(
         &bank,
-        before,
+        SenderTurn {
+            before,
+            after: expected_after,
+        },
         &outputs.offers().collect::<Vec<EffectOffer>>(),
-        (&expected_after, &reports),
+        &reports,
     );
 }
 
@@ -435,11 +438,16 @@ fn sound_state(
     }
 }
 
+struct SenderTurn {
+    before: SenderCheckpoint,
+    after: SenderCheckpoint,
+}
+
 fn check_staged(
     bank: &EffectBank,
-    before: SenderCheckpoint,
+    SenderTurn { before, after }: SenderTurn,
     offers: &[EffectOffer],
-    (after, reports): (&SenderCheckpoint, &[EffectOfferResult]),
+    reports: &[EffectOfferResult],
 ) {
     let groups = EnumMap::from_fn(group_state);
     let content = Content {
@@ -464,6 +472,6 @@ fn check_staged(
         )
         .unwrap();
     assert_eq!(frame.offers, reports);
-    assert_eq!(&audio.state().sender, after);
+    assert_eq!(audio.state().sender, after);
     assert_eq!(audio.state().groups, groups);
 }
