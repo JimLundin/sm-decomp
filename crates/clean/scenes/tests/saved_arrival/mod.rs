@@ -469,19 +469,25 @@ fn pre_release_options(vector: &SavedVector) -> OptionsState {
     }
 }
 
+const fn options_stage_row(stage: OptionsStage) -> Option<OptionsStageRow> {
+    match stage {
+        OptionsStage::Leaving { .. } => Some(OptionsStageRow::Leaving),
+        OptionsStage::Loading(_)
+        | OptionsStage::Brightening(_)
+        | OptionsStage::Choosing(_)
+        | OptionsStage::Special(_)
+        | OptionsStage::DissolvingOut(_)
+        | OptionsStage::DissolvingIn(_)
+        | OptionsStage::Returning(_)
+        | OptionsStage::HandedOn(_) => None,
+    }
+}
+
 fn options_row(state: OptionsState) -> OptionsRow {
+    let stage = options_stage_row(state.stage);
+    assert_ne!(stage, None, "Options left its leave: {:?}", state.stage);
     OptionsRow {
-        stage: match state.stage {
-            OptionsStage::Leaving { .. } => OptionsStageRow::Leaving,
-            OptionsStage::Loading(_)
-            | OptionsStage::Brightening(_)
-            | OptionsStage::Choosing(_)
-            | OptionsStage::Special(_)
-            | OptionsStage::DissolvingOut(_)
-            | OptionsStage::DissolvingIn(_)
-            | OptionsStage::Returning(_)
-            | OptionsStage::HandedOn(_) => panic!("Options left its leave: {:?}", state.stage),
-        },
+        stage: stage.expect("Options left its leave"),
         level: state.screen.level(),
         moonwalk: state.settings.moonwalk,
     }
@@ -686,15 +692,29 @@ fn lights_to_playing(begun: &SavedArrivalBegun) -> ArrivalLights {
     panic!("the arrival reaches Playing");
 }
 
+fn check_light(id: &str, sample: CompletionInput, cut: Option<u32>, actual: ScreenLight) {
+    assert_eq!(
+        Some(sample.cut),
+        cut,
+        "{id}: expected a cut beside the hand-on"
+    );
+    assert_eq!(
+        Light::of(actual),
+        sample.light,
+        "{id}: cut {} light",
+        sample.cut
+    );
+}
+
 fn check_progression(vector: &SavedVector, begun: &SavedArrivalBegun, work_count: u32) {
     let id = &vector.id;
     let ArrivalLights {
         through_handoff,
         after_handoff,
     } = lights_to_playing(begun);
-    let (last, fading) = through_handoff.split_last().unwrap();
+    let (&last, fading) = through_handoff.split_last().unwrap();
     assert_eq!(
-        Light::of(*last),
+        Light::of(last),
         Light::Full,
         "{id}: play begins at full light"
     );
@@ -708,24 +728,10 @@ fn check_progression(vector: &SavedVector, begun: &SavedArrivalBegun, work_count
     if let Some(row) = &vector.completion {
         let [handon] = &row.handons;
         let [before, at, after] = row.lights;
-        let preceding = fading.last().expect("play follows the fade");
-        for (sample, cut, actual) in [
-            (before, handon.cut.checked_sub(1), preceding),
-            (at, Some(handon.cut), last),
-            (after, handon.cut.checked_add(1), &after_handoff),
-        ] {
-            assert_eq!(
-                Some(sample.cut),
-                cut,
-                "{id}: expected a cut beside the hand-on"
-            );
-            assert_eq!(
-                Light::of(*actual),
-                sample.light,
-                "{id}: cut {} light",
-                sample.cut
-            );
-        }
+        let preceding = fading.last().copied().expect("play follows the fade");
+        check_light(id, before, handon.cut.checked_sub(1), preceding);
+        check_light(id, at, Some(handon.cut), last);
+        check_light(id, after, handon.cut.checked_add(1), after_handoff);
         assert_eq!(
             begun.station.destination, handon.room,
             "{id}: the room handed on"
