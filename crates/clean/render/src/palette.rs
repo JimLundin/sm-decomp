@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use types::{bounded::Bounded, bounded_quantity};
 
-use crate::rejected::RejectedContent;
+use crate::rejected::RenderContentError;
 
 bounded_quantity! {
     pub struct Colour(Bounded<u16, 0, LAST_COLOUR>) as u16;
@@ -44,13 +44,13 @@ pub const PALETTE_SLOTS: usize = 256;
 pub struct Palette(pub [Colour; PALETTE_SLOTS]);
 
 impl TryFrom<Vec<Colour>> for Palette {
-    type Error = RejectedContent;
+    type Error = RenderContentError;
 
     fn try_from(colours: Vec<Colour>) -> Result<Self, Self::Error> {
         colours
             .try_into()
             .map(Self)
-            .map_err(|_| RejectedContent::PaletteLength)
+            .map_err(|_| RenderContentError::PaletteLength)
     }
 }
 

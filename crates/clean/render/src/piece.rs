@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::rejected::RejectedContent;
+use crate::rejected::RenderContentError;
 
 pub(crate) const PLANE_COLUMNS: u16 = 512;
 const HALF_PLANE_COLUMNS: i16 = 0_i16.midpoint(PLANE_COLUMNS.cast_signed());
@@ -58,9 +58,9 @@ struct OffsetFields {
 }
 
 impl TryFrom<OffsetFields> for PieceOffset {
-    type Error = RejectedContent;
+    type Error = RenderContentError;
 
     fn try_from(OffsetFields { x, y }: OffsetFields) -> Result<Self, Self::Error> {
-        Self::new(x, y).ok_or(RejectedContent::PieceOffPlane)
+        Self::new(x, y).ok_or(RenderContentError::PieceOffPlane)
     }
 }

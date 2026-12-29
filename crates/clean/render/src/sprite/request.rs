@@ -5,7 +5,7 @@ use super::figure::SpriteFigure;
 use super::look::{SpriteArtBase, SpriteColours};
 use super::order::{SpriteLayer, SpriteRank};
 use crate::budget::Placing;
-use crate::rejected::RejectedContent;
+use crate::rejected::RenderContentError;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "SpanEndpoints")]
@@ -47,10 +47,10 @@ struct SpanEndpoints {
 }
 
 impl TryFrom<SpanEndpoints> for SpriteSpan {
-    type Error = RejectedContent;
+    type Error = RenderContentError;
 
     fn try_from(span: SpanEndpoints) -> Result<Self, Self::Error> {
-        Self::new(span.from, span.to).ok_or(RejectedContent::UnorderedSpan)
+        Self::new(span.from, span.to).ok_or(RenderContentError::UnorderedSpan)
     }
 }
 

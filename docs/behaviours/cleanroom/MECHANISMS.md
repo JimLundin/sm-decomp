@@ -133,8 +133,8 @@ bounded_end_steps! {
 | `types::whole_energy` (root) | `WholeEnergy`: whole units of her energy, a hit's worth, a capacity | an amount of energy | interface-hud, samus-appearance, samus-health, screens-departure |
 | `types::supplies` | stock counts and capacities, ammunition keys, reserve mode, and selectable items | which supplies a player holds and what each action does with them | interface-hud, save-files, samus-appearance, samus-intro-entry, screens-blackout, world-intro-rooms |
 | `types::button` (root) | the pad's buttons, each a set of one, joined by their bits | the buttons an action reads | interface-hud, samus-movement, screens-file-select, screens-intro, screens-options, screens-title |
-| `types::shape_fault` | `ShapeFault`, why a grid cell or a contact box is refused: outside the grid, or edges out of order | the cell's column and row, and the box's edges, as values | world-blocks, sprite-draw-list, boss-ceres-ridley |
-| `render::rejected` | `RejectedContent`, why sprite content is refused: a piece off the plane, a figure too large, a span out of order, a layer named twice, or a palette of the wrong length | the offsets, figures, spans, frame order and colours, as values | sprite-draw-list, screens-explosion, screens-flight |
+| `types::shape_fault` | `ShapeError`, why a grid cell or a contact box is refused: outside the grid, or edges out of order | the cell's column and row, and the box's edges, as values | world-blocks, sprite-draw-list, boss-ceres-ridley |
+| `render::rejected` | `RenderContentError`, why sprite content is refused: a piece off the plane, a figure too large, a span out of order, a layer named twice, or a palette of the wrong length | the offsets, figures, spans, frame order and colours, as values | sprite-draw-list, screens-explosion, screens-flight |
 
 The crate root holds the shapes below as well. They have no module of their own, so the check
 doesn't read them, but a model builds with them in the same way.
@@ -219,7 +219,7 @@ The population owns placement and turn order.
 | `actors::effect` | the shaft's stationary burst row of actor slots, with clip and lifetime rules | enemy-interactions |
 | `actors::population` | ordered entries, admission and the single placement reply, room replacement, and turn order across the station and supplementary rosters | world-room-loader, boss-ceres-ridley, actor-shutter |
 | `actors::shutter` | the constructed Shutter family’s placement, blocking and opening turn | actor-shutter |
-| `actors::refusal` | `ContentRefused`, why a family's content is refused: a door's show or program, Ridley's pictures, the tail's mark, the remaining turns or the warning's subtitle | boss-ceres-ridley |
+| `actors::refusal` | `ActorContentError`, why a family's content is refused: a door's show or program, Ridley's pictures, the tail's mark, the remaining turns or the warning's subtitle | boss-ceres-ridley |
 | `collision::overlap` | the contact rules for full and wrapped radius sums and for four placed edges | contact, boss-ceres-ridley, samus-movement |
 
 ## Domain modules

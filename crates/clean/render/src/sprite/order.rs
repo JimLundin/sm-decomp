@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use types::bounded::Bounded;
 use types::bounded_quantity;
 
-use crate::rejected::RejectedContent;
+use crate::rejected::RenderContentError;
 
 const DEEPEST_ACTORS: u16 = 7;
 const LAST_RANK: u16 = 255;
@@ -73,9 +73,9 @@ impl SpriteFrameOrder {
 }
 
 impl TryFrom<Vec<SpriteLayer>> for SpriteFrameOrder {
-    type Error = RejectedContent;
+    type Error = RenderContentError;
 
     fn try_from(layers: Vec<SpriteLayer>) -> Result<Self, Self::Error> {
-        Self::new(layers).ok_or(RejectedContent::RepeatedLayer)
+        Self::new(layers).ok_or(RenderContentError::RepeatedLayer)
     }
 }
