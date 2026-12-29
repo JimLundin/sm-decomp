@@ -9,12 +9,12 @@ use super::{
     MovementDistance, Muzzle, MuzzleAim, MuzzleMotion, Offset, PROTECTION, Pair, PictureId,
     PictureIntent, PictureIntents, PixelFraction, PowerBeam, PowerClipId, PowerTrailId, Radius,
     RoomScreens, Rules, SamusCentre, ScreenCentre, ScreenOrigin, ShootButton, ShootPress, ShotBody,
-    ShotConsumption, ShotCooldown, ShotCount, ShotKind, ShotSlot, ShotState, SpacedWeaponsTurn,
-    State, TrailAppearanceId, UpdateInput, UpdateMode, WeaponContent, World, WrappingTimer,
-    accelerate, burst, cannon_origin, contact_response, edge_geometry, encounter_hit,
-    inherited_motion, intro_pictures, intro_presentation, is_lifetime_visible, missile_travel,
-    pictures, prepare_shot, remove_shot, space_discovery_release, update_clip, update_spacing,
-    update_trail,
+    ShotConsumption, ShotCooldown, ShotCount, ShotKind, ShotOrigin, ShotSlot, ShotState,
+    SpacedWeaponsTurn, State, TrailAppearanceId, UpdateInput, UpdateMode, WeaponContent, World,
+    WrappingTimer, accelerate, burst, cannon_origin, contact_response, edge_geometry,
+    encounter_hit, inherited_motion, intro_pictures, intro_presentation, is_lifetime_visible,
+    missile_travel, pictures, prepare_shot, remove_shot, space_discovery_release, update_clip,
+    update_spacing, update_trail,
 };
 use core::num;
 use enum_map::{Enum, EnumMap};
@@ -2197,7 +2197,10 @@ fn spawned_after(
 fn origin(r: &CannonRecord) -> OriginAfter {
     let input = cannon(r);
     match cannon_origin(&input) {
-        Some((h, c)) => OriginAfter {
+        Some(ShotOrigin {
+            heading: h,
+            centre: c,
+        }) => OriginAfter {
             origin: Some(match input.pending_aim {
                 Some(_) => OriginSource::PendingAim,
                 None => OriginSource::CurrentAim,
@@ -2994,7 +2997,7 @@ fn wide_cannon() -> CannonInput {
         ..CannonRecord::default()
     });
     assert_eq!(
-        cannon_origin(&cannon).map(|(_, centre)| pair(centre.0)),
+        cannon_origin(&cannon).map(|origin| pair(origin.centre.0)),
         Some(EXPECTED_ORIGIN)
     );
     cannon

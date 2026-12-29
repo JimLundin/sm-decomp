@@ -354,13 +354,13 @@ fn update(
     let origin = Some(input)
         .filter(|launch| is_launching(launch))
         .and_then(|launch| projectiles::cannon_origin(&launch.cannon));
-    if let Some((heading, projectiles::SamusCentre(centre))) = origin {
-        let speed = projectiles::inherited_motion(heading, input.inheritance);
+    if let Some(muzzle) = origin {
+        let projectiles::SamusCentre(centre) = muzzle.centre;
         world.check_clearance(
             centre,
             largest,
             ClearanceMotion {
-                velocity: speed,
+                velocity: projectiles::inherited_motion(muzzle.heading, input.inheritance),
                 acceleration: rules.acceleration,
             },
         )?;

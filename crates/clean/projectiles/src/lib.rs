@@ -156,8 +156,13 @@ pub fn update_spacing(cooldown: &mut ShotCooldown, mode: UpdateMode, clock: Cann
         (UpdateMode::CannonAndShots, CannonClock::Stopped) => cooldown.hold(FROZEN_HOLD),
     }
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ShotOrigin {
+    pub heading: FiringDirection,
+    pub centre: SamusCentre,
+}
 #[must_use]
-pub fn cannon_origin(input: &CannonInput) -> Option<(FiringDirection, SamusCentre)> {
+pub fn cannon_origin(input: &CannonInput) -> Option<ShotOrigin> {
     let heading = match (input.pending_aim, input.muzzle.aim, input.previous_muzzle) {
         (Some(heading), _, _)
         | (None, MuzzleAim::Aimed(heading), _)
@@ -169,7 +174,10 @@ pub fn cannon_origin(input: &CannonInput) -> Option<(FiringDirection, SamusCentr
     } else {
         input.muzzle.stationary[heading]
     };
-    Some((heading, input.centre.cannon_at(offset, input.muzzle.lift)))
+    Some(ShotOrigin {
+        heading,
+        centre: input.centre.cannon_at(offset, input.muzzle.lift),
+    })
 }
 impl SamusCentre {
     const fn cannon_at(self, offset: Offset, lift: u64) -> Self {
@@ -318,7 +326,7 @@ impl State {
     fn beam_shot(&self, input: &CannonInput, content: &PowerBeam) -> ShotAdmission {
         let slot = self.first_replaceable_slot().unwrap_or(ShotSlot::Slot4);
         match cannon_origin(input) {
-            Some((heading, centre)) => ShotAdmission::Fired {
+            Some(ShotOrigin { heading, centre }) => ShotAdmission::Fired {
                 slot,
                 body: prepared_body(&self.slots[slot], heading, centre, content),
                 cooldown: ShotCooldown(if input.has_new_press() {
@@ -358,7 +366,10 @@ impl State {
             return ShotAdmission::Attempted;
         };
         match cannon_origin(cannon) {
-            Some((heading, origin)) => ShotAdmission::Fired {
+            Some(ShotOrigin {
+                heading,
+                centre: origin,
+            }) => ShotAdmission::Fired {
                 slot,
                 body: missile_body(heading, origin, missile),
                 cooldown: ShotCooldown(MISSILE_SPACING),

@@ -27,38 +27,42 @@ fn compare(expected: &FrameRecord, actual: FrameRecord, id: &str) -> Result<(), 
     if original_bytes == resumed_bytes {
         Ok(())
     } else {
-        let mut fields = Vec::new();
-        macro_rules! check {
-            ($($field:ident),+ $(,)?) => {
-                $(if expected.$field != rebased.$field {
-                    fields.push(stringify!($field));
-                })+
-            };
-        }
-        check!(
-            video_frame,
-            pad,
-            cut,
-            joypad_reads,
-            wait_entry,
-            scan,
-            cpu,
-            wram,
-            vram,
-            cgram,
-            oam,
-            sram,
-            ppu,
-            apu_log,
-            hits,
-        );
         Err(format!(
             "{id} original cut {} differs: {}",
             expected.index,
-            fields.join(", ")
+            differing_fields(expected, &rebased)
         )
         .into())
     }
+}
+
+fn differing_fields(expected: &FrameRecord, rebased: &FrameRecord) -> String {
+    let mut fields = Vec::new();
+    macro_rules! check {
+        ($($field:ident),+ $(,)?) => {
+            $(if expected.$field != rebased.$field {
+                fields.push(stringify!($field));
+            })+
+        };
+    }
+    check!(
+        video_frame,
+        pad,
+        cut,
+        joypad_reads,
+        wait_entry,
+        scan,
+        cpu,
+        wram,
+        vram,
+        cgram,
+        oam,
+        sram,
+        ppu,
+        apu_log,
+        hits,
+    );
+    fields.join(", ")
 }
 
 enum CandidateRow {
