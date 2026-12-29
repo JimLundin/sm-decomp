@@ -322,19 +322,21 @@ struct RefusalCase {
     refusal: EffectRefusal,
 }
 
+fn boosting_row(occasion: EffectOccasion) -> EffectBankRow {
+    EffectBankRow::new(
+        CueId::Boosting,
+        SoundGroup::Ambient,
+        occasion,
+        CueAllowance::Six,
+    )
+}
+
 fn refusing_bank(bank: &EffectBank, other_occasion: Option<EffectOccasion>) -> EffectBank {
     let original_rows = Vec::<EffectBankRow>::from(bank.clone());
     let rows = original_rows
         .into_iter()
         .filter(|row| row.cue != CueId::Boosting);
-    let other_row = other_occasion.map(|occasion| {
-        EffectBankRow::new(
-            CueId::Boosting,
-            SoundGroup::Ambient,
-            occasion,
-            CueAllowance::Six,
-        )
-    });
+    let other_row = other_occasion.map(boosting_row);
     EffectBank::new(rows.chain(other_row)).unwrap()
 }
 

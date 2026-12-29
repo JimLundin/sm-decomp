@@ -31,6 +31,12 @@ struct RankedDrawing {
     drawing: FightDrawing,
 }
 
+impl RankedDrawing {
+    const fn rank(&self) -> DrawRank {
+        self.rank
+    }
+}
+
 impl Ring {
     fn drawing(self, path: RingPath, content: &EncounterContent) -> Option<RankedDrawing> {
         let drawing = FightDrawing {
@@ -87,7 +93,7 @@ pub fn pictures(state: &EncounterState, content: &EncounterContent) -> Vec<Fight
         .iter()
         .filter_map(|(place, slot)| slot.and_then(|burst| burst.drawing(place, content)));
     let mut ranked: Vec<RankedDrawing> = rings.chain(bursts).collect();
-    ranked.sort_by_key(|row| row.rank);
+    ranked.sort_by_key(RankedDrawing::rank);
     let brain = state.brain.and_then(|brain| brain.drawing(content));
     ranked
         .into_iter()

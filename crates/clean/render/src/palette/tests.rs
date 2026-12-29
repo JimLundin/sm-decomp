@@ -10,8 +10,7 @@ fn beam_fills_only_the_visible_colours_of_its_sprite_row() {
         actors_by_number: Vec::new(),
     };
     let old = Colour::new(31).unwrap();
-    let colours: [Colour; 15] =
-        core::array::from_fn(|i| Colour::new(u16::try_from(i).unwrap()).unwrap());
+    let colours: [Colour; 15] = core::array::from_fn(indexed_colour);
     let mut palette = Palette([old; PALETTE_SLOTS]);
     let mut expected = palette.clone();
     expected
@@ -34,4 +33,8 @@ fn the_three_channels_fill_exactly_the_admitted_colours() {
     }
     assert_eq!(Colour::new(32768), None, "Colour::new(32768) must be None");
     assert_eq!(Colour::from_channels([u16::MAX; 3]).bits(), 32767);
+}
+
+fn indexed_colour(index: usize) -> Colour {
+    Colour::new(u16::try_from(index).unwrap()).unwrap()
 }
