@@ -14,6 +14,15 @@ enum Colours {
     Sixteen,
 }
 
+impl Colours {
+    const fn stride(self) -> usize {
+        match self {
+            Self::Four => 4,
+            Self::Sixteen => 16,
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(super) struct TiledLayer {
     base: usize,
@@ -146,15 +155,15 @@ impl TiledLayer {
             Ok::<u16, Outcome>((bits & 1) | ((bits >> 7) & 2))
         };
         let low = pair(row)?;
-        let (stride, index) = match self.colours {
-            Colours::Four => (4, low),
-            Colours::Sixteen => (16, low | (pair(row.strict_add(TILE_SIDE))? << 2)),
+        let index = match self.colours {
+            Colours::Four => low,
+            Colours::Sixteen => low | (pair(row.strict_add(TILE_SIDE))? << 2),
         };
         Ok(if index == 0 {
             None
         } else {
             let PaletteRow(palette_row) = cell.palette;
-            let offset = usize::from(palette_row).strict_mul(stride);
+            let offset = usize::from(palette_row).strict_mul(self.colours.stride());
             Some(offset.strict_add(usize::from(index)))
         })
     }
