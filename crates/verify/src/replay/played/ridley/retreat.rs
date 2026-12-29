@@ -1,5 +1,5 @@
 use super::super::station::ObservedStage;
-use crate::replay::compare::Observation;
+use crate::replay::compare::{Observation, ObservationLanes};
 use crate::replay::result::Outcome;
 use crate::replay::{ceres, data_failure};
 use actors::bosses::ridley::RidleyRun;
@@ -132,7 +132,7 @@ fn has_retreat_backdrop(own: &played::State, run: Option<&RidleyRun>) -> bool {
 pub(crate) fn colours(
     record: &FrameRecord,
     video: &Video,
-    (expected, actual): (&mut Vec<Observation>, &mut Vec<Observation>),
+    ObservationLanes { expected, actual }: ObservationLanes<&mut Vec<Observation>>,
 ) -> Result<(), Outcome> {
     if word(&record.wram, 0x0fa8)? == 0xaa11 && word(&record.wram, 0x0f78)? == 0xe13f {
         room_colours(record, video, expected, actual)

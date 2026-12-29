@@ -261,7 +261,17 @@ impl Witness {
                 "enabled shaft picture did not write the batch",
             ))
         } else {
-            compare(cut, (left, right.state), (output, &right_output))
+            compare(
+                cut,
+                Sides {
+                    left,
+                    right: right.state,
+                },
+                Sides {
+                    left: output,
+                    right: &right_output,
+                },
+            )
         }
     }
 
@@ -295,10 +305,18 @@ impl Witness {
     }
 }
 
+struct Sides<T> {
+    left: T,
+    right: T,
+}
+
 fn compare(
     cut: u64,
-    (left, right): (&played::State, &played::State),
-    (output, paired): (&played::Outputs, &played::Outputs),
+    Sides { left, right }: Sides<&played::State>,
+    Sides {
+        left: output,
+        right: paired,
+    }: Sides<&played::Outputs>,
 ) -> Result<(), Outcome> {
     macro_rules! fields {
         ($kind:literal, $a:expr, $b:expr; $($($field:ident).+),+ $(,)?) => {

@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use super::{Outcome, Video, WALL_COLOURS, colours};
+use super::{ObservationLanes, Outcome, Video, WALL_COLOURS, colours};
 use crate::replay::compared;
 use crate::replay::played::colours::visible::Sample;
 use crate::replay::played::tests::{RoomFixture, play_span};
@@ -38,9 +38,19 @@ fn the_stopped_retreat_compares_the_visible_wall_colours() -> Result<(), Outcome
 }
 
 fn checked_colours(record: &oracle_record::FrameRecord, video: &Video) -> Result<(), Outcome> {
-    let (mut expected, mut actual) = (Vec::new(), Vec::new());
-    colours(record, video, (&mut expected, &mut actual))?;
-    compared(record.index, &expected, &actual)
+    let mut lanes = ObservationLanes {
+        expected: Vec::new(),
+        actual: Vec::new(),
+    };
+    colours(
+        record,
+        video,
+        ObservationLanes {
+            expected: &mut lanes.expected,
+            actual: &mut lanes.actual,
+        },
+    )?;
+    compared(record.index, &lanes.expected, &lanes.actual)
 }
 
 fn unused_wall_slot(shown: &[Sample]) -> usize {
