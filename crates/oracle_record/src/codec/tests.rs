@@ -107,7 +107,7 @@ fn named_frame_tags_and_apu_ports_are_checked() {
         (apu_kind + 1, WireField::ApuPort, 1, [4, 5, b'?']),
     ] {
         let name = field.name();
-        assert_eq!(bytes[offset], encoded, "{name}");
+        assert_eq!(bytes.get(offset), Some(&encoded), "{name}");
         for tag in candidates {
             let malformed = crate::with_byte(&bytes, offset, tag).expect(name);
             assert_eq!(
