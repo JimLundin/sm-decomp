@@ -340,7 +340,7 @@ pub(super) struct PassageReceivers<'a> {
 
 impl play::PassageRoom for PassageReceivers<'_> {
     type Pad = PadAndCover;
-    type Hud = OutOfPlayInputs<'static>;
+    type Hud = OutOfPlayInputs;
 
     fn jump_history(&mut self, drawn: &mut player::State, _: &Report) {
         passage::write_jump_history(drawn, self.visit, self.held);

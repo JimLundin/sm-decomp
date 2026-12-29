@@ -143,7 +143,7 @@ impl super::State {
     }
 }
 
-pub(super) fn out_of_play(report: &rooms::doors::Report) -> OutOfPlayInputs<'static> {
+pub(super) fn out_of_play(report: &rooms::doors::Report) -> OutOfPlayInputs {
     OutOfPlayInputs {
         mini_map_turned_on: play::passage_minimap(report.minimap_on),
         new_area: NewArea::SameArea,
