@@ -75,7 +75,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let window = case.cache_window()?;
     let &first = window.cuts.start();
     let lock = super::read_lock(sources)?;
-    let mut rows = open_rows(sources, &lock, window.row)?;
+    let mut rows = open_rows(sources, &lock, &window.row)?;
     let CarriedFlight { world, last } = carry_flight(sources, &mut rows, window.origin)?;
     let graphics = super::cartridge::load(&sources.rom)?
         .ceres

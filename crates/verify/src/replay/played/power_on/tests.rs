@@ -1092,7 +1092,7 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
     let window = named("discovery/egg-to-page-three").cache_window().unwrap();
     let caret_figure = discovery_caret(&sources);
     let cuts = window.cuts;
-    let mut rows = super::super::open_rows(&sources, &lock, window.row).unwrap();
+    let mut rows = super::super::open_rows(&sources, &lock, &window.row).unwrap();
     let previous = rows.record(window.origin).unwrap();
     let DiscoverySeed { run, scenes } = discovery_seed(
         &sources,

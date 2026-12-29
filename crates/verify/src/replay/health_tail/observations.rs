@@ -201,7 +201,7 @@ struct ObservedTape {
 pub(crate) fn load(
     file: &FixtureFile,
     native: &std::path::Path,
-    window: &Window<'_>,
+    window: &Window,
 ) -> Result<Vec<Expected>, Outcome> {
     let tape: ObservedTape = file.read(native)?;
     if tape.format != "ceres-health-tail-expected-v3"

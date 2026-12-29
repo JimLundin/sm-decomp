@@ -25,7 +25,7 @@ impl TailWitness {
         native: &std::path::Path,
     ) -> Result<std::rc::Rc<[Expected]>, Outcome> {
         let window = crate::replay::index::Window {
-            row: &self.window.row,
+            row: self.window.row.clone(),
             origin: self.window.first.saturating_sub(1),
             cuts: self.window.first..=self.window.last,
         };

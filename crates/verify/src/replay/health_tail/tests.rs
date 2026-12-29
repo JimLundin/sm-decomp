@@ -176,7 +176,7 @@ impl Gauge {
         let assets = crate::replay::cartridge::load(&rom).unwrap();
         let map = hud::map(&assets.screens, &seed.wram).unwrap();
         let window = Window {
-            row: ROW,
+            row: ROW.to_owned(),
             origin: ORIGIN,
             cuts: 993..=994,
         };
