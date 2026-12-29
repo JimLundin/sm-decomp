@@ -1119,11 +1119,9 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
     let sources = crate::replay::played::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
     let index = discovery_cases();
-    let named = |id: &str| {
-        let cases = &index.cases;
-        cases.iter().find(|case| case.id.as_str() == id).unwrap()
-    };
-    let window = named("discovery/egg-to-page-three").cache_window().unwrap();
+    let window = named(&index, "discovery/egg-to-page-three")
+        .cache_window()
+        .unwrap();
     let caret_figure = discovery_caret(&sources);
     let cuts = window.cuts;
     let mut rows = super::super::open_rows(&sources, &lock, &window.row).unwrap();
@@ -1132,7 +1130,7 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
         &sources,
         &lock,
         &previous,
-        named("intro-rooms/fight-first-turn"),
+        &named(&index, "intro-rooms/fight-first-turn"),
     );
     let actors = run.admitted.scenes.actors.as_ref().unwrap();
     let art = actors.discovery.as_ref().unwrap();
@@ -1147,26 +1145,22 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
         first_cut,
         last_cut,
     };
-    let tally = cuts.clone().fold(
-        DiscoveryTally {
-            previous,
-            controller,
-            restored: Vec::new(),
-            restored_release: None,
-            interruptions: 0,
-            releases: 0,
-        },
+    let tally = cuts.fold(
+        DiscoveryTally::starting(previous, controller),
         |tally, cut| play.turn(tally, rows.record(cut).unwrap(), cut),
     );
     assert_eq!(tally.restored.len(), tally.interruptions);
     assert_eq!(tally.releases, 1);
-    crate::replay::played::tests::diagnostic(&format!(
-        "DISCOVERY_LOCAL cuts={} interrupted_checkpoints={} release_checkpoints={} end={}",
-        cuts.end().saturating_sub(window.origin),
-        tally.restored.len(),
-        usize::from(tally.restored_release.is_some()),
-        cuts.end(),
-    ));
+    tally.report(last_cut, window.origin);
+}
+
+fn named(index: &crate::replay::index::Index, id: &str) -> crate::replay::index::Case {
+    index
+        .cases
+        .iter()
+        .find(|case| case.id.as_str() == id)
+        .unwrap()
+        .clone()
 }
 
 struct DiscoveryPlay {
@@ -1184,6 +1178,29 @@ struct DiscoveryTally {
     restored_release: Option<Production>,
     interruptions: usize,
     releases: usize,
+}
+
+impl DiscoveryTally {
+    const fn starting(previous: oracle_record::FrameRecord, controller: super::Controller) -> Self {
+        Self {
+            previous,
+            controller,
+            restored: Vec::new(),
+            restored_release: None,
+            interruptions: 0,
+            releases: 0,
+        }
+    }
+
+    fn report(&self, end: u64, origin: u64) {
+        crate::replay::played::tests::diagnostic(&format!(
+            "DISCOVERY_LOCAL cuts={} interrupted_checkpoints={} release_checkpoints={} end={}",
+            end.saturating_sub(origin),
+            self.restored.len(),
+            usize::from(self.restored_release.is_some()),
+            end,
+        ));
+    }
 }
 
 impl DiscoveryPlay {
