@@ -141,11 +141,13 @@ impl FadeRow {
     }
 
     const fn is_target_light(self, light: ScreenLight) -> bool {
-        match (self.way, light) {
-            (Way::Brighten, ScreenLight::Lit(level)) => level.get() == Level::FULL.get(),
-            (Way::Darken, ScreenLight::Blank(level)) => level.get() == Level::BLACK.get(),
-            (Way::Brighten, ScreenLight::Blank(_)) | (Way::Darken, ScreenLight::Lit(_)) => false,
-        }
+        matches!(
+            (self.way, light),
+            (Way::Brighten, ScreenLight::Lit(level)) if level.get() == Level::FULL.get()
+        ) || matches!(
+            (self.way, light),
+            (Way::Darken, ScreenLight::Blank(level)) if level.get() == Level::BLACK.get()
+        )
     }
 
     const fn step_interior(self, level: Level) -> Option<Level> {
