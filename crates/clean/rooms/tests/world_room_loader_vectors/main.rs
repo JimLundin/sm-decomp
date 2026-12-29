@@ -1947,7 +1947,7 @@ fn run_load(vector: &Vector, content: &LoaderContent) -> Outcome {
     }
 }
 
-fn built_outcome(parts: RoomParts<'_>, owners: Owners) -> Outcome {
+fn built_outcome(parts: RoomParts, owners: Owners) -> Outcome {
     let built = RoomEntry::build(parts, Some(&owners.blocks.screens), owners.view);
     Outcome {
         owners: Owners {

@@ -29,16 +29,16 @@ pub struct LoadCarry {
 }
 
 #[derive(Debug)]
-pub struct ResolvedRoom<'c, P> {
-    pub parts: RoomParts<'c>,
+pub struct ResolvedRoom<P> {
+    pub parts: RoomParts,
     pub placed: P,
 }
 
 #[derive(Debug)]
-pub struct RoomParts<'c> {
-    pub room: &'c RoomPlan,
-    pub plan: &'c VersionPlan,
-    pub geometry: &'c BuiltRoom,
+pub struct RoomParts {
+    pub room: RoomPlan,
+    pub plan: VersionPlan,
+    pub geometry: BuiltRoom,
     pub door: Option<DoorRule>,
     pub arrival: RoomArrival,
 }
@@ -56,20 +56,20 @@ pub struct RoomArrival {
     pub random: RandomSequence,
 }
 
-impl<'c> LoadTurn<'c> {
+impl LoadTurn<'_> {
     pub fn resolve<P>(
         &self,
         carry: &LoadCarry,
         haze_colour: HazeColour,
         families: impl FnOnce(&Population) -> Option<PopulationAnswer<P>>,
-    ) -> Result<Option<ResolvedRoom<'c, P>>, RoomLoadRefusal> {
+    ) -> Result<Option<ResolvedRoom<P>>, RoomLoadRefusal> {
         let Some(entering) = entering(self.load, self.content)? else {
             return Ok(None);
         };
         let chosen = entering.choose(self.content, self.owner_sets, self.run)?;
         let prepared = self.colours_before_families(&carry.palettes, &chosen)?;
         let mut random = carry.random;
-        let population = self.population(chosen.plan, random);
+        let population = self.population(&chosen.plan, random);
         let answer = families(&population).ok_or(RoomLoadRefusal::FamilyUnsupported)?;
         let laid = Palettes {
             current: prepared.current,
@@ -134,7 +134,7 @@ impl<'c> LoadTurn<'c> {
     fn colours_before_families(
         &self,
         palettes: &Palettes,
-        chosen: &Chosen<'_>,
+        chosen: &Chosen,
     ) -> Result<Palettes, RoomLoadRefusal> {
         let her = &self.content.her;
         let tiles = chosen.tiles.set_after_set();
