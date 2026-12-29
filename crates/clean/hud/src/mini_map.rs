@@ -94,9 +94,11 @@ impl PreviewCell {
     }
 }
 
-const COLUMNS: [i32; 5] = [-2, -1, 0, 1, 2];
-const ROWS: [i32; 3] = [-1, 0, 1];
-pub type OpeningPreview = [[PreviewCell; COLUMNS.len()]; ROWS.len()];
+const PREVIEW_COLUMNS: usize = 5;
+const PREVIEW_ROWS: usize = 3;
+const COLUMNS: [i32; PREVIEW_COLUMNS] = [-2, -1, 0, 1, 2];
+const ROWS: [i32; PREVIEW_ROWS] = [-1, 0, 1];
+pub type OpeningPreview = [[PreviewCell; PREVIEW_COLUMNS]; PREVIEW_ROWS];
 
 fn screen_cell(room: Place, screen: Screen) -> Place {
     at(
