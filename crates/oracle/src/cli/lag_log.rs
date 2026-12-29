@@ -77,21 +77,22 @@ fn decode(record: &[u8; RECORD], expected: u32) -> Result<LagFrame, String> {
         y0,
         y1,
     ] = record;
-    if u32::from_le_bytes([f0, f1, f2, f3]) != expected {
-        return Err(format!("record {expected}: not movie frame {expected}"));
+    if u32::from_le_bytes([f0, f1, f2, f3]) == expected {
+        let input = match &[l0, l1] {
+            b"RD" => Ok(FrameInput::Read),
+            b"LG" => Ok(FrameInput::Unread),
+            _ => Err(format!("record {expected}: unknown input tag")),
+        }?;
+        Ok(LagFrame {
+            frame_counter: u16::from_le_bytes([c0, c1]),
+            nmi_counter: u16::from_le_bytes([n0, n1]),
+            input,
+            game_state: u16::from_le_bytes([g0, g1]),
+            room: u16::from_le_bytes([r0, r1]),
+            x: u16::from_le_bytes([x0, x1]),
+            y: u16::from_le_bytes([y0, y1]),
+        })
+    } else {
+        Err(format!("record {expected}: not movie frame {expected}"))
     }
-    let input = match &[l0, l1] {
-        b"RD" => Ok(FrameInput::Read),
-        b"LG" => Ok(FrameInput::Unread),
-        _ => Err(format!("record {expected}: unknown input tag")),
-    }?;
-    Ok(LagFrame {
-        frame_counter: u16::from_le_bytes([c0, c1]),
-        nmi_counter: u16::from_le_bytes([n0, n1]),
-        input,
-        game_state: u16::from_le_bytes([g0, g1]),
-        room: u16::from_le_bytes([r0, r1]),
-        x: u16::from_le_bytes([x0, x1]),
-        y: u16::from_le_bytes([y0, y1]),
-    })
 }
