@@ -211,7 +211,7 @@ impl super::State {
             doors: passage.doors.clone(),
             station: passage.station,
             map_room: passage.map_room,
-            samus: self.samus.clone(),
+            samus: self.samus,
             camera: self.camera,
             exposure: self.exposure,
             palette: self.palette.clone(),
@@ -223,7 +223,7 @@ impl super::State {
         checkpoint: &PassageCheckpoint,
     ) -> Result<(), canonical::DecodeError> {
         self.passage.restore(checkpoint)?;
-        self.samus = checkpoint.samus.clone();
+        self.samus = checkpoint.samus;
         self.camera = checkpoint.camera;
         self.exposure = checkpoint.exposure;
         self.palette.clone_from(&checkpoint.palette);

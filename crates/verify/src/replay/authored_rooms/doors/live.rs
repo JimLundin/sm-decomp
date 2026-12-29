@@ -134,7 +134,7 @@ impl Scenario {
                 station: self.source.passage.station,
                 map_room: self.source.passage.map_room,
             },
-            samus: self.source.samus.clone(),
+            samus: self.source.samus,
             camera: self.source.camera,
             ..receiver
         };

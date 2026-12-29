@@ -831,7 +831,7 @@ impl State {
                 held: JumpButton::of(work.turn.inputs.held),
                 rules: work.rules,
             },
-            self.samus.clone(),
+            self.samus,
             exports,
         );
         PassageDraw { drawn, pad, hud }

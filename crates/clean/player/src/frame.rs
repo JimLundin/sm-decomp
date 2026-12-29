@@ -21,7 +21,7 @@ use types::{
     WholeEnergy, World,
 };
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct State {
     pub movement: Samus,
     pub appearance: Appearance,

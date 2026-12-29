@@ -577,7 +577,7 @@ fn assert_motion(row: &RoomOrderVector, report: Option<&PlayerReport>) {
 }
 
 fn spinning(appeared: &State) -> State {
-    let state = appeared.clone();
+    let state = *appeared;
     let figure = state.figure;
     let pose = figure.pose;
     State {

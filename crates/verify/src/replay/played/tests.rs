@@ -1397,7 +1397,7 @@ fn first_spin(
     use player::pose::{Action, Sprite, Turn};
     let mut restored = run.restore_room(turn.cut.saturating_sub(1))?;
     let state = run.view()?.state;
-    let before = state.samus.clone();
+    let before = state.samus;
     let energy = state.health.energy.whole;
     let inputs = run.room_inputs(&turn, &state.passage.doors)?;
     let direct = turn.advance(run)?;

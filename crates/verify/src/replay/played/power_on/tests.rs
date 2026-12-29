@@ -899,7 +899,7 @@ fn check_constructed_release(run: &super::Run, cut: u64, input: super::front_end
     actor.carry.selection = selected;
     actor.samus.appearance.cannon = CannonDelay::new(2).unwrap();
     actor.shots.cooldown = ShotCooldown(2);
-    let base = actor.samus.clone();
+    let base = actor.samus;
     let appearance = base.appearance;
     let expected = player::State {
         appearance: player::appearance::Appearance {
@@ -934,7 +934,7 @@ fn check_released_samus(
         1,
         "appearance cannon delay advances once at {cut}"
     );
-    let mut carried = active_actor.samus.clone();
+    let mut carried = active_actor.samus;
     let pending = carried.movement.pending_proposal.take();
     assert_eq!(
         pending
