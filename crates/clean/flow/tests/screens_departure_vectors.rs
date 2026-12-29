@@ -371,7 +371,7 @@ fn check_flight(id: &str, expected: &FlightExpected, run: &HandOn<WholeEnergy, O
     assert_eq!(run.places, places(expected.places), "{id}: places");
     assert_eq!(run.destination, expected.destination, "{id}: destination");
     assert_eq!(expected.colours, Origin::Station, "{id}: colours");
-    assert_eq!(*run.palette, station_palette(), "{id}: colours");
+    assert_eq!(run.palette.as_ref(), &station_palette(), "{id}: colours");
     assert_eq!(run.sprites, expected.sprites, "{id}: sprites");
 }
 
