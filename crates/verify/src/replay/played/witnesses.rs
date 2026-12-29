@@ -289,14 +289,25 @@ pub(super) struct IntroPermissions {
     row: String,
     first_eligible: u64,
     last_intro_work: u64,
-    empty_holds: Vec<[u64; 2]>,
-    begin_only: Vec<u64>,
-    begin_and_room: Vec<u64>,
-    room_and_publish: Vec<u64>,
-    publish_only: Vec<u64>,
+    empty_holds: Vec<HeldCuts>,
+    granted: Vec<Grant>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Grant {
+    permission: IntroPermission,
+    cuts: Vec<u64>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct HeldCuts {
+    first: u64,
+    last: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub(super) enum IntroPermission {
     Hold,
     Begin,
@@ -348,8 +359,8 @@ const GROUPED: [IntroPermission; 4] = [
     IntroPermission::Publish,
 ];
 
-fn is_hold_before([_, earlier_last]: &[u64; 2], [later_first, _]: &[u64; 2]) -> bool {
-    earlier_last < later_first
+const fn is_hold_before(earlier: &HeldCuts, later: &HeldCuts) -> bool {
+    earlier.last < later.first
 }
 
 impl IntroPermissions {
@@ -362,12 +373,25 @@ impl IntroPermissions {
                 .iter()
                 .all(|&hold| self.is_hold_eligible(hold))
             && self.empty_holds.is_sorted_by(is_hold_before)
+            && self.granted.len() == GROUPED.len()
             && GROUPED
                 .into_iter()
-                .all(|permission| self.is_group_eligible(self.cuts(permission)))
+                .all(|permission| self.is_granted_once(permission))
+            && self
+                .granted
+                .iter()
+                .all(|grant| self.is_group_eligible(&grant.cuts))
     }
 
-    fn is_hold_eligible(&self, [first, last]: [u64; 2]) -> bool {
+    fn is_granted_once(&self, permission: IntroPermission) -> bool {
+        self.granted
+            .iter()
+            .filter(|grant| grant.permission == permission)
+            .count()
+            == 1
+    }
+
+    fn is_hold_eligible(&self, HeldCuts { first, last }: HeldCuts) -> bool {
         self.is_cut_eligible(first) && self.is_cut_eligible(last) && first <= last
     }
 
@@ -376,12 +400,13 @@ impl IntroPermissions {
     }
 
     fn cuts(&self, permission: IntroPermission) -> &[u64] {
-        match permission {
-            IntroPermission::Hold => &[],
-            IntroPermission::Begin => &self.begin_only,
-            IntroPermission::BeginAndRoom => &self.begin_and_room,
-            IntroPermission::RoomAndPublish => &self.room_and_publish,
-            IntroPermission::Publish => &self.publish_only,
+        match self
+            .granted
+            .iter()
+            .find(|grant| grant.permission == permission)
+        {
+            Some(grant) => &grant.cuts,
+            None => &[],
         }
     }
 
@@ -397,7 +422,7 @@ impl IntroPermissions {
         let hold = if self
             .empty_holds
             .iter()
-            .any(|&[first, last]| (first..=last).contains(&cut))
+            .any(|hold| (hold.first..=hold.last).contains(&cut))
         {
             Some(IntroPermission::Hold)
         } else {
