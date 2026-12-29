@@ -212,6 +212,15 @@ struct AheadTable {
     turned_far: player::appearance::SpinTurn,
 }
 
+impl AheadTable {
+    const fn ahead(&self) -> Ahead {
+        Ahead {
+            end: self.end,
+            spin_turn: self.turned_far,
+        }
+    }
+}
+
 impl Default for AheadTable {
     fn default() -> Self {
         Self {
@@ -875,13 +884,9 @@ fn run(vector: &Vector, library: &Library) -> Result<(), String> {
     let content = moving_content(&vector.id, given, library);
     let before = before_state(&vector.before, untouched());
     let frame = frame(given, set_of([FramePart::Movement]));
-    let ahead = Ahead {
-        end: vector.ahead.end,
-        spin_turn: vector.ahead.turned_far,
-    };
     assert_eq!(
         Ahead::of(&kept(before), frame.inputs.figure, &content),
-        Ok(ahead),
+        Ok(vector.ahead.ahead()),
         "{}: expected the read-ahead samus-movement asks before its step",
         vector.id
     );
@@ -897,12 +902,7 @@ fn run(vector: &Vector, library: &Library) -> Result<(), String> {
         contact: None,
         dry_colours: None,
     };
-    let actual = MoveOutcome {
-        after,
-        sounds: asked(&outputs),
-        contact: outputs.contact,
-        dry_colours: outputs.dry_colours,
-    };
+    let actual = MoveOutcome::of(after, &outputs);
     if expected == actual {
         cannon_kept(vector, &before, &after)
     } else {
@@ -919,6 +919,17 @@ struct MoveOutcome {
     sounds: Vec<CueId>,
     contact: Option<GraphicalContact>,
     dry_colours: Option<DryColourOutcome>,
+}
+
+impl MoveOutcome {
+    fn of(after: Appearance, outputs: &FrameOutputs) -> Self {
+        Self {
+            after,
+            sounds: asked(outputs),
+            contact: outputs.contact,
+            dry_colours: outputs.dry_colours,
+        }
+    }
 }
 
 fn cannon_kept(vector: &Vector, before: &Appearance, after: &Appearance) -> Result<(), String> {

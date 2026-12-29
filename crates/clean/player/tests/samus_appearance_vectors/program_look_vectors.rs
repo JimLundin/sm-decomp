@@ -382,10 +382,7 @@ impl Cut {
 
     fn play(&self, state: Appearance, looks: &MountedLooks, id: &str) -> ObservedCut {
         let frame = frame(&self.inputs, frame_parts(&self.parts, id));
-        let expected_ahead = Ahead {
-            end: self.ahead.end,
-            spin_turn: self.ahead.turned_far,
-        };
+        let expected_ahead = self.ahead.ahead();
         let before = state.animation.progress;
         for content in [&looks.base, &looks.alternate] {
             assert_eq!(
