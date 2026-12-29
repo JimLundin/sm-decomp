@@ -162,8 +162,7 @@ fn the_affine_reader_uses_the_lower_split_and_physical_publication() -> Result<(
         expected: expected_live,
         actual: actual_live,
     } = affine_publication(&shaft, &live)?;
-    let pivot_changed_picture = expected_live != actual_live;
-    assert!(pivot_changed_picture, "an active tilted pivot");
+    assert!(expected_live.ne(&actual_live), "an active tilted pivot");
     Ok(())
 }
 

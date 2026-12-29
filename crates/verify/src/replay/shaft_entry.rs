@@ -65,8 +65,8 @@ fn recorded(record: &FrameRecord) -> Result<Recorded, Outcome> {
     let get = |at| word(wram, at);
     let sample = get(0x7e1)?;
     Ok(Recorded {
-        hud: BgMode(get(0x55)?.to_le_bytes()[0]),
-        room: BgMode(get(0x56)?.to_le_bytes()[0]),
+        hud: BgMode(low_byte(get(0x55)?)),
+        room: BgMode(low_byte(get(0x56)?)),
         split: recorded_split(wram)?,
         affine: if get(0x783)? == 0 {
             AffineView::Off
@@ -90,6 +90,11 @@ fn recorded(record: &FrameRecord) -> Result<Recorded, Outcome> {
             hold: get(0x7e3)?,
         },
     })
+}
+
+const fn low_byte(value: u16) -> u8 {
+    let [low, _] = value.to_le_bytes();
+    low
 }
 
 fn recorded_split(wram: &[u8]) -> Result<ViewSplit, Outcome> {
@@ -120,6 +125,7 @@ fn observed_state(record: &FrameRecord, view: Recorded) -> Result<State, Outcome
     } else {
         DoorPlacement::Absent
     };
+    let [pivot_x, pivot_y] = view.transform.centre.map(i16::cast_unsigned);
     Ok(State {
         packed_slopes: tilemap::PackedSlopes(Vec::new()),
         placement,
@@ -137,8 +143,8 @@ fn observed_state(record: &FrameRecord, view: Recorded) -> Result<State, Outcome
                 affine: view.affine,
                 transform: ShaftView {
                     pivot: Pair {
-                        x: Wrapping(view.transform.centre[0].cast_unsigned()),
-                        y: Wrapping(view.transform.centre[1].cast_unsigned()),
+                        x: Wrapping(pivot_x),
+                        y: Wrapping(pivot_y),
                     },
                     matrix: view.transform.matrix,
                 },
@@ -159,15 +165,13 @@ fn observed_state(record: &FrameRecord, view: Recorded) -> Result<State, Outcome
 }
 
 fn observed_haze(wram: &[u8]) -> Result<Haze, Outcome> {
-    Ok(
-        if active_program(wram, &[0xdeeb, 0xdefa, 0xdefe])?.is_some() {
-            Haze::Red
-        } else if active_program(wram, &[0xded3, 0xdee2, 0xdee6])?.is_some() {
-            Haze::Ordinary
-        } else {
-            Haze::Absent
+    match active_program(wram, &[0xdeeb, 0xdefa, 0xdefe])? {
+        Some(_) => Ok(Haze::Red),
+        None => match active_program(wram, &[0xded3, 0xdee2, 0xdee6])? {
+            Some(_) => Ok(Haze::Ordinary),
+            None => Ok(Haze::Absent),
         },
-    )
+    }
 }
 
 pub(crate) fn haze_field(haze: Haze) -> Result<Observation, Outcome> {
@@ -198,7 +202,9 @@ struct HudBackground {
     large_tiles: u8,
 }
 
-const HUD_BACKGROUNDS: [HudBackground; 3] = [
+const HUD_LAYERS: usize = 3;
+
+const HUD_BACKGROUNDS: [HudBackground; HUD_LAYERS] = [
     HudBackground {
         layer: Layer::Bg1,
         large_tiles: BG1_LARGE_TILES,
@@ -248,7 +254,7 @@ impl TiledFormat {
 enum Layout {
     Tiled {
         format: TiledFormat,
-        tiles: [Option<TileSize>; HUD_BACKGROUNDS.len()],
+        tiles: [Option<TileSize>; HUD_LAYERS],
         bg3_priority: Option<Bg3Placement>,
     },
     Affine,
@@ -290,19 +296,21 @@ struct Aperture {
 
 impl Aperture {
     fn read(display: &Registers) -> Self {
-        let visible = !display.is_forced_blank() && display.brightness.0 & BRIGHTNESS_BITS != 0;
-        Self {
-            main: if visible {
-                display.main_screen
-            } else {
-                Layers::default()
-            },
-            sub: if visible {
-                display.sub_screen
-            } else {
-                Layers::default()
-            },
+        if Self::is_lit(display) {
+            Self {
+                main: display.main_screen,
+                sub: display.sub_screen,
+            }
+        } else {
+            Self {
+                main: Layers::default(),
+                sub: Layers::default(),
+            }
         }
+    }
+
+    const fn is_lit(display: &Registers) -> bool {
+        !display.is_forced_blank() && display.brightness.0 & BRIGHTNESS_BITS != 0
     }
 
     fn should_read_affine(&self, modes: PictureModes, split: ViewSplit) -> bool {
@@ -320,22 +328,19 @@ impl Aperture {
 
     fn layout(&self, mode: BgMode) -> Option<Layout> {
         if mode.is_mode7() && self.has_layer(Layer::Bg1) {
-            return Some(Layout::Affine);
+            Some(Layout::Affine)
+        } else {
+            self.tiled_layout(mode)
         }
+    }
+
+    fn tiled_layout(&self, mode: BgMode) -> Option<Layout> {
         let format = TiledFormat::read(mode)?;
         let tiles = HUD_BACKGROUNDS.map(|background| self.tile_size(mode, background));
         if tiles.iter().all(Option::is_none) {
             None
         } else {
-            let bg3_priority = match (
-                matches!(format, TiledFormat::ThreePalettedBackgrounds)
-                    && [self.main, self.sub].into_iter().any(bg3_competes),
-                BackgroundMode::read(mode).has_usual_bg3(),
-            ) {
-                (true, true) => Some(Bg3Placement::Usual),
-                (true, false) => Some(Bg3Placement::Front),
-                (false, _) => None,
-            };
+            let bg3_priority = self.bg3_priority(&format, mode);
             Some(Layout::Tiled {
                 format,
                 tiles,
@@ -344,23 +349,49 @@ impl Aperture {
         }
     }
 
+    fn bg3_priority(&self, format: &TiledFormat, mode: BgMode) -> Option<Bg3Placement> {
+        if self.has_competing_bg3(format) {
+            Some(bg3_placement(mode))
+        } else {
+            None
+        }
+    }
+
+    fn has_competing_bg3(&self, format: &TiledFormat) -> bool {
+        matches!(format, TiledFormat::ThreePalettedBackgrounds)
+            && [self.main, self.sub].into_iter().any(is_bg3_competing)
+    }
+
     fn tile_size(
         &self,
         mode: BgMode,
         HudBackground { layer, large_tiles }: HudBackground,
     ) -> Option<TileSize> {
-        if !self.has_layer(layer) {
-            return None;
-        }
-        Some(if mode.0 & large_tiles == 0 {
-            TileSize::Small
+        if self.has_layer(layer) {
+            Some(tile_size_of(mode, large_tiles))
         } else {
-            TileSize::Large
-        })
+            None
+        }
     }
 }
 
-fn bg3_competes(screen: Layers) -> bool {
+const fn tile_size_of(mode: BgMode, large_tiles: u8) -> TileSize {
+    if mode.0 & large_tiles == 0 {
+        TileSize::Small
+    } else {
+        TileSize::Large
+    }
+}
+
+const fn bg3_placement(mode: BgMode) -> Bg3Placement {
+    if BackgroundMode::read(mode).has_usual_bg3() {
+        Bg3Placement::Usual
+    } else {
+        Bg3Placement::Front
+    }
+}
+
+fn is_bg3_competing(screen: Layers) -> bool {
     screen.contains(Layer::Bg3)
         && [Layer::Bg1, Layer::Bg2, Layer::Objects]
             .into_iter()
@@ -405,8 +436,8 @@ pub(crate) fn affine_publication(
     let native = crate::ppu::registers(&record.ppu);
     let wram = &record.wram;
     let modes = PictureModes {
-        hud: BgMode(word(wram, PUBLISHED_HUD_MODE)?.to_le_bytes()[0]),
-        room: BgMode(word(wram, PUBLISHED_ROOM_MODE)?.to_le_bytes()[0]),
+        hud: BgMode(low_byte(word(wram, PUBLISHED_HUD_MODE)?)),
+        room: BgMode(low_byte(word(wram, PUBLISHED_ROOM_MODE)?)),
     };
     let edge = if Aperture::read(&native).should_read_affine(modes, recorded_split(wram)?) {
         Some(PlaneEdge::read(native.mode7))
@@ -424,19 +455,31 @@ pub(crate) fn affine_publication(
 }
 
 pub(crate) fn seeded(record: &FrameRecord) -> Result<State, Outcome> {
-    let mut state = observed(record)?;
-    let (width, cells) = recorded_cells(record)?;
+    let state = observed(record)?;
+    let RecordedCells { width, cells } = recorded_cells(record)?;
     let level: Vec<Block> = cells
-        .map(|(word, mark)| Block::new(u16::from_le_bytes(word), mark))
+        .iter()
+        .map(|&RecordedCell { word, mark }| Block::new(u16::from_le_bytes(word), mark))
         .collect();
-    state.packed_slopes = packed_slopes(&level, width)
+    let slopes = packed_slopes(&level, width)
         .map_err(|_| data_failure(Some(record.index), "shaft packed slopes"))?;
-    Ok(state)
+    Ok(State {
+        packed_slopes: slopes,
+        ..state
+    })
 }
 
-fn recorded_cells(
-    record: &FrameRecord,
-) -> Result<(u16, impl Iterator<Item = ([u8; 2], u8)> + '_), Outcome> {
+struct RecordedCell {
+    word: [u8; 2],
+    mark: u8,
+}
+
+struct RecordedCells {
+    width: u16,
+    cells: Vec<RecordedCell>,
+}
+
+fn recorded_cells(record: &FrameRecord) -> Result<RecordedCells, Outcome> {
     let wram = &record.wram;
     let get = |at| word(wram, at);
     let width = get(source::ROOM_WIDTH_IN_BLOCKS.offset)?;
@@ -453,20 +496,24 @@ fn recorded_cells(
         .and_then(|bytes| bytes.get(..length))
         .ok_or_else(|| data_failure(Some(record.index), "shaft level marks"))?;
     let (chunks, _) = words.as_chunks::<2>();
-    Ok((
+    Ok(RecordedCells {
         width,
-        chunks.iter().zip(marks).map(|(&word, &mark)| (word, mark)),
-    ))
+        cells: Vec::from_iter(
+            chunks
+                .iter()
+                .zip(marks)
+                .map(|(&word, &mark)| RecordedCell { word, mark }),
+        ),
+    })
 }
 
-fn grid(width: u16, cells: impl IntoIterator<Item = ([u8; 2], u8)>) -> Vec<u8> {
-    Vec::from_iter(
-        width.to_le_bytes().into_iter().chain(
-            cells
-                .into_iter()
-                .flat_map(|([low, high], mark)| [low, high, mark]),
-        ),
-    )
+fn grid(RecordedCells { width, cells }: &RecordedCells) -> Vec<u8> {
+    Vec::from_iter(width.to_le_bytes().into_iter().chain(cells.iter().flat_map(
+        |&RecordedCell {
+             word: [low, high],
+             mark,
+         }| [low, high, mark],
+    )))
 }
 
 fn live_grid(
@@ -568,12 +615,12 @@ pub(crate) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome
     let aperture = Aperture::read(&crate::ppu::registers(&record.ppu));
     let fields = view_fields(picture, view.transform, &aperture)?;
     let state = observed_state(record, view)?;
-    let (width, cells) = recorded_cells(record)?;
+    let cells = recorded_cells(record)?;
     Ok(fields
         .into_iter()
         .chain([
             Observation::unframed("shaft-entry.rotation", &state.view.rotation)?,
-            part("cells", grid(width, cells)),
+            part("cells", grid(&cells)),
             Observation::unframed("shaft-entry.placement", &state.placement)?,
             haze_field(state.haze)?,
         ])
