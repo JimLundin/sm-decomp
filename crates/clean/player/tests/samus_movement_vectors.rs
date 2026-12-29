@@ -5488,7 +5488,22 @@ mod spin_end_offers {
                 cinematic_grey: black,
             },
         };
-        let frame = AppearanceFrame {
+        let frame = drawing_frame(figure, figure_after);
+        let updated = update(
+            Appearance::initialized(WholeEnergy::ZERO),
+            &frame,
+            BoostSound::Observed(SoundsWaiting::NONE),
+            &player::appearance::AppearanceModel {
+                content: &content,
+                rules: &AppearanceRules::VANILLA,
+            },
+        )
+        .unwrap();
+        updated.outputs.offers().collect::<Vec<EffectOffer>>()
+    }
+
+    fn drawing_frame(figure: Figure, figure_after: Figure) -> AppearanceFrame {
+        AppearanceFrame {
             inputs: Inputs {
                 figure,
                 figure_after,
@@ -5507,15 +5522,7 @@ mod spin_end_offers {
             parts: set_of([FramePart::Preparation, FramePart::Drawing]),
             item_controls: types::item_controls::ItemControlOutcome::Skipped,
             palette: PaletteOpportunity::Absent,
-        };
-        let updated = update(
-            Appearance::initialized(WholeEnergy::ZERO),
-            (&frame, BoostSound::Observed(SoundsWaiting::NONE)),
-            &content,
-            &AppearanceRules::VANILLA,
-        )
-        .unwrap();
-        updated.outputs.offers().collect::<Vec<EffectOffer>>()
+        }
     }
 
     struct DrawingContent {

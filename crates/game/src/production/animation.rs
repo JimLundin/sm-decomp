@@ -87,8 +87,8 @@ pub(super) fn play(
     rules: &AppearanceRules,
     (frame, waiting): (&AppearanceFrame, sound::SoundsWaiting),
 ) -> Result<FrameOutputs, AppearanceRefusal> {
-    let observed = (frame, BoostSound::Observed(waiting));
-    let updated = player::appearance::update(*state, observed, content, rules)?;
+    let model = player::appearance::AppearanceModel { content, rules };
+    let updated = player::appearance::update(*state, frame, BoostSound::Observed(waiting), &model)?;
     *state = updated.after;
     Ok(updated.outputs)
 }
