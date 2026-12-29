@@ -8,6 +8,8 @@ use crate::replay::played::{
     seed_controller,
     tests::{RoomFixture, play_span},
 };
+use game::state::video::OamEntry;
+use std::ops::BitOrAssign;
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
@@ -54,15 +56,16 @@ fn locked_vent_picture_ignores_a_hidden_tail_but_checks_a_shown_piece() -> Resul
     };
     let baseline = compare(video)?;
     let mut mutated = video.clone();
-    mutated.video.memory.oam.low[hidden].tile ^= 1;
-    mutated.video.memory.oam.low[hidden].attributes ^= 0x0e;
+    let hidden_entry = slot_mut(&mut mutated, hidden);
+    hidden_entry.tile ^= 1;
+    hidden_entry.attributes ^= 0x0e;
     let changed = compare(&mutated)?;
     assert!(
         changed.native == baseline.native && changed.held == baseline.held,
         "hidden vent attributes do not change the visible draw"
     );
 
-    mutated.video.memory.oam.low[visible].x ^= 1;
+    slot_mut(&mut mutated, visible).x ^= 1;
     let difference = Err(Outcome::Difference {
         cut: CUT,
         field: FIELD.into(),
@@ -72,6 +75,16 @@ fn locked_vent_picture_ignores_a_hidden_tail_but_checks_a_shown_piece() -> Resul
     let contested = contested_video(video, visible, span.end);
     assert_eq!(compare(&contested).map(|_| ()), difference);
     Ok(())
+}
+
+fn slot_mut(video: &mut RoomVideo, slot: usize) -> &mut OamEntry {
+    video
+        .video
+        .memory
+        .oam
+        .low
+        .get_mut(slot)
+        .expect("the vent slot is in OAM")
 }
 
 struct VentSlots {
@@ -92,11 +105,15 @@ fn vent_slots(native: &SpritePicture, start: usize) -> VentSlots {
 fn contested_video(video: &RoomVideo, visible: usize, first_free: usize) -> RoomVideo {
     let mut contested = video.clone();
     let objects = &mut contested.video.memory.oam;
-    let y = objects.low[visible].y;
-    for slot in first_free..OAM_SPRITES {
-        objects.low[slot].x = 0;
-        objects.low[slot].y = y;
-        objects.high[slot / 4] |= 3 << (slot % 4).strict_mul(2);
+    let y = objects.low.get(visible).expect("the visible vent slot").y;
+    for (slot, entry) in objects.low.iter_mut().enumerate().skip(first_free) {
+        entry.x = 0;
+        entry.y = y;
+        objects
+            .high
+            .get_mut(slot / 4)
+            .expect("a high OAM byte")
+            .bitor_assign(3 << (slot % 4).strict_mul(2));
     }
     contested
 }
