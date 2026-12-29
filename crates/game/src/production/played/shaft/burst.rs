@@ -25,7 +25,6 @@ pub struct BurstArt {
     art: ShaftBurst,
     #[serde(skip_serializing)]
     clips: EffectClips,
-    #[serde(skip_serializing)]
     fingerprint: ContentFingerprint,
 }
 
