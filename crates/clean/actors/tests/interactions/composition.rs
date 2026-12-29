@@ -112,7 +112,7 @@ impl Input {
         ShaftPictureOpportunity::for_turn(route, self.overlay_turn, elevator)
     }
 
-    fn contributions(&self) -> impl Iterator<Item = ShaftContribution<&str>> {
+    fn contributions(&self) -> Vec<ShaftContribution<&str>> {
         let overlay = self
             .overlay
             .as_deref()
@@ -148,6 +148,7 @@ impl Input {
             .chain(dust)
             .chain(owner_rows)
             .chain(bursts)
+            .collect()
     }
 }
 
