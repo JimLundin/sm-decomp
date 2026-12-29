@@ -63,10 +63,10 @@ use actors::bosses::ridley::flyby::QuakeRequest;
 use actors::bosses::ridley::flyby::{
     FlybyBabyLook, FlybyColourUpdate, FlybyContent, FlybyFrame, FlybyPath, FlybyZoom, GetawayView,
 };
-use actors::bosses::ridley::getaway::GetawayContent;
 use actors::bosses::ridley::getaway::progress::{
     FlybyBabyBeat, FlybyBeats, FlybyProgress, FlybyTurn, FlybyWingBeat, GetawayState, OutOfTheWay,
 };
+use actors::bosses::ridley::getaway::{GetawayBackdrop, GetawayContent};
 use actors::bosses::ridley::outcome::{CeresDefeat, RidleyOutcome};
 use actors::bosses::ridley::phase::{Attack, CoastRuns, FlightPhase, RidleyPassage, RidleyPhase};
 use actors::bosses::ridley::picture_program::PictureProgramKind;
@@ -85,7 +85,9 @@ use actors::bosses::ridley::{
 };
 use actors::door::figure::Figure;
 use actors::door::phase::{Phase, Quarter};
-use actors::door::{CeresDoor, DoorKind, DoorVariant, RidleyDraw, Solidity, Visibility};
+use actors::door::{
+    CeresDoor, DoorKind, DoorProgram, DoorVariant, RidleyDraw, Solidity, Visibility,
+};
 use actors::passage_fade::FadeSteps;
 use actors::population::contact::Her;
 use actors::population::inputs::GameFrames;
@@ -1344,67 +1346,71 @@ struct RidleyPhaseRow {
 }
 
 fn ridley_phase_row(phase: RidleyPhase) -> RidleyPhaseRow {
-    let none = PhaseCells::default();
-    let row = |name, cells| RidleyPhaseRow { phase: name, cells };
+    RidleyPhaseRow {
+        phase: ridley_phase_name(phase),
+        cells: ridley_phase_cells(phase),
+    }
+}
+
+fn ridley_phase_name(phase: RidleyPhase) -> RidleyPhaseName {
     match phase {
-        RidleyPhase::Awake => row(RidleyPhaseName::Awake, none),
-        RidleyPhase::BodyFading { sets, runs } => row(
-            RidleyPhaseName::BodyFading,
-            PhaseCells {
-                sets: Some(sets),
-                runs: Some(runs),
-                ..none
-            },
-        ),
-        RidleyPhase::EyeFading { steps } => row(
-            RidleyPhaseName::EyeFading,
-            PhaseCells {
-                steps: Some(steps.get()),
-                ..none
-            },
-        ),
-        RidleyPhase::FakeRetreat => row(RidleyPhaseName::FakeRetreat, none),
-        RidleyPhase::Retreating => row(RidleyPhaseName::Retreating, none),
-        RidleyPhase::Getaway(GetawayState::GetawayReady(_)) => {
-            row(RidleyPhaseName::GetawayReady, none)
-        }
+        RidleyPhase::Awake => RidleyPhaseName::Awake,
+        RidleyPhase::BodyFading { .. } => RidleyPhaseName::BodyFading,
+        RidleyPhase::EyeFading { .. } => RidleyPhaseName::EyeFading,
+        RidleyPhase::FakeRetreat => RidleyPhaseName::FakeRetreat,
+        RidleyPhase::Retreating => RidleyPhaseName::Retreating,
+        RidleyPhase::Getaway(GetawayState::GetawayReady(_)) => RidleyPhaseName::GetawayReady,
         RidleyPhase::Getaway(_) => panic!("the flyby has its own result row"),
-        RidleyPhase::CoastingAbove(runs) => row(
-            RidleyPhaseName::CoastingAbove,
-            PhaseCells {
-                coast_runs: Some(runs.runs()),
-                ..none
-            },
-        ),
-        RidleyPhase::Attacking(Attack::Fireballs) => row(RidleyPhaseName::Fireballs, none),
-        RidleyPhase::Attacking(Attack::Lunge) => row(RidleyPhaseName::Lunge, none),
-        RidleyPhase::Attacking(Attack::Swoop) => row(RidleyPhaseName::Swoop, none),
-        RidleyPhase::InFlight(FlightPhase::TakingOff) => row(RidleyPhaseName::TakingOff, none),
-        RidleyPhase::InFlight(FlightPhase::Hovering) => row(RidleyPhaseName::Hovering, none),
-        RidleyPhase::InFlight(FlightPhase::Rising) => row(RidleyPhaseName::Rising, none),
-        RidleyPhase::InFlight(FlightPhase::Slowing) => row(RidleyPhaseName::Slowing, none),
-        RidleyPhase::Holding => row(RidleyPhaseName::Holding, none),
-        RidleyPhase::ReadyToRoar { wait } => row(
-            RidleyPhaseName::ReadyToRoar,
-            PhaseCells {
-                wait: Some(wait.runs().into()),
-                ..none
-            },
-        ),
-        RidleyPhase::Roaring { wait } => row(
-            RidleyPhaseName::Roaring,
-            PhaseCells {
-                wait: Some(wait.runs().into()),
-                ..none
-            },
-        ),
-        RidleyPhase::Waiting { wait } => row(
-            RidleyPhaseName::Waiting,
-            PhaseCells {
-                wait: Some(wait.runs()),
-                ..none
-            },
-        ),
+        RidleyPhase::CoastingAbove(_) => RidleyPhaseName::CoastingAbove,
+        RidleyPhase::Attacking(Attack::Fireballs) => RidleyPhaseName::Fireballs,
+        RidleyPhase::Attacking(Attack::Lunge) => RidleyPhaseName::Lunge,
+        RidleyPhase::Attacking(Attack::Swoop) => RidleyPhaseName::Swoop,
+        RidleyPhase::InFlight(FlightPhase::TakingOff) => RidleyPhaseName::TakingOff,
+        RidleyPhase::InFlight(FlightPhase::Hovering) => RidleyPhaseName::Hovering,
+        RidleyPhase::InFlight(FlightPhase::Rising) => RidleyPhaseName::Rising,
+        RidleyPhase::InFlight(FlightPhase::Slowing) => RidleyPhaseName::Slowing,
+        RidleyPhase::Holding => RidleyPhaseName::Holding,
+        RidleyPhase::ReadyToRoar { .. } => RidleyPhaseName::ReadyToRoar,
+        RidleyPhase::Roaring { .. } => RidleyPhaseName::Roaring,
+        RidleyPhase::Waiting { .. } => RidleyPhaseName::Waiting,
+    }
+}
+
+fn ridley_phase_cells(phase: RidleyPhase) -> PhaseCells {
+    let none = PhaseCells::default();
+    match phase {
+        RidleyPhase::BodyFading { sets, runs } => PhaseCells {
+            sets: Some(sets),
+            runs: Some(runs),
+            ..none
+        },
+        RidleyPhase::EyeFading { steps } => PhaseCells {
+            steps: Some(steps.get()),
+            ..none
+        },
+        RidleyPhase::CoastingAbove(runs) => PhaseCells {
+            coast_runs: Some(runs.runs()),
+            ..none
+        },
+        RidleyPhase::ReadyToRoar { wait } => PhaseCells {
+            wait: Some(wait.runs().into()),
+            ..none
+        },
+        RidleyPhase::Roaring { wait } => PhaseCells {
+            wait: Some(wait.runs().into()),
+            ..none
+        },
+        RidleyPhase::Waiting { wait } => PhaseCells {
+            wait: Some(wait.runs()),
+            ..none
+        },
+        RidleyPhase::Attacking(_)
+        | RidleyPhase::Awake
+        | RidleyPhase::Retreating
+        | RidleyPhase::Getaway(_)
+        | RidleyPhase::FakeRetreat
+        | RidleyPhase::Holding
+        | RidleyPhase::InFlight(_) => none,
     }
 }
 
@@ -2056,22 +2062,29 @@ fn vent(row: &VentRow, programs: &VentPrograms) -> Vent {
 }
 
 fn vent_after(vent: Vent, programs: &VentPrograms) -> VentAfter {
-    let observe = |phase, wait, figure, runs| {
-        assert_eq!(
-            vent.shown_puff_figure(programs).map(PuffFigure::get),
-            figure
-        );
-        VentAfter {
-            phase,
-            wait,
-            figure,
-            runs,
-            shown: if vent.shown(programs) {
-                Visibility::Shown
-            } else {
-                Visibility::Hidden
-            },
-        }
+    let phase = vent_phase_after(vent, programs);
+    let after = VentAfter {
+        shown: if vent.shown(programs) {
+            Visibility::Shown
+        } else {
+            Visibility::Hidden
+        },
+        ..phase
+    };
+    assert_eq!(
+        vent.shown_puff_figure(programs).map(PuffFigure::get),
+        after.figure
+    );
+    after
+}
+
+fn vent_phase_after(vent: Vent, programs: &VentPrograms) -> VentAfter {
+    let observe = |phase, wait, figure, runs| VentAfter {
+        phase,
+        wait,
+        figure,
+        runs,
+        shown: Visibility::Hidden,
     };
     match vent.phase {
         VentPhase::AwaitingFirstPuff(wait) => observe(
@@ -2724,6 +2737,25 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
         rules: &rules,
         door_program: program,
     };
+    check_fake_retreat(saved, fight, turn_content);
+    let coast = vectors
+        .iter()
+        .find(|vector| vector.id == "RT-walls")
+        .unwrap();
+    let stopped = coast_to_getaway(coast, &content, turn_content);
+    let ready = stopped.ridley;
+    let backdrop = stopped.backdrop.unwrap();
+    let run = ready.run(frame(8, 0xffff, None, fight), turn_content);
+    check_handed_parts(&run, &ready);
+    let effects = run.getaway.unwrap();
+    let getaway = EffectOffer::usual(CueId::RidleyGetaway);
+    assert_eq!(effects.sound, Some(getaway));
+    assert_ne!(effects.view, GetawayView::Room);
+    check_getaway_walls(effects.stage.unwrap(), backdrop, &rules, program);
+    check_warning_return(run.ridley, fight, turn_content);
+}
+
+fn check_fake_retreat(saved: CeresRidley, fight: Fight, turn_content: RidleySetup) {
     let fake = saved.run(frame(0, 0xffff, None, fight), turn_content);
     assert_eq!(
         fake.ridley,
@@ -2738,12 +2770,14 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
         (fake.hit, fake.tail_places, fake.backdrop),
         (None, None, None)
     );
+}
 
-    let coast = vectors
-        .iter()
-        .find(|vector| vector.id == "RT-walls")
-        .unwrap();
-    let before_coast = ridley(coast, &content);
+fn coast_to_getaway(
+    coast: &Vector,
+    content: &RidleyContent,
+    turn_content: RidleySetup,
+) -> RidleyRun {
+    let before_coast = ridley(coast, content);
     let coasting = CeresRidley {
         ribs: FightRibs {
             beat: RibBeat::Opening,
@@ -2757,8 +2791,10 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
     assert_eq!(stopped.getaway, None, "stopped.getaway must be None");
     assert_eq!(stopped.rib_reveal, Some(RibLook::PartlyOpen));
     assert_eq!(ready.ribs, saved_ribs((RibBeat::Wide, 20)));
-    let backdrop = stopped.backdrop.unwrap();
-    let run = ready.run(frame(8, 0xffff, None, fight), turn_content);
+    stopped
+}
+
+fn check_handed_parts(run: &RidleyRun, ready: &CeresRidley) {
     assert_eq!(run.ridley.baby, ready.baby);
     assert_eq!(run.ridley.flight_tail, ready.flight_tail);
     assert_eq!(run.ridley.wings, ready.wings);
@@ -2775,25 +2811,32 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
     );
     assert_eq!(run.sounds, []);
     assert_eq!((run.hit, run.tail_places, run.backdrop), (None, None, None));
-    let effects = run.getaway.unwrap();
-    let getaway = EffectOffer::usual(CueId::RidleyGetaway);
-    assert_eq!(effects.sound, Some(getaway));
-    assert_ne!(effects.view, GetawayView::Room);
+}
+
+fn check_getaway_walls(
+    stage: Stage,
+    backdrop: GetawayBackdrop,
+    rules: &Rules,
+    program: &DoorProgram,
+) {
     let inputs = Inputs {
-        stage: effects.stage.unwrap(),
+        stage,
         her: point([0, 0]),
         random: 0,
         shake_frames_left: 0,
         ridley: RidleyOutcome::Undefeated,
     };
     for placement in [backdrop.left_wall, backdrop.right_wall] {
-        let turn = placement.door.run(&inputs, &rules, program).unwrap();
+        let turn = placement.door.run(&inputs, rules, program).unwrap();
         assert_eq!(
             turn.door.presentation(program).unwrap().visibility,
             Visibility::Shown
         );
     }
-    let returned = run.ridley.run(frame(12, 0, None, fight), turn_content);
+}
+
+fn check_warning_return(ridley: CeresRidley, fight: Fight, turn_content: RidleySetup) {
+    let returned = ridley.run(frame(12, 0, None, fight), turn_content);
     assert_eq!(
         returned.ridley.phase,
         RidleyPhase::Getaway(GetawayState::WarningReady)
@@ -3522,6 +3565,21 @@ fn restored_fight_advances_the_saved_beat() {
 fn every_vector_passes() {
     let file = vector_file();
     file.check_tilting_room();
+    check_fight_cases(&file);
+    check_station_cases(&file);
+    let _ = vector_file::check_cases(file.later_cases().map(case_result))
+        .expect("every vector case passes");
+    check_ridley_vectors(&file);
+}
+
+fn differences_result(differences: &[String]) -> Result<(), String> {
+    match differences {
+        [] => Ok(()),
+        problems => Err(problems.join("\n")),
+    }
+}
+
+fn check_fight_cases(file: &VectorFile) {
     assert_eq!(file.fight_picture.len(), 24);
     let _ = vector_file::for_each_case(&file.fight_picture, |vector| {
         vector.check(&file.vector);
@@ -3530,6 +3588,9 @@ fn every_vector_passes() {
     assert_eq!(file.fight_ribs.len(), 12);
     let _ = vector_file::for_each_case(&file.fight_ribs, FightRibsVector::check)
         .expect("the vector suite contains cases");
+}
+
+fn check_station_cases(file: &VectorFile) {
     assert_eq!(file.station.len(), 32);
     assert_eq!(file.station_rooms.len(), 4);
     let _ = vector_file::check_cases(
@@ -3537,23 +3598,19 @@ fn every_vector_passes() {
             .iter()
             .map(StationVector::check)
             .chain(file.station_rooms.iter().map(RoomsVector::check))
-            .map(|differences| match differences.as_slice() {
-                [] => Ok(()),
-                problems => Err(problems.join("\n")),
-            }),
+            .map(|differences| differences_result(&differences)),
     )
     .expect("every vector case passes");
     assert_eq!(file.population.len(), 10);
-    let _ =
-        vector_file::check_cases(file.population.iter().map(
-            |vector| match vector.check().as_slice() {
-                [] => Ok(()),
-                differences => Err(differences.join("\n")),
-            },
-        ))
-        .expect("every vector case passes");
-    let _ = vector_file::check_cases(file.later_cases().map(case_result))
-        .expect("every vector case passes");
+    let _ = vector_file::check_cases(
+        file.population
+            .iter()
+            .map(|vector| differences_result(&vector.check())),
+    )
+    .expect("every vector case passes");
+}
+
+fn check_ridley_vectors(file: &VectorFile) {
     let vectors = &file.vector;
     assert_eq!(vectors.len(), 387);
     assert_eq!(
@@ -4066,6 +4123,70 @@ struct InjectedTurn {
     hit: Option<FrameHit>,
 }
 
+fn ridley_turn(at: Slot, row: &OwnTurnRow) -> InjectedTurn {
+    assert_eq!(row.escape, None, "Ridley's turn starts no escape");
+    assert_eq!(row.burst, None, "Ridley's turn starts no burst");
+    let hit = row.hit.as_ref().map(|contact| FrameHit {
+        hit: touch(contact),
+        worth: actors::bosses::ridley::tail::TAIL_DAMAGE,
+        by: at,
+    });
+    let action = ActorAction::Ridley {
+        shake: row.shake.map(shake_start),
+        stage: row.stage,
+        placed: match row.walls {
+            Some(WallPlacement::Place) => Some(placed_walls()),
+            Some(WallPlacement::Unchanged) | None => None,
+        },
+        flyby: row.flyby.map(flyby_requests),
+        sounds: Vec::new(),
+        picture_sound: None,
+        late_room_sound: None,
+    };
+    InjectedTurn { action, hit }
+}
+
+fn warning_turn(row: &OwnTurnRow) -> InjectedTurn {
+    assert_eq!(
+        row.colours
+            .iter()
+            .flatten()
+            .position(|&name| name != ShownName::Glow),
+        None
+    );
+    let action = ActorAction::Warning {
+        defeat: match row.escape {
+            Some(EscapeStart::Starts) => Some(CeresDefeat::MainBoss),
+            Some(EscapeStart::Unchanged) | None => None,
+        },
+        sound: None,
+    };
+    InjectedTurn { action, hit: None }
+}
+
+fn check_beacon_colours(row: &OwnTurnRow) {
+    assert_eq!(
+        row.colours
+            .iter()
+            .flatten()
+            .position(|&name| name != ShownName::Beacon),
+        None
+    );
+}
+
+fn vent_turn(at: Slot, row: &OwnTurnRow) -> InjectedTurn {
+    let touch = row.hit.as_ref().map(touch);
+    let hit = touch.map(|touch_hit| FrameHit {
+        hit: touch_hit,
+        worth: 0,
+        by: at,
+    });
+    InjectedTurn {
+        action: ActorAction::Vent(VentTurn::Unmounted { touch }),
+        hit,
+    }
+}
+
 fn vector_turn(
     at: Slot,
     actor: &StationActor,
@@ -4074,53 +4195,10 @@ fn vector_turn(
 ) -> ActorTurn {
     let InjectedTurn { action, hit } = match actor {
         StationActor::Head(head) => match head.as_ref() {
-            HeadActor::Ridley(_) => {
-                assert_eq!(row.escape, None, "Ridley's turn starts no escape");
-                assert_eq!(row.burst, None, "Ridley's turn starts no burst");
-                let hit = row.hit.as_ref().map(|contact| FrameHit {
-                    hit: touch(contact),
-                    worth: actors::bosses::ridley::tail::TAIL_DAMAGE,
-                    by: at,
-                });
-                let action = ActorAction::Ridley {
-                    shake: row.shake.map(shake_start),
-                    stage: row.stage,
-                    placed: match row.walls {
-                        Some(WallPlacement::Place) => Some(placed_walls()),
-                        Some(WallPlacement::Unchanged) | None => None,
-                    },
-                    flyby: row.flyby.map(flyby_requests),
-                    sounds: Vec::new(),
-                    picture_sound: None,
-                    late_room_sound: None,
-                };
-                InjectedTurn { action, hit }
-            }
-            HeadActor::Warning { .. } => {
-                assert_eq!(
-                    row.colours
-                        .iter()
-                        .flatten()
-                        .position(|&name| name != ShownName::Glow),
-                    None
-                );
-                let action = ActorAction::Warning {
-                    defeat: match row.escape {
-                        Some(EscapeStart::Starts) => Some(CeresDefeat::MainBoss),
-                        Some(EscapeStart::Unchanged) | None => None,
-                    },
-                    sound: None,
-                };
-                InjectedTurn { action, hit: None }
-            }
+            HeadActor::Ridley(_) => ridley_turn(at, row),
+            HeadActor::Warning { .. } => warning_turn(row),
             HeadActor::Lights | HeadActor::Overlay(_) => {
-                assert_eq!(
-                    row.colours
-                        .iter()
-                        .flatten()
-                        .position(|&name| name != ShownName::Beacon),
-                    None
-                );
+                check_beacon_colours(row);
                 let action = ActorAction::Overlay {
                     turn: OverlayTurn {
                         figure: None,
@@ -4136,18 +4214,7 @@ fn vector_turn(
                 InjectedTurn { action, hit: None }
             }
         },
-        StationActor::Room(RoomActor::Vent(_)) => {
-            let touch = row.hit.as_ref().map(touch);
-            let hit = touch.map(|touch_hit| FrameHit {
-                hit: touch_hit,
-                worth: 0,
-                by: at,
-            });
-            InjectedTurn {
-                action: ActorAction::Vent(VentTurn::Unmounted { touch }),
-                hit,
-            }
-        }
+        StationActor::Room(RoomActor::Vent(_)) => vent_turn(at, row),
         StationActor::Room(RoomActor::Door(_) | RoomActor::MountedVent(_)) => {
             panic!("{at:?} does not take an injected turn")
         }
