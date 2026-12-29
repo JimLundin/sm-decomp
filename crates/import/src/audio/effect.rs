@@ -63,9 +63,9 @@ const fn library(group: SoundGroup) -> Library {
 }
 
 pub(super) fn decode(
-    common: &Upload,
-    area: &Upload,
-    resources: &mut Resources,
+    common: &Upload<'_>,
+    area: &Upload<'_>,
+    resources: &mut Resources<'_, '_>,
 ) -> Result<DecodedEffects, Refused> {
     let mut decoding = Decoding::default();
     for OpeningClip { cue, parts } in OPENING_CLIPS {
@@ -73,7 +73,7 @@ pub(super) fn decode(
         let in_cue = |error: Refused| error.in_record(&format!("sound cue {name}"));
         let definition = decoding.alias(cue, parts).map_err(in_cue)?;
         let library = cue_library(common, area, definition.alias.group).map_err(in_cue)?;
-        let clip = clip(&library, definition, resources, &mut decoding.used).map_err(in_cue)?;
+        let clip = clip(library, definition, resources, &mut decoding.used).map_err(in_cue)?;
         let _ = decoding.clips.insert(cue, clip);
     }
     Ok(DecodedEffects {
@@ -106,12 +106,17 @@ impl Decoding {
     }
 }
 
-struct CueLibrary {
-    region: Region,
+#[derive(Clone, Copy)]
+struct CueLibrary<'rom> {
+    region: Region<'rom>,
     directory_end: usize,
 }
 
-fn cue_library(common: &Upload, area: &Upload, group: SoundGroup) -> Result<CueLibrary, Refused> {
+fn cue_library<'rom>(
+    common: &Upload<'rom>,
+    area: &Upload<'_>,
+    group: SoundGroup,
+) -> Result<CueLibrary<'rom>, Refused> {
     let library = library(group);
     if area.has_block_overlap(&library.range) {
         Err(cue_fault())
@@ -124,13 +129,15 @@ fn cue_library(common: &Upload, area: &Upload, group: SoundGroup) -> Result<CueL
 }
 
 fn clip(
-    source: &CueLibrary,
+    source: CueLibrary<'_>,
     definition: ClipSource,
-    resources: &mut Resources,
+    resources: &mut Resources<'_, '_>,
     used: &mut Vec<Range<usize>>,
 ) -> Result<EffectClip, Refused> {
-    let region = &source.region;
-    let directory_end = source.directory_end;
+    let CueLibrary {
+        region,
+        directory_end,
+    } = source;
     let index = usize::from(definition.alias.byte.checked_sub(1).ok_or_else(cue_fault)?);
     let entry = region.start.saturating_add(index.saturating_mul(2));
     let directory = region.slice(region.start..directory_end)?;
@@ -141,7 +148,7 @@ fn clip(
         .map(|part| payload.offset(list.saturating_add(part.saturating_mul(2))))
         .collect::<Result<Vec<usize>, Refused>>()?;
     check_roots(&roots, head)?;
-    let ClipParts { end, parts } = read_parts(&payload, &roots, head, resources)?;
+    let ClipParts { end, parts } = read_parts(payload, &roots, head, resources)?;
     if used.iter().any(|old| list < old.end && old.start < end) {
         Err(cue_fault())
     } else {
@@ -163,10 +170,10 @@ fn check_roots(roots: &[usize], head: usize) -> Result<(), Refused> {
 }
 
 fn read_parts(
-    payload: &Region,
+    payload: Region<'_>,
     roots: &[usize],
     head: usize,
-    resources: &mut Resources,
+    resources: &mut Resources<'_, '_>,
 ) -> Result<ClipParts, Refused> {
     let payload_end = payload.end();
     let mut read = ClipParts {
@@ -204,9 +211,9 @@ fn part_source(roots: &[usize], payload_end: usize, position: usize, root: usize
 impl ClipParts {
     fn add(
         &mut self,
-        payload: &Region,
+        payload: Region<'_>,
         PartSource { root, limit }: PartSource,
-        resources: &mut Resources,
+        resources: &mut Resources<'_, '_>,
     ) -> Result<(), Refused> {
         if root == self.end {
             Ok(())
@@ -247,8 +254,8 @@ struct PartWalk {
 impl PartWalk {
     fn turn(
         &mut self,
-        reader: &mut Reader,
-        resources: &mut Resources,
+        reader: &mut Reader<'_>,
+        resources: &mut Resources<'_, '_>,
     ) -> Option<Result<(), Refused>> {
         match self.end {
             PartEnd::Reading => Some(self.opcode(reader, resources)),
@@ -256,7 +263,11 @@ impl PartWalk {
         }
     }
 
-    fn opcode(&mut self, reader: &mut Reader, resources: &mut Resources) -> Result<(), Refused> {
+    fn opcode(
+        &mut self,
+        reader: &mut Reader<'_>,
+        resources: &mut Resources<'_, '_>,
+    ) -> Result<(), Refused> {
         let [opcode] = reader.take()?;
         match opcode {
             0xff => self.stop(),
@@ -287,7 +298,7 @@ impl PartWalk {
         }
     }
 
-    fn mark_loop(&mut self, reader: &mut Reader) -> Result<(), Refused> {
+    fn mark_loop(&mut self, reader: &mut Reader<'_>) -> Result<(), Refused> {
         let None = self.loop_point else {
             return Err(effect_fault());
         };
@@ -299,7 +310,7 @@ impl PartWalk {
         }
     }
 
-    fn slide(&mut self, reader: &mut Reader) -> Result<(), Refused> {
+    fn slide(&mut self, reader: &mut Reader<'_>) -> Result<(), Refused> {
         match (&self.motion, self.spans.len()) {
             (None, 0) => {
                 let [speed, target] = reader.take()?;
@@ -331,7 +342,7 @@ impl PartWalk {
     }
 }
 
-fn part(mut reader: Reader, resources: &mut Resources) -> Result<DecodedPart, Refused> {
+fn part(mut reader: Reader<'_>, resources: &mut Resources<'_, '_>) -> Result<DecodedPart, Refused> {
     let mut walk = PartWalk {
         spans: Vec::new(),
         loop_point: None,
@@ -345,8 +356,8 @@ fn part(mut reader: Reader, resources: &mut Resources) -> Result<DecodedPart, Re
 }
 
 fn span(
-    reader: &mut Reader,
-    resources: &mut Resources,
+    reader: &mut Reader<'_>,
+    resources: &mut Resources<'_, '_>,
     instrument: u8,
     motion: Option<PitchMotion>,
 ) -> Result<EffectSpan, Refused> {
