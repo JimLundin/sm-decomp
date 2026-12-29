@@ -534,25 +534,22 @@ fn continue_together(
 }
 
 fn replaced_narrowing(effects: &Effects, narrowing: ColourEffectRef) -> EffectContent {
-    let mut changed_content = effects.content.clone();
-    let changed = changed_content.get_mut(&narrowing).unwrap();
+    let original = effects
+        .content
+        .get(&narrowing)
+        .expect("original narrowing effect");
     let replacement = [11, 12, 13].map(|bits| Colour::new(bits).unwrap());
     assert_eq!(
-        changed.replace_colours(StepIndex(0), replacement.first_chunk::<1>().unwrap()),
+        original.with_colours(StepIndex(0), replacement.first_chunk::<1>().unwrap()),
         Err(ColourReplacementRefusal::WrongWidth),
     );
     assert_eq!(
-        changed.replace_colours(StepIndex(2), &replacement),
+        original.with_colours(StepIndex(2), &replacement),
         Err(ColourReplacementRefusal::MissingShow),
     );
-    assert_eq!(
-        changed,
-        effects
-            .content
-            .get(&narrowing)
-            .expect("original narrowing effect")
-    );
-    changed.replace_colours(StepIndex(0), &replacement).unwrap();
+    let changed = original.with_colours(StepIndex(0), &replacement).unwrap();
+    let mut changed_content = effects.content.clone();
+    let _ = changed_content.insert(narrowing, changed);
     changed_content
 }
 
