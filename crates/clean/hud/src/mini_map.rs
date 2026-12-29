@@ -205,7 +205,7 @@ impl HudState {
         if let Some(drawn) = self
             .grid
             .get(HER_CELL)
-            .filter(|_| rules.her_blink.first_half(frame))
+            .filter(|_| rules.her_blink.is_first_half(frame))
         {
             self.grid.set(HER_CELL, drawn.in_colours(BLINK));
         }

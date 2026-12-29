@@ -170,7 +170,7 @@ impl HudState {
     }
 
     fn one_shot_flash(&mut self, rules: &Rules, pictures: &HudPictures, frame: FrameCount) {
-        let colours = if rules.one_shot_flash.first_half(frame) {
+        let colours = if rules.one_shot_flash.is_first_half(frame) {
             PLAIN
         } else {
             HIGHLIGHTED
