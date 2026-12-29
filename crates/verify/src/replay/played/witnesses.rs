@@ -116,12 +116,18 @@ impl FrontEnd {
     }
 
     pub(super) fn hud_publication(&self, place: RowLocation<&str>) -> Option<HudPublication> {
-        if place.row != self.opening_hud.row {
-            None
-        } else if place.local_cut == self.opening_hud.first {
-            Some(HudPublication::Published)
+        if place.row == self.opening_hud.row {
+            Some(self.opening_publication(place.local_cut))
         } else {
-            Some(HudPublication::Held)
+            None
+        }
+    }
+
+    const fn opening_publication(&self, cut: u64) -> HudPublication {
+        if cut == self.opening_hud.first {
+            HudPublication::Published
+        } else {
+            HudPublication::Held
         }
     }
 
@@ -182,9 +188,9 @@ impl Witnesses {
     }
 
     pub(crate) fn is_valid(&self) -> bool {
-        matches!(&self.room_video, Some(witnesses) if witnesses.is_valid())
-            && matches!(&self.shaft, Some(witnesses) if witnesses.is_valid())
-            && matches!(&self.front_end, Some(witnesses) if witnesses.is_valid())
+        matches!(self.room_video.as_ref(), Some(witnesses) if witnesses.is_valid())
+            && matches!(self.shaft.as_ref(), Some(witnesses) if witnesses.is_valid())
+            && matches!(self.front_end.as_ref(), Some(witnesses) if witnesses.is_valid())
             && self.preparation.is_valid()
             && !self.passages.is_empty()
             && self
@@ -244,13 +250,16 @@ struct Catalogue {
     played_witnesses: Option<Witnesses>,
 }
 
+fn catalogue_failure() -> Outcome {
+    data_failure(None, "played witness catalogue")
+}
+
 fn parse(text: &str) -> Result<Witnesses, Outcome> {
-    let bad = || data_failure(None, "played witness catalogue");
-    let index: Catalogue = toml::from_str(text).map_err(|_| bad())?;
+    let index: Catalogue = toml::from_str(text).map_err(|_| catalogue_failure())?;
     if index.format == crate::replay::index::CURRENT_FORMAT {
-        Witnesses::resolve(index.played_witnesses).map_err(|_| bad())
+        Witnesses::resolve(index.played_witnesses).map_err(|_| catalogue_failure())
     } else {
-        Err(bad())
+        Err(catalogue_failure())
     }
 }
 
@@ -332,9 +341,15 @@ impl IntroPermission {
     }
 }
 
-struct IntroPermissionGroup<'a> {
-    cuts: &'a [u64],
-    permission: IntroPermission,
+const GROUPED: [IntroPermission; 4] = [
+    IntroPermission::Begin,
+    IntroPermission::BeginAndRoom,
+    IntroPermission::RoomAndPublish,
+    IntroPermission::Publish,
+];
+
+fn is_hold_before([_, earlier_last]: &[u64; 2], [later_first, _]: &[u64; 2]) -> bool {
+    earlier_last < later_first
 }
 
 impl IntroPermissions {
@@ -346,43 +361,28 @@ impl IntroPermissions {
                 .empty_holds
                 .iter()
                 .all(|&hold| self.is_hold_eligible(hold))
-            && self.empty_holds.is_sorted_by(|a, b| a[1] < b[0])
-            && self
-                .groups()
-                .iter()
-                .all(|group| self.is_group_eligible(group))
+            && self.empty_holds.is_sorted_by(is_hold_before)
+            && GROUPED
+                .into_iter()
+                .all(|permission| self.is_group_eligible(self.cuts(permission)))
     }
 
     fn is_hold_eligible(&self, [first, last]: [u64; 2]) -> bool {
         self.is_cut_eligible(first) && self.is_cut_eligible(last) && first <= last
     }
 
-    fn is_group_eligible(
-        &self,
-        IntroPermissionGroup { cuts, .. }: &IntroPermissionGroup<'_>,
-    ) -> bool {
+    fn is_group_eligible(&self, cuts: &[u64]) -> bool {
         cuts.is_sorted_by(PartialOrd::lt) && cuts.iter().all(|&cut| self.is_cut_eligible(cut))
     }
 
-    const fn groups(&self) -> [IntroPermissionGroup<'_>; 4] {
-        [
-            IntroPermissionGroup {
-                cuts: self.begin_only.as_slice(),
-                permission: IntroPermission::Begin,
-            },
-            IntroPermissionGroup {
-                cuts: self.begin_and_room.as_slice(),
-                permission: IntroPermission::BeginAndRoom,
-            },
-            IntroPermissionGroup {
-                cuts: self.room_and_publish.as_slice(),
-                permission: IntroPermission::RoomAndPublish,
-            },
-            IntroPermissionGroup {
-                cuts: self.publish_only.as_slice(),
-                permission: IntroPermission::Publish,
-            },
-        ]
+    fn cuts(&self, permission: IntroPermission) -> &[u64] {
+        match permission {
+            IntroPermission::Hold => &[],
+            IntroPermission::Begin => &self.begin_only,
+            IntroPermission::BeginAndRoom => &self.begin_and_room,
+            IntroPermission::RoomAndPublish => &self.room_and_publish,
+            IntroPermission::Publish => &self.publish_only,
+        }
     }
 
     fn is_cut_eligible(&self, cut: u64) -> bool {
@@ -405,14 +405,9 @@ impl IntroPermissions {
         };
         hold.into_iter()
             .chain(
-                self.groups()
+                GROUPED
                     .into_iter()
-                    .filter(|IntroPermissionGroup { cuts, .. }| cuts.binary_search(&cut).is_ok())
-                    .map(
-                        |IntroPermissionGroup {
-                             permission: offer, ..
-                         }| offer,
-                    ),
+                    .filter(|&permission| self.cuts(permission).binary_search(&cut).is_ok()),
             )
             .collect()
     }

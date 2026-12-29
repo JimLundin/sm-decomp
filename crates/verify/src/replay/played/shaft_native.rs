@@ -227,7 +227,7 @@ impl MountedOffset {
 fn fields(
     overlay: Overlay,
     rotation: Rotation,
-    mount_offsets: impl IntoIterator<Item = MountedOffset>,
+    mount_offsets: Vec<MountedOffset>,
     events: Events,
 ) -> Result<Vec<Observation>, Outcome> {
     let part = |name: &str, bytes: Vec<u8>| Observation {
@@ -323,22 +323,9 @@ pub(crate) fn actual(
     let head = actors
         .overlay()
         .ok_or_else(|| data_failure(None, "shaft overlay slot"))?;
-    let overlay = match head.phase {
-        ShaftOverlayPhase::Opening => Overlay::Opening,
-        ShaftOverlayPhase::Hidden => Overlay::Hidden,
-        ShaftOverlayPhase::Rumbling {
-            remaining,
-            wait,
-            point,
-        } => Overlay::Rumble {
-            left: u16::from(remaining.get()),
-            wait: u16::from(wait.get()),
-            next: point,
-        },
-    };
     let rotation = shaft.rotation;
     let mut observations = fields(
-        overlay,
+        overlay_of(head.phase),
         Rotation {
             turning: rotation.mode,
             direction: rotation.direction,
@@ -347,17 +334,15 @@ pub(crate) fn actual(
             hold: rotation.hold,
             matrix: rotation.view.matrix,
         },
-        actors.mounted_vents().map(|(slot, vent)| MountedOffset {
-            slot: u16::from(slot.ordinal()),
-            offset: vent.offset.0,
-        }),
+        actors
+            .mounted_vents()
+            .map(|(slot, vent)| MountedOffset {
+                slot: u16::from(slot.ordinal()),
+                offset: vent.offset.0,
+            })
+            .collect(),
         Events {
-            placement: if matches!(outputs, Some(out) if out.station.shaft_overlay_placement.is_some())
-            {
-                Placement::New
-            } else {
-                Placement::Retained
-            },
+            placement: placement(outputs),
             reach: outputs
                 .and_then(|out| out.blackout_handoff.as_ref())
                 .map(handoff_reach),
@@ -373,6 +358,30 @@ pub(crate) fn actual(
     observations.extend(effect_pool::actual(shaft.effects.slots())?);
     observations.extend(clocks(actors).map(|(slot, actor)| clock(slot, actor.count, actor.shake)));
     Ok(observations)
+}
+
+const fn placement(outputs: Option<&Outputs>) -> Placement {
+    if matches!(outputs, Some(out) if out.station.shaft_overlay_placement.is_some()) {
+        Placement::New
+    } else {
+        Placement::Retained
+    }
+}
+
+fn overlay_of(phase: ShaftOverlayPhase) -> Overlay {
+    match phase {
+        ShaftOverlayPhase::Opening => Overlay::Opening,
+        ShaftOverlayPhase::Hidden => Overlay::Hidden,
+        ShaftOverlayPhase::Rumbling {
+            remaining,
+            wait,
+            point,
+        } => Overlay::Rumble {
+            left: u16::from(remaining.get()),
+            wait: u16::from(wait.get()),
+            next: point,
+        },
+    }
 }
 
 pub(super) fn clocks(
@@ -398,6 +407,11 @@ fn clock(slot: usize, count: u16, shake: u16) -> Observation {
             .chain(shake.to_le_bytes())
             .collect(),
     }
+}
+
+#[cfg(test)]
+fn population_failure(cut: u64) -> Outcome {
+    data_failure(Some(cut), "shaft population contents")
 }
 
 #[cfg(test)]
@@ -427,20 +441,20 @@ fn check_placement(
     let vents = super::steam::decode_shaft(&installed.wram, &assets.looks.shaft_vents.programs)?;
     let progress = crate::replay::progress::decode(&before.wram)?;
     let view = crate::replay::shaft_entry::observed(before)?.view;
-    let unknown = || data_failure(Some(installed.index), "shaft population contents");
     let room = rooms
         .world
         .doorway(FALLING_TILE_TO_ELEVATOR)
         .and_then(|doorway| rooms.world.room(doorway.room))
-        .ok_or_else(unknown)?;
+        .ok_or_else(|| population_failure(installed.index))?;
     let version = super::seed::version_of(room, Some(FALLING_TILE_TO_ELEVATOR), &progress)
-        .ok_or_else(unknown)?;
+        .ok_or_else(|| population_failure(installed.index))?;
     let _ = view;
     let population = actors::Population {
         entries: version.population.clone(),
         random: placed_random.number,
     };
-    let colours = game::content::loader::ceres_colours(&rooms.actors).map_err(|_| unknown())?;
+    let colours = game::content::loader::ceres_colours(&rooms.actors)
+        .map_err(|_| population_failure(installed.index))?;
     let (placing, reply) = actors::answer_population(
         &population,
         actors::population::roster::StationProgress {
@@ -477,13 +491,15 @@ fn check_placement(
             .and_then(|field| field.read(&installed.wram))
             .map_err(|_| data_failure(Some(installed.index), "shaft mount tag"))?;
         let expected = match vent.facing {
-            actors::vent::puff::VentFacing::Left => 4,
-            actors::vent::puff::VentFacing::Right => 5,
-            actors::vent::puff::VentFacing::Up | actors::vent::puff::VentFacing::Down => {
-                panic!("shaft vent slot {slot} has nonhorizontal facing")
-            }
+            actors::vent::puff::VentFacing::Left => Some(4),
+            actors::vent::puff::VentFacing::Right => Some(5),
+            actors::vent::puff::VentFacing::Up | actors::vent::puff::VentFacing::Down => None,
         };
-        assert_eq!(tag, expected, "shaft vent slot {slot} mounted tag");
+        assert_ne!(
+            expected, None,
+            "shaft vent slot {slot} has nonhorizontal facing"
+        );
+        assert_eq!(Some(tag), expected, "shaft vent slot {slot} mounted tag");
     }
     assert_eq!(
         anchor,
