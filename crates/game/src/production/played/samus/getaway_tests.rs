@@ -48,7 +48,7 @@ impl GetawayFixture {
             ..tests::inputs(button::RIGHT)
         };
         let cue = GetawayInputs {
-            pass: Some(GetawayPass),
+            pass: Some(GetawayPass::Due),
             ..NO_PASS
         };
         let _ = self.step(her, &at_arm, cue).unwrap();
@@ -88,7 +88,7 @@ fn the_pass_keeps_ordinary_travel_and_the_next_turn_reads_the_completed_position
     let mut ordinary = her;
     let expected = fixture.step(&mut ordinary, &inputs, NO_PASS).unwrap();
     let arm = GetawayInputs {
-        pass: Some(GetawayPass),
+        pass: Some(GetawayPass::Due),
         ..NO_PASS
     };
     let armed = fixture.step(&mut her, &inputs, arm).unwrap();

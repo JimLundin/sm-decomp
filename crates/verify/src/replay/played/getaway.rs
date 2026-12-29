@@ -105,7 +105,7 @@ fn getaway_inputs(wram: &[u8]) -> Result<GetawayInputs, Outcome> {
         waiting: appearance::sounds_waiting(wram)?,
         view_left: Wrapping(word(wram, VIEW_LEFT)?),
         pass: match (flyby, picture_cursor) {
-            (FLYBY_FLYING, FLYBY_LAST_PICTURE) => Some(GetawayPass),
+            (FLYBY_FLYING, FLYBY_LAST_PICTURE) => Some(GetawayPass::Due),
             _ => None,
         },
         slowdown,
