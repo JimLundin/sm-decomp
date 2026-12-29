@@ -23,7 +23,7 @@ enum PadRelease {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct ElevatorPadProgramVector {
+pub(crate) struct PadProgramVector {
     pub id: String,
     #[serde(rename = "source")]
     pub _source: Source,
@@ -396,7 +396,7 @@ fn show_index(row: usize) -> StepIndex {
     StepIndex(row.checked_sub(1).expect("show rows start at one"))
 }
 
-impl ElevatorPadProgramVector {
+impl PadProgramVector {
     pub(crate) fn check(&self) {
         self.assert_one_check();
         match &self.invalid {

@@ -11,7 +11,7 @@ mod vent_fixture;
 use std::cmp::Ordering;
 
 use crate::door_vectors::{DoorProgramVector, MovementContactRow, PowerContactRow};
-use crate::support::elevator_pad_program::{ElevatorPadProgramVector, SavedPad};
+use crate::support::elevator_pad_program::{PadProgramVector, SavedPad};
 use crate::support::fade::FadeStepsVector;
 use crate::support::figure_vectors::{
     FigureColourVector, FigureVector, MultipartVector, PuffRow, puff_figures,
@@ -150,7 +150,7 @@ struct VectorFile {
     warning_program: Vec<ProgramVector>,
     population: Vec<PopulationVector>,
     steam_program: Vec<SteamProgramVector>,
-    elevator_pad_program: Vec<ElevatorPadProgramVector>,
+    elevator_pad_program: Vec<PadProgramVector>,
 }
 
 impl VectorFile {
