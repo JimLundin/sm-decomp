@@ -74,59 +74,48 @@ pub(crate) enum Join {
     },
 }
 
-struct Declared<'a> {
-    provider: InputProvider,
-    segments: &'a [Segment],
-}
-
 impl Join {
-    fn declared(&self) -> Option<Declared<'_>> {
+    fn provider(&self) -> Option<InputProvider> {
         match self {
-            Self::Room { records, .. } if records.len() == Some(2) => Some(Declared {
-                provider: InputProvider::IntroRoomJoinInputs,
-                segments: std::slice::from_ref(records),
-            }),
-            Self::Playback { segments } => Some(Declared {
-                provider: InputProvider::CinematicActorOpportunities,
-                segments,
-            }),
-            Self::Discovery { segments } => Some(Declared {
-                provider: InputProvider::DiscoveryInputs,
-                segments,
-            }),
-            Self::Flashback { handoff, segments }
+            Self::Room { records, .. } if records.len() == Some(2) => {
+                Some(InputProvider::IntroRoomJoinInputs)
+            }
+            Self::Playback { .. } => Some(InputProvider::CinematicActorOpportunities),
+            Self::Discovery { .. } => Some(InputProvider::DiscoveryInputs),
+            Self::Flashback { handoff, .. }
                 if !handoff.row.is_empty() && handoff.cut != u64::MAX =>
             {
-                Some(Declared {
-                    provider: InputProvider::FlashbackInputs,
-                    segments,
-                })
+                Some(InputProvider::FlashbackInputs)
             }
             Self::Room { .. } | Self::Flashback { .. } => None,
         }
     }
 
+    fn segments(&self) -> &[Segment] {
+        match self {
+            Self::Room { records, .. } => std::slice::from_ref(records),
+            Self::Playback { segments }
+            | Self::Discovery { segments }
+            | Self::Flashback { segments, .. } => segments,
+        }
+    }
+
     pub(crate) fn is_valid(&self, case: &Case) -> bool {
-        let (Some(first), Some(Declared { provider, segments })) =
-            (case.first_cut(), self.declared())
-        else {
-            return false;
-        };
-        let Some(length) = case
-            .end
-            .cut_inclusive
-            .checked_sub(first)
-            .and_then(|span| span.checked_add(1))
-        else {
-            return false;
-        };
-        matches!(case.start, Start::CacheCut { .. })
-            && case.inputs == provider
-            && segments.iter().all(|s| !s.row.is_empty())
-            && segments
-                .iter()
-                .try_fold(0u64, |count, s| count.checked_add(s.len()?))
-                == Some(length)
+        let length = case
+            .first_cut()
+            .and_then(|first| case.end.cut_inclusive.checked_sub(first))
+            .and_then(|span| span.checked_add(1));
+        length.is_some()
+            && matches!(case.start, Start::CacheCut { .. })
+            && self.provider() == Some(case.inputs)
+            && self.segments().iter().all(|s| !s.row.is_empty())
+            && self.record_count() == length
+    }
+
+    fn record_count(&self) -> Option<u64> {
+        self.segments()
+            .iter()
+            .try_fold(0u64, |count, s| count.checked_add(s.len()?))
     }
 }
 

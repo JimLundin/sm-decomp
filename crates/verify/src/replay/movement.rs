@@ -806,9 +806,13 @@ fn expected_field(
 ) -> Result<Observation, Outcome> {
     use player::movement::Direction;
 
-    let quantity = |value: i64| Ok(Observation::quantity(field, value));
-    let fixed_at = |whole, fraction| quantity(i64::from(fixed(wram, whole, fraction)?.0));
-    let travel = |direction: Direction| quantity(i64::from(travels[direction].0.0));
+    let fixed_at = |whole, fraction| Ok(fixed_observation(field, fixed(wram, whole, fraction)?));
+    let travel = |direction: Direction| {
+        Ok(fixed_observation(
+            field,
+            travel_distance(travels[direction]),
+        ))
+    };
     match field {
         "movement.position.x" => fixed_at(source::SAMUS_X_POS, source::SAMUS_X_SUBPOS),
         "movement.position.y" => fixed_at(source::SAMUS_Y_POS, source::SAMUS_Y_SUBPOS),
@@ -825,6 +829,16 @@ fn expected_field(
         LANDING_FLOOR => landing_floor(recorded_floor(wram)?),
         _ => Err(data_failure(None, "movement observation scope")),
     }
+}
+
+fn fixed_observation(field: &str, Wrapping(raw): Fixed) -> Observation {
+    Observation::quantity(field, i64::from(raw))
+}
+
+const fn travel_distance(
+    player::movement::TravelDistance(distance): player::movement::TravelDistance,
+) -> Fixed {
+    distance
 }
 
 fn pose_field(wram: &[u8], field: &str) -> Result<Observation, Outcome> {
