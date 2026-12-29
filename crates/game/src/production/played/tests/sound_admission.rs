@@ -81,7 +81,7 @@ fn advance(
     let frame = Frame {
         inputs: &inputs(types::Buttons::default()),
         passing,
-        hud: &hud_frame(),
+        hud: hud_frame(),
     };
     let cut = RoomCut {
         pictures: PictureSinks {

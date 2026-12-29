@@ -428,7 +428,7 @@ fn compare_look(
         production::played::Frame {
             inputs: &inputs,
             passing: &passing,
-            hud: &hud,
+            hud,
         },
         &turn,
     )?;
@@ -454,7 +454,7 @@ fn compare_look(
     let prepare = production::played::Frame {
         inputs: &inputs,
         passing: &held,
-        hud: &hud,
+        hud,
     };
     let _ = plain_pending.advance_room(prepare, &turn)?;
     let RoomOutput { room: prepared, .. } = mounted_pending.advance_room(prepare, &turn)?;

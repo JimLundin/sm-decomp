@@ -364,7 +364,7 @@ fn check_room_picture(
         let _ = run.advance_room(
             game::production::played::Frame {
                 inputs: &inputs,
-                hud: &hud,
+                hud,
                 passing: &passing,
             },
             &turn,

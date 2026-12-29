@@ -698,7 +698,7 @@ pub(super) fn play_with(
         turn: Frame {
             inputs: &inputs(held),
             passing: &passing(),
-            hud: &hud_frame(),
+            hud: hud_frame(),
         },
         content,
         rules: &rules(),
@@ -812,7 +812,7 @@ impl RoomFixture {
                 turn: Frame {
                     inputs,
                     passing,
-                    hud: &hud_frame(),
+                    hud: hud_frame(),
                 },
                 content,
                 rules: &rules(),
@@ -1119,7 +1119,7 @@ fn station_rejects_scoped_cartridges_and_binds_movement_before_item_buttons() {
         assert_eq!(station.hud.buttons.cancel, expected_cancel);
         let frame = Frame {
             inputs: &station.inputs,
-            hud: &station.hud,
+            hud: station.hud,
             passing: &work,
         };
         let _ = resumed
@@ -1208,7 +1208,7 @@ fn production_restores_a_room_and_advances_without_the_original_owner() {
     let frame = Frame {
         inputs: &inputs,
         passing: &passing,
-        hud: &hud,
+        hud,
     };
 
     let _ = live
@@ -1454,7 +1454,7 @@ fn selected_population_commits_the_supplementary_turn_once() {
     let cut = |given| Frame {
         inputs: given,
         passing: &passing,
-        hud: &hud,
+        hud,
     };
     let video = seeded.video;
     let mut live = entry.admit(approaching.clone(), video.clone(), seeded.content.clone());

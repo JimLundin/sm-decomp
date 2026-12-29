@@ -1700,7 +1700,7 @@ impl Run {
                 let frame = played::Frame {
                     inputs: &inputs,
                     passing,
-                    hud: &hud,
+                    hud,
                 };
                 let result = self.advance_room(frame, turn)?;
                 #[cfg(test)]

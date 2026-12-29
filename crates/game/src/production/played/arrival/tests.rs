@@ -83,7 +83,7 @@ impl ArrivalCut {
             turn: Frame {
                 inputs: &inputs(types::Buttons::default()),
                 passing,
-                hud: &hud_frame(),
+                hud: hud_frame(),
             },
             content,
             rules: &rules(),
@@ -137,7 +137,7 @@ impl ArrivalCut {
                 Frame {
                     inputs: &inputs(types::Buttons::default()),
                     passing: &passing,
-                    hud: &hud_frame(),
+                    hud: hud_frame(),
                 },
                 &content(),
             )
@@ -347,7 +347,7 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
             Frame {
                 inputs: &inputs(types::Buttons::default()),
                 passing: &passing,
-                hud: &hud_frame(),
+                hud: hud_frame(),
             },
             &content,
         )
@@ -381,7 +381,7 @@ fn while_the_pad_holds_her_from_her_creation_no_body_of_hers_is_read() {
             Frame {
                 inputs: &inputs(types::Buttons::default()),
                 passing: crossing,
-                hud: &hud_frame(),
+                hud: hud_frame(),
             },
             &content,
         )

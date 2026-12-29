@@ -420,7 +420,7 @@ impl ArrivalFixture {
             frame: played::Frame {
                 inputs: &input,
                 passing: &first,
-                hud: &hud,
+                hud,
             },
         };
         opening(&mut production, language, first_cut)?;

@@ -194,7 +194,7 @@ fn a_player_refusal_leaves_the_staged_door_turn_uncommitted() {
         turn: Frame {
             inputs: &inputs(types::Buttons::default()),
             passing: &passing(),
-            hud: &hud_frame(),
+            hud: hud_frame(),
         },
         content: &content(),
         rules: &rules(),

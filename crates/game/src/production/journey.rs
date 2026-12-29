@@ -175,7 +175,7 @@ impl Production {
                     scene: Some(SceneFrame::Played(super::RoomCut {
                         frame: played::Frame {
                             inputs: &station.inputs,
-                            hud: &station.hud,
+                            hud: station.hud,
                             passing,
                         },
                         language: Some(file.profile.settings.language),
