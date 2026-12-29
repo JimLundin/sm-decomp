@@ -17,10 +17,9 @@ const MEMORIES: usize = WRAM + VRAM + CGRAM + OAM + SRAM;
 const STREAMS_MAGIC: &[u8; 4] = b"OHS2";
 const PPU_BYTES: usize = 58 + 88;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Capture {
     Registers,
-    #[default]
     Full,
 }
 

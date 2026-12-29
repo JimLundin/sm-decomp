@@ -185,9 +185,7 @@ fn compare_original(
         .zip(branch.records())
         .take(usize::try_from(start)?)
     {
-        let (_, original) = a?;
-        let (_, resumed) = b?;
-        compare(&original, resumed, "common prefix")?;
+        compare(&a?, b?, "common prefix")?;
     }
     let before = Frame(start.checked_sub(1).ok_or("no predecessor cut")?);
     let mut previous = base.record(before)?;
@@ -226,9 +224,7 @@ fn compare_resumed(
         .skip(usize::try_from(start)?)
         .zip(actual.records())
     {
-        let (_, original) = a?;
-        let (_, resumed) = b?;
-        compare(&original, resumed, &id)?;
+        compare(&a?, b?, &id)?;
     }
     writeln!(
         std::io::stdout().lock(),

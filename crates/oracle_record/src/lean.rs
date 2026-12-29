@@ -8,10 +8,26 @@ pub const KEY_INTERVAL: usize = 256;
 
 const RUN_HEADER: usize = 8;
 
-#[derive(Clone, Debug, Default)]
+#[derive(Debug, Default)]
 pub struct Memories {
     image: Vec<u8>,
     lengths: Option<MemoryLengths>,
+}
+
+impl Memories {
+    fn hold(&mut self, image: Vec<u8>, lengths: MemoryLengths) {
+        self.image = image;
+        self.lengths = Some(lengths);
+    }
+
+    fn reload(&mut self, image: &[u8], lengths: MemoryLengths) {
+        self.image.extend_from_slice(image);
+        self.lengths = Some(lengths);
+    }
+
+    fn forget(&mut self) {
+        *self = Self::default();
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -115,10 +131,7 @@ fn encode_into(
         Encoding::Delta => write_delta(&memories.image, &image, out)?,
         Encoding::Whole => out.extend_from_slice(&image),
     }
-    *memories = Memories {
-        image,
-        lengths: Some(lengths),
-    };
+    memories.hold(image, lengths);
     Ok(())
 }
 
@@ -193,7 +206,7 @@ fn with_change(mut runs: Vec<core::ops::Range<usize>>, at: usize) -> Vec<core::o
 pub fn decode(bytes: &[u8], memories: &mut Memories) -> Result<FrameRecord, CodecError> {
     let decoded = decode_into(bytes, memories);
     if decoded.is_err() {
-        *memories = Memories::default();
+        memories.forget();
     }
     decoded
 }
@@ -266,10 +279,7 @@ fn read_whole(
         .try_fold(0_usize, usize::checked_add)
         .ok_or(WireField::Memories.too_long())?;
     memories.image.clear();
-    memories
-        .image
-        .extend_from_slice(r.take(WireField::Memories, total)?);
-    memories.lengths = Some(lengths);
+    memories.reload(r.take(WireField::Memories, total)?, lengths);
     Ok(())
 }
 

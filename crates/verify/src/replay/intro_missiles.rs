@@ -36,11 +36,11 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
         usize::try_from(first).map_err(|_| data_failure(Some(first), "missile row offset"))?;
     let mut records = cache.records().skip(offset);
     let mut read = |cut| {
-        let (actual, frame) = records
+        let frame = records
             .next()
             .ok_or_else(|| data_failure(Some(cut), "missile record cut"))?
             .map_err(cache_failure(Some(cut)))?;
-        if actual == oracle_record::lock::Frame(cut) {
+        if frame.index == cut {
             Ok(frame)
         } else {
             Err(data_failure(Some(cut), "missile record coordinate"))

@@ -575,14 +575,9 @@ impl Cache {
         self.read(position, &mut Vec::new())
     }
 
-    pub fn records(
-        &mut self,
-    ) -> impl Iterator<Item = Result<(Frame, FrameRecord), CacheError>> + '_ {
+    pub fn records(&mut self) -> impl Iterator<Item = Result<FrameRecord, CacheError>> + '_ {
         let mut bytes = Vec::new();
-        (0..self.entries.len()).map(move |position| {
-            let record = self.read(position, &mut bytes)?;
-            Ok((Frame(record.index), record))
-        })
+        (0..self.entries.len()).map(move |position| self.read(position, &mut bytes))
     }
 
     fn read(&mut self, position: usize, bytes: &mut Vec<u8>) -> Result<FrameRecord, CacheError> {
