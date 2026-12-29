@@ -12,7 +12,8 @@ use oracle_record::FrameRecord;
 use render::light::FadeCount;
 use scenes::zebes::content::{StarField, SubtitleChoice};
 use scenes::zebes::{
-    CaptionAge, ColourEffectRequest, UpwardSpeed, ZebesPicture, ZebesStage, ZebesView,
+    CaptionAge, ColourEffectRequest, PictureMotion, UpwardSpeed, ZebesPicture, ZebesStage,
+    ZebesView,
 };
 use types::Fixed;
 use types::NamedStart;
@@ -442,12 +443,14 @@ fn scene_fields(state: &State, output: &Output) -> Result<[Observation; 6], Outc
 }
 
 fn motion_words(state: &State, kind: ZebesPicture) -> Option<[u16; 5]> {
-    state.scene.pictures[kind].map(|motion| {
-        let [position_x, fraction_x] = fixed_words(motion.position.x);
-        let [position_y, fraction_y] = fixed_words(motion.position.y);
-        let UpwardSpeed(speed) = motion.speed;
-        [position_x, fraction_x, position_y, fraction_y, speed]
-    })
+    state.scene.pictures[kind].map(picture_words)
+}
+
+const fn picture_words(motion: PictureMotion) -> [u16; 5] {
+    let [position_x, fraction_x] = fixed_words(motion.position.x);
+    let [position_y, fraction_y] = fixed_words(motion.position.y);
+    let UpwardSpeed(speed) = motion.speed;
+    [position_x, fraction_x, position_y, fraction_y, speed]
 }
 
 const fn request(output: &Output) -> Request {

@@ -315,8 +315,10 @@ fn opportunity(
 }
 
 fn watched_door(wram: &[u8], offset: usize) -> Result<(), Outcome> {
-    let w = |at: usize| word(wram, at.saturating_add(offset));
-    if w(0x0f78)? != 0xe23f || !matches!(w(0x0fb4)?, 0 | 1 | 4) || w(0x0f88)? & 4 != 0 {
+    if word(wram, offset.saturating_add(0x0f78))? != 0xe23f
+        || !matches!(word(wram, offset.saturating_add(0x0fb4))?, 0 | 1 | 4)
+        || word(wram, offset.saturating_add(0x0f88))? & 4 != 0
+    {
         Err(unsupported("watched single-box Ceres door actor"))
     } else {
         Ok(())
