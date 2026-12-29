@@ -5,7 +5,7 @@ mod light_vectors;
 use core::fmt;
 use core::num::Wrapping;
 
-use enum_map::{EnumMap, enum_map};
+use enum_map::EnumMap;
 use light_vectors::{RulesRow, ScreenRow};
 use render::Colour;
 use render::budget::{self, Draw, Pieces, Placement, Placing, SlotIndex};
@@ -556,17 +556,23 @@ const STAND_IN_COLOURS: SpriteColourRows = SpriteColourRows {
 fn looks(row: Option<&LooksRow>) -> SpriteLooks {
     SpriteLooks {
         rushing_stars: look(row.and_then(|source| source.rushing_stars.as_ref())),
-        drifting: enum_map! {
-            Drifter::Station => look(row.and_then(|source| source.station.as_ref())),
-            Drifter::SmallAsteroids => look(row.and_then(|source| source.small_asteroids.as_ref())),
-            Drifter::LargeAsteroids => look(row.and_then(|source| source.large_asteroids.as_ref())),
-            Drifter::DistantStars => look(row.and_then(|source| source.distant_stars.as_ref())),
-        },
-        vortex: enum_map! {
-            VortexLook::First => look(row.and_then(|source| source.vortex.as_ref())),
-            VortexLook::Second => look(row.and_then(|source| source.vortex_second.as_ref())),
-        },
+        drifting: drifting_looks(row),
+        vortex: vortex_looks(row),
     }
+}
+
+fn drifting_looks(row: Option<&LooksRow>) -> EnumMap<Drifter, SpriteFigure> {
+    let station = look(row.and_then(|source| source.station.as_ref()));
+    let small = look(row.and_then(|source| source.small_asteroids.as_ref()));
+    let large = look(row.and_then(|source| source.large_asteroids.as_ref()));
+    let distant = look(row.and_then(|source| source.distant_stars.as_ref()));
+    EnumMap::from_array([station, small, large, distant])
+}
+
+fn vortex_looks(row: Option<&LooksRow>) -> EnumMap<VortexLook, SpriteFigure> {
+    let first = look(row.and_then(|source| source.vortex.as_ref()));
+    let second = look(row.and_then(|source| source.vortex_second.as_ref()));
+    EnumMap::from_array([first, second])
 }
 
 fn label_step(row: &StepRow) -> Step<Clip<Keystroke>> {
@@ -1166,6 +1172,7 @@ fn display_scene() -> Scene {
         hold: Frames::ONE,
     });
     let Scene { setup, turn, .. } = defaults.clone();
+    let station = placement(&PlacementRow(60, 140, 4096, SpriteWrap::Wraps));
     Scene {
         setup: SceneSetup {
             zoom: PlaneZoom::held(16),
@@ -1173,12 +1180,7 @@ fn display_scene() -> Scene {
         },
         turn: SceneTurn {
             angle: PlaneAngle(0x20),
-            sprites: enum_map! {
-                Drifter::Station => Some(placement(&PlacementRow(60, 140, 4096, SpriteWrap::Wraps))),
-                Drifter::SmallAsteroids => None,
-                Drifter::LargeAsteroids => None,
-                Drifter::DistantStars => None,
-            },
+            sprites: EnumMap::from_array([Some(station), None, None, None]),
             ..turn
         },
         ..defaults

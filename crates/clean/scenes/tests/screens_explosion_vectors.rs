@@ -4,7 +4,7 @@ use core::fmt::{self, Debug};
 use core::num;
 use std::collections::BTreeMap;
 
-use enum_map::enum_map;
+use enum_map::EnumMap;
 use render::budget;
 use render::colour_effects::{ColourEffectRef, ColourEffectsState, Place};
 use render::light::{FadeCount, Level, ScreenLight};
@@ -422,38 +422,79 @@ fn shipped_scene(row: Option<&SceneRow>) -> ExplosionScene {
         empty_drawing: MapDrawing(pick(row.and_then(|r| r.empty_map.as_ref()), "Empty")),
         pivot: Pair { x: 52, y: 48 },
         sky: shipped_sky(row),
-        tracks: enum_map! {
-            BurstGroup::Final => track(TrackPlan { pictures: 6, frames: 5, blank: None, passes: 1 }, palette_for(row, "final", "Bursts")),
-            BurstGroup::First => track(TrackPlan { pictures: 6, frames: 3, blank: None, passes: 1 }, palette_for(row, "first", "Bursts")),
-            BurstGroup::Middle => track(TrackPlan { pictures: 6, frames: 3, blank: Some(16), passes: 6 }, palette_for(row, "middle", "Bursts")),
-            BurstGroup::Last => track(TrackPlan { pictures: 4, frames: 5, blank: Some(8), passes: 7 }, palette_for(row, "last", "Bursts")),
-        },
+        tracks: shipped_tracks(row),
     }
+}
+
+fn shipped_tracks(row: Option<&SceneRow>) -> EnumMap<BurstGroup, BurstTrack> {
+    let final_group = track(
+        TrackPlan {
+            pictures: 6,
+            frames: 5,
+            blank: None,
+            passes: 1,
+        },
+        palette_for(row, "final", "Bursts"),
+    );
+    let first = track(
+        TrackPlan {
+            pictures: 6,
+            frames: 3,
+            blank: None,
+            passes: 1,
+        },
+        palette_for(row, "first", "Bursts"),
+    );
+    let middle = track(
+        TrackPlan {
+            pictures: 6,
+            frames: 3,
+            blank: Some(16),
+            passes: 6,
+        },
+        palette_for(row, "middle", "Bursts"),
+    );
+    let last = track(
+        TrackPlan {
+            pictures: 4,
+            frames: 5,
+            blank: Some(8),
+            passes: 7,
+        },
+        palette_for(row, "last", "Bursts"),
+    );
+    EnumMap::from_array([final_group, first, middle, last])
 }
 
 fn shipped_sky(row: Option<&SceneRow>) -> SkyContent {
     SkyContent {
-        asteroids: enum_map! {
-            AsteroidField::Large => AsteroidContent {
-                start: Pair { x: 80, y: 159 },
-                speed: subpixels(0.25),
-                drawing: pieced(row, "large", "LargeAsteroids"),
-            },
-            AsteroidField::Small => AsteroidContent {
-                start: Pair { x: 128, y: 96 },
-                speed: subpixels(0.03125),
-                drawing: pieced(row, "small", "SmallAsteroids"),
-            },
-        },
+        asteroids: shipped_asteroids(row),
         backdrop: BackdropContent {
             place: Pair { x: 112, y: 87 },
-            drawings: enum_map! {
-                BackdropFrame::First => pieced(row, "backdrop-1", "PurpleFirst"),
-                BackdropFrame::Second => pieced(row, "backdrop-2", "PurpleSecond"),
-            },
+            drawings: shipped_backdrop(row),
         },
         palette: palette_for(row, "sky", "Sky"),
     }
+}
+
+fn shipped_asteroids(row: Option<&SceneRow>) -> EnumMap<AsteroidField, AsteroidContent> {
+    let large = AsteroidContent {
+        start: Pair { x: 80, y: 159 },
+        speed: subpixels(0.25),
+        drawing: pieced(row, "large", "LargeAsteroids"),
+    };
+    let small = AsteroidContent {
+        start: Pair { x: 128, y: 96 },
+        speed: subpixels(0.03125),
+        drawing: pieced(row, "small", "SmallAsteroids"),
+    };
+    EnumMap::from_array([large, small])
+}
+
+fn shipped_backdrop(row: Option<&SceneRow>) -> EnumMap<BackdropFrame, SpriteDrawing> {
+    let first = pieced(row, "backdrop-1", "PurpleFirst");
+    let second = pieced(row, "backdrop-2", "PurpleSecond");
+    EnumMap::from_array([first, second])
 }
 
 fn rules_for(row: Option<&RulesRow>) -> Rules {
@@ -633,10 +674,9 @@ fn state_of(snapshot: &Snapshot, scene: &ExplosionScene) -> ExplosionState {
         },
         age: PictureAge(snapshot.age.unwrap_or(0)),
         asteroids: match snapshot.sky {
-            Some(SkyRow { large, small, .. }) => enum_map! {
-                AsteroidField::Large => subpixels(large),
-                AsteroidField::Small => subpixels(small),
-            },
+            Some(SkyRow { large, small, .. }) => {
+                EnumMap::from_array([subpixels(large), subpixels(small)])
+            }
             None => begun.asteroids,
         },
         bursts: snapshot
@@ -1241,10 +1281,7 @@ fn imported_asteroid_motion_wraps_a_negative_fraction_after_addition() {
     scene.sky.asteroids[AsteroidField::Large].speed = subpixels(-0.25);
     let mut station = stand_in_station(ExplosionState {
         stage: ExplosionStage::WaitingForMusic,
-        asteroids: enum_map! {
-            AsteroidField::Large => subpixels(0.125),
-            AsteroidField::Small => types::ZERO,
-        },
+        asteroids: EnumMap::from_array([subpixels(0.125), types::ZERO]),
         ..ExplosionState::begun()
     });
 
