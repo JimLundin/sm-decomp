@@ -26,7 +26,8 @@ impl Memories {
     }
 
     fn forget(&mut self) {
-        *self = Self::default();
+        self.image = Vec::new();
+        self.lengths = None;
     }
 }
 
