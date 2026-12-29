@@ -173,17 +173,19 @@ fn played_arrival(
         .map_err(|_| wrong)?;
     let owned = owners_once_lit(&mut video, &begun).ok_or(wrong)?;
     let station = begun.station;
-    let (state, room_video) = played::State::saved_arrival(
-        begun,
-        (content, &owned.progress),
-        (current, owned.hud, owned.energy),
-        (clock, Some(arriving.staging)),
-    )
-    .map_err(|fault| ProductionFault::Unsupported(Unsupported::Played(fault)))?;
+    let saved = played::start::SavedStart {
+        entry: begun,
+        current,
+        hud: owned.hud,
+        energy: owned.energy,
+        staging: Some(arriving.staging),
+    };
+    let started = played::State::saved_arrival(saved, content, &owned.progress, clock)
+        .map_err(|fault| ProductionFault::Unsupported(Unsupported::Played(fault)))?;
     Ok(Arrival {
         state: Box::new(crate::State {
-            mode: Some(ModeState::Played(Box::new(state))),
-            video: Some(VideoState::Room(Box::new(room_video.showing(video)))),
+            mode: Some(ModeState::Played(Box::new(started.room))),
+            video: Some(VideoState::Room(Box::new(started.video.showing(video)))),
             progress: Some(owned.progress),
             ..candidate
         }),

@@ -134,7 +134,7 @@ impl RoomAdmission {
         mut clock: played::frame::State,
     ) -> Result<Production, AdmissionFault> {
         let (_, light) = initial;
-        let (room, mut video) =
+        let played::start::StartedRoom { room, mut video } =
             played::State::new_game(&self.content, initial, colours, &mut clock)
                 .map_err(AdmissionFault::Played)?;
         video.video.batch.stage_palette(displayed);
@@ -169,7 +169,7 @@ impl RoomAdmission {
             target: state.goal.colours(),
         };
         let mut clock = flight.state.frame_clock.ok_or(AdmissionFault::WrongScope)?;
-        let (room, mut video) = played::State::new_game(
+        let played::start::StartedRoom { room, mut video } = played::State::new_game(
             &self.content,
             (state.arrival, brightness),
             colours,
