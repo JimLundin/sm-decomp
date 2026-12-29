@@ -205,9 +205,10 @@ fn check_dispatch_owners(
     use game::production::{SceneContent, SceneFrame};
 
     let mut world = shaft.world().clone();
-    let (Some(game::VideoState::Platform(video)), Some(SceneContent::Escape(content))) =
-        (&mut world.video, &shaft.content().scene)
-    else {
+    let Some(game::VideoState::Platform(video)) = &mut world.video else {
+        return Err(crate::replay::data_failure(Some(cut), "shaft admission"));
+    };
+    let Some(SceneContent::Escape(content)) = &shaft.content().scene else {
         return Err(crate::replay::data_failure(Some(cut), "shaft admission"));
     };
     let game::state::video::CgramWord(original) = video.memory.cgram[PROBE];
