@@ -4570,7 +4570,7 @@ impl StationVector {
             .flatten()
             .map(|&name| shown(name))
             .collect();
-        checks.compare("colours", &colours, &observed.colours().cloned().collect());
+        checks.compare("colours", &colours, &observed.colours());
         let flyby = after.flyby.map(flyby_requests);
         checks.compare("flyby", &flyby, &observed.flyby);
     }

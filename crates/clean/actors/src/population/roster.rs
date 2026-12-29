@@ -404,14 +404,20 @@ impl StationProgress {
 }
 
 impl ActorsFrame {
-    pub fn colours(&self) -> impl Iterator<Item = &ShownColours> + '_ {
-        self.turns.iter().flat_map(|turn| turn.colours.iter())
+    #[must_use]
+    pub fn colours(&self) -> Vec<ShownColours> {
+        self.turns
+            .iter()
+            .flat_map(|turn| turn.colours.iter().cloned())
+            .collect()
     }
 
-    pub fn sounds(&self) -> impl Iterator<Item = EffectOffer> + '_ {
+    #[must_use]
+    pub fn sounds(&self) -> Vec<EffectOffer> {
         self.turns
             .iter()
             .flat_map(|turn| turn.sounds().iter().copied())
+            .collect()
     }
 
     #[must_use]

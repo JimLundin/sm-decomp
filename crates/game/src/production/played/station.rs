@@ -608,7 +608,7 @@ fn show_colours(
 ) -> Result<(), Fault> {
     let frame = &receipt.station;
     let lights = receipt.overlay.and_then(|turn| turn.lights);
-    for shown in frame.colours() {
+    for shown in &frame.colours() {
         match shown {
             ShownColours::Ridley(_, run) => ridley::show(run, content, palette)?,
             ShownColours::Beacon => {
