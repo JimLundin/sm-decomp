@@ -21,16 +21,40 @@ fn image(population: &[u8], lists: Vec<TestPatch>) -> Vec<u8> {
 
 const AT: RomAddress = RomAddress::new(0x8f, 0x8000);
 
-#[test]
-fn each_entry_decodes_to_its_kind_and_a_shared_list_once() {
+fn shared_list_image() -> Vec<u8> {
     let population = [
         0x03, 0xb7, 31, 43, 0x00, 0x90, 0x47, 0xb6, 8, 35, 0x00, 0x80, 0x3b, 0xb6, 88, 33, 0x00,
         0x80, 0x03, 0xb7, 87, 10, 0x00, 0x90, 0x23, 0xef, 69, 41, 0x1a, 0x00, 0x00, 0x00,
     ];
-    let rom = image(
+    image(
         &population,
         Vec::from([list(0x9000, &[18, 2, 13, 0, 0x80])]),
+    )
+}
+
+fn check_shared_changes(decoded: &super::DecodedPopulation, first: ScrollChangesId) {
+    assert_eq!(decoded.plms.scroll_changes.len(), 1);
+    assert_eq!(
+        decoded.plms.changes(first),
+        Some(
+            [
+                ScrollChange {
+                    screen: 18,
+                    area: ScrollArea::Green
+                },
+                ScrollChange {
+                    screen: 13,
+                    area: ScrollArea::Red
+                },
+            ]
+            .as_slice()
+        )
     );
+}
+
+#[test]
+fn each_entry_decodes_to_its_kind_and_a_shared_list_once() {
+    let rom = shared_list_image();
     let decoded = super::population(Lorom::new(&rom), AT).unwrap();
     let first = ScrollChangesId(0);
     assert_eq!(
@@ -58,23 +82,7 @@ fn each_entry_decodes_to_its_kind_and_a_shared_list_once() {
         decoded.plms.entries.first().map(|entry| (entry.x, entry.y)),
         Some((31, 43))
     );
-    assert_eq!(decoded.plms.scroll_changes.len(), 1);
-    assert_eq!(
-        decoded.plms.changes(first),
-        Some(
-            [
-                ScrollChange {
-                    screen: 18,
-                    area: ScrollArea::Green
-                },
-                ScrollChange {
-                    screen: 13,
-                    area: ScrollArea::Red
-                },
-            ]
-            .as_slice()
-        )
-    );
+    check_shared_changes(&decoded, first);
     let ids: Vec<u16> = kinds.iter().map(|kind| kind.id()).collect();
     assert_eq!(ids, [0xb703, 0xb647, 0xb63b, 0xb703, 0xef23]);
 }
