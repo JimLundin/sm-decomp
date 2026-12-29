@@ -202,7 +202,7 @@ impl Witness {
             played::frame::State,
             &Progress,
             &played::Outputs,
-            Option<game::production::blackout::ReadyForBlank>,
+            Option<game::production::blackout::Blank>,
         ),
     ) -> Result<(), Outcome> {
         let prior = room(&self.right)?;
