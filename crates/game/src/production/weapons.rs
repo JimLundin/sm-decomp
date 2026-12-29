@@ -282,7 +282,7 @@ pub(super) fn advance(
     (shot, drawing): (Opportunity<'_>, Option<FlyingDraw<'_>>),
     content: &PowerContent,
     rules: projectiles::Rules,
-) -> Result<(WeaponsOutputs, Option<FlyingPicture>), ProductionFault> {
+) -> Result<ShotTurn, ProductionFault> {
     let mut owner = ShotOwner {
         state,
         shot,
@@ -294,13 +294,18 @@ pub(super) fn advance(
         draw: drawing,
     }
     .run(&mut owner)?;
-    Ok((
-        WeaponsOutputs {
+    Ok(ShotTurn {
+        weapons: WeaponsOutputs {
             events: report.events,
             contacts: report.contacts,
         },
-        report.drawing,
-    ))
+        drawing: report.drawing,
+    })
+}
+
+pub(super) struct ShotTurn {
+    pub weapons: WeaponsOutputs,
+    pub drawing: Option<FlyingPicture>,
 }
 
 pub(super) struct FlyingPicture {
