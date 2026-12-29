@@ -167,6 +167,10 @@ struct Candidate {
 }
 
 impl Candidate {
+    const fn moved(&mut self) {
+        self.sample = self.sample.moved();
+    }
+
     fn unsampled() -> Self {
         let player = player::State::appears(at(0, 0), Facing::Right, energy());
         Self {
@@ -193,8 +197,11 @@ const UNSAMPLED: Sample = Sample {
 };
 
 impl Sample {
-    const fn moved(&mut self) {
-        self.motion = self.motion.next();
+    const fn moved(self) -> Self {
+        Self {
+            motion: self.motion.next(),
+            ..self
+        }
     }
 }
 
@@ -329,7 +336,7 @@ impl OrdinaryRoom for OrdinaryReceivers {
             visit: Visit::Pad,
             candidate: Some(candidate.sample),
         });
-        candidate.sample.moved();
+        candidate.moved();
     }
 
     fn player_report(candidate: &Candidate) -> &player::PlayerReport {
@@ -393,13 +400,13 @@ impl OrdinaryRoom for OrdinaryReceivers {
 
     fn flight(&mut self, candidate: &mut Candidate) -> Result<Quake, Refused> {
         self.visit(Visit::Flight, Some(candidate.sample))?;
-        candidate.sample.moved();
+        candidate.moved();
         Ok(Quake { advances: 0 })
     }
 
     fn reach(&mut self, candidate: &mut Candidate) -> Result<Reach, Refused> {
         self.visit(Visit::Reach, Some(candidate.sample))?;
-        candidate.sample.moved();
+        candidate.moved();
         Ok(Reach {
             reached: candidate.sample.motion,
         })
@@ -520,9 +527,13 @@ fn check_later_work(id: &str, done: &OrdinaryDoors<OrdinaryReceivers>) {
 }
 
 fn check_completed(id: &str, player: PlayerTurn, run: &OrdinaryRun) {
-    let Ok(Some(done)) = &run.outcome else {
-        panic!("{id}: expected the completed door export");
-    };
+    let completed = run.outcome.as_ref().ok().and_then(Option::as_ref);
+    assert_ne!(
+        completed.map(|done| &done.doors),
+        None,
+        "{id}: expected the completed door export"
+    );
+    let done = completed.expect("expected the completed door export");
     let camera = Camera {
         subject: CameraSubject::expected(player),
     };
@@ -546,6 +557,10 @@ fn check_completed(id: &str, player: PlayerTurn, run: &OrdinaryRun) {
     assert_eq!(done.hud_state, hud_state(), "{id}: carried HUD state");
     assert_eq!(done.hud_outputs, hud_outputs(), "{id}: carried HUD output");
     check_later_work(id, done);
+    check_door_read(id, run, camera);
+}
+
+fn check_door_read(id: &str, run: &OrdinaryRun, camera: Camera) {
     let read = DoorRead {
         candidate: sampled(AFTER_REACH),
         camera,

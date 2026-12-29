@@ -357,7 +357,7 @@ fn clock_case(vector: &ClockVector) -> Result<(), String> {
                 "{}: finishing",
                 vector.id
             );
-            counts_case(vector, before, finishing).map(|_| ())
+            counts_case(vector, before, finishing).and(Ok(()))
         }
         _ => Err(format!(
             "{}: neither an opening nor a completion",
@@ -477,12 +477,22 @@ fn clock_step(
     }
 }
 
+fn earlier_clock(completed: &BTreeMap<String, CarriedClock>, id: &str) -> CarriedClock {
+    completed
+        .get(id)
+        .copied()
+        .expect("a continued clock follows its earlier vector")
+}
+
 fn passage_step(
     mut completed: BTreeMap<String, CarriedClock>,
     vector: &ClockVector,
     phase: ClockPassagePhase,
 ) -> BTreeMap<String, CarriedClock> {
-    let previous = vector.continues.as_ref().map(|id| completed[id]);
+    let previous = vector
+        .continues
+        .as_deref()
+        .map(|id| earlier_clock(&completed, id));
     let after = passage_clock_case(vector, phase, previous);
     assert_eq!(
         completed.insert(vector.id.clone(), after),

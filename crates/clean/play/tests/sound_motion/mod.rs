@@ -112,8 +112,14 @@ impl Floor {
 
 const fn floor_kind(row: u16, solid_from_row: Option<u16>) -> CellKind {
     match solid_from_row {
-        Some(start) if row >= start => CellKind::Solid,
-        Some(_) | None => CellKind::Air,
+        Some(start) => {
+            if row >= start {
+                CellKind::Solid
+            } else {
+                CellKind::Air
+            }
+        }
+        None => CellKind::Air,
     }
 }
 

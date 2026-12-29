@@ -478,6 +478,12 @@ fn check_geometry(label: &str, default: &FixtureName, case: &GeometryCase) {
     }
 }
 
+fn make_solid(blocks: &mut tilemap::State, cells: &[[u16; 2]]) {
+    for &at in cells {
+        blocks.cells.get_mut(xy(at)).unwrap().kind = CellKind::Solid;
+    }
+}
+
 fn check_geometry_origin(
     label: &str,
     fixture: &super::Vector,
@@ -490,9 +496,7 @@ fn check_geometry_origin(
         body,
     } = fixture.start();
     mount_stand_ins(&mut carried.blocks, &case.stand_ins);
-    for &at in &case.solid {
-        carried.blocks.cells.get_mut(xy(at)).unwrap().kind = CellKind::Solid;
-    }
+    make_solid(&mut carried.blocks, &case.solid);
     let at_origin = origin.carry(carried);
     let admitted = at_origin.blocks.admit_scroll(&no_reactions());
     match case.expect.result {
@@ -509,13 +513,11 @@ fn check_geometry_origin(
             assert_redirect_refusal(label, case, admitted, &at_origin);
             case.expect.retained(label, &installed, &at_origin);
         }
-        ResultKind::StandInCycle => {
-            assert_eq!(
-                admitted,
-                Err(ScrollUnsupported::StandInCycle(xy(first_stand_in(case)))),
-                "{label}"
-            );
-        }
+        ResultKind::StandInCycle => assert_eq!(
+            admitted,
+            Err(ScrollUnsupported::StandInCycle(xy(first_stand_in(case)))),
+            "{label}"
+        ),
         other @ (ResultKind::Movement
         | ResultKind::DuplicatePlacement
         | ResultKind::PendingPlacement
