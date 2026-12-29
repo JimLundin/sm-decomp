@@ -840,7 +840,11 @@ fn admission_refuses_a_group_without_its_history_or_its_own_cues() {
     );
     assert_eq!(
         refusal(|audio, content| {
-            let clip = content.effects[&CueId::Land].clone();
+            let clip = content
+                .effects
+                .get(&CueId::Land)
+                .expect("invented land clip")
+                .clone();
             let _ = content.effects.insert(CueId::ShaftExplosion, clip);
             audio.groups[SoundGroup::Ambient].staged = shaft;
         }),

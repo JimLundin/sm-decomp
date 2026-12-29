@@ -2353,7 +2353,10 @@ fn check_look_rejection(file: &VectorFile, row: &LookRejectionRow) {
         },
     );
     assert_eq!(
-        file.reaction[&row.reaction].admit(&row.look_overrides),
+        file.reaction
+            .get(&row.reaction)
+            .expect("the row's reaction")
+            .admit(&row.look_overrides),
         Err(refusal),
         "{}",
         row.id,
