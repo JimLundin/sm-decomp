@@ -657,6 +657,13 @@ const fn consumed_marker(shot: &projectiles::ShotState) -> projectiles::ShotCons
     }
 }
 
+#[derive(serde::Serialize)]
+struct WeaponsState {
+    cooldown: projectiles::ShotCooldown,
+    count: projectiles::ShotCount,
+    slots: Vec<Slot>,
+}
+
 fn project(state: &projectiles::State) -> Result<Vec<Observation>, Outcome> {
     let slots = state
         .slots
@@ -669,7 +676,14 @@ fn project(state: &projectiles::State) -> Result<Vec<Observation>, Outcome> {
         .map(consumed_marker)
         .collect::<Vec<projectiles::ShotConsumption>>();
     Ok(Vec::from([
-        Observation::encoded("weapons.state", &(state.cooldown, state.count, slots))?,
+        Observation::encoded(
+            "weapons.state",
+            &WeaponsState {
+                cooldown: state.cooldown,
+                count: state.count,
+                slots,
+            },
+        )?,
         Observation::encoded("contact.consumed-markers", &markers)?,
     ]))
 }
