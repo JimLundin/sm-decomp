@@ -3111,10 +3111,10 @@ after = '''pictures: {
             use actors::bosses::ridley::picture_program::{PictureHold, PictureProgramKind, RidleyPictures};
             let mut roar = pictures.pictures.program(PictureProgramKind::Roar).rows().clone();
             if let Some(types::program::Step::Show { hold: PictureHold::Timed(frames), .. }) = roar.0.first_mut() {
-                *frames = types::program::Frames::new(frames.get().saturating_add(1)).ok_or(ColourFault)?;
+                *frames = types::program::Frames::new(frames.get().saturating_add(1)).ok_or(ContentFault::MissingPicture)?;
             }
             let takeoff = pictures.pictures.program(PictureProgramKind::Takeoff).rows().clone();
-            RidleyPictures::new(roar, takeoff).ok_or(ColourFault)?
+            RidleyPictures::new(roar, takeoff).ok_or(ContentFault::MissingPicture)?
         },'''
 case = "chain-any-0006-E0B5/0-896"
 
