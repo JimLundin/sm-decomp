@@ -8,7 +8,7 @@ const BLOCK_PIXELS: u16 = 16;
 const BLOCKS_PER_SCREEN: u16 = 16;
 const MAX_GRID_DIMENSION: u16 = 255;
 const MAX_SAFE_RADIUS: u8 = 120;
-const SPEED_UNITS_PER_PIXEL: u32 = 256;
+const SPEED_PER_PIXEL: u32 = 256;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ActorSlotIdentity(pub u8);
@@ -84,7 +84,7 @@ impl ClearanceAxis {
         let travel = u32::from(speed.unsigned_abs())
             .saturating_add(u32::from(acceleration.unsigned_abs()))
             .min(u32::from(i16::MIN.unsigned_abs()))
-            .div_ceil(SPEED_UNITS_PER_PIXEL);
+            .div_ceil(SPEED_PER_PIXEL);
         let margin = u32::from(radius).saturating_add(travel).saturating_add(1);
         let end = u32::from(self.blocks).saturating_mul(u32::from(BLOCK_PIXELS));
         (margin..end.saturating_sub(margin)).contains(&u32::from(self.centre))
