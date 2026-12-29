@@ -282,8 +282,11 @@ impl FrameRecord {
         let mut remaining = bytes
             .get(HEADER..)
             .ok_or(RawError::ShortOfMemories(bytes.len()))?;
-        let short = || RawError::ShortOfMemories(bytes.len());
-        let mut take = |size| remaining.split_off(..size).ok_or_else(short);
+        let mut take = |size| {
+            remaining
+                .split_off(..size)
+                .ok_or(RawError::ShortOfMemories(bytes.len()))
+        };
         self.wram.copy_from_slice(take(WRAM)?);
         let (video, _) = take(VRAM)?.as_chunks::<2>();
         self.vram = video.iter().map(|&pair| u16::from_le_bytes(pair)).collect();
