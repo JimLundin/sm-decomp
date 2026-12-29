@@ -22,7 +22,7 @@ fn an_admitted_item_names_its_issues() {
         listed("[[admitted]]\nkind = \"borrowed\"\nitem = \"lag\"\nissues = [1049]\n").unwrap();
     assert_eq!(
         listed.unowned(Admits::Borrowed, &["lag"]),
-        Vec::<&str>::new()
+        Vec::<String>::new()
     );
     assert_eq!(listed.unowned(Admits::SeedHeld, &["lag"]), ["lag"]);
     assert_eq!(listed.unowned(Admits::Borrowed, &["audio"]), ["audio"]);
@@ -57,13 +57,13 @@ fn a_masked_item_names_an_issue_or_a_domain_tag() {
     let tagged = "[[admitted]]\nkind = \"masked\"\nitem = \"OAM\"\ntags = [\"E1\"]\n";
     assert_eq!(
         listed(tagged).unwrap().unowned(Admits::Masked, &["OAM"]),
-        Vec::<&str>::new()
+        Vec::<String>::new()
     );
     let both =
         "[[admitted]]\nkind = \"masked\"\nitem = \"OAM\"\ntags = [\"E1\"]\nissues = [1049]\n";
     assert_eq!(
         listed(both).unwrap().unowned(Admits::Masked, &["OAM"]),
-        Vec::<&str>::new()
+        Vec::<String>::new()
     );
     let neither = listed("[[admitted]]\nkind = \"masked\"\nitem = \"OAM\"\n");
     assert_eq!(

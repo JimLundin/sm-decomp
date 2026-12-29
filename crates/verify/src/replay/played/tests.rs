@@ -516,7 +516,7 @@ fn review_run(
         observed_held,
         first_deviation: deviation(boundary, run, observed_held, &observed_outcome),
         observed_outcome,
-        unowned: labels(&unowned),
+        unowned,
         seed_held: seed_held_labels,
         borrowed: borrowed_labels,
         masked: masked_labels,
@@ -547,7 +547,7 @@ fn boundary_verdict(run: &super::declarations::Listing, report: Option<&super::R
 fn owned_verdict(
     boundary: Verdict,
     run: &super::declarations::Listing,
-    unowned: &[&str],
+    unowned: &[String],
     seed_held: &[&str],
 ) -> Verdict {
     use super::declarations::Origin;
@@ -1267,7 +1267,10 @@ fn every_masked_field_names_its_owner() {
         super::intro::MASKED,
     ]
     .concat();
-    assert_eq!(listed.unowned(Admits::Masked, &masked), Vec::<&str>::new());
+    assert_eq!(
+        listed.unowned(Admits::Masked, &masked),
+        Vec::<String>::new()
+    );
 }
 
 fn at_station(
