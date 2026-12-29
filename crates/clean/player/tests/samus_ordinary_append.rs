@@ -72,7 +72,8 @@ enum GivenArt {
     Unread,
     Unavailable,
     MissingLook,
-    EmptyUpperAbsentOthers,
+    #[serde(rename = "EmptyUpperAbsentOthers")]
+    EmptyUpper,
     OversizedUpper,
 }
 
@@ -335,40 +336,42 @@ fn widened([x, y]: [u16; 2]) -> Pair<i64> {
     }
 }
 
-fn check_projected(vector: &AppendVector) {
-    #[derive(Debug, PartialEq, Eq)]
-    struct WrittenObject {
-        plane: [u16; 2],
-        look: SpriteLook,
-    }
+fn from_origin([origin_x, origin_y]: [i16; 2], piece: &BodyPiece) -> [i32; 2] {
+    [
+        i32::from(origin_x).strict_add(piece.position.x),
+        i32::from(origin_y).strict_add(piece.position.y),
+    ]
+}
 
-    fn written(piece: &render::sprite::SpritePlacedPiece) -> WrittenObject {
-        let (column, row) = piece.decoded.encoded_position();
-        WrittenObject {
-            plane: [column, u16::from(row)],
-            look: piece.look,
-        }
-    }
+fn check_offsets(id: &str, origin: [i16; 2], draw: &BodyDraw, parts: &[BodyPiece]) {
+    let actual = draw
+        .pieces
+        .iter()
+        .map(|piece| [i32::from(piece.position.x), i32::from(piece.position.y)]);
+    let from_origin = parts.iter().map(|piece| from_origin(origin, piece));
+    assert_eq!(
+        Vec::from_iter(actual),
+        Vec::from_iter(from_origin),
+        "{id}: each map piece is at the art origin plus its offset"
+    );
+}
 
+#[derive(Debug, PartialEq, Eq)]
+struct WrittenObject {
+    plane: [u16; 2],
+    look: SpriteLook,
+}
+
+fn written(piece: &render::sprite::SpritePlacedPiece) -> WrittenObject {
+    let (column, row) = piece.decoded.encoded_position();
+    WrittenObject {
+        plane: [column, u16::from(row)],
+        look: piece.look,
+    }
+}
+
+fn check_signed(vector: &AppendVector, draws: &[BodyDraw]) {
     let id = &vector.id;
-    let drawing = vector.projected_drawing();
-    let rotating = drawing.rotating.unwrap();
-    let [x, y] = vector.projected.unwrap();
-    assert_eq!(
-        rotating.view.project(
-            widened(vector.centre.unwrap()),
-            widened(vector.pivot.unwrap())
-        ),
-        Pair { x, y },
-        "{id}: the projected room centre"
-    );
-    let step = vector.picture.as_ref().unwrap();
-    let draws = resolved(&drawing, step.clone());
-    assert_eq!(
-        shape(&draws),
-        *vector.groups.as_ref().unwrap(),
-        "{id}: the groups in order"
-    );
     let expected = vector.writes.as_ref().unwrap();
     let signed = Vec::from_iter(
         draws
@@ -384,35 +387,12 @@ fn check_projected(vector: &AppendVector) {
             .collect::<Vec<_>>(),
         "{id}: her signed screen positions"
     );
-    let [origin_x, origin_y] = vector.art_origin.unwrap();
-    let check_content = |draw: &BodyDraw, parts: &[BodyPiece]| {
-        let actual = draw
-            .pieces
-            .iter()
-            .map(|piece| [i32::from(piece.position.x), i32::from(piece.position.y)]);
-        let from_origin = parts.iter().map(|piece| {
-            [
-                i32::from(origin_x).strict_add(piece.position.x),
-                i32::from(origin_y).strict_add(piece.position.y),
-            ]
-        });
-        assert_eq!(
-            Vec::from_iter(actual),
-            Vec::from_iter(from_origin),
-            "{id}: each map piece is at the art origin plus its offset"
-        );
-    };
-    let [upper, _, lower] = draws.first_chunk::<3>().unwrap();
-    let StepPicture {
-        upper: authored_upper,
-        lower: authored_lower,
-        ..
-    } = step;
-    let upper_art = authored_upper.as_ref().unwrap();
-    let lower_art = authored_lower.as_ref().unwrap();
-    check_content(upper, upper_art);
-    check_content(lower, lower_art);
-    let placed = appended(&draws, vector.start.unwrap()).writes;
+}
+
+fn check_writes(vector: &AppendVector, draws: &[BodyDraw]) {
+    let id = &vector.id;
+    let expected = vector.writes.as_ref().unwrap();
+    let placed = appended(draws, vector.start.unwrap()).writes;
     let actual = Vec::from_iter(placed.iter().map(written));
     let written: Vec<_> = expected
         .iter()
@@ -433,6 +413,41 @@ fn check_projected(vector: &AppendVector) {
         ],
         "{id}: each piece's drawing mode"
     );
+}
+
+fn check_projected(vector: &AppendVector) {
+    let id = &vector.id;
+    let drawing = vector.projected_drawing();
+    let rotating = drawing.rotating.unwrap();
+    let [x, y] = vector.projected.unwrap();
+    assert_eq!(
+        rotating.view.project(
+            widened(vector.centre.unwrap()),
+            widened(vector.pivot.unwrap())
+        ),
+        Pair { x, y },
+        "{id}: the projected room centre"
+    );
+    let step = vector.picture.as_ref().unwrap();
+    let draws = resolved(&drawing, step.clone());
+    assert_eq!(
+        shape(&draws),
+        *vector.groups.as_ref().unwrap(),
+        "{id}: the groups in order"
+    );
+    check_signed(vector, &draws);
+    let origin = vector.art_origin.unwrap();
+    let [upper, _, lower] = draws.first_chunk::<3>().unwrap();
+    let StepPicture {
+        upper: authored_upper,
+        lower: authored_lower,
+        ..
+    } = step;
+    let upper_art = authored_upper.as_ref().unwrap();
+    let lower_art = authored_lower.as_ref().unwrap();
+    check_offsets(id, origin, upper, upper_art);
+    check_offsets(id, origin, lower, lower_art);
+    check_writes(vector, &draws);
 }
 
 fn check_shape(vector: &AppendVector, step: StepPicture) -> Vec<BodyDraw> {
@@ -474,7 +489,7 @@ fn check_empty(vector: &AppendVector) {
                     "{id}: a hidden body must not read the missing look"
                 );
             }
-            (Opportunity::Ordinary, GivenArt::EmptyUpperAbsentOthers) => {
+            (Opportunity::Ordinary, GivenArt::EmptyUpper) => {
                 let draws = resolved(&flat_drawing(), picture(Some(Vec::new()), None, None));
                 assert_eq!(
                     shape(&draws),
