@@ -2,7 +2,7 @@ use super::AppearanceVectors;
 use super::{DrawingPass, Presence, Submission};
 use std::collections::BTreeMap;
 
-use enum_map::{EnumMap, enum_map};
+use enum_map::EnumMap;
 use player::appearance::{
     ArtDisplacement, BodyHalf, BodyObject, BodyPlacement, BodyRow, ElevatorArt, ElevatorBody,
     ElevatorDrawing, ElevatorPictureError, ElevatorProjection, ObjectSize, ObjectStyle,
@@ -340,12 +340,12 @@ impl Rows {
 }
 
 fn by_row(rows: &Rows) -> EnumMap<BodyRow, Option<&str>> {
-    enum_map! {
+    EnumMap::from_fn(|row| match row {
         BodyRow::UpperFirst => rows.upper_first.as_deref(),
         BodyRow::UpperSecond => rows.upper_second.as_deref(),
         BodyRow::LowerFirst => rows.lower_first.as_deref(),
         BodyRow::LowerSecond => rows.lower_second.as_deref(),
-    }
+    })
 }
 
 #[derive(Deserialize)]

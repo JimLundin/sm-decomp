@@ -214,8 +214,23 @@ struct ClipRows {
     control_frames: BTreeMap<Step, MountedFrame>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ClipRefusal {
+    StrayControlFrame,
+}
+
+impl core::fmt::Display for ClipRefusal {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::StrayControlFrame => {
+                f.write_str("mounted control frame must name an appearance control")
+            }
+        }
+    }
+}
+
 impl TryFrom<ClipRows> for Clip {
-    type Error = &'static str;
+    type Error = ClipRefusal;
 
     fn try_from(rows: ClipRows) -> Result<Self, Self::Error> {
         let clip = Self {
@@ -230,7 +245,7 @@ impl TryFrom<ClipRows> for Clip {
         {
             Ok(clip)
         } else {
-            Err("mounted control frame must name an appearance control")
+            Err(ClipRefusal::StrayControlFrame)
         }
     }
 }

@@ -45,7 +45,7 @@ sprite = "Plain"
 step = 25
 hold = 3
 equipped = "ScrewAttack"
-offer = ["PlainSpin", "PassageSpinRestart"]
+offer = { cue = "PlainSpin", occasion = "PassageSpinRestart" }
 
 [[vector]]
 id = "C-space-figure"
@@ -57,7 +57,7 @@ sprite = "SpaceJump"
 step = 23
 hold = 1
 equipped = "Plain"
-offer = ["SpaceJump", "PassageSpinRestart"]
+offer = { cue = "SpaceJump", occasion = "PassageSpinRestart" }
 
 [[vector]]
 id = "C-screw-figure"
@@ -69,7 +69,7 @@ sprite = "ScrewAttack"
 step = 12
 hold = 4
 equipped = "SpaceJump"
-offer = ["ScrewAttack", "PassageSpinRestart"]
+offer = { cue = "ScrewAttack", occasion = "PassageSpinRestart" }
 
 [[vector]]
 id = "C-wall-low"
@@ -81,7 +81,7 @@ sprite = "ScrewAttack"
 step = 5
 hold = 1
 equipped = "ScrewAttack"
-offer = ["PlainSpin", "PassageSpinRestart"]
+offer = { cue = "PlainSpin", occasion = "PassageSpinRestart" }
 
 [[vector]]
 id = "C-wall-space-first"
@@ -93,7 +93,7 @@ sprite = "Plain"
 step = 6
 hold = 0
 equipped = "ScrewAttack"
-offer = ["SpaceJump", "PassageSpinRestart"]
+offer = { cue = "SpaceJump", occasion = "PassageSpinRestart" }
 
 [[vector]]
 id = "C-wall-space-last"
@@ -105,7 +105,7 @@ sprite = "ScrewAttack"
 step = 10
 hold = 5
 equipped = "Plain"
-offer = ["SpaceJump", "PassageSpinRestart"]
+offer = { cue = "SpaceJump", occasion = "PassageSpinRestart" }
 
 [[vector]]
 id = "C-wall-screw-first"
@@ -117,7 +117,7 @@ sprite = "SpaceJump"
 step = 11
 hold = 0
 equipped = "SpaceJump"
-offer = ["ScrewAttack", "PassageSpinRestart"]
+offer = { cue = "ScrewAttack", occasion = "PassageSpinRestart" }
 
 [[vector]]
 id = "C-wall-screw-held"
@@ -129,7 +129,7 @@ sprite = "Plain"
 step = 15
 hold = 2
 equipped = "Plain"
-offer = ["ScrewAttack", "PassageSpinRestart"]
+offer = { cue = "ScrewAttack", occasion = "PassageSpinRestart" }
 
 [[vector]]
 id = "C-wall-authored-section"
@@ -141,7 +141,7 @@ sprite = "Plain"
 step = 11
 hold = 4
 equipped = "ScrewAttack"
-offer = ["SpaceJump", "PassageSpinRestart"]
+offer = { cue = "SpaceJump", occasion = "PassageSpinRestart" }
 [vector.rules]
 branch = { plain = 3, space_jump = 6, screw_attack = 14 }
 

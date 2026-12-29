@@ -195,7 +195,7 @@ impl State {
                 Some(inputs.hurt),
             )
         };
-        let (appearance, shown) = crate::appearance::update(
+        let shown = crate::appearance::update(
             self.appearance,
             (&frame, sound),
             content.appearance,
@@ -205,11 +205,11 @@ impl State {
             samus,
             outcome: Some(outcome),
             push_at_draw,
-            appearance,
+            appearance: shown.after,
             figure: after,
-            colours: shown.her_colours,
-            contact: shown.contact,
-            sound_offers: shown.sounds,
+            colours: shown.outputs.her_colours,
+            contact: shown.outputs.contact,
+            sound_offers: shown.outputs.sounds,
         })
     }
 

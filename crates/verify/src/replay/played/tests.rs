@@ -1378,7 +1378,7 @@ fn spin_cues(
 ) -> player::PlayerSoundOffers {
     let observed = player::appearance_inputs(change.before.figure, change.after, movement, sample);
     let turn_frame = player::appearance::AppearanceFrame::of_play(observed, Some(sample.hurt));
-    let (_, updated) = player::appearance::update(
+    let updated = player::appearance::update(
         change.before.appearance,
         (
             &turn_frame,
@@ -1388,7 +1388,7 @@ fn spin_cues(
         &run.played.rules().appearance,
     )
     .unwrap();
-    updated.sounds
+    updated.outputs.sounds
 }
 
 fn screw_attack_cue(

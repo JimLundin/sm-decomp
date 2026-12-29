@@ -97,6 +97,13 @@ mod shape {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
+    pub(crate) struct BindingRow {
+        pub control: Control,
+        pub binding: Binding,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
     pub(crate) struct BoundItemsIn {
         pub id: String,
         #[serde(rename = "source")]
@@ -104,7 +111,7 @@ mod shape {
         #[serde(rename = "entries")]
         pub _entries: Vec<String>,
         #[serde(default)]
-        pub bindings: Vec<(Control, Binding)>,
+        pub bindings: Vec<BindingRow>,
         pub held: Vec<ControllerButton>,
         pub pressed: Vec<ControllerButton>,
         pub select: Option<SelectButton>,
@@ -2903,7 +2910,11 @@ fn check_bound_items(case: shape::BoundItemsIn) {
         pressed: case.pressed.into_iter().collect(),
     };
     let mut bindings = default_controls();
-    bindings.extend(case.bindings);
+    bindings.extend(
+        case.bindings
+            .into_iter()
+            .map(|row| (row.control, row.binding)),
+    );
     let expected = match (case.select, case.cancel, case.refused) {
         (Some(select), Some(cancel), None) => Some(Ok((select, cancel))),
         (None, None, Some(control)) => Some(Err(control)),

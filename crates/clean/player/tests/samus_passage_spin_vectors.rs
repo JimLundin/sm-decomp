@@ -8,7 +8,7 @@ use player::appearance::{
 use player::equipment::Spin;
 use player::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite};
 use serde::Deserialize;
-use sound::{CueId, EffectOccasion, EffectOffer};
+use sound::EffectOffer;
 use types::program::{self, Program};
 use types::{Facing, Item, Set, WholeEnergy};
 
@@ -52,7 +52,7 @@ struct Case {
     step: Step,
     hold: Frames,
     equipped: Spin,
-    offer: Option<(CueId, EffectOccasion)>,
+    offer: Option<EffectOffer>,
     refusal: Option<PassageSpinRefusal>,
     rules: Option<Rules>,
 }
@@ -68,9 +68,7 @@ impl Case {
     fn expected(&self) -> Result<Option<EffectOffer>, PassageSpinRefusal> {
         match self.refusal {
             Some(refusal) => Err(refusal),
-            None => Ok(self
-                .offer
-                .map(|(cue, occasion)| EffectOffer::new(cue, occasion))),
+            None => Ok(self.offer),
         }
     }
 }

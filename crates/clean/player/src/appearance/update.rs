@@ -80,6 +80,12 @@ pub struct FrameOutputs {
     pub passage_entry: Option<EffectOffer>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AppearanceUpdate {
+    pub after: Appearance,
+    pub outputs: FrameOutputs,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PlayerSoundOffers {
     pub stride: Option<EffectOffer>,
@@ -142,7 +148,7 @@ pub fn update(
     (frame, mut sound): (&AppearanceFrame, BoostSound<'_>),
     content: &impl AppearanceContent,
     rules: &AppearanceRules,
-) -> Result<(Appearance, FrameOutputs), AppearanceRefusal> {
+) -> Result<AppearanceUpdate, AppearanceRefusal> {
     let prepared = prepare_appearance(state, frame);
     let motion = appearance_motion(&prepared, (frame, &mut sound), content, rules)?;
     Ok(finish_appearance(prepared, &motion, frame, content))
@@ -153,7 +159,7 @@ fn finish_appearance<C: AppearanceContent>(
     motion: &AppearanceMotion,
     frame: &AppearanceFrame,
     content: &C,
-) -> (Appearance, FrameOutputs) {
+) -> AppearanceUpdate {
     let inputs = &frame.inputs;
     let parts = &frame.parts;
     let hurt_count = motion.hurt_count;
@@ -183,7 +189,7 @@ fn finish_appearance<C: AppearanceContent>(
         sounds,
         passage_entry,
     };
-    (after, outputs)
+    AppearanceUpdate { after, outputs }
 }
 
 impl Appearance {

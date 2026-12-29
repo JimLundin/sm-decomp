@@ -200,7 +200,7 @@ fn corner_fixture(previous: player::pose::Pose) -> GetawayFixture {
 
 fn assert_start_discards(start: &Outcome, previous: player::pose::Pose) {
     let mut blast = Some(11u8);
-    let mut deferred = Some((previous, 29u16));
+    let mut deferred = Some(previous);
     start.deferred_motion.discard_blast_lift(&mut blast);
     start.deferred_motion.discard_pose(&mut deferred);
     assert_eq!(blast, None);
@@ -214,14 +214,14 @@ fn assert_others_kept(first: &Outcome, previous: player::pose::Pose) {
         .unwrap()
         .key;
     let mut pending_blast = Some(37u8);
-    let mut leap = Some((backward_leap, 53u16));
-    let mut other = Some((previous, 71u16));
+    let mut leap = Some(backward_leap);
+    let mut other = Some(previous);
     first.deferred_motion.discard_blast_lift(&mut pending_blast);
     first.deferred_motion.discard_pose(&mut leap);
     first.deferred_motion.discard_pose(&mut other);
     assert_eq!(pending_blast, Some(37));
     assert_eq!(leap, None);
-    assert_eq!(other, Some((previous, 71)));
+    assert_eq!(other, Some(previous));
 }
 
 fn adjusted_push(fixture: &GetawayFixture, her: &player::State) -> player::State {

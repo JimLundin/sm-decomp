@@ -10432,7 +10432,7 @@ cancel = "Pressed"
 id = "C-bound-items-swap"
 source = "constructed"
 entries = ["BoundItemControls"]
-bindings = [["ItemSelect", { Button = "Y" }], ["ItemCancel", { Button = "Select" }]]
+bindings = [{ control = "ItemSelect", binding = { Button = "Y" } }, { control = "ItemCancel", binding = { Button = "Select" } }]
 held = ["Select"]
 pressed = ["Y"]
 select = "Pressed"
@@ -10442,7 +10442,7 @@ cancel = "Held"
 id = "C-bound-items-shared"
 source = "constructed"
 entries = ["BoundItemControls"]
-bindings = [["Shoot", { Button = "A" }], ["ItemSelect", { Button = "A" }]]
+bindings = [{ control = "Shoot", binding = { Button = "A" } }, { control = "ItemSelect", binding = { Button = "A" } }]
 held = ["Down", "A", "Start"]
 pressed = ["Up", "A"]
 select = "Pressed"
@@ -10452,7 +10452,7 @@ cancel = "NotPressed"
 id = "C-bound-items-refuse"
 source = "constructed"
 entries = ["BoundItemControls"]
-bindings = [["ItemCancel", { Unrecognized = { Word = 111 } }]]
+bindings = [{ control = "ItemCancel", binding = { Unrecognized = { Word = 111 } } }]
 held = ["B"]
 pressed = ["A"]
 refused = "ItemCancel"
@@ -10461,7 +10461,7 @@ refused = "ItemCancel"
 id = "C-bound-items-both"
 source = "constructed"
 entries = ["BoundItemControls"]
-bindings = [["ItemCancel", { Unrecognized = { Word = 111 } }], ["ItemSelect", { Unrecognized = { Word = 222 } }]]
+bindings = [{ control = "ItemCancel", binding = { Unrecognized = { Word = 111 } } }, { control = "ItemSelect", binding = { Unrecognized = { Word = 222 } } }]
 held = []
 pressed = []
 refused = "ItemSelect"

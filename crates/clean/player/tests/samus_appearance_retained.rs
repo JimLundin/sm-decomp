@@ -4,11 +4,12 @@ use core::num::Wrapping;
 use enum_map::EnumMap;
 use player::appearance::{
     Activity, Animation, Appearance, AppearanceContent, AppearanceFrame, AppearanceProgram,
-    AppearanceRules, BoostSound, BoostStage, CannonDelay, Charge, ChargeGlowPosition, Clip,
-    ClipMarks, ClipProgress, ColourSequences, Control, Dash, Figure, FrameOutputs, FramePart,
-    Frames, GrappleActivity, Hold, HurtCount, Inputs, Laps, LapsLeft, Liquid, MoveEvent, Pace,
-    Paces, PaletteObservations, PaletteOpportunity, PulseColours, PulseObservations, Reading,
-    RoomColours, ShownFrames, Step, Unrecognized, VisorDelay, VisorStep, update,
+    AppearanceRules, AppearanceUpdate, BoostSound, BoostStage, CannonDelay, Charge,
+    ChargeGlowPosition, Clip, ClipMarks, ClipProgress, ColourSequences, Control, Dash, Figure,
+    FrameOutputs, FramePart, Frames, GrappleActivity, Hold, HurtCount, Inputs, Laps, LapsLeft,
+    Liquid, MoveEvent, Pace, Paces, PaletteObservations, PaletteOpportunity, PulseColours,
+    PulseObservations, Reading, RoomColours, ShownFrames, Step, Unrecognized, VisorDelay,
+    VisorStep, update,
 };
 use player::equipment::{Equipment, Spin};
 use player::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite};
@@ -158,26 +159,20 @@ fn on_contact(stage: BoostStage, laps_left: LapsLeft) -> Animation {
     }
 }
 
-struct PlayedAppearance {
-    after: Appearance,
-    outputs: FrameOutputs,
-}
-
 fn try_play(
     state: Appearance,
     frame: &AppearanceFrame,
     content: &OneClip,
-) -> Result<PlayedAppearance, player::appearance::AppearanceRefusal> {
+) -> Result<AppearanceUpdate, player::appearance::AppearanceRefusal> {
     update(
         state,
         (frame, BoostSound::Observed(SoundsWaiting::NONE)),
         content,
         &AppearanceRules::VANILLA,
     )
-    .map(|(after, outputs)| PlayedAppearance { after, outputs })
 }
 
-fn play(state: Appearance, frame: &AppearanceFrame) -> PlayedAppearance {
+fn play(state: Appearance, frame: &AppearanceFrame) -> AppearanceUpdate {
     try_play(state, frame, &OneClip::of(stride_clip(Step::FIRST)))
         .expect("expected a clip for every figure")
 }
@@ -592,7 +587,7 @@ fn ordinary_play_uses_the_pulse_suit_with_no_completed_selection() {
         hurt_count: HurtCount::new(2).unwrap(),
         ..Appearance::initialized(given.energy)
     };
-    let PlayedAppearance {
+    let AppearanceUpdate {
         after,
         outputs: shown,
     } = try_play(before, &frame, &content).unwrap();
@@ -684,7 +679,7 @@ fn contact_suppressor_combinations_keep_graphics() {
             ..inputs(running, running)
         };
         let before = appearance(on_contact(BoostStage::Stage3, LapsLeft::WithoutBooster));
-        let PlayedAppearance { outputs, .. } = play(before, &frame(given, [FramePart::Movement]));
+        let AppearanceUpdate { outputs, .. } = play(before, &frame(given, [FramePart::Movement]));
         let contact = outputs.contact.expect("expected a graphical contact");
         assert_eq!(
             contact.progress, before.animation.progress,
@@ -711,7 +706,7 @@ fn a_contact_on_a_control_is_none() {
         ..on_contact(BoostStage::Stage0, LapsLeft::WithoutBooster)
     };
     let running = upright(Action::Running);
-    let PlayedAppearance { outputs, .. } = try_play(
+    let AppearanceUpdate { outputs, .. } = try_play(
         appearance(animation),
         &frame(inputs(running, running), [FramePart::Movement]),
         &OneClip::of(clip),
@@ -765,7 +760,7 @@ fn admission_cases() -> [SoundCase; 3] {
 fn drawing_and_passage_have_no_hidden_engine_admission_guards() {
     for SoundCase { frame, expected } in admission_cases() {
         let before = appearance(on_contact(BoostStage::Stage0, LapsLeft::WithoutBooster));
-        let PlayedAppearance { after, outputs } = play(before, &frame);
+        let AppearanceUpdate { after, outputs } = play(before, &frame);
         assert_eq!(after, before, "expected the State as it was: {frame:?}");
         assert_eq!(
             asked(&outputs),
@@ -783,7 +778,7 @@ fn a_frozen_passage_frame_asks_at_the_door_then_draws() {
         [FramePart::PassageEntry, FramePart::Drawing],
     );
     let before = appearance(on_contact(BoostStage::Boosting, LapsLeft::WithoutBooster));
-    let PlayedAppearance { after, outputs } = play(before, &frame);
+    let AppearanceUpdate { after, outputs } = play(before, &frame);
     assert_eq!(after, before, "expected the State as it was");
     assert_eq!(
         asked(&outputs),
@@ -800,7 +795,7 @@ fn a_frame_plays_on_from_her_initialization() {
         [FramePart::Initialization, FramePart::Drawing],
     );
     let before = appearance(on_contact(BoostStage::Boosting, LapsLeft::WithoutBooster));
-    let PlayedAppearance { after, outputs } = play(before, &frame);
+    let AppearanceUpdate { after, outputs } = play(before, &frame);
     assert_eq!(
         after,
         Appearance::initialized(energy()),
@@ -829,7 +824,7 @@ fn item_controls_play_on_from_her_initialization() {
         cannon: CannonDelay::new(0).expect("expected a delay of 0 in range"),
         ..appearance(on_contact(BoostStage::Stage0, LapsLeft::WithoutBooster))
     };
-    let PlayedAppearance { after, .. } = play(before, &frame);
+    let AppearanceUpdate { after, .. } = play(before, &frame);
     assert_eq!(
         after.cannon.remaining(),
         1,
@@ -843,7 +838,7 @@ fn drawing_reads_the_action_her_last_prepared_frame_kept() {
     let falling = upright(Action::Falling);
     let mut state = appearance(on_contact(BoostStage::Stage0, LapsLeft::WithoutBooster));
     for _ in 0..2 {
-        let PlayedAppearance { after, outputs } = play(
+        let AppearanceUpdate { after, outputs } = play(
             state,
             &frame(inputs(falling, falling), [FramePart::Drawing]),
         );
@@ -863,7 +858,7 @@ fn drawing_reads_the_action_her_last_prepared_frame_kept() {
         inputs(running, falling),
         [FramePart::Preparation, FramePart::Drawing],
     );
-    let PlayedAppearance { after, outputs } = play(state, &prepared);
+    let AppearanceUpdate { after, outputs } = play(state, &prepared);
     assert_eq!(asked(&outputs), [], "expected no spin's end");
     assert_eq!(
         after.kept_action,
@@ -887,7 +882,7 @@ fn the_frames_sounds_come_in_the_frames_order() {
         ..inputs(running, spinning)
     };
     let frame = frame(given, [FramePart::Movement, FramePart::PassageEntry]);
-    let PlayedAppearance { after, outputs } = play(appearance(at_start), &frame);
+    let AppearanceUpdate { after, outputs } = play(appearance(at_start), &frame);
     assert_eq!(
         asked(&outputs),
         [
@@ -951,7 +946,7 @@ fn the_pushs_poses_start_their_clips_as_any_pose_does() {
         palette,
         ..frame(pushed, [FramePart::Movement])
     };
-    let PlayedAppearance { after, outputs } = play(before, &first);
+    let AppearanceUpdate { after, outputs } = play(before, &first);
     let started = ClipProgress::new(Step::FIRST, Frames(3));
     assert_eq!(
         after.animation.progress, started,
@@ -974,7 +969,7 @@ fn check_leap(after: Appearance, started: ClipProgress) {
         palette: power_palette(),
         ..frame(inputs(recoiling, leaping), [FramePart::Movement])
     };
-    let PlayedAppearance {
+    let AppearanceUpdate {
         after: final_state,
         outputs: second_outputs,
     } = play(after, &second);
@@ -998,7 +993,7 @@ fn check_leap(after: Appearance, started: ClipProgress) {
 fn footstep_offer_names_its_usual_occasion() {
     let running = upright(Action::Running);
     let before = appearance(on_contact(BoostStage::Stage0, LapsLeft::WithoutBooster));
-    let PlayedAppearance { outputs, .. } = play(
+    let AppearanceUpdate { outputs, .. } = play(
         before,
         &frame(inputs(running, running), [FramePart::Movement]),
     );

@@ -216,7 +216,7 @@ fn play_step(
     appearance: Appearance,
     step: &HistoryStep,
     vectors: &AppearanceVectors,
-) -> Option<super::ObservedFrame> {
+) -> Option<player::appearance::AppearanceUpdate> {
     let action = action_of(step)?;
     let standing = VectorInputs {
         pose: super::upright(player::pose::Action::Still),
@@ -377,7 +377,8 @@ fn played(
     vectors: &AppearanceVectors,
     place: &str,
 ) -> HistoryState {
-    let Some(super::ObservedFrame { after, outputs }) = play_step(state.appearance, step, vectors)
+    let Some(player::appearance::AppearanceUpdate { after, outputs }) =
+        play_step(state.appearance, step, vectors)
     else {
         return HistoryState {
             appearance: kept(state.appearance),
