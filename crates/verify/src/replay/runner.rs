@@ -46,8 +46,8 @@ fn observe_cut(
     actual
         .accept(
             inputs,
+            production,
             Projection {
-                production,
                 outputs: output,
                 cut,
             },
