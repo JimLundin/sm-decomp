@@ -112,7 +112,8 @@ pub(crate) fn admit(video: &mut Video, seed: &FrameRecord) -> Result<(), Outcome
 
 pub(crate) fn compare(
     frame: Frame<'_>,
-    (state, video): (&played::State, &game::state::video::Video),
+    state: &played::State,
+    video: &game::state::video::Video,
     ObservationLanes { expected, actual }: &mut ObservationLanes<Vec<Observation>>,
 ) -> Result<(), Outcome> {
     if frame

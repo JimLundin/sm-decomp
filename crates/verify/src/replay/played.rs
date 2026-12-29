@@ -939,7 +939,11 @@ fn ridley_retreat_fields(
     ObservationLanes { expected, actual }: &mut ObservationLanes<Vec<Observation>>,
 ) -> Result<(), Outcome> {
     expected.extend(ridley::retreat::expected(current)?);
-    ridley::retreat::colours(current, &live.video.video, (expected, actual))?;
+    ridley::retreat::colours(
+        current,
+        &live.video.video,
+        ObservationLanes { expected, actual },
+    )?;
     let ObservationLanes {
         expected: native,
         actual: produced,
@@ -1804,7 +1808,7 @@ impl<'a> Run<'a> {
             )?;
         }
         shaft_dust::observations(self, frame, fields)?;
-        ridley_ribs::compare(*frame, (live.state, &live.video.video), fields)?;
+        ridley_ribs::compare(*frame, live.state, &live.video.video, fields)?;
         clock_fields(outputs, frame, &live, fields)
     }
 

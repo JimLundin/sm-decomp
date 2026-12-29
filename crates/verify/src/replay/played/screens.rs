@@ -288,7 +288,8 @@ fn intro_mode(wram: &[u8]) -> Result<Mode, Outcome> {
 
 pub(super) fn compared(
     record: &FrameRecord,
-    (screens, clock): (&Screens, game::production::played::frame::State),
+    screens: &Screens,
+    clock: game::production::played::frame::State,
     asked: Option<Asked>,
 ) -> Result<Pairs, Outcome> {
     let pairs = opening_pairs(record, screens, clock.finished_frames)?;

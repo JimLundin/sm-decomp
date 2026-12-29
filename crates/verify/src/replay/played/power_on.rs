@@ -925,7 +925,7 @@ impl Run {
             .world()
             .frame_clock
             .ok_or(Outcome::CheckpointFailure { cut })?;
-        let mut pairs = screens::compared(record, (after, frame), asked)
+        let mut pairs = screens::compared(record, after, frame, asked)
             .map_err(|outcome| super::at(cut, outcome))?;
         if let front_end::Screen::Intro(intro) = &after.screen {
             let scene = self.compare_intro(
