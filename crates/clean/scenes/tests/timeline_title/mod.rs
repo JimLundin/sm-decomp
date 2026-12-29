@@ -46,9 +46,28 @@ pub(crate) fn advance(
         work: opportunity.work,
         pressed: opportunity.pressed,
     };
-    timeline::advance(&rows, state, opportunity, |cue, display| {
-        title.phase(cue, display, countdown)
-    })
+    let mut title_countdown = TitleCountdown { left: *countdown };
+    let report = timeline::advance(&rows, state, opportunity, |cue, display| {
+        title.phase(cue, display, &mut title_countdown)
+    });
+    *countdown = title_countdown.left;
+    report
+}
+
+struct TitleCountdown {
+    left: Option<DemoCountdown>,
+}
+
+impl TitleCountdown {
+    const fn start(&mut self, whole: DemoCountdown) {
+        self.left = Some(whole);
+    }
+
+    fn count_down(&mut self) -> DemoCountdown {
+        let left = self.left.expect("title countdown").counted_down();
+        self.left = Some(left);
+        left
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -65,7 +84,7 @@ impl TitleTurn {
         self,
         cue: Cue,
         display: &mut TimelineLight,
-        countdown: &mut Option<DemoCountdown>,
+        countdown: &mut TitleCountdown,
     ) -> TimelinePhaseProgress {
         match cue {
             Cue::Load if self.work.is_unfinished() => {
@@ -78,7 +97,7 @@ impl TitleTurn {
             }
             Cue::Prepare => TimelinePhaseProgress::Done,
             Cue::StartCountdown => {
-                *countdown = Some(DemoCountdown::whole(self.rules.demo_wait));
+                countdown.start(DemoCountdown::whole(self.rules.demo_wait));
                 TimelinePhaseProgress::Done
             }
             other @ (Cue::Counting | Cue::Exit(_)) => {
@@ -91,10 +110,9 @@ impl TitleTurn {
     fn counted_turn(
         self,
         display: &mut TimelineLight,
-        countdown: &mut Option<DemoCountdown>,
+        countdown: &mut TitleCountdown,
     ) -> TimelinePhaseProgress {
-        let left = countdown.expect("title countdown").counted_down();
-        *countdown = Some(left);
+        let left = countdown.count_down();
         if left == DemoCountdown::RAN_OUT {
             TimelinePhaseProgress::GoTo(DEMO_BEGINS)
         } else if self.pressed.has_overlap(&self.buttons) {
