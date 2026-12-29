@@ -46,12 +46,10 @@ impl RoomMap {
         self.keys.get(usize::from(index)).copied()
     }
 
-    #[must_use]
-    pub fn rooms(&self) -> Vec<MappedRoom> {
+    pub fn rooms(&self) -> impl Iterator<Item = MappedRoom> {
         (0..u16::MAX)
             .map(RoomId)
             .map_while(|id| self.key(id).map(|key| MappedRoom { key, id }))
-            .collect()
     }
 }
 
@@ -254,7 +252,6 @@ impl Rooms {
         let mut addresses = AddressMap::default();
         let rooms = map
             .rooms()
-            .into_iter()
             .map(|room| decode_recorded(rom, room, &mut addresses))
             .collect::<Result<Vec<Room>, Refused>>()?;
         Ok(LoadedRooms {

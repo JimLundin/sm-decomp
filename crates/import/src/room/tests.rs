@@ -494,7 +494,7 @@ fn room_ordinals_preserve_bank_and_input_order() {
     assert_eq!(reversed.key(RoomId(1)), Some(first));
     assert_eq!(reversed.key(RoomId(2)), None);
     assert_eq!(RoomMap::new(Vec::from([second, first, second])), None);
-    assert_eq!(RoomMap::new(Vec::new()).unwrap().rooms(), []);
+    assert_eq!(RoomMap::new(Vec::new()).unwrap().rooms().next(), None);
 }
 
 #[test]

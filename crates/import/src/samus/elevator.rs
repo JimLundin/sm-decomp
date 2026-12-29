@@ -54,7 +54,6 @@ impl Strips {
         let list = tables.delays.of(id).ok_or_else(bad_layout)?;
         let steps = list
             .steps()
-            .into_iter()
             .enumerate()
             .filter(|(_, step)| matches!(step.item, DelayItem::Delay(_)))
             .map(|(index, delay)| {
