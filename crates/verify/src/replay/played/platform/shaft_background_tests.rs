@@ -193,8 +193,24 @@ fn shaft_backdrop_reads_the_published_upper_picture() -> Result<(), Outcome> {
     let witnesses = rows.witnesses()?;
     let trace = &witnesses.shaft()?.background;
     let display = crate::ppu::registers(&sample.ppu);
-    let backdrop = TiledLayer::at(&display, BACK_LAYER, display.scroll[BACK_LAYER])?;
-    let foreground = TiledLayer::at(&display, FRONT_LAYER, display.scroll[FRONT_LAYER])?;
+    let backdrop = TiledLayer::at(
+        &display,
+        BACK_LAYER,
+        display
+            .scroll
+            .get(BACK_LAYER)
+            .copied()
+            .expect("back scroll"),
+    )?;
+    let foreground = TiledLayer::at(
+        &display,
+        FRONT_LAYER,
+        display
+            .scroll
+            .get(FRONT_LAYER)
+            .copied()
+            .expect("front scroll"),
+    )?;
     let native = (sample.vram.as_ref(), sample.cgram.as_ref());
     let point = (1..=31)
         .flat_map(|y| (0..SCREEN_COLUMNS).map(move |x| [x, y]))

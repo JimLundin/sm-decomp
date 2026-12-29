@@ -4,8 +4,9 @@ use super::{Outcome, Video, WALL_COLOURS, colours};
 use crate::replay::compared;
 use crate::replay::played::ReplayStop;
 use crate::replay::played::colours::visible::Sample;
+use crate::replay::played::ridley::flipped_colour;
 use crate::replay::played::{rows::Playback, seed_controller, tests::RoomFixture};
-use game::state::video::BgMode;
+use game::state::video::{BgMode, Registers, VideoMemory};
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
@@ -27,7 +28,6 @@ fn the_stopped_retreat_compares_the_visible_wall_colours() -> Result<(), Outcome
     check(live)?;
 
     let shown = crate::replay::played::colours::visible::shown(&record)?;
-    let mut spare = live.clone();
     let slot = WALL_COLOURS
         .iter()
         .flat_map(
@@ -38,7 +38,13 @@ fn the_stopped_retreat_compares_the_visible_wall_colours() -> Result<(), Outcome
         )
         .find(|&slot| shown.get(slot) == Some(&Sample::Unused))
         .unwrap();
-    spare.memory.cgram[slot].0 ^= 1;
+    let spare = Video {
+        memory: VideoMemory {
+            cgram: flipped_colour(&live.memory.cgram, slot),
+            ..live.memory.clone()
+        },
+        ..live.as_ref().clone()
+    };
     check(&spare)?;
 
     let super::WallColourStrip {
@@ -57,11 +63,16 @@ fn the_stopped_retreat_compares_the_visible_wall_colours() -> Result<(), Outcome
             },
         )
         .unwrap();
-    let mut visible = live.clone();
-    visible.memory.cgram[slots
+    let fetched = slots
         .find(|&index| shown.get(index) == Some(&Sample::Fetched))
-        .unwrap()]
-    .0 ^= 1;
+        .unwrap();
+    let visible = Video {
+        memory: VideoMemory {
+            cgram: flipped_colour(&live.memory.cgram, fetched),
+            ..live.memory.clone()
+        },
+        ..live.as_ref().clone()
+    };
     assert_eq!(
         check(&visible),
         Err(Outcome::Difference {
@@ -70,8 +81,14 @@ fn the_stopped_retreat_compares_the_visible_wall_colours() -> Result<(), Outcome
         }),
     );
 
-    let mut premature = live.clone();
-    premature.committed.mode = BgMode::AFFINE;
+    let committed = live.committed;
+    let premature = Video {
+        committed: Registers {
+            mode: BgMode::AFFINE,
+            ..committed
+        },
+        ..live.as_ref().clone()
+    };
     assert_eq!(
         check(&premature),
         Err(Outcome::Difference {

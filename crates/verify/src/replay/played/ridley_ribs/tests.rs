@@ -249,7 +249,9 @@ fn exact_strip_observations(clock: FightRibs, vram: &[u16]) -> Vec<Observation> 
                 .zip(STRIP_STARTS)
                 .map(|(field, start)| Observation {
                     field: field.into(),
-                    bytes: vram[span(start)]
+                    bytes: vram
+                        .get(span(start))
+                        .expect("rib strip words")
                         .iter()
                         .flat_map(|word| word.to_le_bytes())
                         .collect(),

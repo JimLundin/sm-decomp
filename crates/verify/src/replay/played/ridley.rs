@@ -102,3 +102,36 @@ fn produced_sound(offers: &[EffectOffer], row: &SoundObservation) -> Result<Obse
         i64::try_from(count).map_err(|_| data_failure(None, "produced Ridley sound count"))?;
     Ok(Observation::quantity(row.label, quantity))
 }
+
+#[cfg(test)]
+fn flipped(words: &[u16], at: usize) -> Vec<u16> {
+    let (before, rest) = words.split_at_checked(at).expect("flipped word");
+    let (&word, after) = rest.split_first().expect("flipped word");
+    before
+        .iter()
+        .copied()
+        .chain([word ^ 1])
+        .chain(after.iter().copied())
+        .collect()
+}
+
+#[cfg(test)]
+fn flipped_word(vram: &game::state::video::Vram, at: usize) -> game::state::video::Vram {
+    game::state::video::Vram::try_from(flipped(vram.as_slice(), at)).expect("flipped VRAM")
+}
+
+#[cfg(test)]
+fn flipped_colour<const COLOURS: usize>(
+    cgram: &[game::state::video::CgramWord; COLOURS],
+    at: usize,
+) -> [game::state::video::CgramWord; COLOURS] {
+    let words: Vec<u16> = cgram
+        .iter()
+        .map(|&game::state::video::CgramWord(word)| word)
+        .collect();
+    let colours: Vec<game::state::video::CgramWord> = flipped(&words, at)
+        .into_iter()
+        .map(game::state::video::CgramWord)
+        .collect();
+    colours.try_into().expect("flipped colours")
+}

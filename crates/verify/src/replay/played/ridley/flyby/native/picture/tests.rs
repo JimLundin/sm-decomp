@@ -3,10 +3,9 @@
 use super::{super::display, super::plane, super::published, *};
 use crate::replay::compared;
 use crate::replay::played::ReplayStop;
+use crate::replay::played::ridley::{flipped_colour, flipped_word};
 use crate::replay::played::{rows::Playback, seed_controller, tests::RoomFixture};
-use game::state::video::{
-    BgMode, CgramWord, Mode7, Mode7Select, NmiBatch, Scroll, Video, VideoMemory, Vram,
-};
+use game::state::video::{BgMode, Mode7, Mode7Select, NmiBatch, Scroll, Video, VideoMemory};
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
@@ -221,30 +220,6 @@ fn last_controls(
     };
     assert_eq!(check_last(&affine), Err(change(1270, "ridley.flyby.plane")));
     Ok(())
-}
-
-fn flipped(words: &[u16], at: usize) -> Vec<u16> {
-    let (before, rest) = words.split_at_checked(at).expect("flipped word");
-    let (&word, after) = rest.split_first().expect("flipped word");
-    before
-        .iter()
-        .copied()
-        .chain([word ^ 1])
-        .chain(after.iter().copied())
-        .collect()
-}
-
-fn flipped_word(vram: &Vram, at: usize) -> Vram {
-    Vram::try_from(flipped(vram.as_slice(), at)).expect("flipped VRAM")
-}
-
-fn flipped_colour<const COLOURS: usize>(
-    cgram: &[CgramWord; COLOURS],
-    at: usize,
-) -> [CgramWord; COLOURS] {
-    let words: Vec<u16> = cgram.iter().map(|&CgramWord(word)| word).collect();
-    let colours: Vec<CgramWord> = flipped(&words, at).into_iter().map(CgramWord).collect();
-    colours.try_into().expect("flipped colours")
 }
 
 struct NativePicture {
