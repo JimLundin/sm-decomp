@@ -25,8 +25,14 @@ fn the_stopped_retreat_compares_the_visible_wall_colours() -> Result<(), Outcome
         Err(Outcome::Difference { cut: 1157, field }),
     );
 
-    let mut premature = live.clone();
-    premature.committed.mode = BgMode::AFFINE;
+    let live_committed = live.committed;
+    let premature = Video {
+        committed: game::state::video::Registers {
+            mode: BgMode::AFFINE,
+            ..live_committed
+        },
+        ..live.as_ref().clone()
+    };
     assert_eq!(
         check(&premature),
         Err(Outcome::Difference {
