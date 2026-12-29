@@ -1,6 +1,6 @@
 use core::ops::Range;
 
-use crate::exact::art::{TILE_WORDS, write_planar_sheet};
+use crate::exact::art::{TILE_WORDS, planar_words};
 use crate::exact::vram_map::{RoomTarget, VideoLayout::Room, index};
 use crate::state::video::{NmiBatch, Video, VramStep, VramTransfer, VramWord};
 use data::assets::actors::{DoorEnemyTiles, EnemySheets, EnemyTilePatch};
@@ -82,14 +82,14 @@ impl EnemyUploads {
     }
 }
 
-struct SheetPlacement<'a> {
-    sheet: &'a TileSheet,
+struct SheetPlacement {
+    planar: Vec<u16>,
     words: Range<usize>,
 }
 
-impl<'a> SheetPlacement<'a> {
+impl SheetPlacement {
     fn checked(
-        sheet: &'a TileSheet,
+        sheet: &TileSheet,
         TileRef(first_tile): TileRef,
         base_word: usize,
         available_words: usize,
@@ -98,7 +98,7 @@ impl<'a> SheetPlacement<'a> {
             let start = base_word.checked_add(usize::from(first_tile).checked_mul(TILE_WORDS)?)?;
             let end = start.checked_add(sheet.as_slice().len().checked_mul(TILE_WORDS)?)?;
             Self {
-                sheet,
+                planar: planar_words(sheet).collect(),
                 words: start..end,
             }
             .within(available_words)
@@ -107,7 +107,7 @@ impl<'a> SheetPlacement<'a> {
         }
     }
 
-    const fn within(self, available: usize) -> Option<Self> {
+    fn within(self, available: usize) -> Option<Self> {
         if self.words.end <= available {
             Some(self)
         } else {
@@ -117,7 +117,12 @@ impl<'a> SheetPlacement<'a> {
 
     fn write(self, destination: &mut [u16]) -> Option<()> {
         let words = destination.get_mut(self.words)?;
-        write_planar_sheet(self.sheet, words)
+        if words.len() == self.planar.len() {
+            words.copy_from_slice(&self.planar);
+            Some(())
+        } else {
+            None
+        }
     }
 }
 
@@ -154,7 +159,7 @@ fn install_tiles(
     }
 }
 
-fn write_placements(vram: &mut [u16], uploads: Vec<SheetPlacement<'_>>) -> Result<(), ()> {
+fn write_placements(vram: &mut [u16], uploads: Vec<SheetPlacement>) -> Result<(), ()> {
     for placement in uploads {
         placement.write(vram).ok_or(())?;
     }
