@@ -38,7 +38,9 @@ fn a_graphics_set_names_each_species_with_the_low_byte_of_its_palette_word_as_it
     let at = RomAddress::new(SETS, 0x9000);
     let set = [0x3f, 0xe2, 0x02, 0xd0, 0x3f, 0xe1, 0x01, 0x00, 0xff, 0xff];
     let image = image(at, &set);
-    let row = |row| SpriteRow::new(row).unwrap();
+    fn row(row: u8) -> SpriteRow {
+        SpriteRow::new(row).unwrap()
+    }
     assert_eq!(
         graphics_set(Lorom::new(&image), at),
         Ok(Vec::from([
@@ -272,10 +274,12 @@ fn every_population_entry_keeps_its_slot_place_and_parameter() {
         entry(CERES_STEAM_PLACE, 0x40, [4, 0]),
     ]);
     let rom = Lorom::new(&image);
-    let place = |x| Pair {
-        x: Wrapping(x),
-        y: Wrapping(0x48),
-    };
+    fn place(x: u16) -> Pair<Wrapping<u16>> {
+        Pair {
+            x: Wrapping(x),
+            y: Wrapping(0x48),
+        }
+    }
     assert_eq!(
         room_population(rom, at).unwrap(),
         [

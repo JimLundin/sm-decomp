@@ -1,5 +1,6 @@
-use super::*;
+use super::{Resources, SampleSource, TimbreId, Upload, resource_fault};
 use crate::audio::tests::{UploadBlock, blocks};
+use sha2::{Digest, Sha256};
 
 #[test]
 fn resource_lookup_observes_area_overrides_and_refuses_missing_or_noise_samples() {
@@ -34,27 +35,17 @@ fn resource_lookup_observes_area_overrides_and_refuses_missing_or_noise_samples(
         }]
     );
 
-    let noise_image = blocks(&[UploadBlock {
-        destination: 0x6c00,
-        payload: &[0x80, 0, 0, 0, 1, 0],
-    }]);
-    let noise = Upload::parse(&noise_image).unwrap();
-    let mut noise_resources = Resources::new(&common, &noise);
-    assert_eq!(noise_resources.instrument(0), Err(resource_fault()));
+    assert_refused_instrument(&common, &[0x80, 0, 0, 0, 1, 0], 0x6c00);
+    assert_refused_instrument(&common, &[9, 0x6e, 9, 0x6e], 0x6d00);
+    assert_refused_instrument(&common, &[0, 0x6e, 1, 0x6e], 0x6d00);
+}
 
-    let unavailable_image = blocks(&[UploadBlock {
-        destination: 0x6d00,
-        payload: &[9, 0x6e, 9, 0x6e],
+fn assert_refused_instrument(common: &Upload, payload: &[u8], destination: u16) {
+    let area_image = blocks(&[UploadBlock {
+        destination,
+        payload,
     }]);
-    let unavailable = Upload::parse(&unavailable_image).unwrap();
-    let mut missing = Resources::new(&common, &unavailable);
-    assert_eq!(missing.instrument(0), Err(resource_fault()));
-
-    let split_loop_image = blocks(&[UploadBlock {
-        destination: 0x6d00,
-        payload: &[0, 0x6e, 1, 0x6e],
-    }]);
-    let split_loop = Upload::parse(&split_loop_image).unwrap();
-    let mut split = Resources::new(&common, &split_loop);
-    assert_eq!(split.instrument(0), Err(resource_fault()));
+    let area = Upload::parse(&area_image).unwrap();
+    let mut resources = Resources::new(common, &area);
+    assert_eq!(resources.instrument(0), Err(resource_fault()));
 }

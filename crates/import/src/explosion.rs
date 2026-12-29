@@ -5,13 +5,12 @@ use crate::rom::Lorom;
 use core::num::{NonZeroU8, Wrapping};
 use data::assets::art::{AffineTileIndex, TileSheet};
 use data::assets::explosion::{
-    ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, BurstGroup, BurstShow,
-    BurstTrack, DrawingReference, ExplosionScene, MapDrawing, Pair, Palette, PictureColours,
-    SkyContent, SpacePalette, SpriteColourRow, SpriteDrawing, Station, StationFlashStyle,
-    StationMap,
+    ArtSet, AsteroidContent, BackdropContent, BurstGroup, BurstShow, BurstTrack, DrawingReference,
+    ExplosionScene, MapDrawing, Pair, Palette, PictureColours, SkyContent, SpacePalette,
+    SpriteColourRow, SpriteDrawing, Station, StationFlashStyle, StationMap,
 };
 use data::assets::zebes::ColourEffectRef;
-use enum_map::enum_map;
+use enum_map::EnumMap;
 use types::program::{Frames, Program, Step, StepIndex, Times};
 
 const SCENE: u8 = 0x8b;
@@ -241,13 +240,29 @@ fn sky(
             x: read.operand(Place::new(SCENE, 0xbfa5), 0xa9)?.cast_signed(),
             y: read.operand(Place::new(SCENE, 0xbfb9), 0xa9)?.cast_signed(),
         },
-        drawings: enum_map! {
-            BackdropFrame::First => art.drawing("space-first".into(), read.word(Place::new(SCENE, 0xcc5d))?)?,
-            BackdropFrame::Second => art.drawing("space-second".into(), read.word(Place::new(SCENE, 0xcc59))?)?,
-        },
+        drawings: EnumMap::from_array([
+            art.drawing("space-first".into(), read.word(Place::new(SCENE, 0xcc5d))?)?,
+            art.drawing("space-second".into(), read.word(Place::new(SCENE, 0xcc59))?)?,
+        ]),
     };
+    let large = art.asteroid(
+        "large-asteroids",
+        AsteroidSource {
+            init: 0xbf22,
+            speed: 0xbf39,
+            list: 0xcc3f,
+        },
+    )?;
+    let small = art.asteroid(
+        "small-asteroids",
+        AsteroidSource {
+            init: 0xbf76,
+            speed: 0xbf8d,
+            list: 0xcc4f,
+        },
+    )?;
     Ok(SkyContent {
-        asteroids: enum_map! {AsteroidField::Large => art.asteroid("large-asteroids", AsteroidSource { init: 0xbf22, speed: 0xbf39, list: 0xcc3f })?, AsteroidField::Small => art.asteroid("small-asteroids", AsteroidSource { init: 0xbf76, speed: 0xbf8d, list: 0xcc4f })?},
+        asteroids: EnumMap::from_array([large, small]),
         backdrop,
         palette: sky_colours,
     })
@@ -256,20 +271,24 @@ fn sky(
 fn burst_tracks(
     art: &mut Drawings<'_>,
     burst_colours: &PictureColours,
-) -> Result<enum_map::EnumMap<BurstGroup, BurstTrack>, Refused> {
-    Ok(enum_map! {
-        BurstGroup::First => track(art, "first", 0xccdb, burst_colours)?,
-        BurstGroup::Middle => track(art, "middle", 0xccf5, burst_colours)?,
-        BurstGroup::Last => track(art, "last", 0xcd1b, burst_colours)?,
-        BurstGroup::Final => track(art, "final", 0xce1b, burst_colours)?,
-    })
+) -> Result<EnumMap<BurstGroup, BurstTrack>, Refused> {
+    let final_track = track(art, "final", 0xce1b, burst_colours)?;
+    let first_track = track(art, "first", 0xccdb, burst_colours)?;
+    let middle_track = track(art, "middle", 0xccf5, burst_colours)?;
+    let last_track = track(art, "last", 0xcd1b, burst_colours)?;
+    Ok(EnumMap::from_array([
+        final_track,
+        first_track,
+        middle_track,
+        last_track,
+    ]))
 }
 
 fn explosion_scene(
     read: Reader<'_>,
     light: ColourEffectRef,
     sky: SkyContent,
-    tracks: enum_map::EnumMap<BurstGroup, BurstTrack>,
+    tracks: EnumMap<BurstGroup, BurstTrack>,
 ) -> Result<ExplosionScene, Refused> {
     Ok(ExplosionScene {
         art: ArtSet("station".into()),

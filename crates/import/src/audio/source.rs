@@ -5,7 +5,7 @@ use std::sync::Arc;
 use crate::reader::{Refused, Why};
 use crate::rom::RomAddress;
 use data::assets::audio::{Envelope, Instrument, SampleId, SampleSource, TimbreId};
-use sha2::{Digest as _, Sha256};
+use sha2::{Digest, Sha256};
 
 #[derive(Clone)]
 pub(super) struct Region {

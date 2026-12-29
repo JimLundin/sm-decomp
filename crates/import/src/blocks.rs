@@ -309,24 +309,29 @@ struct PatternCursor {
     at: u16,
 }
 
+const fn word_after(at: u16) -> u16 {
+    let types::bounded::Sum { value, carry: _ } = types::bounded::add_words(at, 2);
+    value.get()
+}
+
 impl PatternCursor {
     const fn place(&self) -> Place {
         Place::new(PLM_BANK, self.at)
     }
 
     const fn step_word(&mut self) {
-        let types::bounded::Sum { value, carry: _ } = types::bounded::add_words(self.at, 2);
-        self.at = value.get();
+        self.at = word_after(self.at);
     }
 
-    fn followed(mut self, next: u16) -> Self {
+    fn followed(self, next: u16) -> Self {
         let [x, y] = next.to_le_bytes();
-        self.offset = Pair {
-            x: i16::from(x.cast_signed()),
-            y: i16::from(y.cast_signed()),
-        };
-        self.step_word();
-        self
+        Self {
+            offset: Pair {
+                x: i16::from(x.cast_signed()),
+                y: i16::from(y.cast_signed()),
+            },
+            at: word_after(self.at),
+        }
     }
 
     fn cell(&mut self, read: Reader<'_>) -> Result<PatternCell, Refused> {
