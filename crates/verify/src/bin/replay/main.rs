@@ -784,7 +784,6 @@ fn write_played_receipt(path: Option<&Path>, end: u64, report: &Report) -> Resul
     struct Receipt {
         format: u16,
         end: u64,
-        #[serde(flatten)]
         report: Report,
     }
     let Some(destination) = path else {
