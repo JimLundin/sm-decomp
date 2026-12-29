@@ -666,7 +666,7 @@ fn kept(state: Appearance) -> Appearance {
 fn try_update(
     state: Appearance,
     frame: &AppearanceFrame,
-    content: &VectorContent<'_>,
+    content: &VectorContent,
 ) -> Result<AppearanceUpdate, AppearanceRefusal> {
     update(
         state,
@@ -688,7 +688,7 @@ struct ObservedStart {
 fn play_observing(
     start: ObservedStart,
     frame: &AppearanceFrame,
-    content: &VectorContent<'_>,
+    content: &VectorContent,
     rules: &AppearanceRules,
 ) -> AppearanceUpdate {
     let AppearanceUpdate { after, outputs } = update(
@@ -710,7 +710,7 @@ fn play_observing(
 fn play(
     state: Appearance,
     frame: &AppearanceFrame,
-    content: &VectorContent<'_>,
+    content: &VectorContent,
     rules: &AppearanceRules,
 ) -> AppearanceUpdate {
     let start = ObservedStart {
@@ -720,34 +720,38 @@ fn play(
     play_observing(start, frame, content, rules)
 }
 
-struct FigureClip<'a> {
+struct FigureClip {
     figure: Figure,
-    clip: &'a Clip,
+    clip: Clip,
 }
 
-const fn clip_for(figure: Figure, clip: &Clip) -> FigureClip<'_> {
-    FigureClip { figure, clip }
+fn clip_for(figure: Figure, clip: &Clip) -> FigureClip {
+    FigureClip {
+        figure,
+        clip: clip.clone(),
+    }
 }
 
-struct VectorContent<'a> {
-    clips: Vec<FigureClip<'a>>,
-    library: &'a Library,
+struct VectorContent {
+    clips: Vec<FigureClip>,
+    paces: Paces,
+    pulse_colours: PulseColours,
 }
 
-impl AppearanceContent for VectorContent<'_> {
+impl AppearanceContent for VectorContent {
     fn clip(&self, figure: &Figure) -> Option<&Clip> {
         self.clips
             .iter()
             .find(|row| &row.figure == figure)
-            .map(|row| row.clip)
+            .map(|row| &row.clip)
     }
 
     fn paces(&self) -> &Paces {
-        &self.library.paces
+        &self.paces
     }
 
     fn pulse_colours(&self) -> &PulseColours {
-        &self.library.pulse_colours
+        &self.pulse_colours
     }
 }
 
@@ -764,10 +768,15 @@ impl Library {
         clip.unwrap()
     }
 
-    const fn without_clips(&self) -> VectorContent<'_> {
+    fn without_clips(&self) -> VectorContent {
+        self.content(Vec::new())
+    }
+
+    fn content(&self, clips: Vec<FigureClip>) -> VectorContent {
         VectorContent {
-            clips: Vec::new(),
-            library: self,
+            clips,
+            paces: self.paces.clone(),
+            pulse_colours: self.pulse_colours,
         }
     }
 }
@@ -866,7 +875,7 @@ enum ClipRole {
     Following,
 }
 
-fn moving_content<'a>(id: &str, given: &VectorInputs, library: &'a Library) -> VectorContent<'a> {
+fn moving_content(id: &str, given: &VectorInputs, library: &Library) -> VectorContent {
     let inputs = inputs(given);
     if inputs.figure == inputs.figure_after {
         assert_eq!(
@@ -885,7 +894,7 @@ fn moving_content<'a>(id: &str, given: &VectorInputs, library: &'a Library) -> V
             }
         })
         .collect();
-    VectorContent { clips, library }
+    library.content(clips)
 }
 
 fn asked(outputs: &FrameOutputs) -> Vec<CueId> {
@@ -901,7 +910,7 @@ fn check_ahead(
     vector: &Vector,
     before: Appearance,
     frame: &AppearanceFrame,
-    content: &VectorContent<'_>,
+    content: &VectorContent,
 ) {
     let ahead = Ahead {
         end: vector.ahead.end,
@@ -1041,10 +1050,10 @@ fn a_figure_with_no_clip_is_given_back() {
         Err(MissingClip(frame.inputs.figure)),
         "expected the read-ahead's figure missing"
     );
-    let only_start = VectorContent {
-        clips: Vec::from([clip_for(frame.inputs.figure, library.clip("stand"))]),
-        library: &library,
-    };
+    let only_start = library.content(Vec::from([clip_for(
+        frame.inputs.figure,
+        library.clip("stand"),
+    )]));
     assert_eq!(
         try_update(state, &frame, &only_start),
         Err(AppearanceRefusal::Clip(MissingClip(

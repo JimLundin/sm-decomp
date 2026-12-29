@@ -1,7 +1,7 @@
 use super::AppearanceVectors;
 use super::{
-    ClipTable, Library, VectorContent, VectorInputs, animation, clip, frame, hold, read_file,
-    stage_laps, untouched,
+    ClipTable, Library, VectorInputs, animation, clip, frame, hold, read_file, stage_laps,
+    untouched,
 };
 use enum_map::EnumMap;
 use player::appearance::{
@@ -258,10 +258,8 @@ fn boost(
         paces,
     };
     let frame = boosting_frame();
-    let content = VectorContent {
-        clips: Vec::from([super::clip_for(frame.inputs.figure, &fixture)]),
-        library: &updated_library,
-    };
+    let content =
+        updated_library.content(Vec::from([super::clip_for(frame.inputs.figure, &fixture)]));
     let before = Appearance {
         animation: animation(4, 1, 3, 1),
         ..untouched()
