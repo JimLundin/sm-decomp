@@ -101,11 +101,10 @@ impl NativeSeeds {
         })
     }
 
-    fn seeds_after(&self, step: MovieStep) -> Vec<&RoomSeed> {
+    fn seeds_after(&self, step: MovieStep) -> impl Iterator<Item = &RoomSeed> {
         self.seeds
             .iter()
             .filter(move |seed| seed.movie_frame == step.number.strict_add(1))
-            .collect()
     }
 }
 
@@ -158,7 +157,6 @@ impl MovieSaves {
             .iter()
             .flat_map(|list| {
                 list.seeds_after(step)
-                    .into_iter()
                     .map(|seed| write_seed_record(lsnes, seed, &list.directory))
             })
             .collect::<Result<Vec<PathBuf>, String>>()?;
@@ -179,7 +177,7 @@ impl MovieSaves {
     fn due(&self, step: MovieStep) -> bool {
         self.native
             .iter()
-            .any(|list| !list.seeds_after(step).is_empty())
+            .any(|list| list.seeds_after(step).next().is_some())
             || matches!(&self.cutting, Some(plan) if plan.is_rung_due(step))
     }
 }
