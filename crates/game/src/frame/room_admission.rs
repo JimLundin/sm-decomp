@@ -410,7 +410,7 @@ pub(super) fn advance_room(
     content: &played::Content,
     played_rules: Option<&played::Rules>,
 ) -> Result<RoomOutput, super::ProductionFault> {
-    use super::{ProductionFault, Unsupported};
+    use super::ProductionFault;
     let crate::State {
         mode,
         video: current_video,
@@ -441,7 +441,6 @@ pub(super) fn advance_room(
         status_bar_before_work: StatusBarFrames(clock.count.0),
         publication: timing.publishes,
     };
-    let played_fault = |fault| ProductionFault::Unsupported(Unsupported::Played(fault));
     let mut output = room
         .step_with_picture_sinks(
             (video, clock, progress),
@@ -454,7 +453,6 @@ pub(super) fn advance_room(
         output.cartridge_work = Some(receipt.map_err(cartridge_fault).map_err(played_fault)?);
     }
     let worked = *clock;
-    let blackout_fault = |fault| ProductionFault::Unsupported(Unsupported::Blackout(fault));
     let blackout = match (
         &room.blackout,
         output.blackout_handoff.as_ref(),
@@ -512,6 +510,14 @@ fn same_format(
     } else {
         Err(AdmissionFault::WrongScope)
     }
+}
+
+const fn blackout_fault(fault: blackout::Fault) -> super::ProductionFault {
+    super::ProductionFault::Unsupported(super::Unsupported::Blackout(fault))
+}
+
+const fn played_fault(fault: played::Fault) -> super::ProductionFault {
+    super::ProductionFault::Unsupported(super::Unsupported::Played(fault))
 }
 
 const fn cartridge_fault(fault: front_end::Fault) -> played::Fault {
