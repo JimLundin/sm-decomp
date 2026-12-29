@@ -500,9 +500,8 @@ impl TryFrom<IndexDocument> for Index {
         validate_native_packets(&declarations)?;
         let shared_witnesses = doc
             .played_witnesses
-            .map(|data| Witnesses::resolve(Some(data)))
-            .transpose()
-            .or(Err(PLAYED_WITNESSES))?;
+            .map(|data| Witnesses::resolve(Some(data)).ok_or(PLAYED_WITNESSES))
+            .transpose()?;
         let cases = doc
             .cases
             .into_iter()
@@ -595,7 +594,7 @@ impl Case {
         let played_witnesses = if self.inputs.is_witness_backed() {
             Some(match (self.played_witnesses, shared_witnesses) {
                 (None, Some(shared)) => shared.clone(),
-                (witnesses, _) => Witnesses::resolve(witnesses).or(Err(PLAYED_WITNESSES))?,
+                (witnesses, _) => Witnesses::resolve(witnesses).ok_or(PLAYED_WITNESSES)?,
             })
         } else {
             self.played_witnesses

@@ -181,10 +181,8 @@ impl BodyTrace {
 }
 
 impl Witnesses {
-    pub(crate) fn resolve(declared: Option<Self>) -> Result<Self, &'static str> {
-        declared
-            .filter(Self::is_valid)
-            .ok_or("missing or invalid played witnesses")
+    pub(crate) fn resolve(declared: Option<Self>) -> Option<Self> {
+        declared.filter(Self::is_valid)
     }
 
     pub(crate) fn is_valid(&self) -> bool {
@@ -257,7 +255,7 @@ fn catalogue_failure() -> Outcome {
 fn parse(text: &str) -> Result<Witnesses, Outcome> {
     let index: Catalogue = toml::from_str(text).map_err(|_| catalogue_failure())?;
     if index.format == crate::replay::index::CURRENT_FORMAT {
-        Witnesses::resolve(index.played_witnesses).map_err(|_| catalogue_failure())
+        Witnesses::resolve(index.played_witnesses).ok_or_else(catalogue_failure)
     } else {
         Err(catalogue_failure())
     }
