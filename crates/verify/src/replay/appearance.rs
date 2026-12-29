@@ -21,6 +21,12 @@ pub(crate) struct Content {
 }
 
 impl Content {
+    fn drawn(&self, wram: &[u8]) -> Result<&Imported, Outcome> {
+        self.clips
+            .of(PoseId(word(wram, 0x0a1c)?))
+            .ok_or_else(|| data_failure(None, "figure content"))
+    }
+
     pub(crate) fn load(path: &std::path::Path) -> Result<Self, Outcome> {
         let rom = super::cartridge::open(path)?;
         let super::cartridge::ContentWithPlaces { assets, places } =
@@ -56,16 +62,11 @@ impl Content {
             .get(imported.figure)
             .ok_or_else(|| data_failure(None, "standing clip content"))?;
         if clip.marks != player::appearance::ClipMarks::default()
-            || clip.program().steps().iter().any(|row| {
-                !matches!(
-                    row,
-                    types::program::Step::Show { .. }
-                        | types::program::Step::Family(
-                            player::appearance::Control::Breathe
-                                | player::appearance::Control::Again(_)
-                        )
-                )
-            })
+            || clip
+                .program()
+                .steps()
+                .iter()
+                .any(|row| !is_standing_row(row))
         {
             Err(unsupported("appearance standing clip movement marks"))
         } else {
@@ -264,7 +265,7 @@ pub(crate) struct DrawnAnimation {
 }
 
 pub(crate) fn running_animation(wram: &[u8], content: &Content) -> Result<DrawnAnimation, Outcome> {
-    let imported = drawn(wram, content)?;
+    let imported = content.drawn(wram)?;
     running(imported.figure)?;
     Ok(DrawnAnimation {
         animation: animation(wram, imported)?,
@@ -286,23 +287,29 @@ fn running(figure: player::appearance::Figure) -> Result<(), Outcome> {
     }
 }
 
-fn drawn<'a>(wram: &[u8], content: &'a Content) -> Result<&'a Imported, Outcome> {
-    content
-        .clips
-        .of(PoseId(word(wram, 0x0a1c)?))
-        .ok_or_else(|| data_failure(None, "figure content"))
+/// Whether a clip row only shows a picture, breathes or repeats, as a standing clip does.
+const fn is_standing_row(
+    row: &types::program::Step<player::appearance::AppearanceProgram>,
+) -> bool {
+    matches!(
+        row,
+        types::program::Step::Show { .. }
+            | types::program::Step::Family(
+                player::appearance::Control::Breathe | player::appearance::Control::Again(_)
+            )
+    )
 }
 
 pub(crate) fn owner(
     wram: &[u8],
     content: &Content,
 ) -> Result<(Appearance, player::appearance::Figure), Outcome> {
-    let imported = drawn(wram, content)?;
+    let imported = content.drawn(wram)?;
     Ok((whole(wram, content, imported)?, imported.figure))
 }
 
 pub(crate) fn animation_owner(wram: &[u8], content: &Content) -> Result<DrawnAnimation, Outcome> {
-    let imported = drawn(wram, content)?;
+    let imported = content.drawn(wram)?;
     Ok(DrawnAnimation {
         animation: animation(wram, imported)?,
         figure: imported.figure,
