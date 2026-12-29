@@ -2,7 +2,7 @@ use ::projectiles::{ClipId, PictureId, PowerClipId};
 use types::weapons::FiringDirection;
 
 #[must_use]
-pub const fn archived_clip_name(clip: ClipId) -> &'static str {
+pub fn archived_clip_name(clip: ClipId) -> String {
     match clip {
         ClipId::PowerBeam(PowerClipId::Flight(heading)) => match heading {
             FiringDirection::Left => "Flight(Left)",
@@ -20,6 +20,7 @@ pub const fn archived_clip_name(clip: ClipId) -> &'static str {
         ClipId::CinematicMissileFlight => "cinematic-missile-flight",
         ClipId::CinematicMissileImpact => "cinematic-missile-impact",
     }
+    .to_owned()
 }
 
 #[must_use]

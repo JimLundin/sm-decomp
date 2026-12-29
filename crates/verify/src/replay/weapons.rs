@@ -614,7 +614,7 @@ impl RecordedBeam {
             radius: body.radius,
             damage: body.damage,
             trail: body.trail,
-            clip: game::exact::projectiles::archived_clip_name(body.clip).to_owned(),
+            clip: game::exact::projectiles::archived_clip_name(body.clip),
             next_frame: body.next_frame,
             remaining_hold: body.remaining_hold,
             picture: body
