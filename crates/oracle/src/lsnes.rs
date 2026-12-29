@@ -311,6 +311,20 @@ enum TraceLine {
 }
 
 impl Trace {
+    const fn new(log: PathBuf, rti: u32, peek: Option<u32>, start: TraceStart) -> Self {
+        Self {
+            log,
+            read: 0,
+            rti,
+            detail: match peek {
+                Some(_) => TraceDetail::Memory,
+                None => TraceDetail::Beam,
+            },
+            carried: Vec::new(),
+            start,
+        }
+    }
+
     fn configure(&self, command: &mut Command, watch: &[u32], peek: Option<u32>) {
         let list: Vec<String> = watch
             .iter()
@@ -411,6 +425,31 @@ fn traced_hit(
         beam,
         peek: captured,
     }))
+}
+
+fn start_from(
+    command: &mut Command,
+    directory: &Path,
+    start: Start,
+) -> Result<TraceStart, OracleError> {
+    match start {
+        Start::PowerOn => {
+            let _ = command.env_remove("OH_START");
+            Ok(TraceStart::FirstCut)
+        }
+        Start::InitialMovie(movie) => {
+            let path = directory.join("initial.lsmv");
+            std::fs::write(&path, movie).map_err(|_| OracleError::State)?;
+            let _ = command.arg(&path).env_remove("OH_START");
+            Ok(TraceStart::FirstCut)
+        }
+        Start::State(state) => {
+            let path = directory.join("start.lss");
+            std::fs::write(&path, state).map_err(|_| OracleError::State)?;
+            let _ = command.env("OH_START", &path);
+            Ok(TraceStart::DiscardUntilReturn)
+        }
+    }
 }
 
 fn cut_number(input: &mut &str) -> ModalResult<u64> {
@@ -647,6 +686,25 @@ fn announced_size(
     }
 }
 
+const ROM_FILE: &str = "game.sfc";
+const SERVER_FILE: &str = "server.lua";
+
+fn require_pcs(watch: &[u32]) -> Result<(), OracleError> {
+    if watch.iter().copied().all(is_pc) {
+        Ok(())
+    } else {
+        Err(OracleError::Watch)
+    }
+}
+
+fn session_files(rom: &[u8]) -> Result<PathBuf, OracleError> {
+    let directory = create_session_directory(&std::env::temp_dir(), SystemTime::now())
+        .map_err(|_| OracleError::Rom)?;
+    std::fs::write(directory.join(ROM_FILE), rom).map_err(|_| OracleError::Rom)?;
+    std::fs::write(directory.join(SERVER_FILE), SERVER).map_err(|_| OracleError::Rom)?;
+    Ok(directory)
+}
+
 fn create_session_directory(parent: &Path, now: SystemTime) -> std::io::Result<PathBuf> {
     std::fs::create_dir_all(parent)?;
     let elapsed = match now.duration_since(UNIX_EPOCH) {
@@ -719,40 +777,14 @@ impl Lsnes {
         watch: &[u32],
         peek: Option<u32>,
     ) -> Result<Self, OracleError> {
-        if watch.iter().copied().all(is_pc) {
-            Ok(())
-        } else {
-            Err(OracleError::Watch)
-        }?;
-        let directory = create_session_directory(&std::env::temp_dir(), SystemTime::now())
-            .map_err(|_| OracleError::Rom)?;
-        let rom_path = directory.join("game.sfc");
-        let script = directory.join("server.lua");
-        std::fs::write(&rom_path, rom).map_err(|_| OracleError::Rom)?;
-        std::fs::write(&script, SERVER).map_err(|_| OracleError::Rom)?;
+        require_pcs(watch)?;
+        let directory = session_files(rom)?;
         let mut command = Command::new(executable());
         let rom_option = match &start {
             Start::InitialMovie(_) => "--rom-a",
             Start::PowerOn | Start::State(_) => "--rom",
         };
-        let trace_start = match start {
-            Start::PowerOn => {
-                let _ = command.env_remove("OH_START");
-                TraceStart::FirstCut
-            }
-            Start::InitialMovie(movie) => {
-                let path = directory.join("initial.lsmv");
-                std::fs::write(&path, movie).map_err(|_| OracleError::State)?;
-                let _ = command.arg(&path).env_remove("OH_START");
-                TraceStart::FirstCut
-            }
-            Start::State(state) => {
-                let path = directory.join("start.lss");
-                std::fs::write(&path, state).map_err(|_| OracleError::State)?;
-                let _ = command.env("OH_START", &path);
-                TraceStart::DiscardUntilReturn
-            }
-        };
+        let trace_start = start_from(&mut command, &directory, start)?;
         let stderr = std::fs::File::create(directory.join(STDERR)).map_err(|_| OracleError::Rom)?;
         let config = directory.join(CONFIG);
         std::fs::create_dir_all(&config).map_err(|_| OracleError::Rom)?;
@@ -760,23 +792,14 @@ impl Lsnes {
             None
         } else {
             let rti = nmi_rti(rom).ok_or(OracleError::Rom)?;
-            let trace = Trace {
-                log: directory.join(TRACE_LOG),
-                read: 0,
-                rti,
-                detail: match peek {
-                    Some(_) => TraceDetail::Memory,
-                    None => TraceDetail::Beam,
-                },
-                carried: Vec::new(),
-                start: trace_start,
-            };
+            let trace = Trace::new(directory.join(TRACE_LOG), rti, peek, trace_start);
             trace.configure(&mut command, watch, peek);
             Some(trace)
         };
+        let rom_path = directory.join(ROM_FILE);
         let _ = command
             .arg(format!("{rom_option}={}", rom_path.display()))
-            .arg(format!("--lua={}", script.display()))
+            .arg(format!("--lua={}", directory.join(SERVER_FILE).display()))
             .arg("--unpause")
             .env("HOME", &config)
             .env("XDG_CONFIG_HOME", &config)
