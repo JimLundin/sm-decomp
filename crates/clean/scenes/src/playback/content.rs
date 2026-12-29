@@ -27,8 +27,6 @@ pub enum TimelineFault {
 #[serde(transparent)]
 pub(super) struct Timeline {
     holds: Vec<PadHold>,
-    #[serde(skip)]
-    end: TimelineProgress,
 }
 
 fn count_turns(total: TimelineProgress, hold: &PadHold) -> Result<TimelineProgress, TimelineFault> {
@@ -41,6 +39,10 @@ fn count_turns(total: TimelineProgress, hold: &PadHold) -> Result<TimelineProgre
     } else {
         Err(TimelineFault::PressWithoutHold)
     }
+}
+
+fn add_turns(TimelineProgress(total): TimelineProgress, hold: &PadHold) -> TimelineProgress {
+    TimelineProgress(total.strict_add(u32::from(hold.turns.get())))
 }
 
 impl PadHold {
@@ -84,10 +86,10 @@ impl Timeline {
         if holds.is_empty() {
             Err(TimelineFault::Empty)
         } else {
-            let end = holds
+            let _ = holds
                 .iter()
                 .try_fold(TimelineProgress::START, count_turns)?;
-            Ok(Self { holds, end })
+            Ok(Self { holds })
         }
     }
 
@@ -103,7 +105,11 @@ impl Timeline {
     }
 
     fn can_resume_at(&self, place: TimelinePlace) -> bool {
-        place.progress <= self.end && place.last.is_valid()
+        place.progress <= self.end() && place.last.is_valid()
+    }
+
+    fn end(&self) -> TimelineProgress {
+        self.holds.iter().fold(TimelineProgress::START, add_turns)
     }
 
     pub(super) fn sample_at(&self, progress: TimelineProgress) -> Option<PadSample> {
