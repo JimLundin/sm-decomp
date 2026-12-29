@@ -195,7 +195,10 @@ fn colours(
     Palette(mut slots): Palette,
 ) -> Palette {
     for (&number, &colour) in listed {
-        slots[usize::from(number)] = colour;
+        slots
+            .get_mut(usize::from(number))
+            .expect("a listed palette slot")
+            .clone_from(&colour);
     }
     Palette(slots)
 }

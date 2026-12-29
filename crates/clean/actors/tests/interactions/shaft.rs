@@ -457,7 +457,10 @@ impl VentRow {
         let program = content.programs.for_facing(facing);
         let cursor = match self.figure {
             Some(id) => {
-                content.figures.puffs[facing][index] = test_puff(id);
+                content.figures.puffs[facing]
+                    .get_mut(index)
+                    .expect("a puff figure")
+                    .clone_from(&test_puff(id));
                 program.puff_cursor(index.saturating_add(1), hold)
             }
             None => program.rest_cursor(hold),

@@ -935,7 +935,12 @@ impl SteamProgramVector {
     pub(crate) fn check(&self) {
         let mut shows = visible_vent_shows();
         for row in &self.authored {
-            row.apply(&mut shows[row.facing][row.row.checked_sub(1).unwrap()]);
+            let show = row.row.checked_sub(1).unwrap();
+            row.apply(
+                shows[row.facing]
+                    .get_mut(show)
+                    .expect("an authored steam show"),
+            );
         }
         let content = VentContent {
             programs: VentPrograms::new(shows),
