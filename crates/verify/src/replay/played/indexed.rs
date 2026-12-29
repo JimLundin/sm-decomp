@@ -468,7 +468,7 @@ fn flyby(mut room: AdmittedRoom, case: &Case, result: &mut runner::Receipt) -> R
         },
         |cut, fields, held| {
             let observed = ExpectedCut::select(fields, flyby_selection);
-            result.record(&observed, held, cut)?;
+            result.record(&observed, &held, cut)?;
             result.restored(1)
         },
     )?;
