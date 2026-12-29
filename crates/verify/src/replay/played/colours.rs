@@ -48,13 +48,12 @@ pub(super) fn compare_publication(
     published: &[CgramWord; render::PALETTE_SLOTS],
     cut: u64,
 ) -> Result<(), Outcome> {
-    let native = &current.cgram;
+    let native: &[u16; render::PALETTE_SLOTS] = current
+        .cgram
+        .as_slice()
+        .try_into()
+        .map_err(|_| data_failure(Some(cut), "displayed room colours"))?;
     let actual = published.map(|CgramWord(word)| word);
-    if current.cgram.len() == published.len() {
-        Ok(())
-    } else {
-        Err(data_failure(Some(cut), "displayed room colours"))
-    }?;
     if native
         .iter()
         .copied()
