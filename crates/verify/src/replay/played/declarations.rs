@@ -80,13 +80,15 @@ impl Listed {
         items
             .iter()
             .copied()
-            .filter(|&item| {
-                !self
-                    .admitted
-                    .iter()
-                    .any(|admitted| admitted.kind == kind && admitted.item == item)
-            })
+            .filter(|&item| !self.is_admitted(kind, item))
             .collect()
+    }
+
+    #[cfg(test)]
+    fn is_admitted(&self, kind: Admits, item: &str) -> bool {
+        self.admitted
+            .iter()
+            .any(|admitted| admitted.kind == kind && admitted.item == item)
     }
 }
 

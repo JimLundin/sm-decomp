@@ -1163,9 +1163,7 @@ pub(super) fn suit_tint(record: &FrameRecord, Palette(shown): &Palette) -> Resul
         .map(|point| point.slot)
         .filter(|slot| SUIT.contains(slot))
         .peekable();
-    if suit.peek().is_none() {
-        return Err(missing());
-    }
+    let _ = suit.peek().ok_or_else(missing)?;
     for slot in suit {
         let rgb = record.cgram.get(slot).ok_or_else(missing)?;
         if shown.get(slot).copied().map(u16::from) == Some(rgb & 0x7fff) {
