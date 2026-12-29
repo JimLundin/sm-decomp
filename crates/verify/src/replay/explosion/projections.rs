@@ -162,6 +162,46 @@ fn native_point(record: &FrameRecord, offset: usize) -> Result<PositionWords, Ou
     })
 }
 
+fn recorded_light(now: &FrameRecord) -> Result<Observation, Outcome> {
+    Observation::encoded(
+        "explosion.light",
+        &ObservedLight::recorded(byte(now, 0x51)?),
+    )
+}
+
+fn retained_destination(now: &FrameRecord) -> Result<(), Outcome> {
+    if word(now, DESTINATION)? != 0x22 || word(now, FLOW)? != 0x22 {
+        Err(data_failure(
+            Some(now.index),
+            "station retained landing destination",
+        ))
+    } else {
+        Ok(())
+    }
+}
+
+fn recorded_context(now: &FrameRecord, stage: Stage) -> Result<Context, Outcome> {
+    Ok(Context {
+        finished: word(now, FINISHED)?,
+        destination: if word(now, DESTINATION)? == 0x22 {
+            EscapeRoute::LandingSite
+        } else {
+            EscapeRoute::OtherDestination
+        },
+        maximum: word(now, 0x09c4)?,
+        subtitles: if word(now, 0x09e2)? == 0 {
+            SubtitleChoice::EnglishOnly
+        } else {
+            SubtitleChoice::WithJapanese
+        },
+        handoff: if stage == Stage::Complete {
+            StationHandoff::Complete
+        } else {
+            StationHandoff::InScene
+        },
+    })
+}
+
 impl Observed {
     fn bursts(&mut self, record: &FrameRecord) -> Result<Observation, Outcome> {
         let mut out = Vec::new();
@@ -171,6 +211,18 @@ impl Observed {
         Observation::encoded("explosion.bursts", &out)
     }
 
+    fn note_request(
+        &mut self,
+        request: &FrameRecord,
+        stage: Stage,
+        began: Stage,
+    ) -> Result<(), Outcome> {
+        if stage == Stage::Pending && (began != Stage::Pending || self.requested.is_none()) {
+            self.requested = Some(word(request, FINISHED)?);
+        }
+        Ok(())
+    }
+
     pub(crate) fn read(
         &mut self,
         prior: &FrameRecord,
@@ -178,41 +230,13 @@ impl Observed {
     ) -> Result<ExpectedCut, Outcome> {
         let stage = phase(now)?;
         let began = phase(prior)?;
-        if word(now, DESTINATION)? != 0x22 || word(now, FLOW)? != 0x22 {
-            return Err(data_failure(
-                Some(now.index),
-                "station retained landing destination",
-            ));
-        }
+        retained_destination(now)?;
         let request = if began == Stage::Pending { prior } else { now };
-        if stage == Stage::Pending && (began != Stage::Pending || self.requested.is_none()) {
-            self.requested = Some(word(request, FINISHED)?);
-        }
+        self.note_request(request, stage, began)?;
         let mut fields = Vec::from([
             Observation::encoded("explosion.stage", &stage)?,
-            Observation::encoded(
-                "explosion.light",
-                &ObservedLight::recorded(byte(now, 0x51)?),
-            )?,
-            context(Context {
-                finished: word(now, FINISHED)?,
-                destination: if word(now, DESTINATION)? == 0x22 {
-                    EscapeRoute::LandingSite
-                } else {
-                    EscapeRoute::OtherDestination
-                },
-                maximum: word(now, 0x09c4)?,
-                subtitles: if word(now, 0x09e2)? == 0 {
-                    SubtitleChoice::EnglishOnly
-                } else {
-                    SubtitleChoice::WithJapanese
-                },
-                handoff: if stage == Stage::Complete {
-                    StationHandoff::Complete
-                } else {
-                    StationHandoff::InScene
-                },
-            })?,
+            recorded_light(now)?,
+            context(recorded_context(now, stage)?)?,
             bytes(
                 "health",
                 framed(
@@ -301,6 +325,22 @@ fn burst_identity(
     occurrence
 }
 
+fn recorded_fade(record: &FrameRecord, stage: Stage) -> Result<FadeSchedule, Outcome> {
+    Ok(
+        if matches!(
+            stage,
+            Stage::WaitingForMusic | Stage::Revealing | Stage::Dimming
+        ) {
+            match word(record, 0x0725)? {
+                0 => FadeSchedule::NoWait,
+                count => FadeSchedule::Wait(count),
+            }
+        } else {
+            FadeSchedule::NoWait
+        },
+    )
+}
+
 fn scene(record: &FrameRecord, stage: Stage) -> Result<[Observation; 3], Outcome> {
     let pose = words(
         "pose",
@@ -313,17 +353,7 @@ fn scene(record: &FrameRecord, stage: Stage) -> Result<[Observation; 3], Outcome
             word(record, 0x1995)?,
         ],
     );
-    let fade = if matches!(
-        stage,
-        Stage::WaitingForMusic | Stage::Revealing | Stage::Dimming
-    ) {
-        match word(record, 0x0725)? {
-            0 => FadeSchedule::NoWait,
-            count => FadeSchedule::Wait(count),
-        }
-    } else {
-        FadeSchedule::NoWait
-    };
+    let fade = recorded_fade(record, stage)?;
     let timers = timers(
         word(record, 0x1a51)?,
         fade,
