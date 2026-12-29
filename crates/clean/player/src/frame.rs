@@ -1,8 +1,8 @@
 use crate::appearance::{
-    Activity, Appearance, AppearanceContent, AppearanceFrame, AppearanceMoves, AppearanceRefusal,
-    AppearanceRules, BodyLook, BoostSound, ButtonHold, Charge, DustDrawing, DustPlacement,
-    ElevatorReach, Figure, GraphicalContact, Inputs, Liquid, MissingClip, PlayerSoundOffers,
-    PulseObservations, RotatingView,
+    Activity, Appearance, AppearanceContent, AppearanceFrame, AppearanceModel, AppearanceMoves,
+    AppearanceRefusal, AppearanceRules, BodyLook, BoostSound, ButtonHold, Charge, DustDrawing,
+    DustPlacement, ElevatorReach, Figure, GraphicalContact, Inputs, Liquid, MissingClip,
+    PlayerSoundOffers, PulseObservations, RotatingView,
 };
 use crate::equipment::Equipment;
 use crate::movement::{
@@ -50,6 +50,15 @@ impl<P, A> Clone for PlayerContent<'_, P, A> {
 
 impl<P, A> Copy for PlayerContent<'_, P, A> {}
 
+impl<P, A> PlayerContent<'_, P, A> {
+    const fn appearance_model(&self) -> AppearanceModel<'_, A> {
+        AppearanceModel {
+            content: self.appearance,
+            rules: self.appearance_rules,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PlayerFrame {
     pub held: Buttons,
@@ -66,6 +75,11 @@ pub struct PlayerFrame {
     pub getaway_carry: Fixed,
     pub hit: Option<Hit>,
     pub energy: WholeEnergy,
+}
+
+pub struct FrameTurn<'a> {
+    pub inputs: &'a PlayerFrame,
+    pub sound: BoostSound<'a>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -187,7 +201,7 @@ impl State {
 
     pub fn frame<W: World, P: HerPoses, A: AppearanceContent>(
         &self,
-        (inputs, sound): (&PlayerFrame, BoostSound<'_>),
+        FrameTurn { inputs, sound }: FrameTurn<'_>,
         world: &W,
         content: PlayerContent<'_, P, A>,
     ) -> Result<PlayerReport, Unplayed<W::Reason>> {
@@ -208,12 +222,8 @@ impl State {
                 Some(inputs.hurt),
             )
         };
-        let shown = crate::appearance::update(
-            self.appearance,
-            (&frame, sound),
-            content.appearance,
-            content.appearance_rules,
-        )?;
+        let shown =
+            crate::appearance::update(self.appearance, &frame, sound, &content.appearance_model())?;
         Ok(PlayerReport {
             samus,
             outcome: Some(outcome),

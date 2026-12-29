@@ -386,8 +386,8 @@ impl<Shots> State<Shots> {
         let her = actor
             .samus
             .frame(
-                (
-                    &player::PlayerFrame {
+                player::FrameTurn {
+                    inputs: &player::PlayerFrame {
                         held: pad.held,
                         pressed: pad.pressed,
                         parity,
@@ -403,8 +403,8 @@ impl<Shots> State<Shots> {
                         hit: None,
                         energy,
                     },
-                    player::appearance::BoostSound::Observed(motion.sounds_waiting),
-                ),
+                    sound: player::appearance::BoostSound::Observed(motion.sounds_waiting),
+                },
                 &world,
                 TurnContent {
                     movement: motion.movement,

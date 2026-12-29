@@ -268,7 +268,15 @@ fn boost(
         laps_per_stage: EnumMap::from_fn(|stage| stage_laps(stage_timing(stage).laps)),
         ..AppearanceRules::VANILLA
     };
-    update(before, (&frame, sound), &content, &rules)
+    update(
+        before,
+        &frame,
+        sound,
+        &player::appearance::AppearanceModel {
+            content: &content,
+            rules: &rules,
+        },
+    )
 }
 
 fn boosting_frame() -> player::appearance::AppearanceFrame {
