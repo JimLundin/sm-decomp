@@ -2045,7 +2045,10 @@ fn screens_expected(record: &ScreensRecord) -> Screens {
             rest: ScreenRemainder::Kept,
         } => {
             let mut kinds: [ScreenKind; SCREEN_COUNT] = std::array::repeat(ScreenKind::Short);
-            kinds[..own.len()].copy_from_slice(own);
+            kinds
+                .get_mut(..own.len())
+                .expect("the room's own screens fit")
+                .copy_from_slice(own);
             Screens {
                 size: hall_screens_size(),
                 kinds,
