@@ -1181,8 +1181,16 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
         })?;
         let local = place.local_cut;
         if cut == first_locked {
-            let mut wrong = run.view()?.video.video.as_ref().clone();
-            wrong.committed.objects.0 ^= 1;
+            let shown = run.view()?.video.video.as_ref();
+            let committed = shown.committed;
+            let game::state::video::ObjectSelect(objects) = committed.objects;
+            let wrong = game::state::video::Video {
+                committed: game::state::video::Registers {
+                    objects: game::state::video::ObjectSelect(objects ^ 1),
+                    ..committed
+                },
+                ..shown.clone()
+            };
             assert_eq!(
                 compare_live(&wrong, &current, &content, local),
                 Err(super::Outcome::Difference {
