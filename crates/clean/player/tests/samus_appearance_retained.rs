@@ -788,7 +788,8 @@ fn item_controls_play_on_from_her_initialization() {
 
 #[test]
 fn drawing_reads_the_action_her_last_prepared_frame_kept() {
-    let (running, falling) = (upright(Action::Running), upright(Action::Falling));
+    let running = upright(Action::Running);
+    let falling = upright(Action::Falling);
     let mut state = appearance(on_contact(BoostStage::Stage0, LapsLeft::WithoutBooster));
     for _ in 0..2 {
         let PlayedAppearance { after, outputs } = play(
@@ -822,7 +823,8 @@ fn drawing_reads_the_action_her_last_prepared_frame_kept() {
 
 #[test]
 fn the_frames_sounds_come_in_the_frames_order() {
-    let (running, spinning) = (upright(Action::Running), upright(Action::Spinning));
+    let running = upright(Action::Running);
+    let spinning = upright(Action::Spinning);
     let at_start = on_contact(
         BoostStage::Stage3,
         LapsLeft::WithBooster(Laps::new(1).expect("expected a lap in range")),
@@ -876,11 +878,9 @@ fn the_pushs_poses_start_their_clips_as_any_pose_does() {
         levels: Reading::Read(Set::default()),
         effects: Reading::Read(Set::default()),
     });
-    let (running, recoiling, leaping) = (
-        upright(Action::Running),
-        upright(Action::Recoiling),
-        upright(Action::Leaping),
-    );
+    let running = upright(Action::Running);
+    let recoiling = upright(Action::Recoiling);
+    let leaping = upright(Action::Leaping);
     let pushed = Inputs {
         moves: set_of([MoveEvent::PushStarted]),
         ..inputs(running, recoiling)

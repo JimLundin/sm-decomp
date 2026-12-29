@@ -44,8 +44,8 @@ fn show() -> Row<AppearanceProgram> {
 
 const AGAIN: Row<AppearanceProgram> = Row::Family(Control::Again(Step::FIRST));
 
-fn clip(rows: impl Into<Vec<Row<AppearanceProgram>>>) -> Clip {
-    Clip::new(Program(rows.into()), ClipMarks::default())
+fn clip(rows: &[Row<AppearanceProgram>]) -> Clip {
+    Clip::new(Program(rows.to_vec()), ClipMarks::default())
 }
 
 fn paces(rows: usize) -> Paces {
@@ -58,8 +58,8 @@ fn paces(rows: usize) -> Paces {
 #[test]
 fn row_count_and_starting_positions_follow_the_figure() {
     let paces = paces(0);
-    let short = clip([show(), AGAIN]);
-    let two_shows = clip([show(), show(), AGAIN]);
+    let short = clip(&[show(), AGAIN]);
+    let two_shows = clip(&[show(), show(), AGAIN]);
     assert_eq!(short.admission(BASE, &paces), Ok(()));
     for (body, action, aim) in [
         (Body::Upright, Action::Spinning, Aim::Forward),
@@ -82,8 +82,12 @@ fn row_count_and_starting_positions_follow_the_figure() {
 fn a_clip_opens_with_a_show_closes_with_a_control_and_keeps_to_256_rows() {
     let paces = paces(0);
     assert_eq!(
-        [clip([show()]), clip([AGAIN, AGAIN]), clip([show(), show()])]
-            .map(|refused| refused.admission(BASE, &paces)),
+        [
+            clip(&[show()]),
+            clip(&[AGAIN, AGAIN]),
+            clip(&[show(), show()])
+        ]
+        .map(|refused| refused.admission(BASE, &paces)),
         [
             Err(ClipRefusal::Length),
             Err(ClipRefusal::FirstRow),
@@ -93,7 +97,7 @@ fn a_clip_opens_with_a_show_closes_with_a_control_and_keeps_to_256_rows() {
     );
     let with_shows = |shown| {
         clip(
-            std::iter::repeat_n(show(), shown)
+            &std::iter::repeat_n(show(), shown)
                 .chain([AGAIN])
                 .collect::<Vec<Row<AppearanceProgram>>>(),
         )
@@ -108,7 +112,7 @@ fn a_clip_opens_with_a_show_closes_with_a_control_and_keeps_to_256_rows() {
 #[test]
 fn run_paces_cover_each_show_in_all_stages() {
     let running = figure(Body::Upright, Action::Running, Aim::Forward);
-    let clip = clip([show(), Row::Family(Control::Rest), show(), AGAIN]);
+    let clip = clip(&[show(), Row::Family(Control::Rest), show(), AGAIN]);
     let full = paces(3);
     assert_eq!(clip.admission(running, &full), Ok(()));
     assert_eq!(clip.admission(BASE, &paces(0)), Ok(()));
@@ -138,7 +142,7 @@ fn redirects_and_marks_name_rows_with_the_required_shape() {
         screw_attack: Step(2),
     };
     assert_eq!(
-        [Control::Branch(branch), Control::Rest, Control::Breathe].map(|control| clip([
+        [Control::Branch(branch), Control::Rest, Control::Breathe].map(|control| clip(&[
             show(),
             Row::Family(control),
             show(),
@@ -157,7 +161,7 @@ fn redirects_and_marks_name_rows_with_the_required_shape() {
             Control::Rest,
             Control::Breathe,
         ]
-        .map(|control| clip([show(), Row::Family(control)]).admission(BASE, &paces)),
+        .map(|control| clip(&[show(), Row::Family(control)]).admission(BASE, &paces)),
         [Err(ClipRefusal::Row(Step::SECOND)); 4]
     );
 }
@@ -227,7 +231,7 @@ fn marks_name_shown_rows_and_a_kick_after_the_first() {
 fn her_ends_preserve_the_read_ahead_and_use_family_controls() {
     let paces = paces(3);
     for control in [Control::End, Control::EndUnlessJump] {
-        let mut clip = clip([show(), show(), Row::Family(control)]);
+        let mut clip = clip(&[show(), show(), Row::Family(control)]);
         assert_eq!(clip.admission(BASE, &paces), Ok(()));
         assert_eq!(
             [
@@ -270,7 +274,7 @@ fn her_ends_preserve_the_read_ahead_and_use_family_controls() {
         Row::End,
     ] {
         assert_eq!(
-            clip([show(), row, AGAIN]).admission(BASE, &paces),
+            clip(&[show(), row, AGAIN]).admission(BASE, &paces),
             Err(ClipRefusal::Row(Step::SECOND))
         );
     }
@@ -289,7 +293,7 @@ fn only_appearance_terminators_take_mounted_art() {
         picture: None,
         tiles: None,
     };
-    let mut unsupported = clip([show(), Row::End]);
+    let mut unsupported = clip(&[show(), Row::End]);
     assert_eq!(
         unsupported.mount_frame(Step::SECOND, art.clone()),
         Err(Step::SECOND)
@@ -302,7 +306,7 @@ fn only_appearance_terminators_take_mounted_art() {
     assert_eq!(unsupported.at(Step::SECOND), Some(&Row::End));
 
     for control in [Control::End, Control::EndUnlessJump] {
-        let mut appearance = clip([show(), Row::Family(control)]);
+        let mut appearance = clip(&[show(), Row::Family(control)]);
         assert_eq!(appearance.mount_frame(Step::SECOND, art.clone()), Ok(()));
         assert_eq!(appearance.frame(Step::SECOND), Some(&art));
         assert_eq!(

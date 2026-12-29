@@ -434,7 +434,8 @@ fn check_outputs(vector: &HurtVector, outputs: &FrameOutputs, id: &str) {
 }
 
 fn run_drawn(vector: &DrawnEnergyVector, library: &Library) {
-    let (id, source) = (&vector.id, &vector.source);
+    let id = &vector.id;
+    let source = &vector.source;
     let given = VectorInputs {
         pose: READ_POSE,
         energy: vector.energy,
