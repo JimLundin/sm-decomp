@@ -1,5 +1,6 @@
+#![cfg(test)]
+
 use std::collections::HashMap;
-use std::error::Error;
 
 use serde::Deserialize;
 use session::play_time::{Clock, PlayTime, QualifiedOpportunity};
@@ -29,58 +30,58 @@ enum Source {
 }
 
 #[test]
-fn play_time_vectors() -> Result<(), Box<dyn Error>> {
-    let vectors: Vectors = toml::from_str(&vector_file::read("play-time")?)?;
-    let mut completed = HashMap::new();
-
-    for vector in vectors.vector {
-        let id = &vector.id;
-        let [entry] = vector.entries.as_slice() else {
-            return Err(format!("{id}: expected one behaviour entry").into());
-        };
-        if entry != "PlayTimeAdvance" {
-            return Err(format!("{id}: unknown behaviour {entry}").into());
-        }
-        let mut clock = start_clock(&vector, &completed)?;
-        assert_eq!(clock.time(), vector.before, "{id}: starting time");
-        assert_eq!(
-            clock.advance(QualifiedOpportunity),
-            vector.after,
-            "{id}: advance result"
-        );
-        assert_eq!(clock.time(), vector.after, "{id}: retained time");
-        assert_eq!(
-            completed.insert(vector.id, clock.time()),
-            None,
-            "duplicate vector id"
-        );
-        if vector.source == Source::Recorded {
-            assert_eq!(
-                vector.before.frames.get().saturating_add(1),
-                vector.after.frames.get()
-            );
-        }
-    }
-
-    Ok(())
+fn play_time_vectors() {
+    let text = vector_file::read("play-time").expect("the play time vectors read");
+    let vectors: Vectors = toml::from_str(&text).expect("the play time vectors parse");
+    let _ = vectors.vector.into_iter().fold(HashMap::new(), run_vector);
 }
 
-fn start_clock(
-    vector: &Vector,
-    completed: &HashMap<String, PlayTime>,
-) -> Result<Clock, Box<dyn Error>> {
+fn run_vector(
+    mut completed: HashMap<String, PlayTime>,
+    vector: Vector,
+) -> HashMap<String, PlayTime> {
+    let id = &vector.id;
+    assert_eq!(
+        vector.entries,
+        ["PlayTimeAdvance"],
+        "{id}: expected the one behaviour entry PlayTimeAdvance"
+    );
+    let mut clock = start_clock(&vector, &completed);
+    assert_eq!(clock.time(), vector.before, "{id}: starting time");
+    assert_eq!(
+        clock.advance(QualifiedOpportunity),
+        vector.after,
+        "{id}: advance result"
+    );
+    assert_eq!(clock.time(), vector.after, "{id}: retained time");
+    assert_eq!(
+        completed.insert(vector.id, clock.time()),
+        None,
+        "duplicate vector id"
+    );
+    if vector.source == Source::Recorded {
+        assert_eq!(
+            vector.before.frames.get().saturating_add(1),
+            vector.after.frames.get()
+        );
+    }
+    completed
+}
+
+fn start_clock(vector: &Vector, completed: &HashMap<String, PlayTime>) -> Clock {
     match &vector.continues {
         Some(previous) => {
-            let snapshot = completed
-                .get(previous)
-                .ok_or_else(|| format!("{}: no completed vector {previous}", vector.id))?;
-            let saved = toml::to_string(snapshot)?;
-            Ok(Clock::restore(toml::from_str(&saved)?))
+            let snapshot = match completed.get(previous) {
+                Some(snapshot) => snapshot,
+                None => panic!("{}: no completed vector {previous}", vector.id),
+            };
+            let saved = toml::to_string(snapshot).expect("a play time saves");
+            Clock::restore(toml::from_str(&saved).expect("a saved play time reads"))
         }
         None => {
             let mut clock = Clock::restore(vector.after);
             clock.set(vector.before);
-            Ok(clock)
+            clock
         }
     }
 }
