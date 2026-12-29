@@ -7,6 +7,7 @@ use types::WholeEnergy;
 use types::supplies::{Ammo, Reserve, ReserveMode, Selectable, Stock, Supplies};
 
 use crate::events::HudEvent;
+use crate::grid::Place;
 use crate::inputs::{ClickContext, FrameCount, FrameInputs};
 use crate::layout::{
     ENERGY_DIGITS, NumberCell, PictureCell, RESERVE_SIGN, TANKS, ammo_digits, icon_top_left, laid,
@@ -99,10 +100,14 @@ impl HudState {
 
     fn ammo_counts(&mut self, pictures: &HudPictures, ammunition: &EnumMap<Ammo, Stock>) {
         for (ammo, stock) in ammunition.iter().filter(|(_, stock)| stock.capacity != 0) {
-            match mem::replace(&mut self.shown.ammo[ammo], stock.count) {
-                shown if shown == stock.count => (),
-                _changed => self.draw_number(pictures, ammo_digits(ammo), stock.count),
-            }
+            self.ammo_count(pictures, ammo, stock.count);
+        }
+    }
+
+    fn ammo_count(&mut self, pictures: &HudPictures, ammo: Ammo, count: u16) {
+        let shown = mem::replace(&mut self.shown.ammo[ammo], count);
+        if shown != count {
+            self.draw_number(pictures, ammo_digits(ammo), count);
         }
     }
 
@@ -178,10 +183,13 @@ impl HudState {
     fn colour_icon(&mut self, pictures: &HudPictures, item: Selectable, colours: ColourSet) {
         let blank_cell = pictures.blank_cell();
         for PictureCell { place, .. } in laid(icon_top_left(item), pictures.icons.of(item)) {
-            match self.grid.get(place) {
-                Some(tile) if tile != blank_cell => self.grid.set(place, tile.in_colours(colours)),
-                Some(_) | None => (),
-            }
+            self.recolour(place, blank_cell, colours);
+        }
+    }
+
+    fn recolour(&mut self, place: Place, blank_cell: Tile, colours: ColourSet) {
+        if let Some(tile) = self.grid.get(place).filter(|&tile| tile != blank_cell) {
+            self.grid.set(place, tile.in_colours(colours));
         }
     }
 }

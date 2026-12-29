@@ -1,7 +1,7 @@
 use types::Look;
 use types::supplies::{Ammo, Selectable};
 
-use crate::grid::{Place, at};
+use crate::grid::{Place, at, plus};
 
 pub(crate) const TANKS: [Place; 14] = [
     at(1, 1),
@@ -130,14 +130,12 @@ pub(crate) fn laid<const DOWN: usize>(
     top_left: Place,
     rows: [&[Look]; DOWN],
 ) -> impl Iterator<Item = PictureCell> {
-    let mut y = top_left.y;
-    rows.into_iter().flat_map(move |row| {
-        let mut place = at(top_left.x, y);
-        y = y.saturating_add(1);
-        row.iter().map(move |&look| {
-            let cell = PictureCell { place, look };
-            place.x = place.x.saturating_add(1);
-            cell
-        })
+    rows.into_iter().zip(0_i32..).flat_map(move |(row, down)| {
+        row.iter()
+            .zip(0_i32..)
+            .map(move |(&look, across)| PictureCell {
+                place: plus(top_left, at(across, down)),
+                look,
+            })
     })
 }
