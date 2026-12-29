@@ -168,7 +168,7 @@ fn the_tables_decode_as_the_bank_logs_say() {
     } in EXPECTED_POINTERS
     {
         let listed = delays.of(PoseId(pose)).unwrap().len();
-        assert!(usize::from(frame) < listed);
+        assert_eq!(usize::from(frame).cmp(&listed), core::cmp::Ordering::Less);
         let reached = tiles.frame(PoseId(pose), AnimationFrame(frame)).unwrap();
         assert_eq!(tiles.pointer(reached.top), Some(top));
         assert_eq!(
@@ -176,7 +176,10 @@ fn the_tables_decode_as_the_bank_logs_say() {
             Some(bottom)
         );
     }
-    assert!(tiles.definition_count() > 300);
+    assert_eq!(
+        tiles.definition_count().cmp(&300),
+        core::cmp::Ordering::Greater
+    );
     let graphics = super::graphics(cartridge.lorom(), GRAPHICS_BANKS).unwrap();
     let selected = &tiles;
     let uploads = (0..POSE_COUNT)

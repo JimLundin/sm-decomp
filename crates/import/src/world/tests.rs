@@ -150,7 +150,7 @@ fn every_loaded_doorway_preserves_its_arrival_content() {
                 i64::from(current.0) == i64::from(speed) * 256,
                 "{id:?}: speed"
             ),
-            None => assert!(speed < 0, "{id:?}: speed"),
+            None => assert_eq!(speed.cmp(&0), core::cmp::Ordering::Less, "{id:?}: speed"),
         }
     }
 }
