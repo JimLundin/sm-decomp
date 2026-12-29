@@ -2505,24 +2505,19 @@ fn ending(r: &EndBefore, operation: Ending) -> Result<EndAfter, String> {
         .unwrap();
     }
     let current = &s.slots[ShotSlot::Slot0];
-    let spent = matches!(
-        current,
-        ShotState::Flying {
-            consumed: ShotConsumption::Consumed,
-            ..
-        }
-    );
     let actual_trail = trail_word(current);
     Ok(EndAfter {
         phase: Some(phase(current)),
-        consumed: Some(if spent {
-            ShotConsumption::Consumed
-        } else {
-            ShotConsumption::Available
-        }),
+        consumed: Some(shot_consumption(current)),
         count: Some(s.count.active_shots()),
         trail: Some(actual_trail),
     })
+}
+fn shot_consumption(shot: &ShotState) -> ShotConsumption {
+    match shot {
+        &ShotState::Flying { consumed, .. } => consumed,
+        ShotState::Free { .. } | ShotState::Impact { .. } => ShotConsumption::Available,
+    }
 }
 fn animation(r: &ClipBefore) -> Result<BodyAfter, String> {
     let b = body(&r.body)?;
