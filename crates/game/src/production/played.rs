@@ -702,9 +702,7 @@ impl State {
         };
         let her = &mut candidate.player.report;
         her.reach_elevator(&mut candidate.movement, reach, &content.appearance)
-            .map_err(|player::appearance::MissingClip(figure)| {
-                Fault::Player(player::Unplayed::Clip(figure))
-            })?;
+            .map_err(missing_clip)?;
         Ok(Some(lock))
     }
 
@@ -888,3 +886,9 @@ impl State {
 
 #[cfg(test)]
 pub(super) mod tests;
+
+const fn missing_clip(
+    player::appearance::MissingClip(figure): player::appearance::MissingClip,
+) -> Fault {
+    Fault::Player(player::Unplayed::Clip(figure))
+}

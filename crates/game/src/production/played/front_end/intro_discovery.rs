@@ -69,7 +69,7 @@ impl DiscoveryRoom {
                     end: discovery::CutEnd::Unfinished,
                     request: Some(discovery::DiscoveryRequest::StartDiscovery),
                 },
-                || Err(Fault::IntroRoomTurn),
+                refused_room_turn,
             )?;
             Ok(Self {
                 playback,
@@ -237,3 +237,7 @@ const fn unknown_pose(UnknownPose(pose): UnknownPose) -> Fault {
 
 #[cfg(test)]
 mod tests;
+
+pub(crate) const fn refused_room_turn() -> Result<discovery::RoomView, Fault> {
+    Err(Fault::IntroRoomTurn)
+}
