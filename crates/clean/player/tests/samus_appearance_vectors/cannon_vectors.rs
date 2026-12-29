@@ -282,7 +282,7 @@ fn unchanged_by(
     }
 }
 
-fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
+fn initial_appearance(history: &CannonHistory) -> Appearance {
     let id = &history.id;
     let initial = CannonDelay::new(history.initial_delay);
     assert_ne!(
@@ -290,7 +290,7 @@ fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
         "{id}: expected an initial delay of 0 to 2 frames"
     );
     let cannon = initial.unwrap();
-    let mut appearance = Appearance {
+    let appearance = Appearance {
         animation: animation(2, 3, 1, 1),
         kept_action: Action::Spinning,
         cannon,
@@ -304,58 +304,81 @@ fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
     assert_ne!(appearance.animation, fresh.animation, "{id}: {other}");
     assert_ne!(appearance.colours, fresh.colours, "{id}: {other}");
     assert_ne!(appearance.kept_action, fresh.kept_action, "{id}: {other}");
+    appearance
+}
+
+fn played_step(
+    appearance: Appearance,
+    planned: &CannonFrame,
+    step: &HistoryStep,
+    label: &str,
+) -> Appearance {
+    let super::ObservedFrame { after, outputs } = play(
+        appearance,
+        &planned.frame,
+        &planned.content,
+        &AppearanceRules::VANILLA,
+    );
+    let unchanged = unchanged_by(appearance, after, step, label);
+    assert_eq!(
+        after.colours, unchanged.colours,
+        "{label}: expected her colours unchanged"
+    );
+    assert_eq!(
+        after.kept_action, unchanged.kept_action,
+        "{label}: expected her kept action unchanged"
+    );
+    assert_eq!(
+        outputs.offers().nth(1),
+        None,
+        "{label}: expected a passage's sound at most"
+    );
+    after
+}
+
+fn check_delay(label: &str, step: &HistoryStep, delay: CannonDelay, drawn: CannonDelay) {
+    assert_eq!(
+        delay.remaining(),
+        step.expected_delay,
+        "{label}: expected the delay `expected_delay` gives"
+    );
+    assert_eq!(
+        delay.may_follow(),
+        step.expected_may_follow == CannonReadiness::Ready,
+        "{label}: expected readiness as `expected_may_follow` gives it"
+    );
+    if step.kind == Operation::Draw {
+        assert_eq!(
+            drawn.may_follow(),
+            step.expected_may_follow == CannonReadiness::Ready,
+            "{label}: expected the picture to read readiness as the frame left it"
+        );
+    }
+}
+
+fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
+    let id = &history.id;
+    let mut appearance = initial_appearance(history);
     let mut drawn = appearance.cannon;
     for (at, step) in history.steps.iter().enumerate() {
+        let label = format!("{id} step {at}");
         step.validate();
         if history.preserve_other_appearance != Preservation::Preserve {
             assert_ne!(
                 step.kind,
                 Operation::EarlyControls,
-                "{id} step {at}: expected early controls only where other appearance is kept"
+                "{label}: expected early controls only where other appearance is kept"
             );
         }
         if history.preserve_other_appearance == Preservation::Preserve {
-            appearance = alone(appearance, step, &format!("{id} step {at}"));
-        } else if let Some(CannonFrame { frame, content }) = frame_of(step, file, library) {
-            let super::ObservedFrame { after, outputs } =
-                play(appearance, &frame, &content, &AppearanceRules::VANILLA);
-            let unchanged = unchanged_by(appearance, after, step, &format!("{id} step {at}"));
-            assert_eq!(
-                after.colours, unchanged.colours,
-                "{id} step {at}: expected her colours unchanged"
-            );
-            assert_eq!(
-                after.kept_action, unchanged.kept_action,
-                "{id} step {at}: expected her kept action unchanged"
-            );
-            assert_eq!(
-                outputs.offers().nth(1),
-                None,
-                "{id} step {at}: expected a passage's sound at most"
-            );
-            drawn = after.cannon;
-            appearance = after;
+            appearance = alone(appearance, step, &label);
+        } else if let Some(planned) = frame_of(step, file, library) {
+            appearance = played_step(appearance, &planned, step, &label);
+            drawn = appearance.cannon;
         } else {
             appearance = kept(appearance);
         }
-        let delay = appearance.cannon;
-        assert_eq!(
-            delay.remaining(),
-            step.expected_delay,
-            "{id} step {at}: expected the delay `expected_delay` gives"
-        );
-        assert_eq!(
-            delay.may_follow(),
-            step.expected_may_follow == CannonReadiness::Ready,
-            "{id} step {at}: expected readiness as `expected_may_follow` gives it"
-        );
-        if step.kind == Operation::Draw {
-            assert_eq!(
-                drawn.may_follow(),
-                step.expected_may_follow == CannonReadiness::Ready,
-                "{id} step {at}: expected the picture to read readiness as the frame left it"
-            );
-        }
+        check_delay(&label, step, appearance.cannon, drawn);
     }
 }
 
