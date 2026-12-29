@@ -9,8 +9,8 @@ use flow::modes::{
     OpeningRecipient, OpeningSceneWork, OpeningWorkReport, OpeningWorkTiming, OptionsWork,
     WorkOpportunity, take_opening_cut,
 };
+use render::Palette;
 use render::light::{FadeCount, Level, ScreenLight};
-use render::{Colour, PALETTE_SLOTS, Palette};
 use scenes::file_select::{
     self, FileSelectStage, FileSelectState, MenuPhase, MenuState, SaveMemory,
 };
@@ -946,7 +946,7 @@ fn content() -> IntroContent {
         eyes: EnumMap::from_fn(empty_script),
         baby: EnumMap::from_fn(empty_script),
         caret: EnumMap::from_fn(empty_script),
-        full: Palette([Colour::BLACK; PALETTE_SLOTS]),
+        full: Palette::BLACK,
         sets: EnumMap::from_array(std::array::repeat(DissolveSets {
             dims: Vec::new(),
             brightens: Vec::new(),
