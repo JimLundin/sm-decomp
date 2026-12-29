@@ -474,9 +474,8 @@ enum RidleyEntry {
     Ridley,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub(super) enum VentPlacement {
-    #[default]
     Floor,
     Shaft,
 }
