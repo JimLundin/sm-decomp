@@ -1,7 +1,7 @@
 use core::num::Wrapping;
 use play::{ScrollPlayerUnsupported, admit_scroll_player};
 use player::appearance::BoostStage;
-use player::movement::{Question, Refused};
+use player::movement::{Question, Refused, Samus};
 use player::pose::{Action, Sprite};
 use player::{PlayerFrame, PlayerReport, Unplayed};
 use serde::Deserialize;
@@ -471,10 +471,20 @@ fn waiting_checkpoint(
 fn check_geometry(label: &str, default: &FixtureName, case: &GeometryCase) {
     let mut fixture = default.scroll_fixture(case.fixture.as_ref());
     if let Some(cell) = case.scroll_cell {
-        fixture.room.scroll.as_mut().unwrap().cell = cell;
+        fixture.room.scroll.as_mut().unwrap().place_at(cell);
     }
     for &origin in &case.origins {
         check_geometry_origin(&format!("{label} {origin:?}"), &fixture, case, origin);
+    }
+}
+
+impl PlacementRow {
+    const fn place_at(&mut self, cell: [u16; 2]) {
+        self.cell = cell;
+    }
+
+    const fn change_screen(&mut self, screen: [u16; 2]) {
+        self.screen = screen;
     }
 }
 
@@ -569,7 +579,8 @@ fn assert_redirect_refusal(
 }
 
 fn check_redirect_target(label: &str, carried: &Carried, from: [u16; 2], target: [u16; 2]) {
-    if from[1] < 256 {
+    let [_, from_row] = from;
+    if from_row < 256 {
         let content = no_reactions();
         let room = room_world(carried, &content);
         let first = GridCell::try_from(xy(from)).unwrap();
@@ -709,25 +720,51 @@ fn assert_places_refusal(label: &str, case: &PlacesCase, actual: Result<(), Scro
     assert_eq!(actual, Err(expected), "{label}");
 }
 
+fn placed_inside(fixture: &super::Vector, case: &InsideCase) -> InitialRoom {
+    let super::InitialRoom {
+        installed,
+        carried: started,
+        body,
+    } = fixture.start();
+    let Carried {
+        player, mut blocks, ..
+    } = started;
+    mount_stand_ins(&mut blocks, &case.stand_ins);
+    let movement = player.movement;
+    let carried = Carried {
+        player: player::State {
+            movement: Samus {
+                position: position(case.player_at),
+                ..movement
+            },
+            ..player
+        },
+        blocks,
+        camera: super::viewport(fixture.before.camera, case.player_at),
+    };
+    InitialRoom {
+        installed,
+        carried,
+        body,
+    }
+}
+
 fn check_inside(label: &str, default: &FixtureName, case: &InsideCase) {
     let mut fixture = default.scroll_fixture(case.fixture.as_ref());
     if let Some(screens) = &case.screens {
         fixture.room.screens.clone_from(screens);
     }
     if let Some(cell) = case.scroll_cell {
-        fixture.room.scroll.as_mut().unwrap().cell = cell;
+        fixture.room.scroll.as_mut().unwrap().place_at(cell);
     }
     if let Some(screen) = case.scroll_screen {
-        fixture.room.scroll.as_mut().unwrap().screen = screen;
+        fixture.room.scroll.as_mut().unwrap().change_screen(screen);
     }
-    let super::InitialRoom {
+    let InitialRoom {
         installed,
-        mut carried,
+        carried,
         body,
-    } = fixture.start();
-    mount_stand_ins(&mut carried.blocks, &case.stand_ins);
-    carried.player.movement.position = position(case.player_at);
-    carried.camera = super::viewport(fixture.before.camera, case.player_at);
+    } = placed_inside(&fixture, case);
     carried.blocks.admit_scroll(&no_reactions()).unwrap();
     let inputs = player_inputs(&carried, Parity::Even);
     check_interior_sample(label, &carried, case.expect.target);
