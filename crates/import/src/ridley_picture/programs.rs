@@ -4,7 +4,7 @@ use crate::frames::FrameList;
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
 use actors::bosses::ridley::baby::{
-    BabyChoice, BabyColours, BabyFigure, BabyProgram, BabyShow, BabySignal,
+    BabyChoice, BabyColours, BabyFamily, BabyFigure, BabyProgram, BabyShow, BabySignal,
 };
 use actors::bosses::ridley::picture_program::{
     PictureFamily, PictureHold, PictureSignal, RidleyPictureShow, RidleyPictures, RoarPresence,
@@ -67,13 +67,9 @@ fn takeoff(read: Reader<'_>) -> Result<Program<PictureFamily>, Refused> {
     let mut list = FrameList::new(Place::new(BANK, TAKEOFF_START), 0, BANK);
     list.expect_words(read, [FACE, TAKEOFF_END])?;
     let first = show(read, &mut list, RoarPresence::Quiet)?.step();
-    let mut rows = Vec::from([first]);
-    for _ in 0..2 {
-        list.expect_words(read, [HOP])?;
-        let [x, y] = list.words::<2>(read)?.map(u16::cast_signed);
-        rows.push(Step::Signal(PictureSignal::Hop(Pair { x, y })));
-        rows.push(show(read, &mut list, RoarPresence::Quiet)?.step());
-    }
+    let hops = (0..2)
+        .map(|_| hop(read, &mut list))
+        .collect::<Result<Vec<[Step<PictureFamily>; 2]>, Refused>>()?;
     list.expect_words(read, [LIFT])?;
     let lift_handler = Place::new(BANK, LIFT);
     if read.operand(lift_handler, LOAD_IMMEDIATE)? != RUN_LIFT
@@ -86,10 +82,24 @@ fn takeoff(read: Reader<'_>) -> Result<Program<PictureFamily>, Refused> {
         Ok(())
     }?;
     let velocity = read.operand(read.advance(lift_handler, 6)?, LOAD_IMMEDIATE)?;
-    rows.push(Step::Signal(PictureSignal::Lift(velocity.cast_signed())));
-    rows.push(show(read, &mut list, RoarPresence::Quiet)?.step());
-    rows.push(settled(read, &mut list, TAKEOFF_END)?);
-    Ok(Program(rows))
+    let lift_signal = Step::Signal(PictureSignal::Lift(velocity.cast_signed()));
+    let lifted = show(read, &mut list, RoarPresence::Quiet)?.step();
+    let end = settled(read, &mut list, TAKEOFF_END)?;
+    Ok(Program(
+        core::iter::once(first)
+            .chain(hops.into_iter().flatten())
+            .chain([lift_signal, lifted, end])
+            .collect(),
+    ))
+}
+
+fn hop(read: Reader<'_>, list: &mut FrameList) -> Result<[Step<PictureFamily>; 2], Refused> {
+    list.expect_words(read, [HOP])?;
+    let [x, y] = list.words::<2>(read)?.map(u16::cast_signed);
+    Ok([
+        Step::Signal(PictureSignal::Hop(Pair { x, y })),
+        show(read, list, RoarPresence::Quiet)?.step(),
+    ])
 }
 
 struct TimedShow {
@@ -143,13 +153,9 @@ fn settled(
 pub(super) fn baby(rom: Lorom<'_>) -> Result<BabyProgram, Refused> {
     let read = Reader::new(rom, "Ceres held baby program");
     let mut list = FrameList::new(Place::new(BANK, BABY_ENTRY), 0, BANK);
-    let mut rows = Vec::new();
-    for index in 0..8 {
-        if index == 0 || index == 4 {
-            list.expect_words(read, [MOVING, BABY_CHOICE])?;
-        }
-        rows.push(baby_show(read, &mut list, BabyFigure::Fidget(index))?);
-    }
+    let fidgets = (0..8)
+        .map(|index| fidget(read, &mut list, index))
+        .collect::<Result<Vec<Step<BabyFamily>>, Refused>>()?;
     if list.place().offset == BABY_CHOICE {
         Ok(())
     } else {
@@ -157,25 +163,37 @@ pub(super) fn baby(rom: Lorom<'_>) -> Result<BabyProgram, Refused> {
     }?;
     list.expect_words(read, [CHOOSE_CRY, BABY_ENTRY])?;
     let first = StepIndex(0);
-    rows.push(Step::Family(BabyChoice {
+    let choice = Step::Family(BabyChoice {
         odd: first,
-        even: StepIndex(rows.len()).next(),
-    }));
-    rows.push(Step::Signal(BabySignal::Cry));
+        even: StepIndex(fidgets.len()).next(),
+    });
     let palette_addresses = baby_sets();
-    for index in 0..12 {
-        list.expect_words(read, [COLOURS])?;
-        let [offset] = list.words(read)?;
-        let colours = baby_palette_key(&palette_addresses, offset)
-            .ok_or_else(|| read.refused(Why::Unknown))?;
-        rows.push(Step::Signal(BabySignal::Colours(colours)));
-        rows.push(baby_show(read, &mut list, BabyFigure::Glow(index))?);
-    }
+    let glows = (0..12)
+        .map(|index| glow(read, &mut list, &palette_addresses, index))
+        .collect::<Result<Vec<[Step<BabyFamily>; 2]>, Refused>>()?;
+    baby_rest(read, &mut list, &palette_addresses)?;
+    let rows = fidgets
+        .into_iter()
+        .chain([choice, Step::Signal(BabySignal::Cry)])
+        .chain(glows.into_iter().flatten())
+        .chain([
+            Step::Signal(BabySignal::Colours(BabyColours::Rest)),
+            Step::Goto(first),
+        ])
+        .collect();
+    BabyProgram::new(Program(rows)).ok_or_else(|| read.refused(Why::Layout))
+}
+
+fn baby_rest(
+    read: Reader<'_>,
+    list: &mut FrameList,
+    palettes: &enum_map::EnumMap<BabyColours, crate::rom::RomAddress>,
+) -> Result<(), Refused> {
     list.expect_words(
         read,
         [
             COLOURS,
-            palette_addresses[BabyColours::Rest].offset,
+            palettes[BabyColours::Rest].offset,
             MOVING,
             BABY_CHOICE,
             BABY_GOTO,
@@ -186,32 +204,51 @@ pub(super) fn baby(rom: Lorom<'_>) -> Result<BabyProgram, Refused> {
         Ok(())
     } else {
         Err(read.refused(Why::Layout))
-    }?;
-    rows.extend([
-        Step::Signal(BabySignal::Colours(BabyColours::Rest)),
-        Step::Goto(first),
-    ]);
-    BabyProgram::new(Program(rows)).ok_or_else(|| read.refused(Why::Layout))
+    }
+}
+
+fn fidget(
+    read: Reader<'_>,
+    list: &mut FrameList,
+    index: usize,
+) -> Result<Step<BabyFamily>, Refused> {
+    if index == 0 || index == 4 {
+        list.expect_words(read, [MOVING, BABY_CHOICE])?;
+    }
+    baby_show(read, list, BabyFigure::Fidget(index))
+}
+
+fn glow(
+    read: Reader<'_>,
+    list: &mut FrameList,
+    palette_addresses: &enum_map::EnumMap<BabyColours, crate::rom::RomAddress>,
+    index: usize,
+) -> Result<[Step<BabyFamily>; 2], Refused> {
+    list.expect_words(read, [COLOURS])?;
+    let [offset] = list.words(read)?;
+    let colours =
+        baby_palette_key(palette_addresses, offset).ok_or_else(|| read.refused(Why::Unknown))?;
+    Ok([
+        Step::Signal(BabySignal::Colours(colours)),
+        baby_show(read, list, BabyFigure::Glow(index))?,
+    ])
 }
 
 fn baby_palette_key(
     palettes: &enum_map::EnumMap<BabyColours, crate::rom::RomAddress>,
     offset: u16,
 ) -> Option<BabyColours> {
-    palettes.iter().find_map(|(colours, address)| {
-        if address.offset == offset {
-            Some(colours)
-        } else {
-            None
-        }
-    })
+    palettes
+        .iter()
+        .find(|(_, address)| address.offset == offset)
+        .map(|(colours, _)| colours)
 }
 
 fn baby_show(
     read: Reader<'_>,
     list: &mut FrameList,
     figure: BabyFigure,
-) -> Result<Step<actors::bosses::ridley::baby::BabyFamily>, Refused> {
+) -> Result<Step<BabyFamily>, Refused> {
     let frame = list.frame(read)?;
     let look = BABIES
         .into_iter()
