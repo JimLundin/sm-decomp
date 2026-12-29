@@ -421,85 +421,163 @@ fn open_movie(
 fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
     let request = requests::MovieRequest::parse(arguments)?;
     let image = read_file(&request.rom)?;
-    let inputs = &request.inputs;
-    let pads = crate::inputs::read(inputs)?;
-    let requested_frames = match request.frames {
-        Some(frames) => frames,
-        None => pads.len(),
-    };
-    let mut observer = request
+    let pads = crate::inputs::read(&request.inputs)?;
+    MoviePlay::open(&request, &image, pads.len())?.run(&request, &pads)
+}
+
+fn movie_observer(
+    request: &requests::MovieRequest,
+) -> Result<Option<movie_report::SeedObserver>, String> {
+    request
         .seeds
         .as_ref()
         .map(|paths| seed_observer(paths, request.seed_report))
-        .transpose()?;
-    let native_seeds = request
-        .native
-        .iter()
-        .map(NativeSeeds::read)
-        .collect::<Result<Vec<NativeSeeds>, String>>()?;
-    let MovieResume {
-        start: initial,
-        first,
-    } = movie_start(
-        &request.start,
-        request.from_ladder.as_deref(),
-        inputs,
-        &native_seeds,
-    )?;
-    let cutting = request
-        .cutting
-        .as_ref()
-        .map(|cut| Cutting::open(cut, inputs))
-        .transpose()?;
-    let mut saves = MovieSaves {
-        native: native_seeds,
-        cutting,
-        pending: None,
-    };
-    let end = requested_frames.min(pads.len());
+        .transpose()
+}
+
+fn movie_timing(
+    request: &requests::MovieRequest,
+    frames: std::ops::Range<usize>,
+) -> Result<MovieTiming, String> {
     let expected_lag = request
         .lag_log
         .as_ref()
-        .map(|path| read_lag_log(path, first..end))
+        .map(|path| read_lag_log(path, frames))
         .transpose()?;
-    let mut oracle = open_movie(&request, &image, initial)?;
-    let mut timing = MovieTiming {
+    Ok(MovieTiming {
         expected_lag,
         ..MovieTiming::default()
-    };
-    let started = Instant::now();
-    let run = u64::try_from(end).map_err(|_| "movie length exceeds u64")?;
-    for (frame, &pad) in pads.iter().enumerate().take(requested_frames).skip(first) {
-        let step = MovieStep {
-            number: u64::try_from(frame).map_err(|_| "movie frame exceeds u64")?,
-            frames: run,
+    })
+}
+
+#[derive(Clone, Copy)]
+struct MovieInput {
+    pad: crate::Pad,
+    next: Option<crate::Pad>,
+}
+
+struct MoviePlay {
+    observer: Option<movie_report::SeedObserver>,
+    saves: MovieSaves,
+    oracle: Lsnes,
+    timing: MovieTiming,
+    first: usize,
+    requested_frames: usize,
+}
+
+impl MoviePlay {
+    fn open(
+        request: &requests::MovieRequest,
+        image: &[u8],
+        pads: usize,
+    ) -> Result<Self, requests::RequestError> {
+        let requested_frames = request.frames.unwrap_or(pads);
+        let observer = movie_observer(request)?;
+        let native_seeds = request
+            .native
+            .iter()
+            .map(NativeSeeds::read)
+            .collect::<Result<Vec<NativeSeeds>, String>>()?;
+        let MovieResume {
+            start: initial,
+            first,
+        } = movie_start(
+            &request.start,
+            request.from_ladder.as_deref(),
+            &request.inputs,
+            &native_seeds,
+        )?;
+        let saves = MovieSaves {
+            native: native_seeds,
+            cutting: request
+                .cutting
+                .as_ref()
+                .map(|cut| Cutting::open(cut, &request.inputs))
+                .transpose()?,
+            pending: None,
         };
-        let save = saves.due(step);
-        oracle.capture = if save { Capture::Full } else { request.capture };
+        let timing = movie_timing(request, first..requested_frames.min(pads))?;
+        Ok(Self {
+            observer,
+            saves,
+            oracle: open_movie(request, image, initial)?,
+            timing,
+            first,
+            requested_frames,
+        })
+    }
+
+    fn run(
+        mut self,
+        request: &requests::MovieRequest,
+        pads: &[crate::Pad],
+    ) -> Result<(), requests::RequestError> {
+        let started = Instant::now();
+        let run = u64::try_from(self.requested_frames.min(pads.len()))
+            .map_err(|_| "movie length exceeds u64")?;
+        for (frame, &pad) in pads
+            .iter()
+            .enumerate()
+            .take(self.requested_frames)
+            .skip(self.first)
+        {
+            let step = MovieStep {
+                number: u64::try_from(frame).map_err(|_| "movie frame exceeds u64")?,
+                frames: run,
+            };
+            let input = MovieInput {
+                pad,
+                next: pads.get(frame.strict_add(1)).copied(),
+            };
+            let sample = self.frame(step, input, request.capture)?;
+            self.timing.report(frame, &sample, request)?;
+            self.observe(step, &sample)?;
+        }
+        self.timing
+            .summary(started.elapsed(), self.first..self.requested_frames)?;
+        if let Some(summary) = self.observer {
+            summary.print_summary()?;
+        }
+        Ok(())
+    }
+
+    fn observe(&mut self, step: MovieStep, sample: &FrameRecord) -> Result<(), String> {
+        match &mut self.observer {
+            Some(watcher) => watcher.observe(step.number.strict_add(1), sample),
+            None => Ok(()),
+        }
+    }
+
+    fn frame(
+        &mut self,
+        step: MovieStep,
+        input: MovieInput,
+        capture: Capture,
+    ) -> Result<FrameRecord, String> {
+        let save = self.saves.due(step);
+        self.oracle.capture = if save { Capture::Full } else { capture };
         let requested = if save {
-            Some(oracle.request_save().map_err(|error| error.to_string())?)
+            Some(
+                self.oracle
+                    .request_save()
+                    .map_err(|error| error.to_string())?,
+            )
         } else {
             None
         };
-        if let Some(&next) = pads.get(frame.strict_add(1)) {
-            oracle.preview(next);
+        if let Some(next) = input.next {
+            self.oracle.preview(next);
         }
-        let record: &FrameRecord = oracle.step(pad).map_err(|error| error.to_string())?;
+        let record: &FrameRecord = self
+            .oracle
+            .step(input.pad)
+            .map_err(|error| error.to_string())?;
         let captured = record.clone();
-        let sample = &captured;
-        if !saves.native.is_empty() || saves.cutting.is_some() {
-            saves.after_step(&oracle, step, requested)?;
+        if !self.saves.native.is_empty() || self.saves.cutting.is_some() {
+            self.saves.after_step(&self.oracle, step, requested)?;
         }
-        timing.report(frame, sample, &request)?;
-        if let Some(watcher) = &mut observer {
-            watcher.observe(step.number.strict_add(1), sample)?;
-        }
+        Ok(captured)
     }
-    timing.summary(started.elapsed(), first..requested_frames)?;
-    if let Some(summary) = observer {
-        summary.print_summary()?;
-    }
-    Ok(())
 }
 
 fn read_word_options(
@@ -976,6 +1054,119 @@ impl CorpusTotals {
     }
 }
 
+struct CorpusRows {
+    image: Vec<u8>,
+    bundle: PathBuf,
+    recording: Option<CorpusRecording>,
+    watched: Vec<usize>,
+    watched_pcs: Vec<u32>,
+    capture: Capture,
+}
+
+enum RowOutcome {
+    Ran(crate::corpus::RowRun),
+    Failed(crate::corpus::RowError),
+}
+
+impl CorpusRows {
+    fn observing(&self) -> crate::corpus::Observe<'_> {
+        crate::corpus::Observe {
+            streams: self.recording.as_ref().map(|_| Streams::PpuAndApuLog),
+            watch: &self.watched_pcs,
+            capture: self.capture,
+            ..Default::default()
+        }
+    }
+
+    fn row(&self, row: &crate::lock::Row, totals: &mut CorpusTotals) -> Result<(), String> {
+        let id = row.id.as_str();
+        match self.attempt(row)? {
+            RowOutcome::Ran(run) => totals.success(id, &run),
+            RowOutcome::Failed(error) => totals.failure(id, &error),
+        }
+    }
+
+    fn attempt(&self, row: &crate::lock::Row) -> Result<RowOutcome, String> {
+        match crate::corpus::Sources::read(&self.bundle, row) {
+            Ok(sources) => self.run(row, &sources),
+            Err(error) => Ok(RowOutcome::Failed(error)),
+        }
+    }
+
+    fn run(
+        &self,
+        row: &crate::lock::Row,
+        sources: &crate::corpus::Sources,
+    ) -> Result<RowOutcome, String> {
+        let id = row.id.as_str();
+        let cached = self
+            .recording
+            .as_ref()
+            .map(|plan| plan.start(id, &self.watched_pcs))
+            .transpose()?;
+        let mut watch = CorpusWatch {
+            frame: 0,
+            words: self
+                .watched
+                .iter()
+                .map(|&address| WatchedWord {
+                    address,
+                    previous: None,
+                })
+                .collect(),
+            cached,
+        };
+        let ran =
+            crate::corpus::run_row_with(&self.image, sources, &self.observing(), &mut |record| {
+                watch.record(id, record)
+            });
+        match ran {
+            Ok(run) => {
+                cache_report(row, &run, watch.cached)?;
+                Ok(RowOutcome::Ran(run))
+            }
+            Err(crate::corpus::RowError::Observation(error)) => Err(error),
+            Err(error) => Ok(RowOutcome::Failed(error)),
+        }
+    }
+}
+
+fn cache_report(
+    row: &crate::lock::Row,
+    run: &crate::corpus::RowRun,
+    cached: Option<RowRecording>,
+) -> Result<(), String> {
+    match cached {
+        Some(RowRecording { writer, emulator }) => {
+            let id = row.id.as_str();
+            let bytes = writer
+                .finish(row, emulator)
+                .map_err(|error| format!("{id}: cache: {error}"))?;
+            write!(
+                Output::Line,
+                "  {id} cache: {} frames, {bytes} bytes",
+                run.frames
+            )
+        }
+        None => Ok(()),
+    }
+}
+
+fn require_rows(manifest: &crate::lock::Lock, only: &[String]) -> Result<(), String> {
+    for id in only {
+        if manifest
+            .rows
+            .iter()
+            .any(|row| row.id.as_str() == id.as_str())
+        {
+            Ok(())
+        } else {
+            Err(format!("{id}: no such row in the lock"))
+        }?;
+    }
+    Ok(())
+}
+
 fn corpus(arguments: &[String]) -> Result<i32, requests::RequestError> {
     let requests::CorpusRequest {
         rom,
@@ -991,23 +1182,14 @@ fn corpus(arguments: &[String]) -> Result<i32, requests::RequestError> {
     } = requests::CorpusRequest::parse(arguments)?;
     let image = read_file(&rom)?;
     let manifest = read_corpus_lock(&lock)?;
-    for id in &only {
-        if manifest
-            .rows
-            .iter()
-            .any(|row| row.id.as_str() == id.as_str())
-        {
-            Ok(())
-        } else {
-            Err(format!("{id}: no such row in the lock"))
-        }?;
-    }
-    let recording = cache.map(CorpusRecording::prepare).transpose()?;
-    let observing = crate::corpus::Observe {
-        streams: recording.as_ref().map(|_| Streams::PpuAndApuLog),
-        watch: &watched_pcs,
+    require_rows(&manifest, &only)?;
+    let rows = CorpusRows {
+        image,
+        bundle,
+        recording: cache.map(CorpusRecording::prepare).transpose()?,
+        watched,
+        watched_pcs,
         capture,
-        ..Default::default()
     };
     let mut totals = CorpusTotals::default();
     let entries = manifest
@@ -1019,50 +1201,7 @@ fn corpus(arguments: &[String]) -> Result<i32, requests::RequestError> {
         .map(|(_, row)| row)
         .take(limit);
     for row in entries {
-        let id = row.id.as_str();
-        let sources = match crate::corpus::Sources::read(&bundle, row) {
-            Ok(sources) => sources,
-            Err(error) => {
-                totals.failure(id, &error)?;
-                continue;
-            }
-        };
-        let cached = recording
-            .as_ref()
-            .map(|plan| plan.start(id, &watched_pcs))
-            .transpose()?;
-        let mut watch = CorpusWatch {
-            frame: 0,
-            words: watched
-                .iter()
-                .map(|&address| WatchedWord {
-                    address,
-                    previous: None,
-                })
-                .collect(),
-            cached,
-        };
-        let run = match crate::corpus::run_row_with(&image, &sources, &observing, &mut |record| {
-            watch.record(id, record)
-        }) {
-            Ok(run) => run,
-            Err(crate::corpus::RowError::Observation(error)) => Err(error)?,
-            Err(error) => {
-                totals.failure(id, &error)?;
-                continue;
-            }
-        };
-        if let Some(RowRecording { writer, emulator }) = watch.cached {
-            let bytes = writer
-                .finish(row, emulator)
-                .map_err(|error| format!("{id}: cache: {error}"))?;
-            write!(
-                Output::Line,
-                "  {id} cache: {} frames, {bytes} bytes",
-                run.frames
-            )?;
-        }
-        totals.success(id, &run)?;
+        rows.row(row, &mut totals)?;
     }
     totals.finish()
 }
