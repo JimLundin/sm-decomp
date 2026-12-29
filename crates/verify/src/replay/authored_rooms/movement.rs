@@ -101,7 +101,7 @@ pub(crate) fn advance(
     let movement = owner.world().movement.expect("movement owner");
     MovementTurn {
         samus: movement,
-        reached: outcome.reached_touches().collect(),
+        reached: outcome.reached_touches(),
     }
 }
 

@@ -249,7 +249,7 @@ fn movement_actual(
     }));
     let closing = [
         movement::wall(outputs.wall_test)?,
-        movement::reached(outputs.reached_touches())?,
+        movement::reached(outputs.reached_touches().into_iter())?,
         movement::landing_floor(outputs.floor_response.map(|floor| floor.kind))?,
     ];
     Ok(Vec::from_iter(
