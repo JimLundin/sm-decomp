@@ -432,7 +432,6 @@ fn ahead(travel: Heading, from: Position, to: Position) -> core::cmp::Ordering {
 }
 
 fn start_scene(her: Position) -> rooms::doors::Scene {
-    let black = [render::Colour::BLACK; render::PALETTE_SLOTS];
     rooms::doors::Scene {
         her,
         seen: Pair {
@@ -441,8 +440,8 @@ fn start_scene(her: Position) -> rooms::doors::Scene {
         },
         camera: position([0, 0]),
         palettes: render::Palettes {
-            current: render::Palette(black),
-            target: render::Palette(black),
+            current: render::Palette::BLACK,
+            target: render::Palette::BLACK,
         },
     }
 }

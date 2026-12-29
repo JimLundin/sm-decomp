@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use enum_map::EnumMap;
 use render::light::{FadeCount, Level, ScreenLight};
-use render::{Colour, PALETTE_SLOTS, Palette};
+use render::{Colour, Palette};
 use scenes::intro::state::{
     Baby, BabyScript, Caret, CaretScript, ClickTurn, ColourSet, EyesScript, FadeChannel,
     FadingColour, FadingColours, FightVisibility, Glow, Glows, Hold, IntroPaletteSlot, IntroStage,
@@ -23,7 +23,6 @@ use sound::{CueId, EffectOffer, MusicHeard, MusicReply, MusicRequest, MusicWaiti
 use types::Pair;
 use types::program::{At, Cursor, Frames, Program, Times};
 
-const ALL_BLACK: Palette = Palette([Colour::BLACK; PALETTE_SLOTS]);
 const BABY_X: u16 = 112;
 
 #[derive(Deserialize)]
@@ -426,7 +425,7 @@ fn authored_sets(given: Option<&Sets>, kind: Dissolve) -> Option<&SetsOfDissolve
 }
 
 fn full(scene: &Scene) -> Palette {
-    let mut full = ALL_BLACK;
+    let mut full = Palette::BLACK;
     for (&key, &channels) in scene
         .full
         .iter()
@@ -455,7 +454,7 @@ fn content(scene: Option<&Scene>) -> IntroContent {
         caret: EnumMap::from_fn(|caret| scripted(scene, caret_key(caret))),
         full: match scene {
             Some(provided) => full(provided),
-            None => ALL_BLACK,
+            None => Palette::BLACK,
         },
         sets: EnumMap::from_fn(|kind| sets(authored_sets(given, kind))),
         text: given.and_then(|sets| sets.text.clone()).unwrap_or_default(),

@@ -4,8 +4,8 @@ use core::fmt::{self, Debug};
 use core::num::Wrapping;
 
 use enum_map::EnumMap;
+use render::Palette;
 use render::light::{FadeCount, Level, ScreenLight};
-use render::{Colour, PALETTE_SLOTS, Palette};
 use save_files::{Gear, NO_PLAY_TIME, PlayerProfile, RetainedWords, Stored, UnnamedParts};
 use scenes::intro::state::{
     CaretScript, ClickTurn, FadingColours, FightHide, FightVisibility, Glows, IntroRoom,
@@ -500,7 +500,7 @@ fn content() -> IntroContent {
         eyes: EnumMap::from_fn(held_script),
         baby: EnumMap::from_fn(held_script),
         caret: EnumMap::from_fn(held_script),
-        full: Palette([Colour::BLACK; PALETTE_SLOTS]),
+        full: Palette::BLACK,
         sets: EnumMap::from_array(std::array::repeat(DissolveSets {
             dims: Vec::new(),
             brightens: Vec::new(),
