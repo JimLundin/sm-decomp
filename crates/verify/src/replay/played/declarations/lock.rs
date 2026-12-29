@@ -72,57 +72,73 @@ fn reach(lock: &Lock, seeds: &mut Seeds, row: &Row, wanted: u64) -> Result<u64, 
     Ok(cuts)
 }
 
+fn wrong(listing: &Listing, what: &str) -> String {
+    format!(
+        "{PLAYED}: {} from cut {}: {what}",
+        listing.row, listing.start
+    )
+}
+
 fn checked(lock: &Lock, seeds: &mut Seeds, movie: &str, listing: &Listing) -> Result<Run, String> {
-    let wrong = |what: String| {
-        format!(
-            "{PLAYED}: {} from cut {}: {what}",
-            listing.row, listing.start
-        )
-    };
     let row = lock
         .row(&RowId(listing.row.clone()))
-        .ok_or_else(|| wrong(format!("no such row in {LOCK}")))?;
+        .ok_or_else(|| wrong(listing, &format!("no such row in {LOCK}")))?;
     if row_movie(row) == Some(movie) {
         Ok(())
     } else {
-        Err(wrong(format!("not a row of the {movie} movie")))
+        Err(wrong(listing, &format!("not a row of the {movie} movie")))
     }?;
     let first = seeds.first_frame(row)?;
     let cuts = reach(lock, seeds, row, listing.end)?;
     if listing.end >= cuts {
-        Err(wrong(format!(
-            "asks for cuts {} to {}, outside the {cuts} it can play back to back",
-            listing.start, listing.end
-        )))
+        Err(wrong(
+            listing,
+            &format!(
+                "asks for cuts {} to {}, outside the {cuts} it can play back to back",
+                listing.start, listing.end
+            ),
+        ))
     } else {
         Ok(())
     }?;
-    let run = Run {
-        seed: first.saturating_add(listing.start),
-        held: listing.held,
-        origin: if row.start == Start::PowerOn && listing.start == 0 {
-            Origin::PowerOn
-        } else {
-            Origin::Seeded
+    confirmed(
+        Run {
+            seed: first.saturating_add(listing.start),
+            held: listing.held,
+            origin: if row.start == Start::PowerOn && listing.start == 0 {
+                Origin::PowerOn
+            } else {
+                Origin::Seeded
+            },
         },
-    };
+        listing,
+    )
+}
+
+fn confirmed(run: Run, listing: &Listing) -> Result<Run, String> {
     if listing.seed_frame == run.seed {
         Ok(())
     } else {
-        Err(wrong(format!("seeds at movie frame {}", run.seed)))
+        Err(wrong(
+            listing,
+            &format!("seeds at movie frame {}", run.seed),
+        ))
     }?;
     if listing.frames == run.frames().map(<[u64; 2]>::from) {
         Ok(())
     } else {
-        Err(wrong(format!(
-            "holds movie frames {}",
-            crate::replay::failure_text(&run.frames())
-        )))
+        Err(wrong(
+            listing,
+            &format!(
+                "holds movie frames {}",
+                crate::replay::failure_text(&run.frames())
+            ),
+        ))
     }?;
     if listing.origin == run.origin {
         Ok(run)
     } else {
-        Err(wrong(format!("origin is {:?}", run.origin)))
+        Err(wrong(listing, &format!("origin is {:?}", run.origin)))
     }
 }
 
