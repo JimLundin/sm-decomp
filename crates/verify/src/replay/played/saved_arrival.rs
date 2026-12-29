@@ -105,12 +105,8 @@ fn opening(
     room: FirstCut<'_>,
 ) -> Result<(), Outcome> {
     for cut in 1..=5_000 {
-        let menu_cut = |button| {
-            SceneFrame::FrontEnd(front_cut(
-                scenes::menu::FrameEnd::OneFinished(Set::from_iter(button)),
-                DriverUpload::Continuing,
-            ))
-        };
+        let menu_cut =
+            |button| SceneFrame::FrontEnd(front_cut(menu_end(button), DriverUpload::Continuing));
         let frame = match opening_choice(front(production), language) {
             OpeningChoice::DuringUpload(upload) => SceneFrame::FrontEnd(front_cut(
                 scenes::menu::FrameEnd::OneFinished(Set::default()),
@@ -137,23 +133,31 @@ fn opening(
         if let Some(SceneOutputs::FrontEnd(report)) = outcome.scene
             && report.music.active == front_end::Mode::Arrival
         {
-            assert!(
-                matches!(
-                    report.cartridge_work,
-                    Some((
-                        ::save_files::FrameOfWork::Options(_),
-                        ::save_files::SaveWork::SettingsFollowed
-                    ))
-                ),
-                "saved report cartridge work at {cut}"
-            );
-            tests::diagnostic(&format!(
-                "SAVED ARRIVAL opening report constructed cut {cut}"
-            ));
+            check_saved_report(&report, cut);
             return Ok(());
         }
     }
     Err(data_failure(None, "opening never releases saved Arrival"))
+}
+
+fn menu_end(button: Option<ControllerButton>) -> scenes::menu::FrameEnd {
+    scenes::menu::FrameEnd::OneFinished(Set::from_iter(button))
+}
+
+fn check_saved_report(report: &front_end::FrameReport, cut: u64) {
+    assert!(
+        matches!(
+            report.cartridge_work,
+            Some((
+                ::save_files::FrameOfWork::Options(_),
+                ::save_files::SaveWork::SettingsFollowed
+            ))
+        ),
+        "saved report cartridge work at {cut}"
+    );
+    tests::diagnostic(&format!(
+        "SAVED ARRIVAL opening report constructed cut {cut}"
+    ));
 }
 
 fn front_cut(work: scenes::menu::FrameEnd, upload: DriverUpload) -> front_end::Cut<'static> {
@@ -281,24 +285,23 @@ fn saved_ceres_reaches_rooms_through_ordinary_production() -> Result<(), Outcome
         snapshot: original,
     } = arrival.exercise(standard_bg3, &battery, LanguageChoice::Change)?;
     let invented = invented_control(original);
-    let mut writer = front_end::Cartridge::power_on(&arrival.played.cartridge_format, &battery);
-    let powered_on = writer.state;
-    writer.state = ::save_files::SaveFilesState {
-        active: Some(slot),
-        run: Some(invented.clone()),
-        ..powered_on
-    };
-    writer
-        .frame_end(
-            &arrival.played.cartridge_format,
-            ::save_files::FrameOfWork::Flight(::save_files::FlightFrame::HandsOn),
-            scenes::cut::CutEnd::Finished,
-        )
-        .unwrap();
-    let saved = writer.image(&arrival.played.cartridge_format);
+    let saved = saved_control(
+        &arrival.played.cartridge_format,
+        &battery,
+        slot,
+        invented.clone(),
+    );
     let SelectedRun {
         snapshot: loaded, ..
     } = arrival.exercise(standard_bg3, &saved, LanguageChoice::Keep)?;
+    check_reloaded_control(&loaded, &invented);
+    Ok(())
+}
+
+fn check_reloaded_control(
+    loaded: &::save_files::RunSnapshot,
+    invented: &::save_files::RunSnapshot,
+) {
     assert_eq!(
         loaded.profile.energy, invented.profile.energy,
         "reloaded energy matches the saved control"
@@ -308,7 +311,29 @@ fn saved_ceres_reaches_rooms_through_ordinary_production() -> Result<(), Outcome
         loaded.progress.stations == invented.progress.stations,
         "reloaded stations match the saved control"
     );
-    Ok(())
+}
+
+fn saved_control(
+    format: &game::exact::save_files::Format,
+    battery: &::save_files::BatteryImage,
+    slot: types::file_select::Slot,
+    invented: ::save_files::RunSnapshot,
+) -> ::save_files::BatteryImage {
+    let mut writer = front_end::Cartridge::power_on(format, battery);
+    let powered_on = writer.state;
+    writer.state = ::save_files::SaveFilesState {
+        active: Some(slot),
+        run: Some(invented),
+        ..powered_on
+    };
+    writer
+        .frame_end(
+            format,
+            ::save_files::FrameOfWork::Flight(::save_files::FlightFrame::HandsOn),
+            scenes::cut::CutEnd::Finished,
+        )
+        .unwrap();
+    writer.image(format)
 }
 
 fn invented_control(original: ::save_files::RunSnapshot) -> ::save_files::RunSnapshot {
@@ -462,58 +487,17 @@ fn selected(
     battery: &::save_files::BatteryImage,
     language: LanguageChoice,
 ) -> Result<Selected, Outcome> {
-    let (front_end::State::Screens(screens), Some(VideoState::Platform(video))) =
-        (front(production), &production.state().video)
-    else {
-        return Err(data_failure(
-            None,
-            "pending Arrival worked on the report cut",
-        ));
-    };
-    let front_end::Screen::SavedArrival(pending) = &screens.screen else {
-        return Err(data_failure(
-            None,
-            "saved Arrival report produced no pending entry",
-        ));
-    };
-    let inherited_video = video.clone();
+    let ReportedArrival {
+        start,
+        video: inherited_video,
+    } = reported_arrival(production)?;
     let slot = cartridge(production).state.active.unwrap();
-    let reading = ::save_files::SaveFiles::new(
-        content.cartridge_format.clone(),
-        front_end::Cartridge::power_on(&content.cartridge_format, battery).state,
-    )
-    .read_slot(slot)
-    .unwrap();
-    let ::save_files::ReadOutcome::Decoded(decoded) = reading.outcome else {
-        return Err(data_failure(
-            None,
-            "the independently read slot must be usable",
-        ));
-    };
-    assert!(
-        pending.start.run == decoded,
-        "saved payload at the Options report"
-    );
+    let decoded = decoded_slot(content, battery, slot)?;
+    assert!(start.run == decoded, "saved payload at the Options report");
     let battery_image = cartridge(production).image(&content.cartridge_format);
-    assert_eq!(
-        cartridge(production).state.pending,
-        ::save_files::PendingAction::Idle
-    );
-    assert_eq!(
-        pending.start.settings.language != decoded.profile.settings.language,
-        language == LanguageChoice::Change,
-        "saved final Options setting"
-    );
+    check_options_report(production, &start, &decoded, language);
     let original = *decoded;
-    let copied = original.clone();
-    let profile = copied.profile;
-    let expected = ::save_files::RunSnapshot {
-        profile: ::save_files::PlayerProfile {
-            settings: pending.start.settings,
-            ..profile
-        },
-        ..copied
-    };
+    let expected = with_settings(&original, start.settings);
     assert!(
         cartridge(production).started() == Some(&expected),
         "saved effective settings"
@@ -531,6 +515,84 @@ fn selected(
         inherited_video,
         language,
     })
+}
+
+struct ReportedArrival {
+    start: ::save_files::SavedStart,
+    video: Box<Video>,
+}
+
+fn reported_arrival(production: &Production) -> Result<ReportedArrival, Outcome> {
+    let (front_end::State::Screens(screens), Some(VideoState::Platform(video))) =
+        (front(production), &production.state().video)
+    else {
+        return Err(data_failure(
+            None,
+            "pending Arrival worked on the report cut",
+        ));
+    };
+    let front_end::Screen::SavedArrival(pending) = &screens.screen else {
+        return Err(data_failure(
+            None,
+            "saved Arrival report produced no pending entry",
+        ));
+    };
+    Ok(ReportedArrival {
+        start: pending.start.clone(),
+        video: video.clone(),
+    })
+}
+
+fn check_options_report(
+    production: &Production,
+    start: &::save_files::SavedStart,
+    decoded: &::save_files::RunSnapshot,
+    language: LanguageChoice,
+) {
+    assert_eq!(
+        cartridge(production).state.pending,
+        ::save_files::PendingAction::Idle
+    );
+    assert_eq!(
+        start.settings.language != decoded.profile.settings.language,
+        language == LanguageChoice::Change,
+        "saved final Options setting"
+    );
+}
+
+fn decoded_slot(
+    content: &played::Content,
+    battery: &::save_files::BatteryImage,
+    slot: types::file_select::Slot,
+) -> Result<Box<::save_files::RunSnapshot>, Outcome> {
+    let reading = ::save_files::SaveFiles::new(
+        content.cartridge_format.clone(),
+        front_end::Cartridge::power_on(&content.cartridge_format, battery).state,
+    )
+    .read_slot(slot)
+    .unwrap();
+    let ::save_files::ReadOutcome::Decoded(decoded) = reading.outcome else {
+        return Err(data_failure(
+            None,
+            "the independently read slot must be usable",
+        ));
+    };
+    Ok(decoded)
+}
+
+fn with_settings(
+    original: &::save_files::RunSnapshot,
+    settings: types::options::Settings,
+) -> ::save_files::RunSnapshot {
+    let copied = original.clone();
+    let profile = copied.profile;
+    ::save_files::RunSnapshot {
+        profile: ::save_files::PlayerProfile {
+            settings,
+            ..profile
+        },
+        ..copied
+    }
 }
 
 fn assert_duplicate_battery(
@@ -559,11 +621,7 @@ fn first_room(
     saved: &Selected,
     standard_bg3: &[u16],
 ) -> Result<Production, Outcome> {
-    let content = first_cut.content;
-    let mut restored = production
-        .restore_from(&production.save().unwrap())
-        .unwrap();
-    assert!(&restored == production, "saved pending checkpoint");
+    let mut restored = checkpoint(production, "saved pending checkpoint");
     assert!(
         production.state().video.as_ref().unwrap().image() == saved.inherited_video.as_ref(),
         "saved pending video equals the inherited image"
@@ -571,7 +629,52 @@ fn first_room(
     let before_clock = production.state().frame_clock.unwrap();
 
     let cut = SceneFrame::SavedArrival(first_cut);
-    let mut wrong = Arc::unwrap_or_clone(Arc::clone(content));
+    refuse_wrong_format(production, &restored, first_cut);
+
+    let out = production.advance(cut.into()).unwrap();
+    assert!(
+        restored.advance(cut.into()).unwrap() == out,
+        "saved restored first output"
+    );
+    assert!(&restored == production, "saved restored first owner state");
+    let Some(SceneOutputs::SavedArrival(start)) = out.scene else {
+        return Err(data_failure(None, "saved first station request"));
+    };
+    check_first_station(&start);
+    check_first_room(
+        production,
+        saved,
+        before_clock.finished_frames,
+        standard_bg3,
+    );
+    assert_eq!(
+        production.advance(cut.into()).err(),
+        Some(game::production::ProductionFault::WrongScope),
+        "saved entry consumed once"
+    );
+    Ok(checkpoint(production, "saved first room checkpoint"))
+}
+
+fn check_first_station(start: &game::production::saved_arrival::Started) {
+    assert_eq!(start.station.destination, types::NamedStart::StationStart);
+    assert_eq!(start.station.station, types::StationId(0));
+    assert_eq!(start.room.room.cartridge_work, None);
+}
+
+fn checkpoint(production: &Production, message: &str) -> Production {
+    let restored = production
+        .restore_from(&production.save().unwrap())
+        .unwrap();
+    assert!(&restored == production, "{message}");
+    restored
+}
+
+fn refuse_wrong_format(
+    production: &mut Production,
+    restored: &Production,
+    first_cut: FirstCut<'_>,
+) {
+    let mut wrong = Arc::unwrap_or_clone(Arc::clone(first_cut.content));
     std::mem::swap(
         &mut wrong.cartridge_format.0.completed,
         &mut wrong.cartridge_format.0.incomplete,
@@ -586,39 +689,7 @@ fn first_room(
         Some(game::production::ProductionFault::WrongScope),
         "saved cartridge format must match"
     );
-    assert!(
-        &restored == production,
-        "saved format refusal keeps pending"
-    );
-
-    let out = production.advance(cut.into()).unwrap();
-    assert!(
-        restored.advance(cut.into()).unwrap() == out,
-        "saved restored first output"
-    );
-    assert!(&restored == production, "saved restored first owner state");
-    let Some(SceneOutputs::SavedArrival(start)) = out.scene else {
-        return Err(data_failure(None, "saved first station request"));
-    };
-    assert_eq!(start.station.destination, types::NamedStart::StationStart);
-    assert_eq!(start.station.station, types::StationId(0));
-    assert_eq!(start.room.room.cartridge_work, None);
-    check_first_room(
-        production,
-        saved,
-        before_clock.finished_frames,
-        standard_bg3,
-    );
-    assert_eq!(
-        production.advance(cut.into()).err(),
-        Some(game::production::ProductionFault::WrongScope),
-        "saved entry consumed once"
-    );
-    restored = production
-        .restore_from(&production.save().unwrap())
-        .unwrap();
-    assert!(&restored == production, "saved first room checkpoint");
-    Ok(restored)
+    assert!(restored == production, "saved format refusal keeps pending");
 }
 
 fn check_first_room(
@@ -745,27 +816,8 @@ fn continue_in_rooms(
     let before_hud = room(production).hud.explored;
     let mut hud_seen = ArrivalHud::Waiting;
     let mut handoff = RoomsHandoff::Waiting;
-    let readiness = [
-        Readiness::StandardObjectsFinished,
-        Readiness::BeamGraphics,
-        Readiness::RoomEffects,
-        Readiness::EnemyGraphics,
-        Readiness::EnemyActors,
-        Readiness::FinalMusicWait,
-    ];
-    for (cut, start) in readiness
-        .into_iter()
-        .chain(std::iter::repeat(Readiness::NotYet))
-        .take(180)
-        .enumerate()
-    {
-        let current_readiness =
-            if hud_seen == ArrivalHud::Published && room(production).arrival.preparing() {
-                Readiness::Ready
-            } else {
-                start
-            };
-        let passing = passing(current_readiness, rooms::doors::PassageWork::Ready);
+    for cut in 0..180 {
+        let passing = saved_passing(production, hud_seen, readiness_at(cut));
         let seed = first_cut.frame;
         let work = SceneFrame::Played(
             played::Frame {
@@ -775,72 +827,143 @@ fn continue_in_rooms(
             .into(),
         );
         let prior_play_time = room(production).play_time;
-        let direct = production
-            .advance(work.into())
-            .map_err(|_| data_failure(u64::try_from(cut).ok(), "saved room cut refused"))?;
-        assert!(
-            restored.advance(work.into()).unwrap() == direct,
-            "saved continuation output at {cut}"
-        );
-        assert!(&restored == production, "saved continuation state at {cut}");
-        let Some(SceneOutputs::Played(out)) = direct.scene else {
-            return Err(data_failure(
-                u64::try_from(cut).ok(),
-                "saved ordinary room output",
-            ));
-        };
-        assert_eq!(
-            out.blackout, None,
-            "saved arrival produced blackout work at {cut}"
-        );
-        let room_output = out.room;
-        assert_eq!(
-            room_output.cartridge_work.as_ref(),
-            Some(&(
-                ::save_files::FrameOfWork::Arrival,
-                ::save_files::SaveWork::Nothing
-            )),
-            "saved cartridge request and receipt at room cut {cut}"
-        );
+        let out = advance_both(production, &mut restored, work, cut)?;
+        let room_output = room_work(out, cut);
         assert_idle_cartridge(production, first_cut.content, saved, cut);
         if room_output.opening_hud.is_some() {
             hud_seen = ArrivalHud::Published;
-            assert!(
-                room(production).hud.explored == before_hud,
-                "saved Ceres map"
-            );
-            assert_eq!(
-                room(production).hud.shown.energy,
-                saved.expected.profile.energy.count,
-                "saved HUD energy"
-            );
-            tests::diagnostic(&format!("SAVED ARRIVAL hud room cut {cut}"));
+            check_saved_hud(production, saved, &before_hud, cut);
         }
         if handoff == RoomsHandoff::Sent {
-            assert_eq!(
-                room_output.next_mode, None,
-                "saved Rooms handoff occurs once"
-            );
-            assert_ne!(
-                room(production).play_time,
-                prior_play_time,
-                "saved next ordinary room work"
-            );
+            check_single_handoff(production, &room_output, prior_play_time);
             break;
         }
         if room_output.next_mode == Some(front_end::Mode::Rooms) {
-            let video = production.state().video.as_ref().unwrap().image();
-            assert_eq!(
-                game::exact::encode::light::read(&video.committed),
-                Some(render::light::ScreenLight::FULL),
-                "saved final physical light at room cut {cut}"
-            );
+            check_full_light(production, cut);
             handoff = RoomsHandoff::Sent;
-            tests::diagnostic(&format!("SAVED ARRIVAL Rooms handoff room cut {cut}"));
         }
     }
     assert_rooms_handoff(hud_seen, handoff);
     Ok(())
+}
+
+const SAVED_READINESS: [Readiness; 6] = [
+    Readiness::StandardObjectsFinished,
+    Readiness::BeamGraphics,
+    Readiness::RoomEffects,
+    Readiness::EnemyGraphics,
+    Readiness::EnemyActors,
+    Readiness::FinalMusicWait,
+];
+
+fn advance_both(
+    production: &mut Production,
+    restored: &mut Production,
+    work: SceneFrame<'_>,
+    cut: usize,
+) -> Result<Box<game::production::RoomOutput>, Outcome> {
+    let direct = production
+        .advance(work.into())
+        .map_err(|_| data_failure(u64::try_from(cut).ok(), "saved room cut refused"))?;
+    assert!(
+        restored.advance(work.into()).unwrap() == direct,
+        "saved continuation output at {cut}"
+    );
+    assert!(restored == production, "saved continuation state at {cut}");
+    let Some(SceneOutputs::Played(out)) = direct.scene else {
+        return Err(data_failure(
+            u64::try_from(cut).ok(),
+            "saved ordinary room output",
+        ));
+    };
+    Ok(out)
+}
+
+fn check_single_handoff(
+    production: &Production,
+    room_output: &played::Outputs,
+    prior_play_time: types::PlayTime,
+) {
+    assert_eq!(
+        room_output.next_mode, None,
+        "saved Rooms handoff occurs once"
+    );
+    assert_ne!(
+        room(production).play_time,
+        prior_play_time,
+        "saved next ordinary room work"
+    );
+}
+
+fn readiness_at(cut: usize) -> Readiness {
+    SAVED_READINESS
+        .get(cut)
+        .copied()
+        .unwrap_or(Readiness::NotYet)
+}
+
+fn saved_passing(
+    production: &Production,
+    hud_seen: ArrivalHud,
+    start: Readiness,
+) -> passage::Passing {
+    passing(
+        arrival_readiness(production, hud_seen, start),
+        rooms::doors::PassageWork::Ready,
+    )
+}
+
+fn arrival_readiness(production: &Production, hud_seen: ArrivalHud, start: Readiness) -> Readiness {
+    if hud_seen == ArrivalHud::Published && room(production).arrival.preparing() {
+        Readiness::Ready
+    } else {
+        start
+    }
+}
+
+fn room_work(out: Box<game::production::RoomOutput>, cut: usize) -> played::Outputs {
+    assert_eq!(
+        out.blackout, None,
+        "saved arrival produced blackout work at {cut}"
+    );
+    let room_output = out.room;
+    assert_eq!(
+        room_output.cartridge_work.as_ref(),
+        Some(&(
+            ::save_files::FrameOfWork::Arrival,
+            ::save_files::SaveWork::Nothing
+        )),
+        "saved cartridge request and receipt at room cut {cut}"
+    );
+    room_output
+}
+
+fn check_saved_hud(
+    production: &Production,
+    saved: &Selected,
+    before_hud: &::hud::MapCellSet,
+    cut: usize,
+) {
+    assert!(
+        room(production).hud.explored == *before_hud,
+        "saved Ceres map"
+    );
+    assert_eq!(
+        room(production).hud.shown.energy,
+        saved.expected.profile.energy.count,
+        "saved HUD energy"
+    );
+    tests::diagnostic(&format!("SAVED ARRIVAL hud room cut {cut}"));
+}
+
+fn check_full_light(production: &Production, cut: usize) {
+    let video = production.state().video.as_ref().unwrap().image();
+    assert_eq!(
+        game::exact::encode::light::read(&video.committed),
+        Some(render::light::ScreenLight::FULL),
+        "saved final physical light at room cut {cut}"
+    );
+    tests::diagnostic(&format!("SAVED ARRIVAL Rooms handoff room cut {cut}"));
 }
 
 fn assert_rooms_handoff(hud_seen: ArrivalHud, handoff: RoomsHandoff) {
