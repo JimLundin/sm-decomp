@@ -403,8 +403,9 @@ fn button_named(vector: &Vector, name: &str) -> ControllerButton {
 
 fn frame_end_of(vector: &Vector) -> FrameEnd {
     let pressed = vector.pressed.as_deref().unwrap_or_default();
-    assert!(
-        pressed.len() <= usize::from(vector.finished),
+    let unpressed = usize::from(vector.finished).checked_sub(pressed.len());
+    assert_ne!(
+        unpressed, None,
         "{}: one list per finished frame",
         vector.id
     );

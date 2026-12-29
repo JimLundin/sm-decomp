@@ -283,14 +283,18 @@ fn scene_pad(vector: &Vector, invented: &BTreeMap<String, ContentRecord>) -> Sce
             .expect("the default invents every timeline");
         timeline(&vector.id, holds)
     };
-    match ScenePad::new(
+    let content = ScenePad::new(
         pick(chosen.and_then(|c| c.battle.as_ref()), &fallback.battle),
         pick(chosen.and_then(|c| c.approach.as_ref()), &fallback.approach),
         pick(chosen.and_then(|c| c.watch.as_ref()), &fallback.watch),
-    ) {
-        Ok(content) => content,
-        Err(fault) => panic!("{}: invalid content: {fault:?}", vector.id),
-    }
+    );
+    assert_eq!(
+        content.as_ref().err(),
+        None,
+        "{}: invalid content",
+        vector.id
+    );
+    content.expect("invalid content")
 }
 
 fn vectors() -> vector_file::NonEmpty<Vector> {

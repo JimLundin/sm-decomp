@@ -115,14 +115,8 @@ const fn rows(
             TimelineWork::EveryCut,
             TimelineContinuation::Here,
         ),
-        music(
-            MusicChange::Set(MusicSet::TITLE),
-            TimelineContinuation::Here,
-        ),
-        music(
-            MusicChange::Track(MusicTrack::OPENING_THEME),
-            TimelineContinuation::Here,
-        ),
+        music_here(MusicChange::Set(MusicSet::TITLE)),
+        music_here(MusicChange::Track(MusicTrack::OPENING_THEME)),
         TimelineRow::Wait {
             condition: TimelineWait::Press {
                 buttons,
@@ -130,38 +124,36 @@ const fn rows(
             },
             then: TimelineContinuation::Here,
         },
-        TimelineRow::Fade(
-            fast(rules.fast_step, Way::Darken),
-            TimelineContinuation::Here,
-        ),
+        fade_here(fast(rules.fast_step, Way::Darken)),
         music(
             MusicChange::Track(MusicTrack::TITLE_THEME),
             TimelineContinuation::NextOpportunity,
         ),
-        phase(
-            Cue::Prepare,
-            TimelineWork::Finished,
-            TimelineContinuation::NextOpportunity,
-        ),
-        TimelineRow::Fade(
-            fast(rules.fast_step, Way::Brighten),
-            TimelineContinuation::Here,
-        ),
-        phase(
-            Cue::StartCountdown,
-            TimelineWork::Finished,
-            TimelineContinuation::NextOpportunity,
-        ),
-        phase(
-            Cue::CountOrLeave,
-            TimelineWork::Finished,
-            TimelineContinuation::NextOpportunity,
-        ),
-        TimelineRow::Fade(leave, TimelineContinuation::Here),
+        finished_phase(Cue::Prepare),
+        fade_here(fast(rules.fast_step, Way::Brighten)),
+        finished_phase(Cue::StartCountdown),
+        finished_phase(Cue::CountOrLeave),
+        fade_here(leave),
         TimelineRow::HandOn(Cue::Exit(TitleStage::FileSelectBegins)),
         TimelineRow::HandOn(Cue::Exit(TitleStage::OpeningPlays)),
         TimelineRow::HandOn(Cue::Exit(TitleStage::DemoBegins)),
     ]
+}
+
+const fn finished_phase(cue: Cue) -> TimelineRow<Cue> {
+    phase(
+        cue,
+        TimelineWork::Finished,
+        TimelineContinuation::NextOpportunity,
+    )
+}
+
+const fn music_here(change: MusicChange) -> TimelineRow<Cue> {
+    music(change, TimelineContinuation::Here)
+}
+
+const fn fade_here(fade: FadeRow) -> TimelineRow<Cue> {
+    TimelineRow::Fade(fade, TimelineContinuation::Here)
 }
 
 const fn phase(phase: Cue, when: TimelineWork, then: TimelineContinuation) -> TimelineRow<Cue> {
