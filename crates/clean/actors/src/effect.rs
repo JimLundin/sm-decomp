@@ -25,18 +25,21 @@ pub struct Burst {
     pub centre: RoomPoint,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EffectShow {
+    pub figure: FigureId,
+    pub hold: Frames,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EffectClip(Program<Clip<FigureId>>);
 
 impl EffectClip {
     #[must_use]
-    pub fn showing(
-        first: (FigureId, Frames),
-        rest: impl IntoIterator<Item = (FigureId, Frames)>,
-    ) -> Self {
+    pub fn showing(first: EffectShow, rest: impl IntoIterator<Item = EffectShow>) -> Self {
         let shows = core::iter::once(first)
             .chain(rest)
-            .map(|(figure, hold)| clip::show(figure, hold));
+            .map(|EffectShow { figure, hold }| clip::show(figure, hold));
         Self(Program(shows.chain([Step::End]).collect()))
     }
 

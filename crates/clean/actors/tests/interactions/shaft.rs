@@ -1,7 +1,9 @@
 use core::num::Wrapping;
 
 use actors::clock::{ActorClock, Participation};
-use actors::effect::{ActiveEffect, Burst, BurstKind, EffectClip, EffectClips, EffectSlots};
+use actors::effect::{
+    ActiveEffect, Burst, BurstKind, EffectClip, EffectClips, EffectShow, EffectSlots,
+};
 use actors::population::roster::{
     ActorAction, ActorTurn, HeadActor, RoomActor, StationActor, StationActors,
 };
@@ -314,8 +316,14 @@ fn mounted_slots(pool: &EffectSlots, mounted: &Clips) -> EffectSlots {
 }
 
 fn clip(shows: &[ClipShow]) -> EffectClip {
-    let mut frames = shows.iter().map(|show| (FigureId(show.figure), show.hold));
-    let first = frames.next().unwrap_or((FigureId(u16::MAX), Frames::ONE));
+    let mut frames = shows.iter().map(|show| EffectShow {
+        figure: FigureId(show.figure),
+        hold: show.hold,
+    });
+    let first = frames.next().unwrap_or(EffectShow {
+        figure: FigureId(u16::MAX),
+        hold: Frames::ONE,
+    });
     EffectClip::showing(first, frames)
 }
 
