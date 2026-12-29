@@ -252,6 +252,13 @@ impl Sprite {
             .strict_add(usize::from((self.attributes >> 1) & 7).strict_mul(render::ROW_COLOURS))
     }
 
+    fn visible_rows(&self, Pair { x, y }: Pair<u8>) -> u8 {
+        let row_start = y.wrapping_mul(TILE_PIXELS);
+        (0..TILE_PIXELS)
+            .filter(|&offset| matches!(self.fetched.get(usize::from(row_start.wrapping_add(offset))), Some(mask) if mask & (1 << x) != 0))
+            .fold(0, with_pixel)
+    }
+
     fn tile_at(
         &self,
         settings: u8,
@@ -261,13 +268,8 @@ impl Sprite {
         let flip_x = AxisFlip::from_mask(u16::from(self.attributes & 0x40));
         let flip_y = AxisFlip::from_mask(u16::from(self.attributes & 0x80));
         let shown_x = self.tile_x(x);
-        let columns = visible_pixels(|offset| {
-            (0..SCREEN_WIDTH).contains(&shown_x.wrapping_add(i16::from(offset)))
-        });
-        let row_start = y.wrapping_mul(TILE_PIXELS);
-        let rows = visible_pixels(
-            |offset| matches!(self.fetched.get(usize::from(row_start.wrapping_add(offset))), Some(mask) if mask & (1 << x) != 0),
-        );
+        let columns = visible_columns(shown_x);
+        let rows = self.visible_rows(Pair { x, y });
         if columns == 0 || rows == 0 {
             None
         } else {
@@ -395,10 +397,14 @@ const fn flipped_offset(at: u8, width: u8, flipped: AxisFlip) -> u8 {
     }
 }
 
-fn visible_pixels(shown: impl Fn(u8) -> bool) -> u8 {
+fn visible_columns(shown_x: i16) -> u8 {
     (0..TILE_PIXELS)
-        .filter(|&offset| shown(offset))
-        .fold(0, |mask, offset| mask | (1 << offset))
+        .filter(|&offset| (0..SCREEN_WIDTH).contains(&shown_x.wrapping_add(i16::from(offset))))
+        .fold(0, with_pixel)
+}
+
+const fn with_pixel(mask: u8, offset: u8) -> u8 {
+    mask | (1 << offset)
 }
 
 fn fetch_line(sprites: &mut [Sprite], y: u8) {
