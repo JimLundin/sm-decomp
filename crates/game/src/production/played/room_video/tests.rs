@@ -373,7 +373,7 @@ fn restoring_and_finishing_a_pending_picture_share_the_physical_reach() {
         None,
         "the invalid room video must be refused"
     );
-    assert!(!room.video.is_valid_image());
+    assert_eq!(admitted_cursor(room.video.batch.sprites), None);
     assert_eq!(
         room.publish_sprites(),
         Err(Fault::Sprites(Refusal::InvalidCursor))
@@ -382,13 +382,18 @@ fn restoring_and_finishing_a_pending_picture_share_the_physical_reach() {
 
     room.video.batch.fill_sprites(SlotsUsed(reach));
     let mut restored_room = restore(room);
-    assert!(restored_room.video.is_valid_image());
+    let admitted = restored_room.video.batch.sprites;
+    assert_eq!(admitted_cursor(admitted), Some(admitted));
     restored_room.publish_sprites().unwrap();
     assert_eq!(restored_room.video.batch.sprites, SlotsUsed::NONE);
     assert_eq!(restored_room.video.memory.oam.low[0].x, 17);
     restored_room.video.batch.oam.low[0].x = 21;
     restored_room.publish_sprites().unwrap();
     assert_eq!(restored_room.video.memory.oam.low[0].x, 17);
+}
+
+fn admitted_cursor(sprites: render::budget::SlotsUsed) -> Option<render::budget::SlotsUsed> {
+    render::budget::SlotsUsed::restore(render::budget::Rules::REFERENCE, sprites.count()).ok()
 }
 
 fn one_patch_art() -> data::assets::ridley_flyby::Art {
