@@ -103,7 +103,7 @@ pub(crate) fn art_from_tables(
     Ok(ImportedArt {
         body: Body {
             clips: clips.into(),
-            uploads: raw.sheet.uploads.into(),
+            uploads: raw.sheet.uploads,
         },
         standing,
         clips: positions,

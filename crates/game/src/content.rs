@@ -111,7 +111,7 @@ impl Content {
             shaft_burst_art: Some(burst_art(&assets.ceres)?),
             movement: MovementContent::from_cartridge(assets).map_err(ImportFault::Admission)?,
             appearance: AppearanceContent::from_cartridge(assets),
-            samus_uploads: Some(Arc::clone(&assets.samus_body.uploads)),
+            samus_uploads: Some(assets.samus_body.uploads.clone()),
             ridley_picture: Some(assets.looks.ridley.ordinary.clone()),
             colour_groups: data::assets::hud::passage_colour_groups(),
             loader: room_loader(assets)?,

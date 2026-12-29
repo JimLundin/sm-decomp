@@ -13,7 +13,7 @@ use player::pose::Sprite;
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Body {
     pub clips: Arc<Clips>,
-    pub uploads: Arc<[TileUpload]>,
+    pub uploads: Vec<TileUpload>,
 }
 
 impl Body {
