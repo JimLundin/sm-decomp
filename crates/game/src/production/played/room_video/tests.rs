@@ -18,6 +18,12 @@ fn sprites_with_first(first: Tile) -> TileSheet {
     )
 }
 
+fn solid_sheet(tiles: usize) -> TileSheet {
+    let row = [1; TILE_SIDE];
+    let tile = Tile([row, row, row, row, row, row, row, row]);
+    TileSheet(Vec::from_iter(std::iter::repeat_n(tile, tiles)))
+}
+
 const fn top_row_tile(pixels: [u8; TILE_SIDE]) -> Tile {
     let blank = [0; TILE_SIDE];
     Tile([pixels, blank, blank, blank, blank, blank, blank, blank])
@@ -53,7 +59,7 @@ fn restored_arrival_publishes_the_sprite_sheet_once() {
         [0; TILE_SIDE],
     ]);
     let graphics = data::assets::landing_site::Graphics {
-        background: TileSheet(vec![Tile([[1; TILE_SIDE]; TILE_SIDE]); BACKGROUND_TILES]),
+        background: solid_sheet(BACKGROUND_TILES),
         sprites: sprites_with_first(first_sprite),
         fills: Fills {
             top_band: types::Picture::default(),
@@ -62,28 +68,42 @@ fn restored_arrival_publishes_the_sprite_sheet_once() {
         },
     };
     let mut room = RoomVideo::default();
-    room.video.memory.vram.as_mut_slice()[0x4800] = 0x4567;
+    room.video.memory.vram.write_word(0x4800, 0x4567);
     let start = index(Room(RoomTarget::SpritePage));
-    room.video.memory.vram.as_mut_slice()[start] = 0xbeef;
-    let mut invalid = graphics.clone();
-    let TileSheet(background) = &mut invalid.background;
-    let Tile(pixels) = &mut background[1];
-    pixels[2][3] = 4;
+    room.video.memory.vram.write_word(start, 0xbeef);
+    let row = [1; TILE_SIDE];
+    let stray = Tile([row, row, [1, 1, 1, 4, 1, 1, 1, 1], row, row, row, row, row]);
+    let TileSheet(solid) = solid_sheet(BACKGROUND_TILES);
+    let stray_background = data::assets::landing_site::Graphics {
+        background: TileSheet(Vec::from_iter(
+            solid
+                .iter()
+                .take(1)
+                .chain(std::iter::once(&stray))
+                .chain(solid.iter().skip(2))
+                .copied(),
+        )),
+        ..graphics.clone()
+    };
     let before = room.clone();
     assert_eq!(
-        room.standard_graphics(&invalid),
+        room.standard_graphics(&stray_background),
         None,
-        "room.standard_graphics(&invalid) must be None"
+        "room.standard_graphics(&stray_background) must be None"
     );
     assert_eq!(room, before);
-    invalid = graphics.clone();
-    let TileSheet(sprites) = &mut invalid.sprites;
-    let Tile([.., bottom_row]) = sprites.last_mut().unwrap();
-    bottom_row[7] = 16;
+    let stray_sprites = data::assets::landing_site::Graphics {
+        sprites: TileSheet(Vec::from_iter(
+            std::iter::once(first_sprite)
+                .chain(std::iter::repeat_n(Tile::default(), OBJECT_TILES - 2))
+                .chain(std::iter::once(bottom_row_tile([0, 0, 0, 0, 0, 0, 0, 16]))),
+        )),
+        ..graphics.clone()
+    };
     assert_eq!(
-        room.standard_graphics(&invalid),
+        room.standard_graphics(&stray_sprites),
         None,
-        "room.standard_graphics(&invalid) must be None"
+        "room.standard_graphics(&stray_sprites) must be None"
     );
     assert_eq!(room, before);
     room.standard_graphics(&graphics).unwrap();
@@ -214,11 +234,8 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
     let platform_origin = usize::from(platform_address);
     let enemy_sheet = index(Room(RoomTarget::EnemySheet));
     let mut room = RoomVideo::default();
-    room.tileset(
-        &TileSheet(vec![Tile([[1; TILE_SIDE]; TILE_SIDE]); 192]),
-        super::super::RoomDisplay::Encode,
-    )
-    .unwrap();
+    room.tileset(&solid_sheet(192), super::super::RoomDisplay::Encode)
+        .unwrap();
     let tile = top_row_tile([1, 2, 4, 8, 3, 12, 0, 0]);
     let source = EnemyTileSource::Species(data::assets::actors::CERES_DOOR);
     let sheets = EnemySheets::from([(source, TileSheet(::std::vec::Vec::from([tile])))]);
@@ -234,7 +251,7 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
         )),
         prepared: back_scroll.pixels(),
     };
-    room.video.batch.registers.scroll[1] = back_scroll;
+    room.video.batch.registers.set_back_scroll(back_scroll);
     let mut staged = RoomVideo {
         picture,
         pending_platform: Some(Platform {
@@ -253,7 +270,7 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
     platform_window.copy_from_slice(&[0x1400, 0x3901, 0x9a02, 0xe403]);
     staged.begin_ordinary_sprites();
     staged.video.batch.oam.low[0].x = 12;
-    staged.video.memory.vram.as_mut_slice()[shadow.clone()].fill(0);
+    staged.video.memory.vram.fill_words(shadow.clone(), 0);
 
     let mut restored_room = restore(staged);
     assert_eq!(restored_room.picture, picture);
@@ -310,7 +327,7 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
 fn discarded_tileset_keeps_its_staging_source_for_later_shaft_work() {
     use super::super::RoomDisplay;
 
-    let sheet = TileSheet(vec![Tile([[1; TILE_SIDE]; TILE_SIDE]); 192]);
+    let sheet = solid_sheet(192);
     let mut encoded = RoomVideo::default();
     let mut discarded = encoded.clone();
     encoded.tileset(&sheet, RoomDisplay::Encode).unwrap();
@@ -386,7 +403,7 @@ fn flyby_holds_pending_affine_patches_in_a_checkpoint() {
     };
     let mut room = RoomVideo::default();
     let cell = 0x0103;
-    room.video.memory.vram.as_mut_slice()[cell] = 0x3412;
+    room.video.memory.vram.write_word(cell, 0x3412);
     let flyby = GetawayView::Flyby {
         transform: FlybyTransform {
             scroll: Pair { x: -1, y: 20 },
@@ -402,7 +419,11 @@ fn flyby_holds_pending_affine_patches_in_a_checkpoint() {
     assert_eq!(room.video.memory.vram.as_slice().get(cell), Some(&0x3412));
     let mut restored: RoomVideo =
         canonical::from_bytes(&canonical::try_to_bytes(&room).unwrap()).unwrap();
-    restored.video.batch.registers.scroll[0] = crate::state::video::Scroll::default();
+    restored
+        .video
+        .batch
+        .registers
+        .set_front_scroll(crate::state::video::Scroll::default());
     restored.publish_flyby().unwrap();
     room.publish_flyby().unwrap();
     assert_eq!(restored, room);

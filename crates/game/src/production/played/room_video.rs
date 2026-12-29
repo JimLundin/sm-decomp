@@ -36,15 +36,15 @@ pub enum StandardObjects {
 impl ShaftOverlay {
     #[must_use]
     pub fn publish(video: &mut Video, content: &Shaft) -> Option<()> {
-        Self::install(video, content, super::RoomDisplay::Encode)
+        Self::install(video, content, super::RoomDisplay::Encode).ok()
     }
 
     pub(super) fn install(
         video: &mut Video,
         content: &Shaft,
         display: super::RoomDisplay,
-    ) -> Option<()> {
-        room::shaft::install_overlay(video, &content.overlay, display)
+    ) -> Result<(), Fault> {
+        room::shaft::install_overlay(video, &content.overlay, display).ok_or(Fault::Escape)
     }
 }
 
@@ -199,8 +199,9 @@ impl RoomVideo {
         &mut self,
         sheets: &EnemySheets,
         display: super::RoomDisplay,
-    ) -> Option<()> {
+    ) -> Result<(), Fault> {
         enemy_tiles::install_door_tiles(&mut self.video, &self.door_enemy_tiles, sheets, display)
+            .ok_or(Fault::DoorEnemyGraphics)
     }
 
     #[must_use]
@@ -224,12 +225,17 @@ impl RoomVideo {
         Some(())
     }
 
-    pub(super) fn tileset(&mut self, sheet: &TileSheet, display: super::RoomDisplay) -> Option<()> {
-        let source = room::tileset(&mut self.video, sheet, display)?;
+    pub(super) fn tileset(
+        &mut self,
+        sheet: &TileSheet,
+        display: super::RoomDisplay,
+    ) -> Result<(), Fault> {
+        let source = room::tileset(&mut self.video, sheet, display)
+            .ok_or(Fault::Load(super::LoadFault::Tileset))?;
         self.shaft_bg2 = source
             .get(room_region(RoomRegion::ShaftBg2Staging))
             .map(Box::from);
-        Some(())
+        Ok(())
     }
 
     #[must_use]

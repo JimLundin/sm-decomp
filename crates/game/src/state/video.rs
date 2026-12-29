@@ -79,6 +79,22 @@ impl Vram {
     pub const fn as_mut_slice(&mut self) -> &mut [u16] {
         self.0.as_mut_slice()
     }
+
+    #[cfg(test)]
+    pub fn write_word(&mut self, at: usize, word: u16) {
+        self.0
+            .get_mut(at..=at)
+            .expect("test VRAM word in range")
+            .fill(word);
+    }
+
+    #[cfg(test)]
+    pub fn fill_words(&mut self, words: core::ops::Range<usize>, word: u16) {
+        self.0
+            .get_mut(words)
+            .expect("test VRAM words in range")
+            .fill(word);
+    }
 }
 
 impl TryFrom<Vec<u16>> for Vram {
@@ -203,6 +219,18 @@ pub struct Registers {
 }
 
 impl Registers {
+    #[cfg(test)]
+    pub const fn set_front_scroll(&mut self, front: Scroll) {
+        let [_, back, third, fourth] = self.scroll;
+        self.scroll = [front, back, third, fourth];
+    }
+
+    #[cfg(test)]
+    pub const fn set_back_scroll(&mut self, back: Scroll) {
+        let [front, _, third, fourth] = self.scroll;
+        self.scroll = [front, back, third, fourth];
+    }
+
     #[must_use]
     pub const fn is_forced_blank(&self) -> bool {
         matches!(self.forced_blank, ForcedBlank::Active)
