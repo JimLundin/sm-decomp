@@ -263,9 +263,18 @@ impl Scenes {
         state: &intro::State,
     ) -> Result<ObservationLanes<Vec<Observation>>, Outcome> {
         if !finished(current) || state.intro.stage == IntroStage::Begins {
-            return not_begun(current, state);
+            not_begun(current, state)
+        } else {
+            self.begun(current, state)
         }
-        self.reading.part = delivery::next_part(self.reading.part, &current.wram)?;
+    }
+
+    fn begun(
+        &mut self,
+        current: &FrameRecord,
+        state: &intro::State,
+    ) -> Result<ObservationLanes<Vec<Observation>>, Outcome> {
+        self.reading.advance_part(&current.wram)?;
         let recorded = self.reading.state(&current.wram)?;
         let expected = observations(&View {
             part: self.reading.part,
@@ -1118,6 +1127,11 @@ pub(crate) struct Reading {
 }
 
 impl Reading {
+    fn advance_part(&mut self, wram: &[u8]) -> Result<(), Outcome> {
+        self.part = delivery::next_part(self.part, wram)?;
+        Ok(())
+    }
+
     fn page_seed(
         &mut self,
         record: &FrameRecord,
