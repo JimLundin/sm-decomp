@@ -1829,13 +1829,17 @@ fn start_phase(before: &Before, pose: Pose, speed_y: Signed) -> Phase {
             | Action::Leaping
             | Action::Turning(Turn::Jump | Turn::Fall)
     );
+    let moving_phase = if airborne {
+        Phase::Falling
+    } else {
+        settled_phase(before.falling)
+    };
     if speed_y.sign == Sign::Negative && (airborne || pose.action == Action::Recoiling) {
         Phase::Rising
     } else {
         match before.vertical_motion {
             VerticalPermission::NoMotion => Phase::Ground,
-            VerticalPermission::MayMove if airborne => Phase::Falling,
-            VerticalPermission::MayMove => settled_phase(before.falling),
+            VerticalPermission::MayMove => moving_phase,
         }
     }
 }
@@ -4123,11 +4127,7 @@ fn check_getaway(vector: &GetawayVector) {
 
 #[test]
 fn getaway_release_keeps_the_reduced_speed_through_limit_and_respects_seating() {
-    let original = file()
-        .getaway
-        .into_iter()
-        .find(|v| v.id == "Gm-release-drop")
-        .unwrap();
+    let original = getaway_case("Gm-release-drop");
     let vector = GetawayVector {
         carry: Some(Signed {
             sign: Sign::Negative,
@@ -4158,13 +4158,13 @@ fn getaway_release_keeps_the_reduced_speed_through_limit_and_respects_seating() 
     assert_eq!(seated.getaway_release_speed, None);
 }
 
+fn getaway_case(id: &str) -> GetawayVector {
+    file().getaway.into_iter().find(|v| v.id == id).unwrap()
+}
+
 #[test]
 fn getaway_retains_non_leap_candidates_and_their_commands() {
-    let vector = file()
-        .getaway
-        .into_iter()
-        .find(|v| v.id == "Gm-damage-choice")
-        .unwrap();
+    let vector = getaway_case("Gm-damage-choice");
     let mut samus = vector.before.samus();
     let mut body = upright_body;
     let frame = MovementFrame {
