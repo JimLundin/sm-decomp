@@ -4840,17 +4840,10 @@ struct BodilessPose {
     without_radius: Pose,
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 enum BodilessPoseError {
+    #[error("a creation's or a stand's pose gives no radius")]
     GivesRadius,
-}
-
-impl fmt::Display for BodilessPoseError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::GivesRadius => f.write_str("a creation's or a stand's pose gives no radius"),
-        }
-    }
 }
 
 impl TryFrom<PoseTable> for BodilessPose {
