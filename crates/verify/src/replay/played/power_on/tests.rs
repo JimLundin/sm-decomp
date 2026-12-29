@@ -1229,15 +1229,15 @@ fn flashback_picture_exposes_encounter_draw_and_colours_when_work_resumes() {
     for cut in 1..=RECOVERY {
         let current = rows.record(cut).unwrap();
         if super::intro_picture_boundary(cut).is_some() {
-            let mut changed = unsampled_encounter(&current);
+            let unsampled = unsampled_encounter(&current);
             let restored = cut.checked_sub(1);
             let _ = run
                 .fork(cut)
                 .unwrap()
-                .step(ObservedCut::new(&previous, &changed, cut), restored)
+                .step(ObservedCut::new(&previous, &unsampled, cut), restored)
                 .unwrap();
 
-            changed.cgram[VISIBLE_ENCOUNTER_COLOUR] ^= 1;
+            let changed = flipped_colour(&unsampled, VISIBLE_ENCOUNTER_COLOUR);
             let outcome = run
                 .fork(cut)
                 .unwrap()
@@ -1279,14 +1279,15 @@ fn unsampled_encounter(current: &oracle_record::FrameRecord) -> oracle_record::F
     const UNFETCHED_ENCOUNTER_COLOUR: usize = 254;
     const DORMANT_OBJ_COLOUR: usize = 129;
 
-    let mut changed = current.clone();
-    for slot in [
+    let mut changed = [
         TRANSPARENT_ENCOUNTER_COLOUR,
         UNFETCHED_ENCOUNTER_COLOUR,
         DORMANT_OBJ_COLOUR,
-    ] {
-        changed.cgram[slot] ^= 1;
-    }
+    ]
+    .into_iter()
+    .fold(current.clone(), |record, slot| {
+        flipped_colour(&record, slot)
+    });
     let (chunks, _) = changed.oam[..512].as_chunks_mut::<4>();
     let hidden = chunks
         .iter_mut()
@@ -1303,16 +1304,13 @@ fn check_suit_tint(
     cut: u64,
 ) {
     let restored = cut.checked_sub(1);
-    let mut changed = current.clone();
-    changed.cgram[192] ^= 1;
+    let tinted = flipped_colour(current, 192);
     let _ = run
         .fork(cut)
         .unwrap()
-        .step(ObservedCut::new(previous, &changed, cut), restored)
+        .step(ObservedCut::new(previous, &tinted, cut), restored)
         .unwrap();
-    for rgb in &mut changed.cgram[193..208] {
-        *rgb ^= 1;
-    }
+    let changed = flipped_colours(&tinted, 193..208);
     assert_eq!(
         run.fork(cut)
             .unwrap()
@@ -1323,6 +1321,30 @@ fn check_suit_tint(
             field: "intro.suit-tint".into()
         })
     );
+}
+
+fn flipped_colours(
+    record: &oracle_record::FrameRecord,
+    slots: std::ops::Range<usize>,
+) -> oracle_record::FrameRecord {
+    let (before, rest) = record
+        .cgram
+        .split_at_checked(slots.start)
+        .expect("flipped colours");
+    let (flipped, after) = rest.split_at_checked(slots.len()).expect("flipped colours");
+    oracle_record::FrameRecord {
+        cgram: before
+            .iter()
+            .copied()
+            .chain(flipped.iter().map(|rgb| rgb ^ 1))
+            .chain(after.iter().copied())
+            .collect(),
+        ..record.clone()
+    }
+}
+
+fn flipped_colour(record: &oracle_record::FrameRecord, slot: usize) -> oracle_record::FrameRecord {
+    flipped_colours(record, slot..slot.strict_add(1))
 }
 
 fn move_encounter_piece(encounter: &super::encounter_picture::Expectations, oam: &mut [u8]) {
