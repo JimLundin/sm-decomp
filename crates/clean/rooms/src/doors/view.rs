@@ -1,4 +1,4 @@
-use types::{Fixed, Heading, PIXEL, Pair, Parts, Position, Px, ZERO};
+use types::{Fixed, Heading, Oriented, PIXEL, Pair, Parts, Position, Px, ZERO};
 
 use crate::placement::on_its_screen;
 
@@ -27,7 +27,7 @@ pub(crate) fn pixels(position: Position) -> Pair<Px> {
 const SCREEN_MIDDLE: u8 = 128;
 
 pub(crate) fn squared(camera: Position, way: Heading) -> Option<Position> {
-    let (along, across) = camera.along(way);
+    let Oriented { along, across } = camera.along(way);
     let creep = match on_its_screen(across.pixel()) {
         0 => None,
         SCREEN_MIDDLE.. => Some(PIXEL),

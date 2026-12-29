@@ -143,11 +143,17 @@ impl Pair<Px> {
 
 impl<T: Copy> Pair<T> {
     #[must_use]
-    pub const fn along(self, h: Heading) -> (T, T) {
+    pub const fn along(self, h: Heading) -> Oriented<T> {
         if h.vertical() {
-            (self.y, self.x)
+            Oriented {
+                along: self.y,
+                across: self.x,
+            }
         } else {
-            (self.x, self.y)
+            Oriented {
+                along: self.x,
+                across: self.y,
+            }
         }
     }
 
@@ -165,6 +171,12 @@ impl<T: Copy> Pair<T> {
             }
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Oriented<T> {
+    pub along: T,
+    pub across: T,
 }
 
 pub type Position = Pair<Fixed>;
