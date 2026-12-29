@@ -159,9 +159,8 @@ impl MovieSaves {
             .flat_map(|list| {
                 list.seeds_after(step)
                     .into_iter()
-                    .map(|seed| (seed, &list.directory))
+                    .map(|seed| write_seed_record(lsnes, seed, &list.directory))
             })
-            .map(|(seed, directory)| write_seed_record(lsnes, seed, directory))
             .collect::<Result<Vec<PathBuf>, String>>()?;
         let rung = self
             .cutting
