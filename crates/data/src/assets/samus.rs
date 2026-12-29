@@ -284,10 +284,6 @@ pub struct SamusAssets {
     clips: Vec<PoseArt>,
     unkeyed: Vec<Unkeyed>,
     pub chest: Chest,
-    #[serde(skip)]
-    by_figure: HashMap<Figure, usize>,
-    #[serde(skip)]
-    by_id: HashMap<PoseId, usize>,
 }
 
 #[derive(serde::Deserialize)]
@@ -321,17 +317,15 @@ impl SamusAssets {
         unkeyed: Vec<Unkeyed>,
         chest: Chest,
     ) -> Result<Self, super::RowFault> {
-        let by_figure =
+        let _ =
             super::positions(&clips, art_figure).map_err(|_| super::RowFault::DuplicatePoseArt)?;
-        let by_id = super::positions(&unkeyed, unkeyed_id)
+        let _ = super::positions(&unkeyed, unkeyed_id)
             .map_err(|_| super::RowFault::DuplicateUnkeyedPose)?;
         Ok(Self {
             sheet,
             clips,
             unkeyed,
             chest,
-            by_figure,
-            by_id,
         })
     }
 
@@ -343,12 +337,12 @@ impl SamusAssets {
     #[must_use]
     pub fn clip(&self, figure: Figure) -> Option<&PoseArt> {
         let shown = map::shown_figure(figure);
-        self.clips.get(self.by_figure.get(&shown).copied()?)
+        self.clips.iter().find(|art| art.figure == shown)
     }
 
     #[must_use]
     pub fn unkeyed(&self, id: PoseId) -> Option<&Unkeyed> {
-        self.unkeyed.get(self.by_id.get(&id).copied()?)
+        self.unkeyed.iter().find(|pose| pose.id == id)
     }
 }
 

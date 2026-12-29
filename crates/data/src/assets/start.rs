@@ -1,9 +1,6 @@
-use std::collections::HashMap;
-
 use super::InvalidContent;
 use crate::assets::art::{Cell, RowColours};
 use crate::room::Area;
-use enum_map::EnumMap;
 use rooms::loader::RoomId;
 use types::{DoorwayId, NamedStart, Pair};
 pub use types::{Flip, Look, Picture};
@@ -52,10 +49,6 @@ pub struct NamedStartRow {
 pub struct Starts {
     places: Vec<StartPlace>,
     named: Vec<NamedStartRow>,
-    #[serde(skip)]
-    by_place: HashMap<StartKey, usize>,
-    #[serde(skip)]
-    by_name: EnumMap<NamedStart, Option<usize>>,
 }
 
 #[derive(serde::Deserialize)]
@@ -72,29 +65,16 @@ impl TryFrom<StartRows> for Starts {
     }
 }
 
-fn named_places(
+fn check_named(
+    places: &[StartPlace],
     named: &[NamedStartRow],
-    by_place: &HashMap<StartKey, usize>,
-) -> Result<EnumMap<NamedStart, Option<usize>>, InvalidContent> {
-    let mut by_name = EnumMap::default();
-    for row in named {
-        name_place(&mut by_name, row, by_place)?;
-    }
-    Ok(by_name)
-}
-
-fn name_place(
-    by_name: &mut EnumMap<NamedStart, Option<usize>>,
-    &NamedStartRow { name, key }: &NamedStartRow,
-    by_place: &HashMap<StartKey, usize>,
+    seen: usize,
+    row: &NamedStartRow,
 ) -> Result<(), InvalidContent> {
-    let index = by_place
-        .get(&key)
-        .copied()
-        .ok_or(InvalidContent::NamedStart(name))?;
-    match by_name[name].replace(index) {
-        Some(_) => Err(InvalidContent::NamedStart(name)),
-        None => Ok(()),
+    let first = named.iter().position(|other| other.name == row.name);
+    match (places.iter().find(|place| place.key == row.key), first) {
+        (Some(_), Some(at)) if at == seen => Ok(()),
+        _ => Err(InvalidContent::NamedStart(row.name)),
     }
 }
 
@@ -104,19 +84,16 @@ const fn place_key(place: &StartPlace) -> StartKey {
 
 impl Starts {
     pub fn new(places: Vec<StartPlace>, named: Vec<NamedStartRow>) -> Result<Self, InvalidContent> {
-        let by_place = super::positions(&places, place_key).map_err(InvalidContent::Start)?;
-        let by_name = named_places(&named, &by_place)?;
-        Ok(Self {
-            places,
-            named,
-            by_place,
-            by_name,
-        })
+        let _ = super::positions(&places, place_key).map_err(InvalidContent::Start)?;
+        for (seen, row) in named.iter().enumerate() {
+            check_named(&places, &named, seen, row)?;
+        }
+        Ok(Self { places, named })
     }
 
     pub(crate) fn validate(&self) -> Result<(), InvalidContent> {
         for name in [NamedStart::StationStart, NamedStart::LandingSite] {
-            let _ = self.by_name[name].ok_or(InvalidContent::NamedStart(name))?;
+            let _ = self.named(name).ok_or(InvalidContent::NamedStart(name))?;
         }
         Ok(())
     }
@@ -128,20 +105,20 @@ impl Starts {
 
     #[must_use]
     pub fn place(&self, key: StartKey) -> Option<&StartPlace> {
-        self.places.get(self.by_place.get(&key).copied()?)
+        self.places.iter().find(|place| place.key == key)
     }
 
     #[must_use]
     pub fn named(&self, name: NamedStart) -> Option<&StartPlace> {
-        self.places.get(self.by_name[name]?)
+        let row = self.named.iter().find(|row| row.name == name)?;
+        self.place(row.key)
     }
 
     pub fn names_at(&self, key: StartKey) -> impl Iterator<Item = NamedStart> {
-        let at = self.by_place.get(&key);
-        self.by_name
+        self.named
             .iter()
-            .filter(move |(_, place)| at.is_some() && place.as_ref() == at)
-            .map(|(name, _)| name)
+            .filter(move |row| row.key == key)
+            .map(|row| row.name)
     }
 
     #[must_use]

@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use player::appearance::{
@@ -115,8 +115,6 @@ const fn clip_figure(entry: &FigureClip) -> Figure {
 pub struct Clips {
     figures: Vec<FigureClip>,
     pub paces: Paces,
-    #[serde(skip)]
-    by_figure: HashMap<Figure, usize>,
 }
 
 #[derive(serde::Deserialize)]
@@ -145,12 +143,8 @@ impl FigureClip {
 
 impl Clips {
     pub fn new(figures: Vec<FigureClip>, paces: Paces) -> Result<Self, Figure> {
-        let by_figure = super::super::positions(&figures, clip_figure)?;
-        Ok(Self {
-            figures,
-            paces,
-            by_figure,
-        })
+        let _ = super::super::positions(&figures, clip_figure)?;
+        Ok(Self { figures, paces })
     }
 
     fn validate(&self) -> Result<(), InvalidContent> {
@@ -167,8 +161,10 @@ impl Clips {
 
     #[must_use]
     pub fn get(&self, figure: Figure) -> Option<&Clip> {
-        let entry = self.figures.get(self.by_figure.get(&figure).copied()?)?;
-        Some(&entry.clip)
+        self.figures
+            .iter()
+            .find(|entry| entry.figure == figure)
+            .map(|entry| &entry.clip)
     }
 
     #[must_use]
