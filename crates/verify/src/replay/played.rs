@@ -749,10 +749,10 @@ struct RoomFrameResult {
     blackout: Option<ReadyForBlank>,
 }
 
-struct Room<'a> {
-    state: &'a played::State,
-    clock: played::frame::State,
-    video: &'a played::room_video::RoomVideo,
+pub(crate) struct Room<'a> {
+    pub(crate) state: &'a played::State,
+    pub(crate) clock: played::frame::State,
+    pub(crate) video: &'a played::room_video::RoomVideo,
     progress: &'a Progress,
 }
 
@@ -1851,12 +1851,7 @@ impl Run {
         shaft_native::overlay_picture::compare(frame, self, outputs, fields)?;
         room_video::compare(live.video, &live.state.station, frame, fields)?;
         if let Some(scene) = &live.state.blackout {
-            super::blackout::observe::live_scene(
-                frame.current,
-                (scene.scene(), live.clock),
-                &live.video.video,
-                fields,
-            )?;
+            super::blackout::observe::live_scene(frame.current, scene.scene(), &live, fields)?;
         }
         shaft_dust::observations(self, frame, fields)?;
         ridley_ribs::compare(*frame, live.state, &live.video.video, fields)?;
