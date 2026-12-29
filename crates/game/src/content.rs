@@ -258,12 +258,13 @@ fn opening(asset: &data::assets::start::Hud) -> Result<OpeningHudArt, ImportFaul
         .ok_or(ImportFault::Hud)?;
     let [first, ..] = upper_row;
     let mut grid = HudGrid::filled(first);
-    for (place, cell) in (0..).zip(lower).flat_map(|(y, row)| {
-        (0..)
-            .zip(row)
-            .map(move |(x, cell)| (types::Pair { x, y }, cell))
-    }) {
-        grid.set(place, hud_tile(cell).ok_or(ImportFault::Hud)?);
+    for (y, row) in (0..).zip(lower) {
+        for (x, cell) in (0..).zip(row) {
+            grid.set(
+                types::Pair { x, y },
+                hud_tile(cell).ok_or(ImportFault::Hud)?,
+            );
+        }
     }
     Ok(OpeningHudArt {
         frame: OpeningFrame {
