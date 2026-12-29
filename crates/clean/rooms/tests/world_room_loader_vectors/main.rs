@@ -1724,20 +1724,25 @@ fn beams_of(before: &Before) -> Set<Beam> {
     let Some(equipped) = &before.beams else {
         return set_of([Beam::Wave]);
     };
-    members(equipped.iter().copied())
+    equipped.iter().copied().collect()
 }
 
 fn run_of(before: &Before) -> Progress {
     let inventory = Inventory {
         beams_switched_on: beams_of(before),
-        items_switched_on: members(before.suit.iter().flatten().copied()),
-        items: members(before.items.iter().flatten().copied()),
+        items_switched_on: before.suit.iter().flatten().copied().collect(),
+        items: before.items.iter().flatten().copied().collect(),
         ..Inventory::default()
     };
     let defeated = enum_map::EnumMap::from_fn(|area| match area {
-        Area::Ceres => members(before.defeated.iter().flatten().map(|boss| match boss {
-            DefeatedBoss::CeresRidley => BossKind::MainBoss,
-        })),
+        Area::Ceres => before
+            .defeated
+            .iter()
+            .flatten()
+            .map(|boss| match boss {
+                DefeatedBoss::CeresRidley => BossKind::MainBoss,
+            })
+            .collect(),
         Area::Brinstar
         | Area::Crateria
         | Area::Maridia
@@ -2164,10 +2169,6 @@ fn species_owner(plan: Option<&VersionPlan>, name: &str) -> ColourOwner {
     found.expect("the species is listed")
 }
 
-fn members<K: enum_map::Enum>(listed: impl Iterator<Item = K>) -> Set<K> {
-    listed.collect()
-}
-
 struct Found(Vec<String>);
 
 impl Found {
@@ -2235,7 +2236,7 @@ fn check_progress(after: &After, outcome: &Outcome, found: &mut Found) {
     if let Some(expected) = &after.let_go {
         found.check(
             "let_go",
-            &members(expected.iter().copied()),
+            &expected.iter().copied().collect(),
             &outcome.seen.let_go,
         );
     }
