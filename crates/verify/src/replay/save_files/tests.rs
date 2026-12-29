@@ -79,7 +79,6 @@ fn cartridge_projection_imports_nonzero_selected_cells() {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn boot_memory_test_writes_the_battery_the_record_holds() {
-    use ::save_files::BatteryImage;
     use game::exact::save_files::BootProgress::{Clearing, ClearingFiles, Restoring, Testing};
     use game::production::save_files::{Input, advance, power_on};
 
@@ -87,11 +86,7 @@ fn boot_memory_test_writes_the_battery_the_record_holds() {
     let rom = import::rom::Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
     let format = Format(crate::replay::cartridge::from_rom(&rom).unwrap().save);
     let mut cache = crate::replay::row_cache(&sources, "any-power-on", 271).unwrap();
-    let mut battery = |cut| {
-        let record = crate::replay::readers::record(&mut cache, cut).unwrap();
-        BatteryImage::new(record.sram.into_vec()).unwrap()
-    };
-    let mut state = power_on(&format, &battery(0));
+    let mut state = power_on(&format, &battery(&mut cache, 0));
     for (cut, input) in [
         (262, Input::Hold),
         (263, Input::InspectBoot(Clearing(2347))),
@@ -107,8 +102,13 @@ fn boot_memory_test_writes_the_battery_the_record_holds() {
         let output = advance(&mut state, &format, input).unwrap();
         assert_eq!(
             output.image,
-            battery(cut),
+            battery(&mut cache, cut),
             "save-files.battery differs at cut {cut}"
         );
     }
+}
+
+fn battery(cache: &mut crate::cache::Cache, cut: u64) -> ::save_files::BatteryImage {
+    let record = crate::replay::readers::record(cache, cut).unwrap();
+    ::save_files::BatteryImage::new(record.sram.into_vec()).unwrap()
 }

@@ -821,20 +821,22 @@ fn baby_figure(wram: &[u8]) -> Result<Option<BabyReading>, Outcome> {
     }
 }
 
+fn glow_figure(list: u16) -> Option<BabyFigure> {
+    let offset = list.checked_sub(GLOW)?;
+    let place = usize::from(offset / GLOW_STRIDE);
+    if offset % GLOW_STRIDE == 0 && place < GLOW_FIGURES {
+        Some(BabyFigure::Glow(place))
+    } else {
+        None
+    }
+}
+
 fn baby_reading(wram: &[u8], list: u16) -> Result<BabyReading, Outcome> {
     let figure = FIDGET
         .iter()
         .position(|&entry| entry == list)
         .map(BabyFigure::Fidget)
-        .or_else(|| {
-            let offset = list.checked_sub(GLOW)?;
-            let place = usize::from(offset / GLOW_STRIDE);
-            if offset % GLOW_STRIDE == 0 && place < GLOW_FIGURES {
-                Some(BabyFigure::Glow(place))
-            } else {
-                None
-            }
-        })
+        .or_else(|| glow_figure(list))
         .ok_or_else(|| unsupported("Ceres baby routine observation"))?;
     Ok(BabyReading {
         figure,

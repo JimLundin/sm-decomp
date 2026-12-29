@@ -49,9 +49,8 @@ fn first_smoke_picture_matches_the_prepared_and_published_oam_prefix() {
     let lock = Lock::parse(&std::fs::read_to_string(path("SM_LOCK")).unwrap()).unwrap();
     let row = lock.row(&RowId("chain-any-0010-DF8D".into())).unwrap();
     let mut cache = Cache::open(&path("SM_CACHE"), row).unwrap();
-    let mut record = |cut| cache.record(Frame(cut)).unwrap();
-    let actor = record(241);
-    let published = record(243);
+    let actor = cache.record(Frame(241)).unwrap();
+    let published = cache.record(Frame(243)).unwrap();
     let origin = smoke_origin(&actor.wram).unwrap();
 
     let batch = first_smoke(&path("SM_ROM"), origin);
