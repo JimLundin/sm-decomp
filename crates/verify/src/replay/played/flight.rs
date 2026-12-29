@@ -667,13 +667,7 @@ impl Run {
         let music = self.owners()?.opening.music();
         music_request::compare(current, cut, music, &copied.music.reply)?;
         let previous_function = word(&previous.wram, source::CINEMATIC_ACTIVE).map_err(at)?;
-        let sampled = if stage_of(previous_function) == Some(Stage::WaitingForMusic)
-            && super::finished(current)
-        {
-            Some(music_request::reply(&current.wram).map_err(at)?)
-        } else {
-            None
-        };
+        let sampled = sampled_music(previous_function, current).map_err(at)?;
         let window = music_window(self.owners()?.journey.stage, sampled.as_ref());
         music_request::compare_opening(observed, window, &copied.music).map_err(at)?;
         let scene_report = copied.scene;
@@ -1059,6 +1053,17 @@ fn sprite_observations(kind: &str, sprite: Option<Sprite>) -> Result<Vec<Observa
 
 fn fixed(Wrapping(place): Fixed) -> i64 {
     i64::from(place)
+}
+
+fn sampled_music(
+    previous_function: u16,
+    current: &FrameRecord,
+) -> Result<Option<sound::MusicReply>, Outcome> {
+    if stage_of(previous_function) == Some(Stage::WaitingForMusic) && super::finished(current) {
+        music_request::reply(&current.wram).map(Some)
+    } else {
+        Ok(None)
+    }
 }
 
 const fn music_window(
