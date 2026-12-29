@@ -65,7 +65,7 @@ fn flyby_content(
     })
 }
 
-fn fade<const N: usize, T: Copy>(
+fn fade<const N: usize, T>(
     sets: &[[Colour; N]],
     set: fn([render::Colour; N]) -> T,
 ) -> Result<FadeSets<T>, ColourFault> {

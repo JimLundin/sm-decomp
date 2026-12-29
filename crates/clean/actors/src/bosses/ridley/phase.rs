@@ -192,7 +192,7 @@ const fn wait_for_wake(wait: RidleyWait) -> RidleyPhase {
 }
 
 fn eye_step(shown: u16, content: &RidleyContent) -> PhaseRun {
-    let Some(colours) = content.eye_steps.get(shown) else {
+    let Some(&colours) = content.eye_steps.get(shown) else {
         return PhaseRun::at_rest(RidleyPhase::BodyFading { sets: 0, runs: 0 });
     };
     PhaseRun {
@@ -214,15 +214,16 @@ fn body_step(sets: u16, runs: u8, content: &RidleyContent, rules: &Rules) -> Pha
         let next = sets.saturating_add(1);
         if usize::from(next) < content.body_sets.count() {
             PhaseRun {
-                body: content.body_sets.get(sets),
+                body: content.body_sets.get(sets).copied(),
                 ..PhaseRun::at_rest(RidleyPhase::BodyFading {
                     sets: next,
                     runs: 0,
                 })
             }
         } else {
+            let &last = content.body_sets.last();
             PhaseRun {
-                body: Some(content.body_sets.last()),
+                body: Some(last),
                 music: Some(BODY_FADES_IN),
                 ..PhaseRun::at_rest(RidleyPhase::ReadyToRoar {
                     wait: ReadyWait::FULL,
