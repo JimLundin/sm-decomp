@@ -16,23 +16,26 @@ pub fn stepped<T: program::Row>(cursor: Cursor, clip: &Program<Clip<T>>) -> Opti
     run(cursor, clip).after
 }
 
-fn leading_holds<T: program::Row>(clip: &Program<Clip<T>>) -> impl Iterator<Item = u16> + '_ {
-    clip.steps().iter().map_while(|step| match step {
-        Step::Show { hold, .. } => Some(hold.get()),
-        Step::Goto(_)
-        | Step::Repeat { .. }
-        | Step::Signal(_)
-        | Step::Spawn(_)
-        | Step::Family(_)
-        | Step::End => None,
-    })
+fn leading_holds<T: program::Row>(clip: &Program<Clip<T>>) -> Vec<u16> {
+    clip.steps()
+        .iter()
+        .map_while(|step| match step {
+            Step::Show { hold, .. } => Some(hold.get()),
+            Step::Goto(_)
+            | Step::Repeat { .. }
+            | Step::Signal(_)
+            | Step::Spawn(_)
+            | Step::Family(_)
+            | Step::End => None,
+        })
+        .collect()
 }
 
 #[must_use]
 pub fn at_age<T: program::Row>(clip: &Program<Clip<T>>, age: u16) -> Option<Cursor> {
     use core::ops::ControlFlow;
 
-    let mut holds = leading_holds(clip).enumerate();
+    let mut holds = leading_holds(clip).into_iter().enumerate();
     let search = holds.try_fold(age, |left, (index, span)| match left.checked_sub(span) {
         Some(next) => ControlFlow::Continue(next),
         None => {
@@ -58,7 +61,7 @@ pub fn age<T: program::Row>(cursor: Cursor, clip: &Program<Clip<T>>) -> Option<u
     let None = cursor.counter else {
         return None;
     };
-    let mut holds = leading_holds(clip);
+    let mut holds = leading_holds(clip).into_iter();
     let preceding = holds
         .by_ref()
         .take(index)
