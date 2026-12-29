@@ -75,29 +75,7 @@ fn a_population_decodes_to_its_terminator_and_quota() {
     );
 }
 
-#[test]
-fn a_species_header_decodes_each_field_at_its_offset() {
-    let header: Vec<u16> = (0..32_u16)
-        .map(|index| 0x8000 | index.wrapping_mul(2))
-        .collect();
-    let image = blank_image(
-        0x11_0000,
-        &[
-            TestPatch::words(RomAddress::new(0xa0, 0xe6bf), &header),
-            put(0xa0, 0xe6cb, &[0xa8, 0x05]),
-            put(0xa0, 0xe6f5, &[0x00, 0xb1, 0x9a]),
-            put(0xa0, 0xe6f8, &[0x02]),
-        ],
-    );
-    let decoded = species(Lorom::new(&image), SpeciesKey::MORPH_BALL_EYE).unwrap();
-    assert_eq!(decoded.tile_bytes, 0x8000);
-    assert_eq!(decoded.palette, RomAddress::new(0xa8, 0x8002));
-    assert_eq!(decoded.health, 0x8004);
-    assert_eq!(decoded.damage, 0x8006);
-    assert_eq!((decoded.radius_x, decoded.radius_y), (0x8008, 0x800a));
-    assert_eq!((decoded.ai_bank, decoded.hurt_flash), (0xa8, 0x05));
-    assert_eq!(decoded.cry, 0x800e);
-    assert_eq!(decoded.boss, 0x8010);
+fn check_header_routines(decoded: &super::Species) {
     assert_eq!(
         decoded.routines.init,
         Routine(RomAddress::new(0xa8, 0x8012))
@@ -124,6 +102,32 @@ fn a_species_header_decodes_each_field_at_its_offset() {
         decoded.routines.shot,
         Routine(RomAddress::new(0xa8, 0x8032))
     );
+}
+
+#[test]
+fn a_species_header_decodes_each_field_at_its_offset() {
+    let header: Vec<u16> = (0..32_u16)
+        .map(|index| 0x8000 | index.wrapping_mul(2))
+        .collect();
+    let image = blank_image(
+        0x11_0000,
+        &[
+            TestPatch::words(RomAddress::new(0xa0, 0xe6bf), &header),
+            put(0xa0, 0xe6cb, &[0xa8, 0x05]),
+            put(0xa0, 0xe6f5, &[0x00, 0xb1, 0x9a]),
+            put(0xa0, 0xe6f8, &[0x02]),
+        ],
+    );
+    let decoded = species(Lorom::new(&image), SpeciesKey::MORPH_BALL_EYE).unwrap();
+    assert_eq!(decoded.tile_bytes, 0x8000);
+    assert_eq!(decoded.palette, RomAddress::new(0xa8, 0x8002));
+    assert_eq!(decoded.health, 0x8004);
+    assert_eq!(decoded.damage, 0x8006);
+    assert_eq!((decoded.radius_x, decoded.radius_y), (0x8008, 0x800a));
+    assert_eq!((decoded.ai_bank, decoded.hurt_flash), (0xa8, 0x05));
+    assert_eq!(decoded.cry, 0x800e);
+    assert_eq!(decoded.boss, 0x8010);
+    check_header_routines(&decoded);
     assert_eq!(decoded.tiles, RomAddress::new(0x9a, 0xb100));
     assert_eq!(decoded.layer, 0x02);
     assert_eq!(
@@ -145,6 +149,24 @@ fn the_species_map_gives_dense_ids_in_load_order() {
         known(SpeciesKey::ELEVATOR, Behaviour::Elevator),
     ]);
     assert_eq!(SpeciesMap::new(repeated), None);
+}
+
+fn check_room_species(rom: Lorom<'_>) {
+    let table = SpeciesTable::load(rom, SpeciesMap::slice_zero()).unwrap();
+    let eye = table.get(SpeciesId(0)).unwrap();
+    assert_eq!((eye.ai_bank, eye.parts, eye.health), (0xa8, 2, 0x14));
+    assert_eq!((eye.tiles, eye.layer), (RomAddress::new(0xb1, 0x9a00), 5));
+    let elevator = table.get(SpeciesId(1)).unwrap();
+    assert_eq!(
+        (elevator.ai_bank, elevator.radius_x, elevator.radius_y),
+        (0xa3, 0x10, 0x08)
+    );
+    assert_eq!(elevator.layer, 5);
+    let face = table.get(SpeciesId(2)).unwrap();
+    assert_eq!(
+        (face.ai_bank, face.palette),
+        (0xa8, RomAddress::new(0xa8, 0xe7ac))
+    );
 }
 
 #[test]
@@ -186,21 +208,7 @@ fn the_morph_ball_rooms_enemies_decode_as_the_bank_logs_say() {
         Some(0x8000)
     );
 
-    let table = SpeciesTable::load(rom, SpeciesMap::slice_zero()).unwrap();
-    let eye = table.get(SpeciesId(0)).unwrap();
-    assert_eq!((eye.ai_bank, eye.parts, eye.health), (0xa8, 2, 0x14));
-    assert_eq!((eye.tiles, eye.layer), (RomAddress::new(0xb1, 0x9a00), 5));
-    let elevator = table.get(SpeciesId(1)).unwrap();
-    assert_eq!(
-        (elevator.ai_bank, elevator.radius_x, elevator.radius_y),
-        (0xa3, 0x10, 0x08)
-    );
-    assert_eq!(elevator.layer, 5);
-    let face = table.get(SpeciesId(2)).unwrap();
-    assert_eq!(
-        (face.ai_bank, face.palette),
-        (0xa8, RomAddress::new(0xa8, 0xe7ac))
-    );
+    check_room_species(rom);
 }
 
 #[test]
