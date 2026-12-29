@@ -461,7 +461,7 @@ fn returning(
 
     let read = |offset| return_word(&record.wram, offset);
     let door = rooms::doors::Door {
-        doorway: types::DoorwayId(RIDLEY_TO_ESCAPE_58.0),
+        doorway: RIDLEY_TO_ESCAPE_58,
         items_dark: if (read(0x07b3)? | read(0x07b1)?) & 1 == 0 {
             ItemVisibility::Visible
         } else {

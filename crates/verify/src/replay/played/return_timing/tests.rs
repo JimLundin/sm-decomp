@@ -86,7 +86,7 @@ fn a_published_slide_and_an_interrupted_music_transfer_hold_room_work() {
 }
 
 const START: Passage = Passage::through(rooms::doors::Door {
-    doorway: types::DoorwayId(RIDLEY_TO_ESCAPE_58.0),
+    doorway: RIDLEY_TO_ESCAPE_58,
     items_dark: rooms::doors::ItemVisibility::Visible,
 });
 

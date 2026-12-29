@@ -292,17 +292,12 @@ pub(super) fn compared(
     asked: Option<Asked>,
 ) -> Result<Pairs, Outcome> {
     let pairs = opening_pairs(record, screens, clock.finished_frames)?;
+    let shared_random::RandomNumber(random) = clock.random.number;
     match FrameState::of(record) {
         FrameState::Open => Ok(pairs),
-        FrameState::Finished => finished_pairs(
-            record,
-            screens,
-            FinishedClock {
-                random: clock.random.number.0,
-                asked,
-            },
-            pairs,
-        ),
+        FrameState::Finished => {
+            finished_pairs(record, screens, FinishedClock { random, asked }, pairs)
+        }
     }
 }
 

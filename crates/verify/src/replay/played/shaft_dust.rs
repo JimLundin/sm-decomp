@@ -82,18 +82,26 @@ fn actual(run: &Run<'_>, looks: &[SpriteAttributes; 4]) -> Result<[Observation; 
         .samus
         .appearance
         .dust
-        .map(|dust| DustObservation {
-            x: dust.centre.x.0,
-            y: dust.centre.y.0,
-            look: dust.look,
-            visits_left: dust.visits_left.get(),
-        });
+        .map(dust_observation);
     let video = &run.view()?.video.video;
     let prepared = picture(PREPARED, &oam_bytes(&video.batch.oam), looks)
         .ok_or_else(|| data_failure(None, "produced prepared dust OAM"))?;
     let published = picture(PUBLISHED, &oam_bytes(&video.memory.oam), looks)
         .ok_or_else(|| data_failure(None, "produced published dust OAM"))?;
     Ok([Observation::encoded(STATE, &state)?, prepared, published])
+}
+
+const fn dust_observation(dust: player::appearance::Dust) -> DustObservation {
+    let types::Pair {
+        x: core::num::Wrapping(x),
+        y: core::num::Wrapping(y),
+    } = dust.centre;
+    DustObservation {
+        x,
+        y,
+        look: dust.look,
+        visits_left: dust.visits_left.get(),
+    }
 }
 
 fn picture(field: &str, bytes: &[u8], looks: &[SpriteAttributes; 4]) -> Option<Observation> {

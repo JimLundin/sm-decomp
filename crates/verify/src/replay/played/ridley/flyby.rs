@@ -119,14 +119,17 @@ fn owned(state: GetawayState) -> Result<native::State, Outcome> {
             baby: native::BabyBeat::Beat(ready.baby),
             wings: native::WingBeat::Beat(ready.wings),
         },
-        GetawayState::FlyingPast(flying) => native::State::Flying {
-            shown: u16::try_from(flying.shown.get())
-                .map_err(|_| data_failure(None, "Ridley flyby shown count"))?,
-            scroll: [flying.scroll.x, flying.scroll.y],
-            turn: flying.turn.0,
-            baby: native::BabyBeat::Beat(flying.beats.baby),
-            wings: native::WingBeat::Beat(flying.beats.wings),
-        },
+        GetawayState::FlyingPast(flying) => {
+            let actors::bosses::ridley::getaway::progress::FlybyTurn(turn) = flying.turn;
+            native::State::Flying {
+                shown: u16::try_from(flying.shown.get())
+                    .map_err(|_| data_failure(None, "Ridley flyby shown count"))?,
+                scroll: [flying.scroll.x, flying.scroll.y],
+                turn,
+                baby: native::BabyBeat::Beat(flying.beats.baby),
+                wings: native::WingBeat::Beat(flying.beats.wings),
+            }
+        }
         GetawayState::WarningReady => native::State::Warning,
     })
 }
