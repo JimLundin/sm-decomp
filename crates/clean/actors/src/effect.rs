@@ -7,7 +7,7 @@ use types::program::{Cursor, Frames, Program, Step};
 
 use crate::shaft::picture::{
     Displacement, DrawView, EFFECT_SLOT_COUNT, EffectSlot, FigureId, FigureRequest, PreScrollView,
-    RoomPoint, ScreenPoint, ShaftPictureOrder,
+    RoomPoint, ShaftPictureOrder,
 };
 use crate::slots::{self, Placement, Slots, TurnOrder, Turned};
 
@@ -64,13 +64,20 @@ pub struct ActiveEffect {
     pub cursor: Cursor,
 }
 
+#[derive(Clone, Copy)]
+struct SeenFrom {
+    view: DrawView,
+    shake: Displacement,
+}
+
 impl ActiveEffect {
     fn picture(
         &self,
         slot: slots::Slot,
-        origin: ScreenPoint,
+        seen: SeenFrom,
         clips: &EffectClips,
     ) -> Option<FigureRequest> {
+        let origin = seen.view.on_screen(self.burst.centre) + seen.shake;
         let figure = clips[self.burst.kind].figure(self.cursor)?;
         Some(FigureRequest {
             figure,
@@ -161,12 +168,12 @@ impl EffectSlots {
         shake: Displacement,
         clips: &EffectClips,
     ) -> Vec<FigureRequest> {
-        let place = move |centre| view.on_screen(centre) + shake;
+        let seen = SeenFrom { view, shake };
         self.0
             .occupied()
             .into_iter()
             .rev()
-            .filter_map(move |(at, effect)| effect.picture(at, place(effect.burst.centre), clips))
+            .filter_map(|(at, effect)| effect.picture(at, seen, clips))
             .filter(|request| request.origin.is_in_picture())
             .collect()
     }
