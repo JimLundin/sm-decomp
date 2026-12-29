@@ -179,7 +179,7 @@ fn state(before: &Snapshot) -> ZebesState {
         pictures: before
             .pictures
             .as_ref()
-            .map(|rows| rows.0)
+            .map(|&PictureList(rows)| rows)
             .unwrap_or_default(),
     }
 }
@@ -337,19 +337,32 @@ fn has_sprite_of(report: &ZebesReport, picture: SpritePictureRef) -> bool {
         .any(|sprite| sprite.picture == picture)
 }
 
+fn expected_draw(
+    which: ZebesPicture,
+    placed: Option<&PictureMotion>,
+    scene: &ZebesScene,
+) -> Option<SpriteDraw> {
+    let content = which.content(scene)?;
+    let motion = placed?;
+    let (x, _) = motion.position.x.words();
+    let (y, _) = motion.position.y.words();
+    Some(SpriteDraw {
+        picture: content.picture,
+        palette: content.palette,
+        anchor: PixelPoint {
+            x: x.cast_signed(),
+            y: y.cast_signed(),
+        },
+    })
+}
+
 fn check_sprites(id: &str, report: &ZebesReport, state: &ZebesState, scene: &ZebesScene) {
-    let expected = Vec::from_iter(state.pictures.iter().filter_map(|(which, placed)| {
-        let content = which.content(scene)?;
-        let motion = placed.as_ref()?;
-        Some(SpriteDraw {
-            picture: content.picture,
-            palette: content.palette,
-            anchor: PixelPoint {
-                x: motion.position.x.words().0.cast_signed(),
-                y: motion.position.y.words().0.cast_signed(),
-            },
-        })
-    }));
+    let expected = Vec::from_iter(
+        state
+            .pictures
+            .iter()
+            .filter_map(|(which, placed)| expected_draw(which, placed.as_ref(), scene)),
+    );
     let drawn = report.picture.sprites.as_slice();
     assert_eq!(drawn, expected, "{id}: sprites");
 }
