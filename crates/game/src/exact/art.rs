@@ -7,6 +7,15 @@ pub const fn cell_word(cell: Cell) -> u16 {
 
 pub(crate) const TILE_WORDS: usize = 2 * TILE_SIDE;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VideoFault {
+    OutsideVram,
+    ArtRejected,
+    ArtMissing,
+    DisplayUnsupported,
+    OutOfOrder,
+}
+
 #[must_use]
 pub fn planar_2bpp(tiles: &[Tile]) -> Option<Vec<u16>> {
     tiles
@@ -28,12 +37,15 @@ pub(crate) fn planar_words(sheet: &TileSheet) -> Vec<u16> {
     sheet.as_slice().iter().flat_map(planar_tile).collect()
 }
 
-pub(super) fn write_planar_sheet(sheet: &TileSheet, destination: &mut [u16]) -> Option<()> {
-    if sheet.as_slice().len().checked_mul(TILE_WORDS)? == destination.len() {
+pub(super) fn write_planar_sheet(
+    sheet: &TileSheet,
+    destination: &mut [u16],
+) -> Result<(), VideoFault> {
+    if sheet.as_slice().len().checked_mul(TILE_WORDS) == Some(destination.len()) {
         destination.copy_from_slice(&planar_words(sheet));
-        Some(())
+        Ok(())
     } else {
-        None
+        Err(VideoFault::ArtRejected)
     }
 }
 
@@ -99,13 +111,16 @@ pub(crate) fn affine_map_patch(
     vram: &mut [u16],
     start: usize,
     tiles: &[AffineTileIndex],
-) -> Option<()> {
-    let words = vram.get_mut(start..start.checked_add(tiles.len())?)?;
+) -> Result<(), VideoFault> {
+    let words = start
+        .checked_add(tiles.len())
+        .and_then(|end| vram.get_mut(start..end))
+        .ok_or(VideoFault::OutsideVram)?;
     let patched: Vec<u16> = words
         .iter()
         .zip(tiles)
         .map(|(&word, &AffineTileIndex(tile))| (word & 0xff00) | u16::from(tile))
         .collect();
     words.copy_from_slice(&patched);
-    Some(())
+    Ok(())
 }

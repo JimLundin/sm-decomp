@@ -12,6 +12,6 @@ pub(super) fn queue(
     let Some(reveal) = run.and_then(|current| current.rib_reveal) else {
         return Ok(());
     };
-    art.and_then(|sheet| ridley::queue_ribs(batch, reveal, sheet))
-        .ok_or(Fault::Actor(ActorFault::RIDLEY_RIBS))
+    let sheet = art.ok_or(Fault::Actor(ActorFault::RIDLEY_RIBS))?;
+    ridley::queue_ribs(batch, reveal, sheet).map_err(|_| Fault::Actor(ActorFault::RIDLEY_RIBS))
 }

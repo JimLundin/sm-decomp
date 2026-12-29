@@ -1,4 +1,4 @@
-use crate::exact::art::{TILE_WORDS, cell_word, planar_words, write_planar_sheet};
+use crate::exact::art::{TILE_WORDS, VideoFault, cell_word, planar_words, write_planar_sheet};
 use crate::exact::vram_map::{
     LandingTarget, RoomTarget, StationTarget,
     VideoLayout::{LandingLoad, RidleyWarning, Room, Station, Zebes},
@@ -44,7 +44,7 @@ pub fn warning_sheet_span(patch: &SheetPatch) -> Option<Range<usize>> {
 pub fn warning_sheet(vram: &mut [u16], patch: &SheetPatch) -> Option<Range<usize>> {
     let span = warning_sheet_span(patch)?;
     let words = vram.get_mut(span.clone())?;
-    write_planar_sheet(&patch.tiles, words)?;
+    write_planar_sheet(&patch.tiles, words).ok()?;
     Some(span)
 }
 
@@ -69,16 +69,16 @@ pub(crate) fn publish_warning(
     video: &mut Video,
     art: &[SheetPatch],
     text: &[Letter],
-) -> Option<()> {
+) -> Result<(), VideoFault> {
     let mut updated = video.memory.vram.clone();
     for patch in art {
-        let _ = warning_sheet(updated.as_mut_slice(), patch)?;
+        let _ = warning_sheet(updated.as_mut_slice(), patch).ok_or(VideoFault::ArtRejected)?;
     }
     for glyph in text {
-        let _ = warning_letter(updated.as_mut_slice(), glyph)?;
+        let _ = warning_letter(updated.as_mut_slice(), glyph).ok_or(VideoFault::OutsideVram)?;
     }
     video.memory.upload_vram(updated);
-    Some(())
+    Ok(())
 }
 
 fn cells(vram: &mut [u16], place: Place, updates: &[Cell]) -> Option<Range<usize>> {
@@ -217,47 +217,58 @@ pub fn station_pages(
     map: &StationMap,
     graphics: &TileSheet,
     sprites: &TileSheet,
-) -> Option<()> {
+) -> Result<(), VideoFault> {
     if !map.is_within_page()
         || !STATION_PLANE_LAYOUT.can_accept(graphics)
         || !STATION_SPRITE_LAYOUT.can_accept(sprites)
     {
-        None
+        Err(VideoFault::ArtRejected)
     } else {
-        let base = place(Station(StationTarget::UpperMap));
-        let map_cells = map.drawing.iter().chain(std::iter::repeat(&map.outside));
-        let pixels = graphics
-            .as_slice()
-            .iter()
-            .flat_map(|Tile(rows)| rows)
-            .flatten()
-            .copied();
-        let page = video
-            .memory
-            .vram
-            .as_mut_slice()
-            .get_mut(base.checked_span(AFFINE_PAGE_CELLS)?)?;
-        let words: Vec<u16> = map_cells
-            .zip(pixels)
-            .take(page.len())
-            .map(|(&AffineTileIndex(tile), pixel)| u16::from_le_bytes([tile, pixel]))
-            .collect();
-        page.get_mut(..words.len())?.copy_from_slice(&words);
+        station_page(video, map, graphics)?;
         crate::commit::write_words(
             video.memory.vram.as_mut_slice(),
             place(Station(StationTarget::SpritePage)),
             1,
             &planar_words(sprites),
         );
-        Some(())
+        Ok(())
     }
+}
+
+fn station_page(
+    video: &mut Video,
+    map: &StationMap,
+    graphics: &TileSheet,
+) -> Result<(), VideoFault> {
+    let base = place(Station(StationTarget::UpperMap));
+    let map_cells = map.drawing.iter().chain(std::iter::repeat(&map.outside));
+    let pixels = graphics
+        .as_slice()
+        .iter()
+        .flat_map(|Tile(rows)| rows)
+        .flatten()
+        .copied();
+    let vram = video.memory.vram.as_mut_slice();
+    let page = base
+        .checked_span(AFFINE_PAGE_CELLS)
+        .and_then(|span| vram.get_mut(span))
+        .ok_or(VideoFault::OutsideVram)?;
+    let words: Vec<u16> = map_cells
+        .zip(pixels)
+        .take(page.len())
+        .map(|(&AffineTileIndex(tile), pixel)| u16::from_le_bytes([tile, pixel]))
+        .collect();
+    page.get_mut(..words.len())
+        .ok_or(VideoFault::OutsideVram)?
+        .copy_from_slice(&words);
+    Ok(())
 }
 
 pub fn station_drawing(
     video: &mut Video,
     region: scenes::explosion::MapRegion,
     map: &[AffineTileIndex],
-) -> Option<()> {
+) -> Result<(), VideoFault> {
     use scenes::explosion::MapRegion;
 
     let target = match region {
@@ -267,7 +278,11 @@ pub fn station_drawing(
     affine_drawing(video, target, map)
 }
 
-fn affine_drawing(video: &mut Video, target: StationTarget, map: &[AffineTileIndex]) -> Option<()> {
+fn affine_drawing(
+    video: &mut Video,
+    target: StationTarget,
+    map: &[AffineTileIndex],
+) -> Result<(), VideoFault> {
     if map.len() == AFFINE_DRAWING_CELLS {
         crate::exact::art::affine_map_patch(
             video.memory.vram.as_mut_slice(),
@@ -275,14 +290,14 @@ fn affine_drawing(video: &mut Video, target: StationTarget, map: &[AffineTileInd
             map,
         )
     } else {
-        None
+        Err(VideoFault::ArtRejected)
     }
 }
 
-pub fn zebes_pages(video: &mut Video, pages: &data::assets::zebes::Art) -> Option<()> {
+pub fn zebes_pages(video: &mut Video, pages: &data::assets::zebes::Art) -> Result<(), VideoFault> {
     use crate::commit::write_words;
 
-    pages.validate().ok()?;
+    pages.validate().map_err(|_| VideoFault::ArtRejected)?;
     affine_drawing(video, StationTarget::UpperMap, &pages.ship_map)?;
     let vram = video.memory.vram.as_mut_slice();
     write_words(
@@ -302,5 +317,5 @@ pub fn zebes_pages(video: &mut Video, pages: &data::assets::zebes::Art) -> Optio
         1,
         &planar_words(&pages.zebes_tiles),
     );
-    Some(())
+    Ok(())
 }

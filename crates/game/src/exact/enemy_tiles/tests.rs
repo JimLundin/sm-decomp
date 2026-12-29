@@ -1,6 +1,6 @@
 use super::{
     DoorEnemyTiles, ENEMY_SHEET_BYTES, EnemySheets, EnemyTilePatch, EnemyUploads, NmiBatch,
-    TileRef, TileSheet, VramTransfer, install_tiles,
+    TileRef, TileSheet, VideoFault, VramTransfer, install_tiles,
 };
 use crate::exact::encode::display::RoomDisplay;
 use data::assets::actors::{CERES_DOOR, EnemyTileSource};
@@ -61,17 +61,23 @@ const fn requests(common_tile: TileRef, door_tile: TileRef) -> [RequestedSheet; 
 fn rejects_invalid_arrival_preparation_atomically() {
     let mut uploads = staged(requests(TileRef(0), TileRef(320)));
     let before = uploads.clone();
-    assert_eq!(uploads.prepare(&sheets(DoorSheet::Valid)), None);
+    assert_eq!(
+        uploads.prepare(&sheets(DoorSheet::Valid)),
+        Err(VideoFault::OutsideVram)
+    );
     assert_eq!(uploads, before);
 
     let mut invalid_uploads = staged(requests(TileRef(0), TileRef(319)));
     let original = invalid_uploads.clone();
     assert_eq!(
         invalid_uploads.prepare(&sheets(DoorSheet::InvalidPixel)),
-        None
+        Err(VideoFault::ArtRejected)
     );
     assert_eq!(invalid_uploads, original);
-    assert_eq!(invalid_uploads.prepare(&sheets(DoorSheet::Missing)), None);
+    assert_eq!(
+        invalid_uploads.prepare(&sheets(DoorSheet::Missing)),
+        Err(VideoFault::ArtMissing)
+    );
     assert_eq!(invalid_uploads, original);
 }
 
@@ -84,7 +90,7 @@ fn rejects_an_invalid_restored_transfer_cursor_without_queueing() {
     let mut restored: EnemyUploads =
         canonical::from_bytes(&canonical::try_to_bytes(&uploads).unwrap()).unwrap();
     let mut batch = NmiBatch::default();
-    assert_eq!(restored.queue(&mut batch), None);
+    assert_eq!(restored.queue(&mut batch), Err(VideoFault::OutsideVram));
     assert_eq!(batch.vram, Vec::<VramTransfer>::new());
     assert_eq!(restored, uploads);
 }
@@ -114,7 +120,7 @@ fn refuses_out_of_range_door_tiles_without_writing() {
     ] {
         assert_eq!(
             install_tiles(&mut vram, &outside, &valid, display),
-            None,
+            Err(VideoFault::OutsideVram),
             "{stage}"
         );
         check_untouched(&vram, stage);
@@ -127,10 +133,13 @@ fn refuses_invalid_or_missing_door_sheets_without_writing() {
     let inside = direct(requests(TileRef(1), TileRef(0)));
     let invalid = sheets(DoorSheet::InvalidPixel);
     let missing = sheets(DoorSheet::Missing);
-    for (stage, rejected) in [("invalid pixel", &invalid), ("missing sheet", &missing)] {
+    for (stage, rejected, fault) in [
+        ("invalid pixel", &invalid, VideoFault::ArtRejected),
+        ("missing sheet", &missing, VideoFault::ArtMissing),
+    ] {
         assert_eq!(
             install_tiles(&mut vram, &inside, rejected, RoomDisplay::Encode),
-            None,
+            Err(fault),
             "{stage}"
         );
         check_untouched(&vram, stage);
@@ -144,12 +153,12 @@ fn installs_the_in_range_door_tile_only_when_encoding() {
     let missing = sheets(DoorSheet::Missing);
     assert_eq!(
         install_tiles(&mut vram, &[first], &missing, RoomDisplay::Discard),
-        Some(())
+        Ok(())
     );
     check_untouched(&vram, "discard");
     assert_eq!(
         install_tiles(&mut vram, &[first], &missing, RoomDisplay::Encode),
-        Some(())
+        Ok(())
     );
     let (prefix, encoded) = vram.split_at_checked(0x6010).unwrap();
     check_untouched(prefix, "encode prefix");
@@ -204,10 +213,10 @@ fn check_placement(
     let page = super::index(super::Room(super::RoomTarget::SpritePage));
     let mut staged = staged(requests);
     let mut words: Vec<u16> = std::iter::repeat_n(0x369c, page.checked_add(64).unwrap()).collect();
-    assert_eq!(staged.prepare(sheets), Some(()));
+    assert_eq!(staged.prepare(sheets), Ok(()));
     assert_eq!(
         install_tiles(&mut words, &direct(requests), sheets, RoomDisplay::Encode),
-        Some(())
+        Ok(())
     );
     let bytes = staged.staged().unwrap();
     let written = words.get(page..).unwrap();
@@ -291,7 +300,7 @@ fn configured_enemy_sheets_overwrite_a_shared_tile() {
     );
 }
 
-fn check_late_refusal(sheets: &EnemySheets, last: TileRef, prior: &[u16]) {
+fn check_late_refusal(sheets: &EnemySheets, last: TileRef, prior: &[u16], fault: VideoFault) {
     let requests = [
         RequestedSheet {
             source: COPPER,
@@ -303,13 +312,13 @@ fn check_late_refusal(sheets: &EnemySheets, last: TileRef, prior: &[u16]) {
         },
     ];
     let mut uploads = staged(requests);
-    assert_eq!(uploads.prepare(sheets), None);
+    assert_eq!(uploads.prepare(sheets), Err(fault));
     assert_eq!(uploads, staged(requests));
     for display in [RoomDisplay::Encode, RoomDisplay::Discard] {
         let mut actual = prior.to_vec();
         assert_eq!(
             install_tiles(&mut actual, &direct(requests), sheets, display),
-            None
+            Err(fault)
         );
         assert_eq!(actual.as_slice(), prior);
     }
@@ -319,12 +328,18 @@ fn check_late_refusal(sheets: &EnemySheets, last: TileRef, prior: &[u16]) {
 fn late_sheet_refusal_preserves_waiting_plan_and_direct_memory() {
     let page = super::index(super::Room(super::RoomTarget::SpritePage));
     let prior: Vec<u16> = std::iter::repeat_n(0x1734, page.checked_add(64).unwrap()).collect();
-    check_late_refusal(&trial_sheets(Tile(repeat([19; 8]))), TileRef(3), &prior);
+    check_late_refusal(
+        &trial_sheets(Tile(repeat([19; 8]))),
+        TileRef(3),
+        &prior,
+        VideoFault::ArtRejected,
+    );
     check_late_refusal(
         &trial_sheets(Tile(repeat([6; 8]))),
         TileRef(u16::MAX),
         &prior,
+        VideoFault::OutsideVram,
     );
     let absent = EnemySheets::from([(COPPER, TileSheet(Vec::from([Tile(repeat([5; 8]))])))]);
-    check_late_refusal(&absent, TileRef(3), &prior);
+    check_late_refusal(&absent, TileRef(3), &prior, VideoFault::ArtMissing);
 }

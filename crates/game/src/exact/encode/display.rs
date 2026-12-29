@@ -1,3 +1,4 @@
+use crate::exact::art::VideoFault;
 use crate::exact::vram_map::{VideoLayout, ZebesTarget, place};
 use crate::state::video::{
     self, BgMode, ColourMath, ColourMathLayers, ColourMathSelect, ColourWrite, Layer, Layers,
@@ -110,11 +111,10 @@ fn layers(set: Set<landing_load::Layer>) -> Layers {
     set.members().into_iter().map(register_layer).collect()
 }
 
-#[must_use]
-pub fn write(registers: &mut Registers, settings: &DisplaySettings) -> Option<()> {
-    let prepared = prepared_registers(registers, settings)?;
+pub fn write(registers: &mut Registers, settings: &DisplaySettings) -> Result<(), VideoFault> {
+    let prepared = prepared_registers(registers, settings).ok_or(VideoFault::DisplayUnsupported)?;
     *registers = prepared;
-    Some(())
+    Ok(())
 }
 
 fn prepared_registers(registers: &Registers, settings: &DisplaySettings) -> Option<Registers> {
@@ -180,11 +180,11 @@ pub(crate) fn write_landing(
     live: &mut Registers,
     next: &mut Registers,
     view: LandingView,
-) -> Option<Display> {
+) -> Result<Display, VideoFault> {
     let settings = landing(view);
     write(live, &settings)?;
     write(next, &settings)?;
-    Some(Display {
+    Ok(Display {
         live: settings,
         next: settings,
     })

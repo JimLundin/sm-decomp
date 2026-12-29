@@ -1,4 +1,4 @@
-use crate::exact::art::{cell_word, planar_2bpp, planar_words};
+use crate::exact::art::{VideoFault, cell_word, planar_2bpp, planar_words};
 use crate::exact::vram_map::{RoomRegion, RoomTarget, VideoLayout::Room, place, room_region};
 use crate::state::video::{VRAM_WORDS, Video, VramWord};
 use data::assets::art::{Cell, TILE_SIDE, TileSheet};
@@ -12,19 +12,22 @@ pub(crate) fn standard_graphics(
     video: &mut Video,
     graphics: &Graphics,
     display: super::display::RoomDisplay,
-) -> Option<()> {
-    graphics.validate().ok()?;
+) -> Result<(), VideoFault> {
+    graphics.validate().map_err(|_| VideoFault::ArtRejected)?;
+    let bytes = super::tiles::word_bytes(room_region(RoomRegion::StandardBg3).len())
+        .ok_or(VideoFault::ArtRejected)?;
     let background = StandardBackground::prepare(
         &graphics.background,
         place(Room(RoomTarget::StandardBg3)),
-        super::tiles::word_bytes(room_region(RoomRegion::StandardBg3).len())?,
-    )?;
+        bytes,
+    )
+    .ok_or(VideoFault::ArtRejected)?;
     background.install(video, display);
     display.stage(|| {
         video.committed.set_tile_layout();
         video.batch.registers.set_tile_layout();
     });
-    Some(())
+    Ok(())
 }
 
 pub(crate) struct StandardBackground {
@@ -79,49 +82,56 @@ pub(crate) fn opening_hud(
     video: &mut Video,
     cells: impl IntoIterator<Item = Cell>,
     display: super::display::RoomDisplay,
-) -> Option<()> {
+) -> Result<(), VideoFault> {
     let region = video
         .memory
         .vram
         .as_mut_slice()
-        .get_mut(room_region(RoomRegion::OpeningHud))?;
+        .get_mut(room_region(RoomRegion::OpeningHud))
+        .ok_or(VideoFault::OutsideVram)?;
     let words: Vec<u16> = cells
         .into_iter()
         .take(region.len())
         .map(cell_word)
         .collect();
-    let slots = region.get_mut(..words.len())?;
+    let slots = region
+        .get_mut(..words.len())
+        .ok_or(VideoFault::OutsideVram)?;
     display.stage(|| slots.copy_from_slice(&words));
-    Some(())
+    Ok(())
 }
 
 pub(crate) fn finish_standard_objects(
     video: &mut Video,
     sheet: &TileSheet,
     display: super::display::RoomDisplay,
-) -> Option<()> {
+) -> Result<(), VideoFault> {
     if OBJECT_LAYOUT.can_accept(sheet) {
         display
             .stage(|| video.install_row(place(Room(RoomTarget::SpritePage)), &planar_words(sheet)));
-        Some(())
+        Ok(())
     } else {
-        None
+        Err(VideoFault::ArtRejected)
     }
 }
 
 pub(crate) mod shaft;
 
-pub(crate) fn platform(video: &mut Video, start: VramWord, tiles: [PlatformTile; 4]) -> Option<()> {
-    let words = video
-        .memory
-        .vram
-        .as_mut_slice()
-        .get_mut(start.checked_span(tiles.len())?)?;
+pub(crate) fn platform(
+    video: &mut Video,
+    start: VramWord,
+    tiles: [PlatformTile; 4],
+) -> Result<(), VideoFault> {
+    let vram = video.memory.vram.as_mut_slice();
+    let words = start
+        .checked_span(tiles.len())
+        .and_then(|span| vram.get_mut(span))
+        .ok_or(VideoFault::OutsideVram)?;
     let patched: Vec<u16> = words
         .iter()
         .zip(tiles)
         .map(|(&word, PlatformTile(tile))| (word & 0xff00) | u16::from(tile))
         .collect();
     words.copy_from_slice(&patched);
-    Some(())
+    Ok(())
 }

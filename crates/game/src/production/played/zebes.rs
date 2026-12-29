@@ -286,7 +286,7 @@ fn install_pages(
     pages: scenes::zebes::content::DrawingPages,
 ) -> Result<(), Fault> {
     if pages == content.scene.pages {
-        tiles::zebes_pages(video, &content.art).ok_or(Fault::Pages)
+        tiles::zebes_pages(video, &content.art).map_err(|_| Fault::Pages)
     } else {
         Err(Fault::Pages)
     }

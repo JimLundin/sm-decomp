@@ -3,6 +3,7 @@ use super::{
     Fault, PassagePublication, Platform, Room, RoomRegion, RoomTarget, RoomVideo, StandardObjects,
     TileSheet, VramTransfer, place, room_region,
 };
+use crate::exact::art::VideoFault;
 use crate::exact::enemy_tiles::{ENEMY_SHEET_BYTES, ENEMY_UPLOAD_BYTES};
 use crate::exact::vram_map::index;
 use crate::state::video::{Scroll, VramStep, VramWord};
@@ -58,15 +59,15 @@ fn restored_arrival_publishes_the_sprite_sheet_once() {
     let before = room.clone();
     assert_eq!(
         room.standard_graphics(&stray_background),
-        None,
-        "room.standard_graphics(&stray_background) must be None"
+        Err(VideoFault::ArtRejected),
+        "room.standard_graphics(&stray_background) must be rejected"
     );
     assert_eq!(room, before);
     let stray_sprites = with_stray_sprites(&graphics, first_sprite);
     assert_eq!(
         room.standard_graphics(&stray_sprites),
-        None,
-        "room.standard_graphics(&stray_sprites) must be None"
+        Err(VideoFault::ArtRejected),
+        "room.standard_graphics(&stray_sprites) must be rejected"
     );
     assert_eq!(room, before);
     room.standard_graphics(&graphics).unwrap();
@@ -100,7 +101,10 @@ fn finish_sheet_once(restored_room: &mut RoomVideo, start: usize, sprites: &Tile
         Some(StandardObjects::Published)
     );
     let previous = restored_room.clone();
-    assert_eq!(restored_room.finish_standard_objects(sprites), None);
+    assert_eq!(
+        restored_room.finish_standard_objects(sprites),
+        Err(VideoFault::OutOfOrder)
+    );
     assert_eq!(restored_room, &previous);
 }
 
@@ -238,8 +242,8 @@ fn room_video_restore_stages_then_services_the_original_enemy_bytes() {
     assert_eq!(uploading_room.staged_enemy_tiles().map(<[u8]>::len), None);
     assert_eq!(
         uploading_room.queue_enemy_tiles(),
-        None,
-        "uploading_room.queue_enemy_tiles() must be None"
+        Err(VideoFault::OutOfOrder),
+        "uploading_room.queue_enemy_tiles() must be refused"
     );
     let sheet = uploading_room.uploaded_enemy_tiles().unwrap();
     assert_eq!(sheet.iter().position(|&word| word != 0), None);

@@ -13,7 +13,7 @@ pub(super) fn publish(video: &mut Video, warning: Option<&Output>) -> Result<(),
         return Ok(());
     };
     tiles::publish_warning(video, &active.art, &active.text)
-        .ok_or(Fault::Actor(ActorFault::WARNING_STATE))
+        .map_err(|_| Fault::Actor(ActorFault::WARNING_STATE))
 }
 
 const ENGLISH: std::ops::Range<usize> = 81..84;

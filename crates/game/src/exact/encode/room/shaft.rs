@@ -1,4 +1,4 @@
-use crate::exact::art::{TILE_WORDS, cell_word, planar_words};
+use crate::exact::art::{TILE_WORDS, VideoFault, cell_word, planar_words};
 use crate::exact::vram_map::{RoomRegion, RoomTarget, VideoLayout::Room, place, room_region};
 use crate::state::video::{NmiBatch, Video, VramStep, VramTransfer};
 use data::assets::art::{Cell, SheetLayout, TileSheet};
@@ -49,26 +49,36 @@ pub(crate) fn queue_objects(
     batch: &mut NmiBatch,
     upload: ObjectUpload,
     sheet: &TileSheet,
-) -> Option<()> {
-    let words = object_words(sheet, upload.layout()?)?;
+) -> Result<(), VideoFault> {
+    let words = upload
+        .layout()
+        .and_then(|layout| object_words(sheet, layout))
+        .ok_or(VideoFault::ArtRejected)?;
     batch.vram.push(VramTransfer {
         to: place(Room(upload.target())),
         step: VramStep::Row,
         words,
     });
-    Some(())
+    Ok(())
 }
 
 pub(crate) fn install_overlay(
     video: &mut Video,
     sheet: &TileSheet,
     display: super::super::display::RoomDisplay,
-) -> Option<()> {
+) -> Result<(), VideoFault> {
     let span = room_region(RoomRegion::ShaftOverlay);
-    let encoded = object_words(sheet, overlay_layout(span.len())?)?;
-    let words = video.memory.vram.as_mut_slice().get_mut(span)?;
+    let encoded = overlay_layout(span.len())
+        .and_then(|layout| object_words(sheet, layout))
+        .ok_or(VideoFault::ArtRejected)?;
+    let words = video
+        .memory
+        .vram
+        .as_mut_slice()
+        .get_mut(span)
+        .ok_or(VideoFault::OutsideVram)?;
     display.stage(|| words.copy_from_slice(&encoded));
-    Some(())
+    Ok(())
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -95,26 +105,30 @@ impl ShaftBackground {
         }
     }
 
-    #[must_use]
     pub fn install_background(
         self,
         video: &mut Video,
         effects: &[Cell],
         display: super::super::display::RoomDisplay,
-    ) -> Option<()> {
+    ) -> Result<(), VideoFault> {
         let Some(write) = self.background_write() else {
-            return Some(());
+            return Ok(());
         };
         let span = room_region(write.region);
         if matches!(write.operation, BackgroundOperation::Effects) && effects.len() != span.len() {
-            None
+            Err(VideoFault::ArtRejected)
         } else {
-            let words = video.memory.vram.as_mut_slice().get_mut(span)?;
+            let words = video
+                .memory
+                .vram
+                .as_mut_slice()
+                .get_mut(span)
+                .ok_or(VideoFault::OutsideVram)?;
             display.stage(|| match write.operation {
                 BackgroundOperation::Fill => words.fill(write.shadow_word),
                 BackgroundOperation::Effects => install_effects(words, effects),
             });
-            Some(())
+            Ok(())
         }
     }
 
