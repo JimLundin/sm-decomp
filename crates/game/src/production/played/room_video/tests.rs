@@ -271,14 +271,7 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
 
     let mut restored_room = restore(staged);
     assert_eq!(restored_room.picture, picture);
-    assert_eq!(
-        restored_room.shaft_bg2_shadow().unwrap().first(),
-        Some(&0x00ff)
-    );
-    assert_eq!(
-        restored_room.video.memory.vram.as_slice().get(shadow.start),
-        Some(&0)
-    );
+    keeps_shadow(&restored_room, shadow.start);
     assert_eq!(restored_room.video.memory.oam.low[0].x, 0);
     assert_eq!(restored_room.video.committed.scroll[1], Scroll::default());
 
@@ -286,11 +279,7 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
     let published = restored_room.video.memory.vram.as_slice();
     assert_eq!(published.get(enemy_sheet), Some(&0x4888));
     assert_eq!(published.get(enemy_sheet + TILE_SIDE), Some(&0x1424));
-    assert_eq!(published.get(shadow.start), Some(&0));
-    assert_eq!(
-        restored_room.shaft_bg2_shadow().unwrap().first(),
-        Some(&0x00ff)
-    );
+    keeps_shadow(&restored_room, shadow.start);
     assert_eq!(restored_room.video.committed.scroll[1], STAGED_BACK_SCROLL);
     assert_eq!(
         restored_room.pending_platform(),
@@ -302,6 +291,14 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
         &[0x1407, 0x3908, 0x9a09, 0xe40a]
     );
     assert_eq!(restored_room.video.memory.oam.low[0].x, 12);
+}
+
+fn keeps_shadow(room: &RoomVideo, shadow_start: usize) {
+    assert_eq!(room.shaft_bg2_shadow().unwrap().first(), Some(&0x00ff));
+    assert_eq!(
+        room.video.memory.vram.as_slice().get(shadow_start),
+        Some(&0)
+    );
 }
 
 const PLATFORM_WORDS: usize = 4;
