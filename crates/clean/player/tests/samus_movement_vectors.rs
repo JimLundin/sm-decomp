@@ -2746,10 +2746,7 @@ fn every_jump_history() {
 }
 
 fn file() -> VectorFile {
-    match toml::from_str(&vector_file::read("samus-movement").unwrap()) {
-        Ok(file) => file,
-        Err(error) => panic!("vector file: {} at {:?}", error.message(), error.span()),
-    }
+    toml::from_str(&vector_file::read("samus-movement").unwrap()).expect("vector file")
 }
 
 #[test]
