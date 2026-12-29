@@ -84,15 +84,13 @@ fn ridley_body_and_door_take_the_native_slots() {
     let seed = rows.record(0).unwrap();
     let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let controller = seed_controller(&seed).unwrap();
-    let wanted =
-        |cut| BODY.iter().any(|span| span.cut == cut) || DOOR.iter().any(|span| span.cut == cut);
     let mut pictures = Vec::new();
     let ReplayStop { held, stop } = run
         .witness_through(
             &mut rows,
             Playback::new(seed, controller, 1..=LAST),
             |current, cut, _| {
-                if wanted(cut) {
+                if is_drawn_cut(cut) {
                     let video = &current.view().unwrap().video.video;
                     pictures.push(CapturedPicture {
                         cut,
@@ -179,4 +177,8 @@ fn high(picture: &Oam, slot: usize) -> u8 {
 
 fn bits(byte: u8, slot: usize) -> u8 {
     (byte >> (slot % 4).wrapping_mul(2)) & 3
+}
+
+fn is_drawn_cut(cut: u64) -> bool {
+    BODY.iter().any(|span| span.cut == cut) || DOOR.iter().any(|span| span.cut == cut)
 }
