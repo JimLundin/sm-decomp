@@ -1,5 +1,5 @@
 use data::spritemap::{SpriteAttributes, SpriteSize, Spritemap, SpritemapEntry};
-use render::budget::{self, Draw, TooManyPieces};
+use render::budget::{self, PictureRun, TooManyPieces};
 use render::sprite;
 use types::Pair;
 use types::bounded::subtract_words;
@@ -50,7 +50,7 @@ impl SpriteDraw {
     pub(crate) fn runs(
         &self,
         placing: budget::Placing,
-    ) -> Result<Vec<(Draw, &[SpritePiece])>, TooManyPieces> {
+    ) -> Result<Vec<PictureRun<'_, SpritePiece>>, TooManyPieces> {
         budget::picture_draws(placing, &self.pieces, SpritePiece::is_lone)
     }
 

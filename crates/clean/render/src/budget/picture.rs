@@ -3,11 +3,17 @@ use super::draws::{Draw, Pieces, Placing};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TooManyPieces;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PictureRun<'pieces, T> {
+    pub draw: Draw,
+    pub pieces: &'pieces [T],
+}
+
 pub fn picture_draws<T>(
     placing: Placing,
     pieces: &[T],
     lone: impl Fn(&T) -> bool,
-) -> Result<Vec<(Draw, &[T])>, TooManyPieces> {
+) -> Result<Vec<PictureRun<'_, T>>, TooManyPieces> {
     let pictured = |piece: &T| placing != Placing::Lone && !lone(piece);
     pieces
         .chunk_by(|a, b| pictured(a) && pictured(b))
@@ -23,7 +29,7 @@ pub fn picture_draws<T>(
                 Placing::Capped => Draw::Capped(count),
                 Placing::Lone => Draw::Lone,
             };
-            Ok((draw, run))
+            Ok(PictureRun { draw, pieces: run })
         })
         .collect()
 }

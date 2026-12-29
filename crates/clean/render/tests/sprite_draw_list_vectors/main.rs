@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use render::budget::{Pieces, Placement, Placing, Rules, TableSize};
 use render::piece::PieceOffset;
 use render::sprite::{
-    SpriteArtBase, SpriteClip, SpriteColourRow, SpriteColours, SpriteDecodedPlace,
+    PlanePosition, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteColours, SpriteDecodedPlace,
     SpriteDrawRequest, SpriteFigure, SpriteFrame, SpriteFrameOrder, SpriteLayer, SpriteLook,
     SpritePicture, SpritePiece, SpritePieceIndex, SpritePlacedPiece, SpritePriority, SpriteRank,
     SpriteRequestIndex, SpriteRequestOutcome, SpriteSize, SpriteWindow, frame,
@@ -389,7 +389,10 @@ impl WriteRow {
         );
         assert_eq!(
             write.decoded.encoded_position(),
-            (self.column, self.row),
+            PlanePosition {
+                column: self.column,
+                row: self.row,
+            },
             "encoded position for {write:?}"
         );
         if let Some(decoded) = self.decoded() {

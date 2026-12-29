@@ -24,9 +24,9 @@ use core::num::Wrapping;
 use render::budget::{self, Placement, Placing, SlotsUsed, TableSize};
 use render::piece::PieceOffset;
 use render::sprite::{
-    SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteDrawRequest, SpriteFigure,
-    SpriteFrameOrder, SpriteLayer, SpriteLook, SpritePicture, SpritePiece, SpritePlacedPiece,
-    SpritePriority, SpriteRank, SpriteSize, contribution, frame,
+    PlanePosition, SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteDrawRequest,
+    SpriteFigure, SpriteFrameOrder, SpriteLayer, SpriteLook, SpritePicture, SpritePiece,
+    SpritePlacedPiece, SpritePriority, SpriteRank, SpriteSize, contribution, frame,
 };
 use serde::Deserialize;
 use types::ceres_shaft::ShaftView;
@@ -262,7 +262,7 @@ fn sprite_piece(x: i16, y: i8, picture: u16, colour_row: SpriteColourRow) -> Spr
 }
 
 pub(super) fn drawn_point(piece: &SpritePlacedPiece) -> [u16; 3] {
-    let (x, y) = piece.decoded.encoded_position();
+    let PlanePosition { column: x, row: y } = piece.decoded.encoded_position();
     [x, u16::from(y), piece.look.picture.get()]
 }
 

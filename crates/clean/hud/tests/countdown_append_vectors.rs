@@ -8,8 +8,8 @@ use hud::{
 use render::budget::{Placement, Rules, SlotsUsed};
 use render::piece::PieceOffset;
 use render::sprite::{
-    SpriteColourRow, SpriteFigure, SpriteLook, SpritePicture, SpritePiece, SpritePriority,
-    SpriteRequestOutcome, SpriteSize,
+    PlanePosition, SpriteColourRow, SpriteFigure, SpriteLook, SpritePicture, SpritePiece,
+    SpritePriority, SpriteRequestOutcome, SpriteSize,
 };
 use serde::Deserialize;
 use serde::de::IgnoredAny;
@@ -384,7 +384,7 @@ fn placed_writes(placed: &render::sprite::SpriteContribution) -> Vec<Write> {
                 Placement::Slot(slot) => slot.get(),
                 Placement::Beyond(setting) => RULES.slots.slots().strict_add(setting.get()),
             },
-            column: piece.decoded.encoded_position().0,
+            column: piece.decoded.encoded_position().column,
             colour: piece.look.colour_row,
         })
         .collect()
@@ -455,7 +455,7 @@ fn check_output(
         None => Some("the normalised piece was not written".into()),
         Some(piece) => {
             let look = piece.look;
-            let (column, row) = piece.decoded.encoded_position();
+            let PlanePosition { column, row } = piece.decoded.encoded_position();
             let got = &OutputPieceIn {
                 column,
                 row,

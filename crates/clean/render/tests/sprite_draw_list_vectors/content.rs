@@ -2,9 +2,10 @@ use std::collections::BTreeMap;
 
 use render::budget::{Placing, Rules};
 use render::sprite::{
-    SpriteArtBase, SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest, SpriteFigure,
-    SpriteFrameOrder, SpriteLayer, SpriteLook, SpritePicture, SpritePiece, SpritePlacedPiece,
-    SpritePriority, SpriteRank, SpriteRequestOutcome, SpriteSize, SpriteSpan, SpriteWindow, frame,
+    PlanePosition, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest,
+    SpriteFigure, SpriteFrameOrder, SpriteLayer, SpriteLook, SpritePicture, SpritePiece,
+    SpritePlacedPiece, SpritePriority, SpriteRank, SpriteRequestOutcome, SpriteSize, SpriteSpan,
+    SpriteWindow, frame,
 };
 use serde::de::DeserializeOwned;
 use serde::de::value::{Error, SeqDeserializer};
@@ -246,7 +247,7 @@ impl DefaultVector {
         );
         assert_eq!(
             write.decoded.encoded_position(),
-            (self.write.column, self.write.row),
+            plane(self.write.column, self.write.row),
             "{}",
             self.id
         );
@@ -616,6 +617,10 @@ const CLIP_CASES: [ClipCase; 4] = [
     },
 ];
 
+const fn plane(column: u16, row: u8) -> PlanePosition {
+    PlanePosition { column, row }
+}
+
 #[test]
 fn a_sunk_or_parked_write_has_no_point_at_an_identical_encoded_position() {
     let layer = SpriteLayer::SceneObjects;
@@ -631,7 +636,15 @@ fn a_sunk_or_parked_write_has_no_point_at_an_identical_encoded_position() {
             .map(|write| write.decoded.encoded_position()),
     );
     let surviving = Vec::from_iter(plan.ordinary_points().map(projected_point));
-    assert_eq!(positions, [(384, 224), (384, 224), (23, 240), (23, 240)]);
+    assert_eq!(
+        positions,
+        [
+            plane(384, 224),
+            plane(384, 224),
+            plane(23, 240),
+            plane(23, 240)
+        ]
+    );
     assert_eq!(
         surviving,
         [
