@@ -263,7 +263,7 @@ impl Production {
         pad: player::controls::ControllerSample,
         controls: &ControlBindings,
     ) -> Result<StationTurn, ProductionFault> {
-        use super::played::{CameraFrame, HudFrame};
+        use super::played::HudFrame;
         use hud::CountdownRuns;
         let wrong = ProductionFault::WrongScope;
         let Some(crate::ModeState::Played(room)) = self.state.mode.as_ref() else {
@@ -276,22 +276,7 @@ impl Production {
             .map_err(ProductionFault::UnrecognizedBinding)?;
         let clock = self.state.frame_clock.ok_or(wrong)?;
         let progress = self.state.progress.as_ref().ok_or(wrong)?;
-        let items = player::equipment::Equipment::from(progress.inventory.items_switched_on);
-        let inputs = played::Inputs {
-            held: actions.held,
-            pressed: actions.pressed,
-            parity: played::frame::parity(clock.finished_frames),
-            items,
-            suit: items.suit(),
-            grapple: player::appearance::GrappleActivity::Dormant,
-            activities: types::Set::default(),
-            liquid: player::appearance::Liquid::NONE,
-            charge: player::appearance::Charge::new(0).ok_or(wrong)?,
-            camera_frame: CameraFrame {
-                time: camera::CameraTime::Running,
-                lead_set: None,
-            },
-        };
+        let inputs = station_inputs(actions, clock, progress)?;
         let (stock_at_start, map_collected) = HudFrame::supplies(progress, room.passage.room.area);
         Ok(StationTurn {
             inputs,
@@ -303,4 +288,27 @@ impl Production {
             },
         })
     }
+}
+
+fn station_inputs(
+    actions: player::controls::MovementActions,
+    clock: played::frame::State,
+    progress: &session::progress::Progress,
+) -> Result<played::Inputs, ProductionFault> {
+    let items = player::equipment::Equipment::from(progress.inventory.items_switched_on);
+    Ok(played::Inputs {
+        held: actions.held,
+        pressed: actions.pressed,
+        parity: played::frame::parity(clock.finished_frames),
+        items,
+        suit: items.suit(),
+        grapple: player::appearance::GrappleActivity::Dormant,
+        activities: types::Set::default(),
+        liquid: player::appearance::Liquid::NONE,
+        charge: player::appearance::Charge::new(0).ok_or(ProductionFault::WrongScope)?,
+        camera_frame: played::CameraFrame {
+            time: camera::CameraTime::Running,
+            lead_set: None,
+        },
+    })
 }
