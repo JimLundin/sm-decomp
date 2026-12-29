@@ -45,26 +45,56 @@ fn a_save_of_a_run_binding_start_is_refused_and_changes_nothing() {
     assert_eq!(write(&mut state, &run), Ok(()));
 }
 
-#[test]
-fn checkpoint_wire_preserves_the_save_state() {
-    let format = Format::test_format();
+fn inspected_files(format: &Format) -> SaveFilesState {
     let image = BatteryImage::new(
         (0..IMAGE_BYTES)
             .map(|index| (index.wrapping_mul(53) ^ (index >> 4)).to_le_bytes()[0])
             .collect(),
     )
     .unwrap();
-    let files = SaveFilesState {
+    SaveFilesState {
         menu: MenuInspection::Inspected,
         active: Some(Slot::Second),
-        ..power_on(&format, &image)
-    };
-    let decoded = format.decode(&EncodedRun::zeroed());
-    let restart = decoded.restart;
-    let restart_point = RestartPoint {
+        ..power_on(format, &image)
+    }
+}
+
+const fn unrecognized_restart(restart: RestartPoint) -> RestartPoint {
+    RestartPoint {
         destination: Destination::Unrecognized(OpaqueValue::Word(0x9234)),
         area: StoredArea::Unrecognized(OpaqueValue::Byte(0xcd)),
         ..restart
+    }
+}
+
+fn modelled(
+    files: &SaveFilesState,
+    run: RunSnapshot,
+    pending: PendingAction,
+    weapon: Stored<Option<Selectable>>,
+) -> Box<State> {
+    let prior_profile = run.profile;
+    Box::new(State::new(SaveFilesState {
+        run: Some(RunSnapshot {
+            profile: PlayerProfile {
+                weapon,
+                ..prior_profile
+            },
+            ..run
+        }),
+        pending,
+        ..files.clone()
+    }))
+}
+
+#[test]
+fn checkpoint_wire_preserves_the_save_state() {
+    let format = Format::test_format();
+    let files = inspected_files(&format);
+    let decoded = format.decode(&EncodedRun::zeroed());
+    let restarted = RunSnapshot {
+        restart: unrecognized_restart(decoded.restart),
+        ..decoded
     };
     for (pending, weapon) in [
         (PendingAction::Idle, Stored::Known(None)),
@@ -83,20 +113,7 @@ fn checkpoint_wire_preserves_the_save_state() {
             Stored::Unrecognized(OpaqueValue::Word(0x8134)),
         ),
     ] {
-        let run = decoded.clone();
-        let prior_profile = run.profile;
-        let model = Box::new(State::new(SaveFilesState {
-            run: Some(RunSnapshot {
-                profile: PlayerProfile {
-                    weapon,
-                    ..prior_profile
-                },
-                restart: restart_point,
-                ..run
-            }),
-            pending,
-            ..files.clone()
-        }));
+        let model = modelled(&files, restarted.clone(), pending, weapon);
         let bytes = canonical::try_to_bytes(&model).unwrap();
         assert_eq!(
             canonical::from_bytes::<Box<crate::production::save_files::State>>(&bytes).unwrap(),

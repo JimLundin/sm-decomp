@@ -5,9 +5,24 @@ use super::{
 use crate::production::played::station::ActorFault;
 use data::spritemap::SpriteSize;
 
+fn pool(burst: Burst, waiting: types::program::Cursor) -> actors::effect::EffectPlaces {
+    use actors::effect::ActiveEffect;
+    core::array::from_fn(|index| match index {
+        17 => Some(ActiveEffect {
+            burst,
+            cursor: types::program::clip::START,
+        }),
+        2 => Some(ActiveEffect {
+            burst,
+            cursor: waiting,
+        }),
+        _ => None,
+    })
+}
+
 #[test]
 fn the_pool_codec_retains_waiting_and_showing_slots_and_rejects_stale_frames() {
-    use actors::{effect::ActiveEffect, shaft::picture::RoomPoint};
+    use actors::shaft::picture::RoomPoint;
     use core::num::NonZeroU16;
     use types::program::{At, Cursor, StepIndex, Times, clip};
 
@@ -24,22 +39,12 @@ fn the_pool_codec_retains_waiting_and_showing_slots_and_rejects_stale_frames() {
         kind: BurstKind::Smoke,
         centre: RoomPoint { x: 20, y: 30 },
     };
-    let mut places = core::array::from_fn(|index| match index {
-        17 => Some(ActiveEffect {
-            burst,
-            cursor: clip::START,
-        }),
-        2 => Some(ActiveEffect {
-            burst,
-            cursor: Cursor {
-                at: At::On(StepIndex(3)),
-                ..clip::START
-            },
-        }),
-        _ => None,
-    });
-    let mut saved = ShaftEffects {
-        slots: places.into(),
+    let waiting = Cursor {
+        at: At::On(StepIndex(3)),
+        ..clip::START
+    };
+    let saved = ShaftEffects {
+        slots: pool(burst, waiting).into(),
         art: Some(art.fingerprint),
     };
     let restored: ShaftEffects =
@@ -78,27 +83,26 @@ fn the_pool_codec_retains_waiting_and_showing_slots_and_rejects_stale_frames() {
             ..clip::START
         },
     ] {
-        places[2] = Some(ActiveEffect { burst, cursor });
-        saved.slots = places.into();
+        let stale = ShaftEffects {
+            slots: pool(burst, cursor).into(),
+            art: saved.art,
+        };
         assert_eq!(
-            saved.validate(Some(&art)),
+            stale.validate(Some(&art)),
             Err(Fault::Actor(ActorFault::SHAFT_EFFECT_CONTENT))
         );
     }
 }
 
-#[test]
-fn room_effects_hide_vertical_overruns_without_reordering_pieces() {
-    use crate::state::video::OamEntry;
+fn two_piece_picture() -> Spritemap {
     use data::spritemap::{SpriteAttributes, SpritemapEntry};
-    use render::budget::SlotsUsed;
     let look = |tile, palette, priority| SpriteAttributes {
         tile,
         palette,
         priority,
         ..SpriteAttributes::default()
     };
-    let picture = Spritemap {
+    Spritemap {
         entries: Vec::from([
             SpritemapEntry {
                 x: -4,
@@ -113,7 +117,14 @@ fn room_effects_hide_vertical_overruns_without_reordering_pieces() {
                 attributes: look(0x45, 5, 2),
             },
         ]),
-    };
+    }
+}
+
+#[test]
+fn room_effects_hide_vertical_overruns_without_reordering_pieces() {
+    use crate::state::video::OamEntry;
+    use render::budget::SlotsUsed;
+    let picture = two_piece_picture();
     let mut batch = NmiBatch {
         sprites: SlotsUsed(1),
         ..NmiBatch::default()
