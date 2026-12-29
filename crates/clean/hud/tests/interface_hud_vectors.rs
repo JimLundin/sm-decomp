@@ -672,7 +672,7 @@ mod shape {
 mod convert {
     use super::CellTable;
 
-    use enum_map::{EnumMap, enum_map};
+    use enum_map::EnumMap;
     use hud::{
         Alternation, Ammo, BegunCountdown, Boss, CancelButton, ColourSet, Controls, Countdown,
         CountdownAge, CountdownExpiry, CountdownInputs, CountdownPicture, CountdownPlace,
@@ -843,19 +843,11 @@ mod convert {
             )?;
             let expected = expected_state(&self.after, &before)?;
             let mut problems = differences(&expected, &after, &self.after.events, &events);
-            let expected_controls = match (selection_after_controls, self.after.controls) {
-                (None, Some(_)) => Err("only a Frame step has controls".to_owned()),
-                (None, None) => Ok(None),
-                (Some(_), None) => Ok(Some(expected.selection)),
-                (Some(_), Some(given)) => Ok(Some(given)),
-            }?;
-            match selection_after_controls {
-                same if same == expected_controls => (),
-                different => problems.push(format!(
-                    "selection after the controls: expected {expected_controls:?}, got \
-                     {different:?}"
-                )),
-            }
+            problems.extend(controls_problem(
+                selection_after_controls,
+                self.after.controls,
+                expected.selection,
+            )?);
             Ok(problems)
         }
 
@@ -873,6 +865,26 @@ mod convert {
                 (_, Some(_)) => Err("only a Frame step has a frame".to_owned()),
             }
         }
+    }
+
+    fn controls_problem(
+        observed: Option<Selection>,
+        given: Option<Selection>,
+        selection: Selection,
+    ) -> Result<Option<String>, String> {
+        let expected_controls = match (observed, given) {
+            (None, Some(_)) => Err("only a Frame step has controls".to_owned()),
+            (None, None) => Ok(None),
+            (Some(_), None) => Ok(Some(selection)),
+            (Some(_), Some(given)) => Ok(Some(given)),
+        }?;
+        Ok(match observed {
+            same if same == expected_controls => None,
+            different => Some(format!(
+                "selection after the controls: expected {expected_controls:?}, got \
+                 {different:?}"
+            )),
+        })
     }
 
     impl CountdownIn {
@@ -901,6 +913,24 @@ mod convert {
         }
     }
 
+    fn countdown_inputs(case: &CountdownIn) -> Result<FrameInputs, String> {
+        let energy = case.energy.unwrap_or(WholeEnergy::ZERO);
+        let capacity = WholeEnergy::new(COUNTDOWN_CAPACITY).ok_or("capacity out of range")?;
+        let energy_inputs = InputsIn {
+            energy: Some([energy, capacity]),
+            facing: Some(Facing::Screen),
+            ..InputsIn::default()
+        };
+        frame_inputs(FrameCount(0), &energy_inputs)
+    }
+
+    const fn status_after(played: Option<&StepOutputs>) -> CountdownExpected {
+        match played {
+            None => CountdownExpected::Unsupported,
+            Some(_) => CountdownExpected::Pass,
+        }
+    }
+
     fn play_frames(
         case: &CountdownIn,
         hud: &mut HudState,
@@ -917,14 +947,7 @@ mod convert {
             },
             map: &map,
         };
-        let energy = case.energy.unwrap_or(WholeEnergy::ZERO);
-        let capacity = WholeEnergy::new(COUNTDOWN_CAPACITY).ok_or("capacity out of range")?;
-        let energy_inputs = InputsIn {
-            energy: Some([energy, capacity]),
-            facing: Some(Facing::Screen),
-            ..InputsIn::default()
-        };
-        let common = frame_inputs(FrameCount(0), &energy_inputs)?;
+        let common = countdown_inputs(case)?;
         let mut problems = Vec::new();
         let mut status = CountdownExpected::Pass;
         for (index, frame) in case.frames.iter().enumerate() {
@@ -933,10 +956,7 @@ mod convert {
                 None => play_frame(hud, frame, common, content)?,
                 Some(CountdownStepIn::OutOfPlay) => Some(passage_step(hud, frame)?),
             };
-            status = match &played {
-                None => CountdownExpected::Unsupported,
-                Some(_) => CountdownExpected::Pass,
-            };
+            status = status_after(played.as_ref());
             let expected = frame_outputs(frame)?;
             match played {
                 same if same == expected => (),
@@ -1031,6 +1051,16 @@ mod convert {
             &fresh_supplies(capacity),
         )
         .state;
+        let played = first_quiet_frame(case, &setup, &rules, pictures)?;
+        Ok(StartupStates { setup, played })
+    }
+
+    fn first_quiet_frame(
+        case: &StartupIn,
+        setup: &HudState,
+        rules: &Rules,
+        pictures: &HudPictures,
+    ) -> Result<HudState, String> {
         let map = HerMap {
             pictures: MapPictures::filled(pictures.map_blank),
             charted: MapCellSet::default(),
@@ -1043,16 +1073,13 @@ mod convert {
         let _ = played
             .frame_of_play(
                 hud::HudContent {
-                    look: hud::HudLook {
-                        rules: &rules,
-                        pictures,
-                    },
+                    look: hud::HudLook { rules, pictures },
                     map: &map,
                 },
                 &frame_inputs(FrameCount(0), &quiet)?,
             )
             .map_err(|refused| format!("frame refused: {refused:?}"))?;
-        Ok(StartupStates { setup, played })
+        Ok(played)
     }
 
     fn filled_opening(tile: Tile) -> OpeningFrame {
@@ -1160,14 +1187,7 @@ mod convert {
                     .map(|problem| format!("{}: {problem}", setup.id)),
             );
         }
-        let colours = StartupObservedIn::window_colours(&model.grid);
-        let expected = setup.preview_colours.map(|row| row.map(Some));
-        if colours != expected {
-            problems.push(format!(
-                "{}: window colours: expected {expected:?}, got {colours:?}",
-                setup.id
-            ));
-        }
+        problems.extend(colours_problem(setup, &model.grid));
         for play in observed
             .iter()
             .filter(|record| record.held_through.is_none())
@@ -1179,17 +1199,38 @@ mod convert {
                     play.id
                 )),
             }
-            let mut carried = setup.recorded(&model.grid)?;
-            carried.explored = cell_set(&play.explored)?;
-            match play.recorded(&model.grid)? {
-                matching if matching == carried => (),
-                _ => problems.push(format!(
-                    "{}: the setup's State isn't carried into play",
-                    play.id
-                )),
-            }
+            problems.extend(carried_problem(setup, play, &model.grid)?);
         }
         Ok(problems)
+    }
+
+    fn colours_problem(setup: &StartupObservedIn, grid: &HudGrid) -> Option<String> {
+        let colours = StartupObservedIn::window_colours(grid);
+        let expected = setup.preview_colours.map(|row| row.map(Some));
+        if colours != expected {
+            Some(format!(
+                "{}: window colours: expected {expected:?}, got {colours:?}",
+                setup.id
+            ))
+        } else {
+            None
+        }
+    }
+
+    fn carried_problem(
+        setup: &StartupObservedIn,
+        play: &StartupObservedIn,
+        grid: &HudGrid,
+    ) -> Result<Option<String>, String> {
+        let mut carried = setup.recorded(grid)?;
+        carried.explored = cell_set(&play.explored)?;
+        Ok(match play.recorded(grid)? {
+            matching if matching == carried => None,
+            _ => Some(format!(
+                "{}: the setup's State isn't carried into play",
+                play.id
+            )),
+        })
     }
 
     const fn preview_cell(colour: ColourSet, pictures: &HudPictures) -> PreviewCell {
@@ -1391,7 +1432,9 @@ mod convert {
             return match (status, expected) {
                 (_, Some(_)) => Err("a refused picture has no figures".into()),
                 (CountdownExpected::Unsupported, None) => Ok(Vec::new()),
-                (CountdownExpected::Pass, None) => Ok(vec!["the picture was refused".to_owned()]),
+                (CountdownExpected::Pass, None) => {
+                    Ok(Vec::from(["the picture was refused".to_owned()]))
+                }
             };
         };
         let mut problems = match status {
@@ -1506,7 +1549,7 @@ mod convert {
         Ok(HudState {
             shown: hud::Shown {
                 energy: 299,
-                ammo: enum_map! { Ammo::Missiles => 5, Ammo::SuperMissiles => 99, Ammo::PowerBombs => 7 },
+                ammo: EnumMap::from_array([5, 99, 7]),
                 highlighted: Some(Selectable::XRayScope),
             },
             selection: Selection::OneShot(Selectable::GrappleBeam),
@@ -1717,27 +1760,7 @@ mod convert {
             return Err("only an OutOfPlay step has a new_area".to_owned());
         };
         let [now, capacity] = inputs.energy.ok_or("a Frame step has an energy")?;
-        let stock = |stock: Option<[u16; 2]>| {
-            let [count, limit] = stock.unwrap_or_default();
-            Stock {
-                count,
-                capacity: limit,
-            }
-        };
-        let reserve = inputs.reserve.unwrap_or(WholeEnergy::ZERO);
-        let supplies = Supplies {
-            energy_capacity: capacity,
-            reserve: Reserve {
-                energy: reserve,
-                capacity: reserve,
-                mode: inputs.reserve_mode.unwrap_or(ReserveMode::NoTank),
-            },
-            ammunition: enum_map! {
-                Ammo::Missiles => stock(inputs.missiles),
-                Ammo::SuperMissiles => stock(inputs.super_missiles),
-                Ammo::PowerBombs => stock(inputs.power_bombs),
-            },
-        };
+        let supplies = frame_supplies(inputs, capacity);
         let MapFrameInputs {
             mini_map,
             mother_brain_falls,
@@ -1753,13 +1776,7 @@ mod convert {
             energy: now,
             supplies,
             collected: inputs.collected.unwrap_or(ItemName::None).item(),
-            click_context: match inputs.muted_by.unwrap_or(MuteIn::None) {
-                MuteIn::None => hud::ClickContext::Unrestricted,
-                MuteIn::Grapple => hud::ClickContext::Grapple,
-                MuteIn::SpinJump => hud::ClickContext::Action(player::pose::Action::Spinning),
-                MuteIn::TimeStopped => hud::ClickContext::TimeStopped,
-                MuteIn::WallJump => hud::ClickContext::Action(player::pose::Action::WallJumping),
-            },
+            click_context: click_context(inputs.muted_by.unwrap_or(MuteIn::None)),
             dropped_before_status_bar: drops.before_status_bar,
             dropped_after_status_bar: drops.after_status_bar,
             countdown: CountdownInputs {
@@ -1768,6 +1785,41 @@ mod convert {
                 finished: FinishedFrames(0),
             },
         })
+    }
+
+    fn stock(stock: Option<[u16; 2]>) -> Stock {
+        let [count, limit] = stock.unwrap_or_default();
+        Stock {
+            count,
+            capacity: limit,
+        }
+    }
+
+    fn frame_supplies(inputs: &InputsIn, capacity: WholeEnergy) -> Supplies {
+        let reserve = inputs.reserve.unwrap_or(WholeEnergy::ZERO);
+        Supplies {
+            energy_capacity: capacity,
+            reserve: Reserve {
+                energy: reserve,
+                capacity: reserve,
+                mode: inputs.reserve_mode.unwrap_or(ReserveMode::NoTank),
+            },
+            ammunition: EnumMap::from_array([
+                stock(inputs.missiles),
+                stock(inputs.super_missiles),
+                stock(inputs.power_bombs),
+            ]),
+        }
+    }
+
+    const fn click_context(muted_by: MuteIn) -> hud::ClickContext {
+        match muted_by {
+            MuteIn::None => hud::ClickContext::Unrestricted,
+            MuteIn::Grapple => hud::ClickContext::Grapple,
+            MuteIn::SpinJump => hud::ClickContext::Action(player::pose::Action::Spinning),
+            MuteIn::TimeStopped => hud::ClickContext::TimeStopped,
+            MuteIn::WallJump => hud::ClickContext::Action(player::pose::Action::WallJumping),
+        }
     }
 
     fn stock_at_start(inputs: &InputsIn, at_end: &EnumMap<Ammo, Stock>) -> StockAtStart {
@@ -1789,11 +1841,11 @@ mod convert {
             }
         }
         StockAtStart {
-            counts: enum_map! {
-                Ammo::Missiles => count(Ammo::Missiles, given.missiles),
-                Ammo::SuperMissiles => count(Ammo::SuperMissiles, given.super_missiles),
-                Ammo::PowerBombs => count(Ammo::PowerBombs, given.power_bombs),
-            },
+            counts: EnumMap::from_array([
+                count(Ammo::Missiles, given.missiles),
+                count(Ammo::SuperMissiles, given.super_missiles),
+                count(Ammo::PowerBombs, given.power_bombs),
+            ]),
             equipped,
         }
     }
@@ -1827,17 +1879,18 @@ mod convert {
         mother_brain_falls: MotherBrainFall,
     }
 
+    const IDLE_MINI_MAP: MiniMapIn = MiniMapIn {
+        runs: Some(MiniMapTurn::Held),
+        turned_on: None,
+        mother_brain_falls: None,
+        position: None,
+        room: None,
+        map: None,
+        boss: None,
+    };
+
     fn mini_map_inputs(mini_map: Option<&MiniMapIn>) -> Result<MapFrameInputs, String> {
-        let idle = MiniMapIn {
-            runs: Some(MiniMapTurn::Held),
-            turned_on: None,
-            mother_brain_falls: None,
-            position: None,
-            room: None,
-            map: None,
-            boss: None,
-        };
-        let map_state = mini_map.unwrap_or(&idle);
+        let map_state = mini_map.unwrap_or(&IDLE_MINI_MAP);
         match map_state.boss {
             Some(_) => Err("a Frame step names no boss".to_owned()),
             None => Ok(()),
@@ -1852,17 +1905,7 @@ mod convert {
         };
         let room = map_state.room.as_ref();
         let &RoomIn { cell, blocks } = room.unwrap_or(&no_room);
-        if runs == MiniMapTurn::Runs && !matches!((map_state.position, blocks), (Some(_), Some(_)))
-        {
-            Err("a running mini-map has a position and a room's blocks".to_owned())
-        } else {
-            Ok(())
-        }?;
-        if falls == MotherBrainFall::Falls && room.is_none() {
-            Err("Mother Brain's fall reads her room's cell".to_owned())
-        } else {
-            Ok(())
-        }?;
+        require_room(map_state, runs, falls, blocks)?;
         let [x, y] = map_state.position.unwrap_or_default();
         let [across, down] = blocks.unwrap_or_default();
         let inputs = MiniMapInputs {
@@ -1883,6 +1926,25 @@ mod convert {
             mini_map: inputs,
             mother_brain_falls: falls,
         })
+    }
+
+    fn require_room(
+        map_state: &MiniMapIn,
+        runs: MiniMapTurn,
+        falls: MotherBrainFall,
+        blocks: Option<[u16; 2]>,
+    ) -> Result<(), String> {
+        if runs == MiniMapTurn::Runs && !matches!((map_state.position, blocks), (Some(_), Some(_)))
+        {
+            Err("a running mini-map has a position and a room's blocks".to_owned())
+        } else {
+            Ok(())
+        }?;
+        if falls == MotherBrainFall::Falls && map_state.room.is_none() {
+            Err("Mother Brain's fall reads her room's cell".to_owned())
+        } else {
+            Ok(())
+        }
     }
 
     fn her_map(mini_map: Option<&MiniMapIn>, pictures: &HudPictures) -> Result<HerMap, String> {
@@ -2033,11 +2095,7 @@ mod convert {
     fn shown(shown: &ShownIn) -> Shown {
         Shown {
             energy: shown.energy,
-            ammo: enum_map! {
-                Ammo::Missiles => shown.missiles,
-                Ammo::SuperMissiles => shown.super_missiles,
-                Ammo::PowerBombs => shown.power_bombs,
-            },
+            ammo: EnumMap::from_array([shown.missiles, shown.super_missiles, shown.power_bombs]),
             highlighted: shown.selection.item(),
         }
     }
@@ -2046,14 +2104,14 @@ mod convert {
         let Some(provided) = given else {
             return before;
         };
+        let [missiles, super_missiles, power_bombs] = before.ammo.into_array();
         Shown {
             energy: provided.energy.unwrap_or(before.energy),
-            ammo: enum_map! {
-                Ammo::Missiles => provided.missiles.unwrap_or(before.ammo[Ammo::Missiles]),
-                Ammo::SuperMissiles =>
-                    provided.super_missiles.unwrap_or(before.ammo[Ammo::SuperMissiles]),
-                Ammo::PowerBombs => provided.power_bombs.unwrap_or(before.ammo[Ammo::PowerBombs]),
-            },
+            ammo: EnumMap::from_array([
+                provided.missiles.unwrap_or(missiles),
+                provided.super_missiles.unwrap_or(super_missiles),
+                provided.power_bombs.unwrap_or(power_bombs),
+            ]),
             highlighted: item_after(provided.selection, before.highlighted),
         }
     }
