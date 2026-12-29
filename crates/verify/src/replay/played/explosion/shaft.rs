@@ -64,9 +64,7 @@ pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<ShaftSeed, Outco
         (rom, &places.samus_standing_sources),
         entry,
     )?;
-    video.batch.fixed_colour =
-        crate::replay::landing_site::queued_colour(record)?.map(game::state::video::ColourWrite);
-    video.batch.registers.scroll = scroll_mirrors(record)?;
+    record_batch(record, &mut video.batch)?;
     let shaft = seeded_shaft(blackout, record)?;
     let content = seed_content(&assets, record, hud, format)?;
     Ok(ShaftSeed {
@@ -81,6 +79,16 @@ pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<ShaftSeed, Outco
         ),
         content,
     })
+}
+
+fn record_batch(
+    record: &FrameRecord,
+    batch: &mut game::state::video::NmiBatch,
+) -> Result<(), Outcome> {
+    batch.fixed_colour =
+        crate::replay::landing_site::queued_colour(record)?.map(game::state::video::ColourWrite);
+    batch.registers.scroll = scroll_mirrors(record)?;
+    Ok(())
 }
 
 fn seeded_shaft(

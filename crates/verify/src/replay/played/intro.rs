@@ -806,15 +806,11 @@ impl Run {
         }
     }
 
-    fn step(
+    fn advance_restored(
         &mut self,
-        input: InputCut<'_>,
+        selected: production::AdvanceInput<'_>,
         cut: u64,
-        load: flow::modes::MusicLoadTiming,
-    ) -> Result<(), Outcome> {
-        let part = self.reading.part;
-        let turn = frame_input(part, input)?;
-        let selected = SceneFrame::Intro(ScriptCut { turn, load }).into();
+    ) -> Result<production::ProductionOutputs, Outcome> {
         let fail = || Outcome::CheckpointFailure { cut };
         let checkpoint = self.selected.save().map_err(|_| fail())?;
         let mut restored = self
@@ -832,13 +828,25 @@ impl Run {
         if replayed != report || restored != self.selected {
             Err(fail())
         } else {
-            Ok(())
-        }?;
+            Ok(report)
+        }
+    }
+
+    fn step(
+        &mut self,
+        input: InputCut<'_>,
+        cut: u64,
+        load: flow::modes::MusicLoadTiming,
+    ) -> Result<(), Outcome> {
+        let part = self.reading.part;
+        let turn = frame_input(part, input)?;
+        let report =
+            self.advance_restored(SceneFrame::Intro(ScriptCut { turn, load }).into(), cut)?;
         let Some(SceneOutputs::Intro(intro_report)) = report.scene else {
-            return Err(fail());
+            return Err(Outcome::CheckpointFailure { cut });
         };
         let Some(SceneContent::Intro(content, _)) = &self.selected.content().scene else {
-            return Err(fail());
+            return Err(Outcome::CheckpointFailure { cut });
         };
         let expected = self.reading.expected(input.began, input.current, content)?;
         let playback = self.intro(cut)?;

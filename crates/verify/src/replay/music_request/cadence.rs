@@ -213,16 +213,14 @@ fn ordered(
     window: Window,
     events: &[OpeningEvent],
 ) -> Result<(), Outcome> {
-    use OpeningEvent::{Admitted, Effects, Offer, Sample, Work};
-    let ReceivingCut {
-        previous,
-        current,
-        cut,
-    } = records;
-    let music = CutMusic::read(previous, current)?;
+    use OpeningEvent::{Admitted, Effects, Offer, Work};
+    let ReceivingCut { previous, cut, .. } = records;
+    let music = CutMusic::read(previous, records.current)?;
     let mut observed = events
         .iter()
-        .filter(|event| !matches!(event, Work(Mode::PowerOn) | Admitted(_)));
+        .filter(|event| !matches!(event, Work(Mode::PowerOn) | Admitted(_)))
+        .collect::<Vec<&OpeningEvent>>()
+        .into_iter();
     let initial_hold = word(&previous.wram, HOLD)?;
     let hold = match window {
         Window::ExtraTitle => {
@@ -241,6 +239,35 @@ fn ordered(
         | Window::Flight { .. }
         | Window::Arrival => initial_hold,
     };
+    let following = Following {
+        music,
+        effects: music.effects(hold),
+        owner: work(window, records),
+    };
+    check_following(&mut observed, records, following)
+}
+
+struct Following {
+    music: CutMusic,
+    effects: MusicEffects,
+    owner: Option<Mode>,
+}
+
+fn check_following(
+    observed: &mut std::vec::IntoIter<&OpeningEvent>,
+    records: ReceivingCut<'_>,
+    Following {
+        music,
+        effects,
+        owner,
+    }: Following,
+) -> Result<(), Outcome> {
+    use OpeningEvent::{Effects, Offer, Sample, Work};
+    let ReceivingCut {
+        previous,
+        current,
+        cut,
+    } = records;
     if let CutMusic::Starting(pick) = music {
         check_service(observed.next(), pick, &previous.wram, cut)?;
     }
@@ -248,15 +275,10 @@ fn ordered(
         check_return(observed.next(), &current.wram, cut)?;
     }
     if EffectsEntry::read(previous, current)? == EffectsEntry::Entering {
-        check_event(
-            observed.next_back(),
-            Effects(music.effects(hold)),
-            cut,
-            "music.effects",
-        )?;
+        check_event(observed.next_back(), Effects(effects), cut, "music.effects")?;
     }
-    if let Some(owner) = work(window, records) {
-        check_event(observed.next(), Work(owner), cut, "music.work")?;
+    if let Some(mode) = owner {
+        check_event(observed.next(), Work(mode), cut, "music.work")?;
     }
     if observed.all(|event| matches!(event, Sample(..) | Offer { .. })) {
         Ok(())

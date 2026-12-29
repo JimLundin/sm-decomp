@@ -33,11 +33,8 @@ fn compare_shown(
     native: &Registers,
     cut: u64,
 ) -> Result<(), Outcome> {
-    let shown = &video.committed;
-    let palette = video.memory.cgram.map(|CgramWord(rgb)| rgb);
-    let oam = oam_bytes(&video.memory.oam);
     let recorded_scan = SpriteScan::read(native.settings);
-    let produced_scan = SpriteScan::read(shown.settings);
+    let produced_scan = SpriteScan::read(video.committed.settings);
     let passes =
         if recorded_scan == SpriteScan::Progressive && produced_scan == SpriteScan::Progressive {
             std::slice::from_ref(&SpriteRows::All)
@@ -45,23 +42,11 @@ fn compare_shown(
             &[SpriteRows::Even, SpriteRows::Odd]
         };
     for &parity in passes {
-        let expected = picture(
+        let [expected, actual] = pass_pictures(
+            record,
+            video,
             native,
-            &record.oam,
-            VideoWords {
-                vram: &record.vram,
-                palette: &record.cgram,
-            },
-            recorded_scan.rows(parity),
-        )?;
-        let actual = picture(
-            shown,
-            &oam,
-            VideoWords {
-                vram: video.memory.vram.as_slice(),
-                palette: &palette,
-            },
-            produced_scan.rows(parity),
+            [recorded_scan.rows(parity), produced_scan.rows(parity)],
         )?;
         if expected == actual {
             Ok(())
@@ -73,6 +58,35 @@ fn compare_shown(
         }?;
     }
     Ok(())
+}
+
+fn pass_pictures(
+    record: &FrameRecord,
+    video: &Video,
+    native: &Registers,
+    [recorded_rows, produced_rows]: [SpriteRows; 2],
+) -> Result<[Vec<[Colour; 2]>; 2], Outcome> {
+    let palette = video.memory.cgram.map(|CgramWord(rgb)| rgb);
+    let oam = oam_bytes(&video.memory.oam);
+    let expected = picture(
+        native,
+        &record.oam,
+        VideoWords {
+            vram: &record.vram,
+            palette: &record.cgram,
+        },
+        recorded_rows,
+    )?;
+    let actual = picture(
+        &video.committed,
+        &oam,
+        VideoWords {
+            vram: video.memory.vram.as_slice(),
+            palette: &palette,
+        },
+        produced_rows,
+    )?;
+    Ok([expected, actual])
 }
 
 #[derive(PartialEq, Eq)]
