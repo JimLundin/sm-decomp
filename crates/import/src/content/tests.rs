@@ -3,7 +3,7 @@ use super::content;
 use actors::bosses::ridley::picture_program::PictureProgramKind;
 use actors::door::DoorVariant;
 use actors::vent::puff::VentFacing;
-use types::program::Step;
+use types::program::{At, Cursor, Frames, Step, StepIndex};
 
 fn check_damaged_content(mut damaged: data::assets::Content) {
     damaged.rooms.actors.species.swap(0, 1);
@@ -88,9 +88,16 @@ fn check_shaft_programs(assets: &data::assets::Content) {
         9
     );
     assert_eq!(looks.pad_program.rows().steps().len(), 3);
-    let Some(Step::Show { shows, .. }) = looks.overlay_program.rows().steps().first() else {
-        panic!("missing overlay show");
+    let first = Cursor {
+        at: At::On(StepIndex(0)),
+        hold: Frames::ONE,
+        counter: None,
     };
+    let shows = looks
+        .overlay_program
+        .rows()
+        .showing(first)
+        .expect("missing overlay show");
     assert_ne!(
         assets
             .ceres
