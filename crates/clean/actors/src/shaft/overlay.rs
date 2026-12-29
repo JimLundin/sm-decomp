@@ -17,22 +17,22 @@ const TURNS_BETWEEN_BURSTS: u16 = 4;
 const SHOW_ROW: StepIndex = StepIndex(0);
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct OverlayProgram(
-    #[serde(deserialize_with = "OverlayProgram::read_rows")] Program<Clip<FigureId>>,
-);
+#[serde(try_from = "Program<Clip<FigureId>>")]
+pub struct OverlayProgram(Program<Clip<FigureId>>);
 
-impl OverlayProgram {
-    fn read_rows<'de, D: serde::Deserializer<'de>>(
-        deserializer: D,
-    ) -> Result<Program<Clip<FigureId>>, D::Error> {
-        let rows = Program::deserialize(deserializer)?;
+impl TryFrom<Program<Clip<FigureId>>> for OverlayProgram {
+    type Error = &'static str;
+
+    fn try_from(rows: Program<Clip<FigureId>>) -> Result<Self, Self::Error> {
         if matches!(rows.steps(), [Step::Show { .. }, Step::Goto(SHOW_ROW)]) {
-            Ok(rows)
+            Ok(Self(rows))
         } else {
-            Err(serde::de::Error::custom("invalid overlay program"))
+            Err("invalid overlay program")
         }
     }
+}
 
+impl OverlayProgram {
     #[must_use]
     pub fn new(figure: FigureId, hold: Frames) -> Self {
         Self(Program(Vec::from([
