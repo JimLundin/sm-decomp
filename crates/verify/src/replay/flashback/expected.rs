@@ -256,14 +256,14 @@ pub(crate) fn pending_start(record: &FrameRecord) -> PendingStart {
     }
 }
 
-fn has_pending_start(word: impl Fn(usize) -> u16) -> bool {
+fn has_pending_start(record: &FrameRecord) -> bool {
     const PAIR_SLOT: usize = 28;
-    word(SCRIPT) == 0xcb05
-        && word(HOLD) == 1
-        && word(SCRIPT + PAIR_SLOT) == 0xce0d
-        && word(HOLD + PAIR_SLOT) == 1
-        && word(PICTURE) == 0
-        && word(PICTURE + PAIR_SLOT) == 0
+    word(record, SCRIPT) == 0xcb05
+        && word(record, HOLD) == 1
+        && word(record, SCRIPT + PAIR_SLOT) == 0xce0d
+        && word(record, HOLD + PAIR_SLOT) == 1
+        && word(record, PICTURE) == 0
+        && word(record, PICTURE + PAIR_SLOT) == 0
 }
 
 pub(crate) fn decode(record: &FrameRecord, start: PendingStart) -> Option<EncounterState> {
@@ -278,7 +278,7 @@ pub(crate) fn decode(record: &FrameRecord, start: PendingStart) -> Option<Encoun
     };
     match start {
         PendingStart::Pending => {
-            if has_pending_start(w) {
+            if has_pending_start(record) {
                 Some(state)
             } else {
                 None
