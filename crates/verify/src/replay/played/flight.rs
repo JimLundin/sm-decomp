@@ -667,35 +667,17 @@ impl Run {
         let music = self.owners()?.opening.music();
         music_request::compare(current, cut, music, &copied.music.reply)?;
         let previous_function = word(&previous.wram, source::CINEMATIC_ACTIVE).map_err(at)?;
-        let waiting = stage_of(previous_function) == Some(Stage::WaitingForMusic);
-        let sampled = if waiting && super::finished(current) {
+        let sampled = if stage_of(previous_function) == Some(Stage::WaitingForMusic)
+            && super::finished(current)
+        {
             Some(music_request::reply(&current.wram).map_err(at)?)
         } else {
             None
         };
-        let window = match self.owners()?.journey.stage {
-            flight::Stage::Flight(_) => music_request::Window::Flight {
-                reading: match sampled {
-                    Some(_) => music_request::MusicSample::Sampled,
-                    None => music_request::MusicSample::Unread,
-                },
-            },
-            flight::Stage::Arrival(_) => music_request::Window::Arrival,
-        };
+        let window = music_window(self.owners()?.journey.stage, sampled.as_ref());
         music_request::compare_opening(observed, window, &copied.music).map_err(at)?;
         let scene_report = copied.scene;
-        if scene_report
-            .as_ref()
-            .and_then(|frame| frame.music_sample.as_ref())
-            == sampled.as_ref()
-        {
-            Ok(())
-        } else {
-            Err(Outcome::Difference {
-                cut,
-                field: "flight.music.sample".into(),
-            })
-        }?;
+        compare_sample(cut, scene_report.as_ref(), sampled.as_ref())?;
         let work = work_counts(scene_report.as_ref());
         self.compare_fields(observed, previous_function, scene_report)?;
         let save_work = self.check_handoff(prior_stage, observed)?;
@@ -1077,6 +1059,36 @@ fn sprite_observations(kind: &str, sprite: Option<Sprite>) -> Result<Vec<Observa
 
 fn fixed(Wrapping(place): Fixed) -> i64 {
     i64::from(place)
+}
+
+const fn music_window(
+    stage: flight::Stage,
+    sampled: Option<&sound::MusicReply>,
+) -> music_request::Window {
+    match stage {
+        flight::Stage::Flight(_) => music_request::Window::Flight {
+            reading: match sampled {
+                Some(_) => music_request::MusicSample::Sampled,
+                None => music_request::MusicSample::Unread,
+            },
+        },
+        flight::Stage::Arrival(_) => music_request::Window::Arrival,
+    }
+}
+
+fn compare_sample(
+    cut: u64,
+    scene_report: Option<&FlightReport>,
+    sampled: Option<&sound::MusicReply>,
+) -> Result<(), Outcome> {
+    if scene_report.and_then(|frame| frame.music_sample.as_ref()) == sampled {
+        Ok(())
+    } else {
+        Err(Outcome::Difference {
+            cut,
+            field: "flight.music.sample".into(),
+        })
+    }
 }
 
 fn rushing_sprite(
