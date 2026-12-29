@@ -160,7 +160,7 @@ fn kept_action(wram: &[u8], content: &Content, current: Action) -> Result<Action
     let kept = crate::source::SAMUS_PREV_MOVEMENT
         .read(wram)
         .ok()
-        .and_then(|kept| MovementType::try_from(kept).ok())
+        .and_then(|kept| MovementType::from_number(kept).ok())
         .ok_or_else(|| data_failure(None, "kept movement type"))?;
     if kept_movement(content, PoseId(word(wram, 0x0a1c)?))? == kept {
         Ok(current)
