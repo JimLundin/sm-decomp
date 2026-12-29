@@ -22,7 +22,7 @@ pub use content::{
     DoorExit, DoorExits, DoorLeads, DuplicateDoor, MissingShape, PackedSlope, PackedSlopes,
     RoomContent, SlopeRefusal, SlopeShape, SlopeShapes, SurfaceDepth,
 };
-pub use door_cells::{DoorContact, DoorRefusal, DoorStamp};
+pub use door_cells::{DoorContact, DoorRefusal, DoorStamp, LocatedDoorContact};
 pub use drawing::{DrawLimits, Line, View};
 pub use frame::{Frame, Refused};
 pub use inputs::{HitBy, Meeting, Motion, Placement, Request, Run, ScreenChange};
