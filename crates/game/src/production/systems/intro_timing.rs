@@ -1,7 +1,7 @@
 use crate::production::played::front_end::intro::actors_content;
 use crate::production::played::front_end::{
-    Actors, Answers, Content, DiscoveryRoom, Fault, IntroPicturePublication, PlayingIntro,
-    Producing, ScreenOutput, Session, Sound, intro_actor::FightWork, intro_discovery,
+    Actors, Answers, Content, DiscoveryRoom, Fault, IntroPicture, PlayingIntro, Producing,
+    ScreenOutput, Session, Sound, intro_actor::FightWork, intro_discovery,
 };
 use crate::production::played::intro::{self, EncounterReplies};
 use flow::modes::IntroOpeningReport;
@@ -296,7 +296,7 @@ impl ScreenOutput {
         publication: &mut IntroPublication,
         content: &Content,
     ) -> Result<(), Fault> {
-        self.intro_picture = publication.report.as_ref().map(|_| IntroPicturePublication);
+        self.intro_picture = publication.report.as_ref().map(|_| IntroPicture::Published);
         self.discovery = intro
             .discovery_picture(publication.previous, publication.report.as_mut(), content)
             .map_err(Fault::Intro)?;
