@@ -207,6 +207,7 @@ fn advance_room(
     }
 }
 
+#[derive(Clone, Copy)]
 struct ReleaseControl {
     phase: ScenePhase,
     pad: intro_rooms::DemoPad,
@@ -215,33 +216,28 @@ struct ReleaseControl {
 
 fn release(
     owners: &mut TurnOwners<'_>,
-    ReleaseControl {
-        phase,
-        pad,
-        previous,
-    }: ReleaseControl,
-    TurnContent {
-        motion,
-        actors: content,
-    }: &TurnContent<'_>,
+    request: ReleaseControl,
+    turn: &TurnContent<'_>,
 ) -> Result<intro_rooms::Actor<Box<projectiles::State>>, Fault> {
     let mut actor = owners.room.actor.clone();
     let control = actor
-        .enter_turn(phase, motion.movement)
+        .enter_turn(request.phase, turn.motion.movement)
         .map_err(Fault::IntroRoom)?;
     let _ = actor
         .samus
         .movement
-        .hold_ordinary_proposal(pad.held, pad.pressed, motion.items)
+        .hold_ordinary_proposal(request.pad.held, request.pad.pressed, turn.motion.items)
         .map_err(unknown_pose)?;
     let input = owners.cannon.inputs(
         &actor,
-        RecordedFire::of(pad, previous, control.weapons),
-        &content.missiles,
+        RecordedFire::of(request.pad, request.previous, control.weapons),
+        &turn.actors.missiles,
     )?;
     let spaced = intro_missiles::SpacedRelease::begin(&actor.shots);
-    let item_controls =
-        actor.recorded_item_controls(control.item_controls, owners.stock_at_start(motion.items));
+    let item_controls = actor.recorded_item_controls(
+        control.item_controls,
+        owners.stock_at_start(turn.motion.items),
+    );
     actor.samus.apply_item_controls(item_controls);
     let stock = &mut owners.entry.supplies.ammunition[Ammo::Missiles];
     let prepared = input.continue_release(
@@ -250,10 +246,10 @@ fn release(
             actor: &actor,
             stock: *stock,
         },
-        &content.missiles,
+        &turn.actors.missiles,
     )?;
     let _ = owners.cannon.publish(&mut actor, stock, prepared)?;
-    actor.carry.demo = pad;
+    actor.carry.demo = request.pad;
     Ok(actor)
 }
 

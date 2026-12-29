@@ -103,6 +103,21 @@ impl Rig {
     }
 }
 
+fn setup_requests() -> [MusicRequest; 2] {
+    [
+        MusicRequest {
+            change: MusicChange::Set(MusicSet::CERES),
+            delay: MusicPasses::MINIMUM,
+            admission: MusicAdmission::DropAtSeven,
+        },
+        MusicRequest {
+            change: MusicChange::Track(MusicTrack::STATION_THEME),
+            delay: MusicPasses::of::<14>(),
+            admission: MusicAdmission::KeepAtSeven,
+        },
+    ]
+}
+
 #[test]
 fn the_setup_reports_music_requests_in_order() {
     let mut rig = Rig::new();
@@ -110,21 +125,7 @@ fn the_setup_reports_music_requests_in_order() {
     let mut step = |end| rig.step(&mut journey, end).unwrap().scene;
     assert_eq!(step(cut(FrameEnd::NoneFinished)), None);
     let report = step(finished()).unwrap();
-    assert_eq!(
-        report.music,
-        [
-            MusicRequest {
-                change: MusicChange::Set(MusicSet::CERES),
-                delay: MusicPasses::MINIMUM,
-                admission: MusicAdmission::DropAtSeven,
-            },
-            MusicRequest {
-                change: MusicChange::Track(MusicTrack::STATION_THEME),
-                delay: MusicPasses::of::<14>(),
-                admission: MusicAdmission::KeepAtSeven,
-            },
-        ]
-    );
+    assert_eq!(report.music, setup_requests());
     assert_eq!(step(cut(FrameEnd::NoneFinished)), None);
     let finished_report = step(finished()).unwrap();
     assert_eq!(finished_report.music, []);

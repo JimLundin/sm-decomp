@@ -21,10 +21,20 @@ pub struct Playback<Opening> {
     work: IntroWork<()>,
 }
 
+#[derive(Clone, Copy)]
 pub(in crate::production) struct Script<'a> {
     pub content: &'a IntroContent,
     pub rules: Rules,
     pub bank: &'a MusicBank,
+}
+
+impl<'a> Script<'a> {
+    const fn music(&self) -> OpeningMusicContext<'a> {
+        OpeningMusicContext {
+            bank: self.bank,
+            demo: DemoPlayback::Inactive,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -95,19 +105,12 @@ impl Playback<OpeningMusicState> {
 
     pub(in crate::production) fn advance(
         &mut self,
-        Script {
-            content,
-            rules,
-            bank,
-        }: Script<'_>,
+        script: Script<'_>,
         cut: ScriptCut,
     ) -> Result<Option<IntroReport>, Fault> {
         before_flight(self.scene.intro.stage)?;
         let opening = cut.timing(&self.work)?;
-        let music_context = OpeningMusicContext {
-            bank,
-            demo: DemoPlayback::Inactive,
-        };
+        let music_context = script.music();
         let mut completed = None;
         let mut timing_state = IntroTiming {
             scene: self.scene.intro.clone(),
@@ -119,7 +122,10 @@ impl Playback<OpeningMusicState> {
             let events = take_cut(
                 &mut timing_state,
                 &input,
-                ScriptContext { content, rules },
+                ScriptContext {
+                    content: script.content,
+                    rules: script.rules,
+                },
                 &mut cut.turn.receiver(),
             );
             let report = IntroOpeningReport::from_events(&events, timing_state.publication());

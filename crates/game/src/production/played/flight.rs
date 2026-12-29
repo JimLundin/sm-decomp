@@ -103,11 +103,8 @@ impl Journey {
         let context = Self::flight_context(bank);
         let mut report = None;
         let flow = take_opening_cut(opening, Self::flight_timing(&cut), context, |work| {
-            let music = flight_music(work)?;
-            let finished = scene.step(&mut state, music);
-            let flight_report = OpeningWorkReport::from_flight(&finished);
-            report = Some(finished);
-            Ok(flight_report)
+            let finished = scene.step(&mut state, flight_music(work)?);
+            Ok(OpeningWorkReport::from_flight(report.insert(finished)))
         })
         .map_err(OpeningCutFailure::refusal)
         .map_err(Fault::Opening)?;
@@ -124,8 +121,7 @@ impl Journey {
         } else {
             clock.random
         };
-        let finishing = cut.finishing();
-        clock.advance(finishing, random);
+        clock.advance(cut.finishing(), random);
         Ok(Report {
             scene: report,
             music: flow,

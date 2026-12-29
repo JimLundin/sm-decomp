@@ -560,27 +560,17 @@ struct BlackoutEntry<'a> {
 }
 
 fn enter_blackout(
-    BlackoutEntry {
+    entry: BlackoutEntry<'_>,
+) -> Result<Option<blackout::Blank>, super::ProductionFault> {
+    let inputs = live_inputs(&entry)?;
+    let BlackoutEntry {
         room,
         room_video,
         clock,
         handoff,
         reach,
-        language: chosen_language,
-        room_id,
-        equipped,
-    }: BlackoutEntry<'_>,
-) -> Result<Option<blackout::Blank>, super::ProductionFault> {
-    let missing = || blackout_fault(super::blackout::Fault::OrdinaryHud);
-    let language = chosen_language.ok_or_else(missing)?;
-    let name = data::assets::world::rooms::ROOMS
-        .name(room_id)
-        .ok_or_else(missing)?;
-    let [stock, _] = crate::exact::save_files::gear_words(equipped);
-    let ordinary = room
-        .ordinary_hud(StatusBarStock(stock), RoomName(name.to_owned()))
-        .ok_or_else(missing)?;
-    let published_light = room_video.published_light();
+        ..
+    } = entry;
     room.blackout = Some(
         LiveRoom::reached(
             blackout::RoomEntry {
@@ -590,15 +580,29 @@ fn enter_blackout(
             },
             handoff,
             reach,
-            blackout::LiveInputs {
-                ordinary,
-                language,
-                published_light,
-            },
+            inputs,
         )
         .map_err(blackout_fault)?,
     );
     Ok(None)
+}
+
+fn live_inputs(entry: &BlackoutEntry<'_>) -> Result<blackout::LiveInputs, super::ProductionFault> {
+    let missing = || blackout_fault(super::blackout::Fault::OrdinaryHud);
+    let language = entry.language.ok_or_else(missing)?;
+    let name = data::assets::world::rooms::ROOMS
+        .name(entry.room_id)
+        .ok_or_else(missing)?;
+    let [stock, _] = crate::exact::save_files::gear_words(entry.equipped);
+    let ordinary = entry
+        .room
+        .ordinary_hud(StatusBarStock(stock), RoomName(name.to_owned()))
+        .ok_or_else(missing)?;
+    Ok(blackout::LiveInputs {
+        ordinary,
+        language,
+        published_light: entry.room_video.published_light(),
+    })
 }
 
 const fn blackout_fault(fault: blackout::Fault) -> super::ProductionFault {
