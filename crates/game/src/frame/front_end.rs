@@ -11,13 +11,13 @@ use scenes::boot::{Outcome, PowerOnFrame};
 use scenes::menu::FrameEnd;
 
 impl Screens {
-    pub(super) fn retiring_options(&self) -> bool {
+    pub(super) fn is_retiring_options(&self) -> bool {
         self.opening.pass() == flow::modes::OpeningMusicPass::AwaitingDispatchEnd
     }
 
     fn can_step_opening(&self) -> bool {
         match &self.screen {
-            Screen::SavedArrival(_) => self.retiring_options(),
+            Screen::SavedArrival(_) => self.is_retiring_options(),
             Screen::Intro(intro) => {
                 intro.scene.intro.stage != scenes::intro::state::IntroStage::Done
                     || self.opening.pending_end() == Some(ModeEnd::IntroFinished)
@@ -48,7 +48,8 @@ impl State {
             clock: clock.as_ref().copied(),
             ..ScreenOutput::default()
         };
-        let retiring_options = matches!(self, Self::Screens(screens) if screens.retiring_options());
+        let retiring_options =
+            matches!(self, Self::Screens(screens) if screens.is_retiring_options());
         let (recipient, mut opening) = match self {
             Self::PowerOn(_) => Ok((OpeningRecipient::PowerOn, OpeningMusicState::POWER_ON)),
             Self::Screens(screens) if !screens.can_step_opening() => Err(Fault::ModeEnd),

@@ -190,7 +190,7 @@ fn after_screen(before: &State, after: &State) -> Option<FrameOfWork> {
     let (State::Screens(prior_screens), State::Screens(next_screens)) = (before, after) else {
         return None;
     };
-    if prior_screens.retiring_options() || matches!(prior_screens.screen, Screen::Options(_)) {
+    if prior_screens.is_retiring_options() || matches!(prior_screens.screen, Screen::Options(_)) {
         return crate::production::scene_mode::options_settings(&next_screens.screen)
             .map(FrameOfWork::Options);
     }
