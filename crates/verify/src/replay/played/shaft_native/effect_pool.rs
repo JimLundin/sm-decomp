@@ -119,7 +119,6 @@ pub(crate) fn actual(pool: &EffectSlots) -> Result<Vec<Observation>, Outcome> {
 fn live_bursts_restore_pending_fade_and_ordinary_room_effects() -> Result<(), Outcome> {
     use super::super::{Run, open_rows, ordinary, read_lock, seed_controller, tests};
     use super::HALL;
-    use crate::replay::compare::compare;
 
     let sources = tests::sources();
     let lock = read_lock(&sources)?;
@@ -143,35 +142,49 @@ fn live_bursts_restore_pending_fade_and_ordinary_room_effects() -> Result<(), Ou
             place: place.borrowed(),
         };
         let fields = run.step(&turn)?;
-        slot_checks = slot_checks.saturating_add(
-            fields
-                .iter()
-                .filter(|field| field.field.starts_with("shaft-effects.slot-"))
-                .count(),
-        );
-        for continuation in &mut restored {
-            let resumed: &mut Run<'_> = continuation;
-            let replayed = resumed.step(&turn)?;
-            assert_eq!(
-                compare(&fields, &replayed).err(),
-                None,
-                "restored effect observations at {cut}"
-            );
-            assert!(
-                run.view()?.state.station == resumed.view()?.state.station,
-                "restored shaft owners at {cut}"
-            );
-            assert!(
-                run.view()?.video == resumed.view()?.video,
-                "restored pending and published video at {cut}"
-            );
-        }
+        slot_checks = slot_checks.saturating_add(effect_slot_fields(&fields));
+        check_continuations(&mut restored, &run, &turn, &fields)?;
         if matches!(cut, 241 | 285) {
             restored.push(restore_effects(&run, cut));
         }
         cursor.finish(current);
     }
     assert_eq!(slot_checks, 5292);
+    Ok(())
+}
+
+#[cfg(test)]
+fn effect_slot_fields(fields: &[Observation]) -> usize {
+    fields
+        .iter()
+        .filter(|field| field.field.starts_with("shaft-effects.slot-"))
+        .count()
+}
+
+#[cfg(test)]
+fn check_continuations(
+    restored: &mut [super::super::Run<'_>],
+    run: &super::super::Run<'_>,
+    turn: &super::super::rows::Turn<'_>,
+    fields: &[Observation],
+) -> Result<(), Outcome> {
+    let cut = turn.cut;
+    for resumed in restored {
+        let replayed = resumed.step(turn)?;
+        assert_eq!(
+            crate::replay::compare::compare(fields, &replayed).err(),
+            None,
+            "restored effect observations at {cut}"
+        );
+        assert!(
+            run.view()?.state.station == resumed.view()?.state.station,
+            "restored shaft owners at {cut}"
+        );
+        assert!(
+            run.view()?.video == resumed.view()?.video,
+            "restored pending and published video at {cut}"
+        );
+    }
     Ok(())
 }
 
