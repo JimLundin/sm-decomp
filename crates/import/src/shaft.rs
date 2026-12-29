@@ -135,25 +135,26 @@ pub fn overlay_program(rom: Lorom<'_>) -> Result<OverlayProgram, Refused> {
 pub fn pad_program(rom: Lorom<'_>) -> Result<PadProgram, Refused> {
     let read = Reader::new(rom, "elevator pad program");
     let mut list = FrameList::new(RomAddress::new(PAD_BANK, PAD_LIST), 0, PAD_ART_BANK);
-    let mut show = || {
-        let frame = list.frame(read)?;
-        let look = PAD_FIGURES
-            .into_iter()
-            .find(|figure| figure.offset == frame.picture.offset)
-            .map(|figure| figure.look)
-            .ok_or_else(|| read.refused(Why::Unknown))?;
-        let hold = frame.frames(read)?;
-        let map = read.spritemap(frame.picture)?;
-        if map.entries.len() != 4 || map.figure().is_none() {
-            Err(read.refused(Why::Layout))
-        } else {
-            Ok(PadFrame { look, hold })
-        }
-    };
-    let first = show()?;
-    let second = show()?;
+    let first = pad_frame(read, &mut list)?;
+    let second = pad_frame(read, &mut list)?;
     list.expect_words(read, [0x81ab, PAD_LIST])?;
     Ok(PadProgram::new(first, [second]))
+}
+
+fn pad_frame(read: Reader<'_>, list: &mut FrameList) -> Result<PadFrame, Refused> {
+    let frame = list.frame(read)?;
+    let look = PAD_FIGURES
+        .into_iter()
+        .find(|figure| figure.offset == frame.picture.offset)
+        .map(|figure| figure.look)
+        .ok_or_else(|| read.refused(Why::Unknown))?;
+    let hold = frame.frames(read)?;
+    let map = read.spritemap(frame.picture)?;
+    if map.entries.len() != 4 || map.figure().is_none() {
+        Err(read.refused(Why::Layout))
+    } else {
+        Ok(PadFrame { look, hold })
+    }
 }
 
 #[cfg(test)]
