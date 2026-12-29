@@ -8,7 +8,7 @@ use super::{
 };
 use PassagePublication::{Held, Publishes};
 use data::assets::world::doorways::ESCAPE_58_TO_RIDLEY;
-use rooms::doors::FadeTime;
+use rooms::doors::{FadeTime, LAST_ARRIVING};
 
 const CONTENTS_ROW: &str = "chain-any-0005-E06B";
 
@@ -187,27 +187,23 @@ fn the_room_set_checkpoint_keeps_population_placement_pending() {
                 match turn.cut {
                     179 => {
                         let replayed = live.restore_room(turn.cut)?;
-                        assert!(matches!(
-                            replayed.view().unwrap().state.passage.doors,
-                            Doors::Passing(Passage {
-                                contents: ContentsProgress::RoomSet,
-                                ..
-                            })
-                        ));
+                        assert_eq!(
+                            passage(&replayed.view().unwrap().state.passage.doors)
+                                .map(|passage| passage.contents),
+                            Some(ContentsProgress::RoomSet)
+                        );
                         restored = Some(replayed);
                     }
                     186 => {
-                        assert!(matches!(
-                            live.view().unwrap().state.passage.doors,
-                            Doors::Passing(Passage {
-                                phase: Phase::Arriving {
-                                    n: rooms::doors::WorkFrames::HIGHEST,
-                                    ..
-                                },
-                                contents: ContentsProgress::Population,
-                                ..
-                            })
-                        ));
+                        let doors = &live.view().unwrap().state.passage.doors;
+                        assert_eq!(
+                            passage(doors).and_then(|passage| arriving_frames(passage.phase)),
+                            Some(rooms::doors::WorkFrames::HIGHEST)
+                        );
+                        assert_eq!(
+                            passage(doors).map(|passage| passage.contents),
+                            Some(ContentsProgress::Population)
+                        );
                     }
                     _ => {}
                 }
@@ -215,6 +211,26 @@ fn the_room_set_checkpoint_keeps_population_placement_pending() {
             },
         )
         .unwrap();
+}
+
+const fn passage(doors: &Doors) -> Option<&Passage> {
+    match doors {
+        Doors::Passing(passage) => Some(passage),
+        Doors::Play => None,
+    }
+}
+
+const fn arriving_frames(phase: Phase) -> Option<rooms::doors::WorkFrames<LAST_ARRIVING>> {
+    match phase {
+        Phase::Arriving { n, .. } => Some(n),
+        Phase::BeforeTheSlide(_)
+        | Phase::Brightening(_)
+        | Phase::Darkening(_)
+        | Phase::Landing(_)
+        | Phase::Music { .. }
+        | Phase::Quieting { .. }
+        | Phase::Squaring => None,
+    }
 }
 
 struct VentPopulationCase {
