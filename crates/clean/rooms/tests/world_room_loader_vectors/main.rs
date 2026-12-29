@@ -1556,6 +1556,13 @@ fn named_start(start: NamedStart) -> Option<NamedPlace> {
     }
 }
 
+fn species_colours(row: &NamedNumber) -> (Species, SeenColours) {
+    (
+        Species(row.number),
+        colours(&format!("{}Colours", row.name)),
+    )
+}
+
 fn tilesets() -> BTreeMap<TilesetId, Tileset> {
     BTreeMap::from([
         (
@@ -1591,12 +1598,7 @@ fn plans() -> LoaderPlans {
         species: SPECIES
             .iter()
             .filter(|row| row.name != "Ghost")
-            .map(|row| {
-                (
-                    Species(row.number),
-                    colours(&format!("{}Colours", row.name)),
-                )
-            })
+            .map(species_colours)
             .collect(),
         her: her_colours(),
         slope_shapes: SlopeShapes(BTreeMap::from([(
@@ -1724,12 +1726,17 @@ fn run_of(before: &Before) -> Progress {
         items: members(before.items.iter().flatten().copied()),
         ..Inventory::default()
     };
-    let defeated = enum_map::enum_map! {
+    let defeated = enum_map::EnumMap::from_fn(|area| match area {
         Area::Ceres => members(before.defeated.iter().flatten().map(|boss| match boss {
             DefeatedBoss::CeresRidley => BossKind::MainBoss,
         })),
-        _ => Set::default(),
-    };
+        Area::Brinstar
+        | Area::Crateria
+        | Area::Maridia
+        | Area::Norfair
+        | Area::Tourian
+        | Area::WreckedShip => Set::default(),
+    });
     Progress {
         inventory,
         defeated,
