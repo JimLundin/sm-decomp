@@ -30,8 +30,11 @@ fn waking(base: RidleyContent) -> RidleyContent {
     }
 }
 
-fn span(shown: &mut [Colour], slots: std::ops::Range<usize>) -> &mut [Colour] {
-    shown.get_mut(slots).expect("the slots are in the palette")
+fn paint(shown: &mut [Colour], first: usize, colours: &[Colour]) {
+    shown
+        .get_mut(first..first.strict_add(colours.len()))
+        .expect("the slots are in the palette")
+        .copy_from_slice(colours);
 }
 
 fn body(high: u16) -> BodyColours {
@@ -137,12 +140,12 @@ fn the_eyes_step_shows_after_his_black_body_on_his_palette() {
         })
     );
     let mut shown = unlit().current.0;
-    span(&mut shown, HIS + 1..HIS + 12).fill(Colour::BLACK);
-    span(&mut shown, HIS + 12..HIS + 15).copy_from_slice(&[
-        colour(0x201),
-        colour(0x202),
-        colour(0x203),
-    ]);
+    paint(&mut shown, HIS + 1, &[Colour::BLACK; 11]);
+    paint(
+        &mut shown,
+        HIS + 12,
+        &[colour(0x201), colour(0x202), colour(0x203)],
+    );
     assert_eq!(palette.current.0, shown);
 }
 
@@ -156,13 +159,13 @@ fn the_bodys_set_shows_on_both_his_palettes_with_his_last_eye() {
     );
     let mut shown = unlit().current.0;
     for row in [SECOND, HIS] {
-        span(&mut shown, row + 1..row + 12).copy_from_slice(&body(0x300).0);
+        paint(&mut shown, row + 1, &body(0x300).0);
     }
-    span(&mut shown, HIS + 12..HIS + 15).copy_from_slice(&[
-        colour(0x201),
-        colour(0x202),
-        colour(0x203),
-    ]);
+    paint(
+        &mut shown,
+        HIS + 12,
+        &[colour(0x201), colour(0x202), colour(0x203)],
+    );
     assert_eq!(palette.current.0, shown);
 }
 
