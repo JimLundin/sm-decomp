@@ -10,25 +10,10 @@ use std::{
     sync::Arc,
 };
 
-#[derive(Clone, Default, Deserialize)]
-#[serde(from = "BTreeMap<String, Operation>")]
+#[derive(Clone, Default, Deserialize, serde::Serialize)]
+#[serde(transparent)]
 pub(crate) struct Operations {
     by_name: Arc<BTreeMap<String, Operation>>,
-}
-
-impl From<BTreeMap<String, Operation>> for Operations {
-    fn from(operations: BTreeMap<String, Operation>) -> Self {
-        Self {
-            by_name: Arc::new(operations),
-        }
-    }
-}
-
-#[cfg(test)]
-impl serde::Serialize for Operations {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.by_name.as_ref().serialize(serializer)
-    }
 }
 
 impl fmt::Debug for Operations {
