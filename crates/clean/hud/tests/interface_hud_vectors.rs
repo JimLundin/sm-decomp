@@ -719,6 +719,21 @@ mod convert {
         selection_after_controls: Option<Selection>,
     }
 
+    fn outside_step(state: &mut HudState, inputs: &OutOfPlayInputs<'_>) -> StepObservation {
+        let _ = state.out_of_play(inputs);
+        StepObservation::default()
+    }
+
+    fn boss_step(
+        state: &mut HudState,
+        look: hud::HudLook<'_>,
+        boss: Boss,
+        room: Place,
+    ) -> StepObservation {
+        state.boss_blanks_the_map(look, boss, room);
+        StepObservation::default()
+    }
+
     fn play_frame_step(
         state: &mut HudState,
         content: hud::HudContent<'_>,
@@ -745,11 +760,10 @@ mod convert {
         ) -> Result<StepObservation, String> {
             let look = content.look;
             match self {
-                Self::FrameOfPlay(inputs) => return play_frame_step(state, content, inputs),
-                Self::OutOfPlay(inputs) => _ = state.out_of_play(inputs),
-                &Self::BossEncountered(boss, room) => state.boss_blanks_the_map(look, boss, room),
+                Self::FrameOfPlay(inputs) => play_frame_step(state, content, inputs),
+                Self::OutOfPlay(inputs) => Ok(outside_step(state, inputs)),
+                &Self::BossEncountered(boss, room) => Ok(boss_step(state, look, boss, room)),
             }
-            Ok(StepObservation::default())
         }
     }
 
@@ -968,22 +982,66 @@ mod convert {
             map: &map,
         };
         let common = countdown_inputs(case)?;
-        let mut problems = Vec::new();
-        let mut status = CountdownExpected::Pass;
-        for (index, frame) in case.frames.iter().enumerate() {
-            require_next_frame(status, index)?;
+        let start = FramesPlayed {
+            inputs: common,
+            count: 0,
+            status: CountdownExpected::Pass,
+            problems: Vec::new(),
+        };
+        let FramesPlayed {
+            status, problems, ..
+        } = case
+            .frames
+            .iter()
+            .try_fold(start, |done, frame| done.then(frame, hud, content))?;
+        Ok(problems
+            .into_iter()
+            .chain(status_problem(case.expected, status))
+            .collect())
+    }
+
+    struct FramesPlayed {
+        inputs: FrameInputs,
+        count: usize,
+        status: CountdownExpected,
+        problems: Vec<String>,
+    }
+
+    impl FramesPlayed {
+        fn then(
+            self,
+            frame: &CountdownFrameIn,
+            hud: &mut HudState,
+            content: hud::HudContent<'_>,
+        ) -> Result<Self, String> {
+            let index = self.count;
+            require_next_frame(self.status, index)?;
             let played = match frame.step {
-                None => play_frame(hud, frame, common, content)?,
+                None => play_frame(hud, frame, self.inputs, content)?,
                 Some(CountdownStepIn::OutOfPlay) => Some(passage_step(hud, frame)?),
             };
-            status = status_after(played.as_ref());
+            let status = status_after(played.as_ref());
             let expected = frame_outputs(frame)?;
-            problems.extend(frame_problem(index, expected.as_ref(), played.as_ref()));
+            let problems = self
+                .problems
+                .into_iter()
+                .chain(frame_problem(index, expected.as_ref(), played.as_ref()))
+                .collect();
+            Ok(Self {
+                inputs: self.inputs,
+                count: index.strict_add(1),
+                status,
+                problems,
+            })
         }
-        if status != case.expected {
-            problems.push(format!("expected {:?}, got {status:?}", case.expected));
+    }
+
+    fn status_problem(expected: CountdownExpected, status: CountdownExpected) -> Option<String> {
+        if status == expected {
+            None
+        } else {
+            Some(format!("expected {expected:?}, got {status:?}"))
         }
-        Ok(problems)
     }
 
     impl StartupIn {
