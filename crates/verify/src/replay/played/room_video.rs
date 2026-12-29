@@ -130,7 +130,6 @@ fn arrival_beam_cut_accepts_channel_residue_and_rejects_changed_art() -> Result<
     use super::rows::Turn;
 
     const CUT: u64 = 86;
-    const FIELD: &str = "room-video.beam-tiles";
     let fixture = super::tests::RoomFixture::load()?;
     let (mut run, mut rows, seed) = fixture.start("any-ceres-arrival", 0)?;
     play_span(&mut run, &mut rows, seed, 1..=CUT - 1)?;
@@ -162,7 +161,7 @@ fn arrival_beam_cut_accepts_channel_residue_and_rejects_changed_art() -> Result<
         compare_beam_upload(&faulty.view()?.video.video, &current, CUT),
         Err(Outcome::Difference {
             cut: CUT,
-            field: FIELD.into()
+            field: "room-video.beam-tiles".into()
         }),
     );
     Ok(())
@@ -698,8 +697,6 @@ fn shaft_slide_latches_back_scroll_on_an_overrun() -> Result<(), super::Outcome>
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn arrival_publishes_common_sprites_when_the_load_resumes() {
-    use game::production::played::arrival::Readiness;
-
     let sources = sources();
     let rom = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
     let graphics = &crate::replay::cartridge::from_rom(&rom)
@@ -713,34 +710,11 @@ fn arrival_publishes_common_sprites_when_the_load_resumes() {
     let interrupted = rows.record(2).unwrap();
     let finished = rows.record(3).unwrap();
 
-    assert_eq!(
-        super::arrival::start(&prior, &interrupted),
-        Ok(Readiness::StandardBackground)
-    );
-    assert_eq!(
-        super::arrival::start(&interrupted, &finished),
-        Ok(Readiness::StandardObjectsFinished)
-    );
-    let mut unrelated = finished.clone();
-    unrelated.ppu.dma[1].fill(0);
-    assert_eq!(
-        super::arrival::start(&interrupted, &unrelated),
-        Ok(Readiness::StandardObjectsFinished)
-    );
+    check_resumed_readiness(&prior, &interrupted, &finished);
     let mut video = RoomVideo::default();
     video.video.memory.vram.as_mut_slice().fill(0x1234);
     assert_eq!(video.standard_graphics(graphics), Some(()));
-    assert_eq!(
-        video
-            .video
-            .memory
-            .vram
-            .as_slice()
-            .iter()
-            .skip(0x6000)
-            .position(|&word| word != 0x1234),
-        None
-    );
+    assert_eq!(first_written_from(&video, 0x6000), None);
     assert_eq!(video.finish_standard_objects(&graphics.sprites), Some(()));
     let played_objects = video.video.memory.vram.as_slice().get(0x6000..0x7700);
     assert!(
@@ -748,40 +722,51 @@ fn arrival_publishes_common_sprites_when_the_load_resumes() {
             == finished.vram.get(0x6000..0x7700).expect("native objects"),
         "finished standard objects"
     );
+    assert_eq!(first_written_from(&video, 0x7700), None);
+}
+
+#[cfg(test)]
+fn check_resumed_readiness(prior: &FrameRecord, interrupted: &FrameRecord, finished: &FrameRecord) {
     assert_eq!(
-        video
-            .video
-            .memory
-            .vram
-            .as_slice()
-            .iter()
-            .skip(0x7700)
-            .position(|&word| word != 0x1234),
-        None
+        super::arrival::start(prior, interrupted),
+        Ok(Readiness::StandardBackground)
     );
+    assert_eq!(
+        super::arrival::start(interrupted, finished),
+        Ok(Readiness::StandardObjectsFinished)
+    );
+    let mut unrelated = finished.clone();
+    unrelated.ppu.dma[1].fill(0);
+    assert_eq!(
+        super::arrival::start(interrupted, &unrelated),
+        Ok(Readiness::StandardObjectsFinished)
+    );
+}
+
+#[cfg(test)]
+fn first_written_from(video: &RoomVideo, start: usize) -> Option<usize> {
+    video
+        .video
+        .memory
+        .vram
+        .as_slice()
+        .iter()
+        .skip(start)
+        .position(|&word| word != 0x1234)
 }
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn arrival_stages_enemy_tiles_before_publication() {
-    use super::{Run, ordinary};
-    use game::production::played::room_video::EnemyStaging;
-
     let sources = sources();
     let lock = read_lock(&sources).unwrap();
-    let mut boot = open_rows(&sources, &lock, "any-power-on").unwrap();
-    assert_eq!(admit_enemy_staging(&boot.record(0).unwrap().wram), None);
-    assert_eq!(
-        admit_enemy_staging(&boot.record(257).unwrap().wram),
-        Some(EnemyStaging::Cleared)
-    );
+    check_boot_staging(&sources, &lock);
 
-    let row = "any-ceres-arrival";
-    let mut rows = open_rows(&sources, &lock, row).unwrap();
+    let mut rows = open_rows(&sources, &lock, "any-ceres-arrival").unwrap();
     let seed = rows.record(0).unwrap();
-    let content = ordinary::Content::load(&sources.rom).unwrap();
+    let content = super::ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = crate::replay::played::witnesses::indexed().unwrap();
-    let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
+    let mut run = super::Run::from_record(&seed, &content, &witnesses).unwrap();
     play_span(&mut run, &mut rows, seed, 1..=105).unwrap();
     assert!(run.view().unwrap().video.staged_enemy_tiles().is_none());
 
@@ -798,45 +783,23 @@ fn arrival_stages_enemy_tiles_before_publication() {
             .map(<[_]>::len),
         Some(0)
     );
+    resume_enemy_staging(&mut run, &mut rows);
+}
+
+#[cfg(test)]
+fn resume_enemy_staging(run: &mut super::Run<'_>, rows: &mut super::rows::Rows<'_>) {
     let before_resume = rows.record(183).unwrap();
     let resume_controller = seed_controller(&before_resume).unwrap();
     let mut occupied = run.clone();
-    occupied.edit_room(|game::production::RoomSnapshot { video: room, .. }| {
-        room.video
-            .memory
-            .vram
-            .as_mut_slice()
-            .get_mut(0x6c00..0x8000)
-            .expect("occupied enemy art")
-            .fill(u16::MAX);
-    });
+    occupied.edit_room(occupy_enemy_art);
     let _ = rows
         .replay(
             Playback::new(before_resume, resume_controller, 184..=188),
             None,
             |mut restored, turn, _| {
-                let _ = turn.fields(&mut run)?;
-                let _ = turn.fields(&mut occupied)?;
-                let end = usize::try_from(turn.cut - 183).unwrap() * 0x400;
-                let native = turn
-                    .current
-                    .vram
-                    .get(0x6c00..0x6c00 + end)
-                    .expect("native enemy art");
-                for candidate in [&run, &occupied] {
-                    let sampled = candidate.view()?.video.uploaded_enemy_tiles();
-                    assert!(
-                        sampled == Some(native),
-                        "encoded enemy art at cut {}",
-                        turn.cut
-                    );
-                }
+                check_enemy_upload(run, &mut occupied, &turn)?;
                 if let Some(reloaded) = &mut restored {
-                    let _ = turn.fields(reloaded)?;
-                    assert!(
-                        super::rows::Turn::is_same_room(reloaded, &run),
-                        "restore preserved the staged source"
-                    );
+                    check_reloaded_staging(reloaded, run, &turn)?;
                 } else if turn.cut == 185 {
                     restored = Some(run.restore_room(turn.cut)?);
                 }
@@ -844,6 +807,124 @@ fn arrival_stages_enemy_tiles_before_publication() {
             },
         )
         .unwrap();
+}
+
+#[cfg(test)]
+fn retained_platform(
+    run: &super::Run<'_>,
+    restored: &super::Run<'_>,
+) -> game::production::blackout::Platform {
+    let pending_platform = run.view().unwrap().video.pending_platform().unwrap();
+    let restored_platform = restored.view().unwrap().video.pending_platform().unwrap();
+    assert!(
+        pending_platform == restored_platform,
+        "restore retains the prepared platform look"
+    );
+    pending_platform
+}
+
+#[cfg(test)]
+fn check_published_oam(
+    video: &Video,
+    mut finished: game::state::video::NmiBatch,
+    completed_record: &FrameRecord,
+    owned: core::ops::Range<usize>,
+) {
+    finished.finalise_oam().unwrap();
+    assert!(
+        video.memory.oam == finished.oam,
+        "publish the interrupted OAM once"
+    );
+    assert_eq!(video.batch.sprites.0, 0);
+    assert!(
+        packed_oam(&oam_bytes(&video.memory.oam), owned.clone())
+            == packed_oam(&completed_record.oam, owned),
+        "complete published prefix at hall 240"
+    );
+}
+
+#[cfg(test)]
+fn check_prepared_prefix(
+    pending: &game::state::video::NmiBatch,
+    interrupted: &FrameRecord,
+) -> core::ops::Range<usize> {
+    let native_count = super::super::blackout::word(&interrupted.wram, 0x0590).unwrap();
+    assert_eq!(pending.sprites.0.strict_mul(4), native_count);
+    let owned = 0..usize::from(pending.sprites.0);
+    let native = interrupted
+        .wram
+        .get(super::super::ridley_warning_native::SHADOW_OAM)
+        .unwrap();
+    assert!(
+        packed_oam(&oam_bytes(&pending.oam), owned.clone()) == packed_oam(native, owned.clone()),
+        "complete prepared prefix at hall 239"
+    );
+    owned
+}
+
+#[cfg(test)]
+fn check_boot_staging(sources: &super::Sources, lock: &crate::lock::Lock) {
+    use game::production::played::room_video::EnemyStaging;
+    let mut boot = open_rows(sources, lock, "any-power-on").unwrap();
+    assert_eq!(admit_enemy_staging(&boot.record(0).unwrap().wram), None);
+    assert_eq!(
+        admit_enemy_staging(&boot.record(257).unwrap().wram),
+        Some(EnemyStaging::Cleared)
+    );
+}
+
+#[cfg(test)]
+fn occupy_enemy_art(
+    game::production::RoomSnapshot { video: room, .. }: &mut game::production::RoomSnapshot,
+) {
+    room.video
+        .memory
+        .vram
+        .as_mut_slice()
+        .get_mut(0x6c00..0x8000)
+        .expect("occupied enemy art")
+        .fill(u16::MAX);
+}
+
+#[cfg(test)]
+fn check_enemy_upload(
+    run: &mut super::Run<'_>,
+    occupied: &mut super::Run<'_>,
+    turn: &super::rows::Turn<'_>,
+) -> Result<(), Outcome> {
+    let _ = turn.fields(run)?;
+    let _ = turn.fields(occupied)?;
+    let end = usize::try_from(turn.cut.strict_sub(183))
+        .unwrap()
+        .strict_mul(0x400);
+    let native = turn
+        .current
+        .vram
+        .get(0x6c00..0x6c00_usize.strict_add(end))
+        .expect("native enemy art");
+    sampled_enemy_art(run, native, turn.cut)?;
+    sampled_enemy_art(occupied, native, turn.cut)
+}
+
+#[cfg(test)]
+fn sampled_enemy_art(candidate: &super::Run<'_>, native: &[u16], cut: u64) -> Result<(), Outcome> {
+    let sampled = candidate.view()?.video.uploaded_enemy_tiles();
+    assert!(sampled == Some(native), "encoded enemy art at cut {cut}");
+    Ok(())
+}
+
+#[cfg(test)]
+fn check_reloaded_staging(
+    reloaded: &mut super::Run<'_>,
+    run: &super::Run<'_>,
+    turn: &super::rows::Turn<'_>,
+) -> Result<(), Outcome> {
+    let _ = turn.fields(reloaded)?;
+    assert!(
+        super::rows::Turn::is_same_room(reloaded, run),
+        "restore preserved the staged source"
+    );
+    Ok(())
 }
 
 const PLATFORM_CELLS: core::ops::Range<usize> = 0x060e..0x0612;
@@ -1008,21 +1089,12 @@ impl ComparedField {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn return_hall_prepares_then_publishes_the_shaft_picture() {
-    let row = "chain-any-0010-DF8D";
     let fixture = super::tests::RoomFixture::load().unwrap();
-    let (mut run, mut rows, seed) = fixture.start(row, 0).unwrap();
+    let (mut run, mut rows, seed) = fixture.start("chain-any-0010-DF8D", 0).unwrap();
     play_span(&mut run, &mut rows, seed, 1..=238).unwrap();
     let prior = rows.record(238).unwrap();
-    let initial_controller = seed_controller(&prior).unwrap();
     let before = run.view().unwrap().video.video.memory.clone();
-    assert_eq!(
-        run.through(
-            &mut rows,
-            Playback::new(prior, initial_controller, 239..=239)
-        )
-        .unwrap(),
-        ReplayStop::expected_end(1)
-    );
+    play_span(&mut run, &mut rows, prior, 239..=239).unwrap();
     assert!(
         run.view().unwrap().video.video.memory == before,
         "the interrupted cut holds physical video"
@@ -1030,67 +1102,22 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
 
     let mut restored = run.restore_room(239).unwrap();
     let pending = run.view().unwrap().video.video.batch.clone();
-
     let clocks = |current: &super::Run| {
         super::shaft_native::clocks(&current.view().unwrap().state.station.actors)
             .collect::<Vec<_>>()
     };
-    let pending_platform = run.view().unwrap().video.pending_platform().unwrap();
-    let restored_platform = restored.view().unwrap().video.pending_platform().unwrap();
-    assert!(
-        pending_platform == restored_platform,
-        "restore retains the prepared platform look"
-    );
+    let pending_platform = retained_platform(&run, &restored);
     let before_clocks = clocks(&run);
     let interrupted = rows.record(239).unwrap();
-    let native_count = super::super::blackout::word(&interrupted.wram, 0x0590).unwrap();
-    assert_eq!(pending.sprites.0 * 4, native_count);
-    let owned = 0..usize::from(pending.sprites.0);
-    let sprites = super::super::sprites::packed_oam;
-    let oam = super::super::sprites::oam_bytes;
-    let native = interrupted
-        .wram
-        .get(super::super::ridley_warning_native::SHADOW_OAM)
-        .unwrap();
-    assert!(
-        sprites(&oam(&pending.oam), owned.clone()) == sprites(native, owned.clone()),
-        "complete prepared prefix at hall 239"
-    );
-
-    let interrupted_controller = seed_controller(&interrupted).unwrap();
-    assert_eq!(
-        run.through(
-            &mut rows,
-            Playback::new(interrupted.clone(), interrupted_controller, 240..=240)
-        )
-        .unwrap(),
-        ReplayStop::expected_end(1)
-    );
-    assert_eq!(
-        restored
-            .through(
-                &mut rows,
-                Playback::new(interrupted, interrupted_controller, 240..=240)
-            )
-            .unwrap(),
-        ReplayStop::expected_end(1)
-    );
+    let owned = check_prepared_prefix(&pending, &interrupted);
+    play_span(&mut run, &mut rows, interrupted.clone(), 240..=240).unwrap();
+    play_span(&mut restored, &mut rows, interrupted, 240..=240).unwrap();
     let video = &run.view().unwrap().video.video;
-    let mut finished = pending;
-    finished.finalise_oam().unwrap();
-    assert!(
-        video.memory.oam == finished.oam,
-        "publish the interrupted OAM once"
-    );
-    assert_eq!(video.batch.sprites.0, 0);
     let completed_record = rows.record(240).unwrap();
+    check_published_oam(video, pending, &completed_record, owned);
     assert!(
         pending_platform.tiles == platform_tiles(&completed_record.vram, 240).unwrap(),
         "the next picture consumes the prepared platform look",
-    );
-    assert!(
-        sprites(&oam(&video.memory.oam), owned.clone()) == sprites(&completed_record.oam, owned),
-        "complete published prefix at hall 240"
     );
 
     assert_eq!(clocks(&run), before_clocks);
@@ -1284,13 +1311,31 @@ fn arrival_display_events_match_native_cuts() {
     }
 }
 
+#[cfg(test)]
+const ENEMY_SHEETS_START: usize = 0x6d00;
+
+#[cfg(test)]
+fn check_doorway_sheets(published: &Video, before: &[u16], current: &FrameRecord) {
+    let published_words = published.memory.vram.as_slice();
+    let (retained_words, enemy_sheets) = published_words
+        .split_at_checked(ENEMY_SHEETS_START)
+        .unwrap();
+    let (before_retained_words, _) = before.split_at_checked(ENEMY_SHEETS_START).unwrap();
+    assert!(
+        retained_words == before_retained_words,
+        "the doorway preserves the preceding VRAM"
+    );
+    assert!(
+        Some(enemy_sheets) == current.vram.get(ENEMY_SHEETS_START..),
+        "the doorway publishes both sheets"
+    );
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn ridley_doorway_publishes_the_selected_enemy_sheets() {
-    const ENEMY_SHEETS_START: usize = 0x6d00;
-    let row = "chain-any-0005-E06B";
     let fixture = super::tests::RoomFixture::load().unwrap();
-    let (mut run, mut rows, seed) = fixture.start(row, 0).unwrap();
+    let (mut run, mut rows, seed) = fixture.start("chain-any-0005-E06B", 0).unwrap();
     play_span(&mut run, &mut rows, seed, 1..=177).unwrap();
     let before = run
         .view()
@@ -1310,19 +1355,7 @@ fn ridley_doorway_publishes_the_selected_enemy_sheets() {
     );
     play_span(&mut run, &mut rows, prior, 178..=178).unwrap();
     let published = &run.view().unwrap().video.video;
-    let published_words = published.memory.vram.as_slice();
-    let (retained_words, enemy_sheets) = published_words
-        .split_at_checked(ENEMY_SHEETS_START)
-        .unwrap();
-    let (before_retained_words, _) = before.split_at_checked(ENEMY_SHEETS_START).unwrap();
-    assert!(
-        retained_words == before_retained_words,
-        "the doorway preserves the preceding VRAM"
-    );
-    assert!(
-        Some(enemy_sheets) == current.vram.get(ENEMY_SHEETS_START..),
-        "the doorway publishes both sheets"
-    );
+    check_doorway_sheets(published, &before, &current);
 
     let restored: Box<Video> =
         canonical::from_bytes(&canonical::try_to_bytes(published).unwrap()).unwrap();
