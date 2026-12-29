@@ -116,6 +116,6 @@ impl play::TouchdownReceivers for TouchdownPublications<'_> {
     }
 }
 
-const fn unsupported_air(UnsupportedAir: UnsupportedAir) -> ProductionFault {
+const fn unsupported_air(_: UnsupportedAir) -> ProductionFault {
     ProductionFault::Unsupported(Unsupported::MovementTouchdownAir)
 }
