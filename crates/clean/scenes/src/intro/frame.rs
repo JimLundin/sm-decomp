@@ -349,20 +349,27 @@ fn take_picture_events(
     rules: Rules,
     report: &mut IntroReport,
 ) -> Option<TypedStep> {
-    let mut latest_letter = None;
-    for event in events {
-        match event {
-            program::Event::Signal(&signal) => state.take_signal(signal, rules, report),
-            program::Event::Show {
-                step,
-                shows: &Shows::Text(letter),
-            } => {
-                latest_letter = Some(TypedStep { step, letter });
-            }
-            program::Event::Show { .. } | program::Event::Spawn(_) => {}
+    let typed = |latest, event| take_picture_event(state, &event, rules, report).or(latest);
+    events.into_iter().fold(None, typed)
+}
+
+fn take_picture_event(
+    state: &mut IntroState,
+    event: &program::Event<'_, IntroPictures>,
+    rules: Rules,
+    report: &mut IntroReport,
+) -> Option<TypedStep> {
+    match *event {
+        program::Event::Signal(&signal) => {
+            state.take_signal(signal, rules, report);
+            None
         }
+        program::Event::Show {
+            step,
+            shows: &Shows::Text(letter),
+        } => Some(TypedStep { step, letter }),
+        program::Event::Show { .. } | program::Event::Spawn(_) => None,
     }
-    latest_letter
 }
 
 impl<S> ScriptPlace<S> {
