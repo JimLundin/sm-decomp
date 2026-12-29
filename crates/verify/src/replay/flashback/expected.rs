@@ -175,14 +175,13 @@ impl<const N: usize> PictureGroup<N> {
     ) -> Result<(), Outcome> {
         let palette_bits = self.palette << 9;
         for picture in self.images.iter().copied().filter(|&picture| picture != 0) {
-            let bad = || data_failure(None, "flashback observed OAM mask source");
             let at = RomAddress::new(0x8c, picture);
-            let [lo, hi] =
-                <[u8; 2]>::try_from(rom.read(at, 2).map_err(|_| bad())?).map_err(|_| bad())?;
+            let [lo, hi] = <[u8; 2]>::try_from(rom.read(at, 2).map_err(|_| missing_mask_source())?)
+                .map_err(|_| missing_mask_source())?;
             let size = usize::from(u16::from_le_bytes([lo, hi])).saturating_mul(5);
             let entries = rom
-                .read(at.advance(2).ok_or_else(bad)?, size)
-                .map_err(|_| bad())?;
+                .read(at.advance(2).ok_or_else(missing_mask_source)?, size)
+                .map_err(|_| missing_mask_source())?;
             let (pieces, _) = entries.as_chunks::<5>();
             let attributes = pieces
                 .iter()
@@ -191,6 +190,10 @@ impl<const N: usize> PictureGroup<N> {
         }
         Ok(())
     }
+}
+
+fn missing_mask_source() -> Outcome {
+    data_failure(None, "flashback observed OAM mask source")
 }
 
 const fn has_objects_enabled(current: &FrameRecord) -> bool {

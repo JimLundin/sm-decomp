@@ -338,7 +338,10 @@ pub(crate) fn run(case: &DoorCase) {
     seed.station.actors.leave();
     assert_eq!(seed.station.actors.vents().next(), None);
     assert_eq!(seed.station.actors.warning(), None);
-    assert!(!seed.arrival.preparing());
+    assert_eq!(
+        seed.arrival.room_preparation(),
+        types::RoomPreparation::Ready
+    );
     assert_eq!(seed.station.escape_shaft, None);
     assert_eq!(seed.station.actors.last_ridley(), None);
     let passage = seed.passage;

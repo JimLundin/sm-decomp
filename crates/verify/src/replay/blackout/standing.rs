@@ -327,19 +327,26 @@ fn native_strip(
         .transpose()
 }
 
+fn missing_standing_art() -> Outcome {
+    data_failure(None, "native standing body art")
+}
+
 fn native_tiles(strip: RomWords, rom: Lorom<'_>) -> Result<Vec<Tile>, Outcome> {
-    let bad = || data_failure(None, "native standing body art");
     let address = RomAddress::new(strip.from.bank, strip.from.offset);
     let bytes = rom
         .read(address, usize::from(strip.words) * 2)
-        .map_err(|_| bad())?;
+        .map_err(|_| missing_standing_art())?;
     let (chunks, _) = bytes.as_chunks::<2>();
     let words: Vec<u16> = chunks.iter().copied().map(u16::from_le_bytes).collect();
     let (tiles, rest) = words.as_chunks::<TILE_WORDS>();
-    if rest.is_empty() { Ok(()) } else { Err(bad()) }?;
+    if rest.is_empty() {
+        Ok(())
+    } else {
+        Err(missing_standing_art())
+    }?;
     tiles
         .iter()
-        .map(|tile| decode_tile(tile).ok_or_else(bad))
+        .map(|tile| decode_tile(tile).ok_or_else(missing_standing_art))
         .collect()
 }
 
