@@ -11,12 +11,8 @@ pub(crate) fn seed(
 ) -> Result<Vec<actors::door::CeresDoor>, Outcome> {
     let slots = ceres::doors(seed)?;
     let roster = movement::roster_slots(seed)?;
-    let refuse = |dependency: &str| Outcome::Unsupported {
-        cut: None,
-        dependency: dependency.into(),
-    };
     if slots.iter().any(|slot| roster.contains(&slot.index())) {
-        Err(refuse(
+        Err(refused(
             "played seed holds a Ceres door among the held actor boxes",
         ))
     } else {
@@ -24,7 +20,7 @@ pub(crate) fn seed(
     }?;
     let first_door = slots.iter().map(|slot| slot.index()).min();
     if matches!(first_door, Some(door) if roster.iter().any(|&held| held > door)) {
-        Err(refuse(
+        Err(refused(
             "played seed holds an actor box in a slot after a Ceres door's",
         ))
     } else {
@@ -46,20 +42,19 @@ pub(super) struct SeededDoors {
     pub(super) roster: Roster,
 }
 
-pub(super) fn seed_with_roster(
-    seed: &[u8],
-    native_boxes: &[Hitbox],
-    return_fetch: Option<&super::seed::ReturnFetch>,
-    content: &game::production::RoomAdmission,
-) -> Result<SeededDoors, Outcome> {
-    let rules = &content.rules().ceres;
-    let program = &content.content().door_program;
-    let slots = ceres::doors(seed)?;
-    let roster = movement::roster_slots(seed)?;
-    let refuse = |dependency: &str| Outcome::Unsupported {
+fn refused(dependency: &str) -> Outcome {
+    Outcome::Unsupported {
         cut: None,
         dependency: dependency.into(),
-    };
+    }
+}
+
+fn active_roster(
+    seed: &[u8],
+    return_fetch: Option<&super::seed::ReturnFetch>,
+    slots: &[ceres::Slot],
+    roster: &[u16],
+) -> Result<Roster, Outcome> {
     let active_roster = if slots.iter().any(|slot| roster.contains(&slot.index())) {
         Roster::CeresDoors
     } else {
@@ -75,7 +70,7 @@ pub(super) fn seed_with_roster(
                     .any(|&index| !slots.iter().any(|slot| slot.index() == index))
                 || roster.array_windows().any(|[first, next]| first >= next)
             {
-                Err(refuse(
+                Err(refused(
                     "played seed holds a Ceres door among the held actor boxes",
                 ))
             } else {
@@ -84,7 +79,7 @@ pub(super) fn seed_with_roster(
         }
         Roster::HeldBoxes => {
             if matches!(first_door, Some(door) if roster.iter().any(|&held| held > door)) {
-                Err(refuse(
+                Err(refused(
                     "played seed holds an actor box in a slot after a Ceres door's",
                 ))
             } else {
@@ -92,6 +87,20 @@ pub(super) fn seed_with_roster(
             }
         }
     }?;
+    Ok(active_roster)
+}
+
+pub(super) fn seed_with_roster(
+    seed: &[u8],
+    native_boxes: &[Hitbox],
+    return_fetch: Option<&super::seed::ReturnFetch>,
+    content: &game::production::RoomAdmission,
+) -> Result<SeededDoors, Outcome> {
+    let rules = &content.rules().ceres;
+    let program = &content.content().door_program;
+    let slots = ceres::doors(seed)?;
+    let roster = movement::roster_slots(seed)?;
+    let active_roster = active_roster(seed, return_fetch, &slots, &roster)?;
     let doors = slots
         .into_iter()
         .map(|slot| ceres::seed(seed, slot, program))
@@ -103,7 +112,7 @@ pub(super) fn seed_with_roster(
             .filter_map(|door| door.blocking(rules, program))
             .eq(native_boxes.iter().copied())
     {
-        Err(refuse(
+        Err(refused(
             "played seed Ceres door boxes differ from the roster",
         ))
     } else {

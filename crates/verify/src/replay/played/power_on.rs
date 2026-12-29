@@ -357,6 +357,20 @@ const fn cut_end(record: &FrameRecord) -> CutEnd {
     }
 }
 
+fn sound_queues(
+    after: &front_end::Screens,
+    record: &FrameRecord,
+) -> Result<screens::SoundQueues, Outcome> {
+    if matches!(after.screen, front_end::Screen::Intro(_))
+        && super::intro::delivery::selected_picture(&record.wram)?
+            == Some(scenes::intro::ScenePicture::Discovery)
+    {
+        Ok(screens::SoundQueues::All)
+    } else {
+        Ok(screens::SoundQueues::Common)
+    }
+}
+
 #[derive(Clone, Copy)]
 struct ObservedCut<'a> {
     previous: &'a FrameRecord,
@@ -891,23 +905,13 @@ impl Run {
         }
     }
 
-    fn compare_screens(
+    fn asked(
         &mut self,
-        after: &front_end::Screens,
         observed: ObservedCut<'_>,
-    ) -> Result<(), Outcome> {
+        sound_queues: screens::SoundQueues,
+    ) -> Result<Option<Asked>, Outcome> {
         let ObservedCut { record, cut, .. } = observed;
-        self.controller = self.controller.read(record);
-        self.compare_pad(record, cut)?;
-        let sound_queues = if matches!(after.screen, front_end::Screen::Intro(_))
-            && super::intro::delivery::selected_picture(&record.wram)?
-                == Some(scenes::intro::ScenePicture::Discovery)
-        {
-            screens::SoundQueues::All
-        } else {
-            screens::SoundQueues::Common
-        };
-        let asked = match (observed.ending, &self.queues) {
+        match (observed.ending, &self.queues) {
             (CutEnd::Finished, Some(queues)) => {
                 let mut played = std::mem::take(&mut self.sounds);
                 played.sort_unstable();
@@ -916,10 +920,22 @@ impl Run {
                     .map_err(|outcome| super::at(cut, outcome))?;
                 self.queues =
                     Some(Queues::read(record).map_err(|outcome| super::at(cut, outcome))?);
-                Some(Asked { expected, played })
+                Ok(Some(Asked { expected, played }))
             }
-            (CutEnd::Unfinished, _) | (CutEnd::Finished, None) => None,
-        };
+            (CutEnd::Unfinished, _) | (CutEnd::Finished, None) => Ok(None),
+        }
+    }
+
+    fn compare_screens(
+        &mut self,
+        after: &front_end::Screens,
+        observed: ObservedCut<'_>,
+    ) -> Result<(), Outcome> {
+        let ObservedCut { record, cut, .. } = observed;
+        self.controller = self.controller.read(record);
+        self.compare_pad(record, cut)?;
+        let sound_queues = sound_queues(after, record)?;
+        let asked = self.asked(observed, sound_queues)?;
         let frame = self
             .production
             .world()

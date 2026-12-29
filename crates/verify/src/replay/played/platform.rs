@@ -371,17 +371,14 @@ fn compare_shaft_hud_backdrop(
     }
 }
 
-fn compare_lit_backdrop(
-    room: &RoomVideo,
-    record: &FrameRecord,
-    split: ViewSplit,
-    cut: u64,
-) -> Result<(), Outcome> {
-    let video = &room.video;
-    let display = crate::ppu::registers(&record.ppu);
+fn hud_rows(split: ViewSplit, cut: u64) -> Result<u16, Outcome> {
     let ViewSplit::HudAbove(ScreenLines(rows)) = split else {
         return Err(data_failure(Some(cut), "shaft HUD backdrop aperture"));
     };
+    Ok(rows)
+}
+
+fn check_hud_mode(record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
     let mode = HUD_DRAW_MODE
         .read(&record.wram)
         .map_err(|_| data_failure(Some(cut), "shaft published HUD mode"))?;
@@ -389,16 +386,35 @@ fn compare_lit_backdrop(
         Ok(())
     } else {
         Err(data_failure(Some(cut), "shaft tiled HUD backdrop"))
-    }?;
+    }
+}
+
+fn painted_layer(
+    room: &RoomVideo,
+    display: &game::state::video::Registers,
+) -> Result<TiledLayer, Outcome> {
+    let video = &room.video;
+    let layout = match room.standard_objects() {
+        Some(_) => &video.committed,
+        None => display,
+    };
+    TiledLayer::at(layout, BACK_LAYER, video.committed.scroll[BACK_LAYER])
+}
+
+fn compare_lit_backdrop(
+    room: &RoomVideo,
+    record: &FrameRecord,
+    split: ViewSplit,
+    cut: u64,
+) -> Result<(), Outcome> {
+    let display = crate::ppu::registers(&record.ppu);
+    let rows = hud_rows(split, cut)?;
+    check_hud_mode(record, cut)?;
     let back = TiledLayer::from_screen(&display, BACK_LAYER)?;
     let front = display.main_screen.contains(Layer::Bg1);
     let viewport = (1..=usize::from(rows)).flat_map(|y| (0..SCREEN_COLUMNS).map(move |x| [x, y]));
-    let colours = video.memory.cgram.map(|CgramWord(word)| word);
-    let layout = match room.standard_objects() {
-        Some(_) => &video.committed,
-        None => &display,
-    };
-    let painted = TiledLayer::at(layout, BACK_LAYER, video.committed.scroll[BACK_LAYER])?;
+    let colours = room.video.memory.cgram.map(|CgramWord(word)| word);
+    let painted = painted_layer(room, &display)?;
     let foreground = TiledLayer::from_screen(&display, FRONT_LAYER)?;
     for point in viewport {
         let foreground_pixel = if front {
@@ -411,7 +427,7 @@ fn compare_lit_backdrop(
             foreground_pixel,
         );
         let actual_pixel = visible_backdrop(
-            painted.pixel(point, video.memory.vram.as_slice(), &colours)?,
+            painted.pixel(point, room.video.memory.vram.as_slice(), &colours)?,
             foreground_pixel,
         );
         if expected == actual_pixel {
