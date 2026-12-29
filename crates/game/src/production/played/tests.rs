@@ -695,17 +695,18 @@ impl RoomFixture {
         }
     }
 
-    fn step(
-        &mut self,
-        frame: Frame<'_>,
-        content: &Content,
-        rules: &Rules,
-    ) -> Result<Outputs, Fault> {
-        self.state.step(
-            (&mut self.room_video, &mut self.clock, &mut self.progress),
-            frame,
-            (content, rules),
-        )
+    fn play(&mut self, inputs: &Inputs, passing: &Passing, content: &Content) -> Outputs {
+        self.state
+            .step(
+                (&mut self.room_video, &mut self.clock, &mut self.progress),
+                Frame {
+                    inputs,
+                    passing,
+                    hud: &hud_frame(),
+                },
+                (content, &rules()),
+            )
+            .unwrap()
     }
 }
 
@@ -720,17 +721,7 @@ fn each_falling_frame_leaves_the_camera_at_her_new_remembered_centre() {
     ] {
         let before = fixture.state.samus.movement.position;
         assert_eq!(fixture.state.camera.seen(), before);
-        let _ = fixture
-            .step(
-                Frame {
-                    inputs: &input,
-                    passing: &passing(),
-                    hud: &hud_frame(),
-                },
-                &content,
-                &rules(),
-            )
-            .unwrap();
+        let _ = fixture.play(&input, &passing(), &content);
         let after = fixture.state.samus.movement.position;
         assert_eq!(after.y, fall);
         assert_eq!(fixture.state.camera.seen(), after);
@@ -766,17 +757,7 @@ fn two_finished_room_frames_draw_twice_and_wrap_their_own_counters() {
         },
     ] {
         let _ = shared_random::advance_random(&mut sequence);
-        let _ = fixture
-            .step(
-                Frame {
-                    inputs: &input,
-                    passing: &passing(),
-                    hud: &hud_frame(),
-                },
-                &content,
-                &rules(),
-            )
-            .unwrap();
+        let _ = fixture.play(&input, &passing(), &content);
         let clock = &fixture.clock;
         assert_eq!(clock.count.0, hud_count);
         assert_eq!(clock.finished_frames, finished);
@@ -796,35 +777,14 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
         )
     });
     let content = content();
-    let rules = rules();
-    let _ = fixture
-        .step(
-            Frame {
-                inputs: &inputs(Buttons::default()),
-                passing: &held_passage(),
-                hud: &hud_frame(),
-            },
-            &content,
-            &rules,
-        )
-        .unwrap();
+    let _ = fixture.play(&inputs(Buttons::default()), &held_passage(), &content);
     assert_eq!(
         fixture.state.passage.doors,
         doors_at(rooms::doors::Phase::Brightening(rooms::doors::FadeTime(14)))
     );
     assert_eq!(fixture.state.samus.last_draw_jump, JumpButton::Up);
 
-    let _ = fixture
-        .step(
-            Frame {
-                inputs: &inputs(JUMP),
-                passing: &completing_passage(),
-                hud: &hud_frame(),
-            },
-            &content,
-            &rules,
-        )
-        .unwrap();
+    let _ = fixture.play(&inputs(JUMP), &completing_passage(), &content);
     assert_eq!(fixture.state.passage.doors, Doors::Play);
     assert_eq!(fixture.state.samus.last_draw_jump, JumpButton::Up);
     assert_eq!(fixture.state.samus.movement.jump_held.frames.0, 0);
@@ -833,17 +793,7 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
         pressed: Buttons::default(),
         ..inputs(JUMP)
     };
-    let _ = fixture
-        .step(
-            Frame {
-                inputs: &input,
-                passing: &passing(),
-                hud: &hud_frame(),
-            },
-            &content,
-            &rules,
-        )
-        .unwrap();
+    let _ = fixture.play(&input, &passing(), &content);
     assert_eq!(fixture.state.samus.last_draw_jump, JumpButton::Held);
     assert_eq!(fixture.state.samus.movement.jump_held.frames.0, 0);
 }
@@ -959,17 +909,7 @@ fn fresh_jump_still_selects_takeoff_when_the_last_draw_held_jump() {
     use types::button::JUMP;
 
     let mut fixture = RoomFixture::new(clock(), grounded);
-    let _ = fixture
-        .step(
-            Frame {
-                inputs: &inputs(JUMP),
-                passing: &passing(),
-                hud: &hud_frame(),
-            },
-            &content(),
-            &rules(),
-        )
-        .unwrap();
+    let _ = fixture.play(&inputs(JUMP), &passing(), &content());
     let samus = &fixture.state.samus.movement;
     assert_eq!(samus.pose.action, Action::TakingOff);
     assert_eq!(samus.jump_held.frames.0, 1);
@@ -993,17 +933,7 @@ fn armed_jump_is_spent_before_the_active_draw_counts() {
         pressed: Buttons::default(),
         ..inputs(JUMP)
     };
-    let _ = fixture
-        .step(
-            Frame {
-                inputs: &input,
-                passing: &passing(),
-                hud: &hud_frame(),
-            },
-            &content(),
-            &rules(),
-        )
-        .unwrap();
+    let _ = fixture.play(&input, &passing(), &content());
 
     let samus = &fixture.state.samus.movement;
     assert_eq!(samus.pose.action, Action::TakingOff);
@@ -1153,27 +1083,9 @@ fn station_rejects_scoped_cartridges_and_binds_movement_before_item_buttons() {
 
 #[test]
 fn production_restores_a_room_and_advances_without_the_original_owner() {
-    use crate::production::{self, Production, SceneContent, SceneFrame};
-    use std::sync::Arc;
+    use crate::production::SceneFrame;
 
-    let content = SceneContent::Played(Arc::new(content()));
-    let rules = production::Rules {
-        played: Some(Arc::new(rules())),
-        ..production::Rules::default()
-    };
-    let room = falling();
-    let mut live = Production::admit_scene_state(
-        crate::State {
-            mode: Some(crate::ModeState::Played(Box::new(room))),
-            frame_clock: Some(clock()),
-            video: Some(crate::VideoState::Room(Box::default())),
-            progress: Some(Progress::default()),
-            ..crate::State::default()
-        },
-        content.clone(),
-        rules.clone(),
-    )
-    .unwrap();
+    let mut live = admitted_falling();
     let inputs = inputs(types::Buttons::default());
     let passing = passing();
     let hud = hud_frame();
@@ -1193,15 +1105,7 @@ fn production_restores_a_room_and_advances_without_the_original_owner() {
     let expected = live.save().unwrap();
     drop(live);
 
-    let mut restored = Production::restore(
-        &saved,
-        production::Content {
-            scene: Some(content),
-            ..production::Content::default()
-        },
-        rules,
-    )
-    .unwrap();
+    let mut restored = restored_falling(&saved);
     assert_eq!(
         restored
             .advance(SceneFrame::Played(frame.into()).into())
@@ -1209,6 +1113,45 @@ fn production_restores_a_room_and_advances_without_the_original_owner() {
         outputs
     );
     assert_eq!(restored.save().unwrap(), expected);
+}
+
+fn played_scene() -> crate::production::SceneContent {
+    crate::production::SceneContent::Played(std::sync::Arc::new(content()))
+}
+
+fn played_rules() -> crate::production::Rules {
+    crate::production::Rules {
+        played: Some(std::sync::Arc::new(rules())),
+        ..crate::production::Rules::default()
+    }
+}
+
+fn restored_falling(saved: &crate::production::SavedProduction) -> crate::production::Production {
+    crate::production::Production::restore(
+        saved,
+        crate::production::Content {
+            scene: Some(played_scene()),
+            ..crate::production::Content::default()
+        },
+        played_rules(),
+    )
+    .unwrap()
+}
+
+fn admitted_falling() -> crate::production::Production {
+    let room = falling();
+    crate::production::Production::admit_scene_state(
+        crate::State {
+            mode: Some(crate::ModeState::Played(Box::new(room))),
+            frame_clock: Some(clock()),
+            video: Some(crate::VideoState::Room(Box::default())),
+            progress: Some(Progress::default()),
+            ..crate::State::default()
+        },
+        played_scene(),
+        played_rules(),
+    )
+    .unwrap()
 }
 
 impl State {
@@ -1364,13 +1307,7 @@ fn advance_shutter(
 
 #[test]
 fn selected_population_commits_the_supplementary_turn_once() {
-    let fixture = actors::PopulationEntry {
-        family: actors::ActorFamily::Shutter,
-        place: Pair {
-            x: Wrapping(80),
-            y: Wrapping(108),
-        },
-    };
+    let fixture = seed_entry(actors::ActorFamily::Shutter);
     let SupplementaryFixture {
         mut room,
         mut video,
@@ -1379,12 +1316,7 @@ fn selected_population_commits_the_supplementary_turn_once() {
     let progress = Progress::default();
     let rules = rules();
     let clock = clock();
-    room.load_whole_at_seed(
-        (&mut video, clock, &progress),
-        types::DoorwayId(0),
-        (&content, &rules),
-    )
-    .unwrap();
+    load_at_seed(&mut room, &mut video, &progress, &content).unwrap();
     assert_eq!(room.station.supplementary.blocking().len(), 1);
     let approaching = State {
         samus: approaching_shutter(&room.samus),
@@ -1460,16 +1392,10 @@ fn selected_population_commits_the_supplementary_turn_once() {
 
 #[test]
 fn ordinary_loading_distinguishes_empty_and_unknown_populations() {
-    let fixture = actors::PopulationEntry {
-        family: actors::ActorFamily::Other {
-            species: actors::Species(7),
-            parameters: [0, 0],
-        },
-        place: Pair {
-            x: Wrapping(80),
-            y: Wrapping(108),
-        },
-    };
+    let fixture = seed_entry(actors::ActorFamily::Other {
+        species: actors::Species(7),
+        parameters: [0, 0],
+    });
     let SupplementaryFixture {
         room: mut control,
         video: mut control_video,
@@ -1481,26 +1407,25 @@ fn ordinary_loading_distinguishes_empty_and_unknown_populations() {
         content: unknown_content,
     } = supplementary_fixture(Some(fixture));
     let progress = Progress::default();
-    let rules = rules();
-    control
-        .load_whole_at_seed(
-            (&mut control_video, clock(), &progress),
-            types::DoorwayId(0),
-            (&control_content, &rules),
-        )
-        .unwrap();
+    load_at_seed(
+        &mut control,
+        &mut control_video,
+        &progress,
+        &control_content,
+    )
+    .unwrap();
     assert_eq!(
         control.station.supplementary,
         actors::SupplementaryActors::empty()
     );
     assert_eq!(
-        unknown
-            .load_whole_at_seed(
-                (&mut unknown_video, clock(), &progress),
-                types::DoorwayId(0),
-                (&unknown_content, &rules),
-            )
-            .err(),
+        load_at_seed(
+            &mut unknown,
+            &mut unknown_video,
+            &progress,
+            &unknown_content
+        )
+        .err(),
         Some(super::Fault::RoomLoad(
             rooms::RoomLoadRefusal::FamilyNotTaken
         ))
@@ -1516,36 +1441,9 @@ fn room_loading_uses_ceres_defeat_before_placing_actors_or_haze() {
     let mut progress = Progress::default();
     progress.defeated[Area::Brinstar].insert(BossKind::MainBoss);
     progress.defeated[Area::Ceres].insert(BossKind::MiniBoss);
-    let ridley = actors::PopulationEntry {
-        family: actors::ActorFamily::Ridley,
-        place: Pair {
-            x: Wrapping(80),
-            y: Wrapping(108),
-        },
-    };
-    let load = |area, haze, actor, saved_progress| {
-        let SupplementaryFixture {
-            room: mut state,
-            mut video,
-            mut content,
-        } = supplementary_fixture(actor);
-        state.station.enter_stage(Stage::Escape);
-        let mut plans = content.loader.into_plans();
-        let plan = plans.rooms.get_mut(&state.passage.room.id).unwrap();
-        plan.area = area;
-        plan.usual.haze = haze;
-        content.loader = plans.prepare();
-        state
-            .load_whole_at_seed(
-                (&mut video, clock(), saved_progress),
-                types::DoorwayId(0),
-                (&content, &rules()),
-            )
-            .unwrap();
-        state
-    };
+    let ridley = seed_entry(actors::ActorFamily::Ridley);
 
-    let placed = load(Area::Ceres, HazePlacement::Ceres, Some(ridley), &progress);
+    let placed = escape_load(Area::Ceres, HazePlacement::Ceres, Some(ridley), &progress);
     assert_eq!(placed.passage.room.entry.haze, Haze::Ordinary);
     assert_eq!(placed.station.stage, Stage::Calm);
     assert_ne!(
@@ -1554,13 +1452,13 @@ fn room_loading_uses_ceres_defeat_before_placing_actors_or_haze() {
         "placed.station.actors.last_ridley() must not be None"
     );
 
-    let escaping = load(Area::Ceres, HazePlacement::Ceres, None, &progress);
+    let escaping = escape_load(Area::Ceres, HazePlacement::Ceres, None, &progress);
     assert_eq!(escaping.passage.room.entry.haze, Haze::Ordinary);
     assert_eq!(escaping.station.stage, Stage::Escape);
 
     let mut defeated = progress.clone();
     defeated.defeated[Area::Ceres].insert(BossKind::MainBoss);
-    let cleared = load(Area::Ceres, HazePlacement::Ceres, Some(ridley), &defeated);
+    let cleared = escape_load(Area::Ceres, HazePlacement::Ceres, Some(ridley), &defeated);
     assert_eq!(cleared.passage.room.entry.haze, Haze::Red);
     assert_eq!(
         cleared.station.actors.last_ridley(),
@@ -1568,9 +1466,66 @@ fn room_loading_uses_ceres_defeat_before_placing_actors_or_haze() {
         "cleared.station.actors.last_ridley() must be None"
     );
 
-    let elsewhere = load(Area::Brinstar, HazePlacement::None, None, &defeated);
+    let elsewhere = escape_load(Area::Brinstar, HazePlacement::None, None, &defeated);
     assert_eq!(elsewhere.passage.room.area, Area::Brinstar);
     assert_eq!(elsewhere.passage.room.entry.haze, Haze::Absent);
+}
+
+fn escape_load(
+    area: types::Area,
+    haze: rooms::loader::HazePlacement,
+    actor: Option<actors::PopulationEntry>,
+    saved_progress: &Progress,
+) -> State {
+    let SupplementaryFixture {
+        room: mut state,
+        mut video,
+        mut content,
+    } = supplementary_fixture(actor);
+    state.station.enter_stage(Stage::Escape);
+    let mut plans = content.loader.into_plans();
+    let plan = plans.rooms.get_mut(&state.passage.room.id).unwrap();
+    plan.area = area;
+    plan.usual.haze = haze;
+    content.loader = plans.prepare();
+    load_at_seed(&mut state, &mut video, saved_progress, &content).unwrap();
+    state
+}
+
+const fn stray_enemy() -> types::Hitbox {
+    types::Hitbox {
+        centre: Pair {
+            x: Wrapping(10),
+            y: Wrapping(20),
+        },
+        radius: Pair {
+            x: Wrapping(2),
+            y: Wrapping(3),
+        },
+    }
+}
+
+const fn seed_entry(family: actors::ActorFamily) -> actors::PopulationEntry {
+    actors::PopulationEntry {
+        family,
+        place: Pair {
+            x: Wrapping(80),
+            y: Wrapping(108),
+        },
+    }
+}
+
+fn load_at_seed(
+    room: &mut State,
+    video: &mut super::room_video::RoomVideo,
+    progress: &Progress,
+    content: &Content,
+) -> Result<(), Fault> {
+    room.load_whole_at_seed(
+        (video, clock(), progress),
+        types::DoorwayId(0),
+        (content, &rules()),
+    )
 }
 
 struct SupplementaryFixture {
@@ -1617,44 +1572,20 @@ fn supplementary_fixture(fixture: Option<actors::PopulationEntry>) -> Supplement
 
 #[test]
 fn a_late_seed_refusal_keeps_the_previous_room_and_video_for_retry() {
-    let vent = actors::PopulationEntry {
-        family: actors::ActorFamily::Vent(actors::vent::VentMount::Facing(
-            actors::vent::puff::VentFacing::Up,
-        )),
-        place: Pair {
-            x: Wrapping(80),
-            y: Wrapping(108),
-        },
-    };
+    let vent = seed_entry(actors::ActorFamily::Vent(actors::vent::VentMount::Facing(
+        actors::vent::puff::VentFacing::Up,
+    )));
     let SupplementaryFixture {
         room: mut state,
         mut video,
         content: rejected,
     } = supplementary_fixture(Some(vent));
     state.passage.map_room.cell.y = 93;
-    state.passage.room.enemies.push(types::Hitbox {
-        centre: Pair {
-            x: Wrapping(10),
-            y: Wrapping(20),
-        },
-        radius: Pair {
-            x: Wrapping(2),
-            y: Wrapping(3),
-        },
-    });
+    state.passage.room.enemies.push(stray_enemy());
     let before = state.clone();
     let original_video = video.clone();
-    let load = |candidate_state: &mut State,
-                candidate_video: &mut super::room_video::RoomVideo,
-                content| {
-        candidate_state.load_whole_at_seed(
-            (candidate_video, clock(), &Progress::default()),
-            types::DoorwayId(0),
-            (content, &rules()),
-        )
-    };
     assert_eq!(
-        load(&mut state, &mut video, &rejected).err(),
+        load_at_seed(&mut state, &mut video, &Progress::default(), &rejected).err(),
         Some(Fault::FamiliesDrawAtSeed)
     );
     assert_eq!(state, before);
@@ -1662,8 +1593,14 @@ fn a_late_seed_refusal_keeps_the_previous_room_and_video_for_retry() {
     let accepted = supplementary_fixture(None).content;
     let mut control = before;
     let mut control_video = original_video;
-    load(&mut control, &mut control_video, &accepted).unwrap();
-    load(&mut state, &mut video, &accepted).unwrap();
+    load_at_seed(
+        &mut control,
+        &mut control_video,
+        &Progress::default(),
+        &accepted,
+    )
+    .unwrap();
+    load_at_seed(&mut state, &mut video, &Progress::default(), &accepted).unwrap();
     assert_eq!(state, control);
     assert_eq!(video, control_video);
     assert_eq!(state.passage.map_room.cell, Pair { x: 0, y: 1 });
