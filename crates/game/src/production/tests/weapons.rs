@@ -486,7 +486,7 @@ fn terrain_refusal_rolls_back_firing_and_a_staged_muzzle_impact_before_retry() {
         let saved = production.save().unwrap();
         assert_eq!(
             muzzle_advance(&mut production, &refused_world),
-            Err(ProductionFault::Unsupported(Unsupported::ReactiveBeamWorld))
+            Err(REACTIVE_WORLD)
         );
         assert_eq!(production.state(), &before);
         assert_eq!(production.save().unwrap(), saved);
@@ -578,62 +578,14 @@ fn assert_impact_held(held: &projectiles::State) {
 
 #[test]
 fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() {
-    use crate::production::{intro_missile_scope, played::intro_missiles};
-    use crate::{IntroState, ModeState};
-    use data::level::{BlockKind, Bts};
-    use types::supplies::Stock;
+    use crate::production::intro_missile_scope;
 
-    let art = projectile::IntroMissile {
-        sheet: sheet(),
-        flight: clip(projectiles::ClipEnding::RepeatFrom(
-            projectiles::ClipFrame::new(0, 1).unwrap(),
-        )),
-        impact: clip(projectiles::ClipEnding::Remove),
-        damage: projectiles::Damage::try_from(37).unwrap(),
-        exhaust_offset: projectile::Offset { x: 0, y: 0 },
-        exhaust: Vec::from([projectile::ExhaustFrame {
-            hold: 1.try_into().unwrap(),
-            look: data::spritemap::SpriteAttributes::default(),
-        }]),
-    };
-    let content = Content {
-        projectiles: Some(ProjectileContent::IntroMissiles(Box::new(
-            intro_missiles::Content::new(art, content()).unwrap(),
-        ))),
-        ..Content::default()
-    };
+    let content = intro_missile_content();
     let rules = ProductionRules::default();
-    let start = State {
-        projectiles: Some(Box::new(projectiles::State::newly_created())),
-        mode: Some(ModeState::Intro(IntroState::Missiles(Box::new(
-            intro_missile_scope::State {
-                stock: Stock {
-                    count: 1,
-                    capacity: 3,
-                },
-                selection: ::hud::Selection::OneShot(intro_missiles::ITEM),
-                protection: 2,
-                pending: Some(crate::state::video::Oam::default()),
-            },
-        )))),
-        ..State::default()
-    };
-    let mut production = Production::admit(
-        (
-            Box::new(start.clone()),
-            types::set_of([System::Projectiles]),
-        ),
-        content.clone(),
-        rules.clone(),
-    )
-    .unwrap();
-    let input = firing(projectiles::CannonInput {
-        shoot: projectiles::ShootButton::Held,
-        new_press: projectiles::ShootPress::New,
-        ..cannon(projectiles::MuzzleAim::Aimed(FiringDirection::Left))
-    });
-    let cells = with_block(&open_cells(), 8 * 16 + 7, BlockKind::SpecialAir(Bts(0)));
-    let refused_world = QuietBeamWorld::new(16, 16, &cells).unwrap();
+    let start = one_missile_start();
+    let mut production = admit_missiles(&start, content.clone(), rules.clone());
+    let input = left_missile_input();
+    let refused_world = refused_missile_world();
     let turn = intro_missile_scope::Turn {
         update: &input,
         release: projectiles::MissileRelease::Allowed,
@@ -645,10 +597,7 @@ fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() 
         presentation: intro_missile_scope::Presentation::DrawAndPublish(input.camera),
     };
     let saved = production.save().unwrap();
-    assert_eq!(
-        production.advance(attempt.into()),
-        Err(ProductionFault::Unsupported(Unsupported::ReactiveBeamWorld))
-    );
+    assert_eq!(production.advance(attempt.into()), Err(REACTIVE_WORLD));
     assert_eq!(production.state(), &start);
     assert_eq!(production.save().unwrap(), saved);
 
@@ -665,12 +614,94 @@ fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() 
     let output = production.advance(retry.into()).unwrap();
     assert_eq!(restored.advance(retry.into()), Ok(output.clone()));
     assert_eq!(production.state(), restored.state());
-    let report = output
-        .projectiles
+    assert_point_contact(output.projectiles);
+    assert_missile_spent(&production);
+}
+
+const REACTIVE_WORLD: ProductionFault =
+    ProductionFault::Unsupported(Unsupported::ReactiveBeamWorld);
+
+fn refused_missile_world() -> QuietBeamWorld {
+    use data::level::{BlockKind, Bts};
+    let cells = with_block(&open_cells(), 8 * 16 + 7, BlockKind::SpecialAir(Bts(0)));
+    QuietBeamWorld::new(16, 16, &cells).unwrap()
+}
+
+fn assert_point_contact(projectiles: Option<ProjectileOutputs>) {
+    let report = projectiles
         .and_then(ProjectileOutputs::intro_missiles)
         .expect("intro missile turn");
     assert_eq!(report.point_contacts, 1);
     assert_ne!(report.sprites, None, "report.sprites must not be None");
+}
+
+fn intro_missile_content() -> Content {
+    use crate::production::played::intro_missiles;
+    let art = projectile::IntroMissile {
+        sheet: sheet(),
+        flight: clip(projectiles::ClipEnding::RepeatFrom(
+            projectiles::ClipFrame::new(0, 1).unwrap(),
+        )),
+        impact: clip(projectiles::ClipEnding::Remove),
+        damage: projectiles::Damage::try_from(37).unwrap(),
+        exhaust_offset: projectile::Offset { x: 0, y: 0 },
+        exhaust: Vec::from([projectile::ExhaustFrame {
+            hold: 1.try_into().unwrap(),
+            look: data::spritemap::SpriteAttributes::default(),
+        }]),
+    };
+    Content {
+        projectiles: Some(ProjectileContent::IntroMissiles(Box::new(
+            intro_missiles::Content::new(art, content()).unwrap(),
+        ))),
+        ..Content::default()
+    }
+}
+
+fn one_missile_start() -> State {
+    use crate::production::intro_missile_scope;
+    use crate::production::played::intro_missiles;
+    use crate::{IntroState, ModeState};
+    use types::supplies::Stock;
+    State {
+        projectiles: Some(Box::new(projectiles::State::newly_created())),
+        mode: Some(ModeState::Intro(IntroState::Missiles(Box::new(
+            intro_missile_scope::State {
+                stock: Stock {
+                    count: 1,
+                    capacity: 3,
+                },
+                selection: ::hud::Selection::OneShot(intro_missiles::ITEM),
+                protection: 2,
+                pending: Some(crate::state::video::Oam::default()),
+            },
+        )))),
+        ..State::default()
+    }
+}
+
+fn admit_missiles(start: &State, content: Content, rules: ProductionRules) -> Production {
+    Production::admit(
+        (
+            Box::new(start.clone()),
+            types::set_of([System::Projectiles]),
+        ),
+        content,
+        rules,
+    )
+    .unwrap()
+}
+
+fn left_missile_input() -> projectiles::UpdateInput {
+    firing(projectiles::CannonInput {
+        shoot: projectiles::ShootButton::Held,
+        new_press: projectiles::ShootPress::New,
+        ..cannon(projectiles::MuzzleAim::Aimed(FiringDirection::Left))
+    })
+}
+
+fn assert_missile_spent(production: &Production) {
+    use crate::ModeState;
     let mode = production.state().mode.as_ref();
     let held = mode
         .and_then(ModeState::intro_missiles)
@@ -742,19 +773,11 @@ fn door(x: u16) -> collision::DoorContact {
 
 #[test]
 fn late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies() {
-    let ProjectileFixture {
-        mut production,
-        content,
-        rules,
-    } = admit(state(128, 2));
+    let fixture = admit(state(128, 2));
+    let mut production = fixture.production;
     let input = input();
     let world = world();
-    let contacts = [
-        opportunity(0, collision::DoorContact::Passable),
-        opportunity(1, door(132)),
-        opportunity(2, door(200)),
-        opportunity(3, door(132)),
-    ];
+    let contacts = late_contacts();
     let bus = production
         .advance(
             Opportunity {
@@ -769,6 +792,38 @@ fn late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies() {
         .projectiles
         .and_then(ProjectileOutputs::contact)
         .expect("projectile contact");
+    assert_late_receipts(&output, &contacts);
+    let held = production.world().projectiles.as_deref().unwrap();
+    assert_eq!(
+        held.slots[projectiles::ShotSlot::Slot0],
+        projectiles::ShotState::Flying {
+            body: advanced_body(at_centre(132, 0x1000), 1040, flight_clip()),
+            consumed: projectiles::ShotConsumption::Consumed,
+        }
+    );
+    let mut restored =
+        Production::restore(&production.save().unwrap(), fixture.content, fixture.rules).unwrap();
+    let next = quiet_turn(&mut production, &input, &world).unwrap();
+    assert_eq!(quiet_turn(&mut restored, &input, &world), Ok(next));
+    assert_eq!(production.state(), restored.state());
+    let shots = production.world().projectiles.as_deref().unwrap();
+    assert_eq!(shots.slots[projectiles::ShotSlot::Slot0], freed_shot());
+    assert_eq!(shots.count.0, 0);
+}
+
+fn late_contacts() -> [DoorOpportunity; 4] {
+    [
+        opportunity(0, collision::DoorContact::Passable),
+        opportunity(1, door(132)),
+        opportunity(2, door(200)),
+        opportunity(3, door(132)),
+    ]
+}
+
+fn assert_late_receipts(
+    output: &crate::production::weapons::WeaponsOutputs,
+    contacts: &[DoorOpportunity],
+) {
     assert_eq!(
         output
             .contacts
@@ -802,21 +857,6 @@ fn late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies() {
             appearance: None
         }])
     );
-    let held = production.world().projectiles.as_deref().unwrap();
-    assert_eq!(
-        held.slots[projectiles::ShotSlot::Slot0],
-        projectiles::ShotState::Flying {
-            body: advanced_body(at_centre(132, 0x1000), 1040, flight_clip()),
-            consumed: projectiles::ShotConsumption::Consumed,
-        }
-    );
-    let mut restored = Production::restore(&production.save().unwrap(), content, rules).unwrap();
-    let next = quiet_turn(&mut production, &input, &world).unwrap();
-    assert_eq!(quiet_turn(&mut restored, &input, &world), Ok(next));
-    assert_eq!(production.state(), restored.state());
-    let shots = production.world().projectiles.as_deref().unwrap();
-    assert_eq!(shots.slots[projectiles::ShotSlot::Slot0], freed_shot());
-    assert_eq!(shots.count.0, 0);
 }
 
 fn freed_shot() -> projectiles::ShotState {
