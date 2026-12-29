@@ -576,6 +576,44 @@ struct CutObservation<'a> {
     drawings: &'a [DiscoveryDrawing],
 }
 
+fn egg_phase(egg: Egg) -> String {
+    match egg {
+        Egg::Absent => "absent",
+        Egg::Waiting => "closed",
+        Egg::Hatching { .. } => "hatching",
+        Egg::Spent => "spent",
+    }
+    .to_owned()
+}
+
+const fn hatch_age(egg: Egg) -> Option<u16> {
+    match egg {
+        Egg::Hatching { age, .. } => Some(age),
+        Egg::Absent | Egg::Waiting | Egg::Spent => None,
+    }
+}
+
+const fn hover_left(movement: BabyMotion) -> u8 {
+    match movement {
+        BabyMotion::Hovering { left } => left,
+        BabyMotion::Inside | BabyMotion::Rising { .. } | BabyMotion::Following { .. } => 0,
+    }
+}
+
+const fn cry_of(movement: BabyMotion) -> Option<u8> {
+    match movement {
+        BabyMotion::Following { cry, .. } => Some(cry),
+        BabyMotion::Inside | BabyMotion::Rising { .. } | BabyMotion::Hovering { .. } => None,
+    }
+}
+
+const fn slime_of(movement: BabyMotion) -> Option<Slime> {
+    match movement {
+        BabyMotion::Rising { slime, .. } => Some(slime),
+        BabyMotion::Inside | BabyMotion::Hovering { .. } | BabyMotion::Following { .. } => None,
+    }
+}
+
 fn observe(
     state: &DiscoveryState,
     observed: &CutObservation<'_>,
@@ -591,19 +629,8 @@ fn observe(
         .iter()
         .map(|droplet| Piece::from_droplet(droplet, &scene.splash));
     Fields {
-        phase: Some(
-            match state.egg {
-                Egg::Absent => "absent",
-                Egg::Waiting => "closed",
-                Egg::Hatching { .. } => "hatching",
-                Egg::Spent => "spent",
-            }
-            .to_owned(),
-        ),
-        hatch_age: match state.egg {
-            Egg::Hatching { age, .. } => Some(age),
-            Egg::Absent | Egg::Waiting | Egg::Spent => None,
-        },
+        phase: Some(egg_phase(state.egg)),
+        hatch_age: hatch_age(state.egg),
         baby_phase: Some(baby_phase(state.baby.as_ref()).to_owned()),
         draw: Some(state.order),
         egg: Some(picture_of(drawings, Figure::Shell, names)),
@@ -612,21 +639,12 @@ fn observe(
         y: state.baby.map(|baby| in_eighths(baby.place.y)),
         vx: motion.map(|movement| speeds(movement).x),
         vy: motion.map(|movement| speeds(movement).y),
-        hover: motion.map(|movement| match movement {
-            BabyMotion::Hovering { left } => left,
-            BabyMotion::Inside | BabyMotion::Rising { .. } | BabyMotion::Following { .. } => 0,
-        }),
-        cry: match motion {
-            Some(BabyMotion::Following { cry, .. }) => Some(cry),
-            _ => None,
-        },
+        hover: motion.map(hover_left),
+        cry: motion.and_then(cry_of),
         baby_age: state
             .baby
             .map(|baby| observed_pulse(&scene.baby, baby.pulse)),
-        slime: match motion {
-            Some(BabyMotion::Rising { slime, .. }) => Some(slime),
-            _ => None,
-        },
+        slime: motion.and_then(slime_of),
         sound: Some(report.sounds.iter().copied().map(sound_name).collect()),
         reply: Some(report.reply),
         fragments: Some(fragments.collect()),
@@ -637,6 +655,14 @@ fn observe(
 }
 
 fn mismatches(expected: &Fields, observed: &Fields) -> Vec<String> {
+    egg_mismatches(expected, observed)
+        .into_iter()
+        .chain(baby_mismatches(expected, observed))
+        .chain(output_mismatches(expected, observed))
+        .collect()
+}
+
+fn egg_mismatches(expected: &Fields, observed: &Fields) -> Vec<String> {
     [
         mismatch("phase", expected.phase.as_ref(), observed.phase.as_ref()),
         mismatch(
@@ -652,6 +678,14 @@ fn mismatches(expected: &Fields, observed: &Fields) -> Vec<String> {
         mismatch("draw", expected.draw.as_ref(), observed.draw.as_ref()),
         mismatch("egg", expected.egg.as_ref(), observed.egg.as_ref()),
         mismatch("baby", expected.baby.as_ref(), observed.baby.as_ref()),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+fn baby_mismatches(expected: &Fields, observed: &Fields) -> Vec<String> {
+    [
         mismatch("x", expected.x.as_ref(), observed.x.as_ref()),
         mismatch("y", expected.y.as_ref(), observed.y.as_ref()),
         mismatch("vx", expected.vx.as_ref(), observed.vx.as_ref()),
@@ -664,6 +698,14 @@ fn mismatches(expected: &Fields, observed: &Fields) -> Vec<String> {
             observed.baby_age.as_ref(),
         ),
         mismatch("slime", expected.slime.as_ref(), observed.slime.as_ref()),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+fn output_mismatches(expected: &Fields, observed: &Fields) -> Vec<String> {
+    [
         mismatch("sound", expected.sound.as_ref(), observed.sound.as_ref()),
         mismatch("reply", expected.reply.as_ref(), observed.reply.as_ref()),
         mismatch(
