@@ -1,9 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::marker::PhantomData;
 
-pub trait Flag: Copy {
-    fn bit(self) -> u32;
-}
+use super::video::Layer;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FlagSet<E> {
@@ -35,29 +33,29 @@ impl<E> FlagSet<E> {
     }
 }
 
-impl<E: Flag> FromIterator<E> for FlagSet<E> {
-    fn from_iter<T: IntoIterator<Item = E>>(members: T) -> Self {
+impl FromIterator<Layer> for FlagSet<Layer> {
+    fn from_iter<T: IntoIterator<Item = Layer>>(members: T) -> Self {
         Self {
             bits: members
                 .into_iter()
-                .map(E::bit)
+                .map(Layer::bit)
                 .fold(0, std::ops::BitOr::bitor),
             members: PhantomData,
         }
     }
 }
 
-impl<E: Flag> FlagSet<E> {
+impl FlagSet<Layer> {
     #[must_use]
-    pub fn has(&self, member: E) -> bool {
+    pub const fn has(&self, member: Layer) -> bool {
         (self.bits & member.bit()) != 0
     }
 
-    pub fn insert(&mut self, member: E) {
+    pub const fn insert(&mut self, member: Layer) {
         self.bits |= member.bit();
     }
 
-    pub fn remove(&mut self, member: E) {
+    pub const fn remove(&mut self, member: Layer) {
         self.bits &= !member.bit();
     }
 }
