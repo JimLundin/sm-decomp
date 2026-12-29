@@ -99,20 +99,16 @@ fn sheet_uploads_preserve_the_queued_ids_and_tile_pixels() {
     let cartridge = crate::rom::required_rom();
     let tables = read_tables(cartridge.lorom()).unwrap();
     let body = from_tables(&tables).unwrap();
-    let frames = MAP.iter().flat_map(|entry| {
-        body.clip(entry.figure())
-            .expect("imported pose")
-            .frames
-            .iter()
-            .enumerate()
-            .map(move |(index, picture)| (entry.id, index, picture))
-    });
-    for (id, index, picture) in frames {
-        let frame = AnimationFrame(u16::try_from(index).unwrap());
-        let original = tables.tiles.frame(id, frame);
-        match picture.tiles {
-            None => assert_eq!(original, None, "{id:?} {frame:?}"),
-            Some(tiles) => check_frame_uploads(&tables, &body, original.unwrap(), tiles),
+    for entry in &MAP {
+        let clip = body.clip(entry.figure()).expect("imported pose");
+        for (index, picture) in clip.frames.iter().enumerate() {
+            let id = entry.id;
+            let frame = AnimationFrame(u16::try_from(index).unwrap());
+            let original = tables.tiles.frame(id, frame);
+            match picture.tiles {
+                None => assert_eq!(original, None, "{id:?} {frame:?}"),
+                Some(tiles) => check_frame_uploads(&tables, &body, original.unwrap(), tiles),
+            }
         }
     }
 }

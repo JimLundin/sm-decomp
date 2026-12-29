@@ -181,13 +181,9 @@ fn the_tables_decode_as_the_bank_logs_say() {
     let selected = &tiles;
     let uploads = (0..POSE_COUNT)
         .flat_map(|pose| {
-            (0..).map_while(move |frame| {
-                selected
-                    .frame(PoseId(pose), AnimationFrame(frame))
-                    .map(|found| (found.top, found.bottom))
-            })
+            (0..).map_while(move |frame| selected.frame(PoseId(pose), AnimationFrame(frame)))
         })
-        .flat_map(|(top, bottom)| std::iter::once(top).chain(bottom));
+        .flat_map(|found| std::iter::once(found.top).chain(found.bottom));
     for id in uploads {
         let selected_definition = selected.definition(id).unwrap();
         assert_ne!(
