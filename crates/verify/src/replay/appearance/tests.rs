@@ -53,7 +53,8 @@ fn standing_run(state: Appearance, clips: AppearanceContent) -> Production {
         ..Default::default()
     };
     Production::admit(
-        (Box::new(world), types::set_of([System::Appearance])),
+        Box::new(world),
+        types::set_of([System::Appearance]),
         content,
         Rules::default(),
     )

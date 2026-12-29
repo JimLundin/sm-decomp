@@ -166,13 +166,11 @@ pub(crate) fn admit_movement(
     };
     let rules = game::production::Rules::default();
     Production::admit(
-        (
-            Box::new(game::State {
-                movement: Some(state),
-                ..game::State::default()
-            }),
-            types::set_of([System::Movement]),
-        ),
+        Box::new(game::State {
+            movement: Some(state),
+            ..game::State::default()
+        }),
+        types::set_of([System::Movement]),
         content,
         rules,
     )
