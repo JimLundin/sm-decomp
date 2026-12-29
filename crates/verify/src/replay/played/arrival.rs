@@ -417,7 +417,7 @@ pub(crate) fn actual(state: played::arrival::State) -> Vec<Observation> {
 }
 
 pub(crate) const fn counted(state: played::arrival::State) -> CountObservation {
-    if state.preparing() {
+    if state.is_preparing() {
         CountObservation::Omitted
     } else {
         CountObservation::Included

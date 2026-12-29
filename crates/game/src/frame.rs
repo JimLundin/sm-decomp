@@ -548,7 +548,7 @@ fn validate_scene(
             Some(ModeState::Intro(IntroState::Flashback(state))),
             Some(SceneContent::Flashback(art)),
         ) => {
-            if art.scene.accepts_brain() && scenes::flashback::admits(state, &art.scene) {
+            if art.scene.can_accept_brain() && scenes::flashback::admits(state, &art.scene) {
                 Ok(())
             } else {
                 Err(AdmissionFault::WrongScope)

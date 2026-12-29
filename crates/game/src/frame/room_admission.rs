@@ -496,12 +496,14 @@ pub(super) fn advance_room(
             Ok(None)
         }
         (_, Some(_), _) => Err(blackout_fault(super::blackout::Fault::State)),
-        (Some(_), None, _) if timing.work_begun.began() => {
+        (Some(_), None, _) if timing.work_begun.has_begun() => {
             let standing = StandingFrame::from_locked(&room.samus, room.camera.position(), view);
             room.advance_blackout((video, worked, progress), standing, reach)
                 .map_err(blackout_fault)
         }
-        (Some(live), None, _) if reach.publication.publishes() && live.is_publication_pending() => {
+        (Some(live), None, _)
+            if reach.publication.should_publish() && live.is_publication_pending() =>
+        {
             room.publish_blackout((video, worked), reach)
                 .map_err(blackout_fault)?;
             Ok(None)
@@ -640,7 +642,7 @@ fn station_admitted(
         || !state
             .station
             .pad_and_cover
-            .admitted_by(&content.pad_program)
+            .is_admitted_by(&content.pad_program)
     {
         Err(AdmissionFault::Played(played::Fault::Actor(
             ActorFault::STATION_STATE,

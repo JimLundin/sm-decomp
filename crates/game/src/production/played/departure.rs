@@ -155,7 +155,7 @@ impl Run {
         content: &Content,
         rules: Rules,
     ) -> Result<(), Fault> {
-        if Video::has_valid_image(video) && self.carry.landing.holds_maps() {
+        if Video::has_valid_image(video) && self.carry.landing.has_maps() {
             self.validate_scene(content, rules)
         } else {
             Err(Fault::Intake)

@@ -611,7 +611,7 @@ impl Room {
         match self.vent() {
             RoomActor::Vent(vent) => Some(OfferedVent {
                 vent,
-                participation: if vent.in_view(camera) {
+                participation: if vent.is_in_view(camera) {
                     Participation::Ran
                 } else {
                     Participation::Skipped

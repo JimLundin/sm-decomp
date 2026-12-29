@@ -160,13 +160,13 @@ impl crate::intro::frame::FrameAwaitingReply<'_> {
 
 impl SamusTurn {
     #[must_use]
-    pub const fn plays(self) -> bool {
+    pub const fn should_play(self) -> bool {
         matches!(self, Self::Plays)
     }
 
     #[must_use]
-    pub const fn draws_after(self, cue: Option<crate::flashback::FightCue>) -> bool {
-        self.plays() && !matches!(cue, Some(crate::flashback::FightCue::HideSamus))
+    pub const fn should_draw_after(self, cue: Option<crate::flashback::FightCue>) -> bool {
+        self.should_play() && !matches!(cue, Some(crate::flashback::FightCue::HideSamus))
     }
 
     #[must_use]
@@ -269,16 +269,16 @@ pub fn take_cut<Room: IntroRoomPlay>(
         script,
         events: Vec::new(),
     };
-    if cut.permissions.new_work.offered() {
+    if cut.permissions.new_work.is_offered() {
         run.begin_work(state, cut, room);
     }
-    if cut.permissions.scene_work_end.offered() {
+    if cut.permissions.scene_work_end.is_offered() {
         run.end_scene_work(state);
     }
-    if cut.permissions.room_advance.offered() {
+    if cut.permissions.room_advance.is_offered() {
         run.advance_room(state, cut, room);
     }
-    if cut.permissions.publication.offered() {
+    if cut.permissions.publication.is_offered() {
         run.publish(state);
     }
     run.events

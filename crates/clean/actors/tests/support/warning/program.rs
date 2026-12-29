@@ -232,7 +232,7 @@ impl ProgramVector {
         assert_eq!(checkpoint, &restored, "{} checkpoint", self.id);
         let phase = restored.warning.phase;
         assert_eq!(
-            Some(phase).filter(|&saved| content.accepts_phase(saved)),
+            Some(phase).filter(|&saved| content.can_accept_phase(saved)),
             Some(phase),
             "{} admitted phase",
             self.id

@@ -165,7 +165,7 @@ impl VentProgram {
     }
 
     #[must_use]
-    pub fn admits(&self, cursor: Cursor) -> bool {
+    pub fn can_admit(&self, cursor: Cursor) -> bool {
         self.picture(cursor).is_some()
     }
 

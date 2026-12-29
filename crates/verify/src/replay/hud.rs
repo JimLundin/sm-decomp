@@ -503,7 +503,7 @@ fn explored_byte(state: &HudState, index: u16) -> u8 {
 
 fn explored_bit(state: &HudState, index: u16, bit: u16) -> u8 {
     u8::from(
-        state.explored.contains(place(
+        state.explored.has_place(place(
             (index / 128)
                 .saturating_mul(32)
                 .saturating_add((index % 4).saturating_mul(8))

@@ -72,7 +72,7 @@ impl WarningRow {
     ) -> WarningState {
         let phase = self.restored_phase(content);
         assert_eq!(
-            Some(phase).filter(|&restored| content.accepts_phase(restored)),
+            Some(phase).filter(|&restored| content.can_accept_phase(restored)),
             Some(phase)
         );
         let state = WarningState {

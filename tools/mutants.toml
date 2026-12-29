@@ -1575,7 +1575,7 @@ before = '''        let room_motion = room
                 item_controls,
             )'''
 after = '''        let mut discarded_actor = room.clone();
-        let target = if room.pending() { &mut *room } else { &mut discarded_actor };
+        let target = if room.is_pending() { &mut *room } else { &mut discarded_actor };
         let room_motion = target
             .actor_turn(
                 (pad, parity),
@@ -2034,9 +2034,9 @@ name = "blackout-early-live-blank"
 rule = "screens-blackout/PlatformWait"
 responsibility = "blackout"
 file = "crates/game/src/production/blackout.rs"
-before = "        if !cut.publication.publishes() {"
+before = "        if !cut.publication.should_publish() {"
 after = '''        if self.state.owners.scene.light == render::light::ScreenLight::BLACK { self.video.commit_registers(); }
-        if !cut.publication.publishes() {'''
+        if !cut.publication.should_publish() {'''
 case = "blackout/elevator-through-dispatch"
 
 [[fault]]
@@ -2441,10 +2441,10 @@ name = "appearance-elevator-body-publishes-before-nmi"
 rule = "samus-appearance/ElevatorStandingPicture"
 responsibility = "appearance"
 file = "crates/game/src/production/blackout.rs"
-before = '''        if !cut.publication.publishes() {
+before = '''        if !cut.publication.should_publish() {
             return Ok(PublishedVideo::default());
         }'''
-after = '''        if !cut.publication.publishes() {
+after = '''        if !cut.publication.should_publish() {
             let standing = self.video.publish_standing_strips(content.standing.as_ref())?;
             return Ok(PublishedVideo { standing, regular: Vec::new() });
         }'''
@@ -2484,7 +2484,7 @@ name = "hud-locked-shaft-drops-pending-regular-upload"
 responsibility = "played"
 file = "crates/game/src/production/blackout.rs"
 before = '''        let PublishedVideo { standing, regular } = self.publish(cut, content)?;'''
-after = '''        if !cut.publication.publishes() {
+after = '''        if !cut.publication.should_publish() {
             self.video.batch.vram.clear();
         }
         let PublishedVideo { standing, regular } = self.publish(cut, content)?;'''
@@ -2560,11 +2560,11 @@ file = "crates/game/src/production/played/samus_picture.rs"
 before = """            timed_special_colour,
             finished_frame_parity: parity,
         };
-        if !chance.body_drawn() {"""
+        if !chance.is_body_drawn() {"""
 after = """            timed_special_colour,
             finished_frame_parity: match parity { Parity::Even => Parity::Odd, Parity::Odd => Parity::Even },
         };
-        if !chance.body_drawn() {"""
+        if !chance.is_body_drawn() {"""
 case = "chain-any-0006-E0B5/0-3149"
 
 [[fault]]

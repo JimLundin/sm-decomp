@@ -173,8 +173,8 @@ impl Samus {
 
     const fn support_after(&self, contact: Option<Contact>) -> PoseSupport {
         let airborne = match contact {
-            Some(touch) => touch.rises(),
-            None => !self.vertical.on_ground(),
+            Some(touch) => touch.is_rising(),
+            None => !self.vertical.is_on_ground(),
         };
         if airborne {
             PoseSupport::Airborne

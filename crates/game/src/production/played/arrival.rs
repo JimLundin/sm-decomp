@@ -61,7 +61,7 @@ impl State {
     }
 
     #[must_use]
-    pub const fn preparing(&self) -> bool {
+    pub const fn is_preparing(&self) -> bool {
         matches!(self.room_preparation(), types::RoomPreparation::Preparing)
     }
 
@@ -71,7 +71,7 @@ impl State {
         passing: &Passing,
         finishing: Finishing,
     ) {
-        let random = if passing.timing.work_begun.began() && self.preparation == Begun::Not {
+        let random = if passing.timing.work_begun.has_begun() && self.preparation == Begun::Not {
             self.preparation = Begun::UnderWay;
             frame::draw(frame.random)
         } else {

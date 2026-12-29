@@ -8,7 +8,7 @@ pub enum Offer {
 
 impl Offer {
     #[must_use]
-    pub const fn offered(self) -> bool {
+    pub const fn is_offered(self) -> bool {
         matches!(self, Self::Offered)
     }
 }

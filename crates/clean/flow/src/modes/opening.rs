@@ -395,7 +395,7 @@ impl<E> CutRun<'_, E> {
             self.continue_as(Continuation::Ready);
         }
         if cut.recipient == OpeningRecipient::Intro(Publication::Pending)
-            && permissions.publication.offered()
+            && permissions.publication.is_offered()
         {
             self.publish_retained()?;
         }

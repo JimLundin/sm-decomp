@@ -59,14 +59,14 @@ pub(crate) enum Contact {
 
 impl Contact {
     #[must_use]
-    pub(crate) const fn rises(self) -> bool {
+    pub(crate) const fn is_rising(self) -> bool {
         matches!(self, Self::WallKick | Self::Hop | Self::Bounce(_))
     }
 }
 
 impl Vertical {
     #[must_use]
-    pub const fn on_ground(self) -> bool {
+    pub const fn is_on_ground(self) -> bool {
         matches!(self.phase, Phase::Ground | Phase::GroundFalling)
     }
 
@@ -118,7 +118,7 @@ impl Vertical {
     }
 
     pub(crate) const fn handed_back(&mut self) {
-        self.phase = if self.on_ground() {
+        self.phase = if self.is_on_ground() {
             Phase::GroundFalling
         } else {
             Phase::Falling
@@ -127,7 +127,7 @@ impl Vertical {
     }
 
     pub(crate) const fn leap(&mut self) {
-        if self.on_ground() {
+        if self.is_on_ground() {
             self.phase = Phase::Moonfall;
         }
     }
@@ -173,13 +173,13 @@ impl Vertical {
     }
 
     pub(crate) const fn settle_on_ground(&mut self) {
-        if !self.on_ground() {
+        if !self.is_on_ground() {
             self.phase = Phase::Ground;
         }
     }
 
     pub(crate) fn course(self, footing: Footing) -> Course {
-        let ground = self.on_ground();
+        let ground = self.is_on_ground();
         let moves_by_it =
             self.has_motion() && matches!(footing, Footing::ChangingShape | Footing::Ball);
         if ground && !moves_by_it || self.phase == Phase::Moonfall && footing == Footing::Turning {

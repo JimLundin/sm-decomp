@@ -231,7 +231,7 @@ impl State {
     }
 
     #[must_use]
-    pub const fn holds_maps(&self) -> bool {
+    pub const fn has_maps(&self) -> bool {
         match self {
             Self::Pending(carried) => {
                 carried.shadow.bg1.len() == MAP_CELLS && carried.shadow.bg2.len() == MAP_CELLS

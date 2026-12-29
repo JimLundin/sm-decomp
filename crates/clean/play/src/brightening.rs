@@ -14,7 +14,7 @@ pub fn admitted_brightening_turns(
     work: WorkStart,
     fade: PassageWork,
 ) -> Chain<option::IntoIter<BrighteningTurn>, option::IntoIter<BrighteningTurn>> {
-    let actors = if work.began() {
+    let actors = if work.has_begun() {
         Some(BrighteningTurn::Actors)
     } else {
         None

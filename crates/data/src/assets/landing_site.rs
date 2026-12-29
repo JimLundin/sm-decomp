@@ -24,7 +24,7 @@ pub struct Fills {
 
 impl Graphics {
     pub fn validate(&self) -> Result<(), super::InvalidContent> {
-        if BACKGROUND_LAYOUT.accepts(&self.background) {
+        if BACKGROUND_LAYOUT.can_accept(&self.background) {
             self.validate_sprites()
         } else {
             Err(super::InvalidContent::StandardBackground)
@@ -32,7 +32,7 @@ impl Graphics {
     }
 
     fn validate_sprites(&self) -> Result<(), super::InvalidContent> {
-        if OBJECT_LAYOUT.accepts(&self.sprites) {
+        if OBJECT_LAYOUT.can_accept(&self.sprites) {
             Ok(())
         } else {
             Err(super::InvalidContent::StandardSprites)

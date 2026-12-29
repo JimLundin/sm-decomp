@@ -368,7 +368,7 @@ fn power_on_begins_before_the_logo() {
 #[test]
 fn checkpoint_admits_each_boot_place_and_the_configured_hold_range() {
     for position in [BEFORE_LOGO, BRIGHTENING, DIMMING, SOUND_LOADING, SETTLING] {
-        assert!(Rules::REFERENCE.admits_position(position));
+        assert!(Rules::REFERENCE.can_admit_position(position));
     }
     let LogoHoldFrames(reference_hold) = Rules::REFERENCE.hold;
     for count in [0, 1, reference_hold, u16::MAX] {
@@ -378,7 +378,7 @@ fn checkpoint_admits_each_boot_place_and_the_configured_hold_range() {
         };
         for frames in [0, count.saturating_sub(1), count] {
             let position = rules.logo_hold_at(LogoHoldFrames(frames)).unwrap();
-            assert!(rules.admits_position(position));
+            assert!(rules.can_admit_position(position));
         }
     }
 }
@@ -404,13 +404,13 @@ fn checkpoint_rejects_unrelated_rows_counters_and_malformed_holds() {
         "brightening is a pending row"
     );
     for position in unrelated_positions(whole, active, settling, brightening) {
-        assert!(!rules.admits_position(position), "{position:?}");
+        assert!(!rules.can_admit_position(position), "{position:?}");
     }
     let no_hold = Rules {
         hold: LogoHoldFrames(0),
         ..rules
     };
-    assert!(!no_hold.admits_position(active));
+    assert!(!no_hold.can_admit_position(active));
 }
 
 fn unrelated_positions(

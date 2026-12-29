@@ -3740,7 +3740,7 @@ order here is in the vectors' `after` tables.
     `WarningPictureUpdates`, `WarningPictureUpdates<'_, T>::glow_colours`)
   - `WarningHeading` (`WarningContent`, `WarningPalette`,
     `WarningPictureUpdates`, `WarningTextWrite`)
-  - `WarningTyping` (`WarningContent`, `WarningContent::accepts_phase`, `WarningPalette`,
+  - `WarningTyping` (`WarningContent`, `WarningContent::can_accept_phase`, `WarningPalette`,
     `WarningPictureUpdates`, `WarningTextWrite`)
 - [src/warning/schedule.rs](../../../crates/clean/actors/src/warning/schedule.rs)
   - `WarningSchedule` (`warning_schedule`)

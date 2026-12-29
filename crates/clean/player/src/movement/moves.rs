@@ -456,7 +456,7 @@ impl Samus {
         if self.getaway_release_speed.is_some()
             && self.pose.body == Body::Upright
             && self.pose.action == Action::Falling
-            && self.vertical.on_ground()
+            && self.vertical.is_on_ground()
             && !self.vertical.has_motion()
         {
             None

@@ -30,7 +30,7 @@ pub struct WarningContent<'a, T> {
 
 impl<T> WarningContent<'_, T> {
     #[must_use]
-    pub fn accepts_phase(&self, phase: WarningPhase) -> bool {
+    pub fn can_accept_phase(&self, phase: WarningPhase) -> bool {
         match phase {
             WarningPhase::SettingArt(progress) => {
                 WarningArtProgress::new(progress.get(), self.schedule.len()).is_some()

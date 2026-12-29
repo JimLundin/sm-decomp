@@ -56,7 +56,7 @@ impl Art {
     }
 
     fn validate_tiles(&self) -> Result<(), super::InvalidContent> {
-        if ZEBES_TILE_LAYOUT.accepts(&self.zebes_tiles) {
+        if ZEBES_TILE_LAYOUT.can_accept(&self.zebes_tiles) {
             Ok(())
         } else {
             Err(super::InvalidContent::ZebesTiles)

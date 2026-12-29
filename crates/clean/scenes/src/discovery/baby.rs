@@ -69,7 +69,7 @@ fn rise(baby: Hatchling, samus_y: i32, rules: &Rules) -> BabyTurn {
     };
     let target = samus_y.saturating_sub(rules.rise_height);
     let step = rules.rise.toward(target, baby.place.y, vertical);
-    let motion = if step.speed.negative() {
+    let motion = if step.speed.is_negative() {
         BabyMotion::Rising {
             vertical: step.speed,
             slime: match call {
@@ -118,7 +118,7 @@ fn follow(baby: Hatchling, samus: Pair<i32>, rules: &Rules) -> BabyTurn {
     let goal_height = samus.y.saturating_sub(rules.follow_height);
     let x = rules.follow.x.toward(samus.x, baby.place.x, velocity.x);
     let y = rules.follow.y.toward(goal_height, baby.place.y, velocity.y);
-    let order = if x.speed.negative() {
+    let order = if x.speed.is_negative() {
         DiscoveryOrder::SceneFirst
     } else {
         DiscoveryOrder::SamusFirst

@@ -75,7 +75,7 @@ impl Speed {
     }
 
     #[must_use]
-    pub const fn negative(self) -> bool {
+    pub const fn is_negative(self) -> bool {
         self.0 < 0
     }
 }

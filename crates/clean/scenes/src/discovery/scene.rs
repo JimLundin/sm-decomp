@@ -106,7 +106,7 @@ fn has_valid_ids(mut ids: impl Iterator<Item = PieceId>, limit: usize) -> bool {
 
 impl DiscoveryScene {
     #[must_use]
-    pub fn accepts_state(&self, state: &DiscoveryState) -> bool {
+    pub fn can_accept_state(&self, state: &DiscoveryState) -> bool {
         has_valid_ids(
             state.fragments.as_slice().iter().map(|part| part.identity),
             self.fragments.len().min(MOST_FRAGMENTS),

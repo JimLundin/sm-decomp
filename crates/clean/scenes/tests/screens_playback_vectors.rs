@@ -468,7 +468,7 @@ fn every_before_state_lies_in_valid_content() {
     for vector in vectors() {
         let scene_pad = scene_pad(&vector, &invented);
         assert!(
-            scene_pad.accepts_phase(phase(&vector.id, &vector.before)),
+            scene_pad.can_accept_phase(phase(&vector.id, &vector.before)),
             "{}: invalid phase",
             vector.id
         );

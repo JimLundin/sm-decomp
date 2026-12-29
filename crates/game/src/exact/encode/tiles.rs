@@ -195,8 +195,8 @@ pub fn station_pages(
     sprites: &TileSheet,
 ) -> Option<()> {
     if !map.is_within_page()
-        || !STATION_PLANE_LAYOUT.accepts(graphics)
-        || !STATION_SPRITE_LAYOUT.accepts(sprites)
+        || !STATION_PLANE_LAYOUT.can_accept(graphics)
+        || !STATION_SPRITE_LAYOUT.can_accept(sprites)
     {
         None
     } else {

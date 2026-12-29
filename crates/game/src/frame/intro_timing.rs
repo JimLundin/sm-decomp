@@ -60,7 +60,7 @@ impl PlayingIntro {
             .finished_frames;
         let mut work = self.timed_work();
         let parity = crate::production::played::frame::parity(count);
-        if matches!(work.timing.work, IntroWork::AtRest) && permissions.new_work.offered() {
+        if matches!(work.timing.work, IntroWork::AtRest) && permissions.new_work.is_offered() {
             work.pressed = match completed {
                 FrameEnd::OneFinished(pressed) => pressed,
                 FrameEnd::NoneFinished | FrameEnd::TwoFinished(_) => answers.pending_buttons(),

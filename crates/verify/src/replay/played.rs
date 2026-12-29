@@ -401,7 +401,7 @@ fn play_run(
     seed: FrameRecord,
     mut run: Run<'_>,
 ) -> Result<Report, Outcome> {
-    let preparing = run.view()?.state.arrival.preparing();
+    let preparing = run.view()?.state.arrival.is_preparing();
     let report_seed = span.report_seed(if preparing { ARRIVAL_SEED } else { ROOM_SEED });
     let battery_content = if preparing { None } else { Some(run.content) };
     match Started::load(seed, span.following(), battery_content) {
@@ -449,7 +449,7 @@ fn check_play_cut(before: &played::State, turn: &rows::Turn<'_>) -> Result<(), O
         cut,
         ..
     } = turn;
-    let preparing = before.arrival.preparing();
+    let preparing = before.arrival.is_preparing();
     if !preparing && polled(previous) {
         controller.check_poll(&previous.wram, cut)?;
     }
@@ -1188,7 +1188,7 @@ impl<'a> Run<'a> {
         witnesses: &'a witnesses::Witnesses,
     ) -> Result<Self, Outcome> {
         let arrival = arrival::seed(&seed.wram)?;
-        let origin = if arrival.preparing() {
+        let origin = if arrival.is_preparing() {
             Start::Preparing(start::Arrival::Seed(seed, arrival.arrival.brightness))
         } else {
             Start::Room(seed)
@@ -1480,7 +1480,7 @@ impl<'a> Run<'a> {
                 enemy_tiles: work.enemy_tiles,
                 shaft_background: work.shaft_background,
                 audio: self.passage_audio(doors, turn)?,
-                start: if state.arrival.preparing() {
+                start: if state.arrival.is_preparing() {
                     self.witnesses.preparation.at(place, turn.cut)?
                 } else {
                     played::arrival::Readiness::NotYet
@@ -1558,7 +1558,7 @@ impl<'a> Run<'a> {
     ) -> Result<(), Outcome> {
         let state = self.view()?.state;
         rows.admit(ROOM_TIMING, ROOM_MASKED);
-        let preparing = state.arrival.preparing();
+        let preparing = state.arrival.is_preparing();
         if preparing {
             rows.admit(&[PREPARATION], START_MASKED);
             admit_readiness(rows, inputs.start);
@@ -1624,13 +1624,13 @@ impl<'a> Run<'a> {
         outputs: &played::Outputs,
         arrival_before: played::arrival::State,
     ) -> Result<ObservationLanes<Vec<Observation>>, Outcome> {
-        let still_preparing = self.view()?.state.arrival.preparing();
+        let still_preparing = self.view()?.state.arrival.is_preparing();
         let mut fields = if still_preparing {
             self.preparing_fields(frame.current, frame.place)?
         } else {
             self.compared(frame, outputs)?
         };
-        if arrival_before.preparing() && !still_preparing {
+        if arrival_before.is_preparing() && !still_preparing {
             let fresh = super::progress::decode(&frame.current.wram)?;
             fields.expected.push(fresh_progress(&fresh, &fresh)?);
             fields

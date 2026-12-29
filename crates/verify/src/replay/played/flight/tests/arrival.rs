@@ -380,7 +380,7 @@ fn check_room_picture(
                 run.production = run.decode_room(cut)?;
             }
             let live = run.view()?;
-            assert_eq!(live.state.arrival.preparing(), cut < 192);
+            assert_eq!(live.state.arrival.is_preparing(), cut < 192);
             assert_eq!(
                 &picture(&live.video.video),
                 if cut < 192 { &held } else { &ready },

@@ -102,7 +102,7 @@ pub struct ShaftOverlay {
 
 impl ShaftOverlay {
     #[must_use]
-    pub fn admitted_by(&self, program: &OverlayProgram) -> bool {
+    pub fn is_admitted_by(&self, program: &OverlayProgram) -> bool {
         let Some(cursor) = self.picture else {
             return self.phase == ShaftOverlayPhase::Hidden;
         };
@@ -114,7 +114,7 @@ impl ShaftOverlay {
 
     #[must_use]
     pub fn figure(self, program: &OverlayProgram) -> Option<OverlayFigure> {
-        if self.admitted_by(program) {
+        if self.is_admitted_by(program) {
             Some(OverlayFigure {
                 figure: program.rows().showing(self.picture?).copied()?,
                 anchor: self.anchor,

@@ -106,7 +106,7 @@ impl SavedPad {
         }
         .expect("an active pad needs both a row and a remaining hold");
         assert_eq!(
-            Some(cursor).filter(|&saved| program.admits(saved)),
+            Some(cursor).filter(|&saved| program.can_admit(saved)),
             Some(cursor)
         );
         let pad = Pad {
@@ -167,7 +167,7 @@ impl Shaft {
                 position: point(position),
             }),
         };
-        assert_eq!(assembly.holds_her(), row.held == PadHold::Holds);
+        assert_eq!(assembly.is_holding_her(), row.held == PadHold::Holds);
         assert_eq!(row.drawn, None);
         assert_eq!(row.released, PadRelease::Held);
         Self {
@@ -181,7 +181,7 @@ impl Shaft {
             let restored: PadAndCover =
                 toml::from_str(&toml::to_string(&self.assembly).unwrap()).unwrap();
             assert_eq!(
-                Some(restored).filter(|assembly| assembly.admitted_by(program)),
+                Some(restored).filter(|assembly| assembly.is_admitted_by(program)),
                 Some(restored)
             );
             assert_eq!(restored, self.assembly);
@@ -190,12 +190,12 @@ impl Shaft {
     }
 
     fn turn(&mut self, row: &TurnRow, rules: &Rules, program: &PadProgram) -> AssemblyRow {
-        let was_held = self.assembly.holds_her();
+        let was_held = self.assembly.is_holding_her();
         let drawn = self.offer(row, rules, program);
-        let held = self.assembly.holds_her();
+        let held = self.assembly.is_holding_her();
         let Wrapping(her_y) = self.her_y.pixel();
         assert_eq!(
-            Some(self.assembly).filter(|assembly| assembly.admitted_by(program)),
+            Some(self.assembly).filter(|assembly| assembly.is_admitted_by(program)),
             Some(self.assembly)
         );
         AssemblyRow {
@@ -343,7 +343,7 @@ impl InvalidRestore {
     }
 
     fn admitted_as(&self, active: &PadAndCover, program: &PadProgram) -> Option<&Self> {
-        if active.admitted_by(program) {
+        if active.is_admitted_by(program) {
             Some(self)
         } else {
             None
@@ -491,7 +491,7 @@ fn assert_refused_projection(hold: Frames, counter: Option<Times>) {
         },
     };
     assert_eq!(
-        Some(pad.cursor).filter(|&cursor| program.admits(cursor)),
+        Some(pad.cursor).filter(|&cursor| program.can_admit(cursor)),
         None
     );
     assert_eq!(pad.figure(&program), None);

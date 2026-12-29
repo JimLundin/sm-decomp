@@ -2318,7 +2318,7 @@ mod convert {
     fn cell_list(cells: &MapCellSet) -> Vec<[i32; 2]> {
         (0..MAP_ROWS)
             .flat_map(|y| (0..MAP_COLUMNS).map(move |x| [x, y]))
-            .filter(|&cell| cells.contains(point(cell)))
+            .filter(|&cell| cells.has_place(point(cell)))
             .collect()
     }
 }

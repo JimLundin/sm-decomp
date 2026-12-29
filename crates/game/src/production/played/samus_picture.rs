@@ -89,7 +89,7 @@ impl State {
             timed_special_colour,
             finished_frame_parity: parity,
         };
-        if !chance.body_drawn() {
+        if !chance.is_body_drawn() {
             return Ok(Some(Vec::new()));
         }
         let draws = her
@@ -160,5 +160,5 @@ fn has_ordinary_body(opportunity: ShaftPictureOpportunity) -> bool {
     let ShaftPictureOpportunity::Prepare(preparation) = opportunity else {
         return false;
     };
-    preparation.includes(ShaftPictureOrder::Body(BodyChoice::Ordinary))
+    preparation.has_order(ShaftPictureOrder::Body(BodyChoice::Ordinary))
 }

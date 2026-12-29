@@ -135,7 +135,7 @@ fn the_flight_plays_to_its_end_and_then_hands_on() {
         |current: &mut Journey, end| current.step((&mut frame, &mut opening), end, (&scene, &bank));
     let brightness = (1..1000)
         .map(|_| step(&mut journey, finished()).unwrap().scene.unwrap())
-        .find(scenes::flight::FlightReport::arrived)
+        .find(scenes::flight::FlightReport::has_arrived)
         .expect("the flight ends")
         .brightness;
     assert_eq!(brightness, ScreenLight::BLACK);
@@ -250,7 +250,7 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
     let mut live = admit(art.clone(), rules);
     let _ = (0..1000)
         .map(|_| live.advance_flight(finished()).unwrap().scene.unwrap())
-        .find(scenes::flight::FlightReport::arrived);
+        .find(scenes::flight::FlightReport::has_arrived);
     assert_ne!(live.flight().unwrap().journey.pending_arrival(), None);
     let saved = live.save().unwrap();
     assert_eq!(live.restore_from(&saved).unwrap(), live);

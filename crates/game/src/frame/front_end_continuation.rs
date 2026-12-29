@@ -56,7 +56,7 @@ impl Continuation {
         boot: scenes::boot::Rules,
     ) -> Result<(), Fault> {
         if !Video::has_valid_image(video)
-            || matches!(content.scenes.actors.as_ref(), Some(art) if !art.encounter.scene.accepts_brain())
+            || matches!(content.scenes.actors.as_ref(), Some(art) if !art.encounter.scene.can_accept_brain())
         {
             Err(Fault::CheckpointContent)
         } else {
@@ -157,7 +157,7 @@ const fn validate_power_on(
     boot: scenes::boot::Rules,
     state: &scenes::boot::PowerOnState,
 ) -> Result<(), Fault> {
-    if boot.admits_position(state.position) {
+    if boot.can_admit_position(state.position) {
         Ok(())
     } else {
         Err(Fault::CheckpointContent)
