@@ -270,7 +270,7 @@ fn append_picture(
         colours: SpriteColours::Replaced(palette),
         ..SpriteDrawRequest::unclipped(
             SpriteLayer::SceneObjects,
-            &figure,
+            figure,
             Pair { x: 0, y: 0 },
             Placing::Wrapping,
         )

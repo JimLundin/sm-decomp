@@ -75,8 +75,8 @@ pub struct BodyShake {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct BodyDraw<'figure> {
-    pub requests: Vec<SpriteDrawRequest<'figure>>,
+pub struct BodyDraw {
+    pub requests: Vec<SpriteDrawRequest>,
     pub frames_left: BodyShakeFrames,
 }
 
@@ -95,18 +95,15 @@ pub struct HisPicture {
 }
 
 #[derive(Default)]
-pub struct SideDraws<'figure> {
-    requests: Vec<SpriteDrawRequest<'figure>>,
+pub struct SideDraws {
+    requests: Vec<SpriteDrawRequest>,
     attached_door: Option<SpriteRequestIndex>,
 }
 
-impl<'figure> SideDraws<'figure> {
+impl SideDraws {
     #[must_use]
-    pub fn new(
-        mut requests: Vec<SpriteDrawRequest<'figure>>,
-        door: Option<SpriteDrawRequest<'figure>>,
-    ) -> Self {
-        let attached_door = door.map(|_| SpriteRequestIndex(requests.len()));
+    pub fn new(mut requests: Vec<SpriteDrawRequest>, door: Option<SpriteDrawRequest>) -> Self {
+        let attached_door = door.as_ref().map(|_| SpriteRequestIndex(requests.len()));
         requests.extend(door);
         Self {
             requests,
@@ -115,12 +112,12 @@ impl<'figure> SideDraws<'figure> {
     }
 
     #[must_use]
-    pub fn requests(&self) -> &[SpriteDrawRequest<'figure>] {
+    pub fn requests(&self) -> &[SpriteDrawRequest] {
         &self.requests
     }
 
     #[must_use]
-    pub fn into_requests(self) -> Vec<SpriteDrawRequest<'figure>> {
+    pub fn into_requests(self) -> Vec<SpriteDrawRequest> {
         self.requests
     }
 
@@ -132,7 +129,7 @@ impl<'figure> SideDraws<'figure> {
 
 impl HisPicture {
     #[must_use]
-    pub fn early_draws(self, art: &RidleyArt, room: RoomAsDrawn) -> SideDraws<'_> {
+    pub fn early_draws(self, art: &RidleyArt, room: RoomAsDrawn) -> SideDraws {
         let draws = self.appendage_draws(art, room.view);
         if self.order.opportunity == RoomLayerOrder::Before {
             self.side_draws(art, room, draws)
@@ -147,7 +144,7 @@ impl HisPicture {
         art: &RidleyArt,
         BodyView { view, depth }: BodyView,
         shake: BodyShake,
-    ) -> BodyDraw<'_> {
+    ) -> BodyDraw {
         let Some(body) = self.body else {
             return BodyDraw {
                 requests: Vec::new(),
@@ -167,12 +164,12 @@ impl HisPicture {
     }
 
     #[must_use]
-    pub fn clocked_body_draw<'figure>(
+    pub fn clocked_body_draw(
         self,
-        art: &'figure RidleyArt,
+        art: &RidleyArt,
         view: BodyView,
         clock: &mut ActorClock,
-    ) -> Option<BodyDraw<'figure>> {
+    ) -> Option<BodyDraw> {
         let shake = BodyShake {
             frames_left: BodyShakeFrames::new(u8::try_from(clock.shake).ok()?)?,
             runs: clock.count,
@@ -183,7 +180,7 @@ impl HisPicture {
     }
 
     #[must_use]
-    pub fn late_draws(self, art: &RidleyArt, room: RoomAsDrawn) -> SideDraws<'_> {
+    pub fn late_draws(self, art: &RidleyArt, room: RoomAsDrawn) -> SideDraws {
         if self.order.opportunity == RoomLayerOrder::After {
             self.side_draws(art, room, Vec::new())
         } else {
@@ -198,7 +195,7 @@ impl HisPicture {
         }
     }
 
-    fn appendage_draws(self, art: &RidleyArt, view: Pair<Px>) -> Vec<SpriteDrawRequest<'_>> {
+    fn appendage_draws(self, art: &RidleyArt, view: Pair<Px>) -> Vec<SpriteDrawRequest> {
         let Some(parts) = self.parts else {
             return Vec::new();
         };
@@ -226,12 +223,12 @@ impl HisPicture {
             .collect()
     }
 
-    fn side_draws<'figure>(
+    fn side_draws(
         self,
-        art: &'figure RidleyArt,
+        art: &RidleyArt,
         room: RoomAsDrawn,
-        mut draws: Vec<SpriteDrawRequest<'figure>>,
-    ) -> SideDraws<'figure> {
+        mut draws: Vec<SpriteDrawRequest>,
+    ) -> SideDraws {
         let layer = match self.order.opportunity {
             RoomLayerOrder::Before => SpriteLayer::ActorsDuringTurns,
             RoomLayerOrder::After => SpriteLayer::ActorsLast,
@@ -254,7 +251,7 @@ fn baby_draw(
     art: &RidleyArt,
     baby: Drawn<BabyLook>,
     view: Pair<Px>,
-) -> SpriteDrawRequest<'_> {
+) -> SpriteDrawRequest {
     clipped(
         layer,
         &art.babies[baby.look],
@@ -269,14 +266,10 @@ const fn on_screen(position: Pair<Px>, view: Pair<Px>) -> Pair<i16> {
     }
 }
 
-const fn clipped(
-    layer: SpriteLayer,
-    figure: &SpriteFigure,
-    place: Pair<i16>,
-) -> SpriteDrawRequest<'_> {
+fn clipped(layer: SpriteLayer, figure: &SpriteFigure, place: Pair<i16>) -> SpriteDrawRequest {
     SpriteDrawRequest {
         clip: SpriteClip::LeavesOut(SCREEN_ROWS),
-        ..SpriteDrawRequest::unclipped(layer, figure, place, Placing::Wrapping)
+        ..SpriteDrawRequest::unclipped(layer, figure.clone(), place, Placing::Wrapping)
     }
 }
 
@@ -315,14 +308,14 @@ fn part_draw(
     place: Pair<i16>,
     colours: SpriteColours,
     depth: SpriteActorDepth,
-) -> Option<SpriteDrawRequest<'_>> {
+) -> Option<SpriteDrawRequest> {
     let origin = part_origin(place, part.offset)?;
     Some(SpriteDrawRequest {
         colours,
         clip: SpriteClip::SinksCarryingColumn,
         ..SpriteDrawRequest::unclipped(
             SpriteLayer::Actors(depth),
-            &part.figure,
+            part.figure.clone(),
             origin,
             Placing::Wrapping,
         )
@@ -346,12 +339,12 @@ fn part_origin(body: Pair<i16>, offset: Pair<i16>) -> Option<Pair<i16>> {
     })
 }
 
-const fn door_draw(
+fn door_draw(
     layer: SpriteLayer,
     door: &SpriteFigure,
     position: Pair<Px>,
     shaking: u16,
-) -> SpriteDrawRequest<'_> {
+) -> SpriteDrawRequest {
     let Wrapping(x) = shifted_pixel(position.x, door_shift(shaking));
     let Wrapping(lines) = position.y;
     let place = Pair {
@@ -361,7 +354,7 @@ const fn door_draw(
     SpriteDrawRequest {
         colours: DOOR_COLOURS,
         clip: SpriteClip::Parks,
-        ..SpriteDrawRequest::unclipped(layer, door, place, Placing::Capped)
+        ..SpriteDrawRequest::unclipped(layer, door.clone(), place, Placing::Capped)
     }
 }
 

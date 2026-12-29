@@ -26,7 +26,7 @@ fn pixels(view: Position) -> Pair<Px> {
     }
 }
 
-fn write_all(batch: &mut NmiBatch, draws: &SideDraws<'_>) -> Result<Option<Range<usize>>, Fault> {
+fn write_all(batch: &mut NmiBatch, draws: &SideDraws) -> Result<Option<Range<usize>>, Fault> {
     let written = draws
         .requests()
         .iter()
@@ -39,7 +39,7 @@ fn write_all(batch: &mut NmiBatch, draws: &SideDraws<'_>) -> Result<Option<Range
         .map(|(_, slots)| slots))
 }
 
-fn appended(batch: &mut NmiBatch, draw: &SpriteDrawRequest<'_>) -> Result<Range<usize>, Fault> {
+fn appended(batch: &mut NmiBatch, draw: &SpriteDrawRequest) -> Result<Range<usize>, Fault> {
     let start = batch.sprites;
     batch.append_sprite_request(draw).map_err(Fault::Sprites)?;
     Ok(batch.sprite_slots_from(start))
@@ -52,10 +52,10 @@ pub(super) struct Spans {
 }
 
 #[derive(Default)]
-struct OrdinaryActorDraws<'art> {
-    early: SideDraws<'art>,
-    body: Vec<SpriteDrawRequest<'art>>,
-    late: SideDraws<'art>,
+struct OrdinaryActorDraws {
+    early: SideDraws,
+    body: Vec<SpriteDrawRequest>,
+    late: SideDraws,
 }
 
 fn late_room(enemies: &Enemies, view: Position, content: &Content) -> RoomAsDrawn {
@@ -88,12 +88,12 @@ impl State {
         }
     }
 
-    fn ordinary_actor_draws<'art>(
+    fn ordinary_actor_draws(
         &self,
         view: Position,
         enemies: &mut Enemies,
-        content: &'art Content,
-    ) -> Result<Option<OrdinaryActorDraws<'art>>, Fault> {
+        content: &Content,
+    ) -> Result<Option<OrdinaryActorDraws>, Fault> {
         let Some((art, run)) = content.ridley_picture.as_ref().zip(enemies.ridley.as_ref()) else {
             return Ok(None);
         };
@@ -149,7 +149,7 @@ impl State {
     fn encode_ordinary_sprites(
         room_video: &mut RoomVideo,
         samus: Option<&[player::appearance::BodyDraw]>,
-        sampled: Option<OrdinaryActorDraws<'_>>,
+        sampled: Option<OrdinaryActorDraws>,
         sink: super::RidleyBodySink,
     ) -> Result<Spans, Fault> {
         if sampled.is_none() && samus.is_none() {

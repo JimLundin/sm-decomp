@@ -5,7 +5,7 @@ use crate::flight::state::{
 };
 use render::budget;
 use render::sprite::{
-    SpriteDrawRequest, SpriteFrame, SpriteFrameOrder, SpriteRank, SpriteRequestIndex,
+    SpriteDrawRequest, SpriteFigure, SpriteFrame, SpriteFrameOrder, SpriteRank, SpriteRequestIndex,
     SpriteRequestOutcome, frame,
 };
 
@@ -48,7 +48,7 @@ pub(super) fn drawn(
         .map_while(|(index, kind)| ranked_kind(index, kind))
         .filter_map(|ranked| ranked.offer(sprites, &scene.vortex))
         .collect();
-    let requests: Vec<SpriteDrawRequest<'_>> = offers
+    let requests: Vec<SpriteDrawRequest> = offers
         .iter()
         .map(|&ranked| drawn_request(scene, ranked))
         .collect();
@@ -85,7 +85,7 @@ impl RankedOffer {
     }
 }
 
-fn drawn_request(scene: &Scene, ranked: RankedOffer) -> SpriteDrawRequest<'_> {
+fn drawn_request(scene: &Scene, ranked: RankedOffer) -> SpriteDrawRequest {
     request(
         scene,
         ranked.offer.appearance,
@@ -132,8 +132,10 @@ fn request(
     appearance: Appearance,
     at: WholePlace,
     rank: SpriteRank,
-) -> SpriteDrawRequest<'_> {
-    let draw = |row, figure| CinematicSpritePolicy::windowed(rank).request(figure, at, row);
+) -> SpriteDrawRequest {
+    let draw = |row, figure: &SpriteFigure| {
+        CinematicSpritePolicy::windowed(rank).request(figure.clone(), at, row)
+    };
     match appearance {
         Appearance::RushingStars => draw(scene.colours.rushing_stars, &scene.looks.rushing_stars),
         Appearance::Drifting(drifter) => draw(

@@ -76,11 +76,11 @@ impl SpriteWindow {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SpriteDrawRequest<'figure> {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SpriteDrawRequest {
     pub layer: SpriteLayer,
     pub rank: SpriteRank,
-    pub figure: &'figure SpriteFigure,
+    pub figure: SpriteFigure,
     pub place: Pair<i16>,
     pub colours: SpriteColours,
     pub art_base: SpriteArtBase,
@@ -89,11 +89,11 @@ pub struct SpriteDrawRequest<'figure> {
     pub window: Option<SpriteWindow>,
 }
 
-impl<'figure> SpriteDrawRequest<'figure> {
+impl SpriteDrawRequest {
     #[must_use]
     pub const fn unclipped(
         layer: SpriteLayer,
-        figure: &'figure SpriteFigure,
+        figure: SpriteFigure,
         place: Pair<i16>,
         placing: Placing,
     ) -> Self {

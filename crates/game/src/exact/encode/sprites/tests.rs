@@ -213,7 +213,7 @@ fn capped_down_figure() -> SpriteFigure {
     )
 }
 
-fn capped_request(figure: &SpriteFigure) -> SpriteDrawRequest<'_> {
+fn capped_request(figure: SpriteFigure) -> SpriteDrawRequest {
     SpriteDrawRequest {
         layer: SpriteLayer::SceneObjects,
         rank: SpriteRank::of::<0>(),
@@ -267,11 +267,11 @@ fn check_wrapped_write(batch: &NmiBatch) {
 #[test]
 fn a_sprite_frame_writes_its_pieces_and_hides_the_rest() {
     let figure = capped_down_figure();
-    let request = capped_request(&figure);
+    let request = capped_request(figure.clone());
     let sprites = frame(
         Rules::REFERENCE,
         &SpriteFrameOrder::only(SpriteLayer::SceneObjects),
-        &[request],
+        core::slice::from_ref(&request),
     );
     let mut batch = batch(3);
     batch.write_sprite_frame(&sprites).unwrap();
@@ -280,7 +280,7 @@ fn a_sprite_frame_writes_its_pieces_and_hides_the_rest() {
     let first_piece = figure.pieces().first().copied().expect("one piece");
     let wrapping = small_copies(first_piece, SpritePicture::new(0x20).unwrap());
     let after = SpriteDrawRequest {
-        figure: &wrapping,
+        figure: wrapping,
         placing: render::budget::Placing::Wrapping,
         place: Pair { x: 20, y: 24 },
         ..request
@@ -307,7 +307,7 @@ fn lone_large_piece() -> sprite::SpritePiece {
     }
 }
 
-fn lone_request(figure: &SpriteFigure) -> SpriteDrawRequest<'_> {
+fn lone_request(figure: SpriteFigure) -> SpriteDrawRequest {
     SpriteDrawRequest {
         layer: SpriteLayer::SceneObjects,
         rank: SpriteRank::of::<1>(),
@@ -325,12 +325,11 @@ fn lone_request(figure: &SpriteFigure) -> SpriteDrawRequest<'_> {
 fn lone_placed_writes_preserve_the_low_entry_without_size_or_column_settings() {
     let large = lone_large_piece();
     let lone_figure = SpriteFigure::new(Vec::from([large]), Vec::new()).unwrap();
-    let lone = lone_request(&lone_figure);
+    let lone = lone_request(lone_figure);
     let order = &SpriteFrameOrder::only(SpriteLayer::SceneObjects);
+    let lone_frame = frame(Rules::REFERENCE, order, core::slice::from_ref(&lone));
     let mut normal = batch(0);
-    normal
-        .write_sprite_frame(&frame(Rules::REFERENCE, order, &[lone]))
-        .unwrap();
+    normal.write_sprite_frame(&lone_frame).unwrap();
     let [tile, attributes] = down_attributes();
     assert_eq!(
         normal.oam.low[0],
@@ -346,7 +345,7 @@ fn lone_placed_writes_preserve_the_low_entry_without_size_or_column_settings() {
     let filler = small_copies(large, large.look.picture);
     let first = SpriteDrawRequest {
         rank: SpriteRank::of::<0>(),
-        figure: &filler,
+        figure: filler,
         place: Pair { x: 10, y: 9 },
         placing: render::budget::Placing::Capped,
         ..lone
@@ -362,7 +361,7 @@ fn lone_placed_writes_preserve_the_low_entry_without_size_or_column_settings() {
     assert_eq!(full.oam.low[0].y, 9);
 }
 
-fn check_stray_refusal(seeded: &mut NmiBatch, requests: &[SpriteDrawRequest<'_>]) {
+fn check_stray_refusal(seeded: &mut NmiBatch, requests: &[SpriteDrawRequest]) {
     use crate::exact::encode::sprites::Unencodable;
     use crate::production::sprite_budget::Refusal;
 
@@ -377,7 +376,7 @@ fn check_stray_refusal(seeded: &mut NmiBatch, requests: &[SpriteDrawRequest<'_>]
     assert_eq!(seeded.sprites, SlotsUsed(127));
 }
 
-fn check_end_append(seeded: &mut NmiBatch, ordinary: SpriteDrawRequest<'_>) {
+fn check_end_append(seeded: &mut NmiBatch, ordinary: SpriteDrawRequest) {
     let order = &SpriteFrameOrder::only(SpriteLayer::SceneObjects);
     let before = seeded.oam;
     let accepted = contribution(Rules::REFERENCE, order, seeded.sprites, &[ordinary]).unwrap();
@@ -418,7 +417,7 @@ fn carried_figure(first_piece: sprite::SpritePiece) -> SpriteFigure {
     .unwrap()
 }
 
-fn check_wrapped_carry(seeded: &mut NmiBatch, wrapping: SpriteDrawRequest<'_>) -> OamEntry {
+fn check_wrapped_carry(seeded: &mut NmiBatch, wrapping: SpriteDrawRequest) -> OamEntry {
     let order = &SpriteFrameOrder::only(SpriteLayer::SceneObjects);
     let before_high = seeded.oam.high;
     let wrapped = contribution(Rules::REFERENCE, order, seeded.sprites, &[wrapping]).unwrap();
@@ -461,22 +460,22 @@ fn owner_writes_are_atomic_and_keep_the_carried_table() {
     );
     let ordinary = SpriteDrawRequest::unclipped(
         SpriteLayer::SceneObjects,
-        &figure,
+        figure.clone(),
         Pair { x: 31, y: 19 },
         render::budget::Placing::Lone,
     );
     let beyond = SpriteDrawRequest {
         place: Pair { x: 260, y: 20 },
         placing: render::budget::Placing::Wrapping,
-        ..ordinary
+        ..ordinary.clone()
     };
     let mut seeded = batch(127);
-    check_stray_refusal(&mut seeded, &[ordinary, beyond]);
-    check_end_append(&mut seeded, ordinary);
+    check_stray_refusal(&mut seeded, &[ordinary.clone(), beyond]);
+    check_end_append(&mut seeded, ordinary.clone());
 
     let carried = carried_figure(figure.pieces().first().copied().expect("one piece"));
     let wrapping = SpriteDrawRequest {
-        figure: &carried,
+        figure: carried,
         place: Pair { x: 0, y: 0 },
         placing: render::budget::Placing::Wrapping,
         ..ordinary
@@ -496,7 +495,7 @@ fn an_invalid_sprite_cursor_refuses_even_an_empty_group() {
     let figure = SpriteFigure::new(Vec::new(), Vec::new()).unwrap();
     let request = SpriteDrawRequest::unclipped(
         SpriteLayer::Samus,
-        &figure,
+        figure,
         Pair { x: 0, y: 0 },
         render::budget::Placing::Wrapping,
     );

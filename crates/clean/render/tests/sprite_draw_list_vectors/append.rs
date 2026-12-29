@@ -127,11 +127,11 @@ fn outcomes(rows: &[OutcomeRow]) -> Vec<SpriteRequestOutcome> {
 }
 
 impl FigureRun {
-    fn request(&self) -> SpriteDrawRequest<'_> {
+    fn request(&self) -> SpriteDrawRequest {
         let &Self { mode, .. } = self;
         SpriteDrawRequest::unclipped(
             SpriteLayer::SceneObjects,
-            &self.figure,
+            self.figure.clone(),
             Pair { x: 0, y: 0 },
             mode,
         )
@@ -267,7 +267,7 @@ impl OrderedVector {
         }
     }
 
-    fn check_calls(&self, offerings: &[SpriteDrawRequest<'_>], calls: &[CallRow], field: &str) {
+    fn check_calls(&self, offerings: &[SpriteDrawRequest], calls: &[CallRow], field: &str) {
         let rules = rules(Some(self.slots));
         let start = SlotsUsed::restore(rules, self.start.unwrap_or(0)).unwrap();
         assert_ne!(calls.len(), 0, "{}: {field} must contain a call", self.id);
@@ -278,7 +278,7 @@ impl OrderedVector {
 
     fn check_call(
         &self,
-        offerings: &[SpriteDrawRequest<'_>],
+        offerings: &[SpriteDrawRequest],
         cursor: SlotsUsed,
         call: &CallRow,
     ) -> SlotsUsed {
@@ -286,7 +286,7 @@ impl OrderedVector {
         let requests = Vec::from_iter(
             call.requests
                 .iter()
-                .map(|&index| offerings.get(index).copied().expect("an offered request")),
+                .map(|&index| offerings.get(index).cloned().expect("an offered request")),
         );
         let result = contribution(rules, &self.order, cursor, &requests);
         let next = call.check_result(result, cursor, &self.id);
@@ -450,7 +450,7 @@ impl CursorRow {
         self.check_empty(empty, start, id);
         let figure = SpriteFigure::new(Vec::from([PLAIN.piece()]), Vec::new()).unwrap();
         let request =
-            SpriteDrawRequest::unclipped(layer, &figure, Pair { x: 0, y: 0 }, Placing::Lone);
+            SpriteDrawRequest::unclipped(layer, figure, Pair { x: 0, y: 0 }, Placing::Lone);
         let lone = contribution(rules, &order, start, &[request]);
         match self.lone_refusal {
             None => assert_eq!(lone.as_ref().err(), None, "{id}: {lone:?}"),

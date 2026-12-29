@@ -396,7 +396,7 @@ pub(crate) fn drawn_piece(piece: &SpritePlacedPiece, names: &[&str]) -> DrawnPie
 }
 
 fn drawn_rows(
-    requests: &[SpriteDrawRequest<'_>],
+    requests: &[SpriteDrawRequest],
     (start, writes): (usize, &[SpritePlacedPiece]),
     art: &RidleyArt,
     names: &[&str],
@@ -408,7 +408,7 @@ fn drawn_rows(
         .map(|(index, request)| {
             let figure = figures
                 .iter()
-                .find(|entry| core::ptr::eq(art.figure(entry.figure), request.figure))
+                .find(|entry| art.figure(entry.figure) == &request.figure)
                 .unwrap();
             DrawRow {
                 figure: figure.name.clone(),
@@ -676,7 +676,7 @@ impl PictureVector {
                 .iter()
                 .chain(&body.requests)
                 .chain(late.requests())
-                .copied(),
+                .cloned(),
         );
         let frame = frame(budget::Rules::REFERENCE, &draw_order(), &requests);
         let body_start = early.requests().len();
@@ -727,7 +727,7 @@ fn body_with_clock(
     art: &RidleyArt,
     at: Pair<Px>,
     shake: BodyShake,
-) -> BodyDraw<'_> {
+) -> BodyDraw {
     let view = BodyView {
         view: at,
         depth: BODY_DEPTH,

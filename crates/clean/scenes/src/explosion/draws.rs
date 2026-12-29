@@ -43,7 +43,7 @@ struct SceneDraw<'scene> {
     colours: &'scene PictureColours,
 }
 
-impl<'scene> SceneDraw<'scene> {
+impl SceneDraw<'_> {
     const fn outside_rows(&self) -> ExplosionRefusal {
         ExplosionRefusal::OriginOutsideRows(OriginOutsideRows {
             subject: self.subject,
@@ -62,9 +62,9 @@ impl<'scene> SceneDraw<'scene> {
         })
     }
 
-    const fn request(&self) -> SpriteDrawRequest<'scene> {
+    fn request(&self) -> SpriteDrawRequest {
         CinematicSpritePolicy::unwindowed(self.subject.rank()).request(
-            &self.drawing.figure,
+            self.drawing.figure.clone(),
             self.place,
             self.colours.row,
         )
@@ -105,7 +105,7 @@ impl ExplosionScene {
             .iter()
             .map(SceneDraw::describe)
             .collect::<Result<Vec<SceneDrawDescription>, ExplosionRefusal>>()?;
-        let requests: Vec<SpriteDrawRequest<'_>> = draws.iter().map(SceneDraw::request).collect();
+        let requests: Vec<SpriteDrawRequest> = draws.iter().map(SceneDraw::request).collect();
         let picture = PublishedPicture {
             sprite_frame: sprite::frame(
                 sprite_budget,

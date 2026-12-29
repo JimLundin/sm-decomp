@@ -674,7 +674,7 @@ fn composed(
     .ok_or_else(|| super::data_failure(None, "discovery room witness figure"))?;
     let room = SpriteDrawRequest::unclipped(
         SpriteLayer::Samus,
-        &room_figure,
+        room_figure,
         Pair { x: 0, y: 0 },
         Placing::Lone,
     );

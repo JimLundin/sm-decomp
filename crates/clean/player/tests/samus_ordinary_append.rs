@@ -308,7 +308,11 @@ fn checked_group(draw: &BodyDraw) -> player::appearance::BodySpriteGroup {
 
 fn appended(draws: &[BodyDraw], start: u16) -> SpriteContribution {
     let groups = Vec::from_iter(draws.iter().map(checked_group));
-    let requests = Vec::from_iter(groups.iter().map(|group| group.request()));
+    let requests = Vec::from_iter(
+        groups
+            .iter()
+            .map(player::appearance::BodySpriteGroup::request),
+    );
     let order = SpriteFrameOrder::only(SpriteLayer::Samus);
     contribution(Rules::REFERENCE, &order, SlotsUsed(start), &requests)
         .expect("expected the contribution to be placed")

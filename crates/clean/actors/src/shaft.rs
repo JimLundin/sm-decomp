@@ -77,9 +77,9 @@ pub struct ShaftDrawViews {
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
-pub struct ActorPictures<'figure> {
+pub struct ActorPictures {
     pub overlay: Option<FigureRequest>,
-    pub vents: Vec<(Slot, SpriteDrawRequest<'figure>)>,
+    pub vents: Vec<(Slot, SpriteDrawRequest)>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -108,11 +108,11 @@ impl MountedVentVisit {
         })
     }
 
-    fn vent_picture<'figure>(
+    fn vent_picture(
         &self,
         vent: &mut MountedVent,
-        drawing: &VentDrawing<'figure, impl Fn(Slot) -> VentDrawStyle>,
-    ) -> Option<SpriteDrawRequest<'figure>> {
+        drawing: &VentDrawing<'_, impl Fn(Slot) -> VentDrawStyle>,
+    ) -> Option<SpriteDrawRequest> {
         let views = drawing.views;
         let request = match self.participation {
             Participation::Ran => {
@@ -127,13 +127,13 @@ impl MountedVentVisit {
     }
 }
 
-impl<'figure> ActorPictures<'figure> {
+impl ActorPictures {
     #[must_use]
     pub fn resolve(
         actors: &mut StationActors,
         overlay: ShownOverlay,
         turns: &[ActorTurn],
-        drawing: &VentDrawing<'figure, impl Fn(Slot) -> VentDrawStyle>,
+        drawing: &VentDrawing<'_, impl Fn(Slot) -> VentDrawStyle>,
     ) -> Option<Self> {
         let mounted = turns.iter().filter_map(MountedVentVisit::from_turn);
         if !mounted

@@ -19,8 +19,13 @@ pub struct BodySpriteGroup {
 
 impl BodySpriteGroup {
     #[must_use]
-    pub const fn request(&self) -> SpriteDrawRequest<'_> {
-        SpriteDrawRequest::unclipped(SpriteLayer::Samus, &self.figure, PLANE_ORIGIN, self.placing)
+    pub fn request(&self) -> SpriteDrawRequest {
+        SpriteDrawRequest::unclipped(
+            SpriteLayer::Samus,
+            self.figure.clone(),
+            PLANE_ORIGIN,
+            self.placing,
+        )
     }
 }
 

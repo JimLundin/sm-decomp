@@ -164,11 +164,11 @@ enum DrawGroup {
 }
 
 impl DrawGroup {
-    fn append<'figure>(
-        &'figure self,
+    fn append(
+        &self,
         layers: &mut Vec<SpriteLayer>,
-        requests: &mut Vec<SpriteDrawRequest<'figure>>,
-        room: &[SpriteDrawRequest<'figure>],
+        requests: &mut Vec<SpriteDrawRequest>,
+        room: &[SpriteDrawRequest],
     ) {
         match self {
             Self::Encounter(figures) => {
@@ -218,7 +218,7 @@ impl Publication {
     #[must_use]
     pub fn sprites(
         &self,
-        room: &[SpriteDrawRequest<'_>],
+        room: &[SpriteDrawRequest],
         caret_figure: Option<&SpriteFigure>,
     ) -> Option<SpriteFrame> {
         let picture = self.picture.as_ref()?;
@@ -235,7 +235,7 @@ impl Publication {
                     y: scene_coordinate(i32::from(y.cast_signed()).wrapping_sub(picture.scroll.y)),
                 };
                 CinematicSpritePolicy::windowed(SpriteRank::of::<0>()).request(
-                    figure,
+                    figure.clone(),
                     place,
                     CARET_COLOUR_ROW,
                 )
@@ -252,10 +252,10 @@ impl Publication {
     }
 }
 
-fn scene_request((rank, figure): (usize, &SceneFigure)) -> Option<SpriteDrawRequest<'_>> {
+fn scene_request((rank, figure): (usize, &SceneFigure)) -> Option<SpriteDrawRequest> {
     let sprite_rank = SpriteRank::new(u8::try_from(rank.checked_add(1)?).ok()?)?;
     Some(CinematicSpritePolicy::windowed(sprite_rank).request(
-        &figure.figure,
+        SpriteFigure::clone(&figure.figure),
         figure.place,
         figure.row,
     ))

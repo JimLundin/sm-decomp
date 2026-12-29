@@ -146,10 +146,9 @@ impl WindowRow {
 
     fn check_window(&self, window: SpriteWindow, id: &str) {
         let layer = SpriteLayer::SceneObjects;
-        let empty = SpriteFigure::EMPTY;
         let request = SpriteDrawRequest {
             window: Some(window),
-            ..SpriteDrawRequest::unclipped(layer, &empty, self.origin, Placing::Capped)
+            ..SpriteDrawRequest::unclipped(layer, SpriteFigure::EMPTY, self.origin, Placing::Capped)
         };
         let plan = frame(Rules::REFERENCE, &SpriteFrameOrder::only(layer), &[request]);
         let expected = if self.admitted.unwrap() == FixtureCheck::Yes {
@@ -216,7 +215,7 @@ impl DefaultVector {
         .unwrap();
         let request = SpriteDrawRequest::unclipped(
             layer,
-            &figure,
+            figure,
             self.input.place,
             named(&self.input.placing),
         );
@@ -435,7 +434,12 @@ impl FigureContent {
                 rows: contained,
                 columns: None,
             }),
-            ..SpriteDrawRequest::unclipped(layer, figure, Pair { x: 0, y: 1 }, Placing::Capped)
+            ..SpriteDrawRequest::unclipped(
+                layer,
+                figure.clone(),
+                Pair { x: 0, y: 1 },
+                Placing::Capped,
+            )
         };
         let planned = frame(Rules::REFERENCE, &SpriteFrameOrder::only(layer), &[request]);
         assert_eq!(planned.writes.len(), 0, "{}", self.id);
@@ -502,12 +506,12 @@ impl PartRow {
 }
 
 impl FigureAtOffset {
-    fn request(&self, Pair { x, y }: Pair<i16>, layer: SpriteLayer) -> SpriteDrawRequest<'_> {
+    fn request(&self, Pair { x, y }: Pair<i16>, layer: SpriteLayer) -> SpriteDrawRequest {
         let place = Pair {
             x: x.strict_add(self.offset.x),
             y: y.strict_add(self.offset.y),
         };
-        SpriteDrawRequest::unclipped(layer, &self.figure, place, Placing::Capped)
+        SpriteDrawRequest::unclipped(layer, self.figure.clone(), place, Placing::Capped)
     }
 }
 
@@ -537,7 +541,7 @@ fn projected_point(write: &SpritePlacedPiece) -> DrawPoint {
     }
 }
 
-fn translated_boxes(request: &SpriteDrawRequest<'_>) -> Vec<[i16; 4]> {
+fn translated_boxes(request: &SpriteDrawRequest) -> Vec<[i16; 4]> {
     request
         .figure
         .contact_boxes()
@@ -632,7 +636,7 @@ fn a_sunk_or_parked_write_has_no_point_at_an_identical_encoded_position() {
     let figure = SpriteFigure::new(Vec::from([plain_piece()]), Vec::new()).unwrap();
     let requests = CLIP_CASES.map(|ClipCase { clip, origin }| SpriteDrawRequest {
         clip,
-        ..SpriteDrawRequest::unclipped(layer, &figure, origin, Placing::Capped)
+        ..SpriteDrawRequest::unclipped(layer, figure.clone(), origin, Placing::Capped)
     });
     let plan = frame(Rules::REFERENCE, &SpriteFrameOrder::only(layer), &requests);
     let positions = Vec::from_iter(
@@ -737,7 +741,7 @@ fn a_maximum_figure_keeps_exact_piece_counts() {
     let order = SpriteFrameOrder::only(layer);
     let rules = rules(Some(16));
     let request =
-        SpriteDrawRequest::unclipped(layer, &figure, Pair { x: 0, y: 0 }, Placing::Wrapping);
+        SpriteDrawRequest::unclipped(layer, figure, Pair { x: 0, y: 0 }, Placing::Wrapping);
     let cases = maximum_cases(request.clip, request.placing);
     for MaximumFigureCase {
         placing,
@@ -749,9 +753,9 @@ fn a_maximum_figure_keeps_exact_piece_counts() {
         let requested = SpriteDrawRequest {
             placing,
             clip,
-            ..request
+            ..request.clone()
         };
-        let plan = frame(rules, &order, &[requested]);
+        let plan = frame(rules, &order, core::slice::from_ref(&requested));
         assert_eq!(plan.outcomes, [outcome], "{:?}", requested.placing);
         assert_eq!(plan.writes.len(), writes, "{:?}", requested.placing);
         assert_eq!(

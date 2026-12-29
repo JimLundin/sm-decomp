@@ -140,7 +140,7 @@ impl RoomVideo {
     pub(super) fn prepare_shaft_picture(
         &mut self,
         platform: Option<AlternatingLook>,
-        draws: Vec<ShaftDraw<'_>>,
+        draws: Vec<ShaftDraw>,
         content: &Content,
     ) -> Result<(), Fault> {
         let art = &content.graphics.as_ref().ok_or(Fault::Escape)?.shaft;
