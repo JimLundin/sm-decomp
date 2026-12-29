@@ -179,24 +179,42 @@ impl Listing {
             .checked_add(self.held)
             .and_then(|last| last.checked_add(1))
             .filter(|&cut| cut <= self.end);
-        match &self.outcome {
-            Outcome::Pass if self.held == asked => Ok(()),
-            Outcome::Difference { cut, field }
-                if next.as_ref() == Some(cut) && !field.is_empty() =>
-            {
+        check_outcome(&self.outcome, self.held, asked, next)
+    }
+}
+
+fn check_outcome(
+    outcome: &Outcome,
+    held: u64,
+    asked: u64,
+    next: Option<u64>,
+) -> Result<(), &'static str> {
+    const CONTRADICTS: &str =
+        "the outcome contradicts the held cuts or omits its field or dependency";
+    match outcome {
+        Outcome::Pass => {
+            if held == asked {
                 Ok(())
+            } else {
+                Err(CONTRADICTS)
             }
-            Outcome::Unsupported { cut, dependency }
-                if cut.is_some() && cut == &next && !dependency.is_empty() =>
-            {
-                Ok(())
-            }
-            Outcome::Pass | Outcome::Difference { .. } | Outcome::Unsupported { .. } => {
-                Err("the outcome contradicts the held cuts or omits its field or dependency")
-            }
-            Outcome::DataFailure { .. } | Outcome::CheckpointFailure { .. } => Err(
-                "the outcome must describe a completed run, a difference or an unsupported dependency",
-            ),
         }
+        Outcome::Difference { cut, field } => {
+            if next.as_ref() == Some(cut) && !field.is_empty() {
+                Ok(())
+            } else {
+                Err(CONTRADICTS)
+            }
+        }
+        Outcome::Unsupported { cut, dependency } => {
+            if cut.is_some() && cut == &next && !dependency.is_empty() {
+                Ok(())
+            } else {
+                Err(CONTRADICTS)
+            }
+        }
+        Outcome::DataFailure { .. } | Outcome::CheckpointFailure { .. } => Err(
+            "the outcome must describe a completed run, a difference or an unsupported dependency",
+        ),
     }
 }
