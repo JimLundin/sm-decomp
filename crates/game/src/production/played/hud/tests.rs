@@ -259,24 +259,56 @@ fn a_frame_with_the_grapple_beam_on_is_refused() {
 
 #[test]
 fn locked_hud_takes_stock_and_the_current_map_from_live_progress() {
-    use session::progress::{MapStatus, Progress};
+    use session::progress::Progress;
     use types::supplies::Ammo;
 
     let room = state(Vec::new());
-    let mut progress = Progress::default();
-    let (_, empty) = room.locked_hud(&content(), &rules(), &progress);
+    let blank = Progress::default();
+    let (_, empty) = room.locked_hud(&content(), &rules(), &blank);
     assert_eq!(empty.map_collected, hud::AreaMap::Uncollected);
     assert_eq!(empty.stock, hud_frame().stock_at_start);
-    progress
-        .inventory
-        .items_switched_on
-        .insert(types::Item::VariaSuit);
-    progress.inventory.supplies.ammunition[Ammo::Missiles].count = 3;
-    progress.maps[room.passage.room.area] = MapStatus::Downloaded;
+    let progress = loaded_progress(&blank, room.passage.room.area);
     let (_, loaded) = room.locked_hud(&content(), &rules(), &progress);
     assert_eq!(loaded.map_collected, hud::AreaMap::Collected);
     assert_eq!(loaded.stock.counts[Ammo::Missiles], 3);
     assert_eq!(loaded.stock.equipped, progress.inventory.items_switched_on);
+}
+
+fn loaded_progress(
+    blank: &session::progress::Progress,
+    area: types::Area,
+) -> session::progress::Progress {
+    use session::progress::{Inventory, MapStatus, Progress};
+    use types::supplies::{Ammo, Stock, Supplies};
+    let missiles = |ammo: Ammo, stock: Stock| {
+        if ammo == Ammo::Missiles {
+            Stock { count: 3, ..stock }
+        } else {
+            stock
+        }
+    };
+    let downloaded = |at: types::Area, status: MapStatus| {
+        if at == area {
+            MapStatus::Downloaded
+        } else {
+            status
+        }
+    };
+    let inventory = blank.inventory.clone();
+    let supplies = inventory.supplies;
+    let rest = blank.clone();
+    Progress {
+        inventory: Inventory {
+            items_switched_on: types::set_of([types::Item::VariaSuit]),
+            supplies: Supplies {
+                ammunition: supplies.ammunition.map(missiles),
+                ..supplies
+            },
+            ..inventory
+        },
+        maps: blank.maps.map(downloaded),
+        ..rest
+    }
 }
 
 #[test]
