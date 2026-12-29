@@ -570,7 +570,7 @@ pub(super) fn advance_failure(fault: AdvanceFault, cut: u64) -> Outcome {
             cut: Some(cut),
             dependency: format!("played frame {}", crate::replay::failure_text(&journey)),
         },
-        AdvanceFault::Sprites(sprites) => crate::replay::sprite_refusal(Some(cut))(sprites),
+        AdvanceFault::Sprites(sprites) => crate::replay::sprite_refusal(Some(cut), sprites),
         AdvanceFault::Cartridge(cartridge) => Outcome::Unsupported {
             cut: Some(cut),
             dependency: format!(
@@ -1599,14 +1599,21 @@ fn typed(previous: &FrameRecord, current: &FrameRecord) -> Result<Vec<LetterObse
         .iter()
         .zip(after)
         .zip(0_u32..)
-        .flat_map(|((old, new), row)| {
-            old.iter()
-                .zip(new)
-                .zip(0_u32..)
-                .filter(|((old_cell, new_cell), _)| old_cell != new_cell)
-                .filter_map(move |((_, &cell), column)| letter_at(row, column, cell))
-        })
+        .flat_map(|((old, new), row)| typed_row(old, new, row))
         .collect())
+}
+
+fn typed_row(
+    old: &[u16; LAYER_WIDTH],
+    new: &[u16; LAYER_WIDTH],
+    row: u32,
+) -> Vec<LetterObservation> {
+    old.iter()
+        .zip(new)
+        .zip(0_u32..)
+        .filter(|((old_cell, new_cell), _)| old_cell != new_cell)
+        .filter_map(|((_, &cell), column)| letter_at(row, column, cell))
+        .collect()
 }
 
 fn letter_at(row: u32, column: u32, cell: u16) -> Option<LetterObservation> {
