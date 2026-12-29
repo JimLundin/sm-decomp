@@ -213,8 +213,9 @@ impl<'a> AudioPlayback<'a> {
         work: &[EffectWork],
         cadence: FrameCadence,
     ) -> Result<AudioFrameReport, AudioFrameError> {
-        let (next, report) = self.clone().play_once(work, cadence)?;
-        self.state = next.state;
+        let mut next = self.state.clone();
+        let report = next.frame(self.content, work, cadence)?;
+        self.state = next;
         Ok(report)
     }
 
@@ -222,15 +223,19 @@ impl<'a> AudioPlayback<'a> {
         mut self,
         work: &[EffectWork],
         cadence: FrameCadence,
-    ) -> Result<(Self, AudioFrameReport), AudioFrameError> {
-        let offers = self
-            .state
-            .sender
-            .apply_effects(&self.content.effect_bank, work)
-            .map_err(AudioFrameError::Offer)?;
-        let service = self.state.advance(self.content, cadence)?;
-        Ok((self, AudioFrameReport { offers, service }))
+    ) -> Result<PlayedAudio, AudioFrameError> {
+        let report = self.state.frame(self.content, work, cadence)?;
+        Ok(PlayedAudio {
+            state: self.into_state(),
+            report,
+        })
     }
+}
+
+#[derive(Clone, Debug)]
+pub struct PlayedAudio {
+    pub state: State,
+    pub report: AudioFrameReport,
 }
 
 impl LiveState {
@@ -247,6 +252,20 @@ impl LiveState {
 }
 
 impl LiveState {
+    fn frame(
+        &mut self,
+        content: &Content,
+        work: &[EffectWork],
+        cadence: FrameCadence,
+    ) -> Result<AudioFrameReport, AudioFrameError> {
+        let offers = self
+            .sender
+            .apply_effects(&content.effect_bank, work)
+            .map_err(AudioFrameError::Offer)?;
+        let service = self.advance(content, cadence)?;
+        Ok(AudioFrameReport { offers, service })
+    }
+
     fn advance(
         &mut self,
         content: &Content,
