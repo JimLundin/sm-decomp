@@ -4,7 +4,7 @@ use hud::Selection;
 use serde::{Deserialize, Serialize};
 use types::supplies::Stock;
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct State {
     pub stock: Stock,
     pub selection: Selection,
@@ -53,7 +53,7 @@ pub struct Output {
     pub sprites: Option<Oam>,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Copy)]
 struct Terrain<'a> {
     grid: &'a QuietBeamWorld,
     point_contacts: usize,
