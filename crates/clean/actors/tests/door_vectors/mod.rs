@@ -382,7 +382,9 @@ impl FixtureRows {
 
 impl FixtureRows {
     fn enter_at(&mut self, variant: DoorVariant, at: StepIndex) {
-        self.entries[variant] = at;
+        self.entries = self
+            .entries
+            .map(|named, entry| if named == variant { at } else { entry });
     }
 
     fn replace(&mut self, at: StepIndex, row: Step<DoorFamily>) {
