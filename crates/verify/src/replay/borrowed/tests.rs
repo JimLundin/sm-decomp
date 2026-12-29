@@ -18,7 +18,7 @@ fn qualifications_can_change_without_supplying_an_input() {
     let unclaimed = Case {
         qualifications: Vec::new(),
         borrowed: std::iter::once(Borrowed {
-            claim: String::new(),
+            claim: None,
             ..first.clone()
         })
         .chain(rest.iter().cloned())

@@ -295,7 +295,7 @@ fn public_recipe_cannot_borrow_undeclared_inputs_or_start_at_its_end() {
         provider: "missing-provider".into(),
         fields: Vec::from(["invented-input".into()]),
         phase: "before".into(),
-        claim: "observed".into(),
+        claim: Some("observed".into()),
     });
     assert_eq!(
         boundary.validate(),

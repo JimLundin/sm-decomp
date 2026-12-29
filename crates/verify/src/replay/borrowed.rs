@@ -110,8 +110,7 @@ impl Case {
 pub(crate) struct Reference {
     operation: String,
     provider: Option<String>,
-    #[serde(default)]
-    claim: String,
+    claim: Option<String>,
 }
 
 #[derive(Deserialize)]
