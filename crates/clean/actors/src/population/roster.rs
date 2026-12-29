@@ -1,5 +1,3 @@
-use core::fmt;
-
 use serde::{Deserialize, Serialize};
 use sound::EffectOffer;
 use types::{Hit, Hitbox, Pair, Px};
@@ -52,27 +50,18 @@ pub enum StationActor {
     Room(RoomActor),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum RosterRefused {
+    #[error("a head actor follows an ordinary actor")]
     LateHead,
+    #[error("the roster has a second head actor")]
     SecondHead,
+    #[error("the roster holds more actors than the station's 32 slots")]
     OverCapacity,
+    #[error("a mounted vent requires an overlay at the head")]
     VentWithoutOverlay,
+    #[error("the warning's retained Ridley must have returned the room")]
     WarningBeforeReturn,
-}
-
-impl fmt::Display for RosterRefused {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(match self {
-            Self::LateHead => "a head actor follows an ordinary actor",
-            Self::SecondHead => "the roster has a second head actor",
-            Self::OverCapacity => "the roster holds more actors than the station's 32 slots",
-            Self::VentWithoutOverlay => "a mounted vent requires an overlay at the head",
-            Self::WarningBeforeReturn => {
-                "the warning's retained Ridley must have returned the room"
-            }
-        })
-    }
 }
 
 #[derive(Serialize, Deserialize)]
