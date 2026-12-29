@@ -4,7 +4,7 @@ use crate::{
 };
 use core::fmt;
 
-pub const MAGIC: [u8; 4] = *b"SMFR";
+pub const MAGIC: &[u8; 4] = b"SMFR";
 pub const VERSION: u8 = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -194,7 +194,7 @@ fn encode_into(
     payload: Payload,
     out: &mut Vec<u8>,
 ) -> Result<(), CodecError> {
-    out.extend_from_slice(&MAGIC);
+    out.extend_from_slice(MAGIC);
     out.push(VERSION);
     write_u64(out, record.index);
     write_u32(out, record.video_frame);
@@ -460,7 +460,7 @@ impl Reader<'_> {
         Ok(bytes)
     }
 
-    pub(crate) fn magic(&mut self, magic: [u8; 4]) -> Result<(), CodecError> {
+    pub(crate) fn magic(&mut self, magic: &[u8]) -> Result<(), CodecError> {
         if self.array::<4>(WireField::Magic)? == magic {
             Ok(())
         } else {
