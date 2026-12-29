@@ -338,7 +338,7 @@ fn request<'figure>(
     SpriteDrawRequest {
         layer: row.layer,
         rank: row.rank.unwrap_or(SpriteRank::of::<0>()),
-        figure: &figures[&row.figure],
+        figure: figures.get(&row.figure).expect("a listed figure"),
         place: row.place,
         colours: row.colours.unwrap_or(SpriteColours::Own),
         art_base: row.base.unwrap_or(SpriteArtBase::ZERO),
@@ -445,7 +445,7 @@ fn check_writes(
         row.check_place(write, ahead, table);
         assert_eq!(
             write.mode,
-            row.mode(requests[row.request].placing),
+            row.mode(requests.get(row.request).expect("a listed request").placing),
             "placing for {write:?}"
         );
         assert_eq!(write.look, row.look(), "look for {write:?}");

@@ -14,7 +14,11 @@ fn beam_fills_only_the_visible_colours_of_its_sprite_row() {
         core::array::from_fn(|i| Colour::new(u16::try_from(i).unwrap()).unwrap());
     let mut palette = Palette([old; PALETTE_SLOTS]);
     let mut expected = palette.clone();
-    expected.0[225..240].copy_from_slice(&colours);
+    expected
+        .0
+        .get_mut(225..240)
+        .expect("the beam's slots")
+        .copy_from_slice(&colours);
 
     palette.lay(&sets, ColourOwner::Beam, &colours).unwrap();
 

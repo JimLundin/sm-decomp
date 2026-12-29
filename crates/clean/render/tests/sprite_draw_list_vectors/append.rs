@@ -272,7 +272,11 @@ impl OrderedVector {
         assert_ne!(calls.len(), 0, "{}: {field} must contain a call", self.id);
         let mut cursor = start;
         for call in calls {
-            let requests = Vec::from_iter(call.requests.iter().map(|&index| offerings[index]));
+            let requests = Vec::from_iter(
+                call.requests
+                    .iter()
+                    .map(|&index| offerings.get(index).copied().expect("an offered request")),
+            );
             let result = contribution(rules, &self.order, cursor, &requests);
             cursor = call.check_result(result, cursor, &self.id);
             assert_eq!(cursor, SlotsUsed(call.next), "{}", self.id);
