@@ -223,15 +223,7 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
         palette: room.palette.clone(),
     };
     let initial = content();
-    let picture = || data::assets::room_effects::Picture {
-        hold: core::num::NonZeroU16::MIN,
-        sprites: data::spritemap::Spritemap::default(),
-    };
-    let art = super::shaft::BurstArt::new(data::assets::room_effects::ShaftBurst {
-        smoke: core::array::from_fn(|_| picture()),
-        small_explosion: core::array::from_fn(|_| picture()),
-    })
-    .unwrap();
+    let art = crate::production::played::tests::plain_burst_art();
     let content = super::super::Content {
         shaft_burst_art: Some(art),
         ..initial

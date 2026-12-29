@@ -123,9 +123,7 @@ fn stopped_camera_carries_fractional_receipt_through_checkpoint() {
     let saved = production.save().unwrap();
     assert_eq!(
         production.advance(FrameInput::default()),
-        Err(ProductionFault::Unsupported(
-            Unsupported::MissingSystemInput(System::Camera)
-        )),
+        Err(missing_input(System::Camera)),
     );
     assert_eq!(production.save().unwrap(), saved);
     let _ = production.advance(camera_frame(&frame)).unwrap();
@@ -172,7 +170,37 @@ fn animation() -> AnimationFixture {
         pose: super::fixtures::samus().pose,
         sprite: player::pose::Sprite::Plain,
     };
-    let content = Content {
+    let content = spinning_content(figure);
+    let rules = ProductionRules::default();
+    let state = spinning_appearance();
+    let production = Production::admit(
+        (
+            Box::new(State {
+                appearance: Some(state),
+                ..State::default()
+            }),
+            types::set_of([System::Appearance]),
+        ),
+        content.clone(),
+        rules.clone(),
+    )
+    .unwrap();
+    let inputs = still_inputs(figure);
+    AnimationFixture {
+        production,
+        content,
+        rules,
+        frame: player::appearance::AppearanceFrame {
+            inputs,
+            parts: types::set_of([player::appearance::FramePart::Movement]),
+            item_controls: types::item_controls::ItemControlOutcome::Skipped,
+            palette: player::appearance::PaletteOpportunity::Absent,
+        },
+    }
+}
+
+fn spinning_content(figure: player::appearance::Figure) -> Content {
+    Content {
         appearance: Some(Box::new(
             AppearanceContent::new(
                 Vec::from([FigureClip {
@@ -205,9 +233,11 @@ fn animation() -> AnimationFixture {
             .unwrap(),
         )),
         ..Content::default()
-    };
-    let rules = ProductionRules::default();
-    let state = player::appearance::Appearance {
+    }
+}
+
+fn spinning_appearance() -> player::appearance::Appearance {
+    player::appearance::Appearance {
         animation: player::appearance::Animation {
             progress: player::appearance::ClipProgress::new(
                 player::appearance::Step::FIRST,
@@ -218,20 +248,11 @@ fn animation() -> AnimationFixture {
         },
         kept_action: player::pose::Action::Spinning,
         ..player::appearance::Appearance::initialized(types::WholeEnergy::new(99).unwrap())
-    };
-    let production = Production::admit(
-        (
-            Box::new(State {
-                appearance: Some(state),
-                ..State::default()
-            }),
-            types::set_of([System::Appearance]),
-        ),
-        content.clone(),
-        rules.clone(),
-    )
-    .unwrap();
-    let inputs = player::appearance::Inputs {
+    }
+}
+
+fn still_inputs(figure: player::appearance::Figure) -> player::appearance::Inputs {
+    player::appearance::Inputs {
         figure,
         figure_after: figure,
         moves: types::Set::default(),
@@ -245,17 +266,6 @@ fn animation() -> AnimationFixture {
         activities: types::Set::default(),
         shoot_held: player::appearance::ButtonHold::Released,
         charge: player::appearance::Charge::new(0).unwrap(),
-    };
-    AnimationFixture {
-        production,
-        content,
-        rules,
-        frame: player::appearance::AppearanceFrame {
-            inputs,
-            parts: types::set_of([player::appearance::FramePart::Movement]),
-            item_controls: types::item_controls::ItemControlOutcome::Skipped,
-            palette: player::appearance::PaletteOpportunity::Absent,
-        },
     }
 }
 
@@ -332,30 +342,14 @@ fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advan
 
 #[test]
 fn selected_systems_commit_together_after_the_later_input_arrives() {
-    let AnimationFixture {
-        production: appearance,
-        content,
-        frame,
-        ..
-    } = animation();
+    let fixture = animation();
+    let frame = fixture.frame;
     let camera = camera_seed();
-    let mut production = Production::admit_world(
-        State {
-            camera: Some(camera),
-            progress: Some(session::progress::Progress::default()),
-            ..appearance.world().clone()
-        },
-        types::set_of([System::Appearance, System::Camera, System::Progress]),
-        content,
-        Rules::default(),
-    )
-    .unwrap();
+    let mut production = admit_three_systems(&fixture.production, camera, fixture.content);
     let saved = production.save().unwrap();
     assert_eq!(
         production.advance(appearance_frame(&frame)),
-        Err(ProductionFault::Unsupported(
-            Unsupported::MissingSystemInput(System::Camera)
-        )),
+        Err(missing_input(System::Camera)),
     );
     assert_eq!(production.save().unwrap(), saved);
 
@@ -368,9 +362,7 @@ fn selected_systems_commit_together_after_the_later_input_arrives() {
     };
     assert_eq!(
         production.advance(FrameInput { borrowed }),
-        Err(ProductionFault::Unsupported(
-            Unsupported::MissingSystemInput(System::Progress)
-        )),
+        Err(missing_input(System::Progress)),
     );
     assert_eq!(production.save().unwrap(), saved);
 
@@ -383,19 +375,45 @@ fn selected_systems_commit_together_after_the_later_input_arrives() {
             },
         })
         .unwrap();
-    assert_eq!(
-        bus.appearance,
-        Some(player::appearance::FrameOutputs {
-            contact: None,
-            dry_colours: None,
-            her_colours: None,
-            hurt_colours: None,
-            sounds: player::appearance::PlayerSoundOffers::NONE,
-            passage_entry: None,
-        }),
-    );
+    assert_eq!(bus.appearance, Some(quiet_outputs()));
     assert_eq!(bus.progress, Some(session::progress::Asked::Nothing));
-    let world = production.world();
+    assert_committed_together(production.world());
+}
+
+fn admit_three_systems(
+    appearance: &Production,
+    camera: camera::Camera,
+    content: ProductionContent,
+) -> Production {
+    Production::admit_world(
+        State {
+            camera: Some(camera),
+            progress: Some(session::progress::Progress::default()),
+            ..appearance.world().clone()
+        },
+        types::set_of([System::Appearance, System::Camera, System::Progress]),
+        content,
+        Rules::default(),
+    )
+    .unwrap()
+}
+
+const fn missing_input(system: System) -> ProductionFault {
+    ProductionFault::Unsupported(Unsupported::MissingSystemInput(system))
+}
+
+const fn quiet_outputs() -> player::appearance::FrameOutputs {
+    player::appearance::FrameOutputs {
+        contact: None,
+        dry_colours: None,
+        her_colours: None,
+        hurt_colours: None,
+        sounds: player::appearance::PlayerSoundOffers::NONE,
+        passage_entry: None,
+    }
+}
+
+fn assert_committed_together(world: &State) {
     assert_eq!(world.progress.as_ref().unwrap().zebetites.get(), 1);
     assert_eq!(
         world.camera.unwrap().vertical_fraction(),
