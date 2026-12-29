@@ -8,7 +8,7 @@ use actors::population::stage::{ColourSet, DoorOwner, Stage};
 use actors::shaft::lights::LightsInputs;
 use actors::shaft::look::AlternatingLook;
 use actors::shaft::overlay::{
-    BurstPoint, BurstWait, OverlayProgram, RumbleParticle, RumbleTurns, ShaftOverlay,
+    BurstPoint, BurstWait, OverlayModel, OverlayProgram, RumbleParticle, RumbleTurns, ShaftOverlay,
     ShaftOverlayPhase, StartShaftRotation, place_shaft_overlay, turn_shaft_overlay,
 };
 use actors::shaft::picture::FigureId;
@@ -361,7 +361,10 @@ impl OverlayVector {
             &mut overlay,
             self.lights(),
             || random.take().expect("only a due burst may draw"),
-            (&program, &Rules::default()),
+            OverlayModel {
+                program: &program,
+                rules: Rules::default(),
+            },
         );
         assert_eq!(random, None, "{}: expected a random draw", self.id);
         if let Some(figure) = turn.figure {
