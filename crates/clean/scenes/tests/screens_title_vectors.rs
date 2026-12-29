@@ -170,7 +170,7 @@ fn mismatches(vector: &Vector) -> Vec<String> {
     };
     let outcome = end_frame(before, rules(&vector.rules), &frame_end(vector));
     match (outcome, vector.after.support) {
-        (Err(UnsupportedStage), Support::Unsupported) => Vec::new(),
+        (Err(UnsupportedStage { .. }), Support::Unsupported) => Vec::new(),
         (Ok(report), Support::Supported) => played_mismatches(vector, before, &report),
         (observed, _) => Vec::from([format!("outcome {observed:?}")]),
     }

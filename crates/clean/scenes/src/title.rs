@@ -53,7 +53,7 @@ mod rules {
 }
 
 mod frame {
-    use crate::title::state::TitleState;
+    use crate::title::state::{TitleStage, TitleState};
     use sound::MusicRequest;
 
     #[derive(Clone, Debug, PartialEq, Eq)]
@@ -63,7 +63,9 @@ mod frame {
     }
 
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-    pub struct UnsupportedStage;
+    pub struct UnsupportedStage {
+        pub stage: TitleStage,
+    }
 }
 
 mod end {
@@ -113,7 +115,7 @@ mod end {
                 screen: ScreenLight::BLACK,
             }),
             TitleStage::OpeningPlays | TitleStage::DemoBegins | TitleStage::FileSelectBegins => {
-                Err(UnsupportedStage)
+                Err(UnsupportedStage { stage: state.stage })
             }
             TitleStage::Begun
             | TitleStage::SkipDimming
@@ -172,7 +174,7 @@ mod end {
                 next_dim,
             } => Ok(leave(state.screen, rules, countdown, next_dim)),
             TitleStage::OpeningPlays | TitleStage::DemoBegins | TitleStage::FileSelectBegins => {
-                Err(UnsupportedStage)
+                Err(UnsupportedStage { stage: state.stage })
             }
         }
     }
