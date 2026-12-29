@@ -214,16 +214,14 @@ enum TravelRefresh {
     Refreshed,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum GetawayRequest {
-    #[default]
     Idle,
     Requested,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum GetawayPose {
-    #[default]
     Ordinary,
     Recoil,
 }
@@ -3733,7 +3731,6 @@ struct GetawayVector {
     source: String,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
-    #[serde(default)]
     request: GetawayRequest,
     #[serde(default)]
     view_left: u16,
@@ -3788,7 +3785,6 @@ struct GetawayTable {
     side: GetawaySide,
     facing: Facing,
     radius: u16,
-    #[serde(default)]
     recoil: GetawayPose,
     choice: Option<DeferredChoice>,
     dash: Option<Fixed>,
@@ -4601,6 +4597,7 @@ down = 0x0000_0000
 side = "Idle"
 facing = "Right"
 radius = 21
+recoil = "Ordinary"
 "#,
     )
     .unwrap()
