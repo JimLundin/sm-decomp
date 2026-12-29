@@ -316,7 +316,7 @@ fn file_select_exit_projects_options_across_an_unfinished_cut() {
         stage: FileSelectStage::Menu(MenuState {
             phase: MenuPhase::Out(file_select::WayOut::OptionsBegin),
             cursor: file_select::MenuItem::File(Slot::First),
-            copy_and_clear: file_select::CopyAndClear::Offered,
+            file_edits: file_select::FileEdits::Offered,
             fade_wait: FadeCount::ZERO,
         }),
         screen: ScreenLight::BLACK,

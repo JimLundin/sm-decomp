@@ -7,7 +7,7 @@ mod support;
 use std::fmt;
 
 use render::light::{FadeCount, Level, ScreenLight};
-use scenes::file_select::{self, CopyAndClear, MenuItem, MenuPhase};
+use scenes::file_select::{self, FileEdits, MenuItem, MenuPhase};
 use scenes::file_select::{FileSelectStage, MenuState};
 use scenes::menu::FrameEnd;
 use scenes::options::OptionsState;
@@ -335,7 +335,7 @@ fn file_select_stage(name: &str) -> FileSelectStage {
     FileSelectStage::Menu(MenuState {
         phase,
         cursor: MenuItem::File(Slot::First),
-        copy_and_clear: CopyAndClear::Offered,
+        file_edits: FileEdits::Offered,
         fade_wait: FadeCount::ZERO,
     })
 }

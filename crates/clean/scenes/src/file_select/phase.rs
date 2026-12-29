@@ -26,7 +26,7 @@ impl MenuItem {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum CopyAndClear {
+pub enum FileEdits {
     Offered,
     NotOffered,
 }

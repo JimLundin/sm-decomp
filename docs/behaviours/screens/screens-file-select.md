@@ -304,7 +304,7 @@ There are no open integration gaps.
   - `MenuDims` (`Rules::menu_dims`, `Rules::menu_pace`)
 - [src/file_select/phase.rs](../../../crates/clean/scenes/src/file_select/phase.rs)
   - `CursorMoves` (`MenuItem::TOP_TO_BOTTOM`, `MenuPhase::Choosing`, `WayOut`)
-  - `CursorStarts` (`CopyAndClear`)
+  - `CursorStarts` (`FileEdits`)
   - `HelmetTurns` (`HelmetTurn`, `MenuPhase::Confirming`, `REFERENCE_HELMET_TURN`, `TurnLeft`)
   - `ItemPressed` (`MenuPhase::Choosing`, `WayOut`)
   - `MenuBrightens` (`MenuPhase::Brightening`)

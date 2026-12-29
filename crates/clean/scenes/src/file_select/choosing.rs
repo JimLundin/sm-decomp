@@ -69,7 +69,7 @@ impl MenuState {
     }
 
     fn move_cursor(&mut self, step: CursorStep) -> FileSelectReport {
-        self.cursor = cursor::stepped(self.cursor, step, self.copy_and_clear);
+        self.cursor = cursor::stepped(self.cursor, step, self.file_edits);
         FileSelectReport::asking(&[CURSOR_OFFER])
     }
 

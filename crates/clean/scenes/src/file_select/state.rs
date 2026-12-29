@@ -1,4 +1,4 @@
-use crate::file_select::phase::{CopyAndClear, MenuItem, MenuPhase, WayOut};
+use crate::file_select::phase::{FileEdits, MenuItem, MenuPhase, WayOut};
 use render::light::{FadeCount, ScreenLight};
 use serde::{Deserialize, Serialize};
 use types::file_select::LoadStep;
@@ -35,7 +35,7 @@ impl MenuPace {
 pub struct MenuState {
     pub phase: MenuPhase,
     pub cursor: MenuItem,
-    pub copy_and_clear: CopyAndClear,
+    pub file_edits: FileEdits,
     pub fade_wait: FadeCount,
 }
 

@@ -361,13 +361,13 @@ fn the_lend_creates_her_owners_and_the_return_reaches_the_weapons_count() {
 }
 
 fn options_begin() -> State {
-    use scenes::file_select::{CopyAndClear, MenuItem, MenuPhase, WayOut};
+    use scenes::file_select::{FileEdits, MenuItem, MenuPhase, WayOut};
     use scenes::file_select::{FileSelectStage, FileSelectState, MenuState};
     let menu = FileSelectState {
         stage: FileSelectStage::Menu(MenuState {
             phase: MenuPhase::Out(WayOut::OptionsBegin),
             cursor: MenuItem::File(Slot::First),
-            copy_and_clear: CopyAndClear::NotOffered,
+            file_edits: FileEdits::NotOffered,
             fade_wait: render::light::FadeCount::ZERO,
         }),
         screen: ScreenLight::Blank(Level::new(0).unwrap()),
@@ -543,11 +543,11 @@ fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
 }
 
 fn choosing(cursor: scenes::file_select::MenuItem) -> scenes::file_select::FileSelectStage {
-    use scenes::file_select::{CopyAndClear, FileSelectStage, MenuPhase, MenuState};
+    use scenes::file_select::{FileEdits, FileSelectStage, MenuPhase, MenuState};
     FileSelectStage::Menu(MenuState {
         phase: MenuPhase::Choosing,
         cursor,
-        copy_and_clear: CopyAndClear::Offered,
+        file_edits: FileEdits::Offered,
         fade_wait: render::light::FadeCount::ONE,
     })
 }
