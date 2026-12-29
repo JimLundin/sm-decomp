@@ -2597,8 +2597,8 @@ fn check_getaway(vector: &Vector, expected: &GetawayRow) -> Option<String> {
         panic!("{}: lost the flyby state", vector.id)
     };
     assert_eq!(run.sounds, []);
-    assert_eq!((run.hit, run.shake), (None, None));
-    assert!(!run.ridley.phase.is_tangible());
+    let tangible = Some(run.ridley.phase).filter(|phase| phase.is_tangible());
+    assert_eq!((run.hit, run.shake, tangible), (None, None, None));
     let drawing = run.ridley.drawing(&content);
     assert_eq!(
         (drawing.ridley, drawing.baby, drawing.tail),
