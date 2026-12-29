@@ -392,12 +392,7 @@ fn refused_cursor_leaves_the_whole_cut_as_supplied() {
         request,
     } in REFUSAL_CASES
     {
-        let places = usize::from(rules.places.get());
-        let mut state = ColourEffectsState {
-            places: core::iter::once(Place::Running(RunningEffect { effect, cursor }))
-                .chain(core::iter::repeat_n(Place::Free, places.saturating_sub(1)))
-                .collect(),
-        };
+        let mut state = running_first(RunningEffect { effect, cursor }, rules);
         let before = state.clone();
         let mut palette = supplied_palette.clone();
         assert_eq!(
@@ -418,6 +413,15 @@ fn refused_cursor_leaves_the_whole_cut_as_supplied() {
         assert_eq!(result, Err(Unsupported::InvalidPlace(1)), "{id}");
         assert_eq!(state, before, "{id}");
         assert_eq!(palette, supplied_palette, "{id}");
+    }
+}
+
+fn running_first(running: RunningEffect, rules: Rules) -> ColourEffectsState {
+    let places = usize::from(rules.places.get());
+    ColourEffectsState {
+        places: core::iter::once(Place::Running(running))
+            .chain(core::iter::repeat_n(Place::Free, places.saturating_sub(1)))
+            .collect(),
     }
 }
 
