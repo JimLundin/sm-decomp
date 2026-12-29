@@ -185,9 +185,8 @@ pub(super) struct RoomWork {
     pub(super) publishes: PassagePublication,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ReturnTiming {
-    #[default]
     Available,
     AwaitingPublication,
 }

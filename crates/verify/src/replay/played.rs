@@ -1299,7 +1299,7 @@ impl Run {
             health_tail: None,
             early_map: None,
             witnesses: Rc::new(witnesses.clone()),
-            return_timing: return_timing::ReturnTiming::default(),
+            return_timing: return_timing::ReturnTiming::Available,
             cartridge_witness: entry.cartridge_witness,
             language,
         })

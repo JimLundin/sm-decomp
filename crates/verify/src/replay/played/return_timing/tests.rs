@@ -154,7 +154,7 @@ fn native_contents_readiness_takes_precedence_over_generic_work_readiness() {
 #[test]
 fn return_work_precedes_publication_once() {
     use PassageWork::{Pending, Ready};
-    let mut timing = ReturnTiming::default();
+    let mut timing = ReturnTiming::Available;
     let darkening = Doors::Passing(Passage {
         phase: Phase::Darkening(FadeTime::START),
         ..START
