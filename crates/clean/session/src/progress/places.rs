@@ -41,4 +41,18 @@ impl MapStatus {
     pub const fn is_known(self) -> bool {
         matches!(self, Self::Downloaded | Self::OnArrival)
     }
+
+    pub(crate) const fn entered(self) -> Self {
+        match self {
+            Self::Downloaded => Self::Downloaded,
+            Self::Unmapped | Self::OnArrival => Self::OnArrival,
+        }
+    }
+
+    pub(crate) const fn left(self) -> Self {
+        match self {
+            Self::OnArrival => Self::Downloaded,
+            Self::Unmapped | Self::Downloaded => self,
+        }
+    }
 }

@@ -57,13 +57,8 @@ impl Progress {
             }
             Report::DoorOpened(door) => self.opened.remember(door),
             Report::MapStation(area) => self.maps[area] = MapStatus::Downloaded,
-            Report::MapOnArrival(entered) if self.maps[entered] != MapStatus::Downloaded => {
-                self.maps[entered] = MapStatus::OnArrival;
-            }
-            Report::LeftArea(left) if self.maps[left] == MapStatus::OnArrival => {
-                self.maps[left] = MapStatus::Downloaded;
-            }
-            Report::MapOnArrival(_) | Report::LeftArea(_) => {}
+            Report::MapOnArrival(entered) => self.maps[entered] = self.maps[entered].entered(),
+            Report::LeftArea(left) => self.maps[left] = self.maps[left].left(),
             Report::Saved { area, station } => {
                 let _ = self.stations[area].insert(station);
             }
