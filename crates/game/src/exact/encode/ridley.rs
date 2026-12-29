@@ -159,15 +159,19 @@ fn flyby_picture(view: GetawayView, art: Option<&ridley_flyby::Art>) -> Option<F
             ..
         } => {
             let available = art?;
-            let mut patches = Vec::new();
-            if let Some(look) = baby_look {
-                patches.extend_from_slice(available.baby.get(usize::from(look.index()))?);
-            }
-            if let Some(look) = wing_look {
-                patches.extend_from_slice(available.wings.get(usize::from(look.index()))?);
-            }
+            let looked = [
+                baby_look.map(|look| available.baby.get(usize::from(look.index()))),
+                wing_look.map(|look| available.wings.get(usize::from(look.index()))),
+            ];
             Some(FlybyPicture {
-                patches,
+                patches: looked
+                    .into_iter()
+                    .flatten()
+                    .collect::<Option<Vec<&Vec<MapPatch>>>>()?
+                    .into_iter()
+                    .flatten()
+                    .cloned()
+                    .collect(),
                 mode: BgMode::AFFINE,
                 select: Mode7Select(0x80),
             })
