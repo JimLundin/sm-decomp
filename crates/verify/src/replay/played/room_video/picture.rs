@@ -259,11 +259,11 @@ impl HudGlyphs {
     fn compare(&self, point: [usize; 2]) -> Result<(), Outcome> {
         let expected = self
             .hud
-            .pixel(point, (&self.native.vram, &self.native.cgram))?
+            .pixel(point, &self.native.vram, &self.native.cgram)?
             .map(|pixel| pixel.colour);
         let displayed = self
             .actual
-            .pixel(point, (&self.played.vram, &self.played.cgram))?
+            .pixel(point, &self.played.vram, &self.played.cgram)?
             .map(|pixel| pixel.colour);
         if expected == displayed {
             Ok(())
@@ -534,7 +534,7 @@ fn layer_pixel(
     record: &FrameRecord,
 ) -> Result<Option<BackgroundPixel>, Outcome> {
     layer
-        .map(|tiled| tiled.pixel(point, (&record.vram, &record.cgram)))
+        .map(|tiled| tiled.pixel(point, &record.vram, &record.cgram))
         .transpose()
         .map(Option::flatten)
 }

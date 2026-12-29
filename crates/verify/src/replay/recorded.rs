@@ -326,7 +326,10 @@ fn departure_recipe(
     start: &FrameRecord,
 ) -> Result<Recipe, Outcome> {
     if case.inputs == InputProvider::DepartureCuts {
-        let (seed, departure) = super::played::explosion::seed(&sources.rom, start)?;
+        let super::played::explosion::DepartureSeed {
+            world: seed,
+            content: departure,
+        } = super::played::explosion::seed(&sources.rom, start)?;
         Ok(Recipe {
             source: InputContext::Departure,
             actual: Actual::Departure,
@@ -430,7 +433,10 @@ fn explosion_recipe(
     start: &FrameRecord,
 ) -> Result<Recipe, Outcome> {
     if case.inputs == InputProvider::StationFinishedFrames {
-        let (seed, departure) = super::played::explosion::seed(&sources.rom, start)?;
+        let super::played::explosion::DepartureSeed {
+            world: seed,
+            content: departure,
+        } = super::played::explosion::seed(&sources.rom, start)?;
         let station = Arc::new(departure.station.clone());
         Ok(Recipe {
             source: InputContext::Explosion {

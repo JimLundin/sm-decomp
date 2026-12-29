@@ -99,23 +99,30 @@ fn ram(record: &FrameRecord, at: usize, count: usize) -> Result<&[u8], Outcome> 
         .ok_or_else(|| data_failure(Some(record.index), "departure RAM extent"))
 }
 
-pub(crate) fn check_placement_and_maps(
-    (state, progress): (
-        &game::production::played::State,
-        &session::progress::Progress,
-    ),
+pub(in crate::replay::played) fn check_departure(
+    live: &super::super::Room<'_>,
     selected: &::save_files::RunSnapshot,
     record: &FrameRecord,
     cut: u64,
 ) -> Result<(), Outcome> {
-    let (room, door, area, maps) =
-        state
-            .departure_room(selected, progress)
-            .ok_or_else(|| Outcome::Unsupported {
-                cut: Some(cut),
-                dependency: "live departure room and exploration".into(),
-            })?;
+    let (room, door, area, maps) = live
+        .state
+        .departure_room(selected, live.progress)
+        .ok_or_else(|| Outcome::Unsupported {
+            cut: Some(cut),
+            dependency: "live departure room and exploration".into(),
+        })?;
     let native = departure_placement(record)?;
+    check_placement(&room, door, &native, cut)?;
+    check_maps(area, &maps, &native, cut)
+}
+
+fn check_placement(
+    room: &Room,
+    door: Option<DoorwayId>,
+    native: &DeparturePlacement,
+    cut: u64,
+) -> Result<(), Outcome> {
     let [live, recorded] = [&room.placement, &native.room.placement];
     if live.room == recorded.room {
         Ok(())
@@ -141,8 +148,7 @@ pub(crate) fn check_placement_and_maps(
         Ok(())
     } else {
         Err(differs(cut, "station"))
-    }?;
-    check_maps(area, &maps, &native, cut)
+    }
 }
 
 fn check_maps(

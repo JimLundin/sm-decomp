@@ -1,10 +1,18 @@
 use super::{Listed, Listing, Origin, PLAYED, Seeds};
 use crate::replay::result::Outcome;
 
-fn committed() -> (std::path::PathBuf, String) {
+struct Committed {
+    root: std::path::PathBuf,
+    text: String,
+}
+
+fn committed() -> Committed {
     let root = std::path::Path::new(super::super::super::TEST_REPOSITORY_ROOT);
     let text = std::fs::read_to_string(root.join(PLAYED)).unwrap();
-    (root.to_path_buf(), text)
+    Committed {
+        root: root.to_path_buf(),
+        text,
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -167,13 +175,18 @@ fn later_boundary(outcome: Outcome) -> Option<Outcome> {
     }
 }
 
+struct Planted {
+    index: usize,
+    mutation: Listed,
+}
+
 fn faulted(text: &str, index: usize, fault: Fault) -> Option<Listed> {
     fault.plant(Listed::parse(text).unwrap(), index)
 }
 
 #[test]
 fn the_committed_runs_agree_with_the_lock() {
-    let (root, text) = committed();
+    let Committed { root, text } = committed();
     let lock = super::lock(&root).unwrap();
     let mut seeds = Seeds::new(&root);
     let mut listed = |listed: Listed| super::listed(&lock, &mut seeds, &listed.validated()?, "any");
@@ -195,11 +208,11 @@ fn the_committed_runs_agree_with_the_lock() {
         Fault::LaterBoundary,
         Fault::CompletedAtRefusal,
     ] {
-        let planted: Vec<(usize, Listed)> = (0..count)
-            .filter_map(|index| Some((index, faulted(&text, index, fault)?)))
-            .collect();
+        let planted = Vec::from_iter((0..count).filter_map(|index| {
+            faulted(&text, index, fault).map(|mutation| Planted { index, mutation })
+        }));
         assert_ne!(planted.len(), 0, "{fault:?} fits no run");
-        for (index, mutation) in planted {
+        for Planted { index, mutation } in planted {
             assert_eq!(listed(mutation).ok(), None, "run {index}: {fault:?}");
         }
     }

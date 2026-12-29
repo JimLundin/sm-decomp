@@ -179,7 +179,8 @@ impl TiledLayer {
     pub(super) fn pixel(
         self,
         point: [usize; 2],
-        (vram, colours): (&[u16], &[u16]),
+        vram: &[u16],
+        colours: &[u16],
     ) -> Result<Option<BackgroundPixel>, Outcome> {
         let Some(PaletteSample { priority, slot }) = self.sample(point, vram)? else {
             return Ok(None);

@@ -27,28 +27,36 @@ fn the_intros_opening_played_alone() {
 #[test]
 fn intro_publication_keeps_backdrop_and_nontransparent_sprite_colours() {
     use super::{PaletteRows, published_palette};
-    use render::{Colour, Palette};
+    use render::Palette;
 
     let black = Palette::BLACK;
-    let colour = Colour::new(1).unwrap();
-    let mut changed = Palette(std::array::from_fn(|index| match index {
-        128 | 240 => colour,
-        _ => Colour::BLACK,
-    }));
+    let changed = coloured(&[128, 240]);
     for rows in [PaletteRows::Main, PaletteRows::SpriteSeven] {
         assert_eq!(
             published_palette(&changed, rows),
             published_palette(&black, rows)
         );
     }
-    changed.0[0] = colour;
     assert_ne!(
-        published_palette(&changed, PaletteRows::Main),
+        published_palette(&coloured(&[0, 128, 240]), PaletteRows::Main),
         published_palette(&black, PaletteRows::Main)
     );
-    changed.0[241] = colour;
     assert_ne!(
-        published_palette(&changed, PaletteRows::SpriteSeven),
+        published_palette(&coloured(&[0, 128, 240, 241]), PaletteRows::SpriteSeven),
         published_palette(&black, PaletteRows::SpriteSeven)
     );
+}
+
+fn coloured(slots: &[usize]) -> render::Palette {
+    use render::{Colour, Palette};
+
+    let colour = Colour::new(1).unwrap();
+    Palette::try_from(Vec::from_iter((0..render::PALETTE_SLOTS).map(|index| {
+        if slots.contains(&index) {
+            colour
+        } else {
+            Colour::BLACK
+        }
+    })))
+    .unwrap()
 }

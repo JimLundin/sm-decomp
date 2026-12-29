@@ -134,12 +134,7 @@ pub(crate) fn admit_owned(
         SceneContent::Escape(Box::new(assets)),
         game::production::Rules::default(),
     )
-    .map_err(|why| {
-        data_failure(
-            Some(cut),
-            &format!("shaft intake {}", crate::replay::failure_text(&why)),
-        )
-    })
+    .map_err(|why| super::intake_failure("shaft", cut, &why))
 }
 
 fn scroll_mirrors(record: &FrameRecord) -> Result<[Scroll; 4], Outcome> {
