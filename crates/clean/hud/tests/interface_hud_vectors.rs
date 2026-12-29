@@ -869,10 +869,10 @@ mod convert {
 
     fn controls_problem(
         observed: Option<Selection>,
-        given: Option<Selection>,
+        recorded: Option<Selection>,
         selection: Selection,
     ) -> Result<Option<String>, String> {
-        let expected_controls = match (observed, given) {
+        let expected_controls = match (observed, recorded) {
             (None, Some(_)) => Err("only a Frame step has controls".to_owned()),
             (None, None) => Ok(None),
             (Some(_), None) => Ok(Some(selection)),
@@ -1207,13 +1207,13 @@ mod convert {
     fn colours_problem(setup: &StartupObservedIn, grid: &HudGrid) -> Option<String> {
         let colours = StartupObservedIn::window_colours(grid);
         let expected = setup.preview_colours.map(|row| row.map(Some));
-        if colours != expected {
+        if colours == expected {
+            None
+        } else {
             Some(format!(
                 "{}: window colours: expected {expected:?}, got {colours:?}",
                 setup.id
             ))
-        } else {
-            None
         }
     }
 
@@ -1422,6 +1422,8 @@ mod convert {
         draw: Draw,
     }
 
+    const REFUSED_PICTURE: &str = "the picture was refused";
+
     fn check_layout(
         picture: Option<CountdownPicture>,
         status: CountdownExpected,
@@ -1432,9 +1434,7 @@ mod convert {
             return match (status, expected) {
                 (_, Some(_)) => Err("a refused picture has no figures".into()),
                 (CountdownExpected::Unsupported, None) => Ok(Vec::new()),
-                (CountdownExpected::Pass, None) => {
-                    Ok(Vec::from(["the picture was refused".to_owned()]))
-                }
+                (CountdownExpected::Pass, None) => Ok(Vec::from([REFUSED_PICTURE.into()])),
             };
         };
         let mut problems = match status {
