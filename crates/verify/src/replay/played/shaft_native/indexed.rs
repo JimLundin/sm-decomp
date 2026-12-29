@@ -494,7 +494,7 @@ fn check_published_hold(
     let mut batch = previous.batch.clone();
     batch
         .finalise_oam()
-        .map_err(crate::replay::sprite_refusal(Some(cut)))?;
+        .map_err(|refusal| crate::replay::sprite_refusal(Some(cut), refusal))?;
     if live_picture(video, &batch.oam, display)? == live_picture(video, &video.memory.oam, display)?
     {
         Ok(())

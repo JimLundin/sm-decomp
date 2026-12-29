@@ -141,12 +141,12 @@ pub(super) fn record_in_row(
 ) -> Result<oracle_record::FrameRecord, Outcome> {
     cache
         .record(requested)
-        .map_err(|error| row_failure(first, requested, error))
+        .map_err(|error| row_failure(first, requested, &error))
 }
 
-fn row_failure(first: u64, requested: Frame, error: crate::cache::CacheError) -> Outcome {
+fn row_failure(first: u64, requested: Frame, error: &crate::cache::CacheError) -> Outcome {
     let Frame(frame) = error.frame().unwrap_or(requested);
-    cache_failure(Some(first.saturating_add(frame)))(error)
+    cache_failure(Some(first.saturating_add(frame)), error)
 }
 
 impl InputReader {
