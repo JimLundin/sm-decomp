@@ -146,7 +146,10 @@ impl Picture {
         let music = warning
             .and_then(|output| output.music.as_ref())
             .map(|request| request.delay.get());
-        let stroke = warning.and_then(|output| output.stroke).is_some();
+        let stroke = match warning.and_then(|output| output.stroke) {
+            Some(_) => 1,
+            None => 0,
+        };
         Ok(Vec::from([
             outcome("phase", &current)?,
             named("glow", i64::from(state.glow.get())),
@@ -157,7 +160,7 @@ impl Picture {
             )?,
             outcome("defeat-offer", &defeat)?,
             outcome("music", &music)?,
-            named("stroke", i64::from(stroke)),
+            named("stroke", stroke),
         ]))
     }
 
@@ -167,19 +170,42 @@ impl Picture {
         room_video: &played::room_video::RoomVideo,
     ) -> Result<ClockObservations, Outcome> {
         let record = frame.current;
-        let hud::Countdown::Begun(countdown) = crate::replay::hud::countdown_origin(&record.wram)?
-        else {
-            self.last_clock.clear();
-            return Ok(ClockObservations::default());
-        };
+        match crate::replay::hud::countdown_origin(&record.wram)? {
+            hud::Countdown::Begun(countdown) => self.begun_clock(frame, room_video, countdown),
+            hud::Countdown::Dormant => {
+                self.last_clock.clear();
+                Ok(ClockObservations::default())
+            }
+        }
+    }
+
+    fn begun_clock(
+        &mut self,
+        frame: &Frame<'_>,
+        room_video: &played::room_video::RoomVideo,
+        countdown: hud::BegunCountdown,
+    ) -> Result<ClockObservations, Outcome> {
         let observations = clock::fields(
-            record,
+            frame.current,
             room_video,
             countdown,
             frame.passing.timing.publishes,
         )?;
         self.last_clock.clone_from(&observations.actual);
         Ok(observations)
+    }
+}
+
+fn progress_failure() -> Outcome {
+    data_failure(None, "Ceres warning progress")
+}
+
+fn art_loaded(turn: u16) -> usize {
+    let first_shared_transfer = 7;
+    if turn >= first_shared_transfer {
+        usize::from(turn).saturating_add(1)
+    } else {
+        usize::from(turn)
     }
 }
 
@@ -195,20 +221,19 @@ struct PhaseChange {
 
 impl Footprint {
     fn model_phase(&self, phase: WarningPhase) -> Result<native::Phase, Outcome> {
-        let bad = || data_failure(None, "Ceres warning progress");
         match phase {
             WarningPhase::WarningReady => Ok(native::Phase::Ready),
             WarningPhase::SettingArt(progress) => Ok(native::Phase::Art(
-                u16::try_from(progress.get()).map_err(|_| bad())?,
+                u16::try_from(progress.get()).map_err(|_| progress_failure())?,
             )),
             WarningPhase::Heading(left) => Ok(native::Phase::Heading(u16::from(left.get()))),
             WarningPhase::Typing(WarningTypingProgress::Running(cursor)) => {
-                self.typing(cursor).ok_or_else(bad)
+                self.typing(cursor).ok_or_else(progress_failure)
             }
             WarningPhase::EscapeReady => Ok(native::Phase::EscapeReady),
             WarningPhase::Escape => Ok(native::Phase::Escape),
             WarningPhase::Typing(WarningTypingProgress::EarlyEnd(_))
-            | WarningPhase::SubtitleWait { .. } => Err(bad()),
+            | WarningPhase::SubtitleWait { .. } => Err(progress_failure()),
         }
     }
 
@@ -267,10 +292,7 @@ impl Footprint {
     fn loaded(&self, phase: native::Phase) -> usize {
         match phase {
             native::Phase::Ready => 0,
-            native::Phase::Art(turn) => {
-                let first_shared_transfer = 7;
-                usize::from(turn).saturating_add(usize::from(turn >= first_shared_transfer))
-            }
+            native::Phase::Art(turn) => art_loaded(turn),
             native::Phase::Heading(_)
             | native::Phase::Typing { .. }
             | native::Phase::EscapeReady
@@ -366,10 +388,13 @@ impl Footprint {
                 self.english
                     .iter()
                     .take(consumed)
-                    .filter_map(|cell| match cell {
-                        native::TextCell::Blank(_) if plane == WarningPlane::Unadmitted => None,
-                        &native::TextCell::Letter(position)
-                        | &native::TextCell::Blank(position) => Some(position),
+                    .filter_map(|cell| match (cell, plane) {
+                        (native::TextCell::Blank(_), WarningPlane::Unadmitted) => None,
+                        (
+                            &native::TextCell::Letter(position)
+                            | &native::TextCell::Blank(position),
+                            _,
+                        ) => Some(position),
                     }),
             )
             .collect()
