@@ -30,7 +30,7 @@ const RING_REACH: i32 = 8;
 const SAMUS_EDGE: i32 = 5;
 const RING_ROWS_TOP: u16 = 16;
 const RING_ROWS_END: u16 = 208;
-const RING_ROWS: Range<u16> = RING_ROWS_TOP..RING_ROWS_END;
+const RING_ROWS: Range<Px> = Wrapping(RING_ROWS_TOP)..Wrapping(RING_ROWS_END);
 const HIT_TIMER_BEATS: u8 = 11;
 
 const FORWARD_HALF: Fixed = Wrapping(0x0000_8000);
@@ -248,7 +248,7 @@ fn fate(path: RingPath, ring: Ring, ring_clip: &Program<Clip<RingLook>>, samus_x
             }
         }
         RingEnd::LeavesRows => {
-            if RING_ROWS.contains(&position.y.pixel().0) {
+            if RING_ROWS.contains(&position.y.pixel()) {
                 moving
             } else {
                 RingFate::Leaves

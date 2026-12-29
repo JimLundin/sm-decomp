@@ -253,9 +253,10 @@ fn goal_after(before: &Palette, listed: Option<&Vec<IndexedGoal>>) -> Palette {
         Some(goals) => goals.as_slice(),
         None => &[],
     };
+    let Palette(before) = before;
     Palette(core::array::from_fn(|slot| match last_goal(goals, slot) {
         Some(goal) => goal,
-        None => *before.0.get(slot).expect("a palette slot"),
+        None => *before.get(slot).expect("a palette slot"),
     }))
 }
 
@@ -361,10 +362,11 @@ fn colour_mismatches(row: &OutputRow, report: &ArrivalReport, goal: &Palette) ->
         return Vec::from(["colours: expected, but she didn't arrive".to_owned()]);
     };
     assert_eq!(row.others, Some(Others::Goal), "others must be \"goal\"");
+    let Palette(goal) = goal;
     let expected = Palette(core::array::from_fn(|slot| {
         match now.iter().rev().find(|listed| listed.index == slot) {
             Some(listed) => listed.now,
-            None => *goal.0.get(slot).expect("a palette slot"),
+            None => *goal.get(slot).expect("a palette slot"),
         }
     }));
     palette_mismatches("colour", &expected, &arrival.colours)

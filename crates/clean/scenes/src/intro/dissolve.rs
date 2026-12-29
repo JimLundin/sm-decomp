@@ -291,6 +291,6 @@ fn caret_colours_shown(content: &IntroContent, shown: &mut Palette) {
     }
 }
 
-fn shown(colours: &FadingColours) -> Palette {
-    Palette(colours.0.as_array().map(FadingColour::shown))
+fn shown(FadingColours(colours): &FadingColours) -> Palette {
+    Palette(colours.as_array().map(FadingColour::shown))
 }

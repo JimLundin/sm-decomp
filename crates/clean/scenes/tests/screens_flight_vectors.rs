@@ -1195,7 +1195,8 @@ fn reference_flight(scene: Scene) -> Flight {
 
 fn display_scene() -> Scene {
     let mut defaults = scene(None);
-    defaults.label.0.push(Step::Show {
+    let Program(label) = &mut defaults.label;
+    label.push(Step::Show {
         shows: Keystroke::Pause,
         hold: Frames::ONE,
     });

@@ -324,8 +324,9 @@ impl Names {
     }
 
     fn sprite_name(&self, sprite: SpriteRef) -> String {
+        let DrawingRef(drawing) = sprite.drawing;
         self.sprites
-            .get(usize::from(sprite.drawing.0))
+            .get(usize::from(drawing))
             .expect("a named sprite")
             .clone()
     }
