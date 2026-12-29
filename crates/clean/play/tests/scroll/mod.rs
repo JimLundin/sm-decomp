@@ -166,24 +166,22 @@ enum ContactWay {
     Up,
 }
 
-impl From<Contact> for Request {
-    fn from(contact: Contact) -> Self {
-        match contact {
-            Contact::Inside { inside, point } => Self::Meets {
-                cell: xy(inside),
-                meeting: Meeting::Inside(point),
-            },
-            Contact::Reached { touch, way } => Self::Meets {
-                cell: xy(touch),
-                meeting: Meeting::Touch(match way {
-                    ContactWay::Down => Way::Move(Heading::Down),
-                    ContactWay::Left => Way::Move(Heading::Left),
-                    ContactWay::Look => Way::Look,
-                    ContactWay::Right => Way::Move(Heading::Right),
-                    ContactWay::Up => Way::Move(Heading::Up),
-                }),
-            },
-        }
+fn contact_request(contact: Contact) -> Request {
+    match contact {
+        Contact::Inside { inside, point } => Request::Meets {
+            cell: xy(inside),
+            meeting: Meeting::Inside(point),
+        },
+        Contact::Reached { touch, way } => Request::Meets {
+            cell: xy(touch),
+            meeting: Meeting::Touch(match way {
+                ContactWay::Down => Way::Move(Heading::Down),
+                ContactWay::Left => Way::Move(Heading::Left),
+                ContactWay::Look => Way::Look,
+                ContactWay::Right => Way::Move(Heading::Right),
+                ContactWay::Up => Way::Move(Heading::Up),
+            }),
+        },
     }
 }
 
@@ -645,7 +643,7 @@ fn outcome_contacts(outcome: &player::movement::Outcome) -> Vec<Request> {
 }
 
 fn check_contacts(label: &str, expected: &[Contact], actual: &[Request]) {
-    let requests: Vec<Request> = expected.iter().copied().map(Request::from).collect();
+    let requests: Vec<Request> = expected.iter().copied().map(contact_request).collect();
     assert_eq!(actual, requests, "{label}: contacts");
 }
 
