@@ -4,6 +4,7 @@ mod passage_fixture;
 
 use core::num::Wrapping;
 use std::borrow::Cow;
+use std::sync::mpsc::{Sender, channel};
 
 use play::{LoadedPassageRoom, PassageLoadRefusal, passage_load_handoff};
 use rooms::doors::{
@@ -79,10 +80,12 @@ struct LoadHandoffVector {
 
 const REQUESTED: DoorwayId = DoorwayId(5);
 const FOREIGN: DoorwayId = DoorwayId(6);
-const LOADED_ROOM: LoadedRoom = LoadedRoom("the loaded room");
+const LOADED_ROOM: LoadedRoom = LoadedRoom::Loaded;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct LoadedRoom(&'static str);
+enum LoadedRoom {
+    Loaded,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum LoaderFault {
@@ -104,15 +107,14 @@ fn earlier_music() -> [MusicRequest; 1] {
 struct Loader {
     completion: Option<CompletionCase>,
     offered_draws: Option<u16>,
+    visits: Sender<DoorwayId>,
 }
 
 impl Loader {
-    fn load(
-        self,
-        doorway: DoorwayId,
-        visits: &mut Vec<DoorwayId>,
-    ) -> Result<LoadedPassageRoom<LoadedRoom>, LoaderFault> {
-        visits.push(doorway);
+    fn load(self, doorway: DoorwayId) -> Result<LoadedPassageRoom<LoadedRoom>, LoaderFault> {
+        self.visits
+            .send(doorway)
+            .expect("expected the row runner to hold the loader visits");
         let replied = |target| {
             Some(RoomLoadCompletion {
                 doorway: target,
@@ -189,10 +191,11 @@ fn door_step(turn_ready: PassageWork, pending_draws: u16) -> Exports {
 }
 
 fn passage(doors: &Doors) -> &Passage {
-    let Doors::Passing(passage) = doors else {
-        panic!("expected the door export to stay in its passage");
+    let passing = match doors {
+        Doors::Passing(passage) => Some(passage),
+        Doors::Play => None,
     };
-    passage
+    passing.expect("expected the door export to stay in its passage")
 }
 
 fn expected(result: ResultCase) -> Result<Option<LoadedRoom>, PassageLoadRefusal<LoaderFault>> {
@@ -262,14 +265,14 @@ fn each_door_export_hands_its_load_to_the_requesting_doorway() {
         let mut exports = door_step(row.turn_ready, row.pending_before);
         let staged = exports.doors().clone();
         check_staged(&row, &staged);
-        let mut visits = Vec::new();
+        let (visited, visits_seen) = channel();
         let loader = Loader {
             completion: row.completion,
             offered_draws: row.offered_draws,
+            visits: visited,
         };
-        let outcome = passage_load_handoff(exports.room_load(), |doorway| {
-            loader.load(doorway, &mut visits)
-        });
+        let outcome = passage_load_handoff(exports.room_load(), |doorway| loader.load(doorway));
+        let visits: Vec<DoorwayId> = visits_seen.try_iter().collect();
 
         assert_eq!(visits.len(), row.loader_calls, "{id}: loader calls");
         let received = row.loader_receives.map(doorway);

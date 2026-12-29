@@ -110,16 +110,17 @@ struct ScreenGrid {
 }
 
 impl TryFrom<NonEmpty<NonEmpty<ScreenKind>>> for ScreenGrid {
-    type Error = &'static str;
+    type Error = String;
 
     fn try_from(rows: NonEmpty<NonEmpty<ScreenKind>>) -> Result<Self, Self::Error> {
         let width = rows.first().len();
         let None = rows.iter().find(|row| row.len() != width) else {
-            return Err("scroll screen rows differ in width");
+            return Err("scroll screen rows differ in width".to_owned());
         };
-        let across = u8::try_from(width).map_err(|_| "room too wide")?;
-        let down = u8::try_from(rows.len()).map_err(|_| "room too tall")?;
-        let size = ScreensSize::new(across, down).ok_or("invalid screen count")?;
+        let across = u8::try_from(width).map_err(|_| "room too wide".to_owned())?;
+        let down = u8::try_from(rows.len()).map_err(|_| "room too tall".to_owned())?;
+        let size =
+            ScreensSize::new(across, down).ok_or_else(|| "invalid screen count".to_owned())?;
         Ok(Self {
             size,
             preset: ScreensAtStart::Preset(rows.into_iter().flatten().collect()),

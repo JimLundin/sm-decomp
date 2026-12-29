@@ -56,7 +56,7 @@ impl<Cut, Example> Sorted<Cut, Example> {
 }
 
 impl<Cut, Example> TryFrom<Vec<Case<Cut, Example>>> for Cases<Cut, Example> {
-    type Error = &'static str;
+    type Error = String;
 
     fn try_from(cases: Vec<Case<Cut, Example>>) -> Result<Self, Self::Error> {
         let empty = Sorted {
@@ -68,10 +68,12 @@ impl<Cut, Example> TryFrom<Vec<Case<Cut, Example>>> for Cases<Cut, Example> {
             constructed,
         } = cases.into_iter().fold(empty, Sorted::with);
         Ok(Self {
-            recorded: recorded.try_into().map_err(|_| "missing recorded cases")?,
+            recorded: recorded
+                .try_into()
+                .map_err(|_| "missing recorded cases".to_owned())?,
             constructed: constructed
                 .try_into()
-                .map_err(|_| "missing constructed cases")?,
+                .map_err(|_| "missing constructed cases".to_owned())?,
         })
     }
 }
