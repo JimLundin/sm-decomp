@@ -3,7 +3,7 @@ use crate::source::{self, SlotField};
 use actors::door::figure::{Figure, FigureLook};
 use actors::door::phase::{Phase, Quarter};
 use actors::door::{
-    CeresDoor, DoorProgram, DoorVariant, Presentation, RidleyDraw, Solidity, Visibility,
+    CeresDoor, DoorFamily, DoorProgram, DoorVariant, Presentation, RidleyDraw, Solidity, Visibility,
 };
 use core::num::Wrapping;
 use types::program::{At, Cursor, Frames, Step, StepIndex};
@@ -167,27 +167,33 @@ pub(crate) fn placed_wall(
 
 fn show(program: &DoorProgram, variant: DoorVariant, phase: Phase) -> Result<At, Outcome> {
     if phase == Phase::Placed {
-        return Ok(At::Before(program.entry(variant)));
+        Ok(At::Before(program.entry(variant)))
+    } else {
+        shown_step(program, variant, phase)
     }
-    let mut found = program
+}
+
+/// The one program step that shows the variant's facing in the phase.
+fn shown_step(program: &DoorProgram, variant: DoorVariant, phase: Phase) -> Result<At, Outcome> {
+    let found: Vec<At> = program
         .rows()
         .steps()
         .iter()
         .enumerate()
-        .filter_map(|(index, row)| {
-            let Step::Show { shows, .. } = row else {
-                return None;
-            };
-            if shows.variant().facing() == variant.facing() && shows.presentation().phase == phase {
-                Some(At::On(StepIndex(index)))
-            } else {
-                None
-            }
-        });
-    match (found.next(), found.next()) {
-        (Some(at), None) => Ok(at),
-        _ => Err(unsupported("Ceres door show identity")),
+        .filter(|(_, row)| is_show_of(row, variant, phase))
+        .map(|(index, _)| At::On(StepIndex(index)))
+        .take(2)
+        .collect();
+    let single: Result<[At; 1], Vec<At>> = found.try_into();
+    match single {
+        Ok([at]) => Ok(at),
+        Err(_) => Err(unsupported("Ceres door show identity")),
     }
+}
+
+fn is_show_of(row: &Step<DoorFamily>, variant: DoorVariant, phase: Phase) -> bool {
+    matches!(row, Step::Show { shows, .. }
+        if shows.variant().facing() == variant.facing() && shows.presentation().phase == phase)
 }
 
 pub(crate) fn seed(wram: &[u8], slot: Slot, program: &DoorProgram) -> Result<CeresDoor, Outcome> {
