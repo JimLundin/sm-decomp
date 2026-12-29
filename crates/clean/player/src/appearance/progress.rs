@@ -85,7 +85,9 @@ const fn position(cursor: Cursor) -> StepIndex {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct InvalidClipProgress;
+pub enum InvalidClipProgress {
+    Unrepresentable,
+}
 
 impl fmt::Display for InvalidClipProgress {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -104,7 +106,7 @@ impl TryFrom<Cursor> for ClipProgress {
             || cursor.counter.is_some()
             || matches!(cursor.at, At::Before(_)) && cursor.hold != program::Frames::ONE
         {
-            Err(InvalidClipProgress)
+            Err(InvalidClipProgress::Unrepresentable)
         } else {
             Ok(Self(cursor))
         }
