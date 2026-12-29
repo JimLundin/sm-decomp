@@ -594,11 +594,6 @@ pub fn remove_shot(shot: &mut ShotState, count: &mut ShotCount) {
         count.end_shot();
     }
 }
-#[must_use]
-pub fn update_clip(body: &mut ShotBody, clips: &ClipLibrary) -> bool {
-    matches!(body.advance_clip(clips), ClipProgress::Remove)
-}
-
 #[derive(Debug, PartialEq, Eq)]
 enum ClipProgress {
     Continue,
@@ -990,24 +985,29 @@ pub fn missile_travel(body: &mut ShotBody, movement: Inheritance) {
 const fn is_room_pixel(pixel: u16, screens: u16) -> bool {
     types::is_below(pixel >> BYTE_BITS, screens)
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BurstStart {
+    Started,
+    Refused,
+}
 pub fn missile_burst(
     shot: &mut ShotState,
     cooldown: &mut ShotCooldown,
     impact_clip: ClipId,
-) -> bool {
+) -> BurstStart {
     let ShotState::Flying { body, .. } = shot else {
-        return false;
+        return BurstStart::Refused;
     };
     if body.kind == ShotKind::Beam {
-        false
+        BurstStart::Refused
     } else {
         body.start_impact(impact_clip);
         *shot = ShotState::Impact { body: body.clone() };
         cooldown.cap_burst_cooldown();
-        true
+        BurstStart::Started
     }
 }
-pub fn encounter_hit(state: &mut State, slot: ShotSlot, missile: &MissileContent) -> bool {
+pub fn encounter_hit(state: &mut State, slot: ShotSlot, missile: &MissileContent) -> BurstStart {
     missile_burst(
         &mut state.slots[slot],
         &mut state.cooldown,

@@ -109,7 +109,7 @@ pub(super) fn advance(
             .map_err(ProductionFault::Weapons)?;
         let impact = (turn.contact)(&result.candidates);
         if let Some(slot) = impact
-            && !intro_missiles::hit(weapons, slot, content)
+            && intro_missiles::hit(weapons, slot, content) == projectiles::BurstStart::Refused
         {
             return Err(ProductionFault::Weapons(Fault::Applicability));
         }
