@@ -250,19 +250,14 @@ fn misnamed(rows: &[Row], a: &Row) -> Option<String> {
 }
 
 fn shared(ids: &[RowId]) -> Vec<RowId> {
-    let twice: Vec<RowId> = ids
+    let mut twice: Vec<RowId> = ids
         .iter()
         .enumerate()
         .filter(|&(n, id)| ids.iter().take(n).any(|earlier| earlier == id))
         .map(|(_, &id)| id)
         .collect();
-    let before = core::iter::once(None).chain(twice.iter().map(Some));
+    twice.dedup();
     twice
-        .iter()
-        .zip(before)
-        .filter(|&(id, earlier)| earlier != Some(id))
-        .map(|(&id, _)| id)
-        .collect()
 }
 
 #[test]
