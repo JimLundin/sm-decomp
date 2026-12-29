@@ -1,5 +1,5 @@
 use super::{
-    Answers, Cartridge, Fault, FrameClock, FrameInput, FrameReport, Producing, Screen,
+    Answers, Cartridge, Fault, FrameClock, FrameInput, FrameReport, FrameStep, Producing, Screen,
     ScreenOutput, Screens, Session, Sound, State, finished,
 };
 use flow::modes::{
@@ -40,11 +40,12 @@ impl Screens {
 impl State {
     pub(super) fn step_report(
         &mut self,
-        (clock, end): (&mut Option<FrameClock>, FrameInput),
+        frame: &mut FrameStep,
         context: &Session<'_>,
         answers: &impl Answers,
     ) -> Result<FrameReport, Fault> {
-        let mut output = ScreenOutput::starting(clock.as_ref().copied());
+        let end = frame.end;
+        let mut output = ScreenOutput::starting(frame.clock);
         let retiring_options =
             matches!(self, Self::Screens(screens) if screens.is_retiring_options());
         let TakenOpening {
@@ -73,7 +74,7 @@ impl State {
         };
         if let Self::Screens(screens) = self {
             screens.opening = opening;
-            *clock = Some(output.next_clock(end.work, draws)?);
+            frame.clock = Some(output.next_clock(end.work, draws)?);
         }
         Ok(output.report(ceres_flight, music))
     }
