@@ -67,11 +67,21 @@ impl State {
         frame: OrdinaryBodyFrame,
         content: &Content,
     ) -> Result<Option<Vec<BodyDraw>>, Fault> {
-        let fight = self.station.stage == Stage::Calm && self.station.actors.ridley().is_some();
-        let shaft = has_ordinary_body(frame.shaft_picture);
-        if !fight && !shaft {
-            return Ok(None);
+        if self.station.stage == Stage::Calm && self.station.actors.ridley().is_some()
+            || has_ordinary_body(frame.shaft_picture)
+        {
+            self.ordinary_body(her, frame, content)
+        } else {
+            Ok(None)
         }
+    }
+
+    fn ordinary_body(
+        &self,
+        her: &PlayerReport,
+        frame: OrdinaryBodyFrame,
+        content: &Content,
+    ) -> Result<Option<Vec<BodyDraw>>, Fault> {
         let (
             Some(_),
             Some(DrawFrame {
@@ -89,14 +99,15 @@ impl State {
             timed_special_colour,
             finished_frame_parity: parity,
         };
-        if !chance.is_body_drawn() {
-            return Ok(Some(Vec::new()));
+        if chance.is_body_drawn() {
+            let draws = her
+                .body_drawing(camera, self.rotating_view())
+                .picture(content)
+                .map_err(|MissingLook(look)| Fault::SamusBody(look.figure))?;
+            Ok(Some(draws))
+        } else {
+            Ok(Some(Vec::new()))
         }
-        let draws = her
-            .body_drawing(camera, self.rotating_view())
-            .picture(content)
-            .map_err(|MissingLook(look)| Fault::SamusBody(look.figure))?;
-        Ok(Some(draws))
     }
 
     pub(super) fn passage_shaft_body(
