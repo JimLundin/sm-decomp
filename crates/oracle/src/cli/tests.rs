@@ -587,10 +587,17 @@ const LAG_COMPARISON_FRAME: LagFrame = LagFrame {
     y: 0,
 };
 
+fn write(bytes: &mut [u8], at: usize, value: &[u8]) {
+    bytes
+        .get_mut(at..at.strict_add(value.len()))
+        .expect("the written bytes fit the memory")
+        .copy_from_slice(value);
+}
+
 fn lag_record() -> crate::record::FrameRecord {
     let mut wram = Box::new([0; 0x1000]);
-    wram[0x05b6..0x05b8].copy_from_slice(&41267_u16.to_le_bytes());
-    wram[0x0af6..0x0af8].copy_from_slice(&54128_u16.to_le_bytes());
+    write(wram.as_mut_slice(), 0x05b6, &41267_u16.to_le_bytes());
+    write(wram.as_mut_slice(), 0x0af6, &54128_u16.to_le_bytes());
     crate::record::FrameRecord {
         wram,
         wait_entry: Some(crate::Beam { v: 283, h: 1179 }),
@@ -603,7 +610,11 @@ fn movie_lag_log_and_positions_only_report_the_compared_fields() -> Result<(), S
     use super::movie_report::lag_difference;
 
     let record = lag_record();
-    let row = lag_log::parse(&lag_log_bytes(&[LAG_COMPARISON_FRAME])).unwrap()[0];
+    let rows = lag_log::parse(&lag_log_bytes(&[LAG_COMPARISON_FRAME])).unwrap();
+    let row = rows
+        .first()
+        .copied()
+        .expect("the lag log holds the compared frame");
     let payloads = ["41267", "54128", "49712", "31805", "283", "1179"];
 
     for comparison in [LagComparison::Full, LagComparison::Positions] {
@@ -649,13 +660,13 @@ fn seed_report(style: SeedReport) -> Result<String, String> {
 
     let seed = room_seed(17, 0xadbe, 10);
     let mut capture = Vec::from([0; 0x1000]);
-    capture[0x40..0x42].copy_from_slice(&[0xb2, 0xa1]);
-    capture[0x079b..0x079d].copy_from_slice(&0xadbe_u16.to_le_bytes());
+    write(&mut capture, 0x40, &[0xb2, 0xa1]);
+    write(&mut capture, 0x079b, &0xadbe_u16.to_le_bytes());
     let mut earlier = capture.clone().into_boxed_slice();
-    earlier[0x40..0x42].copy_from_slice(&[0xd4, 0xc3]);
-    earlier[0x079b..0x079d].copy_from_slice(&[0xfa, 0xce]);
+    write(&mut earlier, 0x40, &[0xd4, 0xc3]);
+    write(&mut earlier, 0x079b, &[0xfa, 0xce]);
     let mut later = earlier.clone();
-    later[0x12] = 1;
+    write(&mut later, 0x12, &[1]);
     let history = VecDeque::from([earlier, later]);
     let mut command = args(&["rom", "inputs", "--seeds", "rooms.toml", "captures"]);
     if style == SeedReport::Ranges {
@@ -969,6 +980,19 @@ fn lua_rejects_retired_and_unknown_seed_modes_before_opening_the_log() -> Result
     Ok(())
 }
 
+fn ladder_record() -> Vec<u8> {
+    let header = [
+        b'O', b'H', b'R', b'2', 1, 0, 0, 0, 0, b'S', 0, 0, 0, 0, b'N', 0, 0, 0, 0, b'S',
+    ];
+    let contents = header
+        .into_iter()
+        .chain([0; 21])
+        .chain(b"NF".iter().copied());
+    contents
+        .chain(std::iter::repeat_n(0, 0x3_244b - 43))
+        .collect()
+}
+
 #[test]
 fn a_ladder_refuses_retired_or_registers_only_records() -> Result<(), String> {
     use crate::ladder::Ladder;
@@ -978,20 +1002,11 @@ fn a_ladder_refuses_retired_or_registers_only_records() -> Result<(), String> {
     let mut ladder = Ladder::open(sandbox.path(), Path::new("pads")).unwrap();
     let state = sandbox.path().join("state");
     std::fs::write(&state, []).unwrap();
-    let header = [
-        b'O', b'H', b'R', b'2', 1, 0, 0, 0, 0, b'S', 0, 0, 0, 0, b'N', 0, 0, 0, 0, b'S',
-    ];
-    let contents = header
-        .into_iter()
-        .chain([0; 21])
-        .chain(b"NF".iter().copied());
-    let mut record: Vec<u8> = contents
-        .chain(std::iter::repeat_n(0, 0x3_244b - 43))
-        .collect();
+    let mut record = ladder_record();
     ladder.add(10, &record, &state).unwrap();
     ladder.add(20, &record, &state).unwrap();
     assert_eq!(ladder.resume_path(10), Ok(ladder.state_path(10)));
-    record[..4].copy_from_slice(b"OHR1");
+    write(&mut record, 0, b"OHR1");
     std::fs::write(ladder.record_path(10), &record).unwrap();
     let error = ladder.resume_path(10).unwrap_err();
     contains_text(&error, "manifest lists")?;
@@ -1000,10 +1015,12 @@ fn a_ladder_refuses_retired_or_registers_only_records() -> Result<(), String> {
     let _ = validation_error
         .strip_prefix("rung 10's record: no header")
         .ok_or("expected \"rung 10's record: no header\" prefix")?;
-    record[..4].copy_from_slice(b"OHR2");
+    write(&mut record, 0, b"OHR2");
     ladder.add(10, &record, &state).unwrap();
-    record[42] = b'R';
-    ladder.add(20, &record[..43], &state).unwrap();
+    write(&mut record, 42, b"R");
+    ladder
+        .add(20, record.get(..43).expect("a short record"), &state)
+        .unwrap();
     assert_eq!(
         super::check_rung(&[], &[], &ladder, 10..20),
         Err("rung 20's record: 43 bytes, short of the memories".into())
