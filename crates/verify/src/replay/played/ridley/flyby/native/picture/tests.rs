@@ -2,8 +2,7 @@
 
 use super::{super::display, super::plane, super::published, *};
 use crate::replay::compared;
-use crate::replay::played::ReplayStop;
-use crate::replay::played::{rows::Playback, seed_controller, tests::RoomFixture};
+use crate::replay::played::tests::{RoomFixture, play_span};
 use game::state::video::{
     BgMode, CgramWord, Mode7, Mode7Select, NmiBatch, Scroll, Video, VideoMemory, Vram,
 };
@@ -13,11 +12,7 @@ use game::state::video::{
 fn flyby_compares_the_shown_plane_tiles_and_body_colours() -> Result<(), Outcome> {
     let fixture = RoomFixture::load()?;
     let (mut run, mut rows, seed) = fixture.start("samus-ceres-push", 1156)?;
-    let controller = seed_controller(&seed)?;
-    assert_eq!(
-        run.through(&mut rows, Playback::new(seed, controller, 1157..=1158))?,
-        ReplayStop::expected_end(2)
-    );
+    play_span(&mut run, &mut rows, seed, 1157..=1158)?;
     let first = rows.record(1158)?;
     let live = &run.view()?.video.video;
     let first_native = native(&first)?;
@@ -25,14 +20,7 @@ fn flyby_compares_the_shown_plane_tiles_and_body_colours() -> Result<(), Outcome
     let Disturbance { at, shown_slot } = first_controls(&first, &first_native, live)?;
 
     let mut resumed = run.restore_room(1158)?;
-    let initial_controller = seed_controller(&first)?;
-    assert_eq!(
-        resumed.through(
-            &mut rows,
-            Playback::new(first, initial_controller, 1159..=1270)
-        )?,
-        ReplayStop::expected_end(112)
-    );
+    play_span(&mut resumed, &mut rows, first, 1159..=1270)?;
     let last = rows.record(1270)?;
     let last_native = native(&last)?;
     let resumed_video = resumed.view()?.video.video.as_ref().clone();
