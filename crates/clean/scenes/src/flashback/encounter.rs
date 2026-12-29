@@ -43,9 +43,11 @@ fn is_show_admitted<T: Row>(cursor: Cursor, program: &Program<Clip<T>>) -> bool 
     matches!(cursor.at, At::On(_)) && types::program::clip::admits(cursor, program)
 }
 
-pub const fn admit_start(state: &mut EncounterState, background_y: RoomBackgroundY) {
-    state.start = PendingStart::Pending;
-    state.background_y = background_y;
+impl EncounterState {
+    pub const fn admit_start(&mut self, background_y: RoomBackgroundY) {
+        self.start = PendingStart::Pending;
+        self.background_y = background_y;
+    }
 }
 
 pub fn beat(

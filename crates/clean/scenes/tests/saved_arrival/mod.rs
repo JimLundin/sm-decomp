@@ -741,6 +741,10 @@ struct Receiver {
 }
 
 impl Receiver {
+    fn restore_pending(&mut self) {
+        self.pending = self.pending.as_ref().map(roundtrip_arrival);
+    }
+
     fn opportunity(&mut self) {
         if let Some(entry) = self.pending.take() {
             let kept = entry.clone();
@@ -792,7 +796,7 @@ pub(crate) fn check(vector: &SavedVector) {
     receiver.check_row(id, report_row);
     for row in vector.cuts.iter().skip(1) {
         if matches!(vector.restore_after, Some(after) if after < row.cut) {
-            receiver.pending = receiver.pending.as_ref().map(roundtrip_arrival);
+            receiver.restore_pending();
         }
         receiver.opportunity();
         receiver.check_row(id, row);

@@ -298,7 +298,7 @@ impl Actors {
         .map_err(Fault::IntroRoom)?;
         let background = flashback::RoomBackgroundY(height);
         let mut encounter = flashback::EncounterState::before_encounter(background);
-        scenes::flashback::admit_start(&mut encounter, background);
+        encounter.admit_start(background);
         let mut playback = Playback::OFF;
         if playback.start(&content.pad, playback::SceneStart::Battle)
             != Some(playback::Handoff::StartBattle)
