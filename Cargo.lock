@@ -58,6 +58,7 @@ dependencies = [
  "enum-map",
  "serde",
  "serde-big-array",
+ "thiserror",
 ]
 
 [[package]]
