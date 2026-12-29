@@ -13,7 +13,7 @@ pub(crate) enum Cue {
     Load,
     Prepare,
     StartCountdown,
-    CountOrLeave,
+    Counting,
     Exit(TitleStage),
 }
 
@@ -81,12 +81,8 @@ impl TitleTurn {
                 *countdown = Some(DemoCountdown::whole(self.rules.demo_wait));
                 TimelinePhaseProgress::Done
             }
-            other @ (Cue::CountOrLeave | Cue::Exit(_)) => {
-                assert_eq!(
-                    other,
-                    Cue::CountOrLeave,
-                    "a title exit doesn't run phase work"
-                );
+            other @ (Cue::Counting | Cue::Exit(_)) => {
+                assert_eq!(other, Cue::Counting, "a title exit doesn't run phase work");
                 self.counted_turn(display, countdown)
             }
         }
@@ -138,7 +134,7 @@ const fn rows(
         finished_phase(Cue::Prepare),
         fade_here(fast(rules.fast_step, Way::Brighten)),
         finished_phase(Cue::StartCountdown),
-        finished_phase(Cue::CountOrLeave),
+        finished_phase(Cue::Counting),
         fade_here(leave),
         TimelineRow::HandOn(Cue::Exit(TitleStage::FileSelectBegins)),
         TimelineRow::HandOn(Cue::Exit(TitleStage::OpeningPlays)),

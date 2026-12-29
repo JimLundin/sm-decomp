@@ -373,7 +373,7 @@ const fn title_way_out(cue: timeline_title::Cue) -> Option<TitleStage> {
         timeline_title::Cue::Load
         | timeline_title::Cue::Prepare
         | timeline_title::Cue::StartCountdown
-        | timeline_title::Cue::CountOrLeave => None,
+        | timeline_title::Cue::Counting => None,
     }
 }
 
