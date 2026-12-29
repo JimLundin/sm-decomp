@@ -61,7 +61,7 @@ pub use passage::{
     PassageBodies, PassageDrawing, PassageSpinOpportunity, PassageSpinRefusal, passage_spin_restart,
 };
 pub use placement::StandingPlacement;
-pub use progress::{ClipProgress, InvalidClipProgress};
+pub use progress::{ClipProgress, ClipProgressError};
 pub use reach::{ElevatorReach, StandingClip};
 pub use rules::AppearanceRules;
 pub use run::BoostSound;

@@ -1,5 +1,3 @@
-use core::fmt;
-
 use serde::{Deserialize, Serialize};
 use types::program::{self, At, Cursor, StepIndex};
 
@@ -84,19 +82,14 @@ const fn position(cursor: Cursor) -> StepIndex {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct InvalidClipProgress;
-
-impl fmt::Display for InvalidClipProgress {
-    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
-        out.write_str("expected an appearance position and time left of 0 to 255 without a repeat")
-    }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum ClipProgressError {
+    #[error("expected an appearance position and time left of 0 to 255 without a repeat")]
+    OutOfRange,
 }
 
-impl std::error::Error for InvalidClipProgress {}
-
 impl TryFrom<Cursor> for ClipProgress {
-    type Error = InvalidClipProgress;
+    type Error = ClipProgressError;
 
     fn try_from(cursor: Cursor) -> Result<Self, Self::Error> {
         if position(cursor) > StepIndex(usize::from(u8::MAX))
@@ -104,7 +97,7 @@ impl TryFrom<Cursor> for ClipProgress {
             || cursor.counter.is_some()
             || matches!(cursor.at, At::Before(_)) && cursor.hold != program::Frames::ONE
         {
-            Err(InvalidClipProgress)
+            Err(ClipProgressError::OutOfRange)
         } else {
             Ok(Self(cursor))
         }

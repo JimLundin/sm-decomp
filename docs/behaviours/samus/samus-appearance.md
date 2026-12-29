@@ -1746,7 +1746,7 @@ Holds keep the bounds in §1.5.
   - `RunPace` (`ClipTurn::restart_lap`)
   - `WallJumpBranch` (`ClipTurn::wall_jump`)
 - [src/appearance/progress.rs](../../../crates/clean/player/src/appearance/progress.rs)
-  - `AppearanceProgram` (`ClipProgress::new`, `ClipProgress::for_playback`, `InvalidClipProgress`)
+  - `AppearanceProgram` (`ClipProgress::new`, `ClipProgress::for_playback`, `ClipProgressError`)
   - `ClipEnds` (`ClipProgress::due_successor`)
 - [src/appearance/reach.rs](../../../crates/clean/player/src/appearance/reach.rs)
   - `ElevatorReachStance` (`Appearance::reach_elevator`, `Appearance::stand`,
