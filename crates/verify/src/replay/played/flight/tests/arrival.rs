@@ -26,6 +26,10 @@ struct ArrivalColours {
     loaded: Colour,
 }
 
+const fn unfilled(palette: &Palette) -> [Colour; 2] {
+    [palette.0[FIRST_UNFILLED], palette.0[SECOND_UNFILLED]]
+}
+
 fn visible_colour(
     palette: &[game::state::video::CgramWord; game::state::video::CGRAM_COLOURS],
     slot: usize,
@@ -133,17 +137,12 @@ fn a_new_file_supplies_the_room_goal_and_resumes_in_a_fresh_receiver() -> Result
     assert_eq!(result.held, 13_311);
     let mut fresh = played::tests::check_receivers(&fixture, &movie)?;
 
-    let outgoing = movie.samples[&8315]
-        .as_ref()
-        .unwrap()
-        .outgoing
-        .as_ref()
-        .unwrap();
+    let outgoing = movie.handoff(8315).outgoing.as_ref().unwrap();
     assert_eq!(outgoing.flight().unwrap().goal, RoomGoal::Fresh);
     let (mut source, mut rows, previous) = fixture.start("any-ceres-arrival", 0)?;
     let dark: [Colour; 2] = std::array::repeat(colour(0));
     let room = played::room(&fresh)?;
-    assert_eq!(UNFILLED.map(|slot| room.state.palette.target.0[slot]), dark);
+    assert_eq!(unfilled(&room.state.palette.target), dark);
     let controller = played::seed_controller(&previous)?;
     rows.replay(
         played::rows::Playback::new(previous, controller, 1..=192),
@@ -151,13 +150,13 @@ fn a_new_file_supplies_the_room_goal_and_resumes_in_a_fresh_receiver() -> Result
         |(), turn, _| {
             advance_fresh(&mut source, &mut fresh, &turn)?;
             if turn.cut == 191 {
-                let held = &movie.samples[&8506].as_ref().unwrap().saved;
+                let held = &movie.handoff(8506).saved;
                 fresh = reload_pending(&fresh, held, &fixture);
             }
             Ok(())
         },
     )?;
-    check_published_room(&fresh, &movie.samples, dark)
+    check_published_room(&fresh, &movie, dark)
 }
 
 fn advance_fresh(
@@ -192,7 +191,7 @@ fn reload_pending(
 
 fn check_published_room(
     fresh: &Production,
-    samples: &std::collections::BTreeMap<u64, Option<played::tests::Handoff>>,
+    movie: &played::rows::Rows<'_>,
     dark: [Colour; 2],
 ) -> Result<(), Outcome> {
     let ready = played::room(fresh)?;
@@ -200,17 +199,14 @@ fn check_published_room(
         ready.state.arrival.room_preparation(),
         types::RoomPreparation::Preparing
     );
+    assert_eq!(unfilled(&ready.state.palette.current), dark);
     assert_eq!(
-        UNFILLED.map(|slot| ready.state.palette.current.0[slot]),
-        dark
-    );
-    assert_eq!(
-        UNFILLED.map(|slot| colour(ready.video.video.memory.cgram[slot].0)),
+        UNFILLED.map(|slot| visible_colour(&ready.video.video.memory.cgram, slot)),
         dark
     );
     assert_eq!(
         fresh.save().unwrap(),
-        samples[&8507].as_ref().unwrap().saved,
+        movie.handoff(8507).saved,
         "published room"
     );
     Ok(())
