@@ -232,12 +232,11 @@ impl State {
 
     #[must_use]
     pub const fn has_maps(&self) -> bool {
-        match self {
-            Self::Pending(carried) => {
-                carried.shadow.bg1.len() == MAP_CELLS && carried.shadow.bg2.len() == MAP_CELLS
-            }
-            Self::Begun(_) => true,
-        }
+        !matches!(
+            self,
+            Self::Pending(carried)
+                if carried.shadow.bg1.len() != MAP_CELLS || carried.shadow.bg2.len() != MAP_CELLS
+        )
     }
 
     #[must_use]
