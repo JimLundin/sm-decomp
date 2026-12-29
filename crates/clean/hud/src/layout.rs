@@ -2,6 +2,7 @@ use types::Look;
 use types::supplies::{Ammo, Selectable};
 
 use crate::grid::{Place, at};
+use crate::pictures::Icons;
 
 pub(crate) const TANKS: [Place; 14] = [
     at(1, 1),
@@ -126,9 +127,22 @@ pub(crate) struct PictureCell {
     pub look: Look,
 }
 
-pub(crate) fn laid<const DOWN: usize>(top_left: Place, rows: [&[Look]; DOWN]) -> Vec<PictureCell> {
+pub(crate) fn laid_icon(top_left: Place, icons: &Icons, item: Selectable) -> Vec<PictureCell> {
+    match item {
+        Selectable::Ammo(Ammo::Missiles) => laid(top_left, &icons.missiles),
+        Selectable::Ammo(Ammo::SuperMissiles) => laid(top_left, &icons.super_missiles),
+        Selectable::Ammo(Ammo::PowerBombs) => laid(top_left, &icons.power_bombs),
+        Selectable::GrappleBeam => laid(top_left, &icons.grapple_beam),
+        Selectable::XRayScope => laid(top_left, &icons.x_ray_scope),
+    }
+}
+
+pub(crate) fn laid<const ACROSS: usize, const DOWN: usize>(
+    top_left: Place,
+    rows: &[[Look; ACROSS]; DOWN],
+) -> Vec<PictureCell> {
     let mut y = top_left.y;
-    rows.into_iter()
+    rows.iter()
         .flat_map(move |row| {
             let mut place = at(top_left.x, y);
             y = y.saturating_add(1);
