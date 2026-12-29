@@ -1,12 +1,14 @@
 use crate::replay::cartridge::pages::CartridgePages;
 use crate::replay::compare::Observation;
 use crate::replay::data_failure;
+use crate::replay::played::tests::flip_word;
 use crate::replay::{compared, result::Outcome, zebes};
 use game::production::played::explosion::Pages;
 use game::production::{Production, SceneFrame, escape_departure::Output};
 use import::reader::Reader;
 use import::rom::Rom;
 use scenes::explosion::MapRegion;
+use std::ops::BitXorAssign;
 
 const STATION_SETUP: u64 = 283;
 const STATION_FLASH: u64 = 733;
@@ -110,9 +112,9 @@ fn check_departure_art(played: &Production, record: &oracle_record::FrameRecord,
         crate::replay::played::cinematic::departure(record, trial, cut)
     };
     check(&video).unwrap();
-    video.memory.vram.as_mut_slice()[0x3fff] ^= 1;
+    flip_word(&mut video.memory.vram, 0x3fff, 1);
     check(&video).unwrap();
-    video.memory.vram.as_mut_slice()[0] ^= 1;
+    flip_word(&mut video.memory.vram, 0, 1);
     if cut == STATION_FLASH {
         assert_eq!(
             check(&video),
@@ -309,8 +311,8 @@ fn check_departure_page(
         let vram = departure.video().unwrap().memory.vram.as_slice();
         let [_, plane_tiles, _] = &source.station;
         assert!(
-            vram[..0x4000]
-                .iter()
+            vram.iter()
+                .take(0x4000)
                 .map(|word| word.to_le_bytes()[1])
                 .eq(plane_tiles.bytes.iter().copied()),
             "the flash keeps the original affine pixels"
@@ -444,7 +446,9 @@ impl PageChange {
             vram.get(word).is_some(),
             "departure control {field} at cut {cut}: VRAM word {word:#x}"
         );
-        vram[word] ^= mask;
+        vram.get_mut(word)
+            .expect("the departure control word")
+            .bitxor_assign(mask);
         Production::admit_scene_state(
             world,
             production.content().scene.clone().unwrap(),

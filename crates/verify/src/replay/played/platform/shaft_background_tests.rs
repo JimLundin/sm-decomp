@@ -7,6 +7,7 @@ use super::{
 use crate::lock::Lock;
 use crate::replay::played::ReplayStop;
 use crate::replay::played::background::TiledLayer;
+use crate::replay::played::tests::flip_word;
 use crate::replay::result::Outcome;
 use crate::replay::sprites::TILE_WORDS;
 use crate::source;
@@ -16,6 +17,7 @@ use game::state::video::Video;
 use oracle_record::FrameRecord;
 use rooms::doors::Door;
 use rooms::doors::{Doors, Passage, Phase, WorkFrames};
+use std::ops::BitXorAssign;
 use std::path::Path;
 use types::DoorwayId;
 
@@ -269,9 +271,14 @@ fn assert_unready_refused(
 fn disturb_unread(room: &mut RoomVideo, sample: &mut FrameRecord) {
     room.video.committed.tilemaps[BACK_LAYER] = game::state::video::TilemapBase(0);
     room.video.committed.tile_bases[0].0 ^= 0x10;
-    room.video.memory.vram.as_mut_slice()[0x5fff] ^= u16::MAX;
-    room.video.memory.vram.as_mut_slice()[0x4bff] ^= u16::MAX;
-    sample.wram[usize::try_from(source::BG_TILEMAP_BUFFER.offset).unwrap()] ^= u8::MAX;
+    flip_word(&mut room.video.memory.vram, 0x5fff, u16::MAX);
+    flip_word(&mut room.video.memory.vram, 0x4bff, u16::MAX);
+    let buffer = usize::try_from(source::BG_TILEMAP_BUFFER.offset).unwrap();
+    sample
+        .wram
+        .get_mut(buffer)
+        .expect("the tilemap buffer is in WRAM")
+        .bitxor_assign(u8::MAX);
 }
 
 fn blank_pattern(room: &mut RoomVideo, pattern: usize) {
