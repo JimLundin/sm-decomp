@@ -107,7 +107,11 @@ fn parse_flag(
             let _ = vacant_flag(&mut options.shard)?.insert(shard(value)?);
         }
         _ => {
-            set_source(&mut options.sources, flag, SourceArgument::Indexed(value))?;
+            set_source(
+                &mut options.sources,
+                flag,
+                SourceArgument::Indexed(PathBuf::from(value)),
+            )?;
         }
     }
     Ok(())
@@ -120,16 +124,12 @@ fn vacant_flag<T>(destination: &mut Option<T>) -> Result<&mut Option<T>, String>
     }
 }
 
-enum SourceArgument<'a> {
-    Indexed(&'a str),
+enum SourceArgument {
+    Indexed(PathBuf),
     Played(PathBuf),
 }
 
-fn set_source(
-    sources: &mut Sources,
-    flag: &str,
-    argument: SourceArgument<'_>,
-) -> Result<(), String> {
+fn set_source(sources: &mut Sources, flag: &str, argument: SourceArgument) -> Result<(), String> {
     let destination = match (flag, &argument) {
         ("--cache", _) => Ok(&mut sources.cache),
         ("--bundle", SourceArgument::Indexed(_)) => Ok(&mut sources.bundle),
@@ -141,7 +141,7 @@ fn set_source(
     let replacement = match argument {
         SourceArgument::Indexed(value) => {
             if destination.as_os_str().is_empty() {
-                Ok(PathBuf::from(value))
+                Ok(value)
             } else {
                 Err(USAGE.to_owned())
             }
@@ -236,10 +236,8 @@ fn run_index(command: &str, args: &[String]) -> Result<String, String> {
         .baseline
         .as_ref()
         .filter(|_| action != Operation::List)
-        .map(|path| {
-            replay::baseline::Baseline::read(path)
-                .map_err(|fault| format!("replay baseline: {fault:?}"))
-        })
+        .map(PathBuf::as_path)
+        .map(read_baseline)
         .transpose()?;
     if matches!(action, Operation::Check | Operation::Merge) && baseline.is_none() {
         Err("check requires --baseline".to_owned())
@@ -352,6 +350,10 @@ fn reproduce(id: &CaseId) -> String {
 
 fn is_in_shard(ordinal: usize, shard: Option<Shard>) -> bool {
     !matches!(shard, Some(Shard { part, count }) if ordinal.checked_rem(count) != Some(part))
+}
+
+fn read_baseline(path: &Path) -> Result<replay::baseline::Baseline, String> {
+    replay::baseline::Baseline::read(path).map_err(|fault| format!("replay baseline: {fault:?}"))
 }
 
 fn merge(selected: &[&Case], paths: &[PathBuf]) -> Result<Vec<CaseResult>, String> {
