@@ -186,8 +186,12 @@ impl RoomVideo {
         self.video.memory.vram.as_slice().get(words)
     }
 
-    pub(super) fn queue_objects(&mut self, upload: &room::shaft::ObjectUpload<'_>) -> Option<()> {
-        room::shaft::queue_objects(&mut self.video.batch, upload)
+    pub(super) fn queue_objects(
+        &mut self,
+        upload: room::shaft::ObjectUpload,
+        sheet: &TileSheet,
+    ) -> Option<()> {
+        room::shaft::queue_objects(&mut self.video.batch, upload, sheet)
     }
 
     pub(super) fn room_loaded(&mut self, door_enemy_tiles: Vec<DoorEnemyTiles>) {
