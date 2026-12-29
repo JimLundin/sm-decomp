@@ -5,27 +5,32 @@ use crate::discovery::scene::FragmentContent;
 
 #[must_use]
 pub(crate) fn scatter(cohort: &[FragmentContent]) -> Fragments {
-    Fragments::gathered(cohort.iter().enumerate().map_while(|(index, content)| {
-        Some(FlyingFragment {
-            identity: PieceId(u8::try_from(index).ok()?),
-            place: content.anchor,
-            steps: 0,
-        })
-    }))
+    Fragments::gathered(
+        cohort
+            .iter()
+            .enumerate()
+            .map_while(|(index, content)| scattered(index, content)),
+    )
+}
+
+fn scattered(index: usize, content: &FragmentContent) -> Option<FlyingFragment> {
+    Some(FlyingFragment {
+        identity: PieceId(u8::try_from(index).ok()?),
+        place: content.anchor,
+        steps: 0,
+    })
 }
 
 pub(crate) fn fly(fragments: &mut Fragments, cohort: &[FragmentContent], floor_y: i32) {
-    fragments.update(|fragment| {
-        let content = fragment.fragment_content(cohort)?;
-        flown(fragment, content, floor_y)
-    });
+    fragments.update(|fragment| flown(fragment, cohort, floor_y));
 }
 
 fn flown(
     fragment: FlyingFragment,
-    content: &FragmentContent,
+    cohort: &[FragmentContent],
     floor_y: i32,
 ) -> Option<FlyingFragment> {
+    let content = fragment.fragment_content(cohort)?;
     let fall = content.track.at(fragment.steps)?;
     let place = Pair {
         x: fragment.place.x.moved(content.drift),
