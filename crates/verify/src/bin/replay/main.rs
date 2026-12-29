@@ -428,14 +428,15 @@ fn merge(selected: &[&Case], paths: &[PathBuf]) -> Result<Vec<CaseResult>, Strin
     Ok(in_selection_order(selected, shards.concat()))
 }
 
+#[derive(serde::Deserialize, serde::Serialize)]
+struct CasesReceipt {
+    format: u16,
+    cases: Vec<CaseResult>,
+}
+
 fn shard_cases(path: &Path) -> Result<Vec<CaseResult>, String> {
-    #[derive(serde::Deserialize)]
-    struct ShardReceipt {
-        format: u16,
-        cases: Vec<CaseResult>,
-    }
     let text = std::fs::read_to_string(path).map_err(|_| "shard receipt read failed")?;
-    let shard: ShardReceipt =
+    let shard: CasesReceipt =
         toml::from_str(&text).map_err(|_| "shard receipt decoding failed".to_owned())?;
     if shard.format == 1 {
         Ok(shard.cases)
@@ -562,14 +563,9 @@ fn benchmark(output: &mut String, mut elapsed: Vec<u128>) -> Result<(), String> 
 }
 
 fn receipt(results: &[CaseResult]) -> Result<String, String> {
-    #[derive(serde::Serialize)]
-    struct Receipt<'a> {
-        format: u16,
-        cases: &'a [CaseResult],
-    }
-    toml::to_string(&Receipt {
+    toml::to_string(&CasesReceipt {
         format: 1,
-        cases: results,
+        cases: results.to_vec(),
     })
     .map_err(|_| "receipt encoding failed".to_owned())
 }
@@ -784,11 +780,11 @@ fn wait_receipt(schedule: &lag_schedule::Schedule, text: &str) -> Result<String,
 
 fn write_played_receipt(path: Option<&Path>, end: u64, report: &Report) -> Result<(), String> {
     #[derive(serde::Serialize)]
-    struct Receipt<'a> {
+    struct Receipt {
         format: u16,
         end: u64,
         #[serde(flatten)]
-        report: &'a Report,
+        report: Report,
     }
     let Some(destination) = path else {
         return Ok(());
@@ -796,7 +792,7 @@ fn write_played_receipt(path: Option<&Path>, end: u64, report: &Report) -> Resul
     let text = toml::to_string(&Receipt {
         format: 1,
         end,
-        report,
+        report: report.clone(),
     })
     .map_err(|_| "played receipt encoding failed".to_owned())?;
     std::fs::write(destination, text).map_err(|_| "played receipt write failed".to_owned())
