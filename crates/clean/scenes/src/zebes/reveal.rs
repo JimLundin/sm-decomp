@@ -26,73 +26,59 @@ pub(crate) const GUNSHIP_APPEARS: FadeRow = FadeRow {
     at_end: AtEnd::Settles,
 };
 
-#[must_use]
-pub(crate) fn begin_reveal(state: &mut ZebesState, scene: &ZebesScene) -> Requests {
-    *state = ZebesState {
-        stage: ZebesStage::Revealing {
+impl ZebesState {
+    #[must_use]
+    pub(crate) fn begin_reveal(&mut self, scene: &ZebesScene) -> Requests {
+        self.stage = ZebesStage::Revealing {
             fade: GUNSHIP_APPEARS.begins(),
             beat: QuarterBeat::AFTER_BEAT,
-        },
-        view: CinematicView::MosaicPage,
-        light: ScreenLight::BLACK,
-        mosaic: MosaicWidth::WIDEST,
-        pose: SETUP_POSE,
-        pictures: PlacedPictures::default(),
-    };
-    Requests {
-        pages: Some(scene.pages),
-        colour_effect: Some(ColourEffectRequest::ReplaceActive {
-            accent: scene.engine_accent,
-            starting_palette: StartingPalette::ColoursOnScreen,
-        }),
-        handoff: None,
+        };
+        self.view = CinematicView::MosaicPage;
+        self.light = ScreenLight::BLACK;
+        self.mosaic = MosaicWidth::WIDEST;
+        self.pose = SETUP_POSE;
+        self.pictures = PlacedPictures::default();
+        Requests {
+            pages: Some(scene.pages),
+            colour_effect: Some(ColourEffectRequest::ReplaceActive {
+                accent: scene.engine_accent,
+                starting_palette: StartingPalette::ColoursOnScreen,
+            }),
+            handoff: None,
+        }
     }
-}
 
-pub(crate) fn reveal(
-    state: &mut ZebesState,
-    scene: &ZebesScene,
-    count: FadeCount,
-    beat: QuarterBeat,
-) {
-    let faded = fade(state.light, count, GUNSHIP_APPEARS);
-    let on_beat = beat == QuarterBeat::ON_BEAT;
-    let mosaic = if on_beat {
-        state.mosaic.finer()
-    } else {
-        state.mosaic
-    };
-    let revealing = ZebesState {
-        light: faded.light,
-        mosaic,
-        ..*state
-    };
-    *state = if on_beat && faded.light == ScreenLight::FULL && mosaic == MosaicWidth::SINGLE_PIXEL {
-        planet_appears(revealing, scene)
-    } else {
-        ZebesState {
-            stage: ZebesStage::Revealing {
+    pub(crate) fn reveal(&mut self, scene: &ZebesScene, count: FadeCount, beat: QuarterBeat) {
+        let faded = fade(self.light, count, GUNSHIP_APPEARS);
+        let on_beat = beat == QuarterBeat::ON_BEAT;
+        let mosaic = if on_beat {
+            self.mosaic.finer()
+        } else {
+            self.mosaic
+        };
+        self.light = faded.light;
+        self.mosaic = mosaic;
+        if on_beat && faded.light == ScreenLight::FULL && mosaic == MosaicWidth::SINGLE_PIXEL {
+            self.planet_appears(scene);
+        } else {
+            self.stage = ZebesStage::Revealing {
                 fade: faded.count,
                 beat: beat.next(),
-            },
-            ..revealing
+            };
         }
-    };
-}
+    }
 
-fn planet_appears(state: ZebesState, scene: &ZebesScene) -> ZebesState {
-    let pictures = PlacedPictures::from_fn(|kind| match kind {
-        ZebesPicture::Planet => Some(PictureMotion::placed(scene.planet.planet.anchor)),
-        ZebesPicture::Stars(field) => Some(PictureMotion::placed(
-            scene.planet.star_fields[field].anchor,
-        )),
-        ZebesPicture::English | ZebesPicture::Japanese => state.pictures[kind],
-    });
-    ZebesState {
-        view: CinematicView::ShipAndSprites,
-        pictures,
-        pose: PLANET_VIEW_POSE,
-        stage: ZebesStage::Caption { age: CaptionAge(0) },
-        ..state
+    fn planet_appears(&mut self, scene: &ZebesScene) {
+        let shown = self.pictures;
+        self.view = CinematicView::ShipAndSprites;
+        self.pictures = PlacedPictures::from_fn(|kind| match kind {
+            ZebesPicture::Planet => Some(PictureMotion::placed(scene.planet.planet.anchor)),
+            ZebesPicture::Stars(field) => Some(PictureMotion::placed(
+                scene.planet.star_fields[field].anchor,
+            )),
+            ZebesPicture::English | ZebesPicture::Japanese => shown[kind],
+        });
+        self.pose = PLANET_VIEW_POSE;
+        self.stage = ZebesStage::Caption { age: CaptionAge(0) };
     }
 }

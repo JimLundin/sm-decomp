@@ -1,9 +1,9 @@
 use crate::zebes::content::{SubtitleChoice, ZebesScene};
 
 use crate::hold::Rules;
+use crate::zebes::hold;
 use crate::zebes::report::{self, Requests, ZebesPublication, ZebesReport};
 use crate::zebes::state::{ZebesStage, ZebesState};
-use crate::zebes::{hold, reveal, slide};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FrameAdvance<'a> {
@@ -18,7 +18,7 @@ pub enum FrameAdvance<'a> {
 pub fn step(state: &mut ZebesState, scene: &ZebesScene, advance: FrameAdvance<'_>) -> ZebesReport {
     match advance {
         FrameAdvance::Finished { rules, subtitles } => {
-            let requests = finish_frame(state, scene, rules, subtitles);
+            let requests = state.finish_frame(scene, rules, subtitles);
             ZebesReport {
                 picture: report::publish(state, scene),
                 requests,
@@ -31,40 +31,42 @@ pub fn step(state: &mut ZebesState, scene: &ZebesScene, advance: FrameAdvance<'_
     }
 }
 
-fn finish_frame(
-    state: &mut ZebesState,
-    scene: &ZebesScene,
-    rules: Rules,
-    subtitles: SubtitleChoice,
-) -> Requests {
-    match state.stage {
-        ZebesStage::Pending => reveal::begin_reveal(state, scene),
-        ZebesStage::Revealing { fade, beat } => {
-            reveal::reveal(state, scene, fade, beat);
-            Requests::NONE
+impl ZebesState {
+    fn finish_frame(
+        &mut self,
+        scene: &ZebesScene,
+        rules: Rules,
+        subtitles: SubtitleChoice,
+    ) -> Requests {
+        match self.stage {
+            ZebesStage::Pending => self.begin_reveal(scene),
+            ZebesStage::Revealing { fade, beat } => {
+                self.reveal(scene, fade, beat);
+                Requests::NONE
+            }
+            ZebesStage::Caption { age } => self.name_planet(scene, subtitles, age),
+            ZebesStage::Rightward => {
+                self.fly_rightward();
+                Requests::NONE
+            }
+            ZebesStage::Banking => {
+                self.bank();
+                Requests::NONE
+            }
+            ZebesStage::Leftward => {
+                self.fly_leftward(rules);
+                Requests::NONE
+            }
+            ZebesStage::Still { hold } => {
+                self.stage = hold::hold(hold);
+                Requests::NONE
+            }
+            ZebesStage::Sliding => {
+                self.slide(scene);
+                Requests::NONE
+            }
+            ZebesStage::Leaving => self.leave(),
+            ZebesStage::Complete => Requests::NONE,
         }
-        ZebesStage::Caption { age } => state.name_planet(scene, subtitles, age),
-        ZebesStage::Rightward => {
-            state.fly_rightward();
-            Requests::NONE
-        }
-        ZebesStage::Banking => {
-            state.bank();
-            Requests::NONE
-        }
-        ZebesStage::Leftward => {
-            state.fly_leftward(rules);
-            Requests::NONE
-        }
-        ZebesStage::Still { hold } => {
-            state.stage = hold::hold(hold);
-            Requests::NONE
-        }
-        ZebesStage::Sliding => {
-            slide::slide(state, scene);
-            Requests::NONE
-        }
-        ZebesStage::Leaving => state.leave(),
-        ZebesStage::Complete => Requests::NONE,
     }
 }
