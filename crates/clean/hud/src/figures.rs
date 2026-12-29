@@ -207,11 +207,13 @@ pub(crate) fn total_pieces(
 ) -> Option<Pieces> {
     figures
         .iter()
-        .try_fold(0_u16, |total, placed| {
-            let Pieces(count) = pieces.of(placed.figure);
-            total.checked_add(count)
-        })
+        .map(|placed| pieces.of(placed.figure))
+        .try_fold(0_u16, with_pieces)
         .map(Pieces)
+}
+
+const fn with_pieces(total: u16, Pieces(count): Pieces) -> Option<u16> {
+    total.checked_add(count)
 }
 
 #[cfg(test)]

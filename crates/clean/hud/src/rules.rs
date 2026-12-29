@@ -22,7 +22,7 @@ pub struct Alternation {
 
 impl Alternation {
     #[must_use]
-    pub fn first_half(self, frame: FrameCount) -> bool {
+    pub fn is_first_half(self, frame: FrameCount) -> bool {
         let each_way = u16::from(self.frames_each_way);
         matches!(
             u16::from(frame.0).checked_rem(each_way.saturating_add(each_way)),
@@ -52,28 +52,32 @@ impl Rules {
             her_blink: Alternation {
                 frames_each_way: SAMUS_BLINK_FRAMES,
             },
-            boss_screens: EnumMap::from_fn(|boss| match boss {
-                Boss::Kraid | Boss::Draygon => Vec::from([
-                    Screen { x: 0, y: 0 },
-                    Screen { x: 1, y: 0 },
-                    Screen { x: 0, y: 1 },
-                    Screen { x: 1, y: 1 },
-                ]),
-                Boss::Crocomire => Vec::from([
-                    Screen { x: 3, y: 0 },
-                    Screen { x: 4, y: 0 },
-                    Screen { x: 5, y: 0 },
-                ]),
-                Boss::Phantoon => Vec::from([Screen { x: 0, y: 0 }]),
-                Boss::MotherBrain => Vec::from([
-                    Screen { x: 0, y: 0 },
-                    Screen { x: 1, y: 0 },
-                    Screen { x: 2, y: 0 },
-                    Screen { x: 3, y: 0 },
-                ]),
-                Boss::RidleyInNorfair => Vec::from([Screen { x: 0, y: 0 }, Screen { x: 0, y: 1 }]),
-                Boss::RidleyInCeres => Vec::new(),
-            }),
+            boss_screens: EnumMap::from_fn(boss_screens),
         }
+    }
+}
+
+fn boss_screens(boss: Boss) -> Vec<Screen> {
+    match boss {
+        Boss::Kraid | Boss::Draygon => Vec::from([
+            Screen { x: 0, y: 0 },
+            Screen { x: 1, y: 0 },
+            Screen { x: 0, y: 1 },
+            Screen { x: 1, y: 1 },
+        ]),
+        Boss::Crocomire => Vec::from([
+            Screen { x: 3, y: 0 },
+            Screen { x: 4, y: 0 },
+            Screen { x: 5, y: 0 },
+        ]),
+        Boss::Phantoon => Vec::from([Screen { x: 0, y: 0 }]),
+        Boss::MotherBrain => Vec::from([
+            Screen { x: 0, y: 0 },
+            Screen { x: 1, y: 0 },
+            Screen { x: 2, y: 0 },
+            Screen { x: 3, y: 0 },
+        ]),
+        Boss::RidleyInNorfair => Vec::from([Screen { x: 0, y: 0 }, Screen { x: 0, y: 1 }]),
+        Boss::RidleyInCeres => Vec::new(),
     }
 }
