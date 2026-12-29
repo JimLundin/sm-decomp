@@ -430,17 +430,21 @@ fn words(values: &[u16]) -> Vec<u8> {
 }
 
 fn page_writes(production: &Production, pages: &[Pages]) -> Result<Vec<Observation>, Outcome> {
-    let mut fields = Vec::new();
-    for page in pages {
-        let vram = production
-            .video()
-            .ok_or_else(|| data_failure(None, "station published video"))?
-            .memory
-            .vram
-            .as_slice();
-        fields.extend(published_page(vram, page)?);
-    }
-    Ok(fields)
+    pages
+        .iter()
+        .map(|page| production_page(production, page))
+        .collect::<Result<Vec<_>, _>>()
+        .map(|written| written.concat())
+}
+
+fn production_page(production: &Production, page: &Pages) -> Result<Vec<Observation>, Outcome> {
+    let vram = production
+        .video()
+        .ok_or_else(|| data_failure(None, "station published video"))?
+        .memory
+        .vram
+        .as_slice();
+    published_page(vram, page)
 }
 
 fn published_page(vram: &[u16], page: &Pages) -> Result<Vec<Observation>, Outcome> {

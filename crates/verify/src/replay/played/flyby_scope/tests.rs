@@ -216,22 +216,26 @@ fn all_flyby_looks_publish_the_cartridge_tiles_into_the_live_room() {
     assert_eq!([shown_baby, shown_wings], [0b111, 0b11]);
 }
 
-fn compare_patches(patches: &[TilePatch<'_>], live: &[u16], initial: &[u16], cut: u64) {
-    for &TilePatch { start, tiles } in patches {
-        let span = start..start.checked_add(tiles.len()).unwrap();
+fn compare_patches(patches: &[TilePatch], live: &[u16], initial: &[u16], cut: u64) {
+    for patch in patches {
+        let start = patch.start;
+        let span = start..start.checked_add(patch.tiles.len()).unwrap();
         let current_words = live
             .get(span.clone())
             .expect("live flyby patch outside VRAM");
         let initial_words = initial.get(span).expect("initial flyby patch outside VRAM");
-        let words = current_words.iter().zip(initial_words).zip(tiles);
-        if let Some((offset, ((&word, _), &tile))) = words
+        let words = current_words.iter().zip(initial_words).zip(&patch.tiles);
+        let mismatch = words
             .enumerate()
             .find(|&(_, ((&word, &entry), &tile))| word != ((entry & 0xff00) | u16::from(tile)))
-        {
-            let lane = patch_lane(word, tile);
-            let address = start.strict_add(offset);
-            panic!("flyby patch {lane} mismatch at word {address}, cut {cut}");
-        }
+            .map(|(offset, ((&word, _), &tile))| {
+                format!(
+                    "flyby patch {} mismatch at word {}, cut {cut}",
+                    patch_lane(word, tile),
+                    start.strict_add(offset)
+                )
+            });
+        assert_eq!(mismatch, None);
     }
 }
 
@@ -244,17 +248,17 @@ fn patch_lane(word: u16, tile: u8) -> &'static str {
     }
 }
 
-struct TilePatch<'a> {
+struct TilePatch {
     start: usize,
-    tiles: &'a [u8],
+    tiles: Vec<u8>,
 }
 
-struct Patches<'a> {
-    baby: Vec<Vec<TilePatch<'a>>>,
-    wings: Vec<Vec<TilePatch<'a>>>,
+struct Patches {
+    baby: Vec<Vec<TilePatch>>,
+    wings: Vec<Vec<TilePatch>>,
 }
 
-fn cartridge_patches(rom: import::rom::Lorom<'_>) -> Patches<'_> {
+fn cartridge_patches(rom: import::rom::Lorom<'_>) -> Patches {
     use import::rom::RomAddress;
 
     let looks = |table: u16, count: u16, patches: u16| {
@@ -274,7 +278,7 @@ fn cartridge_patches(rom: import::rom::Lorom<'_>) -> Patches<'_> {
     }
 }
 
-fn cartridge_patch(rom: import::rom::Lorom<'_>, address: u16) -> TilePatch<'_> {
+fn cartridge_patch(rom: import::rom::Lorom<'_>, address: u16) -> TilePatch {
     use import::rom::RomAddress;
     let row = rom.read(RomAddress::new(0xa6, address), 9).unwrap();
     let [kind, low, high, bank, len_lo, len_hi, cell_lo, cell_hi, end]: [u8; 9] =
@@ -285,6 +289,6 @@ fn cartridge_patch(rom: import::rom::Lorom<'_>, address: u16) -> TilePatch<'_> {
     let cell = usize::from(u16::from_le_bytes([cell_lo, cell_hi]));
     TilePatch {
         start: cell,
-        tiles: rom.read(source, bytes).unwrap(),
+        tiles: rom.read(source, bytes).unwrap().to_vec(),
     }
 }

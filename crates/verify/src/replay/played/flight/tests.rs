@@ -96,16 +96,9 @@ fn check_station_publication(rom: &std::path::Path) {
 
 #[test]
 fn reused_slot_has_speed_only_while_it_holds_the_rushing_stars() {
-    use super::{Drifter, SPRITE_LIST, SPRITE_SPEED, STARS_SLOT, SpritePhase, sprites};
+    use super::{Drifter, SpritePhase, sprites};
 
-    let mut wram = vec![0; 0x2000];
-    let slot_offset = STARS_SLOT.saturating_mul(2);
-    for (table, value) in [(SPRITE_LIST, 1_u16), (SPRITE_SPEED, 17)] {
-        wram.get_mut(table.saturating_add(slot_offset)..)
-            .and_then(<[u8]>::first_chunk_mut::<2>)
-            .unwrap()
-            .copy_from_slice(&value.to_le_bytes());
-    }
+    let wram: [u8; 0x2000] = std::array::from_fn(rushing_stars_byte);
     let rushing = sprites(&wram, SpritePhase::Rushing).unwrap();
     let turned = sprites(&wram, SpritePhase::Turned).unwrap();
     assert_eq!(rushing.stars.unwrap().speed, Some(17));
@@ -114,4 +107,19 @@ fn reused_slot_has_speed_only_while_it_holds_the_rushing_stars() {
         turned.drifting[Drifter::LargeAsteroids].unwrap().speed,
         None
     );
+}
+
+fn rushing_stars_byte(offset: usize) -> u8 {
+    use super::{SPRITE_LIST, SPRITE_SPEED, STARS_SLOT};
+
+    let slot_offset = STARS_SLOT.saturating_mul(2);
+    [(SPRITE_LIST, 1_u16), (SPRITE_SPEED, 17)]
+        .into_iter()
+        .find_map(|(table, value)| {
+            value
+                .to_le_bytes()
+                .get(offset.checked_sub(table.saturating_add(slot_offset))?)
+                .copied()
+        })
+        .unwrap_or(0)
 }
