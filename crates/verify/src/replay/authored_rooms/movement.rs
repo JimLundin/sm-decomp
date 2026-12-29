@@ -82,30 +82,50 @@ pub(crate) fn advance(
     pad: &Pad,
     world: &MovementWorld,
 ) -> MovementTurn {
-    let next = change.next;
-    let mut known = std::collections::HashSet::new();
-    let poses = data::assets::samus::map::MAP
+    let mut owner = super::super::admission::admit_movement(
+        samus,
+        MovementContent::new(pose_contents(samus.pose, change)).unwrap(),
+    )
+    .unwrap();
+    let inputs = pad_inputs(pad);
+    let bus = owner
+        .advance(MovementFrame { inputs, world }.into())
+        .unwrap();
+    let outcome = bus.movement.expect("movement output");
+    let movement = owner.world().movement.expect("movement owner");
+    MovementTurn {
+        samus: movement,
+        reached: outcome.reached_touches().collect(),
+    }
+}
+
+fn pose_contents(current: Pose, change: PoseChange) -> Vec<PoseContent> {
+    let candidates: Vec<Pose> = data::assets::samus::map::MAP
         .iter()
         .map(|entry| entry.key)
-        .chain([samus.pose])
-        .chain(next.map(|candidate| candidate.pose))
-        .filter(|&pose| known.insert(pose))
-        .map(|pose| PoseContent {
+        .chain([current])
+        .chain(change.next.map(|candidate| candidate.pose))
+        .collect();
+    candidates
+        .iter()
+        .enumerate()
+        .filter(|&(at, pose)| !candidates.iter().take(at).any(|earlier| earlier == pose))
+        .map(|(_, &pose)| PoseContent {
             pose,
             radius: next_radius(pose, change),
             cannon_heading: None,
         })
-        .collect();
-    let mut owner =
-        super::super::admission::admit_movement(samus, MovementContent::new(poses).unwrap())
-            .unwrap();
+        .collect()
+}
+
+fn pad_inputs(pad: &Pad) -> MovementInputs {
     let buttons_pressed = buttons(&pad.pressed);
     let pressed = if matches!(pad.jump_pressed, JumpPress::Pressed) {
         buttons_pressed.union(button::JUMP)
     } else {
         buttons_pressed
     };
-    let inputs = MovementInputs {
+    MovementInputs {
         sprite_before_movement: player::pose::Sprite::Plain,
         cinematic: player::movement::MovementCinematic::Inactive,
         pad: buttons(&pad.held),
@@ -115,14 +135,5 @@ pub(crate) fn advance(
         elevator: player::movement::ElevatorMotion::Held,
         parity: types::Parity::Even,
         animation_ends: None,
-    };
-    let bus = owner
-        .advance(MovementFrame { inputs, world }.into())
-        .unwrap();
-    let outcome = bus.movement.expect("movement output");
-    let movement = owner.world().movement.expect("movement owner");
-    MovementTurn {
-        samus: movement,
-        reached: outcome.reached_touches().collect(),
     }
 }
