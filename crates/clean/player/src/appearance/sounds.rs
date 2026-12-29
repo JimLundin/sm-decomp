@@ -107,13 +107,7 @@ pub const fn at_the_door(
 ) -> Option<EffectOffer> {
     if figure_after.pose.action.is_spin() {
         Some(EffectOffer::usual(CueId::SpinEnded))
-    } else {
-        release_silence(shoot_held, charge)
-    }
-}
-
-const fn release_silence(shoot_held: ButtonHold, charge: Charge) -> Option<EffectOffer> {
-    if matches!(shoot_held, ButtonHold::Released) && charge.frames() < Charge::QUIET_BELOW {
+    } else if matches!(shoot_held, ButtonHold::Released) && charge.frames() < Charge::QUIET_BELOW {
         Some(EffectOffer::usual(CueId::SamusSilence))
     } else {
         None

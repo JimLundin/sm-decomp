@@ -1,5 +1,5 @@
 use crate::appearance::SpinTurn;
-use crate::movement::collide::{Moved, Probe, Stop, horizontal_heading, vertical_heading};
+use crate::movement::collide::{Moved, Probe, Stop, vertical_heading};
 use crate::movement::getaway::{Getaway, displacement};
 use crate::movement::knockback::Push;
 use crate::movement::refused::Asked;
@@ -96,8 +96,10 @@ impl PosedMovement {
 fn getaway_heading(by: Fixed, stored: Heading) -> Heading {
     if by == ZERO {
         stored
+    } else if by.is_negative() {
+        Heading::Left
     } else {
-        horizontal_heading(by)
+        Heading::Right
     }
 }
 
@@ -324,13 +326,7 @@ impl Samus {
     fn thrown_clear(&mut self, push: Push, stop: Option<Stop>, rules: &MovementRules) {
         if push == Push::Up {
             self.vertical.grow(rules);
-        } else {
-            self.halt_if_stopped(stop);
-        }
-    }
-
-    const fn halt_if_stopped(&mut self, stop: Option<Stop>) {
-        if stop.is_some() {
+        } else if stop.is_some() {
             self.vertical.stand();
             self.run.stop();
         }
