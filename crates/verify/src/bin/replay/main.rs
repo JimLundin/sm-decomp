@@ -355,30 +355,37 @@ fn is_in_shard(ordinal: usize, shard: Option<Shard>) -> bool {
 }
 
 fn merge(selected: &[&Case], paths: &[PathBuf]) -> Result<Vec<CaseResult>, String> {
+    let shards = paths
+        .iter()
+        .map(|path| shard_cases(path))
+        .collect::<Result<Vec<Vec<CaseResult>>, String>>()?;
+    Ok(in_selection_order(selected, shards.concat()))
+}
+
+fn shard_cases(path: &Path) -> Result<Vec<CaseResult>, String> {
     #[derive(serde::Deserialize)]
     struct ShardReceipt {
         format: u16,
         cases: Vec<CaseResult>,
     }
-    let mut results = Vec::new();
-    for path in paths {
-        let text = std::fs::read_to_string(path).map_err(|_| "shard receipt read failed")?;
-        let shard: ShardReceipt =
-            toml::from_str(&text).map_err(|_| "shard receipt decoding failed".to_owned())?;
-        if shard.format == 1 {
-            Ok(())
-        } else {
-            Err("shard receipt format".to_owned())
-        }?;
-        results.extend(shard.cases);
+    let text = std::fs::read_to_string(path).map_err(|_| "shard receipt read failed")?;
+    let shard: ShardReceipt =
+        toml::from_str(&text).map_err(|_| "shard receipt decoding failed".to_owned())?;
+    if shard.format == 1 {
+        Ok(shard.cases)
+    } else {
+        Err("shard receipt format".to_owned())
     }
+}
+
+fn in_selection_order(selected: &[&Case], mut results: Vec<CaseResult>) -> Vec<CaseResult> {
     results.sort_by_key(|result| {
         selected
             .iter()
             .position(|case| case.id == result.id)
             .unwrap_or(usize::MAX)
     });
-    Ok(results)
+    results
 }
 
 fn list(cases: &[&Case]) -> String {
@@ -434,26 +441,45 @@ fn measure(command: Operation, cases: &[&Case], sources: &Sources) -> Result<Mea
     } else {
         Ok(warmup_receipt)
     }?;
-    let mut elapsed = Vec::new();
-    let mut results = Vec::new();
-    for _ in 0..5 {
-        let verify::timing::Measured {
-            result: observed,
-            duration,
-        } = verify::timing::measured(run);
-        results = observed;
-        elapsed.push(duration.as_micros());
-        if receipt(&results)? == output {
-            Ok(())
-        } else {
-            Err("benchmark exact receipt changed".to_owned())
-        }?;
-    }
+    let repetitions = (0..5)
+        .map(|_| verify::timing::measured(run))
+        .map(|measured| Repetition::checked(measured.result, measured.duration, &output))
+        .collect::<Result<Vec<Repetition>, String>>()?;
     Ok(Measurement {
-        results,
-        elapsed,
+        elapsed: repetitions
+            .iter()
+            .map(|repetition| repetition.micros)
+            .collect(),
+        results: repetitions
+            .into_iter()
+            .map(|repetition| repetition.results)
+            .next_back()
+            .unwrap_or_default(),
         output,
     })
+}
+
+/// One benchmark repetition whose receipt matched the warmup's.
+struct Repetition {
+    results: Vec<CaseResult>,
+    micros: u128,
+}
+
+impl Repetition {
+    fn checked(
+        results: Vec<CaseResult>,
+        duration: std::time::Duration,
+        output: &str,
+    ) -> Result<Self, String> {
+        if receipt(&results)? == output {
+            Ok(Self {
+                results,
+                micros: duration.as_micros(),
+            })
+        } else {
+            Err("benchmark exact receipt changed".to_owned())
+        }
+    }
 }
 
 fn benchmark(output: &mut String, mut elapsed: Vec<u128>) -> Result<(), String> {
