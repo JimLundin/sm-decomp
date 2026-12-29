@@ -54,7 +54,8 @@ pub fn entries(spec: &str) -> Result<Vec<Entry>, String> {
         .iter()
         .filter_map(|outcome| outcome.as_ref().err().cloned())
         .collect();
-    joined(&errors).map(|()| outcomes.into_iter().flatten().collect())
+    joined(&errors)?;
+    outcomes.into_iter().collect()
 }
 
 pub fn check(spec: &str, cited: &[impl AsRef<str>]) -> Result<(), String> {
