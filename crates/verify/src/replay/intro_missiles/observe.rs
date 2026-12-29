@@ -160,12 +160,9 @@ pub(super) enum Exhaust {
 }
 
 pub(crate) fn shots(weapons: &projectiles::State) -> Result<[Observation; 3], Outcome> {
-    let projectiles::State {
-        count,
-        cooldown,
-        slots,
-        exhaust,
-    } = weapons;
+    let projectiles::State { slots, exhaust, .. } = weapons;
+    let projectiles::ShotCount(count) = weapons.count;
+    let projectiles::ShotCooldown(cooldown) = weapons.cooldown;
     let shots = slots.values().map(shot).collect::<Result<Vec<_>, _>>()?;
     let active_exhaust = exhaust
         .iter()
@@ -175,12 +172,12 @@ pub(crate) fn shots(weapons: &projectiles::State) -> Result<[Observation; 3], Ou
                 position: puff.position,
                 next_frame: index(puff.next_frame.index())?,
                 remaining_hold: puff.remaining_hold.counter_word(),
-                picture: puff.picture.map(|picture| picture.0),
+                picture: puff.picture.map(|projectiles::PictureId(picture)| picture),
             }),
         })
         .collect::<Result<Vec<Exhaust>, Outcome>>()?;
     Ok([
-        field(CLOCK, [cooldown.0, count.0]),
+        field(CLOCK, [cooldown, count]),
         Observation::encoded(SLOTS, &shots)?,
         Observation::encoded(EXHAUST, &active_exhaust)?,
     ])
@@ -222,6 +219,28 @@ const fn fraction_words(fraction: Pair<projectiles::PixelFraction>) -> Pair<u16>
     Pair { x, y }
 }
 
+const fn speed_words(speed: Pair<projectiles::BeamSpeed>) -> Pair<u16> {
+    let Pair {
+        x: projectiles::BeamSpeed(x),
+        y: projectiles::BeamSpeed(y),
+    } = speed;
+    Pair {
+        x: x.cast_unsigned(),
+        y: y.cast_unsigned(),
+    }
+}
+
+fn radius_words(radius: Pair<projectiles::Radius>) -> Pair<u16> {
+    let Pair {
+        x: projectiles::Radius(x),
+        y: projectiles::Radius(y),
+    } = radius;
+    Pair {
+        x: u16::from(x),
+        y: u16::from(y),
+    }
+}
+
 fn observe_body(body: &projectiles::ShotBody) -> Result<Body, Outcome> {
     let axes = body.heading.axes();
     Ok(Body {
@@ -234,22 +253,16 @@ fn observe_body(body: &projectiles::ShotBody) -> Result<Body, Outcome> {
             x: body.position.x.integer(),
             y: body.position.y.integer(),
         },
-        speed: Pair {
-            x: body.speed.x.0.cast_unsigned(),
-            y: body.speed.y.0.cast_unsigned(),
-        },
+        speed: speed_words(body.speed),
         heading: Pair {
             x: axes.x.cast_unsigned(),
             y: axes.y.cast_unsigned(),
         },
-        radius: Pair {
-            x: u16::from(body.radius.x.0),
-            y: u16::from(body.radius.y.0),
-        },
+        radius: radius_words(body.radius),
         damage: body.damage.get(),
         remaining_hold: body.remaining_hold.counter_word(),
         next_frame: index(body.next_frame.index())?,
-        picture: body.picture.map(|picture| picture.0),
+        picture: body.picture.map(|projectiles::PictureId(picture)| picture),
         kind: body.kind,
         exhaust_picture: if body.trail_appearance.is_some() {
             ExhaustPicture::Assigned

@@ -4,10 +4,25 @@ use player::movement::Samus;
 
 use super::Outputs;
 use player::movement::{Direction, FloorResponseKind};
+use player::movement::{TravelDistance, VerticalSpeed};
 use player::pose::Action;
 use serde::{Deserialize, Serialize};
 use sound::{CueAllowance, CueId, SenderProgress, SoundGroup};
 use std::collections::VecDeque;
+use std::num::Wrapping;
+use types::Fixed;
+
+fn fixed_fp16(Wrapping(raw): Fixed) -> i64 {
+    i64::from(raw)
+}
+
+fn travelled_fp16(TravelDistance(distance): TravelDistance) -> i64 {
+    fixed_fp16(distance)
+}
+
+fn speed_fp16(VerticalSpeed(speed): VerticalSpeed) -> i64 {
+    fixed_fp16(speed)
+}
 
 use super::super::{
     audio::fixture_cue,
@@ -199,10 +214,15 @@ struct PositionEvidence {
 }
 
 impl PositionEvidence {
-    fn from_position(position: types::Position) -> Self {
+    fn from_position(
+        types::Pair {
+            x: Wrapping(x),
+            y: Wrapping(y),
+        }: types::Position,
+    ) -> Self {
         Self {
-            x_fp16: i64::from(position.x.0),
-            y_fp16: i64::from(position.y.0),
+            x_fp16: i64::from(x),
+            y_fp16: i64::from(y),
         }
     }
 
@@ -269,7 +289,7 @@ pub(crate) fn actual(owner: &Production, outputs: &Outputs) -> Result<Vec<Observ
     let movement = &outputs.movement;
     fields.push(sequence(
         CLIP,
-        [i64::from(movement.travelled[Direction::Down].0.0)],
+        [travelled_fp16(movement.travelled[Direction::Down])],
     ));
     fields.push(PositionEvidence::from_position(movement.position_after_moves).before_fit());
     let response = movement.floor_response.map(|response| FloorEvidence {
@@ -279,7 +299,7 @@ pub(crate) fn actual(owner: &Production, outputs: &Outputs) -> Result<Vec<Observ
             SelectedAction::Other
         },
         response: response.kind,
-        speed: i64::from(response.speed.0.0),
+        speed: speed_fp16(response.speed),
     });
     fields.push(Observation::encoded(RESPONSE, &response)?);
     let calls = published_calls(&outputs.publications.ordered, shown_figure);
@@ -332,7 +352,7 @@ pub(crate) fn initial(owner: &Production) -> Result<Vec<Observation>, Outcome> {
 fn state_fields(samus: &Samus, audio: &sound::State) -> Result<Vec<Observation>, Outcome> {
     let mut fields = BodyEvidence {
         position: PositionEvidence::from_position(samus.position),
-        downward_speed_fp16: i64::from(samus.vertical.speed.0),
+        downward_speed_fp16: fixed_fp16(samus.vertical.speed),
     }
     .observations();
     let contact = &audio.sender.senders[SoundGroup::Contact];

@@ -66,7 +66,8 @@ impl PublishedTransform {
 
 impl PlaneEdge {
     pub(super) const fn read(plane: Mode7) -> Self {
-        if plane.select.0 & SCREEN_OVERFLOW == 0 {
+        let game::state::video::Mode7Select(select) = plane.select;
+        if select & SCREEN_OVERFLOW == 0 {
             Self::Repeat
         } else {
             Self::Limited

@@ -2,6 +2,7 @@ use super::compare::Observation;
 use super::{appearance, camera, data_failure, movement, read_le_word, result::Outcome};
 use game::production::played::{CameraFrame, Inputs};
 use serde::Deserialize;
+use std::num::Wrapping;
 
 pub(crate) struct Content {
     pub movement: game::production::MovementContent,
@@ -253,10 +254,14 @@ pub(crate) fn played_observations(
     movement: Option<&player::movement::Outcome>,
 ) -> Result<Vec<Observation>, Outcome> {
     let samus = &state.samus.movement;
+    let types::Pair {
+        x: Wrapping(x),
+        y: Wrapping(y),
+    } = samus.position;
     let carried = [
         state_observation(COMPLETE_MOVEMENT, samus)?,
-        Observation::quantity("movement.position.x", i64::from(samus.position.x.0)),
-        Observation::quantity("movement.position.y", i64::from(samus.position.y.0)),
+        Observation::quantity("movement.position.x", i64::from(x)),
+        Observation::quantity("movement.position.y", i64::from(y)),
     ];
     let appearance = appearance::actual(&state.samus.appearance, content)?;
     let playing = playing_observation(state.samus.figure)?;
@@ -293,5 +298,6 @@ fn travelled(
     let Some(observed) = outcome else {
         return 0;
     };
-    i64::from(observed.travelled[direction].0.0)
+    let player::movement::TravelDistance(Wrapping(distance)) = observed.travelled[direction];
+    i64::from(distance)
 }

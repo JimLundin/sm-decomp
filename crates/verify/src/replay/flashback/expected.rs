@@ -597,28 +597,79 @@ fn fight_cue(previous: &FrameRecord, current: &FrameRecord) -> Result<Option<Fig
     }
 }
 
+#[derive(serde::Serialize)]
+struct BrainReading {
+    phase: BrainPhase,
+    flash: FlashBeats,
+    at: At,
+    hold: Frames,
+}
+
+impl BrainReading {
+    const fn of(brain: Brain) -> Self {
+        Self {
+            phase: brain.phase,
+            flash: brain.flash,
+            at: brain.breath.at,
+            hold: brain.breath.hold,
+        }
+    }
+}
+
+#[derive(serde::Serialize)]
+struct RingReading {
+    position: Pair<types::Fixed>,
+    at: At,
+    hold: Frames,
+    rank: DrawRank,
+}
+
+impl RingReading {
+    const fn of(ring: Ring) -> Self {
+        Self {
+            position: ring.position,
+            at: ring.clip.at,
+            hold: ring.clip.hold,
+            rank: ring.rank,
+        }
+    }
+}
+
+#[derive(serde::Serialize)]
+struct BurstReading {
+    place: Pair<Px>,
+    at: At,
+    hold: Frames,
+    rank: DrawRank,
+}
+
+impl BurstReading {
+    const fn of(burst: FlashbackBurst) -> Self {
+        Self {
+            place: burst.at,
+            at: burst.clip.at,
+            hold: burst.clip.hold,
+            rank: burst.rank,
+        }
+    }
+}
+
 pub(crate) fn state(state: &EncounterState) -> Result<Vec<Observation>, Outcome> {
-    let brain = state
-        .brain
-        .map(|brain| (brain.phase, brain.flash, brain.breath.at, brain.breath.hold));
-    let rings = Vec::from_iter(state.rings.values().map(|ring| {
-        ring.map(|active| {
-            (
-                active.position,
-                active.clip.at,
-                active.clip.hold,
-                active.rank,
-            )
-        })
-    }));
-    let bursts: Vec<_> = state
+    let brain = state.brain.map(BrainReading::of);
+    let rings = state
+        .rings
+        .values()
+        .map(|ring| ring.map(RingReading::of))
+        .collect::<Vec<Option<RingReading>>>();
+    let bursts = state
         .bursts
         .values()
-        .map(|burst| burst.map(|active| (active.at, active.clip.at, active.clip.hold, active.rank)))
-        .collect();
+        .map(|burst| burst.map(BurstReading::of))
+        .collect::<Vec<Option<BurstReading>>>();
+    let RoomBackgroundY(background_y) = state.background_y;
     Ok(Vec::from([
         Observation::encoded("flashback.pending-start", &state.start)?,
-        Observation::quantity("flashback.background-y", i64::from(state.background_y.0)),
+        Observation::quantity("flashback.background-y", i64::from(background_y)),
         Observation::encoded("flashback.brain", &brain)?,
         Observation::encoded("flashback.pair-schedule", &state.next_pair)?,
         Observation::encoded("flashback.rings", &rings)?,
@@ -639,23 +690,63 @@ pub(crate) fn effects(events: Option<Effects>) -> Result<Vec<Observation>, Outco
     }))
 }
 
-fn effect_fields(events: Option<EffectFields>) -> Result<Vec<Observation>, Outcome> {
-    let (shot, push, flash, participation, intro) = match events {
+struct EffectReading {
+    shot: Option<u8>,
+    push: Option<KnockbackReading>,
+    flash: Flash,
+    participation: Participation,
+    intro: Option<FightCue>,
+}
+
+#[derive(serde::Serialize)]
+struct KnockbackReading {
+    direction: Side,
+    invincible_beats: u8,
+    knockback_beats: u8,
+}
+
+impl KnockbackReading {
+    const fn of(push: RingKnockback) -> Self {
+        Self {
+            direction: push.direction,
+            invincible_beats: push.invincible_beats,
+            knockback_beats: push.knockback_beats,
+        }
+    }
+}
+
+fn effect_reading(events: Option<EffectFields>) -> EffectReading {
+    match events {
         Some(EffectFields {
             missile_impact,
             ring_knockback,
             flash,
             intro,
-        }) => (
-            missile_impact.map(|id| id.0),
-            ring_knockback
-                .map(|push| (push.direction, push.invincible_beats, push.knockback_beats)),
+        }) => EffectReading {
+            shot: missile_impact.map(|ShotId(id)| id),
+            push: ring_knockback.map(KnockbackReading::of),
             flash,
-            Participation::Ran,
+            participation: Participation::Ran,
             intro,
-        ),
-        None => (None, None, Flash::None, Participation::Skipped, None),
-    };
+        },
+        None => EffectReading {
+            shot: None,
+            push: None,
+            flash: Flash::None,
+            participation: Participation::Skipped,
+            intro: None,
+        },
+    }
+}
+
+fn effect_fields(events: Option<EffectFields>) -> Result<Vec<Observation>, Outcome> {
+    let EffectReading {
+        shot,
+        push,
+        flash,
+        participation,
+        intro,
+    } = effect_reading(events);
     let (reply, hide) = match intro {
         Some(FightCue::CuePageTwo) => (FightReply::ReadyToReturn, FightHide::NotAsked),
         Some(FightCue::HideSamus) => (FightReply::Fighting, FightHide::Asked),

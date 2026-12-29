@@ -40,11 +40,18 @@ pub(super) fn phase(record: &FrameRecord) -> Result<Stage, Outcome> {
 }
 
 pub(super) fn sample(group: BurstGroup, picture: u16) -> Option<u16> {
-    let pictures: &[u16] = match group {
-        BurstGroup::First | BurstGroup::Middle => &[0x97f7, 0x97fe, 0x9805, 0x981b, 0x9831, 0x9847],
-        BurstGroup::Last => &[0x98d2, 0x98d9, 0x98e0, 0x98e7],
-        BurstGroup::Final => &[0x98ee, 0x9904, 0x991a, 0x9930, 0x996e, 0x9998],
-    };
+    match group {
+        BurstGroup::First | BurstGroup::Middle => {
+            picture_number(&[0x97f7, 0x97fe, 0x9805, 0x981b, 0x9831, 0x9847], picture)
+        }
+        BurstGroup::Last => picture_number(&[0x98d2, 0x98d9, 0x98e0, 0x98e7], picture),
+        BurstGroup::Final => {
+            picture_number(&[0x98ee, 0x9904, 0x991a, 0x9930, 0x996e, 0x9998], picture)
+        }
+    }
+}
+
+fn picture_number(pictures: &[u16], picture: u16) -> Option<u16> {
     pictures
         .iter()
         .position(|&id| id == picture)
@@ -204,10 +211,13 @@ fn recorded_context(now: &FrameRecord, stage: Stage) -> Result<Context, Outcome>
 
 impl Observed {
     fn bursts(&mut self, record: &FrameRecord) -> Result<Observation, Outcome> {
-        let mut out = Vec::new();
-        for (rank, slot) in self.slots.iter_mut().enumerate() {
-            out.extend(observed_burst(record, rank, slot, &mut self.launched)?);
-        }
+        let launched = &mut self.launched;
+        let out = self
+            .slots
+            .iter_mut()
+            .enumerate()
+            .filter_map(|(rank, slot)| observed_burst(record, rank, slot, launched).transpose())
+            .collect::<Result<Vec<ObservedBurst>, Outcome>>()?;
         Observation::encoded("explosion.bursts", &out)
     }
 
@@ -233,10 +243,10 @@ impl Observed {
         retained_destination(now)?;
         let request = if began == Stage::Pending { prior } else { now };
         self.note_request(request, stage, began)?;
-        let mut fields = Vec::from([
+        let semantics = Vec::from([
             Observation::encoded("explosion.stage", &stage)?,
             recorded_light(now)?,
-            context(recorded_context(now, stage)?)?,
+            context(&recorded_context(now, stage)?)?,
             bytes(
                 "health",
                 framed(
@@ -244,22 +254,29 @@ impl Observed {
                     &super::super::health_tail::decode(&now.wram, Some(now.index))?,
                 )?,
             ),
-        ]);
-        if stage == Stage::Pending {
-            fields.push(self.dark(now)?);
-        } else {
-            fields.extend(scene(now, stage)?);
-            fields.push(self.bursts(now)?);
-        }
-        let semantics = fields.clone();
-        fields.extend(outputs(prior, now, began, stage)?);
+        ])
+        .into_iter()
+        .chain(self.staged(now, stage)?)
+        .collect::<Vec<Observation>>();
+        let outputs = outputs(prior, now, began, stage)?;
         Ok(ExpectedCut {
             semantic_count: semantics.len(),
-            output_count: fields.len().saturating_sub(semantics.len()),
-            fields,
+            output_count: outputs.len(),
+            fields: semantics.iter().cloned().chain(outputs).collect(),
             semantics,
             replies: 0,
         })
+    }
+
+    fn staged(&mut self, now: &FrameRecord, stage: Stage) -> Result<Vec<Observation>, Outcome> {
+        if stage == Stage::Pending {
+            Ok(Vec::from([self.dark(now)?]))
+        } else {
+            Ok(scene(now, stage)?
+                .into_iter()
+                .chain([self.bursts(now)?])
+                .collect())
+        }
     }
 
     fn dark(&self, now: &FrameRecord) -> Result<Observation, Outcome> {
@@ -344,14 +361,14 @@ fn recorded_fade(record: &FrameRecord, stage: Stage) -> Result<FadeSchedule, Out
 fn scene(record: &FrameRecord, stage: Stage) -> Result<[Observation; 3], Outcome> {
     let pose = words(
         "pose",
-        [
+        Vec::from([
             word(record, 0x198d)?,
             word(record, 0x198f)?,
             word(record, 0x1993)?,
             word(record, 0x1991)?,
             word(record, 0x1997)?,
             word(record, 0x1995)?,
-        ],
+        ]),
     );
     let fade = recorded_fade(record, stage)?;
     let timers = timers(
@@ -380,31 +397,55 @@ fn outputs(
     began: Stage,
     stage: Stage,
 ) -> Result<Vec<Observation>, Outcome> {
-    let setup = began == Stage::Pending && stage == Stage::WaitingForMusic;
-    let flash = word(prior, 0x18b4)? == 0 && word(now, 0x18b4)? != 0;
-    let mut events = Vec::new();
-    if setup {
-        events.extend([Request::InstallArt, Request::ReplaceSpacePalette]);
-        events.extend(super::colour_requests(prior, now)?);
-    }
-    for entry in super::super::music_request::QueueEntry::appended(&prior.wram, &now.wram)? {
-        events.push(Request::music(entry)?);
-    }
-    if flash {
-        events.extend([
-            Request::Flash {
-                x: word(now, 0x0ce2)?,
-                y: word(now, 0x0ce4)?,
-            },
-            Request::UpperMap,
-            Request::LowerMap,
-        ]);
-    }
-    if stage == Stage::Complete && began != Stage::Complete {
-        events.push(Request::BeginFlight);
-    }
+    let flash = if word(prior, 0x18b4)? == 0 && word(now, 0x18b4)? != 0 {
+        Some(now)
+    } else {
+        None
+    };
+    let setup = if began == Stage::Pending && stage == Stage::WaitingForMusic {
+        setup_requests(prior, now)?
+    } else {
+        Vec::new()
+    };
+    let music = super::super::music_request::QueueEntry::appended(&prior.wram, &now.wram)?
+        .into_iter()
+        .map(Request::music)
+        .collect::<Result<Vec<Request>, Outcome>>()?;
+    let flashed = match flash {
+        Some(started) => flash_requests(started)?,
+        None => Vec::new(),
+    };
+    let flight = if stage == Stage::Complete && began != Stage::Complete {
+        Some(Request::BeginFlight)
+    } else {
+        None
+    };
+    let events = setup
+        .into_iter()
+        .chain(music)
+        .chain(flashed)
+        .chain(flight)
+        .collect::<Vec<Request>>();
     Ok(Vec::from([Observation::encoded(
         "explosion.requests",
         &events,
     )?]))
+}
+
+fn setup_requests(prior: &FrameRecord, now: &FrameRecord) -> Result<Vec<Request>, Outcome> {
+    Ok([Request::InstallArt, Request::ReplaceSpacePalette]
+        .into_iter()
+        .chain(super::colour_requests(prior, now)?)
+        .collect())
+}
+
+fn flash_requests(now: &FrameRecord) -> Result<Vec<Request>, Outcome> {
+    Ok(Vec::from([
+        Request::Flash {
+            x: word(now, 0x0ce2)?,
+            y: word(now, 0x0ce4)?,
+        },
+        Request::UpperMap,
+        Request::LowerMap,
+    ]))
 }
