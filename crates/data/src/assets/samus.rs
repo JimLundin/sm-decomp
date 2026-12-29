@@ -37,7 +37,7 @@ struct PoseIndex {
     by_pose: HashMap<Pose, PoseOccurrences>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct PoseOccurrences {
     first: usize,
     count: usize,
