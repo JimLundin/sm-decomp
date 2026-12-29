@@ -1,4 +1,6 @@
-use std::{collections::BTreeMap, error::Error};
+#![cfg(test)]
+
+use std::collections::BTreeMap;
 
 use effects::haze::{
     BandIntent, DisplayIntent, HazeBands, HazeChange, HazeColour, HazeFade, HazeLevel, HazePeak,
@@ -123,14 +125,15 @@ impl Output {
     }
 }
 
-fn restored(state: HazeState) -> Result<HazeState, Box<dyn Error>> {
-    Ok(toml::from_str(&toml::to_string(&state)?)?)
+fn restored(state: HazeState) -> HazeState {
+    let text = toml::to_string(&state).expect("a haze state saves");
+    toml::from_str(&text).expect("a saved haze state reads")
 }
 
 fn run_vector(
     mut completed: BTreeMap<String, HazeState>,
     vector: Vector,
-) -> Result<BTreeMap<String, HazeState>, Box<dyn Error>> {
+) -> BTreeMap<String, HazeState> {
     let Vector {
         id,
         source,
@@ -140,52 +143,49 @@ fn run_vector(
         output,
         continues,
     } = vector;
-    let prior = before.restore()?;
-    let expected = after.restore()?;
+    let prior = before.restore().expect("the before state restores");
+    let expected = after.restore().expect("the after state restores");
     let step = ordinary_opportunity(prior);
     assert_eq!(step.state, expected, "{id} ({source:?}): after");
     output.check(step.display, &id);
     let expected_changes: Vec<HazeChange> = entries.into_iter().map(Entry::change).collect();
     assert_eq!(expected_changes, [step.change], "{id}: haze change");
-    check_restore(prior, step, &id)?;
+    check_restore(prior, step, &id);
 
     if let Some(previous_id) = continues {
-        let previous = completed
-            .get(&previous_id)
-            .ok_or_else(|| format!("{id}: continuation from missing result {previous_id}"))
-            .copied()?;
-        assert_eq!(previous, prior, "{id}: carried state from {previous_id}");
-        assert_eq!(ordinary_opportunity(previous), step, "{id}: continuation");
-        check_restore(previous, step, &id)?;
+        let previous = completed.get(&previous_id).copied();
+        assert_eq!(
+            previous,
+            Some(prior),
+            "{id}: carried state from {previous_id}"
+        );
+        assert_eq!(ordinary_opportunity(prior), step, "{id}: continuation");
+        check_restore(prior, step, &id);
     }
-    assert_eq!(restored(step.state)?, step.state, "{id}: save result");
+    assert_eq!(restored(step.state), step.state, "{id}: save result");
     assert_eq!(
         completed.insert(id.clone(), step.state),
         None,
         "duplicate vector {id}"
     );
-    Ok(completed)
+    completed
 }
 
-fn check_restore(before: HazeState, step: HazeStep, id: &str) -> Result<(), Box<dyn Error>> {
-    let fresh = restored(before)?;
+fn check_restore(before: HazeState, step: HazeStep, id: &str) {
+    let fresh = restored(before);
     assert_eq!(fresh, before, "{id}: restore state");
     assert_eq!(
         ordinary_opportunity(fresh),
         step,
         "{id}: restored opportunity"
     );
-    Ok(())
 }
 
 #[test]
-fn world_haze_vectors() -> Result<(), Box<dyn Error>> {
-    let vectors: Vectors = toml::from_str(&vector_file::read("world-haze")?)?;
-    let _ = vectors
-        .vector
-        .into_iter()
-        .try_fold(BTreeMap::new(), run_vector)?;
-    Ok(())
+fn world_haze_vectors() {
+    let text = vector_file::read("world-haze").expect("the haze vectors read");
+    let vectors: Vectors = toml::from_str(&text).expect("the haze vectors parse");
+    let _ = vectors.vector.into_iter().fold(BTreeMap::new(), run_vector);
 }
 
 #[test]

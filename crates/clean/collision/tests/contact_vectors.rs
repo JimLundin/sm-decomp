@@ -185,13 +185,13 @@ fn run_vector(vector: &Vector) {
 }
 
 #[test]
-fn every_vector_runs() -> Result<(), Box<dyn std::error::Error>> {
-    let suite: Suite = toml::from_str(&vector_file::read("contact")?)?;
+fn every_vector_runs() {
+    let text = vector_file::read("contact").expect("the contact vectors read");
+    let suite: Suite = toml::from_str(&text).expect("the contact vectors parse");
     assert_eq!(suite.vector.len(), 30);
     for vector in &suite.vector {
         let _ = vector.run();
     }
-    Ok(())
 }
 
 #[test]

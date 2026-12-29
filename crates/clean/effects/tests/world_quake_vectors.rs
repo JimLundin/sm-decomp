@@ -1,14 +1,13 @@
+#![cfg(test)]
+
 use core::num;
 use std::collections::{BTreeMap, BTreeSet};
-use std::error::Error;
 
 use effects::quake::{
     ActorShake, Effects, Offset, Opportunity, Outcome, QuakeDuration, QuakeKind, QuakePhase,
     QuakeSize, Shake, ShakeOrder, State, Time, drawn_offset, start_or_stop, step,
 };
 use serde::Deserialize;
-
-type TestResult = Result<(), Box<dyn Error>>;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -132,9 +131,10 @@ impl Vector {
         })
     }
 
-    fn run(&self, state: &mut State) -> TestResult {
+    fn run(&self, state: &mut State) {
         let id = &self.id;
-        assert_eq!(state, &self.before.state()?, "{id}: before");
+        let before = self.before.state().expect("the before record is a state");
+        assert_eq!(state, &before, "{id}: before");
         for &order in &self.orders {
             start_or_stop(state, order.shake_order());
         }
@@ -147,8 +147,8 @@ impl Vector {
             self.time(),
         );
         assert_eq!(outcome, self.expected_outcome(), "{id}: effects");
-        assert_eq!(state, &self.after.state()?, "{id}: after");
-        Ok(())
+        let after = self.after.state().expect("the after record is a state");
+        assert_eq!(state, &after, "{id}: after");
     }
 }
 
@@ -167,13 +167,19 @@ struct Admission {
     after: Record,
 }
 
-fn restore(state: State) -> Result<State, Box<dyn Error>> {
-    Ok(toml::from_str(&toml::to_string(&state)?)?)
+fn restore(state: State) -> State {
+    let text = toml::to_string(&state).expect("a quake state saves");
+    toml::from_str(&text).expect("a saved quake state reads")
 }
 
-fn check_admission(admission: &Admission) -> TestResult {
+fn check_admission(admission: &Admission) {
     let id = &admission.id;
-    let mut state = restore(admission.before.state()?)?;
+    let mut state = restore(
+        admission
+            .before
+            .state()
+            .expect("the before record is a state"),
+    );
     let expected = match admission.outcome {
         AdmissionOutcome::Unsupported => Outcome::Unsupported,
     };
@@ -183,22 +189,23 @@ fn check_admission(admission: &Admission) -> TestResult {
         expected,
         "{id}: admission"
     );
-    assert_eq!(state, admission.after.state()?, "{id}: after");
-    Ok(())
+    let after = admission
+        .after
+        .state()
+        .expect("the after record is a state");
+    assert_eq!(state, after, "{id}: after");
 }
 
-fn starting_state(
-    vector: &Vector,
-    completed: &BTreeMap<String, State>,
-) -> Result<State, Box<dyn Error>> {
+fn starting_state(vector: &Vector, completed: &BTreeMap<String, State>) -> State {
     let Some(previous) = &vector.continues else {
-        return restore(vector.before.state()?);
+        return restore(vector.before.state().expect("the before record is a state"));
     };
-    let &prior = completed
-        .get(previous)
-        .ok_or_else(|| unknown_previous(vector, previous))?;
+    let prior = match completed.get(previous) {
+        Some(&prior) => prior,
+        None => panic!("{}", unknown_previous(vector, previous)),
+    };
     let mut uninterrupted = prior;
-    vector.run(&mut uninterrupted)?;
+    vector.run(&mut uninterrupted);
     restore(prior)
 }
 
@@ -212,9 +219,9 @@ fn unknown_previous(vector: &Vector, previous: &str) -> String {
 fn completed_vector(
     mut completed: BTreeMap<String, State>,
     vector: &Vector,
-) -> Result<BTreeMap<String, State>, Box<dyn Error>> {
-    let mut state = starting_state(vector, &completed)?;
-    vector.run(&mut state)?;
+) -> BTreeMap<String, State> {
+    let mut state = starting_state(vector, &completed);
+    vector.run(&mut state);
     assert_eq!(
         completed.insert(vector.id.clone(), state),
         None,
@@ -222,7 +229,7 @@ fn completed_vector(
         vector.id
     );
     assert_ne!(vector.entries.len(), 0, "{}: missing entries", vector.id);
-    Ok(completed)
+    completed
 }
 
 const ENTRIES: [&str; 5] = [
@@ -234,14 +241,15 @@ const ENTRIES: [&str; 5] = [
 ];
 
 #[test]
-fn world_quake_vectors() -> TestResult {
-    let vectors: Vectors = toml::from_str(&vector_file::read("world-quake")?)?;
+fn world_quake_vectors() {
+    let text = vector_file::read("world-quake").expect("the quake vectors read");
+    let vectors: Vectors = toml::from_str(&text).expect("the quake vectors parse");
     let _ = vectors
         .vector
         .iter()
-        .try_fold(BTreeMap::new(), completed_vector)?;
+        .fold(BTreeMap::new(), completed_vector);
     for admission in &vectors.admission {
-        check_admission(admission)?;
+        check_admission(admission);
     }
     for entry in ENTRIES {
         let sources: BTreeSet<Source> = vectors
@@ -253,7 +261,6 @@ fn world_quake_vectors() -> TestResult {
         let both = BTreeSet::from([Source::Recorded, Source::Constructed]);
         assert_eq!(sources, both, "{entry}: evidence");
     }
-    Ok(())
 }
 
 #[test]
