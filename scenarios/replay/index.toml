@@ -27,21 +27,21 @@ work = [
 
 # Row-local platform timing. The slide can publish before work returns.
 [played_witnesses.passages]
-chain-any-0001-DF45 = { room_set = 325, population = 328, ready = 332, slide_end = 368 }
-chain-any-0002-DF8D = { room_set = 195, population = 198, ready = 202, slide_end = 238 }
-chain-any-0003-DFD7 = { room_set = 258, population = 261, ready = 262, slide_end = 301 }
-chain-any-0004-E021 = { room_set = 177, population = 180, ready = 184, slide_end = 220 }
-chain-any-0005-E06B = { room_set = 179, population = 184, ready = 186, slide_end = 212, enemy_sheets = 178, service = { start = 229, end = 270 } }
+chain-any-0001-DF45 = { room_set = 325, population = 328, ready = 332, slide_end = 368, early_fade = [] }
+chain-any-0002-DF8D = { room_set = 195, population = 198, ready = 202, slide_end = 238, early_fade = [] }
+chain-any-0003-DFD7 = { room_set = 258, population = 261, ready = 262, slide_end = 301, early_fade = [] }
+chain-any-0004-E021 = { room_set = 177, population = 180, ready = 184, slide_end = 220, early_fade = [] }
+chain-any-0005-E06B = { room_set = 179, population = 184, ready = 186, slide_end = 212, enemy_sheets = 178, service = { start = 229, end = 270 }, early_fade = [] }
 chain-any-0006-E0B5 = { room_set = 1690, population = 1693, ready = 1697, slide_end = 1733, early_fade = [1617, 1621, 1625, 1629, 1633] }
-chain-any-0007-E06B = { room_set = 172, population = 175, ready = 176, slide_end = 215 }
-chain-any-0008-E021 = { room_set = 177, population = 180, ready = 184, slide_end = 220 }
-chain-any-0009-DFD7 = { room_set = 244, population = 247, ready = 251, slide_end = 287 }
-chain-any-0010-DF8D = { room_set = 222, population = 225, ready = 228, slide_end = 235, shaft_effects = 227 }
-chain-0001-DF45 = { room_set = 326, population = 329, ready = 333, slide_end = 369 }
-chain-0002-DF8D = { room_set = 311, population = 314, ready = 318, slide_end = 354 }
-chain-0004-E021 = { room_set = 178, population = 181, ready = 185, slide_end = 221 }
-chain-0007-E06B = { room_set = 284, population = 287, ready = 288, slide_end = 327 }
-chain-0008-E021 = { room_set = 289, population = 292, ready = 296, slide_end = 332 }
+chain-any-0007-E06B = { room_set = 172, population = 175, ready = 176, slide_end = 215, early_fade = [] }
+chain-any-0008-E021 = { room_set = 177, population = 180, ready = 184, slide_end = 220, early_fade = [] }
+chain-any-0009-DFD7 = { room_set = 244, population = 247, ready = 251, slide_end = 287, early_fade = [] }
+chain-any-0010-DF8D = { room_set = 222, population = 225, ready = 228, slide_end = 235, shaft_effects = 227, early_fade = [] }
+chain-0001-DF45 = { room_set = 326, population = 329, ready = 333, slide_end = 369, early_fade = [] }
+chain-0002-DF8D = { room_set = 311, population = 314, ready = 318, slide_end = 354, early_fade = [] }
+chain-0004-E021 = { room_set = 178, population = 181, ready = 185, slide_end = 221, early_fade = [] }
+chain-0007-E06B = { room_set = 284, population = 287, ready = 288, slide_end = 327, early_fade = [] }
+chain-0008-E021 = { room_set = 289, population = 292, ready = 296, slide_end = 332, early_fade = [] }
 
 [played_witnesses.early_map]
 window = { row = "chain-any-0003-DFD7", first = 79, last = 80 }

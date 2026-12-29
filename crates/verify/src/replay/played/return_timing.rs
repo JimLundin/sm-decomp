@@ -14,7 +14,6 @@ pub(crate) struct PassageTiming {
     enemy_sheets: Option<u64>,
     shaft_effects: Option<u64>,
     service: Option<std::ops::Range<u64>>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     early_fade: Vec<u64>,
 }
 
