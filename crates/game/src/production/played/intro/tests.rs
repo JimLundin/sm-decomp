@@ -7,7 +7,7 @@ use crate::production::{
     Production, ProductionFault, SceneContent, SceneFrame, SceneOutputs, Unsupported,
 };
 use enum_map::EnumMap;
-use render::{Colour, Palette};
+use render::Palette;
 use scenes::intro::state::{
     ClickTurn, FadingColours, FightVisibility, Glows, IntroStage, IntroState, Shows, Signal,
     StageWait,
@@ -41,7 +41,7 @@ fn scene() -> IntroContent {
         eyes: EnumMap::from_array(std::array::repeat(wait.clone())),
         baby: EnumMap::from_array(std::array::repeat(wait.clone())),
         caret: EnumMap::from_array(std::array::repeat(wait)),
-        full: Palette([Colour::BLACK; 256]),
+        full: Palette::BLACK,
         sets: EnumMap::from_array(std::array::repeat(none())),
         text: Vec::new(),
         caret_colours: Vec::new(),
@@ -74,7 +74,7 @@ fn intro_start(stage: IntroStage) -> State {
         brightness: ScreenLight::Lit(Level::new(1).unwrap()),
         fade: FadeCount::ZERO,
     };
-    admit(Language::English, intro, Palette([Colour::BLACK; 256])).unwrap()
+    admit(Language::English, intro, Palette::BLACK).unwrap()
 }
 
 const NONE_WAITS: MusicReply = MusicReply {

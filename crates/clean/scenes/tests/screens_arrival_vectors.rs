@@ -7,9 +7,7 @@ use core::num;
 
 use light_vectors::{RulesRow, ScreenRow};
 use render::light::{FadeCount, Level};
-use render::{
-    Colour, OwnerSets, PALETTE_SLOTS, Palette, ROW_COLOURS, RowColours, SeenColours, SpriteSet,
-};
+use render::{Colour, OwnerSets, Palette, ROW_COLOURS, RowColours, SeenColours, SpriteSet};
 use scenes::arrival::state::{ArrivalStage, ArrivalState, PauseFrames, StatusBarWait};
 use scenes::arrival::{
     ArrivalReport, ArrivalScene, LoadingNews, NewGameBegun, NewGameStart, Rules, Start,
@@ -230,7 +228,7 @@ fn owner_sets() -> OwnerSets {
 
 fn goal(row: Option<&GoalColoursRow>) -> Palette {
     let Some(entry) = row else {
-        return Palette([Colour::BLACK; PALETTE_SLOTS]);
+        return Palette::BLACK;
     };
     Palette(core::array::from_fn(|slot| {
         match last_goal(&entry.at, slot) {
