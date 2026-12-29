@@ -193,8 +193,11 @@ fn placed_lines(cut: &Cut) -> Vec<FrontLine> {
 fn prepared_back(cut: &Cut, at: &str) -> Option<Pair<Px>> {
     match cut.back.as_deref() {
         None | Some([]) => None,
-        Some(&[x, y]) => Some(pixels([x, y])),
-        Some(other) => panic!("{at}: back {other:?} is no pair"),
+        Some(back) => {
+            let pair = Whole::try_from(back).ok();
+            assert_ne!(pair, None, "{at}: back {back:?} is no pair");
+            pair.map(pixels)
+        }
     }
 }
 
