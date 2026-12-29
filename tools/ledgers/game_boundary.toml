@@ -149,7 +149,7 @@ decisions = 8
 decisions = 4
 
 ["crates/game/src/production/played/samus_picture.rs"]
-decisions = 4
+decisions = 3
 
 ["crates/game/src/production/played/save_snapshot.rs"]
 decisions = 0
@@ -158,7 +158,7 @@ decisions = 0
 decisions = 8
 
 ["crates/game/src/production/played/shaft/burst.rs"]
-decisions = 13
+decisions = 11
 
 ["crates/game/src/production/played/shaft/composition.rs"]
 decisions = 1
@@ -182,7 +182,7 @@ decisions = 1
 decisions = 17
 
 ["crates/game/src/production/ridley.rs"]
-decisions = 6
+decisions = 1
 
 ["crates/game/src/production/room_loading.rs"]
 decisions = 2
@@ -206,4 +206,4 @@ decisions = 22
 decisions = 3
 
 ["crates/game/src/weapons_projectiles_bridge.rs"]
-decisions = 25
+decisions = 24

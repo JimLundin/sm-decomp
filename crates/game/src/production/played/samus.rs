@@ -120,17 +120,9 @@ impl RoomTurn {
         admission: play::RoomPlayerAdmission,
         timing: super::passage::Timing,
     ) -> Self {
-        match moved {
-            Some(turn) => turn,
-            None => Self::held_turn(player, admission, timing),
+        if let Some(turn) = moved {
+            return turn;
         }
-    }
-
-    fn held_turn(
-        player: &player::State,
-        admission: play::RoomPlayerAdmission,
-        timing: super::passage::Timing,
-    ) -> Self {
         let mut held = player.clone();
         let drawing = timing
             .ordinary_route()

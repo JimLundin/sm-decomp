@@ -101,16 +101,15 @@ impl State {
     ) -> Result<Spans, Fault> {
         Self::queue_ridley_ribs(room_video, enemies, content)?;
         let refresh = frame.refresh;
-        let ordinary = match enemies.shaft {
-            Some(_) => {
-                self.prepare_shaft_picture((room_video, sinks.shaft), (enemies, content), frame)?;
-                Spans::default()
-            }
-            None => self.write_ordinary_sprites(
+        let ordinary = if enemies.shaft.is_some() {
+            self.prepare_shaft_picture((room_video, sinks.shaft), (enemies, content), frame)?;
+            Spans::default()
+        } else {
+            self.write_ordinary_sprites(
                 room_video,
                 (frame.body.pictures.ordinary.as_deref(), frame.view),
                 (enemies, content, sinks),
-            )?,
+            )?
         };
         sinks
             .display

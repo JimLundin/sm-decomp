@@ -216,14 +216,12 @@ impl RoomVideo {
         graphics: &data::assets::landing_site::Graphics,
         display: super::RoomDisplay,
     ) -> Option<()> {
-        match self.standard_objects {
-            Some(_) => None,
-            None => {
-                room::standard_graphics(&mut self.video, graphics, display)?;
-                self.standard_objects = Some(StandardObjects::Loading);
-                Some(())
-            }
+        if self.standard_objects.is_some() {
+            return None;
         }
+        room::standard_graphics(&mut self.video, graphics, display)?;
+        self.standard_objects = Some(StandardObjects::Loading);
+        Some(())
     }
 
     pub(super) fn tileset(
