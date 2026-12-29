@@ -31,7 +31,7 @@ pub(super) fn compare(check: &mut Check, rom: Lorom<'_>, content: &Content) {
     departure.zebes(check, rom, &scenes.zebes);
     check.palette.bytes(
         "Intro colours",
-        words(colours::palette(&scenes.intro.scene.full).map(|word| word.0)),
+        words(&colours::palette(&scenes.intro.scene.full).map(|word| word.0)),
         span(rom, 0x8c, 0xe3e9, 0x200),
     );
     descriptors(
@@ -51,14 +51,14 @@ fn standard(check: &mut Check, rom: Lorom<'_>, content: &Content) {
     let background = span(rom, 0x9a, 0xb200, 0x2000);
     check.planar_2.bytes(
         "standard BG3",
-        words(art::planar_2bpp(&standard.background.0).unwrap()),
+        words(&art::planar_2bpp(&standard.background.0).unwrap()),
         background,
     );
     let mut view = RoomVideo::default();
     view.standard_graphics(standard).unwrap();
     check.planar_2.bytes(
         "standard BG3 installed",
-        words(view.standard_bg3().unwrap().iter().copied()),
+        words(view.standard_bg3().unwrap()),
         background.get(..0x1000).expect("standard BG3 page"),
     );
     view.finish_standard_objects(&standard.sprites).unwrap();
@@ -70,9 +70,7 @@ fn standard(check: &mut Check, rom: Lorom<'_>, content: &Content) {
                 .vram
                 .as_slice()
                 .get(0x6000..0x7700)
-                .expect("standard object page")
-                .iter()
-                .copied(),
+                .expect("standard object page"),
         ),
         span(rom, 0x9a, 0xd200, 0x2e00),
     );
@@ -124,12 +122,12 @@ impl Departure {
         );
         check.planar_4.bytes(
             "station sprites",
-            words(vram.get(SPRITES).expect("sprite page").iter().copied()),
+            words(vram.get(SPRITES).expect("sprite page")),
             &sprites.bytes,
         );
         check.palette.bytes(
             "station colours",
-            words(colours::palette(&station.art.palette).map(|word| word.0)),
+            words(&colours::palette(&station.art.palette).map(|word| word.0)),
             span(rom, 0x8c, 0xe5e9, 0x200),
         );
 
@@ -174,12 +172,12 @@ impl Departure {
         );
         check.tilemap_word.bytes(
             "Zebes flat map",
-            words(vram.get(0x5c00..0x6000).expect("flat map").iter().copied()),
+            words(vram.get(0x5c00..0x6000).expect("flat map")),
             &flat.bytes,
         );
         check.planar_4.bytes(
             "Zebes tiles",
-            words(vram.get(SPRITES).expect("sprite page").iter().copied()),
+            words(vram.get(SPRITES).expect("sprite page")),
             &graphics.bytes,
         );
         check.affine_pixels.bytes(
@@ -378,7 +376,7 @@ fn warning(check: &mut Check, rom: Lorom<'_>, warning: &Art) {
         );
         check.planar_4.bytes(
             &format!("{name} {id}"),
-            words(vram.get(written).expect("written span").iter().copied()),
+            words(vram.get(written).expect("written span")),
             &transfer.bytes,
         );
     };
@@ -401,7 +399,7 @@ fn warning_heading(check: &mut Check, rom: Lorom<'_>, vram: &mut [u16], warning:
     );
     check.tilemap_word.bytes(
         "warning heading",
-        words(vram.get(written).expect("written span").iter().copied()),
+        words(vram.get(written).expect("written span")),
         &transfer.bytes,
     );
 }

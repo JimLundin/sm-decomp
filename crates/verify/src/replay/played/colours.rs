@@ -48,23 +48,24 @@ pub(super) fn compare_publication(
     published: &[CgramWord; render::PALETTE_SLOTS],
     cut: u64,
 ) -> Result<(), Outcome> {
-    let native = current.cgram.iter().copied();
-    let actual = published.iter().map(|&CgramWord(word)| word);
+    let native = &current.cgram;
+    let actual = published.map(|CgramWord(word)| word);
     if current.cgram.len() == published.len() {
         Ok(())
     } else {
         Err(data_failure(Some(cut), "displayed room colours"))
     }?;
     if native
-        .clone()
-        .zip(actual.clone())
+        .iter()
+        .copied()
+        .zip(actual)
         .enumerate()
         .all(|(slot, (a, b))| !is_slot_shown(slot) || a & 0x7fff == b & 0x7fff)
     {
         Ok(())
     } else {
         let seen = visible::shown(current)?;
-        if visible::rgb(&seen, native).eq(visible::rgb(&seen, actual)) {
+        if visible::rgb(&seen, native) == visible::rgb(&seen, &actual) {
             Ok(())
         } else {
             Err(Outcome::Difference {

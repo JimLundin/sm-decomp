@@ -127,15 +127,14 @@ fn background(
     Ok(())
 }
 
-pub(in crate::replay::played) fn rgb(
-    shown: &[Sample],
-    colours: impl IntoIterator<Item = u16>,
-) -> impl Iterator<Item = u16> {
+pub(in crate::replay::played) fn rgb(shown: &[Sample], colours: &[u16]) -> Vec<u16> {
     colours
-        .into_iter()
+        .iter()
+        .copied()
         .zip(shown.iter().copied())
         .filter(|&(_, sample)| sample == Sample::Fetched)
         .map(|(colour, _)| colour & 0x7fff)
+        .collect()
 }
 
 #[test]

@@ -18,8 +18,8 @@ fn field(name: &str, bytes: Vec<u8>) -> Observation {
         bytes,
     }
 }
-fn words(values: impl IntoIterator<Item = u16>) -> Vec<u8> {
-    values.into_iter().flat_map(u16::to_le_bytes).collect()
+fn words(values: &[u16]) -> Vec<u8> {
+    values.iter().copied().flat_map(u16::to_le_bytes).collect()
 }
 #[derive(Clone, Copy, serde::Serialize)]
 enum SceneStage {
@@ -198,8 +198,8 @@ pub(crate) fn live_scene(
         },
         SceneField {
             key: LiveField::Wait,
-            expected: words([word(&r.wram, 0xaa0)?]),
-            actual: words([wait]),
+            expected: words(&[word(&r.wram, 0xaa0)?]),
+            actual: words(&[wait]),
         },
         SceneField {
             key: LiveField::PreparedLight,
@@ -222,8 +222,8 @@ pub(crate) fn live_scene(
         },
         SceneField {
             key: LiveField::FinishedFrames,
-            expected: words([word(&r.wram, 0x5b6)?]),
-            actual: words([clock.finished_frames]),
+            expected: words(&[word(&r.wram, 0x5b6)?]),
+            actual: words(&[clock.finished_frames]),
         },
         SceneField {
             key: LiveField::Pass,
@@ -387,7 +387,7 @@ fn hud_grid(vram: &[u16]) -> Result<Vec<u8>, Outcome> {
     let grid = vram
         .get(HUD_GRID)
         .ok_or_else(|| data_failure(None, "shaft HUD grid"))?;
-    Ok(words(grid.iter().copied()))
+    Ok(words(grid))
 }
 
 fn carried_blackout(prod: &Production) -> Result<&game::production::blackout::State, Outcome> {
@@ -451,7 +451,7 @@ fn room_words(
     capacity: u16,
 ) -> Vec<u8> {
     let play_time = o.run.profile.play_time;
-    words([
+    words(&[
         u16::from(play_time.frames.get()),
         u16::from(play_time.seconds.get()),
         u16::from(play_time.minutes.get()),
@@ -553,7 +553,7 @@ fn beacon(cgram: &[u16]) -> Result<Observation, Outcome> {
         .ok_or_else(|| data_failure(None, "shaft beacon"))?;
     Ok(field(
         "beacon",
-        words(colours.iter().map(|rgb| rgb & 0x7fff)),
+        words(&colours.iter().map(|rgb| rgb & 0x7fff).collect::<Vec<u16>>()),
     ))
 }
 
@@ -572,7 +572,7 @@ fn backdrop(cgram: &[u16]) -> Result<Observation, Outcome> {
     let rgb = cgram
         .first()
         .ok_or_else(|| data_failure(None, "shaft backdrop"))?;
-    Ok(field("backdrop", words([rgb & 0x7fff])))
+    Ok(field("backdrop", words(&[rgb & 0x7fff])))
 }
 
 #[derive(Clone, Copy, serde::Serialize)]
@@ -1003,7 +1003,7 @@ fn escape_phase(
 }
 
 fn recorded_room(ram: &[u8]) -> Result<Vec<u8>, Outcome> {
-    Ok(words([
+    Ok(words(&[
         word(ram, 0x9da)?,
         word(ram, 0x9dc)?,
         word(ram, 0x9de)?,

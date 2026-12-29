@@ -238,7 +238,7 @@ pub(super) fn owned(state: State) -> Result<Vec<Observation>, Outcome> {
     Ok(Vec::from([
         Observation::encoded("ridley.flyby.phase", &phase)?,
         Observation::quantity("ridley.flyby.shown", i64::from(shown)),
-        words("ridley.flyby.position", scroll.map(bits)),
+        words("ridley.flyby.position", &scroll.map(bits)),
         Observation::quantity("ridley.flyby.turn", i64::from(turn)),
         Observation::encoded("ridley.flyby.baby", &baby)?,
         Observation::encoded("ridley.flyby.wings", &wings)?,
@@ -313,7 +313,7 @@ fn plane(display: &Registers, affine_scroll: [u16; 2]) -> Result<Vec<Observation
         .collect();
     Ok(std::iter::once(plane)
         .chain(affine.into_iter().flat_map(|flyby| flyby.fields))
-        .chain([words("ridley.flyby.scroll", position)])
+        .chain([words("ridley.flyby.scroll", &position)])
         .collect())
 }
 
@@ -333,9 +333,9 @@ impl AffinePlane {
                 )?,
                 words(
                     "ridley.flyby.pivot",
-                    display.mode7.centre.map(|axis| bits(axis) & 0x1fff),
+                    &display.mode7.centre.map(|axis| bits(axis) & 0x1fff),
                 ),
-                words("ridley.flyby.coefficients", display.mode7.matrix.map(bits)),
+                words("ridley.flyby.coefficients", &display.mode7.matrix.map(bits)),
             ],
         })
     }
@@ -377,10 +377,10 @@ fn offsets(scroll: [u16; 2], centre: [i16; 2]) -> [i16; 2] {
     [clip(x, centre_x), clip(y, centre_y)]
 }
 
-pub(crate) fn words(field: &str, values: impl IntoIterator<Item = u16>) -> Observation {
+pub(crate) fn words(field: &str, values: &[u16]) -> Observation {
     Observation {
         field: field.into(),
-        bytes: values.into_iter().flat_map(u16::to_le_bytes).collect(),
+        bytes: values.iter().copied().flat_map(u16::to_le_bytes).collect(),
     }
 }
 
