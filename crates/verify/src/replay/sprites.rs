@@ -601,8 +601,9 @@ impl SpritePicture {
         let mut sprites = entries
             .iter()
             .enumerate()
-            .map(|(slot, &entry)| Sprite::read(slot, entry, objects, field).ok_or_else(bad))
-            .collect::<Result<Vec<Sprite>, Outcome>>()?;
+            .map(|(slot, &entry)| Sprite::read(slot, entry, objects, field))
+            .collect::<Option<Vec<Sprite>>>()
+            .ok_or_else(bad)?;
         sprites.retain(|sprite| sprite.is_competing(rows));
         for y in 0..rows {
             fetch_line(&mut sprites, y);

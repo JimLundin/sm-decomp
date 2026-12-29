@@ -51,7 +51,7 @@ fn stage(wram: &[u8]) -> Result<ArrivalStage, Outcome> {
 
 fn brightness(wram: &[u8]) -> Result<ScreenLight, Outcome> {
     let bad = || data_failure(None, "played brightness");
-    let mirror = source::REG_INIDISP.read(wram).map_err(|_| bad())?;
+    let mirror = source::REG_INIDISP.read(wram).ok().ok_or_else(bad)?;
     let level = Level::new(mirror & LEVEL).ok_or_else(bad)?;
     Ok(if mirror & BLANK == 0 {
         ScreenLight::Lit(level)

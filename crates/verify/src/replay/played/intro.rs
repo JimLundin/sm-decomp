@@ -918,12 +918,14 @@ impl Run {
         selected: production::AdvanceInput<'_>,
         cut: u64,
     ) -> Result<production::ProductionOutputs, Outcome> {
-        let fail = || Outcome::CheckpointFailure { cut };
-        let checkpoint = self.selected.save().map_err(|_| fail())?;
+        let checkpoint = self
+            .selected
+            .save()
+            .map_err(|_| Outcome::CheckpointFailure { cut })?;
         let mut restored = self
             .independently_admitted
             .restore_from(&checkpoint)
-            .map_err(|_| fail())?;
+            .map_err(|_| Outcome::CheckpointFailure { cut })?;
         let report = self
             .selected
             .advance(selected)
@@ -931,9 +933,11 @@ impl Run {
                 cut: Some(cut),
                 dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
             })?;
-        let replayed = restored.advance(selected).map_err(|_| fail())?;
+        let replayed = restored
+            .advance(selected)
+            .map_err(|_| Outcome::CheckpointFailure { cut })?;
         if replayed != report || restored != self.selected {
-            Err(fail())
+            Err(Outcome::CheckpointFailure { cut })
         } else {
             Ok(report)
         }

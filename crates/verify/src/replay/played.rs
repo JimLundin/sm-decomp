@@ -813,13 +813,16 @@ fn admit_readiness(rows: &mut rows::Rows<'_>, start: played::arrival::Readiness)
 }
 
 fn restored_production(live: &Production, cut: u64) -> Result<Production, Outcome> {
-    let failure = || Outcome::CheckpointFailure { cut };
-    let saved = live.save().map_err(|_| failure())?;
-    let restored = live.restore_from(&saved).map_err(|_| failure())?;
+    let saved = live
+        .save()
+        .map_err(|_| Outcome::CheckpointFailure { cut })?;
+    let restored = live
+        .restore_from(&saved)
+        .map_err(|_| Outcome::CheckpointFailure { cut })?;
     if &restored == live {
         Ok(restored)
     } else {
-        Err(failure())
+        Err(Outcome::CheckpointFailure { cut })
     }
 }
 
@@ -1365,13 +1368,12 @@ impl<'a> Run<'a> {
         turn: &rows::Turn<'_>,
         direct: &RoomFrameResult,
     ) -> Result<(), Outcome> {
-        let failure = || Outcome::CheckpointFailure { cut: turn.cut };
         let replayed = restored
             .advance_room_frame(turn, None)
-            .map_err(|_| failure())?;
+            .map_err(|_| Outcome::CheckpointFailure { cut: turn.cut })?;
         restored.compare_cartridge(turn.current, turn.cut)?;
         if &replayed != direct || !rows::Turn::is_same_room(&restored, self) {
-            Err(failure())
+            Err(Outcome::CheckpointFailure { cut: turn.cut })
         } else {
             Ok(())
         }

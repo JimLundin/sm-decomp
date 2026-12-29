@@ -42,7 +42,7 @@ pub(crate) fn admit(video: &mut Video, seed: &FrameRecord) -> Result<(), Outcome
     let bad = || data_failure(Some(seed.index), "ordinary fight prepared OAM seed");
     let image = seed.wram.get(SHADOW).ok_or_else(bad)?;
     let (low, high) = image.split_at_checked(LOW_BYTES).ok_or_else(bad)?;
-    let high_bytes = high.try_into().map_err(|_| bad())?;
+    let high_bytes = high.try_into().ok().ok_or_else(bad)?;
     let prepared = Oam {
         high: high_bytes,
         low: crate::replay::sprites::oam_low(low).ok_or_else(bad)?,
