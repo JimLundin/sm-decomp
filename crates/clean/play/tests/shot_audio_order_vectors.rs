@@ -628,18 +628,7 @@ fn the_recorded_hall_hold_and_shaft_release_reach_the_sender() {
         .iter()
         .filter(|row| row.source == Source::Recorded)
     {
-        let room = match row.id.as_str() {
-            "R-hall-silent" => {
-                passage_cut(
-                    Doors::Passing(passage()),
-                    PassageWork::Ready,
-                    PassageSounds::Pending,
-                )
-                .report
-            }
-            "R-shaft-audible" => Report::play(),
-            id => panic!("unrecognized recorded room vector {id}"),
-        };
+        let room = recorded_room(&row.id);
         let sender = EffectSender::new(&bank, OfferCurrent::ENABLED);
         let report = send_crossing(
             &sender,
@@ -654,6 +643,26 @@ fn the_recorded_hall_hold_and_shaft_release_reach_the_sender() {
             OfferAdmission::of(shaft.result),
             row.offer_admitted.unwrap()
         );
+    }
+}
+
+fn recorded_room(id: &str) -> Report {
+    match id {
+        "R-hall-silent" => {
+            passage_cut(
+                Doors::Passing(passage()),
+                PassageWork::Ready,
+                PassageSounds::Pending,
+            )
+            .report
+        }
+        other => {
+            assert_eq!(
+                other, "R-shaft-audible",
+                "unrecognized recorded room vector {other}"
+            );
+            Report::play()
+        }
     }
 }
 

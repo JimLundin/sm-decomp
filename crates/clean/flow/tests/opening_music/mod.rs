@@ -349,8 +349,10 @@ fn frame_end(finished: u8) -> FrameEnd {
     match finished {
         0 => FrameEnd::NoneFinished,
         1 => FrameEnd::OneFinished(Set::default()),
-        2 => FrameEnd::TwoFinished([Set::default(), Set::default()]),
-        _ => panic!("unsupported vector frame count {finished}"),
+        two => {
+            assert_eq!(two, 2, "unsupported vector frame count {finished}");
+            FrameEnd::TwoFinished([Set::default(), Set::default()])
+        }
     }
 }
 
