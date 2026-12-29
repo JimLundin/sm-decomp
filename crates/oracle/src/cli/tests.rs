@@ -126,37 +126,38 @@ fn movie_options_parse_without_opening_paths() {
     assert_eq!(request.streams, Some(crate::Streams::PpuAndApuLog));
 }
 
+const REPEATED_OPTIONS: [&str; 26] = [
+    "rom",
+    "pads",
+    "--frames",
+    "10",
+    "--frames",
+    "20",
+    "--from",
+    "one",
+    "3",
+    "--from",
+    "two",
+    "7",
+    "--seeds",
+    "one.toml",
+    "one",
+    "--seeds",
+    "two.toml",
+    "two",
+    "--native-seeds",
+    "one.toml",
+    "one",
+    "--native-seeds",
+    "two.toml",
+    "two",
+    "--streams",
+    "--ppu",
+];
+
 #[test]
 fn movie_repeated_options_keep_last_values_and_accumulate_native_lists() {
-    let request = MovieRequest::parse(&args(&[
-        "rom",
-        "pads",
-        "--frames",
-        "10",
-        "--frames",
-        "20",
-        "--from",
-        "one",
-        "3",
-        "--from",
-        "two",
-        "7",
-        "--seeds",
-        "one.toml",
-        "one",
-        "--seeds",
-        "two.toml",
-        "two",
-        "--native-seeds",
-        "one.toml",
-        "one",
-        "--native-seeds",
-        "two.toml",
-        "two",
-        "--streams",
-        "--ppu",
-    ]))
-    .unwrap();
+    let request = MovieRequest::parse(&args(&REPEATED_OPTIONS)).unwrap();
     assert_eq!(request.frames, Some(20));
     assert_eq!(
         request.start,
