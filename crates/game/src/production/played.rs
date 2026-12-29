@@ -481,7 +481,7 @@ impl State {
 
         let jump = JumpButton::of(work.turn.inputs.held);
         self.samus.played(selected.movement, &her, jump);
-        self.station.pad_and_cover = selected.pad_and_cover;
+        self.station.cover(selected.pad_and_cover);
         self.camera = camera;
         self.passage.doors = parts.doors;
         self.palette = parts.scene.palettes;
@@ -751,9 +751,8 @@ impl State {
             sounds,
         )?;
         self.sender = effects.sender.into_state();
-        self.station.pad_and_cover = pad_and_cover;
-        self.samus.movement = drawn.movement;
-        self.samus.last_draw_jump = drawn.last_draw_jump;
+        self.station.cover(pad_and_cover);
+        self.samus.drawn_in_passage(&drawn);
         self.apply_passage_view(room_video, content, (&exports, passing.timing, sinks));
         let taken = self.publish_passage(
             (

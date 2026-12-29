@@ -182,14 +182,15 @@ impl super::State {
     }
 
     fn place_arrival(&mut self, arrived: scenes::arrival::Arrival, rules: &Rules) {
-        let samus = &mut self.samus.movement;
-        samus.position = types::Pair {
-            x: types::fixed(arrived.place.x, 0),
-            y: types::fixed(arrived.place.y, 0),
-        };
-        samus.pose.facing = arrived.facing;
-        self.station.pad_and_cover =
-            PadAndCover::arrival(arrived.place, &rules.ceres).pad_and_cover;
+        self.samus.movement.arrive(
+            types::Pair {
+                x: types::fixed(arrived.place.x, 0),
+                y: types::fixed(arrived.place.y, 0),
+            },
+            arrived.facing,
+        );
+        self.station
+            .cover(PadAndCover::arrival(arrived.place, &rules.ceres).pad_and_cover);
         self.palette.current = arrived.colours;
     }
 
