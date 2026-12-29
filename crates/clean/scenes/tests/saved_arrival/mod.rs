@@ -336,16 +336,30 @@ fn base_profile(stored: Settings) -> PlayerProfile {
     }
 }
 
-fn with_profile_row(mut profile: PlayerProfile, row: ProfileRow) -> PlayerProfile {
-    let missiles = profile.ammunition[Ammo::Missiles];
-    profile.ammunition[Ammo::Missiles] = Stock {
-        count: row.missiles.unwrap_or(missiles.count),
-        capacity: row.missiles_capacity.unwrap_or(missiles.capacity),
-    };
-    if let Some(button) = row.jump {
-        profile.controls[Control::Jump] = Binding::Button(button);
+fn row_stock(row: &ProfileRow, ammo: Ammo, stock: Stock) -> Stock {
+    match ammo {
+        Ammo::Missiles => Stock {
+            count: row.missiles.unwrap_or(stock.count),
+            capacity: row.missiles_capacity.unwrap_or(stock.capacity),
+        },
+        Ammo::SuperMissiles | Ammo::PowerBombs => stock,
     }
+}
+
+fn row_binding(row: &ProfileRow, control: Control, binding: Binding) -> Binding {
+    match (control, row.jump) {
+        (Control::Jump, Some(button)) => Binding::Button(button),
+        _ => binding,
+    }
+}
+
+fn with_profile_row(profile: PlayerProfile, row: ProfileRow) -> PlayerProfile {
+    let ammunition = EnumMap::from_fn(|ammo| row_stock(&row, ammo, profile.ammunition[ammo]));
+    let controls =
+        EnumMap::from_fn(|control| row_binding(&row, control, profile.controls[control]));
     PlayerProfile {
+        ammunition,
+        controls,
         energy: Stock {
             count: row.energy,
             capacity: row.energy_capacity.unwrap_or(profile.energy.capacity),

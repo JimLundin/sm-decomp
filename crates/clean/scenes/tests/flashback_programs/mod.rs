@@ -481,29 +481,36 @@ fn with_brain(state: &EncounterState, breath: Cursor) -> EncounterState {
 
 fn with_first_ring(state: &EncounterState, clip: Cursor) -> EncounterState {
     let base = state.clone();
-    let mut rings = EnumMap::default();
-    rings[RingPath::FirstToward] = Some(Ring {
-        position: Pair {
-            x: Wrapping(0),
-            y: Wrapping(0),
-        },
-        clip,
-        rank: DrawRank::FOREMOST,
+    let rings = EnumMap::from_fn(|path| match path {
+        RingPath::FirstToward => Some(Ring {
+            position: Pair {
+                x: Wrapping(0),
+                y: Wrapping(0),
+            },
+            clip,
+            rank: DrawRank::FOREMOST,
+        }),
+        RingPath::FirstAcross | RingPath::SecondToward | RingPath::SecondAcross => None,
     });
     EncounterState { rings, ..base }
 }
 
 fn burst_state(&BurstAdmissionCase { place, clip }: &BurstAdmissionCase) -> EncounterState {
-    let mut state = EncounterState::before_encounter(RoomBackgroundY(0));
-    state.bursts[place] = Some(FlashbackBurst {
+    let state = EncounterState::before_encounter(RoomBackgroundY(0));
+    let burst = FlashbackBurst {
         at: Pair {
             x: Wrapping(0),
             y: Wrapping(0),
         },
         clip,
         rank: DrawRank::FOREMOST,
-    });
-    state
+    };
+    EncounterState {
+        bursts: state
+            .bursts
+            .map(|at, slot| if at == place { Some(burst) } else { slot }),
+        ..state
+    }
 }
 
 #[test]
