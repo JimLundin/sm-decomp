@@ -526,13 +526,17 @@ fn room_entry_and_restore_reject_missing_and_duplicate_pending_scroll_places() {
     );
 }
 
+fn played_refusal(outcome: &Result<Option<SceneOutputs>, ProductionFault>) -> Option<Fault> {
+    match outcome {
+        &Err(ProductionFault::Unsupported(Unsupported::Played(reason))) => Some(reason),
+        _ => None,
+    }
+}
+
 fn refused(game: &mut Production, inputs: &Inputs, hud: &HudFrame) -> Fault {
     let before = game.save().unwrap();
-    let Err(ProductionFault::Unsupported(Unsupported::Played(reason))) =
-        room_turn(game, inputs, hud, Run::Runs)
-    else {
-        panic!("expected a room refusal")
-    };
+    let reason =
+        played_refusal(&room_turn(game, inputs, hud, Run::Runs)).expect("expected a room refusal");
     assert_eq!(game.save().unwrap(), before);
     reason
 }
@@ -606,7 +610,10 @@ fn a_passage_refuses_a_grid_smaller_than_its_destination_before_replacing_the_ro
         .tilesets
         .sets
         .push(data::assets::tilesets::Tileset {
-            sheet: data::assets::art::TileSheet(vec![Tile([[1; TILE_SIDE]; TILE_SIDE]); 192]),
+            sheet: data::assets::art::TileSheet(Vec::from_iter(std::iter::repeat_n(
+                Tile([[1; TILE_SIDE]; TILE_SIDE]),
+                192,
+            ))),
             ..data::assets::tilesets::Tileset::default()
         });
     let inconsistent = RoomAdmission::new(prepared, entry.rules().clone()).unwrap();

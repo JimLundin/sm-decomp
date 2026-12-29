@@ -92,7 +92,12 @@ fn stopped_camera<'a>(camera: &camera::Camera, room: &'a camera::Room) -> camera
             }),
         },
         room,
-        screens: &[types::ScreenKind::Open; 4],
+        screens: &[
+            types::ScreenKind::Open,
+            types::ScreenKind::Open,
+            types::ScreenKind::Open,
+            types::ScreenKind::Open,
+        ],
         lead: camera::LeadChanges::NONE,
         time: camera::CameraTime::Stopped,
     }
