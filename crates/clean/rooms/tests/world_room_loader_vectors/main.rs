@@ -1556,11 +1556,8 @@ fn named_start(start: NamedStart) -> Option<NamedPlace> {
     }
 }
 
-fn species_colours(row: &NamedNumber) -> (Species, SeenColours) {
-    (
-        Species(row.number),
-        colours(&format!("{}Colours", row.name)),
-    )
+fn species_colours(row: &NamedNumber) -> SeenColours {
+    colours(&format!("{}Colours", row.name))
 }
 
 fn tilesets() -> BTreeMap<TilesetId, Tileset> {
@@ -1598,7 +1595,7 @@ fn plans() -> LoaderPlans {
         species: SPECIES
             .iter()
             .filter(|row| row.name != "Ghost")
-            .map(species_colours)
+            .map(|row| (Species(row.number), species_colours(row)))
             .collect(),
         her: her_colours(),
         slope_shapes: SlopeShapes(BTreeMap::from([(
