@@ -2049,8 +2049,8 @@ case = "blackout/elevator-through-dispatch"
 name = "blackout-loses-final-platform"
 responsibility = "blackout"
 file = "crates/game/src/exact/encode/room.rs"
-before = '''.map(|(&word, PlatformTile(tile))| (word & 0xff00) | u16::from(tile))'''
-after = '''.map(|(&word, PlatformTile(tile))| { let _ = tile; word })'''
+before = '''*word = (*word & 0xff00) | u16::from(tile);'''
+after = '''let _ = (word, tile);'''
 case = "blackout/pending-room-publication"
 
 [[fault]]
@@ -2945,8 +2945,8 @@ name = "encode-warning-cell-changes-tile"
 rule = "boss-ceres-ridley/WarningSchedule"
 responsibility = "ceres"
 file = "crates/game/src/exact/encode/tiles.rs"
-before = "    let words: Vec<u16> = updates.iter().map(|&cell| cell_word(cell)).collect();"
-after = "    let words: Vec<u16> = updates.iter().map(|&cell| cell_word(cell) ^ 1).collect();"
+before = "        *word = cell_word(cell);"
+after = "        *word = cell_word(cell) ^ 1;"
 case = "ridley/alternate-warning"
 
 [[fault]]

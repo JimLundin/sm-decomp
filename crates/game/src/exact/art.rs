@@ -101,11 +101,8 @@ pub(crate) fn affine_map_patch(
     tiles: &[AffineTileIndex],
 ) -> Option<()> {
     let words = vram.get_mut(start..start.checked_add(tiles.len())?)?;
-    let patched: Vec<u16> = words
-        .iter()
-        .zip(tiles)
-        .map(|(&word, &AffineTileIndex(tile))| (word & 0xff00) | u16::from(tile))
-        .collect();
-    words.copy_from_slice(&patched);
+    for (word, &AffineTileIndex(tile)) in words.iter_mut().zip(tiles) {
+        *word = (*word & 0xff00) | u16::from(tile);
+    }
     Some(())
 }
