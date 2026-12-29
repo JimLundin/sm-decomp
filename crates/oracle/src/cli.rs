@@ -176,7 +176,7 @@ impl MovieSaves {
         Ok(())
     }
 
-    fn due(&self, step: MovieStep) -> bool {
+    fn is_due(&self, step: MovieStep) -> bool {
         self.native
             .iter()
             .any(|list| !list.seeds_after(step).is_empty())
@@ -558,7 +558,7 @@ impl MoviePlay {
         input: MovieInput,
         capture: Capture,
     ) -> Result<FrameRecord, String> {
-        let save = self.saves.due(step);
+        let save = self.saves.is_due(step);
         self.oracle
             .capture_as(if save { Capture::Full } else { capture });
         let requested = if save {
@@ -666,6 +666,15 @@ enum SeedWrite {
     Lost,
 }
 
+impl std::fmt::Display for SeedWrite {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(match self {
+            Self::Kept => "kept at load",
+            Self::Lost => "LOST",
+        })
+    }
+}
+
 impl SeedWrite {
     fn compare(word: crate::lsnes::WramWord, plain: &[u8], derived: &[u8]) -> Self {
         let before = word.read(plain);
@@ -677,15 +686,8 @@ impl SeedWrite {
         }
     }
 
-    const fn label(self) -> &'static str {
-        match self {
-            Self::Kept => "kept at load",
-            Self::Lost => "LOST",
-        }
-    }
-
     fn report(self, word: crate::lsnes::WramWord) -> String {
-        format!("${:05X}: {}", word.offset, self.label())
+        format!("${:05X}: {self}", word.offset)
     }
 }
 
@@ -1195,7 +1197,7 @@ fn corpus(arguments: &[String]) -> Result<i32, requests::RequestError> {
     let entries = manifest
         .rows
         .iter()
-        .filter(|row| only.is_empty() || only.contains(&row.id.0))
+        .filter(|row| only.is_empty() || only.iter().any(|id| id.as_str() == row.id.as_str()))
         .enumerate()
         .filter(|&(position, _)| shard.has_sample(position))
         .map(|(_, row)| row)
