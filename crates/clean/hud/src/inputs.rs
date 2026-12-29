@@ -144,8 +144,8 @@ pub struct FrameInputs {
     pub supplies: Supplies,
     pub collected: Option<Selectable>,
     pub click_context: ClickContext,
-    pub dropped_before_status_bar: Dropped,
-    pub dropped_after_status_bar: Dropped,
+    pub dropped_before_bar: Dropped,
+    pub dropped_after_bar: Dropped,
     pub countdown: CountdownInputs,
 }
 

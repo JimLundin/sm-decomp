@@ -42,9 +42,9 @@ impl HudState {
         );
         let selection_after_controls = self.selection;
         self.mini_map_turn(content, inputs);
-        self.selection.apply_drop(inputs.dropped_before_status_bar);
+        self.selection.apply_drop(inputs.dropped_before_bar);
         let click = self.draw_status_bar(content.look.rules, content.look.pictures, inputs);
-        self.selection.apply_drop(inputs.dropped_after_status_bar);
+        self.selection.apply_drop(inputs.dropped_after_bar);
         Ok(FrameOutputs {
             selection_after_controls,
             item_control_outcome,
