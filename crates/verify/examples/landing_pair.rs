@@ -1,11 +1,14 @@
-use oracle_record::{Cut, NmiKind};
+use oracle_record::lock::Frame;
+use oracle_record::{Cut, FrameRecord, NmiKind};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::error::Error;
 use std::io::{self, Write};
+use std::ops::ControlFlow;
 use std::path::Path;
 use std::process::ExitCode;
-use verify::cache::Cache;
+use verify::DecodeError;
+use verify::cache::{Cache, CacheError};
 use verify::lock::{Lock, Row, RowId, Sha256};
 use verify::source::SAMUS_X_POS;
 
@@ -98,29 +101,33 @@ impl Source {
         let recorder = cache.recorder();
         self.lsnes_sha256 = Some(recorder.lsnes.to_string());
         self.recorded_server_sha256 = Some(recorder.server.to_string());
-        if recorder.server != server {
+        if recorder.server == server {
+            self.observe_watch(cache)
+        } else {
             self.failure = Some(Failure::RecorderServer);
-            return Ok(());
+            Ok(())
         }
+    }
 
+    fn observe_watch(&mut self, cache: &mut Cache) -> Result<(), Box<dyn Error>> {
         let watched = cache.watched();
         let missing_watch: Vec<u32> = REQUIRED_WATCH
             .into_iter()
             .filter(|pc| !watched.contains(pc))
             .collect();
         self.watched = Some(watched.to_vec());
-        if !self.missing_watch.insert(missing_watch).is_empty() {
+        if self.missing_watch.insert(missing_watch).is_empty() {
+            let LandingEvidence {
+                checked_through_cut,
+                landing,
+                failure,
+            } = scan_landing(cache, self.expected_cut)?;
+            self.checked_through_cut = checked_through_cut;
+            self.landing = landing;
+            self.failure = failure;
+        } else {
             self.failure = Some(Failure::MissingWatch);
-            return Ok(());
         }
-        let LandingEvidence {
-            checked_through_cut,
-            landing,
-            failure,
-        } = scan_landing(cache, self.expected_cut)?;
-        self.checked_through_cut = checked_through_cut;
-        self.landing = landing;
-        self.failure = failure;
         Ok(())
     }
 }
@@ -131,26 +138,75 @@ struct LandingEvidence {
     failure: Option<Failure>,
 }
 
-fn scan_landing(
-    cache: &mut Cache,
+enum ScanStep {
+    Checked(u64),
+    Ended(LandingEvidence),
+}
+
+fn scan_landing(cache: &mut Cache, landing_cut: u64) -> Result<LandingEvidence, Box<dyn Error>> {
+    let scanned = cache
+        .records()
+        .try_fold(None, |seen, record| scan_flow(seen, record, landing_cut));
+    match scanned {
+        ControlFlow::Break(ScanEnd::Evidence(evidence)) => Ok(evidence),
+        ControlFlow::Break(ScanEnd::Cache(fault)) => Err(fault.into()),
+        ControlFlow::Break(ScanEnd::Decode(fault)) => Err(fault.into()),
+        ControlFlow::Continue(checked_through_cut) => Ok(LandingEvidence {
+            checked_through_cut,
+            landing: None,
+            failure: Some(Failure::UprightEntryAbsent),
+        }),
+    }
+}
+
+enum ScanEnd {
+    Evidence(LandingEvidence),
+    Cache(CacheError),
+    Decode(DecodeError),
+}
+
+fn scan_flow(
+    checked: Option<u64>,
+    record: Result<(Frame, FrameRecord), CacheError>,
     expected_landing: u64,
-) -> Result<LandingEvidence, Box<dyn Error>> {
-    let mut checked_through_cut = None;
-    for (expected_cut, record) in (0..).zip(cache.records()) {
-        let (cut, observed) = record?;
-        if cut != oracle_record::lock::Frame(expected_cut) {
-            return Ok(LandingEvidence {
-                checked_through_cut,
-                landing: None,
-                failure: Some(Failure::CutCoverage),
-            });
-        }
-        checked_through_cut = Some(cut.0);
-        if !observed.hits.iter().any(|hit| hit.pc == UPRIGHT_ENTRY) {
-            continue;
-        }
+) -> ControlFlow<ScanEnd, Option<u64>> {
+    match record.map(|(cut, observed)| scan_step(checked, cut, &observed, expected_landing)) {
+        Err(fault) => ControlFlow::Break(ScanEnd::Cache(fault)),
+        Ok(Err(fault)) => ControlFlow::Break(ScanEnd::Decode(fault)),
+        Ok(Ok(ScanStep::Checked(cut))) => ControlFlow::Continue(Some(cut)),
+        Ok(Ok(ScanStep::Ended(evidence))) => ControlFlow::Break(ScanEnd::Evidence(evidence)),
+    }
+}
+
+fn scan_step(
+    checked: Option<u64>,
+    Frame(cut): Frame,
+    observed: &FrameRecord,
+    expected_landing: u64,
+) -> Result<ScanStep, DecodeError> {
+    let expected_cut = match checked {
+        Some(previous) => previous.strict_add(1),
+        None => 0,
+    };
+    if cut == expected_cut {
+        reached(cut, observed, expected_landing)
+    } else {
+        Ok(ScanStep::Ended(LandingEvidence {
+            checked_through_cut: checked,
+            landing: None,
+            failure: Some(Failure::CutCoverage),
+        }))
+    }
+}
+
+fn reached(
+    cut: u64,
+    observed: &FrameRecord,
+    expected_landing: u64,
+) -> Result<ScanStep, DecodeError> {
+    if observed.hits.iter().any(|hit| hit.pc == UPRIGHT_ENTRY) {
         let landing = Landing {
-            cut: cut.0,
+            cut,
             whole_pixel_x: SAMUS_X_POS.read(&observed.wram)?,
             events: observed
                 .hits
@@ -158,26 +214,27 @@ fn scan_landing(
                 .map(|hit| hit.pc)
                 .filter(|pc| REQUIRED_WATCH.contains(pc))
                 .collect(),
-            completion: match observed.cut {
-                Cut::NmiReturn(nmi) => match nmi.kind {
-                    NmiKind::Requested => CutCompletion::RequestedNmi,
-                    NmiKind::Overrun => CutCompletion::OverrunNmi,
-                },
-                Cut::VblankWithoutNmi => CutCompletion::VblankWithoutNmi,
-                Cut::NmiStillRunning { .. } => CutCompletion::NmiStillRunning,
-            },
+            completion: completion(observed.cut),
         };
-        return Ok(LandingEvidence {
-            checked_through_cut,
+        Ok(ScanStep::Ended(LandingEvidence {
+            checked_through_cut: Some(cut),
             failure: landing.failure(expected_landing),
             landing: Some(landing),
-        });
+        }))
+    } else {
+        Ok(ScanStep::Checked(cut))
     }
-    Ok(LandingEvidence {
-        checked_through_cut,
-        landing: None,
-        failure: Some(Failure::UprightEntryAbsent),
-    })
+}
+
+const fn completion(cut: Cut) -> CutCompletion {
+    match cut {
+        Cut::NmiReturn(nmi) => match nmi.kind {
+            NmiKind::Requested => CutCompletion::RequestedNmi,
+            NmiKind::Overrun => CutCompletion::OverrunNmi,
+        },
+        Cut::VblankWithoutNmi => CutCompletion::VblankWithoutNmi,
+        Cut::NmiStillRunning { .. } => CutCompletion::NmiStillRunning,
+    }
 }
 
 #[derive(PartialEq, Eq, Serialize)]
@@ -299,75 +356,18 @@ struct Receipt {
 
 fn compare(root: &Path, lock: &Lock, recipe: Recipe) -> Result<Receipt, Box<dyn Error>> {
     let row = |id| lock.row(&RowId(id)).ok_or("missing row");
-    let control_row = row(recipe.control_row)?;
-    let candidate_row = row(recipe.candidate_row)?;
+    let control_row = row(recipe.control_row.clone())?;
+    let candidate_row = row(recipe.candidate_row.clone())?;
     let mut control = Source::new(control_row, recipe.event.control_cut);
     let mut candidate = Source::new(candidate_row, recipe.event.candidate_cut);
-    let definition_failure = if recipe.event.predicate == PREDICATE
-        && recipe.event.watch == REQUIRED_WATCH
-        && recipe.event.sequence == ORDERED_EVENTS
-    {
-        None
-    } else {
-        Some(Failure::PredicateDefinition)
-    };
+    let definition_failure = definition_failure(&recipe.event);
 
     if definition_failure.is_none() {
         let server = lock.header.oracle.server;
         control.observe(&mut Cache::open(root, control_row)?, server)?;
         candidate.observe(&mut Cache::open(root, candidate_row)?, server)?;
     }
-    let start_failure = if control_row.start == candidate_row.start
-        && control_row.seed_record == candidate_row.seed_record
-        && control_row.seed_words == candidate_row.seed_words
-    {
-        None
-    } else {
-        Some(Failure::DifferentStart)
-    };
-    let landings = control.landing.as_ref().zip(candidate.landing.as_ref());
-    let candidate_timing =
-        landings
-            .filter(|_| start_failure.is_none())
-            .map(|(reference, trial)| match trial.cut.cmp(&reference.cut) {
-                Ordering::Less => CandidateTiming::Earlier,
-                Ordering::Equal => CandidateTiming::SameCut,
-                Ordering::Greater => CandidateTiming::Later,
-            });
-    let landing_x = landings.map(|(reference, trial)| {
-        if trial.whole_pixel_x == reference.whole_pixel_x {
-            LandingX::Same
-        } else {
-            LandingX::Different
-        }
-    });
-    let trajectory = candidate_timing
-        .zip(landing_x)
-        .map(|comparison| match comparison {
-            (CandidateTiming::SameCut, LandingX::Same) => Trajectory::Matched,
-            _ => Trajectory::Diverged,
-        });
-    let failure = match (
-        definition_failure,
-        control.failure,
-        candidate.failure,
-        start_failure,
-    ) {
-        (Some(reason), _, _, _) | (None, None, None, Some(reason)) => {
-            Some(ComparisonFailure::General(reason))
-        }
-        (None, Some(reason), _, _) => Some(ComparisonFailure::Control(reason)),
-        (None, None, Some(reason), _) => Some(ComparisonFailure::Candidate(reason)),
-        (None, None, None, None) => match (candidate_timing, landing_x) {
-            (Some(CandidateTiming::Earlier), Some(LandingX::Different)) => None,
-            (Some(CandidateTiming::Earlier), Some(LandingX::Same) | None) => {
-                Some(ComparisonFailure::General(Failure::LandingXEqual))
-            }
-            (Some(CandidateTiming::SameCut | CandidateTiming::Later) | None, _) => {
-                Some(ComparisonFailure::General(Failure::CandidateNotEarlier))
-            }
-        },
-    };
+    let start_failure = start_failure(control_row, candidate_row);
     let known_case = if definition_failure.is_none()
         && control.failure.is_none()
         && recipe.case == KNOWN_CASE
@@ -377,34 +377,145 @@ fn compare(root: &Path, lock: &Lock, recipe: Recipe) -> Result<Receipt, Box<dyn 
     } else {
         KnownCase::NotReproduced
     };
-    let criterion = match failure {
-        None => Criterion::Satisfied,
-        Some(_) => Criterion::Refused,
-    };
-    Ok(Receipt {
-        case: recipe.case,
-        predicate: PREDICATE,
-        declared_predicate: recipe.event.predicate,
-        required_watch: REQUIRED_WATCH,
-        required_sequence: ORDERED_EVENTS,
-        oracle_server_sha256: lock.header.oracle.server.to_string(),
-        known_case,
-        trajectory,
+    Ok(receipt(
+        Judged {
+            recipe,
+            server: lock.header.oracle.server,
+            definition_failure,
+            start_failure,
+            known_case,
+        },
+        control,
+        candidate,
+    ))
+}
+
+struct Judged {
+    recipe: Recipe,
+    server: Sha256,
+    definition_failure: Option<Failure>,
+    start_failure: Option<Failure>,
+    known_case: KnownCase,
+}
+
+fn receipt(judged: Judged, control: Source, candidate: Source) -> Receipt {
+    let landings = control.landing.as_ref().zip(candidate.landing.as_ref());
+    let candidate_timing = landings
+        .filter(|_| judged.start_failure.is_none())
+        .map(|(reference, trial)| candidate_timing(reference, trial));
+    let landing_x = landings.map(|(reference, trial)| landing_x(reference, trial));
+    let failure = first_failure(
+        [
+            judged.definition_failure,
+            control.failure,
+            candidate.failure,
+            judged.start_failure,
+        ],
         candidate_timing,
         landing_x,
-        criterion,
+    );
+    Receipt {
+        case: judged.recipe.case,
+        predicate: PREDICATE,
+        declared_predicate: judged.recipe.event.predicate,
+        required_watch: REQUIRED_WATCH,
+        required_sequence: ORDERED_EVENTS,
+        oracle_server_sha256: judged.server.to_string(),
+        known_case: judged.known_case,
+        trajectory: candidate_timing
+            .zip(landing_x)
+            .map(|(timing, x)| trajectory(timing, x)),
+        candidate_timing,
+        landing_x,
+        criterion: match failure {
+            None => Criterion::Satisfied,
+            Some(_) => Criterion::Refused,
+        },
         first_failure: failure.as_ref().map(ComparisonFailure::reason),
         failure_side: failure.as_ref().and_then(ComparisonFailure::side),
         control,
         candidate,
-    })
+    }
+}
+
+fn candidate_timing(reference: &Landing, trial: &Landing) -> CandidateTiming {
+    match trial.cut.cmp(&reference.cut) {
+        Ordering::Less => CandidateTiming::Earlier,
+        Ordering::Equal => CandidateTiming::SameCut,
+        Ordering::Greater => CandidateTiming::Later,
+    }
+}
+
+const fn trajectory(timing: CandidateTiming, x: LandingX) -> Trajectory {
+    match (timing, x) {
+        (CandidateTiming::SameCut, LandingX::Same) => Trajectory::Matched,
+        _ => Trajectory::Diverged,
+    }
+}
+
+const fn first_failure(
+    failures: [Option<Failure>; 4],
+    candidate_timing: Option<CandidateTiming>,
+    landing_x: Option<LandingX>,
+) -> Option<ComparisonFailure> {
+    match failures {
+        [Some(reason), _, _, _] | [None, None, None, Some(reason)] => {
+            Some(ComparisonFailure::General(reason))
+        }
+        [None, Some(reason), _, _] => Some(ComparisonFailure::Control(reason)),
+        [None, None, Some(reason), _] => Some(ComparisonFailure::Candidate(reason)),
+        [None, None, None, None] => match (candidate_timing, landing_x) {
+            (Some(CandidateTiming::Earlier), Some(LandingX::Different)) => None,
+            (Some(CandidateTiming::Earlier), Some(LandingX::Same) | None) => {
+                Some(ComparisonFailure::General(Failure::LandingXEqual))
+            }
+            (Some(CandidateTiming::SameCut | CandidateTiming::Later) | None, _) => {
+                Some(ComparisonFailure::General(Failure::CandidateNotEarlier))
+            }
+        },
+    }
+}
+
+fn definition_failure(event: &Event) -> Option<Failure> {
+    if event.predicate == PREDICATE
+        && event.watch == REQUIRED_WATCH
+        && event.sequence == ORDERED_EVENTS
+    {
+        None
+    } else {
+        Some(Failure::PredicateDefinition)
+    }
+}
+
+fn start_failure(control: &Row, candidate: &Row) -> Option<Failure> {
+    if control.start == candidate.start
+        && control.seed_record == candidate.seed_record
+        && control.seed_words == candidate.seed_words
+    {
+        None
+    } else {
+        Some(Failure::DifferentStart)
+    }
+}
+
+const fn landing_x(reference: &Landing, trial: &Landing) -> LandingX {
+    if trial.whole_pixel_x == reference.whole_pixel_x {
+        LandingX::Same
+    } else {
+        LandingX::Different
+    }
 }
 
 fn check_reproduction(control: &Row) -> Result<KnownCase, Box<dyn Error>> {
-    const LSNES_LOCK_TEXT: &str = include_str!("../../../scenarios/locks/lsnes.toml");
-    if control.id.as_str() != KNOWN_ROW {
-        return Ok(KnownCase::NotReproduced);
+    if control.id.as_str() == KNOWN_ROW {
+        stock_reproduction(control)
+    } else {
+        Ok(KnownCase::NotReproduced)
     }
+}
+
+fn stock_reproduction(control: &Row) -> Result<KnownCase, Box<dyn Error>> {
+    const LSNES_LOCK_TEXT: &str = include_str!("../../../scenarios/locks/lsnes.toml");
     let stock = Lock::parse(LSNES_LOCK_TEXT)?;
     Ok(if stock.row(&control.id) == Some(control) {
         KnownCase::Reproduced
