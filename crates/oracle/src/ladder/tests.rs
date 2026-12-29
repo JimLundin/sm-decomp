@@ -18,5 +18,11 @@ fn differences_include_streams_of_the_same_length() {
         .chain(std::iter::repeat_n(0, 146))
         .collect();
     let second = crate::with_byte(&first, PLAIN_END + 5, 1).expect("a stream byte");
-    assert_eq!(differences(&first, &second), [("streams", 1)]);
+    assert_eq!(
+        differences(&first, &second),
+        [PartDifference {
+            part: "streams",
+            bytes: 1
+        }]
+    );
 }

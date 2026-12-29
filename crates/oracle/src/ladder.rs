@@ -175,31 +175,47 @@ const PARTS: &[RecordPart] = &[
     },
 ];
 
-pub fn differences(left: &[u8], right: &[u8]) -> Vec<(&'static str, usize)> {
-    let mut parts: Vec<(&'static str, usize)> = PARTS
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PartDifference {
+    pub part: &'static str,
+    pub bytes: usize,
+}
+
+fn part_difference(part: &RecordPart, left: &[u8], right: &[u8]) -> Option<PartDifference> {
+    let start = part.bytes.start;
+    let end = part.bytes.end;
+    let a = present(left, start..end);
+    let b = present(right, start..end);
+    let differing = a
         .iter()
-        .filter_map(|part| {
-            let start = part.bytes.start;
-            let end = part.bytes.end;
-            let a = present(left, start..end);
-            let b = present(right, start..end);
-            let differing = a
-                .iter()
-                .zip(b)
-                .filter(|(x, y)| x != y)
-                .count()
-                .strict_add(a.len().abs_diff(b.len()));
-            if differing > 0 {
-                Some((part.name, differing))
-            } else {
-                None
-            }
+        .zip(b)
+        .filter(|(x, y)| x != y)
+        .count()
+        .strict_add(a.len().abs_diff(b.len()));
+    if differing > 0 {
+        Some(PartDifference {
+            part: part.name,
+            bytes: differing,
         })
-        .collect();
-    if left.len() != right.len() {
-        parts.push(("length", left.len().abs_diff(right.len())));
+    } else {
+        None
     }
-    parts
+}
+
+pub fn differences(left: &[u8], right: &[u8]) -> Vec<PartDifference> {
+    let length = if left.len() == right.len() {
+        None
+    } else {
+        Some(PartDifference {
+            part: "length",
+            bytes: left.len().abs_diff(right.len()),
+        })
+    };
+    PARTS
+        .iter()
+        .filter_map(|part| part_difference(part, left, right))
+        .chain(length)
+        .collect()
 }
 
 pub fn hex(bytes: &[u8]) -> String {

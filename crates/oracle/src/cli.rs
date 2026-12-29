@@ -658,6 +658,36 @@ impl LadderCounts {
     const fn count_difference(&mut self) {
         self.different = self.different.strict_add(1);
     }
+
+    fn tally(
+        &mut self,
+        [from, to]: [u64; 2],
+        verdict: Result<Vec<crate::ladder::PartDifference>, String>,
+        seconds: f64,
+    ) -> Result<(), String> {
+        match verdict {
+            Ok(parts) if parts.is_empty() => {
+                self.count_equal();
+                write!(Output::Line, "rung {from} -> {to}: equal ({seconds:.0}s)")
+            }
+            Ok(parts) => {
+                self.count_difference();
+                let descriptions: Vec<String> = parts
+                    .iter()
+                    .map(|difference| format!("{} {}", difference.part, difference.bytes))
+                    .collect();
+                write!(
+                    Output::Line,
+                    "rung {from} -> {to}: different, bytes {} ({seconds:.0}s)",
+                    descriptions.join(", ")
+                )
+            }
+            Err(error) => {
+                self.count_difference();
+                write!(Output::Line, "rung {from} -> {to}: failed: {error}")
+            }
+        }
+    }
 }
 
 fn ladder_check(arguments: &[String]) -> Result<i32, String> {
@@ -678,28 +708,7 @@ fn ladder_check(arguments: &[String]) -> Result<i32, String> {
         let started = Instant::now();
         let verdict = check_rung(&image, &pads, &ladder, from..to);
         let seconds = started.elapsed().as_secs_f64();
-        match verdict {
-            Ok(parts) if parts.is_empty() => {
-                counts.count_equal();
-                write!(Output::Line, "rung {from} -> {to}: equal ({seconds:.0}s)")?;
-            }
-            Ok(parts) => {
-                counts.count_difference();
-                let descriptions: Vec<String> = parts
-                    .iter()
-                    .map(|(part, bytes)| format!("{part} {bytes}"))
-                    .collect();
-                write!(
-                    Output::Line,
-                    "rung {from} -> {to}: different, bytes {} ({seconds:.0}s)",
-                    descriptions.join(", ")
-                )?;
-            }
-            Err(error) => {
-                counts.count_difference();
-                write!(Output::Line, "rung {from} -> {to}: failed: {error}")?;
-            }
-        }
+        counts.tally([from, to], verdict, seconds)?;
     }
     let LadderCounts { equal, different } = counts;
     write!(
@@ -715,7 +724,7 @@ fn check_rung(
     pads: &[crate::Pad],
     ladder: &crate::ladder::Ladder,
     frames: std::ops::Range<u64>,
-) -> Result<Vec<(&'static str, usize)>, String> {
+) -> Result<Vec<crate::ladder::PartDifference>, String> {
     let std::ops::Range {
         start: from,
         end: to,
