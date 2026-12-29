@@ -17,7 +17,6 @@ fn first_locked_turn_reads_the_carried_look() -> Result<(), Outcome> {
     let prior = record(&mut cache, 164)?;
     let current = record(&mut cache, 165)?;
     let image = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
-    let rom = image.lorom();
     let samus = played::samus::seed(&prior.wram, &appearance::Content::load(&sources.rom)?)?;
     let StandingOwners { state, content } = first_owners(&prior, &image, samus.movement.position)?;
     let mut production = Production::admit_scene_state(
@@ -34,9 +33,10 @@ fn first_locked_turn_reads_the_carried_look() -> Result<(), Outcome> {
         standing.eq(&standing::LockedLook::read(&prior, &places.samus_clips)?.drawing(&prior)?),
         "the locked look draws the carried body"
     );
+    let continuing = work(&prior, &current, super::Elevator::Continuing)?;
     let cut = blackout::Cut {
         standing: Some(standing),
-        ..work(&prior, &current, super::Elevator::Continuing)?
+        ..continuing
     };
     let output = production
         .advance(game::production::SceneFrame::Blackout(cut).into())
@@ -46,7 +46,7 @@ fn first_locked_turn_reads_the_carried_look() -> Result<(), Outcome> {
     };
     compared(
         165,
-        &standing::expected(&current, rom)?.fields,
+        &standing::expected(&current, image.lorom())?.fields,
         &standing::actual(&production, &blackout)?,
     )?;
     compared(165, &hud::expected(&current)?, &hud::actual(&production)?)
@@ -96,15 +96,15 @@ fn first_owners(
 ) -> Result<StandingOwners, Outcome> {
     let assets = crate::replay::cartridge::from_rom(image)?;
     let format = game::exact::save_files::Format(assets.save.clone());
-    let rom = image.lorom();
     let seed::StartOwners {
         state: started,
         video,
         cartridge,
         clock,
-    } = seed::read(prior, rom, &format, super::Entry::Ordinary)?;
+    } = seed::read(prior, image.lorom(), &format, super::Entry::Ordinary)?;
     let CarriedHud { state, assets: hud } = carried_hud(prior, &assets.screens, started)?;
     let standing = assets.standing_samus.clone();
+    let ordinary = seed::ordinary(prior)?;
     Ok(StandingOwners {
         state: game::State {
             mode: Some(game::ModeState::Blackout(Box::new(state))),
@@ -123,7 +123,7 @@ fn first_owners(
                     x: position.x.pixel(),
                     y: position.y.pixel(),
                 },
-                ..seed::ordinary(prior)?
+                ..ordinary
             }),
             scoped_supplies: Some(seed::supplies(prior)?),
         },
