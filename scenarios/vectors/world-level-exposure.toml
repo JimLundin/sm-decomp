@@ -1,10 +1,11 @@
 # Test vectors for docs/behaviours/world/world-level-exposure.md.
 #
-# old and after are signed block pairs. service_view and carried_view are signed whole pixels.
-# Lines contain the axis, first room block coordinates and edge distance, in offer order.
+# old and after are signed block positions { x, y }. service_view and carried_view are signed
+# whole pixels { x, y }. Each line names its axis, first room block x and y, and edge distance,
+# in offer order.
 # Depart supplies direction, and Move supplies the service view, independent of carried_view.
 # Hold has no service view. Start fills a fresh picture at service_view.
-# The default turn is ordinary service.
+# Serve is the ordinary service turn.
 # Each vector.cut sequence begins at start.old and carries each cut after.
 # A cut marked restore restores the carried pair before applying that cut; it never derives
 # the restored pair from the view.
@@ -15,12 +16,13 @@ source = "recorded"
 entries = ["LinesAsTheViewMoves"]
 row = "chain-0013-92FD"
 frame = 288
-start = { old = [57, 0] }
+start = { old = { x = 57, y = 0 } }
 
 [[vector.cut]]
-after = [58, 0]
-lines = [["Column", 74, 0, 16]]
-service_view = [928, 0]
+turn = "Serve"
+after = { x = 58, y = 0 }
+lines = [{ axis = "Column", x = 74, y = 0, edge = 16 }]
+service_view = { x = 928, y = 0 }
 
 [[vector]]
 id = "L-left-record"
@@ -28,12 +30,13 @@ source = "recorded"
 entries = ["LinesAsTheViewMoves"]
 row = "chain-0012-91F8"
 frame = 614
-start = { old = [64, 61] }
+start = { old = { x = 64, y = 61 } }
 
 [[vector.cut]]
-after = [63, 61]
-lines = [["Column", 63, 61, 0]]
-service_view = [1023, 979]
+turn = "Serve"
+after = { x = 63, y = 61 }
+lines = [{ axis = "Column", x = 63, y = 61, edge = 0 }]
+service_view = { x = 1023, y = 979 }
 
 [[vector]]
 id = "L-down-record"
@@ -41,12 +44,13 @@ source = "recorded"
 entries = ["LinesAsTheViewMoves"]
 row = "area-brinstar"
 frame = 84
-start = { old = [80, 0] }
+start = { old = { x = 80, y = 0 } }
 
 [[vector.cut]]
-after = [80, 1]
-lines = [["Row", 80, 16, 15]]
-service_view = [1280, 16]
+turn = "Serve"
+after = { x = 80, y = 1 }
+lines = [{ axis = "Row", x = 80, y = 16, edge = 15 }]
+service_view = { x = 1280, y = 16 }
 
 [[vector]]
 id = "L-up-record"
@@ -54,12 +58,13 @@ source = "recorded"
 entries = ["LinesAsTheViewMoves"]
 row = "chain-0012-91F8"
 frame = 419
-start = { old = [64, 64] }
+start = { old = { x = 64, y = 64 } }
 
 [[vector.cut]]
-after = [64, 63]
-lines = [["Row", 64, 64, 1]]
-service_view = [1024, 1023]
+turn = "Serve"
+after = { x = 64, y = 63 }
+lines = [{ axis = "Row", x = 64, y = 64, edge = 1 }]
+service_view = { x = 1024, y = 1023 }
 
 [[vector]]
 id = "L-diagonal-record"
@@ -67,12 +72,13 @@ source = "recorded"
 entries = ["LinesAsTheViewMoves"]
 row = "chain-0012-91F8"
 frame = 629
-start = { old = [62, 61] }
+start = { old = { x = 62, y = 61 } }
 
 [[vector.cut]]
-after = [61, 60]
-lines = [["Column", 61, 60, 0], ["Row", 61, 61, 1]]
-service_view = [989, 975]
+turn = "Serve"
+after = { x = 61, y = 60 }
+lines = [{ axis = "Column", x = 61, y = 60, edge = 0 }, { axis = "Row", x = 61, y = 61, edge = 1 }]
+service_view = { x = 989, y = 975 }
 
 [[vector]]
 id = "L-view-already-there"
@@ -80,12 +86,13 @@ source = "recorded"
 entries = ["LinesAsTheViewMoves"]
 row = "chain-0232-D5A7"
 frame = 116
-start = { old = [1, 20] }
+start = { old = { x = 1, y = 20 } }
 
 [[vector.cut]]
-after = [2, 20]
-lines = [["Column", 18, 20, 16]]
-service_view = [32, 321]
+turn = "Serve"
+after = { x = 2, y = 20 }
+lines = [{ axis = "Column", x = 18, y = 20, edge = 16 }]
+service_view = { x = 32, y = 321 }
 
 [[vector]]
 id = "L-slide-left-record"
@@ -93,14 +100,14 @@ source = "recorded"
 entries = ["FirstSlideLine"]
 row = "chain-any-0010-DF8D"
 frame = 170
-start = { old = [0, 0] }
+start = { old = { x = 0, y = 0 } }
 
 [[vector.cut]]
 turn = "Depart"
 direction = "Left"
-after = [15, 32]
-lines = [["Column", 15, 32, 0]]
-service_view = [252, 512]
+after = { x = 15, y = 32 }
+lines = [{ axis = "Column", x = 15, y = 32, edge = 0 }]
+service_view = { x = 252, y = 512 }
 
 [[vector]]
 id = "L-slide-right-record"
@@ -108,116 +115,119 @@ source = "recorded"
 entries = ["FirstSlideLine"]
 row = "area-norfair"
 frame = 177
-start = { old = [0, 0] }
+start = { old = { x = 0, y = 0 } }
 
 [[vector.cut]]
 turn = "Depart"
 direction = "Right"
-after = [-16, 16]
-lines = [["Column", 0, 16, 16]]
-service_view = [-252, 256]
+after = { x = -16, y = 16 }
+lines = [{ axis = "Column", x = 0, y = 16, edge = 16 }]
+service_view = { x = -252, y = 256 }
 
 [[vector]]
 id = "L-slide-hold"
 source = "constructed"
 entries = ["FirstSlideLine"]
-start = { old = [12, 2] }
+start = { old = { x = 12, y = 2 } }
 
 [[vector.cut]]
 turn = "Hold"
-after = [12, 2]
+after = { x = 12, y = 2 }
 lines = []
-carried_view = [192, 48]
+carried_view = { x = 192, y = 48 }
 
 [[vector]]
 id = "L-slide-place"
 source = "constructed"
 entries = ["FirstSlideLine"]
-start = { old = [12, 2] }
+start = { old = { x = 12, y = 2 } }
 
 [[vector.cut]]
 turn = "Hold"
-after = [12, 2]
+after = { x = 12, y = 2 }
 lines = []
-carried_view = [220, 48]
+carried_view = { x = 220, y = 48 }
 
 [[vector]]
 id = "L-slide-follows"
 source = "constructed"
 entries = ["FirstSlideLine"]
-start = { old = [12, 2] }
+start = { old = { x = 12, y = 2 } }
 
 [[vector.cut]]
 turn = "Move"
-after = [13, 2]
-lines = [["Column", 29, 2, 16]]
-service_view = [208, 32]
+after = { x = 13, y = 2 }
+lines = [{ axis = "Column", x = 29, y = 2, edge = 16 }]
+service_view = { x = 208, y = 32 }
 
 [[vector]]
 id = "L-slide-right-same-block"
 source = "constructed"
 entries = ["FirstSlideLine"]
-start = { old = [1, 2] }
+start = { old = { x = 1, y = 2 } }
 
 [[vector.cut]]
 turn = "Depart"
 direction = "Right"
-after = [1, 2]
-lines = [["Column", 17, 2, 16]]
-service_view = [20, 32]
+after = { x = 1, y = 2 }
+lines = [{ axis = "Column", x = 17, y = 2, edge = 16 }]
+service_view = { x = 20, y = 32 }
 
 [[vector]]
 id = "L-same-block"
 source = "constructed"
 entries = ["LinesAsTheViewMoves"]
-start = { old = [2, 2] }
+start = { old = { x = 2, y = 2 } }
 
 [[vector.cut]]
-after = [2, 2]
+turn = "Serve"
+after = { x = 2, y = 2 }
 lines = []
-service_view = [37, 33]
+service_view = { x = 37, y = 33 }
 
 [[vector]]
 id = "L-many-blocks"
 source = "constructed"
 entries = ["LinesAsTheViewMoves"]
-start = { old = [1, 2] }
+start = { old = { x = 1, y = 2 } }
 
 [[vector.cut]]
-after = [4, -1]
-lines = [["Column", 20, -1, 16], ["Row", 4, 0, 1]]
-service_view = [78, -1]
+turn = "Serve"
+after = { x = 4, y = -1 }
+lines = [{ axis = "Column", x = 20, y = -1, edge = 16 }, { axis = "Row", x = 4, y = 0, edge = 1 }]
+service_view = { x = 78, y = -1 }
 
 [[vector]]
 id = "L-slide-final-placement"
 source = "constructed"
 entries = ["FirstSlideLine"]
-start = { old = [16, 1] }
+start = { old = { x = 16, y = 1 } }
 
 [[vector.cut]]
 turn = "Move"
-service_view = [255, 28]
-carried_view = [256, 32]
-after = [15, 1]
-lines = [["Column", 15, 1, 0]]
+service_view = { x = 255, y = 28 }
+carried_view = { x = 256, y = 32 }
+after = { x = 15, y = 1 }
+lines = [{ axis = "Column", x = 15, y = 1, edge = 0 }]
 
 [[vector]]
 id = "L-restore-pending"
 source = "constructed"
 entries = ["LinesAsTheViewMoves"]
-start = { old = [1, 20] }
+start = { old = { x = 1, y = 20 } }
 
 [[vector.cut]]
 turn = "Hold"
-carried_view = [32, 321]
-after = [1, 20]
+carried_view = { x = 32, y = 321 }
+after = { x = 1, y = 20 }
 lines = []
 
 [[vector.cut]]
+turn = "Serve"
 restore = "Restored"
-service_view = [32, 321]
-after = [2, 20]
-lines = [["Column", 18, 20, 16]]
+service_view = { x = 32, y = 321 }
+after = { x = 2, y = 20 }
+lines = [{ axis = "Column", x = 18, y = 20, edge = 16 }]
 
 [[vector]]
 id = "L-start-picture"
@@ -227,6 +237,6 @@ start = {}
 
 [[vector.cut]]
 turn = "Start"
-service_view = [328, -1]
-after = [20, -1]
+service_view = { x = 328, y = -1 }
+after = { x = 20, y = -1 }
 lines = []
