@@ -315,6 +315,10 @@ enum ShotAdmission {
 }
 
 impl State {
+    const fn restore_cooldown(&mut self, cooldown: ShotCooldown) {
+        self.cooldown = cooldown;
+    }
+
     fn beam_admission(&self, input: &CannonInput, content: &PowerBeam) -> ShotAdmission {
         if input.is_firing() && self.can_reserve_shot() {
             self.beam_shot(input, content)
@@ -1151,7 +1155,7 @@ impl SpacedWeaponsTurn {
         let result = pass.transact(state, |transaction, current_state| {
             transaction.launch_update(current_state, Release::Missile(missile, supply))
         });
-        let events = result.inspect_err(|_| state.cooldown = self.prior_cooldown)?;
+        let events = result.inspect_err(|_| state.restore_cooldown(self.prior_cooldown))?;
         Ok(IntroFightUpdate {
             events,
             candidates: missile_candidates(state),
