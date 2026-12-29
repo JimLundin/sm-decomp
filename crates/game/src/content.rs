@@ -233,20 +233,28 @@ pub(crate) fn map_cells(&data::map::MapCells(rows): &data::map::MapCells) -> Map
     marked
 }
 
+fn hud_tile(cell: data::assets::art::Cell) -> Option<hud::Tile> {
+    let data::assets::art::PaletteRow(row) = cell.palette;
+    let colours = hud::ColourSet::try_from(row).ok()?;
+    cell.look().map(|look| hud::Tile::new(look, colours))
+}
+
+const fn preview_cell(glyph: Option<types::Look>) -> hud::PreviewCell {
+    match glyph {
+        Some(look) => hud::PreviewCell::Shows(look),
+        None => hud::PreviewCell::Empty,
+    }
+}
+
 fn opening(
     asset: &data::assets::start::Hud,
 ) -> Result<(hud::OpeningFrame, hud::OpeningPreview), ImportFault> {
-    use hud::{ColourSet, HudGrid, OpeningFrame, PreviewCell, Tile};
+    use hud::{HudGrid, OpeningFrame, Tile};
 
-    let tile = |cell: data::assets::art::Cell| {
-        let data::assets::art::PaletteRow(row) = cell.palette;
-        let colours = ColourSet::try_from(row).ok()?;
-        cell.look().map(|look| Tile::new(look, colours))
-    };
     let [upper, lower @ ..] = asset.frame;
     let upper_row: hud::UpperRow = upper
         .into_iter()
-        .map(tile)
+        .map(hud_tile)
         .collect::<Option<Vec<Tile>>>()
         .and_then(|row| row.try_into().ok())
         .ok_or(ImportFault::Hud)?;
@@ -257,14 +265,8 @@ fn opening(
             .zip(row)
             .map(move |(x, cell)| (types::Pair { x, y }, cell))
     }) {
-        grid.set(place, tile(cell).ok_or(ImportFault::Hud)?);
+        grid.set(place, hud_tile(cell).ok_or(ImportFault::Hud)?);
     }
-    let preview_cell = |glyph| {
-        let Some(character) = glyph else {
-            return PreviewCell::Empty;
-        };
-        PreviewCell::Shows(character)
-    };
     Ok((
         OpeningFrame {
             upper_row,
