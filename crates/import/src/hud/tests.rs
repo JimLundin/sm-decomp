@@ -26,6 +26,11 @@ const fn alternating_flip(k: u16) -> Flip {
     if k % 2 == 1 { Flip::Across } else { Flip::None }
 }
 
+fn digit_look(digit: usize) -> Look {
+    let distance = u16::try_from(digit).unwrap();
+    look(0x110_u16.wrapping_add(distance), alternating_flip(distance))
+}
+
 fn run(first: u16, count: u16) -> Vec<u16> {
     (0..count)
         .map(|k| tilemap_word(first.wrapping_add(k), alternating_flip(k)))
@@ -71,17 +76,7 @@ fn each_picture_is_read_from_its_table() {
         pictures,
         HudPictures {
             blank: Picture::new(0x101).unwrap(),
-            digits: core::array::from_fn(|d| {
-                let distance = u16::try_from(d).unwrap();
-                look(
-                    0x110_u16.wrapping_add(distance),
-                    if distance % 2 == 1 {
-                        Flip::Across
-                    } else {
-                        Flip::None
-                    },
-                )
-            }),
+            digits: core::array::from_fn(digit_look),
             full_tank: look(0x121, Flip::None),
             empty_tank: look(0x122, Flip::Across),
             reserve_sign: [pair(0x130), pair(0x132), pair(0x134)],

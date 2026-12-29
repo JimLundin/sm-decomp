@@ -1,7 +1,7 @@
 use super::{
-    BANK, FOREGROUND_BASE, FOREGROUND_TILES, Letter, Lorom, Place, Reader, Refused, RomAddress,
-    SPRITE_LIST, SheetWindow, Step, TileRef, WarningEnglishCell, Why, english_glyph, import, patch,
-    program,
+    BANK, Cell, FOREGROUND_BASE, FOREGROUND_TILES, Letter, Lorom, Place, Reader, Refused,
+    RomAddress, SPRITE_LIST, SheetWindow, Step, TileRef, WarningEnglishCell, Why, english_glyph,
+    import, patch, program,
 };
 
 #[test]
@@ -75,19 +75,26 @@ fn checked_warning_imports_from_the_cartridge() {
     );
 }
 
+fn first_row_letter(column: usize, glyph: Option<Cell>) -> Letter {
+    Letter {
+        glyph,
+        place: Place {
+            row: 1,
+            column: u8::try_from(column).unwrap(),
+        },
+    }
+}
+
 #[test]
 fn blanks_keep_their_hold_and_leave_the_next_stroke_armed() {
     let read = Reader::new(Lorom::new(&[]), "warning pace");
     let glyph = english_glyph(read, b'A').unwrap();
-    let letters = Vec::from_iter([glyph, None, glyph].into_iter().enumerate().map(
-        |(i, symbol)| Letter {
-            glyph: symbol,
-            place: Place {
-                row: 1,
-                column: u8::try_from(i).unwrap(),
-            },
-        },
-    ));
+    let letters = Vec::from_iter(
+        [glyph, None, glyph]
+            .into_iter()
+            .enumerate()
+            .map(|(column, symbol)| first_row_letter(column, symbol)),
+    );
     let english = program(read, letters.clone(), 4).unwrap();
     let [
         Step::Show {
