@@ -112,9 +112,8 @@ enum Control {
 fn controls(controls: Vec<Control>) -> Buttons {
     controls
         .into_iter()
-        .fold(Buttons::default(), |held, control| {
-            held.union(control.button())
-        })
+        .map(Control::button)
+        .fold(Buttons::default(), Buttons::union)
 }
 
 impl Control {
