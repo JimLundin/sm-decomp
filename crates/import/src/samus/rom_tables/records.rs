@@ -71,10 +71,8 @@ const MOVEMENT_TYPES: [MovementType; 0x1C] = [
     MovementType::Shinespark,
 ];
 
-impl TryFrom<u8> for MovementType {
-    type Error = u8;
-
-    fn try_from(value: u8) -> Result<Self, u8> {
+impl MovementType {
+    pub fn from_number(value: u8) -> Result<Self, u8> {
         MOVEMENT_TYPES.get(usize::from(value)).copied().ok_or(value)
     }
 }
@@ -157,10 +155,8 @@ impl Default for Shot {
     }
 }
 
-impl TryFrom<u8> for Shot {
-    type Error = u8;
-
-    fn try_from(value: u8) -> Result<Self, u8> {
+impl Shot {
+    pub fn from_number(value: u8) -> Result<Self, u8> {
         if value & 0xF0 != 0 {
             Ok(Self::Withheld(value))
         } else {

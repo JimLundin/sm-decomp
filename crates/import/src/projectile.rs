@@ -208,7 +208,7 @@ fn direction_word_offset(heading: FiringDirection) -> usize {
 
 fn muzzle_aim(byte: u8) -> Result<MuzzleAim, Refused> {
     let shot =
-        Shot::try_from(byte).map_err(|_| Refused::new("power beam muzzle aim", Why::Unknown))?;
+        Shot::from_number(byte).map_err(|_| Refused::new("power beam muzzle aim", Why::Unknown))?;
     match shot {
         Shot::Fires(heading) => Ok(MuzzleAim::Aimed(heading)),
         Shot::Withheld(0x10) => Ok(MuzzleAim::PreviousAim),
