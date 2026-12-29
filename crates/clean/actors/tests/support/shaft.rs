@@ -129,7 +129,8 @@ fn turn_output(turn: actors::shaft::overlay::OverlayTurn) -> OverlayOutput {
             Some(_) => RotationRequest::Starts,
             None => RotationRequest::Unchanged,
         },
-        ..OverlayOutput::default()
+        upload: OverlayUpload::Unchanged,
+        door_colours: None,
     }
 }
 
@@ -238,20 +239,17 @@ enum DoorColoursRow {
     Escape,
 }
 
-#[derive(Deserialize, Debug, PartialEq, Eq, Default)]
+#[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct OverlayOutput {
-    #[serde(default)]
     upload: OverlayUpload,
     door_colours: Option<DoorColoursRow>,
-    #[serde(default)]
     figure: OverlayFigure,
     beacon: Option<u16>,
     platform: Option<PlatformRow>,
     particle: Option<ParticleRow>,
     centre: Option<[u16; 2]>,
     sound_limit: Option<u8>,
-    #[serde(default)]
     start_rotation: RotationRequest,
 }
 
@@ -322,7 +320,13 @@ impl OverlayVector {
                     ColourSet::Calm => DoorColoursRow::Calm,
                     ColourSet::Escape => DoorColoursRow::Escape,
                 }),
-                ..OverlayOutput::default()
+                figure: OverlayFigure::Omitted,
+                beacon: None,
+                platform: None,
+                particle: None,
+                centre: None,
+                sound_limit: None,
+                start_rotation: RotationRequest::Unchanged,
             },
         }
     }
@@ -394,7 +398,6 @@ pub(crate) struct RotationVector {
     pub _source: Source,
     pub entries: Vec<String>,
     track: Vec<TiltRow>,
-    #[serde(default)]
     start: RotationRequest,
     before: RotationRow,
     after: RotationRow,
@@ -855,23 +858,20 @@ enum OverlayOperation {
     Place,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum OverlayUpload {
-    #[default]
     Unchanged,
     Upload,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum OverlayFigure {
-    #[default]
     Omitted,
     Drawn,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum RotationRequest {
-    #[default]
     Unchanged,
     Starts,
 }
