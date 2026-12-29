@@ -312,7 +312,6 @@ pub(crate) fn music(before: &FrameRecord, after: &FrameRecord) -> Result<Option<
 
 fn music_delay(wram: &[u8], first: usize, tail: usize) -> Result<Option<u16>, Outcome> {
     super::ring_span(first, tail, MUSIC_RING_BYTES, MUSIC_ENTRY_BYTES)
-        .into_iter()
         .try_fold(None, |delay, position| music_entry(wram, delay, position))
 }
 
@@ -339,7 +338,6 @@ pub(crate) fn strokes(before: &FrameRecord, after: &FrameRecord) -> Result<u8, O
 
 fn stroke_count(wram: &[u8], first: usize, tail: usize) -> Result<u8, Outcome> {
     let ids = super::ring_span(first, tail, STROKE_RING_BYTES, size_of::<u8>())
-        .into_iter()
         .map(|at| byte(wram, STROKE_IDS.strict_add(at)))
         .collect::<Result<Vec<u8>, Outcome>>()?;
     Ok(ids

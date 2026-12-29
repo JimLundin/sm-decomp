@@ -361,7 +361,6 @@ fn queue_sounds(
             const { core::num::NonZeroUsize::new(16).unwrap() },
             1,
         )
-        .into_iter()
         .map(|slot| current.wram.get(queue.slots.checked_add(slot)?).copied())
         .collect::<Option<Vec<u8>>>()?;
         Some(

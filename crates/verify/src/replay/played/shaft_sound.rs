@@ -122,7 +122,6 @@ fn expected(wram: &[u8], visit: Visit, cut: u64) -> Result<ExpectedCut, Outcome>
         Err(sender_failure(cut))
     })?;
     let queue = super::super::ring_span(usize::from(head), usize::from(tail), SENDER_QUEUE, 1)
-        .into_iter()
         .map(|slot| queued_cue(wram, cut, slot))
         .collect::<Result<VecDeque<CueId>, Outcome>>()?;
     let line = byte(0x064e)?;

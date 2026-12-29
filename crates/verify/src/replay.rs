@@ -341,10 +341,9 @@ fn ring_span(
     tail: usize,
     capacity: core::num::NonZeroUsize,
     stride: usize,
-) -> Vec<usize> {
+) -> impl Iterator<Item = usize> {
     let length = tail.strict_add(capacity.get()).strict_sub(first) % capacity;
     (0..length)
         .step_by(stride)
-        .map(|offset| first.strict_add(offset) % capacity)
-        .collect()
+        .map(move |offset| first.strict_add(offset) % capacity)
 }
