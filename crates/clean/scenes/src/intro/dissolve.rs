@@ -160,9 +160,8 @@ impl IntroState {
         black: &[IntroPaletteSlot],
         report: &mut IntroReport,
     ) {
-        self.colours = FadingColours(EnumMap::from_array(
-            content.full.0.map(FadingColour::at_full),
-        ));
+        let Palette(full) = content.full;
+        self.colours = FadingColours(EnumMap::from_array(full.map(FadingColour::at_full)));
         for &IntroPaletteSlot(index) in black {
             self.colours.colour_mut(index).blacken();
         }
@@ -245,9 +244,9 @@ fn dissolve_ends(
     }
 }
 
-fn caret_colours_shown(content: &IntroContent, shown: &mut Palette) {
+fn caret_colours_shown(content: &IntroContent, Palette(shown): &mut Palette) {
     for caret in &content.caret_colours {
-        if let Some(colour) = shown.0.get_mut(usize::from(caret.index)) {
+        if let Some(colour) = shown.get_mut(usize::from(caret.index)) {
             *colour = caret.colour;
         }
     }
