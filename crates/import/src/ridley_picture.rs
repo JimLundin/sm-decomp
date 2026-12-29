@@ -3,12 +3,12 @@ mod programs;
 use crate::figure::{ContactFamily, PlacedFigure, actor_figure};
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
-use actors::bosses::ridley::art::{BodyPart, LinkFigure, RidleyArt, TIP_LOOKS, WingFigures};
+use actors::bosses::ridley::art::{BodyPart, RidleyArt, TIP_LOOKS, WingFigures};
 use actors::bosses::ridley::baby::BabyLook;
 use actors::bosses::ridley::roar::RidleyLook;
 use data::assets::ridley_picture::Art;
 use data::spritemap::SpriteFigure;
-use enum_map::{EnumMap, enum_map};
+use enum_map::EnumMap;
 
 const BANK: u8 = 0xa6;
 const WINGS: u16 = 0xdb02;
@@ -120,11 +120,11 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
             left: wings(read, 0)?,
             right: wings(read, 1)?,
         },
-        links: enum_map! {
-            LinkFigure::Base => tail_link(read, 0xdc90)?,
-            LinkFigure::Middle => tail_link(read, 0xdc97)?,
-            LinkFigure::Outer => tail_link(read, 0xdc9e)?,
-        },
+        links: EnumMap::from_array([
+            tail_link(read, 0xdc90)?,
+            tail_link(read, 0xdc97)?,
+            tail_link(read, 0xdc9e)?,
+        ]),
         tips: maps(tip, (0..TIP_LOOKS).map(|look| tail_tip(tip, look)))?,
         door: actor_figure(
             read.record("Ceres Ridley door"),

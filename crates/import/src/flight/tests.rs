@@ -1,19 +1,23 @@
 use super::{Scene, import};
 use crate::reader::{Refused, Why};
 use crate::rom::{Lorom, TestPatch, blank_image, patched_image};
-use data::assets::flight::{Drifter, Keystroke, SpriteWrap, VortexLook};
+use data::assets::flight::{Drifter, Keystroke, LabelPlace, SpriteWrap, TypedLetter, VortexLook};
 use types::program::{Frames, Step, StepIndex};
 
-struct Image(Vec<u8>);
+struct Image {
+    bytes: Vec<u8>,
+}
 
 impl Image {
     fn new() -> Self {
-        Self(blank_image(0x68000, &[]))
+        Self {
+            bytes: blank_image(0x68000, &[]),
+        }
     }
 
     fn put(&mut self, bank: u8, offset: u16, bytes: &[u8]) {
-        self.0 = patched_image(
-            &self.0,
+        self.bytes = patched_image(
+            &self.bytes,
             &[TestPatch::at(
                 crate::rom::RomAddress::new(bank, offset),
                 bytes,
@@ -176,7 +180,7 @@ fn check_vortex(scene: &Scene) {
 #[test]
 fn the_scene_is_read_where_its_code_holds_it() {
     let image = scene();
-    let scene = import(Lorom::new(&image.0)).unwrap();
+    let scene = import(Lorom::new(&image.bytes)).unwrap();
     assert_eq!((scene.origin.x, scene.origin.y), (-7, 39));
     assert_eq!((scene.setup.plane.x, scene.setup.plane.y), (-16, 16));
     assert_eq!((scene.setup.angle.0, scene.setup.zoom.get()), (0x40, 0x300));
@@ -187,26 +191,24 @@ fn the_scene_is_read_where_its_code_holds_it() {
     assert_eq!(station.wrap, SpriteWrap::Wraps);
     let vortex = scene.turn.vortex.unwrap();
     assert_eq!((vortex.drift.0, vortex.wrap), (-0x200, SpriteWrap::RunsOn));
-    let [
-        Step::Show {
-            shows: Keystroke::Letter(letter),
-            hold,
-        },
-        Step::Show {
-            shows: Keystroke::Pause,
-            hold: pause,
-        },
-        Step::End,
-    ] = scene.label.steps()
-    else {
-        panic!("the first step types a letter");
-    };
     assert_eq!(
-        (letter.letter, letter.place.column, letter.place.row),
-        ('A', 3, 4)
+        scene.label.steps(),
+        [
+            Step::Show {
+                shows: Keystroke::Letter(TypedLetter {
+                    letter: 'A',
+                    place: LabelPlace { column: 3, row: 4 },
+                }),
+                hold: Frames::new(5).unwrap(),
+            },
+            Step::Show {
+                shows: Keystroke::Pause,
+                hold: Frames::new(7).unwrap(),
+            },
+            Step::End,
+        ],
+        "the first step types a letter"
     );
-    assert_eq!(hold.get(), 5);
-    assert_eq!(pause.get(), 7);
     check_vortex(&scene);
 }
 
@@ -215,7 +217,7 @@ fn other_code_where_a_placement_is_read_is_refused() {
     let mut image = scene();
     image.put(0x8b, 0xbe35, &[0xea]);
     assert_eq!(
-        import(Lorom::new(&image.0)).err(),
+        import(Lorom::new(&image.bytes)).err(),
         Some(Refused::new("Ceres flight turn", Why::Unknown))
     );
 }
@@ -225,7 +227,7 @@ fn other_code_after_a_drift_is_refused() {
     let mut image = scene();
     image.put(0x8b, 0xbfd6, &[0xea]);
     assert_eq!(
-        import(Lorom::new(&image.0)).err(),
+        import(Lorom::new(&image.bytes)).err(),
         Some(Refused::new("Ceres flight vortex", Why::Unknown))
     );
 }
@@ -235,7 +237,7 @@ fn a_step_that_holds_for_no_frames_is_refused() {
     let mut image = scene();
     image.put(0x8c, 0x9000, &[0x00, 0x00]);
     assert_eq!(
-        import(Lorom::new(&image.0)),
+        import(Lorom::new(&image.bytes)),
         Err(Refused::new("Ceres flight label", Why::Range))
     );
 }
@@ -246,7 +248,7 @@ fn the_vortex_program_refuses_a_zero_hold_or_wrong_loop_target() {
         let mut image = scene();
         image.put(0x8b, offset, &value.to_le_bytes());
         assert_eq!(
-            import(Lorom::new(&image.0)).err(),
+            import(Lorom::new(&image.bytes)).err(),
             Some(Refused::new("Ceres flight vortex program", why))
         );
     }

@@ -120,6 +120,10 @@ fn blanks_keep_their_hold_and_leave_the_next_stroke_armed() {
         (space.get(), letter.get(), english.terminal_rest.get()),
         (5, 5, 4)
     );
+    check_unpaced(read, letters);
+}
+
+fn check_unpaced(read: Reader<'_>, letters: Vec<Letter>) {
     assert_eq!(
         program(read, letters, u16::MAX).err(),
         Some(crate::reader::Refused {
