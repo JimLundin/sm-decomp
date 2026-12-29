@@ -72,7 +72,7 @@ fn packed_maps_project_selected_cells_in_order_without_ceres() {
     let payload = format.encode(&run);
     assert_eq!(
         payload.as_slice().get(174..176),
-        Some(&[0x2211, 0x4411][..])
+        Some([0x2211, 0x4411].as_slice())
     );
     let decoded = format.decode(&payload);
     assert_eq!(decoded.maps[Area::Crateria].as_slice().get(47), Some(&0x11));
