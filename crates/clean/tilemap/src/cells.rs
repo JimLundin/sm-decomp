@@ -156,7 +156,11 @@ pub(crate) const fn resurface(cell: &mut RoomCell, kind: CellKind, whole_look: O
             look: Look::unflipped(picture),
         }
         .apply(cell),
-        None => cell.kind = kind,
+        None => CellSurface {
+            kind,
+            look: cell.look,
+        }
+        .apply(cell),
     }
 }
 

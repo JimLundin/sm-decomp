@@ -51,54 +51,26 @@ impl<'c> LoadTurn<'c> {
         haze_colour: HazeColour,
         families: impl FnOnce(&Population) -> Option<(P, PopulationReply)>,
     ) -> Result<Option<(RoomParts<'c>, P)>, RoomLoadRefusal> {
-        let ready = match self.load {
-            RoomLoad::Passage { doorway, .. } => {
-                Some(RoomAndEntrance::through(doorway, self.content)?)
-            }
-            RoomLoad::Start {
-                request,
-                preface: LoadPhase::Ready,
-            } => Some(RoomAndEntrance::start(request, self.content)?),
-            RoomLoad::Start { .. } => None,
-        };
-        let Some(entering) = ready else {
+        let Some(entering) = entering(self.load, self.content)? else {
             return Ok(None);
         };
         let chosen = entering.choose(self.content, self.owner_sets, self.run)?;
-        let Palettes {
-            current,
-            target: prepared_target,
-        } = self.colours_before_families(palettes, &chosen)?;
-        let population = Population {
-            entries: chosen.plan.population.clone(),
-            random: self.drawn_from(random),
-        };
+        let prepared = self.colours_before_families(palettes, &chosen)?;
+        let population = self.population(chosen.plan, random);
         let (placed, reply) = families(&population).ok_or(RoomLoadRefusal::FamilyUnsupported)?;
-        let target = self.colours_after_families(prepared_target, &reply)?;
-
-        let completion = match self.load {
-            RoomLoad::Passage { doorway, .. } => Some(RoomLoadCompletion {
-                doorway,
-                placement_music: reply.music,
-                pending_draws: reply.draws,
-            }),
-            RoomLoad::Start { .. } => {
-                advance_random_by(&mut random, reply.draws);
-                None
-            }
+        let palettes = Palettes {
+            current: prepared.current,
+            target: self.colours_after_families(prepared.target, &reply)?,
         };
         let arrival = RoomArrival {
             destination: chosen.destination,
             place: entering.place,
             tileset: chosen.plan.tileset,
             patches: chosen.plan.patches.clone(),
-            haze: match chosen.plan.haze {
-                HazePlacement::Ceres => Some(haze_colour),
-                HazePlacement::None => None,
-            },
+            haze: haze(chosen.plan.haze, haze_colour),
             population,
-            completion,
-            palettes: Palettes { current, target },
+            completion: self.completion(&mut random, &reply),
+            palettes,
             random,
         };
         Ok(Some((
@@ -111,6 +83,31 @@ impl<'c> LoadTurn<'c> {
             },
             placed,
         )))
+    }
+
+    fn completion(
+        &self,
+        random: &mut RandomSequence,
+        reply: &PopulationReply,
+    ) -> Option<RoomLoadCompletion> {
+        match self.load {
+            RoomLoad::Passage { doorway, .. } => Some(RoomLoadCompletion {
+                doorway,
+                placement_music: reply.music,
+                pending_draws: reply.draws,
+            }),
+            RoomLoad::Start { .. } => {
+                advance_random_by(random, reply.draws);
+                None
+            }
+        }
+    }
+
+    fn population(&self, plan: &VersionPlan, random: RandomSequence) -> Population {
+        Population {
+            entries: plan.population.clone(),
+            random: self.drawn_from(random),
+        }
     }
 
     fn drawn_from(&self, mut random: RandomSequence) -> RandomNumber {
@@ -168,5 +165,26 @@ impl<'c> LoadTurn<'c> {
         palette
             .lay(self.owner_sets, owner, colours)
             .map_err(RoomLoadRefusal::UnknownColourOwner)
+    }
+}
+
+fn entering(
+    load: RoomLoad,
+    content: &LoaderContent,
+) -> Result<Option<RoomAndEntrance<'_>>, RoomLoadRefusal> {
+    match load {
+        RoomLoad::Passage { doorway, .. } => RoomAndEntrance::through(doorway, content).map(Some),
+        RoomLoad::Start {
+            request,
+            preface: LoadPhase::Ready,
+        } => RoomAndEntrance::start(request, content).map(Some),
+        RoomLoad::Start { .. } => Ok(None),
+    }
+}
+
+fn haze(placement: HazePlacement, colour: HazeColour) -> Option<HazeColour> {
+    match placement {
+        HazePlacement::Ceres => Some(colour),
+        HazePlacement::None => None,
     }
 }

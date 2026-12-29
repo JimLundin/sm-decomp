@@ -11,7 +11,7 @@ use sound::{
     EffectOfferResult, EffectRefusal, EffectSender, EffectService, EffectWork,
     ExplosionSuppression, GroupState, Loudness, OfferCurrent, OfferPermission, OfferRule, Playback,
     ReleaseMemory, Request, ResidentMusicReply, SenderCheckpoint, SenderProgress, SenderState,
-    SenderWork, SongMix, SongState, SoundGroup, Sounds, SoundsWaiting,
+    SenderWork, SongMix, SongState, SoundGroup, Sounds,
 };
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use types::program::Frames;
@@ -54,9 +54,9 @@ struct WorkExpectation {
     #[serde(default)]
     after: BTreeMap<SoundGroup, GroupSeed>,
     after_permission: Option<OfferPermission>,
-    reports: Vec<ReportRow>,
+    reports: Vec<EffectOfferResult>,
     #[serde(default)]
-    delivered: Vec<(SoundGroup, CueId)>,
+    delivered: Vec<Delivered>,
     refusal: Option<EffectRefusal>,
 }
 
@@ -219,32 +219,6 @@ struct RestartInput {
     _equipped: types::Item,
     #[serde(rename = "sections")]
     _sections: [u8; 3],
-}
-
-#[derive(Deserialize)]
-struct ReportRow(
-    CueId,
-    EffectOccasion,
-    SoundGroup,
-    CueAllowance,
-    SoundsWaiting,
-    OfferPermission,
-    EffectDisposition,
-);
-
-impl ReportRow {
-    fn report(&self) -> EffectOfferResult {
-        let &Self(cue, occasion, queue, allowance, waiting, permission, result) = self;
-        EffectOfferResult {
-            cue,
-            occasion,
-            queue,
-            allowance,
-            waiting,
-            permission,
-            result,
-        }
-    }
 }
 
 const fn current(permission: OfferPermission) -> OfferCurrent {
@@ -495,7 +469,7 @@ struct SenderPlay {
     delivered: Vec<Delivered>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 struct Delivered {
     group: SoundGroup,
     cue: CueId,
@@ -544,13 +518,7 @@ fn play_sender(id: &str, row: &Work, bank: &EffectBank, before: &SenderCheckpoin
             assert_eq!(play.reports, [], "{id}: unpublished reports");
         }
     }
-    let expected = Vec::from_iter(
-        row.expect
-            .delivered
-            .iter()
-            .map(|&(group, cue)| Delivered { group, cue }),
-    );
-    assert_eq!(play.delivered, expected, "{id}: delivered");
+    assert_eq!(play.delivered, row.expect.delivered, "{id}: delivered");
     SenderRun {
         checkpoint: play.sender.into_state(),
         reports: play.reports,
@@ -706,9 +674,7 @@ fn check_work(id: &str, row: &Work, bank: &EffectBank) {
         checkpoint: after,
         reports,
     } = run;
-    let expected: Vec<EffectOfferResult> =
-        row.expect.reports.iter().map(ReportRow::report).collect();
-    assert_eq!(reports, expected, "{id}: offer reports");
+    assert_eq!(reports, row.expect.reports, "{id}: offer reports");
     check_after(id, row, &after);
     if matches!(id, "C-permissions" | "C-waiting-count") {
         let mut sender = EffectSender::restore(bank, after).unwrap();
