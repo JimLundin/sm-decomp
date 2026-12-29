@@ -272,8 +272,10 @@ impl Oam {
             Placement::Beyond(setting) if setting_bytes(setting).end > OAM_HIGH_BYTES => {
                 Err(Unencodable::OutsideTheTable)
             }
-            Placement::Beyond(_) if high == 0 => Ok(()),
-            Placement::Beyond(_) => Err(Unencodable::StrayWrite),
+            Placement::Beyond(_) => match high {
+                0 => Ok(()),
+                _ => Err(Unencodable::StrayWrite),
+            },
             Placement::Slot(_) => Err(Unencodable::OutsideTheTable),
         }
     }

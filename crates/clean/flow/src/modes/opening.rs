@@ -434,12 +434,17 @@ impl<E> CutRun<'_, E> {
         Ok(())
     }
 
+    fn stay_open(&self, completion: CutEnd) -> Result<(), OpeningCutRefusal> {
+        if completion == CutEnd::Finished && self.active == Mode::Intro {
+            Err(OpeningCutRefusal::TimingCoverage)
+        } else {
+            Ok(())
+        }
+    }
+
     fn finish(&mut self, completion: CutEnd, result: WorkResult) -> Result<(), OpeningCutRefusal> {
         match result {
-            WorkResult::Open if completion == CutEnd::Finished && self.active == Mode::Intro => {
-                Err(OpeningCutRefusal::TimingCoverage)
-            }
-            WorkResult::Open => Ok(()),
+            WorkResult::Open => self.stay_open(completion),
             WorkResult::Dispatch(Some(file)) => self.dispatch(completion, file),
             WorkResult::Dispatch(None) => Err(OpeningCutRefusal::UnscheduledWayOut),
             WorkResult::Ended | WorkResult::UnscheduledWayOut => {

@@ -26,6 +26,17 @@ impl Screens<OpeningMusicState> {
         }
     }
 
+    fn take_opening(&mut self) -> Result<TakenOpening, Fault> {
+        if self.can_step_opening() {
+            Ok(TakenOpening {
+                recipient: self.recipient(),
+                opening: std::mem::replace(&mut self.opening, OpeningMusicState::POWER_ON),
+            })
+        } else {
+            Err(Fault::ModeEnd)
+        }
+    }
+
     pub(super) fn recipient(&self) -> OpeningRecipient {
         match &self.screen {
             &Screen::Title(title) => OpeningRecipient::from_title(title),
@@ -94,11 +105,7 @@ impl State<OpeningMusicState> {
                 recipient: OpeningRecipient::PowerOn,
                 opening: OpeningMusicState::POWER_ON,
             }),
-            Self::Screens(screens) if !screens.can_step_opening() => Err(Fault::ModeEnd),
-            Self::Screens(screens) => Ok(TakenOpening {
-                recipient: screens.recipient(),
-                opening: std::mem::replace(&mut screens.opening, OpeningMusicState::POWER_ON),
-            }),
+            Self::Screens(screens) => screens.take_opening(),
         }
     }
 
