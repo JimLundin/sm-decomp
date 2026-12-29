@@ -166,13 +166,12 @@ struct SceneField {
 
 pub(crate) fn live_scene(
     r: &FrameRecord,
-    (scene, clock): (
-        &scenes::blackout::BlackoutState,
-        game::production::played::frame::State,
-    ),
-    video: &game::state::video::Video,
+    scene: &scenes::blackout::BlackoutState,
+    live: &crate::replay::played::Room<'_>,
     ObservationLanes { expected, actual }: &mut ObservationLanes<Vec<Observation>>,
 ) -> Result<(), Outcome> {
+    let clock = live.clock;
+    let video = &live.video.video;
     let display_mirror = super::byte(&r.wram, 0x51)?;
     let prepared_light = ObservedLight::recorded(display_mirror);
     let phase = match (word(&r.wram, 0x998)?, prepared_light) {
