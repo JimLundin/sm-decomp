@@ -41,19 +41,20 @@ impl DoorContact {
     }
 }
 
-struct DoorStamp {
-    door: DoorPlace,
-    at: Cell,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DoorStamp {
+    pub door: DoorPlace,
+    pub at: Cell,
 }
 
 impl RoomCells {
     pub fn place_doors(
         &mut self,
-        footprint_cells: impl IntoIterator<Item = (DoorPlace, Cell)>,
+        footprint_cells: impl IntoIterator<Item = DoorStamp>,
     ) -> Result<(), DoorRefusal> {
         let placements = footprint_cells
             .into_iter()
-            .map(|(door, at)| self.door_stamp(door, at))
+            .map(|stamp| self.door_stamp(stamp))
             .collect::<Result<Vec<DoorStamp>, DoorRefusal>>()?;
         for DoorStamp { door, at } in placements {
             let cell = self.get(at).ok_or(DoorRefusal::Outside(at))?;
@@ -62,9 +63,9 @@ impl RoomCells {
         Ok(())
     }
 
-    fn door_stamp(&self, door: DoorPlace, at: Cell) -> Result<DoorStamp, DoorRefusal> {
-        let _ = self.get(at).ok_or(DoorRefusal::Outside(at))?;
-        Ok(DoorStamp { door, at })
+    fn door_stamp(&self, stamp: DoorStamp) -> Result<DoorStamp, DoorRefusal> {
+        let _ = self.get(stamp.at).ok_or(DoorRefusal::Outside(stamp.at))?;
+        Ok(stamp)
     }
 
     pub fn door_contact(
