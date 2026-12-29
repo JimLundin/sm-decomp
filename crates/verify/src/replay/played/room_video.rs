@@ -23,6 +23,7 @@ use import::rom::Rom;
 use oracle_record::FrameRecord;
 
 use super::{Observation, Outcome};
+use crate::replay::compare::ObservationLanes;
 use data::assets::shaft::PlatformTile;
 #[cfg(test)]
 use game::production::played::room_video::ShaftOverlay;
@@ -31,11 +32,6 @@ use picture::{
     BorrowedArt, ShaftDraw, ShaftSprite, compare_arrival_hud, compare_borrowed_draw_art,
     compare_shaft_backdrop,
 };
-
-pub(super) struct Fields<'a> {
-    pub(super) expected: &'a mut Vec<Observation>,
-    pub(super) actual: &'a mut Vec<Observation>,
-}
 
 const ENEMY_STAGING_WRAM: core::ops::Range<usize> = 0x7000..0x9800;
 
@@ -298,7 +294,7 @@ pub(super) fn compare(
     room: &RoomVideo,
     station: &game::production::played::station::State,
     frame: &super::Frame<'_>,
-    Fields { expected, actual }: Fields<'_>,
+    fields: &mut ObservationLanes<Vec<Observation>>,
 ) -> Result<(), super::Outcome> {
     let trace = frame.witnesses.room_video()?;
     if trace.overlay_placement.contains(frame.place) && !station.has_shaft_overlay() {
@@ -307,7 +303,7 @@ pub(super) fn compare(
             field: "room-video.shaft-overlay-placement".into(),
         })
     } else {
-        compare_placed(room, frame, trace, Fields { expected, actual })
+        compare_placed(room, frame, trace, fields)
     }
 }
 
@@ -315,9 +311,9 @@ fn compare_placed(
     room: &RoomVideo,
     frame: &super::Frame<'_>,
     trace: &RoomVideoWitnesses,
-    Fields { expected, actual }: Fields<'_>,
+    fields: &mut ObservationLanes<Vec<Observation>>,
 ) -> Result<(), super::Outcome> {
-    compare_shaft_picture(room, frame, trace, Fields { expected, actual })?;
+    compare_shaft_picture(room, frame, trace, fields)?;
     if trace.shaft_backdrop.contains(frame.place) {
         compare_shaft_backdrop(&room.video, frame.current, frame.cut)?;
     }
@@ -326,8 +322,8 @@ fn compare_placed(
             expected: native,
             actual: published,
         } = crate::replay::shaft_entry::affine_publication(frame.current, &room.video.committed)?;
-        expected.push(native);
-        actual.push(published);
+        fields.expected.push(native);
+        fields.actual.push(published);
         if room.standard_objects().is_some() {
             compare_shaft_bg2_scroll(&room.video, frame.current, frame.cut)?;
         }
@@ -336,7 +332,7 @@ fn compare_placed(
         compare_arrival_hud(&room.video, frame.current, frame.cut)?;
     }
     compare_standard_art(room, frame, trace)?;
-    compare_arrival(room, frame, Fields { expected, actual })
+    compare_arrival(room, frame, fields)
 }
 
 fn compare_standard_art(
@@ -488,7 +484,7 @@ fn arrival_graphics(room: &RoomVideo, start: Readiness) -> Option<ArrivalGraphic
 fn compare_arrival(
     room: &RoomVideo,
     frame: &super::Frame<'_>,
-    Fields { expected, actual }: Fields<'_>,
+    fields: &mut ObservationLanes<Vec<Observation>>,
 ) -> Result<(), Outcome> {
     let &super::Frame {
         previous,
@@ -506,16 +502,14 @@ fn compare_arrival(
             cut,
             field: milestone.field(),
         }
-        .record(
-            &GraphicsProgress::Ready,
-            &progress,
-            Fields { expected, actual },
-        )?;
+        .record(&GraphicsProgress::Ready, &progress, fields)?;
     }
     if let Some(words) = super::arrival::enemy_tiles_written(previous, current)? {
-        expected.push(enemy_upload_progress(words, cut)?);
+        fields.expected.push(enemy_upload_progress(words, cut)?);
         let uploaded = room.uploaded_enemy_tiles().unwrap_or_default();
-        actual.push(enemy_upload_progress(uploaded.len(), cut)?);
+        fields
+            .actual
+            .push(enemy_upload_progress(uploaded.len(), cut)?);
     }
     Ok(())
 }
@@ -944,7 +938,7 @@ fn compare_shaft_picture(
     room: &RoomVideo,
     frame: &super::Frame<'_>,
     trace: &RoomVideoWitnesses,
-    Fields { expected, actual }: Fields<'_>,
+    fields: &mut ObservationLanes<Vec<Observation>>,
 ) -> Result<(), super::Outcome> {
     let record = frame.current;
     let cut = frame.cut;
@@ -952,21 +946,21 @@ fn compare_shaft_picture(
     if let Some(&picture) = trace.picture(place) {
         match shaft_draw(picture, trace.overlay_pieces) {
             ShaftPublication::OverlayTransfer { draw, platform } => {
-                draw.compare(room, frame, Fields { expected, actual })?;
-                platform_publication(cut, platform, room, Fields { expected, actual })?;
+                draw.compare(room, frame, fields)?;
+                platform_publication(cut, platform, room, fields)?;
             }
             ShaftPublication::Sprites(sprites) => {
-                sprites.compare(room, frame, Fields { expected, actual })?;
+                sprites.compare(room, frame, fields)?;
             }
         }
     }
     if trace.platform.iter().any(|window| window.contains(place)) {
         const FIELD: &str = "room-video.shaft-platform-look";
-        expected.push(Observation::encoded(
+        fields.expected.push(Observation::encoded(
             FIELD,
             &platform_tiles(&record.vram, cut)?,
         )?);
-        actual.push(Observation::encoded(
+        fields.actual.push(Observation::encoded(
             FIELD,
             &platform_tiles(room.video.memory.vram.as_slice(), cut)?,
         )?);
@@ -1029,7 +1023,7 @@ fn platform_publication(
     cut: u64,
     queued: PlatformPublication,
     room: &RoomVideo,
-    fields: Fields<'_>,
+    fields: &mut ObservationLanes<Vec<Observation>>,
 ) -> Result<(), Outcome> {
     let pending = match room.pending_platform() {
         Some(_) => PlatformPublication::Pending,
@@ -1049,7 +1043,7 @@ impl ComparedField {
         &self,
         native: &T,
         played: &T,
-        fields: Fields<'_>,
+        fields: &mut ObservationLanes<Vec<Observation>>,
     ) -> Result<(), Outcome> {
         self.record_bytes(
             crate::replay::compare::framed(self.field, native)?,
@@ -1062,15 +1056,15 @@ impl ComparedField {
         &self,
         native: Vec<u8>,
         played: Vec<u8>,
-        Fields { expected, actual }: Fields<'_>,
+        fields: &mut ObservationLanes<Vec<Observation>>,
     ) -> Result<(), Outcome> {
         let &Self { cut, field } = self;
         if native == played {
-            expected.push(Observation {
+            fields.expected.push(Observation {
                 field: field.into(),
                 bytes: native,
             });
-            actual.push(Observation {
+            fields.actual.push(Observation {
                 field: field.into(),
                 bytes: played,
             });
