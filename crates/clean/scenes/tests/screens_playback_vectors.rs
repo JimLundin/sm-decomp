@@ -326,8 +326,7 @@ fn turn_readings(vector: &Vector, start: Option<SceneStart>) -> TurnReadings {
             assert_ne!(vector.input.x, None, "{}: approach requires x", vector.id);
         }
         PhaseName::Watch => assert_ne!(
-            vector.input.crossfade,
-            None,
+            vector.input.crossfade, None,
             "{}: watch requires crossfade",
             vector.id
         ),

@@ -506,20 +506,22 @@ impl Fields {
             "unknown baby phase {}",
             self.baby_phase.as_deref().unwrap_or_default()
         );
-        found.expect("unknown baby phase").map(|movement| Hatchling {
-            place: Pair {
-                x: match self.x {
-                    Some(x) => coord(x),
-                    None => scene.home.x,
+        found
+            .expect("unknown baby phase")
+            .map(|movement| Hatchling {
+                place: Pair {
+                    x: match self.x {
+                        Some(x) => coord(x),
+                        None => scene.home.x,
+                    },
+                    y: match self.y {
+                        Some(y) => coord(y),
+                        None => scene.home.y,
+                    },
                 },
-                y: match self.y {
-                    Some(y) => coord(y),
-                    None => scene.home.y,
-                },
-            },
-            motion: movement,
-            pulse: restored_pulse(&scene.baby, self.baby_age),
-        })
+                motion: movement,
+                pulse: restored_pulse(&scene.baby, self.baby_age),
+            })
     }
 
     fn restore(&self, scene: &DiscoveryScene) -> DiscoveryState {
