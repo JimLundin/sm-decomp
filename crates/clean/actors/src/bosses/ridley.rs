@@ -492,37 +492,38 @@ impl CeresRidley {
         }
     }
 
+    fn started_roar(content: &RidleyContent) -> PictureAdvance<Vec<EffectOffer>> {
+        PictureAdvance {
+            progress: content.picture_program(PictureProgramKind::Roar).start(),
+            effects: Vec::new(),
+        }
+    }
+
+    fn advanced_roar(&self, content: &RidleyContent) -> PictureAdvance<Vec<EffectOffer>> {
+        let program = PictureProgramKind::Roar;
+        match self.picture_progress(program) {
+            Some(progress) => {
+                content
+                    .picture_program(program)
+                    .advance(progress, Vec::new(), record_roar)
+            }
+            None => PictureAdvance {
+                progress: None,
+                effects: Vec::new(),
+            },
+        }
+    }
+
     fn roar_turn(
         self,
         turn: RoarTurn,
         frame: RidleyFrame<'_>,
         setup: RidleySetup<'_>,
     ) -> RidleyRun {
-        let content = setup.content;
         let program = PictureProgramKind::Roar;
-        let initial_sounds = Vec::new();
         let (wait, advance) = match turn {
-            RoarTurn::Starts => (
-                RoarWait::FULL,
-                PictureAdvance {
-                    progress: content.picture_program(program).start(),
-                    effects: initial_sounds,
-                },
-            ),
-            RoarTurn::Advances(wait) => (
-                wait,
-                match self.picture_progress(program) {
-                    Some(progress) => content.picture_program(program).advance(
-                        progress,
-                        initial_sounds,
-                        record_roar,
-                    ),
-                    None => PictureAdvance {
-                        progress: None,
-                        effects: initial_sounds,
-                    },
-                },
-            ),
+            RoarTurn::Starts => (RoarWait::FULL, Self::started_roar(setup.content)),
+            RoarTurn::Advances(wait) => (wait, self.advanced_roar(setup.content)),
         };
         let PictureAdvance {
             progress,
