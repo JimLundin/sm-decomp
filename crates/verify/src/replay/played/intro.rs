@@ -2000,14 +2000,14 @@ fn scene_observations(view: &View<'_>) -> Result<Vec<Observation>, Outcome> {
 
 fn colour_observations(view: &View<'_>) -> Vec<Observation> {
     let state = view.state;
+    let FadingColours(fading_colours) = &state.colours;
+    let Palette(shown_colours) = view.colours;
     let fading = if view.part != Part::Opening
         && !(view.part == Part::Flashback && state.stage == IntroStage::PageOneWaits)
     {
         Some(Observation {
             field: "intro.colours".to_owned(),
-            bytes: state
-                .colours
-                .0
+            bytes: fading_colours
                 .iter()
                 .filter(|&(slot, _)| super::colours::is_slot_shown(usize::from(slot)))
                 .flat_map(|(_, colour)| colour.levels().into_iter().chain(colour.steps()))
@@ -2020,9 +2020,7 @@ fn colour_observations(view: &View<'_>) -> Vec<Observation> {
     let shown = if view.part == Part::LastPages {
         Some(Observation {
             field: "intro.colours-shown".to_owned(),
-            bytes: view
-                .colours
-                .0
+            bytes: shown_colours
                 .iter()
                 .enumerate()
                 .filter(|&(slot, _)| super::colours::is_slot_shown(slot))

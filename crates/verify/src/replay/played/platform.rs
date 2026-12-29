@@ -52,7 +52,7 @@ impl Controller {
 
     pub(crate) const fn read(self, record: &FrameRecord) -> Self {
         if polled(record) {
-            let pad = record.pad.0;
+            let oracle_record::Pad(pad) = record.pad;
             Self {
                 held: pad,
                 pressed: pad & !self.held,
