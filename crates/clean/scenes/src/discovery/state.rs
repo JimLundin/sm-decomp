@@ -158,7 +158,7 @@ impl<T, const MOST: usize> Cohort<T, MOST> {
     }
 
     #[must_use]
-    pub fn gathered(pieces: impl IntoIterator<Item = T>) -> Self {
+    pub fn gathered(pieces: Vec<T>) -> Self {
         Self(pieces.into_iter().take(MOST).collect())
     }
 

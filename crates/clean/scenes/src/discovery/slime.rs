@@ -14,7 +14,8 @@ pub(crate) fn shed(cohort: &[DropletContent], anchor: RoomPoint) -> Droplets {
                 identity: PieceId(identity),
                 place: anchor,
                 stage: DropletStage::Falling { steps: 0 },
-            }),
+            })
+            .collect(),
     )
 }
 

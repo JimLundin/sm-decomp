@@ -361,16 +361,26 @@ enum InvalidPool {
 fn gathered(place: Pair<Coord>, fragment_ids: &[u8], droplet_ids: &[u8]) -> DiscoveryState {
     DiscoveryState {
         order: DiscoveryOrder::SceneFirst,
-        fragments: Fragments::gathered(fragment_ids.iter().map(|&id| FlyingFragment {
-            identity: PieceId(id),
-            place,
-            steps: 0,
-        })),
-        droplets: Droplets::gathered(droplet_ids.iter().map(|&id| SlimeDroplet {
-            identity: PieceId(id),
-            place,
-            stage: DropletStage::Falling { steps: 0 },
-        })),
+        fragments: Fragments::gathered(
+            fragment_ids
+                .iter()
+                .map(|&id| FlyingFragment {
+                    identity: PieceId(id),
+                    place,
+                    steps: 0,
+                })
+                .collect(),
+        ),
+        droplets: Droplets::gathered(
+            droplet_ids
+                .iter()
+                .map(|&id| SlimeDroplet {
+                    identity: PieceId(id),
+                    place,
+                    stage: DropletStage::Falling { steps: 0 },
+                })
+                .collect(),
+        ),
         ..DiscoveryState::dormant()
     }
 }
