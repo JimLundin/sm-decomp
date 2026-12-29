@@ -4466,14 +4466,8 @@ impl HistoryTurn {
         world
     }
 
-    fn check_motion(&self, samus: &Samus, out: &Outcome, name: &str) {
-        if let Some(pose) = self.visible_pose {
-            assert_eq!(Some(samus.pose), pose.model(), "{name}: visible pose");
-        }
-        if let Some(heading) = &self.heading {
-            assert_eq!(samus.vertical.phase, heading.phase(), "{name}: heading");
-        }
-        let speed = self.down_speed.or(
+    fn vertical_speed(&self) -> Option<Fixed> {
+        self.down_speed.or(
             if matches!(self.heading, Some(ReleaseHeading::None))
                 || matches!(self.visible_pose, Some(HistoryPose::JumpLanding))
             {
@@ -4481,8 +4475,17 @@ impl HistoryTurn {
             } else {
                 None
             },
-        );
-        if let Some(rate) = speed {
+        )
+    }
+
+    fn check_motion(&self, samus: &Samus, out: &Outcome, name: &str) {
+        if let Some(pose) = self.visible_pose {
+            assert_eq!(Some(samus.pose), pose.model(), "{name}: visible pose");
+        }
+        if let Some(heading) = &self.heading {
+            assert_eq!(samus.vertical.phase, heading.phase(), "{name}: heading");
+        }
+        if let Some(rate) = self.vertical_speed() {
             assert_eq!(samus.vertical.speed, rate, "{name}: vertical speed");
         }
         let down = self
