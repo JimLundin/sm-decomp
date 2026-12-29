@@ -269,7 +269,7 @@ addition to ruling out extra effects at the two internal File Select waits.
 ## Integration references
 
 The platform calls flow for front-end mode handoffs, shaft dispatch and departure cuts.
-[Scene bridge](../../../../crates/game/src/frame/scene_mode.rs) ·
-[Front-end runner](../../../../crates/game/src/frame/front_end.rs) ·
+[Scene bridge](../../../../crates/game/src/production/scene_mode.rs) ·
+[Front-end runner](../../../../crates/game/src/production/played/front_end/schedule.rs) ·
 [Shaft dispatch](../../../../crates/game/src/production/escape_departure.rs) ·
-[Departure runner](../../../../crates/game/src/frame/departure.rs)
+[Departure runner](../../../../crates/game/src/production/played/departure/frame.rs)

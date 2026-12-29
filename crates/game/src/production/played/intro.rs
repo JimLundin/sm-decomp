@@ -1,4 +1,3 @@
-#[path = "../../frame/intro_script.rs"]
 mod playback;
 pub use playback::{Playback, ScriptCut, ScriptTurn};
 

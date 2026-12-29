@@ -10,32 +10,25 @@ pub mod audio;
 pub mod blackout;
 mod content;
 pub mod escape_departure;
-#[path = "frame/flight_admission.rs"]
 pub mod flight_admission;
-#[path = "frame/front_end_admission.rs"]
 mod front_end_admission;
 pub mod hud;
 pub mod intro_missile_scope;
-#[path = "frame/journey.rs"]
 mod journey;
 mod movement;
 pub mod movement_touchdown;
 pub mod playback;
 pub mod played;
 pub mod ridley;
-#[path = "frame/room_admission.rs"]
 mod room_admission;
 pub mod room_loading;
 pub use room_admission::{RoomAdmission, RoomCut, RoomOutput, RoomSnapshot, ShaftAdmissionFault};
 pub mod save_files;
-#[path = "frame/saved_arrival.rs"]
 pub mod saved_arrival;
-#[path = "frame/scene_mode.rs"]
 mod scene_mode;
 pub mod shaft;
 pub mod shaft_entry;
 pub mod sprite_budget;
-#[path = "frame.rs"]
 mod systems;
 #[cfg(test)]
 mod tests;

@@ -1,6 +1,4 @@
-#[path = "frame/intro_timing.rs"]
 pub(super) mod intro_timing;
-#[path = "frame/shaft_picture.rs"]
 pub(crate) mod shaft_picture;
 use super::escape_departure;
 use super::played::front_end;
@@ -10,7 +8,6 @@ use crate::VideoState;
 use crate::state::video::Video;
 use session::progress::Progress;
 use std::sync::Arc;
-#[path = "frame/zebes.rs"]
 pub(crate) mod zebes;
 
 use super::played::{discovery, flashback, intro, intro_rooms};
