@@ -449,6 +449,54 @@ fn every_ordinary_palette_history() {
     );
 }
 
+fn check_outcome(boundary: &Boundary, outputs: &FrameOutputs, case: &str) {
+    assert_eq!(
+        outputs.dry_colours,
+        Some(boundary.outcome.expected()),
+        "{case}: expected the outcome `outcome` gives"
+    );
+    assert_eq!(
+        applications(outputs),
+        boundary.applications,
+        "{case}: expected the applications `applications` gives"
+    );
+}
+
+fn check_replacement(
+    vectors: &ColourVectors,
+    boundary: &Boundary,
+    replacement: &ObservationChanges,
+    library: &Library,
+) {
+    let history = vectors
+        .history
+        .iter()
+        .find(|history| history.id == boundary.based_on)
+        .unwrap();
+    let case = format!("{}: {replacement:?}", boundary.id);
+    let inputs = boundary_case(history, replacement);
+    let ObservedPaletteState {
+        opportunity,
+        hurt_count,
+    } = vectors.observed_palette_state(history, replacement);
+    let before = start(vectors, history, hurt_count);
+    let ColourFrame { after, outputs } = play_frame(
+        before.clone(),
+        &AppearanceFrame {
+            palette: opportunity,
+            ..frame(&inputs, Set::default())
+        },
+        library,
+    );
+    check_outcome(boundary, &outputs, &case);
+    assert_eq!(
+        after,
+        pulsed(&before),
+        "{case}: expected the State and both banks as they were, but for the pulse"
+    );
+    check_quiet(&before, &after, &outputs, &case);
+}
+
 #[test]
 fn every_refusal_boundary_leaves_everything() {
     let AppearanceVectors { file, library } = read_file();
@@ -472,39 +520,8 @@ fn every_refusal_boundary_leaves_everything() {
             boundary.id,
             boundary.based_on
         );
-        let history = based_on.unwrap();
         for replacement in &boundary.replacements {
-            let case = format!("{}: {replacement:?}", boundary.id);
-            let inputs = boundary_case(history, replacement);
-            let ObservedPaletteState {
-                opportunity,
-                hurt_count,
-            } = vectors.observed_palette_state(history, replacement);
-            let before = start(vectors, history, hurt_count);
-            let ColourFrame { after, outputs } = play_frame(
-                before.clone(),
-                &AppearanceFrame {
-                    palette: opportunity,
-                    ..frame(&inputs, Set::default())
-                },
-                &library,
-            );
-            assert_eq!(
-                outputs.dry_colours,
-                Some(boundary.outcome.expected()),
-                "{case}: expected the outcome `outcome` gives"
-            );
-            assert_eq!(
-                applications(&outputs),
-                boundary.applications,
-                "{case}: expected the applications `applications` gives"
-            );
-            assert_eq!(
-                after,
-                pulsed(&before),
-                "{case}: expected the State and both banks as they were, but for the pulse"
-            );
-            check_quiet(&before, &after, &outputs, &case);
+            check_replacement(vectors, boundary, replacement, &library);
             cases = cases.saturating_add(1);
         }
     }
