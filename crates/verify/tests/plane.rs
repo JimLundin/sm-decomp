@@ -1,7 +1,7 @@
 use std::num::Wrapping;
 
 use canonical::{DecodeError, from_raw_bytes, try_to_bytes};
-use render::plane::{PlaneAngle, PlaneMatrix, PlanePose, PlaneZoom, transform};
+use render::plane::{PlaneAngle, PlaneMatrix, PlanePose, PlaneTransform, PlaneZoom, transform};
 use serde::Deserialize;
 use types::{Fixed, Pair};
 const VECTORS: &str = include_str!("../../../scenarios/vectors/plane.toml");
@@ -16,9 +16,26 @@ struct Cases {
 #[derive(Deserialize)]
 struct TransformCase {
     id: String,
-    pose: (u8, u16, i32, i32),
-    matrix: [i16; 4],
-    scroll: [i16; 2],
+    pose: Pose,
+    matrix: Matrix,
+    scroll: Pair<i16>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Pose {
+    angle: u8,
+    zoom: u16,
+    scroll: Pair<i32>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Matrix {
+    a: i16,
+    b: i16,
+    c: i16,
+    d: i16,
 }
 
 #[derive(Deserialize)]
@@ -53,16 +70,13 @@ fn the_shared_plane_obeys_its_spec() -> Result<(), String> {
     Ok(())
 }
 
-fn first_difference<const N: usize>(actual: &[i16; N], expected: &[i16; N]) -> Option<usize> {
-    actual
-        .iter()
-        .zip(expected)
-        .position(|(left, right)| left != right)
-}
-
 impl TransformCase {
     fn check(&self) -> Result<(), String> {
-        let (angle, zoom, x, y) = self.pose;
+        let Pose {
+            angle,
+            zoom,
+            scroll: Pair { x, y },
+        } = self.pose;
         let checked_zoom =
             PlaneZoom::new(zoom).ok_or_else(|| format!("{} invalid pose zoom", self.id))?;
         let fixed = |bits: i32| -> Fixed { Wrapping(bits.cast_unsigned()) };
@@ -74,25 +88,12 @@ impl TransformCase {
                 y: fixed(y),
             },
         });
-        let PlaneMatrix { a, b, c, d } = actual.matrix;
-        let Pair {
-            x: horizontal,
-            y: vertical,
-        } = actual.scroll;
-        let matrix = [a, b, c, d];
-        let scroll = [horizontal, vertical];
-        assert_eq!(
-            first_difference(&matrix, &self.matrix),
-            None,
-            "{} matrix",
-            self.id
-        );
-        assert_eq!(
-            first_difference(&scroll, &self.scroll),
-            None,
-            "{} scroll",
-            self.id
-        );
+        let Matrix { a, b, c, d } = self.matrix;
+        let expected = PlaneTransform {
+            matrix: PlaneMatrix { a, b, c, d },
+            scroll: self.scroll,
+        };
+        assert_eq!(actual, expected, "{} transform", self.id);
         Ok(())
     }
 }
