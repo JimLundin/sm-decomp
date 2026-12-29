@@ -543,6 +543,16 @@ struct LookColours {
     changed: [u16; 6],
 }
 
+const AFTER_FIRST_FRAME: LookColours = LookColours {
+    original: [1, 2, 3, 4, 5, 6],
+    changed: [1, 2, 3, 11, 12, 13],
+};
+
+const LATER_FRAMES: LookColours = LookColours {
+    original: [1, 2, 3, 9, 5, 6],
+    changed: [1, 2, 3, 9, 12, 13],
+};
+
 fn started(cut: Cut<'_>, before: &Palette) -> CutOutput {
     let mut state = ColourEffectsState::all_free(cut.rules.places);
     let mut palette = before.clone();
@@ -596,15 +606,7 @@ fn replacing_a_look_preserves_widths_timing_order_and_destinations() {
     assert_eq!(original.palette, before);
     assert_eq!(changed.palette, before);
 
-    let after_first_frame = LookColours {
-        original: [1, 2, 3, 4, 5, 6],
-        changed: [1, 2, 3, 11, 12, 13],
-    };
-    let later_frames = LookColours {
-        original: [1, 2, 3, 9, 5, 6],
-        changed: [1, 2, 3, 9, 12, 13],
-    };
-    for colours in [after_first_frame, later_frames, later_frames, later_frames] {
+    for colours in [AFTER_FIRST_FRAME, LATER_FRAMES, LATER_FRAMES, LATER_FRAMES] {
         play_one_frame(original_cut, &mut original);
         play_one_frame(changed_cut, &mut changed);
         assert_eq!(original.state, changed.state);
