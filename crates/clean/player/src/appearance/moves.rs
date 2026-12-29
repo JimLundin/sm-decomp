@@ -34,11 +34,9 @@ pub(crate) fn wall_jump_ready(
     clip: &Clip,
 ) -> ClipProgress {
     let before_kick = clip.marks.kick.and_then(Step::before);
-    match before_kick {
-        Some(step) if inputs.moves.contains(MoveEvent::WallJumpReadied) => {
-            ClipProgress::new(step, Frames::LAST)
-        }
-        Some(_) | None => progress,
+    match before_kick.filter(|_| inputs.moves.contains(MoveEvent::WallJumpReadied)) {
+        Some(step) => ClipProgress::new(step, Frames::LAST),
+        None => progress,
     }
 }
 
@@ -49,12 +47,14 @@ pub(crate) fn fast_fall(
     clip: &Clip,
     rules: &AppearanceRules,
 ) -> ClipProgress {
-    let ahead = clip.marks.fast_fall.filter(|&step| progress.step() < step);
+    let ahead = clip
+        .marks
+        .fast_fall
+        .filter(|&step| progress.step() < step)
+        .filter(|_| inputs.vertical_speed.size() >= rules.fast_fall_speed);
     match ahead {
-        Some(step) if inputs.vertical_speed.size() >= rules.fast_fall_speed => {
-            ClipProgress::new(step, rules.fast_fall_frames.before_run_down())
-        }
-        Some(_) | None => progress,
+        Some(step) => ClipProgress::new(step, rules.fast_fall_frames.before_run_down()),
+        None => progress,
     }
 }
 

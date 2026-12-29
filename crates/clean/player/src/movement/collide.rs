@@ -340,14 +340,27 @@ impl Axis {
         } else {
             Stop::Flat
         };
-        let centre = self.heading.vertical() && k == cell(self.across.pixel());
         match block {
             Block::Solid | Block::Answered => Some(self.flush(IN_CELL, Stop::Flat)),
-            Block::Stepped(q) if self.has_quarter_contact(q, k) => {
-                Some(self.flush(IN_QUARTER, seats))
-            }
-            Block::Slope(s) if centre => self.slope(s),
-            Block::Stepped(_) | Block::Slope(_) | Block::Air | Block::StandsFor(_) => None,
+            Block::Stepped(q) => self.quarter_stop(q, k, seats),
+            Block::Slope(s) => self.centre_slope(s, k),
+            Block::Air | Block::StandsFor(_) => None,
+        }
+    }
+
+    fn centre_slope(&self, slope: Slope, k: u16) -> Option<Moved> {
+        if self.heading.vertical() && k == cell(self.across.pixel()) {
+            self.slope(slope)
+        } else {
+            None
+        }
+    }
+
+    fn quarter_stop(&self, quarters: [[Quarter; 2]; 2], k: u16, seats: Stop) -> Option<Moved> {
+        if self.has_quarter_contact(quarters, k) {
+            Some(self.flush(IN_QUARTER, seats))
+        } else {
+            None
         }
     }
 

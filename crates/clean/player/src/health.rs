@@ -189,14 +189,26 @@ impl State {
 
     const fn hit(self, impact: Impact) -> HitResult {
         match impact {
-            Impact::EligibleHit { worth } if !self.protection.is_positive() => HitResult {
+            Impact::EligibleHit { worth } => self.take_hit(worth),
+            Impact::Absent => self.unhurt(),
+        }
+    }
+
+    const fn take_hit(self, worth: WholeEnergy) -> HitResult {
+        if self.protection.is_positive() {
+            self.unhurt()
+        } else {
+            HitResult {
                 energy: self.energy.less_whole(worth),
                 protection: ProtectionFrames::HIT_GRANT,
-            },
-            Impact::EligibleHit { .. } | Impact::Absent => HitResult {
-                energy: self.energy,
-                protection: self.protection,
-            },
+            }
+        }
+    }
+
+    const fn unhurt(self) -> HitResult {
+        HitResult {
+            energy: self.energy,
+            protection: self.protection,
         }
     }
 }
