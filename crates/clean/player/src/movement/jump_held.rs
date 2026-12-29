@@ -116,10 +116,10 @@ impl FrameBefore {
         was: Pose,
         now: Pose,
     ) -> Self {
-        let landed = met == Some(Met::Floor) && matches!(now.action, Action::Landing(_));
-        let ended = handed_over == AnimationHandover::HandedOver
-            && matches!(was.action, Action::Turning(_) | Action::Landing(_));
-        if landed || ended {
+        if met == Some(Met::Floor) && matches!(now.action, Action::Landing(_))
+            || handed_over == AnimationHandover::HandedOver
+                && matches!(was.action, Action::Turning(_) | Action::Landing(_))
+        {
             Self::LandedOrEnded
         } else {
             Self::Other
