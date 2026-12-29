@@ -98,13 +98,13 @@ impl RoomVideo {
     pub(super) fn draw_clock(
         content: &super::Content,
         countdown: ::hud::CountdownPicture,
-    ) -> Result<Option<Vec<crate::exact::encode::sprites::ClockSprite>>, Fault> {
+    ) -> Result<Option<Vec<[u8; 5]>>, Fault> {
         super::clock_picture::ClockPicture::draw(&content.clock_figures, countdown)
     }
 
     pub(super) fn install_clock(
         &mut self,
-        drawn: Option<Vec<crate::exact::encode::sprites::ClockSprite>>,
+        drawn: Option<Vec<[u8; 5]>>,
         publication: PassagePublication,
     ) {
         self.clock_picture.install(drawn, publication);
