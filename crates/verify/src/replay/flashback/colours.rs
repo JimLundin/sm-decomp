@@ -2,7 +2,7 @@ use crate::replay::{
     compare::Observation,
     data_failure,
     result::Outcome,
-    sprites::{SpritePicture, read_tile},
+    sprites::{SpritePicture, SpriteTile, read_tile},
 };
 use game::state::video::OAM_SPRITES;
 use oracle_record::FrameRecord;
@@ -12,6 +12,14 @@ pub(super) const FLASH_CGRAM: usize = PALETTE_SLOTS - ROW_COLOURS;
 pub(super) const FIELD: &str = "flashback.cgram";
 const NONTRANSPARENT: u16 = u16::MAX ^ 1;
 
+fn reached_with(record: &FrameRecord, seen: u16, tile: &SpriteTile) -> Result<u16, Outcome> {
+    let art = read_tile(&record.vram, tile.address)?;
+    Ok(tile
+        .pixels(&art)
+        .into_iter()
+        .fold(seen, |used, index| used | (1 << index)))
+}
+
 #[derive(Clone, Copy)]
 pub(super) struct Reached(u16);
 
@@ -19,18 +27,11 @@ impl Reached {
     pub(super) fn read(record: &FrameRecord) -> Result<Self, Outcome> {
         let display = crate::ppu::registers(&record.ppu);
         let picture = SpritePicture::published(&record.oam, &display)?;
-        let mut indices = 0;
-        for tile in picture
+        let indices = picture
             .tiles(0..OAM_SPRITES)
             .into_iter()
             .filter(|tile| tile.palette_start() == FLASH_CGRAM)
-        {
-            let art = read_tile(&record.vram, tile.address)?;
-            indices |= tile
-                .pixels(&art)
-                .into_iter()
-                .fold(0, |used, index| used | (1 << index));
-        }
+            .try_fold(0, |seen, tile| reached_with(record, seen, &tile))?;
         Ok(Self(indices & NONTRANSPARENT))
     }
 
