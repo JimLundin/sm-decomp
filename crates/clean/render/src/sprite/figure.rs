@@ -4,7 +4,7 @@ use types::ContactBoxOffsets;
 use super::look::SpriteLook;
 use crate::budget::{Pieces, TooManyPieces};
 use crate::piece::PieceOffset;
-use crate::rejected::RejectedContent;
+use crate::rejected::RenderContentError;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpritePiece {
@@ -75,9 +75,9 @@ struct FigureContent {
 }
 
 impl TryFrom<FigureContent> for SpriteFigure {
-    type Error = RejectedContent;
+    type Error = RenderContentError;
 
     fn try_from(content: FigureContent) -> Result<Self, Self::Error> {
-        Self::new(content.pieces, content.contact_boxes).ok_or(RejectedContent::FigureTooLarge)
+        Self::new(content.pieces, content.contact_boxes).ok_or(RenderContentError::FigureTooLarge)
     }
 }
