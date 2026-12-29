@@ -198,11 +198,9 @@ fn is_ambient_explosion(offer: sound::EffectOfferResult) -> bool {
 fn native_shaft_lights_reach_the_palette_and_platform_on_their_own_cuts() {
     use super::super::{open_rows, read_lock, tests::sources};
     use super::HALL;
-    use data::assets::{actors::BeaconColours, shaft::PlatformTile};
+    use data::assets::shaft::PlatformTile;
     use import::rom::Rom;
 
-    let platform =
-        |record: &FrameRecord| -> [u16; 4] { record.vram[0x060e..=0x0611].try_into().unwrap() };
     let sources = sources();
     let lock = read_lock(&sources).unwrap();
     let rom = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
@@ -212,46 +210,65 @@ fn native_shaft_lights_reach_the_palette_and_platform_on_their_own_cuts() {
     let decoded = platform_rom.map(|row| row.map(PlatformTile));
     assert!(art.platform == decoded, "both platform looks match ROM");
     let beacon = &assets.rooms.actors.beacon;
-    let show_beacon = |cut: &FrameRecord, request: Lights| {
-        let step = request.beacon.unwrap();
-        let observed = 0xc000 + 2 * BeaconColours::FIRST;
-        let matches = beacon.sets[usize::from(step.place())]
-            .iter()
-            .enumerate()
-            .all(|(index, colour)| word(cut, observed + 2 * index).ok() == Some(colour.bits()));
-        assert!(matches, "beacon palette at {}", cut.index);
-    };
-    let show_platform = |before: &FrameRecord, after: &FrameRecord, request: Lights| {
-        let asset_index = match request.platform.unwrap() {
-            AlternatingLook::First => 0,
-            AlternatingLook::Second => 1,
-        };
-        let words = platform(after);
-        let matches = words.map(|word| word.to_le_bytes()[0]) == platform_rom[asset_index];
-        assert!(matches, "platform tiles at {}", after.index);
-        let preserved = words.map(|word| word.to_le_bytes()[1])
-            == platform(before).map(|word| word.to_le_bytes()[1]);
-        assert!(preserved, "platform high bytes at {}", after.index);
-    };
 
     let mut hall = open_rows(&sources, &lock, HALL).unwrap();
     let previous = hall.record(238).unwrap();
     let actor = hall.record(239).unwrap();
     let published = hall.record(240).unwrap();
     let request = lights(&previous).unwrap();
-    show_beacon(&actor, request);
+    show_beacon(beacon, &actor, request);
     assert!(
-        platform(&previous) == platform(&actor),
+        platform_words(&previous) == platform_words(&actor),
         "interrupted platform tiles"
     );
-    show_platform(&actor, &published, request);
+    show_platform(platform_rom, &actor, &published, request);
 
     let mut shaft = open_rows(&sources, &lock, SHAFT).unwrap();
     let hidden = shaft.record(34).unwrap();
     let first = shaft.record(35).unwrap();
     let hidden_request = lights(&hidden).unwrap();
-    show_beacon(&first, hidden_request);
-    show_platform(&hidden, &first, hidden_request);
+    show_beacon(beacon, &first, hidden_request);
+    show_platform(platform_rom, &hidden, &first, hidden_request);
+}
+
+#[cfg(test)]
+fn platform_words(record: &FrameRecord) -> [u16; 4] {
+    record.vram[0x060e..=0x0611].try_into().unwrap()
+}
+
+#[cfg(test)]
+fn show_beacon(beacon: &data::assets::actors::BeaconColours, cut: &FrameRecord, request: Lights) {
+    let step = request.beacon.unwrap();
+    let matches = beacon.sets[usize::from(step.place())]
+        .iter()
+        .enumerate()
+        .all(|(index, colour)| beacon_word(cut, index) == Some(colour.bits()));
+    assert!(matches, "beacon palette at {}", cut.index);
+}
+
+#[cfg(test)]
+fn beacon_word(cut: &FrameRecord, index: usize) -> Option<u16> {
+    let observed = 0xc000 + 2 * data::assets::actors::BeaconColours::FIRST;
+    word(cut, observed.strict_add(index.strict_mul(2))).ok()
+}
+
+#[cfg(test)]
+fn show_platform(
+    platform_rom: [[u8; 4]; 2],
+    before: &FrameRecord,
+    after: &FrameRecord,
+    request: Lights,
+) {
+    let asset_index = match request.platform.unwrap() {
+        AlternatingLook::First => 0,
+        AlternatingLook::Second => 1,
+    };
+    let words = platform_words(after);
+    let matches = words.map(|word| word.to_le_bytes()[0]) == platform_rom[asset_index];
+    assert!(matches, "platform tiles at {}", after.index);
+    let preserved = words.map(|word| word.to_le_bytes()[1])
+        == platform_words(before).map(|word| word.to_le_bytes()[1]);
+    assert!(preserved, "platform high bytes at {}", after.index);
 }
 
 #[cfg(test)]
