@@ -277,10 +277,13 @@ fn recorded_tail_gauge_compares_after_a_carried_hit() {
         native: std::path::PathBuf::new(),
         ..sources
     };
-    assert!(matches!(
-        super::play(&missing, "chain-any-0006-E0B5", 992, 994),
-        Err(crate::replay::result::Outcome::DataFailure { .. })
-    ));
+    assert_eq!(
+        super::play(&missing, "chain-any-0006-E0B5", 992, 994).err(),
+        Some(crate::replay::result::Outcome::DataFailure {
+            cut: None,
+            source: "ceres-health-tail-v1/expected.toml fixture file".into(),
+        })
+    );
 }
 
 #[test]
