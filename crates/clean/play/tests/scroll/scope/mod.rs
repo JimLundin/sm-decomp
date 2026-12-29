@@ -15,9 +15,9 @@ use vector_file::NonEmpty;
 
 use super::{
     BodySize, Candidate, Carried, CheckpointName, Contact, FixtureName, InitialRoom, Installed,
-    PlacementRow, PlayerVisit, Receivers, ScreenGrid, Vector as ScrollVector, check_contacts,
-    complete, movement_report, no_reactions, player_inputs, position, reserved_places,
-    screen_index, start_running, vector, xy,
+    PlacementRow, PlayerVisit, Receivers, ScreenGrid, check_contacts, complete, movement_report,
+    no_reactions, player_inputs, position, reserved_places, screen_index, start_running, vector,
+    xy,
 };
 
 #[derive(Deserialize)]
@@ -315,8 +315,9 @@ impl Expect {
 }
 
 impl FixtureName {
-    fn scroll_fixture(&self, selected: Option<&Self>) -> ScrollVector {
-        vector(&selected.unwrap_or(self).0)
+    fn scroll_fixture(&self, selected: Option<&Self>) -> super::Vector {
+        let Self(name) = selected.unwrap_or(self);
+        vector(name)
     }
 }
 
@@ -420,21 +421,25 @@ fn assert_player_refusal(
 ) {
     assert_eq!(case.expect.result, ResultKind::Movement, "{label}");
     let expected = match (case.switched_on.as_slice(), case.boost, case.figure) {
-        ([Item::SpeedBooster], _, _) => ScrollPlayerUnsupported::SpeedBooster,
-        ([Item::ScrewAttack], _, _) => ScrollPlayerUnsupported::ScrewAttack,
-        ([], Some(BoostStage::Boosting), _) => ScrollPlayerUnsupported::Boosting,
-        ([], _, Some(Sprite::ScrewAttack)) => ScrollPlayerUnsupported::ScrewAttackFigure,
-        _ => panic!("{label}: missing expected player restriction"),
+        ([Item::SpeedBooster], _, _) => Some(ScrollPlayerUnsupported::SpeedBooster),
+        ([Item::ScrewAttack], _, _) => Some(ScrollPlayerUnsupported::ScrewAttack),
+        ([], Some(BoostStage::Boosting), _) => Some(ScrollPlayerUnsupported::Boosting),
+        ([], _, Some(Sprite::ScrewAttack)) => Some(ScrollPlayerUnsupported::ScrewAttackFigure),
+        _ => None,
     };
+    assert_ne!(
+        expected, None,
+        "{label}: missing expected player restriction"
+    );
     assert_eq!(
         report.as_ref().err(),
-        Some(&VisitRefusal::Player(expected)),
+        expected.map(VisitRefusal::Player).as_ref(),
         "{label}: {report:?}"
     );
 }
 
 fn waiting_checkpoint(
-    fixture: &ScrollVector,
+    fixture: &super::Vector,
     room: InitialRoom,
     name: &CheckpointName,
 ) -> InitialRoom {
@@ -451,7 +456,8 @@ fn waiting_checkpoint(
         .expect("waiting begins with a player visit");
     let moved = report(&carried, &body, Some(&inputs)).unwrap();
     let mut receivers = Receivers::new(&installed, carried.camera, cut.blocks);
-    let waiting = visit(&mut receivers, carried, moved, &name.0);
+    let CheckpointName(checkpoint) = name;
+    let waiting = visit(&mut receivers, carried, moved, checkpoint);
     let restored = Origin::Restored.carry(waiting);
     restored.blocks.admit_scroll(&no_reactions()).unwrap();
     assert_eq!(reserved_places(&restored), 1);
@@ -472,7 +478,12 @@ fn check_geometry(label: &str, default: &FixtureName, case: &GeometryCase) {
     }
 }
 
-fn check_geometry_origin(label: &str, fixture: &ScrollVector, case: &GeometryCase, origin: Origin) {
+fn check_geometry_origin(
+    label: &str,
+    fixture: &super::Vector,
+    case: &GeometryCase,
+    origin: Origin,
+) {
     let super::InitialRoom {
         installed,
         mut carried,
@@ -499,9 +510,10 @@ fn check_geometry_origin(label: &str, fixture: &ScrollVector, case: &GeometryCas
             case.expect.retained(label, &installed, &at_origin);
         }
         ResultKind::StandInCycle => {
-            assert!(
-                matches!(admitted, Err(ScrollUnsupported::StandInCycle(_))),
-                "{label}: {admitted:?}"
+            assert_eq!(
+                admitted,
+                Err(ScrollUnsupported::StandInCycle(xy(first_stand_in(case)))),
+                "{label}"
             );
         }
         other @ (ResultKind::Movement
@@ -564,7 +576,7 @@ fn check_redirect_target(label: &str, carried: &Carried, from: [u16; 2], target:
 }
 
 struct UnmountedScroll {
-    fixture: ScrollVector,
+    fixture: super::Vector,
     placement: PlacementRow,
 }
 

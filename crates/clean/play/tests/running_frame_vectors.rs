@@ -434,8 +434,9 @@ impl<T: PlayerTurn> PlayerTurn for CountedPlayerTurn<T> {
         inputs: &PlayerFrame,
         sound: BoostSound<'_>,
     ) -> Result<PlayerReport, Self::Refusal> {
+        let &frame = inputs;
         self.player_turns
-            .send(*inputs)
+            .send(frame)
             .expect("expected the row runner to count the player turns");
         self.turn.turn(inputs, sound)
     }
