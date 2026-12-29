@@ -193,15 +193,12 @@ fn title_holds_open_at_zero_ends_and_refuses_a_way_out_across_two_ends() {
         Err(OpeningCutFailure::Opening(OpeningCutRefusal::SceneWayOut))
     );
     assert_eq!(state, state_before);
-    let TitleCut {
-        report: title_report,
-        title,
-    } = title_cut(&mut state, title, one()).unwrap();
-    assert_eq!(title.stage, TitleStage::OpeningPlays);
-    assert_eq!(services(&title_report), 0);
-    assert_eq!(effects(&title_report), 1);
+    let opening = title_cut(&mut state, title, one()).unwrap();
+    assert_eq!(opening.title.stage, TitleStage::OpeningPlays);
+    assert_eq!(services(&opening.report), 0);
+    assert_eq!(effects(&opening.report), 1);
     let mut restored_state = restore_music(&state);
-    let restored_title = restore(&title);
+    let restored_title = restore(&opening.title);
     let prior_state = restored_state.clone();
     assert_eq!(
         title_cut(&mut restored_state, restored_title, FrameEnd::NoneFinished),

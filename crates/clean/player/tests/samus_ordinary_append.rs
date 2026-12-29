@@ -11,8 +11,8 @@ use player::health::ProtectionFrames;
 use player::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite};
 use render::budget::{Placing, Rules, SlotsUsed};
 use render::sprite::{
-    SpriteArtBase, SpriteClip, SpriteColours, SpriteContribution, SpriteFrameOrder, SpriteLayer,
-    SpriteLook, SpriteSize, contribution,
+    PlanePosition, SpriteArtBase, SpriteClip, SpriteColours, SpriteContribution, SpriteFrameOrder,
+    SpriteLayer, SpriteLook, SpriteSize, contribution,
 };
 use serde::Deserialize;
 use serde::de::IgnoredAny;
@@ -363,7 +363,7 @@ struct WrittenObject {
 }
 
 fn written(piece: &render::sprite::SpritePlacedPiece) -> WrittenObject {
-    let (column, row) = piece.decoded.encoded_position();
+    let PlanePosition { column, row } = piece.decoded.encoded_position();
     WrittenObject {
         plane: [column, u16::from(row)],
         look: piece.look,
@@ -603,7 +603,7 @@ fn check_stray(vector: &AppendVector) {
     );
     let placed = appended(&draws, vector.start.unwrap()).writes;
     let first_lower = placed[1];
-    let settings = u8::from(first_lower.decoded.encoded_position().0 >= 256)
+    let settings = u8::from(first_lower.decoded.encoded_position().column >= 256)
         | (u8::from(first_lower.look.size == SpriteSize::Large) << 1);
     assert_eq!(
         Some(settings),

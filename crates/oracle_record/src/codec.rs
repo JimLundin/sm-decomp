@@ -601,6 +601,17 @@ impl Reader<'_> {
         Ok([self.u16(field)?, self.u16(field)?])
     }
 
+    fn mode7(&mut self, field: WireField) -> Result<[i16; 6], CodecError> {
+        Ok([
+            self.i16(field)?,
+            self.i16(field)?,
+            self.i16(field)?,
+            self.i16(field)?,
+            self.i16(field)?,
+            self.i16(field)?,
+        ])
+    }
+
     fn display(&mut self) -> Result<PpuRegisters, CodecError> {
         let field = WireField::Ppu;
         let [inidisp, obsel, bgmode, mosaic] = self.array(field)?;
@@ -613,14 +624,7 @@ impl Reader<'_> {
             self.scroll_pair(field)?,
         ];
         let m7sel = self.u8(field)?;
-        let m7 = [
-            self.i16(field)?,
-            self.i16(field)?,
-            self.i16(field)?,
-            self.i16(field)?,
-            self.i16(field)?,
-            self.i16(field)?,
-        ];
+        let m7 = self.mode7(field)?;
         Ok(PpuRegisters {
             inidisp,
             obsel,

@@ -32,8 +32,8 @@ pub enum SpriteDecodedPlace {
 
 impl SpriteDecodedPlace {
     #[must_use]
-    pub const fn encoded_position(self) -> (u16, u8) {
-        let PlanePosition { column, row } = match self {
+    pub const fn encoded_position(self) -> PlanePosition {
+        match self {
             Self::Point(point) => PlanePosition {
                 column: point.x.cast_unsigned(),
                 row: plane_row(point.y),
@@ -43,8 +43,7 @@ impl SpriteDecodedPlace {
                 column,
                 row: SINKING_ROW,
             },
-        };
-        (column, row)
+        }
     }
 
     #[must_use]
@@ -56,9 +55,10 @@ impl SpriteDecodedPlace {
     }
 }
 
-struct PlanePosition {
-    column: u16,
-    row: u8,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PlanePosition {
+    pub column: u16,
+    pub row: u8,
 }
 
 impl PlanePosition {

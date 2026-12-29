@@ -8,5 +8,5 @@ pub use frame::{
     Drawn, HiddenSlots, InvalidCursor, PastTheReach, begin_frame, draw, finish_checked,
     finish_frame,
 };
-pub use picture::{TooManyPieces, picture_draws};
+pub use picture::{PictureRun, TooManyPieces, picture_draws};
 pub use table::{Placement, Rules, SettingIndex, SlotIndex, TableSize};

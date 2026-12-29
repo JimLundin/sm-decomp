@@ -6,10 +6,12 @@ use crate::state::video::{NmiBatch, OAM_HIGH_BYTES, OAM_SPRITES, Oam, OamEntry};
 use data::spritemap::SpriteAttributes;
 use hud::CountdownContribution;
 use player::appearance::BodyDraw;
-use render::budget::{self, Draw, Placement, Rules, SettingIndex, SlotIndex, SlotsUsed};
+use render::budget::{
+    self, Draw, PictureRun, Placement, Rules, SettingIndex, SlotIndex, SlotsUsed,
+};
 use render::sprite::{
-    self, SpriteContribution, SpriteContributionRefused, SpriteDrawRequest, SpriteFigure,
-    SpriteFrame, SpriteFrameOrder, SpriteLayer, SpritePlacedPiece,
+    self, PlanePosition, SpriteContribution, SpriteContributionRefused, SpriteDrawRequest,
+    SpriteFigure, SpriteFrame, SpriteFrameOrder, SpriteLayer, SpritePlacedPiece,
 };
 use types::Pair;
 
@@ -147,7 +149,7 @@ impl NmiBatch {
         let runs = picture.runs(mode).map_err(|_| Refusal::Pieces)?;
         let figures = runs
             .into_iter()
-            .map(|(draw, pieces)| ArchivedFigure::prepare(draw, pieces))
+            .map(|PictureRun { draw, pieces }| ArchivedFigure::prepare(draw, pieces))
             .collect::<Option<Vec<ArchivedFigure>>>()
             .ok_or(Refusal::Pieces)?;
         let origin = Pair { x: 0, y: 0 };
@@ -178,7 +180,7 @@ impl NmiBatch {
 
     fn write_placed(&mut self, pieces: &[SpritePlacedPiece]) {
         for piece in pieces {
-            let (column, row) = piece.decoded.encoded_position();
+            let PlanePosition { column, row } = piece.decoded.encoded_position();
             let [x, _] = column.to_le_bytes();
             let look = attributes(piece.look);
             let entry = low_entry(x, row, look);
@@ -239,7 +241,7 @@ fn placed_high(piece: &SpritePlacedPiece) -> u8 {
     if piece.mode == budget::Placing::Lone {
         0
     } else {
-        let (column, _) = piece.decoded.encoded_position();
+        let column = piece.decoded.encoded_position().column;
         let [_, x_high] = column.to_le_bytes();
         mapped_high(
             x_high,

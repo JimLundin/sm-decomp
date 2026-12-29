@@ -28,9 +28,9 @@ use enum_map::enum_map;
 use render::budget::{self, Placing};
 use render::piece::PieceOffset;
 use render::sprite::{
-    SpriteActorDepth, SpriteColourRow, SpriteDrawRequest, SpriteFigure, SpriteFrameOrder,
-    SpriteLayer, SpriteLook, SpritePicture, SpritePiece, SpritePlacedPiece, SpritePriority,
-    SpriteRequestIndex, SpriteSize, frame,
+    PlanePosition, SpriteActorDepth, SpriteColourRow, SpriteDrawRequest, SpriteFigure,
+    SpriteFrameOrder, SpriteLayer, SpriteLook, SpritePicture, SpritePiece, SpritePlacedPiece,
+    SpritePriority, SpriteRequestIndex, SpriteSize, frame,
 };
 use render::{Colour, SeenColours};
 use serde::Deserialize;
@@ -382,7 +382,7 @@ const BODY_DEPTH: SpriteActorDepth = SpriteActorDepth::new(3).unwrap();
 const BODY_LAYER: SpriteLayer = SpriteLayer::Actors(BODY_DEPTH);
 
 pub(crate) fn drawn_piece(piece: &SpritePlacedPiece, names: &[&str]) -> DrawnPiece {
-    let (x, y) = piece.decoded.encoded_position();
+    let PlanePosition { column: x, row: y } = piece.decoded.encoded_position();
     DrawnPiece {
         x: x.cast_signed(),
         y: i16::from(y),

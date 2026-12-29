@@ -917,7 +917,7 @@ impl Expected {
             assert_eq!(remaining, countdown, "{at}: countdown");
         }
         if let Some(queued) = self.queued {
-            let active = usize::from(state.active.is_some());
+            let active = state.active.iter().count();
             assert_eq!(
                 state.waiting.len().saturating_add(active),
                 queued,

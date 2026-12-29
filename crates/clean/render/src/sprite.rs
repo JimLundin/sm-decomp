@@ -15,5 +15,5 @@ pub use look::{
     SpriteSize,
 };
 pub use order::{SpriteActorDepth, SpriteFrameOrder, SpriteLayer, SpriteRank};
-pub use plane::SpriteDecodedPlace;
+pub use plane::{PlanePosition, SpriteDecodedPlace};
 pub use request::{SpriteClip, SpriteDrawRequest, SpriteSpan, SpriteWindow};
