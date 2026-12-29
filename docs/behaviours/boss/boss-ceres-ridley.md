@@ -3704,7 +3704,7 @@ order here is in the vectors' `after` tables.
   - `BodyParts` (`HisPicture::body_draw`, `body_piece`, `body_pieces`, `shaken`)
   - `DoorWithHim` (`door_draw`, `door_shift`)
   - `PartPalettes` (`HisPicture::parts_palette`)
-  - `PictureOrder` (`HisPicture::baby_and_door`, `HisPicture::body_draw`, `HisPicture::early_draws`,
+  - `PictureOrder` (`HisPicture::side_draws`, `HisPicture::body_draw`, `HisPicture::early_draws`,
     `HisPicture::late_draws`, `HisPicture::tail_and_wings`)
   - `TailFigures` (`HisPicture::tail_and_wings`)
   - `TopEdgeClip` (`clipped`)
