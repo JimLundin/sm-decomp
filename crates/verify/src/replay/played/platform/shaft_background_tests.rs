@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use super::{
-    BACK_LAYER, FRONT_LAYER, SCREEN_COLUMNS, compare_shaft_background, compare_shaft_hud_backdrop,
+    BACK_LAYER, FRONT_LAYER, SCREEN_COLUMNS, compare_hud_backdrop, compare_shaft_background,
     shaft_background, visible_backdrop,
 };
 use crate::lock::Lock;
@@ -298,7 +298,7 @@ fn check_wrong_layers(room: &RoomVideo, sample: &FrameRecord) {
     wrong_bank.video.committed.tile_bases[0].0 ^= 0x10;
     for wrong in [&wrong_map, &wrong_bank] {
         assert_eq!(
-            compare_shaft_hud_backdrop(wrong, sample, 228),
+            compare_hud_backdrop(wrong, sample, 228),
             Err(Outcome::Difference {
                 cut: 228,
                 field: "shaft-entry.hud-backdrop".into()
@@ -368,6 +368,6 @@ fn carried_shaft_backdrop_reads_the_published_map_and_bank() -> Result<(), Outco
         .as_mut_slice()
         .copy_within(backdrop.map(), 0x6800);
     equivalent.video.committed.tilemaps[BACK_LAYER] = game::state::video::TilemapBase(0x69);
-    compare_shaft_hud_backdrop(&equivalent, &sample, 228)?;
+    compare_hud_backdrop(&equivalent, &sample, 228)?;
     Ok(())
 }

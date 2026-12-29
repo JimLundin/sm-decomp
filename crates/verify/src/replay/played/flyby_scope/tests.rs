@@ -27,87 +27,112 @@ fn flyby_restores_both_native_paths_through_the_warning_handoff() {
         )
         .unwrap();
         assert_ne!(history.turns_changed, 0);
-        let settled_room = run.view().unwrap();
-        let settled = settled_room.state.clone();
-        let settled_drawing = ridley::flyby::published(&settled_room.video.video).unwrap();
+        let settled = Settled::of(&run);
         assert_eq!(
-            settled.station.actors.last_ridley().unwrap().phase,
+            settled.state.station.actors.last_ridley().unwrap().phase,
             actors::bosses::ridley::phase::RidleyPhase::Getaway(GetawayState::WarningReady)
         );
         for cut in [1157, 1170, 1261, 1262, 1269, 1270] {
             let record = rows.record(cut).unwrap();
             let origin = rows.record(1156).unwrap();
-            let mut resumed = Run::from_record(&origin, &content, &witnesses).unwrap();
-            resumed
-                .flyby_scope(
+            let resumed = Run::from_record(&origin, &content, &witnesses)
+                .unwrap()
+                .resumed_flyby(
                     &mut rows,
                     super::SeededCuts {
                         seed: origin,
                         cuts: 1158..=cut,
                     },
-                    |_, _, _| Ok(()),
-                )
-                .unwrap();
-            resumed = resumed.restore_room(cut).unwrap();
-            resumed
-                .flyby_scope(
-                    &mut rows,
-                    super::SeededCuts {
-                        seed: record,
-                        cuts: cut + 1..=1270,
-                    },
-                    |_, _, _| Ok(()),
-                )
-                .unwrap();
+                    record,
+                );
             assert_eq!(
                 *resumed.view().unwrap().state,
-                settled,
+                settled.state,
                 "{row} restored flyby state at {cut}"
             );
             assert_eq!(
                 ridley::flyby::published(&resumed.view().unwrap().video.video).unwrap(),
-                settled_drawing,
+                settled.drawing,
                 "{row} restored flyby drawing at {cut}"
             );
         }
+        check_warning_handoff(&mut rows, &run, row);
+    }
+}
 
-        let checkpoint = rows.record(1156).unwrap();
-        let mut live = Run::from_record(&checkpoint, &content, &witnesses).unwrap();
-        let controller = seed_controller(&checkpoint).unwrap();
-        assert_eq!(
-            live.through(
-                &mut rows,
-                Playback::new(checkpoint, controller, 1157..=1270)
-            )
-            .unwrap(),
-            ReplayStop::expected_end(114),
-            "{row} live flyby"
-        );
-        let passed = rows.record(1270).unwrap();
-        let mut restored = live.restore_room(1270).unwrap();
-        let resumed_controller = seed_controller(&passed).unwrap();
-        for candidate in [&mut live, &mut restored] {
-            assert_eq!(
-                candidate
-                    .through(
-                        &mut rows,
-                        Playback::new(passed.clone(), resumed_controller, 1271..=1271)
-                    )
-                    .unwrap(),
-                ReplayStop::expected_end(1),
-                "{row} first warning turn"
-            );
+struct Settled {
+    state: game::production::played::State,
+    drawing: ridley::flyby::FlybyDrawing,
+}
+
+impl Settled {
+    fn of(run: &Run<'_>) -> Self {
+        let room = run.view().unwrap();
+        Self {
+            state: room.state.clone(),
+            drawing: ridley::flyby::published(&room.video.video).unwrap(),
         }
+    }
+}
+
+impl Run<'_> {
+    fn resumed_flyby(
+        mut self,
+        rows: &mut super::Rows<'_>,
+        prefix: super::SeededCuts,
+        record: oracle_record::FrameRecord,
+    ) -> Self {
+        let &cut = prefix.cuts.end();
+        self.flyby_scope(rows, prefix, |_, _, _| Ok(())).unwrap();
+        let mut resumed = self.restore_room(cut).unwrap();
+        resumed
+            .flyby_scope(
+                rows,
+                super::SeededCuts {
+                    seed: record,
+                    cuts: cut.strict_add(1)..=1270,
+                },
+                |_, _, _| Ok(()),
+            )
+            .unwrap();
+        resumed
+    }
+}
+
+fn check_warning_handoff(rows: &mut super::Rows<'_>, settled: &Run<'_>, row: &str) {
+    let checkpoint = rows.record(1156).unwrap();
+    let mut live = Run::from_record(&checkpoint, settled.content, settled.witnesses).unwrap();
+    let controller = seed_controller(&checkpoint).unwrap();
+    assert_eq!(
+        live.through(rows, Playback::new(checkpoint, controller, 1157..=1270))
+            .unwrap(),
+        ReplayStop::expected_end(114),
+        "{row} live flyby"
+    );
+    let passed = rows.record(1270).unwrap();
+    let mut restored = live.restore_room(1270).unwrap();
+    let resumed_controller = seed_controller(&passed).unwrap();
+    for candidate in [&mut live, &mut restored] {
         assert_eq!(
-            restored.view().unwrap().state,
-            live.view().unwrap().state,
-            "{row} restored warning state"
-        );
-        assert_eq!(
-            restored.warning_picture, live.warning_picture,
-            "{row} restored warning picture"
+            candidate
+                .through(
+                    rows,
+                    Playback::new(passed.clone(), resumed_controller, 1271..=1271)
+                )
+                .unwrap(),
+            ReplayStop::expected_end(1),
+            "{row} first warning turn"
         );
     }
+    assert_eq!(
+        restored.view().unwrap().state,
+        live.view().unwrap().state,
+        "{row} restored warning state"
+    );
+    assert_eq!(
+        restored.warning_picture, live.warning_picture,
+        "{row} restored warning picture"
+    );
 }
 
 struct FlybyPicture {
@@ -156,64 +181,102 @@ fn all_flyby_looks_publish_the_cartridge_tiles_into_the_live_room() {
     let sources = super::super::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
     let content = ordinary::Content::load(&sources.rom).unwrap();
-    let patches = cartridge_patches(content.rom.lorom());
     let witnesses = crate::replay::played::witnesses::indexed().unwrap();
     let mut rows = super::super::open_rows(&sources, &lock, "samus-ceres-push").unwrap();
     let seed = rows.record(1156).unwrap();
     let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let expected_origin = run.prepare_flyby_origin(&mut rows, seed, 1157).unwrap();
-    let initial = &expected_origin.vram;
-    let mut shown_baby = 0;
-    let mut shown_wings = 0;
-    rows.replay(
-        Playback::new(
-            expected_origin.clone(),
-            seed_controller(&expected_origin).unwrap(),
-            1158..=1270,
-        ),
-        (),
-        |(), turn, _| {
-            let _ = run.flyby_scoped_turn(turn)?;
-            if turn.cut == 1270 {
-                return Ok(());
-            }
-            let finished = frame::seed(&turn.previous.wram)?.finished_frames;
-            let native_beat = |address: usize| {
-                let bytes = turn
-                    .current
-                    .wram
-                    .get(address..)
-                    .and_then(|tail| tail.first_chunk::<2>())
-                    .copied()
-                    .unwrap();
-                usize::from(u16::from_le_bytes(bytes))
-            };
-            let baby_look = [0, 1, 2, 1].get(native_beat(0x802c)).copied().unwrap();
-            let wing_look = native_beat(0x802e);
-            let live = run.view()?.video.video.memory.vram.as_slice();
-            if finished.is_multiple_of(4) {
-                shown_baby |= 1 << baby_look;
-                compare_patches(
-                    patches.baby.get(baby_look).unwrap(),
-                    live,
-                    initial,
-                    turn.cut,
-                );
-            }
-            if finished.is_multiple_of(8) {
-                shown_wings |= 1 << wing_look;
-                compare_patches(
-                    patches.wings.get(wing_look).unwrap(),
-                    live,
-                    initial,
-                    turn.cut,
-                );
-            }
-            Ok(())
-        },
-    )
-    .unwrap();
-    assert_eq!([shown_baby, shown_wings], [0b111, 0b11]);
+    let baseline = Baseline {
+        patches: cartridge_patches(content.rom.lorom()),
+        initial: expected_origin.vram.to_vec(),
+    };
+    let shown = rows
+        .replay(
+            Playback::new(
+                expected_origin.clone(),
+                seed_controller(&expected_origin).unwrap(),
+                1158..=1270,
+            ),
+            ShownLooks { baby: 0, wings: 0 },
+            |shown, turn, _| shown.after(&mut run, turn, &baseline),
+        )
+        .unwrap();
+    assert_eq!(
+        shown,
+        ShownLooks {
+            baby: 0b111,
+            wings: 0b11
+        }
+    );
+}
+
+struct Baseline {
+    patches: Patches,
+    initial: Vec<u16>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct ShownLooks {
+    baby: u8,
+    wings: u8,
+}
+
+impl ShownLooks {
+    fn after(
+        self,
+        run: &mut Run<'_>,
+        turn: super::Turn<'_>,
+        baseline: &Baseline,
+    ) -> Result<Self, Outcome> {
+        let _ = run.flyby_scoped_turn(turn)?;
+        if turn.cut == 1270 {
+            Ok(self)
+        } else {
+            self.compared(run, turn, baseline)
+        }
+    }
+
+    fn compared(
+        self,
+        run: &Run<'_>,
+        turn: super::Turn<'_>,
+        baseline: &Baseline,
+    ) -> Result<Self, Outcome> {
+        let finished = frame::seed(&turn.previous.wram)?.finished_frames;
+        let baby_look = [0, 1, 2, 1]
+            .get(native_beat(&turn, 0x802c))
+            .copied()
+            .unwrap();
+        let wing_look = native_beat(&turn, 0x802e);
+        let live = run.view()?.video.video.memory.vram.as_slice();
+        let check = |patches: &[TilePatch]| {
+            compare_patches(patches, live, &baseline.initial, turn.cut);
+        };
+        let baby = if finished.is_multiple_of(4) {
+            check(baseline.patches.baby.get(baby_look).unwrap());
+            self.baby | 1 << baby_look
+        } else {
+            self.baby
+        };
+        let wings = if finished.is_multiple_of(8) {
+            check(baseline.patches.wings.get(wing_look).unwrap());
+            self.wings | 1 << wing_look
+        } else {
+            self.wings
+        };
+        Ok(Self { baby, wings })
+    }
+}
+
+fn native_beat(turn: &super::Turn<'_>, address: usize) -> usize {
+    let bytes = turn
+        .current
+        .wram
+        .get(address..)
+        .and_then(|tail| tail.first_chunk::<2>())
+        .copied()
+        .unwrap();
+    usize::from(u16::from_le_bytes(bytes))
 }
 
 fn compare_patches(patches: &[TilePatch], live: &[u16], initial: &[u16], cut: u64) {
@@ -263,19 +326,27 @@ fn cartridge_patches(rom: import::rom::Lorom<'_>) -> Patches {
 
     let looks = |table: u16, count: u16, patches: u16| {
         (0..count)
-            .map(|look| {
-                let pointer = RomAddress::new(0xa6, table.wrapping_add(look.wrapping_mul(2)));
-                let address = u16::from_le_bytes(rom.read(pointer, 2).unwrap().try_into().unwrap());
-                (0..patches)
-                    .map(|patch| cartridge_patch(rom, address.wrapping_add(patch.wrapping_mul(9))))
-                    .collect()
-            })
+            .map(|look| look_patches(rom, RomAddress::new(0xa6, table), look, patches))
             .collect()
     };
     Patches {
         baby: looks(0xacda, 3, 2),
         wings: looks(0xad45, 2, 6),
     }
+}
+
+fn look_patches(
+    rom: import::rom::Lorom<'_>,
+    table: import::rom::RomAddress,
+    look: u16,
+    patches: u16,
+) -> Vec<TilePatch> {
+    let pointer =
+        import::rom::RomAddress::new(table.bank, table.offset.wrapping_add(look.wrapping_mul(2)));
+    let address = u16::from_le_bytes(rom.read(pointer, 2).unwrap().try_into().unwrap());
+    (0..patches)
+        .map(|patch| cartridge_patch(rom, address.wrapping_add(patch.wrapping_mul(9))))
+        .collect()
 }
 
 fn cartridge_patch(rom: import::rom::Lorom<'_>, address: u16) -> TilePatch {

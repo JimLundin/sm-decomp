@@ -312,7 +312,7 @@ pub(crate) fn compare_shaft_background(
         })
     }?;
     if state == ShaftBackground::BackgroundTransferred {
-        compare_shaft_hud_backdrop(room, record, cut)?;
+        compare_hud_backdrop(room, record, cut)?;
     }
     Ok(())
 }
@@ -357,11 +357,7 @@ const HUD_DRAW_MODE: source::WramByte = source::WramByte {
     offset: 0x07eb,
 };
 
-fn compare_shaft_hud_backdrop(
-    room: &RoomVideo,
-    record: &FrameRecord,
-    cut: u64,
-) -> Result<(), Outcome> {
+fn compare_hud_backdrop(room: &RoomVideo, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
     let setup = crate::replay::shaft_entry::observed(record)?.view;
     let display = crate::ppu::registers(&record.ppu);
     if super::cinematic::lit(&display) && display.main_screen.contains(Layer::Bg2) {

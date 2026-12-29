@@ -588,7 +588,8 @@ impl Run {
     }
 
     fn begin(rom: &Path, rows: &Rows<'_>, row: &str) -> Result<Self, Outcome> {
-        let (content, intro) = super::ordinary::Content::with_intro(rom)?;
+        let super::ordinary::WithIntro { content, intro } =
+            super::ordinary::Content::with_intro(rom)?;
         let shared_content = std::rc::Rc::new(content);
         let image = &shared_content.rom;
         let assets = &shared_content.assets;

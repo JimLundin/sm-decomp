@@ -353,7 +353,29 @@ fn passing() -> played::passage::Passing {
 }
 
 pub(crate) fn run(case: &DoorCase) {
-    let (mut seed, clock, content, rules, seed_input, hud) = crate::replay::played::authored_play();
+    let scenario = authored_scenario(case, crate::replay::played::authored_play());
+    let origin = scenario.fresh();
+    check(&scenario, &origin, &case.contacts);
+    let start = LiveProgress {
+        scenario,
+        origin,
+        saved: None,
+    };
+    let _ = case
+        .stage
+        .iter()
+        .fold(start, |progress, stage| progress.stage(case, stage));
+}
+
+fn authored_scenario(case: &DoorCase, play: crate::replay::played::AuthoredPlay) -> Scenario {
+    let crate::replay::played::AuthoredPlay {
+        mut seed,
+        clock,
+        content,
+        rules,
+        seed_input,
+        hud,
+    } = play;
     seed.station.actors.leave();
     assert_quiet_arrival(&seed);
     let passage = seed.passage;
@@ -370,24 +392,13 @@ pub(crate) fn run(case: &DoorCase) {
         ..seed_input
     };
     let admitted = RoomAdmission::new(case.content(content, None), rules).unwrap();
-    let scenario = Scenario {
+    Scenario {
         source,
         clock,
         admitted,
         input,
         hud,
-    };
-    let origin = scenario.fresh();
-    check(&scenario, &origin, &case.contacts);
-    let start = LiveProgress {
-        scenario,
-        origin,
-        saved: None,
-    };
-    let _ = case
-        .stage
-        .iter()
-        .fold(start, |progress, stage| progress.stage(case, stage));
+    }
 }
 
 fn assert_quiet_arrival(seed: &played::State) {

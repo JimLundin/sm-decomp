@@ -432,7 +432,7 @@ pub(crate) fn run(
             })?;
             null.extend(publications(&[], None)?);
             null.push(super::indexed::music(delivery_state.opening.music())?);
-            let output = advance_and_restore(&mut live, admission, input, cut)
+            let output = checked_advance(&mut live, admission, input, cut)
                 .map_err(|outcome| crate::replay::played::at(cut, outcome))?;
             let produced = Projection {
                 state: &delivery(&live, cut)?.scene,
@@ -491,7 +491,7 @@ fn delivery(production: &Production, cut: u64) -> Result<&intro::Playback, Outco
     Ok(state)
 }
 
-fn advance_and_restore(
+fn checked_advance(
     live: &mut Production,
     admission: Admission,
     input: super::InputCut<'_>,
