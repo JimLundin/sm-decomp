@@ -159,26 +159,27 @@ impl LiveRoom {
         cartridge: &front_end::Cartridge,
         hud: LockedHud,
     ) -> Result<(State, Box<crate::state::video::Video>), TransferFault> {
-        if !self.is_awaiting_blank() || self.standing.is_none() {
-            return Err(TransferFault::Phase);
+        if self.is_awaiting_blank() && self.standing.is_some() {
+            let location = (room.passage.room.area, room.passage.station);
+            let capture = cartridge
+                .capture_shaft_save((room, progress), location)
+                .map_err(TransferFault::Cartridge)?;
+            let state = State {
+                owners: Owners {
+                    scene: self.scene,
+                    countdown: Countdown::Dormant,
+                    run: capture.run,
+                    live_map: capture.live_map,
+                    location: capture.location,
+                    health: room.health,
+                },
+                platform: room_video.pending_platform(),
+                hud: Some(hud),
+            };
+            Ok((state, std::mem::take(&mut room_video.video)))
+        } else {
+            Err(TransferFault::Phase)
         }
-        let location = (room.passage.room.area, room.passage.station);
-        let capture = cartridge
-            .capture_shaft_save((room, progress), location)
-            .map_err(TransferFault::Cartridge)?;
-        let state = State {
-            owners: Owners {
-                scene: self.scene,
-                countdown: Countdown::Dormant,
-                run: capture.run,
-                live_map: capture.live_map,
-                location: capture.location,
-                health: room.health,
-            },
-            platform: room_video.pending_platform(),
-            hud: Some(hud),
-        };
-        Ok((state, std::mem::take(&mut room_video.video)))
     }
 }
 

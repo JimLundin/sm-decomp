@@ -79,15 +79,16 @@ impl Content {
         let projectiles::ClipEnding::RepeatFrom(_) = art.flight.end else {
             return Err(Fault::Content);
         };
-        if art.impact.end != projectiles::ClipEnding::Remove || art.exhaust.is_empty() {
-            return Err(Fault::Content);
+        if art.impact.end == projectiles::ClipEnding::Remove && !art.exhaust.is_empty() {
+            let missile = missile_content(&art)?;
+            let model = projectiles::WeaponContent {
+                beam: power.model().clone(),
+                missile,
+            };
+            Ok(Self { art, power, model })
+        } else {
+            Err(Fault::Content)
         }
-        let missile = missile_content(&art)?;
-        let model = projectiles::WeaponContent {
-            beam: power.model().clone(),
-            missile,
-        };
-        Ok(Self { art, power, model })
     }
 
     pub fn muzzle_for(&self, pose: player::pose::Pose) -> Result<projectiles::Muzzle, Fault> {

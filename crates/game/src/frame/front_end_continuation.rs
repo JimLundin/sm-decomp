@@ -136,7 +136,7 @@ impl Actors {
     }
 
     fn validate_content(&self, content: &ActorsContent) -> Result<(), Fault> {
-        if matches!(self.battle.as_ref(), Some(battle) if !content.pad.accepts_phase(battle.playback.phase())
+        if matches!(self.battle.as_ref(), Some(battle) if !content.pad.can_accept_phase(battle.playback.phase())
                 || !scenes::flashback::admits(&battle.encounter, &content.encounter.scene))
         {
             Err(Fault::CheckpointContent)
@@ -192,7 +192,7 @@ fn validate_encounter(
     content: &ActorsContent,
 ) -> Result<(), Fault> {
     if !encounter.can_accept_playback(&content.pad)
-        || !matches!(content.discovery.as_ref(), Some(discovery) if discovery.accepts_state(encounter.encounter()))
+        || !matches!(content.discovery.as_ref(), Some(discovery) if discovery.can_accept_state(encounter.encounter()))
     {
         Err(Fault::CheckpointContent)
     } else {

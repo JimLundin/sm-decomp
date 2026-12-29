@@ -313,7 +313,7 @@ fn departure_input(
     observed: crate::replay::departure::ReceivingCut,
     extra_finished: &[u64],
 ) -> Result<Input, Outcome> {
-    match production.departure().filter(|run| run.loading()) {
+    match production.departure().filter(|run| run.is_loading()) {
         Some(loader) => Ok(Input::Loader(landing_work(loader, observed.current)?)),
         None => playing_input(production, observed, extra_finished),
     }

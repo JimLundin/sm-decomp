@@ -47,7 +47,7 @@ pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
     observed(
         clock.random.number.value(),
         run.departure.entry_door,
-        if run.loading() {
+        if run.is_loading() {
             RoomEntry::Loading
         } else {
             RoomEntry::Carried
