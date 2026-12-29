@@ -5,7 +5,7 @@ use sound::{CueId, EffectOccasion, EffectOffer};
 use types::{Hitbox, Pair, Px, Radius};
 
 use crate::population::roster::HerPresence;
-use crate::slots::{self, Placement, Slots, TurnOrder, Turned};
+use crate::slots::{self, Placement, Slot, Slots, TurnOrder, Turned};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ShutterCapacity;
@@ -114,12 +114,25 @@ impl ShutterSlots {
 
     pub(crate) fn turn(self, presence: HerPresence, deferred: &mut Vec<EffectOffer>) -> Self {
         let mut slots = self.slots();
-        slots.take_turns(|_, shutter| Turned::alone(Some(shutter.turn(presence, deferred))));
+        for slot in slots.turn_order() {
+            turn_slot(&mut slots, slot, presence, deferred);
+        }
         Self::from(&slots)
     }
 
     const fn slots(self) -> Slots<Shutter, SHUTTER_SLOTS> {
         Slots::restored(SHUTTER_FAMILY, self.places)
+    }
+}
+
+fn turn_slot(
+    slots: &mut Slots<Shutter, SHUTTER_SLOTS>,
+    slot: Slot,
+    presence: HerPresence,
+    deferred: &mut Vec<EffectOffer>,
+) {
+    if let Some(shutter) = slots.take(slot) {
+        slots.settle(slot, Turned::alone(Some(shutter.turn(presence, deferred))));
     }
 }
 

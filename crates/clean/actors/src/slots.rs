@@ -123,26 +123,24 @@ impl<T, const N: usize> Slots<T, N> {
         self.place(occupants);
     }
 
-    pub fn take_turns(&mut self, mut turn: impl FnMut(Slot, T) -> Turned<T>) {
-        let scheduled: Vec<Slot> = self.occupied().into_iter().map(|(slot, _)| slot).collect();
-        let order = self.family.turns;
-        let mut visits = scheduled.into_iter();
-        while let Some(slot) = match order {
-            TurnOrder::Ascending => visits.next(),
-            TurnOrder::Descending => visits.next_back(),
-        } {
-            self.visit_slot(slot, &mut turn);
+    #[must_use]
+    pub fn turn_order(&self) -> Vec<Slot> {
+        let scheduled = self.occupied().into_iter().map(|(slot, _)| slot);
+        match self.family.turns {
+            TurnOrder::Ascending => scheduled.collect(),
+            TurnOrder::Descending => scheduled.rev().collect(),
         }
     }
 
-    fn visit_slot(&mut self, slot: Slot, turn: &mut impl FnMut(Slot, T) -> Turned<T>) {
-        if let Some(place) = self.places.get_mut(slot.index())
-            && let Some(occupant) = place.take()
-        {
-            let Turned { stays, arrivals } = turn(slot, occupant);
+    pub fn take(&mut self, slot: Slot) -> Option<T> {
+        self.places.get_mut(slot.index())?.take()
+    }
+
+    pub fn settle(&mut self, slot: Slot, Turned { stays, arrivals }: Turned<T>) {
+        if let Some(place) = self.places.get_mut(slot.index()) {
             stay(place, stays);
-            self.place(arrivals);
         }
+        self.place(arrivals);
     }
 }
 

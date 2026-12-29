@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use actors::slots::{Family, Placement, Slots, TurnOrder, Turned};
+use actors::slots::{Family, Placement, Slot, Slots, TurnOrder, Turned};
 use serde::Deserialize;
 
 const SPEC: &str = include_str!("../../../../docs/behaviours/enemy/actor-slots.md");
@@ -185,12 +185,22 @@ impl Pass {
 
     fn take_turns<const N: usize>(&self, pool: &mut Slots<OccupantName, N>) -> Vec<OccupantName> {
         let mut visits = Vec::new();
-        pool.take_turns(|_, occupant| {
-            let script = self.turns.get(&occupant);
-            visits.push(occupant.clone());
-            scripted_turn(occupant, script)
-        });
+        for slot in pool.turn_order() {
+            visits.extend(self.take_turn(pool, slot));
+        }
         visits
+    }
+
+    fn take_turn<const N: usize>(
+        &self,
+        pool: &mut Slots<OccupantName, N>,
+        slot: Slot,
+    ) -> Option<OccupantName> {
+        let occupant = pool.take(slot)?;
+        let script = self.turns.get(&occupant);
+        let visit = occupant.clone();
+        pool.settle(slot, scripted_turn(occupant, script));
+        Some(visit)
     }
 }
 

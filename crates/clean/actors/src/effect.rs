@@ -9,7 +9,7 @@ use crate::shaft::picture::{
     Displacement, DrawView, EFFECT_SLOT_COUNT, EffectSlot, FigureId, FigureRequest, PreScrollView,
     RoomPoint, ScreenPoint, ShaftPictureOrder,
 };
-use crate::slots::{self, Placement, Slots, TurnOrder, Turned};
+use crate::slots::{self, Placement, Slot, Slots, TurnOrder, Turned};
 
 const LIFETIME_MAX: i16 = 255;
 
@@ -150,8 +150,17 @@ impl EffectSlots {
     }
 
     pub fn advance(&mut self, view: PreScrollView, clips: &EffectClips) {
-        self.0
-            .take_turns(|_, effect| Turned::alone(effect.advance(view, &clips[effect.burst.kind])));
+        for slot in self.0.turn_order() {
+            self.advance_slot(slot, view, clips);
+        }
+    }
+
+    fn advance_slot(&mut self, slot: Slot, view: PreScrollView, clips: &EffectClips) {
+        if let Some(effect) = self.0.take(slot) {
+            let clip = &clips[effect.burst.kind];
+            self.0
+                .settle(slot, Turned::alone(effect.advance(view, clip)));
+        }
     }
 
     #[must_use]

@@ -351,6 +351,19 @@ enum TurnStatus {
 impl<F: FnMut(Slot, &mut StationActor, u16, Option<FrameHit>) -> Option<ActorTurn>>
     TurnOffer<'_, F>
 {
+    fn take_turn(&mut self, slots: &mut Slots<StationActor, STATION_SLOTS>, at: Slot) {
+        if let Some(mut actor) = slots.take(at) {
+            let arrivals = self.visit(at, &mut actor).into_iter().flatten().collect();
+            slots.settle(
+                at,
+                Turned {
+                    arrivals,
+                    stays: Some(actor),
+                },
+            );
+        }
+    }
+
     fn visit(&mut self, at: Slot, actor: &mut StationActor) -> Option<[StationActor; 2]> {
         match self.status {
             TurnStatus::Refused => None,
@@ -864,10 +877,9 @@ impl StationActors {
             status: TurnStatus::Offering,
             free,
         };
-        candidate.slots.take_turns(|at, mut actor| Turned {
-            arrivals: offer.visit(at, &mut actor).into_iter().flatten().collect(),
-            stays: Some(actor),
-        });
+        for at in candidate.slots.turn_order() {
+            offer.take_turn(&mut candidate.slots, at);
+        }
         match offer.status {
             TurnStatus::Refused => None,
             TurnStatus::Offering => Some(StationTurn {
