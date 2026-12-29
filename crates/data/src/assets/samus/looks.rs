@@ -119,34 +119,33 @@ impl Pictures {
     }
 
     fn from_replacements(clips: &Clips, available: &Pack) -> Result<Self, Fault> {
-        let mut pictures = Self::default();
-        for change in &available.replacements {
-            pictures.insert(clips, change)?;
-        }
-        Ok(pictures)
+        available
+            .replacements
+            .iter()
+            .try_fold(Self::default(), |held, change| held.inserted(clips, change))
     }
 
-    fn insert(&mut self, clips: &Clips, change: &Replacement) -> Result<(), Fault> {
+    fn inserted(self, clips: &Clips, change: &Replacement) -> Result<Self, Fault> {
         let ResolvedStep { look: target, hold } = change.target.resolve(clips)?;
         if hold.get() == change.hold {
-            self.insert_new(clips, change, target)
+            self.inserted_new(clips, change, target)
         } else {
             Err(Fault::ChangedHold(change.target.clone()))
         }
     }
 
-    fn insert_new(
-        &mut self,
+    fn inserted_new(
+        mut self,
         clips: &Clips,
         change: &Replacement,
         target: BodyLook,
-    ) -> Result<(), Fault> {
+    ) -> Result<Self, Fault> {
         match self.0.entry(target) {
             Entry::Occupied(_) => Err(Fault::Duplicate(change.target.clone())),
             Entry::Vacant(slot) => {
                 let picture = change.picture.resolve(clips)?.look;
                 let _ = slot.insert(picture);
-                Ok(())
+                Ok(self)
             }
         }
     }
