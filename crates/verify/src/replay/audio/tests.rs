@@ -1,4 +1,4 @@
-use super::{AdmissionFault, NativeAudioArm, ProviderFault, ReplayContract, load};
+use super::{AdmissionError, NativeAudioArm, ProviderFault, ReplayContract, load};
 use crate::replay::index::{Case, Index, Start};
 use crate::replay::result::Counts;
 use crate::replay::{Sources, data_failure, run};
@@ -77,7 +77,7 @@ fn pinned_audio_tape_must_have_the_declared_extent() {
                 }
             )
             .err(),
-            Some(ProviderFault::Admission(AdmissionFault::CaptureExtent))
+            Some(ProviderFault::Admission(AdmissionError::CaptureExtent))
         );
     }
 }
