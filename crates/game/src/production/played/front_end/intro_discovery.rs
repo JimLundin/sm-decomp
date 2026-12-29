@@ -191,7 +191,7 @@ fn advance_room(
                     },
                     intro_rooms::RoomMotion {
                         content: &content.room.rooms,
-                        motion,
+                        motion: *motion,
                     },
                     item_controls,
                 )
