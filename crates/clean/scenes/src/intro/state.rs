@@ -256,8 +256,8 @@ impl TryFrom<Vec<FadingColour>> for FadingColours {
 }
 
 impl From<FadingColours> for Vec<FadingColour> {
-    fn from(colours: FadingColours) -> Self {
-        Self::from(colours.0.into_array())
+    fn from(FadingColours(colours): FadingColours) -> Self {
+        Self::from(colours.into_array())
     }
 }
 

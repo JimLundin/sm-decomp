@@ -550,12 +550,13 @@ fn check_caret_place(failures: &mut Failures, expected: &Placed<CaretScript>, ca
 }
 
 fn check_colours(failures: &mut Failures, after: &Part, state: &IntroState) {
+    let FadingColours(colours) = &state.colours;
     for (&key, &[levels, steps]) in after
         .colours
         .iter()
         .flat_map(|vector_file::Indexed(entries)| entries)
     {
-        let colour = state.colours.0[key];
+        let colour = colours[key];
         failures.check(
             &format!("colour {key} levels"),
             Some(levels),

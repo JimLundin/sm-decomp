@@ -732,8 +732,9 @@ impl Shown {
 }
 
 fn opening_marker(frame: &Prepared) -> Option<u16> {
+    let FadingColours(colours) = &frame.scene.colours;
     if frame.scene.stage == IntroStage::OpeningLoads {
-        Some(frame.scene.colours.0[0].red.level())
+        Some(colours[0].red.level())
     } else {
         None
     }
