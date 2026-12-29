@@ -44,12 +44,12 @@ pub fn discovery_picture_clear(
     scene: &IntroState,
     report: &IntroReport,
 ) -> Option<DiscoveryPictureClear> {
-    let returned = matches!(previously_published, IntroStage::OutOfDiscovery)
-        && matches!(scene.stage, IntroStage::Text);
-    let plain_text = report.events.contains(&IntroEvent::Layout(
-        crate::intro::report::PictureLayout::PlainText,
-    ));
-    if returned && plain_text {
+    if matches!(previously_published, IntroStage::OutOfDiscovery)
+        && matches!(scene.stage, IntroStage::Text)
+        && report.events.contains(&IntroEvent::Layout(
+            crate::intro::report::PictureLayout::PlainText,
+        ))
+    {
         Some(DiscoveryPictureClear)
     } else {
         None
