@@ -90,6 +90,17 @@ pub struct Cut {
 }
 
 impl Cut {
+    fn reach(self, time: ::hud::TimeLeft) -> Reach {
+        if self.work == Work::Fresh(ElevatorArrival::Reached) {
+            Reach::Reached(ElevatorReach {
+                hold: ElevatorReach::FULL_HOLD,
+                countdown: TimerCentiseconds(time.hundredths()),
+            })
+        } else {
+            Reach::NotReached
+        }
+    }
+
     fn check_standing(self, body: Option<StandingFrame>) -> Result<(), Fault> {
         if body == self.standing {
             Ok(())
@@ -409,27 +420,14 @@ impl Step<'_> {
         let CountdownPicture::Shown { time, .. } = timer else {
             return Err(Fault::Timer);
         };
-        let reach = if cut.work == Work::Fresh(ElevatorArrival::Reached) {
-            Reach::Reached(ElevatorReach {
-                hold: ElevatorReach::FULL_HOLD,
-                countdown: TimerCentiseconds(time.hundredths()),
-            })
-        } else {
-            Reach::NotReached
-        };
-        let initial = PassPictures {
-            timer: PreparedPicture {
-                timer_sprites: Vec::new(),
-            },
-            standing: None,
-        };
+        let reach = cut.reach(time);
         let PassPictures {
             timer: picture,
             standing,
         } = pass
             .sprites
             .iter()
-            .try_fold(initial, |prepared, sprite| match sprite {
+            .try_fold(PassPictures::NONE, |prepared, sprite| match sprite {
                 PassSprite::Countdown => {
                     picture::draw(&mut self.video.batch, &content.figures, timer).map(
                         |timer_sprites| PassPictures {
@@ -447,16 +445,20 @@ impl Step<'_> {
                 }
             })?;
         cut.check_standing(standing)?;
+        self.spend_play_frames(pass.play_frames);
+        shared_random::advance_random_by(&mut self.clock.random, u16::from(pass.random_draws));
+        Ok(RoomPassResult { reach, picture })
+    }
+
+    fn spend_play_frames(&mut self, play_frames: u8) {
         let o = &mut self.state.owners;
-        for _ in 0..pass.play_frames {
+        for _ in 0..play_frames {
             o.run.profile.play_time = session::play_time::after_work(
                 o.run.profile.play_time,
                 o.health.energy.whole,
                 session::modes::WorkStart::Began,
             );
         }
-        shared_random::advance_random_by(&mut self.clock.random, u16::from(pass.random_draws));
-        Ok(RoomPassResult { reach, picture })
     }
 
     fn timer_picture(
@@ -505,13 +507,22 @@ impl Step<'_> {
 
     fn publish(&mut self, cut: Cut, content: &Content) -> Result<PublishedVideo, Fault> {
         let unpublished = matches!(self.state.owners.scene.pass, WorkPass::Prepared(_));
-        if !cut.publication.publishes() {
-            return Ok(PublishedVideo::default());
+        if cut.publication.publishes()
+            && matches!(self.published_pass(), WorkPass::Finished)
+            && unpublished
+        {
+            self.publish_video(content)
+        } else {
+            Ok(PublishedVideo::default())
         }
+    }
+
+    fn published_pass(&mut self) -> &WorkPass {
         let _ = self.scene_cut(BlackoutCut::Published);
-        if !unpublished || !matches!(self.state.owners.scene.pass, WorkPass::Finished) {
-            return Ok(PublishedVideo::default());
-        }
+        &self.state.owners.scene.pass
+    }
+
+    fn publish_video(&mut self, content: &Content) -> Result<PublishedVideo, Fault> {
         self.video
             .publish_blackout_display()
             .map_err(Fault::Sprites)?;
@@ -529,6 +540,15 @@ impl Step<'_> {
 struct PassPictures {
     timer: PreparedPicture,
     standing: Option<StandingFrame>,
+}
+
+impl PassPictures {
+    const NONE: Self = Self {
+        timer: PreparedPicture {
+            timer_sprites: Vec::new(),
+        },
+        standing: None,
+    };
 }
 
 #[derive(Default)]
