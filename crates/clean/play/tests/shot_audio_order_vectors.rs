@@ -184,51 +184,44 @@ enum ActorMoment {
     LateRoom,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum StrideMark {
-    #[default]
     Unmarked,
     Marked,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum ActorPicture {
-    #[default]
     Kept,
     Discarded,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum RoomEnergy {
-    #[default]
     Usual,
     Low,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum PlayerPicture {
-    #[default]
     Other,
     EndOfSpin,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum ItemChange {
-    #[default]
     Unchanged,
     Changed,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum PlayerWork {
-    #[default]
     Running,
     Held,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum HurtPalette {
-    #[default]
     Inactive,
     Active,
 }
@@ -270,7 +263,6 @@ struct RoomOrderVector {
     #[serde(default)]
     late_room: Vec<EffectOffer>,
     cry_at_picture: Option<ActorMoment>,
-    #[serde(default)]
     discard_picture: ActorPicture,
     touchdown: Option<CueId>,
     doorway_sound: Option<CueId>,
@@ -278,15 +270,10 @@ struct RoomOrderVector {
     boost: Option<Boost>,
     first_hold: Option<u8>,
     laps_left: Option<u8>,
-    #[serde(default)]
     low_energy: RoomEnergy,
-    #[serde(default)]
     player_picture: PlayerPicture,
-    #[serde(default)]
     changed_item: ItemChange,
-    #[serde(default)]
     player_held: PlayerWork,
-    #[serde(default)]
     hurt_palette: HurtPalette,
     #[serde(default)]
     offers: Vec<sound::EffectOfferResult>,
