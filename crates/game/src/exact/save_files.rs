@@ -10,7 +10,7 @@ use enum_map::EnumMap;
 use save_files::SaveFormat;
 use types::file_select::Slot::{First, Second, Third};
 
-use crate::state::sram::{Check, Checks, SaveFile, SaveRam, Unused};
+use crate::state::sram::{Check, Checks, SAVE_FILE_WORDS, SaveFile, SaveRam, UNUSED_WORDS, Unused};
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Format(pub Layout);
@@ -40,15 +40,15 @@ fn slot_record(SaveFile(bytes): &SaveFile, primary: Check, mirror: Check) -> Slo
 }
 
 fn save_file(slot: &SlotRecord) -> SaveFile {
-    let mut file = SaveFile::default();
-    file.0.copy_from_slice(slot.payload.as_slice());
-    file
+    let mut words = [0; SAVE_FILE_WORDS];
+    words.copy_from_slice(slot.payload.as_slice());
+    SaveFile(words)
 }
 
 fn unused_words(cartridge: &Cartridge) -> Unused {
-    let mut unused = Unused::default();
     let (retained_pairs, _) = cartridge.retained.bytes.as_slice().as_chunks::<2>();
-    let (mark_pairs, _) = cartridge.mark.0.as_chunks::<2>();
+    let CompletionMark(mark) = &cartridge.mark;
+    let (mark_pairs, _) = mark.as_chunks::<2>();
     let words = retained_pairs
         .iter()
         .chain(mark_pairs)
@@ -57,8 +57,9 @@ fn unused_words(cartridge: &Cartridge) -> Unused {
             cartridge.selection.slot_word,
             cartridge.selection.check_word,
         ]);
-    unused.0.copy_from_slice(&words.collect::<Vec<u16>>());
-    unused
+    let mut unused = [0; UNUSED_WORDS];
+    unused.copy_from_slice(&words.collect::<Vec<u16>>());
+    Unused(unused)
 }
 
 impl SaveFormat for Format {
