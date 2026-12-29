@@ -388,7 +388,9 @@ impl Trace {
         }
         let mut hits = std::mem::take(&mut self.carried);
         let returned = lines.iter().rposition(|hit| hit.pc == self.rti);
-        if let (Cut::NmiReturn(_), Some(at)) = (cut, returned) {
+        if let Cut::NmiReturn(_) = cut
+            && let Some(at) = returned
+        {
             self.carried = lines.split_off(at.strict_add(1));
         }
         hits.extend(lines.into_iter().filter(|hit| hit.pc != self.rti));
@@ -828,9 +830,13 @@ impl Lsnes {
             .stdout(Stdio::piped())
             .spawn()
             .map_err(|_| OracleError::Rom)?;
-        let pipes = (process.stdin.take(), process.stdout.take());
+        let stdin_pipe = process.stdin.take();
+        let stdout_pipe = process.stdout.take();
         let mut child = SessionChild::new(process);
-        let (Some(requests), Some(stdout)) = pipes else {
+        let Some(requests) = stdin_pipe else {
+            return Err(reject_child(&mut child));
+        };
+        let Some(stdout) = stdout_pipe else {
             return Err(reject_child(&mut child));
         };
         let (sender, replies) = mpsc::channel();
