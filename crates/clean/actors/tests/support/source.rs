@@ -16,13 +16,17 @@ impl TryFrom<String> for Source {
             "constructed" => Ok(Self::Constructed),
             "recorded" => Ok(Self::Recorded),
             "oracle" => Ok(Self::Oracle),
-            _ if matches!(text.split_once(':'), Some((route, cut)) if
-                (route.starts_with("chain-") || route == "rS1") && cut.parse::<u32>().is_ok()
-            ) =>
+            _ => match text
+                .split_once(':')
+                .filter(|&(route, cut)| is_recorded_cut(route, cut))
             {
-                Ok(Self::Recorded)
-            }
-            _ => Err("unknown vector source"),
+                Some(_) => Ok(Self::Recorded),
+                None => Err("unknown vector source"),
+            },
         }
     }
+}
+
+fn is_recorded_cut(route: &str, cut: &str) -> bool {
+    (route.starts_with("chain-") || route == "rS1") && cut.parse::<u32>().is_ok()
 }
