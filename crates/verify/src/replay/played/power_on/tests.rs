@@ -1103,7 +1103,7 @@ fn check_resumed_publication(held: &mut super::Run, controller: super::Controlle
     );
     assert_eq!(
         direct.intro_picture,
-        Some(super::front_end::IntroPicturePublication)
+        Some(super::front_end::IntroPicture::Published)
     );
     assert_ne!(direct.discovery, None, "direct.discovery must not be None");
     let repeated = advance_held(&mut restored, controller, publish, AtFrameEnd);

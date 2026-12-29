@@ -136,7 +136,7 @@ pub enum Sound {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FrameReport {
-    pub intro_picture: Option<IntroPicturePublication>,
+    pub intro_picture: Option<IntroPicture>,
     pub sounds: Vec<Sound>,
     pub discovery: Option<super::discovery::Publication>,
     pub cartridge_boot: Option<::save_files::BootReport>,
@@ -146,7 +146,9 @@ pub struct FrameReport {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct IntroPicturePublication;
+pub enum IntroPicture {
+    Published,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
@@ -197,7 +199,7 @@ pub(in crate::production) struct Producing<'a, A> {
 #[derive(Default)]
 pub(in crate::production) struct ScreenOutput {
     pub(in crate::production) clock: Option<FrameClock>,
-    pub(in crate::production) intro_picture: Option<IntroPicturePublication>,
+    pub(in crate::production) intro_picture: Option<IntroPicture>,
     pub(in crate::production) discovery: Option<super::discovery::Publication>,
     pub(in crate::production) draws: u16,
     pub(in crate::production) sounds: Vec<Sound>,
