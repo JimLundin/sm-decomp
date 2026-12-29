@@ -205,11 +205,10 @@ impl CueRows {
         Ok(())
     }
 
-    fn bank_rows(&self, cue: CueId) -> Vec<EffectBankRow> {
-        self.allowances
-            .iter()
-            .map(|(&occasion, &allowance)| EffectBankRow::new(cue, self.queue, occasion, allowance))
-            .collect()
+    fn bank_rows(&self, cue: CueId) -> impl Iterator<Item = EffectBankRow> {
+        self.allowances.iter().map(move |(&occasion, &allowance)| {
+            EffectBankRow::new(cue, self.queue, occasion, allowance)
+        })
     }
 }
 

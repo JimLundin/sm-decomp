@@ -57,7 +57,7 @@ impl OrdinarySoundOffers {
         player: Option<&PlayerReport>,
         warning: Option<EffectOffer>,
         held_drawing: Option<EffectOffer>,
-    ) -> Vec<EffectOffer> {
+    ) -> impl Iterator<Item = EffectOffer> {
         let sounds = match player {
             Some(report) => report.sound_offers,
             None => PlayerSoundOffers::NONE,
@@ -73,14 +73,12 @@ impl OrdinarySoundOffers {
             .chain(sounds.palette)
             .chain(warning)
             .chain(sounds.drawing.or(held_drawing))
-            .collect()
     }
 
-    fn late_population_offers(population: Option<PopulationSoundOffers>) -> Vec<EffectOffer> {
-        match population {
-            Some(sounds) => all_population_offers(sounds),
-            None => Vec::new(),
-        }
+    fn late_population_offers(
+        population: Option<PopulationSoundOffers>,
+    ) -> impl Iterator<Item = EffectOffer> {
+        population.into_iter().flat_map(all_population_offers)
     }
 }
 
@@ -132,7 +130,6 @@ impl RoomSound {
         });
         let room_offers: Vec<EffectOffer> =
             OrdinarySoundOffers::before_actor_picture(player, offers.warning, offers.held_drawing)
-                .into_iter()
                 .chain(self.picture)
                 .chain(hud_clicks)
                 .chain(self.late_room)
