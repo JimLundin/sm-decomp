@@ -285,25 +285,23 @@ fn room_in_front(record: &FrameRecord) -> Result<Option<Start>, Outcome> {
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub(crate) struct Played {
     native: observations::Native,
-    scene: Option<std::sync::Arc<Discovery>>,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct PlayedScene<'scene> {
+    pub(crate) art: Option<&'scene Discovery>,
+    pub(crate) encounter: Option<&'scene DiscoveryState>,
 }
 
 impl Played {
-    pub(crate) fn new(scene: Option<&Discovery>) -> Self {
-        Self {
-            native: observations::Native::default(),
-            scene: scene.cloned().map(std::sync::Arc::new),
-        }
-    }
-
     pub(crate) fn compared(
         &mut self,
         previous: &FrameRecord,
         current: &FrameRecord,
-        encounter: Option<&DiscoveryState>,
+        scene: PlayedScene<'_>,
     ) -> Result<super::compare::ObservationLanes<Vec<Observation>>, Outcome> {
         if room_in_front(previous)? != Some(Start::Discovery)
             && room_in_front(current)? != Some(Start::Discovery)
@@ -313,7 +311,7 @@ impl Played {
                 actual: Vec::new(),
             })
         } else {
-            self.discovery_lanes(previous, current, encounter)
+            self.discovery_lanes(previous, current, scene)
         }
     }
 
@@ -321,7 +319,7 @@ impl Played {
         &mut self,
         previous: &FrameRecord,
         current: &FrameRecord,
-        state: Option<&DiscoveryState>,
+        PlayedScene { art, encounter }: PlayedScene<'_>,
     ) -> Result<super::compare::ObservationLanes<Vec<Observation>>, Outcome> {
         let expected = self
             .native
@@ -330,12 +328,10 @@ impl Played {
             .fields()?;
         if super::played::platform::is_finished(current) {
             let dormant = DiscoveryState::dormant();
-            let actual = observations::state(
-                state.unwrap_or(&dormant),
-                self.scene.as_deref().map(Discovery::scene),
-            )
-            .ok_or_else(|| data_failure(None, "played discovery picture position"))?
-            .fields()?;
+            let actual =
+                observations::state(encounter.unwrap_or(&dormant), art.map(Discovery::scene))
+                    .ok_or_else(|| data_failure(None, "played discovery picture position"))?
+                    .fields()?;
             Ok(super::compare::ObservationLanes { expected, actual })
         } else {
             Ok(super::compare::ObservationLanes {
@@ -416,18 +412,18 @@ pub(crate) struct WitnessFrame {
 }
 
 #[cfg(test)]
-pub(crate) struct PlayedWitness {
+pub(crate) struct PlayedWitness<'bank> {
     native: observations::Native,
     scene: Discovery,
-    bank: std::sync::Arc<sound::EffectBank>,
+    bank: &'bank sound::EffectBank,
     caret_figure: render::sprite::SpriteFigure,
 }
 
 #[cfg(test)]
-impl PlayedWitness {
+impl<'bank> PlayedWitness<'bank> {
     pub(crate) fn new(
         scene: Discovery,
-        bank: std::sync::Arc<sound::EffectBank>,
+        bank: &'bank sound::EffectBank,
         caret_figure: render::sprite::SpriteFigure,
     ) -> Self {
         Self {
@@ -457,7 +453,7 @@ impl PlayedWitness {
             .at(previous, current)
             .transpose()?
             .ok_or_else(|| data_failure(Some(cut), "native discovery cut"))?;
-        let actual = actual_fields(state, &self.scene, publication, &self.bank)?;
+        let actual = actual_fields(state, &self.scene, publication, self.bank)?;
         super::compared(cut, &expected.fields, &actual)?;
         if let Some(picture) = publication {
             observations::check_caret(cut, current, picture, &self.caret_figure)?;

@@ -125,7 +125,7 @@ fn live_bursts_restore_pending_fade_and_ordinary_room_effects() -> Result<(), Ou
     let mut rows = open_rows(&sources, &lock, HALL)?;
     let previous = rows.record(0)?;
     let controller = seed_controller(&previous)?;
-    let content = std::rc::Rc::new(ordinary::Content::load(&sources.rom).unwrap());
+    let content = ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = crate::replay::played::witnesses::indexed()?;
     let mut run = Run::from_record(&previous, &content, &witnesses)?;
     let mut restored = Vec::new();
@@ -183,7 +183,7 @@ fn check_continuations(
 }
 
 #[cfg(test)]
-fn restore_effects(run: &super::super::Run, cut: u64) -> super::super::Run {
+fn restore_effects<'a>(run: &super::super::Run<'a>, cut: u64) -> super::super::Run<'a> {
     let shaft = run
         .view()
         .unwrap()

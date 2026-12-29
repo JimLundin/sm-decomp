@@ -25,7 +25,6 @@ use oracle_record::{ApuAccess, ApuAccessKind, FrameRecord};
 use render::light::ScreenLight;
 use scenes::boot::{DriverUpload, PowerOnState, SOUND_LOADING};
 use std::ops::ControlFlow;
-use std::sync::Arc;
 use std::{ops::RangeInclusive, path::Path};
 use types::file_select::Slot;
 
@@ -103,15 +102,16 @@ fn play_from_boot(
     end: u64,
 ) -> Result<Report, Outcome> {
     let previous = rows.record(0)?;
-    let run = Run::begin(rom, rows, &report_seed.row)?;
+    let super::ordinary::WithIntro { content, intro } = super::ordinary::Content::with_intro(rom)?;
+    let run = Run::begin(&content, intro, rows, &report_seed.row)?;
     match compare_battery(run.cartridge()?, &run.admitted.format, &previous, 0) {
         Ok(()) => play_cuts(rows, Booted { run, previous }, report_seed, end),
         Err(outcome) => Ok(rows.report(report_seed, 0, Stop::At(outcome))),
     }
 }
 
-struct Booted {
-    run: Run,
+struct Booted<'a> {
+    run: Run<'a>,
     previous: FrameRecord,
 }
 
@@ -138,8 +138,8 @@ fn play_cuts(
     Ok(rows.report(report_seed, held, stop))
 }
 
-struct Played {
-    run: Run,
+struct Played<'a> {
+    run: Run<'a>,
     previous: FrameRecord,
     held: u64,
     mode: front_end::Mode,
@@ -156,8 +156,8 @@ struct CutOf {
     end: u64,
 }
 
-struct Stepped {
-    run: Run,
+struct Stepped<'a> {
+    run: Run<'a>,
     current: FrameRecord,
     boundary: Boundary,
     turn: TurnResult,
@@ -165,34 +165,34 @@ struct Stepped {
     mode: front_end::Mode,
 }
 
-struct Flying {
-    run: Run,
+struct Flying<'a> {
+    run: Run<'a>,
     current: FrameRecord,
     held: u64,
 }
 
-fn next_cut(
+fn next_cut<'a>(
     rows: &mut Rows,
-    played: Played,
+    played: Played<'a>,
     cut: u64,
     end: u64,
-) -> ControlFlow<Result<Ended, Outcome>, Played> {
+) -> ControlFlow<Result<Ended, Outcome>, Played<'a>> {
     match played_cut(rows, played, CutOf { cut, end }) {
         Ok(next) => next.map_break(Ok),
         Err(outcome) => ControlFlow::Break(Err(outcome)),
     }
 }
 
-fn played_cut(
+fn played_cut<'a>(
     rows: &mut Rows,
     Played {
         mut run,
         previous,
         held,
         mode,
-    }: Played,
+    }: Played<'a>,
     at: CutOf,
-) -> Result<ControlFlow<Ended, Played>, Outcome> {
+) -> Result<ControlFlow<Ended, Played<'a>>, Outcome> {
     let CutOf { cut, .. } = at;
     let current = rows.joined(cut, &previous)?;
     let boundary = run.boundary()?;
@@ -221,11 +221,11 @@ fn played_cut(
     }
 }
 
-fn stepped_cut(
+fn stepped_cut<'a>(
     rows: &mut Rows,
-    stepped: Stepped,
+    stepped: Stepped<'a>,
     at: CutOf,
-) -> Result<ControlFlow<Ended, Played>, Outcome> {
+) -> Result<ControlFlow<Ended, Played<'a>>, Outcome> {
     let CutOf { cut, .. } = at;
     rows.lag_work(cut, &stepped.current, stepped.turn.work);
     let expected = screens::expected_mode(&stepped.current.wram, stepped.mode)
@@ -271,7 +271,7 @@ fn mode_difference(expected: front_end::Mode, owner: front_end::Mode) -> Option<
     }
 }
 
-fn owned_cut(
+fn owned_cut<'a>(
     rows: &mut Rows,
     Stepped {
         mut run,
@@ -280,10 +280,10 @@ fn owned_cut(
         turn,
         held,
         mode,
-    }: Stepped,
+    }: Stepped<'a>,
     expected: front_end::Mode,
     at: CutOf,
-) -> Result<ControlFlow<Ended, Played>, Outcome> {
+) -> Result<ControlFlow<Ended, Played<'a>>, Outcome> {
     let CutOf { cut, .. } = at;
     rows.checked_checkpoint(cut.saturating_sub(1))?;
     #[cfg(test)]
@@ -334,7 +334,7 @@ fn fly_from(
                 let ReplayStop { held: more, stop } = super::flight::fly(
                     running,
                     rows,
-                    &run.content,
+                    run.content,
                     super::rows::Playback::new(
                         current,
                         run.controller,
@@ -424,10 +424,10 @@ impl<'a> ObservedCut<'a> {
     }
 }
 
-struct Run {
+struct Run<'a> {
     production: Production,
     outgoing: Option<Production>,
-    content: std::rc::Rc<super::ordinary::Content>,
+    content: &'a super::ordinary::Content,
     extra_finished: Vec<u64>,
     timing: super::witnesses::FrontEnd,
     row: String,
@@ -438,7 +438,6 @@ struct Run {
     discovery_observations: crate::replay::discovery::Played,
     ended: Option<u64>,
     controller: Controller,
-    effects: Arc<sound::EffectBank>,
     queues: Option<Queues>,
     sounds: Vec<screens::QueuedSound>,
 }
@@ -516,7 +515,7 @@ enum Boundary {
     Intro(scenes::intro::state::IntroStage, IntroWork),
 }
 
-impl Run {
+impl<'a> Run<'a> {
     const fn current(&self) -> &Production {
         match &self.outgoing {
             Some(outgoing) => outgoing,
@@ -561,7 +560,7 @@ impl Run {
         Ok(Self {
             production: super::restored_production(&self.production, cut)?,
             outgoing: self.outgoing.clone(),
-            content: self.content.clone(),
+            content: self.content,
             extra_finished: self.extra_finished.clone(),
             timing: self.timing.clone(),
             row: self.row.clone(),
@@ -572,18 +571,19 @@ impl Run {
             discovery_observations: self.discovery_observations.clone(),
             ended: self.ended,
             controller: self.controller,
-            effects: Arc::clone(&self.effects),
             queues: self.queues.clone(),
             sounds: self.sounds.clone(),
         })
     }
 
-    fn begin(rom: &Path, rows: &Rows, row: &str) -> Result<Self, Outcome> {
-        let super::ordinary::WithIntro { content, intro } =
-            super::ordinary::Content::with_intro(rom)?;
-        let shared_content = std::rc::Rc::new(content);
-        let image = &shared_content.rom;
-        let assets = &shared_content.assets;
+    fn begin(
+        content: &'a super::ordinary::Content,
+        intro: import::intro::Places,
+        rows: &Rows,
+        row: &str,
+    ) -> Result<Self, Outcome> {
+        let image = &content.rom;
+        let assets = &content.assets;
         let scenes = Scenes::from_import(assets, intro, Part::Opening);
         let production = Production::start(assets, RULES)
             .map_err(|fault| data_failure(Some(0), &crate::replay::failure_text(&fault)))?;
@@ -592,17 +592,10 @@ impl Run {
             return Err(data_failure(Some(0), "expected an opening"));
         };
         let shared = admitted.clone();
-        let discovery_observations = crate::replay::discovery::Played::new(
-            shared
-                .scenes
-                .actors
-                .as_ref()
-                .and_then(|actors| actors.discovery.as_ref()),
-        );
         Ok(Self {
             production,
             outgoing: None,
-            content: shared_content.clone(),
+            content,
             extra_finished: rows.extra_finished()?,
             timing: rows.witnesses()?.front_end()?.clone(),
             row: row.to_owned(),
@@ -610,10 +603,9 @@ impl Run {
             scenes,
             encounter_picture: expected::Expectations::new(image.lorom())?,
             missile_observations: crate::replay::intro_missiles::Expected::load(image.lorom())?,
-            discovery_observations,
+            discovery_observations: crate::replay::discovery::Played::default(),
             ended: None,
             controller: Controller::default(),
-            effects: Arc::new(assets.sound.content.effect_bank.clone()),
             queues: None,
             sounds: Vec::new(),
         })
@@ -712,7 +704,11 @@ impl Run {
             }
             (_, front_end::State::Screens(after)) => {
                 self.admit_queues(observed)?;
-                screens::opening_sounds(&self.effects, &report.sounds, &mut self.sounds)?;
+                screens::opening_sounds(
+                    &self.content.assets.sound.content.effect_bank,
+                    &report.sounds,
+                    &mut self.sounds,
+                )?;
                 self.compare_screens(&after, observed)
             }
             (front_end::State::Screens(_), front_end::State::PowerOn(_)) => {
@@ -1048,11 +1044,19 @@ impl Run {
             .compared(
                 observed.previous,
                 record,
-                intro
-                    .actors
-                    .discovery
-                    .as_ref()
-                    .map(front_end::DiscoveryRoom::encounter),
+                crate::replay::discovery::PlayedScene {
+                    art: self
+                        .admitted
+                        .scenes
+                        .actors
+                        .as_ref()
+                        .and_then(|cast| cast.discovery.as_ref()),
+                    encounter: intro
+                        .actors
+                        .discovery
+                        .as_ref()
+                        .map(front_end::DiscoveryRoom::encounter),
+                },
             )
             .map_err(|outcome| super::at(cut, outcome))?;
         pairs.expected.extend(discovery.expected);

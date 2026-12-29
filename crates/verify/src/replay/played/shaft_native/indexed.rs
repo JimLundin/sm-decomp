@@ -635,7 +635,7 @@ impl HallReplay {
         restored: &Run,
         turn: &Turn,
     ) -> Result<Selection, Outcome> {
-        let selected = Selection::at(&run.witnesses, turn)?;
+        let selected = Selection::at(run.witnesses, turn)?;
         check_hall_publication(
             &HeldHall {
                 video: Box::new(restored.view()?.video.clone()),

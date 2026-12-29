@@ -10,7 +10,7 @@ use actors::bosses::ridley::getaway::progress::GetawayState;
 fn flyby_restores_both_native_paths_through_the_warning_handoff() {
     let sources = super::super::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
-    let content = std::rc::Rc::new(ordinary::Content::load(&sources.rom).unwrap());
+    let content = ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = crate::replay::played::witnesses::indexed().unwrap();
     for row in ["chain-any-0006-E0B5", "samus-ceres-push"] {
         let mut rows = super::super::open_rows(&sources, &lock, row).unwrap();
@@ -37,11 +37,11 @@ fn flyby_restores_both_native_paths_through_the_warning_handoff() {
     }
 }
 
-fn flown_flyby(
+fn flown_flyby<'a>(
     rows: &mut super::Rows,
-    content: &std::rc::Rc<ordinary::Content>,
-    witnesses: &crate::replay::played::witnesses::Witnesses,
-) -> Run {
+    content: &'a ordinary::Content,
+    witnesses: &'a crate::replay::played::witnesses::Witnesses,
+) -> Run<'a> {
     let seed = rows.record(1156).unwrap();
     let mut run = Run::from_record(&seed, content, witnesses).unwrap();
     let mut history = HeldFlyby::default();
@@ -58,12 +58,12 @@ fn flown_flyby(
     run
 }
 
-fn resumed_at(
+fn resumed_at<'a>(
     rows: &mut super::Rows,
-    content: &std::rc::Rc<ordinary::Content>,
-    witnesses: &crate::replay::played::witnesses::Witnesses,
+    content: &'a ordinary::Content,
+    witnesses: &'a crate::replay::played::witnesses::Witnesses,
     cut: u64,
-) -> Run {
+) -> Run<'a> {
     let record = rows.record(cut).unwrap();
     let origin = rows.record(1156).unwrap();
     Run::from_record(&origin, content, witnesses)
@@ -93,7 +93,7 @@ impl Settled {
     }
 }
 
-impl Run {
+impl Run<'_> {
     fn resumed_flyby(
         mut self,
         rows: &mut super::Rows,
@@ -119,7 +119,7 @@ impl Run {
 
 fn check_warning_handoff(rows: &mut super::Rows, settled: &Run, row: &str) {
     let checkpoint = rows.record(1156).unwrap();
-    let mut live = Run::from_record(&checkpoint, &settled.content, &settled.witnesses).unwrap();
+    let mut live = Run::from_record(&checkpoint, settled.content, settled.witnesses).unwrap();
     let controller = seed_controller(&checkpoint).unwrap();
     assert_eq!(
         live.through(rows, Playback::new(checkpoint, controller, 1157..=1270))
@@ -198,7 +198,7 @@ impl HeldFlyby {
 fn all_flyby_looks_publish_the_cartridge_tiles_into_the_live_room() {
     let sources = super::super::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
-    let content = std::rc::Rc::new(ordinary::Content::load(&sources.rom).unwrap());
+    let content = ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = crate::replay::played::witnesses::indexed().unwrap();
     let mut rows = super::super::open_rows(&sources, &lock, "samus-ceres-push").unwrap();
     let seed = rows.record(1156).unwrap();

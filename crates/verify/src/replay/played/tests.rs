@@ -10,7 +10,7 @@ pub(super) struct Handoff {
     pub outgoing: Option<game::production::Production>,
 }
 
-impl super::rows::Rows {
+impl super::rows::Rows<'_> {
     pub(super) fn sample(
         &mut self,
         cut: u64,
@@ -171,7 +171,7 @@ pub(crate) fn sources() -> super::Sources {
 pub(super) struct RoomFixture {
     sources: super::Sources,
     lock: crate::lock::Lock,
-    pub(super) content: std::rc::Rc<super::ordinary::Content>,
+    pub(super) content: super::ordinary::Content,
     witnesses: super::witnesses::Witnesses,
 }
 
@@ -180,7 +180,7 @@ impl RoomFixture {
         let sources = sources();
         Ok(Self {
             lock: super::read_lock(&sources)?,
-            content: std::rc::Rc::new(super::ordinary::Content::load(&sources.rom)?),
+            content: super::ordinary::Content::load(&sources.rom)?,
             witnesses: super::witnesses::indexed()?,
             sources,
         })
@@ -190,7 +190,14 @@ impl RoomFixture {
         &self,
         row: &str,
         cut: u64,
-    ) -> Result<(super::Run, super::rows::Rows, oracle_record::FrameRecord), super::Outcome> {
+    ) -> Result<
+        (
+            super::Run<'_>,
+            super::rows::Rows<'_>,
+            oracle_record::FrameRecord,
+        ),
+        super::Outcome,
+    > {
         let mut rows = super::open_rows(&self.sources, &self.lock, row)?;
         let seed = rows.record(cut)?;
         let run = super::Run::from_record(&seed, &self.content, &self.witnesses)?;
@@ -336,7 +343,7 @@ fn restore_stopped_station(sources: &super::Sources, row: &str) {
     let mut rows = super::open_rows(sources, &lock, row).unwrap();
     let coast = rows.record(1156).unwrap();
     let stopped = rows.record(1157).unwrap();
-    let content = std::rc::Rc::new(ordinary::Content::load(&sources.rom).unwrap());
+    let content = ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = crate::replay::played::witnesses::indexed().unwrap();
     let mut run = Run::from_record(&coast, &content, &witnesses).unwrap();
     play_span(&mut run, &mut rows, coast, 1157..=1157).unwrap();
@@ -1347,8 +1354,11 @@ fn every_masked_field_names_its_owner() {
     );
 }
 
-fn at_station(row: &str, cuts: std::ops::RangeInclusive<u64>) -> super::indexed::RoomPlayback {
-    let fixture = RoomFixture::load().unwrap();
+fn at_station<'a>(
+    fixture: &'a RoomFixture,
+    row: &str,
+    cuts: std::ops::RangeInclusive<u64>,
+) -> super::indexed::RoomPlayback<'a> {
     let (run, rows, origin) = fixture.start(row, cuts.start().saturating_sub(1)).unwrap();
     let controller = super::seed_controller(&origin).unwrap();
     super::indexed::RoomPlayback {
@@ -1370,11 +1380,12 @@ fn first_spin_offers_the_equipped_cue() {
         .iter()
         .find(|entry| entry.row == ROW && entry.start == 0 && entry.end == 411)
         .unwrap();
+    let fixture = RoomFixture::load().unwrap();
     let super::indexed::RoomPlayback {
         mut run,
         mut rows,
         playback,
-    } = at_station(ROW, 1..=103);
+    } = at_station(&fixture, ROW, 1..=103);
     let mut replay = Replay::new(playback);
     let spin = replay
         .cuts()
@@ -1604,7 +1615,7 @@ fn ordinary_running_carries_contact_and_first_wrap() {
     let lock = super::read_lock(&sources).unwrap();
     let mut rows = super::open_rows(&sources, &lock, "chain-any-0003-DFD7").unwrap();
     let seed = rows.record(6).unwrap();
-    let content = std::rc::Rc::new(super::ordinary::Content::load(&sources.rom).unwrap());
+    let content = super::ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = rows.witnesses().unwrap();
     let seeded = super::Run::from_record(&seed, &content, &witnesses).unwrap();
     let QueuedRoom {
@@ -1787,7 +1798,7 @@ struct PassageRecording {
 fn replay_passage_turns(cases: &[PassageRecording]) {
     let sources = sources();
     let lock = super::read_lock(&sources).unwrap();
-    let content = std::rc::Rc::new(super::ordinary::Content::load(&sources.rom).unwrap());
+    let content = super::ordinary::Content::load(&sources.rom).unwrap();
     for PassageRecording { row, windows } in cases {
         let end = windows
             .iter()
@@ -1910,11 +1921,12 @@ fn offered_sender(
 fn check_room_offers(row: &str, cut: u64, offers: [sound::EffectOfferResult; 2]) {
     use sound::SenderCheckpoint;
 
+    let fixture = RoomFixture::load().unwrap();
     let super::indexed::RoomPlayback {
         mut run,
         mut rows,
         playback,
-    } = at_station(row, cut..=cut);
+    } = at_station(&fixture, row, cut..=cut);
     let ready = SenderCheckpoint::new(sound::OfferCurrent::ENABLED);
     let expected = SenderCheckpoint {
         senders: ready

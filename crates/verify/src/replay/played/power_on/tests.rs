@@ -6,18 +6,22 @@ use game::production::{Production, ProductionRules, SceneContent};
 use oracle_record::{ApuAccess, ApuAccessKind};
 use std::ops::BitXorAssign;
 
-struct OpeningReplay {
+struct OpeningReplay<'a> {
     previous: oracle_record::FrameRecord,
-    run: super::Run,
+    run: super::Run<'a>,
 }
 
-fn start_opening(rom: &std::path::Path, rows: &mut super::Rows) -> OpeningReplay {
+fn start_opening<'a>(
+    content: &'a super::super::ordinary::Content,
+    intro: import::intro::Places,
+    rows: &mut super::Rows,
+) -> OpeningReplay<'a> {
     let previous = rows.record(0).unwrap();
-    let run = super::Run::begin(rom, rows, "any-power-on").unwrap();
+    let run = super::Run::begin(content, intro, rows, "any-power-on").unwrap();
     OpeningReplay { previous, run }
 }
 
-impl OpeningReplay {
+impl OpeningReplay<'_> {
     fn play_cuts(&mut self, rows: &mut super::Rows, cuts: core::ops::RangeInclusive<u64>) {
         for cut in cuts {
             let current = rows.record(cut).unwrap();
@@ -65,7 +69,9 @@ fn fresh_cartridge_is_independent_of_the_recording() {
     let sources = crate::replay::played::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
     let mut rows = super::super::open_rows(&sources, &lock, "any-power-on").unwrap();
-    let mut opening = start_opening(&sources.rom, &mut rows);
+    let super::super::ordinary::WithIntro { content, intro } =
+        super::super::ordinary::Content::with_intro(&sources.rom).unwrap();
+    let mut opening = start_opening(&content, intro, &mut rows);
     let OpeningReplay { run, previous } = &opening;
     check_scoped_restoration(run);
     let mut edited = previous.clone();
@@ -99,7 +105,9 @@ fn first_requested_nmi_begins_the_logo_fade() {
     let sources = crate::replay::played::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
     let mut rows = super::super::open_rows(&sources, &lock, "any-power-on").unwrap();
-    let mut opening = start_opening(&sources.rom, &mut rows);
+    let super::super::ordinary::WithIntro { content, intro } =
+        super::super::ordinary::Content::with_intro(&sources.rom).unwrap();
+    let mut opening = start_opening(&content, intro, &mut rows);
     for cut in 1..=FIRST_REQUESTED {
         let current = rows.record(cut).unwrap();
         let observed = ObservedCut::new(&opening.previous, &current, cut);
@@ -144,7 +152,9 @@ fn flashback_hide_finishes_room_turn_and_suppresses_live_shot() {
     let sources = super::super::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
     let mut rows = super::super::open_rows(&sources, &lock, "any-power-on").unwrap();
-    let mut opening = start_opening(&sources.rom, &mut rows);
+    let super::super::ordinary::WithIntro { content, intro } =
+        super::super::ordinary::Content::with_intro(&sources.rom).unwrap();
+    let mut opening = start_opening(&content, intro, &mut rows);
     opening.play_cuts(&mut rows, 1..=FIRST_MISSILE);
     let mut armed = opening.run.state().unwrap().clone();
     let actor = &intro_actors(&mut armed).rooms.as_ref().unwrap().actor;
@@ -270,7 +280,9 @@ fn power_on_resumes_after_opening_and_battle_setup() {
     let sources = crate::replay::played::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
     let mut rows = super::super::open_rows(&sources, &lock, "any-power-on").unwrap();
-    let mut opening = start_opening(&sources.rom, &mut rows);
+    let super::super::ordinary::WithIntro { content, intro } =
+        super::super::ordinary::Content::with_intro(&sources.rom).unwrap();
+    let mut opening = start_opening(&content, intro, &mut rows);
     for cut in 1..=LAST_HELD_CUT {
         let frame = rows.record(cut).unwrap();
         let observed = ObservedCut::new(&opening.previous, &frame, cut);
@@ -549,7 +561,7 @@ fn check_room_entry(mut trial: Production, rules: game::production::flight_admis
     let lock = played::read_lock(&sources).unwrap();
     let mut rows = played::open_rows(&sources, &lock, "any-ceres-arrival").unwrap();
     let seed = rows.record(0).unwrap();
-    let content = std::rc::Rc::new(played::ordinary::Content::load(&sources.rom).unwrap());
+    let content = played::ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = rows.witnesses().unwrap();
     let rooms = played::Run::from_record(&seed, &content, &witnesses)
         .unwrap()
@@ -644,18 +656,16 @@ fn check_fight_entry(
     );
 }
 
-struct DiscoverySeed {
-    run: super::Run,
+struct DiscoverySeed<'a> {
+    run: super::Run<'a>,
     scenes: super::Scenes,
 }
 
-fn discovery_seed(
+fn discovery_seed<'a>(
+    run: super::Run<'a>,
     sources: &crate::replay::Sources,
-    lock: &crate::lock::Lock,
     seed: &oracle_record::FrameRecord,
-    fight: &crate::replay::index::Case,
-) -> DiscoverySeed {
-    let run = opening_before_fight(sources, lock, fight);
+) -> DiscoverySeed<'a> {
     let mut scenes = super::Scenes::import(&sources.rom, super::Part::Delivery).unwrap();
     let mut state = run.state().unwrap().clone();
     seed_page_two(sources, &mut scenes, &mut state, seed);
@@ -673,13 +683,19 @@ fn discovery_seed(
     }
 }
 
-fn opening_before_fight(
+struct OpeningSource<'a> {
+    content: &'a super::super::ordinary::Content,
+    intro: import::intro::Places,
+}
+
+fn opening_before_fight<'a>(
+    OpeningSource { content, intro }: OpeningSource<'a>,
     sources: &crate::replay::Sources,
     lock: &crate::lock::Lock,
     fight: &crate::replay::index::Case,
-) -> super::Run {
+) -> super::Run<'a> {
     let mut power_row = super::super::open_rows(sources, lock, "any-power-on").unwrap();
-    let mut opening = start_opening(&sources.rom, &mut power_row);
+    let mut opening = start_opening(content, intro, &mut power_row);
 
     let mut fight_rows = super::super::open_rows(sources, lock, &fight.row).unwrap();
     let first_turn = fight_rows
@@ -1124,18 +1140,28 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
     let cuts = window.cuts;
     let mut rows = super::super::open_rows(&sources, &lock, &window.row).unwrap();
     let previous = rows.record(window.origin).unwrap();
-    let DiscoverySeed { run, scenes } = discovery_seed(
+    let super::super::ordinary::WithIntro { content, intro } =
+        super::super::ordinary::Content::with_intro(&sources.rom).unwrap();
+    let opened = opening_before_fight(
+        OpeningSource {
+            content: &content,
+            intro,
+        },
         &sources,
         &lock,
-        &previous,
         &named(&index, "intro-rooms/fight-first-turn"),
     );
+    let DiscoverySeed { run, scenes } = discovery_seed(opened, &sources, &previous);
     let actors = run.admitted.scenes.actors.as_ref().unwrap();
     let art = actors.discovery.as_ref().unwrap();
     let controller = super::Controller::seeded(&previous.wram).unwrap();
     let &first_cut = cuts.start();
     let &last_cut = cuts.end();
-    let witness = discovery::PlayedWitness::new(art.clone(), run.effects.clone(), caret_figure);
+    let witness = discovery::PlayedWitness::new(
+        art.clone(),
+        &content.assets.sound.content.effect_bank,
+        caret_figure,
+    );
     let mut play = DiscoveryPlay {
         run,
         scenes,
@@ -1161,10 +1187,10 @@ fn named(index: &crate::replay::index::Index, id: &str) -> crate::replay::index:
         .clone()
 }
 
-struct DiscoveryPlay {
-    run: super::Run,
+struct DiscoveryPlay<'a> {
+    run: super::Run<'a>,
     scenes: super::Scenes,
-    witness: crate::replay::discovery::PlayedWitness,
+    witness: crate::replay::discovery::PlayedWitness<'a>,
     first_cut: u64,
     last_cut: u64,
 }
@@ -1201,7 +1227,7 @@ impl DiscoveryTally {
     }
 }
 
-impl DiscoveryPlay {
+impl DiscoveryPlay<'_> {
     fn turn(
         &mut self,
         mut tally: DiscoveryTally,
@@ -1388,7 +1414,9 @@ fn intro_required_cut_rejects_missing_and_conflicting_offers() {
     let sources = super::super::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
     let mut rows = super::super::open_rows(&sources, &lock, "any-power-on").unwrap();
-    let mut opening = start_opening(&sources.rom, &mut rows);
+    let super::super::ordinary::WithIntro { content, intro } =
+        super::super::ordinary::Content::with_intro(&sources.rom).unwrap();
+    let mut opening = start_opening(&content, intro, &mut rows);
     opening.play_cuts(&mut rows, 1..=568);
     let OpeningReplay { mut run, previous } = opening;
     let current = rows.record(569).unwrap();
@@ -1499,7 +1527,9 @@ fn flashback_picture_exposes_encounter_draw_and_colours_when_work_resumes() {
     let sources = super::super::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
     let mut rows = super::super::open_rows(&sources, &lock, "any-power-on").unwrap();
-    let mut opening = start_opening(&sources.rom, &mut rows);
+    let super::super::ordinary::WithIntro { content, intro } =
+        super::super::ordinary::Content::with_intro(&sources.rom).unwrap();
+    let mut opening = start_opening(&content, intro, &mut rows);
     for cut in 1..=RECOVERY {
         let current = rows.record(cut).unwrap();
         let OpeningReplay { run, previous } = &opening;

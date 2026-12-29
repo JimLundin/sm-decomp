@@ -17,7 +17,7 @@ fn shaft_bg2_scroll_reaches_the_station_and_flight() {
     let row = "chain-any-0010-DF8D";
     let mut rows = open_rows(&sources, &lock, row).unwrap();
     let start = rows.record(0).unwrap();
-    let content = std::rc::Rc::new(ordinary::Content::load(&sources.rom).unwrap());
+    let content = ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = crate::replay::played::witnesses::indexed().unwrap();
     let mut room = Run::from_record(&start, &content, &witnesses).unwrap();
     let controller = seed_controller(&start).unwrap();

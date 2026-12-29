@@ -8,7 +8,6 @@ use oracle_record::FrameRecord;
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
-    rc::Rc,
 };
 
 use super::lag_schedule::{ModelWork, Schedule};
@@ -102,7 +101,7 @@ impl Chain {
     }
 }
 
-pub(crate) struct Rows {
+pub(crate) struct Rows<'schedule> {
     chain: Chain,
     cache: PathBuf,
     opened: Vec<Cache>,
@@ -110,7 +109,7 @@ pub(crate) struct Rows {
     borrowed: Vec<&'static str>,
     masked: Vec<&'static str>,
     checkpoint_next: Option<u64>,
-    lag_schedule: Option<Rc<Schedule>>,
+    lag_schedule: Option<&'schedule Schedule>,
     lag_work: Option<BTreeMap<u64, ModelWork>>,
     #[cfg(test)]
     pub(crate) clock_cuts: Vec<u64>,
@@ -322,7 +321,7 @@ fn admit_once(seen: &mut Vec<&'static str>, items: &[&'static str]) {
     }
 }
 
-impl Rows {
+impl<'schedule> Rows<'schedule> {
     pub(super) fn admit(&mut self, borrowed: &[&'static str], masked: &[&'static str]) {
         admit_once(&mut self.borrowed, borrowed);
         admit_once(&mut self.masked, masked);
@@ -397,7 +396,7 @@ impl Rows {
         self.checkpoint_next
     }
 
-    pub(super) fn use_lag_schedule(&mut self, schedule: Rc<Schedule>) {
+    pub(super) const fn use_lag_schedule(&mut self, schedule: &'schedule Schedule) {
         self.lag_schedule = Some(schedule);
     }
 
@@ -536,7 +535,6 @@ impl Rows {
         let record = record_in_row(cache, first, Frame(own))?;
         let scheduled = self
             .lag_schedule
-            .as_deref()
             .filter(|_| (1..=super::lag_schedule::LAST).contains(&cut));
         let record_cut = match scheduled {
             Some(schedule) => schedule.cut(cut, record.cut)?,

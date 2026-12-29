@@ -17,9 +17,9 @@ const SHAFT_START: u64 = 2910;
 const HALL_CHECKPOINTS: [u64; 10] = [222, 224, 225, 234, 235, 238, 239, 240, 241, 278];
 const SHAFT_CHECKPOINTS: [u64; 9] = [0, 33, 34, 93, 94, 96, 162, 163, 164];
 
-struct Restored {
+struct Restored<'a> {
     origin: RowLocation<String>,
-    run: Run,
+    run: Run<'a>,
 }
 
 #[test]

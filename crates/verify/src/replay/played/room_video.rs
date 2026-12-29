@@ -58,7 +58,7 @@ fn arrival_sprite_strips_match_rom_and_native_publication() -> Result<(), Outcom
     use super::{Run, ordinary};
 
     let sources = sources();
-    let content = std::rc::Rc::new(ordinary::Content::load(&sources.rom)?);
+    let content = ordinary::Content::load(&sources.rom)?;
     let strips = arrival_strips(content.rom.lorom());
     let lock = read_lock(&sources)?;
     let mut rows = open_rows(&sources, &lock, "any-ceres-arrival")?;
@@ -770,7 +770,7 @@ fn arrival_stages_enemy_tiles_before_publication() {
 
     let mut rows = open_rows(&sources, &lock, "any-ceres-arrival").unwrap();
     let seed = rows.record(0).unwrap();
-    let content = std::rc::Rc::new(super::ordinary::Content::load(&sources.rom).unwrap());
+    let content = super::ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = crate::replay::played::witnesses::indexed().unwrap();
     let mut run = super::Run::from_record(&seed, &content, &witnesses).unwrap();
     play_span(&mut run, &mut rows, seed, 1..=105).unwrap();
@@ -1170,7 +1170,7 @@ fn compare_passage_prefix(
 fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
     let fixture = super::tests::RoomFixture::load()?;
     let (mut run, mut rows, seed) = fixture.start("any-ceres-arrival", 0)?;
-    let content = std::rc::Rc::clone(&run.content);
+    let content = run.content;
     let controller = seed_controller(&seed)?;
     let previous = seed;
     let first_locked = 4922;
@@ -1184,12 +1184,12 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
         let _ = run.step(&turn)?;
         let local = turn.place.local_cut;
         if cut == first_locked {
-            flipped_objects_differ(run.view()?.video.video.as_ref(), &turn, &content);
+            flipped_objects_differ(run.view()?.video.video.as_ref(), &turn, content);
         }
         if cut >= first_locked {
             assert_eq!(turn.place.row, "chain-any-0011-DF45");
             assert_eq!(local, cut - first_locked + 165);
-            retained = compare_locked(&run, &turn, &content, retained)?;
+            retained = compare_locked(&run, &turn, content, retained)?;
         }
         cursor.finish(turn.current);
     }

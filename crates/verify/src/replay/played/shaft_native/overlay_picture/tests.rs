@@ -87,7 +87,7 @@ fn check_refused(wram: &mut [u8], program: &OverlayProgram) {
 fn authored_overlay_changes_fail_at_the_first_production_show() -> Result<(), Outcome> {
     let sources = sources();
     let lock = read_lock(&sources)?;
-    let content = std::rc::Rc::new(ordinary::Content::load(&sources.rom)?);
+    let content = ordinary::Content::load(&sources.rom)?;
     let witnesses = witnesses::indexed()?;
     let checks = OverlayCheck::cases();
     for check in checks {

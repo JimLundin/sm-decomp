@@ -29,7 +29,7 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
     let window = &fade.window;
     let mut rows = super::open_rows(sources, &lock, &window.row)?;
     let seed = rows.record(0)?;
-    let content = std::rc::Rc::new(super::ordinary::Content::load(&sources.rom)?);
+    let content = super::ordinary::Content::load(&sources.rom)?;
     let controller = super::seed_controller(&seed)?;
     let mut replay = FadeRun {
         run: super::Run::from_record(&seed, &content, &witnesses)?,
@@ -52,12 +52,12 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
     Ok(())
 }
 
-struct FadeRun {
-    run: super::Run,
-    restored: Option<super::Run>,
+struct FadeRun<'a> {
+    run: super::Run<'a>,
+    restored: Option<super::Run<'a>>,
 }
 
-impl FadeRun {
+impl FadeRun<'_> {
     fn turn(
         &mut self,
         fade: &super::witnesses::shaft::Fade,

@@ -1,7 +1,6 @@
 use enum_map::Enum;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, btree_map::Entry};
-use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Enum, Serialize, Deserialize)]
 pub enum SoundGroup {
@@ -167,7 +166,7 @@ pub enum EffectRefusal {
     InterruptedLine,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct CueRows {
     queue: SoundGroup,
     allowances: BTreeMap<EffectOccasion, CueAllowance>,
@@ -195,7 +194,7 @@ impl CueRows {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "Vec<EffectBankRow>", into = "Vec<EffectBankRow>")]
-pub struct EffectBank(Arc<BTreeMap<CueId, CueRows>>);
+pub struct EffectBank(BTreeMap<CueId, CueRows>);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OfferRule {
@@ -209,7 +208,7 @@ impl EffectBank {
             .iter()
             .copied()
             .try_fold(BTreeMap::new(), Self::inserted)?;
-        Ok(Self(Arc::new(cues)))
+        Ok(Self(cues))
     }
 
     fn inserted(

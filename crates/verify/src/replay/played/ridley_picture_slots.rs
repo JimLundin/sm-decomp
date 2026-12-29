@@ -80,7 +80,7 @@ fn ridley_body_and_door_take_the_native_slots() {
     let lock = read_lock(&sources).unwrap();
     let mut rows = open_rows(&sources, &lock, ROW).unwrap();
     let witnesses = rows.witnesses().unwrap();
-    let content = std::rc::Rc::new(ordinary::Content::load(&sources.rom).unwrap());
+    let content = ordinary::Content::load(&sources.rom).unwrap();
     let seed = rows.record(0).unwrap();
     let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let controller = seed_controller(&seed).unwrap();

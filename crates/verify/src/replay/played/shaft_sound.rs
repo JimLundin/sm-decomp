@@ -208,16 +208,16 @@ pub(crate) fn run(
     Ok(())
 }
 
-struct SenderReplay {
+struct SenderReplay<'a> {
     frame: u64,
     last: u64,
-    pending: Option<Run>,
+    pending: Option<Run<'a>>,
 }
 
-impl SenderReplay {
+impl<'a> SenderReplay<'a> {
     fn turn(
         &mut self,
-        live: &mut Run,
+        live: &mut Run<'a>,
         turn: &Turn,
         result: &mut runner::Receipt,
     ) -> Result<(), Outcome> {
@@ -318,7 +318,7 @@ fn compare_sender(
     })
 }
 
-impl Run {
+impl Run<'_> {
     fn checkpoint_after(&self, frame: u64, cut: u64) -> Result<Option<Self>, Outcome> {
         if cut > frame {
             self.restore_room(cut.saturating_sub(1)).map(Some)

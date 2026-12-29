@@ -30,11 +30,12 @@ fn live_station_turn(run: &Run, outputs: &Outputs, turn: &rows::Turn) -> Result<
 #[ignore = "pinned record cache and player ROM"]
 fn room_load_replaces_the_carried_ceres_population_in_order() {
     for (row, change) in [("chain-any-0005-E06B", 184), ("chain-any-0009-DFD7", 247)] {
+        let fixture = super::RoomFixture::load().unwrap();
         let RoomPlayback {
             mut run,
             mut rows,
             playback,
-        } = at_station(row, 1..=change);
+        } = at_station(&fixture, row, 1..=change);
         let mut replay = crate::replay::played::rows::Replay::new(playback);
         for cut in replay.cuts() {
             let turn = replay.turn_at(&mut rows, cut).expect(CARRIED);
@@ -110,11 +111,12 @@ fn carry(
     cuts: std::ops::RangeInclusive<u64>,
     mut observe: impl FnMut(&Run, &Outputs, &rows::Turn) -> Result<(), Outcome>,
 ) {
+    let fixture = super::RoomFixture::load().unwrap();
     let RoomPlayback {
         mut run,
         mut rows,
         playback,
-    } = at_station(row, cuts);
+    } = at_station(&fixture, row, cuts);
     let mut replay = crate::replay::played::rows::Replay::new(playback);
     for cut in replay.cuts() {
         let turn = replay.turn_at(&mut rows, cut).expect(CARRIED);
@@ -140,7 +142,8 @@ fn roster_turn(run: &mut Run, turn: &rows::Turn) -> Result<Outputs, Outcome> {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn the_added_shutter_opens_once_during_ordinary_replay() {
-    shutter_replay(at_station("chain-any-0005-E06B", 1..=340));
+    let fixture = super::RoomFixture::load().unwrap();
+    shutter_replay(at_station(&fixture, "chain-any-0005-E06B", 1..=340));
 }
 
 fn shutter_replay(
@@ -537,7 +540,8 @@ fn unknown_station_head_tags_are_refused() {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn warning_restores_only_a_live_english_position_in_the_admitted_program() {
-    refused_positions(at_station("samus-ceres-push", 1271..=1413));
+    let fixture = super::RoomFixture::load().unwrap();
+    refused_positions(at_station(&fixture, "samus-ceres-push", 1271..=1413));
 }
 
 fn refused_positions(

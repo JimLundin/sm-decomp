@@ -753,10 +753,9 @@ fn play_scheduled(
     receipt: Option<&Path>,
 ) -> Result<String, String> {
     let text = std::fs::read_to_string(path).map_err(|_| "lag schedule read failed".to_owned())?;
-    let parsed_schedule = std::rc::Rc::new(
-        lag_schedule::Schedule::parse(&text).map_err(|outcome| format!("{outcome:?}"))?,
-    );
-    let report = replay::played::play_scheduled(sources, std::rc::Rc::clone(&parsed_schedule))
+    let parsed_schedule =
+        lag_schedule::Schedule::parse(&text).map_err(|outcome| format!("{outcome:?}"))?;
+    let report = replay::played::play_scheduled(sources, &parsed_schedule)
         .map_err(|outcome| format!("played: {outcome:?}"))?;
     write_played_receipt(receipt, last_cut, &report)?;
     let output = played_receipt(&report);
