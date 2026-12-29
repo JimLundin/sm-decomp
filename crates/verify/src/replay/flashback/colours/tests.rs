@@ -37,7 +37,7 @@ fn flash_frame(first: [u8; 4], high_first: u8) -> FrameRecord {
         joypad_reads: 0,
         wait_entry: None,
         scan: oracle_record::ScanHeight::Standard,
-        cpu: CpuRegisters::default(),
+        cpu: CpuRegisters::ZERO,
         wram: Vec::new().into_boxed_slice(),
         vram: vram.collect(),
         cgram: cgram.collect(),

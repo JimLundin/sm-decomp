@@ -42,7 +42,7 @@ fn sample_cpu() -> CpuRegisters {
         s: 0x1FF0,
         k: 0x85,
         mode: crate::CpuMode::Native,
-        ..CpuRegisters::default()
+        ..CpuRegisters::ZERO
     }
 }
 

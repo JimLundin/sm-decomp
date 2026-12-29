@@ -83,7 +83,7 @@ pub fn blank() -> FrameRecord {
         joypad_reads: 0,
         wait_entry: None,
         scan: ScanHeight::Standard,
-        cpu: CpuRegisters::default(),
+        cpu: CpuRegisters::ZERO,
         wram: std::iter::repeat_n(0, WRAM).collect(),
         vram: std::iter::repeat_n(0, VRAM / 2).collect(),
         cgram: std::iter::repeat_n(0, CGRAM / 2).collect(),
