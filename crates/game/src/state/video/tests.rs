@@ -1,4 +1,4 @@
-use super::{CGRAM_COLOURS, CgramWord, Oam, VRAM_WORDS, VideoMemory, Vram, VramFault};
+use super::{CGRAM_COLOURS, CgramWord, Oam, VRAM_WORDS, VideoMemory, Vram, VramError};
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -47,7 +47,7 @@ fn check_invalid_vram(source: Vec<u16>) {
     );
     assert_eq!(
         Vram::try_from(words).err(),
-        Some(VramFault::WordCount),
+        Some(VramError::WordCount),
         "direct construction from {word_count} VRAM words",
     );
 }
