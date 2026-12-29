@@ -47,18 +47,10 @@ impl Segment {
     }
 }
 
-#[derive(Deserialize, Serialize)]
-#[serde(remote = "intro_rooms::Start", rename_all = "kebab-case")]
-pub(crate) enum Room {
-    Fight,
-    Discovery,
-}
-
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub(crate) enum Join {
     Room {
-        #[serde(with = "Room")]
         scene: intro_rooms::Start,
         records: Segment,
     },
