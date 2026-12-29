@@ -1,7 +1,7 @@
 use crate::doors::DoorRule;
 use actors::ActorFamily;
 use render::{ColourOwner, OwnerSets, SeenColours, TileColours};
-use session::progress::{EnteredRoom, Progress, Version};
+use session::progress::{Condition, EnteredRoom, Progress, Version};
 use tilemap::Placement;
 use types::DoorwayId;
 
@@ -211,7 +211,12 @@ impl<'c> Entering<'c> {
         };
         entered.choose(
             run,
-            self.room.versions.iter().map(|version| version.condition),
+            &self
+                .room
+                .versions
+                .iter()
+                .map(|version| version.condition)
+                .collect::<Vec<Condition>>(),
         )
     }
 

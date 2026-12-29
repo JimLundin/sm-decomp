@@ -46,12 +46,11 @@ pub enum Version {
 
 impl EnteredRoom {
     #[must_use]
-    pub fn choose(
-        self,
-        progress: &Progress,
-        mut conditions: impl Iterator<Item = Condition>,
-    ) -> Version {
-        let Some(index) = conditions.position(|condition| condition.is_met(progress, self)) else {
+    pub fn choose(self, progress: &Progress, conditions: &[Condition]) -> Version {
+        let Some(index) = conditions
+            .iter()
+            .position(|condition| condition.is_met(progress, self))
+        else {
             return Version::Default;
         };
         Version::Conditional(index)
