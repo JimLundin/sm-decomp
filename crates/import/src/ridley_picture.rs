@@ -69,32 +69,50 @@ const BABIES: [BabyMap; 3] = [
     },
 ];
 
+#[derive(Clone)]
+struct BodyPair {
+    left: Vec<BodyPart>,
+    right: Vec<BodyPart>,
+}
+
+fn body_pair(
+    read: Reader<'_>,
+    look: RidleyLook,
+    contacts: &mut ContactFamily,
+) -> Result<BodyPair, Refused> {
+    let maps = BODIES
+        .into_iter()
+        .find(|maps| maps.look == look)
+        .ok_or_else(|| read.refused(Why::Unknown))?;
+    Ok(BodyPair {
+        left: extended(read, Place::new(BANK, maps.left), 4, contacts)?,
+        right: extended(read, Place::new(BANK, maps.right), 4, contacts)?,
+    })
+}
+
+fn baby_figure(baby: Reader<'_>, look: BabyLook) -> Result<SpriteFigure, Refused> {
+    let offset = BABIES
+        .into_iter()
+        .find(|map| map.look == look)
+        .map(|map| map.offset)
+        .ok_or_else(|| baby.refused(Why::Unknown))?;
+    let simple = baby.spritemap(Place::new(BANK, offset))?;
+    if simple.entries.len() == 5 {
+        simple.figure().ok_or_else(|| baby.refused(Why::Range))
+    } else {
+        Err(baby.refused(Why::Layout))
+    }
+}
+
 pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
     let read = Reader::new(rom, "Ceres Ridley art");
     let mut contacts = ContactFamily::default();
-    let mut bodies = EnumMap::default();
-    let mut right = EnumMap::default();
-    for BodyMaps {
-        look,
-        left,
-        right: other,
-    } in BODIES
-    {
-        bodies[look] = extended(read, Place::new(BANK, left), 4, &mut contacts)?;
-        right[look] = extended(read, Place::new(BANK, other), 4, &mut contacts)?;
-    }
+    let pairs = EnumMap::try_from_fn(|look| body_pair(read, look, &mut contacts))?;
+    let bodies = pairs.clone().map(|_, pair| pair.left);
+    let right = pairs.map(|_, pair| pair.right);
     let front = extended(read, Place::new(BANK, 0xead7), 1, &mut contacts)?;
     let baby = read.record("Ceres Ridley baby");
-    let mut babies = EnumMap::from_fn(|_| SpriteFigure::EMPTY);
-    for BabyMap { look, offset } in BABIES {
-        let simple = baby.spritemap(Place::new(BANK, offset))?;
-        if simple.entries.len() == 5 {
-            Ok(())
-        } else {
-            Err(baby.refused(Why::Layout))
-        }?;
-        babies[look] = simple.figure().ok_or_else(|| baby.refused(Why::Range))?;
-    }
+    let babies = EnumMap::try_from_fn(|look| baby_figure(baby, look))?;
     let link = |offset| {
         simple(
             read.record("Ceres Ridley tail links"),
