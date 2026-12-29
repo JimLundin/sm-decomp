@@ -1,4 +1,4 @@
-use super::import;
+use super::{Scene, import};
 use crate::reader::{Refused, Why};
 use crate::rom::{Lorom, TestPatch, blank_image, patched_image};
 use data::assets::flight::{Drifter, Keystroke, SpriteWrap, VortexLook};
@@ -103,23 +103,7 @@ const DRIFT_INSTRUCTIONS: [DriftInstructions; 3] = [
     },
 ];
 
-fn scene() -> Image {
-    let mut image = Image::new();
-    for LoadWord { instruction, value } in LOAD_WORDS {
-        image.load(instruction, value);
-    }
-    for offset in [0xbf22, 0xbf28, 0xbf4c, 0xbf52, 0xbf76, 0xbf7c] {
-        image.load(offset, 0x0011);
-    }
-    for offset in [0xbfb3, 0xbfb9, 0xbea2, 0xbea8] {
-        image.load(offset, 0x0022);
-    }
-    for DriftInstructions { advance, mask } in DRIFT_INSTRUCTIONS {
-        image.put(0x8b, advance, &[0x18, 0x69, 0x00, 0x01]);
-        image.put(0x8b, mask, &[0x29, 0xff, 0x01]);
-    }
-    image.put(0x8b, 0xbfc9, &[0x38, 0xe9, 0x00, 0x02]);
-    image.put(0x8b, 0xbfd6, &[0x9d]);
+fn put_sprite_art(image: &mut Image) {
     image.put(0x8b, 0xcf69 + 4, &[0x00, 0x90]);
     image.put(
         0x8c,
@@ -144,7 +128,49 @@ fn scene() -> Image {
     for palette in [0xbe95, 0xbf2e, 0xbf58, 0xbf82, 0xbfbf, 0xbeae] {
         image.load(palette, 0x0200);
     }
+}
+
+fn scene() -> Image {
+    let mut image = Image::new();
+    for LoadWord { instruction, value } in LOAD_WORDS {
+        image.load(instruction, value);
+    }
+    for offset in [0xbf22, 0xbf28, 0xbf4c, 0xbf52, 0xbf76, 0xbf7c] {
+        image.load(offset, 0x0011);
+    }
+    for offset in [0xbfb3, 0xbfb9, 0xbea2, 0xbea8] {
+        image.load(offset, 0x0022);
+    }
+    for DriftInstructions { advance, mask } in DRIFT_INSTRUCTIONS {
+        image.put(0x8b, advance, &[0x18, 0x69, 0x00, 0x01]);
+        image.put(0x8b, mask, &[0x29, 0xff, 0x01]);
+    }
+    image.put(0x8b, 0xbfc9, &[0x38, 0xe9, 0x00, 0x02]);
+    image.put(0x8b, 0xbfd6, &[0x9d]);
+    put_sprite_art(&mut image);
     image
+}
+
+fn check_vortex(scene: &Scene) {
+    assert_eq!(
+        scene.vortex.0,
+        [
+            Step::Show {
+                shows: VortexLook::First,
+                hold: Frames::new(2).unwrap()
+            },
+            Step::Show {
+                shows: VortexLook::Second,
+                hold: Frames::new(3).unwrap()
+            },
+            Step::Goto(StepIndex(0)),
+        ]
+    );
+    let first = scene.looks.vortex[VortexLook::Second].pieces().first();
+    assert_eq!(
+        first.map(|piece| (piece.offset.x(), piece.offset.y())),
+        Some((-2, -3))
+    );
 }
 
 #[test]
@@ -181,25 +207,7 @@ fn the_scene_is_read_where_its_code_holds_it() {
     );
     assert_eq!(hold.get(), 5);
     assert_eq!(pause.get(), 7);
-    assert_eq!(
-        scene.vortex.0,
-        [
-            Step::Show {
-                shows: VortexLook::First,
-                hold: Frames::new(2).unwrap()
-            },
-            Step::Show {
-                shows: VortexLook::Second,
-                hold: Frames::new(3).unwrap()
-            },
-            Step::Goto(StepIndex(0)),
-        ]
-    );
-    let first = scene.looks.vortex[VortexLook::Second].pieces().first();
-    assert_eq!(
-        first.map(|piece| (piece.offset.x(), piece.offset.y())),
-        Some((-2, -3))
-    );
+    check_vortex(&scene);
 }
 
 #[test]
