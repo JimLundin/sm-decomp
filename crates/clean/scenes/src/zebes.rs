@@ -15,8 +15,8 @@ pub use entry::HandOn;
 pub use flight::{FrameAdvance, step};
 pub use render::CinematicView;
 pub use report::{
-    BeginLandingSiteLoad, ColourEffectRequest, LandingHandoff, Requests, RestoreFullEnergy,
-    SpriteDraw, StartingPalette, ZebesPublication, ZebesReport,
+    ColourEffectRequest, EnergyRequest, LandingHandoff, LandingSiteRequest, Requests, SpriteDraw,
+    StartingPalette, ZebesPublication, ZebesReport,
 };
 pub use state::{
     CaptionAge, MosaicWidth, PictureMotion, PlacedPictures, QuarterBeat, UpwardSpeed, ZebesPicture,
