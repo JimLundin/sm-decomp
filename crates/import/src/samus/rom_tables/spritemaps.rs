@@ -28,22 +28,14 @@ pub(in crate::samus) fn load(rom: Lorom<'_>) -> Result<SamusSpritemaps, Refused>
     targets.retain(|&pointer| pointer != 0);
     targets.sort_unstable();
     targets.dedup();
+    let sprites = read.record("Samus spritemap");
     let maps = targets
         .iter()
-        .map(|&pointer| {
-            read.record("Samus spritemap")
-                .spritemap(RomAddress::new(BANK, pointer))
-        })
+        .map(|&pointer| sprites.spritemap(RomAddress::new(BANK, pointer)))
         .collect::<Result<Vec<data::spritemap::Spritemap>, Refused>>()?;
     let pointers = raw
         .iter()
-        .map(|&pointer| {
-            if pointer == 0 {
-                None
-            } else {
-                targets.binary_search(&pointer).ok()
-            }
-        })
+        .map(|pointer| targets.binary_search(pointer).ok())
         .collect();
     let offsets = PositionOffsets {
         landing: read
