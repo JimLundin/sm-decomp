@@ -45,11 +45,11 @@ impl WramWord {
     }
 }
 
-pub const NMI_FRAME_COUNTER_INCLUDING_LAG: WramWord = WramWord {
+pub const NMI_TOTAL_FRAMES: WramWord = WramWord {
     name: "NMI_FRAME_COUNTER_INCLUDING_LAG",
     offset: 0x05B8,
 };
-pub const NMI_FRAME_COUNTER_WORD: WramWord = WramWord {
+pub const NMI_FRAME_COUNTER: WramWord = WramWord {
     name: "NMI_FRAME_COUNTER_WORD",
     offset: 0x05B6,
 };
@@ -128,12 +128,12 @@ pub const OAM: WramBlock = WramBlock {
     len: 0x0220,
 };
 
-pub const ROOM_WIDTH_IN_BLOCKS: WramWord = WramWord {
+pub const ROOM_BLOCK_WIDTH: WramWord = WramWord {
     name: "ROOM_WIDTH_IN_BLOCKS",
     offset: 0x07A5,
 };
 
-pub const ROOM_HEIGHT_IN_BLOCKS: WramWord = WramWord {
+pub const ROOM_BLOCK_HEIGHT: WramWord = WramWord {
     name: "ROOM_HEIGHT_IN_BLOCKS",
     offset: 0x07A7,
 };
@@ -441,19 +441,19 @@ pub const CUSTOM_BACKGROUND: WramBlock = WramBlock {
     offset: 0x1_9602,
     len: 0x6400,
 };
-pub const SAMUS_PREV_X_POS: WramWord = WramWord {
+pub const SAMUS_PREV_X: WramWord = WramWord {
     name: "SAMUS_PREV_X_POS",
     offset: 0x0B10,
 };
-pub const SAMUS_PREV_X_SUBPOS: WramWord = WramWord {
+pub const SAMUS_PREV_SUBX: WramWord = WramWord {
     name: "SAMUS_PREV_X_SUBPOS",
     offset: 0x0B12,
 };
-pub const SAMUS_PREV_Y_POS: WramWord = WramWord {
+pub const SAMUS_PREV_Y: WramWord = WramWord {
     name: "SAMUS_PREV_Y_POS",
     offset: 0x0B14,
 };
-pub const SAMUS_PREV_Y_SUBPOS: WramWord = WramWord {
+pub const SAMUS_PREV_SUBY: WramWord = WramWord {
     name: "SAMUS_PREV_Y_SUBPOS",
     offset: 0x0B16,
 };
@@ -495,7 +495,7 @@ pub const VRAM_WRITE_QUEUE: WramBlock = WramBlock {
     len: 0x0200,
 };
 
-pub const VRAM_WRITE_QUEUE_TAIL: WramWord = WramWord {
+pub const VRAM_QUEUE_TAIL: WramWord = WramWord {
     name: "VRAM_WRITE_QUEUE_TAIL",
     offset: 0x0330,
 };
@@ -752,27 +752,27 @@ pub const SAMUS_Y_DIR: WramWord = WramWord {
     name: "SAMUS_Y_DIR",
     offset: 0x0B36,
 };
-pub const SAMUS_HAS_MOMENTUM_FLAG: WramWord = WramWord {
+pub const SAMUS_MOMENTUM_FLAG: WramWord = WramWord {
     name: "SAMUS_HAS_MOMENTUM_FLAG",
     offset: 0x0B3C,
 };
-pub const SAMUS_X_EXTRA_RUN_SPEED: WramWord = WramWord {
+pub const SAMUS_EXTRA_SPEED: WramWord = WramWord {
     name: "SAMUS_X_EXTRA_RUN_SPEED",
     offset: 0x0B42,
 };
-pub const SAMUS_X_EXTRA_RUN_SUBSPEED: WramWord = WramWord {
+pub const SAMUS_EXTRA_SUBSPEED: WramWord = WramWord {
     name: "SAMUS_X_EXTRA_RUN_SUBSPEED",
     offset: 0x0B44,
 };
-pub const SAMUS_X_BASE_SPEED: WramWord = WramWord {
+pub const SAMUS_BASE_SPEED: WramWord = WramWord {
     name: "SAMUS_X_BASE_SPEED",
     offset: 0x0B46,
 };
-pub const SAMUS_X_BASE_SUBSPEED: WramWord = WramWord {
+pub const SAMUS_BASE_SUBSPEED: WramWord = WramWord {
     name: "SAMUS_X_BASE_SUBSPEED",
     offset: 0x0B48,
 };
-pub const SAMUS_X_ACCEL_MODE: WramWord = WramWord {
+pub const SAMUS_ACCEL_MODE: WramWord = WramWord {
     name: "SAMUS_X_ACCEL_MODE",
     offset: 0x0B4A,
 };
@@ -784,20 +784,20 @@ pub const SAMUS_PREV_POSE: WramWord = WramWord {
     name: "SAMUS_PREV_POSE",
     offset: 0x0A20,
 };
-pub const SAMUS_PREV_MOVEMENT_TYPE2: WramByte = WramByte {
+pub const SAMUS_PREV_MOVEMENT2: WramByte = WramByte {
     name: "SAMUS_PREV_MOVEMENT_TYPE2",
     offset: 0x0A23,
 };
-pub const SAMUS_LAST_DIFFERENT_POSE: WramWord = WramWord {
+pub const LAST_DIFFERENT_POSE: WramWord = WramWord {
     name: "SAMUS_LAST_DIFFERENT_POSE",
     offset: 0x0A24,
 };
-pub const SAMUS_LAST_DIFFERENT_POSE_MOVEMENT_TYPE: WramByte = WramByte {
+pub const LAST_DIFFERENT_MOVEMENT: WramByte = WramByte {
     name: "SAMUS_LAST_DIFFERENT_POSE_MOVEMENT_TYPE",
     offset: 0x0A27,
 };
 
-pub const SAMUS_ANIM_FRAME_TIMER: WramWord = WramWord {
+pub const SAMUS_ANIM_TIMER: WramWord = WramWord {
     name: "SAMUS_ANIM_FRAME_TIMER",
     offset: 0x0A94,
 };
@@ -817,11 +817,11 @@ pub const SLOW_GRAPPLE_SCROLLING: WramWord = WramWord {
     name: "SLOW_GRAPPLE_SCROLLING",
     offset: 0x0CF8,
 };
-pub const SAMUS_JUMP_HELD_FRAMES: WramWord = WramWord {
+pub const JUMP_HELD_FRAMES: WramWord = WramWord {
     name: "SAMUS_JUMP_HELD_FRAMES",
     offset: 0x0AF4,
 };
-pub const SAMUS_POSE_INPUT_HANDLER: WramWord = WramWord {
+pub const SAMUS_INPUT_HANDLER: WramWord = WramWord {
     name: "SAMUS_POSE_INPUT_HANDLER",
     offset: 0x0A60,
 };
@@ -1057,7 +1057,7 @@ pub const SAMUS_KNOCKBACK_DIRECTION: WramWord = WramWord {
     offset: 0x0A52,
 };
 
-pub const SAMUS_KNOCKBACK_X_DIRECTION: WramWord = WramWord {
+pub const SAMUS_KNOCKBACK_X: WramWord = WramWord {
     name: "SAMUS_KNOCKBACK_X_DIRECTION",
     offset: 0x0A54,
 };
@@ -1160,7 +1160,7 @@ pub const CRATERIA_MAP_STATION: WramByte = WramByte {
     offset: 0xD908,
 };
 
-pub const SAMUS_PREV_MOVEMENT_TYPE: WramByte = WramByte {
+pub const SAMUS_PREV_MOVEMENT: WramByte = WramByte {
     name: "SAMUS_PREV_MOVEMENT_TYPE",
     offset: 0x0A11,
 };
@@ -1170,12 +1170,12 @@ pub const NUM_DEMO_SETS: WramByte = WramByte {
     offset: 0x1F59,
 };
 
-pub const SOUND_3_QUEUE_START: WramByte = WramByte {
+pub const SOUND3_QUEUE_START: WramByte = WramByte {
     name: "SOUND_3_QUEUE_START",
     offset: 0x0645,
 };
 
-pub const SOUND_3_QUEUE_END: WramByte = WramByte {
+pub const SOUND3_QUEUE_END: WramByte = WramByte {
     name: "SOUND_3_QUEUE_END",
     offset: 0x0648,
 };
@@ -1185,12 +1185,12 @@ pub const REG_HDMAEN: WramByte = WramByte {
     offset: 0x0085,
 };
 
-pub const DOOR_VRAM_UPDATE_DEST: WramWord = WramWord {
+pub const DOOR_VRAM_DEST: WramWord = WramWord {
     name: "DOOR_VRAM_UPDATE_DEST",
     offset: 0x05BE,
 };
 
-pub const DOOR_VRAM_UPDATE_SIZE: WramWord = WramWord {
+pub const DOOR_VRAM_SIZE: WramWord = WramWord {
     name: "DOOR_VRAM_UPDATE_SIZE",
     offset: 0x05C3,
 };

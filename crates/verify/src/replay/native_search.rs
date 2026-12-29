@@ -121,10 +121,10 @@ pub(crate) fn load(case: &Case, sources: &super::Sources) -> Result<Admission, O
             world,
             seed: seed_bytes,
         } = images(root, &pins_text)?;
-        let width = source::ROOM_WIDTH_IN_BLOCKS
+        let width = source::ROOM_BLOCK_WIDTH
             .read(&world)
             .map_err(|_| data_failure(None, "native search width"))?;
-        let height = source::ROOM_HEIGHT_IN_BLOCKS
+        let height = source::ROOM_BLOCK_HEIGHT
             .read(&world)
             .map_err(|_| data_failure(None, "native search height"))?;
         let content = super::ordinary::Content::load(&sources.rom)?;

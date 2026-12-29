@@ -1,6 +1,6 @@
 use super::{Outcome, data_failure, word};
 use crate::replay::{compare::Observation, hud};
-use crate::source::{HUD_TILEMAP, VRAM_WRITE_QUEUE_TAIL};
+use crate::source::{HUD_TILEMAP, VRAM_QUEUE_TAIL};
 use ::hud::Countdown;
 use game::production::Production;
 use game::production::blackout::{HudContent, LockedHud, State};
@@ -59,10 +59,7 @@ fn fields(
 
 pub(crate) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome> {
     let bad = || data_failure(Some(record.index), "pending shaft HUD");
-    let pending = match VRAM_WRITE_QUEUE_TAIL
-        .read(&record.wram)
-        .map_err(|_| bad())?
-    {
+    let pending = match VRAM_QUEUE_TAIL.read(&record.wram).map_err(|_| bad())? {
         0 => Ok(Vec::new()),
         7 => Ok(HUD_TILEMAP.read(&record.wram).map_err(|_| bad())?.to_vec()),
         _ => Err(bad()),

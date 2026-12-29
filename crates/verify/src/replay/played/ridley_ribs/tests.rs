@@ -12,8 +12,8 @@ use super::{
     STRIP_WORDS, UPPER_FIELD, Video, admit, clock_fields, data_failure, decode_clock, picture,
     span, strip,
 };
+use crate::source::VRAM_QUEUE_TAIL;
 use crate::source::VRAM_WRITE_QUEUE;
-use crate::source::VRAM_WRITE_QUEUE_TAIL;
 use actors::bosses::ridley::fight::{RibLook, ribs::RibWait};
 use data::dma::GraphicsRef;
 const STRIP_BYTES: u16 = 64;
@@ -128,7 +128,7 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
                 2,
                 "two native ribs descriptors at fight cut {cut}"
             );
-            assert_eq!(VRAM_WRITE_QUEUE_TAIL.read(&record.wram).unwrap(), 0);
+            assert_eq!(VRAM_QUEUE_TAIL.read(&record.wram).unwrap(), 0);
             let revealed = match clock.beat {
                 RibBeat::Opening => RibLook::Closed,
                 RibBeat::Wide | RibBeat::Closed => RibLook::PartlyOpen,

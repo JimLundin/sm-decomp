@@ -670,7 +670,7 @@ fn discovery_seed(
         super::word(&seed.wram, super::source::SAMUS_MISSILES).unwrap();
     intro.actors.battle = None;
     let clock = Some(super::FrameClock::opening(
-        super::word(&seed.wram, super::source::NMI_FRAME_COUNTER_WORD).unwrap(),
+        super::word(&seed.wram, super::source::NMI_FRAME_COUNTER).unwrap(),
         frame::random(&seed.wram).unwrap(),
     ));
 

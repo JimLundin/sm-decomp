@@ -133,7 +133,7 @@ fn expected(wram: &[u8], content: &appearance::Content) -> Result<ExpectedCut, O
     .size();
     let vertical = fixed_quantity("movement.vertical_speed", magnitude);
     let latest = recorded_pose(wram, crate::source::SAMUS_PREV_POSE, LATEST)?;
-    let older = recorded_pose(wram, crate::source::SAMUS_LAST_DIFFERENT_POSE, OLDER)?;
+    let older = recorded_pose(wram, crate::source::LAST_DIFFERENT_POSE, OLDER)?;
     let body = body_fields(types::Radius {
         x: Wrapping(field(wram, "Samus sampled half-width", 0x0afe)?),
         y: Wrapping(field(wram, "Samus sampled half-height", 0x0b00)?),
