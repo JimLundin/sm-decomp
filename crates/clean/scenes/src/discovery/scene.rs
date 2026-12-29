@@ -100,9 +100,8 @@ pub struct DiscoveryScene {
 }
 
 fn has_valid_ids(ids: &[PieceId], limit: usize) -> bool {
-    let mut seen = BTreeSet::new();
-    ids.iter()
-        .all(|&PieceId(id)| usize::from(id) < limit && seen.insert(id))
+    let distinct: BTreeSet<u8> = ids.iter().map(|&PieceId(id)| id).collect();
+    distinct.len() == ids.len() && ids.iter().all(|&PieceId(id)| usize::from(id) < limit)
 }
 
 impl DiscoveryScene {
