@@ -615,13 +615,16 @@ fn wait(frames: u16) -> Frames {
 }
 
 fn quarter(n: Option<u8>) -> Quarter {
-    match n.expect("an opening or a closing names its step") {
-        1 => Quarter::First,
-        2 => Quarter::Second,
-        3 => Quarter::Third,
-        4 => Quarter::Fourth,
-        number => panic!("step {number} is not 1 to 4"),
-    }
+    let number = n.expect("an opening or a closing names its step");
+    let quarter = match number {
+        1 => Some(Quarter::First),
+        2 => Some(Quarter::Second),
+        3 => Some(Quarter::Third),
+        4 => Some(Quarter::Fourth),
+        _ => None,
+    };
+    assert_ne!(quarter, None, "step {number} is not 1 to 4");
+    quarter.unwrap()
 }
 
 const fn step(quarter: Quarter) -> u8 {
@@ -746,12 +749,13 @@ fn rules(row: &RulesRow) -> Rules {
 
 fn door_variant(kind: DoorKind, facing: Side) -> DoorVariant {
     match (kind, facing) {
-        (DoorKind::Door, direction) => DoorVariant::ordinary(direction),
-        (DoorKind::GetawayWall, direction) => DoorVariant::wall(direction),
-        (DoorKind::RidleyDoor, Side::Right) => DoorVariant::RidleyDoor,
-        (DoorKind::ShaftDoor, Side::Left) => DoorVariant::ShaftDoor,
-        _ => panic!("the shaft and Ridley doors have fixed facings"),
+        (DoorKind::Door, direction) => Some(DoorVariant::ordinary(direction)),
+        (DoorKind::GetawayWall, direction) => Some(DoorVariant::wall(direction)),
+        (DoorKind::RidleyDoor, Side::Right) => Some(DoorVariant::RidleyDoor),
+        (DoorKind::ShaftDoor, Side::Left) => Some(DoorVariant::ShaftDoor),
+        _ => None,
     }
+    .expect("the shaft and Ridley doors have fixed facings")
 }
 
 fn door(row: &DoorRow, before: &PhaseRow) -> CeresDoor {
@@ -1353,26 +1357,30 @@ fn ridley_phase_row(phase: RidleyPhase) -> RidleyPhaseRow {
 }
 
 fn ridley_phase_name(phase: RidleyPhase) -> RidleyPhaseName {
+    room_phase_name(phase).expect("the flyby has its own result row")
+}
+
+fn room_phase_name(phase: RidleyPhase) -> Option<RidleyPhaseName> {
     match phase {
-        RidleyPhase::Awake => RidleyPhaseName::Awake,
-        RidleyPhase::BodyFading { .. } => RidleyPhaseName::BodyFading,
-        RidleyPhase::EyeFading { .. } => RidleyPhaseName::EyeFading,
-        RidleyPhase::FakeRetreat => RidleyPhaseName::FakeRetreat,
-        RidleyPhase::Retreating => RidleyPhaseName::Retreating,
-        RidleyPhase::Getaway(GetawayState::GetawayReady(_)) => RidleyPhaseName::GetawayReady,
-        RidleyPhase::Getaway(_) => panic!("the flyby has its own result row"),
-        RidleyPhase::CoastingAbove(_) => RidleyPhaseName::CoastingAbove,
-        RidleyPhase::Attacking(Attack::Fireballs) => RidleyPhaseName::Fireballs,
-        RidleyPhase::Attacking(Attack::Lunge) => RidleyPhaseName::Lunge,
-        RidleyPhase::Attacking(Attack::Swoop) => RidleyPhaseName::Swoop,
-        RidleyPhase::InFlight(FlightPhase::TakingOff) => RidleyPhaseName::TakingOff,
-        RidleyPhase::InFlight(FlightPhase::Hovering) => RidleyPhaseName::Hovering,
-        RidleyPhase::InFlight(FlightPhase::Rising) => RidleyPhaseName::Rising,
-        RidleyPhase::InFlight(FlightPhase::Slowing) => RidleyPhaseName::Slowing,
-        RidleyPhase::Holding => RidleyPhaseName::Holding,
-        RidleyPhase::ReadyToRoar { .. } => RidleyPhaseName::ReadyToRoar,
-        RidleyPhase::Roaring { .. } => RidleyPhaseName::Roaring,
-        RidleyPhase::Waiting { .. } => RidleyPhaseName::Waiting,
+        RidleyPhase::Awake => Some(RidleyPhaseName::Awake),
+        RidleyPhase::BodyFading { .. } => Some(RidleyPhaseName::BodyFading),
+        RidleyPhase::EyeFading { .. } => Some(RidleyPhaseName::EyeFading),
+        RidleyPhase::FakeRetreat => Some(RidleyPhaseName::FakeRetreat),
+        RidleyPhase::Retreating => Some(RidleyPhaseName::Retreating),
+        RidleyPhase::Getaway(GetawayState::GetawayReady(_)) => Some(RidleyPhaseName::GetawayReady),
+        RidleyPhase::Getaway(_) => None,
+        RidleyPhase::CoastingAbove(_) => Some(RidleyPhaseName::CoastingAbove),
+        RidleyPhase::Attacking(Attack::Fireballs) => Some(RidleyPhaseName::Fireballs),
+        RidleyPhase::Attacking(Attack::Lunge) => Some(RidleyPhaseName::Lunge),
+        RidleyPhase::Attacking(Attack::Swoop) => Some(RidleyPhaseName::Swoop),
+        RidleyPhase::InFlight(FlightPhase::TakingOff) => Some(RidleyPhaseName::TakingOff),
+        RidleyPhase::InFlight(FlightPhase::Hovering) => Some(RidleyPhaseName::Hovering),
+        RidleyPhase::InFlight(FlightPhase::Rising) => Some(RidleyPhaseName::Rising),
+        RidleyPhase::InFlight(FlightPhase::Slowing) => Some(RidleyPhaseName::Slowing),
+        RidleyPhase::Holding => Some(RidleyPhaseName::Holding),
+        RidleyPhase::ReadyToRoar { .. } => Some(RidleyPhaseName::ReadyToRoar),
+        RidleyPhase::Roaring { .. } => Some(RidleyPhaseName::Roaring),
+        RidleyPhase::Waiting { .. } => Some(RidleyPhaseName::Waiting),
     }
 }
 
@@ -1910,12 +1918,14 @@ enum LagRow {
 }
 
 fn swing_pace(pace: u8) -> SwingPace {
-    match pace {
-        1 => SwingPace::Slow,
-        2 => SwingPace::Quick,
-        8 => SwingPace::Whip,
-        unknown => panic!("unknown swing pace {unknown}"),
-    }
+    let known = match pace {
+        1 => Some(SwingPace::Slow),
+        2 => Some(SwingPace::Quick),
+        8 => Some(SwingPace::Whip),
+        _ => None,
+    };
+    assert_ne!(known, None, "unknown swing pace {pace}");
+    known.unwrap()
 }
 
 impl FlightTailRow {
@@ -2046,16 +2056,17 @@ fn vent(row: &VentRow, programs: &VentPrograms) -> Vent {
     let program = programs.for_facing(facing);
     let wait = || first_puff_wait(u8::try_from(row.hold.get()).ok());
     let phase = match (row.phase, row.row) {
-        (VentPhaseName::AwaitingFirstPuff, None) => VentPhase::AwaitingFirstPuff(wait()),
-        (VentPhaseName::Placed, None) => VentPhase::Placed(wait()),
-        (VentPhaseName::Puffing, Some(index)) => {
-            VentPhase::Playing(program.puff_cursor(index, row.hold).unwrap())
-        }
+        (VentPhaseName::AwaitingFirstPuff, None) => Some(VentPhase::AwaitingFirstPuff(wait())),
+        (VentPhaseName::Placed, None) => Some(VentPhase::Placed(wait())),
+        (VentPhaseName::Puffing, Some(index)) => Some(VentPhase::Playing(
+            program.puff_cursor(index, row.hold).unwrap(),
+        )),
         (VentPhaseName::Resting, None) => {
-            VentPhase::Playing(program.rest_cursor(row.hold).unwrap())
+            Some(VentPhase::Playing(program.rest_cursor(row.hold).unwrap()))
         }
-        _ => panic!("only a visible vent names its show row"),
-    };
+        _ => None,
+    }
+    .expect("only a visible vent names its show row");
     Vent {
         facing,
         position: point(row.position),
@@ -3026,6 +3037,12 @@ struct FightPictureResult {
 impl FightPictureVector {
     fn inputs(&self) -> FightPictureInputs {
         let [remaining, turn] = self.hurt.unwrap_or_default();
+        let half = match turn {
+            0 | 1 => Some(FlashHalf::First),
+            2 | 3 => Some(FlashHalf::Second),
+            _ => None,
+        };
+        assert_ne!(half, None, "{}: invalid flash turn", self.id);
         FightPictureInputs {
             facing: match self.facing.unwrap_or(PictureFacing::Front) {
                 PictureFacing::Left => FightFacing::Left,
@@ -3036,11 +3053,7 @@ impl FightPictureVector {
             flash: FightFlash {
                 remaining,
                 accepted_shots: self.hits.unwrap_or_default(),
-                half: match turn {
-                    0 | 1 => FlashHalf::First,
-                    2 | 3 => FlashHalf::Second,
-                    _ => panic!("{}: invalid flash turn", self.id),
-                },
+                half: half.unwrap(),
             },
         }
     }
