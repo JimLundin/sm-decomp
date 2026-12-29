@@ -469,6 +469,45 @@ fn with_block(
 fn terrain_refusal_rolls_back_firing_and_a_staged_muzzle_impact_before_retry() {
     use data::level::{BlockKind, Bts};
 
+    let muzzle_top = 7 * 16 + 10;
+    let flight_bottom = 8 * 16 + 8;
+    let cells = muzzle_cells(muzzle_top);
+    let accepted_world = QuietBeamWorld::new(16, 16, &cells).unwrap();
+
+    for refused_cell in [muzzle_top, flight_bottom] {
+        let refused = with_block(&cells, refused_cell, BlockKind::SpecialAir(Bts(0)));
+        let refused_world = QuietBeamWorld::new(16, 16, &refused).unwrap();
+        let fixture = admit(projectiles::State {
+            cooldown: projectiles::ShotCooldown(1),
+            ..state(128, 2)
+        });
+        let mut production = fixture.production;
+        let before = production.state().clone();
+        let saved = production.save().unwrap();
+        assert_eq!(
+            muzzle_advance(&mut production, &refused_world),
+            Err(ProductionFault::Unsupported(Unsupported::ReactiveBeamWorld))
+        );
+        assert_eq!(production.state(), &before);
+        assert_eq!(production.save().unwrap(), saved);
+
+        let mut restored = Production::restore(&saved, fixture.content, fixture.rules).unwrap();
+        let retry = muzzle_advance(&mut production, &accepted_world).unwrap();
+        assert_eq!(
+            muzzle_advance(&mut restored, &accepted_world),
+            Ok(retry.clone())
+        );
+        assert_eq!(production.state(), restored.state());
+        assert_eq!(production.save().unwrap(), restored.save().unwrap());
+        assert_muzzle_retry(retry.projectiles);
+        assert_impact_held(production.world().projectiles.as_deref().unwrap());
+    }
+}
+
+fn muzzle_advance(
+    production: &mut Production,
+    world: &QuietBeamWorld,
+) -> Result<crate::production::Bus, ProductionFault> {
     let input = firing(projectiles::CannonInput {
         shoot: projectiles::ShootButton::Held,
         pending_aim: Some(FiringDirection::Right),
@@ -476,89 +515,65 @@ fn terrain_refusal_rolls_back_firing_and_a_staged_muzzle_impact_before_retry() {
         ..cannon(projectiles::MuzzleAim::Forbidden)
     });
     let contacts = [opportunity(0, door(132))];
-    let advance = |production: &mut Production, world: &QuietBeamWorld| {
-        production.advance(
-            Opportunity {
-                input: &input,
-                world,
-                contacts: &contacts,
-            }
-            .into(),
-        )
-    };
-    let muzzle_top = 7 * 16 + 10;
+    production.advance(
+        Opportunity {
+            input: &input,
+            world,
+            contacts: &contacts,
+        }
+        .into(),
+    )
+}
+
+fn muzzle_cells(muzzle_top: usize) -> Vec<data::level::BlockKind> {
+    use data::level::{BlockKind, Bts};
     let muzzle_bottom = 8 * 16 + 10;
-    let flight_bottom = 8 * 16 + 8;
     let muzzle = with_block(&open_cells(), muzzle_top, BlockKind::Solid(Bts(0)));
-    let cells = with_block(&muzzle, muzzle_bottom, BlockKind::Solid(Bts(0)));
-    let accepted_world = QuietBeamWorld::new(16, 16, &cells).unwrap();
+    with_block(&muzzle, muzzle_bottom, BlockKind::Solid(Bts(0)))
+}
 
-    for refused_cell in [muzzle_top, flight_bottom] {
-        let refused = with_block(&cells, refused_cell, BlockKind::SpecialAir(Bts(0)));
-        let refused_world = QuietBeamWorld::new(16, 16, &refused).unwrap();
-        let initial = projectiles::State {
-            cooldown: projectiles::ShotCooldown(1),
-            ..state(128, 2)
-        };
-        let ProjectileFixture {
-            mut production,
-            content,
-            rules,
-        } = admit(initial);
-        let before = production.state().clone();
-        let saved = production.save().unwrap();
-        assert_eq!(
-            advance(&mut production, &refused_world),
-            Err(ProductionFault::Unsupported(Unsupported::ReactiveBeamWorld))
-        );
-        assert_eq!(production.state(), &before);
-        assert_eq!(production.save().unwrap(), saved);
+fn assert_muzzle_retry(projectiles: Option<ProjectileOutputs>) {
+    let output = projectiles
+        .and_then(ProjectileOutputs::contact)
+        .expect("projectile contact");
+    assert_eq!(output.events, muzzle_retry_events());
+    assert_eq!(output.contacts.len(), 1);
+    assert_eq!(
+        output.contacts.first().map(|contact| contact.consumed),
+        Some(Some(projectiles::ShotSlot::Slot0))
+    );
+}
 
-        let mut restored = Production::restore(&saved, content, rules).unwrap();
-        let retry = advance(&mut production, &accepted_world).unwrap();
-        assert_eq!(advance(&mut restored, &accepted_world), Ok(retry.clone()));
-        assert_eq!(production.state(), restored.state());
-        assert_eq!(production.save().unwrap(), restored.save().unwrap());
-        let output = retry
-            .projectiles
-            .and_then(ProjectileOutputs::contact)
-            .expect("projectile contact");
-        assert_eq!(
-            output.events,
-            Vec::from([
-                projectiles::Event::FireSound {
-                    slot: projectiles::ShotSlot::Slot1,
-                    offer: sound::EffectOffer::usual(sound::CueId::Beam),
-                },
-                projectiles::Event::Protection(collision::ProtectionFrames(10)),
-                projectiles::Event::PendingAimConsumed,
-                projectiles::Event::ImpactSound {
-                    slot: projectiles::ShotSlot::Slot1,
-                    offer: sound::EffectOffer::usual(sound::CueId::BeamImpact),
-                },
-                projectiles::Event::Trail {
-                    slot: projectiles::ShotSlot::Slot0,
-                    position: at_centre(128, 0),
-                    picture: Some(projectiles::PictureId(0)),
-                    appearance: None,
-                }
-            ])
-        );
-        assert_eq!(output.contacts.len(), 1);
-        assert_eq!(
-            output.contacts.first().map(|contact| contact.consumed),
-            Some(Some(projectiles::ShotSlot::Slot0))
-        );
-        let held = production.world().projectiles.as_deref().unwrap();
-        assert_eq!(held.count, projectiles::ShotCount(2));
-        assert_eq!(held.cooldown, projectiles::ShotCooldown(25));
-        assert_eq!(
-            held.slots[projectiles::ShotSlot::Slot1],
-            projectiles::ShotState::Impact {
-                body: advanced_body(at_centre(162, 0), 0, impact_clip()),
-            }
-        );
-    }
+fn muzzle_retry_events() -> Vec<projectiles::Event> {
+    Vec::from([
+        projectiles::Event::FireSound {
+            slot: projectiles::ShotSlot::Slot1,
+            offer: sound::EffectOffer::usual(sound::CueId::Beam),
+        },
+        projectiles::Event::Protection(collision::ProtectionFrames(10)),
+        projectiles::Event::PendingAimConsumed,
+        projectiles::Event::ImpactSound {
+            slot: projectiles::ShotSlot::Slot1,
+            offer: sound::EffectOffer::usual(sound::CueId::BeamImpact),
+        },
+        projectiles::Event::Trail {
+            slot: projectiles::ShotSlot::Slot0,
+            position: at_centre(128, 0),
+            picture: Some(projectiles::PictureId(0)),
+            appearance: None,
+        },
+    ])
+}
+
+fn assert_impact_held(held: &projectiles::State) {
+    assert_eq!(held.count, projectiles::ShotCount(2));
+    assert_eq!(held.cooldown, projectiles::ShotCooldown(25));
+    assert_eq!(
+        held.slots[projectiles::ShotSlot::Slot1],
+        projectiles::ShotState::Impact {
+            body: advanced_body(at_centre(162, 0), 0, impact_clip()),
+        }
+    );
 }
 
 #[test]
