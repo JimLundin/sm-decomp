@@ -33,9 +33,11 @@ pub(super) struct WithDoors<'a> {
 
 impl<'a> WithDoors<'a> {
     pub(super) fn movement(&self) -> RoomWorld<'_> {
+        let RoomWorld { cells, content, .. } = self.geometry;
         RoomWorld {
+            cells,
+            content,
             enemies: &self.solid,
-            ..self.geometry
         }
     }
 

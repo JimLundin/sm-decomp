@@ -147,6 +147,7 @@ fn start() -> RoomSnapshot {
 fn falling_at(room: &State, her: Position) -> player::State {
     let movement = fixtures::samus();
     let vertical = movement.vertical;
+    let samus = room.samus;
     player::State {
         movement: player::movement::Samus {
             position: her,
@@ -157,7 +158,7 @@ fn falling_at(room: &State, her: Position) -> player::State {
             ..movement
         },
         figure: figure(),
-        ..room.samus
+        ..samus
     }
 }
 

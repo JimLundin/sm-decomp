@@ -74,18 +74,24 @@ impl SpriteDraw {
         }: PiecePlacement,
         row: impl Fn(i32) -> i32,
     ) {
-        self.pieces
-            .extend(map.entries.iter().map(|entry| SpritePiece {
+        self.pieces.extend(map.entries.iter().map(
+            |&SpritemapEntry {
+                 x,
+                 y,
+                 size,
+                 attributes,
+             }| SpritePiece {
                 at: Pair {
-                    x: origin.x.wrapping_add(i32::from(entry.x)),
-                    y: row(origin.y.wrapping_add(i32::from(entry.y.cast_signed()))),
+                    x: origin.x.wrapping_add(i32::from(x)),
+                    y: row(origin.y.wrapping_add(i32::from(y.cast_signed()))),
                 },
                 look: SpriteAttributes {
-                    palette: entry.attributes.palette | palette_bits,
-                    ..entry.attributes
+                    palette: attributes.palette | palette_bits,
+                    ..attributes
                 },
-                placing: Placing::Mapped(entry.size),
-            }));
+                placing: Placing::Mapped(size),
+            },
+        ));
     }
 
     pub fn lone(&mut self, at: ScreenPoint, look: SpriteAttributes) {
