@@ -170,16 +170,14 @@ struct SamusShape {
     push: Travel,
     #[serde(default)]
     leap: Travel,
-    #[serde(default)]
     motion: MotionGate,
     #[serde(default)]
     ascent: Ascent,
     placed: Option<u16>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
 enum MotionGate {
-    #[default]
     Runs,
     Held,
 }
@@ -530,7 +528,7 @@ room = { screens = [["Open"]], heights = { while_not_rising = 104, while_rising 
 lead = "Ahead"
 time = "Running"
 before = { camera = { x = 0x0000_0000, y = 0x0000_0000 }, seen = { x = 0x0000_0000, y = 0x0000_0000 } }
-samus = { position = { x = 0x0000_0000, y = 0x0000_0000 }, facing = "Right" }
+samus = { position = { x = 0x0000_0000, y = 0x0000_0000 }, facing = "Right", motion = "Runs" }
 after = { camera = { x = 0x0000_0000, y = 0x0000_0000 }, seen = { x = 0x0000_0000, y = 0x0000_0000 } }
 "#;
 
