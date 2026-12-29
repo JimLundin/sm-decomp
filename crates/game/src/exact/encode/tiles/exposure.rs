@@ -63,12 +63,13 @@ pub fn expose(
     looks: impl IntoIterator<Item = BlockLook>,
 ) {
     let front = place(Room(RoomTarget::Bg1Map));
-    let (layer, base) = match target {
-        ExposureTarget::Front => (&mut uploads.bg1, front),
-        ExposureTarget::Back { gap } => (
-            &mut uploads.bg2,
-            VramWord(types::bounded::subtract_words(front.0, gap.0)),
-        ),
+    let layer = match target {
+        ExposureTarget::Front => &mut uploads.bg1,
+        ExposureTarget::Back { .. } => &mut uploads.bg2,
+    };
+    let base = match target {
+        ExposureTarget::Front => front,
+        ExposureTarget::Back { gap } => VramWord(types::bounded::subtract_words(front.0, gap.0)),
     };
     let blocks: Vec<BlockLook> = looks.into_iter().collect();
     let parts = UploadParts::at(Tilemap { base }, placed.first_block, placed.axis);

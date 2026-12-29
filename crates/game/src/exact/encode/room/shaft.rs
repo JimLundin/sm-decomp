@@ -28,17 +28,32 @@ pub(crate) enum ObjectUpload<'a> {
     ShaftOverlay(&'a TileSheet),
 }
 
-pub(crate) fn queue_objects(batch: &mut NmiBatch, upload: &ObjectUpload<'_>) -> Option<()> {
-    let (sheet, target, layout) = match upload {
-        ObjectUpload::Beam(sheet) => (sheet, RoomTarget::BeamTiles, BEAM_LAYOUT),
-        ObjectUpload::ShaftOverlay(sheet) => {
-            let span = room_region(RoomRegion::ShaftOverlay);
-            (sheet, RoomTarget::ShaftOverlay, overlay_layout(span.len())?)
+impl ObjectUpload<'_> {
+    const fn sheet(&self) -> &TileSheet {
+        match self {
+            Self::Beam(sheet) | Self::ShaftOverlay(sheet) => sheet,
         }
-    };
-    let words = object_words(sheet, layout)?;
+    }
+
+    const fn target(&self) -> RoomTarget {
+        match self {
+            Self::Beam(_) => RoomTarget::BeamTiles,
+            Self::ShaftOverlay(_) => RoomTarget::ShaftOverlay,
+        }
+    }
+
+    fn layout(&self) -> Option<SheetLayout> {
+        match self {
+            Self::Beam(_) => Some(BEAM_LAYOUT),
+            Self::ShaftOverlay(_) => overlay_layout(room_region(RoomRegion::ShaftOverlay).len()),
+        }
+    }
+}
+
+pub(crate) fn queue_objects(batch: &mut NmiBatch, upload: &ObjectUpload<'_>) -> Option<()> {
+    let words = object_words(upload.sheet(), upload.layout()?)?;
     batch.vram.push(VramTransfer {
-        to: place(Room(target)),
+        to: place(Room(upload.target())),
         step: VramStep::Row,
         words,
     });
