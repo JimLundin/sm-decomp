@@ -5,13 +5,14 @@ use data::assets::zebes::{Colour, ColourEffect};
 use types::program::{Frames, Program, Step, StepIndex, clip};
 
 fn read(words: &[u16], ending: Ending) -> Result<ColourEffect, Refused> {
-    let mut bytes = vec![0; usize::from(PALETTES & 0x7f) * 0x8000];
-    bytes.extend(
-        [0u16, 0x8004, 0xc655, 10]
-            .into_iter()
-            .flat_map(u16::to_le_bytes),
-    );
-    bytes.extend(words.iter().copied().flat_map(u16::to_le_bytes));
+    let bytes: Vec<u8> = std::iter::repeat_n(0, usize::from(PALETTES & 0x7f) * 0x8000)
+        .chain(
+            [0u16, 0x8004, 0xc655, 10]
+                .into_iter()
+                .flat_map(u16::to_le_bytes),
+        )
+        .chain(words.iter().copied().flat_map(u16::to_le_bytes))
+        .collect();
     let reader = Reader::new(Lorom::new(&bytes), "test palette clip");
     effect(
         reader,

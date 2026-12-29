@@ -174,12 +174,12 @@ fn zebes_scene(read: Reader<'_>, drawings: &[DecodedDrawing; 7]) -> Result<Zebes
         pages: drawing_pages(read)?,
         planet: PlanetPictures {
             planet: planet.placement,
-            star_fields: enum_map::enum_map! {
-                StarField::First => first.placement,
-                StarField::Second => second.placement,
-                StarField::Third => third.placement,
-                StarField::Fourth => fourth.placement,
-            },
+            star_fields: enum_map::EnumMap::from_array([
+                first.placement,
+                second.placement,
+                third.placement,
+                fourth.placement,
+            ]),
             last_field: StarField::Fourth,
         },
         caption: CaptionContent {

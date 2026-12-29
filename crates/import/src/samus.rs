@@ -330,14 +330,15 @@ const TRANSITION_LAYOUT: PoseFrameLayout = PoseFrameLayout {
     frames_per_pose: 2,
 };
 
+const LAST_LANDING: u16 = FIRST_LANDING + 3;
+const LAST_TRANSITION: u16 = FIRST_TRANSITION + 0xB;
+
 fn source_y(
     movement: MovementType,
     pose: PoseId,
     source_frame: AnimationFrame,
     offsets: &PositionOffsets,
 ) -> Option<i16> {
-    const LAST_LANDING: u16 = FIRST_LANDING + 3;
-    const LAST_TRANSITION: u16 = FIRST_TRANSITION + 0xB;
     match (movement, pose.0, source_frame.signed()) {
         (MovementType::Standing, FACING_SCREEN_PRIMARY | FACING_SCREEN_SECONDARY, 2..) => Some(-1),
         (MovementType::Standing, FIRST_LANDING..=LAST_LANDING, _) => offsets
