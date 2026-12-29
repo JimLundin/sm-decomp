@@ -143,18 +143,12 @@ fn plan(
     used: SlotsUsed,
     requests: &[SpriteDrawRequest<'_>],
 ) -> SpriteContribution {
-    let mut entries = Vec::from_iter(requests.iter().map(|request| RequestEntry {
-        request,
-        outcome: SpriteRequestOutcome::MissingLayer,
-    }));
-    let mut listed = Vec::from_iter(entries.iter_mut().enumerate().filter_map(|(index, entry)| {
-        order
-            .place_of(entry.request.layer)
-            .map(|layer| ScheduledDraw {
-                layer,
-                index: SpriteRequestIndex(index),
-                entry,
-            })
+    let mut listed = Vec::from_iter(requests.iter().enumerate().filter_map(|(index, request)| {
+        order.place_of(request.layer).map(|layer| ScheduledDraw {
+            layer,
+            index: SpriteRequestIndex(index),
+            request,
+        })
     }));
     listed.sort_unstable_by(ScheduledDraw::drawn_before);
 
@@ -163,10 +157,10 @@ fn plan(
         used,
         writes: Vec::new(),
     };
-    for draw in listed {
-        draw.entry.outcome = draw_request(&mut drawing, draw.index, draw.entry.request);
-    }
-    let outcomes = entries.into_iter().map(|entry| entry.outcome).collect();
+    let drawn = Vec::from_iter(listed.iter().map(|draw| drawing.drawn(draw)));
+    let outcomes = (0..requests.len())
+        .map(|index| outcome_at(&drawn, SpriteRequestIndex(index)))
+        .collect();
     SpriteContribution {
         writes: drawing.writes,
         outcomes,
@@ -174,22 +168,29 @@ fn plan(
     }
 }
 
-struct RequestEntry<'a> {
-    request: &'a SpriteDrawRequest<'a>,
+fn outcome_at(drawn: &[DrawnRequest], index: SpriteRequestIndex) -> SpriteRequestOutcome {
+    match drawn.iter().find(|entry| entry.index == index) {
+        Some(entry) => entry.outcome,
+        None => SpriteRequestOutcome::MissingLayer,
+    }
+}
+
+struct DrawnRequest {
+    index: SpriteRequestIndex,
     outcome: SpriteRequestOutcome,
 }
 
-struct ScheduledDraw<'a, 'request> {
+struct ScheduledDraw<'request> {
     layer: usize,
     index: SpriteRequestIndex,
-    entry: &'a mut RequestEntry<'request>,
+    request: &'request SpriteDrawRequest<'request>,
 }
 
-impl ScheduledDraw<'_, '_> {
+impl ScheduledDraw<'_> {
     fn drawn_before(&self, other: &Self) -> core::cmp::Ordering {
         self.layer
             .cmp(&other.layer)
-            .then(self.entry.request.rank.cmp(&other.entry.request.rank))
+            .then(self.request.rank.cmp(&other.request.rank))
             .then(self.index.cmp(&other.index))
     }
 }
@@ -198,6 +199,15 @@ struct Drawing {
     rules: Rules,
     used: SlotsUsed,
     writes: Vec<SpritePlacedPiece>,
+}
+
+impl Drawing {
+    fn drawn(&mut self, draw: &ScheduledDraw<'_>) -> DrawnRequest {
+        DrawnRequest {
+            index: draw.index,
+            outcome: draw_request(self, draw.index, draw.request),
+        }
+    }
 }
 
 fn draw_request(
