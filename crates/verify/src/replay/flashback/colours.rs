@@ -40,26 +40,30 @@ impl Reached {
             .cgram
             .get(FLASH_CGRAM..PALETTE_SLOTS)
             .ok_or_else(|| data_failure(None, "flashback published sprite colours"))?;
-        Ok(self.observation(field, row.iter().copied()))
+        Ok(self.observation(field, row))
     }
 
     pub(super) fn produced(self, Palette(colours): &Palette, field: &str) -> Observation {
-        self.observation(
-            field,
-            colours.iter().skip(FLASH_CGRAM).copied().map(u16::from),
-        )
+        let shown = colours
+            .iter()
+            .skip(FLASH_CGRAM)
+            .copied()
+            .map(u16::from)
+            .collect::<Vec<u16>>();
+        self.observation(field, &shown)
     }
 
-    fn observation(self, field: &str, colours: impl Iterator<Item = u16>) -> Observation {
+    fn observation(self, field: &str, colours: &[u16]) -> Observation {
         let bytes = self
             .0
             .to_le_bytes()
             .into_iter()
             .chain(
                 colours
+                    .iter()
                     .enumerate()
                     .filter(|&(index, _)| self.0 & (1 << index) != 0)
-                    .flat_map(|(_, rgb)| (rgb & 0x7fff).to_le_bytes()),
+                    .flat_map(|(_, &rgb)| (rgb & 0x7fff).to_le_bytes()),
             )
             .collect::<Vec<u8>>();
         Observation {

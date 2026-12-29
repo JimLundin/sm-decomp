@@ -187,7 +187,7 @@ impl Captured {
             downward_speed_fp16: 0,
         }
         .observations();
-        fields.push(sequence(CLIP, [self.movement_floor_clipped_down_fp16]));
+        fields.push(sequence(CLIP, &[self.movement_floor_clipped_down_fp16]));
         fields.push(
             PositionEvidence {
                 x_fp16: self.body_before_fit_x_fp16,
@@ -227,7 +227,7 @@ impl PositionEvidence {
     }
 
     fn before_fit(self) -> Observation {
-        sequence(FIT, [self.x_fp16, self.y_fp16])
+        sequence(FIT, &[self.x_fp16, self.y_fp16])
     }
 }
 
@@ -246,10 +246,10 @@ impl BodyEvidence {
     }
 }
 
-fn sequence(field: &str, values: impl IntoIterator<Item = i64>) -> Observation {
+fn sequence(field: &str, values: &[i64]) -> Observation {
     Observation {
         field: field.to_owned(),
-        bytes: values.into_iter().flat_map(i64::to_le_bytes).collect(),
+        bytes: values.iter().copied().flat_map(i64::to_le_bytes).collect(),
     }
 }
 
@@ -289,7 +289,7 @@ pub(crate) fn actual(owner: &Production, outputs: &Outputs) -> Result<Vec<Observ
     let movement = &outputs.movement;
     fields.push(sequence(
         CLIP,
-        [travelled_fp16(movement.travelled[Direction::Down])],
+        &[travelled_fp16(movement.travelled[Direction::Down])],
     ));
     fields.push(PositionEvidence::from_position(movement.position_after_moves).before_fit());
     let response = movement.floor_response.map(|response| FloorEvidence {
@@ -340,8 +340,8 @@ fn published_calls(publications: &[Publication], shown_figure: Figure) -> Publis
 pub(crate) fn initial(owner: &Production) -> Result<Vec<Observation>, Outcome> {
     let StateFields { mut fields, .. } = StateFields::read(owner)?;
     fields.extend([
-        sequence(CLIP, []),
-        sequence(FIT, []),
+        sequence(CLIP, &[]),
+        sequence(FIT, &[]),
         Observation::encoded(RESPONSE, &None::<FloorEvidence>)?,
         Observation::encoded(OFFER, &Vec::<ContactPublication>::new())?,
         Observation::encoded(GRAPHICS, &Vec::<GraphicsPublication>::new())?,
