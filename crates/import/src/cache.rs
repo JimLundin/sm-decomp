@@ -19,7 +19,7 @@ pub fn install(rom: &Rom, file: &Path) -> Result<(), Fault> {
 
 fn replace(file: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let directory = match file.parent() {
-        Some(parent) if !parent.as_os_str().is_empty() => parent,
+        Some(parent) if parent.as_os_str() != std::ffi::OsStr::new("") => parent,
         _ => Path::new("."),
     };
     std::fs::create_dir_all(directory)?;

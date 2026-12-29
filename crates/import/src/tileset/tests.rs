@@ -60,22 +60,22 @@ fn a_tile_takes_each_pixel_from_a_bit_of_each_of_four_planes() {
     ];
     let pairs = [low_rows, high_rows];
     let bytes = pairs.as_flattened().as_flattened();
-    let tile = sheet(bytes, Depth::Four)
+    let Tile(pixels) = sheet(bytes, Depth::Four)
         .unwrap()
         .as_slice()
         .first()
         .copied()
         .expect("one tile");
-    assert_eq!(tile.0[0][..2], [1, 2]);
-    assert_eq!(tile.0[7][7], 12);
-    let lit = tile.0.iter().flatten().filter(|&&pixel| pixel != 0).count();
+    assert_eq!(pixels[0][..2], [1, 2]);
+    assert_eq!(pixels[7][7], 12);
+    let lit = pixels.iter().flatten().filter(|&&pixel| pixel != 0).count();
     assert_eq!(lit, 3);
 }
 
 #[test]
 fn tiles_looks_and_palettes_that_end_partway_are_refused() {
     assert_eq!(
-        sheet(&[0; 32], Depth::Four).map(|sheet| sheet.0.len()),
+        sheet(&[0; 32], Depth::Four).map(|sheet| sheet.as_slice().len()),
         Some(1)
     );
     assert_eq!(sheet(&[0; 32 + 1], Depth::Four), None);
