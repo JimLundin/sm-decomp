@@ -735,23 +735,46 @@ pub(crate) fn assert_escape_once() {
         language: Language::English,
         foreground: foreground(),
     };
-    let mut warning = WarningState::ready();
-    let mut activations = Vec::new();
-    for frame in 0..150 {
+    let start = EscapeRun {
+        warning: WarningState::ready(),
+        activations: Vec::new(),
+    };
+    let EscapeRun {
+        warning,
+        activations,
+    } = (0..150).fold(start, |run, frame| run.played(frame, playing, &content));
+    assert_eq!(warning.phase, WarningPhase::Escape);
+    assert_eq!(activations.len(), 1);
+    assert_eq!(activations.first().unwrap().defeat, CeresDefeat::MainBoss);
+}
+
+struct EscapeRun {
+    warning: WarningState,
+    activations: Vec<EscapeActivation>,
+}
+
+impl EscapeRun {
+    fn played(self, frame: u16, playing: WarningInputs, content: &WarningContent<'_, Art>) -> Self {
         let inputs = WarningInputs {
             finished: actors::population::inputs::GameFrames(frame),
             ..playing
         };
-        let effects = actors::warning::step_warning(&mut warning, inputs, &content);
-        if let Some(activation) = effects.activation {
-            activations.push(activation);
-            let saved = toml::to_string(&warning).unwrap();
-            warning = toml::from_str(&saved).unwrap();
+        let mut warning = self.warning;
+        let effects = actors::warning::step_warning(&mut warning, inputs, content);
+        match effects.activation {
+            Some(activation) => {
+                let saved = toml::to_string(&warning).unwrap();
+                Self {
+                    warning: toml::from_str(&saved).unwrap(),
+                    activations: self.activations.into_iter().chain([activation]).collect(),
+                }
+            }
+            None => Self {
+                warning,
+                activations: self.activations,
+            },
         }
     }
-    assert_eq!(warning.phase, WarningPhase::Escape);
-    assert_eq!(activations.len(), 1);
-    assert_eq!(activations.first().unwrap().defeat, CeresDefeat::MainBoss);
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq)]
