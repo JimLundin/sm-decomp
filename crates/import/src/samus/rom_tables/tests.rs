@@ -157,7 +157,12 @@ fn a_bad_movement_type_or_shot_names_its_pose() {
 }
 
 fn definition_with(offset: usize, byte: u8) -> [u8; DEFINITION_BYTES] {
-    std::array::from_fn(|index| if index == offset { byte } else { 0 })
+    crate::rom::patched_image(
+        &[0; DEFINITION_BYTES],
+        &[crate::rom::TestPatch::bytes(offset, &[byte])],
+    )
+    .try_into()
+    .unwrap()
 }
 
 const STANDING_FACING_LEFT: PoseDefinition = PoseDefinition {

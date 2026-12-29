@@ -43,8 +43,8 @@ impl TileDefinition {
     #[must_use]
     pub const fn second_source(&self) -> GraphicsRef {
         GraphicsRef {
+            bank: self.source.bank,
             offset: self.source.offset.wrapping_add(self.first),
-            ..self.source
         }
     }
 }
