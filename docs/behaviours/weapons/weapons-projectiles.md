@@ -561,7 +561,8 @@ encounter's burst request.
     `ShotSlot::DESCENDING`, `World`)
   - `ShotSpacing` (`CannonClock`, `ShotCooldown`, `ShotCooldown::run_down_cooldown`, `UpdateInput`)
 - [src/lib.rs](../../../crates/clean/projectiles/src/lib.rs)
-  - `BeamPictures` (`UpdatePass<'a, W>::clips`, `UpdatePass<'a, W>::update_slot`, `update_clip`)
+  - `BeamPictures` (`UpdatePass<'a, W>::clips`, `UpdatePass<'a, W>::update_slot`,
+    `ShotBody::advance_clip`)
   - `BeamTrail` (`Rules`, `UpdatePass<'a, W>::fly_beam`, `update_trail`)
   - `BeamVisibility` (`ScreenCentre::within_impact_width`, `ScreenOrigin::relative_centre`,
     `pictures`)
