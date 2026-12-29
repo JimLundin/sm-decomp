@@ -62,10 +62,8 @@ fn intro_states_round_trip() {
 
     round_trips(&scenes::playback::Handoff::Release);
     round_trips(&scenes::playback::SceneStart::Discovery);
-    round_trips(&(
-        scenes::playback::WholeX(178),
-        scenes::playback::CrossfadeCount(3),
-    ));
+    round_trips(&scenes::playback::WholeX(178));
+    round_trips(&scenes::playback::CrossfadeCount(3));
 }
 
 #[test]

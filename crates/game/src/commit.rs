@@ -27,13 +27,9 @@ impl Video {
             self.batch.finalise_oam()?;
         }
         self.commit_registers();
-        self.upload_oam_and_cgram();
-        Ok(())
-    }
-
-    pub const fn upload_oam_and_cgram(&mut self) {
         self.upload_oam();
         self.upload_cgram();
+        Ok(())
     }
 
     pub(crate) const fn publish_oam(&mut self, publication: rooms::doors::PassagePublication) {
@@ -42,11 +38,11 @@ impl Video {
         }
     }
 
-    pub(crate) const fn upload_oam(&mut self) {
+    pub const fn upload_oam(&mut self) {
         self.memory.oam = self.batch.oam;
     }
 
-    pub(crate) const fn upload_cgram(&mut self) {
+    pub const fn upload_cgram(&mut self) {
         self.memory.cgram = self.batch.cgram;
     }
 
@@ -55,7 +51,7 @@ impl Video {
             .scroll_back(Scroll::from_pixels(pixels).latched());
     }
 
-    pub(crate) const fn clear_first_live_sprite_position(&mut self) {
+    pub(crate) const fn park_first_sprite(&mut self) {
         self.memory.oam.clear_first_position();
     }
 
@@ -66,7 +62,7 @@ impl Video {
     ) {
         self.committed = live;
         self.batch.restart_display(next);
-        self.clear_first_live_sprite_position();
+        self.park_first_sprite();
     }
 
     pub(crate) fn install_row(&mut self, to: VramWord, words: impl Iterator<Item = u16>) {

@@ -397,7 +397,8 @@ impl Publication {
         let result = planned.expect("a unique plan");
         assert_eq!(result, self.expected(), "{}", self.id);
         if result.is_ok() && self.publish != Some(DisplayAction::Hold) {
-            video.upload_oam_and_cgram();
+            video.upload_oam();
+            video.upload_cgram();
         }
         self.check(&video, &prepared, &display);
     }
