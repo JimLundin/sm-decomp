@@ -57,7 +57,42 @@ const TAIL_CURL: WramWord = WramWord {
 const TAIL_SEGMENT_X: u16 = 0x202C;
 const TAIL_SEGMENT_STRIDE: u16 = 0x14;
 const TAIL_SEGMENTS: u16 = 7;
-const FLIGHT_LENGTH_CAPS: [u16; 7] = [512, 6144, 6144, 5632, 5632, 4608, 1280];
+#[derive(Clone, Copy)]
+struct SegmentCap {
+    segment: u16,
+    cap: u16,
+}
+
+const FLIGHT_LENGTH_CAPS: [SegmentCap; 7] = [
+    SegmentCap {
+        segment: 0,
+        cap: 512,
+    },
+    SegmentCap {
+        segment: 1,
+        cap: 6144,
+    },
+    SegmentCap {
+        segment: 2,
+        cap: 6144,
+    },
+    SegmentCap {
+        segment: 3,
+        cap: 5632,
+    },
+    SegmentCap {
+        segment: 4,
+        cap: 5632,
+    },
+    SegmentCap {
+        segment: 5,
+        cap: 4608,
+    },
+    SegmentCap {
+        segment: 6,
+        cap: 1280,
+    },
+];
 
 const INTANGIBLE: u16 = 0x0400;
 const BODY_SET_BYTES: u16 = 22;
@@ -478,9 +513,9 @@ fn swinging_tail(
         .ok()
         .and_then(SwishRuns::new)
         .ok_or_else(bad)?;
-    let segments = (0..TAIL_SEGMENTS)
-        .zip(FLIGHT_LENGTH_CAPS)
-        .map(|(index, cap)| flight_segment(wram, index, cap))
+    let segments = FLIGHT_LENGTH_CAPS
+        .into_iter()
+        .map(|SegmentCap { segment, cap }| flight_segment(wram, segment, cap))
         .collect::<Result<Vec<TailSegment>, Outcome>>()?
         .try_into()
         .map_err(|_| bad())?;
