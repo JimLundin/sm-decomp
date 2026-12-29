@@ -49,8 +49,7 @@ impl Phase {
         let front_end = match row {
             ROW => Some(Mode::PowerOn),
             "any-fly-to-ceres" => Some(Mode::FlightToCeres),
-            name if name.starts_with("any-intro-") => Some(Mode::Intro),
-            _ => None,
+            name => name.strip_prefix("any-intro-").map(|_| Mode::Intro),
         };
 
         match front_end {
