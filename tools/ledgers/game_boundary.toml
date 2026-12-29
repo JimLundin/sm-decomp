@@ -11,7 +11,7 @@ decisions = 0
 decisions = 0
 
 ["crates/game/src/production/blackout.rs"]
-decisions = 50
+decisions = 49
 
 ["crates/game/src/production/blackout/body.rs"]
 decisions = 2
