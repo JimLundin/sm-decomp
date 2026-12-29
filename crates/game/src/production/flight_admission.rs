@@ -108,7 +108,7 @@ impl Continuation {
                 goal: RoomGoal::Fresh,
                 opening: opening.clone(),
             },
-            controls: *intro.actors.buttons(),
+            controls: intro.actors.entry.controls,
         })
     }
 }
