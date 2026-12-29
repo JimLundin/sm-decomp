@@ -145,26 +145,29 @@ fn an_entry_decodes_field_by_field() {
 
 #[test]
 fn a_bad_movement_type_or_shot_names_its_pose() {
-    let mut entries = [[0; DEFINITION_BYTES]; 2];
-    entries[1][1] = 0x1C;
+    const BLANK: [u8; DEFINITION_BYTES] = [0; DEFINITION_BYTES];
+    let bad_movement = [BLANK, definition_with(1, 0x1C)];
     assert_eq!(
-        decode_poses(&entries),
+        decode_poses(&bad_movement),
         Err(crate::samus::pose_fault(
             PoseId(1),
             "movement type",
             Why::Unknown
         ))
     );
-    entries[1][1] = 0;
-    entries[0][3] = 0x0A;
+    let bad_shot = [definition_with(3, 0x0A), BLANK];
     assert_eq!(
-        decode_poses(&entries),
+        decode_poses(&bad_shot),
         Err(crate::samus::pose_fault(
             PoseId(0),
             "shot direction",
             Why::Unknown
         ))
     );
+}
+
+fn definition_with(offset: usize, byte: u8) -> [u8; DEFINITION_BYTES] {
+    std::array::from_fn(|index| if index == offset { byte } else { 0 })
 }
 
 #[test]

@@ -1,14 +1,13 @@
 use super::{Depth, sheet};
 use crate::reader::{Place, Reader, Refused, Why};
-use crate::rom::Lorom;
+use crate::rom::{Lorom, TestPatch, blank_image};
 use data::assets::art::ROW_COLOURS;
 
 const START: Place = Place::new(0, 0x8000);
 
 #[test]
 fn a_model_palette_refuses_a_colour_word_wider_than_15_bits() {
-    let mut bytes = [0; ROW_COLOURS * 2];
-    bytes[1] = 0x80;
+    let bytes = blank_image(ROW_COLOURS * 2, &[TestPatch::bytes(1, &[0x80])]);
     let read = Reader::new(Lorom::new(&bytes), "test palette");
     assert_eq!(
         read.palette(START),

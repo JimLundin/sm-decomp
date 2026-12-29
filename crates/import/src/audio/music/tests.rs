@@ -3,6 +3,7 @@ use super::{
     decode, track_fault,
 };
 use crate::audio::tests::{UploadBlock, blocks};
+use crate::rom::{TestPatch, patched_image};
 use std::num::NonZeroU8;
 
 #[test]
@@ -61,23 +62,19 @@ fn opening_song_refs_are_bounded_and_unsupported_controls_are_rejected() {
         "opening timing for the second track",
     );
 
-    let mut malformed = track;
-    malformed[18..20].copy_from_slice(&0x6800_u16.to_le_bytes());
+    let malformed = patched_image(&track, &[TestPatch::bytes(18, &0x6800_u16.to_le_bytes())]);
     assert_eq!(
         import(&malformed),
         Err(Refused::new("audio upload pointer", Why::Unknown))
     );
 
-    let mut unsupported = track;
-    unsupported[36] = 0xf1;
+    let unsupported = patched_image(&track, &[TestPatch::bytes(36, &[0xf1])]);
     assert_eq!(import(&unsupported), Err(track_fault()));
 
-    let mut third_track = track;
-    third_track[20] = 0x40;
+    let third_track = patched_image(&track, &[TestPatch::bytes(20, &[0x40])]);
     assert_eq!(import(&third_track), Err(arrangement_fault()));
 
-    let mut finite = track;
-    finite[10] = 2;
+    let finite = patched_image(&track, &[TestPatch::bytes(10, &[2])]);
     assert_eq!(import(&finite), Err(arrangement_fault()));
 
     let aliased = [
