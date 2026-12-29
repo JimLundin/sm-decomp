@@ -129,20 +129,17 @@ fn the_morph_ball_rooms_plms_decode_as_the_bank_log_says() {
     let cartridge = crate::rom::required_rom();
     let decoded = population(cartridge.lorom(), RomAddress::new(0x8f, 0x867e)).unwrap();
     assert_eq!(decoded.plms.entries.len(), 17);
-    let count = |wanted: fn(PlmKind) -> bool| {
-        decoded
-            .plms
-            .entries
-            .iter()
-            .filter(|entry| wanted(entry.kind))
-            .count()
-    };
-    assert_eq!(count(|kind| matches!(kind, PlmKind::Scroll(_))), 5);
-    assert_eq!(count(|kind| kind == PlmKind::Extension(Extension::Up)), 8);
+    let entries = &decoded.plms.entries;
+    let count = |wanted: PlmKind| entries.iter().filter(|entry| entry.kind == wanted).count();
     assert_eq!(
-        count(|kind| kind == PlmKind::Extension(Extension::Right)),
-        3
+        entries
+            .iter()
+            .filter(|entry| matches!(entry.kind, PlmKind::Scroll(_)))
+            .count(),
+        5
     );
+    assert_eq!(count(PlmKind::Extension(Extension::Up)), 8);
+    assert_eq!(count(PlmKind::Extension(Extension::Right)), 3);
     let last = decoded.plms.entries.last().unwrap();
     assert_eq!(last.kind, PlmKind::Item(ItemPlm::MorphBall, 0x1a));
     assert_eq!((last.x, last.y), (69, 41));
