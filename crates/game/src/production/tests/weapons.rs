@@ -892,8 +892,8 @@ fn callback_suppressed_outside_and_oversized_spans_refuse_before_any_publication
         (260, 2, Unsupported::BeamContinuation),
         (128, 200, Unsupported::BeamSpan),
     ] {
-        assert!(
-            !projectiles::edge_geometry(
+        assert_eq!(
+            Some(projectiles::edge_geometry(
                 types::Pair { x, y: 128 },
                 types::Pair {
                     x: projectiles::Radius(radius),
@@ -901,8 +901,9 @@ fn callback_suppressed_outside_and_oversized_spans_refuse_before_any_publication
                 },
                 projectiles::BeamSpeed(1024),
                 projectiles::Axis::Horizontal,
-            )
-            .is_requested(1)
+            ))
+            .filter(|geometry| geometry.is_requested(1)),
+            None
         );
         let ProjectileFixture { mut production, .. } = admit(state(x, radius));
         let saved = production.save().unwrap();
