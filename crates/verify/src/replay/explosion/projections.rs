@@ -330,12 +330,9 @@ fn burst_identity(
     launched: &mut EnumMap<BurstGroup, u16>,
     group: BurstGroup,
 ) -> u16 {
-    if let Some(previous) = slot
-        && group == previous.group
-    {
-        previous.occurrence
-    } else {
-        launch(slot, launched, group)
+    match slot {
+        Some(previous) if group == previous.group => previous.occurrence,
+        _ => launch(slot, launched, group),
     }
 }
 
