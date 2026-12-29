@@ -120,10 +120,11 @@ fn standing_pose(facing: Facing) -> Pose {
 
 fn standing_side(facing: Facing) -> Side {
     match facing {
-        Facing::Left => Side::Left,
-        Facing::Right => Side::Right,
-        Facing::Screen => panic!("standing art must specify a side"),
+        Facing::Left => Some(Side::Left),
+        Facing::Right => Some(Side::Right),
+        Facing::Screen => None,
     }
+    .expect("standing art must specify a side")
 }
 
 const IDENTITY_PROJECTION: ElevatorProjection = ElevatorProjection {
@@ -192,10 +193,11 @@ impl MissingStepCase {
 
 fn half<'a>(pieces: &[PlacedPiece], rows: &'a [String]) -> BodyHalf<&'a str> {
     let (first, second) = match rows {
-        [first] => (first.as_str(), None),
-        [first, second] => (first.as_str(), Some(second.as_str())),
-        _ => panic!("expected one or two strips for a body half"),
-    };
+        [first] => Some((first.as_str(), None)),
+        [first, second] => Some((first.as_str(), Some(second.as_str()))),
+        _ => None,
+    }
+    .expect("expected one or two strips for a body half");
     BodyHalf {
         pieces: pieces
             .iter()
@@ -391,10 +393,9 @@ impl InterruptedCase {
                 Opportunity::Prepare => draw,
                 Opportunity::Suspend | Opportunity::Publish => ElevatorDrawing::NoNewDrawing,
             };
-            let submission = match elevator_standing_picture(opportunity, art) {
-                Ok(submission) => submission,
-                Err(error) => panic!("{id} cut {index}: {error:?}"),
-            };
+            let submitted = elevator_standing_picture(opportunity, art);
+            assert_eq!(submitted.as_ref().err(), None, "{id} cut {index}");
+            let submission = submitted.unwrap();
             assert_eq!(
                 submission.is_some(),
                 cut.submitted == Submission::Submitted,

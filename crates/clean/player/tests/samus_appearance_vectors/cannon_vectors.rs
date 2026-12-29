@@ -132,14 +132,12 @@ impl HistoryStep {
             self.kind == Operation::Unrelated,
             "{fields}: {self:?}"
         );
-        assert!(
-            controls
-                || (self.one_shot_before.is_none()
-                    && self.one_shot_after.is_none()
-                    && self.switched.is_none()
-                    && self.world_paused.is_none()),
-            "{fields}: {self:?}"
-        );
+        if !controls {
+            assert_eq!(self.one_shot_before, None, "{fields}: {self:?}");
+            assert_eq!(self.one_shot_after, None, "{fields}: {self:?}");
+            assert_eq!(self.switched, None, "{fields}: {self:?}");
+            assert_eq!(self.world_paused, None, "{fields}: {self:?}");
+        }
         assert_ne!(
             CannonDelay::new(self.expected_delay),
             None,
@@ -149,10 +147,13 @@ impl HistoryStep {
 }
 
 fn borrowed<'a>(file: &'a VectorFile, id: &str) -> &'a VectorInputs {
-    let Some(vector) = file.vector.iter().find(|vector| vector.id == id) else {
-        panic!("expected an animation vector {id}");
-    };
-    &vector.inputs
+    let vector = file.vector.iter().find(|vector| vector.id == id);
+    assert_ne!(
+        vector.map(|found| &found.id),
+        None,
+        "expected an animation vector {id}"
+    );
+    &vector.unwrap().inputs
 }
 
 struct HistoryFrameAction {
@@ -233,15 +234,20 @@ fn frame_of<'a>(
 
 fn alone(appearance: Appearance, step: &HistoryStep, at: &str) -> Appearance {
     let outcome = match step.kind {
-        Operation::EarlyControls => ItemControlOutcome::Ran(step.answer()),
-        Operation::Skip => ItemControlOutcome::Skipped,
-        other @ (Operation::Controls
+        Operation::EarlyControls => Some(ItemControlOutcome::Ran(step.answer())),
+        Operation::Skip => Some(ItemControlOutcome::Skipped),
+        Operation::Controls
         | Operation::Initialize
         | Operation::OutsideSelection
         | Operation::Unrelated
-        | Operation::Draw) => panic!("{at}: expected early controls or a skip, found {other:?}"),
+        | Operation::Draw => None,
     };
-    let after = appearance.after_item_controls(outcome);
+    assert_ne!(
+        outcome, None,
+        "{at}: expected early controls or a skip, found {:?}",
+        step.kind
+    );
+    let after = appearance.after_item_controls(outcome.unwrap());
     assert_eq!(
         after,
         Appearance {
@@ -273,9 +279,12 @@ fn unchanged_by(
 
 fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
     let id = &history.id;
-    let Some(cannon) = CannonDelay::new(history.initial_delay) else {
-        panic!("{id}: expected an initial delay of 0 to 2 frames");
-    };
+    let initial = CannonDelay::new(history.initial_delay);
+    assert_ne!(
+        initial, None,
+        "{id}: expected an initial delay of 0 to 2 frames"
+    );
+    let cannon = initial.unwrap();
     let mut appearance = Appearance {
         animation: animation(2, 3, 1, 1),
         kept_action: Action::Spinning,
@@ -286,19 +295,22 @@ fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
         dust: None,
     };
     let fresh = initialized();
-    assert!(
-        appearance.animation != fresh.animation
-            && appearance.colours != fresh.colours
-            && appearance.kept_action != fresh.kept_action,
-        "{id}: expected a clip, palette and kept action other than a fresh Samus's"
-    );
+    let other = "expected a clip, palette and kept action other than a fresh Samus's";
+    assert_ne!(appearance.animation, fresh.animation, "{id}: {other}");
+    assert_ne!(appearance.colours, fresh.colours, "{id}: {other}");
+    assert_ne!(appearance.kept_action, fresh.kept_action, "{id}: {other}");
     let mut drawn = appearance.cannon;
     for (at, step) in history.steps.iter().enumerate() {
         step.validate();
+        if history.preserve_other_appearance != Preservation::Preserve {
+            assert_ne!(
+                step.kind,
+                Operation::EarlyControls,
+                "{id} step {at}: expected early controls only where other appearance is kept"
+            );
+        }
         if history.preserve_other_appearance == Preservation::Preserve {
             appearance = alone(appearance, step, &format!("{id} step {at}"));
-        } else if step.kind == Operation::EarlyControls {
-            panic!("{id} step {at}: expected early controls only where other appearance is kept");
         } else if let Some((frame, content)) = frame_of(step, file, library) {
             let super::ObservedFrame { after, outputs } =
                 play(appearance, &frame, &content, &AppearanceRules::VANILLA);

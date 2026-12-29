@@ -223,20 +223,18 @@ pub(crate) struct PlacementVector {
 impl PlacementVector {
     fn placement(&self) -> Option<StandingPlacement> {
         let placed = self.placed;
-        match (self.placement, placed) {
-            (Placement::None, _) => {
+        match self.placement {
+            Placement::None => {
                 assert_eq!(placed, None, "{}: expected no placed pose", self.id);
                 None
             }
-            (Placement::RoomStart | Placement::Handoff, Some(position)) => {
-                Some(StandingPlacement {
+            Placement::RoomStart | Placement::Handoff => {
+                assert_ne!(placed, None, "{}: expected a placed pose", self.id);
+                placed.map(|position| StandingPlacement {
                     figure: position,
                     remembered: self.remembered.pose,
                     start_slowdown: slowdown(self.start_slowdown),
                 })
-            }
-            (Placement::RoomStart | Placement::Handoff, None) => {
-                panic!("{}: expected a placed pose", self.id)
             }
         }
     }

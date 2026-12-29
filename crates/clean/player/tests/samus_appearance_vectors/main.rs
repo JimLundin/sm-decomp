@@ -31,7 +31,7 @@ use serde::de::value::{Error, StrDeserializer};
 use sound::{CueId, EffectOccasion, SoundsWaiting};
 use types::program::{self, Program};
 use types::suit::Suit;
-use types::{Fixed, Item, Set, WholeEnergy};
+use types::{Fixed, Item, Membership, Set, WholeEnergy};
 use types::{fixed, set_of};
 use vector_file::NonEmpty;
 
@@ -289,10 +289,12 @@ impl NamedMemory {
 }
 
 fn cannon_delay(frames: u8) -> CannonDelay {
-    match CannonDelay::new(frames) {
-        Some(delay) => delay,
-        None => panic!("expected a cannon delay of 0 to 2 frames, found {frames}"),
-    }
+    let delay = CannonDelay::new(frames);
+    assert_ne!(
+        delay, None,
+        "expected a cannon delay of 0 to 2 frames, found {frames}"
+    );
+    delay.unwrap()
 }
 
 #[derive(Deserialize)]
@@ -423,10 +425,13 @@ struct AppearanceWork {
 }
 
 fn named<T: DeserializeOwned>(name: &str) -> T {
-    let Ok(member) = T::deserialize(StrDeserializer::<Error>::new(name)) else {
-        panic!("expected the name of a member, found {name:?}");
-    };
-    member
+    let member = T::deserialize(StrDeserializer::<Error>::new(name));
+    assert_eq!(
+        member.as_ref().err().map(ToString::to_string),
+        None,
+        "expected the name of a member, found {name:?}"
+    );
+    member.unwrap()
 }
 
 const UNAVAILABLE: &str = "Unavailable";
@@ -462,24 +467,30 @@ const fn upright(action: Action) -> Figure {
 }
 
 fn hold(frames: u8) -> Hold {
-    match Hold::new(frames) {
-        Some(hold) => hold,
-        None => panic!("expected a hold of 1 to 127 frames, found {frames}"),
-    }
+    let hold = Hold::new(frames);
+    assert_ne!(
+        hold, None,
+        "expected a hold of 1 to 127 frames, found {frames}"
+    );
+    hold.unwrap()
 }
 
 fn shown(frames: u8) -> ShownFrames {
-    match ShownFrames::new(frames) {
-        Some(shown) => shown,
-        None => panic!("expected 1 to 126 frames shown, found {frames}"),
-    }
+    let shown = ShownFrames::new(frames);
+    assert_ne!(
+        shown, None,
+        "expected 1 to 126 frames shown, found {frames}"
+    );
+    shown.unwrap()
 }
 
 fn slowdown(frames: u8) -> ClipSlowdown {
-    match ClipSlowdown::new(frames) {
-        Some(slowdown) => slowdown,
-        None => panic!("expected a slowdown of 0 to 3 frames, found {frames}"),
-    }
+    let slowdown = ClipSlowdown::new(frames);
+    assert_ne!(
+        slowdown, None,
+        "expected a slowdown of 0 to 3 frames, found {frames}"
+    );
+    slowdown.unwrap()
 }
 
 fn rules(given: &RulesTable) -> AppearanceRules {
@@ -512,10 +523,12 @@ fn rules(given: &RulesTable) -> AppearanceRules {
 }
 
 fn stage_laps(count: u8) -> Laps {
-    match Laps::new(count) {
-        Some(laps) => laps,
-        None => panic!("expected a stage of 1 lap or more, found {count}"),
-    }
+    let laps = Laps::new(count);
+    assert_ne!(
+        laps, None,
+        "expected a stage of 1 lap or more, found {count}"
+    );
+    laps.unwrap()
 }
 
 fn clip(table: &ClipTable, frames: impl IntoIterator<Item = (Step, MountedFrame)>) -> Clip {
@@ -567,10 +580,12 @@ const UNTOUCHED_COLOURS: ColourSequences = ColourSequences {
 };
 
 fn whole_energy(count: u16) -> WholeEnergy {
-    match WholeEnergy::new(count) {
-        Some(energy) => energy,
-        None => panic!("expected an energy of 0 to 32767, found {count}"),
-    }
+    let energy = WholeEnergy::new(count);
+    assert_ne!(
+        energy, None,
+        "expected an energy of 0 to 32767, found {count}"
+    );
+    energy.unwrap()
 }
 
 fn initialized() -> Appearance {
@@ -651,15 +666,13 @@ fn play_observing(
     content: &impl AppearanceContent,
     rules: &AppearanceRules,
 ) -> ObservedFrame {
-    let (after, outputs) = match update(
+    let (after, outputs) = update(
         kept(state),
         (frame, player::appearance::BoostSound::Observed(waiting)),
         content,
         rules,
-    ) {
-        Ok(played) => played,
-        Err(refused) => panic!("appearance refused {refused:?}"),
-    };
+    )
+    .expect("appearance refused");
     ObservedFrame {
         after: kept(after),
         outputs,
@@ -714,10 +727,9 @@ struct Library {
 
 impl Library {
     fn clip(&self, name: &str) -> &Clip {
-        match self.clips.get(name) {
-            Some(clip) => clip,
-            None => panic!("expected a clip named {name}"),
-        }
+        let clip = self.clips.get(name);
+        assert_ne!(clip, None, "expected a clip named {name}");
+        clip.unwrap()
     }
 
     const fn without_clips(&self) -> VectorContent<'_> {
@@ -800,17 +812,21 @@ fn inputs(given: &VectorInputs) -> Inputs {
 }
 
 fn sounds_waiting(count: u8) -> SoundsWaiting {
-    match SoundsWaiting::new(count) {
-        Some(waiting) => waiting,
-        None => panic!("expected 0 to 15 sounds waiting, found {count}"),
-    }
+    let waiting = SoundsWaiting::new(count);
+    assert_ne!(
+        waiting, None,
+        "expected 0 to 15 sounds waiting, found {count}"
+    );
+    waiting.unwrap()
 }
 
 fn charge(frames: u16) -> Charge {
-    match Charge::new(frames) {
-        Some(charge) => charge,
-        None => panic!("expected a charge of 0 to 32767 frames, found {frames}"),
-    }
+    let charge = Charge::new(frames);
+    assert_ne!(
+        charge, None,
+        "expected a charge of 0 to 32767 frames, found {frames}"
+    );
+    charge.unwrap()
 }
 
 enum ClipRole {
@@ -820,10 +836,12 @@ enum ClipRole {
 
 fn moving_content<'a>(id: &str, given: &VectorInputs, library: &'a Library) -> VectorContent<'a> {
     let inputs = inputs(given);
-    assert!(
-        inputs.figure != inputs.figure_after || given.clip_after.is_none(),
-        "{id}: expected one clip for one figure"
-    );
+    if inputs.figure == inputs.figure_after {
+        assert_eq!(
+            given.clip_after, None,
+            "{id}: expected one clip for one figure"
+        );
+    }
     let following_name = given.clip_after.as_deref().or(given.clip.as_deref());
     let starting_name = given.clip.as_deref();
     let clips = [ClipRole::Starting, ClipRole::Following]
@@ -1066,7 +1084,11 @@ fn frame_parts(names: &[PartName], id: &str) -> Set<FramePart> {
     let mut parts = Set::<FramePart>::default();
     for &name in names {
         let part = frame_part(name);
-        assert!(!parts.contains(part), "{id}: expected {part:?} once");
+        assert_eq!(
+            parts.membership(part),
+            Membership::Absent,
+            "{id}: expected {part:?} once"
+        );
         parts.insert(part);
     }
     parts
