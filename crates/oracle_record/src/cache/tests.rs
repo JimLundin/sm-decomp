@@ -37,7 +37,7 @@ fn row(frames: u64) -> Option<Row> {
         start: Start::PowerOn,
         seed_record: None,
         seed_words: None,
-        pads: Sha256::try_from(SHA).ok()?,
+        pads: Sha256::parse(SHA).ok()?,
         frames: FrameCount(frames),
     })
 }
@@ -260,7 +260,7 @@ fn index(frames: &str) -> String {
 fn an_index_gives_its_pins_and_frames() {
     let Index { header, entries } = parse_index(Path::new("lean.txt"), &index("2")).unwrap();
     assert_eq!(header.row, RowId("area-brinstar".to_owned()));
-    assert_eq!(header.seed_record, Sha256::try_from(SHA).ok());
+    assert_eq!(header.seed_record, Sha256::parse(SHA).ok());
     assert_eq!(header.seed_words, None);
     assert_eq!(header.frames, FrameCount(2));
     assert_eq!(
@@ -386,7 +386,7 @@ fn the_first_stale_pin_precedes_later_mismatches() -> Result<(), String> {
     let generated = row(3).unwrap();
     let mut expected = Row {
         seed_words: Some(generated.pads),
-        pads: Sha256::try_from(SERVER).unwrap(),
+        pads: Sha256::parse(SERVER).unwrap(),
         ..generated
     };
     let check = |row: &Row| header.validate(row, entries.len());

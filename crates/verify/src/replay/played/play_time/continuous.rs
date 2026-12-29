@@ -96,9 +96,9 @@ fn pinned_bounds(
     let row = lock.row(&RowId(pinned.id.clone())).unwrap();
     assert_eq!(
         row.seed_record,
-        Some(Sha256::try_from(pinned.seed_record.as_str()).unwrap())
+        Some(Sha256::parse(pinned.seed_record.as_str()).unwrap())
     );
-    assert_eq!(row.pads, Sha256::try_from(pinned.pads.as_str()).unwrap());
+    assert_eq!(row.pads, Sha256::parse(pinned.pads.as_str()).unwrap());
     let [start, end] = pinned.cuts;
     assert_eq!(start, 0);
     assert!(end < row.frames.0);

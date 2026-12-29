@@ -375,7 +375,7 @@ fn is_alias_match(aliases: &CueAliases, observed: &[Alias]) -> bool {
 
 fn read(path: &Path, hash: &str) -> Result<Fixture, ProviderFault> {
     let bytes = std::fs::read(path).map_err(|_| ProviderFault::Missing)?;
-    if crate::lock::Sha256::try_from(hash).ok() == Some(crate::lock::Sha256::of(&bytes)) {
+    if crate::lock::Sha256::parse(hash).ok() == Some(crate::lock::Sha256::of(&bytes)) {
         Ok(())
     } else {
         Err(ProviderFault::Pin)

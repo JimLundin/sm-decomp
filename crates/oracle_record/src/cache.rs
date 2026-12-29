@@ -383,7 +383,7 @@ fn index_version(path: &Path, line: Option<&str>) -> Result<(), CacheError> {
 }
 
 fn parse_pin(text: &str) -> Option<Sha256> {
-    Sha256::try_from(text).ok()
+    Sha256::parse(text).ok()
 }
 
 fn index_header(path: &Path, lines: &mut std::str::Lines<'_>) -> Result<Header, CacheError> {
