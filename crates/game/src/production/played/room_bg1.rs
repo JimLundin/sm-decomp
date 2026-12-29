@@ -12,6 +12,19 @@ use render::level_lines::{
 use rooms::doors::{EscapeContext, Exports, PassagePublication};
 use types::{Cell, Pair, Parts};
 
+pub(super) struct PassageView<'a> {
+    pub exports: &'a Exports,
+    pub timing: Timing,
+    pub sinks: PictureSinks,
+}
+
+struct EncodedView<'a> {
+    exports: &'a Exports,
+    timing: Timing,
+    front_scroll: FrontScrollSink,
+    lines: Option<render::level_lines::LevelLines>,
+}
+
 struct RoomPicture {
     cut: PictureCut,
     back_publication: PassagePublication,
@@ -30,7 +43,11 @@ impl super::State {
         &mut self,
         room_video: &mut RoomVideo,
         content: &super::Content,
-        (exports, timing, sinks): (&Exports, Timing, PictureSinks),
+        PassageView {
+            exports,
+            timing,
+            sinks,
+        }: PassageView<'_>,
     ) {
         let Exports { scene, report, .. } = exports;
         let lines = self.exposure.passage(report.exposure);
@@ -39,7 +56,12 @@ impl super::State {
             self.encode_passage_view(
                 room_video,
                 content,
-                (exports, timing, sinks.front_scroll, lines),
+                EncodedView {
+                    exports,
+                    timing,
+                    front_scroll: sinks.front_scroll,
+                    lines,
+                },
             );
         });
     }
@@ -48,12 +70,12 @@ impl super::State {
         &self,
         room_video: &mut RoomVideo,
         content: &super::Content,
-        (exports, timing, front_scroll, lines): (
-            &Exports,
-            Timing,
-            FrontScrollSink,
-            Option<render::level_lines::LevelLines>,
-        ),
+        EncodedView {
+            exports,
+            timing,
+            front_scroll,
+            lines,
+        }: EncodedView<'_>,
     ) {
         let Exports { scene, report, .. } = exports;
         let prior_front_scroll = room_video.video.batch.registers.scroll[0].pixels();

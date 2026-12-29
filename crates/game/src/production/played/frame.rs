@@ -373,11 +373,21 @@ impl play::PassageRoom for PassageReceivers<'_> {
 #[cfg(test)]
 mod tests;
 
+pub(super) struct OrdinaryEffects<'a> {
+    pub admitted: &'a passage::Admitted,
+    pub her: &'a player::PlayerReport,
+    pub warning: Option<sound::EffectOffer>,
+    pub hud: &'a FrameOutputs,
+}
+
 pub(super) fn ordinary_effects(
     sound: play::RoomSound,
-    admitted: &passage::Admitted,
-    her: &player::PlayerReport,
-    (warning, hud): (Option<sound::EffectOffer>, &FrameOutputs),
+    OrdinaryEffects {
+        admitted,
+        her,
+        warning,
+        hud,
+    }: OrdinaryEffects<'_>,
 ) -> Result<play::RoomSoundReport, Fault> {
     sound
         .finish(
@@ -393,6 +403,15 @@ pub(super) fn ordinary_effects(
         .map_err(Fault::Sound)
 }
 
+pub(super) struct PassageEffects<'a> {
+    pub inputs: &'a super::Inputs,
+    pub content: &'a Content,
+    pub admitted: &'a passage::Admitted,
+    pub room: &'a Report,
+    pub visit: play::JumpHistoryVisit,
+    pub actors: sound::PopulationSoundOffers,
+}
+
 impl super::State {
     pub(super) fn effect_sender(&self, content: &Content) -> Result<EffectSender, Fault> {
         EffectSender::restore(&content.effect_bank, self.sender.clone()).map_err(Fault::Sound)
@@ -400,9 +419,14 @@ impl super::State {
 
     pub(super) fn passage_effects(
         &self,
-        (inputs, content, admitted): (&super::Inputs, &Content, &passage::Admitted),
-        (room, visit): (&Report, play::JumpHistoryVisit),
-        actors: sound::PopulationSoundOffers,
+        PassageEffects {
+            inputs,
+            content,
+            admitted,
+            room,
+            visit,
+            actors,
+        }: PassageEffects<'_>,
     ) -> Result<play::RoomSoundReport, Fault> {
         let drawing = visit.drawing_sound(&self.samus);
         let appearance = play::PassageSoundAppearance {
