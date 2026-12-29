@@ -276,10 +276,7 @@ fn preview(
 ) -> Result<[[Option<types::Look>; 5]; 3], Refused> {
     let read = Reader::new(rom, "opening HUD map preview");
     let maps = crate::map::load(rom).map_err(|error| error.in_record("opening HUD"))?;
-    let area = loaded
-        .area
-        .region()
-        .map_err(|_| read.refused(Why::Layout))?;
+    let area = types::Area::try_from(loaded.area).map_err(|_| read.refused(Why::Layout))?;
     let map = maps.get(area);
     let types::Pair {
         x: horizontal_pixels,

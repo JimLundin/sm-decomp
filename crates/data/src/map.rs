@@ -127,7 +127,7 @@ fn insert_map(
     map: AreaMap,
     size: usize,
 ) -> Result<types::Area, AreaMapFault> {
-    let area = map.area.region().map_err(AreaMapFault::Unmapped)?;
+    let area = types::Area::try_from(map.area).map_err(AreaMapFault::Unmapped)?;
     let slot = &mut by_area[area];
     match slot {
         Some(_) => Err(AreaMapFault::Duplicate(map.area)),

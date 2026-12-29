@@ -16,10 +16,8 @@ use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
 pub(crate) fn map(screens: &data::assets::Screens, wram: &[u8]) -> Result<HerMap, Outcome> {
     let number =
         u8::try_from(word(wram, 0x079f)?).map_err(|_| data_failure(None, "HUD area width"))?;
-    let area = data::room::Area::from_number(number).map_err(|_| data_failure(None, "HUD area"))?;
-    let region = area
-        .region()
-        .map_err(|_| data_failure(None, "HUD mapped area"))?;
+    let area = data::room::Area::try_from(number).map_err(|_| data_failure(None, "HUD area"))?;
+    let region = types::Area::try_from(area).map_err(|_| data_failure(None, "HUD mapped area"))?;
     Ok(game::content::area_map(&screens.maps, region))
 }
 

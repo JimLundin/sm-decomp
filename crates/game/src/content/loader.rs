@@ -286,7 +286,7 @@ fn room_plan(
     rooms: &Rooms,
     shapes: &SlopeShapes,
 ) -> Result<RoomPlan, ContentFault> {
-    let area = room.place.area.region().map_err(ContentFault::Area)?;
+    let area = types::Area::try_from(room.place.area).map_err(ContentFault::Area)?;
     let blocks = room_content(room)?;
     let version = |place| version_plan(room, place, &blocks, (&rooms.reactions, shapes));
     let versions = room

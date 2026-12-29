@@ -325,7 +325,7 @@ fn landing_run(
     departure: u64,
 ) -> Result<Run, Outcome> {
     loading_landing(state.flow, departure)?;
-    let current_area = Area::from_number(byte(last, 0x079f)?)
+    let current_area = Area::try_from(byte(last, 0x079f)?)
         .map_err(|_| data_failure(Some(departure), "landing departure area"))?;
     let RecordedRoom {
         placement,
@@ -558,7 +558,7 @@ impl CarriedReading {
         let entrance = word(record, 0x078b)?;
         let area_index = match u8::try_from(area)
             .ok()
-            .and_then(|value| Area::from_number(value).ok())
+            .and_then(|value| Area::try_from(value).ok())
         {
             Some(known) => RecordedValue::Known(known),
             None => RecordedValue::Unrecognized(area),
