@@ -59,7 +59,7 @@ use actors::{
     ActorFamily, Population, PopulationEntry, PopulationFrame, PopulationPlacement,
     PopulationScope, SupplementaryActors, answer_population, take_population_turn,
 };
-use enum_map::enum_map;
+use enum_map::{EnumMap, enum_map};
 use render::budget::Placing;
 use render::sprite::{SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteRank};
 use render::{ActorOwner, Colour, SeenColours};
@@ -217,12 +217,13 @@ fn ascending(count: usize) -> Vec<Slot> {
     (0..=u8::MAX).take(count).map(slot).collect()
 }
 
+const fn black_set(_: ColourSet) -> SeenColours {
+    SeenColours::BLACK
+}
+
 fn colour_sets() -> PopulationColourSets {
     PopulationColourSets {
-        doors: enum_map! {
-            ColourSet::Calm => SeenColours::BLACK,
-            ColourSet::Escape => SeenColours::BLACK,
-        },
+        doors: EnumMap::from_fn(black_set),
         ridley_room: RidleyRoomColours {
             baby: SeenColours::BLACK,
             his_door: SeenColours::BLACK,
@@ -908,7 +909,7 @@ fn a_restored_roster_continues_as_the_saved_one_would() {
 }
 
 fn vents(count: usize) -> Vec<RoomActor> {
-    vec![RoomActor::Vent(VENT); count]
+    core::iter::repeat_n(RoomActor::Vent(VENT), count).collect()
 }
 
 fn overfull_rosters() -> [SavedRoster; 4] {
