@@ -52,7 +52,7 @@ pub struct Supplies {
     pub ammunition: EnumMap<Ammo, Stock>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Enum, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
 pub enum Selectable {
     Ammo(Ammo),
     GrappleBeam,
