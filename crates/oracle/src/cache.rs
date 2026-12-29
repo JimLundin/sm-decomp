@@ -55,8 +55,8 @@ impl Writer {
     }
 
     #[must_use]
-    pub fn watching(mut self, addresses: &[u32]) -> Self {
-        self.hits = if addresses.is_empty() {
+    pub fn watching(self, addresses: &[u32]) -> Self {
+        let hits = if addresses.is_empty() {
             None
         } else {
             let list: Vec<String> = addresses.iter().map(|pc| format!("{pc:06x}")).collect();
@@ -65,7 +65,7 @@ impl Writer {
                 list.join(",")
             ))
         };
-        self
+        Self { hits, ..self }
     }
 
     pub fn push(&mut self, record: &FrameRecord) -> std::io::Result<()> {
