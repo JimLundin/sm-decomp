@@ -10,14 +10,12 @@ use render::level_lines::{
 use serde::Deserialize;
 use types::{Pair, Position, Px, fixed};
 
-type Whole = [i32; 2];
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Start {
-    alignment: Option<Whole>,
-    anchor: Option<Whole>,
-    prepared: Option<Whole>,
+    alignment: Option<[i32; 2]>,
+    anchor: Option<[i32; 2]>,
+    prepared: Option<[i32; 2]>,
 }
 
 #[derive(Deserialize)]
@@ -28,28 +26,28 @@ struct Cut {
     passage: Option<PassagePicture>,
     level_lines: Option<LineOffer>,
     departure: Option<Departure>,
-    shaft_departure: Option<Whole>,
+    shaft_departure: Option<[i32; 2]>,
     back_preparation: Option<BackOffer>,
     publication: Option<Publication>,
-    after_alignment: Option<Whole>,
-    after_anchor: Option<Whole>,
+    after_alignment: Option<[i32; 2]>,
+    after_anchor: Option<[i32; 2]>,
     #[serde(default)]
     placed: Vec<PlacedRow>,
     back: Option<Vec<i32>>,
-    publishable: Option<Whole>,
+    publishable: Option<[i32; 2]>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Departure {
-    aligned_start: Whole,
-    prior_front_scroll: Whole,
+    aligned_start: [i32; 2],
+    prior_front_scroll: [i32; 2],
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct LineOffer {
-    service_view: Whole,
+    service_view: [i32; 2],
     lines: Vec<OfferedLine>,
 }
 
@@ -71,10 +69,10 @@ struct PlacedRow {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 enum BackOffer {
     ShaftSlide {
-        view: Whole,
+        view: [i32; 2],
     },
     Ordinary {
-        view: Whole,
+        view: [i32; 2],
         quake: Option<[i16; 2]>,
     },
 }
@@ -87,18 +85,18 @@ enum Checkpoint {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Publication {
-    scroll: Option<Whole>,
+    scroll: Option<[i32; 2]>,
 }
 
 fn px(whole: i32) -> Px {
     Wrapping(u16::try_from(whole.rem_euclid(0x1_0000)).unwrap())
 }
 
-fn pixels([x, y]: Whole) -> Pair<Px> {
+fn pixels([x, y]: [i32; 2]) -> Pair<Px> {
     Pair { x: px(x), y: px(y) }
 }
 
-fn position(whole: Whole) -> Position {
+fn position(whole: [i32; 2]) -> Position {
     let at = pixels(whole);
     Pair {
         x: fixed(at.x, 0),

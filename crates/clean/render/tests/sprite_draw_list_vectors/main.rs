@@ -38,7 +38,7 @@ struct FrameVector {
     id: String,
     slots: Option<u16>,
     order: SpriteFrameOrder,
-    figures: FigureRows,
+    figures: BTreeMap<String, Vec<PieceRow>>,
     requests: Vec<RequestRow>,
     sprites: Vec<WriteRow>,
     #[serde(default)]
@@ -51,8 +51,6 @@ struct FrameVector {
     #[serde(rename = "entries")]
     _entries: Vec<String>,
 }
-
-type FigureRows = BTreeMap<String, Vec<PieceRow>>;
 
 #[derive(Debug, PartialEq, Eq)]
 struct SurvivingLook {
@@ -320,7 +318,7 @@ fn repeated_piece(row: &PieceRow) -> std::iter::RepeatN<SpritePiece> {
     std::iter::repeat_n(piece, row.count.unwrap_or(1))
 }
 
-fn figures(rows: &FigureRows) -> BTreeMap<String, SpriteFigure> {
+fn figures(rows: &BTreeMap<String, Vec<PieceRow>>) -> BTreeMap<String, SpriteFigure> {
     rows.iter()
         .map(|(key, entries)| {
             (

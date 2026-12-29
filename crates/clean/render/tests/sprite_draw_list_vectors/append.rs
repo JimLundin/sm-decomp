@@ -9,10 +9,11 @@ use render::sprite::{
     SpriteSize, contribution,
 };
 use serde::Deserialize;
+use std::collections::BTreeMap;
 use types::{Flip, Pair};
 
 use super::{
-    Destination, FigureRows, FixtureCheck, OutcomeRow, RequestRow, WriteRow, check_write_outcomes,
+    Destination, FixtureCheck, OutcomeRow, PieceRow, RequestRow, WriteRow, check_write_outcomes,
     check_writes, figures, fixtures, request, rules,
 };
 
@@ -240,7 +241,7 @@ pub(crate) struct OrderedVector {
     slots: u16,
     start: Option<u16>,
     order: SpriteFrameOrder,
-    figures: FigureRows,
+    figures: BTreeMap<String, Vec<PieceRow>>,
     requests: Vec<RequestRow>,
     combined: Vec<CallRow>,
     separate: Option<Vec<CallRow>>,
