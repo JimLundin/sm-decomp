@@ -8,10 +8,8 @@ pub struct SelectedSystems<Turn> {
     pub projectiles: Option<Turn>,
 }
 
-const SYSTEMS: usize = 6;
-
 impl<Turn> SelectedSystems<Turn> {
-    pub fn in_order(self) -> core::iter::Flatten<core::array::IntoIter<Option<Turn>, SYSTEMS>> {
+    pub fn in_order(self) -> impl Iterator<Item = Turn> {
         [
             self.movement,
             self.appearance,

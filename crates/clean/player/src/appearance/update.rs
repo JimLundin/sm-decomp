@@ -1,6 +1,3 @@
-use core::array;
-use core::iter::Flatten;
-
 use enum_map::Enum;
 use render::RowColours;
 use sound::{EffectOffer, EffectRefusal};
@@ -44,8 +41,6 @@ pub struct AppearanceFrame {
     pub item_controls: ItemControlOutcome,
     pub palette: PaletteOpportunity,
 }
-
-const OFFER_SOURCES: usize = 6;
 
 const PLAYED: [FramePart; 3] = [
     FramePart::Preparation,
@@ -112,14 +107,14 @@ impl PlayerSoundOffers {
         drawing: None,
     };
 
-    pub fn offers(self) -> Flatten<array::IntoIter<Option<EffectOffer>, OFFER_SOURCES>> {
+    pub fn offers(self) -> impl Iterator<Item = EffectOffer> {
         self.with_passage_entry(None)
     }
 
     fn with_passage_entry(
         self,
         passage_entry: Option<EffectOffer>,
-    ) -> Flatten<array::IntoIter<Option<EffectOffer>, OFFER_SOURCES>> {
+    ) -> impl Iterator<Item = EffectOffer> {
         [
             self.stride,
             self.clip,
@@ -134,7 +129,7 @@ impl PlayerSoundOffers {
 }
 
 impl FrameOutputs {
-    pub fn offers(&self) -> Flatten<array::IntoIter<Option<EffectOffer>, OFFER_SOURCES>> {
+    pub fn offers(&self) -> impl Iterator<Item = EffectOffer> + use<> {
         self.sounds.with_passage_entry(self.passage_entry)
     }
 }
