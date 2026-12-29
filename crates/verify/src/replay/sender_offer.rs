@@ -34,7 +34,14 @@ pub struct SenderPacket {
 #[serde(deny_unknown_fields)]
 struct OfferOrder {
     cut: u64,
-    offers: Vec<(SoundGroup, CueId)>,
+    offers: Vec<OrderedOffer>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct OrderedOffer {
+    group: SoundGroup,
+    cue: CueId,
 }
 
 impl OfferOrder {
@@ -42,7 +49,10 @@ impl OfferOrder {
         offers
             .iter()
             .filter(|offer| offer.cut == self.cut)
-            .map(|offer| (offer.group, offer.cue))
+            .map(|offer| OrderedOffer {
+                group: offer.group,
+                cue: offer.cue,
+            })
             .eq(self.offers.iter().copied())
     }
 }

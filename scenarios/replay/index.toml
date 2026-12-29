@@ -174,8 +174,14 @@ windows = 19
 inputs = { path = "sender-offers-v1/inputs.toml", sha256 = "f464914091fb697c4af8789475f871d228f6e5cde5ea0ff7ca2ccaf56b07384e" }
 expected = { path = "sender-offers-v1/expected.toml", sha256 = "d4346198192d9f0d324fb53622abef2af74b519dfd8b43d58416d0f3eee21d45" }
 simultaneous = [
-    { cut = 157, offers = [["Action", "Beam"], ["Contact", "Door"]] },
-    { cut = 183, offers = [["Action", "SamusSilence"], ["Ambient", "BackgroundSilence"]] },
+    { cut = 157, offers = [
+        { group = "Action", cue = "Beam" },
+        { group = "Contact", cue = "Door" },
+    ] },
+    { cut = 183, offers = [
+        { group = "Action", cue = "SamusSilence" },
+        { group = "Ambient", cue = "BackgroundSilence" },
+    ] },
 ]
 
 [[native_packet]]
