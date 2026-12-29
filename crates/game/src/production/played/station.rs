@@ -656,6 +656,13 @@ fn flyby_ready(passing: &Passing, doors: &rooms::doors::Doors) -> Result<(), Fau
     }
 }
 
+pub(in crate::production) struct FlybyWork<'a> {
+    pub room_video: &'a mut super::RoomVideo,
+    pub clock: &'a mut super::frame::State,
+    pub progress: &'a session::progress::Progress,
+    pub passing: &'a Passing,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FlybyOutput {
     pub effects: Vec<sound::EffectOfferResult>,
@@ -667,13 +674,14 @@ pub struct FlybyOutput {
 impl super::State {
     pub(in crate::production) fn step_flyby(
         &mut self,
-        (room_video, clock, progress): (
-            &mut super::RoomVideo,
-            &mut super::frame::State,
-            &session::progress::Progress,
-        ),
-        passing: &Passing,
-        (content, rules): (&Content, &Rules),
+        FlybyWork {
+            room_video,
+            clock,
+            progress,
+            passing,
+        }: FlybyWork<'_>,
+        content: &Content,
+        rules: &Rules,
     ) -> Result<FlybyOutput, Fault> {
         flyby_ready(passing, &self.passage.doors)?;
         let mut owners = OwnerInputs {
@@ -713,7 +721,15 @@ impl super::State {
             .ok_or(Fault::Actor(ActorFault::RIDLEY_GETAWAY_PUSH))?;
         let mut quake = enemies.quake;
         if let Some(requests) = enemies.flyby() {
-            ridley::flyby_after_moves(requests, run, content, (&mut quake, &mut palette))?;
+            ridley::flyby_after_moves(
+                requests,
+                run,
+                content,
+                ridley::FlybyOwners {
+                    quake: &mut quake,
+                    palette: &mut palette,
+                },
+            )?;
         }
         let offsets = super::quake::update(&mut quake)?;
         room_video.prepare_flyby(picture.view, content.ridley_flyby_art.as_ref())?;
