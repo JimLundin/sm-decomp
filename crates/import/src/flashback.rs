@@ -48,9 +48,9 @@ const BEGIN_MOVING: u16 = 0xb8c5;
 pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
     let read = Reader::new(rom, "flashback boss palette");
     let normal_palette = read.palette(Place::new(ART_BANK, NORMAL_BOSS))?;
-    let brain = read_clip(read.record("flashback brain"), &BRAIN, |image, _| image)?;
+    let brain = read_clip(read.record("flashback brain"), &BRAIN, drawn_image)?;
     let returning = read.record("flashback returning brain");
-    if read_clip(returning, &RETURN, |image, _| image)? == brain {
+    if read_clip(returning, &RETURN, drawn_image)? == brain {
         Ok(())
     } else {
         Err(returning.refused(Why::Layout))
@@ -58,12 +58,7 @@ pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
     let DecodedClip {
         program: ring,
         art: ring_art,
-    } = read_clip(read.record("flashback ring"), &RING, |image, motion| {
-        Some(RingLook {
-            image: image?,
-            motion,
-        })
-    })?;
+    } = read_clip(read.record("flashback ring"), &RING, ring_look)?;
     let DecodedClip {
         program: small_burst,
         art: small_art,
@@ -94,6 +89,17 @@ pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
             small_burst: small_art,
             large_burst: large_art,
         },
+    })
+}
+
+const fn drawn_image(image: Option<ClipImage>, _: RingMotion) -> Option<ClipImage> {
+    image
+}
+
+fn ring_look(image: Option<ClipImage>, motion: RingMotion) -> Option<RingLook> {
+    Some(RingLook {
+        image: image?,
+        motion,
     })
 }
 

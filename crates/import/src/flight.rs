@@ -5,7 +5,7 @@ use data::assets::flight::{
     SceneSetup, SceneTurn, SpriteColourRow, SpriteColourRows, SpriteLooks, SpritePlacement,
     SpriteWrap, TypedLetter, VortexLook, VortexProgram, WholePlace,
 };
-use data::spritemap::Spritemap;
+use data::spritemap::{SpriteFigure, Spritemap};
 use enum_map::EnumMap;
 use types::program::{Frames, Program, Step, StepIndex};
 
@@ -171,12 +171,15 @@ impl SpritePictures {
     }
 }
 
+fn look(read: Reader<'_>, map: &Spritemap) -> Result<SpriteFigure, Refused> {
+    map.figure().ok_or_else(|| read.refused(Why::Layout))
+}
+
 fn looks(read: Reader<'_>, pictures: &SpritePictures) -> Result<SpriteLooks, Refused> {
-    let look = |map: &Spritemap| map.figure().ok_or_else(|| read.refused(Why::Layout));
-    let drifting = EnumMap::try_from_fn(|kind| look(&pictures.drifting(kind).map))?;
-    let vortex = EnumMap::try_from_fn(|shown| look(pictures.vortex_look(shown)))?;
+    let drifting = EnumMap::try_from_fn(|kind| look(read, &pictures.drifting(kind).map))?;
+    let vortex = EnumMap::try_from_fn(|shown| look(read, pictures.vortex_look(shown)))?;
     Ok(SpriteLooks {
-        rushing_stars: look(&pictures.rushing.map)?,
+        rushing_stars: look(read, &pictures.rushing.map)?,
         drifting,
         vortex,
     })
@@ -190,38 +193,45 @@ fn colours(pictures: &SpritePictures) -> SpriteColourRows {
     }
 }
 
+fn load_map(reader: Reader<'_>, list: u16, offset: usize) -> Result<Spritemap, Refused> {
+    let pointer = reader.word(reader.advance(Place::new(CODE, list), offset)?)?;
+    let map = reader.spritemap(Place::new(LABEL, pointer))?;
+    if map.entries.is_empty() || map.entries.len() > 128 {
+        Err(reader.refused(Why::Layout))
+    } else {
+        Ok(map)
+    }
+}
+
+fn art(
+    read: Reader<'_>,
+    record: &str,
+    list: u16,
+    palette_address: u16,
+) -> Result<SpriteArt, Refused> {
+    let record_reader = read.record(record);
+    let bits = load(record_reader, palette_address)?;
+    let [_, high] = bits.to_le_bytes();
+    if bits & !0x0e00 != 0 {
+        Err(record_reader.refused(Why::Layout))
+    } else {
+        Ok(SpriteArt {
+            map: load_map(record_reader, list, 2)?,
+            colours: SpriteColourRow::new(high >> 1)
+                .ok_or_else(|| record_reader.refused(Why::Layout))?,
+        })
+    }
+}
+
 fn sprite_pictures(rom: Lorom<'_>) -> Result<SpritePictures, Refused> {
     let read = Reader::new(rom, "Ceres flight drawings");
-    let load_map = |reader: Reader<'_>, list, offset| {
-        let pointer = reader.word(reader.advance(Place::new(CODE, list), offset)?)?;
-        let map = reader.spritemap(Place::new(LABEL, pointer))?;
-        if map.entries.is_empty() || map.entries.len() > 128 {
-            Err(reader.refused(Why::Layout))
-        } else {
-            Ok(map)
-        }
-    };
-    let art = |record, list, palette_address| {
-        let record_reader = read.record(record);
-        let bits = load(record_reader, palette_address)?;
-        let [_, high] = bits.to_le_bytes();
-        if bits & !0x0e00 != 0 {
-            Err(record_reader.refused(Why::Layout))
-        } else {
-            Ok(SpriteArt {
-                map: load_map(record_reader, list, 2)?,
-                colours: SpriteColourRow::new(high >> 1)
-                    .ok_or_else(|| record_reader.refused(Why::Layout))?,
-            })
-        }
-    };
     Ok(SpritePictures {
-        rushing: art("Ceres flight rushing", 0xcda3, 0xbe95)?,
-        large_asteroids: art("Ceres flight large asteroids", 0xce4b, 0xbf2e)?,
-        station: art("Ceres flight station", 0xcc47, 0xbf58)?,
-        small_asteroids: art("Ceres flight small asteroids", 0xcc4f, 0xbf82)?,
-        vortex: art("Ceres flight vortex", VORTEX_LIST, 0xbfbf)?,
-        distant_stars: art("Ceres flight distant stars", 0xcda3, 0xbeae)?,
+        rushing: art(read, "Ceres flight rushing", 0xcda3, 0xbe95)?,
+        large_asteroids: art(read, "Ceres flight large asteroids", 0xce4b, 0xbf2e)?,
+        station: art(read, "Ceres flight station", 0xcc47, 0xbf58)?,
+        small_asteroids: art(read, "Ceres flight small asteroids", 0xcc4f, 0xbf82)?,
+        vortex: art(read, "Ceres flight vortex", VORTEX_LIST, 0xbfbf)?,
+        distant_stars: art(read, "Ceres flight distant stars", 0xcda3, 0xbeae)?,
         alternate_vortex: load_map(read.record("Ceres flight alternate vortex"), VORTEX_LIST, 6)?,
     })
 }
