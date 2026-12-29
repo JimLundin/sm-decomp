@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use types::{bounded::Bounded, bounded_quantity};
 
-use crate::RejectedContent;
+use crate::rejected::RejectedContent;
 
 bounded_quantity! {
     pub struct Colour(Bounded<u16, 0, LAST_COLOUR>) as u16;
