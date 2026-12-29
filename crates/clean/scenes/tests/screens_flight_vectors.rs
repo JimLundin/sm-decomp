@@ -84,9 +84,18 @@ struct StateRow {
 }
 
 #[derive(PartialEq, Debug, Deserialize)]
-struct DrifterRow(i16, u16, i16, u16, i32, SpriteWrap);
+#[serde(deny_unknown_fields)]
+struct DrifterRow {
+    x: i16,
+    x_fraction: u16,
+    y: i16,
+    y_fraction: u16,
+    drift: i32,
+    wrap: SpriteWrap,
+}
 
 #[derive(PartialEq, Debug, Deserialize, Clone, Copy)]
+#[serde(deny_unknown_fields)]
 struct RushRow {
     x: i16,
     x_fraction: u16,
@@ -186,7 +195,13 @@ struct TurnRow {
 }
 
 #[derive(PartialEq, Debug, Deserialize)]
-struct PlacementRow(i16, i16, i32, SpriteWrap);
+#[serde(deny_unknown_fields)]
+struct PlacementRow {
+    x: i16,
+    y: i16,
+    drift: i32,
+    wrap: SpriteWrap,
+}
 
 #[derive(PartialEq, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -395,13 +410,22 @@ fn whole([x, y]: [i16; 2]) -> Pair<i16> {
     Pair { x, y }
 }
 
-fn drifting(&DrifterRow(x, xf, y, yf, drift, wrap): &DrifterRow) -> DriftingSprite {
+fn drifting(
+    &DrifterRow {
+        x,
+        x_fraction,
+        y,
+        y_fraction,
+        drift,
+        wrap,
+    }: &DrifterRow,
+) -> DriftingSprite {
     DriftingSprite {
         place: PositionWords {
             x,
-            x_fraction: xf,
+            x_fraction,
             y,
-            y_fraction: yf,
+            y_fraction,
         }
         .fixed(),
         drift: Drift(drift),
@@ -489,7 +513,7 @@ fn state(row: &StateRow) -> State {
     }
 }
 
-fn placement(&PlacementRow(x, y, drift, wrap): &PlacementRow) -> SpritePlacement {
+fn placement(&PlacementRow { x, y, drift, wrap }: &PlacementRow) -> SpritePlacement {
     SpritePlacement {
         place: Pair { x, y },
         drift: Drift(drift),
@@ -1172,7 +1196,12 @@ fn display_scene() -> Scene {
         hold: Frames::ONE,
     });
     let Scene { setup, turn, .. } = defaults.clone();
-    let station = placement(&PlacementRow(60, 140, 4096, SpriteWrap::Wraps));
+    let station = placement(&PlacementRow {
+        x: 60,
+        y: 140,
+        drift: 4096,
+        wrap: SpriteWrap::Wraps,
+    });
     Scene {
         setup: SceneSetup {
             zoom: PlaneZoom::held(16),
@@ -1287,7 +1316,12 @@ fn vortex_spends_its_hold_outside_the_view() {
     let shipped_turn = defaults.turn;
     let scene = Scene {
         turn: SceneTurn {
-            vortex: Some(placement(&PlacementRow(10, 383, 65536, SpriteWrap::RunsOn))),
+            vortex: Some(placement(&PlacementRow {
+                x: 10,
+                y: 383,
+                drift: 65536,
+                wrap: SpriteWrap::RunsOn,
+            })),
             ..shipped_turn
         },
         ..defaults

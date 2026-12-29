@@ -1,6 +1,8 @@
 use core::num;
 use serde::{Deserialize, Serialize};
 
+use crate::refusal::SceneDataFault;
+
 use types::program::Cursor;
 use types::{Fixed, Pair, Parts};
 const SUBPIXELS_PER_EIGHTH: i32 = 8_192;
@@ -171,10 +173,10 @@ impl<T, const MOST: usize> Cohort<T, MOST> {
 }
 
 impl<T, const MOST: usize> TryFrom<Vec<T>> for Cohort<T, MOST> {
-    type Error = &'static str;
+    type Error = SceneDataFault;
 
     fn try_from(pieces: Vec<T>) -> Result<Self, Self::Error> {
-        Self::new(pieces).ok_or("a cohort holds too many pieces")
+        Self::new(pieces).ok_or(SceneDataFault::CohortSize)
     }
 }
 
