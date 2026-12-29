@@ -21,6 +21,10 @@ struct Buttons {
     fresh: u16,
 }
 
+impl Buttons {
+    const RELEASED: Self = Self { held: 0, fresh: 0 };
+}
+
 struct DemoEntry {
     first: Buttons,
     duration: usize,
@@ -50,10 +54,7 @@ impl Demo {
     }
 
     fn at(&self, beat: usize) -> Buttons {
-        self.0
-            .get(beat)
-            .copied()
-            .unwrap_or(Buttons { held: 0, fresh: 0 })
+        self.0.get(beat).copied().unwrap_or(Buttons::RELEASED)
     }
 }
 
