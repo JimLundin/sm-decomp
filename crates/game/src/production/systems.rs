@@ -1125,7 +1125,10 @@ impl<'a> FrameWork<'a> {
             )),
             None => movement::advance_scoped(
                 state,
-                (content, &self.rules.movement),
+                movement::Scope {
+                    content,
+                    rules: &self.rules.movement,
+                },
                 &frame.inputs,
                 &frame.world.room(),
             )?
