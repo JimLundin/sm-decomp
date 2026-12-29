@@ -1160,7 +1160,10 @@ impl ProbeRow {
         let correction = ceiling.saturating_sub(top);
         assert_eq!(y + types::px(num::Wrapping(correction)), self.after.y);
         assert_eq!(self.before.speed_y.unwrap(), ZERO);
-        assert!(!self.after.speed_y.unwrap().is_negative());
+        assert_eq!(
+            Some(self.after.speed_y.unwrap()).filter(types::Parts::is_negative),
+            None
+        );
     }
 }
 
