@@ -322,14 +322,7 @@ fn presentation(
         .map(|kind| picture(wram, slot, kind, content))
         .transpose()?;
     let baby_figure = baby_figure(wram)?;
-    let baby_position = baby_figure
-        .map(|_| {
-            Ok(Pair {
-                x: Wrapping(read(wram, BABY_X)?),
-                y: Wrapping(read(wram, BABY_Y)?),
-            })
-        })
-        .transpose()?;
+    let baby_position = baby_figure.map(|_| baby_position(wram)).transpose()?;
     Ok(Presentation {
         flags: Shows {
             contact: if slot_word(wram, slot, source::ENEMY_PROPERTIES)? & INTANGIBLE == 0 {
@@ -416,91 +409,105 @@ fn modelled_tail_segments(ridley: &CeresRidley) -> Vec<Tail> {
     }
 }
 
+fn bad_tail() -> Outcome {
+    unsupported("Ceres Ridley flight tail observation")
+}
+
+fn flight_word(wram: &[u8], offset: u16) -> Result<u16, Outcome> {
+    read(
+        wram,
+        WramWord {
+            name: "CERES_RIDLEY_FLIGHT_TAIL",
+            offset,
+        },
+    )
+}
+
 fn flight_tail(wram: &[u8]) -> Result<FlightTail, Outcome> {
-    let bad = || unsupported("Ceres Ridley flight tail observation");
-    let word = |offset| {
-        read(
-            wram,
-            WramWord {
-                name: "CERES_RIDLEY_FLIGHT_TAIL",
-                offset,
-            },
-        )
-    };
+    let word = |offset| flight_word(wram, offset);
     let pace = match word(0x2014)? {
         1 => Ok(SwingPace::Slow),
         2 => Ok(SwingPace::Quick),
         8 => Ok(SwingPace::Whip),
-        _ => Err(bad()),
+        _ => Err(bad_tail()),
     }?;
     let mark = word(0x201A)?;
     let normalized_mark = if mark.cast_signed() < 0 {
         None
     } else {
-        Some(TailMark::new(TailAngle(mark)).ok_or_else(bad)?)
+        Some(TailMark::new(TailAngle(mark)).ok_or_else(bad_tail)?)
     };
     if word(0x201C)?.cast_signed() >= 0 {
-        return Err(bad());
+        return Err(bad_tail());
     }
     let swish = u8::try_from(word(0x781C)?)
         .ok()
         .and_then(SwishRuns::new)
-        .ok_or_else(bad)?;
+        .ok_or_else(bad_tail)?;
     let segments = (0..TAIL_SEGMENTS)
         .zip(FLIGHT_LENGTH_CAPS)
-        .map(|(index, cap)| {
-            let base = 0x2020_u16.wrapping_add(index.wrapping_mul(TAIL_SEGMENT_STRIDE));
-            let get = |offset| word(base.wrapping_add(offset));
-            let lag = match get(2)? {
-                u16::MAX => SwingLag::Passed,
-                count => SwingLag::Counting(
-                    u8::try_from(count)
-                        .ok()
-                        .and_then(LagCount::new)
-                        .ok_or_else(bad)?,
-                ),
-            };
-            let length = Some(get(6)?)
-                .filter(|&length| length <= cap)
-                .ok_or_else(bad)?;
-            let stretch = match get(8)? {
-                0 => Ok(TailStretch::Restoring),
-                3072 => Ok(TailStretch::Growing),
-                _ => Err(bad()),
-            }?;
-            Ok(TailSegment {
-                swing: if get(0)?.cast_signed() < 0 {
-                    TailSwing::Swinging
-                } else {
-                    TailSwing::Holding
-                },
-                lag,
-                way: if get(4)?.cast_signed() < 0 {
-                    SwingWay::Ahead
-                } else {
-                    SwingWay::Back
-                },
-                length: TailLength::new(length).ok_or_else(bad)?,
-                stretch,
-                angle: TailAngle(get(10)?),
-                place: Pair {
-                    x: Wrapping(get(12)?),
-                    y: Wrapping(get(14)?),
-                },
-                offset: Pair {
-                    x: get(16)?.cast_signed(),
-                    y: get(18)?.cast_signed(),
-                },
-            })
-        })
+        .map(|(index, cap)| flight_segment(wram, index, cap))
         .collect::<Result<Vec<TailSegment>, Outcome>>()?
         .try_into()
-        .map_err(|_| bad())?;
+        .map_err(|_| bad_tail())?;
     Ok(FlightTail {
         pace,
         mark: normalized_mark,
         swish,
         segments,
+    })
+}
+
+fn swing_lag(count: u16) -> Result<SwingLag, Outcome> {
+    match count {
+        u16::MAX => Ok(SwingLag::Passed),
+        _ => u8::try_from(count)
+            .ok()
+            .and_then(LagCount::new)
+            .map(SwingLag::Counting)
+            .ok_or_else(bad_tail),
+    }
+}
+
+fn tail_stretch(word: u16) -> Result<TailStretch, Outcome> {
+    match word {
+        0 => Ok(TailStretch::Restoring),
+        3072 => Ok(TailStretch::Growing),
+        _ => Err(bad_tail()),
+    }
+}
+
+fn flight_segment(wram: &[u8], index: u16, cap: u16) -> Result<TailSegment, Outcome> {
+    let base = 0x2020_u16.wrapping_add(index.wrapping_mul(TAIL_SEGMENT_STRIDE));
+    let get = |offset| flight_word(wram, base.wrapping_add(offset));
+    let lag = swing_lag(get(2)?)?;
+    let length = Some(get(6)?)
+        .filter(|&length| length <= cap)
+        .ok_or_else(bad_tail)?;
+    let stretch = tail_stretch(get(8)?)?;
+    Ok(TailSegment {
+        swing: if get(0)?.cast_signed() < 0 {
+            TailSwing::Swinging
+        } else {
+            TailSwing::Holding
+        },
+        lag,
+        way: if get(4)?.cast_signed() < 0 {
+            SwingWay::Ahead
+        } else {
+            SwingWay::Back
+        },
+        length: TailLength::new(length).ok_or_else(bad_tail)?,
+        stretch,
+        angle: TailAngle(get(10)?),
+        place: Pair {
+            x: Wrapping(get(12)?),
+            y: Wrapping(get(14)?),
+        },
+        offset: Pair {
+            x: get(16)?.cast_signed(),
+            y: get(18)?.cast_signed(),
+        },
     })
 }
 
@@ -730,20 +737,29 @@ fn baby_figure(wram: &[u8]) -> Result<Option<BabyReading>, Outcome> {
     }
 }
 
+fn baby_position(wram: &[u8]) -> Result<Pair<Px>, Outcome> {
+    Ok(Pair {
+        x: Wrapping(read(wram, BABY_X)?),
+        y: Wrapping(read(wram, BABY_Y)?),
+    })
+}
+
+fn glow_figure(list: u16) -> Option<BabyFigure> {
+    let offset = list.checked_sub(GLOW)?;
+    let place = usize::from(offset / GLOW_STRIDE);
+    if offset % GLOW_STRIDE == 0 && place < GLOW_FIGURES {
+        Some(BabyFigure::Glow(place))
+    } else {
+        None
+    }
+}
+
 fn baby_reading(wram: &[u8], list: u16) -> Result<BabyReading, Outcome> {
     let figure = FIDGET
         .iter()
         .position(|&entry| entry == list)
         .map(BabyFigure::Fidget)
-        .or_else(|| {
-            let offset = list.checked_sub(GLOW)?;
-            let place = usize::from(offset / GLOW_STRIDE);
-            if offset % GLOW_STRIDE == 0 && place < GLOW_FIGURES {
-                Some(BabyFigure::Glow(place))
-            } else {
-                None
-            }
-        })
+        .or_else(|| glow_figure(list))
         .ok_or_else(|| unsupported("Ceres baby routine observation"))?;
     Ok(BabyReading {
         figure,
@@ -886,6 +902,17 @@ fn published_places(phase: RidleyPhase, flight: &FlightTail) -> Vec<Observation>
     }
 }
 
+fn picture_reading(content: &RidleyContent, picture: RidleyPicture) -> Option<PictureReading> {
+    let (figure, runs) = content
+        .picture_program(picture.program)
+        .figure_runs(picture.progress)?;
+    Some(PictureReading {
+        program: picture.program,
+        figure,
+        runs,
+    })
+}
+
 pub(crate) fn actual(
     ridley: Option<&CeresRidley>,
     content: &RidleyContent,
@@ -894,16 +921,9 @@ pub(crate) fn actual(
     let Some(actor) = ridley else {
         return Ok(Vec::from([placed]));
     };
-    let picture = actor.picture.and_then(|picture| {
-        let (figure, runs) = content
-            .picture_program(picture.program)
-            .figure_runs(picture.progress)?;
-        Some(PictureReading {
-            program: picture.program,
-            figure,
-            runs,
-        })
-    });
+    let picture = actor
+        .picture
+        .and_then(|picture| picture_reading(content, picture));
     let baby = actor.baby;
     let program = &content.baby_program;
     let presentation = Presentation {

@@ -134,15 +134,18 @@ pub(crate) fn record(cache: &mut Cache, cut: u64) -> Result<oracle_record::Frame
     record_in_row(cache, 0, Frame(cut))
 }
 
+fn row_cut(error: &crate::cache::CacheError, first: u64, requested: Frame) -> u64 {
+    first.saturating_add(error.frame().unwrap_or(requested).get())
+}
+
 pub(super) fn record_in_row(
     cache: &mut Cache,
     first: u64,
     requested: Frame,
 ) -> Result<oracle_record::FrameRecord, Outcome> {
-    cache.record(requested).map_err(|error| {
-        let frame = error.frame().unwrap_or(requested);
-        cache_failure(Some(first.saturating_add(frame.get())))(error)
-    })
+    cache
+        .record(requested)
+        .map_err(|error| cache_failure(Some(row_cut(&error, first, requested)))(error))
 }
 
 impl InputReader {
