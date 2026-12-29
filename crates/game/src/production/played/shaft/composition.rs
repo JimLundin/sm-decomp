@@ -26,6 +26,13 @@ use effects::quake::ActorShake;
 use hud::CountdownPicture;
 use types::{Pair, Parts, Position};
 
+struct ShaftWork<'a> {
+    room_video: &'a mut RoomVideo,
+    sink: ShaftPictureSink,
+    enemies: &'a mut Enemies,
+    content: &'a Content,
+}
+
 const fn vent_style(depth: SpriteActorDepth) -> VentDrawStyle {
     const COMMON: SpriteColourRow =
         SpriteColourRow::new(SpriteRow::COMMON.get()).expect("common sprite row");
@@ -105,7 +112,13 @@ impl State {
         Self::queue_ridley_ribs(room_video, enemies, content)?;
         let refresh = frame.refresh;
         let ordinary = if enemies.shaft.is_some() {
-            self.prepare_shaft_picture((room_video, sinks.shaft), (enemies, content), frame)?;
+            let work = ShaftWork {
+                room_video,
+                sink: sinks.shaft,
+                enemies,
+                content,
+            };
+            self.prepare_shaft_picture(work, frame)?;
             Spans::default()
         } else {
             self.write_ordinary_sprites(
@@ -149,15 +162,26 @@ impl State {
             },
             samus_turn: None,
         };
-        self.prepare_shaft_picture((room_video, sink), (enemies, content), frame)
+        let work = ShaftWork {
+            room_video,
+            sink,
+            enemies,
+            content,
+        };
+        self.prepare_shaft_picture(work, frame)
     }
 
     fn prepare_shaft_picture(
         &self,
-        (room_video, sink): (&mut RoomVideo, ShaftPictureSink),
-        (enemies, content): (&mut Enemies, &Content),
+        work: ShaftWork<'_>,
         frame: PictureFrame<'_>,
     ) -> Result<(), Fault> {
+        let ShaftWork {
+            room_video,
+            sink,
+            enemies,
+            content,
+        } = work;
         let ShaftPictureOpportunity::Prepare(preparation) = frame.body.shaft_picture else {
             return Ok(());
         };

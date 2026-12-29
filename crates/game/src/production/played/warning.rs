@@ -14,7 +14,6 @@ use data::assets::art::{BackgroundPriority, Cell, PaletteRow, Tile, TileRef, Til
 use data::assets::ridley_warning::{Art, Letter, Line, Place, SheetPatch};
 use render::Colour;
 use render::Palettes;
-use rooms::doors::Doors;
 use session::progress::Progress;
 use types::options::Language;
 use types::{Look, Pair};
@@ -166,14 +165,22 @@ pub(super) fn countdown_start(output: Option<&Output>) -> Result<Option<hud::Sta
     }
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct Turn {
+    pub(super) clock: frame::State,
+    pub(super) mode: WarningTurnMode,
+}
+
 pub(super) fn run(
     state: WarningState,
     content: &Content,
-    (frame, mode): (frame::State, WarningTurnMode),
-    (doors, palette): (&Doors, &Palettes),
+    turn: Turn,
+    room: &super::State,
 ) -> Result<Output, Fault> {
+    let Turn { clock: frame, mode } = turn;
+    let doors = &room.passage.doors;
     let fault = Fault::Actor(ActorFault::WARNING_STATE);
-    let render::Palette(current) = &palette.current;
+    let render::Palette(current) = &room.palette.current;
     let colours = |origin: usize| {
         let &[_, slot_one, _, slot_three] = current.get(origin..)?.first_chunk::<4>()?;
         Some(WarningColourPair {
