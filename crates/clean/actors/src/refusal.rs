@@ -1,34 +1,25 @@
-use core::fmt;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ContentRefused {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum ActorContentError {
+    #[error("invalid door show kind or Ridley draw")]
     DoorShow,
+    #[error("invalid door program")]
     DoorProgram,
+    #[error("invalid Ridley picture programs")]
     RidleyPictures,
+    #[error("invalid tail mark")]
     TailMark,
+    #[error("invalid remaining turns")]
     RemainingTurns,
+    #[error("invalid warning subtitle program")]
     WarningSubtitle,
+    #[error("invalid baby program")]
     BabyProgram,
+    #[error("invalid overlay program")]
     OverlayProgram,
+    #[error("invalid pad program")]
     PadProgram,
+    #[error("invalid vent program")]
     VentProgram,
+    #[error("the population holds more Shutter entries than their slots")]
     ShutterCapacity,
-}
-
-impl fmt::Display for ContentRefused {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(match self {
-            Self::DoorShow => "invalid door show kind or Ridley draw",
-            Self::DoorProgram => "invalid door program",
-            Self::RidleyPictures => "invalid Ridley picture programs",
-            Self::TailMark => "invalid tail mark",
-            Self::RemainingTurns => "invalid remaining turns",
-            Self::WarningSubtitle => "invalid warning subtitle program",
-            Self::BabyProgram => "invalid baby program",
-            Self::OverlayProgram => "invalid overlay program",
-            Self::PadProgram => "invalid pad program",
-            Self::VentProgram => "invalid vent program",
-            Self::ShutterCapacity => "the population holds more Shutter entries than their slots",
-        })
-    }
 }

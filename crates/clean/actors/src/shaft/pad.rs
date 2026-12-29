@@ -7,7 +7,7 @@ use types::program::{Cursor, Frames, Program, Step, StepIndex};
 use types::{Fixed, Pair, Parts, Px, is_pixel_below};
 
 use crate::population::rules::Rules;
-use crate::refusal::ContentRefused;
+use crate::refusal::ActorContentError;
 use crate::shaft::look::AlternatingLook;
 use crate::shaft::pad::wait::PadWait;
 
@@ -28,7 +28,7 @@ pub struct PadFrame {
 pub struct PadProgram(Program<Clip<AlternatingLook>>);
 
 impl TryFrom<Program<Clip<AlternatingLook>>> for PadProgram {
-    type Error = ContentRefused;
+    type Error = ActorContentError;
 
     fn try_from(rows: Program<Clip<AlternatingLook>>) -> Result<Self, Self::Error> {
         if matches!(
@@ -38,7 +38,7 @@ impl TryFrom<Program<Clip<AlternatingLook>>> for PadProgram {
         ) {
             Ok(Self(rows))
         } else {
-            Err(ContentRefused::PadProgram)
+            Err(ActorContentError::PadProgram)
         }
     }
 }

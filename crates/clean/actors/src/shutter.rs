@@ -5,7 +5,7 @@ use sound::{CueId, EffectOccasion, EffectOffer};
 use types::{Hitbox, Pair, Px, Radius};
 
 use crate::population::roster::HerPresence;
-use crate::refusal::ContentRefused;
+use crate::refusal::ActorContentError;
 use crate::slots::{self, Placement, Slots, TurnOrder, Turned};
 
 const SHUTTER_SLOTS: usize = 1;
@@ -80,13 +80,13 @@ impl ShutterSlots {
         }
     }
 
-    pub(crate) fn admit(centres: Vec<Pair<Px>>) -> Result<Self, ContentRefused> {
+    pub(crate) fn admit(centres: Vec<Pair<Px>>) -> Result<Self, ActorContentError> {
         Self::holding(centres.into_iter().map(Shutter::placed).collect())
     }
 
-    fn holding(occupants: Vec<Shutter>) -> Result<Self, ContentRefused> {
+    fn holding(occupants: Vec<Shutter>) -> Result<Self, ActorContentError> {
         if occupants.len() > SHUTTER_SLOTS {
-            Err(ContentRefused::ShutterCapacity)
+            Err(ActorContentError::ShutterCapacity)
         } else {
             let mut slots = Self::empty().slots();
             slots.replace(occupants);
@@ -114,7 +114,7 @@ impl ShutterSlots {
 }
 
 impl TryFrom<Vec<Shutter>> for ShutterSlots {
-    type Error = ContentRefused;
+    type Error = ActorContentError;
 
     fn try_from(occupants: Vec<Shutter>) -> Result<Self, Self::Error> {
         Self::holding(occupants)

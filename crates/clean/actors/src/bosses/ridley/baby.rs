@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use types::program::{self, At, Cursor, Event, Flow, Frames, NoRow, Program, Step, StepIndex};
 use types::{Pair, Px};
 
-use crate::refusal::ContentRefused;
+use crate::refusal::ActorContentError;
 
 const HOLD_LEFT: Px = Wrapping(16);
 const HOLD_DOWN: Px = Wrapping(22);
@@ -86,10 +86,10 @@ impl program::Family for BabyFamily {
 pub struct BabyProgram(Program<BabyFamily>);
 
 impl TryFrom<Program<BabyFamily>> for BabyProgram {
-    type Error = ContentRefused;
+    type Error = ActorContentError;
 
     fn try_from(rows: Program<BabyFamily>) -> Result<Self, Self::Error> {
-        Self::new(rows).ok_or(ContentRefused::BabyProgram)
+        Self::new(rows).ok_or(ActorContentError::BabyProgram)
     }
 }
 
