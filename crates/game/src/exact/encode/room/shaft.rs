@@ -1,3 +1,4 @@
+use super::super::display::RoomDisplay;
 use crate::exact::art::{TILE_WORDS, VideoFault, cell_word, planar_words};
 use crate::exact::vram_map::{RoomRegion, RoomTarget, VideoLayout::Room, place, room_region};
 use crate::state::video::{NmiBatch, Video, VramStep, VramTransfer};
@@ -65,7 +66,7 @@ pub(crate) fn queue_objects(
 pub(crate) fn install_overlay(
     video: &mut Video,
     sheet: &TileSheet,
-    display: super::super::display::RoomDisplay,
+    display: RoomDisplay,
 ) -> Result<(), VideoFault> {
     let span = room_region(RoomRegion::ShaftOverlay);
     let encoded = overlay_layout(span.len())
@@ -77,7 +78,9 @@ pub(crate) fn install_overlay(
         .as_mut_slice()
         .get_mut(span)
         .ok_or(VideoFault::OutsideVram)?;
-    display.stage(|| words.copy_from_slice(&encoded));
+    if matches!(display, RoomDisplay::Encode) {
+        words.copy_from_slice(&encoded);
+    }
     Ok(())
 }
 
@@ -109,7 +112,7 @@ impl ShaftBackground {
         self,
         video: &mut Video,
         effects: &[Cell],
-        display: super::super::display::RoomDisplay,
+        display: RoomDisplay,
     ) -> Result<(), VideoFault> {
         let Some(write) = self.background_write() else {
             return Ok(());
@@ -124,10 +127,7 @@ impl ShaftBackground {
                 .as_mut_slice()
                 .get_mut(span)
                 .ok_or(VideoFault::OutsideVram)?;
-            display.stage(|| match write.operation {
-                BackgroundOperation::Fill => words.fill(write.shadow_word),
-                BackgroundOperation::Effects => install_effects(words, effects),
-            });
+            write.install(words, effects, display);
             Ok(())
         }
     }
@@ -158,6 +158,16 @@ struct BackgroundWrite {
     region: RoomRegion,
     operation: BackgroundOperation,
     shadow_word: u16,
+}
+
+impl BackgroundWrite {
+    fn install(&self, words: &mut [u16], effects: &[Cell], display: RoomDisplay) {
+        match (display, &self.operation) {
+            (RoomDisplay::Encode, BackgroundOperation::Fill) => words.fill(self.shadow_word),
+            (RoomDisplay::Encode, BackgroundOperation::Effects) => install_effects(words, effects),
+            (RoomDisplay::Discard, _) => {}
+        }
+    }
 }
 
 enum BackgroundOperation {

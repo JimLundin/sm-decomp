@@ -1,9 +1,25 @@
-use crate::state::video::{CgramWord, ColourCoverage, ColourWrite, FixedColour};
+use super::display::RoomDisplay;
+use crate::state::video::{CgramWord, ColourCoverage, ColourWrite, FixedColour, Video};
 use render::{Colour, PALETTE_SLOTS, Palette};
+use rooms::doors::PassagePublication;
 
 #[must_use]
 pub fn palette(&Palette(colours): &Palette) -> [CgramWord; PALETTE_SLOTS] {
     colours.map(|colour| CgramWord(colour.bits()))
+}
+
+pub(crate) fn stage_palette(
+    video: &mut Video,
+    colours: &Palette,
+    publication: PassagePublication,
+    display: RoomDisplay,
+) {
+    if matches!(display, RoomDisplay::Encode) {
+        video.batch.stage_cgram(&palette(colours));
+        if publication.should_publish() {
+            video.upload_cgram();
+        }
+    }
 }
 
 pub(crate) fn read_palette(words: &[CgramWord; PALETTE_SLOTS]) -> Option<Palette> {

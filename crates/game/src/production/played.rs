@@ -494,7 +494,7 @@ impl State {
         self.passage.doors = parts.doors;
         self.palette = parts.scene.palettes;
         let display = work.sinks.display;
-        display.stage(|| self.prepare_room_palette(work.room_video, timing));
+        self.prepare_room_palette(work.room_video, timing, display);
         self.health = health.state;
         self.record_warning_progress(work.progress, enemies.warning.as_ref())?;
         self.hud = hud_state;
@@ -798,9 +798,7 @@ impl State {
                 inputs.camera_frame.lead_set,
             ));
         self.palette = owners.palette;
-        sinks
-            .display
-            .stage(|| self.prepare_room_palette(room_video, passing.timing));
+        self.prepare_room_palette(room_video, passing.timing, sinks.display);
         clock.advance(report.finishing, owners.random);
         room_video.install_clock(clock_picture, passing.timing.publishes);
         let _ = self.hud.out_of_play(&out_of_play);

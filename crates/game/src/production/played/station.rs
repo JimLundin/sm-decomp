@@ -736,7 +736,7 @@ impl super::State {
         self.sender = effects.sender.into_state();
         self.station.ran(&mut enemies);
         self.palette = palette;
-        self.prepare_room_palette(room_video, passing.timing);
+        self.prepare_room_palette(room_video, passing.timing, super::RoomDisplay::Encode);
         self.quake = quake;
         clock.finish_flyby(random);
         Ok(FlybyOutput {

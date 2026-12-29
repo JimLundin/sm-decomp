@@ -1,3 +1,4 @@
+use super::display::RoomDisplay;
 use crate::state::video::{Brightness, ForcedBlank, Registers, Video};
 use render::light::{Level, ScreenLight};
 use rooms::doors::PassagePublication;
@@ -24,10 +25,13 @@ pub(crate) const fn held_or_published(
     video: &mut Video,
     light: ScreenLight,
     publication: PassagePublication,
+    display: RoomDisplay,
 ) {
-    write(&mut video.batch.registers, light);
-    if publication.should_publish() {
-        publish(video, light);
+    if matches!(display, RoomDisplay::Encode) {
+        write(&mut video.batch.registers, light);
+        if publication.should_publish() {
+            publish(video, light);
+        }
     }
 }
 
@@ -59,9 +63,15 @@ pub(crate) struct StagedLight {
     pub(crate) publication: PassagePublication,
 }
 
-pub(crate) const fn encode_live_blackout(video: &mut Video, light: StagedLight) {
-    write(&mut video.batch.registers, light.batched);
-    if light.publication.should_publish() {
-        publish(video, light.published);
+pub(crate) const fn encode_live_blackout(
+    video: &mut Video,
+    light: StagedLight,
+    display: RoomDisplay,
+) {
+    if matches!(display, RoomDisplay::Encode) {
+        write(&mut video.batch.registers, light.batched);
+        if light.publication.should_publish() {
+            publish(video, light.published);
+        }
     }
 }

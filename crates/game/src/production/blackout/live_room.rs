@@ -254,16 +254,15 @@ impl RoomPublication {
             self.scene.published.light,
             self.cut.publication,
         );
-        self.cut.display.stage(|| {
-            crate::exact::encode::light::encode_live_blackout(
-                &mut room_video.video,
-                crate::exact::encode::light::StagedLight {
-                    batched: self.scene.light,
-                    published: self.scene.published.light,
-                    publication: self.cut.publication,
-                },
-            );
-        });
+        crate::exact::encode::light::encode_live_blackout(
+            &mut room_video.video,
+            crate::exact::encode::light::StagedLight {
+                batched: self.scene.light,
+                published: self.scene.published.light,
+                publication: self.cut.publication,
+            },
+            self.cut.display,
+        );
         self.scene
     }
 }

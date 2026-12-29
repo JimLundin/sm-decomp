@@ -1,3 +1,4 @@
+use super::display::RoomDisplay;
 use crate::exact::art::{VideoFault, cell_word, planar_2bpp, planar_words};
 use crate::exact::vram_map::{RoomRegion, RoomTarget, VideoLayout::Room, place, room_region};
 use crate::state::video::{VRAM_WORDS, Video, VramWord};
@@ -11,7 +12,7 @@ pub(crate) const STANDARD_OBJECT_LENGTH: u16 = 0x4000;
 pub(crate) fn standard_graphics(
     video: &mut Video,
     graphics: &Graphics,
-    display: super::display::RoomDisplay,
+    display: RoomDisplay,
 ) -> Result<(), VideoFault> {
     graphics.validate().map_err(|_| VideoFault::ArtRejected)?;
     let bytes = super::tiles::word_bytes(room_region(RoomRegion::StandardBg3).len())
@@ -23,10 +24,10 @@ pub(crate) fn standard_graphics(
     )
     .ok_or(VideoFault::ArtRejected)?;
     background.install(video, display);
-    display.stage(|| {
+    if matches!(display, RoomDisplay::Encode) {
         video.committed.set_tile_layout();
         video.batch.registers.set_tile_layout();
-    });
+    }
     Ok(())
 }
 
@@ -57,15 +58,17 @@ impl StandardBackground {
         }
     }
 
-    pub(crate) fn install(self, video: &mut Video, display: super::display::RoomDisplay) {
-        display.stage(|| video.install_row(self.to, &self.words));
+    pub(crate) fn install(self, video: &mut Video, display: RoomDisplay) {
+        if matches!(display, RoomDisplay::Encode) {
+            video.install_row(self.to, &self.words);
+        }
     }
 }
 
 pub(crate) fn tileset(
     video: &mut Video,
     sheet: &TileSheet,
-    display: super::display::RoomDisplay,
+    display: RoomDisplay,
 ) -> Option<Vec<u16>> {
     let source = planar_words(sheet);
     let start = place(Room(RoomTarget::Tileset));
@@ -74,14 +77,16 @@ pub(crate) fn tileset(
         .vram
         .as_mut_slice()
         .get_mut(start.checked_span(source.len())?)?;
-    display.stage(|| vram.copy_from_slice(&source));
+    if matches!(display, RoomDisplay::Encode) {
+        vram.copy_from_slice(&source);
+    }
     Some(source)
 }
 
 pub(crate) fn opening_hud(
     video: &mut Video,
     cells: impl IntoIterator<Item = Cell>,
-    display: super::display::RoomDisplay,
+    display: RoomDisplay,
 ) -> Result<(), VideoFault> {
     let region = video
         .memory
@@ -97,18 +102,21 @@ pub(crate) fn opening_hud(
     let slots = region
         .get_mut(..words.len())
         .ok_or(VideoFault::OutsideVram)?;
-    display.stage(|| slots.copy_from_slice(&words));
+    if matches!(display, RoomDisplay::Encode) {
+        slots.copy_from_slice(&words);
+    }
     Ok(())
 }
 
 pub(crate) fn finish_standard_objects(
     video: &mut Video,
     sheet: &TileSheet,
-    display: super::display::RoomDisplay,
+    display: RoomDisplay,
 ) -> Result<(), VideoFault> {
     if OBJECT_LAYOUT.can_accept(sheet) {
-        display
-            .stage(|| video.install_row(place(Room(RoomTarget::SpritePage)), &planar_words(sheet)));
+        if matches!(display, RoomDisplay::Encode) {
+            video.install_row(place(Room(RoomTarget::SpritePage)), &planar_words(sheet));
+        }
         Ok(())
     } else {
         Err(VideoFault::ArtRejected)
