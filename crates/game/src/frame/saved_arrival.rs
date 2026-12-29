@@ -65,79 +65,43 @@ impl Production {
             return Err(wrong);
         };
         arrival_scope(opening, &cut, self.selection)?;
-        let Some(ModeState::FrontEnd(front)) = candidate.mode.take() else {
-            return Err(wrong);
-        };
-        let front_end::State::Screens(screens) = front.state else {
-            return Err(wrong);
-        };
-        let flow::modes::OpeningMusicPass::AwaitingPass = screens.opening.pass() else {
-            return Err(wrong);
-        };
+        let screens = awaiting_screens(&mut candidate)?;
         let front_end::Screen::SavedArrival(pending) = screens.screen else {
             return Err(wrong);
         };
         let cartridge = candidate.cartridge.as_ref().ok_or(wrong)?;
-        let selected = &pending.start.run;
-        let settings = pending.start.settings;
-        let effective = ::save_files::RunSnapshot {
-            profile: ::save_files::PlayerProfile {
-                settings,
-                ..selected.profile.clone()
-            },
-            progress: selected.progress.clone(),
-            maps: selected.maps.clone(),
-            restart: selected.restart,
-            tail: selected.tail.clone(),
-        };
-        started_run(cartridge, &effective)?;
-        let mut video = candidate
+        started_run(cartridge, &effective_run(&pending.start))?;
+        let video = candidate
             .video
             .take()
             .and_then(VideoState::into_platform)
             .ok_or(wrong)?;
-        let clock = candidate.frame_clock.as_mut().ok_or(wrong)?;
-        let current =
-            crate::exact::encode::colours::read_palette(&video.memory.cgram).ok_or(wrong)?;
-        let begun = pending
-            .begin(&cut.content.start, current.clone())
-            .map_err(|_| wrong)?;
-        crate::exact::encode::light::held_or_published(
-            &mut video,
-            begun.state.brightness,
-            rooms::doors::PassagePublication::Publishes,
-        );
-        let station = begun.station;
-        let ArrivalOwners {
-            progress,
-            hud,
-            energy,
-        } = owners(&begun).ok_or(wrong)?;
-        let (state, room_video) = played::State::saved_arrival(
-            begun,
-            (cut.content, &progress),
-            (current, hud, energy),
-            (clock, Some(screens.enemy_staging)),
-        )
-        .map_err(|fault| ProductionFault::Unsupported(Unsupported::Played(fault)))?;
-        let mut arrived = Box::new(crate::State {
-            mode: Some(ModeState::Played(Box::new(state))),
-            video: Some(VideoState::Room(Box::new(room_video.showing(video)))),
-            progress: Some(progress),
-            ..candidate
-        });
+        let arrival = played_arrival(
+            candidate,
+            video,
+            pending,
+            cut.content,
+            screens.enemy_staging,
+        )?;
+        self.enter_played(arrival, input, cut)
+    }
 
+    fn enter_played(
+        &mut self,
+        arrival: Arrival,
+        input: Borrowed<'_>,
+        cut: FirstCut<'_>,
+    ) -> Result<Bus, ProductionFault> {
+        let wrong = ProductionFault::WrongScope;
+        let mut arrived = arrival.state;
         let content = Content {
             scene: Some(SceneContent::Played(Arc::clone(cut.content))),
             ..self.context.content.clone()
         };
-        let rules = {
-            let previous = self.context.rules.clone();
-            super::Rules {
-                front_end: None,
-                played: Some(Arc::clone(cut.rules)),
-                ..previous
-            }
+        let rules = super::Rules {
+            front_end: None,
+            played: Some(Arc::clone(cut.rules)),
+            ..self.context.rules.clone()
         };
         systems::validate(&arrived, self.selection, &content, &rules).map_err(|_| wrong)?;
         let identity = Identity::new(&content, &rules).map_err(|_| wrong)?;
@@ -147,7 +111,7 @@ impl Production {
         };
         let bus = systems::FrameWork::systems(&mut arrived, &content, &rules)
             .advance(self.selection, played_input)?
-            .for_saved_arrival(station)?;
+            .for_saved_arrival(arrival.station)?;
         self.state = arrived;
         self.journey = None;
         self.context = Arc::new(Context {
@@ -157,6 +121,78 @@ impl Production {
         });
         Ok(bus)
     }
+}
+
+struct Arrival {
+    state: Box<crate::State>,
+    station: SavedArrivalStation,
+}
+
+fn awaiting_screens(candidate: &mut crate::State) -> Result<front_end::Screens, ProductionFault> {
+    let wrong = ProductionFault::WrongScope;
+    let Some(ModeState::FrontEnd(front)) = candidate.mode.take() else {
+        return Err(wrong);
+    };
+    let front_end::State::Screens(screens) = front.state else {
+        return Err(wrong);
+    };
+    let flow::modes::OpeningMusicPass::AwaitingPass = screens.opening.pass() else {
+        return Err(wrong);
+    };
+    Ok(screens)
+}
+
+fn effective_run(start: &scenes::arrival::SavedStart) -> ::save_files::RunSnapshot {
+    let selected = &start.run;
+    ::save_files::RunSnapshot {
+        profile: ::save_files::PlayerProfile {
+            settings: start.settings,
+            ..selected.profile.clone()
+        },
+        progress: selected.progress.clone(),
+        maps: selected.maps.clone(),
+        restart: selected.restart,
+        tail: selected.tail.clone(),
+    }
+}
+
+fn played_arrival(
+    mut candidate: crate::State,
+    mut video: Box<crate::state::video::Video>,
+    pending: Box<scenes::arrival::SavedArrival>,
+    content: &Arc<played::Content>,
+    staging: played::room_video::EnemyStaging,
+) -> Result<Arrival, ProductionFault> {
+    let wrong = ProductionFault::WrongScope;
+    let clock = candidate.frame_clock.as_mut().ok_or(wrong)?;
+    let current = crate::exact::encode::colours::read_palette(&video.memory.cgram).ok_or(wrong)?;
+    let begun = pending
+        .begin(&content.start, current.clone())
+        .map_err(|_| wrong)?;
+    crate::exact::encode::light::held_or_published(
+        &mut video,
+        begun.state.brightness,
+        rooms::doors::PassagePublication::Publishes,
+    );
+    let station = begun.station;
+    let owned = owners(&begun).ok_or(wrong)?;
+    let (state, room_video) = played::State::saved_arrival(
+        begun,
+        (content, &owned.progress),
+        (current, owned.hud, owned.energy),
+        (clock, Some(staging)),
+    )
+    .map_err(|fault| ProductionFault::Unsupported(Unsupported::Played(fault)))?;
+    let arrived = Box::new(crate::State {
+        mode: Some(ModeState::Played(Box::new(state))),
+        video: Some(VideoState::Room(Box::new(room_video.showing(video)))),
+        progress: Some(owned.progress),
+        ..candidate
+    });
+    Ok(Arrival {
+        state: arrived,
+        station,
+    })
 }
 
 impl Bus {
@@ -182,6 +218,19 @@ struct ArrivalOwners {
 
 fn owners(begun: &SavedArrivalBegun) -> Option<ArrivalOwners> {
     let run = &begun.run.run;
+    let progress = saved_progress(run)?;
+    let area = begun.station.area;
+    let bitmap = run.maps[area].as_slice().try_into().ok()?;
+    let explored = crate::content::map_cells(&data::map::MapCells::from_bitmap(bitmap));
+    let hud = hud::HudState::before_opening(begun.countdown, &explored);
+    Some(ArrivalOwners {
+        progress,
+        hud,
+        energy: WholeEnergy::new(run.profile.energy.count)?,
+    })
+}
+
+fn saved_progress(run: &::save_files::RunSnapshot) -> Option<Progress> {
     let profile = &run.profile;
     let stored = &run.progress;
     let ::save_files::ContentFlags(items) = &stored.items;
@@ -189,7 +238,7 @@ fn owners(begun: &SavedArrivalBegun) -> Option<ArrivalOwners> {
     let ::save_files::Stored::Known(mode) = profile.reserve_mode else {
         return None;
     };
-    let progress = Progress {
+    Some(Progress {
         inventory: Inventory {
             items: profile.owned.items,
             items_switched_on: profile.in_use.items,
@@ -219,14 +268,5 @@ fn owners(begun: &SavedArrivalBegun) -> Option<ArrivalOwners> {
         items_placed: core::num::Wrapping(stored.item_count),
         stations: crate::exact::save_files::visited_stations(&stored.stations),
         ..Progress::default()
-    };
-    let area = begun.station.area;
-    let bitmap = run.maps[area].as_slice().try_into().ok()?;
-    let explored = crate::content::map_cells(&data::map::MapCells::from_bitmap(bitmap));
-    let hud = hud::HudState::before_opening(begun.countdown, &explored);
-    Some(ArrivalOwners {
-        progress,
-        hud,
-        energy: WholeEnergy::new(profile.energy.count)?,
     })
 }
