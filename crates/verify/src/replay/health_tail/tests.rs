@@ -259,12 +259,19 @@ fn dormant_off_map_operands_leave_gauge_and_map_unchanged() {
 fn equal_energy_does_not_refresh_stale_gauge_words() {
     let gauge = Gauge::load();
     let mut current = gauge.owner.clone();
-    let mut stale = current.clone();
+    let stale = current.clone();
     let [GaugeStep { input: hit, .. }, GaugeStep { input: quiet, .. }] = &gauge.steps;
     let stale_words = gauge_words(&stale).unwrap();
     gauge.step(&mut current, hit);
     assert_ne!(gauge_words(&current).unwrap(), stale_words);
-    stale.shown.energy = current.shown.energy;
-    gauge.step(&mut stale, quiet);
-    assert_eq!(gauge_words(&stale).unwrap(), stale_words);
+    let stale_shown = stale.shown;
+    let mut caught_up = ::hud::HudState {
+        shown: ::hud::Shown {
+            energy: current.shown.energy,
+            ..stale_shown
+        },
+        ..stale
+    };
+    gauge.step(&mut caught_up, quiet);
+    assert_eq!(gauge_words(&caught_up).unwrap(), stale_words);
 }
