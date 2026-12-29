@@ -661,7 +661,7 @@ fn discovery_seed(
     seed: &oracle_record::FrameRecord,
     fight: &crate::replay::index::Case,
 ) -> DiscoverySeed {
-    let mut run = opening_before_fight(sources, lock, fight);
+    let run = opening_before_fight(sources, lock, fight);
     let mut scenes = super::Scenes::import(&sources.rom, super::Part::Delivery).unwrap();
     let mut state = run.state().unwrap().clone();
     seed_page_two(sources, &mut scenes, &mut state, seed);
@@ -670,8 +670,13 @@ fn discovery_seed(
         crate::replay::played::frame::random(&seed.wram).unwrap(),
     ));
 
-    run.production = with_opening(&run, state, clock);
-    DiscoverySeed { run, scenes }
+    DiscoverySeed {
+        run: super::Run {
+            production: with_opening(&run, state, clock),
+            ..run
+        },
+        scenes,
+    }
 }
 
 fn opening_before_fight(
