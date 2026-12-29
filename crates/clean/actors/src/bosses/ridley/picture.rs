@@ -138,7 +138,7 @@ impl HisPicture {
     pub fn early_draws(self, art: &RidleyArt, room: RoomAsDrawn) -> SideDraws<'_> {
         let draws = self.appendage_draws(art, room.view);
         if self.order.opportunity == RoomLayerOrder::Before {
-            self.baby_and_door(art, room, draws)
+            self.side_draws(art, room, draws)
         } else {
             SideDraws::new(draws, None)
         }
@@ -200,7 +200,7 @@ impl HisPicture {
     #[must_use]
     pub fn late_draws(self, art: &RidleyArt, room: RoomAsDrawn) -> SideDraws<'_> {
         if self.order.opportunity == RoomLayerOrder::After {
-            self.baby_and_door(art, room, Vec::new())
+            self.side_draws(art, room, Vec::new())
         } else {
             SideDraws::default()
         }
@@ -241,7 +241,7 @@ impl HisPicture {
             .collect()
     }
 
-    fn baby_and_door<'figure>(
+    fn side_draws<'figure>(
         self,
         art: &'figure RidleyArt,
         room: RoomAsDrawn,

@@ -255,7 +255,7 @@ impl Shaft {
 }
 
 #[derive(Serialize)]
-struct AbsentPadWithCursor {
+struct PadlessCursor {
     cursor: Cursor,
 }
 
@@ -372,7 +372,7 @@ impl InvalidRestore {
                     .and(Some(self))
             }
             SavedForm::Absent => {
-                let saved = toml::to_string(&AbsentPadWithCursor { cursor }).unwrap();
+                let saved = toml::to_string(&PadlessCursor { cursor }).unwrap();
                 toml::from_str::<PadAndCover>(&saved).ok().and(Some(self))
             }
         }
