@@ -4,7 +4,7 @@ use std::io::Write;
 #[track_caller]
 pub(super) fn write_word(wram: &mut [u8], at: usize, value: u16) {
     wram.get_mut(at..)
-        .and_then(<[u8]>::first_chunk_mut::<2>)
+        .and_then(|tail| tail.first_chunk_mut::<2>())
         .expect("fixture word must fit in WRAM")
         .copy_from_slice(&value.to_le_bytes());
 }
