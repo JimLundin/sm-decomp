@@ -72,7 +72,7 @@ const DRAW_NOTHING: u16 = 0x8849;
 
 #[must_use]
 pub const fn letter(word: u16) -> Option<char> {
-    let tile = crate::art::cell(word).tile.0;
+    let data::assets::art::TileRef(tile) = crate::art::cell(word).tile;
     match tile {
         0x1ed => Some('S'),
         0x1ee => Some('P'),
