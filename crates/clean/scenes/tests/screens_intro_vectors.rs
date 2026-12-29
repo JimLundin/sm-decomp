@@ -986,6 +986,18 @@ fn intro_quantities_keep_their_saved_bounds_and_expired_wait() {
     assert_eq!(toml::to_string(&saved).unwrap(), text);
 }
 
+fn index_words(index: u8) -> ColourWords {
+    let low = u16::from(index);
+    ColourWords {
+        levels: [low, low | 0x0100, low | 0x8000],
+        steps: [0, low | 0x1000, u16::MAX],
+    }
+}
+
+fn index_colour(index: u8) -> FadingColour {
+    index_words(index).colour()
+}
+
 #[test]
 fn intro_colours_cover_each_byte_index_and_serialize_in_array_order() {
     #[derive(Serialize, Deserialize)]
@@ -993,18 +1005,8 @@ fn intro_colours_cover_each_byte_index_and_serialize_in_array_order() {
         colours: T,
     }
 
-    let mut colours = FadingColours::still_black();
-    let ordered: Vec<ColourWords> = (0..=u8::MAX)
-        .map(|index| {
-            let low = u16::from(index);
-            let words = ColourWords {
-                levels: [low, low | 0x0100, low | 0x8000],
-                steps: [0, low | 0x1000, u16::MAX],
-            };
-            *colours.colour_mut(index) = words.colour();
-            words
-        })
-        .collect();
+    let colours = FadingColours(EnumMap::from_fn(index_colour));
+    let ordered: Vec<ColourWords> = (0..=u8::MAX).map(index_words).collect();
     let actual = toml::to_string(&Saved { colours: &colours }).unwrap();
     let expected = toml::to_string(&Saved { colours: &ordered }).unwrap();
     assert_eq!(actual, expected);
