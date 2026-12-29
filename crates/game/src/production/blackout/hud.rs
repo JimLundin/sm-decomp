@@ -84,8 +84,8 @@ impl LockedHud {
             supplies: bar.supplies,
             collected: None,
             click_context: ClickContext::Unrestricted,
-            dropped_before_status_bar: Dropped::Nothing,
-            dropped_after_status_bar: Dropped::Nothing,
+            dropped_before_bar: Dropped::Nothing,
+            dropped_after_bar: Dropped::Nothing,
             countdown: CountdownInputs {
                 runs: runs(bar.countdown),
                 start: None,

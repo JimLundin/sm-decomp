@@ -669,7 +669,7 @@ impl<'cells> PassageRoom for PassageReceivers<'cells> {
             report: report.clone(),
         });
         OutOfPlayInputs {
-            mini_map_turned_on: MiniMapWake::TurnOn,
+            mini_map_wake: MiniMapWake::TurnOn,
             new_area: NewArea::Entered(self.entered_cells),
             dropped: Dropped::Nothing,
             doors_draw: PassageDraws::Countdown,
@@ -750,7 +750,7 @@ fn check_passage(row: &PassageVector) {
     assert_eq!(
         hud,
         OutOfPlayInputs {
-            mini_map_turned_on: MiniMapWake::TurnOn,
+            mini_map_wake: MiniMapWake::TurnOn,
             new_area: NewArea::Entered(&entered),
             dropped: Dropped::Nothing,
             doors_draw: PassageDraws::Countdown,

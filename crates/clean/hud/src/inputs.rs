@@ -129,7 +129,7 @@ pub struct MiniMapInputs {
 pub enum Dropped {
     Nothing,
     Selection,
-    OneShotItemAlone,
+    OneShotOnly,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -144,8 +144,8 @@ pub struct FrameInputs {
     pub supplies: Supplies,
     pub collected: Option<Selectable>,
     pub click_context: ClickContext,
-    pub dropped_before_status_bar: Dropped,
-    pub dropped_after_status_bar: Dropped,
+    pub dropped_before_bar: Dropped,
+    pub dropped_after_bar: Dropped,
     pub countdown: CountdownInputs,
 }
 
@@ -157,7 +157,7 @@ pub enum NewArea<'cells> {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OutOfPlayInputs<'cells> {
-    pub mini_map_turned_on: MiniMapWake,
+    pub mini_map_wake: MiniMapWake,
     pub new_area: NewArea<'cells>,
     pub dropped: Dropped,
     pub doors_draw: PassageDraws,

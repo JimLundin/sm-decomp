@@ -12,8 +12,8 @@ impl Selection {
     pub const fn apply_drop(&mut self, dropped: Dropped) {
         *self = match (dropped, *self) {
             (Dropped::Selection, _) => Self::None,
-            (Dropped::OneShotItemAlone, Self::OneShot(item)) => Self::Item(item),
-            (Dropped::Nothing | Dropped::OneShotItemAlone, unchanged) => unchanged,
+            (Dropped::OneShotOnly, Self::OneShot(item)) => Self::Item(item),
+            (Dropped::Nothing | Dropped::OneShotOnly, unchanged) => unchanged,
         };
     }
 

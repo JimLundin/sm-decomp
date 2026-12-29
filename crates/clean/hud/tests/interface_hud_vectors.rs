@@ -1434,7 +1434,7 @@ mod convert {
         };
         let before = hud.clone();
         let picture = hud.out_of_play(&OutOfPlayInputs {
-            mini_map_turned_on: hud::MiniMapWake::Unchanged,
+            mini_map_wake: hud::MiniMapWake::Unchanged,
             new_area: NewArea::SameArea,
             dropped: Dropped::Nothing,
             doors_draw: draws,
@@ -1786,7 +1786,7 @@ mod convert {
             Some(DroppedIn { when: Some(_), .. }) => Err(refusal.to_owned()),
         }?;
         Ok(OutOfPlayInputs {
-            mini_map_turned_on: minimap_wake,
+            mini_map_wake: minimap_wake,
             new_area: new_area_of(new_area),
             dropped: dropped_state,
             doors_draw: hud::PassageDraws::Nothing,
@@ -1803,7 +1803,7 @@ mod convert {
     const fn drop_of(what: DropWhatIn) -> Dropped {
         match what {
             DropWhatIn::Selection => Dropped::Selection,
-            DropWhatIn::OneShot => Dropped::OneShotItemAlone,
+            DropWhatIn::OneShot => Dropped::OneShotOnly,
         }
     }
 
@@ -1869,8 +1869,8 @@ mod convert {
             supplies,
             collected: inputs.collected.unwrap_or(ItemName::None).item(),
             click_context: click_context(inputs.muted_by.unwrap_or(MuteIn::None)),
-            dropped_before_status_bar: drops.before_status_bar,
-            dropped_after_status_bar: drops.after_status_bar,
+            dropped_before_bar: drops.before_status_bar,
+            dropped_after_bar: drops.after_status_bar,
             countdown: CountdownInputs {
                 runs: CountdownRuns::MaintainCountdown,
                 start: None,

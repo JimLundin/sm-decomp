@@ -145,7 +145,7 @@ impl super::State {
 
 pub(super) fn out_of_play(report: &rooms::doors::Report) -> OutOfPlayInputs<'static> {
     OutOfPlayInputs {
-        mini_map_turned_on: play::passage_minimap(report.minimap_on),
+        mini_map_wake: play::passage_minimap(report.minimap_on),
         new_area: NewArea::SameArea,
         dropped: Dropped::Nothing,
         doors_draw: play::passage_draws(report),
@@ -195,8 +195,8 @@ fn hud_inputs(
         supplies,
         collected: None,
         click_context: ClickContext::Action(pose.action),
-        dropped_before_status_bar: Dropped::Nothing,
-        dropped_after_status_bar: Dropped::Nothing,
+        dropped_before_bar: Dropped::Nothing,
+        dropped_after_bar: Dropped::Nothing,
         countdown: CountdownInputs {
             runs: hud.countdown,
             start: countdown_start,
