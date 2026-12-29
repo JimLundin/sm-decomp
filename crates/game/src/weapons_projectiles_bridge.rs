@@ -17,7 +17,7 @@ pub enum Fault {
     Applicability,
 }
 
-#[derive(serde::Serialize, Clone, Debug)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct PowerContent {
     assets: projectile::Content,
     #[serde(skip)]
@@ -25,12 +25,6 @@ pub struct PowerContent {
     #[serde(skip)]
     largest_radius: Pair<projectiles::Radius>,
 }
-impl PartialEq for PowerContent {
-    fn eq(&self, other: &Self) -> bool {
-        self.assets == other.assets
-    }
-}
-impl Eq for PowerContent {}
 
 impl PowerContent {
     pub fn new(assets: projectile::Content) -> Result<Self, Fault> {

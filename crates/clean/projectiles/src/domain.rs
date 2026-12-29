@@ -182,7 +182,7 @@ pub struct Clip {
     pub ending: ClipEnding,
 }
 pub type ClipLibrary = BTreeMap<ClipId, Clip>;
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PowerBeam {
     pub damage: Damage,
     pub flying_clips: EnumMap<FiringDirection, ClipId>,
@@ -199,7 +199,7 @@ pub struct ExhaustAppearance {
     pub offset: Offset,
     pub frames: Vec<ExhaustFrame>,
 }
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MissileContent {
     pub damage: Damage,
     pub flight_clip: ClipId,
@@ -207,7 +207,7 @@ pub struct MissileContent {
     pub clips: ClipLibrary,
     pub exhaust: BTreeMap<TrailAppearanceId, ExhaustAppearance>,
 }
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WeaponContent {
     pub beam: PowerBeam,
     pub missile: MissileContent,
