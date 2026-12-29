@@ -1,4 +1,4 @@
-use core::{fmt, num};
+use core::num;
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -10,27 +10,20 @@ use crate::{Colour, PALETTE_SLOTS};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct ColourEffectRef(pub u16);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum BrokenContent {
+    #[error("an effect has at least one sample")]
     NoSamples,
+    #[error("an effect has at most 65535 samples")]
     TooManySamples,
+    #[error("an effect ends or goes back to its first show")]
     InvalidEnding,
+    #[error("every row before the ending is a show")]
     NonShowRow,
+    #[error("a sample has at least one colour")]
     NoColours,
+    #[error("a sample's colours end at or before the 256th colour")]
     PastLastColour,
-}
-
-impl fmt::Display for BrokenContent {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(match self {
-            Self::NoSamples => "an effect has at least one sample",
-            Self::TooManySamples => "an effect has at most 65535 samples",
-            Self::InvalidEnding => "an effect ends or goes back to its first show",
-            Self::NonShowRow => "every row before the ending is a show",
-            Self::NoColours => "a sample has at least one colour",
-            Self::PastLastColour => "a sample's colours end at or before the 256th colour",
-        })
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

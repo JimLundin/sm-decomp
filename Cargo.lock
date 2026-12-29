@@ -515,6 +515,7 @@ name = "render"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "thiserror",
  "toml",
  "types",
  "vector_file",
