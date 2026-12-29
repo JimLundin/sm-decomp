@@ -6,7 +6,8 @@ name: CI
 # replay, content, and fault checks on every head. Nightly and dispatched
 # nightly runs also exercise reviewed played runs and all Rust tests with the fixture environment,
 # detect new Rust clones, scan Python duplication, measure Python mutations,
-# and count Python lines. On main the job uploads
+# and count Python lines. A push to main whose commit already passed as a
+# pull request head skips the checks and keeps the main-only steps. On main the job uploads
 # runner receipts for the reviewed checks. A dispatched target selects one replay case or
 # verify library test.
 on:
@@ -90,6 +91,12 @@ jobs:
         run: uv run --project tools --locked replay-data fetch --sealed-rom rom/payload.enc rom/sm.smc "$SM_REPLAY_DATA"
       - name: Install the dashboard dependencies
         run: npm ci --ignore-scripts --prefix dashboard
+      - name: Find a passed pull request run of this commit
+        id: proven
+        if: github.event_name == 'push'
+        run: |
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&event=pull_request&status=success" --jq '[.workflow_runs[] | select(.path == ".github/workflows/ci.yml")] | length')
+          if [ "$passed" -gt 0 ]; then echo "passed=true" >>"$GITHUB_OUTPUT"; else echo "passed=false" >>"$GITHUB_OUTPUT"; fi
       - name: Find the units without a recorded pass
         if: github.event_name != 'schedule' && !inputs.nightly
         id: verify
@@ -110,16 +117,16 @@ jobs:
           sudo apt-get install -y --no-install-recommends lua5.2
           lua -v
       - name: Build the Rust test binaries when their pass is missing
-        if: steps.verify.outputs.rust_tests == 'true'
+        if: steps.verify.outputs.rust_tests == 'true' && steps.proven.outputs.passed != 'true'
         run: uv run --project tools --locked ci-steps build-tests
       - name: Run and verify the configured checks
-        if: github.event_name != 'schedule' && !inputs.nightly && steps.verify.outputs.missing != '0'
+        if: github.event_name != 'schedule' && !inputs.nightly && steps.verify.outputs.missing != '0' && steps.proven.outputs.passed != 'true'
         run: uv run --project tools --locked ci-steps checks
       - name: Recheck every configured source unit in a fresh checkout
         if: github.event_name == 'schedule' || inputs.nightly
         run: uv run --project tools --locked ci-steps checks --isolated
       - name: Run the replay checks and source guards
-        if: github.event_name != 'schedule' && !inputs.nightly
+        if: github.event_name != 'schedule' && !inputs.nightly && steps.proven.outputs.passed != 'true'
         run: uv run --project tools --locked ci-steps required
       - name: Run the replay checks, source guards, and nightly tests
         if: github.event_name == 'schedule' || inputs.nightly
@@ -150,6 +157,7 @@ jobs:
         if: failure()
         run: uv run --project tools --locked ci-steps summary
       - uses: ./.github/actions/cargo-save
+        if: steps.proven.outputs.passed != 'true'
         with:
           cache: checks
 
