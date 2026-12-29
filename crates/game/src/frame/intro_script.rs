@@ -115,7 +115,7 @@ impl Playback {
             Ok(OpeningWorkReport::Intro(report))
         })
         .map_err(opening_fault)?;
-        self.scene.intro = timing_state.scene;
+        self.scene.show(timing_state.scene);
         self.work = timing_state.work;
         if let Some(report) = &completed {
             report.publish_colours(&mut self.scene.colours, None);

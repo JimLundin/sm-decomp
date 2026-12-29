@@ -58,14 +58,8 @@ impl PlayingIntro {
             .clock
             .ok_or(Fault::CheckpointContent)?
             .finished_frames;
-        let mut work = self.timed_work();
         let parity = crate::production::played::frame::parity(count);
-        if matches!(work.timing.work, IntroWork::AtRest) && permissions.new_work.offered() {
-            work.pressed = match completed {
-                FrameEnd::OneFinished(pressed) => pressed,
-                FrameEnd::NoneFinished | FrameEnd::TwoFinished(_) => answers.pending_buttons(),
-            };
-        }
+        let mut work = self.pressed_work(completed, permissions, answers.pending_buttons());
         let cut = IntroCut {
             permissions,
             pressed: super::intro_press(&work.pressed),
@@ -79,13 +73,35 @@ impl PlayingIntro {
         let report = IntroOpeningReport::from_events(&events, work.timing.publication());
         let mut published = output.receive_intro_events(self, events, published_stage)?;
         if discovery_installed && matches!(work.timing.work, IntroWork::AwaitingRoom { .. }) {
-            self.scene.intro = work.timing.scene.clone();
+            self.scene.show(work.timing.scene.clone());
         }
         if !matches!(work.timing.work, IntroWork::AtRest) {
             self.pending = Some(work);
         }
         output.publish_intro(self, &mut published, context.content)?;
         Ok(report)
+    }
+
+    fn pressed_work(
+        &mut self,
+        completed: FrameEnd,
+        permissions: CutPermissions,
+        pending: Set<ControllerButton>,
+    ) -> Box<TimedWork> {
+        let TimedWork {
+            timing,
+            pressed: held,
+        } = *self.timed_work();
+        let pressed = if matches!(timing.work, IntroWork::AtRest) && permissions.new_work.offered()
+        {
+            match completed {
+                FrameEnd::OneFinished(finished) => finished,
+                FrameEnd::NoneFinished | FrameEnd::TwoFinished(_) => pending,
+            }
+        } else {
+            held
+        };
+        Box::new(TimedWork { timing, pressed })
     }
 
     fn timed_work(&mut self) -> Box<TimedWork> {
@@ -199,7 +215,7 @@ impl PlayingIntro {
                 Ok(())
             }
             IntroCutEvent::Published(frame) => {
-                self.scene.intro = frame.scene;
+                self.scene.show(frame.scene);
                 frame.report.publish_colours(&mut self.scene.colours, None);
                 self.publish_room(frame.room);
                 *published = Some(frame.report);
