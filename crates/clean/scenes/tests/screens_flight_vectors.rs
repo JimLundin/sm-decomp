@@ -1120,7 +1120,7 @@ fn check_draw_list(output: &OutputRow, report: &FlightReport, id: &str) {
         assert_eq!(wanted, &outside, "{id}: window refusals");
     }
     if let Some(wanted) = &output.surviving_points {
-        let points = Vec::from_iter(frame.ordinary_points().into_iter().map(point_source));
+        let points = Vec::from_iter(frame.ordinary_points().map(point_source));
         assert_eq!(wanted, &points, "{id}: surviving ordinary points");
     }
 }

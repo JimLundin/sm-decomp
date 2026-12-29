@@ -53,8 +53,7 @@ impl SpriteFrame {
         refusal(&self.outcomes)
     }
 
-    #[must_use]
-    pub fn ordinary_points(&self) -> Vec<&SpritePlacedPiece> {
+    pub fn ordinary_points(&self) -> impl Iterator<Item = &SpritePlacedPiece> {
         let hidden = self.hidden;
         last_ordinary_writes(&self.writes)
             .into_iter()
@@ -63,7 +62,6 @@ impl SpriteFrame {
                     && !matches!(hidden, Some(slots) if slots.has_slot(slot))
             })
             .map(|(_, write)| write)
-            .collect()
     }
 }
 
