@@ -32,6 +32,25 @@ impl Flow {
             Self::Flight(destination) | Self::Loading(destination) => destination,
         }
     }
+
+    const fn landing(self) -> Result<(), Fault> {
+        match self.destination() {
+            NamedStart::LandingSite => Ok(()),
+            elsewhere @ (NamedStart::StationStart | NamedStart::Elsewhere) => {
+                Err(Fault::Destination(elsewhere))
+            }
+        }
+    }
+
+    const fn flying(self) -> Result<(), Fault> {
+        match self {
+            Self::Flight(_) => Ok(()),
+            Self::Loading(NamedStart::LandingSite) => Err(Fault::LandingSiteLoader),
+            Self::Loading(destination @ (NamedStart::StationStart | NamedStart::Elsewhere)) => {
+                Err(Fault::Destination(destination))
+            }
+        }
+    }
 }
 
 #[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -118,9 +137,7 @@ impl State {
     }
 
     pub(crate) fn validate(&self, content: &Zebes, rules: Rules) -> Result<(), Fault> {
-        if self.flow.destination() != NamedStart::LandingSite {
-            return Err(Fault::Destination(self.flow.destination()));
-        }
+        self.flow.landing()?;
         if matches!(self.flow, Flow::Loading(_)) == (self.scene.stage == ZebesStage::Complete) {
             effects::palette::check_state(
                 &self.colours.effects,
@@ -139,12 +156,7 @@ impl State {
         (frame, clock): (Frame, &mut super::frame::State),
         capacity: types::WholeEnergy,
     ) -> Result<Output, Fault> {
-        if let Flow::Loading(destination) = self.flow {
-            return Err(match destination {
-                NamedStart::LandingSite => Fault::LandingSiteLoader,
-                NamedStart::StationStart | NamedStart::Elsewhere => Fault::Destination(destination),
-            });
-        }
+        self.flow.flying()?;
         let Frame { rules, cut } = frame;
         let scene = crate::production::systems::zebes::step(
             &mut self.scene,

@@ -100,12 +100,14 @@ impl EscapeShaft {
     }
 
     fn validate_cursor(&self, content: &Content) -> Result<(), Fault> {
-        content
+        match content
             .shaft_track
             .as_ref()
             .and_then(|track| track.get(self.rotation.next))
-            .map(|_| ())
-            .ok_or(Fault::Actor(station::ActorFault::SHAFT_CURSOR))
+        {
+            Some(_) => Ok(()),
+            None => Err(Fault::Actor(station::ActorFault::SHAFT_CURSOR)),
+        }
     }
 
     fn entry_update(&self, content: &Content) -> Result<EntryUpdate, Fault> {
@@ -197,16 +199,20 @@ impl super::State {
         &self,
         clock: super::frame::State,
     ) -> Result<Option<LightsInputs>, Fault> {
-        if !self.station.shaft_overlay() {
-            return Ok(None);
+        if self.station.shaft_overlay() {
+            self.consistent_lights(clock).map(Some)
+        } else {
+            Ok(None)
         }
+    }
+
+    fn consistent_lights(&self, clock: super::frame::State) -> Result<LightsInputs, Fault> {
         if self.station.is_shaft_consistent() {
             shaft::light_inputs(
                 clock.finished_frames,
                 &self.passage.doors,
                 self.station.stage,
             )
-            .map(Some)
             .map_err(Fault::Lights)
         } else {
             Err(Fault::Escape)

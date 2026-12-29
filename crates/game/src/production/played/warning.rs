@@ -31,9 +31,14 @@ pub struct Content {
 impl Content {
     #[must_use]
     pub fn new(art: Art, language: Language) -> Option<Self> {
-        if language != Language::English || !art.english.is_admissible() {
-            return None;
+        if language == Language::English && art.english.is_admissible() {
+            Self::admitted(art, language)
+        } else {
+            None
         }
+    }
+
+    fn admitted(art: Art, language: Language) -> Option<Self> {
         let _ = crate::exact::encode::tiles::warning_text_span(
             art.heading.first,
             art.heading.cells.len(),
@@ -56,12 +61,12 @@ impl Content {
             .sprites
             .each_ref()
             .map(|patch| update(WarningSheet::Sprites, patch));
-        let lettering_and_doors = self
+        let foreground = self
             .art
             .foreground
             .each_ref()
             .map(|patch| update(WarningSheet::Foreground, &patch.patch));
-        let runs: Vec<Vec<_>> = warning_schedule(&sprites, &lettering_and_doors)
+        let runs: Vec<Vec<_>> = warning_schedule(&sprites, &foreground)
             .map(|run| run.copied().collect())
             .collect();
         let schedule: Vec<&[_]> = runs.iter().map(Vec::as_slice).collect();

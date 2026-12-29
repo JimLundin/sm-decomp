@@ -221,11 +221,14 @@ pub(crate) fn transport_with_action(
     };
     State {
         sender,
-        groups: enum_map::enum_map! {
-            SoundGroup::Action => match action { Some(pitch) => saved_action(pitch), None => group(1) },
-            SoundGroup::Ambient => group(1),
-            SoundGroup::Contact => group(2),
-        },
+        groups: enum_map::EnumMap::from_array([
+            match action {
+                Some(pitch) => saved_action(pitch),
+                None => group(1),
+            },
+            group(1),
+            group(2),
+        ]),
         song: song(1000),
         music_reply: reply.clone(),
         resident_music_reply: reply,

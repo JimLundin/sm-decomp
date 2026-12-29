@@ -60,15 +60,8 @@ fn flyby_content(
                 .collect::<Result<Vec<FlybyFrame>, ColourFault>>()?,
         },
         body_shades: art.body,
-        baby_looks: enum_map::enum_map! {
-            actors::bosses::ridley::flyby::FlybyBabyLook::First => types::Picture::default(),
-            actors::bosses::ridley::flyby::FlybyBabyLook::Middle => second,
-            actors::bosses::ridley::flyby::FlybyBabyLook::Third => third,
-        },
-        wing_looks: enum_map::enum_map! {
-            actors::bosses::ridley::getaway::progress::FlybyWingBeat::First => types::Picture::default(),
-            actors::bosses::ridley::getaway::progress::FlybyWingBeat::Second => second,
-        },
+        baby_looks: enum_map::EnumMap::from_array([types::Picture::default(), second, third]),
+        wing_looks: enum_map::EnumMap::from_array([types::Picture::default(), second]),
     })
 }
 

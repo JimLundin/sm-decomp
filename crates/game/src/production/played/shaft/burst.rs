@@ -37,10 +37,10 @@ impl BurstArt {
         let [smoke, smoke_rest @ ..] = &art.smoke;
         let [explosion, explosion_rest @ ..] = &art.small_explosion;
         let explosion_start = u16::try_from(art.smoke.len()).map_err(|_| BurstArtEncoding)?;
-        let clips = enum_map::enum_map! {
-            BurstKind::Smoke => effect_clip(0, smoke, smoke_rest),
-            BurstKind::SmallExplosion => effect_clip(explosion_start, explosion, explosion_rest),
-        };
+        let clips = enum_map::EnumMap::from_array([
+            effect_clip(0, smoke, smoke_rest),
+            effect_clip(explosion_start, explosion, explosion_rest),
+        ]);
         let fingerprint = ContentFingerprint::of(&art).map_err(|_| BurstArtEncoding)?;
         Ok(Self {
             art,
@@ -50,9 +50,15 @@ impl BurstArt {
     }
 
     pub fn draw(&self, batch: &mut NmiBatch, figure: FigureRequest) -> Result<(), Fault> {
-        if !matches!(figure.order, ShaftPictureOrder::Effect(_)) {
-            return Err(Fault::Escape);
-        }
+        match figure.order {
+            ShaftPictureOrder::Effect(_) => Ok(()),
+            ShaftPictureOrder::Countdown
+            | ShaftPictureOrder::Overlay
+            | ShaftPictureOrder::Dust
+            | ShaftPictureOrder::Body(_)
+            | ShaftPictureOrder::Vent(_)
+            | ShaftPictureOrder::HeldBody => Err(Fault::Escape),
+        }?;
         let FigureId(shown) = figure.figure;
         let picture = self
             .art

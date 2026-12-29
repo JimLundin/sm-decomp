@@ -2397,8 +2397,8 @@ name = "ridley-warning-overlap-foreground-withheld"
 rule = "boss-ceres-ridley/WarningSchedule"
 responsibility = "played"
 file = "crates/game/src/production/played/warning.rs"
-before = "warning_schedule(&sprites, &lettering_and_doors)"
-after = "warning_schedule(&sprites, lettering_and_doors.get(1..).unwrap_or_default())"
+before = "warning_schedule(&sprites, &foreground)"
+after = "warning_schedule(&sprites, foreground.get(1..).unwrap_or_default())"
 case = "chain-any-0006-E0B5/0-3149"
 
 [[fault]]
