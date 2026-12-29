@@ -102,7 +102,11 @@ fn a_column_upload_steps_a_row_of_the_tilemap_and_wraps() {
 fn samus_strip(pixel: u8) -> TileStrip {
     use data::assets::art::{Tile, TileSheet};
 
-    TileStrip::new(TileSheet(Vec::from([Tile([[pixel; 8]; 8])]))).unwrap()
+    let row = [pixel, pixel, pixel, pixel, pixel, pixel, pixel, pixel];
+    TileStrip::new(TileSheet(Vec::from([Tile([
+        row, row, row, row, row, row, row, row,
+    ])])))
+    .unwrap()
 }
 
 fn samus_tiles(second: Option<u8>) -> [TileUpload; 1] {

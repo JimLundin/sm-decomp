@@ -41,11 +41,14 @@ fn held_clean_states_round_trip() {
 
 #[test]
 fn arrival_state_round_trips() {
+    let own = render::Colour::new(0x0123).unwrap();
     round_trips(&scenes::arrival::Start {
         place: view(),
         view: view(),
         station: types::StationId(0),
-        own: render::RowColours([render::Colour::new(0x0123).unwrap(); 16]),
+        own: render::RowColours([
+            own, own, own, own, own, own, own, own, own, own, own, own, own, own, own, own,
+        ]),
     });
 }
 

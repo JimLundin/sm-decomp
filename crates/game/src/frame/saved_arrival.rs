@@ -71,18 +71,11 @@ impl Production {
         };
         let cartridge = candidate.cartridge.as_ref().ok_or(wrong)?;
         started_run(cartridge, &effective_run(&pending.start))?;
-        let video = candidate
-            .video
-            .take()
-            .and_then(VideoState::into_platform)
-            .ok_or(wrong)?;
-        let arrival = played_arrival(
-            candidate,
-            video,
+        let arriving = PendingArrival {
             pending,
-            cut.content,
-            screens.enemy_staging,
-        )?;
+            staging: screens.enemy_staging,
+        };
+        let arrival = played_arrival(candidate, arriving, cut.content)?;
         self.enter_played(arrival, input, cut)
     }
 
@@ -156,43 +149,55 @@ fn effective_run(start: &scenes::arrival::SavedStart) -> ::save_files::RunSnapsh
     }
 }
 
+struct PendingArrival {
+    pending: Box<scenes::arrival::SavedArrival>,
+    staging: played::room_video::EnemyStaging,
+}
+
 fn played_arrival(
     mut candidate: crate::State,
-    mut video: Box<crate::state::video::Video>,
-    pending: Box<scenes::arrival::SavedArrival>,
+    arriving: PendingArrival,
     content: &Arc<played::Content>,
-    staging: played::room_video::EnemyStaging,
 ) -> Result<Arrival, ProductionFault> {
     let wrong = ProductionFault::WrongScope;
+    let mut video = candidate
+        .video
+        .take()
+        .and_then(VideoState::into_platform)
+        .ok_or(wrong)?;
     let clock = candidate.frame_clock.as_mut().ok_or(wrong)?;
     let current = crate::exact::encode::colours::read_palette(&video.memory.cgram).ok_or(wrong)?;
-    let begun = pending
+    let begun = arriving
+        .pending
         .begin(&content.start, current.clone())
         .map_err(|_| wrong)?;
-    crate::exact::encode::light::held_or_published(
-        &mut video,
-        begun.state.brightness,
-        rooms::doors::PassagePublication::Publishes,
-    );
+    publish_arrival_light(&mut video, &begun);
     let station = begun.station;
     let owned = owners(&begun).ok_or(wrong)?;
     let (state, room_video) = played::State::saved_arrival(
         begun,
         (content, &owned.progress),
         (current, owned.hud, owned.energy),
-        (clock, Some(staging)),
+        (clock, Some(arriving.staging)),
     )
     .map_err(|fault| ProductionFault::Unsupported(Unsupported::Played(fault)))?;
-    let arrived = Box::new(crate::State {
-        mode: Some(ModeState::Played(Box::new(state))),
-        video: Some(VideoState::Room(Box::new(room_video.showing(video)))),
-        progress: Some(owned.progress),
-        ..candidate
-    });
     Ok(Arrival {
-        state: arrived,
+        state: Box::new(crate::State {
+            mode: Some(ModeState::Played(Box::new(state))),
+            video: Some(VideoState::Room(Box::new(room_video.showing(video)))),
+            progress: Some(owned.progress),
+            ..candidate
+        }),
         station,
     })
+}
+
+const fn publish_arrival_light(video: &mut crate::state::video::Video, begun: &SavedArrivalBegun) {
+    crate::exact::encode::light::held_or_published(
+        video,
+        begun.state.brightness,
+        rooms::doors::PassagePublication::Publishes,
+    );
 }
 
 impl Bus {
