@@ -6,8 +6,10 @@
 # beat "Advances", no start_at, parity "Even", dissolve "Continuing",
 # samus_x 155 px and shots empty. Shots are listed highest precedence first.
 # expect.state and expect.output name the fields the case checks. "none" denotes absence.
-# A ring's x and y count 1/65536 px. Draw entries are [name, x, y, picture, palette].
-# burst_art lists [place, family, picture] in foreground order and excludes other actors.
+# A ring's x and y count 1/65536 px. Ring and burst tables are keyed by RingPath and BurstPlace.
+# Draw entries are { art, x, y, image, palette }, art "MotherBrain", { Ring = path } or
+# { FlashbackBurst = { place, size } }. burst_art lists { place, size, image } in foreground
+# order and excludes other actors.
 # flash_row names the row of image colours and either RGB channels for a fill or the complete
 # imported normal row. Every replacement covers all 16 colours. An empty table means no write.
 # Rank 0 is foremost. Clip step -1 denotes a burst waiting to show its first image.
@@ -50,7 +52,7 @@ offset = 8
 pair = { which = "first", hold = 74 }
 
 [vector.expect.output]
-draw = [["brain", 56, 111, 1, 7]]
+draw = [{ art = "MotherBrain", x = 56, y = 111, image = 1, palette = 7 }]
 
 [[vector]]
 id = "R-breathe-next"
@@ -65,7 +67,7 @@ brain = { phase = "endures", progress = 0, flash = 0, step = 0, hold = 1 }
 brain = { phase = "endures", progress = 0, flash = 0, step = 1, hold = 16 }
 
 [vector.expect.output]
-draw = [["brain", 56, 111, 2, 7]]
+draw = [{ art = "MotherBrain", x = 56, y = 111, image = 2, palette = 7 }]
 
 [[vector]]
 id = "R-breathe-wrap"
@@ -80,7 +82,7 @@ brain = { phase = "endures", progress = 0, flash = 0, step = 3, hold = 1 }
 brain = { phase = "endures", progress = 0, flash = 0, step = 0, hold = 16 }
 
 [vector.expect.output]
-draw = [["brain", 56, 111, 1, 7]]
+draw = [{ art = "MotherBrain", x = 56, y = 111, image = 1, palette = 7 }]
 
 [[vector]]
 id = "R-before-pair"
@@ -110,11 +112,11 @@ pair = { which = "second", hold = 128 }
 brain = { phase = "endures", progress = 0, flash = 0, step = 0, hold = 6 }
 
 [vector.expect.state.rings]
-first_across = { x = 12582912, y = 3670016, step = 0, hold = 10, rank = 2 }
-first_toward = { x = 7340032, y = 4718592, step = 0, hold = 10, rank = 1 }
+FirstAcross = { x = 12582912, y = 3670016, step = 0, hold = 10, rank = 2 }
+FirstToward = { x = 7340032, y = 4718592, step = 0, hold = 10, rank = 1 }
 
 [vector.expect.output]
-draw = [["first_toward", 112, 72, 1, 7], ["first_across", 192, 56, 1, 7], ["brain", 56, 111, 1, 7]]
+draw = [{ art = { Ring = "FirstToward" }, x = 112, y = 72, image = 1, palette = 7 }, { art = { Ring = "FirstAcross" }, x = 192, y = 56, image = 1, palette = 7 }, { art = "MotherBrain", x = 56, y = 111, image = 1, palette = 7 }]
 
 [[vector]]
 id = "R-long-after"
@@ -127,16 +129,16 @@ brain = { phase = "endures", progress = 0, flash = 0, step = 2, hold = 13 }
 pair = { which = "second", hold = 103 }
 
 [vector.before.rings]
-first_across = { x = 12582912, y = 3670016, step = 2, hold = 5, rank = 2 }
-first_toward = { x = 7340032, y = 4718592, step = 2, hold = 5, rank = 1 }
+FirstAcross = { x = 12582912, y = 3670016, step = 2, hold = 5, rank = 2 }
+FirstToward = { x = 7340032, y = 4718592, step = 2, hold = 5, rank = 1 }
 
 [vector.expect.state]
 brain = { phase = "endures", progress = 0, flash = 0, step = 2, hold = 12 }
 pair = { which = "second", hold = 102 }
 
 [vector.expect.state.rings]
-first_across = { x = 12582912, y = 3670016, step = 2, hold = 4, rank = 2 }
-first_toward = { x = 7340032, y = 4718592, step = 2, hold = 4, rank = 1 }
+FirstAcross = { x = 12582912, y = 3670016, step = 2, hold = 4, rank = 2 }
+FirstToward = { x = 7340032, y = 4718592, step = 2, hold = 4, rank = 1 }
 
 [[vector]]
 id = "R-ring-ready"
@@ -148,8 +150,8 @@ entries = ["RingsAppear", "EncounterBeats"]
 pair = { which = "second", hold = 99 }
 
 [vector.before.rings]
-first_across = { x = 12582912, y = 3670016, step = 2, hold = 1, rank = 2 }
-first_toward = { x = 7340032, y = 4718592, step = 2, hold = 1, rank = 1 }
+FirstAcross = { x = 12582912, y = 3670016, step = 2, hold = 1, rank = 2 }
+FirstToward = { x = 7340032, y = 4718592, step = 2, hold = 1, rank = 1 }
 
 [vector.inputs]
 samus_x = 155
@@ -158,8 +160,8 @@ samus_x = 155
 pair = { which = "second", hold = 98 }
 
 [vector.expect.state.rings]
-first_across = { x = 12582912, y = 3670016, step = 3, hold = 10, rank = 2 }
-first_toward = { x = 7340032, y = 4718592, step = 3, hold = 10, rank = 1 }
+FirstAcross = { x = 12582912, y = 3670016, step = 3, hold = 10, rank = 2 }
+FirstToward = { x = 7340032, y = 4718592, step = 3, hold = 10, rank = 1 }
 
 [[vector]]
 id = "R-long-finishes"
@@ -172,8 +174,8 @@ brain = { phase = "endures", progress = 0, flash = 0, step = 2, hold = 8 }
 pair = { which = "second", hold = 98 }
 
 [vector.before.rings]
-first_across = { x = 12582912, y = 3670016, step = 3, hold = 10, rank = 2 }
-first_toward = { x = 7340032, y = 4718592, step = 3, hold = 10, rank = 1 }
+FirstAcross = { x = 12582912, y = 3670016, step = 3, hold = 10, rank = 2 }
+FirstToward = { x = 7340032, y = 4718592, step = 3, hold = 10, rank = 1 }
 
 [vector.inputs]
 beat = "Held"
@@ -183,8 +185,8 @@ brain = { phase = "endures", progress = 0, flash = 0, step = 2, hold = 8 }
 pair = { which = "second", hold = 98 }
 
 [vector.expect.state.rings]
-first_across = { x = 12582912, y = 3670016, step = 3, hold = 10, rank = 2 }
-first_toward = { x = 7340032, y = 4718592, step = 3, hold = 10, rank = 1 }
+FirstAcross = { x = 12582912, y = 3670016, step = 3, hold = 10, rank = 2 }
+FirstToward = { x = 7340032, y = 4718592, step = 3, hold = 10, rank = 1 }
 
 [vector.expect.output]
 impact = "none"
@@ -200,15 +202,15 @@ entries = ["RingsAppear", "RingsSweep"]
 pair = { which = "second", hold = 98 }
 
 [vector.before.rings]
-first_across = { x = 12582912, y = 3670016, step = 3, hold = 10, rank = 2 }
-first_toward = { x = 7340032, y = 4718592, step = 3, hold = 10, rank = 1 }
+FirstAcross = { x = 12582912, y = 3670016, step = 3, hold = 10, rank = 2 }
+FirstToward = { x = 7340032, y = 4718592, step = 3, hold = 10, rank = 1 }
 
 [vector.expect.state]
 pair = { which = "second", hold = 97 }
 
 [vector.expect.state.rings]
-first_across = { x = 12550144, y = 3702784, step = 3, hold = 9, rank = 2 }
-first_toward = { x = 7372800, y = 4751360, step = 3, hold = 9, rank = 1 }
+FirstAcross = { x = 12550144, y = 3702784, step = 3, hold = 9, rank = 2 }
+FirstToward = { x = 7372800, y = 4751360, step = 3, hold = 9, rank = 1 }
 
 [[vector]]
 id = "R-contact-edge"
@@ -307,8 +309,8 @@ brain = { phase = "endures", progress = 1, flash = 0, step = 3, hold = 1 }
 pair = { which = "second", hold = 75 }
 
 [vector.before.rings]
-first_across = { x = 11829248, y = 4423680, step = 5, hold = 7, rank = 2 }
-first_toward = { x = 8093696, y = 5472256, step = 5, hold = 7, rank = 1 }
+FirstAcross = { x = 11829248, y = 4423680, step = 5, hold = 7, rank = 2 }
+FirstToward = { x = 8093696, y = 5472256, step = 5, hold = 7, rank = 1 }
 
 [vector.inputs]
 beat = "Held"
@@ -318,8 +320,8 @@ brain = { phase = "endures", progress = 1, flash = 0, step = 3, hold = 1 }
 pair = { which = "second", hold = 75 }
 
 [vector.expect.state.rings]
-first_across = { x = 11829248, y = 4423680, step = 5, hold = 7, rank = 2 }
-first_toward = { x = 8093696, y = 5472256, step = 5, hold = 7, rank = 1 }
+FirstAcross = { x = 11829248, y = 4423680, step = 5, hold = 7, rank = 2 }
+FirstToward = { x = 8093696, y = 5472256, step = 5, hold = 7, rank = 1 }
 
 [vector.expect.output]
 impact = "none"
@@ -352,8 +354,8 @@ entries = ["RingsSweep"]
 [vector.before]
 
 [vector.before.rings]
-first_across = { x = 10682368, y = 5570560, step = 4, hold = 2, rank = 2 }
-first_toward = { x = 9240576, y = 6619136, step = 4, hold = 2, rank = 1 }
+FirstAcross = { x = 10682368, y = 5570560, step = 4, hold = 2, rank = 2 }
+FirstToward = { x = 9240576, y = 6619136, step = 4, hold = 2, rank = 1 }
 
 [vector.inputs]
 samus_x = 155
@@ -361,8 +363,8 @@ samus_x = 155
 [vector.expect.state]
 
 [vector.expect.state.rings]
-first_across = { x = 10649600, y = 5603328, step = 4, hold = 1, rank = 2 }
-first_toward = { x = 9273344, y = 6651904, step = 4, hold = 1, rank = 1 }
+FirstAcross = { x = 10649600, y = 5603328, step = 4, hold = 1, rank = 2 }
+FirstToward = { x = 9273344, y = 6651904, step = 4, hold = 1, rank = 1 }
 
 [vector.expect.output]
 ring_hit = "none"
@@ -376,8 +378,8 @@ entries = ["RingsSweep"]
 [vector.before]
 
 [vector.before.rings]
-first_across = { x = 10649600, y = 5603328, step = 4, hold = 1, rank = 2 }
-first_toward = { x = 9273344, y = 6651904, step = 4, hold = 1, rank = 1 }
+FirstAcross = { x = 10649600, y = 5603328, step = 4, hold = 1, rank = 2 }
+FirstToward = { x = 9273344, y = 6651904, step = 4, hold = 1, rank = 1 }
 
 [vector.inputs]
 samus_x = 155
@@ -385,7 +387,7 @@ samus_x = 155
 [vector.expect.state]
 
 [vector.expect.state.rings]
-first_across = { x = 10616832, y = 5636096, step = 5, hold = 10, rank = 2 }
+FirstAcross = { x = 10616832, y = 5636096, step = 5, hold = 10, rank = 2 }
 
 [vector.expect.output]
 ring_hit = { direction = "right", invincible = 11, knockback = 11 }
@@ -401,7 +403,7 @@ pair = { which = "second", hold = 1 }
 brain = { phase = "endures", progress = 2, flash = 0, step = 0, hold = 7 }
 
 [vector.before.rings]
-first_across = { x = 9404416, y = 6848512, step = 4, hold = 3, rank = 2 }
+FirstAcross = { x = 9404416, y = 6848512, step = 4, hold = 3, rank = 2 }
 
 [vector.inputs]
 samus_x = 204
@@ -411,12 +413,12 @@ pair = "none"
 brain = { phase = "endures", progress = 2, flash = 0, step = 0, hold = 6 }
 
 [vector.expect.state.rings]
-second_across = { x = 15204352, y = 5242880, step = 0, hold = 10, rank = 3 }
-first_across = { x = 9371648, y = 6881280, step = 4, hold = 2, rank = 2 }
-second_toward = { x = 8388608, y = 3145728, step = 0, hold = 10, rank = 1 }
+SecondAcross = { x = 15204352, y = 5242880, step = 0, hold = 10, rank = 3 }
+FirstAcross = { x = 9371648, y = 6881280, step = 4, hold = 2, rank = 2 }
+SecondToward = { x = 8388608, y = 3145728, step = 0, hold = 10, rank = 1 }
 
 [vector.expect.output]
-draw = [["second_toward", 128, 48, 1, 7], ["first_across", 143, 105, 1, 7], ["second_across", 232, 80, 1, 7], ["brain", 56, 111, 1, 7]]
+draw = [{ art = { Ring = "SecondToward" }, x = 128, y = 48, image = 1, palette = 7 }, { art = { Ring = "FirstAcross" }, x = 143, y = 105, image = 1, palette = 7 }, { art = { Ring = "SecondAcross" }, x = 232, y = 80, image = 1, palette = 7 }, { art = "MotherBrain", x = 56, y = 111, image = 1, palette = 7 }]
 
 [[vector]]
 id = "R-third-contact"
@@ -448,9 +450,9 @@ bursts = {}
 offset = 8
 
 [vector.before.rings]
-second_across = { x = 10158080, y = 10289152, step = 6, hold = 6, rank = 3 }
-first_across = { x = 3342336, y = 12910592, step = 3, hold = 8, rank = 2 }
-second_toward = { x = 13434880, y = 8192000, step = 6, hold = 6, rank = 1 }
+SecondAcross = { x = 10158080, y = 10289152, step = 6, hold = 6, rank = 3 }
+FirstAcross = { x = 3342336, y = 12910592, step = 3, hold = 8, rank = 2 }
+SecondToward = { x = 13434880, y = 8192000, step = 6, hold = 6, rank = 1 }
 
 [vector.inputs]
 shots = [{ id = 0, kind = "Missile", x = 83 }]
@@ -462,25 +464,25 @@ brain = { phase = "shaking", progress = 0, flash = 8, step = 0, hold = 13 }
 offset = 8
 
 [vector.expect.state.rings]
-second_across = { x = 10125312, y = 10321920, step = 6, hold = 5, rank = 3 }
-first_across = { x = 3309568, y = 12943360, step = 3, hold = 7, rank = 2 }
-second_toward = { x = 13467648, y = 8224768, step = 6, hold = 5, rank = 1 }
+SecondAcross = { x = 10125312, y = 10321920, step = 6, hold = 5, rank = 3 }
+FirstAcross = { x = 3309568, y = 12943360, step = 3, hold = 7, rank = 2 }
+SecondToward = { x = 13467648, y = 8224768, step = 6, hold = 5, rank = 1 }
 
 [vector.expect.state.bursts]
-large_lower_right = { x = 64, y = 119, step = -1, hold = 64, rank = 10 }
-large_upper_left = { x = 48, y = 95, step = -1, hold = 48, rank = 9 }
-large_lower_left = { x = 40, y = 119, step = -1, hold = 32, rank = 8 }
-large_upper_right = { x = 72, y = 95, step = -1, hold = 16, rank = 7 }
-large_center = { x = 56, y = 111, step = -1, hold = 1, rank = 6 }
-small_high = { x = 40, y = 103, step = -1, hold = 16, rank = 5 }
-small_low = { x = 40, y = 115, step = -1, hold = 8, rank = 4 }
-small_near = { x = 72, y = 111, step = -1, hold = 1, rank = 0 }
+LowerRight = { x = 64, y = 119, step = -1, hold = 64, rank = 10 }
+UpperLeft = { x = 48, y = 95, step = -1, hold = 48, rank = 9 }
+LowerLeft = { x = 40, y = 119, step = -1, hold = 32, rank = 8 }
+UpperRight = { x = 72, y = 95, step = -1, hold = 16, rank = 7 }
+Centre = { x = 56, y = 111, step = -1, hold = 1, rank = 6 }
+High = { x = 40, y = 103, step = -1, hold = 16, rank = 5 }
+Low = { x = 40, y = 115, step = -1, hold = 8, rank = 4 }
+Near = { x = 72, y = 111, step = -1, hold = 1, rank = 0 }
 
 [vector.expect.output]
 impact = 0
 palette = "none"
 flash_row = {}
-draw = [["second_toward", 205, 125, 3, 7], ["first_across", 50, 197, 2, 7], ["second_across", 154, 157, 3, 7], ["brain", 56, 111, 1, 7]]
+draw = [{ art = { Ring = "SecondToward" }, x = 205, y = 125, image = 3, palette = 7 }, { art = { Ring = "FirstAcross" }, x = 50, y = 197, image = 2, palette = 7 }, { art = { Ring = "SecondAcross" }, x = 154, y = 157, image = 3, palette = 7 }, { art = "MotherBrain", x = 56, y = 111, image = 1, palette = 7 }]
 
 [[vector]]
 id = "R-first-bursts"
@@ -493,19 +495,19 @@ brain = { phase = "shaking", progress = 0, flash = 8, step = 0, hold = 13 }
 offset = 8
 
 [vector.before.rings]
-second_across = { x = 10125312, y = 10321920, step = 6, hold = 5, rank = 3 }
-first_across = { x = 3309568, y = 12943360, step = 3, hold = 7, rank = 2 }
-second_toward = { x = 13467648, y = 8224768, step = 6, hold = 5, rank = 1 }
+SecondAcross = { x = 10125312, y = 10321920, step = 6, hold = 5, rank = 3 }
+FirstAcross = { x = 3309568, y = 12943360, step = 3, hold = 7, rank = 2 }
+SecondToward = { x = 13467648, y = 8224768, step = 6, hold = 5, rank = 1 }
 
 [vector.before.bursts]
-large_lower_right = { x = 64, y = 119, step = -1, hold = 64, rank = 10 }
-large_upper_left = { x = 48, y = 95, step = -1, hold = 48, rank = 9 }
-large_lower_left = { x = 40, y = 119, step = -1, hold = 32, rank = 8 }
-large_upper_right = { x = 72, y = 95, step = -1, hold = 16, rank = 7 }
-large_center = { x = 56, y = 111, step = -1, hold = 1, rank = 6 }
-small_high = { x = 40, y = 103, step = -1, hold = 16, rank = 5 }
-small_low = { x = 40, y = 115, step = -1, hold = 8, rank = 4 }
-small_near = { x = 72, y = 111, step = -1, hold = 1, rank = 0 }
+LowerRight = { x = 64, y = 119, step = -1, hold = 64, rank = 10 }
+UpperLeft = { x = 48, y = 95, step = -1, hold = 48, rank = 9 }
+LowerLeft = { x = 40, y = 119, step = -1, hold = 32, rank = 8 }
+UpperRight = { x = 72, y = 95, step = -1, hold = 16, rank = 7 }
+Centre = { x = 56, y = 111, step = -1, hold = 1, rank = 6 }
+High = { x = 40, y = 103, step = -1, hold = 16, rank = 5 }
+Low = { x = 40, y = 115, step = -1, hold = 8, rank = 4 }
+Near = { x = 72, y = 111, step = -1, hold = 1, rank = 0 }
 
 [vector.inputs]
 parity = "Odd"
@@ -517,20 +519,20 @@ rings = {}
 offset = 4
 
 [vector.expect.state.bursts]
-large_lower_right = { x = 64, y = 119, step = -1, hold = 63, rank = 10 }
-large_upper_left = { x = 48, y = 95, step = -1, hold = 47, rank = 9 }
-large_lower_left = { x = 40, y = 119, step = -1, hold = 31, rank = 8 }
-large_upper_right = { x = 72, y = 95, step = -1, hold = 15, rank = 7 }
-large_center = { x = 56, y = 111, step = 0, hold = 6, rank = 6 }
-small_high = { x = 40, y = 103, step = -1, hold = 15, rank = 5 }
-small_low = { x = 40, y = 115, step = -1, hold = 7, rank = 4 }
-small_near = { x = 72, y = 111, step = 0, hold = 3, rank = 0 }
+LowerRight = { x = 64, y = 119, step = -1, hold = 63, rank = 10 }
+UpperLeft = { x = 48, y = 95, step = -1, hold = 47, rank = 9 }
+LowerLeft = { x = 40, y = 119, step = -1, hold = 31, rank = 8 }
+UpperRight = { x = 72, y = 95, step = -1, hold = 15, rank = 7 }
+Centre = { x = 56, y = 111, step = 0, hold = 6, rank = 6 }
+High = { x = 40, y = 103, step = -1, hold = 15, rank = 5 }
+Low = { x = 40, y = 115, step = -1, hold = 7, rank = 4 }
+Near = { x = 72, y = 111, step = 0, hold = 3, rank = 0 }
 
 [vector.expect.output]
 palette = "white"
 flash_row = { sprite = 7, fill = [31, 31, 31], colours = 16 }
-draw = [["small_near", 72, 111, 1, 5], ["large_center", 56, 111, 1, 5], ["brain", 56, 111, 1, 7]]
-burst_art = [["small_near", "Small", 1], ["large_center", "Large", 1]]
+draw = [{ art = { FlashbackBurst = { place = "Near", size = "Small" } }, x = 72, y = 111, image = 1, palette = 5 }, { art = { FlashbackBurst = { place = "Centre", size = "Large" } }, x = 56, y = 111, image = 1, palette = 5 }, { art = "MotherBrain", x = 56, y = 111, image = 1, palette = 7 }]
+burst_art = [{ place = "Near", size = "Small", image = 1 }, { place = "Centre", size = "Large", image = 1 }]
 
 [[vector]]
 id = "R-rings-clear"
@@ -542,9 +544,9 @@ entries = ["RingsSweep"]
 brain = { phase = "shaking", progress = 0, flash = 8, step = 0, hold = 13 }
 
 [vector.before.rings]
-second_across = { x = 10125312, y = 10321920, step = 6, hold = 5, rank = 3 }
-first_across = { x = 3309568, y = 12943360, step = 3, hold = 7, rank = 2 }
-second_toward = { x = 13467648, y = 8224768, step = 6, hold = 5, rank = 1 }
+SecondAcross = { x = 10125312, y = 10321920, step = 6, hold = 5, rank = 3 }
+FirstAcross = { x = 3309568, y = 12943360, step = 3, hold = 7, rank = 2 }
+SecondToward = { x = 13467648, y = 8224768, step = 6, hold = 5, rank = 1 }
 
 [vector.inputs]
 parity = "Odd"
@@ -563,26 +565,26 @@ entries = ["BurstsPulse"]
 [vector.before]
 
 [vector.before.bursts]
-large_lower_right = { x = 64, y = 119, step = -1, hold = 57, rank = 10 }
-large_upper_left = { x = 48, y = 95, step = -1, hold = 41, rank = 9 }
-large_lower_left = { x = 40, y = 119, step = -1, hold = 25, rank = 8 }
-large_upper_right = { x = 72, y = 95, step = -1, hold = 9, rank = 7 }
-large_center = { x = 56, y = 111, step = 1, hold = 6, rank = 6 }
-small_high = { x = 40, y = 103, step = -1, hold = 9, rank = 5 }
-small_low = { x = 40, y = 115, step = -1, hold = 1, rank = 4 }
-small_near = { x = 72, y = 111, step = 2, hold = 3, rank = 0 }
+LowerRight = { x = 64, y = 119, step = -1, hold = 57, rank = 10 }
+UpperLeft = { x = 48, y = 95, step = -1, hold = 41, rank = 9 }
+LowerLeft = { x = 40, y = 119, step = -1, hold = 25, rank = 8 }
+UpperRight = { x = 72, y = 95, step = -1, hold = 9, rank = 7 }
+Centre = { x = 56, y = 111, step = 1, hold = 6, rank = 6 }
+High = { x = 40, y = 103, step = -1, hold = 9, rank = 5 }
+Low = { x = 40, y = 115, step = -1, hold = 1, rank = 4 }
+Near = { x = 72, y = 111, step = 2, hold = 3, rank = 0 }
 
 [vector.expect.state]
 
 [vector.expect.state.bursts]
-large_lower_right = { x = 64, y = 119, step = -1, hold = 56, rank = 10 }
-large_upper_left = { x = 48, y = 95, step = -1, hold = 40, rank = 9 }
-large_lower_left = { x = 40, y = 119, step = -1, hold = 24, rank = 8 }
-large_upper_right = { x = 72, y = 95, step = -1, hold = 8, rank = 7 }
-large_center = { x = 56, y = 111, step = 1, hold = 5, rank = 6 }
-small_high = { x = 40, y = 103, step = -1, hold = 8, rank = 5 }
-small_low = { x = 40, y = 115, step = 0, hold = 3, rank = 4 }
-small_near = { x = 72, y = 111, step = 2, hold = 2, rank = 0 }
+LowerRight = { x = 64, y = 119, step = -1, hold = 56, rank = 10 }
+UpperLeft = { x = 48, y = 95, step = -1, hold = 40, rank = 9 }
+LowerLeft = { x = 40, y = 119, step = -1, hold = 24, rank = 8 }
+UpperRight = { x = 72, y = 95, step = -1, hold = 8, rank = 7 }
+Centre = { x = 56, y = 111, step = 1, hold = 5, rank = 6 }
+High = { x = 40, y = 103, step = -1, hold = 8, rank = 5 }
+Low = { x = 40, y = 115, step = 0, hold = 3, rank = 4 }
+Near = { x = 72, y = 111, step = 2, hold = 2, rank = 0 }
 
 [[vector]]
 id = "R-burst-blank"
@@ -594,14 +596,14 @@ entries = ["BurstsPulse", "FightPictures"]
 brain = { phase = "shaking", progress = 18, flash = 0, step = 1, hold = 11 }
 
 [vector.before.bursts]
-large_lower_right = { x = 64, y = 119, step = -1, hold = 46, rank = 10 }
-large_upper_left = { x = 48, y = 95, step = -1, hold = 30, rank = 9 }
-large_lower_left = { x = 40, y = 119, step = -1, hold = 14, rank = 8 }
-large_upper_right = { x = 72, y = 95, step = 0, hold = 4, rank = 7 }
-large_center = { x = 56, y = 111, step = 2, hold = 1, rank = 6 }
-small_high = { x = 40, y = 103, step = 0, hold = 1, rank = 5 }
-small_low = { x = 40, y = 115, step = 3, hold = 2, rank = 4 }
-small_near = { x = 72, y = 111, step = 5, hold = 1, rank = 0 }
+LowerRight = { x = 64, y = 119, step = -1, hold = 46, rank = 10 }
+UpperLeft = { x = 48, y = 95, step = -1, hold = 30, rank = 9 }
+LowerLeft = { x = 40, y = 119, step = -1, hold = 14, rank = 8 }
+UpperRight = { x = 72, y = 95, step = 0, hold = 4, rank = 7 }
+Centre = { x = 56, y = 111, step = 2, hold = 1, rank = 6 }
+High = { x = 40, y = 103, step = 0, hold = 1, rank = 5 }
+Low = { x = 40, y = 115, step = 3, hold = 2, rank = 4 }
+Near = { x = 72, y = 111, step = 5, hold = 1, rank = 0 }
 
 [vector.inputs]
 parity = "Odd"
@@ -610,22 +612,22 @@ parity = "Odd"
 brain = { phase = "shaking", progress = 19, flash = 0, step = 1, hold = 10 }
 
 [vector.expect.state.bursts]
-large_lower_right = { x = 64, y = 119, step = -1, hold = 45, rank = 10 }
-large_upper_left = { x = 48, y = 95, step = -1, hold = 29, rank = 9 }
-large_lower_left = { x = 40, y = 119, step = -1, hold = 13, rank = 8 }
-large_upper_right = { x = 72, y = 95, step = 0, hold = 3, rank = 7 }
-large_center = { x = 56, y = 111, step = 3, hold = 6, rank = 6 }
-small_high = { x = 40, y = 103, step = 1, hold = 3, rank = 5 }
-small_low = { x = 40, y = 115, step = 3, hold = 1, rank = 4 }
-small_near = { x = 72, y = 111, step = 6, hold = 16, rank = 0 }
+LowerRight = { x = 64, y = 119, step = -1, hold = 45, rank = 10 }
+UpperLeft = { x = 48, y = 95, step = -1, hold = 29, rank = 9 }
+LowerLeft = { x = 40, y = 119, step = -1, hold = 13, rank = 8 }
+UpperRight = { x = 72, y = 95, step = 0, hold = 3, rank = 7 }
+Centre = { x = 56, y = 111, step = 3, hold = 6, rank = 6 }
+High = { x = 40, y = 103, step = 1, hold = 3, rank = 5 }
+Low = { x = 40, y = 115, step = 3, hold = 1, rank = 4 }
+Near = { x = 72, y = 111, step = 6, hold = 16, rank = 0 }
 
 [vector.expect.output]
-draw = [["small_low", 40, 115, 4, 5], ["small_high", 40, 103, 2, 5], ["large_center", 56, 111, 4, 5], ["large_upper_right", 72, 95, 1, 5], ["brain", 56, 111, 2, 7]]
+draw = [{ art = { FlashbackBurst = { place = "Low", size = "Small" } }, x = 40, y = 115, image = 4, palette = 5 }, { art = { FlashbackBurst = { place = "High", size = "Small" } }, x = 40, y = 103, image = 2, palette = 5 }, { art = { FlashbackBurst = { place = "Centre", size = "Large" } }, x = 56, y = 111, image = 4, palette = 5 }, { art = { FlashbackBurst = { place = "UpperRight", size = "Large" } }, x = 72, y = 95, image = 1, palette = 5 }, { art = "MotherBrain", x = 56, y = 111, image = 2, palette = 7 }]
 burst_art = [
-  ["small_low", "Small", 4],
-  ["small_high", "Small", 2],
-  ["large_center", "Large", 4],
-  ["large_upper_right", "Large", 1],
+  { place = "Low", size = "Small", image = 4 },
+  { place = "High", size = "Small", image = 2 },
+  { place = "Centre", size = "Large", image = 4 },
+  { place = "UpperRight", size = "Large", image = 1 },
 ]
 
 [[vector]]
@@ -637,26 +639,26 @@ entries = ["BurstsPulse"]
 [vector.before]
 
 [vector.before.bursts]
-large_lower_right = { x = 64, y = 119, step = -1, hold = 30, rank = 10 }
-large_upper_left = { x = 48, y = 95, step = -1, hold = 14, rank = 9 }
-large_lower_left = { x = 40, y = 119, step = 0, hold = 4, rank = 8 }
-large_upper_right = { x = 72, y = 95, step = 3, hold = 6, rank = 7 }
-large_center = { x = 56, y = 111, step = 5, hold = 3, rank = 6 }
-small_high = { x = 40, y = 103, step = 6, hold = 16, rank = 5 }
-small_low = { x = 40, y = 115, step = 6, hold = 8, rank = 4 }
-small_near = { x = 72, y = 111, step = 6, hold = 1, rank = 0 }
+LowerRight = { x = 64, y = 119, step = -1, hold = 30, rank = 10 }
+UpperLeft = { x = 48, y = 95, step = -1, hold = 14, rank = 9 }
+LowerLeft = { x = 40, y = 119, step = 0, hold = 4, rank = 8 }
+UpperRight = { x = 72, y = 95, step = 3, hold = 6, rank = 7 }
+Centre = { x = 56, y = 111, step = 5, hold = 3, rank = 6 }
+High = { x = 40, y = 103, step = 6, hold = 16, rank = 5 }
+Low = { x = 40, y = 115, step = 6, hold = 8, rank = 4 }
+Near = { x = 72, y = 111, step = 6, hold = 1, rank = 0 }
 
 [vector.expect.state]
 
 [vector.expect.state.bursts]
-large_lower_right = { x = 64, y = 119, step = -1, hold = 29, rank = 10 }
-large_upper_left = { x = 48, y = 95, step = -1, hold = 13, rank = 9 }
-large_lower_left = { x = 40, y = 119, step = 0, hold = 3, rank = 8 }
-large_upper_right = { x = 72, y = 95, step = 3, hold = 5, rank = 7 }
-large_center = { x = 56, y = 111, step = 5, hold = 2, rank = 6 }
-small_high = { x = 40, y = 103, step = 6, hold = 15, rank = 5 }
-small_low = { x = 40, y = 115, step = 6, hold = 7, rank = 4 }
-small_near = { x = 72, y = 111, step = 0, hold = 3, rank = 0 }
+LowerRight = { x = 64, y = 119, step = -1, hold = 29, rank = 10 }
+UpperLeft = { x = 48, y = 95, step = -1, hold = 13, rank = 9 }
+LowerLeft = { x = 40, y = 119, step = 0, hold = 3, rank = 8 }
+UpperRight = { x = 72, y = 95, step = 3, hold = 5, rank = 7 }
+Centre = { x = 56, y = 111, step = 5, hold = 2, rank = 6 }
+High = { x = 40, y = 103, step = 6, hold = 15, rank = 5 }
+Low = { x = 40, y = 115, step = 6, hold = 7, rank = 4 }
+Near = { x = 72, y = 111, step = 0, hold = 3, rank = 0 }
 
 [[vector]]
 id = "R-before-cue"
@@ -749,14 +751,14 @@ brain = { phase = "returning", flash = 0, step = 3, hold = 1 }
 offset = 4
 
 [vector.before.bursts]
-large_lower_right = { x = 64, y = 119, step = 5, hold = 1, rank = 10 }
-large_upper_left = { x = 48, y = 95, step = 6, hold = 1, rank = 9 }
-large_lower_left = { x = 40, y = 119, step = 2, hold = 3, rank = 8 }
-large_upper_right = { x = 72, y = 95, step = 5, hold = 5, rank = 7 }
-large_center = { x = 56, y = 111, step = 6, hold = 6, rank = 6 }
-small_high = { x = 40, y = 103, step = 0, hold = 2, rank = 5 }
-small_low = { x = 40, y = 115, step = 3, hold = 3, rank = 4 }
-small_near = { x = 72, y = 111, step = 5, hold = 2, rank = 0 }
+LowerRight = { x = 64, y = 119, step = 5, hold = 1, rank = 10 }
+UpperLeft = { x = 48, y = 95, step = 6, hold = 1, rank = 9 }
+LowerLeft = { x = 40, y = 119, step = 2, hold = 3, rank = 8 }
+UpperRight = { x = 72, y = 95, step = 5, hold = 5, rank = 7 }
+Centre = { x = 56, y = 111, step = 6, hold = 6, rank = 6 }
+High = { x = 40, y = 103, step = 0, hold = 2, rank = 5 }
+Low = { x = 40, y = 115, step = 3, hold = 3, rank = 4 }
+Near = { x = 72, y = 111, step = 5, hold = 2, rank = 0 }
 
 [vector.inputs]
 dissolve = "ReachesZero"
@@ -920,7 +922,7 @@ entries = ["RingsSweep"]
 [vector.before]
 
 [vector.before.rings]
-second_toward = { x = 9502720, y = 5242880, rank = 0, step = 3, hold = 7 }
+SecondToward = { x = 9502720, y = 5242880, rank = 0, step = 3, hold = 7 }
 
 [vector.inputs]
 samus_x = 145
@@ -928,7 +930,7 @@ samus_x = 145
 [vector.expect.state]
 
 [vector.expect.state.rings]
-second_toward = { x = 9535488, y = 5275648, rank = 0, step = 3, hold = 6 }
+SecondToward = { x = 9535488, y = 5275648, rank = 0, step = 3, hold = 6 }
 
 [vector.expect.output]
 ring_hit = "none"
@@ -942,7 +944,7 @@ entries = ["RingsSweep"]
 brain = { phase = "shaking", flash = 0, step = 0, hold = 5, progress = 0 }
 
 [vector.before.rings]
-first_toward = { x = 9273344, y = 2752512, rank = 0, step = 3, hold = 7 }
+FirstToward = { x = 9273344, y = 2752512, rank = 0, step = 3, hold = 7 }
 
 [vector.inputs]
 samus_x = 155
@@ -961,7 +963,7 @@ entries = ["RingsSweep"]
 [vector.before]
 
 [vector.before.rings]
-second_across = { x = 6848512, y = 13598720, rank = 0, step = 3, hold = 7 }
+SecondAcross = { x = 6848512, y = 13598720, rank = 0, step = 3, hold = 7 }
 
 [vector.expect.state]
 rings = {}
@@ -991,7 +993,7 @@ brain = { phase = "endures", flash = 0, step = 0, hold = 5, progress = 3 }
 pair = { which = "second", hold = 1 }
 
 [vector.before.rings]
-first_toward = { x = 9273344, y = 5242880, rank = 1, step = 3, hold = 7 }
+FirstToward = { x = 9273344, y = 5242880, rank = 1, step = 3, hold = 7 }
 
 [vector.inputs]
 shots = [{ id = 0, kind = "Missile", x = 80 }]
@@ -1002,23 +1004,23 @@ brain = { phase = "shaking", flash = 8, step = 0, hold = 4, progress = 0 }
 pair = "none"
 
 [vector.expect.state.rings]
-second_toward = { x = 8388608, y = 3145728, rank = 2, step = 0, hold = 10 }
-second_across = { x = 15204352, y = 5242880, rank = 3, step = 0, hold = 10 }
+SecondToward = { x = 8388608, y = 3145728, rank = 2, step = 0, hold = 10 }
+SecondAcross = { x = 15204352, y = 5242880, rank = 3, step = 0, hold = 10 }
 
 [vector.expect.state.bursts]
-small_near = { x = 72, y = 111, step = -1, hold = 1, rank = 0 }
-small_low = { x = 40, y = 115, step = -1, hold = 8, rank = 1 }
-small_high = { x = 40, y = 103, step = -1, hold = 16, rank = 4 }
-large_center = { x = 56, y = 111, step = -1, hold = 1, rank = 5 }
-large_upper_right = { x = 72, y = 95, step = -1, hold = 16, rank = 6 }
-large_lower_left = { x = 40, y = 119, step = -1, hold = 32, rank = 7 }
-large_upper_left = { x = 48, y = 95, step = -1, hold = 48, rank = 8 }
-large_lower_right = { x = 64, y = 119, step = -1, hold = 64, rank = 9 }
+Near = { x = 72, y = 111, step = -1, hold = 1, rank = 0 }
+Low = { x = 40, y = 115, step = -1, hold = 8, rank = 1 }
+High = { x = 40, y = 103, step = -1, hold = 16, rank = 4 }
+Centre = { x = 56, y = 111, step = -1, hold = 1, rank = 5 }
+UpperRight = { x = 72, y = 95, step = -1, hold = 16, rank = 6 }
+LowerLeft = { x = 40, y = 119, step = -1, hold = 32, rank = 7 }
+UpperLeft = { x = 48, y = 95, step = -1, hold = 48, rank = 8 }
+LowerRight = { x = 64, y = 119, step = -1, hold = 64, rank = 9 }
 
 [vector.expect.output]
 impact = 0
 ring_hit = { direction = "right", invincible = 11, knockback = 11 }
-draw = [["second_toward", 128, 48, 1, 7], ["second_across", 232, 80, 1, 7], ["brain", 56, 111, 1, 7]]
+draw = [{ art = { Ring = "SecondToward" }, x = 128, y = 48, image = 1, palette = 7 }, { art = { Ring = "SecondAcross" }, x = 232, y = 80, image = 1, palette = 7 }, { art = "MotherBrain", x = 56, y = 111, image = 1, palette = 7 }]
 
 [[vector]]
 id = "C-hide-with-ring"
@@ -1031,10 +1033,10 @@ pair = { which = "second", hold = 2 }
 offset = 4
 
 [vector.before.rings]
-first_toward = { x = 9240576, y = 5242880, rank = 1, step = 3, hold = 7 }
+FirstToward = { x = 9240576, y = 5242880, rank = 1, step = 3, hold = 7 }
 
 [vector.before.bursts]
-large_center = { x = 56, y = 111, step = 0, hold = 5, rank = 2 }
+Centre = { x = 56, y = 111, step = 0, hold = 5, rank = 2 }
 
 [vector.inputs]
 dissolve = "ReachesZero"
@@ -1046,12 +1048,12 @@ pair = { which = "second", hold = 1 }
 offset = 8
 
 [vector.expect.state.rings]
-first_toward = { x = 9273344, y = 5275648, rank = 1, step = 3, hold = 6 }
+FirstToward = { x = 9273344, y = 5275648, rank = 1, step = 3, hold = 6 }
 
 [vector.expect.output]
 cue = "HideSamus"
 ring_hit = "none"
-draw = [["first_toward", 141, 80, 2, 7]]
+draw = [{ art = { Ring = "FirstToward" }, x = 141, y = 80, image = 2, palette = 7 }]
 
 [[vector]]
 id = "C-rings-after-hide"
@@ -1065,10 +1067,10 @@ pair = { which = "second", hold = 2 }
 offset = 4
 
 [vector.before.rings]
-first_toward = { x = 9240576, y = 5242880, rank = 1, step = 3, hold = 7 }
+FirstToward = { x = 9240576, y = 5242880, rank = 1, step = 3, hold = 7 }
 
 [vector.before.bursts]
-large_center = { x = 56, y = 111, step = 0, hold = 5, rank = 2 }
+Centre = { x = 56, y = 111, step = 0, hold = 5, rank = 2 }
 
 [vector.expect.state]
 brain = "none"
@@ -1077,13 +1079,13 @@ pair = "none"
 offset = 8
 
 [vector.expect.state.rings]
-second_toward = { x = 8388608, y = 3145728, rank = 2, step = 0, hold = 10 }
-second_across = { x = 15204352, y = 5242880, rank = 3, step = 0, hold = 10 }
+SecondToward = { x = 8388608, y = 3145728, rank = 2, step = 0, hold = 10 }
+SecondAcross = { x = 15204352, y = 5242880, rank = 3, step = 0, hold = 10 }
 
 [vector.expect.output]
 cue = "NoHideSamus"
 ring_hit = { direction = "right", invincible = 11, knockback = 11 }
-draw = [["second_toward", 128, 48, 1, 7], ["second_across", 232, 80, 1, 7]]
+draw = [{ art = { Ring = "SecondToward" }, x = 128, y = 48, image = 1, palette = 7 }, { art = { Ring = "SecondAcross" }, x = 232, y = 80, image = 1, palette = 7 }]
 
 [[vector]]
 id = "A-contact-line"
@@ -1183,25 +1185,25 @@ source = "constructed"
 entries = ["BurstsPulse", "FightPictures"]
 
 [vector.before.bursts]
-small_near = { x = 32, y = 64, step = 1, hold = 2, rank = 6 }
-small_low = { x = 48, y = 64, step = 1, hold = 2, rank = 5 }
-small_high = { x = 64, y = 64, step = 1, hold = 2, rank = 4 }
-large_center = { x = 80, y = 64, step = 1, hold = 2, rank = 3 }
-large_upper_right = { x = 96, y = 64, step = 1, hold = 2, rank = 2 }
-large_lower_left = { x = 112, y = 64, step = 1, hold = 2, rank = 1 }
-large_upper_left = { x = 128, y = 64, step = 1, hold = 2, rank = 0 }
-large_lower_right = { x = 144, y = 64, step = 1, hold = 2, rank = 7 }
+Near = { x = 32, y = 64, step = 1, hold = 2, rank = 6 }
+Low = { x = 48, y = 64, step = 1, hold = 2, rank = 5 }
+High = { x = 64, y = 64, step = 1, hold = 2, rank = 4 }
+Centre = { x = 80, y = 64, step = 1, hold = 2, rank = 3 }
+UpperRight = { x = 96, y = 64, step = 1, hold = 2, rank = 2 }
+LowerLeft = { x = 112, y = 64, step = 1, hold = 2, rank = 1 }
+UpperLeft = { x = 128, y = 64, step = 1, hold = 2, rank = 0 }
+LowerRight = { x = 144, y = 64, step = 1, hold = 2, rank = 7 }
 
 [vector.expect.output]
 burst_art = [
-  ["large_upper_left", "Large", 2],
-  ["large_lower_left", "Large", 2],
-  ["large_upper_right", "Large", 2],
-  ["large_center", "Large", 2],
-  ["small_high", "Small", 2],
-  ["small_low", "Small", 2],
-  ["small_near", "Small", 2],
-  ["large_lower_right", "Large", 2],
+  { place = "UpperLeft", size = "Large", image = 2 },
+  { place = "LowerLeft", size = "Large", image = 2 },
+  { place = "UpperRight", size = "Large", image = 2 },
+  { place = "Centre", size = "Large", image = 2 },
+  { place = "High", size = "Small", image = 2 },
+  { place = "Low", size = "Small", image = 2 },
+  { place = "Near", size = "Small", image = 2 },
+  { place = "LowerRight", size = "Large", image = 2 },
 ]
 
 # The picture program vectors share invented art. Each row is [image, hold], except
@@ -1297,7 +1299,7 @@ source = "constructed"
 restore_after = 0
 entries = ["BurstsPulse", "ReturnToPage", "FightPictures"]
 steps = [
-  { inputs = { beat = "Held", dissolve = "ReachesZero" }, expect = { Draw = [["large_center", 80, 90, 12, 5], ["brain", 56, 111, 4, 7]] } },
+  { inputs = { beat = "Held", dissolve = "ReachesZero" }, expect = { Draw = [{ art = { FlashbackBurst = { place = "Centre", size = "Large" } }, x = 80, y = 90, image = 12, palette = 5 }, { art = "MotherBrain", x = 56, y = 111, image = 4, palette = 7 }] } },
   { inputs = { dissolve = "ReachesZero" }, expect = { Draw = [] }, cue = "HideSamus" },
   { inputs = {}, expect = { Draw = [] } },
 ]
@@ -1307,8 +1309,8 @@ brain = { phase = "returning", flash = 0, step = 1, hold = 2 }
 offset = 3
 
 [picture_program.before.bursts]
-small_low = { x = 70, y = 90, step = -1, hold = 1, rank = 1 }
-large_center = { x = 80, y = 90, step = 0, hold = 2, rank = 0 }
+Low = { x = 70, y = 90, step = -1, hold = 1, rank = 1 }
+Centre = { x = 80, y = 90, step = 0, hold = 2, rank = 0 }
 
 [[picture_program]]
 id = "C-program-shaking-zero"
@@ -1326,5 +1328,5 @@ brain = { phase = "shaking", progress = 2, flash = 0, step = 0, hold = 2 }
 offset = 3
 
 [picture_program.before.bursts]
-small_low = { x = 70, y = 90, step = -1, hold = 1, rank = 1 }
-large_center = { x = 80, y = 90, step = 1, hold = 1, rank = 0 }
+Low = { x = 70, y = 90, step = -1, hold = 1, rank = 1 }
+Centre = { x = 80, y = 90, step = 1, hold = 1, rank = 0 }
