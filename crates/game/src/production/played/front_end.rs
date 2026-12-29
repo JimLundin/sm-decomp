@@ -181,13 +181,14 @@ impl State<OpeningMusicState> {
     }
 }
 
+#[derive(Clone, Copy)]
 pub struct Session<'a> {
     pub rules: &'a Rules,
     pub content: &'a Content,
 }
 
 pub(in crate::production) struct Producing<'a, A> {
-    pub(in crate::production) context: &'a Session<'a>,
+    pub(in crate::production) context: Session<'a>,
     pub(in crate::production) answers: &'a A,
     pub(in crate::production) end: FrameInput,
     pub(in crate::production) output: &'a mut ScreenOutput,

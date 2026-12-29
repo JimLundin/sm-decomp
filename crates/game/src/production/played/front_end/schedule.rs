@@ -65,7 +65,7 @@ impl State<OpeningMusicState> {
         } = self.begin_step(answers)?;
         let cut = opening_cut(recipient, end, answers.intro_timing());
         let mut turn = Producing {
-            context,
+            context: *context,
             answers,
             end,
             output: &mut output,

@@ -68,7 +68,7 @@ impl PlayingIntro {
             music: music.clone(),
             frame_count: parity,
         };
-        let events = self.take_cut(&mut work, &cut, turn.context)?;
+        let events = self.take_cut(&mut work, &cut, &turn.context)?;
         let discovery_installed = events.contains(&IntroCutEvent::Installed(
             scenes::intro::state::IntroRoom::Discovery,
         ));
