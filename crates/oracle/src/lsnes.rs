@@ -469,13 +469,10 @@ const fn hex_word(digits: &str) -> Result<u32, std::num::ParseIntError> {
 
 fn trace_hit(input: &mut &str) -> ModalResult<TraceHit> {
     let hex = |size| take_while(size, AsChar::is_hex_digit).try_map(hex_word);
-    let (pc, v, h, peek) = (
-        hex(6),
-        preceded(' ', dec_uint),
-        preceded(' ', dec_uint),
-        opt(preceded(' ', hex(8))),
-    )
-        .parse_next(input)?;
+    let pc = hex(6).parse_next(input)?;
+    let v = preceded(' ', dec_uint).parse_next(input)?;
+    let h = preceded(' ', dec_uint).parse_next(input)?;
+    let peek = opt(preceded(' ', hex(8))).parse_next(input)?;
     Ok(TraceHit {
         pc,
         beam: Beam { v, h },
