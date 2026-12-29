@@ -125,43 +125,83 @@ fn row_cache(sources: &Sources, row: &str, last: u64) -> Result<crate::cache::Ca
 #[must_use]
 pub fn run(case: &Case, sources: &Sources) -> CaseResult {
     let mut receipt = runner::Receipt::default();
-    let outcome = case
-        .validate()
-        .map_err(|_| data_failure(None, "case execution recipe"))
-        .and_then(|()| {
-            if let Some(outcome) = played::indexed::run_selected(case, sources, &mut receipt) {
-                outcome
-            } else if case.inputs == index::InputProvider::ScopedGetawayInputs {
-                played::getaway::run(case, sources, &mut receipt)
-            } else if case.inputs == index::InputProvider::ScopedIntroDeliveryInputs {
-                played::intro::delivery::run(case, sources, &mut receipt)
-            } else {
-                let admitted = admission::admit(case, sources)?;
-                runner::run(case, admitted, &mut receipt)
-            }
-        });
-    let result = match outcome {
-        Err(failure) => failure,
-        Ok(()) if receipt.counts.cuts == 0 => data_failure(None, "empty comparison schedule"),
-        Ok(()) => Outcome::Pass,
+    let outcome = execute(case, sources, &mut receipt);
+    let result = match (outcome, receipt.counts.cuts) {
+        (Err(failure), _) => failure,
+        (Ok(()), 0) => data_failure(None, "empty comparison schedule"),
+        (Ok(()), _) => Outcome::Pass,
     };
     let observation_sha256 = receipt.digest();
     CaseResult {
         id: case.id.clone(),
         kind: case.kind,
         row: case.row.clone(),
-        start_cut: match case.start {
-            Start::CacheCut { frame } | Start::PlayedContinuation { frame, .. } => Some(frame),
-            Start::NativeOpportunity { .. }
-            | Start::NativeSeed { .. }
-            | Start::NativeSenderOffer { .. }
-            | Start::ConstructedSenderOffer { .. } => None,
-        },
+        start_cut: start_cut(case),
         end_cut: case.end.cut_inclusive,
         counts: receipt.counts,
         outcome: result,
         observation_sha256,
         limits: case.limits.clone(),
+    }
+}
+
+fn execute(case: &Case, sources: &Sources, receipt: &mut runner::Receipt) -> Result<(), Outcome> {
+    case.validate()
+        .map_err(|_| data_failure(None, "case execution recipe"))?;
+    match played::indexed::run_selected(case, sources, receipt) {
+        Some(outcome) => outcome,
+        None => unindexed(case, sources, receipt),
+    }
+}
+
+fn unindexed(case: &Case, sources: &Sources, receipt: &mut runner::Receipt) -> Result<(), Outcome> {
+    match case.inputs {
+        index::InputProvider::ScopedGetawayInputs => played::getaway::run(case, sources, receipt),
+        index::InputProvider::ScopedIntroDeliveryInputs => {
+            played::intro::delivery::run(case, sources, receipt)
+        }
+        index::InputProvider::PlayedCeresInputs
+        | index::InputProvider::Blackout
+        | index::InputProvider::ScopedCeresFlyby
+        | index::InputProvider::ScopedCeresWarning
+        | index::InputProvider::PlayedShaftSound
+        | index::InputProvider::PlayedRoomOutputs
+        | index::InputProvider::PlayedShaftScroll
+        | index::InputProvider::ScopedCeresFightPicture
+        | index::InputProvider::ShaftPictures
+        | index::InputProvider::ScopedIntroInputs
+        | index::InputProvider::IntroRoomJoinInputs
+        | index::InputProvider::FlashbackInputs
+        | index::InputProvider::CinematicActorOpportunities
+        | index::InputProvider::IntroMissileInputs
+        | index::InputProvider::DiscoveryInputs
+        | index::InputProvider::LandingSiteTiming
+        | index::InputProvider::FlightFinishedFrames
+        | index::InputProvider::StationFinishedFrames
+        | index::InputProvider::DepartureCuts
+        | index::InputProvider::NativeSearchInputs
+        | index::InputProvider::NativeTouchdownInputs
+        | index::InputProvider::PrecedingCutMovementInputs
+        | index::InputProvider::PrecedingCutCameraInputs
+        | index::InputProvider::PrecedingCutWeaponsContactInputs
+        | index::InputProvider::ScopedShotDrawingInputs
+        | index::InputProvider::PrecedingCutAppearanceInputs
+        | index::InputProvider::ObservedFixedProgressEvents
+        | index::InputProvider::Unavailable
+        | index::InputProvider::SenderOffers
+        | index::InputProvider::NativeFrameInputs => {
+            runner::run(case, admission::admit(case, sources)?, receipt)
+        }
+    }
+}
+
+const fn start_cut(case: &Case) -> Option<u64> {
+    match case.start {
+        Start::CacheCut { frame } | Start::PlayedContinuation { frame, .. } => Some(frame),
+        Start::NativeOpportunity { .. }
+        | Start::NativeSeed { .. }
+        | Start::NativeSenderOffer { .. }
+        | Start::ConstructedSenderOffer { .. } => None,
     }
 }
 

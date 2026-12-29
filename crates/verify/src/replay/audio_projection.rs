@@ -18,6 +18,37 @@ enum SemanticValue {
     EchoWrites(EchoWrites),
 }
 
+#[derive(PartialEq, Eq)]
+enum ValueKind {
+    Quantity,
+    ReleasePhase,
+    EchoInput,
+    EchoWrites,
+}
+
+impl SemanticValue {
+    const fn kind(self) -> ValueKind {
+        match self {
+            Self::Quantity(_) => ValueKind::Quantity,
+            Self::ReleasePhase(_) => ValueKind::ReleasePhase,
+            Self::EchoInput(_) => ValueKind::EchoInput,
+            Self::EchoWrites(_) => ValueKind::EchoWrites,
+        }
+    }
+}
+
+fn declared_kind(field: &str) -> ValueKind {
+    if field.starts_with("effect.") && field.ends_with(RELEASE_ACTIVE) {
+        ValueKind::ReleasePhase
+    } else {
+        match (field.strip_prefix(ECHO_VOICE), field) {
+            (Some(_), _) => ValueKind::EchoInput,
+            (None, ECHO_ENABLED) => ValueKind::EchoWrites,
+            (None, _) => ValueKind::Quantity,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 enum ReleasePhase {
     Inactive,
@@ -39,15 +70,7 @@ pub(super) struct SemanticObservation {
 
 impl SemanticObservation {
     pub(super) fn has_declared_value(&self) -> bool {
-        if self.field.starts_with("effect.") && self.field.ends_with(RELEASE_ACTIVE) {
-            matches!(self.value, SemanticValue::ReleasePhase(_))
-        } else if self.field.starts_with(ECHO_VOICE) {
-            matches!(self.value, SemanticValue::EchoInput(_))
-        } else if self.field == ECHO_ENABLED {
-            matches!(self.value, SemanticValue::EchoWrites(_))
-        } else {
-            matches!(self.value, SemanticValue::Quantity(_))
-        }
+        self.value.kind() == declared_kind(&self.field)
     }
 
     pub(super) fn observe(&self) -> Result<Observation, Outcome> {
@@ -72,93 +95,116 @@ impl<T> QuantityRow<T> {
     }
 }
 
-fn quantity(out: &mut Vec<SemanticObservation>, field: String, value: i64) {
-    out.push(SemanticObservation {
+const fn quantity(field: String, value: i64) -> SemanticObservation {
+    SemanticObservation {
         field,
         value: SemanticValue::Quantity(value),
-    });
+    }
 }
 
 #[must_use]
 pub(super) fn project(state: &State) -> Vec<SemanticObservation> {
-    let mut out = Vec::new();
-    for (group, saved) in &state.groups {
-        let name = match group {
-            SoundGroup::Action => "Action",
-            SoundGroup::Ambient => "Ambient",
-            SoundGroup::Contact => "Contact",
-        };
-        for (part, release) in saved.history.iter().enumerate() {
-            let phase = match release {
-                ReleaseMemory::Inactive => ReleasePhase::Inactive,
-                ReleaseMemory::Active(_) => ReleasePhase::Active,
-            };
-            out.push(SemanticObservation {
-                field: format!("effect.{name}.part{part}{RELEASE_ACTIVE}"),
-                value: SemanticValue::ReleasePhase(phase),
-            });
-            quantity(
-                &mut out,
-                format!("effect.{name}.part{part}.release_remaining"),
-                i64::from(release.remaining()),
-            );
-        }
-    }
-    for (index, track) in state.song.tracks.iter().enumerate() {
-        let repeats = match track.position {
-            TrackPosition::Root { .. } => 0,
-            TrackPosition::Repeated { remaining, .. } => remaining.get(),
-        };
-        let offset = match track.offset {
-            PitchOffset::Zero => 0_u8,
-        };
-        let MusicTurns(note) = track.note;
-        let MusicTurns(duration) = track.duration;
-        let Loudness(loudness) = track.loudness;
-        let TimbreId(timbre) = track.timbre;
-        for QuantityRow { name, value } in [
-            QuantityRow::new("note", i64::from(note.get())),
-            QuantityRow::new("release", i64::from(track.release)),
-            QuantityRow::new("duration", i64::from(duration.get())),
-            QuantityRow::new("articulation", i64::from(track.articulation)),
-            QuantityRow::new("repeats", i64::from(repeats)),
-            QuantityRow::new("pitch", i64::from(track.pitch.get())),
-            QuantityRow::new("loudness", i64::from(loudness)),
-            QuantityRow::new(
-                "ramp_remaining",
-                i64::from(
-                    track
-                        .ramp
-                        .as_ref()
-                        .map(|ramp| ramp.remaining.get())
-                        .unwrap_or_default(),
-                ),
-            ),
-            QuantityRow::new("timbre", i64::from(timbre)),
-            QuantityRow::new("offset", i64::from(offset)),
-            QuantityRow::new("strength", i64::from(track.strength)),
-        ] {
-            quantity(&mut out, format!("track{index}.{name}"), value);
-        }
-        if let Some(ramp) = &track.ramp {
-            quantity(
-                &mut out,
-                format!("track{index}.ramp_target"),
-                i64::from(ramp.target),
-            );
-            quantity(
-                &mut out,
-                format!("track{index}.ramp_increment"),
-                i64::from(ramp.increment),
-            );
-        }
-    }
-    mix_fields(&state.song.mix, &mut out);
-    out
+    state
+        .groups
+        .iter()
+        .flat_map(|(group, saved)| group_fields(group, saved))
+        .chain(
+            state
+                .song
+                .tracks
+                .iter()
+                .enumerate()
+                .flat_map(|(index, track)| track_fields(index, track)),
+        )
+        .chain(mix_fields(&state.song.mix))
+        .collect()
 }
 
-fn mix_fields(mix: &sound::SongMix, out: &mut Vec<SemanticObservation>) {
-    for (index, voice) in [
+fn group_fields(group: SoundGroup, saved: &sound::GroupState) -> Vec<SemanticObservation> {
+    let name = match group {
+        SoundGroup::Action => "Action",
+        SoundGroup::Ambient => "Ambient",
+        SoundGroup::Contact => "Contact",
+    };
+    saved
+        .history
+        .iter()
+        .copied()
+        .enumerate()
+        .flat_map(|(part, release)| part_fields(name, part, release))
+        .collect()
+}
+
+fn part_fields(name: &str, part: usize, release: ReleaseMemory) -> [SemanticObservation; 2] {
+    let phase = match release {
+        ReleaseMemory::Inactive => ReleasePhase::Inactive,
+        ReleaseMemory::Active(_) => ReleasePhase::Active,
+    };
+    [
+        SemanticObservation {
+            field: format!("effect.{name}.part{part}{RELEASE_ACTIVE}"),
+            value: SemanticValue::ReleasePhase(phase),
+        },
+        quantity(
+            format!("effect.{name}.part{part}.release_remaining"),
+            i64::from(release.remaining()),
+        ),
+    ]
+}
+
+fn ramp_fields(index: usize, ramp: &sound::LoudnessRamp) -> [SemanticObservation; 2] {
+    [
+        quantity(format!("track{index}.ramp_target"), i64::from(ramp.target)),
+        quantity(
+            format!("track{index}.ramp_increment"),
+            i64::from(ramp.increment),
+        ),
+    ]
+}
+
+fn track_fields(index: usize, track: &sound::TrackState) -> Vec<SemanticObservation> {
+    let repeats = match track.position {
+        TrackPosition::Root { .. } => 0,
+        TrackPosition::Repeated { remaining, .. } => remaining.get(),
+    };
+    let offset = match track.offset {
+        PitchOffset::Zero => 0_u8,
+    };
+    let MusicTurns(note) = track.note;
+    let MusicTurns(duration) = track.duration;
+    let Loudness(loudness) = track.loudness;
+    let TimbreId(timbre) = track.timbre;
+    [
+        QuantityRow::new("note", i64::from(note.get())),
+        QuantityRow::new("release", i64::from(track.release)),
+        QuantityRow::new("duration", i64::from(duration.get())),
+        QuantityRow::new("articulation", i64::from(track.articulation)),
+        QuantityRow::new("repeats", i64::from(repeats)),
+        QuantityRow::new("pitch", i64::from(track.pitch.get())),
+        QuantityRow::new("loudness", i64::from(loudness)),
+        QuantityRow::new(
+            "ramp_remaining",
+            i64::from(
+                track
+                    .ramp
+                    .as_ref()
+                    .map(|ramp| ramp.remaining.get())
+                    .unwrap_or_default(),
+            ),
+        ),
+        QuantityRow::new("timbre", i64::from(timbre)),
+        QuantityRow::new("offset", i64::from(offset)),
+        QuantityRow::new("strength", i64::from(track.strength)),
+    ]
+    .into_iter()
+    .map(|QuantityRow { name, value }| quantity(format!("track{index}.{name}"), value))
+    .chain(track.ramp.iter().flat_map(|ramp| ramp_fields(index, ramp)))
+    .collect()
+}
+
+fn mix_fields(mix: &sound::SongMix) -> Vec<SemanticObservation> {
+    let Loudness(master) = mix.master;
+    [
         sound::VoiceId::FirstMusic,
         sound::VoiceId::SecondMusic,
         sound::VoiceId::Effect(sound::EffectVoiceId::V2),
@@ -168,38 +214,37 @@ fn mix_fields(mix: &sound::SongMix, out: &mut Vec<SemanticObservation>) {
         sound::VoiceId::Effect(sound::EffectVoiceId::V6),
         sound::VoiceId::Effect(sound::EffectVoiceId::V7),
     ]
-    .iter()
+    .into_iter()
     .enumerate()
-    {
-        let input = if mix.echo_voices.contains(voice) {
-            EchoInput::Included
-        } else {
-            EchoInput::Excluded
-        };
-        out.push(SemanticObservation {
-            field: format!("{ECHO_VOICE}{index}"),
-            value: SemanticValue::EchoInput(input),
-        });
-    }
-    out.push(SemanticObservation {
+    .map(|(index, voice)| SemanticObservation {
+        field: format!("{ECHO_VOICE}{index}"),
+        value: SemanticValue::EchoInput(echo_input(mix, voice)),
+    })
+    .chain([SemanticObservation {
         field: String::from(ECHO_ENABLED),
         value: SemanticValue::EchoWrites(mix.echo_enabled),
-    });
-    mix_quantities(mix, out);
+    }])
+    .chain(
+        [
+            QuantityRow::new("percussion", mix.percussion),
+            QuantityRow::new("master", master),
+            QuantityRow::new("echo_left", mix.echo_left),
+            QuantityRow::new("echo_right", mix.echo_right),
+            QuantityRow::new("echo_delay", u16::from(mix.echo_delay)),
+            QuantityRow::new("feedback", u16::from(mix.feedback)),
+            QuantityRow::new("filter", mix.filter),
+        ]
+        .into_iter()
+        .map(|QuantityRow { name, value }| quantity(format!("mix.{name}"), i64::from(value))),
+    )
+    .collect()
 }
 
-fn mix_quantities(mix: &sound::SongMix, out: &mut Vec<SemanticObservation>) {
-    let Loudness(master) = mix.master;
-    for QuantityRow { name, value } in [
-        QuantityRow::new("percussion", mix.percussion),
-        QuantityRow::new("master", master),
-        QuantityRow::new("echo_left", mix.echo_left),
-        QuantityRow::new("echo_right", mix.echo_right),
-        QuantityRow::new("echo_delay", u16::from(mix.echo_delay)),
-        QuantityRow::new("feedback", u16::from(mix.feedback)),
-        QuantityRow::new("filter", mix.filter),
-    ] {
-        quantity(out, format!("mix.{name}"), i64::from(value));
+fn echo_input(mix: &sound::SongMix, voice: sound::VoiceId) -> EchoInput {
+    if mix.echo_voices.contains(&voice) {
+        EchoInput::Included
+    } else {
+        EchoInput::Excluded
     }
 }
 
