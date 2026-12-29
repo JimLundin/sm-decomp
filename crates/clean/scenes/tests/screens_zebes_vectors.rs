@@ -118,18 +118,18 @@ struct PictureRow {
 struct PictureList(PlacedPictures);
 
 impl TryFrom<Vec<PictureRow>> for PictureList {
-    type Error = &'static str;
+    type Error = String;
 
     fn try_from(rows: Vec<PictureRow>) -> Result<Self, Self::Error> {
         pictures(rows).map(Self)
     }
 }
 
-fn pictures(rows: Vec<PictureRow>) -> Result<PlacedPictures, &'static str> {
+fn pictures(rows: Vec<PictureRow>) -> Result<PlacedPictures, String> {
     rows.into_iter().try_fold(
         PlacedPictures::default(),
         |mut pictures, row| match pictures[row.picture].replace(row.motion) {
-            Some(_) => Err("repeated picture"),
+            Some(_) => Err(String::from("repeated picture")),
             None => Ok(pictures),
         },
     )
