@@ -166,12 +166,7 @@ fn compare_held_colours(record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
     };
     check(&original)?;
     let seen = shown(record)?;
-    let (spare, _) = seen
-        .iter()
-        .enumerate()
-        .find(|&(slot, &sample)| sample == Sample::Unused && slot > 128 && slot % 16 != 0)
-        .unwrap();
-    let spare_changed = flipped(&original, spare, 1);
+    let spare_changed = flipped(&original, unused_spare(&seen), 1);
     check(&spare_changed)?;
     match seen
         .iter()
@@ -194,6 +189,16 @@ fn compare_held_colours(record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
         None => assert_eq!(cut, 1690),
     }
     Ok(())
+}
+
+#[cfg(test)]
+fn unused_spare(seen: &[Sample]) -> usize {
+    let (spare, _) = seen
+        .iter()
+        .enumerate()
+        .find(|&(slot, &sample)| sample == Sample::Unused && slot > 128 && slot % 16 != 0)
+        .unwrap();
+    spare
 }
 
 #[cfg(test)]
