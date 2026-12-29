@@ -793,6 +793,21 @@ fn played_failure(fault: &game::production::ProductionFault, cut: u64) -> Outcom
     flight::advance_failure(reason, cut)
 }
 
+fn admit_readiness(rows: &mut rows::Rows<'_>, start: played::arrival::Readiness) {
+    use played::arrival::Readiness;
+    match start {
+        Readiness::FinalMusicWait => rows.admit(&[FINAL_MUSIC], &[]),
+        Readiness::Ready => rows.admit(&[ROOM_READY], &[]),
+        Readiness::NotYet
+        | Readiness::StandardBackground
+        | Readiness::StandardObjectsFinished
+        | Readiness::BeamGraphics
+        | Readiness::RoomEffects
+        | Readiness::EnemyGraphics
+        | Readiness::EnemyActors => {}
+    }
+}
+
 fn restored_production(live: &Production, cut: u64) -> Result<Production, Outcome> {
     let failure = || Outcome::CheckpointFailure { cut };
     let saved = live.save().map_err(|_| failure())?;
@@ -1533,18 +1548,12 @@ impl<'a> Run<'a> {
         rows: &mut rows::Rows<'_>,
         inputs: &played::passage::Admitted,
     ) -> Result<(), Outcome> {
-        use played::arrival::Readiness;
-
         let state = self.view()?.state;
         rows.admit(ROOM_TIMING, ROOM_MASKED);
         let preparing = state.arrival.preparing();
         if preparing {
             rows.admit(&[PREPARATION], START_MASKED);
-        }
-        if preparing && inputs.start == Readiness::FinalMusicWait {
-            rows.admit(&[FINAL_MUSIC], &[]);
-        } else if preparing && inputs.start == Readiness::Ready {
-            rows.admit(&[ROOM_READY], &[]);
+            admit_readiness(rows, inputs.start);
         }
         if self.room.is_some() {
             rows.admit(&[ROOM_APPEARANCE, ROOM_CAMERA], &[]);
