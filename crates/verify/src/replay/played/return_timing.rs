@@ -76,10 +76,73 @@ impl PassageTiming {
 
     fn work_start(&self, cut: u64, ordinary: WorkStart) -> WorkStart {
         match &self.service {
-            Some(service) if service.contains(&cut) => WorkStart::Continues,
-            Some(service) if cut == service.end => WorkStart::Began,
-            _ if cut == self.slide_end => WorkStart::Continues,
-            _ => ordinary,
+            Some(service) => self.service_start(service, cut, ordinary),
+            None => self.slide_start(cut, ordinary),
+        }
+    }
+
+    fn service_start(
+        &self,
+        service: &std::ops::Range<u64>,
+        cut: u64,
+        ordinary: WorkStart,
+    ) -> WorkStart {
+        if service.contains(&cut) {
+            WorkStart::Continues
+        } else {
+            self.service_end_start(service, cut, ordinary)
+        }
+    }
+
+    const fn service_end_start(
+        &self,
+        service: &std::ops::Range<u64>,
+        cut: u64,
+        ordinary: WorkStart,
+    ) -> WorkStart {
+        if cut == service.end {
+            WorkStart::Began
+        } else {
+            self.slide_start(cut, ordinary)
+        }
+    }
+
+    const fn slide_start(&self, cut: u64, ordinary: WorkStart) -> WorkStart {
+        if cut == self.slide_end {
+            WorkStart::Continues
+        } else {
+            ordinary
+        }
+    }
+
+    const fn shaft_background(&self, cut: u64) -> ShaftBackground {
+        match self.shaft_effects {
+            Some(effects) => self.effects_background(effects, cut),
+            None => self.background_ready(cut),
+        }
+    }
+
+    const fn effects_background(&self, effects: u64, cut: u64) -> ShaftBackground {
+        if effects == cut {
+            ShaftBackground::EffectsTransferred
+        } else {
+            self.prepared_background(cut)
+        }
+    }
+
+    const fn prepared_background(&self, cut: u64) -> ShaftBackground {
+        if self.population == cut {
+            ShaftBackground::EffectsPrepared
+        } else {
+            self.background_ready(cut)
+        }
+    }
+
+    const fn background_ready(&self, cut: u64) -> ShaftBackground {
+        if self.ready == cut {
+            ShaftBackground::BackgroundTransferred
+        } else {
+            ShaftBackground::Pending
         }
     }
 }
@@ -108,14 +171,10 @@ fn enemy_tiles(passage: Option<&PassageTiming>, cut: u64) -> EnemyTileTransfer {
     }
 }
 
-fn shaft_background(passage: Option<&PassageTiming>, cut: u64) -> ShaftBackground {
+const fn shaft_background(passage: Option<&PassageTiming>, cut: u64) -> ShaftBackground {
     match passage {
-        Some(timing) if timing.shaft_effects == Some(cut) => ShaftBackground::EffectsTransferred,
-        Some(timing) if timing.shaft_effects.is_some() && timing.population == cut => {
-            ShaftBackground::EffectsPrepared
-        }
-        Some(timing) if timing.ready == cut => ShaftBackground::BackgroundTransferred,
-        Some(_) | None => ShaftBackground::Pending,
+        Some(timing) => timing.shaft_background(cut),
+        None => ShaftBackground::Pending,
     }
 }
 
