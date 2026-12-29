@@ -131,7 +131,7 @@ impl Step {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 enum Producer {
-    BoostAtLapEnd {
+    LapEndBoost {
         #[serde(rename = "input")]
         _input: BoostInput,
         #[serde(rename = "after")]
@@ -148,7 +148,7 @@ enum Producer {
 impl Producer {
     const fn offers(&self) -> &NonEmpty<EffectOffer> {
         match self {
-            Self::BoostAtLapEnd { offers, .. } | Self::RestartFigure { offers, .. } => offers,
+            Self::LapEndBoost { offers, .. } | Self::RestartFigure { offers, .. } => offers,
         }
     }
 }
