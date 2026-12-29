@@ -276,9 +276,10 @@ fn remove_session_directory(directory: &Path) -> io::Result<()> {
 
 impl SessionDirectory {
     fn from_environment() -> Self {
-        match std::env::var_os("SM_LSNES_KEEP") {
-            Some(_) => Self::Retain,
-            None => Self::Remove,
+        if std::env::var_os("SM_LSNES_KEEP").is_some() {
+            Self::Retain
+        } else {
+            Self::Remove
         }
     }
 }

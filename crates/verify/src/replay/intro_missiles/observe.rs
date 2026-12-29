@@ -266,9 +266,10 @@ fn observe_body(body: &projectiles::ShotBody) -> Result<Body, Outcome> {
         next_frame: index(body.next_frame.index())?,
         picture: body.picture.map(|projectiles::PictureId(picture)| picture),
         kind: body.kind,
-        exhaust_picture: match body.trail_appearance {
-            Some(_) => ExhaustPicture::Assigned,
-            None => ExhaustPicture::Unassigned,
+        exhaust_picture: if body.trail_appearance.is_some() {
+            ExhaustPicture::Assigned
+        } else {
+            ExhaustPicture::Unassigned
         },
     })
 }
