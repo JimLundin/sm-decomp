@@ -65,12 +65,11 @@ struct ArchivedFigure {
 }
 
 impl ArchivedFigure {
-    fn prepare(draw: Draw, pieces: &[SpritePiece]) -> Option<Self> {
+    fn prepare(draw: Draw, pieces: Vec<SpritePiece>) -> Option<Self> {
         let placing = draw.placing();
         let figure = SpriteFigure::new(
             pieces
-                .iter()
-                .copied()
+                .into_iter()
                 .map(SpritePiece::wrapping_piece)
                 .collect::<Option<Vec<sprite::SpritePiece>>>()?,
             Vec::new(),
