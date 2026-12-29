@@ -13,15 +13,27 @@ pub(crate) struct Run {
     pub(crate) origin: Origin,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct HeldFrames {
+    pub(crate) first: u64,
+    pub(crate) last: u64,
+}
+
+impl From<HeldFrames> for [u64; 2] {
+    fn from(held: HeldFrames) -> Self {
+        [held.first, held.last]
+    }
+}
+
 impl Run {
-    pub(crate) fn frames(&self) -> Option<(u64, u64)> {
+    pub(crate) fn frames(&self) -> Option<HeldFrames> {
         if self.held == 0 {
             None
         } else {
-            Some((
-                self.seed.saturating_add(1),
-                self.seed.saturating_add(self.held),
-            ))
+            Some(HeldFrames {
+                first: self.seed.saturating_add(1),
+                last: self.seed.saturating_add(self.held),
+            })
         }
     }
 }
