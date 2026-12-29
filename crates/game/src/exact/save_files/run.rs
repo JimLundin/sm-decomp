@@ -177,11 +177,12 @@ struct BitPosition {
     packed: usize,
 }
 
-fn bit_positions(mask: u16) -> impl Iterator<Item = BitPosition> {
+fn bit_positions(mask: u16) -> Vec<BitPosition> {
     (0..u16::BITS)
-        .filter(move |&raw| mask.wrapping_shr(raw) & 1 != 0)
+        .filter(|&raw| mask.wrapping_shr(raw) & 1 != 0)
         .enumerate()
         .map(|(packed, raw)| BitPosition { raw, packed })
+        .collect()
 }
 
 impl BitPosition {
@@ -195,11 +196,15 @@ impl BitPosition {
 }
 
 fn gather(raw: u16, mask: u16) -> u16 {
-    bit_positions(mask).fold(0, |packed, position| packed | position.gathered(raw))
+    bit_positions(mask)
+        .iter()
+        .fold(0, |packed, position| packed | position.gathered(raw))
 }
 
 fn scatter(packed: u16, mask: u16) -> u16 {
-    bit_positions(mask).fold(0, |raw, position| raw | position.scattered(packed))
+    bit_positions(mask)
+        .iter()
+        .fold(0, |raw, position| raw | position.scattered(packed))
 }
 
 fn unnamed_parts(items: u16, beams: u16) -> UnnamedParts {
@@ -260,10 +265,14 @@ struct BindingWords {
 
 fn binding_words(profile: &PlayerProfile) -> Result<BindingWords, Unencodable> {
     let directions = encode_bindings(
-        profile.directions.iter().map(|(way, &key)| BindingWord {
-            offset: direction(way),
-            key,
-        }),
+        profile
+            .directions
+            .iter()
+            .map(|(way, &key)| BindingWord {
+                offset: direction(way),
+                key,
+            })
+            .collect(),
         4,
     )?;
     Ok(BindingWords {
@@ -367,10 +376,13 @@ pub fn control_words(
     controls: &types::save_files::ControlBindings,
 ) -> Result<[u16; 7], Unencodable> {
     encode_bindings(
-        controls.iter().map(|(control, &key)| BindingWord {
-            offset: binding(control),
-            key,
-        }),
+        controls
+            .iter()
+            .map(|(control, &key)| BindingWord {
+                offset: binding(control),
+                key,
+            })
+            .collect(),
         8,
     )
 }
@@ -381,7 +393,7 @@ struct BindingWord {
 }
 
 fn encode_bindings<const N: usize>(
-    bindings: impl IntoIterator<Item = BindingWord>,
+    bindings: Vec<BindingWord>,
     base: usize,
 ) -> Result<[u16; N], Unencodable> {
     let mut values = [0; N];
@@ -685,16 +697,16 @@ fn write_collected_map(progress: &Progress, raw: &mut [u8], index: usize, area: 
     }
 }
 
-fn unpack_map(map: &mut [u8], indices: &[u8], packed: &mut impl Iterator<Item = u8>) {
-    for (&index, value) in indices.iter().zip(packed) {
+fn unpack_map(map: &mut [u8], indices: &[u8], packed: &mut std::slice::Iter<'_, u8>) {
+    for (&index, &value) in indices.iter().zip(packed) {
         write(map, usize::from(index), value);
     }
 }
 
-fn pack_map(map: &[u8], indices: &[u8], old: &mut impl Iterator<Item = u8>) -> Vec<u8> {
+fn pack_map(map: &[u8], indices: &[u8], old: &mut std::slice::Iter<'_, u8>) -> Vec<u8> {
     let mut original = [0; types::save_files::MAP_BYTES];
-    let values: Vec<u8> = old.take(indices.len()).collect();
-    unpack_map(&mut original, indices, &mut values.iter().copied());
+    let values: Vec<u8> = old.take(indices.len()).copied().collect();
+    unpack_map(&mut original, indices, &mut values.iter());
     indices
         .iter()
         .zip(values)
@@ -716,7 +728,7 @@ impl Format {
         let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
         let mut maps = blank_maps();
         let map = window(&bytes, MAP);
-        let mut packed = map.iter().copied();
+        let mut packed = map.iter();
         for (area, indices) in MAP_AREAS.into_iter().zip(&self.0.projection) {
             unpack_map(maps[area].as_mut_slice(), indices, &mut packed);
         }
@@ -746,6 +758,28 @@ impl Format {
         }
     }
 
+    fn packed_maps(&self, run: &RunSnapshot) -> Vec<u8> {
+        let old_values: Vec<u8> = run
+            .progress
+            .pass_through
+            .words()
+            .iter()
+            .skip(PROGRESS.len())
+            .copied()
+            .chain(std::iter::repeat(0))
+            .take(self.0.projection.iter().map(Vec::len).sum())
+            .map(low_byte)
+            .collect();
+        let mut old = old_values.iter();
+        MAP_AREAS
+            .into_iter()
+            .zip(&self.0.projection)
+            .flat_map(|(current_area, indices)| {
+                pack_map(run.maps[current_area].as_slice(), indices, &mut old)
+            })
+            .collect()
+    }
+
     pub(super) fn encode_run(&self, run: &RunSnapshot) -> EncodedRun {
         let mut payload = EncodedRun::zeroed();
         let words = payload.as_mut_slice();
@@ -759,22 +793,7 @@ impl Format {
         write(words, 173, run.progress.item_count);
         let mut bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
         encode_progress(&run.progress, bytes.get_mut(PROGRESS).unwrap_or_default());
-        let mut old = run
-            .progress
-            .pass_through
-            .words()
-            .iter()
-            .skip(PROGRESS.len())
-            .copied()
-            .chain(std::iter::repeat(0))
-            .map(low_byte);
-        let mut packed: Vec<u8> = MAP_AREAS
-            .into_iter()
-            .zip(&self.0.projection)
-            .flat_map(|(current_area, indices)| {
-                pack_map(run.maps[current_area].as_slice(), indices, &mut old)
-            })
-            .collect();
+        let mut packed = self.packed_maps(run);
         let map_bytes = bytes.get_mut(MAP).unwrap_or_default();
         packed.truncate(map_bytes.len());
         if let Some(filled) = map_bytes.get_mut(..packed.len()) {
