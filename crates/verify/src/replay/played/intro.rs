@@ -446,8 +446,8 @@ const fn script_stage(function: u16) -> Option<IntroStage> {
     }
 }
 
-pub(super) struct Origin<'a> {
-    pub(super) span: &'a ReplaySpan,
+pub(super) struct Origin {
+    pub(super) span: ReplaySpan,
     pub(super) seed: FrameRecord,
 }
 
@@ -455,7 +455,7 @@ pub(super) fn play(
     rows: &mut Rows,
     rom: &Path,
     part: Part,
-    Origin { span, seed }: Origin<'_>,
+    Origin { span, seed }: Origin,
 ) -> Result<Report, Outcome> {
     let scenes = Scenes::import(rom, part)?;
     let seed_held = if part == Part::LastPages {
