@@ -329,6 +329,14 @@ fn check_plane(id: &str, output: &Output, report: &ZebesReport) {
     }
 }
 
+fn has_sprite_of(report: &ZebesReport, picture: SpritePictureRef) -> bool {
+    report
+        .picture
+        .sprites
+        .iter()
+        .any(|sprite| sprite.picture == picture)
+}
+
 fn check_sprites(id: &str, report: &ZebesReport, state: &ZebesState, scene: &ZebesScene) {
     let expected = Vec::from_iter(state.pictures.iter().filter_map(|(which, placed)| {
         let content = which.content(scene)?;
@@ -556,13 +564,7 @@ fn the_subtitle_shows_only_when_chosen() {
         let subtitle = scene.caption.japanese.unwrap().picture;
         turns
             .iter()
-            .filter(|turn| {
-                turn.report
-                    .picture
-                    .sprites
-                    .iter()
-                    .any(|s| s.picture == subtitle)
-            })
+            .filter(|turn| has_sprite_of(&turn.report, subtitle))
             .count()
     };
     let file = load();
