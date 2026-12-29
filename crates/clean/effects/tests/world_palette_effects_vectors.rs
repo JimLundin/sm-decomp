@@ -400,10 +400,9 @@ fn refused_cursor_leaves_the_whole_cut_as_supplied() {
         };
         let before = state.clone();
         let mut palette = supplied_palette.clone();
-        assert!(
-            Some(cursor)
-                .filter(|&refused| authored.can_admit(refused))
-                .eq(&None),
+        assert_eq!(
+            Some(cursor).filter(|&refused| authored.can_admit(refused)),
+            None,
             "{id}"
         );
         let result = play_cut(
