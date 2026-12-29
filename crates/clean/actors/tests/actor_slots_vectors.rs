@@ -224,8 +224,9 @@ fn with_id(mut ids: BTreeSet<String>, vector: &Vector) -> BTreeSet<String> {
 }
 
 #[test]
-fn every_vector_runs_through_the_store() -> Result<(), Box<dyn std::error::Error>> {
-    let suite: Suite = toml::from_str(&vector_file::read("actor-slots")?)?;
+fn every_vector_runs_through_the_store() {
+    let text = vector_file::read("actor-slots").expect("actor-slots vectors are readable");
+    let suite: Suite = toml::from_str(&text).expect("actor-slots vectors parse");
     let ids = suite.vector.iter().fold(BTreeSet::new(), with_id);
     let required = SPEC
         .split('[')
@@ -238,9 +239,8 @@ fn every_vector_runs_through_the_store() -> Result<(), Box<dyn std::error::Error
         assert_ne!(ids.get(id), None, "missing required vector {id}");
     }
     for vector in &suite.vector {
-        vector.run()?;
+        vector.run().expect("the vector runs through the store");
     }
-    Ok(())
 }
 
 #[test]

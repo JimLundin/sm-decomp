@@ -379,13 +379,13 @@ fn check_shutter_box(vector: &Vector) {
 }
 
 #[test]
-fn every_shutter_vector_matches_the_model() -> Result<(), Box<dyn std::error::Error>> {
-    let suite: Suite = toml::from_str(&vector_file::read("actor-shutter")?)?;
+fn every_shutter_vector_matches_the_model() {
+    let text = vector_file::read("actor-shutter").expect("actor-shutter vectors are readable");
+    let suite: Suite = toml::from_str(&text).expect("actor-shutter vectors parse");
     assert_ne!(suite.vector.len(), 0, "suite.vector must not be empty");
     for vector in &suite.vector {
         check(vector);
     }
-    Ok(())
 }
 
 #[test]
