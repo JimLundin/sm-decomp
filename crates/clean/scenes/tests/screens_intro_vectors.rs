@@ -1074,17 +1074,44 @@ fn resumed(vector: &Vector, cut: &Checkpoint) -> Vec<String> {
     failures.found
 }
 
+fn checked_save(failures: &mut Failures, state: &IntroState, turn: &RoomTurnAwaited) -> String {
+    let saved = save(state.clone(), turn);
+    let RestoredCut {
+        state: restored_state,
+        turn: restored_turn,
+    } = &load(&saved);
+    failures.check("restored state", Some(state), restored_state);
+    failures.check("restored turn", Some(turn), restored_turn);
+    saved
+}
+
+fn reloaded_frame(before: &Part, frame: &FrameInputs, script: ScriptContext<'_>) -> IntroState {
+    let mut restored_state = build(before);
+    let InterruptedIntroFrame { turn, .. } =
+        begin_frame(&mut restored_state, frame.pressed, &frame.music, script).interrupt();
+    let RestoredCut {
+        state: mut reloaded,
+        turn: resumed,
+    } = load(&save(restored_state, &turn));
+    let _ = resumed.resume(&mut reloaded, script, frame.encounters);
+    reloaded
+}
+
+fn vector_content(vector: &Vector) -> IntroContent {
+    content(
+        vector
+            .inputs
+            .as_ref()
+            .and_then(|inputs| inputs.scene.as_ref()),
+    )
+}
+
 fn run_fresh(vector: &Vector, checkpoints: &mut BTreeMap<String, Checkpoint>) -> Vec<String> {
     let mut failures = Failures::default();
     let before = vector.before.as_ref().expect("a vector builds its state");
     let mut state = build(before);
     let frame = frame_inputs(vector.inputs.as_ref());
-    let scene = content(
-        vector
-            .inputs
-            .as_ref()
-            .and_then(|inputs| inputs.scene.as_ref()),
-    );
+    let scene = vector_content(vector);
     let rules = rules(vector);
     let mut split_state = state.clone();
     let report = step(&mut state, &frame, &scene, rules);
@@ -1099,13 +1126,7 @@ fn run_fresh(vector: &Vector, checkpoints: &mut BTreeMap<String, Checkpoint>) ->
             turn,
         } = split.interrupt();
         check_vector(&mut failures, vector, &split_state, &interrupted_report);
-        let saved = save(split_state.clone(), &turn);
-        let RestoredCut {
-            state: restored_state,
-            turn: restored_turn,
-        } = &load(&saved);
-        failures.check("restored state", Some(&split_state), restored_state);
-        failures.check("restored turn", Some(&turn), restored_turn);
+        let saved = checked_save(&mut failures, &split_state, &turn);
         let cut = Checkpoint {
             saved,
             scene,
@@ -1119,14 +1140,7 @@ fn run_fresh(vector: &Vector, checkpoints: &mut BTreeMap<String, Checkpoint>) ->
     let split_report = split.finish(frame.encounters);
     failures.check("two-part frame's state", Some(&state), &split_state);
     failures.check("two-part frame's report", Some(&report), &split_report);
-    let mut restored_state = build(before);
-    let InterruptedIntroFrame { turn, .. } =
-        begin_frame(&mut restored_state, frame.pressed, &frame.music, script).interrupt();
-    let RestoredCut {
-        state: mut reloaded,
-        turn: resumed,
-    } = load(&save(restored_state, &turn));
-    let _ = resumed.resume(&mut reloaded, script, frame.encounters);
+    let reloaded = reloaded_frame(before, &frame, script);
     failures.check("restored frame's state", Some(&state), &reloaded);
     check_vector(&mut failures, vector, &state, &report);
     failures.found
