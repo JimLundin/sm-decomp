@@ -562,22 +562,32 @@ fn room_failure(fault: &game::content::ImportFault) -> Outcome {
     )
 }
 
-enum Start<'a> {
+enum Start {
     Live(Production, Box<power_on::CartridgeWitness>),
-    Room(&'a FrameRecord),
-    Fight(&'a FrameRecord),
-    Preparing(start::Arrival<'a>),
+    Seeded(SeedStart),
+    Preparing(start::Arrival),
+}
+
+struct SeedStart {
+    record: Box<FrameRecord>,
+    picture: SeedPicture,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SeedPicture {
+    Room,
+    Fight,
 }
 
 fn admit_room(
-    origin: Start<'_>,
+    origin: Start,
     content: &ordinary::Content,
     language: types::options::Language,
 ) -> Result<RoomEntry, Outcome> {
     match origin {
         Start::Live(production, witness) => admit_live(production, *witness, content),
         Start::Preparing(arrival) => admit_preparing(arrival, content, language),
-        Start::Room(seed) | Start::Fight(seed) => admit_seeded(&origin, seed, content, language),
+        Start::Seeded(seed) => admit_seeded(&seed, content, language),
     }
 }
 
@@ -600,7 +610,7 @@ fn admit_live(
 }
 
 fn admit_preparing(
-    arrival: start::Arrival<'_>,
+    arrival: start::Arrival,
     content: &ordinary::Content,
     language: types::options::Language,
 ) -> Result<RoomEntry, Outcome> {
@@ -635,11 +645,11 @@ fn admit_preparing(
 }
 
 fn admit_seeded(
-    origin: &Start<'_>,
-    seed: &FrameRecord,
+    origin: &SeedStart,
     content: &ordinary::Content,
     language: types::options::Language,
 ) -> Result<RoomEntry, Outcome> {
+    let seed = &origin.record;
     let recorded = seed::room(seed, content, &content.assets.rooms.world)?;
     let played = room_content(
         content,
@@ -652,8 +662,8 @@ fn admit_seeded(
     let mut seeded = Run::seeded(seed, content, recorded, &played)?;
     let picture = warning::Picture::at_entry(origin, content, &mut seeded.video)?;
     seeded.load_contents(&played)?;
-    if let Start::Fight(fight) = origin {
-        fight_picture::admit(&mut seeded.video.video, fight)?;
+    if origin.picture == SeedPicture::Fight {
+        fight_picture::admit(&mut seeded.video.video, seed)?;
     }
     seeded.into_entry(played, picture)
 }
@@ -1182,7 +1192,14 @@ impl Run {
             case.expectations.played,
             Some(super::index::PlayedWindow::FightPicture { .. })
         ) {
-            Self::load(Start::Fight(seed), content, witnesses)
+            Self::load(
+                Start::Seeded(SeedStart {
+                    record: Box::new(seed.clone()),
+                    picture: SeedPicture::Fight,
+                }),
+                content,
+                witnesses,
+            )
         } else {
             Self::from_record(seed, content, witnesses)
         }
@@ -1195,15 +1212,21 @@ impl Run {
     ) -> Result<Self, Outcome> {
         let arrival = arrival::seed(&seed.wram)?;
         let origin = if arrival.is_preparing() {
-            Start::Preparing(start::Arrival::Seed(seed, arrival.arrival.brightness))
+            Start::Preparing(start::Arrival::Seed(
+                Box::new(seed.clone()),
+                arrival.arrival.brightness,
+            ))
         } else {
-            Start::Room(seed)
+            Start::Seeded(SeedStart {
+                record: Box::new(seed.clone()),
+                picture: SeedPicture::Room,
+            })
         };
         Self::load(origin, content, witnesses)
     }
 
     fn load(
-        origin: Start<'_>,
+        origin: Start,
         content: &Rc<ordinary::Content>,
         witnesses: &witnesses::Witnesses,
     ) -> Result<Self, Outcome> {
@@ -1220,7 +1243,7 @@ impl Run {
                     .language
             }
             Start::Preparing(arrival) => arrival.language()?,
-            Start::Room(seed) | Start::Fight(seed) => seed::language(&seed.wram)?,
+            Start::Seeded(seed) => seed::language(&seed.record.wram)?,
         };
         let entry = admit_room(origin, content, language)?;
         Ok(Self {
