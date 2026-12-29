@@ -18,11 +18,11 @@ use std::collections::BTreeMap;
 use enum_map::EnumMap;
 use player::appearance::{
     Activity, Ahead, Animation, Appearance, AppearanceContent, AppearanceFrame, AppearanceProgram,
-    AppearanceRefusal, AppearanceRules, BoostStage, CannonDelay, Charge, ChargeGlowPosition, Clip,
-    ClipMarks, ClipProgress, ClipSlowdown, ColourSequences, Dash, DryColourOutcome, Figure,
-    FrameOutputs, FramePart, Frames, GraphicalContact, Hold, HurtCount, Inputs, Laps, LapsLeft,
-    Liquid, MissingClip, MountedFrame, MoveEvent, Pace, Paces, PaletteOpportunity, PulseColours,
-    Reading, ShownFrames, Step, VisorDelay, VisorStep, update,
+    AppearanceRefusal, AppearanceRules, AppearanceUpdate, BoostStage, CannonDelay, Charge,
+    ChargeGlowPosition, Clip, ClipMarks, ClipProgress, ClipSlowdown, ColourSequences, Dash,
+    DryColourOutcome, Figure, FrameOutputs, FramePart, Frames, GraphicalContact, Hold, HurtCount,
+    Inputs, Laps, LapsLeft, Liquid, MissingClip, MountedFrame, MoveEvent, Pace, Paces,
+    PaletteOpportunity, PulseColours, Reading, ShownFrames, Step, VisorDelay, VisorStep, update,
 };
 use player::pose::{Action, ClipEnd, Gun, Legs, Sprite};
 use serde::Deserialize;
@@ -672,7 +672,10 @@ fn play_observing(
     content: &impl AppearanceContent,
     rules: &AppearanceRules,
 ) -> ObservedFrame {
-    let (after, outputs) = update(
+    let AppearanceUpdate {
+        appearance: after,
+        outputs,
+    } = update(
         kept(waiting.state),
         (
             frame,

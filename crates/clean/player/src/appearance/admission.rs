@@ -23,7 +23,10 @@ impl Clip {
             && matches!(rows.last(), Some(program::Step::Family(_)))
             && self.has_valid_starts(figure.pose)
             && self.has_valid_marks()
-            && (0..rows.len()).all(|index| self.is_step_valid(index, figure.pose, paces))
+            && (0..=u8::MAX)
+                .map(Step)
+                .take(rows.len())
+                .all(|step| self.is_valid_at(step, figure.pose, paces))
         {
             Admission::Admitted
         } else {
@@ -31,11 +34,7 @@ impl Clip {
         }
     }
 
-    fn is_step_valid(&self, index: usize, pose: Pose, paces: &Paces) -> bool {
-        let Ok(position) = u8::try_from(index) else {
-            return false;
-        };
-        let step = Step(position);
+    fn is_valid_at(&self, step: Step, pose: Pose, paces: &Paces) -> bool {
         match self.at(step) {
             Some(program::Step::Show { .. }) => pace_covers(pose, step, paces),
             Some(&program::Step::Family(control)) => self.admits_control(step, control, pose),
@@ -55,29 +54,31 @@ impl Clip {
     }
 
     fn has_valid_starts(&self, pose: Pose) -> bool {
-        possible_starts(pose).all(|start| match start {
-            Start::At(step) => self.shows_at(step),
-            Start::Kept => true,
-        })
+        possible_starts(pose)
+            .filter_map(Start::step)
+            .all(|step| self.shows_at(step))
     }
 
     fn has_valid_marks(&self) -> bool {
-        (match self.marks.kick {
-            None => true,
-            Some(step) => {
-                step.before().is_some()
-                    && matches!(
-                        self.at(step),
-                        Some(program::Step::Show { .. } | program::Step::Family(Control::Again(_)))
-                    )
-            }
-        }) && self
-            .marks
-            .fast_fall
+        self.marks
+            .kick
             .into_iter()
-            .chain(self.marks.rising)
-            .chain(self.marks.contacts.iter().copied())
-            .all(|step| self.shows_at(step))
+            .all(|step| self.is_kick_valid(step))
+            && self
+                .marks
+                .fast_fall
+                .into_iter()
+                .chain(self.marks.rising)
+                .chain(self.marks.contacts.iter().copied())
+                .all(|step| self.shows_at(step))
+    }
+
+    fn is_kick_valid(&self, step: Step) -> bool {
+        step.before().is_some()
+            && matches!(
+                self.at(step),
+                Some(program::Step::Show { .. } | program::Step::Family(Control::Again(_)))
+            )
     }
 
     fn admits_control(&self, position: Step, control: Control, pose: Pose) -> bool {

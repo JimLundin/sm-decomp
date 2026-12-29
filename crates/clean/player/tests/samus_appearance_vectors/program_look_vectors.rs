@@ -3,9 +3,9 @@ use sound::CueId;
 use std::collections::{BTreeMap, BTreeSet};
 
 use player::appearance::{
-    Ahead, Appearance, AppearanceContent, AppearanceRules, ArtDisplacement, BodyContent,
-    BodyDrawing, BodyLook, BodyObject, Clip, Figure, FrameOutputs, FrameTiles, MissingLook,
-    MountedFrame, ObjectSize, ObjectStyle, Step, StepPicture, TilesId, update,
+    Ahead, Appearance, AppearanceContent, AppearanceRules, AppearanceUpdate, ArtDisplacement,
+    BodyContent, BodyDrawing, BodyLook, BodyObject, Clip, Figure, FrameOutputs, FrameTiles,
+    MissingLook, MountedFrame, ObjectSize, ObjectStyle, Step, StepPicture, TilesId, update,
 };
 use serde::Deserialize;
 use types::Pair;
@@ -435,8 +435,12 @@ impl Cut {
             )
             .expect("expected the clip to play")
         };
-        let (after, outputs) = play(&looks.base);
-        assert_eq!(play(&looks.alternate), (after, outputs.clone()));
+        let observed = play(&looks.base);
+        assert_eq!(play(&looks.alternate), observed);
+        let AppearanceUpdate {
+            appearance: after,
+            outputs,
+        } = observed;
         assert_eq!(after, after_state(&self.after, state));
         assert_eq!(asked(&outputs), self.sounds);
         looks.check_art(frame.inputs.figure_after, after, self.art());
@@ -679,7 +683,10 @@ fn the_last_supported_position_counts_down_and_keeps_its_exact_due_time() {
         assert_eq!(Ahead::of(&state, figure, &content), Ok(ahead));
         let observed = play(state);
         assert_eq!(play(kept(state)), observed);
-        let (after, outputs) = observed;
+        let AppearanceUpdate {
+            appearance: after,
+            outputs,
+        } = observed;
         assert_eq!(
             after.animation.progress,
             ClipProgress::new(terminal, Frames(next))
@@ -779,7 +786,8 @@ fn replacing_a_show_leaves_an_identical_neighbour_at_its_own_step() {
         };
         let observed = play(&looks.base);
         assert_eq!(play(&looks.alternate), observed);
-        let (after, outputs) = observed;
+        let after = observed.appearance;
+        let outputs = observed.outputs;
         assert_eq!(
             after.animation.progress,
             ClipProgress::new(step, Frames(left))

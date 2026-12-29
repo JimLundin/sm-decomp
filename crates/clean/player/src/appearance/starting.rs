@@ -10,6 +10,15 @@ pub(crate) enum Start {
     At(Step),
 }
 
+impl Start {
+    pub(crate) const fn step(self) -> Option<Step> {
+        match self {
+            Self::At(step) => Some(step),
+            Self::Kept => None,
+        }
+    }
+}
+
 struct Row {
     takes: PoseSet,
     from: PoseSet,

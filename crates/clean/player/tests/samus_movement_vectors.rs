@@ -5023,9 +5023,9 @@ mod spin_end_offers {
     use super::{ActionName, ButtonName, PoseTable, Vector, WorldTable, file, receipt};
     use enum_map::EnumMap;
     use player::appearance::{
-        Appearance, AppearanceContent, AppearanceFrame, AppearanceRules, BoostSound, ButtonHold,
-        Charge, Clip, Dash, DrawVerticalHeading, Figure, FramePart, Inputs, Liquid, Paces,
-        PaletteOpportunity, PulseColours, update,
+        Appearance, AppearanceContent, AppearanceFrame, AppearanceRules, AppearanceUpdate,
+        BoostSound, ButtonHold, Charge, Clip, Dash, DrawVerticalHeading, Figure, FramePart, Inputs,
+        Liquid, Paces, PaletteOpportunity, PulseColours, update,
     };
     use player::pose::{Action, Gun, Sprite};
     use render::{Colour, RowColours};
@@ -5338,7 +5338,7 @@ mod spin_end_offers {
             item_controls: types::item_controls::ItemControlOutcome::Skipped,
             palette: PaletteOpportunity::Absent,
         };
-        let (_, outputs) = update(
+        let AppearanceUpdate { outputs, .. } = update(
             Appearance::initialized(WholeEnergy::ZERO),
             (&frame, BoostSound::Observed(SoundsWaiting::NONE)),
             &content,

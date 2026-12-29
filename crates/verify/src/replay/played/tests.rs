@@ -1249,7 +1249,7 @@ fn first_spin(
             &run.played.rules().appearance,
         )
         .unwrap()
-        .1
+        .outputs
         .sounds
     };
     assert_eq!(

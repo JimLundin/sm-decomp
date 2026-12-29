@@ -195,7 +195,10 @@ impl State {
                 Some(inputs.hurt),
             )
         };
-        let (appearance, shown) = crate::appearance::update(
+        let crate::appearance::AppearanceUpdate {
+            appearance,
+            outputs: shown,
+        } = crate::appearance::update(
             self.appearance,
             (&frame, sound),
             content.appearance,

@@ -51,7 +51,7 @@ pub enum Decider {
 
 impl Choice {
     #[must_use]
-    pub fn chooses_anew(&self, had: Pose) -> bool {
+    pub fn is_new_choice(&self, had: Pose) -> bool {
         self.pose != had
             || matches!(
                 self.decided_by,
@@ -82,11 +82,14 @@ impl Choice {
 }
 
 fn is_jump_override(end: ClipEnd, pad_chart: Pose) -> bool {
-    let jumps = matches!(
+    end == ClipEnd::EndUnlessJump && is_jump(pad_chart)
+}
+
+fn is_jump(pad_chart: Pose) -> bool {
+    matches!(
         (pad_chart.action, pad_chart.aim),
         (Action::TakingOff, Aim::Forward)
-    ) || pad_chart.action == Action::Spinning;
-    end == ClipEnd::EndUnlessJump && jumps
+    ) || pad_chart.action == Action::Spinning
 }
 
 enum PadRank {
@@ -139,7 +142,7 @@ impl Moment {
             situation: classify(pose)?,
         }
         .pad_chart();
-        Ok(if proposed.chooses_anew(pose) {
+        Ok(if proposed.is_new_choice(pose) {
             Some(proposed)
         } else {
             None

@@ -4,11 +4,12 @@ use core::num::Wrapping;
 use enum_map::EnumMap;
 use player::appearance::{
     Activity, Animation, Appearance, AppearanceContent, AppearanceFrame, AppearanceProgram,
-    AppearanceRules, BoostSound, BoostStage, CannonDelay, Charge, ChargeGlowPosition, Clip,
-    ClipMarks, ClipProgress, ColourSequences, Control, Dash, Figure, FrameOutputs, FramePart,
-    Frames, GrappleActivity, Hold, HurtCount, Inputs, Laps, LapsLeft, Liquid, MoveEvent, Pace,
-    Paces, PaletteObservations, PaletteOpportunity, PulseColours, PulseObservations, Reading,
-    RoomColours, ShownFrames, Step, Unrecognized, VisorDelay, VisorStep, update,
+    AppearanceRules, AppearanceUpdate, BoostSound, BoostStage, CannonDelay, Charge,
+    ChargeGlowPosition, Clip, ClipMarks, ClipProgress, ColourSequences, Control, Dash, Figure,
+    FrameOutputs, FramePart, Frames, GrappleActivity, Hold, HurtCount, Inputs, Laps, LapsLeft,
+    Liquid, MoveEvent, Pace, Paces, PaletteObservations, PaletteOpportunity, PulseColours,
+    PulseObservations, Reading, RoomColours, ShownFrames, Step, Unrecognized, VisorDelay,
+    VisorStep, update,
 };
 use player::equipment::{Equipment, Spin};
 use player::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite};
@@ -152,7 +153,10 @@ struct PlayedAppearance {
 }
 
 fn play(state: Appearance, frame: &AppearanceFrame) -> PlayedAppearance {
-    let (after, outputs) = update(
+    let AppearanceUpdate {
+        appearance: after,
+        outputs,
+    } = update(
         state,
         (frame, BoostSound::Observed(SoundsWaiting::NONE)),
         &OneClip::of(stride_clip(Step::FIRST)),
@@ -541,7 +545,10 @@ fn ordinary_play_uses_the_pulse_suit_with_no_completed_selection() {
         hurt_count: HurtCount::new(2).unwrap(),
         ..Appearance::initialized(given.energy)
     };
-    let (after, shown) = update(
+    let AppearanceUpdate {
+        appearance: after,
+        outputs: shown,
+    } = update(
         before,
         (&frame, BoostSound::Observed(SoundsWaiting::NONE)),
         &content,
@@ -659,7 +666,7 @@ fn a_contact_on_a_control_is_none() {
         ..on_contact(BoostStage::Stage0, LapsLeft::WithoutBooster)
     };
     let running = upright(Action::Running);
-    let (_, outputs) = update(
+    let AppearanceUpdate { outputs, .. } = update(
         appearance(animation),
         (
             &frame(inputs(running, running), [FramePart::Movement]),

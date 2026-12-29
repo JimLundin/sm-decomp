@@ -154,7 +154,7 @@ impl Samus {
     }
 
     fn picked(&self, chosen: Choice, start: &Self) -> Option<crate::pose::Pose> {
-        if chosen.chooses_anew(start.pose) {
+        if chosen.is_new_choice(start.pose) {
             Some(self.pose)
         } else {
             None

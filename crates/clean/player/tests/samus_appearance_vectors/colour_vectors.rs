@@ -2,10 +2,10 @@ use super::AppearanceVectors;
 use std::collections::BTreeMap;
 
 use player::appearance::{
-    Appearance, AppearanceFrame, AppearanceRules, CannonDelay, ChargeGlowPosition, ColourEffect,
-    ColourSequences, DryColourOutcome, DryColourReset, FrameOutputs, HurtCount, LiquidLevel,
-    PaletteObservations, PaletteOpportunity, PulseObservations, Reading, Unrecognized, VisorDelay,
-    VisorStep, update,
+    Appearance, AppearanceFrame, AppearanceRules, AppearanceUpdate, CannonDelay,
+    ChargeGlowPosition, ColourEffect, ColourSequences, DryColourOutcome, DryColourReset,
+    FrameOutputs, HurtCount, LiquidLevel, PaletteObservations, PaletteOpportunity,
+    PulseObservations, Reading, Unrecognized, VisorDelay, VisorStep, update,
 };
 use player::pose::Action;
 use render::{Colour, PALETTE_SLOTS, Palette, Palettes};
@@ -307,7 +307,10 @@ struct ColourFrame {
 
 fn play_frame(kept: Kept, frame: &AppearanceFrame, library: &Library) -> ColourFrame {
     let content = library.without_clips();
-    let (appearance, outputs) = update(
+    let AppearanceUpdate {
+        appearance,
+        outputs,
+    } = update(
         kept.appearance,
         (
             frame,
