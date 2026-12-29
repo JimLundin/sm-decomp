@@ -77,7 +77,11 @@ fn actors(
         ),
         missiles: intro_missiles::Content::new(assets.intro_missile.clone(), power)
             .map_err(|_| ImportFault::Missiles)?,
-        pad: crate::production::playback::Content::admit(assets.scenes.demo.clone())
+        pad: assets
+            .scenes
+            .demo
+            .clone()
+            .try_into()
             .map_err(|_| ImportFault::Admission(AdmissionFault::Playback))?,
     })
 }
