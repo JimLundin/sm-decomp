@@ -328,7 +328,7 @@ fn encode(aliases: &[Alias], line: SoundGroup, request: Request) -> Option<u8> {
     }
 }
 
-fn aliases_match(aliases: &CueAliases, observed: &[Alias]) -> bool {
+fn is_alias_match(aliases: &CueAliases, observed: &[Alias]) -> bool {
     aliases.len() == observed.len()
         && observed
             .iter()
@@ -469,25 +469,36 @@ fn validate_order(fixture: &Fixture) -> Result<(), ProviderFault> {
     let cuts: Vec<Instant> = fixture.cuts.iter().map(|cut| cut.at).collect();
     let publications: Vec<Instant> = fixture.publications.iter().map(|at| at.at).collect();
     let inputs: Vec<Instant> = fixture.inputs.iter().map(|input| input.at).collect();
-    let prefixes = fixture.cuts.iter().all(|cut| {
-        fixture
-            .publications
-            .iter()
-            .filter(|publication| publication.at <= cut.at)
-            .count()
-            == cut.publications
-    });
-    if !ordered(&cuts) || !ordered(&publications) || !ordered(&inputs) || !prefixes {
+    if !ordered(&cuts)
+        || !ordered(&publications)
+        || !ordered(&inputs)
+        || !has_publication_prefixes(fixture)
+    {
         Err(ProviderFault::Admission("native capture order"))
     } else {
         Ok(())
     }
 }
 
+fn has_publication_prefixes(fixture: &Fixture) -> bool {
+    fixture
+        .cuts
+        .iter()
+        .all(|cut| publications_through(fixture, cut.at) == cut.publications)
+}
+
+fn publications_through(fixture: &Fixture, at: Instant) -> usize {
+    fixture
+        .publications
+        .iter()
+        .filter(|publication| publication.at <= at)
+        .count()
+}
+
 fn is_within_cut(cuts: &[Cut], index: usize, at: Instant) -> bool {
     let previous = index.checked_sub(1).and_then(|previous| cuts.get(previous));
-    let after_previous = !matches!(previous, Some(preceding) if at <= preceding.at);
-    matches!(cuts.get(index), Some(cut) if at <= cut.at) && after_previous
+    matches!(cuts.get(index), Some(cut) if at <= cut.at)
+        && !matches!(previous, Some(preceding) if at <= preceding.at)
 }
 
 fn turns(count: usize) -> Result<TurnCount, ProviderFault> {
