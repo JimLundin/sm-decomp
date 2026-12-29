@@ -1,7 +1,6 @@
 use std::borrow::Cow;
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, VecDeque};
-use std::fmt;
 use std::num::NonZeroU16;
 
 use serde::{Deserialize, Serialize};
@@ -282,45 +281,27 @@ pub enum MusicBankRow {
     },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum MusicBankError {
+    #[error("a track row names an undeclared music set")]
     UnknownSet,
+    #[error("a music set is declared more than once")]
     DuplicateSet,
+    #[error("a music set has two rows for the same place")]
     DuplicatePlace,
+    #[error("a track name is declared more than once")]
     DuplicateTrackName,
+    #[error("a track name refers to different selections")]
     ConflictingTrackName,
 }
 
-impl fmt::Display for MusicBankError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::UnknownSet => "a track row names an undeclared music set",
-            Self::DuplicateSet => "a music set is declared more than once",
-            Self::DuplicatePlace => "a music set has two rows for the same place",
-            Self::DuplicateTrackName => "a track name is declared more than once",
-            Self::ConflictingTrackName => "a track name refers to different selections",
-        })
-    }
-}
-
-impl std::error::Error for MusicBankError {}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum MusicOfferError {
+    #[error("the music set has no entry in the bank")]
     UnknownSet,
+    #[error("the track has no identity in the bank")]
     UnknownTrack,
 }
-
-impl fmt::Display for MusicOfferError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::UnknownSet => "the music set has no entry in the bank",
-            Self::UnknownTrack => "the track has no identity in the bank",
-        })
-    }
-}
-
-impl std::error::Error for MusicOfferError {}
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub struct MusicBank {
@@ -660,41 +641,23 @@ pub struct MusicRequestCheckpoint<Selection = MusicSelection, Set = MusicSet, Tr
     pub hold: MusicEffectHold,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum MusicCheckpointError {
+    #[error("a music queue holds at most eight changes")]
     Capacity,
+    #[error("eight waiting changes require an active change")]
     FullBeforeService,
+    #[error("a pending music load requires a current set")]
     LoadingWithoutSet,
+    #[error("{0}")]
     Selection(MusicOfferError),
 }
 
-impl fmt::Display for MusicCheckpointError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Capacity => f.write_str("a music queue holds at most eight changes"),
-            Self::FullBeforeService => {
-                f.write_str("eight waiting changes require an active change")
-            }
-            Self::LoadingWithoutSet => f.write_str("a pending music load requires a current set"),
-            Self::Selection(error) => error.fmt(f),
-        }
-    }
-}
-
-impl std::error::Error for MusicCheckpointError {}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum SetLoadError {
+    #[error("no music set is loading")]
     NotLoading,
 }
-
-impl fmt::Display for SetLoadError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("no music set is loading")
-    }
-}
-
-impl std::error::Error for SetLoadError {}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MusicRequestState(

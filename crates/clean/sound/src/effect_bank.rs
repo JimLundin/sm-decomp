@@ -1,7 +1,6 @@
 use enum_map::Enum;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, btree_map::Entry};
-use std::fmt;
 use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Enum, Serialize, Deserialize)]
@@ -144,47 +143,29 @@ impl EffectBankRow {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, thiserror::Error)]
 pub enum EffectBankError {
+    #[error("an effect cue repeats an occasion")]
     DuplicateOccasion,
+    #[error("an effect cue names more than one queue")]
     ConflictingQueue,
+    #[error("an effect cue has no queue")]
     UnknownQueue,
+    #[error("an effect allowance is outside the declared choices")]
     InvalidAllowance,
 }
 
-impl fmt::Display for EffectBankError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::DuplicateOccasion => "an effect cue repeats an occasion",
-            Self::ConflictingQueue => "an effect cue names more than one queue",
-            Self::UnknownQueue => "an effect cue has no queue",
-            Self::InvalidAllowance => "an effect allowance is outside the declared choices",
-        })
-    }
-}
-
-impl std::error::Error for EffectBankError {}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, thiserror::Error)]
 pub enum EffectRefusal {
+    #[error("the effect bank does not admit this cue")]
     UnknownCue,
+    #[error("the effect bank does not admit this occasion for the cue")]
     UnknownOccasion,
+    #[error("the effect bank gives this cue a different queue")]
     WrongQueue,
+    #[error("an interrupted sender must carry an absent request line")]
     InterruptedLine,
 }
-
-impl fmt::Display for EffectRefusal {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::UnknownCue => "the effect bank does not admit this cue",
-            Self::UnknownOccasion => "the effect bank does not admit this occasion for the cue",
-            Self::WrongQueue => "the effect bank gives this cue a different queue",
-            Self::InterruptedLine => "an interrupted sender must carry an absent request line",
-        })
-    }
-}
-
-impl std::error::Error for EffectRefusal {}
 
 #[derive(Debug, PartialEq, Eq)]
 struct CueRows {
