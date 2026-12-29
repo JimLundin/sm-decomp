@@ -143,6 +143,15 @@ fn an_empty_pattern_line_is_refused() {
     );
 }
 
+fn check_script_places(places: &super::Places, id: ReactionId, reaction: &data::blocks::Reaction) {
+    for script in [Script::Broken, Script::Touched, Script::Revealed] {
+        for step in 0..reaction.rows.scripts[script].steps().len() {
+            let position = places.position_of(id, script, step).unwrap();
+            assert_eq!(places.step_at(id, script, position), Some(step));
+        }
+    }
+}
+
 #[test]
 #[ignore = "requires the player's ROM"]
 fn the_games_reactions_import_with_their_marks() {
@@ -163,15 +172,7 @@ fn the_games_reactions_import_with_their_marks() {
             "{}",
             reaction.name
         );
-        let steps = [Script::Broken, Script::Touched, Script::Revealed]
-            .into_iter()
-            .flat_map(|script| {
-                (0..reaction.rows.scripts[script].steps().len()).map(move |step| (script, step))
-            });
-        for (script, step) in steps {
-            let position = places.position_of(id, script, step).unwrap();
-            assert_eq!(places.step_at(id, script, position), Some(step));
-        }
+        check_script_places(&places, id, reaction);
         let plm = places.plm_of(id, Script::Broken).unwrap();
         assert_eq!(places.runs(plm), Some(Runs::Script(id, Script::Broken)));
     }
