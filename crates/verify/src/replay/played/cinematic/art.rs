@@ -7,10 +7,9 @@ use oracle_record::FrameRecord;
 
 const RGB: u16 = 0x7fff;
 
-#[derive(Clone, Copy)]
-struct ComparedVideoWords<'a> {
-    original: VideoWords<'a>,
-    produced: VideoWords<'a>,
+struct ComparedVideoWords {
+    original: VideoWords,
+    produced: VideoWords,
 }
 
 pub(super) fn check(
@@ -35,20 +34,20 @@ fn compare_lit(
     let palette = video.memory.cgram.map(|CgramWord(word)| word);
     let words = ComparedVideoWords {
         original: VideoWords {
-            vram: record.vram.as_ref(),
-            palette: record.cgram.as_ref(),
+            vram: record.vram.to_vec(),
+            palette: record.cgram.to_vec(),
         },
         produced: VideoWords {
-            vram: video.memory.vram.as_slice(),
-            palette: palette.as_slice(),
+            vram: video.memory.vram.as_slice().to_vec(),
+            palette: palette.to_vec(),
         },
     };
-    compare_backdrop(words, cut)?;
+    compare_backdrop(&words, cut)?;
     if native.main_screen.has(Layer::Bg1) {
         if native.mode.is_mode7() {
-            compare_affine(native, words, cut)?;
+            compare_affine(native, &words, cut)?;
         } else {
-            compare_tiles(native, &video.committed, words, cut)?;
+            compare_tiles(native, &video.committed, &words, cut)?;
         }
     }
     if native.main_screen.has(Layer::Objects)
@@ -61,13 +60,13 @@ fn compare_lit(
             SpritePicture::published(&record.oam, native)?,
             SpritePicture::published(&oam_bytes(&video.memory.oam), &video.committed)?,
         ];
-        compare_sprites(&pictures, words, cut)?;
+        compare_sprites(&pictures, &words, cut)?;
     }
     Ok(())
 }
 
-fn compare_backdrop(words: ComparedVideoWords<'_>, cut: u64) -> Result<(), Outcome> {
-    if rgb(words.original.palette, 0)? == rgb(words.produced.palette, 0)? {
+fn compare_backdrop(words: &ComparedVideoWords, cut: u64) -> Result<(), Outcome> {
+    if rgb(&words.original.palette, 0)? == rgb(&words.produced.palette, 0)? {
         Ok(())
     } else {
         Err(cinematic_difference(cut, "backdrop"))
@@ -76,19 +75,19 @@ fn compare_backdrop(words: ComparedVideoWords<'_>, cut: u64) -> Result<(), Outco
 
 fn compare_sprites(
     [expected, actual]: &[SpritePicture; 2],
-    words: ComparedVideoWords<'_>,
+    words: &ComparedVideoWords,
     cut: u64,
 ) -> Result<(), Outcome> {
     let all = 0..OAM_SPRITES;
-    if expected.drawing(all.clone(), words.original.vram)?
-        == actual.drawing(all.clone(), words.produced.vram)?
+    if expected.drawing(all.clone(), &words.original.vram)?
+        == actual.drawing(all.clone(), &words.produced.vram)?
     {
         Ok(())
     } else {
         Err(cinematic_difference(cut, "sprite-art"))
     }?;
-    if expected.colours(all.clone(), words.original.vram, words.original.palette)?
-        == actual.colours(all, words.produced.vram, words.produced.palette)?
+    if expected.colours(all.clone(), &words.original.vram, &words.original.palette)?
+        == actual.colours(all, &words.produced.vram, &words.produced.palette)?
     {
         Ok(())
     } else {
@@ -117,11 +116,7 @@ fn background_difference(cut: u64) -> Outcome {
     }
 }
 
-fn compare_affine(
-    native: &Registers,
-    words: ComparedVideoWords<'_>,
-    cut: u64,
-) -> Result<(), Outcome> {
+fn compare_affine(native: &Registers, words: &ComparedVideoWords, cut: u64) -> Result<(), Outcome> {
     if words.original.vram.get(..0x4000) != words.produced.vram.get(..0x4000)
         || words.original.palette != words.produced.palette
     {
@@ -133,22 +128,22 @@ fn compare_affine(
     Ok(())
 }
 
-fn compare_row(row: &PlaneRow, words: ComparedVideoWords<'_>, cut: u64) -> Result<(), Outcome> {
+fn compare_row(row: &PlaneRow, words: &ComparedVideoWords, cut: u64) -> Result<(), Outcome> {
     for point in (0..WIDTH).filter_map(|column| row.point(column)) {
-        let expected = affine_index(words.original.vram, point)?;
-        let actual = affine_index(words.produced.vram, point)?;
+        let expected = affine_index(&words.original.vram, point)?;
+        let actual = affine_index(&words.produced.vram, point)?;
         compare_colours(words, expected, actual, cut)?;
     }
     Ok(())
 }
 
 fn compare_colours(
-    words: ComparedVideoWords,
+    words: &ComparedVideoWords,
     expected: usize,
     actual: usize,
     cut: u64,
 ) -> Result<(), Outcome> {
-    if rgb(words.original.palette, expected)? == rgb(words.produced.palette, actual)? {
+    if rgb(&words.original.palette, expected)? == rgb(&words.produced.palette, actual)? {
         Ok(())
     } else {
         Err(background_difference(cut))
@@ -236,7 +231,7 @@ pub(super) fn affine_index(page: &[u16], point: [usize; 2]) -> Result<usize, Out
 fn compare_tiles(
     native: &Registers,
     issued: &Registers,
-    words: ComparedVideoWords<'_>,
+    words: &ComparedVideoWords,
     cut: u64,
 ) -> Result<(), Outcome> {
     if mosaic(native) == mosaic(issued)
@@ -254,7 +249,7 @@ fn compare_tiles(
 fn compare_samples(
     native: &Registers,
     issued: &Registers,
-    words: ComparedVideoWords<'_>,
+    words: &ComparedVideoWords,
     cut: u64,
 ) -> Result<(), Outcome> {
     let expected_step = mosaic(native);
@@ -277,11 +272,11 @@ fn compare_samples(
             ]
         };
         let expected = front
-            .sample(point(expected_step), words.original.vram)?
+            .sample(point(expected_step), &words.original.vram)?
             .map(|sample| sample.slot)
             .unwrap_or_default();
         let actual = game
-            .sample(point(actual_step), words.produced.vram)?
+            .sample(point(actual_step), &words.produced.vram)?
             .map(|sample| sample.slot)
             .unwrap_or_default();
         compare_colours(words, expected, actual, cut)?;

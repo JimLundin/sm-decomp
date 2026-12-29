@@ -71,18 +71,18 @@ fn pass_pictures(
     let expected = picture(
         native,
         &record.oam,
-        VideoWords {
-            vram: &record.vram,
-            palette: &record.cgram,
+        &VideoWords {
+            vram: record.vram.to_vec(),
+            palette: record.cgram.to_vec(),
         },
         recorded_rows,
     )?;
     let actual = picture(
         &video.committed,
         &oam,
-        VideoWords {
-            vram: video.memory.vram.as_slice(),
-            palette: &palette,
+        &VideoWords {
+            vram: video.memory.vram.as_slice().to_vec(),
+            palette: palette.to_vec(),
         },
         produced_rows,
     )?;
@@ -128,12 +128,12 @@ fn is_plain_display(view: &Registers) -> bool {
 fn picture(
     view: &Registers,
     oam: &[u8],
-    words: VideoWords<'_>,
+    words: &VideoWords,
     rows: SpriteRows,
 ) -> Result<Vec<[Colour; 2]>, Outcome> {
     let scene = Scene {
         sprites: SpritePicture::scan(oam, view, rows)?
-            .ink(words.vram)?
+            .ink(&words.vram)?
             .into_iter()
             .map(|ink| ([usize::from(ink.x), usize::from(ink.y)], ink))
             .collect(),
@@ -157,7 +157,7 @@ fn picture_line(
     VideoWords {
         vram,
         palette: cgram,
-    }: VideoWords<'_>,
+    }: &VideoWords,
 ) -> Result<Vec<[Colour; 2]>, Outcome> {
     let step = art::mosaic(view);
     let row = art::sample_origin(y, step).strict_add(1);
