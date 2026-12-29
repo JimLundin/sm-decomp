@@ -218,9 +218,11 @@ impl HudState {
                 WindowCell::Blank.tile(look.pictures),
             );
         }
-        for &screen in &look.rules.boss_screens[boss] {
-            self.explored.insert(screen_cell(room, screen));
-        }
+        self.explored.extend(
+            look.rules.boss_screens[boss]
+                .iter()
+                .map(|&screen| screen_cell(room, screen)),
+        );
         self.mini_map = MiniMapPower::Off;
     }
 
