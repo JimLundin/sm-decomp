@@ -64,7 +64,9 @@ impl SpriteFigure {
 fn piece_count(pieces: &[SpritePiece]) -> Result<Pieces, TooManyPieces> {
     u16::try_from(pieces.len())
         .map(Pieces)
-        .map_err(|_| TooManyPieces)
+        .map_err(|_| TooManyPieces {
+            count: pieces.len(),
+        })
 }
 
 #[derive(Deserialize)]
