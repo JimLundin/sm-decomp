@@ -281,26 +281,36 @@ impl DoorProgram {
         entries: EnumMap<DoorVariant, StepIndex>,
         rows: Program<DoorFamily>,
     ) -> Option<Self> {
-        let within = |at| rows.step(at).is_some();
-        let rows_fit = rows
-            .steps()
-            .iter()
-            .enumerate()
-            .all(|(index, row)| match row {
-                Step::Show { shows, hold } => {
-                    hold.can_fit_phase(shows.presentation.phase) && within(StepIndex(index).next())
-                }
-                Step::Signal(_) => within(StepIndex(index).next()),
-                &Step::Goto(to) => within(to),
-                Step::Family(choice) => within(choice.then) && within(choice.otherwise),
-                Step::End | Step::Repeat { .. } | Step::Spawn(_) => false,
-            });
         let program = Self { entries, rows };
-        if rows_fit && program.can_admit_turns() {
+        if program.has_fitting_rows() && program.can_admit_turns() {
             Some(program)
         } else {
             None
         }
+    }
+
+    fn has_fitting_rows(&self) -> bool {
+        self.rows
+            .steps()
+            .iter()
+            .enumerate()
+            .all(|(index, row)| self.can_fit_step(StepIndex(index), row))
+    }
+
+    fn can_fit_step(&self, at: StepIndex, row: &Step<DoorFamily>) -> bool {
+        match row {
+            Step::Show { shows, hold } => {
+                hold.can_fit_phase(shows.presentation.phase) && self.has_step(at.next())
+            }
+            Step::Signal(_) => self.has_step(at.next()),
+            &Step::Goto(to) => self.has_step(to),
+            Step::Family(choice) => self.has_step(choice.then) && self.has_step(choice.otherwise),
+            Step::End | Step::Repeat { .. } | Step::Spawn(_) => false,
+        }
+    }
+
+    fn has_step(&self, at: StepIndex) -> bool {
+        self.rows.step(at).is_some()
     }
 
     fn can_admit_turns(&self) -> bool {
@@ -310,29 +320,31 @@ impl DoorProgram {
     }
 
     fn can_admit_variant(&self, variant: DoorVariant, entry: StepIndex) -> bool {
-        self.admits_entrance(variant, At::Before(entry), Phase::Placed)
+        self.can_admit_entrance(variant, At::Before(entry), Phase::Placed)
             && self
                 .rows
                 .steps()
                 .iter()
                 .enumerate()
-                .all(|(index, row)| match row {
-                    Step::Show { shows, .. } if shows.can_show(variant) => self.admits_entrance(
-                        variant,
-                        At::On(StepIndex(index)),
-                        shows.presentation.phase,
-                    ),
-                    Step::Show { .. }
-                    | Step::Goto(_)
-                    | Step::Repeat { .. }
-                    | Step::Signal(_)
-                    | Step::Spawn(_)
-                    | Step::Family(_)
-                    | Step::End => true,
-                })
+                .all(|(index, row)| self.can_admit_step(variant, StepIndex(index), row))
     }
 
-    fn admits_entrance(&self, variant: DoorVariant, at: At, phase: Phase) -> bool {
+    fn can_admit_step(&self, variant: DoorVariant, at: StepIndex, row: &Step<DoorFamily>) -> bool {
+        match row {
+            Step::Show { shows, .. } => {
+                !shows.can_show(variant)
+                    || self.can_admit_entrance(variant, At::On(at), shows.presentation.phase)
+            }
+            Step::Goto(_)
+            | Step::Repeat { .. }
+            | Step::Signal(_)
+            | Step::Spawn(_)
+            | Step::Family(_)
+            | Step::End => true,
+        }
+    }
+
+    fn can_admit_entrance(&self, variant: DoorVariant, at: At, phase: Phase) -> bool {
         let rules = Rules::default();
         let position = Pair {
             x: Wrapping(0),
@@ -347,22 +359,36 @@ impl DoorProgram {
             x: Wrapping(rules.reach),
             ..position
         };
-        entrance_inputs([position, far]).all(|inputs| {
-            let mut turn = DoorTurn::new(position, inputs, &rules);
-            let expected = turn.expected_entrance(variant.kind(), phase);
-            let ran = program::run(cursor, self.rows(), &mut turn);
-            let show = ran
-                .after
-                .and_then(|next_cursor| self.rows.showing(next_cursor));
-            let cue_count = ran
-                .handed
-                .iter()
-                .filter(|event| matches!(event, Event::Signal(_)))
-                .count();
-            matches!(show, Some(visible)
-                if visible.can_show(variant) && visible.presentation.phase == expected.phase)
-                && cue_count == expected.cue.as_slice().len()
-        })
+        let case = EntranceCase {
+            variant,
+            cursor,
+            phase,
+        };
+        entrance_inputs([position, far])
+            .into_iter()
+            .map(|inputs| DoorTurn::new(position, inputs, &rules))
+            .all(|turn| self.can_admit_turn(case, turn))
+    }
+
+    fn can_admit_turn(&self, case: EntranceCase, mut turn: DoorTurn) -> bool {
+        let EntranceCase {
+            variant,
+            cursor,
+            phase,
+        } = case;
+        let expected = turn.expected_entrance(variant.kind(), phase);
+        let ran = program::run(cursor, self.rows(), &mut turn);
+        let show = ran
+            .after
+            .and_then(|next_cursor| self.rows.showing(next_cursor));
+        let cue_count = ran
+            .handed
+            .iter()
+            .filter(|event| matches!(event, Event::Signal(_)))
+            .count();
+        matches!(show, Some(visible)
+            if visible.can_show(variant) && visible.presentation.phase == expected.phase)
+            && cue_count == expected.cue.as_slice().len()
     }
 
     #[must_use]
@@ -376,7 +402,7 @@ impl DoorProgram {
     }
 
     #[must_use]
-    pub fn admits(&self, variant: DoorVariant, cursor: Cursor) -> bool {
+    pub fn can_admit(&self, variant: DoorVariant, cursor: Cursor) -> bool {
         self.presentation(variant, cursor).is_some()
     }
 
@@ -397,21 +423,27 @@ impl DoorProgram {
     }
 }
 
-fn entrance_inputs(her_positions: [Pair<Px>; 2]) -> impl Iterator<Item = Inputs> {
-    let outcomes = [RidleyOutcome::Undefeated, RidleyOutcome::Defeated];
+fn entrance_inputs(her_positions: [Pair<Px>; 2]) -> Vec<Inputs> {
     [Stage::Calm, Stage::Getaway, Stage::Escape]
         .into_iter()
-        .flat_map(move |stage| {
-            outcomes.into_iter().flat_map(move |ridley| {
-                her_positions.map(|her| Inputs {
-                    her,
-                    stage,
-                    ridley,
-                    random: 0,
-                    shake_frames_left: 0,
-                })
-            })
-        })
+        .flat_map(|stage| stage_inputs(stage, her_positions))
+        .collect()
+}
+
+fn stage_inputs(stage: Stage, [near, far]: [Pair<Px>; 2]) -> [Inputs; 4] {
+    let inputs = |ridley, her| Inputs {
+        her,
+        stage,
+        ridley,
+        random: 0,
+        shake_frames_left: 0,
+    };
+    [
+        inputs(RidleyOutcome::Undefeated, near),
+        inputs(RidleyOutcome::Undefeated, far),
+        inputs(RidleyOutcome::Defeated, near),
+        inputs(RidleyOutcome::Defeated, far),
+    ]
 }
 
 pub(super) struct DoorTurn {
@@ -425,6 +457,13 @@ struct DoorTiming {
     poll: Option<Frames>,
     slide: Option<Frames>,
     slam: Option<Frames>,
+}
+
+#[derive(Clone, Copy)]
+struct EntranceCase {
+    variant: DoorVariant,
+    cursor: Cursor,
+    phase: Phase,
 }
 
 struct DoorEntrance {
@@ -453,18 +492,14 @@ impl DoorTurn {
     }
 
     fn expected_entrance(&self, kind: DoorKind, phase: Phase) -> DoorEntrance {
-        let near = self.passes(DoorCondition::SamusNear);
         match phase {
             Phase::Placed => DoorEntrance::quiet(self.first_phase(kind)),
-            Phase::Starting | Phase::Open if near => DoorEntrance::quiet(Phase::Open),
-            Phase::Closed if near => DoorEntrance {
-                phase: Phase::Opening(Quarter::First),
-                cue: Some(OpeningSound),
-            },
-            Phase::Starting | Phase::Closed | Phase::Closing(Quarter::Fourth) => {
-                DoorEntrance::quiet(Phase::Closed)
+            Phase::Starting => DoorEntrance::quiet(self.near_phase(Phase::Open, Phase::Closed)),
+            Phase::Open => {
+                DoorEntrance::quiet(self.near_phase(Phase::Open, Phase::Closing(Quarter::First)))
             }
-            Phase::Open => DoorEntrance::quiet(Phase::Closing(Quarter::First)),
+            Phase::Closed => self.closed_entrance(),
+            Phase::Closing(Quarter::Fourth) => DoorEntrance::quiet(Phase::Closed),
             Phase::Opening(Quarter::First) => DoorEntrance::quiet(Phase::Opening(Quarter::Second)),
             Phase::Opening(Quarter::Second) => DoorEntrance::quiet(Phase::Opening(Quarter::Third)),
             Phase::Opening(Quarter::Third) => DoorEntrance::quiet(Phase::Opening(Quarter::Fourth)),
@@ -483,33 +518,66 @@ impl DoorTurn {
                 DoorEntrance::quiet(Phase::Slamming(Quarter::Fourth))
             }
             Phase::Slamming(Quarter::Fourth) => DoorEntrance::quiet(Phase::Slammed),
-            Phase::Locked if self.passes(DoorCondition::RidleyDefeated) => {
-                DoorEntrance::quiet(Phase::Closed)
-            }
-            Phase::Slammed | Phase::Locked => DoorEntrance::quiet(Phase::Locked),
+            Phase::Slammed => DoorEntrance::quiet(Phase::Locked),
+            Phase::Locked => DoorEntrance::quiet(self.locked_phase()),
             Phase::Standing | Phase::Unseen => DoorEntrance::quiet(self.wall_phase()),
             Phase::Wall => DoorEntrance::quiet(Phase::Wall),
         }
     }
 
+    fn near_phase(&self, near: Phase, far: Phase) -> Phase {
+        if self.is_met(DoorCondition::SamusNear) {
+            near
+        } else {
+            far
+        }
+    }
+
+    fn closed_entrance(&self) -> DoorEntrance {
+        if self.is_met(DoorCondition::SamusNear) {
+            DoorEntrance {
+                phase: Phase::Opening(Quarter::First),
+                cue: Some(OpeningSound),
+            }
+        } else {
+            DoorEntrance::quiet(Phase::Closed)
+        }
+    }
+
+    fn locked_phase(&self) -> Phase {
+        if self.is_met(DoorCondition::RidleyDefeated) {
+            Phase::Closed
+        } else {
+            Phase::Locked
+        }
+    }
+
+    fn shaft_phase(&self) -> Phase {
+        if self.is_met(DoorCondition::RidleyHasFled) {
+            Phase::Wall
+        } else {
+            Phase::Starting
+        }
+    }
+
     fn first_phase(&self, kind: DoorKind) -> Phase {
         match kind {
-            DoorKind::ShaftDoor if self.passes(DoorCondition::RidleyHasFled) => Phase::Wall,
-            DoorKind::Door | DoorKind::ShaftDoor => Phase::Starting,
+            DoorKind::ShaftDoor => self.shaft_phase(),
+            DoorKind::Door => Phase::Starting,
             DoorKind::RidleyDoor => Phase::Lingering,
             DoorKind::GetawayWall => self.wall_phase(),
         }
     }
 
     fn wall_phase(&self) -> Phase {
-        if self.passes(DoorCondition::Getaway) {
+        if self.is_met(DoorCondition::Getaway) {
             Phase::Standing
         } else {
             Phase::Unseen
         }
     }
 
-    fn passes(&self, condition: DoorCondition) -> bool {
+    fn is_met(&self, condition: DoorCondition) -> bool {
         match condition {
             DoorCondition::SamusNear => self.inputs.she_is_near(self.position, self.timing.reach),
             DoorCondition::RidleyHasFled => self.inputs.stage.has_ridley_fled(),
@@ -530,7 +598,7 @@ impl program::Owner<DoorFamily> for DoorTurn {
     }
 
     fn carry_out(&mut self, choice: &DoorChoice) -> Flow {
-        Flow::Goto(if self.passes(choice.when) {
+        Flow::Goto(if self.is_met(choice.when) {
             choice.then
         } else {
             choice.otherwise

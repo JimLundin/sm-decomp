@@ -754,7 +754,7 @@ impl StationActors {
     #[must_use]
     pub fn can_restore_doors(&self, program: &DoorProgram) -> bool {
         self.doors()
-            .all(|door| program.admits(door.variant, door.cursor))
+            .all(|door| program.can_admit(door.variant, door.cursor))
     }
 
     #[must_use]

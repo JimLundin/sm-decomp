@@ -134,7 +134,7 @@ pub(crate) fn restored(
         counter: None,
     };
     assert_eq!(
-        Some(cursor).filter(|&restored| program.admits(variant, restored)),
+        Some(cursor).filter(|&restored| program.can_admit(variant, restored)),
         Some(cursor)
     );
     CeresDoor {
@@ -1140,7 +1140,7 @@ fn placement_can_enter_its_first_show_directly() {
     }
     let placed = CeresDoor::place(DoorVariant::DoorRight, her, Stage::Calm, &program).door;
     assert_eq!(
-        Some(placed.cursor).filter(|&cursor| program.admits(DoorVariant::RidleyDoor, cursor)),
+        Some(placed.cursor).filter(|&cursor| program.can_admit(DoorVariant::RidleyDoor, cursor)),
         None
     );
 }
@@ -1229,7 +1229,7 @@ fn power_shots_have_no_answer_for_unsupported_doors_or_an_invalid_cursor() {
         ..placed
     };
     assert_eq!(
-        Some(door.cursor).filter(|&cursor| program.admits(door.variant, cursor)),
+        Some(door.cursor).filter(|&cursor| program.can_admit(door.variant, cursor)),
         None
     );
     assert_eq!(door.shot_contact(&rules, &program), None);
