@@ -1157,8 +1157,8 @@ name = "intro-fight-room-start-delayed"
 rule = "world-intro-rooms/ShowIntroRoom"
 responsibility = "intro-rooms"
 file = "crates/game/src/production/played/intro_rooms.rs"
-before = "if let Some(start) = input.start {"
-after = "if !input.cut.is_unfinished() && let Some(start) = input.start {"
+before = "match input.start {"
+after = "match input.start.filter(|_| !input.cut.is_unfinished()) {"
 case = "intro-rooms/fight-first-turn"
 
 [[fault]]
@@ -1166,8 +1166,8 @@ name = "played-intro-room-start-keeps-her-previous-centre"
 rule = "samus-intro-turns/RememberIntroPose"
 responsibility = "played"
 file = "crates/game/src/production/played/intro_rooms.rs"
-before = "actor.turns.start_room(standing, placed.previous);"
-after = "actor.turns.start_room(standing, actor.turns.previous_centre);"
+before = "self.turns.start_room(standing, placed.previous);"
+after = "self.turns.start_room(standing, self.turns.previous_centre);"
 case = "any-power-on/0-2309"
 
 [[fault]]
@@ -1175,8 +1175,8 @@ name = "intro-discovery-room-start-delayed"
 rule = "world-intro-rooms/ShowIntroRoom"
 responsibility = "intro-rooms"
 file = "crates/game/src/production/played/intro_rooms.rs"
-before = "if let Some(start) = input.start {"
-after = "if !input.cut.is_unfinished() && let Some(start) = input.start {"
+before = "match input.start {"
+after = "match input.start.filter(|_| !input.cut.is_unfinished()) {"
 case = "intro-rooms/discovery-first-turn"
 
 [[fault]]
