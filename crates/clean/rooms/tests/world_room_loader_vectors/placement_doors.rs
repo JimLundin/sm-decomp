@@ -3,7 +3,6 @@ use actors::door::{
     DoorChoice, DoorCondition, DoorFamily, DoorHold, DoorProgram, DoorShow, DoorVariant,
     OpeningSound, Presentation, RidleyDraw, Solidity, Visibility,
 };
-use enum_map::enum_map;
 use types::program::{Frames, Program, Step, StepIndex};
 
 pub(crate) fn program() -> DoorProgram {
@@ -15,14 +14,14 @@ pub(crate) fn program() -> DoorProgram {
     let wall_left = wall(&mut rows, DoorVariant::WallLeft);
     let wall_right = wall(&mut rows, DoorVariant::WallRight);
     DoorProgram::new(
-        enum_map! {
+        enum_map::EnumMap::from_fn(|variant| match variant {
             DoorVariant::DoorLeft => left.entry,
             DoorVariant::DoorRight => right.entry,
             DoorVariant::ShaftDoor => shaft,
             DoorVariant::RidleyDoor => ridley,
             DoorVariant::WallLeft => wall_left,
             DoorVariant::WallRight => wall_right,
-        },
+        }),
         Program(rows),
     )
     .expect("the population fixture has admitted door entrances")

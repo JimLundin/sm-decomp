@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use enum_map::{EnumMap, enum_map};
+use enum_map::EnumMap;
 use render::Colour;
 use render::light::ScreenLight;
 use rooms::landing_load::{
@@ -509,10 +509,15 @@ impl Run {
                 readable_sprites: Bytes(before.readable.unwrap_or(6)),
                 fills: EnumMap::from_fn(fill_picture),
             },
-            stored: enum_map! {
+            stored: EnumMap::from_fn(|area| match area {
                 Area::Crateria => crateria.clone(),
-                _ => explored(&[], MapAvailability::Unmapped),
-            },
+                Area::Brinstar
+                | Area::Ceres
+                | Area::Maridia
+                | Area::Norfair
+                | Area::Tourian
+                | Area::WreckedShip => explored(&[], MapAvailability::Unmapped),
+            }),
             unsupported: None,
         }
     }
@@ -543,9 +548,12 @@ impl Run {
     }
 
     fn accepting(&mut self, bytes: u32) {
-        if self.unsupported.is_some() {
-            return;
+        if self.unsupported.is_none() {
+            self.accept_bytes(bytes);
         }
+    }
+
+    fn accept_bytes(&mut self, bytes: u32) {
         match accept(&mut self.state, &self.content, Bytes(bytes)) {
             Ok(Acceptance::Refused) => self.around.count_refusal(),
             Ok(Acceptance::Accepted) => {}
