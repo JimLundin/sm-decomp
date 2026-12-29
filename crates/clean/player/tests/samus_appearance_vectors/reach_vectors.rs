@@ -76,10 +76,13 @@ impl RecoilVector {
         );
         let Self { id, source, .. } = self;
         assert_eq!(after, state(&self.after), "{id} ({source}): her State");
-        let spin_ended = asked(&outputs) == [CueId::SpinEnded];
         assert_eq!(
-            spin_ended,
-            self.spin_ends == Presence::Present,
+            if asked(&outputs) == [CueId::SpinEnded] {
+                Presence::Present
+            } else {
+                Presence::Absent
+            },
+            self.spin_ends,
             "{id} ({source}): the spin's end"
         );
     }
