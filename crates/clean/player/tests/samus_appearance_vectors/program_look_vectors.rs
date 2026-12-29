@@ -483,17 +483,17 @@ fn body_and_tile_looks_follow_uninterrupted_and_restored_progress() {
     assert!(cuts >= file.program_look.len());
 }
 
-#[test]
-fn saved_progress_rejects_out_of_range_and_unrelated_cursor_state() {
-    use player::appearance::{ClipProgress, Frames};
-    use types::program::{self, At, Cursor, StepIndex, Times};
+#[derive(serde::Serialize)]
+struct RawAnimation {
+    progress: types::program::Cursor,
+    stage: player::appearance::BoostStage,
+    laps_left: player::appearance::LapsLeft,
+}
 
-    #[derive(serde::Serialize)]
-    struct RawAnimation {
-        progress: Cursor,
-        stage: player::appearance::BoostStage,
-        laps_left: player::appearance::LapsLeft,
-    }
+#[test]
+fn saved_progress_in_range_restores() {
+    use player::appearance::{ClipProgress, Frames};
+    use types::program::Cursor;
 
     for (step, left) in [
         (Step::FIRST, Frames::NONE),
@@ -510,9 +510,14 @@ fn saved_progress_rejects_out_of_range_and_unrelated_cursor_state() {
         assert_eq!(resumed.animation.progress.time_left(), left);
         assert_eq!(ClipProgress::try_from(Cursor::from(progress)), Ok(progress));
     }
+}
+
+fn impossible_cursors() -> [types::program::Cursor; 5] {
+    use player::appearance::{ClipProgress, Frames};
+    use types::program::{self, At, Cursor, StepIndex, Times};
 
     let on = Cursor::from(ClipProgress::new(Step::FIRST, Frames::LAST));
-    let impossible = [
+    [
         Cursor {
             at: At::On(StepIndex(256)),
             ..on
@@ -534,8 +539,14 @@ fn saved_progress_rejects_out_of_range_and_unrelated_cursor_state() {
             hold: program::Frames::of::<2>(),
             ..on
         },
-    ];
-    for cursor in impossible {
+    ]
+}
+
+#[test]
+fn saved_progress_rejects_out_of_range_and_unrelated_cursor_state() {
+    use player::appearance::ClipProgress;
+
+    for cursor in impossible_cursors() {
         assert_ne!(ClipProgress::try_from(cursor).err(), None, "{cursor:?}");
         let before = untouched().animation;
         let raw = RawAnimation {
