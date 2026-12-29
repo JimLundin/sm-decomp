@@ -53,7 +53,7 @@ fn shaft_background_carries_across_native_fetch_cuts() {
         video: Video::default(),
     };
     let origin = rows.record(221).unwrap();
-    background.video.memory.vram = origin.vram.to_vec().try_into().unwrap();
+    background.video.memory.vram = origin.vram.try_into().unwrap();
     for cut in 222..=278 {
         let current = rows.record(cut).unwrap();
         let transition = background.advance(shaft_background(&current, &fetching), effects);

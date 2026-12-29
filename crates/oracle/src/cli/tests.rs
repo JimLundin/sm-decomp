@@ -590,7 +590,7 @@ fn movie_lag_log_and_positions_only_report_the_compared_fields() -> Result<(), S
     use crate::Beam;
 
     let mut record = crate::record::lsnes::blank();
-    record.wram = Box::new([0; 0x1000]);
+    record.wram = Vec::from([0; 0x1000]);
     record.wram[0x05b6..0x05b8].copy_from_slice(&41267_u16.to_le_bytes());
     record.wram[0x0af6..0x0af8].copy_from_slice(&54128_u16.to_le_bytes());
     record.wait_entry = Some(Beam { v: 283, h: 1179 });
@@ -634,7 +634,7 @@ fn movie_seed_comparisons_report_room_status_and_optional_range_locations() -> R
     let mut capture = Vec::from([0; 0x1000]);
     capture[0x40..0x42].copy_from_slice(&[0xb2, 0xa1]);
     capture[0x079b..0x079d].copy_from_slice(&0xadbe_u16.to_le_bytes());
-    let mut earlier = capture.clone().into_boxed_slice();
+    let mut earlier = capture.clone();
     earlier[0x40..0x42].copy_from_slice(&[0xd4, 0xc3]);
     earlier[0x079b..0x079d].copy_from_slice(&[0xfa, 0xce]);
     let mut later = earlier.clone();

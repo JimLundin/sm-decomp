@@ -77,7 +77,7 @@ fn start_files(
     capture: &Capture,
     slot: Slot,
 ) -> Result<SaveFilesState, Outcome> {
-    let battery = BatteryImage::new(r.sram.to_vec()).ok_or_else(|| start_fault(r))?;
+    let battery = BatteryImage::new(r.sram.clone()).ok_or_else(|| start_fault(r))?;
     let powered = production::save_files::power_on(format, &battery);
     Ok(SaveFilesState {
         active: Some(slot),
@@ -291,7 +291,7 @@ fn transfer(ram: &[u8], [ll, lh, sl, sh, bank, dl, dh]: [u8; 7]) -> Option<VramT
 fn display(r: &FrameRecord) -> Result<Video, Outcome> {
     let bad = || data_failure(Some(r.index), "blackout video origin");
     let ram = &r.wram;
-    let vram = Vram::try_from(r.vram.to_vec()).map_err(|_| bad())?;
+    let vram = Vram::try_from(r.vram.clone()).map_err(|_| bad())?;
     let cgram = r
         .cgram
         .iter()

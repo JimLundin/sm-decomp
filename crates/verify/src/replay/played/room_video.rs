@@ -195,7 +195,7 @@ fn shaft_overlay_placement_publishes_its_complete_strip() {
     let prior = rows.record(224).unwrap();
     let placed = rows.record(225).unwrap();
     let mut video = Video::default();
-    video.memory.vram = prior.vram.to_vec().try_into().unwrap();
+    video.memory.vram = prior.vram.clone().try_into().unwrap();
     let before = video.clone();
     let strip = 0x7000..0x7200;
 

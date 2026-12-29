@@ -35,11 +35,11 @@ fn colour_selection_follows_displayed_pixels_and_object_rows() {
         wait_entry: None,
         scan: oracle_record::ScanHeight::Standard,
         cpu: CpuRegisters::default(),
-        wram: Vec::new().into_boxed_slice(),
+        wram: Vec::new(),
         vram: vram.collect(),
         cgram: cgram.collect(),
         oam: oam.collect(),
-        sram: Vec::new().into_boxed_slice(),
+        sram: Vec::new(),
         ppu: PpuRegisters {
             obsel: SIZE_8_AND_16,
             ..PpuRegisters::default()

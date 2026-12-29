@@ -20,7 +20,7 @@ impl Battery {
     ) -> Result<Self, Outcome> {
         let bad = || data_failure(None, "played cartridge seed");
         let format = Format(layout);
-        let image = BatteryImage::new(record.sram.to_vec()).ok_or_else(bad)?;
+        let image = BatteryImage::new(record.sram.clone()).ok_or_else(bad)?;
         let state = save_files::power_on(&format, &image);
         Ok(Self { format, state })
     }
@@ -32,7 +32,7 @@ impl Battery {
     ) -> Result<(), Outcome> {
         let output = save_files::advance(&mut self.state, &self.format, save_files::Input::Hold)
             .map_err(|_| data_failure(Some(cut), "played cartridge hold"))?;
-        if output.image.as_slice() == record.sram.as_ref() {
+        if output.image.as_slice() == record.sram.as_slice() {
             Ok(())
         } else {
             Err(Outcome::Difference {

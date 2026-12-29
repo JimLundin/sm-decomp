@@ -197,7 +197,7 @@ fn seed_contents_failure(fault: played::Fault) -> Outcome {
 
 fn warning_vram(seed: &FrameRecord) -> Result<game::state::video::Vram, Outcome> {
     seed.vram
-        .to_vec()
+        .clone()
         .try_into()
         .map_err(|_| data_failure(None, "warning admitted drawing"))
 }
