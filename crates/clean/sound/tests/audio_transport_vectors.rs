@@ -377,20 +377,20 @@ fn restart_vector(row: &RestartRow, fixture_mix: &SongMix) {
     );
     let [first, second] = turn.before.tracks.first_chunk().expect("two saved tracks");
     assert_eq!(row.root_completed, 0, "{id}");
-    assert_eq!(second.note.turns(), row.other_note_remaining, "{id}");
-    assert_eq!(repeats(second), row.other_repeat_remaining, "{id}");
-    assert_eq!(ramp_turns(second), row.other_ramp_remaining, "{id}");
+    assert_eq!(second.note.turns(), row.second.note_remaining, "{id}");
+    assert_eq!(repeats(second), row.second.repeat_remaining, "{id}");
+    assert_eq!(ramp_turns(second), row.second.ramp_remaining, "{id}");
     assert_eq!(turn.before.mix.master.0, row.master_loudness, "{id}");
-    assert_eq!(first.loudness.0, row.first_volume, "{id}");
-    assert_eq!(second.loudness.0, row.second_volume, "{id}");
+    assert_eq!(first.loudness.0, row.first.volume, "{id}");
+    assert_eq!(second.loudness.0, row.second.volume, "{id}");
     let [first_graph, second_graph] = turn.content.tracks.first_chunk().expect("two track graphs");
     let intro = intro_choices(first_graph);
-    assert_eq!(intro.duration, row.intro_first_duration, "{id}");
-    assert_eq!(intro.ramp_length, row.intro_first_ramp_length, "{id}");
-    assert_eq!(intro.ramp_target, row.intro_first_ramp_target, "{id}");
+    assert_eq!(intro.duration, row.first.intro.duration, "{id}");
+    assert_eq!(intro.ramp_length, row.first.intro.ramp_length, "{id}");
+    assert_eq!(intro.ramp_target, row.first.intro.ramp_target, "{id}");
     assert_eq!(
         intro_choices(second_graph).duration,
-        row.intro_second_duration,
+        row.second.intro_duration,
         "{id}"
     );
     check_restarted_song(row, &turn.state.song);
@@ -403,27 +403,27 @@ fn check_restarted_song(row: &RestartRow, song: &SongState) {
         "{id}: expected two played tracks"
     );
     let [first_track, second_track] = song.tracks.first_chunk().expect("two played tracks");
-    assert_eq!(first_track.note.turns(), row.after_first_note, "{id}");
-    assert_eq!(second_track.note.turns(), row.after_second_note, "{id}");
-    assert_eq!(first_track.loudness.0, row.after_first_volume, "{id}");
-    assert_eq!(second_track.loudness.0, row.after_second_volume, "{id}");
+    assert_eq!(first_track.note.turns(), row.after.first.note, "{id}");
+    assert_eq!(second_track.note.turns(), row.after.second.note, "{id}");
+    assert_eq!(first_track.loudness.0, row.after.first.volume, "{id}");
+    assert_eq!(second_track.loudness.0, row.after.second.volume, "{id}");
     assert_eq!(
         ramp_turns(first_track),
-        row.after_first_ramp_remaining,
+        row.after.first.ramp_remaining,
         "{id}"
     );
     assert_eq!(
         ramp_turns(second_track),
-        row.after_other_ramp_remaining,
+        row.after.second.ramp_remaining,
         "{id}"
     );
     assert_eq!(
         repeats(second_track),
-        row.after_other_repeat_remaining,
+        row.after.second.repeat_remaining,
         "{id}"
     );
     assert_ne!(root_cursor(&second_track.position), None, "{id}");
-    assert_eq!(song.mix.master.0, row.after_master_loudness, "{id}");
+    assert_eq!(song.mix.master.0, row.after.master_loudness, "{id}");
 }
 fn control_vector(row: &ControlRow, fixture_mix: &SongMix) {
     if matches!(row.filter, Some(filter) if filter != 0) {

@@ -114,26 +114,56 @@ pub(crate) struct RampRow {
 pub(crate) struct RestartRow {
     pub id: String,
     pub root_completed: u8,
-    pub other_note_remaining: u8,
-    pub other_repeat_remaining: u8,
-    pub other_ramp_remaining: u8,
     pub master_loudness: u16,
-    pub after_other_repeat_remaining: u8,
-    pub after_other_ramp_remaining: u8,
-    pub after_master_loudness: u16,
-    pub intro_first_duration: u8,
-    pub intro_second_duration: u8,
-    pub intro_first_ramp_length: u8,
-    pub intro_first_ramp_target: u8,
-    pub first_volume: u16,
-    pub second_volume: u16,
-    pub after_first_note: u8,
-    pub after_second_note: u8,
-    pub after_first_volume: u16,
-    pub after_second_volume: u16,
-    pub after_first_ramp_remaining: u8,
+    pub first: RestartRoot,
+    pub second: RestartOther,
+    pub after: RestartAfter,
     pub tracks: Vec<TrackFixture>,
     pub mix: Option<SongMix>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RestartRoot {
+    pub volume: u16,
+    pub intro: IntroRow,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct IntroRow {
+    pub duration: u8,
+    pub ramp_length: u8,
+    pub ramp_target: u8,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RestartOther {
+    pub volume: u16,
+    pub intro_duration: u8,
+    pub note_remaining: u8,
+    pub repeat_remaining: u8,
+    pub ramp_remaining: u8,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RestartAfter {
+    pub master_loudness: u16,
+    pub first: PlayedRoot,
+    pub second: PlayedOther,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PlayedRoot {
+    pub note: u8,
+    pub volume: u16,
+    pub ramp_remaining: u8,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PlayedOther {
+    pub note: u8,
+    pub volume: u16,
+    pub repeat_remaining: u8,
+    pub ramp_remaining: u8,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "kebab-case")]
