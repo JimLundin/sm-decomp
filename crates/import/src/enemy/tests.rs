@@ -229,7 +229,7 @@ fn species_ordinals_are_key_identity_in_input_order() {
         Some(mapped(first, 1, Behaviour::FaceBlock))
     );
     assert_eq!(
-        reversed.all().last().copied(),
+        reversed.all().last(),
         Some(mapped(first, 1, Behaviour::FaceBlock))
     );
     let duplicate = Vec::from([
@@ -237,7 +237,7 @@ fn species_ordinals_are_key_identity_in_input_order() {
         known(first, Behaviour::Elevator),
     ]);
     assert_eq!(SpeciesMap::new(duplicate), None);
-    assert_eq!(SpeciesMap::new(Vec::new()).unwrap().all(), []);
+    assert_eq!(SpeciesMap::new(Vec::new()).unwrap().all().next(), None);
 }
 
 #[test]
@@ -256,7 +256,7 @@ fn species_ordinal_capacity_excludes_maximum_id() {
         largest.get(SpeciesKey(0)),
         Some(mapped(SpeciesKey(0), last, Behaviour::Elevator))
     );
-    assert_eq!(largest.all().len(), usize::from(capacity));
+    assert_eq!(largest.all().count(), usize::from(capacity));
 
     let oversized = rows.chain([known(SpeciesKey(capacity), Behaviour::Elevator)]);
     assert_eq!(SpeciesMap::new(oversized.collect()), None);

@@ -88,9 +88,8 @@ impl SpeciesMap {
         self.mapped(u16::try_from(index).ok()?)
     }
 
-    #[must_use]
-    pub fn all(&self) -> Vec<MappedSpecies> {
-        (0..u16::MAX).map_while(|id| self.mapped(id)).collect()
+    pub fn all(&self) -> impl Iterator<Item = MappedSpecies> {
+        (0..u16::MAX).map_while(|id| self.mapped(id))
     }
 
     fn mapped(&self, id: u16) -> Option<MappedSpecies> {
