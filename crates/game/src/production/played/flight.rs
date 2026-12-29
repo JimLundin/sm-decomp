@@ -39,6 +39,13 @@ pub enum Stage {
     Arrival(ScreenLight),
 }
 
+pub struct FlightWork<'a> {
+    pub clock: &'a mut frame::State,
+    pub opening: &'a mut OpeningMusicState,
+    pub scene: &'a Flight,
+    pub bank: &'a MusicBank,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
     RoomBegun,
@@ -82,9 +89,13 @@ impl Journey {
 
     pub fn step(
         &mut self,
-        (clock, opening): (&mut frame::State, &mut OpeningMusicState),
+        FlightWork {
+            clock,
+            opening,
+            scene,
+            bank,
+        }: FlightWork<'_>,
         cut: Cut,
-        (scene, bank): (&Flight, &MusicBank),
     ) -> Result<Report, Fault> {
         let Stage::Flight(mut state) = self.stage else {
             return Err(Fault::RoomBegun);
