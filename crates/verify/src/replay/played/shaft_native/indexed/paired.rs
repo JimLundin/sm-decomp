@@ -446,6 +446,10 @@ fn carried_passage_jump_history_without_front_scroll_writes() -> Result<(), Outc
         }
         cursor.finish(current);
     }
+    report_jump_coverage(run, history_checks)
+}
+
+fn report_jump_coverage(run: Run<'_>, history_checks: usize) -> Result<(), Outcome> {
     let resumed = resumed_ordinary(&run)
         .filter(|&cut| cut == 331)
         .ok_or_else(|| data_failure(Some(331), "paired ordinary work after passage"))?;
