@@ -378,11 +378,7 @@ pub(super) fn flown(position: Pair<Px>, fraction: Pair<u8>, steered: &Steered) -
         ..ROOM.y
     }
     .moved(position.y, fraction.y, speed.y);
-    let Pair {
-        x: Wrapping(across),
-        y: Wrapping(down),
-    } = speed;
-    let peak_speed = across.unsigned_abs().max(down.unsigned_abs());
+    let peak_speed = fastest(speed);
     Moved {
         position: Pair {
             x: x.whole,
@@ -403,4 +399,13 @@ pub(super) fn flown(position: Pair<Px>, fraction: Pair<u8>, steered: &Steered) -
             None
         },
     }
+}
+
+fn fastest(
+    Pair {
+        x: Wrapping(across),
+        y: Wrapping(down),
+    }: Pair<Speed>,
+) -> u16 {
+    across.unsigned_abs().max(down.unsigned_abs())
 }
