@@ -160,7 +160,7 @@ struct BurstDoc {
 #[serde(deny_unknown_fields)]
 struct ExpectDoc {
     state: Option<StateDoc>,
-    output: Option<OutputDoc>,
+    output: Option<OutputDoc<CueExpectation>>,
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq)]
@@ -192,7 +192,7 @@ struct FlashRowDoc {
 
 #[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
-struct OutputDoc<Cue = CueExpectation> {
+struct OutputDoc<Cue> {
     draw: Option<Vec<DrawDoc>>,
     impact: Option<Maybe<u8>>,
     palette: Option<String>,
@@ -699,7 +699,7 @@ impl Mismatches {
         self.compare("bursts", expected.bursts.as_ref(), actual.bursts.as_ref());
     }
 
-    fn output(&mut self, expected: &OutputDoc, actual: &OutputDoc<FightCue>) {
+    fn output(&mut self, expected: &OutputDoc<CueExpectation>, actual: &OutputDoc<FightCue>) {
         self.compare("draw", expected.draw.as_ref(), actual.draw.as_ref());
         self.compare("impact", expected.impact.as_ref(), actual.impact.as_ref());
         self.compare(
