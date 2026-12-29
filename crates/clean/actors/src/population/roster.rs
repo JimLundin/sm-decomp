@@ -28,8 +28,6 @@ const STATION_FAMILY: slots::Family = slots::Family {
     turns: TurnOrder::Ascending,
 };
 
-type StationSlots = Slots<StationActor, STATION_SLOTS>;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum HeadActor {
     Lights,
@@ -87,7 +85,7 @@ struct SavedRoster {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "SavedRoster", into = "SavedRoster")]
 pub struct StationActors {
-    slots: StationSlots,
+    slots: Slots<StationActor, STATION_SLOTS>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -579,7 +577,7 @@ impl StationActors {
 
     #[must_use]
     pub fn slot(ordinal: u8) -> Option<Slot> {
-        StationSlots::slot(ordinal)
+        Slots::<StationActor, STATION_SLOTS>::slot(ordinal)
     }
 
     pub fn occupied(&self) -> impl DoubleEndedIterator<Item = (Slot, &StationActor)> {
