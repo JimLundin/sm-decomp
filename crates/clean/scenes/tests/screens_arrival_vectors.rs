@@ -255,7 +255,7 @@ fn goal_after(Palette(before): &Palette, listed: Option<&Vec<IndexedGoal>>) -> P
     };
     Palette(core::array::from_fn(|slot| match last_goal(goals, slot) {
         Some(goal) => goal,
-        None => *before.get(slot).expect("a palette slot"),
+        None => before.get(slot).copied().expect("a palette slot"),
     }))
 }
 
@@ -368,7 +368,7 @@ fn colour_mismatches(
     let expected = Palette(core::array::from_fn(|slot| {
         match now.iter().rev().find(|listed| listed.index == slot) {
             Some(listed) => listed.now,
-            None => *goal.get(slot).expect("a palette slot"),
+            None => goal.get(slot).copied().expect("a palette slot"),
         }
     }));
     palette_mismatches("colour", &expected, &arrival.colours)

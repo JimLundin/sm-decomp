@@ -459,12 +459,12 @@ fn doc_of(state: &EncounterState) -> StateDoc {
     let rings = state
         .rings
         .iter()
-        .filter_map(|(path, ring)| Some((path, RingDoc::observe((*ring)?))))
+        .filter_map(|(path, &ring)| Some((path, RingDoc::observe(ring?))))
         .collect();
     let bursts = state
         .bursts
         .iter()
-        .filter_map(|(place, burst)| Some((place, BurstDoc::observe((*burst)?))))
+        .filter_map(|(place, &burst)| Some((place, BurstDoc::observe(burst?))))
         .collect();
     StateDoc {
         pending_start: Some(state.start),
