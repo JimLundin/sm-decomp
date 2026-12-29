@@ -119,7 +119,7 @@ fn stopped_camera_carries_fractional_receipt_through_checkpoint() {
     )
     .unwrap();
     let room = camera_room();
-    let mut frame = stopped_camera(&camera, &room);
+    let frame = stopped_camera(&camera, &room);
     let saved = production.save().unwrap();
     assert_eq!(
         production.advance(FrameInput::default()),
@@ -132,12 +132,27 @@ fn stopped_camera_carries_fractional_receipt_through_checkpoint() {
     assert_eq!(first.vertical_fraction(), camera::VerticalFraction(0x8000));
     assert_eq!(first.seen(), frame.samus.position);
     let mut restored = Production::restore(&production.save().unwrap(), content, rules).unwrap();
-    frame.samus.position.y = Wrapping((128 * 65536) + 0xC000);
-    let expected = production.advance(camera_frame(&frame)).unwrap();
-    assert_eq!(restored.advance(camera_frame(&frame)), Ok(expected));
+    let lowered = quarter_lower(frame);
+    let expected = production.advance(camera_frame(&lowered)).unwrap();
+    assert_eq!(restored.advance(camera_frame(&lowered)), Ok(expected));
     assert_eq!(restored.world(), production.world());
     let held = restored.world().camera.unwrap();
     assert_eq!(held.vertical_fraction(), camera::VerticalFraction(0x4000));
+}
+
+fn quarter_lower(frame: camera::Frame<'_>) -> camera::Frame<'_> {
+    let samus = frame.samus;
+    let position = samus.position;
+    camera::Frame {
+        samus: camera::Samus {
+            position: Pair {
+                y: Wrapping((128 * 65536) + 0xC000),
+                ..position
+            },
+            ..samus
+        },
+        ..frame
+    }
 }
 
 fn camera_frame<'a>(frame: &'a camera::Frame<'a>) -> AdvanceInput<'a> {
