@@ -20,7 +20,7 @@ use actors::bosses::ridley::phase::{CoastRuns, FlightPhase, RidleyPassage, Ridle
 use actors::bosses::ridley::picture_program::{PictureProgramKind, PictureProgress, RidleyPicture};
 use actors::bosses::ridley::tail::flight::{FlightTail, SwingPace, SwishRuns};
 use actors::bosses::ridley::waking::{RidleyContent, RoarWait};
-use actors::bosses::ridley::{CeresRidley, RidleyFrame, RidleyRun};
+use actors::bosses::ridley::{CeresRidley, PictureCry, RidleyFrame, RidleyRun};
 use actors::clock::ActorClock;
 use actors::colour::PaletteOwners;
 use actors::door::phase::Phase;
@@ -1499,12 +1499,32 @@ fn check_offer_case(case: &RidleyOfferCase, baby: Baby, content: &RidleyContent,
         run.sounds.as_slice(),
         turn_cue.map(EffectOffer::usual).as_slice()
     );
-    assert_eq!(run.baby_picture_sound(), Some((opportunity, cry)));
+    assert_eq!(
+        run.baby_picture_sound(),
+        Some(PictureCry {
+            order: opportunity,
+            cry
+        })
+    );
     assert_ne!(run.colours, None, "the run names its colours");
+    check_frame_offers(case, with_baby, &run, rules);
+}
 
+fn check_frame_offers(
+    case: &RidleyOfferCase,
+    with_baby: CeresRidley,
+    run: &RidleyRun,
+    rules: &Rules,
+) {
+    let &RidleyOfferCase {
+        turn_cue,
+        opportunity,
+        ..
+    } = case;
+    let cry = EffectOffer::usual(CueId::CeresBabyCry);
     let actors = StationActors::new(roster(Some(head(&HeadActor::Ridley(with_baby))), 0)).unwrap();
     let fixture = ShaftTurnContent::reference();
-    let inputs = fixture.inputs(&actors, Some(&run), Stage::Escape);
+    let inputs = fixture.inputs(&actors, Some(run), Stage::Escape);
     let frame = isolated_room_turn(&actors, start(), inputs, rules).unwrap();
     let turn_cry = if opportunity == RoomLayerOrder::Before {
         Some(cry)

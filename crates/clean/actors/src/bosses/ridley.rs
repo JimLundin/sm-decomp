@@ -113,6 +113,12 @@ pub struct RidleySetup<'a> {
     pub door_program: &'a DoorProgram,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PictureCry {
+    pub order: RoomLayerOrder,
+    pub cry: EffectOffer,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RidleyRun {
     pub ridley: CeresRidley,
@@ -211,10 +217,13 @@ impl RidleyRun {
     }
 
     #[must_use]
-    pub const fn baby_picture_sound(&self) -> Option<(RoomLayerOrder, EffectOffer)> {
+    pub const fn baby_picture_sound(&self) -> Option<PictureCry> {
         let order = self.ridley.picture_order();
         match (order.baby, self.baby_cry) {
-            (BabyPicture::WithRidley, Some(cry)) => Some((order.opportunity, cry)),
+            (BabyPicture::WithRidley, Some(cry)) => Some(PictureCry {
+                order: order.opportunity,
+                cry,
+            }),
             _ => None,
         }
     }
@@ -521,9 +530,13 @@ impl CeresRidley {
         setup: RidleySetup<'_>,
     ) -> RidleyRun {
         let program = PictureProgramKind::Roar;
-        let (wait, advance) = match turn {
-            RoarTurn::Starts => (RoarWait::FULL, Self::started_roar(setup.content)),
-            RoarTurn::Advances(wait) => (wait, self.advanced_roar(setup.content)),
+        let wait = match turn {
+            RoarTurn::Starts => RoarWait::FULL,
+            RoarTurn::Advances(wait) => wait,
+        };
+        let advance = match turn {
+            RoarTurn::Starts => Self::started_roar(setup.content),
+            RoarTurn::Advances(_) => self.advanced_roar(setup.content),
         };
         let PictureAdvance {
             progress,
