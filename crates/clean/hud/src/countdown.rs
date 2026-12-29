@@ -21,7 +21,7 @@ struct Beat(usize);
 
 impl Beat {
     fn of(finished: FinishedFrames) -> Self {
-        Self::wrapped(usize::from(finished.0))
+        Self::wrapped(usize::from(finished.count()))
     }
 
     const fn wrapped(count: usize) -> Self {
@@ -251,7 +251,7 @@ pub struct BegunCountdown {
 impl BegunCountdown {
     const fn begun_at(start: StartTime) -> Self {
         Self {
-            time_left: start.0,
+            time_left: start.time_left(),
             age: CountdownAge::BEGUN,
             place: MIDDLE,
         }
@@ -277,13 +277,6 @@ pub enum Countdown {
     Begun(BegunCountdown),
 }
 
-impl Countdown {
-    #[must_use]
-    pub const fn begun(&self) -> bool {
-        matches!(self, Self::Begun(_))
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CountdownRuns {
     MaintainCountdown,
@@ -298,10 +291,20 @@ impl StartTime {
     pub fn new(minutes: u8, seconds: u8) -> Option<Self> {
         TimeLeft::new(minutes, seconds, 0).map(Self)
     }
+
+    const fn time_left(self) -> TimeLeft {
+        self.0
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FinishedFrames(pub u16);
+
+impl FinishedFrames {
+    const fn count(self) -> u16 {
+        self.0
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CountdownInputs {
@@ -338,8 +341,8 @@ pub struct CountdownAnswer {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UnsupportedFrame {
-    StartWhileOnlyShown,
-    StartWhileTheElevatorHolds,
+    StartWhilePresenting,
+    StartInElevator,
 }
 
 impl Countdown {
@@ -350,7 +353,7 @@ impl Countdown {
     ) -> Result<CountdownAnswer, UnsupportedFrame> {
         let expiry = match (frame_runs(inputs, moved_by)?, inputs.start) {
             (CountdownRuns::PresentationOnly, Some(_)) => {
-                Err(UnsupportedFrame::StartWhileOnlyShown)
+                Err(UnsupportedFrame::StartWhilePresenting)
             }
             (CountdownRuns::PresentationOnly, None) => Ok(CountdownExpiry::NoExpiry),
             (CountdownRuns::MaintainCountdown, Some(start)) => {
@@ -393,7 +396,7 @@ const fn frame_runs(
     moved_by: MovedBy,
 ) -> Result<CountdownRuns, UnsupportedFrame> {
     match (moved_by, inputs.start) {
-        (MovedBy::Elevator, Some(_)) => Err(UnsupportedFrame::StartWhileTheElevatorHolds),
+        (MovedBy::Elevator, Some(_)) => Err(UnsupportedFrame::StartInElevator),
         (MovedBy::Elevator, None) => Ok(CountdownRuns::PresentationOnly),
         (MovedBy::Player | MovedBy::Demo | MovedBy::SomeoneElse, _) => Ok(inputs.runs),
     }

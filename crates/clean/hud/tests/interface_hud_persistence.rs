@@ -434,7 +434,7 @@ fn a_start_on_a_frame_that_only_shows_the_countdown_is_refused_before_any_effect
             },
             &inputs
         ),
-        Err(UnsupportedFrame::StartWhileOnlyShown)
+        Err(UnsupportedFrame::StartWhilePresenting)
     );
     assert_eq!(hud, before);
 }
