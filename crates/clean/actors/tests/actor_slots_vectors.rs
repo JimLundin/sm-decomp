@@ -50,24 +50,21 @@ struct Pass {
     room: Option<Vec<OccupantName>>,
     #[serde(default)]
     arrivals: Vec<OccupantName>,
-    #[serde(default)]
-    work: SlotPass,
+    work: Option<SlotPass>,
     #[serde(default)]
     turns: BTreeMap<OccupantName, Scripted>,
     visits: Vec<OccupantName>,
     after: Occupancy,
 }
 
-#[derive(Default, PartialEq, Eq, Deserialize)]
+#[derive(PartialEq, Eq, Deserialize)]
 enum SlotPass {
-    #[default]
     Runs,
     Held,
 }
 
-#[derive(Default, PartialEq, Eq, Deserialize)]
+#[derive(PartialEq, Eq, Deserialize)]
 enum OccupantDisposition {
-    #[default]
     Stays,
     Leaves,
 }
@@ -75,8 +72,7 @@ enum OccupantDisposition {
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Scripted {
-    #[serde(default)]
-    occupant: OccupantDisposition,
+    occupant: Option<OccupantDisposition>,
     becomes: Option<OccupantName>,
     #[serde(default)]
     arrivals: Vec<OccupantName>,
@@ -180,7 +176,7 @@ impl Pass {
             pool.replace(room.iter().cloned());
         }
         pool.place(self.arrivals.iter().cloned());
-        if self.work == SlotPass::Held {
+        if self.work == Some(SlotPass::Held) {
             assert_eq!(self.arrivals.len(), 0, "a held pass has no arrivals");
             Vec::new()
         } else {
@@ -209,7 +205,7 @@ fn scripted_turn(
             arrivals: Vec::new(),
         };
     };
-    let stays = if program.occupant == OccupantDisposition::Leaves {
+    let stays = if program.occupant == Some(OccupantDisposition::Leaves) {
         assert_eq!(program.becomes, None);
         None
     } else {
