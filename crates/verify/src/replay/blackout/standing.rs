@@ -198,22 +198,20 @@ impl LockedLook {
     }
 }
 
-pub(crate) fn prepare_art(
+pub(crate) fn prepare_suspended_art(
     record: &FrameRecord,
     video: &mut game::state::video::Video,
-    (rom, sources): (Lorom<'_>, &StandingStripSources),
-    entry: super::Entry,
+    rom: Lorom<'_>,
+    sources: &StandingStripSources,
 ) -> Result<(), Outcome> {
-    if entry == super::Entry::Suspended {
-        let pending = pending(record, rom)?;
-        let id = |source| strip_id(sources, source, record.index);
-        video.batch.standing_strips = StandingStrips {
-            upper_first: id(pending.upper.first)?,
-            upper_second: id(pending.upper.second)?,
-            lower_first: id(pending.lower.first)?,
-            lower_second: id(pending.lower.second)?,
-        };
-    }
+    let pending = pending(record, rom)?;
+    let id = |source| strip_id(sources, source, record.index);
+    video.batch.standing_strips = StandingStrips {
+        upper_first: id(pending.upper.first)?,
+        upper_second: id(pending.upper.second)?,
+        lower_first: id(pending.lower.first)?,
+        lower_second: id(pending.lower.second)?,
+    };
     Ok(())
 }
 
@@ -544,9 +542,11 @@ pub(crate) fn expected(record: &FrameRecord, rom: Lorom<'_>) -> Result<ExpectedC
 pub(crate) fn compare_live(
     video: &game::state::video::Video,
     record: &FrameRecord,
-    (rom, art): (Lorom<'_>, &Standing),
+    content: &crate::replay::ordinary::Content,
     cut: u64,
 ) -> Result<(), Outcome> {
+    let rom = content.rom.lorom();
+    let art = &content.assets.standing_samus;
     let LivePictures {
         prepared,
         published,

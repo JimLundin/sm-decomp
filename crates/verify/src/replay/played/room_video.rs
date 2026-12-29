@@ -1162,7 +1162,6 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
     let fixture = super::tests::RoomFixture::load()?;
     let (mut run, mut rows, seed) = fixture.start("any-ceres-arrival", 0)?;
     let content = std::rc::Rc::clone(&run.content);
-    let art = (content.rom.lorom(), &content.assets.standing_samus);
     let controller = seed_controller(&seed)?;
     let previous = seed;
     let first_locked = 4922;
@@ -1185,7 +1184,7 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
             let mut wrong = run.view()?.video.video.as_ref().clone();
             wrong.committed.objects.0 ^= 1;
             assert_eq!(
-                compare_live(&wrong, &current, art, local),
+                compare_live(&wrong, &current, &content, local),
                 Err(super::Outcome::Difference {
                     cut: local,
                     field: "live-shaft.timer-published-oam".into()
@@ -1196,13 +1195,14 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
             assert_eq!(place.row, "chain-any-0011-DF45");
             assert_eq!(local, cut - first_locked + 165);
             let video = &run.view()?.video.video;
-            compare_live(video, &current, art, local)?;
-            super::steam::mounted_picture::compare_live_written(
-                (&cursor.previous, &current),
-                &run.view().unwrap().video.video,
+            compare_live(video, &current, &content, local)?;
+            let written = &run.view().unwrap().video.video;
+            retained = retained.max(super::steam::mounted_picture::live_end(
+                &cursor.previous,
+                &current,
                 vents,
-                &mut retained,
-            )?;
+            )?);
+            super::steam::mounted_picture::compare_live_written(&current, written, retained)?;
         }
         cursor.finish(current);
     }
