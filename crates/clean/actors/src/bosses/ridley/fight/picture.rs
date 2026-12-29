@@ -64,9 +64,8 @@ impl FightFlash {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FightColours {
-    #[default]
     Normal,
     Hurt,
 }
