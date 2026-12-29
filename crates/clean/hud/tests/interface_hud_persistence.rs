@@ -255,7 +255,7 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
         restored.frame_of_play(content, &inputs),
         Ok(outputs.clone())
     );
-    check_switched_to_super_missiles(&outputs);
+    check_switched(&outputs);
     assert_eq!(restored, control);
     assert_ne!(control.countdown, begun(), "the countdown ran");
     let mut another_switch = control.clone();
@@ -296,7 +296,7 @@ fn click_bank(click: EffectOffer) -> EffectBank {
     .unwrap()
 }
 
-fn check_switched_to_super_missiles(outputs: &hud::FrameOutputs) {
+fn check_switched(outputs: &hud::FrameOutputs) {
     let super_missiles = Selectable::Ammo(Ammo::SuperMissiles);
     assert_eq!(
         outputs.events,
