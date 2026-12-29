@@ -23,27 +23,28 @@ use data::assets::audio::{
 #[ignore = "player ROM"]
 fn cartridge_and_authored_occasions_import_as_one_complete_bank() {
     let rom = crate::rom::required_rom();
-    let rows = sorted(Vec::from(audio::effect_bank(&rom).unwrap()));
+    let rows = Vec::from(audio::effect_bank(&rom).unwrap());
     let usual = usual_rows();
     assert_eq!(usual.len(), 32);
     let restarts = [PlainSpin, SpaceJump, ScrewAttack]
         .into_iter()
         .flat_map(spin_restarts);
-    let expected = sorted(
-        usual
-            .into_iter()
-            .chain(restarts)
-            .chain([
-                EffectBankRow::new(SpinEnded, Action, Touchdown, Six),
-                EffectBankRow::new(ContactSilence, Contact, Blackout, Fifteen),
-                EffectBankRow::new(BlockCrumbles, Ambient, BombBlock, Three),
-                EffectBankRow::new(BlockBreaksOnContact, Ambient, BombBlock, Three),
-                EffectBankRow::new(BlockCrumbles, Ambient, SuperMissileBlock, Six),
-                EffectBankRow::new(Door, Contact, ShutterOpening, One),
-            ])
-            .collect(),
-    );
-    assert_eq!(rows, expected);
+    let expected: Vec<EffectBankRow> = usual
+        .into_iter()
+        .chain(restarts)
+        .chain([
+            EffectBankRow::new(SpinEnded, Action, Touchdown, Six),
+            EffectBankRow::new(ContactSilence, Contact, Blackout, Fifteen),
+            EffectBankRow::new(BlockCrumbles, Ambient, BombBlock, Three),
+            EffectBankRow::new(BlockBreaksOnContact, Ambient, BombBlock, Three),
+            EffectBankRow::new(BlockCrumbles, Ambient, SuperMissileBlock, Six),
+            EffectBankRow::new(Door, Contact, ShutterOpening, One),
+        ])
+        .collect();
+    assert_eq!(rows.len(), expected.len());
+    for row in &expected {
+        assert_ne!(rows.iter().position(|found| found == row), None, "{row:?}");
+    }
 }
 
 fn spin_restarts(cue: super::CueId) -> [EffectBankRow; 2] {
@@ -51,15 +52,6 @@ fn spin_restarts(cue: super::CueId) -> [EffectBankRow; 2] {
         EffectBankRow::new(cue, Action, PassageSpinRestart, Nine),
         EffectBankRow::new(cue, Action, HurtSpinRestart, Six),
     ]
-}
-
-fn sorted(mut rows: Vec<EffectBankRow>) -> Vec<EffectBankRow> {
-    rows.sort_unstable_by(|left, right| {
-        left.cue
-            .cmp(&right.cue)
-            .then(left.occasion.cmp(&right.occasion))
-    });
-    rows
 }
 
 struct UsualExpectation {
