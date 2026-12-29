@@ -218,8 +218,8 @@ pub(crate) fn explored_cells(marked: &hud::MapCellSet) -> data::map::MapCells {
 fn explored_row(marked: &hud::MapCellSet, y: i32) -> u64 {
     (0..i32::from(data::map::MAP_COLUMNS))
         .rev()
-        .map(|x| marked.contains(types::Pair { x, y }))
-        .fold(0, |row, explored| (row << 1) | u64::from(explored))
+        .map(|x| u64::from(marked.contains(types::Pair { x, y })))
+        .fold(0, |row, explored| (row << 1) | explored)
 }
 
 #[cfg(test)]
