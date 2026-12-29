@@ -9,7 +9,6 @@ use actors::vent::program::{VentPrograms, VentShow};
 use actors::vent::puff::{PUFF_FIGURES, PuffFigure, VentFacing};
 use data::spritemap::SpriteFigure;
 use enum_map::{EnumMap, enum_map};
-use types::program::Frames;
 
 const BANK: u8 = 0xa6;
 const FIGURE_BYTES: usize = 10;
@@ -77,30 +76,60 @@ fn visible(
             0xf135,
         ],
     )?;
-    let mut shows = [VentShow {
-        figure: PuffFigure::FIRST,
-        hold: Frames::ONE,
-    }; PUFF_FIGURES];
-    for show in &mut shows {
-        let frame = list.frame(read)?;
-        let index = frame
-            .picture
-            .offset
-            .checked_sub(hidden_look)
-            .map(usize::from)
-            .filter(|delta| delta % FIGURE_BYTES == 0)
-            .map(|delta| delta / FIGURE_BYTES);
-        let figure = index
-            .and_then(|position| u8::try_from(position.saturating_add(1)).ok())
-            .and_then(PuffFigure::new)
-            .ok_or_else(|| read.refused(Why::Unknown))?;
-        *show = VentShow {
-            figure,
-            hold: frame.frames(read)?,
-        };
-    }
+    let rows = (0..PUFF_FIGURES)
+        .map(|_| vent_show(read, &mut list, hidden_look))
+        .collect::<Result<Vec<VentShow>, Refused>>()?;
+    let shows: [VentShow; PUFF_FIGURES] = rows.try_into().map_err(|_| read.refused(Why::Layout))?;
     list.expect_words(read, [0x80ed, rest])?;
     Ok(shows)
+}
+
+fn vent_show(
+    read: Reader<'_>,
+    list: &mut FrameList,
+    hidden_look: u16,
+) -> Result<VentShow, Refused> {
+    let frame = list.frame(read)?;
+    let index = frame
+        .picture
+        .offset
+        .checked_sub(hidden_look)
+        .map(usize::from)
+        .filter(|delta| delta % FIGURE_BYTES == 0)
+        .map(|delta| delta / FIGURE_BYTES);
+    let figure = index
+        .and_then(|position| u8::try_from(position.saturating_add(1)).ok())
+        .and_then(PuffFigure::new)
+        .ok_or_else(|| read.refused(Why::Unknown))?;
+    Ok(VentShow {
+        figure,
+        hold: frame.frames(read)?,
+    })
+}
+
+fn puff_figure(
+    read: Reader<'_>,
+    first: Place,
+    index: usize,
+    puffs: &mut ContactFamily,
+) -> Result<SpriteFigure, Refused> {
+    figure(
+        read,
+        read.advance(first, index.saturating_mul(FIGURE_BYTES))?,
+        puffs,
+    )
+}
+
+fn puff_figures(
+    read: Reader<'_>,
+    facing: VentFacing,
+    puffs: &mut ContactFamily,
+) -> Result<[SpriteFigure; PUFF_FIGURES], Refused> {
+    let first = Place::new(BANK, picture_start(facing));
+    let figures = (0..PUFF_FIGURES)
+        .map(|index| puff_figure(read, first, index, puffs))
+        .collect::<Result<Vec<SpriteFigure>, Refused>>()?;
+    figures.try_into().map_err(|_| read.refused(Why::Layout))
 }
 
 pub(super) fn figures(rom: Lorom<'_>) -> Result<VentFigures, Refused> {
@@ -108,18 +137,7 @@ pub(super) fn figures(rom: Lorom<'_>) -> Result<VentFigures, Refused> {
     let mut initial = ContactFamily::default();
     let placed = figure(read, PLACED, &mut initial)?;
     let mut puffs = ContactFamily::default();
-    let figures = EnumMap::try_from_fn(|facing| {
-        let first = Place::new(BANK, picture_start(facing));
-        let mut figures = [SpriteFigure::EMPTY; PUFF_FIGURES];
-        for (index, slot) in figures.iter_mut().enumerate() {
-            *slot = figure(
-                read,
-                read.advance(first, index.saturating_mul(FIGURE_BYTES))?,
-                &mut puffs,
-            )?;
-        }
-        Ok::<_, Refused>(figures)
-    })?;
+    let figures = EnumMap::try_from_fn(|facing| puff_figures(read, facing, &mut puffs))?;
     Ok(VentFigures {
         placed,
         placed_reactions: initial.reactions,
