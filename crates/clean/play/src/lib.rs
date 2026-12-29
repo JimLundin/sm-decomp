@@ -48,7 +48,7 @@ pub use running_population::{
 };
 pub use save_files::SavedStart;
 pub use selected_continuation::{
-    OrdinaryDoors, OrdinaryRoom, OrdinarySamples, PassageRoom, PassageSamples,
+    HudSample, OrdinaryDoors, OrdinaryRoom, OrdinarySamples, PassageRoom, PassageSamples,
     ScrollPlayerUnsupported, admit_scroll_player, ordinary_doors, ordinary_samples,
     passage_samples,
 };

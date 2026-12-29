@@ -59,7 +59,7 @@ pub(super) fn publish(
         sprite: movement.sprite,
     };
     let publication = play::TouchdownPublication {
-        offers: &movement.touchdown_requests,
+        offers: movement.touchdown_requests.clone(),
         moves: movement.touchdown_moves(samus.position),
         completed: figure,
     };

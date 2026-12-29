@@ -4,8 +4,10 @@ use crate::clip_inputs::Clips;
 pub(crate) mod scope;
 use core::num::Wrapping;
 use enum_map::EnumMap;
-use hud::{FrameOutputs, HudState};
-use play::{EarlyMiniMap, OrdinaryRoom, Player, RunningFrame, ordinary_doors, ordinary_samples};
+use hud::HudState;
+use play::{
+    EarlyMiniMap, HudSample, OrdinaryRoom, Player, RunningFrame, ordinary_doors, ordinary_samples,
+};
 use player::appearance::{
     AppearanceProgram, AppearanceRules, BoostSound, Charge, Clip, ClipMarks, Control, Figure, Hold,
     Liquid, Pace, Paces, PulseObservations, Reading, Step,
@@ -598,8 +600,11 @@ impl OrdinaryRoom for Receivers {
     fn body(&mut self, _: &Candidate, _: &camera::Camera) -> Result<Unmodelled, ScrollRefusal> {
         Ok(Unmodelled::Stage)
     }
-    fn hud(&mut self, _: &Candidate) -> Result<(HudState, FrameOutputs), ScrollRefusal> {
-        Ok((hud_state(), hud_outputs()))
+    fn hud(&mut self, _: &Candidate) -> Result<HudSample, ScrollRefusal> {
+        Ok(HudSample {
+            state: hud_state(),
+            outputs: hud_outputs(),
+        })
     }
     fn flight(&mut self, _: &mut Candidate) -> Result<Unmodelled, ScrollRefusal> {
         Ok(Unmodelled::Stage)

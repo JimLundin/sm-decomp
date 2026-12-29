@@ -43,12 +43,10 @@ impl<F: SaveFormat> SaveFiles<F> {
         slot: Slot,
     ) -> ControlFlow<Vec<ReadReceipt>, Vec<ReadReceipt>> {
         let receipt = self.read(slot);
-        let valid = receipt.is_valid();
-        let inspected = seen.into_iter().chain([receipt]).collect();
-        if valid {
-            ControlFlow::Break(inspected)
+        if receipt.is_valid() {
+            ControlFlow::Break(appended(seen, receipt))
         } else {
-            ControlFlow::Continue(inspected)
+            ControlFlow::Continue(appended(seen, receipt))
         }
     }
 
@@ -59,4 +57,8 @@ impl<F: SaveFormat> SaveFiles<F> {
             DemoCount::Three
         }
     }
+}
+
+fn appended(seen: Vec<ReadReceipt>, receipt: ReadReceipt) -> Vec<ReadReceipt> {
+    seen.into_iter().chain([receipt]).collect()
 }

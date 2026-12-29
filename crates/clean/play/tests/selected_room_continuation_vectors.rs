@@ -6,8 +6,8 @@ use hud::{
     MapCellSet, MiniMapWake, NewArea, OutOfPlayInputs, PassageDraws, Selection,
 };
 use play::{
-    OrdinaryDoors, OrdinaryRoom, OrdinarySamples, PassageRoom, PassageSamples, ordinary_doors,
-    ordinary_samples, passage_samples,
+    HudSample, OrdinaryDoors, OrdinaryRoom, OrdinarySamples, PassageRoom, PassageSamples,
+    ordinary_doors, ordinary_samples, passage_samples,
 };
 use player::movement::Samus;
 use player::pose::Aim;
@@ -393,9 +393,12 @@ impl OrdinaryRoom for OrdinaryReceivers {
         })
     }
 
-    fn hud(&mut self, candidate: &Candidate) -> Result<(HudState, FrameOutputs), Refused> {
+    fn hud(&mut self, candidate: &Candidate) -> Result<HudSample, Refused> {
         self.visit(Visit::Hud, Some(candidate.sample))?;
-        Ok((hud_state(), hud_outputs()))
+        Ok(HudSample {
+            state: hud_state(),
+            outputs: hud_outputs(),
+        })
     }
 
     fn flight(&mut self, candidate: &mut Candidate) -> Result<Quake, Refused> {

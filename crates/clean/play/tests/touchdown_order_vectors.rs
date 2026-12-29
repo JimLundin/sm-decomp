@@ -181,7 +181,7 @@ fn each_touchdown_visits_contact_then_landing_graphics_with_its_values() {
         let id = &row.id;
         let offered = offers(row.contact);
         let publication = TouchdownPublication {
-            offers: offered.as_slice(),
+            offers: Vec::from_iter(offered),
             moves: moves(row.graphics),
             completed: completed_figure(),
         };
@@ -223,7 +223,7 @@ fn a_touchdown_forwards_action_and_contact_offers_in_producer_order() {
         LANDING,
     ];
     let publication = TouchdownPublication {
-        offers: &offers,
+        offers: Vec::from(offers),
         moves: moves(GraphicsCase::Clear),
         completed: completed_figure(),
     };
