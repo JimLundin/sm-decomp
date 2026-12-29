@@ -343,59 +343,31 @@ fn stand_in_refusal(
     origin: usize,
     visited: &mut [Option<usize>],
 ) -> Option<ScrollUnsupported> {
-    std::iter::repeat(())
-        .try_fold(origin, |at, ()| next_stand_in(cells, origin, at, visited))
-        .err()
-        .flatten()
-}
-
-fn next_stand_in(
-    cells: &RoomCells,
-    origin: usize,
-    count: usize,
-    visited: &mut [Option<usize>],
-) -> Result<usize, Option<ScrollUnsupported>> {
-    let visit = visited.get_mut(count).ok_or(None)?;
-    match visit.replace(origin) {
-        Some(earlier) => Err(cells
-            .cell_at(count)
-            .filter(|_| earlier == origin)
-            .map(ScrollUnsupported::StandInCycle)),
-        None => stand_in_target(cells, count),
-    }
-}
-
-fn stand_in_target(cells: &RoomCells, count: usize) -> Result<usize, Option<ScrollUnsupported>> {
-    let tile = cells.cells().get(count).ok_or(None)?;
-    match tile.kind {
-        CellKind::StandIn(way) => match cells.stands_for(count, way, &tile.mark) {
-            Some(target) => stand_in_count(cells, target),
-            None => Err(stand_in_outside(cells, count, &tile.mark)),
-        },
-        CellKind::Air
-        | CellKind::AirWithSpikes
-        | CellKind::Door
-        | CellKind::GrappleBlock
-        | CellKind::PlainAir
-        | CellKind::Reacting(_)
-        | CellKind::Slope
-        | CellKind::Solid
-        | CellKind::Spikes => Err(None),
-    }
-}
-
-fn stand_in_outside(cells: &RoomCells, count: usize, mark: &Mark) -> Option<ScrollUnsupported> {
-    cells
-        .cell_at(count)
-        .filter(|_| matches!(mark, &Mark::Reach(reach) if reach != 0))
-        .map(ScrollUnsupported::StandInOutside)
-}
-
-fn stand_in_count(cells: &RoomCells, target: Cell) -> Result<usize, Option<ScrollUnsupported>> {
-    if target.y >= ROWS_COUNTED {
-        Err(Some(ScrollUnsupported::StandIn(target)))
-    } else {
-        cells.count_of(target).ok_or(None)
+    let mut count = origin;
+    loop {
+        let visit = visited.get_mut(count)?;
+        if visit.as_ref() == Some(&origin) {
+            return Some(ScrollUnsupported::StandInCycle(cells.cell_at(count)?));
+        }
+        if visit.is_some() {
+            return None;
+        }
+        *visit = Some(origin);
+        let tile = cells.cells().get(count)?;
+        let CellKind::StandIn(way) = tile.kind else {
+            return None;
+        };
+        let target = match cells.stands_for(count, way, &tile.mark) {
+            Some(target) => target,
+            None if matches!(tile.mark, Mark::Reach(reach) if reach != 0) => {
+                return Some(ScrollUnsupported::StandInOutside(cells.cell_at(count)?));
+            }
+            None => return None,
+        };
+        if target.y >= ROWS_COUNTED {
+            return Some(ScrollUnsupported::StandIn(target));
+        }
+        count = cells.count_of(target)?;
     }
 }
 
