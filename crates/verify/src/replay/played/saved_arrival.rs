@@ -527,9 +527,13 @@ struct ReportedArrival {
 }
 
 fn reported_arrival(production: &Production) -> Result<ReportedArrival, Outcome> {
-    let (front_end::State::Screens(screens), Some(VideoState::Platform(video))) =
-        (front(production), &production.state().video)
-    else {
+    let front_end::State::Screens(screens) = front(production) else {
+        return Err(data_failure(
+            None,
+            "pending Arrival worked on the report cut",
+        ));
+    };
+    let Some(VideoState::Platform(video)) = &production.state().video else {
         return Err(data_failure(
             None,
             "pending Arrival worked on the report cut",
