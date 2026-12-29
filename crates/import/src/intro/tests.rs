@@ -103,29 +103,8 @@ fn scene() -> Image {
     image
 }
 
-#[test]
-fn the_scripts_are_read_from_their_lists() {
-    let image = scene();
-    let scene = import(Lorom::new(&image.0)).unwrap().scene;
-    let places = super::list_places(Lorom::new(&image.0)).unwrap();
-    assert_eq!(
-        scene.pages[PageScript::Five].0,
-        [
-            Step::Show {
-                shows: Shows::Nothing,
-                hold: Frames::new(1).unwrap()
-            },
-            Step::Show {
-                shows: Shows::Text(Letter {
-                    glyph: 'B',
-                    at: TextPlace { column: 3, row: 4 }
-                }),
-                hold: Frames::new(5).unwrap()
-            },
-            Step::Signal(Signal::WaitForPress),
-            Step::End,
-        ]
-    );
+fn check_scene_scripts(imported: &data::assets::intro::Scene) {
+    let scene = &imported.scene;
     assert_eq!(
         scene.baby[BabyScript::Examination].0.get(2),
         Some(&Step::Repeat {
@@ -155,17 +134,9 @@ fn the_scripts_are_read_from_their_lists() {
             hold: Frames::new(0x40).unwrap()
         })
     );
-    assert_eq!(
-        scene.pages[PageScript::One].0,
-        [
-            Step::Show {
-                shows: Shows::Nothing,
-                hold: Frames::new(1).unwrap()
-            },
-            Step::Signal(Signal::WaitForPressThenFight),
-            Step::End,
-        ]
-    );
+}
+
+fn check_list_places(places: &super::Places) {
     let page_one = places
         .pages
         .iter()
@@ -181,6 +152,45 @@ fn the_scripts_are_read_from_their_lists() {
     assert_eq!(page_five.step_at(0x9008), Some(At::On(StepIndex(0))));
     assert_eq!(page_five.step_at(0x900e), Some(At::On(StepIndex(1))));
     assert_eq!(places.baby.step_at(0x9016), Some(At::On(StepIndex(4))));
+}
+
+#[test]
+fn the_scripts_are_read_from_their_lists() {
+    let image = scene();
+    let imported = import(Lorom::new(&image.0)).unwrap();
+    let scene = &imported.scene;
+    let places = super::list_places(Lorom::new(&image.0)).unwrap();
+    assert_eq!(
+        scene.pages[PageScript::Five].0,
+        [
+            Step::Show {
+                shows: Shows::Nothing,
+                hold: Frames::new(1).unwrap()
+            },
+            Step::Show {
+                shows: Shows::Text(Letter {
+                    glyph: 'B',
+                    at: TextPlace { column: 3, row: 4 }
+                }),
+                hold: Frames::new(5).unwrap()
+            },
+            Step::Signal(Signal::WaitForPress),
+            Step::End,
+        ]
+    );
+    check_scene_scripts(&imported);
+    assert_eq!(
+        scene.pages[PageScript::One].0,
+        [
+            Step::Show {
+                shows: Shows::Nothing,
+                hold: Frames::new(1).unwrap()
+            },
+            Step::Signal(Signal::WaitForPressThenFight),
+            Step::End,
+        ]
+    );
+    check_list_places(&places);
     assert_eq!(scene.text.len(), 38);
 }
 
