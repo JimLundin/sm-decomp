@@ -638,8 +638,24 @@ fn discovery_seed(
     seed: &oracle_record::FrameRecord,
     fight: &crate::replay::index::Case,
 ) -> DiscoverySeed {
-    use crate::replay::{intro_rooms, played::frame};
+    let mut run = opening_before_fight(sources, lock, fight);
+    let mut scenes = super::Scenes::import(&sources.rom, super::Part::Delivery).unwrap();
+    let mut state = run.state().unwrap().clone();
+    seed_page_two(sources, &mut scenes, &mut state, seed);
+    let clock = Some(super::FrameClock::opening(
+        super::word(&seed.wram, super::source::NMI_FRAME_COUNTER_WORD).unwrap(),
+        crate::replay::played::frame::random(&seed.wram).unwrap(),
+    ));
 
+    run.production = with_opening(&run, state, clock);
+    DiscoverySeed { run, scenes }
+}
+
+fn opening_before_fight(
+    sources: &crate::replay::Sources,
+    lock: &crate::lock::Lock,
+    fight: &crate::replay::index::Case,
+) -> super::Run {
     let mut power_row = super::super::open_rows(sources, lock, "any-power-on").unwrap();
     let mut opening = start_opening(&sources.rom, &mut power_row);
 
@@ -654,11 +670,18 @@ fn discovery_seed(
             .unwrap(),
     );
     opening.play_cuts(&mut power_row, 1..=last);
-    let OpeningReplay { mut run, .. } = opening;
+    opening.run
+}
 
-    let mut scenes = super::Scenes::import(&sources.rom, super::Part::Delivery).unwrap();
-    let mut state = run.state().unwrap().clone();
-    let screens = screens_mut(&mut state).expect("intro front end");
+fn seed_page_two(
+    sources: &crate::replay::Sources,
+    scenes: &mut super::Scenes,
+    state: &mut super::front_end::State,
+    seed: &oracle_record::FrameRecord,
+) {
+    use crate::replay::intro_rooms;
+
+    let screens = screens_mut(state).expect("intro front end");
     let intro = intro_mut(screens).expect("intro playing");
     let appearance = crate::replay::appearance::Content::load(&sources.rom).unwrap();
     intro.scene = scenes.page_two_seed(seed).unwrap();
@@ -669,23 +692,15 @@ fn discovery_seed(
     intro.actors.entry.supplies.ammunition[types::supplies::Ammo::Missiles].count =
         super::word(&seed.wram, super::source::SAMUS_MISSILES).unwrap();
     intro.actors.battle = None;
-    let clock = Some(super::FrameClock::opening(
-        super::word(&seed.wram, super::source::NMI_FRAME_COUNTER_WORD).unwrap(),
-        frame::random(&seed.wram).unwrap(),
-    ));
-
-    run.production = with_opening(&run, state, clock);
-    DiscoverySeed { run, scenes }
 }
 
-fn checked_discovery_room<'a>(
+fn checked_discovery_room(
     observed: ObservedCut<'_>,
     first: u64,
-    state: &'a super::front_end::State,
+    state: &super::front_end::State,
     scenes: &mut super::Scenes,
-) -> &'a super::front_end::DiscoveryRoom {
+) -> game::production::played::discovery::DiscoveryState {
     use crate::replay::intro_rooms;
-    use game::production::played::intro_rooms::Start;
     use scenes::discovery::state::DiscoveryOrder;
 
     let ObservedCut {
@@ -706,7 +721,24 @@ fn checked_discovery_room<'a>(
     let discovery = intro.actors.discovery.as_ref().unwrap();
     let room = intro.actors.rooms.as_ref().unwrap();
     check_discovery_proposal(&room.actor.samus.movement, current, cut);
-    match cut {
+    check_discovery_start(&observed, first, intro);
+    if discovery.encounter().order != DiscoveryOrder::Hidden
+        || previous_visibility == scenes::intro::state::FightVisibility::InFront
+    {
+        check_discovery_actor(room, current, cut);
+    }
+    discovery.encounter().clone()
+}
+
+fn check_discovery_start(
+    observed: &ObservedCut<'_>,
+    first: u64,
+    intro: &super::front_end::PlayingIntro,
+) {
+    use game::production::played::intro_rooms::Start;
+
+    let room = intro.actors.rooms.as_ref().unwrap();
+    match observed.cut {
         first_cut if first_cut == first => {
             assert_eq!(observed.ending, CutEnd::Unfinished);
             assert!(room.pending());
@@ -722,21 +754,23 @@ fn checked_discovery_room<'a>(
         }
         _ => {}
     }
-    if discovery.encounter().order != DiscoveryOrder::Hidden
-        || previous_visibility == scenes::intro::state::FightVisibility::InFront
-    {
-        let intro_rooms::DiscoveryActor { centre, pad } =
-            intro_rooms::discovery_actor(&current.wram).unwrap();
-        assert_eq!(
-            room.actor.samus.movement.position, centre,
-            "discovery room position at {cut}"
-        );
-        assert_eq!(
-            room.actor.carry.demo, pad,
-            "discovery demo controls at {cut}"
-        );
-    }
-    discovery
+}
+
+fn check_discovery_actor(
+    room: &game::production::played::intro_rooms::State,
+    current: &oracle_record::FrameRecord,
+    cut: u64,
+) {
+    let crate::replay::intro_rooms::DiscoveryActor { centre, pad } =
+        crate::replay::intro_rooms::discovery_actor(&current.wram).unwrap();
+    assert_eq!(
+        room.actor.samus.movement.position, centre,
+        "discovery room position at {cut}"
+    );
+    assert_eq!(
+        room.actor.carry.demo, pad,
+        "discovery demo controls at {cut}"
+    );
 }
 
 fn intro_actors(state: &mut super::front_end::State) -> &mut super::front_end::Actors {
@@ -849,6 +883,18 @@ fn check_constructed_release(run: &super::Run, cut: u64, input: super::front_end
 
     let active_actors = intro_actors(&mut front_end);
     let active_actor = &active_actors.rooms.as_ref().unwrap().actor;
+    check_released_samus(active_actor, &expected, cut);
+    assert_eq!(active_actor.turns.poses, poses);
+    assert_eq!(active_actor.carry.selection, selected);
+    assert_eq!(active_actor.carry.demo, DemoPad::default());
+    assert_eq!(active_actors.entry.supplies.ammunition, stock);
+}
+
+fn check_released_samus(
+    active_actor: &game::production::played::intro_rooms::Actor,
+    expected: &player::State,
+    cut: u64,
+) {
     assert_eq!(
         active_actor.samus.appearance.cannon.remaining(),
         1,
@@ -863,16 +909,15 @@ fn check_constructed_release(run: &super::Run, cut: u64, input: super::front_end
         Some(expected.movement.pose),
         "the running pose proposal stays pending at {cut}"
     );
-    assert_eq!(carried, expected, "remaining player state carries at {cut}");
+    assert_eq!(
+        &carried, expected,
+        "remaining player state carries at {cut}"
+    );
     assert_eq!(
         active_actor.shots.cooldown,
-        ShotCooldown(1),
+        projectiles::ShotCooldown(1),
         "weapon spacing advances once at {cut}"
     );
-    assert_eq!(active_actor.turns.poses, poses);
-    assert_eq!(active_actor.carry.selection, selected);
-    assert_eq!(active_actor.carry.demo, DemoPad::default());
-    assert_eq!(active_actors.entry.supplies.ammunition, stock);
 }
 
 fn check_discovery_proposal(
@@ -998,9 +1043,21 @@ fn check_discovery_resume(run: &super::Run, controller: super::Controller, cut: 
     let prepared = advance(&mut held, IntroPermission::Hold, MayEnd);
     assert_eq!(prepared.intro_picture, None);
     assert_eq!(prepared.discovery.as_ref().map(|shown| shown.reply), None);
+    check_resumed_publication(&mut held, controller, cut);
+}
+
+fn check_resumed_publication(held: &mut super::Run, controller: super::Controller, cut: u64) {
+    use super::super::witnesses::IntroPermission;
+    use flow::modes::OpeningWorkTiming::AtFrameEnd;
+    use scenes::intro::state::IntroStage;
+
+    let publish = IntroPermission::Publish;
     let mut restored = held.fork(cut).unwrap();
-    let direct = advance(&mut held, publish, AtFrameEnd);
-    assert_eq!(advance(&mut restored, publish, AtFrameEnd), direct);
+    let direct = advance_held(held, controller, publish, AtFrameEnd);
+    assert_eq!(
+        advance_held(&mut restored, controller, publish, AtFrameEnd),
+        direct
+    );
     assert_eq!(restored.production, held.production);
     assert_eq!(
         held_stage(restored.state().unwrap()),
@@ -1014,7 +1071,7 @@ fn check_discovery_resume(run: &super::Run, controller: super::Controller, cut: 
         Some(super::front_end::IntroPicturePublication)
     );
     assert_ne!(direct.discovery, None, "direct.discovery must not be None");
-    let repeated = advance(&mut restored, publish, AtFrameEnd);
+    let repeated = advance_held(&mut restored, controller, publish, AtFrameEnd);
     assert_eq!(repeated.intro_picture, None);
     assert_eq!(repeated.discovery.as_ref().map(|shown| shown.reply), None);
 }
@@ -1035,11 +1092,8 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
     let caret_figure = discovery_caret(&sources);
     let cuts = window.cuts;
     let mut rows = super::super::open_rows(&sources, &lock, window.row).unwrap();
-    let mut previous = rows.record(window.origin).unwrap();
-    let DiscoverySeed {
-        mut run,
-        mut scenes,
-    } = discovery_seed(
+    let previous = rows.record(window.origin).unwrap();
+    let DiscoverySeed { run, scenes } = discovery_seed(
         &sources,
         &lock,
         &previous,
@@ -1047,74 +1101,170 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
     );
     let actors = run.admitted.scenes.actors.as_ref().unwrap();
     let art = actors.discovery.as_ref().unwrap();
-    let mut controller = super::Controller::seeded(&previous.wram).unwrap();
-    let mut witness = discovery::PlayedWitness::new(art.clone(), run.effects.clone(), caret_figure);
-    let mut restored: Vec<Production> = Vec::new();
-    let mut restored_release = None;
-    let mut recorded_interruptions = 0;
-    let mut releases = 0;
+    let controller = super::Controller::seeded(&previous.wram).unwrap();
     let &first_cut = cuts.start();
-    for cut in cuts.clone() {
-        let current = rows.record(cut).unwrap();
+    let &last_cut = cuts.end();
+    let witness = discovery::PlayedWitness::new(art.clone(), run.effects.clone(), caret_figure);
+    let mut play = DiscoveryPlay {
+        run,
+        scenes,
+        witness,
+        first_cut,
+        last_cut,
+    };
+    let tally = cuts.clone().fold(
+        DiscoveryTally {
+            previous,
+            controller,
+            restored: Vec::new(),
+            restored_release: None,
+            interruptions: 0,
+            releases: 0,
+        },
+        |tally, cut| play.turn(tally, rows.record(cut).unwrap(), cut),
+    );
+    assert_eq!(tally.restored.len(), tally.interruptions);
+    assert_eq!(tally.releases, 1);
+    crate::replay::played::tests::diagnostic(&format!(
+        "DISCOVERY_LOCAL cuts={} interrupted_checkpoints={} release_checkpoints={} end={}",
+        cuts.end().saturating_sub(window.origin),
+        tally.restored.len(),
+        usize::from(tally.restored_release.is_some()),
+        cuts.end(),
+    ));
+}
+
+struct DiscoveryPlay {
+    run: super::Run,
+    scenes: super::Scenes,
+    witness: crate::replay::discovery::PlayedWitness,
+    first_cut: u64,
+    last_cut: u64,
+}
+
+struct DiscoveryTally {
+    previous: oracle_record::FrameRecord,
+    controller: super::Controller,
+    restored: Vec<Production>,
+    restored_release: Option<Production>,
+    interruptions: usize,
+    releases: usize,
+}
+
+impl DiscoveryPlay {
+    fn turn(
+        &mut self,
+        mut tally: DiscoveryTally,
+        current: oracle_record::FrameRecord,
+        cut: u64,
+    ) -> DiscoveryTally {
+        let previous = tally.previous;
         let observed = ObservedCut::new(&previous, &current, cut);
-        let timing = discovery_entry_cuts(first_cut, cut);
+        let timing = discovery_entry_cuts(self.first_cut, cut);
         let frame = discovery_frame(
             observed.ending,
-            controller,
+            tally.controller,
             super::intro_timing(timing.as_deref()),
         );
-        let releases_control =
-            crate::replay::playback::discovery_exit(&previous.wram, &current.wram).unwrap();
-        if releases_control == crate::replay::playback::DiscoveryExit::Released {
-            check_constructed_release(&run, cut, frame);
-            releases += 1;
+        let exit = crate::replay::playback::discovery_exit(&previous.wram, &current.wram).unwrap();
+        let releases = tally
+            .releases
+            .saturating_add(self.released(exit, frame, cut));
+        if cut == self.last_cut {
+            check_discovery_resume(&self.run, tally.controller, cut);
         }
-        if &cut == cuts.end() {
-            check_discovery_resume(&run, controller, cut);
-        }
-        let report = run.production.advance_front_end(frame).unwrap();
-        for fork in restored.iter_mut().chain(&mut restored_release) {
+        let report = self.run.production.advance_front_end(frame).unwrap();
+        for fork in tally.restored.iter_mut().chain(&mut tally.restored_release) {
             assert_eq!(
                 fork.advance_front_end(frame).unwrap(),
                 report,
                 "report at {cut}"
             );
-            assert_eq!(*fork, run.production, "restored Discovery at {cut}");
+            assert_eq!(*fork, self.run.production, "restored Discovery at {cut}");
         }
-        let discovery =
-            checked_discovery_room(observed, first_cut, run.state().unwrap(), &mut scenes);
-        witness
+        let interrupted = self.observe(observed, report);
+        DiscoveryTally {
+            restored: self.unfinished_checkpoint(observed.ending, cut, tally.restored),
+            restored_release: self.release_checkpoint(exit, cut, tally.restored_release),
+            controller: tally.controller.read(&current),
+            previous: current,
+            interruptions: tally.interruptions.saturating_add(interrupted),
+            releases,
+        }
+    }
+
+    fn released(
+        &self,
+        exit: crate::replay::playback::DiscoveryExit,
+        frame: super::front_end::Cut<'_>,
+        cut: u64,
+    ) -> usize {
+        if exit == crate::replay::playback::DiscoveryExit::Released {
+            check_constructed_release(&self.run, cut, frame);
+            1
+        } else {
+            0
+        }
+    }
+
+    fn observe(
+        &mut self,
+        observed: ObservedCut<'_>,
+        report: super::front_end::FrameReport,
+    ) -> usize {
+        use crate::replay::discovery;
+
+        let ObservedCut {
+            previous,
+            record: current,
+            cut,
+            ..
+        } = observed;
+        let state = checked_discovery_room(
+            observed,
+            self.first_cut,
+            self.run.state().unwrap(),
+            &mut self.scenes,
+        );
+        self.witness
             .check(
-                &previous,
-                &current,
-                &discovery::WitnessFrame {
-                    state: discovery.encounter().clone(),
-                    report,
-                    cut,
-                },
+                previous,
+                current,
+                &discovery::WitnessFrame { state, report, cut },
             )
             .unwrap();
-        recorded_interruptions += usize::from(!discovery::has_completed_cut(&previous, &current));
-        if observed.ending == CutEnd::Unfinished {
-            restored.push(super::super::restored_production(&run.production, cut).unwrap());
-        }
-        if releases_control == crate::replay::playback::DiscoveryExit::Released {
-            assert!(cut < *cuts.end(), "release checkpoint has a continuation");
-            restored_release =
-                Some(super::super::restored_production(&run.production, cut).unwrap());
-        }
-        controller = controller.read(&current);
-        previous = current;
+        usize::from(!discovery::has_completed_cut(previous, current))
     }
-    assert_eq!(restored.len(), recorded_interruptions);
-    assert_eq!(releases, 1);
-    crate::replay::played::tests::diagnostic(&format!(
-        "DISCOVERY_LOCAL cuts={} interrupted_checkpoints={} release_checkpoints={} end={}",
-        cuts.end().saturating_sub(window.origin),
-        restored.len(),
-        usize::from(restored_release.is_some()),
-        cuts.end(),
-    ));
+
+    fn unfinished_checkpoint(
+        &self,
+        ending: CutEnd,
+        cut: u64,
+        mut restored: Vec<Production>,
+    ) -> Vec<Production> {
+        if ending == CutEnd::Unfinished {
+            restored.push(super::super::restored_production(&self.run.production, cut).unwrap());
+        }
+        restored
+    }
+
+    fn release_checkpoint(
+        &self,
+        exit: crate::replay::playback::DiscoveryExit,
+        cut: u64,
+        earlier: Option<Production>,
+    ) -> Option<Production> {
+        if exit == crate::replay::playback::DiscoveryExit::Released {
+            assert_eq!(
+                cut.cmp(&self.last_cut),
+                std::cmp::Ordering::Less,
+                "release checkpoint has a continuation"
+            );
+            Some(super::super::restored_production(&self.run.production, cut).unwrap())
+        } else {
+            earlier
+        }
+    }
 }
 
 fn write(port: u8, value: u8) -> ApuAccess {
