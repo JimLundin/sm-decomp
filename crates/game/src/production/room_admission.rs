@@ -219,27 +219,8 @@ impl RoomAdmission {
         }
     }
 
-    pub fn save(
-        &self,
-        (state, video, cartridge, clock, progress): (
-            &played::State,
-            &RoomVideo,
-            Option<&front_end::Cartridge>,
-            played::frame::State,
-            &Progress,
-        ),
-    ) -> Result<SavedProduction, canonical::EncodeError> {
-        SavedProduction::for_scene(
-            &RoomSnapshot {
-                room: state.clone(),
-                video: Box::new(video.clone()),
-                cartridge: cartridge.cloned().map(Box::new),
-                clock,
-                progress: progress.clone(),
-            }
-            .into_world(),
-            self.identity,
-        )
+    pub fn save(&self, snapshot: &RoomSnapshot) -> Result<SavedProduction, canonical::EncodeError> {
+        SavedProduction::for_scene(&snapshot.clone().into_world(), self.identity)
     }
 
     pub fn restore(&self, saved: &SavedProduction) -> Result<RoomSnapshot, AdmissionFault> {

@@ -45,7 +45,7 @@ fn room_sender_rejects_wrong_queue_and_interrupted_lines_before_play() {
         room.sender.request_lines[SoundGroup::Ambient] = Request::Cue(cue);
         room.sender.senders[SoundGroup::Ambient].progress = phase;
         let saved = admission
-            .save((&room, &video, None, clock(), &progress))
+            .save(&super::quiet_snapshot(&room, &video, &progress))
             .unwrap();
         let expected = || AdmissionFault::Played(Fault::Sound(fault));
         let fresh = admission.admit(RoomSnapshot {
@@ -415,7 +415,7 @@ fn room_save_uses_effect_rows_independently_of_their_order() {
     let video = RoomVideo::default();
     let progress = Progress::default();
     let saved = admitted
-        .save((&room, &video, None, clock(), &progress))
+        .save(&super::quiet_snapshot(&room, &video, &progress))
         .unwrap();
     let rows = Vec::from_iter(Vec::from(original.effect_bank.clone()).into_iter().rev());
     let reordered = with_effect_bank(original.clone(), EffectBank::new(&rows).unwrap());

@@ -75,7 +75,9 @@ fn restoring_the_escape_requires_the_overlay_and_its_shaft_together() {
     let progress = session::progress::Progress::default();
     let restore = |room: &crate::production::played::State| {
         let saved = admission
-            .save((room, &video, None, clock(), &progress))
+            .save(&super::super::tests::quiet_snapshot(
+                room, &video, &progress,
+            ))
             .unwrap();
         admission.restore(&saved)
     };
@@ -402,18 +404,10 @@ fn with_cursor(snapshot: RoomSnapshot, next: usize) -> RoomSnapshot {
 }
 
 fn save_shaft(
-    RoomSnapshot {
-        room,
-        video,
-        cartridge,
-        clock: time,
-        progress,
-    }: &RoomSnapshot,
+    snapshot: &RoomSnapshot,
     admission: &RoomAdmission,
 ) -> crate::production::SavedProduction {
-    admission
-        .save((room, video, cartridge.as_deref(), *time, progress))
-        .unwrap()
+    admission.save(snapshot).unwrap()
 }
 
 use rooms::shaft_entry::state::RotationDirection;

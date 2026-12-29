@@ -249,6 +249,20 @@ fn calm_station(doors: Vec<CeresDoor>, stage: Stage) -> station::State {
     }
 }
 
+pub(super) fn quiet_snapshot(
+    room: &State,
+    video: &super::room_video::RoomVideo,
+    progress: &Progress,
+) -> RoomSnapshot {
+    RoomSnapshot {
+        room: room.clone(),
+        video: Box::new(video.clone()),
+        cartridge: None,
+        clock: clock(),
+        progress: progress.clone(),
+    }
+}
+
 pub(super) fn clock() -> frame::State {
     frame::State {
         count: FrameCount(0),
@@ -1049,7 +1063,7 @@ fn room_restore_binds_the_camera_and_screen_extent_to_the_admitted_room() {
     let progress = Progress::default();
     let restore = |state: &State| {
         let saved = admission
-            .save((state, &video, None, clock(), &progress))
+            .save(&quiet_snapshot(state, &video, &progress))
             .unwrap();
         admission
             .restore(&saved)

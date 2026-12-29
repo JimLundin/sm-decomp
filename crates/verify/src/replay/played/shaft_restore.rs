@@ -217,13 +217,13 @@ fn refuse_corrupt_cursor(live: &Run) {
         live.played.content().shaft_track.as_ref().unwrap().len();
     let live_saved = live
         .played
-        .save((
-            &corrupt,
-            current.video,
-            live.production.state().cartridge.as_deref(),
-            current.clock,
-            current.progress,
-        ))
+        .save(&game::production::RoomSnapshot {
+            room: corrupt,
+            video: Box::new(current.video.clone()),
+            cartridge: live.production.state().cartridge.clone(),
+            clock: current.clock,
+            progress: current.progress.clone(),
+        })
         .unwrap();
     assert_restore_fault(
         &live.played.restore(&live_saved),
