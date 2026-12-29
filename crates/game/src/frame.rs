@@ -1050,20 +1050,22 @@ impl<'a> FrameWork<'a> {
             MovementAudioWork::Separate { movement, .. } => movement.ok_or(missing)?,
             MovementAudioWork::Touchdown(input) => input.movement_frame(),
         };
-        if let Some(figure) = self.world.figure.as_ref()
-            && frame.inputs.sprite_before_movement != figure.sprite
+        match self
+            .world
+            .figure
+            .as_ref()
+            .filter(|figure| frame.inputs.sprite_before_movement != figure.sprite)
         {
-            Err(ProductionFault::Unsupported(
+            Some(_) => Err(ProductionFault::Unsupported(
                 Unsupported::MovementTouchdownCurrent,
-            ))
-        } else {
-            movement::advance_scoped(
+            )),
+            None => movement::advance_scoped(
                 state,
                 (content, &self.rules.movement),
                 &frame.inputs,
                 &frame.world.room(),
             )?
-            .map_err(ProductionFault::Movement)
+            .map_err(ProductionFault::Movement),
         }
     }
 

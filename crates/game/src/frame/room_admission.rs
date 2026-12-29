@@ -515,10 +515,20 @@ fn same_format(
 }
 
 const fn cartridge_fault(fault: front_end::Fault) -> played::Fault {
-    if let front_end::Fault::Cartridge(cartridge_fault) = fault {
-        played::Fault::Cartridge(cartridge_fault)
-    } else {
-        played::Fault::CartridgeReceipt
+    match fault {
+        front_end::Fault::Cartridge(cartridge_fault) => played::Fault::Cartridge(cartridge_fault),
+        front_end::Fault::CheckpointContent
+        | front_end::Fault::CartridgeReceipt
+        | front_end::Fault::ModeEnd
+        | front_end::Fault::TwoFinished
+        | front_end::Fault::TitleLeft
+        | front_end::Fault::FileSelectLeft(_)
+        | front_end::Fault::FileUnstarted
+        | front_end::Fault::HandedOn(_)
+        | front_end::Fault::IntroLanguage
+        | front_end::Fault::IntroCoverage(_)
+        | front_end::Fault::Opening(_)
+        | front_end::Fault::Intro(_) => played::Fault::CartridgeReceipt,
     }
 }
 
