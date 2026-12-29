@@ -126,49 +126,42 @@ impl DiscoveryScene {
         )
     }
 
-    pub fn validate_production(&self) -> Result<(), ProductionRefusal> {
+    pub fn validate_production(&self) -> Result<(), ProductionError> {
         if self.fragments.len() != MOST_FRAGMENTS {
-            return Err(ProductionRefusal::FragmentCount);
+            return Err(ProductionError::FragmentCount);
         }
         if !self.shell.has_reachable_markers() {
-            return Err(ProductionRefusal::HatchMarker);
+            return Err(ProductionError::HatchMarker);
         }
         if self.fragments.iter().any(|part| !part.track.can_run_out()) {
-            return Err(ProductionRefusal::FragmentTrack);
+            return Err(ProductionError::FragmentTrack);
         }
         if self
             .droplets
             .iter()
             .any(|part| !part.track.is_repeatable_descent())
         {
-            Err(ProductionRefusal::DropletDescent)
+            Err(ProductionError::DropletDescent)
         } else if self.droplets.len() > MOST_DROPLETS {
-            Err(ProductionRefusal::DropletCount)
+            Err(ProductionError::DropletCount)
         } else {
             Ok(())
         }
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ProductionRefusal {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum ProductionError {
+    #[error("discovery fragment count")]
     FragmentCount,
+    #[error("discovery hatch marker")]
     HatchMarker,
+    #[error("discovery fragment track")]
     FragmentTrack,
+    #[error("discovery droplet descent")]
     DropletDescent,
+    #[error("production discovery exceeds the supported droplet count")]
     DropletCount,
-}
-
-impl core::fmt::Display for ProductionRefusal {
-    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        formatter.write_str(match self {
-            Self::FragmentCount => "discovery fragment count",
-            Self::HatchMarker => "discovery hatch marker",
-            Self::FragmentTrack => "discovery fragment track",
-            Self::DropletDescent => "discovery droplet descent",
-            Self::DropletCount => "production discovery exceeds the supported droplet count",
-        })
-    }
 }
 
 fn is_ended_show(steps: &[Step<Clip<SpriteRef>>]) -> bool {

@@ -10,7 +10,7 @@ use render::sprite::{
 };
 use scenes::CinematicSpritePolicy;
 use scenes::discovery::scene::{
-    DiscoveryScene, DrawingRef, PaletteRef, ProductionRefusal, SpriteRef,
+    DiscoveryScene, DrawingRef, PaletteRef, ProductionError, SpriteRef,
 };
 pub use scenes::discovery::state::{DiscoveryOrder, DiscoveryState};
 pub use scenes::discovery::{Cut, CutEnd, DiscoveryReply, DiscoveryRequest, RoomView};
@@ -27,26 +27,16 @@ pub struct Discovery {
     figures: BTreeMap<u16, Arc<SpriteFigure>>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DiscoveryRefusal {
-    Production(ProductionRefusal),
-    Picture(discovery::PictureRefusal),
-}
-
-impl From<ProductionRefusal> for DiscoveryRefusal {
-    fn from(refusal: ProductionRefusal) -> Self {
-        Self::Production(refusal)
-    }
-}
-
-impl From<discovery::PictureRefusal> for DiscoveryRefusal {
-    fn from(refusal: discovery::PictureRefusal) -> Self {
-        Self::Picture(refusal)
-    }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum DiscoveryError {
+    #[error("discovery production refused")]
+    Production(#[from] ProductionError),
+    #[error("discovery picture refused")]
+    Picture(#[from] discovery::PictureError),
 }
 
 impl Discovery {
-    pub fn new(scene: discovery::Scene) -> Result<Self, DiscoveryRefusal> {
+    pub fn new(scene: discovery::Scene) -> Result<Self, DiscoveryError> {
         scene.scene.validate_production()?;
         let figures = scene.prepare_pictures()?;
         Ok(Self {
