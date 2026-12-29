@@ -349,8 +349,7 @@ fn bullet(line: usize, text: &str) -> Option<Bullet> {
 }
 
 fn is_pascal_case(id: &str) -> bool {
-    id.starts_with(|c: char| c.is_ascii_uppercase())
-        && id.chars().all(|c| c.is_ascii_alphanumeric())
+    id.starts_with(is_capital) && id.chars().all(|c| c.is_ascii_alphanumeric())
 }
 
 fn plain(value: &str) -> String {
@@ -385,9 +384,17 @@ fn kind(word: &str) -> Option<Kind> {
     }
 }
 
+const fn is_capital(c: char) -> bool {
+    c.is_ascii_uppercase()
+}
+
+const fn is_not_letter(c: char) -> bool {
+    !c.is_ascii_alphabetic()
+}
+
 fn switch_of(line: &str) -> Option<Switch> {
     let first = line.split_whitespace().next()?;
-    match first.trim_end_matches(|c: char| !c.is_ascii_alphabetic()) {
+    match first.trim_end_matches(is_not_letter) {
         "none" | "fixed" => Some(Switch::Fixed),
         "toggle" => Some(Switch::Toggle),
         "parameter" => Some(Switch::Parameter),

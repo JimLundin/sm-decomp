@@ -85,7 +85,7 @@ pub fn burst_picture(picture: &Spritemap, origin: ScreenPoint) -> SpriteDraw {
             origin,
             palette_bits: 0,
         },
-        |row| FigureRequest::burst_piece_row(row, HIDDEN_Y),
+        hidden_burst_row,
     );
     draw
 }
@@ -193,3 +193,7 @@ impl EscapeShaft {
 
 #[cfg(test)]
 mod tests;
+
+fn hidden_burst_row(row: i32) -> i32 {
+    FigureRequest::burst_piece_row(row, HIDDEN_Y)
+}

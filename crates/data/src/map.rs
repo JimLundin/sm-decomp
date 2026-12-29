@@ -157,8 +157,7 @@ impl TryFrom<Vec<AreaMap>> for AreaMaps {
             .into_iter()
             .map(|map| insert_map(&mut by_area, map, size))
             .collect::<Result<Vec<types::Area>, AreaMapFault>>()?;
-        let grouped = by_area
-            .try_map(|area, map| map.ok_or_else(|| AreaMapFault::Missing(Area::from(area))))?;
+        let grouped = by_area.try_map(present_map)?;
         Ok(Self {
             by_area: grouped,
             order,
@@ -181,3 +180,7 @@ impl AreaMaps {
 
 #[cfg(test)]
 mod tests;
+
+fn present_map(area: types::Area, map: Option<AreaMap>) -> Result<AreaMap, AreaMapFault> {
+    map.ok_or_else(|| AreaMapFault::Missing(Area::from(area)))
+}
