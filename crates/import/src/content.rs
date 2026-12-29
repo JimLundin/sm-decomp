@@ -95,7 +95,7 @@ pub struct Places {
     pub projectile: projectile::Places,
     pub samus_poses: samus::rom_tables::records::Poses,
     pub samus_clips: samus::clips::Clips,
-    pub samus_sources: std::sync::Arc<[data::dma::GraphicsRef]>,
+    pub samus_sources: Vec<data::dma::GraphicsRef>,
     pub samus_standing_sources: data::dma::StandingStripSources,
     pub samus_tile_pointers: Vec<u16>,
 }
