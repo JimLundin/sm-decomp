@@ -687,19 +687,18 @@ impl MountedVentInput {
             self.phase,
             self.remaining,
         ) {
-            (VentOffer::Withheld, None, None, None, None) => None,
+            (VentOffer::Withheld, None, None, None, None) => Some(None),
             (VentOffer::Offered, Some(mount), Some(camera), Some(phase), Some(remaining)) => {
-                Some(OfferedVent {
+                Some(Some(OfferedVent {
                     mount: point(mount),
                     camera: point(camera),
                     phase,
                     remaining,
-                })
+                }))
             }
-            _ => {
-                panic!("only an offered turn specifies a mount, camera, phase and remaining count")
-            }
+            _ => None,
         }
+        .expect("only an offered turn specifies a mount, camera, phase and remaining count")
     }
 
     fn run(&self) -> MountedVentAfter {

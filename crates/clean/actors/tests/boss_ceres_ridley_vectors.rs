@@ -201,8 +201,7 @@ impl VectorFile {
 #[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
-    #[serde(default)]
-    placing: PlacementVisit,
+    placing: Option<PlacementVisit>,
     #[serde(rename = "source")]
     _source: Source,
     entries: Vec<String>,
@@ -216,8 +215,7 @@ struct Vector {
     stage: Option<Stage>,
     shaking: Option<u16>,
     after: Option<After>,
-    #[serde(default)]
-    ridley_placing: PlacementVisit,
+    ridley_placing: Option<PlacementVisit>,
     ridley: Option<RidleyRow>,
     baby: Option<SavedBaby>,
     passing: Option<RidleyPassage>,
@@ -250,8 +248,7 @@ struct Vector {
     shaft_after: Option<ShaftAfter>,
     lights: Option<LightsRow>,
     lights_after: Option<LightsAfter>,
-    #[serde(default)]
-    steam_placing: PlacementVisit,
+    steam_placing: Option<PlacementVisit>,
     vent: Option<VentPlaceRow>,
     vents: Option<Vec<VentRow>>,
     camera: Option<[u16; 2]>,
@@ -355,7 +352,7 @@ impl Vector {
     }
 
     const fn has_actor_expectations(&self) -> bool {
-        matches!(self.ridley_placing, PlacementVisit::Place)
+        matches!(self.ridley_placing, Some(PlacementVisit::Place))
             || self.ridley.is_some()
             || self.baby.is_some()
             || self.passing.is_some()
@@ -368,7 +365,7 @@ impl Vector {
     }
 
     const fn has_steam_expectations(&self) -> bool {
-        matches!(self.steam_placing, PlacementVisit::Place)
+        matches!(self.steam_placing, Some(PlacementVisit::Place))
             || self.vent.is_some()
             || self.vents.is_some()
             || self.camera.is_some()
@@ -872,14 +869,14 @@ fn check_door(vector: &Vector, &expected: &After) -> Option<String> {
         []
     );
     match vector.placing {
-        PlacementVisit::Place => {
+        Some(PlacementVisit::Place) => {
             let expected_after = After {
                 over: Some(expected.over.unwrap_or(DoorOwner::Doors)),
                 ..expected
             };
             door_mismatch(vector, placed(vector), expected_after)
         }
-        PlacementVisit::Turn => door_mismatch(vector, run(vector), expected),
+        None | Some(PlacementVisit::Turn) => door_mismatch(vector, run(vector), expected),
     }
 }
 
@@ -948,7 +945,7 @@ fn restore_elevator(vector: &Vector, program: &PadProgram) -> PadAndCover {
 
 fn pad_step(vector: &Vector, program: &PadProgram) -> PadAndCoverStep {
     let rules = rules(&vector.rules);
-    if matches!(vector.placing, PlacementVisit::Place) {
+    if matches!(vector.placing, Some(PlacementVisit::Place)) {
         assert_eq!(vector.pad, None, "a placing names no saved pad");
         assert_eq!(vector.cover, None, "a placing names no cover");
         assert_eq!(vector.her_y, None, "a placing names no height");
@@ -1023,7 +1020,7 @@ fn check_lights(vector: &Vector, expected: &LightsAfter) -> Option<String> {
         ]),
         []
     );
-    assert_ne!(vector.placing, PlacementVisit::Place);
+    assert_ne!(vector.placing, Some(PlacementVisit::Place));
     let row = vector
         .lights
         .as_ref()
@@ -1857,10 +1854,10 @@ fn check_ridley(vector: &Vector, expected: &RidleyAfter) -> Option<String> {
     );
     assert_ne!(
         vector.placing,
-        PlacementVisit::Place,
+        Some(PlacementVisit::Place),
         "Ridley's placing is ridley_placing"
     );
-    let actual = if matches!(vector.ridley_placing, PlacementVisit::Place) {
+    let actual = if matches!(vector.ridley_placing, Some(PlacementVisit::Place)) {
         ridley_placed(vector)
     } else {
         ridley_run(vector)
@@ -2132,7 +2129,7 @@ struct SteamStep {
 }
 
 fn steam_step(vector: &Vector, content: &VentContent) -> SteamStep {
-    if matches!(vector.steam_placing, PlacementVisit::Place) {
+    if matches!(vector.steam_placing, Some(PlacementVisit::Place)) {
         placed_steam(vector)
     } else {
         running_steam(vector, content)
@@ -2193,7 +2190,7 @@ fn check_steam(vector: &Vector, expected: &[VentAfter]) -> Option<String> {
         []
     );
     assert_eq!(vector.ridley_outcome, None);
-    assert_ne!(vector.placing, PlacementVisit::Place);
+    assert_ne!(vector.placing, Some(PlacementVisit::Place));
     let content = VentContent {
         figures: puff_figures(vector.puff_figures.as_deref().unwrap_or_default()),
         ..vent_fixture::vent_content()
@@ -2886,10 +2883,8 @@ struct FightPictureVector {
     #[serde(rename = "source")]
     _source: Source,
     entries: Vec<String>,
-    #[serde(default)]
-    placed: PlacementVisit,
-    #[serde(default)]
-    takeoff: PictureTakeoff,
+    placed: Option<PlacementVisit>,
+    takeoff: Option<PictureTakeoff>,
     before: Option<[u8; 2]>,
     after: Option<[u8; 2]>,
     speed: Option<[i16; 2]>,
@@ -3130,11 +3125,11 @@ impl FightPictureVector {
         let picture = self.inputs();
         match (&self.body_before, self.takeoff, self.placed) {
             (Some(before), _, _) => self.check_body_run(restored, before, vectors),
-            (None, PictureTakeoff::Takeoff, _) => self.check_takeoff(restored),
-            (None, PictureTakeoff::Ordinary, PlacementVisit::Place) => {
+            (None, Some(PictureTakeoff::Takeoff), _) => self.check_takeoff(restored),
+            (None, None | Some(PictureTakeoff::Ordinary), Some(PlacementVisit::Place)) => {
                 self.check_placed_run(restored)
             }
-            (None, PictureTakeoff::Ordinary, PlacementVisit::Turn) => {
+            (None, None | Some(PictureTakeoff::Ordinary), None | Some(PlacementVisit::Turn)) => {
                 self.check_still_run(restored, picture)
             }
         }
@@ -4783,9 +4778,8 @@ enum TailAudio {
     Swish,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum PlacementVisit {
-    #[default]
     Turn,
     Place,
 }
@@ -4815,9 +4809,8 @@ enum WarningPassage {
     Through,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum PictureTakeoff {
-    #[default]
     Ordinary,
     Takeoff,
 }
