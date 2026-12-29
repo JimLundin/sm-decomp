@@ -555,22 +555,7 @@ fn fresh_arrival_keeps_transfer_progress_with_display_discarded() -> Result<(), 
             place: place.borrowed(),
         }
         .fields(&mut run)?;
-        let pair = run.paired_gameplay.as_ref().expect("fresh Arrival pair");
-        let right = room(&pair.right)?;
-        assert_eq!(
-            right.video.standard_objects(),
-            run.view()?.video.standard_objects()
-        );
-        assert!(
-            right.video.video.memory == initial,
-            "discarded Arrival picture at {cut}"
-        );
-        if cut < 192 {
-            assert_eq!(
-                right.video.staged_enemy_tiles(),
-                run.view()?.video.staged_enemy_tiles()
-            );
-        }
+        check_discarded_arrival(&run, &initial, cut)?;
         cursor.finish(current);
     }
     assert_ne!(
@@ -583,6 +568,30 @@ fn fresh_arrival_keeps_transfer_progress_with_display_discarded() -> Result<(), 
     Ok(())
 }
 
+fn check_discarded_arrival(
+    run: &Run<'_>,
+    initial: &game::state::video::VideoMemory,
+    cut: u64,
+) -> Result<(), Outcome> {
+    let pair = run.paired_gameplay.as_ref().expect("fresh Arrival pair");
+    let right = room(&pair.right)?;
+    assert_eq!(
+        right.video.standard_objects(),
+        run.view()?.video.standard_objects()
+    );
+    assert!(
+        right.video.video.memory == *initial,
+        "discarded Arrival picture at {cut}"
+    );
+    if cut < 192 {
+        assert_eq!(
+            right.video.staged_enemy_tiles(),
+            run.view()?.video.staged_enemy_tiles()
+        );
+    }
+    Ok(())
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(), Outcome> {
@@ -591,36 +600,12 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
     let controller = seed_controller(&previous)?;
     let mut cursor = super::super::super::RoomTurnCursor::new(previous, controller);
     for cut in 1..=442 {
-        let current = rows.record(cut)?;
-        let place = rows.place(cut)?;
-        let turn = Turn {
-            controller: cursor.controller,
-            previous: &cursor.previous,
-            current: &current,
-            cut,
-            place: place.borrowed(),
-        };
-        let _ = turn
-            .fields(&mut run)
-            .inspect_err(|error| report_pair(cut, place.borrowed(), error))?;
-        cursor.finish(current);
+        let _ = paired_turn(&mut run, &mut rows, &mut cursor, cut)?;
     }
     run.paired_gameplay = Some(Witness::new(&run, 442, None)?);
     let initial_light = run.view()?.video.video.committed.brightness;
     for cut in 443..=518 {
-        let current = rows.record(cut)?;
-        let place = rows.place(cut)?;
-        let turn = Turn {
-            controller: cursor.controller,
-            previous: &cursor.previous,
-            current: &current,
-            cut,
-            place: place.borrowed(),
-        };
-        let local = place.local_cut;
-        let _ = turn
-            .fields(&mut run)
-            .inspect_err(|error| report_pair(cut, place.borrowed(), error))?;
+        let local = paired_turn(&mut run, &mut rows, &mut cursor, cut)?;
         if matches!(local, 200 | 239) {
             restore_front_pair(&mut run, cut)?;
         }
@@ -630,7 +615,6 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
             right.video.video.committed.brightness, initial_light,
             "discarded Blackout brightness at {cut}"
         );
-        cursor.finish(current);
     }
     let pair = run.paired_gameplay.as_ref().expect("live Blackout pair");
     assert_ne!(run.view()?.state.blackout, None);
@@ -640,6 +624,28 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
     );
     assert_ne!(run.view()?.video.video.committed.brightness, initial_light);
     Ok(())
+}
+
+fn paired_turn(
+    run: &mut Run<'_>,
+    rows: &mut crate::replay::played::rows::Rows<'_>,
+    cursor: &mut super::super::super::RoomTurnCursor,
+    cut: u64,
+) -> Result<u64, Outcome> {
+    let current = rows.record(cut)?;
+    let place = rows.place(cut)?;
+    let turn = Turn {
+        controller: cursor.controller,
+        previous: &cursor.previous,
+        current: &current,
+        cut,
+        place: place.borrowed(),
+    };
+    let _ = turn
+        .fields(run)
+        .inspect_err(|error| report_pair(cut, place.borrowed(), error))?;
+    cursor.finish(current);
+    Ok(place.local_cut)
 }
 
 fn report_pair(cut: u64, place: RowLocation<&str>, error: &Outcome) {
