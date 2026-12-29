@@ -23,7 +23,7 @@ impl ReachedRow {
     }
 }
 
-#[cfg_attr(test, derive(Debug, PartialEq, Eq))]
+#[derive(Debug, PartialEq, Eq)]
 struct RowPosition {
     index: usize,
     local: u64,
