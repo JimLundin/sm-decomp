@@ -304,7 +304,8 @@ struct JumpHistory {
 struct HistoryTable {
     frames: u16,
     last_draw_held: JumpButton,
-    landed_or_ended: FrameBefore,
+    #[serde(rename = "landed_or_ended")]
+    handover: FrameBefore,
 }
 
 impl HistoryTable {
@@ -312,7 +313,7 @@ impl HistoryTable {
         DrawnJumpHistory {
             jump_held: JumpHeld {
                 frames: Wrapping(self.frames),
-                before: self.landed_or_ended,
+                before: self.handover,
             },
             last_draw: self.last_draw_held,
         }
@@ -655,7 +656,7 @@ struct WorldTable {
     floor_top: Option<u32>,
     wall_right: Option<u32>,
     ceiling_bottom: Option<u32>,
-    slope_floor: Option<OneOrMore<SlopeTable>>,
+    slope_floor: Option<Repeated<SlopeTable>>,
     slope_ceiling: Option<SlopeTable>,
     solid_block: Option<[u16; 2]>,
     stepped: Option<SteppedTable>,
@@ -672,7 +673,7 @@ struct WorldTable {
 
 #[derive(Deserialize, Clone)]
 #[serde(untagged)]
-enum OneOrMore<T> {
+enum Repeated<T> {
     One(T),
     More(Vec<T>),
 }
@@ -722,8 +723,8 @@ struct Before {
     falling: VerticalFall,
     #[serde(default)]
     jump_held: u16,
-    #[serde(default = "no_handover")]
-    landed_or_ended: FrameBefore,
+    #[serde(default = "no_handover", rename = "landed_or_ended")]
+    handover: FrameBefore,
     #[serde(default = "dash_off")]
     dashing: Dashing,
     knockback: Option<KnockbackTable>,
@@ -763,7 +764,8 @@ struct After {
     bounces: Option<u8>,
     pose: Option<PoseTable>,
     jump_held: Option<u16>,
-    landed_or_ended: Option<FrameBefore>,
+    #[serde(rename = "landed_or_ended")]
+    handover: Option<FrameBefore>,
     placed: Option<Observation<Fixed>>,
     rising: Option<types::motion::Ascent>,
     skidding: Option<player::movement::Skid>,
@@ -776,7 +778,8 @@ struct After {
     dash_lost: Option<player::appearance::DashEnd>,
     handed_over: Option<player::movement::AnimationHandover>,
     heading_down: Option<player::appearance::DrawVerticalHeading>,
-    speed_y_after_moves: Option<Signed>,
+    #[serde(rename = "speed_y_after_moves")]
+    moved_speed_y: Option<Signed>,
     knockback: Option<AfterKnockback>,
     falling: Option<VerticalFall>,
     motion: Option<MotionName>,
@@ -799,7 +802,7 @@ impl After {
             motion: self.motion,
             seated: self.seated,
             jump_held: self.jump_held,
-            landed_or_ended: self.landed_or_ended,
+            handover: self.handover,
             knockback_time: k.and_then(|knockback| knockback.time),
             knockback_side: k.and_then(|knockback| knockback.side),
             knockback_push: k.and_then(|knockback| knockback.push),
@@ -945,7 +948,8 @@ fn show_floor(response: Option<player::movement::FloorResponse>) -> String {
 enum TouchdownCueName {
     SpinEnded,
     ScrewAttackEnded,
-    SamusLandedOrWallJumped,
+    #[serde(rename = "SamusLandedOrWallJumped")]
+    Landed,
     SamusLandedHard,
 }
 
@@ -955,7 +959,7 @@ fn expected_sound(identity: TouchdownCueName) -> EffectOffer {
             EffectOffer::new(CueId::SpinEnded, EffectOccasion::Touchdown)
         }
         TouchdownCueName::ScrewAttackEnded => EffectOffer::usual(CueId::ScrewAttackEnded),
-        TouchdownCueName::SamusLandedOrWallJumped => EffectOffer::usual(CueId::Land),
+        TouchdownCueName::Landed => EffectOffer::usual(CueId::Land),
         TouchdownCueName::SamusLandedHard => EffectOffer::usual(CueId::HardLand),
     }
 }
@@ -1358,9 +1362,11 @@ enum CellKind {
     AirWithSpikes,
     BreaksToShots,
     HoldsGrapple,
-    AirShotsActOn,
+    #[serde(rename = "AirShotsActOn")]
+    ShotAir,
     BreaksToBombs,
-    AirBombsActOn,
+    #[serde(rename = "AirBombsActOn")]
+    BombedAir,
     ReactingBlock,
     ReactingAir,
     StandIn,
@@ -1371,8 +1377,8 @@ impl CellKind {
         match self {
             Self::DoorToRoom
             | Self::AirWithSpikes
-            | Self::AirShotsActOn
-            | Self::AirBombsActOn
+            | Self::ShotAir
+            | Self::BombedAir
             | Self::ReactingAir => Block::Air,
             Self::DoorToNowhere | Self::Spikes | Self::BreaksToShots | Self::HoldsGrapple => {
                 Block::Solid
@@ -1410,7 +1416,8 @@ impl EndName {
 #[serde(rename_all = "snake_case")]
 enum MetName {
     AnimationEnd,
-    AnimationEndUnlessJump,
+    #[serde(rename = "animation_end_unless_jump")]
+    EndUnlessJump,
     Floor,
     NoFloor,
     Nothing,
@@ -1444,7 +1451,7 @@ impl MetName {
     const fn stimulus(self) -> PoseStimulus {
         match self {
             Self::AnimationEnd => PoseStimulus::Animation(ClipEnd::End),
-            Self::AnimationEndUnlessJump => PoseStimulus::Animation(ClipEnd::EndUnlessJump),
+            Self::EndUnlessJump => PoseStimulus::Animation(ClipEnd::EndUnlessJump),
             Self::Floor => PoseStimulus::Contact(Met::Floor),
             Self::NoFloor => PoseStimulus::Contact(Met::NoFloor),
             Self::Nothing => PoseStimulus::Neither,
@@ -1704,8 +1711,8 @@ fn room(world: &WorldTable) -> Room {
 fn world_blocks(world: &WorldTable) -> Vec<SpanCell> {
     let cells = world.cells.iter().map(table_cell);
     let floors = match &world.slope_floor {
-        Some(OneOrMore::One(one)) => core::slice::from_ref(one),
-        Some(OneOrMore::More(more)) => more.as_slice(),
+        Some(Repeated::One(one)) => core::slice::from_ref(one),
+        Some(Repeated::More(more)) => more.as_slice(),
         None => &[],
     };
     cells
@@ -1748,7 +1755,7 @@ fn start(before: &Before, pose: Pose) -> Samus {
     let phase = start_phase(before, pose, speed_y);
     let jump_held = JumpHeld {
         frames: Wrapping(before.jump_held),
-        before: before.landed_or_ended,
+        before: before.handover,
     };
     Samus {
         position: Position { x, y },
@@ -2353,7 +2360,7 @@ struct ExpectedState {
     motion: Option<MotionName>,
     seated: Option<Seat>,
     jump_held: Option<u16>,
-    landed_or_ended: Option<FrameBefore>,
+    handover: Option<FrameBefore>,
     knockback_time: Option<PushTime>,
     knockback_side: Option<Side>,
     knockback_push: Option<PushName>,
@@ -2429,7 +2436,7 @@ fn push_memory(e: &ExpectedState, samus: &Samus) -> [Compared; 5] {
         ),
         part(
             "landed_or_ended",
-            e.landed_or_ended,
+            e.handover,
             samus.jump_held.before,
             debug_value,
         ),
@@ -2600,7 +2607,7 @@ fn for_her_animation(after: &After, outcome: &Outcome) -> Vec<Compared> {
         ),
         Compared::new(
             "speed_y_after_moves",
-            after.speed_y_after_moves.map(Signed::show),
+            after.moved_speed_y.map(Signed::show),
             speed_y(outcome.speed_y_after).show(),
         ),
     ])
@@ -2850,7 +2857,7 @@ fn a_stepped_block_has_two_rows_of_two_known_quarters() {
     }
 }
 
-const C_WALL_UNTIL_NEXT_POSE: &str = r#"
+const WALL_HOLD_TABLE: &str = r#"
 id = "C-wall"
 source = "constructed"
 entries = ["WallsAndCeilings"]
@@ -2996,13 +3003,13 @@ fn every_rules_key_is_applied() {
 #[test]
 fn a_vector_missing_a_body_is_refused() {
     let given = format!(
-        "{C_WALL_UNTIL_NEXT_POSE}{}\nafter = {{}}\n",
+        "{WALL_HOLD_TABLE}{}\nafter = {{}}\n",
         r#"next_pose = { body = "Upright", action = "AgainstWall", facing = "Right", radius = [5, 21] }"#
     );
     let with_body: Vector = toml::from_str(&given).expect("C-wall reads");
     assert_eq!(run(&with_body), Vec::<String>::new());
     let missing: Vector =
-        toml::from_str(&format!("{C_WALL_UNTIL_NEXT_POSE}after = {{}}\n")).expect("it reads");
+        toml::from_str(&format!("{WALL_HOLD_TABLE}after = {{}}\n")).expect("it reads");
     let misses = run(&missing);
     assert_ne!(
         misses.iter().position(|m| m.contains("not given")),
@@ -4723,7 +4730,8 @@ struct WholeState {
     motion: MotionName,
     seated: Seat,
     jump_held: u16,
-    landed_or_ended: FrameBefore,
+    #[serde(rename = "landed_or_ended")]
+    handover: FrameBefore,
     last_draw_held: JumpButton,
     knockback: KnockbackTable,
     getaway: GetawaySide,
@@ -4748,7 +4756,7 @@ impl WholeState {
             motion: Some(self.motion),
             seated: Some(self.seated),
             jump_held: Some(self.jump_held),
-            landed_or_ended: Some(self.landed_or_ended),
+            handover: Some(self.handover),
             knockback_time: Some(self.knockback.time),
             knockback_side: Some(self.knockback.side),
             knockback_push: Some(self.knockback.push),
@@ -4768,7 +4776,7 @@ impl WholeState {
             bounces: self.bounces,
             falling: self.falling,
             jump_held: self.jump_held,
-            landed_or_ended: self.landed_or_ended,
+            handover: self.handover,
             dashing: self.dashing,
             knockback: Some(self.knockback),
             motion: Some(self.motion),
