@@ -9,7 +9,7 @@ use entry_fixture::Entry;
 use flow::modes::{Admission, FirstWork, HandOn, Mode, ModeEnd, file_start_end, hand_on};
 use mode_report::Report;
 use render::light::FadeCount;
-use scenes::file_select::{self, CopyAndClear, FileSelectStage, MenuItem, MenuPhase, MenuState};
+use scenes::file_select::{self, FileEdits, FileSelectStage, MenuItem, MenuPhase, MenuState};
 use scenes::menu::FrameEnd;
 use scenes::options::{FileStart, MenuBegins, WayOut, begin};
 use serde::Deserialize;
@@ -160,7 +160,7 @@ fn options_entry_stage() -> FileSelectStage {
     FileSelectStage::Menu(MenuState {
         phase: MenuPhase::Out(file_select::WayOut::OptionsBegin),
         cursor: MenuItem::File(Slot::First),
-        copy_and_clear: CopyAndClear::Offered,
+        file_edits: FileEdits::Offered,
         fade_wait: FadeCount::ZERO,
     })
 }

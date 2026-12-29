@@ -10,7 +10,7 @@ use scenes::file_select::{
     Beginning, FileSelectReport, FrameOfWork, Rules, SaveMemory, UnsupportedWayOut,
     begin_after_title, frame_end,
 };
-use scenes::file_select::{CopyAndClear, HelmetTurn, MenuItem, MenuPhase, TurnLeft, WayOut};
+use scenes::file_select::{FileEdits, HelmetTurn, MenuItem, MenuPhase, TurnLeft, WayOut};
 use scenes::file_select::{FileSelectStage, FileSelectState, MenuPace, MenuState};
 use scenes::menu::FrameEnd;
 use scenes::title::{DemoCountdown, TitleStage, TitleState};
@@ -20,7 +20,7 @@ use types::file_select::{LoadStep, Slot};
 use types::{ControllerButton, Set};
 
 const LOAD_ENDING_STEP: u8 = 4;
-const UNSTATED_OFFER: CopyAndClear = CopyAndClear::NotOffered;
+const UNSTATED_OFFER: FileEdits = FileEdits::NotOffered;
 const UNSTATED_WAIT: FadeCount = FadeCount::ZERO;
 const UNSTATED_COUNTDOWN: DemoCountdown = DemoCountdown::RAN_OUT;
 
@@ -54,7 +54,7 @@ struct Before {
     load_step: Option<u8>,
     screen: ScreenRow,
     cursor: Option<String>,
-    copy_and_clear: Option<CopyAndClear>,
+    file_edits: Option<FileEdits>,
     fade_wait: Option<u16>,
     chosen: Option<String>,
     turn_left: Option<u8>,
@@ -67,7 +67,7 @@ struct After {
     load_step: Option<u8>,
     screen: Option<ScreenRow>,
     cursor: Option<String>,
-    copy_and_clear: Option<CopyAndClear>,
+    file_edits: Option<FileEdits>,
     fade_wait: Option<u16>,
     chosen: Option<String>,
     turn_left: Option<u8>,
@@ -108,7 +108,7 @@ struct Flat {
     load_step: Option<u8>,
     screen: ScreenRow,
     cursor: Option<String>,
-    copy_and_clear: Option<CopyAndClear>,
+    file_edits: Option<FileEdits>,
     fade_wait: Option<u16>,
     chosen: Option<String>,
     turn_left: Option<u8>,
@@ -319,7 +319,7 @@ fn state(before: &Before) -> FileSelectState {
                     .as_deref()
                     .expect("a cursor once the menu is ready"),
             ),
-            copy_and_clear: before.copy_and_clear.unwrap_or(UNSTATED_OFFER),
+            file_edits: before.file_edits.unwrap_or(UNSTATED_OFFER),
             fade_wait: fade_wait(before),
         }),
     };
@@ -360,7 +360,7 @@ fn flat(model: FileSelectState) -> Flat {
             load_step: Some(load_step_number(step)),
             screen,
             cursor: None,
-            copy_and_clear: None,
+            file_edits: None,
             fade_wait: None,
             chosen: None,
             turn_left: None,
@@ -381,7 +381,7 @@ fn flat_menu(menu: MenuState, screen: ScreenRow) -> Flat {
         load_step,
         screen,
         cursor: Some(item_name(menu.cursor)),
-        copy_and_clear: Some(menu.copy_and_clear),
+        file_edits: Some(menu.file_edits),
         fade_wait: Some(menu.fade_wait.get()),
         chosen,
         turn_left,
@@ -506,9 +506,9 @@ fn state_failures(after: &After, state: &Flat) -> Vec<String> {
         compare("screen", after.screen.as_ref(), Some(&state.screen)),
         compare("cursor", after.cursor.as_ref(), state.cursor.as_ref()),
         compare(
-            "copy_and_clear",
-            after.copy_and_clear.as_ref(),
-            state.copy_and_clear.as_ref(),
+            "file_edits",
+            after.file_edits.as_ref(),
+            state.file_edits.as_ref(),
         ),
         compare(
             "fade_wait",

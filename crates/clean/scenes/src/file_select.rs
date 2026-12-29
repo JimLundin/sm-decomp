@@ -14,7 +14,7 @@ mod state;
 pub use begin::{Beginning, begin_after_title};
 pub use frame::frame_end;
 pub use input::SaveMemory;
-pub use phase::{CopyAndClear, HelmetTurn, MenuItem, MenuPhase, TurnLeft, WayOut};
+pub use phase::{FileEdits, HelmetTurn, MenuItem, MenuPhase, TurnLeft, WayOut};
 pub use report::{FileSelectReport, FrameOfWork, UnsupportedWayOut};
 pub use rules::Rules;
 pub use state::{FileSelectStage, FileSelectState, MenuPace, MenuState};

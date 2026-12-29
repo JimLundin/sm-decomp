@@ -787,7 +787,7 @@ fn file_stage(out: file_select::WayOut) -> FileSelectStage {
     FileSelectStage::Menu(MenuState {
         phase: MenuPhase::Out(out),
         cursor: file_select::MenuItem::File(types::file_select::Slot::First),
-        copy_and_clear: file_select::CopyAndClear::Offered,
+        file_edits: file_select::FileEdits::Offered,
         fade_wait: FadeCount::ZERO,
     })
 }

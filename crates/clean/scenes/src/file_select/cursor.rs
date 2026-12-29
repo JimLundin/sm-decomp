@@ -1,4 +1,4 @@
-use crate::file_select::phase::{CopyAndClear, MenuItem};
+use crate::file_select::phase::{FileEdits, MenuItem};
 use types::{Set, file_select::Slot};
 
 use crate::menu::{self, CursorStep};
@@ -9,11 +9,11 @@ struct Skip {
 }
 
 #[must_use]
-pub(crate) fn stepped(from: MenuItem, step: CursorStep, offer: CopyAndClear) -> MenuItem {
+pub(crate) fn stepped(from: MenuItem, step: CursorStep, offer: FileEdits) -> MenuItem {
     let next = menu::neighbour(&MenuItem::TOP_TO_BOTTOM, from, step);
     match offer {
-        CopyAndClear::Offered => next,
-        CopyAndClear::NotOffered => past_skips(next, step),
+        FileEdits::Offered => next,
+        FileEdits::NotOffered => past_skips(next, step),
     }
 }
 
@@ -48,10 +48,10 @@ pub(crate) fn starting_item(last_chosen: Option<Slot>) -> MenuItem {
 }
 
 #[must_use]
-pub(crate) fn offer(files: Set<Slot>) -> CopyAndClear {
+pub(crate) fn offer(files: Set<Slot>) -> FileEdits {
     if files.is_empty() {
-        CopyAndClear::NotOffered
+        FileEdits::NotOffered
     } else {
-        CopyAndClear::Offered
+        FileEdits::Offered
     }
 }
