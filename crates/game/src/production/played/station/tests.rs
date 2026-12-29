@@ -126,8 +126,10 @@ fn locked_shaft_room() -> super::super::State {
 
 #[test]
 fn a_locked_player_has_no_movement_receipt_but_the_population_runs_once() {
-    use crate::production::played::Frame;
+    use crate::production::played::frame::RoomTurnFrame;
+    use crate::production::played::room_video::RoomVideo;
     use crate::production::played::tests::{clock, hud_frame, inputs};
+    use crate::production::played::{Frame, PictureSinks};
     use session::progress::Progress;
 
     let room = locked_shaft_room();
@@ -136,16 +138,19 @@ fn a_locked_player_has_no_movement_receipt_but_the_population_runs_once() {
     let mut sound = ::play::RoomSound::new(room.effect_sender(&data).unwrap());
     let candidate = room
         .run_room_turn(
-            (
-                Frame {
+            &RoomTurnFrame {
+                room_video: &mut RoomVideo::default(),
+                clock: &mut clock(),
+                progress: &mut Progress::default(),
+                turn: Frame {
                     inputs: &inputs(types::button::RIGHT),
                     passing: &passing(),
                     hud: &hud_frame(),
                 },
-                clock(),
-                &Progress::default(),
-            ),
-            (&data, &rules()),
+                content: &data,
+                rules: &rules(),
+                sinks: PictureSinks::ENCODE,
+            },
             &mut sound,
         )
         .unwrap();

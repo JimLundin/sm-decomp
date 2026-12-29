@@ -1,8 +1,9 @@
 use super::{Begun, Readiness, State};
+use crate::production::played::frame::RoomTurnFrame;
 use crate::production::played::passage::{Admitted, Passing, Timing};
 use crate::production::played::room_video::RoomVideo;
 use crate::production::played::tests::{clock, content, hud_frame, inputs, passing, rules, state};
-use crate::production::played::{Content, Fault, Frame, Outputs};
+use crate::production::played::{Content, Fault, Frame, Outputs, PictureSinks};
 use core::num::Wrapping;
 use render::light::{Level, ScreenLight};
 use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};
@@ -75,11 +76,19 @@ impl ArrivalCut {
         passing: &Passing,
         content: &Content,
     ) -> Result<Outputs, Fault> {
-        state.prepare(
-            (&mut self.room_video, &mut self.clock, &self.progress),
-            passing,
-            (content, &rules(), super::super::RoomDisplay::Encode),
-        )
+        state.prepare(&mut RoomTurnFrame {
+            room_video: &mut self.room_video,
+            clock: &mut self.clock,
+            progress: &mut self.progress,
+            turn: Frame {
+                inputs: &inputs(types::Buttons::default()),
+                passing,
+                hud: &hud_frame(),
+            },
+            content,
+            rules: &rules(),
+            sinks: PictureSinks::ENCODE,
+        })
     }
 
     fn step(
@@ -88,11 +97,15 @@ impl ArrivalCut {
         frame: Frame<'_>,
         content: &Content,
     ) -> Result<Outputs, Fault> {
-        state.step(
-            (&mut self.room_video, &mut self.clock, &mut self.progress),
-            frame,
-            (content, &rules()),
-        )
+        state.step(RoomTurnFrame {
+            room_video: &mut self.room_video,
+            clock: &mut self.clock,
+            progress: &mut self.progress,
+            turn: frame,
+            content,
+            rules: &rules(),
+            sinks: PictureSinks::ENCODE,
+        })
     }
 
     fn frame(

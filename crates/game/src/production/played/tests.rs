@@ -1,12 +1,14 @@
+use super::passage::Timing;
 use super::{
     ColourGroup, Content, Fault, Figure, HudFrame, Inputs, Outputs, Palettes, Passing,
-    PictureSinks, Progress, RoomDisplay, RoomVideo, Rules, State, Timing, UnproducedInput, arrival,
-    frame, front_end, passage, station,
+    PictureSinks, Progress, RoomDisplay, RoomVideo, Rules, State, UnproducedInput, arrival, frame,
+    front_end, passage, station,
 };
 use crate::production::FigureClip;
 use crate::production::RoomSnapshot;
 use crate::production::animation::AppearanceContent;
 use crate::production::content::MovementContent;
+use crate::production::played::frame::RoomTurnFrame;
 use crate::production::played::{CameraFrame, Frame};
 use crate::production::room_loading::Rooms;
 use crate::production::tests::{fixtures, terrain_cells};
@@ -665,15 +667,19 @@ pub(super) fn play_with(
     let mut room_video = super::room_video::RoomVideo::default();
     let mut progress = Progress::default();
     state.station.enter_stage(ceres);
-    state.step(
-        (&mut room_video, clock, &mut progress),
-        Frame {
+    state.step(RoomTurnFrame {
+        room_video: &mut room_video,
+        clock,
+        progress: &mut progress,
+        turn: Frame {
             inputs: &inputs(held),
             passing: &passing(),
             hud: &hud_frame(),
         },
-        (content, &rules()),
-    )
+        content,
+        rules: &rules(),
+        sinks: PictureSinks::ENCODE,
+    })
 }
 
 pub(in crate::production) fn doors_at(phase: rooms::doors::Phase) -> Doors {
@@ -775,15 +781,19 @@ impl RoomFixture {
 
     fn play(&mut self, inputs: &Inputs, passing: &Passing, content: &Content) -> Outputs {
         self.state
-            .step(
-                (&mut self.room_video, &mut self.clock, &mut self.progress),
-                Frame {
+            .step(RoomTurnFrame {
+                room_video: &mut self.room_video,
+                clock: &mut self.clock,
+                progress: &mut self.progress,
+                turn: Frame {
                     inputs,
                     passing,
                     hud: &hud_frame(),
                 },
-                (content, &rules()),
-            )
+                content,
+                rules: &rules(),
+                sinks: PictureSinks::ENCODE,
+            })
             .unwrap()
     }
 }
