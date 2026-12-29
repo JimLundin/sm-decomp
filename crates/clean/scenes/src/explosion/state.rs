@@ -4,7 +4,7 @@ use enum_map::{Enum, EnumMap};
 use render::light::{FadeCount, ScreenLight};
 use serde::{Deserialize, Serialize};
 
-use crate::refusal::SceneDataFault;
+use crate::refusal::SceneDataError;
 use types::program::Frames;
 
 use render::colour_effects::ColourEffectRef;
@@ -177,11 +177,11 @@ impl BurstTrack {
     pub fn new(
         program: program::Program<Clip<BurstShow>>,
         palette: PictureColours,
-    ) -> Result<Self, SceneDataFault> {
+    ) -> Result<Self, SceneDataError> {
         let BurstPass { shows, .. } =
-            burst_pass(program.steps()).ok_or(SceneDataFault::BurstTrackShape)?;
+            burst_pass(program.steps()).ok_or(SceneDataError::BurstTrackShape)?;
         match shows {
-            PassShows::Refused => Err(SceneDataFault::BurstTrackShows),
+            PassShows::Refused => Err(SceneDataError::BurstTrackShows),
             PassShows::Shows => Ok(Self { program, palette }),
         }
     }
@@ -268,7 +268,7 @@ struct BurstTrackContent {
 }
 
 impl TryFrom<BurstTrackContent> for BurstTrack {
-    type Error = SceneDataFault;
+    type Error = SceneDataError;
 
     fn try_from(content: BurstTrackContent) -> Result<Self, Self::Error> {
         Self::new(content.program, content.palette)

@@ -3,7 +3,7 @@ use core::fmt;
 use enum_map::EnumMap;
 use serde::{Deserialize, Serialize};
 
-use crate::refusal::SceneDataFault;
+use crate::refusal::SceneDataError;
 use render::light::{FadeCount, ScreenLight};
 use types::bounded::Bounded;
 use types::program::{self, At, Cursor, Frames, NoRow, StepIndex};
@@ -240,13 +240,13 @@ impl FadingColours {
 }
 
 impl TryFrom<Vec<FadingColour>> for FadingColours {
-    type Error = SceneDataFault;
+    type Error = SceneDataError;
 
     fn try_from(colours: Vec<FadingColour>) -> Result<Self, Self::Error> {
         colours
             .try_into()
             .map(|entries| Self(EnumMap::from_array(entries)))
-            .map_err(|_| SceneDataFault::ColourCount)
+            .map_err(|_| SceneDataError::ColourCount)
     }
 }
 
@@ -447,10 +447,10 @@ impl Glows {
 }
 
 impl TryFrom<Vec<Glow>> for Glows {
-    type Error = SceneDataFault;
+    type Error = SceneDataError;
 
     fn try_from(glows: Vec<Glow>) -> Result<Self, Self::Error> {
-        Self::new(glows).ok_or(SceneDataFault::GlowCount)
+        Self::new(glows).ok_or(SceneDataError::GlowCount)
     }
 }
 
@@ -545,10 +545,10 @@ impl StageWait {
 }
 
 impl TryFrom<u16> for StageWait {
-    type Error = SceneDataFault;
+    type Error = SceneDataError;
 
     fn try_from(frames: u16) -> Result<Self, Self::Error> {
-        Self::new(frames).ok_or(SceneDataFault::StageWait)
+        Self::new(frames).ok_or(SceneDataError::StageWait)
     }
 }
 

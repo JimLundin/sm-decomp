@@ -28,7 +28,7 @@ use scenes::explosion::{
     FrameAdvance, HandOn, MapRegion, OriginOutsideRows, PublishedPicture, Rules,
     SceneDrawDescription, SceneEvent, StationObservation, StationState, backdrop_frame,
 };
-use scenes::refusal::SceneDataFault;
+use scenes::refusal::SceneDataError;
 use scenes::zebes;
 use scenes::zebes::content::SubtitleChoice;
 use serde::{Deserialize, Serialize};
@@ -2402,7 +2402,7 @@ fn burst_repeat(from: usize, times: u16) -> program::Step<clip::Clip<BurstShow>>
 struct MalformedBurst {
     case: String,
     program: program::Program<clip::Clip<BurstShow>>,
-    fault: SceneDataFault,
+    fault: SceneDataError,
 }
 
 fn blank_show() -> program::Step<clip::Clip<BurstShow>> {
@@ -2414,7 +2414,7 @@ fn first_repeat() -> program::Step<clip::Clip<BurstShow>> {
 }
 
 fn malformed(
-    fault: SceneDataFault,
+    fault: SceneDataError,
     case: &str,
     rows: Vec<program::Step<clip::Clip<BurstShow>>>,
 ) -> MalformedBurst {
@@ -2428,7 +2428,7 @@ fn malformed(
 fn unshaped_bursts() -> [MalformedBurst; 5] {
     use program::Step;
 
-    let unshaped = |case, rows| malformed(SceneDataFault::BurstTrackShape, case, rows);
+    let unshaped = |case, rows| malformed(SceneDataError::BurstTrackShape, case, rows);
     [
         unshaped("no rows", Vec::new()),
         unshaped("no end", Vec::from([blank_show()])),
@@ -2450,7 +2450,7 @@ fn unshaped_bursts() -> [MalformedBurst; 5] {
 fn untimed_bursts() -> [MalformedBurst; 6] {
     use program::Step;
 
-    let untimed = |case, rows| malformed(SceneDataFault::BurstTrackShows, case, rows);
+    let untimed = |case, rows| malformed(SceneDataError::BurstTrackShows, case, rows);
     [
         untimed("no shows", Vec::from([Step::End])),
         untimed("empty repeat", Vec::from([first_repeat(), Step::End])),

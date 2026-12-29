@@ -1,25 +1,19 @@
-use core::fmt;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SceneDataFault {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum SceneDataError {
+    #[error("the scene has 256 colours")]
     ColourCount,
+    #[error("at most 8 letters glow")]
     GlowCount,
+    #[error("the stage's wait is 0 to 32,768, or 65,535")]
     StageWait,
+    #[error("a cohort holds too many pieces")]
     CohortSize,
+    #[error(
+        "a burst track must have timed shows, an optional repeat from the first show, and an end"
+    )]
     BurstTrackShape,
+    #[error(
+        "a burst track must have timed shows, an optional repeat from the first show, and an end"
+    )]
     BurstTrackShows,
-}
-
-impl fmt::Display for SceneDataFault {
-    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
-        out.write_str(match self {
-            Self::ColourCount => "the scene has 256 colours",
-            Self::GlowCount => "at most 8 letters glow",
-            Self::StageWait => "the stage's wait is 0 to 32,768, or 65,535",
-            Self::CohortSize => "a cohort holds too many pieces",
-            Self::BurstTrackShape | Self::BurstTrackShows => {
-                "a burst track must have timed shows, an optional repeat from the first show, and an end"
-            }
-        })
-    }
 }
