@@ -1,6 +1,6 @@
 use super::{
-    CERES_ELEVATOR_ROOM, DEAD_SCIENTIST_ROOM, MAGNET_STAIRS_ROOM, Refused, Upload, Why,
-    effect_bank, resident_ceres, selection_fault,
+    CERES_ELEVATOR_ROOM, DEAD_SCIENTIST_ROOM, MAGNET_STAIRS_ROOM, Refused, ResidentAudio, Upload,
+    Why, effect_bank, resident_ceres, selection_fault,
 };
 use data::assets::audio::{CueId, SoundGroup, Unfit, cue_name};
 
@@ -11,21 +11,25 @@ fn corridor_carries_the_arrangement_selected_at_its_entrance() {
     let opening = resident_ceres(&rom, CERES_ELEVATOR_ROOM).unwrap();
     let carried = resident_ceres(&rom, MAGNET_STAIRS_ROOM).unwrap();
     let entered = resident_ceres(&rom, DEAD_SCIENTIST_ROOM).unwrap();
-    assert_eq!(opening, carried);
-    assert_eq!(opening, entered);
+    assert!(
+        opening.eq(&carried),
+        "the corridor music differs from its entrance"
+    );
+    assert!(
+        opening.eq(&entered),
+        "the entered room's music differs from its entrance"
+    );
     assert_eq!(opening.music_reply.original_byte, 6);
     assert_eq!(opening.content.tracks.len(), 2);
     assert_eq!(opening.content.effects.len(), 8);
     assert_eq!(opening.aliases.len(), 8);
     assert_ne!(opening.aliases.get("Spin"), None);
     assert_ne!(opening.aliases.get("EndSpin"), None);
-    assert_eq!(opening.content.effect_bank, effect_bank(&rom).unwrap());
-    assert_eq!(
-        opening.content.effect_bank.queue(CueId::ShaftExplosion),
-        Ok(SoundGroup::Ambient)
+    assert!(
+        opening.content.effect_bank.eq(&effect_bank(&rom).unwrap()),
+        "the resident effect bank differs from the cartridge's"
     );
-    assert_eq!(opening.content.effects.get(&CueId::ShaftExplosion), None);
-    assert_eq!(opening.aliases.get(cue_name(CueId::ShaftExplosion)), None);
+    check_the_shaft_explosion_is_queued_without_a_resident_clip(&opening);
     assert_eq!(opening.fits(), Ok(()));
     let mut mismatched = opening.clone();
     mismatched.aliases.get_mut("Spin").unwrap().group = SoundGroup::Contact;
@@ -33,7 +37,26 @@ fn corridor_carries_the_arrangement_selected_at_its_entrance() {
     assert_eq!(opening.instruments.len(), 8);
     assert_eq!(opening.samples.len(), 8);
     let outside = data::assets::world::rooms::MORPH_BALL_ROOM;
-    assert_eq!(resident_ceres(&rom, outside), Err(selection_fault(outside)));
+    assert_eq!(
+        resident_ceres(&rom, outside).err(),
+        Some(selection_fault(outside))
+    );
+}
+
+fn check_the_shaft_explosion_is_queued_without_a_resident_clip(opening: &ResidentAudio) {
+    assert_eq!(
+        opening.content.effect_bank.queue(CueId::ShaftExplosion),
+        Ok(SoundGroup::Ambient)
+    );
+    assert_eq!(
+        opening
+            .content
+            .effects
+            .get_key_value(&CueId::ShaftExplosion)
+            .map(|(cue, _)| cue),
+        None
+    );
+    assert_eq!(opening.aliases.get(cue_name(CueId::ShaftExplosion)), None);
 }
 
 #[test]
