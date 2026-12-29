@@ -24,10 +24,10 @@ pub(super) fn upload(record: &FrameRecord) -> SetUpload {
 }
 
 fn has_effects_underway(record: &FrameRecord) -> bool {
-    match interrupted(record) {
-        Some(pc) => (0x0082_8972..0x0082_897e).contains(&pc) || has_effects_return(record),
-        None => false,
-    }
+    matches!(
+        interrupted(record),
+        Some(pc) if (0x0082_8972..0x0082_897e).contains(&pc) || has_effects_return(record)
+    )
 }
 
 fn has_effects_return(record: &FrameRecord) -> bool {

@@ -56,8 +56,8 @@ pub(crate) enum Witness {
 
 impl Witness {
     pub(crate) fn is_valid_for(case: &Case) -> bool {
-        let declared = case.expectations.provider == ExpectedProvider::WitnessedRecordCache;
-        declared == case.ordinary_witness.is_some()
+        (case.expectations.provider == ExpectedProvider::WitnessedRecordCache)
+            == case.ordinary_witness.is_some()
             && !matches!(case.ordinary_witness.as_ref(), Some(witness) if !witness.is_witness_for(case))
     }
 
