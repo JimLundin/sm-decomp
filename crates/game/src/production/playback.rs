@@ -1,7 +1,6 @@
 use data::assets::playback;
 pub use scenes::playback::{
-    ActorTurn as TurnReport, Authority, CrossfadeCount, DemoPad, Handoff, SceneStart, TurnReadings,
-    WholeX,
+    ActorTurn, Authority, CrossfadeCount, DemoPad, Handoff, SceneStart, TurnReadings, WholeX,
 };
 use scenes::playback::{PadAction, ScenePad, ScenePhase, TimelineFault};
 use types::{Buttons, Set, button};
@@ -32,7 +31,7 @@ impl Content {
         report.handoffs.first().copied()
     }
 
-    fn actor_turn(&self, phase: &mut ScenePhase, readings: TurnReadings) -> TurnReport {
+    fn actor_turn(&self, phase: &mut ScenePhase, readings: TurnReadings) -> ActorTurn {
         scenes::playback::play_actor_turn(phase, &self.0, readings)
     }
 }
@@ -53,7 +52,7 @@ impl Playback {
     }
 
     #[must_use]
-    pub fn turn(&mut self, content: &Content, x: WholeX, fade: CrossfadeCount) -> TurnReport {
+    pub fn turn(&mut self, content: &Content, x: WholeX, fade: CrossfadeCount) -> ActorTurn {
         actor_turn(&mut self.phase, content, x, fade)
     }
 }
@@ -71,7 +70,7 @@ pub struct Cut {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CutReport {
     pub start: Option<Handoff>,
-    pub actor: Option<TurnReport>,
+    pub actor: Option<ActorTurn>,
 }
 
 pub(super) fn advance(phase: &mut ScenePhase, content: &Content, cut: Cut) -> CutReport {
@@ -88,7 +87,7 @@ pub(super) fn actor_turn(
     content: &Content,
     x: WholeX,
     fade: CrossfadeCount,
-) -> TurnReport {
+) -> ActorTurn {
     let readings = TurnReadings {
         samus_x: x,
         crossfade: fade,

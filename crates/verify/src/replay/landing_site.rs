@@ -177,7 +177,7 @@ fn search_cut(
     crateria: Option<&ExploredMap>,
 ) -> Result<OriginSearch, Outcome> {
     let shaft_map = if super::blackout::elevator_room(previous)? == super::blackout::Room::Elevator
-        && explosion::shaft_starts(previous)?.is_some()
+        && explosion::shaft::starts(previous)?.is_some()
     {
         Some(map(previous, 0xcd52, 0xd908)?)
     } else {

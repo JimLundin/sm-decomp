@@ -13,7 +13,7 @@ mod state;
 pub use crate::hold::Rules;
 pub use entry::HandOn;
 pub use flight::{FrameAdvance, step};
-pub use render::CinematicView as ZebesView;
+pub use render::CinematicView;
 pub use report::{
     BeginLandingSiteLoad, ColourEffectRequest, LandingHandoff, Requests, RestoreFullEnergy,
     SpriteDraw, StartingPalette, ZebesPublication, ZebesReport,

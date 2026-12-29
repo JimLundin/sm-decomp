@@ -10,7 +10,7 @@ use rooms::landing_load::{
     MosaicSize, ObjectSizes, Scanning, TileSize, WindowMask,
 };
 use scenes::flight::{FlightReport, FlightView, PlaneOverflow};
-use scenes::zebes::{ZebesPublication, ZebesView};
+use scenes::zebes::{CinematicView, ZebesPublication};
 use types::{Pair, Px, Set, set_of};
 
 #[derive(Clone, Copy, Debug)]
@@ -243,7 +243,7 @@ pub(crate) fn write_flight(registers: &mut Registers, report: &FlightReport) {
     super::plane::write(registers, report.plane, report.origin);
 }
 
-pub(crate) fn open_zebes(video: &mut crate::state::video::Video, view: ZebesView) {
+pub(crate) fn open_zebes(video: &mut crate::state::video::Video, view: CinematicView) {
     let display = ZebesDisplay::for_view(view);
     display.write(&mut video.committed);
     display.write(&mut video.batch.registers);
@@ -278,7 +278,7 @@ struct ZebesDisplay {
 }
 
 impl ZebesDisplay {
-    fn for_view(view: ZebesView) -> Self {
+    fn for_view(view: CinematicView) -> Self {
         const AFFINE: BackgroundRegisters = BackgroundRegisters {
             mode: BgMode::AFFINE,
             tilemap: TilemapBase(0),
@@ -287,7 +287,7 @@ impl ZebesDisplay {
         };
         let scenery = || Layers::from_iter([Layer::Bg1, Layer::Objects]);
         match view {
-            ZebesView::MosaicPage => {
+            CinematicView::MosaicPage => {
                 let VramWord(map_address) = place(VideoLayout::Zebes(ZebesTarget::FlatMap));
                 let [map, _] = map_address.to_be_bytes();
                 let VramWord(tile_address) = place(VideoLayout::Zebes(ZebesTarget::Tiles));
@@ -303,11 +303,11 @@ impl ZebesDisplay {
                     main_screen: scenery(),
                 }
             }
-            ZebesView::ShipWithSprites => Self {
+            CinematicView::ShipWithSprites => Self {
                 background: AFFINE,
                 main_screen: scenery(),
             },
-            ZebesView::SpritesOnly => Self {
+            CinematicView::SpritesOnly => Self {
                 background: AFFINE,
                 main_screen: Layers::from_iter([Layer::Objects]),
             },
@@ -319,7 +319,7 @@ impl ZebesDisplay {
     }
 }
 
-pub(crate) fn select_zebes(registers: &mut Registers, view: ZebesView) {
+pub(crate) fn select_zebes(registers: &mut Registers, view: CinematicView) {
     ZebesDisplay::for_view(view).write(registers);
 }
 

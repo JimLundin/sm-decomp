@@ -13,7 +13,7 @@ use oracle_record::FrameRecord;
 use render::light::FadeCount;
 use scenes::zebes::content::{StarField, SubtitleChoice};
 use scenes::zebes::{
-    CaptionAge, ColourEffectRequest, UpwardSpeed, ZebesPicture, ZebesStage, ZebesView,
+    CaptionAge, CinematicView, ColourEffectRequest, UpwardSpeed, ZebesPicture, ZebesStage,
 };
 use types::Fixed;
 use types::NamedStart;
@@ -665,12 +665,12 @@ fn expected_counter(current: &FrameRecord, stage: Stage) -> Result<Counter, Outc
     })
 }
 
-fn observed_view(current: &FrameRecord) -> Result<ZebesView, Outcome> {
+fn observed_view(current: &FrameRecord) -> Result<CinematicView, Outcome> {
     match byte(current, 0x0055)? {
-        1 => Ok(ZebesView::MosaicPage),
+        1 => Ok(CinematicView::MosaicPage),
         _ => Ok(match byte(current, 0x0069)? {
-            17 => ZebesView::ShipWithSprites,
-            _ => ZebesView::SpritesOnly,
+            17 => CinematicView::ShipWithSprites,
+            _ => CinematicView::SpritesOnly,
         }),
     }
 }

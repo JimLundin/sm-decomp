@@ -327,7 +327,7 @@ fn zebes_route(rows: &mut rows::Rows, seed: &FrameRecord, start: u64) -> Result<
 }
 
 fn shaft_route(rows: &mut rows::Rows, seed: &FrameRecord, start: u64) -> Result<Route, Outcome> {
-    match explosion::shaft_starts(seed)? {
+    match explosion::shaft::starts(seed)? {
         Some(_) => Ok(Route::Explosion),
         None => opening_route(rows, seed, start),
     }
