@@ -1106,7 +1106,10 @@ impl<'a> Run<'a> {
     }
 
     fn view(&self) -> Result<Room<'_>, Outcome> {
-        room(self.outgoing.as_ref().unwrap_or(&self.production))
+        match &self.outgoing {
+            Some(outgoing) => room(outgoing),
+            None => room(&self.production),
+        }
     }
 
     #[cfg(test)]
@@ -2149,10 +2152,7 @@ impl<'a> Run<'a> {
         let ObservationLanes { expected, actual } = fields;
         let live = self.view()?;
         let current = frame.current;
-        if finished(current) {
-            return Ok(());
-        }
-        if load.is_none() {
+        if !finished(current) && load.is_none() {
             expected.extend(ceres_doors::expected(&current.wram)?);
             actual.extend(ceres_doors::actual(
                 &live.state.station,
