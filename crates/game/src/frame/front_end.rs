@@ -194,16 +194,12 @@ impl ScreenOutput {
 }
 
 fn flight_handoff(event: &OpeningEvent) -> Option<flow::modes::HandOn<()>> {
-    match event {
-        OpeningEvent::Admitted(handoff) => Some(handoff)
-            .filter(|offered| offered.owner == Mode::FlightToCeres)
-            .cloned(),
-        OpeningEvent::Work(_)
-        | OpeningEvent::Service(_)
-        | OpeningEvent::LoadReturned(_)
-        | OpeningEvent::Sample(..)
-        | OpeningEvent::Offer { .. }
-        | OpeningEvent::Effects(_) => None,
+    if let OpeningEvent::Admitted(handoff) = event
+        && handoff.owner == Mode::FlightToCeres
+    {
+        Some(handoff.clone())
+    } else {
+        None
     }
 }
 
