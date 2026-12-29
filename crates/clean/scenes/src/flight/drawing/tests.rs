@@ -12,7 +12,7 @@ use types::{Flip, Pair};
 fn the_order_names_each_kind_once() {
     for (index, kind) in DRAW_ORDER.iter().enumerate() {
         assert_eq!(
-            DRAW_ORDER[..index].iter().position(|seen| seen == kind),
+            DRAW_ORDER.iter().take(index).position(|seen| seen == kind),
             None,
             "{kind:?} twice"
         );

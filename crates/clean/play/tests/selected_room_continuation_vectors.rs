@@ -792,7 +792,7 @@ fn a_refusal_at_each_ordinary_receiver_withholds_every_later_one() {
                 .expect("expected each fallible receiver in the full order");
             assert_eq!(
                 run.room.visits(),
-                order[..=stop],
+                order.get(..=stop).expect("the visits up to the refusal"),
                 "{player:?} {refused:?}: visits up to the refusal"
             );
             assert_eq!(

@@ -1442,7 +1442,8 @@ fn shaft_and_door_offers_precede_shutter_even_when_the_burst_is_culled() {
     };
     let room = run(&actors, &placed.supplementary, ordinary);
     assert_eq!(room.sound_offers.turns, [shaft, door, shutter]);
-    assert_eq!(room.station.door_runs()[0].sounds, [door]);
+    let door_runs = room.station.door_runs();
+    assert_eq!(door_runs.first().expect("a door run").sounds, [door]);
 
     check_culled_burst(&room);
     assert_eq!(room.sound_offers.turns, [shaft, door, shutter]);
