@@ -434,12 +434,9 @@ fn observe_battery(
     rows: &mut rows::Rows,
     run: &mut Run,
     report_seed: ReportSeed,
-    Started {
-        playback,
-        mut battery,
-    }: Started,
+    Started { playback, battery }: Started,
 ) -> Result<Report, Outcome> {
-    let ReplayStop { held, stop } = run.through_observing(rows, playback, battery.as_mut())?;
+    let ReplayStop { held, stop } = run.through_observing(rows, playback, battery)?;
     Ok(rows.report(report_seed, held, stop))
 }
 
@@ -709,7 +706,7 @@ type ComparedCheck<'check> = dyn FnMut(&Run, u64, Vec<Observation>) -> Result<()
 
 enum CutCheck<'check> {
     None,
-    Battery(&'check mut seed::Battery),
+    Battery(Box<seed::Battery>),
     Compared(&'check mut ComparedCheck<'check>),
 }
 
@@ -1279,14 +1276,14 @@ impl Run {
         &mut self,
         rows: &mut rows::Rows,
         playback: rows::Playback,
-        battery: Option<&mut seed::Battery>,
+        battery: Option<seed::Battery>,
     ) -> Result<ReplayStop, Outcome> {
         through_with(
             self,
             rows,
             playback,
             match battery {
-                Some(saved) => CutCheck::Battery(saved),
+                Some(saved) => CutCheck::Battery(Box::new(saved)),
                 None => CutCheck::None,
             },
         )
