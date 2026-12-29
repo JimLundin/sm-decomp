@@ -48,7 +48,7 @@ pub enum HudEvent {
     Collected,
     SelectionDropped,
     NoClickReason,
-    MiniMapTurnedOn,
+    MiniMapOn,
     NewArea,
     BossEncountered,
     MotherBrainFalling,
