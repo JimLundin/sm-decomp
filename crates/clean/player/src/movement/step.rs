@@ -2,7 +2,7 @@ use crate::appearance::{DashDuringMoves, DashEnd, DashReport, DashStart};
 use crate::movement::change::{PoseChange, Selection};
 use crate::movement::chart::{Choice, Decider};
 use crate::movement::getaway::{DeferredMotion, Getaway};
-use crate::movement::jump_held::{DrawnJumpHistory, FrameBefore, JumpButton};
+use crate::movement::jump_held::{DrawnJumpHistory, FrameBefore, JumpButton, JumpHeld};
 use crate::movement::knockback::{Push, PushStart, Recoil, recoiling};
 use crate::movement::moves::MovesMade;
 use crate::movement::refused::{Refused, Unmoved};
@@ -16,7 +16,7 @@ use crate::movement::touchdown::{TouchdownContact, TouchdownOpportunities, oppor
 use crate::movement::vertical::Contact;
 use crate::pose::{Action, Pose};
 use core::num;
-use types::{Hit, InsideTouch, Parts, Position, Px, Side, World, px};
+use types::{Fixed, Hit, InsideTouch, Parts, Position, Px, Side, World, px};
 
 const VIEW_CENTRE: Px = num::Wrapping(128);
 const FIT_HEIGHT: Px = num::Wrapping(21);
@@ -96,6 +96,123 @@ impl<W> MovementMoves<'_, W> {
     }
 }
 
+impl<W: World> MovementMoves<'_, W> {
+    fn react_to_getaway(
+        &mut self,
+        hit: Option<Hit>,
+    ) -> Result<MovementReaction, Refused<W::Reason>> {
+        match self.start.getaway {
+            Getaway::Idle => self.react_to_hit(hit),
+            Getaway::Pending => Ok(MovementReaction {
+                change: self
+                    .her
+                    .start_getaway(self.selection.choice.pose, &mut self.tick),
+                push_started: PushStart::NoPush,
+                deferred_motion: DeferredMotion::Clear,
+            }),
+            Getaway::Travelling(_) => {
+                let change = self
+                    .her
+                    .take_pose(&self.made, self.selection, &mut self.tick)?;
+                Ok(MovementReaction {
+                    change,
+                    push_started: PushStart::NoPush,
+                    deferred_motion: DeferredMotion::DiscardBackwardLeap,
+                })
+            }
+        }
+    }
+
+    fn react_to_hit(&mut self, hit: Option<Hit>) -> Result<MovementReaction, Refused<W::Reason>> {
+        let frame = self.tick.frame;
+        self.her.knockback.take(hit);
+        let hit_selection = self.her.meet_the_hit(&self.start, self.selection, frame);
+        let change = self
+            .her
+            .take_pose(&self.made, hit_selection.selection, &mut self.tick)?;
+        self.her
+            .after_the_change(&self.start, hit_selection.push_started, self.tick.rules);
+        self.her.forget_release_speed();
+        Ok(MovementReaction {
+            change,
+            push_started: hit_selection.push_started,
+            deferred_motion: DeferredMotion::Keep,
+        })
+    }
+
+    fn draw_jump(&mut self, change: &PoseChange, last_draw: JumpButton) {
+        let left = FrameBefore::left_behind(
+            self.made.met,
+            change.handed_over,
+            self.start.pose,
+            self.her.pose,
+        );
+        let jump_at_draw = DrawnJumpHistory {
+            jump_held: self.start.jump_held,
+            last_draw,
+        };
+        self.her
+            .end_turn(jump_at_draw.played(self.tick.frame.pad, self.tick.rules, left));
+    }
+
+    fn outcome(self, reaction: MovementReaction) -> Outcome {
+        let MovementReaction {
+            change,
+            push_started,
+            deferred_motion,
+        } = reaction;
+        let start = self.start;
+        let her = self.her;
+        let made = &self.made;
+        let frame = self.tick.frame;
+        let TouchdownOpportunities {
+            requests: touchdown_requests,
+            graphics: touchdown_graphics,
+        } = touchdown(&change, start.pose.action, frame);
+        Outcome {
+            pose_change: change.pose,
+            deferred_motion,
+            floor_response: change.floor_response,
+            touchdown_requests,
+            touchdown_graphics,
+            pending_aim: change.pending_aim,
+            travelled: made.travelled,
+            wall_test: made.wall_test,
+            recorded_choice: change.recorded,
+            standing_animation: standing_animation(&start, frame),
+            sprite: sprite(her.pose, &frame.items),
+            skidding: her.run.skid(her.pose.facing),
+            reached: self.tick.reached,
+            inside: self.inside,
+            placed: change.placed,
+            position_after_moves: made.left.position,
+            rising: her.vertical.ascent(),
+            dash: dash_report(start.run.dashing, made, her.run.dashing),
+            handed_over: change.handed_over,
+            heading_down: made.left.vertical.drawing_heading(),
+            speed_y_after: made.left.reported_speed_y(),
+            push_started,
+        }
+    }
+}
+
+fn touchdown(change: &PoseChange, action: Action, frame: &MovementFrame) -> TouchdownOpportunities {
+    let contact = if change.contact == Some(Contact::WallKick) {
+        TouchdownContact::WallKick
+    } else {
+        TouchdownContact::Other
+    };
+    opportunities(change.floor_response, contact, action, frame)
+}
+
+fn standing_animation(start: &Samus, frame: &MovementFrame) -> StandingAnimation {
+    if start.getaway == Getaway::Idle {
+        StandingAnimation::of(start.pose, frame.pad)
+    } else {
+        StandingAnimation::PlaysOn
+    }
+}
+
 impl Samus {
     pub fn moves<'a, W: World>(
         &self,
@@ -148,99 +265,26 @@ impl Samus {
 
     pub fn react_after_draw<W: World>(
         &mut self,
-        moves: MovementMoves<'_, W>,
+        mut moves: MovementMoves<'_, W>,
         hit: Option<Hit>,
         last_draw: JumpButton,
     ) -> Result<Outcome, Refused<W::Reason>> {
-        let MovementMoves {
-            mut tick,
-            start,
-            mut her,
-            made,
-            selection,
-            inside,
-        } = moves;
-        let frame = tick.frame;
-        let MovementReaction {
-            change,
-            push_started,
-            deferred_motion,
-        } = match start.getaway {
-            Getaway::Idle => {
-                her.knockback.take(hit);
-                let hit_selection = her.meet_the_hit(&start, selection, frame);
-                let change = her.take_pose(&made, hit_selection.selection, &mut tick)?;
-                her.after_the_change(&start, hit_selection.push_started, tick.rules);
-                her.forget_release_speed();
-                MovementReaction {
-                    change,
-                    push_started: hit_selection.push_started,
-                    deferred_motion: DeferredMotion::Keep,
-                }
-            }
-            Getaway::Pending => MovementReaction {
-                change: her.start_getaway(selection.choice.pose, &mut tick),
-                push_started: PushStart::NoPush,
-                deferred_motion: DeferredMotion::Clear,
-            },
-            Getaway::Travelling(_) => {
-                let change = her.take_pose(&made, selection, &mut tick)?;
-                MovementReaction {
-                    change,
-                    push_started: PushStart::NoPush,
-                    deferred_motion: DeferredMotion::DiscardBackwardLeap,
-                }
-            }
-        };
-        let left = FrameBefore::left_behind(made.met, change.handed_over, start.pose, her.pose);
-        let jump_at_draw = DrawnJumpHistory {
-            jump_held: start.jump_held,
-            last_draw,
-        };
-        her.jump_held = jump_at_draw.played(frame.pad, tick.rules, left);
-        her.knockback.count_down();
-        *self = her;
-        let contact = if change.contact == Some(Contact::WallKick) {
-            TouchdownContact::WallKick
-        } else {
-            TouchdownContact::Other
-        };
-        let TouchdownOpportunities {
-            requests: touchdown_requests,
-            graphics: touchdown_graphics,
-        } = opportunities(change.floor_response, contact, start.pose.action, frame);
-        Ok(Outcome {
-            pose_change: change.pose,
-            deferred_motion,
-            floor_response: change.floor_response,
-            touchdown_requests,
-            touchdown_graphics,
-            pending_aim: change.pending_aim,
-            travelled: made.travelled,
-            wall_test: made.wall_test,
-            recorded_choice: change.recorded,
-            standing_animation: if start.getaway == Getaway::Idle {
-                StandingAnimation::of(start.pose, frame.pad)
-            } else {
-                StandingAnimation::PlaysOn
-            },
-            sprite: sprite(self.pose, &frame.items),
-            skidding: self.run.skid(self.pose.facing),
-            reached: tick.reached,
-            inside,
-            placed: change.placed,
-            position_after_moves: made.left.position,
-            rising: self.vertical.ascent(),
-            dash: dash_report(start.run.dashing, &made, self.run.dashing),
-            handed_over: change.handed_over,
-            heading_down: made.left.vertical.drawing_heading(),
-            speed_y_after: made
-                .left
-                .getaway
-                .downward_speed()
-                .unwrap_or(made.left.vertical.speed),
-            push_started,
-        })
+        let reaction = moves.react_to_getaway(hit)?;
+        moves.draw_jump(&reaction.change, last_draw);
+        *self = moves.her;
+        Ok(moves.outcome(reaction))
+    }
+
+    const fn end_turn(&mut self, jump_held: JumpHeld) {
+        self.jump_held = jump_held;
+        self.knockback.count_down();
+    }
+
+    const fn reported_speed_y(&self) -> Fixed {
+        match self.getaway.downward_speed() {
+            Some(speed) => speed,
+            None => self.vertical.speed,
+        }
     }
 
     const fn forget_release_speed(&mut self) {
