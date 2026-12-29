@@ -139,7 +139,7 @@ fn the_eyes_step_shows_after_his_black_body_on_his_palette() {
             steps: NonZeroU16::new(2).expect("two steps")
         })
     );
-    let mut shown = unlit().current.0;
+    let render::Palette(mut shown) = unlit().current;
     shown
         .get_mut(HIS + 1..HIS + 12)
         .expect("his body's slots")
@@ -149,7 +149,7 @@ fn the_eyes_step_shows_after_his_black_body_on_his_palette() {
         HIS + 12,
         &[colour(0x201), colour(0x202), colour(0x203)],
     );
-    assert_eq!(palette.current.0, shown);
+    assert_eq!(palette.current, render::Palette(shown));
 }
 
 #[test]
@@ -160,16 +160,17 @@ fn the_bodys_set_shows_on_both_his_palettes_with_his_last_eye() {
         ran(phase, &mut palette),
         Ok(RidleyPhase::BodyFading { sets: 1, runs: 0 })
     );
-    let mut shown = unlit().current.0;
+    let render::Palette(mut shown) = unlit().current;
+    let BodyColours(body_row) = body(0x300);
     for row in [SECOND, HIS] {
-        paint(&mut shown, row + 1, &body(0x300).0);
+        paint(&mut shown, row + 1, &body_row);
     }
     paint(
         &mut shown,
         HIS + 12,
         &[colour(0x201), colour(0x202), colour(0x203)],
     );
-    assert_eq!(palette.current.0, shown);
+    assert_eq!(palette.current, render::Palette(shown));
 }
 
 #[test]

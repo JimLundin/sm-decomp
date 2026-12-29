@@ -508,7 +508,8 @@ const fn flashback_request(event: IntroEvent) -> Option<scenes::intro::Flashback
 }
 
 fn flash_colours(flash: scenes::flashback::FlashRow) -> Result<SpriteColours, intro::Fault> {
-    let set = render::SpriteSet::new(flash.sprite.0).ok_or(intro::Fault::IntroRoomTurn)?;
+    let scenes::flashback::ImagePalette(sprite) = flash.sprite;
+    let set = render::SpriteSet::new(sprite).ok_or(intro::Fault::IntroRoomTurn)?;
     Ok(SpriteColours {
         set,
         colours: flash.row_colours(),

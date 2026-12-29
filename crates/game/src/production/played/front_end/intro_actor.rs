@@ -432,12 +432,13 @@ impl Actors {
         } else {
             Default::default()
         };
+        let projectiles::ScreenOrigin(view) = VIEW;
         let encounter_draw = flashback::draw(
             &battle.encounter,
             &content.encounter,
             types::Pair {
-                x: core::num::Wrapping(VIEW.0.x),
-                y: core::num::Wrapping(VIEW.0.y),
+                x: Wrapping(view.x),
+                y: Wrapping(view.y),
             },
         );
         battle.drawn(weapon_draws, encounter_draw);

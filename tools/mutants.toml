@@ -392,7 +392,7 @@ case = "chain-any-0003-DFD7/0-306"
 name = "played-contents-species-wrong-row"
 responsibility = "played"
 file = "crates/game/src/content/loader.rs"
-before = "owner: actor_owner(loaded.row),"
+before = "owner: actor_owner(row),"
 after = "owner: actor_owner(SpriteRow::COMMON),"
 case = "chain-any-0003-DFD7/0-2516"
 

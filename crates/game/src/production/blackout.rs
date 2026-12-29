@@ -592,10 +592,16 @@ struct PublishedVideo {
     regular: Vec<VramTransfer>,
 }
 
-const fn counts(clock: Clock) -> Counts {
+const fn counts(
+    Clock {
+        count: ::hud::FrameCount(count),
+        finished_frames,
+        ..
+    }: Clock,
+) -> Counts {
     Counts {
-        finished: FinishedPasses(clock.finished_frames),
-        status_bar_frames: StatusBarFrames(clock.count.0),
+        finished: FinishedPasses(finished_frames),
+        status_bar_frames: StatusBarFrames(count),
     }
 }
 

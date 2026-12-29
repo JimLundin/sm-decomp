@@ -67,7 +67,12 @@ pub fn loader_content(
             .actors
             .species
             .iter()
-            .filter_map(|species| Some((Species(species.id.0), species.palette?.seen())))
+            .filter_map(
+                |&data::assets::actors::Species {
+                     id: data::id::SpeciesId(id),
+                     palette,
+                 }| Some((Species(id), palette?.seen())),
+            )
             .collect(),
         her: her_colours(&rooms.samus, &rooms.actors)?,
         slope_shapes,
@@ -346,10 +351,15 @@ fn species(version: &world::Version) -> Vec<SpeciesRow> {
     version
         .enemies
         .iter()
-        .map(|loaded| SpeciesRow {
-            species: Species(loaded.species.0),
-            owner: actor_owner(loaded.row),
-        })
+        .map(
+            |&data::assets::actors::EnemyGraphics {
+                 species: data::id::SpeciesId(species),
+                 row,
+             }| SpeciesRow {
+                species: Species(species),
+                owner: actor_owner(row),
+            },
+        )
         .collect()
 }
 

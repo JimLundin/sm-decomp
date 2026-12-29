@@ -283,7 +283,8 @@ pub fn draw_twice(
 fn draw(pictures: projectiles::IntroPictures, content: &Content) -> Result<SpriteDraw, Fault> {
     let mut draw = draw_pictures(&content.art.sheet, &pictures.missiles)?;
     for puff in pictures.exhaust {
-        let index = usize::from(puff.picture.0);
+        let projectiles::PictureId(picture) = puff.picture;
+        let index = usize::from(picture);
         let frame = content.art.exhaust.get(index).ok_or(Fault::Picture)?;
         draw.lone(screen_point(puff.screen), frame.look);
     }
