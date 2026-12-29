@@ -82,7 +82,7 @@ fn area_map_lookup_keeps_every_area_and_the_original_wire_order() {
     let rows = area_rows();
     let maps = AreaMaps::try_from(rows.clone()).unwrap();
     for row in &rows {
-        assert_eq!(maps.get(types::Area::try_from(row.area).unwrap()), row);
+        assert_eq!(maps.get(row.area.region().unwrap()), row);
     }
     let wire = canonical::try_to_bytes(&rows).unwrap();
     assert_eq!(canonical::try_to_bytes(&maps).unwrap(), wire);

@@ -252,7 +252,7 @@ fn inputs(
 }
 
 fn premises(map: &MapPremises, controls: &TapeControls, end_cut: u64) -> Result<(), Outcome> {
-    if data::room::Area::try_from(map.area) == Ok(data::room::Area::Ceres) {
+    if data::room::Area::from_number(map.area) == Ok(data::room::Area::Ceres) {
         mover(controls, end_cut)
     } else {
         Err(data_failure(

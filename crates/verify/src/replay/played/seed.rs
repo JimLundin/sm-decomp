@@ -270,7 +270,10 @@ fn seeded_passage(
 ) -> Result<SeededPassage, Outcome> {
     let seed = &record.wram;
     let game::production::world::Geometry { cells, enemies } = geometry.into_geometry();
-    let area = types::Area::try_from(room.place.area)
+    let area = room
+        .place
+        .area
+        .region()
         .map_err(|_| data_failure(None, "played room area"))?;
     let map_location = game::content::loader::room_map(room);
     let progress = progress::decode(seed)?;
@@ -589,7 +592,7 @@ pub(crate) fn version_choice(
     progress: &session::progress::Progress,
 ) -> Option<session::progress::Version> {
     let entered = session::progress::EnteredRoom {
-        area: types::Area::try_from(room.place.area).ok()?,
+        area: room.place.area.region().ok()?,
         entered_by,
     };
     Some(

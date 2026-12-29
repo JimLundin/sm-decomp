@@ -48,7 +48,7 @@ fn departure_placement(record: &FrameRecord) -> Result<DeparturePlacement, Outco
     let w = |at| word(record, at);
     let area = u8::try_from(w(0x079f)?)
         .ok()
-        .and_then(|id| Area::try_from(id).ok())
+        .and_then(|id| Area::from_number(id).ok())
         .ok_or_else(|| data_failure(Some(record.index), "departure area"))?;
     let crate::replay::landing_site::RecordedRoom {
         placement,

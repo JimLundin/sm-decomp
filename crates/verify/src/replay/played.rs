@@ -618,7 +618,7 @@ fn admit_preparing(
         .rooms
         .starts
         .station_start()
-        .and_then(|place| types::Area::try_from(place.key.area).ok())
+        .and_then(|place| place.key.area.region().ok())
         .ok_or_else(|| data_failure(None, "station start area"))?;
     let played = room_content(
         content,

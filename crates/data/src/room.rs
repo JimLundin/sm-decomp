@@ -69,27 +69,21 @@ impl From<types::Area> for Area {
     }
 }
 
-impl TryFrom<Area> for types::Area {
-    type Error = Area;
-
-    fn try_from(area: Area) -> Result<Self, Area> {
-        match area {
-            Area::Crateria => Ok(Self::Crateria),
-            Area::Brinstar => Ok(Self::Brinstar),
-            Area::Norfair => Ok(Self::Norfair),
-            Area::WreckedShip => Ok(Self::WreckedShip),
-            Area::Maridia => Ok(Self::Maridia),
-            Area::Tourian => Ok(Self::Tourian),
-            Area::Ceres => Ok(Self::Ceres),
-            Area::Debug => Err(area),
+impl Area {
+    pub const fn region(self) -> Result<types::Area, Self> {
+        match self {
+            Self::Crateria => Ok(types::Area::Crateria),
+            Self::Brinstar => Ok(types::Area::Brinstar),
+            Self::Norfair => Ok(types::Area::Norfair),
+            Self::WreckedShip => Ok(types::Area::WreckedShip),
+            Self::Maridia => Ok(types::Area::Maridia),
+            Self::Tourian => Ok(types::Area::Tourian),
+            Self::Ceres => Ok(types::Area::Ceres),
+            Self::Debug => Err(self),
         }
     }
-}
 
-impl TryFrom<u8> for Area {
-    type Error = u8;
-
-    fn try_from(value: u8) -> Result<Self, u8> {
+    pub const fn from_number(value: u8) -> Result<Self, u8> {
         match value {
             0 => Ok(Self::Crateria),
             1 => Ok(Self::Brinstar),
