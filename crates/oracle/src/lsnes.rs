@@ -388,15 +388,27 @@ impl Trace {
             let _ = lines.remove(0);
         }
         let mut hits = std::mem::take(&mut self.carried);
-        let returned = lines.iter().rposition(|hit| hit.pc == self.rti);
-        if let Cut::NmiReturn(_) = cut
-            && let Some(at) = returned
-        {
+        let returned = match cut {
+            Cut::NmiReturn(_) => lines.iter().rposition(|hit| hit.pc == self.rti),
+            Cut::VblankWithoutNmi | Cut::NmiStillRunning { .. } => None,
+        };
+        if let Some(at) = returned {
             self.carried = lines.split_off(at.strict_add(1));
         }
         hits.extend(lines.into_iter().filter(|hit| hit.pc != self.rti));
         Ok(hits)
     }
+}
+
+fn spawn(mut command: Command, directory: &Path) -> Result<Child, OracleError> {
+    command
+        .current_dir(directory)
+        .env("OH_RECORD", directory.join("record.bin"))
+        .env("OH_LOG", directory.join(LUA_LOG))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .map_err(|_| OracleError::Rom)
 }
 
 fn traced_hit(
@@ -818,19 +830,12 @@ impl Lsnes {
     }
 
     fn launch(
-        mut command: Command,
+        command: Command,
         directory: PathBuf,
         trace: Option<Trace>,
         disposal: SessionDirectory,
     ) -> Result<Self, OracleError> {
-        let mut process = command
-            .current_dir(&directory)
-            .env("OH_RECORD", directory.join("record.bin"))
-            .env("OH_LOG", directory.join(LUA_LOG))
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .spawn()
-            .map_err(|_| OracleError::Rom)?;
+        let mut process = spawn(command, &directory)?;
         let stdin_pipe = process.stdin.take();
         let stdout_pipe = process.stdout.take();
         let mut child = SessionChild::new(process);

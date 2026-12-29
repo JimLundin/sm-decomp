@@ -404,7 +404,6 @@ impl super::State {
         };
         let ready = self.next_room(through, content, visit)?;
         ready.drawn_at_seed()?;
-        let mut enemies = super::station::Enemies::none(self.quake);
         let InstalledPassage { taken, palette, .. } = self.passage.install(
             ready,
             &mut PassageTiles {
@@ -413,6 +412,13 @@ impl super::State {
                 display: super::RoomDisplay::Encode,
             },
         )?;
+        self.seat_seeded(taken, content, rules);
+        self.palette = palette;
+        Ok(())
+    }
+
+    fn seat_seeded(&mut self, taken: Taken, content: &Content, rules: &Rules) {
+        let mut enemies = super::station::Enemies::none(self.quake);
         self.quake = self.passage_quake(
             super::QuakeTurn {
                 quake: enemies.quake,
@@ -423,44 +429,26 @@ impl super::State {
             rules,
         );
         self.station.passed(&mut enemies, Some(taken));
-        self.palette = palette;
-        Ok(())
     }
 
     pub(super) fn publish_passage(
         &mut self,
-        PassageHandoff {
+        handoff: PassageHandoff<'_>,
+        load: Option<rooms::doors::PendingRoomLoad<'_>>,
+    ) -> Result<Option<Taken>, Fault> {
+        let ready = self.load_passage(load, &handoff)?;
+        let PassageHandoff {
             room_video,
-            progress,
             video,
             content,
             owners,
-        }: PassageHandoff<'_>,
-        load: Option<rooms::doors::PendingRoomLoad<'_>>,
-    ) -> Result<Option<Taken>, Fault> {
+            ..
+        } = handoff;
         let mut tiles = PassageTiles {
             room_video,
             content,
             display: video.display,
         };
-        let ready = play::passage_load_handoff(load, |doorway| {
-            let mut ready = self.next_room(
-                doorway,
-                content,
-                Visit {
-                    progress,
-                    carry: Carry {
-                        palettes: owners.palette.clone(),
-                        random: owners.random,
-                    },
-                },
-            )?;
-            Ok(play::LoadedPassageRoom {
-                completion: ready.loaded.arrival.completion.take(),
-                output: ready,
-            })
-        })
-        .map_err(|refusal| refusal.fold(std::convert::identity, Fault::RoomLoadCompletion))?;
         let taken = ready
             .map(|current| self.take_passage(current, &mut tiles, owners))
             .transpose()?;
@@ -471,6 +459,31 @@ impl super::State {
             tiles.door_tiles()?;
         }
         Ok(taken)
+    }
+
+    fn load_passage(
+        &self,
+        load: Option<rooms::doors::PendingRoomLoad<'_>>,
+        handoff: &PassageHandoff<'_>,
+    ) -> Result<Option<PassageArrival>, Fault> {
+        play::passage_load_handoff(load, |doorway| {
+            let mut ready = self.next_room(
+                doorway,
+                handoff.content,
+                Visit {
+                    progress: handoff.progress,
+                    carry: Carry {
+                        palettes: handoff.owners.palette.clone(),
+                        random: handoff.owners.random,
+                    },
+                },
+            )?;
+            Ok(play::LoadedPassageRoom {
+                completion: ready.loaded.arrival.completion.take(),
+                output: ready,
+            })
+        })
+        .map_err(|refusal| refusal.fold(std::convert::identity, Fault::RoomLoadCompletion))
     }
 
     fn take_passage(

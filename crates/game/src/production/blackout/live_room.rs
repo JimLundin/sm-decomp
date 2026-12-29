@@ -108,28 +108,7 @@ impl LiveRoom {
             published_light,
         }: LiveInputs,
     ) -> Result<Self, Fault> {
-        let Countdown::Begun(timer) = room.hud.countdown else {
-            return Err(Fault::Timer);
-        };
-        let admitted = ElevatorEntry {
-            reach: ElevatorReach {
-                hold: handoff.entry.hold,
-                countdown: TimerCentiseconds(timer.time_left.hundredths()),
-            },
-            picture: PreparedPicture {
-                timer_sprites: sprites(&room_video.clock_picture.prepared),
-            },
-            light: room.arrival.arrival.brightness,
-            published: BlackoutPicture {
-                light: published_light.ok_or(Fault::Picture)?,
-                timer_sprites: sprites(&room_video.clock_picture.published),
-            },
-        }
-        .admit()
-        .map_err(|refused| match refused.fault {
-            AdmissionFault::Light => Fault::Picture,
-            AdmissionFault::Hold => Fault::State,
-        })?;
+        let admitted = admit(room, room_video, handoff, published_light)?;
         let scene = prepare_light(cut, admitted, room_video, clock)?.encode(room_video);
         Ok(Self {
             scene,
@@ -263,6 +242,36 @@ fn sprites(entries: &[[u8; 5]]) -> Vec<TimerSprite> {
 struct RoomPublication {
     cut: RoomCut,
     scene: BlackoutState,
+}
+
+fn admit(
+    room: &played::State,
+    room_video: &RoomVideo,
+    handoff: &HandOn<ElevatorLock>,
+    published_light: Option<ScreenLight>,
+) -> Result<BlackoutState, Fault> {
+    let Countdown::Begun(timer) = room.hud.countdown else {
+        return Err(Fault::Timer);
+    };
+    ElevatorEntry {
+        reach: ElevatorReach {
+            hold: handoff.entry.hold,
+            countdown: TimerCentiseconds(timer.time_left.hundredths()),
+        },
+        picture: PreparedPicture {
+            timer_sprites: sprites(&room_video.clock_picture.prepared),
+        },
+        light: room.arrival.arrival.brightness,
+        published: BlackoutPicture {
+            light: published_light.ok_or(Fault::Picture)?,
+            timer_sprites: sprites(&room_video.clock_picture.published),
+        },
+    }
+    .admit()
+    .map_err(|refused| match refused.fault {
+        AdmissionFault::Light => Fault::Picture,
+        AdmissionFault::Hold => Fault::State,
+    })
 }
 
 fn prepare_light(

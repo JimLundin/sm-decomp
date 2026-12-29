@@ -1163,21 +1163,17 @@ impl<'a> FrameWork<'a> {
                 }
             }
             MovementAudioWork::Touchdown(input) => {
-                let samus = self.world.movement.as_ref().ok_or(wrong)?;
                 let _ = self.content.movement.as_deref().ok_or(wrong)?;
-                let figure = self.world.figure.as_mut().ok_or(wrong)?;
-                let movement = bus.movement.as_ref().ok_or(ProductionFault::WrongScope)?;
+                let owners = super::movement_touchdown::Owners {
+                    samus: self.world.movement.as_ref().ok_or(wrong)?,
+                    previous: self.world.figure.as_mut().ok_or(wrong)?,
+                    audio: state,
+                    content,
+                };
+                let movement = bus.movement.as_ref().ok_or(wrong)?;
+                let touchdown = super::movement_touchdown::publish(owners, movement, input)?;
                 Bus {
-                    touchdown: Some(super::movement_touchdown::publish(
-                        super::movement_touchdown::Owners {
-                            samus,
-                            previous: figure,
-                            audio: state,
-                            content,
-                        },
-                        movement,
-                        input,
-                    )?),
+                    touchdown: Some(touchdown),
                     ..bus
                 }
             }
