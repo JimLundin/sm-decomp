@@ -1,4 +1,4 @@
-use ::projectiles::{self as beam, ClipFrame, PictureId, WrappingTimer};
+use ::projectiles::{self, ClipFrame, PictureId, WrappingTimer};
 use enum_map::EnumMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::borrow::Borrow;
@@ -25,7 +25,7 @@ pub(crate) fn deserialize<'de, T: CheckpointShots, D: Deserializer<'de>>(
     T::deserialize_checkpoint(deserializer)
 }
 
-impl CheckpointShots for Box<beam::State> {
+impl CheckpointShots for Box<projectiles::State> {
     fn serialize_checkpoint<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         archived(self).serialize(serializer)
     }
@@ -37,7 +37,7 @@ impl CheckpointShots for Box<beam::State> {
     }
 }
 
-impl CheckpointShots for Option<Box<beam::State>> {
+impl CheckpointShots for Option<Box<projectiles::State>> {
     fn serialize_checkpoint<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         self.as_deref().map(archived).serialize(serializer)
     }
@@ -64,21 +64,21 @@ impl CheckpointShots for () {
 #[derive(Serialize, Deserialize)]
 #[serde(rename = "SavedState")]
 struct State<Shot, Exhaust> {
-    cooldown: beam::ShotCooldown,
-    count: beam::ShotCount,
-    slots: EnumMap<beam::ShotSlot, Shot>,
-    exhaust: [Exhaust; beam::EXHAUST_POSITIONS],
+    cooldown: projectiles::ShotCooldown,
+    count: projectiles::ShotCount,
+    slots: EnumMap<projectiles::ShotSlot, Shot>,
+    exhaust: [Exhaust; projectiles::EXHAUST_POSITIONS],
 }
 
 #[derive(Serialize)]
 #[serde(transparent)]
-struct ShotRef<'a>(#[serde(with = "SavedShot")] &'a beam::ShotState);
+struct ShotRef<'a>(#[serde(with = "SavedShot")] &'a projectiles::ShotState);
 
 #[derive(Serialize)]
 #[serde(transparent)]
-struct ExhaustRef<'a>(#[serde(with = "SavedExhaust")] &'a beam::ExhaustSlot);
+struct ExhaustRef<'a>(#[serde(with = "SavedExhaust")] &'a projectiles::ExhaustSlot);
 
-fn archived(state: &beam::State) -> State<ShotRef<'_>, ExhaustRef<'_>> {
+fn archived(state: &projectiles::State) -> State<ShotRef<'_>, ExhaustRef<'_>> {
     State {
         cooldown: state.cooldown,
         count: state.count,
@@ -89,14 +89,14 @@ fn archived(state: &beam::State) -> State<ShotRef<'_>, ExhaustRef<'_>> {
 
 #[derive(Deserialize)]
 #[serde(transparent)]
-struct ShotValue(#[serde(with = "SavedShot")] beam::ShotState);
+struct ShotValue(#[serde(with = "SavedShot")] projectiles::ShotState);
 
 #[derive(Deserialize)]
 #[serde(transparent)]
-struct ExhaustValue(#[serde(with = "SavedExhaust")] beam::ExhaustSlot);
+struct ExhaustValue(#[serde(with = "SavedExhaust")] projectiles::ExhaustSlot);
 
-fn restored(saved: State<ShotValue, ExhaustValue>) -> Box<beam::State> {
-    Box::new(beam::State {
+fn restored(saved: State<ShotValue, ExhaustValue>) -> Box<projectiles::State> {
+    Box::new(projectiles::State {
         cooldown: saved.cooldown,
         count: saved.count,
         slots: saved.slots.map(|_, ShotValue(slot)| slot),
@@ -105,62 +105,62 @@ fn restored(saved: State<ShotValue, ExhaustValue>) -> Box<beam::State> {
 }
 
 #[derive(Serialize, Deserialize)]
-#[serde(remote = "beam::ShotState")]
+#[serde(remote = "projectiles::ShotState")]
 enum SavedShot {
     Free {
         trail: WrappingTimer,
-        retained_fraction: Pair<beam::PixelFraction>,
+        retained_fraction: Pair<projectiles::PixelFraction>,
     },
     Flying {
         #[serde(with = "SavedBody")]
-        body: beam::ShotBody,
-        consumed: beam::ShotConsumption,
+        body: projectiles::ShotBody,
+        consumed: projectiles::ShotConsumption,
     },
     Impact {
         #[serde(with = "SavedBody")]
-        body: beam::ShotBody,
+        body: projectiles::ShotBody,
     },
 }
 
 #[derive(Serialize, Deserialize)]
-#[serde(remote = "beam::ShotBody")]
+#[serde(remote = "projectiles::ShotBody")]
 struct SavedBody {
-    kind: beam::ShotKind,
-    position: Pair<beam::FixedPosition>,
+    kind: projectiles::ShotKind,
+    position: Pair<projectiles::FixedPosition>,
     heading: FiringDirection,
-    speed: Pair<beam::BeamSpeed>,
-    radius: Pair<beam::Radius>,
-    damage: beam::Damage,
+    speed: Pair<projectiles::BeamSpeed>,
+    radius: Pair<projectiles::Radius>,
+    damage: projectiles::Damage,
     trail: WrappingTimer,
     #[serde(
         serialize_with = "serialize_clip",
         deserialize_with = "deserialize_clip"
     )]
-    clip: beam::ClipId,
+    clip: projectiles::ClipId,
     next_frame: ClipFrame,
     remaining_hold: WrappingTimer,
     #[serde(with = "picture")]
     picture: Option<PictureId>,
     #[serde(with = "appearance")]
-    trail_appearance: Option<beam::TrailAppearanceId>,
+    trail_appearance: Option<projectiles::TrailAppearanceId>,
 }
 
 #[derive(Serialize, Deserialize)]
-#[serde(remote = "beam::ExhaustSlot")]
+#[serde(remote = "projectiles::ExhaustSlot")]
 enum SavedExhaust {
     Free,
-    Puff(#[serde(with = "SavedPuff")] beam::ExhaustPuff),
+    Puff(#[serde(with = "SavedPuff")] projectiles::ExhaustPuff),
 }
 
 #[derive(Serialize, Deserialize)]
-#[serde(remote = "beam::ExhaustPuff")]
+#[serde(remote = "projectiles::ExhaustPuff")]
 struct SavedPuff {
     position: Pair<u16>,
     #[serde(
         serialize_with = "serialize_appearance",
         deserialize_with = "deserialize_appearance"
     )]
-    appearance: beam::TrailAppearanceId,
+    appearance: projectiles::TrailAppearanceId,
     #[serde(with = "picture")]
     picture: Option<PictureId>,
     next_frame: ClipFrame,
@@ -168,39 +168,47 @@ struct SavedPuff {
 }
 
 fn serialize_clip<S: Serializer>(
-    clip: impl Borrow<beam::ClipId>,
+    clip: impl Borrow<projectiles::ClipId>,
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
     let &id = clip.borrow();
     serializer.serialize_str(archived_clip_name(id))
 }
 
-fn deserialize_clip<'de, D: Deserializer<'de>>(deserializer: D) -> Result<beam::ClipId, D::Error> {
+fn deserialize_clip<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<projectiles::ClipId, D::Error> {
     clip_id(&String::deserialize(deserializer)?)
         .ok_or_else(|| serde::de::Error::custom("projectile clip identifier"))
 }
 
 const CINEMATIC_EXHAUST_NAME: &str = "cinematic-missile-exhaust";
 
-fn appearance_name(appearance: beam::TrailAppearanceId) -> String {
+fn appearance_name(appearance: projectiles::TrailAppearanceId) -> String {
     match appearance {
-        beam::TrailAppearanceId::PowerBeam(beam::PowerTrailId(index)) => index.to_string(),
-        beam::TrailAppearanceId::CinematicMissileExhaust => CINEMATIC_EXHAUST_NAME.to_owned(),
+        projectiles::TrailAppearanceId::PowerBeam(projectiles::PowerTrailId(index)) => {
+            index.to_string()
+        }
+        projectiles::TrailAppearanceId::CinematicMissileExhaust => {
+            CINEMATIC_EXHAUST_NAME.to_owned()
+        }
     }
 }
 
-fn appearance_id<E: serde::de::Error>(name: &str) -> Result<beam::TrailAppearanceId, E> {
+fn appearance_id<E: serde::de::Error>(name: &str) -> Result<projectiles::TrailAppearanceId, E> {
     if name == CINEMATIC_EXHAUST_NAME {
-        Ok(beam::TrailAppearanceId::CinematicMissileExhaust)
+        Ok(projectiles::TrailAppearanceId::CinematicMissileExhaust)
     } else {
         name.parse::<u16>()
-            .map(|index| beam::TrailAppearanceId::PowerBeam(beam::PowerTrailId(index)))
+            .map(|index| {
+                projectiles::TrailAppearanceId::PowerBeam(projectiles::PowerTrailId(index))
+            })
             .map_err(|_| E::custom("projectile trail appearance identifier"))
     }
 }
 
 fn serialize_appearance<S: Serializer>(
-    appearance: impl Borrow<beam::TrailAppearanceId>,
+    appearance: impl Borrow<projectiles::TrailAppearanceId>,
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
     let &id = appearance.borrow();
@@ -209,7 +217,7 @@ fn serialize_appearance<S: Serializer>(
 
 fn deserialize_appearance<'de, D: Deserializer<'de>>(
     deserializer: D,
-) -> Result<beam::TrailAppearanceId, D::Error> {
+) -> Result<projectiles::TrailAppearanceId, D::Error> {
     appearance_id(&String::deserialize(deserializer)?)
 }
 
@@ -241,11 +249,11 @@ mod picture {
 mod appearance {
     use super::{
         Borrow, Deserialize, Deserializer, Serialize, Serializer, appearance_id, appearance_name,
-        beam,
+        projectiles,
     };
 
     pub(super) fn serialize<S: Serializer>(
-        appearance: impl Borrow<Option<beam::TrailAppearanceId>>,
+        appearance: impl Borrow<Option<projectiles::TrailAppearanceId>>,
         serializer: S,
     ) -> Result<S::Ok, S::Error> {
         appearance
@@ -256,7 +264,7 @@ mod appearance {
 
     pub(super) fn deserialize<'de, D: Deserializer<'de>>(
         deserializer: D,
-    ) -> Result<Option<beam::TrailAppearanceId>, D::Error> {
+    ) -> Result<Option<projectiles::TrailAppearanceId>, D::Error> {
         Option::<String>::deserialize(deserializer)?
             .as_deref()
             .map(appearance_id)

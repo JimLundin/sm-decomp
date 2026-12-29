@@ -44,7 +44,6 @@ pub mod world;
 pub use animation::{AppearanceContent, FigureClip, pulse_colours};
 use content::Context;
 pub use content::MovementContent;
-use escape_departure::State as Escape;
 pub use movement::MovementInputs;
 use played::{departure, landing_site};
 pub use systems::{
@@ -196,7 +195,7 @@ impl Production {
     }
 
     #[must_use]
-    pub fn escape(&self) -> Option<&Escape> {
+    pub fn escape(&self) -> Option<&escape_departure::State> {
         let crate::ModeState::Escape(state) = self.world().mode.as_ref()? else {
             return None;
         };
@@ -213,7 +212,7 @@ impl Production {
 
     #[must_use]
     pub fn blackout(&self) -> Option<&blackout::State> {
-        if let Some(Escape::Shaft(shaft)) = self.escape() {
+        if let Some(escape_departure::State::Shaft(shaft)) = self.escape() {
             Some(&shaft.blackout)
         } else {
             self.scoped_blackout()
@@ -222,7 +221,7 @@ impl Production {
 
     #[must_use]
     pub fn blackout_supplies(&self) -> Option<types::supplies::Supplies> {
-        if let Some(Escape::Shaft(_)) = self.escape() {
+        if let Some(escape_departure::State::Shaft(_)) = self.escape() {
             return self
                 .world()
                 .progress
@@ -239,8 +238,12 @@ impl Production {
     #[must_use]
     pub fn departure(&self) -> Option<&departure::Run> {
         match self.escape()? {
-            Escape::Departure(run) | Escape::Cinematics(run) => Some(run),
-            Escape::Shaft(_) | Escape::Zebes(_) | Escape::LandingSite(_) => None,
+            escape_departure::State::Departure(run) | escape_departure::State::Cinematics(run) => {
+                Some(run)
+            }
+            escape_departure::State::Shaft(_)
+            | escape_departure::State::Zebes(_)
+            | escape_departure::State::LandingSite(_) => None,
         }
     }
 

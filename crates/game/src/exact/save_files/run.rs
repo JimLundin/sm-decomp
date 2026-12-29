@@ -184,16 +184,22 @@ fn bit_positions(mask: u16) -> impl Iterator<Item = BitPosition> {
         .map(|(packed, raw)| BitPosition { raw, packed })
 }
 
+impl BitPosition {
+    const fn gathered(&self, raw: u16) -> u16 {
+        (raw.wrapping_shr(self.raw) & 1) << self.packed
+    }
+
+    const fn scattered(&self, packed: u16) -> u16 {
+        ((packed >> self.packed) & 1).wrapping_shl(self.raw)
+    }
+}
+
 fn gather(raw: u16, mask: u16) -> u16 {
-    bit_positions(mask).fold(0, |packed, position| {
-        packed | ((raw.wrapping_shr(position.raw) & 1) << position.packed)
-    })
+    bit_positions(mask).fold(0, |packed, position| packed | position.gathered(raw))
 }
 
 fn scatter(packed: u16, mask: u16) -> u16 {
-    bit_positions(mask).fold(0, |raw, position| {
-        raw | ((packed >> position.packed) & 1).wrapping_shl(position.raw)
-    })
+    bit_positions(mask).fold(0, |raw, position| raw | position.scattered(packed))
 }
 
 fn unnamed_parts(items: u16, beams: u16) -> UnnamedParts {

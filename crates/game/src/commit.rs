@@ -75,13 +75,12 @@ impl Video {
 
     pub fn commit_registers(&mut self) {
         let mirrors = self.batch.registers;
+        let current = self.committed.colour_math.fixed;
         let fixed = self
             .batch
             .fixed_colour
             .iter()
-            .fold(self.committed.colour_math.fixed, |colour, &write| {
-                colour.with(write)
-            });
+            .fold(current, |colour, &write| colour.with(write));
         let mode7 = if mirrors.mode.is_mode7() {
             mirrors.mode7
         } else {
