@@ -525,7 +525,7 @@ fn an_unadmitted_roster_is_refused_by_name() {
         },
         RefusedRoster {
             proposed: Vec::from([StationActor::Room(RoomActor::MountedVent(MOUNTED))]),
-            refusal: RosterRefused::MountedVentWithoutOverlay,
+            refusal: RosterRefused::VentWithoutOverlay,
         },
         RefusedRoster {
             proposed: roster(Some(head(&HeadActor::Ridley(ridley()))), STATION_SLOTS),

@@ -108,7 +108,7 @@ impl State {
         Ok(Some(OrdinaryActorDraws {
             early: picture.early_draws(art, early),
             body: picture
-                .body_draw_with_clock(
+                .clocked_body_draw(
                     art,
                     BodyView {
                         view: late.view,

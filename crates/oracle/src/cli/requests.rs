@@ -238,7 +238,7 @@ impl MovieRequest {
             "--from-ladder" => {
                 self.from_ladder = Some(required(options, "--from-ladder DIR")?.into());
             }
-            "--streams" => self.streams = Some(Streams::PpuAndApuLog),
+            "--streams" => self.streams = Some(Streams::PpuWithApu),
             "--ppu" => {
                 let _ = self.streams.get_or_insert(Streams::Ppu);
             }

@@ -441,7 +441,7 @@ fn condition(room: RoomId, condition: room::Condition) -> Result<world::Conditio
         room::Condition::Door(at) => doorway(at)
             .map(world::Condition::EnteredBy)
             .ok_or_else(|| room_refusal(room, "doorway condition", Why::Unknown)),
-        room::Condition::MainAreaBossDead => defeated(BossBits::MAIN_BOSS),
+        room::Condition::AreaBossDead => defeated(BossBits::MAIN_BOSS),
         room::Condition::Event(event) => Ok(world::Condition::Happened(event)),
         room::Condition::BossDead(bits) => defeated(bits),
         room::Condition::MorphBall => Ok(world::Condition::Has(Item::MorphBall)),

@@ -109,7 +109,7 @@ fn items_by_speed(operands: &[u8]) -> Option<Instruction> {
         still_with,
         moving_with,
     ] = operands.first_chunk()?;
-    Some(Instruction::ByItemsAndSpeed {
+    Some(Instruction::ItemsThenSpeed {
         items: ItemBits(u16::from_le_bytes([low, high])),
         without: by_speed(still_without, moving_without),
         with: by_speed(still_with, moving_with),

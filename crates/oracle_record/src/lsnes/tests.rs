@@ -88,7 +88,7 @@ fn selected_streams_use_the_tags_even_when_observations_are_empty() {
             packet: streams(b'P', &[]),
         },
         StreamPacket {
-            selection: Some(Streams::PpuAndApuLog),
+            selection: Some(Streams::PpuWithApu),
             packet: streams(b'A', &[0; 4]),
         },
     ];

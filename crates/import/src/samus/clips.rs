@@ -244,7 +244,7 @@ fn control(
         Instruction::Transition(_)
         | Instruction::BySpeed(_)
         | Instruction::ByItems { .. }
-        | Instruction::ByItemsAndSpeed { .. } => Ok(Control::End),
+        | Instruction::ItemsThenSpeed { .. } => Ok(Control::End),
         Instruction::WallJump => Ok(Control::Branch(Branch {
             spin: step_at(frames, id, frame.following(BRANCH_SPIN))?,
             space_jump: step_at(frames, id, frame.following(BRANCH_SPACE_JUMP))?,

@@ -1071,7 +1071,7 @@ enum RowOutcome {
 impl CorpusRows {
     fn observing(&self) -> crate::corpus::Observe<'_> {
         crate::corpus::Observe {
-            streams: self.recording.as_ref().map(|_| Streams::PpuAndApuLog),
+            streams: self.recording.as_ref().map(|_| Streams::PpuWithApu),
             watch: &self.watched_pcs,
             peek: None,
             capture: self.capture,
@@ -1259,7 +1259,7 @@ fn trace(arguments: &[String]) -> Result<(), String> {
         &image,
         &sources,
         &crate::corpus::Observe {
-            streams: Some(Streams::PpuAndApuLog),
+            streams: Some(Streams::PpuWithApu),
             watch: &[],
             peek: None,
             capture: Capture::Full,
@@ -1295,7 +1295,7 @@ fn measure(arguments: &[String]) -> Result<(), String> {
             &rom,
             &sources,
             &crate::corpus::Observe {
-                streams: Some(Streams::PpuAndApuLog),
+                streams: Some(Streams::PpuWithApu),
                 watch: &crate::measure::WATCHED,
                 peek: Some(crate::measure::PEEK),
                 capture: Capture::Full,

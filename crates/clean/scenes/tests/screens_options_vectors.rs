@@ -526,7 +526,7 @@ fn outcome(vector: &Vector) -> Outcome {
                     sounds: Vec::new(),
                 }),
                 MenuBegins::NotYet => Outcome::NotBegun,
-                MenuBegins::NoWayToStart => Outcome::Unsupported,
+                MenuBegins::Unstartable => Outcome::Unsupported,
             }
         }),
         _ => None,

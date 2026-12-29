@@ -89,7 +89,7 @@ pub enum Unsupported {
     Zebes(zebes::Fault),
     WeaponImpactSound,
     MissingSystemInput(System),
-    MissingIntroMissilePicture,
+    MissingMissilePicture,
     PoseContent(player::pose::Pose),
     ElevatorBody,
     BeamWorld,

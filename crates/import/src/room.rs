@@ -108,7 +108,7 @@ impl BossBits {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Condition {
     Door(RomAddress),
-    MainAreaBossDead,
+    AreaBossDead,
     Event(Event),
     BossDead(BossBits),
     MorphBall,
@@ -441,7 +441,7 @@ fn condition(reader: &mut Cursor, read: Reader<'_>) -> Result<Option<Condition>,
     match reader.next_word(read)? {
         0xe5e6 => Ok(None),
         0xe5eb => Ok(Some(Condition::Door(reader.pointer(read, DOOR_BANK)?))),
-        0xe5ff => Ok(Some(Condition::MainAreaBossDead)),
+        0xe5ff => Ok(Some(Condition::AreaBossDead)),
         0xe612 => {
             let number = reader.byte(read)?;
             event(number)

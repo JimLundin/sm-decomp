@@ -125,7 +125,7 @@ impl Drop for Sandbox {
 #[ignore = "requires Lua 5.2 or later"]
 fn lua_capture_and_stream_choices_match_the_rust_reader() {
     for capture in [Capture::Registers, Capture::Full] {
-        for streams in [None, Some(Streams::Ppu), Some(Streams::PpuAndApuLog)] {
+        for streams in [None, Some(Streams::Ppu), Some(Streams::PpuWithApu)] {
             check_lua_capture(capture, streams);
         }
     }
@@ -190,7 +190,7 @@ fn check_streamed(streams: Option<Streams>, record: &FrameRecord) {
             assert_eq!(record.ppu, crate::PpuRegisters::default());
         }
     }
-    if streams == Some(Streams::PpuAndApuLog) {
+    if streams == Some(Streams::PpuWithApu) {
         assert_eq!(
             record.apu_log,
             [
@@ -304,7 +304,7 @@ fn lua_rejects_retired_and_unknown_requests_and_late_apu_registration() {
         "late-stream",
         &[
             step_request(Capture::Registers, Pad(0), None),
-            stream_request(Streams::PpuAndApuLog).into(),
+            stream_request(Streams::PpuWithApu).into(),
         ],
         &[],
     );

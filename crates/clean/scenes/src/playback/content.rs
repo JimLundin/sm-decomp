@@ -20,7 +20,7 @@ pub enum TimelineFault {
     Empty,
     PressWithoutHold,
     TooLong,
-    DoesNotFinishWalking,
+    UnfinishedWalk,
 }
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -102,7 +102,7 @@ impl Timeline {
         {
             Ok(timeline)
         } else {
-            Err(TimelineFault::DoesNotFinishWalking)
+            Err(TimelineFault::UnfinishedWalk)
         }
     }
 

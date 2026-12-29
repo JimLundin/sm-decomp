@@ -227,7 +227,7 @@ fn a_condition_names_progress_terms_and_refuses_what_has_no_id() {
     let mut main = Set::default();
     main.insert(BossKind::MainBoss);
     assert_eq!(
-        condition(room, room::Condition::MainAreaBossDead),
+        condition(room, room::Condition::AreaBossDead),
         Ok(world::Condition::Defeated(main))
     );
     assert_eq!(

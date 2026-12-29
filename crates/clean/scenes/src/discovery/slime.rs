@@ -37,7 +37,7 @@ fn flown(
     let content = scene.droplet_content(&droplet)?;
     let place = Pair {
         x: droplet.place.x.moved(content.drift),
-        y: droplet.place.y.moved(content.track.at_or_last(steps)),
+        y: droplet.place.y.moved(content.track.offset_at(steps)),
     };
     let moved = SlimeDroplet { place, ..droplet };
     if place.y.whole() < floor_y {

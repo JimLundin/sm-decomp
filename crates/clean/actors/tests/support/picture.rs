@@ -737,7 +737,7 @@ fn body_with_clock(
         shake: u16::from(shake.frames_left.get()),
     };
     let body = picture
-        .body_draw_with_clock(art, view, &mut clock)
+        .clocked_body_draw(art, view, &mut clock)
         .expect("the clock holds a bounded shake");
     assert_eq!(body, picture.body_draw(art, view, shake));
     assert_eq!(clock.shake, u16::from(body.frames_left.get()));
@@ -758,7 +758,7 @@ fn body_draw_rejects_a_shake_beyond_64_before_touching_the_clock() {
     for shake in [64, 65, 256] {
         let before = ActorClock { count: 3, shake };
         let mut clock = before;
-        let result = picture.body_draw_with_clock(
+        let result = picture.clocked_body_draw(
             &art,
             BodyView {
                 view,

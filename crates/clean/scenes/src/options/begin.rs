@@ -10,7 +10,7 @@ use crate::options::load;
 pub enum MenuBegins {
     Begun(OptionsState),
     NotYet,
-    NoWayToStart,
+    Unstartable,
 }
 
 #[must_use]
@@ -23,7 +23,7 @@ pub const fn begin(
         return MenuBegins::NotYet;
     };
     let FileStart::Starts(settings) = file else {
-        return MenuBegins::NoWayToStart;
+        return MenuBegins::Unstartable;
     };
     let stage = match frame_end {
         FrameEnd::NoneFinished => OptionsState::FIRST_STAGE,

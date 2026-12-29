@@ -9,7 +9,7 @@ define_registry! {
     SPECIES: SpeciesId {
         MORPH_BALL_EYE = 0 => "Morph Ball Eye",
         ELEVATOR = 1 => "Elevator",
-        BLUE_BRINSTAR_FACE_BLOCK = 2 => "Blue Brinstar Face Block",
+        BRINSTAR_FACE_BLOCK = 2 => "Blue Brinstar Face Block",
         SUPER_SIDEHOPPER = 3 => "Super Sidehopper",
         CERES_DOOR = 4 => "Ceres Door",
         CERES_RIDLEY = 5 => "Ceres Ridley",

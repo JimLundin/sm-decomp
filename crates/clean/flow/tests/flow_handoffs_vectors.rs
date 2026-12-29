@@ -172,7 +172,7 @@ fn check_refused(vector: &FileStartVector) {
     assert_eq!(vector.to, Target::Refused, "{id}: target");
     let stage = options_entry_stage();
     let begun = begin(stage, FileStart::NoWay, FrameEnd::NoneFinished);
-    assert_eq!(begun, MenuBegins::NoWayToStart, "{id}: options admission");
+    assert_eq!(begun, MenuBegins::Unstartable, "{id}: options admission");
 }
 
 fn check_routed(vector: &FileStartVector) {

@@ -153,7 +153,7 @@ impl State {
                 Some(intro_missiles::prepare_sprite_visits(&[]).map_err(sprite_refusal)?)
             }
             Presentation::Publish => Some(self.pending.take().ok_or(
-                ProductionFault::Unsupported(Unsupported::MissingIntroMissilePicture),
+                ProductionFault::Unsupported(Unsupported::MissingMissilePicture),
             )?),
         })
     }

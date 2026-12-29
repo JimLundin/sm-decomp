@@ -8,7 +8,7 @@ use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
 use actors::bosses::ridley::baby::BabyColours;
 use data::assets::actors::{
-    Actors, BLUE_BRINSTAR_FACE_BLOCK, BeaconColours, CERES_DOOR, CERES_RIDLEY, CeresRidleyColours,
+    Actors, BRINSTAR_FACE_BLOCK, BeaconColours, CERES_DOOR, CERES_RIDLEY, CeresRidleyColours,
     DoorEnemyTiles, ELEVATOR, EnemyGraphics, EnemySheets, EnemyTilePatch, EnemyTileSource,
     EyeShades, GEEGA, Getaway, MORPH_BALL_EYE, ROACH, SIDEHOPPER, SUPER_SIDEHOPPER, Species,
     SpriteRow, ZOOMER,
@@ -34,10 +34,7 @@ impl SpeciesPlace {
 const PLACES: [SpeciesPlace; 10] = [
     SpeciesPlace::new(MORPH_BALL_EYE, SpeciesKey::MORPH_BALL_EYE),
     SpeciesPlace::new(ELEVATOR, SpeciesKey::ELEVATOR),
-    SpeciesPlace::new(
-        BLUE_BRINSTAR_FACE_BLOCK,
-        SpeciesKey::BLUE_BRINSTAR_FACE_BLOCK,
-    ),
+    SpeciesPlace::new(BRINSTAR_FACE_BLOCK, SpeciesKey::BRINSTAR_FACE_BLOCK),
     SpeciesPlace::new(SUPER_SIDEHOPPER, SpeciesKey(0xd9bf)),
     SpeciesPlace::new(CERES_DOOR, CERES_DOOR_PLACE),
     SpeciesPlace::new(CERES_RIDLEY, CERES_RIDLEY_PLACE),

@@ -122,7 +122,7 @@ fn step_request(capture: Capture, pad: Pad, next: Option<Pad>) -> String {
 const fn stream_request(streams: Streams) -> &'static str {
     match streams {
         Streams::Ppu => "T ppu",
-        Streams::PpuAndApuLog => "T ppu-and-apu",
+        Streams::PpuWithApu => "T ppu-and-apu",
     }
 }
 

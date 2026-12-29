@@ -49,7 +49,7 @@ impl Track {
     }
 
     #[must_use]
-    pub fn at_or_last(&self, step: u16) -> Offset {
+    pub fn offset_at(&self, step: u16) -> Offset {
         self.at(step).unwrap_or(self.last)
     }
 

@@ -167,7 +167,7 @@ impl HisPicture {
     }
 
     #[must_use]
-    pub fn body_draw_with_clock<'figure>(
+    pub fn clocked_body_draw<'figure>(
         self,
         art: &'figure RidleyArt,
         view: BodyView,

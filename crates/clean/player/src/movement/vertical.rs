@@ -29,7 +29,7 @@ pub struct Vertical {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Course {
     Pulled,
-    BallMovesByIt,
+    BallMoves,
     InTheAir,
 }
 
@@ -200,7 +200,7 @@ impl Vertical {
         {
             Course::Pulled
         } else if self.is_on_ground() && footing == Footing::Ball {
-            Course::BallMovesByIt
+            Course::BallMoves
         } else {
             Course::InTheAir
         }
@@ -232,7 +232,7 @@ impl Vertical {
         };
         let kind = match (course, footing) {
             (_, Footing::Turning) => Some(FloorResponseKind::TurningStops),
-            (Course::BallMovesByIt, _) => Some(FloorResponseKind::GroundedBallStops),
+            (Course::BallMoves, _) => Some(FloorResponseKind::GroundedBallStops),
             (Course::InTheAir, Footing::ChangingShape) => {
                 Some(FloorResponseKind::ChangingBodyStops)
             }
@@ -266,7 +266,7 @@ impl Vertical {
                 Footing::OnHerFeet | Footing::Turning | Footing::Ball,
             ) => Some(Met::Floor),
             (VerticalTravel::AtCeiling, _, Footing::ChangingShape)
-            | (VerticalTravel::AtFloor, Course::Pulled | Course::BallMovesByIt, _)
+            | (VerticalTravel::AtFloor, Course::Pulled | Course::BallMoves, _)
             | (VerticalTravel::Clear, Course::InTheAir, _)
             | (VerticalTravel::Clear, Course::Pulled, Footing::Turning) => None,
             (
@@ -274,7 +274,7 @@ impl Vertical {
                 Course::Pulled,
                 Footing::OnHerFeet | Footing::ChangingShape | Footing::Ball,
             )
-            | (VerticalTravel::Clear, Course::BallMovesByIt, _) => Some(Met::NoFloor),
+            | (VerticalTravel::Clear, Course::BallMoves, _) => Some(Met::NoFloor),
         }
     }
 

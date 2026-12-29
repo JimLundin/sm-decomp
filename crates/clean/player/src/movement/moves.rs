@@ -426,7 +426,7 @@ impl Samus {
         };
         let by = match course {
             Course::Pulled => self.pull(motion.pull_speed, t.rules),
-            Course::BallMovesByIt | Course::InTheAir => self.vertical.speed,
+            Course::BallMoves | Course::InTheAir => self.vertical.speed,
         };
         let moved = self.move_vertical(by, t)?;
         let heading = vertical_heading(by);

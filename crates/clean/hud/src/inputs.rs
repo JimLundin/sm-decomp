@@ -138,7 +138,7 @@ pub struct MiniMapInputs {
 pub enum Dropped {
     Nothing,
     Selection,
-    OneShotItemAlone,
+    OneShotItem,
 }
 
 #[derive(Clone, Copy, Debug)]

@@ -27,8 +27,8 @@ impl Selection {
     pub const fn dropped(self, dropped: Dropped) -> Self {
         match (dropped, self) {
             (Dropped::Selection, _) => Self::None,
-            (Dropped::OneShotItemAlone, Self::OneShot(item)) => Self::Item(item),
-            (Dropped::Nothing | Dropped::OneShotItemAlone, unchanged) => unchanged,
+            (Dropped::OneShotItem, Self::OneShot(item)) => Self::Item(item),
+            (Dropped::Nothing | Dropped::OneShotItem, unchanged) => unchanged,
         }
     }
 

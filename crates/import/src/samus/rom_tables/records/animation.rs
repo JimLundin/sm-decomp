@@ -33,7 +33,7 @@ pub enum Instruction {
     LoopIfHealthy,
     DrainedFalling,
     AutoJumpTransition(PoseId),
-    ByItemsAndSpeed {
+    ItemsThenSpeed {
         items: ItemBits,
         without: BySpeed,
         with: BySpeed,
@@ -81,7 +81,7 @@ impl DelayItem {
             ) => 2,
             Self::Instruction(Instruction::BySpeed(_)) => 3,
             Self::Instruction(Instruction::ByItems { .. }) => 5,
-            Self::Instruction(Instruction::ByItemsAndSpeed { .. }) => 7,
+            Self::Instruction(Instruction::ItemsThenSpeed { .. }) => 7,
         }
     }
 }
@@ -93,13 +93,13 @@ impl Default for DelayItem {
 }
 
 pub const WALL_JUMP_FRAME: AnimationFrame = AnimationFrame(0x0B);
-pub const SCREW_ATTACK_WALL_JUMP_FRAME: AnimationFrame = AnimationFrame(0x1B);
+pub const SCREW_WALL_JUMP: AnimationFrame = AnimationFrame(0x1B);
 const SCREW_ATTACK: [PoseId; 2] = [PoseId(0x81), PoseId(0x82)];
 
 #[must_use]
 pub fn wall_jump_frame(pose: PoseId) -> AnimationFrame {
     if SCREW_ATTACK.contains(&pose) {
-        SCREW_ATTACK_WALL_JUMP_FRAME
+        SCREW_WALL_JUMP
     } else {
         WALL_JUMP_FRAME
     }

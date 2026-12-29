@@ -186,10 +186,10 @@ fn the_morph_ball_rooms_enemies_decode_as_the_bank_logs_say() {
             SpeciesKey::MORPH_BALL_EYE,
             SpeciesKey::MORPH_BALL_EYE,
             SpeciesKey::ELEVATOR,
-            SpeciesKey::BLUE_BRINSTAR_FACE_BLOCK,
-            SpeciesKey::BLUE_BRINSTAR_FACE_BLOCK,
-            SpeciesKey::BLUE_BRINSTAR_FACE_BLOCK,
-            SpeciesKey::BLUE_BRINSTAR_FACE_BLOCK,
+            SpeciesKey::BRINSTAR_FACE_BLOCK,
+            SpeciesKey::BRINSTAR_FACE_BLOCK,
+            SpeciesKey::BRINSTAR_FACE_BLOCK,
+            SpeciesKey::BRINSTAR_FACE_BLOCK,
         ]
     );
     assert_eq!(decoded.kill_quota, 0);

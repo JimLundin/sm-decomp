@@ -1825,7 +1825,7 @@ mod convert {
     const fn drop_of(what: DropWhatIn) -> Dropped {
         match what {
             DropWhatIn::Selection => Dropped::Selection,
-            DropWhatIn::OneShot => Dropped::OneShotItemAlone,
+            DropWhatIn::OneShot => Dropped::OneShotItem,
         }
     }
 

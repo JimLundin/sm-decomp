@@ -359,6 +359,6 @@ const fn dropped(drop: Drop) -> Dropped {
     match drop {
         Drop::Nothing => Dropped::Nothing,
         Drop::Selection => Dropped::Selection,
-        Drop::OneShotItemAlone => Dropped::OneShotItemAlone,
+        Drop::OneShotItemAlone => Dropped::OneShotItem,
     }
 }

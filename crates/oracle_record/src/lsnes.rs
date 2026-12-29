@@ -26,7 +26,7 @@ pub enum Capture {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Streams {
     Ppu,
-    PpuAndApuLog,
+    PpuWithApu,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -325,12 +325,12 @@ fn decode_present_streams(bytes: &[u8]) -> Result<DecodedStreams, RawError> {
     let (&tag, payload) = rest.split_first().ok_or_else(short)?;
     let selection = match tag {
         b'P' => Ok(Streams::Ppu),
-        b'A' => Ok(Streams::PpuAndApuLog),
+        b'A' => Ok(Streams::PpuWithApu),
         _ => Err(RawError::UnknownStreams(tag)),
     }?;
     let (ppu, tail) = payload.split_at_checked(PPU_BYTES).ok_or_else(short)?;
     let apu_log = match selection {
-        Streams::PpuAndApuLog => decode_apu(tail, bytes.len()),
+        Streams::PpuWithApu => decode_apu(tail, bytes.len()),
         Streams::Ppu => {
             if tail.is_empty() {
                 Ok(Vec::new())

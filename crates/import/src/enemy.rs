@@ -12,7 +12,7 @@ pub struct SpeciesKey(pub u16);
 impl SpeciesKey {
     pub const MORPH_BALL_EYE: Self = Self(0xe6bf);
     pub const ELEVATOR: Self = Self(0xd73f);
-    pub const BLUE_BRINSTAR_FACE_BLOCK: Self = Self(0xea7f);
+    pub const BRINSTAR_FACE_BLOCK: Self = Self(0xea7f);
 
     #[must_use]
     pub const fn address(self) -> RomAddress {
@@ -50,7 +50,7 @@ pub const SLICE_ZERO_SPECIES: [KnownSpecies; 3] = [
         behaviour: Behaviour::Elevator,
     },
     KnownSpecies {
-        key: SpeciesKey::BLUE_BRINSTAR_FACE_BLOCK,
+        key: SpeciesKey::BRINSTAR_FACE_BLOCK,
         behaviour: Behaviour::FaceBlock,
     },
 ];

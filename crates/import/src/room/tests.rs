@@ -453,7 +453,7 @@ fn every_rooms_conditions_name_only_known_events() {
         .filter_map(|&condition| match condition {
             Condition::Event(event) => Some(event),
             Condition::Door(_)
-            | Condition::MainAreaBossDead
+            | Condition::AreaBossDead
             | Condition::BossDead(_)
             | Condition::MorphBall
             | Condition::MorphBallAndMissiles

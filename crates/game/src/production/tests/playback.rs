@@ -155,7 +155,7 @@ fn misshapen(valid: &ScenePad, hold: PadHold) -> [RefusedPad; 3] {
                 }]),
                 ..valid.clone()
             },
-            fault: TimelineFault::DoesNotFinishWalking,
+            fault: TimelineFault::UnfinishedWalk,
         },
         RefusedPad {
             pad: ScenePad {

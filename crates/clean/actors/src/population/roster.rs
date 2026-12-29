@@ -57,7 +57,7 @@ pub enum RosterRefused {
     LateHead,
     SecondHead,
     OverCapacity,
-    MountedVentWithoutOverlay,
+    VentWithoutOverlay,
     WarningBeforeReturn,
 }
 
@@ -67,7 +67,7 @@ impl fmt::Display for RosterRefused {
             Self::LateHead => "a head actor follows an ordinary actor",
             Self::SecondHead => "the roster has a second head actor",
             Self::OverCapacity => "the roster holds more actors than the station's 32 slots",
-            Self::MountedVentWithoutOverlay => "a mounted vent requires an overlay at the head",
+            Self::VentWithoutOverlay => "a mounted vent requires an overlay at the head",
             Self::WarningBeforeReturn => {
                 "the warning's retained Ridley must have returned the room"
             }
@@ -579,7 +579,7 @@ fn refuse_lone_vent(
                 .iter()
                 .find(|actor| matches!(actor, StationActor::Room(RoomActor::MountedVent(_))))
             {
-                Some(_) => Err(RosterRefused::MountedVentWithoutOverlay),
+                Some(_) => Err(RosterRefused::VentWithoutOverlay),
                 None => Ok(()),
             }
         }

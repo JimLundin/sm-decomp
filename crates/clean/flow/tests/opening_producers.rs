@@ -154,7 +154,7 @@ fn options_frames(work: &OpeningSceneWork) -> Option<FrameEnd> {
 fn options_begun(start: options::MenuBegins) -> Option<OptionsState> {
     match start {
         options::MenuBegins::Begun(state) => Some(state),
-        options::MenuBegins::NotYet | options::MenuBegins::NoWayToStart => None,
+        options::MenuBegins::NotYet | options::MenuBegins::Unstartable => None,
     }
 }
 

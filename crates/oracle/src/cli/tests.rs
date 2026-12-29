@@ -124,7 +124,7 @@ fn movie_options_parse_without_opening_paths() {
     assert_eq!(request.capture, crate::lsnes::Capture::Registers);
     assert_eq!(request.lag_comparison, LagComparison::Positions);
     assert_eq!(request.seed_report, SeedReport::Ranges);
-    assert_eq!(request.streams, Some(crate::Streams::PpuAndApuLog));
+    assert_eq!(request.streams, Some(crate::Streams::PpuWithApu));
 }
 
 const REPEATED_OPTIONS: [&str; 26] = [
@@ -175,7 +175,7 @@ fn movie_repeated_options_keep_last_values_and_accumulate_native_lists() {
         })
     );
     assert_eq!(request.native.len(), 2);
-    assert_eq!(request.streams, Some(crate::Streams::PpuAndApuLog));
+    assert_eq!(request.streams, Some(crate::Streams::PpuWithApu));
 }
 
 #[test]

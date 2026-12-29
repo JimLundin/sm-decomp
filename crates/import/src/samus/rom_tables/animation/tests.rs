@@ -2,7 +2,7 @@ use super::{
     AnimationFrame, BySpeed, DelayItem, Instruction, ItemBits, PoseId, decode_delays,
     decode_through, reached,
 };
-use crate::samus::rom_tables::records::animation::{SCREW_ATTACK_WALL_JUMP_FRAME, WALL_JUMP_FRAME};
+use crate::samus::rom_tables::records::animation::{SCREW_WALL_JUMP, WALL_JUMP_FRAME};
 
 #[test]
 fn a_looping_list_decodes_every_offset() {
@@ -28,7 +28,7 @@ fn the_first_nybble_is_ignored_and_operands_are_read() {
     let morph = decode_delays(&[0x01, 0xF9, 0x02, 0x00, 0x1D, 0x31, 0x79, 0x7D]).unwrap();
     assert_eq!(
         morph.at(AnimationFrame(1)),
-        Some(DelayItem::Instruction(Instruction::ByItemsAndSpeed {
+        Some(DelayItem::Instruction(Instruction::ItemsThenSpeed {
             items: ItemBits(2),
             without: BySpeed {
                 still: PoseId(0x1D),
@@ -124,10 +124,7 @@ fn a_spin_jumps_list_runs_on_to_its_wall_jump_frame() {
         assert_eq!(delay(pose, 0x1B), Some(DelayItem::Delay(8)));
     }
     assert_eq!(reached(&poses, PoseId(0x1A)), Some(WALL_JUMP_FRAME));
-    assert_eq!(
-        reached(&poses, PoseId(0x81)),
-        Some(SCREW_ATTACK_WALL_JUMP_FRAME)
-    );
+    assert_eq!(reached(&poses, PoseId(0x81)), Some(SCREW_WALL_JUMP));
     assert_eq!(reached(&poses, PoseId(1)), None);
 }
 
