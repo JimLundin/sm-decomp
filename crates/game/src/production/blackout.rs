@@ -245,6 +245,22 @@ struct Step<'a> {
     clock: Clock,
 }
 
+fn escape_capture(run: &RunSnapshot, energy: types::WholeEnergy) -> RunSnapshot {
+    let base = run.clone();
+    let profile = base.profile.clone();
+    let stock = profile.energy;
+    RunSnapshot {
+        profile: ::save_files::PlayerProfile {
+            energy: types::supplies::Stock {
+                count: energy.get(),
+                ..stock
+            },
+            ..profile
+        },
+        ..base
+    }
+}
+
 impl Step<'_> {
     fn advance(
         &mut self,
@@ -332,8 +348,7 @@ impl Step<'_> {
     fn capture_escape_save(&mut self, format: &Format) -> Result<(), Fault> {
         let o = &self.state.owners;
         let (area, station) = o.location;
-        let mut capture = o.run.clone();
-        capture.profile.energy.count = o.health.energy.whole.get();
+        let capture = escape_capture(&o.run, o.health.energy.whole);
         let _ = save_files::advance(
             &mut self.cartridge.state,
             format,

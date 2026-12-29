@@ -2798,8 +2798,8 @@ name = "escape-save-captures-stale-energy"
 rule = "screens-blackout/DepartureHandoff"
 responsibility = "played"
 file = "crates/game/src/production/blackout.rs"
-before = "capture.profile.energy.count = o.health.energy.whole.get();"
-after = "capture.profile.energy.count = o.health.energy.whole.get().wrapping_sub(1);"
+before = "count: energy.get(),"
+after = "count: energy.get().wrapping_sub(1),"
 case = "any-power-on/0-15196"
 
 [[fault]]
