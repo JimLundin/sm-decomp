@@ -239,6 +239,17 @@ impl Sprite {
         })
     }
 
+    fn page(&self, settings: u8) -> usize {
+        let base = usize::from(settings & 7).strict_mul(OBJECT_BANK);
+        let name_gap = (usize::from((settings >> 3) & 3).strict_add(1)).strict_mul(OBJECT_NAME_GAP);
+        base.strict_add(usize::from(self.attributes & 1).strict_mul(name_gap))
+    }
+
+    fn colour(&self) -> usize {
+        CGRAM_OBJECT_FIRST
+            .strict_add(usize::from((self.attributes >> 1) & 7).strict_mul(render::ROW_COLOURS))
+    }
+
     fn tile_at(
         &self,
         settings: u8,
@@ -259,13 +270,8 @@ impl Sprite {
         if columns == 0 || rows == 0 {
             None
         } else {
-            let base = usize::from(settings & 7).strict_mul(OBJECT_BANK);
-            let name_gap =
-                (usize::from((settings >> 3) & 3).strict_add(1)).strict_mul(OBJECT_NAME_GAP);
-            let page = base.strict_add(usize::from(self.attributes & 1).strict_mul(name_gap));
-            let colour = CGRAM_OBJECT_FIRST.strict_add(
-                usize::from((self.attributes >> 1) & 7).strict_mul(render::ROW_COLOURS),
-            );
+            let page = self.page(settings);
+            let colour = self.colour();
             let tile = usize::from(self.tile);
             let column =
                 tile.strict_add(usize::from(flipped_offset(x, width, flip_x))) % NAME_ROW_TILES;
@@ -718,18 +724,11 @@ fn crowded_line_y(slot: usize) -> u8 {
     }
 }
 
-#[test]
-fn clipping_keeps_the_left_and_top_edges_and_respects_overscan() -> Result<(), Outcome> {
-    use game::state::video::OamEntry;
+#[cfg(test)]
+fn edge_oam(first: OamEntry, second: OamEntry) -> Oam {
     let hidden = OamEntry {
         y: 240,
         ..OamEntry::default()
-    };
-    let wrapped = OamEntry {
-        x: 248,
-        y: 250,
-        tile: 2,
-        attributes: 4,
     };
     let at_bottom = OamEntry {
         x: 0,
@@ -737,23 +736,31 @@ fn clipping_keeps_the_left_and_top_edges_and_respects_overscan() -> Result<(), O
         tile: 3,
         attributes: 0,
     };
-    let edges = |first: OamEntry, second: OamEntry| {
-        let leading = [
-            first,
-            second,
-            at_bottom,
-            OamEntry {
-                y: 224,
-                ..at_bottom
-            },
-        ];
-        Oam {
-            low: core::array::from_fn(|slot| leading.get(slot).copied().unwrap_or(hidden)),
-            high: core::array::from_fn(|byte| if byte == 0 { 0b0000_0101 } else { 0 }),
-        }
+    let leading = [
+        first,
+        second,
+        at_bottom,
+        OamEntry {
+            y: 224,
+            ..at_bottom
+        },
+    ];
+    Oam {
+        low: core::array::from_fn(|slot| leading.get(slot).copied().unwrap_or(hidden)),
+        high: core::array::from_fn(|byte| if byte == 0 { 0b0000_0101 } else { 0 }),
+    }
+}
+
+#[test]
+fn clipping_keeps_the_left_and_top_edges_and_respects_overscan() -> Result<(), Outcome> {
+    let wrapped = OamEntry {
+        x: 248,
+        y: 250,
+        tile: 2,
+        attributes: 4,
     };
-    let oam = edges(wrapped, OamEntry { x: 250, ..wrapped });
-    let swapped = edges(OamEntry { x: 250, ..wrapped }, wrapped);
+    let oam = edge_oam(wrapped, OamEntry { x: 250, ..wrapped });
+    let swapped = edge_oam(OamEntry { x: 250, ..wrapped }, wrapped);
 
     let shown = |memory: &Oam| SpritePicture::read(&oam_bytes(memory), 0);
     let expected = shown(&oam)?;

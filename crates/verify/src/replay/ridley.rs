@@ -395,13 +395,17 @@ fn fight_wings(wram: &[u8]) -> Result<FightWings, Outcome> {
     })
 }
 
-fn tail_segments(wram: &[u8], phase: RidleyPhase) -> Result<Vec<Tail>, Outcome> {
+fn tail_segments(wram: &[u8], phase: RidleyPhase) -> Result<Vec<Option<Pair<Px>>>, Outcome> {
     (0..TAIL_SEGMENTS)
         .map(|segment| tail_segment(wram, phase, segment))
         .collect()
 }
 
-fn tail_segment(wram: &[u8], phase: RidleyPhase, segment: u16) -> Result<Tail, Outcome> {
+fn tail_segment(
+    wram: &[u8],
+    phase: RidleyPhase,
+    segment: u16,
+) -> Result<Option<Pair<Px>>, Outcome> {
     if phase.is_tail_resting() || phase.is_moving() || has_flyby_body(phase) {
         let x = TAIL_SEGMENT_X.wrapping_add(segment.wrapping_mul(TAIL_SEGMENT_STRIDE));
         let word = |offset| {
@@ -422,9 +426,7 @@ fn tail_segment(wram: &[u8], phase: RidleyPhase, segment: u16) -> Result<Tail, O
     }
 }
 
-type Tail = Option<Pair<Px>>;
-
-fn modelled_tail_segments(ridley: &CeresRidley) -> Vec<Tail> {
+fn modelled_tail_segments(ridley: &CeresRidley) -> Vec<Option<Pair<Px>>> {
     match ridley.flight_tail {
         Some(tail) => tail.places().map(Some).into(),
         None => (0..TAIL_SEGMENTS).map(|_| ridley.tail()).collect(),
@@ -783,22 +785,25 @@ fn picture(
         else {
             return Err(bad());
         };
-        let remaining =
-            core::num::NonZeroU16::new(slot_word(wram, slot, source::ENEMY_INSTRUCTION_TIMER)?)
-                .ok_or_else(bad)?;
-        Some(
-            authored
-                .get()
-                .checked_sub(remaining.get())
-                .ok_or_else(bad)?
-                .saturating_add(1),
-        )
+        Some(timed_runs(wram, slot, authored, dependency)?)
     };
     Ok(PictureReading {
         program,
         figure,
         runs,
     })
+}
+
+fn timed_runs(wram: &[u8], slot: u16, authored: Frames, dependency: &str) -> Result<u16, Outcome> {
+    let bad = || unsupported(dependency);
+    let remaining =
+        core::num::NonZeroU16::new(slot_word(wram, slot, source::ENEMY_INSTRUCTION_TIMER)?)
+            .ok_or_else(bad)?;
+    Ok(authored
+        .get()
+        .checked_sub(remaining.get())
+        .ok_or_else(bad)?
+        .saturating_add(1))
 }
 
 #[derive(Clone, Copy)]
@@ -1004,7 +1009,7 @@ fn observations(
     placed: Observation,
     cut: &Cut,
     seen: Presentation,
-    tail: &[Tail],
+    tail: &[Option<Pair<Px>>],
 ) -> Result<Vec<Observation>, Outcome> {
     let shown = phase_observations(cut, seen)?;
     let body = body_observations(cut, seen)?;

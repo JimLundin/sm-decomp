@@ -1,5 +1,5 @@
 use super::super::background::{Clip, TiledLayer};
-use super::{ObservationLanes, Picture, native};
+use super::{ObservationLanes, Picture, ridley_warning_native};
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
 use data::assets::art::{BackgroundPriority, Cell};
 use game::state::video::{CgramWord, Layer, Registers, Video};
@@ -21,7 +21,7 @@ struct LetterDraw {
 
 pub(super) fn compare(
     picture: &Picture,
-    phase: native::Phase,
+    phase: ridley_warning_native::Phase,
     record: &FrameRecord,
     video: &Video,
 ) -> Result<ObservationLanes<Vec<Observation>>, Outcome> {
@@ -38,7 +38,7 @@ pub(super) fn compare(
 
 fn compare_shown(
     picture: &Picture,
-    phase: native::Phase,
+    phase: ridley_warning_native::Phase,
     record: &FrameRecord,
     video: &Video,
 ) -> Result<ObservationLanes<Vec<Observation>>, Outcome> {

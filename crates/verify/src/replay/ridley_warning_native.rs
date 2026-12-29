@@ -513,13 +513,12 @@ fn has_oam_run(image: &[u8], batch: &game::state::video::NmiBatch, count: usize)
 
 #[cfg(test)]
 fn has_run_in(low: &[u8], high: &[u8], batch: &game::state::video::NmiBatch, count: usize) -> bool {
-    let (entries, []) = low.as_chunks::<4>() else {
-        return false;
-    };
-    entries
-        .windows(count)
-        .enumerate()
-        .any(|(start, window)| is_run_at(window, start, high, batch))
+    let (entries, rest) = low.as_chunks::<4>();
+    rest.is_empty()
+        && entries
+            .windows(count)
+            .enumerate()
+            .any(|(start, window)| is_run_at(window, start, high, batch))
 }
 
 #[cfg(test)]

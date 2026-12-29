@@ -412,23 +412,7 @@ pub(crate) fn actual(
     let mut fields = weapons::actual(state, &output.weapons)?;
     let sprites = inserted_sprites(output, cut)?;
     fields.extend([
-        updates(
-            output
-                .weapons
-                .events
-                .iter()
-                .filter_map(|event| match event {
-                    projectiles::Event::FireSound { .. } => Some(Update::FireSound),
-                    projectiles::Event::Trail { .. } => Some(Update::Trail),
-                    projectiles::Event::ImpactSound { .. } => Some(Update::ImpactSound),
-                    projectiles::Event::MissileDebit => Some(Update::MissileDebit),
-                    projectiles::Event::ClearSelection => Some(Update::ClearSelection),
-                    projectiles::Event::PuffRequest { .. } => Some(Update::PuffRequest),
-                    projectiles::Event::Protection(_) | projectiles::Event::PendingAimConsumed => {
-                        None
-                    }
-                }),
-        )?,
+        updates(output.weapons.events.iter().filter_map(event_update))?,
         field(
             "contact.receivers",
             output
@@ -459,6 +443,18 @@ pub(crate) fn actual(
         field("weapons.oam-insertion", sprites),
     ]);
     Ok(fields)
+}
+
+const fn event_update(event: &projectiles::Event) -> Option<Update> {
+    match event {
+        projectiles::Event::FireSound { .. } => Some(Update::FireSound),
+        projectiles::Event::Trail { .. } => Some(Update::Trail),
+        projectiles::Event::ImpactSound { .. } => Some(Update::ImpactSound),
+        projectiles::Event::MissileDebit => Some(Update::MissileDebit),
+        projectiles::Event::ClearSelection => Some(Update::ClearSelection),
+        projectiles::Event::PuffRequest { .. } => Some(Update::PuffRequest),
+        projectiles::Event::Protection(_) | projectiles::Event::PendingAimConsumed => None,
+    }
 }
 
 fn inserted_sprites(output: &ShotDrawingOutputs, cut: u64) -> Result<Vec<u8>, Outcome> {

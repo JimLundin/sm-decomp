@@ -1,4 +1,6 @@
-use super::{clock, native, sign, *};
+use super::{
+    ObservationLanes, Outcome, Picture, clock, data_failure, played, ridley_warning_native, sign,
+};
 use crate::replay::compared;
 use crate::replay::played::ReplayStop;
 use crate::replay::played::{rows::Playback, seed_controller, tests::RoomFixture};
@@ -15,7 +17,7 @@ fn warning_sign_samples_the_ink_and_its_published_colours() -> Result<(), Outcom
     );
 
     let heading = rows.record(1284)?;
-    let native = native::state(&heading)?;
+    let native = ridley_warning_native::state(&heading)?;
     check_sign_mutations(
         &run.warning_picture,
         native.phase,
@@ -37,7 +39,7 @@ fn warning_sign_samples_the_ink_and_its_published_colours() -> Result<(), Outcom
 
 fn check_sign_mutations(
     picture: &Picture,
-    phase: native::Phase,
+    phase: ridley_warning_native::Phase,
     heading: &oracle_record::FrameRecord,
     live: &game::state::video::Video,
 ) -> Result<(), Outcome> {
@@ -228,7 +230,7 @@ fn check_short_sheet(
 }
 
 fn begun(record: &oracle_record::FrameRecord) -> Result<hud::BegunCountdown, Outcome> {
-    match native::state(record)?.countdown {
+    match ridley_warning_native::state(record)?.countdown {
         hud::Countdown::Begun(clock) => Ok(clock),
         hud::Countdown::Dormant => Err(data_failure(Some(record.index), "begun warning countdown")),
     }

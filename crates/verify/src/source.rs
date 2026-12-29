@@ -792,10 +792,6 @@ pub const SAMUS_LAST_DIFFERENT_POSE: WramWord = WramWord {
     name: "SAMUS_LAST_DIFFERENT_POSE",
     offset: 0x0A24,
 };
-pub const SAMUS_LAST_DIFFERENT_POSE_MOVEMENT_TYPE: WramByte = WramByte {
-    name: "SAMUS_LAST_DIFFERENT_POSE_MOVEMENT_TYPE",
-    offset: 0x0A27,
-};
 
 pub const SAMUS_ANIM_FRAME_TIMER: WramWord = WramWord {
     name: "SAMUS_ANIM_FRAME_TIMER",

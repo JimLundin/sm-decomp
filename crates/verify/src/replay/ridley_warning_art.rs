@@ -15,22 +15,30 @@ fn cut(cache: &mut Cache, number: u64) -> FrameRecord {
     super::readers::record(cache, number).unwrap()
 }
 
-fn check_batch(
-    drawing: &mut [u16],
-    cache: &mut Cache,
-    (row, number): (&str, u64),
-    patch: &SheetPatch,
-) {
-    let before = cut(cache, number.wrapping_sub(1));
-    let after = cut(cache, number);
-    let span = tiles::warning_sheet(drawing, patch).unwrap();
-    let held = before.vram.get(span.clone()).expect("held sheet span");
-    let expected = drawing.get(span.clone()).expect("drawn sheet span");
-    assert!(held.ne(expected), "{row} {number} held art");
-    assert!(
-        after.vram.get(span) == Some(expected),
-        "{row} {number} transferred art"
-    );
+struct WarningReplay {
+    row: String,
+    cache: Cache,
+    drawing: Vec<u16>,
+}
+
+impl WarningReplay {
+    fn check_batch(&mut self, number: u64, patch: &SheetPatch) {
+        let row = &self.row;
+        let before = cut(&mut self.cache, number.wrapping_sub(1));
+        let after = cut(&mut self.cache, number);
+        let span = tiles::warning_sheet(&mut self.drawing, patch).unwrap();
+        let held = before.vram.get(span.clone()).expect("held sheet span");
+        let expected = self.drawing.get(span.clone()).expect("drawn sheet span");
+        assert!(held.ne(expected), "{row} {number} held art");
+        assert!(
+            after.vram.get(span) == Some(expected),
+            "{row} {number} transferred art"
+        );
+    }
+}
+
+fn nth_cut(first: u64, index: usize) -> u64 {
+    first.strict_add(u64::try_from(index).unwrap())
 }
 
 fn warning_place(position: types::Pair<u16>) -> Place {
@@ -114,13 +122,18 @@ fn imported_warning_art_matches_native_transfers() {
         .warning;
     for row in ["chain-any-0006-E0B5", "samus-ceres-push"] {
         let mut cache = super::row_cache(&sources, row, TYPING_DONE).unwrap();
-        let mut drawing = cut(&mut cache, ART_BEGIN).vram;
-        for (number, batch) in ((ART_BEGIN + 1)..).zip(&art.sprites) {
-            check_batch(&mut drawing, &mut cache, (row, number), batch);
+        let drawing = cut(&mut cache, ART_BEGIN).vram.into_vec();
+        let mut replay = WarningReplay {
+            row: row.to_owned(),
+            cache,
+            drawing,
+        };
+        for (index, batch) in art.sprites.iter().enumerate() {
+            replay.check_batch(nth_cut(ART_BEGIN + 1, index), batch);
         }
-        for (number, batch) in ((HEADING - 7)..).zip(&art.foreground) {
-            check_batch(&mut drawing, &mut cache, (row, number), &batch.patch);
+        for (index, batch) in art.foreground.iter().enumerate() {
+            replay.check_batch(nth_cut(HEADING - 7, index), &batch.patch);
         }
-        check_text(&mut drawing, &mut cache, row, art);
+        check_text(&mut replay.drawing, &mut replay.cache, row, art);
     }
 }

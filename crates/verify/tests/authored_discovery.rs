@@ -223,19 +223,23 @@ fn check_truncated(scenes: &Hatches, hatch: &Hatch) {
     );
 }
 
-#[test]
-fn the_program_cannot_shorten_or_rewrite_the_expected_window() {
-    let scenes = scenes().unwrap();
-    let quick = &scenes.quick;
-    let (ending, earlier) = quick.expected.split_last().unwrap();
-    let wrong_reply: Vec<HatchObservation> = earlier
+fn wrong_reply(hatch: &Hatch) -> Vec<HatchObservation> {
+    let (ending, earlier) = hatch.expected.split_last().unwrap();
+    earlier
         .iter()
         .copied()
         .chain(std::iter::once(HatchObservation {
             reply: scenes::discovery::DiscoveryReply::Playing,
             egg: ending.egg,
         }))
-        .collect();
+        .collect()
+}
+
+#[test]
+fn the_program_cannot_shorten_or_rewrite_the_expected_window() {
+    let scenes = scenes().unwrap();
+    let quick = &scenes.quick;
+    let wrong_reply = wrong_reply(quick);
     assert_eq!(
         replay_hatch(
             scenes.scene(quick.clip.clone()).unwrap(),
@@ -248,6 +252,11 @@ fn the_program_cannot_shorten_or_rewrite_the_expected_window() {
             field: "discovery.page-three".into()
         }),
     );
+    check_window_edges(&scenes);
+}
+
+fn check_window_edges(scenes: &Hatches) {
+    let quick = &scenes.quick;
     let run = |last, clip| {
         replay_hatch(
             scenes.scene(clip).unwrap(),

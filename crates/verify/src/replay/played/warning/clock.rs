@@ -1,4 +1,4 @@
-use super::{ClockObservations, native, played};
+use super::{ClockObservations, played, ridley_warning_native};
 use crate::replay::sprites::{SpritePicture, oam_bytes, packed_oam};
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
 use game::state::video::{CgramWord, Layer, OAM_SPRITES, Oam, OamEntry, Registers};
@@ -15,15 +15,13 @@ const HIDDEN: Piece = Piece {
     obj_bits: 0,
 };
 
-type PackedPiece = [u8; 5];
-
 struct Piece {
     entry: OamEntry,
     obj_bits: u8,
 }
 
 impl Piece {
-    const fn from_packed([x, y, tile, attributes, obj_bits]: PackedPiece) -> Self {
+    const fn from_packed([x, y, tile, attributes, obj_bits]: [u8; 5]) -> Self {
         Self {
             entry: OamEntry {
                 x,
@@ -86,7 +84,10 @@ fn shown_clock(
     let mut observations =
         context.draws(Drawing::Published, &record.oam, &clock_picture.published)?;
     if !publication.publishes() {
-        let shadow = record.wram.get(native::SHADOW_OAM).ok_or_else(bad)?;
+        let shadow = record
+            .wram
+            .get(ridley_warning_native::SHADOW_OAM)
+            .ok_or_else(bad)?;
         let prepared = context.draws(Drawing::Prepared, shadow, &clock_picture.prepared)?;
         observations.expected.extend(prepared.expected);
         observations.actual.extend(prepared.actual);
@@ -152,7 +153,7 @@ impl ClockScene<'_> {
         &self,
         phase: Drawing,
         image: &[u8],
-        result: &[PackedPiece],
+        result: &[[u8; 5]],
     ) -> Result<ClockObservations, Outcome> {
         let pieces = packed(image)?;
         let slots = attributed(&pieces, self.area);
@@ -280,7 +281,7 @@ struct ComposedClock {
 fn compose(
     mut context: Vec<Piece>,
     original: &[usize],
-    result: &[PackedPiece],
+    result: &[[u8; 5]],
 ) -> Result<ComposedClock, Outcome> {
     let bad = || data_failure(None, "Ceres countdown object slot");
     let mut pieces = result.iter().copied().map(Piece::from_packed);
