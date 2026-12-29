@@ -227,10 +227,11 @@ fn decode_rejects_bad_bytes() {
 
 #[test]
 fn booleans_are_refused() {
-    assert_eq!(try_to_bytes(&false).ok(), None);
-    assert_eq!(try_to_bytes(&true).ok(), None);
-    assert_eq!(try_identity_bytes(&false).ok(), None);
-    assert_eq!(try_identity_bytes(&true).ok(), None);
+    const BOOLEANS: [bool; 2] = [false, true];
+    for value in BOOLEANS {
+        assert_eq!(try_to_bytes(&value).ok(), None, "{value}");
+        assert_eq!(try_identity_bytes(&value).ok(), None, "{value}");
+    }
     for byte in [0, 1, 2] {
         assert_eq!(
             from_raw_bytes::<bool>(&[byte]),
@@ -239,7 +240,7 @@ fn booleans_are_refused() {
     }
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 struct Lift {
     floor: Floor,
     phase: Phase,
@@ -249,30 +250,25 @@ struct Lift {
     load: Load,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 struct Load {
     correction: i8,
     weight: u32,
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 struct Floor(u8);
 
-#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 enum Phase {
-    #[default]
     Parked,
     Moving(Direction),
-    Doors {
-        doors: Doors,
-        wait: u16,
-    },
+    Doors { doors: Doors, wait: u16 },
     Stuck(Floor, Option<Call>),
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 enum Lamp {
-    #[default]
     Dark,
     Lit,
 }
@@ -300,6 +296,20 @@ struct Call {
 enum Urgency {
     Routine,
     Fire,
+}
+
+const fn parked() -> Lift {
+    Lift {
+        floor: Floor(0),
+        phase: Phase::Parked,
+        riders: Vec::new(),
+        waiting: None,
+        lights: [Lamp::Dark; 3],
+        load: Load {
+            correction: 0,
+            weight: 0,
+        },
+    }
 }
 
 fn busy() -> Lift {
@@ -337,7 +347,7 @@ fn every_form_of_a_state_encodes_by_the_rules_and_decodes_back() {
     let expected = fields.concat();
     assert_eq!(encoding.as_slice(), expected);
     assert_eq!(from_bytes::<Lift>(&encoding), Ok(busy()));
-    let parked = Lift::default();
+    let parked = parked();
     assert_eq!(from_bytes(&try_to_bytes(&parked).unwrap()), Ok(parked));
 }
 
