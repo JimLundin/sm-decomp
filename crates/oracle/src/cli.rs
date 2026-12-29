@@ -152,19 +152,12 @@ impl MovieSaves {
         requested: Option<PathBuf>,
     ) -> Result<(), String> {
         self.finish_pending(step.number)?;
-        let mut seeds = Vec::new();
-        let due = self
+        let seeds = self
             .native
             .iter()
-            .flat_map(|list| list.seeds_after(step).map(|seed| (seed, &list.directory)));
-        for (seed, directory) in due {
-            std::fs::write(
-                directory.join(format!("{:04}.record", seed.room_index)),
-                lsnes.raw(),
-            )
-            .map_err(|error| error.to_string())?;
-            seeds.push(directory.join(format!("{:04}.lss", seed.room_index)));
-        }
+            .flat_map(|list| list.seeds_after(step).map(|seed| (seed, &list.directory)))
+            .map(|(seed, directory)| write_seed_record(lsnes, seed, directory))
+            .collect::<Result<Vec<PathBuf>, String>>()?;
         let rung = self
             .cutting
             .as_ref()
@@ -328,6 +321,15 @@ impl MovieTiming {
             self.overrun = self.overrun.strict_add(1);
         }
     }
+}
+
+fn write_seed_record(lsnes: &Lsnes, seed: &RoomSeed, directory: &Path) -> Result<PathBuf, String> {
+    std::fs::write(
+        directory.join(format!("{:04}.record", seed.room_index)),
+        lsnes.raw(),
+    )
+    .map_err(|error| error.to_string())?;
+    Ok(directory.join(format!("{:04}.lss", seed.room_index)))
 }
 
 struct MovieResume {
