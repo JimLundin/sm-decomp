@@ -201,23 +201,45 @@ fn restored_shaft_draw_publishes_selected_overlay_art() -> Result<(), Outcome> {
         cut,
         place: RowLocation::new(HALL, cut),
     };
-    let mut equivalent = run.restore_room(cut - 1)?;
-    let mut changed = run.restore_room(cut - 1)?;
+    let mut equivalent = changed_tile(&run, cut - 1, unused)?;
+    let mut changed = cleared_tile(&run, cut - 1, shown)?;
     let palette = run.restore_room(cut - 1)?;
     let baseline = turn.fields(&mut run)?;
-    equivalent.edit_room(|RoomSnapshot { video: room, .. }| change_tile(&mut room.video, unused));
     let observations = turn.fields(&mut equivalent)?;
     assert!(
         observations == baseline,
         "undrawn art changes no observation"
     );
-    changed.edit_room(|RoomSnapshot { video: room, .. }| clear_tile(&mut room.video, shown));
     let difference = Err(Outcome::Difference {
         cut,
         field: "room-video.shaft-overlay-published".into(),
     });
     assert_eq!(turn.fields(&mut changed).map(|_| ()), difference);
     check_colour_residue(turn, palette, colour, &baseline)
+}
+
+fn changed_tile(
+    run: &crate::replay::played::Run,
+    cut: u64,
+    address: usize,
+) -> Result<crate::replay::played::Run, Outcome> {
+    let mut restored = run.restore_room(cut)?;
+    let mut room = restored.room_snapshot();
+    change_tile(&mut room.video.video, address);
+    restored.admit_room(room);
+    Ok(restored)
+}
+
+fn cleared_tile(
+    run: &crate::replay::played::Run,
+    cut: u64,
+    address: usize,
+) -> Result<crate::replay::played::Run, Outcome> {
+    let mut restored = run.restore_room(cut)?;
+    let mut room = restored.room_snapshot();
+    clear_tile(&mut room.video.video, address);
+    restored.admit_room(room);
+    Ok(restored)
 }
 
 struct OverlayTiles {
@@ -352,12 +374,16 @@ fn check_beam_edits(turn: Turn<'_>, run: &mut crate::replay::played::Run) -> Res
     let mut changed = run.clone();
     let mut wrong_bank = run.clone();
     let baseline = turn.fields(run)?;
-    equivalent.edit_room(|RoomSnapshot { video: room, .. }| change_tile(&mut room.video, unused));
+    let mut equivalent_room = equivalent.room_snapshot();
+    change_tile(&mut equivalent_room.video.video, unused);
+    equivalent.admit_room(equivalent_room);
     assert!(
         turn.fields(&mut equivalent)? == baseline,
         "an undrawn tile is inert"
     );
-    changed.edit_room(|RoomSnapshot { video: room, .. }| change_tile(&mut room.video, shown));
+    let mut changed_room = changed.room_snapshot();
+    change_tile(&mut changed_room.video.video, shown);
+    changed.admit_room(changed_room);
     let difference = Err(Outcome::Difference {
         cut: turn.cut,
         field: "room-video.arrival-beam-art".into(),

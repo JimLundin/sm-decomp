@@ -1272,15 +1272,17 @@ fn assert_bg1(row: &str, origin: u64, end: u64) {
 
     let page = 0x5000..0x5800;
     let mut previous = rows.record(origin).unwrap();
-    run.edit_room(|game::production::RoomSnapshot { video: room, .. }| {
-        room.video
-            .memory
-            .vram
-            .as_mut_slice()
-            .get_mut(page.clone())
-            .expect("played BG1 page")
-            .copy_from_slice(previous.vram.get(page.clone()).expect("native BG1 page"));
-    });
+    let mut native_page = run.room_snapshot();
+    native_page
+        .video
+        .video
+        .memory
+        .vram
+        .as_mut_slice()
+        .get_mut(page.clone())
+        .expect("played BG1 page")
+        .copy_from_slice(previous.vram.get(page.clone()).expect("native BG1 page"));
+    run.admit_room(native_page);
     for cut in origin.saturating_add(1)..=end {
         let current = rows.record(cut).unwrap();
         play_span(&mut run, &mut rows, previous, cut..=cut).unwrap();
@@ -1389,9 +1391,10 @@ fn warning_object_upload_restores_the_live_video() {
         "the first warning sheet reaches carried VRAM"
     );
     let mut restored = run.clone();
-    restored.edit_room(|game::production::RoomSnapshot { video: room, .. }| {
-        room.video = canonical::from_bytes(&canonical::try_to_bytes(published).unwrap()).unwrap();
-    });
+    let mut published_room = restored.room_snapshot();
+    published_room.video.video =
+        canonical::from_bytes(&canonical::try_to_bytes(published).unwrap()).unwrap();
+    restored.admit_room(published_room);
     let previous_controller = seed_controller(&previous).unwrap();
     for current in [&mut run, &mut restored] {
         assert_eq!(

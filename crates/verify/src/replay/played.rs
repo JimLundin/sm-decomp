@@ -1151,9 +1151,18 @@ impl Run {
 
     #[cfg(test)]
     fn edit_room(&mut self, change: impl FnOnce(&mut game::production::RoomSnapshot)) {
-        let mut snapshot =
-            game::production::RoomAdmission::into_room(self.production.clone()).unwrap();
+        let mut snapshot = self.room_snapshot();
         change(&mut snapshot);
+        self.admit_room(snapshot);
+    }
+
+    #[cfg(test)]
+    fn room_snapshot(&self) -> game::production::RoomSnapshot {
+        game::production::RoomAdmission::into_room(self.production.clone()).unwrap()
+    }
+
+    #[cfg(test)]
+    fn admit_room(&mut self, snapshot: game::production::RoomSnapshot) {
         self.production = self.played.admit(snapshot).unwrap();
     }
 
