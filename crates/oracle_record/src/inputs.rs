@@ -1,5 +1,4 @@
 use crate::Pad;
-use std::fmt::Write;
 use std::path::Path;
 
 pub fn read(path: &Path) -> Result<Vec<Pad>, String> {
@@ -23,9 +22,6 @@ fn pad_line(path: &Path, number: usize, line: &str) -> Result<Pad, String> {
 }
 
 pub fn write(path: &Path, pads: &[Pad]) -> Result<(), String> {
-    let mut text = String::new();
-    for pad in pads {
-        let _ = writeln!(text, "{:04x}", pad.0);
-    }
+    let text = String::from_iter(pads.iter().map(|pad| format!("{:04x}\n", pad.0)));
     std::fs::write(path, text).map_err(|error| format!("{}: {error}", path.display()))
 }

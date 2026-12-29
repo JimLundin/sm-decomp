@@ -83,11 +83,17 @@ fn read<T>(path: &Path, parse: impl FnOnce(&str) -> Result<T, String>) -> Result
 impl MovieSeeds {
     fn add_captures(&mut self, seed: SharedSeed) -> Result<(), String> {
         if seed.capture.is_empty() {
-            return Err(format!(
+            Err(format!(
                 "seed at frame {} has no captures",
                 seed.movie_frame
-            ));
+            ))
+        } else {
+            self.add_each(seed);
+            Ok(())
         }
+    }
+
+    fn add_each(&mut self, seed: SharedSeed) {
         for (name, entry) in seed.capture {
             self.by_capture.entry(name).or_default().push(RoomSeed {
                 room_index: entry.room_index,
@@ -96,7 +102,6 @@ impl MovieSeeds {
                 nmi: entry.nmi,
             });
         }
-        Ok(())
     }
 
     pub fn parse(text: &str) -> Result<Self, String> {
