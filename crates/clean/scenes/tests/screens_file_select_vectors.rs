@@ -74,7 +74,6 @@ struct After {
     requests: Option<Vec<String>>,
     frame: Option<FrameOfWork>,
     first_frame: Option<FrameOfWork>,
-    #[serde(default)]
     support: Support,
     beginning: Option<FileSelectBeginning>,
 }
