@@ -1035,13 +1035,11 @@ impl ReactionRow {
             family: family(&self.family),
             whole_look: self.look,
             first_wait: self.first_wait,
-            scripts: enum_map::EnumMap::from_fn(|script| {
-                steps(match script {
-                    Script::Broken => self.broken.as_ref(),
-                    Script::Revealed => self.revealed.as_ref(),
-                    Script::Touched => self.touched.as_ref(),
-                })
-            }),
+            scripts: enum_map::EnumMap::from_array([
+                steps(self.broken.as_ref()),
+                steps(self.revealed.as_ref()),
+                steps(self.touched.as_ref()),
+            ]),
         }
     }
 
@@ -1283,23 +1281,33 @@ fn check_mark_fields(row: &CellRow, meaning: Option<&MarkMeaning>) {
 }
 
 fn mark(names: &Names, row: &CellRow) -> Mark {
+    let given = given_mark(names, row);
+    assert_ne!(
+        given, None,
+        "a cell's mark the format doesn't give at {:?}",
+        row.at
+    );
+    given.unwrap()
+}
+
+fn given_mark(names: &Names, row: &CellRow) -> Option<Mark> {
     let number = row.number.unwrap_or(0);
     let meaning = meaning(names, row);
     check_mark_fields(row, meaning.as_ref());
     match (meaning, row.reach, row.door, row.shape.as_deref()) {
-        (Some(means), None, None, None) => Mark::Reacting(ReactingMark {
+        (Some(means), None, None, None) => Some(Mark::Reacting(ReactingMark {
             number,
             means,
             inside: inside(row.inside.as_deref()),
-        }),
-        (None, Some(reach), None, None) => Mark::Reach(reach),
-        (None, None, Some(door), None) => Mark::Door(DoorMark {
+        })),
+        (None, Some(reach), None, None) => Some(Mark::Reach(reach)),
+        (None, None, Some(door), None) => Some(Mark::Door(DoorMark {
             door: DoorPlace(door),
             flag: row.flag.unwrap_or_default(),
-        }),
-        (None, None, None, Some(_)) => slope_mark(names, row).expect("a slope's shape"),
-        (None, None, None, None) => Mark::Number(number),
-        _ => panic!("a cell's mark the format doesn't give at {:?}", row.at),
+        })),
+        (None, None, None, Some(_)) => Some(slope_mark(names, row).expect("a slope's shape")),
+        (None, None, None, None) => Some(Mark::Number(number)),
+        _ => None,
     }
 }
 
@@ -2245,10 +2253,11 @@ fn with_first_wait(reaction: Reaction, first_wait: Frames) -> Reaction {
 }
 
 fn hold_second_show(reaction: &mut Reaction, frames: Frames) {
-    match reaction.scripts[Script::Broken].step_mut(StepIndex(1)) {
-        Some(program::Step::Show { hold, .. }) => *hold = frames,
-        _ => panic!("expected the show after the leading sound"),
-    }
+    let shown = match reaction.scripts[Script::Broken].step_mut(StepIndex(1)) {
+        Some(program::Step::Show { hold, .. }) => Some(hold),
+        _ => None,
+    };
+    *shown.expect("expected the show after the leading sound") = frames;
 }
 
 #[test]
