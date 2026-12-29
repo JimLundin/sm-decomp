@@ -63,7 +63,7 @@ impl BuiltRoom {
                 Some(preceding) => {
                     Screens::at_room_start(screens.size, &self.screens, Some(preceding))
                 }
-                None => *screens,
+                None => self.blocks.screens,
             },
         }
     }

@@ -172,7 +172,7 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
     let floor_y = her.movement.position.y;
     let saved = canonical::try_to_bytes(&her).unwrap();
     let mut resumed = canonical::from_bytes(&saved).unwrap();
-    let adjusted = adjusted_push(&fixture, &her);
+    let adjusted = adjusted_push(&fixture, her);
 
     let next = fixture.advance_right(&mut her);
     assert_eq!(fixture.advance_right(&mut resumed), next);
@@ -224,9 +224,9 @@ fn assert_others_kept(first: &Outcome, previous: player::pose::Pose) {
     assert_eq!(other, Some(previous));
 }
 
-fn adjusted_push(fixture: &GetawayFixture, her: &player::State) -> player::State {
+fn adjusted_push(fixture: &GetawayFixture, her: player::State) -> player::State {
     let inputs = tests::inputs(button::RIGHT);
-    let mut adjusted = *her;
+    let mut adjusted = her;
     let rules = fixture.rules.clone();
     let movement = rules.movement;
     let push = movement.push;
@@ -353,7 +353,7 @@ fn running_start() -> player::State {
     let position = start.movement.position;
     let run = start.movement.run;
     moved(
-        &start,
+        start,
         types::Pair {
             x: fixed(Wrapping(127), 0x8000),
             ..position
@@ -373,11 +373,11 @@ fn dashing_start() -> player::State {
         dash: fixed(Wrapping(0), 0x8000),
         ..run
     };
-    moved(&start, position, dashing)
+    moved(start, position, dashing)
 }
 
 fn moved(
-    her: &player::State,
+    her: player::State,
     position: types::Position,
     run: player::movement::Run,
 ) -> player::State {
@@ -388,7 +388,7 @@ fn moved(
             run,
             ..movement
         },
-        ..*her
+        ..her
     }
 }
 
@@ -438,7 +438,7 @@ fn slowdown_precedes_signed_room_carry_and_the_move_can_reverse() {
         x: fixed(Wrapping(107), 0x8000),
         ..shifted
     };
-    let mut at_block = moved(&her, block_position, her.movement.run);
+    let mut at_block = moved(her, block_position, her.movement.run);
     let with_room_carry = GetawayInputs {
         slowdown: player::movement::GetawaySlowdown::new(1).unwrap(),
         carry: fixed(Wrapping(2), 0x4000),

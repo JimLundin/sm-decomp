@@ -665,7 +665,7 @@ impl State {
             )?;
         let enemies = station::Enemies::from_turn(turn.population, self.quake);
         let player =
-            samus::RoomTurn::from_admission(turn.player, &self.samus, admission, passing.timing);
+            samus::RoomTurn::from_admission(turn.player, self.samus, admission, passing.timing);
         let health = self.health_frame(turn.encounter.hit, rules);
         Ok(OrdinaryCandidates {
             player,
