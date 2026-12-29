@@ -126,7 +126,14 @@ impl Run {
             (Scene::Station(station), CutOwner::Station) => {
                 let _ = opening.ok_or(Fault::Timing)?;
                 let out = station
-                    .advance(&content.station, (rules.station, clock), cut)
+                    .advance(
+                        explosion::StationScope {
+                            content: &content.station,
+                            rules: rules.station,
+                        },
+                        clock,
+                        cut,
+                    )
                     .map_err(Fault::Station)?;
                 self.carry.station_pages(video, &out.pages)?;
                 Ok(Output::Explosion(Box::new(out)))
@@ -158,8 +165,9 @@ impl Run {
         if let Scene::Station(station) = &self.scene {
             check_station(station, content, rules)?;
         }
-        if let (Scene::Station(station), Output::Explosion(out), Some(display)) =
-            (&self.scene, &output, opening)
+        if let Scene::Station(station) = &self.scene
+            && let Output::Explosion(out) = &output
+            && let Some(display) = opening
             && let Publication::Publish(picture) = display.publication(done.end(), out)
         {
             display::station(video, station, picture);
