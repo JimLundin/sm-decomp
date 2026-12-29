@@ -377,10 +377,11 @@ fn integration_admission_metadata_is_not_model_coverage() -> TestResult {
     Ok(())
 }
 
-fn independent_state(whole: u16, fraction: u16, warning: Warning) -> Result<State, &'static str> {
+fn independent_state(whole: u16, fraction: u16, warning: Warning) -> Result<State, String> {
     Ok(State {
         energy: EnergyAmount {
-            whole: WholeEnergy::new(whole).ok_or("independent energy is out of range")?,
+            whole: WholeEnergy::new(whole)
+                .ok_or_else(|| String::from("independent energy is out of range"))?,
             fraction,
         },
         pending_loss: EnergyAmount::ZERO,
