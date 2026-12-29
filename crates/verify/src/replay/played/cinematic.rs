@@ -74,12 +74,21 @@ fn plane(
     native: &Registers,
     committed: &Registers,
 ) -> Result<(), super::Outcome> {
-    let ObservationLanes { expected, actual } = lanes;
-    expected.push(light(native));
-    actual.push(light(committed));
-    if !lit(native) {
-        return Ok(());
+    lanes.expected.push(light(native));
+    lanes.actual.push(light(committed));
+    if lit(native) {
+        shown_plane(lanes, native, committed)
+    } else {
+        Ok(())
     }
+}
+
+fn shown_plane(
+    lanes: &mut ObservationLanes<Vec<Observation>>,
+    native: &Registers,
+    committed: &Registers,
+) -> Result<(), super::Outcome> {
+    let ObservationLanes { expected, actual } = lanes;
     let main = |registers| quantity("main", main_layers(registers).into());
     expected.push(main(native));
     actual.push(main(committed));
@@ -114,7 +123,10 @@ const fn main_layers(registers: &Registers) -> u32 {
         0 => 0b1111,
         1 => 0b0111,
         6 => 0b0001,
-        7 if settings & EXTRA_AFFINE_BACKGROUND == 0 => 0b0001,
+        7 => match settings & EXTRA_AFFINE_BACKGROUND {
+            0 => 0b0001,
+            _ => 0b0011,
+        },
         _ => 0b0011,
     };
     registers.main_screen.bits & (backgrounds | OBJECT_LAYER)
@@ -131,15 +143,19 @@ fn tile_side(registers: &Registers) -> Observation {
     )
 }
 
+const fn last_pixel(map_bits: u8, extra_page: u8) -> u16 {
+    if map_bits & extra_page == 0 { 255 } else { 511 }
+}
+
 fn background(registers: &Registers) -> [Observation; 3] {
     let [bg1, ..] = registers.scroll;
     let [TilemapBase(map_bits), ..] = registers.tilemaps;
     let position = |value: u16, extra_page: u8| {
         if registers.mode.is_mode7() {
-            return value & SCROLL_BITS;
+            value & SCROLL_BITS
+        } else {
+            value & last_pixel(map_bits, extra_page)
         }
-        let last_pixel = if map_bits & extra_page == 0 { 255 } else { 511 };
-        value & last_pixel
     };
     [
         quantity(

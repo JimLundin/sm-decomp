@@ -120,10 +120,7 @@ pub(crate) fn run(
             let rerun = frame(resumed).map_err(|_| Outcome::CheckpointFailure { cut })?;
             let restored = resumed.view()?.state;
             let live = run.view()?.state;
-            match rerun.as_slice() {
-                observed if observed == fields && restored == live => Ok(rerun),
-                _ => Err(Outcome::CheckpointFailure { cut }),
-            }
+            checkpoint_kept(rerun, &fields, [restored, live], cut)
         };
         if let Some(mut saved) = checkpoint {
             let _rerun = compare_checkpoint(&mut saved)?;
@@ -146,6 +143,19 @@ pub(crate) fn run(
             "ordinary fight picture checkpoint",
         )),
         Some(_) => Ok(()),
+    }
+}
+
+fn checkpoint_kept(
+    rerun: Vec<Observation>,
+    fields: &[Observation],
+    [restored, live]: [&game::production::played::State; 2],
+    cut: u64,
+) -> Result<Vec<Observation>, Outcome> {
+    if rerun == fields && restored == live {
+        Ok(rerun)
+    } else {
+        Err(Outcome::CheckpointFailure { cut })
     }
 }
 
