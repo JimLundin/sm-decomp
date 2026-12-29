@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::RejectedContent;
+use crate::rejected::RejectedContent;
 
 pub(super) const PLANE_COLUMNS: u16 = 512;
 const HALF_PLANE_COLUMNS: i16 = 0_i16.midpoint(PLANE_COLUMNS.cast_signed());

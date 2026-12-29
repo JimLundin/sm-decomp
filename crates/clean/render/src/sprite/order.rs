@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use types::bounded::Bounded;
 use types::bounded_quantity;
 
-use crate::RejectedContent;
+use crate::rejected::RejectedContent;
 
 const DEEPEST_ACTORS: u16 = 7;
 const LAST_RANK: u16 = 255;

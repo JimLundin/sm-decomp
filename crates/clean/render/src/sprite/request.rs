@@ -4,8 +4,8 @@ use types::Pair;
 use super::figure::SpriteFigure;
 use super::look::{SpriteArtBase, SpriteColours};
 use super::order::{SpriteLayer, SpriteRank};
-use crate::RejectedContent;
 use crate::budget::Placing;
+use crate::rejected::RejectedContent;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "SpanEndpoints")]

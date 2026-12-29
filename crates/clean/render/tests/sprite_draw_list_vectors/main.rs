@@ -205,6 +205,9 @@ enum OutcomeFault {
     WrongOutcomeCount { requests: usize, outcomes: usize },
 }
 
+#[derive(Debug)]
+struct UnorderedEndpoints;
+
 #[derive(Clone, Copy, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct HiddenRow {
@@ -213,11 +216,14 @@ struct HiddenRow {
 }
 
 impl HiddenRow {
-    fn range(self, table: TableSize) -> Option<Option<std::ops::RangeInclusive<u16>>> {
+    fn range(
+        self,
+        table: TableSize,
+    ) -> Result<Option<std::ops::RangeInclusive<u16>>, UnorderedEndpoints> {
         match (self.from, self.to) {
-            (None, None) => Some(None),
-            (Some(from), Some(to)) if from <= to && to < table.slots() => Some(Some(from..=to)),
-            _ => None,
+            (None, None) => Ok(None),
+            (Some(from), Some(to)) if from <= to && to < table.slots() => Ok(Some(from..=to)),
+            _ => Err(UnorderedEndpoints),
         }
     }
 }

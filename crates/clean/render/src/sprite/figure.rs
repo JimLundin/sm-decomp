@@ -2,9 +2,9 @@ use serde::{Deserialize, Serialize};
 use types::ContactBoxOffsets;
 
 use super::look::SpriteLook;
-use crate::RejectedContent;
 use crate::budget::{Pieces, TooManyPieces};
 use crate::piece::PieceOffset;
+use crate::rejected::RejectedContent;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpritePiece {
