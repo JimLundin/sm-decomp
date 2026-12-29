@@ -39,26 +39,19 @@ pub struct Offset(pub i32);
 
 pub type RoomPoint = Pair<Coord>;
 
-pub trait RoomPointParts {
-    #[must_use]
-    fn whole(self) -> Pair<i32>;
-    #[must_use]
-    fn snapped(self) -> Self;
+#[must_use]
+pub fn whole_point(point: RoomPoint) -> Pair<i32> {
+    Pair {
+        x: point.x.whole(),
+        y: point.y.whole(),
+    }
 }
 
-impl RoomPointParts for RoomPoint {
-    fn whole(self) -> Pair<i32> {
-        Pair {
-            x: self.x.whole(),
-            y: self.y.whole(),
-        }
-    }
-
-    fn snapped(self) -> Self {
-        Self {
-            x: self.x.snapped(),
-            y: self.y.snapped(),
-        }
+#[must_use]
+pub fn snapped_point(point: RoomPoint) -> RoomPoint {
+    Pair {
+        x: point.x.snapped(),
+        y: point.y.snapped(),
     }
 }
 
