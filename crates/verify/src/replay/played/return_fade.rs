@@ -276,10 +276,13 @@ fn native_colours(
     record: &FrameRecord,
     first: usize,
 ) -> Result<impl Iterator<Item = u16> + '_, Outcome> {
-    let words = record
+    let (bank, _) = record
         .wram
         .get(first..)
-        .and_then(|bank| bank.as_chunks::<2>().0.get(..render::PALETTE_SLOTS))
+        .ok_or_else(|| super::data_failure(Some(record.index), "return fade colours"))?
+        .as_chunks::<2>();
+    let words = bank
+        .get(..render::PALETTE_SLOTS)
         .ok_or_else(|| super::data_failure(Some(record.index), "return fade colours"))?;
     Ok(words.iter().copied().map(u16::from_le_bytes))
 }

@@ -62,22 +62,116 @@ fn production_ribs_advance_all_thirty_reveals() {
     ));
 }
 
+const HELD_CLOCK: FightRibs = FightRibs {
+    beat: RibBeat::Closed,
+    remaining: RibWait::new(1).unwrap(),
+};
+const FIRST_REVEAL_CLOCK: FightRibs = FightRibs {
+    beat: RibBeat::Opening,
+    remaining: RibWait::new(1).unwrap(),
+};
+const WIDE_CLOCK: FightRibs = FightRibs {
+    beat: RibBeat::Wide,
+    remaining: RibWait::new(20).unwrap(),
+};
+
+struct StripTally {
+    seed_vram: Vec<u16>,
+    held: Option<Vec<Observation>>,
+    null_cuts: usize,
+    null_fields: usize,
+    first_omitted_difference: Option<u64>,
+    clock_departure: Option<u64>,
+}
+
+impl StripTally {
+    fn new(seed: &FrameRecord) -> Self {
+        Self {
+            seed_vram: seed.vram.to_vec(),
+            held: None,
+            null_cuts: 0,
+            null_fields: 0,
+            first_omitted_difference: None,
+            clock_departure: None,
+        }
+    }
+
+    fn note_clock(&mut self, cut: u64, clock: FightRibs) {
+        if clock != HELD_CLOCK {
+            let _ = self.clock_departure.get_or_insert(cut);
+        }
+        if cut == 1156 {
+            assert_eq!(clock, FIRST_REVEAL_CLOCK);
+        }
+        if cut >= 1157 {
+            assert_eq!(clock, WIDE_CLOCK, "ribs clock at fight cut {cut}");
+        }
+    }
+
+    fn note_held(&mut self, expected: Vec<Observation>) {
+        if let Some(previous) = &self.held {
+            self.null_cuts = self
+                .null_cuts
+                .saturating_add(usize::from(&expected == previous));
+            self.null_fields = self.null_fields.saturating_add(
+                expected
+                    .iter()
+                    .take(2)
+                    .zip(previous)
+                    .filter(|(a, b)| a == b)
+                    .count(),
+            );
+        }
+        self.held = Some(expected);
+    }
+
+    fn note_strips(&mut self, cut: u64, video: &Video, record: &FrameRecord) {
+        for start in STRIP_STARTS {
+            assert_eq!(
+                video.memory.vram.as_slice().get(span(start)),
+                record.vram.get(span(start)),
+                "ribs strip at fight cut {cut}, VRAM {start:#06x}"
+            );
+            retain_omission(
+                &mut self.first_omitted_difference,
+                cut,
+                self.seed_vram.get(span(start)).expect("seed ribs strip"),
+                record.vram.get(span(start)).expect("native ribs strip"),
+            );
+        }
+    }
+
+    fn finish(self, reveals: usize) {
+        let Self {
+            null_cuts,
+            null_fields,
+            first_omitted_difference,
+            clock_departure,
+            ..
+        } = self;
+        assert_eq!(reveals, 30);
+        assert_eq!((null_cuts, null_fields), (1033, 2617));
+        assert_eq!(clock_departure, Some(FIRST_REVEAL));
+        assert_eq!(first_omitted_difference, Some(597));
+        tests::diagnostic(&format!(
+            "{reveals} native receipts restored through c{LAST_FIGHT_CUT}. \
+             Omitted and shifted receipts differ at c{FIRST_REVEAL}. \
+             The omitted picture first differs at c597."
+        ));
+    }
+}
+
+const fn revealed_look(beat: RibBeat) -> RibLook {
+    match beat {
+        RibBeat::Opening => RibLook::Closed,
+        RibBeat::Wide | RibBeat::Closed => RibLook::PartlyOpen,
+        RibBeat::Closing => RibLook::Wide,
+    }
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn ordinary_ribs_object_strips_match_native_reveals() {
-    const HELD_CLOCK: FightRibs = FightRibs {
-        beat: RibBeat::Closed,
-        remaining: RibWait::new(1).unwrap(),
-    };
-    const FIRST_REVEAL_CLOCK: FightRibs = FightRibs {
-        beat: RibBeat::Opening,
-        remaining: RibWait::new(1).unwrap(),
-    };
-    const WIDE_CLOCK: FightRibs = FightRibs {
-        beat: RibBeat::Wide,
-        remaining: RibWait::new(20).unwrap(),
-    };
-
     let sources = tests::sources();
     let lock = read_lock(&sources).unwrap();
     let mut rows = open_rows(&sources, &lock, FIGHT).unwrap();
@@ -90,38 +184,14 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
     let mut video = Video::default();
     admit(&mut video, &seed).unwrap();
 
-    let mut held = None;
-    let mut null_cuts = 0_usize;
-    let mut null_fields = 0_usize;
-    let mut reveals = 0;
-    let mut first_omitted_difference = None;
-    let mut first_held_clock_difference = None;
+    let mut tally = StripTally::new(&seed);
+    let mut reveals = 0_usize;
     for cut in 0..=LAST_FIGHT_CUT {
         let record = rows.record(cut).unwrap();
         let clock = decode_clock(&record.wram).unwrap();
-        if clock != HELD_CLOCK {
-            let _ = first_held_clock_difference.get_or_insert(cut);
-        }
-        if cut == 1156 {
-            assert_eq!(clock, FIRST_REVEAL_CLOCK);
-        }
-        if cut >= 1157 {
-            assert_eq!(clock, WIDE_CLOCK, "ribs clock at fight cut {cut}");
-        }
+        tally.note_clock(cut, clock);
         let native = receipts(&record).unwrap();
-        let expected = exact_strip_observations(clock, &record.vram);
-        if let Some(previous) = &held {
-            null_cuts = null_cuts.saturating_add(usize::from(&expected == previous));
-            null_fields = null_fields.saturating_add(
-                expected
-                    .iter()
-                    .take(2)
-                    .zip(previous)
-                    .filter(|(a, b)| a == b)
-                    .count(),
-            );
-        }
-        held = Some(expected);
+        tally.note_held(exact_strip_observations(clock, &record.vram));
         if !native.is_empty() {
             assert_eq!(
                 native.len(),
@@ -129,40 +199,16 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
                 "two native ribs descriptors at fight cut {cut}"
             );
             assert_eq!(VRAM_WRITE_QUEUE_TAIL.read(&record.wram).unwrap(), 0);
-            let revealed = match clock.beat {
-                RibBeat::Opening => RibLook::Closed,
-                RibBeat::Wide | RibBeat::Closed => RibLook::PartlyOpen,
-                RibBeat::Closing => RibLook::Wide,
-            };
+            let revealed = revealed_look(clock.beat);
             check_first_reveal(reveals, (cut, revealed), &video, &record.vram);
             queue_ribs(&mut video.batch, revealed, &art).unwrap();
             check_reveal_receipt(cut, &mut video, &native);
             compare_cartridge_strips(rom.lorom(), &native, &video, cut);
             reveals += 1;
         }
-        for start in STRIP_STARTS {
-            assert_eq!(
-                video.memory.vram.as_slice().get(span(start)),
-                record.vram.get(span(start)),
-                "ribs strip at fight cut {cut}, VRAM {start:#06x}"
-            );
-            retain_omission(
-                &mut first_omitted_difference,
-                cut,
-                seed.vram.get(span(start)).expect("seed ribs strip"),
-                record.vram.get(span(start)).expect("native ribs strip"),
-            );
-        }
+        tally.note_strips(cut, &video, &record);
     }
-    assert_eq!(reveals, 30);
-    assert_eq!((null_cuts, null_fields), (1033, 2617));
-    assert_eq!(first_held_clock_difference, Some(FIRST_REVEAL));
-    assert_eq!(first_omitted_difference, Some(597));
-    tests::diagnostic(&format!(
-        "{reveals} native receipts restored through c{LAST_FIGHT_CUT}. \
-             Omitted and shifted receipts differ at c{FIRST_REVEAL}. \
-             The omitted picture first differs at c597."
-    ));
+    tally.finish(reveals);
 }
 
 #[test]
@@ -351,9 +397,8 @@ fn receipts(record: &FrameRecord) -> Result<Vec<Receipt>, Outcome> {
     let table = VRAM_WRITE_QUEUE
         .read(&record.wram)
         .map_err(|_| data_failure(Some(record.index), "native ribs art"))?;
-    Ok(table
-        .as_chunks::<7>()
-        .0
+    let (descriptors, _) = table.as_chunks::<7>();
+    Ok(descriptors
         .iter()
         .zip(STRIP_STARTS)
         .filter_map(|(&[ll, lh, sl, sh, bank, dl, dh], destination)| {
