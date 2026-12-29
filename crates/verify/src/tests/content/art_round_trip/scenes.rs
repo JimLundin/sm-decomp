@@ -34,7 +34,15 @@ pub(super) fn compare(check: &mut Check, rom: Lorom<'_>, content: &Content) {
         words(colours::palette(&scenes.intro.scene.full).map(|word| word.0)),
         span(rom, 0x8c, 0xe3e9, 0x200),
     );
-    descriptors(check, rom, (0x8d68, "Intro caret"), &scenes.intro.art);
+    descriptors(
+        check,
+        rom,
+        &SpriteSource {
+            pointer: 0x8d68,
+            name: "Intro caret".to_owned(),
+        },
+        &scenes.intro.art,
+    );
     warning(check, rom, &content.ceres.warning);
 }
 
@@ -125,6 +133,13 @@ impl Departure {
             span(rom, 0x8c, 0xe5e9, 0x200),
         );
 
+        self.station_flash(check, station);
+    }
+
+    fn station_flash(&mut self, check: &mut Check, station: &Station) {
+        let expected = &self.expected;
+        let video = &mut self.video;
+        let [_, pixels, _] = &expected.station;
         let [ship, empty] = &expected.flash;
         tiles::station_drawing(video, MapRegion::Upper, &station.art.ship_front).unwrap();
         tiles::station_drawing(video, MapRegion::Lower, &station.art.empty_map).unwrap();
@@ -173,26 +188,33 @@ impl Departure {
             &pixels.bytes,
         );
 
-        let original_references = &ZEBES_PICTURE_SOURCES;
-        assert_eq!(zebes.art.pictures.len(), original_references.len());
-        for (
-            (reference, drawing),
-            &OriginalZebesPicture {
-                id,
-                pointer: original,
+        zebes_pictures(check, rom, zebes);
+    }
+}
+
+fn zebes_pictures(check: &mut Check, rom: Lorom<'_>, zebes: &Zebes) {
+    let original_references = &ZEBES_PICTURE_SOURCES;
+    assert_eq!(zebes.art.pictures.len(), original_references.len());
+    for (
+        (reference, drawing),
+        &OriginalZebesPicture {
+            id,
+            pointer: original,
+        },
+    ) in zebes.art.pictures.iter().zip(original_references)
+    {
+        assert_eq!(reference.0, id, "{} Zebes picture id", check.path);
+        let pointer =
+            u16::from_le_bytes(span(rom, 0x8b, original, 2).first_chunk().copied().unwrap());
+        descriptors(
+            check,
+            rom,
+            &SpriteSource {
+                pointer,
+                name: format!("Zebes spritemap {id}"),
             },
-        ) in zebes.art.pictures.iter().zip(original_references)
-        {
-            assert_eq!(reference.0, id, "{} Zebes picture id", check.path);
-            let pointer =
-                u16::from_le_bytes(span(rom, 0x8b, original, 2).first_chunk().copied().unwrap());
-            descriptors(
-                check,
-                rom,
-                (pointer, &format!("Zebes spritemap {id}")),
-                &drawing.wrapping_figure().unwrap(),
-            );
-        }
+            &drawing.wrapping_figure().unwrap(),
+        );
     }
 }
 
@@ -232,12 +254,12 @@ const ZEBES_PICTURE_SOURCES: [OriginalZebesPicture; 7] = [
     },
 ];
 
-fn descriptors(
-    check: &mut Check,
-    rom: Lorom<'_>,
-    (pointer, name): (u16, &str),
-    figure: &SpriteFigure,
-) {
+struct SpriteSource {
+    pointer: u16,
+    name: String,
+}
+
+fn figure_batch(figure: &SpriteFigure) -> NmiBatch {
     let mut batch = NmiBatch::default();
     batch
         .append_sprite_request(&SpriteDrawRequest::unclipped(
@@ -247,6 +269,13 @@ fn descriptors(
             render::budget::Placing::Wrapping,
         ))
         .unwrap();
+    batch
+}
+
+fn descriptors(check: &mut Check, rom: Lorom<'_>, sprites: &SpriteSource, figure: &SpriteFigure) {
+    let pointer = sprites.pointer;
+    let name = sprites.name.as_str();
+    let batch = figure_batch(figure);
     let count = u16::from_le_bytes(span(rom, 0x8c, pointer, 2).first_chunk().copied().unwrap());
     let source = span(
         rom,
@@ -356,6 +385,10 @@ fn warning(check: &mut Check, rom: Lorom<'_>, warning: &Art) {
     for (index, item) in warning.foreground.iter().enumerate() {
         check_sheet(WarningSheets::Foreground, index, &item.patch);
     }
+    warning_heading(check, rom, vram, warning);
+}
+
+fn warning_heading(check: &mut Check, rom: Lorom<'_>, vram: &mut [u16], warning: &Art) {
     let transfer = warning_transfer(rom, 0xc15d);
     let written = tiles::warning_line(vram, &warning.heading).unwrap();
     assert_eq!(
