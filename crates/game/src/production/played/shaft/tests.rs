@@ -1,7 +1,8 @@
 use super::{EscapeShaft, TiltSample};
 use crate::production::played::frame::RoomTurnFrame;
 use crate::production::played::tests::{
-    clock, content, hud_frame, inputs, passing, play, play_with, rules, set_station_head, state,
+    FrameAt, clock, content, hud_frame, inputs, passing, play, play_with, rules, set_station_head,
+    state,
 };
 use crate::production::played::{Content, Fault, Frame, Outputs, PictureSinks};
 use crate::production::tests::fixtures;
@@ -161,10 +162,13 @@ fn with_the_shafts_overlay_the_beacon_sets_its_colours_from_the_count_of_finishe
         ..crate::production::played::tests::clock()
     };
     let outputs = play_with(
-        (&mut shaft, &mut clock),
+        &mut shaft,
+        &mut clock,
         &content,
-        types::Buttons::default(),
-        Stage::Calm,
+        FrameAt {
+            held: types::Buttons::default(),
+            ceres: Stage::Calm,
+        },
     )
     .unwrap();
     assert_eq!(
@@ -179,10 +183,13 @@ fn with_the_shafts_overlay_the_beacon_sets_its_colours_from_the_count_of_finishe
     assert_eq!(clock.finished_frames, 25);
     assert_eq!(
         play_with(
-            (&mut shaft, &mut clock),
+            &mut shaft,
+            &mut clock,
             &content,
-            types::Buttons::default(),
-            Stage::Escape
+            FrameAt {
+                held: types::Buttons::default(),
+                ceres: Stage::Escape,
+            },
         ),
         Err(Fault::Escape)
     );
@@ -203,10 +210,13 @@ fn faded(content: &Content, phase: rooms::doors::Phase) -> ShaftObservation {
         .passage
         .replace_doors(crate::production::played::tests::doors_at(phase));
     let outputs = play_with(
-        (&mut shaft, &mut crate::production::played::tests::clock()),
+        &mut shaft,
+        &mut crate::production::played::tests::clock(),
         content,
-        types::Buttons::default(),
-        Stage::Calm,
+        FrameAt {
+            held: types::Buttons::default(),
+            ceres: Stage::Calm,
+        },
     )
     .unwrap();
     ShaftObservation {
