@@ -418,25 +418,22 @@ fn each_constructed_shot_visits_update_contacts_in_order_then_draw() {
         let ShotRun { owner, result } = run_shot(&row.contacts, row.draw, row.refusal);
         assert_eq!(owner.visits, row.visits, "{id}: visits");
         assert_eq!(result.as_ref().err().copied(), row.refusal, "{id}: refusal");
-        let Ok(report) = result else { continue };
-        assert_eq!(report.events, UPDATE_EVENTS, "{id}: ordered update events");
-        let receipts: Vec<ContactReceipt> = row
-            .contacts
-            .iter()
-            .map(|&index| ContactReceipt {
-                index,
-                consumed: consumes(index),
-            })
-            .collect();
-        assert_eq!(report.contacts, receipts, "{id}: contact receipts in order");
-        let drawing = if row.draw == Some(ShotDraw::Requested) {
-            Some(Drawing {
+        if let Ok(report) = result {
+            assert_eq!(report.events, UPDATE_EVENTS, "{id}: ordered update events");
+            let receipts: Vec<ContactReceipt> = row
+                .contacts
+                .iter()
+                .map(|&index| ContactReceipt {
+                    index,
+                    consumed: consumes(index),
+                })
+                .collect();
+            assert_eq!(report.contacts, receipts, "{id}: contact receipts in order");
+            let drawing = row.draw.map(|ShotDraw::Requested| Drawing {
                 after: owner.consumed,
-            })
-        } else {
-            None
-        };
-        assert_eq!(report.drawing, drawing, "{id}: drawing after the contacts");
+            });
+            assert_eq!(report.drawing, drawing, "{id}: drawing after the contacts");
+        }
     }
 }
 
@@ -1229,9 +1226,10 @@ fn refused_restart_withholds_the_release_and_earlier_results() {
 #[test]
 fn release_refuses_when_the_selected_wall_jump_clip_is_missing() {
     let held = held_wall_jump();
+    let held_figure = held.figure;
     let content = WallJump::admitted(Figure {
         sprite: Sprite::OtherSuit,
-        ..held.figure
+        ..held_figure
     });
     assert_eq!(
         content.clip(&held.figure),

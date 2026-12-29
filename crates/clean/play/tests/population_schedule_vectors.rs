@@ -126,20 +126,8 @@ fn vectors() -> VectorFile {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct RandomMarker(Vec<String>);
 
-impl RandomMarker {
-    fn mark(&mut self, marker: &str) {
-        self.0.push(marker.to_owned());
-    }
-}
-
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct PaletteMarker(Vec<String>);
-
-impl PaletteMarker {
-    fn mark(&mut self, marker: &str) {
-        self.0.push(marker.to_owned());
-    }
-}
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct OwnerInputs {
@@ -168,12 +156,16 @@ impl Operation {
     }
 
     fn apply(self, inputs: &mut OwnerInputs) {
+        let OwnerInputs {
+            random: RandomMarker(random),
+            palette: PaletteMarker(palette),
+        } = inputs;
         match self {
             Self::Actors => {
-                inputs.random.mark(ACTORS_RANDOM);
-                inputs.palette.mark(ACTORS_PALETTE);
+                random.push(ACTORS_RANDOM.to_owned());
+                palette.push(ACTORS_PALETTE.to_owned());
             }
-            Self::Export => inputs.palette.mark(EXPORT_PALETTE),
+            Self::Export => palette.push(EXPORT_PALETTE.to_owned()),
         }
     }
 }
