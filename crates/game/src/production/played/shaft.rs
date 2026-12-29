@@ -100,14 +100,12 @@ impl EscapeShaft {
     }
 
     fn validate_cursor(&self, content: &Content) -> Result<(), Fault> {
-        match content
+        content
             .shaft_track
             .as_ref()
             .and_then(|track| track.get(self.rotation.next))
-        {
-            Some(_) => Ok(()),
-            None => Err(Fault::Actor(station::ActorFault::SHAFT_CURSOR)),
-        }
+            .map(|_| ())
+            .ok_or(Fault::Actor(station::ActorFault::SHAFT_CURSOR))
     }
 
     fn entry_update(&self, content: &Content) -> Result<EntryUpdate, Fault> {

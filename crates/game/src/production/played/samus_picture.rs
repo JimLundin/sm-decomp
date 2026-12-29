@@ -50,16 +50,15 @@ pub(super) struct OrdinaryBodyFrame {
 impl State {
     const fn rotating_view(&self) -> Option<RotatingView> {
         let view = self.passage.room.entry.view;
+        let true = view.is_affine() else {
+            return None;
+        };
         let transform = view.room.transform;
         let [diagonal, cross, ..] = transform.matrix;
-        if view.is_affine() {
-            Some(RotatingView {
-                pivot: transform.pivot,
-                view: ShaftView { diagonal, cross },
-            })
-        } else {
-            None
-        }
+        Some(RotatingView {
+            pivot: transform.pivot,
+            view: ShaftView { diagonal, cross },
+        })
     }
 
     pub(super) fn ordinary_fight_body(
@@ -106,10 +105,11 @@ impl State {
         frame: DrawFrame,
         content: &Content,
     ) -> Result<Option<PassageBodies>, Fault> {
-        match content.samus_uploads {
-            Some(_) => self.passage_bodies(samus, frame, content).map(Some),
-            None => Ok(None),
-        }
+        content
+            .samus_uploads
+            .as_ref()
+            .map(|_| self.passage_bodies(samus, frame, content))
+            .transpose()
     }
 
     fn passage_bodies(

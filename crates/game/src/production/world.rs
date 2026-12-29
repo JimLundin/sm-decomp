@@ -86,10 +86,10 @@ impl MovementWorld {
             }) => Some(next),
             Ok(_) | Err(_) => None,
         };
-        match cells.find(|&at| (0..=count).try_fold(at, next).is_some()) {
-            Some(start) => Err(WorldFault::StandInLoop(start.into())),
-            None => Ok(()),
+        if let Some(start) = cells.find(|&at| (0..=count).try_fold(at, next).is_some()) {
+            return Err(WorldFault::StandInLoop(start.into()));
         }
+        Ok(())
     }
 
     #[must_use]

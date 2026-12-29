@@ -284,16 +284,13 @@ impl State {
                 .doors_inputs(play, inputs.timer, (&self.room.music, content)),
             &inputs.rules.doors,
         );
-        let entered = exports
-            .doors()
-            .doorway()
-            .map(|through| room_loading::area_entered(&content.loader, through))
-            .transpose()
-            .map_err(Fault::Load)?;
-        match entered {
-            Some(area) if area != self.room.area => Err(Fault::NewArea),
-            _ => Ok(exports),
+        if let Some(through) = exports.doors().doorway()
+            && room_loading::area_entered(&content.loader, through).map_err(Fault::Load)?
+                != self.room.area
+        {
+            return Err(Fault::NewArea);
         }
+        Ok(exports)
     }
 }
 
@@ -418,13 +415,12 @@ impl super::State {
             })
         })
         .map_err(|refusal| refusal.fold(std::convert::identity, Fault::RoomLoadCompletion))?;
-        let taken = match ready {
-            Some(current) => Some(self.take_passage(current, &mut tiles, owners)?),
-            None => {
-                self.finish_shaft_background(&mut tiles, video.shaft_background)?;
-                None
-            }
-        };
+        let taken = ready
+            .map(|current| self.take_passage(current, &mut tiles, owners))
+            .transpose()?;
+        if taken.is_none() {
+            self.finish_shaft_background(&mut tiles, video.shaft_background)?;
+        }
         if video.enemy_tiles == EnemyTileTransfer::Published {
             tiles.door_tiles()?;
         }
@@ -661,9 +657,10 @@ pub(super) fn write_jump_history(
     visit: play::JumpHistoryVisit,
     jump: player::movement::JumpButton,
 ) {
-    if visit == play::JumpHistoryVisit::Offered {
-        drawn.passage_draw(jump);
-    }
+    let play::JumpHistoryVisit::Offered = visit else {
+        return;
+    };
+    drawn.passage_draw(jump);
 }
 
 pub(super) fn scene(

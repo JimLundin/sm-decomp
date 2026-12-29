@@ -58,9 +58,10 @@ impl super::State {
         let Exports { scene, report, .. } = exports;
         let prior_front_scroll = room_video.video.batch.registers.scroll[0].pixels();
         let cut = self.passage_cut(report, prior_front_scroll, lines);
-        let latch = match report.back {
-            Some(_) => timing.shaft_slide_latch,
-            None => timing.publishes,
+        let latch = if report.back.is_some() {
+            timing.shaft_slide_latch
+        } else {
+            timing.publishes
         };
         let picture = RoomPicture {
             cut,
@@ -198,14 +199,15 @@ impl super::State {
             x: source.x.cast_unsigned(),
             y: source.y.cast_unsigned(),
         };
-        if let Some(looks) = line_looks(room, &content.rooms.tilesets, destination.axis, level) {
-            expose(
-                &mut room_video.video.batch.level,
-                ExposureTarget::Front,
-                destination,
-                looks,
-            );
-        }
+        let Some(looks) = line_looks(room, &content.rooms.tilesets, destination.axis, level) else {
+            return;
+        };
+        expose(
+            &mut room_video.video.batch.level,
+            ExposureTarget::Front,
+            destination,
+            looks,
+        );
     }
 }
 
