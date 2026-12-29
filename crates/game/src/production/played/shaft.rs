@@ -199,7 +199,7 @@ impl super::State {
         &self,
         clock: super::frame::State,
     ) -> Result<Option<LightsInputs>, Fault> {
-        if self.station.shaft_overlay() {
+        if self.station.has_shaft_overlay() {
             self.consistent_lights(clock).map(Some)
         } else {
             Ok(None)

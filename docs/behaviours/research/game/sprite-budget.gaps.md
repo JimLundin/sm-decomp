@@ -26,7 +26,7 @@ caller's typed fault:
 - `PastTheReach`: the model refuses a lone sprite or a wrapping picture at the reach.
 - `Unencodable(StrayWrite)`: a wrapping picture's first piece lands Beyond with its X ninth bit
   or size bit set (see [content and comparison limits](#content-and-comparison-limits)).
-- `LeftoverPastTheEnd`: a producer's leftover X write (`write_clipped_puff_x`, the wall-jump
+- `LeftoverPastTheEnd`: a producer's leftover X write (`write_puff_x`, the wall-jump
   dust) once the table is full, where the original's lands in the size settings. The write stays
   with its producer (samus-appearance), which finds the slot by asking the model where a lone
   sprite would go, without committing it.
@@ -45,7 +45,7 @@ receipt and the played runs don't see either.
 Two producers refuse a wrapping picture that would reach the table's end before handing it over:
 `production::weapons::draw_flying` (`Unsupported::BeamDrawing`) and
 `production::blackout::body::prepare` (`Fault::StandingPicture`). Both ask the model through
-`NmiBatch::reaches_the_table_end`, which is `TableSize::reaches_the_end`: `u + n` at least `S`,
+`NmiBatch::is_overflowing`, which is `TableSize::reaches_the_end`: `u + n` at least `S`,
 the reach of `WrappingDrawWraps`. The engine holds no count of its own (#1353). The blackout's
 check used to pass a picture ending exactly on the last slot. Each refusal is its domain's scope
 limit; its round replaces it with the wrapped picture.

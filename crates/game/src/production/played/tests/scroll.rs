@@ -141,7 +141,7 @@ fn install(snapshot: RoomSnapshot, shape: &ScrollRoom) -> Production {
         clock,
         progress,
     } = snapshot;
-    room.load_whole_at_seed(
+    room.load_seeded(
         (&mut video, clock, &progress),
         types::DoorwayId(0),
         (entry.content(), entry.rules()),

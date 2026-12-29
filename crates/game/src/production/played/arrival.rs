@@ -310,7 +310,7 @@ impl super::State {
         content: &Content,
         display: super::RoomDisplay,
     ) -> Result<(), Fault> {
-        if !self.station.shaft_overlay() {
+        if !self.station.has_shaft_overlay() {
             return Ok(());
         }
         let overlay = &content

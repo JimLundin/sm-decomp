@@ -118,7 +118,7 @@ impl super::State {
         });
     }
 
-    pub(super) fn prepare_ordinary_back_scroll(
+    pub(super) fn prepare_back_scroll(
         &self,
         room_video: &mut RoomVideo,
         quake: Option<effects::quake::Effects>,
@@ -160,7 +160,7 @@ impl super::State {
     }
 
     const fn front_picture(&self) -> FrontPicture {
-        if self.passage.room.entry.view.affine() {
+        if self.passage.room.entry.view.is_affine() {
             FrontPicture::Turning
         } else {
             FrontPicture::Tiled

@@ -34,7 +34,7 @@ pub(crate) fn append(
     match placement {
         DustPlacement::None => (),
         DustPlacement::HorizontalOnly { left } => {
-            batch.write_clipped_puff_x(left).map_err(Fault::Sprites)?;
+            batch.write_puff_x(left).map_err(Fault::Sprites)?;
         }
         DustPlacement::SmallSprite { left, top, look } => {
             let attributes = art

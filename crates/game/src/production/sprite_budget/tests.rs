@@ -36,7 +36,7 @@ fn pieces(count: u16, placing: intent::Placing) -> SpriteDraw {
 #[test]
 fn a_picture_reaches_the_table_end_from_its_last_slot_on() {
     fn is_at_end(count: u16) -> bool {
-        from(100).reaches_the_table_end(&pieces(count, SMALL))
+        from(100).is_overflowing(&pieces(count, SMALL))
     }
     assert_eq!(
         (27..30).position(is_at_end),
@@ -44,7 +44,7 @@ fn a_picture_reaches_the_table_end_from_its_last_slot_on() {
         "28 pieces reach the end"
     );
     assert_eq!((28..30).find(|&count| !is_at_end(count)), None);
-    assert!(from(128).reaches_the_table_end(&pieces(0, SMALL)));
+    assert!(from(128).is_overflowing(&pieces(0, SMALL)));
 }
 
 #[test]
@@ -137,12 +137,9 @@ fn the_finish_hides_the_slots_no_draw_reached() {
 #[test]
 fn a_leftover_write_past_a_full_table_is_refused() {
     let mut batch = from(128);
-    assert_eq!(
-        batch.write_clipped_puff_x(7),
-        Err(Refusal::LeftoverPastTheEnd)
-    );
+    assert_eq!(batch.write_puff_x(7), Err(Refusal::LeftoverPastTheEnd));
     let mut next_batch = from(4);
-    next_batch.write_clipped_puff_x(7).unwrap();
+    next_batch.write_puff_x(7).unwrap();
     assert_eq!(
         (next_batch.oam.low[4].x, next_batch.sprites),
         (7, SlotsUsed(4))

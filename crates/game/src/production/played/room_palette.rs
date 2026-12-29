@@ -8,7 +8,7 @@ impl super::State {
         video
             .batch
             .stage_cgram(&colours::palette(&self.palette.current));
-        if timing.publishes() {
+        if timing.is_publishing() {
             video.upload_cgram();
         }
     }

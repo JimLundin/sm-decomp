@@ -97,7 +97,7 @@ impl Default for View {
 
 impl View {
     #[must_use]
-    pub const fn affine(&self) -> bool {
+    pub const fn is_affine(&self) -> bool {
         self.room.affine.is_on()
     }
 
@@ -196,7 +196,7 @@ impl State {
     }
 
     pub fn fetched(&mut self) -> Result<(), super::room_loading::LoadFault> {
-        if self.view.affine() {
+        if self.view.is_affine() {
             self.view = self.view.seeded()?;
         }
         Ok(())

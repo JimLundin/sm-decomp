@@ -286,7 +286,7 @@ pub(super) fn compare(
     Fields { expected, actual }: Fields<'_>,
 ) -> Result<(), super::Outcome> {
     let trace = frame.witnesses.room_video()?;
-    if trace.overlay_placement.contains(frame.place) && !station.shaft_overlay() {
+    if trace.overlay_placement.contains(frame.place) && !station.has_shaft_overlay() {
         Err(super::Outcome::Difference {
             cut: frame.cut,
             field: "room-video.shaft-overlay-placement".into(),

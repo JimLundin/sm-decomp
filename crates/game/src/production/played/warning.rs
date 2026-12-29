@@ -51,7 +51,7 @@ impl Content {
         })
     }
 
-    pub(crate) fn accepts(&self, state: WarningState) -> bool {
+    pub(crate) fn can_accept(&self, state: WarningState) -> bool {
         self.with_model(|model| model.accepts_phase(state.phase))
     }
 

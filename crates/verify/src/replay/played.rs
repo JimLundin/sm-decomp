@@ -660,7 +660,7 @@ impl SeededRoom {
     fn load_contents(&mut self, played: &game::production::RoomAdmission) -> Result<(), Outcome> {
         if let Some(through) = self.room.seeded_inside_contents {
             self.state
-                .load_whole_at_seed(
+                .load_seeded(
                     (&mut self.video, self.clock, &self.progress),
                     through,
                     (played.content(), played.rules()),

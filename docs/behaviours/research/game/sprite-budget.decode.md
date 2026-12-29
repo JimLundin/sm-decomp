@@ -41,7 +41,7 @@ More writers, by placing:
 Leftover writes, the producer's (spec, Leaves to others): $90:8AE4 writes an atmospheric's X
 word at `$0370,x` before the Y checks at $90:8AF1 and $90:8AF6 reject it, and the trails do the
 same ($90:B700 before the check at $90:B70D, below $0200 only). Game carries this as
-`NmiBatch::write_clipped_puff_x` (`production::sprite_budget`), which asks the model where a
+`NmiBatch::write_puff_x` (`production::sprite_budget`), which asks the model where a
 lone sprite would go without committing it. At `u >= S` the atmospheric's write lands at
 high-table byte `4(u - S)`, which game refuses as a typed Unsupported (`LeftoverPastTheEnd`).
 
@@ -135,4 +135,4 @@ byte `4k`.
 - [game/src/production/sprite_budget.rs](../../../../crates/game/src/production/sprite_budget.rs)
   - `FrameBeginsEmpty` (`NmiBatch::restart_sprites`)
   - `LeftoverSlotsShowNothing` (`NmiBatch::finalise_oam`)
-  - `WrappingDrawWraps` (`NmiBatch::reaches_the_table_end`)
+  - `WrappingDrawWraps` (`NmiBatch::is_overflowing`)

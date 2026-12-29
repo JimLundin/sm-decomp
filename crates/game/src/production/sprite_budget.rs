@@ -23,7 +23,7 @@ impl NmiBatch {
     }
 
     #[must_use]
-    pub fn reaches_the_table_end(&self, draw: &SpriteDraw) -> bool {
+    pub fn is_overflowing(&self, draw: &SpriteDraw) -> bool {
         let Ok(pieces) = u16::try_from(draw.pieces.len()) else {
             return true;
         };
@@ -51,7 +51,7 @@ impl NmiBatch {
         Ok(())
     }
 
-    pub fn write_clipped_puff_x(&mut self, x: u8) -> Result<(), Refusal> {
+    pub fn write_puff_x(&mut self, x: u8) -> Result<(), Refusal> {
         let mut next = self.sprites;
         let drawn = render::budget::draw(Rules::REFERENCE, &mut next, Draw::Lone)
             .map_err(|PastTheReach| Refusal::PastTheReach)?;

@@ -360,7 +360,7 @@ impl State {
     }
 
     #[must_use]
-    pub fn shaft_overlay(&self) -> bool {
+    pub fn has_shaft_overlay(&self) -> bool {
         self.actors.has_lights()
     }
 
@@ -695,7 +695,7 @@ impl super::State {
         }
         let offsets = super::quake::update(&mut quake)?;
         room_video.prepare_flyby(picture.view, content.ridley_flyby_art.as_ref())?;
-        if passing.timing.publishes() {
+        if passing.timing.is_publishing() {
             room_video.publish_flyby()?;
         }
         enemies.shake_ridley(offsets.actor_shake);

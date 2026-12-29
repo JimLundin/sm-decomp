@@ -52,7 +52,7 @@ impl State {
         let view = self.passage.room.entry.view;
         let transform = view.room.transform;
         let [diagonal, cross, ..] = transform.matrix;
-        if view.affine() {
+        if view.is_affine() {
             Some(RotatingView {
                 pivot: transform.pivot,
                 view: ShaftView { diagonal, cross },
@@ -69,7 +69,7 @@ impl State {
         content: &Content,
     ) -> Result<Option<Vec<BodyDraw>>, Fault> {
         let fight = self.station.stage == Stage::Calm && self.station.actors.ridley().is_some();
-        let shaft = shaft_draws_ordinary_body(frame.shaft_picture);
+        let shaft = has_ordinary_body(frame.shaft_picture);
         if !fight && !shaft {
             return Ok(None);
         }
@@ -156,7 +156,7 @@ pub(super) fn publish_suit_colours(
         .map_err(|_| Fault::Suit)
 }
 
-fn shaft_draws_ordinary_body(opportunity: ShaftPictureOpportunity) -> bool {
+fn has_ordinary_body(opportunity: ShaftPictureOpportunity) -> bool {
     let ShaftPictureOpportunity::Prepare(preparation) = opportunity else {
         return false;
     };

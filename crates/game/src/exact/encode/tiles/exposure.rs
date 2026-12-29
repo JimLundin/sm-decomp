@@ -175,7 +175,7 @@ fn serve(line: LineAxis, [first, second]: [&[Cell]; 2], parts: UploadParts, vram
 }
 
 fn served_column(upload: &ColumnUpload, vram: &mut [u16]) -> ColumnUpload {
-    let requests = if upload.requests.pending() {
+    let requests = if upload.requests.is_pending() {
         serve(
             LineAxis::Column,
             [&upload.left, &upload.right],
@@ -199,7 +199,7 @@ fn served_column(upload: &ColumnUpload, vram: &mut [u16]) -> ColumnUpload {
 }
 
 fn served_row(upload: &RowUpload, vram: &mut [u16]) -> RowUpload {
-    let requests = if upload.requests.pending() {
+    let requests = if upload.requests.is_pending() {
         serve(
             LineAxis::Row,
             [&upload.top, &upload.bottom],

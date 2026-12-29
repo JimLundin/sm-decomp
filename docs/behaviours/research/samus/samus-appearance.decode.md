@@ -1365,7 +1365,7 @@ perframe.py, misses.py, lean.py).
   everything else in the table belong to the budget and the scene's picture order.
 - Skip frames whose drawing the flicker hides: the art origin RAM is then stale.
 - `PassageBody`: compare both sets on 0006's passage cuts (1738 on) and the indexed shaft
-  passage cases that exercise `prepare_passage_shaft_picture`; their position among the shaft's
+  passage cases that exercise `prepare_passage_shaft`; their position among the shaft's
   sprites is #1013's.
 - The getaway: game's `push_at_draw` is `None` while her flyby motion isn't idle, so
   `ordinary_fight_body` draws no body. The original draws her: in 0006 at cuts 1263-1264 the

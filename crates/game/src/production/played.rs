@@ -384,7 +384,7 @@ impl State {
             warning_drawing::publish(&mut room_video.video, output.station.warning.as_ref())?;
             self.prepare_affine(room_video, &output.station, content)
         })?;
-        if passing.timing.publishes() {
+        if passing.timing.is_publishing() {
             sinks
                 .display
                 .receive((), || Self::publish_sprites(room_video, content))?;
@@ -402,7 +402,7 @@ impl State {
         content: &Content,
     ) -> Result<(), Fault> {
         let entry = &self.passage.room.entry;
-        if entry.view.affine() {
+        if entry.view.is_affine() {
             crate::exact::encode::plane::room_affine(
                 &mut room_video.video,
                 entry.view.transform(),
@@ -608,7 +608,7 @@ impl State {
         }
         self.station.ran(enemies);
         display.stage(|| {
-            self.prepare_ordinary_back_scroll(room_video, Some(shaken), timing.publishes);
+            self.prepare_back_scroll(room_video, Some(shaken), timing.publishes);
         });
         self.quake = quake;
     }
@@ -777,7 +777,7 @@ impl State {
         );
         let countdown = self.hud.countdown.passage_picture(out_of_play.doors_draw);
         let clock_picture = RoomVideo::draw_clock(content, countdown)?;
-        self.prepare_passage_shaft_picture(
+        self.prepare_passage_shaft(
             (room_video, sinks.shaft),
             (&mut enemies, content),
             (view, drawn.movement, inputs),
