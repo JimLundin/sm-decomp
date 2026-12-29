@@ -72,13 +72,18 @@ pub(crate) enum CursorStep {
 
 pub(crate) fn neighbour<T: Copy + PartialEq>(top_to_bottom: &[T], from: T, step: CursorStep) -> T {
     match step {
-        CursorStep::Up => next_after(from, top_to_bottom.iter().copied().rev()),
-        CursorStep::Down => next_after(from, top_to_bottom.iter().copied()),
+        CursorStep::Up => next_after(
+            from,
+            &top_to_bottom.iter().copied().rev().collect::<Vec<T>>(),
+        ),
+        CursorStep::Down => next_after(from, top_to_bottom),
     }
 }
 
-fn next_after<T: Copy + PartialEq>(from: T, order: impl Iterator<Item = T> + Clone) -> T {
+fn next_after<T: Copy + PartialEq>(from: T, order: &[T]) -> T {
     order
+        .iter()
+        .copied()
         .cycle()
         .skip_while(|&item| item != from)
         .nth(1)
