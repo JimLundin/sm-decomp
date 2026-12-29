@@ -22,6 +22,33 @@ pub fn load(rom: Lorom<'_>) -> Result<AreaMaps, Refused> {
     AreaMaps::try_from(maps).map_err(|fault| Refused::new(&fault.to_string(), Why::Layout))
 }
 
+struct PageLayout {
+    page_columns: usize,
+    page_words: usize,
+    picture_columns: usize,
+}
+
+fn picture_look(
+    read: Reader<'_>,
+    words: &[u16],
+    cell: usize,
+    layout: &PageLayout,
+) -> Result<data::assets::start::Look, Refused> {
+    let row = cell.div_euclid(layout.picture_columns);
+    let column = cell.rem_euclid(layout.picture_columns);
+    let page = column.div_euclid(layout.page_columns);
+    let page_row = row.strict_mul(layout.page_columns);
+    let page_column = column.rem_euclid(layout.page_columns);
+    let offset = page
+        .strict_mul(layout.page_words)
+        .strict_add(page_row)
+        .strict_add(page_column);
+    words
+        .get(offset)
+        .and_then(|&word| crate::hud::look(word))
+        .ok_or_else(|| read.refused(Why::Layout))
+}
+
 fn area_map(rom: Lorom<'_>, index: usize, area: data::room::Area) -> Result<AreaMap, Refused> {
     let record = format!("{area:?} map tilemap");
     let read = Reader::new(rom, &record);
@@ -35,21 +62,13 @@ fn area_map(rom: Lorom<'_>, index: usize, area: data::room::Area) -> Result<Area
     let picture_columns = usize::from(MAP_PICTURE_COLUMNS);
     let page_words = page_columns.strict_mul(rows);
     let words = read.words(tilemap, page_words.strict_mul(TILEMAP_PAGES))?;
-    let pictures = (0..rows)
-        .flat_map(|row| (0..picture_columns).map(move |column| (column, row)))
-        .map(|(column, row)| {
-            let page = column.div_euclid(page_columns);
-            let page_row = row.strict_mul(page_columns);
-            let page_column = column.rem_euclid(page_columns);
-            let offset = page
-                .strict_mul(page_words)
-                .strict_add(page_row)
-                .strict_add(page_column);
-            words
-                .get(offset)
-                .and_then(|&word| crate::hud::look(word))
-                .ok_or_else(|| read.refused(Why::Layout))
-        })
+    let layout = PageLayout {
+        page_columns,
+        page_words,
+        picture_columns,
+    };
+    let pictures = (0..rows.strict_mul(picture_columns))
+        .map(|cell| picture_look(read, &words, cell, &layout))
         .collect::<Result<Vec<data::assets::start::Look>, Refused>>()?;
     let bitmap_record = format!("{area:?} map station bitmap");
     let bitmap_reader = read.record(&bitmap_record);
