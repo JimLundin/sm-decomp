@@ -552,10 +552,9 @@ impl WramWord {
         match usize::try_from(self.offset)
             .ok()
             .and_then(|at| wram.get(at..))
-            .and_then(<[u8]>::first_chunk::<2>)
         {
-            Some(&pair) => u16::from_le_bytes(pair),
-            None => 0,
+            Some(&[low, high, ..]) => u16::from_le_bytes([low, high]),
+            Some(_) | None => 0,
         }
     }
 }
