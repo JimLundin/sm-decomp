@@ -173,6 +173,11 @@ pub(super) struct PreparedInput {
     release: projectiles::MissileRelease,
 }
 
+pub(super) struct Launcher<'a> {
+    pub actor: &'a intro_rooms::Actor<Box<projectiles::State>>,
+    pub stock: Stock,
+}
+
 impl PreparedInput {
     pub(super) fn update(
         &self,
@@ -195,7 +200,7 @@ impl PreparedInput {
     pub(super) fn continue_release(
         &self,
         spaced: intro_missiles::SpacedRelease,
-        (actor, stock): (&intro_rooms::Actor<Box<projectiles::State>>, Stock),
+        Launcher { actor, stock }: Launcher<'_>,
         content: &intro_missiles::Content,
     ) -> Result<intro_missiles::Prepared, Fault> {
         let mut world = NoTerrain;
