@@ -2,6 +2,7 @@
 
 mod screens_intro_fixture;
 
+use core::convert::Infallible;
 use scenes::intro::{
     DiscoveryRequest, EncounterReplies, Installation, IntroCutEvent, IntroEvent, IntroInstallation,
     IntroRoomContext, IntroRoomPlay, IntroRoomTurn, IntroRoomTurned, RoomContributions, Rules,
@@ -16,7 +17,7 @@ struct Discovery {
 
 impl IntroRoomPlay for Discovery {
     type Picture = ();
-    type Refusal = ();
+    type Refusal = Infallible;
 
     fn install(&mut self, _request: IntroInstallation) -> Installation {
         Installation::Accepted
@@ -26,7 +27,7 @@ impl IntroRoomPlay for Discovery {
         &mut self,
         turn: IntroRoomTurn,
         context: IntroRoomContext<'_>,
-    ) -> Result<IntroRoomTurned<()>, ()> {
+    ) -> Result<IntroRoomTurned<()>, Self::Refusal> {
         assert_eq!(turn, IntroRoomTurn::Discovery);
         self.heard.push(context.report.events.clone());
         Ok(IntroRoomTurned {
