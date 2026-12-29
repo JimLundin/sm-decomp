@@ -271,8 +271,6 @@ fn preview(
     start: &StartPlace,
     masks: [u16; 3],
 ) -> Result<data::assets::start::MapPreview, Refused> {
-    use data::map::{MAP_ROWS, PAGE_COLUMNS};
-
     let read = Reader::new(rom, "opening HUD map preview");
     let maps = crate::map::load(rom).map_err(|error| error.in_record("opening HUD"))?;
     let area = types::Area::try_from(loaded.area).map_err(|_| read.refused(Why::Layout))?;
@@ -283,27 +281,65 @@ fn preview(
         .checked_sub(2)
         .ok_or_else(|| read.refused(Why::Layout))?;
     let top = usize::from(loaded.map_position.y).saturating_add(usize::from(vertical_pixels / 256));
-    let columns = usize::from(PAGE_COLUMNS);
-    let mut preview = std::array::repeat(std::array::repeat(None));
-    let visible = preview
-        .iter_mut()
-        .zip(masks)
-        .enumerate()
-        .flat_map(|(row, (cells, mask))| {
-            cells
-                .iter_mut()
-                .enumerate()
-                .filter(move |(x, _)| mask & (0x8000 >> x) != 0)
-                .map(move |(x, cell)| ((left.saturating_add(x), top.saturating_add(row)), cell))
-        });
-    for ((x, y), cell) in visible {
-        if x >= columns || y >= usize::from(MAP_ROWS) {
-            return Err(read.refused(Why::Layout));
-        }
-        let look = map.picture(x, y).ok_or_else(|| read.refused(Why::Layout))?;
-        *cell = Some(look);
+    let [first, second, third] = masks;
+    let row = |offset: usize, mask| PreviewRow {
+        left,
+        top: top.saturating_add(offset),
+        mask,
+    };
+    [row(0, first), row(1, second), row(2, third)]
+        .map(|place| preview_row(read, map, &place))
+        .into_iter()
+        .collect::<Result<Vec<[Option<types::Look>; 5]>, Refused>>()?
+        .try_into()
+        .map_err(|_| read.refused(Why::Layout))
+}
+
+struct PreviewRow {
+    left: usize,
+    top: usize,
+    mask: u16,
+}
+
+fn preview_row(
+    read: Reader<'_>,
+    map: &data::map::AreaMap,
+    place: &PreviewRow,
+) -> Result<[Option<types::Look>; 5], Refused> {
+    (0..5_usize)
+        .map(|x| preview_cell(read, map, place, x))
+        .collect::<Result<Vec<Option<types::Look>>, Refused>>()?
+        .try_into()
+        .map_err(|_| read.refused(Why::Layout))
+}
+
+fn preview_cell(
+    read: Reader<'_>,
+    map: &data::map::AreaMap,
+    place: &PreviewRow,
+    x: usize,
+) -> Result<Option<types::Look>, Refused> {
+    if place.mask & (0x8000 >> x) == 0 {
+        Ok(None)
+    } else {
+        shown_cell(read, map, place.left.saturating_add(x), place.top).map(Some)
     }
-    Ok(preview)
+}
+
+fn shown_cell(
+    read: Reader<'_>,
+    map: &data::map::AreaMap,
+    column: usize,
+    row: usize,
+) -> Result<types::Look, Refused> {
+    use data::map::{MAP_ROWS, PAGE_COLUMNS};
+
+    if column >= usize::from(PAGE_COLUMNS) || row >= usize::from(MAP_ROWS) {
+        Err(read.refused(Why::Layout))
+    } else {
+        map.picture(column, row)
+            .ok_or_else(|| read.refused(Why::Layout))
+    }
 }
 
 fn opening_frame(read: Reader<'_>) -> Result<[[Cell; 32]; 4], Refused> {
