@@ -177,7 +177,7 @@ impl Placing {
 
     fn ridley(&mut self, sets: &PopulationColourSets) {
         if let Some(placing) = CeresRidley::place(self.station.ridley) {
-            self.station.stage = placing.stage;
+            self.station.reach(placing.stage);
             self.music.push(placing.music.clone());
             let owners = sets.owners;
             self.lay(ColourOwner::Actor(owners.baby), &sets.ridley_room.baby);
