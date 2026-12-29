@@ -1508,10 +1508,11 @@ after = { phase = "Arriving", placed = "Placed", n = 1, arrival = { way = "Left"
 
 # Each contents_step runs Arriving at work_frame (default n = 1). Progress starts at before, the cut reports
 # observed and ready, and after is the held progress. offers are the ordered new opportunities.
-# restore admits the before state through the passage checkpoint representation.
+# restore "Restore" admits the before state through the passage checkpoint representation; "Live" uses it as is.
 [[contents_step]]
 id = "contents-set"
 before = "BeforeSet"
+restore = "Live"
 observed = "RoomSet"
 ready = "Pending"
 after = "RoomSet"
@@ -1531,6 +1532,7 @@ set_music = "Quiet"
 [[contents_step]]
 id = "contents-repeat"
 before = "Population"
+restore = "Live"
 observed = "Population"
 ready = "Pending"
 after = "Population"
@@ -1540,6 +1542,7 @@ set_music = "Quiet"
 [[contents_step]]
 id = "contents-regression"
 before = "RoomSet"
+restore = "Live"
 observed = "BeforeSet"
 ready = "Pending"
 after = "RoomSet"
@@ -1549,6 +1552,7 @@ set_music = "Quiet"
 [[contents_step]]
 id = "contents-ready"
 before = "BeforeSet"
+restore = "Live"
 observed = "BeforeSet"
 ready = "Ready"
 after = "Population"
@@ -1570,6 +1574,7 @@ set_music = "Quiet"
 id = "contents-other-work"
 work_frame = 0
 before = "BeforeSet"
+restore = "Live"
 observed = "Population"
 ready = "Pending"
 after = "BeforeSet"

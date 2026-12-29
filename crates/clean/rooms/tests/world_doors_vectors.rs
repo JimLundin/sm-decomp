@@ -1178,7 +1178,6 @@ struct ContentsStep {
     id: String,
     work_frame: Option<u8>,
     before: ContentsProgress,
-    #[serde(default)]
     restore: Continuation,
     observed: ContentsProgress,
     ready: rooms::doors::PassageWork,
@@ -1193,9 +1192,8 @@ enum CountRestart {
     Restarts,
 }
 
-#[derive(Deserialize, Default, PartialEq, Eq)]
+#[derive(Deserialize, PartialEq, Eq)]
 enum Continuation {
-    #[default]
     Live,
     Restore,
 }
