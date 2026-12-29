@@ -1043,7 +1043,7 @@ fn check_lights(vector: &Vector, expected: &LightsAfter) -> Option<String> {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct RidleyRow {
     phase: RidleyPhaseName,
@@ -1091,7 +1091,7 @@ struct PhaseCells {
     coast_runs: Option<u8>,
 }
 
-#[derive(Deserialize, Clone)]
+#[derive(Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct ContentRow {
     eye_steps: Vec<u16>,
@@ -1535,12 +1535,10 @@ fn ridley_after(ridley: CeresRidley, content: &RidleyContent) -> RidleyAfter {
 }
 
 fn ridley_placed(vector: &Vector) -> RidleyAfter {
-    assert!(
-        vector.ridley.is_none()
-            && vector.baby.is_none()
-            && vector.passing.is_none()
-            && vector.content.is_none()
-    );
+    assert_eq!(vector.ridley, None);
+    assert_eq!(vector.baby, None);
+    assert_eq!(vector.passing, None);
+    assert_eq!(vector.content, None);
     assert_eq!(vector.random, None, "the placing reads no random number");
     match CeresRidley::place(vector.ridley_outcome.unwrap_or(RidleyOutcome::Undefeated)) {
         Some(placing) => present_ridley_after(vector, &placing),
