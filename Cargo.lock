@@ -282,6 +282,7 @@ dependencies = [
  "sha2",
  "shared_random",
  "sound",
+ "thiserror",
  "tilemap",
  "types",
 ]
