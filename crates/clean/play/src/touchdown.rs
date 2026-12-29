@@ -13,16 +13,16 @@ pub trait TouchdownReceivers {
     ) -> Result<(), Self::Refusal>;
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TouchdownPublication<'a> {
-    pub offers: &'a [EffectOffer],
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TouchdownPublication {
+    pub offers: Vec<EffectOffer>,
     pub moves: AppearanceMoves,
     pub completed: Figure,
 }
 
-impl TouchdownPublication<'_> {
+impl TouchdownPublication {
     pub fn publish<R: TouchdownReceivers>(&self, receivers: &mut R) -> Result<(), R::Refusal> {
-        receivers.contact(self.offers)?;
+        receivers.contact(&self.offers)?;
         receivers.landing_graphics(self.moves, self.completed)
     }
 }

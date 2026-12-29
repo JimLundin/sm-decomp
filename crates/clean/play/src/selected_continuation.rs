@@ -84,10 +84,7 @@ pub trait OrdinaryRoom {
         candidate: &Self::Candidate,
         camera: &Self::Camera,
     ) -> Result<Self::Body, Self::Refusal>;
-    fn hud(
-        &mut self,
-        candidate: &Self::Candidate,
-    ) -> Result<(HudState, FrameOutputs), Self::Refusal>;
+    fn hud(&mut self, candidate: &Self::Candidate) -> Result<HudSample, Self::Refusal>;
     fn flight(&mut self, candidate: &mut Self::Candidate) -> Result<Self::Quake, Self::Refusal>;
     fn reach(&mut self, candidate: &mut Self::Candidate) -> Result<Self::Reach, Self::Refusal>;
     fn quake_sample(&mut self, quake: &Self::Quake) -> Self::DrawShake;
@@ -101,6 +98,11 @@ pub trait OrdinaryRoom {
         camera: &Self::Camera,
         hud_state: &HudState,
     ) -> Result<Exports, Self::Refusal>;
+}
+
+pub struct HudSample {
+    pub state: HudState,
+    pub outputs: FrameOutputs,
 }
 
 pub struct OrdinarySamples<R: OrdinaryRoom> {
@@ -142,7 +144,10 @@ pub fn ordinary_samples<R: OrdinaryRoom>(
     };
     let camera = ordinary_camera(room, &mut candidate, subject)?;
     let body = room.body(&candidate, &camera)?;
-    let (hud_state, hud_outputs) = room.hud(&candidate)?;
+    let HudSample {
+        state: hud_state,
+        outputs: hud_outputs,
+    } = room.hud(&candidate)?;
     Ok(OrdinarySamples {
         candidate,
         camera,
