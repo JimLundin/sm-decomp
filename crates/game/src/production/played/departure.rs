@@ -1,6 +1,5 @@
 use crate::exact::encode::tiles;
 pub(super) mod display;
-#[path = "../../frame/departure.rs"]
 mod frame;
 use serde::{Deserialize, Serialize};
 use session::progress::Progress;

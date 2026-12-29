@@ -1,14 +1,11 @@
 mod cartridge;
-#[path = "../../frame/front_end_continuation.rs"]
 mod continuation;
-#[path = "../../frame/front_end.rs"]
 mod schedule;
 pub use cartridge::{Cartridge, CartridgeFrame, CartridgeWork};
 pub use continuation::{CheckpointContent, Continuation, Cut};
 mod file_select;
 pub(in crate::production) mod intro;
 pub(in crate::production) mod intro_actor;
-#[path = "../../frame/intro_cannon.rs"]
 mod intro_cannon;
 pub(in crate::production) mod intro_discovery;
 

@@ -883,7 +883,7 @@ def test_only_production_adapters_are_allowed() -> None:
     for name in (
         "crates/game/src/production.rs",
         "crates/game/src/production/movement.rs",
-        "crates/game/src/frame/intro_script.rs",
+        "crates/game/src/production/played/intro/playback.rs",
         PLAYED_RUNNER,
         "crates/verify/src/replay/played/platform.rs",
     ):

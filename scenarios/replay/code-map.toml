@@ -173,7 +173,7 @@ targets = [
   { role = "model", path = "crates/clean/actors/src/effect.rs" },
   { role = "model", path = "crates/clean/actors/src/shaft/picture.rs" },
   { role = "adapter", path = "crates/game/src/production/played/shaft/composition.rs" },
-  { role = "adapter", path = "crates/game/src/frame/shaft_picture.rs" },
+  { role = "adapter", path = "crates/game/src/production/systems/shaft_picture.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/shaft_native/indexed.rs" },
 ]
 
@@ -206,7 +206,7 @@ targets = [
 id = "run-progress/EventsHappen"
 targets = [
   { role = "model", path = "crates/clean/session/src/progress/report.rs" },
-  { role = "adapter", path = "crates/game/src/frame.rs" },
+  { role = "adapter", path = "crates/game/src/production/systems.rs" },
 ]
 
 [[rule]]
@@ -300,7 +300,7 @@ targets = [
 id = "world-camera/FollowingHer"
 targets = [
   { role = "model", path = "crates/clean/camera/src/follow.rs" },
-  { role = "adapter", path = "crates/game/src/frame.rs" },
+  { role = "adapter", path = "crates/game/src/production/systems.rs" },
   { role = "adapter", path = "crates/game/src/production/played/frame.rs" },
 ]
 
@@ -308,7 +308,7 @@ targets = [
 id = "world-camera/RememberedHeightFraction"
 targets = [
   { role = "model", path = "crates/clean/camera/src/lib.rs" },
-  { role = "adapter", path = "crates/game/src/frame.rs" },
+  { role = "adapter", path = "crates/game/src/production/systems.rs" },
   { role = "adapter", path = "crates/game/src/production/played/frame.rs" },
 ]
 
@@ -316,7 +316,7 @@ targets = [
 id = "world-camera/Remembering"
 targets = [
   { role = "model", path = "crates/clean/camera/src/lib.rs" },
-  { role = "adapter", path = "crates/game/src/frame.rs" },
+  { role = "adapter", path = "crates/game/src/production/systems.rs" },
   { role = "adapter", path = "crates/game/src/production/played/frame.rs" },
 ]
 
@@ -373,7 +373,7 @@ id = "modes/OpeningMusicPass"
 targets = [
   { role = "model", path = "crates/clean/flow/src/modes/opening.rs" },
   { role = "model", path = "crates/clean/flow/src/modes/opening/state.rs" },
-  { role = "adapter", path = "crates/game/src/frame/intro_script.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/intro/playback.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/intro/indexed.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/intro/delivery.rs" },
   { role = "navigation", path = "crates/verify/src/replay/music_request.rs" },
@@ -1195,7 +1195,7 @@ targets = [
 id = "screens-departure/CinematicRandomDraws"
 targets = [
   { role = "model", path = "crates/clean/flow/src/modes/departure/take.rs" },
-  { role = "adapter", path = "crates/game/src/frame/departure.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/departure/frame.rs" },
   { role = "navigation", path = "crates/verify/src/replay/departure/scoped.rs" },
 ]
 
@@ -1203,7 +1203,7 @@ targets = [
 id = "screens-departure/EntryDoorForgotten"
 targets = [
   { role = "model", path = "crates/clean/flow/src/modes/departure/take.rs" },
-  { role = "adapter", path = "crates/game/src/frame/departure.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/departure/frame.rs" },
   { role = "navigation", path = "crates/verify/src/replay/departure/scoped.rs" },
 ]
 
@@ -1212,7 +1212,7 @@ id = "screens-departure/SceneTakesTheCut"
 targets = [
   { role = "model", path = "crates/clean/flow/src/modes/departure/take.rs" },
   { role = "model", path = "crates/clean/flow/src/modes/departure/schedule.rs" },
-  { role = "adapter", path = "crates/game/src/frame/departure.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/departure/frame.rs" },
   { role = "navigation", path = "crates/verify/src/replay/departure/scoped.rs" },
 ]
 
