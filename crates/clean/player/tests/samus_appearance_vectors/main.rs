@@ -19,10 +19,10 @@ use enum_map::EnumMap;
 use player::appearance::{
     Activity, Ahead, Animation, Appearance, AppearanceContent, AppearanceFrame, AppearanceProgram,
     AppearanceRefusal, AppearanceRules, BoostStage, CannonDelay, Charge, ChargeGlowPosition, Clip,
-    ClipMarks, ClipProgress, ClipSlowdown, ColourSequences, Dash, Figure, FrameOutputs, FramePart,
-    Frames, Hold, HurtCount, Inputs, Laps, LapsLeft, Liquid, MissingClip, MountedFrame, MoveEvent,
-    Pace, Paces, PaletteOpportunity, PulseColours, Reading, ShownFrames, Step, VisorDelay,
-    VisorStep, update,
+    ClipMarks, ClipProgress, ClipSlowdown, ColourSequences, Dash, DryColourOutcome, Figure,
+    FrameOutputs, FramePart, Frames, GraphicalContact, Hold, HurtCount, Inputs, Laps, LapsLeft,
+    Liquid, MissingClip, MountedFrame, MoveEvent, Pace, Paces, PaletteOpportunity, PulseColours,
+    Reading, ShownFrames, Step, VisorDelay, VisorStep, update,
 };
 use player::pose::{Action, ClipEnd, Gun, Legs, Sprite};
 use serde::Deserialize;
@@ -663,7 +663,7 @@ struct ObservedFrame {
 fn play_observing(
     state: Appearance,
     (frame, waiting): (&AppearanceFrame, SoundsWaiting),
-    content: &VectorContent<'_>,
+    content: &VectorContent,
     rules: &AppearanceRules,
 ) -> ObservedFrame {
     let (after, outputs) = update(
@@ -682,40 +682,44 @@ fn play_observing(
 fn play(
     state: Appearance,
     frame: &AppearanceFrame,
-    content: &VectorContent<'_>,
+    content: &VectorContent,
     rules: &AppearanceRules,
 ) -> ObservedFrame {
     play_observing(state, (frame, SoundsWaiting::NONE), content, rules)
 }
 
-struct FigureClip<'a> {
+struct FigureClip {
     figure: Figure,
-    clip: &'a Clip,
+    clip: Clip,
 }
 
-const fn clip_for(figure: Figure, clip: &Clip) -> FigureClip<'_> {
-    FigureClip { figure, clip }
+fn clip_for(figure: Figure, clip: &Clip) -> FigureClip {
+    FigureClip {
+        figure,
+        clip: clip.clone(),
+    }
 }
 
-struct VectorContent<'a> {
-    clips: Vec<FigureClip<'a>>,
-    library: &'a Library,
+struct VectorContent {
+    clips: Vec<FigureClip>,
+    paces: Paces,
+    pulse_colours: PulseColours,
 }
 
-impl AppearanceContent for VectorContent<'_> {
+impl AppearanceContent for VectorContent {
     fn clip(&self, figure: &Figure) -> Option<&Clip> {
         self.clips
             .iter()
             .find(|row| &row.figure == figure)
-            .map(|row| row.clip)
+            .map(|row| &row.clip)
     }
 
     fn paces(&self) -> &Paces {
-        &self.library.paces
+        &self.paces
     }
 
     fn pulse_colours(&self) -> &PulseColours {
-        &self.library.pulse_colours
+        &self.pulse_colours
     }
 }
 
@@ -732,11 +736,16 @@ impl Library {
         clip.unwrap()
     }
 
-    const fn without_clips(&self) -> VectorContent<'_> {
+    fn content(&self, clips: Vec<FigureClip>) -> VectorContent {
         VectorContent {
-            clips: Vec::new(),
-            library: self,
+            clips,
+            paces: self.paces.clone(),
+            pulse_colours: self.pulse_colours,
         }
+    }
+
+    fn without_clips(&self) -> VectorContent {
+        self.content(Vec::new())
     }
 }
 
@@ -829,12 +838,7 @@ fn charge(frames: u16) -> Charge {
     charge.unwrap()
 }
 
-enum ClipRole {
-    Starting,
-    Following,
-}
-
-fn moving_content<'a>(id: &str, given: &VectorInputs, library: &'a Library) -> VectorContent<'a> {
+fn moving_content(id: &str, given: &VectorInputs, library: &Library) -> VectorContent {
     let inputs = inputs(given);
     if inputs.figure == inputs.figure_after {
         assert_eq!(
@@ -844,16 +848,10 @@ fn moving_content<'a>(id: &str, given: &VectorInputs, library: &'a Library) -> V
     }
     let following_name = given.clip_after.as_deref().or(given.clip.as_deref());
     let starting_name = given.clip.as_deref();
-    let clips = [ClipRole::Starting, ClipRole::Following]
-        .into_iter()
-        .filter_map(|role| match role {
-            ClipRole::Starting => Some(clip_for(inputs.figure, library.clip(starting_name?))),
-            ClipRole::Following => {
-                Some(clip_for(inputs.figure_after, library.clip(following_name?)))
-            }
-        })
-        .collect();
-    VectorContent { clips, library }
+    let starting = starting_name.map(|name| clip_for(inputs.figure, library.clip(name)));
+    let following = following_name.map(|name| clip_for(inputs.figure_after, library.clip(name)));
+    let clips = starting.into_iter().chain(following).collect();
+    library.content(clips)
 }
 
 fn asked(outputs: &FrameOutputs) -> Vec<CueId> {
@@ -893,19 +891,37 @@ fn run(vector: &Vector, library: &Library) -> Result<(), String> {
         &content,
         &rules(&vector.rules),
     );
-    let expected = (
-        after_state(&vector.after, before),
-        vector.after.sounds.clone(),
-        None,
-        None,
-    );
-    let actual = (after, asked(&outputs), outputs.contact, outputs.dry_colours);
-    if expected != actual {
-        return Err(format!(
+    let expected = MoveOutcome {
+        after: after_state(&vector.after, before),
+        sounds: vector.after.sounds.clone(),
+        contact: None,
+        dry_colours: None,
+    };
+    let actual = MoveOutcome {
+        after,
+        sounds: asked(&outputs),
+        contact: outputs.contact,
+        dry_colours: outputs.dry_colours,
+    };
+    if expected == actual {
+        cannon_kept(vector, &before, &after)
+    } else {
+        Err(format!(
             "{} ({}):\n  expected {expected:?}\n  actual   {actual:?}",
             vector.id, vector.source
-        ));
+        ))
     }
+}
+
+#[derive(Debug, PartialEq)]
+struct MoveOutcome {
+    after: Appearance,
+    sounds: Vec<CueId>,
+    contact: Option<GraphicalContact>,
+    dry_colours: Option<DryColourOutcome>,
+}
+
+fn cannon_kept(vector: &Vector, before: &Appearance, after: &Appearance) -> Result<(), String> {
     if before.cannon.may_follow() == after.cannon.may_follow() {
         Ok(())
     } else {
@@ -931,19 +947,39 @@ fn every_adjusted_vector_exercises_parameters() {
         .vector
         .iter()
         .filter(|vector| rules(&vector.rules) != AppearanceRules::VANILLA)
-        .flat_map(|vector| {
-            vector
-                .entries
-                .iter()
-                .filter(|entry| !PARAMETERS.contains(&entry.as_str()))
-                .map(|entry| format!("{}: {entry}", vector.id))
-        })
+        .flat_map(unexercised)
         .collect();
     assert_eq!(
         fixed.len(),
         0,
         "expected adjusted vectors to exercise parameters alone, found {fixed:?}"
     );
+}
+
+fn unexercised(vector: &Vector) -> Vec<String> {
+    vector
+        .entries
+        .iter()
+        .filter(|entry| !PARAMETERS.contains(&entry.as_str()))
+        .map(|entry| format!("{}: {entry}", vector.id))
+        .collect()
+}
+
+fn refusal(
+    state: Appearance,
+    frame: &AppearanceFrame,
+    content: &VectorContent,
+) -> Option<AppearanceRefusal> {
+    update(
+        state,
+        (
+            frame,
+            player::appearance::BoostSound::Observed(SoundsWaiting::NONE),
+        ),
+        content,
+        &AppearanceRules::VANILLA,
+    )
+    .err()
 }
 
 #[test]
@@ -958,16 +994,8 @@ fn a_figure_with_no_clip_is_given_back() {
     let none = library.without_clips();
     let state = initialized();
     assert_eq!(
-        update(
-            state,
-            (
-                &frame,
-                player::appearance::BoostSound::Observed(SoundsWaiting::NONE)
-            ),
-            &none,
-            &AppearanceRules::VANILLA
-        ),
-        Err(AppearanceRefusal::Clip(MissingClip(frame.inputs.figure))),
+        refusal(state, &frame, &none),
+        Some(AppearanceRefusal::Clip(MissingClip(frame.inputs.figure))),
         "expected the starting figure missing"
     );
     assert_eq!(
@@ -975,21 +1003,13 @@ fn a_figure_with_no_clip_is_given_back() {
         Err(MissingClip(frame.inputs.figure)),
         "expected the read-ahead's figure missing"
     );
-    let only_start = VectorContent {
-        clips: Vec::from([clip_for(frame.inputs.figure, library.clip("stand"))]),
-        library: &library,
-    };
+    let only_start = library.content(Vec::from([clip_for(
+        frame.inputs.figure,
+        library.clip("stand"),
+    )]));
     assert_eq!(
-        update(
-            state,
-            (
-                &frame,
-                player::appearance::BoostSound::Observed(SoundsWaiting::NONE)
-            ),
-            &only_start,
-            &AppearanceRules::VANILLA
-        ),
-        Err(AppearanceRefusal::Clip(MissingClip(
+        refusal(state, &frame, &only_start),
+        Some(AppearanceRefusal::Clip(MissingClip(
             frame.inputs.figure_after
         ))),
         "expected the figure she takes missing"
@@ -1058,7 +1078,8 @@ fn run_opportunity(vector: &OpportunityVector, library: &Library) {
 #[test]
 fn every_sound_opportunity_passes() {
     let AppearanceVectors { file, library } = read_file();
-    let count = vector_file::for_each_case(&file.opportunity, |vector| {
+    assert_ne!(file.opportunity.len(), 0, "the vector suite contains cases");
+    for vector in &file.opportunity {
         assert_eq!(
             vector.after.sounds.len(),
             0,
@@ -1066,9 +1087,7 @@ fn every_sound_opportunity_passes() {
             vector.id
         );
         run_opportunity(vector, &library);
-    })
-    .expect("the vector suite contains cases");
-    assert_eq!(count, file.opportunity.len());
+    }
 }
 
 const fn frame_part(name: PartName) -> FramePart {
@@ -1171,9 +1190,14 @@ fn her_state_at_initialization_is_the_files() {
 #[test]
 fn every_combined_frame_passes() {
     let AppearanceVectors { file, library } = read_file();
-    let count = vector_file::for_each_case(&file.appearance_work, |work| run_work(work, &library))
-        .expect("the vector suite contains cases");
-    assert_eq!(count, file.appearance_work.len());
+    assert_ne!(
+        file.appearance_work.len(),
+        0,
+        "the vector suite contains cases"
+    );
+    for work in &file.appearance_work {
+        run_work(work, &library);
+    }
 }
 
 #[test]

@@ -142,7 +142,7 @@ fn by_step(rows: &ClipArt, labels: &Labels) -> Vec<(Step, MountedFrame)> {
         .collect()
 }
 
-impl BodyContent for VectorContent<'_> {
+impl BodyContent for VectorContent {
     fn mounted_frame(&self, look: &BodyLook) -> Option<&MountedFrame> {
         self.clip(&look.figure)?.frame(look.step)
     }
@@ -158,9 +158,9 @@ struct MountedClip {
     replacement: Clip,
 }
 
-struct MountedLooks<'a> {
-    base: VectorContent<'a>,
-    alternate: VectorContent<'a>,
+struct MountedLooks {
+    base: VectorContent,
+    alternate: VectorContent,
     labels: Labels,
 }
 
@@ -244,26 +244,24 @@ impl ProgramLookVector {
             });
         }
         let looks = MountedLooks {
-            base: VectorContent {
-                clips: mounted_clips
+            base: library.content(
+                mounted_clips
                     .iter()
                     .map(|clip| super::clip_for(clip.figure, &clip.original))
                     .collect(),
-                library,
-            },
-            alternate: VectorContent {
-                clips: mounted_clips
+            ),
+            alternate: library.content(
+                mounted_clips
                     .iter()
                     .map(|clip| super::clip_for(clip.figure, &clip.replacement))
                     .collect(),
-                library,
-            },
+            ),
             labels,
         };
         self.check_histories(&looks)
     }
 
-    fn check_histories(&self, looks: &MountedLooks<'_>) -> usize {
+    fn check_histories(&self, looks: &MountedLooks) -> usize {
         let initial = SavedCut {
             state: before_state(&self.before, untouched()),
             figure: inputs(&self.cut.first().inputs).figure,
@@ -317,7 +315,7 @@ impl ProgramLookVector {
         self.cut.len()
     }
 
-    fn resume(&self, mut state: Appearance, looks: &MountedLooks<'_>, tail: &[PlayedCut<'_>]) {
+    fn resume(&self, mut state: Appearance, looks: &MountedLooks, tail: &[PlayedCut<'_>]) {
         for PlayedCut {
             input,
             observed: expected,
@@ -378,7 +376,7 @@ impl Cut {
         [&self.base, &self.look]
     }
 
-    fn play(&self, state: Appearance, looks: &MountedLooks<'_>, id: &str) -> ObservedCut {
+    fn play(&self, state: Appearance, looks: &MountedLooks, id: &str) -> ObservedCut {
         let frame = frame(&self.inputs, frame_parts(&self.parts, id));
         let expected_ahead = Ahead {
             end: self.ahead.end,
@@ -420,7 +418,7 @@ impl Cut {
     }
 }
 
-impl MountedLooks<'_> {
+impl MountedLooks {
     fn check_art(&self, figure: Figure, state: Appearance, expected: [&Art; 2]) {
         let look = BodyLook {
             figure,
@@ -449,7 +447,7 @@ impl MountedLooks<'_> {
             );
         }
     }
-    fn body_name(&self, drawing: &BodyDrawing, content: &VectorContent<'_>) -> &str {
+    fn body_name(&self, drawing: &BodyDrawing, content: &VectorContent) -> &str {
         match drawing.picture(content) {
             Ok(draws) => {
                 let [draw] = draws.as_array::<1>().expect("expected one draw");
@@ -463,7 +461,7 @@ impl MountedLooks<'_> {
         }
     }
 
-    fn tiles_name(&self, look: BodyLook, content: &VectorContent<'_>) -> &str {
+    fn tiles_name(&self, look: BodyLook, content: &VectorContent) -> &str {
         let Some(tiles) = look.frame(content).and_then(|frame| frame.tiles) else {
             return "SamusTiles";
         };
@@ -600,10 +598,7 @@ fn the_last_supported_position_counts_down_and_keeps_its_exact_due_time() {
     };
     let frame = frame(&given, types::set_of([FramePart::Movement]));
     let figure = frame.inputs.figure;
-    let content = VectorContent {
-        clips: Vec::from([super::clip_for(figure, &clip)]),
-        library: &library,
-    };
+    let content = library.content(Vec::from([super::clip_for(figure, &clip)]));
     let look = BodyLook {
         figure,
         step: terminal,
@@ -707,14 +702,8 @@ fn replacing_a_show_leaves_an_identical_neighbour_at_its_own_step() {
     let frame = frame(&given, types::set_of([FramePart::Movement]));
     let figure = frame.inputs.figure;
     let looks = MountedLooks {
-        base: VectorContent {
-            clips: Vec::from([super::clip_for(figure, &base)]),
-            library: &library,
-        },
-        alternate: VectorContent {
-            clips: Vec::from([super::clip_for(figure, &alternate)]),
-            library: &library,
-        },
+        base: library.content(Vec::from([super::clip_for(figure, &base)])),
+        alternate: library.content(Vec::from([super::clip_for(figure, &alternate)])),
         labels,
     };
     let mut state = untouched();

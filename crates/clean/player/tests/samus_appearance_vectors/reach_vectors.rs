@@ -9,9 +9,7 @@ use sound::CueId;
 use types::program::{self, Program};
 use types::{Side, set_of};
 
-use super::{
-    Library, VectorContent, VectorInputs, asked, frame, hold, play, read_file, slowdown, untouched,
-};
+use super::{Library, VectorInputs, asked, frame, hold, play, read_file, slowdown, untouched};
 
 fn held_clip(frames: u8) -> Clip {
     Clip::new(
@@ -59,13 +57,10 @@ impl RecoilVector {
         let mut frame = frame(&given, set_of([FramePart::Movement, FramePart::Drawing]));
         frame.inputs.moves.insert(MoveEvent::ForcedRecoil);
         let clip = held_clip(self.hold);
-        let content = VectorContent {
-            clips: Vec::from([
-                super::clip_for(frame.inputs.figure, &clip),
-                super::clip_for(frame.inputs.figure_after, &clip),
-            ]),
-            library,
-        };
+        let content = library.content(Vec::from([
+            super::clip_for(frame.inputs.figure, &clip),
+            super::clip_for(frame.inputs.figure_after, &clip),
+        ]));
         let state = |recoil: &RecoilState| Appearance {
             kept_action: recoil.kept,
             ..appearance_with_progress(
@@ -171,10 +166,7 @@ fn elevator_reach_vectors() {
             .map(|extension| super::clip_for(extension.figure(), &standing))
             .into_iter()
             .collect();
-        let content = VectorContent {
-            clips,
-            library: &library,
-        };
+        let content = library.content(clips);
         let before = appearance_with_progress(untouched(), vector.before.progress());
         let mut state = before;
         let drawn = state
@@ -246,7 +238,7 @@ impl PlacementVector {
             .map(|placed_figure| super::clip_for(placed_figure.figure, &standing))
             .into_iter()
             .collect();
-        let content = VectorContent { clips, library };
+        let content = library.content(clips);
         let before = appearance_with_progress(untouched(), self.before.progress());
         let mut state = before;
         let was = self.figure;

@@ -161,11 +161,11 @@ struct HistoryFrameAction {
     item_controls: ItemControlOutcome,
 }
 
-fn frame_of<'a>(
+fn frame_of(
     step: &HistoryStep,
     file: &VectorFile,
-    library: &'a Library,
-) -> Option<(AppearanceFrame, VectorContent<'a>)> {
+    library: &Library,
+) -> Option<(AppearanceFrame, VectorContent)> {
     let standing = VectorInputs {
         pose: super::upright(player::pose::Action::Still),
         ..VectorInputs::default()
