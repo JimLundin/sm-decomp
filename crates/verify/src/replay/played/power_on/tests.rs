@@ -36,12 +36,7 @@ fn with_opening(
             super::front_end::Continuation { state },
         ))),
         frame_clock,
-        ..run
-            .outgoing
-            .as_ref()
-            .unwrap_or(&run.production)
-            .world()
-            .clone()
+        ..run.current().world().clone()
     };
     Production::admit_scene_state(
         world,
@@ -97,7 +92,7 @@ fn first_requested_nmi_begins_the_logo_fade() {
     for cut in 1..=FIRST_REQUESTED {
         let current = rows.record(cut).unwrap();
         let observed = ObservedCut::new(&previous, &current, cut);
-        assert_eq!(observed.finished(), cut == FIRST_REQUESTED);
+        assert_eq!(observed.is_finished(), cut == FIRST_REQUESTED);
         let _ = run.step(observed, None).unwrap();
         let found = power_on(run.state().unwrap());
         assert_ne!(found, None, "boot at cut {cut}");
