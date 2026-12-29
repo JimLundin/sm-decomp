@@ -323,43 +323,43 @@ fn prepared_after(
     }
 }
 
-fn check_reads(kind: PictureKind, run: &Run, problems: &mut Vec<String>) {
+fn check_reads(kind: PictureKind, run: &Run) -> Option<String> {
     let expected = match kind {
         PictureKind::Kept => ArtRead::Unread,
         PictureKind::Absent | PictureKind::Shown => ArtRead::Read,
     };
-    same(
-        &format!("{kind:?}'s art"),
-        Some(expected),
-        &run.art,
-        problems,
-    );
+    same(&format!("{kind:?}'s art"), Some(expected), &run.art)
 }
 
-fn check_answer(vector: &CountdownVector, run: &Run, problems: &mut Vec<String>) {
+fn check_answer(vector: &CountdownVector, run: &Run) -> Vec<String> {
     let expected = match vector.refusal {
         None => AnswerKind::Accepted,
         Some(refusal) => AnswerKind::Refused(refusal),
     };
-    if answer_kind(&run.answer) != expected {
-        problems.push(format!(
-            "expected refusal {:?}, got {:?}",
-            vector.refusal, run.answer
-        ));
-    }
+    let refusal = if answer_kind(&run.answer) == expected {
+        None
+    } else {
+        Some(refusal_problem(vector, run))
+    };
     let start = vector.start.unwrap_or(0);
-    match &run.answer {
-        Ok(CountdownContribution::Placed(placed)) => check_placed(vector, placed, problems),
-        Ok(CountdownContribution::Kept | CountdownContribution::Absent) | Err(_) => {
-            same(
-                "written pieces",
-                vector.writes.as_deref(),
-                &[].as_slice(),
-                problems,
-            );
-            same("next", vector.next, &start, problems);
-        }
-    }
+    let answered = match &run.answer {
+        Ok(CountdownContribution::Placed(placed)) => check_placed(vector, placed),
+        Ok(CountdownContribution::Kept | CountdownContribution::Absent) | Err(_) => [
+            same("written pieces", vector.writes.as_deref(), &[].as_slice()),
+            same("next", vector.next, &start),
+        ]
+        .into_iter()
+        .flatten()
+        .collect(),
+    };
+    refusal.into_iter().chain(answered).collect()
+}
+
+fn refusal_problem(vector: &CountdownVector, run: &Run) -> String {
+    format!(
+        "expected refusal {:?}, got {:?}",
+        vector.refusal, run.answer
+    )
 }
 
 #[derive(Debug, PartialEq)]
@@ -393,8 +393,7 @@ fn placed_writes(placed: &render::sprite::SpriteContribution) -> Vec<Write> {
 fn check_layout_order(
     names: &[Column; hud::FIGURES],
     placed: &render::sprite::SpriteContribution,
-    problems: &mut Vec<String>,
-) {
+) -> Option<String> {
     let expected: Vec<RequestPicture> = names
         .iter()
         .enumerate()
@@ -412,19 +411,13 @@ fn check_layout_order(
             picture: piece.look.picture,
         })
         .collect();
-    same(
-        "written figures in layout order",
-        Some(expected),
-        &written,
-        problems,
-    );
+    same("written figures in layout order", Some(expected), &written)
 }
 
 fn check_placed(
     vector: &CountdownVector,
     placed: &render::sprite::SpriteContribution,
-    problems: &mut Vec<String>,
-) {
+) -> Vec<String> {
     let writes = placed_writes(placed);
     let unshown = placed
         .outcomes
@@ -432,29 +425,34 @@ fn check_placed(
         .map(admitted_cap)
         .sum::<Option<u16>>()
         .expect("each countdown request is admitted");
-    same(
-        "written pieces",
-        vector.writes.as_deref(),
-        &writes.as_slice(),
-        problems,
-    );
-    same("unshown", vector.unshown, &unshown, problems);
-    same("next", vector.next, &placed.next.0, problems);
-    if let Some(names) = &vector.layout {
-        check_layout_order(names, placed, problems);
-    }
-    if let Some(output) = &vector.output_piece {
-        check_output(output, placed, problems);
-    }
+    [
+        same(
+            "written pieces",
+            vector.writes.as_deref(),
+            &writes.as_slice(),
+        ),
+        same("unshown", vector.unshown, &unshown),
+        same("next", vector.next, &placed.next.0),
+        vector
+            .layout
+            .as_ref()
+            .and_then(|names| check_layout_order(names, placed)),
+        vector
+            .output_piece
+            .as_ref()
+            .and_then(|output| check_output(output, placed)),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 fn check_output(
     output: &OutputPieceIn,
     placed: &render::sprite::SpriteContribution,
-    problems: &mut Vec<String>,
-) {
+) -> Option<String> {
     match placed.writes.first() {
-        None => problems.push("the normalised piece was not written".into()),
+        None => Some("the normalised piece was not written".into()),
         Some(piece) => {
             let look = piece.look;
             let (column, row) = piece.decoded.encoded_position();
@@ -467,73 +465,90 @@ fn check_output(
                 size: look.size,
                 flip: look.flip,
             };
-            same("output piece", Some(output), &got, problems);
+            same("output piece", Some(output), &got)
         }
     }
 }
 
-fn check_layout(vector: &CountdownVector, content: &Content, problems: &mut Vec<String>) {
-    if let Some(expected) = vector.layout {
-        let pieces = content.resolve().unwrap().pieces();
-        let picture = picture_of(PictureKind::Shown, vector);
-        let laid = picture.layout(&pieces).unwrap();
-        let actual = laid.figures.map(|placed| Column {
-            figure: placed.figure,
-            column: placed.at.x,
-        });
-        same("layout", Some(expected), &actual, problems);
-    }
+fn check_layout(vector: &CountdownVector, content: &Content) -> Option<String> {
+    let expected = vector.layout?;
+    let pieces = content.resolve().unwrap().pieces();
+    let picture = picture_of(PictureKind::Shown, vector);
+    let laid = picture.layout(&pieces).unwrap();
+    let actual = laid.figures.map(|placed| Column {
+        figure: placed.figure,
+        column: placed.at.x,
+    });
+    same("layout", Some(expected), &actual)
 }
 
 fn same<T: PartialEq + core::fmt::Debug>(
     what: &str,
     expected: Option<T>,
     got: &T,
-    problems: &mut Vec<String>,
-) {
-    if let Some(expected_status) = expected.filter(|expected_status| expected_status != got) {
-        problems.push(format!("{what}: expected {expected_status:?}, got {got:?}"));
-    }
+) -> Option<String> {
+    expected
+        .filter(|expected_status| expected_status != got)
+        .map(|expected_status| format!("{what}: expected {expected_status:?}, got {got:?}"))
 }
 
-fn check_cuts(vector: &CountdownVector, content: &Content, problems: &mut Vec<String>) {
-    if let Some(cuts) = &vector.cuts {
-        let mut prepared = vector.prepared_before.clone().unwrap_or_default();
-        for cut in cuts {
-            let run = run(picture_of(cut.picture, vector), content, SlotsUsed::NONE);
-            check_reads(cut.picture, &run, problems);
-            prepared = prepared_after(&prepared, &run.answer).unwrap_or_default();
-            same(
-                "prepared",
-                Some(cut.prepared.as_str()),
-                &prepared.as_str(),
-                problems,
-            );
+struct Cutting {
+    prepared: String,
+    problems: Vec<String>,
+}
+
+impl Cutting {
+    fn cut(self, vector: &CountdownVector, content: &Content, cut: &CutIn) -> Self {
+        let run = run(picture_of(cut.picture, vector), content, SlotsUsed::NONE);
+        let read = check_reads(cut.picture, &run);
+        let prepared = prepared_after(&self.prepared, &run.answer).unwrap_or_default();
+        let shown = same("prepared", Some(cut.prepared.as_str()), &prepared.as_str());
+        Self {
+            problems: self.problems.into_iter().chain(read).chain(shown).collect(),
+            prepared,
         }
     }
 }
 
-fn check(vector: &CountdownVector) -> Vec<String> {
-    let mut problems = Vec::new();
-    let content = Content::of(vector);
-    check_layout(vector, &content, &mut problems);
-    check_cuts(vector, &content, &mut problems);
-    if vector.cuts.is_none() {
-        check_picture(vector, &content, &mut problems);
-    }
-    problems
+fn check_cuts(vector: &CountdownVector, content: &Content) -> Vec<String> {
+    let start = Cutting {
+        prepared: vector.prepared_before.clone().unwrap_or_default(),
+        problems: Vec::new(),
+    };
+    vector
+        .cuts
+        .iter()
+        .flatten()
+        .fold(start, |cutting, cut| cutting.cut(vector, content, cut))
+        .problems
 }
 
-fn check_picture(vector: &CountdownVector, content: &Content, problems: &mut Vec<String>) {
+fn check(vector: &CountdownVector) -> Vec<String> {
+    let content = Content::of(vector);
+    let layout = check_layout(vector, &content);
+    let cuts = check_cuts(vector, &content);
+    let picture = match vector.cuts {
+        None => check_picture(vector, &content),
+        Some(_) => Vec::new(),
+    };
+    layout.into_iter().chain(cuts).chain(picture).collect()
+}
+
+fn check_picture(vector: &CountdownVector, content: &Content) -> Vec<String> {
     let kind = vector.picture.unwrap_or(PictureKind::Shown);
     let from = SlotsUsed(vector.start.unwrap_or(0));
     let run = run(picture_of(kind, vector), content, from);
-    check_reads(kind, &run, problems);
-    check_answer(vector, &run, problems);
-    if let (Some(before), Some(expected)) = (&vector.prepared_before, &vector.prepared) {
-        let after = prepared_after(before, &run.answer);
-        same("prepared", Some(Some(expected.clone())), &after, problems);
-    }
+    let read = check_reads(kind, &run);
+    let answer = check_answer(vector, &run);
+    let prepared = match (&vector.prepared_before, &vector.prepared) {
+        (Some(before), Some(expected)) => same(
+            "prepared",
+            Some(Some(expected.clone())),
+            &prepared_after(before, &run.answer),
+        ),
+        _ => None,
+    };
+    read.into_iter().chain(answer).chain(prepared).collect()
 }
 
 fn labelled_problems(vector: &CountdownVector) -> Vec<String> {
