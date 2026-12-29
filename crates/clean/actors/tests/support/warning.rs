@@ -491,12 +491,10 @@ fn record_colours(
                 .unwrap();
             RecordedColours::Glow(u8::try_from(look).unwrap())
         }
-        copy @ [_, _, _, _] => {
+        copy => {
+            let count = copy.len();
+            assert_eq!(count, 4, "unexpected {count} colour writes");
             RecordedColours::Copy(copy.iter().copied().map(copied_colour).collect())
-        }
-        writes => {
-            let count = writes.len();
-            panic!("unexpected {count} colour writes")
         }
     }
 }
