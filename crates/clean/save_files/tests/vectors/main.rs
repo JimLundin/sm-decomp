@@ -26,6 +26,8 @@ use vector_file::NonEmpty;
 
 use fixture::{Fixture, mark_of};
 
+const DEFAULT_MARK: MarkName = MarkName::Other;
+
 #[derive(Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RunFields {
@@ -443,9 +445,8 @@ fn slot_name(slot: Slot) -> String {
     .to_owned()
 }
 
-#[derive(Clone, Copy, Default, Deserialize)]
+#[derive(Clone, Copy, Deserialize)]
 enum DestinationName {
-    #[default]
     Intro,
     InPlay,
     CeresArrival,
@@ -461,9 +462,8 @@ const fn destination_code(name: DestinationName) -> u16 {
     }
 }
 
-#[derive(Clone, Copy, Default, Deserialize)]
+#[derive(Clone, Copy, Deserialize)]
 enum AreaName {
-    #[default]
     Crateria,
     Ceres,
 }
@@ -576,11 +576,10 @@ fn begins_name(begins: Option<FileBegins>) -> String {
     .to_owned()
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum MarkName {
     Completed,
     Incomplete,
-    #[default]
     Other,
 }
 
@@ -609,8 +608,10 @@ fn run_word(run: &RunFields, at: usize) -> u16 {
     match at {
         fixture::ENERGY => run.energy,
         fixture::CAPACITY => run.capacity,
-        fixture::DESTINATION => Some(destination_code(run.destination.unwrap_or_default())),
-        fixture::AREA => Some(area_code(run.area.unwrap_or_default())),
+        fixture::DESTINATION => Some(destination_code(
+            run.destination.unwrap_or(DestinationName::Intro),
+        )),
+        fixture::AREA => Some(area_code(run.area.unwrap_or(AreaName::Crateria))),
         fixture::STATION => run.station,
         fixture::KEPT_PROFILE => run.kept_profile,
         fixture::PLACEMENT_DISABLED => run.placement_disabled,
@@ -679,7 +680,7 @@ impl Setup {
                 slot_word,
                 check_word,
             },
-            mark: mark_of(mark_named(self.mark.unwrap_or_default())),
+            mark: mark_of(mark_named(self.mark.unwrap_or(DEFAULT_MARK))),
             retained: RetainedCartridgeData {
                 bytes: RetainedBytes::new(Vec::from_iter(std::iter::repeat_n(
                     fill,
