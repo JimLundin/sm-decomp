@@ -23,9 +23,9 @@ impl fmt::Display for CodecError {
         match self {
             Self::BadMagic => f.write_str("not an encoded frame record"),
             Self::BadVersion(version) => write!(f, "record encoding version {version}"),
-            Self::Truncated(field) => write!(f, "the bytes end inside {}", field.name()),
-            Self::BadTag { field, tag } => write!(f, "{}: tag {tag}", field.name()),
-            Self::TooLong(field) => write!(f, "{}: too long", field.name()),
+            Self::Truncated(field) => write!(f, "the bytes end inside {field}"),
+            Self::BadTag { field, tag } => write!(f, "{field}: tag {tag}"),
+            Self::TooLong(field) => write!(f, "{field}: too long"),
             Self::Trailing(count) => write!(f, "{count} bytes after the record"),
             Self::NoBase => f.write_str("changes without the record before"),
         }
@@ -103,9 +103,9 @@ pub enum WireField {
     Wram,
 }
 
-impl WireField {
-    pub(crate) const fn name(self) -> &'static str {
-        match self {
+impl fmt::Display for WireField {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
             Self::ApuKind => "apu kind",
             Self::ApuPort => "apu port",
             Self::ApuValue => "apu value",
@@ -156,9 +156,11 @@ impl WireField {
             Self::WaitEntryRaw => "wait entry",
             Self::WaitEntry => "wait_entry",
             Self::Wram => "wram",
-        }
+        })
     }
+}
 
+impl WireField {
     pub(crate) const fn truncated(self) -> CodecError {
         CodecError::Truncated(self)
     }

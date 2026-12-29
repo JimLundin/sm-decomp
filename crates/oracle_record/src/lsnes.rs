@@ -62,7 +62,7 @@ impl fmt::Display for RawError {
             Self::StreamsCutShort(length) => write!(f, "streams cut short at {length} bytes"),
             Self::UnknownStreams(tag) => write!(f, "unknown stream tag {tag:#04x}"),
             Self::TrailingStreams(length) => write!(f, "{length} bytes after the streams"),
-            Self::Tag { field, tag } => write!(f, "{}: tag {tag}", field.name()),
+            Self::Tag { field, tag } => write!(f, "{field}: tag {tag}"),
             Self::CaptureMismatch { expected, actual } => {
                 write!(f, "expected {expected:?} capture, got {actual:?}")
             }
