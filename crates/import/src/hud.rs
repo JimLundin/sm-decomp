@@ -36,10 +36,8 @@ fn rows<const ACROSS: usize, const DOWN: usize>(
     at: RomAddress,
 ) -> Result<[[Look; ACROSS]; DOWN], Refused> {
     (0..DOWN)
-        .map(|row| {
-            let start = read.advance(at, row.wrapping_mul(ACROSS).wrapping_mul(2))?;
-            looks(read, start)
-        })
+        .map(|row| read.advance(at, row.wrapping_mul(ACROSS).wrapping_mul(2)))
+        .map(|start| looks(read, start?))
         .collect::<Result<Vec<[Look; ACROSS]>, Refused>>()?
         .try_into()
         .map_err(|_| read.refused(Why::Layout))

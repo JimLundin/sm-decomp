@@ -32,23 +32,26 @@ fn decode(
     surfaces: &[[u8; COLUMNS]],
     factors: &[[u8; FACTOR_BYTES]],
 ) -> Slopes {
-    let decoded_squares = squares.iter().map(|quadrants| {
-        Shape::Square(Square {
-            quarters: quadrants.map(quarter),
-        })
-    });
-    let decoded_surfaces =
-        surfaces
-            .iter()
-            .zip(factors)
-            .skip(SQUARE_SHAPES)
-            .map(|(tops, &[_, _, low, high])| {
-                Shape::Surface(Surface {
-                    tops: tops.map(|byte| byte & HEIGHT),
-                    factor: u16::from_le_bytes([low, high]),
-                })
-            });
+    let decoded_squares = squares.iter().copied().map(square_shape);
+    let decoded_surfaces = surfaces
+        .iter()
+        .zip(factors)
+        .skip(SQUARE_SHAPES)
+        .map(|(tops, &factor)| surface_shape(tops, factor));
     Slopes::from_shapes(decoded_squares.chain(decoded_surfaces).collect())
+}
+
+fn square_shape(quadrants: [u8; 4]) -> Shape {
+    Shape::Square(Square {
+        quarters: quadrants.map(quarter),
+    })
+}
+
+fn surface_shape(tops: &[u8; COLUMNS], [_, _, low, high]: [u8; FACTOR_BYTES]) -> Shape {
+    Shape::Surface(Surface {
+        tops: tops.map(|byte| byte & HEIGHT),
+        factor: u16::from_le_bytes([low, high]),
+    })
 }
 
 const fn quarter(byte: u8) -> Quarter {
