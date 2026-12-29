@@ -1000,7 +1000,7 @@ struct PaletteWindow {
     field: String,
 }
 
-fn published_palette(palette: &Palette, rows: PaletteRows) -> Observation {
+fn published_palette(Palette(palette): &Palette, rows: PaletteRows) -> Observation {
     let PaletteWindow { slots, field } = match rows {
         PaletteRows::Main => PaletteWindow {
             slots: 0..240,
@@ -1015,13 +1015,13 @@ fn published_palette(palette: &Palette, rows: PaletteRows) -> Observation {
         field,
         bytes: slots
             .filter(|&slot| super::colours::is_slot_shown(slot))
-            .filter_map(|slot| palette.0.get(slot))
+            .filter_map(|slot| palette.get(slot))
             .flat_map(|colour| colour.bits().to_le_bytes())
             .collect(),
     }
 }
 
-pub(super) fn suit_tint(record: &FrameRecord, colours: &Palette) -> Result<(), Outcome> {
+pub(super) fn suit_tint(record: &FrameRecord, Palette(shown): &Palette) -> Result<(), Outcome> {
     use crate::replay::sprites::SpritePicture;
     use game::state::video::Layer;
     const SUIT: std::ops::Range<usize> = 192..208;
@@ -1044,7 +1044,7 @@ pub(super) fn suit_tint(record: &FrameRecord, colours: &Palette) -> Result<(), O
     }
     for slot in suit {
         let rgb = record.cgram.get(slot).ok_or_else(missing)?;
-        if colours.0.get(slot).copied().map(u16::from) == Some(rgb & 0x7fff) {
+        if shown.get(slot).copied().map(u16::from) == Some(rgb & 0x7fff) {
             Ok(())
         } else {
             Err(Outcome::Difference {
