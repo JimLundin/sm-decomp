@@ -49,11 +49,11 @@ pub(super) fn write_planar_sheet(
     }
 }
 
-pub(crate) fn planar_tile(Tile(rows): &Tile) -> Vec<u16> {
+pub(crate) fn planar_tile(Tile(rows): &Tile) -> impl Iterator<Item = u16> {
     let planes = rows.map(row_planes);
     let low = planes.each_ref().map(|row| row.low);
     let high = planes.map(|row| row.high);
-    [low, high].concat()
+    low.into_iter().chain(high)
 }
 
 fn two_plane_row(row: [u8; TILE_SIDE]) -> Option<u16> {
