@@ -1003,7 +1003,7 @@ fn armed_jump_is_spent_before_the_active_draw_counts() {
 fn room_restore_binds_the_camera_and_screen_extent_to_the_admitted_room() {
     use crate::production::{AdmissionFault, RoomAdmission};
     let admission = RoomAdmission::new(content(), rules()).unwrap();
-    let mut room = state(Vec::new());
+    let base = state(Vec::new());
     let video = super::room_video::RoomVideo::default();
     let progress = Progress::default();
     let restore = |state: &State| {
@@ -1014,27 +1014,23 @@ fn room_restore_binds_the_camera_and_screen_extent_to_the_admitted_room() {
             .restore(&saved)
             .map(|RoomSnapshot { room: restored, .. }| restored)
     };
-    let screens = &mut room.passage.room.blocks.screens;
-    screens.kinds[1] = types::ScreenKind::Open;
-    let saved_size = screens.size;
+    let mut kinds = base.passage.room.blocks.screens.kinds;
+    kinds[1] = types::ScreenKind::Open;
+    let size = base.passage.room.blocks.screens.size;
+    let screens = tilemap::Screens { size, kinds };
+    let camera = base.passage.room.camera.clone();
+    let room = with_room_bounds(base, screens.clone(), camera.clone());
     assert_eq!(restore(&room).unwrap(), room);
-    room.passage.room.blocks.screens.size = tilemap::ScreensSize::new(2, 1).unwrap();
+    let narrow = tilemap::Screens {
+        size: tilemap::ScreensSize::new(2, 1).unwrap(),
+        kinds,
+    };
     assert_eq!(
-        restore(&room),
+        restore(&with_room_bounds(room.clone(), narrow, camera)),
         Err(AdmissionFault::Played(Fault::CameraTurn))
     );
-    room.passage.room.blocks.screens.size = saved_size;
-    room.passage.room.camera = ::camera::Room::new(
-        tilemap::SCREEN_COUNT,
-        Pair { x: 1, y: 1 },
-        ::camera::Heights {
-            while_not_rising: Wrapping(128),
-            while_rising: Wrapping(112),
-        },
-    )
-    .unwrap();
     assert_eq!(
-        restore(&room),
+        restore(&with_room_bounds(room, screens, moved_camera())),
         Err(AdmissionFault::Played(Fault::CameraTurn))
     );
 }
@@ -1578,16 +1574,72 @@ fn escape_load(
     let SupplementaryFixture {
         room: mut state,
         mut video,
-        mut content,
+        content: base,
     } = supplementary_fixture(actor);
     state.station.enter_stage(Stage::Escape);
-    let mut plans = content.loader.into_plans();
-    let plan = plans.rooms.get_mut(&state.passage.room.id).unwrap();
-    plan.area = area;
-    plan.usual.haze = haze;
-    content.loader = plans.prepare();
+    let mut plans = base.loader.into_plans();
+    let id = state.passage.room.id;
+    let plan = plans.rooms.remove(&id).unwrap();
+    let usual = plan.usual;
+    let _ = plans.rooms.insert(
+        id,
+        rooms::loader::RoomPlan {
+            area,
+            usual: rooms::loader::VersionPlan { haze, ..usual },
+            ..plan
+        },
+    );
+    let content = Content {
+        loader: plans.prepare(),
+        ..base
+    };
     load_at_seed(&mut state, &mut video, saved_progress, &content).unwrap();
     state
+}
+
+fn moved_camera() -> ::camera::Room {
+    ::camera::Room::new(
+        tilemap::SCREEN_COUNT,
+        Pair { x: 1, y: 1 },
+        ::camera::Heights {
+            while_not_rising: Wrapping(128),
+            while_rising: Wrapping(112),
+        },
+    )
+    .unwrap()
+}
+
+fn with_room_bounds(base: State, screens: tilemap::Screens, camera: ::camera::Room) -> State {
+    let passage = base.passage;
+    let room = passage.room;
+    let blocks = room.blocks;
+    State {
+        passage: passage::State {
+            room: super::passage::Room {
+                blocks: tilemap::State { screens, ..blocks },
+                camera,
+                ..room
+            },
+            ..passage
+        },
+        ..base
+    }
+}
+
+fn with_map_row(seeded: State, row: i32) -> State {
+    let passage = seeded.passage;
+    let map_room = passage.map_room;
+    let cell = map_room.cell;
+    State {
+        passage: passage::State {
+            map_room: hud::Room {
+                cell: Pair { y: row, ..cell },
+                ..map_room
+            },
+            ..passage
+        },
+        ..seeded
+    }
 }
 
 const fn stray_enemy() -> types::Hitbox {
@@ -1674,11 +1726,11 @@ fn a_late_seed_refusal_keeps_the_previous_room_and_video_for_retry() {
         actors::vent::puff::VentFacing::Up,
     )));
     let SupplementaryFixture {
-        room: mut state,
+        room: seeded,
         mut video,
         content: rejected,
     } = supplementary_fixture(Some(vent));
-    state.passage.map_room.cell.y = 93;
+    let mut state = with_map_row(seeded, 93);
     state.passage.room.enemies.push(stray_enemy());
     let before = state.clone();
     let original_video = video.clone();
