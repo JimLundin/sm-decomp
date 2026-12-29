@@ -765,10 +765,9 @@ impl Receiver {
     }
 
     fn check_row(&self, id: &str, row: &CutRow) {
-        let work = if self.pending.is_some() {
-            ArrivalWork::Pending
-        } else {
-            ArrivalWork::Idle
+        let work = match &self.pending {
+            Some(_) => ArrivalWork::Pending,
+            None => ArrivalWork::Idle,
         };
         assert_eq!(work, row.arrival_work, "{id}: cut {} arrival work", row.cut);
         assert_eq!(

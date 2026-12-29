@@ -1188,8 +1188,8 @@ fn check_room_picture(
     failures.check(&format!("{which} shots"), Some(shots), &picture.shots);
     failures.check(
         &format!("{which} encounter kept"),
-        Some(true),
-        &art_of(picture).is_some(),
+        Some(1),
+        &art_of(picture).iter().len(),
     );
 }
 
