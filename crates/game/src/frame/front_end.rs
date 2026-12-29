@@ -107,20 +107,24 @@ impl State {
         (context, answers): (&Session<'_>, &impl Answers),
         output: &mut ScreenOutput,
     ) -> Result<OpeningWorkReport, Fault> {
-        let rules = context.rules;
         match (&mut *self, work) {
-            (Self::PowerOn(boot), &OpeningSceneWork::PowerOn(completion)) => {
-                let frame = PowerOnFrame {
-                    work: completion,
-                    upload: end.upload,
-                };
-                let outcome = scenes::boot::step(rules.power_on, *boot, frame);
-                Ok(OpeningWorkReport::PowerOn(self.apply_boot(outcome, output)))
+            (&mut Self::PowerOn(boot), &OpeningSceneWork::PowerOn(completion)) => {
+                Ok(OpeningWorkReport::PowerOn(self.apply_boot(
+                    scenes::boot::step(
+                        context.rules.power_on,
+                        boot,
+                        PowerOnFrame {
+                            work: completion,
+                            upload: end.upload,
+                        },
+                    ),
+                    output,
+                )))
             }
             (Self::PowerOn(_), _) => Err(Fault::ModeEnd),
             (Self::Screens(screens), offered) => match (&mut screens.screen, offered) {
                 (Screen::Title(state), OpeningSceneWork::Title(frame)) => {
-                    let report = scenes::title::end_frame(*state, rules.title, frame)
+                    let report = scenes::title::end_frame(*state, context.rules.title, frame)
                         .map_err(|_| Fault::TitleLeft)?;
                     *state = report.state;
                     output.title_drawn(frame, &report.music);
@@ -128,7 +132,7 @@ impl State {
                 }
                 (screen, &OpeningSceneWork::FileSelect(pressed)) => screen.select(
                     FrameEnd::OneFinished(pressed),
-                    (rules.file_select, answers),
+                    (context.rules.file_select, answers),
                     output,
                 ),
                 (screen, &OpeningSceneWork::Options(frame)) => screen

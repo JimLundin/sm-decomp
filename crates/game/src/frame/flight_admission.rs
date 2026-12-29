@@ -217,16 +217,11 @@ impl CheckpointContent {
                 (&self.flight, &self.bank),
             )
             .map_err(AdvanceFault::Journey)?;
-        let mut candidate = cartridge.as_deref().cloned();
-        if let Some(mounted) = &mut candidate {
-            mounted
-                .frame_end(
-                    &self.format,
-                    save_work(state.journey.stage, journey.stage),
-                    cut.end.cut(),
-                )
-                .map_err(AdvanceFault::Cartridge)?;
-        }
+        let candidate = self.next_cartridge(
+            cartridge.as_deref(),
+            save_work(state.journey.stage, journey.stage),
+            cut,
+        )?;
         if let Some(scene_report) = &report.scene {
             flight::publish(video, scene_report).map_err(AdvanceFault::Sprites)?;
         }
@@ -237,6 +232,21 @@ impl CheckpointContent {
             *target = next_cartridge;
         }
         Ok(report)
+    }
+
+    fn next_cartridge(
+        &self,
+        cartridge: Option<&front_end::Cartridge>,
+        work: ::save_files::FrameOfWork,
+        cut: Cut,
+    ) -> Result<Option<front_end::Cartridge>, AdvanceFault> {
+        let mut candidate = cartridge.cloned();
+        if let Some(mounted) = &mut candidate {
+            mounted
+                .frame_end(&self.format, work, cut.end.cut())
+                .map_err(AdvanceFault::Cartridge)?;
+        }
+        Ok(candidate)
     }
 
     pub(super) fn validate(
