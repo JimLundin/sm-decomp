@@ -17,7 +17,9 @@ use actors::shaft::{ActorDrawVisit, ActorPictures, ShaftDrawViews};
 use actors::slots::Slot;
 use actors::vent::figures::VentDrawStyle;
 use actors::vent::puff::VentFacing;
-use actors::vent::{MountedVent, Vent, VentContent, VentDrawOffset, VentPhase, VentTurn};
+use actors::vent::{
+    MountedVent, Vent, VentContent, VentDrawOffset, VentPhase, VentSetup, VentTurn,
+};
 use enum_map::enum_map;
 use render::budget::Placing;
 use render::piece::PieceOffset;
@@ -475,7 +477,14 @@ impl VentRow {
             pivot: anchor,
             matrix: [256, 0, 0, 256],
         };
-        let participation = mounted.run((camera, view), None, (content, &Rules::default()));
+        let participation = mounted.run(
+            (camera, view),
+            None,
+            VentSetup {
+                content,
+                rules: &Rules::default(),
+            },
+        );
         assert_eq!(participation.participation(), self.participation);
         let [x, y] = self.offset.unwrap_or_default().map(i32::from);
         MountedVisit {

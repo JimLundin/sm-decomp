@@ -112,7 +112,7 @@ use actors::slots::Slot;
 use actors::vent::VentTurn;
 use actors::vent::program::{VentPicture, VentPrograms};
 use actors::vent::puff::{PuffFigure, VentFacing};
-use actors::vent::{FirstPuffWait, Vent, VentContent, VentPhase, run_vents};
+use actors::vent::{FirstPuffWait, Vent, VentContent, VentPhase, VentSetup, run_vents};
 use actors::warning::WarningTurnMode;
 use actors::warning::state::{WarningGlow, WarningState};
 use enum_map::{Enum, EnumMap};
@@ -2174,7 +2174,10 @@ fn running_steam(vector: &Vector, content: &VentContent) -> SteamStep {
         &mut vents,
         camera,
         vector.hitter_her().as_ref(),
-        (content, &rules(&vector.rules)),
+        VentSetup {
+            content,
+            rules: &rules(&vector.rules),
+        },
     );
     SteamStep { vents, hit }
 }

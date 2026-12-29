@@ -99,6 +99,12 @@ impl VentPhase {
     }
 }
 
+#[derive(Clone, Copy)]
+pub struct VentSetup<'a> {
+    pub content: &'a VentContent,
+    pub rules: &'a Rules,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct VentContent {
     pub programs: VentPrograms,
@@ -201,7 +207,7 @@ impl Vent {
         &mut self,
         camera: Pair<Px>,
         her: Option<&Her>,
-        (content, rules): (&VentContent, &Rules),
+        VentSetup { content, rules }: VentSetup,
     ) -> Option<Hit> {
         if self.in_view(camera) {
             self.run_in_view(her, content, rules)
@@ -323,7 +329,7 @@ impl MountedVent {
         &mut self,
         (camera, view): (Pair<Px>, ShaftView),
         her: Option<&Her>,
-        (content, rules): (&VentContent, &Rules),
+        VentSetup { content, rules }: VentSetup,
     ) -> MountedVentParticipation {
         if self.vent.in_view(camera) {
             self.clock.advance(Participation::Ran);
@@ -360,12 +366,12 @@ pub fn run_vents(
     vents: &mut [Vent],
     camera: Pair<Px>,
     her: Option<&Her>,
-    content: (&VentContent, &Rules),
+    setup: VentSetup,
 ) -> Option<Hit> {
     let mut remaining = vents.iter_mut();
-    let first_hit = remaining.find_map(|vent| vent.run(camera, her, content));
+    let first_hit = remaining.find_map(|vent| vent.run(camera, her, setup));
     for vent in remaining {
-        let _ = vent.run(camera, None, content);
+        let _ = vent.run(camera, None, setup);
     }
     first_hit
 }

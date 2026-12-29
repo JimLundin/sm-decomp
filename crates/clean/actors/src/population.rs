@@ -29,7 +29,7 @@ use crate::population::supplementary::{SupplementaryActors, SupplementaryTurn};
 use crate::shaft::lights::{Lights, LightsInputs};
 use crate::shaft::overlay::{OverlayProgram, OverlayTurn, turn_shaft_overlay};
 use crate::slots::Slot;
-use crate::vent::{VentContent, VentTurn};
+use crate::vent::{VentContent, VentSetup, VentTurn};
 use crate::warning::state::WarningState;
 
 const PUFF_WORTH: u16 = 0;
@@ -164,19 +164,19 @@ impl ActorTurns<'_> {
             (HerPresence::InTheRoom, None) => inputs.contact.as_ref(),
             (HerPresence::InPassage, _) | (HerPresence::InTheRoom, Some(_)) => None,
         };
+        let setup = VentSetup {
+            content: inputs.vent_content,
+            rules: self.rules,
+        };
         match actor {
             StationActor::Head(head) => head_turn(at, head, inputs, self.rules),
             StationActor::Room(RoomActor::Door(_)) => None,
             StationActor::Room(RoomActor::Vent(vent)) => {
-                let touch = vent.run(inputs.camera, contact, (inputs.vent_content, self.rules));
+                let touch = vent.run(inputs.camera, contact, setup);
                 Some(vent_turn(at, VentTurn::Unmounted { touch }))
             }
             StationActor::Room(RoomActor::MountedVent(mounted)) => {
-                let participation = mounted.run(
-                    (inputs.camera, inputs.view?),
-                    contact,
-                    (inputs.vent_content, self.rules),
-                );
+                let participation = mounted.run((inputs.camera, inputs.view?), contact, setup);
                 Some(vent_turn(at, VentTurn::Mounted(participation)))
             }
         }
