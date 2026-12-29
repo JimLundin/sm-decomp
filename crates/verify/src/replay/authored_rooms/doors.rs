@@ -157,7 +157,7 @@ fn cell([x, y]: [u16; 2]) -> Cell {
 
 fn check_reversed_contacts(
     scene: &rooms::doors::Scene,
-    input: &rooms::doors::Inputs<'_>,
+    &input: &rooms::doors::Inputs<'_>,
     rules: &rooms::doors::Rules,
 ) {
     let reached: Vec<Touch> = input.play.reached.iter().copied().rev().collect();
@@ -167,7 +167,7 @@ fn check_reversed_contacts(
             reached: &reached,
             ..play
         },
-        ..*input
+        ..input
     };
     let output = rooms::doors::Doors::Play.step(scene.clone(), &door_inputs, rules);
     assert_eq!(

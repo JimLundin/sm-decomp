@@ -236,15 +236,15 @@ fn clip_row(
     use player::appearance::Control;
     use types::program::Step;
     let shown = |step| clip.hold(step).is_some();
-    match *row {
-        Step::Family(Control::Again(to)) => {
+    match row {
+        &Step::Family(Control::Again(to)) => {
             if shown(to) {
                 ClipRow::Shown
             } else {
                 ClipRow::HiddenTarget
             }
         }
-        Step::Family(Control::Branch(branch)) => {
+        &Step::Family(Control::Branch(branch)) => {
             if shown(branch.spin) && shown(branch.space_jump) && shown(branch.screw_attack) {
                 ClipRow::Shown
             } else {
