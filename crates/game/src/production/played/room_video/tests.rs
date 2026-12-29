@@ -101,7 +101,7 @@ fn finish_sheet_once(restored_room: &mut RoomVideo, start: usize, sprites: &Tile
     );
     let previous = restored_room.clone();
     assert_eq!(restored_room.finish_standard_objects(sprites), None);
-    assert_eq!(*restored_room, previous);
+    assert_eq!(restored_room, &previous);
 }
 
 const fn first_arrival_sprite() -> Tile {
