@@ -156,7 +156,7 @@ fn plan(
                 entry,
             })
     }));
-    listed.sort_unstable_by_key(|draw| (draw.layer, draw.entry.request.rank, draw.index));
+    listed.sort_unstable_by(ScheduledDraw::drawn_before);
 
     let mut drawing = Drawing {
         rules,
@@ -183,6 +183,15 @@ struct ScheduledDraw<'a, 'request> {
     layer: usize,
     index: SpriteRequestIndex,
     entry: &'a mut RequestEntry<'request>,
+}
+
+impl ScheduledDraw<'_, '_> {
+    fn drawn_before(&self, other: &Self) -> core::cmp::Ordering {
+        self.layer
+            .cmp(&other.layer)
+            .then(self.entry.request.rank.cmp(&other.entry.request.rank))
+            .then(self.index.cmp(&other.index))
+    }
 }
 
 struct Drawing {
