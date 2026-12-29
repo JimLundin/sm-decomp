@@ -35,17 +35,33 @@ fn native_case(packet: &Path) -> crate::replay::index::Case {
 }
 #[test]
 fn native_projection_comes_from_the_case_alone() {
-    let mut case = native_case(Path::new("input"));
+    use crate::replay::index::{Case, Expectations, NativeProjection};
+    let case = native_case(Path::new("input"));
     assert_eq!(
         case.validate().err(),
         None,
         "case.validate() must be accepted"
     );
-    let declared = case.expectations.projection.take().unwrap();
-    assert_eq!(projection(&case), None);
-    case.expectations.projection = Some(declared);
-    case.expectations.projection.as_mut().unwrap().member = "../inputs/world.bin".to_owned();
-    assert_eq!(projection(&case), None);
+    let declared = case.expectations.projection.clone().unwrap();
+    let undeclared = Case {
+        expectations: Expectations {
+            projection: None,
+            ..case.expectations.clone()
+        },
+        ..case.clone()
+    };
+    assert_eq!(projection(&undeclared), None);
+    let escaping = Case {
+        expectations: Expectations {
+            projection: Some(NativeProjection {
+                member: "../inputs/world.bin".to_owned(),
+                ..declared
+            }),
+            ..case.expectations.clone()
+        },
+        ..case
+    };
+    assert_eq!(projection(&escaping), None);
 }
 
 fn retained(actual: &ActualReader) -> Option<&player::movement::Outcome> {
@@ -253,7 +269,6 @@ fn native_search_actual_query_refusal_retains_complete_state_and_output() {
         .advance(&mut production, case.end.cut_inclusive)
         .unwrap();
     let before = production.clone();
-    let mut retained = Some(output.clone());
     let air = data::level::cell::room_cell(data::level::Block::default(), None).unwrap();
     inputs.input.world = game::production::world::MovementWorld::new(
         tilemap::RoomCells::new(1, Vec::from([air])).unwrap(),
@@ -262,9 +277,7 @@ fn native_search_actual_query_refusal_retains_complete_state_and_output() {
     )
     .unwrap();
     let failure = inputs.advance(&mut production, case.end.cut_inclusive);
-    if let Ok(successful) = &failure {
-        retained = Some(successful.clone());
-    }
+    let retained = Some(failure.as_ref().unwrap_or(&output).clone());
     assert!(matches!(
         failure,
         Err(Outcome::Unsupported {

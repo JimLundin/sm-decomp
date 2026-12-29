@@ -105,22 +105,12 @@ fn observed_bounces(wram: &[u8]) -> Result<Bounces, Outcome> {
 pub(crate) fn observed_state(wram: &[u8]) -> Result<Samus, Outcome> {
     let pose = map::key_of(PoseId(word(wram, source::SAMUS_POSE)?))
         .ok_or_else(|| unsupported("movement seed pose"))?;
-    let HorizontalMotion { carry, way } = HorizontalMotion::read(wram, pose.facing)?;
+    let horizontal = HorizontalMotion::read(wram, pose.facing)?;
     let VerticalMotion { phase, speed } = VerticalMotion::read(wram, pose.action)?;
     let bounces = observed_bounces(wram)?;
-    let pose_at = |field| -> Result<Option<Pose>, Outcome> {
-        let id = word(wram, field)?;
-        if id == u16::MAX {
-            Ok(None)
-        } else {
-            map::key_of(PoseId(id))
-                .map(Some)
-                .ok_or_else(|| unsupported("movement seed remembered pose"))
-        }
-    };
     let choices = Choices {
-        latest: pose_at(source::SAMUS_PREV_POSE)?.unwrap_or(pose),
-        before: pose_at(source::SAMUS_LAST_DIFFERENT_POSE)?,
+        latest: remembered_pose(wram, source::SAMUS_PREV_POSE)?.unwrap_or(pose),
+        before: remembered_pose(wram, source::SAMUS_LAST_DIFFERENT_POSE)?,
     };
     let knockback = knockback(wram)?;
     Ok(Samus {
@@ -128,25 +118,7 @@ pub(crate) fn observed_state(wram: &[u8]) -> Result<Samus, Outcome> {
             x: fixed(wram, source::SAMUS_X_POS, source::SAMUS_X_SUBPOS)?,
             y: fixed(wram, source::SAMUS_Y_POS, source::SAMUS_Y_SUBPOS)?,
         },
-        run: Run {
-            speed: fixed(
-                wram,
-                source::SAMUS_X_BASE_SPEED,
-                source::SAMUS_X_BASE_SUBSPEED,
-            )?,
-            way,
-            carry,
-            dash: fixed(
-                wram,
-                source::SAMUS_X_EXTRA_RUN_SPEED,
-                source::SAMUS_X_EXTRA_RUN_SUBSPEED,
-            )?,
-            dashing: if word(wram, source::SAMUS_HAS_MOMENTUM_FLAG)? == 0 {
-                Dashing::Off
-            } else {
-                Dashing::On
-            },
-        },
+        run: observed_run(wram, horizontal)?,
         vertical: Vertical {
             speed,
             phase,
@@ -160,6 +132,42 @@ pub(crate) fn observed_state(wram: &[u8]) -> Result<Samus, Outcome> {
         getaway: getaway(wram)?,
         getaway_release_speed: None,
         pending_proposal: None,
+    })
+}
+
+fn remembered_pose(wram: &[u8], field: WramWord) -> Result<Option<Pose>, Outcome> {
+    let id = word(wram, field)?;
+    if id == u16::MAX {
+        Ok(None)
+    } else {
+        map::key_of(PoseId(id))
+            .map(Some)
+            .ok_or_else(|| unsupported("movement seed remembered pose"))
+    }
+}
+
+fn observed_run(
+    wram: &[u8],
+    HorizontalMotion { carry, way }: HorizontalMotion,
+) -> Result<Run, Outcome> {
+    Ok(Run {
+        speed: fixed(
+            wram,
+            source::SAMUS_X_BASE_SPEED,
+            source::SAMUS_X_BASE_SUBSPEED,
+        )?,
+        way,
+        carry,
+        dash: fixed(
+            wram,
+            source::SAMUS_X_EXTRA_RUN_SPEED,
+            source::SAMUS_X_EXTRA_RUN_SUBSPEED,
+        )?,
+        dashing: if word(wram, source::SAMUS_HAS_MOMENTUM_FLAG)? == 0 {
+            Dashing::Off
+        } else {
+            Dashing::On
+        },
     })
 }
 
@@ -390,6 +398,63 @@ pub(crate) fn input(wram: &[u8], actual_pose: Pose, content: &Content) -> Result
     input_at(wram, wram, actual_pose, content)
 }
 
+fn imported_pose(
+    clips: &import::samus::clips::Clips,
+    actual_pose: Pose,
+    observed: player::appearance::Figure,
+) -> Result<&import::samus::clips::Imported, Outcome> {
+    clips
+        .poses()
+        .iter()
+        .find(|imported| {
+            imported.figure.pose == actual_pose && imported.figure.sprite == observed.sprite
+        })
+        .ok_or_else(|| unsupported("actual movement pose animation content"))
+}
+
+fn observed_appearance(
+    wram: &[u8],
+    imported: &import::samus::clips::Imported,
+) -> Result<player::appearance::Appearance, Outcome> {
+    let step = imported
+        .step_of(AnimationFrame(word(wram, source::SAMUS_ANIM_FRAME)?))
+        .ok_or_else(|| data_failure(None, "appearance observed playhead"))?;
+    let timer = u8::try_from(word(wram, source::SAMUS_ANIM_FRAME_TIMER)?)
+        .map_err(|_| data_failure(None, "appearance observed frame count"))?;
+    let [laps, stage] = word(wram, source::SPEED_BOOSTER_LEVEL)?.to_le_bytes();
+    let boost_stage = player::appearance::BoostStage::ALL
+        .get(usize::from(stage))
+        .copied()
+        .ok_or_else(|| data_failure(None, "appearance observed boost stage"))?;
+    Ok(player::appearance::Appearance {
+        animation: player::appearance::Animation {
+            progress: player::appearance::ClipProgress::new(
+                step,
+                player::appearance::Frames(timer),
+            ),
+            stage: boost_stage,
+            laps_left: observed_laps(laps),
+        },
+        ..player::appearance::Appearance::initialized(super::appearance::energy(wram)?)
+    })
+}
+
+fn cinematic(wram: &[u8]) -> Result<MovementCinematic, Outcome> {
+    Ok(if word(wram, source::CINEMATIC_ACTIVE)? != 0 {
+        MovementCinematic::Active
+    } else {
+        MovementCinematic::Inactive
+    })
+}
+
+fn elevator(wram: &[u8]) -> Result<ElevatorMotion, Outcome> {
+    Ok(if word(wram, source::ELEVATOR_STATUS)? != 0 {
+        ElevatorMotion::Moving
+    } else {
+        ElevatorMotion::Held
+    })
+}
+
 pub(crate) fn input_at(
     wram: &[u8],
     world_wram: &[u8],
@@ -402,56 +467,23 @@ pub(crate) fn input_at(
         .clips
         .of(raw_pose)
         .ok_or_else(|| unsupported("appearance figure observation"))?;
-    let imported = content
-        .appearance
-        .clips
-        .poses()
-        .iter()
-        .find(|imported| {
-            imported.figure.pose == actual_pose
-                && imported.figure.sprite == observed_figure.figure.sprite
-        })
-        .ok_or_else(|| unsupported("actual movement pose animation content"))?;
-    let step = imported
-        .step_of(AnimationFrame(word(wram, source::SAMUS_ANIM_FRAME)?))
-        .ok_or_else(|| data_failure(None, "appearance observed playhead"))?;
-    let timer = u8::try_from(word(wram, source::SAMUS_ANIM_FRAME_TIMER)?)
-        .map_err(|_| data_failure(None, "appearance observed frame count"))?;
-    let [laps, stage] = word(wram, source::SPEED_BOOSTER_LEVEL)?.to_le_bytes();
-    let boost_stage = player::appearance::BoostStage::ALL
-        .get(usize::from(stage))
-        .copied()
-        .ok_or_else(|| data_failure(None, "appearance observed boost stage"))?;
-    let appearance = player::appearance::Appearance {
-        animation: player::appearance::Animation {
-            progress: player::appearance::ClipProgress::new(
-                step,
-                player::appearance::Frames(timer),
-            ),
-            stage: boost_stage,
-            laps_left: observed_laps(laps),
-        },
-        ..player::appearance::Appearance::initialized(super::appearance::energy(wram)?)
-    };
+    let imported = imported_pose(
+        &content.appearance.clips,
+        actual_pose,
+        observed_figure.figure,
+    )?;
+    let appearance = observed_appearance(wram, imported)?;
     let ahead =
         player::appearance::Ahead::of(&appearance, imported.figure, &content.appearance.model)
             .map_err(|_| unsupported("actual movement pose animation content"))?;
     Ok(Input {
         sprite: observed_figure.figure.sprite,
-        cinematic: if word(wram, source::CINEMATIC_ACTIVE)? != 0 {
-            MovementCinematic::Active
-        } else {
-            MovementCinematic::Inactive
-        },
+        cinematic: cinematic(wram)?,
         pad: pad(word(wram, source::JOYPAD1_LASTKEYS)?),
         pressed: pad(word(wram, source::JOYPAD1_NEWKEYS)?),
         items: items(word(wram, source::EQUIPPED_ITEMS)?),
         ahead,
-        elevator: if word(wram, source::ELEVATOR_STATUS)? != 0 {
-            ElevatorMotion::Moving
-        } else {
-            ElevatorMotion::Held
-        },
+        elevator: elevator(wram)?,
         parity: if word(wram, source::NMI_FRAME_COUNTER_WORD)? & 1 == 0 {
             Parity::Even
         } else {
@@ -596,6 +628,28 @@ fn sized_level_cells(
     width: u16,
     height: u16,
 ) -> Result<MovementEntry, Outcome> {
+    let level = level_blocks(wram, width, height)?;
+    let room = import::room::decode(
+        content.rom.lorom(),
+        data::room::RoomKey::from_room_pointer(word(wram, source::ROOM_PTR)?),
+    )
+    .map_err(|_| data_failure(None, "room door content"))?;
+    let shapes = game::content::loader::slope_shapes(&content.assets.rooms.slopes)
+        .map_err(|_| data_failure(None, "slope shapes"))?;
+    let cells = game::content::loader::cells(
+        &level,
+        width,
+        room.area,
+        (&content.assets.rooms.reactions, &shapes),
+    )
+    .map_err(|_| data_failure(None, "level cells"))?;
+    Ok(MovementEntry {
+        cells,
+        room: door_exits(&room)?,
+    })
+}
+
+fn level_blocks(wram: &[u8], width: u16, height: u16) -> Result<Vec<data::level::Block>, Outcome> {
     let count = usize::from(width)
         .checked_mul(usize::from(height))
         .ok_or_else(|| data_failure(None, "level observation size"))?;
@@ -612,26 +666,15 @@ fn sized_level_cells(
         .ok()
         .and_then(|bytes| bytes.get(..count))
         .ok_or_else(|| data_failure(None, "level BTS observation"))?;
-    let room = import::room::decode(
-        content.rom.lorom(),
-        data::room::RoomKey::from_room_pointer(word(wram, source::ROOM_PTR)?),
-    )
-    .map_err(|_| data_failure(None, "room door content"))?;
     let (chunks, _) = words.as_chunks::<2>();
-    let level: Vec<data::level::Block> = chunks
+    Ok(chunks
         .iter()
         .zip(bts)
         .map(|(&bytes, &attribute)| data::level::Block::new(u16::from_le_bytes(bytes), attribute))
-        .collect();
-    let shapes = game::content::loader::slope_shapes(&content.assets.rooms.slopes)
-        .map_err(|_| data_failure(None, "slope shapes"))?;
-    let cells = game::content::loader::cells(
-        &level,
-        width,
-        room.area,
-        (&content.assets.rooms.reactions, &shapes),
-    )
-    .map_err(|_| data_failure(None, "level cells"))?;
+        .collect())
+}
+
+fn door_exits(room: &import::room::Room) -> Result<tilemap::RoomContent, Outcome> {
     let doors = room
         .doors
         .doors
@@ -648,9 +691,7 @@ fn sized_level_cells(
                 }
             },
         });
-    let exits =
-        game::content::loader::exits(doors).map_err(|_| data_failure(None, "room door content"))?;
-    Ok(MovementEntry { cells, room: exits })
+    game::content::loader::exits(doors).map_err(|_| data_failure(None, "room door content"))
 }
 
 pub(crate) struct Expected {
@@ -779,25 +820,28 @@ fn expected_field(
         "movement.travel.Right" => travel(Direction::Right),
         "movement.travel.Up" => travel(Direction::Up),
         "movement.travel.Down" => travel(Direction::Down),
-        "movement.landing.pose" | "movement.pose" => {
-            let raw = PoseId(word(wram, source::SAMUS_POSE)?);
-            let pose = map::key_of(raw).ok_or_else(|| unsupported("movement pose observation"))?;
-            pose_observation(field, pose)
-        }
+        "movement.landing.pose" | "movement.pose" => pose_field(wram, field),
         "movement.drawn-jump-held" => jump_part(jump_held(wram)?),
-        LANDING_FLOOR => {
-            let response = crate::source::WramWord {
-                name: "landing floor result",
-                offset: 0x0a2e,
-            };
-            let floor = match word(wram, response)? {
-                5 => Some(FloorResponseKind::UprightTouchdown),
-                _ => None,
-            };
-            landing_floor(floor)
-        }
+        LANDING_FLOOR => landing_floor(recorded_floor(wram)?),
         _ => Err(data_failure(None, "movement observation scope")),
     }
+}
+
+fn pose_field(wram: &[u8], field: &str) -> Result<Observation, Outcome> {
+    let raw = PoseId(word(wram, source::SAMUS_POSE)?);
+    let pose = map::key_of(raw).ok_or_else(|| unsupported("movement pose observation"))?;
+    pose_observation(field, pose)
+}
+
+fn recorded_floor(wram: &[u8]) -> Result<Option<FloorResponseKind>, Outcome> {
+    let response = crate::source::WramWord {
+        name: "landing floor result",
+        offset: 0x0a2e,
+    };
+    Ok(match word(wram, response)? {
+        5 => Some(FloorResponseKind::UprightTouchdown),
+        _ => None,
+    })
 }
 
 pub(crate) fn landing_pose(pose: Pose) -> Result<Observation, Outcome> {
