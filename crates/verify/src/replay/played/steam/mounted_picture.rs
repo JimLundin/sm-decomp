@@ -142,18 +142,16 @@ fn observed_puff(
     };
     let offset = 0x7010_usize.wrapping_add(usize::from(slot).wrapping_mul(64));
     let shaken = shake(previous, current, slot)?;
-    let x = vent
-        .position
-        .x
-        .0
+    let types::Pair {
+        x: core::num::Wrapping(vent_x),
+        y: core::num::Wrapping(vent_y),
+    } = vent.position;
+    let x = vent_x
         .wrapping_sub(camera.x)
         .wrapping_add(word(&current.wram, offset)?)
         .wrapping_add_signed(shaken)
         .cast_signed();
-    let y = vent
-        .position
-        .y
-        .0
+    let y = vent_y
         .wrapping_sub(camera.y)
         .wrapping_add(word(&current.wram, offset.wrapping_add(2))?)
         .cast_signed();
