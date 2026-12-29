@@ -599,16 +599,14 @@ fn validate_played(
     played: &played::Content,
     rules: &Rules,
 ) -> Result<(), AdmissionFault> {
-    if rules.played.is_some() && world.frame_clock.is_some() && world.progress.is_some() {
-        let video = world
-            .video
-            .as_ref()
-            .and_then(VideoState::room)
-            .ok_or(AdmissionFault::WrongScope)?;
-        super::room_admission::validate(state, video, played)
-    } else {
-        Err(AdmissionFault::WrongScope)
-    }
+    let _ = rules.played.as_ref().ok_or(AdmissionFault::WrongScope)?;
+    session_scope(world)?;
+    let video = world
+        .video
+        .as_ref()
+        .and_then(VideoState::room)
+        .ok_or(AdmissionFault::WrongScope)?;
+    super::room_admission::validate(state, video, played)
 }
 
 fn validate_front_end(
@@ -754,7 +752,7 @@ fn advance_video_mode(
     }
 }
 
-fn escape_scope(world: &State) -> Result<(), AdmissionFault> {
+fn session_scope(world: &State) -> Result<(), AdmissionFault> {
     let _ = world.progress.as_ref().ok_or(AdmissionFault::WrongScope)?;
     let _ = world
         .frame_clock
@@ -770,7 +768,7 @@ fn validate_escape(
     rules: &Rules,
 ) -> Result<(), AdmissionFault> {
     let video = world.video.as_ref().and_then(VideoState::platform);
-    escape_scope(world)?;
+    session_scope(world)?;
     let cartridge = world.cartridge.as_deref();
     match (state, content) {
         (
