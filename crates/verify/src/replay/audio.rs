@@ -398,8 +398,8 @@ fn read(path: &Path, hash: &str) -> Result<Fixture, ProviderFault> {
     }
 }
 
-pub(crate) struct ReplayContract<'a> {
-    pub(crate) packet: &'a AudioPacket,
+pub(crate) struct ReplayContract {
+    pub(crate) packet: AudioPacket,
     pub(crate) arm: NativeAudioArm,
 }
 
@@ -412,11 +412,11 @@ pub(crate) fn load(
     path: &Path,
     hash: &str,
     end: u64,
-    ReplayContract { packet, arm }: ReplayContract<'_>,
+    ReplayContract { packet, arm }: ReplayContract,
 ) -> Result<ReplayTapes, ProviderFault> {
     let fixture = read(path, hash)?;
-    validate_extent(arm, fixture.extent, end, packet)?;
-    validate_provenance(&fixture, packet)?;
+    validate_extent(arm, fixture.extent, end, &packet)?;
+    validate_provenance(&fixture, &packet)?;
     validate_order(&fixture)?;
     let writes = fixture
         .inputs
