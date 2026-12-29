@@ -20,20 +20,37 @@ use types::{Buttons, Parity};
 
 pub const RULE: &str = "world-intro-rooms/ShowIntroRoom";
 
+fn movement_cell(
+    loaded: &types::room_cell::RoomCell,
+    slopes: &SlopeShapes,
+) -> Result<types::room_cell::RoomCell, Fault> {
+    let mark = cell::packed_mark(&loaded.mark, None).ok_or(Fault::Layout)?;
+    let block = Block::new(cell::word(loaded.kind, loaded.look), mark);
+    let slope =
+        crate::content::loader::resolved_slope(block.kind, slopes).map_err(unloadable_slope)?;
+    cell::room_cell(block, slope.map(types::room_cell::Mark::Slope)).ok_or(Fault::Layout)
+}
+
+const fn unloadable_slope(fault: crate::content::loader::ContentFault) -> Fault {
+    Fault::Samus(super::Fault::Load(room_loading::LoadFault::Content(fault)))
+}
+
+const fn bodiless(missing: player::intro_turns::MissingBody) -> Fault {
+    Fault::Samus(super::Fault::Player(player::Unplayed::Body(missing.pose)))
+}
+
+const fn unclipped(
+    player::appearance::MissingClip(figure): player::appearance::MissingClip,
+) -> Fault {
+    Fault::Samus(super::Fault::Player(player::Unplayed::Clip(figure)))
+}
+
 fn world(opened: CollisionGrid, slopes: &SlopeShapes) -> Result<MovementWorld, Fault> {
     let width = u8::try_from(opened.size.columns).map_err(|_| Fault::Layout)?;
     let cells = opened
         .cells
         .into_iter()
-        .map(|loaded| {
-            let mark = cell::packed_mark(&loaded.mark, None).ok_or(Fault::Layout)?;
-            let block = Block::new(cell::word(loaded.kind, loaded.look), mark);
-            let slope =
-                crate::content::loader::resolved_slope(block.kind, slopes).map_err(|fault| {
-                    Fault::Samus(super::Fault::Load(room_loading::LoadFault::Content(fault)))
-                })?;
-            cell::room_cell(block, slope.map(types::room_cell::Mark::Slope)).ok_or(Fault::Layout)
-        })
+        .map(|loaded| movement_cell(&loaded, slopes))
         .collect::<Result<Vec<types::room_cell::RoomCell>, Fault>>()?;
     let room_cells = tilemap::RoomCells::new(width, cells).ok_or(Fault::Layout)?;
     let content_of = tilemap::RoomContent::default();
@@ -106,6 +123,18 @@ impl<Shots> Actor<Shots> {
         room_actor(self.samus.movement.position, &self.turns, &self.carry)
     }
 
+    const fn enter_room(&mut self, placed: &IntroActor, standing: Pose, selection: Selection) {
+        self.samus.movement.position = placed.centre;
+        self.turns.start_room(standing, placed.previous);
+        self.carry = ActorCarry {
+            selection,
+            demo: DemoPad {
+                held: placed.pad.held,
+                pressed: placed.pad.pressed,
+            },
+        };
+    }
+
     pub(super) fn enter_turn(
         &mut self,
         phase: ScenePhase,
@@ -113,9 +142,7 @@ impl<Shots> Actor<Shots> {
     ) -> Result<ControlTurn, Fault> {
         self.turns
             .enter_turn(phase.entry_lock(), self.samus.movement.pose, content)
-            .map_err(|missing| {
-                Fault::Samus(super::Fault::Player(player::Unplayed::Body(missing.pose)))
-            })
+            .map_err(bodiless)
     }
 
     pub(super) fn recorded_item_controls(
@@ -160,9 +187,7 @@ impl<Shots> Actor<Shots> {
                 self.samus.figure,
                 appearance,
             )
-            .map_err(|player::appearance::MissingClip(figure)| {
-                Fault::Samus(super::Fault::Player(player::Unplayed::Clip(figure)))
-            })?;
+            .map_err(unclipped)?;
         self.samus.movement.stand_facing_left();
         self.samus.figure = figure;
         Ok(figure.pose)
@@ -259,6 +284,14 @@ impl<Shots> State<Shots> {
         matches!(self.room.phase, Some(Phase::Pending(_)))
     }
 
+    fn admits(&self, start: Start) -> Result<(), Fault> {
+        if self.pending() || self.active() == Some(start) {
+            Err(Fault::Order)
+        } else {
+            Ok(())
+        }
+    }
+
     pub(crate) fn restore_movement(&mut self, content: &Content) -> Result<(), Fault> {
         self.room.restore_movement(self.actor.room_actor(), content)
     }
@@ -269,24 +302,14 @@ impl<Shots> State<Shots> {
         content: &Content,
         appearance: &super::AppearanceContent,
     ) -> Result<(), Fault> {
-        if self.pending() || self.active() == Some(start) {
-            return Err(Fault::Order);
-        }
+        self.admits(start)?;
 
         let actor = &mut self.actor;
         let mut placed = actor.room_actor();
         let movement_world_cache = content.open(start, &mut placed)?;
         let selection = Selection::of_item(placed.selection);
         let standing = actor.stand_left(appearance)?;
-        actor.samus.movement.position = placed.centre;
-        actor.turns.start_room(standing, placed.previous);
-        actor.carry = ActorCarry {
-            selection,
-            demo: DemoPad {
-                held: placed.pad.held,
-                pressed: placed.pad.pressed,
-            },
-        };
+        actor.enter_room(&placed, standing, selection);
         if let Some(grid) = &mut self.room.grid {
             rooms::intro_rooms::show_intro_room(
                 grid,
@@ -296,8 +319,7 @@ impl<Shots> State<Shots> {
                 },
             );
         }
-        self.room.movement_world_cache = Some(movement_world_cache);
-        self.room.phase = Some(Phase::Pending(start));
+        self.room.opened(movement_world_cache, start);
         Ok(())
     }
 
@@ -313,9 +335,9 @@ impl<Shots> State<Shots> {
         parity: Parity,
         environment: RoomMotion<'_>,
     ) -> Result<FirstTurn, Fault> {
-        if !self.pending() {
+        let Some(Phase::Pending(_)) = self.room.phase else {
             return Err(Fault::Order);
-        }
+        };
         let control = self
             .actor
             .enter_turn(input.phase, environment.motion.movement)?;
@@ -345,12 +367,11 @@ impl<Shots> State<Shots> {
         let mut activities = types::Set::default();
         activities.insert(player::appearance::Activity::Cinematic);
         let energy = actor.health.energy.whole;
-        if !matches!(
-            actor.carry.selection.item(),
-            None | Some(Selectable::Ammo(supplies::Ammo::Missiles))
-        ) {
+        let (None | Some(Selectable::Ammo(supplies::Ammo::Missiles))) =
+            actor.carry.selection.item()
+        else {
             return Err(Fault::ActiveEncounter);
-        }
+        };
         let her = actor
             .samus
             .frame(
@@ -391,7 +412,7 @@ impl<Shots> State<Shots> {
             .samus
             .played(her.samus, &her, player::movement::JumpButton::of(pad.held));
         actor.carry.demo = pad;
-        self.room.phase = Some(Phase::Played(active));
+        self.room.played(active);
         Ok(FirstTurn {
             movement: her.outcome,
             colours: her.colours,
@@ -449,6 +470,15 @@ pub struct Scoped {
 }
 
 impl Room {
+    fn opened(&mut self, movement_world_cache: MovementWorld, start: Start) {
+        self.movement_world_cache = Some(movement_world_cache);
+        self.phase = Some(Phase::Pending(start));
+    }
+
+    const fn played(&mut self, active: Start) {
+        self.phase = Some(Phase::Played(active));
+    }
+
     const fn active(&self) -> Option<Start> {
         match self.phase {
             Some(Phase::Pending(room) | Phase::Played(room)) => Some(room),
@@ -600,10 +630,11 @@ impl Scoped {
         input: Opportunity,
         environment: RoomMotion<'_>,
     ) -> Result<Option<FirstTurn>, Fault> {
-        if let Some(start) = input.start {
-            state.start(start, environment.content, environment.motion.appearance)?;
-        } else {
-            state.continues();
+        match input.start {
+            Some(start) => {
+                state.start(start, environment.content, environment.motion.appearance)?;
+            }
+            None => state.continues(),
         }
         if input.cut.is_unfinished() {
             Ok(None)
