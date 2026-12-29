@@ -81,10 +81,11 @@ fn at_step(run: &Production, figure: Figure) -> Showing {
 }
 
 fn one_figure(content: &Content, figure: Figure, clip: Clip) -> AppearanceContent {
+    let &pulse = content.model.pulse_colours();
     AppearanceContent::new(
         Vec::from([game::production::FigureClip { figure, clip }]),
         content.model.paces().clone(),
-        *content.model.pulse_colours(),
+        pulse,
     )
     .unwrap()
 }
