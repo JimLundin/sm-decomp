@@ -80,9 +80,9 @@ struct FetchedWall {
 fn fetched_wall(shown: &[Sample]) -> FetchedWall {
     let super::WallColourStrip {
         diagnostic_name: field,
-        palette_slots: mut slots,
+        palette_slots: slots,
     } = WALL_COLOURS
-        .into_iter()
+        .iter()
         .find(
             |super::WallColourStrip {
                  palette_slots: slots,
@@ -95,10 +95,11 @@ fn fetched_wall(shown: &[Sample]) -> FetchedWall {
         )
         .unwrap();
     let slot = slots
+        .clone()
         .find(|&index| shown.get(index) == Some(&Sample::Fetched))
         .unwrap();
     FetchedWall {
-        field: field.to_owned(),
+        field: field.to_string(),
         slot,
     }
 }
