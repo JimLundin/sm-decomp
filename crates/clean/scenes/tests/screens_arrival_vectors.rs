@@ -42,7 +42,7 @@ struct Vector {
     continues: Option<VectorName>,
 }
 
-#[derive(Deserialize, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Deserialize, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct VectorName(String);
 
 #[derive(Deserialize)]
@@ -551,8 +551,11 @@ fn a_continued_vector_starts_where_its_previous_frame_ended() {
     let vectors = vectors();
     let mut by_name = std::collections::BTreeMap::new();
     for vector in &vectors {
-        assert!(
-            by_name.insert(&vector.id, vector).is_none(),
+        assert_eq!(
+            by_name
+                .insert(&vector.id, vector)
+                .map(|previous| &previous.id),
+            None,
             "duplicate arrival vector {}",
             vector.id.0
         );

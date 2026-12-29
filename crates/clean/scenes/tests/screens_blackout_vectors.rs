@@ -723,10 +723,8 @@ fn check_carried(
     got: Option<&DepartureHandoff>,
     colours: Option<&Palette>,
 ) {
-    match got {
-        Some(received) => check_received(id, want, received, colours),
-        None => panic!("{id}: no dispatch"),
-    }
+    assert_ne!(got, None, "{id}: no dispatch");
+    check_received(id, want, got.expect("a dispatch"), colours);
 }
 
 fn check_received(
