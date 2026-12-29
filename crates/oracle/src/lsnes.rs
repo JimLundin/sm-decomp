@@ -416,15 +416,22 @@ fn traced_hit(
     rti: u32,
 ) -> Option<TraceLine> {
     let captured = match peek {
-        Some(value) => Some(value.to_be_bytes()),
-        None if matches!(detail, TraceDetail::Beam) || pc == rti => Some([0; 4]),
-        None => None,
-    }?;
+        Some(value) => value.to_be_bytes(),
+        None => unpeeked(detail, pc, rti)?,
+    };
     Some(TraceLine::Hit(Hit {
         pc,
         beam,
         peek: captured,
     }))
+}
+
+const fn unpeeked(detail: TraceDetail, pc: u32, rti: u32) -> Option<[u8; 4]> {
+    if matches!(detail, TraceDetail::Beam) || pc == rti {
+        Some([0; 4])
+    } else {
+        None
+    }
 }
 
 fn start_from(
