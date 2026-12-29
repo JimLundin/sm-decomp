@@ -298,22 +298,36 @@ fn compared(cut: u64, expected: &[Observation], actual: &[Observation]) -> Resul
 }
 
 fn append_digest(bytes: &mut Vec<u8>, cut: u64, expected: &[Observation]) -> Result<(), Outcome> {
-    bytes.extend_from_slice(&cut.to_le_bytes());
-    for observed in expected {
-        bytes.extend_from_slice(
-            &u64::try_from(observed.field.len())
-                .map_err(|_| data_failure(Some(cut), "digest field length"))?
-                .to_le_bytes(),
-        );
-        bytes.extend_from_slice(observed.field.as_bytes());
-        bytes.extend_from_slice(
-            &u64::try_from(observed.bytes.len())
-                .map_err(|_| data_failure(Some(cut), "digest observation length"))?
-                .to_le_bytes(),
-        );
-        bytes.extend_from_slice(&observed.bytes);
-    }
+    bytes.extend(digest_bytes(cut, expected)?);
     Ok(())
+}
+
+fn digest_bytes(cut: u64, expected: &[Observation]) -> Result<Vec<u8>, Outcome> {
+    let parts = expected
+        .iter()
+        .map(|observed| digest_part(cut, observed))
+        .collect::<Result<Vec<Vec<u8>>, Outcome>>()?;
+    Ok(cut
+        .to_le_bytes()
+        .into_iter()
+        .chain(parts.into_iter().flatten())
+        .collect())
+}
+
+fn digest_part(cut: u64, observed: &Observation) -> Result<Vec<u8>, Outcome> {
+    Ok([
+        u64::try_from(observed.field.len())
+            .map_err(|_| data_failure(Some(cut), "digest field length"))?
+            .to_le_bytes()
+            .as_slice(),
+        observed.field.as_bytes(),
+        u64::try_from(observed.bytes.len())
+            .map_err(|_| data_failure(Some(cut), "digest observation length"))?
+            .to_le_bytes()
+            .as_slice(),
+        &observed.bytes,
+    ]
+    .concat())
 }
 
 pub fn read_index(path: &Path) -> Result<index::IndexSnapshot, index::IndexFault> {
