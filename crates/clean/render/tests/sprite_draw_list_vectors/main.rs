@@ -247,7 +247,7 @@ impl SurvivorRow {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Deserialize)]
 #[serde(untagged)]
 enum OutcomeRow {
     Counts(u16, u16, u16, u16),
@@ -255,8 +255,8 @@ enum OutcomeRow {
 }
 
 impl OutcomeRow {
-    const fn outcome(&self) -> SpriteRequestOutcome {
-        match *self {
+    const fn outcome(self) -> SpriteRequestOutcome {
+        match self {
             Self::Counts(clipped, written, capped, refused) => {
                 counts(clipped, written, capped, refused)
             }
@@ -669,7 +669,7 @@ fn expected_outcomes(
     }?;
     match &vector.outcomes {
         ExpectedOutcomes::Explicit { rows } if rows.len() == requests.len() => {
-            Ok(rows.iter().map(OutcomeRow::outcome).collect())
+            Ok(rows.iter().copied().map(OutcomeRow::outcome).collect())
         }
         ExpectedOutcomes::Explicit { rows } => Err(OutcomeFault::WrongOutcomeCount {
             requests: requests.len(),
