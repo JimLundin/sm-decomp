@@ -367,19 +367,23 @@ fn power_on_begins_before_the_logo() {
 
 #[test]
 fn checkpoint_admits_each_boot_place_and_the_configured_hold_range() {
-    for position in [BEFORE_LOGO, BRIGHTENING, DIMMING, SOUND_LOADING, SETTLING] {
-        assert!(Rules::REFERENCE.admits_position(position));
-    }
+    let refused_places: Vec<Cursor> = [BEFORE_LOGO, BRIGHTENING, DIMMING, SOUND_LOADING, SETTLING]
+        .into_iter()
+        .filter(|&position| !Rules::REFERENCE.admits_position(position))
+        .collect();
+    assert_eq!(refused_places, []);
     let LogoHoldFrames(reference_hold) = Rules::REFERENCE.hold;
     for count in [0, 1, reference_hold, u16::MAX] {
         let rules = Rules {
             hold: LogoHoldFrames(count),
             ..Rules::REFERENCE
         };
-        for frames in [0, count.saturating_sub(1), count] {
-            let position = rules.logo_hold_at(LogoHoldFrames(frames)).unwrap();
-            assert!(rules.admits_position(position));
-        }
+        let refused_holds: Vec<Cursor> = [0, count.saturating_sub(1), count]
+            .into_iter()
+            .map(|frames| rules.logo_hold_at(LogoHoldFrames(frames)).unwrap())
+            .filter(|&position| !rules.admits_position(position))
+            .collect();
+        assert_eq!(refused_holds, [], "hold {count}");
     }
 }
 
@@ -403,14 +407,16 @@ fn checkpoint_rejects_unrelated_rows_counters_and_malformed_holds() {
         At::Before(brightening),
         "brightening is a pending row"
     );
-    for position in unrelated_positions(whole, active, settling, brightening) {
-        assert!(!rules.admits_position(position), "{position:?}");
-    }
     let no_hold = Rules {
         hold: LogoHoldFrames(0),
         ..rules
     };
-    assert!(!no_hold.admits_position(active));
+    let admitted: Vec<Cursor> = unrelated_positions(whole, active, settling, brightening)
+        .into_iter()
+        .filter(|&position| rules.admits_position(position))
+        .chain(Some(active).filter(|&position| no_hold.admits_position(position)))
+        .collect();
+    assert_eq!(admitted, []);
 }
 
 fn unrelated_positions(

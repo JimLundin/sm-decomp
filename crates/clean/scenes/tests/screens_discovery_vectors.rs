@@ -1082,7 +1082,8 @@ fn an_unfinished_finish_request_does_not_carry_into_the_next_cut() {
     assert_eq!(resumed.state.egg, Egg::Spent);
     assert_eq!(resumed.sounds, [encounter.scene.cry_sound]);
     assert_eq!(resumed.reply, DiscoveryReply::Playing);
-    assert!(matches!(resumed.picture, Publication::Visible { .. }));
+    assert_ne!(resumed.picture, Publication::Unpublished);
+    assert_ne!(resumed.picture, Publication::Empty);
     assert_eq!(room.work, [RoomWork::Turn, RoomWork::Figures]);
 
     room.work.clear();
