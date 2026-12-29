@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use effects::haze::{
-    BandIntent, DisplayIntent, HazeBands, HazeChange, HazeColour, HazeFade, HazeLevel, HazePeak,
-    HazeState, HazeStep, ThirdBackground, ordinary_opportunity,
+    BandIntent, DisplayIntent, HazeChange, HazeLevel, HazePeak, HazeState, HazeStep,
+    ThirdBackground, ordinary_opportunity,
 };
 use render::Colour;
 use serde::Deserialize;
@@ -21,8 +21,8 @@ struct Vector {
     id: String,
     source: Source,
     entries: Vec<Entry>,
-    before: Snapshot,
-    after: Snapshot,
+    before: HazeState,
+    after: HazeState,
     output: Output,
     continues: Option<String>,
 }
@@ -51,38 +51,6 @@ impl Entry {
             Self::Settles => HazeChange::ReachedSteady,
             Self::Holds => HazeChange::StayedSteady,
         }
-    }
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum FadeName {
-    Brightening,
-    Steady,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Snapshot {
-    colour: HazeColour,
-    fade: FadeName,
-    bands: HazeBands,
-    peak: Option<HazePeak>,
-}
-
-impl Snapshot {
-    fn restore(self) -> Result<HazeState, &'static str> {
-        let fade = match (self.fade, self.peak) {
-            (FadeName::Brightening, Some(peak)) => Ok(HazeFade::Brightening(peak)),
-            (FadeName::Steady, None) => Ok(HazeFade::Steady),
-            (FadeName::Brightening, None) => Err("brightening requires a peak"),
-            (FadeName::Steady, Some(_)) => Err("steady must not carry a peak"),
-        }?;
-        Ok(HazeState {
-            colour: self.colour,
-            fade,
-            bands: self.bands,
-        })
     }
 }
 
@@ -143,10 +111,9 @@ fn run_vector(
         output,
         continues,
     } = vector;
-    let prior = before.restore().expect("the before state restores");
-    let expected = after.restore().expect("the after state restores");
+    let prior = before;
     let step = ordinary_opportunity(prior);
-    assert_eq!(step.state, expected, "{id} ({source:?}): after");
+    assert_eq!(step.state, after, "{id} ({source:?}): after");
     output.check(step.display, &id);
     let expected_changes: Vec<HazeChange> = entries.into_iter().map(Entry::change).collect();
     assert_eq!(expected_changes, [step.change], "{id}: haze change");
