@@ -475,16 +475,20 @@ impl State {
             *consumed = ShotConsumption::Consumed;
         }
     }
+    fn door_meeting(&self, slot: ShotSlot, door_box: types::Hitbox) -> collision::DoorMeeting {
+        collision::door_meeting(self.slots[slot].contact_shot(), door_box)
+    }
+
     pub fn contact_door(
         &mut self,
         conditions: collision::ContactConditions,
         door: collision::DoorContact,
     ) -> Option<ShotSlot> {
-        let shots = ShotSlot::DESCENDING
+        let door_box = conditions.allowed_box(door, self.count)?;
+        let slot = ShotSlot::DESCENDING
             .into_iter()
             .rev()
-            .map(|slot| (slot, self.slots[slot].contact_shot()));
-        let slot = collision::consumption(conditions, door, self.count, shots)?;
+            .find(|&slot| self.door_meeting(slot, door_box) == collision::DoorMeeting::Consumed)?;
         self.consume(slot);
         Some(slot)
     }

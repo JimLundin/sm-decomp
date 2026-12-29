@@ -1,7 +1,7 @@
 use collision::{
     ActorUpdates, ContactConditions, ContactEdges, ContactShot, ContactTime, DoorContact,
-    Interactions, ProcessingMembership, ProtectionFrames, ShotConsumption, ShotCount, consumption,
-    has_door_overlap, has_edge_contact, has_radii_overlap, is_wrapped_overlap,
+    DoorMeeting, Interactions, ProcessingMembership, ProtectionFrames, ShotConsumption, ShotCount,
+    door_meeting, has_door_overlap, has_edge_contact, has_radii_overlap, is_wrapped_overlap,
 };
 use serde::Deserialize;
 use std::num::Wrapping;
@@ -167,11 +167,23 @@ fn consume(shots: Vec<ContactShot>, index: usize) -> Vec<ContactShot> {
         .collect()
 }
 
+fn consumed_index(
+    facts: ContactConditions,
+    door: DoorContact,
+    count: ShotCount,
+    shots: &[ContactShot],
+) -> Option<usize> {
+    let door_box = facts.allowed_box(door, count)?;
+    shots
+        .iter()
+        .position(|&shot| door_meeting(shot, door_box) == DoorMeeting::Consumed)
+}
+
 fn contact_once(vector: &Vector, shots: Vec<ContactShot>) -> Vec<ContactShot> {
     let door = vector.door.contact();
     let facts = vector.conditions.facts();
     let count = ShotCount(vector.count);
-    let after = match consumption(facts, door, count, shots.iter().copied().enumerate()) {
+    let after = match consumed_index(facts, door, count, &shots) {
         None => After::Unconsumed,
         Some(index) => After::Consumed(index),
     };
