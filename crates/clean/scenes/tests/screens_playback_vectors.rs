@@ -273,6 +273,10 @@ fn timeline(id: &str, holds: &[HoldRecord]) -> Vec<PadHold> {
     holds.iter().map(|hold| hold.hold(id)).collect()
 }
 
+fn has_valid_before(vector: &Vector, invented: &BTreeMap<String, ContentRecord>) -> bool {
+    scene_pad(vector, invented).accepts_phase(phase(&vector.id, &vector.before))
+}
+
 fn scene_pad(vector: &Vector, invented: &BTreeMap<String, ContentRecord>) -> ScenePad {
     let fallback = invented
         .get("default")
@@ -467,9 +471,7 @@ fn every_before_state_lies_in_valid_content() {
     let invented = invented();
     let invalid: Vec<String> = vectors()
         .into_iter()
-        .filter(|vector| {
-            !scene_pad(vector, &invented).accepts_phase(phase(&vector.id, &vector.before))
-        })
+        .filter(|vector| !has_valid_before(vector, &invented))
         .map(|vector| vector.id)
         .collect();
     assert_eq!(invalid, Vec::<String>::new(), "invalid phase");
