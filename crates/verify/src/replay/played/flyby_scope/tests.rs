@@ -179,19 +179,35 @@ fn all_flyby_looks_publish_the_cartridge_tiles_into_the_live_room() {
             }
             let finished = frame::seed(&turn.previous.wram)?.finished_frames;
             let native_beat = |address: usize| {
-                let bytes = turn.current.wram[address..address + 2].try_into().unwrap();
+                let bytes = turn
+                    .current
+                    .wram
+                    .get(address..)
+                    .and_then(|tail| tail.first_chunk::<2>())
+                    .copied()
+                    .unwrap();
                 usize::from(u16::from_le_bytes(bytes))
             };
-            let baby_look = [0, 1, 2, 1][native_beat(0x802c)];
+            let baby_look = [0, 1, 2, 1].get(native_beat(0x802c)).copied().unwrap();
             let wing_look = native_beat(0x802e);
             let live = run.view()?.video.video.memory.vram.as_slice();
             if finished.is_multiple_of(4) {
                 shown_baby |= 1 << baby_look;
-                compare_patches(&patches.baby[baby_look], live, initial, turn.cut);
+                compare_patches(
+                    patches.baby.get(baby_look).unwrap(),
+                    live,
+                    initial,
+                    turn.cut,
+                );
             }
             if finished.is_multiple_of(8) {
                 shown_wings |= 1 << wing_look;
-                compare_patches(&patches.wings[wing_look], live, initial, turn.cut);
+                compare_patches(
+                    patches.wings.get(wing_look).unwrap(),
+                    live,
+                    initial,
+                    turn.cut,
+                );
             }
             Ok(())
         },
@@ -220,7 +236,8 @@ fn compare_patches(patches: &[TilePatch<'_>], live: &[u16], initial: &[u16], cut
 }
 
 fn patch_lane(word: u16, tile: u8) -> &'static str {
-    if word.to_le_bytes()[0] == tile {
+    let [low, _] = word.to_le_bytes();
+    if low == tile {
         "retained high byte"
     } else {
         "tile byte"
