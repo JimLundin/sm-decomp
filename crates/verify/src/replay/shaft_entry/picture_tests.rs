@@ -116,22 +116,7 @@ fn the_affine_reader_uses_the_lower_split_and_physical_publication() -> Result<(
     assert!(!BgMode(shaft.ppu.bgmode).is_mode7());
 
     for record in [&before, &entry, &shaft] {
-        let live = crate::ppu::registers(&record.ppu);
-        let crate::replay::compare::ObservationLanes { expected, actual } =
-            affine_publication(record, &live)?;
-        assert_eq!(expected, actual, "reference at {}", record.index);
-        let stale = Registers {
-            mode7: Mode7 {
-                matrix: [0; 4],
-                ..live.mode7
-            },
-            ..live
-        };
-        let crate::replay::compare::ObservationLanes {
-            expected: expected_picture,
-            actual: stale_picture,
-        } = affine_publication(record, &stale)?;
-        assert_eq!(expected_picture == stale_picture, record.index == 221);
+        check_stale_matrix(record)?;
     }
 
     let repeated = with_affine_centre(crate::ppu::registers(&entry.ppu), [4, 6]);
@@ -144,6 +129,31 @@ fn the_affine_reader_uses_the_lower_split_and_physical_publication() -> Result<(
         "a wrapped identity ignores its pivot"
     );
 
+    check_shaft_pivot(&shaft)
+}
+
+fn check_stale_matrix(record: &FrameRecord) -> Result<(), Outcome> {
+    let live = crate::ppu::registers(&record.ppu);
+    let crate::replay::compare::ObservationLanes { expected, actual } =
+        affine_publication(record, &live)?;
+    assert_eq!(expected, actual, "reference at {}", record.index);
+    let live_mode7 = live.mode7;
+    let stale = Registers {
+        mode7: Mode7 {
+            matrix: [0; 4],
+            ..live_mode7
+        },
+        ..live
+    };
+    let crate::replay::compare::ObservationLanes {
+        expected: expected_picture,
+        actual: stale_picture,
+    } = affine_publication(record, &stale)?;
+    assert_eq!(expected_picture == stale_picture, record.index == 221);
+    Ok(())
+}
+
+fn check_shaft_pivot(shaft: &FrameRecord) -> Result<(), Outcome> {
     let shaft_registers = crate::ppu::registers(&shaft.ppu);
     let first_sample = with_affine_centre(
         shaft_registers,
@@ -152,7 +162,7 @@ fn the_affine_reader_uses_the_lower_split_and_physical_publication() -> Result<(
     let crate::replay::compare::ObservationLanes {
         expected: expected_shaft,
         actual,
-    } = affine_publication(&shaft, &first_sample)?;
+    } = affine_publication(shaft, &first_sample)?;
     assert_eq!(expected_shaft, actual, "unused physical pivot bits");
     let live = with_affine_centre(
         first_sample,
@@ -161,7 +171,7 @@ fn the_affine_reader_uses_the_lower_split_and_physical_publication() -> Result<(
     let crate::replay::compare::ObservationLanes {
         expected: expected_live,
         actual: actual_live,
-    } = affine_publication(&shaft, &live)?;
+    } = affine_publication(shaft, &live)?;
     assert!(expected_live.ne(&actual_live), "an active tilted pivot");
     Ok(())
 }
