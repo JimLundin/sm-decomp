@@ -269,6 +269,31 @@ fn assert_door_destinations(world: &World, id: RoomId, room: &Room, decoded: &ro
     }
 }
 
+fn check_versions(image: Lorom<'_>, id: RoomId, room: &Room, decoded: &room::Room) {
+    let places = version_places(image, id).unwrap();
+    assert_eq!(places.len(), room.conditional.len().saturating_add(1));
+    for ((place, state), held) in decoded.states().enumerate().zip(&places) {
+        let version = room.version(place).unwrap();
+        assert_eq!(
+            room.level(place).unwrap(),
+            state.layers.layer1,
+            "{id:?}: version {place} level"
+        );
+        assert_eq!(&version.plms, &state.plms);
+        assert_eq!(
+            version.music,
+            data::assets::music::room_music(state.music.data, state.music.track).unwrap(),
+        );
+        assert_eq!(
+            tileset_index(version.tileset),
+            Some(TilesetIndex(state.tileset))
+        );
+        assert_eq!(version.back == Back::Level, state.layers.layer2.is_some());
+        assert_eq!(held.state, state.at);
+        assert_eq!(held.scroll_lists, state.scroll_lists);
+    }
+}
+
 #[test]
 #[ignore = "requires the player's ROM"]
 fn each_room_holds_what_the_decoder_reads() {
@@ -290,28 +315,7 @@ fn each_room_holds_what_the_decoder_reads() {
         assert_eq!(room.doors.len(), decoded.doors.doors.len());
         assert_door_destinations(&world, id, room, &decoded);
         assert_eq!(room.conditional.len(), decoded.conditional.len());
-        let places = version_places(cartridge.lorom(), id).unwrap();
-        assert_eq!(places.len(), room.conditional.len() + 1);
-        for ((place, state), held) in decoded.states().enumerate().zip(&places) {
-            let version = room.version(place).unwrap();
-            assert_eq!(
-                room.level(place).unwrap(),
-                state.layers.layer1,
-                "{id:?}: version {place} level"
-            );
-            assert_eq!(&version.plms, &state.plms);
-            assert_eq!(
-                version.music,
-                data::assets::music::room_music(state.music.data, state.music.track).unwrap(),
-            );
-            assert_eq!(
-                tileset_index(version.tileset),
-                Some(TilesetIndex(state.tileset))
-            );
-            assert_eq!(version.back == Back::Level, state.layers.layer2.is_some());
-            assert_eq!(held.state, state.at);
-            assert_eq!(held.scroll_lists, state.scroll_lists);
-        }
+        check_versions(cartridge.lorom(), id, room, &decoded);
         if room.place.area == data::room::Area::Ceres {
             assert_ne!(escape(&room.conditional[0].version), None, "{id:?}");
             assert_eq!(escape(&room.default), None, "{id:?}");
