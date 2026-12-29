@@ -398,25 +398,33 @@ fn show_index(row: usize) -> StepIndex {
 
 impl ElevatorPadProgramVector {
     pub(crate) fn check(&self) {
-        match self {
-            Self {
-                before: Some(before),
-                steps: Some(steps),
-                restore_after: Some(restores),
-                invalid: None,
-                ..
-            } => {
-                self.check_playback(before, steps, restores);
-            }
-            Self {
-                before: None,
-                steps: None,
-                restore_after: None,
-                invalid: Some(invalid),
-                ..
-            } => self.check_invalid(invalid),
-            _ => panic!("{} names either playback or invalid restores", self.id),
+        self.assert_one_check();
+        match &self.invalid {
+            Some(invalid) => self.check_invalid(invalid),
+            None => self.check_playback(
+                self.before.as_ref().expect("playback names its before"),
+                self.steps.as_ref().expect("playback names its steps"),
+                self.restore_after
+                    .as_ref()
+                    .expect("playback names its restores"),
+            ),
         }
+    }
+
+    fn assert_one_check(&self) {
+        let either = "names either playback or invalid restores";
+        let id = &self.id;
+        assert_ne!(
+            self.before.is_some(),
+            self.invalid.is_some(),
+            "{id} {either}"
+        );
+        assert_eq!(self.steps.is_some(), self.before.is_some(), "{id} {either}");
+        assert_eq!(
+            self.restore_after.is_some(),
+            self.before.is_some(),
+            "{id} {either}"
+        );
     }
 
     fn check_invalid(&self, invalid: &[InvalidRestore]) {
