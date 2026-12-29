@@ -292,8 +292,7 @@ fn each_room_holds_what_the_decoder_reads() {
         assert_eq!(room.conditional.len(), decoded.conditional.len());
         let places = version_places(cartridge.lorom(), id).unwrap();
         assert_eq!(places.len(), room.conditional.len() + 1);
-        for ((place, (index, state)), held) in decoded.states().enumerate().zip(&places) {
-            assert_eq!(usize::from(index.0), place);
+        for ((place, state), held) in decoded.states().enumerate().zip(&places) {
             let version = room.version(place).unwrap();
             assert_eq!(
                 room.level(place).unwrap(),

@@ -1,5 +1,5 @@
 use crate::rom::RomAddress;
-use crate::room::{Room, RoomState, StateIndex};
+use crate::room::{Room, StateIndex};
 use rooms::loader::RoomId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -27,12 +27,13 @@ struct AddressEntry {
     address: RomAddress,
 }
 
-fn state_entries(id: RoomId, index: StateIndex, state: &RoomState) -> [AddressEntry; 8] {
+fn state_entries(room: &Room, id: RoomId, index: StateIndex) -> Option<[AddressEntry; 8]> {
+    let state = room.state(index)?;
     let entry = |part, address| AddressEntry {
         location: Location::State(id, index, part),
         address,
     };
-    [
+    Some([
         entry(StatePart::Header, state.at),
         entry(StatePart::LevelData, state.level.at),
         entry(StatePart::Fx, state.fx),
@@ -41,7 +42,7 @@ fn state_entries(id: RoomId, index: StateIndex, state: &RoomState) -> [AddressEn
         entry(StatePart::Scroll, state.scroll),
         entry(StatePart::PlmPopulation, state.plm_population),
         entry(StatePart::LibraryBackground, state.library_background),
-    ]
+    ])
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -67,8 +68,10 @@ impl AddressMap {
         ];
         self.entries.extend(
             headers.into_iter().chain(
-                room.states()
-                    .flat_map(|(index, state)| state_entries(id, index, state)),
+                (0..=u8::MAX)
+                    .map(StateIndex)
+                    .map_while(|index| state_entries(room, id, index))
+                    .flatten(),
             ),
         );
     }

@@ -223,13 +223,11 @@ impl Room {
         }
     }
 
-    pub fn states(&self) -> impl Iterator<Item = (StateIndex, &RoomState)> + '_ {
+    pub fn states(&self) -> impl Iterator<Item = &RoomState> + '_ {
         self.conditional
             .iter()
             .map(|entry| &entry.state)
             .chain(core::iter::once(&self.default))
-            .zip(0..=u8::MAX)
-            .map(|(state, index)| (StateIndex(index), state))
     }
 }
 
