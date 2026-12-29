@@ -66,6 +66,37 @@ pub(crate) fn initial(production: &Production) -> Result<Vec<Observation>, Outco
     Ok(fields)
 }
 
+struct IntroWalk {
+    controller: Controller,
+    began: oracle_record::FrameRecord,
+    previous: oracle_record::FrameRecord,
+}
+
+impl IntroWalk {
+    fn input(
+        &self,
+        current: &oracle_record::FrameRecord,
+    ) -> Result<game::production::played::intro::ScriptTurn, Outcome> {
+        frame_input(
+            Part::Flashback,
+            super::InputCut {
+                controller: self.controller,
+                began: &self.began,
+                previous: &self.previous,
+                current,
+            },
+        )
+    }
+
+    fn advance(&mut self, current: oracle_record::FrameRecord) {
+        self.controller = self.controller.read(&current);
+        if finished(&current) {
+            self.began = current.clone();
+        }
+        self.previous = current;
+    }
+}
+
 pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     let Start::CacheCut { frame: start } = case.start else {
         return Err(data_failure(None, "indexed intro seed"));
@@ -81,42 +112,29 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         .page_seed(&seed, scenes::intro::state::IntroStage::PageOneWaits)
         .map_err(|outcome| at(start, outcome))?;
     let playback_state = super::playback(state, &seed)?;
-    let mut controller = Controller::seeded(&seed.wram)?;
-    let mut began = seed.clone();
-    let mut previous = seed;
+    let mut walk = IntroWalk {
+        controller: Controller::seeded(&seed.wram)?,
+        began: seed.clone(),
+        previous: seed,
+    };
     let first = start.saturating_add(1);
     let schedule: Vec<u64> = (first..=case.end.cut_inclusive).collect();
     let mut inputs = CutTape::new(first, Vec::with_capacity(schedule.len()));
     let mut expected = CutTape::new(first, Vec::with_capacity(schedule.len()));
     for &cut in &schedule {
         let current = rows.record(cut).map_err(|outcome| at(cut, outcome))?;
-        if current.video_frame == previous.video_frame.wrapping_add(1) {
+        if current.video_frame == walk.previous.video_frame.wrapping_add(1) {
             Ok(())
         } else {
             Err(data_failure(Some(cut), "indexed intro rows join"))
         }?;
-        inputs.push(
-            frame_input(
-                Part::Flashback,
-                super::InputCut {
-                    controller,
-                    began: &began,
-                    previous: &previous,
-                    current: &current,
-                },
-            )
-            .map_err(|outcome| at(cut, outcome))?,
-        );
+        inputs.push(walk.input(&current).map_err(|outcome| at(cut, outcome))?);
         let read = reading
-            .expected(&began, &current, &content)
+            .expected(&walk.began, &current, &content)
             .map_err(|outcome| at(cut, outcome))?;
         let observed = with_music(read, &current).map_err(|outcome| at(cut, outcome))?;
         expected.push(observed);
-        controller = controller.read(&current);
-        if finished(&current) {
-            began = current.clone();
-        }
-        previous = current;
+        walk.advance(current);
     }
     let production = Production::admit_scene(
         ModeState::Intro(IntroState::Script(Box::new(playback_state))),
