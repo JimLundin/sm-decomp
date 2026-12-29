@@ -286,6 +286,12 @@ impl DoorCase {
         }
     }
 
+    fn is_placed_at(&self, point: [u16; 2]) -> bool {
+        self.placements
+            .iter()
+            .any(|p| p.version == self.version && p.footprint.contains(&point))
+    }
+
     fn observe(
         &self,
         (rooms, program): (&Rooms, &actors::door::DoorProgram),
@@ -300,19 +306,16 @@ impl DoorCase {
         let MovementTurn { samus, reached } = approach.travel(&super::geometry(live), &self.motion);
         let contacts: Vec<&Touch> = reached
             .iter()
-            .filter(|touch| {
-                let point = [touch.cell.x, touch.cell.y];
-                self.placements
-                    .iter()
-                    .any(|p| p.version == self.version && p.footprint.contains(&point))
-            })
+            .filter(|touch| self.is_placed_at([touch.cell.x, touch.cell.y]))
             .collect();
         let positions = Vec::from_iter(contacts.iter().map(|touch| [touch.cell.x, touch.cell.y]));
         assert_eq!(positions, expected.reached, "{}", approach.name);
-        assert!(
+        assert_eq!(
             contacts
                 .iter()
-                .all(|touch| touch.way == types::Way::Move(Heading::Right))
+                .position(|touch| touch.way != types::Way::Move(Heading::Right)),
+            None,
+            "every contact moves right"
         );
         let marked = room_loading::door_cells(
             &super::loader(rooms).unwrap(),
@@ -386,7 +389,6 @@ impl DoorCase {
         start: rooms::doors::Exports,
         step: impl Fn(&rooms::doors::Exports) -> rooms::doors::Exports,
     ) -> Vec<rooms::doors::Exports> {
-        let load = |id| super::load_through(rooms, program, id).unwrap().id;
         let walked: Vec<rooms::doors::Exports> = core::iter::successors(Some(start), |cut| {
             Some(cut).filter(|&current| !is_placing(current)).map(&step)
         })
@@ -399,7 +401,7 @@ impl DoorCase {
             .skip(1)
             .chain([&cut])
             .filter_map(|walk| walk.report.load)
-            .map(load)
+            .map(|id| super::load_through(rooms, program, id).unwrap().id)
             .collect();
         let target = usize::from(loads.last().unwrap().0);
         assert_eq!(Some(&self.arrivals[target].room), expected.room.as_ref());
