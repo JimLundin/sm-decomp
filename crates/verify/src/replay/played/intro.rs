@@ -2008,7 +2008,7 @@ fn scene_observations(view: &View) -> Result<Vec<Observation>, Outcome> {
         .collect())
 }
 
-fn colour_observations(view: &View) -> Vec<Observation> {
+fn colour_observations(view: &View) -> impl Iterator<Item = Observation> {
     let state = &view.state;
     let FadingColours(fading_colours) = &state.colours;
     let Palette(shown_colours) = &view.colours;
@@ -2040,7 +2040,7 @@ fn colour_observations(view: &View) -> Vec<Observation> {
     } else {
         None
     };
-    fading.into_iter().chain(shown).collect()
+    fading.into_iter().chain(shown)
 }
 
 fn place_observations(view: &View) -> Result<Vec<Observation>, Outcome> {
