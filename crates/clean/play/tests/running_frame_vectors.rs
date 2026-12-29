@@ -16,6 +16,7 @@ use sound::{
     CueAllowance, CueId, EffectBank, EffectBankRow, EffectBatch, EffectDisposition, EffectOccasion,
     EffectOffer, EffectSender, OfferCurrent, SoundGroup, SoundsWaiting,
 };
+use std::cmp::Ordering;
 use std::collections::VecDeque;
 use std::iter::repeat_n;
 use std::sync::mpsc::{Sender, channel};
@@ -252,12 +253,13 @@ const fn none_carried() -> [Carried; 4] {
 }
 
 fn check_running_window(running: &Recorded, length: Option<u32>) {
-    let window = running.first..=running.last;
-    assert!(
-        window.contains(&running.contact.unwrap()),
-        "R-running: contact"
-    );
-    assert!(window.contains(&running.wrap.unwrap()), "R-running: wrap");
+    for (sample, label) in [
+        (running.contact.unwrap(), "R-running: contact"),
+        (running.wrap.unwrap(), "R-running: wrap"),
+    ] {
+        assert_ne!(sample.cmp(&running.first), Ordering::Less, "{label}");
+        assert_ne!(sample.cmp(&running.last), Ordering::Greater, "{label}");
+    }
     let holds = running.holds.unwrap();
     let advances = running.advances.unwrap();
     assert_ne!(holds, 0, "R-running: holds");
@@ -270,8 +272,9 @@ fn check_running_window(running: &Recorded, length: Option<u32>) {
 }
 
 fn check_release_window(release: &Recorded, running: &Recorded) {
-    assert!(
-        release.first < release.last,
+    assert_eq!(
+        release.first.cmp(&release.last),
+        Ordering::Less,
         "R-running-release: a consecutive range"
     );
     assert!(
@@ -770,9 +773,15 @@ fn check_airborne_unspin(mut sender: EffectSender, counts: SpinCounts, airborne:
     );
 }
 
+#[derive(Clone, Copy)]
 struct ContactSound {
     cue: CueId,
     allowance: CueAllowance,
+}
+
+fn contact_row(sound: ContactSound) -> EffectBankRow {
+    let ContactSound { cue, allowance } = sound;
+    EffectBankRow::new(cue, SoundGroup::Contact, EffectOccasion::Usual, allowance)
 }
 
 fn boost_bank() -> EffectBank {
@@ -791,9 +800,7 @@ fn boost_bank() -> EffectBank {
                 allowance: CueAllowance::Six,
             },
         ]
-        .map(|ContactSound { cue, allowance }| {
-            EffectBankRow::new(cue, SoundGroup::Contact, EffectOccasion::Usual, allowance)
-        }),
+        .map(contact_row),
     )
     .unwrap()
 }
@@ -859,11 +866,23 @@ fn boosted_runner(contact: Step) -> State {
 }
 
 fn boosted_clips(contact: Step, stage_two_hold: Hold, stage_three_hold: Hold) -> Clips {
-    let mut clips = Clips::striding();
-    let _ = clips.clip.as_mut().unwrap().marks.contacts.insert(contact);
-    clips.paces.boosted[BoostStage::Stage2] = Pace(Vec::from([stage_two_hold, hold(3)]));
-    clips.paces.boosted[BoostStage::Stage3] = Pace(Vec::from([stage_three_hold, hold(3)]));
-    clips
+    let Clips {
+        mut clip, paces, ..
+    } = Clips::striding();
+    let _ = clip.as_mut().unwrap().marks.contacts.insert(contact);
+    let Paces {
+        plain,
+        boosted: striding,
+    } = paces;
+    let [stage_zero, stage_one, _, _, boosting] = striding.into_array();
+    let boosted = EnumMap::from_array([
+        stage_zero,
+        stage_one,
+        Pace(Vec::from([stage_two_hold, hold(3)])),
+        Pace(Vec::from([stage_three_hold, hold(3)])),
+        boosting,
+    ]);
+    Clips::new(clip, Paces { plain, boosted })
 }
 
 fn boosted_running_right() -> PlayerFrame {
