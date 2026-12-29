@@ -3947,6 +3947,28 @@ fn upright_body(_: Pose) -> Radius {
     px_pair([5, 21])
 }
 
+fn check_successor(name: &str, after: &GetawaySuccessor, samus: &Samus) {
+    assert_eq!(
+        samus.position,
+        Pair {
+            x: after.x,
+            y: after.y
+        },
+        "{name}: successor position"
+    );
+    assert_eq!(samus.run.speed, ZERO, "{name}: successor speed");
+    assert_eq!(samus.run.dash, ZERO, "{name}: successor dash");
+    assert_eq!(
+        samus.getaway_release_speed.unwrap_or(ZERO),
+        after.release_speed,
+        "{name}: successor release speed"
+    );
+    assert_eq!(
+        samus.getaway_release_speed, None,
+        "{name}: saved speed consumed"
+    );
+}
+
 fn check_getaway_successor(vector: &GetawayVector, after: &GetawaySuccessor, mut samus: Samus) {
     let name = &vector.id;
     let mut restored = restored_samus(&samus);
@@ -3971,14 +3993,6 @@ fn check_getaway_successor(vector: &GetawayVector, after: &GetawaySuccessor, mut
         Some(pose),
         "{name}: successor recorded choice"
     );
-    assert_eq!(
-        samus.position,
-        Pair {
-            x: after.x,
-            y: after.y
-        },
-        "{name}: successor position"
-    );
     let travel = down_only(TravelDistance(after.down_travel.value()));
     assert_eq!(outcome.travelled, travel, "{name}: successor travel");
     assert_eq!(
@@ -3986,17 +4000,7 @@ fn check_getaway_successor(vector: &GetawayVector, after: &GetawaySuccessor, mut
         Some(player::movement::FloorResponseKind::UprightTouchdown),
         "{name}: ordinary landing response"
     );
-    assert_eq!(samus.run.speed, ZERO, "{name}: successor speed");
-    assert_eq!(samus.run.dash, ZERO, "{name}: successor dash");
-    assert_eq!(
-        samus.getaway_release_speed.unwrap_or(ZERO),
-        after.release_speed,
-        "{name}: successor release speed"
-    );
-    assert_eq!(
-        samus.getaway_release_speed, None,
-        "{name}: saved speed consumed"
-    );
+    check_successor(name, after, &samus);
     assert_eq!(
         (restored, resumed),
         (samus, outcome),
@@ -4585,6 +4589,40 @@ radius = 21
     assert_eq!(comparison, None, "{name}: missing handoff comparison");
 }
 
+fn release_choice(vectors: &VectorFile) -> &HistoryTurn {
+    vectors
+        .getaway_history
+        .iter()
+        .find(|v| v.id == "Gm-release-choice")
+        .unwrap()
+        .turns
+        .first()
+}
+
+fn fitted_body(pose: Pose) -> Radius {
+    match (pose.body, pose.action) {
+        (Body::Upright, Action::Falling) => px_pair([5, 27]),
+        (Body::Crouched, _) => px_pair([5, 16]),
+        _ => px_pair([5, 21]),
+    }
+}
+
+fn check_crouched(samus: &Samus, out: &Outcome, recoil: Pose) {
+    assert_eq!(samus.run.way, Side::Left);
+    let crouch = Pose {
+        body: Body::Crouched,
+        action: Action::Still,
+        ..recoil
+    };
+    assert_eq!(samus.pose, crouch);
+    assert_eq!(out.pose_change, Some(crouch));
+    assert_eq!(out.recorded_choice, Some(crouch));
+    assert_eq!(samus.choices.latest, crouch);
+    assert_eq!(samus.choices.before, Some(recoil));
+    assert_eq!(samus.vertical.phase, Phase::Ground);
+    assert_eq!(samus.vertical.speed, ZERO);
+}
+
 #[test]
 fn getaway_release_drops_the_command_when_fit_substitutes_a_pose() {
     let vectors = file();
@@ -4593,24 +4631,14 @@ fn getaway_release_drops_the_command_when_fit_substitutes_a_pose() {
         .iter()
         .find(|v| v.id == "Gm-release-drop")
         .unwrap();
-    let release = vectors
-        .getaway_history
-        .iter()
-        .find(|v| v.id == "Gm-release-choice")
-        .unwrap()
-        .turns
-        .first();
+    let release = release_choice(&vectors);
     let mut samus = base.before.samus();
     let recoil = samus.pose;
     let world = Room {
         ceiling_bottom: Some(112),
         ..base.room()
     };
-    let mut body = |pose: Pose| match (pose.body, pose.action) {
-        (Body::Upright, Action::Falling) => px_pair([5, 27]),
-        (Body::Crouched, _) => px_pair([5, 16]),
-        _ => px_pair([5, 21]),
-    };
+    let mut body = fitted_body;
     let frame = base.movement_frame(Wrapping(0));
     let rules = MovementRules::default();
     let mut moves = samus
@@ -4627,19 +4655,7 @@ fn getaway_release_drops_the_command_when_fit_substitutes_a_pose() {
     }));
     let out = samus.react(moves, None).unwrap();
     check_release_motion(&samus, &out, base, "substituted release");
-    assert_eq!(samus.run.way, Side::Left);
-    let crouch = Pose {
-        body: Body::Crouched,
-        action: Action::Still,
-        ..recoil
-    };
-    assert_eq!(samus.pose, crouch);
-    assert_eq!(out.pose_change, Some(crouch));
-    assert_eq!(out.recorded_choice, Some(crouch));
-    assert_eq!(samus.choices.latest, crouch);
-    assert_eq!(samus.choices.before, Some(recoil));
-    assert_eq!(samus.vertical.phase, Phase::Ground);
-    assert_eq!(samus.vertical.speed, ZERO);
+    check_crouched(&samus, &out, recoil);
 
     let mut restored = restored_samus(&samus);
     let ordinary = ordinary_cut(&mut samus, &frame, &mut body, &world);
