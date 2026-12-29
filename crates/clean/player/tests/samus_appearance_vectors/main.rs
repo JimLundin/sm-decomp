@@ -1072,22 +1072,21 @@ fn part_of(kind: OpportunityKind) -> FramePart {
 }
 
 fn check_contact(outputs: &FrameOutputs, frame: &AppearanceFrame, at_start: Animation, id: &str) {
-    let Some(contact) = outputs.contact else {
-        return;
-    };
-    assert_eq!(
-        contact.figure.pose.action,
-        Action::Running,
-        "{id}: expected the contact of a run"
-    );
-    assert_eq!(
-        contact.figure, frame.inputs.figure,
-        "{id}: expected the contact's figure to be hers as the frame starts"
-    );
-    assert_eq!(
-        contact.progress, at_start.progress,
-        "{id}: expected the contact's progress to be hers as the frame starts"
-    );
+    if let Some(contact) = outputs.contact {
+        assert_eq!(
+            contact.figure.pose.action,
+            Action::Running,
+            "{id}: expected the contact of a run"
+        );
+        assert_eq!(
+            contact.figure, frame.inputs.figure,
+            "{id}: expected the contact's figure to be hers as the frame starts"
+        );
+        assert_eq!(
+            contact.progress, at_start.progress,
+            "{id}: expected the contact's progress to be hers as the frame starts"
+        );
+    }
 }
 
 fn run_opportunity(vector: &OpportunityVector, library: &Library) {
