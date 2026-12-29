@@ -504,16 +504,8 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let Start::CacheCut { frame } = case.start else {
         return Err(data_failure(None, "recorded recipe start"));
     };
-    let mut inputs = Box::new(super::row_cache(
-        sources,
-        &case.row,
-        case.end.cut_inclusive,
-    )?);
-    let expected = Box::new(super::row_cache(
-        sources,
-        &case.row,
-        case.end.cut_inclusive,
-    )?);
+    let mut inputs = case_cache(case, sources)?;
+    let expected = case_cache(case, sources)?;
     if let Some(witness) = case.ordinary_witness() {
         witness.qualify_origin(&mut inputs)?;
     }
@@ -524,20 +516,13 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let Recipe {
         source: recipe,
         actual,
-        seed: RecipeSeed {
-            world,
-            selected_systems,
-        },
+        seed,
         content,
         rules,
     } = recipe(case, &seed_record, sources, &mut inputs)?;
-    let production = Production::admit((world, selected_systems), content, rules)
+    let production = Production::admit((seed.world, seed.selected_systems), content, rules)
         .map_err(|_| data_failure(Some(frame), "recorded production admission"))?;
-    if case.checkpoints == Checkpoints::Required {
-        let _ = production
-            .save()
-            .map_err(|_| Outcome::CheckpointFailure { cut: frame })?;
-    }
+    check_checkpoint(case, &production, frame)?;
     let input = Box::new(Inputs {
         frames: Frames {
             cache: inputs,
@@ -545,26 +530,56 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         },
         recipe,
     });
-    let expectation = Box::new(Expected {
+    let expectation = expectation(case, sources, expected, &input.recipe)?;
+    Ok(AdmittedCase {
+        production,
+        inputs: InputReader::Recorded(input),
+        expected: ExpectedReader::Recorded(expectation),
+        actual: ActualReader::Recorded(actual),
+        schedule: schedule(case, frame)?,
+    })
+}
+
+fn case_cache(case: &Case, sources: &Sources) -> Result<Box<Cache>, Outcome> {
+    Ok(Box::new(super::row_cache(
+        sources,
+        &case.row,
+        case.end.cut_inclusive,
+    )?))
+}
+
+fn check_checkpoint(case: &Case, production: &Production, frame: u64) -> Result<(), Outcome> {
+    if case.checkpoints == Checkpoints::Required {
+        let _ = production
+            .save()
+            .map_err(|_| Outcome::CheckpointFailure { cut: frame })?;
+    }
+    Ok(())
+}
+
+fn expectation(
+    case: &Case,
+    sources: &Sources,
+    expected: Box<Cache>,
+    recipe: &InputContext,
+) -> Result<Box<Expected>, Outcome> {
+    Ok(Box::new(Expected {
         semantic_count: case.expectations.fields.len(),
         output_count: case.expectations.outputs.len(),
         frames: Frames {
             cache: expected,
             last: None,
         },
-        recipe: input.recipe.expected(case, sources)?,
-    });
-    Ok(AdmittedCase {
-        production,
-        inputs: InputReader::Recorded(input),
-        expected: ExpectedReader::Recorded(expectation),
-        actual: ActualReader::Recorded(actual),
-        schedule: (frame
-            .checked_add(1)
-            .ok_or_else(|| data_failure(Some(frame), "recorded start range"))?
-            ..=case.end.cut_inclusive)
-            .collect(),
-    })
+        recipe: recipe.expected(case, sources)?,
+    }))
+}
+
+fn schedule(case: &Case, frame: u64) -> Result<Vec<u64>, Outcome> {
+    Ok((frame
+        .checked_add(1)
+        .ok_or_else(|| data_failure(Some(frame), "recorded start range"))?
+        ..=case.end.cut_inclusive)
+        .collect())
 }
 
 fn preceding(cache: &mut Cache, cut: u64) -> Result<oracle_record::FrameRecord, Outcome> {
