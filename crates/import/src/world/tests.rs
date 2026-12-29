@@ -274,6 +274,20 @@ fn assert_door_destinations(world: &World, id: RoomId, room: &Room, decoded: &ro
     }
 }
 
+fn check_conditions(id: RoomId, room: &Room, decoded: &room::Room) {
+    assert_eq!(
+        room.conditional
+            .iter()
+            .map(|ours| Ok(ours.condition))
+            .collect::<Vec<Result<world::Condition, Refused>>>(),
+        decoded
+            .conditional
+            .iter()
+            .map(|theirs| condition(id, theirs.condition))
+            .collect::<Vec<Result<world::Condition, Refused>>>()
+    );
+}
+
 fn check_versions(image: Lorom<'_>, id: RoomId, room: &Room, decoded: &room::Room) {
     let places = version_places(image, id).unwrap();
     assert_eq!(places.len(), room.conditional.len().saturating_add(1));
@@ -328,9 +342,7 @@ fn each_room_holds_what_the_decoder_reads() {
             assert_ne!(escape(&first.version), None, "{id:?}");
             assert_eq!(escape(&room.default), None, "{id:?}");
         }
-        for (ours, theirs) in room.conditional.iter().zip(&decoded.conditional) {
-            assert_eq!(Ok(ours.condition), condition(id, theirs.condition));
-        }
+        check_conditions(id, room, &decoded);
     }
     assert_eq!(
         import(cartridge.lorom(), &[MORPH_BALL_ROOM, MORPH_BALL_ROOM]).err(),

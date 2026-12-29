@@ -328,16 +328,20 @@ fn check_morph_layout(room: &Room, state: &RoomState) {
         .split_at_checked(layer1)
         .unwrap();
     let (pairs, _) = words.as_chunks::<2>();
-    for ((block, word), &attribute) in blocks.iter().zip(pairs).zip(attributes) {
-        assert!(
-            block.word().to_le_bytes().eq(word),
-            "a block differs from its cartridge word"
-        );
-        assert!(
-            block.kind.cartridge_bts().eq(&Some(attribute)),
-            "a block differs from its cartridge attribute"
-        );
-    }
+    assert!(
+        blocks
+            .iter()
+            .map(|block| block.word().to_le_bytes())
+            .eq(pairs.iter().copied()),
+        "a block differs from its cartridge word"
+    );
+    assert!(
+        blocks
+            .iter()
+            .map(|block| block.kind.cartridge_bts())
+            .eq(attributes.iter().copied().map(Some)),
+        "a block differs from its cartridge attribute"
+    );
     assert_eq!(state.scroll_areas.len(), data::level::SCROLL_TABLE_BYTES);
     let kinds: BTreeSet<u8> = blocks.iter().map(|block| block.kind.nybble()).collect();
     assert_eq!(kinds, BTreeSet::from([0x0, 0x1, 0x8, 0x9, 0xc, 0xd, 0xf]));

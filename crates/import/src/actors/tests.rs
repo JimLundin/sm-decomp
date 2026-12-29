@@ -142,12 +142,14 @@ fn the_beacon_takes_the_first_six_colours_of_each_sixteen_byte_row() {
     assert_eq!(bytes.len(), 8 * 16);
     let image = image(BEACON, &bytes);
     let sets = beacon(Lorom::new(&image)).unwrap().sets;
-    for (row, set) in (0..).zip(sets) {
-        let expected: Vec<data::assets::art::Colour> = (0..6)
-            .map(|colour| Colour::new(row * 0x100 + colour).unwrap())
-            .collect();
-        assert_eq!(set.to_vec(), expected, "row {row}");
-    }
+    let expected: Vec<Vec<data::assets::art::Colour>> = (0..8u16).map(beacon_row).collect();
+    assert_eq!(sets.map(|set| set.to_vec()).to_vec(), expected);
+}
+
+fn beacon_row(row: u16) -> Vec<data::assets::art::Colour> {
+    (0..6)
+        .map(|colour| Colour::new(row.strict_mul(0x100).strict_add(colour)).unwrap())
+        .collect()
 }
 
 fn body_shades(start: u16) -> BodyShades {

@@ -6,6 +6,7 @@ use data::assets::art::{BackgroundPriority, Cell, Colour, PaletteRow, ROW_COLOUR
 use data::assets::art::{Tile, TileSheet};
 use data::assets::tilesets::{BRINSTAR, CERES, SHARED_BLOCKS};
 use data::level::AxisFlip;
+use rooms::loader::TilesetId;
 
 #[test]
 fn an_entry_is_four_little_endian_words_in_reading_order_each_a_cell() {
@@ -91,8 +92,16 @@ fn every_registered_tileset_imports_from_the_rom() {
     let tilesets = import(cartridge.lorom(), &world).unwrap();
     assert_eq!(tilesets.shared.looks.len(), usize::from(SHARED_BLOCKS));
     assert_eq!(tilesets.sets.len(), TILESETS.names().len());
-    for (id, tileset) in TILESETS.ids().into_iter().zip(&tilesets.sets) {
-        assert_eq!(tileset.id, id);
+    assert_eq!(
+        tilesets
+            .sets
+            .iter()
+            .map(|tileset| tileset.id)
+            .collect::<Vec<TilesetId>>(),
+        TILESETS.ids()
+    );
+    for tileset in &tilesets.sets {
+        let id = tileset.id;
         assert_ne!(tileset.sheet.0.len(), 0, "{id:?}");
         assert_ne!(tileset.palettes.rows().next(), None, "{id:?}");
         let expected = if id == BRINSTAR {
