@@ -447,18 +447,20 @@ struct ActorView {
     shots: u16,
 }
 
+fn actor_position(wram: &[u8], at: usize) -> Result<Position, Outcome> {
+    let w = |offset| raw_word(wram, offset, "intro room actor");
+    Ok(Position {
+        x: types::fixed(Wrapping(w(at)?), w(at.saturating_add(2))?),
+        y: types::fixed(Wrapping(w(at.saturating_add(4))?), w(at.saturating_add(6))?),
+    })
+}
+
 impl ActorView {
     fn read(wram: &[u8]) -> Result<Self, Outcome> {
         let w = |at| raw_word(wram, at, "intro room actor");
-        let position = |at: usize| {
-            Ok(Position {
-                x: types::fixed(Wrapping(w(at)?), w(at.saturating_add(2))?),
-                y: types::fixed(Wrapping(w(at.saturating_add(4))?), w(at.saturating_add(6))?),
-            })
-        };
         Ok(Self {
-            centre: position(0x0af6)?,
-            previous: position(0x0b10)?,
+            centre: actor_position(wram, 0x0af6)?,
+            previous: actor_position(wram, 0x0b10)?,
             pose: pose(w(0x0a1c)?)?,
             prior_pose: pose(w(0x0a20)?)?,
             older_pose: pose(w(0x0a24)?)?,
