@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use enum_map::{EnumMap, enum_map};
+use enum_map::EnumMap;
 use hud::{
     Ammo, BegunCountdown, CancelButton, ClickContext, ColourSet, Controls, Countdown, CountdownAge,
     CountdownInputs, CountdownPlace, CountdownRuns, Dropped, FinishedFrames, Flip, FrameCount,
@@ -40,7 +40,7 @@ const fn look(index: u16, flip: Flip) -> Look {
     }
 }
 
-fn state(countdown: Countdown) -> HudState {
+fn fixture_grid() -> HudGrid {
     let mut grid = HudGrid::filled(Tile::new(look(0, Flip::None), ColourSet::new(0).unwrap()));
     for y in 0_i32..3 {
         for x in 0..32 {
@@ -62,6 +62,10 @@ fn state(countdown: Countdown) -> HudState {
         at(31, 2),
         Tile::new(look(1023, Flip::Both), ColourSet::new(7).unwrap()),
     );
+    grid
+}
+
+fn fixture_explored() -> MapCellSet {
     let mut explored = MapCellSet::default();
     for y in 0_i32..32 {
         for x in (0_i32..64).filter(|x| x.wrapping_mul(3).wrapping_add(y) % 5 == 0) {
@@ -71,11 +75,17 @@ fn state(countdown: Countdown) -> HudState {
     for cell in [at(31, 30), at(32, 31), at(63, 31)] {
         explored.insert(cell);
     }
+    explored
+}
+
+fn state(countdown: Countdown) -> HudState {
+    let grid = fixture_grid();
+    let explored = fixture_explored();
     HudState {
         grid,
         shown: Shown {
             energy: u16::MAX,
-            ammo: enum_map! { Ammo::Missiles => 0, Ammo::SuperMissiles => 999, Ammo::PowerBombs => u16::MAX },
+            ammo: EnumMap::from_array([0, 999, u16::MAX]),
             highlighted: Some(Selectable::XRayScope),
         },
         selection: Selection::OneShot(Selectable::Ammo(Ammo::Missiles)),
@@ -95,12 +105,12 @@ fn restore(original: HudState) -> HudState {
 
 #[test]
 fn complete_state_round_trips_all_selection_and_power_cases() {
-    let mut cases = Vec::from([Selection::None]);
     let items = EnumMap::<Selectable, ()>::default();
-    for (item, ()) in items {
-        cases.push(Selection::Item(item));
-        cases.push(Selection::OneShot(item));
-    }
+    let cases = std::iter::once(Selection::None).chain(
+        items
+            .into_iter()
+            .flat_map(|(item, ())| [Selection::Item(item), Selection::OneShot(item)]),
+    );
     for selection in cases {
         for mini_map in [MiniMapPower::On, MiniMapPower::Off] {
             let base = state(Countdown::Dormant);
@@ -162,16 +172,36 @@ fn fixture_map() -> HerMap {
     map
 }
 
-#[test]
-fn fresh_restoration_continues_with_equal_complete_state_and_events() {
-    let mut control = state(begun());
-    let mut restored = restore(control.clone());
-    let pictures = pictures();
-    let map = fixture_map();
-    let mut inputs = FrameInputs {
+fn switch_supplies() -> Supplies {
+    Supplies {
+        energy_capacity: WholeEnergy::new(1499).unwrap(),
+        reserve: Reserve {
+            energy: WholeEnergy::new(1).unwrap(),
+            capacity: WholeEnergy::new(100).unwrap(),
+            mode: ReserveMode::Automatic,
+        },
+        ammunition: EnumMap::from_array([
+            Stock {
+                count: 999,
+                capacity: 999,
+            },
+            Stock {
+                count: 99,
+                capacity: 99,
+            },
+            Stock {
+                count: 0,
+                capacity: 99,
+            },
+        ]),
+    }
+}
+
+fn switch_inputs() -> FrameInputs {
+    FrameInputs {
         frame: FrameCount(17),
         stock_at_start: StockAtStart {
-            counts: enum_map! { Ammo::Missiles => 999, Ammo::SuperMissiles => 99, Ammo::PowerBombs => 0 },
+            counts: EnumMap::from_array([999, 99, 0]),
             equipped: types::set_of([types::Item::GrappleBeam, types::Item::XRayScope]),
         },
         moved_by: MovedBy::Player,
@@ -192,19 +222,7 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
         },
         mother_brain_falls: hud::MotherBrainFall::NoFall,
         energy: WholeEnergy::new(349).unwrap(),
-        supplies: Supplies {
-            energy_capacity: WholeEnergy::new(1499).unwrap(),
-            reserve: Reserve {
-                energy: WholeEnergy::new(1).unwrap(),
-                capacity: WholeEnergy::new(100).unwrap(),
-                mode: ReserveMode::Automatic,
-            },
-            ammunition: enum_map! {
-                Ammo::Missiles => Stock { count: 999, capacity: 999 },
-                Ammo::SuperMissiles => Stock { count: 99, capacity: 99 },
-                Ammo::PowerBombs => Stock { count: 0, capacity: 99 },
-            },
-        },
+        supplies: switch_supplies(),
         collected: None,
         click_context: ClickContext::Unrestricted,
         dropped_before_status_bar: Dropped::Nothing,
@@ -214,7 +232,16 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
             start: None,
             finished: FinishedFrames(65_535),
         },
-    };
+    }
+}
+
+#[test]
+fn fresh_restoration_continues_with_equal_complete_state_and_events() {
+    let mut control = state(begun());
+    let mut restored = restore(control.clone());
+    let pictures = pictures();
+    let map = fixture_map();
+    let mut inputs = switch_inputs();
     let rules = Rules::reference();
     let content = hud::HudContent {
         look: hud::HudLook {
@@ -228,21 +255,7 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
         restored.frame_of_play(content, &inputs),
         Ok(outputs.clone())
     );
-    let super_missiles = Selectable::Ammo(Ammo::SuperMissiles);
-    assert_eq!(
-        outputs.events,
-        [
-            HudEvent::Switched {
-                item: Some(super_missiles),
-            },
-            HudEvent::Click(sound::EffectOffer::usual(sound::CueId::ItemSwitchClick))
-        ]
-    );
-    assert_eq!(
-        outputs.selection_after_controls,
-        Selection::OneShot(super_missiles)
-    );
-    check_switch_outcome(outputs.item_control_outcome, super_missiles);
+    check_switched_to_super_missiles(&outputs);
     assert_eq!(restored, control);
     assert_ne!(control.countdown, begun(), "the countdown ran");
     let mut another_switch = control.clone();
@@ -259,14 +272,8 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
     assert_eq!(*reloaded, control);
 }
 
-fn assert_click_admission(turns: [&[HudEvent]; 2]) {
-    let offers = turns.map(|events| match events {
-        &[HudEvent::Switched { .. }, HudEvent::Click(offer)] => Some(offer),
-        _ => None,
-    });
-    let click = EffectOffer::usual(CueId::ItemSwitchClick);
-    assert_eq!(offers, [Some(click); 2]);
-    let bank = EffectBank::new([
+fn click_bank(click: EffectOffer) -> EffectBank {
+    EffectBank::new([
         EffectBankRow::new(
             CueId::PlainSpin,
             SoundGroup::Action,
@@ -286,7 +293,35 @@ fn assert_click_admission(turns: [&[HudEvent]; 2]) {
             CueAllowance::Six,
         ),
     ])
-    .unwrap();
+    .unwrap()
+}
+
+fn check_switched_to_super_missiles(outputs: &hud::FrameOutputs) {
+    let super_missiles = Selectable::Ammo(Ammo::SuperMissiles);
+    assert_eq!(
+        outputs.events,
+        [
+            HudEvent::Switched {
+                item: Some(super_missiles),
+            },
+            HudEvent::Click(sound::EffectOffer::usual(sound::CueId::ItemSwitchClick))
+        ]
+    );
+    assert_eq!(
+        outputs.selection_after_controls,
+        Selection::OneShot(super_missiles)
+    );
+    check_switch_outcome(outputs.item_control_outcome, super_missiles);
+}
+
+fn assert_click_admission(turns: [&[HudEvent]; 2]) {
+    let offers = turns.map(|events| match events {
+        &[HudEvent::Switched { .. }, HudEvent::Click(offer)] => Some(offer),
+        _ => None,
+    });
+    let click = EffectOffer::usual(CueId::ItemSwitchClick);
+    assert_eq!(offers, [Some(click); 2]);
+    let bank = click_bank(click);
     let mut seed = SenderCheckpoint::new(OfferCurrent::ENABLED);
     let action = VecDeque::from([CueId::PlainSpin; 5]);
     let contact = VecDeque::from([CueId::Footstep; 8]);
@@ -327,15 +362,28 @@ fn check_switch_outcome(outcome: hud::ItemControlOutcome, after: Selectable) {
     );
 }
 
-#[test]
-fn a_start_on_a_frame_that_only_shows_the_countdown_is_refused_before_any_effect() {
-    let map = HerMap::default();
-    let mut hud = state(begun());
-    let before = hud.clone();
-    let inputs = FrameInputs {
+const STOCK_OF_FIVE: Stock = Stock {
+    count: 5,
+    capacity: 5,
+};
+
+fn shown_only_supplies() -> Supplies {
+    Supplies {
+        energy_capacity: WholeEnergy::new(99).unwrap(),
+        reserve: Reserve {
+            energy: WholeEnergy::ZERO,
+            capacity: WholeEnergy::new(100).unwrap(),
+            mode: ReserveMode::Automatic,
+        },
+        ammunition: EnumMap::from_array([STOCK_OF_FIVE, STOCK_OF_FIVE, STOCK_OF_FIVE]),
+    }
+}
+
+fn shown_only_inputs() -> FrameInputs {
+    FrameInputs {
         frame: FrameCount(0),
         stock_at_start: StockAtStart {
-            counts: enum_map! { Ammo::Missiles => 5, Ammo::SuperMissiles => 5, Ammo::PowerBombs => 5 },
+            counts: EnumMap::from_array([5, 5, 5]),
             equipped: types::Set::default(),
         },
         moved_by: MovedBy::Player,
@@ -356,19 +404,7 @@ fn a_start_on_a_frame_that_only_shows_the_countdown_is_refused_before_any_effect
         },
         mother_brain_falls: hud::MotherBrainFall::NoFall,
         energy: WholeEnergy::new(7).unwrap(),
-        supplies: Supplies {
-            energy_capacity: WholeEnergy::new(99).unwrap(),
-            reserve: Reserve {
-                energy: WholeEnergy::ZERO,
-                capacity: WholeEnergy::new(100).unwrap(),
-                mode: ReserveMode::Automatic,
-            },
-            ammunition: enum_map! {
-                Ammo::Missiles => Stock { count: 5, capacity: 5 },
-                Ammo::SuperMissiles => Stock { count: 5, capacity: 5 },
-                Ammo::PowerBombs => Stock { count: 5, capacity: 5 },
-            },
-        },
+        supplies: shown_only_supplies(),
         collected: None,
         click_context: ClickContext::Unrestricted,
         dropped_before_status_bar: Dropped::Selection,
@@ -378,7 +414,15 @@ fn a_start_on_a_frame_that_only_shows_the_countdown_is_refused_before_any_effect
             start: StartTime::new(1, 0),
             finished: FinishedFrames(3),
         },
-    };
+    }
+}
+
+#[test]
+fn a_start_on_a_frame_that_only_shows_the_countdown_is_refused_before_any_effect() {
+    let map = HerMap::default();
+    let mut hud = state(begun());
+    let before = hud.clone();
+    let inputs = shown_only_inputs();
     assert_eq!(
         hud.frame_of_play(
             hud::HudContent {
