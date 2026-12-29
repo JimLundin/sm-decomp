@@ -1,5 +1,7 @@
-use crate::intro_entry::state::{ControlMapChoice, EquipmentChange, IntroEntryState, Presence};
-use types::supplies::Ammo;
+use crate::intro_entry::state::{
+    ControlMapChoice, EquipmentChange, IntroEntryState, Presence, Supplies,
+};
+use types::supplies::{Ammo, Stock};
 
 use crate::intro_entry::rules::IntroEntryRules;
 
@@ -10,7 +12,17 @@ impl IntroEntryState {
                 ControlMapChoice::Default => rules.default_map,
                 ControlMapChoice::PlayersOwn => players_map,
             };
-            self.supplies.ammunition[Ammo::Missiles] = change.missiles;
+            self.supplies = with_missiles(self.supplies, change.missiles);
         }
+    }
+}
+
+fn with_missiles(supplies: Supplies, missiles: Stock) -> Supplies {
+    Supplies {
+        ammunition: supplies.ammunition.map(|ammo, stock| match ammo {
+            Ammo::Missiles => missiles,
+            Ammo::SuperMissiles | Ammo::PowerBombs => stock,
+        }),
+        ..supplies
     }
 }

@@ -365,6 +365,15 @@ enum Opportunity {
     Publish,
 }
 
+impl Opportunity {
+    const fn drawing(self, draw: ElevatorDrawing) -> ElevatorDrawing {
+        match self {
+            Self::Prepare => draw,
+            Self::Suspend | Self::Publish => ElevatorDrawing::NoNewDrawing,
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Cut {
@@ -409,11 +418,7 @@ impl InterruptedCase {
         let mut live_picture = picture(&self.live_picture);
         let mut live_rows = by_row(&self.live_rows);
         for (index, cut) in self.cut.iter().enumerate() {
-            let opportunity = match cut.opportunity {
-                Opportunity::Prepare => draw,
-                Opportunity::Suspend | Opportunity::Publish => ElevatorDrawing::NoNewDrawing,
-            };
-            let submitted = elevator_standing_picture(opportunity, art);
+            let submitted = elevator_standing_picture(cut.opportunity.drawing(draw), art);
             assert_eq!(submitted.as_ref().err(), None, "{id} cut {index}");
             let submission = submitted.unwrap();
             assert_eq!(

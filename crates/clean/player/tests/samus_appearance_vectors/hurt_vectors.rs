@@ -242,32 +242,47 @@ fn hurt_inputs(given: &VectorInputs, push: player::movement::PushStart) -> Appea
 fn hurt_frame(
     id: &str,
     parts: &[HurtPart],
-    mut frame: AppearanceFrame,
+    frame: AppearanceFrame,
     palette: PaletteOpportunity,
 ) -> AppearanceFrame {
-    for &part in parts {
-        let mut once = |frame_part| {
+    parts
+        .iter()
+        .fold(frame, |built, &part| with_part(id, built, part, palette))
+}
+
+fn with_part(
+    id: &str,
+    frame: AppearanceFrame,
+    part: HurtPart,
+    palette: PaletteOpportunity,
+) -> AppearanceFrame {
+    match part {
+        HurtPart::Initialization => with_frame_part(id, frame, part, FramePart::Initialization),
+        HurtPart::Movement => with_frame_part(id, frame, part, FramePart::Movement),
+        HurtPart::Drawing => with_frame_part(id, frame, part, FramePart::Drawing),
+        HurtPart::Palette => {
             assert_eq!(
-                frame.parts.membership(frame_part),
-                types::Membership::Absent,
+                frame.palette,
+                PaletteOpportunity::Absent,
                 "{id}: expected {part:?} once"
             );
-            frame.parts.insert(frame_part);
-        };
-        match part {
-            HurtPart::Initialization => once(FramePart::Initialization),
-            HurtPart::Movement => once(FramePart::Movement),
-            HurtPart::Drawing => once(FramePart::Drawing),
-            HurtPart::Palette => {
-                assert_eq!(
-                    frame.palette,
-                    PaletteOpportunity::Absent,
-                    "{id}: expected {part:?} once"
-                );
-                frame.palette = palette;
-            }
+            AppearanceFrame { palette, ..frame }
         }
     }
+}
+
+fn with_frame_part(
+    id: &str,
+    mut frame: AppearanceFrame,
+    part: HurtPart,
+    frame_part: FramePart,
+) -> AppearanceFrame {
+    assert_eq!(
+        frame.parts.membership(frame_part),
+        types::Membership::Absent,
+        "{id}: expected {part:?} once"
+    );
+    frame.parts.insert(frame_part);
     frame
 }
 

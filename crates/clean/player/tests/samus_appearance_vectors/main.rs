@@ -28,7 +28,7 @@ use player::pose::{Action, ClipEnd, Gun, Legs, Sprite};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde::de::value::{Error, StrDeserializer};
-use sound::{CueId, EffectOccasion, SoundsWaiting};
+use sound::{CueId, EffectOccasion, EffectOffer, SoundsWaiting};
 use types::program::{self, Program};
 use types::suit::Suit;
 use types::{Fixed, Item, Membership, Set, WholeEnergy};
@@ -531,7 +531,12 @@ fn stage_laps(count: u8) -> Laps {
     laps.unwrap()
 }
 
-fn clip(table: &ClipTable, frames: impl IntoIterator<Item = (Step, MountedFrame)>) -> Clip {
+struct StepFrame {
+    step: Step,
+    frame: MountedFrame,
+}
+
+fn clip(table: &ClipTable, frames: Vec<StepFrame>) -> Clip {
     let program = Program(table.steps.iter().cloned().collect());
     let marks = ClipMarks {
         kick: table.kick.map(Step),
@@ -540,7 +545,7 @@ fn clip(table: &ClipTable, frames: impl IntoIterator<Item = (Step, MountedFrame)
         contacts: table.contacts.iter().copied().map(Step).collect(),
     };
     let mut clip = Clip::new(program, marks);
-    for (step, frame) in frames {
+    for StepFrame { step, frame } in frames {
         assert_eq!(
             clip.mount_frame(step, frame),
             Ok(()),
@@ -655,9 +660,27 @@ fn kept(state: Appearance) -> Appearance {
     restored
 }
 
+#[derive(Debug, PartialEq, Eq)]
 struct ObservedFrame {
     after: Appearance,
     outputs: FrameOutputs,
+}
+
+fn try_update(
+    state: Appearance,
+    frame: &AppearanceFrame,
+    content: &VectorContent<'_>,
+) -> Result<ObservedFrame, AppearanceRefusal> {
+    update(
+        state,
+        (
+            frame,
+            player::appearance::BoostSound::Observed(SoundsWaiting::NONE),
+        ),
+        content,
+        &AppearanceRules::VANILLA,
+    )
+    .map(|(after, outputs)| ObservedFrame { after, outputs })
 }
 
 fn play_observing(
@@ -750,7 +773,7 @@ fn read_file() -> AppearanceVectors {
     let clips = file
         .clips
         .iter()
-        .map(|(name, table)| (name.clone(), clip(table, [])))
+        .map(|(name, table)| (name.clone(), clip(table, Vec::new())))
         .collect();
     let paces = Paces {
         plain: pace(&file.paces.plain),
@@ -857,13 +880,30 @@ fn moving_content<'a>(id: &str, given: &VectorInputs, library: &'a Library) -> V
 }
 
 fn asked(outputs: &FrameOutputs) -> Vec<CueId> {
-    outputs
-        .offers()
-        .map(|offer| {
-            assert_eq!(offer.occasion, EffectOccasion::Usual, "{:?}", offer.cue);
-            offer.cue
-        })
-        .collect()
+    outputs.offers().map(usual_cue).collect()
+}
+
+fn usual_cue(offer: EffectOffer) -> CueId {
+    assert_eq!(offer.occasion, EffectOccasion::Usual, "{:?}", offer.cue);
+    offer.cue
+}
+
+fn check_ahead(
+    vector: &Vector,
+    before: Appearance,
+    frame: &AppearanceFrame,
+    content: &VectorContent<'_>,
+) {
+    let ahead = Ahead {
+        end: vector.ahead.end,
+        spin_turn: vector.ahead.turned_far,
+    };
+    assert_eq!(
+        Ahead::of(&kept(before), frame.inputs.figure, content),
+        Ok(ahead),
+        "{}: expected the read-ahead samus-movement asks before its step",
+        vector.id
+    );
 }
 
 fn run(vector: &Vector, library: &Library) -> Result<(), String> {
@@ -877,16 +917,7 @@ fn run(vector: &Vector, library: &Library) -> Result<(), String> {
     let content = moving_content(&vector.id, given, library);
     let before = before_state(&vector.before, untouched());
     let frame = frame(given, set_of([FramePart::Movement]));
-    let ahead = Ahead {
-        end: vector.ahead.end,
-        spin_turn: vector.ahead.turned_far,
-    };
-    assert_eq!(
-        Ahead::of(&kept(before), frame.inputs.figure, &content),
-        Ok(ahead),
-        "{}: expected the read-ahead samus-movement asks before its step",
-        vector.id
-    );
+    check_ahead(vector, before, &frame, &content);
     let ObservedFrame { after, outputs } = play_observing(
         before,
         (&frame, sounds_waiting(given.sounds_waiting)),
@@ -900,12 +931,17 @@ fn run(vector: &Vector, library: &Library) -> Result<(), String> {
         None,
     );
     let actual = (after, asked(&outputs), outputs.contact, outputs.dry_colours);
-    if expected != actual {
-        return Err(format!(
+    if expected == actual {
+        cannon_kept(vector, before, after)
+    } else {
+        Err(format!(
             "{} ({}):\n  expected {expected:?}\n  actual   {actual:?}",
             vector.id, vector.source
-        ));
+        ))
     }
+}
+
+fn cannon_kept(vector: &Vector, before: Appearance, after: Appearance) -> Result<(), String> {
     if before.cannon.can_follow() == after.cannon.can_follow() {
         Ok(())
     } else {
@@ -924,6 +960,15 @@ fn every_vector_passes() {
     assert_eq!(count, file.vector.len());
 }
 
+fn unparameterised(vector: &Vector) -> Vec<String> {
+    vector
+        .entries
+        .iter()
+        .filter(|entry| !PARAMETERS.contains(&entry.as_str()))
+        .map(|entry| format!("{}: {entry}", vector.id))
+        .collect()
+}
+
 #[test]
 fn every_adjusted_vector_exercises_parameters() {
     let AppearanceVectors { file, .. } = read_file();
@@ -931,13 +976,7 @@ fn every_adjusted_vector_exercises_parameters() {
         .vector
         .iter()
         .filter(|vector| rules(&vector.rules) != AppearanceRules::VANILLA)
-        .flat_map(|vector| {
-            vector
-                .entries
-                .iter()
-                .filter(|entry| !PARAMETERS.contains(&entry.as_str()))
-                .map(|entry| format!("{}: {entry}", vector.id))
-        })
+        .flat_map(unparameterised)
         .collect();
     assert_eq!(
         fixed.len(),
@@ -958,15 +997,7 @@ fn a_figure_with_no_clip_is_given_back() {
     let none = library.without_clips();
     let state = initialized();
     assert_eq!(
-        update(
-            state,
-            (
-                &frame,
-                player::appearance::BoostSound::Observed(SoundsWaiting::NONE)
-            ),
-            &none,
-            &AppearanceRules::VANILLA
-        ),
+        try_update(state, &frame, &none),
         Err(AppearanceRefusal::Clip(MissingClip(frame.inputs.figure))),
         "expected the starting figure missing"
     );
@@ -980,15 +1011,7 @@ fn a_figure_with_no_clip_is_given_back() {
         library: &library,
     };
     assert_eq!(
-        update(
-            state,
-            (
-                &frame,
-                player::appearance::BoostSound::Observed(SoundsWaiting::NONE)
-            ),
-            &only_start,
-            &AppearanceRules::VANILLA
-        ),
+        try_update(state, &frame, &only_start),
         Err(AppearanceRefusal::Clip(MissingClip(
             frame.inputs.figure_after
         ))),

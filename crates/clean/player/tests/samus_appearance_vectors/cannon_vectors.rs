@@ -10,8 +10,8 @@ use types::supplies::{Ammo, Selectable};
 use types::{Set, set_of};
 
 use super::{
-    Library, UNTOUCHED_COLOURS, VectorContent, VectorFile, VectorInputs, animation, frame,
-    initialized, kept, moving_content, play, read_file,
+    UNTOUCHED_COLOURS, VectorFile, VectorInputs, animation, frame, initialized, kept,
+    moving_content, play, read_file,
 };
 
 #[derive(Deserialize)]
@@ -156,16 +156,68 @@ fn borrowed<'a>(file: &'a VectorFile, id: &str) -> &'a VectorInputs {
     &vector.unwrap().inputs
 }
 
+enum Given {
+    Standing,
+    Running,
+    ClipStart,
+    ClipEnd,
+}
+
 struct HistoryFrameAction {
+    given: Given,
     parts: Set<FramePart>,
     item_controls: ItemControlOutcome,
 }
 
-fn frame_of<'a>(
+impl HistoryFrameAction {
+    const fn skipped(given: Given, parts: Set<FramePart>) -> Self {
+        Self {
+            given,
+            parts,
+            item_controls: ItemControlOutcome::Skipped,
+        }
+    }
+}
+
+fn action_of(step: &HistoryStep) -> Option<HistoryFrameAction> {
+    match step.kind {
+        Operation::Controls => Some(HistoryFrameAction {
+            given: Given::Standing,
+            parts: Set::default(),
+            item_controls: ItemControlOutcome::Ran(step.answer()),
+        }),
+        Operation::Skip => Some(HistoryFrameAction::skipped(Given::Standing, Set::default())),
+        Operation::Initialize => Some(HistoryFrameAction::skipped(
+            Given::Standing,
+            set_of([FramePart::Initialization]),
+        )),
+        Operation::EarlyControls | Operation::OutsideSelection | Operation::Draw => None,
+        Operation::Unrelated => Some(unrelated_action(
+            step.event.expect("expected an unrelated event"),
+        )),
+    }
+}
+
+fn unrelated_action(event: UnrelatedEvent) -> HistoryFrameAction {
+    match event {
+        UnrelatedEvent::PoseChange => {
+            HistoryFrameAction::skipped(Given::ClipStart, set_of([FramePart::Movement]))
+        }
+        UnrelatedEvent::ClipChange => {
+            HistoryFrameAction::skipped(Given::ClipEnd, set_of([FramePart::Movement]))
+        }
+        UnrelatedEvent::PassageWithoutInitialization => {
+            HistoryFrameAction::skipped(Given::Running, set_of([FramePart::PassageEntry]))
+        }
+    }
+}
+
+fn play_step(
+    appearance: Appearance,
     step: &HistoryStep,
-    file: &VectorFile,
-    library: &'a Library,
-) -> Option<(AppearanceFrame, VectorContent<'a>)> {
+    vectors: &AppearanceVectors,
+) -> Option<super::ObservedFrame> {
+    let action = action_of(step)?;
     let standing = VectorInputs {
         pose: super::upright(player::pose::Action::Still),
         ..VectorInputs::default()
@@ -174,62 +226,23 @@ fn frame_of<'a>(
         pose: super::upright(player::pose::Action::Running),
         ..VectorInputs::default()
     };
-    let play_frame = |given: &VectorInputs, action: HistoryFrameAction| {
-        let played = AppearanceFrame {
-            item_controls: action.item_controls,
-            ..frame(given, action.parts)
-        };
-        (played, moving_content("a cannon frame", given, library))
+    let given = match action.given {
+        Given::Standing => &standing,
+        Given::Running => &running,
+        Given::ClipStart => borrowed(&vectors.file, "C-start"),
+        Given::ClipEnd => borrowed(&vectors.file, "C-end"),
     };
-    Some(match step.kind {
-        Operation::Controls => play_frame(
-            &standing,
-            HistoryFrameAction {
-                parts: Set::default(),
-                item_controls: ItemControlOutcome::Ran(step.answer()),
-            },
-        ),
-        Operation::Skip => play_frame(
-            &standing,
-            HistoryFrameAction {
-                parts: Set::default(),
-                item_controls: ItemControlOutcome::Skipped,
-            },
-        ),
-        Operation::Initialize => play_frame(
-            &standing,
-            HistoryFrameAction {
-                parts: set_of([FramePart::Initialization]),
-                item_controls: ItemControlOutcome::Skipped,
-            },
-        ),
-        Operation::EarlyControls | Operation::OutsideSelection | Operation::Draw => {
-            return None;
-        }
-        Operation::Unrelated => match step.event.expect("expected an unrelated event") {
-            UnrelatedEvent::PoseChange => play_frame(
-                borrowed(file, "C-start"),
-                HistoryFrameAction {
-                    parts: set_of([FramePart::Movement]),
-                    item_controls: ItemControlOutcome::Skipped,
-                },
-            ),
-            UnrelatedEvent::ClipChange => play_frame(
-                borrowed(file, "C-end"),
-                HistoryFrameAction {
-                    parts: set_of([FramePart::Movement]),
-                    item_controls: ItemControlOutcome::Skipped,
-                },
-            ),
-            UnrelatedEvent::PassageWithoutInitialization => play_frame(
-                &running,
-                HistoryFrameAction {
-                    parts: set_of([FramePart::PassageEntry]),
-                    item_controls: ItemControlOutcome::Skipped,
-                },
-            ),
-        },
-    })
+    let played = AppearanceFrame {
+        item_controls: action.item_controls,
+        ..frame(given, action.parts)
+    };
+    let content = moving_content("a cannon frame", given, &vectors.library);
+    Some(play(
+        appearance,
+        &played,
+        &content,
+        &AppearanceRules::VANILLA,
+    ))
 }
 
 fn alone(appearance: Appearance, step: &HistoryStep, at: &str) -> Appearance {
@@ -277,7 +290,14 @@ fn unchanged_by(
     }
 }
 
-fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
+#[derive(Clone, Copy)]
+struct HistoryState {
+    at: usize,
+    appearance: Appearance,
+    drawn: CannonDelay,
+}
+
+fn starting_appearance(history: &CannonHistory) -> Appearance {
     let id = &history.id;
     let initial = CannonDelay::new(history.initial_delay);
     assert_ne!(
@@ -285,7 +305,7 @@ fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
         "{id}: expected an initial delay of 0 to 2 frames"
     );
     let cannon = initial.unwrap();
-    let mut appearance = Appearance {
+    let appearance = Appearance {
         animation: animation(2, 3, 1, 1),
         kept_action: Action::Spinning,
         cannon,
@@ -299,70 +319,122 @@ fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
     assert_ne!(appearance.animation, fresh.animation, "{id}: {other}");
     assert_ne!(appearance.colours, fresh.colours, "{id}: {other}");
     assert_ne!(appearance.kept_action, fresh.kept_action, "{id}: {other}");
-    let mut drawn = appearance.cannon;
-    for (at, step) in history.steps.iter().enumerate() {
+    appearance
+}
+
+fn run_history(history: &CannonHistory, vectors: &AppearanceVectors) -> usize {
+    let appearance = starting_appearance(history);
+    let start = HistoryState {
+        at: 0,
+        appearance,
+        drawn: appearance.cannon,
+    };
+    history
+        .steps
+        .iter()
+        .fold(start, |state, step| history.advance(state, step, vectors))
+        .at
+}
+
+impl CannonHistory {
+    fn advance(
+        &self,
+        state: HistoryState,
+        step: &HistoryStep,
+        vectors: &AppearanceVectors,
+    ) -> HistoryState {
+        let place = format!("{} step {}", self.id, state.at);
         step.validate();
-        if history.preserve_other_appearance != Preservation::Preserve {
+        if self.preserve_other_appearance != Preservation::Preserve {
             assert_ne!(
                 step.kind,
                 Operation::EarlyControls,
-                "{id} step {at}: expected early controls only where other appearance is kept"
+                "{place}: expected early controls only where other appearance is kept"
             );
         }
-        if history.preserve_other_appearance == Preservation::Preserve {
-            appearance = alone(appearance, step, &format!("{id} step {at}"));
-        } else if let Some((frame, content)) = frame_of(step, file, library) {
-            let super::ObservedFrame { after, outputs } =
-                play(appearance, &frame, &content, &AppearanceRules::VANILLA);
-            let unchanged = unchanged_by(appearance, after, step, &format!("{id} step {at}"));
-            assert_eq!(
-                after.colours, unchanged.colours,
-                "{id} step {at}: expected her colours unchanged"
-            );
-            assert_eq!(
-                after.kept_action, unchanged.kept_action,
-                "{id} step {at}: expected her kept action unchanged"
-            );
-            assert_eq!(
-                outputs.offers().nth(1),
-                None,
-                "{id} step {at}: expected a passage's sound at most"
-            );
-            drawn = after.cannon;
-            appearance = after;
+        let next = if self.preserve_other_appearance == Preservation::Preserve {
+            HistoryState {
+                appearance: alone(state.appearance, step, &place),
+                ..state
+            }
         } else {
-            appearance = kept(appearance);
+            played(state, step, vectors, &place)
+        };
+        check_delay(next, step, &place);
+        HistoryState {
+            at: state
+                .at
+                .checked_add(1)
+                .expect("expected a history to fit a step count"),
+            ..next
         }
-        let delay = appearance.cannon;
+    }
+}
+
+fn played(
+    state: HistoryState,
+    step: &HistoryStep,
+    vectors: &AppearanceVectors,
+    place: &str,
+) -> HistoryState {
+    let Some(super::ObservedFrame { after, outputs }) = play_step(state.appearance, step, vectors)
+    else {
+        return HistoryState {
+            appearance: kept(state.appearance),
+            ..state
+        };
+    };
+    let unchanged = unchanged_by(state.appearance, after, step, place);
+    assert_eq!(
+        after.colours, unchanged.colours,
+        "{place}: expected her colours unchanged"
+    );
+    assert_eq!(
+        after.kept_action, unchanged.kept_action,
+        "{place}: expected her kept action unchanged"
+    );
+    assert_eq!(
+        outputs.offers().nth(1),
+        None,
+        "{place}: expected a passage's sound at most"
+    );
+    HistoryState {
+        at: state.at,
+        appearance: after,
+        drawn: after.cannon,
+    }
+}
+
+fn check_delay(state: HistoryState, step: &HistoryStep, place: &str) {
+    let delay = state.appearance.cannon;
+    assert_eq!(
+        delay.remaining(),
+        step.expected_delay,
+        "{place}: expected the delay `expected_delay` gives"
+    );
+    assert_eq!(
+        delay.can_follow(),
+        step.expected_may_follow == CannonReadiness::Ready,
+        "{place}: expected readiness as `expected_may_follow` gives it"
+    );
+    if step.kind == Operation::Draw {
         assert_eq!(
-            delay.remaining(),
-            step.expected_delay,
-            "{id} step {at}: expected the delay `expected_delay` gives"
-        );
-        assert_eq!(
-            delay.can_follow(),
+            state.drawn.can_follow(),
             step.expected_may_follow == CannonReadiness::Ready,
-            "{id} step {at}: expected readiness as `expected_may_follow` gives it"
+            "{place}: expected the picture to read readiness as the frame left it"
         );
-        if step.kind == Operation::Draw {
-            assert_eq!(
-                drawn.can_follow(),
-                step.expected_may_follow == CannonReadiness::Ready,
-                "{id} step {at}: expected the picture to read readiness as the frame left it"
-            );
-        }
     }
 }
 
 #[test]
 fn every_cannon_history() {
-    let AppearanceVectors { file, library } = read_file();
-    for history in &file.cannon_readiness {
+    let vectors = read_file();
+    for history in &vectors.file.cannon_readiness {
         assert_ne!(history.source, "", "{}: expected a source", history.id);
-        run_history(history, &file, &library);
+        assert_eq!(run_history(history, &vectors), history.steps.len());
     }
     assert_ne!(
-        file.cannon_readiness.len(),
+        vectors.file.cannon_readiness.len(),
         0,
         "file.cannon_readiness must not be empty"
     );

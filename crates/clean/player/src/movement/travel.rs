@@ -46,7 +46,18 @@ impl TravelledDistances {
 
     pub fn record(&mut self, kind: TravelKind, direction: Direction, accepted: TravelDistance) {
         if matches!(kind, TravelKind::Walk | TravelKind::Vertical) {
-            self.travels[direction] = accepted;
+            self.travels = self
+                .travels
+                .map(|each, travel| recorded(each, travel, direction, accepted));
         }
     }
+}
+
+fn recorded(
+    each: Direction,
+    travel: TravelDistance,
+    direction: Direction,
+    accepted: TravelDistance,
+) -> TravelDistance {
+    if each == direction { accepted } else { travel }
 }

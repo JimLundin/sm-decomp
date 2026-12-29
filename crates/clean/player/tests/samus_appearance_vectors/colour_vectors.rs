@@ -2,9 +2,9 @@ use super::AppearanceVectors;
 use std::collections::BTreeMap;
 
 use player::appearance::{
-    Appearance, AppearanceFrame, AppearanceRules, CannonDelay, ChargeGlowPosition, ColourEffect,
-    ColourSequences, DryColourReset, FrameOutputs, HurtCount, LiquidLevel, PaletteObservations,
-    PaletteOpportunity, PulseObservations, Reading, Unrecognized, VisorDelay, VisorStep, update,
+    Appearance, AppearanceFrame, CannonDelay, ChargeGlowPosition, ColourEffect, ColourSequences,
+    DryColourReset, FrameOutputs, HurtCount, LiquidLevel, PaletteObservations, PaletteOpportunity,
+    PulseObservations, Reading, Unrecognized, VisorDelay, VisorStep,
 };
 use player::pose::Action;
 use render::{Colour, PALETTE_SLOTS, Palette, Palettes};
@@ -305,16 +305,11 @@ struct ColourFrame {
 
 fn play_frame(kept: Kept, frame: &AppearanceFrame, library: &Library) -> ColourFrame {
     let content = library.without_clips();
-    let (appearance, outputs) = update(
-        kept.appearance,
-        (
-            frame,
-            player::appearance::BoostSound::Observed(sound::SoundsWaiting::NONE),
-        ),
-        &content,
-        &AppearanceRules::VANILLA,
-    )
-    .expect("expected a frame without movement to read no clip");
+    let super::ObservedFrame {
+        after: appearance,
+        outputs,
+    } = super::try_update(kept.appearance, frame, &content)
+        .expect("expected a frame without movement to read no clip");
     let after = restored(&Kept {
         appearance,
         palettes: kept.palettes,
@@ -497,6 +492,25 @@ fn check_replacement(
     check_quiet(&before, &after, &outputs, &case);
 }
 
+fn check_boundary(vectors: &ColourVectors, boundary: &Boundary, library: &Library) -> usize {
+    assert_ne!(boundary.source, "", "{}: expected a source", boundary.id);
+    let based_on = vectors
+        .history
+        .iter()
+        .find(|history| history.id == boundary.based_on);
+    assert_ne!(
+        based_on.map(|history| &history.id),
+        None,
+        "{}: expected a history {}",
+        boundary.id,
+        boundary.based_on
+    );
+    for replacement in &boundary.replacements {
+        check_replacement(vectors, boundary, replacement, library);
+    }
+    boundary.replacements.len()
+}
+
 #[test]
 fn every_refusal_boundary_leaves_everything() {
     let AppearanceVectors { file, library } = read_file();
@@ -506,25 +520,11 @@ fn every_refusal_boundary_leaves_everything() {
         0,
         "expected boundary sets in the file"
     );
-    let mut cases = 0_usize;
-    for boundary in &vectors.boundary {
-        assert_ne!(boundary.source, "", "{}: expected a source", boundary.id);
-        let based_on = vectors
-            .history
-            .iter()
-            .find(|history| history.id == boundary.based_on);
-        assert_ne!(
-            based_on.map(|history| &history.id),
-            None,
-            "{}: expected a history {}",
-            boundary.id,
-            boundary.based_on
-        );
-        for replacement in &boundary.replacements {
-            check_replacement(vectors, boundary, replacement, &library);
-            cases = cases.saturating_add(1);
-        }
-    }
+    let cases: usize = vectors
+        .boundary
+        .iter()
+        .map(|boundary| check_boundary(vectors, boundary, &library))
+        .sum();
     assert!(cases >= vectors.boundary.len());
 }
 
