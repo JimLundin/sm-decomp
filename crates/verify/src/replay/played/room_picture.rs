@@ -11,19 +11,19 @@ fn arrival_writes_the_first_oam_word_and_publishes_the_room_palette() {
     let row = "any-ceres-arrival";
     let fixture = super::tests::RoomFixture::load().unwrap();
     let (mut run, mut rows, seed) = fixture.start(row, 0).unwrap();
-    let mut controller = seed_controller(&seed).unwrap();
+    let controller = seed_controller(&seed).unwrap();
     let carried = landing_site::oam(&seed).unwrap();
     run.edit_room(|RoomSnapshot { video: room, .. }| {
         room.video.batch.oam = carried;
         room.video.memory.oam = carried;
     });
-    let mut previous = seed;
+    let mut cursor = super::RoomTurnCursor::new(seed, controller);
     for cut in 1..=222 {
         let current = rows.record(cut).unwrap();
         let _ = run
             .step(&super::rows::Turn {
-                controller,
-                previous: &previous,
+                controller: cursor.controller,
+                previous: &cursor.previous,
                 current: &current,
                 cut,
                 place: RowLocation::new(row, cut),
@@ -38,8 +38,7 @@ fn arrival_writes_the_first_oam_word_and_publishes_the_room_palette() {
         if cut >= 192 {
             assert_room_palette(cut, video, &current);
         }
-        controller = controller.read(&current);
-        previous = current;
+        cursor.finish(current);
     }
 }
 
