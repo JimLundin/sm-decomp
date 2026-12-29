@@ -32,6 +32,14 @@ fn listed_cells(lorom: import::rom::Lorom<'_>) -> MapCells {
     }
 }
 
+fn mark(cells: &mut types::save_files::ExploredCells, cell: usize, value: u8) {
+    cells
+        .as_mut_slice()
+        .get_mut(cell..=cell)
+        .expect("the listed cell is in the map")
+        .copy_from_slice(&[value]);
+}
+
 #[test]
 #[ignore = "requires the private player ROM"]
 fn cartridge_projection_imports_nonzero_selected_cells() {
@@ -45,15 +53,17 @@ fn cartridge_projection_imports_nonzero_selected_cells() {
     } = listed_cells(rom.lorom());
 
     let mut run = format.decode(&EncodedRun::zeroed());
-    run.maps[Area::Crateria].as_mut_slice()[selected] = 0xac;
-    run.maps[Area::Crateria].as_mut_slice()[unselected] = 0x56;
-    run.maps[Area::Ceres].as_mut_slice()[selected] = 0xfe;
+    mark(&mut run.maps[Area::Crateria], selected, 0xac);
+    mark(&mut run.maps[Area::Crateria], unselected, 0x56);
+    mark(&mut run.maps[Area::Ceres], selected, 0xfe);
     let payload = format.encode(&run);
-    assert_eq!(payload.as_slice()[174].to_le_bytes()[0], 0xac);
+    let packed = payload.as_slice().get(174).copied().expect("packed maps");
+    assert_eq!(packed.to_le_bytes()[0], 0xac);
     let decoded = format.decode(&payload);
-    assert_eq!(decoded.maps[Area::Crateria].as_slice()[selected], 0xac);
-    assert_eq!(decoded.maps[Area::Crateria].as_slice()[unselected], 0);
-    assert_eq!(decoded.maps[Area::Ceres].as_slice()[selected], 0);
+    let crateria = decoded.maps[Area::Crateria].as_slice();
+    assert_eq!(crateria.get(selected), Some(&0xac));
+    assert_eq!(crateria.get(unselected), Some(&0));
+    assert_eq!(decoded.maps[Area::Ceres].as_slice().get(selected), Some(&0));
     let nonzero_cells = decoded
         .maps
         .values()

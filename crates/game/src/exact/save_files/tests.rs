@@ -70,11 +70,14 @@ fn packed_maps_project_selected_cells_in_order_without_ceres() {
         tail,
     };
     let payload = format.encode(&run);
-    assert_eq!(payload.as_slice()[174..176], [0x2211, 0x4411]);
+    assert_eq!(
+        payload.as_slice().get(174..176),
+        Some(&[0x2211, 0x4411][..])
+    );
     let decoded = format.decode(&payload);
-    assert_eq!(decoded.maps[Area::Crateria].as_slice()[47], 0x11);
-    assert_eq!(decoded.maps[Area::Crateria].as_slice()[13], 0);
-    assert_eq!(decoded.maps[Area::Ceres].as_slice()[47], 0);
+    assert_eq!(decoded.maps[Area::Crateria].as_slice().get(47), Some(&0x11));
+    assert_eq!(decoded.maps[Area::Crateria].as_slice().get(13), Some(&0));
+    assert_eq!(decoded.maps[Area::Ceres].as_slice().get(47), Some(&0));
 }
 
 #[test]
