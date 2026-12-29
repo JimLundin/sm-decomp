@@ -40,13 +40,13 @@ fn definition(
 ) -> Result<PoseDefinition, Refused> {
     Ok(PoseDefinition {
         facing: PoseFacing::from(facing),
-        movement: MovementType::from_number(movement)
+        movement: MovementType::try_from(movement)
             .map_err(|_| super::pose_fault(pose, "movement type", Why::Unknown))?,
         next: match next {
             0xFF => None,
             target => Some(PoseId(u16::from(target))),
         },
-        shot: Shot::from_number(shot)
+        shot: Shot::try_from(shot)
             .map_err(|_| super::pose_fault(pose, "shot direction", Why::Unknown))?,
         y_offset: i8::from_le_bytes([y_offset]),
         y_radius,

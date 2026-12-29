@@ -7,20 +7,20 @@ use types::weapons::FiringDirection;
 #[test]
 fn every_movement_type_round_trips_and_1c_is_an_error() {
     for value in 0..0x1C_u8 {
-        assert_eq!(MovementType::from_number(value).map(u8::from), Ok(value));
+        assert_eq!(MovementType::try_from(value).map(u8::from), Ok(value));
     }
-    assert_eq!(MovementType::from_number(0x1C), Err(0x1C));
+    assert_eq!(MovementType::try_from(0x1C), Err(0x1C));
 }
 
 #[test]
 fn every_shot_byte_round_trips_and_a_to_f_are_errors() {
     for value in (0..10_u8).chain(0x10..=0xFF) {
-        assert_eq!(Shot::from_number(value).map(u8::from), Ok(value));
+        assert_eq!(Shot::try_from(value).map(u8::from), Ok(value));
     }
     for value in 10..0x10_u8 {
-        assert_eq!(Shot::from_number(value), Err(value));
+        assert_eq!(Shot::try_from(value), Err(value));
     }
-    assert_eq!(Shot::from_number(0xFA), Ok(Shot::Withheld(0xFA)));
+    assert_eq!(Shot::try_from(0xFA), Ok(Shot::Withheld(0xFA)));
 }
 
 struct DirectionCase {
