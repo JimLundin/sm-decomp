@@ -1565,20 +1565,21 @@ case = "any-power-on/0-2219"
 name = "played-intro-quiet-actor-not-carried"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro_actor.rs"
-before = '''        let room_motion = room
+before = '''        let room_motion = owners
+            .room
             .actor_turn(
-                (pad, parity),
+                rooms::PadFrame { pad, parity },
                 rooms::RoomMotion {
                     content: &content.room.rooms,
                     motion: &motion,
                 },
                 item_controls,
             )'''
-after = '''        let mut discarded_actor = room.clone();
-        let target = if room.is_pending() { &mut *room } else { &mut discarded_actor };
+after = '''        let mut discarded_actor = owners.room.clone();
+        let target = if owners.room.is_pending() { &mut *owners.room } else { &mut discarded_actor };
         let room_motion = target
             .actor_turn(
-                (pad, parity),
+                rooms::PadFrame { pad, parity },
                 rooms::RoomMotion {
                     content: &content.room.rooms,
                     motion: &motion,
@@ -1686,17 +1687,19 @@ case = "any-power-on/0-2329"
 name = "played-intro-room-body-sampled-after-motion"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro_actor.rs"
-before = '''        let control = room
+before = '''        let control = owners
+            .room
             .actor
             .enter_turn(phase, motion.movement)
             .map_err(Fault::IntroRoom)?;
         if let Some(handoff) = turn.handoff {
             require_standing(handoff)?;
-            let standing = room
+            let standing = owners
+                .room
                 .actor
                 .stand_left(&content.room.appearance)
                 .map_err(Fault::IntroRoom)?;
-            room.actor.turns.place_at_handoff(standing);
+            owners.room.actor.turns.place_at_handoff(standing);
         }
         let pad = match (control.item_controls, turn.pad) {
             (ItemControls::Ran, Some(pad)) => Ok(rooms::DemoPad {
@@ -1711,16 +1714,18 @@ before = '''        let control = room
             .cannon
             .last_movie_press(owners.entry.controls[Control::Shoot])?;
         let input = owners.cannon.inputs(
-            &room.actor,
+            &owners.room.actor,
             RecordedFire::of(pad, previous, mode),
             &content.missiles,
         )?;
-        let item_controls = room
+        let item_controls = owners
+            .room
             .actor
             .recorded_item_controls(control.item_controls, owners.stock_at_start(motion.items));
-        let room_motion = room
+        let room_motion = owners
+            .room
             .actor_turn(
-                (pad, parity),
+                rooms::PadFrame { pad, parity },
                 rooms::RoomMotion {
                     content: &content.room.rooms,
                     motion: &motion,
@@ -1729,7 +1734,7 @@ before = '''        let control = room
             )
             .map_err(Fault::IntroRoom)?;
 '''
-after = '''        let control = room
+after = '''        let control = owners.room
             .actor
             .clone()
             .enter_turn(phase, motion.movement)
@@ -1737,11 +1742,11 @@ after = '''        let control = room
         let movement_content = motion.movement;
         if let Some(handoff) = turn.handoff {
             require_standing(handoff)?;
-            let standing = room
+            let standing = owners.room
                 .actor
                 .stand_left(&content.room.appearance)
                 .map_err(Fault::IntroRoom)?;
-            room.actor.turns.place_at_handoff(standing);
+            owners.room.actor.turns.place_at_handoff(standing);
         }
         let pad = match (control.item_controls, turn.pad) {
             (ItemControls::Ran, Some(pad)) => Ok(rooms::DemoPad {
@@ -1756,16 +1761,16 @@ after = '''        let control = room
             .cannon
             .last_movie_press(owners.entry.controls[Control::Shoot])?;
         let input = owners.cannon.inputs(
-            &room.actor,
+            &owners.room.actor,
             RecordedFire::of(pad, previous, mode),
             &content.missiles,
         )?;
-        let item_controls = room
+        let item_controls = owners.room
             .actor
             .recorded_item_controls(control.item_controls, owners.stock_at_start(motion.items));
-        let room_motion = room
+        let room_motion = owners.room
             .actor_turn(
-                (pad, parity),
+                rooms::PadFrame { pad, parity },
                 rooms::RoomMotion {
                     content: &content.room.rooms,
                     motion: &motion,
@@ -1773,7 +1778,7 @@ after = '''        let control = room
                 item_controls,
             )
             .map_err(Fault::IntroRoom)?;
-        room.actor.enter_turn(phase, movement_content).map_err(Fault::IntroRoom)?;
+        owners.room.actor.enter_turn(phase, movement_content).map_err(Fault::IntroRoom)?;
 '''
 case = "any-power-on/0-2474"
 
@@ -1857,24 +1862,25 @@ case = "any-power-on/0-2866"
 name = "played-intro-locked-actor-not-carried"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro_actor.rs"
-before = '''        let room_motion = room
+before = '''        let room_motion = owners
+            .room
             .actor_turn(
-                (pad, parity),
+                rooms::PadFrame { pad, parity },
                 rooms::RoomMotion {
                     content: &content.room.rooms,
                     motion: &motion,
                 },
                 item_controls,
             )'''
-after = '''        let mut discarded_actor = room.clone();
+after = '''        let mut discarded_actor = owners.room.clone();
         let target = if control.item_controls == ItemControls::Ran {
-            &mut *room
+            &mut *owners.room
         } else {
             &mut discarded_actor
         };
         let room_motion = target
             .actor_turn(
-                (pad, parity),
+                rooms::PadFrame { pad, parity },
                 rooms::RoomMotion {
                     content: &content.room.rooms,
                     motion: &motion,

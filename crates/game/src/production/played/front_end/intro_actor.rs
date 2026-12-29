@@ -7,6 +7,7 @@ use crate::production::systems::intro_timing::motion;
 use core::num::Wrapping;
 
 pub(super) struct TurnOwners<'a> {
+    pub(super) room: &'a mut rooms::State,
     pub(super) entry: &'a mut IntroEntryState,
     pub(super) cannon: &'a mut Cannon,
     pub(super) entry_items: Set<types::Item>,
@@ -98,27 +99,29 @@ impl Battle {
 
     fn actor_turn(
         &mut self,
-        (room, owners): (&mut rooms::State, &mut TurnOwners<'_>),
+        owners: &mut TurnOwners<'_>,
         ActorTiming { dissolve, parity }: ActorTiming,
         content: &ActorsContent,
     ) -> Result<SamusTurn, Fault> {
         let motion = motion(content, owners.entry_items)?;
-        let Wrapping(x) = room.actor.samus.movement.position.x.pixel();
+        let Wrapping(x) = owners.room.actor.samus.movement.position.x.pixel();
         let phase = self.playback.phase();
         let turn = self
             .playback
             .turn(&content.pad, playback::WholeX(x), dissolve);
-        let control = room
+        let control = owners
+            .room
             .actor
             .enter_turn(phase, motion.movement)
             .map_err(Fault::IntroRoom)?;
         if let Some(handoff) = turn.handoff {
             require_standing(handoff)?;
-            let standing = room
+            let standing = owners
+                .room
                 .actor
                 .stand_left(&content.room.appearance)
                 .map_err(Fault::IntroRoom)?;
-            room.actor.turns.place_at_handoff(standing);
+            owners.room.actor.turns.place_at_handoff(standing);
         }
         let pad = match (control.item_controls, turn.pad) {
             (ItemControls::Ran, Some(pad)) => Ok(rooms::DemoPad {
@@ -133,16 +136,18 @@ impl Battle {
             .cannon
             .last_movie_press(owners.entry.controls[Control::Shoot])?;
         let input = owners.cannon.inputs(
-            &room.actor,
+            &owners.room.actor,
             RecordedFire::of(pad, previous, mode),
             &content.missiles,
         )?;
-        let item_controls = room
+        let item_controls = owners
+            .room
             .actor
             .recorded_item_controls(control.item_controls, owners.stock_at_start(motion.items));
-        let room_motion = room
+        let room_motion = owners
+            .room
             .actor_turn(
-                (pad, parity),
+                rooms::PadFrame { pad, parity },
                 rooms::RoomMotion {
                     content: &content.room.rooms,
                     motion: &motion,
@@ -151,8 +156,10 @@ impl Battle {
             )
             .map_err(Fault::IntroRoom)?;
         let stock = &mut owners.entry.supplies.ammunition[Ammo::Missiles];
-        let prepared = input.update(&room.actor, *stock, &content.missiles)?;
-        let candidates = owners.cannon.publish(&mut room.actor, stock, prepared)?;
+        let prepared = input.update(&owners.room.actor, *stock, &content.missiles)?;
+        let candidates = owners
+            .cannon
+            .publish(&mut owners.room.actor, stock, prepared)?;
         if let Some(outcome) = &room_motion.movement {
             owners.cannon.moved(outcome);
         }
@@ -346,18 +353,19 @@ impl Actors {
         content: &ActorsContent,
     ) -> Result<super::intro_discovery::DiscoveryTurn, Fault> {
         let room = self.rooms.as_mut().ok_or(Fault::ActorUnstarted)?;
-        let motion = motion(content, self.gear.items)?;
+        let turn_content = intro_discovery::TurnContent {
+            motion: motion(content, self.gear.items)?,
+            actors: content,
+        };
         self.discovery.as_mut().ok_or(Fault::DiscoveryRoom)?.turn(
-            (
+            &mut TurnOwners {
                 room,
-                &mut TurnOwners {
-                    entry: &mut self.entry,
-                    cannon: &mut self.cannon,
-                    entry_items: self.gear.items,
-                },
-            ),
+                entry: &mut self.entry,
+                cannon: &mut self.cannon,
+                entry_items: self.gear.items,
+            },
             frame,
-            (&motion, content),
+            &turn_content,
         )
     }
 
@@ -379,12 +387,13 @@ impl Actors {
         let visible = turn.participation.should_play();
         let samus = if visible {
             let mut owners = TurnOwners {
+                room,
                 entry: &mut self.entry,
                 cannon: &mut self.cannon,
                 entry_items: self.gear.items,
             };
             battle.actor_turn(
-                (room, &mut owners),
+                &mut owners,
                 ActorTiming {
                     dissolve: playback::CrossfadeCount(turn.dissolve),
                     parity: turn.actor_parity,

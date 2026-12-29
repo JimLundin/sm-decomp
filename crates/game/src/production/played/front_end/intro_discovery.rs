@@ -22,6 +22,11 @@ pub(in crate::production) struct DiscoveryTurn {
     pub(in crate::production) sounds: Vec<sound::EffectOffer>,
 }
 
+pub(in crate::production) struct TurnContent<'a> {
+    pub(in crate::production) motion: intro_rooms::Motion<'a>,
+    pub(in crate::production) actors: &'a ActorsContent,
+}
+
 #[derive(Clone, Copy)]
 pub(in crate::production) struct Frame {
     pub(in crate::production) dissolve: u16,
@@ -88,11 +93,11 @@ impl DiscoveryRoom {
 
     pub(super) fn turn(
         &mut self,
-        (room, owners): (&mut intro_rooms::State, &mut TurnOwners<'_>),
+        owners: &mut TurnOwners<'_>,
         frame: Frame,
-        (motion, content): (&intro_rooms::Motion<'_>, &ActorsContent),
+        turn: &TurnContent<'_>,
     ) -> Result<DiscoveryTurn, Fault> {
-        let art = content.discovery.as_ref().ok_or(Fault::DiscoveryRoom)?;
+        let art = turn.actors.discovery.as_ref().ok_or(Fault::DiscoveryRoom)?;
         let mut sounds = Vec::new();
         let publication = art.turn(
             &mut self.encounter,
@@ -101,9 +106,8 @@ impl DiscoveryRoom {
                 request: frame.finish,
             },
             || {
-                sounds =
-                    advance_room(&mut self.playback, (room, owners), frame, (motion, content))?;
-                let position = room.actor.samus.movement.position;
+                sounds = advance_room(&mut self.playback, owners, frame, turn)?;
+                let position = owners.room.actor.samus.movement.position;
                 let Wrapping(x) = position.x.pixel();
                 let Wrapping(y) = position.y.pixel();
                 Ok(discovery::RoomView {
@@ -124,12 +128,16 @@ impl DiscoveryRoom {
 
 fn advance_room(
     playback: &mut Playback,
-    (room, owners): (&mut intro_rooms::State, &mut TurnOwners<'_>),
+    owners: &mut TurnOwners<'_>,
     frame: Frame,
-    (motion, content): (&intro_rooms::Motion<'_>, &ActorsContent),
+    turn_content: &TurnContent<'_>,
 ) -> Result<Vec<sound::EffectOffer>, Fault> {
+    let TurnContent {
+        motion,
+        actors: content,
+    } = turn_content;
     let phase = playback.phase();
-    let Wrapping(x) = room.actor.samus.movement.position.x.pixel();
+    let Wrapping(x) = owners.room.actor.samus.movement.position.x.pixel();
     let turn = playback.turn(
         &content.pad,
         playback::WholeX(x),
@@ -143,36 +151,44 @@ fn advance_room(
     let previous = RecordedFire::pressed_in(playback::buttons(sample.previous.pressed));
     match (turn.handoff, frame.finish) {
         (Some(playback::Handoff::Release), Some(discovery::DiscoveryRequest::FinishDiscovery)) => {
-            room.actor = release(
-                (&room.actor, owners),
+            owners.room.actor = release(
+                owners,
                 ReleaseControl {
                     phase,
                     pad,
                     previous,
                 },
-                (motion, content),
+                turn_content,
             )?;
             Ok(Vec::new())
         }
         (None, _) => {
-            let control = room
+            let control = owners
+                .room
                 .actor
                 .enter_turn(phase, motion.movement)
                 .map_err(Fault::IntroRoom)?;
-            let item_controls = room
+            let item_controls = owners
+                .room
                 .actor
                 .recorded_item_controls(control.item_controls, owners.stock_at_start(motion.items));
             let input = owners.cannon.inputs(
-                &room.actor,
+                &owners.room.actor,
                 RecordedFire::of(pad, previous, control.weapons),
                 &content.missiles,
             )?;
             let stock = &mut owners.entry.supplies.ammunition[Ammo::Missiles];
-            let prepared = input.update(&room.actor, *stock, &content.missiles)?;
-            let _ = owners.cannon.publish(&mut room.actor, stock, prepared)?;
-            let room_turn = room
+            let prepared = input.update(&owners.room.actor, *stock, &content.missiles)?;
+            let _ = owners
+                .cannon
+                .publish(&mut owners.room.actor, stock, prepared)?;
+            let room_turn = owners
+                .room
                 .actor_turn(
-                    (pad, frame.parity),
+                    intro_rooms::PadFrame {
+                        pad,
+                        parity: frame.parity,
+                    },
                     intro_rooms::RoomMotion {
                         content: &content.room.rooms,
                         motion,
@@ -196,15 +212,18 @@ struct ReleaseControl {
 }
 
 fn release(
-    (before, owners): (&intro_rooms::Actor, &mut TurnOwners<'_>),
+    owners: &mut TurnOwners<'_>,
     ReleaseControl {
         phase,
         pad,
         previous,
     }: ReleaseControl,
-    (motion, content): (&intro_rooms::Motion<'_>, &ActorsContent),
+    TurnContent {
+        motion,
+        actors: content,
+    }: &TurnContent<'_>,
 ) -> Result<intro_rooms::Actor, Fault> {
-    let mut actor = before.clone();
+    let mut actor = owners.room.actor.clone();
     let control = actor
         .enter_turn(phase, motion.movement)
         .map_err(Fault::IntroRoom)?;
