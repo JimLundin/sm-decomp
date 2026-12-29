@@ -25,9 +25,8 @@ pub enum WorldFault {
 
 impl core::fmt::Display for WorldFault {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::StandInLoop(_) => f.write_str("a stand-in chain of the saved world loops"),
-        }
+        let Self::StandInLoop(_) = self;
+        f.write_str("a stand-in chain of the saved world loops")
     }
 }
 

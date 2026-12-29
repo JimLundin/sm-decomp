@@ -647,8 +647,8 @@ case = "chain-any-0005-E06B/0-320"
 name = "played-ridley-waits-in-the-passage"
 responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
-before = "PlayerPresence::Passage => (HerPresence::InPassage, RidleyPassage::UnderWay),"
-after = "PlayerPresence::Passage => (HerPresence::InPassage, RidleyPassage::Clear),"
+before = "ridley: RidleyPassage::UnderWay,"
+after = "ridley: RidleyPassage::Clear,"
 case = "chain-any-0005-E06B/0-320"
 
 [[fault]]
