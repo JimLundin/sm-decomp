@@ -105,12 +105,12 @@ pub(super) struct HoverInputs {
 
 impl Fight {
     pub(super) fn hover_rule(self, inputs: &HoverInputs) -> Ruled {
-        if self.hits_taken >= HIS_HITS_LIMIT {
-            Ruled::FakeHandoff
-        } else if self.her_energy < HER_ENERGY_LIMIT {
-            Ruled::PullAway
-        } else {
-            Ruled::FliesOn(inputs.steered())
+        match self.hits_taken {
+            HIS_HITS_LIMIT.. => Ruled::FakeHandoff,
+            _ => match self.her_energy {
+                ..HER_ENERGY_LIMIT => Ruled::PullAway,
+                _ => Ruled::FliesOn(inputs.steered()),
+            },
         }
     }
 }
@@ -373,9 +373,10 @@ pub(super) fn flown(position: Pair<Px>, fraction: Pair<u8>, steered: &Steered) -
         ROOM.y.least
     };
     let x = ROOM.x.moved(position.x, fraction.x, speed.x);
+    let room_height = ROOM.y;
     let y = Span {
         least: ceiling,
-        ..ROOM.y
+        ..room_height
     }
     .moved(position.y, fraction.y, speed.y);
     let peak_speed = fastest(speed);
