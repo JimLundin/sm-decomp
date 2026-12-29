@@ -1,5 +1,5 @@
 use super::{compare::Observation, data_failure, result::Outcome};
-use enum_map::enum_map;
+use enum_map::EnumMap;
 use game::production::hud::TilemapFault;
 use hud::{
     Ammo, BegunCountdown, CancelButton, ColourSet, Countdown, CountdownAge, CountdownPlace,
@@ -244,9 +244,11 @@ pub(crate) fn decode_state(wram: &[u8]) -> Result<HudState, Outcome> {
         mini_map: mini_map_power(wram)?,
         shown: Shown {
             energy: word(wram, 0x0a06)?,
-            ammo: enum_map! {
-            Ammo::Missiles => word(wram, 0x0a08)?, Ammo::SuperMissiles => word(wram, 0x0a0a)?,
-            Ammo::PowerBombs => word(wram, 0x0a0c)?, },
+            ammo: EnumMap::try_from_fn(|ammo| match ammo {
+                Ammo::Missiles => word(wram, 0x0a08),
+                Ammo::SuperMissiles => word(wram, 0x0a0a),
+                Ammo::PowerBombs => word(wram, 0x0a0c),
+            })?,
             highlighted: item(word(wram, 0x0a0e)?)?,
         },
     })
@@ -262,11 +264,11 @@ pub(crate) fn stock_at_start(start: &[u8]) -> Result<StockAtStart, Outcome> {
         equipped.insert(types::Item::XRayScope);
     }
     Ok(StockAtStart {
-        counts: enum_map! {
-            Ammo::Missiles => word(start, 0x09c6)?,
-            Ammo::SuperMissiles => word(start, 0x09ca)?,
-            Ammo::PowerBombs => word(start, 0x09ce)?,
-        },
+        counts: EnumMap::try_from_fn(|ammo| match ammo {
+            Ammo::Missiles => word(start, 0x09c6),
+            Ammo::SuperMissiles => word(start, 0x09ca),
+            Ammo::PowerBombs => word(start, 0x09ce),
+        })?,
         equipped,
     })
 }
@@ -279,15 +281,17 @@ pub(crate) struct HudStatus {
 }
 
 #[cfg(test)]
+fn stock(end: &[u8], at: usize) -> Result<Stock, Outcome> {
+    Ok(Stock {
+        count: word(end, at)?,
+        capacity: word(end, at.saturating_add(2))?,
+    })
+}
+
+#[cfg(test)]
 pub(crate) fn status(end: &[u8]) -> Result<HudStatus, Outcome> {
     let whole = |at: usize| {
         WholeEnergy::new(word(end, at)?).ok_or_else(|| data_failure(None, "HUD energy range"))
-    };
-    let stock = |at: usize| {
-        Ok::<_, Outcome>(Stock {
-            count: word(end, at)?,
-            capacity: word(end, at.saturating_add(2))?,
-        })
     };
     Ok(HudStatus {
         energy: whole(0x09c2)?,
@@ -298,11 +302,11 @@ pub(crate) fn status(end: &[u8]) -> Result<HudStatus, Outcome> {
                 capacity: whole(0x09d4)?,
                 mode: reserve_mode(word(end, 0x09c0)?)?,
             },
-            ammunition: enum_map! {
-                Ammo::Missiles => stock(0x09c6)?,
-                Ammo::SuperMissiles => stock(0x09ca)?,
-                Ammo::PowerBombs => stock(0x09ce)?,
-            },
+            ammunition: EnumMap::try_from_fn(|ammo| match ammo {
+                Ammo::Missiles => stock(end, 0x09c6),
+                Ammo::SuperMissiles => stock(end, 0x09ca),
+                Ammo::PowerBombs => stock(end, 0x09ce),
+            })?,
         },
     })
 }
@@ -440,7 +444,7 @@ impl Counter {
 }
 
 pub(crate) fn native_fields(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
-    let mut fields = Vec::from([
+    let raw = [
         Observation {
             field: "hud.grid".to_owned(),
             bytes: crate::source::HUD_TILEMAP
@@ -455,19 +459,23 @@ pub(crate) fn native_fields(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
                 .map_err(|_| data_failure(None, "HUD raw explored"))?
                 .to_vec(),
         },
-    ]);
-    let counters: Result<Vec<Observation>, Outcome> = Counter::ALL
+    ];
+    let counters = Counter::ALL
         .into_iter()
         .map(|counter| word(wram, counter.address()).map(|value| counter.observed(value)))
-        .collect();
-    fields.extend(counters?);
-    fields.extend(selection_fields(
+        .collect::<Result<Vec<Observation>, Outcome>>()?;
+    let selections = selection_fields(
         item(word(wram, 0x0a0e)?)?,
         item(word(wram, 0x09d2)?)?,
         item(word(wram, 0x0a04)?)?,
-    )?);
-    fields.push(Observation::encoded("hud.map-off", &mini_map_power(wram)?)?);
-    Ok(fields)
+    )?;
+    let map_off = Observation::encoded("hud.map-off", &mini_map_power(wram)?)?;
+    Ok(raw
+        .into_iter()
+        .chain(counters)
+        .chain(selections)
+        .chain([map_off])
+        .collect())
 }
 fn selection_fields(
     highlighted: Option<Selectable>,

@@ -407,18 +407,37 @@ fn ring_slot(reading: &SlotReading) -> Option<SlotEntry> {
     }
 }
 
+struct BurstSlots {
+    start: u16,
+    places: usize,
+    pictures: PictureGroup<8>,
+}
+
+impl BurstSlots {
+    const SMALL: Self = Self {
+        start: 0xcdcb,
+        places: 0,
+        pictures: SMALL_PICTURES,
+    };
+    const LARGE: Self = Self {
+        start: 0xcdab,
+        places: 3,
+        pictures: LARGE_PICTURES,
+    };
+}
+
 fn burst_slot(reading: &SlotReading) -> Option<SlotEntry> {
     let pointer = reading.pointer;
-    let (start, places, images) = if pointer >= 0xcdcb {
-        (0xcdcb, 0, SMALL_PICTURES.images)
+    let slots = if pointer >= 0xcdcb {
+        BurstSlots::SMALL
     } else {
-        (0xcdab, 3, LARGE_PICTURES.images)
+        BurstSlots::LARGE
     };
-    let index = usize::from(pointer.checked_sub(start)? / 4);
+    let index = usize::from(pointer.checked_sub(slots.start)? / 4);
     let place = BURST_PLACES
-        .get(usize::from(reading.progress).saturating_add(places))
+        .get(usize::from(reading.progress).saturating_add(slots.places))
         .copied()?;
-    if images.get(index) == Some(&reading.art) && reading.palette == 0xa00 {
+    if slots.pictures.images.get(index) == Some(&reading.art) && reading.palette == 0xa00 {
         Some(SlotEntry::Burst(PlacedBurst {
             place,
             burst: FlashbackBurst {
@@ -747,10 +766,13 @@ fn effect_fields(events: Option<EffectFields>) -> Result<Vec<Observation>, Outco
         participation,
         intro,
     } = effect_reading(events);
-    let (reply, hide) = match intro {
-        Some(FightCue::CuePageTwo) => (FightReply::ReadyToReturn, FightHide::NotAsked),
-        Some(FightCue::HideSamus) => (FightReply::Fighting, FightHide::Asked),
-        None => (FightReply::Fighting, FightHide::NotAsked),
+    let reply = match intro {
+        Some(FightCue::CuePageTwo) => FightReply::ReadyToReturn,
+        Some(FightCue::HideSamus) | None => FightReply::Fighting,
+    };
+    let hide = match intro {
+        Some(FightCue::HideSamus) => FightHide::Asked,
+        Some(FightCue::CuePageTwo) | None => FightHide::NotAsked,
     };
     Ok(Vec::from([
         Observation::encoded("flashback.turn", &participation)?,
