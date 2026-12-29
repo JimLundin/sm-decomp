@@ -16,7 +16,7 @@ impl TryFrom<playback::ScenePad> for Content {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Playback {
     phase: ScenePhase,
 }
