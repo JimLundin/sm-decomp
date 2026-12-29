@@ -2067,7 +2067,7 @@ impl Run {
     }
 
     fn is_retiring_return(state: &played::State) -> bool {
-        state.passage.held() == Some(data::assets::world::doorways::RIDLEY_TO_ESCAPE_58)
+        state.passage.held() == Some(data::assets::world::doorways::ridley::TO_ESCAPE_58)
             && matches!(
                 state.passage.doors,
                 Doors::Passing(rooms::doors::Passage {

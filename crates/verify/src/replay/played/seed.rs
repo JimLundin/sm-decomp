@@ -146,7 +146,7 @@ fn shaft_anchor(
     stage: actors::population::stage::Stage,
 ) -> Result<Option<render::level_lines::ShaftAnchor>, Outcome> {
     if stage == actors::population::stage::Stage::Escape
-        && room.entered_through == Some(world::doorways::FALLING_TILE_TO_ELEVATOR)
+        && room.entered_through == Some(world::doorways::falling_tile::TO_ELEVATOR)
     {
         let [back_x, back_y] = word_pair(wram, [0x0921, 0x0923], "shaft back picture offset");
         Ok(Some(render::level_lines::ShaftAnchor(types::Pair {
@@ -435,10 +435,10 @@ fn at_return_door(
     record: &oracle_record::FrameRecord,
     world: &world::World,
 ) -> Result<Option<ReturnFetch>, Outcome> {
-    use data::assets::world::doorways::RIDLEY_TO_ESCAPE_58;
+    use data::assets::world::doorways::ridley;
 
     let pointer = import::world::doorway(RomAddress::new(0x83, return_word(&record.wram, 0x078d)?));
-    if pointer == Some(RIDLEY_TO_ESCAPE_58) {
+    if pointer == Some(ridley::TO_ESCAPE_58) {
         return_phase(record, world)
     } else {
         Ok(None)
@@ -528,19 +528,19 @@ fn return_passage(
     start: ReturnStart,
     actors: ReturnActors,
 ) -> Result<ReturnFetch, Outcome> {
-    use data::assets::world::{doorways::RIDLEY_TO_ESCAPE_58, rooms::CERES_RIDLEY_ROOM};
+    use data::assets::world::{doorways::ridley, rooms::CERES_RIDLEY_ROOM};
 
     let read = |offset| return_word(&record.wram, offset);
     let bad = || data_failure(Some(record.index), "played return passage seed");
     let from = world.room(CERES_RIDLEY_ROOM).ok_or_else(bad)?;
-    let through = world.doorway(RIDLEY_TO_ESCAPE_58).ok_or_else(bad)?;
+    let through = world.doorway(ridley::TO_ESCAPE_58).ok_or_else(bad)?;
     let here = import::world::id(RoomKey::from_room_pointer(read(0x079b)?));
     if here != Some(through.room)
         || read(0x093f)? != 2
         || !from
             .doors
             .iter()
-            .any(|door| door.exit == world::Door::To(RIDLEY_TO_ESCAPE_58))
+            .any(|door| door.exit == world::Door::To(ridley::TO_ESCAPE_58))
     {
         Err(bad())
     } else {
@@ -557,19 +557,19 @@ fn returning(
     }: ReturnStart,
     actors: ReturnActors,
 ) -> Result<ReturnFetch, Outcome> {
-    use data::assets::world::doorways::RIDLEY_TO_ESCAPE_58;
+    use data::assets::world::doorways::ridley;
     use rooms::doors::Passage;
 
     let read = |offset| return_word(&record.wram, offset);
     let door = rooms::doors::Door {
-        doorway: RIDLEY_TO_ESCAPE_58,
+        doorway: ridley::TO_ESCAPE_58,
         items_dark: if (read(0x07b3)? | read(0x07b1)?) & 1 == 0 {
             ItemVisibility::Visible
         } else {
             ItemVisibility::Dark
         },
     };
-    let arrival = room_loading::arrival(world, RIDLEY_TO_ESCAPE_58)
+    let arrival = room_loading::arrival(world, ridley::TO_ESCAPE_58)
         .map_err(|_| data_failure(Some(record.index), "played return passage seed"))?;
     let passage = Passage {
         phase,

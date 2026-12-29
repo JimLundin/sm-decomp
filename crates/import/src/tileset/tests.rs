@@ -91,7 +91,7 @@ fn every_registered_tileset_imports_from_the_rom() {
     let world = crate::world::import(cartridge.lorom(), &crate::world::LOADED).unwrap();
     let tilesets = import(cartridge.lorom(), &world).unwrap();
     assert_eq!(tilesets.shared.looks.len(), usize::from(SHARED_BLOCKS));
-    assert_eq!(tilesets.sets.len(), TILESETS.names().len());
+    assert_eq!(tilesets.sets.len(), TILESETS.count());
     assert_eq!(
         tilesets
             .sets
