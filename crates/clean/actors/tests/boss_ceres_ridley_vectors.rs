@@ -2813,7 +2813,13 @@ fn coast_to_getaway(
     assert_eq!(ready.phase, RidleyPhase::GETAWAY_START);
     assert_eq!(stopped.getaway, None, "stopped.getaway must be None");
     assert_eq!(stopped.rib_reveal, Some(RibLook::PartlyOpen));
-    assert_eq!(ready.ribs, saved_ribs((RibBeat::Wide, 20)));
+    assert_eq!(
+        ready.ribs,
+        saved_ribs(RibClockRow {
+            beat: RibBeat::Wide,
+            remaining: 20,
+        })
+    );
     stopped
 }
 
@@ -2953,9 +2959,15 @@ enum PartColours {
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq)]
+struct WingLookRow {
+    side: WingSide,
+    beat: u8,
+}
+
+#[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct PictureLooks {
-    wing: Option<(WingSide, u8)>,
+    wing: Option<WingLookRow>,
     wing_anchor: Option<[u16; 2]>,
     tail_tip: Option<u8>,
     tail_anchors: Option<[[u16; 2]; TAIL_SEGMENTS]>,
@@ -2965,14 +2977,12 @@ struct PictureLooks {
 impl From<FightParts> for PictureLooks {
     fn from(parts: FightParts) -> Self {
         Self {
-            wing: parts.wing.map(|wing| {
-                (
-                    match wing.facing {
-                        Side::Left => WingSide::Left,
-                        Side::Right => WingSide::Right,
-                    },
-                    wing.beat.get(),
-                )
+            wing: parts.wing.map(|wing| WingLookRow {
+                side: match wing.facing {
+                    Side::Left => WingSide::Left,
+                    Side::Right => WingSide::Right,
+                },
+                beat: wing.beat.get(),
             }),
             wing_anchor: parts.wing.map(|wing| point_row(wing.anchor)),
             tail_tip: parts.tail.map(|tail| tail.tip.get()),
@@ -3365,8 +3375,8 @@ struct FightRibsVector {
     row: Option<String>,
     frame: Option<u16>,
     turn: RibTurn,
-    before: Option<(RibBeat, u8)>,
-    after: (RibBeat, u8),
+    before: Option<RibClockRow>,
+    after: RibClockRow,
     reveal: Option<RibLook>,
 }
 
@@ -3377,7 +3387,13 @@ enum RibTurn {
     Animate,
 }
 
-fn saved_ribs((beat, remaining): (RibBeat, u8)) -> FightRibs {
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+struct RibClockRow {
+    beat: RibBeat,
+    remaining: u8,
+}
+
+fn saved_ribs(RibClockRow { beat, remaining }: RibClockRow) -> FightRibs {
     FightRibs {
         beat,
         remaining: RibWait::new(remaining).unwrap(),
@@ -3462,7 +3478,13 @@ fn first_ordinary_picture_starts_with_body_fade() {
     );
     let body = picture_turn(eye.ridley, FightPictureInputs::LEFT_UNHURT);
     assert_eq!(body.rib_reveal, Some(RibLook::Closed));
-    assert_eq!(body.ridley.ribs, saved_ribs((RibBeat::Opening, 20)));
+    assert_eq!(
+        body.ridley.ribs,
+        saved_ribs(RibClockRow {
+            beat: RibBeat::Opening,
+            remaining: 20,
+        })
+    );
     assert_eq!(body.ridley.wings, FightWings::PLACED);
     let parts = body.parts.unwrap();
     assert_eq!(parts.wing.unwrap().anchor, ridley.position);
