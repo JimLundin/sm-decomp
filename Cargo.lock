@@ -818,6 +818,7 @@ name = "vector_file"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "thiserror",
  "toml",
 ]
 

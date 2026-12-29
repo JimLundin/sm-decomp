@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
-use crate::ListFault;
+use crate::ListError;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -16,7 +16,7 @@ pub struct IndexedEntry<T> {
 pub struct Indexed<T>(pub BTreeMap<u8, T>);
 
 impl<T> TryFrom<Vec<IndexedEntry<T>>> for Indexed<T> {
-    type Error = ListFault;
+    type Error = ListError;
 
     fn try_from(entries: Vec<IndexedEntry<T>>) -> Result<Self, Self::Error> {
         let supplied = entries.len();
@@ -27,7 +27,7 @@ impl<T> TryFrom<Vec<IndexedEntry<T>>> for Indexed<T> {
         if by_index.len() == supplied {
             Ok(Self(by_index))
         } else {
-            Err(ListFault::DuplicateIndex)
+            Err(ListError::DuplicateIndex)
         }
     }
 }
