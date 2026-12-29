@@ -554,14 +554,15 @@ fn normal_palette() -> RowColours {
 fn flash_row_doc(write: FlashRow) -> FlashRowDoc {
     let ImagePalette(sprite) = write.sprite;
     let row = write.row_colours();
+    let RowColours(entries) = &row;
     let description = FlashRowDoc {
         sprite: Some(sprite),
-        colours: Some(row.0.len()),
+        colours: Some(entries.len()),
         ..FlashRowDoc::default()
     };
     match write.colours {
         FlashContents::Fill(colour) => {
-            assert_eq!(row.0.iter().position(|&entry| entry != colour), None);
+            assert_eq!(entries.iter().position(|&entry| entry != colour), None);
             FlashRowDoc {
                 fill: Some(colour.channels()),
                 ..description
