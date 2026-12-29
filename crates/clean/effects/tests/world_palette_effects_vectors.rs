@@ -55,17 +55,11 @@ struct Vector {
     _source: String,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
-    #[serde(default)]
     requests: Vec<RequestRow>,
-    #[serde(default = "one_frame")]
     frames: u8,
     rules: Option<RulesRow>,
     before: Snapshot,
     expected: Expected,
-}
-
-const fn one_frame() -> u8 {
-    1
 }
 
 #[derive(Deserialize)]
@@ -91,10 +85,17 @@ struct Snapshot {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct PlaceRow {
-    effect: Option<String>,
-    shown: Option<u16>,
-    left: Option<u16>,
+enum PlaceRow {
+    Free,
+    Running(RunningRow),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RunningRow {
+    effect: String,
+    shown: u16,
+    left: u16,
 }
 
 struct Effects {
@@ -146,22 +147,13 @@ impl Effects {
         }
     }
 
-    fn running(&self, row: &PlaceRow) -> Option<Place> {
-        let name = row.effect.as_ref()?;
-        let samples_shown = row.shown?;
-        let frames_left = row.left?;
-        Some(Place::Running(RunningEffect {
-            effect: self.reference(name),
-            cursor: observed_cursor(samples_shown, frames_left),
-        }))
-    }
-
     fn place(&self, row: &PlaceRow) -> Place {
-        match (&row.effect, row.shown, row.left) {
-            (None, None, None) => Place::Free,
-            _ => self
-                .running(row)
-                .expect("a place is {} or has effect, shown and left"),
+        match row {
+            PlaceRow::Free => Place::Free,
+            PlaceRow::Running(running) => Place::Running(RunningEffect {
+                effect: self.reference(&running.effect),
+                cursor: observed_cursor(running.shown, running.left),
+            }),
         }
     }
 
