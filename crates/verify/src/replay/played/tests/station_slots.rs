@@ -10,11 +10,19 @@ use game::production::played::Outputs;
 #[ignore = "pinned record cache and player ROM"]
 fn walls_and_warning_keep_their_slots_across_live_station_turns() {
     for row in ["chain-any-0006-E0B5", "samus-ceres-push"] {
-        carry(row, 1157..=1271, |run, outputs, turn| match turn.cut {
-            1157 | 1158 => wall_slots(run, turn),
-            1270 | 1271 => warning_changes_head(run, outputs, turn),
-            _ => Ok(()),
-        });
+        carry(row, 1157..=1271, live_station_turn);
+    }
+}
+
+fn live_station_turn(
+    run: &Run<'_>,
+    outputs: &Outputs,
+    turn: rows::Turn<'_>,
+) -> Result<(), Outcome> {
+    match turn.cut {
+        1157 | 1158 => wall_slots(run, turn),
+        1270 | 1271 => warning_changes_head(run, outputs, turn),
+        _ => Ok(()),
     }
 }
 
@@ -31,23 +39,24 @@ fn room_load_replaces_the_carried_ceres_population_in_order() {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn room_transfer_does_not_offer_the_cleared_ceres_population() {
-    carry(
-        "chain-any-0006-E0B5",
-        1..=1690,
-        |_, outputs, turn| match turn.cut {
-            1690 => cleared_population(outputs, &turn),
-            _ => Ok(()),
-        },
-    );
+    carry("chain-any-0006-E0B5", 1..=1690, transfer_turn);
+}
+
+fn transfer_turn(_: &Run<'_>, outputs: &Outputs, turn: rows::Turn<'_>) -> Result<(), Outcome> {
+    match turn.cut {
+        1690 => cleared_population(outputs, &turn),
+        _ => Ok(()),
+    }
 }
 
 fn cleared_population(outputs: &Outputs, turn: &rows::Turn<'_>) -> Result<(), Outcome> {
     let wram = &turn.current.wram;
-    let native_empty = ceres::doors(wram)?.is_empty()
+    if ceres::doors(wram)?.is_empty()
         && crate::replay::played::steam::slots(wram)?.is_empty()
         && crate::replay::ridley::slot(wram)?.is_none()
-        && ceres::shaft_overlay_slot(wram)?.is_none();
-    if native_empty && outputs.station.actor_pass.is_none() {
+        && ceres::shaft_overlay_slot(wram)?.is_none()
+        && outputs.station.actor_pass.is_none()
+    {
         Ok(())
     } else {
         Err(Outcome::Difference {
@@ -60,28 +69,33 @@ fn cleared_population(outputs: &Outputs, turn: &rows::Turn<'_>) -> Result<(), Ou
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn mounted_vent_offers_distinguish_skipped_from_held() {
-    carry(
-        "chain-any-0010-DF8D",
-        1..=241,
-        |run, outputs, turn| match turn.cut {
-            239 | 241 => {
-                assert_ne!(run.view()?.state.station.escape_shaft, None);
-                assert_ne!(
-                    outputs.station.actor_pass, None,
-                    "outputs.station.actor_pass must not be None"
-                );
-                crate::replay::played::shaft_native::indexed::check_vent_offers(
-                    &turn,
-                    &outputs.station,
-                )
-            }
-            240 if outputs.station.actor_pass.is_some() => Err(Outcome::Difference {
-                cut: turn.cut,
-                field: "ceres.station.held-vent-offers".into(),
-            }),
-            _ => Ok(()),
-        },
-    );
+    carry("chain-any-0010-DF8D", 1..=241, vent_turn);
+}
+
+fn vent_turn(run: &Run<'_>, outputs: &Outputs, turn: rows::Turn<'_>) -> Result<(), Outcome> {
+    match turn.cut {
+        239 | 241 => {
+            assert_ne!(run.view()?.state.station.escape_shaft, None);
+            assert_ne!(
+                outputs.station.actor_pass, None,
+                "outputs.station.actor_pass must not be None"
+            );
+            crate::replay::played::shaft_native::indexed::check_vent_offers(&turn, &outputs.station)
+        }
+        240 => held_vents(outputs, turn.cut),
+        _ => Ok(()),
+    }
+}
+
+fn held_vents(outputs: &Outputs, cut: u64) -> Result<(), Outcome> {
+    if outputs.station.actor_pass.is_some() {
+        Err(Outcome::Difference {
+            cut,
+            field: "ceres.station.held-vent-offers".into(),
+        })
+    } else {
+        Ok(())
+    }
 }
 
 fn carry(
@@ -92,8 +106,7 @@ fn carry(
     at_station(row, cuts, |mut run, mut records, playback| {
         records
             .replay(playback, (), |(), turn, _| {
-                let outputs = roster_turn(&mut run, turn)?;
-                observe(&run, &outputs, turn)
+                roster_turn(&mut run, turn).and_then(|outputs| observe(&run, &outputs, turn))
             })
             .expect("carried Ceres station comparisons");
     });
@@ -116,36 +129,34 @@ fn roster_turn(run: &mut Run<'_>, turn: rows::Turn<'_>) -> Result<Outputs, Outco
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn the_added_shutter_opens_once_during_ordinary_replay() {
-    at_station(
-        "chain-any-0005-E06B",
-        1..=340,
-        |seeded, mut records, playback| {
-            use data::assets::world::rooms::CERES_RIDLEY_ROOM;
-            use game::production::RoomAdmission;
-            const FIXTURE_SHUTTER_TEXT: &str =
-                include_str!("../../../../../../scenarios/replay/fixture_shutter.toml");
-            let base = seeded.played.content().clone();
-            let mut plans = base.loader.into_plans();
-            let room = plans.rooms.get_mut(&CERES_RIDLEY_ROOM).unwrap();
-            let shutter = toml::from_str(FIXTURE_SHUTTER_TEXT).unwrap();
-            room.usual.population.push(shutter);
-            let content = game::production::played::Content {
-                loader: plans.prepare(),
-                ..base
-            };
-            let played = RoomAdmission::new(content, seeded.played.rules().clone()).unwrap();
-            let initial = RoomAdmission::into_room(seeded.production).unwrap();
-            let production = played.admit(initial).unwrap();
-            let mut run = Run {
-                production,
-                played,
-                ..seeded
-            };
-            records
-                .replay(playback, (), |(), turn, _| shutter_turn(&mut run, turn))
-                .expect("a single door offer on the first ordinary turn");
-        },
-    );
+    at_station("chain-any-0005-E06B", 1..=340, shutter_replay);
+}
+
+fn shutter_replay(seeded: Run<'_>, mut records: rows::Rows<'_>, playback: rows::Playback) {
+    use data::assets::world::rooms::CERES_RIDLEY_ROOM;
+    use game::production::RoomAdmission;
+    const FIXTURE_SHUTTER_TEXT: &str =
+        include_str!("../../../../../../scenarios/replay/fixture_shutter.toml");
+    let base = seeded.played.content().clone();
+    let mut plans = base.loader.into_plans();
+    let room = plans.rooms.get_mut(&CERES_RIDLEY_ROOM).unwrap();
+    let shutter = toml::from_str(FIXTURE_SHUTTER_TEXT).unwrap();
+    room.usual.population.push(shutter);
+    let content = game::production::played::Content {
+        loader: plans.prepare(),
+        ..base
+    };
+    let played = RoomAdmission::new(content, seeded.played.rules().clone()).unwrap();
+    let initial = RoomAdmission::into_room(seeded.production).unwrap();
+    let production = played.admit(initial).unwrap();
+    let mut run = Run {
+        production,
+        played,
+        ..seeded
+    };
+    records
+        .replay(playback, (), |(), turn, _| shutter_turn(&mut run, turn))
+        .expect("a single door offer on the first ordinary turn");
 }
 
 fn shutter_turn(run: &mut Run<'_>, turn: rows::Turn<'_>) -> Result<(), Outcome> {
@@ -165,18 +176,23 @@ fn shutter_turn(run: &mut Run<'_>, turn: rows::Turn<'_>) -> Result<(), Outcome> 
 fn check_shutter(run: &Run<'_>, output: &Outputs, cut: u64) -> Result<(), Outcome> {
     let click = sound::EffectOffer::new(sound::CueId::Door, sound::EffectOccasion::ShutterOpening);
     let expected = if cut == 321 { Some(click) } else { None };
-    if !output
+    let offered: Vec<sound::EffectOffer> = output
         .effects
         .iter()
         .filter(|offer| offer.occasion == sound::EffectOccasion::ShutterOpening)
         .map(|offer| sound::EffectOffer::new(offer.cue, offer.occasion))
-        .eq(expected)
-    {
-        return Err(Outcome::Difference {
+        .collect();
+    if offered.as_slice() == expected.as_slice() {
+        check_blocking(run, cut)
+    } else {
+        Err(Outcome::Difference {
             cut,
             field: "ceres.shutter.door-offer".into(),
-        });
+        })
     }
+}
+
+fn check_blocking(run: &Run<'_>, cut: u64) -> Result<(), Outcome> {
     let added = &run.view().unwrap().state.station.supplementary;
     if added.occupants().count() != usize::from(cut >= 146)
         || added.blocking().len() != usize::from((146..=320).contains(&cut))
@@ -206,16 +222,7 @@ fn room_population(run: &Run<'_>, turn: rows::Turn<'_>, change: u64) -> Result<(
 fn expected_occupants(run: &Run<'_>, wram: &[u8]) -> Result<Vec<ObservedOccupant>, Outcome> {
     let mut expected = ceres::doors(wram)?
         .into_iter()
-        .map(|slot| {
-            Ok(ObservedOccupant {
-                slot: slot.index(),
-                actor: RoomActor::Door(ceres::seed(
-                    wram,
-                    slot,
-                    &run.played.content().door_program,
-                )?),
-            })
-        })
+        .map(|slot| door_occupant(run, wram, slot))
         .collect::<Result<Vec<ObservedOccupant>, Outcome>>()?;
     expected.extend(
         crate::replay::played::steam::slots(wram)?
@@ -233,6 +240,23 @@ fn expected_occupants(run: &Run<'_>, wram: &[u8]) -> Result<Vec<ObservedOccupant
     Ok(expected)
 }
 
+fn door_occupant(
+    run: &Run<'_>,
+    wram: &[u8],
+    slot: ceres::Slot,
+) -> Result<ObservedOccupant, Outcome> {
+    Ok(ObservedOccupant {
+        slot: slot.index(),
+        actor: RoomActor::Door(ceres::seed(wram, slot, &run.played.content().door_program)?),
+    })
+}
+
+#[derive(PartialEq)]
+struct SlotActor {
+    slot: usize,
+    actor: StationActor,
+}
+
 fn check_room_population(run: &Run<'_>, turn: &rows::Turn<'_>) -> Result<(), Outcome> {
     let actors = &run.view()?.state.station.actors;
     let wram = &turn.current.wram;
@@ -241,19 +265,25 @@ fn check_room_population(run: &Run<'_>, turn: &rows::Turn<'_>) -> Result<(), Out
         Some(ridley) => Some(HeadActor::Ridley(ridley)),
         None => ceres::shaft_overlay_slot(wram)?.map(|_| HeadActor::Lights),
     };
-    let expected_actor = head
+    let expected_actor: Vec<SlotActor> = head
         .into_iter()
-        .map(|actor| (0, StationActor::Head(Box::new(actor))))
-        .chain(
-            expected
-                .into_iter()
-                .map(|entry| (usize::from(entry.slot), StationActor::Room(entry.actor))),
-        );
-    if actors
+        .map(|actor| SlotActor {
+            slot: 0,
+            actor: StationActor::Head(Box::new(actor)),
+        })
+        .chain(expected.into_iter().map(|entry| SlotActor {
+            slot: usize::from(entry.slot),
+            actor: StationActor::Room(entry.actor),
+        }))
+        .collect();
+    let actual: Vec<SlotActor> = actors
         .occupied()
-        .map(|(slot, actor)| (slot.index(), actor.clone()))
-        .eq(expected_actor)
-    {
+        .map(|(slot, actor)| SlotActor {
+            slot: slot.index(),
+            actor: actor.clone(),
+        })
+        .collect();
+    if actual == expected_actor {
         Ok(())
     } else {
         Err(Outcome::Difference {
@@ -266,23 +296,34 @@ fn check_room_population(run: &Run<'_>, turn: &rows::Turn<'_>) -> Result<(), Out
 fn wall_slots(run: &Run<'_>, turn: rows::Turn<'_>) -> Result<(), Outcome> {
     let actors = &run.view()?.state.station.actors;
     for slot in [2, 3] {
-        let expected = ceres::seed(
-            &turn.current.wram,
-            ceres::Slot(slot),
-            &run.played.content().door_program,
-        )?;
-        let actual = u8::try_from(slot)
-            .ok()
-            .and_then(StationActors::slot)
-            .and_then(|index| actors.get(index));
-        if actual != Some(&StationActor::Room(RoomActor::Door(expected))) {
-            return Err(Outcome::Difference {
-                cut: turn.cut,
-                field: format!("ceres.station.slot-{slot}"),
-            });
-        }
+        wall_slot(run, actors, &turn, slot)?;
     }
     Ok(())
+}
+
+fn wall_slot(
+    run: &Run<'_>,
+    actors: &StationActors,
+    turn: &rows::Turn<'_>,
+    slot: u16,
+) -> Result<(), Outcome> {
+    let expected = ceres::seed(
+        &turn.current.wram,
+        ceres::Slot(slot),
+        &run.played.content().door_program,
+    )?;
+    let actual = u8::try_from(slot)
+        .ok()
+        .and_then(StationActors::slot)
+        .and_then(|index| actors.get(index));
+    if actual == Some(&StationActor::Room(RoomActor::Door(expected))) {
+        Ok(())
+    } else {
+        Err(Outcome::Difference {
+            cut: turn.cut,
+            field: format!("ceres.station.slot-{slot}"),
+        })
+    }
 }
 
 fn warning_changes_head(
@@ -437,13 +478,16 @@ fn invalid_station_checkpoints_are_refused() {
 
 #[test]
 fn unknown_station_head_tags_are_refused() {
-    let mut malformed = canonical::try_to_bytes(&SavedRoster {
+    let malformed: Vec<u8> = canonical::try_to_bytes(&SavedRoster {
         head: Some(HeadActor::Lights),
         rest: Vec::new(),
     })
     .unwrap()
-    .into_vec();
-    malformed[1] = u8::MAX;
+    .into_vec()
+    .into_iter()
+    .enumerate()
+    .map(|(index, byte)| if index == 1 { u8::MAX } else { byte })
+    .collect();
     assert_eq!(
         canonical::from_raw_bytes::<StationActors>(&malformed).err(),
         Some(canonical::DecodeError::UnknownVariant {
@@ -456,65 +500,92 @@ fn unknown_station_head_tags_are_refused() {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn warning_restores_only_a_live_english_position_in_the_admitted_program() {
+    at_station("samus-ceres-push", 1271..=1413, refused_positions);
+}
+
+fn refused_positions(mut run: Run<'_>, mut records: rows::Rows<'_>, playback: rows::Playback) {
     use actors::warning::state::WarningTypingProgress::{EarlyEnd, Running};
     use actors::warning::text::WarningTerminalRest;
     use game::production::{AdmissionFault, RoomAdmission};
     use types::program::{At, Cursor, Frames, StepIndex};
-    at_station(
-        "samus-ceres-push",
-        1271..=1413,
-        |mut run, mut records, playback| {
-            records
-                .replay(playback, (), |(), turn, _| {
-                    let _ = turn.advance(&mut run)?;
-                    Ok(())
-                })
-                .unwrap();
-            let saved = run.production.save().unwrap();
-            let restored = run.production.restore_from(&saved).unwrap();
-            assert!(restored == run.production, "restored production");
-            let snapshot = RoomAdmission::into_room(restored).unwrap();
-            let running = |at| {
-                Running(Cursor {
-                    at,
-                    hold: Frames::of::<2>(),
-                    counter: None,
-                })
-            };
-            for progress in [
-                running(At::Before(StepIndex(1))),
-                running(At::On(StepIndex(58))),
-                running(At::On(StepIndex(0))),
-                EarlyEnd(WarningTerminalRest::new(2).unwrap()),
-            ] {
-                let mut changed = snapshot.clone();
-                set_warning_typing(&mut changed.room.station.actors, progress);
-                assert!(matches!(
-                    run.played.admit(changed),
-                    Err(AdmissionFault::Played(_))
-                ));
-            }
-        },
-    );
+    records
+        .replay(playback, (), |(), turn, _| {
+            turn.advance(&mut run).and(Ok(()))
+        })
+        .unwrap();
+    let saved = run.production.save().unwrap();
+    let restored = run.production.restore_from(&saved).unwrap();
+    assert!(restored == run.production, "restored production");
+    let snapshot = RoomAdmission::into_room(restored).unwrap();
+    let running = |at| {
+        Running(Cursor {
+            at,
+            hold: Frames::of::<2>(),
+            counter: None,
+        })
+    };
+    for progress in [
+        running(At::Before(StepIndex(1))),
+        running(At::On(StepIndex(58))),
+        running(At::On(StepIndex(0))),
+        EarlyEnd(WarningTerminalRest::new(2).unwrap()),
+    ] {
+        let mut changed = snapshot.clone();
+        set_warning_typing(&mut changed.room.station.actors, progress);
+        assert!(matches!(
+            run.played.admit(changed),
+            Err(AdmissionFault::Played(_))
+        ));
+    }
 }
 
 fn set_warning_typing(
     actors: &mut StationActors,
     progress: actors::warning::state::WarningTypingProgress,
 ) {
-    use actors::warning::state::WarningPhase;
+    let occupied: Vec<StationActor> = actors.occupied().map(|(_, actor)| actor.clone()).collect();
+    let (first, rest) = occupied.split_first().expect("missing warning head");
+    let head = match first {
+        StationActor::Head(head) => Some(head.as_ref()),
+        StationActor::Room(_) => None,
+    }
+    .expect("missing warning head");
+    let typed = typed_warning(head, progress).expect("missing warning");
+    actors
+        .replace(
+            core::iter::once(StationActor::Head(Box::new(typed)))
+                .chain(rest.iter().cloned())
+                .collect(),
+        )
+        .unwrap();
+}
 
-    let mut occupied: Vec<StationActor> =
-        actors.occupied().map(|(_, actor)| actor.clone()).collect();
-    let StationActor::Head(head) = &mut occupied[0] else {
-        panic!("missing warning head")
-    };
-    let HeadActor::Warning { state, .. } = head.as_mut() else {
-        panic!("missing warning")
-    };
-    assert!(matches!(state.phase, WarningPhase::Typing(_)));
-    state.phase = WarningPhase::Typing(progress);
-    actors.replace(occupied).unwrap();
+fn typed_warning(
+    head: &HeadActor,
+    progress: actors::warning::state::WarningTypingProgress,
+) -> Option<HeadActor> {
+    use actors::warning::state::{WarningPhase, WarningState};
+
+    match *head {
+        HeadActor::Warning {
+            state:
+                WarningState {
+                    phase: WarningPhase::Typing(_),
+                    glow,
+                },
+            last,
+        } => Some(HeadActor::Warning {
+            state: WarningState {
+                phase: WarningPhase::Typing(progress),
+                glow,
+            },
+            last,
+        }),
+        HeadActor::Warning { .. }
+        | HeadActor::Lights
+        | HeadActor::Overlay(_)
+        | HeadActor::Ridley(_) => None,
+    }
 }
 
 #[test]
