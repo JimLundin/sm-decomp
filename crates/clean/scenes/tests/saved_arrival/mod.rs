@@ -1,4 +1,5 @@
 use core::num::Wrapping;
+use core::ops::ControlFlow;
 
 use enum_map::EnumMap;
 use hud::Countdown;
@@ -674,22 +675,43 @@ fn lights_to_playing(begun: &SavedArrivalBegun) -> ArrivalLights {
         goal,
         rules: Rules::REFERENCE,
     };
-    let mut state = begun.state;
-    let mut lights = Vec::new();
-    for _ in 0..LONGEST_ARRIVAL {
+    let start = Arriving {
+        state: begun.state,
+        lights: Vec::new(),
+    };
+    let reached = (0..LONGEST_ARRIVAL).try_fold(start, |run, _| run.step(&scene, &sets));
+    reached.break_value().expect("the arrival reaches Playing")
+}
+
+struct Arriving {
+    state: ArrivalState,
+    lights: Vec<ScreenLight>,
+}
+
+impl Arriving {
+    fn step(
+        self,
+        scene: &ArrivalScene,
+        sets: &render::OwnerSets,
+    ) -> ControlFlow<ArrivalLights, Self> {
+        let Self {
+            mut state,
+            mut lights,
+        } = self;
         let news = loading_news(state);
-        let report = scene.step(&mut state, news, &sets);
+        let report = scene.step(&mut state, news, sets);
         lights.push(report.brightness);
         if report.is_play_beginning() {
-            let following = scene.step(&mut state, Set::default(), &sets).brightness;
+            let following = scene.step(&mut state, Set::default(), sets).brightness;
             assert_eq!(following, report.brightness);
-            return ArrivalLights {
+            ControlFlow::Break(ArrivalLights {
                 through_handoff: lights,
                 after_handoff: following,
-            };
+            })
+        } else {
+            ControlFlow::Continue(Self { state, lights })
         }
     }
-    panic!("the arrival reaches Playing");
 }
 
 fn check_light(id: &str, sample: CompletionInput, cut: Option<u32>, actual: ScreenLight) {
