@@ -5,7 +5,7 @@ use actors::passage_fade::FadeSteps;
 use actors::population::inputs::GameFrames;
 use actors::warning::picture::{
     PositionedGlyph, WarningArtUpdate, WarningColourPair, WarningContent, WarningForeground,
-    WarningPalette, WarningSheet,
+    WarningPalette, WarningSheet, WarningTextWrite,
 };
 use actors::warning::schedule::warning_schedule;
 use actors::warning::state::WarningState;
@@ -232,12 +232,7 @@ fn publish(
     let text = effects
         .picture
         .text()
-        .flat_map(|write| {
-            write
-                .cells
-                .iter()
-                .map(move |&glyph| letter(glyph, write.palette))
-        })
+        .flat_map(write_letters)
         .collect::<Option<Vec<Letter>>>()
         .ok_or_else(bad)?;
     Ok(Output {
@@ -256,6 +251,14 @@ fn sheet_patch(patch: &WarningArtUpdate<'_, Tile>) -> Option<SheetPatch> {
         first: TileRef(u16::try_from(patch.first_tile).ok()?),
         tiles: TileSheet(patch.tiles.to_vec()),
     })
+}
+
+fn write_letters(write: WarningTextWrite<'_>) -> Vec<Option<Letter>> {
+    write
+        .cells
+        .iter()
+        .map(|&glyph| letter(glyph, write.palette))
+        .collect()
 }
 
 fn letter(glyph: PositionedGlyph, palette: WarningPalette) -> Option<Letter> {
