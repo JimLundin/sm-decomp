@@ -101,6 +101,6 @@ fn check_resources(imported: &ResidentAudio, packet: &AudioPacket) {
     assert_eq!(imported.samples.len(), packet.samples);
     assert_eq!(
         resource_receipt(imported),
-        Sha256::parse(packet.resources_sha256.as_str()).unwrap()
+        Sha256::try_from(packet.resources_sha256.as_str()).unwrap()
     );
 }

@@ -133,7 +133,7 @@ pub(crate) fn expected(
 ) -> Result<Vec<Observation>, Outcome> {
     let pins = std::fs::read(root.join("packet-pins.txt"))
         .map_err(|_| data_failure(None, "touched cells expectation manifest"))?;
-    if crate::lock::Sha256::parse(projection.sha256.as_str()).ok()
+    if crate::lock::Sha256::try_from(projection.sha256.as_str()).ok()
         == Some(crate::lock::Sha256::of(&pins))
     {
         pinned_expected(root, pins, projection, coordinates)

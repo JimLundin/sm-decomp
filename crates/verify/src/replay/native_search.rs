@@ -55,7 +55,7 @@ pub(crate) fn pinned(root: &Path, pins: &str, name: &str) -> Result<Vec<u8>, Out
         .ok_or_else(|| data_failure(None, "native search member declaration"))?;
     let bytes = std::fs::read(root.join(name))
         .map_err(|_| data_failure(None, "native search member file"))?;
-    if Sha256::parse(wanted).ok() == Some(Sha256::of(&bytes)) {
+    if Sha256::try_from(wanted).ok() == Some(Sha256::of(&bytes)) {
         Ok(bytes)
     } else {
         Err(data_failure(None, "native search member pin"))
@@ -63,7 +63,7 @@ pub(crate) fn pinned(root: &Path, pins: &str, name: &str) -> Result<Vec<u8>, Out
 }
 
 fn admission_pin(sha256: &str, pins: &[u8]) -> Result<(), Outcome> {
-    if Sha256::parse(sha256).ok() == Some(Sha256::of(pins)) {
+    if Sha256::try_from(sha256).ok() == Some(Sha256::of(pins)) {
         Ok(())
     } else {
         Err(data_failure(None, "native search admission pin"))

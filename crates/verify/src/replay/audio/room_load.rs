@@ -48,7 +48,7 @@ impl Origin {
         let locked = lock
             .row(&RowId(declaration.seed_row.clone()))
             .and_then(|row| row.seed_record);
-        let seed_identity = Sha256::parse(packet.locked_seed_sha256.as_str())
+        let seed_identity = Sha256::try_from(packet.locked_seed_sha256.as_str())
             .map_err(|_| data_failure(None, "opening Ceres locked seed identity"))?;
         let selected_tape = match arm {
             NativeAudioArm::Control => &packet.control_sha256,
