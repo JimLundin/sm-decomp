@@ -219,20 +219,22 @@ pub fn room_population(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<PopulationE
     }
 }
 
+fn other_family(key: SpeciesKey, parameters: [u16; 2]) -> Result<ActorFamily, Refused> {
+    let SpeciesId(species) =
+        species_id(key).ok_or_else(|| Refused::new("population species", Why::Unknown))?;
+    Ok(ActorFamily::Other {
+        species: world::Species(species),
+        parameters,
+    })
+}
+
 fn population_entry(placed: crate::enemy::Placement) -> Result<PopulationEntry, Refused> {
     let family = match placed.species {
         CERES_DOOR_PLACE => ceres_door_kind(placed.parameter_1)
             .ok_or_else(|| Refused::new("Ceres door kind", Why::Unknown))?,
         CERES_RIDLEY_PLACE => ActorFamily::Ridley,
         CERES_STEAM_PLACE => ActorFamily::Vent(vent_mount(placed.parameter_1)?),
-        key => ActorFamily::Other {
-            species: world::Species(
-                species_id(key)
-                    .ok_or_else(|| Refused::new("population species", Why::Unknown))?
-                    .0,
-            ),
-            parameters: [placed.parameter_1, placed.parameter_2],
-        },
+        key => other_family(key, [placed.parameter_1, placed.parameter_2])?,
     };
     Ok(PopulationEntry {
         family,
