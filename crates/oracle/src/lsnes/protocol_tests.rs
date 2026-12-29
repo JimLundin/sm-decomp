@@ -236,7 +236,7 @@ fn lua_resumed_nmi_delivers_at_the_return_and_keeps_the_announced_pad() {
             "Q".into(),
         ],
         |command| {
-            let _ = command.env("OH_START", sandbox.0.join("start.lss"));
+            let _ = command.env("OH_START", sandbox.path().join("start.lss"));
         },
     );
     assert_eq!(reply.lines().count(), 2);
