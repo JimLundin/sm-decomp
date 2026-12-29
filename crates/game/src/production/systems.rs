@@ -1228,7 +1228,14 @@ impl<'a> FrameWork<'a> {
                 Some(SceneContent::Intro(content, bank)),
                 SceneFrame::Intro(cut),
             ) => state
-                .advance((content, rules.intro), bank, cut)
+                .advance(
+                    intro::Script {
+                        content,
+                        rules: rules.intro,
+                        bank,
+                    },
+                    cut,
+                )
                 .map(|report| SceneOutputs::Intro(report.map(Box::new)))
                 .map_err(|fault| ProductionFault::Unsupported(Unsupported::Intro(fault))),
             (Some(ModeState::Escape(escape)), Some(content), frame) => advance_escape(
