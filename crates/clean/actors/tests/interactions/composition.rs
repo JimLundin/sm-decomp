@@ -96,15 +96,18 @@ fn prepared_dust(preparation: ShaftPreparation) -> DustVisit {
     }
 }
 
-fn owner_sprite(order: ShaftPictureOrder, art: Option<&str>) -> Option<ShaftContribution<&str>> {
+fn owner_sprite(
+    order: ShaftPictureOrder,
+    art: Option<&str>,
+) -> Option<ShaftContribution<&str, &str>> {
     Some(sprite(order, art?))
 }
 
-fn vent_sprite(position: usize, art: &str) -> Option<ShaftContribution<&str>> {
+fn vent_sprite(position: usize, art: &str) -> Option<ShaftContribution<&str, &str>> {
     super::shaft::station_slot(position).map(|slot| sprite(ShaftPictureOrder::Vent(slot), art))
 }
 
-fn effect_sprite(slot: usize, art: &str) -> ShaftContribution<&str> {
+fn effect_sprite(slot: usize, art: &str) -> ShaftContribution<&str, &str> {
     let effect_slot = EffectSlot::new(slot).expect("vector effect slot is in range");
     sprite(ShaftPictureOrder::Effect(Reverse(effect_slot)), art)
 }
@@ -119,7 +122,7 @@ impl Input {
         ShaftPictureOpportunity::for_turn(route, self.overlay_turn, elevator)
     }
 
-    fn contributions(&self) -> impl Iterator<Item = ShaftContribution<&str>> {
+    fn contributions(&self) -> impl Iterator<Item = ShaftContribution<&str, &str>> {
         let overlay = self
             .overlay
             .as_deref()
@@ -255,7 +258,7 @@ fn check_idle_hold() {
         ElevatorAtStart::Locked,
     );
     assert_eq!(
-        held.compose(Vec::<ShaftContribution<()>>::new()),
+        held.compose(Vec::<ShaftContribution<(), ()>>::new()),
         ShaftPicture::Hold
     );
 }

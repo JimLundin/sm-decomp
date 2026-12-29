@@ -2,7 +2,7 @@ use super::{Actors, ActorsContent, FrameClock, PlayingIntro, Screen, Screens, St
 use super::{Cartridge, CartridgeFrame, Content, Fault, FrameInput, FrameReport, Rules};
 use crate::exact::save_files::Format;
 use crate::state::video::Video;
-use flow::modes::{OpeningMusicState, SavedOpeningMusicState};
+use flow::modes::{OpeningMusicState, SavedOpeningMusic};
 use serde::{Deserialize, Serialize};
 use types::{ControllerButton, Set};
 
@@ -24,7 +24,7 @@ pub struct Cut<'a> {
     pub intro: flow::modes::IntroCutTiming<'a>,
 }
 
-impl Continuation<SavedOpeningMusicState> {
+impl Continuation<SavedOpeningMusic> {
     pub(crate) fn restore_music(
         self,
         content: &CheckpointContent,

@@ -50,7 +50,7 @@ struct Before {
     track: Option<MusicTrackSelection>,
     active: Option<Active>,
     #[serde(default)]
-    waiting: VecDeque<WaitingMusicChange>,
+    waiting: VecDeque<WaitingMusicChange<MusicSelection>>,
 }
 
 #[derive(Deserialize)]
@@ -73,7 +73,7 @@ enum ContinuationRestore {
 }
 
 impl Active {
-    fn state(&self) -> Option<ActiveMusicChange> {
+    fn state(&self) -> Option<ActiveMusicChange<MusicSelection>> {
         match (&self.change, self.remaining, self.loading) {
             (None, None, Some(SetLoad::LoadingSet)) => Some(ActiveMusicChange::LoadingSet),
             (Some(change), Some(remaining), None) => Some(ActiveMusicChange::Counting {
@@ -228,7 +228,7 @@ struct Journey {
 #[derive(Deserialize)]
 struct SavedJourney {
     active: Mode,
-    state: flow::modes::SavedOpeningMusicState,
+    state: flow::modes::SavedOpeningMusic,
     scene: FixtureScene,
 }
 

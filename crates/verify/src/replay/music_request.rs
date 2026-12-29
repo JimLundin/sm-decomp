@@ -443,7 +443,7 @@ fn read_state(wram: &[u8], upload: SetUpload) -> Result<MusicRequestCheckpoint, 
 
 struct QueueSlot {
     index: usize,
-    change: WaitingMusicChange,
+    change: WaitingMusicChange<MusicSelection>,
 }
 
 fn queue_slot(
@@ -469,7 +469,7 @@ fn read_active(
     wram: &[u8],
     upload: SetUpload,
     heard: &MusicReply,
-) -> Result<Option<ActiveMusicChange>, Outcome> {
+) -> Result<Option<ActiveMusicChange<MusicSelection>>, Outcome> {
     match (upload, word(wram, REMAINING)?) {
         (SetUpload::Idle, 0) => Ok(None),
         (SetUpload::Idle, remaining) => Ok(Some(ActiveMusicChange::Counting {
@@ -481,7 +481,10 @@ fn read_active(
     }
 }
 
-fn loading_set(wram: &[u8], heard: &MusicReply) -> Result<Option<ActiveMusicChange>, Outcome> {
+fn loading_set(
+    wram: &[u8],
+    heard: &MusicReply,
+) -> Result<Option<ActiveMusicChange<MusicSelection>>, Outcome> {
     if selection(word(wram, ACTIVE)?)?
         == MusicSelection::Set(heard.set.clone().ok_or_else(queue_state_failure)?)
     {

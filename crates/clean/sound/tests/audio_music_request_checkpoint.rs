@@ -11,7 +11,7 @@ use sound::{
     MusicTrackSelection, SetLoadError, WaitingMusicChange,
 };
 
-fn waiting(count: usize) -> VecDeque<WaitingMusicChange> {
+fn waiting(count: usize) -> VecDeque<WaitingMusicChange<MusicSelection>> {
     let silence = WaitingMusicChange {
         change: MusicSelection::Silence,
         delay: MusicPasses::MINIMUM,
@@ -349,14 +349,14 @@ impl SelectionBanks {
     }
 }
 
-fn counting(change: MusicSelection) -> ActiveMusicChange {
+fn counting(change: MusicSelection) -> ActiveMusicChange<MusicSelection> {
     ActiveMusicChange::Counting {
         change,
         remaining: MusicPasses::MINIMUM.into(),
     }
 }
 
-fn queued(change: MusicSelection) -> VecDeque<WaitingMusicChange> {
+fn queued(change: MusicSelection) -> VecDeque<WaitingMusicChange<MusicSelection>> {
     VecDeque::from([WaitingMusicChange {
         change,
         delay: MusicPasses::MINIMUM,

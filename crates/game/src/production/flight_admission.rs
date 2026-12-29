@@ -45,7 +45,7 @@ pub struct Continuation<Opening> {
     pub goal: RoomGoal,
 }
 
-impl Continuation<flow::modes::SavedOpeningMusicState> {
+impl Continuation<flow::modes::SavedOpeningMusic> {
     pub(crate) fn restore_music(
         self,
         content: &CheckpointContent,
