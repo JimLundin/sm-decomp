@@ -184,6 +184,16 @@ impl RoomAdmission {
             .ok_or(AdmissionFault::WrongScope)?;
         video.install_arrival_image(platform, brightness);
         world.arrived(room, video, clock);
+        let next = self.admit_arrived(world, flight)?;
+        flight.commit(next);
+        Ok(())
+    }
+
+    fn admit_arrived(
+        &self,
+        world: Box<crate::State>,
+        flight: &Production,
+    ) -> Result<Production, AdmissionFault> {
         let scene_content = Content {
             scene: Some(SceneContent::Played(Arc::clone(&self.content))),
             ..flight.context.content.clone()
@@ -193,9 +203,7 @@ impl RoomAdmission {
             played: Some(Arc::clone(&self.rules)),
             ..flight.context.rules.clone()
         };
-        let next = Production::admit((world, flight.selection), scene_content, rules)?;
-        flight.commit(next);
-        Ok(())
+        Production::admit((world, flight.selection), scene_content, rules)
     }
 
     pub fn into_room(production: Production) -> Result<RoomSnapshot, AdmissionFault> {
