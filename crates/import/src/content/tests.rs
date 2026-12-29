@@ -44,9 +44,9 @@ fn pinned_rom_content_round_trips_through_the_runtime_codec() {
         canonical::try_to_bytes(&decoded).unwrap().eq(&encoded),
         "the runtime content has a different canonical encoding after reading"
     );
-    let encoded_bytes = encoded.as_slice();
+    let (_, cut_short) = encoded.as_slice().split_last().expect("encoded content");
     assert_eq!(
-        canonical::from_raw_bytes::<Content>(&encoded_bytes[..encoded_bytes.len() - 1]).err(),
+        canonical::from_raw_bytes::<Content>(cut_short).err(),
         Some(canonical::DecodeError::UnexpectedEnd),
     );
 

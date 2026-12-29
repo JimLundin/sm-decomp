@@ -117,7 +117,10 @@ fn a_partial_arrival_record_is_refused() {
     for length in 0..10 {
         assert_eq!(
             arrival(
-                Reader::new(Lorom::new(&[0; 10][..length]), "test arrival"),
+                Reader::new(
+                    Lorom::new([0; 10].get(..length).expect("a prefix")),
+                    "test arrival"
+                ),
                 at
             ),
             Err(Refused::new("test arrival", Why::Outside))
@@ -321,7 +324,8 @@ fn each_room_holds_what_the_decoder_reads() {
         assert_eq!(room.conditional.len(), decoded.conditional.len());
         check_versions(cartridge.lorom(), id, room, &decoded);
         if room.place.area == data::room::Area::Ceres {
-            assert_ne!(escape(&room.conditional[0].version), None, "{id:?}");
+            let first = room.conditional.first().expect("a conditional state");
+            assert_ne!(escape(&first.version), None, "{id:?}");
             assert_eq!(escape(&room.default), None, "{id:?}");
         }
         for (ours, theirs) in room.conditional.iter().zip(&decoded.conditional) {
