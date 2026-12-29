@@ -273,7 +273,7 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
         reloaded.frame_of_play(content, &settled),
         control.frame_of_play(content, &settled)
     );
-    assert_eq!(*reloaded, control);
+    assert_eq!(reloaded, &control);
 }
 
 fn settled_inputs(inputs: FrameInputs) -> FrameInputs {
