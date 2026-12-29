@@ -1152,6 +1152,10 @@ impl RulesRow {
 }
 
 impl MarkedNothingRows {
+    fn adjusted(&self, contact: MetAs, row: Row<MetAs, HoldUntilRun>) -> Row<MetAs, HoldUntilRun> {
+        adjusted(row, self.contact_override(contact), marked_nothing_act)
+    }
+
     fn contact_override(&self, contact: MetAs) -> Option<&RuleRow> {
         match contact {
             MetAs::Bomb => &self.bomb,
@@ -1177,9 +1181,9 @@ fn rules(given: Option<&RulesRow>) -> Rules {
         .families
         .map(|family, row| adjusted(row, supplied.family_override(family), family_act));
     let marked_nothing = match &supplied.marked_nothing {
-        Some(authored) => defaults.marked_nothing.map(|contact, row| {
-            adjusted(row, authored.contact_override(contact), marked_nothing_act)
-        }),
+        Some(authored) => defaults
+            .marked_nothing
+            .map(|contact, row| authored.adjusted(contact, row)),
         None => defaults.marked_nothing,
     };
     Rules {

@@ -317,16 +317,24 @@ const fn mounted_scroll(place: &Place) -> Option<&ScrollReaction> {
 }
 
 fn check_stand_ins(cells: &RoomCells) -> Result<(), ScrollUnsupported> {
-    let mut visited: Vec<Option<usize>> = std::iter::repeat_n(None, cells.cells().len()).collect();
-    let refusal = cells
+    let unvisited = std::iter::repeat_n(None, cells.cells().len()).collect();
+    let mut stand_ins = cells
         .cells()
         .iter()
         .enumerate()
-        .filter(|(_, tile)| matches!(tile.kind, CellKind::StandIn(_)))
-        .find_map(|(origin, _)| stand_in_refusal(cells, origin, &mut visited));
-    match refusal {
+        .filter(|(_, tile)| matches!(tile.kind, CellKind::StandIn(_)));
+    let _visited = stand_ins.try_fold(unvisited, |seen, (at, _)| visit_from(cells, at, seen))?;
+    Ok(())
+}
+
+fn visit_from(
+    cells: &RoomCells,
+    origin: usize,
+    mut visited: Vec<Option<usize>>,
+) -> Result<Vec<Option<usize>>, ScrollUnsupported> {
+    match stand_in_refusal(cells, origin, &mut visited) {
         Some(unsupported) => Err(unsupported),
-        None => Ok(()),
+        None => Ok(visited),
     }
 }
 
