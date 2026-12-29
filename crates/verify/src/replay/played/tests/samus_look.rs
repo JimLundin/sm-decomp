@@ -9,7 +9,7 @@ use rooms::doors::{Doors, PassagePublication};
 
 use crate::replay::played::{
     self, Outcome, Run,
-    rows::{Playback, Turn},
+    rows::{Playback, Replay, Turn},
 };
 
 use super::{RoomFixture, diagnostic};
@@ -42,13 +42,13 @@ fn named_look_changes_the_pending_and_published_played_body() -> Result<(), Outc
     let mut base = station_run(plain_station, seeded);
     let controller = played::seed_controller(&seed)?;
     let mut pending = None;
-    for played in rows.replay(Playback::new(
+    let mut replay = Replay::new(Playback::new(
         seed,
         controller,
         SEED.saturating_add(1)..=LOOK_CUT.saturating_add(1),
-    )) {
-        let joined = played?;
-        let turn = joined.turn();
+    ));
+    for cut in replay.cuts() {
+        let turn = replay.turn_at(&mut rows, cut)?;
         pending = if turn.cut == LOOK_CUT {
             Some(compare_look(&mut base, mounted_station, &pack, turn)?)
         } else {
@@ -287,11 +287,11 @@ fn check_station_picture(
         switched,
         restored,
     };
-    for played in rows.replay(Playback::new(previous, controller, SEED + 1..=LOOK_CUT + 1)) {
-        let joined = played?;
-        let turn = joined.turn();
+    let mut replay = Replay::new(Playback::new(previous, controller, SEED + 1..=LOOK_CUT + 1));
+    for cut in replay.cuts() {
+        let turn = replay.turn_at(&mut rows, cut)?;
         if turn.cut >= LOOK_CUT {
-            looks.advance(&mut run, &turn)?;
+            looks.advance(&mut run, turn)?;
             looks.compare_pictures(turn.cut)?;
         }
     }
@@ -305,7 +305,7 @@ struct StationLooks {
 }
 
 impl StationLooks {
-    fn advance(&mut self, run: &mut Run, turn: &Turn<'_>) -> Result<(), Outcome> {
+    fn advance(&mut self, run: &mut Run, turn: &Turn) -> Result<(), Outcome> {
         use game::production::SceneFrame;
         run.replace_production(self.plain.clone());
         let passing = run.room_work(turn)?;
@@ -395,7 +395,7 @@ fn compare_look(
     base: &mut Run,
     admission: &RoomAdmission,
     pack: &Pack,
-    turn: Turn<'_>,
+    turn: &Turn,
 ) -> Result<PendingLook<Run>, Outcome> {
     let origin = base.clone();
     let saved = origin.production.save().unwrap();
@@ -420,8 +420,8 @@ fn compare_look(
     let mut plain_pending = origin.clone();
     let mut mounted_pending = mounted.clone();
     assert_eq!(origin.view()?.state.passage.doors, Doors::Play);
-    let inputs = origin.room_inputs(&turn, &Doors::Play)?;
-    let passing = plain_pending.room_work(&turn)?;
+    let inputs = origin.room_inputs(turn, &Doors::Play)?;
+    let passing = plain_pending.room_work(turn)?;
     let hud = played::hud::frame(&origin.room.as_ref().unwrap().hud, turn.controller);
     assert_eq!(passing.timing.publishes, PassagePublication::Publishes);
     let publication = mounted.advance_room(
@@ -430,7 +430,7 @@ fn compare_look(
             passing: &passing,
             hud,
         },
-        &turn,
+        turn,
     )?;
     assert_eq!(publication.blackout, None);
     let mut published = publication.room;
@@ -456,8 +456,8 @@ fn compare_look(
         passing: &held,
         hud,
     };
-    let _ = plain_pending.advance_room(prepare, &turn)?;
-    let RoomOutput { room: prepared, .. } = mounted_pending.advance_room(prepare, &turn)?;
+    let _ = plain_pending.advance_room(prepare, turn)?;
+    let RoomOutput { room: prepared, .. } = mounted_pending.advance_room(prepare, turn)?;
     assert_eq!(prepared.samus_body.as_ref(), Some(&published_span));
     same_gameplay(&plain_pending, &mounted_pending, LOOK_CUT);
     let spans = LookSpans {
@@ -676,7 +676,7 @@ fn check_vram(
 fn pending_turn(
     base: &mut Run,
     pending: Option<PendingLook<Run>>,
-    turn: Turn<'_>,
+    turn: &Turn,
 ) -> Result<Option<PendingLook<Run>>, Outcome> {
     let _ = turn.advance(base)?;
     pending
@@ -684,7 +684,7 @@ fn pending_turn(
         .transpose()
 }
 
-fn continue_pending(look: &mut PendingLook<Run>, turn: Turn<'_>) -> Result<(), Outcome> {
+fn continue_pending(look: &mut PendingLook<Run>, turn: &Turn) -> Result<(), Outcome> {
     let PendingLook {
         plain_pending: plain,
         mounted_pending: mounted,

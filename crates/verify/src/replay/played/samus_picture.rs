@@ -201,7 +201,7 @@ enum BodyPicture {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn ordinary_samus_strips_publish_through_restore() -> Result<(), Outcome> {
-    use super::{Run, ordinary, rows::Playback, seed_controller};
+    use super::{Run, ordinary, rows::Playback, rows::Replay, seed_controller};
 
     let sources = super::tests::sources();
     let lock = super::read_lock(&sources)?;
@@ -226,11 +226,10 @@ fn ordinary_samus_strips_publish_through_restore() -> Result<(), Outcome> {
     })
     .map_err(|_| data_failure(Some(6), "ordinary Samus live strip seed"))?;
     let controller = seed_controller(&seed)?;
-    let changed = rows
-        .replay(Playback::new(seed, controller, 7..=15))
-        .try_fold(0_usize, |changed, cut| {
-            strip_turn(&mut run, strips, changed, &cut?.turn())
-        })?;
+    let mut replay = Replay::new(Playback::new(seed, controller, 7..=15));
+    let changed = replay.cuts().try_fold(0_usize, |changed, cut| {
+        strip_turn(&mut run, strips, changed, replay.turn_at(&mut rows, cut)?)
+    })?;
     assert_ne!(changed, 0, "the native run must change a Samus strip");
     super::tests::diagnostic(&format!(
         "ORDINARY SAMUS STRIPS row={row} cuts=7..15 changed={changed} restored=9"
@@ -287,7 +286,7 @@ impl ComparedStrip {
             );
     }
 
-    fn compare(&self, turn: &super::rows::Turn<'_>, video: &Video) -> Result<StripChange, Outcome> {
+    fn compare(&self, turn: &super::rows::Turn, video: &Video) -> Result<StripChange, Outcome> {
         let expected = turn
             .current
             .vram
@@ -313,7 +312,7 @@ fn strip_turn(
     run: &mut super::Run,
     strips: &[ComparedStrip],
     changed: usize,
-    turn: &super::rows::Turn<'_>,
+    turn: &super::rows::Turn,
 ) -> Result<usize, Outcome> {
     let _ = turn.advance_checked(run)?;
     let video = &run.view()?.video.video;

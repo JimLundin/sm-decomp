@@ -338,14 +338,13 @@ pub(crate) fn run(
     }?;
     let mut restored = runner::Continuations::new();
     let controller = super::Controller::seeded(&seed.wram)?;
-    for played in inputs.replay(super::rows::Playback::new(
+    let mut replay = crate::replay::played::rows::Replay::new(super::rows::Playback::new(
         seed,
         controller,
         start.saturating_add(1)..=case.end.cut_inclusive,
-    )) {
-        let joined = played?;
-        let turn = joined.turn();
-        let cut = turn.cut;
+    ));
+    for cut in replay.cuts() {
+        let turn = replay.turn_at(&mut inputs, cut)?;
         let prior = cut.saturating_sub(1);
         let bytes = canonical::try_to_bytes(&state)
             .map_err(|_| Outcome::CheckpointFailure { cut: prior })?;

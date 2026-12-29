@@ -1,4 +1,4 @@
-use crate::replay::played::rows::Playback;
+use crate::replay::played::rows::{Playback, Replay};
 
 use super::room_video::shaft_back_offset;
 use super::{Run, Stop, contact, fight_picture, open_rows, read_lock, ridley, seed_controller};
@@ -210,15 +210,15 @@ const ROOM_OUTPUTS: &[RoomOutput] = &[
 ];
 
 impl RoomOutput {
-    fn recorded(&self, turn: super::rows::Turn<'_>) -> Result<Observation, Outcome> {
+    fn recorded(&self, turn: &super::rows::Turn) -> Result<Observation, Outcome> {
         match self.kind {
             RoomOutputKind::PassageMusic => {
                 let requests =
                     music_request::QueueEntry::appended(&turn.previous.wram, &turn.current.wram)?;
                 Observation::encoded(self.field, &requests)
             }
-            RoomOutputKind::ShaftBg2Prepared => prepared_scroll(self.field, turn.current),
-            RoomOutputKind::ShaftBg2Scroll => latched_scroll(self.field, turn.current),
+            RoomOutputKind::ShaftBg2Prepared => prepared_scroll(self.field, &turn.current),
+            RoomOutputKind::ShaftBg2Scroll => latched_scroll(self.field, &turn.current),
         }
     }
 
@@ -310,12 +310,10 @@ fn room_outputs(
         mut rows,
         playback,
     } = room.playback(case);
-    let mut replay = rows.replay(playback);
-    replay.advance_before(&mut live, first)?;
-    for played in replay {
-        let joined = played?;
-        let turn = joined.turn();
-        let cut = turn.cut;
+    let mut replay = Replay::new(playback);
+    replay.advance_before(&mut rows, &mut live, first)?;
+    for cut in replay.cuts() {
+        let turn = replay.turn_at(&mut rows, cut)?;
         let checkpoint = if case.checkpoints == Checkpoints::Required {
             Some(live.restore_room(cut)?)
         } else {
@@ -504,10 +502,9 @@ fn warning(room: AdmittedRoom, case: &Case, result: &mut runner::Receipt) -> Res
         mut rows,
         playback,
     } = room.playback(case);
-    for played in rows.replay(playback) {
-        let joined = played?;
-        let turn = joined.turn();
-        let cut = turn.cut;
+    let mut replay = Replay::new(playback);
+    for cut in replay.cuts() {
+        let turn = replay.turn_at(&mut rows, cut)?;
         let held = run
             .warning_picture
             .held(&run.played.content().door_program, &run.view()?)?;

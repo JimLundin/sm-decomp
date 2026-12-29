@@ -1,5 +1,5 @@
 use crate::replay::played::ReplayStop;
-use crate::replay::played::rows::Playback;
+use crate::replay::played::rows::{Playback, Replay};
 
 use super::{Observation, Outcome, Run, frame, ridley, seed_controller};
 use crate::replay::ordinary;
@@ -209,14 +209,15 @@ fn all_flyby_looks_publish_the_cartridge_tiles_into_the_live_room() {
         initial: expected_origin.vram.clone(),
     };
     let unseen = ShownLooks { baby: 0, wings: 0 };
-    let shown = rows
-        .replay(Playback::new(
-            expected_origin.clone(),
-            seed_controller(&expected_origin).unwrap(),
-            1158..=1270,
-        ))
+    let mut replay = Replay::new(Playback::new(
+        expected_origin.clone(),
+        seed_controller(&expected_origin).unwrap(),
+        1158..=1270,
+    ));
+    let shown = replay
+        .cuts()
         .try_fold(unseen, |shown, cut| {
-            shown.after(&mut run, cut?.turn(), &baseline)
+            shown.after(&mut run, replay.turn_at(&mut rows, cut)?, &baseline)
         })
         .unwrap();
     assert_eq!(
@@ -243,7 +244,7 @@ impl ShownLooks {
     fn after(
         self,
         run: &mut Run,
-        turn: super::Turn<'_>,
+        turn: &super::Turn,
         baseline: &Baseline,
     ) -> Result<Self, Outcome> {
         let _ = run.flyby_scoped_turn(turn)?;
@@ -254,18 +255,13 @@ impl ShownLooks {
         }
     }
 
-    fn compared(
-        self,
-        run: &Run,
-        turn: super::Turn<'_>,
-        baseline: &Baseline,
-    ) -> Result<Self, Outcome> {
+    fn compared(self, run: &Run, turn: &super::Turn, baseline: &Baseline) -> Result<Self, Outcome> {
         let finished = frame::seed(&turn.previous.wram)?.finished_frames;
         let baby_look = [0, 1, 2, 1]
-            .get(native_beat(&turn, 0x802c))
+            .get(native_beat(turn, 0x802c))
             .copied()
             .unwrap();
-        let wing_look = native_beat(&turn, 0x802e);
+        let wing_look = native_beat(turn, 0x802e);
         let live = run.view()?.video.video.memory.vram.as_slice();
         let check = |patches: &[TilePatch]| {
             compare_patches(patches, live, &baseline.initial, turn.cut);
@@ -286,7 +282,7 @@ impl ShownLooks {
     }
 }
 
-fn native_beat(turn: &super::Turn<'_>, address: usize) -> usize {
+fn native_beat(turn: &super::Turn, address: usize) -> usize {
     let bytes = turn
         .current
         .wram

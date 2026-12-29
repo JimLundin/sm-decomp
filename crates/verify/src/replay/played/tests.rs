@@ -84,7 +84,7 @@ pub(super) fn write_words(vram: &mut game::state::video::Vram, at: usize, words:
         .copy_from_slice(words);
 }
 
-use crate::replay::played::rows::Playback;
+use crate::replay::played::rows::{Playback, Replay};
 
 #[test]
 fn a_refused_write_cannot_restore_as_a_valid_empty_checkpoint() {
@@ -1383,10 +1383,11 @@ fn first_spin_offers_the_equipped_cue() {
         mut rows,
         playback,
     } = at_station(ROW, 1..=103);
-    let spin = rows
-        .replay(playback)
+    let mut replay = Replay::new(playback);
+    let spin = replay
+        .cuts()
         .try_fold(None, |previous, cut| {
-            later_spin(previous, &mut run, cut?.turn())
+            later_spin(previous, &mut run, replay.turn_at(&mut rows, cut)?)
         })
         .unwrap()
         .expect("the first spin must occur");
@@ -1397,7 +1398,7 @@ fn first_spin_offers_the_equipped_cue() {
 fn later_spin(
     previous: Option<u64>,
     run: &mut super::Run,
-    turn: super::rows::Turn<'_>,
+    turn: &super::rows::Turn,
 ) -> Result<Option<u64>, super::Outcome> {
     assert_eq!(previous, None, "spin began before the last cut");
     first_spin(run, turn)
@@ -1405,14 +1406,14 @@ fn later_spin(
 
 fn first_spin(
     run: &mut super::Run,
-    turn: super::rows::Turn<'_>,
+    turn: &super::rows::Turn,
 ) -> Result<Option<u64>, super::Outcome> {
     use player::pose::{Action, Sprite, Turn};
     let mut restored = run.restore_room(turn.cut.saturating_sub(1))?;
     let state = run.view()?.state;
     let before = state.samus;
     let energy = state.health.energy.whole;
-    let inputs = run.room_inputs(&turn, &state.passage.doors)?;
+    let inputs = run.room_inputs(turn, &state.passage.doors)?;
     let direct = turn.advance(run)?;
     turn.check_continuation(&mut restored, run, &direct)?;
     let after = run.view()?.state.samus.figure;
@@ -1577,7 +1578,7 @@ fn contact_step(
     run: &mut super::Run,
     queue: &sound::State,
     steps: ContactSteps,
-    turn: &super::rows::Turn<'_>,
+    turn: &super::rows::Turn,
 ) -> Result<ContactSteps, super::Outcome> {
     let output = turn.advance_checked(run)?;
     assert!(
@@ -1633,10 +1634,11 @@ fn ordinary_running_carries_contact_and_first_wrap() {
     };
     let controller = super::seed_controller(&seed).unwrap();
     let start = ContactSteps::starting(current_contact(&run));
-    let steps = rows
-        .replay(Playback::new(seed, controller, 7..=15))
+    let mut replay = Replay::new(Playback::new(seed, controller, 7..=15));
+    let steps = replay
+        .cuts()
         .try_fold(start, |steps, cut| {
-            contact_step(&mut run, &queue, steps, &cut?.turn())
+            contact_step(&mut run, &queue, steps, replay.turn_at(&mut rows, cut)?)
         })
         .unwrap();
     assert_eq!(steps.holds, 5);
@@ -1700,7 +1702,7 @@ fn has_door_advanced(previous: &[u8], current: &[u8], index: u16) -> bool {
         && counter.read(current).unwrap() == counter.read(previous).unwrap().wrapping_add(1)
 }
 
-fn ceres_door_turns(turn: &super::rows::Turn<'_>) -> Result<usize, super::Outcome> {
+fn ceres_door_turns(turn: &super::rows::Turn) -> Result<usize, super::Outcome> {
     use crate::replay::ceres;
 
     let previous = &turn.previous.wram;
@@ -1717,7 +1719,7 @@ fn ceres_door_turns(turn: &super::rows::Turn<'_>) -> Result<usize, super::Outcom
 fn compare_passage_fade(
     state: &game::production::played::State,
     clock: game::production::played::frame::State,
-    turn: &super::rows::Turn<'_>,
+    turn: &super::rows::Turn,
 ) -> Result<(), super::Outcome> {
     let expected_fade = native_fade(turn)?;
     let actual_fade = played_fade(&state.passage.doors);
@@ -1740,11 +1742,9 @@ fn compare_passage_fade(
     Ok(())
 }
 
-fn native_fade(
-    turn: &super::rows::Turn<'_>,
-) -> Result<Option<rooms::doors::Phase>, super::Outcome> {
+fn native_fade(turn: &super::rows::Turn) -> Result<Option<rooms::doors::Phase>, super::Outcome> {
     use rooms::doors::{FadeTime, Phase};
-    let read = |at| super::shaft_native::word(turn.current, at);
+    let read = |at| super::shaft_native::word(&turn.current, at);
     Ok(if read(0x0998)? == 11 {
         match read(0x099c)? {
             0xe2db => Some(Phase::Darkening(FadeTime(read(0xc400)?))),
@@ -1769,7 +1769,7 @@ fn played_fade(doors: &rooms::doors::Doors) -> Option<rooms::doors::Phase> {
 
 fn check_passage_turn(
     run: &mut super::Run,
-    turn: &super::rows::Turn<'_>,
+    turn: &super::rows::Turn,
     windows: &[std::ops::RangeInclusive<u64>],
 ) -> Result<(), super::Outcome> {
     let output = turn.advance(run)?.outputs;
@@ -1808,8 +1808,10 @@ fn replay_passage_turns(cases: &[PassageRecording]) {
         let witnesses = rows.witnesses().unwrap();
         let mut run = super::Run::from_record(&seed, &content, &witnesses).unwrap();
         let controller = super::seed_controller(&seed).unwrap();
-        for played in rows.replay(Playback::new(seed, controller, 1..=end)) {
-            check_passage_turn(&mut run, &played.unwrap().turn(), windows).unwrap();
+        let mut replay = Replay::new(Playback::new(seed, controller, 1..=end));
+        for cut in replay.cuts() {
+            let turn = replay.turn_at(&mut rows, cut).unwrap();
+            check_passage_turn(&mut run, turn, windows).unwrap();
         }
     }
 }
@@ -1928,8 +1930,10 @@ fn check_room_offers(row: &str, cut: u64, offers: [sound::EffectOfferResult; 2])
             .map(|group, sender| offered_sender(&offers, group, sender)),
         ..ready
     };
-    for played in rows.replay(playback) {
-        let out = played.unwrap().turn().advance_checked(&mut run).unwrap();
+    let mut replay = Replay::new(playback);
+    for played in replay.cuts() {
+        let turn = replay.turn_at(&mut rows, played).unwrap();
+        let out = turn.advance_checked(&mut run).unwrap();
         assert_eq!(out.effects, offers, "{row} at {cut}");
         assert_eq!(run.view().unwrap().state.sender, expected, "{row} at {cut}");
     }

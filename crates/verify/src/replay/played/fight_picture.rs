@@ -101,10 +101,9 @@ pub(crate) fn run(
         mut rows,
         playback,
     } = room.playback(case);
-    for played in rows.replay(playback) {
-        let joined = played?;
-        let turn = joined.turn();
-        let cut = turn.cut;
+    let mut replay = crate::replay::played::rows::Replay::new(playback);
+    for cut in replay.cuts() {
+        let turn = replay.turn_at(&mut rows, cut)?;
         let append = appends.iter().find(|append| append.cut == cut);
         let video = &run.view()?.video.video;
         let held = append
@@ -145,7 +144,7 @@ pub(crate) fn run(
 fn scoped_fields(
     current: &mut super::Run,
     scope: super::PictureScope,
-    turn: super::rows::Turn<'_>,
+    turn: &super::rows::Turn,
 ) -> Result<Vec<Observation>, Outcome> {
     current.scope_pictures(scope);
     turn.fields(current)
@@ -154,7 +153,7 @@ fn scoped_fields(
 fn resumed_kept(
     resumed: &mut super::Run,
     live: &super::Run,
-    turn: super::rows::Turn<'_>,
+    turn: &super::rows::Turn,
     fields: &[Observation],
 ) -> Result<Vec<Observation>, Outcome> {
     let cut = turn.cut;

@@ -1,6 +1,6 @@
 use super::{
     Run, Stop, ceres_doors, compare, comparison_failure, frame, is_finished, played, quake, ridley,
-    rows::{Playback, Rows, SeededCuts, Turn},
+    rows::{Playback, Replay, Rows, SeededCuts, Turn},
     seed_controller,
 };
 use crate::replay::played::ReplayStop;
@@ -39,9 +39,9 @@ impl Run {
         let prepared = self.prepare_flyby_origin(rows, previous, ready)?;
         let mut held = self.flyby_held(&prepared)?;
         let controller = super::Controller::seeded(&prepared.wram)?;
-        for played in rows.replay(Playback::new(prepared, controller, cuts)) {
-            let joined = played?;
-            let turn = joined.turn();
+        let mut replay = Replay::new(Playback::new(prepared, controller, cuts));
+        for cut in replay.cuts() {
+            let turn = replay.turn_at(rows, cut)?;
             let restored = self.restore_room(turn.cut)?;
             let compared = self.flyby_scoped_turn(turn)?;
             self.compare_flyby_checkpoint(restored, turn, &compared)?;
@@ -102,7 +102,7 @@ impl Run {
     fn compare_flyby_checkpoint(
         &self,
         mut restored: Self,
-        turn: Turn<'_>,
+        turn: &Turn,
         direct: &FlybyCut,
     ) -> Result<(), Outcome> {
         let replayed = restored
@@ -146,15 +146,10 @@ impl Run {
         }
     }
 
-    fn flyby_scoped_turn(
-        &mut self,
-        Turn {
-            previous,
-            current,
-            cut,
-            ..
-        }: Turn<'_>,
-    ) -> Result<FlybyCut, Outcome> {
+    fn flyby_scoped_turn(&mut self, turn: &Turn) -> Result<FlybyCut, Outcome> {
+        let previous = &turn.previous;
+        let current = &turn.current;
+        let cut = turn.cut;
         if !is_finished(previous) || !is_finished(current) {
             Err(data_failure(Some(cut), "complete flyby turn"))
         } else {

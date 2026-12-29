@@ -2,7 +2,7 @@
 
 use super::colours::visible;
 use super::return_timing::CutTiming;
-use super::rows::{Playback, Turn};
+use super::rows::{Playback, Replay, Turn};
 use super::{Sources, frame, movement};
 use crate::replay::result::Outcome;
 use game::state::video::CgramWord;
@@ -35,15 +35,14 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
         run: super::Run::from_record(&seed, &content, &witnesses)?,
         restored: None,
     };
-    let counts = rows
-        .replay(Playback::new(seed, controller, 1..=window.last))
-        .try_fold(
-            FadeCounts {
-                interrupted: 0,
-                prepared: 0,
-            },
-            |counts, played| replay.turn(fade, counts, &played?.turn()),
-        )?;
+    let mut played = Replay::new(Playback::new(seed, controller, 1..=window.last));
+    let counts = played.cuts().try_fold(
+        FadeCounts {
+            interrupted: 0,
+            prepared: 0,
+        },
+        |counts, cut| replay.turn(fade, counts, played.turn_at(&mut rows, cut)?),
+    )?;
     let FadeCounts {
         interrupted: early,
         prepared,
@@ -63,7 +62,7 @@ impl FadeRun {
         &mut self,
         fade: &super::witnesses::shaft::Fade,
         counts: FadeCounts,
-        turn: &Turn<'_>,
+        turn: &Turn,
     ) -> Result<FadeCounts, Outcome> {
         let timing = observed_timing(&self.run, turn)?;
         let direct = turn.advance(&mut self.run)?;
@@ -78,7 +77,7 @@ impl FadeRun {
     fn check(
         &mut self,
         fade: &super::witnesses::shaft::Fade,
-        turn: &Turn<'_>,
+        turn: &Turn,
         FadeStep { timing, direct }: FadeStep,
     ) -> Result<FadeWork, Outcome> {
         let Self { run, restored } = self;
@@ -155,7 +154,7 @@ impl FadeWork {
     }
 }
 
-fn observed_timing(run: &super::Run, turn: &Turn<'_>) -> Result<CutTiming, Outcome> {
+fn observed_timing(run: &super::Run, turn: &Turn) -> Result<CutTiming, Outcome> {
     let passage = &run.view()?.state.passage;
     let mut timing = run.return_timing;
     let work = timing.room_work(&passage.doors, turn, &run.witnesses.passages)?;
@@ -177,12 +176,13 @@ struct ShownColours {
 }
 
 fn compare(
-    turn: &Turn<'_>,
+    turn: &Turn,
     run: &super::Run,
     door: DoorTurn,
     fade: &super::witnesses::shaft::Fade,
 ) -> Result<(), Outcome> {
-    let &Turn { current, cut, .. } = turn;
+    let current = &turn.current;
+    let cut = turn.cut;
     compare_phase(run, current, cut)?;
     compare_held(run, current, cut)?;
     if cut < fade.first_palette {
@@ -291,13 +291,9 @@ fn native_colours(record: &FrameRecord, first: usize) -> Result<Vec<u16>, Outcom
     Ok(words.iter().copied().map(u16::from_le_bytes).collect())
 }
 
-fn colour_controls(
-    turn: &Turn<'_>,
-    colours: &ShownColours,
-    timing: CutTiming,
-) -> Result<(), Outcome> {
+fn colour_controls(turn: &Turn, colours: &ShownColours, timing: CutTiming) -> Result<(), Outcome> {
     assert_eq!(timing.publishes, PassagePublication::Publishes);
-    let shown = visible::shown(turn.current)?;
+    let shown = visible::shown(&turn.current)?;
     let (spare, _) = shown
         .iter()
         .enumerate()
@@ -307,7 +303,7 @@ fn colour_controls(
         palette: colours.palette.clone(),
         physical: with_spare_changed(&colours.physical, spare),
     };
-    compare_colours(turn.cut, turn.current, &spare_changed, timing)?;
+    compare_colours(turn.cut, &turn.current, &spare_changed, timing)?;
 
     let stale = ShownColours {
         palette: colours.palette.clone(),
@@ -319,7 +315,7 @@ fn colour_controls(
             .map(CgramWord),
     };
     assert_eq!(
-        compare_colours(turn.cut, turn.current, &stale, timing),
+        compare_colours(turn.cut, &turn.current, &stale, timing),
         Err(Outcome::Difference {
             cut: turn.cut,
             field: "doors.colours.published".into(),

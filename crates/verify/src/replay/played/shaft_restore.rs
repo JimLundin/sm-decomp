@@ -35,31 +35,24 @@ fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome
     for cut in start.saturating_add(1)..=SHAFT_START + 165 {
         let current = rows.record(cut)?;
         check_next_frame(&cursor.previous, &current);
-        let located = rows.place(cut)?;
-        let place = located.borrowed();
-        let turn = super::rows::Turn {
-            controller: cursor.controller,
-            previous: &cursor.previous,
-            current: &current,
-            cut,
-            place,
-        };
+        let place = rows.place(cut)?;
+        let turn = cursor.turn(current, cut, place);
         let direct = live.step_with_outputs(&turn)?;
         let outputs = &direct.outputs;
-        check_work_edge(place, &current, outputs);
+        check_work_edge(turn.place.borrowed(), &turn.current, outputs);
         suffix_cuts = suffix_cuts.saturating_add(restored.len());
         check_checkpoints(&mut restored, &live, &turn, &direct)?;
         edges.observe(cut, outputs);
-        if place == RowLocation::new(SHAFT, 163) {
+        if turn.place.borrowed() == RowLocation::new(SHAFT, 163) {
             check_admission(&live);
         }
-        if let Some(origin) = checkpoint_origin(place) {
+        if let Some(origin) = checkpoint_origin(turn.place.borrowed()) {
             restored.push(Restored {
                 origin,
                 run: live.restore_room(cut)?,
             });
         }
-        cursor.finish(current);
+        cursor.finish(turn.current);
     }
     report_checkpoints(&edges, restored.len(), suffix_cuts);
     Ok(())
@@ -116,7 +109,7 @@ fn check_next_frame(previous: &oracle_record::FrameRecord, current: &oracle_reco
 fn check_checkpoints(
     restored: &mut [Restored],
     live: &Run,
-    turn: &super::rows::Turn<'_>,
+    turn: &super::rows::Turn,
     direct: &super::TurnOutput,
 ) -> Result<(), Outcome> {
     for checkpoint in restored {
@@ -131,7 +124,7 @@ fn check_restored(
         run,
     }: &mut Restored,
     live: &Run,
-    turn: &super::rows::Turn<'_>,
+    turn: &super::rows::Turn,
     direct: &super::TurnOutput,
 ) -> Result<(), Outcome> {
     let RowLocation {
@@ -141,7 +134,7 @@ fn check_restored(
     let RowLocation {
         row,
         local_cut: local,
-    } = turn.place;
+    } = turn.place.borrowed();
     let super::TurnOutput {
         fields: replayed,
         outputs: effects,

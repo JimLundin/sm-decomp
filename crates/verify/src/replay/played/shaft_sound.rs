@@ -201,8 +201,10 @@ pub(crate) fn run(
         mut rows,
         playback,
     } = room.playback(case);
-    for played in rows.replay(playback) {
-        sender.turn(&mut live, played?.turn(), result)?;
+    let mut replay = crate::replay::played::rows::Replay::new(playback);
+    for cut in replay.cuts() {
+        let turn = replay.turn_at(&mut rows, cut)?;
+        sender.turn(&mut live, turn, result)?;
     }
     Ok(())
 }
@@ -217,7 +219,7 @@ impl SenderReplay {
     fn turn(
         &mut self,
         live: &mut Run,
-        turn: Turn<'_>,
+        turn: &Turn,
         result: &mut runner::Receipt,
     ) -> Result<(), Outcome> {
         let cut = turn.cut;
@@ -294,14 +296,14 @@ impl SenderVisit {
 fn compare_sender(
     live: &Run,
     restored: &mut Run,
-    turn: Turn<'_>,
+    turn: &Turn,
     direct: &TurnOutput,
 ) -> Result<SenderVisit, Outcome> {
     let cut = turn.cut;
-    let Some(_) = live.witnesses.shaft()?.sound(turn.place) else {
+    let Some(_) = live.witnesses.shaft()?.sound(turn.place.borrowed()) else {
         return Err(data_failure(Some(cut), "shaft sender reply trace"));
     };
-    let visit = super::shaft_native::sound_visit(turn.previous, turn.current)?;
+    let visit = super::shaft_native::sound_visit(&turn.previous, &turn.current)?;
     let observed = expected(&turn.current.wram, visit, cut)?;
     compared(
         cut,

@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use crate::replay::played::{rows::Playback, seed_controller, tests::RoomFixture};
+use crate::replay::played::{rows::Playback, rows::Replay, seed_controller, tests::RoomFixture};
 
 use super::{
     ContentsProgress, ContentsWork, CutTiming, Doors, Passage, PassagePublication, PassageTiming,
@@ -188,9 +188,9 @@ fn the_room_set_checkpoint_keeps_population_placement_pending() {
     let (mut live, mut rows, seed) = fixture.start(CONTENTS_ROW, 0).unwrap();
     let controller = seed_controller(&seed).unwrap();
     let mut restored = None;
-    for played in rows.replay(Playback::new(seed, controller, 1..=279)) {
-        let joined = played.unwrap();
-        let turn = joined.turn();
+    let mut replay = Replay::new(Playback::new(seed, controller, 1..=279));
+    for cut in replay.cuts() {
+        let turn = replay.turn_at(&mut rows, cut).unwrap();
         let live_output = turn.advance(&mut live).unwrap();
         if let Some(replayed) = restored.as_mut() {
             turn.check_continuation(replayed, &live, &live_output)
@@ -308,8 +308,10 @@ fn check_vent(
 ) -> Result<(), crate::replay::result::Outcome> {
     let (mut live, mut rows, seed) = fixture.start(case.archive, 0)?;
     let controller = seed_controller(&seed)?;
-    for played in rows.replay(Playback::new(seed, controller, 1..=case.replay_end)) {
-        case.check_turn(&mut live, &played?.turn())?;
+    let mut replay = Replay::new(Playback::new(seed, controller, 1..=case.replay_end));
+    for cut in replay.cuts() {
+        let turn = replay.turn_at(&mut rows, cut)?;
+        case.check_turn(&mut live, turn)?;
     }
     Ok(())
 }
@@ -318,7 +320,7 @@ impl VentPopulationCase {
     fn check_turn(
         &self,
         live: &mut crate::replay::played::Run,
-        turn: &crate::replay::played::rows::Turn<'_>,
+        turn: &crate::replay::played::rows::Turn,
     ) -> Result<(), crate::replay::result::Outcome> {
         let &Self {
             archive: row,
@@ -375,9 +377,7 @@ fn an_unlisted_passage_has_no_default_timing() {
         ..seeded
     };
     let controller = seed_controller(&seed).unwrap();
-    let result = rows
-        .replay(Playback::new(seed, controller, 1..=95))
-        .advance(&mut live);
+    let result = Replay::new(Playback::new(seed, controller, 1..=95)).advance(&mut rows, &mut live);
     assert_eq!(
         result,
         Err(Outcome::Unsupported {

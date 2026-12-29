@@ -451,13 +451,7 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
     for cut in 1..=434 {
         let current = rows.record(cut)?;
         let place = rows.place(cut)?;
-        let turn = Turn {
-            controller: cursor.controller,
-            previous: &cursor.previous,
-            current: &current,
-            cut,
-            place: place.borrowed(),
-        };
+        let turn = cursor.turn(current, cut, place);
         let prior = if cut > 224 {
             Some(super::HeldHall {
                 video: Box::new(run.view()?.video.clone()),
@@ -477,12 +471,12 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
             );
             run.pair_gameplay(Witness::new(&run, cut, Some(front))?);
         }
-        cursor.finish(current);
+        cursor.finish(turn.current);
     }
     report_shaft_pair(run, checked_pictures)
 }
 
-fn hall_picture(run: &Run, turn: &Turn<'_>, held: &super::HeldHall) -> Result<usize, Outcome> {
+fn hall_picture(run: &Run, turn: &Turn, held: &super::HeldHall) -> Result<usize, Outcome> {
     let selected = Selection::at(&run.witnesses, turn)?;
     check_hall_publication(held, run, turn, selected.writer)?;
     let retained = usize::from(run.witnesses.shaft()?.locked_prefix);
@@ -539,13 +533,7 @@ fn carried_passage_jump_history_without_front_scroll_writes() -> Result<(), Outc
     for cut in 1..=331 {
         let current = rows.record(cut)?;
         let place = rows.place(cut)?;
-        let turn = Turn {
-            controller: cursor.controller,
-            previous: &cursor.previous,
-            current: &current,
-            cut,
-            place: place.borrowed(),
-        };
+        let turn = cursor.turn(current, cut, place);
         let _ = turn.fields(&mut run)?;
         if cut >= 171 {
             history_checks = history_checks.saturating_add(check_jump(&turn, &run)?);
@@ -553,7 +541,7 @@ fn carried_passage_jump_history_without_front_scroll_writes() -> Result<(), Outc
         if cut == 291 {
             restore_front_pair(&mut run, cut)?;
         }
-        cursor.finish(current);
+        cursor.finish(turn.current);
     }
     report_jump_coverage(run, history_checks)
 }
@@ -612,7 +600,7 @@ fn restore_front_pair(run: &mut Run, cut: u64) -> Result<(), Outcome> {
     Ok(())
 }
 
-fn check_jump(turn: &Turn<'_>, run: &Run) -> Result<usize, Outcome> {
+fn check_jump(turn: &Turn, run: &Run) -> Result<usize, Outcome> {
     use crate::replay::{compare::compare, played::samus};
     let keep = |field: &crate::replay::compare::Observation| {
         matches!(
@@ -656,16 +644,10 @@ fn fresh_arrival_keeps_transfer_progress_with_display_discarded() -> Result<(), 
     for cut in 1..=222 {
         let current = rows.record(cut)?;
         let place = rows.place(cut)?;
-        let _ = Turn {
-            controller: cursor.controller,
-            previous: &cursor.previous,
-            current: &current,
-            cut,
-            place: place.borrowed(),
-        }
-        .fields(&mut run)?;
+        let turn = cursor.turn(current, cut, place);
+        let _ = turn.fields(&mut run)?;
         check_discarded_arrival(&run, &initial, cut)?;
-        cursor.finish(current);
+        cursor.finish(turn.current);
     }
     assert_ne!(
         run.view()?.state.arrival.arrival.room_preparation(),
@@ -743,18 +725,13 @@ fn paired_turn(
 ) -> Result<u64, Outcome> {
     let current = rows.record(cut)?;
     let place = rows.place(cut)?;
-    let turn = Turn {
-        controller: cursor.controller,
-        previous: &cursor.previous,
-        current: &current,
-        cut,
-        place: place.borrowed(),
-    };
+    let turn = cursor.turn(current, cut, place);
     let _ = turn
         .fields(run)
-        .inspect_err(|error| report_pair(cut, place.borrowed(), error))?;
-    cursor.finish(current);
-    Ok(place.local_cut)
+        .inspect_err(|error| report_pair(cut, turn.place.borrowed(), error))?;
+    let local = turn.place.local_cut;
+    cursor.finish(turn.current);
+    Ok(local)
 }
 
 fn report_pair(cut: u64, place: RowLocation<&str>, error: &Outcome) {
