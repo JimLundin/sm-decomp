@@ -180,10 +180,12 @@ fn checkpoint_loading_checks_energy_and_zebetite_bounds() {
         ),
         ([].as_slice(), "zebetites", above_zebetites),
     ] {
-        let invalid = match with_integer(&checkpoint, tables, key, bound) {
-            Some(invalid) => invalid,
-            None => panic!("no {tables:?} {key} in the checkpoint:\n{checkpoint}"),
-        };
+        let written = with_integer(&checkpoint, tables, key, bound);
+        assert_ne!(
+            written, None,
+            "no {tables:?} {key} in the checkpoint:\n{checkpoint}"
+        );
+        let invalid = written.expect("the checkpoint has the integer");
         assert_ne!(
             toml::from_str::<Progress>(&invalid).err(),
             None,

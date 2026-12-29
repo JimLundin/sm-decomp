@@ -442,10 +442,9 @@ struct Reader {
 
 impl Reader {
     fn take(&mut self, count: usize) -> Vec<u8> {
-        let rest = match self.bytes.get(count..) {
-            Some(rest) => rest.to_vec(),
-            None => panic!("the image ends before {count} more bytes"),
-        };
+        let after = self.bytes.get(count..).map(Vec::from);
+        assert_ne!(after, None, "the image ends before {count} more bytes");
+        let rest = after.expect("the image holds the bytes");
         self.bytes.truncate(count);
         core::mem::replace(&mut self.bytes, rest)
     }

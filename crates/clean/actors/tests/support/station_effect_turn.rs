@@ -64,7 +64,7 @@ struct RidleyRow {
     show: Option<ShowRow>,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct TailRow {
     pace: u8,
@@ -162,7 +162,11 @@ impl StationEffectVector {
             .as_ref()
             .map(|row| StationActor::Head(Box::new(HeadActor::Ridley(self.ridley(row, content)))));
         assert_eq!(self.ridley.is_some(), self.baby.is_some(), "{}", self.id);
-        assert!(self.tail.is_none() || self.ridley.is_some(), "{}", self.id);
+        let loose_tail = match self.ridley {
+            Some(_) => None,
+            None => self.tail.as_ref(),
+        };
+        assert_eq!(loose_tail, None, "{}", self.id);
         let doors_in_room = self
             .doors
             .iter()

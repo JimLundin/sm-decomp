@@ -59,10 +59,12 @@ fn view(Pair { x, y }: Pair<i32>) -> ViewPosition {
 }
 
 fn required<T>(value: Option<T>, at: &str, needed: &str) -> T {
-    match value {
-        Some(required) => required,
-        None => panic!("{at}: {needed}"),
-    }
+    assert_eq!(
+        value.as_ref().map(|_| needed),
+        Some(needed),
+        "{at}: {needed}"
+    );
+    value.expect("a required value")
 }
 
 fn service(cut: &Cut, at: &str) -> ViewPosition {
