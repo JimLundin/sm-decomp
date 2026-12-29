@@ -182,6 +182,25 @@ fn compare(
     fade: &super::witnesses::shaft::Fade,
 ) -> Result<(), Outcome> {
     let &Turn { current, cut, .. } = turn;
+    compare_phase(run, current, cut)?;
+    compare_held(run, current, cut)?;
+    if cut < fade.first_palette {
+        if door.runs.contains(Activity::Timer) == (cut == fade.timer_draw) {
+            Ok(())
+        } else {
+            Err(difference(cut, "doors.timer-draw"))
+        }
+    } else {
+        let view = run.view()?;
+        let colours = ShownColours {
+            palette: view.state.palette.clone(),
+            physical: view.video.video.memory.cgram,
+        };
+        compare_colours(cut, current, &colours, door.timing)
+    }
+}
+
+fn compare_phase(run: &super::Run<'_>, current: &FrameRecord, cut: u64) -> Result<(), Outcome> {
     let read = |at| super::shaft_native::word(current, at);
     let expected_phase = match read(0x099c)? {
         0xe29e => Some(Phase::Quieting {
@@ -192,12 +211,18 @@ fn compare(
         _ => None,
     }
     .ok_or_else(|| super::data_failure(Some(cut), "return door phase observation"))?;
-    (if matches!(&run.view()?.state.passage.doors, Doors::Passing(passage) if passage.phase == expected_phase)
-    {
+    let phase = match &run.view()?.state.passage.doors {
+        Doors::Passing(passage) => Some(passage.phase),
+        Doors::Play => None,
+    };
+    if phase == Some(expected_phase) {
         Ok(())
     } else {
         Err(difference(cut, "doors.phase"))
-    })?;
+    }
+}
+
+fn compare_held(run: &super::Run<'_>, current: &FrameRecord, cut: u64) -> Result<(), Outcome> {
     let expected_clock = frame::seed(&current.wram)?;
     (if run.view()?.clock.finished_frames == expected_clock.finished_frames {
         Ok(())
@@ -214,24 +239,10 @@ fn compare(
     } else {
         Err(difference(cut, "hud.countdown"))
     })?;
-    (if run.view()?.state.samus.movement.position == movement::seed(&current.wram)?.position {
+    if run.view()?.state.samus.movement.position == movement::seed(&current.wram)?.position {
         Ok(())
     } else {
         Err(difference(cut, "movement.position"))
-    })?;
-    if cut < fade.first_palette {
-        if door.runs.contains(Activity::Timer) == (cut == fade.timer_draw) {
-            Ok(())
-        } else {
-            Err(difference(cut, "doors.timer-draw"))
-        }
-    } else {
-        let view = run.view()?;
-        let colours = ShownColours {
-            palette: view.state.palette.clone(),
-            physical: view.video.video.memory.cgram,
-        };
-        compare_colours(cut, current, &colours, door.timing)
     }
 }
 
@@ -333,13 +344,15 @@ fn with_spare_changed(
     let changed: Vec<CgramWord> = physical
         .iter()
         .enumerate()
-        .map(|(slot, &CgramWord(word))| {
-            if slot == spare {
-                CgramWord(word ^ 1)
-            } else {
-                CgramWord(word)
-            }
-        })
+        .map(|(slot, &word)| flipped_at(spare, slot, word))
         .collect();
     changed.try_into().expect("spare colours")
+}
+
+const fn flipped_at(spare: usize, slot: usize, CgramWord(word): CgramWord) -> CgramWord {
+    if slot == spare {
+        CgramWord(word ^ 1)
+    } else {
+        CgramWord(word)
+    }
 }
