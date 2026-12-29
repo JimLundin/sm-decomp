@@ -46,9 +46,7 @@ struct Vector {
     after: Option<Snapshot>,
     sound: Option<WarningSound>,
     inputs: Option<Context>,
-    refill: Option<Refill>,
-    start: Option<PlayStart>,
-    ring_protection: Option<RingProtection>,
+    update: Option<OwnerUpdate>,
     protection_drawn: Option<ProtectionFrames>,
     rules: Option<RuleOverrides>,
     continues: Option<String>,
@@ -62,19 +60,19 @@ struct RuleOverrides {
     warning_threshold: WholeEnergy,
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct Refill {
     capacity: WholeEnergy,
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct PlayStart {
     energy: WholeEnergy,
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct RingProtection {
     frames: Option<ProtectionFrames>,
@@ -214,18 +212,20 @@ fn verify_frame(vector: &Vector, start: State) -> State {
     played.state
 }
 
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
 enum OwnerUpdate {
     Refill(Refill),
     Start(PlayStart),
-    Ring(RingProtection),
+    RingProtection(RingProtection),
 }
 
 impl OwnerUpdate {
-    const fn apply(&self, state: State) -> State {
+    const fn apply(self, state: State) -> State {
         match self {
             Self::Refill(refill) => state.refilled(refill.capacity),
             Self::Start(start) => State::start_of_play(start.energy),
-            Self::Ring(ring) => match ring.frames {
+            Self::RingProtection(ring) => match ring.frames {
                 Some(frames) => state.apply_ring_protection(frames),
                 None => state,
             },
@@ -233,7 +233,7 @@ impl OwnerUpdate {
     }
 }
 
-fn verify_owner_update(vector: &Vector, start: State, operation: &OwnerUpdate) -> State {
+fn verify_owner_update(vector: &Vector, start: State, operation: OwnerUpdate) -> State {
     let id = &vector.id;
     assert_eq!(start, State::from(vector.before), "{id} before");
     assert_eq!(vector.inputs, None, "{id} inputs");
@@ -254,16 +254,9 @@ fn verify_owner_update(vector: &Vector, start: State, operation: &OwnerUpdate) -
 }
 
 fn verify(vector: &Vector, start: State) -> State {
-    match (vector.refill, vector.start, vector.ring_protection) {
-        (None, None, None) => verify_frame(vector, start),
-        (Some(refill), None, None) => {
-            verify_owner_update(vector, start, &OwnerUpdate::Refill(refill))
-        }
-        (None, Some(play_start), None) => {
-            verify_owner_update(vector, start, &OwnerUpdate::Start(play_start))
-        }
-        (None, None, Some(ring)) => verify_owner_update(vector, start, &OwnerUpdate::Ring(ring)),
-        _ => panic!("{} has multiple owner updates", vector.id),
+    match vector.update {
+        None => verify_frame(vector, start),
+        Some(update) => verify_owner_update(vector, start, update),
     }
 }
 
@@ -273,12 +266,24 @@ fn check_inventory(modelled: &[&Vector], total: usize) {
     assert_eq!(
         modelled
             .iter()
-            .filter(|v| v.ring_protection.is_some())
+            .filter(|v| matches!(v.update, Some(OwnerUpdate::RingProtection(_))))
             .count(),
         3
     );
-    assert_eq!(modelled.iter().filter(|v| v.refill.is_some()).count(), 4);
-    assert_eq!(modelled.iter().filter(|v| v.start.is_some()).count(), 6);
+    assert_eq!(
+        modelled
+            .iter()
+            .filter(|v| matches!(v.update, Some(OwnerUpdate::Refill(_))))
+            .count(),
+        4
+    );
+    assert_eq!(
+        modelled
+            .iter()
+            .filter(|v| matches!(v.update, Some(OwnerUpdate::Start(_))))
+            .count(),
+        6
+    );
     let recorded: Vec<&str> = modelled
         .iter()
         .filter(|v| v.source == Source::Recorded)
@@ -361,9 +366,7 @@ fn integration_admission_metadata_is_not_model_coverage() {
             None
         );
         assert_eq!(vector.continues, None);
-        assert_eq!(vector.refill.map(|refill| refill.capacity), None);
-        assert_eq!(vector.start.map(|start| start.energy), None);
-        assert_eq!(vector.ring_protection.map(|ring| ring.frames), None);
+        assert_eq!(vector.update, None);
         let inputs = vector
             .inputs
             .as_ref()

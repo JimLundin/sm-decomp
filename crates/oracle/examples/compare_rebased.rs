@@ -81,32 +81,43 @@ fn compare(expected: &FrameRecord, actual: FrameRecord, id: &str) -> Result<(), 
 }
 
 fn differing_fields(expected: &FrameRecord, rebased: &FrameRecord) -> String {
-    let mut fields = Vec::new();
-    macro_rules! check {
-        ($($field:ident),+ $(,)?) => {
-            $(if expected.$field != rebased.$field {
-                fields.push(stringify!($field));
-            })+
-        };
+    [
+        differs("video_frame", &expected.video_frame, &rebased.video_frame),
+        differs("pad", &expected.pad, &rebased.pad),
+        differs("cut", &expected.cut, &rebased.cut),
+        differs(
+            "joypad_reads",
+            &expected.joypad_reads,
+            &rebased.joypad_reads,
+        ),
+        differs("wait_entry", &expected.wait_entry, &rebased.wait_entry),
+        differs("scan", &expected.scan, &rebased.scan),
+        differs("cpu", &expected.cpu, &rebased.cpu),
+        differs("wram", &expected.wram, &rebased.wram),
+        differs("vram", &expected.vram, &rebased.vram),
+        differs("cgram", &expected.cgram, &rebased.cgram),
+        differs("oam", &expected.oam, &rebased.oam),
+        differs("sram", &expected.sram, &rebased.sram),
+        differs("ppu", &expected.ppu, &rebased.ppu),
+        differs("apu_log", &expected.apu_log, &rebased.apu_log),
+        differs("hits", &expected.hits, &rebased.hits),
+    ]
+    .into_iter()
+    .flatten()
+    .collect::<Vec<&str>>()
+    .join(", ")
+}
+
+fn differs<'name, T: PartialEq>(
+    field: &'name str,
+    expected: &T,
+    rebased: &T,
+) -> Option<&'name str> {
+    if expected == rebased {
+        None
+    } else {
+        Some(field)
     }
-    check!(
-        video_frame,
-        pad,
-        cut,
-        joypad_reads,
-        wait_entry,
-        scan,
-        cpu,
-        wram,
-        vram,
-        cgram,
-        oam,
-        sram,
-        ppu,
-        apu_log,
-        hits,
-    );
-    fields.join(", ")
 }
 
 enum CandidateRow {

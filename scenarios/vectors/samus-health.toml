@@ -16,14 +16,13 @@
 # continues names a previous vector whose after equals this before; restoration
 # must preserve all State quantities. Unsupported has no after or sound and
 # requires no state mutation. Recorded source identity is resolved in decode.
-# refill = { capacity = c } makes the vector an owner's refill between frames
-# (EnergyRefilled), not an admitted frame: it has before, refill and after, and no
-# inputs, sound or protection_drawn.
-# start = { energy = e } makes the vector a start of play (PlayStarts), not an admitted
-# frame: it has before (the State the start replaces), start and after, and no inputs, sound
-# or protection_drawn.
-# ring_protection = { frames = n } checks a late grant on the State after the actor turn.
-# An empty ring_protection table checks an encounter with no grant. Both cases have
+# update names at most one owner update in place of an admitted frame.
+# update.refill = { capacity = c } makes the vector an owner's refill between frames
+# (EnergyRefilled): it has before, update and after, and no inputs, sound or protection_drawn.
+# update.start = { energy = e } makes the vector a start of play (PlayStarts): it has before
+# (the State the start replaces), update and after, and no inputs, sound or protection_drawn.
+# update.ring_protection = { frames = n } checks a late grant on the State after the actor
+# turn. An empty ring_protection table checks an encounter with no grant. Both cases have
 # before and after, with no frame inputs, warning sound or protection_drawn.
 # impact_worth, refill's capacity and start's energy are WholeEnergy counts 0..32767.
 
@@ -349,7 +348,7 @@ id = "R-flight-refills"
 source = "recorded"
 entries = ["EnergyRefilled"]
 before = { energy_whole = 24, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 0 }
-refill = { capacity = 99 }
+update.refill = { capacity = 99 }
 after = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 0 }
 
 [[vector]]
@@ -357,7 +356,7 @@ id = "C-refill-keeps-fraction"
 source = "constructed"
 entries = ["EnergyRefilled"]
 before = { energy_whole = 50, energy_fraction = 40000, pending_whole = 2, pending_fraction = 100, warning = "Off", protection = 0 }
-refill = { capacity = 199 }
+update.refill = { capacity = 199 }
 after = { energy_whole = 199, energy_fraction = 40000, pending_whole = 2, pending_fraction = 100, warning = "Off", protection = 0 }
 
 [[vector]]
@@ -365,7 +364,7 @@ id = "C-refill-keeps-protection"
 source = "constructed"
 entries = ["EnergyRefilled"]
 before = { energy_whole = 10, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 40 }
-refill = { capacity = 99 }
+update.refill = { capacity = 99 }
 after = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 40 }
 
 [[vector]]
@@ -373,7 +372,7 @@ id = "C-refill-above-capacity"
 source = "constructed"
 entries = ["EnergyRefilled"]
 before = { energy_whole = 120, energy_fraction = 7, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
-refill = { capacity = 99 }
+update.refill = { capacity = 99 }
 after = { energy_whole = 99, energy_fraction = 7, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
 
 [[vector]]
@@ -381,7 +380,7 @@ id = "R-landing-site-start"
 source = "recorded"
 entries = ["PlayStarts"]
 before = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 0 }
-start = { energy = 99 }
+update.start = { energy = 99 }
 after = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
 continues = "R-flight-refills"
 
@@ -400,7 +399,7 @@ id = "R-intro-creation"
 source = "recorded"
 entries = ["PlayStarts"]
 before = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
-start = { energy = 99 }
+update.start = { energy = 99 }
 after = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
 
 [[vector]]
@@ -408,7 +407,7 @@ id = "R-ceres-new-game"
 source = "recorded"
 entries = ["PlayStarts"]
 before = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
-start = { energy = 99 }
+update.start = { energy = 99 }
 after = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
 
 [[vector]]
@@ -416,7 +415,7 @@ id = "C-start-empty"
 source = "constructed"
 entries = ["PlayStarts"]
 before = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
-start = { energy = 0 }
+update.start = { energy = 0 }
 after = { energy_whole = 0, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
 
 [[vector]]
@@ -434,7 +433,7 @@ id = "C-start-most"
 source = "constructed"
 entries = ["PlayStarts"]
 before = { energy_whole = 0, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
-start = { energy = 32767 }
+update.start = { energy = 32767 }
 after = { energy_whole = 32767, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
 
 [[vector]]
@@ -442,7 +441,7 @@ id = "C-start-replaces"
 source = "constructed"
 entries = ["PlayStarts"]
 before = { energy_whole = 24, energy_fraction = 40000, pending_whole = 3, pending_fraction = 77, warning = "On", protection = 95 }
-start = { energy = 199 }
+update.start = { energy = 199 }
 after = { energy_whole = 199, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
 
 [[vector]]
@@ -450,7 +449,7 @@ id = "R-ring-protection-contact"
 source = "recorded"
 entries = ["RingProtection"]
 before = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
-ring_protection = { frames = 11 }
+update.ring_protection = { frames = 11 }
 after = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 11 }
 
 [[vector]]
@@ -468,7 +467,7 @@ id = "C-ring-protection-replaces"
 source = "constructed"
 entries = ["RingProtection"]
 before = { energy_whole = 24, energy_fraction = 5, pending_whole = 2, pending_fraction = 3, warning = "On", protection = 48 }
-ring_protection = { frames = 7 }
+update.ring_protection = { frames = 7 }
 after = { energy_whole = 24, energy_fraction = 5, pending_whole = 2, pending_fraction = 3, warning = "On", protection = 7 }
 
 [[vector]]
@@ -476,5 +475,5 @@ id = "C-ring-protection-absent"
 source = "constructed"
 entries = ["RingProtection"]
 before = { energy_whole = 40, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 3 }
-ring_protection = {}
+update.ring_protection = {}
 after = { energy_whole = 40, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 3 }

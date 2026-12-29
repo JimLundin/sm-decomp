@@ -344,29 +344,101 @@ fn compare(
         right: paired,
     }: Sides<&played::Outputs>,
 ) -> Result<(), Outcome> {
-    macro_rules! fields {
-        ($kind:literal, $a:expr, $b:expr; $($($field:ident).+),+ $(,)?) => {
-            $(if $a.$($field).+ != $b.$($field).+ {
-                return Err(Outcome::Difference {
-                    cut,
-                    field: concat!("paired.", $kind, ".", stringify!($($field).+)).into(),
-                });
-            })+
-        };
+    let first = [
+        differs(
+            "paired.state.station.actors",
+            &left.station.actors,
+            &right.station.actors,
+        ),
+        differs(
+            "paired.state.station.escape_shaft",
+            &left.station.escape_shaft,
+            &right.station.escape_shaft,
+        ),
+        differs(
+            "paired.state.samus.movement.jump_held",
+            &left.samus.movement.jump_held,
+            &right.samus.movement.jump_held,
+        ),
+        differs(
+            "paired.state.samus.last_draw_jump",
+            &left.samus.last_draw_jump,
+            &right.samus.last_draw_jump,
+        ),
+        differs("paired.state.samus", &left.samus, &right.samus),
+        differs("paired.state.health", &left.health, &right.health),
+        differs("paired.state.hud", &left.hud, &right.hud),
+        differs("paired.state.camera", &left.camera, &right.camera),
+        differs("paired.state.exposure", &left.exposure, &right.exposure),
+        differs("paired.state.passage", &left.passage, &right.passage),
+        differs("paired.state.station", &left.station, &right.station),
+        differs("paired.state.quake", &left.quake, &right.quake),
+        differs("paired.state.play_time", &left.play_time, &right.play_time),
+        differs("paired.state.sender", &left.sender, &right.sender),
+        differs("paired.state.arrival", &left.arrival, &right.arrival),
+        differs("paired.state.palette", &left.palette, &right.palette),
+        differs("paired.output.movement", &output.movement, &paired.movement),
+        differs(
+            "paired.output.sound_offers",
+            &output.sound_offers,
+            &paired.sound_offers,
+        ),
+        differs(
+            "paired.output.effect_writes",
+            &output.effect_writes,
+            &paired.effect_writes,
+        ),
+        differs("paired.output.contact", &output.contact, &paired.contact),
+        differs("paired.output.doors", &output.doors, &paired.doors),
+        differs("paired.output.health", &output.health, &paired.health),
+        differs("paired.output.hud", &output.hud, &paired.hud),
+        differs(
+            "paired.output.early_map_position",
+            &output.early_map_position,
+            &paired.early_map_position,
+        ),
+        differs(
+            "paired.output.station.ceres_doors",
+            &output.station.ceres_doors,
+            &paired.station.ceres_doors,
+        ),
+        differs(
+            "paired.output.station.shaft_actors",
+            &output.station.shaft_actors,
+            &paired.station.shaft_actors,
+        ),
+        differs("paired.output.effects", &output.effects, &paired.effects),
+        differs(
+            "paired.output.blackout_handoff",
+            &output.blackout_handoff,
+            &paired.blackout_handoff,
+        ),
+        differs(
+            "paired.output.next_mode",
+            &output.next_mode,
+            &paired.next_mode,
+        ),
+        differs("paired.output.quake", &output.quake, &paired.quake),
+        differs(
+            "paired.output.opening_hud",
+            &output.opening_hud,
+            &paired.opening_hud,
+        ),
+    ]
+    .into_iter()
+    .flatten()
+    .next();
+    match first {
+        Some(field) => Err(Outcome::Difference {
+            cut,
+            field: field.into(),
+        }),
+        None => Ok(()),
     }
+}
 
-    fields!("state.station", left.station, right.station; actors, escape_shaft);
-    fields!("state", left, right; samus.movement.jump_held, samus.last_draw_jump);
-    fields!("state", left, right;
-        samus, health, hud, camera, exposure, passage, station, quake,
-        play_time, sender, arrival, palette,
-    );
-    fields!("output", output, paired;
-        movement, sound_offers, effect_writes, contact, doors, health, hud, early_map_position,
-        station.ceres_doors, station.shaft_actors, effects, blackout_handoff,
-        next_mode, quake, opening_hud,
-    );
-    Ok(())
+fn differs<T: PartialEq>(field: &'static str, left: &T, right: &T) -> Option<&'static str> {
+    if left == right { None } else { Some(field) }
 }
 
 #[test]
