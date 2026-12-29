@@ -204,7 +204,7 @@ impl super::State {
             types::Set::default(),
             &content.owner_sets,
         );
-        let mode = scene_mode::arrival_mode(report.stage).map_err(|_| Fault::ArrivalHandoff)?;
+        let mode = scene_mode::arrival_mode(report.stage)?;
         crate::exact::encode::light::carry_room_publication(
             room_video,
             report.brightness,
