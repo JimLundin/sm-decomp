@@ -2901,8 +2901,11 @@ fn lock_impact(fight: &mut LockFight) -> Result<(), String> {
     assert_eq!(flown.candidates, [slot0_candidate(HIT_X)]);
     let missile = &fight.content.missile;
     let s = &mut fight.state;
-    assert!(encounter_hit(s, ShotSlot::Slot0, missile));
-    assert!(!encounter_hit(s, ShotSlot::Slot0, missile));
+    let hit = |state: &mut State| {
+        Some(ShotSlot::Slot0).filter(|&slot| encounter_hit(state, slot, missile))
+    };
+    assert_eq!(hit(s), Some(ShotSlot::Slot0));
+    assert_eq!(hit(s), None);
     let ShotState::Impact { body } = &s.slots[ShotSlot::Slot0] else {
         return Err("the same missile becomes the impact".into());
     };
@@ -3441,14 +3444,17 @@ fn cooldown_readiness_uses_the_low_byte_after_signed_run_down() {
         CannonClock::Running,
     );
     assert_eq!(cooldown, ShotCooldown(u16::from(u8::MAX) + 1));
-    assert!(cooldown.is_ready());
+    assert_eq!(
+        Some(cooldown).filter(|kept| kept.is_ready()),
+        Some(cooldown)
+    );
     update_spacing(
         &mut cooldown,
         UpdateMode::CannonAndShots,
         CannonClock::Running,
     );
     assert_eq!(cooldown, ShotCooldown(u16::from(u8::MAX)));
-    assert!(!cooldown.is_ready());
+    assert_eq!(Some(cooldown).filter(|kept| kept.is_ready()), None);
     let mut wrapped = ShotCooldown(u16::MAX);
     update_spacing(
         &mut wrapped,
@@ -3456,7 +3462,7 @@ fn cooldown_readiness_uses_the_low_byte_after_signed_run_down() {
         CannonClock::Running,
     );
     assert_eq!(wrapped, ShotCooldown(0));
-    assert!(wrapped.is_ready());
+    assert_eq!(Some(wrapped).filter(|kept| kept.is_ready()), Some(wrapped));
 }
 
 #[test]
