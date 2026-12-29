@@ -1663,7 +1663,7 @@ fn has_door_advanced(previous: &[u8], current: &[u8], index: u16) -> bool {
         && counter.read(current).unwrap() == counter.read(previous).unwrap().wrapping_add(1)
 }
 
-fn native_ceres_door_turns(turn: &super::rows::Turn<'_>) -> Result<usize, super::Outcome> {
+fn ceres_door_turns(turn: &super::rows::Turn<'_>) -> Result<usize, super::Outcome> {
     use crate::replay::ceres;
 
     let previous = &turn.previous.wram;
@@ -1739,7 +1739,7 @@ fn check_passage_turn(
     if windows.iter().any(|window| window.contains(&turn.cut)) {
         assert_eq!(
             output.station.ceres_doors.len(),
-            native_ceres_door_turns(turn)?,
+            ceres_door_turns(turn)?,
             "{} cut {}: Ceres door turns",
             turn.place.row,
             turn.cut

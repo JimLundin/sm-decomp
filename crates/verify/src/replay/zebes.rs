@@ -806,10 +806,7 @@ pub(crate) fn play_cut(
 }
 
 #[cfg(test)]
-pub(crate) fn assert_checkpoint_holds_the_admitted_picture(
-    rom: &std::path::Path,
-    seed: &FrameRecord,
-) {
+pub(crate) fn assert_admitted_picture(rom: &std::path::Path, seed: &FrameRecord) {
     let FlightSeed {
         world: state,
         content: mut changed,

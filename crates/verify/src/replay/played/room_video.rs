@@ -29,7 +29,7 @@ use data::assets::shaft::PlatformTile;
 use game::production::played::room_video::ShaftOverlay;
 use game::state::video::Video;
 use picture::{
-    BorrowedArt, ShaftDraw, ShaftSprite, compare_arrival_hud, compare_borrowed_draw_art,
+    BorrowedArt, ShaftDraw, ShaftSprite, compare_arrival_hud, compare_borrowed_art,
     compare_shaft_backdrop,
 };
 
@@ -341,7 +341,7 @@ fn compare_standard_art(
     trace: &RoomVideoWitnesses,
 ) -> Result<(), Outcome> {
     match standard_art(room, frame, trace) {
-        Some(art) => compare_borrowed_draw_art(&room.video, frame.current, frame.cut, art),
+        Some(art) => compare_borrowed_art(&room.video, frame.current, frame.cut, art),
         None => Ok(()),
     }
 }
@@ -1129,15 +1129,13 @@ fn publish_passage_prefix(run: &mut super::Run, rows: &mut super::rows::Rows) {
     let reached = run.witness_through(
         rows,
         Playback::new(completed, completed_controller, 241..=440),
-        |current, cut, _| {
-            compare_published_passage_prefix(current.view().unwrap().video, &passage, cut)
-        },
+        |current, cut, _| compare_passage_prefix(current.view().unwrap().video, &passage, cut),
     );
     assert_eq!(reached.unwrap(), ReplayStop::expected_end(200));
 }
 
 #[cfg(test)]
-fn compare_published_passage_prefix(
+fn compare_passage_prefix(
     room: &RoomVideo,
     record: &oracle_record::FrameRecord,
     cut: u64,

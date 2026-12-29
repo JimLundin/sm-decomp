@@ -271,7 +271,7 @@ enum Composition {
     ThirdBackground,
     Objects,
     MaskedObjects,
-    BlendedObjectsOrBackdrop,
+    BlendedLayers,
     Clipped,
 }
 
@@ -327,7 +327,7 @@ fn sprite_view(registers: &game::state::video::Registers) -> Vec<Composition> {
         None
     };
     let blended = if math_layers & (OBJECT_MATH | BACKDROP_MATH) != 0 {
-        Some(Composition::BlendedObjectsOrBackdrop)
+        Some(Composition::BlendedLayers)
     } else {
         None
     };

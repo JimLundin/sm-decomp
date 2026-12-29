@@ -391,7 +391,7 @@ impl BorrowedArt {
     }
 }
 
-pub(super) fn compare_borrowed_draw_art(
+pub(super) fn compare_borrowed_art(
     video: &Video,
     record: &FrameRecord,
     cut: u64,
