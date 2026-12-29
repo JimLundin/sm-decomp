@@ -769,18 +769,43 @@ fn replacing_a_show_leaves_an_identical_neighbour_at_its_own_step() {
         alternate: library.content(Vec::from([super::clip_for(figure, &alternate)])),
         labels,
     };
-    let mut state = kept(untouched_at(ClipProgress::new(Step::FIRST, Frames(2))));
-    looks.check_art(figure, state, [&base_art, &new_art]);
-    for (step, left, replacement, sound) in [
-        (Step::FIRST, 1, &new_art, None),
-        (Step::SECOND, 3, &base_art, None),
-        (Step::SECOND, 2, &base_art, None),
-        (Step::SECOND, 1, &base_art, None),
-        (Step::FIRST, 2, &new_art, Some(CueId::Footstep)),
-    ] {
-        let observed = observe_both(state, &frame, &looks);
-        assert_played(&observed, ClipProgress::new(step, Frames(left)), sound);
-        looks.check_art(figure, observed.after, [&base_art, replacement]);
-        state = observed.after;
+    let start = kept(untouched_at(ClipProgress::new(Step::FIRST, Frames(2))));
+    looks.check_art(figure, start, [&base_art, &new_art]);
+    let _ = [
+        PlayedLook::new(Step::FIRST, 1, [&base_art, &new_art], None),
+        PlayedLook::new(Step::SECOND, 3, [&base_art, &base_art], None),
+        PlayedLook::new(Step::SECOND, 2, [&base_art, &base_art], None),
+        PlayedLook::new(Step::SECOND, 1, [&base_art, &base_art], None),
+        PlayedLook::new(Step::FIRST, 2, [&base_art, &new_art], Some(CueId::Footstep)),
+    ]
+    .into_iter()
+    .fold(start, |state, played| played.check(state, &frame, &looks));
+}
+
+struct PlayedLook {
+    progress: player::appearance::ClipProgress,
+    art: [Art; 2],
+    sound: Option<CueId>,
+}
+
+impl PlayedLook {
+    fn new(step: Step, left: u8, art: [&Art; 2], sound: Option<CueId>) -> Self {
+        Self {
+            progress: player::appearance::ClipProgress::new(step, player::appearance::Frames(left)),
+            art: art.map(Art::clone),
+            sound,
+        }
+    }
+
+    fn check(
+        &self,
+        state: Appearance,
+        frame: &player::appearance::AppearanceFrame,
+        looks: &MountedLooks,
+    ) -> Appearance {
+        let observed = observe_both(state, frame, looks);
+        assert_played(&observed, self.progress, self.sound);
+        looks.check_art(frame.inputs.figure, observed.after, self.art.each_ref());
+        observed.after
     }
 }
