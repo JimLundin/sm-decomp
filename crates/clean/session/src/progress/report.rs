@@ -57,11 +57,13 @@ impl Progress {
                 return self.inventory.take(pickup, &rules.switches_off);
             }
             Report::DoorOpened(door) => self.opened = self.opened.remembered(door),
-            Report::MapStation(area) => self.maps = changed_in(self.maps, area, downloaded),
-            Report::MapOnArrival(entered) => {
-                self.maps = changed_in(self.maps, entered, MapStatus::entered);
+            Report::MapStation(area) => {
+                self.maps = changed_in(self.maps, area, MapChange::Downloaded);
             }
-            Report::LeftArea(left) => self.maps = changed_in(self.maps, left, MapStatus::left),
+            Report::MapOnArrival(entered) => {
+                self.maps = changed_in(self.maps, entered, MapChange::Entered);
+            }
+            Report::LeftArea(left) => self.maps = changed_in(self.maps, left, MapChange::Left),
             Report::Saved { area, station } => {
                 let _ = self.stations[area].insert(station);
             }
@@ -71,14 +73,27 @@ impl Progress {
     }
 }
 
-const fn downloaded(_status: MapStatus) -> MapStatus {
-    MapStatus::Downloaded
+#[derive(Clone, Copy)]
+enum MapChange {
+    Downloaded,
+    Entered,
+    Left,
+}
+
+impl MapChange {
+    const fn apply(self, status: MapStatus) -> MapStatus {
+        match self {
+            Self::Downloaded => MapStatus::Downloaded,
+            Self::Entered => status.entered(),
+            Self::Left => status.left(),
+        }
+    }
 }
 
 fn changed_in(
     maps: EnumMap<Area, MapStatus>,
     area: Area,
-    change: fn(MapStatus) -> MapStatus,
+    change: MapChange,
 ) -> EnumMap<Area, MapStatus> {
-    maps.map(|at, status| if at == area { change(status) } else { status })
+    maps.map(|at, was| if at == area { change.apply(was) } else { was })
 }
