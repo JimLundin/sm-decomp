@@ -1,6 +1,7 @@
 #![cfg(test)]
 
 use std::collections::BTreeMap;
+use std::ops::BitOrAssign;
 
 use data::spritemap::{SpriteAttributes, SpriteSize, SpritemapEntry};
 use game::exact::sprites::Unencodable;
@@ -307,12 +308,15 @@ impl SettingsSlot {
         }
     }
 
-    const fn read(self, oam: &Oam) -> u8 {
-        (oam.high[self.byte] >> self.shift) & SETTINGS_MASK
+    fn read(self, oam: &Oam) -> u8 {
+        (oam.high.get(self.byte).expect("a high OAM byte") >> self.shift) & SETTINGS_MASK
     }
 
-    const fn merge(self, oam: &mut Oam, value: u8) {
-        oam.high[self.byte] |= value << self.shift;
+    fn merge(self, oam: &mut Oam, value: u8) {
+        oam.high
+            .get_mut(self.byte)
+            .expect("a high OAM byte")
+            .bitor_assign(value << self.shift);
     }
 }
 
@@ -347,10 +351,12 @@ impl Publication {
     fn check_slots(&self, oam: &Oam, shown: &Oam) {
         let id = &self.id;
         for (i, &expected) in slots(&self.final_rows) {
-            assert_eq!(oam.low[i].y, expected, "{id} row {i}");
+            let entry = oam.low.get(i).expect("a low OAM slot");
+            assert_eq!(entry.y, expected, "{id} row {i}");
         }
         for (i, &expected) in slots(&self.display_rows) {
-            assert_eq!(shown.low[i].y, expected, "{id} display {i}");
+            let entry = shown.low.get(i).expect("a low OAM slot");
+            assert_eq!(entry.y, expected, "{id} display {i}");
         }
         for (i, &expected) in slots(&self.final_low) {
             let entry = oam.low.get(i).expect("a low OAM slot");
@@ -362,8 +368,9 @@ impl Publication {
         }
         for (i, &expected) in slots(&self.final_columns) {
             let high_x = SettingsSlot::checked(i).read(oam) & X_HIGH;
+            let entry = oam.low.get(i).expect("a low OAM slot");
             assert_eq!(
-                u16::from_le_bytes([oam.low[i].x, high_x]),
+                u16::from_le_bytes([entry.x, high_x]),
                 expected,
                 "{id} column {i}"
             );
