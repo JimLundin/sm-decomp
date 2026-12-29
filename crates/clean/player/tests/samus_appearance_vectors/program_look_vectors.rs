@@ -87,27 +87,27 @@ pub(crate) struct ProgramLookVector {
     cut: vector_file::NonEmpty<Cut>,
 }
 
-struct Labels<'a>(Vec<&'a str>);
+struct Labels(Vec<String>);
 
-impl<'a> Labels<'a> {
-    fn from_art(art: impl Iterator<Item = &'a Art>) -> Self {
+impl Labels {
+    fn from_art<'a>(art: impl Iterator<Item = &'a Art>) -> Self {
         let distinct = art
             .flat_map(|drawing| [drawing.body.as_str(), drawing.tiles.as_str()])
             .collect::<BTreeSet<&str>>();
-        Self(distinct.into_iter().collect())
+        Self(distinct.into_iter().map(str::to_owned).collect())
     }
 
     fn index(&self, name: &str) -> u16 {
         let index = self
             .0
             .iter()
-            .position(|&label| label == name)
+            .position(|label| label == name)
             .expect("expected a mounted art name");
         u16::try_from(index).expect("expected a fixture art name to fit a tile ID")
     }
 
     fn name(&self, index: u16) -> &str {
-        self.0[usize::from(index)]
+        &self.0[usize::from(index)]
     }
 
     fn frame(&self, art: &Art) -> MountedFrame {
@@ -135,7 +135,7 @@ impl<'a> Labels<'a> {
     }
 }
 
-fn by_step(rows: &ClipArt, labels: &Labels<'_>) -> Vec<(Step, MountedFrame)> {
+fn by_step(rows: &ClipArt, labels: &Labels) -> Vec<(Step, MountedFrame)> {
     rows.by_step
         .iter()
         .map(|(&step, art)| (step, labels.frame(art)))
@@ -161,7 +161,7 @@ struct MountedClip {
 struct MountedLooks<'a> {
     base: VectorContent<'a>,
     alternate: VectorContent<'a>,
-    labels: Labels<'a>,
+    labels: Labels,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -350,7 +350,7 @@ fn assert_same_playback(base: &Clip, replacement: &Clip) {
     assert_eq!(playback(base), playback(replacement));
 }
 
-fn replace(clip: &mut Clip, rows: Option<&ClipArt>, labels: &Labels<'_>, name: &str) {
+fn replace(clip: &mut Clip, rows: Option<&ClipArt>, labels: &Labels, name: &str) {
     if let Some(available) = rows {
         for (step, frame) in by_step(available, labels) {
             assert_ne!(

@@ -135,7 +135,7 @@ impl TryFrom<ClipRows> for Clips {
 
 impl FigureClip {
     fn validate(&self, native: &map::NativeFigures, paces: &Paces) -> Result<(), InvalidContent> {
-        if native.has_figure(self.figure) && self.clip.admits(self.figure, paces) {
+        if native.has_figure(self.figure) && self.clip.admission(self.figure, paces).is_ok() {
             Ok(())
         } else {
             Err(InvalidContent::SamusClip(self.figure))

@@ -1684,7 +1684,7 @@ Holds keep the bounds in §1.5.
 ## Source references
 
 - [src/appearance/admission.rs](../../../crates/clean/player/src/appearance/admission.rs)
-  - `AppearanceProgram` (`Clip::admits`, `pace_covers`)
+  - `AppearanceProgram` (`Clip::admission`, `pace_admission`)
 - [src/appearance/ahead.rs](../../../crates/clean/player/src/appearance/ahead.rs)
   - `ClipEnds` (`Ahead::of`)
   - `SpinTurnedFar` (`Ahead::of`)

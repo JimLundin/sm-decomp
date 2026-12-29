@@ -690,8 +690,9 @@ impl WallJump {
             plain: Pace(Vec::new()),
             boosted: EnumMap::from_fn(|_| Pace(Vec::new())),
         };
-        assert!(
-            clip.admits(figure, &paces),
+        assert_eq!(
+            clip.admission(figure, &paces),
+            Ok(()),
             "expected an admitted wall-jump clip for {figure:?}"
         );
         Self {

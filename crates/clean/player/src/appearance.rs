@@ -25,6 +25,7 @@ mod state;
 mod touchdown;
 mod update;
 
+pub use admission::ClipRefusal;
 pub use ahead::{Ahead, SpinTurn};
 pub use art::{
     ArtDisplacement, BodyObject, BodyPiece, ChestPiece, FrameTiles, MountedFrame, ObjectSize,
