@@ -198,7 +198,6 @@ struct WriterMask {
 }
 
 impl WriterMask {
-    /// Whether the mask names a captured cut, a field and a declared writer.
     fn is_declared(&self, cuts: usize, writers: &BTreeSet<String>) -> bool {
         self.cut < cuts && !self.field.is_empty() && writers.contains(&self.writer)
     }
@@ -531,7 +530,6 @@ fn published_at(fixture: &Fixture, line: Line) -> Vec<Instant> {
         .collect()
 }
 
-/// A captured cut that falls within the replay, by its position and its cut number.
 struct FrameCut {
     index: usize,
     number: u64,
@@ -546,8 +544,6 @@ fn frame_cut(index: usize, cut: &Cut, end: u64) -> Result<Option<FrameCut>, Prov
     }
 }
 
-/// When contact effects completed, music published and groups were presented, which frames
-/// count as audio turns and offer effect work.
 struct FrameSignals {
     effects: Vec<Instant>,
     music: Vec<Instant>,
@@ -602,7 +598,6 @@ fn frame_work(
     Ok(FrameWork { offers, service })
 }
 
-/// Records a group's newly presented byte, and offers its cue when the byte starts a new sound.
 fn presented_offer(
     aliases: &[Alias],
     &PresentedWrite {

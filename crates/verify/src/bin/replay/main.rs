@@ -461,7 +461,6 @@ fn measure(command: Operation, cases: &[&Case], sources: &Sources) -> Result<Mea
     })
 }
 
-/// One benchmark repetition whose receipt matched the warmup's.
 struct Repetition {
     results: Vec<CaseResult>,
     micros: u128,

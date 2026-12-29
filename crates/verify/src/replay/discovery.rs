@@ -285,7 +285,6 @@ fn room_in_front(record: &FrameRecord) -> Result<Option<Start>, Outcome> {
     }
 }
 
-/// The native discovery observations seen so far, with the admitted scene the played run shows.
 #[derive(Clone)]
 pub(crate) struct Played {
     native: observations::Native,
