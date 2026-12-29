@@ -26,8 +26,8 @@ struct ArrivalColours {
     loaded: Colour,
 }
 
-const fn unfilled(palette: &Palette) -> [Colour; 2] {
-    [palette.0[FIRST_UNFILLED], palette.0[SECOND_UNFILLED]]
+const fn unfilled(&Palette(colours): &Palette) -> [Colour; 2] {
+    [colours[FIRST_UNFILLED], colours[SECOND_UNFILLED]]
 }
 
 fn visible_colour(

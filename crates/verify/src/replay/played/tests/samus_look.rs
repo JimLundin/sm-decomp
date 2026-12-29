@@ -28,8 +28,7 @@ fn named_look_changes_the_pending_and_published_played_body() -> Result<(), Outc
     let fixture = RoomFixture::load()?;
     let (mut seeded, mut rows, seed) = fixture.start(ROW, SEED)?;
     seeded.edit_room(|RoomSnapshot { video, .. }| {
-        samus_tiles_mut(video.video.memory.vram.as_mut_slice())
-            .copy_from_slice(samus_tiles(&seed.vram));
+        copy_samus_tiles(video.video.memory.vram.as_mut_slice(), &seed.vram);
     });
     let Installations {
         plain,
@@ -741,8 +740,10 @@ fn samus_tiles(vram: &[u16]) -> &[u16] {
     vram.get(SAMUS_TILES).expect("VRAM holds Samus's tiles")
 }
 
-fn samus_tiles_mut(vram: &mut [u16]) -> &mut [u16] {
-    vram.get_mut(SAMUS_TILES).expect("VRAM holds Samus's tiles")
+fn copy_samus_tiles(vram: &mut [u16], seed: &[u16]) {
+    vram.get_mut(SAMUS_TILES)
+        .expect("VRAM holds Samus's tiles")
+        .copy_from_slice(samus_tiles(seed));
 }
 
 fn same_gameplay(base: &Run<'_>, other: &Run<'_>, cut: u64) {
