@@ -38,12 +38,13 @@ pub(crate) fn advance(egg: Egg, shell: &ShellPictures, rules: &Rules, samus_x: i
 }
 
 fn publish_hatch(egg: Egg, hatched: Option<Egg>) -> EggAdvance {
-    let was_saturated = matches!(egg, Egg::Hatching { age: u16::MAX, .. });
     let next = hatched.unwrap_or(Egg::Spent);
     EggAdvance {
         egg: next,
         turn: match next {
-            Egg::Hatching { .. } if was_saturated => EggTurn::Unchanged,
+            Egg::Hatching { .. } if matches!(egg, Egg::Hatching { age: u16::MAX, .. }) => {
+                EggTurn::Unchanged
+            }
             Egg::Hatching { age, .. } => EggTurn::Hatches(age),
             Egg::Absent | Egg::Waiting | Egg::Spent => EggTurn::Opens,
         },
