@@ -64,7 +64,7 @@ impl Encounter {
             } else {
                 state.clone()
             };
-        let view = if end == CutEnd::Finished && Self::room_turn_pending(&current) {
+        let view = if end == CutEnd::Finished && Self::has_room_turn(&current) {
             Some(room.turn()?)
         } else {
             None
@@ -88,7 +88,7 @@ impl Encounter {
     }
 
     #[must_use]
-    pub const fn room_turn_pending(state: &DiscoveryState) -> bool {
+    pub const fn has_room_turn(state: &DiscoveryState) -> bool {
         matches!(
             state.order,
             DiscoveryOrder::SceneFirst | DiscoveryOrder::SamusFirst

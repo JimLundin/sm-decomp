@@ -22,7 +22,7 @@ pub struct ArrivalReport {
 
 impl ArrivalReport {
     #[must_use]
-    pub const fn play_begins(&self) -> bool {
+    pub const fn is_play_beginning(&self) -> bool {
         matches!(self.stage, ArrivalStage::Playing)
     }
 }

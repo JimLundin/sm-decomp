@@ -297,7 +297,7 @@ fn output_mismatches(
     let bar = output
         .and_then(|o| o.status_bar)
         .unwrap_or(BarArrival::Unchanged);
-    let play_wrong = if (play == PlayArrival::Begins) == report.play_begins() {
+    let play_wrong = if (play == PlayArrival::Begins) == report.is_play_beginning() {
         None
     } else {
         Some(format!("play: expected {play:?}"))
