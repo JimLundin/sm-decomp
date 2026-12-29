@@ -15,8 +15,12 @@ fn every_subset_of_player_sounds_is_emitted_in_order() {
     .map(EffectOffer::usual);
 
     for selection in 0..(1_usize << offers.len()) {
-        let selected = |index| selection & (1_usize << index) != 0;
-        let take = |index| offers.get(index).copied().filter(|_| selected(index));
+        let take = |index| {
+            offers
+                .get(index)
+                .copied()
+                .filter(|_| is_selected(selection, index))
+        };
         let sounds = PlayerSoundOffers {
             stride: take(0),
             clip: take(1),
@@ -27,7 +31,7 @@ fn every_subset_of_player_sounds_is_emitted_in_order() {
         let expected: Vec<EffectOffer> = offers
             .into_iter()
             .enumerate()
-            .filter(|&(index, _)| selected(index))
+            .filter(|&(index, _)| is_selected(selection, index))
             .map(|(_, offer)| offer)
             .collect();
         assert_eq!(
@@ -36,4 +40,8 @@ fn every_subset_of_player_sounds_is_emitted_in_order() {
             "{selection:05b}"
         );
     }
+}
+
+const fn is_selected(selection: usize, index: usize) -> bool {
+    selection & (1_usize << index) != 0
 }
