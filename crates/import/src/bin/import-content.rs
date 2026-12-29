@@ -5,7 +5,7 @@ use import::{cache, rom::Rom};
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args_os().skip(1);
-    let [Some(rom), None] = [args.next(), args.next()] else {
+    let (Some(rom), None) = (args.next(), args.next()) else {
         return Err("usage: import-content ROM".to_owned());
     };
     let file = data::cache::path().map_err(|fault| format!("cache location {fault:?}"))?;
