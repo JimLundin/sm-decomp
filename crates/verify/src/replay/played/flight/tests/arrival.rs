@@ -162,7 +162,7 @@ fn advance_fresh(
     fresh: &mut Production,
     turn: &played::rows::Turn<'_>,
 ) -> Result<(), Outcome> {
-    source.production = fresh.clone();
+    source.replace_production(fresh.clone());
     let passing = source.room_work(turn)?;
     let input = game::production::SceneFrame::Station {
         pad: turn.controller.pad(),
@@ -304,7 +304,12 @@ impl ArrivalReplay {
         self.check_seeded_flight(&run.played, case.goal.clone())?;
 
         let ArrivalPictures { held, ready } = case.pictures();
-        run.production = enter(&self.flight, &self.assets, case.goal, colour(case.outgoing))?;
+        run.replace_production(enter(
+            &self.flight,
+            &self.assets,
+            case.goal,
+            colour(case.outgoing),
+        )?);
         run.played.after_flight(&mut run.production).unwrap();
         assert_eq!(
             run.production.station(),
@@ -370,7 +375,7 @@ fn check_room_picture(
             &turn,
         )?;
         if cut == 191 {
-            run.production = run.decode_room(cut)?;
+            run.reload_room(cut)?;
         }
         let live = run.view()?;
         assert_eq!(live.state.arrival.is_preparing(), cut < 192);

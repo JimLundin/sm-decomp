@@ -217,16 +217,14 @@ fn ordinary_samus_strips_publish_through_restore() -> Result<(), Outcome> {
     for strip in strips {
         strip.seed(&mut video.video, &seed);
     }
-    run.production = run
-        .played
-        .admit(game::production::RoomSnapshot {
-            room: live.state.clone(),
-            video: Box::new(video),
-            cartridge: run.production.world().cartridge.clone(),
-            clock: live.clock,
-            progress: live.progress.clone(),
-        })
-        .map_err(|_| data_failure(Some(6), "ordinary Samus live strip seed"))?;
+    run.admit_snapshot(game::production::RoomSnapshot {
+        room: live.state.clone(),
+        video: Box::new(video),
+        cartridge: run.production.world().cartridge.clone(),
+        clock: live.clock,
+        progress: live.progress.clone(),
+    })
+    .map_err(|_| data_failure(Some(6), "ordinary Samus live strip seed"))?;
     let controller = seed_controller(&seed)?;
     let changed = rows
         .replay(Playback::new(seed, controller, 7..=15))
