@@ -275,12 +275,13 @@ fn check_vector(vector: Vector) {
     let rules = rules(&vector.rules);
     let start = state(&vector.before, rules);
     let steps = Vec::from_iter(vector.steps);
+    let id = &vector.id;
     if let Some((last, leading)) = steps.split_last() {
-        let restored = leading.iter().fold(start, |restored, opportunity| {
-            continued(rules, restored, opportunity, &vector.id)
-        });
+        let restored = leading
+            .iter()
+            .fold(start, |state, next| continued(rules, state, next, id));
         let actual = step(rules, restored, frame(last.work, last.upload));
-        check_outcome(actual, &last.after, rules, &vector.id);
+        check_outcome(actual, &last.after, rules, id);
     }
 }
 

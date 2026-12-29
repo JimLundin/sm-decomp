@@ -367,17 +367,19 @@ fn in_eighths(Coord(at): Coord) -> i32 {
     at.checked_div(EIGHTH).unwrap()
 }
 
+fn picture_step(names: &mut Names, row: &PictureRow) -> Step<Clip<SpriteRef>> {
+    show(
+        names.sprite(&row.name),
+        Frames::new(row.hold_frames).unwrap(),
+    )
+}
+
 fn picture_show(
     names: &mut Names,
     rows: &[PictureRow],
     close: Step<Clip<SpriteRef>>,
 ) -> PictureShow {
-    let shows = rows.iter().map(|row| {
-        show(
-            names.sprite(&row.name),
-            Frames::new(row.hold_frames).unwrap(),
-        )
-    });
+    let shows = rows.iter().map(|row| picture_step(names, row));
     Program(shows.chain([close]).collect())
 }
 
@@ -1182,13 +1184,18 @@ fn every_vector_names_an_entry() {
     }
 }
 
+fn is_constructed_for(vector: &Vector, name: &String) -> bool {
+    vector.source == Source::Constructed && vector.entries.contains(name)
+}
+
 #[test]
 fn every_entry_a_vector_names_has_a_constructed_one() {
     let DiscoveryVectors { file, .. } = load();
     for name in file.vector.iter().flat_map(|vector| &vector.entries) {
-        let constructed = file.vector.iter().position(|vector| {
-            vector.source == Source::Constructed && vector.entries.contains(name)
-        });
+        let constructed = file
+            .vector
+            .iter()
+            .position(|vector| is_constructed_for(vector, name));
         assert_ne!(constructed, None, "{name} has no constructed vector");
     }
 }
