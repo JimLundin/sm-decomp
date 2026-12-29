@@ -30,7 +30,7 @@ pub struct Discovery {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DiscoveryRefusal {
     Production(ProductionRefusal),
-    Picture(discovery::InvalidPicture),
+    Picture(discovery::PictureRefusal),
 }
 
 impl From<ProductionRefusal> for DiscoveryRefusal {
@@ -39,8 +39,8 @@ impl From<ProductionRefusal> for DiscoveryRefusal {
     }
 }
 
-impl From<discovery::InvalidPicture> for DiscoveryRefusal {
-    fn from(refusal: discovery::InvalidPicture) -> Self {
+impl From<discovery::PictureRefusal> for DiscoveryRefusal {
+    fn from(refusal: discovery::PictureRefusal) -> Self {
         Self::Picture(refusal)
     }
 }
