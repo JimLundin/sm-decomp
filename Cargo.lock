@@ -536,6 +536,7 @@ dependencies = [
  "session",
  "shared_random",
  "sound",
+ "thiserror",
  "tilemap",
  "toml",
  "types",
