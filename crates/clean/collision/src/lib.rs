@@ -129,22 +129,22 @@ pub const fn has_door_overlap(shot: Hitbox, door: Hitbox) -> bool {
     has_radii_overlap(shot, door)
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DoorMeeting {
+    Consumed,
+    Passed,
+}
+
 #[must_use]
-pub fn consumption<Slot>(
-    conditions: ContactConditions,
-    door: DoorContact,
-    count: ShotCount,
-    shots: impl IntoIterator<Item = (Slot, ContactShot)>,
-) -> Option<Slot> {
-    let door_box = conditions.allowed_box(door, count)?;
-    shots.into_iter().find_map(|(slot, body)| match body {
+pub const fn door_meeting(shot: ContactShot, door_box: Hitbox) -> DoorMeeting {
+    match shot {
         ContactShot::Power { figure, .. } => {
             if has_door_overlap(figure, door_box) {
-                Some(slot)
+                DoorMeeting::Consumed
             } else {
-                None
+                DoorMeeting::Passed
             }
         }
-        ContactShot::Free | ContactShot::Impact => None,
-    })
+        ContactShot::Free | ContactShot::Impact => DoorMeeting::Passed,
+    }
 }
