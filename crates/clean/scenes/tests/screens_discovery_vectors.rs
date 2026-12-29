@@ -259,8 +259,9 @@ impl Piece {
     }
 
     fn from_fragment(fragment: &FlyingFragment) -> Self {
+        let PieceId(bit) = fragment.identity;
         Self {
-            bit: fragment.identity.0,
+            bit,
             x: in_eighths(fragment.place.x),
             y: in_eighths(fragment.place.y),
             age: Some(fragment.steps),
@@ -269,8 +270,9 @@ impl Piece {
     }
 
     fn from_droplet(droplet: &SlimeDroplet, splash_show: &PictureShow) -> Self {
+        let PieceId(bit) = droplet.identity;
         Self {
-            bit: droplet.identity.0,
+            bit,
             x: in_eighths(droplet.place.x),
             y: in_eighths(droplet.place.y),
             age: match droplet.stage {
@@ -360,9 +362,9 @@ fn point(x: i32, y: i32) -> RoomPoint {
     }
 }
 
-fn in_eighths(at: Coord) -> i32 {
-    assert_eq!(at.0.checked_rem(EIGHTH), Some(0), "not a whole eighth");
-    at.0.checked_div(EIGHTH).unwrap()
+fn in_eighths(Coord(at): Coord) -> i32 {
+    assert_eq!(at.checked_rem(EIGHTH), Some(0), "not a whole eighth");
+    at.checked_div(EIGHTH).unwrap()
 }
 
 fn picture_show(
@@ -556,14 +558,16 @@ const fn baby_phase(baby: Option<&Hatchling>) -> &'static str {
 const fn speeds(motion: BabyMotion) -> Pair<i8> {
     match motion {
         BabyMotion::Inside | BabyMotion::Hovering { .. } => Pair { x: 0, y: 0 },
-        BabyMotion::Rising { vertical, .. } => Pair {
-            x: 0,
-            y: vertical.0,
-        },
-        BabyMotion::Following { velocity, .. } => Pair {
-            x: velocity.x.0,
-            y: velocity.y.0,
-        },
+        BabyMotion::Rising {
+            vertical: Speed(y), ..
+        } => Pair { x: 0, y },
+        BabyMotion::Following {
+            velocity: Pair {
+                x: Speed(x),
+                y: Speed(y),
+            },
+            ..
+        } => Pair { x, y },
     }
 }
 

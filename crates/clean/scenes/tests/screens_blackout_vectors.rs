@@ -245,12 +245,11 @@ fn ordinary_hud(ordinary: Option<&Ordinary>) -> OrdinaryHudInputs {
 }
 
 fn check_ordinary(id: &str, want: &Ordinary, got: &OrdinaryHudInputs) {
-    check(
-        id,
-        "hud position",
-        want.position,
-        &[got.position.x.0, got.position.y.0],
-    );
+    let Pair {
+        x: Wrapping(x),
+        y: Wrapping(y),
+    } = got.position;
+    check(id, "hud position", want.position, &[x, y]);
     check(id, "hud room", want.room.clone(), &got.room);
 }
 
@@ -311,7 +310,7 @@ fn sprites(pieces: &[u16]) -> Vec<TimerSprite> {
 }
 
 fn pieces(sprites: &[TimerSprite]) -> Vec<u16> {
-    sprites.iter().map(|sprite| sprite.0).collect()
+    sprites.iter().map(|&TimerSprite(sprite)| sprite).collect()
 }
 
 fn pass(before: &Snapshot, phase: BlackoutPhase) -> WorkPass {
@@ -744,7 +743,8 @@ fn check_received(
     received: &DepartureHandoff,
     colours: Option<&Palette>,
 ) {
-    check(id, "carried finished", want.finished, &received.finished.0);
+    let FinishedPasses(finished) = received.finished;
+    check(id, "carried finished", want.finished, &finished);
     check(id, "carried subtitles", want.subtitles, &received.subtitles);
     check(
         id,

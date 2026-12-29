@@ -292,7 +292,11 @@ impl ColourWords {
 
 fn colours(part: &Part) -> FadingColours {
     let mut colours = FadingColours::still_black();
-    for (&key, &[levels, steps]) in part.colours.iter().flat_map(|entries| &entries.0) {
+    for (&key, &[levels, steps]) in part
+        .colours
+        .iter()
+        .flat_map(|vector_file::Indexed(entries)| entries)
+    {
         *colours.colour_mut(key) = ColourWords { levels, steps }.colour();
     }
     colours
@@ -415,7 +419,11 @@ fn authored_sets(given: Option<&Sets>, kind: Dissolve) -> Option<&SetsOfDissolve
 
 fn full(scene: &Scene) -> Palette {
     let Palette(mut slots) = ALL_BLACK;
-    for (&key, &channels) in scene.full.iter().flat_map(|entries| &entries.0) {
+    for (&key, &channels) in scene
+        .full
+        .iter()
+        .flat_map(|vector_file::Indexed(entries)| entries)
+    {
         slots[usize::from(key)] = Colour::from_channels(channels);
     }
     Palette(slots)
@@ -426,7 +434,7 @@ fn content(scene: Option<&Scene>) -> IntroContent {
     let caret_colours = scene
         .and_then(|provided| provided.caret_colours.as_ref())
         .iter()
-        .flat_map(|rows| &rows.0)
+        .flat_map(|vector_file::Indexed(rows)| rows)
         .map(|(&index, &colour)| IndexedColour { index, colour })
         .collect();
     let [x, y] = scene
@@ -534,7 +542,11 @@ fn check_caret_place(failures: &mut Failures, expected: &Placed<CaretScript>, ca
 }
 
 fn check_colours(failures: &mut Failures, after: &Part, state: &IntroState) {
-    for (&key, &[levels, steps]) in after.colours.iter().flat_map(|entries| &entries.0) {
+    for (&key, &[levels, steps]) in after
+        .colours
+        .iter()
+        .flat_map(|vector_file::Indexed(entries)| entries)
+    {
         let colour = state.colours.0[key];
         failures.check(
             &format!("colour {key} levels"),
@@ -581,7 +593,8 @@ fn check_shown(
     shown: &vector_file::Indexed<Colour>,
     report: &IntroReport,
 ) {
-    if shown.0.is_empty() {
+    let vector_file::Indexed(entries) = shown;
+    if entries.is_empty() {
         failures.check("colours taken", Some(false), report.colours.is_some());
     } else {
         match &report.colours {
@@ -596,7 +609,8 @@ fn check_shown_palette(
     shown: &vector_file::Indexed<Colour>,
     palette: &Palette,
 ) {
-    for (&key, &colour) in &shown.0 {
+    let vector_file::Indexed(entries) = shown;
+    for (&key, &colour) in entries {
         let actual = palette.0[usize::from(key)];
         failures.check(&format!("shown {key}"), Some(colour), actual);
     }

@@ -14,7 +14,8 @@ use render::piece::PieceOffset;
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
 use render::sprite::{
     SpriteColourRow, SpriteDecodedPlace, SpriteFigure, SpriteFrame, SpriteLook, SpritePicture,
-    SpritePiece, SpritePriority, SpriteRequestOutcome, SpriteSize,
+    SpritePiece, SpritePieceIndex, SpritePriority, SpriteRequestIndex, SpriteRequestOutcome,
+    SpriteSize,
 };
 use scenes::flight::state::{
     Drift, Drifter, DriftingSprite, FlightSprite, FlightSprites, FlightStage, Keystroke,
@@ -1043,10 +1044,8 @@ fn check_draw_list(output: &OutputRow, report: &FlightReport, id: &str) {
                     Appearance::Drifting(kind) => FlightSprite::Drifting(kind),
                     Appearance::Vortex(_) => FlightSprite::Vortex,
                 };
-                AdmittedRow {
-                    kind,
-                    request: sprite.request.0,
-                }
+                let SpriteRequestIndex(request) = sprite.request;
+                AdmittedRow { kind, request }
             })
             .collect();
         assert_eq!(wanted, &admitted, "{id}: admitted source ordinals");
@@ -1090,10 +1089,12 @@ impl fmt::Debug for PointRow {
 
 fn point_source(write: &render::sprite::SpritePlacedPiece) -> PointRow {
     let slot = slot_of(write.placement).expect("ordinary point must occupy a slot");
+    let SpriteRequestIndex(request) = write.request;
+    let SpritePieceIndex(piece) = write.piece;
     PointRow {
         slot: slot.get(),
-        request: write.request.0,
-        piece: write.piece.0,
+        request,
+        piece,
     }
 }
 
