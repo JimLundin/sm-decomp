@@ -282,15 +282,20 @@ const fn bursting_turn(remaining: RumbleTurns, point: BurstPoint, burst: RumbleB
     }
 }
 
+pub struct OverlayModel<'a> {
+    pub program: &'a OverlayProgram,
+    pub rules: Rules,
+}
+
 pub fn turn_shaft_overlay(
     overlay: &mut ShaftOverlay,
     lights: LightsInputs,
     draw_random: impl FnOnce() -> u16,
-    (program, rules): (&OverlayProgram, &Rules),
+    OverlayModel { program, rules }: OverlayModel<'_>,
 ) -> OverlayTurn {
     overlay.clock.advance(Participation::Ran);
     let PhaseTurn { phase, effect } = match overlay.phase {
-        ShaftOverlayPhase::Opening => opening_turn(lights, rules),
+        ShaftOverlayPhase::Opening => opening_turn(lights, &rules),
         ShaftOverlayPhase::Rumbling {
             remaining: RumbleTurns::ZERO,
             ..
@@ -315,7 +320,7 @@ pub fn turn_shaft_overlay(
             phase: rumbling_on(remaining, wait, point),
             effect: PhaseEffect::Quiet,
         },
-        ShaftOverlayPhase::Hidden => hidden_turn(lights, rules),
+        ShaftOverlayPhase::Hidden => hidden_turn(lights, &rules),
     };
     overlay.enter(phase, program);
     effect.with_figure(overlay.figure(program))
