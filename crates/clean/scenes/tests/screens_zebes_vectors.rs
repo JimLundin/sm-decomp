@@ -11,9 +11,9 @@ use scenes::zebes::content::{
 };
 use scenes::zebes::report::SpriteDraw;
 use scenes::zebes::{
-    CaptionAge, ColourEffectRequest, FrameAdvance, MosaicWidth, PictureMotion, PlacedPictures,
-    QuarterBeat, Rules, StartingPalette, ZebesPicture, ZebesReport, ZebesStage, ZebesState,
-    ZebesView,
+    CaptionAge, CinematicView, ColourEffectRequest, FrameAdvance, MosaicWidth, PictureMotion,
+    PlacedPictures, QuarterBeat, Rules, StartingPalette, ZebesPicture, ZebesReport, ZebesStage,
+    ZebesState,
 };
 use serde::Deserialize;
 use types::bounded::Bounded;
@@ -52,7 +52,7 @@ struct VectorRules {
 #[serde(deny_unknown_fields)]
 struct Snapshot {
     stage: Stage,
-    view: Option<ZebesView>,
+    view: Option<CinematicView>,
     level: Option<u8>,
     block: Option<u8>,
     beat: Option<u8>,
@@ -185,7 +185,7 @@ fn light(level: u8) -> ScreenLight {
 fn state(before: &Snapshot) -> ZebesState {
     ZebesState {
         stage: stage(before),
-        view: before.view.unwrap_or(ZebesView::MosaicPage),
+        view: before.view.unwrap_or(CinematicView::MosaicPage),
         light: light(before.level.unwrap_or(0)),
         mosaic: MosaicWidth::new(before.block.unwrap_or(1)).unwrap(),
         pose: before.pose.unwrap_or(PlanePose::CLEARED),
@@ -605,7 +605,7 @@ fn a_flight_is_seen_in_order_with_one_handoff_on_its_last_cut() {
     let last = &turns.get(first_complete).expect("the complete turn").report;
     assert_eq!(last.picture.light, ScreenLight::BLACK);
     assert_eq!(last.picture.sprites.len(), 0);
-    assert_eq!(last.picture.view, ZebesView::SpritesOnly);
+    assert_eq!(last.picture.view, CinematicView::SpritesOnly);
     assert_eq!(last.picture.plane, transform(PlanePose::CLEARED));
 }
 

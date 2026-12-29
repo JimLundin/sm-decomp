@@ -4,7 +4,7 @@ use crate::replay::played::ReplayStop;
 use game::production::escape_departure;
 use game::production::{SceneContent, SceneFrame};
 pub(crate) mod carry;
-pub(super) mod shaft;
+pub(crate) mod shaft;
 
 use super::{
     Report, Stop, halted,
@@ -462,8 +462,6 @@ const STATION_SEED: &[&str] = &[
 const SHAFT_SEED: &[&str] = &[
     "shaft awaiting vblank end, including the queued picture, cartridge before the write, room and live video",
 ];
-
-pub(crate) use shaft::starts as shaft_starts;
 
 fn landing_work(run: &Run, record: &FrameRecord) -> Result<Work, Outcome> {
     match run.carry.landing.phase() {

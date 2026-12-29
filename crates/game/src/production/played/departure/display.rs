@@ -2,7 +2,7 @@ use super::{explosion, zebes};
 use crate::exact::encode::{colours, display, light, plane};
 use crate::state::video::{Oam, Video};
 
-pub(super) fn opening(video: &mut Video, view: scenes::zebes::ZebesView) {
+pub(super) fn opening(video: &mut Video, view: scenes::zebes::CinematicView) {
     display::open_zebes(video, view);
 }
 

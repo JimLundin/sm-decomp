@@ -79,7 +79,7 @@ fn origin(case: &Case, record: &oracle_record::FrameRecord) -> Result<Origin, Ou
         Err(bad())
     }?;
     match checks(case) {
-        Checks::Standing => match super::played::explosion::shaft_starts(record)? {
+        Checks::Standing => match super::played::explosion::shaft::starts(record)? {
             Some(Entry::Ordinary) => Ok(Origin::Standing),
             Some(Entry::Suspended) => Ok(Origin::SuspendedStanding),
             None => Err(bad()),
@@ -102,7 +102,7 @@ fn unlocked_origin(case: &Case, record: &oracle_record::FrameRecord) -> Result<O
     {
         Ok(Origin::Reach)
     } else {
-        match (super::played::explosion::shaft_starts(record)?, expected) {
+        match (super::played::explosion::shaft::starts(record)?, expected) {
             (Some(Entry::Suspended), Entry::Suspended) => Ok(Origin::Suspended),
             (Some(Entry::Ordinary), Entry::Ordinary) => Ok(Origin::Locked),
             (Some(_) | None, _) => Err(bad()),
