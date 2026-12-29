@@ -90,17 +90,19 @@ fn try_edit(
 }
 
 fn rejects(result: Result<(), Outcome>, cut: u64, field: &str, edit: &PictureEdit) {
-    match result {
-        Ok(()) => panic!("cut {cut} {edit:?} expected a difference in {field}"),
-        Err(outcome) => assert_eq!(
-            outcome,
-            Outcome::Difference {
-                cut,
-                field: field.into()
-            },
-            "cut {cut} {edit:?}"
-        ),
-    }
+    assert_ne!(
+        result,
+        Ok(()),
+        "cut {cut} {edit:?} expected a difference in {field}"
+    );
+    assert_eq!(
+        result.err(),
+        Some(Outcome::Difference {
+            cut,
+            field: field.into()
+        }),
+        "cut {cut} {edit:?}"
+    );
 }
 
 #[derive(Debug)]
@@ -377,15 +379,44 @@ fn oam_byte(lane: usize, byte: usize) -> usize {
     lane.strict_mul(4).strict_add(byte)
 }
 
+const FIRST_INVISIBLE_Y: u8 = 224;
+
+fn draw_bits(oam: &game::state::video::Oam, index: usize) -> u8 {
+    (oam.high.get(index / 4).copied().unwrap() >> (index % 4).strict_mul(2)) & 3
+}
+
+fn overlapping_draw(
+    oam: &game::state::video::Oam,
+    front: usize,
+    piece: game::state::video::OamEntry,
+) -> Option<OverlappingDraws> {
+    let draw = draw_bits(oam, front);
+    let size = if draw == 0 { 8 } else { 16 };
+    if draw & 1 != 0 || piece.y >= FIRST_INVISIBLE_Y {
+        None
+    } else {
+        oam.low
+            .iter()
+            .enumerate()
+            .skip(front.strict_add(1))
+            .find(|&(back, other)| {
+                draw == draw_bits(oam, back)
+                    && other.y < FIRST_INVISIBLE_Y
+                    && other.tile != piece.tile
+                    && piece.x.abs_diff(other.x) < size
+                    && piece.y.abs_diff(other.y) < size
+            })
+            .map(|(back, _)| OverlappingDraws { front, back })
+    }
+}
+
 fn check_draws(live: &Run, input: flight_admission::Cut, observed: ReceivingCut<'_>) {
-    const FIRST_INVISIBLE_Y: u8 = 224;
     let oam = crate::replay::landing_site::oam(observed.current).unwrap();
-    let bits = |index: usize| (oam.high[index / 4] >> (index % 4).strict_mul(2)) & 3;
     let hidden = oam
         .low
         .iter()
         .enumerate()
-        .position(|(index, piece)| bits(index) & 1 != 0 && piece.x < 128)
+        .position(|(index, piece)| draw_bits(&oam, index) & 1 != 0 && piece.x < 128)
         .unwrap();
     let hidden_edit = PictureEdit::HiddenAttributes(hidden);
     assert_eq!(
@@ -398,26 +429,9 @@ fn check_draws(live: &Run, input: flight_admission::Cut, observed: ReceivingCut<
     let overlap = oam
         .low
         .iter()
+        .copied()
         .enumerate()
-        .find_map(|(front, piece)| {
-            let draw = bits(front);
-            if draw & 1 != 0 || piece.y >= FIRST_INVISIBLE_Y {
-                return None;
-            }
-            let size = if draw == 0 { 8 } else { 16 };
-            oam.low
-                .iter()
-                .enumerate()
-                .skip(front.strict_add(1))
-                .find(|&(back, other)| {
-                    draw == bits(back)
-                        && other.y < FIRST_INVISIBLE_Y
-                        && other.tile != piece.tile
-                        && piece.x.abs_diff(other.x) < size
-                        && piece.y.abs_diff(other.y) < size
-                })
-                .map(|(back, _)| OverlappingDraws { front, back })
-        })
+        .find_map(|(front, piece)| overlapping_draw(&oam, front, piece))
         .unwrap();
     let tile_edit = PictureEdit::VisibleTile(overlap.front);
     rejects(
