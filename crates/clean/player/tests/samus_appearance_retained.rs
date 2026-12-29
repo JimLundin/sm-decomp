@@ -834,24 +834,8 @@ fn item_controls_play_on_from_her_initialization() {
 fn drawing_reads_the_action_her_last_prepared_frame_kept() {
     let running = upright(Action::Running);
     let falling = upright(Action::Falling);
-    let mut state = appearance(on_contact(BoostStage::Stage0, LapsLeft::WithoutBooster));
-    for _ in 0..2 {
-        let AppearanceUpdate { after, outputs } = play(
-            state,
-            &frame(inputs(falling, falling), [FramePart::Drawing]),
-        );
-        assert_eq!(
-            asked(&outputs),
-            [CueId::SpinEnded],
-            "expected the kept spin's end"
-        );
-        assert_eq!(
-            after.kept_action,
-            Action::Spinning,
-            "expected the kept spin unchanged"
-        );
-        state = after;
-    }
+    let start = appearance(on_contact(BoostStage::Stage0, LapsLeft::WithoutBooster));
+    let state = (0..2).fold(start, |state, _| draw_kept_spin(state, falling));
     let prepared = frame(
         inputs(running, falling),
         [FramePart::Preparation, FramePart::Drawing],
@@ -863,6 +847,24 @@ fn drawing_reads_the_action_her_last_prepared_frame_kept() {
         Action::Running,
         "expected the prepared frame to keep her run"
     );
+}
+
+fn draw_kept_spin(state: Appearance, falling: Figure) -> Appearance {
+    let AppearanceUpdate { after, outputs } = play(
+        state,
+        &frame(inputs(falling, falling), [FramePart::Drawing]),
+    );
+    assert_eq!(
+        asked(&outputs),
+        [CueId::SpinEnded],
+        "expected the kept spin's end"
+    );
+    assert_eq!(
+        after.kept_action,
+        Action::Spinning,
+        "expected the kept spin unchanged"
+    );
+    after
 }
 
 #[test]
