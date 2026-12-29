@@ -23,7 +23,6 @@ use crate::production::shaft::passage_fade;
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Content {
     art: Art,
-    #[serde(skip_serializing)]
     heading: Vec<PositionedGlyph>,
     language: Language,
 }

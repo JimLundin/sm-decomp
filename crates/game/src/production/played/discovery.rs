@@ -22,7 +22,6 @@ use types::Pair;
 pub struct Discovery {
     encounter: Encounter,
     maps: Vec<Spritemap>,
-    #[serde(skip)]
     figures: BTreeMap<u16, Arc<SpriteFigure>>,
 }
 
