@@ -147,7 +147,7 @@ fn scoped_fields(
     scope: super::PictureScope,
     turn: super::rows::Turn<'_>,
 ) -> Result<Vec<Observation>, Outcome> {
-    current.picture_scope = scope;
+    current.scope_pictures(scope);
     turn.fields(current)
 }
 

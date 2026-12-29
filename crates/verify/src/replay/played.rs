@@ -1192,6 +1192,15 @@ impl Run {
         self.production = production;
     }
 
+    const fn scope_pictures(&mut self, scope: PictureScope) {
+        self.picture_scope = scope;
+    }
+
+    #[cfg(test)]
+    fn pair_gameplay(&mut self, witness: shaft_native::indexed::paired::Witness) {
+        self.paired_gameplay = Some(witness);
+    }
+
     fn decode_room(&self, cut: u64) -> Result<Production, Outcome> {
         restored_production(&self.production, cut)
     }
