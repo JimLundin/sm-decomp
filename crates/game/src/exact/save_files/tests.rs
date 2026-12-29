@@ -254,9 +254,12 @@ fn explored_map_keeps_bits_and_pages_in_cartridge_order() {
     use types::Pair;
 
     let mut marked = hud::MapCellSet::default();
-    for (x, y) in [(0, 0), (63, 0), (1, 31), (62, 31)] {
-        marked.insert(Pair { x, y });
-    }
+    marked.extend([
+        Pair { x: 0, y: 0 },
+        Pair { x: 63, y: 0 },
+        Pair { x: 1, y: 31 },
+        Pair { x: 62, y: 31 },
+    ]);
     let bitmap = explored_cells(&marked).to_bitmap();
     let expected = core::array::from_fn(explored_byte);
     assert_eq!(bitmap, expected);
