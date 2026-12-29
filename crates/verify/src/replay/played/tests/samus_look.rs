@@ -402,24 +402,26 @@ fn compare_look<'a>(
         published_span,
     };
     check_oam(base, &mounted, &mounted_pending, spans)?;
-    check_vram(&origin, base, &mounted, (&plain_pending, &mounted_pending))?;
+    check_vram(
+        &origin,
+        base,
+        &mounted,
+        &PendingLook {
+            plain_pending: &plain_pending,
+            mounted_pending: &mounted_pending,
+        },
+    )?;
 
     check_published_restore(&base.production, &mounted.production);
-    let pending = mounted_pending.production.save().unwrap();
-    mounted_pending.production = mounted_pending.production.restore_from(&pending).unwrap();
-    let plain_restore = origin.production.restore_from(&pending).unwrap();
-    mounted_pending.production.switch_look(None).unwrap();
-    assert!(
-        mounted_pending.production == plain_restore,
-        "switching off changed the saved pending picture"
-    );
-    assert!(
-        mounted_pending.production.save().unwrap() == pending,
-        "restore lost the saved pending picture"
-    );
+    let switched = Run {
+        production: switched_off(&origin.production, &mounted_pending.production),
+        ..mounted_pending
+    };
 
-    let mut returned = origin;
-    returned.production = mounted_pending.production.restore_from(&saved).unwrap();
+    let mut returned = Run {
+        production: switched.production.restore_from(&saved).unwrap(),
+        ..origin
+    };
     assert!(turn.advance(&mut returned)? == recorded);
     assert!(
         Turn::is_same_room(&returned, base),
@@ -427,8 +429,24 @@ fn compare_look<'a>(
     );
     Ok(PendingLook {
         plain_pending,
-        mounted_pending,
+        mounted_pending: switched,
     })
+}
+
+fn switched_off(origin: &Production, mounted: &Production) -> Production {
+    let pending = mounted.save().unwrap();
+    let mut restored = mounted.restore_from(&pending).unwrap();
+    let plain_restore = origin.restore_from(&pending).unwrap();
+    restored.switch_look(None).unwrap();
+    assert!(
+        restored == plain_restore,
+        "switching off changed the saved pending picture"
+    );
+    assert!(
+        restored.save().unwrap() == pending,
+        "restore lost the saved pending picture"
+    );
+    restored
 }
 
 fn check_published_restore(
@@ -509,7 +527,10 @@ fn check_vram(
     origin: &Run<'_>,
     base: &Run<'_>,
     mounted: &Run<'_>,
-    (plain_pending, mounted_pending): (&Run<'_>, &Run<'_>),
+    PendingLook {
+        plain_pending,
+        mounted_pending,
+    }: &PendingLook<&Run<'_>>,
 ) -> Result<(), Outcome> {
     let tiles = base
         .played
@@ -578,7 +599,8 @@ fn continue_pending(look: &mut PendingLook<Run<'_>>, turn: Turn<'_>) -> Result<(
         turn.cut
     );
     same_gameplay(plain, mounted, turn.cut);
-    let (plain_video, mounted_video) = (video(plain)?, video(mounted)?);
+    let plain_video = video(plain)?;
+    let mounted_video = video(mounted)?;
     assert!(
         plain_video.memory.oam == mounted_video.memory.oam
             && vram(plain_video) == vram(mounted_video),
