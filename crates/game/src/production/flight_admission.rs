@@ -386,7 +386,7 @@ impl Production {
             .profile
             .controls = controls;
         let FlightScope { content, rules } = self.context.for_flight(flight);
-        let next = Self::admit((world, self.selection), content, rules)?;
+        let next = Self::admit(world, self.selection, content, rules)?;
         self.commit(next);
         Ok(())
     }

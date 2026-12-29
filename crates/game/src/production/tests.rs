@@ -1,7 +1,7 @@
 use super::{
     AdmissionFault, AdvanceInput, Arc, Content, FrameInput, MovementContent, MovementFrame,
-    MovementInputs, Production, ProductionContent, ProductionFault, ProductionRules, Rules,
-    Selection, State, System, Unsupported, movement, played, world,
+    MovementInputs, Production, ProductionContent, ProductionFault, ProductionRules, Rules, State,
+    System, Unsupported, movement, played, world,
 };
 use data::assets::samus::PoseContent;
 use flow::modes::OpeningMusicState;
@@ -78,12 +78,7 @@ pub(crate) fn movement() -> MovementFixture {
         ..Content::default()
     };
     let rules = ProductionRules::default();
-    let production = Production::admit(
-        movement_seed(fixtures::samus()),
-        content.clone(),
-        rules.clone(),
-    )
-    .unwrap();
+    let production = admit_movement(fixtures::samus(), content.clone(), rules.clone()).unwrap();
     MovementFixture {
         production,
         content,
@@ -108,13 +103,19 @@ fn movement_content(width: types::Px) -> MovementContent {
     .unwrap()
 }
 
-fn movement_seed(samus: player::movement::Samus) -> (Box<State<OpeningMusicState>>, Selection) {
-    (
-        Box::new(State {
+fn admit_movement(
+    samus: player::movement::Samus,
+    content: Content,
+    rules: Rules,
+) -> Result<Production, AdmissionFault> {
+    Production::admit_world(
+        State {
             movement: Some(samus),
             ..State::default()
-        }),
+        },
         types::set_of([System::Movement]),
+        content,
+        rules,
     )
 }
 
@@ -281,7 +282,7 @@ fn admitted_screen_pose_still_refuses_a_moving_elevator() {
             .key,
         ..base
     };
-    let mut production = Production::admit(movement_seed(samus), content, rules).unwrap();
+    let mut production = admit_movement(samus, content, rules).unwrap();
     let before = production.clone();
     assert_eq!(
         production.advance(movement_frame(
@@ -371,8 +372,8 @@ fn restore_refuses_other_rules_content_and_incomplete_state() {
     let corrupted = truncated(production.save().unwrap());
     let changed_content = shifted_content();
     let changed_rules = shifted_rules();
-    let different = Production::admit(
-        movement_seed(fixtures::samus()),
+    let different = admit_movement(
+        fixtures::samus(),
         changed_content.clone(),
         changed_rules.clone(),
     )
@@ -474,8 +475,7 @@ fn falling_pad_chart_cancels_the_dash_only_on_the_fallback() {
             player::movement::Dashing::On,
         ),
     ] {
-        let mut production =
-            Production::admit(movement_seed(seed), content.clone(), rules.clone()).unwrap();
+        let mut production = admit_movement(seed, content.clone(), rules.clone()).unwrap();
         let outputs = production
             .advance(pressed_frame(button, current_world))
             .unwrap();

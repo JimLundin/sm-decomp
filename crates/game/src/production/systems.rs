@@ -1321,7 +1321,7 @@ impl super::Production {
         content: Content,
         rules: Rules,
     ) -> Result<Self, AdmissionFault> {
-        Self::admit((Box::new(world), selection), content, rules)
+        Self::admit(Box::new(world), selection, content, rules)
     }
 
     #[must_use]

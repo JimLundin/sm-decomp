@@ -190,13 +190,11 @@ fn animation() -> AnimationFixture {
     let rules = ProductionRules::default();
     let state = spinning_appearance();
     let production = Production::admit(
-        (
-            Box::new(State {
-                appearance: Some(state),
-                ..State::default()
-            }),
-            types::set_of([System::Appearance]),
-        ),
+        Box::new(State {
+            appearance: Some(state),
+            ..State::default()
+        }),
+        types::set_of([System::Appearance]),
         content.clone(),
         rules.clone(),
     )

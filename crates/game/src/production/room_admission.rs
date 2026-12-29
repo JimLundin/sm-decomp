@@ -204,7 +204,7 @@ impl RoomAdmission {
             played: Some(Arc::clone(&self.rules)),
             ..flight.context.rules.clone()
         };
-        Production::admit((world, flight.selection), scene_content, rules)
+        Production::admit(world, flight.selection, scene_content, rules)
     }
 
     pub fn into_room(production: Production) -> Result<RoomSnapshot, AdmissionFault> {

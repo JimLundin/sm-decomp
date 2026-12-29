@@ -697,10 +697,8 @@ fn admit_missiles(
     rules: ProductionRules,
 ) -> Production {
     Production::admit(
-        (
-            Box::new(start.clone()),
-            types::set_of([System::Projectiles]),
-        ),
+        Box::new(start.clone()),
+        types::set_of([System::Projectiles]),
         content,
         rules,
     )
@@ -741,13 +739,11 @@ fn admit(state: projectiles::State) -> ProjectileFixture {
     let rules = ProductionRules::default();
     ProjectileFixture {
         production: Production::admit(
-            (
-                Box::new(State {
-                    projectiles: Some(Box::new(state)),
-                    ..State::default()
-                }),
-                types::set_of([System::Projectiles]),
-            ),
+            Box::new(State {
+                projectiles: Some(Box::new(state)),
+                ..State::default()
+            }),
+            types::set_of([System::Projectiles]),
             content.clone(),
             rules.clone(),
         )

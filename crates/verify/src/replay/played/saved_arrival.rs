@@ -451,19 +451,19 @@ fn boot(
 ) -> Production {
     let mut video = Video::default();
     tests::write_words(&mut video.memory.vram, 0x7fff, &[0xbeef]);
-    let world = State {
-        mode: Some(ModeState::FrontEnd(Box::new(front_end::Continuation {
-            state: front_end::State::AT_POWER_ON,
-        }))),
-        video: Some(VideoState::Platform(Box::new(video))),
-        cartridge: Some(Box::new(front_end::Cartridge::power_on(
-            &content.cartridge_format,
-            battery,
-        ))),
-        ..State::default()
-    };
-    Production::admit(
-        (Box::new(world), types::set_of([System::Scene])),
+    Production::admit_world(
+        State {
+            mode: Some(ModeState::FrontEnd(Box::new(front_end::Continuation {
+                state: front_end::State::AT_POWER_ON,
+            }))),
+            video: Some(VideoState::Platform(Box::new(video))),
+            cartridge: Some(Box::new(front_end::Cartridge::power_on(
+                &content.cartridge_format,
+                battery,
+            ))),
+            ..State::default()
+        },
+        types::set_of([System::Scene]),
         ProductionContent {
             scene: Some(SceneContent::FrontEnd(Arc::new(
                 front_end::CheckpointContent {

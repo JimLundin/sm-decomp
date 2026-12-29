@@ -165,7 +165,8 @@ impl Production {
     }
 
     pub fn admit(
-        (state, selection): (Box<State<OpeningMusicState>>, Selection),
+        state: Box<State<OpeningMusicState>>,
+        selection: Selection,
         content: Content,
         rules: Rules,
     ) -> Result<Self, AdmissionFault> {

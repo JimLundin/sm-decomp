@@ -521,7 +521,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         content,
         rules,
     } = recipe(case, &seed_record, sources, &mut inputs)?;
-    let production = Production::admit((seed.world, seed.selected_systems), content, rules)
+    let production = Production::admit(seed.world, seed.selected_systems, content, rules)
         .map_err(|_| data_failure(Some(frame), "recorded production admission"))?;
     check_checkpoint(case, &production, frame)?;
     let input = Box::new(Inputs {
