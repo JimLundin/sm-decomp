@@ -177,7 +177,7 @@ const fn classify(pose: Option<player::pose::Pose>) -> Chosen {
     let Some(selected) = pose else {
         return Chosen::Other;
     };
-    if selected.action.spins() {
+    if selected.action.is_spin() {
         Chosen::Spin
     } else {
         Chosen::Other

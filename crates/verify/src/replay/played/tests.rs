@@ -1209,7 +1209,7 @@ fn first_spin(
     turn.check_continuation(&mut restored, run, &direct)?;
     let after = run.view()?.state.samus.figure;
     let outputs = &direct.outputs;
-    if !after.pose.action.spins() {
+    if !after.pose.action.is_spin() {
         assert_eq!(
             outputs.sound_offers.offers().position(|cue| matches!(
                 cue.cue,

@@ -35,7 +35,7 @@ pub enum Action {
 
 impl Action {
     #[must_use]
-    pub const fn spins(self) -> bool {
+    pub const fn is_spin(self) -> bool {
         matches!(self, Self::Spinning | Self::WallJumping)
     }
 }
@@ -87,12 +87,12 @@ pub struct Pose {
 
 impl Pose {
     #[must_use]
-    pub const fn stands_upright(self) -> bool {
+    pub const fn is_upright_still(self) -> bool {
         matches!((self.body, self.action), (Body::Upright, Action::Still))
     }
 
     pub(crate) const fn is_standing_unaimed(self) -> bool {
-        self.stands_upright() && matches!(self.aim, Aim::Forward)
+        self.is_upright_still() && matches!(self.aim, Aim::Forward)
     }
 }
 
@@ -105,7 +105,7 @@ pub enum Part<T: 'static> {
 
 impl<T: Copy + PartialEq> Part<T> {
     #[must_use]
-    pub fn holds(self, member: T) -> bool {
+    pub fn is_allowed(self, member: T) -> bool {
         match self {
             Self::Any => true,
             Self::OneOf(members) => members.contains(&member),
@@ -144,13 +144,13 @@ impl PoseSet {
     }
 
     #[must_use]
-    pub fn contains(&self, pose: Pose) -> bool {
-        self.body.holds(pose.body)
-            && self.action.holds(pose.action)
-            && self.aim.holds(pose.aim)
-            && self.facing.holds(pose.facing)
-            && self.gun.holds(pose.gun)
-            && self.legs.holds(pose.legs)
+    pub fn has_pose(&self, pose: Pose) -> bool {
+        self.body.is_allowed(pose.body)
+            && self.action.is_allowed(pose.action)
+            && self.aim.is_allowed(pose.aim)
+            && self.facing.is_allowed(pose.facing)
+            && self.gun.is_allowed(pose.gun)
+            && self.legs.is_allowed(pose.legs)
     }
 }
 

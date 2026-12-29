@@ -201,7 +201,7 @@ pub(crate) struct Entering {
 impl Entering {
     #[must_use]
     pub(crate) fn is_entered(&self, was: Action, now: Pose) -> bool {
-        self.from.holds(was) && self.into.contains(now)
+        self.from.is_allowed(was) && self.into.has_pose(now)
     }
 }
 

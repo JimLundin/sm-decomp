@@ -44,7 +44,7 @@ impl Choices {
 
     pub(crate) fn is_continuing_spin(self, pose: Pose) -> bool {
         pose.action == Action::Spinning
-            && matches!(self.before, Some(older) if older.action.spins())
+            && matches!(self.before, Some(older) if older.action.is_spin())
     }
 }
 
@@ -80,7 +80,7 @@ impl StandingAnimation {
 
 #[must_use]
 pub(crate) fn sprite(pose: Pose, equipment: &Equipment) -> Sprite {
-    let spin = if pose.action.spins() {
+    let spin = if pose.action.is_spin() {
         equipment.spin()
     } else {
         Spin::Plain

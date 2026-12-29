@@ -86,7 +86,7 @@ impl Cannon {
                 camera: VIEW,
                 room: projectiles::RoomScreens(types::Pair { x: 0, y: 0 }),
             },
-            release: if body.pose.stands_upright() {
+            release: if body.pose.is_upright_still() {
                 projectiles::MissileRelease::Allowed
             } else {
                 projectiles::MissileRelease::Held
