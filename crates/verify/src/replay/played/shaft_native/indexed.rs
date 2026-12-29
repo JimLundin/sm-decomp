@@ -201,7 +201,7 @@ impl Selection {
 }
 
 fn held_elevator(previous: &FrameRecord, current: &FrameRecord) -> ElevatorCut {
-    if crate::replay::blackout::final_room_overrun(previous, current) {
+    if crate::replay::blackout::is_final_room_overrun(previous, current) {
         ElevatorCut::Suspended
     } else {
         ElevatorCut::Locked
