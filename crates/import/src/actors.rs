@@ -510,7 +510,7 @@ fn wall_position(walls: Reader<'_>, at: RomAddress) -> Result<Pair<Wrapping<u16>
 }
 
 fn ceres_ridley_colours(rom: Lorom<'_>) -> Result<CeresRidleyColours, Refused> {
-    let palette_addresses = baby_sets();
+    let [glow1, glow2, glow3, rest] = baby_sets().into_array();
     let eye_steps = eye_steps(rom)?;
     let walls = Reader::new(rom, "Ceres Ridley getaway walls");
     let baby_palette = walls.record("Ceres baby palette");
@@ -525,14 +525,10 @@ fn ceres_ridley_colours(rom: Lorom<'_>) -> Result<CeresRidleyColours, Refused> {
         body_sets: colour_sets(Reader::new(rom, "Ceres Ridley body colours"), BODY_SETS)?,
         door: Reader::new(rom, "Ceres Ridley door palette").palette(RIDLEY_ROOM)?,
         baby: baby_palette.palette(baby_palette.advance(RIDLEY_ROOM, ROW_BYTES)?)?,
-        rest: Reader::new(rom, "Ceres baby resting colours")
-            .colours(palette_addresses[BabyColours::Rest])?,
-        glow1: Reader::new(rom, "Ceres baby first glow")
-            .colours(palette_addresses[BabyColours::Glow1])?,
-        glow2: Reader::new(rom, "Ceres baby second glow")
-            .colours(palette_addresses[BabyColours::Glow2])?,
-        glow3: Reader::new(rom, "Ceres baby third glow")
-            .colours(palette_addresses[BabyColours::Glow3])?,
+        rest: Reader::new(rom, "Ceres baby resting colours").colours(rest)?,
+        glow1: Reader::new(rom, "Ceres baby first glow").colours(glow1)?,
+        glow2: Reader::new(rom, "Ceres baby second glow").colours(glow2)?,
+        glow3: Reader::new(rom, "Ceres baby third glow").colours(glow3)?,
     })
 }
 

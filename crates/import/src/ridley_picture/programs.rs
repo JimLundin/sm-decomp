@@ -189,11 +189,12 @@ fn baby_rest(
     list: &mut FrameList,
     palettes: &enum_map::EnumMap<BabyColours, crate::rom::RomAddress>,
 ) -> Result<(), Refused> {
+    let [_, _, _, rest] = palettes.as_array();
     list.expect_words(
         read,
         [
             COLOURS,
-            palettes[BabyColours::Rest].offset,
+            rest.offset,
             MOVING,
             BABY_CHOICE,
             BABY_GOTO,
