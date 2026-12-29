@@ -327,10 +327,6 @@ impl HistoryTable {
     }
 }
 
-const fn no_handover() -> FrameBefore {
-    FrameBefore::Other
-}
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DrawInput {
@@ -730,18 +726,13 @@ struct Before {
     falling: VerticalFall,
     #[serde(default)]
     jump_held: u16,
-    #[serde(default = "no_handover", rename = "landed_or_ended")]
-    handover: FrameBefore,
-    #[serde(default = "dash_off")]
-    dashing: Dashing,
+    #[serde(rename = "landed_or_ended")]
+    handover: Option<FrameBefore>,
+    dashing: Option<Dashing>,
     knockback: Option<KnockbackTable>,
     motion: Option<MotionName>,
     #[serde(default)]
     vertical_motion: VerticalPermission,
-}
-
-const fn dash_off() -> Dashing {
-    Dashing::Off
 }
 
 impl Before {
@@ -1753,7 +1744,7 @@ fn start(before: &Before, pose: Pose) -> Samus {
     let phase = start_phase(before, pose, speed_y);
     let jump_held = JumpHeld {
         frames: Wrapping(before.jump_held),
-        before: before.handover,
+        before: before.handover.unwrap_or(FrameBefore::Other),
     };
     Samus {
         position: Position { x, y },
@@ -1762,7 +1753,7 @@ fn start(before: &Before, pose: Pose) -> Samus {
             way,
             carry,
             dash: before.dash.unwrap_or(ZERO),
-            dashing: before.dashing,
+            dashing: before.dashing.unwrap_or(Dashing::Off),
         },
         vertical: Vertical {
             speed: speed_y.value(),
@@ -4921,8 +4912,8 @@ impl WholeState {
             bounces: self.bounces,
             falling: self.falling,
             jump_held: self.jump_held,
-            handover: self.handover,
-            dashing: self.dashing,
+            handover: Some(self.handover),
+            dashing: Some(self.dashing),
             knockback: Some(self.knockback),
             motion: Some(self.motion),
             vertical_motion: VerticalPermission::MayMove,
