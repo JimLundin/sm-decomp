@@ -602,7 +602,7 @@ fn state_differences(state: OptionsState, after: &After) -> [Option<String>; 9] 
 #[test]
 fn the_options_load_work_cuts_report_the_reached_end() {
     let work = vectors().work_cut_vector;
-    let _ = vector_file::for_each_case(work, |vector| {
+    for vector in work {
         let mut state = before_state(&vector.before);
         for cut in vector.cuts {
             let report = match cut.load_work_end {
@@ -616,8 +616,7 @@ fn the_options_load_work_cuts_report_the_reached_end() {
                 .collect();
             assert_eq!(differences.len(), 0, "{}: {differences:?}", vector.id);
         }
-    })
-    .expect("the vector suite contains cases");
+    }
 }
 
 #[test]

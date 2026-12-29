@@ -2337,11 +2337,12 @@ fn every_restored_burst_vector_passes() {
     let explosion = model(&scene, Rules::SPACE_REFERENCE);
     let vectors = vector_file().burst_restore;
     assert_eq!(vectors.len(), 3);
-    let _ = vector_file::for_each_case(&vectors, |vector| match vector {
-        BurstRestoreVector::Cursors(cursors) => check_restored_cursors(cursors, &explosion),
-        BurstRestoreVector::Duplicates(duplicates) => check_duplicate(duplicates, &explosion),
-    })
-    .expect("the vector suite contains cases");
+    for vector in &vectors {
+        match vector {
+            BurstRestoreVector::Cursors(cursors) => check_restored_cursors(cursors, &explosion),
+            BurstRestoreVector::Duplicates(duplicates) => check_duplicate(duplicates, &explosion),
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize)]

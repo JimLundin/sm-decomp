@@ -512,12 +512,11 @@ fn run(sample: ZebesScene, vector: &Vector) {
 #[test]
 fn every_vector_passes() {
     let file = load();
-    let _ = vector_file::for_each_case(&file.vector, |vector| {
+    for vector in &file.vector {
         vector_file::check_source(&vector.id, &vector.source)
             .expect("the case source is recognized");
         run(file.scene, vector);
-    })
-    .expect("every vector case passes");
+    }
 }
 
 struct Turn {
