@@ -359,6 +359,7 @@ fn check_departure_page(
     }
 }
 
+#[derive(Clone, Copy)]
 enum DeparturePage {
     StationSetup,
     StationFlash,
@@ -383,7 +384,7 @@ impl DeparturePage {
         }
     }
 
-    fn controls(&self) -> &'static [PageChange] {
+    fn controls(&self) -> &[PageChange] {
         match self {
             Self::StationSetup => STATION_SETUP_CHANGES,
             Self::StationFlash => STATION_FLASH_CHANGES,
