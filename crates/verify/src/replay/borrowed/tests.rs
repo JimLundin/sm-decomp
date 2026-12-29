@@ -173,28 +173,25 @@ fn assert_invalid_audio(source: &str) {
 }
 
 fn index_with_operations_edited(edit: impl Fn(&str, &str) -> Option<String>) -> String {
-    let mut text = String::new();
-    let mut operation: Option<(&str, String)> = None;
-    for line in INDEX.split_inclusive('\n') {
-        if line.starts_with('[') {
-            text.extend(
-                operation
-                    .take()
-                    .and_then(|(name, table)| edit(name, &table)),
-            );
-            operation = line
-                .trim_end()
-                .strip_prefix("[borrowed.")
-                .and_then(|name| name.strip_suffix(']'))
-                .map(|name| (name, String::new()));
-        }
-        match &mut operation {
-            Some((_, table)) => table.push_str(line),
-            None => text.push_str(line),
-        }
-    }
-    if let Some((name, table)) = operation {
-        text.extend(edit(name, &table));
-    }
-    text
+    INDEX
+        .match_indices("\n[")
+        .map(|(at, _)| at.saturating_add(1))
+        .chain([INDEX.len()])
+        .scan(0, |from, to| Some(std::mem::replace(from, to)..to))
+        .map(|section| INDEX.get(section).expect("a section of the index"))
+        .filter_map(|section| match operation_name(section) {
+            Some(name) => edit(name, section),
+            None => Some(section.to_owned()),
+        })
+        .collect()
+}
+
+/// The name of the borrowed operation a section of the index defines, if it defines one.
+fn operation_name(section: &str) -> Option<&str> {
+    section
+        .split_inclusive('\n')
+        .next()?
+        .trim_end()
+        .strip_prefix("[borrowed.")?
+        .strip_suffix(']')
 }
