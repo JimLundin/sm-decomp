@@ -630,7 +630,7 @@ impl BackgroundSamples {
 #[derive(Clone, Copy)]
 enum ObjectOrder {
     BehindBackgrounds,
-    AheadOfLowTiles,
+    OverLowTiles,
     AheadOfBackgrounds,
 }
 
@@ -638,7 +638,7 @@ impl ObjectOrder {
     const fn from_ink(ink: SpriteInk) -> Self {
         match ink.priority {
             3 => Self::AheadOfBackgrounds,
-            2 => Self::AheadOfLowTiles,
+            2 => Self::OverLowTiles,
             _ => Self::BehindBackgrounds,
         }
     }
@@ -655,10 +655,10 @@ fn tiled_object_colour(
         (Some(sprite), None) => palette_colour(palette, sprite.slot),
         (Some(sprite), Some(tile)) => match (ObjectOrder::from_ink(sprite), tile.priority) {
             (ObjectOrder::AheadOfBackgrounds, _)
-            | (ObjectOrder::AheadOfLowTiles, BackgroundPriority::Behind) => {
+            | (ObjectOrder::OverLowTiles, BackgroundPriority::Behind) => {
                 palette_colour(palette, sprite.slot)
             }
-            (ObjectOrder::AheadOfLowTiles | ObjectOrder::BehindBackgrounds, _) => Ok(tile.colour),
+            (ObjectOrder::OverLowTiles | ObjectOrder::BehindBackgrounds, _) => Ok(tile.colour),
         },
     }
 }
