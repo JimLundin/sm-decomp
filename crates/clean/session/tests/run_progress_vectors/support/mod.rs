@@ -2,7 +2,7 @@ use core::num;
 use std::collections::{BTreeMap, BTreeSet};
 
 use enum_map::{Enum, EnumMap};
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 use session::progress::Supply;
 use session::progress::{
     Asked, Condition, DoorId, Inventory, LocationId, MapStatus, Pickup, Progress, Remembered,
@@ -193,14 +193,19 @@ impl<K: Enum + Ord + Copy> UniqueMembers<K> {
     }
 }
 
-fn read_known_maps<'de, D: Deserializer<'de>>(
-    reader: D,
-) -> Result<BTreeMap<Area, MapStatus>, D::Error> {
-    let maps = BTreeMap::<Area, MapStatus>::deserialize(reader)?;
-    if maps.values().any(|status| !status.is_known()) {
-        Err(serde::de::Error::custom("omit unmapped areas from maps"))
-    } else {
-        Ok(maps)
+#[derive(Deserialize)]
+#[serde(try_from = "BTreeMap<Area, MapStatus>")]
+struct KnownMaps(BTreeMap<Area, MapStatus>);
+
+impl TryFrom<BTreeMap<Area, MapStatus>> for KnownMaps {
+    type Error = &'static str;
+
+    fn try_from(maps: BTreeMap<Area, MapStatus>) -> Result<Self, Self::Error> {
+        if maps.values().any(|status| !status.is_known()) {
+            Err("omit unmapped areas from maps")
+        } else {
+            Ok(Self(maps))
+        }
     }
 }
 
@@ -233,8 +238,7 @@ pub(crate) struct State {
     defeated: BTreeMap<Area, UniqueMembers<BossKind>>,
     emptied: UniqueMembers<LocationId>,
     opened: UniqueMembers<DoorId>,
-    #[serde(deserialize_with = "read_known_maps")]
-    maps: BTreeMap<Area, MapStatus>,
+    maps: KnownMaps,
     stations: BTreeMap<Area, UniqueMembers<StationId>>,
     items_placed: u16,
 }
@@ -257,7 +261,7 @@ impl Default for State {
             defeated: BTreeMap::new(),
             emptied: UniqueMembers::default(),
             opened: UniqueMembers::default(),
-            maps: BTreeMap::new(),
+            maps: KnownMaps(BTreeMap::new()),
             stations: BTreeMap::new(),
             items_placed: 0,
         }
@@ -329,7 +333,7 @@ impl State {
             defeated: per_member(&self.defeated, UniqueMembers::enum_set),
             emptied: self.emptied.remembered(),
             opened: self.opened.remembered(),
-            maps: per_member(&self.maps, Clone::clone),
+            maps: per_member(&self.maps.0, Clone::clone),
             stations: per_member(&self.stations, UniqueMembers::members),
             items_placed: num::Wrapping(self.items_placed),
         }
