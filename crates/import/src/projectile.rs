@@ -116,6 +116,19 @@ fn impact(read: Reader<'_>, pools: &mut Pools) -> Result<Clip, Refused> {
     }
 }
 
+fn flight_clip(
+    damage_reader: Reader<'_>,
+    descriptor: Place,
+    pools: &mut Pools,
+    heading: FiringDirection,
+) -> Result<Clip, Refused> {
+    let name = format!("power beam flight {heading:?}");
+    let beam_reader = damage_reader.record(&name);
+    let offset = direction_word_offset(heading).saturating_add(size_of::<u16>());
+    let pointer = beam_reader.word(beam_reader.advance(descriptor, offset)?)?;
+    pools.clip(beam_reader, pointer, ClipId::Flight(heading))
+}
+
 pub fn import(rom: Lorom<'_>) -> Result<Imported, Refused> {
     let read = Reader::new(rom, "power beam trail");
     for table in [0xb5bb, 0xb609] {
@@ -127,24 +140,17 @@ pub fn import(rom: Lorom<'_>) -> Result<Imported, Refused> {
         .map_err(|_| damage_reader.refused(Why::Range))?;
     let mut pools = Pools::default();
     let flight = headings(damage_reader, |heading| {
-        let name = format!("power beam flight {heading:?}");
-        let beam_reader = damage_reader.record(&name);
-        let offset = direction_word_offset(heading).saturating_add(size_of::<u16>());
-        let pointer = beam_reader.word(beam_reader.advance(descriptor, offset)?)?;
-        pools.clip(beam_reader, pointer, ClipId::Flight(heading))
+        flight_clip(damage_reader, descriptor, &mut pools, heading)
     })?;
     let impact_reader = damage_reader.record("power beam impact");
     let impact = impact(impact_reader, &mut pools)?;
     let muzzles = muzzles(impact_reader)?;
-    let crate::frames::FinishedSheet {
-        sheet,
-        places: picture_places,
-    } = pools.sheet.finish();
-    let pictures = picture_places.iter().map(|place| place.offset).collect();
+    let finished = pools.sheet.finish();
+    let pictures = finished.places.iter().map(|place| place.offset).collect();
     let imported = Imported {
         content: Content {
             power: PowerBeam {
-                sheet,
+                sheet: finished.sheet,
                 flight,
                 impact,
                 damage,
