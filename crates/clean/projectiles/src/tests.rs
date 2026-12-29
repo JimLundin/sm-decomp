@@ -1,15 +1,15 @@
 use super::{
-    Axis, BeamSpeed, BeamTurn, BurstStart, CannonClock, CannonInput, Clip, ClipEnding, ClipFrame,
-    ClipId, ClipLibrary, ClipProgress, Contact, ContactRefusal, ContactResponse, CueId, Damage,
-    DrawView, EXHAUST_POSITIONS, EffectOffer, Event, ExhaustAppearance, ExhaustFrame,
-    ExhaustIntent, ExhaustPuff, ExhaustSlot, FROZEN_HOLD, FiringDirection, FixedPosition,
-    FlickerPhase, Frame, FrameHold, HELD_SPACING, INITIAL_TRAIL, Inheritance, IntroFightTurn,
-    IntroFightUpdate, IntroPictures, IntroPresentation, MISSILE_PROTECTION, MISSILE_SPACING,
-    MissileCandidate, MissileContent, MissileLaunch, MissileRelease, MissileSelection,
-    MissileSupply, MovementDistance, Muzzle, MuzzleAim, MuzzleMotion, Offset, PROTECTION, Pair,
-    PictureId, PictureIntent, PictureIntents, PixelFraction, PowerBeam, PowerClipId, PowerTrailId,
-    Radius, RoomScreens, Rules, SamusCentre, ScreenCentre, ScreenOrigin, ShootButton, ShootPress,
-    ShotBody, ShotConsumption, ShotCooldown, ShotCount, ShotKind, ShotOrigin, ShotSlot, ShotState,
+    Axis, BeamSpeed, BeamTurn, CannonClock, CannonInput, Clip, ClipEnding, ClipFrame, ClipId,
+    ClipLibrary, ClipProgress, Contact, ContactRefusal, ContactResponse, CueId, Damage, DrawView,
+    EXHAUST_POSITIONS, EffectOffer, Event, ExhaustAppearance, ExhaustFrame, ExhaustIntent,
+    ExhaustPuff, ExhaustSlot, FROZEN_HOLD, FiringDirection, FixedPosition, FlickerPhase, Frame,
+    FrameHold, HELD_SPACING, INITIAL_TRAIL, Inheritance, IntroFightTurn, IntroFightUpdate,
+    IntroPictures, IntroPresentation, MISSILE_PROTECTION, MISSILE_SPACING, MissileCandidate,
+    MissileContent, MissileLaunch, MissileRelease, MissileSelection, MissileSupply,
+    MovementDistance, Muzzle, MuzzleAim, MuzzleMotion, Offset, PROTECTION, Pair, PictureId,
+    PictureIntent, PictureIntents, PixelFraction, PowerBeam, PowerClipId, PowerTrailId, Radius,
+    RoomScreens, Rules, SamusCentre, ScreenCentre, ScreenOrigin, ShootButton, ShootPress, ShotBody,
+    ShotConsumption, ShotCooldown, ShotCount, ShotKind, ShotOrigin, ShotSlot, ShotState,
     SpacedWeaponsTurn, State, TrailAppearanceId, UpdateInput, UpdateMode, WeaponContent, World,
     WrappingTimer, accelerate, burst, cannon_origin, contact_response, edge_geometry,
     encounter_hit, inherited_motion, intro_pictures, intro_presentation, is_lifetime_visible,
@@ -1341,7 +1341,7 @@ fn intro_update(r: &IntroUpdateBefore) -> Result<IntroUpdateAfter, String> {
     };
     let hit = match r.hit_slot {
         Some(index) => {
-            if encounter_hit(&mut s, slot(index)?, &content.missile) == BurstStart::Started {
+            if encounter_hit(&mut s, slot(index)?, &content.missile).is_ok() {
                 Some(index)
             } else {
                 None
@@ -2898,8 +2898,7 @@ fn lock_impact(fight: &mut LockFight) -> Result<(), String> {
     let missile = &fight.content.missile;
     let s = &mut fight.state;
     let hit = |state: &mut State| {
-        Some(ShotSlot::Slot0)
-            .filter(|&slot| encounter_hit(state, slot, missile) == BurstStart::Started)
+        Some(ShotSlot::Slot0).filter(|&slot| encounter_hit(state, slot, missile).is_ok())
     };
     assert_eq!(hit(s), Some(ShotSlot::Slot0));
     assert_eq!(hit(s), None);

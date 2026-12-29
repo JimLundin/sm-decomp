@@ -234,7 +234,7 @@ pub fn hit(
     state: &mut projectiles::State,
     slot: projectiles::ShotSlot,
     content: &Content,
-) -> projectiles::BurstStart {
+) -> Result<(), projectiles::BurstRefusal> {
     projectiles::encounter_hit(state, slot, &content.model.missile)
 }
 
