@@ -75,10 +75,28 @@ enum PictureKind {
     Shown,
 }
 
-#[derive(Deserialize, Clone, Copy, Debug)]
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 enum RefusalIn {
     Art,
     Aggregate,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AnswerKind {
+    Accepted,
+    Refused(RefusalIn),
+    OverBudget,
+}
+
+fn answer_kind(
+    answer: &Result<CountdownContribution, CountdownRefusal<TooManyPiecesInContent>>,
+) -> AnswerKind {
+    match answer {
+        Ok(_) => AnswerKind::Accepted,
+        Err(CountdownRefusal::Art(_)) => AnswerKind::Refused(RefusalIn::Art),
+        Err(CountdownRefusal::TooManyPieces) => AnswerKind::Refused(RefusalIn::Aggregate),
+        Err(CountdownRefusal::Budget(_)) => AnswerKind::OverBudget,
+    }
 }
 
 #[derive(Deserialize)]
@@ -306,11 +324,15 @@ fn check_reads(kind: PictureKind, run: &Run, problems: &mut Vec<String>) {
 }
 
 fn check_answer(vector: &CountdownVector, run: &Run, problems: &mut Vec<String>) {
-    match (&run.answer, vector.refusal) {
-        (Err(CountdownRefusal::Art(_)), Some(RefusalIn::Art))
-        | (Err(CountdownRefusal::TooManyPieces), Some(RefusalIn::Aggregate))
-        | (Ok(_), None) => (),
-        (other, expected) => problems.push(format!("expected refusal {expected:?}, got {other:?}")),
+    let expected = match vector.refusal {
+        None => AnswerKind::Accepted,
+        Some(refusal) => AnswerKind::Refused(refusal),
+    };
+    if answer_kind(&run.answer) != expected {
+        problems.push(format!(
+            "expected refusal {:?}, got {:?}",
+            vector.refusal, run.answer
+        ));
     }
     let start = vector.start.unwrap_or(0);
     match &run.answer {
@@ -501,17 +523,20 @@ fn check_picture(vector: &CountdownVector, content: &Content, problems: &mut Vec
     }
 }
 
+fn labelled_problems(vector: &CountdownVector) -> Vec<String> {
+    check(vector)
+        .into_iter()
+        .map(|problem| format!("{}: {problem}", vector.id))
+        .collect()
+}
+
 #[test]
 fn every_countdown_append_vector_passes() {
     let file: AppendFile = toml::from_str(&vector_file::read("interface-hud").unwrap()).unwrap();
     let failures: Vec<String> = file
         .countdown_append
         .iter()
-        .flat_map(|vector| {
-            check(vector)
-                .into_iter()
-                .map(|problem| format!("{}: {problem}", vector.id))
-        })
+        .flat_map(labelled_problems)
         .collect();
     assert_eq!(failures.len(), 0, "{}", failures.join("\n"));
 }

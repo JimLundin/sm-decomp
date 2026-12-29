@@ -129,15 +129,17 @@ fn complete_state_round_trips_all_selection_and_power_cases() {
     }
 }
 
+fn digit_look(digit: usize) -> Look {
+    look(
+        710_u16.wrapping_add(u16::try_from(digit).unwrap()),
+        Flip::Across,
+    )
+}
+
 fn pictures() -> HudPictures {
     HudPictures {
         blank: Picture::new(701).unwrap(),
-        digits: std::array::from_fn(|i| {
-            look(
-                710_u16.wrapping_add(u16::try_from(i).unwrap()),
-                Flip::Across,
-            )
-        }),
+        digits: std::array::from_fn(digit_look),
         full_tank: look(730, Flip::Both),
         empty_tank: look(731, Flip::Down),
         reserve_sign: std::array::repeat(std::array::repeat(look(740, Flip::Across))),
@@ -241,7 +243,7 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
     let mut restored = restore(control.clone());
     let pictures = pictures();
     let map = fixture_map();
-    let mut inputs = switch_inputs();
+    let inputs = switch_inputs();
     let rules = Rules::reference();
     let content = hud::HudContent {
         look: hud::HudLook {
@@ -261,15 +263,35 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
     let mut another_switch = control.clone();
     let next = another_switch.frame_of_play(content, &inputs).unwrap();
     assert_click_admission([&outputs.events, &next.events]);
-    inputs.frame = FrameCount(0);
-    inputs.controls.select = SelectButton::NotPressed;
-    inputs.mini_map.room.cell = at(63, 30);
+    let settled = settled_inputs(inputs);
     let reloaded = &mut restore(restored);
     assert_eq!(
-        reloaded.frame_of_play(content, &inputs),
-        control.frame_of_play(content, &inputs)
+        reloaded.frame_of_play(content, &settled),
+        control.frame_of_play(content, &settled)
     );
     assert_eq!(*reloaded, control);
+}
+
+fn settled_inputs(inputs: FrameInputs) -> FrameInputs {
+    let FrameInputs {
+        controls, mini_map, ..
+    } = inputs;
+    let MiniMapInputs { room, .. } = mini_map;
+    FrameInputs {
+        frame: FrameCount(0),
+        controls: Controls {
+            select: SelectButton::NotPressed,
+            ..controls
+        },
+        mini_map: MiniMapInputs {
+            room: Room {
+                cell: at(63, 30),
+                ..room
+            },
+            ..mini_map
+        },
+        ..inputs
+    }
 }
 
 fn click_bank(click: EffectOffer) -> EffectBank {
