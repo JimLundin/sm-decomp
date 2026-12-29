@@ -16,14 +16,6 @@ pub use record::{
     Pad, PadPoll, PpuRegisters, ScanHeight,
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct OracleId {
-    pub emulator: &'static str,
-    pub version: &'static str,
-    pub patches: &'static [&'static str],
-    pub fixes: &'static [&'static str],
-}
-
 #[derive(Clone, Debug)]
 pub enum Start {
     PowerOn,
