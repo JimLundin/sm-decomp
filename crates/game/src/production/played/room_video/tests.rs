@@ -147,36 +147,58 @@ struct ArrivalTile {
     tile: Tile,
 }
 
-#[test]
-fn room_video_restore_stages_then_services_the_original_enemy_bytes() {
-    const UPLOAD_WORDS: usize = ENEMY_UPLOAD_BYTES / size_of::<u16>();
-    let first = top_row_tile([1, 2, 3, 0, 1, 2, 3, 0]);
-    let last = bottom_row_tile([4, 8, 12, 0, 4, 8, 12, 0]);
-    let common = EnemyTileSource::Common;
-    let doors = EnemyTileSource::Species(data::assets::actors::CERES_DOOR);
-    let tiles = [
+fn arrival_tiles() -> [ArrivalTile; 2] {
+    [
         ArrivalTile {
             patch: EnemyTilePatch {
                 first_sheet_tile: TileRef(0),
-                source: common,
+                source: EnemyTileSource::Common,
             },
-            tile: first,
+            tile: top_row_tile([1, 2, 3, 0, 1, 2, 3, 0]),
         },
         ArrivalTile {
             patch: EnemyTilePatch {
                 first_sheet_tile: TileRef(319),
-                source: doors,
+                source: EnemyTileSource::Species(data::assets::actors::CERES_DOOR),
             },
-            tile: last,
+            tile: bottom_row_tile([4, 8, 12, 0, 4, 8, 12, 0]),
         },
-    ];
+    ]
+}
+
+fn arrival_sheets(tiles: &[ArrivalTile; 2]) -> EnemySheets {
     let sheet_entry = |row: &ArrivalTile| (row.patch.source, TileSheet(Vec::from([row.tile])));
-    let sheets = EnemySheets::from(tiles.each_ref().map(sheet_entry));
+    EnemySheets::from(tiles.each_ref().map(sheet_entry))
+}
+
+fn check_published_cuts(serviced: &[VramTransfer], uploaded: &[u16]) {
+    const UPLOAD_WORDS: usize = ENEMY_UPLOAD_BYTES / size_of::<u16>();
+    let (published_cuts, _) = uploaded.as_chunks::<UPLOAD_WORDS>();
+    for (cut, transfer) in serviced.iter().enumerate() {
+        let step = u16::try_from(cut).unwrap().strict_mul(0x400);
+        assert_eq!(transfer.to, VramWord(0x6c00_u16.strict_add(step)));
+        assert_eq!(transfer.step, VramStep::Row);
+        assert_eq!(transfer.words.len(), UPLOAD_WORDS);
+        let published = published_cuts.get(cut).expect("full published enemy cut");
+        assert_eq!(transfer.words, published.as_slice());
+    }
+}
+
+fn check_edge_words(uploaded: &[u16]) {
+    let (&first_word, remaining) = uploaded.split_first().unwrap();
+    assert_eq!(first_word, 0x66aa);
+    let (&last_word, interior) = remaining.split_last().unwrap();
+    assert_eq!(interior.iter().position(|&word| word != 0), None);
+    assert_eq!(last_word, 0x66aa);
+}
+
+#[test]
+fn room_video_restore_stages_then_services_the_original_enemy_bytes() {
+    let tiles = arrival_tiles();
+    let sheets = arrival_sheets(&tiles);
     let mut room = RoomVideo::default();
-    room.offer_enemy_tiles(
-        Some(EnemyStaging::Cleared),
-        ::std::vec::Vec::from(tiles.map(|row| row.patch)),
-    );
+    let patches = Vec::from(tiles.map(|row| row.patch));
+    room.offer_enemy_tiles(Some(EnemyStaging::Cleared), patches);
     let mut restored_room = restore(room);
     assert_eq!(restored_room.staged_enemy_tiles().map(<[u8]>::len), None);
     restored_room.prepare_enemy_tiles(&sheets).unwrap();
@@ -206,22 +228,8 @@ fn room_video_restore_stages_then_services_the_original_enemy_bytes() {
         .unwrap();
     assert_eq!(serviced.len(), ENEMY_SHEET_BYTES / ENEMY_UPLOAD_BYTES);
     let uploaded = uploading_room.uploaded_enemy_tiles().unwrap();
-    let (published_cuts, _) = uploaded.as_chunks::<UPLOAD_WORDS>();
-    for (cut, transfer) in serviced.iter().enumerate() {
-        assert_eq!(
-            transfer.to,
-            VramWord(0x6c00 + u16::try_from(cut).unwrap() * 0x400)
-        );
-        assert_eq!(transfer.step, VramStep::Row);
-        assert_eq!(transfer.words.len(), UPLOAD_WORDS);
-        let published = published_cuts.get(cut).expect("full published enemy cut");
-        assert_eq!(transfer.words, published.as_slice());
-    }
-    let (&first_word, remaining) = uploaded.split_first().unwrap();
-    assert_eq!(first_word, 0x66aa);
-    let (&last_word, interior) = remaining.split_last().unwrap();
-    assert_eq!(interior.iter().position(|&word| word != 0), None);
-    assert_eq!(last_word, 0x66aa);
+    check_published_cuts(&serviced, uploaded);
+    check_edge_words(uploaded);
     assert_eq!(uploading_room.video.batch.vram, Vec::<VramTransfer>::new());
 }
 
