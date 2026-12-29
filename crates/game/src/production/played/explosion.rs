@@ -58,6 +58,11 @@ pub enum Pages {
     Ship(MapRegion, Vec<AffineTileIndex>),
 }
 
+pub(crate) struct StationScope<'a> {
+    pub content: &'a Station,
+    pub rules: Rules,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Output {
     pub scene: ExplosionReport,
@@ -125,8 +130,8 @@ impl State {
 
     pub(crate) fn advance(
         &mut self,
-        content: &Station,
-        (rules, clock): (Rules, &mut super::frame::State),
+        StationScope { content, rules }: StationScope<'_>,
+        clock: &mut super::frame::State,
         cut: &Cut,
     ) -> Result<Output, Fault> {
         if self.model.scene.stage == ExplosionStage::Complete {
