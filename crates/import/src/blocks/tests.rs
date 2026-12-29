@@ -161,9 +161,13 @@ fn the_games_reactions_import_with_their_marks() {
     for (index, reaction) in reactions.all().iter().enumerate() {
         let id = ReactionId(u16::try_from(index).unwrap());
         assert_eq!(reactions.named(&reaction.name), Some(id));
-        assert_eq!(
-            reaction.rows.scripts[Script::Broken].0.last(),
-            Some(&Step::End)
+        assert!(
+            reaction.rows.scripts[Script::Broken]
+                .0
+                .last()
+                .eq(&Some(&Step::End)),
+            "{} does not end its broken script",
+            reaction.name
         );
         let touched = reaction.rows.family == Family::Bomb;
         assert_eq!(
@@ -178,11 +182,14 @@ fn the_games_reactions_import_with_their_marks() {
     }
     let crumble = reactions.named("crumble-1x1-regrows").unwrap();
     assert_eq!(reactions.get(crumble).unwrap().rows.first_wait.get(), 4);
-    assert_eq!(
+    assert!(
         reactions.get(crumble).unwrap().rows.scripts[Script::Broken]
             .0
-            .first(),
-        Some(&Step::Signal(EffectOffer::usual(CueId::BlockCrumbles)))
+            .first()
+            .eq(&Some(&Step::Signal(EffectOffer::usual(
+                CueId::BlockCrumbles
+            )))),
+        "the crumbling block does not start with its sound"
     );
     assert_eq!(
         reactions.mark(BlockKind::Special(PlmChoice::Common(0)), Area::Crateria),

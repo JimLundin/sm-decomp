@@ -141,9 +141,9 @@ fn every_loaded_doorway_preserves_its_arrival_content() {
         };
         let [_, _, _, way, _, _, x, y, speed_low, speed_high]: [u8; 10] =
             header.try_into().unwrap();
-        assert_eq!(direction, way % 4, "{id:?}: way");
-        assert_eq!(held.view.x.0, x, "{id:?}: view.x");
-        assert_eq!(held.view.y.0, y, "{id:?}: view.y");
+        assert!(direction.eq(&(way % 4)), "{id:?}: way");
+        assert!(held.view.x.0.eq(&x), "{id:?}: view.x");
+        assert!(held.view.y.0.eq(&y), "{id:?}: view.y");
         let speed = i16::from_le_bytes([speed_low, speed_high]);
         match held.speed {
             Some(current) => assert!(
@@ -204,6 +204,7 @@ fn a_door_names_the_room_it_leads_to_by_id() {
 fn a_door_to_an_unregistered_room_is_refused() {
     let cartridge = crate::rom::required_rom();
     let error = import(cartridge.lorom(), &[GREEN_HILL_ZONE])
+        .map(|world| world.rooms().count())
         .expect_err("a door to an unregistered room is refused");
     assert_eq!(error.why, Why::Unknown);
     assert_ne!(
@@ -273,12 +274,11 @@ fn check_versions(image: Lorom<'_>, id: RoomId, room: &Room, decoded: &room::Roo
     assert_eq!(places.len(), room.conditional.len().saturating_add(1));
     for ((place, state), held) in decoded.states().enumerate().zip(&places) {
         let version = room.version(place).unwrap();
-        assert_eq!(
-            room.level(place).unwrap(),
-            state.layers.layer1,
+        assert!(
+            room.level(place).unwrap().eq(&state.layers.layer1),
             "{id:?}: version {place} level"
         );
-        assert_eq!(&version.plms, &state.plms);
+        assert!(version.plms.eq(&state.plms), "{id:?}: version {place} plms");
         assert_eq!(
             version.music,
             data::assets::music::room_music(state.music.data, state.music.track).unwrap(),
@@ -289,7 +289,10 @@ fn check_versions(image: Lorom<'_>, id: RoomId, room: &Room, decoded: &room::Roo
         );
         assert_eq!(version.back == Back::Level, state.layers.layer2.is_some());
         assert_eq!(held.state, state.at);
-        assert_eq!(held.scroll_lists, state.scroll_lists);
+        assert!(
+            held.scroll_lists.eq(&state.scroll_lists),
+            "{id:?}: version {place} scroll lists"
+        );
     }
 }
 
@@ -324,8 +327,8 @@ fn each_room_holds_what_the_decoder_reads() {
         }
     }
     assert_eq!(
-        import(cartridge.lorom(), &[MORPH_BALL_ROOM, MORPH_BALL_ROOM]),
-        Err(Refused::new(
+        import(cartridge.lorom(), &[MORPH_BALL_ROOM, MORPH_BALL_ROOM]).err(),
+        Some(Refused::new(
             &format!(
                 "world {:?}",
                 world::Inconsistent::RepeatedRoom(MORPH_BALL_ROOM)
@@ -368,14 +371,21 @@ fn imported_room_lighting_survives_unrelated_header_flags() {
     let dark = imported(1);
     assert_eq!(lit.item_lighting, world::ItemLighting::Lit);
     assert_eq!(dark.item_lighting, world::ItemLighting::Dark);
-    assert_eq!(imported(0xfe), lit);
-    assert_eq!(imported(0xff), dark);
-    assert_eq!(
+    assert!(
+        imported(0xfe).eq(&lit),
+        "unrelated flags change the lit room"
+    );
+    assert!(
+        imported(0xff).eq(&dark),
+        "unrelated flags change the dark room"
+    );
+    assert!(
         Room {
             item_lighting: world::ItemLighting::Lit,
             ..dark
-        },
-        lit
+        }
+        .eq(&lit),
+        "lighting is not the only difference between the rooms"
     );
 }
 

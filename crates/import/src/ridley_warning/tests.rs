@@ -48,7 +48,7 @@ fn checked_warning_imports_from_the_cartridge() {
     );
     assert_eq!(art.foreground.len(), 8);
     let (end, rows) = art.english.cells.steps().split_last().unwrap();
-    assert_eq!(*end, Step::End);
+    assert!(end.eq(&Step::End), "the English cells do not end");
     assert_eq!(rows.len(), 58);
     let mut printed = 0;
     for (index, row) in rows.iter().enumerate() {
@@ -70,8 +70,8 @@ fn checked_warning_imports_from_the_cartridge() {
     let malformed =
         crate::rom::patched_image(&rom, &[crate::rom::TestPatch::bytes(dest, &[flipped])]);
     assert_eq!(
-        import(Lorom::new(&malformed)),
-        Err(Refused::new("Ceres warning sprite transfers", Why::Layout))
+        import(Lorom::new(&malformed)).err(),
+        Some(Refused::new("Ceres warning sprite transfers", Why::Layout))
     );
 }
 

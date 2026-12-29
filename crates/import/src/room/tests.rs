@@ -296,7 +296,10 @@ fn check_morph_doors(room: &Room, state: &RoomState) {
         .chain(std::iter::repeat_n(ScrollArea::Red, 10))
         .chain(std::iter::repeat_n(ScrollArea::Blue, 8))
         .collect();
-    assert_eq!(state.scroll_areas.get(..24), Some(areas.as_slice()));
+    assert!(
+        state.scroll_areas.get(..24).eq(&Some(areas.as_slice())),
+        "the morph ball room's first scroll areas differ"
+    );
 }
 
 fn check_morph_layout(room: &Room, state: &RoomState) {
@@ -310,7 +313,7 @@ fn check_morph_layout(room: &Room, state: &RoomState) {
 
     let blocks = &state.layers.layer1;
     assert_eq!(blocks.len(), room.size.blocks());
-    assert_eq!(state.layers.layer2, None);
+    assert_eq!(state.layers.layer2.as_ref().map(Vec::len), None);
     let (words, attributes) = state
         .level
         .bytes
@@ -320,8 +323,14 @@ fn check_morph_layout(room: &Room, state: &RoomState) {
         .unwrap();
     let (pairs, _) = words.as_chunks::<2>();
     for ((block, word), attribute) in blocks.iter().zip(pairs).zip(attributes) {
-        assert_eq!(&block.word().to_le_bytes(), word);
-        assert_eq!(block.kind.cartridge_bts(), Some(*attribute));
+        assert!(
+            block.word().to_le_bytes().eq(word),
+            "a block differs from its cartridge word"
+        );
+        assert!(
+            block.kind.cartridge_bts().eq(&Some(*attribute)),
+            "a block differs from its cartridge attribute"
+        );
     }
     assert_eq!(state.scroll_areas.len(), data::level::SCROLL_TABLE_BYTES);
     let kinds: BTreeSet<u8> = blocks.iter().map(|block| block.kind.nybble()).collect();

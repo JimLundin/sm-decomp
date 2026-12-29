@@ -203,8 +203,8 @@ fn bank_refuses_corrupt_calls_operands_and_script_bindings() {
         let mut changed = image.clone();
         overwrite(&mut changed, place, replacement);
         assert_eq!(
-            decode(Lorom::new(&changed)),
-            Err(Refused::new(&format!("effect offers {cue:?}"), why))
+            decode(Lorom::new(&changed)).err(),
+            Some(Refused::new(&format!("effect offers {cue:?}"), why))
         );
     }
 }

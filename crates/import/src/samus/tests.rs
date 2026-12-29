@@ -183,7 +183,7 @@ fn shown_steps_project_the_cartridge_picture_and_strip_rows() {
             let clip = imported.body.clips.get(pose.figure).unwrap();
             let actual = clip.frame(step).unwrap();
             let expected = body::step_picture(&raw.sheet, raw.chest, original);
-            assert_eq!(actual.picture, expected, "{:?} {step:?}", pose.id);
+            assert!(actual.picture.eq(&expected), "{:?} {step:?}", pose.id);
             assert_eq!(actual.tiles, original.tiles, "{:?} {step:?}", pose.id);
             shifted = shifted.saturating_add(usize::from(usize::from(step.0) != index));
         }
@@ -411,7 +411,7 @@ fn check_pixels(tile: &data::assets::art::Tile, packed: &[u8; 32], id: TileDefin
             let shift = 7_usize.wrapping_sub(x);
             let bit = |offset| (packed[row_offset.wrapping_add(offset)] >> shift) & 1;
             let expected = bit(0) | (bit(1) << 1) | (bit(16) << 2) | (bit(17) << 3);
-            assert_eq!(pixel, expected, "Samus upload {id:?} pixel differs");
+            assert!(pixel.eq(&expected), "Samus upload {id:?} pixel differs");
         }
     }
 }
