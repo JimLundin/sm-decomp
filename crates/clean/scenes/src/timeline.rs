@@ -239,12 +239,22 @@ impl<T: Copy + Eq> TimelineTurn<'_, T> {
         let Some(row) = self.current_row() else {
             return TimelinePosition::Exhausted;
         };
-        if !row.work().can_advance(self.opportunity.work) {
-            return TimelinePosition::At(self.start);
+        if row.work().can_advance(self.opportunity.work) {
+            self.display = self.held_display(row);
+            self.run_rows()
+        } else {
+            TimelinePosition::At(self.start)
         }
-        if let (At::On(_), TimelineRow::Hold(hold)) = (self.start.at, row) {
-            self.display = self.display.showing(hold.light);
+    }
+
+    const fn held_display(&self, row: &TimelineRow<T>) -> TimelineLight {
+        match (self.start.at, row) {
+            (At::On(_), TimelineRow::Hold(hold)) => self.display.showing(hold.light),
+            _ => self.display,
         }
+    }
+
+    fn run_rows(&mut self) -> TimelinePosition<T> {
         let after = program::run_family(self.start, self.rows, |index, instruction| {
             self.carry_out(index, instruction)
         });

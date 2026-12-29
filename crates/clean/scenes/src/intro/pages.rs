@@ -34,24 +34,28 @@ fn caret_ahead(typed: TextPlace, next: Option<&Step>) -> Pair<Px> {
 }
 
 pub(crate) fn letters_glow(state: &mut IntroState, report: &mut IntroReport) {
-    state.glows.update(|glow| {
-        if glow.left > 1 {
-            Some(Glow {
-                left: glow.left.wrapping_sub(1),
-                ..glow
-            })
-        } else {
-            report.recoloured.push(Recoloured {
-                at: glow.at,
-                set: glow.next,
-            });
-            glow.next.after().map(|next| Glow {
-                next,
-                left: GLOW_HOLD,
-                ..glow
-            })
-        }
-    });
+    state
+        .glows
+        .update(|glow| glowed(glow, &mut report.recoloured));
+}
+
+fn glowed(glow: Glow, recoloured: &mut Vec<Recoloured>) -> Option<Glow> {
+    if glow.left > 1 {
+        Some(Glow {
+            left: glow.left.wrapping_sub(1),
+            ..glow
+        })
+    } else {
+        recoloured.push(Recoloured {
+            at: glow.at,
+            set: glow.next,
+        });
+        glow.next.after().map(|next| Glow {
+            next,
+            left: GLOW_HOLD,
+            ..glow
+        })
+    }
 }
 
 impl IntroState {

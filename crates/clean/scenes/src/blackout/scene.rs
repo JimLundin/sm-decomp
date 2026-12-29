@@ -374,13 +374,16 @@ impl BlackoutState {
 
     fn publish(&mut self, counts: &mut Counts) {
         match self.phase {
-            BlackoutPhase::AwaitBlank | BlackoutPhase::Saving(_) => return,
+            BlackoutPhase::AwaitBlank | BlackoutPhase::Saving(_) => {}
             BlackoutPhase::Shaft
             | BlackoutPhase::Hold(_)
             | BlackoutPhase::Fade
             | BlackoutPhase::Explosion(_)
-            | BlackoutPhase::Dispatched(_) => {}
+            | BlackoutPhase::Dispatched(_) => self.publish_prepared(counts),
         }
+    }
+
+    fn publish_prepared(&mut self, counts: &mut Counts) {
         if let WorkPass::Prepared(picture) = core::mem::replace(&mut self.pass, WorkPass::Finished)
         {
             self.published = BlackoutPicture {
