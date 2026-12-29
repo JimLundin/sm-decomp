@@ -1,6 +1,6 @@
 use super::{
     Axis, BeamSpeed, BeamTurn, CannonClock, CannonInput, Clip, ClipEnding, ClipFrame, ClipId,
-    ClipLibrary, Contact, ContactRefusal, ContactResponse, CueId, Damage, DrawView,
+    ClipLibrary, ClipProgress, Contact, ContactRefusal, ContactResponse, CueId, Damage, DrawView,
     EXHAUST_POSITIONS, EffectOffer, Event, ExhaustAppearance, ExhaustFrame, ExhaustIntent,
     ExhaustPuff, ExhaustSlot, FROZEN_HOLD, FiringDirection, FixedPosition, FlickerPhase, Frame,
     FrameHold, HELD_SPACING, INITIAL_TRAIL, Inheritance, IntroFightTurn, IntroFightUpdate,
@@ -3120,9 +3120,9 @@ fn restored_count_wraps() -> Result<(), String> {
         RESTORED_COUNT.wrapping_add(1).wrapping_add(1)
     );
     if let Some(body) = spaced.slots[ShotSlot::Slot0].body_mut() {
-        assert!(!update_clip(body, &content.clips));
+        assert_eq!(body.advance_clip(&content.clips), ClipProgress::Continue);
         assert_eq!(body.remaining_hold, WrappingTimer(0));
-        assert!(!update_clip(body, &content.clips));
+        assert_eq!(body.advance_clip(&content.clips), ClipProgress::Continue);
         assert_eq!(body.remaining_hold, WrappingTimer(u16::MAX));
     }
     assert_eq!(spaced, roundtrip(&spaced)?);
