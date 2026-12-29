@@ -354,12 +354,13 @@ fn transfer_bytes(read: Reader<'_>, offset: u16, shape: TransferShape) -> Result
     if (TransferShape {
         destination: dest,
         bytes: size,
-    }) != shape
+    }) == shape
     {
-        return Err(read.refused(Why::Layout));
+        let source = RomAddress::new(page, u16::from_le_bytes([source_lo, source_hi]));
+        read.bytes(source, usize::from(size))
+    } else {
+        Err(read.refused(Why::Layout))
     }
-    let source = RomAddress::new(page, u16::from_le_bytes([source_lo, source_hi]));
-    read.bytes(source, usize::from(size))
 }
 
 fn foreground_patch(read: Reader<'_>, dest: u16, bytes: &[u8]) -> Result<ForegroundPatch, Refused> {
@@ -489,10 +490,35 @@ fn program(
     let bad = || read.refused(Why::Range);
     let terminal_rest = WarningTerminalRest::new(rest).ok_or_else(bad)?;
     let pace = Frames::new(rest.checked_add(1).ok_or_else(bad)?).ok_or_else(bad)?;
-    let mut hold = Frames::ONE;
-    let mut strokes = [None, Some(WarningStroke)].into_iter().cycle();
-    let mut cells = Vec::with_capacity(letters.len().saturating_add(1));
-    for letter in letters {
+    let mut cells = EnglishCells {
+        strokes: [None, Some(WarningStroke)].into_iter().cycle(),
+        hold: Frames::ONE,
+        pace,
+    };
+    let steps = letters
+        .into_iter()
+        .map(|letter| cells.cell(read, letter))
+        .chain([Ok(Step::End)])
+        .collect::<Result<Vec<Step<clip::Clip<WarningEnglishCell>>>, Refused>>()?;
+    Ok(WarningEnglishProgram {
+        cells: Program(steps),
+        terminal_rest,
+    })
+}
+
+struct EnglishCells {
+    strokes: std::iter::Cycle<std::array::IntoIter<Option<WarningStroke>, 2>>,
+    hold: Frames,
+    pace: Frames,
+}
+
+impl EnglishCells {
+    fn cell(
+        &mut self,
+        read: Reader<'_>,
+        letter: Letter,
+    ) -> Result<Step<clip::Clip<WarningEnglishCell>>, Refused> {
+        let bad = || read.refused(Why::Range);
         let cell = position(letter.place);
         let show = match letter.glyph {
             Some(tile) => {
@@ -500,19 +526,15 @@ fn program(
                     cell,
                     glyph: tile.look().ok_or_else(bad)?,
                 };
-                let stroke = strokes.next().ok_or_else(bad)?;
+                let stroke = self.strokes.next().ok_or_else(bad)?;
                 WarningEnglishCell::Letter { glyph, stroke }
             }
             None => WarningEnglishCell::Blank(cell),
         };
-        cells.push(clip::show(show, hold));
-        hold = pace;
+        let step = clip::show(show, self.hold);
+        self.hold = self.pace;
+        Ok(step)
     }
-    cells.push(Step::End);
-    Ok(WarningEnglishProgram {
-        cells: Program(cells),
-        terminal_rest,
-    })
 }
 
 fn english_glyph(read: Reader<'_>, letter: u8) -> Result<Option<Cell>, Refused> {
