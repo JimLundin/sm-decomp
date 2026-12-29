@@ -776,7 +776,11 @@ fn assert_loaded_progress(production: &Production, saved: &Selected) {
             Some(&types::StationId(2)),
             "saved visited station"
         );
-        assert!(progress.maps[types::Area::Crateria].is_known(), "saved map");
+        assert_ne!(
+            progress.maps[types::Area::Crateria],
+            session::progress::MapStatus::Unmapped,
+            "saved map"
+        );
     }
 }
 

@@ -378,9 +378,8 @@ fn native_search_null_and_one_cell_omission_are_distinct() {
     ));
     let vanilla = retained(&admitted.actual).unwrap();
     let mut omitted = vanilla.clone();
-    assert!(
-        matches!(omitted.inside.pop(), Some(removed) if vanilla.inside.last() == Some(&removed))
-    );
+    assert_ne!(vanilla.inside.len(), 0);
+    assert_eq!(omitted.inside.pop().as_ref(), vanilla.inside.last());
     assert_eq!(
         compare::compare(&expected, &touched_cells::actual(&omitted).unwrap()).err(),
         Some(compare::CompareFault::Difference(

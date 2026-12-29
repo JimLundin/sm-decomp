@@ -446,7 +446,7 @@ fn first_light_shows_the_ready_common_sprite_colour() -> Result<(), Outcome> {
     assert_eq!(ReplayStop { held, stop }, ReplayStop::expected_end(194));
     let sample = rows.record(194)?;
     let native = crate::ppu::registers(&sample.ppu);
-    assert!(is_lit(&native));
+    assert_ne!(crate::replay::light::visible_brightness(&native), 0);
     let sprites = SpritePicture::published(&sample.oam, &native)?;
     let ink = sprites.ink(&sample.vram)?;
     let hits = Vec::from_iter(ink.iter().filter(|pixel| pixel.x == 136 && pixel.y == 93));

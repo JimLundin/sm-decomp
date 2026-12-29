@@ -465,8 +465,9 @@ impl PageChange {
             panic!("departure video at cut {cut}");
         };
         let vram = video.memory.vram.as_mut_slice();
-        assert!(
-            vram.get(word).is_some(),
+        assert_ne!(
+            vram.get(word),
+            None,
             "departure control {field} at cut {cut}: VRAM word {word:#x}"
         );
         vram.get_mut(word)
