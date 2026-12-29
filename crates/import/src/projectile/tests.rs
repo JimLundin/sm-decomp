@@ -299,7 +299,7 @@ struct MalformedWord {
     why: Why,
 }
 
-const MALFORMED_WORDS: [MalformedWord; 8] = [
+const MALFORMED_WORDS: &[MalformedWord] = &[
     MalformedWord {
         bank: 0x90,
         address: 0x9000,

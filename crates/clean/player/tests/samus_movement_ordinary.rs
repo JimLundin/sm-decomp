@@ -337,7 +337,7 @@ const LANDED_3: JumpHeld = JumpHeld {
     before: FrameBefore::LandedOrEnded,
 };
 
-const AFTER_PASSAGE: [AfterPassage; 7] = [
+const AFTER_PASSAGE: &[AfterPassage] = &[
     AfterPassage {
         name: "held now, released on the last draw, no press reported",
         start: HELD_5,
@@ -413,7 +413,7 @@ const AFTER_PASSAGE: [AfterPassage; 7] = [
 #[test]
 fn an_active_frame_after_a_passage_counts_against_the_last_draw() {
     let content = Content::imported();
-    for case in &AFTER_PASSAGE {
+    for case in AFTER_PASSAGE {
         let frame = MovementFrame {
             view_left: Wrapping(0),
             getaway_slowdown: player::movement::GetawaySlowdown::NONE,
