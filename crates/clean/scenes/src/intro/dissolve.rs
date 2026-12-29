@@ -89,6 +89,47 @@ pub(crate) enum Crossing {
 
 impl Crossing {
     #[must_use]
+    pub(crate) const fn at(stage: IntroStage) -> Option<Self> {
+        match stage {
+            IntroStage::IntoFight => Some(Self::IntoFight),
+            IntroStage::OutOfFight => Some(Self::OutOfFight),
+            IntroStage::IntoDiscovery => Some(Self::IntoDiscovery),
+            IntroStage::OutOfDiscovery => Some(Self::OutOfDiscovery),
+            IntroStage::IntoDelivery => Some(Self::IntoDelivery),
+            IntroStage::OutOfDelivery => Some(Self::OutOfDelivery),
+            IntroStage::ToScene => Some(Self::ToScene),
+            IntroStage::ToText => Some(Self::ToText),
+            IntroStage::Begins
+            | IntroStage::OpeningLoads
+            | IntroStage::OpeningBrightens
+            | IntroStage::OpeningPause
+            | IntroStage::FirstTune
+            | IntroStage::SecondTuneLoads
+            | IntroStage::SecondTune
+            | IntroStage::OpeningDarkens
+            | IntroStage::PageOneMadeReady
+            | IntroStage::PageOneLoads
+            | IntroStage::PageOneBrightens
+            | IntroStage::PageOneWaits
+            | IntroStage::Fight
+            | IntroStage::PageTwoPending
+            | IntroStage::PageTwoWaits
+            | IntroStage::Discovery
+            | IntroStage::PageThreePending
+            | IntroStage::PageThreeWaits
+            | IntroStage::Delivery
+            | IntroStage::PageFourPending
+            | IntroStage::PageFourWaits
+            | IntroStage::Scene
+            | IntroStage::ToPageFive
+            | IntroStage::Text
+            | IntroStage::WaitingForPress
+            | IntroStage::FadingOut
+            | IntroStage::Done => None,
+        }
+    }
+
+    #[must_use]
     pub(crate) const fn stage(self) -> IntroStage {
         match self {
             Self::IntoFight => IntroStage::IntoFight,

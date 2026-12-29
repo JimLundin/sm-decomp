@@ -257,12 +257,18 @@ const fn discovery_request(event: IntroEvent) -> Option<DiscoveryRequest> {
 
 impl FrameAwaitingReply<'_> {
     fn advance_stage(&mut self, pressed: AdvancePress, music: &MusicReply) {
-        let Self {
-            state,
-            script: ScriptContext { content, rules },
-            report,
-        } = self;
-        let settings = *rules;
+        match Crossing::at(self.state.stage) {
+            Some(crossing) => {
+                self.state
+                    .dissolve_frame(crossing, self.script.content, &mut self.report);
+            }
+            None => self.advance_page(pressed, music),
+        }
+    }
+
+    fn advance_page(&mut self, pressed: AdvancePress, music: &MusicReply) {
+        let ScriptContext { content, rules } = self.script;
+        let Self { state, report, .. } = self;
         match (state.stage, pressed) {
             (IntroStage::Begins, _) => state.intro_begins(report),
             (IntroStage::OpeningLoads, _) => state.opening_loads(music),
@@ -276,33 +282,15 @@ impl FrameAwaitingReply<'_> {
             (IntroStage::PageOneLoads, _) => state.page_one_loads(music),
             (IntroStage::PageOneBrightens, _) => state.page_one_brightens(),
             (IntroStage::PageOneWaits, AdvancePress::Any) => state.battle_begins(content, report),
-            (IntroStage::IntoFight, _) => {
-                state.dissolve_frame(Crossing::IntoFight, content, report);
-            }
             (IntroStage::PageTwoPending, _) => page_two_begins(state, content, report),
-            (IntroStage::OutOfFight, _) => {
-                state.dissolve_frame(Crossing::OutOfFight, content, report);
-            }
             (IntroStage::PageTwoWaits, AdvancePress::Any) => {
                 state.discovery_begins(content, report);
             }
-            (IntroStage::IntoDiscovery, _) => {
-                state.dissolve_frame(Crossing::IntoDiscovery, content, report);
-            }
             (IntroStage::PageThreePending, _) => page_three_begins(state, content, report),
-            (IntroStage::OutOfDiscovery, _) => {
-                state.dissolve_frame(Crossing::OutOfDiscovery, content, report);
-            }
             (IntroStage::PageThreeWaits, AdvancePress::Any) => {
                 state.begin_baby_scene(crate::intro::state::BabyScript::Delivery, content, report);
             }
-            (IntroStage::IntoDelivery, _) => {
-                state.dissolve_frame(Crossing::IntoDelivery, content, report);
-            }
             (IntroStage::PageFourPending, _) => page_four_begins(state, content, report),
-            (IntroStage::OutOfDelivery, _) => {
-                state.dissolve_frame(Crossing::OutOfDelivery, content, report);
-            }
             (IntroStage::PageFourWaits, AdvancePress::Any) => {
                 state.begin_baby_scene(
                     crate::intro::state::BabyScript::Examination,
@@ -310,17 +298,11 @@ impl FrameAwaitingReply<'_> {
                     report,
                 );
             }
-            (IntroStage::ToScene, _) => {
-                state.dissolve_frame(Crossing::ToScene, content, report);
-            }
-            (IntroStage::ToText, _) => {
-                state.dissolve_frame(Crossing::ToText, content, report);
-            }
             (IntroStage::ToPageFive, _) => state.page_five_begins(content, report),
             (IntroStage::WaitingForPress, AdvancePress::Any) => {
                 state.press_turns_the_page(content, report);
             }
-            (IntroStage::FadingOut, _) => fade_out(state, settings, report),
+            (IntroStage::FadingOut, _) => fade_out(state, rules, report),
             (
                 IntroStage::PageOneWaits
                 | IntroStage::PageTwoWaits
@@ -330,7 +312,15 @@ impl FrameAwaitingReply<'_> {
                 AdvancePress::None,
             )
             | (
-                IntroStage::Fight
+                IntroStage::IntoFight
+                | IntroStage::OutOfFight
+                | IntroStage::IntoDiscovery
+                | IntroStage::OutOfDiscovery
+                | IntroStage::IntoDelivery
+                | IntroStage::OutOfDelivery
+                | IntroStage::ToScene
+                | IntroStage::ToText
+                | IntroStage::Fight
                 | IntroStage::Discovery
                 | IntroStage::Delivery
                 | IntroStage::Scene

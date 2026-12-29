@@ -192,34 +192,30 @@ impl ScreenRow {
 }
 
 fn check_outcome(actual: Outcome, wanted: &AfterRecord, rules: Rules, id: &str) {
-    match (actual, wanted) {
-        (Outcome::PowerOn(state), AfterRecord::State(expected_state)) => {
-            check_state(state, expected_state, rules, id);
+    match wanted {
+        AfterRecord::State(expected_state) => {
+            let state = powered_on(actual);
+            assert_ne!(state, None, "{id}: expected boot to continue");
+            check_state(
+                state.expect("expected boot to continue"),
+                expected_state,
+                rules,
+                id,
+            );
         }
-        (
-            Outcome::TitleBegins {
-                screen: light,
-                frames,
-            },
-            AfterRecord::Title(expected_title),
-        ) => {
+        AfterRecord::Title(expected_title) => {
             let TitleRecord {
                 hand_on: Receiver::Title,
                 ..
             } = expected_title;
             assert_eq!(
-                light,
-                expected_title.screen.light(),
-                "{id}: light at release"
+                actual,
+                Outcome::TitleBegins {
+                    screen: expected_title.screen.light(),
+                    frames: expected_title.frames,
+                },
+                "{id}: expected boot release with its light and frame count"
             );
-            assert_eq!(
-                frames, expected_title.frames,
-                "{id}: frame count at release"
-            );
-        }
-        (Outcome::PowerOn(_), AfterRecord::Title(_)) => panic!("{id}: expected boot release"),
-        (Outcome::TitleBegins { .. }, AfterRecord::State(_)) => {
-            panic!("{id}: expected boot to continue")
         }
     }
 }

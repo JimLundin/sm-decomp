@@ -13,7 +13,7 @@ use render::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
 use render::sprite::SpriteFrame;
 use render::sprite::{
     SpriteColourRow, SpriteDecodedPlace, SpriteFigure, SpriteLook, SpritePicture, SpritePiece,
-    SpritePriority, SpriteRequestIndex, SpriteRequestOutcome, SpriteSize,
+    SpritePlacedPiece, SpritePriority, SpriteRequestIndex, SpriteRequestOutcome, SpriteSize,
 };
 use render::{Colour, PALETTE_SLOTS, Palette};
 use scenes::blackout::{CompletedFrames, FinishedPasses};
@@ -835,11 +835,16 @@ fn check_pieces(
         gaps.check("pieces", rows, &actual);
     }
     gaps.check("draw outcomes", &report.draws.len(), &frame.outcomes.len());
-    let fronts_first = frame
-        .writes
-        .iter()
-        .is_sorted_by_key(|write| (write.request, write.piece));
-    gaps.check("published write order", &true, &fronts_first);
+    let first_misordered = frame.writes.array_windows().position(is_misordered);
+    gaps.check("published write order", &None, &first_misordered);
+}
+
+fn is_misordered([earlier, later]: &[SpritePlacedPiece; 2]) -> bool {
+    later
+        .request
+        .cmp(&earlier.request)
+        .then(later.piece.cmp(&earlier.piece))
+        .is_lt()
 }
 
 #[derive(Debug, Deserialize, PartialEq, Eq)]
@@ -1214,10 +1219,18 @@ fn held_draws_admits_bursts_even_while_the_scene_is_pending() {
         Err(ExplosionRefusal::DuplicateBurstId(burst.id))
     );
 
-    let _ = state.bursts.pop();
-    state.bursts[0].cursor.at = program::At::Before(program::StepIndex(1));
+    let moved = ExplosionState {
+        bursts: Vec::from([Burst {
+            cursor: program::Cursor {
+                at: program::At::Before(program::StepIndex(1)),
+                ..clip::START
+            },
+            ..burst
+        }]),
+        ..state
+    };
     assert_eq!(
-        scene.held_draws(&state),
+        scene.held_draws(&moved),
         Err(ExplosionRefusal::InvalidBurstCursor(burst.id))
     );
 }
@@ -2506,7 +2519,7 @@ fn the_station_refuses_counters_from_a_different_track() {
     for update in [30, 54] {
         let cursor = cursor_at_update(last, update);
         assert_eq!(cursor.counter, program::Times::new(6));
-        let mut burst = Burst {
+        let last_burst = Burst {
             id: BurstId {
                 group: BurstGroup::Last,
                 occurrence: num::NonZeroU8::MIN,
@@ -2514,27 +2527,37 @@ fn the_station_refuses_counters_from_a_different_track() {
             cursor,
             position: point(120.0, 100.0),
         };
-        let station = restore_station(700, ::std::vec::Vec::from([burst]));
+        let station = restore_station(700, ::std::vec::Vec::from([last_burst]));
         assert_eq!(station.validate_bursts(Some(&scene.tracks)), Ok(()));
         for group in [BurstGroup::Middle, BurstGroup::Final] {
-            burst.id.group = group;
-            let reloaded_station = restore_station(700, ::std::vec::Vec::from([burst]));
-            let without_counter = Burst {
-                cursor: program::Cursor {
-                    counter: None,
-                    ..cursor
-                },
-                ..burst
-            };
-            assert_eq!(
-                restore_station(700, Vec::from([without_counter]))
-                    .validate_bursts(Some(&scene.tracks)),
-                Ok(())
-            );
-            assert_eq!(
-                reloaded_station.validate_bursts(Some(&scene.tracks)),
-                Err(ExplosionRefusal::InvalidBurstCursor(burst.id))
-            );
+            check_foreign_counter(&scene, last_burst, group);
         }
     }
+}
+
+fn check_foreign_counter(scene: &ExplosionScene, last: Burst, group: BurstGroup) {
+    let Burst { cursor, .. } = last;
+    let burst = Burst {
+        id: BurstId {
+            group,
+            occurrence: last.id.occurrence,
+        },
+        ..last
+    };
+    let reloaded_station = restore_station(700, ::std::vec::Vec::from([burst]));
+    let without_counter = Burst {
+        cursor: program::Cursor {
+            counter: None,
+            ..cursor
+        },
+        ..burst
+    };
+    assert_eq!(
+        restore_station(700, Vec::from([without_counter])).validate_bursts(Some(&scene.tracks)),
+        Ok(())
+    );
+    assert_eq!(
+        reloaded_station.validate_bursts(Some(&scene.tracks)),
+        Err(ExplosionRefusal::InvalidBurstCursor(burst.id))
+    );
 }
