@@ -1162,7 +1162,7 @@ impl RidleyAfter {
             } else {
                 Motion::Still
             }),
-            roaring: Some(if ridley.roaring(content) {
+            roaring: Some(if ridley.is_roaring(content) {
                 Roaring::Roaring
             } else {
                 Roaring::Quiet

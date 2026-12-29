@@ -350,7 +350,7 @@ impl CeresRidley {
     }
 
     #[must_use]
-    pub fn roaring(&self, content: &RidleyContent) -> bool {
+    pub fn is_roaring(&self, content: &RidleyContent) -> bool {
         matches!(self.phase, RidleyPhase::Roaring { .. })
             && matches!(
                 self.shown_picture(content),

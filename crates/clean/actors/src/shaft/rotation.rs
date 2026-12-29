@@ -168,7 +168,7 @@ impl ShaftPlacement {
         x > REACH_LEFT
             && x <= REACH_RIGHT
             && (REACH_TOP..REACH_BOTTOM).contains(&y)
-            && self.vertical_speed.0 == ZERO
+            && self.vertical_speed == VerticalSpeed(ZERO)
     }
 }
 

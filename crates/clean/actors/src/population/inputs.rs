@@ -9,6 +9,13 @@ const LOW_12_BITS: u16 = 0x0FFF;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct GameFrames(pub u16);
 
+impl GameFrames {
+    #[must_use]
+    pub const fn is_multiple_of(self, period: u16) -> bool {
+        self.0.is_multiple_of(period)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Inputs {
     pub her: Pair<Px>,
