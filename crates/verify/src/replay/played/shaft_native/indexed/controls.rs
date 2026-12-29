@@ -8,7 +8,7 @@ use crate::replay::played::{
     seed_controller,
     tests::{RoomFixture, play_span},
 };
-use game::state::video::OamEntry;
+use game::state::video::{OamEntry, Video};
 use std::ops::BitOrAssign;
 
 #[test]
@@ -45,9 +45,9 @@ fn locked_vent_picture_ignores_a_hidden_tail_but_checks_a_shown_piece() -> Resul
     let span = START..hidden.saturating_add(1);
     let compare = |candidate: &RoomVideo| {
         DrawComparison::at(
-            PictureVideos {
-                produced: candidate,
-                held: prior.view()?.video,
+            &PictureVideos {
+                produced: Video::clone(&candidate.video),
+                held: Video::clone(&prior.view()?.video.video),
             },
             &turn,
             Lane::Published,

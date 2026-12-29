@@ -34,10 +34,9 @@ fn difference(cut: u64, field: &str) -> Outcome {
     }
 }
 
-#[derive(Clone, Copy)]
-struct PictureVideos<'a> {
-    produced: &'a RoomVideo,
-    held: &'a RoomVideo,
+struct PictureVideos {
+    produced: Video,
+    held: Video,
 }
 
 struct DrawComparison {
@@ -51,7 +50,7 @@ impl DrawComparison {
         PictureVideos {
             produced: room,
             held: prior,
-        }: PictureVideos<'_>,
+        }: &PictureVideos,
         turn: &Turn<'_>,
         lane: Lane,
     ) -> Result<Self, Outcome> {
@@ -60,8 +59,8 @@ impl DrawComparison {
         Ok(match lane {
             Lane::Published => Self {
                 native: SpritePicture::published(&record.oam, &display)?,
-                produced: physical_sprites(&room.video, &display)?,
-                held: physical_sprites(&prior.video, &display)?,
+                produced: physical_sprites(room, &display)?,
+                held: physical_sprites(prior, &display)?,
             },
             Lane::Prepared => Self {
                 native: SpritePicture::prepared(
@@ -69,8 +68,8 @@ impl DrawComparison {
                     usize::from(word(record, 0x0590)?) / 4,
                     &display,
                 )?,
-                produced: prepared_video(&room.video, &display)?,
-                held: prepared_video(&prior.video, &display)?,
+                produced: prepared_video(room, &display)?,
+                held: prepared_video(prior, &display)?,
             },
         })
     }
@@ -213,13 +212,13 @@ fn held_elevator(previous: &FrameRecord, current: &FrameRecord) -> ElevatorCut {
 }
 
 fn picture(
-    videos: PictureVideos<'_>,
+    videos: &PictureVideos,
     turn: &Turn<'_>,
     selected: &Selection,
     retained: usize,
 ) -> Result<PictureRead<Vec<Observation>>, Outcome> {
     let &Turn { current, cut, .. } = turn;
-    let video = &videos.produced.video;
+    let video = &videos.produced;
     let observations = match (selected.writer, selected.elevator) {
         (Some(writer), _) => Vec::from([writer_picture(videos, turn, selected, writer)?]),
         (None, ElevatorCut::Locked | ElevatorCut::Suspended) => {
@@ -243,7 +242,7 @@ fn picture(
 }
 
 fn writer_picture(
-    videos: PictureVideos<'_>,
+    videos: &PictureVideos,
     turn: &Turn<'_>,
     selected: &Selection,
     writer: Picture,
@@ -279,12 +278,12 @@ fn writer_picture(
 }
 
 fn prepared_prefix(
-    videos: PictureVideos<'_>,
+    videos: &PictureVideos,
     turn: &Turn<'_>,
     prefix: u8,
 ) -> Result<PictureRead<Observation>, Outcome> {
     let &Turn { current, cut, .. } = turn;
-    let video = &videos.produced.video;
+    let video = &videos.produced;
     (if word(current, 0x0590)? == video.batch.sprites.count().saturating_mul(4)
         && video.batch.sprites.count() == u16::from(prefix)
     {
@@ -300,11 +299,11 @@ fn prepared_prefix(
 }
 
 fn published_prefix(
-    videos: PictureVideos<'_>,
+    videos: &PictureVideos,
     turn: &Turn<'_>,
     prefix: u8,
 ) -> Result<PictureRead<Observation>, Outcome> {
-    (if videos.produced.video.batch.sprites.count() == 0 {
+    (if videos.produced.batch.sprites.count() == 0 {
         Ok(())
     } else {
         Err(difference(turn.cut, "shaft-picture.consumed-cursor"))
@@ -324,7 +323,7 @@ struct PictureRead<T> {
 fn locked_picture(
     prefix: usize,
     retained: usize,
-    videos: PictureVideos<'_>,
+    videos: &PictureVideos,
     turn: &Turn<'_>,
 ) -> Result<Vec<PictureRead<Observation>>, Outcome> {
     let locked = [
@@ -416,16 +415,16 @@ fn native_vent_offer(turn: &Turn<'_>, slot: u16) -> Result<VentOffer, Outcome> {
     })
 }
 
-struct HeldHall<'a> {
-    video: &'a RoomVideo,
-    station: &'a station::State,
+struct HeldHall {
+    video: Box<RoomVideo>,
+    station: station::State,
 }
 
 fn check_hall_publication(
     HeldHall {
         video: before,
         station: previous_station,
-    }: HeldHall<'_>,
+    }: &HeldHall,
     after: &Run,
     turn: &Turn<'_>,
     writer: Option<Picture>,
@@ -610,9 +609,9 @@ impl HallReplay {
             native: outputs,
             held: held_picture,
         } = picture(
-            PictureVideos {
-                produced: run.view()?.video,
-                held: restored.view()?.video,
+            &PictureVideos {
+                produced: Video::clone(&run.view()?.video.video),
+                held: Video::clone(&restored.view()?.video.video),
             },
             turn,
             &selected,
@@ -633,9 +632,9 @@ impl HallReplay {
     ) -> Result<Selection, Outcome> {
         let selected = Selection::at(&run.witnesses, turn)?;
         check_hall_publication(
-            HeldHall {
-                video: restored.view()?.video,
-                station: &restored.view()?.state.station,
+            &HeldHall {
+                video: Box::new(restored.view()?.video.clone()),
+                station: restored.view()?.state.station.clone(),
             },
             run,
             turn,
