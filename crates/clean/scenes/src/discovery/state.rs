@@ -1,7 +1,7 @@
 use core::num;
 use serde::{Deserialize, Serialize};
 
-use crate::refusal::SceneDataFault;
+use crate::refusal::SceneDataError;
 
 use types::program::Cursor;
 use types::{Fixed, Pair, Parts};
@@ -172,10 +172,10 @@ impl<T, const MOST: usize> Cohort<T, MOST> {
 }
 
 impl<T, const MOST: usize> TryFrom<Vec<T>> for Cohort<T, MOST> {
-    type Error = SceneDataFault;
+    type Error = SceneDataError;
 
     fn try_from(pieces: Vec<T>) -> Result<Self, Self::Error> {
-        Self::new(pieces).ok_or(SceneDataFault::CohortSize)
+        Self::new(pieces).ok_or(SceneDataError::CohortSize)
     }
 }
 

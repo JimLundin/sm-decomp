@@ -587,6 +587,7 @@ dependencies = [
  "serde",
  "shared_random",
  "sound",
+ "thiserror",
  "toml",
  "types",
  "vector_file",
