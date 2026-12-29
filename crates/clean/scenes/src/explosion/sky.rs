@@ -1,7 +1,7 @@
 use core::num;
 
 use crate::explosion::state::{
-    AsteroidField, BackdropFrame, ExplosionState, PictureAge, SkyContent,
+    AsteroidContent, AsteroidField, BackdropFrame, ExplosionState, PictureAge, SkyContent,
 };
 use enum_map::EnumMap;
 use render::plane::fixed_at;
@@ -11,10 +11,11 @@ const SKY_WIDTH: i16 = 512;
 const BACKDROP_DRAWINGS: u32 = 2;
 
 pub(super) fn starting_asteroids(sky: &SkyContent) -> EnumMap<AsteroidField, Fixed> {
-    EnumMap::from_fn(|field| {
-        let asteroid = &sky.asteroids[field];
-        advanced_x(fixed_at(asteroid.start.x), asteroid.speed)
-    })
+    EnumMap::from_array(sky.asteroids.as_array().each_ref().map(starting_x))
+}
+
+fn starting_x(asteroid: &AsteroidContent) -> Fixed {
+    advanced_x(fixed_at(asteroid.start.x), asteroid.speed)
 }
 
 impl PictureAge {

@@ -11,7 +11,7 @@ use render::sprite::{SpriteColourRow, SpriteFigure};
 use types::bounded::Bounded;
 use types::program;
 use types::program::clip::{self, Clip};
-use types::{Fixed, Pair, ZERO, bounded_quantity};
+use types::{Fixed, Pair, bounded_quantity};
 
 const OPENING_DARK_FRAMES: u16 = 9;
 
@@ -105,7 +105,7 @@ impl ExplosionState {
             pose: PlanePose::CLEARED,
             view: PlaneView::Uninstalled,
             age: PictureAge(0),
-            asteroids: EnumMap::from_fn(|_| ZERO),
+            asteroids: EnumMap::default(),
             bursts: Vec::new(),
         }
     }
