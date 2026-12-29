@@ -296,7 +296,7 @@ fn touched_corner(game: &Production) -> Pair<i32> {
 fn a_downward_contact_changes_this_view_and_the_next_room() {
     let mut game = install(start(), &WITH_TOUCH);
     let movement = advance(&mut game, Run::Runs).movement.unwrap();
-    let touch = movement.reached_touches().next().unwrap();
+    let touch = movement.reached_touches().into_iter().next().unwrap();
     assert_eq!(touch.cell, Pair { x: 7, y: 23 });
     assert_eq!(touch.way, types::Way::Move(types::Heading::Down));
     assert_eq!(current(&game).camera.seen(), at(128, 360));

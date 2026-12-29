@@ -126,12 +126,14 @@ pub struct Outcome {
 }
 
 impl Outcome {
-    pub fn reached_touches(&self) -> impl Iterator<Item = Touch> {
-        self.reached.iter().map(|reached| reached.touch)
+    #[must_use]
+    pub fn reached_touches(&self) -> Vec<Touch> {
+        self.reached.iter().map(|reached| reached.touch).collect()
     }
 
-    pub fn inside_cells(&self) -> impl Iterator<Item = Cell> {
-        self.inside.iter().map(|inside| inside.cell)
+    #[must_use]
+    pub fn inside_cells(&self) -> Vec<Cell> {
+        self.inside.iter().map(|inside| inside.cell).collect()
     }
 
     #[must_use]

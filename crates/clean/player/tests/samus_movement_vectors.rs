@@ -2546,6 +2546,7 @@ fn contact_outputs(after: &After, outcome: &Outcome) -> [Compared; 4] {
             after.reached.as_ref().map(|r| listed(r, touch_text)),
             outcome
                 .reached_touches()
+                .into_iter()
                 .map(show_touch)
                 .collect::<Vec<String>>()
                 .join("; "),
@@ -2555,6 +2556,7 @@ fn contact_outputs(after: &After, outcome: &Outcome) -> [Compared; 4] {
             after.inside.as_ref().map(|i| listed(i, inside_cell_text)),
             outcome
                 .inside_cells()
+                .into_iter()
                 .map(show_cell)
                 .collect::<Vec<String>>()
                 .join("; "),

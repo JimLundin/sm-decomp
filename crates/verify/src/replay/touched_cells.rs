@@ -109,12 +109,13 @@ pub(crate) fn actual(value: &player::movement::Outcome) -> Result<Vec<Observatio
     Body {
         reached: value
             .reached_touches()
+            .into_iter()
             .map(|touch| Reached {
                 cell: cell(touch.cell),
                 way: way(touch.way),
             })
             .collect(),
-        inside: value.inside_cells().map(cell).collect(),
+        inside: value.inside_cells().into_iter().map(cell).collect(),
     }
     .observations()
 }

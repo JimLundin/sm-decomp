@@ -152,7 +152,7 @@ impl Scenario {
     fn observe(&self, case: &DoorCase, state: &mut played::State, expected: &Transition) {
         let mut owners = PassageOwners::starting(self.clock);
         let output = self.step(state, &mut owners);
-        let touches: Vec<types::Touch> = output.movement.unwrap().reached_touches().collect();
+        let touches: Vec<types::Touch> = output.movement.unwrap().reached_touches();
         case.check_reach(&touches, expected);
         match expected.doorway {
             None => assert_eq!(state.passage.doors, Doors::Play),

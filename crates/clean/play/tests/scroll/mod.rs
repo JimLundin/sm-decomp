@@ -640,10 +640,15 @@ fn outcome_contacts(outcome: &player::movement::Outcome) -> Vec<Request> {
             cell: inside.cell,
             meeting: Meeting::Inside(inside.point),
         })
-        .chain(outcome.reached_touches().map(|touch| Request::Meets {
-            cell: touch.cell,
-            meeting: Meeting::Touch(touch.way),
-        }))
+        .chain(
+            outcome
+                .reached_touches()
+                .into_iter()
+                .map(|touch| Request::Meets {
+                    cell: touch.cell,
+                    meeting: Meeting::Touch(touch.way),
+                }),
+        )
         .collect()
 }
 
