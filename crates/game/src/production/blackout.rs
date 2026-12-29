@@ -189,16 +189,6 @@ impl State {
     ) -> Result<(), Fault> {
         let o = &self.owners;
         let s = &o.scene;
-        let prepared = matches!(s.pass, WorkPass::Prepared(_));
-        let retired = matches!(
-            s.phase,
-            BlackoutPhase::Explosion(_) | BlackoutPhase::Dispatched(_)
-        );
-        let waiting = matches!(
-            s.phase,
-            BlackoutPhase::Saving(_) | BlackoutPhase::AwaitBlank
-        );
-        let saving = matches!(s.phase, BlackoutPhase::Saving(_));
         let countdown = self.hud.as_ref().map(|hud| &hud.model.countdown);
         let active_countdown = countdown.unwrap_or(&o.countdown);
         if self.hud.is_some() != content.hud.is_some()
@@ -206,14 +196,17 @@ impl State {
         {
             return Err(Fault::Hud);
         }
-        if !prepared && (waiting || self.platform.is_some())
-            || matches!(s.phase, BlackoutPhase::Dispatched(_)) && prepared
-            || (waiting || retired) != (s.light == ScreenLight::BLACK)
-            || retired != (s.timer.activity == TimerActivity::Retired)
-            || retired != (s.shaft == ShaftStage::Cleared)
-            || retired != matches!(active_countdown, Countdown::Dormant)
-            || saving != matches!(cartridge.state.pending, PendingAction::Write { .. })
-            || retired && !prepared && s.published.light != ScreenLight::BLACK
+        if !is_prepared(&s.pass) && (is_waiting(s.phase) || self.platform.is_some())
+            || matches!(s.phase, BlackoutPhase::Dispatched(_)) && is_prepared(&s.pass)
+            || (is_waiting(s.phase) || is_retired(s.phase)) != (s.light == ScreenLight::BLACK)
+            || is_retired(s.phase) != (s.timer.activity == TimerActivity::Retired)
+            || is_retired(s.phase) != (s.shaft == ShaftStage::Cleared)
+            || is_retired(s.phase) != matches!(active_countdown, Countdown::Dormant)
+            || matches!(s.phase, BlackoutPhase::Saving(_))
+                != matches!(cartridge.state.pending, PendingAction::Write { .. })
+            || is_retired(s.phase)
+                && !is_prepared(&s.pass)
+                && s.published.light != ScreenLight::BLACK
             || !Video::has_valid_image(video)
         {
             Err(Fault::State)
@@ -603,6 +596,21 @@ const fn counts(
         finished: FinishedPasses(finished_frames),
         status_bar_frames: StatusBarFrames(count),
     }
+}
+
+const fn is_prepared(pass: &WorkPass) -> bool {
+    matches!(pass, WorkPass::Prepared(_))
+}
+
+const fn is_retired(phase: BlackoutPhase) -> bool {
+    matches!(
+        phase,
+        BlackoutPhase::Explosion(_) | BlackoutPhase::Dispatched(_)
+    )
+}
+
+const fn is_waiting(phase: BlackoutPhase) -> bool {
+    matches!(phase, BlackoutPhase::Saving(_) | BlackoutPhase::AwaitBlank)
 }
 
 #[cfg(test)]
