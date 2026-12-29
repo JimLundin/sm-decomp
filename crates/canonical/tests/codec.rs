@@ -393,7 +393,7 @@ fn a_skipped_field_is_refused_by_the_fallible_encoder() {
 
 #[test]
 fn a_table_by_enum_is_its_entries_in_variant_order() {
-    use enum_map::{Enum, EnumMap, enum_map};
+    use enum_map::{Enum, EnumMap};
 
     #[derive(Serialize, Deserialize, Enum, Clone, Copy, Debug, PartialEq, Eq)]
     enum Shaft {
@@ -402,14 +402,12 @@ fn a_table_by_enum_is_its_entries_in_variant_order() {
     }
     #[derive(Serialize, Deserialize, Debug, Default, PartialEq, Eq)]
     struct Shafts(EnumMap<Shaft, u16>);
-    let shafts = Shafts(enum_map! { Shaft::East => 0x0102, Shaft::West => 0x0304 });
+    let shafts = Shafts(EnumMap::from_array([0x0102, 0x0304]));
     let encoding = try_to_bytes(&shafts).unwrap();
     assert_eq!(encoding.as_slice(), [2, 1, 4, 3]);
     assert_eq!(
         from_bytes::<Shafts>(&encoding),
-        Ok(Shafts(
-            enum_map! { Shaft::East => 0x0102, Shaft::West => 0x0304 }
-        ))
+        Ok(Shafts(EnumMap::from_array([0x0102, 0x0304])))
     );
 }
 
