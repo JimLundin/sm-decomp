@@ -1,6 +1,7 @@
 use super::{compare::Observation, data_failure, result::Outcome};
 use collision::{ActorUpdates, ContactTime, Interactions};
 use data::assets;
+use enum_map::Enum;
 use game::production::weapons::ActorSlotIdentity;
 use game::production::weapons::{ActorOccurrence, DoorOpportunity, QuietBeamWorld, WeaponsOutputs};
 use game::weapons_projectiles_bridge::PowerContent;
@@ -363,16 +364,20 @@ fn door_box(
     }
 }
 
+fn slot_offset(slot: projectiles::ShotSlot) -> usize {
+    slot.into_usize().saturating_mul(2)
+}
+
 fn decode(wram: &[u8], content: &Content) -> Result<projectiles::State, Outcome> {
     let initial_state = projectiles::State::newly_created();
-    let mut state = projectiles::State {
+    let state = projectiles::State {
         cooldown: projectiles::ShotCooldown(word(wram, 0x0ccc)?),
         count: projectiles::ShotCount(word(wram, 0x0cce)?),
+        slots: initial_state
+            .slots
+            .try_map(|slot, _| observed_slot(wram, slot_offset(slot), content))?,
         ..initial_state
     };
-    for (index, shot) in state.slots.values_mut().enumerate() {
-        *shot = observed_slot(wram, index.saturating_mul(2), content)?;
-    }
     if state.count.is_empty()
         && state
             .slots
