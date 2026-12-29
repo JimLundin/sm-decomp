@@ -85,7 +85,7 @@ fn decode_through(bytes: &[u8], reached: Option<AnimationFrame>) -> Option<Delay
     let end = walk_end(&mut walk, bytes)?;
     let items = (0..end)
         .map(|offset| bytes.get(offset..).and_then(item))
-        .collect::<Option<_>>()?;
+        .collect::<Option<Vec<DelayItem>>>()?;
     Some(DelayList::new(bytes.get(..end)?.to_vec(), items))
 }
 
@@ -188,11 +188,9 @@ pub fn delays(rom: Lorom<'_>, poses: &Poses) -> Result<AnimationDelays, Refused>
     let contact_bytes = read
         .record("Samus running contacts")
         .bytes(contact_start, usize::from(CONTACT_COUNT))?;
-    let contacts = contact_bytes
-        .iter()
-        .zip(0..CONTACT_COUNT)
-        .filter(|&(&mark, _)| mark != 0)
-        .map(|(_, index)| AnimationFrame(index))
+    let contacts = (0..CONTACT_COUNT)
+        .filter(|&index| contact_bytes.get(usize::from(index)) != Some(&0))
+        .map(AnimationFrame)
         .collect();
     Ok(AnimationDelays::new(decoded_poses, running, contacts))
 }
