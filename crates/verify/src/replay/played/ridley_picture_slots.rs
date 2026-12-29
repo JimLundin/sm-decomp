@@ -136,20 +136,26 @@ fn slot_differences(
         PicturePart::Body => "body",
         PicturePart::Door => "door",
     };
-    let mut wrong = Vec::new();
     let cut = span.cut;
-    let native_slots = span.native_first..span.native_first.strict_add(span.count);
-    for (slot, our) in native_slots.zip(span.played_first..) {
-        if !is_prepared_match(image, &picture.prepared, slot, our) {
-            wrong.push(format!("{label} prepared cut {cut} slot {slot}"));
-        }
-        if low(&picture.physical, our) != low(native, slot)
-            || high(&picture.physical, our) != high(native, slot)
-        {
-            wrong.push(format!("{label} physical cut {cut} slot {slot}"));
-        }
-    }
-    wrong
+    (0..span.count)
+        .flat_map(|offset| {
+            let slot = span.native_first.strict_add(offset);
+            let our = span.played_first.strict_add(offset);
+            let prepared = if is_prepared_match(image, &picture.prepared, slot, our) {
+                None
+            } else {
+                Some(format!("{label} prepared cut {cut} slot {slot}"))
+            };
+            let physical = if low(&picture.physical, our) == low(native, slot)
+                && high(&picture.physical, our) == high(native, slot)
+            {
+                None
+            } else {
+                Some(format!("{label} physical cut {cut} slot {slot}"))
+            };
+            [prepared, physical].into_iter().flatten()
+        })
+        .collect()
 }
 
 fn is_prepared_match(image: &[u8], oam: &Oam, slot: usize, ours: usize) -> bool {
