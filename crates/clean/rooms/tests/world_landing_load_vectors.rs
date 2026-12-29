@@ -237,7 +237,7 @@ struct Surroundings {
     queued_sprites: u16,
     palette: Vec<u16>,
     refused: u32,
-    hud_uploads_carried_out: u32,
+    uploaded_huds: u32,
 }
 
 impl Surroundings {
@@ -248,7 +248,7 @@ impl Surroundings {
     fn upload_hud(&mut self) {
         let _ = advance_random(&mut self.random);
         self.queued_sprites = 0;
-        self.hud_uploads_carried_out = self.hud_uploads_carried_out.wrapping_add(1);
+        self.uploaded_huds = self.uploaded_huds.wrapping_add(1);
     }
 }
 
@@ -488,7 +488,7 @@ fn surroundings(before: &Before) -> Surroundings {
         queued_sprites: 5,
         palette: Vec::from([51, 52, 53, 54]),
         refused: 0,
-        hud_uploads_carried_out: 0,
+        uploaded_huds: 0,
     }
 }
 
@@ -748,11 +748,7 @@ fn check_observed(vector: &Vector, after: &After, run: &Run) {
         LoadPhase::Pending => 0,
         LoadPhase::Sprites(_) | LoadPhase::Ready => 1,
     };
-    assert_eq!(
-        run.around.hud_uploads_carried_out, hud_uploads,
-        "{}",
-        vector.id
-    );
+    assert_eq!(run.around.uploaded_huds, hud_uploads, "{}", vector.id);
 }
 
 fn vectors() -> vector_file::NonEmpty<Vector> {

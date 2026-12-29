@@ -95,19 +95,19 @@ impl TryFrom<SavedScreens> for Screens {
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename = "ScreensAtStart")]
-enum SavedScreensAtStart {
+enum SavedStart {
     Table(Vec<ScreenKind>),
     Preset(Vec<ScreenKind>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(into = "SavedScreensAtStart", try_from = "SavedScreensAtStart")]
+#[serde(into = "SavedStart", try_from = "SavedStart")]
 pub enum ScreensAtStart {
     Table([ScreenKind; SCREEN_COUNT]),
     Preset(Vec<ScreenKind>),
 }
 
-impl From<ScreensAtStart> for SavedScreensAtStart {
+impl From<ScreensAtStart> for SavedStart {
     fn from(screens: ScreensAtStart) -> Self {
         match screens {
             ScreensAtStart::Table(kinds) => Self::Table(kinds.into()),
@@ -116,17 +116,17 @@ impl From<ScreensAtStart> for SavedScreensAtStart {
     }
 }
 
-impl TryFrom<SavedScreensAtStart> for ScreensAtStart {
+impl TryFrom<SavedStart> for ScreensAtStart {
     type Error = String;
 
-    fn try_from(saved: SavedScreensAtStart) -> Result<Self, Self::Error> {
+    fn try_from(saved: SavedStart) -> Result<Self, Self::Error> {
         Ok(match saved {
-            SavedScreensAtStart::Table(kinds) => Self::Table(
+            SavedStart::Table(kinds) => Self::Table(
                 kinds
                     .try_into()
                     .map_err(|_| "a table of screens holds 50 kinds".to_owned())?,
             ),
-            SavedScreensAtStart::Preset(own) => Self::Preset(own),
+            SavedStart::Preset(own) => Self::Preset(own),
         })
     }
 }
