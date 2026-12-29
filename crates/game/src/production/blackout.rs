@@ -507,22 +507,13 @@ impl Step<'_> {
 
     fn publish(&mut self, cut: Cut, content: &Content) -> Result<PublishedVideo, Fault> {
         let unpublished = matches!(self.state.owners.scene.pass, WorkPass::Prepared(_));
-        if cut.publication.publishes()
-            && matches!(self.published_pass(), WorkPass::Finished)
-            && unpublished
-        {
-            self.publish_video(content)
-        } else {
-            Ok(PublishedVideo::default())
+        if !cut.publication.publishes() {
+            return Ok(PublishedVideo::default());
         }
-    }
-
-    fn published_pass(&mut self) -> &WorkPass {
         let _ = self.scene_cut(BlackoutCut::Published);
-        &self.state.owners.scene.pass
-    }
-
-    fn publish_video(&mut self, content: &Content) -> Result<PublishedVideo, Fault> {
+        if !unpublished || !matches!(self.state.owners.scene.pass, WorkPass::Finished) {
+            return Ok(PublishedVideo::default());
+        }
         self.video
             .publish_blackout_display()
             .map_err(Fault::Sprites)?;
