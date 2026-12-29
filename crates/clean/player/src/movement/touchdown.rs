@@ -62,7 +62,10 @@ const fn is_touchdown_response(kind: FloorResponseKind) -> bool {
 
 fn touchdown_cue(speed: VerticalSpeed) -> Option<CueId> {
     let VerticalSpeed(parts) = speed;
-    let (pixel, fraction) = parts.words();
+    let types::FixedWords {
+        pixel,
+        sub: fraction,
+    } = parts.words();
     match (pixel, fraction) {
         (HARD_SPEED.., _) => Some(CueId::HardLand),
         (_, 0) => None,

@@ -362,21 +362,21 @@ fn source_y(
             | MovementType::Running
             | MovementType::NormalJumping
             | MovementType::SpinJumping
-            | MovementType::MorphBallOnGround
+            | MovementType::MorphBallRolling
             | MovementType::Crouching
             | MovementType::Falling
             | MovementType::Unused07
             | MovementType::MorphBallFalling
             | MovementType::Unused09
-            | MovementType::KnockbackOrCrystalFlashEnding
+            | MovementType::Recoiling
             | MovementType::Unused0B
             | MovementType::Unused0C
             | MovementType::Unused0D
-            | MovementType::TurningAroundOnGround
+            | MovementType::GroundTurning
             | MovementType::CrouchingTransition
             | MovementType::Moonwalking
-            | MovementType::SpringBallOnGround
-            | MovementType::SpringBallInAir
+            | MovementType::SpringBallRolling
+            | MovementType::SpringBallAirborne
             | MovementType::SpringBallFalling
             | MovementType::WallJumping
             | MovementType::RanIntoWall
@@ -410,7 +410,7 @@ const fn bottom_half(movement: MovementType, pose: PoseId, frame: AnimationFrame
             | MovementType::Falling
             | MovementType::Unused0B
             | MovementType::Unused0C
-            | MovementType::TurningAroundOnGround
+            | MovementType::GroundTurning
             | MovementType::Moonwalking
             | MovementType::RanIntoWall
             | MovementType::Grappling
@@ -422,8 +422,8 @@ const fn bottom_half(movement: MovementType, pose: PoseId, frame: AnimationFrame
         )
         | (MovementType::SpinJumping, 0x81 | 0x82 | 0x1B | 0x1C, _)
         | (MovementType::SpinJumping, _, 0 | 11..)
-        | (MovementType::KnockbackOrCrystalFlashEnding, ..0xD7 | 0xD9.., _)
-        | (MovementType::KnockbackOrCrystalFlashEnding, _, 3..)
+        | (MovementType::Recoiling, ..0xD7 | 0xD9.., _)
+        | (MovementType::Recoiling, _, 3..)
         | (MovementType::Unused0D, ..0x65 | 0x67.., _)
         | (MovementType::Unused0D, _, ..1)
         | (MovementType::CrouchingTransition, 0x35 | 0x36 | 0x3B | 0x3C | 0xF1.., _)
@@ -434,15 +434,15 @@ const fn bottom_half(movement: MovementType, pose: PoseId, frame: AnimationFrame
         | (MovementType::Shinespark, ..0xCB | 0xCD..0xE8 | 0xEA.., _)
         | (MovementType::Shinespark, 0xE8 | 0xE9, 2..) => BottomHalf::Drawn,
         (
-            MovementType::MorphBallOnGround
+            MovementType::MorphBallRolling
             | MovementType::Unused07
             | MovementType::MorphBallFalling
             | MovementType::Unused09
-            | MovementType::SpringBallOnGround
-            | MovementType::SpringBallInAir
+            | MovementType::SpringBallRolling
+            | MovementType::SpringBallAirborne
             | MovementType::SpringBallFalling
             | MovementType::SpinJumping
-            | MovementType::KnockbackOrCrystalFlashEnding
+            | MovementType::Recoiling
             | MovementType::Unused0D
             | MovementType::CrouchingTransition
             | MovementType::WallJumping

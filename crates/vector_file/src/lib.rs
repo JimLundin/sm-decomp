@@ -7,10 +7,25 @@ use serde::de::DeserializeOwned;
 
 mod cut_vectors;
 mod indexed;
-pub use indexed::Indexed;
+pub use indexed::{Indexed, IndexedEntry};
 mod non_empty;
 pub use non_empty::NonEmpty;
 pub mod spec;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ListFault {
+    Empty,
+    DuplicateIndex,
+}
+
+impl std::fmt::Display for ListFault {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        out.write_str(match self {
+            Self::Empty => "expected at least one entry",
+            Self::DuplicateIndex => "duplicate index",
+        })
+    }
+}
 
 #[derive(Clone, Copy, Debug)]
 pub struct EmptyTable;

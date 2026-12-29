@@ -335,9 +335,9 @@ impl Run {
     }
 
     fn grow_dash(&mut self, cap: Fixed, r: &MovementRules) {
-        let (p, s) = self.dash.words();
-        let (cp, cs) = cap.words();
-        self.dash = if is_part_below(p, cp) || is_part_below(s, cs) {
+        let dash = self.dash.words();
+        let most = cap.words();
+        self.dash = if is_part_below(dash.pixel, most.pixel) || is_part_below(dash.sub, most.sub) {
             self.dash + r.dash_gain
         } else {
             cap

@@ -27,8 +27,14 @@ struct PositionWords {
 
 impl PositionWords {
     fn played(position: types::Position) -> Self {
-        let (x, x_fraction) = types::Parts::words(position.x);
-        let (y, y_fraction) = types::Parts::words(position.y);
+        let types::FixedWords {
+            pixel: x,
+            sub: x_fraction,
+        } = types::Parts::words(position.x);
+        let types::FixedWords {
+            pixel: y,
+            sub: y_fraction,
+        } = types::Parts::words(position.y);
         Self {
             x,
             x_fraction,

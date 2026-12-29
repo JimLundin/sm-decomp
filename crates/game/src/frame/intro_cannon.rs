@@ -158,7 +158,10 @@ fn centre(position: types::Position) -> projectiles::SamusCentre {
 }
 
 fn distance(TravelDistance(travel): TravelDistance) -> projectiles::MovementDistance {
-    let (whole, fraction) = travel.words();
+    let types::FixedWords {
+        pixel: whole,
+        sub: fraction,
+    } = travel.words();
     projectiles::MovementDistance {
         whole,
         fraction: projectiles::PixelFraction(fraction),

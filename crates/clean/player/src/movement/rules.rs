@@ -304,8 +304,14 @@ impl MovementRules {
         let speed = base.of(items);
         if self.booster_lifts_jumps == BoosterJumpLift::Lifts && items.contains(Item::SpeedBooster)
         {
-            let (pixel, fraction) = speed.words();
-            let (dash_pixel, dash_fraction) = dash.words();
+            let types::FixedWords {
+                pixel,
+                sub: fraction,
+            } = speed.words();
+            let types::FixedWords {
+                pixel: dash_pixel,
+                sub: dash_fraction,
+            } = dash.words();
             fixed(
                 Wrapping(pixel) + Wrapping(dash_pixel >> 1),
                 fraction.wrapping_add(dash_fraction),
@@ -317,8 +323,14 @@ impl MovementRules {
 }
 
 fn wordwise_cap(speed: Fixed, top: Fixed) -> Fixed {
-    let (pixel, fraction) = speed.words();
-    let (top_pixel, top_fraction) = top.words();
+    let types::FixedWords {
+        pixel,
+        sub: fraction,
+    } = speed.words();
+    let types::FixedWords {
+        pixel: top_pixel,
+        sub: top_fraction,
+    } = top.words();
     if is_part_below(pixel, top_pixel)
         || pixel == top_pixel && (fraction == top_fraction || is_part_below(fraction, top_fraction))
     {
