@@ -478,7 +478,7 @@ pub(crate) fn actual(
     let shape = scene_shape(scene, regs, clock.finished_frames)?;
     let room = room_words(o, clock, capacity);
     let objects = published_objects(video, out);
-    let live = SpritePicture::read_selected(&oam_bytes(objects.oam), regs.objects)?;
+    let live = SpritePicture::read_selected(&oam_bytes(&objects.oam), regs.objects)?;
     let vram = video.memory.vram.as_slice();
     let drawing = live.drawing(0..TIMER_END, vram)?;
     let fields = Vec::from([
@@ -502,22 +502,19 @@ pub(crate) fn actual(
     Ok(fields.into_iter().chain(picture).collect())
 }
 
-struct PublishedObjects<'a> {
-    oam: &'a Oam,
+struct PublishedObjects {
+    oam: Oam,
     colours: [u16; render::PALETTE_SLOTS],
 }
 
-fn published_objects<'a>(
-    video: &'a game::state::video::Video,
-    out: &'a Output,
-) -> PublishedObjects<'a> {
+fn published_objects(video: &game::state::video::Video, out: &Output) -> PublishedObjects {
     match &out.dispatch {
         Some(dispatch) => PublishedObjects {
-            oam: &dispatch.oam,
+            oam: dispatch.oam,
             colours: dispatch.colours.0.map(render::Colour::bits),
         },
         None => PublishedObjects {
-            oam: &video.memory.oam,
+            oam: video.memory.oam,
             colours: video.memory.cgram.map(game::state::video::CgramWord::bits),
         },
     }
