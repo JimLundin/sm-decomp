@@ -829,15 +829,23 @@ const fn require_image(video: Option<&Video>) -> Result<(), AdmissionFault> {
     }
 }
 
+struct EscapeWork<'a> {
+    video: Option<&'a mut Video>,
+    progress: Option<&'a Progress>,
+    cartridge: Option<&'a mut front_end::Cartridge>,
+    clock: Option<&'a mut played::frame::State>,
+    content: &'a SceneContent,
+}
+
 fn advance_escape(
     state: &mut escape_departure::State,
-    (video, progress, cartridge, clock, content): (
-        Option<&mut Video>,
-        Option<&Progress>,
-        Option<&mut front_end::Cartridge>,
-        Option<&mut played::frame::State>,
-        &SceneContent,
-    ),
+    EscapeWork {
+        video,
+        progress,
+        cartridge,
+        clock,
+        content,
+    }: EscapeWork<'_>,
     rules: &Rules,
     input: SceneFrame<'_>,
 ) -> Result<escape_departure::Output, ProductionFault> {
@@ -1231,13 +1239,13 @@ impl<'a> FrameWork<'a> {
                 .map_err(|fault| ProductionFault::Unsupported(Unsupported::Intro(fault))),
             (Some(ModeState::Escape(escape)), Some(content), frame) => advance_escape(
                 escape,
-                (
-                    self.world.video.as_mut().and_then(VideoState::platform_mut),
-                    self.world.progress.as_ref(),
-                    self.world.cartridge.as_deref_mut(),
-                    self.world.frame_clock.as_mut(),
+                EscapeWork {
+                    video: self.world.video.as_mut().and_then(VideoState::platform_mut),
+                    progress: self.world.progress.as_ref(),
+                    cartridge: self.world.cartridge.as_deref_mut(),
+                    clock: self.world.frame_clock.as_mut(),
                     content,
-                ),
+                },
                 rules,
                 frame,
             )
