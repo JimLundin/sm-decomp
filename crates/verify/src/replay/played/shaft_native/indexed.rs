@@ -508,10 +508,10 @@ fn check_held_owners(
     current_station: &station::State,
     cut: u64,
 ) -> Result<(), Outcome> {
-    let (Some(prior), Some(continued)) = (
-        &previous_station.escape_shaft,
-        &current_station.escape_shaft,
-    ) else {
+    let Some(prior) = &previous_station.escape_shaft else {
+        return Err(data_failure(Some(cut), "shaft publication owners"));
+    };
+    let Some(continued) = &current_station.escape_shaft else {
         return Err(data_failure(Some(cut), "shaft publication owners"));
     };
     (if super::clocks(&previous_station.actors) == super::clocks(&current_station.actors) {

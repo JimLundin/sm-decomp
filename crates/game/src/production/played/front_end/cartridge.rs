@@ -203,7 +203,10 @@ fn after_screen(
     before: &State<OpeningMusicState>,
     after: &State<OpeningMusicState>,
 ) -> Option<FrameOfWork> {
-    let (State::Screens(prior_screens), State::Screens(next_screens)) = (before, after) else {
+    let State::Screens(prior_screens) = before else {
+        return None;
+    };
+    let State::Screens(next_screens) = after else {
         return None;
     };
     if prior_screens.is_retiring_options() || matches!(prior_screens.screen, Screen::Options(_)) {
