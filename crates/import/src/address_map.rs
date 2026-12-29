@@ -2,7 +2,7 @@ use crate::rom::RomAddress;
 use crate::room::{Room, StateIndex};
 use rooms::loader::RoomId;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum StatePart {
     Header,
     LevelData,
@@ -14,7 +14,7 @@ pub enum StatePart {
     LibraryBackground,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Location {
     RoomHeader(RoomId),
     DoorList(RoomId),
