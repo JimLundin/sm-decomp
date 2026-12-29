@@ -242,7 +242,7 @@ fn tilesets(rooms: &Rooms) -> BTreeMap<TilesetId, Tileset> {
 }
 
 fn tileset_colours(tileset: &data::assets::tilesets::Tileset) -> Option<Tileset> {
-    let rows: Vec<_> = tileset.palettes.rows().copied().collect();
+    let rows: Vec<render::RowColours> = tileset.palettes.rows().copied().collect();
     Some(Tileset {
         colours: TileColours(rows.try_into().ok()?),
     })
