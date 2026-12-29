@@ -626,7 +626,7 @@ fn check_fight_entry(
         "live fight starting background at native cut {cut}",
     );
     assert_eq!(
-        actors.rooms.as_ref().unwrap().pending(),
+        actors.rooms.as_ref().unwrap().is_pending(),
         cut == 2219,
         "fight installation and first actor turn at native cut {cut}",
     );
@@ -714,7 +714,7 @@ fn checked_discovery_room<'a>(
     match cut {
         first_cut if first_cut == first => {
             assert_eq!(observed.ending, CutEnd::Unfinished);
-            assert!(room.pending());
+            assert!(room.is_pending());
             assert_eq!(room.active(), Some(Start::Discovery));
             assert_eq!(
                 intro.scene.intro.stage,
@@ -723,7 +723,7 @@ fn checked_discovery_room<'a>(
         }
         following if following == first.saturating_add(1) => {
             assert_eq!(observed.ending, CutEnd::Finished);
-            assert!(!room.pending());
+            assert!(!room.is_pending());
         }
         _ => {}
     }

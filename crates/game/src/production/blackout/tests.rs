@@ -618,10 +618,11 @@ fn standing_refusals() -> [StandingRefusal; 2] {
     use player::appearance::Step;
     use player::pose::{Aim, Pose};
     let frame = standing_frame();
+    let pose = frame.pose;
     let wrong_aim = StandingFrame {
         pose: Pose {
             aim: Aim::Up,
-            ..frame.pose
+            ..pose
         },
         ..frame
     };

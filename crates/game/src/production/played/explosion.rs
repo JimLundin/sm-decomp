@@ -111,10 +111,24 @@ impl State {
         self.model.carried.subtitles
     }
 
-    pub(crate) fn validate(&self, content: &Station, rules: Rules) -> Result<(), Fault> {
-        if self.model.carried.destination != NamedStart::LandingSite {
-            return Err(Fault::State);
+    fn landing_bound(&self) -> Result<(), Fault> {
+        if self.model.carried.destination == NamedStart::LandingSite {
+            Ok(())
+        } else {
+            Err(Fault::State)
         }
+    }
+
+    fn unfinished(&self) -> Result<(), Fault> {
+        if self.model.scene.stage == ExplosionStage::Complete {
+            Err(Fault::ZebesFlight)
+        } else {
+            Ok(())
+        }
+    }
+
+    pub(crate) fn validate(&self, content: &Station, rules: Rules) -> Result<(), Fault> {
+        self.landing_bound()?;
         self.model
             .validate_bursts(Some(&content.scene.tracks))
             .map_err(Fault::Scene)?;
@@ -128,9 +142,7 @@ impl State {
         (rules, clock): (Rules, &mut super::frame::State),
         cut: &Cut,
     ) -> Result<Output, Fault> {
-        if self.model.scene.stage == ExplosionStage::Complete {
-            return Err(Fault::ZebesFlight);
-        }
+        self.unfinished()?;
         let (advance, frames) = match cut {
             Cut::Unfinished => (FrameAdvance::Unfinished, 0),
             &Cut::Finished { ref music, frames } => (

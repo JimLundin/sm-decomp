@@ -1,6 +1,6 @@
 use super::{
     Answers, Content, Fault, FileStart, FrameClock, FrameInput, FrameReport, Rules, Screen,
-    Session, State,
+    Screens, Session, State,
 };
 use crate::exact::save_files::{Format, writable};
 use crate::production::save_files::{Input, Receipt, advance, image, power_on};
@@ -86,6 +86,14 @@ impl Cartridge {
         })
     }
 
+    fn receipt_ready(&self) -> Result<(), Fault> {
+        if self.state.active.is_none() || self.state.pending != PendingAction::Idle {
+            Err(Fault::CartridgeReceipt)
+        } else {
+            Ok(())
+        }
+    }
+
     pub fn capture_shaft_save(
         &self,
         room: (
@@ -95,9 +103,7 @@ impl Cartridge {
         location: (types::Area, types::StationId),
     ) -> Result<crate::production::played::save_snapshot::Capture, Fault> {
         let selected = self.started().ok_or(Fault::FileUnstarted)?;
-        if self.state.active.is_none() || self.state.pending != PendingAction::Idle {
-            return Err(Fault::CartridgeReceipt);
-        }
+        self.receipt_ready()?;
         let capture = crate::production::played::save_snapshot::capture(selected, room, location)
             .ok_or(Fault::CartridgeReceipt)?;
         Ok(capture)
@@ -166,13 +172,19 @@ const fn ahead_of_screen(before: &State) -> Option<FrameOfWork> {
 }
 
 const fn reports_at_its_end(state: &State) -> bool {
-    if let State::Screens(screens) = state
-        && let Screen::FileSelect(file) = &screens.screen
-    {
-        matches!(file.menu.stage, FileSelectStage::Menu(_))
-    } else {
-        false
-    }
+    matches!(
+        state,
+        State::Screens(Screens {
+            screen: Screen::FileSelect(super::FileSelect {
+                menu: scenes::file_select::FileSelectState {
+                    stage: FileSelectStage::Menu(_),
+                    ..
+                },
+                ..
+            }),
+            ..
+        })
+    )
 }
 
 const fn confirming(screen: &Screen) -> Option<Slot> {
@@ -191,9 +203,14 @@ fn after_screen(before: &State, after: &State) -> Option<FrameOfWork> {
         return None;
     };
     if prior_screens.retiring_options() || matches!(prior_screens.screen, Screen::Options(_)) {
-        return crate::production::scene_mode::options_settings(&next_screens.screen)
-            .map(FrameOfWork::Options);
+        crate::production::scene_mode::options_settings(&next_screens.screen)
+            .map(FrameOfWork::Options)
+    } else {
+        file_select_frame(prior_screens, next_screens)
     }
+}
+
+fn file_select_frame(prior_screens: &Screens, next_screens: &Screens) -> Option<FrameOfWork> {
     let Screen::FileSelect(file) = &prior_screens.screen else {
         return None;
     };
@@ -314,9 +331,10 @@ impl State {
     ) -> Result<Option<FrameOfWork>, Fault> {
         if reports_at_its_end(self) {
             let mut ahead = self.clone();
+            let end = frame.end;
             let ending = FrameInput {
                 work: scenes::menu::FrameEnd::OneFinished(frame.in_flight),
-                ..frame.end
+                ..end
             };
             let mut ahead_clock = clock;
             let session = Session {

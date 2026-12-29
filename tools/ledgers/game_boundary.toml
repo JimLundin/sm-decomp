@@ -17,10 +17,10 @@ decisions = 50
 decisions = 2
 
 ["crates/game/src/production/blackout/hud.rs"]
-decisions = 7
+decisions = 6
 
 ["crates/game/src/production/blackout/live_room.rs"]
-decisions = 16
+decisions = 14
 
 ["crates/game/src/production/blackout/picture.rs"]
 decisions = 0
@@ -86,7 +86,7 @@ decisions = 3
 decisions = 3
 
 ["crates/game/src/production/played/front_end/cartridge.rs"]
-decisions = 20
+decisions = 19
 
 ["crates/game/src/production/played/front_end/file_select.rs"]
 decisions = 5
@@ -98,7 +98,7 @@ decisions = 0
 decisions = 23
 
 ["crates/game/src/production/played/front_end/intro_discovery.rs"]
-decisions = 6
+decisions = 4
 
 ["crates/game/src/production/played/front_end/options.rs"]
 decisions = 2
@@ -107,7 +107,7 @@ decisions = 2
 decisions = 2
 
 ["crates/game/src/production/played/hud.rs"]
-decisions = 5
+decisions = 4
 
 ["crates/game/src/production/played/intro.rs"]
 decisions = 0

@@ -154,9 +154,7 @@ impl State {
         else {
             return Err(Fault::Work);
         };
-        if load.selection.area != types::Area::Crateria {
-            return Err(Fault::Carried);
-        }
+        in_crateria(load.selection.area)?;
         let background = room::StandardBackground::prepare(
             &content.background,
             tiles::upload_page(hud.destination),
@@ -168,9 +166,10 @@ impl State {
         let mut next = video.batch.registers;
         let display = display::write_landing(&mut live, &mut next, view).ok_or(Fault::Carried)?;
         let fixed = colours::fixed(load.colours.backdrop);
-        if colours::queued(fixed, video.batch.fixed_colour) != Ok(load.colours.queued) {
-            return Err(Fault::Carried);
-        }
+        queued_as_loaded(
+            colours::queued(fixed, video.batch.fixed_colour),
+            load.colours.queued,
+        )?;
 
         let _ = shared_random::advance_random(random);
         let colour_math = live.colour_math;
@@ -246,13 +245,12 @@ impl State {
     }
 
     #[must_use]
-    pub const fn holds_maps(&self) -> bool {
-        match self {
-            Self::Pending(carried) => {
-                carried.shadow.bg1.len() == MAP_CELLS && carried.shadow.bg2.len() == MAP_CELLS
-            }
-            Self::Begun(_) => true,
-        }
+    pub const fn has_maps(&self) -> bool {
+        !matches!(
+            self,
+            Self::Pending(carried)
+                if carried.shadow.bg1.len() != MAP_CELLS || carried.shadow.bg2.len() != MAP_CELLS
+        )
     }
 
     #[must_use]
@@ -261,6 +259,25 @@ impl State {
             Self::Pending(_) => Phase::Pending,
             Self::Begun(begun) => begun.load.phase,
         }
+    }
+}
+
+fn in_crateria(area: types::Area) -> Result<(), Fault> {
+    if area == types::Area::Crateria {
+        Ok(())
+    } else {
+        Err(Fault::Carried)
+    }
+}
+
+fn queued_as_loaded(
+    queued: Result<Option<render::Colour>, colours::PartialWrite>,
+    loaded: Option<render::Colour>,
+) -> Result<(), Fault> {
+    if queued == Ok(loaded) {
+        Ok(())
+    } else {
+        Err(Fault::Carried)
     }
 }
 

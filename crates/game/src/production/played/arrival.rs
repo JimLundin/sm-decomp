@@ -95,9 +95,7 @@ impl super::State {
         (content, rules, display): (&Content, &Rules, super::RoomDisplay),
     ) -> Result<Outputs, Fault> {
         let news = news(passing.admitted.start);
-        if !passing.timing.work_done.is_ready() && news != types::Set::default() {
-            return Err(Fault::ArrivalNews);
-        }
+        news_after_work(passing, news)?;
         let mut arrival = self.arrival.arrival;
         let report = if passing.timing.work_done.is_ready() {
             Some(
@@ -114,11 +112,7 @@ impl super::State {
         let opening = status_bar_up
             .map(|_| self.new_file_hud((*clock, progress), content, rules))
             .transpose()?;
-        if report.iter().any(|update| update.arrival.is_some())
-            && arrival.status_bar != StatusBarWait::Up
-        {
-            return Err(Fault::HudStartup);
-        }
+        status_bar_ready(report.as_ref(), arrival)?;
         self.prepare_graphics(
             room_video,
             GraphicsCut {
@@ -257,6 +251,7 @@ impl super::State {
                     .prepare_display_graphics(graphics, display)
                     .ok_or(Fault::ArrivalGraphics)?;
                 display.stage(|| reset_arrival_sprites(room_video));
+                Ok(())
             }
             (Readiness::StandardObjectsFinished, _) => {
                 let graphics = content
@@ -267,6 +262,7 @@ impl super::State {
                 room_video
                     .finish_display_objects(&graphics.sprites, display)
                     .ok_or(Fault::ArrivalGraphics)?;
+                Ok(())
             }
             (Readiness::BeamGraphics, rooms::doors::PassageWork::Ready) => {
                 let beam = content
@@ -278,30 +274,30 @@ impl super::State {
                     .queue_objects(&ObjectUpload::Beam(beam))
                     .ok_or(Fault::ArrivalGraphics)?;
                 let _ = room_video.publish_room(None, display)?;
+                Ok(())
             }
             (Readiness::RoomEffects, _) => {
                 room_video
                     .prepare_enemy_tiles(content.rooms.world.enemy_sheets())
                     .ok_or(Fault::ArrivalGraphics)?;
+                Ok(())
             }
             (Readiness::EnemyGraphics, rooms::doors::PassageWork::Ready) => {
                 room_video
                     .queue_enemy_tiles()
                     .ok_or(Fault::ArrivalGraphics)?;
                 let _ = room_video.publish_room(None, display)?;
+                Ok(())
             }
             (Readiness::EnemyActors, rooms::doors::PassageWork::Ready) => {
-                self.prepare_actor_graphics(room_video, content, display)?;
+                self.prepare_actor_graphics(room_video, content, display)
             }
             (
                 Readiness::BeamGraphics | Readiness::EnemyGraphics | Readiness::EnemyActors,
                 rooms::doors::PassageWork::Pending,
-            ) => {
-                return Err(Fault::ArrivalGraphics);
-            }
-            (Readiness::NotYet | Readiness::FinalMusicWait | Readiness::Ready, _) => {}
+            ) => Err(Fault::ArrivalGraphics),
+            (Readiness::NotYet | Readiness::FinalMusicWait | Readiness::Ready, _) => Ok(()),
         }
-        Ok(())
     }
 
     fn prepare_actor_graphics(
@@ -310,19 +306,40 @@ impl super::State {
         content: &Content,
         display: super::RoomDisplay,
     ) -> Result<(), Fault> {
-        if !self.station.shaft_overlay() {
-            return Ok(());
+        if self.station.shaft_overlay() {
+            let overlay = &content
+                .graphics
+                .as_ref()
+                .ok_or(Fault::ArrivalGraphics)?
+                .shaft
+                .overlay;
+            room_video
+                .queue_objects(&ObjectUpload::ShaftOverlay(overlay))
+                .ok_or(Fault::ArrivalGraphics)?;
+            let _ = room_video.publish_room(None, display)?;
         }
-        let overlay = &content
-            .graphics
-            .as_ref()
-            .ok_or(Fault::ArrivalGraphics)?
-            .shaft
-            .overlay;
-        room_video
-            .queue_objects(&ObjectUpload::ShaftOverlay(overlay))
-            .ok_or(Fault::ArrivalGraphics)?;
-        room_video.publish_room(None, display).map(|_| ())
+        Ok(())
+    }
+}
+
+fn news_after_work(passing: &Passing, news: types::Set<LoadingNews>) -> Result<(), Fault> {
+    if !passing.timing.work_done.is_ready() && news != types::Set::default() {
+        Err(Fault::ArrivalNews)
+    } else {
+        Ok(())
+    }
+}
+
+fn status_bar_ready(
+    report: Option<&scenes::arrival::ArrivalReport>,
+    arrival: ArrivalState,
+) -> Result<(), Fault> {
+    if report.iter().any(|update| update.arrival.is_some())
+        && arrival.status_bar != StatusBarWait::Up
+    {
+        Err(Fault::HudStartup)
+    } else {
+        Ok(())
     }
 }
 

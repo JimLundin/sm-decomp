@@ -499,7 +499,7 @@ after = '''        let health = self.health_frame(turn.encounter.hit, rules);
                 opportunity: play::PopulationOpportunity::BeforePlayer,
                 view: play::PopulationView {
                     start: player.early_map_position,
-                    presence: play::PlayerPresence::Ordinary(if self.elevator_locked() { play::ContactGeometry::Withheld } else { play::ContactGeometry::Available }),
+                    presence: play::PlayerPresence::Ordinary(if self.is_elevator_locked() { play::ContactGeometry::Withheld } else { play::ContactGeometry::Available }),
                 },
             },
             &mut inputs,
@@ -1623,7 +1623,7 @@ before = '''        let room_motion = room
                 item_controls,
             )'''
 after = '''        let mut discarded_actor = room.clone();
-        let target = if room.pending() { &mut *room } else { &mut discarded_actor };
+        let target = if room.is_pending() { &mut *room } else { &mut discarded_actor };
         let room_motion = target
             .actor_turn(
                 (pad, parity),
@@ -1747,13 +1747,13 @@ before = '''        let control = room
             room.actor.turns.place_at_handoff(standing);
         }
         let pad = match (control.item_controls, turn.pad) {
-            (ItemControls::Ran, Some(pad)) => rooms::DemoPad {
+            (ItemControls::Ran, Some(pad)) => Ok(rooms::DemoPad {
                 held: playback::buttons(pad.current.held),
                 pressed: playback::buttons(pad.current.pressed),
-            },
-            (ItemControls::Skipped, None) => rooms::DemoPad::default(),
-            _ => return Err(Fault::IntroControls),
-        };
+            }),
+            (ItemControls::Skipped, None) => Ok(rooms::DemoPad::default()),
+            _ => Err(Fault::IntroControls),
+        }?;
         let mode = control.weapons;
         let previous = owners
             .cannon
@@ -1792,13 +1792,13 @@ after = '''        let control = room
             room.actor.turns.place_at_handoff(standing);
         }
         let pad = match (control.item_controls, turn.pad) {
-            (ItemControls::Ran, Some(pad)) => rooms::DemoPad {
+            (ItemControls::Ran, Some(pad)) => Ok(rooms::DemoPad {
                 held: playback::buttons(pad.current.held),
                 pressed: playback::buttons(pad.current.pressed),
-            },
-            (ItemControls::Skipped, None) => rooms::DemoPad::default(),
-            _ => return Err(Fault::IntroControls),
-        };
+            }),
+            (ItemControls::Skipped, None) => Ok(rooms::DemoPad::default()),
+            _ => Err(Fault::IntroControls),
+        }?;
         let mode = control.weapons;
         let previous = owners
             .cannon

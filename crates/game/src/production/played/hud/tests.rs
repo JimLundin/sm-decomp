@@ -208,7 +208,7 @@ fn the_shafts_lock_passes_the_elevator_as_who_moves_her() {
     }
 }
 
-fn hud_frame_of(played: &State, hud: HudFrame) -> Result<(), super::super::Fault> {
+fn hud_frame_fault(played: &State, hud: HudFrame) -> Option<super::super::Fault> {
     let samus = played.samus.movement;
     played
         .hud_frame(
@@ -221,7 +221,7 @@ fn hud_frame_of(played: &State, hud: HudFrame) -> Result<(), super::super::Fault
             &content(),
             &rules(),
         )
-        .map(|_| ())
+        .err()
 }
 
 fn selected() -> hud::Selection {
@@ -231,7 +231,7 @@ fn selected() -> hud::Selection {
 #[test]
 fn a_frame_with_a_selection_a_drop_could_clear_is_refused() {
     let played = state(Vec::new());
-    assert_eq!(hud_frame_of(&played, hud_frame()), Ok(()));
+    assert_eq!(hud_frame_fault(&played, hud_frame()), None);
     let shown = played.hud;
     let selecting = State {
         hud: hud::HudState {
@@ -241,8 +241,8 @@ fn a_frame_with_a_selection_a_drop_could_clear_is_refused() {
         ..played
     };
     assert_eq!(
-        hud_frame_of(&selecting, hud_frame()),
-        Err(super::super::Fault::HudInput(UnproducedInput::Drop))
+        hud_frame_fault(&selecting, hud_frame()),
+        Some(super::super::Fault::HudInput(UnproducedInput::Drop))
     );
 }
 
@@ -252,8 +252,8 @@ fn a_frame_with_the_grapple_beam_on_is_refused() {
     let mut hud = hud_frame();
     hud.stock_at_start.equipped.insert(types::Item::GrappleBeam);
     assert_eq!(
-        hud_frame_of(&played, hud),
-        Err(super::super::Fault::HudInput(UnproducedInput::GrappleBeam))
+        hud_frame_fault(&played, hud),
+        Some(super::super::Fault::HudInput(UnproducedInput::GrappleBeam))
     );
 }
 
@@ -292,10 +292,10 @@ fn the_locked_hud_refuses_a_frame_with_a_selection() {
                 &locked_bar(),
                 &mut crate::state::video::NmiBatch::default(),
             )
-            .map(|_| ())
+            .err()
     };
     let played = state(Vec::new());
-    assert_eq!(prepare(&played), Ok(()));
+    assert_eq!(prepare(&played), None);
     let shown = played.hud;
     let selecting = State {
         hud: hud::HudState {
@@ -306,7 +306,7 @@ fn the_locked_hud_refuses_a_frame_with_a_selection() {
     };
     assert_eq!(
         prepare(&selecting),
-        Err(Fault::HudInput(UnproducedInput::Drop))
+        Some(Fault::HudInput(UnproducedInput::Drop))
     );
 }
 

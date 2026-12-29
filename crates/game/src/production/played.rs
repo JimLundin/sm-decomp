@@ -636,7 +636,7 @@ impl State {
         shaft.locked
     }
 
-    const fn elevator_locked(&self) -> bool {
+    const fn is_elevator_locked(&self) -> bool {
         self.elevator_lock().is_locked()
     }
 

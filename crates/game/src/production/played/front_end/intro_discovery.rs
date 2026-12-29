@@ -44,7 +44,7 @@ impl DiscoveryRoom {
     }
 
     pub(super) fn can_accept_playback(&self, pad: &playback::Content) -> bool {
-        pad.accepts_phase(self.playback.phase())
+        pad.can_accept_phase(self.playback.phase())
     }
 
     pub(super) fn start(
@@ -59,11 +59,10 @@ impl DiscoveryRoom {
         )
         .map_err(Fault::IntroRoom)?;
         let mut playback = Playback::OFF;
-        if playback.start(&content.pad, playback::SceneStart::Discovery)
-            != Some(playback::Handoff::StartDiscovery)
-        {
-            return Err(Fault::IntroControls);
-        }
+        super::intro_actor::handed_on(
+            playback.start(&content.pad, playback::SceneStart::Discovery),
+            playback::Handoff::StartDiscovery,
+        )?;
         let mut encounter = discovery::DiscoveryState::dormant();
         let publication = art.turn(
             &mut encounter,

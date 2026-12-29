@@ -101,6 +101,7 @@ impl ArrivalCut {
         work_begun: super::super::passage::WorkStart,
         work_done: rooms::doors::PassageWork,
     ) {
+        let admitted = passing().admitted;
         let passing = Passing {
             timing: Timing {
                 work_begun,
@@ -115,7 +116,7 @@ impl ArrivalCut {
             admitted: Admitted {
                 blocks: tilemap::Run::Runs,
                 start: Readiness::NotYet,
-                ..passing().admitted
+                ..admitted
             },
         };
         let _ = self

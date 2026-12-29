@@ -490,7 +490,7 @@ pub(super) fn advance_room(
             )
             .map_err(blackout_fault)
         }
-        (Some(live), None, _) if reach.publication.publishes() && live.pending_publication() => {
+        (Some(live), None, _) if reach.publication.publishes() && live.is_publication_pending() => {
             room.publish_blackout((video, worked), (reach, cut.pictures.display))
                 .map_err(blackout_fault)?;
             Ok(None)

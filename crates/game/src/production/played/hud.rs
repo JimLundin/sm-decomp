@@ -23,18 +23,18 @@ pub enum UnproducedInput {
     GrappleBeam,
 }
 
-pub(in crate::production) fn unproduced(
+pub(in crate::production) fn produced(
     stock_at_start: StockAtStart,
     outputs: &FrameOutputs,
-) -> Option<UnproducedInput> {
+) -> Result<(), UnproducedInput> {
     let grapple_equipped = stock_at_start.has(hud::Selectable::GrappleBeam);
     match outputs.selection_after_controls {
-        hud::Selection::Item(_) | hud::Selection::OneShot(_) => Some(UnproducedInput::Drop),
+        hud::Selection::Item(_) | hud::Selection::OneShot(_) => Err(UnproducedInput::Drop),
         hud::Selection::None => {
             if grapple_equipped {
-                Some(UnproducedInput::GrappleBeam)
+                Err(UnproducedInput::GrappleBeam)
             } else {
-                None
+                Ok(())
             }
         }
     }
@@ -78,9 +78,7 @@ impl super::State {
         let outputs = hud_state
             .frame_of_play(hud_content, &hud_inputs(self, turn))
             .map_err(|_| Fault::Hud)?;
-        if let Some(input) = unproduced(turn.hud.stock_at_start, &outputs) {
-            return Err(Fault::HudInput(input));
-        }
+        produced(turn.hud.stock_at_start, &outputs).map_err(Fault::HudInput)?;
         Ok((hud_state, outputs))
     }
 
@@ -173,7 +171,7 @@ fn hud_inputs(
     FrameInputs {
         frame: clock.count,
         stock_at_start: hud.stock_at_start,
-        moved_by: if state.elevator_locked() {
+        moved_by: if state.is_elevator_locked() {
             MovedBy::Elevator
         } else {
             MovedBy::Player

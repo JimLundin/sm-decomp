@@ -732,32 +732,33 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
     let mut state = saved_arrival_options();
     let content = content();
     let a = set_of([ControllerButton::A]);
-    for pressed in std::iter::once(a).chain(std::iter::repeat_n(Set::default(), 32)) {
-        let report = state
+    let step = |pressed| {
+        state
             .step_with_cartridge_report(
                 (&mut cartridge, &mut clock),
                 &format,
                 &options_frame(pressed, &content),
             )
-            .unwrap();
-        if report.music.active == super::Mode::Arrival {
-            assert_eq!(
-                report.cartridge_work,
-                Some((
-                    ::save_files::FrameOfWork::Options(Settings::default()),
-                    ::save_files::SaveWork::SettingsFollowed
-                ))
-            );
-            assert_ne!(
-                state
-                    .screens()
-                    .and_then(|screens| screens.screen.saved_arrival()),
-                None
-            );
-            return;
-        }
-    }
-    panic!("Options did not report the saved Arrival");
+            .unwrap()
+    };
+    let report = std::iter::once(a)
+        .chain(std::iter::repeat_n(Set::default(), 32))
+        .map(step)
+        .find(|report| report.music.active == super::Mode::Arrival)
+        .expect("Options did not report the saved Arrival");
+    assert_eq!(
+        report.cartridge_work,
+        Some((
+            ::save_files::FrameOfWork::Options(Settings::default()),
+            ::save_files::SaveWork::SettingsFollowed
+        ))
+    );
+    assert_ne!(
+        state
+            .screens()
+            .and_then(|screens| screens.screen.saved_arrival()),
+        None
+    );
 }
 
 struct OptionsRun {

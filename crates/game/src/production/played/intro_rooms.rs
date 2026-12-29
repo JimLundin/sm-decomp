@@ -255,8 +255,24 @@ impl<Shots> State<Shots> {
     }
 
     #[must_use]
-    pub const fn pending(&self) -> bool {
+    pub const fn is_pending(&self) -> bool {
         matches!(self.room.phase, Some(Phase::Pending(_)))
+    }
+
+    fn startable(&self, start: Start) -> Result<(), Fault> {
+        if self.is_pending() || self.active() == Some(start) {
+            Err(Fault::Order)
+        } else {
+            Ok(())
+        }
+    }
+
+    const fn awaiting_turn(&self) -> Result<(), Fault> {
+        if self.is_pending() {
+            Ok(())
+        } else {
+            Err(Fault::Order)
+        }
     }
 
     pub(crate) fn restore_movement(&mut self, content: &Content) -> Result<(), Fault> {
@@ -269,9 +285,7 @@ impl<Shots> State<Shots> {
         content: &Content,
         appearance: &super::AppearanceContent,
     ) -> Result<(), Fault> {
-        if self.pending() || self.active() == Some(start) {
-            return Err(Fault::Order);
-        }
+        self.startable(start)?;
 
         let actor = &mut self.actor;
         let mut placed = actor.room_actor();
@@ -313,9 +327,7 @@ impl<Shots> State<Shots> {
         parity: Parity,
         environment: RoomMotion<'_>,
     ) -> Result<FirstTurn, Fault> {
-        if !self.pending() {
-            return Err(Fault::Order);
-        }
+        self.awaiting_turn()?;
         let control = self
             .actor
             .enter_turn(input.phase, environment.motion.movement)?;
@@ -345,12 +357,7 @@ impl<Shots> State<Shots> {
         let mut activities = types::Set::default();
         activities.insert(player::appearance::Activity::Cinematic);
         let energy = actor.health.energy.whole;
-        if !matches!(
-            actor.carry.selection.item(),
-            None | Some(Selectable::Ammo(supplies::Ammo::Missiles))
-        ) {
-            return Err(Fault::ActiveEncounter);
-        }
+        encounter_selection(actor.carry.selection.item())?;
         let her = actor
             .samus
             .frame(
@@ -446,6 +453,17 @@ pub struct Scoped {
     last_draw_jump: player::movement::JumpButton,
     travelled: player::movement::TravelledDistances,
     pub finished_frames: u16,
+}
+
+const fn encounter_selection(item: Option<Selectable>) -> Result<(), Fault> {
+    if matches!(
+        item,
+        None | Some(Selectable::Ammo(supplies::Ammo::Missiles))
+    ) {
+        Ok(())
+    } else {
+        Err(Fault::ActiveEncounter)
+    }
 }
 
 impl Room {

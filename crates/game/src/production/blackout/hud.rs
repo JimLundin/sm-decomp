@@ -56,9 +56,7 @@ impl LockedHud {
         bar: &LockedStatusBar,
         batch: &mut NmiBatch,
     ) -> Result<CountdownPicture, Fault> {
-        if !bar.events.is_empty() {
-            return Err(Fault::Hud);
-        }
+        quiet(bar)?;
         let ordinary = &bar.ordinary;
         let StatusBarFrames(frame_count) = bar.frame;
         let Wrapping(x) = ordinary.position.x;
@@ -105,9 +103,7 @@ impl LockedHud {
                 &frame,
             )
             .map_err(|_| Fault::Timer)?;
-        if let Some(input) = crate::production::played::hud::unproduced(content.stock, &out) {
-            return Err(Fault::HudInput(input));
-        }
+        crate::production::played::hud::produced(content.stock, &out).map_err(Fault::HudInput)?;
         if out.events.is_empty() {
             let cells = entries(&self.model).map_err(|_| Fault::Hud)?;
             tiles::queue_overlay(batch, 1, &cells);
@@ -129,5 +125,13 @@ pub(super) const fn runs(countdown: CountdownRuns) -> hud::CountdownRuns {
     match countdown {
         CountdownRuns::Counts => hud::CountdownRuns::MaintainCountdown,
         CountdownRuns::OnlyShows => hud::CountdownRuns::PresentationOnly,
+    }
+}
+
+const fn quiet(bar: &LockedStatusBar) -> Result<(), Fault> {
+    if bar.events.is_empty() {
+        Ok(())
+    } else {
+        Err(Fault::Hud)
     }
 }

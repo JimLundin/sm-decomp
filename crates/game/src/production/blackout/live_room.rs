@@ -90,12 +90,12 @@ impl LiveRoom {
     }
 
     #[must_use]
-    pub const fn pending_publication(&self) -> bool {
+    pub const fn is_publication_pending(&self) -> bool {
         matches!(self.scene.pass, WorkPass::Prepared(_))
     }
 
     #[must_use]
-    pub const fn awaits_blank(&self) -> bool {
+    pub const fn is_awaiting_blank(&self) -> bool {
         matches!(self.scene.phase, BlackoutPhase::AwaitBlank)
     }
 
@@ -122,9 +122,9 @@ impl LiveRoom {
         else {
             return Err(Fault::State);
         };
-        if !matches!(grant.pass().work, RoomWork::Locked(_)) {
+        let RoomWork::Locked(_) = grant.pass().work else {
             return Err(Fault::State);
-        }
+        };
         let result = RoomPassResult {
             reach: Reach::NotReached,
             picture: PreparedPicture {
@@ -134,10 +134,18 @@ impl LiveRoom {
         let _ = grant.complete(&mut scene, result);
         self.scene = prepare_light(cut, scene, room_video, clock)?.encode(room_video, display);
         self.standing = Some(standing);
-        if self.awaits_blank() {
+        if self.is_awaiting_blank() {
             Ok(Some(ReadyForBlank))
         } else {
             Ok(None)
+        }
+    }
+
+    const fn blank_ready(&self) -> Result<(), TransferFault> {
+        if self.is_awaiting_blank() && self.standing.is_some() {
+            Ok(())
+        } else {
+            Err(TransferFault::Phase)
         }
     }
 
@@ -147,9 +155,7 @@ impl LiveRoom {
         cartridge: &front_end::Cartridge,
         hud: LockedHud,
     ) -> Result<(State, Box<crate::state::video::Video>), TransferFault> {
-        if !self.awaits_blank() || self.standing.is_none() {
-            return Err(TransferFault::Phase);
-        }
+        self.blank_ready()?;
         let location = (room.passage.room.area, room.passage.station);
         let capture = cartridge
             .capture_shaft_save((room, progress), location)
@@ -210,11 +216,7 @@ fn prepare_light(
     let mut counts = cut.counts();
     if cut.publication.publishes() {
         let _ = scenes::blackout::advance(&mut scene, &mut counts, BlackoutCut::Published);
-        if !matches!(scene.pass, WorkPass::Finished)
-            || scene.published.timer_sprites != sprites(&room_video.clock_picture.published)
-        {
-            return Err(Fault::Picture);
-        }
+        published(&scene, room_video)?;
     }
     if counts == super::counts(clock) {
         Ok(RoomPublication {
@@ -270,5 +272,15 @@ impl played::State {
         );
         self.blackout = Some(scene);
         result
+    }
+}
+
+fn published(scene: &BlackoutState, room_video: &RoomVideo) -> Result<(), Fault> {
+    if matches!(scene.pass, WorkPass::Finished)
+        && scene.published.timer_sprites == sprites(&room_video.clock_picture.published)
+    {
+        Ok(())
+    } else {
+        Err(Fault::Picture)
     }
 }

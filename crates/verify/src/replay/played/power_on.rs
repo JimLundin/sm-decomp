@@ -988,7 +988,7 @@ impl Run {
         }
         let actors = &intro_frame.intro.actors;
         let fight = match &actors.rooms {
-            Some(room) if room.pending() && room.active() == Some(intro_rooms::Start::Fight) => {
+            Some(room) if room.is_pending() && room.active() == Some(intro_rooms::Start::Fight) => {
                 FightVisibility::InFront
             }
             _ => intro_frame.intro.scene.intro.fight,
