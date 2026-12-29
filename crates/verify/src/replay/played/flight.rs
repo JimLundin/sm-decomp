@@ -189,7 +189,7 @@ pub(super) fn play(
     rows: &mut Rows<'_>,
     rom: &Path,
     seed: &FrameRecord,
-    span: &ReplaySpan<'_>,
+    span: &ReplaySpan,
 ) -> Result<Report, Outcome> {
     let next = seeded(seed)?;
     let ReplayStop { held, stop } = through(next, rows, rom, span.seeded(seed.clone()))?;

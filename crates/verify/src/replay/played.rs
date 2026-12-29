@@ -232,21 +232,20 @@ pub fn play_scheduled(
     )
 }
 
-#[derive(Clone, Copy)]
-struct ReplaySpan<'a> {
-    row: &'a str,
+struct ReplaySpan {
+    row: String,
     start: u64,
     end: u64,
 }
 
-impl ReplaySpan<'_> {
+impl ReplaySpan {
     const fn following(&self) -> std::ops::RangeInclusive<u64> {
         self.start.saturating_add(1)..=self.end
     }
 
-    const fn report_seed(&self, seed_held: &'static [&'static str]) -> ReportSeed<'_> {
+    fn report_seed(&self, seed_held: &'static [&'static str]) -> ReportSeed<'_> {
         ReportSeed {
-            row: self.row,
+            row: &self.row,
             start: self.start,
             seed_held,
         }
@@ -275,9 +274,15 @@ pub fn play(sources: &Sources, row: &str, start: u64, end: u64) -> Result<Report
         Some(crate::lock::Start::PowerOn) => {
             power_on::play(&mut rows, &sources.rom, row, start..=end)
         }
-        Some(crate::lock::Start::Seed { .. }) | None => {
-            play_seeded(sources, &mut rows, ReplaySpan { row, start, end })
-        }
+        Some(crate::lock::Start::Seed { .. }) | None => play_seeded(
+            sources,
+            &mut rows,
+            &ReplaySpan {
+                row: row.to_owned(),
+                start,
+                end,
+            },
+        ),
     }
 }
 
@@ -292,20 +297,15 @@ enum Route {
 fn play_seeded(
     sources: &Sources,
     rows: &mut rows::Rows<'_>,
-    span: ReplaySpan<'_>,
+    span: &ReplaySpan,
 ) -> Result<Report, Outcome> {
     let seed = rows.record(span.start)?;
     match zebes_route(rows, &seed, span.start)? {
-        Route::Zebes => zebes::play(rows, &sources.rom, span.row, span.seeded_from_start(seed)),
-        Route::Explosion => explosion::play(rows, &sources.rom, seed, &span),
-        Route::Flight => flight::play(rows, &sources.rom, &seed, &span),
-        Route::Intro(part) => intro::play(
-            rows,
-            &sources.rom,
-            part,
-            intro::Origin { span: &span, seed },
-        ),
-        Route::Ordinary => play_ordinary(sources, rows, &span, seed),
+        Route::Zebes => zebes::play(rows, &sources.rom, &span.row, span.seeded_from_start(seed)),
+        Route::Explosion => explosion::play(rows, &sources.rom, seed, span),
+        Route::Flight => flight::play(rows, &sources.rom, &seed, span),
+        Route::Intro(part) => intro::play(rows, &sources.rom, part, intro::Origin { span, seed }),
+        Route::Ordinary => play_ordinary(sources, rows, span, seed),
     }
 }
 
@@ -374,7 +374,7 @@ fn flight_route(seed: &FrameRecord, start: u64) -> Result<Route, Outcome> {
 fn play_ordinary(
     sources: &Sources,
     rows: &mut rows::Rows<'_>,
-    span: &ReplaySpan<'_>,
+    span: &ReplaySpan,
     seed: FrameRecord,
 ) -> Result<Report, Outcome> {
     let content = ordinary::Content::load(&sources.rom)?;
@@ -397,7 +397,7 @@ struct Started {
 
 fn play_run(
     rows: &mut rows::Rows<'_>,
-    span: &ReplaySpan<'_>,
+    span: &ReplaySpan,
     seed: FrameRecord,
     mut run: Run<'_>,
 ) -> Result<Report, Outcome> {
@@ -1077,12 +1077,10 @@ const fn cuts_after(seed: FrameRecord, cut: u64, end: u64) -> rows::SeededCuts {
 }
 
 impl<'a> Run<'a> {
-    fn expect_witnesses(
-        &mut self,
-        sources: &Sources,
-        span: &ReplaySpan<'_>,
-    ) -> Result<(), Outcome> {
-        let &ReplaySpan { row, start, end } = span;
+    fn expect_witnesses(&mut self, sources: &Sources, span: &ReplaySpan) -> Result<(), Outcome> {
+        let row = span.row.as_str();
+        let start = span.start;
+        let end = span.end;
         let witnesses = self.witnesses;
         if witnesses.health_tail.has_tail_overlap(row, start, end) {
             self.health_tail = Some(witnesses.health_tail.load(&sources.native)?);
