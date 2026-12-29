@@ -211,24 +211,10 @@ tracks = [{ state = { note = 1, release = 1, duration = 8, articulation = 128, p
 [[restart]]
 id = "M-restart"
 root_completed = 0
-other_note_remaining = 17
-other_repeat_remaining = 6
-other_ramp_remaining = 4
 master_loudness = 17920
-after_other_repeat_remaining = 0
-after_other_ramp_remaining = 0
-after_master_loudness = 17920
-intro_first_duration = 5
-intro_second_duration = 7
-intro_first_ramp_length = 2
-intro_first_ramp_target = 14
-first_volume = 2560
-second_volume = 3584
-after_first_note = 5
-after_second_note = 7
-after_first_volume = 3072
-after_second_volume = 3584
-after_first_ramp_remaining = 1
+first = { volume = 2560, intro = { duration = 5, ramp_length = 2, ramp_target = 14 } }
+second = { volume = 3584, intro_duration = 7, note_remaining = 17, repeat_remaining = 6, ramp_remaining = 4 }
+after = { master_loudness = 17920, first = { note = 5, volume = 3072, ramp_remaining = 1 }, second = { note = 7, volume = 3584, repeat_remaining = 0, ramp_remaining = 0 } }
 
 
 tracks = [{ state = { note = 1, release = 1, duration = 8, articulation = 128, pitch = 24, loudness = 2560, position = { Root = { cursor = 3 } }, timbre = 0, offset = "Zero", strength = 64 }, content = { phrases = [[{ Ramp = { turns = 2, target = 14 } }, { Timing = { duration = 5 } }, { Tone = 24 }, "Complete"]] } }, { state = { note = 17, release = 1, duration = 8, articulation = 128, pitch = 24, loudness = 3584, position = { Repeated = { phrase = 1, cursor = 0, remaining = 6, continuation = 3 } }, ramp = { remaining = 4, target = 9, increment = 1 }, timbre = 1, offset = "Zero", strength = 64 }, content = { phrases = [[{ Timing = { duration = 7 } }, { Tone = 25 }, { Repeat = { phrase = 1, count = 6 } }, "Complete"], ["Sustain", "Complete"]] } }]
