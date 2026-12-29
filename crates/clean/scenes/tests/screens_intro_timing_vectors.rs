@@ -1014,14 +1014,12 @@ fn music_request(event: &Event) -> Option<MusicRequest> {
 }
 
 impl Run {
-    fn note(&mut self, events: &[Event]) {
-        for event in events {
-            if let &IntroCutEvent::Sampled { pressed, .. } = event {
-                self.sample = Some(pressed);
-            }
-            if let IntroCutEvent::Published(frame) = event {
-                self.shown = Shown::Published(frame.clone());
-            }
+    fn note(&mut self, event: &Event) {
+        if let &IntroCutEvent::Sampled { pressed, .. } = event {
+            self.sample = Some(pressed);
+        }
+        if let IntroCutEvent::Published(frame) = event {
+            self.shown = Shown::Published(frame.clone());
         }
     }
 }
@@ -1035,12 +1033,11 @@ fn work_completion(events: &[Event]) -> WorkCompletion {
 }
 
 fn check_cut(failures: &mut Failures, expect: &Expect, events: &[Event], run: &mut Run) {
-    run.note(events);
-    failures.check(
-        "draws",
-        expect.draw,
-        &count(events, |e| matches!(e, IntroCutEvent::DrawAsked)),
-    );
+    for event in events {
+        run.note(event);
+    }
+    let draws = count(events, |e| matches!(e, IntroCutEvent::DrawAsked));
+    failures.check("draws", expect.draw, &draws);
     let installed: Vec<String> = events.iter().filter_map(installed_name).collect();
     failures.check("install", expect.install.clone(), &installed.concat());
     let turns = count(events, |e| matches!(e, IntroCutEvent::RoomTurned(_)));

@@ -994,19 +994,28 @@ fn load() -> DiscoveryVectors {
 
 #[test]
 fn every_vector_passes() {
+    let loaded = load();
+    let _ = vector_file::check_cases(
+        loaded
+            .file
+            .vector
+            .iter()
+            .map(|vector| checked_case(vector, &loaded)),
+    )
+    .expect("every vector case passes");
+}
+
+fn checked_case(vector: &Vector, loaded: &DiscoveryVectors) -> Result<(), String> {
     let DiscoveryVectors {
         file,
         encounter,
         names,
-    } = load();
-    let _ = vector_file::check_cases(file.vector.iter().map(|vector| {
-        let differences = match vector.source {
-            Source::Constructed => run_constructed(vector, &encounter, &names),
-            Source::Recorded => run_recorded(vector, &encounter, &names, &file),
-        };
-        vector_file::case_result(&vector.id, &differences)
-    }))
-    .expect("every vector case passes");
+    } = loaded;
+    let differences = match vector.source {
+        Source::Constructed => run_constructed(vector, encounter, names),
+        Source::Recorded => run_recorded(vector, encounter, names, file),
+    };
+    vector_file::case_result(&vector.id, &differences)
 }
 
 #[test]
