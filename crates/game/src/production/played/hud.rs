@@ -78,10 +78,10 @@ impl super::State {
         let outputs = hud_state
             .frame_of_play(hud_content, &hud_inputs(self, turn))
             .map_err(|_| Fault::Hud)?;
-        match unproduced(turn.hud.stock_at_start, &outputs) {
-            Some(input) => Err(Fault::HudInput(input)),
-            None => Ok((hud_state, outputs)),
+        if let Some(input) = unproduced(turn.hud.stock_at_start, &outputs) {
+            return Err(Fault::HudInput(input));
         }
+        Ok((hud_state, outputs))
     }
 
     #[must_use]

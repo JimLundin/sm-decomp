@@ -284,22 +284,13 @@ impl State {
                 .doors_inputs(play, inputs.timer, (&self.room.music, content)),
             &inputs.rules.doors,
         );
-        if let Some(through) = exports.doors().doorway() {
-            self.within_area(&content.loader, through)?;
+        if let Some(through) = exports.doors().doorway()
+            && room_loading::area_entered(&content.loader, through).map_err(Fault::Load)?
+                != self.room.area
+        {
+            return Err(Fault::NewArea);
         }
         Ok(exports)
-    }
-
-    fn within_area(
-        &self,
-        loader: &rooms::loader::LoaderContent,
-        through: types::DoorwayId,
-    ) -> Result<(), Fault> {
-        if room_loading::area_entered(loader, through).map_err(Fault::Load)? == self.room.area {
-            Ok(())
-        } else {
-            Err(Fault::NewArea)
-        }
     }
 }
 
@@ -666,9 +657,10 @@ pub(super) fn write_jump_history(
     visit: play::JumpHistoryVisit,
     jump: player::movement::JumpButton,
 ) {
-    if visit == play::JumpHistoryVisit::Offered {
-        drawn.passage_draw(jump);
-    }
+    let play::JumpHistoryVisit::Offered = visit else {
+        return;
+    };
+    drawn.passage_draw(jump);
 }
 
 pub(super) fn scene(

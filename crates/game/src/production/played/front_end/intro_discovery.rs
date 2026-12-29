@@ -211,11 +211,7 @@ fn release(
         .samus
         .movement
         .hold_ordinary_proposal(pad.held, pad.pressed, motion.items)
-        .map_err(|UnknownPose(pose)| {
-            Fault::IntroRoom(intro_rooms::Fault::Samus(super::super::Fault::Player(
-                player::Unplayed::Pose(pose),
-            )))
-        })?;
+        .map_err(unknown_pose)?;
     let input = owners.cannon.inputs(
         &actor,
         RecordedFire::of(pad, previous, control.weapons),
@@ -230,6 +226,12 @@ fn release(
     let _ = owners.cannon.publish(&mut actor, stock, prepared)?;
     actor.carry.demo = pad;
     Ok(actor)
+}
+
+const fn unknown_pose(UnknownPose(pose): UnknownPose) -> Fault {
+    Fault::IntroRoom(intro_rooms::Fault::Samus(super::super::Fault::Player(
+        player::Unplayed::Pose(pose),
+    )))
 }
 
 #[cfg(test)]

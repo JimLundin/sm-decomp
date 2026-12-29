@@ -122,26 +122,15 @@ impl State {
             .map_err(Fault::ColourEffect)
     }
 
-    const fn in_flight(&self) -> Result<(), Fault> {
-        match self.model.scene.stage {
-            ExplosionStage::Complete => Err(Fault::ZebesFlight),
-            ExplosionStage::Pending(_)
-            | ExplosionStage::WaitingForMusic
-            | ExplosionStage::Revealing
-            | ExplosionStage::Station
-            | ExplosionStage::Departing
-            | ExplosionStage::Holding(_)
-            | ExplosionStage::Dimming => Ok(()),
-        }
-    }
-
     pub(crate) fn advance(
         &mut self,
         content: &Station,
         (rules, clock): (Rules, &mut super::frame::State),
         cut: &Cut,
     ) -> Result<Output, Fault> {
-        self.in_flight()?;
+        if self.model.scene.stage == ExplosionStage::Complete {
+            return Err(Fault::ZebesFlight);
+        }
         let (advance, frames) = match cut {
             Cut::Unfinished => (FrameAdvance::Unfinished, 0),
             &Cut::Finished { ref music, frames } => (
