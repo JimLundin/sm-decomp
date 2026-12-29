@@ -48,15 +48,16 @@ fn intro_publication_keeps_backdrop_and_nontransparent_sprite_colours() {
 }
 
 fn coloured(slots: &[usize]) -> render::Palette {
-    use render::{Colour, Palette};
-
-    let colour = Colour::new(1).unwrap();
-    Palette::try_from(Vec::from_iter((0..render::PALETTE_SLOTS).map(|index| {
-        if slots.contains(&index) {
-            colour
-        } else {
-            Colour::BLACK
-        }
-    })))
+    render::Palette::try_from(Vec::from_iter(
+        (0..render::PALETTE_SLOTS).map(|index| slot_colour(slots, index)),
+    ))
     .unwrap()
+}
+
+fn slot_colour(slots: &[usize], index: usize) -> render::Colour {
+    if slots.contains(&index) {
+        render::Colour::new(1).unwrap()
+    } else {
+        render::Colour::BLACK
+    }
 }

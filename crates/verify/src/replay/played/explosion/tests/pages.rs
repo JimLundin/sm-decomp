@@ -433,7 +433,7 @@ fn page_writes(production: &Production, pages: &[Pages]) -> Result<Vec<Observati
     pages
         .iter()
         .map(|page| production_page(production, page))
-        .collect::<Result<Vec<_>, _>>()
+        .collect::<Result<Vec<Vec<Observation>>, Outcome>>()
         .map(|written| written.concat())
 }
 
