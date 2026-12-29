@@ -664,12 +664,12 @@ fn try_update(
 ) -> Result<AppearanceUpdate, AppearanceRefusal> {
     update(
         state,
-        (
-            frame,
-            player::appearance::BoostSound::Observed(SoundsWaiting::NONE),
-        ),
-        content,
-        &AppearanceRules::VANILLA,
+        frame,
+        player::appearance::BoostSound::Observed(SoundsWaiting::NONE),
+        &player::appearance::AppearanceModel {
+            content,
+            rules: &AppearanceRules::VANILLA,
+        },
     )
 }
 
@@ -687,12 +687,9 @@ fn play_observing(
 ) -> AppearanceUpdate {
     let AppearanceUpdate { after, outputs } = update(
         kept(start.state),
-        (
-            frame,
-            player::appearance::BoostSound::Observed(start.waiting),
-        ),
-        content,
-        rules,
+        frame,
+        player::appearance::BoostSound::Observed(start.waiting),
+        &player::appearance::AppearanceModel { content, rules },
     )
     .expect("appearance refused");
     AppearanceUpdate {
