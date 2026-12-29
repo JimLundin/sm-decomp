@@ -13,13 +13,13 @@ use crate::reader::{Refused, Why};
 use crate::rom::Lorom;
 use crate::samus::rom_tables::records::animation::{AnimationDelays, AnimationFrame};
 use crate::samus::rom_tables::records::spritemap::{Half, PositionOffsets, SamusSpritemaps};
-use crate::samus::rom_tables::records::tiles::{SamusTiles, TileDefinition};
+use crate::samus::rom_tables::records::tiles::{SamusTiles, TileDefinition, TileDefinitionId};
 use crate::samus::rom_tables::records::{MovementType, PoseDefinition, Poses, Shot};
 use data::assets::samus::body::{Body, Standing};
 use data::assets::samus::map;
 use data::assets::samus::{
     Chest, ChestLayer, Frame, FrameTiles, PoseArt, PoseContent, SamusAssets, SpriteId, SpriteSheet,
-    TileStrip, TileUpload, TilesId, Unkeyed,
+    TileStrip, TileUpload, Unkeyed,
 };
 use data::dma::{Graphics, StandingStripSources};
 use data::pose::PoseId;
@@ -265,8 +265,8 @@ fn pose_frame(
         BottomHalf::Hidden => None,
     };
     let tiles = tables.tiles.frame(id, frame).map(|uploads| FrameTiles {
-        top: TilesId(uploads.top.0),
-        bottom: uploads.bottom.map(|bottom_id| TilesId(bottom_id.0)),
+        top: uploads.top.tiles(),
+        bottom: uploads.bottom.map(TileDefinitionId::tiles),
     });
     Ok(Frame {
         top,

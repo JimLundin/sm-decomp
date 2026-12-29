@@ -1,9 +1,10 @@
 use super::rom_tables::records::tiles::TileDefinitionId;
 use super::{
     AnimationFrame, BottomHalf, MovementType, Pools, PoseId, SamusAssets, SpriteId, Spritemap,
-    Tables, TileStrip, TilesId, Why, art_from_tables, body, bottom_half, from_tables, import, map,
+    Tables, TileStrip, Why, art_from_tables, body, bottom_half, from_tables, import, map,
     read_tables, rom_tables,
 };
+use data::assets::samus::TilesId;
 use data::assets::samus::map::{MAP, NativeFigures, key_of};
 use data::spritemap::SpritemapEntry;
 use player::appearance::Figure;
