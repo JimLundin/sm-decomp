@@ -223,9 +223,27 @@ impl IntroState {
         {
             report.events.push(request);
         }
-        if !is_dissolve_beat(count) {
-            return;
+        if count == 0 {
+            self.dissolve_settles(crossing, content, report);
         }
+        if count != 0 && is_dissolve_beat(count) {
+            report.show_colours(self.dissolve_beat(crossing, content));
+        }
+    }
+
+    fn dissolve_settles(
+        &mut self,
+        crossing: Crossing,
+        content: &IntroContent,
+        report: &mut IntroReport,
+    ) {
+        let mut colours = self.dissolve_beat(crossing, content);
+        self.stage = crossing.settles_on();
+        dissolve_ends(crossing, content, &mut report.events, &mut colours);
+        report.show_colours(colours);
+    }
+
+    fn dissolve_beat(&mut self, crossing: Crossing, content: &IntroContent) -> Palette {
         let dissolve = crossing.sets();
         let sets = &content.sets[dissolve];
         for way in order(dissolve) {
@@ -235,12 +253,7 @@ impl IntroState {
             };
             self.colours.move_members(members, way);
         }
-        let mut colours = shown(&self.colours);
-        if count == 0 {
-            self.stage = crossing.settles_on();
-            dissolve_ends(crossing, content, &mut report.events, &mut colours);
-        }
-        report.show_colours(colours);
+        shown(&self.colours)
     }
 }
 
