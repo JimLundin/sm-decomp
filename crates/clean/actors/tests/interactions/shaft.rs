@@ -61,9 +61,8 @@ impl Picture {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum ClockRefresh {
-    #[default]
     Preserve,
     Refresh,
 }
@@ -88,8 +87,7 @@ pub(crate) struct Vector {
     #[serde(default)]
     vents: Vec<VentRow>,
     overlay_actor: Option<OverlayActor>,
-    #[serde(default)]
-    refresh: ClockRefresh,
+    refresh: Option<ClockRefresh>,
     lifetime_view: Option<[u16; 2]>,
     draw_view: Option<[u16; 2]>,
     effect_shake: Option<[i16; 2]>,
@@ -381,7 +379,7 @@ impl Vector {
         let request = visit
             .zip(self.draw_view)
             .map(|(current, view)| current.draw(&mut clock, DrawView(point(view))));
-        if self.refresh == ClockRefresh::Refresh {
+        if self.refresh == Some(ClockRefresh::Refresh) {
             clock.refresh(participation);
         }
         OverlayVisitObservation { clock, request }
@@ -407,7 +405,7 @@ impl Vector {
             turns.push(ActorTurn::new(at, ActorAction::Vent(turn)));
         }
         let mut actors = StationActors::new(roster).unwrap();
-        let refresh = self.refresh.shake();
+        let refresh = self.refresh.unwrap_or(ClockRefresh::Preserve).shake();
         let pictures = self
             .draw_view
             .map(|draw| resolve_vents(&mut actors, &turns, draw_views(draw, refresh), &content))
