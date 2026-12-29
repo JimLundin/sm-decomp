@@ -65,11 +65,7 @@ impl IntroState {
         self.dissolve_begins(content, &content.text, report);
     }
 
-    pub(crate) fn press_turns_the_page(
-        &mut self,
-        content: &IntroContent,
-        report: &mut IntroReport,
-    ) {
+    pub(crate) fn press_turns_page(&mut self, content: &IntroContent, report: &mut IntroReport) {
         self.stage = IntroStage::Text;
         report.events.push(IntroEvent::TextCleared);
         self.begin_page(PageScript::Six, content);
