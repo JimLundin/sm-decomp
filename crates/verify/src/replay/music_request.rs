@@ -347,24 +347,23 @@ pub(crate) fn compare(
     let expected = recorded(record).map_err(|error| super::result::at(cut, error))?;
     let heard = reply(&record.wram).map_err(|error| super::result::at(cut, error))?;
     let state = actual.checkpoint();
-    let field = if heard.waiting != actual_reply.waiting {
-        "music.waiting"
+    if heard.waiting != actual_reply.waiting {
+        Err(difference(cut, "music.waiting"))
     } else if heard.set != actual_reply.set {
-        "music.set"
+        Err(difference(cut, "music.set"))
     } else if heard.track != actual_reply.track {
-        "music.track"
+        Err(difference(cut, "music.track"))
     } else if expected.active != state.active {
-        "music.active"
+        Err(difference(cut, "music.active"))
     } else if expected.waiting != state.waiting || expected.left_behind != state.left_behind {
-        "music.queue"
+        Err(difference(cut, "music.queue"))
     } else if expected.hold != state.hold {
-        "music.effect-hold"
+        Err(difference(cut, "music.effect-hold"))
     } else if state != expected {
-        "music.state"
+        Err(difference(cut, "music.state"))
     } else {
-        return Ok(());
-    };
-    Err(difference(cut, field))
+        Ok(())
+    }
 }
 
 pub(crate) fn bank() -> Result<Arc<sound::MusicBank>, Outcome> {
