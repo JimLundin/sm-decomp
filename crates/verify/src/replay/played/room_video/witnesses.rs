@@ -84,10 +84,14 @@ fn has_distinct_places(pictures: &[Point]) -> bool {
 
 impl Picture {
     fn is_within_oam(self, count: usize) -> bool {
+        self.oam_end(count) <= OAM_SPRITES
+    }
+
+    fn oam_end(self, count: usize) -> usize {
         match self {
-            Self::Prepare | Self::Publish => true,
-            Self::FirstEffect { slot, .. } => usize::from(slot) < OAM_SPRITES,
-            Self::Overlay { slot } => usize::from(slot).saturating_add(count) <= OAM_SPRITES,
+            Self::Prepare | Self::Publish => 0,
+            Self::FirstEffect { slot, .. } => usize::from(slot).saturating_add(1),
+            Self::Overlay { slot } => usize::from(slot).saturating_add(count),
         }
     }
 }
