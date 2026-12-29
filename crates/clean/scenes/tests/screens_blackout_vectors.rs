@@ -197,7 +197,7 @@ enum ShaftReach {
     AtPlatform,
 }
 
-#[derive(Deserialize, Clone, Copy, Debug)]
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 enum Take {
     Begin,
     Publish,
@@ -603,6 +603,15 @@ fn initial_run(before: &Snapshot) -> Run {
     }
 }
 
+fn saved_cut(take: Take, id: &str) -> BlackoutCut {
+    assert_eq!(
+        take,
+        Take::SaveFinished,
+        "{id}: a completion without its offer"
+    );
+    BlackoutCut::SaveCompleted
+}
+
 fn run(vector: &Vector) -> Run {
     let unstated = Input::default();
     let input = vector.input.as_ref().unwrap_or(&unstated);
@@ -617,7 +626,7 @@ fn run(vector: &Vector) -> Run {
             Take::Publish => BlackoutCut::Published,
             Take::Interrupt => BlackoutCut::Continue,
             Take::VblankEnded => BlackoutCut::VerticalIntervalEnded,
-            Take::SaveFinished => BlackoutCut::SaveCompleted,
+            &other @ (Take::SaveFinished | Take::Complete) => saved_cut(other, &vector.id),
             Take::Restore => {
                 run = run.round_tripped();
                 continue;
@@ -633,7 +642,6 @@ fn run(vector: &Vector) -> Run {
                 run.offer(owners(&vector.before), completion);
                 continue;
             }
-            Take::Complete => panic!("{}: a completion without its offer", vector.id),
         };
         run.cut(cut, input.published_colours.unwrap_or(PUBLISHED_COLOURS));
     }
