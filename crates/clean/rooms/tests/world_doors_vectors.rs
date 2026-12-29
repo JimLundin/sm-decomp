@@ -844,8 +844,20 @@ fn check_colours(vector: &Vector, scene: &Scene, found: &mut Differences) {
             &format!("{:04X} {:04X}", record.now.bits(), record.goal.bits()),
             &format!(
                 "{:04X} {:04X}",
-                scene.palettes.current.0[i].bits(),
-                scene.palettes.target.0[i].bits()
+                scene
+                    .palettes
+                    .current
+                    .0
+                    .get(i)
+                    .expect("a listed slot")
+                    .bits(),
+                scene
+                    .palettes
+                    .target
+                    .0
+                    .get(i)
+                    .expect("a listed slot")
+                    .bits()
             ),
         );
     }
