@@ -24,51 +24,25 @@ fn station_and_zebes_art_encoders_round_trip_the_cartridge() {
     let mut rows = open_rows(&sources, &lock, row).unwrap();
     let rom = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
     let source = CartridgePages::read(Reader::new(rom.lorom(), "departure art sources"));
-    let mut previous = rows.record(241).unwrap();
-    let mut departure = super::super::admit_seed(&sources.rom, &previous).unwrap();
-    let mut reference = super::super::StationWitness::default();
-
-    let extra = rows.extra_finished().unwrap();
+    let seed = rows.record(241).unwrap();
+    let mut replay = DepartureReplay {
+        departure: super::super::admit_seed(&sources.rom, &seed).unwrap(),
+        reference: super::super::StationWitness::default(),
+        source,
+        extra: rows.extra_finished().unwrap(),
+        previous: seed,
+    };
     for cut in 242..=ZEBES_SETUP {
-        let current = rows.record(cut).unwrap();
-        let expected = crate::replay::explosion::timing(&previous, &current).unwrap();
-        let observed = crate::replay::departure::ReceivingCut {
-            previous: &previous,
-            current: &current,
-            cut,
-        };
-        let input = super::super::departure_input(&departure, observed, &extra).unwrap();
-        assert_eq!(
-            input,
-            game::production::played::departure::Input::Scene(expected),
-            "departure timing {cut}"
-        );
-        let output = match cut {
-            STATION_SETUP | STATION_FLASH | ZEBES_SETUP => {
-                replayed_cut(&mut departure, SceneFrame::Departure(&input))
-            }
-            _ => departure
-                .advance(SceneFrame::Departure(&input).into())
-                .unwrap(),
-        };
-        reference
-            .check_outputs(&departure, &output, observed)
-            .unwrap();
-
-        check_departure_page(&source, &departure, &output, cut);
-        if matches!(cut, STATION_SETUP | STATION_FLASH | ZEBES_SETUP) {
-            check_departure_art(&departure, &current, cut);
-        }
-        previous = current;
+        replay.play(rows.record(cut).unwrap(), cut);
     }
+    let DepartureReplay {
+        departure,
+        mut previous,
+        ..
+    } = replay;
 
     let mut standalone = standalone_pages(&sources.rom, &mut rows);
-    let setup = standalone.video().unwrap().memory.vram.as_slice();
-    assert_eq!(
-        setup,
-        departure.video().unwrap().memory.vram.as_slice(),
-        "the standalone seed and Station handoff publish the same Zebes VRAM"
-    );
+    check_handoff_vram(&standalone, &departure);
     for cut in ZEBES_SETUP + 1..=1985 {
         let current = rows.record(cut).unwrap();
         zebes::play_cut(&mut standalone, &previous, &current, cut).unwrap();
@@ -76,6 +50,58 @@ fn station_and_zebes_art_encoders_round_trip_the_cartridge() {
             check_clear_view(&standalone, &current, cut);
         }
         previous = current;
+    }
+}
+
+fn check_handoff_vram(standalone: &Production, departure: &Production) {
+    let setup = standalone.video().unwrap().memory.vram.as_slice();
+    assert_eq!(
+        setup,
+        departure.video().unwrap().memory.vram.as_slice(),
+        "the standalone seed and Station handoff publish the same Zebes VRAM"
+    );
+}
+
+struct DepartureReplay {
+    departure: Production,
+    reference: super::super::StationWitness,
+    source: CartridgePages,
+    extra: Vec<u64>,
+    previous: oracle_record::FrameRecord,
+}
+
+impl DepartureReplay {
+    fn play(&mut self, current: oracle_record::FrameRecord, cut: u64) {
+        let expected = crate::replay::explosion::timing(&self.previous, &current).unwrap();
+        let observed = crate::replay::departure::ReceivingCut {
+            previous: &self.previous,
+            current: &current,
+            cut,
+        };
+        let input = super::super::departure_input(&self.departure, observed, &self.extra).unwrap();
+        assert_eq!(
+            input,
+            game::production::played::departure::Input::Scene(expected),
+            "departure timing {cut}"
+        );
+        let output = match cut {
+            STATION_SETUP | STATION_FLASH | ZEBES_SETUP => {
+                replayed_cut(&mut self.departure, SceneFrame::Departure(&input))
+            }
+            _ => self
+                .departure
+                .advance(SceneFrame::Departure(&input).into())
+                .unwrap(),
+        };
+        self.reference
+            .check_outputs(&self.departure, &output, observed)
+            .unwrap();
+
+        check_departure_page(&self.source, &self.departure, &output, cut);
+        if matches!(cut, STATION_SETUP | STATION_FLASH | ZEBES_SETUP) {
+            check_departure_art(&self.departure, &current, cut);
+        }
+        self.previous = current;
     }
 }
 
@@ -102,37 +128,58 @@ fn check_departure_art(played: &Production, record: &oracle_record::FrameRecord,
 }
 
 fn check_clear_view(played: &Production, record: &oracle_record::FrameRecord, cut: u64) {
-    use game::state::video::{
-        BgMode, ColourMath, ColourMathLayers, ColourMathSelect, DisplaySettings, Layer, Mosaic,
-        Registers, WindowSettings, Windows,
-    };
-
     let video = played.video().unwrap();
+    check_clear_layers(record, video, cut);
+    check_clear_tiles(record, video, cut);
+    if matches!(cut, 1046 | 1500) {
+        check_clear_mosaic(record, video, cut);
+    }
+    if cut == 1985 {
+        check_clear_objects(record, video, cut);
+    }
+}
+
+fn zebes_with(
+    record: &oracle_record::FrameRecord,
+    video: &game::state::video::Video,
+    registers: game::state::video::Registers,
+    cut: u64,
+) -> Result<(), Outcome> {
+    let changed = game::state::video::Video {
+        committed: registers,
+        ..video.clone()
+    };
+    crate::replay::played::cinematic::zebes(record, &changed, cut)
+}
+
+fn difference(cut: u64, field: &str) -> Result<(), Outcome> {
+    Err(Outcome::Difference {
+        cut,
+        field: field.into(),
+    })
+}
+
+fn check_clear_layers(
+    record: &oracle_record::FrameRecord,
+    video: &game::state::video::Video,
+    cut: u64,
+) {
+    use game::state::video::{ColourMath, ColourMathSelect, DisplaySettings, Registers};
+
     let published = video.committed;
     let colour_math = published.colour_math;
     let DisplaySettings(settings) = published.settings;
-    let BgMode(mode) = published.mode;
-    let ColourMathSelect(math_select) = colour_math.select;
-    let windows = published.windows;
-    let mut changed = video.clone();
-    let mut check = |registers| {
-        changed.committed = registers;
-        crate::replay::played::cinematic::zebes(record, &changed, cut)
-    };
-    let difference = |field: &str| {
-        Err(Outcome::Difference {
-            cut,
-            field: field.into(),
-        })
-    };
     let visibility = Registers {
         settings: DisplaySettings(settings ^ 2),
         ..published
     };
     if cut == 1016 {
-        check(visibility).unwrap();
+        zebes_with(record, video, visibility, cut).unwrap();
     } else {
-        assert_eq!(check(visibility), difference("cinematic.visibility"));
+        assert_eq!(
+            zebes_with(record, video, visibility, cut),
+            difference(cut, "cinematic.visibility")
+        );
     }
     let math = Registers {
         colour_math: ColourMath {
@@ -141,65 +188,113 @@ fn check_clear_view(played: &Production, record: &oracle_record::FrameRecord, cu
         },
         ..published
     };
-    assert_eq!(check(math), difference("cinematic.visibility"));
+    assert_eq!(
+        zebes_with(record, video, math, cut),
+        difference(cut, "cinematic.visibility")
+    );
+}
+
+fn check_clear_tiles(
+    record: &oracle_record::FrameRecord,
+    video: &game::state::video::Video,
+    cut: u64,
+) {
+    use game::state::video::{BgMode, Registers};
+
+    let published = video.committed;
+    let BgMode(mode) = published.mode;
     let tile_size = Registers {
         mode: BgMode(mode ^ 0x10),
         ..published
     };
     if cut == 1016 {
-        assert_eq!(check(tile_size), difference("cinematic.plane.tile-side"));
+        assert_eq!(
+            zebes_with(record, video, tile_size, cut),
+            difference(cut, "cinematic.plane.tile-side")
+        );
     } else {
-        check(tile_size).unwrap();
+        zebes_with(record, video, tile_size, cut).unwrap();
     }
-    if matches!(cut, 1046 | 1500) {
-        let wanted = if cut == 1500 {
-            difference("cinematic.visibility")
-        } else {
-            Ok(())
-        };
-        let mosaic = Registers {
-            mosaic: Mosaic(0x71),
-            ..published
-        };
-        assert_eq!(check(mosaic), wanted);
-        let math_layers = Registers {
-            colour_math: ColourMath {
-                select: ColourMathSelect(math_select | 1),
-                ..colour_math
-            },
-            ..published
-        };
-        assert_eq!(check(math_layers), wanted);
+}
+
+fn check_clear_mosaic(
+    record: &oracle_record::FrameRecord,
+    video: &game::state::video::Video,
+    cut: u64,
+) {
+    use game::state::video::{ColourMath, ColourMathSelect, Mosaic, Registers};
+
+    let published = video.committed;
+    let colour_math = published.colour_math;
+    let ColourMathSelect(math_select) = colour_math.select;
+    let wanted = if cut == 1500 {
+        difference(cut, "cinematic.visibility")
+    } else {
+        Ok(())
+    };
+    let mosaic = Registers {
+        mosaic: Mosaic(0x71),
+        ..published
+    };
+    assert_eq!(zebes_with(record, video, mosaic, cut), wanted);
+    let math_layers = Registers {
+        colour_math: ColourMath {
+            select: ColourMathSelect(math_select | 1),
+            ..colour_math
+        },
+        ..published
+    };
+    assert_eq!(zebes_with(record, video, math_layers, cut), wanted);
+}
+
+fn object_window(published: game::state::video::Registers) -> game::state::video::Registers {
+    use game::state::video::{Layer, Registers, WindowSettings, Windows};
+
+    let windows = published.windows;
+    let mut main_window_mask = published.main_window_mask;
+    main_window_mask.insert(Layer::Objects);
+    let [first, second, _] = published.windows.select;
+    Registers {
+        main_window_mask,
+        windows: Windows {
+            select: [first, second, WindowSettings(2)],
+            edges: [0, 0, 0, 0],
+            ..windows
+        },
+        ..published
     }
-    if cut == 1985 {
-        let objects = Registers {
-            settings: DisplaySettings(settings ^ 8),
-            ..published
-        };
-        assert_eq!(check(objects), difference("cinematic.visibility"));
-        let mut main_window_mask = published.main_window_mask;
-        main_window_mask.insert(Layer::Objects);
-        let [first, second, _] = published.windows.select;
-        let object_window = Registers {
-            main_window_mask,
-            windows: Windows {
-                select: [first, second, WindowSettings(2)],
-                edges: [0, 0, 0, 0],
-                ..windows
-            },
-            ..published
-        };
-        check(object_window).unwrap();
-        let hidden_math = Registers {
-            colour_math: ColourMath {
-                select: ColourMathSelect(2),
-                layers: ColourMathLayers(0x60),
-                ..colour_math
-            },
-            ..published
-        };
-        check(hidden_math).unwrap();
-    }
+}
+
+fn check_clear_objects(
+    record: &oracle_record::FrameRecord,
+    video: &game::state::video::Video,
+    cut: u64,
+) {
+    use game::state::video::{
+        ColourMath, ColourMathLayers, ColourMathSelect, DisplaySettings, Registers,
+    };
+
+    let published = video.committed;
+    let colour_math = published.colour_math;
+    let DisplaySettings(settings) = published.settings;
+    let objects = Registers {
+        settings: DisplaySettings(settings ^ 8),
+        ..published
+    };
+    assert_eq!(
+        zebes_with(record, video, objects, cut),
+        difference(cut, "cinematic.visibility")
+    );
+    zebes_with(record, video, object_window(published), cut).unwrap();
+    let hidden_math = Registers {
+        colour_math: ColourMath {
+            select: ColourMathSelect(2),
+            layers: ColourMathLayers(0x60),
+            ..colour_math
+        },
+        ..published
+    };
+    zebes_with(record, video, hidden_math, cut).unwrap();
 }
 
 fn check_departure_page(
