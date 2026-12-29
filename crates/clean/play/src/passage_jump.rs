@@ -22,12 +22,23 @@ impl JumpHistoryVisit {
 
 #[must_use]
 pub fn passage_jump_history(doors: &Doors, work: WorkStart, report: &Report) -> JumpHistoryVisit {
-    let offered = if doors.is_brightening() {
-        work.began()
+    if doors.is_brightening() {
+        brightening_visit(work)
     } else {
-        report.runs.contains(Activity::Drawn)
-    };
-    if offered {
+        reported_visit(report)
+    }
+}
+
+const fn brightening_visit(work: WorkStart) -> JumpHistoryVisit {
+    if work.began() {
+        JumpHistoryVisit::Offered
+    } else {
+        JumpHistoryVisit::Held
+    }
+}
+
+fn reported_visit(report: &Report) -> JumpHistoryVisit {
+    if report.runs.contains(Activity::Drawn) {
         JumpHistoryVisit::Offered
     } else {
         JumpHistoryVisit::Held
