@@ -936,34 +936,41 @@ impl AuthoredShow {
 
 impl SteamProgramVector {
     pub(crate) fn check(&self) {
-        let mut shows = visible_vent_shows();
-        for row in &self.authored {
-            row.apply(&mut shows[row.facing][row.row.checked_sub(1).unwrap()]);
-        }
-        let content = VentContent {
-            programs: VentPrograms::new(shows),
-            figures: puff_figures(&self.figures),
-        };
-        match (
-            &self.before,
-            &self.steps,
-            &self.restore_after,
-            &self.invalid,
-        ) {
-            (Some(before), Some(steps), Some(restores), None) => {
-                self.check_playback(before, (steps, restores), &content);
-            }
-            (None, None, None, Some(invalid)) => {
-                self.check_invalid(invalid, &content.programs);
-            }
+        match self {
+            Self {
+                before: Some(before),
+                steps: Some(steps),
+                restore_after: Some(restores),
+                invalid: None,
+                ..
+            } => self.check_playback(before, steps, restores),
+            Self {
+                before: None,
+                steps: None,
+                restore_after: None,
+                invalid: Some(invalid),
+                ..
+            } => self.check_invalid(invalid),
             _ => panic!("{} names playback or invalid restores", self.id),
         }
     }
 
-    fn check_invalid(&self, invalid: &[InvalidRestore], programs: &VentPrograms) {
+    fn content(&self) -> VentContent {
+        let mut shows = visible_vent_shows();
+        for row in &self.authored {
+            row.apply(&mut shows[row.facing][row.row.checked_sub(1).unwrap()]);
+        }
+        VentContent {
+            programs: VentPrograms::new(shows),
+            figures: puff_figures(&self.figures),
+        }
+    }
+
+    fn check_invalid(&self, invalid: &[InvalidRestore]) {
+        let programs = self.content().programs;
         let admitted: Vec<&InvalidRestore> = invalid
             .iter()
-            .filter_map(|row| row.restorable(programs))
+            .filter_map(|row| row.restorable(&programs))
             .collect();
         assert_eq!(
             admitted,
@@ -973,12 +980,8 @@ impl SteamProgramVector {
         );
     }
 
-    fn check_playback(
-        &self,
-        before: &SavedVent,
-        (steps, restores): (&[TurnRow], &[usize]),
-        content: &VentContent,
-    ) {
+    fn check_playback(&self, before: &SavedVent, steps: &[TurnRow], restores: &[usize]) {
+        let content = &self.content();
         let mut room = Self::opening_room(before, steps, &content.programs);
         let mut checkpoints = restores.iter().copied().peekable();
         for (index, step) in steps.iter().enumerate() {
