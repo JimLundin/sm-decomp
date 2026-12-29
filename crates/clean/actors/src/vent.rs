@@ -49,10 +49,8 @@ const ACTIVATION_WINDOW: Pair<AxisWindow> = Pair {
     },
 };
 const PUSH_FRAMES: u8 = 5;
-const PUSH: PushFrames = match PushFrames::new(PUSH_FRAMES) {
-    Some(push) => push,
-    None => panic!("the puff's push is within the longest push"),
-};
+const PUSH: PushFrames =
+    PushFrames::new(PUSH_FRAMES).expect("the puff's push is within the longest push");
 
 bounded_quantity! {
     pub struct FirstPuffWait(Bounded<u8, 1, FIRST_WAIT_MAX>) as u8;

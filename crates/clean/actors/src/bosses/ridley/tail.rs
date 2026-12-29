@@ -21,10 +21,8 @@ const CURL_SPREAD: u16 = 16;
 pub const TAIL_DAMAGE: u16 = 15;
 
 const PUSH_FRAMES: u8 = 5;
-const PUSH: PushFrames = match PushFrames::new(PUSH_FRAMES) {
-    Some(push) => push,
-    None => panic!("the tail's push is within the longest push"),
-};
+const PUSH: PushFrames =
+    PushFrames::new(PUSH_FRAMES).expect("the tail's push is within the longest push");
 
 bounded_quantity! {
     pub struct TailCurl(Bounded<u8, CURL_LEAST, CURL_MOST>) as u8;
