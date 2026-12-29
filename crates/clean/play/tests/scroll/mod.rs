@@ -533,10 +533,10 @@ impl OrdinaryRoom for Receivers {
     fn blocks(
         &mut self,
         candidate: &mut Candidate,
-        frame: Frame<'_>,
+        frame: Frame,
     ) -> Result<Screens, ScrollRefusal> {
         self.visits.push(super::Visit::Blocks);
-        self.requests.extend_from_slice(frame.requests);
+        self.requests.extend_from_slice(&frame.requests);
         self.moving = frame.moving;
         let previous = self.previous.position();
         assert_eq!(

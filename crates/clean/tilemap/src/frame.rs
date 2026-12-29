@@ -6,13 +6,13 @@ use crate::drawing::View;
 use crate::inputs::{Motion, Request, Run};
 use crate::places::{OtherDraw, OtherParts, Place, PlaceNumber, Places};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Frame<'a> {
-    pub requests: &'a [Request],
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Frame {
+    pub requests: Vec<Request>,
     pub moving: Set<Motion>,
     pub run: Run,
     pub view: View,
-    pub others: &'a OtherParts,
+    pub others: OtherParts,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -22,7 +22,7 @@ pub enum Refused {
     RepeatedDraw(PlaceNumber),
 }
 
-impl Frame<'_> {
+impl Frame {
     #[must_use]
     pub fn refusal(&self, cells: &RoomCells, places: &Places) -> Option<Refused> {
         let outside = self.requests.iter().find_map(|&request| match request {

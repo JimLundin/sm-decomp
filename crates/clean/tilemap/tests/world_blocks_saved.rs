@@ -548,16 +548,15 @@ fn crumble_room(cells: [RoomCell; 2], freed: PlaceNumber, occupant: Place) -> St
 }
 
 fn touch_down(state: &mut State, content: &RoomContent, target: Cell) -> Report {
-    let requests = [Request::Meets {
-        cell: target,
-        meeting: Meeting::Touch(Way::Move(Heading::Down)),
-    }];
     let frame = Frame {
-        requests: &requests,
+        requests: Vec::from([Request::Meets {
+            cell: target,
+            meeting: Meeting::Touch(Way::Move(Heading::Down)),
+        }]),
         moving: Set::default(),
         run: Run::Runs,
         view: View(Pair { x: 0, y: 0 }),
-        others: &OtherParts {
+        others: OtherParts {
             transfers_before: 0,
             draws: Vec::new(),
         },
@@ -785,11 +784,11 @@ impl ProgramRow {
 
 fn run_idle_frame(state: &mut State, content: &RoomContent) -> Report {
     let frame = Frame {
-        requests: &[],
+        requests: Vec::new(),
         moving: Set::default(),
         run: Run::Runs,
         view: View(Pair { x: 0, y: 0 }),
-        others: &OtherParts {
+        others: OtherParts {
             transfers_before: 0,
             draws: Vec::new(),
         },

@@ -372,11 +372,11 @@ impl Continuation {
                 &tilemap::Rules::default(),
                 &room.content,
                 tilemap::Frame {
-                    requests: &requests,
+                    requests,
                     moving: Set::default(),
                     run,
                     view: tilemap::View(cell(view)),
-                    others: &OtherParts {
+                    others: OtherParts {
                         transfers_before: 0,
                         draws: Vec::new(),
                     },

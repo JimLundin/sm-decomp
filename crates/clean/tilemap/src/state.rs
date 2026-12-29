@@ -96,10 +96,10 @@ impl State {
         &mut self,
         rules: &Rules,
         content: &RoomContent,
-        frame: Frame<'_>,
+        frame: Frame,
     ) -> Result<Report, Refused> {
         let mut report = Report::default();
-        for &request in frame.requests {
+        for request in frame.requests {
             let ask = Ask {
                 request,
                 moving: frame.moving,
@@ -118,7 +118,7 @@ impl State {
                     drawing,
                 },
                 &mut self.screens,
-                frame.others,
+                &frame.others,
             );
         }
         Ok(report)
@@ -168,7 +168,7 @@ impl State {
         &mut self,
         rules: &Rules,
         content: &RoomContent,
-        frame: Frame<'_>,
+        frame: Frame,
     ) -> Result<&Screens, ScrollRefusal> {
         self.admit_scroll_frame(content, &frame)?;
         let _ = self
@@ -180,12 +180,12 @@ impl State {
     fn admit_scroll_frame(
         &self,
         content: &RoomContent,
-        frame: &Frame<'_>,
+        frame: &Frame,
     ) -> Result<(), ScrollRefusal> {
         admit_scroll_parts(frame).map_err(ScrollRefusal::Unsupported)?;
         self.admit_scroll_state(content)
             .map_err(ScrollRefusal::Unsupported)?;
-        for &request in frame.requests {
+        for &request in &frame.requests {
             self.admit_scroll_request(request)?;
         }
         Ok(())
@@ -259,7 +259,7 @@ fn is_unsupported_place(cells: &RoomCells, place: &Place) -> bool {
     }
 }
 
-fn admit_scroll_parts(frame: &Frame<'_>) -> Result<(), ScrollUnsupported> {
+fn admit_scroll_parts(frame: &Frame) -> Result<(), ScrollUnsupported> {
     admit_scroll_stillness(frame)?;
     if frame.others.transfers_before != 0 || !frame.others.draws.is_empty() {
         Err(ScrollUnsupported::OtherTransfers)
@@ -268,7 +268,7 @@ fn admit_scroll_parts(frame: &Frame<'_>) -> Result<(), ScrollUnsupported> {
     }
 }
 
-fn admit_scroll_stillness(frame: &Frame<'_>) -> Result<(), ScrollUnsupported> {
+fn admit_scroll_stillness(frame: &Frame) -> Result<(), ScrollUnsupported> {
     if frame.moving.is_empty() {
         Ok(())
     } else {

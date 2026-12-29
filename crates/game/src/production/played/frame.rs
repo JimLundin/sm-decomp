@@ -233,7 +233,7 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_> {
     fn blocks(
         &mut self,
         _: &mut OrdinaryCandidate,
-        frame: tilemap::Frame<'_>,
+        frame: tilemap::Frame,
     ) -> Result<tilemap::Screens, Fault> {
         let room = &mut self.state.passage.room;
         room.blocks
