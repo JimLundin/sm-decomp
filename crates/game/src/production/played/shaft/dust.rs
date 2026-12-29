@@ -23,7 +23,7 @@ pub(super) fn advance(
         .touchdown_moves()
         .dust_drawing(view, clip, content)
         .map_err(|MissingHalfHeight(figure)| Fault::Player(player::Unplayed::Body(figure.pose)))?;
-    Ok(player.draw_wall_jump_dust(drawing))
+    Ok(player.draw_kick_dust(drawing))
 }
 
 pub(crate) fn append(

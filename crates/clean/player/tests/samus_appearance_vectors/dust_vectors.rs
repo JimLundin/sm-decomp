@@ -162,7 +162,7 @@ impl DustVector {
         } else {
             before
         };
-        let placement = state.draw_wall_jump_dust(self.inputs.drawing(self.clip.content()));
+        let placement = state.draw_kick_dust(self.inputs.drawing(self.clip.content()));
         assert_eq!(
             state,
             Appearance {

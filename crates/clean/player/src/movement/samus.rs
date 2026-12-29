@@ -120,7 +120,7 @@ pub struct Outcome {
     pub dash: DashReport,
     pub handed_over: AnimationHandover,
     pub heading_down: DrawVerticalHeading,
-    pub vertical_speed_after_moves: Fixed,
+    pub speed_y_after: Fixed,
     pub push_started: PushStart,
 }
 

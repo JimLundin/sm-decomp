@@ -299,7 +299,7 @@ pub fn appearance_inputs(
         dash: outcome.dash.dash(),
         run_held: ButtonHold::of(inputs.held, types::button::RUN),
         heading_down: outcome.heading_down,
-        vertical_speed: outcome.vertical_speed_after_moves,
+        vertical_speed: outcome.speed_y_after,
         energy: inputs.energy,
         items: inputs.items,
         liquid: inputs.liquid,
@@ -310,8 +310,8 @@ pub fn appearance_inputs(
 }
 
 impl PlayerReport {
-    pub fn draw_wall_jump_dust(&mut self, drawing: DustDrawing) -> DustPlacement {
-        self.appearance.draw_wall_jump_dust(drawing)
+    pub fn draw_kick_dust(&mut self, drawing: DustDrawing) -> DustPlacement {
+        self.appearance.draw_kick_dust(drawing)
     }
 
     pub fn reach_elevator(

@@ -2941,7 +2941,7 @@ collision body and speed content come from the existing pose and room inputs.
   - `TravelledDistances` (`Axis::signed_travel`, `Moved::accepted`)
 - [src/movement/created.rs](../../../crates/clean/player/src/movement/created.rs)
   - `NewlyCreated` (module, `NewSamus`, `SIDE_BEFORE_ANY_HIT`, `Samus::appears`, `standing_still`)
-  - `TheIntroStandsHerLeft` (module, `Samus::stand_still_facing_left`)
+  - `TheIntroStandsHerLeft` (module, `Samus::stand_facing_left`)
 - [src/movement.rs](../../../crates/clean/player/src/movement.rs)
   - `GetawayArms`
   - `GetawayStarts`

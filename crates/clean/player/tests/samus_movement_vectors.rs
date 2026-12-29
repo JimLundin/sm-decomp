@@ -2599,7 +2599,7 @@ fn for_her_animation(after: &After, outcome: &Outcome) -> Vec<Compared> {
         Compared::new(
             "speed_y_after_moves",
             after.speed_y_after_moves.map(Signed::show),
-            speed_y(outcome.vertical_speed_after_moves).show(),
+            speed_y(outcome.speed_y_after).show(),
         ),
     ])
 }
@@ -4866,7 +4866,7 @@ fn failed_creation(vector: &CreatedVector) -> Option<String> {
 
 fn failed_stand(vector: &StoodVector) -> Option<String> {
     let mut samus = vector.before.samus();
-    samus.stand_still_facing_left();
+    samus.stand_facing_left();
     let fields = vector
         .after
         .compared(&samus, vector.before.last_draw(), &vector.before.travels());

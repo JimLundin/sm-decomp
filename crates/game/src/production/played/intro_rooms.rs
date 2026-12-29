@@ -163,7 +163,7 @@ impl<Shots> Actor<Shots> {
             .map_err(|player::appearance::MissingClip(figure)| {
                 Fault::Samus(super::Fault::Player(player::Unplayed::Clip(figure)))
             })?;
-        self.samus.movement.stand_still_facing_left();
+        self.samus.movement.stand_facing_left();
         self.samus.figure = figure;
         Ok(figure.pose)
     }
