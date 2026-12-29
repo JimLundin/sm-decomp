@@ -413,16 +413,7 @@ fn invalid_snapshot(
 }
 
 fn rejected(entry: &RoomAdmission, snapshot: RoomSnapshot, expected: &AdmissionFault) {
-    let RoomSnapshot {
-        room: state,
-        video,
-        cartridge,
-        clock,
-        progress,
-    } = &snapshot;
-    let saved = entry
-        .save((state, video, cartridge.as_deref(), *clock, progress))
-        .unwrap();
+    let saved = entry.save(&snapshot).unwrap();
     assert_eq!(&entry.restore(&saved).unwrap_err(), expected);
     assert_eq!(&entry.admit(snapshot).unwrap_err(), expected);
 }
