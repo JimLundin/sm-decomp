@@ -249,7 +249,7 @@ fn movement_actual(
     }));
     let closing = [
         movement::wall(outputs.wall_test)?,
-        movement::reached(outputs.reached_touches())?,
+        movement::reached(&outputs.reached_touches().collect::<Vec<types::Touch>>())?,
         movement::landing_floor(outputs.floor_response.map(|floor| floor.kind))?,
     ];
     Ok(Vec::from_iter(
@@ -474,7 +474,7 @@ fn movement_null(production: &Production) -> Result<Vec<Observation>, Outcome> {
     let closing = [
         movement::landing_floor(None)?,
         movement::wall(player::movement::WallTest::Neither)?,
-        movement::reached(std::iter::empty())?,
+        movement::reached(&[])?,
     ];
     Ok(Vec::from_iter(
         fields

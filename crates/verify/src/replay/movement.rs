@@ -707,7 +707,8 @@ fn door_exits(room: &import::room::Room) -> Result<tilemap::RoomContent, Outcome
                     tilemap::DoorLeads::Nowhere
                 }
             },
-        });
+        })
+        .collect();
     game::content::loader::exits(doors).map_err(|_| data_failure(None, "room door content"))
 }
 
@@ -762,7 +763,7 @@ fn wall_output(
 ) -> Result<Vec<Observation>, Outcome> {
     match output {
         WALL_TEST => Ok(Vec::from([self::wall(wall)?])),
-        REACHED => Ok(Vec::from([self::reached(reached.iter().copied())?])),
+        REACHED => Ok(Vec::from([self::reached(reached)?])),
         _ => expected(wram, std::slice::from_ref(&output)),
     }
 }
@@ -900,8 +901,8 @@ pub(crate) fn wall(result: player::movement::WallTest) -> Result<Observation, Ou
     Observation::encoded(WALL_TEST, &result)
 }
 
-pub(crate) fn reached(cells: impl Iterator<Item = types::Touch>) -> Result<Observation, Outcome> {
-    Observation::encoded(REACHED, &cells.collect::<Vec<types::Touch>>())
+pub(crate) fn reached(cells: &[types::Touch]) -> Result<Observation, Outcome> {
+    Observation::encoded(REACHED, cells)
 }
 
 #[cfg(test)]
