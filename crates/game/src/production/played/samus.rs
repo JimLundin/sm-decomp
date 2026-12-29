@@ -12,7 +12,9 @@ pub type TurnContent<'a> =
     player::PlayerContent<'a, super::MovementContent, super::AppearanceContent>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct GetawayPass;
+pub enum GetawayPass {
+    Due,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GetawayInputs {
