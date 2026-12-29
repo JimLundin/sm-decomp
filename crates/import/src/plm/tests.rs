@@ -138,22 +138,36 @@ fn the_morph_ball_rooms_plms_decode_as_the_bank_log_says() {
     let last = decoded.plms.entries.last().unwrap();
     assert_eq!(last.kind, PlmKind::Item(ItemPlm::MorphBall, 0x1a));
     assert_eq!((last.x, last.y), (69, 41));
-    let lists: Vec<(u16, Vec<ScrollChange>)> = [0x9f05, 0x9f08, 0x9f0b, 0x9f0e]
+    let lists: Vec<ScrollList> = [0x9f05, 0x9f08, 0x9f0b, 0x9f0e]
         .into_iter()
-        .filter_map(|at| {
-            let id = decoded.scroll_lists.id(RomAddress::new(0x8f, at))?;
-            Some((at, decoded.plms.changes(id)?.to_vec()))
-        })
+        .filter_map(|at| scroll_list(&decoded, at))
         .collect();
     assert_eq!(decoded.plms.scroll_changes.len(), lists.len());
-    let change = |screen, area| Vec::from([ScrollChange { screen, area }]);
+    let change = |at, screen, area| ScrollList {
+        at,
+        changes: Vec::from([ScrollChange { screen, area }]),
+    };
     assert_eq!(
         lists,
         [
-            (0x9f05, change(18, ScrollArea::Blue)),
-            (0x9f08, change(18, ScrollArea::Red)),
-            (0x9f0b, change(13, ScrollArea::Green)),
-            (0x9f0e, change(13, ScrollArea::Red)),
+            change(0x9f05, 18, ScrollArea::Blue),
+            change(0x9f08, 18, ScrollArea::Red),
+            change(0x9f0b, 13, ScrollArea::Green),
+            change(0x9f0e, 13, ScrollArea::Red),
         ]
     );
+}
+
+#[derive(Debug, PartialEq)]
+struct ScrollList {
+    at: u16,
+    changes: Vec<ScrollChange>,
+}
+
+fn scroll_list(decoded: &super::DecodedPopulation, at: u16) -> Option<ScrollList> {
+    let id = decoded.scroll_lists.id(RomAddress::new(0x8f, at))?;
+    Some(ScrollList {
+        at,
+        changes: decoded.plms.changes(id)?.to_vec(),
+    })
 }
