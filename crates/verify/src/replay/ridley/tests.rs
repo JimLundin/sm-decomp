@@ -169,29 +169,8 @@ fn content() -> RidleyContent {
 
 #[test]
 fn his_take_off_decodes_from_his_slot_and_his_hovers_word() {
-    let mut takeoff = ridley_fixture::rows(PictureProgramKind::Takeoff);
-    let Step::Show { hold, .. } = &mut takeoff.steps_mut()[2] else {
-        panic!("second takeoff show");
-    };
-    *hold = PictureHold::Timed(Frames::of::<300>());
-    let content = RidleyContent {
-        pictures: RidleyPictures::new(ridley_fixture::rows(PictureProgramKind::Roar), takeoff)
-            .unwrap(),
-        ..content()
-    };
-    let mut wram = Vec::from_iter(std::iter::repeat_n(0, 0x10000));
-    let slot = RIDLEY_SLOT;
-    write_words(&mut wram, TAKEOFF_WORDS);
-    write_word(&mut wram, slot + 0x30, 0xA354);
-    write_word(&mut wram, slot + 0x1A, 0xE92F);
-    write_word(&mut wram, slot + 0x1C, 299);
-    write_word(&mut wram, slot + 0x16, 0xEA4F);
-    write_word(&mut wram, slot + 0x04, 0x4000);
-    write_word(&mut wram, slot + 0x34, 0xFEA0);
-    write_word(&mut wram, 0x7800, 5);
-    write_word(&mut wram, 0x2014, 1);
-    write_word(&mut wram, 0x201A, u16::MAX);
-    write_word(&mut wram, 0x201C, u16::MAX);
+    let content = takeoff_content();
+    let mut wram = takeoff_wram();
     let flying = seed(&wram, &content).unwrap().unwrap();
     assert_eq!(
         flying.ribs.beat,
@@ -218,25 +197,60 @@ fn his_take_off_decodes_from_his_slot_and_his_hovers_word() {
     assert_eq!(flying.fraction, Pair { x: 0x40, y: 0 });
     assert_eq!(flying.speed.y, Wrapping(-352));
     assert_eq!(flying.hover_runs.get(), 5);
+    check_takeoff_refusals(&mut wram, &content);
+}
+
+fn takeoff_content() -> RidleyContent {
+    let mut takeoff = ridley_fixture::rows(PictureProgramKind::Takeoff);
+    let Step::Show { hold, .. } = &mut takeoff.steps_mut()[2] else {
+        panic!("second takeoff show");
+    };
+    *hold = PictureHold::Timed(Frames::of::<300>());
+    RidleyContent {
+        pictures: RidleyPictures::new(ridley_fixture::rows(PictureProgramKind::Roar), takeoff)
+            .unwrap(),
+        ..content()
+    }
+}
+
+fn takeoff_wram() -> Vec<u8> {
+    let mut wram = Vec::from_iter(std::iter::repeat_n(0, 0x10000));
+    let slot = RIDLEY_SLOT;
+    write_words(&mut wram, TAKEOFF_WORDS);
+    write_word(&mut wram, slot + 0x30, 0xA354);
+    write_word(&mut wram, slot + 0x1A, 0xE92F);
+    write_word(&mut wram, slot + 0x1C, 299);
+    write_word(&mut wram, slot + 0x16, 0xEA4F);
+    write_word(&mut wram, slot + 0x04, 0x4000);
+    write_word(&mut wram, slot + 0x34, 0xFEA0);
+    write_word(&mut wram, 0x7800, 5);
+    write_word(&mut wram, 0x2014, 1);
+    write_word(&mut wram, 0x201A, u16::MAX);
+    write_word(&mut wram, 0x201C, u16::MAX);
+    wram
+}
+
+fn check_takeoff_refusals(wram: &mut [u8], content: &RidleyContent) {
+    let slot = RIDLEY_SLOT;
     for subposition in [slot + 0x04, slot + 0x08] {
-        write_word(&mut wram, subposition, 0x4001);
+        write_word(wram, subposition, 0x4001);
         assert_eq!(
-            seed(&wram, &content)
+            seed(wram, content)
                 .ok()
                 .map(|found| found.map(|actor| actor.fraction)),
             None
         );
-        write_word(&mut wram, subposition, 0x4000);
+        write_word(wram, subposition, 0x4000);
     }
     assert_eq!(
-        seed(&wram, &content)
+        seed(wram, content)
             .ok()
             .map(|found| found.map(|actor| actor.fraction)),
         Some(Some(Pair { x: 0x40, y: 0x40 }))
     );
-    write_word(&mut wram, slot + 0x1C, 301);
+    write_word(wram, slot + 0x1C, 301);
     assert_eq!(
-        seed(&wram, &content)
+        seed(wram, content)
             .ok()
             .map(|found| found.map(|actor| actor.picture.map(|picture| picture.progress))),
         None
@@ -247,7 +261,6 @@ fn his_take_off_decodes_from_his_slot_and_his_hovers_word() {
 fn ridley_and_the_baby_decode_from_his_slot_and_its_words() {
     let content = content();
     let mut wram = Vec::from_iter(std::iter::repeat_n(0, 0x10000));
-    let slot = RIDLEY_SLOT;
     write_words(&mut wram, WAITING_WORDS);
     let ridley = seed(&wram, &content).unwrap().unwrap();
     let seen = presentation(&wram, 2, ridley.phase, &content).unwrap();
@@ -279,29 +292,34 @@ fn ridley_and_the_baby_decode_from_his_slot_and_its_words() {
     );
     let runs = Observation::quantity("ridley.baby.runs", 3);
     assert_eq!(fields.iter().find(|&field| field == &runs), Some(&runs));
-    write_word(&mut wram, 0x201E, 24);
+    check_refused_words(&mut wram, &content);
+}
+
+fn check_refused_words(wram: &mut [u8], content: &RidleyContent) {
+    let slot = RIDLEY_SLOT;
+    write_word(wram, 0x201E, 24);
     assert_eq!(
-        seed(&wram, &content)
+        seed(wram, content)
             .ok()
             .map(|found| found.map(|actor| actor.curl)),
         None
     );
-    write_word(&mut wram, 0x201E, 16);
-    write_word(&mut wram, 0x7808, 5);
+    write_word(wram, 0x201E, 16);
+    write_word(wram, 0x7808, 5);
     assert_eq!(
-        seed(&wram, &content)
+        seed(wram, content)
             .ok()
             .map(|found| found.map(|actor| actor.baby.cursor.map(|cursor| cursor.hold))),
         None
     );
-    write_word(&mut wram, 0x7808, 3);
+    write_word(wram, 0x7808, 3);
 
-    check_fading_tail(&mut wram, slot, &content);
+    check_fading_tail(wram, slot, content);
 
-    check_roar_and_removal(&mut wram, &content);
+    check_roar(wram, content);
 }
 
-fn check_roar_and_removal(wram: &mut [u8], content: &RidleyContent) {
+fn check_roar(wram: &mut [u8], content: &RidleyContent) {
     let slot = RIDLEY_SLOT;
     write_words(wram, ROAR_WORDS);
     let ridley = seed(wram, content).unwrap().unwrap();
@@ -332,7 +350,15 @@ fn check_roar_and_removal(wram: &mut [u8], content: &RidleyContent) {
             .map(|found| found.map(|actor| actor.picture.map(|picture| picture.progress))),
         None
     );
+    check_quiet_roar(wram, content, &ridley);
+}
 
+fn check_quiet_roar(
+    wram: &mut [u8],
+    content: &RidleyContent,
+    ridley: &actors::bosses::ridley::CeresRidley,
+) {
+    let slot = RIDLEY_SLOT;
     write_word(wram, slot.strict_add(0x1C), 90);
     write_word(wram, slot.strict_add(0x16), 0xE983);
     write_word(wram, 0x781E, 0);
@@ -344,7 +370,7 @@ fn check_roar_and_removal(wram: &mut [u8], content: &RidleyContent) {
     );
     let quiet = Observation::encoded("ridley.roaring", &RoarActivity::Quiet).unwrap();
     assert_eq!(fields.iter().find(|&field| field == &quiet), Some(&quiet));
-    let actual_fields = actual(Some(&ridley), content).unwrap();
+    let actual_fields = actual(Some(ridley), content).unwrap();
     let wide_look = Observation::encoded("ridley.look", &Some(RidleyLook::Wide)).unwrap();
     assert_eq!(
         actual_fields.iter().find(|&field| field == &wide_look),
@@ -355,7 +381,11 @@ fn check_roar_and_removal(wram: &mut [u8], content: &RidleyContent) {
         actual_fields.iter().find(|&field| field == &roaring),
         Some(&roaring)
     );
+    check_settled_roar(wram, content);
+}
 
+fn check_settled_roar(wram: &mut [u8], content: &RidleyContent) {
+    let slot = RIDLEY_SLOT;
     write_word(wram, slot.strict_add(0x1A), 0xE6AC);
     write_word(wram, slot.strict_add(0x1C), u16::MAX);
     let seeded_ridley = seed(wram, content).unwrap().unwrap();

@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use game::production::played::discovery::{CutEnd, Discovery, DiscoveryRequest, Frame, RoomView};
 use types::Pair;
 use verify::replay::{
@@ -149,7 +151,7 @@ fn check_refused(scenes: &Hatches, hatch: &Hatch, refused: Refused) {
 
 fn surplus_inputs(last: u64) -> Vec<Frame> {
     (1..=last)
-        .chain(std::iter::once(last + 1))
+        .chain(std::iter::once(last.strict_add(1)))
         .map(frame)
         .collect()
 }
@@ -171,7 +173,7 @@ fn check_surplus(scenes: &Hatches, hatch: &Hatch) {
         Refused {
             sequence: surplus_inputs(last),
             expected: hatch.expected.clone(),
-            cut: last + 1,
+            cut: last.strict_add(1),
             source: "surplus authored hatch input".into(),
         },
     );
@@ -181,7 +183,7 @@ fn check_surplus(scenes: &Hatches, hatch: &Hatch) {
         Refused {
             sequence: (1..=last).map(frame).collect(),
             expected: surplus_expected(hatch),
-            cut: last + 1,
+            cut: last.strict_add(1),
             source: "surplus authored hatch observation".into(),
         },
     );
@@ -197,7 +199,7 @@ fn check_truncated(scenes: &Hatches, hatch: &Hatch) {
         hatch,
         Refused {
             sequence: inputs
-                .get(..count - 1)
+                .get(..count.strict_sub(1))
                 .expect("the inputs before the last cut")
                 .to_vec(),
             expected: surplus_expected(hatch),
@@ -212,7 +214,7 @@ fn check_truncated(scenes: &Hatches, hatch: &Hatch) {
             sequence: surplus_inputs(last),
             expected: hatch
                 .expected
-                .get(..count - 1)
+                .get(..count.strict_sub(1))
                 .expect("the observations before the last cut")
                 .to_vec(),
             cut: last,
