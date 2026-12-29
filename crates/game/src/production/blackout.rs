@@ -1,5 +1,6 @@
 use super::played::frame::State as Clock;
 use super::played::front_end::Cartridge;
+use super::played::save_snapshot::SaveLocation;
 pub(crate) mod body;
 mod hud;
 mod live_room;
@@ -30,7 +31,6 @@ pub use scenes::blackout::{Request, RoomWork};
 use serde::{Deserialize, Serialize};
 use types::save_files::ExploredCells;
 use types::supplies::Supplies;
-use types::{Area, StationId};
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Content {
@@ -48,7 +48,7 @@ pub struct Owners {
     pub countdown: Countdown,
     pub run: RunSnapshot,
     pub live_map: ExploredCells,
-    pub location: (Area, StationId),
+    pub location: SaveLocation,
     pub health: player::health::State,
 }
 
@@ -360,7 +360,7 @@ impl Step<'_> {
 
     fn capture_escape_save(&mut self, format: &Format) -> Result<(), Fault> {
         let o = &self.state.owners;
-        let (area, station) = o.location;
+        let SaveLocation { area, station } = o.location;
         let mut capture = o.run.clone();
         capture.profile.energy.count = o.health.energy.whole.get();
         let _ = save_files::advance(

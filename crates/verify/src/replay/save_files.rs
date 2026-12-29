@@ -1,5 +1,6 @@
 use ::save_files::{PlayerProfile, Progress, RememberedMaps, blank_maps};
 use game::exact::save_files::{profile_from_bytes, progress_from_bytes};
+use game::production::played::save_snapshot::SaveLocation;
 use types::save_files::{ExploredCells, MAP_BYTES};
 use types::{Area, StationId};
 
@@ -18,8 +19,7 @@ pub(crate) struct Capture {
     pub(crate) progress: Progress,
     pub(crate) maps: RememberedMaps,
     pub(crate) live_map: ExploredCells,
-    pub(crate) area: Area,
-    pub(crate) station: StationId,
+    pub(crate) location: SaveLocation,
 }
 
 impl Capture {
@@ -56,8 +56,7 @@ impl Capture {
             progress,
             maps,
             live_map,
-            area,
-            station,
+            location: SaveLocation { area, station },
         })
     }
 }

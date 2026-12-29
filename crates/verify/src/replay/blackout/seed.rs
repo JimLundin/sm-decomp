@@ -214,7 +214,7 @@ pub(crate) fn read(
             countdown: hud::countdown_origin(ram)?,
             run,
             live_map: capture.live_map,
-            location: (capture.area, capture.station),
+            location: capture.location,
             health: health_tail::decode(ram, Some(r.index))?,
         },
         platform,
