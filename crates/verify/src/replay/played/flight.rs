@@ -933,6 +933,14 @@ struct LetterObservation {
     letter: char,
 }
 
+impl LetterObservation {
+    fn bytes(&self) -> Vec<u8> {
+        [self.row, self.column, u32::from(self.letter)]
+            .map(u32::to_le_bytes)
+            .concat()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Fields {
     stage: Option<Stage>,
@@ -995,11 +1003,7 @@ impl Fields {
             bytes: self
                 .typed
                 .iter()
-                .flat_map(|typed| {
-                    [typed.row, typed.column, u32::from(typed.letter)]
-                        .into_iter()
-                        .flat_map(u32::to_le_bytes)
-                })
+                .flat_map(LetterObservation::bytes)
                 .collect(),
         };
         Ok(scene
@@ -1594,15 +1598,17 @@ fn typed(previous: &FrameRecord, current: &FrameRecord) -> Result<Vec<LetterObse
                 .zip(new)
                 .zip(0_u32..)
                 .filter(|((old_cell, new_cell), _)| old_cell != new_cell)
-                .filter_map(move |((_, &new_cell), column)| {
-                    import::flight::letter(new_cell).map(|letter| LetterObservation {
-                        row,
-                        column,
-                        letter,
-                    })
-                })
+                .filter_map(move |((_, &cell), column)| letter_at(row, column, cell))
         })
         .collect())
+}
+
+fn letter_at(row: u32, column: u32, cell: u16) -> Option<LetterObservation> {
+    import::flight::letter(cell).map(|letter| LetterObservation {
+        row,
+        column,
+        letter,
+    })
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

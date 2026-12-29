@@ -308,9 +308,7 @@ fn colour_controls(
     let (spare, _) = shown
         .iter()
         .enumerate()
-        .find(|&(slot, &present)| {
-            present == visible::Sample::Unused && slot > 128 && slot % 16 != 0
-        })
+        .find(|&(slot, &present)| is_spare_colour(slot, present))
         .unwrap();
     let spare_changed = ShownColours {
         palette: colours.palette.clone(),
@@ -355,4 +353,8 @@ const fn flipped_at(spare: usize, slot: usize, CgramWord(word): CgramWord) -> Cg
     } else {
         CgramWord(word)
     }
+}
+
+fn is_spare_colour(slot: usize, present: visible::Sample) -> bool {
+    present == visible::Sample::Unused && slot > 128 && slot % 16 != 0
 }

@@ -196,6 +196,13 @@ fn expected(wram: &[u8], content: &appearance::Content) -> Result<ExpectedCut, O
     })
 }
 
+fn travel_quantity(
+    direction: types::Heading,
+    TravelDistance(distance): TravelDistance,
+) -> Observation {
+    fixed_quantity(movement::travel_field(direction), distance)
+}
+
 fn fixed_quantity(field: &str, Wrapping(value): types::Fixed) -> Observation {
     Observation::quantity(field, i64::from(value))
 }
@@ -239,9 +246,7 @@ fn actual(
                 .travelled
                 .travels
                 .iter()
-                .map(|(direction, &TravelDistance(distance))| {
-                    fixed_quantity(movement::travel_field(direction), distance)
-                }),
+                .map(|(way, &travel)| travel_quantity(way, travel)),
         )
         .collect())
 }
