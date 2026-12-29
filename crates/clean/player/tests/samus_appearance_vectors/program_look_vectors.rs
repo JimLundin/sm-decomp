@@ -101,8 +101,9 @@ pub(crate) struct ProgramLookVector {
 struct Labels(Vec<String>);
 
 impl Labels {
-    fn from_art<'a>(art: impl Iterator<Item = &'a Art>) -> Self {
+    fn from_art(art: &[&Art]) -> Self {
         let distinct = art
+            .iter()
             .flat_map(|drawing| [drawing.body.as_str(), drawing.tiles.as_str()])
             .collect::<BTreeSet<&str>>();
         Self(distinct.into_iter().map(str::to_owned).collect())
@@ -240,10 +241,12 @@ impl ProgramLookVector {
     fn run(&self, tables: &BTreeMap<String, ClipTable>, library: &Library) -> usize {
         let figures = self.figures();
         let labels = Labels::from_art(
-            self.base
+            &self
+                .base
                 .values()
                 .chain(self.replacement.values())
-                .flat_map(|rows| rows.by_step.values()),
+                .flat_map(|rows| rows.by_step.values())
+                .collect::<Vec<&Art>>(),
         );
         let mounted_clips = figures
             .into_iter()
@@ -763,7 +766,7 @@ fn replacing_a_show_leaves_an_identical_neighbour_at_its_own_step() {
     let AppearanceVectors { library, .. } = read_file();
     let base_art = Art::named("base");
     let new_art = Art::named("new");
-    let labels = Labels::from_art([&base_art, &new_art].into_iter());
+    let labels = Labels::from_art(&[&base_art, &new_art]);
     let [base, alternate] = neighbour_clips(&labels.frame(&base_art), &labels.frame(&new_art));
     let frame = frame_for(player::pose::Action::Running);
     let figure = frame.inputs.figure;
