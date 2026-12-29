@@ -26,7 +26,7 @@ use scenes::flight::{
     Appearance, Completion, DrawnSprite, Flight, FlightReport, FlightView, PlaneOverflow,
     RandomDraws, Rules, State, hands_on,
 };
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 use sound::{MusicHeard, MusicReply, MusicRequest, MusicSet, MusicTrackSelection, MusicWaiting};
 use types::program::clip::Clip;
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex};
@@ -127,17 +127,21 @@ struct InputsRow {
     music: Option<MusicWaiting>,
     music_reply: Option<MusicReplyRow>,
     scene: Option<SceneRow>,
-    #[serde(default, deserialize_with = "table_size")]
-    sprite_slots: Option<budget::TableSize>,
+    sprite_slots: Option<SpriteSlots>,
 }
 
-fn table_size<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<budget::TableSize>, D::Error> {
-    let slots = u16::deserialize(deserializer)?;
-    budget::TableSize::new(slots)
-        .map(Some)
-        .ok_or_else(|| serde::de::Error::custom("invalid sprite table size"))
+#[derive(Clone, Copy, PartialEq, Debug, Deserialize)]
+#[serde(try_from = "u16")]
+struct SpriteSlots(budget::TableSize);
+
+impl TryFrom<u16> for SpriteSlots {
+    type Error = &'static str;
+
+    fn try_from(slots: u16) -> Result<Self, Self::Error> {
+        budget::TableSize::new(slots)
+            .map(Self)
+            .ok_or("invalid sprite table size")
+    }
 }
 
 #[derive(PartialEq, Debug, Default, Deserialize)]
@@ -748,7 +752,7 @@ fn frame_rules(vector: &Vector) -> Rules {
 fn sprite_budget(inputs: Option<&InputsRow>) -> budget::Rules {
     budget::Rules {
         slots: inputs
-            .and_then(|given| given.sprite_slots)
+            .and_then(|given| given.sprite_slots.map(|SpriteSlots(slots)| slots))
             .unwrap_or(budget::TableSize::REFERENCE),
     }
 }
