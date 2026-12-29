@@ -1590,7 +1590,8 @@ fn typed(previous: &FrameRecord, current: &FrameRecord) -> Result<Vec<LetterObse
             .map(|words| words.as_chunks::<LAYER_WIDTH>().0)
             .ok_or_else(|| data_failure(None, "played flight label layer"))
     }
-    let (before, after) = (layer(previous)?, layer(current)?);
+    let before = layer(previous)?;
+    let after = layer(current)?;
     Ok(before
         .iter()
         .zip(after)
