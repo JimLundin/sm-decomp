@@ -3,9 +3,10 @@ use sound::CueId;
 use std::collections::{BTreeMap, BTreeSet};
 
 use player::appearance::{
-    Ahead, Appearance, AppearanceContent, AppearanceRules, ArtDisplacement, BodyContent,
-    BodyDrawing, BodyLook, BodyObject, Clip, Figure, FrameOutputs, FrameTiles, MissingLook,
-    MountedFrame, ObjectSize, ObjectStyle, Step, StepPicture, TilesId, update,
+    Ahead, Appearance, AppearanceContent, AppearanceFrame, AppearanceRefusal, AppearanceRules,
+    ArtDisplacement, BodyContent, BodyDrawing, BodyLook, BodyObject, Clip, Figure, FrameOutputs,
+    FrameTiles, MissingLook, MountedFrame, ObjectSize, ObjectStyle, Step, StepPicture, TilesId,
+    update,
 };
 use serde::Deserialize;
 use types::Pair;
@@ -15,7 +16,7 @@ use super::{
     after_state, asked, before_state, clip, frame, frame_parts, inputs, kept, read_file, untouched,
 };
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Art {
     body: String,
@@ -44,15 +45,16 @@ struct ArtRows {
 impl TryFrom<ArtRows> for ClipArt {
     type Error = &'static str;
     fn try_from(rows: ArtRows) -> Result<Self, Self::Error> {
-        let mut art = BTreeMap::new();
-        if rows
+        let count = rows.rows.len();
+        let art: BTreeMap<Step, Art> = rows
             .rows
             .into_iter()
-            .any(|row| art.insert(row.step, row.art).is_some())
-        {
-            Err("duplicate art for a clip step")
-        } else {
+            .map(|row| (row.step, row.art))
+            .collect();
+        if art.len() == count {
             Ok(Self { by_step: art })
+        } else {
+            Err("duplicate art for a clip step")
         }
     }
 }
@@ -90,8 +92,9 @@ pub(crate) struct ProgramLookVector {
 struct Labels(Vec<String>);
 
 impl Labels {
-    fn from_art<'a>(art: impl Iterator<Item = &'a Art>) -> Self {
+    fn from_art(art: Vec<&Art>) -> Self {
         let distinct = art
+            .into_iter()
             .flat_map(|drawing| [drawing.body.as_str(), drawing.tiles.as_str()])
             .collect::<BTreeSet<&str>>();
         Self(distinct.into_iter().map(str::to_owned).collect())
@@ -175,10 +178,10 @@ struct PlayedCut<'a> {
     observed: ObservedCut,
 }
 
-struct SavedCut<'a> {
+struct SavedCut {
     state: Appearance,
     figure: Figure,
-    art: [&'a Art; 2],
+    art: [Art; 2],
 }
 
 impl ProgramLookVector {
@@ -219,7 +222,8 @@ impl ProgramLookVector {
             self.base
                 .values()
                 .chain(self.replacement.values())
-                .flat_map(|rows| rows.by_step.values()),
+                .flat_map(|rows| rows.by_step.values())
+                .collect(),
         );
         let mut mounted_clips = Vec::new();
         for (name, figure) in figures {
@@ -265,9 +269,9 @@ impl ProgramLookVector {
         let initial = SavedCut {
             state: before_state(&self.before, untouched()),
             figure: inputs(&self.cut.first().inputs).figure,
-            art: [&self.initial_base, &self.initial_look],
+            art: [self.initial_base.clone(), self.initial_look.clone()],
         };
-        looks.check_art(initial.figure, initial.state, initial.art);
+        looks.check_art(initial.figure, initial.state, initial.art.each_ref());
         let mut uninterrupted: Vec<PlayedCut<'_>> = Vec::new();
         for input in &self.cut {
             let state = match uninterrupted.last() {
@@ -280,7 +284,7 @@ impl ProgramLookVector {
         let saved_cuts = uninterrupted.iter().map(|cut| SavedCut {
             state: cut.observed.after,
             figure: inputs(&cut.input.inputs).figure_after,
-            art: cut.input.art(),
+            art: cut.input.art().map(Art::clone),
         });
         let cuts = std::iter::once(initial).chain(saved_cuts);
         for (
@@ -306,7 +310,7 @@ impl ProgramLookVector {
                 resumed.animation.progress.time_left(),
                 save.animation.progress.time_left()
             );
-            looks.check_art(figure, resumed, art);
+            looks.check_art(figure, resumed, art.each_ref());
             let tail = uninterrupted
                 .get(resume..)
                 .expect("cut is inside the history");
@@ -397,25 +401,37 @@ impl Cut {
             state.animation.progress, before,
             "{id}: read-ahead kept progress"
         );
-        let play = |content| {
-            update(
-                state,
-                (
-                    &frame,
-                    player::appearance::BoostSound::Observed(sound::SoundsWaiting::NONE),
-                ),
-                content,
-                &AppearanceRules::VANILLA,
-            )
-            .expect("expected the clip to play")
-        };
-        let (after, outputs) = play(&looks.base);
-        assert_eq!(play(&looks.alternate), (after, outputs.clone()));
+        let play = |content| observed(state, &frame, content).expect("expected the clip to play");
+        let ObservedCut { after, outputs } = play(&looks.base);
+        assert_eq!(
+            play(&looks.alternate),
+            ObservedCut {
+                after,
+                outputs: outputs.clone()
+            }
+        );
         assert_eq!(after, after_state(&self.after, state));
         assert_eq!(asked(&outputs), self.sounds);
         looks.check_art(frame.inputs.figure_after, after, self.art());
         ObservedCut { after, outputs }
     }
+}
+
+fn observed(
+    state: Appearance,
+    frame: &AppearanceFrame,
+    content: &VectorContent,
+) -> Result<ObservedCut, AppearanceRefusal> {
+    update(
+        state,
+        (
+            frame,
+            player::appearance::BoostSound::Observed(sound::SoundsWaiting::NONE),
+        ),
+        content,
+        &AppearanceRules::VANILLA,
+    )
+    .map(|(after, outputs)| ObservedCut { after, outputs })
 }
 
 impl MountedLooks {
@@ -550,15 +566,13 @@ fn saved_progress_rejects_out_of_range_and_unrelated_cursor_state() {
     }
 }
 
-#[test]
-fn the_last_supported_position_counts_down_and_keeps_its_exact_due_time() {
-    use player::appearance::{
-        AppearanceProgram, ClipMarks, ClipProgress, Control, FramePart, Frames,
-    };
+const TERMINAL: Step = Step(u8::MAX);
+
+fn terminal_clip() -> Clip {
+    use player::appearance::{AppearanceProgram, ClipMarks, Control};
     use types::program::{self, Program};
 
-    let AppearanceVectors { library, .. } = read_file();
-    let terminal = Step(u8::MAX);
+    let terminal = TERMINAL;
     let picture = StepPicture {
         displacement: ArtDisplacement(0),
         upper: None,
@@ -591,7 +605,16 @@ fn the_last_supported_position_counts_down_and_keeps_its_exact_due_time() {
     assert_eq!(clip.frame(terminal), Some(&replacement));
     assert_eq!(clip.frame(Step::FIRST), None);
     assert_ne!(clip.replace_frame(terminal, mounted), None);
+    clip
+}
 
+#[test]
+fn the_last_supported_position_counts_down_and_keeps_its_exact_due_time() {
+    use player::appearance::FramePart;
+
+    let AppearanceVectors { library, .. } = read_file();
+    let terminal = TERMINAL;
+    let clip = terminal_clip();
     let given = VectorInputs {
         pose: super::upright(player::pose::Action::Falling),
         ..VectorInputs::default()
@@ -617,41 +640,37 @@ fn the_last_supported_position_counts_down_and_keeps_its_exact_due_time() {
         rotating: None,
     };
     assert_eq!(drawing.picture(&content), Err(MissingLook(look)));
-
-    let play = |state| {
-        update(
-            state,
-            (
-                &frame,
-                player::appearance::BoostSound::Observed(sound::SoundsWaiting::NONE),
-            ),
-            &content,
-            &AppearanceRules::VANILLA,
-        )
-        .unwrap()
-    };
     for (left, next) in [(0, 0), (1, 1), (2, 1), (255, 254)] {
-        let before = untouched();
-        let state = Appearance {
-            animation: before
-                .animation
-                .with_progress(ClipProgress::new(terminal, Frames(left))),
-            ..before
-        };
-        let ahead = Ahead {
-            end: None,
-            spin_turn: player::appearance::SpinTurn::NotFarEnough,
-        };
-        assert_eq!(Ahead::of(&state, figure, &content), Ok(ahead));
-        let observed = play(state);
-        assert_eq!(play(kept(state)), observed);
-        let (after, outputs) = observed;
-        assert_eq!(
-            after.animation.progress,
-            ClipProgress::new(terminal, Frames(next))
-        );
-        assert_eq!(outputs.offers().collect::<Vec<_>>(), []);
+        counts_down(&frame, &content, left, next);
     }
+}
+
+fn counts_down(frame: &AppearanceFrame, content: &VectorContent, left: u8, next: u8) {
+    use player::appearance::{ClipProgress, Frames};
+
+    let terminal = TERMINAL;
+    let figure = frame.inputs.figure;
+    let play = |state| observed(state, frame, content).unwrap();
+    let before = untouched();
+    let state = Appearance {
+        animation: before
+            .animation
+            .with_progress(ClipProgress::new(terminal, Frames(left))),
+        ..before
+    };
+    let ahead = Ahead {
+        end: None,
+        spin_turn: player::appearance::SpinTurn::NotFarEnough,
+    };
+    assert_eq!(Ahead::of(&state, figure, content), Ok(ahead));
+    let played = play(state);
+    assert_eq!(play(kept(state)), played);
+    let ObservedCut { after, outputs } = played;
+    assert_eq!(
+        after.animation.progress,
+        ClipProgress::new(terminal, Frames(next))
+    );
+    assert_eq!(outputs.offers().collect::<Vec<_>>(), []);
 }
 
 #[test]
@@ -670,7 +689,7 @@ fn replacing_a_show_leaves_an_identical_neighbour_at_its_own_step() {
         body: "new body".to_owned(),
         tiles: "new tiles".to_owned(),
     };
-    let labels = Labels::from_art([&base_art, &new_art].into_iter());
+    let labels = Labels::from_art(Vec::from([&base_art, &new_art]));
     let base_frame = labels.frame(&base_art);
     let new_frame = labels.frame(&new_art);
     let program = Program(Vec::from([
@@ -719,21 +738,10 @@ fn replacing_a_show_leaves_an_identical_neighbour_at_its_own_step() {
     ] {
         let read_ahead = |look| Ahead::of(&state, figure, look).unwrap();
         assert_eq!(read_ahead(&looks.base), read_ahead(&looks.alternate));
-        let play = |look| {
-            update(
-                state,
-                (
-                    &frame,
-                    player::appearance::BoostSound::Observed(sound::SoundsWaiting::NONE),
-                ),
-                look,
-                &AppearanceRules::VANILLA,
-            )
-            .unwrap()
-        };
-        let observed = play(&looks.base);
-        assert_eq!(play(&looks.alternate), observed);
-        let (after, outputs) = observed;
+        let play = |look| observed(state, &frame, look).unwrap();
+        let played = play(&looks.base);
+        assert_eq!(play(&looks.alternate), played);
+        let ObservedCut { after, outputs } = played;
         assert_eq!(
             after.animation.progress,
             ClipProgress::new(step, Frames(left))
