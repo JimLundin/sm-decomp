@@ -144,16 +144,19 @@ bounded_quantity! {
 
 impl SwishRuns {
     fn tick(&mut self, pace: SwingPace) -> Option<EffectOffer> {
-        let swish = pace == SwingPace::Whip && self.0 == Bounded::HIGHEST;
-        self.0 = if pace == SwingPace::Whip && !swish {
-            self.0.saturating_successor()
-        } else {
-            Bounded::LOWEST
-        };
-        if swish {
-            Some(EffectOffer::usual(CueId::TailSwish))
-        } else {
-            None
+        match pace {
+            SwingPace::Whip if self.0 == Bounded::HIGHEST => {
+                self.0 = Bounded::LOWEST;
+                Some(EffectOffer::usual(CueId::TailSwish))
+            }
+            SwingPace::Whip => {
+                self.0 = self.0.saturating_successor();
+                None
+            }
+            SwingPace::Slow | SwingPace::Quick => {
+                self.0 = Bounded::LOWEST;
+                None
+            }
         }
     }
 }

@@ -478,10 +478,9 @@ impl CeresRidley {
     }
 
     fn waking(self, phase: PhaseRun, frame: RidleyFrame, setup: RidleySetup<'_>) -> RidleyRun {
-        let tail_runs = phase.phase.is_tail_resting();
         let ridley = Self {
             phase: phase.phase,
-            curl: if tail_runs {
+            curl: if phase.phase.is_tail_resting() {
                 self.curl.curled(frame.random)
             } else {
                 self.curl
