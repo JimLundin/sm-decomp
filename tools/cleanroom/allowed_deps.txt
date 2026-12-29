@@ -23,3 +23,6 @@ serde-big-array normal,dev -
 toml dev -
 # SHA-256 pins for save-files vector tests.
 sha2 dev -
+# Error types: one `#[error("...")]` message per variant derives `Display` and `Error`, so each
+# failure is a named variant (decision 12).
+thiserror normal,dev -
