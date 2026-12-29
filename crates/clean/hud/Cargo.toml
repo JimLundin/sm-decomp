@@ -7,7 +7,6 @@ publish.workspace = true
 description = "The hud model, built from its behaviour spec"
 
 [dependencies]
-thiserror = { workspace = true }
 sound = { path = "../sound" }
 player = { path = "../player" }
 render = { path = "../render" }
