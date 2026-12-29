@@ -162,7 +162,7 @@ impl State {
             effects::palette::Cut {
                 content: &content.art.effects,
                 rules: rules.effects,
-                requests: &effects.requests,
+                requests: effects.requests,
                 finished_frames: frames,
             },
         )

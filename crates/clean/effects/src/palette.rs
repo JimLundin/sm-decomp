@@ -10,11 +10,11 @@ pub use refused::{Unsupported, check_state};
 pub use requests::Request;
 pub use rules::Rules;
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub struct Cut<'a> {
     pub content: &'a EffectContent,
     pub rules: Rules,
-    pub requests: &'a [Request],
+    pub requests: Vec<Request>,
     pub finished_frames: u8,
 }
 
@@ -30,8 +30,8 @@ pub fn play_cut(
         finished_frames,
     } = cut;
     check_state(state, content, rules)?;
-    refused::check_requests(content, requests)?;
-    for &request in requests {
+    refused::check_requests(content, &requests)?;
+    for request in requests {
         requests::apply(&mut state.places, request);
     }
     for _ in 0..finished_frames {
