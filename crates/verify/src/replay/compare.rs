@@ -1,3 +1,4 @@
+use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{data_failure, result::Outcome};
@@ -81,10 +82,14 @@ pub(crate) fn compare(
     let mut seen = BTreeSet::new();
     let mut indexed = BTreeMap::new();
     for observed in actual {
-        let _ = indexed
-            .entry(observed.field.as_str())
-            .and_modify(|entry| *entry = None)
-            .or_insert(Some(observed));
+        match indexed.entry(observed.field.as_str()) {
+            Entry::Occupied(mut repeated) => {
+                let _ = repeated.insert(None);
+            }
+            Entry::Vacant(first) => {
+                let _ = first.insert(Some(observed));
+            }
+        }
     }
     for observed in expected {
         let field = &observed.field;
