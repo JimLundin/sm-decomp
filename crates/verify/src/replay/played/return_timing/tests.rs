@@ -25,6 +25,12 @@ fn a_published_slide_and_an_interrupted_music_transfer_hold_room_work() {
         early_fade: ::std::vec::Vec::from([3]),
     };
     assert!(timing.is_valid());
+    check_work_start(&timing);
+    check_contents(&timing);
+    check_timing_validity(timing);
+}
+
+fn check_work_start(timing: &PassageTiming) {
     assert_eq!(timing.work_start(11, WorkStart::Began), WorkStart::Began);
     assert_eq!(
         timing.work_start(29, WorkStart::Began),
@@ -42,6 +48,9 @@ fn a_published_slide_and_an_interrupted_music_transfer_hold_room_work() {
         timing.work_start(38, WorkStart::Continues),
         WorkStart::Began
     );
+}
+
+fn check_contents(timing: &PassageTiming) {
     assert_eq!(timing.contents(11).progress, ContentsProgress::BeforeSet);
     assert_eq!(timing.contents(12).progress, ContentsProgress::RoomSet);
     assert_eq!(
@@ -52,6 +61,9 @@ fn a_published_slide_and_an_interrupted_music_transfer_hold_room_work() {
         }
     );
     assert_eq!(timing.contents(17).ready, PassageWork::Ready);
+}
+
+fn check_timing_validity(timing: PassageTiming) {
     let empty_service = PassageTiming {
         service: Some(30..30),
         ..timing
@@ -158,8 +170,6 @@ fn return_work_precedes_publication_once() {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn the_room_set_checkpoint_keeps_population_placement_pending() {
-    use rooms::doors::ContentsOpportunity::{Population, RoomSet};
-
     let fixture = RoomFixture::load().unwrap();
     let (mut live, mut rows, seed) = fixture.start(CONTENTS_ROW, 0).unwrap();
     let controller = seed_controller(&seed).unwrap();
@@ -173,44 +183,49 @@ fn the_room_set_checkpoint_keeps_population_placement_pending() {
                     turn.check_continuation(replayed, &live, &live_output)?;
                 }
                 if (178..=186).contains(&turn.cut) {
-                    let expected = match turn.cut {
-                        179 => [RoomSet].as_slice(),
-                        184 => [Population].as_slice(),
-                        _ => &[],
-                    };
-                    assert_eq!(
-                        live_output.outputs.doors.contents, expected,
-                        "cut {}",
-                        turn.cut
-                    );
+                    check_contents_opportunities(turn.cut, &live_output.outputs.doors.contents);
                 }
                 match turn.cut {
                     179 => {
                         let replayed = live.restore_room(turn.cut)?;
-                        assert_eq!(
-                            passage(&replayed.view().unwrap().state.passage.doors)
-                                .map(|passage| passage.contents),
-                            Some(ContentsProgress::RoomSet)
-                        );
+                        check_room_set(&replayed.view().unwrap().state.passage.doors);
                         restored = Some(replayed);
                     }
-                    186 => {
-                        let doors = &live.view().unwrap().state.passage.doors;
-                        assert_eq!(
-                            passage(doors).and_then(|passage| arriving_frames(passage.phase)),
-                            Some(rooms::doors::WorkFrames::HIGHEST)
-                        );
-                        assert_eq!(
-                            passage(doors).map(|passage| passage.contents),
-                            Some(ContentsProgress::Population)
-                        );
-                    }
+                    186 => check_population_pending(&live.view().unwrap().state.passage.doors),
                     _ => {}
                 }
                 Ok(restored)
             },
         )
         .unwrap();
+}
+
+fn check_contents_opportunities(cut: u64, contents: &[rooms::doors::ContentsOpportunity]) {
+    use rooms::doors::ContentsOpportunity::{Population, RoomSet};
+    let expected = match cut {
+        179 => [RoomSet].as_slice(),
+        184 => [Population].as_slice(),
+        _ => &[],
+    };
+    assert_eq!(contents, expected, "cut {cut}");
+}
+
+fn check_room_set(doors: &Doors) {
+    assert_eq!(
+        passage(doors).map(|passage| passage.contents),
+        Some(ContentsProgress::RoomSet)
+    );
+}
+
+fn check_population_pending(doors: &Doors) {
+    assert_eq!(
+        passage(doors).and_then(|passage| arriving_frames(passage.phase)),
+        Some(rooms::doors::WorkFrames::HIGHEST)
+    );
+    assert_eq!(
+        passage(doors).map(|passage| passage.contents),
+        Some(ContentsProgress::Population)
+    );
 }
 
 const fn passage(doors: &Doors) -> Option<&Passage> {
