@@ -1889,25 +1889,44 @@ fn room_offers_keep_actor_landing_warning_and_drawing_order() {
     }
 }
 
-fn check_room_offers(row: &str, cut: u64, offers: [sound::EffectOfferResult; 2]) {
-    use sound::{SenderCheckpoint, SoundGroup};
+fn offered_sender(
+    offers: &[sound::EffectOfferResult; 2],
+    group: sound::SoundGroup,
+    sender: sound::SenderState,
+) -> sound::SenderState {
+    use sound::SoundGroup;
     use std::collections::VecDeque;
+
+    match group {
+        SoundGroup::Contact | SoundGroup::Action => sound::SenderState {
+            queue: offers
+                .iter()
+                .filter(|offer| offer.queue == group)
+                .map(|offer| offer.cue)
+                .collect::<VecDeque<sound::CueId>>()
+                .try_into()
+                .unwrap(),
+            ..sender
+        },
+        SoundGroup::Ambient => sender,
+    }
+}
+
+fn check_room_offers(row: &str, cut: u64, offers: [sound::EffectOfferResult; 2]) {
+    use sound::SenderCheckpoint;
 
     let super::indexed::RoomPlayback {
         mut run,
         mut rows,
         playback,
     } = at_station(row, cut..=cut);
-    let mut expected = SenderCheckpoint::new(sound::OfferCurrent::ENABLED);
-    for group in [SoundGroup::Contact, SoundGroup::Action] {
-        expected.senders[group].queue = offers
-            .iter()
-            .filter(|offer| offer.queue == group)
-            .map(|offer| offer.cue)
-            .collect::<VecDeque<sound::CueId>>()
-            .try_into()
-            .unwrap();
-    }
+    let ready = SenderCheckpoint::new(sound::OfferCurrent::ENABLED);
+    let expected = SenderCheckpoint {
+        senders: ready
+            .senders
+            .map(|group, sender| offered_sender(&offers, group, sender)),
+        ..ready
+    };
     for played in rows.replay(playback) {
         let out = played.unwrap().turn().advance_checked(&mut run).unwrap();
         assert_eq!(out.effects, offers, "{row} at {cut}");
