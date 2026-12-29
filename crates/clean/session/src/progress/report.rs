@@ -1,3 +1,4 @@
+use enum_map::EnumMap;
 use types::{Area, BossKind, Event, StationId, WholeEnergy};
 
 use crate::progress::inventory::Pickup;
@@ -56,9 +57,11 @@ impl Progress {
                 return self.inventory.take(pickup, &rules.switches_off);
             }
             Report::DoorOpened(door) => self.opened.remember(door),
-            Report::MapStation(area) => self.maps[area] = MapStatus::Downloaded,
-            Report::MapOnArrival(entered) => self.maps[entered] = self.maps[entered].entered(),
-            Report::LeftArea(left) => self.maps[left] = self.maps[left].left(),
+            Report::MapStation(area) => self.maps = changed_in(self.maps, area, downloaded),
+            Report::MapOnArrival(entered) => {
+                self.maps = changed_in(self.maps, entered, MapStatus::entered);
+            }
+            Report::LeftArea(left) => self.maps = changed_in(self.maps, left, MapStatus::left),
             Report::Saved { area, station } => {
                 let _ = self.stations[area].insert(station);
             }
@@ -66,4 +69,16 @@ impl Progress {
         }
         None
     }
+}
+
+const fn downloaded(_status: MapStatus) -> MapStatus {
+    MapStatus::Downloaded
+}
+
+fn changed_in(
+    maps: EnumMap<Area, MapStatus>,
+    area: Area,
+    change: fn(MapStatus) -> MapStatus,
+) -> EnumMap<Area, MapStatus> {
+    maps.map(|at, status| if at == area { change(status) } else { status })
 }
