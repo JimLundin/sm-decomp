@@ -381,18 +381,22 @@ enum Taken {
     Tank(TankNames),
 }
 
+const ONLY_A_TANK: &str = "a tank, and only a tank, carries an amount";
+
 fn pickup(taken: Taken, amount: Option<u16>) -> Pickup {
-    match (taken, amount) {
-        (Taken::Item(item), None) => Pickup::Item(item),
-        (Taken::Beam(beam), None) => Pickup::Beam(beam),
-        (Taken::Tank(tank), Some(quantity)) => Pickup::Tank {
+    match taken {
+        Taken::Item(item) => without_amount(amount, Pickup::Item(item)),
+        Taken::Beam(beam) => without_amount(amount, Pickup::Beam(beam)),
+        Taken::Tank(tank) => Pickup::Tank {
             supply: tank.supply(),
-            amount: quantity,
+            amount: amount.expect(ONLY_A_TANK),
         },
-        (Taken::Item(_) | Taken::Beam(_), Some(_)) | (Taken::Tank(_), None) => {
-            panic!("a tank, and only a tank, carries an amount")
-        }
     }
+}
+
+fn without_amount(amount: Option<u16>, pickup: Pickup) -> Pickup {
+    assert_eq!(amount, None, "{ONLY_A_TANK}");
+    pickup
 }
 
 impl ReportRow {

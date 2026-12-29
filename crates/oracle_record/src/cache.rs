@@ -170,6 +170,14 @@ struct Records {
 }
 
 impl Records {
+    fn forget(&mut self) {
+        self.memories = lean::Memories::default();
+    }
+
+    const fn reached(&mut self, position: usize) {
+        self.at = Some(position);
+    }
+
     fn read(&mut self, entry: &Entry, bytes: &mut Vec<u8>) -> Result<FrameRecord, CacheError> {
         let range = CacheError::OutOfRange(entry.frame);
         let start = entry
@@ -588,7 +596,7 @@ impl Cache {
         let first = if next == Some(position) && !position.is_multiple_of(lean::KEY_INTERVAL) {
             position
         } else {
-            records.memories = lean::Memories::default();
+            records.forget();
             position.saturating_sub(position % lean::KEY_INTERVAL)
         };
         let last = self
@@ -598,7 +606,7 @@ impl Cache {
             .skip(first)
             .try_fold(None, |_, part| records.read(part, bytes).map(Some))?;
         let mut record = last.ok_or(CacheError::OutOfRange(entry.frame))?;
-        records.at = Some(position);
+        records.reached(position);
         let Frame(frame) = entry.frame;
         if let Some(hits) = self.hits.get(&frame) {
             record.hits.clone_from(hits);

@@ -75,11 +75,10 @@ pub fn for_each_case<T>(
     cases: impl IntoIterator<Item = T>,
     mut check: impl FnMut(T),
 ) -> Result<usize, String> {
-    let mut count = 0usize;
-    for case in cases {
-        check(case);
-        count = count.strict_add(1);
-    }
+    let count = cases
+        .into_iter()
+        .map(&mut check)
+        .fold(0usize, |count, ()| count.strict_add(1));
     if count == 0 {
         Err("the file holds no cases".into())
     } else {

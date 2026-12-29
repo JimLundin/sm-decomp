@@ -62,7 +62,11 @@ fn a_picture_reaches_the_end_from_the_last_slot_on() {
         Vec::from_iter((27..=29).filter(|&pieces| reaches(pieces))),
         [28, 29]
     );
-    assert!(table.reaches_the_end(SlotsUsed(table.reach()), Pieces(u16::MAX)));
+    assert_eq!(
+        Some(u16::MAX)
+            .filter(|&pieces| table.reaches_the_end(SlotsUsed(table.reach()), Pieces(pieces))),
+        Some(u16::MAX)
+    );
     let small = TableSize::new(16).unwrap();
     assert_eq!(
         Vec::from_iter(

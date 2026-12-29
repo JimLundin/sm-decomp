@@ -39,7 +39,15 @@ struct Cut {
     #[serde(rename = "carried_view")]
     _carried_view: Option<Whole>,
     after: [i16; 2],
-    lines: Vec<(LineAxis, i16, i16, u8)>,
+    lines: Vec<LineRow>,
+}
+
+#[derive(Deserialize)]
+struct LineRow {
+    axis: LineAxis,
+    x: i16,
+    y: i16,
+    edge: u8,
 }
 
 fn view([x, y]: Whole) -> ViewPosition {
@@ -118,7 +126,7 @@ fn expected(cut: &Cut) -> Option<LevelLines> {
         let lines = cut
             .lines
             .iter()
-            .map(|&(axis, x, y, edge)| LevelLine {
+            .map(|&LineRow { axis, x, y, edge }| LevelLine {
                 axis,
                 first_block: Pair { x, y },
                 edge: EdgeDistance::new(edge).unwrap(),
