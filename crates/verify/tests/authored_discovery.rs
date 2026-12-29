@@ -201,14 +201,20 @@ fn the_program_cannot_shorten_or_rewrite_the_expected_window() {
             field: "discovery.egg".into()
         }),
     );
-    assert!(matches!(
+    assert_eq!(
         run(0, quick.clip.clone()),
-        Err(Outcome::DataFailure { cut: None, source }) if source == "empty comparison schedule"
-    ));
-    assert!(matches!(
+        Err(Outcome::DataFailure {
+            cut: None,
+            source: "empty comparison schedule".into()
+        })
+    );
+    assert_eq!(
         run(u64::MAX, quick.clip.clone()),
-        Err(Outcome::DataFailure { cut: Some(4), source }) if source == "cut outside recorded tape",
-    ));
+        Err(Outcome::DataFailure {
+            cut: Some(4),
+            source: "cut outside recorded tape".into()
+        })
+    );
 }
 
 #[test]

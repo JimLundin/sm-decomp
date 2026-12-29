@@ -106,15 +106,13 @@ struct DoorActor {
 }
 
 impl DoorActor {
-    fn is_expected_contact(&self, actual: &game::production::weapons::DoorOpportunity) -> bool {
+    const fn door(&self) -> DoorContact {
         let [x, y] = self.centre;
         let [rx, ry] = self.radius;
-        let door = if matches!(self.tangibility, Tangibility::Passable) {
-            DoorContact::Passable
-        } else if matches!(self.box_state, BoxState::Inactive) {
-            DoorContact::WithoutFigure
-        } else {
-            DoorContact::Box(types::Hitbox {
+        match (self.tangibility, self.box_state) {
+            (Tangibility::Passable, _) => DoorContact::Passable,
+            (Tangibility::Solid, BoxState::Inactive) => DoorContact::WithoutFigure,
+            (Tangibility::Solid, BoxState::Live) => DoorContact::Box(types::Hitbox {
                 centre: types::Pair {
                     x: Wrapping(x),
                     y: Wrapping(y),
@@ -123,8 +121,12 @@ impl DoorActor {
                     x: Wrapping(rx),
                     y: Wrapping(ry),
                 },
-            })
-        };
+            }),
+        }
+    }
+
+    fn is_expected_contact(&self, actual: &game::production::weapons::DoorOpportunity) -> bool {
+        let door = self.door();
         self.kind == "CeresDoor"
             && matches!(self.box_kind, BoxKind::Normal)
             && actual.actor == ActorSlotIdentity(self.slot)
@@ -142,7 +144,7 @@ impl DoorActor {
 }
 
 pub(crate) fn valid_slots(slots: &[u8]) -> bool {
-    matches!(slots.last(), Some(slot) if *slot < 32) && slots.iter().is_sorted_by(PartialOrd::lt)
+    matches!(slots.last(), Some(&slot) if slot < 32) && slots.iter().is_sorted_by(PartialOrd::lt)
 }
 
 impl InputCut {
@@ -315,6 +317,21 @@ fn entry(index: u16, low: [u8; 4], high_pair: u8) -> Vec<u8> {
         .collect()
 }
 
+impl Sprite {
+    fn picture_bytes(&self, content: &weapons::Content) -> Result<Vec<u8>, Outcome> {
+        let [x, y] = self.screen_centre;
+        Ok(picture(
+            self.shot_slot,
+            content.picture(self.picture)?,
+            projectiles::ScreenCentre(types::Pair { x, y }),
+        ))
+    }
+
+    fn entry_bytes(&self) -> Vec<u8> {
+        entry(self.oam_index, self.low, self.high_pair)
+    }
+}
+
 impl ExpectedCut {
     pub(crate) fn load(
         case: &Case,
@@ -336,20 +353,17 @@ impl ExpectedCut {
     }
 
     pub(crate) fn outputs(&self, content: &weapons::Content) -> Result<Vec<Observation>, Outcome> {
-        let (intent, sprite) = match &self.sprite {
-            Some(sprite) => {
-                let [x, y] = sprite.screen_centre;
-                (
-                    picture(
-                        sprite.shot_slot,
-                        content.picture(sprite.picture)?,
-                        projectiles::ScreenCentre(types::Pair { x, y }),
-                    ),
-                    entry(sprite.oam_index, sprite.low, sprite.high_pair),
-                )
-            }
-            None => (Vec::new(), Vec::new()),
-        };
+        let intent = self
+            .sprite
+            .as_ref()
+            .map(|sprite| sprite.picture_bytes(content))
+            .transpose()?
+            .unwrap_or_default();
+        let sprite = self
+            .sprite
+            .as_ref()
+            .map(Sprite::entry_bytes)
+            .unwrap_or_default();
         Ok(Vec::from([
             updates(self.events.iter().filter_map(|event| match event {
                 Event::PowerBeamSpawn => Some(Update::FireSound),
@@ -448,26 +462,29 @@ pub(crate) fn actual(
 }
 
 fn inserted_sprites(output: &ShotDrawingOutputs, cut: u64) -> Result<Vec<u8>, Outcome> {
-    let mut sprites = Vec::new();
     let first = usize::from(output.first_sprite);
     let SlotsUsed(slots_used) = output.batch.sprites;
     let end = usize::from(slots_used);
     if end < first {
         Err(data_failure(Some(cut), "scoped sprite insertion wraps"))
     } else {
-        for index in first..end {
-            let outside = || data_failure(Some(cut), "scoped sprite insertion outside OAM");
-            let parts = output.batch.oam.low.get(index).ok_or_else(outside)?;
-            let high = output.batch.oam.high.get(index / 4).ok_or_else(outside)?;
-            let high_pair = (high >> (index % 4).wrapping_mul(2)) & 3;
-            sprites.extend(entry(
-                u16::try_from(index).map_err(|_| data_failure(Some(cut), "sprite index"))?,
-                [parts.x, parts.y, parts.tile, parts.attributes],
-                high_pair,
-            ));
-        }
-        Ok(sprites)
+        let entries = (first..end)
+            .map(|index| inserted_entry(output, index, cut))
+            .collect::<Result<Vec<Vec<u8>>, Outcome>>()?;
+        Ok(entries.concat())
     }
+}
+
+fn inserted_entry(output: &ShotDrawingOutputs, index: usize, cut: u64) -> Result<Vec<u8>, Outcome> {
+    let outside = || data_failure(Some(cut), "scoped sprite insertion outside OAM");
+    let parts = output.batch.oam.low.get(index).ok_or_else(outside)?;
+    let high = output.batch.oam.high.get(index / 4).ok_or_else(outside)?;
+    let high_pair = (high >> (index % 4).wrapping_mul(2)) & 3;
+    Ok(entry(
+        u16::try_from(index).map_err(|_| data_failure(Some(cut), "sprite index"))?,
+        [parts.x, parts.y, parts.tile, parts.attributes],
+        high_pair,
+    ))
 }
 
 #[cfg(test)]

@@ -239,16 +239,18 @@ fn movement_actual(
     let Some(state) = production.world().movement.as_ref() else {
         return Err(data_failure(Some(cut), "movement owned scope"));
     };
-    let mut actual = movement_state_fields(state)?;
-    actual.extend(outputs.travelled.iter().map(|(direction, travel)| {
+    let fields = movement_state_fields(state)?;
+    let travelled = Vec::from_iter(outputs.travelled.iter().map(|(direction, travel)| {
         Observation::quantity(movement::travel_field(direction), i64::from(travel.0.0))
     }));
-    actual.push(movement::wall(outputs.wall_test)?);
-    actual.push(movement::reached(outputs.reached_touches())?);
-    actual.push(movement::landing_floor(
-        outputs.floor_response.map(|floor| floor.kind),
-    )?);
-    Ok(actual)
+    let closing = [
+        movement::wall(outputs.wall_test)?,
+        movement::reached(outputs.reached_touches())?,
+        movement::landing_floor(outputs.floor_response.map(|floor| floor.kind))?,
+    ];
+    Ok(Vec::from_iter(
+        fields.into_iter().chain(travelled).chain(closing),
+    ))
 }
 
 pub(crate) struct Projection<'a> {
@@ -307,16 +309,46 @@ impl ActualReader {
         inputs: &InputReader,
         projection: Projection<'_>,
     ) -> Result<Vec<Observation>, Outcome> {
+        if matches!(self, Self::Recorded(_)) {
+            self.accept_bus(inputs, projection)
+        } else {
+            self.accept_any(inputs, projection)
+        }
+    }
+
+    fn accept_any(
+        &mut self,
+        inputs: &InputReader,
+        projection: Projection<'_>,
+    ) -> Result<Vec<Observation>, Outcome> {
         let Projection {
             production,
             mut outputs,
             cut,
         } = projection;
-        if !matches!(self, Self::Recorded(_))
-            && let Some(scene) = outputs.scene.take()
-        {
-            return self.accept_scene(inputs, scene, (production, cut));
+        match outputs.scene.take() {
+            Some(scene) => self.accept_scene(inputs, scene, (production, cut)),
+            None => self.accept_bus(
+                inputs,
+                Projection {
+                    production,
+                    outputs,
+                    cut,
+                },
+            ),
         }
+    }
+
+    fn accept_bus(
+        &mut self,
+        inputs: &InputReader,
+        projection: Projection<'_>,
+    ) -> Result<Vec<Observation>, Outcome> {
+        let Projection {
+            production,
+            outputs,
+            cut,
+        } = projection;
         match (self, inputs, outputs) {
             (Self::IntroMissiles, InputReader::IntroMissiles(_), bus) => {
                 super::intro_missiles::actual_turn(production, bus, cut)
@@ -390,12 +422,26 @@ impl ActualReader {
     }
 
     pub(crate) fn has_matching_retention(&self, direct: &Self) -> bool {
-        match (self, direct) {
-            (Self::MovementTouchdown(restored), Self::MovementTouchdown(direct_touchdown)) => {
-                restored == direct_touchdown
-            }
-            (Self::MovementTouchdown(_), _) | (_, Self::MovementTouchdown(_)) => false,
-            _ => true,
+        self.retained_touchdown() == direct.retained_touchdown()
+    }
+
+    const fn retained_touchdown(&self) -> Option<&Option<Box<super::movement_touchdown::Outputs>>> {
+        match self {
+            Self::MovementTouchdown(retained) => Some(retained),
+            Self::Blackout(_)
+            | Self::StandingBody
+            | Self::Intro
+            | Self::IntroRooms { .. }
+            | Self::Flashback
+            | Self::Playback
+            | Self::IntroMissiles
+            | Self::Discovery(_)
+            | Self::LandingSite
+            | Self::SenderOffer(..)
+            | Self::NativeSearch(_)
+            | Self::Recorded(_)
+            | Self::Audio(_)
+            | Self::Movement => None,
         }
     }
 }
@@ -404,12 +450,18 @@ fn movement_null(production: &Production) -> Result<Vec<Observation>, Outcome> {
     let Some(state) = production.world().movement.as_ref() else {
         return Err(data_failure(None, "movement null scope"));
     };
-    let mut null = movement_state_fields(state)?;
-    null.extend(movement::TRAVELS.map(|field| Observation::quantity(field, 0)));
-    null.push(movement::landing_floor(None)?);
-    null.push(movement::wall(player::movement::WallTest::Neither)?);
-    null.push(movement::reached(std::iter::empty())?);
-    Ok(null)
+    let fields = movement_state_fields(state)?;
+    let closing = [
+        movement::landing_floor(None)?,
+        movement::wall(player::movement::WallTest::Neither)?,
+        movement::reached(std::iter::empty())?,
+    ];
+    Ok(Vec::from_iter(
+        fields
+            .into_iter()
+            .chain(movement::TRAVELS.map(|field| Observation::quantity(field, 0)))
+            .chain(closing),
+    ))
 }
 
 impl ExpectedReader {

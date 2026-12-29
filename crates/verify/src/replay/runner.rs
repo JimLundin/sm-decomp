@@ -322,15 +322,13 @@ impl CheckpointCapture {
         actual: &ActualReader,
         cut: u64,
     ) -> Result<(), Outcome> {
-        if self.saved.len() >= self.limit {
-            return Ok(());
+        if self.saved.len() < self.limit {
+            let checkpoint = match self.origin.take() {
+                Some(origin) => origin,
+                None => capture_checkpoint(production, actual, cut)?,
+            };
+            self.saved.push(checkpoint);
         }
-        let checkpoint = if let Some(origin) = self.origin.take() {
-            origin
-        } else {
-            capture_checkpoint(production, actual, cut)?
-        };
-        self.saved.push(checkpoint);
         Ok(())
     }
 }
@@ -554,24 +552,23 @@ fn origin_checkpoint(
     actual: &ActualReader,
 ) -> Result<Option<CutCheckpoint>, Outcome> {
     use super::index::{InputProvider, Start};
-    if case.checkpoints == Checkpoints::Omitted {
-        return Ok(None);
-    }
-    let &Start::CacheCut { frame } = &case.start else {
-        return Ok(None);
-    };
-    if matches!(actual, ActualReader::StandingBody)
-        || matches!(inputs, InputReader::MovementTouchdown(_))
-        || case.inputs == InputProvider::ObservedFixedProgressEvents
-        || (case.inputs == InputProvider::PrecedingCutMovementInputs
-            && case
-                .checked_expectations(&super::movement::NAMES)?
-                .declares(super::movement::LANDING_FLOOR)
-            && frame.checked_add(1) == Some(case.end.cut_inclusive))
-    {
-        capture_checkpoint(production, actual, frame).map(Some)
-    } else {
-        Ok(None)
+    match (&case.checkpoints, &case.start) {
+        (Checkpoints::Required, &Start::CacheCut { frame }) => {
+            if matches!(actual, ActualReader::StandingBody)
+                || matches!(inputs, InputReader::MovementTouchdown(_))
+                || case.inputs == InputProvider::ObservedFixedProgressEvents
+                || (case.inputs == InputProvider::PrecedingCutMovementInputs
+                    && case
+                        .checked_expectations(&super::movement::NAMES)?
+                        .declares(super::movement::LANDING_FLOOR)
+                    && frame.checked_add(1) == Some(case.end.cut_inclusive))
+            {
+                capture_checkpoint(production, actual, frame).map(Some)
+            } else {
+                Ok(None)
+            }
+        }
+        _ => Ok(None),
     }
 }
 

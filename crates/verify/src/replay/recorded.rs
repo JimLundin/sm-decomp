@@ -546,65 +546,121 @@ impl Inputs {
         production: &mut Production,
         cut: u64,
     ) -> Result<ProductionOutputs, Outcome> {
-        let outputs = match &self.recipe {
-            InputContext::DoorVisits { tape, .. } => {
-                let input = tape.at(cut)?;
-                production.advance(
-                    game::production::weapons::Opportunity {
-                        input: &input.update,
-                        world: &input.world,
-                        contacts: &input.opportunities,
-                    }
-                    .into(),
-                )
-            }
-            InputContext::ShotDrawing { content, tape } => {
-                let prior = preceding(&mut self.frames.cache, cut)?;
-                return tape.at(cut)?.advance(&prior.wram, content, production);
-            }
-            InputContext::Camera => {
-                let pair = self.frames.pair(cut)?;
-                camera::validate_step(&pair.prior.wram, &pair.current.wram)?;
-                let input = camera::input(&pair.prior.wram)?;
-                production.advance(FrameInput {
-                    borrowed: Borrowed {
-                        camera: Some(&input.frame()),
-                        ..Borrowed::default()
-                    },
-                })
-            }
+        let frames = &mut self.frames;
+        match &self.recipe {
+            InputContext::DoorVisits { tape, .. } => advance_door_visit(production, tape, cut),
+            InputContext::ShotDrawing { content, tape } => preceding(&mut frames.cache, cut)
+                .and_then(|prior| tape.at(cut)?.advance(&prior.wram, content, production)),
+            InputContext::Camera => advance_camera(frames, production, cut),
             InputContext::Appearance(content) => {
-                let pair = self.frames.pair(cut)?;
-                appearance::validate_step(&pair.prior.wram, &pair.current.wram)?;
-                let input = appearance::input(&pair.prior.wram, content)?;
-                production.advance(FrameInput {
-                    borrowed: Borrowed {
-                        appearance: Some((&input, appearance::sounds_waiting(&pair.prior.wram)?)),
-                        ..Borrowed::default()
-                    },
-                })
+                advance_appearance(frames, content, production, cut)
             }
-            InputContext::Progress => {
-                let input = progress::input(&record(&mut self.frames.cache, cut)?);
-                production.advance(input.as_slice().into())
-            }
-            InputContext::ColourEffects(_) => production.advance(
-                SceneFrame::Zebes(super::zebes::cadence(&record(&mut self.frames.cache, cut)?))
-                    .into(),
-            ),
+            InputContext::Progress => advance_progress(frames, production, cut),
+            InputContext::ColourEffects(_) => advance_colours(frames, production, cut),
             InputContext::Explosion { .. } | InputContext::Departure => {
-                let pair = self.frames.pair(cut)?;
-                let timing = super::explosion::timing(&pair.prior, pair.current)?;
-                production.advance(
-                    SceneFrame::Departure(&game::production::played::departure::Input::Scene(
-                        timing,
-                    ))
-                    .into(),
-                )
+                advance_departure(frames, production, cut)
             }
-        };
-        outputs.map_err(|fault| production_failure(cut, fault))
+        }
     }
+}
+
+fn advanced(
+    outputs: Result<ProductionOutputs, game::production::ProductionFault>,
+    cut: u64,
+) -> Result<ProductionOutputs, Outcome> {
+    outputs.map_err(|fault| production_failure(cut, fault))
+}
+
+fn advance_progress(
+    frames: &mut Frames,
+    production: &mut Production,
+    cut: u64,
+) -> Result<ProductionOutputs, Outcome> {
+    let input = progress::input(&record(&mut frames.cache, cut)?);
+    advanced(production.advance(input.as_slice().into()), cut)
+}
+
+fn advance_colours(
+    frames: &mut Frames,
+    production: &mut Production,
+    cut: u64,
+) -> Result<ProductionOutputs, Outcome> {
+    let cadence = super::zebes::cadence(&record(&mut frames.cache, cut)?);
+    advanced(production.advance(SceneFrame::Zebes(cadence).into()), cut)
+}
+
+fn advance_door_visit(
+    production: &mut Production,
+    tape: &CutTape<weapons::Input>,
+    cut: u64,
+) -> Result<ProductionOutputs, Outcome> {
+    let input = tape.at(cut)?;
+    advanced(
+        production.advance(
+            game::production::weapons::Opportunity {
+                input: &input.update,
+                world: &input.world,
+                contacts: &input.opportunities,
+            }
+            .into(),
+        ),
+        cut,
+    )
+}
+
+fn advance_camera(
+    frames: &mut Frames,
+    production: &mut Production,
+    cut: u64,
+) -> Result<ProductionOutputs, Outcome> {
+    let pair = frames.pair(cut)?;
+    camera::validate_step(&pair.prior.wram, &pair.current.wram)?;
+    let input = camera::input(&pair.prior.wram)?;
+    advanced(
+        production.advance(FrameInput {
+            borrowed: Borrowed {
+                camera: Some(&input.frame()),
+                ..Borrowed::default()
+            },
+        }),
+        cut,
+    )
+}
+
+fn advance_appearance(
+    frames: &mut Frames,
+    content: &appearance::Content,
+    production: &mut Production,
+    cut: u64,
+) -> Result<ProductionOutputs, Outcome> {
+    let pair = frames.pair(cut)?;
+    appearance::validate_step(&pair.prior.wram, &pair.current.wram)?;
+    let input = appearance::input(&pair.prior.wram, content)?;
+    advanced(
+        production.advance(FrameInput {
+            borrowed: Borrowed {
+                appearance: Some((&input, appearance::sounds_waiting(&pair.prior.wram)?)),
+                ..Borrowed::default()
+            },
+        }),
+        cut,
+    )
+}
+
+fn advance_departure(
+    frames: &mut Frames,
+    production: &mut Production,
+    cut: u64,
+) -> Result<ProductionOutputs, Outcome> {
+    let pair = frames.pair(cut)?;
+    let timing = super::explosion::timing(&pair.prior, pair.current)?;
+    advanced(
+        production.advance(
+            SceneFrame::Departure(&game::production::played::departure::Input::Scene(timing))
+                .into(),
+        ),
+        cut,
+    )
 }
 
 impl Expected {

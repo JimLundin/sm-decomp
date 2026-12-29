@@ -235,15 +235,17 @@ fn admit(
         SceneContent::Zebes(Box::new(content)),
         game::production::Rules::default(),
     )
-    .map_err(|fault| {
-        data_failure(
-            Some(cut),
-            &format!(
-                "flight production admission {}",
-                crate::replay::failure_text(&fault)
-            ),
-        )
-    })
+    .map_err(|fault| admission_failure(cut, &fault))
+}
+
+fn admission_failure(cut: u64, fault: &game::production::AdmissionFault) -> Outcome {
+    data_failure(
+        Some(cut),
+        &format!(
+            "flight production admission {}",
+            crate::replay::failure_text(fault)
+        ),
+    )
 }
 
 pub(crate) const fn cadence(record: &FrameRecord) -> Cut {

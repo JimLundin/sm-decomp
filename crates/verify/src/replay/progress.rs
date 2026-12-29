@@ -2,8 +2,9 @@ use super::{compare::Observation, data_failure, result::Outcome};
 use core::num::Wrapping;
 use oracle_record::FrameRecord;
 use session::progress::{
-    DoorId, Inventory, LocationId, MapStatus, Progress, Report, ZebetiteCount,
+    DoorId, Inventory, LocationId, MapStatus, Progress, Remembered, Report, ZebetiteCount,
 };
+use std::collections::BTreeSet;
 use types::supplies::{Ammo, Reserve, ReserveMode, Stock, Supplies};
 use types::{Area, Beam, BossKind, Event, Item, Membership, Set, StationId, WholeEnergy};
 
@@ -233,20 +234,20 @@ fn decode_ammunition(wram: &[u8]) -> Result<enum_map::EnumMap<Ammo, Stock>, Outc
 }
 
 pub(crate) fn decode(wram: &[u8]) -> Result<Progress, Outcome> {
-    let initial = Progress::default();
-    let mut progress = Progress {
-        inventory: decode_inventory(wram)?,
-        ..initial
-    };
-    for &EventBit { index, event, .. } in EVENTS {
-        if bit(wram, 0xD820, index)? != 0 {
-            progress.events.insert(event);
-        } else {
-            progress.events.remove(event);
-        }
-    }
-    progress.zebetites = ZebetiteCount::new(u16::from((byte(wram, 0xD820)? >> 3) & 7))
+    let inventory = decode_inventory(wram)?;
+    let events = EVENTS
+        .iter()
+        .map(|&EventBit { index, event, .. }| recorded_event(wram, index, event))
+        .filter_map(Result::transpose)
+        .collect::<Result<Set<Event>, Outcome>>()?;
+    let zebetites = ZebetiteCount::new(u16::from((byte(wram, 0xD820)? >> 3) & 7))
         .ok_or_else(|| data_failure(None, "progress zebetite count"))?;
+    let mut progress = Progress {
+        inventory,
+        events,
+        zebetites,
+        ..Progress::default()
+    };
     for (index, area) in AREAS.into_iter().enumerate() {
         progress.defeated[area] = flags(
             u16::from(byte(wram, 0xD828_usize.saturating_add(index))?),
@@ -257,34 +258,57 @@ pub(crate) fn decode(wram: &[u8]) -> Result<Progress, Outcome> {
             0xFF => MapStatus::Downloaded,
             _ => MapStatus::OnArrival,
         };
-        stations(wram, index, |station| {
-            let _ = progress.stations[area].insert(station);
-        })?;
+        progress.stations[area] = stations(wram, index)?;
     }
-    for index in 0..512 {
-        if bit(wram, 0xD870, index)? != 0 {
-            let _ = progress.emptied.0.insert(LocationId(index));
-        }
-        if bit(wram, 0xD8B0, index)? != 0 {
-            let _ = progress.opened.0.insert(DoorId(index));
-        }
-    }
-    progress.items_placed = Wrapping(word(wram, 0xD91A)?);
-    Ok(progress)
+    let places = (0..512)
+        .map(|index| recorded_place(wram, index))
+        .collect::<Result<Vec<RecordedPlace>, Outcome>>()?;
+    Ok(Progress {
+        emptied: Remembered(places.iter().filter_map(|place| place.emptied).collect()),
+        opened: Remembered(places.iter().filter_map(|place| place.opened).collect()),
+        items_placed: Wrapping(word(wram, 0xD91A)?),
+        ..progress
+    })
 }
 
-fn stations(wram: &[u8], index: usize, mut insert: impl FnMut(StationId)) -> Result<(), Outcome> {
-    for station in 0..8 {
-        if bit(
-            wram,
-            0xD8F8_usize.saturating_add(index.saturating_mul(2)),
-            station,
-        )? != 0
-        {
-            insert(StationId(station));
-        }
-    }
-    Ok(())
+fn recorded_event(wram: &[u8], index: u16, event: Event) -> Result<Option<Event>, Outcome> {
+    Ok(match bit(wram, 0xD820, index)? {
+        0 => None,
+        _ => Some(event),
+    })
+}
+
+struct RecordedPlace {
+    emptied: Option<LocationId>,
+    opened: Option<DoorId>,
+}
+
+fn recorded_place(wram: &[u8], index: u16) -> Result<RecordedPlace, Outcome> {
+    Ok(RecordedPlace {
+        emptied: match bit(wram, 0xD870, index)? {
+            0 => None,
+            _ => Some(LocationId(index)),
+        },
+        opened: match bit(wram, 0xD8B0, index)? {
+            0 => None,
+            _ => Some(DoorId(index)),
+        },
+    })
+}
+
+fn stations(wram: &[u8], index: usize) -> Result<BTreeSet<StationId>, Outcome> {
+    (0..8)
+        .map(|station| recorded_station(wram, index, station))
+        .filter_map(Result::transpose)
+        .collect()
+}
+
+fn recorded_station(wram: &[u8], index: usize, station: u16) -> Result<Option<StationId>, Outcome> {
+    let base = 0xD8F8_usize.saturating_add(index.saturating_mul(2));
+    Ok(match bit(wram, base, station)? {
+        0 => None,
+        _ => Some(StationId(station)),
+    })
 }
 
 pub(crate) fn validate_watches(watched: &[u32]) -> Result<(), Outcome> {
@@ -305,38 +329,46 @@ pub(crate) fn input(record: &FrameRecord) -> Vec<Report> {
 }
 
 pub(crate) fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
-    let mut observations = EVENTS
+    let events = EVENTS
         .iter()
-        .map(|&EventBit { index, label, .. }| {
-            let membership = match bit(wram, 0xD820, index)? {
-                0 => Membership::Absent,
-                _ => Membership::Present,
-            };
-            Observation::encoded(&format!("progress.events.{label}"), &membership)
-        })
-        .collect::<Result<Vec<_>, Outcome>>()?;
-    observations.push(Observation::quantity(
+        .map(|event| recorded_membership(wram, event))
+        .collect::<Result<Vec<Observation>, Outcome>>()?;
+    let zebetites = Observation::quantity(
         "progress.zebetites",
         i64::from((byte(wram, 0xD820)? >> 3) & 7),
-    ));
-    Ok(observations)
+    );
+    Ok(Vec::from_iter(events.into_iter().chain([zebetites])))
+}
+
+fn recorded_membership(
+    wram: &[u8],
+    &EventBit { index, label, .. }: &EventBit,
+) -> Result<Observation, Outcome> {
+    let membership = match bit(wram, 0xD820, index)? {
+        0 => Membership::Absent,
+        _ => Membership::Present,
+    };
+    Observation::encoded(&format!("progress.events.{label}"), &membership)
 }
 
 pub(crate) fn actual(progress: &Progress) -> Result<Vec<Observation>, Outcome> {
-    let mut observations = EVENTS
+    let events = EVENTS
         .iter()
-        .map(|&EventBit { event, label, .. }| {
-            let membership = if progress.events.contains(event) {
-                Membership::Present
-            } else {
-                Membership::Absent
-            };
-            Observation::encoded(&format!("progress.events.{label}"), &membership)
-        })
-        .collect::<Result<Vec<_>, Outcome>>()?;
-    observations.push(Observation::quantity(
-        "progress.zebetites",
-        i64::from(progress.zebetites.get()),
-    ));
-    Ok(observations)
+        .map(|event| modelled_membership(progress, event))
+        .collect::<Result<Vec<Observation>, Outcome>>()?;
+    let zebetites =
+        Observation::quantity("progress.zebetites", i64::from(progress.zebetites.get()));
+    Ok(Vec::from_iter(events.into_iter().chain([zebetites])))
+}
+
+fn modelled_membership(
+    progress: &Progress,
+    &EventBit { event, label, .. }: &EventBit,
+) -> Result<Observation, Outcome> {
+    let membership = if progress.events.contains(event) {
+        Membership::Present
+    } else {
+        Membership::Absent
+    };
+    Observation::encoded(&format!("progress.events.{label}"), &membership)
 }

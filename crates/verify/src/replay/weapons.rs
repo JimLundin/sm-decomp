@@ -109,9 +109,7 @@ pub(crate) fn ordinary_input(
     let world = terrain(wram)?;
     let opportunities = slots
         .enumerate()
-        .map(|(occurrence, slot)| {
-            opportunity(wram, occurrence, usize::from(slot), content.door_radius)
-        })
+        .map(|(occurrence, slot)| opportunity(wram, occurrence, slot, content.door_radius))
         .collect::<Result<Vec<DoorOpportunity>, Outcome>>()?;
     Ok(Input {
         update,
@@ -279,16 +277,16 @@ pub(crate) fn terrain(wram: &[u8]) -> Result<QuietBeamWorld, Outcome> {
 fn opportunity(
     wram: &[u8],
     occurrence: usize,
-    slot: usize,
+    slot: u8,
     radius: types::Radius,
 ) -> Result<DoorOpportunity, Outcome> {
-    let offset = slot.saturating_mul(64);
+    let offset = usize::from(slot).saturating_mul(64);
     let w = |at: usize| word(wram, at.saturating_add(offset));
     watched_door(wram, offset)?;
     let door = door_contact(wram, offset, radius)?;
     Ok(DoorOpportunity {
         occurrence: ActorOccurrence(occurrence),
-        actor: ActorSlotIdentity(u8::try_from(slot).map_err(|_| data_failure(None, "actor slot"))?),
+        actor: ActorSlotIdentity(slot),
         door,
         conditions: collision::ContactConditions {
             actor_updates: match word(wram, 0x0e4c)? {
