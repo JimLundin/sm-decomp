@@ -55,7 +55,7 @@ fn far_door() -> CeresDoor {
         Phase::Open,
         2,
         Pair {
-            x: Wrapping(her.x.pixel().0.wrapping_add(200)),
+            x: her.x.pixel() + Wrapping(200),
             y: her.y.pixel(),
         },
     )
