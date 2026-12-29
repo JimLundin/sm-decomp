@@ -123,15 +123,14 @@ fn tilesets_come_back_from_the_content_codec_as_they_went_in() {
     let blank = [0; 8];
     let marked = [0, 0, 0, 0, 0, 15, 0, 0];
     let tile = Tile([blank, blank, marked, blank, blank, blank, blank, blank]);
-    let look = BlockLook::from_cells(
-        [Cell {
-            tile: TileRef(0x3ff),
-            palette: PaletteRow(7),
-            priority: BackgroundPriority::Front,
-            flip_x: AxisFlip::Normal,
-            flip_y: AxisFlip::Reversed,
-        }; 4],
-    );
+    let cell = Cell {
+        tile: TileRef(0x3ff),
+        palette: PaletteRow(7),
+        priority: BackgroundPriority::Front,
+        flip_x: AxisFlip::Normal,
+        flip_y: AxisFlip::Reversed,
+    };
+    let look = BlockLook::from_cells([cell, cell, cell, cell]);
     let palette = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x801f];
     let tilesets = Tilesets {
         shared: SharedElements {
