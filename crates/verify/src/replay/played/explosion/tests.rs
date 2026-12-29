@@ -32,7 +32,7 @@ fn shaft_bg2_scroll_reaches_the_station_and_flight() {
     );
     let prepared = rows.record(518).unwrap();
     let video = &room.view().unwrap().video.video;
-    super::super::room_video::compare_shaft_bg2_scroll(video, &prepared, 13_311).unwrap();
+    super::super::room_video::compare_shaft_scroll(video, &prepared, 13_311).unwrap();
 
     let mut shaft = super::shaft::seed(&sources.rom, &prepared).unwrap();
     copy_bg2_scroll(&mut shaft.world, video);

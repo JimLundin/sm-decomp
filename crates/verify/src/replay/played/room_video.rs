@@ -325,7 +325,7 @@ fn compare_placed(
         fields.expected.push(native);
         fields.actual.push(published);
         if room.standard_objects().is_some() {
-            compare_shaft_bg2_scroll(&room.video, frame.current, frame.cut)?;
+            compare_shaft_scroll(&room.video, frame.current, frame.cut)?;
         }
     }
     if frame.witnesses.front_end()?.is_hud_visible(frame.place) {
@@ -372,7 +372,7 @@ fn published_art(
     }
 }
 
-pub(crate) fn compare_shaft_bg2_scroll(
+pub(crate) fn compare_shaft_scroll(
     video: &Video,
     record: &FrameRecord,
     cut: u64,
@@ -625,12 +625,12 @@ fn check_overrun_latch(
     let mut wrapped = Video::clone(&run.view()?.video.video);
     wrapped.batch.registers.scroll[1] = shifted(wrapped.batch.registers.scroll[1]);
     wrapped.committed.scroll[1] = shifted(wrapped.committed.scroll[1]);
-    compare_shaft_bg2_scroll(&wrapped, current, cut)?;
+    compare_shaft_scroll(&wrapped, current, cut)?;
 
     let [x, y] = turn.previous.ppu.bg_scroll[1];
     wrapped.committed.scroll[1] = game::state::video::Scroll { x, y };
     assert_eq!(
-        compare_shaft_bg2_scroll(&wrapped, current, cut),
+        compare_shaft_scroll(&wrapped, current, cut),
         Err(Outcome::Difference {
             cut,
             field: "room-video.shaft-bg2-scroll".into()
@@ -666,7 +666,7 @@ fn shaft_slide_latches_back_scroll_on_an_overrun() -> Result<(), super::Outcome>
         };
         let direct = run.step_with_outputs(&turn)?;
         let room = run.view()?.video;
-        compare_shaft_bg2_scroll(&room.video, &current, cut)?;
+        compare_shaft_scroll(&room.video, &current, cut)?;
         let prepared = room.picture.prepared;
         assert_eq!(
             shaft_back_offset([prepared.x.0, prepared.y.0]),

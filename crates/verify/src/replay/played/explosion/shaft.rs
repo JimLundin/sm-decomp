@@ -195,7 +195,7 @@ pub(crate) fn check(
     if explosion::opening(current)? == explosion::Opening::Pending
         || explosion::opening(previous)? == explosion::Opening::Pending
     {
-        super::super::room_video::compare_shaft_bg2_scroll(video, current, cut)?;
+        super::super::room_video::compare_shaft_scroll(video, current, cut)?;
     }
     let expected =
         blackout::observe::expected(previous, current, blackout::Entry::Suspended)?.fields;
