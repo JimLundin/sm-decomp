@@ -345,6 +345,30 @@ impl WriteRow {
         named(word)
     }
 
+    fn check_place(&self, write: &SpritePlacedPiece, ahead: u16, table: TableSize) {
+        if let Some(piece) = self.piece {
+            assert_eq!(
+                write.piece.0,
+                piece.strict_add(usize::from(ahead)),
+                "piece index for {write:?}"
+            );
+        }
+        assert_eq!(
+            Destination::observed(write.placement),
+            self.destination(ahead, table)
+                .expect("a write is either at a slot or beyond the end"),
+            "destination for {write:?}"
+        );
+        assert_eq!(
+            write.decoded.encoded_position(),
+            (self.column, self.row),
+            "encoded position for {write:?}"
+        );
+        if let Some(decoded) = self.decoded() {
+            assert_eq!(write.decoded, decoded, "decoded place for {write:?}");
+        }
+    }
+
     fn destination(&self, ahead: u16, table: TableSize) -> Option<Destination> {
         match (self.at, self.beyond) {
             (Some(at), None) => Some(Destination::Slot(
@@ -384,27 +408,7 @@ fn check_writes(
     {
         let write = observed.next().expect("missing sprite write");
         assert_eq!(write.request.0, row.request, "request index for {write:?}");
-        if let Some(piece) = row.piece {
-            assert_eq!(
-                write.piece.0,
-                piece.strict_add(usize::from(ahead)),
-                "piece index for {write:?}"
-            );
-        }
-        assert_eq!(
-            Destination::observed(write.placement),
-            row.destination(ahead, table)
-                .expect("a write is either at a slot or beyond the end"),
-            "destination for {write:?}"
-        );
-        assert_eq!(
-            write.decoded.encoded_position(),
-            (row.column, row.row),
-            "encoded position for {write:?}"
-        );
-        if let Some(decoded) = row.decoded() {
-            assert_eq!(write.decoded, decoded, "decoded place for {write:?}");
-        }
+        row.check_place(write, ahead, table);
         assert_eq!(
             write.mode,
             row.mode(requests[row.request].placing),
@@ -542,6 +546,17 @@ impl WriteExpectations {
         requests: &[SpriteDrawRequest<'_>],
     ) -> Result<Vec<SpriteRequestOutcome>, OutcomeFault> {
         let mut entries = Vec::from_iter((0..requests.len()).map(|_| RequestExpectation::EMPTY));
+        self.reject(&mut entries)?;
+        self.count(writes, &mut entries)?;
+        entries
+            .into_iter()
+            .zip(requests)
+            .enumerate()
+            .map(|(index, (entry, request))| entry.outcome(index, request))
+            .collect()
+    }
+
+    fn reject(&self, entries: &mut [RequestExpectation]) -> Result<(), OutcomeFault> {
         let missing = self.missing_layers.iter().map(|&request| RequestRejection {
             request,
             status: RequestExpectation::MissingLayer,
@@ -556,6 +571,14 @@ impl WriteExpectations {
                 .ok_or(OutcomeFault::UnknownRequest(request))?;
             entry.reject(request, status)?;
         }
+        Ok(())
+    }
+
+    fn count(
+        &self,
+        writes: &[WriteRow],
+        entries: &mut [RequestExpectation],
+    ) -> Result<(), OutcomeFault> {
         let written = writes.iter().map(|row| PieceContribution {
             request: row.request,
             kind: PieceExpectation::Written,
@@ -582,12 +605,7 @@ impl WriteExpectations {
                 .ok_or(OutcomeFault::UnknownRequest(request))?
                 .pieces(request, kind, count)?;
         }
-        entries
-            .into_iter()
-            .zip(requests)
-            .enumerate()
-            .map(|(index, (entry, request))| entry.outcome(index, request))
-            .collect()
+        Ok(())
     }
 }
 

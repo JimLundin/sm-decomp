@@ -154,19 +154,8 @@ fn starting(start: &Start) -> BackgroundPicture {
     }
 }
 
-fn run_cut(id: &str, number: usize, picture: &mut BackgroundPicture, cut: &Cut) {
-    let at = format!("{id} cut {number}");
-    if matches!(cut.checkpoint, Some(Checkpoint::Restore)) {
-        *picture = restored(picture);
-    }
-    let request = picture.step(&picture_cut(cut));
-    if let Some(alignment) = cut.after_alignment {
-        assert_eq!(picture.alignment, FrontAlignment(pixels(alignment)), "{at}");
-    }
-    let anchor = cut.after_anchor.map(|anchor| ShaftAnchor(pixels(anchor)));
-    assert_eq!(picture.anchor, anchor, "{at}: anchor");
-    let placed: Vec<FrontLine> = cut
-        .placed
+fn placed_lines(cut: &Cut) -> Vec<FrontLine> {
+    cut.placed
         .iter()
         .map(|&(axis, [source_x, source_y], [x, y])| FrontLine {
             source: Pair {
@@ -178,13 +167,30 @@ fn run_cut(id: &str, number: usize, picture: &mut BackgroundPicture, cut: &Cut) 
                 first_block: Pair { x, y },
             },
         })
-        .collect();
-    assert_eq!(request.front_lines, placed, "{at}: placed lines");
-    let back = match cut.back.as_deref() {
+        .collect()
+}
+
+fn prepared_back(cut: &Cut, at: &str) -> Option<Pair<Px>> {
+    match cut.back.as_deref() {
         None | Some([]) => None,
         Some(&[x, y]) => Some(pixels([x, y])),
         Some(other) => panic!("{at}: back {other:?} is no pair"),
-    };
+    }
+}
+
+fn run_cut(id: &str, number: usize, picture: &mut BackgroundPicture, cut: &Cut) {
+    let at = format!("{id} cut {number}");
+    if matches!(cut.checkpoint, Some(Checkpoint::Restore)) {
+        *picture = restored(picture);
+    }
+    let request = picture.step(&picture_cut(cut));
+    if let Some(alignment) = cut.after_alignment {
+        assert_eq!(picture.alignment, FrontAlignment(pixels(alignment)), "{at}");
+    }
+    let anchor = cut.after_anchor.map(|anchor| ShaftAnchor(pixels(anchor)));
+    assert_eq!(picture.anchor, anchor, "{at}: anchor");
+    assert_eq!(request.front_lines, placed_lines(cut), "{at}: placed lines");
+    let back = prepared_back(cut, &at);
     assert_eq!(request.back.prepared, back, "{at}: prepared back scroll");
     assert_eq!(
         request.back.publishable,

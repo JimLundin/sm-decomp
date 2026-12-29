@@ -448,7 +448,11 @@ fn assert_dispatch(DispatchCase { way_out, recipient }: DispatchCase) {
     .unwrap();
     assert_dispatch_events(&resumed_report, recipient, FirstWork::NextNewWork, 0);
     assert_eq!(prior_state.pass(), OpeningMusicPass::AwaitingDispatchEnd);
-    let restored_state = restore_music(&prior_state);
+    assert_restored_dispatch(&prior_state, recipient);
+}
+
+fn assert_restored_dispatch(prior_state: &OpeningMusicState, recipient: OpeningRecipient) {
+    let restored_state = restore_music(prior_state);
     let wrong = if recipient.mode() == Mode::Arrival {
         Mode::Rooms
     } else {
@@ -673,6 +677,11 @@ fn flight_service(state: &mut OpeningMusicState) {
 
 #[test]
 fn an_untrusted_restore_refuses_before_touching_any_owner() {
+    refuse_forged_continuation();
+    refuse_flight_restore();
+}
+
+fn refuse_forged_continuation() {
     let loading = MusicRequestCheckpoint {
         active: Some(ActiveMusicChange::LoadingSet),
         set: Some(MusicSet::TITLE),
@@ -681,7 +690,6 @@ fn an_untrusted_restore_refuses_before_touching_any_owner() {
         left_behind: MusicQueueSize::EMPTY,
         hold: MusicEffectHold::FULL,
     };
-    let idle = OpeningMusicState::POWER_ON;
     let loaded = OpeningMusicState::admit(
         OpeningMusicCheckpoint {
             music: loading,
@@ -701,7 +709,10 @@ fn an_untrusted_restore_refuses_before_touching_any_owner() {
         saved.restore(&bank()),
         Err(OpeningCutRefusal::InvalidContinuation)
     );
+}
 
+fn refuse_flight_restore() {
+    let idle = OpeningMusicState::POWER_ON;
     let flight = OpeningMusicState::admit(
         OpeningMusicCheckpoint {
             music: idle.music().checkpoint(),

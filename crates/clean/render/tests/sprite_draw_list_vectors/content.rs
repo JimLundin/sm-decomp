@@ -232,6 +232,10 @@ impl DefaultVector {
         let plan = frame(Rules::REFERENCE, &SpriteFrameOrder::only(layer), &[request]);
         assert_eq!(plan.writes.len(), 1, "{}: expected one write", self.id);
         let [write] = plan.writes.as_array::<1>().expect("expected one write");
+        self.check_write(write);
+    }
+
+    fn check_write(&self, write: &SpritePlacedPiece) {
         assert_eq!(
             super::Destination::observed(write.placement),
             super::Destination::Slot(self.write.at),
@@ -408,14 +412,15 @@ impl FigureContent {
             .iter()
             .map(|piece| piece.look.picture)
             .collect();
-        let boxes: Vec<[i16; 4]> = figure
-            .contact_boxes()
-            .iter()
-            .copied()
-            .map(Into::into)
-            .collect();
+        let boxes = contact_boxes(figure);
         assert_eq!(pictures, art.expected_pictures, "{}", self.id);
         assert_eq!(boxes, art.expected_boxes, "{}", self.id);
+        self.check_outside_window(figure);
+        let bounds = contact_boxes(figure);
+        assert_eq!(bounds, art.expected_boxes, "{}", self.id);
+    }
+
+    fn check_outside_window(&self, figure: &SpriteFigure) {
         let contained = SpriteSpan::new(0, 0).unwrap();
         let layer = SpriteLayer::SceneObjects;
         let request = SpriteDrawRequest {
@@ -433,14 +438,16 @@ impl FigureContent {
             "{}",
             self.id
         );
-        let bounds: Vec<[i16; 4]> = figure
-            .contact_boxes()
-            .iter()
-            .copied()
-            .map(Into::into)
-            .collect();
-        assert_eq!(bounds, art.expected_boxes, "{}", self.id);
     }
+}
+
+fn contact_boxes(figure: &SpriteFigure) -> Vec<[i16; 4]> {
+    figure
+        .contact_boxes()
+        .iter()
+        .copied()
+        .map(Into::into)
+        .collect()
 }
 
 #[derive(Deserialize)]
@@ -653,8 +660,36 @@ struct MaximumFigureCase {
     writes: usize,
 }
 
-#[test]
-fn a_maximum_figure_keeps_exact_piece_counts() {
+fn maximum_cases(clip: SpriteClip, placing: Placing) -> [MaximumFigureCase; 4] {
+    [
+        MaximumFigureCase {
+            placing: Placing::Wrapping,
+            clip,
+            outcome: counts(0, 65_535, 0, 0),
+            writes: 65_535,
+        },
+        MaximumFigureCase {
+            placing: Placing::Capped,
+            clip,
+            outcome: counts(0, 16, 65_519, 0),
+            writes: 16,
+        },
+        MaximumFigureCase {
+            placing: Placing::Lone,
+            clip,
+            outcome: counts(0, 17, 0, 65_518),
+            writes: 17,
+        },
+        MaximumFigureCase {
+            placing,
+            clip: SpriteClip::LeavesOut(SpriteSpan::new(1, 1).unwrap()),
+            outcome: counts(65_535, 0, 0, 0),
+            writes: 0,
+        },
+    ]
+}
+
+fn maximum_figure() -> SpriteFigure {
     let piece = plain_piece();
     let maximum = usize::from(u16::MAX);
     let geometry = ContactBoxOffsets::new(0, 0, 0, 0).unwrap();
@@ -678,38 +713,18 @@ fn a_maximum_figure_keeps_exact_piece_counts() {
         None
     );
     assert_eq!(figure.contact_boxes(), &[geometry]);
+    figure
+}
 
+#[test]
+fn a_maximum_figure_keeps_exact_piece_counts() {
+    let figure = maximum_figure();
     let layer = SpriteLayer::SceneObjects;
     let order = SpriteFrameOrder::only(layer);
     let rules = rules(Some(16));
     let request =
         SpriteDrawRequest::unclipped(layer, &figure, Pair { x: 0, y: 0 }, Placing::Wrapping);
-    let cases = [
-        MaximumFigureCase {
-            placing: Placing::Wrapping,
-            clip: request.clip,
-            outcome: counts(0, 65_535, 0, 0),
-            writes: 65_535,
-        },
-        MaximumFigureCase {
-            placing: Placing::Capped,
-            clip: request.clip,
-            outcome: counts(0, 16, 65_519, 0),
-            writes: 16,
-        },
-        MaximumFigureCase {
-            placing: Placing::Lone,
-            clip: request.clip,
-            outcome: counts(0, 17, 0, 65_518),
-            writes: 17,
-        },
-        MaximumFigureCase {
-            placing: request.placing,
-            clip: SpriteClip::LeavesOut(SpriteSpan::new(1, 1).unwrap()),
-            outcome: counts(65_535, 0, 0, 0),
-            writes: 0,
-        },
-    ];
+    let cases = maximum_cases(request.clip, request.placing);
     for MaximumFigureCase {
         placing,
         clip,

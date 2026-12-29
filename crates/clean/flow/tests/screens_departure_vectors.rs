@@ -478,12 +478,19 @@ fn check_openings(id: &str, turns: &[Turn]) {
 
 const LAST_STATION_PICTURE: &str = "final station blank";
 
-#[test]
-fn the_station_reports_its_end_and_the_next_cut_starts_the_flight() {
-    let mut state = station_underway();
-    let mut random = SEED;
+fn zebes_hand_on() -> HandOn<WholeEnergy, Origin> {
+    hands_on(&HandsOn {
+        finished: 753,
+        energy: 27,
+        subtitles: SubtitleChoice::WithJapanese,
+        places: Some(PlacesName::LightInPlace3),
+        destination: NamedStart::LandingSite,
+    })
+}
+
+fn end_station(state: &mut DepartureState, random: &mut RandomSequence) {
     let last = schedule_scene_cut::<WholeEnergy, Origin>(
-        &state,
+        state,
         SceneObservation::Station(StationObservation::Stage(StationStage::Running)),
     );
     assert_eq!(last.owner(), CutOwner::Station);
@@ -494,21 +501,22 @@ fn the_station_reports_its_end_and_the_next_cut_starts_the_flight() {
         Publication::Publish(LAST_STATION_PICTURE)
     );
     let ended = finish_scene_cut(
-        &mut state,
-        &mut random,
+        state,
+        random,
         last,
         WorkDone::without_request(CutEnd::Finished),
     );
     assert_eq!(ended, CutTaken::Station(RandomDraw::Drawn));
     assert_eq!(state.scene, DepartureScene::Station(StationCuts::Underway));
+}
 
-    let pending = hands_on(&HandsOn {
-        finished: 753,
-        energy: 27,
-        subtitles: SubtitleChoice::WithJapanese,
-        places: Some(PlacesName::LightInPlace3),
-        destination: NamedStart::LandingSite,
-    });
+#[test]
+fn the_station_reports_its_end_and_the_next_cut_starts_the_flight() {
+    let mut state = station_underway();
+    let mut random = SEED;
+    end_station(&mut state, &mut random);
+
+    let pending = zebes_hand_on();
     let report = hand_on(Mode::Station, ModeEnd::ZebesFlightReady, pending.clone())
         .expect("the station reports that the flight is ready");
     assert_eq!(report.owner, Mode::FlightToZebes);
@@ -540,6 +548,10 @@ fn the_station_reports_its_end_and_the_next_cut_starts_the_flight() {
     assert_eq!(state.scene, DepartureScene::Flight(NamedStart::LandingSite));
     assert_eq!(random, advanced(2));
 
+    check_flight_continues(state);
+}
+
+fn check_flight_continues(state: DepartureState) {
     let continued = schedule_scene_cut::<WholeEnergy, Origin>(&state, SceneObservation::Flight);
     assert_eq!(continued.owner(), CutOwner::Flight);
     assert_eq!(continued.station_display(), None);

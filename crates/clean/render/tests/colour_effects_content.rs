@@ -36,10 +36,17 @@ struct ColourAdmissionCase {
     expected: Result<(), BrokenContent>,
 }
 
-fn colour_admission_cases() -> [ColourAdmissionCase; 11] {
-    use BrokenContent::{
-        InvalidEnding, NoColours, NoSamples, NonShowRow, PastTheLastColour, TooManySamples,
-    };
+fn colour_admission_cases() -> Vec<ColourAdmissionCase> {
+    Vec::from_iter(
+        ending_cases()
+            .into_iter()
+            .chain(row_cases())
+            .chain(sample_cases()),
+    )
+}
+
+fn ending_cases() -> [ColourAdmissionCase; 4] {
+    use BrokenContent::InvalidEnding;
 
     [
         ColourAdmissionCase {
@@ -66,6 +73,13 @@ fn colour_admission_cases() -> [ColourAdmissionCase; 11] {
             steps: Vec::from([show(1, &[1]), show(2, &[2]), Step::Goto(StepIndex(1))]),
             expected: Err(InvalidEnding),
         },
+    ]
+}
+
+fn row_cases() -> [ColourAdmissionCase; 4] {
+    use BrokenContent::{NoColours, NonShowRow, PastTheLastColour};
+
+    [
         ColourAdmissionCase {
             id: "C-program-interleaves-ends",
             width: 0,
@@ -90,6 +104,13 @@ fn colour_admission_cases() -> [ColourAdmissionCase; 11] {
             steps: repeated_shows(65_535),
             expected: Ok(()),
         },
+    ]
+}
+
+fn sample_cases() -> [ColourAdmissionCase; 3] {
+    use BrokenContent::{NoSamples, NonShowRow, TooManySamples};
+
+    [
         ColourAdmissionCase {
             id: "C-program-too-many-shows",
             width: 0,

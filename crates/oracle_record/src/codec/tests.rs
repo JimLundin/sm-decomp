@@ -16,26 +16,13 @@ fn sample() -> FrameRecord {
         joypad_reads: 3,
         wait_entry: Some(Beam { v: 200, h: 1000 }),
         scan: crate::ScanHeight::Standard,
-        cpu: CpuRegisters {
-            a: 1,
-            s: 0x1FF0,
-            k: 0x85,
-            mode: crate::CpuMode::Native,
-            ..CpuRegisters::default()
-        },
+        cpu: sample_cpu(),
         wram: std::iter::repeat_n(0x55, 0x2_0000).collect(),
         vram: (0..0x8000u16).collect(),
         cgram: std::iter::repeat_n(0x7FFF, 0x100).collect(),
         oam: std::iter::repeat_n(1, 0x220).collect(),
         sram: std::iter::repeat_n(2, 0x2000).collect(),
-        ppu: PpuRegisters {
-            inidisp: 0x0F,
-            m7: [-1, 2, -3, 4, -5, 6],
-            bg_scroll: [[1, 2], [3, 4], [5, 6], [7, 0x3FF]],
-            vtime: 31,
-            dma: [[9; 11]; 8],
-            ..PpuRegisters::default()
-        },
+        ppu: sample_ppu(),
         apu_log: Vec::from([ApuAccess {
             kind: ApuAccessKind::CpuWrite,
             port: 1,
@@ -46,6 +33,27 @@ fn sample() -> FrameRecord {
             beam: Beam { v: 1, h: 2 },
             peek: [1, 2, 3, 4],
         }]),
+    }
+}
+
+fn sample_cpu() -> CpuRegisters {
+    CpuRegisters {
+        a: 1,
+        s: 0x1FF0,
+        k: 0x85,
+        mode: crate::CpuMode::Native,
+        ..CpuRegisters::default()
+    }
+}
+
+fn sample_ppu() -> PpuRegisters {
+    PpuRegisters {
+        inidisp: 0x0F,
+        m7: [-1, 2, -3, 4, -5, 6],
+        bg_scroll: [[1, 2], [3, 4], [5, 6], [7, 0x3FF]],
+        vtime: 31,
+        dma: [[9; 11]; 8],
+        ..PpuRegisters::default()
     }
 }
 
