@@ -3,12 +3,14 @@ use types::{ControllerButton, Set};
 
 pub(crate) fn frame_end(id: &str, finished: usize, pressed: &[Vec<String>]) -> FrameEnd {
     let frame = |index| buttons(pressed.get(index));
-    match finished {
-        0 => FrameEnd::NoneFinished,
-        1 => FrameEnd::OneFinished(frame(0)),
-        2 => FrameEnd::TwoFinished([frame(0), frame(1)]),
-        other => panic!("{id}: {other} finished frames"),
-    }
+    let found = match finished {
+        0 => Some(FrameEnd::NoneFinished),
+        1 => Some(FrameEnd::OneFinished(frame(0))),
+        2 => Some(FrameEnd::TwoFinished([frame(0), frame(1)])),
+        _ => None,
+    };
+    assert_ne!(found, None, "{id}: {finished} finished frames");
+    found.expect("finished frames")
 }
 
 fn buttons(names: Option<&Vec<String>>) -> Set<ControllerButton> {

@@ -153,15 +153,22 @@ fn rules(record: &RulesRecord) -> Rules {
 }
 
 fn state(record: &StateRecord, rules: Rules) -> PowerOnState {
-    let position = match (&record.stage, record.hold_left) {
-        (StageRecord::BeforeLogo, None) => BEFORE_LOGO,
-        (StageRecord::Brightening, None) => BRIGHTENING,
-        (StageRecord::Held, Some(left)) => rules.logo_hold_at(left).expect("an admitted hold"),
-        (StageRecord::Dimming, None) => DIMMING,
-        (StageRecord::SoundLoading, None) => SOUND_LOADING,
-        (StageRecord::Settling, None) => SETTLING,
-        _ => panic!("hold_left is given with \"held\" and only then"),
+    let found = match (&record.stage, record.hold_left) {
+        (StageRecord::BeforeLogo, None) => Some(BEFORE_LOGO),
+        (StageRecord::Brightening, None) => Some(BRIGHTENING),
+        (StageRecord::Held, Some(left)) => {
+            Some(rules.logo_hold_at(left).expect("an admitted hold"))
+        }
+        (StageRecord::Dimming, None) => Some(DIMMING),
+        (StageRecord::SoundLoading, None) => Some(SOUND_LOADING),
+        (StageRecord::Settling, None) => Some(SETTLING),
+        _ => None,
     };
+    assert_ne!(
+        found, None,
+        "hold_left is given with \"held\" and only then"
+    );
+    let position = found.expect("hold_left is given with held and only then");
     PowerOnState {
         position,
         screen: record.screen.light(),
@@ -234,15 +241,17 @@ fn check_state(actual: PowerOnState, wanted: &StateRecord, rules: Rules, id: &st
 }
 
 fn stage_at(position: Cursor, hold_left: Option<LogoHoldFrames>) -> StageRecord {
-    match position {
-        BEFORE_LOGO => StageRecord::BeforeLogo,
-        BRIGHTENING => StageRecord::Brightening,
-        DIMMING => StageRecord::Dimming,
-        SOUND_LOADING => StageRecord::SoundLoading,
-        SETTLING => StageRecord::Settling,
-        _ if hold_left.is_some() => StageRecord::Held,
-        _ => panic!("unrecognized boot position {position:?}"),
-    }
+    let found = match position {
+        BEFORE_LOGO => Some(StageRecord::BeforeLogo),
+        BRIGHTENING => Some(StageRecord::Brightening),
+        DIMMING => Some(StageRecord::Dimming),
+        SOUND_LOADING => Some(StageRecord::SoundLoading),
+        SETTLING => Some(StageRecord::Settling),
+        _ if hold_left.is_some() => Some(StageRecord::Held),
+        _ => None,
+    };
+    assert_ne!(found, None, "unrecognized boot position {position:?}");
+    found.expect("unrecognized boot position")
 }
 
 fn frame(work: CutEnd, upload: Option<DriverUpload>) -> PowerOnFrame {

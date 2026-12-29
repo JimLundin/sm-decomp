@@ -89,11 +89,13 @@ struct ScreenRow {
 impl ScreenRow {
     fn screen(&self) -> ScreenLight {
         let brightness = Level::new(self.level).unwrap();
-        match self.light.as_str() {
-            "blank" => ScreenLight::Blank(brightness),
-            "lit" => ScreenLight::Lit(brightness),
-            other => panic!("unknown screen {other}"),
-        }
+        let found = match self.light.as_str() {
+            "blank" => Some(ScreenLight::Blank(brightness)),
+            "lit" => Some(ScreenLight::Lit(brightness)),
+            _ => None,
+        };
+        assert_ne!(found, None, "unknown screen {}", self.light);
+        found.expect("unknown screen")
     }
 
     fn described(&self) -> String {
@@ -114,24 +116,26 @@ const STAGE_FILE_SELECT: &str = "file-select-begins";
 
 fn stage(before: &Before) -> TitleStage {
     let countdown = || DemoCountdown::new(before.countdown.unwrap()).unwrap();
-    match before.stage.as_str() {
-        STAGE_BEGUN => TitleStage::Begun,
-        STAGE_LOADING => TitleStage::Loading,
-        STAGE_SKIP_DIMMING => TitleStage::SkipDimming,
-        STAGE_PREPARING => TitleStage::Preparing,
-        STAGE_BRIGHTENING => TitleStage::Brightening,
-        STAGE_TITLE_SCREEN => TitleStage::TitleScreen {
+    let found = match before.stage.as_str() {
+        STAGE_BEGUN => Some(TitleStage::Begun),
+        STAGE_LOADING => Some(TitleStage::Loading),
+        STAGE_SKIP_DIMMING => Some(TitleStage::SkipDimming),
+        STAGE_PREPARING => Some(TitleStage::Preparing),
+        STAGE_BRIGHTENING => Some(TitleStage::Brightening),
+        STAGE_TITLE_SCREEN => Some(TitleStage::TitleScreen {
             countdown: countdown(),
-        },
-        STAGE_LEAVING => TitleStage::Leaving {
+        }),
+        STAGE_LEAVING => Some(TitleStage::Leaving {
             countdown: countdown(),
             next_dim: before.next_dim.unwrap(),
-        },
-        STAGE_OPENING_PLAYS => TitleStage::OpeningPlays,
-        STAGE_DEMO_BEGINS => TitleStage::DemoBegins,
-        STAGE_FILE_SELECT => TitleStage::FileSelectBegins,
-        other => panic!("unknown stage {other}"),
-    }
+        }),
+        STAGE_OPENING_PLAYS => Some(TitleStage::OpeningPlays),
+        STAGE_DEMO_BEGINS => Some(TitleStage::DemoBegins),
+        STAGE_FILE_SELECT => Some(TitleStage::FileSelectBegins),
+        _ => None,
+    };
+    assert_ne!(found, None, "unknown stage {}", before.stage);
+    found.expect("unknown stage")
 }
 
 fn is_stage_named(stage: TitleStage, expected: &str) -> bool {

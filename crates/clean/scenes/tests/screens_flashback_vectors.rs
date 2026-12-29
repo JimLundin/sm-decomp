@@ -331,16 +331,18 @@ fn rules_of(doc: Option<&RulesDoc>) -> Rules {
 
 fn brain_of(doc: &BrainDoc) -> Brain {
     let progress = doc.progress.unwrap_or(0);
-    let phase = match doc.phase.as_str() {
-        "endures" => BrainPhase::Endures {
+    let found = match doc.phase.as_str() {
+        "endures" => Some(BrainPhase::Endures {
             hits: PriorHits(u8::try_from(progress).expect("hits fit a byte")),
-        },
-        "shaking" => BrainPhase::Shaking {
+        }),
+        "shaking" => Some(BrainPhase::Shaking {
             elapsed: ShakeBeats(progress),
-        },
-        "returning" => BrainPhase::Returning,
-        other => panic!("unknown phase {other}"),
+        }),
+        "returning" => Some(BrainPhase::Returning),
+        _ => None,
     };
+    assert_ne!(found, None, "unknown phase {}", doc.phase);
+    let phase = found.expect("unknown phase");
     Brain {
         phase,
         flash: FlashBeats::new(doc.flash).expect("a flash"),
@@ -349,11 +351,13 @@ fn brain_of(doc: &BrainDoc) -> Brain {
 }
 
 fn pair_of(doc: &PairDoc) -> PairSchedule {
-    let pair = match doc.which.as_str() {
-        "first" => RingPair::First,
-        "second" => RingPair::Second,
-        other => panic!("unknown pair {other}"),
+    let found = match doc.which.as_str() {
+        "first" => Some(RingPair::First),
+        "second" => Some(RingPair::Second),
+        _ => None,
     };
+    assert_ne!(found, None, "unknown pair {}", doc.which);
+    let pair = found.expect("unknown pair");
     PairSchedule {
         pair,
         hold: hold(doc.hold),

@@ -119,12 +119,14 @@ const SLOT_SECOND: &str = "slot-b";
 const SLOT_THIRD: &str = "slot-c";
 
 fn slot(name: &str) -> Slot {
-    match name {
-        SLOT_FIRST => Slot::First,
-        SLOT_SECOND => Slot::Second,
-        SLOT_THIRD => Slot::Third,
-        other => panic!("unknown slot {other}"),
-    }
+    let found = match name {
+        SLOT_FIRST => Some(Slot::First),
+        SLOT_SECOND => Some(Slot::Second),
+        SLOT_THIRD => Some(Slot::Third),
+        _ => None,
+    };
+    assert_ne!(found, None, "unknown slot {name}");
+    found.expect("unknown slot")
 }
 
 fn slot_name(slot: Slot) -> String {
@@ -176,11 +178,13 @@ impl fmt::Debug for ScreenRow {
 impl ScreenRow {
     fn screen(&self) -> ScreenLight {
         let brightness = Level::new(self.level).expect("a level 0 to 15");
-        match self.light.as_str() {
-            "blank" => ScreenLight::Blank(brightness),
-            "lit" => ScreenLight::Lit(brightness),
-            other => panic!("unknown screen {other}"),
-        }
+        let found = match self.light.as_str() {
+            "blank" => Some(ScreenLight::Blank(brightness)),
+            "lit" => Some(ScreenLight::Lit(brightness)),
+            _ => None,
+        };
+        assert_ne!(found, None, "unknown screen {}", self.light);
+        found.expect("unknown screen")
     }
 
     fn of(screen: ScreenLight) -> Self {
@@ -234,13 +238,15 @@ impl MenuPhaseObservation {
 }
 
 fn load_step(step: u8) -> LoadStep {
-    match step {
-        0 => LoadStep::Step0,
-        1 => LoadStep::Step1,
-        2 => LoadStep::Step2,
-        3 => LoadStep::Step3,
-        other => panic!("no load step {other} before the menu"),
-    }
+    let found = match step {
+        0 => Some(LoadStep::Step0),
+        1 => Some(LoadStep::Step1),
+        2 => Some(LoadStep::Step2),
+        3 => Some(LoadStep::Step3),
+        _ => None,
+    };
+    assert_ne!(found, None, "no load step {step} before the menu");
+    found.expect("no load step before the menu")
 }
 
 const fn load_step_number(step: LoadStep) -> u8 {
@@ -323,24 +329,26 @@ fn state(before: &Before) -> FileSelectState {
 }
 
 fn title_stage(name: &str) -> TitleStage {
-    match name {
-        "begun" => TitleStage::Begun,
-        "loading" => TitleStage::Loading,
-        "skip-dimming" => TitleStage::SkipDimming,
-        "preparing" => TitleStage::Preparing,
-        "brightening" => TitleStage::Brightening,
-        "title-screen" => TitleStage::TitleScreen {
+    let found = match name {
+        "begun" => Some(TitleStage::Begun),
+        "loading" => Some(TitleStage::Loading),
+        "skip-dimming" => Some(TitleStage::SkipDimming),
+        "preparing" => Some(TitleStage::Preparing),
+        "brightening" => Some(TitleStage::Brightening),
+        "title-screen" => Some(TitleStage::TitleScreen {
             countdown: UNSTATED_COUNTDOWN,
-        },
-        "leaving" => TitleStage::Leaving {
+        }),
+        "leaving" => Some(TitleStage::Leaving {
             countdown: UNSTATED_COUNTDOWN,
             next_dim: FadeCount::ONE,
-        },
-        "opening-plays" => TitleStage::OpeningPlays,
-        "demo-begins" => TitleStage::DemoBegins,
-        "file-select-begins" => TitleStage::FileSelectBegins,
-        other => panic!("unknown title stage {other}"),
-    }
+        }),
+        "opening-plays" => Some(TitleStage::OpeningPlays),
+        "demo-begins" => Some(TitleStage::DemoBegins),
+        "file-select-begins" => Some(TitleStage::FileSelectBegins),
+        _ => None,
+    };
+    assert_ne!(found, None, "unknown title stage {name}");
+    found.expect("unknown title stage")
 }
 
 fn flat(model: FileSelectState) -> Flat {
@@ -387,10 +395,9 @@ fn buttons(vector: &Vector, names: &[String]) -> Set<ControllerButton> {
 }
 
 fn button_named(vector: &Vector, name: &str) -> ControllerButton {
-    match ControllerButton::from_name(name) {
-        Some(button) => button,
-        None => panic!("{}: unknown button {name}", vector.id),
-    }
+    let found = ControllerButton::from_name(name);
+    assert_ne!(found, None, "{}: unknown button {name}", vector.id);
+    found.expect("a known button")
 }
 
 fn frame_end_of(vector: &Vector) -> FrameEnd {
@@ -406,12 +413,18 @@ fn frame_end_of(vector: &Vector) -> FrameEnd {
         };
         buttons(vector, names)
     };
-    match vector.finished {
-        0 => FrameEnd::NoneFinished,
-        1 => FrameEnd::OneFinished(frame(0)),
-        2 => FrameEnd::TwoFinished([frame(0), frame(1)]),
-        other => panic!("{}: finished must be 0, 1 or 2, not {other}", vector.id),
-    }
+    let found = match vector.finished {
+        0 => Some(FrameEnd::NoneFinished),
+        1 => Some(FrameEnd::OneFinished(frame(0))),
+        2 => Some(FrameEnd::TwoFinished([frame(0), frame(1)])),
+        _ => None,
+    };
+    assert_ne!(
+        found, None,
+        "{}: finished must be 0, 1 or 2, not {}",
+        vector.id, vector.finished
+    );
+    found.expect("finished must be 0, 1 or 2, not")
 }
 
 fn rules(vector: &Vector) -> Rules {
@@ -566,11 +579,13 @@ fn run_from_title(vector: &Vector, title: &str, save: &SaveAnswer) -> Vec<String
 fn run(vector: &Vector) -> Vec<String> {
     let empty = SaveAnswer::default();
     let save = vector.input.as_ref().unwrap_or(&empty);
-    match (&vector.before, &vector.title) {
-        (Some(before), None) => run_from(vector, before, save),
-        (None, Some(title)) => run_from_title(vector, title, save),
-        _ => panic!("{}: one of before and title", vector.id),
-    }
+    let found = match (&vector.before, &vector.title) {
+        (Some(before), None) => Some(run_from(vector, before, save)),
+        (None, Some(title)) => Some(run_from_title(vector, title, save)),
+        _ => None,
+    };
+    assert_ne!(found, None, "{}: one of before and title", vector.id);
+    found.expect("one of before and title")
 }
 
 fn vectors() -> vector_file::NonEmpty<Vector> {

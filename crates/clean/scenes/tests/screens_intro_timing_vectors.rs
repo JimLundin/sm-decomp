@@ -444,10 +444,12 @@ impl IntroRoomPlay for Room {
 impl RoomSound {
     fn authored(name: &str) -> Self {
         let cue = match name {
-            "actor" => CueId::SpinEnded,
-            "encounter" => CueId::ScrewAttackEnded,
-            other => panic!("unknown room offer {other}"),
+            "actor" => Some(CueId::SpinEnded),
+            "encounter" => Some(CueId::ScrewAttackEnded),
+            _ => None,
         };
+        assert_ne!(cue, None, "unknown room offer {name}");
+        let cue = cue.expect("unknown room offer");
         Self {
             offer: EffectOffer::usual(cue),
             name: name.to_owned(),
@@ -579,15 +581,17 @@ fn scene(initial: &Initial, start: &WorkStart) -> IntroState {
 }
 
 fn page_script(page: u8) -> PageScript {
-    match page {
-        1 => PageScript::One,
-        2 => PageScript::Two,
-        3 => PageScript::Three,
-        4 => PageScript::Four,
-        5 => PageScript::Five,
-        6 => PageScript::Six,
-        _ => panic!("no page {page}"),
-    }
+    let found = match page {
+        1 => Some(PageScript::One),
+        2 => Some(PageScript::Two),
+        3 => Some(PageScript::Three),
+        4 => Some(PageScript::Four),
+        5 => Some(PageScript::Five),
+        6 => Some(PageScript::Six),
+        _ => None,
+    };
+    assert_ne!(found, None, "no page {page}");
+    found.expect("no page")
 }
 
 fn page_number(page: PageScript) -> u8 {
