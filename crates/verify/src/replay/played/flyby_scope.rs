@@ -28,7 +28,7 @@ impl Run {
             seed: previous,
             cuts,
         }: SeededCuts,
-        mut record: impl FnMut(u64, Vec<Observation>, &[Observation]) -> Result<(), Outcome>,
+        mut record: impl FnMut(u64, Vec<Observation>, Vec<Observation>) -> Result<(), Outcome>,
     ) -> Result<(), Outcome> {
         let &first = cuts.start();
         let start = previous.index;
@@ -46,8 +46,7 @@ impl Run {
             let compared = self.flyby_scoped_turn(turn)?;
             self.compare_flyby_checkpoint(restored, turn, &compared)?;
             let FlybyCut { expected, actual } = compared;
-            record(turn.cut, expected, &held)?;
-            held = actual;
+            record(turn.cut, expected, std::mem::replace(&mut held, actual))?;
             hold_flyby_outputs(self.view()?.state, &mut held)?;
         }
         Ok(())

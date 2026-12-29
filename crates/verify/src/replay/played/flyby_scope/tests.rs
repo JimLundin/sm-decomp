@@ -51,7 +51,7 @@ fn flown_flyby(
             seed,
             cuts: 1158..=1270,
         },
-        |_, fields, held| history.check(&fields, held),
+        |_, fields, held| history.check(&fields, &held),
     )
     .unwrap();
     assert_ne!(history.turns_changed, 0);
