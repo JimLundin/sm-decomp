@@ -489,7 +489,7 @@ fn escape_population(
     installed: &FrameRecord,
     assets: &data::assets::Content,
     random: shared_random::RandomNumber,
-) -> Result<actors::PopulationAnswer, Outcome> {
+) -> Result<actors::PopulationAnswer<actors::PopulationPlacement>, Outcome> {
     use actors::population::stage::Stage;
     use data::assets::world::doorways::FALLING_TILE_TO_ELEVATOR;
 
