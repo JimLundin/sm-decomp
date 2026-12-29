@@ -49,7 +49,7 @@ fn strips(
 
 fn strip(read: Reader<'_>, offset: u16) -> Result<Strip, Refused> {
     read.sheet(Place::new(RIBS_TILE_BANK, offset), Depth::Four, STRIP_TILES)?
-        .0
+        .as_slice()
         .try_into()
         .map_err(|_| read.refused(Why::Layout))
 }

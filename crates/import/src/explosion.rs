@@ -362,9 +362,9 @@ pub fn import(rom: Lorom<'_>) -> Result<Station, Refused> {
     let light = crate::zebes::navigation_light(rom)?;
     let scene = explosion_scene(read, light.reference, sky, tracks)?;
     let maps = read.decompressed(Place::new(0x96, 0xfe69))?;
-    let region = |range| {
+    let region = |range: std::ops::Range<usize>| {
         maps.get(range)
-            .map(|cells: &[u8]| cells.iter().copied().map(AffineTileIndex).collect())
+            .map(|cells| cells.iter().copied().map(AffineTileIndex).collect())
             .ok_or_else(|| read.refused(Why::Layout))
     };
     let station_map = StationMap {

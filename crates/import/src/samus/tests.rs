@@ -342,7 +342,8 @@ fn the_bottom_half_handlers_follow_the_movement_type() {
 }
 
 fn check_pixels(tile: &data::assets::art::Tile, packed: &[u8; 32], id: TileDefinitionId) {
-    for (row, pixels) in tile.0.iter().enumerate() {
+    let data::assets::art::Tile(rows) = tile;
+    for (row, pixels) in rows.iter().enumerate() {
         let row_offset = row.wrapping_mul(2);
         for (x, &pixel) in pixels.iter().enumerate() {
             let shift = 7_usize.wrapping_sub(x);
