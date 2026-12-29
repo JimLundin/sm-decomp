@@ -15,7 +15,9 @@ fn the_right_size_with_other_bytes_is_rejected_by_hash() {
 
 #[test]
 fn lorom_banks_follow_one_another_in_the_file() {
-    let image: Vec<u8> = (0..0x1_0000_u32).map(|n| n.to_le_bytes()[1]).collect();
+    let image: Vec<u8> = (0..=u8::MAX)
+        .flat_map(|high| std::iter::repeat_n(high, 0x100))
+        .collect();
     let view = Lorom::new(&image);
     assert_eq!(view.file_offset(RomAddress::new(0x80, 0x8000)), Ok(0));
     assert_eq!(view.file_offset(RomAddress::new(0x81, 0x8123)), Ok(0x8123));
