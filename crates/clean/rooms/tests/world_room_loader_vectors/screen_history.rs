@@ -494,6 +494,7 @@ impl Expected {
         let blocks = &room.blocks;
         let screens = &blocks.screens;
         let own = usize::from(screens.size.across()).strict_mul(usize::from(screens.size.down()));
+        let (own_kinds, below_kinds) = screens.kinds.split_at_checked(own).expect("own screens");
         if let Some(rows) = &self.screens {
             let width = rows.first().expect("an expected screen row").len();
             assert_eq!(
@@ -504,10 +505,10 @@ impl Expected {
             assert_eq!(usize::from(screens.size.across()), width, "{at}: width");
             assert_eq!(usize::from(screens.size.down()), rows.len(), "{at}: height");
             let kinds: Vec<ScreenKind> = rows.iter().flat_map(|row| kinds(row)).collect();
-            assert_eq!(screens.kinds[..own], kinds, "{at}: own screens");
+            assert_eq!(own_kinds, kinds, "{at}: own screens");
         }
         if let Some(below) = &self.below {
-            assert_eq!(screens.kinds[own..], kinds(below), "{at}: below");
+            assert_eq!(below_kinds, kinds(below), "{at}: below");
         }
         if let Some(touched) = self.touched {
             assert_eq!(scroll_touched(room), Some(touched), "{at}: touched");
