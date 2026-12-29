@@ -587,7 +587,7 @@ fn ordinary_play_uses_the_pulse_suit_with_no_completed_selection() {
         after,
         outputs: shown,
     } = try_play(before, &frame, &content).unwrap();
-    assert_eq!(shown.dry_colours, Some(Err(Unrecognized)));
+    assert_eq!(shown.dry_colours, Some(Err(Unrecognized::Unreadable)));
     assert_eq!(shown.her_colours, Some(VARIA_MARK));
     assert_eq!(after.hurt_count, HurtCount::new(3).unwrap());
 }
