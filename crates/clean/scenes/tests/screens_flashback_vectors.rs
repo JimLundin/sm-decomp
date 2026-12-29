@@ -8,9 +8,10 @@ use render::{Colour, RowColours};
 use scenes::flashback::{
     Art, Brain, BrainPhase, BurstPlace, BurstSize, ClipImage, ContactLine, ContactRules, DrawRank,
     Effects, EncounterContent, EncounterState, EncounterTurn, FightCue, FightDrawing, FlashBeats,
-    FlashContents, FlashRow, FlashbackBurst, HitThreshold, PairSchedule, PendingStart, PriorHits,
-    ReturnDissolve, Ring, RingKnockback, RingPair, RingPath, RoomBackgroundY, RoomPlay, Rules,
-    ShakeBeats, ShakeHold, ShakeTravel, ShotCandidate, ShotId, ShotKind, beat, pictures,
+    FlashContents, FlashRow, FlashbackBurst, HitThreshold, ImagePalette, PairSchedule,
+    PendingStart, PriorHits, ReturnDissolve, Ring, RingKnockback, RingPair, RingPath,
+    RoomBackgroundY, RoomPlay, Rules, ShakeBeats, ShakeHold, ShakeTravel, ShotCandidate, ShotId,
+    ShotKind, beat, pictures,
 };
 use serde::Deserialize;
 use types::program::{At, Cursor, Frames, StepIndex};
@@ -374,8 +375,8 @@ fn cursor(step: usize, beats: u16) -> Cursor {
 
 fn step_of(cursor: Cursor) -> usize {
     match cursor.at {
-        At::On(step) => step.0,
-        At::Before(step) => panic!("a clip stands before step {}", step.0),
+        At::On(StepIndex(step)) => step,
+        At::Before(StepIndex(step)) => panic!("a clip stands before step {step}"),
     }
 }
 
@@ -436,8 +437,12 @@ fn state_of(doc: &StateDoc) -> EncounterState {
 
 fn brain_doc(brain: &Brain) -> BrainDoc {
     let (phase, progress) = match brain.phase {
-        BrainPhase::Endures { hits } => ("endures", Some(u16::from(hits.0))),
-        BrainPhase::Shaking { elapsed } => ("shaking", Some(elapsed.0)),
+        BrainPhase::Endures {
+            hits: PriorHits(hits),
+        } => ("endures", Some(u16::from(hits))),
+        BrainPhase::Shaking {
+            elapsed: ShakeBeats(elapsed),
+        } => ("shaking", Some(elapsed)),
         BrainPhase::Returning => ("returning", None),
     };
     BrainDoc {
@@ -475,6 +480,7 @@ impl BurstDoc {
 }
 
 fn doc_of(state: &EncounterState) -> StateDoc {
+    let RoomBackgroundY(offset) = state.background_y;
     let pair = state.next_pair.map(|schedule| PairDoc {
         which: match schedule.pair {
             RingPair::First => "first",
@@ -503,7 +509,7 @@ fn doc_of(state: &EncounterState) -> StateDoc {
     StateDoc {
         pending_start: Some(state.start),
         brain: Some(maybe(state.brain.as_ref().map(brain_doc))),
-        offset: Some(state.background_y.0),
+        offset: Some(offset),
         pair: Some(maybe(pair)),
         rings: Some(rings),
         bursts: Some(bursts),
@@ -511,6 +517,7 @@ fn doc_of(state: &EncounterState) -> StateDoc {
 }
 
 fn draw_doc(drawing: FightDrawing) -> DrawDoc {
+    let ImagePalette(palette) = drawing.palette;
     let name = match drawing.art {
         Art::MotherBrain => "brain".to_owned(),
         Art::Ring(path) => ring_name(path).to_owned(),
@@ -521,7 +528,7 @@ fn draw_doc(drawing: FightDrawing) -> DrawDoc {
         x: drawing.at.x,
         y: drawing.at.y,
         image: drawing.image,
-        palette: drawing.palette.0,
+        palette,
     }
 }
 
@@ -545,9 +552,10 @@ fn normal_palette() -> RowColours {
 }
 
 fn flash_row_doc(write: FlashRow) -> FlashRowDoc {
+    let ImagePalette(sprite) = write.sprite;
     let row = write.row_colours();
     let description = FlashRowDoc {
-        sprite: Some(write.sprite.0),
+        sprite: Some(sprite),
         colours: Some(row.0.len()),
         ..FlashRowDoc::default()
     };
@@ -603,7 +611,7 @@ fn output_doc(
         draw: Some(drawings.into_iter().map(draw_doc).collect()),
         flash_row: Some(write.map(flash_row_doc).unwrap_or_default()),
         impact: Some(maybe(
-            effects.and_then(|output| output.missile_impact.map(|shot| shot.0)),
+            effects.and_then(|output| output.missile_impact.map(|ShotId(shot)| shot)),
         )),
         palette: Some(palette.to_owned()),
         cue: intro,

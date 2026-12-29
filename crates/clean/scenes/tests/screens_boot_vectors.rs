@@ -366,7 +366,8 @@ fn checkpoint_admits_each_boot_place_and_the_configured_hold_range() {
     for position in [BEFORE_LOGO, BRIGHTENING, DIMMING, SOUND_LOADING, SETTLING] {
         assert!(Rules::REFERENCE.admits_position(position));
     }
-    for count in [0, 1, Rules::REFERENCE.hold.0, u16::MAX] {
+    let LogoHoldFrames(reference_hold) = Rules::REFERENCE.hold;
+    for count in [0, 1, reference_hold, u16::MAX] {
         let rules = Rules {
             hold: LogoHoldFrames(count),
             ..Rules::REFERENCE

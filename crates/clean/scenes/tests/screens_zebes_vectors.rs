@@ -211,8 +211,10 @@ fn stage_fields(stage: ZebesStage) -> StageFields {
             fade: u8::try_from(fade.get()).unwrap(),
             ..StageFields::of(Stage::Revealing)
         },
-        ZebesStage::Caption { age } => StageFields {
-            age: age.0,
+        ZebesStage::Caption {
+            age: CaptionAge(age),
+        } => StageFields {
+            age,
             ..StageFields::of(Stage::Caption)
         },
         ZebesStage::Still { hold } => StageFields {
