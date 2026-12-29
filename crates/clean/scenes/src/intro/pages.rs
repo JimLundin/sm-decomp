@@ -33,10 +33,12 @@ fn caret_ahead(typed: TextPlace, next: Option<&Step>) -> Pair<Px> {
     }
 }
 
-pub(crate) fn letters_glow(state: &mut IntroState, report: &mut IntroReport) {
-    state
-        .glows
-        .update(|glow| glowed(glow, &mut report.recoloured));
+impl IntroState {
+    pub(crate) fn letters_glow(&mut self, report: &mut IntroReport) {
+        self.glows = self
+            .glows
+            .updated(|glow| glowed(glow, &mut report.recoloured));
+    }
 }
 
 fn glowed(glow: Glow, recoloured: &mut Vec<Recoloured>) -> Option<Glow> {
@@ -105,7 +107,7 @@ impl IntroState {
                 .events
                 .push(IntroEvent::Effect(EffectOffer::usual(CueId::IntroClick)));
         }
-        self.glows.place(Glow {
+        self.glows = self.glows.placed(Glow {
             at: letter.at,
             next: ColourSet::FIRST,
             left: 1,

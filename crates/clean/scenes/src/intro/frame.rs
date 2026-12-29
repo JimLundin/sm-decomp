@@ -14,7 +14,6 @@ use crate::intro::delivery::page_four_begins;
 use crate::intro::discovery::{DiscoveryReply, discovery_signals, page_three_begins};
 use crate::intro::dissolve::Crossing;
 use crate::intro::flashback::{FightReply, fight_signals, hide_asked_in, page_two_begins};
-use crate::intro::pages::letters_glow;
 use crate::intro::report::{
     DiscoveryRequest, FlashbackRequest, IntroEvent, IntroReport, ShownPicture,
 };
@@ -169,7 +168,7 @@ impl FrameAwaitingReply<'_> {
         state.caret_frame(script, &mut report);
         state.page_frame(script, &mut report);
         state.eyes_frame(script, &mut report);
-        letters_glow(state, &mut report);
+        state.letters_glow(&mut report);
         report.show_pictures(state, script.content);
         report
     }

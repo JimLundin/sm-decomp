@@ -434,14 +434,15 @@ impl Glows {
         &self.0
     }
 
-    pub fn place(&mut self, glow: Glow) {
-        if self.0.len() < MOST_GLOWS {
-            self.0.push(glow);
-        }
+    #[must_use]
+    pub fn placed(&self, glow: Glow) -> Self {
+        let glows = self.0.iter().copied().chain([glow]);
+        Self(glows.take(MOST_GLOWS).collect())
     }
 
-    pub fn update(&mut self, next: impl FnMut(Glow) -> Option<Glow>) {
-        self.0 = self.0.drain(..).filter_map(next).collect();
+    #[must_use]
+    pub fn updated(&self, next: impl FnMut(Glow) -> Option<Glow>) -> Self {
+        Self(self.0.iter().copied().filter_map(next).collect())
     }
 }
 
