@@ -33,10 +33,9 @@ fn first_locked_turn_reads_the_carried_look() -> Result<(), Outcome> {
         standing.eq(&standing::LockedLook::read(&prior, &places.samus_clips)?.drawing(&prior)?),
         "the locked look draws the carried body"
     );
-    let continuing = work(&prior, &current, super::Elevator::Continuing)?;
     let cut = blackout::Cut {
         standing: Some(standing),
-        ..continuing
+        ..work(&prior, &current, super::Elevator::Continuing)?
     };
     let output = production
         .advance(game::production::SceneFrame::Blackout(cut).into())
