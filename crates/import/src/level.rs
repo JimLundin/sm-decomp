@@ -82,9 +82,9 @@ pub(crate) fn scroll_areas(
             .collect()),
         ScrollSource::Inline(bottom) => {
             let top = screens.saturating_sub(width);
-            let mut areas = vec![ScrollArea::Green; top];
-            areas.resize(screens, bottom);
-            Ok(areas)
+            Ok(core::iter::repeat_n(ScrollArea::Green, top)
+                .chain(core::iter::repeat_n(bottom, screens.saturating_sub(top)))
+                .collect())
         }
     }
 }
