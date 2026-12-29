@@ -1096,7 +1096,6 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
     let pending = run.view().unwrap().video.video.batch.clone();
     let clocks = |current: &super::Run| {
         super::shaft_native::clocks(&current.view().unwrap().state.station.actors)
-            .collect::<Vec<_>>()
     };
     let pending_platform = retained_platform(&run, &restored);
     let before_clocks = clocks(&run);
