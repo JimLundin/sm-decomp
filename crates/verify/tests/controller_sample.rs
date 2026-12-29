@@ -10,7 +10,14 @@ struct Controls {
     held: Vec<ControllerButton>,
     pressed: Vec<ControllerButton>,
     #[serde(default)]
-    bindings: Vec<(Control, Binding)>,
+    bindings: Vec<BindingRow>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BindingRow {
+    control: Control,
+    binding: Binding,
 }
 
 #[derive(Deserialize)]
@@ -48,9 +55,11 @@ fn sample(cases: Vec<Controls>, id: &str) -> Result<BoundSample, String> {
         "duplicated {id}"
     );
     let mut bindings = default_controls();
-    for (control, binding) in case.bindings {
-        bindings[control] = binding;
-    }
+    bindings.extend(
+        case.bindings
+            .into_iter()
+            .map(|row| (row.control, row.binding)),
+    );
     let input = ControllerSample {
         held: case.held.into_iter().collect(),
         pressed: case.pressed.into_iter().collect(),

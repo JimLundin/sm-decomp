@@ -8050,7 +8050,7 @@ id = "Gm-door"
 source = "constructed"
 entries = ["GetawayTravels"]
 view_left = 0
-solid = [[8, 118, 24, 150, "Enemy"]]
+solid = [{ left = 8, top = 118, right = 24, bottom = 150, kind = "Enemy" }]
 travel_after = [{ sign = "Negative", size = 0x0001_0000 }, { sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0000_0000 }]
 before = { x = 0x001E_8FFF, y = 0x0089_9400, speed = 0x0000_0000, down = 0x0005_0000, side = "Left", facing = "Right", radius = 19, recoil = "Recoil" }
 after = { x = 0x001D_8FFF, y = 0x0089_9400, speed = 0x0000_0000, down = 0x0000_0000, side = "Idle", facing = "Right", radius = 21, recoil = "Recoil" }
@@ -8060,7 +8060,7 @@ id = "Gm-right-floor"
 source = "constructed"
 entries = ["GetawayTravels"]
 view_left = 0
-solid = [[96, 112, 112, 128, "Block"]]
+solid = [{ left = 96, top = 112, right = 112, bottom = 128, kind = "Block" }]
 travel_before = [{ sign = "Negative", size = 0x0001_2500 }, { sign = "Positive", size = 0x0002_1000 }, { sign = "Negative", size = 0x0003_8000 }, { sign = "Positive", size = 0x0004_0100 }]
 travel_after = [{ sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0001_8000 }, { sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0000_0000 }]
 before = { x = 0x0068_FFFF, y = 0x005B_FFFF, speed = 0x0000_0000, down = 0x0005_0000, side = "Right", facing = "Left", radius = 21, recoil = "Recoil" }
@@ -8080,7 +8080,7 @@ id = "Gm-wall"
 source = "constructed"
 entries = ["GetawayTravels"]
 view_left = 0
-solid = [[112, 80, 128, 96, "Block"]]
+solid = [{ left = 112, top = 80, right = 128, bottom = 96, kind = "Block" }]
 travel_before = [{ sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0005_0000 }, { sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0000_0000 }]
 travel_after = [{ sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0004_0000 }, { sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0000_0000 }]
 before = { x = 0x0067_4000, y = 0x005B_FFFF, speed = 0x0005_0000, down = 0x0005_0000, side = "Right", facing = "Left", radius = 21, recoil = "Recoil" }
@@ -8135,7 +8135,7 @@ entries = ["GetawayTravels"]
 view_left = 0
 slowdown = 1
 carry = { sign = "Negative", size = 0x0002_0002 }
-solid = [[80, 80, 96, 96, "Block"]]
+solid = [{ left = 80, top = 80, right = 96, bottom = 96, kind = "Block" }]
 travel_after = [{ sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0005_0000 }]
 before = { x = 0x0065_4000, y = 0x005B_FFFF, speed = 0x0000_0000, dash = 0x0001_8003, down = 0x0005_0000, side = "Right", facing = "Left", radius = 21, recoil = "Recoil" }
 after = { x = 0x0065_0000, y = 0x0060_FFFF, speed = 0x0001_8000, dash = 0x0001_8003, down = 0x0005_0000, side = "Right", facing = "Left", radius = 21, recoil = "Recoil" }
@@ -8157,7 +8157,7 @@ view_left = 0
 slowdown = 1
 carry = { sign = "Negative", size = 0x0000_8000 }
 attempted_x = { sign = "Negative", size = 0x0002_0000 }
-solid = [[8, 118, 24, 150, "Enemy"], [16, 160, 32, 176, "Block"]]
+solid = [{ left = 8, top = 118, right = 24, bottom = 150, kind = "Enemy" }, { left = 16, top = 160, right = 32, bottom = 176, kind = "Block" }]
 travel_after = [{ sign = "Negative", size = 0x0001_0000 }, { sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0000_0000 }, { sign = "Positive", size = 0x0000_0000 }]
 before = { x = 0x001E_8FFF, y = 0x0089_9400, speed = 0x0000_0000, dash = 0x0001_8000, down = 0x0005_0000, side = "Left", facing = "Right", radius = 21, recoil = "Recoil" }
 after = { x = 0x001D_8FFF, y = 0x0089_9400, speed = 0x0000_0000, down = 0x0000_0000, side = "Idle", facing = "Right", radius = 21, recoil = "Recoil", release_speed = 0x0001_8000 }
@@ -8557,31 +8557,31 @@ source = "constructed"
 entries = ["BoundActions"]
 held = ["Left", "B", "X", "R", "Y", "Select"]
 pressed = ["A", "L", "Y"]
-expected = { Actions = { movement = ["Left", "Run", "Shoot", "AimUp"], starts = ["Jump", "AimDown"] } }
+expected = { Actions = { movement = ["left", "run", "shoot", "aim_up"], starts = ["jump", "aim_down"] } }
 
 [[bound_actions]]
 id = "C-bound-swap"
 source = "constructed"
 entries = ["BoundActions"]
-bindings = [["Jump", { Button = "B" }], ["Run", { Button = "A" }]]
+bindings = [{ control = "Jump", binding = { Button = "B" } }, { control = "Run", binding = { Button = "A" } }]
 held = ["Right", "B", "Select"]
 pressed = ["B", "Y"]
-expected = { Actions = { movement = ["Right", "Jump"], starts = ["Jump"] } }
+expected = { Actions = { movement = ["right", "jump"], starts = ["jump"] } }
 
 [[bound_actions]]
 id = "C-bound-shared"
 source = "constructed"
 entries = ["BoundActions"]
-bindings = [["Shoot", { Button = "A" }], ["ItemSelect", { Button = "A" }]]
+bindings = [{ control = "Shoot", binding = { Button = "A" } }, { control = "ItemSelect", binding = { Button = "A" } }]
 held = ["Down", "A", "Start"]
 pressed = ["Up", "A"]
-expected = { Actions = { movement = ["Down", "Jump", "Shoot"], starts = ["Up", "Jump", "Shoot"] } }
+expected = { Actions = { movement = ["down", "jump", "shoot"], starts = ["up", "jump", "shoot"] } }
 
 [[bound_actions]]
 id = "C-bound-refuse"
 source = "constructed"
 entries = ["BoundActions"]
-bindings = [["Shoot", { Unrecognized = { Word = 111 } }], ["Run", { Unrecognized = { Word = 222 } }]]
+bindings = [{ control = "Shoot", binding = { Unrecognized = { Word = 111 } } }, { control = "Run", binding = { Unrecognized = { Word = 222 } } }]
 held = ["B"]
 pressed = ["A"]
 expected = { Refused = "Run" }
@@ -8590,7 +8590,7 @@ expected = { Refused = "Run" }
 id = "C-bound-mixed"
 source = "constructed"
 entries = ["BoundActions"]
-bindings = [["ItemCancel", { Unrecognized = { Word = 111 } }], ["Jump", { Unrecognized = { Word = 222 } }]]
+bindings = [{ control = "ItemCancel", binding = { Unrecognized = { Word = 111 } } }, { control = "Jump", binding = { Unrecognized = { Word = 222 } } }]
 held = []
 pressed = []
 expected = { Refused = "Jump" }

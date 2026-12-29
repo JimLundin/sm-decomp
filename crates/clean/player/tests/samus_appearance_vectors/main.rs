@@ -18,11 +18,11 @@ use std::collections::BTreeMap;
 use enum_map::EnumMap;
 use player::appearance::{
     Activity, Ahead, Animation, Appearance, AppearanceContent, AppearanceFrame, AppearanceProgram,
-    AppearanceRefusal, AppearanceRules, BoostStage, CannonDelay, Charge, ChargeGlowPosition, Clip,
-    ClipMarks, ClipProgress, ClipSlowdown, ColourSequences, Dash, Figure, FrameOutputs, FramePart,
-    Frames, Hold, HurtCount, Inputs, Laps, LapsLeft, Liquid, MissingClip, MountedFrame, MoveEvent,
-    Pace, Paces, PaletteOpportunity, PulseColours, Reading, ShownFrames, Step, VisorDelay,
-    VisorStep, update,
+    AppearanceRefusal, AppearanceRules, AppearanceUpdate, BoostStage, CannonDelay, Charge,
+    ChargeGlowPosition, Clip, ClipMarks, ClipProgress, ClipSlowdown, ColourSequences, Dash, Figure,
+    FrameOutputs, FramePart, Frames, Hold, HurtCount, Inputs, Laps, LapsLeft, Liquid, MissingClip,
+    MountedFrame, MoveEvent, Pace, Paces, PaletteOpportunity, PulseColours, Reading, ShownFrames,
+    Step, VisorDelay, VisorStep, update,
 };
 use player::pose::{Action, ClipEnd, Gun, Legs, Sprite};
 use serde::Deserialize;
@@ -660,17 +660,11 @@ fn kept(state: Appearance) -> Appearance {
     restored
 }
 
-#[derive(Debug, PartialEq, Eq)]
-struct ObservedFrame {
-    after: Appearance,
-    outputs: FrameOutputs,
-}
-
 fn try_update(
     state: Appearance,
     frame: &AppearanceFrame,
     content: &VectorContent<'_>,
-) -> Result<ObservedFrame, AppearanceRefusal> {
+) -> Result<AppearanceUpdate, AppearanceRefusal> {
     update(
         state,
         (
@@ -680,23 +674,31 @@ fn try_update(
         content,
         &AppearanceRules::VANILLA,
     )
-    .map(|(after, outputs)| ObservedFrame { after, outputs })
+}
+
+#[derive(Clone, Copy)]
+struct ObservedStart {
+    state: Appearance,
+    waiting: SoundsWaiting,
 }
 
 fn play_observing(
-    state: Appearance,
-    (frame, waiting): (&AppearanceFrame, SoundsWaiting),
+    start: ObservedStart,
+    frame: &AppearanceFrame,
     content: &VectorContent<'_>,
     rules: &AppearanceRules,
-) -> ObservedFrame {
-    let (after, outputs) = update(
-        kept(state),
-        (frame, player::appearance::BoostSound::Observed(waiting)),
+) -> AppearanceUpdate {
+    let AppearanceUpdate { after, outputs } = update(
+        kept(start.state),
+        (
+            frame,
+            player::appearance::BoostSound::Observed(start.waiting),
+        ),
         content,
         rules,
     )
     .expect("appearance refused");
-    ObservedFrame {
+    AppearanceUpdate {
         after: kept(after),
         outputs,
     }
@@ -707,8 +709,12 @@ fn play(
     frame: &AppearanceFrame,
     content: &VectorContent<'_>,
     rules: &AppearanceRules,
-) -> ObservedFrame {
-    play_observing(state, (frame, SoundsWaiting::NONE), content, rules)
+) -> AppearanceUpdate {
+    let start = ObservedStart {
+        state,
+        waiting: SoundsWaiting::NONE,
+    };
+    play_observing(start, frame, content, rules)
 }
 
 struct FigureClip<'a> {
@@ -906,6 +912,35 @@ fn check_ahead(
     );
 }
 
+#[derive(Debug, PartialEq, Eq)]
+struct MovedLook {
+    after: Appearance,
+    sounds: Vec<CueId>,
+    contact: Option<player::appearance::GraphicalContact>,
+    dry_colours:
+        Option<Result<player::appearance::DryColourReset, player::appearance::Unrecognized>>,
+}
+
+impl MovedLook {
+    fn observed(update: &AppearanceUpdate) -> Self {
+        Self {
+            after: update.after,
+            sounds: asked(&update.outputs),
+            contact: update.outputs.contact,
+            dry_colours: update.outputs.dry_colours,
+        }
+    }
+
+    fn expected(vector: &Vector, before: Appearance) -> Self {
+        Self {
+            after: after_state(&vector.after, before),
+            sounds: vector.after.sounds.clone(),
+            contact: None,
+            dry_colours: None,
+        }
+    }
+}
+
 fn run(vector: &Vector, library: &Library) -> Result<(), String> {
     let given = &vector.inputs;
     assert_eq!(
@@ -918,21 +953,18 @@ fn run(vector: &Vector, library: &Library) -> Result<(), String> {
     let before = before_state(&vector.before, untouched());
     let frame = frame(given, set_of([FramePart::Movement]));
     check_ahead(vector, before, &frame, &content);
-    let ObservedFrame { after, outputs } = play_observing(
-        before,
-        (&frame, sounds_waiting(given.sounds_waiting)),
+    let actual = MovedLook::observed(&play_observing(
+        ObservedStart {
+            state: before,
+            waiting: sounds_waiting(given.sounds_waiting),
+        },
+        &frame,
         &content,
         &rules(&vector.rules),
-    );
-    let expected = (
-        after_state(&vector.after, before),
-        vector.after.sounds.clone(),
-        None,
-        None,
-    );
-    let actual = (after, asked(&outputs), outputs.contact, outputs.dry_colours);
+    ));
+    let expected = MovedLook::expected(vector, before);
     if expected == actual {
-        cannon_kept(vector, before, after)
+        cannon_kept(vector, before, actual.after)
     } else {
         Err(format!(
             "{} ({}):\n  expected {expected:?}\n  actual   {actual:?}",
@@ -1053,9 +1085,12 @@ fn run_opportunity(vector: &OpportunityVector, library: &Library) {
     let before = before_state(&vector.before, untouched());
     let frame = frame(given, set_of([part]));
     let content = moving_content(id, given, library);
-    let ObservedFrame { after, outputs } = play_observing(
-        before,
-        (&frame, sounds_waiting(given.sounds_waiting)),
+    let AppearanceUpdate { after, outputs } = play_observing(
+        ObservedStart {
+            state: before,
+            waiting: sounds_waiting(given.sounds_waiting),
+        },
+        &frame,
         &content,
         &AppearanceRules::VANILLA,
     );
@@ -1127,9 +1162,12 @@ fn run_work(work: &AppearanceWork, library: &Library) {
     let content = moving_content(id, &work.inputs, library);
     let unnamed = Appearance::initialized(whole_energy(work.inputs.energy));
     let before = before_state(&work.before, unnamed);
-    let ObservedFrame { after, outputs } = play_observing(
-        before,
-        (&frame, sounds_waiting(work.inputs.sounds_waiting)),
+    let AppearanceUpdate { after, outputs } = play_observing(
+        ObservedStart {
+            state: before,
+            waiting: sounds_waiting(work.inputs.sounds_waiting),
+        },
+        &frame,
         &content,
         &AppearanceRules::VANILLA,
     );

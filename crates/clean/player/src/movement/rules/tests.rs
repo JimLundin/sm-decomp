@@ -24,21 +24,10 @@ fn the_reference_rules_agree() {
 }
 
 #[test]
-fn authored_bounce_rules_require_each_active_count_once() {
+fn authored_rules_read_back_unchanged() {
     let text = toml::to_string(&MovementRules::default()).unwrap();
     assert_eq!(
         toml::from_str::<MovementRules>(&text).unwrap(),
         MovementRules::default()
     );
-    for invalid in [
-        text.replace(r#"at = "Once""#, r#"at = "None""#),
-        text.replace(r#"at = "Once""#, r#"at = "Twice""#),
-        text.replace(r#"at = "Once""#, ""),
-    ] {
-        assert_ne!(
-            toml::from_str::<MovementRules>(&invalid).err(),
-            None,
-            "invalid bounce counts"
-        );
-    }
 }

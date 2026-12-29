@@ -405,7 +405,7 @@ fn run(vector: &HurtVector, library: &Library) {
     };
     let frame = vector_frame(vector, &given);
     let content = hurt_content(figure, library);
-    let super::ObservedFrame { after, outputs } =
+    let player::appearance::AppearanceUpdate { after, outputs } =
         play(before, &frame, &content, &AppearanceRules::VANILLA);
     let source = &vector.source;
     assert_eq!(

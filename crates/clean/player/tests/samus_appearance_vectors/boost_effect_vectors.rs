@@ -5,7 +5,7 @@ use super::{
 };
 use enum_map::EnumMap;
 use player::appearance::{
-    Appearance, AppearanceRefusal, AppearanceRules, BoostSound, BoostStage, FrameOutputs,
+    Appearance, AppearanceRefusal, AppearanceRules, AppearanceUpdate, BoostSound, BoostStage,
     FramePart, Frames, LapsLeft, Step, update,
 };
 use player::appearance::{AppearanceProgram, Control};
@@ -40,7 +40,7 @@ fn boost_uses_the_chosen_queue_after_the_earlier_stride() {
 
     let mut batch = sender.clone().batch();
     let sound = BoostSound::Live(&mut batch);
-    let (after, outputs) = boost(&clip, &library, sound).unwrap();
+    let AppearanceUpdate { after, outputs } = boost(&clip, &library, sound).unwrap();
     assert_eq!(sender.state(), &before);
     assert_eq!(outputs.offers().collect::<Vec<_>>(), [FOOTSTEP, BOOSTING]);
     assert_ne!(outputs.contact, None, "outputs.contact must not be None");
@@ -88,7 +88,7 @@ fn five_waiting_uses_stage_three_pace_and_joins_the_boost() {
 
     let mut batch = sender.clone().batch();
     let sound = BoostSound::Live(&mut batch);
-    let (after, outputs) = boost(&clip, &library, sound).unwrap();
+    let AppearanceUpdate { after, outputs } = boost(&clip, &library, sound).unwrap();
     assert_eq!(sender.state(), &before);
     assert_eq!(outputs.offers().collect::<Vec<_>>(), [BOOSTING]);
     assert_eq!(outputs.contact, None);
@@ -242,7 +242,7 @@ fn boost(
     running: &ClipTable,
     library: &Library,
     sound: BoostSound<'_>,
-) -> Result<(Appearance, FrameOutputs), AppearanceRefusal> {
+) -> Result<AppearanceUpdate, AppearanceRefusal> {
     let fixture = clip(running, Vec::new());
     let paces = player::appearance::Paces {
         boosted: library

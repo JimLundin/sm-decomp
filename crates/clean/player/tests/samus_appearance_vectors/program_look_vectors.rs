@@ -1,4 +1,5 @@
 use super::AppearanceVectors;
+use core::cmp::Ordering;
 use sound::CueId;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -11,7 +12,7 @@ use serde::Deserialize;
 use types::Pair;
 
 use super::{
-    After, AheadTable, Before, ClipTable, Library, ObservedFrame, PartName, StepFrame,
+    After, AheadTable, AppearanceUpdate, Before, ClipTable, Library, PartName, StepFrame,
     VectorContent, VectorInputs, after_state, asked, before_state, clip, frame, frame_parts,
     inputs, kept, read_file, untouched,
 };
@@ -189,7 +190,7 @@ struct MountedLooks<'a> {
 
 struct PlayedCut<'a> {
     input: &'a Cut,
-    observed: ObservedFrame,
+    observed: AppearanceUpdate,
 }
 
 struct SavedCut<'a> {
@@ -402,7 +403,7 @@ impl Cut {
         [&self.base, &self.look]
     }
 
-    fn play(&self, state: Appearance, looks: &MountedLooks<'_>, id: &str) -> ObservedFrame {
+    fn play(&self, state: Appearance, looks: &MountedLooks<'_>, id: &str) -> AppearanceUpdate {
         let frame = frame(&self.inputs, frame_parts(&self.parts, id));
         let expected_ahead = Ahead {
             end: self.ahead.end,
@@ -496,7 +497,7 @@ fn body_and_tile_looks_follow_uninterrupted_and_restored_progress() {
         .iter()
         .map(|vector| vector.run(&file.clips, &library))
         .sum();
-    assert!(cuts >= file.program_look.len());
+    assert_ne!(cuts.cmp(&file.program_look.len()), Ordering::Less);
 }
 
 #[derive(serde::Serialize)]
@@ -706,7 +707,7 @@ fn neighbour_clips(base_frame: &MountedFrame, new_frame: &MountedFrame) -> [Clip
 }
 
 fn assert_played(
-    observed: &ObservedFrame,
+    observed: &AppearanceUpdate,
     progress: player::appearance::ClipProgress,
     sound: Option<CueId>,
 ) {
@@ -721,7 +722,7 @@ fn observe_both(
     state: Appearance,
     frame: &player::appearance::AppearanceFrame,
     looks: &MountedLooks<'_>,
-) -> ObservedFrame {
+) -> AppearanceUpdate {
     let figure = frame.inputs.figure;
     let read_ahead = |look| Ahead::of(&state, figure, look).unwrap();
     assert_eq!(read_ahead(&looks.base), read_ahead(&looks.alternate));

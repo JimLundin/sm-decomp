@@ -68,68 +68,16 @@ pub enum Bounces {
     Twice,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Bounce {
     pub slower: Fixed,
     pub then: Bounces,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(try_from = "[BounceRow; 2]", into = "[BounceRow; 2]")]
 pub struct BounceRules {
     pub first: Bounce,
     pub second: Bounce,
-}
-
-#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
-struct BounceRow {
-    at: Bounces,
-    slower: Fixed,
-    then: Bounces,
-}
-
-impl BounceRow {
-    const fn bounce(self) -> Bounce {
-        Bounce {
-            slower: self.slower,
-            then: self.then,
-        }
-    }
-}
-
-impl TryFrom<[BounceRow; 2]> for BounceRules {
-    type Error = &'static str;
-
-    fn try_from([a, b]: [BounceRow; 2]) -> Result<Self, Self::Error> {
-        match (a.at, b.at) {
-            (Bounces::None, Bounces::Once) => Ok(Self {
-                first: a.bounce(),
-                second: b.bounce(),
-            }),
-            (Bounces::Once, Bounces::None) => Ok(Self {
-                first: b.bounce(),
-                second: a.bounce(),
-            }),
-            _ => Err("bounce rules require one row each for None and Once"),
-        }
-    }
-}
-
-impl From<BounceRules> for [BounceRow; 2] {
-    fn from(rules: BounceRules) -> Self {
-        [
-            BounceRow {
-                at: Bounces::None,
-                slower: rules.first.slower,
-                then: rules.first.then,
-            },
-            BounceRow {
-                at: Bounces::Once,
-                slower: rules.second.slower,
-                then: rules.second.then,
-            },
-        ]
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

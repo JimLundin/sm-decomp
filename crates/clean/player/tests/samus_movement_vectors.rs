@@ -15,7 +15,7 @@ use player::movement::{
 use player::pose::{Action, Aim, Body, ClipEnd, Gun, LandedFrom, Legs, Pose, Sprite, Turn};
 use serde::Deserialize;
 use sound::{CueId, EffectOccasion, EffectOffer};
-use types::save_files::{Binding, Control, default_controls};
+use types::save_files::{Binding, Control, ControlBindings, default_controls};
 use types::{
     Block, Buttons, Cell, ControllerButton, Facing, Fixed, GridCell, Heading, Hitbox, InsidePoint,
     InsideTouch, Item, Pair, Parity, Parts, Position, Px, Radius, Set, Side, Slope, SlopeFaces,
@@ -251,10 +251,17 @@ struct BoundActionsVector {
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     #[serde(default)]
-    bindings: Vec<(Control, Binding)>,
+    bindings: Vec<BindingRow>,
     held: Vec<ControllerButton>,
     pressed: Vec<ControllerButton>,
     expected: BoundResult,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BindingRow {
+    control: Control,
+    binding: Binding,
 }
 
 #[derive(Deserialize)]
@@ -1270,23 +1277,14 @@ impl MotionName {
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq)]
 #[serde(rename_all = "snake_case")]
 enum ButtonName {
-    #[serde(alias = "AimDown")]
     AimDown,
-    #[serde(alias = "AimUp")]
     AimUp,
-    #[serde(alias = "Down")]
     Down,
-    #[serde(alias = "Jump")]
     Jump,
-    #[serde(alias = "Left")]
     Left,
-    #[serde(alias = "Right")]
     Right,
-    #[serde(alias = "Run")]
     Run,
-    #[serde(alias = "Shoot")]
     Shoot,
-    #[serde(alias = "Up")]
     Up,
 }
 
@@ -2778,14 +2776,23 @@ fn every_vector() {
     );
 }
 
+fn bound_controls(rows: &[BindingRow]) -> ControlBindings {
+    let defaults = default_controls();
+    ControlBindings::from_fn(|control| bound_control(rows, control, defaults[control]))
+}
+
+fn bound_control(rows: &[BindingRow], control: Control, default: Binding) -> Binding {
+    match rows.iter().rev().find(|row| row.control == control) {
+        Some(row) => row.binding,
+        None => default,
+    }
+}
+
 #[test]
 fn every_bound_actions_case_passes() {
     let _ = vector_file::for_each_case(file().bound_actions, |case| {
         vector_file::check_source(&case.id, &case.source).expect("the case source is recognized");
-        let mut bindings = default_controls();
-        for (control, binding) in case.bindings {
-            bindings[control] = binding;
-        }
+        let bindings = bound_controls(&case.bindings);
         let sample = ControllerSample {
             held: case.held.into_iter().collect(),
             pressed: case.pressed.into_iter().collect(),
@@ -3723,7 +3730,7 @@ struct GetawayVector {
     slowdown: u8,
     carry: Option<Signed>,
     #[serde(default)]
-    solid: Vec<(u16, u16, u16, u16, GetawaySolid)>,
+    solid: Vec<GetawaySolidRow>,
     travel_before: Option<[Signed; 4]>,
     travel_after: Option<[Signed; 4]>,
     before: GetawayTable,
@@ -3745,6 +3752,16 @@ struct GetawaySuccessor {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GetawaySolidRow {
+    left: u16,
+    top: u16,
+    right: u16,
+    bottom: u16,
+    kind: GetawaySolid,
+}
+
+#[derive(Clone, Copy, Deserialize)]
 enum GetawaySolid {
     Enemy,
     Block,
@@ -3811,19 +3828,16 @@ impl GetawayTable {
         }
     }
 
-    fn deferred(&self) -> Option<(Pose, ())> {
+    fn deferred(&self) -> Option<Pose> {
         let action = match self.choice? {
             DeferredChoice::None => None,
             DeferredChoice::Other => Some(Action::StandingUp),
             DeferredChoice::BackwardLeap => Some(Action::Leaping),
         }?;
-        Some((
-            Pose {
-                action,
-                ..self.pose()
-            },
-            (),
-        ))
+        Some(Pose {
+            action,
+            ..self.pose()
+        })
     }
 
     fn position(&self) -> Position {
@@ -3897,7 +3911,13 @@ const fn solid(x: u16, y: u16) -> SpanCell {
 
 fn place_solid(
     world: &mut Room,
-    &(left, top, right, bottom, ref kind): &(u16, u16, u16, u16, GetawaySolid),
+    &GetawaySolidRow {
+        left,
+        top,
+        right,
+        bottom,
+        kind,
+    }: &GetawaySolidRow,
 ) {
     match kind {
         GetawaySolid::Block => {
@@ -4809,12 +4829,25 @@ struct BodilessPose {
     without_radius: Pose,
 }
 
+#[derive(Debug)]
+enum BodilessPoseError {
+    GivesRadius,
+}
+
+impl fmt::Display for BodilessPoseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::GivesRadius => f.write_str("a creation's or a stand's pose gives no radius"),
+        }
+    }
+}
+
 impl TryFrom<PoseTable> for BodilessPose {
-    type Error = &'static str;
+    type Error = BodilessPoseError;
 
     fn try_from(table: PoseTable) -> Result<Self, Self::Error> {
         match table.radius {
-            Some(_) => Err("a creation's or a stand's pose gives no radius"),
+            Some(_) => Err(BodilessPoseError::GivesRadius),
             None => Ok(Self {
                 without_radius: table.pose(),
             }),
@@ -5476,14 +5509,14 @@ mod spin_end_offers {
             item_controls: types::item_controls::ItemControlOutcome::Skipped,
             palette: PaletteOpportunity::Absent,
         };
-        let (_, outputs) = update(
+        let updated = update(
             Appearance::initialized(WholeEnergy::ZERO),
             (&frame, BoostSound::Observed(SoundsWaiting::NONE)),
             &content,
             &AppearanceRules::VANILLA,
         )
         .unwrap();
-        outputs.offers().collect::<Vec<EffectOffer>>()
+        updated.outputs.offers().collect::<Vec<EffectOffer>>()
     }
 
     struct DrawingContent {

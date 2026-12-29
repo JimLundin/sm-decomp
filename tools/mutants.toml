@@ -61,9 +61,9 @@ name = "appearance-double-update"
 rule = "samus-appearance/ClipPlays"
 responsibility = "appearance"
 file = "crates/game/src/production/animation.rs"
-before = "let (after, outputs) = player::appearance::update(*state, observed, content, rules)"
-after = '''let (first, _) = player::appearance::update(*state, observed, content, rules)?;
-    let (after, outputs) = player::appearance::update(first, (frame, BoostSound::Observed(waiting)), content, rules)'''
+before = "let updated = player::appearance::update(*state, observed, content, rules)"
+after = '''let first = player::appearance::update(*state, observed, content, rules)?;
+    let updated = player::appearance::update(first.after, (frame, BoostSound::Observed(waiting)), content, rules)'''
 case = "appearance/standing-clip"
 
 [[fault]]
@@ -71,11 +71,11 @@ name = "appearance-holds-new-shows-an-extra-frame"
 rule = "samus-appearance/ClipPlays"
 responsibility = "appearance"
 file = "crates/game/src/production/animation.rs"
-before = '''    *state = after;'''
-after = '''    let moved = state.animation.progress.step() != after.animation.progress.step();
-    *state = after;
+before = '''    *state = updated.after;'''
+after = '''    let moved = state.animation.progress.step() != updated.after.animation.progress.step();
+    *state = player::appearance::Appearance { ..updated.after };
     if moved {
-        let shown = after.animation.progress;
+        let shown = updated.after.animation.progress;
         state.animation.progress = player::appearance::ClipProgress::new(shown.step(), player::appearance::Frames(shown.time_left().0.saturating_add(1)));
     }'''
 case = "appearance/standing-clip"

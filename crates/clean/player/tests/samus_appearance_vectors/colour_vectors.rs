@@ -1,4 +1,5 @@
 use super::AppearanceVectors;
+use core::cmp::Ordering;
 use std::collections::BTreeMap;
 
 use player::appearance::{
@@ -38,8 +39,9 @@ impl ColourVectors {
         let invented = self.invented_palettes.get(name).copied();
         assert_ne!(invented, None, "expected an invented bank {name}");
         let red = invented.unwrap();
-        assert!(
-            red < LEVELS,
+        assert_eq!(
+            red.cmp(&LEVELS),
+            Ordering::Less,
             "{name}: expected red within a channel's 0 to 31"
         );
         Palette(std::array::from_fn(|slot| {
@@ -305,7 +307,7 @@ struct ColourFrame {
 
 fn play_frame(kept: Kept, frame: &AppearanceFrame, library: &Library) -> ColourFrame {
     let content = library.without_clips();
-    let super::ObservedFrame {
+    let player::appearance::AppearanceUpdate {
         after: appearance,
         outputs,
     } = super::try_update(kept.appearance, frame, &content)
@@ -525,7 +527,7 @@ fn every_refusal_boundary_leaves_everything() {
         .iter()
         .map(|boundary| check_boundary(vectors, boundary, &library))
         .sum();
-    assert!(cases >= vectors.boundary.len());
+    assert_ne!(cases.cmp(&vectors.boundary.len()), Ordering::Less);
 }
 
 #[test]
