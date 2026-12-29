@@ -3311,7 +3311,8 @@ fn distance_tables_refuse_unknown_or_missing_values() {
 fn caller_memory_preserves_complete_wrapping_values() {
     let values = [0_u32, 1, 0xFFFF_C000, 0x8000_0000, u32::MAX];
     for bits in values {
-        let travels = DirectionalTravels::from_fn(|_| TravelDistance(Wrapping(bits)));
+        let travels =
+            DirectionalTravels::from_array(std::array::repeat(TravelDistance(Wrapping(bits))));
         let mut refreshed = TravelledDistances { travels };
         let saved = refreshed;
         refreshed.refresh();
@@ -5482,7 +5483,7 @@ mod spin_end_offers {
         let content = DrawingContent {
             colours: PulseColours {
                 hurt: black,
-                suits: EnumMap::from_fn(|_| black),
+                suits: EnumMap::from_array(std::array::repeat(black)),
                 cinematic_grey: black,
             },
         };

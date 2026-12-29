@@ -79,10 +79,10 @@ fn scene() -> IntroContent {
         baby: EnumMap::from_fn(empty_script),
         caret,
         full: Palette::BLACK,
-        sets: EnumMap::from_fn(|_| DissolveSets {
+        sets: EnumMap::from_array(std::array::repeat(DissolveSets {
             dims: Vec::new(),
             brightens: Vec::new(),
-        }),
+        })),
         text: Vec::new(),
         caret_colours: Vec::new(),
         caret_home: Pair {

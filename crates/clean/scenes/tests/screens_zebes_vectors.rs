@@ -384,7 +384,9 @@ fn published_pictures_follow_compositing_order() {
     let file = load();
     let scene = file.scene;
     let state = ZebesState {
-        pictures: PlacedPictures::from_fn(|_| Some(PictureMotion::placed(point([0, 0])))),
+        pictures: PlacedPictures::from_array(std::array::repeat(Some(PictureMotion::placed(
+            point([0, 0]),
+        )))),
         ..ZebesState::pending()
     };
     let expected = [6, 7, 8, 9, 10, 11, 12].map(SpritePictureRef);
