@@ -336,12 +336,21 @@ fn conditions(image: Lorom<'_>, pointer: u16) -> Result<HeaderConditions, Refuse
     };
     let _: [u8; 9] = reader.take(read)?;
     let doors = reader.pointer(read, ROOM_BANK)?;
-    let mut conditions = Vec::new();
-    while let Some(condition) = condition(&mut reader, read)? {
-        let _state = reader.pointer(read, ROOM_BANK)?;
-        conditions.push(condition);
-    }
+    let conditions = std::iter::repeat(())
+        .map(|()| next_condition(&mut reader, read))
+        .map_while(Result::transpose)
+        .collect::<Result<Vec<Condition>, Refused>>()?;
     Ok(HeaderConditions { doors, conditions })
+}
+
+fn next_condition(reader: &mut Cursor, read: Reader<'_>) -> Result<Option<Condition>, Refused> {
+    match condition(reader, read)? {
+        Some(found) => {
+            let _state = reader.pointer(read, ROOM_BANK)?;
+            Ok(Some(found))
+        }
+        None => Ok(None),
+    }
 }
 
 fn every_room(image: Lorom<'_>) -> BTreeMap<u16, Vec<Condition>> {
