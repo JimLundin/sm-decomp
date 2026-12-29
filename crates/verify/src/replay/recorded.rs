@@ -873,10 +873,10 @@ fn frame_pairs_follow_seeks_and_retries() -> Result<(), Outcome> {
         let pair = frames.pair(cut)?;
         assert_eq!((pair.prior.index, pair.current.index), (cut - 1, cut));
     }
-    assert!(matches!(
-        frames.pair(0),
-        Err(Outcome::DataFailure { cut: Some(0), .. })
-    ));
+    assert_eq!(
+        frames.pair(0).err(),
+        Some(data_failure(Some(0), "recorded preceding cut"))
+    );
     let pair = frames.pair(241)?;
     assert_eq!((pair.prior.index, pair.current.index), (240, 241));
     Ok(())
