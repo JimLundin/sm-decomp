@@ -19,13 +19,14 @@ pub(crate) fn shed(cohort: &[DropletContent], anchor: RoomPoint) -> Droplets {
     )
 }
 
-pub(crate) fn fall(droplets: &mut Droplets, scene: &DiscoveryScene, floor_y: i32) {
-    droplets.update(|droplet| match droplet.stage {
+#[must_use]
+pub(crate) fn falling(droplets: &Droplets, scene: &DiscoveryScene, floor_y: i32) -> Droplets {
+    droplets.updated(|&droplet| match droplet.stage {
         DropletStage::Falling { steps } => flown(droplet, steps, scene, floor_y),
         DropletStage::Splashing { show } => {
             clip::stepped(show, &scene.splash).map(|next| splashed(droplet, next))
         }
-    });
+    })
 }
 
 fn flown(

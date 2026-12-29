@@ -166,8 +166,9 @@ impl<T, const MOST: usize> Cohort<T, MOST> {
         &self.0
     }
 
-    pub fn update(&mut self, next: impl FnMut(T) -> Option<T>) {
-        self.0 = self.0.drain(..).filter_map(next).collect();
+    #[must_use]
+    pub fn updated(&self, next: impl FnMut(&T) -> Option<T>) -> Self {
+        Self(self.0.iter().filter_map(next).collect())
     }
 }
 

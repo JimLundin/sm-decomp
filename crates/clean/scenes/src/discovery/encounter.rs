@@ -169,7 +169,7 @@ impl DiscoveryState {
         } else {
             None
         };
-        shell::fly(&mut self.fragments, &scene.fragments, rules.floor_y);
+        self.fragments = shell::flying(&self.fragments, &scene.fragments, rules.floor_y);
         let release = if shown == Some(scene.shell.release_at) {
             HatchRelease::Released
         } else {
@@ -205,7 +205,7 @@ impl DiscoveryState {
             pulse: pulse::advanced(hatchling.pulse, &scene.baby),
             ..hatchling
         });
-        slime::fall(&mut self.droplets, scene, rules.floor_y);
+        self.droplets = slime::falling(&self.droplets, scene, rules.floor_y);
         cry
     }
 }
