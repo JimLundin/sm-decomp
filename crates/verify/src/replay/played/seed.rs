@@ -234,7 +234,9 @@ fn ordinary_room(
         inside,
         geometry,
     } = seeded_world(record, content, world)?;
-    let room = imported_room(seed, world)?;
+    let room = world
+        .room(seeded_room_id(seed)?)
+        .ok_or_else(room_doors_failure)?;
     let inputs = ordinary::HeldTurn::seed(seed, items)?;
     let SeededPassage {
         passage,
@@ -277,7 +279,9 @@ fn seeded_passage(
         id: room.id,
         area,
         entered_through: doorway,
-        tileset: version_of(room, doorway, &progress).map(|version| version.tileset),
+        tileset: version_choice(room, doorway, &progress)
+            .and_then(|choice| room.selected(choice))
+            .map(|version| version.tileset),
         entry: crate::replay::shaft_entry::seeded(record)?,
         blocks: seeded_blocks(seed, cells)?,
         content: game::content::loader::room_content(room)
@@ -350,10 +354,9 @@ fn ceres_stage(seed: &[u8]) -> Result<actors::population::stage::Stage, Outcome>
     }
 }
 
-fn imported_room<'a>(seed: &[u8], world: &'a world::World) -> Result<&'a world::Room, Outcome> {
-    let id = import::world::id(RoomKey::from_room_pointer(word(seed, source::ROOM_PTR)?))
-        .ok_or_else(room_doors_failure)?;
-    world.room(id).ok_or_else(room_doors_failure)
+fn seeded_room_id(seed: &[u8]) -> Result<rooms::loader::RoomId, Outcome> {
+    import::world::id(RoomKey::from_room_pointer(word(seed, source::ROOM_PTR)?))
+        .ok_or_else(room_doors_failure)
 }
 
 fn room_doors_failure() -> Outcome {
@@ -580,16 +583,16 @@ fn returning(
     Ok(ReturnFetch { passage, actors })
 }
 
-pub(crate) fn version_of<'a>(
-    room: &'a world::Room,
+pub(crate) fn version_choice(
+    room: &world::Room,
     entered_by: Option<types::DoorwayId>,
     progress: &session::progress::Progress,
-) -> Option<&'a world::Version> {
+) -> Option<session::progress::Version> {
     let entered = session::progress::EnteredRoom {
         area: types::Area::try_from(room.place.area).ok()?,
         entered_by,
     };
-    room.selected(entered.choose(
+    Some(entered.choose(
         progress,
         room.conditional.iter().map(|entry| entry.condition),
     ))
