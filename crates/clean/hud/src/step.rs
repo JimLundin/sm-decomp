@@ -46,9 +46,9 @@ impl HudState {
         );
         self.selection = controlled.selection;
         self.mini_map_turn(content, inputs);
-        self.selection = self.selection.dropped(inputs.dropped_before_status_bar);
+        self.selection = self.selection.dropped(inputs.dropped_before_bar);
         let click = self.draw_status_bar(content.look.rules, content.look.pictures, inputs);
-        self.selection = self.selection.dropped(inputs.dropped_after_status_bar);
+        self.selection = self.selection.dropped(inputs.dropped_after_bar);
         Ok(FrameOutputs {
             selection_after_controls: controlled.selection,
             item_control_outcome: controlled.outcome,

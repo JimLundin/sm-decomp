@@ -245,8 +245,8 @@ fn inputs(
         mother_brain_falls: map.mother_brain_falls,
         collected: None,
         click_context: ClickContext::Unrestricted,
-        dropped_before_status_bar: dropped(status.dropped_before),
-        dropped_after_status_bar: dropped(status.dropped_after),
+        dropped_before_bar: dropped(status.dropped_before),
+        dropped_after_bar: dropped(status.dropped_after),
         countdown,
     })
 }
