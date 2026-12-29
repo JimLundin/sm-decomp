@@ -402,7 +402,7 @@ fn authored_scenario(case: &DoorCase, play: crate::replay::played::AuthoredPlay)
 }
 
 fn assert_quiet_arrival(seed: &played::State) {
-    assert_eq!(seed.station.actors.vents().into_iter().next(), None);
+    assert_eq!(seed.station.actors.vents().next(), None);
     assert_eq!(seed.station.actors.warning(), None);
     assert_eq!(
         seed.arrival.room_preparation(),

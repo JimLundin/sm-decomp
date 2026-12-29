@@ -101,13 +101,11 @@ impl<T, const N: usize> Slots<T, N> {
         self.places.iter().filter(|place| place.is_none()).count()
     }
 
-    #[must_use]
-    pub fn occupied(&self) -> Vec<(Slot, &T)> {
+    pub fn occupied(&self) -> impl DoubleEndedIterator<Item = (Slot, &T)> {
         self.places
             .iter()
             .enumerate()
             .filter_map(|(index, place)| Some((Slot(u8::try_from(index).ok()?), place.as_ref()?)))
-            .collect()
     }
 
     pub fn place(&mut self, arrivals: Vec<T>) {
@@ -124,7 +122,7 @@ impl<T, const N: usize> Slots<T, N> {
     }
 
     pub fn take_turns(&mut self, mut turn: impl FnMut(Slot, T) -> Turned<T>) {
-        let scheduled: Vec<Slot> = self.occupied().into_iter().map(|(slot, _)| slot).collect();
+        let scheduled: Vec<Slot> = self.occupied().map(|(slot, _)| slot).collect();
         let order = self.family.turns;
         let mut visits = scheduled.into_iter();
         while let Some(slot) = match order {

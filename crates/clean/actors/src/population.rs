@@ -145,7 +145,7 @@ impl PopulationFrame {
 
 fn collect_sound_offers(station: &ActorsFrame) -> PopulationSoundOffers {
     let mut offers = PopulationSoundOffers {
-        turns: station.sounds(),
+        turns: station.sounds().collect(),
         ..PopulationSoundOffers::default()
     };
     for turn in &station.turns {

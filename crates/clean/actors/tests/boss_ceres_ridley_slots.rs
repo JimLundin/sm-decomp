@@ -284,7 +284,7 @@ fn the_family_refuses_an_unadmitted_population() {
                 &colour_sets(),
                 &door_fixture::reference()
             )
-            .map(|answer| answer.placement.actors.occupied().len()),
+            .map(|answer| answer.placement.actors.occupied().count()),
             None,
             "{name}"
         );
@@ -340,12 +340,7 @@ fn the_family_admits_a_full_dense_population() {
             &door_fixture::reference(),
         )
         .expect("a valid dense roster is admitted");
-        let slots: Vec<Slot> = placement
-            .actors
-            .occupied()
-            .into_iter()
-            .map(|(at, _)| at)
-            .collect();
+        let slots: Vec<Slot> = placement.actors.occupied().map(|(at, _)| at).collect();
         assert_eq!(
             slots,
             ascending(count),
@@ -548,7 +543,7 @@ fn the_walls_join_together_when_two_slots_are_free() {
         "new walls wait for the next pass"
     );
     let pair = walls();
-    let tail = Vec::from_iter(actors.occupied().into_iter().skip(occupants));
+    let tail = Vec::from_iter(actors.occupied().skip(occupants));
     assert_eq!(
         tail,
         [
@@ -567,11 +562,10 @@ fn neither_wall_joins_when_one_slot_is_free() {
     let frame = advance(&mut actors, start()).station;
     assert_eq!(frame.turns.first().and_then(ActorTurn::placed), None);
     assert_eq!(frame.goal, None);
-    assert_eq!(actors.occupied().len(), occupants);
+    assert_eq!(actors.occupied().count(), occupants);
     assert_eq!(
         actors
             .doors()
-            .into_iter()
             .position(|door| door.kind() != DoorKind::Door),
         None
     );
@@ -833,7 +827,10 @@ fn check_warning_roster(frame: &PopulationFrame, returned: &CeresRidley, next: W
     assert_eq!(current_actors.warning(), Some(next));
     assert_eq!(current_actors.ridley(), None);
     assert_eq!(current_actors.last_ridley(), Some(returned));
-    assert_eq!(frame.station.colours(), [ShownColours::Glow]);
+    assert_eq!(
+        Vec::from_iter(frame.station.colours()),
+        [&ShownColours::Glow]
+    );
     let vent = Vent {
         phase: VentPhase::AwaitingFirstPuff(FirstPuffWait::new(1).unwrap()),
         ..VENT
@@ -961,7 +958,7 @@ fn check_full_rosters() {
     for roster in admitted {
         let saved = toml::to_string(&roster).unwrap();
         let restored: StationActors = toml::from_str(&saved).unwrap();
-        assert_eq!(restored.occupied().len(), STATION_SLOTS, "{roster:?}");
+        assert_eq!(restored.occupied().count(), STATION_SLOTS, "{roster:?}");
     }
 }
 
@@ -972,7 +969,7 @@ fn a_saved_roster_the_slots_cannot_hold_is_refused() {
         assert_eq!(
             toml::from_str::<StationActors>(&saved)
                 .ok()
-                .map(|actors| actors.occupied().len()),
+                .map(|actors| actors.occupied().count()),
             None,
             "{roster:?}"
         );
@@ -987,7 +984,7 @@ fn a_saved_roster_the_slots_cannot_hold_is_refused() {
         assert_eq!(
             toml::from_str::<StationActors>(incompatible)
                 .ok()
-                .map(|actors| actors.occupied().len()),
+                .map(|actors| actors.occupied().count()),
             None,
             "{incompatible}"
         );

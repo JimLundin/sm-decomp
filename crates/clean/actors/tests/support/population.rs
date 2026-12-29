@@ -410,7 +410,6 @@ impl PopulationVector {
             placed: placement
                 .actors
                 .occupied()
-                .into_iter()
                 .map(|(_, actor)| placed_row(actor, placement, &self.id))
                 .collect(),
             stage: placement.station.stage,

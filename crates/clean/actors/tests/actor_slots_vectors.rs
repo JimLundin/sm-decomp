@@ -262,7 +262,6 @@ fn occupied_slots_are_listed_in_ascending_order() {
     pool.place(Vec::from(["top", "middle"]));
     let listed: Vec<(u8, &str)> = pool
         .occupied()
-        .into_iter()
         .map(|(slot, &name)| (slot.ordinal(), name))
         .collect();
     assert_eq!(listed, [(1, "middle"), (2, "top")]);

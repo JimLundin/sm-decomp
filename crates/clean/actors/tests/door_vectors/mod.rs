@@ -804,7 +804,7 @@ impl DoorProgramVector {
         steps: &[Opportunity],
         content: &TurnContent,
     ) -> Vec<CeresDoor> {
-        let first = actors.doors().into_iter().next().copied().unwrap();
+        let first = actors.doors().next().copied().unwrap();
         let played = Played {
             states: Vec::from([first]),
             actors,
@@ -854,7 +854,7 @@ impl Opportunity {
         content: &TurnContent,
     ) -> Receipt {
         if self.advance == Some(Participation::Skipped) {
-            let door = actors.doors().into_iter().next().copied().unwrap();
+            let door = actors.doors().next().copied().unwrap();
             Receipt {
                 turn: Run {
                     door,
@@ -1071,7 +1071,7 @@ fn round_trip(door: CeresDoor, program: &DoorProgram) -> StationActors {
         Some(&restored).filter(|actors| actors.can_restore_doors(program)),
         Some(&restored)
     );
-    assert_eq!(restored.doors().into_iter().next(), Some(&door));
+    assert_eq!(restored.doors().next(), Some(&door));
     restored
 }
 
@@ -1142,7 +1142,7 @@ fn placement_can_enter_its_first_show_directly() {
         assert_eq!(door.cursor.at, At::Before(entry));
         assert_eq!(door.presentation(&program).unwrap().phase, Phase::Placed);
         let restored = round_trip(door, &program);
-        assert_eq!(restored.doors().into_iter().next(), Some(&door));
+        assert_eq!(restored.doors().next(), Some(&door));
         let turn = door.run(&inputs, &rules, &program).unwrap();
         assert_eq!(turn.door.cursor.at, At::On(entry));
         assert_eq!(turn.door.presentation(&program).unwrap().phase, expected);

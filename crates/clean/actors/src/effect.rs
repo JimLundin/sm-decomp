@@ -133,7 +133,6 @@ impl EffectSlots {
     pub fn admitted_by(&self, clips: &EffectClips) -> bool {
         self.0
             .occupied()
-            .into_iter()
             .all(|(_, effect)| clips[effect.burst.kind].can_admit(effect.cursor))
     }
 
@@ -164,7 +163,6 @@ impl EffectSlots {
         let place = move |centre| view.on_screen(centre) + shake;
         self.0
             .occupied()
-            .into_iter()
             .rev()
             .filter_map(move |(at, effect)| effect.picture(at, place(effect.burst.centre), clips))
             .filter(|request| request.origin.is_in_picture())

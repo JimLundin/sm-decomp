@@ -925,14 +925,7 @@ fn hud_fields(
         actual.push(hud::expiry_actual(hud.countdown.expiry)?);
     }
     if outputs.hud.is_some()
-        && (live
-            .state
-            .station
-            .actors
-            .vents()
-            .into_iter()
-            .next()
-            .is_some()
+        && (live.state.station.actors.vents().next().is_some()
             || live.state.station.escape_shaft.is_some())
     {
         expected.insert(0, steam::expected_hit(&previous.wram, &current.wram)?);
@@ -1399,7 +1392,7 @@ impl Run {
             },
             contents_steps: outputs.doors.contents.len(),
             doors_stepped: outputs.station.ceres_doors.len(),
-            vents_live: self.view()?.state.station.actors.vents().len(),
+            vents_live: self.view()?.state.station.actors.vents().count(),
         })
     }
 
