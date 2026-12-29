@@ -239,11 +239,14 @@ fn platform_words(record: &FrameRecord) -> [u16; 4] {
 #[cfg(test)]
 fn show_beacon(beacon: &data::assets::actors::BeaconColours, cut: &FrameRecord, request: Lights) {
     let step = request.beacon.unwrap();
-    let matches = beacon.sets[usize::from(step.place())]
-        .iter()
-        .enumerate()
-        .all(|(index, colour)| beacon_word(cut, index) == Some(colour.bits()));
-    assert!(matches, "beacon palette at {}", cut.index);
+    let set = &beacon.sets[usize::from(step.place())];
+    assert!(
+        set.iter()
+            .enumerate()
+            .all(|(index, colour)| beacon_word(cut, index) == Some(colour.bits())),
+        "beacon palette at {}",
+        cut.index
+    );
 }
 
 #[cfg(test)]
@@ -264,11 +267,16 @@ fn show_platform(
         AlternatingLook::Second => 1,
     };
     let words = platform_words(after);
-    let matches = words.map(|word| word.to_le_bytes()[0]) == platform_rom[asset_index];
-    assert!(matches, "platform tiles at {}", after.index);
-    let preserved = words.map(|word| word.to_le_bytes()[1])
-        == platform_words(before).map(|word| word.to_le_bytes()[1]);
-    assert!(preserved, "platform high bytes at {}", after.index);
+    let tiles = words.map(|word| word.to_le_bytes()[0]);
+    let expected_tiles = platform_rom[asset_index];
+    assert!(tiles == expected_tiles, "platform tiles at {}", after.index);
+    let high = words.map(|word| word.to_le_bytes()[1]);
+    let before_high = platform_words(before).map(|word| word.to_le_bytes()[1]);
+    assert!(
+        high == before_high,
+        "platform high bytes at {}",
+        after.index
+    );
 }
 
 #[cfg(test)]

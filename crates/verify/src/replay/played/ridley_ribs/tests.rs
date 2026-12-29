@@ -200,7 +200,7 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
             );
             assert_eq!(VRAM_WRITE_QUEUE_TAIL.read(&record.wram).unwrap(), 0);
             let revealed = revealed_look(clock.beat);
-            check_first_reveal(reveals, (cut, revealed), &video, &record.vram);
+            check_first_reveal(reveals, Reveal { cut, revealed }, &video, &record.vram);
             queue_ribs(&mut video.batch, revealed, &art).unwrap();
             check_reveal_receipt(cut, &mut video, &native);
             compare_cartridge_strips(rom.lorom(), &native, &video, cut);
@@ -222,32 +222,49 @@ fn real_rib_reveals_publish_and_only_drawn_pixels_are_compared() -> Result<(), O
     rows.replay(
         Playback::new(seed, controller, FIRST_REVEAL..=1158),
         (),
-        |(), turn, _| {
-            let output = turn.advance(&mut run)?.outputs;
-            if turn.cut == FIRST_REVEAL {
-                let writes = Vec::from_iter(
-                    output
-                        .serviced_vram
-                        .iter()
-                        .filter(|write| STRIP_STARTS.contains(&write.to.0))
-                        .map(|write| (write.to.0, write.words.len(), write.step)),
-                );
-                assert_eq!(
-                    writes,
-                    STRIP_STARTS.map(|start| (
-                        start,
-                        STRIP_WORDS,
-                        game::state::video::VramStep::Row
-                    )),
-                );
-            }
-            if matches!(turn.cut, 597 | 1158) {
-                let vram = run.view()?.video.video.memory.vram.as_slice();
-                check_drawn_pixels(turn.current, vram)?;
-            }
-            Ok(())
-        },
+        |(), turn, _| check_reveal_turn(&mut run, &turn),
     )
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct StripWrite {
+    start: u16,
+    words: usize,
+    step: game::state::video::VramStep,
+}
+
+const fn row_strip(start: u16) -> StripWrite {
+    StripWrite {
+        start,
+        words: STRIP_WORDS,
+        step: game::state::video::VramStep::Row,
+    }
+}
+
+fn check_reveal_turn(
+    run: &mut super::super::Run<'_>,
+    turn: &super::super::rows::Turn<'_>,
+) -> Result<(), Outcome> {
+    let output = turn.advance(run)?.outputs;
+    if turn.cut == FIRST_REVEAL {
+        let writes = Vec::from_iter(
+            output
+                .serviced_vram
+                .iter()
+                .filter(|write| STRIP_STARTS.contains(&write.to.0))
+                .map(|write| StripWrite {
+                    start: write.to.0,
+                    words: write.words.len(),
+                    step: write.step,
+                }),
+        );
+        assert_eq!(writes, STRIP_STARTS.map(row_strip));
+    }
+    if matches!(turn.cut, 597 | 1158) {
+        let vram = run.view()?.video.video.memory.vram.as_slice();
+        check_drawn_pixels(turn.current, vram)?;
+    }
+    Ok(())
 }
 
 fn check_drawn_pixels(record: &FrameRecord, vram: &[u16]) -> Result<(), Outcome> {
@@ -304,14 +321,21 @@ fn exact_strip_observations(clock: FightRibs, vram: &[u16]) -> Vec<Observation> 
         .collect()
 }
 
-fn check_first_reveal(
-    reveals: usize,
-    (cut, revealed): (u64, RibLook),
-    video: &Video,
-    native: &[u16],
-) {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Reveal {
+    cut: u64,
+    revealed: RibLook,
+}
+
+fn check_first_reveal(reveals: usize, reveal: Reveal, video: &Video, native: &[u16]) {
     if reveals == 0 {
-        assert_eq!((cut, revealed), (FIRST_REVEAL, RibLook::Closed));
+        assert_eq!(
+            reveal,
+            Reveal {
+                cut: FIRST_REVEAL,
+                revealed: RibLook::Closed
+            }
+        );
         for start in STRIP_STARTS {
             assert!(
                 video.memory.vram.as_slice().get(span(start)) == native.get(span(start)),
@@ -377,13 +401,13 @@ fn restored_rows(video: &mut Video) -> Vec<u16> {
     *video = canonical::from_bytes(&canonical::try_to_bytes(video).unwrap()).unwrap();
     let rows = video.process_vram_writes();
     assert_eq!(video.batch.vram, []);
-    rows.into_iter()
-        .map(|write| {
-            assert_eq!(write.words.len(), STRIP_WORDS);
-            assert_eq!(write.step, game::state::video::VramStep::Row);
-            write.to.0
-        })
-        .collect()
+    rows.iter().map(row_start).collect()
+}
+
+fn row_start(write: &game::state::video::VramTransfer) -> u16 {
+    assert_eq!(write.words.len(), STRIP_WORDS);
+    assert_eq!(write.step, game::state::video::VramStep::Row);
+    write.to.0
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -400,23 +424,26 @@ fn receipts(record: &FrameRecord) -> Result<Vec<Receipt>, Outcome> {
     let (descriptors, _) = table.as_chunks::<7>();
     Ok(descriptors
         .iter()
+        .copied()
         .zip(STRIP_STARTS)
-        .filter_map(|(&[ll, lh, sl, sh, bank, dl, dh], destination)| {
-            let from = GraphicsRef {
-                bank,
-                offset: u16::from_le_bytes([sl, sh]),
-            };
-            let to = u16::from_le_bytes([dl, dh]);
-            let bytes = u16::from_le_bytes([ll, lh]);
-            if to == destination && bytes == STRIP_BYTES && from.bank == 0xb0 {
-                Some(Receipt {
-                    destination: to,
-                    source: from,
-                    bytes,
-                })
-            } else {
-                None
-            }
-        })
+        .filter_map(|(descriptor, destination)| strip_receipt(descriptor, destination))
         .collect())
+}
+
+fn strip_receipt([ll, lh, sl, sh, bank, dl, dh]: [u8; 7], destination: u16) -> Option<Receipt> {
+    let from = GraphicsRef {
+        bank,
+        offset: u16::from_le_bytes([sl, sh]),
+    };
+    let to = u16::from_le_bytes([dl, dh]);
+    let bytes = u16::from_le_bytes([ll, lh]);
+    if to == destination && bytes == STRIP_BYTES && from.bank == 0xb0 {
+        Some(Receipt {
+            destination: to,
+            source: from,
+            bytes,
+        })
+    } else {
+        None
+    }
 }
