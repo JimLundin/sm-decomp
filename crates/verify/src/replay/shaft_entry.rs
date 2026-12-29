@@ -331,7 +331,7 @@ impl Aperture {
                 .any(BgMode::is_mode7)
     }
 
-    fn has_layer(&self, layer: Layer) -> bool {
+    const fn has_layer(&self, layer: Layer) -> bool {
         self.main.has(layer) || self.sub.has(layer)
     }
 
@@ -371,7 +371,7 @@ impl Aperture {
             && [self.main, self.sub].into_iter().any(is_bg3_competing)
     }
 
-    fn tile_size(
+    const fn tile_size(
         &self,
         mode: BgMode,
         HudBackground { layer, large_tiles }: HudBackground,

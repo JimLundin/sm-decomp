@@ -4,7 +4,7 @@ use data::assets::samus::TilesId;
 use data::assets::samus::body::StandingStripId;
 use serde::{Deserialize, Serialize};
 
-use super::video_flags::{Flag, FlagSet};
+use super::video_flags::FlagSet;
 use crate::production::sprite_budget::NO_SLOTS;
 
 pub const VRAM_WORDS: usize = 0x8000;
@@ -155,8 +155,9 @@ pub enum Layer {
     Objects,
 }
 
-impl Flag for Layer {
-    fn bit(self) -> u32 {
+impl Layer {
+    #[must_use]
+    pub const fn bit(self) -> u32 {
         let place = match self {
             Self::Bg1 => 0,
             Self::Bg2 => 1,
