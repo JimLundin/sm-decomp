@@ -418,9 +418,7 @@ impl PopulationVector {
 impl ObservedPlacement {
     fn check(self, vector: &PopulationVector, sets: &PopulationColourSets) -> Vec<String> {
         let after = &vector.after;
-        let differ = |what: &str, expected: String, found: String| {
-            difference(&vector.id, what, &expected, &found)
-        };
+        let id = vector.id.as_str();
         let expected_stage = after
             .stage
             .map(|expected| format!("{:?}", expected.stage()));
@@ -430,24 +428,27 @@ impl ObservedPlacement {
         let found_draws = format!("{}", self.draws);
         let found_reply = format!("{:?}", self.colours);
         [
-            differ(
+            difference(
+                id,
                 "support",
-                format!("{:?}", after.support),
-                format!("{:?}", self.support),
+                &format!("{:?}", after.support),
+                &format!("{:?}", self.support),
             ),
-            differ(
+            difference(
+                id,
                 "placed",
-                format!("{:?}", after.placed),
-                format!("{:?}", self.placed),
+                &format!("{:?}", after.placed),
+                &format!("{:?}", self.placed),
             ),
-            expected_stage.and_then(|expected| differ("stage", expected, found_stage)),
-            expected_draws.and_then(|expected| differ("draws", expected, found_draws)),
-            differ(
+            expected_stage.and_then(|expected| difference(id, "stage", &expected, &found_stage)),
+            expected_draws.and_then(|expected| difference(id, "draws", &expected, &found_draws)),
+            difference(
+                id,
                 "held",
-                format!("{:?}", after.held),
-                format!("{:?}", self.held),
+                &format!("{:?}", after.held),
+                &format!("{:?}", self.held),
             ),
-            expected_reply.and_then(|expected| differ("reply", expected, found_reply)),
+            expected_reply.and_then(|expected| difference(id, "reply", &expected, &found_reply)),
         ]
         .into_iter()
         .flatten()

@@ -193,12 +193,13 @@ impl Shaft {
         let was_held = self.assembly.holds_her();
         let drawn = self.offer(row, rules, program);
         let held = self.assembly.holds_her();
+        let Wrapping(her_y) = self.her_y.pixel();
         assert_eq!(
             Some(self.assembly).filter(|assembly| assembly.admitted_by(program)),
             Some(self.assembly)
         );
         AssemblyRow {
-            her_y: self.her_y.pixel().0,
+            her_y,
             her_fraction: self.her_y.sub(),
             held: if held { PadHold::Holds } else { PadHold::Free },
             pad: self

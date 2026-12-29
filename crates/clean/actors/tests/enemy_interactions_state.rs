@@ -245,6 +245,11 @@ fn admitted_cursors(pool: &EffectSlots, clips: &EffectClips, cursors: &[Cursor])
         .collect()
 }
 
+const fn figure_number(request: FigureRequest) -> u16 {
+    let FigureId(figure) = request.figure;
+    figure
+}
+
 fn with_cursor(pool: &EffectSlots, slot: usize, cursor: Cursor) -> EffectSlots {
     let mut places = *pool.places();
     if let Some(Some(effect)) = places.get_mut(slot) {
@@ -283,7 +288,7 @@ fn mixed_slot_admission_witness() {
     assert_eq!(continuation(restored, &clips), uninterrupted);
     let figures: Vec<Vec<u16>> = uninterrupted
         .iter()
-        .map(|turn| turn.drawn.iter().map(|request| request.figure.0).collect())
+        .map(|turn| turn.drawn.iter().copied().map(figure_number).collect())
         .collect();
     assert_eq!(
         figures,
