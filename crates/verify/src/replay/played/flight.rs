@@ -1029,7 +1029,7 @@ impl Fields {
         let flash = ["r", "g", "b"]
             .into_iter()
             .zip(self.flash)
-            .map(|(name, value)| Observation::quantity(format!("flight.flash.{name}"), value));
+            .map(|(name, value)| Observation::quantity(&format!("flight.flash.{name}"), value));
         let brightness = self.brightness()?;
         let fade = Observation::quantity("flight.fade-count", self.fade_count);
         let label = [
@@ -1074,7 +1074,7 @@ enum SpritePlacement {
 
 fn sprite_observations(kind: &str, sprite: Option<Sprite>) -> Result<Vec<Observation>, Outcome> {
     let quantity =
-        |field, value| Observation::quantity(format!("flight.sprite.{kind}.{field}"), value);
+        |field, value| Observation::quantity(&format!("flight.sprite.{kind}.{field}"), value);
     let placement = Observation::encoded(
         &format!("flight.sprite.{kind}.placed"),
         &match sprite {

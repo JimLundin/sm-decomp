@@ -158,7 +158,7 @@ impl Maintenance {
 }
 
 fn gauge_word(index: usize, word: u16) -> Observation {
-    Observation::quantity(format!("hud.gauge.word.{index}"), i64::from(word))
+    Observation::quantity(&format!("hud.gauge.word.{index}"), i64::from(word))
 }
 
 #[cfg(test)]

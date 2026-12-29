@@ -9,9 +9,9 @@ pub(crate) struct Observation {
 }
 
 impl Observation {
-    pub(crate) fn quantity(field: impl Into<String>, value: i64) -> Self {
+    pub(crate) fn quantity(field: &str, value: i64) -> Self {
         Self {
-            field: field.into(),
+            field: field.to_owned(),
             bytes: value.to_le_bytes().to_vec(),
         }
     }

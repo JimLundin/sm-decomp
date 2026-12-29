@@ -184,7 +184,7 @@ fn affine(registers: &Registers) -> Result<[Observation; 2], super::Outcome> {
 }
 
 fn quantity(field: &str, value: i64) -> Observation {
-    Observation::quantity(format!("cinematic.plane.{field}"), value)
+    Observation::quantity(&format!("cinematic.plane.{field}"), value)
 }
 
 #[cfg(test)]

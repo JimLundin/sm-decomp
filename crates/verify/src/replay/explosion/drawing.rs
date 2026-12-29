@@ -32,7 +32,7 @@ pub(crate) fn words(field: &str, values: Vec<u16>) -> Observation {
     )
 }
 pub(crate) fn quantity(field: &str, value: u16) -> Observation {
-    Observation::quantity(format!("explosion.{field}"), i64::from(value))
+    Observation::quantity(&format!("explosion.{field}"), i64::from(value))
 }
 
 const fn fixed_pair(Wrapping(value): Fixed) -> [u16; 2] {

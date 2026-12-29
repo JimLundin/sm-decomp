@@ -778,7 +778,7 @@ impl LineFields {
         let complete = published(fixture, cut.at, Line::Group(SoundGroup::Contact));
         let reply = if published(fixture, cut.at, Line::Group(line)) == complete {
             Some(Observation::quantity(
-                format!("audio.reply{index}"),
+                &format!("audio.reply{index}"),
                 i64::from(cut_reply(cut, index)),
             ))
         } else {
@@ -787,7 +787,7 @@ impl LineFields {
         let written = request_byte(fixture, writes, cut.at, line)?;
         Ok(Self {
             reply,
-            request: Observation::quantity(format!("audio.request{index}"), i64::from(written)),
+            request: Observation::quantity(&format!("audio.request{index}"), i64::from(written)),
         })
     }
 
@@ -860,11 +860,11 @@ pub(crate) fn actual(
             .ok_or_else(|| super::data_failure(None, "physical cue alias"))
         };
         fields.push(Observation::quantity(
-            format!("audio.reply{index}"),
+            &format!("audio.reply{index}"),
             byte(state.groups[line].reply)?,
         ));
         fields.push(Observation::quantity(
-            format!("audio.request{index}"),
+            &format!("audio.request{index}"),
             byte(state.sender.request_lines[line])?,
         ));
     }

@@ -1142,11 +1142,11 @@ fn segment_observations(index: usize, segment: &TailSegment) -> Result<[Observat
         Observation::encoded(&field("swinging"), &segment.swing)?,
         Observation::encoded(&field("lag"), &segment.lag)?,
         Observation::encoded(&field("ahead"), &segment.way)?,
-        Observation::quantity(field("length"), i64::from(segment.length.subpixels())),
+        Observation::quantity(&field("length"), i64::from(segment.length.subpixels())),
         Observation::encoded(&field("stretching"), &segment.stretch)?,
-        Observation::quantity(field("angle"), i64::from(angle)),
-        Observation::quantity(field("offset.x"), i64::from(segment.offset.x)),
-        Observation::quantity(field("offset.y"), i64::from(segment.offset.y)),
+        Observation::quantity(&field("angle"), i64::from(angle)),
+        Observation::quantity(&field("offset.x"), i64::from(segment.offset.x)),
+        Observation::quantity(&field("offset.y"), i64::from(segment.offset.y)),
     ])
 }
 
@@ -1161,7 +1161,7 @@ pub(crate) fn places(
 }
 
 fn tail_place(index: usize, at: Pair<Px>) -> Observation {
-    Observation::quantity(format!("ridley.tail.place.{index}"), position(at))
+    Observation::quantity(&format!("ridley.tail.place.{index}"), position(at))
 }
 
 #[cfg(test)]
