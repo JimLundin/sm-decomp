@@ -106,13 +106,13 @@ impl FrameAwaitingReply<'_> {
     }
 
     #[must_use]
-    pub const fn fight_in_front(&self) -> bool {
+    pub const fn is_fight_foremost(&self) -> bool {
         matches!(self.state.fight, FightVisibility::InFront)
     }
 
     #[must_use]
-    pub const fn draws_fight_weapons(&self, cue: Option<FightCue>) -> bool {
-        self.fight_in_front() && !matches!(cue, Some(FightCue::HideSamus))
+    pub const fn is_drawing_weapons(&self, cue: Option<FightCue>) -> bool {
+        self.is_fight_foremost() && !matches!(cue, Some(FightCue::HideSamus))
     }
 
     pub fn requests(&self) -> impl Iterator<Item = FlashbackRequest> {

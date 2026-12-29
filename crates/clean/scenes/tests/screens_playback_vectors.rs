@@ -301,7 +301,7 @@ fn invented() -> BTreeMap<String, ContentRecord> {
     toml::from_str(INVENTED).expect("the invented holds read")
 }
 
-const fn in_timeline(phase: PhaseName) -> bool {
+const fn is_in_timeline(phase: PhaseName) -> bool {
     matches!(
         phase,
         PhaseName::Battle | PhaseName::Approach | PhaseName::Watch
@@ -440,7 +440,7 @@ fn every_recorded_timeline_snapshot_has_invented_holds() {
         } else {
             assert_eq!(vector.content, None, "{}: recorded content", vector.id);
             assert_eq!(
-                in_timeline(vector.before.phase),
+                is_in_timeline(vector.before.phase),
                 invented.contains_key(&vector.id),
                 "{}: invented holds exactly where the snapshot reads a timeline",
                 vector.id

@@ -680,7 +680,7 @@ fn lights_to_playing(begun: &SavedArrivalBegun) -> ArrivalLights {
         let news = loading_news(state);
         let report = scene.step(&mut state, news, &sets);
         lights.push(report.brightness);
-        if report.play_begins() {
+        if report.is_play_beginning() {
             let following = scene.step(&mut state, Set::default(), &sets).brightness;
             assert_eq!(following, report.brightness);
             return ArrivalLights {
