@@ -1851,14 +1851,12 @@ const fn settled_phase(falling: VerticalFall) -> Phase {
 }
 
 fn model_bounces(count: u8) -> Bounces {
-    let bounces = match count {
-        0 => Some(Bounces::None),
-        1 => Some(Bounces::Once),
-        2 => Some(Bounces::Twice),
-        _ => None,
-    };
-    assert_ne!(bounces, None, "bounces {count}, past 2");
-    bounces.unwrap()
+    match count {
+        0 => Bounces::None,
+        1 => Bounces::Once,
+        2 => Bounces::Twice,
+        n => panic!("bounces {n}, past 2"),
+    }
 }
 
 fn pushes(pose: Pose, knockback: Knockback) -> Option<Side> {
