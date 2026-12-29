@@ -378,39 +378,82 @@ fn validate_selected(
             System::Scene => require(system, world.mode.as_ref(), content.scene.as_ref()),
         }?;
     }
-    if let Some(movement) = content.movement.as_deref()
-        && let Some(samus) = world.movement
-        && selection.contains(System::Movement)
-    {
-        movement.validate()?;
-        let _ = movement
-            .pose(samus.pose)
-            .ok_or(AdmissionFault::MissingPose(samus.pose))?;
-    }
-    if let Some(audio) = content.audio.as_deref()
-        && let Some(state) = world.audio.as_deref()
-        && selection.contains(System::Audio)
-    {
-        super::audio::validate(state, audio)?;
-    }
-    if let Some(projectiles) = content.projectiles.as_ref()
-        && let Some(state) = world.projectiles.as_deref()
-        && selection.contains(System::Projectiles)
-    {
-        projectiles.validate(state, world.mode.as_ref())?;
-    }
+    validate_movement(world, selection, content)?;
+    validate_audio(world, selection, content)?;
+    validate_projectiles(world, selection, content)?;
     if selection.contains(System::Scene) {
         validate_scene(world, selection, content, rules)?;
     }
-    if let Some(figure) = world.figure
-        && !has_intro_room(selection, world.mode.as_ref())
+    validate_figure(world, selection)
+}
+
+fn validate_movement(
+    world: &State,
+    selection: Selection,
+    content: &Content,
+) -> Result<(), AdmissionFault> {
+    match content
+        .movement
+        .as_deref()
+        .zip(world.movement)
+        .filter(|_| selection.contains(System::Movement))
     {
-        let movement = world
-            .movement
-            .ok_or(AdmissionFault::MissingSystemState(System::Movement))?;
-        check_figure(selection, figure.pose, movement.pose)?;
+        Some((movement, samus)) => {
+            movement.validate()?;
+            let _ = movement
+                .pose(samus.pose)
+                .ok_or(AdmissionFault::MissingPose(samus.pose))?;
+            Ok(())
+        }
+        None => Ok(()),
     }
-    Ok(())
+}
+
+fn validate_audio(
+    world: &State,
+    selection: Selection,
+    content: &Content,
+) -> Result<(), AdmissionFault> {
+    match content
+        .audio
+        .as_deref()
+        .zip(world.audio.as_deref())
+        .filter(|_| selection.contains(System::Audio))
+    {
+        Some((audio, state)) => super::audio::validate(state, audio),
+        None => Ok(()),
+    }
+}
+
+fn validate_projectiles(
+    world: &State,
+    selection: Selection,
+    content: &Content,
+) -> Result<(), AdmissionFault> {
+    match content
+        .projectiles
+        .as_ref()
+        .zip(world.projectiles.as_deref())
+        .filter(|_| selection.contains(System::Projectiles))
+    {
+        Some((projectiles, state)) => projectiles.validate(state, world.mode.as_ref()),
+        None => Ok(()),
+    }
+}
+
+fn validate_figure(world: &State, selection: Selection) -> Result<(), AdmissionFault> {
+    match world
+        .figure
+        .filter(|_| !has_intro_room(selection, world.mode.as_ref()))
+    {
+        Some(figure) => {
+            let movement = world
+                .movement
+                .ok_or(AdmissionFault::MissingSystemState(System::Movement))?;
+            check_figure(selection, figure.pose, movement.pose)
+        }
+        None => Ok(()),
+    }
 }
 
 fn check_figure(
@@ -504,11 +547,23 @@ fn validate_scene(
         (
             Some(ModeState::Intro(IntroState::Flashback(state))),
             Some(SceneContent::Flashback(art)),
-        ) if art.scene.accepts_brain() && scenes::flashback::admits(state, &art.scene) => Ok(()),
+        ) => {
+            if art.scene.accepts_brain() && scenes::flashback::admits(state, &art.scene) {
+                Ok(())
+            } else {
+                Err(AdmissionFault::WrongScope)
+            }
+        }
         (
             Some(ModeState::Intro(IntroState::Discovery(state))),
             Some(SceneContent::Discovery(art)),
-        ) if art.accepts_state(state) => Ok(()),
+        ) => {
+            if art.accepts_state(state) {
+                Ok(())
+            } else {
+                Err(AdmissionFault::WrongScope)
+            }
+        }
         (
             Some(ModeState::Intro(IntroState::Script(script))),
             Some(SceneContent::Intro(_, bank)),
@@ -518,51 +573,82 @@ fn validate_scene(
         (Some(ModeState::Escape(state)), Some(escape)) => {
             validate_escape(state, world, escape, rules)
         }
-        (Some(ModeState::Played(state)), Some(SceneContent::Played(played)))
-            if rules.played.is_some()
-                && world.frame_clock.is_some()
-                && world.progress.is_some() =>
-        {
-            let video = world
-                .video
-                .as_ref()
-                .and_then(VideoState::room)
-                .ok_or(AdmissionFault::WrongScope)?;
-            super::room_admission::validate(state, video, played)
+        (Some(ModeState::Played(state)), Some(SceneContent::Played(played))) => {
+            validate_played(world, state, played, rules)
         }
-        (Some(ModeState::FrontEnd(state)), Some(SceneContent::FrontEnd(front_end)))
-            if world.cartridge.is_some() && state.has_clock(world.frame_clock) =>
-        {
-            state
-                .validate(
-                    world.video.as_ref().and_then(VideoState::platform),
-                    front_end,
-                    rules.front_end.ok_or(AdmissionFault::WrongScope)?.power_on,
-                )
-                .map_err(AdmissionFault::FrontEnd)
+        (Some(ModeState::FrontEnd(state)), Some(SceneContent::FrontEnd(front_end))) => {
+            validate_front_end(world, state, front_end, rules)
         }
-        (Some(ModeState::CeresFlight(state)), Some(SceneContent::CeresFlight(flight)))
-            if rules.ceres_flight == Some(flight.rules()) && world.frame_clock.is_some() =>
-        {
-            flight.validate(state, world.video.as_ref().and_then(VideoState::platform))
+        (Some(ModeState::CeresFlight(state)), Some(SceneContent::CeresFlight(flight))) => {
+            if rules.ceres_flight == Some(flight.rules()) && world.frame_clock.is_some() {
+                flight.validate(state, world.video.as_ref().and_then(VideoState::platform))
+            } else {
+                Err(AdmissionFault::WrongScope)
+            }
         }
-        (Some(ModeState::Blackout(state)), Some(SceneContent::Blackout(blackout)))
-            if world.frame_clock.is_some() =>
-        {
-            state
-                .validate(
-                    (
-                        world.video.as_ref().and_then(VideoState::platform),
-                        world
-                            .cartridge
-                            .as_deref()
-                            .ok_or(AdmissionFault::WrongScope)?,
-                    ),
-                    blackout,
-                )
-                .map_err(AdmissionFault::Blackout)
+        (Some(ModeState::Blackout(state)), Some(SceneContent::Blackout(blackout))) => {
+            validate_blackout(world, state, blackout)
         }
         _ => Err(AdmissionFault::WrongScope),
+    }
+}
+
+fn validate_played(
+    world: &State,
+    state: &played::State,
+    played: &played::Content,
+    rules: &Rules,
+) -> Result<(), AdmissionFault> {
+    if rules.played.is_some() && world.frame_clock.is_some() && world.progress.is_some() {
+        let video = world
+            .video
+            .as_ref()
+            .and_then(VideoState::room)
+            .ok_or(AdmissionFault::WrongScope)?;
+        super::room_admission::validate(state, video, played)
+    } else {
+        Err(AdmissionFault::WrongScope)
+    }
+}
+
+fn validate_front_end(
+    world: &State,
+    state: &front_end::Continuation,
+    front_end: &front_end::CheckpointContent,
+    rules: &Rules,
+) -> Result<(), AdmissionFault> {
+    if world.cartridge.is_some() && state.has_clock(world.frame_clock) {
+        state
+            .validate(
+                world.video.as_ref().and_then(VideoState::platform),
+                front_end,
+                rules.front_end.ok_or(AdmissionFault::WrongScope)?.power_on,
+            )
+            .map_err(AdmissionFault::FrontEnd)
+    } else {
+        Err(AdmissionFault::WrongScope)
+    }
+}
+
+fn validate_blackout(
+    world: &State,
+    state: &blackout::State,
+    blackout: &blackout::Content,
+) -> Result<(), AdmissionFault> {
+    match world.frame_clock {
+        Some(_) => state
+            .validate(
+                (
+                    world.video.as_ref().and_then(VideoState::platform),
+                    world
+                        .cartridge
+                        .as_deref()
+                        .ok_or(AdmissionFault::WrongScope)?,
+                ),
+                blackout,
+            )
+            .map_err(AdmissionFault::Blackout),
+        None => Err(AdmissionFault::WrongScope),
     }
 }
 
@@ -600,18 +686,24 @@ fn advance_video_mode(
             Some(ModeState::CeresFlight(flight)),
             Some(SceneContent::CeresFlight(content)),
             SceneFrame::CeresFlight(cut),
-        ) if rules.ceres_flight == Some(content.rules()) => content
-            .advance(
-                (
-                    flight,
-                    video.and_then(VideoState::platform_mut).ok_or(missing)?,
-                    cartridge,
-                    clock.as_mut().ok_or(missing)?,
-                ),
-                cut,
-            )
-            .map(|report| SceneOutputs::CeresFlight(Box::new(report)))
-            .map_err(|fault| ProductionFault::Unsupported(Unsupported::CeresFlight(fault))),
+        ) => {
+            if rules.ceres_flight == Some(content.rules()) {
+                content
+                    .advance(
+                        (
+                            flight,
+                            video.and_then(VideoState::platform_mut).ok_or(missing)?,
+                            cartridge,
+                            clock.as_mut().ok_or(missing)?,
+                        ),
+                        cut,
+                    )
+                    .map(|report| SceneOutputs::CeresFlight(Box::new(report)))
+                    .map_err(|fault| ProductionFault::Unsupported(Unsupported::CeresFlight(fault)))
+            } else {
+                Err(ProductionFault::WrongScope)
+            }
+        }
         (_, Some(SceneContent::Played(content)), SceneFrame::Played(cut)) => {
             super::room_admission::advance_room(world, cut, content, rules.played.as_deref())
                 .map(|out| SceneOutputs::Played(Box::new(out)))
@@ -675,17 +767,21 @@ fn validate_escape(
         (escape_departure::State::Departure(run), SceneContent::Departure(departure)) => run
             .validate(video, departure, rules.departure)
             .map_err(AdmissionFault::Departure),
-        (escape_departure::State::Zebes(zebes), SceneContent::Zebes(zebes_content))
-            if Video::has_valid_image(video) =>
-        {
-            zebes
-                .validate(zebes_content, rules.zebes)
-                .map_err(AdmissionFault::Zebes)
+        (escape_departure::State::Zebes(zebes), SceneContent::Zebes(zebes_content)) => {
+            if Video::has_valid_image(video) {
+                zebes
+                    .validate(zebes_content, rules.zebes)
+                    .map_err(AdmissionFault::Zebes)
+            } else {
+                Err(AdmissionFault::WrongScope)
+            }
         }
-        (escape_departure::State::LandingSite(_), SceneContent::LandingSite(_))
-            if Video::has_valid_image(video) =>
-        {
-            Ok(())
+        (escape_departure::State::LandingSite(_), SceneContent::LandingSite(_)) => {
+            if Video::has_valid_image(video) {
+                Ok(())
+            } else {
+                Err(AdmissionFault::WrongScope)
+            }
         }
         _ => Err(AdmissionFault::WrongScope),
     }
