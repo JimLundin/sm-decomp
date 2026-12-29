@@ -124,10 +124,11 @@ struct ClipRows {
 }
 
 impl TryFrom<ClipRows> for Clips {
-    type Error = crate::assets::RowFault;
+    type Error = crate::assets::ContentRowError;
 
     fn try_from(rows: ClipRows) -> Result<Self, Self::Error> {
-        Self::new(rows.figures, rows.paces).map_err(|_| crate::assets::RowFault::DuplicateClip)
+        Self::new(rows.figures, rows.paces)
+            .map_err(|_| crate::assets::ContentRowError::DuplicateClip)
     }
 }
 

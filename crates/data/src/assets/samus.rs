@@ -159,17 +159,17 @@ impl TileStrip {
 }
 
 impl TryFrom<TileSheet> for TileStrip {
-    type Error = super::RowFault;
+    type Error = super::ContentRowError;
 
     fn try_from(tiles: TileSheet) -> Result<Self, Self::Error> {
         const TILES_PER_STRIP: usize = 8;
         if !(1..=TILES_PER_STRIP).contains(&tiles.as_slice().len()) {
-            return Err(super::RowFault::StripTileCount);
+            return Err(super::ContentRowError::StripTileCount);
         }
         if tiles.is_4bpp() {
             Ok(Self(tiles))
         } else {
-            Err(super::RowFault::StripPixel)
+            Err(super::ContentRowError::StripPixel)
         }
     }
 }
@@ -303,7 +303,7 @@ const fn unkeyed_id(pose: &Unkeyed) -> PoseId {
 }
 
 impl TryFrom<SamusAssetRows> for SamusAssets {
-    type Error = super::RowFault;
+    type Error = super::ContentRowError;
 
     fn try_from(rows: SamusAssetRows) -> Result<Self, Self::Error> {
         Self::new(rows.sheet, rows.clips, rows.unkeyed, rows.chest)
@@ -316,11 +316,11 @@ impl SamusAssets {
         clips: Vec<PoseArt>,
         unkeyed: Vec<Unkeyed>,
         chest: Chest,
-    ) -> Result<Self, super::RowFault> {
-        let _ =
-            super::positions(&clips, art_figure).map_err(|_| super::RowFault::DuplicatePoseArt)?;
+    ) -> Result<Self, super::ContentRowError> {
+        let _ = super::positions(&clips, art_figure)
+            .map_err(|_| super::ContentRowError::DuplicatePoseArt)?;
         let _ = super::positions(&unkeyed, unkeyed_id)
-            .map_err(|_| super::RowFault::DuplicateUnkeyedPose)?;
+            .map_err(|_| super::ContentRowError::DuplicateUnkeyedPose)?;
         Ok(Self {
             sheet,
             clips,

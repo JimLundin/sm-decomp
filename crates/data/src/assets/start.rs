@@ -58,10 +58,10 @@ struct StartRows {
 }
 
 impl TryFrom<StartRows> for Starts {
-    type Error = super::RowFault;
+    type Error = super::ContentRowError;
 
     fn try_from(rows: StartRows) -> Result<Self, Self::Error> {
-        Self::new(rows.places, rows.named).map_err(|_| super::RowFault::InvalidStart)
+        Self::new(rows.places, rows.named).map_err(|_| super::ContentRowError::InvalidStart)
     }
 }
 
