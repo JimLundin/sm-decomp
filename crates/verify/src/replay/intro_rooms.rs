@@ -233,7 +233,7 @@ pub(crate) fn room_content(
 pub(crate) fn actor(
     wram: &[u8],
     content: &appearance::Content,
-) -> Result<intro_rooms::Actor, Outcome> {
+) -> Result<intro_rooms::Actor<Box<projectiles::State>>, Outcome> {
     let observed = ActorView::read(wram)?;
     let samus = super::played::samus::seed(wram, content)?;
     let shots = projectiles::State {
@@ -749,7 +749,7 @@ pub(crate) fn opening_fields(
 
 fn played_active_actor(
     actors: &Actors,
-    room: &intro_rooms::State,
+    room: &intro_rooms::State<Box<projectiles::State>>,
     fields: &mut Vec<Observation>,
 ) -> Result<(), Outcome> {
     let quantity = Observation::quantity;

@@ -777,7 +777,7 @@ fn check_discovery_start(
 }
 
 fn check_discovery_actor(
-    room: &game::production::played::intro_rooms::State,
+    room: &game::production::played::intro_rooms::State<Box<projectiles::State>>,
     current: &oracle_record::FrameRecord,
     cut: u64,
 ) {
@@ -925,7 +925,7 @@ fn check_constructed_release(run: &super::Run, cut: u64, input: super::front_end
 }
 
 fn check_released_samus(
-    active_actor: &game::production::played::intro_rooms::Actor,
+    active_actor: &game::production::played::intro_rooms::Actor<Box<projectiles::State>>,
     expected: &player::State,
     cut: u64,
 ) {

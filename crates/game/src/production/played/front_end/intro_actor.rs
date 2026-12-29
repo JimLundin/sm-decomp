@@ -7,7 +7,7 @@ use crate::production::systems::intro_timing::motion;
 use core::num::Wrapping;
 
 pub(super) struct TurnOwners<'a> {
-    pub(super) room: &'a mut rooms::State,
+    pub(super) room: &'a mut rooms::State<Box<projectiles::State>>,
     pub(super) entry: &'a mut IntroEntryState,
     pub(super) cannon: &'a mut Cannon,
     pub(super) entry_items: Set<types::Item>,
@@ -44,7 +44,7 @@ pub struct Actors {
     pub entry: IntroEntryState,
     pub owned: Gear,
     pub gear: Gear,
-    pub rooms: Option<rooms::State>,
+    pub rooms: Option<rooms::State<Box<projectiles::State>>>,
     pub battle: Option<Battle>,
     pub discovery: Option<super::DiscoveryRoom>,
     cannon: Cannon,

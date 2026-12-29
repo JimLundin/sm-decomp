@@ -93,7 +93,7 @@ const STANDING_LEFT: Pose = Pose {
 };
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-pub struct Actor<Shots = Box<projectiles::State>> {
+pub struct Actor<Shots> {
     pub samus: player::State,
     pub health: player::health::State,
     pub shots: Shots,
@@ -193,7 +193,7 @@ impl<Shots> Actor<Shots> {
     }
 }
 
-impl Actor {
+impl Actor<Box<projectiles::State>> {
     pub fn created(creation: &player::intro_entry::Creation) -> Result<Self, Fault> {
         use player::intro_entry::Creation;
         let health = super::start::new_file_health(creation.energy).map_err(Fault::Samus)?;
@@ -237,7 +237,7 @@ pub struct PadFrame {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-pub struct State<Shots = Box<projectiles::State>> {
+pub struct State<Shots> {
     pub actor: Actor<Shots>,
     room: Room,
 }
@@ -535,7 +535,7 @@ pub struct Opportunity {
 impl Scoped {
     #[must_use]
     pub fn seed(
-        actor: Actor,
+        actor: Actor<Box<projectiles::State>>,
         grid: CollisionGrid,
         finished_frames: u16,
     ) -> crate::State<OpeningMusicState> {
