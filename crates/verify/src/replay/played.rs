@@ -455,7 +455,7 @@ fn check_play_cut(before: &played::State, turn: &rows::Turn) -> Result<(), Outco
         && (!matches!(
             &before.blackout,
             Some(scene) if scene.has_final_work()
-        ) || !super::blackout::is_final_room_overrun(previous, current))
+        ) || !super::blackout::is_final_overrun(previous, current))
     {
         Err(Outcome::Unsupported {
             cut: None,
