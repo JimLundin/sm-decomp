@@ -320,13 +320,14 @@ fn compare_patches(patches: &[TilePatch], live: &[u16], initial: &[u16], cut: u6
     }
 }
 
-fn patch_lane(word: u16, tile: u8) -> &'static str {
+fn patch_lane(word: u16, tile: u8) -> String {
     let [low, _] = word.to_le_bytes();
     if low == tile {
         "retained high byte"
     } else {
         "tile byte"
     }
+    .to_owned()
 }
 
 struct TilePatch {

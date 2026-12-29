@@ -30,7 +30,7 @@ fn repeated_shows(count: usize) -> Vec<Step<Clip<Vec<Colour>>>> {
 }
 
 struct ColourAdmissionCase {
-    id: &'static str,
+    id: String,
     width: u8,
     steps: Vec<Step<Clip<Vec<Colour>>>>,
     expected: Result<(), BrokenContent>,
@@ -50,25 +50,25 @@ fn ending_cases() -> [ColourAdmissionCase; 4] {
 
     [
         ColourAdmissionCase {
-            id: "C-program-ends",
+            id: "C-program-ends".to_owned(),
             width: 254,
             steps: Vec::from([show(1, &[1, 2]), Step::End]),
             expected: Ok(()),
         },
         ColourAdmissionCase {
-            id: "C-program-loops",
+            id: "C-program-loops".to_owned(),
             width: 255,
             steps: Vec::from([show(65_535, &[1]), Step::Goto(StepIndex(0))]),
             expected: Ok(()),
         },
         ColourAdmissionCase {
-            id: "C-program-missing-end",
+            id: "C-program-missing-end".to_owned(),
             width: 0,
             steps: Vec::from([show(1, &[1])]),
             expected: Err(InvalidEnding),
         },
         ColourAdmissionCase {
-            id: "C-program-late-loop",
+            id: "C-program-late-loop".to_owned(),
             width: 0,
             steps: Vec::from([show(1, &[1]), show(2, &[2]), Step::Goto(StepIndex(1))]),
             expected: Err(InvalidEnding),
@@ -81,25 +81,25 @@ fn row_cases() -> [ColourAdmissionCase; 4] {
 
     [
         ColourAdmissionCase {
-            id: "C-program-interleaves-ends",
+            id: "C-program-interleaves-ends".to_owned(),
             width: 0,
             steps: Vec::from([show(1, &[1]), Step::End, show(1, &[2]), Step::End]),
             expected: Err(NonShowRow),
         },
         ColourAdmissionCase {
-            id: "C-program-empty-show",
+            id: "C-program-empty-show".to_owned(),
             width: 0,
             steps: Vec::from([show(1, &[]), Step::End]),
             expected: Err(NoColours),
         },
         ColourAdmissionCase {
-            id: "C-program-past-palette",
+            id: "C-program-past-palette".to_owned(),
             width: 255,
             steps: Vec::from([show(1, &[1, 2]), Step::End]),
             expected: Err(PastLastColour),
         },
         ColourAdmissionCase {
-            id: "C-program-maximum-shows",
+            id: "C-program-maximum-shows".to_owned(),
             width: 0,
             steps: repeated_shows(65_535),
             expected: Ok(()),
@@ -112,19 +112,19 @@ fn sample_cases() -> [ColourAdmissionCase; 3] {
 
     [
         ColourAdmissionCase {
-            id: "C-program-too-many-shows",
+            id: "C-program-too-many-shows".to_owned(),
             width: 0,
             steps: repeated_shows(65_536),
             expected: Err(TooManySamples),
         },
         ColourAdmissionCase {
-            id: "C-program-no-shows",
+            id: "C-program-no-shows".to_owned(),
             width: 0,
             steps: Vec::from([Step::End]),
             expected: Err(NoSamples),
         },
         ColourAdmissionCase {
-            id: "a clip cannot repeat with a count",
+            id: "a clip cannot repeat with a count".to_owned(),
             width: 0,
             steps: Vec::from([
                 show(1, &[1]),
