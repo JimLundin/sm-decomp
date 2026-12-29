@@ -45,7 +45,7 @@ pub struct AudioPacket {
     publications: usize,
     writer_masks: usize,
     writers: BTreeSet<String>,
-    max_inactive_ramp_observations: usize,
+    max_inactive_ramps: usize,
     expiry_prefix_end: u64,
     instruments: usize,
     samples: usize,
@@ -64,9 +64,44 @@ impl AudioPacket {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AdmissionFault {
+    PhysicalGroup,
+    FixtureEncoding,
+    FixtureSchema,
+    CaptureExtent,
+    ExpiryIntervention,
+    BeyondCapture,
+    SourceContract,
+    CaptureOrder,
+    TurnsPerFrame,
+    CutIndex,
+    PresentationByte,
+    SeedAlias,
+}
+
+impl std::fmt::Display for AdmissionFault {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(match self {
+            Self::PhysicalGroup => "unsupported physical group",
+            Self::FixtureEncoding => "native fixture encoding",
+            Self::FixtureSchema => "native fixture schema",
+            Self::CaptureExtent => "native audio capture extent",
+            Self::ExpiryIntervention => "expiry ends before the external repeat-count intervention",
+            Self::BeyondCapture => "audio comparison beyond capture",
+            Self::SourceContract => "native source provenance or field contract",
+            Self::CaptureOrder => "native capture order",
+            Self::TurnsPerFrame => "more than two audio turns in a frame",
+            Self::CutIndex => "cut index",
+            Self::PresentationByte => "unsupported presentation byte",
+            Self::SeedAlias => "seed request alias",
+        })
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum ProviderFault {
-    Admission(&'static str),
+    Admission(AdmissionFault),
     Observation(super::Outcome),
     Pin,
     Missing,
@@ -306,7 +341,7 @@ pub(crate) const fn group(value: u8) -> Result<SoundGroup, ProviderFault> {
         1 => Ok(SoundGroup::Action),
         2 => Ok(SoundGroup::Ambient),
         3 => Ok(SoundGroup::Contact),
-        _ => Err(ProviderFault::Admission("unsupported physical group")),
+        _ => Err(ProviderFault::Admission(AdmissionFault::PhysicalGroup)),
     }
 }
 
@@ -348,16 +383,16 @@ fn read(path: &Path, hash: &str) -> Result<Fixture, ProviderFault> {
         Err(ProviderFault::Pin)
     }?;
     let text = std::str::from_utf8(&bytes)
-        .map_err(|_| ProviderFault::Admission("native fixture encoding"))?;
-    let fixture: Fixture =
-        toml::from_str(text).map_err(|_| ProviderFault::Admission("native fixture schema"))?;
+        .map_err(|_| ProviderFault::Admission(AdmissionFault::FixtureEncoding))?;
+    let fixture: Fixture = toml::from_str(text)
+        .map_err(|_| ProviderFault::Admission(AdmissionFault::FixtureSchema))?;
     if fixture
         .cuts
         .iter()
         .flat_map(|cut| &cut.fields)
         .any(|field| !field.has_declared_value())
     {
-        Err(ProviderFault::Admission("native fixture schema"))
+        Err(ProviderFault::Admission(AdmissionFault::FixtureSchema))
     } else {
         Ok(fixture)
     }
@@ -415,19 +450,17 @@ fn validate_extent(
     if extent == declared_extent {
         Ok(())
     } else {
-        Err(ProviderFault::Admission("native audio capture extent"))
+        Err(ProviderFault::Admission(AdmissionFault::CaptureExtent))
     }?;
     if arm == NativeAudioArm::Expiry && end > packet.expiry_prefix_end {
-        Err(ProviderFault::Admission(
-            "expiry ends before the external repeat-count intervention",
-        ))
+        Err(ProviderFault::Admission(AdmissionFault::ExpiryIntervention))
     } else {
         Ok(())
     }?;
     if matches!(usize::try_from(end), Ok(limit) if limit < packet.cuts) {
         Ok(())
     } else {
-        Err(ProviderFault::Admission("audio comparison beyond capture"))
+        Err(ProviderFault::Admission(AdmissionFault::BeyondCapture))
     }
 }
 
@@ -452,13 +485,11 @@ fn validate_provenance(fixture: &Fixture, packet: &AudioPacket) -> Result<(), Pr
             .iter()
             .enumerate()
             .any(|(index, cut)| cut.index != index || cut.fields.is_empty())
-        || fixture.inactive_ramp_observations > packet.max_inactive_ramp_observations
+        || fixture.inactive_ramp_observations > packet.max_inactive_ramps
         || fixture.timbres == 0
         || !fixture.seed.reservations.is_empty()
     {
-        Err(ProviderFault::Admission(
-            "native source provenance or field contract",
-        ))
+        Err(ProviderFault::Admission(AdmissionFault::SourceContract))
     } else {
         Ok(())
     }
@@ -474,7 +505,7 @@ fn validate_order(fixture: &Fixture) -> Result<(), ProviderFault> {
         || !ordered(&inputs)
         || !has_publication_prefixes(fixture)
     {
-        Err(ProviderFault::Admission("native capture order"))
+        Err(ProviderFault::Admission(AdmissionFault::CaptureOrder))
     } else {
         Ok(())
     }
@@ -505,9 +536,7 @@ fn turns(count: usize) -> Result<TurnCount, ProviderFault> {
     u8::try_from(count)
         .ok()
         .and_then(TurnCount::new)
-        .ok_or(ProviderFault::Admission(
-            "more than two audio turns in a frame",
-        ))
+        .ok_or(ProviderFault::Admission(AdmissionFault::TurnsPerFrame))
 }
 
 fn frames(
@@ -547,7 +576,8 @@ struct FrameCut {
 }
 
 fn frame_cut(index: usize, cut: &Cut, end: u64) -> Result<Option<FrameCut>, ProviderFault> {
-    let number = u64::try_from(cut.index).map_err(|_| ProviderFault::Admission("cut index"))?;
+    let number =
+        u64::try_from(cut.index).map_err(|_| ProviderFault::Admission(AdmissionFault::CutIndex))?;
     if number > end {
         Ok(None)
     } else {
@@ -632,7 +662,7 @@ fn presented_cue(aliases: &[Alias], line: SoundGroup, byte: u8) -> Result<CueId,
         .iter()
         .find(|alias| group(alias.group).ok() == Some(line) && alias.byte == byte)
         .map(|alias| alias.cue)
-        .ok_or(ProviderFault::Admission("unsupported presentation byte"))
+        .ok_or(ProviderFault::Admission(AdmissionFault::PresentationByte))
 }
 
 fn earlier_turns(effects: &[Instant], service: Option<Instant>) -> usize {
@@ -669,7 +699,8 @@ fn expected_timed(
     end: u64,
     cut: &Cut,
 ) -> Result<Option<TimedCut<ExpectedCut>>, ProviderFault> {
-    let number = u64::try_from(cut.index).map_err(|_| ProviderFault::Admission("cut index"))?;
+    let number =
+        u64::try_from(cut.index).map_err(|_| ProviderFault::Admission(AdmissionFault::CutIndex))?;
     if number > end {
         Ok(None)
     } else {
@@ -777,7 +808,7 @@ fn request_byte(
     {
         Some(write) => Ok(write.byte),
         None => encode(&fixture.aliases, line, fixture.seed.requests[line])
-            .ok_or(ProviderFault::Admission("seed request alias")),
+            .ok_or(ProviderFault::Admission(AdmissionFault::SeedAlias)),
     }
 }
 

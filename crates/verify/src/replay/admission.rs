@@ -132,7 +132,7 @@ fn audio(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
 
 fn audio_fault(fault: audio::ProviderFault) -> Outcome {
     match fault {
-        audio::ProviderFault::Admission(source) => data_failure(None, source),
+        audio::ProviderFault::Admission(source) => data_failure(None, &source.to_string()),
         audio::ProviderFault::Observation(observation) => observation,
         audio::ProviderFault::Pin => data_failure(None, "native fixture pin"),
         audio::ProviderFault::Missing => data_failure(None, "native fixture file"),
