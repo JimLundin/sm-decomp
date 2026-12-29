@@ -72,19 +72,10 @@ pub fn check(spec: &str, cited: &[impl AsRef<str>]) -> Result<(), String> {
 }
 
 pub fn cited(vectors: &str) -> Result<Vec<String>, String> {
-    let mut names = BTreeSet::new();
-    Citations {
-        names: &mut names,
-        place: CitationPlace::Value,
-    }
-    .deserialize(toml::Deserializer::parse(vectors).map_err(|e| e.to_string())?)
-    .map_err(|e| e.to_string())?;
+    let names = CitationPlace::Value
+        .deserialize(toml::Deserializer::parse(vectors).map_err(|e| e.to_string())?)
+        .map_err(|e| e.to_string())?;
     Ok(names.into_iter().collect())
-}
-
-struct Citations<'n> {
-    names: &'n mut BTreeSet<String>,
-    place: CitationPlace,
 }
 
 #[derive(Clone, Copy)]
@@ -118,61 +109,70 @@ impl CitationPlace {
             _ => CitationField::Nested(Self::Value),
         }
     }
+
+    fn next_names<'de, A: MapAccess<'de>>(
+        self,
+        table: &mut A,
+    ) -> Result<Option<BTreeSet<String>>, A::Error> {
+        table
+            .next_key::<String>()?
+            .map(|key| match self.field(&key) {
+                CitationField::Entries => table.next_value::<BTreeSet<String>>(),
+                CitationField::Nested(place) => table.next_value_seed(place),
+            })
+            .transpose()
+    }
 }
 
-impl<'de> DeserializeSeed<'de> for Citations<'_> {
-    type Value = ();
+fn united<E>(
+    names: BTreeSet<String>,
+    more: Result<BTreeSet<String>, E>,
+) -> Result<BTreeSet<String>, E> {
+    Ok(names.into_iter().chain(more?).collect())
+}
 
-    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
+impl<'de> DeserializeSeed<'de> for CitationPlace {
+    type Value = BTreeSet<String>;
+
+    fn deserialize<D: Deserializer<'de>>(
+        self,
+        deserializer: D,
+    ) -> Result<BTreeSet<String>, D::Error> {
         deserializer.deserialize_any(self)
     }
 }
 
-impl<'de> Visitor<'de> for Citations<'_> {
-    type Value = ();
+impl<'de> Visitor<'de> for CitationPlace {
+    type Value = BTreeSet<String>;
 
     fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
         formatter.write_str("a vector file")
     }
 
-    fn visit_seq<A: SeqAccess<'de>>(self, mut items: A) -> Result<(), A::Error> {
-        while items
-            .next_element_seed(Citations {
-                names: self.names,
-                place: self.place.item(),
-            })?
-            .is_some()
-        {}
-        Ok(())
+    fn visit_seq<A: SeqAccess<'de>>(self, mut items: A) -> Result<BTreeSet<String>, A::Error> {
+        std::iter::from_fn(|| items.next_element_seed(self.item()).transpose())
+            .try_fold(BTreeSet::new(), united)
     }
 
-    fn visit_map<A: MapAccess<'de>>(self, mut table: A) -> Result<(), A::Error> {
-        while let Some(key) = table.next_key::<String>()? {
-            match self.place.field(&key) {
-                CitationField::Entries => self.names.extend(table.next_value::<Vec<String>>()?),
-                CitationField::Nested(place) => table.next_value_seed(Citations {
-                    names: self.names,
-                    place,
-                })?,
-            }
-        }
-        Ok(())
+    fn visit_map<A: MapAccess<'de>>(self, mut table: A) -> Result<BTreeSet<String>, A::Error> {
+        std::iter::from_fn(|| self.next_names(&mut table).transpose())
+            .try_fold(BTreeSet::new(), united)
     }
 
-    fn visit_i64<E>(self, _: i64) -> Result<(), E> {
-        Ok(())
+    fn visit_i64<E>(self, _: i64) -> Result<BTreeSet<String>, E> {
+        Ok(BTreeSet::new())
     }
 
-    fn visit_u64<E>(self, _: u64) -> Result<(), E> {
-        Ok(())
+    fn visit_u64<E>(self, _: u64) -> Result<BTreeSet<String>, E> {
+        Ok(BTreeSet::new())
     }
 
-    fn visit_f64<E>(self, _: f64) -> Result<(), E> {
-        Ok(())
+    fn visit_f64<E>(self, _: f64) -> Result<BTreeSet<String>, E> {
+        Ok(BTreeSet::new())
     }
 
-    fn visit_str<E>(self, _: &str) -> Result<(), E> {
-        Ok(())
+    fn visit_str<E>(self, _: &str) -> Result<BTreeSet<String>, E> {
+        Ok(BTreeSet::new())
     }
 }
 
