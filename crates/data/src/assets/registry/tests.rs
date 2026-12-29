@@ -22,10 +22,6 @@ fn check_registry<K: std::fmt::Debug + Copy + PartialEq>(registry: &Registry<K>)
     assert_eq!(registry.id(""), None);
 }
 
-fn places<K>(key: fn(u16) -> K, count: usize) -> Vec<K> {
-    (0..=u16::MAX).take(count).map(key).collect()
-}
-
 #[test]
 fn stable_names_resolve_to_unique_keys() {
     check_registry(&ROOMS);
@@ -37,10 +33,31 @@ fn stable_names_resolve_to_unique_keys() {
 
 #[test]
 fn numbered_keys_count_up_from_zero() {
-    assert_eq!(ROOMS.ids(), places(RoomId, ROOMS.count()));
-    assert_eq!(DOORWAYS.ids(), places(DoorwayId, DOORWAYS.count()));
-    assert_eq!(TILESETS.ids(), places(TilesetId, TILESETS.count()));
-    assert_eq!(SPECIES.ids(), places(SpeciesId, SPECIES.count()));
+    assert_eq!(
+        ROOMS.ids(),
+        (0..).take(ROOMS.count()).map(RoomId).collect::<Vec<_>>()
+    );
+    assert_eq!(
+        DOORWAYS.ids(),
+        (0..)
+            .take(DOORWAYS.count())
+            .map(DoorwayId)
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(
+        TILESETS.ids(),
+        (0..)
+            .take(TILESETS.count())
+            .map(TilesetId)
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(
+        SPECIES.ids(),
+        (0..)
+            .take(SPECIES.count())
+            .map(SpeciesId)
+            .collect::<Vec<_>>()
+    );
 }
 
 #[test]
