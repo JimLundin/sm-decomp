@@ -84,65 +84,10 @@ fn playback_refuses_invalid_timelines_after_asset_decode() {
         approach: Vec::from([hold]),
         watch: Vec::from([hold]),
     };
-    let mut pressed_without_hold = hold;
-    pressed_without_hold.sample.pressed.insert(PadAction::Fire);
-    let decoded = |pad: &ScenePad| {
-        let bytes = canonical::try_to_bytes(pad).unwrap();
-        canonical::from_bytes::<ScenePad>(&bytes).unwrap()
-    };
-    for (pad, fault) in [
-        (
-            ScenePad {
-                battle: Vec::from([pressed_without_hold]),
-                ..valid.clone()
-            },
-            TimelineFault::PressWithoutHold,
-        ),
-        (
-            ScenePad {
-                approach: Vec::from([hold, pressed_without_hold, hold]),
-                ..valid.clone()
-            },
-            TimelineFault::PressWithoutHold,
-        ),
-        (
-            ScenePad {
-                watch: Vec::from([pressed_without_hold]),
-                ..valid.clone()
-            },
-            TimelineFault::PressWithoutHold,
-        ),
-        (
-            ScenePad {
-                battle: Vec::new(),
-                ..valid.clone()
-            },
-            TimelineFault::Empty,
-        ),
-        (
-            ScenePad {
-                watch: Vec::from([PadHold {
-                    sample: PadSample::neutral(),
-                    ..hold
-                }]),
-                ..valid.clone()
-            },
-            TimelineFault::DoesNotFinishWalking,
-        ),
-        (
-            ScenePad {
-                battle: Vec::from_iter(std::iter::repeat_n(
-                    PadHold {
-                        turns: NonZeroU16::MAX,
-                        ..hold
-                    },
-                    usize::from(u16::MAX) + 3,
-                )),
-                ..valid.clone()
-            },
-            TimelineFault::TooLong,
-        ),
-    ] {
+    for RefusedPad { pad, fault } in pressed_without_hold(&valid, hold)
+        .into_iter()
+        .chain(misshapen(&valid, hold))
+    {
         assert_eq!(
             crate::production::playback::Content::try_from(decoded(&pad)),
             Err(fault)
@@ -155,12 +100,83 @@ fn playback_refuses_invalid_timelines_after_asset_decode() {
     );
 }
 
+struct RefusedPad {
+    pad: ScenePad,
+    fault: TimelineFault,
+}
+
+fn decoded(pad: &ScenePad) -> ScenePad {
+    let bytes = canonical::try_to_bytes(pad).unwrap();
+    canonical::from_bytes::<ScenePad>(&bytes).unwrap()
+}
+
+fn pressed_without_hold(valid: &ScenePad, hold: PadHold) -> [RefusedPad; 3] {
+    let mut pressed = hold;
+    pressed.sample.pressed.insert(PadAction::Fire);
+    [
+        RefusedPad {
+            pad: ScenePad {
+                battle: Vec::from([pressed]),
+                ..valid.clone()
+            },
+            fault: TimelineFault::PressWithoutHold,
+        },
+        RefusedPad {
+            pad: ScenePad {
+                approach: Vec::from([hold, pressed, hold]),
+                ..valid.clone()
+            },
+            fault: TimelineFault::PressWithoutHold,
+        },
+        RefusedPad {
+            pad: ScenePad {
+                watch: Vec::from([pressed]),
+                ..valid.clone()
+            },
+            fault: TimelineFault::PressWithoutHold,
+        },
+    ]
+}
+
+fn misshapen(valid: &ScenePad, hold: PadHold) -> [RefusedPad; 3] {
+    [
+        RefusedPad {
+            pad: ScenePad {
+                battle: Vec::new(),
+                ..valid.clone()
+            },
+            fault: TimelineFault::Empty,
+        },
+        RefusedPad {
+            pad: ScenePad {
+                watch: Vec::from([PadHold {
+                    sample: PadSample::neutral(),
+                    ..hold
+                }]),
+                ..valid.clone()
+            },
+            fault: TimelineFault::DoesNotFinishWalking,
+        },
+        RefusedPad {
+            pad: ScenePad {
+                battle: Vec::from_iter(std::iter::repeat_n(
+                    PadHold {
+                        turns: NonZeroU16::MAX,
+                        ..hold
+                    },
+                    usize::from(u16::MAX) + 3,
+                )),
+                ..valid.clone()
+            },
+            fault: TimelineFault::TooLong,
+        },
+    ]
+}
+
 #[test]
 fn selected_scene_advances_and_preserves_unselected_play_across_restore() {
-    use crate::State;
-    use crate::production::tests::{fixtures, movement_content};
-    use crate::production::{Content, SceneFrame, SceneOutputs, System, playback};
-    use core::num::Wrapping;
+    use crate::production::tests::fixtures;
+    use crate::production::{SceneFrame, playback};
 
     let mut sample = PadSample::walking_left();
     sample.pressed.insert(PadAction::Left);
@@ -168,6 +184,45 @@ fn selected_scene_advances_and_preserves_unselected_play_across_restore() {
         turns: NonZeroU16::MIN,
         sample,
     };
+    let rules = Rules::default();
+    let content = left_walk_content(hold);
+    let movement = fixtures::samus();
+    let mut production = admit_playback(movement, content.clone(), rules.clone());
+
+    let start = SceneFrame::Playback(scene_cut(Some(playback::SceneStart::Battle)));
+    let bus = production.advance(start.into()).unwrap();
+    let report = selected_playback(bus.scene);
+    assert_eq!(report.start, Some(playback::Handoff::StartBattle));
+    let pad = report.actor.unwrap().pad.unwrap();
+    assert_eq!(pad.current, sample);
+    assert_eq!(pad.previous, PadSample::neutral());
+    assert_eq!(bus.movement, None, "bus.movement must be None");
+    assert_eq!(production.world().movement, Some(movement));
+
+    let saved = production.save().unwrap();
+    let mut restored = Production::restore(&saved, content, rules).unwrap();
+    let step = SceneFrame::Playback(scene_cut(None));
+    let direct = production.advance(step.into()).unwrap();
+    assert_eq!(restored.advance(step.into()), Ok(direct.clone()));
+    let playback = selected_playback(direct.scene);
+    let held_pad = playback.actor.unwrap().pad.unwrap();
+    assert_eq!(held_pad.current, sample.held_on());
+    assert_eq!(held_pad.previous, sample);
+    assert_eq!(direct.movement, None, "direct.movement must be None");
+    assert_eq!(production.world().movement, Some(movement));
+    assert_eq!(restored.world().movement, Some(movement));
+    assert_eq!(restored.save().unwrap(), production.save().unwrap());
+}
+
+fn selected_playback(
+    scene: Option<crate::production::SceneOutputs>,
+) -> crate::production::playback::CutReport {
+    scene
+        .and_then(crate::production::SceneOutputs::playback)
+        .expect("expected a selected playback result")
+}
+
+fn left_walk_content(hold: PadHold) -> crate::production::Content {
     let scene = SceneContent::Playback(
         ScenePad {
             battle: Vec::from([PadHold {
@@ -180,64 +235,42 @@ fn selected_scene_advances_and_preserves_unselected_play_across_restore() {
         .try_into()
         .unwrap(),
     );
-    let rules = Rules::default();
-    let content = Content {
+    crate::production::Content {
         scene: Some(scene),
-        movement: Some(Box::new(movement_content(Wrapping(5)))),
-        ..Content::default()
-    };
-    let movement = fixtures::samus();
-    let mut production = Production::admit_world(
-        State {
+        movement: Some(Box::new(crate::production::tests::movement_content(
+            core::num::Wrapping(5),
+        ))),
+        ..crate::production::Content::default()
+    }
+}
+
+fn admit_playback(
+    movement: player::movement::Samus,
+    content: crate::production::Content,
+    rules: Rules,
+) -> Production {
+    Production::admit_world(
+        crate::State {
             mode: Some(ModeState::Intro(IntroState::Playback(ScenePhase::Off))),
             movement: Some(movement),
-            ..State::default()
+            ..crate::State::default()
         },
-        types::set_of([System::Scene]),
-        content.clone(),
-        rules.clone(),
+        types::set_of([crate::production::System::Scene]),
+        content,
+        rules,
     )
-    .unwrap();
+    .unwrap()
+}
 
-    let start = SceneFrame::Playback(playback::Cut {
-        start: Some(playback::SceneStart::Battle),
+const fn scene_cut(
+    start: Option<crate::production::playback::SceneStart>,
+) -> crate::production::playback::Cut {
+    use crate::production::playback;
+    playback::Cut {
+        start,
         actor: Some(playback::TurnReadings {
             samus_x: playback::WholeX(0),
             crossfade: playback::CrossfadeCount(0),
         }),
-    });
-    let bus = production.advance(start.into()).unwrap();
-    let report = bus
-        .scene
-        .and_then(SceneOutputs::playback)
-        .expect("expected a selected playback result");
-    assert_eq!(report.start, Some(playback::Handoff::StartBattle));
-    let pad = report.actor.unwrap().pad.unwrap();
-    assert_eq!(pad.current, sample);
-    assert_eq!(pad.previous, PadSample::neutral());
-    assert_eq!(bus.movement, None, "bus.movement must be None");
-    assert_eq!(production.world().movement, Some(movement));
-
-    let saved = production.save().unwrap();
-    let mut restored = Production::restore(&saved, content, rules).unwrap();
-    let step = SceneFrame::Playback(playback::Cut {
-        start: None,
-        actor: Some(playback::TurnReadings {
-            samus_x: playback::WholeX(0),
-            crossfade: playback::CrossfadeCount(0),
-        }),
-    });
-    let direct = production.advance(step.into()).unwrap();
-    assert_eq!(restored.advance(step.into()), Ok(direct.clone()));
-    let playback = direct
-        .scene
-        .and_then(SceneOutputs::playback)
-        .expect("expected a selected playback result");
-    let held_pad = playback.actor.unwrap().pad.unwrap();
-    assert_eq!(held_pad.current, sample.held_on());
-    assert_eq!(held_pad.previous, sample);
-    assert_eq!(direct.movement, None, "direct.movement must be None");
-    assert_eq!(production.world().movement, Some(movement));
-    assert_eq!(restored.world().movement, Some(movement));
-    assert_eq!(restored.save().unwrap(), production.save().unwrap());
+    }
 }
