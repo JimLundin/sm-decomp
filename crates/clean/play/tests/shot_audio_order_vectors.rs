@@ -15,7 +15,7 @@ use player::appearance::{
 };
 use player::pose::{Action, Sprite};
 use projectiles::{Event, ShotSlot};
-use render::{Colour, PALETTE_SLOTS, Palette, Palettes};
+use render::{PALETTE_SLOTS, Palettes};
 use rooms::doors::{
     ColourGroup, ContentsProgress, Door, Doors, EscapeContext, Exports, FadeTime, Finishing,
     FrameOfPlay, HerSound, Inputs, ItemVisibility, Passage, PassagePublication,
@@ -688,7 +688,13 @@ impl WallJump {
         );
         let paces = Paces {
             plain: Pace(Vec::new()),
-            boosted: EnumMap::from_fn(|_| Pace(Vec::new())),
+            boosted: EnumMap::from_array([
+                Pace(Vec::new()),
+                Pace(Vec::new()),
+                Pace(Vec::new()),
+                Pace(Vec::new()),
+                Pace(Vec::new()),
+            ]),
         };
         assert_eq!(
             clip.admission(figure, &paces),
@@ -777,7 +783,6 @@ fn passage_cut(doors: Doors, turn_ready: PassageWork, sounds_sent: PassageSounds
 }
 
 fn quiet_scene() -> Scene {
-    let quiet = Palette([Colour::BLACK; PALETTE_SLOTS]);
     Scene {
         her: Pair { x: ZERO, y: ZERO },
         seen: Pair {
@@ -785,10 +790,7 @@ fn quiet_scene() -> Scene {
             y: Wrapping(0),
         },
         camera: Pair { x: ZERO, y: ZERO },
-        palettes: Palettes {
-            current: quiet.clone(),
-            target: quiet,
-        },
+        palettes: Palettes::BLACK,
     }
 }
 

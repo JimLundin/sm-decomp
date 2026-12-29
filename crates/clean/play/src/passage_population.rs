@@ -3,7 +3,7 @@ use session::modes::WorkStart;
 use sound::PopulationSoundOffers;
 use types::Position;
 
-use crate::after_door::{ActorsAfterDoor, actors_after_door_report};
+use crate::after_door::{ActorsAfterDoor, actors_after_door};
 use crate::brightening::{BrighteningTurn, admitted_brightening_turns};
 use crate::population::{
     OwnerCandidate, PlayerPresence, PopulationOffer, PopulationOpportunity, PopulationReceipt,
@@ -114,7 +114,7 @@ impl<A: PopulationTurn, E: DoorExport<Inputs = A::Inputs>> PassageCut<'_, A, E> 
         let exported = export
             .export(doors, fade, &mut inputs)
             .map_err(PassageRefusal::Export)?;
-        let after = actors_after_door_report(doors, E::report(&exported));
+        let after = actors_after_door(doors, E::report(&exported));
         let receipt = match (timing, after) {
             (PopulationTiming::Turned(receipt), _) => Some(receipt),
             (PopulationTiming::Waiting(placed), ActorsAfterDoor::Opportunity) => Some(

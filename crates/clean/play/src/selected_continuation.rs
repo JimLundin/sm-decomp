@@ -1,3 +1,5 @@
+use std::num::Wrapping;
+
 use hud::{FrameOutputs, HudState};
 use player::appearance::BoostStage;
 use player::equipment::Equipment;
@@ -16,24 +18,37 @@ pub enum ScrollPlayerUnsupported {
     ScrewAttackFigure,
 }
 
+struct ItemRefusal {
+    item: Item,
+    refusal: ScrollPlayerUnsupported,
+}
+
+const REFUSED_ITEMS: [ItemRefusal; 2] = [
+    ItemRefusal {
+        item: Item::SpeedBooster,
+        refusal: ScrollPlayerUnsupported::SpeedBooster,
+    },
+    ItemRefusal {
+        item: Item::ScrewAttack,
+        refusal: ScrollPlayerUnsupported::ScrewAttack,
+    },
+];
+
 pub fn admit_scroll_player(
     state: &State,
     equipment: &Equipment,
 ) -> Result<(), ScrollPlayerUnsupported> {
     let on = equipment.switched_on();
-    if on.contains(Item::SpeedBooster) {
-        return Err(ScrollPlayerUnsupported::SpeedBooster);
-    }
-    if on.contains(Item::ScrewAttack) {
-        return Err(ScrollPlayerUnsupported::ScrewAttack);
-    }
-    if state.appearance.animation.stage == BoostStage::Boosting {
-        return Err(ScrollPlayerUnsupported::Boosting);
-    }
-    if state.figure.sprite == Sprite::ScrewAttack {
-        Err(ScrollPlayerUnsupported::ScrewAttackFigure)
-    } else {
-        Ok(())
+    let refused = REFUSED_ITEMS.iter().find(|row| on.contains(row.item));
+    match (
+        refused,
+        state.appearance.animation.stage,
+        state.figure.sprite,
+    ) {
+        (Some(row), _, _) => Err(row.refusal),
+        (None, BoostStage::Boosting, _) => Err(ScrollPlayerUnsupported::Boosting),
+        (None, _, Sprite::ScrewAttack) => Err(ScrollPlayerUnsupported::ScrewAttackFigure),
+        (None, _, _) => Ok(()),
     }
 }
 
@@ -144,14 +159,13 @@ fn ordinary_camera<R: OrdinaryRoom>(
 ) -> Result<R::Camera, R::Refusal> {
     let requests = block_contacts(R::player_report(candidate));
     let previous = room.previous_camera().position();
+    let Wrapping(x) = previous.x.pixel();
+    let Wrapping(y) = previous.y.pixel();
     let frame = Frame {
         requests: &requests,
         moving: Set::default(),
         run: room.block_opportunity(),
-        view: View(Pair {
-            x: previous.x.pixel().0,
-            y: previous.y.pixel().0,
-        }),
+        view: View(Pair { x, y }),
         others: &OtherParts {
             transfers_before: 0,
             draws: Vec::new(),

@@ -358,7 +358,13 @@ impl Clips {
         Self::new(
             clip,
             Paces {
-                boosted: EnumMap::from_fn(|_| pace.clone()),
+                boosted: EnumMap::from_array([
+                    pace.clone(),
+                    pace.clone(),
+                    pace.clone(),
+                    pace.clone(),
+                    pace.clone(),
+                ]),
                 plain: pace,
             },
         )

@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use play::{ActorsAfterDoor, actors_after_door_report};
+use play::{ActorsAfterDoor, actors_after_door};
 use rooms::doors::{Activity, Door, Doors, FadeTime, ItemVisibility, Passage, Phase, Report};
 use serde::Deserialize;
 use types::DoorwayId;
@@ -84,7 +84,7 @@ fn report(actors: ReportedActors) -> Report {
 #[test]
 fn the_carried_phase_and_the_door_report_admit_the_after_door_actors() {
     for row in &vectors().constructed {
-        let admitted = actors_after_door_report(&carried(row.phase), &report(row.report));
+        let admitted = actors_after_door(&carried(row.phase), &report(row.report));
         let case = format!("{} ({:?})", row.id, row.entries);
         assert_eq!(admitted, row.after_door, "{case}");
     }

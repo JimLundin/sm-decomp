@@ -16,7 +16,7 @@ impl Clips {
             paces,
             colours: PulseColours {
                 hurt: black,
-                suits: EnumMap::from_fn(|_| black),
+                suits: EnumMap::from_array([black, black, black]),
                 cinematic_grey: black,
             },
         }

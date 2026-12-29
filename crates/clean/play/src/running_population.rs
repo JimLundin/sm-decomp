@@ -49,6 +49,11 @@ pub type RunningOutcome<A, P> = Result<
     RunningRefusal<<A as PopulationTurn>::Refusal, <P as EncounteredPlayerTurn>::Refusal>,
 >;
 
+struct Populated<C, D> {
+    owner: Option<OwnerCandidate<C, D>>,
+    encounter: PopulationEncounter,
+}
+
 pub struct RunningCut<A, P> {
     pub population: ScheduledTurn<A>,
     pub player: ScheduledTurn<P>,
@@ -59,7 +64,7 @@ pub struct RunningCut<A, P> {
 impl<A: PopulationTurn, P: EncounteredPlayerTurn> RunningCut<A, P> {
     pub fn run(self, mut inputs: A::Inputs, sound: &mut RoomSound) -> RunningOutcome<A, P> {
         let offer = running_offer(self.start, self.contact_geometry);
-        let (population, encounter) = match self.population {
+        let populated = match self.population {
             ScheduledTurn::Admitted(population) => {
                 let receipt = population
                     .turn(offer, &mut inputs)
@@ -67,22 +72,28 @@ impl<A: PopulationTurn, P: EncounteredPlayerTurn> RunningCut<A, P> {
                 sound
                     .population(receipt.sounds)
                     .map_err(RunningRefusal::Sound)?;
-                (Some(receipt.owner), receipt.encounter)
+                Populated {
+                    owner: Some(receipt.owner),
+                    encounter: receipt.encounter,
+                }
             }
-            ScheduledTurn::Held => (None, PopulationEncounter::QUIET),
+            ScheduledTurn::Held => Populated {
+                owner: None,
+                encounter: PopulationEncounter::QUIET,
+            },
         };
         let player = match self.player {
             ScheduledTurn::Admitted(player) => Some(
                 player
-                    .turn(&encounter, sound.player())
+                    .turn(&populated.encounter, sound.player())
                     .map_err(RunningRefusal::Player)?,
             ),
             ScheduledTurn::Held => None,
         };
         Ok(RunningCandidates {
             inputs,
-            population,
-            encounter,
+            population: populated.owner,
+            encounter: populated.encounter,
             player,
         })
     }
