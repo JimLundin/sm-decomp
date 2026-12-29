@@ -99,6 +99,12 @@ impl PlayerVisit {
 #[derive(Deserialize)]
 struct FixtureName(String);
 
+impl FixtureName {
+    fn is_named(&self, id: &str) -> bool {
+        self.0 == id
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
 struct CheckpointName(String);
 
@@ -613,22 +619,21 @@ impl OrdinaryRoom for Receivers<'_> {
 }
 
 fn geometric_contacts(report: &PlayerReport) -> Vec<Request> {
-    report
-        .outcome
+    report.outcome.iter().flat_map(outcome_contacts).collect()
+}
+
+fn outcome_contacts(outcome: &player::movement::Outcome) -> Vec<Request> {
+    outcome
+        .inside
         .iter()
-        .flat_map(|outcome| {
-            outcome
-                .inside
-                .iter()
-                .map(|inside| Request::Meets {
-                    cell: inside.cell,
-                    meeting: Meeting::Inside(inside.point),
-                })
-                .chain(outcome.reached_touches().map(|touch| Request::Meets {
-                    cell: touch.cell,
-                    meeting: Meeting::Touch(touch.way),
-                }))
+        .map(|inside| Request::Meets {
+            cell: inside.cell,
+            meeting: Meeting::Inside(inside.point),
         })
+        .chain(outcome.reached_touches().map(|touch| Request::Meets {
+            cell: touch.cell,
+            meeting: Meeting::Touch(touch.way),
+        }))
         .collect()
 }
 
@@ -847,12 +852,10 @@ impl Expect {
             let InstalledScroll { cell, .. } =
                 installed.scroll.expect("a pending touch needs a scroll");
             let actual = carried.blocks.places.iter().find_map(|place| match place {
-                Place::Scroll(scroll) if scroll.cell == cell => Some(scroll.touched),
-                Place::Free
-                | Place::Running(_)
-                | Place::Scroll(_)
-                | Place::OtherPart
-                | Place::HeldUntilRun => None,
+                Place::Scroll(reaction) => Some(reaction)
+                    .filter(|scroll| scroll.cell == cell)
+                    .map(|scroll| scroll.touched),
+                Place::Free | Place::Running(_) | Place::OtherPart | Place::HeldUntilRun => None,
             });
             assert_eq!(actual, Some(expected), "{label}: pending touch");
         }
@@ -868,14 +871,16 @@ impl Expect {
 }
 
 fn vector(id: &str) -> Vector {
-    let mut matching = super::vectors()
+    let matching: Vec<Vector> = super::vectors()
         .scroll
         .into_iter()
-        .filter(|row| row.id.0 == id);
-    match (matching.next(), matching.next()) {
-        (Some(row), None) => row,
-        _ => panic!("expected one scroll fixture named {id}"),
-    }
+        .filter(|row| row.id.is_named(id))
+        .collect();
+    assert_eq!(matching.len(), 1, "expected one scroll fixture named {id}");
+    matching
+        .into_iter()
+        .next()
+        .expect("expected one scroll fixture")
 }
 
 const EXPECTED_SCROLL_CONTACTS: [Contact; 7] = [
@@ -1076,8 +1081,8 @@ fn a_touch_refusal_asks_the_answered_room_cell_and_reports_the_geometric_questio
         body,
     } = vector.start();
     let actual = installed.scroll.unwrap().cell;
-    let block = carried.blocks.cells.get_mut(actual).unwrap();
-    *block = RoomCell {
+    let block = carried.blocks.cells.get(actual).cloned().unwrap();
+    let reacting = RoomCell {
         kind: CellKind::Reacting(ReactingKind {
             reacts_to: ReactsTo::Touches,
             body: ReactingBody::Block,
@@ -1087,8 +1092,9 @@ fn a_touch_refusal_asks_the_answered_room_cell_and_reports_the_geometric_questio
             means: MarkMeaning::Inert,
             inside: Inside::HoldsNoPlace,
         }),
-        ..*block
+        ..block
     };
+    assert_ne!(carried.blocks.cells.replace(actual, reacting), None);
     assert_eq!(
         player_report(&carried, &body, PlayerVisit::Admitted(Parity::Even)),
         Err(Unplayed::Refused(Refused {
@@ -1193,8 +1199,8 @@ fn an_unsupported_reacting_cell_refuses_at_installation_and_dispatch() {
         Err(ScrollUnsupported::Cell(elsewhere))
     );
 
-    *carried.blocks.cells.get_mut(elsewhere).unwrap() = air();
-    *carried.blocks.cells.get_mut(at_centre).unwrap() = reacting;
+    assert_ne!(carried.blocks.cells.replace(elsewhere, air()), None);
+    assert_ne!(carried.blocks.cells.replace(at_centre, reacting), None);
     let report = player_report(&carried, &body, PlayerVisit::Admitted(Parity::Even)).unwrap();
     let mut receivers = Receivers::new(&installed, carried.camera, Run::Runs);
     let result = ordinary_samples(&mut receivers, Candidate { carried, report });
@@ -1227,11 +1233,13 @@ fn touch_reacting_air() -> RoomCell {
 
 fn lay_floor(blocks: &mut tilemap::State, y: u16) {
     for x in 0..blocks.cells.width() {
-        blocks
-            .cells
-            .get_mut(Pair { x: u16::from(x), y })
-            .unwrap()
-            .kind = CellKind::Solid;
+        let at = Pair { x: u16::from(x), y };
+        let open = blocks.cells.get(at).cloned().unwrap();
+        let solid = RoomCell {
+            kind: CellKind::Solid,
+            ..open
+        };
+        assert_ne!(blocks.cells.replace(at, solid), None);
     }
 }
 

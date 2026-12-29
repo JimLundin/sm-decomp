@@ -480,7 +480,12 @@ fn check_geometry(label: &str, default: &FixtureName, case: &GeometryCase) {
 
 fn make_solid(blocks: &mut tilemap::State, cells: &[[u16; 2]]) {
     for &at in cells {
-        blocks.cells.get_mut(xy(at)).unwrap().kind = CellKind::Solid;
+        let open = blocks.cells.get(xy(at)).cloned().unwrap();
+        let solid = types::room_cell::RoomCell {
+            kind: CellKind::Solid,
+            ..open
+        };
+        assert_ne!(blocks.cells.replace(xy(at), solid), None);
     }
 }
 
