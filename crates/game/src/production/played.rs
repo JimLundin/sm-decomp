@@ -122,7 +122,7 @@ pub struct Content {
     pub shaft_burst_art: Option<shaft::BurstArt>,
     pub movement: MovementContent,
     pub appearance: AppearanceContent,
-    pub samus_uploads: Option<std::sync::Arc<[data::assets::samus::TileUpload]>>,
+    pub samus_uploads: Option<Vec<data::assets::samus::TileUpload>>,
     #[serde(with = "serde_big_array::BigArray")]
     pub colour_groups: [ColourGroup; PALETTE_SLOTS],
     pub rooms: Rooms,
