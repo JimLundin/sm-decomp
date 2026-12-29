@@ -45,8 +45,8 @@ fn compare_shown(
     let display = crate::ppu::registers(&record.ppu);
     let colours = video.memory.cgram.map(|CgramWord(word)| word);
     let original = Drawing {
-        vram: record.vram.to_vec(),
-        colours: record.cgram.to_vec(),
+        vram: record.vram.clone(),
+        colours: record.cgram.clone(),
     };
     let produced = Drawing {
         vram: video.memory.vram.as_slice().to_vec(),

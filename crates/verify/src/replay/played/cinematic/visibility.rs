@@ -72,8 +72,8 @@ fn pass_pictures(
         native,
         &record.oam,
         &VideoWords {
-            vram: record.vram.to_vec(),
-            palette: record.cgram.to_vec(),
+            vram: record.vram.clone(),
+            palette: record.cgram.clone(),
         },
         recorded_rows,
     )?;

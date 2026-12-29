@@ -59,9 +59,9 @@ pub(super) fn fields(
     let context = ClockScene {
         display,
         area: Bounds::from_clock(clock),
-        native_vram: record.vram.to_vec(),
+        native_vram: record.vram.clone(),
         played_vram: room_video.video.memory.vram.as_slice().to_vec(),
-        native_cgram: record.cgram.to_vec(),
+        native_cgram: record.cgram.clone(),
         played_cgram: room_video.video.memory.cgram.map(|CgramWord(bits)| bits),
     };
     if context.display.is_forced_blank()

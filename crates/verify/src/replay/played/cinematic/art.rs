@@ -34,8 +34,8 @@ fn compare_lit(
     let palette = video.memory.cgram.map(|CgramWord(word)| word);
     let words = ComparedVideoWords {
         original: VideoWords {
-            vram: record.vram.to_vec(),
-            palette: record.cgram.to_vec(),
+            vram: record.vram.clone(),
+            palette: record.cgram.clone(),
         },
         produced: VideoWords {
             vram: video.memory.vram.as_slice().to_vec(),
