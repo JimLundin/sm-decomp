@@ -21,7 +21,6 @@ pub(crate) fn test_image() -> Vec<u8> {
     required_rom().image.into_vec()
 }
 
-/// Bytes a test lays over an image, starting at one file offset.
 #[cfg(test)]
 pub(crate) struct TestPatch {
     start: usize,
@@ -57,19 +56,16 @@ impl TestPatch {
     }
 }
 
-/// The file offset of `address` in an image long enough to hold it.
 #[cfg(test)]
 pub(crate) fn test_offset(address: RomAddress) -> usize {
     lorom_offset(address).expect("a ROM test address")
 }
 
-/// The byte a later patch lays at `offset`, since a later patch covers an earlier one.
 #[cfg(test)]
 fn patched_byte(patches: &[TestPatch], offset: usize) -> Option<u8> {
     patches.iter().rev().find_map(|patch| patch.byte(offset))
 }
 
-/// A copy of `image` with each patch laid over it in order.
 #[cfg(test)]
 pub(crate) fn patched_image(image: &[u8], patches: &[TestPatch]) -> Vec<u8> {
     image
@@ -79,7 +75,6 @@ pub(crate) fn patched_image(image: &[u8], patches: &[TestPatch]) -> Vec<u8> {
         .collect()
 }
 
-/// A zero image of `size` bytes with each patch laid over it in order.
 #[cfg(test)]
 pub(crate) fn blank_image(size: usize, patches: &[TestPatch]) -> Vec<u8> {
     (0..size)
@@ -146,7 +141,6 @@ impl Rom {
     }
 }
 
-/// The file offset `LoROM` maps `address` to, before any check against an image's length.
 fn lorom_offset(address: RomAddress) -> Result<usize, AddressError> {
     if address.offset < 0x8000 {
         Err(AddressError::NotRom(address))

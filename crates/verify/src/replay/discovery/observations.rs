@@ -209,7 +209,6 @@ struct Particles {
     droplets: Vec<Particle>,
 }
 
-/// Where a particle sits in the native table: ordered by identity, then by slot.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 struct Seat {
     identity: u8,
@@ -222,7 +221,6 @@ enum Flight {
     Droplet,
 }
 
-/// One slot of the native particle table.
 enum TableSlot {
     Empty,
     Holds(Seen),
@@ -579,7 +577,6 @@ impl SpriteGroups {
     }
 }
 
-/// The visible scene sprites so far, with the order the groups appeared in.
 struct VisibleSprites {
     pieces: Vec<u8>,
     groups: SpriteGroups,

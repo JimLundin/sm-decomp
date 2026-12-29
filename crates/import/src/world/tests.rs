@@ -249,7 +249,6 @@ fn a_condition_names_progress_terms_and_refuses_what_has_no_id() {
     );
 }
 
-/// The tileset name before its ", escape" suffix, for a version drawn in an escape tileset.
 fn escape(version: &Version) -> Option<&str> {
     tilesets::name(version.tileset).and_then(|name| name.strip_suffix(", escape"))
 }

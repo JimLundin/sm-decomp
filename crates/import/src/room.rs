@@ -231,7 +231,6 @@ pub struct Rooms {
     rooms: Vec<Room>,
 }
 
-/// Decoded rooms with the address map their decoding recorded.
 pub struct LoadedRooms {
     pub rooms: Rooms,
     pub addresses: AddressMap,

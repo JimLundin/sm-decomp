@@ -193,7 +193,6 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Refused> {
     })
 }
 
-/// The station's navigation light, the colour effect both the Zebes and explosion scenes start.
 pub struct NavigationLight {
     pub reference: ColourEffectRef,
     pub effect: ColourEffect,

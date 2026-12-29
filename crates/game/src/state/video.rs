@@ -19,7 +19,6 @@ pub struct CgramWord(pub u16);
 pub struct VramWord(pub u16);
 
 impl CgramWord {
-    /// The colour word's 15-bit BGR bits as stored.
     #[must_use]
     pub const fn bits(self) -> u16 {
         self.0
@@ -27,7 +26,6 @@ impl CgramWord {
 }
 
 impl VramWord {
-    /// The word address in VRAM.
     #[must_use]
     pub const fn address(self) -> u16 {
         self.0

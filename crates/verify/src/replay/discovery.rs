@@ -96,7 +96,6 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     )
 }
 
-/// The authored inputs and the native observations read from one recorded run.
 struct NativeCuts {
     inputs: Vec<Frame>,
     expected: Vec<ExpectedCut>,
@@ -158,7 +157,6 @@ pub struct HatchObservation {
     pub reply: DiscoveryReply,
 }
 
-/// One authored hatch list, named for the refusal when it outlasts the replay.
 struct Surplus {
     count: usize,
     source: String,
@@ -399,7 +397,6 @@ fn actual_fields(
     Ok(fields)
 }
 
-/// One played discovery frame: the owned state after it and the report it produced.
 #[cfg(test)]
 pub(crate) struct WitnessFrame {
     pub state: DiscoveryState,
@@ -407,7 +404,6 @@ pub(crate) struct WitnessFrame {
     pub cut: u64,
 }
 
-/// The content a played discovery witness compares against, owned for the whole run.
 #[cfg(test)]
 pub(crate) struct PlayedWitness {
     native: observations::Native,

@@ -321,7 +321,6 @@ fn standing_look_changes_only_its_picture_and_tiles_across_restore() {
     );
 }
 
-/// The standing step a look pack replaces, with its art before and after.
 struct LookStep {
     figure: Figure,
     step: Step,
@@ -329,7 +328,6 @@ struct LookStep {
     replacement: MountedFrame,
 }
 
-/// The plain and looked runs after each recorded cut, with how often the replaced step showed.
 struct LookRun {
     prior: oracle_record::FrameRecord,
     plain: Production,
@@ -385,7 +383,6 @@ impl LookRun {
     }
 }
 
-/// Compares both runs at their current step, and counts the replaced step if it showed.
 fn replaced_showings(plain: &Production, other: &Production, look: &LookStep) -> usize {
     let (state, ahead, art) = at_step(plain, look.figure);
     let (paired, next, mounted) = at_step(other, look.figure);

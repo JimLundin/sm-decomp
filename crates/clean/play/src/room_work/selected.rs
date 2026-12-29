@@ -8,7 +8,6 @@ pub struct SelectedSystems<Turn> {
     pub projectiles: Option<Turn>,
 }
 
-/// The number of systems a room-work turn selects, one per field of [`SelectedSystems`].
 const SYSTEMS: usize = 6;
 
 impl<Turn> SelectedSystems<Turn> {

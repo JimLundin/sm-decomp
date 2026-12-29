@@ -125,7 +125,6 @@ impl Baseline {
     }
 }
 
-/// A baseline floor with the indexed case it was validated against.
 struct CaseFloor {
     case: Case,
     floor: Floor,
@@ -171,7 +170,6 @@ pub struct ValidatedBaseline {
     floors: BTreeMap<CaseId, CaseFloor>,
 }
 
-/// The results read so far against a validated baseline.
 struct Readings {
     ids: BTreeSet<CaseId>,
     summary: Summary,
