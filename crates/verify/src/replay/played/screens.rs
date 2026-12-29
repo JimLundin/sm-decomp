@@ -184,13 +184,12 @@ fn queue_entries(
     group: SoundGroup,
     before: u8,
     after: u8,
-) -> Vec<Result<QueuedSound, Outcome>> {
+) -> impl Iterator<Item = Result<QueuedSound, Outcome>> {
     let NativeQueue { entries, .. } = NativeQueue::at(group);
     let count = usize::from(after.wrapping_sub(before)) % RING;
     (0..count)
-        .map(|step| usize::from(before).wrapping_add(step) % RING)
-        .map(|slot| queue_entry(record, group, entries.wrapping_add(slot)))
-        .collect()
+        .map(move |step| usize::from(before).wrapping_add(step) % RING)
+        .map(move |slot| queue_entry(record, group, entries.wrapping_add(slot)))
 }
 
 fn queue_entry(record: &FrameRecord, group: SoundGroup, at: usize) -> Result<QueuedSound, Outcome> {
