@@ -9,7 +9,7 @@ use crate::production::played::{
 use crate::production::systems::shaft_picture::{
     ShaftDraw, ShaftSprite, countdown_draw, dust_draw,
 };
-use actors::shaft::{ActorPictures, ShaftDrawViews};
+use actors::shaft::{ActorPictures, ShaftDrawViews, ShownOverlay, VentDrawing};
 use actors::vent::figures::VentDrawStyle;
 use data::assets::actors::SpriteRow;
 use render::sprite::{
@@ -172,16 +172,20 @@ impl State {
         };
         let actors = ActorPictures::resolve(
             enemies.actors.as_mut().ok_or(Fault::Escape)?,
-            (turn, art.overlay_radius),
+            ShownOverlay {
+                turn,
+                radius: art.overlay_radius,
+            },
             &enemies.frame.as_ref().ok_or(Fault::Escape)?.turns,
-            (
-                ShaftDrawViews {
+            &VentDrawing {
+                views: ShaftDrawViews {
                     before: PreScrollView(self.vent_camera().into()),
                     draw: DrawView(view.into()),
                     refresh: frame.refresh,
                 },
-                (&content.vent_content, |_| vent_style(content.depths.vent)),
-            ),
+                content: &content.vent_content,
+                style: |_| vent_style(content.depths.vent),
+            },
         )
         .ok_or(Fault::Escape)?;
         let stationary = shaft.effect_pictures(effects, view, frame.shake)?;

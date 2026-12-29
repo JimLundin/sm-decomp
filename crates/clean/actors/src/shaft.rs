@@ -82,6 +82,19 @@ pub struct ActorPictures<'figure> {
     pub vents: Vec<(Slot, SpriteDrawRequest<'figure>)>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ShownOverlay {
+    pub turn: OverlayTurn,
+    pub radius: u16,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct VentDrawing<'figure, Style> {
+    pub views: ShaftDrawViews,
+    pub content: &'figure VentContent,
+    pub style: Style,
+}
+
 struct MountedVentVisit {
     slot: Slot,
     participation: Participation,
@@ -98,11 +111,13 @@ impl MountedVentVisit {
     fn vent_picture<'figure>(
         &self,
         vent: &mut MountedVent,
-        views: ShaftDrawViews,
-        (content, style): (&'figure VentContent, &impl Fn(Slot) -> VentDrawStyle),
+        drawing: &VentDrawing<'figure, impl Fn(Slot) -> VentDrawStyle>,
     ) -> Option<SpriteDrawRequest<'figure>> {
+        let views = drawing.views;
         let request = match self.participation {
-            Participation::Ran => vent.draw(content, views.draw, || style(self.slot)),
+            Participation::Ran => {
+                vent.draw(drawing.content, views.draw, || (drawing.style)(self.slot))
+            }
             Participation::Skipped => None,
         };
         if views.refresh.is_asked() {
@@ -116,12 +131,9 @@ impl<'figure> ActorPictures<'figure> {
     #[must_use]
     pub fn resolve(
         actors: &mut StationActors,
-        (overlay, radius): (OverlayTurn, u16),
+        overlay: ShownOverlay,
         turns: &[ActorTurn],
-        (views, (content, style)): (
-            ShaftDrawViews,
-            (&'figure VentContent, impl Fn(Slot) -> VentDrawStyle),
-        ),
+        drawing: &VentDrawing<'figure, impl Fn(Slot) -> VentDrawStyle>,
     ) -> Option<Self> {
         let mounted = turns.iter().filter_map(MountedVentVisit::from_turn);
         if !mounted
@@ -132,16 +144,21 @@ impl<'figure> ActorPictures<'figure> {
             return None;
         }
         let head = actors.overlay_mut()?;
-        let picture =
-            ActorDrawVisit::schedule(Participation::Ran, overlay.figure, radius, views.before)
-                .map(|visit| visit.draw(&mut head.clock, views.draw));
+        let views = drawing.views;
+        let picture = ActorDrawVisit::schedule(
+            Participation::Ran,
+            overlay.turn.figure,
+            overlay.radius,
+            views.before,
+        )
+        .map(|visit| visit.draw(&mut head.clock, views.draw));
         if views.refresh.is_asked() {
             head.clock.refresh(Participation::Ran);
         }
         let mut vents = Vec::new();
         for visit in mounted {
             let vent = actors.mounted_vent_mut(visit.slot)?;
-            let request = visit.vent_picture(vent, views, (content, &style));
+            let request = visit.vent_picture(vent, drawing);
             vents.extend(request.map(|pending| (visit.slot, pending)));
         }
         Some(Self {

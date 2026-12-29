@@ -44,7 +44,7 @@ use actors::shaft::overlay::{
 };
 use actors::shaft::picture::{DrawView, FigureId, PreScrollView, RoomPoint};
 use actors::shaft::rotation::{ShaftRotation, ShaftRotationMode, TiltDirection};
-use actors::shaft::{ActorPictures, ShaftDrawViews};
+use actors::shaft::{ActorPictures, ShaftDrawViews, ShownOverlay, VentDrawing};
 use actors::slots::Slot;
 use actors::vent::figures::VentDrawStyle;
 use actors::vent::puff::VentFacing;
@@ -1282,23 +1282,33 @@ fn invalid_turns(turns: &[ActorTurn]) -> [Vec<ActorTurn>; 2] {
     [incomplete, duplicated]
 }
 
-fn check_mounted_pictures(mut actors: StationActors, content: &VentContent) {
-    let mut frame = advance(&mut actors, start());
-    let overlay = (frame.overlay.unwrap(), 0);
+fn mounted_views() -> ShaftDrawViews {
     let draw_camera = Pair {
         x: PLACE.x - Wrapping(200),
         ..PLACE
     };
-    let view = ShaftDrawViews {
+    ShaftDrawViews {
         before: PreScrollView(PLACE.into()),
         draw: DrawView(draw_camera.into()),
         refresh: ActorShake::Unasked,
+    }
+}
+
+fn check_mounted_pictures(mut actors: StationActors, content: &VentContent) {
+    let mut frame = advance(&mut actors, start());
+    let overlay = ShownOverlay {
+        turn: frame.overlay.unwrap(),
+        radius: 0,
     };
-    let style = slot_four_style;
-    let drawing = (view, (content, style));
+    let view = mounted_views();
+    let drawing = VentDrawing {
+        views: view,
+        content,
+        style: slot_four_style,
+    };
     for invalid in invalid_turns(&frame.station.turns) {
         assert_eq!(
-            ActorPictures::resolve(&mut frame.actors, overlay, &invalid, drawing),
+            ActorPictures::resolve(&mut frame.actors, overlay, &invalid, &drawing),
             None
         );
         assert_eq!(frame.actors, actors);
@@ -1309,7 +1319,10 @@ fn check_mounted_pictures(mut actors: StationActors, content: &VentContent) {
             &mut placed_actors,
             overlay,
             &frame.station.turns,
-            (ShaftDrawViews { refresh, ..view }, (content, style)),
+            &VentDrawing {
+                views: ShaftDrawViews { refresh, ..view },
+                ..drawing
+            },
         )
         .unwrap();
         let [(at, picture)] = pictures

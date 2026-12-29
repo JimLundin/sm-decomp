@@ -13,7 +13,7 @@ use actors::shaft::picture::{
     PreScrollView, RoomPoint, ScreenPoint, ShaftContribution, ShaftPicture,
     ShaftPictureOpportunity, ShaftPictureOrder, ShaftRoomWork, ShaftRoute,
 };
-use actors::shaft::{ActorDrawVisit, ActorPictures, ShaftDrawViews};
+use actors::shaft::{ActorDrawVisit, ActorPictures, ShaftDrawViews, ShownOverlay, VentDrawing};
 use actors::slots::Slot;
 use actors::vent::figures::VentDrawStyle;
 use actors::vent::puff::VentFacing;
@@ -534,7 +534,16 @@ fn resolve_vents(
         placing: Placing::Wrapping,
         clip: SpriteClip::Wraps,
     };
-    ActorPictures::resolve(actors, (overlay, 0), turns, (views, (content, |_| style)))
+    let shown = ShownOverlay {
+        turn: overlay,
+        radius: 0,
+    };
+    let drawing = VentDrawing {
+        views,
+        content,
+        style: |_| style,
+    };
+    ActorPictures::resolve(actors, shown, turns, &drawing)
         .unwrap()
         .vents
         .into_iter()
