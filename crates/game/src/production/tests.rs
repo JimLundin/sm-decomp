@@ -308,13 +308,7 @@ fn missing_input_leaves_movement_and_checkpoint_unchanged() {
     assert_eq!(production.save().unwrap(), saved);
 }
 
-#[test]
-fn restore_refuses_other_rules_content_and_incomplete_state() {
-    let MovementFixture {
-        production,
-        content,
-        rules,
-    } = movement();
+fn refuse_foreign_context(production: &Production, content: &Content, rules: &Rules) {
     assert_eq!(
         Production::restore(
             &production.save().unwrap(),
@@ -334,30 +328,48 @@ fn restore_refuses_other_rules_content_and_incomplete_state() {
         ),
         Err(AdmissionFault::RulesChanged)
     );
-    let saved = production.save().unwrap();
+}
+
+fn truncated(saved: super::SavedProduction) -> super::SavedProduction {
     let mut bytes = saved.state.into_vec();
     let _ = bytes.pop();
-    let corrupted = super::SavedProduction {
+    super::SavedProduction {
         state: canonical::CheckpointBytes::from_raw(bytes),
         ..saved
-    };
-    let MovementFixture {
-        content: loaded_content,
-        rules: loaded_rules,
-        ..
-    } = movement();
-    let changed_content = Content {
+    }
+}
+
+fn shifted_content() -> Content {
+    let MovementFixture { content, .. } = movement();
+    Content {
         movement: Some(Box::new(movement_content(Wrapping(6)))),
-        ..loaded_content
-    };
-    let camera = loaded_rules.camera;
-    let changed_rules = Rules {
+        ..content
+    }
+}
+
+fn shifted_rules() -> Rules {
+    let MovementFixture { rules, .. } = movement();
+    let camera = rules.camera;
+    Rules {
         camera: ::camera::Rules {
             extra: camera.extra + Wrapping(1),
             ..camera
         },
-        ..loaded_rules
-    };
+        ..rules
+    }
+}
+
+#[test]
+fn restore_refuses_other_rules_content_and_incomplete_state() {
+    let MovementFixture {
+        production,
+        content,
+        rules,
+    } = movement();
+    refuse_foreign_context(&production, &content, &rules);
+    let corrupted = truncated(production.save().unwrap());
+    let changed_content = shifted_content();
+    let changed_rules = shifted_rules();
     let different = Production::admit(
         movement_seed(fixtures::samus()),
         changed_content.clone(),

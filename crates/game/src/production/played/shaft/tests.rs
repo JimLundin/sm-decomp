@@ -114,20 +114,47 @@ fn beacon_content(content: Content, beacon: data::assets::actors::BeaconColours)
     }
 }
 
-#[test]
-fn with_the_shafts_overlay_the_beacon_sets_its_colours_from_the_count_of_finished_frames() {
-    let content = beacon_content(
+fn levelled_beacon_content() -> Content {
+    beacon_content(
         content(),
         data::assets::actors::BeaconColours {
             sets: [1, 2, 3, 4, 5, 6, 7, 8]
                 .map(|level| [data::assets::art::Colour::new(level).unwrap(); 6]),
         },
-    );
+    )
+}
+
+fn lit_shaft() -> crate::production::played::State {
     let mut shaft = state(Vec::new());
     crate::production::played::tests::set_station_head(
         &mut shaft.station.actors,
         &actors::population::roster::HeadActor::Lights,
     );
+    shaft
+}
+
+fn check_beacon_band(shaft: &crate::production::played::State) {
+    let first = data::assets::actors::BeaconColours::FIRST;
+    assert_eq!(
+        shaft.palette.current.0.get(first - 1),
+        Some(&render::Colour::BLACK)
+    );
+    assert_eq!(
+        shaft.palette.current.0[first..first + 6]
+            .iter()
+            .find(|colour| colour.bits() != 4),
+        None
+    );
+    assert_eq!(
+        shaft.palette.current.0.get(first + 6),
+        Some(&render::Colour::BLACK)
+    );
+}
+
+#[test]
+fn with_the_shafts_overlay_the_beacon_sets_its_colours_from_the_count_of_finished_frames() {
+    let content = levelled_beacon_content();
+    let mut shaft = lit_shaft();
     let mut clock = crate::production::played::frame::State {
         finished_frames: 24,
         ..crate::production::played::tests::clock()
@@ -147,21 +174,7 @@ fn with_the_shafts_overlay_the_beacon_sets_its_colours_from_the_count_of_finishe
             .map(actors::shaft::lights::BeaconStep::place),
         Some(3)
     );
-    let first = data::assets::actors::BeaconColours::FIRST;
-    assert_eq!(
-        shaft.palette.current.0.get(first - 1),
-        Some(&render::Colour::BLACK)
-    );
-    assert_eq!(
-        shaft.palette.current.0[first..first + 6]
-            .iter()
-            .find(|colour| colour.bits() != 4),
-        None
-    );
-    assert_eq!(
-        shaft.palette.current.0.get(first + 6),
-        Some(&render::Colour::BLACK)
-    );
+    check_beacon_band(&shaft);
     assert_eq!(clock.finished_frames, 25);
     assert_eq!(
         play_with(
