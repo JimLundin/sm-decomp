@@ -2,7 +2,7 @@
 
 use super::{
     BACK_LAYER, FRONT_LAYER, SCREEN_COLUMNS, compare_hud_backdrop, compare_shaft_background,
-    shaft_background, visible_backdrop,
+    ready_shaft_background, shaft_background, visible_backdrop,
 };
 use crate::lock::Lock;
 use crate::replay::played::ReplayStop;
@@ -237,34 +237,35 @@ fn shaft_backdrop_reads_the_published_upper_picture() -> Result<(), Outcome> {
     let witnesses = rows.witnesses()?;
     let trace = &witnesses.shaft()?.background;
     let pattern = visible_backdrop_pattern(&sample)?;
-    compare_shaft_background(trace, (state, &room), &sample, cut)?;
+    compare_shaft_background(
+        ready_shaft_background(trace, state, cut)?,
+        &room,
+        &sample,
+        cut,
+    )?;
 
     disturb_unread(&mut room, &mut sample);
-    compare_shaft_background(trace, (state, &room), &sample, cut)?;
+    compare_shaft_background(
+        ready_shaft_background(trace, state, cut)?,
+        &room,
+        &sample,
+        cut,
+    )?;
 
     blank_pattern(&mut room, pattern);
+    let ready = ready_shaft_background(trace, state, cut)?;
     assert_eq!(
-        compare_shaft_background(trace, (state, &room), &sample, cut),
+        compare_shaft_background(ready, &room, &sample, cut),
         difference(cut, "shaft-entry.hud-backdrop"),
     );
-    assert_unready_refused(trace, &room, &sample, cut);
+    assert_unready_refused(trace, cut);
     Ok(())
 }
 
-fn assert_unready_refused(
-    trace: &crate::replay::played::witnesses::shaft::Background,
-    room: &RoomVideo,
-    sample: &FrameRecord,
-    cut: u64,
-) {
+fn assert_unready_refused(trace: &crate::replay::played::witnesses::shaft::Background, cut: u64) {
     assert_eq!(
-        compare_shaft_background(
-            trace,
-            (ShaftBackground::EffectsTransferred, room),
-            sample,
-            cut
-        ),
-        difference(cut, "shaft-entry.background-readiness"),
+        ready_shaft_background(trace, ShaftBackground::EffectsTransferred, cut).err(),
+        difference(cut, "shaft-entry.background-readiness").err(),
     );
 }
 

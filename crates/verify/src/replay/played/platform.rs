@@ -295,21 +295,28 @@ pub(crate) fn shaft_background(record: &FrameRecord, doors: &Doors) -> ShaftBack
     }
 }
 
-pub(crate) fn compare_shaft_background(
+pub(crate) fn ready_shaft_background(
     trace: &super::witnesses::shaft::Background,
-    (state, room): (ShaftBackground, &RoomVideo),
-    record: &FrameRecord,
+    state: ShaftBackground,
     cut: u64,
-) -> Result<(), Outcome> {
+) -> Result<ShaftBackground, Outcome> {
     let expected = expected_shaft_background(trace, cut);
     if expected == state {
-        Ok(())
+        Ok(state)
     } else {
         Err(Outcome::Difference {
             cut,
             field: "shaft-entry.background-readiness".into(),
         })
-    }?;
+    }
+}
+
+pub(crate) fn compare_shaft_background(
+    state: ShaftBackground,
+    room: &RoomVideo,
+    record: &FrameRecord,
+    cut: u64,
+) -> Result<(), Outcome> {
     if state == ShaftBackground::BackgroundTransferred {
         compare_hud_backdrop(room, record, cut)?;
     }

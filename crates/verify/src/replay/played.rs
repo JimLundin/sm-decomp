@@ -2132,12 +2132,10 @@ impl Run {
         } = super::shaft_entry::affine_publication(current, &live.video.video.committed)?;
         expected.push(native);
         actual.push(published);
-        platform::compare_shaft_background(
-            &shaft.background,
-            (live.state.room_tiles, live.video),
-            current,
-            frame.place.local_cut,
-        )
+        let cut = frame.place.local_cut;
+        let ready =
+            platform::ready_shaft_background(&shaft.background, live.state.room_tiles, cut)?;
+        platform::compare_shaft_background(ready, live.video, current, cut)
     }
 
     fn partial_shaft_fields(
