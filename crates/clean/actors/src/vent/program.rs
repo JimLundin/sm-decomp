@@ -75,7 +75,8 @@ pub enum VentPicture {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct VentProgram(#[serde(deserialize_with = "VentProgram::read_rows")] Program<VentFamily>);
+#[serde(try_from = "Program<VentFamily>")]
+pub struct VentProgram(Program<VentFamily>);
 
 const fn is_puff_row(row: &Step<VentFamily>) -> bool {
     matches!(
@@ -101,18 +102,19 @@ fn has_vent_rows(steps: &[Step<VentFamily>]) -> bool {
     )
 }
 
-impl VentProgram {
-    fn read_rows<'de, D: serde::Deserializer<'de>>(
-        deserializer: D,
-    ) -> Result<Program<VentFamily>, D::Error> {
-        let rows = Program::deserialize(deserializer)?;
+impl TryFrom<Program<VentFamily>> for VentProgram {
+    type Error = &'static str;
+
+    fn try_from(rows: Program<VentFamily>) -> Result<Self, Self::Error> {
         if has_vent_rows(rows.steps()) {
-            Ok(rows)
+            Ok(Self(rows))
         } else {
-            Err(serde::de::Error::custom("invalid vent program"))
+            Err("invalid vent program")
         }
     }
+}
 
+impl VentProgram {
     fn new(visible: [VentShow; PUFF_FIGURES]) -> Self {
         let rows = visible
             .into_iter()
