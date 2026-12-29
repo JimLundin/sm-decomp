@@ -18,7 +18,19 @@ use game::{
 use render::budget::SlotsUsed;
 use serde::{Deserialize, Serialize};
 use std::num::Wrapping;
+use std::ops::RangeInclusive;
 use std::path::Path;
+
+fn is_covered(
+    inputs: InputProvider,
+    cuts: &RangeInclusive<u64>,
+    tape: RangeInclusive<u64>,
+) -> bool {
+    inputs == InputProvider::PrecedingWeaponsContact
+        && tape.start() <= cuts.start()
+        && tape.end() >= cuts.end()
+        || inputs != InputProvider::PrecedingWeaponsContact && cuts == &tape
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -45,12 +57,10 @@ fn load<T: serde::de::DeserializeOwned>(
         .last()
         .map(&number)
         .ok_or_else(|| data_failure(None, "empty scoped shot fixture"))?;
-    let covers = if case.inputs == InputProvider::PrecedingWeaponsContact {
-        &first <= window.cuts.start() && &end >= window.cuts.end()
-    } else {
-        window.cuts == (first..=end)
-    };
-    if !covers || tape.row != window.row || !tape.cut.iter().map(number).eq(first..=end) {
+    if !is_covered(case.inputs, &window.cuts, first..=end)
+        || tape.row != window.row
+        || !tape.cut.iter().map(number).eq(first..=end)
+    {
         Err(data_failure(None, "scoped shot fixture"))
     } else {
         Ok(CutTape::new(first, tape.cut))
