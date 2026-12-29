@@ -153,8 +153,6 @@ fn the_pinned_cartridge_supplies_the_required_content() {
 #[test]
 #[ignore = "requires the player's ROM"]
 fn every_selectable_pose_has_a_unique_valid_clip() {
-    use player::appearance::Control;
-    use types::program::Step;
     let rom = player_rom();
     let import::ImportedContent {
         content: assets,
@@ -173,7 +171,6 @@ fn every_selectable_pose_has_a_unique_valid_clip() {
             "pose {at} figure is shared by a later pose"
         );
         let clip = assets.samus_body.clips.get(imported.figure).unwrap();
-        let shown = |step| clip.hold(step).is_some();
         for (index, row) in (0..=u8::MAX).zip(&clip.program().0) {
             let frame = clip.frame(player::appearance::Step(index)).unwrap();
             let uploads = &assets.samus_body.uploads;
@@ -186,22 +183,50 @@ fn every_selectable_pose_has_a_unique_valid_clip() {
                 None,
                 "frame tile beyond the uploads"
             );
-            assert!(match *row {
-                Step::Family(Control::Again(to)) => shown(to),
-                Step::Family(Control::Branch(branch)) =>
-                    shown(branch.spin) && shown(branch.space_jump) && shown(branch.screw_attack),
-                Step::Show { shows: Some(_), .. }
-                | Step::Family(
-                    Control::Rest | Control::Breathe | Control::End | Control::EndUnlessJump,
-                ) => true,
-                Step::Show { shows: None, .. }
-                | Step::Goto(_)
-                | Step::Repeat { .. }
-                | Step::Signal(_)
-                | Step::Spawn(_)
-                | Step::End => false,
-            });
+            assert_eq!(clip_row(clip, row), ClipRow::Shown);
         }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum ClipRow {
+    Shown,
+    HiddenTarget,
+    Unselectable,
+}
+
+fn clip_row(
+    clip: &player::appearance::Clip,
+    row: &types::program::Step<player::appearance::AppearanceProgram>,
+) -> ClipRow {
+    use player::appearance::Control;
+    use types::program::Step;
+    let shown = |step| clip.hold(step).is_some();
+    match *row {
+        Step::Family(Control::Again(to)) => {
+            if shown(to) {
+                ClipRow::Shown
+            } else {
+                ClipRow::HiddenTarget
+            }
+        }
+        Step::Family(Control::Branch(branch)) => {
+            if shown(branch.spin) && shown(branch.space_jump) && shown(branch.screw_attack) {
+                ClipRow::Shown
+            } else {
+                ClipRow::HiddenTarget
+            }
+        }
+        Step::Show { shows: Some(_), .. }
+        | Step::Family(Control::Rest | Control::Breathe | Control::End | Control::EndUnlessJump) => {
+            ClipRow::Shown
+        }
+        Step::Show { shows: None, .. }
+        | Step::Goto(_)
+        | Step::Repeat { .. }
+        | Step::Signal(_)
+        | Step::Spawn(_)
+        | Step::End => ClipRow::Unselectable,
     }
 }
 
@@ -213,25 +238,7 @@ fn word(rom: Lorom<'_>, bank: u8, offset: u16) -> u16 {
 }
 
 fn pickup(rom: Lorom<'_>, header: u16) -> Pickup {
-    let list = word(rom, 0x84, header.wrapping_add(2));
-    let bytes = rom
-        .read(RomAddress::new(0x84, list), 0x100)
-        .expect("item content unavailable");
-    let start = bytes
-        .windows(4)
-        .position(|part| part == [0x99, 0x88, 0xDD, 0x8B])
-        .expect("item collection content prefix")
-        .saturating_add(5);
-    let at = if bytes.get(start..start.saturating_add(2)) == Some(&[0x9D, 0xE2]) {
-        start.saturating_add(2)
-    } else {
-        start
-    };
-    let [code_lo, code_hi, argument_lo, argument_hi]: [u8; 4] = bytes
-        .get(at..at.saturating_add(4))
-        .expect("item pickup operand")
-        .try_into()
-        .unwrap();
+    let [code_lo, code_hi, argument_lo, argument_hi] = pickup_operand(rom, header);
     let argument = u16::from_le_bytes([argument_lo, argument_hi]);
     let tank = |supply| Pickup::Tank {
         supply,
@@ -252,6 +259,28 @@ fn pickup(rom: Lorom<'_>, header: u16) -> Pickup {
         _ => None,
     }
     .expect("known pickup content")
+}
+
+fn pickup_operand(rom: Lorom<'_>, header: u16) -> [u8; 4] {
+    let list = word(rom, 0x84, header.wrapping_add(2));
+    let bytes = rom
+        .read(RomAddress::new(0x84, list), 0x100)
+        .expect("item content unavailable");
+    let start = bytes
+        .windows(4)
+        .position(|part| part == [0x99, 0x88, 0xDD, 0x8B])
+        .expect("item collection content prefix")
+        .saturating_add(5);
+    let at = if bytes.get(start..start.saturating_add(2)) == Some(&[0x9D, 0xE2]) {
+        start.saturating_add(2)
+    } else {
+        start
+    };
+    bytes
+        .get(at..at.saturating_add(4))
+        .expect("item pickup operand")
+        .try_into()
+        .unwrap()
 }
 
 const fn beam_pickup(argument: u16) -> Option<Beam> {
@@ -282,37 +311,52 @@ const fn item_pickup(argument: u16) -> Option<Item> {
     }
 }
 
+#[derive(Default)]
 struct Population {
     rooms: Vec<RoomKey>,
     items: BTreeMap<LocationId, Pickup>,
+    seen: BTreeSet<u16>,
 }
 
 fn population(image: Lorom<'_>) -> Population {
-    let mut seen = BTreeSet::new();
-    let mut rooms = Vec::new();
-    let mut items = BTreeMap::new();
-    let mut todo = Vec::from([0x91F8, 0xDF45]);
-    while let Some(pointer) = todo.pop() {
-        if seen.contains(&pointer) || !(0x91F8..0xE82C).contains(&pointer) {
-            continue;
-        }
+    [0xDF45, 0x91F8]
+        .into_iter()
+        .fold(Population::default(), |found, at| visit(image, found, at))
+}
+
+fn visit(image: Lorom<'_>, mut found: Population, pointer: u16) -> Population {
+    if found.seen.contains(&pointer) || !(0x91F8..0xE82C).contains(&pointer) {
+        found
+    } else {
         let key = RoomKey::from_room_pointer(pointer);
         let room = decode(image, key).expect("room content unavailable");
-        let _ = seen.insert(pointer);
-        rooms.push(key);
+        let _ = found.seen.insert(pointer);
+        found.rooms.push(key);
         for &entry in room.states().flat_map(|state| &state.plms.entries) {
-            collect_pickup(image, entry, &mut items);
+            collect_pickup(image, entry, &mut found.items);
         }
-        collect_destinations(image, room.doors.at.offset, &mut todo);
+        destinations(image, room.doors.at.offset)
+            .into_iter()
+            .rev()
+            .fold(found, |next, destination| visit(image, next, destination))
     }
-    Population { rooms, items }
 }
 
 fn collect_pickup(image: Lorom<'_>, entry: PlmEntry, items: &mut BTreeMap<LocationId, Pickup>) {
-    let (PlmKind::Item(_, argument) | PlmKind::Unmodelled { argument, .. }) = entry.kind else {
-        return;
-    };
-    let kind = entry.kind.id();
+    match entry.kind {
+        PlmKind::Item(_, argument) | PlmKind::Unmodelled { argument, .. } => {
+            add_pickup(image, entry.kind.id(), argument, items);
+        }
+        PlmKind::Scroll(_) | PlmKind::Extension(_) => {}
+    }
+}
+
+fn add_pickup(
+    image: Lorom<'_>,
+    kind: u16,
+    argument: u16,
+    items: &mut BTreeMap<LocationId, Pickup>,
+) {
     if (0xEED7..=0xEFCF).contains(&kind) {
         let item = pickup(image, kind);
         if let Some(previous) = items.insert(LocationId(argument), item) {
@@ -321,14 +365,13 @@ fn collect_pickup(image: Lorom<'_>, entry: PlmEntry, items: &mut BTreeMap<Locati
     }
 }
 
-fn collect_destinations(image: Lorom<'_>, door_list: u16, todo: &mut Vec<u16>) {
-    todo.extend(
-        (0_u16..64)
-            .map(|place| word(image, 0x8F, door_list.wrapping_add(place.wrapping_mul(2))))
-            .take_while(|door| (0x88FC..0xAC00).contains(door))
-            .map(|door| word(image, 0x83, door))
-            .filter(|&destination| destination != 0),
-    );
+fn destinations(image: Lorom<'_>, door_list: u16) -> Vec<u16> {
+    (0_u16..64)
+        .map(|place| word(image, 0x8F, door_list.wrapping_add(place.wrapping_mul(2))))
+        .take_while(|door| (0x88FC..0xAC00).contains(door))
+        .map(|door| word(image, 0x83, door))
+        .filter(|&destination| destination != 0)
+        .collect()
 }
 
 #[test]
@@ -359,32 +402,32 @@ fn all_placed_items_count_a_hundred_percent() {
     use session::progress::{Progress, Report, Rules};
     let rom = player_rom();
     let population = population(rom.lorom());
-    let mut tanks = BTreeMap::<String, (usize, BTreeSet<u16>)>::new();
-    let mut one_off = 0_usize;
-    for item in population.items.values() {
-        match item {
-            &Pickup::Tank { supply, amount } => {
-                let (count, amounts) = tanks.entry(format!("{supply:?}")).or_default();
-                *count = count.saturating_add(1);
-                let _ = amounts.insert(amount);
-            }
-            Pickup::Item(_) | Pickup::Beam(_) => one_off = one_off.saturating_add(1),
-        }
-    }
-    let tank =
-        |supply: Supply, count, amount| (format!("{supply:?}"), (count, BTreeSet::from([amount])));
+    let tanks = population
+        .items
+        .values()
+        .copied()
+        .fold(BTreeMap::new(), tally_tank);
+    let one_off = population
+        .items
+        .values()
+        .filter(|item| matches!(item, Pickup::Item(_) | Pickup::Beam(_)))
+        .count();
+    let tallied = |supply: Supply| tanks.get(&format!("{supply:?}"));
+    let tally = |count, amount| TankTally {
+        count,
+        amounts: BTreeSet::from([amount]),
+    };
     assert_eq!(population.items.len(), 100);
     assert_eq!(one_off, 16);
+    assert_eq!(tanks.len(), 5);
+    assert_eq!(tallied(Supply::Energy), Some(&tally(14, 100)));
+    assert_eq!(tallied(Supply::Reserve), Some(&tally(4, 100)));
+    assert_eq!(tallied(Supply::Ammo(Ammo::Missiles)), Some(&tally(46, 5)));
     assert_eq!(
-        tanks,
-        BTreeMap::from([
-            tank(Supply::Energy, 14, 100),
-            tank(Supply::Reserve, 4, 100),
-            tank(Supply::Ammo(Ammo::Missiles), 46, 5),
-            tank(Supply::Ammo(Ammo::SuperMissiles), 10, 5),
-            tank(Supply::Ammo(Ammo::PowerBombs), 10, 5)
-        ])
+        tallied(Supply::Ammo(Ammo::SuperMissiles)),
+        Some(&tally(10, 5))
     );
+    assert_eq!(tallied(Supply::Ammo(Ammo::PowerBombs)), Some(&tally(10, 5)));
     let mut production = Production::admit_world(
         game::State {
             progress: Some(Progress::default()),
@@ -410,4 +453,28 @@ fn all_placed_items_count_a_hundred_percent() {
     let progress = production.world().progress.as_ref().unwrap();
     assert_eq!(progress.inventory.item_percentage(&Rules::reference()), 100);
     assert_ne!(*progress, Progress::default());
+}
+
+#[derive(Debug, Default, PartialEq, Eq)]
+struct TankTally {
+    count: usize,
+    amounts: BTreeSet<u16>,
+}
+
+fn tally_tank(mut tanks: BTreeMap<String, TankTally>, item: Pickup) -> BTreeMap<String, TankTally> {
+    match item {
+        Pickup::Tank { supply, amount } => {
+            let name = format!("{supply:?}");
+            let TankTally { count, amounts } = tanks.remove(&name).unwrap_or_default();
+            let _ = tanks.insert(
+                name,
+                TankTally {
+                    count: count.saturating_add(1),
+                    amounts: amounts.into_iter().chain([amount]).collect(),
+                },
+            );
+            tanks
+        }
+        Pickup::Item(_) | Pickup::Beam(_) => tanks,
+    }
 }
