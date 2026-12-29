@@ -25,25 +25,31 @@ struct Hatches {
 }
 
 impl Hatches {
-    fn scene(
-        &self,
-        hatch: scenes::discovery::scene::PictureShow,
-    ) -> Result<Discovery, &'static str> {
-        use data::assets::discovery::Scene;
-        use data::spritemap::{Spritemap, SpritemapEntry};
-        use scenes::discovery::scene::{DiscoveryScene, FragmentContent, ShellPictures, Track};
-        use scenes::discovery::state::{Coord, MOST_FRAGMENTS, Offset};
-        use types::program::{Program, Step};
-
-        let fragment = FragmentContent {
+    fn fragment(&self) -> Option<scenes::discovery::scene::FragmentContent> {
+        use scenes::discovery::scene::{FragmentContent, Track};
+        use scenes::discovery::state::{Coord, Offset};
+        Some(FragmentContent {
             sprite: self.shell,
             anchor: Pair {
                 x: Coord(0),
                 y: Coord(0),
             },
             drift: Offset(0),
-            track: Track::new(::std::vec::Vec::from([Offset(1)])).ok_or("fragment track")?,
-        };
+            track: Track::new(::std::vec::Vec::from([Offset(1)]))?,
+        })
+    }
+
+    fn scene(
+        &self,
+        hatch: scenes::discovery::scene::PictureShow,
+    ) -> Result<Discovery, &'static str> {
+        use data::assets::discovery::Scene;
+        use data::spritemap::{Spritemap, SpritemapEntry};
+        use scenes::discovery::scene::{DiscoveryScene, ShellPictures};
+        use scenes::discovery::state::{Coord, MOST_FRAGMENTS};
+        use types::program::{Program, Step};
+
+        let fragment = self.fragment().ok_or("fragment track")?;
         Discovery::new(Scene {
             art: Vec::from([Spritemap {
                 entries: Vec::from([SpritemapEntry::default()]),
@@ -100,73 +106,119 @@ fn authored_hatches_share_production_admission_and_replay() {
     for (hatch, last) in [(&scenes.quick, 3), (&scenes.slow, 4)] {
         assert_eq!(hatch.last, last);
         let inputs: Vec<Frame> = (1..=last).map(frame).collect();
-        let run = |sequence, expected: &[HatchObservation]| {
-            replay_hatch(
-                scenes.scene(hatch.clip.clone()).unwrap(),
-                last,
-                sequence,
-                expected,
-            )
-        };
-        let counts = run(inputs.clone(), &hatch.expected).unwrap();
+        let counts = run_hatch(&scenes, hatch, inputs, &hatch.expected).unwrap();
         let count = usize::try_from(last).unwrap();
         assert_eq!(counts.cuts, count);
         assert_eq!(counts.fields, count);
         assert_eq!(counts.outputs, count);
         assert_eq!(counts.restorations, count);
+        check_surplus(&scenes, hatch);
+    }
+}
 
-        let check_error = |sequence, expected: &[HatchObservation], cut, source: &str| {
-            assert_eq!(
-                run(sequence, expected),
-                Err(Outcome::DataFailure {
-                    cut: Some(cut),
-                    source: source.into()
-                }),
-            );
-        };
-        let surplus = last + 1;
-        let surplus_inputs: Vec<Frame> = inputs
-            .iter()
-            .copied()
-            .chain(std::iter::once(frame(surplus)))
-            .collect();
-        let surplus_expected: Vec<HatchObservation> = hatch
-            .expected
-            .iter()
-            .copied()
-            .chain(std::iter::once(hatch.expected.last().copied().unwrap()))
-            .collect();
-        check_error(
-            surplus_inputs.clone(),
-            &hatch.expected,
-            surplus,
-            "surplus authored hatch input",
-        );
-        check_error(
-            inputs.clone(),
-            &surplus_expected,
-            surplus,
-            "surplus authored hatch observation",
-        );
-        check_error(
-            inputs
+fn run_hatch(
+    scenes: &Hatches,
+    hatch: &Hatch,
+    sequence: Vec<Frame>,
+    expected: &[HatchObservation],
+) -> Result<verify::replay::result::Counts, Outcome> {
+    replay_hatch(
+        scenes.scene(hatch.clip.clone()).unwrap(),
+        hatch.last,
+        sequence,
+        expected,
+    )
+}
+
+struct Refused {
+    sequence: Vec<Frame>,
+    expected: Vec<HatchObservation>,
+    cut: u64,
+    source: String,
+}
+
+fn check_refused(scenes: &Hatches, hatch: &Hatch, refused: Refused) {
+    assert_eq!(
+        run_hatch(scenes, hatch, refused.sequence, &refused.expected),
+        Err(Outcome::DataFailure {
+            cut: Some(refused.cut),
+            source: refused.source
+        }),
+    );
+}
+
+fn surplus_inputs(last: u64) -> Vec<Frame> {
+    (1..=last)
+        .chain(std::iter::once(last + 1))
+        .map(frame)
+        .collect()
+}
+
+fn surplus_expected(hatch: &Hatch) -> Vec<HatchObservation> {
+    hatch
+        .expected
+        .iter()
+        .copied()
+        .chain(std::iter::once(hatch.expected.last().copied().unwrap()))
+        .collect()
+}
+
+fn check_surplus(scenes: &Hatches, hatch: &Hatch) {
+    let last = hatch.last;
+    check_refused(
+        scenes,
+        hatch,
+        Refused {
+            sequence: surplus_inputs(last),
+            expected: hatch.expected.clone(),
+            cut: last + 1,
+            source: "surplus authored hatch input".into(),
+        },
+    );
+    check_refused(
+        scenes,
+        hatch,
+        Refused {
+            sequence: (1..=last).map(frame).collect(),
+            expected: surplus_expected(hatch),
+            cut: last + 1,
+            source: "surplus authored hatch observation".into(),
+        },
+    );
+    check_truncated(scenes, hatch);
+}
+
+fn check_truncated(scenes: &Hatches, hatch: &Hatch) {
+    let last = hatch.last;
+    let inputs: Vec<Frame> = (1..=last).map(frame).collect();
+    let count = usize::try_from(last).unwrap();
+    check_refused(
+        scenes,
+        hatch,
+        Refused {
+            sequence: inputs
                 .get(..count - 1)
                 .expect("the inputs before the last cut")
                 .to_vec(),
-            &surplus_expected,
-            last,
-            "cut outside recorded tape",
-        );
-        check_error(
-            surplus_inputs,
-            hatch
+            expected: surplus_expected(hatch),
+            cut: last,
+            source: "cut outside recorded tape".into(),
+        },
+    );
+    check_refused(
+        scenes,
+        hatch,
+        Refused {
+            sequence: surplus_inputs(last),
+            expected: hatch
                 .expected
                 .get(..count - 1)
-                .expect("the observations before the last cut"),
-            last,
-            "cut outside recorded tape",
-        );
-    }
+                .expect("the observations before the last cut")
+                .to_vec(),
+            cut: last,
+            source: "cut outside recorded tape".into(),
+        },
+    );
 }
 
 #[test]
