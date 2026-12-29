@@ -357,7 +357,9 @@ fn low_entry(x: u8, y: u8, look: SpriteAttributes) -> OamEntry {
     }
 }
 
-pub(crate) fn clock(picture: CountdownContribution) -> Result<Option<Vec<[u8; 5]>>, Refusal> {
+pub(crate) type ClockSprite = [u8; 5];
+
+pub(crate) fn clock(picture: CountdownContribution) -> Result<Option<Vec<ClockSprite>>, Refusal> {
     match picture {
         CountdownContribution::Kept => Ok(None),
         CountdownContribution::Absent => Ok(Some(Vec::new())),
@@ -369,7 +371,7 @@ pub(crate) fn clock(picture: CountdownContribution) -> Result<Option<Vec<[u8; 5]
     }
 }
 
-fn timer_sprites(batch: &NmiBatch, count: usize) -> Vec<[u8; 5]> {
+fn timer_sprites(batch: &NmiBatch, count: usize) -> Vec<ClockSprite> {
     batch
         .oam
         .low

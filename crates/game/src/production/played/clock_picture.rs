@@ -5,27 +5,31 @@ use rooms::doors::PassagePublication;
 use serde::{Deserialize, Serialize};
 
 use super::Fault;
-use crate::exact::encode::sprites::clock;
+use crate::exact::encode::sprites::{ClockSprite, clock};
 use crate::production::hud::countdown_art;
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct ClockPicture {
-    pub prepared: Vec<[u8; 5]>,
-    pub published: Vec<[u8; 5]>,
+    pub prepared: Vec<ClockSprite>,
+    pub published: Vec<ClockSprite>,
 }
 
 impl ClockPicture {
     pub(super) fn draw(
         figures: &Figures,
         picture: CountdownPicture,
-    ) -> Result<Option<Vec<[u8; 5]>>, Fault> {
+    ) -> Result<Option<Vec<ClockSprite>>, Fault> {
         let contribution = picture
             .sprite_contribution(|| countdown_art(figures), Rules::REFERENCE, SlotsUsed::NONE)
             .map_err(|_| Fault::Hud)?;
         clock(contribution).map_err(|_| Fault::Hud)
     }
 
-    pub(super) fn install(&mut self, drawn: Option<Vec<[u8; 5]>>, publication: PassagePublication) {
+    pub(super) fn install(
+        &mut self,
+        drawn: Option<Vec<ClockSprite>>,
+        publication: PassagePublication,
+    ) {
         if let Some(prepared) = drawn {
             self.prepared = prepared;
         }
