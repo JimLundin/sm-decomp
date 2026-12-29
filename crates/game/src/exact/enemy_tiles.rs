@@ -145,18 +145,26 @@ fn install_tiles(
         None
     } else {
         let sprite_page = index(Room(RoomTarget::SpritePage));
-        let mut uploads = Vec::with_capacity(tiles.len());
-        for tile in tiles {
-            let sheet = sheets.get(&tile.source)?;
-            uploads.push(SheetPlacement::checked(
-                sheet,
-                tile.first_sprite_tile,
-                sprite_page,
-                vram.len(),
-            )?);
-        }
+        let uploads = tiles
+            .iter()
+            .map(|&tile| placement(tile, sheets, sprite_page, vram.len()))
+            .collect::<Option<Vec<SheetPlacement>>>()?;
         display.receive((), || write_placements(vram, uploads)).ok()
     }
+}
+
+fn placement(
+    tile: DoorEnemyTiles,
+    sheets: &EnemySheets,
+    sprite_page: usize,
+    available_words: usize,
+) -> Option<SheetPlacement> {
+    SheetPlacement::checked(
+        sheets.get(&tile.source)?,
+        tile.first_sprite_tile,
+        sprite_page,
+        available_words,
+    )
 }
 
 fn write_placements(vram: &mut [u16], uploads: Vec<SheetPlacement>) -> Result<(), ()> {
