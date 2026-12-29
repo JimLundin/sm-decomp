@@ -66,10 +66,17 @@ fn is_room_text(text: &str) -> bool {
 }
 
 fn check_indices(seeds: &[RoomSeed]) -> Result<(), String> {
-    let mut indices = BTreeSet::new();
-    match seeds.iter().find(|seed| !indices.insert(seed.room_index)) {
-        Some(seed) => Err(format!("seed {} given twice", seed.room_index)),
-        None => Ok(()),
+    seeds
+        .iter()
+        .try_fold(BTreeSet::new(), seen_index)
+        .and(Ok(()))
+}
+
+fn seen_index(mut indices: BTreeSet<u32>, seed: &RoomSeed) -> Result<BTreeSet<u32>, String> {
+    if indices.insert(seed.room_index) {
+        Ok(indices)
+    } else {
+        Err(format!("seed {} given twice", seed.room_index))
     }
 }
 
