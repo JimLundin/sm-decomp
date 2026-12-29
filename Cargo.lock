@@ -678,6 +678,7 @@ version = "0.1.0"
 dependencies = [
  "enum-map",
  "serde",
+ "thiserror",
  "toml",
  "types",
  "vector_file",
