@@ -1690,7 +1690,7 @@ fn flight_observed(
         look: ridley.look(content).map(ridley_look_name),
         position: Some(point_row(ridley.position)),
         fraction: Some([ridley.fraction.x, ridley.fraction.y]),
-        speed: Some([ridley.speed.x.0, ridley.speed.y.0]),
+        speed: Some(speed_row(ridley.speed)),
         hover_runs: Some(ridley.hover_runs.get()),
         curl: Some(ridley.curl.get()),
         held: ridley.baby.position.map(point_row),
@@ -3044,6 +3044,15 @@ const fn flight_phase(phase: PictureBodyPhase) -> FlightPhase {
         PictureBodyPhase::TakingOff => FlightPhase::TakingOff,
         PictureBodyPhase::Rising => FlightPhase::Rising,
     }
+}
+
+const fn speed_row(
+    Pair {
+        x: Wrapping(x),
+        y: Wrapping(y),
+    }: Pair<Speed>,
+) -> [i16; 2] {
+    [x, y]
 }
 
 fn picture_speed([x, y]: [i16; 2]) -> Pair<Speed> {
