@@ -752,33 +752,31 @@ struct RequestReading {
 }
 
 fn observed_request(offered: &Request) -> Result<ObservedRequest, Outcome> {
-    use ObservedRequest as Observed;
-
     Ok(match offered {
         Request::RoomPass(pass) => match pass.work {
-            RoomWork::Ordinary => Observed::OrdinaryRoomPass,
-            RoomWork::Locked(_) => Observed::LockedRoomPass,
+            RoomWork::Ordinary => ObservedRequest::OrdinaryRoomPass,
+            RoomWork::Locked(_) => ObservedRequest::LockedRoomPass,
         },
-        Request::StandAndLock => Observed::StandAndLock,
-        Request::DisableShaftInterrupts => Observed::DisableShaftInterrupts,
-        Request::PrepareSpriteOnly => Observed::PrepareSpriteOnly,
-        Request::CaptureEscapeSave(_) => Observed::CaptureEscapeSave,
-        Request::Music(request) => Observed::MusicStop(stop_delay(request)?),
+        Request::StandAndLock => ObservedRequest::StandAndLock,
+        Request::DisableShaftInterrupts => ObservedRequest::DisableShaftInterrupts,
+        Request::PrepareSpriteOnly => ObservedRequest::PrepareSpriteOnly,
+        Request::CaptureEscapeSave(_) => ObservedRequest::CaptureEscapeSave,
+        Request::Music(request) => ObservedRequest::MusicStop(stop_delay(request)?),
         Request::Effect(offer) => match (offer.cue, offer.occasion) {
             (sound::CueId::SamusSilence, sound::EffectOccasion::Usual) => {
-                Ok(Observed::SamusSilence)
+                Ok(ObservedRequest::SamusSilence)
             }
             (sound::CueId::BackgroundSilence, sound::EffectOccasion::Usual) => {
-                Ok(Observed::BackgroundSilence)
+                Ok(ObservedRequest::BackgroundSilence)
             }
             (sound::CueId::ContactSilence, sound::EffectOccasion::Blackout) => {
-                Ok(Observed::ContactSilence)
+                Ok(ObservedRequest::ContactSilence)
             }
             _ => Err(data_failure(None, "unexpected blackout effect")),
         }?,
-        Request::FinishSaveWrite => Observed::FinishSaveWrite,
-        Request::PrepareStationExplosion(_) => Observed::PrepareStationExplosion,
-        Request::DispatchExplosion(_) => Observed::DispatchExplosion,
+        Request::FinishSaveWrite => ObservedRequest::FinishSaveWrite,
+        Request::PrepareStationExplosion(_) => ObservedRequest::PrepareStationExplosion,
+        Request::DispatchExplosion(_) => ObservedRequest::DispatchExplosion,
     })
 }
 
@@ -1059,8 +1057,6 @@ fn station_stop_passes(requests: &[QueueEntry], cut: u64) -> Result<u16, Outcome
 }
 
 fn explosion_requests(last: &[u8], now: &[u8], cut: u64) -> Result<Vec<ObservedRequest>, Outcome> {
-    use ObservedRequest as Observed;
-
     let requests = QueueEntry::appended(last, now)?;
     let delay = station_stop_passes(&requests, cut)?;
     let stop = u8::try_from(delay).map_err(|_| data_failure(Some(cut), "station music delay"))?;
@@ -1068,11 +1064,14 @@ fn explosion_requests(last: &[u8], now: &[u8], cut: u64) -> Result<Vec<ObservedR
         .into_iter()
         .map(|queue| silence_request(last, now, cut, queue))
         .collect::<Result<Vec<ObservedRequest>, Outcome>>()?;
-    Ok([Observed::FinishSaveWrite, Observed::MusicStop(stop)]
-        .into_iter()
-        .chain(silences)
-        .chain([Observed::PrepareStationExplosion])
-        .collect())
+    Ok([
+        ObservedRequest::FinishSaveWrite,
+        ObservedRequest::MusicStop(stop),
+    ]
+    .into_iter()
+    .chain(silences)
+    .chain([ObservedRequest::PrepareStationExplosion])
+    .collect())
 }
 
 fn silence_request(
