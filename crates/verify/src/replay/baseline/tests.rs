@@ -72,6 +72,7 @@ inputs = "unavailable"
 expectations = { provider = "pinned-record-cache", fields = [], outputs = [] }
 checkpoints = "omitted"
 limits = ["invented scope A"]
+borrowed = []
 "#;
 
 #[test]

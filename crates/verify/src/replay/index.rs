@@ -251,8 +251,8 @@ pub struct Borrowed {
     pub provider: String,
     pub fields: Vec<String>,
     pub phase: String,
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub claim: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub claim: Option<String>,
 }
 
 impl Borrowed {
@@ -360,7 +360,7 @@ impl InputProvider {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(deny_unknown_fields, bound(deserialize = "Input: Deserialize<'de>"))]
+#[serde(deny_unknown_fields)]
 pub struct Case<Input = Borrowed> {
     pub id: CaseId,
     pub description: String,
@@ -387,11 +387,9 @@ pub struct Case<Input = Borrowed> {
     pub limits: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub qualifications: Vec<String>,
-    #[serde(default)]
     pub borrowed: Vec<Input>,
     #[serde(skip)]
     pub(crate) operations: Operations,
-    #[serde(default)]
     pub checkpoints: Checkpoints,
 }
 
