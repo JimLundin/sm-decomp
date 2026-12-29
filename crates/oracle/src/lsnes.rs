@@ -2,7 +2,7 @@ use crate::corpus::{InputPin, RowError};
 use crate::lock::Sha256;
 pub use crate::record::lsnes::Capture;
 use crate::record::{Beam, Cut, FrameRecord, Hit, Pad};
-use crate::{OracleError, OracleId, Start, Streams};
+use crate::{OracleError, Start, Streams};
 use std::io::{self, BufRead, BufReader, ErrorKind, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
@@ -646,12 +646,15 @@ impl NativeSeed {
     }
 }
 
-pub const IDENTITY: OracleId = OracleId {
-    emulator: "lsnes-bsnes",
-    version: "rr2-beta23 (bsnes v085)",
-    patches: &[],
-    fixes: &[],
-};
+#[must_use]
+pub fn oracle() -> crate::lock::Oracle {
+    crate::lock::Oracle {
+        emulator: String::from("lsnes-bsnes"),
+        version: String::from("rr2-beta23 (bsnes v085)"),
+        server: server_sha256(),
+        fixes: Vec::new(),
+    }
+}
 
 pub(crate) const fn is_pc(address: u32) -> bool {
     address <= 0xff_ffff

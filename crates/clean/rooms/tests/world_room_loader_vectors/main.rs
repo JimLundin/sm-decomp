@@ -1594,8 +1594,7 @@ fn plans() -> LoaderPlans {
             .collect(),
         her: her_colours(),
         slope_shapes: SlopeShapes(
-            [ShapeNumber(KNOWN_SHAPE)]
-                .into_iter()
+            std::iter::once(ShapeNumber(KNOWN_SHAPE))
                 .map(|shape| (shape, solid_square()))
                 .collect(),
         ),

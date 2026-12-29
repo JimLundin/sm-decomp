@@ -202,7 +202,7 @@ fn read_header(bytes: &[u8]) -> Result<Header, CodecError> {
     fields.finished(header)
 }
 
-fn header_error(error: CodecError) -> RawError {
+const fn header_error(error: CodecError) -> RawError {
     match error {
         CodecError::BadTag {
             field: WireField::Cut,

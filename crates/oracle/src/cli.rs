@@ -883,13 +883,7 @@ fn read_corpus_lock(path: &Path) -> Result<crate::lock::Lock, String> {
         std::fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))?;
     let lock =
         crate::lock::Lock::parse(&text).map_err(|error| format!("{}: {error}", path.display()))?;
-    let oracle = crate::lsnes::IDENTITY;
-    let header = &lock.header;
-    if header.oracle.emulator == oracle.emulator
-        && header.oracle.version == oracle.version
-        && header.oracle.fixes == oracle.fixes
-        && header.oracle.server == crate::lsnes::server_sha256()
-    {
+    if lock.header.oracle == crate::lsnes::oracle() {
         Ok(())
     } else {
         Err(format!("{}: incompatible oracle", path.display()))
