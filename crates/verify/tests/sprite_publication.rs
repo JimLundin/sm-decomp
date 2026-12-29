@@ -22,22 +22,39 @@ struct Cases {
     vector: Vec<Frame>,
 }
 
-type Slots<T> = BTreeMap<String, T>;
-
 #[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
 enum DisplayAction {
-    #[serde(rename = "Yes")]
     Publish,
-    #[serde(rename = "No")]
     Hold,
 }
 
 #[derive(Clone, Copy, Deserialize)]
 enum Retention {
-    #[serde(rename = "Yes")]
     Retained,
-    #[serde(rename = "No")]
     Changed,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+enum PublicationRefusal {
+    PastTheReach,
+    OutsideTheTable,
+    StrayWrite,
+}
+
+impl PublicationRefusal {
+    const fn refusal(self) -> Refusal {
+        match self {
+            Self::PastTheReach => Refusal::PastTheReach,
+            Self::OutsideTheTable => Refusal::Unencodable(Unencodable::OutsideTheTable),
+            Self::StrayWrite => Refusal::Unencodable(Unencodable::StrayWrite),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+enum SpriteExtent {
+    Small,
+    Large,
 }
 
 impl Retention {
@@ -56,27 +73,27 @@ struct Publication {
     start: Option<u16>,
     publish: Option<DisplayAction>,
     #[serde(default)]
-    before_settings: Slots<u8>,
+    before_settings: BTreeMap<String, u8>,
     before_settings_bytes: Option<[u8; 4]>,
     #[serde(default)]
-    preclear: Vec<[usize; 1]>,
-    refusal: Option<String>,
+    preclear: Vec<usize>,
+    refusal: Option<PublicationRefusal>,
     prepared_retained: Option<Retention>,
     display_retained: Option<Retention>,
     cursor: Option<u16>,
     #[serde(default)]
-    after_settings: Slots<u8>,
+    after_settings: BTreeMap<String, u8>,
     after_settings_bytes: Option<[u8; 4]>,
     #[serde(default)]
-    final_rows: Slots<u8>,
+    final_rows: BTreeMap<String, u8>,
     #[serde(default)]
-    final_columns: Slots<u16>,
+    final_columns: BTreeMap<String, u16>,
     #[serde(default)]
-    final_sizes: Slots<String>,
+    final_sizes: BTreeMap<String, SpriteExtent>,
     #[serde(default)]
-    final_low: Slots<[u8; 4]>,
+    final_low: BTreeMap<String, [u8; 4]>,
     #[serde(default)]
-    display_rows: Slots<u8>,
+    display_rows: BTreeMap<String, u8>,
 }
 
 #[derive(Deserialize)]
@@ -88,8 +105,22 @@ struct Append {
 
 #[derive(Deserialize)]
 struct Group {
-    runs: Vec<(Placing, usize)>,
-    pieces: Option<Vec<(i16, u8, u16, u8)>>,
+    runs: Vec<Run>,
+    pieces: Option<Vec<InputPiece>>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+struct Run {
+    mode: Placing,
+    count: usize,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+struct InputPiece {
+    column: i16,
+    row: u8,
+    picture: u16,
+    size: u8,
 }
 
 #[derive(Deserialize)]
@@ -114,7 +145,7 @@ struct Request {
     layer: SpriteLayer,
     figure: String,
     place: Pair<i16>,
-    placing: String,
+    placing: PlacingName,
     clip: SpriteClip,
 }
 
@@ -154,17 +185,16 @@ fn append_figures(group: &Group) -> Vec<AppendFigure> {
         .as_ref()
         .expect("explicit publication pieces")
         .iter()
-        .copied()
-        .map(|(x, y, tile, size)| piece(x, y, tile, size));
+        .map(|input| piece(input.column, input.row, input.picture, input.size));
     let figures = group
         .runs
         .iter()
-        .map(|&(placing, count)| {
+        .map(|&Run { mode, count }| {
             let pieces: Vec<SpritePiece> = input.by_ref().take(count).collect();
             assert_eq!(pieces.len(), count);
             AppendFigure {
                 figure: SpriteFigure::new(pieces, Vec::new()).unwrap(),
-                placing,
+                placing: mode,
             }
         })
         .collect();
@@ -172,7 +202,7 @@ fn append_figures(group: &Group) -> Vec<AppendFigure> {
     figures
 }
 
-fn append(batch: &mut NmiBatch, groups: &[Group], resets: &[[usize; 1]]) -> Result<(), Refusal> {
+fn append(batch: &mut NmiBatch, groups: &[Group], resets: &[usize]) -> Result<(), Refusal> {
     let layer = SpriteLayer::SceneObjects;
     let order = SpriteFrameOrder::only(layer);
     for (index, group) in groups.iter().enumerate() {
@@ -181,7 +211,7 @@ fn append(batch: &mut NmiBatch, groups: &[Group], resets: &[[usize; 1]]) -> Resu
         let placed = sprite::contribution(Rules::REFERENCE, &order, batch.sprites, &requests)
             .map_err(|_| Refusal::PastTheReach)?;
         let reset = match resets.get(index) {
-            Some(&[i]) => i..i.strict_add(1),
+            Some(&i) => i..i.strict_add(1),
             None => 0..0,
         };
         batch.write_sprite_group(&placed, reset)?;
@@ -204,14 +234,22 @@ impl Piece {
     }
 }
 
-fn placing(name: &str) -> Placing {
-    match name {
-        "lone" => Some(Placing::Lone),
-        "wrapping" => Some(Placing::Wrapping),
-        "capped" => Some(Placing::Capped),
-        _ => None,
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum PlacingName {
+    Lone,
+    Wrapping,
+    Capped,
+}
+
+impl PlacingName {
+    const fn placing(self) -> Placing {
+        match self {
+            Self::Lone => Placing::Lone,
+            Self::Wrapping => Placing::Wrapping,
+            Self::Capped => Placing::Capped,
+        }
     }
-    .expect("unknown placement")
 }
 
 impl Frame {
@@ -227,15 +265,19 @@ impl Frame {
                 row.layer,
                 figures.get(&row.figure).expect("a named figure"),
                 row.place,
-                placing(&row.placing),
+                row.placing.placing(),
             )
         }));
-        let slots = TableSize::new(self.slots.unwrap_or(TableSize::REFERENCE.slots())).unwrap();
+        let count = match self.slots {
+            Some(count) => count,
+            None => TableSize::REFERENCE.slots(),
+        };
+        let slots = TableSize::new(count).unwrap();
         batch.write_sprite_frame(&sprite::frame(Rules { slots }, &self.order, &requests))
     }
 }
 
-fn slots<T>(map: &Slots<T>) -> BTreeMap<usize, &T> {
+fn slots<T>(map: &BTreeMap<String, T>) -> BTreeMap<usize, &T> {
     map.iter()
         .map(|(slot, value)| (slot.parse().unwrap(), value))
         .collect()
@@ -329,27 +371,21 @@ impl Publication {
         for (i, expected) in slots(&self.final_sizes) {
             assert_eq!(
                 if SettingsSlot::checked(i).read(oam) & LARGE_SPRITE == 0 {
-                    "small"
+                    SpriteExtent::Small
                 } else {
-                    "large"
+                    SpriteExtent::Large
                 },
-                expected,
+                *expected,
                 "{id} size {i}"
             );
         }
     }
 
     fn expected(&self) -> Result<(), Refusal> {
-        match self.refusal.as_deref() {
-            None => Some(Ok(())),
-            Some("PastTheReach") => Some(Err(Refusal::PastTheReach)),
-            Some("OutsideTheTable") => {
-                Some(Err(Refusal::Unencodable(Unencodable::OutsideTheTable)))
-            }
-            Some("StrayWrite") => Some(Err(Refusal::Unencodable(Unencodable::StrayWrite))),
-            _ => None,
+        match self.refusal {
+            None => Ok(()),
+            Some(refusal) => Err(refusal.refusal()),
         }
-        .expect("unknown refusal")
     }
 
     fn write_before_settings(&self, oam: &mut Oam) {
