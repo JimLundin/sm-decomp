@@ -21,15 +21,15 @@ fn instrument_source() -> Vec<u8> {
     blocks(&[
         UploadBlock {
             destination: 0x6c00,
-            payload: &[0, 0x80, 0, 0, 1, 0],
+            payload: Vec::from([0, 0x80, 0, 0, 1, 0]),
         },
         UploadBlock {
             destination: 0x6d00,
-            payload: &[0, 0x6e, 0, 0],
+            payload: Vec::from([0, 0x6e, 0, 0]),
         },
         UploadBlock {
             destination: 0x6e00,
-            payload: &[1, 0, 0, 0, 0, 0, 0, 0, 0],
+            payload: Vec::from([1, 0, 0, 0, 0, 0, 0, 0, 0]),
         },
     ])
 }
@@ -46,7 +46,7 @@ fn physical_parts_and_cue_aliases_belong_to_their_own_list() {
     ];
     let source_image = blocks(&[UploadBlock {
         destination: 0x100,
-        payload: &source,
+        payload: source.to_vec(),
     }]);
     let upload = Upload::parse(&source_image).unwrap();
     let source_region = CueLibrary {
@@ -106,7 +106,7 @@ fn check_unsupported_effect(source: &[u8], source_region: &CueLibrary, resources
     let unsupported = patched_image(source, &[TestPatch::bytes(8, &[0xfc])]);
     let unsupported_image = blocks(&[UploadBlock {
         destination: 0x100,
-        payload: &unsupported,
+        payload: unsupported,
     }]);
     let parsed = Upload::parse(&unsupported_image).unwrap();
     let broken = parsed.block(0x100).unwrap();
@@ -130,7 +130,7 @@ fn selected_library_cannot_be_read_from_the_common_upload_if_the_area_replaces_i
     let offset = contact_directory + 2 * 5;
     let area_image = blocks(&[UploadBlock {
         destination: u16::try_from(offset).unwrap(),
-        payload: &[0],
+        payload: Vec::from([0]),
     }]);
     let area = Upload::parse(&area_image).unwrap();
     let common = Upload::parse(&[0; 4]).unwrap();
@@ -146,7 +146,7 @@ fn cue_directory_slots_cannot_supply_part_lists() {
     let source = [2, 1, 4, 1, 0, 30, 30, 0x93, 5, 0xff, 0, 0];
     let library = blocks(&[UploadBlock {
         destination: 0x100,
-        payload: &source,
+        payload: source.to_vec(),
     }]);
     let upload = Upload::parse(&library).unwrap();
     let image = instrument_source();

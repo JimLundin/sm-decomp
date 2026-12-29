@@ -10,11 +10,11 @@ fn import_song(bytes: &[u8]) -> Result<super::DecodedMusic, Refused> {
     let image = blocks(&[
         UploadBlock {
             destination: 0x5800,
-            payload: &[200; 24],
+            payload: Vec::from([200; 24]),
         },
         UploadBlock {
             destination: 0x5828,
-            payload: bytes,
+            payload: bytes.to_vec(),
         },
     ]);
     let song = Upload::parse(&image).unwrap();
