@@ -16,11 +16,20 @@ struct PoseRows {
     poses: Vec<PoseContent>,
 }
 
+#[derive(Debug)]
+struct InvalidPoseRows;
+
+impl std::fmt::Display for InvalidPoseRows {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("invalid Samus movement pose content")
+    }
+}
+
 impl TryFrom<PoseRows> for MovementContent {
-    type Error = &'static str;
+    type Error = InvalidPoseRows;
 
     fn try_from(rows: PoseRows) -> Result<Self, Self::Error> {
-        Self::new(rows.poses).map_err(|_| "invalid Samus movement pose content")
+        Self::new(rows.poses).map_err(|_| InvalidPoseRows)
     }
 }
 
