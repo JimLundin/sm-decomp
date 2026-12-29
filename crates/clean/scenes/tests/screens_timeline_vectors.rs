@@ -591,7 +591,7 @@ fn run_control(program: Program, state: TimelineState, work: &WorkEnd) -> Timeli
         state,
         opportunity(reply.as_ref(), work.cut(), work.buttons()),
         |(), display| {
-            display.light = ScreenLight::BLACK;
+            display.show(ScreenLight::BLACK);
             match work.phase.expect("admitted work provides a phase reply") {
                 Phase::Going => TimelinePhaseProgress::Going,
                 Phase::Done => TimelinePhaseProgress::Done,
