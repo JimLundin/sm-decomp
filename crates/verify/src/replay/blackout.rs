@@ -279,9 +279,9 @@ pub(crate) fn work(
         return Err(data_failure(Some(current.index), "blackout NMI"));
     };
     let work = match previous.cut {
-        Cut::NmiReturn(prior) => match prior.interrupted_pc {
-            FINAL_ROOM_WAIT => blackout::Work::VerticalEnded,
-            0x0081_8066 if nmi.kind == NmiKind::Requested => blackout::Work::SaveCompleted,
+        Cut::NmiReturn(prior) => match (prior.interrupted_pc, nmi.kind) {
+            (FINAL_ROOM_WAIT, _) => blackout::Work::VerticalEnded,
+            (0x0081_8066, NmiKind::Requested) => blackout::Work::SaveCompleted,
             _ => {
                 if prior.kind == NmiKind::Requested {
                     blackout::Work::Fresh(match elevator {

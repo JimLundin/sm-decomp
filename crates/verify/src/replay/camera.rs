@@ -69,7 +69,7 @@ fn outputs(wram: &[u8]) -> Result<MotionOutputs, Outcome> {
             } else {
                 Travel::WithFacing
             },
-            moonwalk: if word(wram, 0x0a1e)?.to_le_bytes()[1] == 0x10 {
+            moonwalk: if word(wram, 0x0a1e)? >> 8 == 0x10 {
                 Travel::Backwards
             } else {
                 Travel::WithFacing
@@ -159,7 +159,7 @@ fn screens(wram: &[u8]) -> Result<&[u8], Outcome> {
 }
 
 pub(crate) fn input(prior: &[u8]) -> Result<OwnedInput, Outcome> {
-    let facing = match word(prior, 0x0a1e)?.to_le_bytes()[0] {
+    let facing = match word(prior, 0x0a1e)? & 0xff {
         0 => Ok(Facing::Screen),
         4 => Ok(Facing::Left),
         8 => Ok(Facing::Right),
