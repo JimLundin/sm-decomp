@@ -636,7 +636,7 @@ fn cleanup_accepts_absence_and_reports_other_removal_errors() {
 
     let result = std::panic::catch_unwind(move || {
         let _session = session;
-        panic!("original panic");
+        std::panic::panic_any("original panic");
     });
     assert_eq!(
         result.unwrap_err().downcast_ref::<&str>(),
