@@ -15,7 +15,7 @@ use crate::places::{
     Acquisition, Place, PlaceNumber, Places, ReactingCell, Room, Running, ScrollReaction, Touched,
 };
 use crate::report::{Answer, Report};
-use crate::rules::{Change, HoldUntilRun, ReactionContact, Rules};
+use crate::rules::{Change, MarkedNothing, ReactionContact, Rules};
 use crate::screens::{Screens, ScreensAtStart, ScreensSize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -530,7 +530,7 @@ fn marked_nothing(
         Some(met_as) => {
             let row = &rules.marked_nothing[met_as];
             row.response(touching.contact, body)
-                .answer(body, |HoldUntilRun| held_until_run(places))
+                .answer(body, |MarkedNothing::HoldUntilRun| held_until_run(places))
         }
         None => Answer::by_body(body),
     }

@@ -13,7 +13,7 @@ use tilemap::block_program::{
 };
 use tilemap::{
     Answer, Bodies, Change, DoorExits, DoorLeads, DrawLimits, Family, FirstStep, Frame, HitBy,
-    HitRule, HoldUntilRun, Line, Meeting, Motion, MotionRefusal, OtherDraw, OtherParts,
+    HitRule, Line, MarkedNothing, Meeting, Motion, MotionRefusal, OtherDraw, OtherParts,
     PLACE_COUNT, Place, PlaceNumber, Placement, Places, Refused, Report, Request, RoomCells,
     RoomContent, RoomWorld, Row, Rules, Run, Running, SCREEN_COUNT, ScreenChange, Screens,
     ScreensAtStart, ScreensSize, Script, ScrollReaction, SlopeShape, SpanWay, Start, Starter,
@@ -1090,9 +1090,9 @@ fn family_act(start: Option<&RuleStart>) -> Start {
     }
 }
 
-fn marked_nothing_act(start: Option<&RuleStart>) -> HoldUntilRun {
+fn marked_nothing_act(start: Option<&RuleStart>) -> MarkedNothing {
     assert_eq!(start, None, "a row of marked_nothing has no start");
-    HoldUntilRun
+    MarkedNothing::HoldUntilRun
 }
 
 fn starter(when: &RuleWhen) -> Starter {
@@ -1160,7 +1160,11 @@ impl RulesRow {
 }
 
 impl MarkedNothingRows {
-    fn adjusted(&self, contact: MetAs, row: Row<MetAs, HoldUntilRun>) -> Row<MetAs, HoldUntilRun> {
+    fn adjusted(
+        &self,
+        contact: MetAs,
+        row: Row<MetAs, MarkedNothing>,
+    ) -> Row<MetAs, MarkedNothing> {
         adjusted(row, self.contact_override(contact), marked_nothing_act)
     }
 
