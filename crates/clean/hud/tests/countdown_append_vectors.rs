@@ -340,12 +340,8 @@ const fn admitted_cap(outcome: &SpriteRequestOutcome) -> Option<u16> {
     }
 }
 
-fn check_placed(
-    vector: &CountdownVector,
-    placed: &render::sprite::SpriteContribution,
-    problems: &mut Vec<String>,
-) {
-    let writes: Vec<Write> = placed
+fn placed_writes(placed: &render::sprite::SpriteContribution) -> Vec<Write> {
+    placed
         .writes
         .iter()
         .map(|piece| Write {
@@ -356,7 +352,45 @@ fn check_placed(
             column: piece.decoded.encoded_position().0,
             colour: piece.look.colour_row,
         })
+        .collect()
+}
+
+fn check_layout_order(
+    names: &[Column; hud::FIGURES],
+    placed: &render::sprite::SpriteContribution,
+    problems: &mut Vec<String>,
+) {
+    let expected: Vec<RequestPicture> = names
+        .iter()
+        .enumerate()
+        .map(|(request, expected)| RequestPicture {
+            request: render::sprite::SpriteRequestIndex(request),
+            picture: identity(expected.figure),
+        })
+        .take(placed.writes.len())
         .collect();
+    let written: Vec<RequestPicture> = placed
+        .writes
+        .iter()
+        .map(|piece| RequestPicture {
+            request: piece.request,
+            picture: piece.look.picture,
+        })
+        .collect();
+    same(
+        "written figures in layout order",
+        Some(expected),
+        &written,
+        problems,
+    );
+}
+
+fn check_placed(
+    vector: &CountdownVector,
+    placed: &render::sprite::SpriteContribution,
+    problems: &mut Vec<String>,
+) {
+    let writes = placed_writes(placed);
     let unshown = placed
         .outcomes
         .iter()
@@ -372,29 +406,7 @@ fn check_placed(
     same("unshown", vector.unshown, &unshown, problems);
     same("next", vector.next, &placed.next.0, problems);
     if let Some(names) = &vector.layout {
-        let expected: Vec<RequestPicture> = names
-            .iter()
-            .enumerate()
-            .map(|(request, expected)| RequestPicture {
-                request: render::sprite::SpriteRequestIndex(request),
-                picture: identity(expected.figure),
-            })
-            .take(placed.writes.len())
-            .collect();
-        let written: Vec<RequestPicture> = placed
-            .writes
-            .iter()
-            .map(|piece| RequestPicture {
-                request: piece.request,
-                picture: piece.look.picture,
-            })
-            .collect();
-        same(
-            "written figures in layout order",
-            Some(expected),
-            &written,
-            problems,
-        );
+        check_layout_order(names, placed, problems);
     }
     if let Some(output) = &vector.output_piece {
         check_output(output, placed, problems);
