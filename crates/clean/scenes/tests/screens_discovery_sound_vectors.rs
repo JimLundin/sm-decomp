@@ -311,22 +311,25 @@ impl After {
     }
 }
 
+fn fragment_placement(state: &DiscoveryState) -> FragmentPlacement {
+    if state.fragments.as_slice().is_empty() {
+        FragmentPlacement::Missing
+    } else {
+        FragmentPlacement::Placed
+    }
+}
+
 fn check_vector(scene: &Scene, bank: &EffectBank, vector: &Vector) {
     let encounter = scene.encounter(&vector.rules);
     let before = vector.before.restore(&encounter.scene);
     let mut room = Room {
         samus_y: vector.before.samus_y.unwrap_or(SAMUS_Y),
     };
-    let report = encounter
-        .step(
-            &before,
-            &mut room,
-            Cut {
-                end: vector.finished,
-                request: None,
-            },
-        )
-        .unwrap();
+    let cut = Cut {
+        end: vector.finished,
+        request: None,
+    };
+    let report = encounter.step(&before, &mut room, cut).unwrap();
     let state = &report.state;
     let after = &vector.after;
     after.check_hatch(state.egg, &encounter.scene.shell.hatch, &vector.id);
@@ -338,11 +341,7 @@ fn check_vector(scene: &Scene, bank: &EffectBank, vector: &Vector) {
     );
     assert_eq!(baby_motion(state), after.baby, "{}: baby motion", vector.id);
     assert_eq!(
-        if state.fragments.as_slice().is_empty() {
-            FragmentPlacement::Missing
-        } else {
-            FragmentPlacement::Placed
-        },
+        fragment_placement(state),
         after.fragments_placed,
         "{}: fragments placed",
         vector.id

@@ -302,6 +302,32 @@ fn colours(part: &Part) -> FadingColours {
     colours
 }
 
+fn placed_baby(baby: &Placed<BabyScript>) -> Baby {
+    Baby {
+        place: Pair {
+            x: Wrapping(baby.x.unwrap_or(BABY_X)),
+            y: Wrapping(baby.y.expect("the baby's y")),
+        },
+        script: ScriptPlace {
+            script: baby.script.expect("a placed baby names its script"),
+            cursor: cursor(baby),
+        },
+    }
+}
+
+fn placed_caret(caret: &Placed<CaretScript>) -> Caret {
+    Caret {
+        place: Pair {
+            x: Wrapping(caret.x.expect("the caret's x")),
+            y: Wrapping(caret.y.expect("the caret's y")),
+        },
+        script: ScriptPlace {
+            script: caret.script.expect("a placed caret names its script"),
+            cursor: cursor(caret),
+        },
+    }
+}
+
 fn build(part: &Part) -> IntroState {
     IntroState {
         stage: part.stage.expect("before names the stage"),
@@ -311,16 +337,7 @@ fn build(part: &Part) -> IntroState {
         pan: Pan::new(part.pan.unwrap_or(0)).unwrap(),
         height: part.height.unwrap_or(0),
         fight: part.fight.unwrap_or(FightVisibility::Hidden),
-        baby: part.baby.as_ref().map(|baby| Baby {
-            place: Pair {
-                x: Wrapping(baby.x.unwrap_or(BABY_X)),
-                y: Wrapping(baby.y.expect("the baby's y")),
-            },
-            script: ScriptPlace {
-                script: baby.script.expect("a placed baby names its script"),
-                cursor: cursor(baby),
-            },
-        }),
+        baby: part.baby.as_ref().map(placed_baby),
         page: part.page.as_ref().map(|page| ScriptPlace {
             script: page.script.expect("a placed page names its script"),
             cursor: cursor(page),
@@ -329,16 +346,7 @@ fn build(part: &Part) -> IntroState {
             script: eyes.script.expect("a placed eyes names its script"),
             cursor: cursor(eyes),
         }),
-        caret: part.caret.as_ref().map(|caret| Caret {
-            place: Pair {
-                x: Wrapping(caret.x.expect("the caret's x")),
-                y: Wrapping(caret.y.expect("the caret's y")),
-            },
-            script: ScriptPlace {
-                script: caret.script.expect("a placed caret names its script"),
-                cursor: cursor(caret),
-            },
-        }),
+        caret: part.caret.as_ref().map(placed_caret),
         glows: Glows::new(part.glows.iter().flatten().copied().map(glow).collect()).unwrap(),
         click: part.click.unwrap_or(ClickTurn::Off),
         brightness: part
@@ -634,6 +642,36 @@ const fn effect_offer(event: IntroEvent) -> Option<EffectOffer> {
     }
 }
 
+fn typed(report: &IntroReport) -> Vec<Typed> {
+    report
+        .typed
+        .iter()
+        .map(|letter| Typed {
+            letter: letter.glyph,
+            column: letter.at.column,
+            row: letter.at.row,
+        })
+        .collect()
+}
+
+fn equipment(expected: EquipmentReport, report: &IntroReport) -> Option<EquipmentReport> {
+    match expected {
+        EquipmentReport::Lent
+            if has_intro_event(report, IntroEvent::EquipmentSet(LENT_EQUIPMENT)) =>
+        {
+            Some(EquipmentReport::Lent)
+        }
+        EquipmentReport::Returned | EquipmentReport::ReturnNotOffered => Some(
+            if has_intro_event(report, IntroEvent::EquipmentSet(RETURNED_EQUIPMENT)) {
+                EquipmentReport::Returned
+            } else {
+                EquipmentReport::ReturnNotOffered
+            },
+        ),
+        EquipmentReport::Lent => None,
+    }
+}
+
 fn check_output(
     failures: &mut Failures,
     output: &Output,
@@ -643,16 +681,7 @@ fn check_output(
     if let Some(shown) = &output.shown {
         check_shown(failures, shown, report);
     }
-    let typed: Vec<Typed> = report
-        .typed
-        .iter()
-        .map(|letter| Typed {
-            letter: letter.glyph,
-            column: letter.at.column,
-            row: letter.at.row,
-        })
-        .collect();
-    failures.check("typed", output.typed.as_ref(), &typed);
+    failures.check("typed", output.typed.as_ref(), &typed(report));
     let clicks: Vec<EffectOffer> = report
         .events
         .iter()
@@ -676,21 +705,7 @@ fn check_output(
     };
     failures.check("caret", output.caret, caret);
     if let Some(expected) = output.equipment {
-        let actual = match expected {
-            EquipmentReport::Lent
-                if has_intro_event(report, IntroEvent::EquipmentSet(LENT_EQUIPMENT)) =>
-            {
-                Some(EquipmentReport::Lent)
-            }
-            EquipmentReport::Returned | EquipmentReport::ReturnNotOffered => Some(
-                if has_intro_event(report, IntroEvent::EquipmentSet(RETURNED_EQUIPMENT)) {
-                    EquipmentReport::Returned
-                } else {
-                    EquipmentReport::ReturnNotOffered
-                },
-            ),
-            EquipmentReport::Lent => None,
-        };
+        let actual = equipment(expected, report);
         failures.check("equipment", Some(Some(expected)), actual);
     }
     failures.check("music", output.music.as_ref(), &report.music);
@@ -789,6 +804,21 @@ impl Publications {
                 .map(core::slice::from_ref),
             self.layouts.as_slice(),
         );
+        self.check_asked(failures, output);
+        let lights = if has_intro_event(report, IntroEvent::FlashingLightsBegin) {
+            Some(FightLights::Begin)
+        } else {
+            None
+        };
+        failures.check("fight lights", output.fight_lights.map(Some), lights);
+        failures.check(
+            "text updates",
+            output.text_updates.map(Some),
+            self.first_text_update,
+        );
+    }
+
+    fn check_asked(&self, failures: &mut Failures, output: &Output) {
         failures.check(
             "discovery",
             output
@@ -806,17 +836,6 @@ impl Publications {
                 .as_ref()
                 .map(core::slice::from_ref),
             self.selections.as_slice(),
-        );
-        let lights = if has_intro_event(report, IntroEvent::FlashingLightsBegin) {
-            Some(FightLights::Begin)
-        } else {
-            None
-        };
-        failures.check("fight lights", output.fight_lights.map(Some), lights);
-        failures.check(
-            "text updates",
-            output.text_updates.map(Some),
-            self.first_text_update,
         );
     }
 
