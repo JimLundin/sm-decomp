@@ -390,14 +390,19 @@ fn decode_apu(bytes: &[u8], stream_length: usize) -> Result<Vec<ApuAccess>, RawE
     }
 }
 
-pub fn read(bytes: &[u8]) -> Result<FrameRecord, RawError> {
-    read_with_streams(bytes).map(|(record, _)| record)
+pub struct StreamedRecord {
+    pub record: FrameRecord,
+    pub streams: Option<Streams>,
 }
 
-pub fn read_with_streams(bytes: &[u8]) -> Result<(FrameRecord, Option<Streams>), RawError> {
+pub fn read(bytes: &[u8]) -> Result<FrameRecord, RawError> {
+    read_with_streams(bytes).map(|read| read.record)
+}
+
+pub fn read_with_streams(bytes: &[u8]) -> Result<StreamedRecord, RawError> {
     let mut record = blank();
     let streams = decode_packet(bytes, &mut record, Expected::Full)?;
-    Ok((record, streams))
+    Ok(StreamedRecord { record, streams })
 }
 
 #[cfg(test)]
