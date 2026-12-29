@@ -214,11 +214,11 @@ fn pose_art_admission_rejects_duplicate_figure_and_id_rows() {
     assert_eq!(canonical::from_bytes::<SamusAssets>(&wire), Ok(admitted));
     assert_eq!(
         put(Vec::from([clip.clone(), clip]), Vec::from([other.clone()])).err(),
-        Some(crate::assets::RowFault::DuplicatePoseArt)
+        Some(crate::assets::ContentRowError::DuplicatePoseArt)
     );
     assert_eq!(
         put(Vec::new(), Vec::from([other.clone(), other])).err(),
-        Some(crate::assets::RowFault::DuplicateUnkeyedPose)
+        Some(crate::assets::ContentRowError::DuplicateUnkeyedPose)
     );
 }
 

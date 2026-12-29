@@ -54,10 +54,10 @@ impl SpriteRow {
 }
 
 impl TryFrom<u8> for SpriteRow {
-    type Error = super::RowFault;
+    type Error = super::ContentRowError;
 
     fn try_from(row: u8) -> Result<Self, Self::Error> {
-        Self::new(row).ok_or(super::RowFault::RowOutsidePalette)
+        Self::new(row).ok_or(super::ContentRowError::RowOutsidePalette)
     }
 }
 
