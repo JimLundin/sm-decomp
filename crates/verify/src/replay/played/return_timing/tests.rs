@@ -372,10 +372,13 @@ impl VentPopulationCase {
 fn an_unlisted_passage_has_no_default_timing() {
     use crate::replay::result::Outcome;
     let fixture = RoomFixture::load().unwrap();
-    let (mut live, mut rows, seed) = fixture.start(CONTENTS_ROW, 0).unwrap();
-    let mut witnesses = live.witnesses.as_ref().clone();
+    let (seeded, mut rows, seed) = fixture.start(CONTENTS_ROW, 0).unwrap();
+    let mut witnesses = seeded.witnesses.as_ref().clone();
     let _ = witnesses.passages.remove(CONTENTS_ROW);
-    live.witnesses = std::rc::Rc::new(witnesses);
+    let mut live = crate::replay::played::Run {
+        witnesses: std::rc::Rc::new(witnesses),
+        ..seeded
+    };
     let controller = seed_controller(&seed).unwrap();
     let result = rows.replay(
         Playback::new(seed, controller, 1..=95),
