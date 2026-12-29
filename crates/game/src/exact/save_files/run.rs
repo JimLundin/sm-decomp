@@ -177,12 +177,11 @@ struct BitPosition {
     packed: usize,
 }
 
-fn bit_positions(mask: u16) -> Vec<BitPosition> {
+fn bit_positions(mask: u16) -> impl Iterator<Item = BitPosition> {
     (0..u16::BITS)
-        .filter(|&raw| mask.wrapping_shr(raw) & 1 != 0)
+        .filter(move |&raw| mask.wrapping_shr(raw) & 1 != 0)
         .enumerate()
         .map(|(packed, raw)| BitPosition { raw, packed })
-        .collect()
 }
 
 impl BitPosition {
@@ -196,15 +195,11 @@ impl BitPosition {
 }
 
 fn gather(raw: u16, mask: u16) -> u16 {
-    bit_positions(mask)
-        .iter()
-        .fold(0, |packed, position| packed | position.gathered(raw))
+    bit_positions(mask).fold(0, |packed, position| packed | position.gathered(raw))
 }
 
 fn scatter(packed: u16, mask: u16) -> u16 {
-    bit_positions(mask)
-        .iter()
-        .fold(0, |raw, position| raw | position.scattered(packed))
+    bit_positions(mask).fold(0, |raw, position| raw | position.scattered(packed))
 }
 
 fn unnamed_parts(items: u16, beams: u16) -> UnnamedParts {
