@@ -168,7 +168,7 @@ impl State {
             cut,
         );
         self.play_colours(&content.art.effects, scene.requests.colour_effect, frame)?;
-        if cut.finished() {
+        if cut.is_finished() {
             clock.finish_frame();
             self.draw(content, &scene)?;
             let _ = scene
