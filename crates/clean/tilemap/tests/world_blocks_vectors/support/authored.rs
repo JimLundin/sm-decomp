@@ -247,17 +247,10 @@ enum ApproachEnd {
     Blocked,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Deserialize)]
 struct RoomSize {
     width: u8,
     height: u16,
-}
-
-impl<'de> Deserialize<'de> for RoomSize {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let (width, height) = Deserialize::deserialize(deserializer)?;
-        Ok(Self { width, height })
-    }
 }
 
 fn empty(size: RoomSize) -> RoomCells {

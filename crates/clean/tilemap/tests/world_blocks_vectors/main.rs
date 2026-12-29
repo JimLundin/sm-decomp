@@ -36,17 +36,10 @@ pub mod support {
 }
 use support::authored;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
 pub struct VectorPoint<T> {
     x: T,
     y: T,
-}
-
-impl<'de, T: Deserialize<'de>> Deserialize<'de> for VectorPoint<T> {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let (x, y) = Deserialize::deserialize(deserializer)?;
-        Ok(Self { x, y })
-    }
 }
 
 impl<T: Debug> Debug for VectorPoint<T> {
@@ -614,18 +607,9 @@ enum NoTarget {
     None,
 }
 
-struct ByBody;
-
-impl<'de> Deserialize<'de> for ByBody {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        if String::deserialize(deserializer)? == "ByBody" {
-            Ok(Self)
-        } else {
-            Err(serde::de::Error::custom(
-                "a touch given as a word is \"ByBody\"",
-            ))
-        }
-    }
+#[derive(Deserialize)]
+enum ByBody {
+    ByBody,
 }
 
 fn parse() -> VectorFile {
@@ -1117,7 +1101,7 @@ fn starter(when: &RuleWhen) -> Starter {
 
 fn touch_rule<A>(touch: &RuleTouch, act: impl Fn(Option<&RuleStart>) -> A) -> TouchRule<A> {
     match touch {
-        RuleTouch::ByBody(ByBody) => TouchRule::ByBody,
+        RuleTouch::ByBody(ByBody::ByBody) => TouchRule::ByBody,
         RuleTouch::Reacts(reacts) => TouchRule::Reacts {
             when: starter(&reacts.when),
             act: act(reacts.start.as_ref()),
