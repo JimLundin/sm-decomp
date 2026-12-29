@@ -128,10 +128,11 @@ impl Moment {
     }
 
     pub fn ordinary_proposal(&self, pose: Pose) -> Result<Option<Choice>, UnknownPose> {
+        let &current = self;
         let before_movement = Self {
             met: None,
             animation_ends: None,
-            ..*self
+            ..current
         };
         let proposed = Reading {
             moment: before_movement,
@@ -183,8 +184,8 @@ impl Reading {
 
     fn has_priority(&self, a: &Row, b: &Row) -> bool {
         self.precedence(a, b)
-            .then_with(|| self.precedence(b, a).reverse())
-            .then_with(|| rank(a).compare(rank(b)))
+            .then(self.precedence(b, a).reverse())
+            .then(rank(a).compare(rank(b)))
             .is_gt()
     }
 

@@ -69,9 +69,10 @@ impl ClipProgress {
     }
 
     pub(crate) const fn for_playback(self) -> Cursor {
+        let Self(cursor) = self;
         Cursor {
-            at: At::On(position(self.0)),
-            ..self.0
+            at: At::On(position(cursor)),
+            ..cursor
         }
     }
 }
