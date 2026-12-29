@@ -50,7 +50,7 @@ pub use elevator::{
     ElevatorPictureError, ElevatorProjection, ScreenPoint, ShaftView, StandingLook,
     StandingPoseArt, StandingStepArt, elevator_standing_picture,
 };
-pub use flicker::{OrdinaryBodyDraw, TimedSpecialColour, push_at_the_draw};
+pub use flicker::{OrdinaryBodyDraw, TimedSpecialColour, push_at_draw};
 pub use hurt::Pulsed;
 pub use inputs::{
     Activity, AppearanceContent, ButtonHold, Charge, Dash, DashDuringMoves, DashEnd, DashReport,

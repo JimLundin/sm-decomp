@@ -64,10 +64,11 @@ impl Samus {
                 contact,
             }
         } else {
+            let &items = frame.items.switched_on();
             let moment = Moment {
                 pad: frame.pad,
                 pressed: start.jump_held.pressed(frame.pressed, t.rules),
-                items: *frame.items.switched_on(),
+                items,
                 animation_ends: frame.animation_ends,
                 speed: start.run.speed,
                 support: self.support_after(contact),

@@ -16,7 +16,7 @@ use crate::movement::touchdown::{TouchdownContact, TouchdownOpportunities, oppor
 use crate::movement::vertical::Contact;
 use crate::pose::{Action, Pose};
 use core::num;
-use types::{Fixed, Hit, InsideTouch, Parts, Position, Px, Side, World, px};
+use types::{Hit, InsideTouch, Parts, Position, Px, Side, World, px};
 
 const VIEW_CENTRE: Px = num::Wrapping(128);
 const FIT_HEIGHT: Px = num::Wrapping(21);
@@ -279,13 +279,6 @@ impl Samus {
     const fn end_turn(&mut self, jump_held: JumpHeld) {
         self.jump_held = jump_held;
         self.knockback.count_down();
-    }
-
-    const fn reported_speed_y(&self) -> Fixed {
-        match self.getaway.downward_speed() {
-            Some(speed) => speed,
-            None => self.vertical.speed,
-        }
     }
 
     const fn forget_release_speed(&mut self) {

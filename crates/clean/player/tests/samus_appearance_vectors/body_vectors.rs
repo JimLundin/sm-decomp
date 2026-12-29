@@ -5,7 +5,7 @@ use core::num;
 use player::appearance::{
     ArtDisplacement, BodyContent, BodyDraw, BodyDrawing, BodyLook, BodyObject, BodyPiece,
     ChestPiece, Figure, MissingLook, MountedFrame, ObjectSize, ObjectStyle, OrdinaryBodyDraw,
-    PassageDrawing, RotatingView, ScreenPiece, ShaftView, Step, StepPicture, push_at_the_draw,
+    PassageDrawing, RotatingView, ScreenPiece, ShaftView, Step, StepPicture, push_at_draw,
 };
 use player::health::ProtectionFrames;
 use render::budget::Placing;
@@ -290,7 +290,7 @@ fn push_at_the_draw_vectors() {
     let AppearanceVectors { file, .. } = read_file();
     for vector in &file.push_at_draw {
         assert_eq!(
-            push_at_the_draw(vector.start, vector.hit),
+            push_at_draw(vector.start, vector.hit),
             vector.at_draw,
             "{} ({}): push time at the draw",
             vector.id,

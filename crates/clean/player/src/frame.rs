@@ -180,7 +180,7 @@ impl State {
     ) -> Result<PlayerReport, Unplayed<W::Reason>> {
         let start = self.figure;
         let Moved { samus, outcome } = self.moved(inputs, world, &content)?;
-        let push_at_draw = crate::appearance::push_at_the_draw(
+        let push_at_draw = crate::appearance::push_at_draw(
             self.movement.knockback.time_left,
             inputs.hit.map(|hit| hit.push),
         );

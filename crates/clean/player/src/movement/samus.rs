@@ -230,6 +230,13 @@ impl Samus {
         self.jump_held = held;
     }
 
+    pub(crate) const fn reported_speed_y(&self) -> Fixed {
+        match self.getaway.downward_speed() {
+            Some(speed) => speed,
+            None => self.vertical.speed,
+        }
+    }
+
     pub(crate) const fn adopt_pose(&mut self, pose: Pose) {
         self.pose = pose;
     }
@@ -281,7 +288,7 @@ impl Samus {
     }
 
     pub(crate) fn horizontal_probe(&self) -> Probe {
-        if self.getaway.downward_speed().unwrap_or(self.vertical.speed) == ZERO {
+        if self.reported_speed_y() == ZERO {
             Probe::Walk
         } else {
             Probe::Move
