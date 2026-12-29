@@ -58,8 +58,8 @@ pub(crate) fn initial(production: &Production) -> Result<Vec<Observation>, Outco
     };
     let mut fields = super::observations(&super::View {
         part: Part::Flashback,
-        state: &state.scene.intro,
-        colours: &state.scene.colours,
+        state: state.scene.intro.clone(),
+        colours: state.scene.colours.clone(),
     })?;
     fields.extend(super::actual(Part::Flashback, &state.scene, None)?.outputs);
     fields.push(music(state.opening.music())?);
