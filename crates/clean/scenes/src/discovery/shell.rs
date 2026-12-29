@@ -1,11 +1,13 @@
-use crate::discovery::state::{FlyingFragment, Fragments, PieceId};
+use crate::discovery::state::Cohort;
+use crate::discovery::state::MOST_FRAGMENTS;
+use crate::discovery::state::{FlyingFragment, PieceId};
 use types::Pair;
 
 use crate::discovery::scene::FragmentContent;
 
 #[must_use]
-pub(crate) fn scatter(cohort: &[FragmentContent]) -> Fragments {
-    Fragments::gathered(
+pub(crate) fn scatter(cohort: &[FragmentContent]) -> Cohort<FlyingFragment, MOST_FRAGMENTS> {
+    Cohort::<FlyingFragment, MOST_FRAGMENTS>::gathered(
         cohort
             .iter()
             .enumerate()
@@ -23,7 +25,11 @@ fn scattered(index: usize, content: &FragmentContent) -> Option<FlyingFragment> 
 }
 
 #[must_use]
-pub(crate) fn flying(fragments: &Fragments, cohort: &[FragmentContent], floor_y: i32) -> Fragments {
+pub(crate) fn flying(
+    fragments: &Cohort<FlyingFragment, MOST_FRAGMENTS>,
+    cohort: &[FragmentContent],
+    floor_y: i32,
+) -> Cohort<FlyingFragment, MOST_FRAGMENTS> {
     fragments.updated(|&fragment| flown(fragment, cohort, floor_y))
 }
 

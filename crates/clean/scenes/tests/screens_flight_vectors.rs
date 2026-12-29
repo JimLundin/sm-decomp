@@ -20,7 +20,7 @@ use render::sprite::{
 use scenes::flight::state::{
     Drift, Drifter, DriftingSprite, FlightSprite, FlightSprites, FlightStage, Keystroke,
     LabelPlace, RushSpeed, Scene, SceneSetup, SceneTurn, SpriteColourRows, SpriteLooks,
-    SpritePlacement, SpriteWrap, StarRush, TypedLetter, VortexLook, VortexProgram, VortexSprite,
+    SpritePlacement, SpriteWrap, StarRush, TypedLetter, VortexLook, VortexSprite,
 };
 use scenes::flight::{
     Appearance, Completion, DrawnSprite, Flight, FlightReport, FlightView, PlaneOverflow,
@@ -631,7 +631,7 @@ const VORTEX_DEFAULT_HOLDS: VortexHolds = VortexHolds {
     second: Frames::ONE,
 };
 
-fn vortex_program(rows: Option<&[VortexRow; 3]>) -> VortexProgram {
+fn vortex_program(rows: Option<&[VortexRow; 3]>) -> Program<Clip<VortexLook>> {
     let holds = vortex_holds(rows).expect("a vortex shows First, then Second, then jumps to First");
     Program(Vec::from([
         Step::Show {

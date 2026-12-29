@@ -6,7 +6,8 @@ use data::assets::samus::{
     body::{Standing, StandingStripId},
 };
 use data::spritemap::{SpriteAttributes, SpriteSize};
-use player::appearance::{BodyPlacement, BodyRow, ElevatorBody, ObjectSize, ScreenPoint};
+use player::appearance::BodyObject;
+use player::appearance::{BodyRow, ElevatorBody, ObjectSize, ScreenPoint};
 use render::budget;
 use render::sprite::SpriteLayer;
 use types::Pair;
@@ -42,7 +43,7 @@ pub(crate) fn queue(
     }
 }
 
-const fn standing_piece(piece: &BodyPlacement) -> SpritePiece {
+const fn standing_piece(piece: &BodyObject<ScreenPoint>) -> SpritePiece {
     let ScreenPoint(at) = piece.position;
     let style = piece.style;
     SpritePiece {

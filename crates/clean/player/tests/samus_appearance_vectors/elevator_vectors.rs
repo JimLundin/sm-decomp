@@ -4,10 +4,9 @@ use std::collections::BTreeMap;
 
 use enum_map::EnumMap;
 use player::appearance::{
-    ArtDisplacement, BodyHalf, BodyObject, BodyPlacement, BodyRow, ElevatorArt, ElevatorBody,
-    ElevatorDrawing, ElevatorPictureError, ElevatorProjection, ObjectSize, ObjectStyle,
-    ScreenPoint, ShaftView, StandingLook, StandingPoseArt, StandingStepArt, Step,
-    elevator_standing_picture,
+    ArtDisplacement, BodyHalf, BodyObject, BodyRow, ElevatorArt, ElevatorBody, ElevatorDrawing,
+    ElevatorPictureError, ElevatorProjection, ObjectSize, ObjectStyle, ScreenPoint, ShaftView,
+    StandingLook, StandingPoseArt, StandingStepArt, Step, elevator_standing_picture,
 };
 use player::pose::{Action, Aim, Body, Gun, Legs, Pose};
 use serde::Deserialize;
@@ -119,7 +118,7 @@ impl PlacedPiece {
         }
     }
 
-    fn placement(&self) -> BodyPlacement {
+    fn placement(&self) -> BodyObject<ScreenPoint> {
         self.object(ScreenPoint(Pair {
             x: i64::from(self.offset.x),
             y: i64::from(self.offset.y),
@@ -304,7 +303,7 @@ impl DrawingCase {
     }
 }
 
-fn picture(pieces: &[PlacedPiece]) -> Vec<BodyPlacement> {
+fn picture(pieces: &[PlacedPiece]) -> Vec<BodyObject<ScreenPoint>> {
     pieces.iter().map(PlacedPiece::placement).collect()
 }
 
@@ -455,7 +454,7 @@ impl InterruptedCase {
 fn publish(
     opportunity: Opportunity,
     pending: &mut Option<ElevatorBody<&String>>,
-    live_picture: &mut Vec<BodyPlacement>,
+    live_picture: &mut Vec<BodyObject<ScreenPoint>>,
     live_rows: &mut EnumMap<BodyRow, Option<String>>,
 ) {
     if matches!(opportunity, Opportunity::Publish) {
@@ -465,7 +464,7 @@ fn publish(
 
 fn publish_pending(
     pending: &mut Option<ElevatorBody<&String>>,
-    live_picture: &mut Vec<BodyPlacement>,
+    live_picture: &mut Vec<BodyObject<ScreenPoint>>,
     live_rows: &mut EnumMap<BodyRow, Option<String>>,
 ) {
     let work = pending.take().expect("publication of prepared room work");

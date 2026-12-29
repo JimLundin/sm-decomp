@@ -1,12 +1,13 @@
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
 use data::assets::flight::{
-    Drift, Drifter, Keystroke, LabelPlace, LabelProgram, PlaneAngle, PlaneZoom, RushSpeed, Scene,
-    SceneSetup, SceneTurn, SpriteColourRow, SpriteColourRows, SpriteLooks, SpritePlacement,
-    SpriteWrap, TypedLetter, VortexLook, VortexProgram, WholePlace,
+    Drift, Drifter, Keystroke, LabelPlace, PlaneAngle, PlaneZoom, RushSpeed, Scene, SceneSetup,
+    SceneTurn, SpriteColourRow, SpriteColourRows, SpriteLooks, SpritePlacement, SpriteWrap,
+    TypedLetter, VortexLook, WholePlace,
 };
 use data::spritemap::{SpriteFigure, Spritemap};
 use enum_map::EnumMap;
+use types::program::clip::Clip;
 use types::program::{Frames, Program, Step, StepIndex};
 
 const CODE: u8 = 0x8b;
@@ -236,7 +237,7 @@ fn sprite_pictures(rom: Lorom<'_>) -> Result<SpritePictures, Refused> {
     })
 }
 
-fn vortex(read: Reader<'_>) -> Result<VortexProgram, Refused> {
+fn vortex(read: Reader<'_>) -> Result<Program<Clip<VortexLook>>, Refused> {
     let first = Place::new(CODE, VORTEX_LIST);
     let second = read.advance(first, 4)?;
     let back = read.advance(second, 4)?;
@@ -317,7 +318,7 @@ impl LabelWalk {
         Ok(())
     }
 
-    fn finish(self, read: Reader<'_>) -> Result<LabelProgram, Refused> {
+    fn finish(self, read: Reader<'_>) -> Result<Program<Clip<Keystroke>>, Refused> {
         match self.end {
             LabelEnd::Finished => Ok(Program(self.steps)),
             LabelEnd::Reading => Err(read.refused(Why::Layout)),
@@ -325,7 +326,7 @@ impl LabelWalk {
     }
 }
 
-fn label(read: Reader<'_>) -> Result<LabelProgram, Refused> {
+fn label(read: Reader<'_>) -> Result<Program<Clip<Keystroke>>, Refused> {
     let mut walk = LabelWalk {
         at: Place::new(
             LABEL,

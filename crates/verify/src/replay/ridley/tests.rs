@@ -8,6 +8,7 @@ use actors::bosses::ridley::picture_program::{
     PictureHold, PictureProgramKind, PictureProgress, RidleyPicture, RidleyPictures,
 };
 use actors::bosses::ridley::roar::RidleyLook;
+use actors::bosses::ridley::waking::RemainingTurns;
 use actors::bosses::ridley::waking::RidleyContent;
 use core::num::Wrapping;
 use types::Pair;
@@ -344,7 +345,7 @@ fn check_roar(wram: &mut [u8], content: &RidleyContent) {
     assert_eq!(
         ridley.phase,
         RidleyPhase::Roaring {
-            wait: actors::bosses::ridley::waking::RoarWait::new(200).unwrap()
+            wait: RemainingTurns::new(200).unwrap()
         }
     );
     assert_eq!(

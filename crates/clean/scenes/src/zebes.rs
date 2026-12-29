@@ -19,6 +19,6 @@ pub use report::{
     StartingPalette, ZebesPublication, ZebesReport,
 };
 pub use state::{
-    CaptionAge, MosaicWidth, PictureMotion, PlacedPictures, QuarterBeat, UpwardSpeed, ZebesPicture,
-    ZebesStage, ZebesState,
+    CaptionAge, MosaicWidth, PictureMotion, QuarterBeat, UpwardSpeed, ZebesPicture, ZebesStage,
+    ZebesState,
 };

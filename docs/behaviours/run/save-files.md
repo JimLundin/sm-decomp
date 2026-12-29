@@ -52,7 +52,7 @@ Cells: quantities and readers at the save boundary.
 | completion mark | `save_files::CompletionMark`, 12 opaque bytes | BootFiles, output |
 | retained cartridge data | 3,260 opaque bytes and four spare unsigned 16-bit words | output |
 | active slot | optional `FileSlot`, one of the three labelled slots | ChooseFile, WriteFile, scene handoffs |
-| run data | `RunSnapshot` with `PlayerProfile`, `Progress`, `RememberedMaps`, `RestartPoint` and `RetainedRunData` | ReadSlot, ChooseFile, WriteFile, options and gameplay owners |
+| run data | `RunSnapshot` with `PlayerProfile`, `Progress`, `EnumMap<Area, ExploredCells>`, `RestartPoint` and `RetainedRunData` | ReadSlot, ChooseFile, WriteFile, options and gameplay owners |
 | working profile | `PlayerProfile` with retained profile values, carried from the last successful read or current run | BootFiles, MenuFiles, ChooseFile |
 | file read result | `ReadResult`, copied `EncodedRun` plus either a decoded run or empty with the default location | BootFiles, MenuFiles, ChooseFile, output at the exact boundary |
 | inspected menu | a completed `MenuFiles` result for this cartridge session | ChooseFile |

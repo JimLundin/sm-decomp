@@ -8,7 +8,7 @@ use super::{
     graphics_set, import, room_population, starting_enemy_tiles, world,
 };
 use crate::rom::{Rom, TestPatch, blank_image, patched_image, test_offset};
-use data::assets::actors::{BodyShades, SPECIES};
+use data::assets::actors::SPECIES;
 use data::assets::art::Tile;
 
 fn image(at: RomAddress, bytes: &[u8]) -> Vec<u8> {
@@ -152,7 +152,7 @@ fn beacon_row(row: u16) -> Vec<data::assets::art::Colour> {
         .collect()
 }
 
-fn body_shades(start: u16) -> BodyShades {
+fn body_shades(start: u16) -> [Colour; 11] {
     [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
         .map(|offset| Colour::new(start.saturating_add(offset)).unwrap())
 }

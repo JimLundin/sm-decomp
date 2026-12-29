@@ -176,9 +176,6 @@ impl<T, const MOST: usize> TryFrom<Vec<T>> for Cohort<T, MOST> {
 pub const MOST_FRAGMENTS: usize = 6;
 pub const MOST_DROPLETS: usize = 4;
 
-pub type Fragments = Cohort<FlyingFragment, MOST_FRAGMENTS>;
-pub type Droplets = Cohort<SlimeDroplet, MOST_DROPLETS>;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DiscoveryOrder {
     SceneFirst,
@@ -191,8 +188,8 @@ pub enum DiscoveryOrder {
 pub struct DiscoveryState {
     pub egg: Egg,
     pub baby: Option<Hatchling>,
-    pub fragments: Fragments,
-    pub droplets: Droplets,
+    pub fragments: Cohort<FlyingFragment, MOST_FRAGMENTS>,
+    pub droplets: Cohort<SlimeDroplet, MOST_DROPLETS>,
     pub order: DiscoveryOrder,
 }
 

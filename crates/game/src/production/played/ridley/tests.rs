@@ -4,6 +4,7 @@ use crate::production::played::tests::{content, rules};
 use crate::production::played::{Content, Fault};
 use actors::bosses::ridley::CeresRidley;
 use actors::bosses::ridley::phase::{Attack, FlightPhase, RidleyPhase};
+use actors::bosses::ridley::waking::RemainingTurns;
 use actors::bosses::ridley::waking::{BodyColours, EyeColours, FadeSets, RidleyContent};
 use actors::population::contact::Her;
 use core::num::{NonZeroU16, Wrapping};
@@ -189,7 +190,7 @@ fn the_run_he_turns_tangible_hits_her_at_his_tails_tip() {
     assert_eq!(
         phase,
         RidleyPhase::ReadyToRoar {
-            wait: actors::bosses::ridley::waking::ReadyWait::FULL
+            wait: RemainingTurns::FULL
         }
     );
     assert_eq!(

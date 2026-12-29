@@ -10,7 +10,7 @@ use data::assets::art::{Tile, TileSheet};
 use data::assets::samus::body::Standing;
 use data::assets::samus::body::StandingStripId;
 use data::assets::samus::map::key_of;
-use data::dma::{GraphicsRef, RomWords, StandingStripSources};
+use data::dma::{GraphicsRef, RomWords};
 use data::pose::PoseId;
 use game::production::Production;
 use game::production::blackout::{Output, StandingFrame};
@@ -21,6 +21,7 @@ use import::samus::rom_tables::records::animation::AnimationFrame;
 use oracle_record::{Cut, FrameRecord, NmiKind};
 use player::appearance::{ShaftView, Step};
 use player::pose::Pose;
+use std::collections::BTreeMap;
 use types::Pair;
 
 pub(crate) const RULE: &str = "samus-appearance/ElevatorStandingPicture";
@@ -202,7 +203,7 @@ pub(crate) fn prepare_suspended_art(
     record: &FrameRecord,
     video: &mut game::state::video::Video,
     rom: Lorom<'_>,
-    sources: &StandingStripSources,
+    sources: &BTreeMap<StandingStripId, RomWords>,
 ) -> Result<(), Outcome> {
     let pending = pending(record, rom)?;
     let id = |source| strip_id(sources, source, record.index);
@@ -216,7 +217,7 @@ pub(crate) fn prepare_suspended_art(
 }
 
 fn strip_id(
-    sources: &StandingStripSources,
+    sources: &BTreeMap<StandingStripId, RomWords>,
     source: Option<RomWords>,
     cut: u64,
 ) -> Result<Option<StandingStripId>, Outcome> {

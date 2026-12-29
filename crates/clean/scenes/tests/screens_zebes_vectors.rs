@@ -1,6 +1,7 @@
 #![cfg(test)]
 
 use core::ops::ControlFlow;
+use enum_map::EnumMap;
 
 use render::colour_effects::ColourEffectRef;
 use render::light::{FadeCount, Level, ScreenLight};
@@ -12,8 +13,7 @@ use scenes::zebes::content::{
 use scenes::zebes::report::SpriteDraw;
 use scenes::zebes::{
     CaptionAge, CinematicView, ColourEffectRequest, FrameAdvance, MosaicWidth, PictureMotion,
-    PlacedPictures, QuarterBeat, Rules, StartingPalette, ZebesPicture, ZebesReport, ZebesStage,
-    ZebesState,
+    QuarterBeat, Rules, StartingPalette, ZebesPicture, ZebesReport, ZebesStage, ZebesState,
 };
 use serde::Deserialize;
 use types::bounded::Bounded;
@@ -115,7 +115,7 @@ struct PictureRow {
 
 #[derive(Deserialize, Debug, PartialEq)]
 #[serde(try_from = "Vec<PictureRow>")]
-struct PictureList(PlacedPictures);
+struct PictureList(EnumMap<ZebesPicture, Option<PictureMotion>>);
 
 impl TryFrom<Vec<PictureRow>> for PictureList {
     type Error = String;
@@ -125,9 +125,9 @@ impl TryFrom<Vec<PictureRow>> for PictureList {
     }
 }
 
-fn pictures(rows: Vec<PictureRow>) -> Result<PlacedPictures, String> {
+fn pictures(rows: Vec<PictureRow>) -> Result<EnumMap<ZebesPicture, Option<PictureMotion>>, String> {
     rows.into_iter().try_fold(
-        PlacedPictures::default(),
+        EnumMap::<ZebesPicture, Option<PictureMotion>>::default(),
         |mut pictures, row| match pictures[row.picture].replace(row.motion) {
             Some(_) => Err(String::from("repeated picture")),
             None => Ok(pictures),
@@ -384,9 +384,9 @@ fn published_pictures_follow_compositing_order() {
     let file = load();
     let scene = file.scene;
     let state = ZebesState {
-        pictures: PlacedPictures::from_array(std::array::repeat(Some(PictureMotion::placed(
-            point([0, 0]),
-        )))),
+        pictures: EnumMap::<ZebesPicture, Option<PictureMotion>>::from_array(std::array::repeat(
+            Some(PictureMotion::placed(point([0, 0]))),
+        )),
         ..ZebesState::pending()
     };
     let expected = [6, 7, 8, 9, 10, 11, 12].map(SpritePictureRef);
@@ -421,7 +421,7 @@ fn sliding_state(zero: PictureMotion, before_subpixel: u16) -> ZebesState {
     };
     ZebesState {
         stage: ZebesStage::Sliding,
-        pictures: PlacedPictures::from_fn(|kind| match kind {
+        pictures: EnumMap::<ZebesPicture, Option<PictureMotion>>::from_fn(|kind| match kind {
             ZebesPicture::Planet => Some(motion),
             ZebesPicture::Stars(_) | ZebesPicture::English | ZebesPicture::Japanese => None,
         }),

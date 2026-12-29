@@ -1,9 +1,6 @@
 use crate::address::RomAddress;
 use serde::{Deserialize, Serialize};
 
-pub type StandingStripSources =
-    std::collections::BTreeMap<crate::assets::samus::body::StandingStripId, RomWords>;
-
 #[derive(
     Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash,
 )]

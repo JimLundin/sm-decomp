@@ -3,14 +3,14 @@
 use core::num::Wrapping;
 
 use camera::{ExposureState, ExposureTurn, ViewPosition};
-use render::level_lines::{EdgeDistance, LevelLine, LevelLines, LineAxis, RoomBlock};
+use render::level_lines::{EdgeDistance, LevelLine, LevelLines, LineAxis};
 use serde::Deserialize;
 use types::{Pair, fixed};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Start {
-    old: Option<RoomBlock>,
+    old: Option<Pair<i16>>,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -37,7 +37,7 @@ struct Cut {
     service_view: Option<Pair<i32>>,
     #[serde(rename = "carried_view")]
     _carried_view: Option<Pair<i32>>,
-    after: RoomBlock,
+    after: Pair<i16>,
     lines: Vec<LineRow>,
 }
 

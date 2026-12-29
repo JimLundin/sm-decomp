@@ -9,8 +9,8 @@ use scenes::discovery::scene::{
     ShellPictures, SpriteRef, Track,
 };
 use scenes::discovery::state::{
-    Cohort, Coord, DropletStage, Droplets, Egg, FlyingFragment, Fragments, MOST_DROPLETS,
-    MOST_FRAGMENTS, Offset, PieceId, SlimeDroplet,
+    Cohort, Coord, DropletStage, Egg, FlyingFragment, MOST_DROPLETS, MOST_FRAGMENTS, Offset,
+    PieceId, SlimeDroplet,
 };
 use scenes::discovery::{CutEnd, DiscoveryReply, RoomView};
 use sound::{CueId, EffectOffer};
@@ -257,7 +257,7 @@ fn discovery_droplet_repeats_the_final_descent_at_saturation() {
     let discovery = Discovery::new(full_descent(usize::from(u16::MAX))).unwrap();
     let mut state = DiscoveryState {
         order: DiscoveryOrder::SceneFirst,
-        droplets: Droplets::new(Vec::from([SlimeDroplet {
+        droplets: Cohort::<SlimeDroplet, MOST_DROPLETS>::new(Vec::from([SlimeDroplet {
             identity: PieceId(0),
             place: Pair {
                 x: Coord(0),
@@ -300,7 +300,7 @@ fn discovery_fragment_finishes_at_the_largest_finite_track_length() {
     let discovery = Discovery::new(art).unwrap();
     let mut state = DiscoveryState {
         order: DiscoveryOrder::SceneFirst,
-        fragments: Fragments::new(Vec::from([FlyingFragment {
+        fragments: Cohort::<FlyingFragment, MOST_FRAGMENTS>::new(Vec::from([FlyingFragment {
             identity: PieceId(0),
             place,
             steps: u16::MAX - 1,
@@ -311,7 +311,10 @@ fn discovery_fragment_finishes_at_the_largest_finite_track_length() {
     let _ = discovery.scoped(&mut state, FRAME);
     assert_eq!(state.fragments.as_slice().first().unwrap().steps, u16::MAX);
     let _ = discovery.scoped(&mut state, FRAME);
-    assert_eq!(state.fragments, Fragments::empty());
+    assert_eq!(
+        state.fragments,
+        Cohort::<FlyingFragment, MOST_FRAGMENTS>::empty()
+    );
 }
 
 #[test]
@@ -342,7 +345,10 @@ fn discovery_fires_saturated_hatch_marker_once() {
         let continued = discovery.scoped(&mut state, FRAME);
         assert_eq!(continued.sounds, []);
         assert_eq!(continued.reply, DiscoveryReply::Playing);
-        assert_eq!(state.fragments, Fragments::empty());
+        assert_eq!(
+            state.fragments,
+            Cohort::<FlyingFragment, MOST_FRAGMENTS>::empty()
+        );
     }
     let ended = discovery.scoped(&mut state, FRAME);
     assert_eq!(ended.reply, DiscoveryReply::ReadyForPageThree);
@@ -360,7 +366,7 @@ enum InvalidPool {
 fn gathered(place: Pair<Coord>, fragment_ids: &[u8], droplet_ids: &[u8]) -> DiscoveryState {
     DiscoveryState {
         order: DiscoveryOrder::SceneFirst,
-        fragments: Fragments::gathered(
+        fragments: Cohort::<FlyingFragment, MOST_FRAGMENTS>::gathered(
             fragment_ids
                 .iter()
                 .map(|&id| FlyingFragment {
@@ -370,7 +376,7 @@ fn gathered(place: Pair<Coord>, fragment_ids: &[u8], droplet_ids: &[u8]) -> Disc
                 })
                 .collect(),
         ),
-        droplets: Droplets::gathered(
+        droplets: Cohort::<SlimeDroplet, MOST_DROPLETS>::gathered(
             droplet_ids
                 .iter()
                 .map(|&id| SlimeDroplet {

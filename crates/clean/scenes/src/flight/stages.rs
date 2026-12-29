@@ -1,9 +1,11 @@
 use crate::music::AFTER_ITS_SET;
 use core::num::Wrapping;
+use types::program::Program;
+use types::program::clip::Clip;
 
 use crate::flight::state::{
-    DriftingSprite, FlightSprites, FlightStage, Keystroke, LabelProgram, Scene, SceneSetup,
-    SpritePlacement, StarRush, State, TypedLetter, VortexSprite, place_at,
+    DriftingSprite, FlightSprites, FlightStage, Keystroke, Scene, SceneSetup, SpritePlacement,
+    StarRush, State, TypedLetter, VortexSprite, place_at,
 };
 use render::Colour;
 use render::light::{Progress, ScreenLight};
@@ -196,7 +198,11 @@ impl State {
         None
     }
 
-    fn start_station_label(&mut self, label: &LabelProgram, rules: Rules) -> Option<TypedLetter> {
+    fn start_station_label(
+        &mut self,
+        label: &Program<Clip<Keystroke>>,
+        rules: Rules,
+    ) -> Option<TypedLetter> {
         self.pose = PLANE_AT_REST;
         self.type_label(clip::START, label, rules)
     }
@@ -204,7 +210,7 @@ impl State {
     fn type_label(
         &mut self,
         cursor: Cursor,
-        label: &LabelProgram,
+        label: &Program<Clip<Keystroke>>,
         rules: Rules,
     ) -> Option<TypedLetter> {
         let ran = clip::run(cursor, label);

@@ -1,13 +1,18 @@
 use crate::clip;
-use crate::discovery::state::{DropletStage, Droplets, PieceId, RoomPoint, SlimeDroplet};
+use crate::discovery::state::Cohort;
+use crate::discovery::state::MOST_DROPLETS;
+use crate::discovery::state::{DropletStage, PieceId, RoomPoint, SlimeDroplet};
 use types::Pair;
 use types::program::Cursor;
 
 use crate::discovery::scene::{DiscoveryScene, DropletContent};
 
 #[must_use]
-pub(crate) fn shed(cohort: &[DropletContent], anchor: RoomPoint) -> Droplets {
-    Droplets::gathered(
+pub(crate) fn shed(
+    cohort: &[DropletContent],
+    anchor: RoomPoint,
+) -> Cohort<SlimeDroplet, MOST_DROPLETS> {
+    Cohort::<SlimeDroplet, MOST_DROPLETS>::gathered(
         (0..=u8::MAX)
             .take(cohort.len())
             .map(|identity| SlimeDroplet {
@@ -20,7 +25,11 @@ pub(crate) fn shed(cohort: &[DropletContent], anchor: RoomPoint) -> Droplets {
 }
 
 #[must_use]
-pub(crate) fn falling(droplets: &Droplets, scene: &DiscoveryScene, floor_y: i32) -> Droplets {
+pub(crate) fn falling(
+    droplets: &Cohort<SlimeDroplet, MOST_DROPLETS>,
+    scene: &DiscoveryScene,
+    floor_y: i32,
+) -> Cohort<SlimeDroplet, MOST_DROPLETS> {
     droplets.updated(|&droplet| match droplet.stage {
         DropletStage::Falling { steps } => flown(droplet, steps, scene, floor_y),
         DropletStage::Splashing { show } => {

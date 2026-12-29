@@ -9,9 +9,8 @@ use crate::rom::{Lorom, RomAddress};
 use actors::bosses::ridley::baby::BabyColours;
 use data::assets::actors::{
     Actors, BRINSTAR_FACE_BLOCK, BeaconColours, CERES_DOOR, CERES_RIDLEY, CeresRidleyColours,
-    DoorEnemyTiles, ELEVATOR, EnemyGraphics, EnemySheets, EnemyTilePatch, EnemyTileSource,
-    EyeShades, GEEGA, Getaway, MORPH_BALL_EYE, ROACH, SIDEHOPPER, SUPER_SIDEHOPPER, Species,
-    SpriteRow, ZOOMER,
+    DoorEnemyTiles, ELEVATOR, EnemyGraphics, EnemySheets, EnemyTilePatch, EnemyTileSource, GEEGA,
+    Getaway, MORPH_BALL_EYE, ROACH, SIDEHOPPER, SUPER_SIDEHOPPER, Species, SpriteRow, ZOOMER,
 };
 use data::assets::art::{Colour, ROW_COLOURS, TileRef};
 use data::assets::world::{self, ActorFamily, Pair, PopulationEntry, Side, VentFacing, VentMount};
@@ -492,8 +491,8 @@ fn enemy_sheet(
     Ok(source)
 }
 
-fn eye_steps(rom: Lorom<'_>) -> Result<Vec<EyeShades>, Refused> {
-    let eye_sets: Vec<EyeShades> =
+fn eye_steps(rom: Lorom<'_>) -> Result<Vec<[Colour; 3]>, Refused> {
+    let eye_sets: Vec<[Colour; 3]> =
         colour_sets(Reader::new(rom, "Ceres Ridley eye colours"), EYE_SETS)?;
     let space = usize::from(EYE_SETS.offset.saturating_sub(EYE_STEPS.offset));
     let read = Reader::new(rom, "Ceres Ridley eye steps");
@@ -506,7 +505,7 @@ fn eye_steps(rom: Lorom<'_>) -> Result<Vec<EyeShades>, Refused> {
         .iter()
         .take(end)
         .map(|&step| eye_sets.get(usize::from(step)).copied())
-        .collect::<Option<Vec<EyeShades>>>()
+        .collect::<Option<Vec<[Colour; 3]>>>()
         .filter(|steps| !steps.is_empty())
         .ok_or_else(|| read.refused(Why::Layout))
 }

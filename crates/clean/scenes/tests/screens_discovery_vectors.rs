@@ -2,6 +2,9 @@
 
 use core::convert::Infallible;
 use core::fmt::Debug;
+use scenes::discovery::state::Cohort;
+use scenes::discovery::state::MOST_DROPLETS;
+use scenes::discovery::state::MOST_FRAGMENTS;
 
 use scenes::clip;
 use scenes::discovery::pulse;
@@ -10,8 +13,8 @@ use scenes::discovery::scene::{
     ShellPictures, SpriteRef, Track,
 };
 use scenes::discovery::state::{
-    BabyMotion, Coord, DiscoveryOrder, DiscoveryState, DropletStage, Droplets, Egg, FlyingFragment,
-    Fragments, Hatchling, Offset, PieceId, Pulse, RoomPoint, Slime, SlimeDroplet, Speed,
+    BabyMotion, Coord, DiscoveryOrder, DiscoveryState, DropletStage, Egg, FlyingFragment,
+    Hatchling, Offset, PieceId, Pulse, RoomPoint, Slime, SlimeDroplet, Speed,
 };
 use scenes::discovery::{
     Cut, CutEnd, DiscoveryDrawing, DiscoveryReply, DiscoveryReport, DiscoveryRequest,
@@ -549,8 +552,8 @@ impl Fields {
         DiscoveryState {
             egg,
             baby,
-            fragments: Fragments::new(fragments.collect()).unwrap(),
-            droplets: Droplets::new(droplets.collect()).unwrap(),
+            fragments: Cohort::<FlyingFragment, MOST_FRAGMENTS>::new(fragments.collect()).unwrap(),
+            droplets: Cohort::<SlimeDroplet, MOST_DROPLETS>::new(droplets.collect()).unwrap(),
             order: self.draw.unwrap_or(DiscoveryOrder::Hidden),
         }
     }

@@ -180,10 +180,6 @@ impl BeaconColours {
     pub const FIRST: usize = 41;
 }
 
-pub type EyeShades = [Colour; 3];
-
-pub type BodyShades = [Colour; 11];
-
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CeresRidleyColours {
     pub door: RowColours,
@@ -192,8 +188,8 @@ pub struct CeresRidleyColours {
     pub glow1: [Colour; VISIBLE_ROW_COLOURS],
     pub glow2: [Colour; VISIBLE_ROW_COLOURS],
     pub glow3: [Colour; VISIBLE_ROW_COLOURS],
-    pub eye_steps: Vec<EyeShades>,
-    pub body_sets: Vec<BodyShades>,
+    pub eye_steps: Vec<[Colour; 3]>,
+    pub body_sets: Vec<[Colour; 11]>,
     pub getaway: Getaway,
 }
 

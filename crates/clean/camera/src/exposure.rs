@@ -1,6 +1,6 @@
 use core::num::Wrapping;
 
-use render::level_lines::{EdgeDistance, LevelLine, LevelLines, LineAxis, RoomBlock};
+use render::level_lines::{EdgeDistance, LevelLine, LevelLines, LineAxis};
 use serde::{Deserialize, Serialize};
 use types::bounded::{add_words, subtract_words};
 use types::{Fixed, Heading, Pair, Parts, Position, Side};
@@ -26,7 +26,7 @@ impl ExposureTurn {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExposureState {
-    pub serviced: RoomBlock,
+    pub serviced: Pair<i16>,
 }
 
 const BLOCK_PIXELS: i16 = 16;
@@ -92,7 +92,7 @@ impl ExposureState {
     }
 }
 
-fn crossed(axis: LineAxis, serviced: RoomBlock, entered: RoomBlock) -> Option<LevelLine> {
+fn crossed(axis: LineAxis, serviced: Pair<i16>, entered: Pair<i16>) -> Option<LevelLine> {
     let was = axis.along(serviced);
     let now = axis.along(entered);
     if was == now {
@@ -112,7 +112,7 @@ const fn travel(axis: LineAxis, step: i16) -> Heading {
     }
 }
 
-fn line(axis: LineAxis, view_block: RoomBlock, travel: Heading) -> LevelLine {
+fn line(axis: LineAxis, view_block: Pair<i16>, travel: Heading) -> LevelLine {
     let edge = EdgeDistance::toward(travel);
     LevelLine {
         axis,
@@ -128,7 +128,7 @@ fn edge_block(block: i16, edge: EdgeDistance) -> i16 {
         .cast_signed()
 }
 
-fn block_of(view: Position) -> RoomBlock {
+fn block_of(view: Position) -> Pair<i16> {
     Pair {
         x: block(view.x),
         y: block(view.y),

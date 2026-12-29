@@ -1,4 +1,5 @@
-use ::save_files::{PlayerProfile, Progress, RememberedMaps, blank_maps};
+use ::save_files::{PlayerProfile, Progress, blank_maps};
+use enum_map::EnumMap;
 use game::exact::save_files::{profile_from_bytes, progress_from_bytes};
 use game::production::played::save_snapshot::SaveLocation;
 use types::save_files::{ExploredCells, MAP_BYTES};
@@ -17,7 +18,7 @@ const AREAS: [Area; 7] = [
 pub(crate) struct Capture {
     pub(crate) profile: PlayerProfile,
     pub(crate) progress: Progress,
-    pub(crate) maps: RememberedMaps,
+    pub(crate) maps: EnumMap<Area, ExploredCells>,
     pub(crate) live_map: ExploredCells,
     pub(crate) location: SaveLocation,
 }
@@ -61,7 +62,7 @@ impl Capture {
     }
 }
 
-fn recorded_maps(record: &oracle_record::FrameRecord) -> Option<RememberedMaps> {
+fn recorded_maps(record: &oracle_record::FrameRecord) -> Option<EnumMap<Area, ExploredCells>> {
     let mut maps = blank_maps();
     for (region, bytes) in AREAS.into_iter().zip(
         crate::source::EXPLORED_MAPS

@@ -108,8 +108,5 @@ impl<const LONGEST: u16> RemainingTurns<LONGEST> {
     }
 }
 
-const READY_RUNS: u16 = 4;
-const ROAR_RUNS: u16 = 252;
-
-pub type ReadyWait = RemainingTurns<READY_RUNS>;
-pub type RoarWait = RemainingTurns<ROAR_RUNS>;
+pub const READY_RUNS: u16 = 4;
+pub const ROAR_RUNS: u16 = 252;
