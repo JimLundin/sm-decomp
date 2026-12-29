@@ -138,8 +138,12 @@ fn room_effects_hide_vertical_overruns_without_reordering_pieces() {
         )
         .unwrap();
     assert_eq!(
-        batch.oam.low[1..5]
+        batch
+            .oam
+            .low
             .iter()
+            .skip(1)
+            .take(4)
             .copied()
             .map(placed)
             .collect::<Vec<_>>(),

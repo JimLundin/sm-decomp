@@ -31,7 +31,7 @@ fn the_queue_writes_in_order_and_empties() {
     let _ = video.process_vram_writes();
     assert_eq!(
         video.memory.vram.as_slice().get(0x10..0x13),
-        Some(&[1, 9, 3][..])
+        Some([1, 9, 3].as_slice())
     );
     assert_eq!(video.batch.vram, []);
 }
@@ -188,8 +188,11 @@ fn an_absent_second_strip_and_an_empty_queue_transfer_nothing_more() {
         bottom: None,
     });
     queued.transfer_samus_tiles(&samus_tiles(None)).unwrap();
-    assert_eq!(queued.memory.vram.as_slice()[0x6000..0x6008], [0xff; 8]);
-    assert_eq!(queued.memory.vram.as_slice()[0x6100], 0);
+    assert_eq!(
+        queued.memory.vram.as_slice().get(0x6000..0x6008),
+        Some([0xff; 8].as_slice())
+    );
+    assert_eq!(queued.memory.vram.as_slice().get(0x6100), Some(&0));
 }
 
 #[test]

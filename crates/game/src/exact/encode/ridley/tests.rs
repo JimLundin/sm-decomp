@@ -17,7 +17,7 @@ fn restored_ribs_queue_publishes_two_complete_strips() {
     for span in strips.clone() {
         assert_eq!(
             restored.memory.vram.as_slice().get(span),
-            Some(&[0; 32][..])
+            Some([0; 32].as_slice())
         );
     }
 
@@ -34,7 +34,10 @@ fn restored_ribs_queue_publishes_two_complete_strips() {
                 .expect("low planes")
                 .fill(low_planes);
         }
-        assert_eq!(restored.memory.vram.as_slice().get(span), Some(&words[..]));
+        assert_eq!(
+            restored.memory.vram.as_slice().get(span),
+            Some(words.as_slice())
+        );
     }
     assert_eq!(restored.batch.vram.len(), 0);
 }

@@ -95,7 +95,7 @@ fn opening_landing_publishes_background_and_keeps_queued_colour_writes() {
     assert_eq!(video.batch.fixed_colour, queued);
     assert_eq!(
         video.memory.vram.as_slice().get(0x4fff..=0x5000),
-        Some(&[0x8000, 0xbeef][..])
+        Some([0x8000, 0xbeef].as_slice())
     );
     video.commit_registers();
     assert_eq!(

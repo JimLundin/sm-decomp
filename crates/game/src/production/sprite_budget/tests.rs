@@ -77,7 +77,7 @@ fn a_lone_piece_past_a_full_table_lands_in_the_size_settings() {
     batch
         .draw_sprites(Placing::Wrapping, &pieces(1, intent::Placing::Lone))
         .unwrap();
-    assert_eq!(batch.oam.high.get(4..8), Some(&[5, 9, 0, 0][..]));
+    assert_eq!(batch.oam.high.get(4..8), Some([5, 9, 0, 0].as_slice()));
     assert_eq!(batch.sprites, SlotsUsed(130));
 }
 
