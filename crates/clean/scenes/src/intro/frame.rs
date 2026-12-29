@@ -115,20 +115,24 @@ impl FrameAwaitingReply<'_> {
         self.is_fight_foremost() && !matches!(cue, Some(FightCue::HideSamus))
     }
 
-    pub fn requests(&self) -> impl Iterator<Item = FlashbackRequest> {
+    #[must_use]
+    pub fn requests(&self) -> Vec<FlashbackRequest> {
         self.report
             .events
             .iter()
             .copied()
             .filter_map(flashback_request)
+            .collect()
     }
 
-    pub fn discovery_requests(&self) -> impl Iterator<Item = DiscoveryRequest> {
+    #[must_use]
+    pub fn discovery_requests(&self) -> Vec<DiscoveryRequest> {
         self.report
             .events
             .iter()
             .copied()
             .filter_map(discovery_request)
+            .collect()
     }
 
     #[must_use]

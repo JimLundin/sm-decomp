@@ -101,8 +101,13 @@ impl IntroReport {
         }
     }
 
-    pub fn equipment_changes(&self) -> impl Iterator<Item = EquipmentChange> + '_ {
-        self.events.iter().copied().filter_map(equipment_change)
+    #[must_use]
+    pub fn equipment_changes(&self) -> Vec<EquipmentChange> {
+        self.events
+            .iter()
+            .copied()
+            .filter_map(equipment_change)
+            .collect()
     }
 
     #[must_use]
