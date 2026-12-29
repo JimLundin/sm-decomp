@@ -636,13 +636,13 @@ fn validate_blackout(
     match world.frame_clock {
         Some(_) => state
             .validate(
-                (
-                    world.video.as_ref().and_then(VideoState::platform),
-                    world
+                blackout::MachineView {
+                    video: world.video.as_ref().and_then(VideoState::platform),
+                    cartridge: world
                         .cartridge
                         .as_deref()
                         .ok_or(AdmissionFault::WrongScope)?,
-                ),
+                },
                 blackout,
             )
             .map_err(AdmissionFault::Blackout),
@@ -735,15 +735,15 @@ fn advance_video_mode(
             SceneFrame::Blackout(cut),
         ) => blackout
             .output(
-                (
-                    world
+                blackout::MachineWork {
+                    video: world
                         .video
                         .as_mut()
                         .and_then(VideoState::platform_mut)
                         .ok_or(MISSING)?,
-                    world.cartridge.as_deref_mut().ok_or(MISSING)?,
-                    world.frame_clock.as_mut().ok_or(MISSING)?,
-                ),
+                    cartridge: world.cartridge.as_deref_mut().ok_or(MISSING)?,
+                    clock: world.frame_clock.as_mut().ok_or(MISSING)?,
+                },
                 content,
                 cut,
             )
@@ -769,35 +769,40 @@ fn validate_escape(
 ) -> Result<(), AdmissionFault> {
     let video = world.video.as_ref().and_then(VideoState::platform);
     session_scope(world)?;
-    let cartridge = world.cartridge.as_deref();
+    let mounted = world.cartridge.as_deref();
     match (state, content) {
         (
             escape_departure::State::Shaft(_) | escape_departure::State::Cinematics(_),
             SceneContent::Escape(scenes),
         ) => {
-            let mounted = cartridge.ok_or(AdmissionFault::WrongScope)?;
-            state.validate((video, mounted), scenes, rules.departure)
+            let cartridge = mounted.ok_or(AdmissionFault::WrongScope)?;
+            state.validate(
+                blackout::MachineView { video, cartridge },
+                scenes,
+                rules.departure,
+            )
         }
         (escape_departure::State::Departure(run), SceneContent::Departure(departure)) => run
             .validate(video, departure, rules.departure)
             .map_err(AdmissionFault::Departure),
         (escape_departure::State::Zebes(zebes), SceneContent::Zebes(zebes_content)) => {
-            if Video::has_valid_image(video) {
-                zebes
-                    .validate(zebes_content, rules.zebes)
-                    .map_err(AdmissionFault::Zebes)
-            } else {
-                Err(AdmissionFault::WrongScope)
-            }
+            require_image(video)?;
+            zebes
+                .validate(zebes_content, rules.zebes)
+                .map_err(AdmissionFault::Zebes)
         }
         (escape_departure::State::LandingSite(_), SceneContent::LandingSite(_)) => {
-            if Video::has_valid_image(video) {
-                Ok(())
-            } else {
-                Err(AdmissionFault::WrongScope)
-            }
+            require_image(video)
         }
         _ => Err(AdmissionFault::WrongScope),
+    }
+}
+
+const fn require_image(video: Option<&Video>) -> Result<(), AdmissionFault> {
+    if Video::has_valid_image(video) {
+        Ok(())
+    } else {
+        Err(AdmissionFault::WrongScope)
     }
 }
 
@@ -819,12 +824,16 @@ fn advance_escape(
             SceneContent::Escape(escape_content),
             SceneFrame::Departure(departure_input),
         ) => active.advance(
-            (
-                video.ok_or(MISSING)?,
-                cartridge.ok_or(MISSING)?,
-                clock.ok_or(MISSING)?,
-            ),
-            (progress.ok_or(MISSING)?, escape_content, rules.departure),
+            blackout::MachineWork {
+                video: video.ok_or(MISSING)?,
+                cartridge: cartridge.ok_or(MISSING)?,
+                clock: clock.ok_or(MISSING)?,
+            },
+            escape_departure::Scope {
+                progress: progress.ok_or(MISSING)?,
+                content: escape_content,
+                rules: rules.departure,
+            },
             departure_input.clone(),
         ),
         (
@@ -833,8 +842,15 @@ fn advance_escape(
             SceneFrame::Departure(departure_input),
         ) => run
             .advance(
-                (video.ok_or(MISSING)?, clock.ok_or(MISSING)?),
-                (progress.ok_or(MISSING)?, departure_content, rules.departure),
+                played::frame::Screen {
+                    video: video.ok_or(MISSING)?,
+                    clock: clock.ok_or(MISSING)?,
+                },
+                played::departure::Scope {
+                    progress: progress.ok_or(MISSING)?,
+                    content: departure_content,
+                    rules: rules.departure,
+                },
                 departure_input.clone(),
             )
             .map_err(|fault| ProductionFault::Unsupported(Unsupported::Departure(fault))),

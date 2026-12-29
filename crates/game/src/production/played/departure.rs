@@ -14,6 +14,13 @@ use rooms::landing_load::MapAvailability;
 use types::Parts;
 use types::{DoorwayId, StationId};
 
+#[derive(Clone, Copy)]
+pub struct Scope<'a> {
+    pub progress: &'a Progress,
+    pub content: &'a Content,
+    pub rules: Rules,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Room {
     pub placement: landing_site::Placement,
@@ -188,17 +195,13 @@ impl Run {
 
     pub(in crate::production) fn advance(
         &mut self,
-        (video, clock): (&mut Video, &mut super::frame::State),
-        (progress, content, rules): (&Progress, &Content, Rules),
+        screen: super::frame::Screen<'_>,
+        scope: Scope<'_>,
         input: Input,
     ) -> Result<Output, Fault> {
         match input {
-            Input::Loader(work) => self.load((video, clock), content, work),
-            Input::Scene(cut) => self.scene_cut(
-                (video, clock, progress.inventory.supplies.energy_capacity),
-                (content, rules),
-                &cut,
-            ),
+            Input::Loader(work) => self.load(screen, scope.content, work),
+            Input::Scene(cut) => self.scene_cut(screen, scope, &cut),
             Input::Shaft { .. } => Err(Fault::Timing),
         }
     }

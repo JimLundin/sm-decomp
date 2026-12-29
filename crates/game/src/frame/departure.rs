@@ -1,4 +1,4 @@
-use super::{Content, Fault, Rules, Run, Scene, display, explosion, landing_site, zebes};
+use super::{Content, Fault, Rules, Run, Scene, Scope, display, explosion, landing_site, zebes};
 use crate::production::escape_departure::Output;
 use crate::production::played::frame;
 use crate::state::video::{Oam, Video};
@@ -45,7 +45,7 @@ pub(super) fn check_station(
 impl Run {
     pub(super) fn load(
         &mut self,
-        (video, clock): (&mut Video, &mut frame::State),
+        frame::Screen { video, clock }: frame::Screen<'_>,
         content: &Content,
         work: landing_site::Work,
     ) -> Result<Output, Fault> {
@@ -83,10 +83,15 @@ impl Run {
 
     pub(super) fn scene_cut(
         &mut self,
-        (video, clock, capacity): (&mut Video, &mut frame::State, types::WholeEnergy),
-        (content, rules): (&Content, Rules),
+        frame::Screen { video, clock }: frame::Screen<'_>,
+        Scope {
+            progress,
+            content,
+            rules,
+        }: Scope<'_>,
         cut: &explosion::Cut,
     ) -> Result<Output, Fault> {
+        let capacity = progress.inventory.supplies.energy_capacity;
         let end = match cut {
             explosion::Cut::Finished { .. } => CutEnd::Finished,
             explosion::Cut::Unfinished => CutEnd::Unfinished,
