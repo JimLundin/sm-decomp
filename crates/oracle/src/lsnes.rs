@@ -35,15 +35,17 @@ pub fn executable() -> PathBuf {
 }
 
 fn executable_on_path() -> PathBuf {
-    let found = std::env::var_os("PATH").and_then(|paths| {
-        std::env::split_paths(&paths)
-            .map(|directory| directory.join("lsnes"))
-            .find(|path| path.is_file())
-    });
+    let found = std::env::var_os("PATH").and_then(|paths| lsnes_on(&paths));
     match found {
         Some(path) => path,
         None => PathBuf::from("lsnes"),
     }
+}
+
+fn lsnes_on(paths: &std::ffi::OsStr) -> Option<PathBuf> {
+    std::env::split_paths(paths)
+        .map(|directory| directory.join("lsnes"))
+        .find(|path| path.is_file())
 }
 
 pub fn executable_sha256() -> std::io::Result<Sha256> {
@@ -327,18 +329,7 @@ impl Trace {
     fn parse(line: &str, detail: TraceDetail, rti: u32) -> Option<TraceLine> {
         alt((
             preceded("cut ", cut_number).map(|_| TraceLine::Cut),
-            preceded("pc ", trace_hit).verify_map(|TraceHit { pc, beam, peek }| {
-                let captured = match peek {
-                    Some(value) => Some(value.to_be_bytes()),
-                    None if matches!(detail, TraceDetail::Beam) || pc == rti => Some([0; 4]),
-                    None => None,
-                }?;
-                Some(TraceLine::Hit(Hit {
-                    pc,
-                    beam,
-                    peek: captured,
-                }))
-            }),
+            preceded("pc ", trace_hit).verify_map(|hit| traced_hit(hit, detail, rti)),
         ))
         .parse(line)
         .ok()
@@ -403,6 +394,23 @@ impl Trace {
         hits.extend(lines.into_iter().filter(|hit| hit.pc != self.rti));
         Ok(hits)
     }
+}
+
+fn traced_hit(
+    TraceHit { pc, beam, peek }: TraceHit,
+    detail: TraceDetail,
+    rti: u32,
+) -> Option<TraceLine> {
+    let captured = match peek {
+        Some(value) => Some(value.to_be_bytes()),
+        None if matches!(detail, TraceDetail::Beam) || pc == rti => Some([0; 4]),
+        None => None,
+    }?;
+    Some(TraceLine::Hit(Hit {
+        pc,
+        beam,
+        peek: captured,
+    }))
 }
 
 fn cut_number(input: &mut &str) -> ModalResult<u64> {
