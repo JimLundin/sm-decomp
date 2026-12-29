@@ -81,8 +81,13 @@ impl projectiles::World for Terrain<'_> {
     }
 }
 
+pub(super) struct Fight<'a> {
+    pub weapons: &'a mut projectiles::State,
+    pub state: &'a mut State,
+}
+
 pub(super) fn advance(
-    (weapons, state): (&mut projectiles::State, &mut State),
+    Fight { weapons, state }: Fight<'_>,
     input: Input<'_>,
     content: &intro_missiles::Content,
     rules: projectiles::Rules,
