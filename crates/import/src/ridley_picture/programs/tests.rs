@@ -1,8 +1,8 @@
 use super::{
     ACTOR_ROUTINE, BABIES, BABY_CHOICE, BABY_ENTRY, BANK, BODIES, CHOOSE_CRY, COLOURS, CUE_ROAR,
     FACE, HOP, LIFT, LOAD_IMMEDIATE, Lorom, MOVING, Pair, PictureHold, PictureSignal, Place, QUIET,
-    RETURN_LONG, ROAR_END, ROAR_START, RUN_LIFT, Reader, SLEEP, STORE_ABSOLUTE, Step, TAKEOFF_END,
-    TAKEOFF_START, VERTICAL_SPEED, Why, baby, roar, takeoff,
+    RETURN_LONG, ROAR_END, ROAR_START, RUN_LIFT, Reader, RidleyPictureShow, RoarPresence, SLEEP,
+    STORE_ABSOLUTE, Step, TAKEOFF_END, TAKEOFF_START, VERTICAL_SPEED, Why, baby, roar, takeoff,
 };
 use crate::rom::{Rom, TestPatch, blank_image, patched_image, test_offset};
 
@@ -16,13 +16,16 @@ fn the_terminal_roar_show_must_lead_to_sleep() {
     ];
     let image = blank_image(Rom::SIZE, &[TestPatch::words(at, &words)]);
     let read = Reader::new(Lorom::new(&image), "test roar");
-    assert!(matches!(
+    assert_eq!(
         roar(read).unwrap().0.last(),
-        Some(Step::Show {
+        Some(&Step::Show {
+            shows: RidleyPictureShow {
+                look: actors::bosses::ridley::roar::RidleyLook::Rest,
+                roaring: RoarPresence::Quiet,
+            },
             hold: PictureHold::Settled,
-            ..
         })
-    ));
+    );
 
     let cued = patched_image(
         &image,
