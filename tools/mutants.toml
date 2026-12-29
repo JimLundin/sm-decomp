@@ -2628,7 +2628,7 @@ responsibility = "shaft-picture"
 file = "crates/game/src/production/played/station.rs"
 before = "            self.actors = placed.actors;"
 after = """            self.actors = placed.actors;
-            let first = self.actors.mounted_vents().into_iter().next().map(|(at, _)| at);
+            let first = self.actors.mounted_vents().next().map(|(at, _)| at);
             if let Some(slot) = first {
                 let mut shifted: Vec<_> = self.actors.occupied().map(|(_, actor)| actor.clone()).collect();
                 shifted[slot.index()..].rotate_right(1);

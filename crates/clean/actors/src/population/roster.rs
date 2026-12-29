@@ -690,7 +690,7 @@ impl StationActors {
     }
 
     fn can_mount_vents(&self, stage: Stage, rotation: Option<&ShaftRotation>) -> bool {
-        self.mounted_vents().is_empty() || (stage == Stage::Escape && rotation.is_some())
+        self.mounted_vents().next().is_none() || (stage == Stage::Escape && rotation.is_some())
     }
 
     fn can_light_unrotated(&self, stage: Stage) -> bool {
@@ -734,15 +734,13 @@ impl StationActors {
         })
     }
 
-    #[must_use]
-    pub fn mounted_vents(&self) -> Vec<(Slot, &MountedVent)> {
-        self.occupied()
-            .filter_map(|(at, actor)| match actor {
-                StationActor::Room(RoomActor::MountedVent(vent)) => Some((at, vent)),
-                StationActor::Head(_)
-                | StationActor::Room(RoomActor::Door(_) | RoomActor::Vent(_)) => None,
-            })
-            .collect()
+    pub fn mounted_vents(&self) -> impl DoubleEndedIterator<Item = (Slot, &MountedVent)> {
+        self.occupied().filter_map(|(at, actor)| match actor {
+            StationActor::Room(RoomActor::MountedVent(vent)) => Some((at, vent)),
+            StationActor::Head(_) | StationActor::Room(RoomActor::Door(_) | RoomActor::Vent(_)) => {
+                None
+            }
+        })
     }
 
     #[must_use]

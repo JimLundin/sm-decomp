@@ -783,7 +783,6 @@ fn vent_turns_use_their_slots_among_other_actors() {
     assert_eq!(
         actors
             .mounted_vents()
-            .into_iter()
             .map(|(slot, _)| slot)
             .collect::<Vec<_>>(),
         [slot(4)]

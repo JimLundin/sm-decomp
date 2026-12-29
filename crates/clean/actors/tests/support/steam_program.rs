@@ -450,7 +450,6 @@ impl Room {
         assert_ne!(
             self.actors
                 .mounted_vents()
-                .into_iter()
                 .find(|&(slot, _)| slot == self.at),
             None
         );
@@ -479,7 +478,7 @@ impl Room {
         let vent = floor_vent(self.vent()).expect("a fresh unmounted vent occupies the old slot");
         assert_eq!((vent.facing, vent.position), (replacement.facing, place));
         assert_eq!(
-            self.actors.mounted_vents().into_iter().next(),
+            self.actors.mounted_vents().next(),
             None,
             "self.actors.mounted_vents().next() must be None"
         );
