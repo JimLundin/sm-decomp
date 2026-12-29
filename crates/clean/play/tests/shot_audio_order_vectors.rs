@@ -995,7 +995,7 @@ fn overrun_draw(start: &Doors, held: &State, sender: EffectSender) -> EffectSend
 fn quiet_release(start: &Doors, held: &State, sender: EffectSender) -> EffectSender {
     let content = WallJump::admitted(held.figure);
     let release = passage_cut(start.clone(), PassageWork::Ready, PassageSounds::Sent);
-    assert_eq!(*release.doors(), Doors::Play);
+    assert_eq!(release.doors(), &Doors::Play);
     let resumed_visit = passage_jump_history(start, WorkStart::Continues, &release.report);
     let released = PassageRoomSound {
         actors: PopulationSoundOffers::default(),
@@ -1144,7 +1144,7 @@ fn pending_quiet(sender: &EffectSender, held: &State) -> Doors {
 fn released_restart(pending: Doors, sender: EffectSender, held: &State) -> EffectSender {
     let content = WallJump::admitted(held.figure);
     let release = passage_cut(pending, PassageWork::Ready, PassageSounds::Sent);
-    assert_eq!(*release.doors(), Doors::Play);
+    assert_eq!(release.doors(), &Doors::Play);
     let door = EffectOffer::usual(CueId::Door);
     let finished = PassageRoomSound {
         actors: PopulationSoundOffers {

@@ -387,7 +387,7 @@ fn stand_in_target(cells: &RoomCells, count: usize) -> Result<usize, Option<Scro
 fn stand_in_outside(cells: &RoomCells, count: usize, mark: &Mark) -> Option<ScrollUnsupported> {
     cells
         .cell_at(count)
-        .filter(|_| matches!(mark, Mark::Reach(reach) if *reach != 0))
+        .filter(|_| matches!(mark, &Mark::Reach(reach) if reach != 0))
         .map(ScrollUnsupported::StandInOutside)
 }
 
