@@ -30,7 +30,7 @@ pub mod samus;
 pub(crate) mod samus_picture;
 pub mod save_snapshot;
 pub mod shaft;
-mod start;
+pub(in crate::production) mod start;
 pub mod station;
 pub mod warning;
 pub mod warning_drawing;

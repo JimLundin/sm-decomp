@@ -4,6 +4,19 @@ use render::Palettes;
 use rooms::doors::Doors;
 use types::{Pair, fixed};
 
+pub(in crate::production) struct StartedRoom {
+    pub(in crate::production) room: State,
+    pub(in crate::production) video: super::room_video::RoomVideo,
+}
+
+pub(in crate::production) struct SavedStart {
+    pub(in crate::production) entry: scenes::arrival::SavedArrivalBegun,
+    pub(in crate::production) current: render::Palette,
+    pub(in crate::production) hud: hud::HudState,
+    pub(in crate::production) energy: types::WholeEnergy,
+    pub(in crate::production) staging: Option<super::room_video::EnemyStaging>,
+}
+
 impl State {
     pub(in crate::production) fn new_game(
         content: &super::Content,
@@ -13,7 +26,7 @@ impl State {
         ),
         colours: Palettes,
         clock: &mut frame::State,
-    ) -> Result<(Self, super::room_video::RoomVideo), Fault> {
+    ) -> Result<StartedRoom, Fault> {
         let scenes::arrival::NewGameBegun {
             state: arrival_state,
             start: handed_on,
@@ -44,7 +57,7 @@ impl State {
         clock: &mut frame::State,
         content: &super::Content,
         progress: &session::progress::Progress,
-    ) -> Result<(Self, super::room_video::RoomVideo), Fault> {
+    ) -> Result<StartedRoom, Fault> {
         let mut started = load_start(content, progress, &initial, clock.random)?;
         started
             .room
@@ -52,7 +65,10 @@ impl State {
             .show_hud(crate::state::video::BgMode::TILED);
         let room_video = staged_video(content, &started, initial.staging)?;
         clock.reseed(started.arrival.random);
-        Ok((Self::from_start(initial, started), room_video))
+        Ok(StartedRoom {
+            room: Self::from_start(initial, started),
+            video: room_video,
+        })
     }
 
     fn from_start(initial: StartRoom, started: super::passage::LoadedRoom) -> Self {
@@ -188,11 +204,18 @@ pub(super) fn new_file_health(energy: u16) -> Result<player::health::State, Faul
 
 impl State {
     pub(in crate::production) fn saved_arrival(
-        entry: scenes::arrival::SavedArrivalBegun,
-        (content, progress): (&super::Content, &session::progress::Progress),
-        (current, hud, energy): (render::Palette, hud::HudState, types::WholeEnergy),
-        (clock, staging): (&mut frame::State, Option<super::room_video::EnemyStaging>),
-    ) -> Result<(Self, super::room_video::RoomVideo), Fault> {
+        saved: SavedStart,
+        content: &super::Content,
+        progress: &session::progress::Progress,
+        clock: &mut frame::State,
+    ) -> Result<StartedRoom, Fault> {
+        let SavedStart {
+            entry,
+            current,
+            hud,
+            energy,
+            staging,
+        } = saved;
         Self::start_at(
             StartRoom {
                 palettes: Palettes {
