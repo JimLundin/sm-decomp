@@ -1,6 +1,6 @@
 use super::{
-    Burst, BurstArt, BurstKind, ContentFingerprint, Fault, Frames, HIDDEN_Y, NmiBatch, Pair,
-    Picture, Placing, ShaftBurst, ShaftEffects, Spritemap, burst_picture,
+    Burst, BurstKind, ContentFingerprint, Fault, Frames, HIDDEN_Y, NmiBatch, Pair, Placing,
+    ShaftEffects, Spritemap, burst_picture,
 };
 use crate::production::played::station::ActorFault;
 use data::spritemap::SpriteSize;
@@ -23,18 +23,9 @@ fn pool(burst: Burst, waiting: types::program::Cursor) -> actors::effect::Effect
 #[test]
 fn the_pool_codec_retains_waiting_and_showing_slots_and_rejects_stale_frames() {
     use actors::shaft::picture::RoomPoint;
-    use core::num::NonZeroU16;
-    use types::program::{At, Cursor, StepIndex, Times, clip};
+    use types::program::{At, Cursor, StepIndex, clip};
 
-    let picture = || Picture {
-        hold: NonZeroU16::MIN,
-        sprites: data::spritemap::Spritemap::default(),
-    };
-    let art = BurstArt::new(ShaftBurst {
-        smoke: core::array::from_fn(|_| picture()),
-        small_explosion: core::array::from_fn(|_| picture()),
-    })
-    .unwrap();
+    let art = crate::production::played::tests::plain_burst_art();
     let burst = Burst {
         kind: BurstKind::Smoke,
         centre: RoomPoint { x: 20, y: 30 },
@@ -59,8 +50,23 @@ fn the_pool_codec_retains_waiting_and_showing_slots_and_rejects_stale_frames() {
     };
     assert_eq!(foreign.validate(Some(&art)), Err(wrong_art));
 
+    for cursor in stale_cursors() {
+        let stale = ShaftEffects {
+            slots: pool(burst, cursor).into(),
+            art: saved.art,
+        };
+        assert_eq!(
+            stale.validate(Some(&art)),
+            Err(Fault::Actor(ActorFault::SHAFT_EFFECT_CONTENT))
+        );
+    }
+}
+
+fn stale_cursors() -> [types::program::Cursor; 5] {
+    use types::program::{At, Cursor, StepIndex, Times, clip};
+
     let too_long = Frames::new(2).unwrap();
-    for cursor in [
+    [
         Cursor {
             at: At::On(StepIndex(4)),
             ..clip::START
@@ -82,16 +88,7 @@ fn the_pool_codec_retains_waiting_and_showing_slots_and_rejects_stale_frames() {
             counter: Times::new(1),
             ..clip::START
         },
-    ] {
-        let stale = ShaftEffects {
-            slots: pool(burst, cursor).into(),
-            art: saved.art,
-        };
-        assert_eq!(
-            stale.validate(Some(&art)),
-            Err(Fault::Actor(ActorFault::SHAFT_EFFECT_CONTENT))
-        );
-    }
+    ]
 }
 
 fn two_piece_picture() -> Spritemap {
@@ -122,7 +119,6 @@ fn two_piece_picture() -> Spritemap {
 
 #[test]
 fn room_effects_hide_vertical_overruns_without_reordering_pieces() {
-    use crate::state::video::OamEntry;
     use render::budget::SlotsUsed;
     let picture = two_piece_picture();
     let mut batch = NmiBatch {
@@ -141,16 +137,36 @@ fn room_effects_hide_vertical_overruns_without_reordering_pieces() {
             &burst_picture(&picture, Pair { x: 0, y: 254 }),
         )
         .unwrap();
-    let compact = |entry: &OamEntry| (entry.x, entry.y, entry.tile);
     assert_eq!(
-        batch.oam.low[1..5].iter().map(compact).collect::<Vec<_>>(),
+        batch.oam.low[1..5]
+            .iter()
+            .copied()
+            .map(placed)
+            .collect::<Vec<_>>(),
         [
-            (252, HIDDEN_Y, 0x23),
-            (4, 2, 0x45),
-            (252, 250, 0x23),
-            (4, HIDDEN_Y, 0x45)
+            Placed::at(252, HIDDEN_Y, 0x23),
+            Placed::at(4, 2, 0x45),
+            Placed::at(252, 250, 0x23),
+            Placed::at(4, HIDDEN_Y, 0x45)
         ]
     );
     assert_eq!(batch.sprites, SlotsUsed(5));
     assert_eq!(batch.oam.high.first(), Some(&0b1100_1100));
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct Placed {
+    x: u8,
+    y: u8,
+    tile: u8,
+}
+
+impl Placed {
+    const fn at(x: u8, y: u8, tile: u8) -> Self {
+        Self { x, y, tile }
+    }
+}
+
+const fn placed(entry: crate::state::video::OamEntry) -> Placed {
+    Placed::at(entry.x, entry.y, entry.tile)
 }

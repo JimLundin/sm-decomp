@@ -48,43 +48,13 @@ impl crate::state::video::NmiBatch {
 
 #[test]
 fn restored_arrival_publishes_the_sprite_sheet_once() {
-    let first_sprite = Tile([
-        [1, 2, 0, 0, 0, 0, 0, 0],
-        [2, 1, 0, 0, 0, 0, 0, 0],
-        [0; TILE_SIDE],
-        [0; TILE_SIDE],
-        [0; TILE_SIDE],
-        [0; TILE_SIDE],
-        [0; TILE_SIDE],
-        [0; TILE_SIDE],
-    ]);
-    let graphics = data::assets::landing_site::Graphics {
-        background: solid_sheet(BACKGROUND_TILES),
-        sprites: sprites_with_first(first_sprite),
-        fills: Fills {
-            top_band: types::Picture::default(),
-            first_blank: types::Picture::default(),
-            second_blank: types::Picture::default(),
-        },
-    };
+    let first_sprite = first_arrival_sprite();
+    let graphics = arrival_graphics(first_sprite);
     let mut room = RoomVideo::default();
     room.video.memory.vram.write_word(0x4800, 0x4567);
     let start = index(Room(RoomTarget::SpritePage));
     room.video.memory.vram.write_word(start, 0xbeef);
-    let row = [1; TILE_SIDE];
-    let stray = Tile([row, row, [1, 1, 1, 4, 1, 1, 1, 1], row, row, row, row, row]);
-    let TileSheet(solid) = solid_sheet(BACKGROUND_TILES);
-    let stray_background = data::assets::landing_site::Graphics {
-        background: TileSheet(Vec::from_iter(
-            solid
-                .iter()
-                .take(1)
-                .chain(std::iter::once(&stray))
-                .chain(solid.iter().skip(2))
-                .copied(),
-        )),
-        ..graphics.clone()
-    };
+    let stray_background = with_stray_background(&graphics);
     let before = room.clone();
     assert_eq!(
         room.standard_graphics(&stray_background),
@@ -92,14 +62,7 @@ fn restored_arrival_publishes_the_sprite_sheet_once() {
         "room.standard_graphics(&stray_background) must be None"
     );
     assert_eq!(room, before);
-    let stray_sprites = data::assets::landing_site::Graphics {
-        sprites: TileSheet(Vec::from_iter(
-            std::iter::once(first_sprite)
-                .chain(std::iter::repeat_n(Tile::default(), OBJECT_TILES - 2))
-                .chain(std::iter::once(bottom_row_tile([0, 0, 0, 0, 0, 0, 0, 16]))),
-        )),
-        ..graphics.clone()
-    };
+    let stray_sprites = with_stray_sprites(&graphics, first_sprite);
     assert_eq!(
         room.standard_graphics(&stray_sprites),
         None,
@@ -121,9 +84,11 @@ fn restored_arrival_publishes_the_sprite_sheet_once() {
         restored_room.video.memory.vram.as_slice().get(0x4800),
         Some(&0x4567)
     );
-    restored_room
-        .finish_standard_objects(&graphics.sprites)
-        .unwrap();
+    finish_sheet_once(&mut restored_room, start, &graphics.sprites);
+}
+
+fn finish_sheet_once(restored_room: &mut RoomVideo, start: usize, sprites: &TileSheet) {
+    restored_room.finish_standard_objects(sprites).unwrap();
     let sprite_words = restored_room.video.memory.vram.as_slice();
     let sprite_page = sprite_words.get(start..).expect("sprite page origin");
     let low_plane_rows = sprite_page
@@ -135,11 +100,66 @@ fn restored_arrival_publishes_the_sprite_sheet_once() {
         Some(StandardObjects::Published)
     );
     let previous = restored_room.clone();
-    assert_eq!(
-        restored_room.finish_standard_objects(&graphics.sprites),
-        None
-    );
-    assert_eq!(restored_room, previous);
+    assert_eq!(restored_room.finish_standard_objects(sprites), None);
+    assert_eq!(*restored_room, previous);
+}
+
+const fn first_arrival_sprite() -> Tile {
+    Tile([
+        [1, 2, 0, 0, 0, 0, 0, 0],
+        [2, 1, 0, 0, 0, 0, 0, 0],
+        [0; TILE_SIDE],
+        [0; TILE_SIDE],
+        [0; TILE_SIDE],
+        [0; TILE_SIDE],
+        [0; TILE_SIDE],
+        [0; TILE_SIDE],
+    ])
+}
+
+fn arrival_graphics(first_sprite: Tile) -> data::assets::landing_site::Graphics {
+    data::assets::landing_site::Graphics {
+        background: solid_sheet(BACKGROUND_TILES),
+        sprites: sprites_with_first(first_sprite),
+        fills: Fills {
+            top_band: types::Picture::default(),
+            first_blank: types::Picture::default(),
+            second_blank: types::Picture::default(),
+        },
+    }
+}
+
+fn with_stray_background(
+    graphics: &data::assets::landing_site::Graphics,
+) -> data::assets::landing_site::Graphics {
+    let row = [1; TILE_SIDE];
+    let stray = Tile([row, row, [1, 1, 1, 4, 1, 1, 1, 1], row, row, row, row, row]);
+    let TileSheet(solid) = solid_sheet(BACKGROUND_TILES);
+    data::assets::landing_site::Graphics {
+        background: TileSheet(Vec::from_iter(
+            solid
+                .iter()
+                .take(1)
+                .chain(std::iter::once(&stray))
+                .chain(solid.iter().skip(2))
+                .copied(),
+        )),
+        ..graphics.clone()
+    }
+}
+
+fn with_stray_sprites(
+    graphics: &data::assets::landing_site::Graphics,
+    first_sprite: Tile,
+) -> data::assets::landing_site::Graphics {
+    data::assets::landing_site::Graphics {
+        sprites: TileSheet(Vec::from_iter(
+            std::iter::once(first_sprite)
+                .chain(std::iter::repeat_n(Tile::default(), OBJECT_TILES - 2))
+                .chain(std::iter::once(bottom_row_tile([0, 0, 0, 0, 0, 0, 0, 16]))),
+        )),
+        ..graphics.clone()
+    }
 }
 
 struct ArrivalTile {
@@ -235,47 +255,16 @@ fn room_video_restore_stages_then_services_the_original_enemy_bytes() {
 
 #[test]
 fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
-    const PLATFORM_WORDS: usize = 4;
     let shadow = room_region(RoomRegion::ShaftBg2Staging);
     let platform = place(Room(RoomTarget::ShaftPlatform));
     let VramWord(platform_address) = platform;
     let platform_origin = usize::from(platform_address);
     let enemy_sheet = index(Room(RoomTarget::EnemySheet));
-    let mut room = RoomVideo::default();
-    room.tileset(&solid_sheet(192), super::super::RoomDisplay::Encode)
-        .unwrap();
-    let tile = top_row_tile([1, 2, 4, 8, 3, 12, 0, 0]);
     let source = EnemyTileSource::Species(data::assets::actors::CERES_DOOR);
-    let sheets = EnemySheets::from([(source, TileSheet(::std::vec::Vec::from([tile])))]);
-    room.room_loaded(::std::vec::Vec::from([DoorEnemyTiles {
-        first_sprite_tile: TileRef(192),
-        source,
-    }]));
-    let back_scroll = Scroll { x: 5, y: 6 };
-    let picture = BackgroundPicture {
-        alignment: render::level_lines::FrontAlignment(Scroll { x: 1, y: 2 }.pixels()),
-        anchor: Some(render::level_lines::ShaftAnchor(
-            Scroll { x: 3, y: 4 }.pixels(),
-        )),
-        prepared: back_scroll.pixels(),
-    };
-    room.video.batch.registers.set_back_scroll(back_scroll);
-    let mut staged = RoomVideo {
-        picture,
-        pending_platform: Some(Platform {
-            start: platform,
-            tiles: [7, 8, 9, 10].map(data::assets::shaft::PlatformTile),
-        }),
-        ..room
-    };
-    let vram = staged.video.memory.vram.as_mut_slice();
-    let platform_tail = vram
-        .get_mut(platform_origin..)
-        .expect("shaft platform origin");
-    let platform_window = platform_tail
-        .first_chunk_mut::<PLATFORM_WORDS>()
-        .expect("shaft platform width");
-    platform_window.copy_from_slice(&[0x1400, 0x3901, 0x9a02, 0xe403]);
+    let picture = staged_back_picture();
+    let mut staged = staged_shaft_room(source, picture, platform);
+    platform_window(&mut staged, platform_origin)
+        .copy_from_slice(&[0x1400, 0x3901, 0x9a02, 0xe403]);
     staged.begin_ordinary_sprites();
     staged.video.batch.oam.low[0].x = 12;
     staged.video.memory.vram.fill_words(shadow.clone(), 0);
@@ -287,6 +276,89 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
     assert_eq!(restored_room.video.memory.oam.low[0].x, 0);
     assert_eq!(restored_room.video.committed.scroll[1], Scroll::default());
 
+    publish_restored_shaft(&mut restored_room, source);
+    let published = restored_room.video.memory.vram.as_slice();
+    assert_eq!(published[enemy_sheet], 0x4888);
+    assert_eq!(published[enemy_sheet + TILE_SIDE], 0x1424);
+    assert_eq!(published[shadow.start], 0);
+    assert_eq!(restored_room.shaft_bg2_shadow().unwrap()[0], 0x00ff);
+    assert_eq!(restored_room.video.committed.scroll[1], STAGED_BACK_SCROLL);
+    assert_eq!(
+        restored_room.pending_platform(),
+        None,
+        "restored_room.pending_platform() must be None"
+    );
+    assert_eq!(
+        published_platform(&restored_room, platform_origin),
+        &[0x1407, 0x3908, 0x9a09, 0xe40a]
+    );
+    assert_eq!(restored_room.video.memory.oam.low[0].x, 12);
+}
+
+const PLATFORM_WORDS: usize = 4;
+const STAGED_BACK_SCROLL: Scroll = Scroll { x: 5, y: 6 };
+
+fn staged_back_picture() -> BackgroundPicture {
+    BackgroundPicture {
+        alignment: render::level_lines::FrontAlignment(Scroll { x: 1, y: 2 }.pixels()),
+        anchor: Some(render::level_lines::ShaftAnchor(
+            Scroll { x: 3, y: 4 }.pixels(),
+        )),
+        prepared: STAGED_BACK_SCROLL.pixels(),
+    }
+}
+
+fn staged_shaft_room(
+    source: EnemyTileSource,
+    picture: BackgroundPicture,
+    platform: VramWord,
+) -> RoomVideo {
+    let mut room = RoomVideo::default();
+    room.tileset(&solid_sheet(192), super::super::RoomDisplay::Encode)
+        .unwrap();
+    room.room_loaded(::std::vec::Vec::from([DoorEnemyTiles {
+        first_sprite_tile: TileRef(192),
+        source,
+    }]));
+    room.video
+        .batch
+        .registers
+        .set_back_scroll(STAGED_BACK_SCROLL);
+    RoomVideo {
+        picture,
+        pending_platform: Some(Platform {
+            start: platform,
+            tiles: [7, 8, 9, 10].map(data::assets::shaft::PlatformTile),
+        }),
+        ..room
+    }
+}
+
+fn platform_window(room: &mut RoomVideo, origin: usize) -> &mut [u16; PLATFORM_WORDS] {
+    room.video
+        .memory
+        .vram
+        .as_mut_slice()
+        .get_mut(origin..)
+        .expect("shaft platform origin")
+        .first_chunk_mut::<PLATFORM_WORDS>()
+        .expect("shaft platform width")
+}
+
+fn published_platform(room: &RoomVideo, origin: usize) -> &[u16; PLATFORM_WORDS] {
+    room.video
+        .memory
+        .vram
+        .as_slice()
+        .get(origin..)
+        .expect("shaft platform origin")
+        .first_chunk::<PLATFORM_WORDS>()
+        .expect("shaft platform width")
+}
+
+fn publish_restored_shaft(restored_room: &mut RoomVideo, source: EnemyTileSource) {
+    let tile = top_row_tile([1, 2, 4, 8, 3, 12, 0, 0]);
+    let sheets = EnemySheets::from([(source, TileSheet(::std::vec::Vec::from([tile])))]);
     restored_room
         .install_door_tiles(&sheets, super::super::RoomDisplay::Encode)
         .unwrap();
@@ -301,34 +373,6 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
         PassagePublication::Publishes,
     );
     restored_room.publish_sprites().unwrap();
-    assert_eq!(
-        restored_room.video.memory.vram.as_slice()[enemy_sheet],
-        0x4888
-    );
-    assert_eq!(
-        restored_room.video.memory.vram.as_slice()[enemy_sheet + TILE_SIDE],
-        0x1424
-    );
-    assert_eq!(restored_room.video.memory.vram.as_slice()[shadow.start], 0);
-    assert_eq!(restored_room.shaft_bg2_shadow().unwrap()[0], 0x00ff);
-    assert_eq!(
-        restored_room.video.committed.scroll[1],
-        Scroll { x: 5, y: 6 }
-    );
-    assert_eq!(
-        restored_room.pending_platform(),
-        None,
-        "restored_room.pending_platform() must be None"
-    );
-    let published_vram = restored_room.video.memory.vram.as_slice();
-    let published_tail = published_vram
-        .get(platform_origin..)
-        .expect("shaft platform origin");
-    let published_platform = published_tail
-        .first_chunk::<PLATFORM_WORDS>()
-        .expect("shaft platform width");
-    assert_eq!(published_platform, &[0x1407, 0x3908, 0x9a09, 0xe40a]);
-    assert_eq!(restored_room.video.memory.oam.low[0].x, 12);
 }
 
 #[test]

@@ -273,6 +273,18 @@ fn plain_version() -> data::assets::world::Version {
     }
 }
 
+pub(super) fn plain_burst_art() -> super::shaft::BurstArt {
+    let picture = data::assets::room_effects::Picture {
+        hold: core::num::NonZeroU16::MIN,
+        sprites: data::spritemap::Spritemap::default(),
+    };
+    super::shaft::BurstArt::new(data::assets::room_effects::ShaftBurst {
+        smoke: repeat(picture.clone()),
+        small_explosion: repeat(picture),
+    })
+    .unwrap()
+}
+
 pub(super) fn world() -> data::assets::world::World {
     use data::assets::world::{
         self, Arrival, DoorRule, Doorway, Heading, ItemLighting, MapPlace, Room, ScreenCoordinate,

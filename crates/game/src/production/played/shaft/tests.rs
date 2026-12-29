@@ -270,16 +270,8 @@ fn shaft_content() -> Content {
         diagonal: i16::try_from(index).unwrap(),
         cross: 5,
     });
-    let picture = data::assets::room_effects::Picture {
-        hold: core::num::NonZeroU16::MIN,
-        sprites: data::spritemap::Spritemap::default(),
-    };
-    let art = data::assets::room_effects::ShaftBurst {
-        smoke: core::array::from_fn(|_| picture.clone()),
-        small_explosion: core::array::from_fn(|_| picture.clone()),
-    };
     Content {
-        shaft_burst_art: Some(super::BurstArt::new(art).unwrap()),
+        shaft_burst_art: Some(crate::production::played::tests::plain_burst_art()),
         shaft_track: Some(track),
         ..content()
     }
