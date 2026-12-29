@@ -2134,12 +2134,11 @@ mod convert {
 
     impl ItemControlsIn {
         pub(crate) fn check(&self) {
-            let mut selected = self.before;
             let stock = StockAtStart {
                 counts: EnumMap::from_fn(|ammo| self.stock.get(&ammo).copied().unwrap_or(0)),
                 equipped: types::Set::default(),
             };
-            let (outcome, event) = selected.run_item_controls(
+            let controlled = self.before.run_item_controls(
                 self.decision,
                 (
                     buttons_at_entry(self.select, self.cancel, self.facing),
@@ -2153,18 +2152,31 @@ mod convert {
                 Switch::Switched => Some(HudEvent::Switched { item }),
                 Switch::Unchanged => None,
             };
-            assert_eq!(selected, after, "{}: selection after controls", self.id);
-            assert_eq!(event, expected_event, "{}: switch event", self.id);
-            assert_eq!(outcome, self.outcome.expected(), "{}: outcome", self.id);
-            check_drop(self, selected);
+            assert_eq!(
+                controlled.selection, after,
+                "{}: selection after controls",
+                self.id
+            );
+            assert_eq!(
+                controlled.event, expected_event,
+                "{}: switch event",
+                self.id
+            );
+            assert_eq!(
+                controlled.outcome,
+                self.outcome.expected(),
+                "{}: outcome",
+                self.id
+            );
+            check_drop(self, controlled.selection);
         }
     }
 
-    fn check_drop(case: &ItemControlsIn, mut selected: Selection) {
+    fn check_drop(case: &ItemControlsIn, selected: Selection) {
         if let Some(drop) = &case.later_drop {
-            selected.apply_drop(drop_of(drop.what));
             assert_eq!(
-                selected, drop.end_selection,
+                selected.dropped(drop_of(drop.what)),
+                drop.end_selection,
                 "{}: selection after drop",
                 case.id
             );

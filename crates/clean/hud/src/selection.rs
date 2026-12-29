@@ -8,59 +8,70 @@ use crate::inputs::{CancelButton, Controls, Dropped, SelectButton, StockAtStart}
 use crate::item::next_item;
 use crate::state::Selection;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ItemControlRun {
+    pub selection: Selection,
+    pub outcome: ItemControlOutcome,
+    pub event: Option<HudEvent>,
+}
+
 impl Selection {
-    pub const fn apply_drop(&mut self, dropped: Dropped) {
-        *self = match (dropped, *self) {
+    #[must_use]
+    pub const fn dropped(self, dropped: Dropped) -> Self {
+        match (dropped, self) {
             (Dropped::Selection, _) => Self::None,
             (Dropped::OneShotItemAlone, Self::OneShot(item)) => Self::Item(item),
             (Dropped::Nothing | Dropped::OneShotItemAlone, unchanged) => unchanged,
-        };
-    }
-
-    fn cycle(&mut self, stock: StockAtStart, cancel: CancelButton) {
-        let next = core::iter::successors(next_item(self.item()), |&item| next_item(Some(item)))
-            .find(|&item| stock.has(item));
-        *self = match (next, cancel) {
-            (None, _) => Self::None,
-            (Some(item), CancelButton::Held) => Self::OneShot(item),
-            (Some(item), CancelButton::NotPressed | CancelButton::Pressed) => Self::Item(item),
-        };
-    }
-
-    pub fn run_item_controls(
-        &mut self,
-        decision: ItemControls,
-        (controls, moved_by): (Controls, MovedBy),
-        stock: StockAtStart,
-    ) -> (ItemControlOutcome, Option<HudEvent>) {
-        if decision == ItemControls::Skipped {
-            (ItemControlOutcome::Skipped, None)
-        } else {
-            let before = self.item();
-            let eligibility = she_can_switch(moved_by, controls.facing);
-            let switched = match eligibility {
-                ItemSwitchEligibility::CanSwitch => self.respond_to_controls(controls, stock),
-                ItemSwitchEligibility::CannotSwitch => None,
-            };
-            let answer = ItemControlAnswer {
-                eligibility,
-                before,
-                after: self.item(),
-            };
-            (ItemControlOutcome::Ran(answer), switched)
         }
     }
 
-    fn respond_to_controls(&mut self, controls: Controls, stock: StockAtStart) -> Option<HudEvent> {
+    fn cycled(self, stock: StockAtStart, cancel: CancelButton) -> Self {
+        let next = core::iter::successors(next_item(self.item()), |&item| next_item(Some(item)))
+            .find(|&item| stock.has(item));
+        match (next, cancel) {
+            (None, _) => Self::None,
+            (Some(item), CancelButton::Held) => Self::OneShot(item),
+            (Some(item), CancelButton::NotPressed | CancelButton::Pressed) => Self::Item(item),
+        }
+    }
+
+    #[must_use]
+    pub fn run_item_controls(
+        self,
+        decision: ItemControls,
+        (controls, moved_by): (Controls, MovedBy),
+        stock: StockAtStart,
+    ) -> ItemControlRun {
+        if decision == ItemControls::Skipped {
+            ItemControlRun {
+                selection: self,
+                outcome: ItemControlOutcome::Skipped,
+                event: None,
+            }
+        } else {
+            let eligibility = she_can_switch(moved_by, controls.facing);
+            let switched = match eligibility {
+                ItemSwitchEligibility::CanSwitch => self.responded(controls, stock),
+                ItemSwitchEligibility::CannotSwitch => None,
+            };
+            let selection = switched.unwrap_or(self);
+            let answer = ItemControlAnswer {
+                eligibility,
+                before: self.item(),
+                after: selection.item(),
+            };
+            ItemControlRun {
+                selection,
+                outcome: ItemControlOutcome::Ran(answer),
+                event: switched.map(|next| HudEvent::Switched { item: next.item() }),
+            }
+        }
+    }
+
+    fn responded(self, controls: Controls, stock: StockAtStart) -> Option<Self> {
         match (controls.cancel, controls.select) {
-            (CancelButton::Pressed, _) => {
-                self.apply_drop(Dropped::Selection);
-                Some(HudEvent::Switched { item: self.item() })
-            }
-            (cancel, SelectButton::Pressed) => {
-                self.cycle(stock, cancel);
-                Some(HudEvent::Switched { item: self.item() })
-            }
+            (CancelButton::Pressed, _) => Some(self.dropped(Dropped::Selection)),
+            (cancel, SelectButton::Pressed) => Some(self.cycled(stock, cancel)),
             (_, SelectButton::NotPressed) => None,
         }
     }
