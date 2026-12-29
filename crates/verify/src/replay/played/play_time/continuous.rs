@@ -73,18 +73,7 @@ fn bind_rows(
     let mut bounds = BTreeMap::new();
     let mut previous_end: Option<u64> = None;
     for pinned in pinned_rows {
-        let row = lock.row(&RowId(pinned.id.clone())).unwrap();
-        assert_eq!(
-            row.seed_record,
-            Some(Sha256::try_from(pinned.seed_record.as_str()).unwrap())
-        );
-        assert_eq!(row.pads, Sha256::try_from(pinned.pads.as_str()).unwrap());
-        let [start, end] = pinned.cuts;
-        assert_eq!(start, 0);
-        assert!(end < row.frames.0);
-        let _ = Cache::open(&sources.cache, row).unwrap();
-        let first = seeds.first_frame(row).unwrap();
-        let last = first.checked_add(end).unwrap();
+        let RowBounds { first, last } = pinned_bounds(pinned, sources, lock, &mut seeds);
         if let Some(last_end) = previous_end {
             assert_eq!(first, last_end.checked_add(1).unwrap());
         }
@@ -94,7 +83,36 @@ fn bind_rows(
             None
         );
     }
+    check_row_places(&mut rows, pinned_rows, &bounds);
+    bounds
+}
 
+fn pinned_bounds(
+    pinned: &PinnedRow,
+    sources: &Sources,
+    lock: &Lock,
+    seeds: &mut crate::replay::seeds::Seeds,
+) -> RowBounds {
+    let row = lock.row(&RowId(pinned.id.clone())).unwrap();
+    assert_eq!(
+        row.seed_record,
+        Some(Sha256::try_from(pinned.seed_record.as_str()).unwrap())
+    );
+    assert_eq!(row.pads, Sha256::try_from(pinned.pads.as_str()).unwrap());
+    let [start, end] = pinned.cuts;
+    assert_eq!(start, 0);
+    assert!(end < row.frames.0);
+    let _ = Cache::open(&sources.cache, row).unwrap();
+    let first = seeds.first_frame(row).unwrap();
+    let last = first.checked_add(end).unwrap();
+    RowBounds { first, last }
+}
+
+fn check_row_places(
+    rows: &mut crate::replay::played::rows::Rows<'_>,
+    pinned_rows: &[PinnedRow],
+    bounds: &BTreeMap<String, RowBounds>,
+) {
     for pinned in pinned_rows {
         let RowBounds { first, last } = bounds
             .get(pinned.id.as_str())
@@ -110,10 +128,9 @@ fn bind_rows(
             crate::replay::played::rows::RowLocation::new(pinned.id.clone(), end)
         );
     }
-    bounds
 }
 
-fn check(end: End) {
+fn ceres_fixture() -> Fixture {
     const CERES_CLOCK_TEXT: &str = include_str!(
         "../../../../../../docs/behaviours/research/game/play-time-ceres.sources.toml"
     );
@@ -121,22 +138,71 @@ fn check(end: End) {
     assert_eq!(fixture.indexed_case, "play-time/ceres-continuous-clock");
     assert_eq!(fixture.consumer, "played::play_time");
     assert_eq!(fixture.fields, ["hours", "minutes", "seconds", "frames"]);
+    fixture
+}
 
+fn check(end: End) {
+    let fixture = ceres_fixture();
     let sources = tests::sources();
     let lock = read_lock(&sources).unwrap();
     let bounds = bind_rows(&fixture.row, &sources, &lock);
-    let first = fixture
-        .row
-        .first()
-        .and_then(|row| bounds.get(row.id.as_str()))
-        .expect("bounds of the first pinned row")
-        .first;
+    let first = first_cut(&fixture.row, &bounds);
     let carry = fixture
         .case
         .iter()
         .find(|case| case.id == "R-ceres-first-carry")
         .unwrap();
+    check_case_spans(&fixture.case, &bounds);
+    let carry_cut = carry_cut(carry, &bounds);
+
+    let last = match end {
+        End::FinalRoomWork => FINAL_ROOM_CUT,
+        End::FirstCarry => carry_cut,
+    };
+    let mut rows = open_rows(&sources, &lock, BOOT).unwrap();
+    let report = power_on::play(&mut rows, &sources.rom, BOOT, 0..=last).unwrap();
+    assert_eq!(
+        rows.place(FINAL_ROOM_CUT).unwrap(),
+        crate::replay::played::rows::RowLocation::new("chain-any-0011-DF45".into(), 239)
+    );
+    let compared = rows.clock_cuts.as_slice();
+    report_prefix(&fixture.indexed_case, &report, compared);
+    assert_eq!(report.stop, Stop::End);
+    assert_eq!(report.held, last);
+    assert_eq!(compared, (first..=last).collect::<Vec<u64>>().as_slice());
+    match end {
+        End::FinalRoomWork => assert_eq!(compared.len(), 4_997),
+        End::FirstCarry => assert_eq!(compared.len(), 253),
+    }
     for case in &fixture.case {
+        for span in &case.spans {
+            report_span(&case.id, span, &bounds, last);
+        }
+    }
+}
+
+fn report_prefix(indexed_case: &str, report: &crate::replay::played::Report, compared: &[u64]) {
+    tests::diagnostic(&format!(
+        "{} prefix held={} clock_comparisons={} first={:?} last={:?} stop={:?}",
+        indexed_case,
+        report.held,
+        compared.len(),
+        compared.first(),
+        compared.last(),
+        report.stop
+    ));
+}
+
+fn first_cut(pinned_rows: &[PinnedRow], bounds: &BTreeMap<String, RowBounds>) -> u64 {
+    pinned_rows
+        .first()
+        .and_then(|row| bounds.get(row.id.as_str()))
+        .expect("bounds of the first pinned row")
+        .first
+}
+
+fn check_case_spans(cases: &[Case], bounds: &BTreeMap<String, RowBounds>) {
+    for case in cases {
         assert_ne!(case.spans.len(), 0, "{}", case.id);
         for span in &case.spans {
             let RowBounds {
@@ -154,47 +220,17 @@ fn check(end: End) {
             );
         }
     }
+}
+
+fn carry_cut(carry: &Case, bounds: &BTreeMap<String, RowBounds>) -> u64 {
     let held_span = carry.spans.first().expect("first carry span");
     let [_, carry_last_cut] = held_span.cuts;
-    let carry_cut = bounds
+    bounds
         .get(held_span.row.as_str())
         .expect("bounds of the carry row")
         .first
         .checked_add(carry_last_cut)
-        .unwrap();
-
-    let last = match end {
-        End::FinalRoomWork => FINAL_ROOM_CUT,
-        End::FirstCarry => carry_cut,
-    };
-    let mut rows = open_rows(&sources, &lock, BOOT).unwrap();
-    let report = power_on::play(&mut rows, &sources.rom, BOOT, 0..=last).unwrap();
-    assert_eq!(
-        rows.place(FINAL_ROOM_CUT).unwrap(),
-        crate::replay::played::rows::RowLocation::new("chain-any-0011-DF45".into(), 239)
-    );
-    let compared = rows.clock_cuts.as_slice();
-    tests::diagnostic(&format!(
-        "{} prefix held={} clock_comparisons={} first={:?} last={:?} stop={:?}",
-        fixture.indexed_case,
-        report.held,
-        compared.len(),
-        compared.first(),
-        compared.last(),
-        report.stop
-    ));
-    assert_eq!(report.stop, Stop::End);
-    assert_eq!(report.held, last);
-    assert_eq!(compared, (first..=last).collect::<Vec<u64>>().as_slice());
-    match end {
-        End::FinalRoomWork => assert_eq!(compared.len(), 4_997),
-        End::FirstCarry => assert_eq!(compared.len(), 253),
-    }
-    for case in &fixture.case {
-        for span in &case.spans {
-            report_span(&case.id, span, &bounds, last);
-        }
-    }
+        .unwrap()
 }
 
 fn report_span(id: &str, span: &Span, bounds: &BTreeMap<String, RowBounds>, last: u64) {
