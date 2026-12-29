@@ -105,33 +105,44 @@ enum CaptionEvent {
     CaptionDims,
 }
 
+#[derive(Clone, Copy, Deserialize)]
+struct PictureRow {
+    picture: ZebesPicture,
+    motion: PictureMotion,
+}
+
 #[derive(Deserialize, Debug, PartialEq)]
-#[serde(try_from = "Vec<(ZebesPicture, PictureMotion)>")]
+#[serde(try_from = "Vec<PictureRow>")]
 struct PictureList(PlacedPictures);
 
-impl TryFrom<Vec<(ZebesPicture, PictureMotion)>> for PictureList {
+impl TryFrom<Vec<PictureRow>> for PictureList {
     type Error = &'static str;
 
-    fn try_from(rows: Vec<(ZebesPicture, PictureMotion)>) -> Result<Self, Self::Error> {
+    fn try_from(rows: Vec<PictureRow>) -> Result<Self, Self::Error> {
         pictures(rows).map(Self)
     }
 }
 
-fn pictures(rows: Vec<(ZebesPicture, PictureMotion)>) -> Result<PlacedPictures, &'static str> {
-    rows.into_iter()
-        .try_fold(
-            PlacedPictures::default(),
-            |mut pictures, (key, motion)| match pictures[key].replace(motion) {
-                Some(_) => Err("repeated picture"),
-                None => Ok(pictures),
-            },
-        )
+fn pictures(rows: Vec<PictureRow>) -> Result<PlacedPictures, &'static str> {
+    rows.into_iter().try_fold(
+        PlacedPictures::default(),
+        |mut pictures, row| match pictures[row.picture].replace(row.motion) {
+            Some(_) => Err("repeated picture"),
+            None => Ok(pictures),
+        },
+    )
 }
 
 #[test]
 fn one_picture_cannot_have_two_motions() {
-    let one = (ZebesPicture::Planet, PictureMotion::placed(point([1, 3])));
-    let other = (ZebesPicture::Planet, PictureMotion::placed(point([4, 5])));
+    let one = PictureRow {
+        picture: ZebesPicture::Planet,
+        motion: PictureMotion::placed(point([1, 3])),
+    };
+    let other = PictureRow {
+        picture: ZebesPicture::Planet,
+        motion: PictureMotion::placed(point([4, 5])),
+    };
     assert_ne!(PictureList::try_from(vec![one, other]).err(), None);
     assert_ne!(PictureList::try_from(vec![one]).ok(), None);
 }
