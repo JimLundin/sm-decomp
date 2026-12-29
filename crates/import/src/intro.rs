@@ -473,24 +473,18 @@ impl ScriptWalk {
     fn take_turn(&mut self, read: Reader<'_>) -> Result<(), Refused> {
         let first = read.word(self.here)?;
         let DecodedStep { step, bytes } = self.decode(read, first)?;
+        let ends = matches!(step, Some(Step::End | Step::Goto(_)));
         self.check_goto(read, step.as_ref())?;
-        match step {
-            Some(current @ (Step::End | Step::Goto(_))) => {
-                self.record(current);
-                self.end();
-            }
-            Some(current) => {
-                self.record(current);
-                self.here = read.advance(self.here, bytes)?;
-            }
-            None => self.here = read.advance(self.here, bytes)?,
+        if let Some(current) = step {
+            self.control.addresses.push(self.here.offset);
+            self.steps.push(current);
+        }
+        if ends {
+            self.end();
+        } else {
+            self.here = read.advance(self.here, bytes)?;
         }
         Ok(())
-    }
-
-    fn record(&mut self, current: Step<IntroPictures>) {
-        self.control.addresses.push(self.here.offset);
-        self.steps.push(current);
     }
 
     fn decode(&mut self, read: Reader<'_>, first: u16) -> Result<DecodedStep, Refused> {
