@@ -522,7 +522,7 @@ fn room_cell(
         .map_err(ContentFault::Cell)
 }
 
-pub fn exits(doors: impl IntoIterator<Item = DoorExit>) -> Result<RoomContent, ContentFault> {
+pub fn exits(doors: Vec<DoorExit>) -> Result<RoomContent, ContentFault> {
     Ok(RoomContent {
         reactions: BTreeMap::new(),
         doors: DoorExits::new(doors).map_err(ContentFault::DuplicateDoor)?,
