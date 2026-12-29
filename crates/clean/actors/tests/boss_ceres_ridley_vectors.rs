@@ -2637,13 +2637,14 @@ fn check_warning(
             .language(),
         foreground: support::warning::foreground(),
     };
+    let fallback = support::warning::fallback_art();
     let support::warning::WarningTurnObservation {
         state: actual,
         effects,
     } = support::warning::run(
         vector.warning.as_ref().unwrap(),
         inputs,
-        vector.art.as_deref(),
+        vector.art.as_deref().unwrap_or(&fallback),
         vector.text.as_deref().unwrap_or(&reference.text),
     );
     let expected_effects = vector.warning_effects.as_ref().unwrap();

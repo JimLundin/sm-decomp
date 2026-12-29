@@ -672,14 +672,17 @@ fn line_glyphs(SubtitleLine { width, y }: SubtitleLine) -> Vec<PositionedGlyph> 
         .collect()
 }
 
+pub(crate) fn fallback_art() -> [Vec<Art>; 1] {
+    [Vec::from([Art::SpriteA])]
+}
+
 pub(crate) fn run(
     before: &WarningRow,
     inputs: WarningInputs,
-    art: Option<&[Vec<Art>]>,
+    art: &[Vec<Art>],
     text: &[EnglishCellRow],
 ) -> WarningTurnObservation {
-    let fallback = [Vec::from([Art::SpriteA])];
-    let pictures = Vec::from_iter(art.unwrap_or(&fallback).iter().map(|batch| art_run(batch)));
+    let pictures = Vec::from_iter(art.iter().map(|batch| art_run(batch)));
     let schedule = Vec::from_iter(pictures.iter().map(Vec::as_slice));
     let lettering = english_cells(text);
     let heading = [PositionedGlyph {
