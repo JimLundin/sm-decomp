@@ -2,7 +2,7 @@ use core::num::Wrapping;
 
 use actors::clock::{ActorClock, Participation};
 use actors::effect::{
-    ActiveEffect, Burst, BurstKind, EffectClip, EffectClips, EffectShow, EffectSlots,
+    ActiveEffect, Burst, BurstKind, EffectClip, EffectClips, EffectPlaces, EffectShow, EffectSlots,
 };
 use actors::population::roster::{
     ActorAction, ActorTurn, HeadActor, RoomActor, StationActor, StationActors,
@@ -275,20 +275,28 @@ fn expected_slots(rows: &[OccupiedSlot]) -> Vec<ProjectedSlot> {
 }
 
 fn restore(all_slots: Option<SavedEffect>, occupied: &[OccupiedSlot]) -> EffectSlots {
-    let &(mut places) = EffectSlots::default().places();
-    places.fill(all_slots.map(SavedEffect::effect));
-    for entry in occupied {
-        let saved = SavedEffect {
-            kind: entry.kind,
-            centre: entry.centre,
-            showing: entry.showing,
-        };
-        let slot = places
-            .get_mut(entry.slot)
-            .expect("a saved effect names a slot in the pool");
-        *slot = Some(saved.effect());
-    }
+    let empty = all_slots.map(SavedEffect::effect);
+    let places: EffectPlaces =
+        std::array::from_fn(
+            |index| match occupied.iter().rfind(|entry| entry.slot == index) {
+                Some(entry) => Some(saved_effect(entry).effect()),
+                None => empty,
+            },
+        );
+    assert_eq!(
+        occupied.iter().position(|entry| entry.slot >= places.len()),
+        None,
+        "a saved effect names a slot in the pool"
+    );
     EffectSlots::from(places)
+}
+
+const fn saved_effect(entry: &OccupiedSlot) -> SavedEffect {
+    SavedEffect {
+        kind: entry.kind,
+        centre: entry.centre,
+        showing: entry.showing,
+    }
 }
 
 #[derive(Default, Deserialize)]
