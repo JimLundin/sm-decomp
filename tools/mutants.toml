@@ -1831,7 +1831,7 @@ responsibility = "played"
 file = "crates/game/src/frame/intro_timing.rs"
 before = '''let events = scenes::intro::take_cut(
             &mut work.timing,
-            &cut,
+            cut,
             ScriptContext {
                 content: &context.content.intro,
                 rules: context.rules.intro,
@@ -1841,7 +1841,7 @@ before = '''let events = scenes::intro::take_cut(
 after = '''let mut replay = work.timing.clone();
         let events = scenes::intro::take_cut(
             &mut work.timing,
-            &cut,
+            cut,
             ScriptContext {
                 content: &context.content.intro,
                 rules: context.rules.intro,
@@ -1853,7 +1853,7 @@ after = '''let mut replay = work.timing.clone();
         {
             let _ = scenes::intro::take_cut(
                 &mut replay,
-                &cut,
+                cut,
                 ScriptContext { content: &context.content.intro, rules: context.rules.intro },
                 &mut recipient,
             );

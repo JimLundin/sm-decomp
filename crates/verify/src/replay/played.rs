@@ -455,7 +455,7 @@ fn check_play_cut(before: &played::State, turn: &rows::Turn<'_>) -> Result<(), O
     }
     let final_room_work = matches!(
         &before.blackout,
-        Some(scene) if scene.needs_final_room_work()
+        Some(scene) if scene.has_final_work()
     ) && super::blackout::final_room_overrun(previous, current);
     if !preparing && before.passage.doors == Doors::Play && !finished(current) && !final_room_work {
         Err(Outcome::Unsupported {

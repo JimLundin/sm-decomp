@@ -281,7 +281,7 @@ borrowed reach supplies exactly that same value; it does not need another actor
 turn to produce it. The remaining wait's 1..60 range does not turn the initial
 hold into a switch.
 
-The played witness uses `LiveRoom::needs_final_room_work` with the borrowed T1
+The played witness uses `LiveRoom::has_final_work` with the borrowed T1
 overrun at 239. Its final dim eligibility is the existing `PlatformWait` row
 for brightness 1. Keep that eligibility scene-owned if the pass exchange
 exposes it. The timing of the overrun remains a replay input.
