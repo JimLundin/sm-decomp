@@ -406,16 +406,18 @@ pub(super) const fn shaft_back_offset([x, y]: [u16; 2]) -> [u16; 2] {
     [x % 512, y % 256]
 }
 
+fn back_scroll_word(record: &FrameRecord, offset: u16) -> Result<u16, Outcome> {
+    super::word(
+        &record.wram,
+        crate::source::WramWord {
+            name: "shaft BG2 scroll",
+            offset,
+        },
+    )
+}
+
 pub(crate) fn prepared_back_scroll(record: &FrameRecord) -> Result<[u16; 2], Outcome> {
-    let [x, y] = [0xb5, 0xb7].map(|offset| {
-        super::word(
-            &record.wram,
-            crate::source::WramWord {
-                name: "shaft BG2 scroll",
-                offset,
-            },
-        )
-    });
+    let [x, y] = [0xb5, 0xb7].map(|offset| back_scroll_word(record, offset));
     Ok([x?, y?])
 }
 

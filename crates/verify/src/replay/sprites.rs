@@ -33,21 +33,20 @@ fn high_bits(high: &[u8], slot: usize) -> Option<u8> {
         .map(|byte| (byte >> ((slot % 4).strict_mul(2))) & 3)
 }
 
+const fn entry_bytes([x, y, tile, attributes]: [u8; 4], high: Option<u8>) -> [Option<u8>; 5] {
+    [Some(x), Some(y), Some(tile), Some(attributes), high]
+}
+
 pub(crate) fn packed_oam(raw: &[u8], slots: core::ops::Range<usize>) -> Option<Vec<u8>> {
     const LOW_ENTRY_BYTES: usize = 4;
     let (low, high) = raw.split_at_checked(OAM_SPRITES * LOW_ENTRY_BYTES)?;
     let (entries, _) = low.as_chunks::<LOW_ENTRY_BYTES>();
+    let first = slots.start;
     entries
-        .get(slots.clone())?
+        .get(slots)?
         .iter()
         .enumerate()
-        .flat_map(|(offset, entry)| {
-            entry
-                .iter()
-                .copied()
-                .map(Some)
-                .chain([high_bits(high, slots.start.strict_add(offset))])
-        })
+        .flat_map(|(offset, &entry)| entry_bytes(entry, high_bits(high, first.strict_add(offset))))
         .collect()
 }
 
