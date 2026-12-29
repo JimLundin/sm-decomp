@@ -10,21 +10,13 @@ use render::sprite::SpriteLayer;
 use std::collections::BTreeMap;
 use types::supplies::Stock;
 
-#[derive(serde::Serialize, Clone, Debug)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Content {
     art: projectile::IntroMissile,
     power: PowerContent,
     #[serde(skip)]
     model: projectiles::WeaponContent,
 }
-
-impl PartialEq for Content {
-    fn eq(&self, other: &Self) -> bool {
-        self.art == other.art && self.power == other.power
-    }
-}
-
-impl Eq for Content {}
 
 fn exhaust_frame(
     index: usize,
