@@ -292,8 +292,8 @@ impl Samus {
     }
 
     fn start_getaway<W>(&mut self, pose: Pose, t: &mut MovementTurn<W>) -> PoseChange {
-        let relative = self.position.x.pixel() - t.frame.view_left - VIEW_CENTRE;
-        self.getaway = Getaway::Travelling(if relative.0.cast_signed() < 0 {
+        let num::Wrapping(relative) = self.position.x.pixel() - t.frame.view_left - VIEW_CENTRE;
+        self.getaway = Getaway::Travelling(if relative.cast_signed() < 0 {
             Side::Left
         } else {
             Side::Right

@@ -495,7 +495,8 @@ impl MountedLooks<'_> {
             return "SamusTiles";
         };
         assert_eq!(tiles.bottom, None);
-        self.labels.name(tiles.top.0)
+        let TilesId(top) = tiles.top;
+        self.labels.name(top)
     }
 }
 

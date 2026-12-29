@@ -5,6 +5,7 @@ use crate::movement::rows::{Doing, Footing, Met};
 use crate::movement::rules::{Bounce, Bounces, MovementRules};
 use crate::movement::tick::{MovementFrame, MovementTurn};
 use crate::movement::touchdown::{FloorResponse, FloorResponseKind};
+use core::num::Wrapping;
 use types::button::JUMP;
 use types::motion::Ascent;
 use types::{Buttons, Fixed, Heading, Item, Parts, VerticalSpeed, World, ZERO};
@@ -148,11 +149,12 @@ impl Vertical {
         let &MovementTurn {
             rules: r, frame: f, ..
         } = t;
+        let Wrapping(speed) = self.speed.to_8_8();
         if self.phase == Phase::Falling
             && doing == Doing::Spinning
             && f.pressed.any(JUMP)
             && f.items.switched_on().contains(Item::SpaceJump)
-            && r.space_jump.contains(&self.speed.to_8_8().0)
+            && r.space_jump.contains(&speed)
         {
             self.jump(dash, &t.frame.items, t.rules);
         }

@@ -4,7 +4,7 @@ use render::budget::Placing;
 use types::{Pair, Px};
 
 use crate::appearance::art::{
-    BodyObject, BodyPiece, ChestPiece, MountedFrame, ObjectSize, ObjectStyle,
+    ArtDisplacement, BodyObject, BodyPiece, ChestPiece, MountedFrame, ObjectSize, ObjectStyle,
 };
 use crate::appearance::clip::Step;
 use crate::appearance::dust::RoomPoint;
@@ -85,10 +85,15 @@ fn widened(
     }
 }
 
-const fn on_screen(point: RoomPoint) -> Pair<i16> {
+const fn on_screen(
     Pair {
-        x: point.x.0.cast_signed(),
-        y: point.y.0.cast_signed(),
+        x: num::Wrapping(x),
+        y: num::Wrapping(y),
+    }: RoomPoint,
+) -> Pair<i16> {
+    Pair {
+        x: x.cast_signed(),
+        y: y.cast_signed(),
     }
 }
 
@@ -114,8 +119,9 @@ impl BodyDrawing {
             .ok_or(MissingLook(self.look))?;
         let centre = less(self.centre, self.layer_origin);
         let drawn_centre = less(self.projected_centre(), self.layer_origin);
+        let ArtDisplacement(displacement) = picture.displacement;
         let art_origin = Pair {
-            y: drawn_centre.y + room_pixels(i64::from(picture.displacement.0)),
+            y: drawn_centre.y + room_pixels(i64::from(displacement)),
             ..drawn_centre
         };
         let map = |pieces: &Vec<BodyPiece>| BodyDraw {

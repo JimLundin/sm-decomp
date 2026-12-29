@@ -120,14 +120,16 @@ fn run_paces_cover_each_show_in_all_stages() {
     assert_eq!(clip.admission(running, &full), Ok(()));
     assert_eq!(clip.admission(BASE, &paces(0)), Ok(()));
     let mut short = full.clone();
-    short.plain.0.truncate(2);
+    let Pace(plain) = &mut short.plain;
+    plain.truncate(2);
     assert_eq!(
         clip.admission(running, &short),
         Err(ClipRefusal::Pace(Step(2)))
     );
     for stage in BoostStage::ALL {
         let mut truncated = full.clone();
-        truncated.boosted[stage].0.truncate(2);
+        let Pace(boosted) = &mut truncated.boosted[stage];
+        boosted.truncate(2);
         assert_eq!(
             clip.admission(running, &truncated),
             Err(ClipRefusal::Pace(Step(2))),

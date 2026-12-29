@@ -35,7 +35,7 @@ pub enum LapsLeft {
 impl LapsLeft {
     pub(crate) const fn after_lap(self) -> Option<Laps> {
         match self {
-            Self::WithBooster(laps) => Laps::admitted(laps.0.predecessor()),
+            Self::WithBooster(Laps(laps)) => Laps::admitted(laps.predecessor()),
             Self::WithoutBooster => None,
         }
     }
