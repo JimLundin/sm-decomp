@@ -2,7 +2,7 @@ use super::{
     Sources, data_failure, failure_text, movement, readers::record, result::Outcome, row_cache,
 };
 use crate::source::{
-    JOYPAD1_LASTKEYS, JOYPAD1_NEWKEYS, SAMUS_POSE, SAMUS_PREV_MOVEMENT2, SAMUS_X_POS,
+    JOYPAD1_LASTKEYS, JOYPAD1_NEWKEYS, SAMUS_POSE, SAMUS_PREV_MOVEMENT_TYPE2, SAMUS_X_POS,
     SAMUS_X_SUBPOS, SAMUS_Y_POS, SAMUS_Y_SPEED, SAMUS_Y_SUBPOS, SAMUS_Y_SUBSPEED,
 };
 use serde::Serialize;
@@ -47,7 +47,7 @@ impl Entry {
             held: JOYPAD1_LASTKEYS.read(wram).map_err(fail)?,
             pressed: JOYPAD1_NEWKEYS.read(wram).map_err(fail)?,
             pose: SAMUS_POSE.read(wram).map_err(fail)?,
-            previous_action: SAMUS_PREV_MOVEMENT2.read(wram).map_err(fail)?,
+            previous_action: SAMUS_PREV_MOVEMENT_TYPE2.read(wram).map_err(fail)?,
             motion: MotionFp16::read(wram)?,
         })
     }

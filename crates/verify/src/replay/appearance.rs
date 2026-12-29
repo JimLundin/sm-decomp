@@ -157,7 +157,7 @@ const fn booster_laps(laps: u8) -> LapsLeft {
 }
 
 fn kept_action(wram: &[u8], content: &Content, current: Action) -> Result<Action, Outcome> {
-    let kept = crate::source::SAMUS_PREV_MOVEMENT
+    let kept = crate::source::SAMUS_PREV_MOVEMENT_TYPE
         .read(wram)
         .ok()
         .and_then(|kept| MovementType::try_from(kept).ok())
@@ -503,11 +503,11 @@ pub(crate) fn initial(state: Animation, _content: &Content) -> Result<Vec<Observ
 }
 
 pub(crate) fn sounds_waiting(prior: &[u8]) -> Result<sound::SoundsWaiting, Outcome> {
-    let waiting = crate::source::SOUND3_QUEUE_END
+    let waiting = crate::source::SOUND_3_QUEUE_END
         .read(prior)
         .map_err(|_| data_failure(None, "appearance sound queue write index"))?
         .wrapping_sub(
-            crate::source::SOUND3_QUEUE_START
+            crate::source::SOUND_3_QUEUE_START
                 .read(prior)
                 .map_err(|_| data_failure(None, "appearance sound queue read index"))?,
         )

@@ -327,7 +327,7 @@ const fn has_started_objects(record: &FrameRecord) -> bool {
 #[cfg(test)]
 fn has_published_beam(previous: &FrameRecord, current: &FrameRecord) -> bool {
     super::is_finished(current)
-        && source::VRAM_QUEUE_TAIL.read(&previous.wram) == Ok(7)
+        && source::VRAM_WRITE_QUEUE_TAIL.read(&previous.wram) == Ok(7)
         && matches!(source::VRAM_WRITE_QUEUE.read(&previous.wram), Ok(queue)
             if queue.get(..2) == Some(&0x100_u16.to_le_bytes())
                 && queue.get(5..7) == Some(&0x6300_u16.to_le_bytes()))
