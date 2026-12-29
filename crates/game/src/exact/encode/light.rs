@@ -52,13 +52,16 @@ pub(crate) const fn carry_room_publication(
     }
 }
 
-pub(crate) const fn encode_live_blackout(
-    video: &mut Video,
-    light: ScreenLight,
-    (publication, published): (PassagePublication, ScreenLight),
-) {
-    write(&mut video.batch.registers, light);
-    if publication.publishes() {
-        publish(video, published);
+#[derive(Clone, Copy)]
+pub(crate) struct StagedLight {
+    pub(crate) batched: ScreenLight,
+    pub(crate) published: ScreenLight,
+    pub(crate) publication: PassagePublication,
+}
+
+pub(crate) const fn encode_live_blackout(video: &mut Video, light: StagedLight) {
+    write(&mut video.batch.registers, light.batched);
+    if light.publication.publishes() {
+        publish(video, light.published);
     }
 }
