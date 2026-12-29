@@ -155,11 +155,14 @@ fn check_restore_order(fixture: &RoomFixture, plain: &Production, rows: &played:
 
 fn shown(run: &Production) -> player::appearance::MountedFrame {
     use game::production::SceneContent;
-    let Some(SceneContent::Played(room)) = &run.content().scene else {
-        panic!("not in the station")
-    };
+    let room = run
+        .content()
+        .scene
+        .as_ref()
+        .and_then(SceneContent::played)
+        .expect("not in the station");
     let current = run.station().unwrap().content();
-    assert!(std::ptr::eq(room.as_ref(), current));
+    assert!(std::ptr::eq(room, current));
     current.appearance.frame(look(CROUCHING)).unwrap().clone()
 }
 

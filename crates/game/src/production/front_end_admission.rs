@@ -41,6 +41,14 @@ impl Production {
         Some(&front.state)
     }
 
+    #[must_use]
+    pub fn played(&self) -> Option<&super::played::State> {
+        let crate::ModeState::Played(room) = self.world().mode.as_ref()? else {
+            return None;
+        };
+        Some(room)
+    }
+
     pub fn advance_front_end(
         &mut self,
         cut: front_end::Cut<'_>,

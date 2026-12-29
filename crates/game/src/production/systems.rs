@@ -147,6 +147,16 @@ pub enum SceneContent {
     CeresFlight(Arc<flight_admission::CheckpointContent>),
 }
 
+impl SceneContent {
+    #[must_use]
+    pub fn played(&self) -> Option<&played::Content> {
+        let Self::Played(content) = self else {
+            return None;
+        };
+        Some(content)
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub enum SceneFrame<'a> {
     IntroRooms(intro_rooms::Opportunity),
@@ -194,6 +204,16 @@ pub enum SceneOutputs {
     SavedArrival(Box<super::saved_arrival::Started>),
     Blackout(Box<blackout::Output>),
     CeresFlight(Box<played::flight::Report>),
+}
+
+impl SceneOutputs {
+    #[must_use]
+    pub fn into_played(self) -> Option<Box<super::RoomOutput>> {
+        let Self::Played(output) = self else {
+            return None;
+        };
+        Some(output)
+    }
 }
 
 impl super::ProductionOutputs {
