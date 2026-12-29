@@ -17,7 +17,7 @@ const STARTING_CAPACITY: u16 = 99;
 const NEW_FILE_ENERGY: WholeEnergy =
     WholeEnergy::new(STARTING_CAPACITY).expect("new file energy fits");
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Inventory {
     pub items: Set<Item>,
     pub items_switched_on: Set<Item>,

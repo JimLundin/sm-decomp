@@ -54,7 +54,7 @@ impl<T: PlayerTurn> RunningFrame<T> {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct Running {
     report: PlayerReport,
     mini_map: Option<Position>,

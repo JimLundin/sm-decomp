@@ -8,7 +8,7 @@ fn with_capacity(
     progress: &session::progress::Progress,
     capacity: WholeEnergy,
 ) -> session::progress::Progress {
-    let inventory = progress.inventory.clone();
+    let inventory = progress.inventory;
     let supplies = inventory.supplies;
     session::progress::Progress {
         inventory: session::progress::Inventory {

@@ -295,7 +295,7 @@ fn loaded_progress(
             status
         }
     };
-    let inventory = blank.inventory.clone();
+    let inventory = blank.inventory;
     let supplies = inventory.supplies;
     let rest = blank.clone();
     Progress {
