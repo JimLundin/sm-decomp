@@ -8,15 +8,15 @@ fn resource_lookup_observes_area_overrides_and_refuses_missing_or_noise_samples(
     let common_image = blocks(&[
         UploadBlock {
             destination: 0x6c00,
-            payload: &[0, 0x80, 0, 0, 1, 0],
+            payload: Vec::from([0, 0x80, 0, 0, 1, 0]),
         },
         UploadBlock {
             destination: 0x6d00,
-            payload: &[0, 0x6e, 0, 0x6e],
+            payload: Vec::from([0, 0x6e, 0, 0x6e]),
         },
         UploadBlock {
             destination: 0x6e00,
-            payload: &sample,
+            payload: sample.to_vec(),
         },
     ]);
     let common = Upload::parse(&common_image).unwrap();
@@ -43,7 +43,7 @@ fn resource_lookup_observes_area_overrides_and_refuses_missing_or_noise_samples(
 fn assert_refused_instrument(common: &Upload, payload: &[u8], destination: u16) {
     let area_image = blocks(&[UploadBlock {
         destination,
-        payload,
+        payload: payload.to_vec(),
     }]);
     let area = Upload::parse(&area_image).unwrap();
     let mut resources = Resources::new(common, &area);

@@ -85,23 +85,23 @@ fn upload_must_fit_without_truncation_or_conflicting_destinations() {
     );
 }
 
-pub(super) struct UploadBlock<'a> {
+pub(super) struct UploadBlock {
     pub(super) destination: u16,
-    pub(super) payload: &'a [u8],
+    pub(super) payload: Vec<u8>,
 }
 
-fn block_bytes(block: &UploadBlock<'_>) -> Vec<u8> {
+fn block_bytes(block: &UploadBlock) -> Vec<u8> {
     [
         u16::try_from(block.payload.len())
             .unwrap()
             .to_le_bytes()
             .as_slice(),
         &block.destination.to_le_bytes(),
-        block.payload,
+        block.payload.as_slice(),
     ]
     .concat()
 }
 
-pub(super) fn blocks(entries: &[UploadBlock<'_>]) -> Vec<u8> {
+pub(super) fn blocks(entries: &[UploadBlock]) -> Vec<u8> {
     entries.iter().flat_map(block_bytes).chain([0; 4]).collect()
 }
