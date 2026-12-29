@@ -743,7 +743,7 @@ impl ShotBody {
     }
 }
 struct UpdatePass<'a, W> {
-    input: &'a UpdateInput,
+    input: UpdateInput,
     beam: &'a PowerBeam,
     missile: Option<&'a MissileContent>,
     rules: Rules,
@@ -781,9 +781,9 @@ impl<'a, W: World> UpdatePass<'a, W> {
     }
 
     fn tick(&mut self, state: &mut State, release: Release<'_>) -> ContactResult<(), W> {
-        let input = self.input;
-        update_spacing(&mut state.cooldown, input.mode, input.clock);
-        match (input.mode, input.clock) {
+        let UpdateInput { mode, clock, .. } = self.input;
+        update_spacing(&mut state.cooldown, mode, clock);
+        match (mode, clock) {
             (UpdateMode::ShotsOnly, _) => self.update_slots(state),
             (UpdateMode::CannonAndShots, CannonClock::Running) => {
                 self.launch_update(state, release)
@@ -1068,7 +1068,7 @@ fn expire_outside_view(
 pub struct BeamTurn<'a, W>(UpdatePass<'a, W>);
 impl<'a, W: World> BeamTurn<'a, W> {
     pub const fn new(
-        input: &'a UpdateInput,
+        input: UpdateInput,
         beam: &'a PowerBeam,
         rules: Rules,
         world: &'a mut W,
@@ -1094,7 +1094,7 @@ pub struct IntroFightTurn<'a, W> {
 }
 impl<'a, W: World> IntroFightTurn<'a, W> {
     pub const fn new(
-        input: &'a UpdateInput,
+        input: UpdateInput,
         content: &'a WeaponContent,
         rules: Rules,
         world: &'a mut W,
