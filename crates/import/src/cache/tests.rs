@@ -18,7 +18,10 @@ fn pinned_rom_installation_reads_back_and_replaces_a_damaged_cache() {
     std::fs::write(&file, &damaged).unwrap();
     assert_eq!(cache::load(&file).err(), Some(Fault::Fingerprint));
     std::fs::write(&file, body).unwrap();
-    assert!(matches!(cache::load(&file), Err(Fault::Decode(_))));
+    assert_eq!(
+        cache::load(&file).err(),
+        Some(Fault::Decode(canonical::DecodeError::UnexpectedEnd))
+    );
     install(&rom, &file).unwrap();
     assert!(cache::load(&file).unwrap().eq(&loaded));
 }
