@@ -658,7 +658,7 @@ impl RecordedTurn<TurnRow> {
             "{id} turn {step}: body draw"
         );
         assert_eq!(
-            Some(if ridley.roaring(content) {
+            Some(if ridley.is_roaring(content) {
                 Roaring::Roaring
             } else {
                 Roaring::Quiet

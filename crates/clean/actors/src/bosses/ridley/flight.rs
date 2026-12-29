@@ -378,7 +378,11 @@ pub(super) fn flown(position: Pair<Px>, fraction: Pair<u8>, steered: &Steered) -
         ..ROOM.y
     }
     .moved(position.y, fraction.y, speed.y);
-    let peak_speed = speed.x.0.unsigned_abs().max(speed.y.0.unsigned_abs());
+    let Pair {
+        x: Wrapping(across),
+        y: Wrapping(down),
+    } = speed;
+    let peak_speed = across.unsigned_abs().max(down.unsigned_abs());
     Moved {
         position: Pair {
             x: x.whole,

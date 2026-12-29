@@ -151,7 +151,7 @@ impl Shows {
             } else {
                 BodyMotion::Still
             },
-            roar: if ridley.roaring(content) {
+            roar: if ridley.is_roaring(content) {
                 RoarActivity::Roaring
             } else {
                 RoarActivity::Quiet
