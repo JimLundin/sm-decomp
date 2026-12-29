@@ -20,7 +20,7 @@ pub mod quake;
 pub mod room_cell;
 pub mod save_files;
 mod shape_fault;
-pub use shape_fault::ShapeFault;
+pub use shape_fault::ShapeError;
 pub mod suit;
 pub mod supplies;
 pub mod weapons;
@@ -398,10 +398,10 @@ impl GridCell {
 }
 
 impl TryFrom<Cell> for GridCell {
-    type Error = ShapeFault;
+    type Error = ShapeError;
 
     fn try_from(cell: Cell) -> Result<Self, Self::Error> {
-        Self::new(cell.x, cell.y).ok_or(ShapeFault::OutsideGrid)
+        Self::new(cell.x, cell.y).ok_or(ShapeError::OutsideGrid)
     }
 }
 

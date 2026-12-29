@@ -1,7 +1,7 @@
 use serde::de::IntoDeserializer;
 use serde::de::value::Error;
 
-use super::{Bounded, Carry, OutOfRange, add_words, byte_index, num, word_index};
+use super::{Bounded, Carry, RangeError, add_words, byte_index, num, word_index};
 
 fn load_byte<T: serde::de::DeserializeOwned>(number: u8) -> Result<T, Error> {
     T::deserialize(number.into_deserializer())
@@ -246,7 +246,7 @@ fn a_conversion_admits_the_range_and_names_what_it_refuses() {
     assert_eq!(u8::from(Bounded::<u8, 3, 9>::HIGHEST), 9);
     assert_eq!(
         Bounded::<num::NonZeroU16, 1, 65_535>::try_from(0),
-        Err(OutOfRange {
+        Err(RangeError {
             number: 0,
             min: 1,
             max: u16::MAX
@@ -254,7 +254,7 @@ fn a_conversion_admits_the_range_and_names_what_it_refuses() {
     );
     assert_eq!(
         Bounded::<u8, 3, 9>::try_from(10),
-        Err(OutOfRange {
+        Err(RangeError {
             number: 10,
             min: 3,
             max: 9

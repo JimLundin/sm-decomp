@@ -22,7 +22,7 @@ mod tile;
 pub use countdown::{
     BegunCountdown, Countdown, CountdownAge, CountdownAnswer, CountdownExpiry, CountdownInputs,
     CountdownPicture, CountdownPlace, CountdownRuns, FinishedFrames, PassageDraws, PicturePlace,
-    RejectedCountdown, StartTime, TimeLeft, UnsupportedFrame,
+    StartTime, TimeLeft, TimeLeftError, UnsupportedFrame,
 };
 pub use countdown_sprites::{CountdownArt, CountdownContribution, CountdownRefusal};
 pub use events::HudEvent;

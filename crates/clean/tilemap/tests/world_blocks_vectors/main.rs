@@ -550,7 +550,7 @@ struct RecordedCell {
 }
 
 impl TryFrom<VectorPoint<u16>> for RecordedCell {
-    type Error = types::ShapeFault;
+    type Error = types::ShapeError;
 
     fn try_from(at: VectorPoint<u16>) -> Result<Self, Self::Error> {
         GridCell::try_from(at.pair()).map(|cell| Self { cell })

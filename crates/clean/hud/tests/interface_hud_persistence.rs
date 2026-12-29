@@ -5,9 +5,8 @@ use hud::{
     Ammo, BegunCountdown, CancelButton, ClickContext, ColourSet, Controls, Countdown, CountdownAge,
     CountdownInputs, CountdownPlace, CountdownRuns, Dropped, FinishedFrames, Flip, FrameCount,
     FrameInputs, Grid, HerMap, HudEvent, HudGrid, HudPictures, HudState, Icons, Look, MapCellSet,
-    MiniMapInputs, MiniMapPower, MovedBy, Pair, Picture, RejectedCountdown, Room, Rules,
-    SelectButton, Selectable, Selection, Shown, StartTime, StockAtStart, Tile, TimeLeft,
-    UnsupportedFrame,
+    MiniMapInputs, MiniMapPower, MovedBy, Pair, Picture, Room, Rules, SelectButton, Selectable,
+    Selection, Shown, StartTime, StockAtStart, Tile, TimeLeft, TimeLeftError, UnsupportedFrame,
 };
 use sound::{
     CueAllowance, CueId, CueQueue, EffectBank, EffectBankRow, EffectDisposition, EffectOccasion,
@@ -482,16 +481,13 @@ fn a_begun_countdown_round_trips_and_its_parts_keep_their_ranges() {
     assert_eq!(restore(control.clone()), control);
     assert_eq!(
         CountdownAge::try_from(97),
-        Err(types::bounded::OutOfRange {
+        Err(types::bounded::RangeError {
             number: 97,
             min: 0,
             max: 96
         })
     );
-    assert_eq!(
-        TimeLeft::try_from(600_000),
-        Err(RejectedCountdown::TimeTooLong)
-    );
+    assert_eq!(TimeLeft::try_from(600_000), Err(TimeLeftError::TimeTooLong));
     for outside in [
         Pair {
             x: 220 * 256 + 1,
@@ -504,7 +500,7 @@ fn a_begun_countdown_round_trips_and_its_parts_keep_their_ranges() {
     ] {
         assert_eq!(
             CountdownPlace::try_from(outside),
-            Err(RejectedCountdown::PlaceOffSlide),
+            Err(TimeLeftError::PlaceOffSlide),
             "{outside:?}"
         );
     }
@@ -515,7 +511,7 @@ fn colour_sets_and_pictures_keep_their_ranges() {
     for invalid in [8, 255] {
         assert_eq!(
             ColourSet::try_from(invalid),
-            Err(types::bounded::OutOfRange {
+            Err(types::bounded::RangeError {
                 number: u16::from(invalid),
                 min: 0,
                 max: 7
@@ -526,7 +522,7 @@ fn colour_sets_and_pictures_keep_their_ranges() {
     for invalid in [1024, 65535] {
         assert_eq!(
             Picture::try_from(invalid),
-            Err(types::bounded::OutOfRange {
+            Err(types::bounded::RangeError {
                 number: invalid,
                 min: 0,
                 max: 1023

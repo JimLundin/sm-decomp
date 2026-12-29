@@ -4053,7 +4053,7 @@ fn damage_and_holds_accept_zero_and_the_signed_nonnegative_limit() {
         assert_eq!(Damage::try_from(value).unwrap().get(), value);
         assert_eq!(FrameHold::try_from(value).unwrap().get(), value);
     }
-    let expected = types::bounded::OutOfRange {
+    let expected = types::bounded::RangeError {
         number: 32768,
         min: 0,
         max: 32767,
