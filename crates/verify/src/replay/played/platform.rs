@@ -5,7 +5,7 @@ use crate::source;
 use data::assets::art::BackgroundPriority;
 use game::production::played::{ShaftBackground, room_video::RoomVideo};
 use game::state::video::{BgMode, CgramWord, Layer};
-use oracle_record::{Cut, FrameRecord, NmiKind, PadPoll};
+use oracle_record::{Cut, FrameRecord, Nmi, NmiKind, PadPoll};
 use rooms::doors::LAST_ARRIVING;
 use rooms::doors::{Doors, Passage, PassageSounds, PassageWork, Phase, WorkFrames};
 use rooms::shaft_entry::state::{ScreenLines, ViewSplit};
@@ -115,17 +115,21 @@ pub(crate) enum ActorFetch {
 
 pub(crate) fn actor_fetch(record: &FrameRecord) -> ActorFetch {
     match record.cut {
-        Cut::NmiReturn(nmi) if matches!(nmi.interrupted_pc, 0x00a0_8a7f..=0x00a0_8a87) => {
-            let ahead = match nmi.interrupted_pc {
+        Cut::NmiReturn(Nmi {
+            interrupted_pc: pc @ 0x00a0_8a7f..=0x00a0_8a87,
+            ..
+        }) => {
+            let ahead = match pc {
                 0x00a0_8a83 => 2,
                 0x00a0_8a84 | 0x00a0_8a85 => 1,
                 _ => 0,
             };
             ActorFetch::Clearing(usize::from(record.cpu.x).saturating_add(ahead).div_ceil(64))
         }
-        Cut::NmiReturn(nmi) if matches!(nmi.interrupted_pc, 0x00a0_8aa9..=0x00a0_8ab0) => {
-            ActorFetch::Graphics
-        }
+        Cut::NmiReturn(Nmi {
+            interrupted_pc: 0x00a0_8aa9..=0x00a0_8ab0,
+            ..
+        }) => ActorFetch::Graphics,
         Cut::NmiReturn(_) | Cut::VblankWithoutNmi | Cut::NmiStillRunning { .. } => {
             ActorFetch::Place
         }
@@ -191,25 +195,27 @@ const MUSIC_ENTRIES: usize = 8;
 
 fn music_waiting(wram: &[u8]) -> Result<sound::MusicWaiting, Outcome> {
     let bad = || data_failure(None, "played music queue");
-    let mut timers = wram
+    let timers = wram
         .get(MUSIC_TIMERS..)
         .and_then(|queue| queue.as_chunks::<2>().0.get(..MUSIC_ENTRIES))
-        .ok_or_else(bad)?
-        .iter()
-        .copied()
-        .map(u16::from_le_bytes)
-        .collect::<Vec<u16>>();
-    if word(wram, MUSIC_TIMER)? == 1 {
-        let start = usize::from(word(wram, MUSIC_QUEUE_START)? / 2) % MUSIC_ENTRIES;
-        if let Some(leaving) = timers.get_mut(start) {
-            *leaving = 0;
-        }
-    }
-    Ok(if timers.iter().all(|&timer| timer == 0) {
-        sound::MusicWaiting::Ready
+        .ok_or_else(bad)?;
+    let leaving = if word(wram, MUSIC_TIMER)? == 1 {
+        Some(usize::from(word(wram, MUSIC_QUEUE_START)? / 2) % MUSIC_ENTRIES)
     } else {
-        sound::MusicWaiting::Pending
-    })
+        None
+    };
+    Ok(
+        if timers
+            .iter()
+            .map(|&timer| u16::from_le_bytes(timer))
+            .enumerate()
+            .all(|(at, timer)| timer == 0 || Some(at) == leaving)
+        {
+            sound::MusicWaiting::Ready
+        } else {
+            sound::MusicWaiting::Pending
+        },
+    )
 }
 
 pub(crate) fn music_reply(wram: &[u8]) -> Result<sound::MusicReply, Outcome> {
@@ -275,13 +281,11 @@ mod tests;
 pub(crate) fn shaft_background(record: &FrameRecord, doors: &Doors) -> ShaftBackground {
     if is_fetch_active(doors) {
         match record.nmi().map(|nmi| nmi.interrupted_pc) {
-            Some(0x0082_e06b | 0x0082_e06e)
-                if matches!(
-                    word(&record.wram, source::DOOR_VRAM_UPDATE_DEST),
-                    Ok(0x5880)
-                ) =>
-            {
-                ShaftBackground::EffectsPrepared
+            Some(0x0082_e06b | 0x0082_e06e) => {
+                match word(&record.wram, source::DOOR_VRAM_UPDATE_DEST) {
+                    Ok(0x5880) => ShaftBackground::EffectsPrepared,
+                    Ok(_) | Err(_) => ShaftBackground::Pending,
+                }
             }
             Some(0x0082_e591) => ShaftBackground::EffectsTransferred,
             Some(0x0082_e526 | 0x0082_e529) => ShaftBackground::BackgroundTransferred,

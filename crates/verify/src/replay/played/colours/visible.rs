@@ -149,20 +149,24 @@ fn held_room_colours_compare_light_from_fetched_slots() -> Result<(), Outcome> {
     let mut rows = open_rows(&sources, &lock, "chain-any-0006-E0B5")?;
     for cut in [1618, 1690] {
         let record = rows.record(cut)?;
-        let original = std::array::from_fn(|slot| CgramWord(record.cgram[slot]));
+        let recorded: &[u16; render::PALETTE_SLOTS] = record
+            .cgram
+            .as_ref()
+            .try_into()
+            .expect("a recorded palette holds every slot");
+        let original = recorded.map(CgramWord);
         let check = |published: &[CgramWord; render::PALETTE_SLOTS]| {
             super::compare_publication(&record, published, cut)
         };
         check(&original)?;
         let seen = shown(&record)?;
-        let mut changed = original;
         let (spare, _) = seen
             .iter()
             .enumerate()
             .find(|&(slot, &sample)| sample == Sample::Unused && slot > 128 && slot % 16 != 0)
             .unwrap();
-        changed[spare].0 ^= 1;
-        check(&changed)?;
+        let spare_changed = flipped(&original, spare, 1);
+        check(&spare_changed)?;
         let Some((slot, _)) = seen
             .iter()
             .enumerate()
@@ -172,11 +176,11 @@ fn held_room_colours_compare_light_from_fetched_slots() -> Result<(), Outcome> {
             assert_eq!(cut, 1690);
             continue;
         };
-        changed[slot].0 ^= 0x8000;
-        check(&changed)?;
-        changed[slot].0 ^= 1;
+        let unlit = flipped(&spare_changed, slot, 0x8000);
+        check(&unlit)?;
+        let recoloured = flipped(&unlit, slot, 1);
         assert_eq!(
-            check(&changed),
+            check(&recoloured),
             Err(Outcome::Difference {
                 cut,
                 field: "doors.colours.published".into()
@@ -184,4 +188,22 @@ fn held_room_colours_compare_light_from_fetched_slots() -> Result<(), Outcome> {
         );
     }
     Ok(())
+}
+
+#[cfg(test)]
+fn flipped(
+    words: &[game::state::video::CgramWord; render::PALETTE_SLOTS],
+    slot: usize,
+    bits: u16,
+) -> [game::state::video::CgramWord; render::PALETTE_SLOTS] {
+    use game::state::video::CgramWord;
+    let flipped: Vec<CgramWord> = words
+        .iter()
+        .enumerate()
+        .map(|(at, &CgramWord(word))| CgramWord(word ^ if at == slot { bits } else { 0 }))
+        .collect();
+    flipped
+        .as_slice()
+        .try_into()
+        .expect("a palette keeps every slot")
 }

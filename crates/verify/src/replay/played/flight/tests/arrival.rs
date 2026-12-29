@@ -209,10 +209,14 @@ fn arrival_holds_the_outgoing_picture_until_the_room_is_ready() -> Result<(), Ou
         crate::replay::music_request::bank()?,
     );
     let scoped = |first| {
-        let mut palette = Palette(std::array::repeat(colour(16)));
-        palette.0[FIRST_UNFILLED] = colour(first);
-        palette.0[SECOND_UNFILLED] = colour(11);
-        RoomGoal::Seeded(Box::new(palette))
+        let colours = (0..render::PALETTE_SLOTS)
+            .map(|slot| match slot {
+                FIRST_UNFILLED => colour(first),
+                SECOND_UNFILLED => colour(11),
+                _ => colour(16),
+            })
+            .collect::<Vec<Colour>>();
+        RoomGoal::Seeded(Box::new(Palette::try_from(colours).unwrap()))
     };
     for (goal, outgoing, loaded, [left, right]) in [
         (RoomGoal::Fresh, 3, 7, [0, 0]),
@@ -228,12 +232,12 @@ fn arrival_holds_the_outgoing_picture_until_the_room_is_ready() -> Result<(), Ou
             Production::seed_flight(start.owners, start.frame, assets.clone()).unwrap();
         run.played.after_flight(&mut seeded).unwrap();
         assert_eq!(seeded.station(), None, "seeded.station() must be None");
-        assert!(
+        assert_eq!(
             seeded
                 .restore_from(&seeded.save().unwrap())
                 .unwrap()
-                .station()
-                .is_none()
+                .station(),
+            None
         );
 
         run.production = enter(&flight, &assets, goal, colour(outgoing))?;
