@@ -140,7 +140,12 @@ fn expected(wram: &[u8], visit: Visit, cut: u64) -> Result<ExpectedCut, Outcome>
         _ => Err(sender_failure(cut)),
     }?;
     let sounds = permission(wram)?;
-    let offer = if visit == Visit::None {
+    let offer = shaft_offer(visit, sounds);
+    observations(sounds, &queue, &progress, OfferLine { offer, request })
+}
+
+fn shaft_offer(visit: Visit, sounds: Sounds) -> Option<ShaftOffer> {
+    if visit == Visit::None {
         None
     } else {
         let permission = match sounds {
@@ -152,8 +157,7 @@ fn expected(wram: &[u8], visit: Visit, cut: u64) -> Result<ExpectedCut, Outcome>
             allowance: CueAllowance::Six,
             permission,
         })
-    };
-    observations(sounds, &queue, &progress, OfferLine { offer, request })
+    }
 }
 
 fn actual(state: &SenderCheckpoint, offers: &[EffectOfferResult]) -> Result<ExpectedCut, Outcome> {
