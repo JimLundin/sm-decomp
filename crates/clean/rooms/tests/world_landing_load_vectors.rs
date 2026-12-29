@@ -738,7 +738,12 @@ fn run_vector(vector: &Vector) {
     match &vector.after {
         Expected::Observed(after) => check_observed(vector, after, &run),
         Expected::Unsupported => {
-            assert_eq!(run.unsupported, Some(Unsupported), "{}: result", vector.id);
+            assert_eq!(
+                run.unsupported,
+                Some(Unsupported::UnreadableSprites),
+                "{}: result",
+                vector.id
+            );
         }
     }
 }

@@ -257,7 +257,7 @@ fn progress(
     match rooms::landing_load::accept(load, content, bytes) {
         Ok(Acceptance::Accepted) => Ok(()),
         Ok(Acceptance::Refused) => Err(Fault::Work),
-        Err(rooms::landing_load::Unsupported) => Err(Fault::SpriteContent),
+        Err(rooms::landing_load::Unsupported::UnreadableSprites) => Err(Fault::SpriteContent),
     }
 }
 
