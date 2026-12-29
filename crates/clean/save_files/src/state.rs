@@ -137,8 +137,6 @@ pub enum MoveDirection {
     Right,
 }
 
-pub type DirectionBindings = EnumMap<MoveDirection, Binding>;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Stored<T> {
     Known(T),
@@ -150,7 +148,7 @@ pub struct PlayerProfile {
     pub owned: Gear,
     pub in_use: Gear,
     pub controls: ControlBindings,
-    pub directions: DirectionBindings,
+    pub directions: EnumMap<MoveDirection, Binding>,
     pub settings: Settings,
     pub energy: Stock,
     pub reserves: Stock,
