@@ -1024,10 +1024,8 @@ fn every_vector_passes() {
         ids: BTreeSet::new(),
         carried: BTreeMap::new(),
     };
-    let _ = vector_file::check_cases(Vec::from_iter(
-        vectors.iter().map(|vector| run.case(vector, &predecessors)),
-    ))
-    .expect("every vector case passes");
+    let _ = vector_file::check_cases(vectors.iter().map(|vector| run.case(vector, &predecessors)))
+        .expect("every vector case passes");
 }
 
 struct VectorRun {
@@ -1347,10 +1345,8 @@ fn contents_differences(step: &ContentsStep, exports: &Exports) -> Vec<String> {
 fn every_contents_step_offers_each_opportunity_once() {
     let steps = vector_file().contents_step;
     let mut previous = None;
-    let _ = vector_file::check_cases(Vec::from_iter(
-        steps.iter().map(|step| contents_case(step, &mut previous)),
-    ))
-    .expect("every vector case passes");
+    let _ = vector_file::check_cases(steps.iter().map(|step| contents_case(step, &mut previous)))
+        .expect("every vector case passes");
 }
 
 fn contents_case(step: &ContentsStep, previous: &mut Option<Doors>) -> Result<(), String> {

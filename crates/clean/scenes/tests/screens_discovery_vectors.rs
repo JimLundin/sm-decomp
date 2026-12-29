@@ -1032,13 +1032,13 @@ fn load() -> DiscoveryVectors {
 #[test]
 fn every_vector_passes() {
     let loaded = load();
-    let _ = vector_file::check_cases(Vec::from_iter(
+    let _ = vector_file::check_cases(
         loaded
             .file
             .vector
             .iter()
             .map(|vector| checked_case(vector, &loaded)),
-    ))
+    )
     .expect("every vector case passes");
 }
 

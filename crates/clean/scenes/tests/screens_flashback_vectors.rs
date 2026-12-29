@@ -781,12 +781,12 @@ fn vectors() -> VectorFile {
 #[test]
 fn every_vector_passes() {
     let content = reference_content();
-    let _ = vector_file::check_cases(Vec::from_iter(
+    let _ = vector_file::check_cases(
         vectors()
             .vector
             .iter()
             .map(|vector| check(vector, &content)),
-    ))
+    )
     .expect("every vector case passes");
 }
 

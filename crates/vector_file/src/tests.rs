@@ -51,10 +51,10 @@ fn error_contains(error: &str, expected: &str) -> Result<(), String> {
 fn checks_each_case_once_and_in_order() {
     let ids = ["first", "second", "third"];
     let mut checked = Vec::new();
-    let count = super::check_cases(Vec::from_iter(ids.into_iter().map(|id| {
+    let count = super::check_cases(ids.into_iter().map(|id| {
         checked.push(id);
         super::case_result(id, &[])
-    })));
+    }));
     assert_eq!(count, Ok(3));
     assert_eq!(checked, ids);
 }
@@ -69,7 +69,7 @@ fn groups_all_mismatches_by_case_and_counts_failed_cases() {
         super::case_result("second", &[]),
         super::case_result("third", &["time differs".into()]),
     ];
-    let message = super::check_cases(Vec::from(cases)).unwrap_err();
+    let message = super::check_cases(cases).unwrap_err();
     assert_eq!(
         message,
         "2 of 3 cases failed:\nfirst:\nposition differs\nframe differs\nthird:\ntime differs"
