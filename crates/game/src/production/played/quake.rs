@@ -7,7 +7,7 @@ pub(in crate::production) const AT_ARRIVAL: State = State {
 };
 
 pub(super) const fn stop(quake: &mut State) {
-    effects::quake::start_or_stop(quake, ShakeOrder::Stop);
+    effects::quake::follow_order(quake, ShakeOrder::Stop);
 }
 
 pub(super) fn update(quake: &mut State) -> Result<Effects, Fault> {

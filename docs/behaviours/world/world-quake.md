@@ -246,7 +246,7 @@ missed or duplicated phase advance.
 - [src/quake.rs](../../../crates/clean/effects/src/quake.rs)
   - `QuietQuakePhase` (`QuakePhase`, `step`)
   - `ShakeCountsDown` (`Shake`, `counted_down`, `felt_shake`, `step`, `update`)
-  - `ShakeStarts` (`Shake`, `ShakeOrder`, `start_or_stop`)
+  - `ShakeStarts` (`Shake`, `ShakeOrder`, `follow_order`)
   - `ShakenActors` (`ACTOR_SHAKE_FRAMES`, `Part`, `Reached`, `drawn_offset`, `effects`,
     `felt_shake`, `reached`)
   - `ShakenLayers` (`Axis`, `FRAMES_EACH_WAY`, `Part`, `Reached`, `SWING_CYCLE`, `axes`, `effects`,

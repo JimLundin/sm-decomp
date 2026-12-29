@@ -561,7 +561,7 @@ impl Population<'_> {
         owners.resume_random(shared_random::RandomNumber(frame.random));
         let mut quake = room.quake;
         if let Some(under_way) = frame.shake {
-            effects::quake::start_or_stop(&mut quake, ceres_doors::order(under_way.start)?);
+            effects::quake::follow_order(&mut quake, ceres_doors::order(under_way.start)?);
         }
         let mut shaft = station.escape_shaft.clone();
         let overlay = population.overlay;
