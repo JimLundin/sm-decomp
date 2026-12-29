@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use types::{bounded::Bounded, bounded_quantity};
 
+use crate::RejectedContent;
+
 bounded_quantity! {
     pub struct Colour(Bounded<u16, 0, LAST_COLOUR>) as u16;
 }
@@ -42,13 +44,13 @@ pub const PALETTE_SLOTS: usize = 256;
 pub struct Palette(pub [Colour; PALETTE_SLOTS]);
 
 impl TryFrom<Vec<Colour>> for Palette {
-    type Error = &'static str;
+    type Error = RejectedContent;
 
     fn try_from(colours: Vec<Colour>) -> Result<Self, Self::Error> {
         colours
             .try_into()
             .map(Self)
-            .map_err(|_| "palette must have 256 colours")
+            .map_err(|_| RejectedContent::PaletteLength)
     }
 }
 
@@ -237,7 +239,7 @@ impl Palette {
         Ok(())
     }
 
-    pub fn lay_over_sprite_set(&mut self, set: SpriteSet, colours: &SeenColours) {
+    pub fn lay_sprite_set(&mut self, set: SpriteSet, colours: &SeenColours) {
         self.lay_where_shown(
             ShownColours::of_set(ActorSet::Sprite(set)),
             colours.colours(),

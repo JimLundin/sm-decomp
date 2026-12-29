@@ -181,7 +181,7 @@ fn leaving(rules: Rules) -> FadeRow {
             restart: FadeCount::from(rules.leave_pace.get()),
             due: Due::AtOne,
         },
-        at_end: AtEnd::CountLeftAtBlack,
+        at_end: AtEnd::BlackCountsDown,
     }
 }
 

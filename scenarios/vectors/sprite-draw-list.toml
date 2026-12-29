@@ -3,14 +3,14 @@
 # used and the reference table of 128 slots (the sprite budget's reference rules).
 #
 # `order`: the frame's layers, front first. A layer is one of "countdown", "actors_during_turns",
-#   "effects", "bursts", "actor_shots_in_front", "actor_shots_behind", { actors = n } (n 0 to 7),
+#   "effects", "bursts", "actor_shots_ahead", "actor_shots_behind", { actors = n } (n 0 to 7),
 #   "samus", "samus_shots", "actors_last", "held_samus", "scene_objects".
 # `figures`: each figure's pieces in order, `{ x, y, picture }` with `size = "small"`, `row = 0`,
 #   `priority = 0` and `flip = "none"` unless given; `count = n` stands for n equal pieces.
 # `requests`, in the order the domains give them, each `{ layer, figure, place = { x, y },
 #   placing, clip }` with `rank = 0`, `colours = "own"`, `base = 0` and no window unless given:
 #   placing "wrapping" | "capped" | "lone"; clip "wraps" | "parks" |
-#   "sinks" | "sinks_with_column_carry" | { leaves_out = { from = a, to = b } };
+#   "sinks" | "sinks_carrying_column" | { leaves_out = { from = a, to = b } };
 #   colours "own" | { replaced = r } | { joined = r }; base an art base 0 to 511;
 #   window { rows = { from, to } } with `columns = { from, to }` when it bounds columns.
 # `sprites`: each placed piece in the order the frame places it, `{ request, at = s | beyond = k,
@@ -394,8 +394,8 @@ figures = { a = [
   { x = 5, y = 0, picture = 3, size = "large" },
 ], b = [{ x = 5, y = 0, picture = 4, size = "large" }] }
 requests = [
-  { layer = { actors = 2 }, figure = "a", place = { x = -10, y = 100 }, placing = "wrapping", clip = "sinks_with_column_carry" },
-  { layer = { actors = 2 }, rank = 1, figure = "b", place = { x = 100, y = 100 }, placing = "wrapping", clip = "sinks_with_column_carry" },
+  { layer = { actors = 2 }, figure = "a", place = { x = -10, y = 100 }, placing = "wrapping", clip = "sinks_carrying_column" },
+  { layer = { actors = 2 }, rank = 1, figure = "b", place = { x = 100, y = 100 }, placing = "wrapping", clip = "sinks_carrying_column" },
 ]
 sprites = [
   { request = 0, at = 0, column = 507, row = 100, picture = 1 },
@@ -412,7 +412,7 @@ entries = ["SpritePiecesSink"]
 order = [{ actors = 2 }]
 figures = { a = [{ x = 0, y = 55, picture = 1, size = "large" }, { x = 0, y = 55, picture = 2 }] }
 requests = [
-  { layer = { actors = 2 }, figure = "a", place = { x = -10, y = 200 }, placing = "wrapping", clip = "sinks_with_column_carry" },
+  { layer = { actors = 2 }, figure = "a", place = { x = -10, y = 200 }, placing = "wrapping", clip = "sinks_carrying_column" },
 ]
 sprites = [
   { request = 0, at = 0, column = 502, row = 240, picture = 1, size = "large" },
@@ -657,7 +657,7 @@ id = "C-order-gameplay"
 source = "constructed"
 entries = ["SpriteLayersInFrameOrder"]
 order = [
-  "actors_during_turns", "countdown", "effects", "bursts", "actor_shots_in_front",
+  "actors_during_turns", "countdown", "effects", "bursts", "actor_shots_ahead",
   { actors = 0 }, { actors = 1 }, { actors = 2 }, "samus", "samus_shots",
   { actors = 3 }, { actors = 4 }, { actors = 5 }, "actor_shots_behind",
   { actors = 6 }, { actors = 7 }, "actors_last",
@@ -672,7 +672,7 @@ requests = [
   { layer = "samus_shots", figure = "a", place = { x = 5, y = 0 }, placing = "wrapping", clip = "wraps" },
   { layer = "samus", figure = "a", place = { x = 6, y = 0 }, placing = "wrapping", clip = "wraps" },
   { layer = { actors = 0 }, figure = "a", place = { x = 7, y = 0 }, placing = "wrapping", clip = "wraps" },
-  { layer = "actor_shots_in_front", figure = "a", place = { x = 8, y = 0 }, placing = "wrapping", clip = "wraps" },
+  { layer = "actor_shots_ahead", figure = "a", place = { x = 8, y = 0 }, placing = "wrapping", clip = "wraps" },
   { layer = "bursts", figure = "a", place = { x = 9, y = 0 }, placing = "wrapping", clip = "wraps" },
   { layer = "effects", figure = "a", place = { x = 10, y = 0 }, placing = "wrapping", clip = "wraps" },
   { layer = "countdown", figure = "a", place = { x = 11, y = 0 }, placing = "capped", clip = "parks" },

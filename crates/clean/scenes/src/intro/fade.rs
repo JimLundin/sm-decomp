@@ -18,7 +18,7 @@ pub(crate) const SLOW_BRIGHTENS: FadeRow = FadeRow {
 
 pub(crate) const SLOW_DARKENS: FadeRow = FadeRow {
     way: Way::Darken,
-    at_end: AtEnd::CountLeftAtBlack,
+    at_end: AtEnd::BlackCountsDown,
     ..SLOW_BRIGHTENS
 };
 

@@ -8,6 +8,7 @@ pub mod light;
 mod palette;
 pub mod piece;
 pub mod plane;
+mod rejected;
 pub mod sprite;
 
 pub use cinematic::CinematicView;
@@ -15,3 +16,4 @@ pub use palette::{
     ActorOwner, ActorSet, Colour, ColourOwner, NoOwnerSet, OwnerSets, PALETTE_SLOTS, Palette,
     Palettes, ROW_COLOURS, RowColours, SEEN_COLOURS, SeenColours, SpriteSet, TileColours, TileSet,
 };
+pub use rejected::RejectedContent;

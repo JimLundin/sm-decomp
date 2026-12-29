@@ -130,7 +130,7 @@ finished publication is 283. Running includes
 unfinished and finished work at 306 and 333. Flight begins with setup lag on 1005,
 following the station end at 1004. The first flight frame finishes on 1014.
 
-Game currently selects `ShipAndSprites` in `station_opening` on setup, including stalled
+Game currently selects `ShipWithSprites` in `station_opening` on setup, including stalled
 setup. `display::opening` selects the affine plane with objects and no secondary screen
 in staged and committed registers, under forced blank. The stage becomes running when
 setup completes, so later cuts go through the station's own picture publication.

@@ -46,7 +46,7 @@ mod rules {
                     restart: FadeCount::from(self.leave_pace.get()),
                     due: Due::AtOne,
                 },
-                at_end: AtEnd::CountLeftAtBlack,
+                at_end: AtEnd::BlackCountsDown,
             }
         }
     }

@@ -66,7 +66,7 @@ placement, and live terrain cells supply resolved geometry. See
 [DoorCells][door-cells] and [SlopeCells][slope-cells].
 
 `light::Levels` is a checked fade row input. The saved light has a `Level` and the saved fade
-count has a `FadeCount`. The `CountLeftAtBlack` row still leaves 255 when it reads a count of 0.
+count has a `FadeCount`. The `BlackCountsDown` row still leaves 255 when it reads a count of 0.
 
 ### Declaring a checked quantity
 

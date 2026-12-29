@@ -1,12 +1,14 @@
 use serde::{Deserialize, Serialize};
 
+use crate::RejectedContent;
+
 pub(super) const PLANE_COLUMNS: u16 = 512;
 const HALF_PLANE_COLUMNS: i16 = 0_i16.midpoint(PLANE_COLUMNS.cast_signed());
 const LEAST_PIECE_X: i16 = -HALF_PLANE_COLUMNS;
 const GREATEST_PIECE_X: i16 = HALF_PLANE_COLUMNS.strict_sub(1);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "(i16, i8)", into = "(i16, i8)")]
+#[serde(try_from = "OffsetFields")]
 pub struct PieceOffset {
     x: i16,
     y: i8,
@@ -48,16 +50,17 @@ impl PieceOffset {
     }
 }
 
-impl TryFrom<(i16, i8)> for PieceOffset {
-    type Error = &'static str;
-
-    fn try_from((x, y): (i16, i8)) -> Result<Self, Self::Error> {
-        Self::new(x, y).ok_or("a piece's x offset must be -256 to 255")
-    }
+#[derive(Deserialize)]
+#[serde(rename = "PieceOffset")]
+struct OffsetFields {
+    x: i16,
+    y: i8,
 }
 
-impl From<PieceOffset> for (i16, i8) {
-    fn from(offset: PieceOffset) -> Self {
-        (offset.x, offset.y)
+impl TryFrom<OffsetFields> for PieceOffset {
+    type Error = RejectedContent;
+
+    fn try_from(OffsetFields { x, y }: OffsetFields) -> Result<Self, Self::Error> {
+        Self::new(x, y).ok_or(RejectedContent::PieceOffPlane)
     }
 }

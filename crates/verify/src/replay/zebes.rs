@@ -665,7 +665,7 @@ fn observed_view(current: &FrameRecord) -> Result<ZebesView, Outcome> {
     match byte(current, 0x0055)? {
         1 => Ok(ZebesView::MosaicPage),
         _ => Ok(match byte(current, 0x0069)? {
-            17 => ZebesView::ShipAndSprites,
+            17 => ZebesView::ShipWithSprites,
             _ => ZebesView::SpritesOnly,
         }),
     }

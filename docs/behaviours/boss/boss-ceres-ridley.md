@@ -3573,7 +3573,7 @@ numbered as the tip's look.
   no pieces. Inside → offer it at the unadjusted origin `p`. This admits −129
   and excludes 383 when the addition carries [RP-body-cull, RP-body-gone,
   RP-body-part-window].
-- An admitted part uses `SinksWithColumnCarry` and `Wrapping`. Its pieces
+- An admitted part uses `SinksCarryingColumn` and `Wrapping`. Its pieces
   keep their positions and settings through the same draw-list rules as other
   extended actor figures. Offer one request per part in content order. The next
   part starts at the cursor its preceding part left

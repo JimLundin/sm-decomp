@@ -188,7 +188,7 @@ fn a_darkening_fade_awaits_blank_black() {
 
 #[test]
 fn a_step_at_black_leaves_the_count_one_less() {
-    let left_at_black = paced(Way::Darken, 2, Due::AtOne, AtEnd::CountLeftAtBlack);
+    let left_at_black = paced(Way::Darken, 2, Due::AtOne, AtEnd::BlackCountsDown);
     let lit_black = ScreenLight::Lit(Level::BLACK);
     assert_eq!(
         fade(lit_black, FadeCount::ONE, left_at_black),

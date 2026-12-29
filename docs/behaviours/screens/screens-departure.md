@@ -153,7 +153,7 @@ platform keeps the existing picture losslessly across the integration boundary.
 - switch: Fixed
 - During the dark opening, the display stays black with its carried view. Dark work
   selects no new view [R-dispatch-242, R-dark-243, D-view-dark].
-- At the start of a setup cut, select `ShipAndSprites` with no secondary
+- At the start of a setup cut, select `ShipWithSprites` with no secondary
   layers. The screen remains blank, including on unfinished setup cuts. A completed
   setup cut can publish the scene's prepared picture while the scene still holds blank
   [R-setup-251, R-setup-283, D-view-setup-holds, D-view-setup-finishes].

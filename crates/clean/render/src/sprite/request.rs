@@ -4,6 +4,7 @@ use types::Pair;
 use super::figure::SpriteFigure;
 use super::look::{SpriteArtBase, SpriteColours};
 use super::order::{SpriteLayer, SpriteRank};
+use crate::RejectedContent;
 use crate::budget::Placing;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,10 +47,10 @@ struct SpanEndpoints {
 }
 
 impl TryFrom<SpanEndpoints> for SpriteSpan {
-    type Error = &'static str;
+    type Error = RejectedContent;
 
     fn try_from(span: SpanEndpoints) -> Result<Self, Self::Error> {
-        Self::new(span.from, span.to).ok_or("a sprite span has ordered endpoints")
+        Self::new(span.from, span.to).ok_or(RejectedContent::UnorderedSpan)
     }
 }
 
@@ -60,7 +61,7 @@ pub enum SpriteClip {
     LeavesOut(SpriteSpan),
     Parks,
     Sinks,
-    SinksWithColumnCarry,
+    SinksCarryingColumn,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

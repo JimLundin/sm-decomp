@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use types::ContactBoxOffsets;
 
 use super::look::SpriteLook;
+use crate::RejectedContent;
 use crate::budget::{Pieces, TooManyPieces};
 use crate::piece::PieceOffset;
 
@@ -72,10 +73,9 @@ struct FigureContent {
 }
 
 impl TryFrom<FigureContent> for SpriteFigure {
-    type Error = &'static str;
+    type Error = RejectedContent;
 
     fn try_from(content: FigureContent) -> Result<Self, Self::Error> {
-        Self::new(content.pieces, content.contact_boxes)
-            .ok_or("a figure holds at most 65,535 pieces")
+        Self::new(content.pieces, content.contact_boxes).ok_or(RejectedContent::FigureTooLarge)
     }
 }
