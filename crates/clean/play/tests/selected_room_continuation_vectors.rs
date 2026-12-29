@@ -3,7 +3,7 @@
 use core::num::Wrapping;
 use hud::{
     Countdown, CountdownAnswer, CountdownExpiry, CountdownPicture, Dropped, FrameOutputs, HudState,
-    MapCellSet, MiniMapWake, NewArea, OutOfPlayInputs, PassageDraws, Selection,
+    MapCellSet, MiniMapWake, NewArea, PassageDraws, PassageInputs, Selection,
 };
 use play::{
     HudSample, OrdinaryDoors, OrdinaryRoom, OrdinarySamples, PassageRoom, PassageSamples,
@@ -640,7 +640,7 @@ const PAD_AIM: Aim = Aim::Down;
 
 impl PassageRoom for PassageReceivers {
     type Pad = PadReading;
-    type Hud = OutOfPlayInputs;
+    type Hud = PassageInputs;
 
     fn jump_history(&mut self, player: &mut player::State, report: &Report) {
         self.seen.push(PassageSeen {
@@ -665,14 +665,14 @@ impl PassageRoom for PassageReceivers {
         reading
     }
 
-    fn hud(&mut self, report: &Report) -> OutOfPlayInputs {
+    fn hud(&mut self, report: &Report) -> PassageInputs {
         self.seen.push(PassageSeen {
             visit: Visit::Hud,
             position: None,
             report: report.clone(),
         });
-        OutOfPlayInputs {
-            mini_map_turned_on: MiniMapWake::TurnOn,
+        PassageInputs {
+            mini_map_wake: MiniMapWake::TurnOn,
             new_area: NewArea::Entered(Box::new(self.entered_cells)),
             dropped: Dropped::Nothing,
             doors_draw: PassageDraws::Countdown,
@@ -752,8 +752,8 @@ fn check_passage(row: &PassageVector) {
     );
     assert_eq!(
         hud,
-        OutOfPlayInputs {
-            mini_map_turned_on: MiniMapWake::TurnOn,
+        PassageInputs {
+            mini_map_wake: MiniMapWake::TurnOn,
             new_area: NewArea::Entered(Box::new(entered)),
             dropped: Dropped::Nothing,
             doors_draw: PassageDraws::Countdown,

@@ -2,7 +2,7 @@ use types::item_controls::{ItemControlOutcome, ItemControls};
 
 use crate::countdown::{CountdownAnswer, CountdownPicture, UnsupportedFrame};
 use crate::events::HudEvent;
-use crate::inputs::{FrameInputs, NewArea, OutOfPlayInputs};
+use crate::inputs::{FrameInputs, NewArea, PassageInputs};
 use crate::map::HerMap;
 use crate::pictures::HudPictures;
 use crate::rules::Rules;
@@ -57,8 +57,8 @@ impl HudState {
         })
     }
 
-    pub const fn out_of_play(&mut self, inputs: &OutOfPlayInputs) -> CountdownPicture {
-        self.apply_map_wake(inputs.mini_map_turned_on);
+    pub const fn out_of_play(&mut self, inputs: &PassageInputs) -> CountdownPicture {
+        self.apply_map_wake(inputs.mini_map_wake);
         if let NewArea::Entered(explored) = &inputs.new_area {
             self.explored = **explored;
         }

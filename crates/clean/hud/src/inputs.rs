@@ -165,8 +165,8 @@ pub enum NewArea {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct OutOfPlayInputs {
-    pub mini_map_turned_on: MiniMapWake,
+pub struct PassageInputs {
+    pub mini_map_wake: MiniMapWake,
     pub new_area: NewArea,
     pub dropped: Dropped,
     pub doors_draw: PassageDraws,

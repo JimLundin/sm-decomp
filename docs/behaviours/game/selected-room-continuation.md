@@ -148,7 +148,7 @@ current actor cue and door report to the existing Play sound entry.
 - The existing `play::PassageCut` carries population and
   `rooms::doors::Exports`. Its exported position feeds the
   `player::State` used by jump history and then pad. The HUD's
-  `hud::OutOfPlayInputs` and the player's pad admission read the same
+  `hud::PassageInputs` and the player's pad admission read the same
   `rooms::doors::Report`. Jump and pad adapters use Play's existing
   admission entries. The HUD receipt can borrow area cells. The current
   Game passage supplies the same area. The shaft picture later reads
