@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use super::{AudioPacket, ReplayContract, is_alias_match, load};
+use super::{AudioPacket, is_alias_match, load};
 use crate::lock::Sha256;
 use crate::replay::index::{Index, Start};
 use data::assets::audio::{Instrument, ResidentAudio, SampleId};
@@ -72,7 +72,7 @@ fn opening_ceres_rom_content_matches_resident_observations() {
     };
     let native = PathBuf::from(std::env::var_os("SM_AUDIO_NATIVE").unwrap());
     let contract = case.audio_declaration().unwrap();
-    let ReplayContract { packet, .. } = contract;
+    let packet = contract.packet.clone();
     let observed = load(&native.join(path), sha256, case.end.cut_inclusive, contract)
         .unwrap()
         .inputs;
@@ -93,7 +93,7 @@ fn opening_ceres_rom_content_matches_resident_observations() {
         "the imported echo delay matches the resident song"
     );
     assert!(is_alias_match(&imported.aliases, &observed.aliases));
-    check_resources(&imported, packet);
+    check_resources(&imported, &packet);
 }
 
 fn check_resources(imported: &ResidentAudio, packet: &AudioPacket) {

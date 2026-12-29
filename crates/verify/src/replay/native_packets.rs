@@ -45,12 +45,12 @@ impl Case {
         Ok(packet)
     }
 
-    pub(crate) fn audio_declaration(&self) -> Result<ReplayContract<'_>, Outcome> {
+    pub(crate) fn audio_declaration(&self) -> Result<ReplayContract, Outcome> {
         let NativePacket::Audio(packet) = self.native_packet()? else {
             return Err(super::data_failure(None, "native audio packet"));
         };
         Ok(ReplayContract {
-            packet,
+            packet: packet.clone(),
             arm: self.row.as_str().parse::<NativeAudioArm>()?,
         })
     }

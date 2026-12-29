@@ -107,8 +107,7 @@ fn audio(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
         sources.native.join(path)
     };
     let contract = case.audio_declaration()?;
-    let audio::ReplayContract { packet, arm } = contract;
-    let origin = audio::room_load::Origin::load(sources, packet, arm, sha256)?;
+    let origin = audio::room_load::Origin::load(sources, &contract.packet, contract.arm, sha256)?;
     let audio::ReplayTapes {
         inputs: input_tape,
         expected: expected_tape,
