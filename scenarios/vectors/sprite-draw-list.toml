@@ -924,8 +924,9 @@ outcomes = { kind = "from_writes", dropped = [2] }
 hidden = { from = 3, to = 127 }
 
 # Render append inputs group one or more requests in call order, using only SceneObjects.
-# Each run is [placing, piece count]. An omitted pieces array makes zero-offset small pieces
-# at (0, 0) with picture 0. Explicit pieces are [plane column, plane row, picture, size bit].
+# Each run is `{ mode, count }`: its placing and piece count. An omitted pieces array makes
+# zero-offset small pieces at (0, 0) with picture 0. Explicit pieces are
+# `{ column, row, picture, size }`: plane column, plane row, picture and size bit.
 # Use Wraps with the signed representative of each coordinate as a local piece offset.
 # Each group compares input-order outcomes, ordered writes and the next cursor. A refusal
 # compares trial outcomes and returns no writes or advance. Each call has local request indices.
@@ -937,9 +938,9 @@ source = "constructed"
 entries = ["SpriteOwnersShareTheNextSlot"]
 start = 126
 groups = [
-  { runs = [["Capped", 1]], pieces = [[20, 21, 8, 0]], outcomes = [[0, 1, 0, 0]], writes = [{ request = 0, piece = 0, at = 126, column = 20, row = 21, picture = 8, decoded = { x = 20, y = 21 }, mode = "capped" }], next = 127 },
-  { runs = [["Wrapping", 2]], pieces = [[30, 31, 9, 0], [40, 41, 10, 1]], outcomes = [[0, 2, 0, 0]], writes = [{ request = 0, piece = 0, at = 127, column = 30, row = 31, picture = 9, decoded = { x = 30, y = 31 }, mode = "wrapping" }, { request = 0, piece = 1, at = 0, column = 40, row = 41, picture = 10, decoded = { x = 40, y = 41 }, mode = "wrapping", size = "large" }], next = 1 },
-  { runs = [["Lone", 1]], pieces = [[50, 51, 11, 0]], outcomes = [[0, 1, 0, 0]], writes = [{ request = 0, piece = 0, at = 1, column = 50, row = 51, picture = 11, decoded = { x = 50, y = 51 }, mode = "lone" }], next = 2 },
+  { runs = [{ mode = "Capped", count = 1 }], pieces = [{ column = 20, row = 21, picture = 8, size = 0 }], outcomes = [[0, 1, 0, 0]], writes = [{ request = 0, piece = 0, at = 126, column = 20, row = 21, picture = 8, decoded = { x = 20, y = 21 }, mode = "capped" }], next = 127 },
+  { runs = [{ mode = "Wrapping", count = 2 }], pieces = [{ column = 30, row = 31, picture = 9, size = 0 }, { column = 40, row = 41, picture = 10, size = 1 }], outcomes = [[0, 2, 0, 0]], writes = [{ request = 0, piece = 0, at = 127, column = 30, row = 31, picture = 9, decoded = { x = 30, y = 31 }, mode = "wrapping" }, { request = 0, piece = 1, at = 0, column = 40, row = 41, picture = 10, decoded = { x = 40, y = 41 }, mode = "wrapping", size = "large" }], next = 1 },
+  { runs = [{ mode = "Lone", count = 1 }], pieces = [{ column = 50, row = 51, picture = 11, size = 0 }], outcomes = [[0, 1, 0, 0]], writes = [{ request = 0, piece = 0, at = 1, column = 50, row = 51, picture = 11, decoded = { x = 50, y = 51 }, mode = "lone" }], next = 2 },
 ]
 hide = [2, 127]
 
@@ -949,9 +950,9 @@ source = "constructed"
 entries = ["SpriteOwnersShareTheNextSlot"]
 start = 127
 groups = [
-  { runs = [["Capped", 2]], outcomes = [[0, 1, 1, 0]], writes = [{ request = 0, piece = 0, at = 127, column = 0, row = 0, picture = 0, decoded = { x = 0, y = 0 }, mode = "capped" }], next = 128 },
-  { runs = [["Capped", 1]], outcomes = [[0, 0, 1, 0]], writes = [], next = 128 },
-  { runs = [["Lone", 1]], outcomes = [[0, 1, 0, 0]], writes = [{ request = 0, piece = 0, beyond = 0, column = 0, row = 0, picture = 0, decoded = { x = 0, y = 0 }, mode = "lone" }], next = 129 },
+  { runs = [{ mode = "Capped", count = 2 }], outcomes = [[0, 1, 1, 0]], writes = [{ request = 0, piece = 0, at = 127, column = 0, row = 0, picture = 0, decoded = { x = 0, y = 0 }, mode = "capped" }], next = 128 },
+  { runs = [{ mode = "Capped", count = 1 }], outcomes = [[0, 0, 1, 0]], writes = [], next = 128 },
+  { runs = [{ mode = "Lone", count = 1 }], outcomes = [[0, 1, 0, 0]], writes = [{ request = 0, piece = 0, beyond = 0, column = 0, row = 0, picture = 0, decoded = { x = 0, y = 0 }, mode = "lone" }], next = 129 },
 ]
 hide = []
 
@@ -961,7 +962,7 @@ source = "constructed"
 entries = ["SpriteOwnersShareTheNextSlot"]
 start = 0
 groups = [
-  { runs = [["Capped", 0]], outcomes = [[0, 0, 0, 0]], writes = [], next = 0 },
+  { runs = [{ mode = "Capped", count = 0 }], outcomes = [[0, 0, 0, 0]], writes = [], next = 0 },
 ]
 hide = [0, 127]
 
@@ -971,8 +972,8 @@ source = "constructed"
 entries = ["SpriteOwnersShareTheNextSlot"]
 start = 134
 groups = [
-  { runs = [["Lone", 1]], outcomes = [[0, 1, 0, 0]], writes = [{ request = 0, piece = 0, beyond = 6, column = 0, row = 0, picture = 0, decoded = { x = 0, y = 0 }, mode = "lone" }], next = 135 },
-  { runs = [["Lone", 1], ["Lone", 1]], outcomes = [[0, 1, 0, 0], [0, 0, 0, 1]], writes = [], next = 135, refusal = "PastTheReach" },
+  { runs = [{ mode = "Lone", count = 1 }], outcomes = [[0, 1, 0, 0]], writes = [{ request = 0, piece = 0, beyond = 6, column = 0, row = 0, picture = 0, decoded = { x = 0, y = 0 }, mode = "lone" }], next = 135 },
+  { runs = [{ mode = "Lone", count = 1 }, { mode = "Lone", count = 1 }], outcomes = [[0, 1, 0, 0], [0, 0, 0, 1]], writes = [], next = 135, refusal = "PastTheReach" },
 ]
 hide = []
 
@@ -982,7 +983,7 @@ source = "constructed"
 entries = ["SpriteOwnersShareTheNextSlot"]
 start = 127
 groups = [
-  { runs = [["Lone", 1], ["Wrapping", 1]], pieces = [[20, 21, 8, 0], [266, 31, 9, 0]], outcomes = [[0, 1, 0, 0], [0, 1, 0, 0]], writes = [{ request = 0, piece = 0, at = 127, column = 20, row = 21, picture = 8, decoded = { x = 20, y = 21 }, mode = "lone" }, { request = 1, piece = 0, beyond = 0, column = 266, row = 31, picture = 9, decoded = { x = 266, y = 31 }, mode = "wrapping" }], next = 1 },
+  { runs = [{ mode = "Lone", count = 1 }, { mode = "Wrapping", count = 1 }], pieces = [{ column = 20, row = 21, picture = 8, size = 0 }, { column = 266, row = 31, picture = 9, size = 0 }], outcomes = [[0, 1, 0, 0], [0, 1, 0, 0]], writes = [{ request = 0, piece = 0, at = 127, column = 20, row = 21, picture = 8, decoded = { x = 20, y = 21 }, mode = "lone" }, { request = 1, piece = 0, beyond = 0, column = 266, row = 31, picture = 9, decoded = { x = 266, y = 31 }, mode = "wrapping" }], next = 1 },
 ]
 hide = [1, 127]
 
@@ -992,7 +993,7 @@ source = "constructed"
 entries = ["SpriteOwnersShareTheNextSlot"]
 start = 128
 groups = [
-  { runs = [["Wrapping", 2]], pieces = [[3, 4, 5, 0], [262, 7, 8, 0]], outcomes = [[0, 2, 0, 0]], writes = [{ request = 0, piece = 0, beyond = 0, column = 3, row = 4, picture = 5, decoded = { x = 3, y = 4 }, mode = "wrapping" }, { request = 0, piece = 1, at = 1, column = 262, row = 7, picture = 8, decoded = { x = 262, y = 7 }, mode = "wrapping" }], next = 2 },
+  { runs = [{ mode = "Wrapping", count = 2 }], pieces = [{ column = 3, row = 4, picture = 5, size = 0 }, { column = 262, row = 7, picture = 8, size = 0 }], outcomes = [[0, 2, 0, 0]], writes = [{ request = 0, piece = 0, beyond = 0, column = 3, row = 4, picture = 5, decoded = { x = 3, y = 4 }, mode = "wrapping" }, { request = 0, piece = 1, at = 1, column = 262, row = 7, picture = 8, decoded = { x = 262, y = 7 }, mode = "wrapping" }], next = 2 },
 ]
 hide = [2, 127]
 
@@ -1002,8 +1003,8 @@ source = "constructed"
 entries = ["SpriteOwnersShareTheNextSlot"]
 start = 0
 groups = [
-  { runs = [["Capped", 1]], pieces = [[20, 21, 8, 0]], outcomes = [[0, 1, 0, 0]], writes = [{ request = 0, piece = 0, at = 0, column = 20, row = 21, picture = 8, decoded = { x = 20, y = 21 }, mode = "capped" }], next = 1 },
-  { runs = [["Wrapping", 1]], pieces = [[30, 31, 9, 1]], outcomes = [[0, 1, 0, 0]], writes = [{ request = 0, piece = 0, at = 1, column = 30, row = 31, picture = 9, decoded = { x = 30, y = 31 }, mode = "wrapping", size = "large" }], next = 2 },
+  { runs = [{ mode = "Capped", count = 1 }], pieces = [{ column = 20, row = 21, picture = 8, size = 0 }], outcomes = [[0, 1, 0, 0]], writes = [{ request = 0, piece = 0, at = 0, column = 20, row = 21, picture = 8, decoded = { x = 20, y = 21 }, mode = "capped" }], next = 1 },
+  { runs = [{ mode = "Wrapping", count = 1 }], pieces = [{ column = 30, row = 31, picture = 9, size = 1 }], outcomes = [[0, 1, 0, 0]], writes = [{ request = 0, piece = 0, at = 1, column = 30, row = 31, picture = 9, decoded = { x = 30, y = 31 }, mode = "wrapping", size = "large" }], next = 2 },
 ]
 hide = [2, 127]
 
@@ -1013,7 +1014,7 @@ source = "constructed"
 entries = ["SpriteOwnersShareTheNextSlot"]
 start = 0
 groups = [
-  { runs = [["Lone", 2]], pieces = [[20, 18, 11, 0], [281, 19, 12, 1]], outcomes = [[0, 2, 0, 0]], writes = [{ request = 0, piece = 0, at = 0, column = 20, row = 18, picture = 11, decoded = { x = 20, y = 18 }, mode = "lone" }, { request = 0, piece = 1, at = 1, column = 281, row = 19, picture = 12, decoded = { x = 281, y = 19 }, mode = "lone", size = "large" }], next = 2 },
+  { runs = [{ mode = "Lone", count = 2 }], pieces = [{ column = 20, row = 18, picture = 11, size = 0 }, { column = 281, row = 19, picture = 12, size = 1 }], outcomes = [[0, 2, 0, 0]], writes = [{ request = 0, piece = 0, at = 0, column = 20, row = 18, picture = 11, decoded = { x = 20, y = 18 }, mode = "lone" }, { request = 0, piece = 1, at = 1, column = 281, row = 19, picture = 12, decoded = { x = 281, y = 19 }, mode = "lone", size = "large" }], next = 2 },
 ]
 hide = [2, 127]
 
@@ -1023,7 +1024,7 @@ source = "constructed"
 entries = ["SpriteOwnersShareTheNextSlot"]
 start = 128
 groups = [
-  { runs = [["Lone", 1]], pieces = [[300, 26, 11, 1]], outcomes = [[0, 1, 0, 0]], writes = [{ request = 0, piece = 0, beyond = 0, column = 300, row = 26, picture = 11, decoded = { x = 300, y = 26 }, mode = "lone", size = "large" }], next = 129 },
+  { runs = [{ mode = "Lone", count = 1 }], pieces = [{ column = 300, row = 26, picture = 11, size = 1 }], outcomes = [[0, 1, 0, 0]], writes = [{ request = 0, piece = 0, beyond = 0, column = 300, row = 26, picture = 11, decoded = { x = 300, y = 26 }, mode = "lone", size = "large" }], next = 129 },
 ]
 hide = []
 
@@ -1299,8 +1300,8 @@ before_settings = { "0" = 3, "127" = 2 }
 after_settings = { "0" = 0, "127" = 0 }
 final_rows = { "0" = 240, "63" = 240, "127" = 240 }
 display_rows = { "0" = 240, "63" = 240, "127" = 240 }
-display_retained = "No"
-prepared_retained = "No"
+display_retained = "Changed"
+prepared_retained = "Changed"
 cursor = 0
 
 [[publication]]
@@ -1310,9 +1311,9 @@ entries = ["SpritePicturePublication"]
 plan = "C-frame-empty-plan"
 start = 17
 before_settings = { "0" = 3 }
-publish = "No"
-display_retained = "Yes"
-prepared_retained = "Yes"
+publish = "Hold"
+display_retained = "Retained"
+prepared_retained = "Retained"
 cursor = 17
 
 [[publication]]
@@ -1321,11 +1322,11 @@ source = "constructed"
 entries = ["SpritePicturePublication"]
 plan = "C-append-destination-refusal"
 before_settings = { "127" = 3 }
-preclear = [[127]]
+preclear = [127]
 refusal = "StrayWrite"
 cursor = 127
-prepared_retained = "Yes"
-display_retained = "Yes"
+prepared_retained = "Retained"
+display_retained = "Retained"
 
 [[publication]]
 id = "C-publish-beyond-settings"
@@ -1341,7 +1342,7 @@ source = "constructed"
 entries = ["SpritePicturePublication"]
 plan = "C-append-carried-settings"
 before_settings = { "0" = 3, "1" = 3, "2" = 1 }
-preclear = [[0], [1]]
+preclear = [0, 1]
 after_settings = { "0" = 0, "1" = 2, "2" = 1 }
 
 [[publication]]
@@ -1352,7 +1353,7 @@ plan = "C-append-lone-keeps-settings"
 before_settings = { "0" = 3, "1" = 0 }
 after_settings = { "0" = 3, "1" = 0 }
 final_columns = { "0" = 276, "1" = 25 }
-final_sizes = { "0" = "large", "1" = "small" }
+final_sizes = { "0" = "Large", "1" = "Small" }
 final_rows = { "0" = 18, "1" = 19 }
 
 [[publication]]
@@ -1372,8 +1373,8 @@ start = 17
 before_settings = { "0" = 3, "127" = 2 }
 refusal = "PastTheReach"
 cursor = 17
-prepared_retained = "Yes"
-display_retained = "Yes"
+prepared_retained = "Retained"
+display_retained = "Retained"
 
 [[publication]]
 id = "C-publish-expanded-cleanup-refusal"
@@ -1384,8 +1385,8 @@ start = 17
 before_settings = { "0" = 3, "127" = 2 }
 refusal = "OutsideTheTable"
 cursor = 17
-prepared_retained = "Yes"
-display_retained = "Yes"
+prepared_retained = "Retained"
+display_retained = "Retained"
 
 [[publication]]
 id = "C-publish-overwrite-and-cleanup"
