@@ -630,7 +630,6 @@ impl<W: World> MovementTurn<'_, W> {
         let span = self.span(a);
         let mut answers = self.world.span(span);
         span.geometric_cells()
-            .into_iter()
             .find_map(|cell| {
                 answers()
                     .map_err(refusing(span, cell))

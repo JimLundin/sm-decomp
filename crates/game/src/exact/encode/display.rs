@@ -107,7 +107,7 @@ const fn register_layer(layer: landing_load::Layer) -> Layer {
 }
 
 fn layers(set: Set<landing_load::Layer>) -> Layers {
-    set.members().into_iter().map(register_layer).collect()
+    set.members().map(register_layer).collect()
 }
 
 #[must_use]

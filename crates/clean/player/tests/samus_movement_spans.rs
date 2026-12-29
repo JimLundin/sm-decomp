@@ -28,7 +28,7 @@ impl World for SolidRoom {
         } else {
             None
         };
-        let mut cells = span.geometric_cells().into_iter().enumerate();
+        let mut cells = span.geometric_cells().enumerate();
         move || {
             let (number, cell) = cells.next().ok_or(Overread::Span(span))?;
             answer(span, number, cell, whole_row_limit)

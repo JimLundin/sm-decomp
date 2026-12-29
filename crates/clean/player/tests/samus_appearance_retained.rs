@@ -330,7 +330,7 @@ impl types::World for Floor {
     type Reason = core::convert::Infallible;
 
     fn span(&self, span: types::Span) -> impl FnMut() -> Result<types::SpanCell, Self::Reason> {
-        let mut cells = span.geometric_cells().into_iter();
+        let mut cells = span.geometric_cells();
         move || {
             let cell: types::Cell = cells.next().unwrap().into();
             let block = match self.solid_from_row {

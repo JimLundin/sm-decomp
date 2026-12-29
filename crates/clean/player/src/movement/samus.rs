@@ -131,9 +131,8 @@ impl Outcome {
         self.reached.iter().map(|reached| reached.touch).collect()
     }
 
-    #[must_use]
-    pub fn inside_cells(&self) -> Vec<Cell> {
-        self.inside.iter().map(|inside| inside.cell).collect()
+    pub fn inside_cells(&self) -> impl Iterator<Item = Cell> {
+        self.inside.iter().map(|inside| inside.cell)
     }
 
     #[must_use]

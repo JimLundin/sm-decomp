@@ -1619,7 +1619,7 @@ impl World for Room {
     type Reason = Refusal;
 
     fn span(&self, span: Span) -> impl FnMut() -> Result<SpanCell, Refusal> {
-        let mut cells = span.geometric_cells().into_iter();
+        let mut cells = span.geometric_cells();
         move || {
             let cell = cells.next().unwrap().into();
             self.answer(cell).map(|block| SpanCell { cell, block })
@@ -2566,7 +2566,6 @@ fn contact_outputs(after: &After, outcome: &Outcome) -> [Compared; 4] {
             after.inside.as_ref().map(|i| listed(i, inside_cell_text)),
             outcome
                 .inside_cells()
-                .into_iter()
                 .map(show_cell)
                 .collect::<Vec<String>>()
                 .join("; "),

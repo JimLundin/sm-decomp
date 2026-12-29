@@ -128,9 +128,7 @@ impl Clip {
             && self.marks.fast_fall.is_none()
             && self.marks.rising.is_none()
             && !pose.is_standing_unaimed()
-            && !possible_starts(pose)
-                .iter()
-                .any(|start| matches!(start, Start::Kept))
+            && !possible_starts(pose).any(|start| matches!(start, Start::Kept))
         {
             Ok(())
         } else {
