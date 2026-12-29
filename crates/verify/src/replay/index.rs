@@ -325,13 +325,10 @@ impl FixturePair {
     }
 
     fn is_valid(&self) -> bool {
-        let slots_valid = if self.provider == InputProvider::ScopedShotDrawing {
-            matches!(self.door_slots(), Some(slots) if super::shot_drawing::has_valid_slots(slots))
-        } else {
-            self.door_slots.is_none()
-        };
         self.provider.is_paired_fixture()
-            && slots_valid
+            && (self.provider == InputProvider::ScopedShotDrawing
+                && matches!(self.door_slots(), Some(slots) if super::shot_drawing::has_valid_slots(slots))
+                || self.provider != InputProvider::ScopedShotDrawing && self.door_slots.is_none())
             && self.inputs.path != self.expected.path
             && self.inputs.sha256 != self.expected.sha256
             && self.inputs.is_valid()
