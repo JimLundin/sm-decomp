@@ -1,4 +1,4 @@
-use crate::exact::art::{affine_map_patch, planar_tile};
+use crate::exact::art::{VideoFault, affine_map_patch, planar_tile};
 use crate::exact::encode::plane;
 use crate::exact::vram_map::RIDLEY_RIBS;
 use crate::state::video::{
@@ -6,12 +6,12 @@ use crate::state::video::{
 };
 use actors::bosses::ridley::fight::RibLook;
 use actors::bosses::ridley::flyby::GetawayView;
+use core::ops::Range;
 use data::assets::ridley_flyby::{self, MapPatch};
 use data::assets::ridley_ribs::Art;
 use render::plane::{PlaneMatrix, PlaneTransform};
 
-#[must_use]
-pub fn queue_ribs(batch: &mut NmiBatch, look: RibLook, art: &Art) -> Option<()> {
+pub fn queue_ribs(batch: &mut NmiBatch, look: RibLook, art: &Art) -> Result<(), VideoFault> {
     let strips = match look {
         RibLook::Closed => &art.closed,
         RibLook::PartlyOpen => &art.partly_open,
@@ -32,9 +32,9 @@ pub fn queue_ribs(batch: &mut NmiBatch, look: RibLook, art: &Art) -> Option<()> 
                     words: strip.iter().flat_map(planar_tile).collect(),
                 }),
         );
-        Some(())
+        Ok(())
     } else {
-        None
+        Err(VideoFault::ArtRejected)
     }
 }
 
@@ -86,16 +86,16 @@ pub(crate) fn prepare_flyby(
     pending: &mut Option<FlybyBatch>,
     view: GetawayView,
     art: Option<&ridley_flyby::Art>,
-) -> Option<()> {
+) -> Result<(), VideoFault> {
     let FlybyPicture {
         mut patches,
         mode,
         select,
-    } = flyby_picture(view, art)?;
+    } = flyby_picture(view, art).ok_or(VideoFault::ArtMissing)?;
     for patch in &patches {
-        let _ = video.memory.vram.as_slice().get(patch.span()?)?;
+        let _ = patch_span(video.memory.vram.as_slice(), patch)?;
     }
-    let plane = flyby_plane(view, select)?;
+    let plane = flyby_plane(view, select).ok_or(VideoFault::DisplayUnsupported)?;
     let mut staged = pending
         .take()
         .map(|batch| batch.patches)
@@ -109,19 +109,30 @@ pub(crate) fn prepare_flyby(
     };
     batch.prepare_registers(&mut video.batch.registers);
     *pending = Some(batch);
-    Some(())
+    Ok(())
 }
 
-pub(crate) fn publish_flyby(video: &mut Video, pending: &mut Option<FlybyBatch>) -> Option<()> {
+fn patch_span(vram: &[u16], patch: &MapPatch) -> Result<Range<usize>, VideoFault> {
+    let span = patch.span().ok_or(VideoFault::OutsideVram)?;
+    match vram.get(span.clone()) {
+        Some(_) => Ok(span),
+        None => Err(VideoFault::OutsideVram),
+    }
+}
+
+pub(crate) fn publish_flyby(
+    video: &mut Video,
+    pending: &mut Option<FlybyBatch>,
+) -> Result<(), VideoFault> {
     let Some(batch) = pending.as_ref() else {
-        return Some(());
+        return Ok(());
     };
     let vram = video.memory.vram.as_mut_slice();
     for patch in &batch.patches {
-        let _ = vram.get(patch.span()?)?;
+        let _ = patch_span(vram, patch)?;
     }
     for patch in &batch.patches {
-        let start = patch.span()?.start;
+        let start = patch_span(vram, patch)?.start;
         affine_map_patch(vram, start, &patch.tiles)?;
     }
 
@@ -142,7 +153,7 @@ pub(crate) fn publish_flyby(video: &mut Video, pending: &mut Option<FlybyBatch>)
     video.committed.fly_by(&displayed, batch.mode);
     video.published.fly_by(&displayed, BgMode::TILED);
     *pending = None;
-    Some(())
+    Ok(())
 }
 
 struct FlybyPicture {

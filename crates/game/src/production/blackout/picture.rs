@@ -17,7 +17,8 @@ pub struct Platform {
 
 impl Platform {
     pub(in crate::production) fn publish(self, video: &mut Video) -> Result<(), Fault> {
-        crate::exact::encode::room::platform(video, self.start, self.tiles).ok_or(Fault::Picture)
+        crate::exact::encode::room::platform(video, self.start, self.tiles)
+            .map_err(|_| Fault::Picture)
     }
 }
 

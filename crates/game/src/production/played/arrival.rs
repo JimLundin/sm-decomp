@@ -284,7 +284,7 @@ impl super::State {
                     .ok_or(Fault::ArrivalGraphics)?;
                 room_video
                     .prepare_display_graphics(graphics, display)
-                    .ok_or(Fault::ArrivalGraphics)?;
+                    .map_err(|_| Fault::ArrivalGraphics)?;
                 display.stage(|| reset_arrival_sprites(room_video));
             }
             (Readiness::StandardObjectsFinished, _) => {
@@ -295,7 +295,7 @@ impl super::State {
                     .ok_or(Fault::ArrivalGraphics)?;
                 room_video
                     .finish_display_objects(&graphics.sprites, display)
-                    .ok_or(Fault::ArrivalGraphics)?;
+                    .map_err(|_| Fault::ArrivalGraphics)?;
             }
             (Readiness::BeamGraphics, rooms::doors::PassageWork::Ready) => {
                 let beam = content
@@ -305,18 +305,18 @@ impl super::State {
                     .ok_or(Fault::ArrivalGraphics)?;
                 room_video
                     .queue_objects(ObjectUpload::Beam, beam)
-                    .ok_or(Fault::ArrivalGraphics)?;
+                    .map_err(|_| Fault::ArrivalGraphics)?;
                 let _ = room_video.publish_room(None, display)?;
             }
             (Readiness::RoomEffects, _) => {
                 room_video
                     .prepare_enemy_tiles(content.rooms.world.enemy_sheets())
-                    .ok_or(Fault::ArrivalGraphics)?;
+                    .map_err(|_| Fault::ArrivalGraphics)?;
             }
             (Readiness::EnemyGraphics, rooms::doors::PassageWork::Ready) => {
                 room_video
                     .queue_enemy_tiles()
-                    .ok_or(Fault::ArrivalGraphics)?;
+                    .map_err(|_| Fault::ArrivalGraphics)?;
                 let _ = room_video.publish_room(None, display)?;
             }
             (Readiness::EnemyActors, rooms::doors::PassageWork::Ready) => {
@@ -348,7 +348,7 @@ impl super::State {
                 .overlay;
             room_video
                 .queue_objects(ObjectUpload::ShaftOverlay, overlay)
-                .ok_or(Fault::ArrivalGraphics)?;
+                .map_err(|_| Fault::ArrivalGraphics)?;
             let _ = room_video.publish_room(None, display)?;
         }
         Ok(())

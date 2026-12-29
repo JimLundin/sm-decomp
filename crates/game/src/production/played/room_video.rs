@@ -1,4 +1,5 @@
 use super::{Content, Fault};
+use crate::exact::art::VideoFault;
 use crate::exact::encode::{display, ridley, room, tiles};
 pub use crate::exact::enemy_tiles::EnemyStaging;
 use crate::exact::enemy_tiles::{self, EnemyUploads};
@@ -34,9 +35,8 @@ pub enum StandardObjects {
 }
 
 impl ShaftOverlay {
-    #[must_use]
-    pub fn publish(video: &mut Video, content: &Shaft) -> Option<()> {
-        Self::install(video, content, super::RoomDisplay::Encode).ok()
+    pub fn publish(video: &mut Video, content: &Shaft) -> Result<(), VideoFault> {
+        room::shaft::install_overlay(video, &content.overlay, super::RoomDisplay::Encode)
     }
 
     pub(super) fn install(
@@ -44,7 +44,7 @@ impl ShaftOverlay {
         content: &Shaft,
         display: super::RoomDisplay,
     ) -> Result<(), Fault> {
-        room::shaft::install_overlay(video, &content.overlay, display).ok_or(Fault::Escape)
+        room::shaft::install_overlay(video, &content.overlay, display).map_err(|_| Fault::Escape)
     }
 }
 
@@ -124,11 +124,12 @@ impl RoomVideo {
         view: GetawayView,
         art: Option<&ridley_flyby::Art>,
     ) -> Result<(), Fault> {
-        ridley::prepare_flyby(&mut self.video, &mut self.flyby, view, art).ok_or_else(flyby_fault)
+        ridley::prepare_flyby(&mut self.video, &mut self.flyby, view, art)
+            .map_err(|_| flyby_fault())
     }
 
     pub(super) fn publish_flyby(&mut self) -> Result<(), Fault> {
-        ridley::publish_flyby(&mut self.video, &mut self.flyby).ok_or_else(flyby_fault)
+        ridley::publish_flyby(&mut self.video, &mut self.flyby).map_err(|_| flyby_fault())
     }
 
     #[must_use]
@@ -167,8 +168,11 @@ impl RoomVideo {
         }
     }
 
-    pub(super) fn prepare_enemy_tiles(&mut self, sheets: &EnemySheets) -> Option<()> {
-        self.enemy_uploads.as_mut()?.prepare(sheets)
+    pub(super) fn prepare_enemy_tiles(&mut self, sheets: &EnemySheets) -> Result<(), VideoFault> {
+        self.enemy_uploads
+            .as_mut()
+            .ok_or(VideoFault::OutOfOrder)?
+            .prepare(sheets)
     }
 
     #[must_use]
@@ -176,8 +180,11 @@ impl RoomVideo {
         self.enemy_uploads.as_ref()?.staged()
     }
 
-    pub(super) fn queue_enemy_tiles(&mut self) -> Option<()> {
-        self.enemy_uploads.as_mut()?.queue(&mut self.video.batch)
+    pub(super) fn queue_enemy_tiles(&mut self) -> Result<(), VideoFault> {
+        self.enemy_uploads
+            .as_mut()
+            .ok_or(VideoFault::OutOfOrder)?
+            .queue(&mut self.video.batch)
     }
 
     #[must_use]
@@ -190,7 +197,7 @@ impl RoomVideo {
         &mut self,
         upload: room::shaft::ObjectUpload,
         sheet: &TileSheet,
-    ) -> Option<()> {
+    ) -> Result<(), VideoFault> {
         room::shaft::queue_objects(&mut self.video.batch, upload, sheet)
     }
 
@@ -204,14 +211,13 @@ impl RoomVideo {
         display: super::RoomDisplay,
     ) -> Result<(), Fault> {
         enemy_tiles::install_door_tiles(&mut self.video, &self.door_enemy_tiles, sheets, display)
-            .ok_or(Fault::DoorEnemyGraphics)
+            .map_err(|_| Fault::DoorEnemyGraphics)
     }
 
-    #[must_use]
     pub fn standard_graphics(
         &mut self,
         graphics: &data::assets::landing_site::Graphics,
-    ) -> Option<()> {
+    ) -> Result<(), VideoFault> {
         self.prepare_display_graphics(graphics, super::RoomDisplay::Encode)
     }
 
@@ -219,13 +225,13 @@ impl RoomVideo {
         &mut self,
         graphics: &data::assets::landing_site::Graphics,
         display: super::RoomDisplay,
-    ) -> Option<()> {
+    ) -> Result<(), VideoFault> {
         if self.standard_objects.is_some() {
-            return None;
+            return Err(VideoFault::OutOfOrder);
         }
         room::standard_graphics(&mut self.video, graphics, display)?;
         self.standard_objects = Some(StandardObjects::Loading);
-        Some(())
+        Ok(())
     }
 
     pub(super) fn tileset(
@@ -254,7 +260,7 @@ impl RoomVideo {
         let lower = hud::entries(&opening.state).map_err(|_| Fault::HudStartup)?;
         let upper = opening.upper_row.iter().map(|&cell| hud::entry(cell));
         room::opening_hud(&mut self.video, upper.chain(lower.iter().copied()), display)
-            .ok_or(Fault::HudStartup)
+            .map_err(|_| Fault::HudStartup)
     }
 
     pub(super) fn prepare_play_hud(&mut self, hud: &HudState) -> Result<(), Fault> {
@@ -315,8 +321,7 @@ impl RoomVideo {
         Ok(())
     }
 
-    #[must_use]
-    pub fn finish_standard_objects(&mut self, sheet: &TileSheet) -> Option<()> {
+    pub fn finish_standard_objects(&mut self, sheet: &TileSheet) -> Result<(), VideoFault> {
         self.finish_display_objects(sheet, super::RoomDisplay::Encode)
     }
 
@@ -324,13 +329,13 @@ impl RoomVideo {
         &mut self,
         sheet: &TileSheet,
         display: super::RoomDisplay,
-    ) -> Option<()> {
+    ) -> Result<(), VideoFault> {
         let Some(StandardObjects::Loading) = self.standard_objects else {
-            return None;
+            return Err(VideoFault::OutOfOrder);
         };
         room::finish_standard_objects(&mut self.video, sheet, display)?;
         self.standard_objects = Some(StandardObjects::Published);
-        Some(())
+        Ok(())
     }
 
     #[must_use]

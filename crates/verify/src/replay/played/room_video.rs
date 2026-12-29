@@ -250,7 +250,7 @@ fn shaft_overlay_placement_publishes_its_complete_strip() {
             .ne(placed.vram.get(strip.clone()).expect("placed strip")),
         "native strip changed"
     );
-    assert_eq!(ShaftOverlay::publish(&mut video, art), Some(()));
+    assert_eq!(ShaftOverlay::publish(&mut video, art), Ok(()));
     assert!(
         has_native_vram(&video, &placed, strip.clone()),
         "published strip"
@@ -700,9 +700,9 @@ fn arrival_publishes_common_sprites_when_the_load_resumes() {
     check_resumed_readiness(&prior, &interrupted, &finished);
     let mut video = RoomVideo::default();
     video.video.memory.vram.as_mut_slice().fill(0x1234);
-    assert_eq!(video.standard_graphics(graphics), Some(()));
+    assert_eq!(video.standard_graphics(graphics), Ok(()));
     assert_eq!(first_written_from(&video, 0x6000), None);
-    assert_eq!(video.finish_standard_objects(&graphics.sprites), Some(()));
+    assert_eq!(video.finish_standard_objects(&graphics.sprites), Ok(()));
     let played_objects = video.video.memory.vram.as_slice().get(0x6000..0x7700);
     assert!(
         played_objects.expect("played objects")

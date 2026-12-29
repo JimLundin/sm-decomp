@@ -1,6 +1,6 @@
 use core::ops::Range;
 
-use crate::exact::art::{TILE_WORDS, planar_words};
+use crate::exact::art::{TILE_WORDS, VideoFault, planar_words};
 use crate::exact::vram_map::{RoomTarget, VideoLayout::Room, index};
 use crate::state::video::{NmiBatch, Video, VramStep, VramTransfer, VramWord};
 use data::assets::actors::{DoorEnemyTiles, EnemySheets, EnemyTilePatch};
@@ -32,13 +32,13 @@ impl EnemyUploads {
         }
     }
 
-    pub(crate) fn prepare(&mut self, sheets: &EnemySheets) -> Option<()> {
+    pub(crate) fn prepare(&mut self, sheets: &EnemySheets) -> Result<(), VideoFault> {
         let Self::Waiting(tiles) = self else {
-            return None;
+            return Err(VideoFault::OutOfOrder);
         };
         let mut words = [0_u16; ENEMY_SHEET_BYTES / WORD_BYTES];
         for patch in tiles {
-            let sheet = sheets.get(&patch.source)?;
+            let sheet = sheets.get(&patch.source).ok_or(VideoFault::ArtMissing)?;
             SheetPlacement::checked(sheet, patch.first_sheet_tile, 0, words.len())?
                 .write(&mut words)?;
         }
@@ -46,7 +46,7 @@ impl EnemyUploads {
             source: words.into_iter().flat_map(u16::to_le_bytes).collect(),
             queued: 0,
         };
-        Some(())
+        Ok(())
     }
 
     pub(crate) fn staged(&self) -> Option<&[u8]> {
@@ -56,19 +56,23 @@ impl EnemyUploads {
         }
     }
 
-    pub(crate) fn queue(&mut self, batch: &mut NmiBatch) -> Option<()> {
+    pub(crate) fn queue(&mut self, batch: &mut NmiBatch) -> Result<(), VideoFault> {
         let Self::Staged { source, queued } = self else {
-            return None;
+            return Err(VideoFault::OutOfOrder);
         };
         let start = *queued;
-        let end = start.checked_add(ENEMY_UPLOAD_BYTES)?;
-        batch.vram.push(upload(source, start, end)?);
+        let end = start
+            .checked_add(ENEMY_UPLOAD_BYTES)
+            .ok_or(VideoFault::OutsideVram)?;
+        batch
+            .vram
+            .push(upload(source, start, end).ok_or(VideoFault::OutsideVram)?);
         if end == ENEMY_SHEET_BYTES {
             *self = Self::FullyQueued;
         } else {
             *queued = end;
         }
-        Some(())
+        Ok(())
     }
 
     pub(crate) fn uploaded(&self) -> Option<Range<usize>> {
@@ -93,37 +97,45 @@ impl SheetPlacement {
         TileRef(first_tile): TileRef,
         base_word: usize,
         available_words: usize,
-    ) -> Option<Self> {
+    ) -> Result<Self, VideoFault> {
         if sheet.is_4bpp() {
-            let start = base_word.checked_add(usize::from(first_tile).checked_mul(TILE_WORDS)?)?;
-            let end = start.checked_add(sheet.as_slice().len().checked_mul(TILE_WORDS)?)?;
+            let words =
+                placed_words(sheet, first_tile, base_word).ok_or(VideoFault::OutsideVram)?;
             Self {
                 planar: planar_words(sheet),
-                words: start..end,
+                words,
             }
             .within(available_words)
         } else {
-            None
+            Err(VideoFault::ArtRejected)
         }
     }
 
-    fn within(self, available: usize) -> Option<Self> {
+    fn within(self, available: usize) -> Result<Self, VideoFault> {
         if self.words.end <= available {
-            Some(self)
+            Ok(self)
         } else {
-            None
+            Err(VideoFault::OutsideVram)
         }
     }
 
-    fn write(self, destination: &mut [u16]) -> Option<()> {
-        let words = destination.get_mut(self.words)?;
+    fn write(self, destination: &mut [u16]) -> Result<(), VideoFault> {
+        let words = destination
+            .get_mut(self.words)
+            .ok_or(VideoFault::OutsideVram)?;
         if words.len() == self.planar.len() {
             words.copy_from_slice(&self.planar);
-            Some(())
+            Ok(())
         } else {
-            None
+            Err(VideoFault::OutsideVram)
         }
     }
+}
+
+fn placed_words(sheet: &TileSheet, first_tile: u16, base_word: usize) -> Option<Range<usize>> {
+    let start = base_word.checked_add(usize::from(first_tile).checked_mul(TILE_WORDS)?)?;
+    let end = start.checked_add(sheet.as_slice().len().checked_mul(TILE_WORDS)?)?;
+    Some(start..end)
 }
 
 pub(crate) fn install_door_tiles(
@@ -131,7 +143,7 @@ pub(crate) fn install_door_tiles(
     tiles: &[DoorEnemyTiles],
     sheets: &EnemySheets,
     display: super::encode::display::RoomDisplay,
-) -> Option<()> {
+) -> Result<(), VideoFault> {
     install_tiles(video.memory.vram.as_mut_slice(), tiles, sheets, display)
 }
 
@@ -140,16 +152,16 @@ fn install_tiles(
     tiles: &[DoorEnemyTiles],
     sheets: &EnemySheets,
     display: super::encode::display::RoomDisplay,
-) -> Option<()> {
+) -> Result<(), VideoFault> {
     if tiles.is_empty() {
-        None
+        Err(VideoFault::ArtMissing)
     } else {
         let sprite_page = index(Room(RoomTarget::SpritePage));
         let uploads = tiles
             .iter()
             .map(|&tile| placement(tile, sheets, sprite_page, vram.len()))
-            .collect::<Option<Vec<SheetPlacement>>>()?;
-        display.receive((), || write_placements(vram, uploads)).ok()
+            .collect::<Result<Vec<SheetPlacement>, VideoFault>>()?;
+        display.receive((), || write_placements(vram, uploads))
     }
 }
 
@@ -158,18 +170,18 @@ fn placement(
     sheets: &EnemySheets,
     sprite_page: usize,
     available_words: usize,
-) -> Option<SheetPlacement> {
+) -> Result<SheetPlacement, VideoFault> {
     SheetPlacement::checked(
-        sheets.get(&tile.source)?,
+        sheets.get(&tile.source).ok_or(VideoFault::ArtMissing)?,
         tile.first_sprite_tile,
         sprite_page,
         available_words,
     )
 }
 
-fn write_placements(vram: &mut [u16], uploads: Vec<SheetPlacement>) -> Result<(), ()> {
+fn write_placements(vram: &mut [u16], uploads: Vec<SheetPlacement>) -> Result<(), VideoFault> {
     for placement in uploads {
-        placement.write(vram).ok_or(())?;
+        placement.write(vram)?;
     }
     Ok(())
 }

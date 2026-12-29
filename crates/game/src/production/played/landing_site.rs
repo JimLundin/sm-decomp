@@ -150,7 +150,8 @@ impl State {
         progress(&mut load, &supplied, bytes)?;
         let mut live = video.committed;
         let mut next = video.batch.registers;
-        let display = display::write_landing(&mut live, &mut next, view).ok_or(Fault::Carried)?;
+        let display =
+            display::write_landing(&mut live, &mut next, view).map_err(|_| Fault::Carried)?;
         let fixed = queued_fixed(&load, video)?;
         let _ = shared_random::advance_random(random);
         video.install_landing_display(landing_registers(live, fixed), next);

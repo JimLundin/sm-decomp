@@ -213,7 +213,7 @@ impl Carry {
                 graphics,
                 sprites,
             } => {
-                tiles::station_pages(video, map, graphics, sprites).ok_or(Fault::Drawing)?;
+                tiles::station_pages(video, map, graphics, sprites).map_err(|_| Fault::Drawing)?;
                 self.landing
                     .pending_shadow()
                     .ok_or(Fault::Drawing)?
@@ -221,7 +221,7 @@ impl Carry {
                     .fill(0x002f);
             }
             explosion::Pages::Ship(region, map) => {
-                tiles::station_drawing(video, *region, map).ok_or(Fault::Drawing)?;
+                tiles::station_drawing(video, *region, map).map_err(|_| Fault::Drawing)?;
             }
         }
         Ok(())

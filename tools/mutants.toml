@@ -2079,7 +2079,7 @@ rule = "boss-ceres-ridley/GetawayPicture"
 responsibility = "played"
 file = "crates/game/src/exact/encode/ridley.rs"
 before = "        affine_map_patch(vram, start, &patch.tiles)?;"
-after = "        affine_map_patch(vram, start, patch.tiles.get(..0)?)?;"
+after = "        affine_map_patch(vram, start, patch.tiles.get(..0).ok_or(VideoFault::OutsideVram)?)?;"
 case = "chain-any-0006-E0B5/0-3149"
 
 [[fault]]
@@ -2087,7 +2087,7 @@ name = "station-explosion-ship-map"
 responsibility = "played"
 file = "crates/game/src/exact/encode/tiles.rs"
 before = "    affine_drawing(video, target, map)"
-after = "    affine_drawing(video, target, map)?;\n    if matches!(target, StationTarget::UpperMap) {\n        *video.memory.vram.as_mut_slice().first_mut()? ^= 1;\n    }\n    Some(())"
+after = "    affine_drawing(video, target, map)?;\n    if matches!(target, StationTarget::UpperMap) {\n        *video.memory.vram.as_mut_slice().first_mut().ok_or(VideoFault::OutsideVram)? ^= 1;\n    }\n    Ok(())"
 case = "chain-any-0011-DF45/239-2124"
 
 [[fault]]

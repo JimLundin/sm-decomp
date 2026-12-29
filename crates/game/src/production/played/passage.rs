@@ -335,7 +335,7 @@ impl PassageTiles<'_> {
             .unwrap_or_default();
         background
             .install_background(&mut self.room_video.video, effects, self.display)
-            .ok_or(Fault::Load(LoadFault::Tileset))
+            .map_err(|_| Fault::Load(LoadFault::Tileset))
     }
 
     fn door_tiles(&mut self) -> Result<(), Fault> {
