@@ -41,15 +41,19 @@ impl FightFlash {
     #[must_use]
     pub const fn refresh(self) -> Option<u16> {
         if self.accepted_shots == 0 {
-            return None;
+            None
+        } else {
+            Some(HURT_BASE.saturating_add(self.last_parity()))
         }
+    }
+
+    const fn last_parity(self) -> u16 {
         let parity = self.remaining & EVEN_ODD_BIT;
-        let last_parity = if self.accepted_shots.is_multiple_of(SHOT_PARITIES) {
+        if self.accepted_shots.is_multiple_of(SHOT_PARITIES) {
             parity ^ EVEN_ODD_BIT
         } else {
             parity
-        };
-        Some(HURT_BASE.saturating_add(last_parity))
+        }
     }
 
     #[must_use]
