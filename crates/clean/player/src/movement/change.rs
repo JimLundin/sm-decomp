@@ -8,6 +8,7 @@ use crate::movement::moves::MovesMade;
 use crate::movement::refused::Asked;
 use crate::movement::rows::{AimStep, AnimationHandover, Effect, Footing, Met, Situation};
 use crate::movement::rules::Lowers;
+use crate::movement::rules::MovementRules;
 use crate::movement::samus::Samus;
 use crate::movement::situation::ENTERING;
 use crate::movement::tick::{MovementFrame, MovementTurn};
@@ -248,7 +249,7 @@ impl Samus {
         let from = self.bounds(t);
         let looked = t.probe_vertical(from.vertical(t.rules.lowers(lower), Probe::Blocks))?;
         self.take_result(&looked);
-        self.position.y += px(looked.gone);
+        self.place_at_height(self.position.y + px(looked.gone));
         Ok(())
     }
 
@@ -342,21 +343,38 @@ pub(crate) fn transition_firing_aim(
     frame: &MovementFrame,
 ) -> Option<FiringDirection> {
     if old == new {
-        return None;
+        None
+    } else {
+        firing_pose(old, new, frame).and_then(|pose| (frame.cannon_heading)(pose))
     }
+}
+
+fn firing_pose(
+    old: crate::pose::Pose,
+    new: crate::pose::Pose,
+    frame: &MovementFrame,
+) -> Option<crate::pose::Pose> {
     if new.body == Body::Upright
         && new.action == Action::Jumping
         && frame.pressed.any(types::button::SHOOT)
     {
-        return (frame.cannon_heading)(new);
+        Some(new)
+    } else {
+        moonwalk_turn(old, new)
     }
-    if old.action == Action::Moonwalking
+}
+
+const fn moonwalk_turn(
+    old: crate::pose::Pose,
+    new: crate::pose::Pose,
+) -> Option<crate::pose::Pose> {
+    if matches!(old.action, Action::Moonwalking)
         && matches!(
             new.action,
             Action::Turning(Turn::Ground | Turn::MoonwalkJump)
         )
     {
-        (frame.cannon_heading)(old)
+        Some(old)
     } else {
         None
     }
@@ -375,14 +393,9 @@ impl Samus {
         let pose = self.pose;
         match effect {
             Effect::Rise => self.vertical.jump(self.run.dash, &t.frame.items, t.rules),
-            Effect::LiftIfUnaimed if start.pose.aim == Aim::Forward => {
-                self.position.y -= t.rules.crouch_lift;
-            }
+            Effect::LiftIfUnaimed => self.lift_if_unaimed(start, t.rules),
             Effect::TurnRound => self.run.turn_round(pose.facing),
-            Effect::TurnIfFlipped if pose.facing != start.pose.facing => {
-                self.run.turn_round(pose.facing);
-                self.run.end_dash();
-            }
+            Effect::TurnIfFlipped => self.turn_if_flipped(start),
             Effect::EndSkid => self.run.end_skid(pose.facing),
             Effect::AsRunning => self.run.as_running(start.run.speed),
             Effect::LoseDash => self.run.drop_dash(),
@@ -396,7 +409,19 @@ impl Samus {
             Effect::EndsTheBounce => self.vertical.end_bounce(),
             Effect::AlongHerFacing => self.run.head(Side::of(pose.facing)),
             Effect::LeapLetGo => self.run.follow_the_pad(),
-            Effect::LiftIfUnaimed | Effect::TurnIfFlipped => {}
+        }
+    }
+
+    fn lift_if_unaimed(&mut self, start: &Self, rules: &MovementRules) {
+        if start.pose.aim == Aim::Forward {
+            self.place_at_height(self.position.y - rules.crouch_lift);
+        }
+    }
+
+    fn turn_if_flipped(&mut self, start: &Self) {
+        if self.pose.facing != start.pose.facing {
+            self.run.turn_round(self.pose.facing);
+            self.run.end_dash();
         }
     }
 }

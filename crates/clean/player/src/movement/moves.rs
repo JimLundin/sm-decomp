@@ -385,7 +385,7 @@ impl Samus {
 
     fn seat_on_slope(&mut self, by: Option<types::Px>) {
         if let Some(amount) = by {
-            self.position.y += px(amount);
+            self.place_at_height(self.position.y + px(amount));
             self.seat = Seat::Seated;
         }
     }

@@ -305,7 +305,7 @@ impl Samus {
             Side::Right
         });
         let lift = FIT_HEIGHT - t.radius(self.pose).y;
-        self.position.y -= px(lift);
+        self.place_at_height(self.position.y - px(lift));
         self.pose = pose;
         PoseChange {
             pose: Some(pose),
