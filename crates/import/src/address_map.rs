@@ -56,10 +56,11 @@ impl AddressMap {
     }
 
     pub(crate) fn record_room(&mut self, id: RoomId, room: &Room) {
+        let data::room::RoomKey(header) = room.key;
         let headers = [
             AddressEntry {
                 location: Location::RoomHeader(id),
-                address: room.key.0,
+                address: header,
             },
             AddressEntry {
                 location: Location::DoorList(id),

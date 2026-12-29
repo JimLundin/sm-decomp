@@ -601,7 +601,8 @@ fn check_clips(rom: Lorom<'_>, imported: &Imported, descriptor: u16) {
         for (&frame, &pointer) in clip.frames.iter().zip(&places.frames) {
             let source = rom.read(Place::new(0x93, pointer), 8).unwrap();
             check_frame_bytes(imported, places.id, frame, source);
-            let trail = power.trails.get(usize::from(frame.trail_appearance.0));
+            let TrailAppearanceId(appearance) = frame.trail_appearance;
+            let trail = power.trails.get(usize::from(appearance));
             check_trail(rom, trail.copied().unwrap(), places.id);
         }
         check_clip_end(rom, clip.end, places);
@@ -609,10 +610,11 @@ fn check_clips(rom: Lorom<'_>, imported: &Imported, descriptor: u16) {
 }
 
 fn check_frame_bytes(imported: &Imported, id: ClipId, frame: Frame, source: &[u8]) {
+    let SpriteId(sprite) = frame.picture;
     let picture = imported
         .places
         .pictures
-        .get(usize::from(frame.picture.0))
+        .get(usize::from(sprite))
         .copied()
         .unwrap();
     let rebuilt = FrameBytes {
