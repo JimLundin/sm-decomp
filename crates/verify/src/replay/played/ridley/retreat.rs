@@ -28,8 +28,8 @@ const WALL_COLOURS: [WallColourStrip; 2] = [
 ];
 
 fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
-    wram.as_chunks::<2>()
-        .0
+    let (words, _) = wram.as_chunks::<2>();
+    words
         .get(at / 2)
         .copied()
         .map(u16::from_le_bytes)

@@ -590,9 +590,8 @@ fn return_hall_publishes_the_complete_shaft_sheet() -> Result<(), Outcome> {
             let shadow = crate::source::BG2_TILEMAP_BUFFER
                 .read(&turn.current.wram)
                 .map_err(|_| super::data_failure(Some(turn.cut), "shaft BG2 shadow extent"))?;
-            let expected = shadow
-                .as_chunks::<2>()
-                .0
+            let (shadow_words, _) = shadow.as_chunks::<2>();
+            let expected = shadow_words
                 .iter()
                 .copied()
                 .map(u16::from_le_bytes);
