@@ -381,7 +381,7 @@ impl<'a> ObservedCut<'a> {
         use front_end::Mode;
         use scenes::intro::CutPermissions;
         let previous = screens::expected_mode(&self.previous.wram, Mode::PowerOn)?;
-        let ordinary = if self.finished() {
+        let ordinary = if self.is_finished() {
             CutPermissions::ALL
         } else {
             CutPermissions::NONE
@@ -401,7 +401,7 @@ impl<'a> ObservedCut<'a> {
         }
     }
 
-    const fn finished(self) -> bool {
+    const fn is_finished(self) -> bool {
         matches!(self.ending, CutEnd::Finished)
     }
 }
@@ -509,10 +509,15 @@ enum Boundary {
 }
 
 impl Run {
+    const fn current(&self) -> &Production {
+        match &self.outgoing {
+            Some(outgoing) => outgoing,
+            None => &self.production,
+        }
+    }
+
     fn state(&self) -> Result<&front_end::State, Outcome> {
-        self.outgoing
-            .as_ref()
-            .unwrap_or(&self.production)
+        self.current()
             .front_end()
             .ok_or_else(|| data_failure(None, "expected the front end"))
     }
@@ -610,19 +615,10 @@ impl Run {
         observed: ObservedCut<'_>,
     ) -> Option<Vec<scenes::intro::CutPermissions>> {
         let intro = self.timing.intro_permissions();
-        if !intro.is_covering(&self.row, observed.cut) {
-            return None;
-        }
-        let declarations = intro.declarations(observed.cut);
-        if observed.finished() && declarations.is_empty() {
-            None
+        if intro.is_covering(&self.row, observed.cut) {
+            declared_permissions(intro.declarations(observed.cut), observed)
         } else {
-            Some(
-                declarations
-                    .into_iter()
-                    .map(super::witnesses::IntroPermission::permissions)
-                    .collect(),
-            )
+            None
         }
     }
 
@@ -633,30 +629,26 @@ impl Run {
     ) -> Result<TurnResult, Outcome> {
         let ObservedCut { record, cut, .. } = observed;
         let before = self.state()?.clone();
-        let upload =
-            if matches!(before, front_end::State::PowerOn(_)) && upload_ended(&record.apu_log) {
-                DriverUpload::Ended
-            } else {
-                DriverUpload::Continuing
-            };
-        if upload == DriverUpload::Ended
-            && !matches!(before, front_end::State::PowerOn(power_on) if power_on.position == SOUND_LOADING)
+        let upload = if matches!(before, front_end::State::PowerOn(_))
+            && upload_end(&record.apu_log).is_some()
         {
-            return Err(data_failure(
-                Some(cut),
-                "power-on upload end outside the load",
-            ));
-        }
+            DriverUpload::Ended
+        } else {
+            DriverUpload::Continuing
+        };
+        admit_upload(&before, upload, cut)?;
         let pressed = screens::pressed(self.controller);
         let work = match before {
-            front_end::State::PowerOn(_) => u16::from(observed.finished()),
+            front_end::State::PowerOn(_) => match observed.ending {
+                CutEnd::Finished => 1,
+                CutEnd::Unfinished => 0,
+            },
             front_end::State::Screens(_) => screens::finished_frames(
                 observed.previous,
                 record,
-                if self.extra_finished.binary_search(&cut).is_ok() {
-                    screens::Completion::Extra
-                } else {
-                    screens::Completion::Native
+                match self.extra_finished.binary_search(&cut) {
+                    Ok(_) => screens::Completion::Extra,
+                    Err(_) => screens::Completion::Native,
                 },
             )
             .map_err(|outcome| super::at(cut, outcome))?,
@@ -667,7 +659,7 @@ impl Run {
             work: match work {
                 0 => scenes::menu::FrameEnd::NoneFinished,
                 1 => scenes::menu::FrameEnd::OneFinished(pressed),
-                _ => scenes::menu::FrameEnd::TwoFinished([pressed; 2]),
+                _ => scenes::menu::FrameEnd::TwoFinished([pressed, pressed]),
             },
             upload,
         };
@@ -756,12 +748,13 @@ impl Run {
     }
 
     fn admit_queues(&mut self, observed: ObservedCut<'_>) -> Result<(), Outcome> {
-        if self.queues.is_some() {
-            return Ok(());
-        }
-        self.queues = Some(
-            Queues::read(observed.previous).map_err(|outcome| super::at(observed.cut, outcome))?,
-        );
+        self.queues = match self.queues.take() {
+            Some(queues) => Some(queues),
+            None => Some(
+                Queues::read(observed.previous)
+                    .map_err(|outcome| super::at(observed.cut, outcome))?,
+            ),
+        };
         Ok(())
     }
 
@@ -828,13 +821,22 @@ impl Run {
         report: &front_end::FrameReport,
         observed: ObservedCut<'_>,
     ) -> Result<(), Outcome> {
-        if !self
+        if self
             .timing
             .intro_permissions()
             .is_covering(&self.row, observed.cut)
         {
-            return Ok(());
+            self.compare_covered_intro(report, observed)
+        } else {
+            Ok(())
         }
+    }
+
+    fn compare_covered_intro(
+        &self,
+        report: &front_end::FrameReport,
+        observed: ObservedCut<'_>,
+    ) -> Result<(), Outcome> {
         let Some(expected) = intro_picture_boundary(observed.cut) else {
             return Ok(());
         };
@@ -843,12 +845,7 @@ impl Run {
             Some(_) => IntroPicture::Published,
             None => IntroPicture::Held,
         };
-        if actual != expected {
-            return Err(Outcome::Difference {
-                cut,
-                field: "front-end.intro-picture-publication".into(),
-            });
-        }
+        compare_intro_picture(expected, actual, cut)?;
         let front_end::State::Screens(front_end::Screens {
             screen: front_end::Screen::Intro(intro),
             ..
@@ -867,15 +864,28 @@ impl Run {
             .encounter_picture
             .oam(&observed.record.oam)
             .ok_or_else(|| data_failure(Some(cut), "intro encounter drawing"))?;
-        if native != draw {
-            return Err(Outcome::Difference {
-                cut,
-                field: "front-end.intro-encounter-draw".into(),
-            });
-        }
+        compare_encounter_draw(&draw, &native, cut)?;
         let composite =
             super::intro::flashback_composite_row(observed.record, &intro.scene.colours)?;
         differs(&[composite.expected], &[composite.actual], cut)
+    }
+
+    fn compare_pad(&self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
+        if polled(record) {
+            self.compare_polled_pad(record, cut)
+        } else {
+            Ok(())
+        }
+    }
+
+    fn compare_polled_pad(&self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
+        let held = word(&record.wram, source::JOYPAD1_LASTKEYS)?;
+        let pressed = word(&record.wram, source::JOYPAD1_NEWKEYS)?;
+        if held == self.controller.held && pressed == self.controller.pressed {
+            Ok(())
+        } else {
+            Err(data_failure(Some(cut), "played pad alignment"))
+        }
     }
 
     fn compare_screens(
@@ -885,14 +895,7 @@ impl Run {
     ) -> Result<(), Outcome> {
         let ObservedCut { record, cut, .. } = observed;
         self.controller = self.controller.read(record);
-        if polled(record)
-            && (
-                word(&record.wram, source::JOYPAD1_LASTKEYS)?,
-                word(&record.wram, source::JOYPAD1_NEWKEYS)?,
-            ) != (self.controller.held, self.controller.pressed)
-        {
-            return Err(data_failure(Some(cut), "played pad alignment"));
-        }
+        self.compare_pad(record, cut)?;
         let sound_queues = if matches!(after.screen, front_end::Screen::Intro(_))
             && super::intro::delivery::selected_picture(&record.wram)?
                 == Some(scenes::intro::ScenePicture::Discovery)
@@ -980,28 +983,23 @@ impl Run {
             super::intro::suit_tint(record, &intro_frame.intro.scene.colours)
                 .map_err(|outcome| super::at(cut, outcome))?;
         }
-        if matches!(record.video_frame, 2331 | 2335) && observed.finished() {
+        if matches!(record.video_frame, 2331 | 2335) && observed.is_finished() {
             let flashback =
                 super::intro::flashback_composite_row(record, &intro_frame.intro.scene.colours)?;
             pairs.expected.push(flashback.expected);
             pairs.actual.push(flashback.actual);
         }
         let actors = &intro_frame.intro.actors;
-        let fight = match &actors.rooms {
-            Some(room) if room.pending() && room.active() == Some(intro_rooms::Start::Fight) => {
-                FightVisibility::InFront
-            }
-            _ => intro_frame.intro.scene.intro.fight,
+        let fight = if is_fight_pending(actors.rooms.as_ref()) {
+            FightVisibility::InFront
+        } else {
+            intro_frame.intro.scene.intro.fight
         };
         let room = actors
             .rooms
             .as_ref()
             .and_then(intro_rooms::State::active)
-            .filter(|kind| match kind {
-                intro_rooms::Start::Fight => fight == FightVisibility::InFront,
-                intro_rooms::Start::Discovery => matches!(&actors.discovery, Some(room)
-                    if room.encounter().order != scenes::discovery::state::DiscoveryOrder::Hidden),
-            });
+            .filter(|&kind| is_room_shown(kind, fight, actors.discovery.as_ref()));
         let content = self
             .admitted
             .scenes
@@ -1069,28 +1067,41 @@ impl Run {
             ending,
             ..
         } = observed;
-        if let Some(battle) = &intro.actors.battle {
-            let room = intro
-                .actors
-                .rooms
-                .as_ref()
-                .ok_or_else(|| data_failure(Some(cut), "played battle room"))?;
-            let missiles = self.missile_observations.played(
-                record,
-                crate::replay::intro_missiles::WeaponState {
-                    shots: &room.actor.shots,
-                    stock: intro.actors.ammunition(types::supplies::Ammo::Missiles),
-                    selection: room.actor.carry.selection,
-                    protection: intro.actors.cannon_protection(),
-                },
-                match ending {
-                    CutEnd::Finished => Some(&battle.weapon_draws),
-                    CutEnd::Unfinished => None,
-                },
-            )?;
-            pairs.expected.extend(missiles.expected);
-            pairs.actual.extend(missiles.actual);
-        } else if intro.actors.discovery.is_none()
+        match &intro.actors.battle {
+            Some(battle) => {
+                let room = intro
+                    .actors
+                    .rooms
+                    .as_ref()
+                    .ok_or_else(|| data_failure(Some(cut), "played battle room"))?;
+                let missiles = self.missile_observations.played(
+                    record,
+                    crate::replay::intro_missiles::WeaponState {
+                        shots: &room.actor.shots,
+                        stock: intro.actors.ammunition(types::supplies::Ammo::Missiles),
+                        selection: room.actor.carry.selection,
+                        protection: intro.actors.cannon_protection(),
+                    },
+                    match ending {
+                        CutEnd::Finished => Some(&battle.weapon_draws),
+                        CutEnd::Unfinished => None,
+                    },
+                )?;
+                pairs.expected.extend(missiles.expected);
+                pairs.actual.extend(missiles.actual);
+            }
+            None => self.compare_made_missiles(intro, record, pairs)?,
+        }
+        Ok(())
+    }
+
+    fn compare_made_missiles(
+        &self,
+        intro: &front_end::PlayingIntro,
+        record: &FrameRecord,
+        pairs: &mut screens::Pairs,
+    ) -> Result<(), Outcome> {
+        if intro.actors.discovery.is_none()
             && let Some(room) = &intro.actors.rooms
         {
             let missiles = self.missile_observations.made(record, &room.actor.shots)?;
@@ -1099,6 +1110,39 @@ impl Run {
         }
         Ok(())
     }
+}
+
+fn is_fight_pending(rooms: Option<&game::production::played::intro_rooms::State>) -> bool {
+    matches!(rooms, Some(room)
+        if room.pending() && room.active() == Some(game::production::played::intro_rooms::Start::Fight))
+}
+
+fn declared_permissions(
+    declarations: Vec<super::witnesses::IntroPermission>,
+    observed: ObservedCut<'_>,
+) -> Option<Vec<scenes::intro::CutPermissions>> {
+    if observed.is_finished() && declarations.is_empty() {
+        None
+    } else {
+        Some(
+            declarations
+                .into_iter()
+                .map(super::witnesses::IntroPermission::permissions)
+                .collect(),
+        )
+    }
+}
+
+fn is_room_shown(
+    kind: game::production::played::intro_rooms::Start,
+    fight: scenes::intro::state::FightVisibility,
+    discovery: Option<&front_end::DiscoveryRoom>,
+) -> bool {
+    use game::production::played::intro_rooms::Start;
+    (kind == Start::Fight && fight == scenes::intro::state::FightVisibility::InFront)
+        || (kind == Start::Discovery
+            && matches!(discovery, Some(room)
+                if room.encounter().order != scenes::discovery::state::DiscoveryOrder::Hidden))
 }
 
 const fn is_draw_boundary(cut: u64) -> bool {
@@ -1135,6 +1179,45 @@ const fn intro_picture_boundary(cut: u64) -> Option<IntroPicture> {
     }
 }
 
+fn admit_upload(before: &front_end::State, upload: DriverUpload, cut: u64) -> Result<(), Outcome> {
+    if upload == DriverUpload::Ended
+        && !matches!(before, front_end::State::PowerOn(power_on) if power_on.position == SOUND_LOADING)
+    {
+        Err(data_failure(
+            Some(cut),
+            "power-on upload end outside the load",
+        ))
+    } else {
+        Ok(())
+    }
+}
+
+fn compare_intro_picture(
+    expected: IntroPicture,
+    actual: IntroPicture,
+    cut: u64,
+) -> Result<(), Outcome> {
+    if actual == expected {
+        Ok(())
+    } else {
+        Err(Outcome::Difference {
+            cut,
+            field: "front-end.intro-picture-publication".into(),
+        })
+    }
+}
+
+fn compare_encounter_draw(expected: &[u8], actual: &[u8], cut: u64) -> Result<(), Outcome> {
+    if actual == expected {
+        Ok(())
+    } else {
+        Err(Outcome::Difference {
+            cut,
+            field: "front-end.intro-encounter-draw".into(),
+        })
+    }
+}
+
 fn differs(expected: &[Observation], actual: &[Observation], cut: u64) -> Result<(), Outcome> {
     compare(expected, actual).map_err(|fault| match fault {
         CompareFault::Difference(field) => Outcome::Difference { cut, field },
@@ -1145,10 +1228,6 @@ fn differs(expected: &[Observation], actual: &[Observation], cut: u64) -> Result
             data_failure(Some(cut), "played comparison schema")
         }
     })
-}
-
-fn upload_ended(log: &[ApuAccess]) -> bool {
-    upload_end(log).is_some()
 }
 
 fn upload_end(log: &[ApuAccess]) -> Option<usize> {
