@@ -151,9 +151,10 @@ impl NmiBatch {
             .collect::<Option<Vec<ArchivedFigure>>>()
             .ok_or(Refusal::Pieces)?;
         let origin = Pair { x: 0, y: 0 };
-        let requests = Vec::from_iter(figures.iter().map(|group| {
-            SpriteDrawRequest::unclipped(layer, &group.figure, origin, group.placing)
-        }));
+        let requests = figures
+            .iter()
+            .map(|group| SpriteDrawRequest::unclipped(layer, &group.figure, origin, group.placing))
+            .collect::<Vec<SpriteDrawRequest<'_>>>();
         self.plan_sprite_layer(layer, &requests)
     }
 
