@@ -51,7 +51,7 @@ impl TiltSample {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TiltTrack(Box<[TiltSample]>);
+pub struct TiltTrack(Vec<TiltSample>);
 
 impl TiltTrack {
     const MIN_SAMPLES: usize = 2;
@@ -64,7 +64,7 @@ impl TiltTrack {
                 "a tilt track needs at least two samples"
             );
         };
-        Self(Box::from(samples.as_slice()))
+        Self(samples.to_vec())
     }
 
     #[must_use]
@@ -72,7 +72,7 @@ impl TiltTrack {
         if samples.len() < Self::MIN_SAMPLES {
             None
         } else {
-            Some(Self(Box::from(samples)))
+            Some(Self(samples.to_vec()))
         }
     }
 
