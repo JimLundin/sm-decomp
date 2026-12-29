@@ -2,6 +2,7 @@ pub mod clip;
 
 use core::fmt::Debug;
 use core::num;
+use core::ops::ControlFlow;
 use std::collections::BTreeSet;
 
 use serde::de::DeserializeOwned;
@@ -162,24 +163,23 @@ pub fn run<'p, F: Family>(
     program: &'p Program<F>,
     owner: &mut impl Owner<F>,
 ) -> Ran<'p, F> {
-    let mut handed = Vec::new();
-    let after = Walk::run(cursor, |at, walk| {
+    let Walked { after, handed } = Walk::run(cursor, |at, walk| {
         let Some(step) = program.step(at) else {
             return Went::Ends;
         };
         match step {
             Step::Show { shows, hold } => {
-                handed.push(Event::Show { step: at, shows });
+                walk.handed.push(Event::Show { step: at, shows });
                 Went::Holds(At::On(at), owner.frames(hold))
             }
             &Step::Goto(to) => Went::To(to),
             &Step::Repeat { from, times } => walk.repeat(from, times, at),
             Step::Signal(signal) => {
-                handed.push(Event::Signal(signal));
+                walk.handed.push(Event::Signal(signal));
                 Went::To(at.next())
             }
             Step::Spawn(spawn) => {
-                handed.push(Event::Spawn(spawn));
+                walk.handed.push(Event::Spawn(spawn));
                 Went::To(at.next())
             }
             Step::Family(own) => owner.carry_out(own).from(at),
@@ -195,12 +195,13 @@ pub fn run_family<R>(
     rows: &[R],
     mut carry_out: impl FnMut(StepIndex, &R) -> Flow,
 ) -> Option<Cursor> {
-    Walk::run(cursor, |at @ StepIndex(index), _| {
+    Walk::<core::convert::Infallible>::run(cursor, |at @ StepIndex(index), _| {
         let Some(row) = rows.get(index) else {
             return Went::Ends;
         };
         carry_out(at, row).from(at)
     })
+    .after
 }
 
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
@@ -209,35 +210,66 @@ struct Visit {
     counter: Option<Times>,
 }
 
-struct Walk {
-    counter: Option<Times>,
-    reached: BTreeSet<Visit>,
+struct Walked<E> {
+    after: Option<Cursor>,
+    handed: Vec<E>,
 }
 
-impl Walk {
-    fn run(cursor: Cursor, mut take: impl FnMut(StepIndex, &mut Self) -> Went) -> Option<Cursor> {
-        if let Some(hold) = cursor.hold.less_one() {
-            return Some(Cursor { hold, ..cursor });
+struct Walk<E> {
+    counter: Option<Times>,
+    reached: BTreeSet<Visit>,
+    handed: Vec<E>,
+}
+
+impl<E> Walk<E> {
+    fn run(cursor: Cursor, mut take: impl FnMut(StepIndex, &mut Self) -> Went) -> Walked<E> {
+        match cursor.hold.less_one() {
+            Some(hold) => Walked {
+                after: Some(Cursor { hold, ..cursor }),
+                handed: Vec::new(),
+            },
+            None => Self::walk(cursor, &mut take),
         }
-        let mut at = match cursor.at {
+    }
+
+    fn walk(cursor: Cursor, take: &mut impl FnMut(StepIndex, &mut Self) -> Went) -> Walked<E> {
+        let start = match cursor.at {
             At::Before(step) => step,
             At::On(step) => step.next(),
         };
         let mut walk = Self {
             counter: cursor.counter,
             reached: BTreeSet::new(),
+            handed: Vec::new(),
         };
-        while walk.reached.insert(Visit {
-            step: at,
-            counter: walk.counter,
-        }) {
-            match take(at, &mut walk) {
-                Went::To(next) => at = next,
-                Went::Holds(stands, hold) => return Some(walk.standing(stands, hold)),
-                Went::Ends => break,
-            }
+        let after = match core::iter::repeat(()).try_fold(start, |at, ()| walk.step(at, take)) {
+            ControlFlow::Break(after) => after,
+            ControlFlow::Continue(_) => None,
+        };
+        Walked {
+            after,
+            handed: walk.handed,
         }
-        None
+    }
+
+    fn step(
+        &mut self,
+        at: StepIndex,
+        take: &mut impl FnMut(StepIndex, &mut Self) -> Went,
+    ) -> ControlFlow<Option<Cursor>, StepIndex> {
+        let first = self.reached.insert(Visit {
+            step: at,
+            counter: self.counter,
+        });
+        if first {
+            match take(at, self) {
+                Went::To(next) => ControlFlow::Continue(next),
+                Went::Holds(stands, hold) => ControlFlow::Break(Some(self.standing(stands, hold))),
+                Went::Ends => ControlFlow::Break(None),
+            }
+        } else {
+            ControlFlow::Break(None)
+        }
     }
 
     const fn standing(&self, at: At, hold: Frames) -> Cursor {
