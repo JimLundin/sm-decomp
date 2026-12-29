@@ -445,7 +445,7 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
     let fixture = tests::RoomFixture::load()?;
     let (mut run, mut rows, previous) = fixture.start(super::super::HALL, 0)?;
     let controller = seed_controller(&previous)?;
-    run.picture_scope = PictureScope::ShaftActors;
+    run.scope_pictures(PictureScope::ShaftActors);
     let mut checked_pictures = 0_usize;
     let mut cursor = super::super::super::RoomTurnCursor::new(previous, controller);
     for cut in 1..=434 {
@@ -475,7 +475,7 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
                 run.picture_scope,
                 run.view()?.video.video.batch.registers.scroll[0],
             );
-            run.paired_gameplay = Some(Witness::new(&run, cut, Some(front))?);
+            run.pair_gameplay(Witness::new(&run, cut, Some(front))?);
         }
         cursor.finish(current);
     }
@@ -533,7 +533,7 @@ fn carried_passage_jump_history_without_front_scroll_writes() -> Result<(), Outc
         PictureScope::Room,
         run.view()?.video.video.batch.registers.scroll[0],
     );
-    run.paired_gameplay = Some(Witness::new(&run, 0, Some(front))?);
+    run.pair_gameplay(Witness::new(&run, 0, Some(front))?);
     let mut history_checks = 0_usize;
     let mut cursor = super::super::super::RoomTurnCursor::new(previous, controller);
     for cut in 1..=331 {
@@ -649,7 +649,7 @@ fn fresh_arrival_keeps_transfer_progress_with_display_discarded() -> Result<(), 
         run.view()?.state.arrival.arrival.room_preparation(),
         types::RoomPreparation::Preparing
     );
-    run.paired_gameplay = Some(Witness::new(&run, 0, None)?);
+    run.pair_gameplay(Witness::new(&run, 0, None)?);
     let initial = run.view()?.video.video.memory.clone();
     let initial_light = run.view()?.video.video.committed.brightness;
     let mut cursor = super::super::super::RoomTurnCursor::new(previous, controller);
@@ -711,7 +711,7 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
     for cut in 1..=442 {
         let _ = paired_turn(&mut run, &mut rows, &mut cursor, cut)?;
     }
-    run.paired_gameplay = Some(Witness::new(&run, 442, None)?);
+    run.pair_gameplay(Witness::new(&run, 442, None)?);
     let initial_light = run.view()?.video.video.committed.brightness;
     for cut in 443..=518 {
         let local = paired_turn(&mut run, &mut rows, &mut cursor, cut)?;

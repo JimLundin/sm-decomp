@@ -563,7 +563,7 @@ pub(crate) fn run(
     let Start::PlayedContinuation { frame, .. } = case.start else {
         return Err(data_failure(None, "shaft picture continuation start"));
     };
-    room.run.picture_scope = PictureScope::ShaftActors;
+    room.run.scope_pictures(PictureScope::ShaftActors);
     let mut hall = HallReplay {
         frame,
         retained: usize::from(room.run.witnesses.shaft()?.locked_prefix),
