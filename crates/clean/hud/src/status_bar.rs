@@ -172,7 +172,7 @@ impl HudState {
         if let Some(item) = self.shown.highlighted {
             self.colour_icon(pictures, item, PLAIN);
         }
-        self.shown.highlighted = selected;
+        self.shown.highlight(selected);
     }
 
     fn one_shot_flash(&mut self, rules: &Rules, pictures: &HudPictures, frame: FrameCount) {

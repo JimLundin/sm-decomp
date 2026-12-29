@@ -12,6 +12,12 @@ pub struct Shown {
     pub highlighted: Option<Selectable>,
 }
 
+impl Shown {
+    pub(crate) const fn highlight(&mut self, selected: Option<Selectable>) {
+        self.highlighted = selected;
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Selection {
     None,
