@@ -8,11 +8,13 @@ use types::{PushFrames, Side};
 
 fn rising_hurt() -> SamusPalettes {
     SamusPalettes {
-        hurt: RowColours(core::array::from_fn(|place| {
-            Colour::new(0x1000_u16.strict_add(u16::try_from(place).unwrap())).unwrap()
-        })),
+        hurt: RowColours(core::array::from_fn(rising_colour)),
         ..SamusPalettes::default()
     }
+}
+
+fn rising_colour(place: usize) -> Colour {
+    Colour::new(0x1000_u16.strict_add(u16::try_from(place).unwrap())).unwrap()
 }
 
 fn left_shove() -> play::PopulationHit {

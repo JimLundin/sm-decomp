@@ -1,11 +1,13 @@
 use super::{Check, SAVE_FILE_WORDS, SAVE_RAM_BYTES, SaveRam, UNUSED_WORDS};
 
 fn image() -> [u8; SAVE_RAM_BYTES] {
-    core::array::from_fn(|offset| {
-        let index = u32::try_from(offset).unwrap();
-        let [low, ..] = (index.wrapping_mul(7) ^ (index >> 8)).to_le_bytes();
-        low
-    })
+    core::array::from_fn(image_byte)
+}
+
+fn image_byte(offset: usize) -> u8 {
+    let index = u32::try_from(offset).unwrap();
+    let [low, ..] = (index.wrapping_mul(7) ^ (index >> 8)).to_le_bytes();
+    low
 }
 
 #[test]
@@ -23,16 +25,20 @@ fn the_layout_is_checks_files_unused_mirror() {
     const MIRROR_FILE_SUM: usize = SAVE_RAM_BYTES - 16;
     const MIRROR_SPARE_COMPLEMENT: usize = SAVE_RAM_BYTES - 2;
 
+    const fn marked(offset: usize) -> u8 {
+        match offset {
+            PRIMARY_FILE_SUM => 1,
+            PRIMARY_FILE_COMPLEMENT => 2,
+            FIRST_FILE_PAYLOAD => 3,
+            SECOND_FILE_PAYLOAD => 4,
+            MIRROR_FILE_SUM => 5,
+            MIRROR_SPARE_COMPLEMENT => 6,
+            _ => 0,
+        }
+    }
+
     assert_eq!(UNUSED_WORDS, 1638);
-    let bytes = core::array::from_fn(|offset| match offset {
-        PRIMARY_FILE_SUM => 1,
-        PRIMARY_FILE_COMPLEMENT => 2,
-        FIRST_FILE_PAYLOAD => 3,
-        SECOND_FILE_PAYLOAD => 4,
-        MIRROR_FILE_SUM => 5,
-        MIRROR_SPARE_COMPLEMENT => 6,
-        _ => 0,
-    });
+    let bytes = core::array::from_fn(marked);
     let ram = SaveRam::from_bytes(&bytes);
     assert_eq!(
         ram.checks.files[0],
