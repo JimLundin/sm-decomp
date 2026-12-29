@@ -434,9 +434,10 @@ impl<Shots> State<Shots> {
 
 pub struct RoomMotion<'a> {
     pub content: &'a Content,
-    pub motion: &'a Motion<'a>,
+    pub motion: Motion<'a>,
 }
 
+#[derive(Clone, Copy)]
 pub struct Motion<'a> {
     pub movement: &'a super::MovementContent,
     pub appearance: &'a super::AppearanceContent,

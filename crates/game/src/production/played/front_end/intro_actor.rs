@@ -150,7 +150,7 @@ impl Battle {
                 rooms::PadFrame { pad, parity },
                 rooms::RoomMotion {
                     content: &content.room.rooms,
-                    motion: &motion,
+                    motion,
                 },
                 item_controls,
             )

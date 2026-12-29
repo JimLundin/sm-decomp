@@ -1163,7 +1163,7 @@ impl<'a> FrameWork<'a> {
                         intro_input,
                         intro_rooms::RoomMotion {
                             content: rooms,
-                            motion: &intro_rooms::Motion {
+                            motion: intro_rooms::Motion {
                                 movement: movement_content,
                                 appearance: appearance_content,
                                 movement_rules: &rules.movement,

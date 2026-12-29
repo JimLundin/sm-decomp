@@ -1571,7 +1571,7 @@ before = '''        let room_motion = owners
                 rooms::PadFrame { pad, parity },
                 rooms::RoomMotion {
                     content: &content.room.rooms,
-                    motion: &motion,
+                    motion,
                 },
                 item_controls,
             )'''
@@ -1582,7 +1582,7 @@ after = '''        let mut discarded_actor = owners.room.clone();
                 rooms::PadFrame { pad, parity },
                 rooms::RoomMotion {
                     content: &content.room.rooms,
-                    motion: &motion,
+                    motion,
                 },
                 item_controls,
             )'''
@@ -1728,7 +1728,7 @@ before = '''        let control = owners
                 rooms::PadFrame { pad, parity },
                 rooms::RoomMotion {
                     content: &content.room.rooms,
-                    motion: &motion,
+                    motion,
                 },
                 item_controls,
             )
@@ -1773,7 +1773,7 @@ after = '''        let control = owners.room
                 rooms::PadFrame { pad, parity },
                 rooms::RoomMotion {
                     content: &content.room.rooms,
-                    motion: &motion,
+                    motion,
                 },
                 item_controls,
             )
@@ -1868,7 +1868,7 @@ before = '''        let room_motion = owners
                 rooms::PadFrame { pad, parity },
                 rooms::RoomMotion {
                     content: &content.room.rooms,
-                    motion: &motion,
+                    motion,
                 },
                 item_controls,
             )'''
@@ -1883,7 +1883,7 @@ after = '''        let mut discarded_actor = owners.room.clone();
                 rooms::PadFrame { pad, parity },
                 rooms::RoomMotion {
                     content: &content.room.rooms,
-                    motion: &motion,
+                    motion,
                 },
                 item_controls,
             )'''
