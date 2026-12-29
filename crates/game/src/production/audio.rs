@@ -3,7 +3,7 @@ mod tests;
 
 use super::{AdmissionFault, ProductionFault, Unsupported};
 use data::assets::audio::ResidentAudio;
-use sound::frame::{AudioContent, AudioFrameError, AudioFrameReport, FrameCadence};
+use sound::frame::{AudioContent, AudioFrameError, AudioFrameReport, FrameCadence, PlayedAudio};
 use sound::{Admission, EffectBank, EffectWork, Inadmissible, State};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,13 +69,16 @@ pub(super) fn play(
     work: &[EffectWork],
     cadence: FrameCadence,
 ) -> Result<AudioFrameReport, ProductionFault> {
-    let (playback, report) = content
+    let PlayedAudio {
+        state: played,
+        report,
+    } = content
         .0
         .restore(state.clone())
         .map_err(|reason| unsupported(Fault::Refused(reason)))?
         .play_once(work, cadence)
         .map_err(|reason| unsupported(Fault::Frame(reason)))?;
-    *state = playback.into_state();
+    *state = played;
     Ok(report)
 }
 

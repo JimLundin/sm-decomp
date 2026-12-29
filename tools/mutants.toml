@@ -115,7 +115,7 @@ name = "audio-effect-turns-after-service"
 rule = "audio-transport/FrameCadence"
 responsibility = "audio"
 file = "crates/game/src/production/audio.rs"
-before = '''    let (playback, report) = content'''
+before = '''    let PlayedAudio {'''
 after = '''    use sound::frame::{EffectCadence, TurnCount};
     let effects = match cadence.effects {
         EffectCadence::AroundService { before, after } => EffectCadence::AroundService {
@@ -125,7 +125,7 @@ after = '''    use sound::frame::{EffectCadence, TurnCount};
         other => other,
     };
     let cadence = FrameCadence { effects, ..cadence };
-    let (playback, report) = content'''
+    let PlayedAudio {'''
 case = "audio/native-control"
 
 [[fault]]
@@ -248,7 +248,7 @@ name = "sender-offer-demo-bypassed"
 rule = "audio-sender/EffectJoins"
 responsibility = "audio-sender"
 file = "crates/game/src/production/audio.rs"
-before = '''    let (playback, report) = content'''
+before = '''    let PlayedAudio {'''
 after = '''    let mut work = work.to_vec();
     for step in &mut work {
         if let EffectWork::SampledOffer { current, .. } = step {
@@ -256,7 +256,7 @@ after = '''    let mut work = work.to_vec();
         }
     }
     let work = work.as_slice();
-    let (playback, report) = content'''
+    let PlayedAudio {'''
 case = "sender-offer/deny-demo"
 
 [[fault]]
