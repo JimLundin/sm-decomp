@@ -271,17 +271,27 @@ impl OrderedVector {
         let rules = rules(Some(self.slots));
         let start = SlotsUsed::restore(rules, self.start.unwrap_or(0)).unwrap();
         assert_ne!(calls.len(), 0, "{}: {field} must contain a call", self.id);
-        let mut cursor = start;
-        for call in calls {
-            let requests = Vec::from_iter(
-                call.requests
-                    .iter()
-                    .map(|&index| offerings.get(index).copied().expect("an offered request")),
-            );
-            let result = contribution(rules, &self.order, cursor, &requests);
-            cursor = call.check_result(result, cursor, &self.id);
-            assert_eq!(cursor, SlotsUsed(call.next), "{}", self.id);
-        }
+        let _ = calls
+            .iter()
+            .fold(start, |at, call| self.check_call(offerings, at, call));
+    }
+
+    fn check_call(
+        &self,
+        offerings: &[SpriteDrawRequest<'_>],
+        cursor: SlotsUsed,
+        call: &CallRow,
+    ) -> SlotsUsed {
+        let rules = rules(Some(self.slots));
+        let requests = Vec::from_iter(
+            call.requests
+                .iter()
+                .map(|&index| offerings.get(index).copied().expect("an offered request")),
+        );
+        let result = contribution(rules, &self.order, cursor, &requests);
+        let next = call.check_result(result, cursor, &self.id);
+        assert_eq!(next, SlotsUsed(call.next), "{}", self.id);
+        next
     }
 }
 
