@@ -128,11 +128,12 @@ fn start_of(from: Pose, takes: Pose) -> Start {
     row.starts
 }
 
-pub(crate) fn possible_starts(pose: Pose) -> impl Iterator<Item = Start> {
+pub(crate) fn possible_starts(pose: Pose) -> Vec<Start> {
     TABLE
         .iter()
         .filter(move |row| row.takes.has_pose(pose))
         .map(|row| row.starts)
+        .collect()
 }
 
 fn hand_over_slowdown(inputs: &Inputs) -> ClipSlowdown {
