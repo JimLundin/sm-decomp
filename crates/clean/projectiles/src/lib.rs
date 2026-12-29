@@ -986,28 +986,32 @@ const fn is_room_pixel(pixel: u16, screens: u16) -> bool {
     types::is_below(pixel >> BYTE_BITS, screens)
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BurstStart {
-    Started,
-    Refused,
+pub enum BurstRefusal {
+    NotFlying,
+    Beam,
 }
 pub fn missile_burst(
     shot: &mut ShotState,
     cooldown: &mut ShotCooldown,
     impact_clip: ClipId,
-) -> BurstStart {
+) -> Result<(), BurstRefusal> {
     let ShotState::Flying { body, .. } = shot else {
-        return BurstStart::Refused;
+        return Err(BurstRefusal::NotFlying);
     };
     if body.kind == ShotKind::Beam {
-        BurstStart::Refused
+        Err(BurstRefusal::Beam)
     } else {
         body.start_impact(impact_clip);
         *shot = ShotState::Impact { body: body.clone() };
         cooldown.cap_burst_cooldown();
-        BurstStart::Started
+        Ok(())
     }
 }
-pub fn encounter_hit(state: &mut State, slot: ShotSlot, missile: &MissileContent) -> BurstStart {
+pub fn encounter_hit(
+    state: &mut State,
+    slot: ShotSlot,
+    missile: &MissileContent,
+) -> Result<(), BurstRefusal> {
     missile_burst(
         &mut state.slots[slot],
         &mut state.cooldown,
