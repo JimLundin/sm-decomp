@@ -89,12 +89,19 @@ fn published(publication: Publication<PictureToken>, previous: PictureToken) -> 
     }
 }
 
+const fn scene_picture(vector: &DisplayVector) -> PictureToken {
+    match vector.scene_picture {
+        Some(picture) => picture,
+        None => vector.previous_picture,
+    }
+}
+
 pub(crate) fn check_display(vector: &DisplayVector) {
     let id = &vector.id;
     let end = vector
         .cut_end
         .expect("a scene cut says whether it finished");
-    let scene_picture = vector.scene_picture.unwrap_or(vector.previous_picture);
+    let scene_picture = scene_picture(vector);
     let scheduled = schedule_scene_cut(&station_underway(), display_observation(vector));
     let display = scheduled
         .station_display()

@@ -2132,7 +2132,10 @@ mod convert {
     fn expected_state(after: &AfterIn, before: &HudState) -> Result<HudState, String> {
         let grid = with_cells(before.grid, &after.changed);
         let shown = shown_after(after.shown.as_ref(), before.shown);
-        let selection = after.selection.unwrap_or(before.selection);
+        let selection = match after.selection {
+            Some(selection) => selection,
+            None => before.selection,
+        };
         let explored = match &after.explored {
             Some(cells) => cell_set(cells)?,
             None => before.explored,
@@ -2142,7 +2145,10 @@ mod convert {
             shown,
             selection,
             explored,
-            mini_map: after.mini_map.unwrap_or(before.mini_map),
+            mini_map: match after.mini_map {
+                Some(mini_map) => mini_map,
+                None => before.mini_map,
+            },
             countdown: before.countdown,
         })
     }
@@ -2229,7 +2235,10 @@ mod convert {
         };
         let [missiles, super_missiles, power_bombs] = before.ammo.into_array();
         Shown {
-            energy: provided.energy.unwrap_or(before.energy),
+            energy: match provided.energy {
+                Some(energy) => energy,
+                None => before.energy,
+            },
             ammo: EnumMap::from_array([
                 provided.missiles.unwrap_or(missiles),
                 provided.super_missiles.unwrap_or(super_missiles),

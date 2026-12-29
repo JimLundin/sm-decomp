@@ -139,7 +139,7 @@ impl SupplyFields {
                 mode: self.reserve_mode.unwrap_or(ReserveMode::Manual),
             },
             ammunition: EnumMap::from_fn(|ammo| {
-                let [count, capacity] = self.ammunition(ammo).unwrap_or([0, 0]);
+                let [count, capacity] = self.ammunition(ammo).unwrap_or_default();
                 Stock { count, capacity }
             }),
         }
@@ -227,7 +227,7 @@ fn room_name(name: Option<RoomName>) -> RoomName {
 
 fn ordinary_hud(ordinary: Option<&Ordinary>) -> OrdinaryHudInputs {
     let given = ordinary.cloned().unwrap_or_default();
-    let [x, y] = given.position.unwrap_or([0, 0]);
+    let [x, y] = given.position.unwrap_or_default();
     OrdinaryHudInputs {
         stock: StatusBarStock(0),
         facing: Facing::Right,
@@ -342,13 +342,19 @@ fn pass(before: &Snapshot, phase: BlackoutPhase) -> WorkPass {
 
 fn state(before: &Snapshot) -> BlackoutState {
     let phase = phase(before);
-    let lit = before.light.unwrap_or(Level::FULL.get());
+    let lit = match before.light {
+        Some(light) => light,
+        None => Level::FULL.get(),
+    };
     BlackoutState {
         phase,
         light: light(lit),
         published: BlackoutPicture {
             light: light(before.published_light.unwrap_or(lit)),
-            timer_sprites: sprites(before.displayed_timer_pieces.as_deref().unwrap_or(&[])),
+            timer_sprites: sprites(match before.displayed_timer_pieces.as_deref() {
+                Some(pieces) => pieces,
+                None => &[],
+            }),
         },
         pass: pass(before, phase),
         timer: BlackoutTimer {
@@ -458,7 +464,10 @@ fn reported_reach(input: &Input) -> ElevatorReach {
 
 fn prepared(input: &Input) -> PreparedPicture {
     PreparedPicture {
-        timer_sprites: sprites(input.prepared_timer_pieces.as_deref().unwrap_or(&[])),
+        timer_sprites: sprites(match input.prepared_timer_pieces.as_deref() {
+            Some(pieces) => pieces,
+            None => &[],
+        }),
     }
 }
 

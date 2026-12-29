@@ -335,10 +335,13 @@ fn clip(shows: &[ClipShow]) -> EffectClip {
         figure: FigureId(show.figure),
         hold: show.hold,
     });
-    let first = frames.next().unwrap_or(EffectShow {
-        figure: FigureId(u16::MAX),
-        hold: Frames::ONE,
-    });
+    let first = match frames.next() {
+        Some(first) => first,
+        None => EffectShow {
+            figure: FigureId(u16::MAX),
+            hold: Frames::ONE,
+        },
+    };
     EffectClip::showing(first, &frames.collect::<Vec<EffectShow>>())
 }
 

@@ -700,25 +700,34 @@ const fn colours_name(colours: ColourSet) -> ColoursName {
 }
 
 fn rules(row: &RulesRow) -> Rules {
-    let reference = Rules::default();
+    let reference = rhythm_rules(row);
     let Rules {
         reach,
         small,
         strong,
         floor,
+        strong_below,
+        tail_reach,
         pad_wait: reference_wait,
         ..
     } = reference;
     Rules {
         reach: row.reach.unwrap_or(reach),
-        strong_below: row.strong_below.unwrap_or(reference.strong_below),
-        tail_reach: row.tail_reach.unwrap_or(reference.tail_reach),
+        strong_below: row.strong_below.unwrap_or(strong_below),
+        tail_reach: row.tail_reach.unwrap_or(tail_reach),
         poll: row.poll.map(wait).or(reference.poll),
         hold: row.hold.map(wait).or(reference.hold),
         small: row.small.map(shake).unwrap_or(small),
         strong: row.strong.map(shake).unwrap_or(strong),
         pad_wait: row.wait.map(pad_wait).unwrap_or(reference_wait),
         floor: row.floor.map(Wrapping).unwrap_or(floor),
+        ..reference
+    }
+}
+
+fn rhythm_rules(row: &RulesRow) -> Rules {
+    let reference = Rules::default();
+    Rules {
         rhythm: match row.rhythm {
             Some(frames) => num::NonZeroU16::new(frames).expect("a rhythm is at least 1 frame"),
             None => reference.rhythm,
@@ -2621,7 +2630,7 @@ fn check_getaway(vector: &Vector, expected: &GetawayRow) -> Option<String> {
 fn check_warning(
     vector: &Vector,
     expected: &WarningRow,
-    reference: &WarningReference,
+    WarningReference { text, .. }: &WarningReference,
 ) -> Option<String> {
     let inputs = actors::warning::WarningInputs {
         mode: match (vector.ordinary, vector.passage) {
@@ -2646,7 +2655,7 @@ fn check_warning(
         vector.warning.as_ref().unwrap(),
         inputs,
         vector.art.as_deref().unwrap_or(&fallback),
-        vector.text.as_deref().unwrap_or(&reference.text),
+        vector.text.as_deref().unwrap_or(text),
     );
     let expected_effects = vector.warning_effects.as_ref().unwrap();
     if &actual == expected && &effects == expected_effects {
