@@ -147,7 +147,9 @@ impl Cartridge {
             CutEnd::Finished => SaveFrameEnd::Finished,
         };
         let work = owner.end_frame(frame, end).map_err(cartridge_fault)?;
-        if let (SaveWork::PayloadWritten | SaveWork::Saved, Some(run)) = (&work, &owner.state.run) {
+        if let SaveWork::PayloadWritten | SaveWork::Saved = &work
+            && let Some(run) = &owner.state.run
+        {
             writable(&run.profile).map_err(|button| Fault::Cartridge(button.into()))?;
         }
         if let SaveWork::Inspected(report) = &work {
