@@ -1280,26 +1280,7 @@ fn held_draws_admits_bursts_even_while_the_scene_is_pending() {
 
 #[test]
 fn imported_asteroid_motion_wraps_a_negative_fraction_after_addition() {
-    let shipped = shipped_scene(None);
-    let SkyContent {
-        asteroids,
-        backdrop,
-        palette,
-    } = shipped.sky;
-    let scene = ExplosionScene {
-        sky: SkyContent {
-            asteroids: asteroids.map(|field, asteroid| match field {
-                AsteroidField::Large => AsteroidContent {
-                    speed: subpixels(-0.25),
-                    ..asteroid
-                },
-                AsteroidField::Small => asteroid,
-            }),
-            backdrop,
-            palette,
-        },
-        ..shipped
-    };
+    let scene = with_large_asteroid_speed(shipped_scene(None), subpixels(-0.25));
     let mut station = stand_in_station(ExplosionState {
         stage: ExplosionStage::WaitingForMusic,
         asteroids: EnumMap::from_array([subpixels(0.125), types::ZERO]),
@@ -1321,6 +1302,25 @@ fn imported_asteroid_motion_wraps_a_negative_fraction_after_addition() {
         "the sky should publish on a finished music wait"
     );
     assert_eq!(report.draws.first().unwrap().place.x, 511);
+}
+
+fn with_large_asteroid_speed(shipped: ExplosionScene, speed: Fixed) -> ExplosionScene {
+    let SkyContent {
+        asteroids,
+        backdrop,
+        palette,
+    } = shipped.sky;
+    ExplosionScene {
+        sky: SkyContent {
+            asteroids: asteroids.map(|field, asteroid| match field {
+                AsteroidField::Large => AsteroidContent { speed, ..asteroid },
+                AsteroidField::Small => asteroid,
+            }),
+            backdrop,
+            palette,
+        },
+        ..shipped
+    }
 }
 
 fn blank_burst_scene(blank_hold: program::Frames) -> ExplosionScene {

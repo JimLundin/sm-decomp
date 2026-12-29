@@ -481,7 +481,7 @@ fn with_brain(state: &EncounterState, breath: Cursor) -> EncounterState {
 
 fn with_first_ring(state: &EncounterState, clip: Cursor) -> EncounterState {
     let base = state.clone();
-    let rings = EnumMap::from_fn(|path| match path {
+    let rings = base.rings.map(|path, _| match path {
         RingPath::FirstToward => Some(Ring {
             position: Pair {
                 x: Wrapping(0),

@@ -111,12 +111,18 @@ pub(crate) fn pulsed(
     bursts: EnumMap<BurstPlace, Option<FlashbackBurst>>,
     content: &EncounterContent,
 ) -> EnumMap<BurstPlace, Option<FlashbackBurst>> {
-    bursts.map(|place, slot| {
-        slot.map(|burst| FlashbackBurst {
-            clip: clip::advanced(burst.clip, content.burst(size(place))),
-            ..burst
-        })
-    })
+    bursts.map(|place, slot| slot.map(|burst| pulsed_burst(place, burst, content)))
+}
+
+fn pulsed_burst(
+    place: BurstPlace,
+    burst: FlashbackBurst,
+    content: &EncounterContent,
+) -> FlashbackBurst {
+    FlashbackBurst {
+        clip: clip::advanced(burst.clip, content.burst(size(place))),
+        ..burst
+    }
 }
 
 const BURST_ORDER: [BurstPlace; 8] = [
