@@ -2252,10 +2252,17 @@ responsibility = "played"
 file = "crates/game/src/frame/departure.rs"
 before = """(Scene::Flight(flight), CutOwner::Flight) => {
                 let out = flight
-                    .advance((video, &content.flight), (frame, clock), capacity)"""
+                    .advance(frame::Screen { video, clock }, &content.flight, frame)"""
 after = """(Scene::Flight(flight), CutOwner::Flight) => {
                 let out = flight
-                    .advance((video, &content.flight), (frame, clock), flight.health.energy.whole)"""
+                    .advance(
+                        frame::Screen { video, clock },
+                        &content.flight,
+                        zebes::Frame {
+                            capacity: flight.health.energy.whole,
+                            ..frame
+                        },
+                    )"""
 case = "chain-any-0011-DF45/239-2124"
 
 

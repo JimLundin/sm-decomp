@@ -120,6 +120,7 @@ impl Run {
                 CutEnd::Finished => zebes::Cut::Finished,
                 CutEnd::Unfinished => zebes::Cut::BorrowedLag,
             },
+            capacity,
         };
         let output = match (&mut self.scene, scheduled.owner()) {
             (Scene::Station(station), CutOwner::Station) => {
@@ -137,7 +138,7 @@ impl Run {
                     .validate(&content.flight, rules.flight)
                     .map_err(Fault::Flight)?;
                 let out = flight
-                    .advance((video, &content.flight), (frame, clock), capacity)
+                    .advance(frame::Screen { video, clock }, &content.flight, frame)
                     .map_err(Fault::Flight)?;
                 require_flight_start(&out)?;
                 self.scene = Scene::Flight(Box::new(flight));
@@ -145,7 +146,7 @@ impl Run {
             }
             (Scene::Flight(flight), CutOwner::Flight) => {
                 let out = flight
-                    .advance((video, &content.flight), (frame, clock), capacity)
+                    .advance(frame::Screen { video, clock }, &content.flight, frame)
                     .map_err(Fault::Flight)?;
                 Ok(Output::Zebes(Box::new(out)))
             }

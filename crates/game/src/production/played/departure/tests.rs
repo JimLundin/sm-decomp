@@ -175,12 +175,16 @@ fn fly_finished_frame(
     let frame = super::zebes::Frame {
         rules: super::Rules::REFERENCE.flight,
         cut: super::zebes::Cut::Finished,
+        capacity,
     };
     flying
         .advance(
-            (video, &super::zebes::tests::bare_content()),
-            (frame, &mut clock),
-            capacity,
+            crate::production::played::frame::Screen {
+                video,
+                clock: &mut clock,
+            },
+            &super::zebes::tests::bare_content(),
+            frame,
         )
         .unwrap()
 }

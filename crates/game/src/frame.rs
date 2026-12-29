@@ -860,15 +860,16 @@ fn advance_escape(
             SceneFrame::Zebes(cut),
         ) => zebes
             .advance(
-                (video.ok_or(MISSING)?, zebes_content),
-                (
-                    played::zebes::Frame {
-                        rules: rules.zebes,
-                        cut,
-                    },
-                    clock.ok_or(MISSING)?,
-                ),
-                progress.ok_or(MISSING)?.inventory.supplies.energy_capacity,
+                played::frame::Screen {
+                    video: video.ok_or(MISSING)?,
+                    clock: clock.ok_or(MISSING)?,
+                },
+                zebes_content,
+                played::zebes::Frame {
+                    rules: rules.zebes,
+                    cut,
+                    capacity: progress.ok_or(MISSING)?.inventory.supplies.energy_capacity,
+                },
             )
             .map(|out| escape_departure::Output::Zebes(Box::new(out)))
             .map_err(|fault| ProductionFault::Unsupported(Unsupported::Zebes(fault))),
@@ -878,11 +879,11 @@ fn advance_escape(
             SceneFrame::LandingSite(work),
         ) => landing
             .advance(
-                (
-                    video.ok_or(MISSING)?,
-                    clock.ok_or(MISSING)?,
-                    landing_content,
-                ),
+                played::frame::Screen {
+                    video: video.ok_or(MISSING)?,
+                    clock: clock.ok_or(MISSING)?,
+                },
+                landing_content,
                 work,
             )
             .map(|()| escape_departure::Output::LandingSite)
