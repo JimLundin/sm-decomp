@@ -151,6 +151,12 @@ fn restored_save(pending_state: State) -> State {
     }
 }
 
+const NEW_CUT: Cut = Cut {
+    work: Work::Fresh(ElevatorArrival::Continuing),
+    publication: Publication::Held,
+    standing: None,
+};
+
 #[test]
 fn a_restored_save_publishes_the_room_before_dispatching_once() {
     let Pending {
@@ -159,37 +165,22 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
         content,
     } = pending();
     let mut state = restored_save(pending_state);
-    let new = Cut {
-        work: Work::Fresh(ElevatorArrival::Continuing),
-        publication: Publication::Held,
-        standing: None,
-    };
     for cut in [
         Cut {
             work: Work::VerticalEnded,
-            ..new
+            ..NEW_CUT
         },
         Cut {
             work: Work::SaveCompleted,
-            ..new
+            ..NEW_CUT
         },
-        new,
+        NEW_CUT,
         Cut {
             publication: Publication::Publishes,
-            ..new
+            ..NEW_CUT
         },
     ] {
-        let report = state.advance(&mut machine, cut, &content).unwrap();
-        assert_eq!(report.dispatch, None, "report.dispatch must be None");
-        assert_eq!(
-            state
-                .validate((Some(&machine.video), &machine.cartridge), &content)
-                .err(),
-            None,
-            "the advanced state must validate"
-        );
-        let bytes = canonical::try_to_bytes(&state).unwrap();
-        assert_eq!(canonical::from_bytes::<State>(&bytes).unwrap(), state);
+        assert_quiet_cut(&mut state, &mut machine, cut, &content);
     }
     let run = &state.owners.run;
     let saved = &machine.cartridge.state.cartridge.slots[types::file_select::Slot::Second];
@@ -202,16 +193,34 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
         state.owners.scene.published.timer_sprites,
         [TimerSprite(31)]
     );
+    assert_dispatches_once(&mut state, &mut machine, &content);
+}
+
+fn assert_quiet_cut(state: &mut State, machine: &mut Machine, cut: Cut, content: &Content) {
+    let report = state.advance(machine, cut, content).unwrap();
+    assert_eq!(report.dispatch, None, "report.dispatch must be None");
+    assert_eq!(
+        state
+            .validate((Some(&machine.video), &machine.cartridge), content)
+            .err(),
+        None,
+        "the advanced state must validate"
+    );
+    let bytes = canonical::try_to_bytes(state).unwrap();
+    assert_eq!(&canonical::from_bytes::<State>(&bytes).unwrap(), state);
+}
+
+fn assert_dispatches_once(state: &mut State, machine: &mut Machine, content: &Content) {
     assert_eq!(
         state
             .advance(
-                &mut machine,
+                machine,
                 Cut {
                     work: Work::Interrupted,
                     publication: Publication::Publishes,
                     standing: None,
                 },
-                &content
+                content
             )
             .unwrap()
             .dispatch,
@@ -221,20 +230,20 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
     let mut invalid = machine.clone();
     invalid.video.memory.cgram.last_mut().unwrap().0 = 0x8000;
     assert_eq!(
-        state.advance(&mut invalid, new, &content),
+        state.advance(&mut invalid, NEW_CUT, content),
         Err(Fault::Picture)
     );
     let grey = render::Colour::from_channels([16; 3]);
     machine.video.memory.cgram.last_mut().unwrap().0 = grey.bits();
     machine.video.batch.cgram.last_mut().unwrap().0 = 0x1234;
     let dispatch = state
-        .advance(&mut machine, new, &content)
+        .advance(machine, NEW_CUT, content)
         .unwrap()
         .dispatch
         .unwrap();
     assert_eq!(dispatch.colours.0.last(), Some(&grey));
     assert_eq!(
-        state.advance(&mut machine, new, &content).unwrap().dispatch,
+        state.advance(machine, NEW_CUT, content).unwrap().dispatch,
         None,
         "an unchanged picture must not dispatch again"
     );
@@ -563,48 +572,60 @@ fn check_standing_publication(
     assert_eq!(checkpoint.machine.video.batch.sprites, SlotsUsed(2));
     assert_eq!(checkpoint.machine.video.batch.standing_strips, strips);
     assert_eq!(held.standing_publication, StandingStrips::default());
+    let mut expected_oam = pending_oam;
+    for unused in &mut expected_oam.low[2..] {
+        unused.y = 240;
+    }
+    check_publishing_standing(&mut checkpoint, content, strips, &expected_oam);
+}
+
+fn check_publishing_standing(
+    checkpoint: &mut Checkpoint,
+    content: &Content,
+    strips: StandingStrips,
+    expected_oam: &crate::state::video::Oam,
+) {
+    use render::budget::SlotsUsed;
 
     let publish = Cut {
+        work: Work::Interrupted,
         publication: Publication::Publishes,
-        ..suspended
+        standing: None,
     };
     let mut incomplete = content.clone();
     incomplete.standing.as_mut().unwrap().uploads.clear();
-    let encoded = canonical::try_to_bytes(&checkpoint).unwrap();
+    let encoded = canonical::try_to_bytes(checkpoint).unwrap();
     assert_eq!(
         checkpoint
             .state
             .advance(&mut checkpoint.machine, publish, &incomplete),
         Err(Fault::StandingPicture)
     );
-    assert_eq!(canonical::try_to_bytes(&checkpoint).unwrap(), encoded);
+    assert_eq!(canonical::try_to_bytes(checkpoint).unwrap(), encoded);
     let published = checkpoint
         .state
         .advance(&mut checkpoint.machine, publish, content)
         .unwrap();
-    let mut expected_oam = pending_oam;
-    for unused in &mut expected_oam.low[2..] {
-        unused.y = 240;
-    }
-    assert_eq!(checkpoint.machine.video.memory.oam, expected_oam);
+    assert_eq!(&checkpoint.machine.video.memory.oam, expected_oam);
     assert_eq!(checkpoint.machine.video.batch.sprites, SlotsUsed(0));
     assert_eq!(published.standing_publication, strips);
+    assert_standing_words(&checkpoint.machine.video.memory);
+    let repeated = checkpoint
+        .state
+        .advance(&mut checkpoint.machine, publish, content)
+        .unwrap();
+    assert_eq!(repeated.standing_publication, StandingStrips::default());
+}
+
+fn assert_standing_words(memory: &crate::state::video::VideoMemory) {
     for ExpectedWord {
         address: VramWord(address),
         expected,
     } in STANDING_VRAM_WORDS
     {
         let word = usize::from(address);
-        assert_eq!(
-            checkpoint.machine.video.memory.vram.as_slice()[word],
-            expected
-        );
+        assert_eq!(memory.vram.as_slice()[word], expected);
     }
-    let repeated = checkpoint
-        .state
-        .advance(&mut checkpoint.machine, publish, content)
-        .unwrap();
-    assert_eq!(repeated.standing_publication, StandingStrips::default());
 }
 
 struct StandingRefusal {
