@@ -327,8 +327,10 @@ fn every_vector_passes() {
         None,
         "no effect is named Missing"
     );
-    let _ = vector_file::check_cases(file.vector.iter().map(|vector| named_run(&effects, vector)))
-        .expect("every vector case passes");
+    let _ = vector_file::check_cases(Vec::from_iter(
+        file.vector.iter().map(|vector| named_run(&effects, vector)),
+    ))
+    .expect("every vector case passes");
 }
 
 const fn on(step: usize, hold: Frames) -> Cursor {

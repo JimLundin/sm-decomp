@@ -54,7 +54,8 @@ fn frame_fixture(row: &FrameRow, mix: &SongMix) -> FrameFixture {
     let state = frame_state(row, song);
     let base = content(every_cue_clip(), graphs);
     let rows = Vec::<EffectBankRow>::from(base.effect_bank);
-    let effect_bank = EffectBank::new(rows.into_iter().map(frame_allowance)).unwrap();
+    let effect_bank =
+        EffectBank::new(&Vec::from_iter(rows.into_iter().map(frame_allowance))).unwrap();
     let content = Content {
         effect_bank,
         ..base

@@ -173,9 +173,10 @@ fn audio_admits_the_appended_cue_with_its_checked_clip() {
     );
     let rows = Vec::<sound::EffectBankRow>::from(graph.effect_bank)
         .into_iter()
-        .chain(core::iter::once(explosion));
+        .chain(core::iter::once(explosion))
+        .collect::<Vec<sound::EffectBankRow>>();
     let revised_graph = sound::Content {
-        effect_bank: sound::EffectBank::new(rows).unwrap(),
+        effect_bank: sound::EffectBank::new(&rows).unwrap(),
         ..graph
     };
     let content = Content::checked(revised_graph, 1, 2).unwrap();

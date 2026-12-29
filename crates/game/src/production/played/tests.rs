@@ -450,7 +450,7 @@ fn room_bank() -> sound::EffectBank {
         EffectOccasion::{ShutterOpening, Usual},
         SoundGroup::{Action, Ambient, Contact},
     };
-    sound::EffectBank::new([
+    sound::EffectBank::new(&[
         EffectBankRow::new(Door, Contact, ShutterOpening, One),
         EffectBankRow::new(Door, Contact, Usual, Six),
         EffectBankRow::new(ShaftExplosion, Ambient, Usual, Six),

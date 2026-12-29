@@ -641,7 +641,7 @@ const TOUCHDOWN_SPIN_END: EffectOffer =
 const DRAWING_SPIN_END: EffectOffer = EffectOffer::usual(CueId::SpinEnded);
 
 fn spin_bank() -> EffectBank {
-    EffectBank::new([
+    EffectBank::new(&[
         EffectBankRow::new(
             CueId::PlainSpin,
             SoundGroup::Action,
@@ -814,7 +814,7 @@ fn contact_row(sound: ContactSound) -> EffectBankRow {
 
 fn boost_bank() -> EffectBank {
     EffectBank::new(
-        [
+        &[
             ContactSound {
                 cue: CueId::Land,
                 allowance: CueAllowance::Three,

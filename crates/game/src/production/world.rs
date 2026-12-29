@@ -89,6 +89,7 @@ impl MovementWorld {
         let mut cells = self
             .cells
             .iter_cells()
+            .into_iter()
             .filter_map(|(cell, _)| GridCell::try_from(cell).ok());
         let next = |at, _| match room.span(Span::one(at))() {
             Ok(types::SpanCell {

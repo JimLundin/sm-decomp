@@ -101,7 +101,7 @@ fn five_waiting_uses_stage_three_pace_and_joins_the_boost() {
 
 fn effect_bank(boost_queue: SoundGroup) -> EffectBank {
     let row = |cue, group| EffectBankRow::new(cue, group, EffectOccasion::Usual, CueAllowance::Six);
-    EffectBank::new([
+    EffectBank::new(&[
         row(CueId::Footstep, boost_queue),
         row(CueId::Boosting, boost_queue),
         row(CueId::Land, SoundGroup::Contact),
@@ -336,7 +336,7 @@ fn refusing_bank(bank: &EffectBank, other_occasion: Option<EffectOccasion>) -> E
         .into_iter()
         .filter(|row| row.cue != CueId::Boosting);
     let other_row = other_occasion.map(boosting_row);
-    EffectBank::new(rows.chain(other_row)).unwrap()
+    EffectBank::new(&Vec::from_iter(rows.chain(other_row))).unwrap()
 }
 
 fn check_refusals(

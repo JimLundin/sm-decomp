@@ -266,7 +266,7 @@ fn baby_motion(state: &DiscoveryState) -> &str {
 }
 
 fn effect_bank() -> EffectBank {
-    EffectBank::new([
+    EffectBank::new(&[
         EffectBankRow::new(
             CueId::DiscoveryHatch,
             SoundGroup::Ambient,

@@ -605,8 +605,9 @@ fn constructed_bank(control: &SenderOfferControl, cut: u64) -> Result<EffectBank
     } = control;
     let rows = cues
         .into_iter()
-        .map(|cue| EffectBankRow::new(cue, group, EffectOccasion::Usual, allowance));
-    EffectBank::new(rows).map_err(|_| data_failure(Some(cut), "constructed sender effect bank"))
+        .map(|cue| EffectBankRow::new(cue, group, EffectOccasion::Usual, allowance))
+        .collect::<Vec<EffectBankRow>>();
+    EffectBank::new(&rows).map_err(|_| data_failure(Some(cut), "constructed sender effect bank"))
 }
 
 struct StartedOffer {

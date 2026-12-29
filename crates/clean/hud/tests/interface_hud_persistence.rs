@@ -299,7 +299,7 @@ fn settled_inputs(inputs: FrameInputs) -> FrameInputs {
 }
 
 fn click_bank(click: EffectOffer) -> EffectBank {
-    EffectBank::new([
+    EffectBank::new(&[
         EffectBankRow::new(
             CueId::PlainSpin,
             SoundGroup::Action,

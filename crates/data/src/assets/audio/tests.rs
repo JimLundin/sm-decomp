@@ -29,7 +29,7 @@ const fn contact_alias(byte: u8) -> CueAlias {
 fn land_audio() -> ResidentAudio {
     ResidentAudio {
         content: Content {
-            effect_bank: EffectBank::new([]).unwrap(),
+            effect_bank: EffectBank::new(&[]).unwrap(),
             effects: BTreeMap::new(),
             tracks: Vec::new(),
         },

@@ -550,7 +550,7 @@ fn scheduled<T>(admission: Admission, turn: T) -> ScheduledTurn<T> {
 }
 
 fn shaft_bank() -> sound::EffectBank {
-    sound::EffectBank::new([sound::EffectBankRow::new(
+    sound::EffectBank::new(&[sound::EffectBankRow::new(
         SHAFT_BURST.cue,
         sound::SoundGroup::Ambient,
         SHAFT_BURST.occasion,

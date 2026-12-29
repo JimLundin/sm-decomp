@@ -41,10 +41,10 @@ fn two_look_program() -> PadProgram {
             look: AlternatingLook::First,
             hold: Frames::ONE,
         },
-        [PadFrame {
+        Vec::from([PadFrame {
             look: AlternatingLook::Second,
             hold: Frames::of::<3>(),
-        }],
+        }]),
     )
 }
 
@@ -102,7 +102,7 @@ fn equal_art_does_not_hide_a_different_pad_row_or_hold() {
         look: AlternatingLook::First,
         hold: Frames::of::<3>(),
     };
-    let program = PadProgram::new(show, [show]);
+    let program = PadProgram::new(show, Vec::from([show]));
     let held = pad_and_cover(&wram, &program).unwrap();
     let observed = actual(&held, &program).unwrap();
     assert_eq!(

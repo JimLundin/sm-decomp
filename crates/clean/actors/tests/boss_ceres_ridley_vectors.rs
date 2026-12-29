@@ -3641,8 +3641,10 @@ fn every_vector_passes() {
     file.check_tilting_room();
     check_fight_cases(&file);
     check_station_cases(&file);
-    let _ = vector_file::check_cases(file.later_cases().into_iter().map(case_result))
-        .expect("every vector case passes");
+    let _ = vector_file::check_cases(Vec::from_iter(
+        file.later_cases().into_iter().map(case_result),
+    ))
+    .expect("every vector case passes");
     check_ridley_vectors(&file);
 }
 
@@ -3667,20 +3669,20 @@ fn check_fight_cases(file: &VectorFile) {
 fn check_station_cases(file: &VectorFile) {
     assert_eq!(file.station.len(), 32);
     assert_eq!(file.station_rooms.len(), 4);
-    let _ = vector_file::check_cases(
+    let _ = vector_file::check_cases(Vec::from_iter(
         file.station
             .iter()
             .map(StationVector::check)
             .chain(file.station_rooms.iter().map(RoomsVector::check))
             .map(|differences| differences_result(&differences)),
-    )
+    ))
     .expect("every vector case passes");
     assert_eq!(file.population.len(), 10);
-    let _ = vector_file::check_cases(
+    let _ = vector_file::check_cases(Vec::from_iter(
         file.population
             .iter()
             .map(|vector| differences_result(&vector.check())),
-    )
+    ))
     .expect("every vector case passes");
 }
 
@@ -3701,11 +3703,11 @@ fn check_ridley_vectors(file: &VectorFile) {
             .count(),
         12
     );
-    let _ = vector_file::check_cases(
+    let _ = vector_file::check_cases(Vec::from_iter(
         vectors
             .iter()
             .map(|vector| case_result(check(vector, &file.warning_reference))),
-    )
+    ))
     .expect("every vector case passes");
 }
 
@@ -4678,8 +4680,10 @@ fn restored_station_turns_offer_effects_in_order() {
     assert_eq!(vectors.len(), 3);
     let content = ridley_content(&stand_in_content());
     let doors = door_fixture::reference();
-    let _ = vector_file::check_cases(vectors.iter().map(|vector| vector.check(&content, &doors)))
-        .expect("every vector case passes");
+    let _ = vector_file::check_cases(Vec::from_iter(
+        vectors.iter().map(|vector| vector.check(&content, &doors)),
+    ))
+    .expect("every vector case passes");
 }
 
 #[test]

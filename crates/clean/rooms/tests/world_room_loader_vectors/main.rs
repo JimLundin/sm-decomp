@@ -1407,10 +1407,10 @@ fn bad_layouts() -> Vec<NamedRoomPlan> {
             faulty(VersionPlan {
                 blocks: RoomContent {
                     reactions: BTreeMap::new(),
-                    doors: DoorExits::new([DoorExit {
+                    doors: DoorExits::new(Vec::from([DoorExit {
                         key: DoorPlace(1),
                         exit: DoorLeads::ToAnotherRoom(doorway("FromVault")),
-                    }])
+                    }]))
                     .unwrap(),
                 },
                 ..calm(CellPictures::CalmCells)
@@ -2076,6 +2076,7 @@ fn placements_now(outcome: &Outcome) -> Vec<PlacedAt> {
     let stand_ins = blocks
         .cells
         .iter_cells()
+        .into_iter()
         .filter(|(_, placed)| matches!(placed.mark, Mark::Reach(_)))
         .map(|(at, _)| PlacedAt::StandIn(at));
     scrolls.chain(stand_ins).collect()
@@ -2085,6 +2086,7 @@ fn sealed_now(outcome: &Outcome) -> Vec<[u16; 2]> {
     let blocks = &outcome.owners.blocks.cells;
     blocks
         .iter_cells()
+        .into_iter()
         .filter(|(_, placed)| placed.kind == CellKind::Solid)
         .map(|(at, _)| [at.x, at.y])
         .collect()
@@ -2524,11 +2526,11 @@ fn vectors() -> Vec<Vector> {
 #[test]
 fn every_vector_passes() {
     let content = content();
-    let _ = vector_file::check_cases(
+    let _ = vector_file::check_cases(Vec::from_iter(
         vectors()
             .iter()
             .map(|vector| vector_result(vector, &content)),
-    )
+    ))
     .expect("every vector case passes");
 }
 

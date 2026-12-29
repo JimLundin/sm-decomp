@@ -324,7 +324,7 @@ fn layers(names: &[LayerName]) -> types::Set<Layer> {
 }
 
 fn layer_names(set: types::Set<Layer>) -> Vec<LayerName> {
-    set.members().map(layer_name).collect()
+    set.members().into_iter().map(layer_name).collect()
 }
 
 fn settings(record: &DisplayRecord) -> DisplaySettings {

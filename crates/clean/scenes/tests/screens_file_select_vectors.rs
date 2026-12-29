@@ -596,7 +596,7 @@ fn vectors() -> vector_file::NonEmpty<Vector> {
 
 #[test]
 fn every_vector_passes() {
-    let _ = vector_file::check_cases(vectors().iter().map(checked_case))
+    let _ = vector_file::check_cases(Vec::from_iter(vectors().iter().map(checked_case)))
         .expect("every vector case passes");
 }
 

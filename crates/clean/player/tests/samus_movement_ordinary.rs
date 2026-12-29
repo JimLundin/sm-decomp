@@ -49,7 +49,7 @@ fn floor(row: u16) -> Block {
 impl World for Content {
     type Reason = Infallible;
     fn span(&self, span: Span) -> impl FnMut() -> Result<SpanCell, Infallible> {
-        let mut cells = span.geometric_cells();
+        let mut cells = span.geometric_cells().into_iter();
         move || {
             let cell: Cell = cells.next().unwrap().into();
             Ok(SpanCell {

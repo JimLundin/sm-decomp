@@ -102,7 +102,7 @@ pub(super) fn decode(rom: Lorom<'_>) -> Result<EffectBank, Refused> {
         .into_iter()
         .flatten()
         .collect();
-    EffectBank::new(rows).map_err(|_| Refused::new("effect bank", Why::Layout))
+    EffectBank::new(&rows).map_err(|_| Refused::new("effect bank", Why::Layout))
 }
 
 fn cue_rows(rom: Lorom<'_>, cue: CueId, entry: &CueSource) -> Result<Vec<EffectBankRow>, Refused> {

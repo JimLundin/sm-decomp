@@ -284,7 +284,7 @@ fn bank_for(row: &Vector, fixtures: &BTreeMap<String, Vec<EffectBankRow>>) -> Ef
         );
     }
     let replaced = rows.iter().map(|&entry| replaced_row(entry, &replacements));
-    EffectBank::new(Vec::from_iter(replaced)).expect("admitted bank")
+    EffectBank::new(&Vec::from_iter(replaced)).expect("admitted bank")
 }
 
 fn is_same_offer(entry: EffectBankRow, replacement: EffectBankRow) -> bool {
@@ -304,8 +304,9 @@ fn replaced_row(entry: EffectBankRow, replacements: &[EffectBankRow]) -> EffectB
 
 fn check_bad_contents(id: &str, rows: &[EffectBankRow], bad: &NonEmpty<BadContent>) {
     for invalid in bad {
-        let malformed = rows.iter().copied().chain([invalid.duplicate]);
-        assert_eq!(EffectBank::new(malformed), Err(invalid.refusal), "{id}");
+        let malformed: Vec<EffectBankRow> =
+            rows.iter().copied().chain([invalid.duplicate]).collect();
+        assert_eq!(EffectBank::new(&malformed), Err(invalid.refusal), "{id}");
     }
 }
 
@@ -332,7 +333,7 @@ fn a_cues_occasions_share_one_checked_queue() {
         ([conflicting, usual], EffectBankError::ConflictingQueue),
         ([usual, usual], EffectBankError::DuplicateOccasion),
     ] {
-        assert_eq!(EffectBank::new(rows), Err(error));
+        assert_eq!(EffectBank::new(&rows), Err(error));
         let saved = toml::to_string(&SavedBank { bank: rows }).unwrap();
         assert_ne!(
             toml::from_str::<SavedBank<EffectBank>>(&saved).err(),
@@ -349,8 +350,8 @@ struct SavedBank<Bank> {
 }
 
 fn check_land_bank(usual: EffectBankRow, touchdown: EffectBankRow) {
-    let bank = EffectBank::new([touchdown, usual]).unwrap();
-    assert_eq!(EffectBank::new([usual, touchdown]), Ok(bank.clone()));
+    let bank = EffectBank::new(&[touchdown, usual]).unwrap();
+    assert_eq!(EffectBank::new(&[usual, touchdown]), Ok(bank.clone()));
     let saved = toml::to_string(&SavedBank { bank: bank.clone() }).unwrap();
     let decoded: SavedBank<EffectBank> = toml::from_str(&saved).unwrap();
     let restored = &decoded.bank;

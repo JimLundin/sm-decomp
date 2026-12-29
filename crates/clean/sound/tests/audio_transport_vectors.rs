@@ -232,7 +232,7 @@ fn offer_vector(row: &OfferRow) {
     assert_eq!(bank_row.queue, Some(group), "{id}: offered cue group");
     let allowance = row.allowance.cues();
     let allowed = rows.iter().map(|&entry| allowed_row(entry, cue, allowance));
-    let bank = EffectBank::new(Vec::from_iter(allowed)).unwrap();
+    let bank = EffectBank::new(&Vec::from_iter(allowed)).unwrap();
     let baseline = SenderCheckpoint::new(OfferCurrent {
         sounds: row.sounds,
         demo: row.demo,

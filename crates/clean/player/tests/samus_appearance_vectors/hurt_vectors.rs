@@ -342,7 +342,7 @@ fn check_sounds(vector: &HurtVector, outputs: &FrameOutputs) {
         "{id}: expected the listed offers in order"
     );
     if let Some(allowances) = &vector.after.allowances {
-        let bank = EffectBank::new([EffectBankRow::new(
+        let bank = EffectBank::new(&[EffectBankRow::new(
             CueId::ScrewAttack,
             SoundGroup::Action,
             EffectOccasion::HurtSpinRestart,

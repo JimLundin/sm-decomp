@@ -232,11 +232,11 @@ fn run(vector: &Vector) -> Result<(), String> {
 
 #[test]
 fn every_vector_passes() {
-    let _ = vector_file::check_cases(
+    let _ = vector_file::check_cases(Vec::from_iter(
         vectors()
             .iter()
             .map(|vector| run(vector).map_err(|error| format!("{}: {error}", vector.id))),
-    )
+    ))
     .expect("every vector case passes");
 }
 

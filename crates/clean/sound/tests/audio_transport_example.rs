@@ -213,7 +213,7 @@ fn content_with_tracks(
         "plain spin is admitted"
     );
     let rows = Vec::from_iter(opening.into_iter().map(with_spin_allowance));
-    let effect_bank = EffectBank::new(rows).expect("admitted invented content");
+    let effect_bank = EffectBank::new(&rows).expect("admitted invented content");
     let first = primary.track();
     Content {
         effect_bank,

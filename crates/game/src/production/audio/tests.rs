@@ -126,11 +126,11 @@ fn restore_requires_the_same_effect_bank_even_when_the_playback_graph_matches() 
         CueAllowance::Six,
     );
     let extended = sound::Content {
-        effect_bank: EffectBank::new(
+        effect_bank: EffectBank::new(&Vec::from_iter(
             rows.into_iter()
                 .chain([silence])
                 .collect::<Vec<EffectBankRow>>(),
-        )
+        ))
         .unwrap(),
         ..graph
     };

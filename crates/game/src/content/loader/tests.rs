@@ -175,7 +175,7 @@ fn checked_door_exits_keep_the_content_and_checkpoint_encoding() {
             exit: DoorLeads::ToAnotherRoom(DoorwayId(1)),
         },
     ];
-    let exits = DoorExits::new(rows.clone()).unwrap();
+    let exits = DoorExits::new(Vec::from(rows.clone())).unwrap();
     let encoded_exits = canonical::try_to_bytes(rows.as_slice()).unwrap();
     assert_eq!(canonical::try_to_bytes(&exits).unwrap(), encoded_exits);
     assert_eq!(

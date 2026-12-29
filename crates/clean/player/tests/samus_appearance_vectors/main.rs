@@ -999,8 +999,10 @@ fn cannon_kept(vector: &Vector, before: Appearance, after: Appearance) -> Result
 #[test]
 fn every_vector_passes() {
     let AppearanceVectors { file, library } = read_file();
-    let count = vector_file::check_cases(file.vector.iter().map(|vector| run(vector, &library)))
-        .expect("every vector case passes");
+    let count = vector_file::check_cases(Vec::from_iter(
+        file.vector.iter().map(|vector| run(vector, &library)),
+    ))
+    .expect("every vector case passes");
     assert_eq!(count, file.vector.len());
 }
 

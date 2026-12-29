@@ -53,7 +53,11 @@ const fn action_of(button: ControllerButton) -> Option<MenuAction> {
 }
 
 pub(crate) fn actions(pressed: Set<ControllerButton>) -> Set<MenuAction> {
-    pressed.members().filter_map(action_of).collect()
+    pressed
+        .members()
+        .into_iter()
+        .filter_map(action_of)
+        .collect()
 }
 
 pub(crate) const fn finished_frames(end: &FrameEnd) -> &[Set<ControllerButton>] {

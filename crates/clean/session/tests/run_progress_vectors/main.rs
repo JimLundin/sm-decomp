@@ -199,7 +199,7 @@ fn run(vector: &Vector) -> Vec<String> {
 
 #[test]
 fn every_vector_passes() {
-    let _ = vector_file::check_cases(vectors().iter().map(case_result))
+    let _ = vector_file::check_cases(Vec::from_iter(vectors().iter().map(case_result)))
         .expect("every vector case passes");
 }
 

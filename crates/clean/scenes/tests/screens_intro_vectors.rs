@@ -1165,11 +1165,11 @@ fn every_vector_passes() {
         .into_iter()
         .map(|vector| vector_result(vector, &mut checkpoints))
         .collect();
-    let _ = vector_file::check_cases(
+    let _ = vector_file::check_cases(Vec::from_iter(
         results
             .into_iter()
             .map(|result| continued_case(result, &checkpoints)),
-    )
+    ))
     .expect("every vector case passes");
 }
 

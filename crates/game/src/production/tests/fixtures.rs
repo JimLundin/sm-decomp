@@ -92,7 +92,7 @@ pub(in crate::production) fn audio_content() -> crate::production::audio::Conten
     let clip = one_span_clip();
     crate::production::audio::Content::checked(
         Content {
-            effect_bank: EffectBank::new([
+            effect_bank: EffectBank::new(&[
                 EffectBankRow::new(
                     CueId::Beam,
                     SoundGroup::Action,
