@@ -576,7 +576,7 @@ fn review_run(
     let observed_held = report.map(|summary| summary.held);
     let borrowed = report.map(|summary| summary.borrowed.as_slice());
     let masked = report.map(|summary| summary.masked.as_slice());
-    let seed_held = held_seed(report);
+    let seed_held = report.map(|summary| summary.seed_held).unwrap_or_default();
     let unowned = [
         listed.unowned(Admits::Borrowed, borrowed.unwrap_or_default()),
         listed.unowned(Admits::SeedHeld, seed_held),
@@ -587,7 +587,6 @@ fn review_run(
     let borrowed_labels = borrowed.map(labels);
     let masked_labels = masked.map(labels);
     let verdict = owned_verdict(boundary, run, &unowned, seed_held);
-    let seed_held_labels = labels(seed_held);
     let observed_outcome = observed_outcome(played);
     ReviewedRun {
         row: run.row.clone(),
@@ -599,17 +598,10 @@ fn review_run(
         first_deviation: deviation(boundary, run, observed_held, &observed_outcome),
         observed_outcome,
         unowned,
-        seed_held: seed_held_labels,
+        seed_held: labels(seed_held),
         borrowed: borrowed_labels,
         masked: masked_labels,
         verdict,
-    }
-}
-
-fn held_seed(report: Option<&super::Report>) -> &[&str] {
-    match report {
-        Some(summary) => &summary.seed_held,
-        None => &[],
     }
 }
 
@@ -730,7 +722,7 @@ fn a_stop_at_the_seed_precedes_the_first_unplayed_cut() {
             cut: Some(7),
             dependency: "a power-on run from a later cut".into(),
         }),
-        seed_held: Vec::new(),
+        seed_held: &[],
         borrowed: Vec::new(),
         masked: Vec::new(),
     };
@@ -756,7 +748,7 @@ fn the_first_changed_boundary_precedes_a_later_stop() {
         start: 7,
         held: run.held,
         stop: Stop::At(run.outcome.clone()),
-        seed_held: Vec::new(),
+        seed_held: &[],
         borrowed: Vec::new(),
         masked: Vec::new(),
     };
@@ -795,7 +787,7 @@ fn the_receipt_names_only_the_inputs_reported_by_this_run() {
         start: run.start,
         held: run.held,
         stop: Stop::End,
-        seed_held: Vec::new(),
+        seed_held: &[],
         borrowed: Vec::from(["reply"]),
         masked: Vec::from(["palette"]),
     };
@@ -848,7 +840,7 @@ fn a_stop_with_no_error_is_still_different_from_reaching_the_end() {
         start: run.start,
         held: run.held,
         stop: Stop::At(Outcome::Pass),
-        seed_held: Vec::new(),
+        seed_held: &[],
         borrowed: Vec::new(),
         masked: Vec::new(),
     };

@@ -82,7 +82,7 @@ pub(crate) fn play(
     let report_seed = ReportSeed {
         row: row.to_owned(),
         start,
-        seed_held: Vec::new(),
+        seed_held: &[],
     };
 
     if start == 0 {
