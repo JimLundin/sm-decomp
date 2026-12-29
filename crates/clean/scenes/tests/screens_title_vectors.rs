@@ -54,7 +54,6 @@ struct After {
     next_dim: Option<FadeCount>,
     #[serde(default)]
     music: Vec<MusicRequest>,
-    #[serde(default)]
     support: Support,
 }
 

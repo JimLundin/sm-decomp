@@ -1,8 +1,7 @@
 use serde::Deserialize;
 
-#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 pub(crate) enum Support {
-    #[default]
     Supported,
     Unsupported,
 }

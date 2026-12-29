@@ -70,10 +70,9 @@ struct Vector {
     after: After,
 }
 
-#[derive(Deserialize, Default, Debug, PartialEq, Eq)]
+#[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct After {
-    #[serde(default)]
     support: Support,
     beginning: Option<OptionsBeginning>,
     #[serde(default)]
@@ -409,11 +408,18 @@ fn observed(state: OptionsState) -> After {
 fn common_after(state: OptionsState) -> After {
     let settings = state.settings;
     After {
+        support: Support::Supported,
+        beginning: None,
+        requests: Vec::new(),
+        stage: None,
+        load_step: None,
         screen: Some(screen_row(state.screen)),
+        cursor: None,
+        mosaic: None,
+        begins: None,
         language: Some(settings.language),
         moonwalk: Some(settings.moonwalk),
         weapon_reset: Some(settings.weapon_reset),
-        ..After::default()
     }
 }
 
