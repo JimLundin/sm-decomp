@@ -52,12 +52,10 @@ impl<T: Debug> Debug for VectorPoint<T> {
     }
 }
 
-impl<T: Copy> VectorPoint<T> {
-    const fn pair(self) -> Pair<T> {
-        Pair {
-            x: self.x,
-            y: self.y,
-        }
+impl<T> VectorPoint<T> {
+    fn pair(self) -> Pair<T> {
+        let Self { x, y } = self;
+        Pair { x, y }
     }
 }
 
