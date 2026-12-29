@@ -109,6 +109,60 @@ struct Gauge {
     steps: [GaugeStep; 2],
 }
 
+fn hud_operands(
+    native: &Path,
+    window: &Window,
+    seed: &oracle_record::FrameRecord,
+) -> [::hud::FrameInputs; 2] {
+    let input = hud_inputs::load(
+        &file(HUD_FILE, HUD_PIN),
+        native,
+        window,
+        &hud_inputs::Origin {
+            pin: Sha256::of(&seed.wram).to_string(),
+            wram: seed.wram.to_vec(),
+        },
+    )
+    .unwrap();
+    input.try_into().unwrap()
+}
+
+fn played_inputs(
+    health: player::health::State,
+    hit: Impact,
+    [hit_operands, quiet_operands]: [::hud::FrameInputs; 2],
+) -> [::hud::FrameInputs; 2] {
+    let rules = HealthRules::REFERENCE;
+    let after_hit = health.play_frame(hit, &rules).state;
+    [
+        ::hud::FrameInputs {
+            energy: after_hit.energy.whole,
+            ..hit_operands
+        },
+        ::hud::FrameInputs {
+            energy: after_hit
+                .play_frame(Impact::Absent, &rules)
+                .state
+                .energy
+                .whole,
+            ..quiet_operands
+        },
+    ]
+}
+
+fn expected_steps(native: &Path, window: &Window) -> [Expected; 2] {
+    let expected = super::observations::load(
+        &file(
+            "ceres-health-tail-v1/expected.toml",
+            "2ac1c47aa9f02c1b9ac9a94bc4f93b3935c241e17a0f382536bba503a8be3bf4",
+        ),
+        native,
+        window,
+    )
+    .unwrap();
+    expected.try_into().ok().unwrap()
+}
+
 struct GaugeStep {
     input: ::hud::FrameInputs,
     expected: Expected,
@@ -126,42 +180,10 @@ impl Gauge {
             origin: ORIGIN,
             cuts: 993..=994,
         };
-        let input = hud_inputs::load(
-            &file(HUD_FILE, HUD_PIN),
-            &native,
-            &window,
-            &hud_inputs::Origin {
-                pin: Sha256::of(&seed.wram).to_string(),
-                wram: seed.wram.to_vec(),
-            },
-        )
-        .unwrap();
-        let [hit_operands, quiet_operands] = input.try_into().unwrap();
+        let operands = hud_operands(&native, &window, &seed);
         let health = decode(&seed.wram, Some(ORIGIN)).unwrap();
-        let rules = HealthRules::REFERENCE;
-        let after_hit = health.play_frame(impact(&native), &rules).state;
-        let hit = ::hud::FrameInputs {
-            energy: after_hit.energy.whole,
-            ..hit_operands
-        };
-        let quiet = ::hud::FrameInputs {
-            energy: after_hit
-                .play_frame(Impact::Absent, &rules)
-                .state
-                .energy
-                .whole,
-            ..quiet_operands
-        };
-        let expected = super::observations::load(
-            &file(
-                "ceres-health-tail-v1/expected.toml",
-                "2ac1c47aa9f02c1b9ac9a94bc4f93b3935c241e17a0f382536bba503a8be3bf4",
-            ),
-            &native,
-            &window,
-        )
-        .unwrap();
-        let [hit_expected, quiet_expected] = expected.try_into().ok().unwrap();
+        let [hit, quiet] = played_inputs(health, impact(&native), operands);
+        let [hit_expected, quiet_expected] = expected_steps(&native, &window);
         Self {
             owner: hud::decode_state(&seed.wram).unwrap(),
             pictures: game::content::hud_pictures(assets.screens.hud),
