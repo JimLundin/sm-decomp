@@ -145,10 +145,17 @@ struct Running {
 }
 
 impl Running {
-    const fn passage(self) -> (HerPresence, RidleyPassage) {
+    const fn her(self) -> HerPresence {
         match self.presence {
-            PlayerPresence::Ordinary(_) => (HerPresence::InTheRoom, RidleyPassage::Clear),
-            PlayerPresence::Passage => (HerPresence::InPassage, RidleyPassage::UnderWay),
+            PlayerPresence::Ordinary(_) => HerPresence::InTheRoom,
+            PlayerPresence::Passage => HerPresence::InPassage,
+        }
+    }
+
+    const fn ridley_passage(self) -> RidleyPassage {
+        match self.presence {
+            PlayerPresence::Ordinary(_) => RidleyPassage::Clear,
+            PlayerPresence::Passage => RidleyPassage::UnderWay,
         }
     }
 
@@ -452,8 +459,11 @@ impl Population<'_> {
         warning::run(
             state,
             loaded,
-            (self.clock, mode),
-            (&room.passage.doors, &room.palette),
+            warning::Turn {
+                clock: self.clock,
+                mode,
+            },
+            room,
         )
     }
 
@@ -504,19 +514,22 @@ impl Population<'_> {
         let clock = self.clock;
         let content = self.content;
         let station = &room.station;
-        let (presence, ridley_passage) = running.passage();
         let QuakeDuration(shake_frames_left) = room.quake.remaining();
         let start = FrameStart {
             her: Pair {
                 x: position.x.pixel(),
                 y: position.y.pixel(),
             },
-            presence,
+            presence: running.her(),
             progress: progress_at(station.stage, self.progress),
             shake_frames_left,
             random: owners.random.number.word(),
         };
-        let ridley = self.ridley_turn(ridley_passage, running.contact.as_ref(), owners.random)?;
+        let ridley = self.ridley_turn(
+            running.ridley_passage(),
+            running.contact.as_ref(),
+            owners.random,
+        )?;
         let warning = station
             .actors
             .warning_for_turn()
