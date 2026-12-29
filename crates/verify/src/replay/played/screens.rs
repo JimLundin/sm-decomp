@@ -436,18 +436,32 @@ fn settings(pairs: &mut Pairs, wram: &[u8], settings: Settings) -> Result<(), Ou
         &language,
         &RecordedChoice::Recognized(settings.language),
     )?;
-    for (field, at, actual) in [
-        ("options.weapon-reset", WEAPON_RESET, settings.weapon_reset),
-        ("options.moonwalk", MOONWALK, settings.moonwalk),
-    ] {
-        let observed = match word(wram, at)? {
-            0 => RecordedChoice::Recognized(SpecialSetting::Off),
-            1 => RecordedChoice::Recognized(SpecialSetting::On),
-            raw => RecordedChoice::Unrecognized(raw),
-        };
-        pairs.push_named(field, &observed, &RecordedChoice::Recognized(actual))?;
-    }
-    Ok(())
+    special_setting(
+        pairs,
+        "options.weapon-reset",
+        word(wram, WEAPON_RESET)?,
+        settings.weapon_reset,
+    )?;
+    special_setting(
+        pairs,
+        "options.moonwalk",
+        word(wram, MOONWALK)?,
+        settings.moonwalk,
+    )
+}
+
+fn special_setting(
+    pairs: &mut Pairs,
+    field: &str,
+    recorded: u16,
+    actual: SpecialSetting,
+) -> Result<(), Outcome> {
+    let observed = match recorded {
+        0 => RecordedChoice::Recognized(SpecialSetting::Off),
+        1 => RecordedChoice::Recognized(SpecialSetting::On),
+        raw => RecordedChoice::Unrecognized(raw),
+    };
+    pairs.push_named(field, &observed, &RecordedChoice::Recognized(actual))
 }
 
 fn screen(screen: &Screen) -> ObservedLight {

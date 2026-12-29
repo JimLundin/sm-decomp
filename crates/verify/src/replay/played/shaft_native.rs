@@ -303,11 +303,13 @@ pub(crate) fn expected(frame: &Frame<'_>) -> Result<Vec<Observation>, Outcome> {
     let slots = core::iter::once(0).chain(super::steam::slots(&current.wram)?);
     for slot in slots {
         let offset = 64_usize.wrapping_mul(usize::from(slot));
-        observations.push(clock(
-            usize::from(slot),
-            word(current, 0xfa4_usize.wrapping_add(offset))?,
-            word(current, 0xfa2_usize.wrapping_add(offset))?,
-        ));
+        observations.push(clock(SlotClock {
+            slot: usize::from(slot),
+            clock: actors::clock::ActorClock {
+                count: word(current, 0xfa4_usize.wrapping_add(offset))?,
+                shake: word(current, 0xfa2_usize.wrapping_add(offset))?,
+            },
+        }));
     }
     Ok(observations)
 }
@@ -342,7 +344,7 @@ pub(crate) fn actual(
             .unwrap_or_default(),
     )?);
     observations.extend(effect_pool::actual(shaft.effects.slots())?);
-    observations.extend(clocks(actors).map(|(slot, actor)| clock(slot, actor.count, actor.shake)));
+    observations.extend(clocks(actors).map(clock));
     Ok(observations)
 }
 
@@ -395,27 +397,34 @@ fn overlay_of(phase: ShaftOverlayPhase) -> Overlay {
     }
 }
 
-pub(super) fn clocks(
-    actors: &StationActors,
-) -> impl Iterator<Item = (usize, actors::clock::ActorClock)> {
-    actors
-        .overlay()
-        .map(|head| (0, head.clock))
-        .into_iter()
-        .chain(
-            actors
-                .mounted_vents()
-                .map(|(slot, vent)| (slot.index(), vent.clock)),
-        )
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct SlotClock {
+    slot: usize,
+    clock: actors::clock::ActorClock,
 }
 
-fn clock(slot: usize, count: u16, shake: u16) -> Observation {
+pub(super) fn clocks(actors: &StationActors) -> impl Iterator<Item = SlotClock> {
+    actors
+        .overlay()
+        .map(|head| SlotClock {
+            slot: 0,
+            clock: head.clock,
+        })
+        .into_iter()
+        .chain(actors.mounted_vents().map(|(slot, vent)| SlotClock {
+            slot: slot.index(),
+            clock: vent.clock,
+        }))
+}
+
+fn clock(SlotClock { slot, clock }: SlotClock) -> Observation {
     Observation {
         field: format!("shaft-actors.clock.{slot}"),
-        bytes: count
+        bytes: clock
+            .count
             .to_le_bytes()
             .into_iter()
-            .chain(shake.to_le_bytes())
+            .chain(clock.shake.to_le_bytes())
             .collect(),
     }
 }
