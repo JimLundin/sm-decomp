@@ -2763,6 +2763,7 @@ after = { count = 39, row = "before", sounds = [] }
 id = "C-elevator-body-left"
 source = "constructed"
 entries = ["ElevatorStandingPicture"]
+[elevator_body.case.drawing]
 look = ["Left", 0]
 centre = [123, 62]
 pivot = [130, 94]
@@ -2781,6 +2782,7 @@ rows = ["LeftTop", "LeftTopNext", "LeftBottom", "LeftBottomNext"]
 id = "C-elevator-body-right"
 source = "constructed"
 entries = ["ElevatorStandingPicture"]
+[elevator_body.case.drawing]
 look = ["Right", 3]
 centre = [48, 20]
 pivot = [80, 64]
@@ -2799,6 +2801,7 @@ rows = ["RightTop", "RightTopNext", "RightBottom"]
 id = "C-elevator-body-outside-pose"
 source = "constructed"
 entries = ["ElevatorStandingPicture"]
+[elevator_body.case.outside_pose]
 declined_poses = [
     ["Upright", "Still", "Left", "Forward", "Stowed", "Striding"],
     ["Upright", "Still", "Right", "Forward", "Stowed", "Striding"],
@@ -2821,32 +2824,34 @@ declined_poses = [
 id = "C-elevator-body-missing-step"
 source = "constructed"
 entries = ["ElevatorStandingPicture"]
+[elevator_body.case.missing_step]
 missing_looks = [["Left", 3], ["Right", 0]]
 
 [[elevator_body]]
 id = "C-elevator-body-suspended"
 source = "constructed"
 entries = ["ElevatorStandingPicture"]
+[elevator_body.case.interrupted]
 live_picture = [[22, 14, 3, 2, "Small", 1, "Down"]]
 live_rows = { UpperFirst = "OldTop", UpperSecond = "OldTopNext", LowerFirst = "OldBottom", LowerSecond = "OldBottomNext" }
 drawing = [[31, 46, 45, 5, "Large", 3, "Across"], [39, 52, 60, 0, "Small", 2, "Down"]]
 strips = { UpperFirst = "NewTop", LowerFirst = "NewBottom", LowerSecond = "NewBottomNext" }
 
-[[elevator_body.cut]]
+[[elevator_body.case.interrupted.cut]]
 opportunity = "Prepare"
 submitted = "Submitted"
 pending = "Present"
 live_picture = [[22, 14, 3, 2, "Small", 1, "Down"]]
 live_rows = { UpperFirst = "OldTop", UpperSecond = "OldTopNext", LowerFirst = "OldBottom", LowerSecond = "OldBottomNext" }
 
-[[elevator_body.cut]]
+[[elevator_body.case.interrupted.cut]]
 opportunity = "Suspend"
 submitted = "Skipped"
 pending = "Present"
 live_picture = [[22, 14, 3, 2, "Small", 1, "Down"]]
 live_rows = { UpperFirst = "OldTop", UpperSecond = "OldTopNext", LowerFirst = "OldBottom", LowerSecond = "OldBottomNext" }
 
-[[elevator_body.cut]]
+[[elevator_body.case.interrupted.cut]]
 opportunity = "Publish"
 submitted = "Skipped"
 pending = "Absent"
@@ -2857,6 +2862,7 @@ live_rows = { UpperFirst = "NewTop", UpperSecond = "OldTopNext", LowerFirst = "N
 id = "R-elevator-body"
 source = "chain-any-0011-DF45:165"
 entries = ["ElevatorStandingPicture"]
+[elevator_body.case.recorded]
 look = ["Left", 0]
 centre = [144, 75]
 origin = [208, 75]
@@ -2866,6 +2872,7 @@ piece_counts = [4, 3]
 id = "R-elevator-body-suspended"
 source = "chain-any-0011-DF45:240"
 entries = ["ElevatorStandingPicture"]
+[elevator_body.case.recorded]
 suspended = "Suspended"
 look = ["Left", 0]
 centre = [144, 75]
