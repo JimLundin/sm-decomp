@@ -414,13 +414,18 @@ impl<E> CutRun<'_, E> {
         let OpeningWorkReport::Intro(report) = self.ask(&work)? else {
             return Err(OpeningCutRefusal::WrongReport.into());
         };
-        if report.publication != Publication::Published
-            || report.completed != IntroCompletion::Pending
-            || report.sample.is_some()
-            || !report.offers.is_empty()
+        if report.publication == Publication::Published
+            && report.completed == IntroCompletion::Pending
+            && report.sample.is_none()
+            && report.offers.is_empty()
         {
-            return Err(OpeningCutRefusal::WrongReport.into());
+            self.transfer_published(&report)
+        } else {
+            Err(OpeningCutRefusal::WrongReport.into())
         }
+    }
+
+    fn transfer_published(&mut self, report: &IntroOpeningReport) -> Result<(), OpeningCutFailure<E>> {
         if let Some(end) = report.checked_end()? {
             self.transfer(end)?;
         }
@@ -598,20 +603,21 @@ const fn title_work(end: CutEnd, stage: TitleStage) -> WorkResult {
 }
 
 const fn has_unscheduled_exit(recipient: OpeningRecipient) -> bool {
+    matches!(
+        finished_menu_work(recipient),
+        Some(WorkResult::UnscheduledWayOut)
+    )
+}
+
+const fn finished_menu_work(recipient: OpeningRecipient) -> Option<WorkResult> {
     match recipient {
-        OpeningRecipient::Title(stage) => matches!(
-            title_work(CutEnd::Finished, stage),
-            WorkResult::UnscheduledWayOut
-        ),
-        OpeningRecipient::FileSelect(stage) => matches!(
-            file_work(FrameOfWork::Ends, stage.way_out()),
-            WorkResult::UnscheduledWayOut
-        ),
+        OpeningRecipient::Title(stage) => Some(title_work(CutEnd::Finished, stage)),
+        OpeningRecipient::FileSelect(stage) => Some(file_work(FrameOfWork::Ends, stage.way_out())),
         OpeningRecipient::PowerOn
         | OpeningRecipient::Intro(_)
         | OpeningRecipient::Options(_)
         | OpeningRecipient::FlightToCeres
-        | OpeningRecipient::Outside(_) => false,
+        | OpeningRecipient::Outside(_) => None,
     }
 }
 

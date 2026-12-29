@@ -37,7 +37,11 @@ fn plane_zoom_stays_in_range() {
     assert_eq!(PlaneZoom::NONE.shifted(1).get(), 1);
     assert_eq!(PlaneZoom::AT_SIZE.shifted(-16).get(), 240);
     assert_eq!(PlaneZoom::AT_SIZE.shifted(16).get(), 272);
-    assert!(PlaneZoom::NONE < PlaneZoom::AT_SIZE && PlaneZoom::AT_SIZE < highest);
+    assert_eq!(
+        PlaneZoom::NONE.cmp(&PlaneZoom::AT_SIZE),
+        core::cmp::Ordering::Less
+    );
+    assert_eq!(PlaneZoom::AT_SIZE.cmp(&highest), core::cmp::Ordering::Less);
 
     for number in [0, 256, 32_767] {
         let restored = PlaneZoom::deserialize(U16Deserializer::<Error>::new(number));
@@ -184,38 +188,42 @@ fn plane_transforms() {
     assert_eq!(CLEARED.scroll, Pair { x: 0, y: 0 });
 
     for (index, case) in TRANSFORM_CASES.into_iter().enumerate() {
-        let initial_pose = PlanePose::at(
-            PlaneAngle(case.angle),
-            PlaneZoom::held(case.zoom),
-            case.pixels,
-        );
-        assert_eq!(
-            (initial_pose.scroll.x.sub(), initial_pose.scroll.y.sub()),
-            (0, 0),
-            "transform case {index}"
-        );
-        let pose = PlanePose {
-            scroll: Pair {
-                x: initial_pose.scroll.x.with_sub(case.fractions.x),
-                y: initial_pose.scroll.y.with_sub(case.fractions.y),
-            },
-            ..initial_pose
-        };
-        assert_eq!(
-            pose.whole_pixels(),
-            case.expected_scroll,
-            "transform case {index}"
-        );
-        let [a, b, c, d] = case.expected_matrix;
-        assert_eq!(
-            transform(pose),
-            PlaneTransform {
-                matrix: PlaneMatrix { a, b, c, d },
-                scroll: case.expected_scroll,
-            },
-            "transform case {index}"
-        );
+        check_transform(index, &case);
     }
+}
+
+fn check_transform(index: usize, case: &TransformCase) {
+    let initial_pose = PlanePose::at(
+        PlaneAngle(case.angle),
+        PlaneZoom::held(case.zoom),
+        case.pixels,
+    );
+    assert_eq!(
+        (initial_pose.scroll.x.sub(), initial_pose.scroll.y.sub()),
+        (0, 0),
+        "transform case {index}"
+    );
+    let pose = PlanePose {
+        scroll: Pair {
+            x: initial_pose.scroll.x.with_sub(case.fractions.x),
+            y: initial_pose.scroll.y.with_sub(case.fractions.y),
+        },
+        ..initial_pose
+    };
+    assert_eq!(
+        pose.whole_pixels(),
+        case.expected_scroll,
+        "transform case {index}"
+    );
+    let [a, b, c, d] = case.expected_matrix;
+    assert_eq!(
+        transform(pose),
+        PlaneTransform {
+            matrix: PlaneMatrix { a, b, c, d },
+            scroll: case.expected_scroll,
+        },
+        "transform case {index}"
+    );
 }
 
 #[test]
@@ -258,7 +266,10 @@ fn all_angle_and_zoom_combinations_obey_the_matrix_rule() {
                 [a, b, c, d].map(i32::from),
                 [diagonal, across, -across, diagonal]
             );
-            assert!([a, b, c, d].into_iter().all(|entry| entry != i16::MIN));
+            assert_eq!(
+                [a, b, c, d].into_iter().position(|entry| entry == i16::MIN),
+                None
+            );
         }
     }
 }
