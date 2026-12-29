@@ -37,6 +37,12 @@ struct OfferOrder {
     offers: Vec<OrderedOffer>,
 }
 
+impl OfferOrder {
+    const fn is_before(&self, later: &Self) -> bool {
+        self.cut < later.cut
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct OrderedOffer {
@@ -70,9 +76,7 @@ impl SenderPacket {
             && self.expected.is_valid()
             && self.inputs.path != self.expected.path
             && self.inputs.sha256 != self.expected.sha256
-            && self
-                .simultaneous
-                .is_sorted_by(|first, second| first.cut < second.cut)
+            && self.simultaneous.is_sorted_by(OfferOrder::is_before)
             && self
                 .simultaneous
                 .iter()

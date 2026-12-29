@@ -210,6 +210,12 @@ struct ObservedOccupant {
     actor: RoomActor,
 }
 
+impl ObservedOccupant {
+    const fn slot(&self) -> u16 {
+        self.slot
+    }
+}
+
 fn room_population(run: &Run<'_>, turn: rows::Turn<'_>, change: u64) -> Result<(), Outcome> {
     if turn.cut == change {
         check_room_population(run, &turn)
@@ -235,7 +241,7 @@ fn expected_occupants(run: &Run<'_>, wram: &[u8]) -> Result<Vec<ObservedOccupant
                 actor: RoomActor::Vent(vent),
             }),
     );
-    expected.sort_by_key(|entry| entry.slot);
+    expected.sort_by_key(ObservedOccupant::slot);
     Ok(expected)
 }
 
