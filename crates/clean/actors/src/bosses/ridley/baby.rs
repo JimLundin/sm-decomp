@@ -80,18 +80,18 @@ impl program::Family for BabyFamily {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct BabyProgram(#[serde(deserialize_with = "BabyProgram::read_rows")] Program<BabyFamily>);
+#[serde(try_from = "Program<BabyFamily>")]
+pub struct BabyProgram(Program<BabyFamily>);
+
+impl TryFrom<Program<BabyFamily>> for BabyProgram {
+    type Error = &'static str;
+
+    fn try_from(rows: Program<BabyFamily>) -> Result<Self, Self::Error> {
+        Self::new(rows).ok_or("invalid baby program")
+    }
+}
 
 impl BabyProgram {
-    fn read_rows<'de, D: serde::Deserializer<'de>>(
-        deserializer: D,
-    ) -> Result<Program<BabyFamily>, D::Error> {
-        Self::new(Program::deserialize(deserializer)?)
-            .map(|Self(rows)| rows)
-            .ok_or_else(|| serde::de::Error::custom("invalid baby program"))
-    }
-
     #[must_use]
     pub fn new(rows: Program<BabyFamily>) -> Option<Self> {
         let program = Self(rows);
