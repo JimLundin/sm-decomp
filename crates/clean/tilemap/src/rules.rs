@@ -14,7 +14,7 @@ use crate::report::Answer;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rules {
     pub families: EnumMap<Family, Row<Family, Start>>,
-    pub marked_nothing: EnumMap<MetAs, Row<MetAs, HoldUntilRun>>,
+    pub marked_nothing: EnumMap<MetAs, Row<MetAs, MarkedNothing>>,
     pub limits: DrawLimits,
 }
 
@@ -87,7 +87,9 @@ pub(crate) enum ReactionCapacity {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct HoldUntilRun;
+pub enum MarkedNothing {
+    HoldUntilRun,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Start {
@@ -160,7 +162,7 @@ const fn family_rules(family: Family) -> Row<Family, Start> {
     }
 }
 
-const fn marked_nothing_rules(contact: MetAs) -> Row<MetAs, HoldUntilRun> {
+const fn marked_nothing_rules(contact: MetAs) -> Row<MetAs, MarkedNothing> {
     match contact {
         MetAs::Bomb => NOTHING_AS_BOMB,
         MetAs::Crumble => NOTHING_AS_CRUMBLE,
@@ -283,39 +285,39 @@ const SUPER_MISSILE_BLOCKS: Row<Family, Start> = Row {
     ]),
 };
 
-const NOTHING_AS_BOMB: Row<MetAs, HoldUntilRun> = Row {
+const NOTHING_AS_BOMB: Row<MetAs, MarkedNothing> = Row {
     member: MetAs::Bomb,
     touch: TouchRule::Reacts {
         when: Starter::Any,
-        act: HoldUntilRun,
+        act: MarkedNothing::HoldUntilRun,
     },
     hits: Cow::Borrowed(&[HitRule {
         by: EVERY_HIT,
         on: Bodies::Either,
-        act: HoldUntilRun,
+        act: MarkedNothing::HoldUntilRun,
     }]),
 };
 
-const NOTHING_AS_CRUMBLE: Row<MetAs, HoldUntilRun> = Row {
+const NOTHING_AS_CRUMBLE: Row<MetAs, MarkedNothing> = Row {
     member: MetAs::Crumble,
     touch: TouchRule::Reacts {
         when: Starter::Any,
-        act: HoldUntilRun,
+        act: MarkedNothing::HoldUntilRun,
     },
     hits: Cow::Borrowed(&[HitRule {
         by: BLASTS,
         on: Bodies::BlockOnly,
-        act: HoldUntilRun,
+        act: MarkedNothing::HoldUntilRun,
     }]),
 };
 
-const NOTHING_AS_SHOT: Row<MetAs, HoldUntilRun> = Row {
+const NOTHING_AS_SHOT: Row<MetAs, MarkedNothing> = Row {
     member: MetAs::Shot,
     touch: TouchRule::ByBody,
     hits: Cow::Borrowed(&[HitRule {
         by: EVERY_HIT,
         on: Bodies::Either,
-        act: HoldUntilRun,
+        act: MarkedNothing::HoldUntilRun,
     }]),
 };
 
