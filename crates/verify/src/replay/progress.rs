@@ -242,32 +242,56 @@ pub(crate) fn decode(wram: &[u8]) -> Result<Progress, Outcome> {
         .collect::<Result<Set<Event>, Outcome>>()?;
     let zebetites = ZebetiteCount::new(u16::from((byte(wram, 0xD820)? >> 3) & 7))
         .ok_or_else(|| data_failure(None, "progress zebetite count"))?;
-    let mut progress = Progress {
-        inventory,
-        events,
-        zebetites,
-        ..Progress::default()
-    };
-    for (index, area) in AREAS.into_iter().enumerate() {
-        progress.defeated[area] = flags(
-            u16::from(byte(wram, 0xD828_usize.saturating_add(index))?),
-            &BOSS_FLAGS,
-        )?;
-        progress.maps[area] = match byte(wram, 0xD908_usize.saturating_add(index))? {
-            0 => MapStatus::Unmapped,
-            0xFF => MapStatus::Downloaded,
-            _ => MapStatus::OnArrival,
-        };
-        progress.stations[area] = stations(wram, index)?;
-    }
+    let areas = AREAS
+        .into_iter()
+        .enumerate()
+        .map(|(index, area)| recorded_area(wram, index, area))
+        .collect::<Result<Vec<RecordedArea>, Outcome>>()?;
     let places = (0..512)
         .map(|index| recorded_place(wram, index))
         .collect::<Result<Vec<RecordedPlace>, Outcome>>()?;
     Ok(Progress {
+        inventory,
+        events,
+        zebetites,
+        defeated: areas
+            .iter()
+            .map(|record| (record.area, record.defeated))
+            .collect(),
         emptied: Remembered(places.iter().filter_map(|place| place.emptied).collect()),
         opened: Remembered(places.iter().filter_map(|place| place.opened).collect()),
+        maps: areas
+            .iter()
+            .map(|record| (record.area, record.map))
+            .collect(),
+        stations: areas
+            .iter()
+            .map(|record| (record.area, record.stations.clone()))
+            .collect(),
         items_placed: Wrapping(word(wram, 0xD91A)?),
-        ..progress
+    })
+}
+
+struct RecordedArea {
+    area: Area,
+    defeated: Set<BossKind>,
+    map: MapStatus,
+    stations: BTreeSet<StationId>,
+}
+
+fn recorded_area(wram: &[u8], index: usize, area: Area) -> Result<RecordedArea, Outcome> {
+    Ok(RecordedArea {
+        area,
+        defeated: flags(
+            u16::from(byte(wram, 0xD828_usize.saturating_add(index))?),
+            &BOSS_FLAGS,
+        )?,
+        map: match byte(wram, 0xD908_usize.saturating_add(index))? {
+            0 => MapStatus::Unmapped,
+            0xFF => MapStatus::Downloaded,
+            _ => MapStatus::OnArrival,
+        },
+        stations: stations(wram, index)?,
     })
 }
 
