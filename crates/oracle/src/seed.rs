@@ -18,16 +18,33 @@ fn capture_path(directory: &Path, index: u32) -> Result<Option<std::path::PathBu
     let prefix = format!("{index:04}-");
     let entries = std::fs::read_dir(directory)
         .map_err(|error| format!("{}: {error}", directory.display()))?;
-    for entry in entries {
-        let path = entry
-            .map_err(|error| format!("{}: {error}", directory.display()))?
-            .path();
-        if matches!(
-            path.file_name().and_then(|name| name.to_str()),
-            Some(name) if name.starts_with(&prefix) && name.ends_with("-wram.bin")
-        ) {
-            return Ok(Some(path));
-        }
-    }
-    Ok(None)
+    entries
+        .map(|entry| entry_path(entry, directory))
+        .find_map(|entry| capture_of(entry, &prefix))
+        .transpose()
+}
+
+fn entry_path(
+    entry: std::io::Result<std::fs::DirEntry>,
+    directory: &Path,
+) -> Result<std::path::PathBuf, String> {
+    entry
+        .map(|found| found.path())
+        .map_err(|error| format!("{}: {error}", directory.display()))
+}
+
+fn capture_of(
+    entry: Result<std::path::PathBuf, String>,
+    prefix: &str,
+) -> Option<Result<std::path::PathBuf, String>> {
+    entry
+        .map(|path| Some(path).filter(|found| is_capture(found, prefix)))
+        .transpose()
+}
+
+fn is_capture(path: &Path, prefix: &str) -> bool {
+    matches!(
+        path.file_name().and_then(|name| name.to_str()),
+        Some(name) if name.starts_with(prefix) && name.ends_with("-wram.bin")
+    )
 }
