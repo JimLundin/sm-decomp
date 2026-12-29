@@ -421,10 +421,11 @@ fn track_turn(
 
 #[cfg(test)]
 const fn typed(phase: Phase) -> Option<u16> {
-    if let Phase::Typing { consumed, .. } = phase {
-        Some(consumed)
-    } else {
-        None
+    match phase {
+        Phase::Typing { consumed, .. } => Some(consumed),
+        Phase::Ready | Phase::Art(_) | Phase::Heading(_) | Phase::EscapeReady | Phase::Escape => {
+            None
+        }
     }
 }
 

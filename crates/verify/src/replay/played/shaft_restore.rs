@@ -6,6 +6,7 @@ use crate::replay::result::Outcome;
 use game::production::played::station::ActorFault;
 use game::production::played::{Fault, Outputs};
 use game::production::{AdmissionFault, RoomAdmission, RoomSnapshot};
+use oracle_record::NmiKind;
 
 const RETURN: &str = "chain-any-0006-E0B5";
 const HALL: &str = "chain-any-0010-DF8D";
@@ -241,10 +242,7 @@ fn check_work_edge(
             row: HALL,
             local_cut: 239,
         } => {
-            assert_ne!(
-                super::tests::nmi_kind(record),
-                Some(oracle_record::NmiKind::Requested)
-            );
+            assert_ne!(super::tests::nmi_kind(record), Some(NmiKind::Requested));
             assert_ne!(
                 outputs.station.shaft_actors.and_then(|turn| turn.figure),
                 None
@@ -254,10 +252,7 @@ fn check_work_edge(
             row: HALL,
             local_cut: 240,
         } => {
-            assert_eq!(
-                super::tests::nmi_kind(record),
-                Some(oracle_record::NmiKind::Requested)
-            );
+            assert_eq!(super::tests::nmi_kind(record), Some(NmiKind::Requested));
             assert_eq!(outputs.station.shaft_actors, None);
         }
         RowLocation {

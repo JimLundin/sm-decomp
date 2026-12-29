@@ -314,10 +314,11 @@ fn block_at(world: &MovementWorld, [x, y]: [u16; 2]) -> Block {
 }
 
 fn slope_at(world: &MovementWorld, at: [u16; 2]) -> Option<Slope> {
-    if let Block::Slope(slope) = block_at(world, at) {
-        Some(slope)
-    } else {
-        None
+    match block_at(world, at) {
+        Block::Slope(slope) => Some(slope),
+        Block::Air | Block::Solid | Block::Answered | Block::Stepped(_) | Block::StandsFor(_) => {
+            None
+        }
     }
 }
 
