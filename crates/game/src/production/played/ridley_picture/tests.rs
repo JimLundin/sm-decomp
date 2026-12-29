@@ -258,13 +258,16 @@ fn submission_reports_the_attached_role_independently_of_the_budget() {
 
     let previous = batch.oam;
     let invalid = render::budget::SlotsUsed(u16::MAX);
-    batch.sprites = invalid;
+    let mut past_end = super::NmiBatch {
+        sprites: invalid,
+        ..batch
+    };
     assert_eq!(
-        super::write_all(&mut batch, &with_door),
+        super::write_all(&mut past_end, &with_door),
         Err(super::Fault::Sprites(
             crate::production::sprite_budget::Refusal::InvalidCursor
         )),
     );
-    assert_eq!(batch.oam, previous);
-    assert_eq!(batch.sprites, invalid);
+    assert_eq!(past_end.oam, previous);
+    assert_eq!(past_end.sprites, invalid);
 }
