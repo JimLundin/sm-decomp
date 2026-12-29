@@ -3,7 +3,9 @@ use super::samus::TurnContent;
 use crate::production::room_loading;
 use crate::production::world::MovementWorld;
 use data::level::{Block, cell};
-use hud::{CancelButton, Controls, MovedBy, SelectButton, Selection, StockAtStart};
+use hud::{
+    CancelButton, Controls, ItemControlInputs, MovedBy, SelectButton, Selection, StockAtStart,
+};
 use player::appearance::Figure;
 use player::intro_turns::{ControlTurn, IntroTurnsState, PoseBodies};
 use player::pose::{Body, Pose};
@@ -154,15 +156,15 @@ impl<Shots> Actor<Shots> {
             .selection
             .run_item_controls(
                 decision,
-                (
-                    Controls {
+                ItemControlInputs {
+                    controls: Controls {
                         select: SelectButton::NotPressed,
                         cancel: CancelButton::NotPressed,
                         facing: self.samus.movement.pose.facing,
                     },
-                    MovedBy::Demo,
-                ),
-                stock,
+                    moved_by: MovedBy::Demo,
+                    stock,
+                },
             )
             .outcome
     }

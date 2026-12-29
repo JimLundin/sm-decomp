@@ -8,11 +8,18 @@ use crate::inputs::{CancelButton, Controls, Dropped, SelectButton, StockAtStart}
 use crate::item::next_item;
 use crate::state::Selection;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ItemControlRun {
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ItemControlInputs {
+    pub controls: Controls,
+    pub moved_by: MovedBy,
+    pub stock: StockAtStart,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ItemControlTurn {
     pub selection: Selection,
     pub outcome: ItemControlOutcome,
-    pub event: Option<HudEvent>,
+    pub switched: Option<HudEvent>,
 }
 
 impl Selection {
@@ -39,31 +46,34 @@ impl Selection {
     pub fn run_item_controls(
         self,
         decision: ItemControls,
-        (controls, moved_by): (Controls, MovedBy),
-        stock: StockAtStart,
-    ) -> ItemControlRun {
+        ItemControlInputs {
+            controls,
+            moved_by,
+            stock,
+        }: ItemControlInputs,
+    ) -> ItemControlTurn {
         if decision == ItemControls::Skipped {
-            ItemControlRun {
+            ItemControlTurn {
                 selection: self,
                 outcome: ItemControlOutcome::Skipped,
-                event: None,
+                switched: None,
             }
         } else {
             let eligibility = she_can_switch(moved_by, controls.facing);
-            let switched = match eligibility {
+            let responded = match eligibility {
                 ItemSwitchEligibility::CanSwitch => self.responded(controls, stock),
                 ItemSwitchEligibility::CannotSwitch => None,
             };
-            let selection = switched.unwrap_or(self);
+            let selection = responded.unwrap_or(self);
             let answer = ItemControlAnswer {
                 eligibility,
                 before: self.item(),
                 after: selection.item(),
             };
-            ItemControlRun {
+            ItemControlTurn {
                 selection,
                 outcome: ItemControlOutcome::Ran(answer),
-                event: switched.map(|next| HudEvent::Switched { item: next.item() }),
+                switched: responded.map(|next| HudEvent::Switched { item: next.item() }),
             }
         }
     }

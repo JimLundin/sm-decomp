@@ -3,17 +3,11 @@ use crate::production::ridley;
 use actors::bosses::ridley::RidleyPlacing;
 use core::num::Wrapping;
 use hud::{
-    CancelButton, ClickContext, Controls, CountdownInputs, CountdownRuns, Dropped, FinishedFrames,
-    FrameInputs, FrameOutputs, MiniMapInputs, MovedBy, NewArea, OutOfPlayInputs, SelectButton,
-    StartTime, StockAtStart,
+    ClickContext, Controls, CountdownInputs, CountdownRuns, Dropped, FinishedFrames, FrameInputs,
+    FrameOutputs, ItemButtons, MiniMapInputs, MovedBy, NewArea, OutOfPlayInputs, StartTime,
+    StockAtStart,
 };
 use types::{Pair, Parts};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ItemButtons {
-    pub select: SelectButton,
-    pub cancel: CancelButton,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HudFrame {

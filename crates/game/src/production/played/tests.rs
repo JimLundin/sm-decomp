@@ -279,7 +279,7 @@ pub(super) fn inputs(held: types::Buttons) -> Inputs {
 
 pub(super) fn hud_frame() -> HudFrame {
     HudFrame {
-        buttons: super::ItemButtons {
+        buttons: hud::ItemButtons {
             select: SelectButton::NotPressed,
             cancel: CancelButton::NotPressed,
         },

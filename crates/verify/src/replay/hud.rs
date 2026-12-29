@@ -1,11 +1,11 @@
 use super::{compare::Observation, data_failure, result::Outcome};
 use enum_map::EnumMap;
 use game::production::hud::TilemapFault;
-use game::production::played::ItemButtons;
 use hud::{
     Ammo, BegunCountdown, CancelButton, ColourSet, Countdown, CountdownAge, CountdownPlace,
-    CountdownRuns, Flip, FrameCount, HerMap, HudGrid, HudState, Look, MapCellSet, MiniMapPower,
-    Pair, Picture, Place, Room, SelectButton, Selectable, Selection, Shown, StockAtStart, Tile,
+    CountdownRuns, Flip, FrameCount, HerMap, HudGrid, HudState, ItemButtons, Look, MapCellSet,
+    MiniMapPower, Pair, Picture, Place, Room, SelectButton, Selectable, Selection, Shown,
+    StockAtStart, Tile,
 };
 use types::Facing;
 #[cfg(test)]
