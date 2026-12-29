@@ -406,7 +406,8 @@ fn published_pictures_follow_compositing_order() {
         },
         ..scene
     };
-    assert_eq!(drawn(&english_only), expected[..expected.len() - 1]);
+    let (_, english) = expected.split_last().expect("a Japanese caption picture");
+    assert_eq!(drawn(&english_only), english);
 }
 
 fn sliding_state(zero: PictureMotion, before_subpixel: u16) -> ZebesState {
@@ -601,7 +602,7 @@ fn a_flight_is_seen_in_order_with_one_handoff_on_its_last_cut() {
         .position(|turn| turn.stage == Stage::Complete)
         .unwrap();
     assert_eq!(handoffs, [first_complete]);
-    let last = &turns[first_complete].report;
+    let last = &turns.get(first_complete).expect("the complete turn").report;
     assert_eq!(last.picture.light, ScreenLight::BLACK);
     assert_eq!(last.picture.sprites.len(), 0);
     assert_eq!(last.picture.view, ZebesView::SpritesOnly);
