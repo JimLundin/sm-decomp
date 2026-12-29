@@ -26,15 +26,13 @@ use vector_file::NonEmpty;
 
 use fixture::{Fixture, mark_of};
 
-const DEFAULT_MARK: &str = "Other";
-
 #[derive(Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RunFields {
     energy: Option<u16>,
     capacity: Option<u16>,
-    destination: Option<String>,
-    area: Option<String>,
+    destination: Option<DestinationName>,
+    area: Option<AreaName>,
     station: Option<u16>,
     kept_profile: Option<u16>,
     placement_disabled: Option<u16>,
@@ -45,7 +43,7 @@ struct RunFields {
     map: Option<u16>,
     tail: Option<u16>,
     directions: Option<Vec<String>>,
-    reserve_mode: Option<String>,
+    reserve_mode: Option<ReserveModeName>,
     spare_supply_word: Option<u16>,
     unnamed_gear: Option<UnnamedGear>,
 }
@@ -71,7 +69,7 @@ impl RunFields {
             }
             None => profile.directions,
         };
-        let reserve_mode = match &self.reserve_mode {
+        let reserve_mode = match self.reserve_mode {
             Some(name) => reserve_mode_named(name),
             None => profile.reserve_mode,
         };
@@ -216,11 +214,11 @@ facts! { Facts {
     check_words: CheckWords,
     second_read: SlotRead,
     inspected: Vec<String>,
-    mark: String,
+    mark: MarkName,
     demos: u8,
     image_digest: String,
     area: Code,
-    station: u16,
+    station: StationId,
     kept_profile: u16,
     saved_map: u16,
     tail: u16,
@@ -263,7 +261,7 @@ facts! { FrameFacts {
     mirror: [u16; 2],
     destination: Code,
     area: Code,
-    station: u16,
+    station: StationId,
     cartridge_image: CartridgeImage,
     begins: String,
 }}
@@ -360,7 +358,7 @@ struct Setup {
     slot_b: Option<SlotSpec>,
     #[serde(rename = "C")]
     slot_c: Option<SlotSpec>,
-    mark: Option<String>,
+    mark: Option<MarkName>,
     selection: Option<[u16; 2]>,
     retained_fill: Option<u8>,
     spare_word: Option<u16>,
@@ -445,21 +443,35 @@ fn slot_name(slot: Slot) -> String {
     .to_owned()
 }
 
-fn destination_code(name: &str) -> u16 {
+#[derive(Clone, Copy, Default, Deserialize)]
+enum DestinationName {
+    #[default]
+    Intro,
+    InPlay,
+    CeresArrival,
+    ZebesFlight,
+}
+
+const fn destination_code(name: DestinationName) -> u16 {
     match name {
-        "Intro" => fixture::INTRO,
-        "InPlay" => fixture::IN_PLAY,
-        "CeresArrival" => fixture::CERES_ARRIVAL,
-        "ZebesFlight" => fixture::ZEBES_FLIGHT,
-        other => panic!("unknown destination {other}"),
+        DestinationName::Intro => fixture::INTRO,
+        DestinationName::InPlay => fixture::IN_PLAY,
+        DestinationName::CeresArrival => fixture::CERES_ARRIVAL,
+        DestinationName::ZebesFlight => fixture::ZEBES_FLIGHT,
     }
 }
 
-fn area_code(name: &str) -> u16 {
+#[derive(Clone, Copy, Default, Deserialize)]
+enum AreaName {
+    #[default]
+    Crateria,
+    Ceres,
+}
+
+const fn area_code(name: AreaName) -> u16 {
     match name {
-        "Crateria" => fixture::CRATERIA,
-        "Ceres" => fixture::CERES,
-        other => panic!("unknown area {other}"),
+        AreaName::Crateria => fixture::CRATERIA,
+        AreaName::Ceres => fixture::CERES,
     }
 }
 
@@ -477,13 +489,20 @@ fn button_name(binding: Binding) -> String {
     }
 }
 
-fn reserve_mode_named(name: &str) -> Stored<ReserveMode> {
-    match name {
-        "unset" => Stored::Known(ReserveMode::NoTank),
-        "auto" => Stored::Known(ReserveMode::Automatic),
-        "manual" => Stored::Known(ReserveMode::Manual),
-        other => panic!("unknown reserve mode {other}"),
-    }
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum ReserveModeName {
+    Unset,
+    Auto,
+    Manual,
+}
+
+const fn reserve_mode_named(name: ReserveModeName) -> Stored<ReserveMode> {
+    Stored::Known(match name {
+        ReserveModeName::Unset => ReserveMode::NoTank,
+        ReserveModeName::Auto => ReserveMode::Automatic,
+        ReserveModeName::Manual => ReserveMode::Manual,
+    })
 }
 
 fn reserve_mode_name(mode: Stored<ReserveMode>) -> String {
@@ -557,12 +576,19 @@ fn begins_name(begins: Option<FileBegins>) -> String {
     .to_owned()
 }
 
-fn mark_named(name: &str) -> u8 {
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+enum MarkName {
+    Completed,
+    Incomplete,
+    #[default]
+    Other,
+}
+
+const fn mark_named(name: MarkName) -> u8 {
     match name {
-        "Completed" => fixture::COMPLETED,
-        "Incomplete" => fixture::INCOMPLETE,
-        "Other" => fixture::OTHER,
-        other => panic!("unknown mark {other}"),
+        MarkName::Completed => fixture::COMPLETED,
+        MarkName::Incomplete => fixture::INCOMPLETE,
+        MarkName::Other => fixture::OTHER,
     }
 }
 
@@ -583,10 +609,8 @@ fn run_word(run: &RunFields, at: usize) -> u16 {
     match at {
         fixture::ENERGY => run.energy,
         fixture::CAPACITY => run.capacity,
-        fixture::DESTINATION => Some(destination_code(
-            run.destination.as_deref().unwrap_or("Intro"),
-        )),
-        fixture::AREA => Some(area_code(run.area.as_deref().unwrap_or("Crateria"))),
+        fixture::DESTINATION => Some(destination_code(run.destination.unwrap_or_default())),
+        fixture::AREA => Some(area_code(run.area.unwrap_or_default())),
         fixture::STATION => run.station,
         fixture::KEPT_PROFILE => run.kept_profile,
         fixture::PLACEMENT_DISABLED => run.placement_disabled,
@@ -655,7 +679,7 @@ impl Setup {
                 slot_word,
                 check_word,
             },
-            mark: mark_of(mark_named(self.mark.as_deref().unwrap_or(DEFAULT_MARK))),
+            mark: mark_of(mark_named(self.mark.unwrap_or_default())),
             retained: RetainedCartridgeData {
                 bytes: RetainedBytes::new(Vec::from_iter(std::iter::repeat_n(
                     fill,
@@ -674,7 +698,7 @@ impl Setup {
             reserve_mode: None,
             spare_supply_word: None,
             unnamed_gear: None,
-            ..fields.clone()
+            ..fields
         };
         let working = Fixture.decode(&run_words(&unencoded));
         let profile = fields.working_profile(working.profile);
@@ -771,7 +795,7 @@ fn observe_run(facts: Facts, run: &RunSnapshot) -> Facts {
     Facts {
         destination: Some(code_of_destination(run.restart.destination)),
         area: Some(code_of_area(run.restart.area)),
-        station: Some(run.restart.station.0),
+        station: Some(run.restart.station),
         energy: Some(profile.energy.count),
         capacity: Some(profile.energy.capacity),
         kept_profile: profile.retained.words().first().copied(),
@@ -903,7 +927,7 @@ fn read(vector: &Vector, times: usize) -> Facts {
         ReadOutcome::Decoded(run) => observe_run(receipt_facts, run),
         &ReadOutcome::Empty { area, station } => Facts {
             area: Some(code_of_area(StoredArea::Known(area))),
-            station: Some(station.0),
+            station: Some(station),
             ..receipt_facts
         },
     };
@@ -918,10 +942,9 @@ fn boot(vector: &Vector) -> Facts {
     let mark = owner.state.cartridge.mark;
     let facts = Facts {
         inspected: Some(report.inspected.iter().map(|r| slot_name(r.slot)).collect()),
-        mark: ["Completed", "Incomplete", "Other"]
+        mark: [MarkName::Completed, MarkName::Incomplete, MarkName::Other]
             .into_iter()
-            .find(|&name| mark_of(mark_named(name)) == mark)
-            .map(str::to_owned),
+            .find(|&name| mark_of(mark_named(name)) == mark),
         demos: Some(report.demos.sets()),
         ..Facts::default()
     };
@@ -944,11 +967,10 @@ fn menu(vector: &Vector) -> Facts {
     observe_cartridge(facts, &before, &owner.state.cartridge)
 }
 
-fn loaded(progress: ChoiceProgress) -> StartData {
-    match progress {
-        ChoiceProgress::Loaded(start) => *start,
-        ChoiceProgress::SelectionWritten => panic!("the choice was asked to load"),
-    }
+fn loaded(progress: ChoiceProgress) -> Box<StartData> {
+    progress
+        .into_loaded()
+        .expect("the choice was asked to load")
 }
 
 fn choose(vector: &Vector) -> Facts {
@@ -1008,6 +1030,29 @@ enum SavePath {
     Resume,
 }
 
+fn pending_facts(pending_owner: &SaveFiles<Fixture>, slot: Slot) -> Facts {
+    let record = &pending_owner.state.cartridge.slots[slot];
+    Facts {
+        pending_primary: Some(pair_words(record.primary)),
+        pending_mirror: Some(pair_words(record.mirror)),
+        pending_digest: Some(digest(&pending_owner.state.cartridge)),
+        ..Facts::default()
+    }
+}
+
+fn resumed_after_checkpoint(
+    vector: &Vector,
+    pending_owner: &SaveFiles<Fixture>,
+) -> SaveFiles<Fixture> {
+    let setup = &vector.setup;
+    let mut resumed = restored(pending_owner);
+    let changed = setup.changed_after_checkpoint.clone().unwrap_or_default();
+    let later = setup.live_run(&changed);
+    let refused = resumed.write_file(later.cut, later.live(), WriteStage::ChecksWritten);
+    assert_eq!(refused, Err(Refusal::ActionPending), "{}", vector.id);
+    resumed
+}
+
 fn save(vector: &Vector, path: SavePath) -> Facts {
     let slot = vector.setup.slot();
     let initial = vector.owner();
@@ -1025,20 +1070,9 @@ fn save(vector: &Vector, path: SavePath) -> Facts {
     pending_owner
         .write_file(run.cut, run.live(), WriteStage::PayloadWritten)
         .unwrap();
-    let record = &pending_owner.state.cartridge.slots[slot];
-    let pending = Facts {
-        pending_primary: Some(pair_words(record.primary)),
-        pending_mirror: Some(pair_words(record.mirror)),
-        pending_digest: Some(digest(&pending_owner.state.cartridge)),
-        ..Facts::default()
-    };
+    let pending = pending_facts(&pending_owner, slot);
     let mut owner = if path == SavePath::Resume {
-        let mut resumed = restored(&pending_owner);
-        let changed = setup.changed_after_checkpoint.clone().unwrap_or_default();
-        let later = setup.live_run(&changed);
-        let refused = resumed.write_file(later.cut, later.live(), WriteStage::ChecksWritten);
-        assert_eq!(refused, Err(Refusal::ActionPending), "{}", vector.id);
-        resumed
+        resumed_after_checkpoint(vector, &pending_owner)
     } else {
         pending_owner
     };
@@ -1086,11 +1120,13 @@ fn resume_choice(vector: &Vector) -> Facts {
             .unwrap(),
     );
     let comparison = Facts {
-        resumed_run: Some(if restored_owner == continuous && start == whole {
-            ResumedRun::MatchesUninterrupted
-        } else {
-            ResumedRun::Diverges
-        }),
+        resumed_run: Some(
+            if restored_owner == continuous && &start == whole.as_ref() {
+                ResumedRun::MatchesUninterrupted
+            } else {
+                ResumedRun::Diverges
+            },
+        ),
         ..pending
     };
     let cartridge = observe_cartridge(comparison, &before, &restored_owner.state.cartridge);
@@ -1266,9 +1302,14 @@ fn active_name(active: Option<Slot>) -> String {
 }
 
 fn observe_frame(owner: &SaveFiles<Fixture>, before: &Cartridge, done: &SaveWork) -> FrameFacts {
-    let state = &owner.state;
+    let state_facts = observe_frame_state(&owner.state, before);
+    let work_facts = observe_frame_work(state_facts, done);
+    observe_frame_slot(work_facts, &owner.state)
+}
+
+fn observe_frame_state(state: &SaveFilesState, before: &Cartridge) -> FrameFacts {
     let after = &state.cartridge;
-    let state_facts = FrameFacts {
+    FrameFacts {
         menu: Some(state.menu),
         cleared: Some(cleared_slots(before, after)),
         selection: Some([after.selection.slot_word, after.selection.check_word]),
@@ -1287,8 +1328,11 @@ fn observe_frame(owner: &SaveFiles<Fixture>, before: &Cartridge, done: &SaveWork
             .map(|run| settings_names(run.profile.settings)),
         cartridge_image: Some(CartridgeImage::compare(before, after)),
         ..FrameFacts::default()
-    };
-    let work_facts = match done {
+    }
+}
+
+fn observe_frame_work(state_facts: FrameFacts, done: &SaveWork) -> FrameFacts {
+    match done {
         SaveWork::Inspected(report) => FrameFacts {
             cursor: Some(slot_name(report.cursor)),
             slot_reads: Some(report.receipts.iter().map(SlotRead::of).collect()),
@@ -1303,17 +1347,20 @@ fn observe_frame(owner: &SaveFiles<Fixture>, before: &Cartridge, done: &SaveWork
         | SaveWork::SettingsFollowed
         | SaveWork::PayloadWritten
         | SaveWork::Saved => state_facts,
-    };
+    }
+}
+
+fn observe_frame_slot(work_facts: FrameFacts, state: &SaveFilesState) -> FrameFacts {
     match state.active {
         Some(slot) => {
-            let record = &after.slots[slot];
+            let record = &state.cartridge.slots[slot];
             let saved = Fixture.decode(&record.payload).restart;
             FrameFacts {
                 primary: Some(pair_words(record.primary)),
                 mirror: Some(pair_words(record.mirror)),
                 destination: Some(code_of_destination(saved.destination)),
                 area: Some(code_of_area(saved.area)),
-                station: Some(saved.station.0),
+                station: Some(saved.station),
                 ..work_facts
             }
         }

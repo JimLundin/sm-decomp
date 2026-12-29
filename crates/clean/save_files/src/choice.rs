@@ -49,6 +49,16 @@ pub enum ChoiceProgress {
     Loaded(Box<StartData>),
 }
 
+impl ChoiceProgress {
+    #[must_use]
+    pub fn into_loaded(self) -> Option<Box<StartData>> {
+        match self {
+            Self::SelectionWritten => None,
+            Self::Loaded(start) => Some(start),
+        }
+    }
+}
+
 const fn fresh_direction(direction: MoveDirection) -> Binding {
     Binding::Button(match direction {
         MoveDirection::Up => ControllerButton::Up,

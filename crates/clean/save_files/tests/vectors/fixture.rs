@@ -1,4 +1,5 @@
 use enum_map::{Enum, EnumMap};
+use save_files::MoveDirection;
 use save_files::SaveFormat;
 use save_files::{
     BatteryImage, Cartridge, CheckPair, CompletionMark, ContentFlags, Destination, EncodedRun,
@@ -8,8 +9,8 @@ use save_files::{
 };
 use types::file_select::Slot;
 use types::options::{Language, Settings, SpecialSetting};
-use types::save_files::{Binding, ExploredCells, MAP_BYTES, OpaqueValue};
-use types::supplies::{Selectable, Stock};
+use types::save_files::{Binding, Control, ExploredCells, MAP_BYTES, OpaqueValue};
+use types::supplies::{Ammo, Selectable, Stock};
 use types::{Area, BossKind, Event, Set, StationId};
 
 pub(crate) const COMPLETED: u8 = 3;
@@ -186,34 +187,105 @@ const NO_SUPPLY: Stock = Stock {
     capacity: 0,
 };
 
-fn profile_of(words: &[u16; PAYLOAD_WORDS]) -> PlayerProfile {
+struct PayloadWords {
+    energy: u16,
+    capacity: u16,
+    destination: u16,
+    area: u16,
+    station: u16,
+    kept_profile: u16,
+    placement_disabled: u16,
+    startup_word: u16,
+    event: u16,
+    boss: u16,
+    item_count: u16,
+    map: u16,
+    tail: u16,
+    settings: u16,
+}
+
+fn payload_words(payload: &EncodedRun) -> PayloadWords {
+    let words: [u16; PAYLOAD_WORDS] = payload
+        .as_slice()
+        .try_into()
+        .expect("a complete save payload");
+    let [
+        energy,
+        capacity,
+        destination,
+        area,
+        station,
+        kept_profile,
+        placement_disabled,
+        startup_word,
+        event,
+        boss,
+        item_count,
+        map,
+        tail,
+        settings,
+        ..,
+    ] = words;
+    PayloadWords {
+        energy,
+        capacity,
+        destination,
+        area,
+        station,
+        kept_profile,
+        placement_disabled,
+        startup_word,
+        event,
+        boss,
+        item_count,
+        map,
+        tail,
+        settings,
+    }
+}
+
+const UNBOUND: Binding = Binding::Unrecognized(OpaqueValue::Word(0));
+
+const fn unbound_control(_: Control) -> Binding {
+    UNBOUND
+}
+
+const fn unbound_direction(_: MoveDirection) -> Binding {
+    UNBOUND
+}
+
+const fn no_supply(_: Ammo) -> Stock {
+    NO_SUPPLY
+}
+
+fn profile_of(words: &PayloadWords) -> PlayerProfile {
     PlayerProfile {
         owned: no_gear(),
         in_use: no_gear(),
-        controls: EnumMap::from_fn(|_| Binding::Unrecognized(OpaqueValue::Word(0))),
-        directions: EnumMap::from_fn(|_| Binding::Unrecognized(OpaqueValue::Word(0))),
-        settings: settings_of(words[SETTINGS]),
+        controls: EnumMap::from_fn(unbound_control),
+        directions: EnumMap::from_fn(unbound_direction),
+        settings: settings_of(words.settings),
         energy: Stock {
-            count: words[ENERGY],
-            capacity: words[CAPACITY],
+            count: words.energy,
+            capacity: words.capacity,
         },
         reserves: NO_SUPPLY,
         reserve_mode: Stored::Unrecognized(OpaqueValue::Word(0)),
         spare_supply_word: 0,
-        ammunition: EnumMap::from_fn(|_| NO_SUPPLY),
+        ammunition: EnumMap::from_fn(no_supply),
         weapon: Stored::Known(Some(Selectable::GrappleBeam)),
         play_time: NO_PLAY_TIME,
-        placement_disabled: words[PLACEMENT_DISABLED],
-        startup_word: words[STARTUP_WORD],
-        retained: RetainedWords(Vec::from([words[KEPT_PROFILE]])),
+        placement_disabled: words.placement_disabled,
+        startup_word: words.startup_word,
+        retained: RetainedWords(Vec::from([words.kept_profile])),
     }
 }
 
-fn progress_of(words: &[u16; PAYLOAD_WORDS]) -> Progress {
+fn progress_of(words: &PayloadWords) -> Progress {
     Progress {
-        events: word_members::<Event>(words[EVENT]),
-        bosses: word_bosses(words[BOSS]),
-        item_count: words[ITEM_COUNT],
+        events: word_members::<Event>(words.event),
+        bosses: word_bosses(words.boss),
+        item_count: words.item_count,
         items: ContentFlags::default(),
         changed_locations: ContentFlags::default(),
         doors: ContentFlags::default(),
@@ -288,35 +360,32 @@ impl SaveFormat for Fixture {
     }
 
     fn decode(&self, payload: &EncodedRun) -> RunSnapshot {
-        let words: &[u16; PAYLOAD_WORDS] = payload
-            .as_slice()
-            .try_into()
-            .expect("a complete save payload");
-        let [map_byte, _] = words[MAP].to_le_bytes();
+        let words = payload_words(payload);
+        let [map_byte, _] = words.map.to_le_bytes();
         let maps = blank_maps().map(|area, blank| kept_map(area, blank, map_byte));
         RunSnapshot {
-            profile: profile_of(words),
-            progress: progress_of(words),
+            profile: profile_of(&words),
+            progress: progress_of(&words),
             maps,
             restart: RestartPoint {
-                destination: destination_of(words[DESTINATION]),
-                area: area_of(words[AREA]),
-                station: StationId(words[STATION]),
+                destination: destination_of(words.destination),
+                area: area_of(words.area),
+                station: StationId(words.station),
             },
-            tail: RetainedWords(Vec::from([words[TAIL]])),
+            tail: RetainedWords(Vec::from([words.tail])),
         }
     }
 
     fn cartridge(&self, image: &BatteryImage) -> Cartridge {
         let mut reader = Reader {
-            bytes: image.as_slice(),
+            bytes: image.as_slice().to_vec(),
         };
         let mark = CompletionMark(reader.take(MARK_BYTES).try_into().unwrap());
         let selection = RememberedSelection {
             slot_word: reader.word(),
             check_word: reader.word(),
         };
-        let bytes = RetainedBytes::new(reader.take(save_files::RETAINED_BYTES).to_vec());
+        let bytes = RetainedBytes::new(reader.take(save_files::RETAINED_BYTES));
         let spare_words = [0_u16; SPARE_WORDS].map(|_| reader.word());
         let records = SLOTS.map(|_| reader.record());
         Cartridge {
@@ -366,18 +435,18 @@ fn record_bytes(record: &SlotRecord) -> Vec<u8> {
     [le_bytes(record.payload.as_slice()), le_bytes(&checks)].concat()
 }
 
-struct Reader<'a> {
-    bytes: &'a [u8],
+struct Reader {
+    bytes: Vec<u8>,
 }
 
-impl<'a> Reader<'a> {
-    fn take(&mut self, count: usize) -> &'a [u8] {
-        let (taken, rest) = match self.bytes.split_at_checked(count) {
-            Some(parts) => parts,
+impl Reader {
+    fn take(&mut self, count: usize) -> Vec<u8> {
+        let rest = match self.bytes.get(count..) {
+            Some(rest) => rest.to_vec(),
             None => panic!("the image ends before {count} more bytes"),
         };
-        self.bytes = rest;
-        taken
+        self.bytes.truncate(count);
+        core::mem::replace(&mut self.bytes, rest)
     }
 
     fn word(&mut self) -> u16 {
