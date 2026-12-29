@@ -1271,14 +1271,30 @@ impl<'a> FrameWork<'a> {
                 ProjectileContent::Ordinary(ordinary),
                 ProjectileFrame::Ordinary { shot, drawing },
                 None,
-            ) => super::weapons::advance(state, (shot, drawing), ordinary, rules)
-                .map(Self::shot_outputs),
+            ) => super::weapons::advance(
+                super::weapons::ShotOwner {
+                    state,
+                    shot,
+                    content: ordinary,
+                    rules,
+                },
+                drawing,
+            )
+            .map(Self::shot_outputs),
             (
                 ProjectileContent::IntroMissiles(missiles),
                 ProjectileFrame::IntroMissiles(input),
                 Some(ModeState::Intro(IntroState::Missiles(mode))),
-            ) => super::intro_missile_scope::advance((state, mode), input, missiles, rules)
-                .map(|output| ProjectileOutputs::IntroMissiles(Box::new(output))),
+            ) => super::intro_missile_scope::advance(
+                super::intro_missile_scope::Fight {
+                    weapons: state,
+                    state: mode,
+                },
+                input,
+                missiles,
+                rules,
+            )
+            .map(|output| ProjectileOutputs::IntroMissiles(Box::new(output))),
             _ => Err(ProductionFault::WrongScope),
         }
     }
