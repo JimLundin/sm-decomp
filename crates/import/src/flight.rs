@@ -204,12 +204,13 @@ fn sprite_pictures(rom: Lorom<'_>) -> Result<SpritePictures, Refused> {
     let art = |record, list, palette_address| {
         let record_reader = read.record(record);
         let bits = load(record_reader, palette_address)?;
+        let [_, high] = bits.to_le_bytes();
         if bits & !0x0e00 != 0 {
             Err(record_reader.refused(Why::Layout))
         } else {
             Ok(SpriteArt {
                 map: load_map(record_reader, list, 2)?,
-                colours: SpriteColourRow::new(bits.to_le_bytes()[1] >> 1)
+                colours: SpriteColourRow::new(high >> 1)
                     .ok_or_else(|| record_reader.refused(Why::Layout))?,
             })
         }
