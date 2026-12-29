@@ -41,7 +41,7 @@ enum Retention {
 }
 
 impl Retention {
-    const fn retained(self) -> bool {
+    const fn is_retained(self) -> bool {
         matches!(self, Self::Retained)
     }
 }
@@ -141,6 +141,12 @@ struct AppendFigure {
     placing: Placing,
 }
 
+impl AppendFigure {
+    fn request(&self, layer: SpriteLayer) -> SpriteDrawRequest<'_> {
+        SpriteDrawRequest::unclipped(layer, &self.figure, Pair { x: 0, y: 0 }, self.placing)
+    }
+}
+
 fn append_figures(group: &Group) -> Vec<AppendFigure> {
     let mut input = group
         .pieces
@@ -170,9 +176,7 @@ fn append(batch: &mut NmiBatch, groups: &[Group], resets: &[[usize; 1]]) -> Resu
     let order = SpriteFrameOrder::only(layer);
     for (index, group) in groups.iter().enumerate() {
         let figures = append_figures(group);
-        let requests = Vec::from_iter(figures.iter().map(|row| {
-            SpriteDrawRequest::unclipped(layer, &row.figure, Pair { x: 0, y: 0 }, row.placing)
-        }));
+        let requests = Vec::from_iter(figures.iter().map(|row| row.request(layer)));
         let placed = sprite::contribution(Rules::REFERENCE, &order, batch.sprites, &requests)
             .map_err(|_| Refusal::PastTheReach)?;
         let reset = match resets.get(index) {
@@ -192,26 +196,37 @@ impl Piece {
     }
 }
 
+impl Piece {
+    fn figure(rows: &[Self]) -> SpriteFigure {
+        let pieces = rows.iter().flat_map(Self::repeated);
+        SpriteFigure::new(pieces.collect(), Vec::new()).unwrap()
+    }
+}
+
+fn placing(name: &str) -> Placing {
+    match name {
+        "lone" => Placing::Lone,
+        "wrapping" => Placing::Wrapping,
+        "capped" => Placing::Capped,
+        _ => panic!("unknown placement"),
+    }
+}
+
 impl Frame {
     fn write(&self, batch: &mut NmiBatch) -> Result<(), Refusal> {
-        let figures = BTreeMap::from_iter(self.figures.iter().map(|(name, rows)| {
-            let pieces = rows.iter().flat_map(Piece::repeated);
-            (
-                name,
-                SpriteFigure::new(pieces.collect(), Vec::new()).unwrap(),
+        let figures = BTreeMap::from_iter(
+            self.figures
+                .iter()
+                .map(|(name, rows)| (name, Piece::figure(rows))),
+        );
+        let requests = Vec::from_iter(self.requests.iter().map(|row| SpriteDrawRequest {
+            clip: row.clip,
+            ..SpriteDrawRequest::unclipped(
+                row.layer,
+                &figures[&row.figure],
+                row.place,
+                placing(&row.placing),
             )
-        }));
-        let requests = Vec::from_iter(self.requests.iter().map(|row| {
-            let mode = match row.placing.as_str() {
-                "lone" => Placing::Lone,
-                "wrapping" => Placing::Wrapping,
-                "capped" => Placing::Capped,
-                _ => panic!("unknown placement"),
-            };
-            SpriteDrawRequest {
-                clip: row.clip,
-                ..SpriteDrawRequest::unclipped(row.layer, &figures[&row.figure], row.place, mode)
-            }
         }));
         let slots = TableSize::new(self.slots.unwrap_or(TableSize::REFERENCE.slots())).unwrap();
         batch.write_sprite_frame(&sprite::frame(Rules { slots }, &self.order, &requests))
@@ -237,8 +252,9 @@ struct SettingsSlot {
 
 impl SettingsSlot {
     fn checked(slot: usize) -> Self {
-        assert!(
-            slot < OAM_SPRITES,
+        assert_eq!(
+            slot.checked_sub(OAM_SPRITES),
+            None,
             "OAM settings slot {slot} is outside low OAM"
         );
         Self {
@@ -263,10 +279,10 @@ impl Publication {
         let id = &self.id;
         assert_eq!(video.batch.sprites.0, self.cursor.unwrap_or(0), "{id}");
         if let Some(kept) = self.prepared_retained {
-            assert_eq!(oam == prepared, kept.retained(), "{id}");
+            assert_eq!(oam == prepared, kept.is_retained(), "{id}");
         }
         if let Some(kept) = self.display_retained {
-            assert_eq!(shown == display, kept.retained(), "{id}");
+            assert_eq!(shown == display, kept.is_retained(), "{id}");
         }
         if self.publish != Some(DisplayAction::Hold) && self.refusal.is_none() {
             assert_eq!(shown, oam, "{id}");
@@ -326,6 +342,21 @@ impl Publication {
         }
     }
 
+    fn write_before_settings(&self, oam: &mut Oam) {
+        for (i, &value) in slots(&self.before_settings) {
+            let slot = SettingsSlot::checked(i);
+            assert_eq!(
+                value & !SETTINGS_MASK,
+                0,
+                "before_settings[{i}] value {value} does not fit two bits"
+            );
+            slot.merge(oam, value);
+        }
+        if let Some(bytes) = self.before_settings_bytes {
+            oam.high[..4].copy_from_slice(&bytes);
+        }
+    }
+
     fn run(&self, cases: &Cases) {
         assert_eq!(self.source, "constructed");
         assert_eq!(self.entries, ["SpritePicturePublication"]);
@@ -341,17 +372,7 @@ impl Publication {
         for row in &mut batch.oam.low {
             row.y = 200;
         }
-        for (i, &value) in slots(&self.before_settings) {
-            let slot = SettingsSlot::checked(i);
-            assert!(
-                value <= SETTINGS_MASK,
-                "before_settings[{i}] value {value} does not fit two bits"
-            );
-            slot.merge(&mut batch.oam, value);
-        }
-        if let Some(bytes) = self.before_settings_bytes {
-            batch.oam.high[..4].copy_from_slice(&bytes);
-        }
+        self.write_before_settings(&mut batch.oam);
         let prepared = batch.oam;
         let display = video.memory.oam;
         let result = match (appends.as_slice(), frames.as_slice()) {

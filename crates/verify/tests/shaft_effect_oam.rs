@@ -45,8 +45,7 @@ fn first_smoke_picture_matches_the_prepared_and_published_oam_prefix() {
     ];
     assert_eq!(batch.sprites.0, 1);
     assert_eq!(prefix, actor.wram[0x0370..0x0374], "prepared OAM");
-    let pending = prefix != actor.oam[..4];
-    assert!(pending, "publication is still waiting");
+    assert!(prefix.ne(&actor.oam[..4]), "publication is still waiting");
     assert_eq!(prefix, published.oam[..4], "published OAM");
     let high = batch.oam.high[0] & 3;
     assert_eq!(high, actor.wram[0x0570] & 3, "prepared high OAM");

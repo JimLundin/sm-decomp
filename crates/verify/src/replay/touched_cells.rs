@@ -86,8 +86,8 @@ const fn way(value: types::Way) -> Way {
 }
 fn observation<T: Serialize>(field: &str, value: &T) -> Result<Observation, Outcome> {
     #[derive(Serialize)]
-    struct Value<'a, T> {
-        value: &'a T,
+    struct Value<T> {
+        value: T,
     }
     let bytes = toml::to_string(&Value { value })
         .map_err(|_| data_failure(None, "touched cells receipt encoding"))?

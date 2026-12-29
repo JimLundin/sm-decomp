@@ -42,7 +42,11 @@ impl fmt::Debug for BoundSample {
 fn sample(cases: Vec<Controls>, id: &str) -> Result<BoundSample, String> {
     let mut selected = cases.into_iter().filter(|case| case.id == id);
     let case = selected.next().ok_or_else(|| format!("missing {id}"))?;
-    assert!(selected.next().is_none(), "duplicated {id}");
+    assert_eq!(
+        selected.next().map(|duplicate| duplicate.id),
+        None,
+        "duplicated {id}"
+    );
     let mut bindings = default_controls();
     for (control, binding) in case.bindings {
         bindings[control] = binding;

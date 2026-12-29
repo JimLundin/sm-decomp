@@ -41,7 +41,7 @@ fn an_early_difference_keeps_the_matching_prefix_digest() {
     let case = without_checkpoints("sender-offer/ordered-pair");
     let sources = Sources::default();
     let complete = crate::replay::run(&case, &sources);
-    assert!(complete.passed());
+    assert_eq!(complete.outcome, Outcome::Pass);
 
     let baseline = case.clone();
     let two_cuts = super::Case {
@@ -126,7 +126,7 @@ fn a_divergent_checkpoint_runs_its_own_suffix_in_capture_order() {
                     .iter()
                     .skip(1)
                     .copied()
-                    .collect::<std::collections::VecDeque<_>>(),
+                    .collect::<std::collections::VecDeque<sound::CueId>>(),
             )
             .unwrap(),
             ..control.clone()

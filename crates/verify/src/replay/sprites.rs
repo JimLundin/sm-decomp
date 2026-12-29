@@ -164,7 +164,7 @@ impl Sprite {
             x,
             size,
             rows,
-            fetched: [0; _],
+            fetched: [0; MAX_HEIGHT],
         })
     }
 
@@ -174,13 +174,12 @@ impl Sprite {
         [lo, hi, self.y, self.size.width, self.size.height, priority]
     }
 
-    fn displayed(&self) -> bool {
+    fn is_displayed(&self) -> bool {
         self.x != -SCREEN_WIDTH && self.fetched.iter().any(|&mask| mask != 0)
     }
 
     fn is_competing(&self, rows: u8) -> bool {
-        let reaches_screen = self.y < rows || self.intersects(0);
-        reaches_screen
+        (self.y < rows || self.intersects(0))
             && (self.x == -SCREEN_WIDTH || self.x.wrapping_add(i16::from(self.size.width)) > 0)
     }
 
@@ -500,6 +499,28 @@ pub(super) struct SpriteInk {
     pub(super) address: usize,
 }
 
+fn hidden_after(oam: &[u8], count: usize) -> Result<Vec<u8>, Outcome> {
+    use game::exact::oam::HIDDEN_Y;
+    let (low, rest) = oam
+        .split_at_checked(OAM_SPRITES.strict_mul(4))
+        .ok_or_else(|| data_failure(None, "prepared sprite entries"))?;
+    let (chunks, _) = low.as_chunks::<4>();
+    let (written, unwritten) = chunks
+        .split_at_checked(count)
+        .ok_or_else(|| data_failure(None, "prepared sprite count"))?;
+    Ok(written
+        .iter()
+        .copied()
+        .flatten()
+        .chain(
+            unwritten
+                .iter()
+                .flat_map(|&[x, _, tile, attributes]| [x, HIDDEN_Y, tile, attributes]),
+        )
+        .chain(rest.iter().copied())
+        .collect())
+}
+
 impl SpritePicture {
     pub(super) fn read(oam: &[u8], objects: u8) -> Result<Self, Outcome> {
         Self::read_selected(oam, ObjectSelect(objects))
@@ -512,20 +533,10 @@ impl SpritePicture {
 
     pub(super) fn prepared(oam: &[u8], count: usize, display: &Registers) -> Result<Self, Outcome> {
         if count == 0 {
-            return Self::published(oam, display);
+            Self::published(oam, display)
+        } else {
+            Self::published(&hidden_after(oam, count)?, display)
         }
-        let mut drawn = oam.to_vec();
-        let low = drawn
-            .get_mut(..OAM_SPRITES.strict_mul(4))
-            .ok_or_else(|| data_failure(None, "prepared sprite entries"))?;
-        let (chunks, _) = low.as_chunks_mut::<4>();
-        let (_, unwritten) = chunks
-            .split_at_mut_checked(count)
-            .ok_or_else(|| data_failure(None, "prepared sprite count"))?;
-        for entry in unwritten {
-            entry[1] = game::exact::oam::HIDDEN_Y;
-        }
-        Self::published(&drawn, display)
     }
 
     pub(super) fn published(oam: &[u8], display: &Registers) -> Result<Self, Outcome> {
@@ -561,7 +572,7 @@ impl SpritePicture {
         for y in 0..rows {
             fetch_line(&mut sprites, y);
         }
-        sprites.retain(Sprite::displayed);
+        sprites.retain(Sprite::is_displayed);
         Ok(Self { sprites, objects })
     }
 
@@ -586,9 +597,8 @@ impl SpritePicture {
     }
 
     pub(super) fn ink(&self, vram: &[u16]) -> Result<Vec<SpriteInk>, Outcome> {
-        self.ink_from(ObjectSelect(self.objects), |address, _| {
-            read_tile(vram, address)
-        })
+        let banks = ObjectSelect(self.objects);
+        self.ink_from(banks, |address, _| read_tile(vram, address))
     }
 
     pub(super) fn ink_from(

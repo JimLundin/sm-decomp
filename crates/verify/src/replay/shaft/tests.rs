@@ -8,7 +8,9 @@ use actors::shaft::pad::PadFrame;
 
 fn write(wram: &mut [u8], at: u16, value: u16) {
     let index = usize::from(at);
-    wram[index..index + 2].copy_from_slice(&value.to_le_bytes());
+    wram.get_mut(index..index + 2)
+        .expect("a word inside the synthetic WRAM")
+        .copy_from_slice(&value.to_le_bytes());
 }
 
 #[test]

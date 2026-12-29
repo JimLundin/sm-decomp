@@ -42,7 +42,13 @@ fn missing_native_data_fails_before_any_cut_is_credited() {
         .find(|case| case.id.as_str() == "audio/native-control")
         .unwrap();
     let result = run(case, &Sources::default());
-    assert!(matches!(result.outcome, Outcome::DataFailure { .. }));
+    assert_eq!(
+        result.outcome,
+        Outcome::DataFailure {
+            cut: None,
+            source: "opening-ceres-audio-v1/origin.toml fixture file".into()
+        }
+    );
     assert_eq!(result.counts.cuts, 0);
 }
 
