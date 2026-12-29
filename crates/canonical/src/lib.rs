@@ -39,13 +39,13 @@ impl IdentityBytes {
 pub fn try_to_bytes<T: Serialize + ?Sized>(value: &T) -> Result<CheckpointBytes, EncodeError> {
     encode::to_bytes(value, encode::Format::Checkpoint)
         .map(CheckpointBytes)
-        .map_err(EncodeError)
+        .map_err(|cause| EncodeError { cause })
 }
 
 pub fn try_identity_bytes<T: Serialize + ?Sized>(value: &T) -> Result<IdentityBytes, EncodeError> {
     encode::to_bytes(value, encode::Format::Identity)
         .map(IdentityBytes)
-        .map_err(EncodeError)
+        .map_err(|cause| EncodeError { cause })
 }
 
 pub fn from_bytes<T: DeserializeOwned>(bytes: &CheckpointBytes) -> Result<T, DecodeError> {
@@ -56,60 +56,33 @@ pub fn from_raw_bytes<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, DecodeErro
     decode::from_bytes(bytes)
 }
 
-#[derive(Debug)]
-pub struct EncodeError(Error);
-
-impl fmt::Display for EncodeError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
-    }
+#[derive(Debug, thiserror::Error)]
+#[error("{cause}")]
+pub struct EncodeError {
+    cause: Error,
 }
 
-impl std::error::Error for EncodeError {}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum DecodeError {
+    #[error("the bytes end inside a value")]
     UnexpectedEnd,
+    #[error("canonical encoding does not support Boolean values")]
     BooleanUnsupported,
+    #[error("{type_name} has no variant {tag}")]
     UnknownVariant { type_name: &'static str, tag: u8 },
+    #[error("{0} bytes after the value")]
     TrailingBytes(usize),
+    #[error("the type refused the bytes")]
     Refused,
 }
 
-impl fmt::Display for DecodeError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::UnexpectedEnd => write!(f, "the bytes end inside a value"),
-            Self::BooleanUnsupported => {
-                f.write_str("canonical encoding does not support Boolean values")
-            }
-            Self::UnknownVariant { type_name, tag } => {
-                write!(f, "{type_name} has no variant {tag}")
-            }
-            Self::TrailingBytes(count) => write!(f, "{count} bytes after the value"),
-            Self::Refused => write!(f, "the type refused the bytes"),
-        }
-    }
-}
-
-impl std::error::Error for DecodeError {}
-
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 enum Error {
-    Decode(DecodeError),
+    #[error("{0}")]
+    Decode(#[from] DecodeError),
+    #[error("{0}")]
     Custom(String),
 }
-
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Decode(error) => error.fmt(f),
-            Self::Custom(message) => f.write_str(message),
-        }
-    }
-}
-
-impl std::error::Error for Error {}
 
 impl serde::ser::Error for Error {
     fn custom<T: fmt::Display>(message: T) -> Self {
@@ -120,11 +93,5 @@ impl serde::ser::Error for Error {
 impl serde::de::Error for Error {
     fn custom<T: fmt::Display>(message: T) -> Self {
         Self::Custom(message.to_string())
-    }
-}
-
-impl From<DecodeError> for Error {
-    fn from(error: DecodeError) -> Self {
-        Self::Decode(error)
     }
 }
