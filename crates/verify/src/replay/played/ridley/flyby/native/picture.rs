@@ -39,8 +39,15 @@ impl Picture {
         let bad = || data_failure(Some(record.index), "Ridley flyby affine drawing");
         let page = record.vram.get(..MAP_WORDS).ok_or_else(bad)?;
         let offsets = offsets(affine_scroll(record)?, display.mode7.centre).map(i32::from);
-        let &(mut settings) = display;
-        settings.mode7.centre = settings.mode7.centre.map(|v| (v << 3) >> 3);
+        let &shown = display;
+        let mode7 = shown.mode7;
+        let settings = Registers {
+            mode7: game::state::video::Mode7 {
+                centre: mode7.centre.map(|v| (v << 3) >> 3),
+                ..mode7
+            },
+            ..shown
+        };
         let mut reached = [Sample::Unused; MAP_WORDS];
         for line in 1..=224 {
             let row = PlaneRow::with_offsets(&settings, line, offsets)?;
