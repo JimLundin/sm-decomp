@@ -39,7 +39,6 @@ struct Case {
     rules: Option<Overrides>,
     scenario: Option<String>,
     step: Option<u16>,
-    #[serde(flatten)]
     operation: Operation,
 }
 #[derive(Deserialize)]
@@ -63,7 +62,7 @@ impl Overrides {
     }
 }
 #[derive(Deserialize)]
-#[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 enum Operation {
     Spacing {
         before: SpacingBefore,
@@ -498,9 +497,7 @@ struct InputRecord {
     clock: Option<CannonClock>,
     camera: Option<[u16; 2]>,
     room_screens: Option<[u16; 2]>,
-    #[serde(flatten)]
     cannon: CannonRecord,
-    #[serde(flatten)]
     inheritance: InheritanceRecord,
 }
 #[derive(Deserialize)]
@@ -511,21 +508,18 @@ struct SpawnBefore {
     damages: [u16; 5],
     radius: [u8; 2],
     damage: u16,
-    #[serde(flatten)]
     cannon: CannonRecord,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DriftBefore {
     heading: FiringDirection,
-    #[serde(flatten)]
     inheritance: InheritanceRecord,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ProbeBefore {
     response: Option<ContactResponse>,
-    #[serde(flatten)]
     body: BodyRecord,
 }
 #[derive(Deserialize)]
@@ -544,7 +538,6 @@ struct ContactBefore {
 #[serde(deny_unknown_fields)]
 struct DiagonalBefore {
     horizontal_response: ContactResponse,
-    #[serde(flatten)]
     body: BodyRecord,
 }
 #[derive(Deserialize)]
@@ -578,24 +571,20 @@ struct ClipRecord {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ClipBefore {
-    #[serde(flatten)]
     body: BodyRecord,
-    #[serde(flatten)]
     clip: ClipRecord,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct NamedClip {
     id: ClipId,
-    #[serde(flatten)]
     clip: ClipRecord,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ContentRecord {
     damage: u16,
-    #[serde(default = "power_clips")]
-    heading_clips: EnumMap<FiringDirection, ClipId>,
+    heading_clips: Option<EnumMap<FiringDirection, ClipId>>,
     clips: Vec<NamedClip>,
 }
 #[derive(Deserialize, Debug, Clone, PartialEq)]
@@ -604,7 +593,6 @@ struct ShotRecord {
     phase: ShotPhase,
     consumed: Option<ShotConsumption>,
     retained_fraction: Option<[u16; 2]>,
-    #[serde(flatten)]
     body: BodyRecord,
 }
 #[derive(Deserialize, Debug, Clone, PartialEq)]
@@ -675,7 +663,6 @@ struct DrawSlot {
     slot: usize,
     phase: ShotPhase,
     consumed: Option<ShotConsumption>,
-    #[serde(flatten)]
     body: BodyRecord,
 }
 #[derive(Deserialize)]
@@ -745,9 +732,7 @@ struct IntroUpdateBefore {
     ammo: Option<u16>,
     point_response: Option<ContactResponse>,
     hit_slot: Option<usize>,
-    #[serde(flatten)]
     state: IntroStateRecord,
-    #[serde(flatten)]
     input: IntroInputRecord,
 }
 #[derive(Deserialize)]
@@ -755,14 +740,12 @@ struct IntroUpdateBefore {
 struct IntroDrawBefore {
     view: Option<[u16; 2]>,
     visits: usize,
-    #[serde(flatten)]
     state: IntroStateRecord,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct IntroPresentationBefore {
     view: Option<[u16; 2]>,
-    #[serde(flatten)]
     state: IntroStateRecord,
 }
 #[derive(Deserialize)]
@@ -897,7 +880,10 @@ fn content(r: &ContentRecord) -> Result<PowerBeam, String> {
     let clips = r.clips.iter().try_fold(ClipLibrary::new(), with_clip)?;
     let result = PowerBeam {
         damage,
-        flying_clips: r.heading_clips,
+        flying_clips: match r.heading_clips {
+            Some(headings) => headings,
+            None => power_clips(),
+        },
         impact_clip: IMPACT,
         clips,
     };
