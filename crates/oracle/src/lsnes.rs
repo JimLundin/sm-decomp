@@ -53,25 +53,18 @@ pub fn executable_sha256() -> std::io::Result<Sha256> {
     std::fs::read(executable()).map(|bytes| Sha256::of(&bytes))
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum Cause {
+    #[error("exited")]
     Exited,
+    #[error("sent no record in {}s", .0.as_secs())]
     Silent(Duration),
+    #[error("took no request: {0}")]
     Request(std::io::Error),
+    #[error("reply unreadable: {0}")]
     Reply(std::io::Error),
+    #[error("bad record: {0}")]
     Record(String),
-}
-
-impl core::fmt::Display for Cause {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::Exited => write!(f, "exited"),
-            Self::Silent(waited) => write!(f, "sent no record in {}s", waited.as_secs()),
-            Self::Request(error) => write!(f, "took no request: {error}"),
-            Self::Reply(error) => write!(f, "reply unreadable: {error}"),
-            Self::Record(what) => write!(f, "bad record: {what}"),
-        }
-    }
 }
 
 #[derive(Debug)]
