@@ -162,12 +162,19 @@ fn is_prepared_match(image: &[u8], oam: &Oam, slot: usize, ours: usize) -> bool 
 }
 
 fn low(picture: &Oam, slot: usize) -> [u8; 4] {
-    let entry = picture.low[slot];
+    let entry = picture.low.get(slot).copied().expect("a low OAM slot");
     [entry.x, entry.y, entry.tile, entry.attributes]
 }
 
 fn high(picture: &Oam, slot: usize) -> u8 {
-    bits(picture.high[slot / 4], slot)
+    bits(
+        picture
+            .high
+            .get(slot / 4)
+            .copied()
+            .expect("a high OAM byte"),
+        slot,
+    )
 }
 
 fn bits(byte: u8, slot: usize) -> u8 {

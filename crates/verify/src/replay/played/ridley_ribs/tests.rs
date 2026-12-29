@@ -312,7 +312,9 @@ fn exact_strip_observations(clock: FightRibs, vram: &[u16]) -> Vec<Observation> 
                 .zip(STRIP_STARTS)
                 .map(|(field, start)| Observation {
                     field: field.into(),
-                    bytes: vram[span(start)]
+                    bytes: vram
+                        .get(span(start))
+                        .expect("the strip's words are in VRAM")
                         .iter()
                         .flat_map(|word| word.to_le_bytes())
                         .collect(),
@@ -388,8 +390,9 @@ fn check_reveal_receipt(cut: u64, video: &mut Video, native: &[Receipt]) {
         omitted.batch.vram.clear();
         assert_eq!(restored_rows(&mut omitted), []);
         let mut shifted = video.clone();
-        let start = &mut shifted.batch.vram[0].to.0;
-        *start = start.checked_add(1).unwrap();
+        let first = shifted.batch.vram.first_mut().expect("a queued strip");
+        let game::state::video::VramWord(start) = first.to;
+        first.to = game::state::video::VramWord(start.checked_add(1).unwrap());
         let rows = restored_rows(&mut shifted);
         assert_ne!(rows, destinations);
         assert_eq!(rows.get(1), Some(&STRIP_STARTS[1]));
