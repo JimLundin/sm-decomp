@@ -42,7 +42,7 @@ pub(crate) struct ArrivalVector {
     #[serde(rename = "entries")]
     pub(crate) _entries: Vec<String>,
     moves: Option<Moves>,
-    half_heights: Vec<(Figure, u16)>,
+    half_heights: Vec<super::body_vectors::HalfHeight>,
     arrival: Arrival,
 }
 

@@ -15,13 +15,16 @@ use types::{Flip, Pair, Parity, PushFrames};
 use super::read_file;
 
 #[derive(Clone, Deserialize)]
-pub(crate) struct Look(Figure, u8);
+pub(crate) struct Look {
+    figure: Figure,
+    step: u8,
+}
 
 impl Look {
     fn look(&self) -> BodyLook {
         BodyLook {
-            figure: self.0,
-            step: Step(self.1),
+            figure: self.figure,
+            step: Step(self.step),
         }
     }
 }
@@ -33,27 +36,35 @@ enum Size {
 }
 
 #[derive(Clone, Copy, Deserialize)]
-struct Piece(i32, i32, u16, u8, Size, u8, Flip);
+struct Piece {
+    x: i32,
+    y: i32,
+    tile: u16,
+    palette: u8,
+    size: Size,
+    priority: u8,
+    flip: Flip,
+}
 
 impl Piece {
     const fn style(self) -> ObjectStyle {
         ObjectStyle {
-            tile: self.2,
-            palette: self.3,
-            size: match self.4 {
+            tile: self.tile,
+            palette: self.palette,
+            size: match self.size {
                 Size::Small => ObjectSize::Small,
                 Size::Large => ObjectSize::Large,
             },
-            priority: self.5,
-            flip: self.6,
+            priority: self.priority,
+            flip: self.flip,
         }
     }
 
     const fn art(self) -> BodyPiece {
         BodyObject {
             position: Pair {
-                x: self.0,
-                y: self.1,
+                x: self.x,
+                y: self.y,
             },
             style: self.style(),
         }
@@ -62,8 +73,8 @@ impl Piece {
     fn on_screen(self) -> ScreenPiece {
         BodyObject {
             position: Pair {
-                x: signed(self.0),
-                y: signed(self.1),
+                x: signed(self.x),
+                y: signed(self.y),
             },
             style: self.style(),
         }
@@ -119,7 +130,13 @@ impl Art {
 #[derive(Default)]
 pub(crate) struct ArtContent {
     frames: Vec<MountedArt>,
-    half_heights: Vec<(Figure, u16)>,
+    half_heights: Vec<HalfHeight>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+pub(crate) struct HalfHeight {
+    figure: Figure,
+    half: u16,
 }
 
 struct MountedArt {
@@ -128,7 +145,7 @@ struct MountedArt {
 }
 
 impl ArtContent {
-    pub(crate) fn with_half_heights(half_heights: Vec<(Figure, u16)>) -> Self {
+    pub(crate) fn with_half_heights(half_heights: Vec<HalfHeight>) -> Self {
         Self {
             half_heights,
             ..Self::default()
@@ -159,8 +176,8 @@ impl BodyContent for ArtContent {
     fn half_height(&self, figure: &Figure) -> Option<u16> {
         self.half_heights
             .iter()
-            .find(|(given, _)| given == figure)
-            .map(|&(_, half_height)| half_height)
+            .find(|given| &given.figure == figure)
+            .map(|given| given.half)
     }
 }
 
@@ -321,8 +338,20 @@ pub(crate) struct PassageVector {
 #[test]
 fn passage_body_vectors() {
     let AppearanceVectors { file, .. } = read_file();
-    let look = Look(super::upright(player::pose::Action::Running), 1).look();
-    let piece = Piece(-8, -16, 1, 0, Size::Large, 2, Flip::None);
+    let look = Look {
+        figure: super::upright(player::pose::Action::Running),
+        step: 1,
+    }
+    .look();
+    let piece = Piece {
+        x: -8,
+        y: -16,
+        tile: 1,
+        palette: 0,
+        size: Size::Large,
+        priority: 2,
+        flip: Flip::None,
+    };
     let content = ArtContent {
         frames: Vec::from([MountedArt::with_picture(
             look,
