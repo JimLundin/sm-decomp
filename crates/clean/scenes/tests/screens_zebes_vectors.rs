@@ -1,5 +1,7 @@
 #![cfg(test)]
 
+use core::ops::ControlFlow;
+
 use render::colour_effects::ColourEffectRef;
 use render::light::{FadeCount, Level, ScreenLight};
 use render::plane::{PlanePose, transform};
@@ -523,12 +525,34 @@ struct Turn {
 
 fn fly(subtitles: SubtitleChoice, rules: Rules) -> Vec<Turn> {
     let scene = load().scene;
-    let mut state = ZebesState::pending();
-    let mut turns = Vec::new();
-    for _ in 0..20_000 {
+    let start = Flying {
+        state: ZebesState::pending(),
+        turns: Vec::new(),
+    };
+    match (0..20_000).try_fold(start, |flying, _| flying.step(&scene, rules, subtitles)) {
+        ControlFlow::Break(turns) | ControlFlow::Continue(Flying { turns, .. }) => turns,
+    }
+}
+
+struct Flying {
+    state: ZebesState,
+    turns: Vec<Turn>,
+}
+
+impl Flying {
+    fn step(
+        self,
+        scene: &ZebesScene,
+        rules: Rules,
+        subtitles: SubtitleChoice,
+    ) -> ControlFlow<Vec<Turn>, Self> {
+        let Self {
+            mut state,
+            mut turns,
+        } = self;
         let report = scenes::zebes::step(
             &mut state,
-            &scene,
+            scene,
             FrameAdvance::Finished { rules, subtitles },
         );
         turns.push(Turn {
@@ -541,10 +565,11 @@ fn fly(subtitles: SubtitleChoice, rules: Rules) -> Vec<Turn> {
             .take(3)
             .all(|turn| turn.stage == Stage::Complete)
         {
-            break;
+            ControlFlow::Break(turns)
+        } else {
+            ControlFlow::Continue(Self { state, turns })
         }
     }
-    turns
 }
 
 #[test]
