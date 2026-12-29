@@ -5,7 +5,7 @@ mod screens_intro_fixture;
 use core::convert::Infallible;
 use scenes::intro::state::{FightVisibility, IntroStage};
 use scenes::intro::{
-    DiscoveryPictureClear, EncounterReplies, Installation, IntroCutEvent, IntroInstallation,
+    DiscoveryPicture, EncounterReplies, Installation, IntroCutEvent, IntroInstallation,
     IntroRoomContext, IntroRoomPlay, IntroRoomTurn, IntroRoomTurned, PreparedFrame,
     RoomContributions, Rules, SamusTurn, ScriptContext, discovery_picture_clear, encounter_parity,
     take_cut,
@@ -82,7 +82,7 @@ fn the_settled_discovery_return_clears_the_discovery_picture() {
     assert_eq!(frame.room, None, "frame.room must be None");
     assert_eq!(
         discovery_picture_clear(IntroStage::OutOfDiscovery, &frame.scene, &frame.report),
-        Some(DiscoveryPictureClear),
+        Some(DiscoveryPicture::Clear),
     );
 }
 
