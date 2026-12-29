@@ -307,7 +307,7 @@ struct StationLooks {
 impl StationLooks {
     fn advance(&mut self, run: &mut Run, turn: &Turn<'_>) -> Result<(), Outcome> {
         use game::production::SceneFrame;
-        run.production = self.plain.clone();
+        run.replace_production(self.plain.clone());
         let passing = run.room_work(turn)?;
         let input = SceneFrame::Station {
             pad: turn.controller.pad(),

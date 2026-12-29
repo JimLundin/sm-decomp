@@ -1170,7 +1170,26 @@ impl Run {
 
     #[cfg(test)]
     fn admit_room(&mut self, snapshot: game::production::RoomSnapshot) {
-        self.production = self.played.admit(snapshot).unwrap();
+        self.admit_snapshot(snapshot).unwrap();
+    }
+
+    #[cfg(test)]
+    fn admit_snapshot(
+        &mut self,
+        snapshot: game::production::RoomSnapshot,
+    ) -> Result<(), game::production::AdmissionFault> {
+        self.production = self.played.admit(snapshot)?;
+        Ok(())
+    }
+
+    fn reload_room(&mut self, cut: u64) -> Result<(), Outcome> {
+        self.production = self.decode_room(cut)?;
+        Ok(())
+    }
+
+    #[cfg(test)]
+    fn replace_production(&mut self, production: Production) {
+        self.production = production;
     }
 
     fn decode_room(&self, cut: u64) -> Result<Production, Outcome> {
@@ -1459,7 +1478,7 @@ impl Run {
         held: u64,
     ) -> Result<ReplayStop, Outcome> {
         let &next = departure.window.cuts.start();
-        self.production = self.decode_room(next)?;
+        self.reload_room(next)?;
 
         let ReplayStop { held: more, stop } =
             explosion::through(&mut self.production, rows, departure)?;
