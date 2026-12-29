@@ -154,7 +154,7 @@ impl RebaseRequest {
 }
 
 impl RebaseRequest {
-    fn resumed_rows(&self) -> Vec<ResumedRow> {
+    fn resumed_rows(&self) -> impl Iterator<Item = ResumedRow> {
         let resumed_candidate = match &self.short_candidate {
             CandidateRow::OriginalId => Some(self.candidate.as_str()),
             CandidateRow::Override(row) => Some(row.as_str()),
@@ -168,7 +168,6 @@ impl RebaseRequest {
             id: self.candidate.clone(),
             short_id: short_id.to_owned(),
         }))
-        .collect()
     }
 }
 
