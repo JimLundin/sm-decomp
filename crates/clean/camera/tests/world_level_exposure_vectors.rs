@@ -7,16 +7,15 @@ use render::level_lines::{EdgeDistance, LevelLine, LevelLines, LineAxis, RoomBlo
 use serde::Deserialize;
 use types::{Pair, fixed};
 
-type Whole = [i32; 2];
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Start {
-    old: Option<[i16; 2]>,
+    old: Option<RoomBlock>,
 }
 
 #[derive(Clone, Copy, Deserialize)]
 enum TurnShape {
+    Serve,
     Depart,
     Move,
     Hold,
@@ -33,16 +32,17 @@ enum Checkpoint {
 #[serde(deny_unknown_fields)]
 struct Cut {
     restore: Option<Checkpoint>,
-    turn: Option<TurnShape>,
+    turn: TurnShape,
     direction: Option<HorizontalTravel>,
-    service_view: Option<Whole>,
+    service_view: Option<Pair<i32>>,
     #[serde(rename = "carried_view")]
-    _carried_view: Option<Whole>,
-    after: [i16; 2],
+    _carried_view: Option<Pair<i32>>,
+    after: RoomBlock,
     lines: Vec<LineRow>,
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct LineRow {
     axis: LineAxis,
     x: i16,
@@ -50,16 +50,12 @@ struct LineRow {
     edge: u8,
 }
 
-fn view([x, y]: Whole) -> ViewPosition {
+fn view(Pair { x, y }: Pair<i32>) -> ViewPosition {
     let px = |whole: i32| Wrapping(u16::try_from(whole.rem_euclid(0x1_0000)).unwrap());
     ViewPosition(Pair {
         x: fixed(px(x), 0),
         y: fixed(px(y), 0),
     })
-}
-
-const fn blocks([x, y]: [i16; 2]) -> RoomBlock {
-    Pair { x, y }
 }
 
 fn required<T>(value: Option<T>, at: &str, needed: &str) -> T {
@@ -98,7 +94,7 @@ fn run_cut(at: &str, state: Option<ExposureState>, cut: &Cut) -> ExposureCut {
         }
     };
     match cut.turn {
-        None => {
+        TurnShape::Serve => {
             let mut next_state = carried();
             let lines = next_state.play(service(cut, at));
             ExposureCut {
@@ -106,16 +102,16 @@ fn run_cut(at: &str, state: Option<ExposureState>, cut: &Cut) -> ExposureCut {
                 lines,
             }
         }
-        Some(TurnShape::Start) => ExposureCut {
+        TurnShape::Start => ExposureCut {
             after: ExposureState::filled(service(cut, at)),
             lines: None,
         },
-        Some(TurnShape::Depart) => serviced(ExposureTurn::Depart {
+        TurnShape::Depart => serviced(ExposureTurn::Depart {
             service: service(cut, at),
             travel: required(cut.direction, at, "a direction"),
         }),
-        Some(TurnShape::Move) => serviced(ExposureTurn::Slide(service(cut, at))),
-        Some(TurnShape::Hold) => serviced(ExposureTurn::Hold),
+        TurnShape::Move => serviced(ExposureTurn::Slide(service(cut, at))),
+        TurnShape::Hold => serviced(ExposureTurn::Hold),
     }
 }
 
@@ -145,9 +141,7 @@ fn every_vector_holds() {
     for vector in vector_file::spec::cut_vectors(&text).unwrap() {
         let start: Start = vector.start;
         let first = Reached {
-            state: start.old.map(|old| ExposureState {
-                serviced: blocks(old),
-            }),
+            state: start.old.map(|serviced| ExposureState { serviced }),
             number: 0,
         };
         let id = &vector.id;
@@ -166,7 +160,7 @@ struct Reached {
 fn check_cut(id: &str, Reached { state, number }: Reached, cut: &Cut) -> Reached {
     let at = format!("{id} cut {number}");
     let ExposureCut { after, lines } = run_cut(&at, state, cut);
-    assert_eq!(after.serviced, blocks(cut.after), "{at}: last serviced");
+    assert_eq!(after.serviced, cut.after, "{at}: last serviced");
     assert_eq!(lines, expected(cut), "{at}: lines");
     Reached {
         state: Some(after),
