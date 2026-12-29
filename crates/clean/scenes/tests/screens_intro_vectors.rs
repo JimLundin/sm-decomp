@@ -1037,25 +1037,41 @@ fn check_vector(
 }
 
 fn run(vector: &Vector, checkpoints: &mut BTreeMap<String, Checkpoint>) -> Vec<String> {
-    let mut failures = Failures::default();
-    if let Some(setup) = &vector.continues {
-        let Some(cut) = checkpoints.remove(setup) else {
-            failures.missing("the checkpoint it continues");
-            return failures.found;
-        };
-        let RestoredCut { mut state, turn } = load(&cut.saved);
-        let report = turn.resume(
-            &mut state,
-            ScriptContext {
-                content: &cut.scene,
-                rules: cut.rules,
-            },
-            cut.frame.encounters,
-        );
-        failures.check("resumed frame's state", Some(&cut.whole), &state);
-        check_vector(&mut failures, vector, &state, &report);
-        return failures.found;
+    match vector
+        .continues
+        .as_ref()
+        .map(|setup| checkpoints.remove(setup))
+    {
+        Some(Some(cut)) => resumed(vector, &cut),
+        Some(None) => missing_checkpoint(),
+        None => run_fresh(vector, checkpoints),
     }
+}
+
+fn missing_checkpoint() -> Vec<String> {
+    let mut failures = Failures::default();
+    failures.missing("the checkpoint it continues");
+    failures.found
+}
+
+fn resumed(vector: &Vector, cut: &Checkpoint) -> Vec<String> {
+    let mut failures = Failures::default();
+    let RestoredCut { mut state, turn } = load(&cut.saved);
+    let report = turn.resume(
+        &mut state,
+        ScriptContext {
+            content: &cut.scene,
+            rules: cut.rules,
+        },
+        cut.frame.encounters,
+    );
+    failures.check("resumed frame's state", Some(&cut.whole), &state);
+    check_vector(&mut failures, vector, &state, &report);
+    failures.found
+}
+
+fn run_fresh(vector: &Vector, checkpoints: &mut BTreeMap<String, Checkpoint>) -> Vec<String> {
+    let mut failures = Failures::default();
     let before = vector.before.as_ref().expect("a vector builds its state");
     let mut state = build(before);
     let frame = frame_inputs(vector.inputs.as_ref());
