@@ -5,11 +5,11 @@ mod support;
 use core::num;
 use std::fmt::Debug;
 
-use enum_map::enum_map;
+use enum_map::EnumMap;
 
 use session::progress::{
     Ammo, Asked, Condition, DoorId, EnteredRoom, Inventory, LocationId, Progress, Reserve, Rules,
-    Stock, Supplies, Version, WholeEnergy,
+    Stock, Supplies, Supply, Version, WholeEnergy,
 };
 use support::{
     Answers, Asks, Check, DoorMemory, ItemLocation, MapKnowledge, State, Vector, VectorFile,
@@ -211,10 +211,14 @@ fn a_new_file_is_the_headers_start() {
     assert_eq!(failures.len(), 0, "{}", failures.join("\n"));
 }
 
+const fn least_divisor(_: Supply) -> num::NonZeroU16 {
+    num::NonZeroU16::MIN
+}
+
 #[test]
 fn percentages_do_not_wrap_at_a_word() {
     let rules = Rules {
-        divisors: enum_map! { _ => num::NonZeroU16::MIN },
+        divisors: EnumMap::from_fn(least_divisor),
         ..Rules::reference()
     };
     let starting_inventory = Progress::default().inventory;

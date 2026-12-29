@@ -57,6 +57,12 @@ fn sample_ppu() -> PpuRegisters {
     }
 }
 
+fn encoded(record: &FrameRecord) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    encode(record, &mut bytes).expect("sample record encodes");
+    bytes
+}
+
 fn is_equal(a: &FrameRecord, b: &FrameRecord) -> bool {
     a.index == b.index
         && a.video_frame == b.video_frame
@@ -79,15 +85,13 @@ fn is_equal(a: &FrameRecord, b: &FrameRecord) -> bool {
 #[test]
 fn a_record_decodes_to_itself() {
     let record = sample();
-    let mut bytes = Vec::new();
-    encode(&record, &mut bytes).expect("sample record encodes");
+    let bytes = encoded(&record);
     assert!(is_equal(&decode(&bytes).expect("record decodes"), &record));
 }
 
 #[test]
 fn short_and_long_bytes_are_refused() {
-    let mut bytes = Vec::new();
-    encode(&sample(), &mut bytes).expect("sample record encodes");
+    let mut bytes = encoded(&sample());
     let (_, short) = bytes.split_last().expect("encoded sample is nonempty");
     assert_eq!(decode(short).err(), Some(CodecError::Truncated("hit peek")));
     bytes.push(0);
@@ -104,8 +108,7 @@ fn short_and_long_bytes_are_refused() {
 fn named_frame_tags_and_apu_ports_are_checked() {
     let mut record = sample();
     record.hits.clear();
-    let mut bytes = Vec::new();
-    encode(&record, &mut bytes).expect("sample record encodes");
+    let bytes = encoded(&record);
     let nmi_kind = 20;
     let pad_poll = 25;
     let scan = 35;
