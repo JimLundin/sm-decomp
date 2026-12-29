@@ -594,7 +594,6 @@ fn by_bts(
     areas: BtsTable,
     area: u16,
 ) -> Result<[Option<u16>; BTS_KEY_COUNT], Refused> {
-    let mut plms = std::array::repeat(None);
     let area_table = read.word(Place::new(
         COLLISION_BANK,
         areas.address.wrapping_add(area.wrapping_mul(2)),
@@ -603,22 +602,33 @@ fn by_bts(
         address: area_table,
         entries: areas.entries,
     };
-    for (position, plm) in plms.iter_mut().enumerate() {
-        let bts = u8::try_from(position).map_err(|_| read.refused(Why::Range))?;
-        let table = if bts & AREA_TABLE == 0 {
-            common
-        } else {
-            area_source
-        };
-        let index = bts & !AREA_TABLE;
-        if index < table.entries {
-            *plm = Some(read.word(Place::new(
-                COLLISION_BANK,
-                table.address.wrapping_add(u16::from(index).wrapping_mul(2)),
-            ))?);
-        }
+    let plms = (0..=u8::MAX)
+        .map(|bts| bts_plm(read, common, area_source, bts))
+        .collect::<Result<Vec<Option<u16>>, Refused>>()?;
+    plms.try_into().map_err(|_| read.refused(Why::Range))
+}
+
+fn bts_plm(
+    read: Reader<'_>,
+    common: BtsTable,
+    area_source: BtsTable,
+    bts: u8,
+) -> Result<Option<u16>, Refused> {
+    let table = if bts & AREA_TABLE == 0 {
+        common
+    } else {
+        area_source
+    };
+    let index = bts & !AREA_TABLE;
+    if index < table.entries {
+        read.word(Place::new(
+            COLLISION_BANK,
+            table.address.wrapping_add(u16::from(index).wrapping_mul(2)),
+        ))
+        .map(Some)
+    } else {
+        Ok(None)
     }
-    Ok(plms)
 }
 
 struct AreaTables {
