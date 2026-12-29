@@ -1,4 +1,5 @@
 mod playback;
+pub(in crate::production) use playback::Script;
 pub use playback::{Playback, ScriptCut, ScriptTurn};
 
 use render::Palette;

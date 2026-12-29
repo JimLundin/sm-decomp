@@ -21,6 +21,12 @@ pub struct Playback<Opening> {
     work: IntroWork<()>,
 }
 
+pub(in crate::production) struct Script<'a> {
+    pub content: &'a IntroContent,
+    pub rules: Rules,
+    pub bank: &'a MusicBank,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct ScriptCut {
     pub turn: ScriptTurn,
@@ -89,8 +95,11 @@ impl Playback<OpeningMusicState> {
 
     pub(in crate::production) fn advance(
         &mut self,
-        (content, rules): (&IntroContent, Rules),
-        bank: &MusicBank,
+        Script {
+            content,
+            rules,
+            bank,
+        }: Script<'_>,
         cut: ScriptCut,
     ) -> Result<Option<IntroReport>, Fault> {
         before_flight(self.scene.intro.stage)?;
