@@ -558,14 +558,14 @@ fn room_failure(fault: &game::content::ImportFault) -> Outcome {
     )
 }
 
-enum Start {
+enum Start<'seed> {
     Live(Production, Box<power_on::CartridgeWitness>),
-    Seeded(SeedStart),
-    Preparing(start::Arrival),
+    Seeded(SeedStart<'seed>),
+    Preparing(start::Arrival<'seed>),
 }
 
-struct SeedStart {
-    record: Box<FrameRecord>,
+struct SeedStart<'seed> {
+    record: &'seed FrameRecord,
     picture: SeedPicture,
 }
 
@@ -576,7 +576,7 @@ enum SeedPicture {
 }
 
 fn admit_room(
-    origin: Start,
+    origin: Start<'_>,
     content: &ordinary::Content,
     language: types::options::Language,
 ) -> Result<RoomEntry, Outcome> {
@@ -606,7 +606,7 @@ fn admit_live(
 }
 
 fn admit_preparing(
-    arrival: start::Arrival,
+    arrival: start::Arrival<'_>,
     content: &ordinary::Content,
     language: types::options::Language,
 ) -> Result<RoomEntry, Outcome> {
@@ -641,11 +641,11 @@ fn admit_preparing(
 }
 
 fn admit_seeded(
-    origin: &SeedStart,
+    origin: &SeedStart<'_>,
     content: &ordinary::Content,
     language: types::options::Language,
 ) -> Result<RoomEntry, Outcome> {
-    let seed = &origin.record;
+    let seed = origin.record;
     let recorded = seed::room(seed, content, &content.assets.rooms.world)?;
     let played = room_content(
         content,
@@ -1227,7 +1227,7 @@ impl Run {
         ) {
             Self::load(
                 Start::Seeded(SeedStart {
-                    record: Box::new(seed.clone()),
+                    record: seed,
                     picture: SeedPicture::Fight,
                 }),
                 content,
@@ -1245,13 +1245,10 @@ impl Run {
     ) -> Result<Self, Outcome> {
         let arrival = arrival::seed(&seed.wram)?;
         let origin = if arrival.is_preparing() {
-            Start::Preparing(start::Arrival::Seed(
-                Box::new(seed.clone()),
-                arrival.arrival.brightness,
-            ))
+            Start::Preparing(start::Arrival::Seed(seed, arrival.arrival.brightness))
         } else {
             Start::Seeded(SeedStart {
-                record: Box::new(seed.clone()),
+                record: seed,
                 picture: SeedPicture::Room,
             })
         };
@@ -1259,7 +1256,7 @@ impl Run {
     }
 
     fn load(
-        origin: Start,
+        origin: Start<'_>,
         content: &Rc<ordinary::Content>,
         witnesses: &witnesses::Witnesses,
     ) -> Result<Self, Outcome> {
