@@ -228,7 +228,7 @@ fn check_transform(index: usize, case: &TransformCase) {
 
 #[test]
 fn scroll_wraps_in_both_directions() {
-    let mut pose = PlanePose::at(
+    let start = PlanePose::at(
         PlaneAngle::SQUARE,
         PlaneZoom::NONE,
         Pair {
@@ -236,8 +236,13 @@ fn scroll_wraps_in_both_directions() {
             y: i16::MIN,
         },
     );
-    pose.scroll.x += PIXEL;
-    pose.scroll.y -= num::Wrapping(1);
+    let pose = PlanePose {
+        scroll: Pair {
+            x: start.scroll.x + PIXEL,
+            y: start.scroll.y - num::Wrapping(1),
+        },
+        ..start
+    };
     assert_eq!(
         transform(pose).scroll,
         Pair {
