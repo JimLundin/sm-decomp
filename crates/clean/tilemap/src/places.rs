@@ -1,7 +1,6 @@
 use crate::block_program::{
     Blocks, Direction, OwnStep, PatternCell, PatternLine, Reaction, Script,
 };
-use core::fmt;
 use serde::{Deserialize, Serialize};
 use types::bounded::Bounded;
 use types::program::{self, At, Cursor, Flow, Frames, Owner, StepIndex};
@@ -103,23 +102,19 @@ impl From<Places> for Vec<Place> {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PlaceCount {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("the places are 40, numbered 0 to 39")]
+pub struct PlaceCountError {
     pub found: usize,
 }
 
-impl fmt::Display for PlaceCount {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("the places are 40, numbered 0 to 39")
-    }
-}
-
 impl TryFrom<Vec<Place>> for Places {
-    type Error = PlaceCount;
+    type Error = PlaceCountError;
 
     fn try_from(saved: Vec<Place>) -> Result<Self, Self::Error> {
         let found = saved.len();
-        let places: [Place; PLACE_COUNT] = saved.try_into().map_err(|_| PlaceCount { found })?;
+        let places: [Place; PLACE_COUNT] =
+            saved.try_into().map_err(|_| PlaceCountError { found })?;
         Ok(Self(places))
     }
 }

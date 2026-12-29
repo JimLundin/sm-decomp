@@ -314,6 +314,7 @@ dependencies = [
  "serde",
  "serde-big-array",
  "sound",
+ "thiserror",
  "toml",
  "types",
  "vector_file",
@@ -746,6 +747,7 @@ dependencies = [
  "player",
  "serde",
  "sound",
+ "thiserror",
  "toml",
  "types",
  "vector_file",
@@ -802,6 +804,7 @@ version = "0.1.0"
 dependencies = [
  "enum-map",
  "serde",
+ "thiserror",
 ]
 
 [[package]]

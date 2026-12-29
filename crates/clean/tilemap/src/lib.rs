@@ -28,7 +28,7 @@ pub use frame::{Frame, Refused};
 pub use inputs::{HitBy, Meeting, Motion, Placement, Request, Run, ScreenChange};
 pub use motion::{MotionRefusal, RoomWorld, SpanWay, admit_scroll_inside};
 pub use places::{
-    OtherDraw, OtherParts, PLACE_COUNT, Place, PlaceCount, PlaceNumber, Places, Running,
+    OtherDraw, OtherParts, PLACE_COUNT, Place, PlaceCountError, PlaceNumber, Places, Running,
     ScrollReaction, Touched,
 };
 pub use report::{Answer, Report};

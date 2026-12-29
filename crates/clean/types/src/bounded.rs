@@ -1,4 +1,3 @@
-use core::fmt;
 use core::num;
 
 use serde::{Deserialize, Serialize};
@@ -9,7 +8,7 @@ use serde::{Deserialize, Serialize};
     into = "S::Number",
     bound(
         serialize = "S::Number: Serialize, Self: Into<S::Number>",
-        deserialize = "S::Number: Deserialize<'de>, Self: TryFrom<S::Number, Error = OutOfRange>"
+        deserialize = "S::Number: Deserialize<'de>, Self: TryFrom<S::Number, Error = RangeError>"
     )
 )]
 pub struct Bounded<S: Storage, const MIN: u16, const MAX: u16>(S);
@@ -76,18 +75,12 @@ const fn byte(number: u16) -> Option<u8> {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct OutOfRange {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("{number} lies outside its range, {min} to {max}")]
+pub struct RangeError {
     pub number: u16,
     pub min: u16,
     pub max: u16,
-}
-
-impl fmt::Display for OutOfRange {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Self { number, min, max } = self;
-        write!(formatter, "{number} lies outside its range, {min} to {max}")
-    }
 }
 
 struct Endpoints<S> {
@@ -203,10 +196,10 @@ macro_rules! storage_form {
         }
 
         impl<const MIN: u16, const MAX: u16> TryFrom<$number> for Bounded<$storage, MIN, MAX> {
-            type Error = OutOfRange;
+            type Error = RangeError;
 
             fn try_from(number: $number) -> Result<Self, Self::Error> {
-                Self::new(number).ok_or(OutOfRange {
+                Self::new(number).ok_or(RangeError {
                     number: u16::from(number),
                     min: MIN,
                     max: MAX,
@@ -410,7 +403,7 @@ macro_rules! bounded_quantity {
         }
 
         impl TryFrom<$number> for $name {
-            type Error = $crate::bounded::OutOfRange;
+            type Error = $crate::bounded::RangeError;
 
             fn try_from(
                 number: $number,
