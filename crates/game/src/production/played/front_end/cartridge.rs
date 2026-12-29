@@ -262,6 +262,15 @@ pub struct CartridgeFrame<'a> {
     pub format: &'a Format,
 }
 
+impl CartridgeFrame<'_> {
+    const fn session(&self) -> Session<'_> {
+        Session {
+            rules: self.rules,
+            content: self.content,
+        }
+    }
+}
+
 impl State<OpeningMusicState> {
     pub fn step_with_cartridge(
         &mut self,
@@ -291,11 +300,7 @@ impl State<OpeningMusicState> {
             intro: frame.intro,
             pressed: frame.in_flight,
         };
-        let session = Session {
-            rules: frame.rules,
-            content: frame.content,
-        };
-        let report = next.step_report(&mut step, &session, &answers)?;
+        let report = next.step_report(&mut step, &frame.session(), &answers)?;
         let ran = if cut.is_unfinished() {
             self.work_after_unfinished(*clock, frame, &answers)?
         } else {
