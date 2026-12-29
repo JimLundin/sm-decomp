@@ -509,11 +509,11 @@ fn check_vector(
 #[test]
 fn every_vector_passes() {
     let mut results: HashMap<String, IntroEntryState> = HashMap::new();
-    let _ = vector_file::check_cases(
+    let _ = vector_file::check_cases(Vec::from_iter(
         vectors()
             .into_iter()
             .map(|vector| check_vector(&mut results, vector)),
-    )
+    ))
     .expect("every vector case passes");
 }
 

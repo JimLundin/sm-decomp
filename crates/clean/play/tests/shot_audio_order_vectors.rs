@@ -468,7 +468,7 @@ const LEADING_BANK_ROWS: [EffectBankRow; 4] = [
 ];
 
 fn effect_bank(restart_occasion: EffectOccasion) -> EffectBank {
-    EffectBank::new(LEADING_BANK_ROWS.into_iter().chain([
+    EffectBank::new(&Vec::from_iter(LEADING_BANK_ROWS.into_iter().chain([
         EffectBankRow::new(
             CueId::ScrewAttack,
             SoundGroup::Action,
@@ -481,7 +481,7 @@ fn effect_bank(restart_occasion: EffectOccasion) -> EffectBank {
             EffectOccasion::Usual,
             CueAllowance::One,
         ),
-    ]))
+    ])))
     .unwrap()
 }
 

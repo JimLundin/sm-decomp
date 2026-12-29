@@ -32,7 +32,7 @@ const ROWS: [EffectBankRow; 8] = [
 
 pub(crate) fn resolve(offer: EffectOffer, cue: CueId) -> EffectOfferResult {
     assert_eq!(offer, EffectOffer::usual(cue));
-    let bank = EffectBank::new(ROWS).unwrap();
+    let bank = EffectBank::new(&ROWS).unwrap();
     EffectSender::new(&bank, OfferCurrent::ENABLED)
         .offer(offer)
         .unwrap()
@@ -69,7 +69,7 @@ pub(crate) fn check_offers(
     before: &BTreeMap<SoundGroup, CueQueue>,
     after: &BTreeMap<SoundGroup, CueQueue>,
 ) -> Vec<String> {
-    let bank = EffectBank::new(ROWS).unwrap();
+    let bank = EffectBank::new(&ROWS).unwrap();
     let mut checkpoint = SenderCheckpoint::new(OfferCurrent::ENABLED);
     for (&group, seeds) in before {
         checkpoint.senders[group].queue.clone_from(seeds);

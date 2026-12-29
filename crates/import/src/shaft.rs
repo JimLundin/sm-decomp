@@ -138,7 +138,7 @@ pub fn pad_program(rom: Lorom<'_>) -> Result<PadProgram, Refused> {
     let first = pad_frame(read, &mut list)?;
     let second = pad_frame(read, &mut list)?;
     list.expect_words(read, [0x81ab, PAD_LIST])?;
-    Ok(PadProgram::new(first, [second]))
+    Ok(PadProgram::new(first, Vec::from([second])))
 }
 
 fn pad_frame(read: Reader<'_>, list: &mut FrameList) -> Result<PadFrame, Refused> {

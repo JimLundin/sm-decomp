@@ -48,7 +48,7 @@ fn bank() -> EffectBank {
     };
     use EffectOccasion::{PassageSpinRestart, Usual};
     use SoundGroup::{Action, Ambient, Contact};
-    EffectBank::new([
+    EffectBank::new(&[
         EffectBankRow::new(Footstep, Contact, Usual, Six),
         EffectBankRow::new(Land, Contact, Usual, Six),
         EffectBankRow::new(Door, Contact, Usual, Six),

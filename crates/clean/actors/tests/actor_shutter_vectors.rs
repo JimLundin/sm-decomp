@@ -264,7 +264,7 @@ impl Room {
 
     fn refuse(&self, turn: &SupplementaryTurn) -> Observed {
         assert_eq!(turn.deferred, [SHUTTER_OFFER]);
-        let incomplete_bank = EffectBank::new([DOOR_ROW]).unwrap();
+        let incomplete_bank = EffectBank::new(&[DOOR_ROW]).unwrap();
         let mut sender =
             EffectSender::restore(&incomplete_bank, self.sound.state().clone()).unwrap();
         let before = sender.state().clone();
@@ -335,7 +335,7 @@ fn check(vector: &Vector) {
     let id = &vector.id;
     assert_eq!(vector.source, Source::Constructed, "{id}");
     assert_ne!(vector.entries.len(), 0, "{id} must cite its spec entries");
-    let bank = EffectBank::new([DOOR_ROW, SHUTTER_ROW]).unwrap();
+    let bank = EffectBank::new(&[DOOR_ROW, SHUTTER_ROW]).unwrap();
     let mut room = Room::fixture(&bank);
     let observed: Vec<Observed> = vector.takes.iter().map(|row| room.take(row.take)).collect();
     let expected: Vec<Observed> = vector.takes.iter().map(TakeRow::observed).collect();
@@ -614,7 +614,7 @@ const ROSTER_CUTS: [Cut; 7] = [
 
 #[test]
 fn restores_the_saved_roster_before_and_after_a_shutter_turn() {
-    let bank = EffectBank::new([DOOR_ROW, SHUTTER_ROW]).unwrap();
+    let bank = EffectBank::new(&[DOOR_ROW, SHUTTER_ROW]).unwrap();
     let mut room = Room::fixture(&bank);
     for Cut { take, expected } in ROSTER_CUTS {
         assert_eq!(room.take(take), expected, "after {take:?}");

@@ -43,7 +43,7 @@ impl DoorExits {
         Self { rows: Vec::new() }
     }
 
-    pub fn new(rows: impl IntoIterator<Item = DoorExit>) -> Result<Self, DuplicateDoor> {
+    pub fn new(rows: Vec<DoorExit>) -> Result<Self, DuplicateDoor> {
         let mut exits = Self::empty();
         for row in rows {
             exits.declare(row)?;

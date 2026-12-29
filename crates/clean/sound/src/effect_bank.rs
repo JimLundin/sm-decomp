@@ -224,8 +224,11 @@ pub struct OfferRule {
 }
 
 impl EffectBank {
-    pub fn new(rows: impl IntoIterator<Item = EffectBankRow>) -> Result<Self, EffectBankError> {
-        let cues = rows.into_iter().try_fold(BTreeMap::new(), Self::inserted)?;
+    pub fn new(rows: &[EffectBankRow]) -> Result<Self, EffectBankError> {
+        let cues = rows
+            .iter()
+            .copied()
+            .try_fold(BTreeMap::new(), Self::inserted)?;
         Ok(Self(Arc::new(cues)))
     }
 
@@ -286,7 +289,7 @@ impl TryFrom<Vec<EffectBankRow>> for EffectBank {
     type Error = EffectBankError;
 
     fn try_from(rows: Vec<EffectBankRow>) -> Result<Self, Self::Error> {
-        Self::new(rows)
+        Self::new(&rows)
     }
 }
 

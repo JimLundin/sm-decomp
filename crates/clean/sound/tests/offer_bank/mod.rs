@@ -57,5 +57,5 @@ pub(crate) fn opening_rows() -> Vec<EffectBankRow> {
 }
 
 pub(crate) fn opening_bank() -> EffectBank {
-    EffectBank::new(opening_rows()).expect("admitted opening bank")
+    EffectBank::new(&Vec::from_iter(opening_rows())).expect("admitted opening bank")
 }

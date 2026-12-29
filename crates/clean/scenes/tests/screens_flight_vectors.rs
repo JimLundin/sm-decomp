@@ -1162,11 +1162,11 @@ const fn slot_of(placement: Placement) -> Option<SlotIndex> {
 
 #[test]
 fn every_vector_passes() {
-    let _ = vector_file::check_cases(
+    let _ = vector_file::check_cases(Vec::from_iter(
         vectors()
             .iter()
             .map(|vector| vector_file::case_result(&vector.id, &run(vector))),
-    )
+    ))
     .expect("every vector case passes");
 }
 

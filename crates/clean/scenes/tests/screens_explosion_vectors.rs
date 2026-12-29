@@ -1110,7 +1110,7 @@ fn check_after(
 #[test]
 fn every_vector_passes() {
     let vectors = vectors();
-    let _ = vector_file::check_cases(vectors.iter().map(checked_case))
+    let _ = vector_file::check_cases(Vec::from_iter(vectors.iter().map(checked_case)))
         .expect("every vector case passes");
 }
 
@@ -1967,11 +1967,11 @@ fn every_entry_vector_passes() {
     let vectors = entry_vectors();
     let scene = shipped_scene(None);
     let explosion = model(&scene, Rules::SPACE_REFERENCE);
-    let _ = vector_file::check_cases(
+    let _ = vector_file::check_cases(Vec::from_iter(
         vectors
             .iter()
             .map(|vector| checked_entry(vector, &explosion)),
-    )
+    ))
     .expect("every vector case passes");
 }
 

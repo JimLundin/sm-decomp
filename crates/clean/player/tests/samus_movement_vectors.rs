@@ -1619,7 +1619,7 @@ impl World for Room {
     type Reason = Refusal;
 
     fn span(&self, span: Span) -> impl FnMut() -> Result<SpanCell, Refusal> {
-        let mut cells = span.geometric_cells();
+        let mut cells = span.geometric_cells().into_iter();
         move || {
             let cell = cells.next().unwrap().into();
             self.answer(cell).map(|block| SpanCell { cell, block })
@@ -5422,7 +5422,7 @@ mod spin_end_offers {
     }
 
     fn assert_admission(offers: &[EffectOffer], waiting: u8, expected: &[Admission]) {
-        let bank = EffectBank::new(SPIN_ROWS).unwrap();
+        let bank = EffectBank::new(&SPIN_ROWS).unwrap();
         let initial = std::iter::repeat_n(CueId::PlainSpin, usize::from(waiting))
             .collect::<VecDeque<CueId>>();
         let queue = CueQueue::try_from(initial).unwrap();

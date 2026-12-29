@@ -415,11 +415,11 @@ fn expected_pad(id: &str, output: &OutputRecord) -> Option<DemoPad> {
 #[test]
 fn every_vector_passes() {
     let invented = invented();
-    let _ = vector_file::check_cases(
+    let _ = vector_file::check_cases(Vec::from_iter(
         vectors()
             .iter()
             .map(|vector| vector_file::case_result(&vector.id, &run(vector, &invented))),
-    )
+    ))
     .expect("every vector case passes");
 }
 

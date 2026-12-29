@@ -6,7 +6,7 @@ use crate::assets::{
 };
 
 fn check_registry<K: std::fmt::Debug + PartialEq>(registry: &Registry<K>) {
-    let ids: Vec<K> = registry.ids().collect();
+    let ids = registry.ids();
     assert_eq!(ids.len(), registry.names().len());
     for (place, &name) in registry.names().iter().enumerate() {
         assert_eq!(registry.name(u16::try_from(place).unwrap()), Some(name));

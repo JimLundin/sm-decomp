@@ -329,7 +329,7 @@ impl DoorsRow {
     fn content(&self) -> RoomContent {
         let exits = self.placements().into_iter().map(PlacementRow::declaration);
         RoomContent {
-            doors: DoorExits::new(exits).unwrap(),
+            doors: DoorExits::new(exits.collect()).unwrap(),
             ..RoomContent::default()
         }
     }
@@ -389,14 +389,14 @@ impl DoorsRow {
         let at = first.pair();
         let unlisted = RoomContent {
             reactions: content.reactions.clone(),
-            doors: DoorExits::new(
+            doors: DoorExits::new(Vec::from_iter(
                 content
                     .doors
                     .exits()
                     .iter()
                     .filter(|placed| placed.key != key)
                     .cloned(),
-            )
+            ))
             .unwrap(),
         };
         let live = world(cells, &unlisted);
@@ -517,7 +517,7 @@ impl RedirectRow {
                 row.exit
             },
         });
-        DoorExits::new(exits).unwrap()
+        DoorExits::new(exits.collect()).unwrap()
     }
 }
 

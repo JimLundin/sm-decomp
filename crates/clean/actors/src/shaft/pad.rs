@@ -44,7 +44,7 @@ impl TryFrom<Program<Clip<AlternatingLook>>> for PadProgram {
 
 impl PadProgram {
     #[must_use]
-    pub fn new(first: PadFrame, rest: impl IntoIterator<Item = PadFrame>) -> Self {
+    pub fn new(first: PadFrame, rest: Vec<PadFrame>) -> Self {
         let shows = core::iter::once(first)
             .chain(rest)
             .map(|frame| clip::show(frame.look, frame.hold));

@@ -9,7 +9,10 @@ pub(crate) struct PadShow {
 
 impl PadShow {
     pub(crate) fn program<const REST: usize>(self, rest: [Self; REST]) -> PadProgram {
-        PadProgram::new(self.frame(), rest.into_iter().map(Self::frame))
+        PadProgram::new(
+            self.frame(),
+            Vec::from_iter(rest.into_iter().map(Self::frame)),
+        )
     }
 
     const fn frame(self) -> PadFrame {

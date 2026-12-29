@@ -398,8 +398,10 @@ fn lowered_first(rows: &[sound::EffectBankRow]) -> sound::EffectBank {
         allowance: CueAllowance::One.cues(),
         ..first
     };
-    let changed_rows = core::iter::once(lowered).chain(rows.iter().skip(1).copied());
-    sound::EffectBank::new(changed_rows).unwrap()
+    let changed_rows: Vec<sound::EffectBankRow> = core::iter::once(lowered)
+        .chain(rows.iter().skip(1).copied())
+        .collect();
+    sound::EffectBank::new(&changed_rows).unwrap()
 }
 
 #[test]
@@ -416,10 +418,7 @@ fn room_save_uses_effect_rows_independently_of_their_order() {
         .save((&room, &video, None, clock(), &progress))
         .unwrap();
     let rows = Vec::from_iter(Vec::from(original.effect_bank.clone()).into_iter().rev());
-    let reordered = with_effect_bank(
-        original.clone(),
-        EffectBank::new(rows.iter().copied()).unwrap(),
-    );
+    let reordered = with_effect_bank(original.clone(), EffectBank::new(&rows).unwrap());
     let restored = RoomAdmission::new(reordered, rules.clone())
         .unwrap()
         .restore(&saved)

@@ -1190,7 +1190,7 @@ pub(super) fn queued_audio(room: &game::production::Production) -> QueuedAudio {
         ..starting_world
     };
     let starting_content = room.content().clone();
-    let bank = sound::EffectBank::new([sound::EffectBankRow::new(
+    let bank = sound::EffectBank::new(&[sound::EffectBankRow::new(
         CueId::Land,
         SoundGroup::Contact,
         sound::EffectOccasion::Usual,

@@ -2027,7 +2027,7 @@ fn motion_content(
             exit,
         });
     RoomContent {
-        doors: DoorExits::new(doors).unwrap(),
+        doors: DoorExits::new(doors.collect()).unwrap(),
         ..content
     }
 }
@@ -2393,12 +2393,11 @@ fn every_vector_passes() {
     for row in &file.look_rejection {
         check_look_rejection(&file, row);
     }
-    let _ = vector_file::check_cases(
-        file.vector
-            .iter()
-            .map(|vector| vector_file::case_result(vector.id(), &run_vector(vector, &reactions))),
-    )
-    .expect("every vector case passes");
+    let _ =
+        vector_file::check_cases(Vec::from_iter(file.vector.iter().map(|vector| {
+            vector_file::case_result(vector.id(), &run_vector(vector, &reactions))
+        })))
+        .expect("every vector case passes");
 }
 
 fn drawing_case(frames: &str) -> Result<DrawingVector, toml::de::Error> {

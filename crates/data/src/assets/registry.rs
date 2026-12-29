@@ -19,8 +19,12 @@ impl<K> Registry<K> {
         self.names
     }
 
-    pub fn ids(&self) -> impl Iterator<Item = K> + '_ {
-        (0..=u16::MAX).take(self.names.len()).map(self.key)
+    #[must_use]
+    pub fn ids(&self) -> Vec<K> {
+        (0..=u16::MAX)
+            .take(self.names.len())
+            .map(self.key)
+            .collect()
     }
 
     #[must_use]

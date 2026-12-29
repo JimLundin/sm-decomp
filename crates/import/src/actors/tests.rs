@@ -31,7 +31,7 @@ fn population_place(x: u16) -> Pair<Wrapping<u16>> {
 #[test]
 fn every_registered_species_has_one_place_in_id_order() {
     let ids: Vec<data::id::SpeciesId> = PLACES.iter().map(|entry| entry.id).collect();
-    let registered: Vec<data::id::SpeciesId> = SPECIES.ids().collect();
+    let registered: Vec<data::id::SpeciesId> = SPECIES.ids().into_iter().collect();
     assert_eq!(ids, registered);
     for (place, entry) in PLACES.iter().enumerate() {
         assert_eq!(

@@ -812,7 +812,7 @@ fn observe_run(facts: Facts, run: &RunSnapshot) -> Facts {
         ]),
         placement_disabled: Some(profile.placement_disabled),
         startup_word: Some(profile.startup_word),
-        maps_collected: Some(run.progress.maps_collected.members().collect()),
+        maps_collected: Some(run.progress.maps_collected.members().into_iter().collect()),
         settings: Some(settings_names(profile.settings)),
         directions: Some(direction_names(profile)),
         reserve_mode: Some(reserve_mode_name(profile.reserve_mode)),

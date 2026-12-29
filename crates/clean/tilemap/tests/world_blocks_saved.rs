@@ -219,10 +219,10 @@ fn reaction() -> Reaction {
 fn room_content() -> RoomContent {
     RoomContent {
         reactions: BTreeMap::from([(ReactionName("bomb".into()), reaction())]),
-        doors: DoorExits::new([DoorExit {
+        doors: DoorExits::new(Vec::from([DoorExit {
             key: DoorPlace(128),
             exit: DoorLeads::ToAnotherRoom(DoorwayId(3)),
-        }])
+        }]))
         .unwrap(),
     }
 }
@@ -255,7 +255,7 @@ fn door_declarations_keep_their_order_and_refuse_duplicate_keys() {
         exit: DoorLeads::ToAnotherRoom(DoorwayId(3)),
     };
     let rows = [first.clone(), second.clone()];
-    let exits = DoorExits::new(rows.clone()).unwrap();
+    let exits = DoorExits::new(Vec::from(rows.clone())).unwrap();
     assert_eq!(exits.exits(), rows);
     assert_eq!(saved(exits), saved(rows));
     for repeated in [
@@ -272,7 +272,10 @@ fn door_declarations_keep_their_order_and_refuse_duplicate_keys() {
                 .map(|loaded_exits| loaded_exits.exits().len()),
             None
         );
-        assert_eq!(DoorExits::new(duplicate), Err(DuplicateDoor(first.key)));
+        assert_eq!(
+            DoorExits::new(Vec::from(duplicate)),
+            Err(DuplicateDoor(first.key))
+        );
     }
 }
 

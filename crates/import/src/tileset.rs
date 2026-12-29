@@ -60,6 +60,7 @@ pub fn import(rom: Lorom<'_>, world: &World) -> Result<Tilesets, Refused> {
     };
     let sets = TILESETS
         .ids()
+        .into_iter()
         .map(|id| tileset(rom, world, id))
         .collect::<Result<Vec<Tileset>, Refused>>()?;
     Ok(Tilesets { shared, sets })
