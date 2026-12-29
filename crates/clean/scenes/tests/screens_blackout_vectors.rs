@@ -8,10 +8,10 @@ use render::{Colour, PALETTE_SLOTS, Palette};
 use scenes::blackout::{
     BlackoutCut, BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, CarriedOwners,
     CountdownRuns, Counts, DepartureHandoff, ElevatorEntry, ElevatorReach, FinishedPasses,
-    FlightRoute, Health, HudEvent, Mover, OrdinaryHudInputs, PassSprite, PreparedPicture, Reach,
-    Request, RoomGrant, RoomName, RoomOpportunity, RoomPass, RoomPassResult, RoomWork, ShaftStage,
-    StatusBarFrames, StatusBarStock, Surroundings, TimerActivity, TimerCentiseconds, TimerSprite,
-    WaitPasses, WorkPass, advance, offer,
+    FlightRoute, Health, HudEvent, LockedStatusBar, Mover, OrdinaryHudInputs, PassSprite,
+    PreparedPicture, Reach, Request, RoomGrant, RoomName, RoomOpportunity, RoomPass,
+    RoomPassResult, RoomWork, ShaftStage, StatusBarFrames, StatusBarStock, Surroundings,
+    TimerActivity, TimerCentiseconds, TimerSprite, WaitPasses, WorkPass, advance, offer,
 };
 use scenes::zebes::content::SubtitleChoice;
 use serde::Deserialize;
@@ -581,20 +581,24 @@ impl Run {
     }
 }
 
-fn run(vector: &Vector) -> Run {
-    let unstated = Input::default();
-    let input = vector.input.as_ref().unwrap_or(&unstated);
-    let mut run = Run {
-        state: state(&vector.before),
+fn initial_run(before: &Snapshot) -> Run {
+    Run {
+        state: state(before),
         counts: Counts {
-            finished: FinishedPasses(vector.before.finished.unwrap_or(0)),
-            status_bar_frames: StatusBarFrames(vector.before.hud_count.unwrap_or(0)),
+            finished: FinishedPasses(before.finished.unwrap_or(0)),
+            status_bar_frames: StatusBarFrames(before.hud_count.unwrap_or(0)),
         },
-        colours: palette(vector.before.colours.unwrap_or(Colour::BLACK)),
+        colours: palette(before.colours.unwrap_or(Colour::BLACK)),
         carried_colours: None,
         requests: Vec::new(),
         exchanges: Vec::new(),
-    };
+    }
+}
+
+fn run(vector: &Vector) -> Run {
+    let unstated = Input::default();
+    let input = vector.input.as_ref().unwrap_or(&unstated);
+    let mut run = initial_run(&vector.before);
     let mut takes = vector.takes.iter().peekable();
     while let Some(take) = takes.next() {
         let cut = match take {
@@ -691,29 +695,36 @@ fn check_last_pass(id: &str, after: &Snapshot, requests: &[Request]) {
         RoomWork::Ordinary => None,
     };
     if let Some(wanted) = after.hud {
-        let actual = match (wanted, bar) {
-            (_, None) => RoomHud::Ordinary,
-            (RoomHud::Locked, Some(_)) => RoomHud::Locked,
-            (_, Some(status)) => match status.mover {
-                Mover::Player => RoomHud::PlayerLocked,
-                Mover::StationElevator => RoomHud::ElevatorLocked,
-            },
-        };
-        assert_eq!(wanted, actual, "{id}: hud");
+        assert_eq!(wanted, room_hud(wanted, bar), "{id}: hud");
     }
     if let Some(status) = bar {
-        check(id, "hud_energy", after.hud_energy, &status.energy.get());
-        let StatusBarFrames(hud_frame) = status.frame;
-        check(id, "hud_frame", after.hud_frame, &hud_frame);
-        let FinishedPasses(hud_finished) = status.finished;
-        check(id, "hud_finished", after.hud_finished, &hud_finished);
-        check(id, "hud_events", after.hud_events.as_ref(), &&status.events);
-        if let Some(want) = &after.hud_carried {
-            check_ordinary(id, want, &status.ordinary);
-        }
-        if let Some(want) = &after.hud_supplies {
-            want.check(id, &status.supplies);
-        }
+        check_bar(id, after, status);
+    }
+}
+
+const fn room_hud(wanted: RoomHud, bar: Option<&LockedStatusBar>) -> RoomHud {
+    match (wanted, bar) {
+        (_, None) => RoomHud::Ordinary,
+        (RoomHud::Locked, Some(_)) => RoomHud::Locked,
+        (_, Some(status)) => match status.mover {
+            Mover::Player => RoomHud::PlayerLocked,
+            Mover::StationElevator => RoomHud::ElevatorLocked,
+        },
+    }
+}
+
+fn check_bar(id: &str, after: &Snapshot, status: &LockedStatusBar) {
+    check(id, "hud_energy", after.hud_energy, &status.energy.get());
+    let StatusBarFrames(hud_frame) = status.frame;
+    check(id, "hud_frame", after.hud_frame, &hud_frame);
+    let FinishedPasses(hud_finished) = status.finished;
+    check(id, "hud_finished", after.hud_finished, &hud_finished);
+    check(id, "hud_events", after.hud_events.as_ref(), &&status.events);
+    if let Some(want) = &after.hud_carried {
+        check_ordinary(id, want, &status.ordinary);
+    }
+    if let Some(want) = &after.hud_supplies {
+        want.check(id, &status.supplies);
     }
 }
 
@@ -777,24 +788,6 @@ fn check_vector(vector: &Vector) {
     let requests = run.requests.as_slice();
     let after = &vector.after;
     let id = vector.id.as_str();
-    let hold = match state.phase {
-        BlackoutPhase::Hold(wait) => wait.get(),
-        BlackoutPhase::Shaft
-        | BlackoutPhase::Fade
-        | BlackoutPhase::AwaitBlank
-        | BlackoutPhase::Saving(_)
-        | BlackoutPhase::Explosion(_)
-        | BlackoutPhase::Dispatched(_) => 0,
-    };
-    let target = match state.phase {
-        BlackoutPhase::Saving(route)
-        | BlackoutPhase::Explosion(route)
-        | BlackoutPhase::Dispatched(route) => Some(route),
-        BlackoutPhase::Shaft
-        | BlackoutPhase::Hold(_)
-        | BlackoutPhase::Fade
-        | BlackoutPhase::AwaitBlank => None,
-    };
     let events: Vec<Event> = requests.iter().filter_map(request_name).collect();
     let room_work = events
         .iter()
@@ -805,23 +798,11 @@ fn check_vector(vector: &Vector) {
         .filter(|&request| request == &Request::FinishSaveWrite)
         .count();
     let carried = requests.iter().find_map(dispatched_explosion);
-    check(id, "phase", after.phase, &phase_name(state.phase));
-    check(id, "hold", after.hold, &hold);
-    check(id, "timer", after.timer, &state.timer.time.0);
-    check(id, "light", after.light, &level(state.light));
-    check(
-        id,
-        "published_light",
-        after.published_light,
-        &level(state.published.light),
-    );
-    check(id, "finished", after.finished, &run.counts.finished.0);
-    check(
-        id,
-        "hud_count",
-        after.hud_count,
-        &run.counts.status_bar_frames.0,
-    );
+    check_phase(id, after, state);
+    let FinishedPasses(finished) = run.counts.finished;
+    check(id, "finished", after.finished, &finished);
+    let StatusBarFrames(hud_count) = run.counts.status_bar_frames;
+    check(id, "hud_count", after.hud_count, &hud_count);
     check(id, "room_work", after.room_work, &room_work);
     check(
         id,
@@ -829,7 +810,37 @@ fn check_vector(vector: &Vector) {
         after.save_completions,
         &save_completions,
     );
-    check(id, "target", after.target.map(Some), &target);
+    check_route(id, after, state);
+    check(id, "events", after.events.clone(), &events);
+    check_pictures(id, after, state, &run.colours);
+    check_exchange(id, after, &run);
+    check_last_pass(id, after, requests);
+    if let Some(want) = &after.carried {
+        check_carried(id, want, carried, run.carried_colours.as_ref());
+    }
+}
+
+fn check_phase(id: &str, after: &Snapshot, state: &BlackoutState) {
+    check(id, "phase", after.phase, &phase_name(state.phase));
+    check(id, "hold", after.hold, &hold_of(state.phase));
+    let TimerCentiseconds(time) = state.timer.time;
+    check(id, "timer", after.timer, &time);
+    check(id, "light", after.light, &level(state.light));
+    check(
+        id,
+        "published_light",
+        after.published_light,
+        &level(state.published.light),
+    );
+}
+
+fn check_route(id: &str, after: &Snapshot, state: &BlackoutState) {
+    check(
+        id,
+        "target",
+        after.target.map(Some),
+        &target_of(state.phase),
+    );
     check(
         id,
         "timer_activity",
@@ -837,12 +848,29 @@ fn check_vector(vector: &Vector) {
         &state.timer.activity,
     );
     check(id, "shaft", after.shaft, &state.shaft);
-    check(id, "events", after.events.clone(), &events);
-    check_pictures(id, after, state, &run.colours);
-    check_exchange(id, after, &run);
-    check_last_pass(id, after, requests);
-    if let Some(want) = &after.carried {
-        check_carried(id, want, carried, run.carried_colours.as_ref());
+}
+
+fn hold_of(phase: BlackoutPhase) -> u8 {
+    match phase {
+        BlackoutPhase::Hold(wait) => wait.get(),
+        BlackoutPhase::Shaft
+        | BlackoutPhase::Fade
+        | BlackoutPhase::AwaitBlank
+        | BlackoutPhase::Saving(_)
+        | BlackoutPhase::Explosion(_)
+        | BlackoutPhase::Dispatched(_) => 0,
+    }
+}
+
+const fn target_of(phase: BlackoutPhase) -> Option<FlightRoute> {
+    match phase {
+        BlackoutPhase::Saving(route)
+        | BlackoutPhase::Explosion(route)
+        | BlackoutPhase::Dispatched(route) => Some(route),
+        BlackoutPhase::Shaft
+        | BlackoutPhase::Hold(_)
+        | BlackoutPhase::Fade
+        | BlackoutPhase::AwaitBlank => None,
     }
 }
 
