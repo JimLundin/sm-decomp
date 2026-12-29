@@ -63,12 +63,11 @@ impl CheckPlane {
 }
 
 impl Checks {
-    fn words(&self) -> Vec<u16> {
+    fn words(&self) -> impl Iterator<Item = u16> {
         let checks = || self.files.iter().chain([&self.spare]);
         checks()
             .map(|check| check.sum)
             .chain(checks().map(|check| check.complement))
-            .collect()
     }
 
     fn read(words: &mut std::slice::Iter<'_, u16>) -> Self {
@@ -136,7 +135,6 @@ impl SaveRam {
         } = self;
         let words = checks
             .words()
-            .into_iter()
             .chain(
                 files
                     .iter()
