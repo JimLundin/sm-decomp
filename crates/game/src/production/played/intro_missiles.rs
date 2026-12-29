@@ -265,13 +265,11 @@ pub const fn slot_from_id(slot: u8) -> Option<projectiles::ShotSlot> {
     }
 }
 
-pub type WeaponDraws = [SpriteDraw; projectiles::INTRO_PRESENTATIONS];
-
 pub fn draw_twice(
     state: &mut projectiles::State,
     view: projectiles::ScreenOrigin,
     content: &Content,
-) -> Result<WeaponDraws, Fault> {
+) -> Result<[SpriteDraw; projectiles::INTRO_PRESENTATIONS], Fault> {
     let mut next = state.clone();
     let presentation = projectiles::intro_presentation(&mut next, view, &content.model.missile);
     let first = draw(presentation.first, content)?;

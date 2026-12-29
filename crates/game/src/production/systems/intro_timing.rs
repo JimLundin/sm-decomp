@@ -30,13 +30,13 @@ struct Picture {
     colours: Option<SpriteColours>,
     encounter: crate::intent::SpriteDraw,
     discovery: Option<crate::production::played::discovery::Publication>,
-    weapons: crate::production::played::intro_missiles::WeaponDraws,
+    weapons: [crate::intent::SpriteDraw; projectiles::INTRO_PRESENTATIONS],
 }
 
 #[derive(Default)]
 struct FightDraws {
     encounter: crate::intent::SpriteDraw,
-    weapons: crate::production::played::intro_missiles::WeaponDraws,
+    weapons: [crate::intent::SpriteDraw; projectiles::INTRO_PRESENTATIONS],
 }
 
 impl PlayingIntro {
