@@ -129,27 +129,26 @@ pub(crate) struct PictureCell {
 
 pub(crate) fn laid_icon(top_left: Place, icons: &Icons, item: Selectable) -> Vec<PictureCell> {
     match item {
-        Selectable::Ammo(Ammo::Missiles) => laid(top_left, &icons.missiles),
-        Selectable::Ammo(Ammo::SuperMissiles) => laid(top_left, &icons.super_missiles),
-        Selectable::Ammo(Ammo::PowerBombs) => laid(top_left, &icons.power_bombs),
-        Selectable::GrappleBeam => laid(top_left, &icons.grapple_beam),
-        Selectable::XRayScope => laid(top_left, &icons.x_ray_scope),
+        Selectable::Ammo(Ammo::Missiles) => laid(top_left, &icons.missiles).collect(),
+        Selectable::Ammo(Ammo::SuperMissiles) => laid(top_left, &icons.super_missiles).collect(),
+        Selectable::Ammo(Ammo::PowerBombs) => laid(top_left, &icons.power_bombs).collect(),
+        Selectable::GrappleBeam => laid(top_left, &icons.grapple_beam).collect(),
+        Selectable::XRayScope => laid(top_left, &icons.x_ray_scope).collect(),
     }
 }
 
 pub(crate) fn laid<const ACROSS: usize, const DOWN: usize>(
     top_left: Place,
     rows: &[[Look; ACROSS]; DOWN],
-) -> Vec<PictureCell> {
-    let mut cells = Vec::new();
+) -> impl Iterator<Item = PictureCell> {
     let mut y = top_left.y;
-    for row in rows {
+    rows.iter().flat_map(move |row| {
         let mut place = at(top_left.x, y);
         y = y.saturating_add(1);
-        for &look in row {
-            cells.push(PictureCell { place, look });
+        row.iter().map(move |&look| {
+            let cell = PictureCell { place, look };
             place.x = place.x.saturating_add(1);
-        }
-    }
-    cells
+            cell
+        })
+    })
 }
