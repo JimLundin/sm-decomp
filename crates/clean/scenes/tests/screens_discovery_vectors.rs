@@ -888,16 +888,7 @@ fn picture_at_age(rows: &[PictureRow], age: u16) -> Option<&str> {
         .err()
 }
 
-fn run_recorded(
-    vector: &Vector,
-    encounter: &Encounter,
-    names: &Names,
-    file: &VectorFile,
-) -> Vec<String> {
-    let VectorFile {
-        scene: rows,
-        vector: vectors,
-    } = file;
+fn check_recorded_shape(vector: &Vector) {
     assert_ne!(vector.row, None, "a recorded vector names its cut");
     assert_ne!(vector.cut, None, "a recorded vector names its cut");
     assert_eq!(
@@ -905,21 +896,34 @@ fn run_recorded(
         Fields::default(),
         "a recorded vector restores nothing"
     );
-    let observation = Fields {
+}
+
+fn recorded_observation(vector: &Vector) -> Fields {
+    Fields {
         baby_phase: vector
             .after
             .baby_phase
             .clone()
             .or_else(|| implied_baby_phase(&vector.after)),
         ..vector.after.clone()
-    };
-    let state = observation.restore(&encounter.scene);
+    }
+}
+
+fn run_recorded(
+    vector: &Vector,
+    encounter: &Encounter,
+    names: &Names,
+    file: &VectorFile,
+) -> Vec<String> {
+    check_recorded_shape(vector);
+    let state = recorded_observation(vector).restore(&encounter.scene);
     let saved = toml::to_string(&state).unwrap();
     let reloaded: DiscoveryState = toml::from_str(&saved).unwrap();
-    let mut found = Vec::new();
-    if reloaded != state {
-        found.push("the saved snapshot reloads differently".to_owned());
-    }
+    let reload = if reloaded == state {
+        None
+    } else {
+        Some("the saved snapshot reloads differently".to_owned())
+    };
     let observed = observe(
         &reloaded,
         &CutObservation {
@@ -929,45 +933,60 @@ fn run_recorded(
         &encounter.scene,
         names,
     );
-    if let Some(age) = vector
-        .after
-        .baby_age
-        .and_then(|age| u16::try_from(age).ok())
-    {
-        let witnessed = picture_at_age(&rows.baby, age);
-        if observed.baby.as_deref() != witnessed {
-            found.push(format!(
-                "baby: pulse age {age} shows {:?}, the content gives {witnessed:?}",
-                observed.baby
-            ));
-        }
-    }
+    let pulse = pulse_mismatch(vector, &file.scene, &observed);
     let expected = vector.after.clone();
     let differences = if expected.room_work.is_some() || expected.picture.is_some() {
-        let replay = vectors
-            .iter()
-            .find(|row| row.id == room_replay(&vector.id))
-            .unwrap();
-        let before = replay.before.restore(&encounter.scene);
-        let played = play_cut(replay, encounter, &before, names);
-        let supplemented = Fields {
-            room_work: played.room_work,
-            picture: played.picture,
-            sound: played.sound,
-            reply: played.reply,
-            ..observed
-        };
-        mismatches(&expected, &supplemented)
+        let played = replayed(vector, &file.vector, encounter, names);
+        supplemented_mismatches(&expected, played, observed)
     } else {
-        let snapshot_only = Fields {
-            sound: None,
-            reply: None,
-            ..expected
-        };
-        mismatches(&snapshot_only, &observed)
+        snapshot_mismatches(expected, &observed)
     };
-    found.extend(differences);
-    found
+    reload.into_iter().chain(pulse).chain(differences).collect()
+}
+
+fn pulse_mismatch(vector: &Vector, rows: &SceneRows, observed: &Fields) -> Option<String> {
+    let age = vector
+        .after
+        .baby_age
+        .and_then(|age| u16::try_from(age).ok())?;
+    let witnessed = picture_at_age(&rows.baby, age);
+    if observed.baby.as_deref() == witnessed {
+        None
+    } else {
+        Some(format!(
+            "baby: pulse age {age} shows {:?}, the content gives {witnessed:?}",
+            observed.baby
+        ))
+    }
+}
+
+fn replayed(vector: &Vector, vectors: &[Vector], encounter: &Encounter, names: &Names) -> Fields {
+    let replay = vectors
+        .iter()
+        .find(|row| row.id == room_replay(&vector.id))
+        .unwrap();
+    let before = replay.before.restore(&encounter.scene);
+    play_cut(replay, encounter, &before, names)
+}
+
+fn supplemented_mismatches(expected: &Fields, played: Fields, observed: Fields) -> Vec<String> {
+    let supplemented = Fields {
+        room_work: played.room_work,
+        picture: played.picture,
+        sound: played.sound,
+        reply: played.reply,
+        ..observed
+    };
+    mismatches(expected, &supplemented)
+}
+
+fn snapshot_mismatches(expected: Fields, observed: &Fields) -> Vec<String> {
+    let snapshot_only = Fields {
+        sound: None,
+        reply: None,
+        ..expected
+    };
+    mismatches(&snapshot_only, observed)
 }
 
 fn implied_baby_phase(observed: &Fields) -> Option<String> {
@@ -1026,6 +1045,13 @@ fn checked_case(vector: &Vector, loaded: &DiscoveryVectors) -> Result<(), String
     vector_file::case_result(&vector.id, &differences)
 }
 
+const fn finished_cut(request: Option<DiscoveryRequest>) -> Cut {
+    Cut {
+        request,
+        end: CutEnd::Finished,
+    }
+}
+
 #[test]
 fn an_unfinished_finish_request_does_not_carry_into_the_next_cut() {
     let DiscoveryVectors {
@@ -1046,14 +1072,7 @@ fn an_unfinished_finish_request_does_not_carry_into_the_next_cut() {
     assert_eq!(room.work, []);
 
     let resumed = encounter
-        .step(
-            &before,
-            &mut room,
-            Cut {
-                request: None,
-                end: CutEnd::Finished,
-            },
-        )
+        .step(&before, &mut room, finished_cut(None))
         .unwrap();
     assert_eq!(resumed.state.egg, Egg::Spent);
     assert_eq!(resumed.sounds, [encounter.scene.cry_sound]);
@@ -1062,16 +1081,8 @@ fn an_unfinished_finish_request_does_not_carry_into_the_next_cut() {
     assert_eq!(room.work, [RoomWork::Turn, RoomWork::Figures]);
 
     room.work.clear();
-    let finished = encounter
-        .step(
-            &resumed.state,
-            &mut room,
-            Cut {
-                request: Some(DiscoveryRequest::FinishDiscovery),
-                end: CutEnd::Finished,
-            },
-        )
-        .unwrap();
+    let finish = finished_cut(Some(DiscoveryRequest::FinishDiscovery));
+    let finished = encounter.step(&resumed.state, &mut room, finish).unwrap();
     assert_eq!(finished.picture, Publication::Empty);
     assert_eq!(finished.state, DiscoveryState::dormant());
     assert_eq!(room.work, [RoomWork::Turn]);
