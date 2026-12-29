@@ -2,12 +2,15 @@ use super::roster_slots;
 use crate::replay::result::Outcome;
 
 fn capture(indices: &[u16]) -> Vec<u8> {
-    let mut wram = Vec::from_iter(std::iter::repeat_n(0, 0x20000));
-    for (offset, index) in indices.iter().enumerate() {
-        let at = 0x17EC_usize.saturating_add(offset.saturating_mul(2));
-        wram[at..at.saturating_add(2)].copy_from_slice(&index.to_le_bytes());
-    }
-    wram
+    const ROSTER: usize = 0x17EC;
+    let roster = indices.iter().flat_map(|index| index.to_le_bytes());
+    let after = 0x20000_usize
+        .saturating_sub(ROSTER)
+        .saturating_sub(indices.len().saturating_mul(2));
+    std::iter::repeat_n(0, ROSTER)
+        .chain(roster)
+        .chain(std::iter::repeat_n(0, after))
+        .collect()
 }
 
 #[test]
@@ -26,13 +29,19 @@ fn prior_roster_preserves_occurrences_and_stops_before_unrelated_words() {
 fn malformed_or_unterminated_roster_is_a_data_failure() {
     let malformed_rosters: [&[u16]; 3] = [&[63, u16::MAX], &[2048, u16::MAX], &[0; 33]];
     for indices in malformed_rosters {
-        assert!(matches!(
+        assert_eq!(
             roster_slots(&capture(indices)),
-            Err(Outcome::DataFailure { .. })
-        ));
+            Err(Outcome::DataFailure {
+                cut: None,
+                source: "prior-cut interactive roster slot or termination".to_owned(),
+            })
+        );
     }
-    assert!(matches!(
+    assert_eq!(
         roster_slots(&[]),
-        Err(Outcome::DataFailure { .. })
-    ));
+        Err(Outcome::DataFailure {
+            cut: None,
+            source: "prior-cut interactive roster observation".to_owned(),
+        })
+    );
 }

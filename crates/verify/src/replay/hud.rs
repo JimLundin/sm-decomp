@@ -135,7 +135,7 @@ impl CountdownOrigin {
         match status {
             1 | 2 => Err(countdown_unsupported("start not yet taken")),
             3 | 4 => Ok(Self {
-                age: x.to_le_bytes()[0],
+                age: low_byte(x),
                 x: x & 0xff00,
             }),
             5 | 6 => Ok(Self {
@@ -329,7 +329,7 @@ pub(crate) fn facing(start: &[u8]) -> Result<Facing, Outcome> {
     if matches!(word(start, 0x0a1c)?, 0 | 0x9b) {
         Ok(Facing::Screen)
     } else {
-        match word(start, 0x0a1e)?.to_le_bytes()[0] {
+        match low_byte(word(start, 0x0a1e)?) {
             4 => Ok(Facing::Left),
             8 => Ok(Facing::Right),
             _ => Err(data_failure(None, "HUD facing")),
@@ -352,7 +352,7 @@ pub(crate) fn countdown_runs(start: &[u8], end: &[u8]) -> Result<CountdownRuns, 
 pub(crate) const MAIN_GAMEPLAY_COUNTDOWN: CountdownRuns = CountdownRuns::MaintainCountdown;
 
 pub(crate) fn frame_count(start: &[u8]) -> Result<FrameCount, Outcome> {
-    Ok(FrameCount(word(start, 0x05b5)?.to_le_bytes()[0]))
+    Ok(FrameCount(low_byte(word(start, 0x05b5)?)))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -481,22 +481,32 @@ fn selection_fields(
     ])
 }
 
+fn explored_byte(state: &HudState, index: u16) -> u8 {
+    (0..8)
+        .map(|bit| explored_bit(state, index, bit))
+        .fold(0_u8, |byte, bit| (byte << 1) | bit)
+}
+
+fn explored_bit(state: &HudState, index: u16, bit: u16) -> u8 {
+    u8::from(
+        state.explored.contains(place(
+            (index / 128)
+                .saturating_mul(32)
+                .saturating_add((index % 4).saturating_mul(8))
+                .saturating_add(bit),
+            (index % 128) / 4,
+        )),
+    )
+}
+
+const fn low_byte(word: u16) -> u8 {
+    let [low, _] = word.to_le_bytes();
+    low
+}
+
 pub(crate) fn explored_bitmap(state: &HudState) -> Vec<u8> {
     (0_u16..256)
-        .map(|index| {
-            (0..8).fold(0_u8, |byte, bit| {
-                (byte << 1)
-                    | u8::from(
-                        state.explored.contains(place(
-                            (index / 128)
-                                .saturating_mul(32)
-                                .saturating_add((index % 4).saturating_mul(8))
-                                .saturating_add(bit),
-                            (index % 128) / 4,
-                        )),
-                    )
-            })
-        })
+        .map(|index| explored_byte(state, index))
         .collect()
 }
 
