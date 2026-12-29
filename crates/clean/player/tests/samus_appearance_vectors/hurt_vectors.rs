@@ -286,11 +286,11 @@ fn with_frame_part(
     frame
 }
 
-fn hurt_content(figure: Figure, library: &Library) -> VectorContent<'_> {
-    VectorContent {
-        clips: Vec::from([super::clip_for(figure, library.clip(MOVING_CLIP))]),
-        library,
-    }
+fn hurt_content(figure: Figure, library: &Library) -> VectorContent {
+    library.content(Vec::from([super::clip_for(
+        figure,
+        library.clip(MOVING_CLIP),
+    )]))
 }
 
 fn row_after(outputs: &FrameOutputs, id: &str) -> Fixture {

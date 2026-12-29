@@ -17,7 +17,7 @@ use super::{
     inputs, kept, read_file, untouched,
 };
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Art {
     body: String,
@@ -101,11 +101,14 @@ pub(crate) struct ProgramLookVector {
 struct Labels(Vec<String>);
 
 impl Labels {
-    fn from_art<'a>(art: impl Iterator<Item = &'a Art>) -> Self {
+    fn from_art(art: impl Iterator<Item = impl core::borrow::Borrow<Art>>) -> Self {
         let distinct = art
-            .flat_map(|drawing| [drawing.body.as_str(), drawing.tiles.as_str()])
-            .collect::<BTreeSet<&str>>();
-        Self(distinct.into_iter().map(str::to_owned).collect())
+            .flat_map(|drawing| {
+                let Art { body, tiles } = drawing.borrow();
+                [body.clone(), tiles.clone()]
+            })
+            .collect::<BTreeSet<String>>();
+        Self(distinct.into_iter().collect())
     }
 
     fn index(&self, name: &str) -> u16 {
@@ -156,7 +159,7 @@ fn by_step(rows: &ClipArt, labels: &Labels) -> Vec<StepFrame> {
         .collect()
 }
 
-impl BodyContent for VectorContent<'_> {
+impl BodyContent for VectorContent {
     fn mounted_frame(&self, look: &BodyLook) -> Option<&MountedFrame> {
         self.clip(&look.figure)?.frame(look.step)
     }
@@ -182,9 +185,9 @@ impl MountedClip {
     }
 }
 
-struct MountedLooks<'a> {
-    base: VectorContent<'a>,
-    alternate: VectorContent<'a>,
+struct MountedLooks {
+    base: VectorContent,
+    alternate: VectorContent,
     labels: Labels,
 }
 
@@ -193,10 +196,10 @@ struct PlayedCut<'a> {
     observed: AppearanceUpdate,
 }
 
-struct SavedCut<'a> {
+struct SavedCut {
     state: Appearance,
     figure: Figure,
-    art: [&'a Art; 2],
+    art: [Art; 2],
 }
 
 impl ProgramLookVector {
@@ -248,20 +251,18 @@ impl ProgramLookVector {
             .map(|(name, figure)| MountedClip::new(figure, self.mount(name, tables, &labels)))
             .collect::<Vec<MountedClip>>();
         let looks = MountedLooks {
-            base: VectorContent {
-                clips: mounted_clips
+            base: library.content(
+                mounted_clips
                     .iter()
                     .map(|clip| super::clip_for(clip.figure, &clip.original))
                     .collect(),
-                library,
-            },
-            alternate: VectorContent {
-                clips: mounted_clips
+            ),
+            alternate: library.content(
+                mounted_clips
                     .iter()
                     .map(|clip| super::clip_for(clip.figure, &clip.replacement))
                     .collect(),
-                library,
-            },
+            ),
             labels,
         };
         self.check_histories(&looks)
@@ -291,13 +292,13 @@ impl ProgramLookVector {
         [original, adjusted]
     }
 
-    fn check_histories(&self, looks: &MountedLooks<'_>) -> usize {
+    fn check_histories(&self, looks: &MountedLooks) -> usize {
         let initial = SavedCut {
             state: before_state(&self.before, untouched()),
             figure: inputs(&self.cut.first().inputs).figure,
-            art: [&self.initial_base, &self.initial_look],
+            art: [self.initial_base.clone(), self.initial_look.clone()],
         };
-        looks.check_art(initial.figure, initial.state, initial.art);
+        looks.check_art(initial.figure, initial.state, initial.art.each_ref());
         let mut uninterrupted: Vec<PlayedCut<'_>> = Vec::new();
         for input in &self.cut {
             let state = match uninterrupted.last() {
@@ -310,12 +311,12 @@ impl ProgramLookVector {
         let saved_cuts = uninterrupted.iter().map(|cut| SavedCut {
             state: cut.observed.after,
             figure: inputs(&cut.input.inputs).figure_after,
-            art: cut.input.art(),
+            art: cut.input.art().map(Art::clone),
         });
         let cuts = std::iter::once(initial).chain(saved_cuts);
         for (resume, SavedCut { state, figure, art }) in cuts.enumerate() {
             let resumed = self.restored(resume, state);
-            looks.check_art(figure, resumed, art);
+            looks.check_art(figure, resumed, art.each_ref());
             let tail = uninterrupted
                 .get(resume..)
                 .expect("cut is inside the history");
@@ -342,7 +343,7 @@ impl ProgramLookVector {
         resumed
     }
 
-    fn resume(&self, mut state: Appearance, looks: &MountedLooks<'_>, tail: &[PlayedCut<'_>]) {
+    fn resume(&self, mut state: Appearance, looks: &MountedLooks, tail: &[PlayedCut<'_>]) {
         for PlayedCut {
             input,
             observed: expected,
@@ -403,7 +404,7 @@ impl Cut {
         [&self.base, &self.look]
     }
 
-    fn play(&self, state: Appearance, looks: &MountedLooks<'_>, id: &str) -> AppearanceUpdate {
+    fn play(&self, state: Appearance, looks: &MountedLooks, id: &str) -> AppearanceUpdate {
         let frame = frame(&self.inputs, frame_parts(&self.parts, id));
         let expected_ahead = Ahead {
             end: self.ahead.end,
@@ -437,7 +438,7 @@ impl Cut {
     }
 }
 
-impl MountedLooks<'_> {
+impl MountedLooks {
     fn check_art(&self, figure: Figure, state: Appearance, expected: [&Art; 2]) {
         let look = BodyLook {
             figure,
@@ -466,7 +467,7 @@ impl MountedLooks<'_> {
             );
         }
     }
-    fn body_name(&self, drawing: &BodyDrawing, content: &VectorContent<'_>) -> &str {
+    fn body_name(&self, drawing: &BodyDrawing, content: &VectorContent) -> &str {
         match drawing.picture(content) {
             Ok(draws) => {
                 let [draw] = draws.as_array::<1>().expect("expected one draw");
@@ -480,7 +481,7 @@ impl MountedLooks<'_> {
         }
     }
 
-    fn tiles_name(&self, look: BodyLook, content: &VectorContent<'_>) -> &str {
+    fn tiles_name(&self, look: BodyLook, content: &VectorContent) -> &str {
         let Some(tiles) = look.frame(content).and_then(|frame| frame.tiles) else {
             return "SamusTiles";
         };
@@ -627,7 +628,7 @@ fn terminal_clip(terminal: Step) -> Clip {
     clip
 }
 
-fn check_terminal_look(figure: Figure, terminal: Step, content: &VectorContent<'_>) {
+fn check_terminal_look(figure: Figure, terminal: Step, content: &VectorContent) {
     let look = BodyLook {
         figure,
         step: terminal,
@@ -657,10 +658,7 @@ fn the_last_supported_position_counts_down_and_keeps_its_exact_due_time() {
     let clip = terminal_clip(terminal);
     let frame = frame_for(player::pose::Action::Falling);
     let figure = frame.inputs.figure;
-    let content = VectorContent {
-        clips: Vec::from([super::clip_for(figure, &clip)]),
-        library: &library,
-    };
+    let content = library.content(Vec::from([super::clip_for(figure, &clip)]));
     check_terminal_look(figure, terminal, &content);
     for (left, next) in [(0, 0), (1, 1), (2, 1), (255, 254)] {
         let state = untouched_at(ClipProgress::new(terminal, Frames(left)));
@@ -721,7 +719,7 @@ fn assert_played(
 fn observe_both(
     state: Appearance,
     frame: &player::appearance::AppearanceFrame,
-    looks: &MountedLooks<'_>,
+    looks: &MountedLooks,
 ) -> AppearanceUpdate {
     let figure = frame.inputs.figure;
     let read_ahead = |look| Ahead::of(&state, figure, look).unwrap();
@@ -757,14 +755,8 @@ fn replacing_a_show_leaves_an_identical_neighbour_at_its_own_step() {
     let frame = frame_for(player::pose::Action::Running);
     let figure = frame.inputs.figure;
     let looks = MountedLooks {
-        base: VectorContent {
-            clips: Vec::from([super::clip_for(figure, &base)]),
-            library: &library,
-        },
-        alternate: VectorContent {
-            clips: Vec::from([super::clip_for(figure, &alternate)]),
-            library: &library,
-        },
+        base: library.content(Vec::from([super::clip_for(figure, &base)])),
+        alternate: library.content(Vec::from([super::clip_for(figure, &alternate)])),
         labels,
     };
     let mut state = kept(untouched_at(ClipProgress::new(Step::FIRST, Frames(2))));
