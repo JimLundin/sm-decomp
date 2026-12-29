@@ -213,14 +213,18 @@ fn opportunity(
     })
 }
 
+fn missing_collision_content() -> Outcome {
+    data_failure(None, "intro room collision content")
+}
+
 pub(crate) fn room_content(
     assets: &data::assets::Content,
 ) -> Result<intro_rooms::Content, Outcome> {
-    let bad = || data_failure(None, "intro room collision content");
     let intro = &assets.scenes.intro_rooms;
-    let flashbacks = game::content::loader::flashback_rooms(intro).map_err(|_| bad())?;
-    let loader =
-        game::content::loader::loader_content(&assets.rooms, flashbacks).map_err(|_| bad())?;
+    let flashbacks =
+        game::content::loader::flashback_rooms(intro).map_err(|_| missing_collision_content())?;
+    let loader = game::content::loader::loader_content(&assets.rooms, flashbacks)
+        .map_err(|_| missing_collision_content())?;
     Ok(intro_rooms::Content::new(&loader))
 }
 

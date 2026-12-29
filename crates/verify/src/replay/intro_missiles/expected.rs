@@ -405,12 +405,18 @@ fn slot_index(values: &[u16], value: u16) -> Option<u16> {
         .and_then(|index| u16::try_from(index).ok())
 }
 
+fn missing_picture_source() -> Outcome {
+    data_failure(None, "independent missile picture source")
+}
+
 fn rom_word(rom: Lorom<'_>, bank: u8, address: u16) -> Result<u16, Outcome> {
-    let bad = || data_failure(None, "independent missile picture source");
     let bytes = rom
         .read(RomAddress::new(bank, address), 2)
-        .map_err(|_| bad())?;
+        .map_err(|_| missing_picture_source())?;
     Ok(u16::from_le_bytes(
-        bytes.first_chunk::<2>().ok_or_else(bad).copied()?,
+        bytes
+            .first_chunk::<2>()
+            .ok_or_else(missing_picture_source)
+            .copied()?,
     ))
 }

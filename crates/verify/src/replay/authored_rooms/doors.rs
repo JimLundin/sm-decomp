@@ -169,10 +169,11 @@ fn check_reversed_contacts(
         ..*input
     };
     let output = rooms::doors::Doors::Play.step(scene.clone(), &door_inputs, rules);
-    let rooms::doors::Doors::Passing(passage) = output.doors() else {
-        panic!("reversed reaches must still start a passage");
-    };
-    assert_eq!(passage.door.doorway, types::DoorwayId(73));
+    assert_eq!(
+        output.doors().doorway(),
+        Some(types::DoorwayId(73)),
+        "reversed reaches must still start a passage"
+    );
 }
 
 impl DoorCase {
@@ -361,14 +362,11 @@ impl DoorCase {
             assert_eq!(start.doors(), &rooms::doors::Doors::Play);
             return Vec::from([start]);
         };
-        let rooms::doors::Doors::Passing(going) = start.doors() else {
-            panic!("no passage")
-        };
-        assert_eq!(going.door.doorway, types::DoorwayId(id));
+        let through = types::DoorwayId(id);
+        assert_eq!(start.doors().doorway(), Some(through), "no passage");
         if approach.name == "Both" {
             check_reversed_contacts(&scene, &inputs, &rules);
         }
-        let through = going.door.doorway;
         let arrival = room_loading::arrival(&rooms.world, through).unwrap();
         assert_eq!(Some(arrival.way), expected.travel);
         let passage = rooms::doors::Inputs {
