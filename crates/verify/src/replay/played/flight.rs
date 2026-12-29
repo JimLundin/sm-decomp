@@ -848,8 +848,8 @@ fn queued_sounds(
     let effects = super::screens::Queues::read(previous)?
         .added(current, super::screens::SoundQueues::Common)?;
     let recorded_effects = Observation::encoded("flight.sound-effects", &effects)?;
-    let no_effects: &[super::screens::QueuedSound] = &[];
-    let played_effects = Observation::encoded("flight.sound-effects", no_effects)?;
+    let no_effects: Vec<super::screens::QueuedSound> = Vec::new();
+    let played_effects = Observation::encoded("flight.sound-effects", &no_effects)?;
     Ok(ObservationLanes {
         expected: [
             recorded_effects,
