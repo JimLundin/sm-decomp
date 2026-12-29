@@ -190,12 +190,6 @@ fn check_continuations(
 
 #[cfg(test)]
 fn restore_effects<'a>(run: &super::super::Run<'a>, cut: u64) -> super::super::Run<'a> {
-    use data::{
-        assets::room_effects::{Picture, ShaftBurst},
-        spritemap::Spritemap,
-    };
-    use game::production::played::{Fault, shaft::BurstArt};
-
     let shaft = run
         .view()
         .unwrap()
@@ -204,6 +198,42 @@ fn restore_effects<'a>(run: &super::super::Run<'a>, cut: u64) -> super::super::R
         .escape_shaft
         .as_ref()
         .unwrap();
+    let bytes = checkpoint_bytes(run, shaft, cut);
+    let mut continuation = run.restore_room(cut).unwrap();
+    continuation.edit_room(
+        |game::production::RoomSnapshot {
+             room: state,
+             video: room,
+             ..
+         }| {
+            let restored = state.station.escape_shaft.as_mut().unwrap();
+            check_rejected_restores(restored, &bytes);
+            restored
+                .restore_effects(&bytes, run.played.content().shaft_burst_art.as_ref())
+                .unwrap();
+            assert_eq!(restored.effects, shaft.effects, "restored pool at {cut}");
+            let video = &mut room.video;
+            *video = canonical::from_bytes(&canonical::try_to_bytes(video).unwrap()).unwrap();
+            if cut == 241 {
+                assert_ne!(
+                    video.batch.sprites.count(),
+                    0,
+                    "effect picture still waiting for publication"
+                );
+            }
+        },
+    );
+    continuation
+}
+
+#[cfg(test)]
+fn checkpoint_bytes(
+    run: &super::super::Run<'_>,
+    shaft: &game::production::played::shaft::EscapeShaft,
+    cut: u64,
+) -> canonical::CheckpointBytes {
+    use game::production::played::Fault;
+
     assert_ne!(
         shaft
             .effects
@@ -223,48 +253,38 @@ fn restore_effects<'a>(run: &super::super::Run<'a>, cut: u64) -> super::super::R
             ActorFault::STATION_STATE
         )))
     );
-    let mut continuation = run.restore_room(cut).unwrap();
-    continuation.edit_room(
-        |game::production::RoomSnapshot {
-             room: state,
-             video: room,
-             ..
-         }| {
-            fn vacant_effect_slot(_: usize) -> Picture {
-                Picture {
-                    hold: NonZeroU16::MIN,
-                    sprites: Spritemap::default(),
-                }
-            }
-            let restored = state.station.escape_shaft.as_mut().unwrap();
-            restored.effects = game::production::played::shaft::ShaftEffects::default();
-            let foreign = BurstArt::new(ShaftBurst {
-                smoke: core::array::from_fn(vacant_effect_slot),
-                small_explosion: core::array::from_fn(vacant_effect_slot),
-            })
-            .unwrap();
-            for rejected in [None, Some(&foreign)] {
-                assert_eq!(
-                    restored.restore_effects(&bytes, rejected),
-                    Err(Fault::Actor(ActorFault::SHAFT_EFFECT_CONTENT))
-                );
-                let slots = restored.effects.slots();
-                assert_eq!(slots.places().iter().position(Option::is_some), None);
-            }
-            restored
-                .restore_effects(&bytes, run.played.content().shaft_burst_art.as_ref())
-                .unwrap();
-            assert_eq!(restored.effects, shaft.effects, "restored pool at {cut}");
-            let video = &mut room.video;
-            *video = canonical::from_bytes(&canonical::try_to_bytes(video).unwrap()).unwrap();
-            if cut == 241 {
-                assert_ne!(
-                    video.batch.sprites.count(),
-                    0,
-                    "effect picture still waiting for publication"
-                );
-            }
-        },
-    );
-    continuation
+    bytes
+}
+
+#[cfg(test)]
+fn check_rejected_restores(
+    restored: &mut game::production::played::shaft::EscapeShaft,
+    bytes: &canonical::CheckpointBytes,
+) {
+    use data::{
+        assets::room_effects::{Picture, ShaftBurst},
+        spritemap::Spritemap,
+    };
+    use game::production::played::{Fault, shaft::BurstArt};
+
+    fn vacant_effect_slot(_: usize) -> Picture {
+        Picture {
+            hold: NonZeroU16::MIN,
+            sprites: Spritemap::default(),
+        }
+    }
+    restored.effects = game::production::played::shaft::ShaftEffects::default();
+    let foreign = BurstArt::new(ShaftBurst {
+        smoke: core::array::from_fn(vacant_effect_slot),
+        small_explosion: core::array::from_fn(vacant_effect_slot),
+    })
+    .unwrap();
+    for rejected in [None, Some(&foreign)] {
+        assert_eq!(
+            restored.restore_effects(bytes, rejected),
+            Err(Fault::Actor(ActorFault::SHAFT_EFFECT_CONTENT))
+        );
+        let slots = restored.effects.slots();
+        assert_eq!(slots.places().iter().position(Option::is_some), None);
+    }
 }

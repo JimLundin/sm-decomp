@@ -323,17 +323,9 @@ pub(crate) fn actual(
     let head = actors
         .overlay()
         .ok_or_else(|| data_failure(None, "shaft overlay slot"))?;
-    let rotation = shaft.rotation;
     let mut observations = fields(
         overlay_of(head.phase),
-        Rotation {
-            turning: rotation.mode,
-            direction: rotation.direction,
-            sample: u16::try_from(rotation.next)
-                .map_err(|_| data_failure(None, "shaft rotation sample"))?,
-            hold: rotation.hold,
-            matrix: rotation.view.matrix,
-        },
+        rotation_of(shaft)?,
         actors
             .mounted_vents()
             .map(|(slot, vent)| MountedOffset {
@@ -341,13 +333,7 @@ pub(crate) fn actual(
                 offset: vent.offset.0,
             })
             .collect(),
-        Events {
-            placement: placement(outputs),
-            reach: outputs
-                .and_then(|out| out.blackout_handoff.as_ref())
-                .map(handoff_reach),
-            locked: shaft.locked,
-        },
+        events(shaft, outputs),
     )?;
     observations.extend(effects::actual(
         outputs.and_then(|out| out.station.shaft_actors),
@@ -358,6 +344,31 @@ pub(crate) fn actual(
     observations.extend(effect_pool::actual(shaft.effects.slots())?);
     observations.extend(clocks(actors).map(|(slot, actor)| clock(slot, actor.count, actor.shake)));
     Ok(observations)
+}
+
+fn rotation_of(shaft: &game::production::played::shaft::EscapeShaft) -> Result<Rotation, Outcome> {
+    let rotation = shaft.rotation;
+    Ok(Rotation {
+        turning: rotation.mode,
+        direction: rotation.direction,
+        sample: u16::try_from(rotation.next)
+            .map_err(|_| data_failure(None, "shaft rotation sample"))?,
+        hold: rotation.hold,
+        matrix: rotation.view.matrix,
+    })
+}
+
+fn events(
+    shaft: &game::production::played::shaft::EscapeShaft,
+    outputs: Option<&Outputs>,
+) -> Events {
+    Events {
+        placement: placement(outputs),
+        reach: outputs
+            .and_then(|out| out.blackout_handoff.as_ref())
+            .map(handoff_reach),
+        locked: shaft.locked,
+    }
 }
 
 const fn placement(outputs: Option<&Outputs>) -> Placement {
@@ -420,12 +431,8 @@ fn check_placement(
     before: &FrameRecord,
     installed: &FrameRecord,
 ) -> Result<(), Outcome> {
-    use actors::population::stage::Stage;
-    use core::num::Wrapping;
-    use data::assets::world::doorways::FALLING_TILE_TO_ELEVATOR;
     use import::rom::Rom;
     use shared_random::{RandomNumber, RandomSequence};
-    use types::Pair;
 
     let native_slots = super::steam::slots(&installed.wram)?;
     assert_eq!(native_slots, (2..13).collect::<Vec<_>>());
@@ -437,8 +444,46 @@ fn check_placement(
     let image = Rom::new(std::fs::read(&sources.rom).map_err(|_| data_failure(None, "shaft ROM"))?)
         .map_err(|_| data_failure(None, "shaft ROM"))?;
     let assets = crate::replay::cartridge::from_rom(&image)?;
-    let rooms = &assets.rooms;
     let vents = super::steam::decode_shaft(&installed.wram, &assets.looks.shaft_vents.programs)?;
+    let EscapePopulation { placing, reply } =
+        escape_population(before, installed, &assets, placed_random.number)?;
+    for _ in 0..reply.draws {
+        let _ = shared_random::advance_random(&mut placed_random);
+    }
+    check_mounted(installed, &native_slots, &placing, &vents)?;
+    for (slot, vent) in (2..).zip(vents) {
+        let _ = shared_random::advance_random(&mut random);
+        let actors::vent::VentPhase::Placed(wait) = vent.phase else {
+            panic!("shaft vent slot {slot} has already run");
+        };
+        assert_eq!(
+            u16::from(wait.runs()),
+            1_u16.saturating_add(random.number.0 % 32),
+            "shaft vent slot {slot}"
+        );
+    }
+    assert_eq!(word(installed, 0x05e5)?, random.number.0);
+    assert_eq!(random, placed_random);
+    Ok(())
+}
+
+#[cfg(test)]
+struct EscapePopulation {
+    placing: actors::PopulationPlacement,
+    reply: actors::PopulationReply,
+}
+
+#[cfg(test)]
+fn escape_population(
+    before: &FrameRecord,
+    installed: &FrameRecord,
+    assets: &data::assets::Content,
+    random: shared_random::RandomNumber,
+) -> Result<EscapePopulation, Outcome> {
+    use actors::population::stage::Stage;
+    use data::assets::world::doorways::FALLING_TILE_TO_ELEVATOR;
+
+    let rooms = &assets.rooms;
     let progress = crate::replay::progress::decode(&before.wram)?;
     let view = crate::replay::shaft_entry::observed(before)?.view;
     let room = rooms
@@ -451,7 +496,7 @@ fn check_placement(
     let _ = view;
     let population = actors::Population {
         entries: version.population.clone(),
-        random: placed_random.number,
+        random,
     };
     let colours = game::content::loader::ceres_colours(&rooms.actors)
         .map_err(|_| population_failure(installed.index))?;
@@ -466,9 +511,19 @@ fn check_placement(
         &assets.looks.door_program,
     )
     .expect("shaft population unsupported");
-    for _ in 0..reply.draws {
-        let _ = shared_random::advance_random(&mut placed_random);
-    }
+    Ok(EscapePopulation { placing, reply })
+}
+
+#[cfg(test)]
+fn check_mounted(
+    installed: &FrameRecord,
+    native_slots: &[u16],
+    placing: &actors::PopulationPlacement,
+    vents: &[actors::vent::Vent],
+) -> Result<(), Outcome> {
+    use core::num::Wrapping;
+    use types::Pair;
+
     let mounted: Vec<actors::vent::Vent> = placing
         .actors
         .mounted_vents()
@@ -485,21 +540,7 @@ fn check_placement(
     );
     assert_eq!(mounted, vents);
     for (&slot, vent) in native_slots.iter().zip(&mounted) {
-        use crate::source::{ENEMY_DATA, ENEMY_PARAMETER_1};
-        let tag = ENEMY_DATA
-            .word(ENEMY_PARAMETER_1, slot)
-            .and_then(|field| field.read(&installed.wram))
-            .map_err(|_| data_failure(Some(installed.index), "shaft mount tag"))?;
-        let expected = match vent.facing {
-            actors::vent::puff::VentFacing::Left => Some(4),
-            actors::vent::puff::VentFacing::Right => Some(5),
-            actors::vent::puff::VentFacing::Up | actors::vent::puff::VentFacing::Down => None,
-        };
-        assert_ne!(
-            expected, None,
-            "shaft vent slot {slot} has nonhorizontal facing"
-        );
-        assert_eq!(Some(tag), expected, "shaft vent slot {slot} mounted tag");
+        check_mount_tag(installed, slot, vent)?;
     }
     assert_eq!(
         anchor,
@@ -508,19 +549,30 @@ fn check_placement(
             y: Wrapping(word(installed, 0x0f7e)?),
         })
     );
-    for (slot, vent) in (2..).zip(vents) {
-        let _ = shared_random::advance_random(&mut random);
-        let actors::vent::VentPhase::Placed(wait) = vent.phase else {
-            panic!("shaft vent slot {slot} has already run");
-        };
-        assert_eq!(
-            u16::from(wait.runs()),
-            1_u16.saturating_add(random.number.0 % 32),
-            "shaft vent slot {slot}"
-        );
-    }
-    assert_eq!(word(installed, 0x05e5)?, random.number.0);
-    assert_eq!(random, placed_random);
+    Ok(())
+}
+
+#[cfg(test)]
+fn check_mount_tag(
+    installed: &FrameRecord,
+    slot: u16,
+    vent: &actors::vent::Vent,
+) -> Result<(), Outcome> {
+    use crate::source::{ENEMY_DATA, ENEMY_PARAMETER_1};
+    let tag = ENEMY_DATA
+        .word(ENEMY_PARAMETER_1, slot)
+        .and_then(|field| field.read(&installed.wram))
+        .map_err(|_| data_failure(Some(installed.index), "shaft mount tag"))?;
+    let expected = match vent.facing {
+        actors::vent::puff::VentFacing::Left => Some(4),
+        actors::vent::puff::VentFacing::Right => Some(5),
+        actors::vent::puff::VentFacing::Up | actors::vent::puff::VentFacing::Down => None,
+    };
+    assert_ne!(
+        expected, None,
+        "shaft vent slot {slot} has nonhorizontal facing"
+    );
+    assert_eq!(Some(tag), expected, "shaft vent slot {slot} mounted tag");
     Ok(())
 }
 
