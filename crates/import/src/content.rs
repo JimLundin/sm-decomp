@@ -85,6 +85,11 @@ impl Lorom<'_> {
     }
 }
 
+pub struct ImportedContent {
+    pub content: Content,
+    pub places: Places,
+}
+
 pub struct Places {
     pub intro: intro::Places,
     pub projectile: projectile::Places,
@@ -125,7 +130,7 @@ impl Places {
     }
 }
 
-pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
+pub fn content(image: &Rom) -> Result<ImportedContent, Refused> {
     let rom = image.lorom();
     let rooms = rom.rooms()?;
     let station = required_station(&rooms)?;
@@ -158,10 +163,10 @@ pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
         clips: samus_art.clips,
         standing: samus_art.standing_sources,
     };
-    Ok((
-        assets,
-        Places::imported(placed_intro.places, places, samus_sources),
-    ))
+    Ok(ImportedContent {
+        content: assets,
+        places: Places::imported(placed_intro.places, places, samus_sources),
+    })
 }
 
 #[cfg(test)]

@@ -11,7 +11,7 @@ fn pinned_rom_content_round_trips_through_the_runtime_codec() {
     use data::assets::Content;
 
     let image = crate::rom::required_rom();
-    let (imported, _) = content(&image).unwrap();
+    let imported = content(&image).unwrap().content;
     imported.validate().unwrap();
     let encoded = canonical::try_to_bytes(&imported).unwrap();
     let decoded = canonical::from_bytes::<Content>(&encoded).unwrap();
@@ -76,7 +76,7 @@ fn pinned_rom_samus_art_round_trips_through_the_runtime_codec() {
 #[ignore = "player ROM"]
 fn imports_the_six_actor_program_families_with_their_content() {
     let image = crate::rom::required_rom();
-    let (assets, _) = content(&image).unwrap();
+    let assets = content(&image).unwrap().content;
     let looks = &assets.looks;
     assert_ne!(
         looks.door_program.entry(DoorVariant::DoorRight),
@@ -128,6 +128,6 @@ fn imports_the_six_actor_program_families_with_their_content() {
             .shaft
             .overlays
             .iter()
-            .any(|(key, art)| key == shows && !art.pieces().is_empty())
+            .any(|overlay| &overlay.figure == shows && !overlay.drawing.pieces().is_empty())
     );
 }

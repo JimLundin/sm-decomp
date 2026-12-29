@@ -20,9 +20,15 @@ pub struct RotationSample {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct OverlayDrawing {
+    pub figure: FigureId,
+    pub drawing: crate::spritemap::SpriteFigure,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Shaft {
     pub overlay: TileSheet,
-    pub overlays: [(FigureId, crate::spritemap::SpriteFigure); 2],
+    pub overlays: [OverlayDrawing; 2],
     pub overlay_radius: u16,
     pub platform: [[PlatformTile; 4]; 2],
     #[serde(with = "serde_big_array::BigArray")]
@@ -40,8 +46,8 @@ impl Shaft {
     }
 
     pub fn overlay_figure(&self, id: FigureId) -> Option<&crate::spritemap::SpriteFigure> {
-        let mut drawings = self.overlays.iter().filter(|&&(figure, _)| figure == id);
-        let (_, drawing) = drawings.next()?;
+        let mut drawings = self.overlays.iter().filter(|overlay| overlay.figure == id);
+        let OverlayDrawing { drawing, .. } = drawings.next()?;
         if drawings.next().is_none() && !drawing.pieces().is_empty() {
             Some(drawing)
         } else {

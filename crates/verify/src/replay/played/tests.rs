@@ -54,7 +54,7 @@ fn decoded_cartridge_and_import_admit_the_same_production_inputs() {
 
     let path = std::env::var_os("SM_ROM").unwrap();
     let rom = crate::replay::cartridge::open(std::path::Path::new(&path)).unwrap();
-    let (assets, _) = import::content(&rom).unwrap();
+    let assets = import::content(&rom).unwrap().content;
     let admit = |content| RoomAdmission::from_cartridge(content, RoomIntake::STATION).unwrap();
     let imported = admit(&assets);
     let loaded = data::cache::decode(&data::cache::encode(&assets).unwrap()).unwrap();

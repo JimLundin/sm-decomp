@@ -28,8 +28,10 @@ pub(crate) struct ContentWithPlaces {
 }
 
 pub(crate) fn with_places(rom: &Rom) -> Result<ContentWithPlaces, Outcome> {
-    let (assets, places) =
-        import::content(rom).map_err(|refused| data_failure(None, &refused.record))?;
+    let import::ImportedContent {
+        content: assets,
+        places,
+    } = import::content(rom).map_err(|refused| data_failure(None, &refused.record))?;
     let Some(file) = std::env::var_os("SM_CONTENT") else {
         return Ok(ContentWithPlaces { assets, places });
     };

@@ -138,7 +138,7 @@ fn figure(
     } else {
         Err(read.refused(Why::Layout))
     }?;
-    let (offset, figure) = family.part(read, at, 0)?;
+    let crate::figure::PlacedFigure { offset, figure } = family.part(read, at, 0)?;
     if offset.x != 0 || offset.y != 0 {
         Err(read.refused(Why::Layout))
     } else {

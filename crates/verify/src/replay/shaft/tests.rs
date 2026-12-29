@@ -4,6 +4,7 @@ use super::{
     Wrapping, X, Y, actual, expected, pad_and_cover,
 };
 use crate::replay::result::Outcome;
+use actors::shaft::pad::PadFrame;
 
 fn write(wram: &mut [u8], at: u16, value: u16) {
     let index = usize::from(at);
@@ -21,8 +22,14 @@ fn the_pad_and_the_cover_are_read_from_their_slots_and_hold_her() {
     write(&mut wram, HOLD + 0x22, 2);
     write(&mut wram, SPRITEMAP + 0x22, SECOND_LOOK);
     let program = PadProgram::new(
-        (AlternatingLook::First, Frames::ONE),
-        [(AlternatingLook::Second, Frames::of::<3>())],
+        PadFrame {
+            look: AlternatingLook::First,
+            hold: Frames::ONE,
+        },
+        [PadFrame {
+            look: AlternatingLook::Second,
+            hold: Frames::of::<3>(),
+        }],
     );
     write(&mut wram, ID + 0x20, COVER);
     write(&mut wram, X + 0x20, 128);
@@ -71,7 +78,10 @@ fn equal_art_does_not_hide_a_different_pad_row_or_hold() {
     write(&mut wram, INSTRUCTION, 0xa295);
     write(&mut wram, SPRITEMAP, FIRST_LOOK);
     write(&mut wram, HOLD, 2);
-    let show = (AlternatingLook::First, Frames::of::<3>());
+    let show = PadFrame {
+        look: AlternatingLook::First,
+        hold: Frames::of::<3>(),
+    };
     let program = PadProgram::new(show, [show]);
     let held = pad_and_cover(&wram, &program).unwrap();
     let observed = actual(&held, &program).unwrap();

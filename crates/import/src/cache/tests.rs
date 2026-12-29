@@ -7,7 +7,7 @@ fn pinned_rom_installation_reads_back_and_replaces_a_damaged_cache() {
     let directory = tempfile::tempdir().unwrap();
     let file = directory.path().join("cache").join("test.sm-content");
     let rom = crate::rom::required_rom();
-    let (assets, _) = crate::content(&rom).unwrap();
+    let assets = crate::content(&rom).unwrap().content;
     install(&rom, &file).unwrap();
     let loaded = cache::load(&file).unwrap();
     assert!(assets.eq(&loaded));

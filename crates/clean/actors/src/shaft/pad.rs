@@ -17,6 +17,12 @@ const ONE_PIXEL: Px = Wrapping(1);
 
 const FIRST_ROW: StepIndex = StepIndex(0);
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PadFrame {
+    pub look: AlternatingLook,
+    pub hold: Frames,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PadProgram(
     #[serde(deserialize_with = "PadProgram::read_rows")] Program<Clip<AlternatingLook>>,
@@ -37,13 +43,10 @@ impl PadProgram {
     }
 
     #[must_use]
-    pub fn new(
-        first: (AlternatingLook, Frames),
-        rest: impl IntoIterator<Item = (AlternatingLook, Frames)>,
-    ) -> Self {
+    pub fn new(first: PadFrame, rest: impl IntoIterator<Item = PadFrame>) -> Self {
         let shows = core::iter::once(first)
             .chain(rest)
-            .map(|(look, hold)| clip::show(look, hold));
+            .map(|frame| clip::show(frame.look, frame.hold));
         Self(Program(shows.chain([Step::Goto(FIRST_ROW)]).collect()))
     }
 
