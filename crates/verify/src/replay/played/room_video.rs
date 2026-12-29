@@ -453,7 +453,7 @@ enum RoomVideoField {
     ShaftOverlayPrepared,
     ShaftOverlayPublished,
     ShaftEffectsFirst,
-    ShaftOverlayAfterEffects,
+    OverlayAfterEffects,
 }
 
 impl core::fmt::Display for RoomVideoField {
@@ -466,7 +466,7 @@ impl core::fmt::Display for RoomVideoField {
             Self::ShaftOverlayPrepared => "room-video.shaft-overlay-prepared",
             Self::ShaftOverlayPublished => "room-video.shaft-overlay-published",
             Self::ShaftEffectsFirst => "room-video.shaft-effects-first",
-            Self::ShaftOverlayAfterEffects => "room-video.shaft-overlay-after-effects",
+            Self::OverlayAfterEffects => "room-video.shaft-overlay-after-effects",
         })
     }
 }
@@ -1025,7 +1025,7 @@ fn shaft_draw(picture: Picture, overlay_pieces: u8) -> ShaftPublication {
             slots: usize::from(slot)..usize::from(slot).saturating_add(1),
         }),
         Picture::Overlay { slot } => ShaftPublication::Sprites(ShaftDraw {
-            field: RoomVideoField::ShaftOverlayAfterEffects,
+            field: RoomVideoField::OverlayAfterEffects,
             lane: Lane::Prepared,
             kind: ShaftSprite::Overlay,
             slots: usize::from(slot)..usize::from(slot).saturating_add(usize::from(overlay_pieces)),
