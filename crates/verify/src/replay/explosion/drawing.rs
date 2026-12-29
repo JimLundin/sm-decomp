@@ -182,22 +182,16 @@ fn scene_fields(
     content: &Station,
 ) -> Result<Vec<Observation>, Outcome> {
     let shown = state.model.scene.stage;
-    let mut fields = Vec::new();
-    if let ExplosionStage::Pending(dark) = shown {
-        fields.push(quantity("dark", u16::from(dark.get())));
-    }
-    match output {
-        Some(observed) => {
-            if !matches!(shown, ExplosionStage::Pending(_)) {
-                fields.extend(drawn(state, content)?);
-            }
-            fields.push(ordered_requests(&observed.scene.events)?);
-        }
-        None => {
-            fields.push(ordered_requests(&[])?);
-        }
-    }
-    Ok(fields)
+    let leading = match (shown, output) {
+        (ExplosionStage::Pending(dark), _) => Vec::from([quantity("dark", u16::from(dark.get()))]),
+        (_, Some(_)) => drawn(state, content)?,
+        (_, None) => Vec::new(),
+    };
+    let requests = match output {
+        Some(observed) => ordered_requests(&observed.scene.events)?,
+        None => ordered_requests(&[])?,
+    };
+    Ok(leading.into_iter().chain([requests]).collect())
 }
 
 fn ordered_requests(source: &[SceneEvent]) -> Result<Observation, Outcome> {
