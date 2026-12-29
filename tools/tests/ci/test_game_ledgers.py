@@ -90,7 +90,7 @@ def test_a_decision_is_a_branch_a_loop_an_arm_or_a_comparison() -> None:
 def test_the_platform_is_the_loader_the_loop_the_encoders_and_the_outputs() -> (
     None
 ):
-    inside = "lib.rs content/rooms.rs frame/bus.rs world.rs exact/oam.rs"
+    inside = "lib.rs content/rooms.rs production/systems/bus.rs world.rs exact/oam.rs"
     outputs = (
         "commit.rs intent.rs state/video.rs state/video_flags.rs state/sram.rs"
     )
