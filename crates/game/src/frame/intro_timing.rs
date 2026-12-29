@@ -324,13 +324,7 @@ impl Receiver<'_> {
         encounter: types::Parity,
         turn: &scenes::intro::IntroRoomContext<'_>,
     ) -> Result<scenes::intro::IntroRoomTurned<Picture>, intro::Fault> {
-        let returning = scenes::intro::return_dissolve(
-            turn.report
-                .events
-                .iter()
-                .copied()
-                .filter_map(flashback_request),
-        );
+        let returning = scenes::intro::return_dissolve(&flashback_requests(turn.report));
         let presentation = self.actors.battle.as_ref().map(|battle| FightDraws {
             encounter: battle.encounter_draw.clone(),
             weapons: battle.weapon_draws.clone(),
@@ -470,6 +464,15 @@ fn fight_turned(
             },
         },
     }
+}
+
+fn flashback_requests(report: &scenes::intro::IntroReport) -> Vec<scenes::intro::FlashbackRequest> {
+    report
+        .events
+        .iter()
+        .copied()
+        .filter_map(flashback_request)
+        .collect()
 }
 
 const fn flashback_request(event: IntroEvent) -> Option<scenes::intro::FlashbackRequest> {
