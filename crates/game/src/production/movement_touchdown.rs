@@ -119,12 +119,14 @@ impl play::TouchdownReceivers for TouchdownPublications<'_> {
     ) -> Result<(), Self::Refusal> {
         let cleared = moves
             .landing_atmosphere(self.input.graphics_area, completed)
-            .map_err(|UnsupportedAir| {
-                ProductionFault::Unsupported(Unsupported::MovementTouchdownAir)
-            })?;
+            .map_err(unsupported_air)?;
         self.publications
             .ordered
             .extend(cleared.map(Publication::Graphics));
         Ok(())
     }
+}
+
+const fn unsupported_air(UnsupportedAir: UnsupportedAir) -> ProductionFault {
+    ProductionFault::Unsupported(Unsupported::MovementTouchdownAir)
 }
