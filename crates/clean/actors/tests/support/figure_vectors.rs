@@ -113,12 +113,11 @@ pub(crate) struct FigureVector {
     #[serde(rename = "source")]
     pub _source: Source,
     pub entries: Vec<String>,
-    #[serde(flatten)]
     case: FigureCase,
 }
 
 #[derive(Deserialize)]
-#[serde(untagged)]
+#[serde(rename_all = "snake_case")]
 enum FigureCase {
     Steam(SteamVector),
     Door(DoorVector),
@@ -541,12 +540,11 @@ pub(crate) struct MultipartVector {
     #[serde(rename = "source")]
     pub _source: Source,
     pub entries: Vec<String>,
-    #[serde(flatten)]
     case: MultipartCase,
 }
 
 #[derive(Deserialize)]
-#[serde(untagged)]
+#[serde(rename_all = "snake_case")]
 enum MultipartCase {
     Window(WindowVector),
     Draw(PartDrawVector),
