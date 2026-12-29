@@ -41,13 +41,14 @@ pub(super) fn draw(
         .figures
         .iter()
         .flat_map(|part| art.of(part.figure).pieces())
-        .map(|piece| {
-            let original = attributes(piece.look);
-            let look = data::spritemap::SpriteAttributes {
-                palette: layout.colours.number(),
-                ..original
-            };
-            TimerSprite(look.word())
-        })
+        .map(|piece| timer_sprite(piece, layout.colours))
         .collect())
+}
+
+fn timer_sprite(piece: &render::sprite::SpritePiece, colours: hud::SpriteColourSet) -> TimerSprite {
+    let look = data::spritemap::SpriteAttributes {
+        palette: colours.number(),
+        ..attributes(piece.look)
+    };
+    TimerSprite(look.word())
 }
