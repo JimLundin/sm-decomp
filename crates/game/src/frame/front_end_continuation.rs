@@ -56,7 +56,7 @@ impl Continuation {
         boot: scenes::boot::Rules,
     ) -> Result<(), Fault> {
         if !Video::has_valid_image(video)
-            || matches!(&content.scenes.actors, Some(art) if !art.encounter.scene.accepts_brain())
+            || matches!(content.scenes.actors.as_ref(), Some(art) if !art.encounter.scene.accepts_brain())
         {
             Err(Fault::CheckpointContent)
         } else {
@@ -136,7 +136,7 @@ impl Actors {
     }
 
     fn validate_content(&self, content: &ActorsContent) -> Result<(), Fault> {
-        if matches!(&self.battle, Some(battle) if !content.pad.accepts_phase(battle.playback.phase())
+        if matches!(self.battle.as_ref(), Some(battle) if !content.pad.accepts_phase(battle.playback.phase())
                 || !scenes::flashback::admits(&battle.encounter, &content.encounter.scene))
         {
             Err(Fault::CheckpointContent)
@@ -192,7 +192,7 @@ fn validate_encounter(
     content: &ActorsContent,
 ) -> Result<(), Fault> {
     if !encounter.can_accept_playback(&content.pad)
-        || !matches!(&content.discovery, Some(discovery) if discovery.accepts_state(encounter.encounter()))
+        || !matches!(content.discovery.as_ref(), Some(discovery) if discovery.accepts_state(encounter.encounter()))
     {
         Err(Fault::CheckpointContent)
     } else {
