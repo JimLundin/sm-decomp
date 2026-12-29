@@ -40,12 +40,12 @@ enum Drawing {
     Published,
 }
 
-impl Drawing {
-    const fn field(self) -> &'static str {
-        match self {
+impl core::fmt::Display for Drawing {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        formatter.write_str(match self {
             Self::Prepared => "ridley.warning.clock.prepared",
             Self::Published => "ridley.warning.clock.published",
-        }
+        })
     }
 }
 
@@ -192,7 +192,7 @@ fn project(
         .map(|&at| context.slot_art(&scene, at, projection))
         .collect::<Result<Vec<SlotArt>, Outcome>>()?;
     let drawn = Observation {
-        field: projection.phase.field().into(),
+        field: projection.phase.to_string(),
         bytes: shown
             .iter()
             .flat_map(|slot| slot.drawing.iter().copied())
