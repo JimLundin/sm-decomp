@@ -1,20 +1,20 @@
 # Fade and bands are complete carried state together with colour.
-# Peak is present during brightening. Band positions run dim to bright.
+# A brightening fade carries its peak. Band positions run dim to bright.
 
 [[vector]]
 id = "R-bright-edge"
 source = "recorded"
 entries = ["HazeBrightens"]
-before = { colour = "blue", fade = "brightening", bands = [0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], peak = 15 }
-after = { colour = "blue", fade = "brightening", bands = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], peak = 16 }
+before = { colour = "blue", fade = { Brightening = 15 }, bands = [0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] }
+after = { colour = "blue", fade = { Brightening = 16 }, bands = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
 output = { bands = "replace", backdrop = "black", third_background = "Excluded" }
 
 [[vector]]
 id = "R-reaches-steady"
 source = "recorded"
 entries = ["HazeSettles"]
-before = { colour = "blue", fade = "brightening", bands = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], peak = 16 }
-after = { colour = "blue", fade = "steady", bands = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
+before = { colour = "blue", fade = { Brightening = 16 }, bands = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
+after = { colour = "blue", fade = "Steady", bands = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
 output = { bands = "retain", backdrop = "black", third_background = "Excluded" }
 continues = "R-bright-edge"
 
@@ -22,8 +22,8 @@ continues = "R-bright-edge"
 id = "R-steady"
 source = "recorded"
 entries = ["HazeHolds"]
-before = { colour = "blue", fade = "steady", bands = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
-after = { colour = "blue", fade = "steady", bands = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
+before = { colour = "blue", fade = "Steady", bands = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
+after = { colour = "blue", fade = "Steady", bands = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
 output = { bands = "retain", backdrop = "black", third_background = "Excluded" }
 continues = "R-reaches-steady"
 
@@ -31,16 +31,16 @@ continues = "R-reaches-steady"
 id = "C-early-ramp"
 source = "constructed"
 entries = ["HazeBrightens"]
-before = { colour = "red", fade = "brightening", peak = 0, bands = [12, 0, 7, 4, 8, 2, 3, 1, 2, 4, 15, 9, 9, 10, 11, 5] }
-after = { colour = "red", fade = "brightening", peak = 1, bands = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
+before = { colour = "red", fade = { Brightening = 0 }, bands = [12, 0, 7, 4, 8, 2, 3, 1, 2, 4, 15, 9, 9, 10, 11, 5] }
+after = { colour = "red", fade = { Brightening = 1 }, bands = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
 output = { bands = "replace", backdrop = "black", third_background = "Excluded" }
 
 [[vector]]
 id = "C-one-step"
 source = "constructed"
 entries = ["HazeBrightens"]
-before = { colour = "red", fade = "brightening", peak = 1, bands = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
-after = { colour = "red", fade = "brightening", peak = 2, bands = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] }
+before = { colour = "red", fade = { Brightening = 1 }, bands = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
+after = { colour = "red", fade = { Brightening = 2 }, bands = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] }
 output = { bands = "replace", backdrop = "black", third_background = "Excluded" }
 continues = "C-early-ramp"
 
@@ -48,23 +48,23 @@ continues = "C-early-ramp"
 id = "C-same-green-levels"
 source = "constructed"
 entries = ["HazeBrightens"]
-before = { colour = "green", fade = "brightening", peak = 7, bands = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7] }
-after = { colour = "green", fade = "brightening", peak = 8, bands = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7] }
+before = { colour = "green", fade = { Brightening = 7 }, bands = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7] }
+after = { colour = "green", fade = { Brightening = 8 }, bands = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7] }
 output = { bands = "replace", backdrop = "black", third_background = "Excluded" }
 
 [[vector]]
 id = "C-restored-settle"
 source = "constructed"
 entries = ["HazeSettles"]
-before = { colour = "green", fade = "brightening", peak = 16, bands = [12, 0, 7, 4, 8, 2, 3, 1, 2, 4, 15, 9, 9, 10, 11, 5] }
-after = { colour = "green", fade = "steady", bands = [12, 0, 7, 4, 8, 2, 3, 1, 2, 4, 15, 9, 9, 10, 11, 5] }
+before = { colour = "green", fade = { Brightening = 16 }, bands = [12, 0, 7, 4, 8, 2, 3, 1, 2, 4, 15, 9, 9, 10, 11, 5] }
+after = { colour = "green", fade = "Steady", bands = [12, 0, 7, 4, 8, 2, 3, 1, 2, 4, 15, 9, 9, 10, 11, 5] }
 output = { bands = "retain", backdrop = "black", third_background = "Excluded" }
 
 [[vector]]
 id = "C-restored-hold"
 source = "constructed"
 entries = ["HazeHolds"]
-before = { colour = "green", fade = "steady", bands = [12, 0, 7, 4, 8, 2, 3, 1, 2, 4, 15, 9, 9, 10, 11, 5] }
-after = { colour = "green", fade = "steady", bands = [12, 0, 7, 4, 8, 2, 3, 1, 2, 4, 15, 9, 9, 10, 11, 5] }
+before = { colour = "green", fade = "Steady", bands = [12, 0, 7, 4, 8, 2, 3, 1, 2, 4, 15, 9, 9, 10, 11, 5] }
+after = { colour = "green", fade = "Steady", bands = [12, 0, 7, 4, 8, 2, 3, 1, 2, 4, 15, 9, 9, 10, 11, 5] }
 output = { bands = "retain", backdrop = "black", third_background = "Excluded" }
 continues = "C-restored-settle"
