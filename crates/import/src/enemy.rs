@@ -317,8 +317,8 @@ impl SpeciesTable {
     }
 
     #[must_use]
-    pub fn get(&self, id: SpeciesId) -> Option<&Species> {
-        self.species.get(usize::from(id.0))
+    pub fn get(&self, SpeciesId(index): SpeciesId) -> Option<&Species> {
+        self.species.get(usize::from(index))
     }
 }
 

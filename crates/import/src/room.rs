@@ -41,8 +41,8 @@ impl RoomMap {
     }
 
     #[must_use]
-    pub fn key(&self, id: RoomId) -> Option<RoomKey> {
-        self.keys.get(usize::from(id.0)).copied()
+    pub fn key(&self, RoomId(index): RoomId) -> Option<RoomKey> {
+        self.keys.get(usize::from(index)).copied()
     }
 
     #[must_use]
@@ -266,8 +266,8 @@ impl Rooms {
     }
 
     #[must_use]
-    pub fn get(&self, id: RoomId) -> Option<&Room> {
-        self.rooms.get(usize::from(id.0))
+    pub fn get(&self, RoomId(index): RoomId) -> Option<&Room> {
+        self.rooms.get(usize::from(index))
     }
 }
 
