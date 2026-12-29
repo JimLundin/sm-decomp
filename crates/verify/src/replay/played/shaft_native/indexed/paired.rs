@@ -358,30 +358,8 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
             None
         };
         let _ = turn.fields(&mut run)?;
-        if let Some(HallSeed { video, station }) = prior {
-            let selected = Selection::at(run.witnesses, &turn)?;
-            check_hall_publication(
-                super::HeldHall {
-                    video: &video,
-                    station: &station,
-                },
-                &run,
-                &turn,
-                selected.writer,
-            )?;
-            let retained = usize::from(run.witnesses.shaft()?.locked_prefix);
-            let super::PictureRead {
-                native: physical, ..
-            } = picture(
-                super::PictureVideos {
-                    produced: run.view()?.video,
-                    held: &video,
-                },
-                &turn,
-                &selected,
-                retained,
-            )?;
-            checked_pictures = checked_pictures.saturating_add(physical.len());
+        if let Some(held) = prior {
+            checked_pictures = checked_pictures.saturating_add(hall_picture(&run, &turn, held)?);
         }
         if cut == 224 {
             let front = FrontScrollEvidence::start(
@@ -392,6 +370,37 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
         }
         cursor.finish(current);
     }
+    report_shaft_pair(run, checked_pictures)
+}
+
+fn hall_picture(run: &Run<'_>, turn: &Turn<'_>, held: HallSeed) -> Result<usize, Outcome> {
+    let HallSeed { video, station } = held;
+    let selected = Selection::at(run.witnesses, turn)?;
+    check_hall_publication(
+        super::HeldHall {
+            video: &video,
+            station: &station,
+        },
+        run,
+        turn,
+        selected.writer,
+    )?;
+    let retained = usize::from(run.witnesses.shaft()?.locked_prefix);
+    let super::PictureRead {
+        native: physical, ..
+    } = picture(
+        super::PictureVideos {
+            produced: run.view()?.video,
+            held: &video,
+        },
+        turn,
+        &selected,
+        retained,
+    )?;
+    Ok(physical.len())
+}
+
+fn report_shaft_pair(run: Run<'_>, checked_pictures: usize) -> Result<(), Outcome> {
     let pair = run.paired_gameplay.expect("shaft pair admitted at cut 224");
     let front = pair.front.expect("combined discarded writers");
     (if pair.ordinary_turns != 0
