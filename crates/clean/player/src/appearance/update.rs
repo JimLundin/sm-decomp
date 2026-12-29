@@ -309,7 +309,7 @@ fn palette_pulse(
     match pulse(count, observed.pulse, inputs, content.pulse_colours()) {
         Ok(pulsed) => PalettePulse {
             pulse: pulsed,
-            outcome: Some(Ok(Pulsed)),
+            outcome: Some(Ok(Pulsed::Hurt)),
         },
         Err(unrecognized) => PalettePulse {
             pulse: held,
