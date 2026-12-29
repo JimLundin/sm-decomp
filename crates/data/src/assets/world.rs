@@ -175,13 +175,12 @@ impl Room {
         }
     }
 
-    fn enemy_tile_sources(&self) -> Vec<EnemyTileSource> {
+    fn enemy_tile_sources(&self) -> impl Iterator<Item = EnemyTileSource> {
         self.conditional
             .iter()
             .map(|entry| &entry.version)
             .chain(std::iter::once(&self.default))
             .flat_map(Version::enemy_tile_sources)
-            .collect()
     }
 
     fn validate_sheets(&self, sheets: &EnemySheets) -> Result<(), Inconsistent> {
