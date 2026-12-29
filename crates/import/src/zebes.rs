@@ -102,7 +102,8 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Refused> {
         .as_array()
         .ok_or_else(|| read.refused(Why::Layout))?;
     let light = navigation_light(rom)?;
-    let effects = scene_effects(read, light.reference, light.effect)?;
+    let navigation_light = light.reference;
+    let effects = scene_effects(read, light)?;
     let scene = zebes_scene(read, drawings)?;
     let ship_map = SHIP_MAP_WINDOW
         .read(read.record("Zebes ship map"))?
@@ -125,7 +126,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Refused> {
                 .map(|drawing| (drawing.placement.picture, drawing.map))
                 .collect(),
             effects,
-            navigation_light: light.reference,
+            navigation_light,
         },
     })
 }
@@ -134,11 +135,7 @@ const ENGINE: ColourEffectRef = ColourEffectRef(1);
 const BRIGHT: ColourEffectRef = ColourEffectRef(2);
 const DIM: ColourEffectRef = ColourEffectRef(3);
 
-fn scene_effects(
-    read: Reader<'_>,
-    light: ColourEffectRef,
-    navigation: ColourEffect,
-) -> Result<EffectContent, Refused> {
+fn scene_effects(read: Reader<'_>, light: EffectEntry) -> Result<EffectContent, Refused> {
     let read_effect =
         |record, definition, shape, end| effect(read.record(record), definition, shape, end);
     let accent = read_effect(
@@ -154,12 +151,21 @@ fn scene_effects(
         Ending::Ends,
     )?;
     let dimming = read_effect("Zebes caption dimming", 0xe1b4, CAPTION_SHAPE, Ending::Ends)?;
-    Ok(EffectContent::from([
-        (ENGINE, accent),
-        (BRIGHT, brightening),
-        (DIM, dimming),
-        (light, navigation),
-    ]))
+    Ok(effect_content(Vec::from([
+        EffectEntry {
+            reference: ENGINE,
+            effect: accent,
+        },
+        EffectEntry {
+            reference: BRIGHT,
+            effect: brightening,
+        },
+        EffectEntry {
+            reference: DIM,
+            effect: dimming,
+        },
+        light,
+    ])))
 }
 
 fn zebes_scene(read: Reader<'_>, drawings: &[DecodedDrawing; 7]) -> Result<ZebesScene, Refused> {
@@ -215,13 +221,20 @@ fn caption_holds(read: Reader<'_>) -> Result<CaptionHolds, Refused> {
     })
 }
 
-pub struct NavigationLight {
+pub struct EffectEntry {
     pub reference: ColourEffectRef,
     pub effect: ColourEffect,
 }
 
-pub fn navigation_light(rom: Lorom<'_>) -> Result<NavigationLight, Refused> {
-    Ok(NavigationLight {
+pub fn effect_content(entries: Vec<EffectEntry>) -> EffectContent {
+    entries
+        .into_iter()
+        .map(|entry| (entry.reference, entry.effect))
+        .collect()
+}
+
+pub fn navigation_light(rom: Lorom<'_>) -> Result<EffectEntry, Refused> {
+    Ok(EffectEntry {
         reference: ColourEffectRef(4),
         effect: effect(
             Reader::new(rom, "station navigation light"),

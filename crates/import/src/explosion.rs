@@ -10,7 +10,7 @@ use data::assets::explosion::{
     SkyContent, SpacePalette, SpriteColourRow, SpriteDrawing, Station, StationFlashStyle,
     StationMap,
 };
-use data::assets::zebes::{ColourEffectRef, EffectContent};
+use data::assets::zebes::ColourEffectRef;
 use enum_map::enum_map;
 use types::program::{Frames, Program, Step, StepIndex, Times};
 
@@ -365,7 +365,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Station, Refused> {
             plane_tiles,
             sprite_tiles: sheet_tiles,
             palette,
-            effects: EffectContent::from([(light.reference, light.effect)]),
+            effects: crate::zebes::effect_content(Vec::from([light])),
         },
     })
 }
