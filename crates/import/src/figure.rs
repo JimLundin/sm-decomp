@@ -51,17 +51,21 @@ impl ContactFamily {
     fn boxes(&mut self, read: Reader<'_>, at: Place) -> Result<Vec<ContactBoxOffsets>, Refused> {
         let count = usize::from(read.word(at)?);
         in_bank(read, at, count, BOX_BYTES)?;
-        (0..count)
-            .map(|i| {
-                let row = read.advance(at, i.saturating_mul(BOX_BYTES).saturating_add(2))?;
-                let [left, top, right, bottom, touch, shot] = read.word_array(row)?;
-                let reactions =
-                    decode_reactions(touch, shot).ok_or_else(|| read.refused(Why::Unknown))?;
-                self.agree(read, reactions)?;
-                ContactBoxOffsets::try_from([left, top, right, bottom].map(u16::cast_signed))
-                    .map_err(|_| read.refused(Why::Range))
-            })
-            .collect()
+        (0..count).map(|i| self.contact_box(read, at, i)).collect()
+    }
+
+    fn contact_box(
+        &mut self,
+        read: Reader<'_>,
+        at: Place,
+        i: usize,
+    ) -> Result<ContactBoxOffsets, Refused> {
+        let row = read.advance(at, i.saturating_mul(BOX_BYTES).saturating_add(2))?;
+        let [left, top, right, bottom, touch, shot] = read.word_array(row)?;
+        let reactions = decode_reactions(touch, shot).ok_or_else(|| read.refused(Why::Unknown))?;
+        self.agree(read, reactions)?;
+        ContactBoxOffsets::try_from([left, top, right, bottom].map(u16::cast_signed))
+            .map_err(|_| read.refused(Why::Range))
     }
 
     fn agree(

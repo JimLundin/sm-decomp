@@ -21,6 +21,21 @@ pub fn shaft_burst(rom: Lorom<'_>) -> Result<ShaftBurst, Refused> {
     })
 }
 
+fn picture(
+    read: Reader<'_>,
+    list: &mut FrameList,
+    sheet: &mut SheetBuilder,
+) -> Result<Picture, Refused> {
+    let frame = list.frame(read)?;
+    let hold = frame.duration(read)?;
+    let id = sheet.drawing(read, frame.picture)?;
+    let sprites = sheet
+        .get(id)
+        .ok_or_else(|| read.refused(Why::Unknown))?
+        .clone();
+    Ok(Picture { hold, sprites })
+}
+
 fn finite_clip<const N: usize>(
     read: Reader<'_>,
     start: Place,
@@ -28,16 +43,7 @@ fn finite_clip<const N: usize>(
 ) -> Result<[Picture; N], Refused> {
     let mut list = FrameList::new(start, 0, SPRITEMAP_BANK);
     let pictures = (0..N)
-        .map(|_| {
-            let frame = list.frame(read)?;
-            let hold = frame.duration(read)?;
-            let id = sheet.drawing(read, frame.picture)?;
-            let sprites = sheet
-                .get(id)
-                .ok_or_else(|| read.refused(Why::Unknown))?
-                .clone();
-            Ok(Picture { hold, sprites })
-        })
+        .map(|_| picture(read, &mut list, sheet))
         .collect::<Result<Vec<Picture>, Refused>>()?;
     match read.word(list.place())? {
         DELETE => pictures.try_into().map_err(|_| read.refused(Why::Layout)),
