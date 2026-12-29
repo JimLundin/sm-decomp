@@ -1,5 +1,5 @@
 format = 1
-index_sha256 = "2636fd12d8d9612acc36f8c801168614ed4f033a44ad5ef95444e866c7cc7db6"
+index_sha256 = "702cc9134d6af9c5db9d7b4249342b2fec80cdd841f5ed766f557e0fd4bcc8e3"
 
 [[case]]
 id = "movement/D-inherited-cut"
