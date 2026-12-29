@@ -5,6 +5,26 @@ use actors::door::DoorVariant;
 use actors::vent::puff::VentFacing;
 use types::program::Step;
 
+fn check_damaged_content(mut damaged: data::assets::Content) {
+    damaged.rooms.actors.species.swap(0, 1);
+    assert_eq!(
+        damaged.validate(),
+        Err(data::assets::InvalidContent::Species(
+            data::assets::actors::MORPH_BALL_EYE
+        )),
+    );
+    damaged.rooms.actors.species.swap(0, 1);
+    let &strip = damaged.standing_samus.uploads.keys().next().unwrap();
+    let _ = damaged.standing_samus.uploads.remove(&strip);
+    let damaged_bytes = canonical::try_to_bytes(&damaged).unwrap();
+    assert_eq!(
+        canonical::from_bytes::<data::assets::Content>(&damaged_bytes)
+            .unwrap()
+            .validate(),
+        Err(data::assets::InvalidContent::StandingStrip(strip)),
+    );
+}
+
 #[test]
 #[ignore = "player ROM"]
 fn pinned_rom_content_round_trips_through_the_runtime_codec() {
@@ -31,24 +51,7 @@ fn pinned_rom_content_round_trips_through_the_runtime_codec() {
         Some(canonical::DecodeError::UnexpectedEnd),
     );
 
-    let mut damaged = decoded;
-    damaged.rooms.actors.species.swap(0, 1);
-    assert_eq!(
-        damaged.validate(),
-        Err(data::assets::InvalidContent::Species(
-            data::assets::actors::MORPH_BALL_EYE
-        )),
-    );
-    damaged.rooms.actors.species.swap(0, 1);
-    let &strip = damaged.standing_samus.uploads.keys().next().unwrap();
-    let _ = damaged.standing_samus.uploads.remove(&strip);
-    let damaged_bytes = canonical::try_to_bytes(&damaged).unwrap();
-    assert_eq!(
-        canonical::from_bytes::<Content>(&damaged_bytes)
-            .unwrap()
-            .validate(),
-        Err(data::assets::InvalidContent::StandingStrip(strip)),
-    );
+    check_damaged_content(decoded);
 }
 
 #[test]
@@ -69,6 +72,33 @@ fn pinned_rom_samus_art_round_trips_through_the_runtime_codec() {
         decoded,
         (body, standing),
         "decoded Samus art differs from direct import"
+    );
+}
+
+fn check_shaft_programs(assets: &data::assets::Content) {
+    let looks = &assets.looks;
+    assert_eq!(
+        looks
+            .shaft_vents
+            .programs
+            .for_facing(VentFacing::Left)
+            .rows()
+            .steps()
+            .len(),
+        9
+    );
+    assert_eq!(looks.pad_program.rows().steps().len(), 3);
+    let Some(Step::Show { shows, .. }) = looks.overlay_program.rows().steps().first() else {
+        panic!("missing overlay show");
+    };
+    assert!(
+        assets
+            .ceres
+            .graphics
+            .shaft
+            .overlays
+            .iter()
+            .any(|overlay| &overlay.figure == shows && !overlay.drawing.pieces().is_empty())
     );
 }
 
@@ -107,27 +137,5 @@ fn imports_the_six_actor_program_families_with_their_content() {
             .count(),
         20
     );
-    assert_eq!(
-        looks
-            .shaft_vents
-            .programs
-            .for_facing(VentFacing::Left)
-            .rows()
-            .steps()
-            .len(),
-        9
-    );
-    assert_eq!(looks.pad_program.rows().steps().len(), 3);
-    let Some(Step::Show { shows, .. }) = looks.overlay_program.rows().steps().first() else {
-        panic!("missing overlay show");
-    };
-    assert!(
-        assets
-            .ceres
-            .graphics
-            .shaft
-            .overlays
-            .iter()
-            .any(|overlay| &overlay.figure == shows && !overlay.drawing.pieces().is_empty())
-    );
+    check_shaft_programs(&assets);
 }
