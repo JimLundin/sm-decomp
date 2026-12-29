@@ -38,6 +38,12 @@ pub struct State {
     pub colours: Palette,
 }
 
+impl State {
+    pub(crate) fn show(&mut self, intro: IntroState) {
+        self.intro = intro;
+    }
+}
+
 pub fn begins(language: Language) -> Result<State, UnsupportedLanguage> {
     let intro = IntroState {
         stage: IntroStage::Begins,
