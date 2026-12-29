@@ -7,13 +7,10 @@ use types::{Hitbox, Pair, Px, Radius};
 use crate::population::roster::HerPresence;
 use crate::slots::{self, Placement, Slots, TurnOrder, Turned};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct ShutterCapacity;
-
-impl core::fmt::Display for ShutterCapacity {
-    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        formatter.write_str("the population holds more Shutter entries than their slots")
-    }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub(crate) enum ShutterError {
+    #[error("the population holds more Shutter entries than their slots")]
+    Capacity,
 }
 
 const SHUTTER_SLOTS: usize = 1;
@@ -88,13 +85,13 @@ impl ShutterSlots {
         }
     }
 
-    pub(crate) fn admit(centres: Vec<Pair<Px>>) -> Result<Self, ShutterCapacity> {
+    pub(crate) fn admit(centres: Vec<Pair<Px>>) -> Result<Self, ShutterError> {
         Self::holding(centres.into_iter().map(Shutter::placed).collect())
     }
 
-    fn holding(occupants: Vec<Shutter>) -> Result<Self, ShutterCapacity> {
+    fn holding(occupants: Vec<Shutter>) -> Result<Self, ShutterError> {
         if occupants.len() > SHUTTER_SLOTS {
-            Err(ShutterCapacity)
+            Err(ShutterError::Capacity)
         } else {
             let mut slots = Self::empty().slots();
             slots.replace(occupants);
@@ -124,7 +121,7 @@ impl ShutterSlots {
 }
 
 impl TryFrom<Vec<Shutter>> for ShutterSlots {
-    type Error = ShutterCapacity;
+    type Error = ShutterError;
 
     fn try_from(occupants: Vec<Shutter>) -> Result<Self, Self::Error> {
         Self::holding(occupants)
