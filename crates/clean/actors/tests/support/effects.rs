@@ -38,8 +38,6 @@ pub(crate) fn resolve(offer: EffectOffer, cue: CueId) -> EffectOfferResult {
         .unwrap()
 }
 
-pub(crate) type Queues = BTreeMap<SoundGroup, CueQueue>;
-
 #[derive(Deserialize)]
 pub(crate) struct ReportRow {
     cue: CueId,
@@ -68,8 +66,8 @@ impl ReportRow {
 pub(crate) fn check_offers(
     offers: &[EffectOffer],
     reports: &[ReportRow],
-    before: &Queues,
-    after: &Queues,
+    before: &BTreeMap<SoundGroup, CueQueue>,
+    after: &BTreeMap<SoundGroup, CueQueue>,
 ) -> Vec<String> {
     let bank = EffectBank::new(ROWS).unwrap();
     let mut checkpoint = SenderCheckpoint::new(OfferCurrent::ENABLED);
