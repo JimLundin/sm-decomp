@@ -1,54 +1,71 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
+use std::sync::Arc;
 
 use crate::reader::{Refused, Why};
 use crate::rom::RomAddress;
 use data::assets::audio::{Envelope, Instrument, SampleId, SampleSource, TimbreId};
 use sha2::{Digest as _, Sha256};
 
-#[derive(Clone, Copy)]
-pub(super) struct Region<'rom> {
+#[derive(Clone)]
+pub(super) struct Region {
     pub(super) start: usize,
-    bytes: &'rom [u8],
+    block: Arc<Vec<u8>>,
+    window: Range<usize>,
 }
 
-impl Region<'_> {
-    pub(super) fn get<const N: usize>(self, at: usize) -> Result<[u8; N], Refused> {
-        self.slice(at..at.saturating_add(N))?
-            .bytes
-            .try_into()
-            .map_err(|_| pointer_fault())
+impl Region {
+    fn new(start: usize, bytes: Vec<u8>) -> Self {
+        let window = 0..bytes.len();
+        Self {
+            start,
+            block: Arc::new(bytes),
+            window,
+        }
     }
 
-    pub(super) fn offset(self, at: usize) -> Result<usize, Refused> {
+    fn bytes(&self) -> Option<&[u8]> {
+        self.block.get(self.window.clone())
+    }
+
+    pub(super) fn get<const N: usize>(&self, at: usize) -> Result<[u8; N], Refused> {
+        self.slice(at..at.saturating_add(N))?
+            .bytes()
+            .and_then(|bytes| bytes.try_into().ok())
+            .ok_or_else(pointer_fault)
+    }
+
+    pub(super) fn offset(&self, at: usize) -> Result<usize, Refused> {
         Ok(usize::from(u16::from_le_bytes(self.get(at)?)))
     }
 
-    pub(super) fn slice(self, range: Range<usize>) -> Result<Self, Refused> {
+    pub(super) fn slice(&self, range: Range<usize>) -> Result<Self, Refused> {
         self.bounded(range).ok_or_else(pointer_fault)
     }
 
-    fn bounded(self, range: Range<usize>) -> Option<Self> {
+    fn bounded(&self, range: Range<usize>) -> Option<Self> {
         let start = range.start.checked_sub(self.start)?;
         let end = range.end.checked_sub(self.start)?;
-        let bytes = self.bytes.get(start..end)?;
+        let _ = self.bytes()?.get(start..end)?;
         Some(Self {
             start: range.start,
-            bytes,
+            block: Arc::clone(&self.block),
+            window: self.window.start.saturating_add(start)..self.window.start.saturating_add(end),
         })
     }
 
-    pub(super) const fn end(self) -> usize {
-        self.start.saturating_add(self.bytes.len())
+    pub(super) const fn end(&self) -> usize {
+        self.start
+            .saturating_add(self.window.end.saturating_sub(self.window.start))
     }
 }
 
-pub(super) struct Reader<'rom> {
-    pub(super) region: Region<'rom>,
+pub(super) struct Reader {
+    pub(super) region: Region,
     pub(super) at: usize,
 }
 
-impl Reader<'_> {
+impl Reader {
     pub(super) fn take<const N: usize>(&mut self) -> Result<[u8; N], Refused> {
         let value = self.region.get(self.at)?;
         self.at = self.at.saturating_add(N);
@@ -56,49 +73,52 @@ impl Reader<'_> {
     }
 }
 
-pub(super) struct Upload<'rom> {
-    blocks: Vec<Region<'rom>>,
+#[derive(Clone)]
+pub(super) struct Upload {
+    blocks: Vec<Region>,
 }
 
-impl<'rom> Upload<'rom> {
+impl Upload {
     pub(super) fn read(
-        read: crate::reader::Reader<'rom>,
+        read: crate::reader::Reader<'_>,
         pointer: RomAddress,
     ) -> Result<Self, Refused> {
         let address = crate::rom::address_from_long(read.array(pointer)?);
         Self::parse(read.tail(address)?).map_err(|_| read.refused(Why::Layout))
     }
 
-    pub(super) fn parse(mut bytes: &'rom [u8]) -> Result<Self, Refused> {
-        let mut upload = Self { blocks: Vec::new() };
-        while let Some(rest) = upload.append(bytes)? {
-            bytes = rest;
-        }
-        Ok(upload)
+    pub(super) fn parse(bytes: &[u8]) -> Result<Self, Refused> {
+        Self { blocks: Vec::new() }.with_blocks(bytes)
     }
 
-    fn append(&mut self, bytes: &'rom [u8]) -> Result<Option<&'rom [u8]>, Refused> {
+    fn with_blocks(self, bytes: &[u8]) -> Result<Self, Refused> {
         let (&[lo, hi, dest_lo, dest_hi], tail) =
             bytes.split_first_chunk::<4>().ok_or_else(upload_fault)?;
-        let count = usize::from(u16::from_le_bytes([lo, hi]));
-        if count == 0 {
-            return Ok(None);
+        match usize::from(u16::from_le_bytes([lo, hi])) {
+            0 => Ok(self),
+            count => self.with_block(
+                usize::from(u16::from_le_bytes([dest_lo, dest_hi])),
+                count,
+                tail,
+            ),
         }
-        let start = usize::from(u16::from_le_bytes([dest_lo, dest_hi]));
+    }
+
+    fn with_block(self, start: usize, count: usize, tail: &[u8]) -> Result<Self, Refused> {
         let end = start.saturating_add(count);
         if end > 0x1_0000 || self.has_block_overlap(&(start..end)) {
             Err(upload_fault())
         } else {
             let (chunk, rest) = tail.split_at_checked(count).ok_or_else(upload_fault)?;
-            self.blocks.push(Region {
-                start,
-                bytes: chunk,
-            });
-            Ok(Some(rest))
+            let block = Region::new(start, chunk.to_vec());
+            Self {
+                blocks: self.blocks.into_iter().chain([block]).collect(),
+            }
+            .with_blocks(rest)
         }
     }
 
-    pub(super) fn slice(&self, range: Range<usize>) -> Result<Region<'rom>, Refused> {
+    pub(super) fn slice(&self, range: Range<usize>) -> Result<Region, Refused> {
         self.blocks
             .iter()
             .find_map(|block| block.bounded(range.clone()))
@@ -111,18 +131,18 @@ impl<'rom> Upload<'rom> {
             .any(|block| block.start < range.end && range.start < block.end())
     }
 
-    pub(super) fn block(&self, start: usize) -> Result<Region<'rom>, Refused> {
+    pub(super) fn block(&self, start: usize) -> Result<Region, Refused> {
         self.blocks
             .iter()
             .find(|block| block.start == start)
-            .copied()
+            .cloned()
             .ok_or_else(pointer_fault)
     }
 }
 
-pub(super) struct Resources<'rom, 'source> {
-    common: &'source Upload<'rom>,
-    area: &'source Upload<'rom>,
+pub(super) struct Resources {
+    common: Upload,
+    area: Upload,
     timbres: BTreeMap<u8, TimbreId>,
     sample_ids: BTreeMap<u8, SampleId>,
     pub(super) instruments: Vec<Instrument>,
@@ -137,11 +157,11 @@ const INSTRUMENT_ENTRY: usize = 6;
 const BLOCK_BYTES: usize = 9;
 const FRAMES_PER_BLOCK: u32 = 16;
 
-impl<'rom, 'source> Resources<'rom, 'source> {
-    pub(super) const fn new(common: &'source Upload<'rom>, area: &'source Upload<'rom>) -> Self {
+impl Resources {
+    pub(super) fn new(common: &Upload, area: &Upload) -> Self {
         Self {
-            common,
-            area,
+            common: common.clone(),
+            area: area.clone(),
             timbres: BTreeMap::new(),
             sample_ids: BTreeMap::new(),
             instruments: Vec::new(),
@@ -150,9 +170,13 @@ impl<'rom, 'source> Resources<'rom, 'source> {
     }
 
     pub(super) fn instrument(&mut self, index: u8) -> Result<TimbreId, Refused> {
-        if let Some(&id) = self.timbres.get(&index) {
-            return Ok(id);
+        match self.timbres.get(&index) {
+            Some(&id) => Ok(id),
+            None => self.new_instrument(index),
         }
+    }
+
+    fn new_instrument(&mut self, index: u8) -> Result<TimbreId, Refused> {
         let at = entry(INSTRUMENTS, DIRECTORY, index, INSTRUMENT_ENTRY)?;
         let [sample, attack_decay, sustain, gain, scale_hi, scale_lo] = self.read(at)?;
         if sample & 0x80 != 0 {
@@ -177,9 +201,13 @@ impl<'rom, 'source> Resources<'rom, 'source> {
     }
 
     fn sample(&mut self, index: u8) -> Result<SampleId, Refused> {
-        if let Some(&id) = self.sample_ids.get(&index) {
-            return Ok(id);
+        match self.sample_ids.get(&index) {
+            Some(&id) => Ok(id),
+            None => self.new_sample(index),
         }
+    }
+
+    fn new_sample(&mut self, index: u8) -> Result<SampleId, Refused> {
         let at = entry(DIRECTORY, SAMPLE_DATA, index, SAMPLE_ENTRY)?;
         let [start_lo, start_hi, loop_lo, loop_hi] = self.read(at)?;
         let start = usize::from(u16::from_le_bytes([start_lo, start_hi]));
@@ -197,21 +225,26 @@ impl<'rom, 'source> Resources<'rom, 'source> {
 
     fn read<const N: usize>(&self, at: usize) -> Result<[u8; N], Refused> {
         self.source(at..at.saturating_add(N))?
-            .bytes
-            .try_into()
-            .map_err(|_| resource_fault())
+            .bytes()
+            .and_then(|bytes| bytes.try_into().ok())
+            .ok_or_else(resource_fault)
     }
 
-    fn source(&self, range: Range<usize>) -> Result<Region<'rom>, Refused> {
+    fn source(&self, range: Range<usize>) -> Result<Region, Refused> {
         let at = range.start;
-        if let Some(block) = self
+        match self
             .area
             .blocks
             .iter()
             .find(|block| block.start <= at && at < block.end())
         {
-            return block.bounded(range).ok_or_else(resource_fault);
+            Some(block) => block.bounded(range).ok_or_else(resource_fault),
+            None => self.common_source(range),
         }
+    }
+
+    fn common_source(&self, range: Range<usize>) -> Result<Region, Refused> {
+        let at = range.start;
         if self
             .area
             .blocks
@@ -248,6 +281,12 @@ impl SampleCursor {
         self.next = self.next.saturating_add(BLOCK_BYTES);
     }
 
+    fn block_header(&mut self, resources: &Resources, loop_at: usize) -> Result<u8, Refused> {
+        let [header, ..] = resources.read::<BLOCK_BYTES>(self.next)?;
+        self.step(loop_at);
+        Ok(header)
+    }
+
     fn loop_start(&self, ending: u8) -> Result<Option<u32>, Refused> {
         if ending & 2 == 0 {
             Ok(None)
@@ -258,25 +297,26 @@ impl SampleCursor {
 }
 
 fn sample_bounds(
-    resources: &Resources<'_, '_>,
+    resources: &Resources,
     start: usize,
     loop_at: usize,
 ) -> Result<SampleSource, Refused> {
     let mut cursor = SampleCursor::start(start);
-    let ending = loop {
-        let [header, ..] = resources.read::<BLOCK_BYTES>(cursor.next)?;
-        cursor.step(loop_at);
-        if header & 1 != 0 {
-            break header;
-        }
-    };
+    let ending = std::iter::repeat(())
+        .map(|()| cursor.block_header(resources, loop_at))
+        .find_map(|header| header.map(last_block).transpose())
+        .ok_or_else(resource_fault)??;
     let loop_from = cursor.loop_start(ending)?;
-    let bytes = resources.source(start..cursor.next)?.bytes;
+    let source = resources.source(start..cursor.next)?;
     Ok(SampleSource {
         frames: cursor.frames,
         loop_from,
-        source_sha256: Sha256::digest(bytes).into(),
+        source_sha256: Sha256::digest(source.bytes().ok_or_else(resource_fault)?).into(),
     })
+}
+
+const fn last_block(header: u8) -> Option<u8> {
+    if header & 1 != 0 { Some(header) } else { None }
 }
 
 fn entry(base: usize, end: usize, index: u8, width: usize) -> Result<usize, Refused> {
