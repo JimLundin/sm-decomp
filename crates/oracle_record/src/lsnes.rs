@@ -44,7 +44,7 @@ pub enum RawError {
     UnknownStreams(u8),
     #[error("{0} bytes after the streams")]
     TrailingStreams(usize),
-    #[error("{}: tag {tag}", .field.name())]
+    #[error("{field}: tag {tag}")]
     Tag { field: WireField, tag: u8 },
     #[error("expected {expected:?} capture, got {actual:?}")]
     CaptureMismatch { expected: Capture, actual: Capture },

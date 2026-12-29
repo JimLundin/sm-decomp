@@ -137,8 +137,8 @@ fn legacy_headers_and_tags_are_refused() {
         (41, WireField::CpuMode),
         (42, WireField::Payload),
     ] {
-        let name = field.name();
-        let malformed = crate::with_byte(&valid, offset, 1).expect(name);
+        let name = field.to_string();
+        let malformed = crate::with_byte(&valid, offset, 1).expect(&name);
         assert_eq!(
             decode(&malformed, &mut blank()),
             Err(RawError::Tag { field, tag: 1 }),

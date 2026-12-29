@@ -1,3 +1,5 @@
+use std::fmt;
+
 use crate::{
     ApuAccess, ApuAccessKind, Beam, CpuMode, CpuRegisters, Cut, FrameRecord, Hit, Nmi, NmiKind,
     Pad, PadPoll, PpuRegisters, ScanHeight,
@@ -12,11 +14,11 @@ pub enum CodecError {
     BadMagic,
     #[error("record encoding version {0}")]
     BadVersion(u8),
-    #[error("the bytes end inside {}", .0.name())]
+    #[error("the bytes end inside {0}")]
     Truncated(WireField),
-    #[error("{}: tag {tag}", .field.name())]
+    #[error("{field}: tag {tag}")]
     BadTag { field: WireField, tag: u8 },
-    #[error("{}: too long", .0.name())]
+    #[error("{0}: too long")]
     TooLong(WireField),
     #[error("{0} bytes after the record")]
     Trailing(usize),
@@ -93,9 +95,9 @@ pub enum WireField {
     Wram,
 }
 
-impl WireField {
-    pub(crate) const fn name(self) -> &'static str {
-        match self {
+impl fmt::Display for WireField {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
             Self::ApuKind => "apu kind",
             Self::ApuPort => "apu port",
             Self::ApuValue => "apu value",
@@ -146,9 +148,11 @@ impl WireField {
             Self::WaitEntryRaw => "wait entry",
             Self::WaitEntry => "wait_entry",
             Self::Wram => "wram",
-        }
+        })
     }
+}
 
+impl WireField {
     pub(crate) const fn truncated(self) -> CodecError {
         CodecError::Truncated(self)
     }
