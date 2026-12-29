@@ -809,14 +809,10 @@ impl Run {
         let crate::replay::departure::ReceivingCut {
             previous, current, ..
         } = native.observed;
-        let (typed, music) = match report {
-            Some(work) => {
-                let observations = (work.typed, played_music(&work.music)?);
-                self.report = Some(work);
-                observations
-            }
-            None => (None, Vec::new()),
-        };
+        let ReportedWork { typed, music } = reported_work(report.as_ref())?;
+        if report.is_some() {
+            self.report = report;
+        }
         self.label_steps = label_steps(self.label_steps, previous, current)?;
         let recorded = native.fields(self.label_steps)?;
         let ObservationLanes {
@@ -872,6 +868,24 @@ const fn work_counts(report: Option<&FlightReport>) -> ModelWork {
             sprites_drawn: 0,
             music_requests: 0,
         },
+    }
+}
+
+struct ReportedWork {
+    typed: Option<TypedLetter>,
+    music: Vec<music_request::QueueEntry>,
+}
+
+fn reported_work(report: Option<&FlightReport>) -> Result<ReportedWork, Outcome> {
+    match report {
+        Some(work) => Ok(ReportedWork {
+            typed: work.typed,
+            music: played_music(&work.music)?,
+        }),
+        None => Ok(ReportedWork {
+            typed: None,
+            music: Vec::new(),
+        }),
     }
 }
 

@@ -866,8 +866,8 @@ name = "played-flight-label-intent-withheld"
 rule = "screens-flight/LabelIsTyped"
 responsibility = "played"
 file = "crates/verify/src/replay/played/flight.rs"
-before = "let observations = (work.typed, played_music(&work.music)?);"
-after = "let observations = (None, played_music(&work.music)?);"
+before = "typed: work.typed,"
+after = "typed: None,"
 case = "any-fly-to-ceres/0-802"
 
 [[fault]]
