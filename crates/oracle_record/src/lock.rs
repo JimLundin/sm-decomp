@@ -59,18 +59,8 @@ impl Sha256 {
     }
 }
 
-impl TryFrom<&str> for Sha256 {
-    type Error = ErrorKind;
-
-    fn try_from(text: &str) -> Result<Self, Self::Error> {
-        text.parse()
-    }
-}
-
-impl core::str::FromStr for Sha256 {
-    type Err = ErrorKind;
-
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+impl Sha256 {
+    pub fn parse(text: &str) -> Result<Self, ErrorKind> {
         let digits: Vec<u8> = text
             .bytes()
             .map(hex_digit)
@@ -108,18 +98,8 @@ impl fmt::Display for Start {
     }
 }
 
-impl TryFrom<&str> for Start {
-    type Error = ErrorKind;
-
-    fn try_from(text: &str) -> Result<Self, Self::Error> {
-        text.parse()
-    }
-}
-
-impl core::str::FromStr for Start {
-    type Err = ErrorKind;
-
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+impl Start {
+    pub fn parse(text: &str) -> Result<Self, ErrorKind> {
         if text == "power-on" {
             Ok(Self::PowerOn)
         } else {
@@ -256,7 +236,7 @@ impl OracleFields {
         Ok(Oracle {
             emulator: self.emulator,
             version: self.version,
-            server: Sha256::try_from(self.server.as_str())?,
+            server: Sha256::parse(self.server.as_str())?,
             fixes: self.fixes,
         })
     }
@@ -266,23 +246,21 @@ impl BundleFields {
     fn decode(self) -> Result<Bundle, ErrorKind> {
         Ok(Bundle {
             name: self.name,
-            sha256: Sha256::try_from(self.sha256.as_str())?,
+            sha256: Sha256::parse(self.sha256.as_str())?,
         })
     }
 }
 
-impl TryFrom<RowFields> for Row {
-    type Error = ErrorKind;
-
-    fn try_from(fields: RowFields) -> Result<Self, Self::Error> {
-        let pin = |value: &str| Sha256::try_from(value);
-        Ok(Self {
-            id: RowId(fields.id),
-            start: Start::try_from(fields.start.as_str())?,
-            seed_record: fields.seed_record.as_deref().map(pin).transpose()?,
-            seed_words: fields.seed_words.as_deref().map(pin).transpose()?,
-            pads: pin(&fields.pads)?,
-            frames: FrameCount(fields.frames),
+impl RowFields {
+    fn decode(self) -> Result<Row, ErrorKind> {
+        let pin = Sha256::parse;
+        Ok(Row {
+            id: RowId(self.id),
+            start: Start::parse(self.start.as_str())?,
+            seed_record: self.seed_record.as_deref().map(pin).transpose()?,
+            seed_words: self.seed_words.as_deref().map(pin).transpose()?,
+            pads: pin(&self.pads)?,
+            frames: FrameCount(self.frames),
         })
     }
 }
@@ -342,7 +320,7 @@ struct UniqueRows {
 impl UniqueRows {
     fn with(mut self, text: &str, entry: Spanned<RowFields>) -> Result<Self, LockError> {
         let offset = entry.span().start;
-        let row = converted(text, entry, Row::try_from)?;
+        let row = converted(text, entry, RowFields::decode)?;
         if self.ids.insert(row.id.clone()) {
             self.rows.push(row);
             Ok(self)
