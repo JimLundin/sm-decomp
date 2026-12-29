@@ -38,9 +38,8 @@ fn quiet_quake_prepares_back_scroll_and_absent_output_holds_it() {
     use render::level_lines::ShaftAnchor;
     use rooms::doors::PassagePublication::Held;
 
-    let mut absent = state(Vec::new());
+    let absent = shaft_entry_view(state(Vec::new()));
     let mut absent_video = super::room_video::RoomVideo::default();
-    absent.passage.room.entry.view.room = rooms::shaft_entry::view::SHAFT_ENTRY_VIEW;
     absent_video.picture.anchor = Some(ShaftAnchor(Scroll { x: 16, y: 32 }.pixels()));
     let prior = Scroll { x: 7, y: 9 };
     absent_video.picture.prepared = prior.pixels();
@@ -69,6 +68,29 @@ fn quiet_quake_prepares_back_scroll_and_absent_output_holds_it() {
         quiet_video.video.committed.scroll[1],
         absent_video.video.committed.scroll[1]
     );
+}
+
+fn shaft_entry_view(placed: State) -> State {
+    let passage = placed.passage;
+    let room = passage.room;
+    let entry = room.entry;
+    let view = entry.view;
+    State {
+        passage: passage::State {
+            room: super::passage::Room {
+                entry: crate::production::shaft_entry::State {
+                    view: crate::production::shaft_entry::View {
+                        room: rooms::shaft_entry::view::SHAFT_ENTRY_VIEW,
+                        ..view
+                    },
+                    ..entry
+                },
+                ..room
+            },
+            ..passage
+        },
+        ..placed
+    }
 }
 
 #[test]
