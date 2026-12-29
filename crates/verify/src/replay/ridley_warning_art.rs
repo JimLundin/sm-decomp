@@ -52,29 +52,55 @@ fn check_text(drawing: &mut [u16], cache: &mut Cache, row: &str, art: &Art) {
         "{row} carried heading cells"
     );
     for (index, step) in art.english.cells.steps().iter().enumerate() {
-        let types::program::Step::Show { shows, .. } = step else {
-            continue;
-        };
-        let letter = match shows {
-            WarningEnglishCell::Letter { glyph, .. } => {
-                let cell = Cell::from_look(glyph.glyph, PaletteRow(5), BackgroundPriority::Front);
-                Letter {
-                    place: warning_place(glyph.cell),
-                    glyph: Some(cell),
-                }
-            }
-            &WarningEnglishCell::Blank(cell) => Letter {
-                place: warning_place(cell),
-                glyph: None,
-            },
-        };
-        let letter_span = tiles::warning_letter(drawing, &letter).unwrap();
-        assert!(
-            done.vram.get(letter_span.clone())
-                == Some(drawing.get(letter_span).expect("drawn letter span")),
-            "{row} English slot {index}"
-        );
+        if let Some(letter) = english_letter(step) {
+            check_letter(
+                drawing,
+                &done,
+                letter,
+                &format!("{row} English slot {index}"),
+            );
+        }
     }
+}
+
+fn english_letter(
+    step: &types::program::Step<types::program::clip::Clip<WarningEnglishCell>>,
+) -> Option<Letter> {
+    use types::program::Step;
+    match step {
+        Step::Show { shows, .. } => Some(shown_letter(shows)),
+        Step::Goto(_)
+        | Step::Repeat { .. }
+        | Step::Signal(_)
+        | Step::Spawn(_)
+        | Step::Family(_)
+        | Step::End => None,
+    }
+}
+
+fn shown_letter(shows: &WarningEnglishCell) -> Letter {
+    match shows {
+        WarningEnglishCell::Letter { glyph, .. } => {
+            let cell = Cell::from_look(glyph.glyph, PaletteRow(5), BackgroundPriority::Front);
+            Letter {
+                place: warning_place(glyph.cell),
+                glyph: Some(cell),
+            }
+        }
+        &WarningEnglishCell::Blank(cell) => Letter {
+            place: warning_place(cell),
+            glyph: None,
+        },
+    }
+}
+
+fn check_letter(drawing: &mut [u16], done: &FrameRecord, letter: Letter, label: &str) {
+    let letter_span = tiles::warning_letter(drawing, &letter).unwrap();
+    assert!(
+        done.vram.get(letter_span.clone())
+            == Some(drawing.get(letter_span).expect("drawn letter span")),
+        "{label}"
+    );
 }
 
 #[test]
