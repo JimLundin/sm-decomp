@@ -161,13 +161,31 @@ fn validate(place: &Place) -> Result<(), Outcome> {
     if running.effect == render::colour_effects::ColourEffectRef(0) {
         Err(data_failure(None, "played colour effect identifier"))
     } else {
-        let cursor = running.cursor;
-        match cursor.at {
-            At::Before(_) if cursor == clip::START => Ok(()),
-            At::On(index) if cursor.counter.is_none() && index.0 < usize::from(u16::MAX) => Ok(()),
-            At::Before(_) | At::On(_) => Err(data_failure(None, "played colour effect cursor")),
+        check_cursor(running.cursor)
+    }
+}
+
+fn check_cursor(cursor: Cursor) -> Result<(), Outcome> {
+    match cursor.at {
+        At::Before(_) => {
+            if cursor == clip::START {
+                Ok(())
+            } else {
+                Err(cursor_failure())
+            }
+        }
+        At::On(index) => {
+            if cursor.counter.is_none() && index.0 < usize::from(u16::MAX) {
+                Ok(())
+            } else {
+                Err(cursor_failure())
+            }
         }
     }
+}
+
+fn cursor_failure() -> Outcome {
+    data_failure(None, "played colour effect cursor")
 }
 
 pub(crate) fn seed_palette(seed: &FrameRecord, source: &str) -> Result<Palette, Outcome> {

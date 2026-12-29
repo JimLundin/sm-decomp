@@ -71,8 +71,14 @@ pub(crate) struct MovementTurn {
 
 fn next_radius(pose: Pose, change: PoseChange) -> Radius {
     match change.next {
-        Some(next) if next.pose == pose => next.radius,
-        Some(_) | None => change.radius,
+        Some(next) => {
+            if next.pose == pose {
+                next.radius
+            } else {
+                change.radius
+            }
+        }
+        None => change.radius,
     }
 }
 
