@@ -1,6 +1,6 @@
 use super::{
-    Answers, Cartridge, Fault, FrameClock, FrameInput, FrameReport, Screen, ScreenOutput, Screens,
-    Session, Sound, State, finished,
+    Answers, Cartridge, Fault, FrameClock, FrameInput, FrameReport, Producing, Screen,
+    ScreenOutput, Screens, Session, Sound, State, finished,
 };
 use flow::modes::{
     BootProgress, Mode, ModeEnd, OpeningCut, OpeningCutFailure, OpeningCutRefusal, OpeningEvent,
@@ -50,18 +50,19 @@ impl State {
         let TakenOpening {
             recipient,
             mut opening,
-        } = self.take_opening()?;
-        if let Self::Screens(screens) = self
-            && matches!(recipient, OpeningRecipient::Options(_))
-        {
-            screens.screen.admit_options(answers)?;
-        }
+        } = self.begin_step(answers)?;
         let cut = opening_cut(recipient, end, answers.intro_timing());
+        let mut turn = Producing {
+            context,
+            answers,
+            end,
+            output: &mut output,
+        };
         let music = take_opening_cut(
             &mut opening,
             cut,
             quiet_music(&context.content.music),
-            |work| self.produce((work, end), (context, answers), &mut output),
+            |work| self.produce(work, &mut turn),
         )
         .map_err(|failure| cut_fault(failure, recipient, end.work))?;
         let ceres_flight = music.events.iter().find_map(flight_handoff);
@@ -75,6 +76,16 @@ impl State {
             *clock = Some(output.next_clock(end.work, draws)?);
         }
         Ok(output.report(ceres_flight, music))
+    }
+
+    fn begin_step<A: Answers>(&mut self, answers: &A) -> Result<TakenOpening, Fault> {
+        let taken = self.take_opening()?;
+        if let Self::Screens(screens) = self
+            && matches!(taken.recipient, OpeningRecipient::Options(_))
+        {
+            screens.screen.admit_options(answers)?;
+        }
+        Ok(taken)
     }
 
     fn take_opening(&mut self) -> Result<TakenOpening, Fault> {
@@ -93,46 +104,43 @@ impl State {
 
     fn produce(
         &mut self,
-        (work, end): (&OpeningSceneWork, FrameInput),
-        (context, answers): (&Session<'_>, &impl Answers),
-        output: &mut ScreenOutput,
+        work: &OpeningSceneWork,
+        turn: &mut Producing<'_, impl Answers>,
     ) -> Result<OpeningWorkReport, Fault> {
         match (&mut *self, work) {
             (&mut Self::PowerOn(boot), &OpeningSceneWork::PowerOn(completion)) => {
                 Ok(OpeningWorkReport::PowerOn(self.apply_boot(
                     scenes::boot::step(
-                        context.rules.power_on,
+                        turn.context.rules.power_on,
                         boot,
                         PowerOnFrame {
                             work: completion,
-                            upload: end.upload,
+                            upload: turn.end.upload,
                         },
                     ),
-                    output,
+                    turn.output,
                 )))
             }
             (Self::PowerOn(_), _) => Err(Fault::ModeEnd),
             (Self::Screens(screens), offered) => match (&mut screens.screen, offered) {
                 (Screen::Title(state), OpeningSceneWork::Title(frame)) => {
-                    let report = scenes::title::end_frame(*state, context.rules.title, frame)
+                    let report = scenes::title::end_frame(*state, turn.context.rules.title, frame)
                         .map_err(|_| Fault::TitleLeft)?;
                     *state = report.state;
-                    output.title_drawn(frame, &report.music);
+                    turn.output.title_drawn(frame, &report.music);
                     Ok(OpeningWorkReport::Title(report))
                 }
-                (screen, &OpeningSceneWork::FileSelect(pressed)) => screen.select(
-                    FrameEnd::OneFinished(pressed),
-                    (context.rules.file_select, answers),
-                    output,
-                ),
+                (screen, &OpeningSceneWork::FileSelect(pressed)) => {
+                    screen.select(FrameEnd::OneFinished(pressed), turn)
+                }
                 (screen, &OpeningSceneWork::Options(frame)) => screen
-                    .options(frame, output)
+                    .options(frame, turn.output)
                     .map(OpeningWorkReport::Options),
                 (Screen::Options(options), OpeningSceneWork::OptionsLoad) => {
                     Ok(OpeningWorkReport::OptionsLoad(options.menu.end_load_work()))
                 }
                 (Screen::Intro(intro), OpeningSceneWork::Intro { permissions, music }) => intro
-                    .advance_timing((end.work, *permissions, music), (context, answers), output)
+                    .advance_timing(*permissions, music, turn)
                     .map(OpeningWorkReport::Intro),
                 _ => Err(Fault::ModeEnd),
             },
