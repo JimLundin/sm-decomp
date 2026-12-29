@@ -21,7 +21,57 @@ fn shaft_background_carries_across_native_fetch_cuts() {
     let mut rows =
         super::super::rows::Rows::open(&lock, &root, Path::new(&cache), "chain-any-0010-DF8D")
             .unwrap();
-    let fetching = Doors::Passing(Passage {
+    let fetching = fetching_doors();
+    let witnesses = rows.witnesses().unwrap();
+    let trace = &witnesses.shaft().unwrap().background;
+    let initial = ShaftBackground::default();
+    let ShaftSources { effects, source } = shaft_sources();
+    let mut background = BackgroundReplay {
+        state: initial,
+        video: Video::default(),
+    };
+    let origin = rows.record(221).unwrap();
+    background.video.memory.vram = origin.vram.to_vec().try_into().unwrap();
+    for cut in 222..=278 {
+        let current = rows.record(cut).unwrap();
+        let transition = background.advance(shaft_background(&current, &fetching), &effects);
+        background.check_layout(trace, &current, cut);
+        if transition == BackgroundTransition::TransferredEffects {
+            background.check_effect_words(&source, cut);
+        }
+        if (225..=227).contains(&cut) {
+            background.check_bg2_held(&current, cut);
+        }
+        if cut == 227 {
+            check_prepared_split(&current);
+        }
+    }
+}
+
+struct ShaftSources {
+    effects: Vec<Cell>,
+    source: Vec<u8>,
+}
+
+fn shaft_sources() -> ShaftSources {
+    let path = std::env::var("SM_ROM").unwrap();
+    let rom = import::rom::Rom::new(std::fs::read(path).unwrap()).unwrap();
+    let effects = crate::replay::cartridge::from_rom(&rom)
+        .unwrap()
+        .ceres
+        .graphics
+        .shaft_effects
+        .clone();
+    let source = rom
+        .lorom()
+        .read(import::rom::RomAddress::new(0x8a, 0xb279), 0x840)
+        .unwrap()
+        .to_vec();
+    ShaftSources { effects, source }
+}
+
+fn fetching_doors() -> Doors {
+    Doors::Passing(Passage {
         phase: Phase::Arriving {
             placed: rooms::doors::ArrivalPlacement::Placed,
             n: WorkFrames::HIGHEST,
@@ -35,72 +85,28 @@ fn shaft_background_carries_across_native_fetch_cuts() {
         contents: rooms::doors::ContentsProgress::BeforeSet,
         pending_draws: 0,
         pending_music: Vec::new(),
-    });
-    let witnesses = rows.witnesses().unwrap();
-    let trace = &witnesses.shaft().unwrap().background;
-    let initial = ShaftBackground::default();
-    let path = std::env::var("SM_ROM").unwrap();
-    let rom = import::rom::Rom::new(std::fs::read(path).unwrap()).unwrap();
-    let effects = &crate::replay::cartridge::from_rom(&rom)
-        .unwrap()
-        .ceres
-        .graphics
-        .shaft_effects;
-    let source = rom
-        .lorom()
-        .read(import::rom::RomAddress::new(0x8a, 0xb279), 0x840)
-        .unwrap();
-    let mut background = BackgroundReplay {
-        state: initial,
-        video: Video::default(),
-    };
-    let origin = rows.record(221).unwrap();
-    background.video.memory.vram = origin.vram.to_vec().try_into().unwrap();
-    for cut in 222..=278 {
-        let current = rows.record(cut).unwrap();
-        let transition = background.advance(shaft_background(&current, &fetching), effects);
-        background.check_layout(trace, &current, cut);
-        if transition == BackgroundTransition::TransferredEffects {
-            let words = background
-                .video
-                .memory
-                .vram
-                .as_slice()
-                .get(0x5be0..0x6000)
-                .expect("shaft effect words");
-            assert!(
-                super::super::room_video::rom_words_match(source, words),
-                "ROM effects at {cut}"
-            );
-        }
-        if (225..=227).contains(&cut) {
-            assert_eq!(
-                background.video.memory.vram.as_slice().get(0x4800..0x5000),
-                current.vram.get(0x4800..0x5000),
-                "BG2 holds at {cut}"
-            );
-        }
-        if cut == 227 {
-            let prepared = source::BG_TILEMAP_BUFFER.read(&current.wram).unwrap();
-            let (chunks, _) = prepared.as_chunks::<2>();
-            let words: Vec<u16> = chunks.iter().copied().map(u16::from_le_bytes).collect();
-            let split = words
-                .iter()
-                .position(|&word| word == 0x0338)
-                .expect("prepared boundary is missing");
-            assert_eq!(split, 477);
-            assert_eq!(
-                words.iter().take(split).position(|&word| word != 0x184e),
-                None,
-                "prepared prefix relative word"
-            );
-            assert_eq!(
-                words.iter().skip(split).position(|&word| word != 0x0338),
-                None,
-                "prepared suffix relative word"
-            );
-        }
-    }
+    })
+}
+
+fn check_prepared_split(current: &FrameRecord) {
+    let prepared = source::BG_TILEMAP_BUFFER.read(&current.wram).unwrap();
+    let (chunks, _) = prepared.as_chunks::<2>();
+    let words: Vec<u16> = chunks.iter().copied().map(u16::from_le_bytes).collect();
+    let split = words
+        .iter()
+        .position(|&word| word == 0x0338)
+        .expect("prepared boundary is missing");
+    assert_eq!(split, 477);
+    assert_eq!(
+        words.iter().take(split).position(|&word| word != 0x184e),
+        None,
+        "prepared prefix relative word"
+    );
+    assert_eq!(
+        words.iter().skip(split).position(|&word| word != 0x0338),
+        None,
+        "prepared suffix relative word"
+    );
 }
 
 struct BackgroundReplay {
@@ -115,6 +121,28 @@ enum BackgroundTransition {
 }
 
 impl BackgroundReplay {
+    fn check_effect_words(&self, source: &[u8], cut: u64) {
+        let words = self
+            .video
+            .memory
+            .vram
+            .as_slice()
+            .get(0x5be0..0x6000)
+            .expect("shaft effect words");
+        assert!(
+            super::super::room_video::rom_words_match(source, words),
+            "ROM effects at {cut}"
+        );
+    }
+
+    fn check_bg2_held(&self, current: &FrameRecord, cut: u64) {
+        assert_eq!(
+            self.video.memory.vram.as_slice().get(0x4800..0x5000),
+            current.vram.get(0x4800..0x5000),
+            "BG2 holds at {cut}"
+        );
+    }
+
     fn advance(&mut self, work: ShaftBackground, effects: &[Cell]) -> BackgroundTransition {
         let before = self.state;
         self.state.advance(work);
@@ -193,6 +221,71 @@ fn shaft_backdrop_reads_the_published_upper_picture() -> Result<(), Outcome> {
     let mut sample = rows.record(cut)?;
     let witnesses = rows.witnesses()?;
     let trace = &witnesses.shaft()?.background;
+    let pattern = visible_backdrop_pattern(&sample)?;
+    compare_shaft_background(trace, (state, &room), &sample, cut)?;
+
+    disturb_unread(&mut room, &mut sample);
+    compare_shaft_background(trace, (state, &room), &sample, cut)?;
+
+    blank_pattern(&mut room, pattern);
+    assert_eq!(
+        compare_shaft_background(trace, (state, &room), &sample, cut),
+        difference(cut, "shaft-entry.hud-backdrop"),
+    );
+    assert_eq!(
+        compare_shaft_background(
+            trace,
+            (ShaftBackground::EffectsTransferred, &room),
+            &sample,
+            cut
+        ),
+        difference(cut, "shaft-entry.background-readiness"),
+    );
+    Ok(())
+}
+
+fn disturb_unread(room: &mut RoomVideo, sample: &mut FrameRecord) {
+    room.video.committed.tilemaps[BACK_LAYER] = game::state::video::TilemapBase(0);
+    room.video.committed.tile_bases[0].0 ^= 0x10;
+    room.video.memory.vram.as_mut_slice()[0x5fff] ^= u16::MAX;
+    room.video.memory.vram.as_mut_slice()[0x4bff] ^= u16::MAX;
+    sample.wram[usize::try_from(source::BG_TILEMAP_BUFFER.offset).unwrap()] ^= u8::MAX;
+}
+
+fn blank_pattern(room: &mut RoomVideo, pattern: usize) {
+    room.video
+        .memory
+        .vram
+        .as_mut_slice()
+        .get_mut(pattern..pattern.strict_add(TILE_WORDS))
+        .expect("sampled backdrop pattern")
+        .fill(0);
+}
+
+fn difference(cut: u64, field: &str) -> Result<(), Outcome> {
+    Err(Outcome::Difference {
+        cut,
+        field: field.into(),
+    })
+}
+
+fn check_wrong_layers(room: &RoomVideo, sample: &FrameRecord) {
+    let mut wrong_map = room.clone();
+    wrong_map.video.committed.tilemaps[BACK_LAYER] = game::state::video::TilemapBase(0);
+    let mut wrong_bank = room.clone();
+    wrong_bank.video.committed.tile_bases[0].0 ^= 0x10;
+    for wrong in [&wrong_map, &wrong_bank] {
+        assert_eq!(
+            compare_shaft_hud_backdrop(wrong, sample, 228),
+            Err(Outcome::Difference {
+                cut: 228,
+                field: "shaft-entry.hud-backdrop".into()
+            })
+        );
+    }
+}
+
+fn visible_backdrop_pattern(sample: &FrameRecord) -> Result<usize, Outcome> {
     let display = crate::ppu::registers(&sample.ppu);
     let backdrop = TiledLayer::at(&display, BACK_LAYER, display.scroll[BACK_LAYER])?;
     let foreground = TiledLayer::at(&display, FRONT_LAYER, display.scroll[FRONT_LAYER])?;
@@ -216,43 +309,7 @@ fn shaft_backdrop_reads_the_published_upper_picture() -> Result<(), Outcome> {
             .copied()
             .expect("sampled backdrop cell"),
     );
-    let pattern = backdrop.tile_address(cell.tile);
-    compare_shaft_background(trace, (state, &room), &sample, cut)?;
-
-    room.video.committed.tilemaps[BACK_LAYER] = game::state::video::TilemapBase(0);
-    room.video.committed.tile_bases[0].0 ^= 0x10;
-    room.video.memory.vram.as_mut_slice()[0x5fff] ^= u16::MAX;
-    room.video.memory.vram.as_mut_slice()[0x4bff] ^= u16::MAX;
-    sample.wram[usize::try_from(source::BG_TILEMAP_BUFFER.offset).unwrap()] ^= u8::MAX;
-    compare_shaft_background(trace, (state, &room), &sample, cut)?;
-
-    room.video
-        .memory
-        .vram
-        .as_mut_slice()
-        .get_mut(pattern..pattern.strict_add(TILE_WORDS))
-        .expect("sampled backdrop pattern")
-        .fill(0);
-    assert_eq!(
-        compare_shaft_background(trace, (state, &room), &sample, cut),
-        Err(Outcome::Difference {
-            cut,
-            field: "shaft-entry.hud-backdrop".into()
-        }),
-    );
-    assert_eq!(
-        compare_shaft_background(
-            trace,
-            (ShaftBackground::EffectsTransferred, &room),
-            &sample,
-            cut
-        ),
-        Err(Outcome::Difference {
-            cut,
-            field: "shaft-entry.background-readiness".into()
-        }),
-    );
-    Ok(())
+    Ok(backdrop.tile_address(cell.tile))
 }
 
 #[test]
@@ -279,19 +336,7 @@ fn carried_shaft_backdrop_reads_the_published_map_and_bank() -> Result<(), Outco
         "room.standard_objects() must not be None"
     );
     let sample = rows.record(cut)?;
-    let mut wrong_map = room.clone();
-    wrong_map.video.committed.tilemaps[BACK_LAYER] = game::state::video::TilemapBase(0);
-    let mut wrong_bank = room.clone();
-    wrong_bank.video.committed.tile_bases[0].0 ^= 0x10;
-    for wrong in [&wrong_map, &wrong_bank] {
-        assert_eq!(
-            compare_shaft_hud_backdrop(wrong, &sample, 228),
-            Err(Outcome::Difference {
-                cut: 228,
-                field: "shaft-entry.hud-backdrop".into()
-            })
-        );
-    }
+    check_wrong_layers(room, &sample);
     let mut equivalent = room.clone();
     let backdrop = TiledLayer::from_screen(&room.video.committed, BACK_LAYER)?;
     equivalent
