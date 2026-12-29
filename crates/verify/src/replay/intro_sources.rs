@@ -74,27 +74,43 @@ pub(crate) enum Join {
     },
 }
 
+struct Declared<'a> {
+    provider: InputProvider,
+    segments: &'a [Segment],
+}
+
 impl Join {
-    pub(crate) fn is_valid(&self, case: &Case) -> bool {
-        let Some(first) = case.first_cut() else {
-            return false;
-        };
-        let (provider, segments) = match self {
-            Self::Room { records, .. } if records.len() == Some(2) => (
-                InputProvider::IntroRoomJoinInputs,
-                std::slice::from_ref(records),
-            ),
-            Self::Playback { segments } => (
-                InputProvider::CinematicActorOpportunities,
-                segments.as_slice(),
-            ),
-            Self::Discovery { segments } => (InputProvider::DiscoveryInputs, segments.as_slice()),
+    fn declared(&self) -> Option<Declared<'_>> {
+        match self {
+            Self::Room { records, .. } if records.len() == Some(2) => Some(Declared {
+                provider: InputProvider::IntroRoomJoinInputs,
+                segments: std::slice::from_ref(records),
+            }),
+            Self::Playback { segments } => Some(Declared {
+                provider: InputProvider::CinematicActorOpportunities,
+                segments,
+            }),
+            Self::Discovery { segments } => Some(Declared {
+                provider: InputProvider::DiscoveryInputs,
+                segments,
+            }),
             Self::Flashback { handoff, segments }
                 if !handoff.row.is_empty() && handoff.cut != u64::MAX =>
             {
-                (InputProvider::FlashbackInputs, segments.as_slice())
+                Some(Declared {
+                    provider: InputProvider::FlashbackInputs,
+                    segments,
+                })
             }
-            Self::Room { .. } | Self::Flashback { .. } => return false,
+            Self::Room { .. } | Self::Flashback { .. } => None,
+        }
+    }
+
+    pub(crate) fn is_valid(&self, case: &Case) -> bool {
+        let (Some(first), Some(Declared { provider, segments })) =
+            (case.first_cut(), self.declared())
+        else {
+            return false;
         };
         let Some(length) = case
             .end
