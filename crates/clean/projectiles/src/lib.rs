@@ -595,6 +595,7 @@ pub fn update_clip(body: &mut ShotBody, clips: &ClipLibrary) -> bool {
     matches!(body.advance_clip(clips), ClipProgress::Remove)
 }
 
+#[derive(Debug, PartialEq, Eq)]
 enum ClipProgress {
     Continue,
     Remove,
