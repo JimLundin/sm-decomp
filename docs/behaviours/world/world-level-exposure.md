@@ -8,7 +8,7 @@ Vectors: [world-level-exposure.toml](../../../scenarios/vectors/world-level-expo
 **Area crate.** `camera` owns recognition of a level line. Ordinary play supplies its room
 view in `camera::ViewPosition`. The passage supplies the camera's `camera::ExposureTurn` directly.
 A horizontal departure carries the first step's service view and
-`camera::HorizontalTravel`, left or right. Other supported slide movement carries
+`types::Side`, left or right. Other supported slide movement carries
 its service view. A placement without movement carries no service view.
 The fresh picture's start carries its filled view to the camera.
 

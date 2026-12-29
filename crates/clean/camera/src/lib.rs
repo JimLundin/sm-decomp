@@ -7,7 +7,7 @@ mod room;
 mod rules;
 mod view;
 
-pub use exposure::{ExposureState, ExposureTurn, HorizontalTravel};
+pub use exposure::{ExposureState, ExposureTurn};
 pub use input::{
     Ascent, CameraTime, Frame, LeadChanges, LeadSetting, Motion, MotionOutputs, PlacementY,
     Reading, RoomBuild, Samus, Travel, TurnsRound, motion_reading,
