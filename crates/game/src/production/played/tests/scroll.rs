@@ -615,10 +615,29 @@ fn a_large_inside_sample_is_refused_before_it_can_alias_room_cells() {
 #[test]
 fn a_passage_refuses_a_grid_smaller_than_its_destination_before_replacing_the_room() {
     let installed = RoomAdmission::into_room(install(start(), &WITH_TOUCH)).unwrap();
+    let id = installed.room.passage.room.id;
+    let snapshot = with_building_doors(installed);
+    let entry = admission(&WITH_TOUCH);
+    let prepared = smaller_grid(entry.content().clone(), id);
+    let inconsistent = RoomAdmission::new(prepared, entry.rules().clone()).unwrap();
+    let mut live = inconsistent.admit(snapshot).unwrap();
+    let source = live.save().unwrap();
+    assert_eq!(
+        live.restore_from(&source).err(),
+        None,
+        "source is restorable"
+    );
+    assert_eq!(
+        refused(&mut live, &inputs(types::Buttons::default()), &hud_frame()),
+        Fault::CameraTurn,
+    );
+    assert_eq!(live.restore_from(&source).err(), None, "source restores");
+}
+
+fn with_building_doors(installed: RoomSnapshot) -> RoomSnapshot {
     let room = installed.room;
     let passage = room.passage;
-    let id = passage.room.id;
-    let snapshot = RoomSnapshot {
+    RoomSnapshot {
         room: State {
             passage: passage::State {
                 doors: doors_at(rooms::doors::Phase::BUILDING),
@@ -627,9 +646,10 @@ fn a_passage_refuses_a_grid_smaller_than_its_destination_before_replacing_the_ro
             ..room
         },
         ..installed
-    };
-    let entry = admission(&WITH_TOUCH);
-    let content = entry.content().clone();
+    }
+}
+
+fn smaller_grid(content: super::Content, id: rooms::loader::RoomId) -> super::Content {
     let mut plans = content.loader.into_plans();
     let plan = plans.rooms.remove(&id).unwrap();
     let usual = plan.usual;
@@ -663,17 +683,5 @@ fn a_passage_refuses_a_grid_smaller_than_its_destination_before_replacing_the_ro
             ))),
             ..data::assets::tilesets::Tileset::default()
         });
-    let inconsistent = RoomAdmission::new(prepared, entry.rules().clone()).unwrap();
-    let mut live = inconsistent.admit(snapshot).unwrap();
-    let source = live.save().unwrap();
-    assert_eq!(
-        live.restore_from(&source).err(),
-        None,
-        "source is restorable"
-    );
-    assert_eq!(
-        refused(&mut live, &inputs(types::Buttons::default()), &hud_frame()),
-        Fault::CameraTurn,
-    );
-    assert_eq!(live.restore_from(&source).err(), None, "source restores");
+    prepared
 }
