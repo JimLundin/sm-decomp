@@ -37,9 +37,14 @@ impl TailAim {
     }
 
     const fn arc(self, her: Pair<Px>) -> Option<u16> {
-        if self.random % TURN >= CHANCE_FROM {
-            Some(CHANCE_ARC)
-        } else if pixel_distance(her.x, self.origin.x) < REACH {
+        match self.random % TURN {
+            CHANCE_FROM.. => Some(CHANCE_ARC),
+            _ => self.forward_arc(her),
+        }
+    }
+
+    const fn forward_arc(self, her: Pair<Px>) -> Option<u16> {
+        if pixel_distance(her.x, self.origin.x) < REACH {
             Some(FORWARD_ARC)
         } else {
             None
