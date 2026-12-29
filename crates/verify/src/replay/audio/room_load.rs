@@ -83,6 +83,29 @@ pub(crate) struct Admitted {
     pub(crate) aliases: CueAliases,
 }
 
+/// Whether the ROM-selected audio matches the native graph, music, aliases and routing.
+fn is_native_graph(bank: &data::assets::audio::ResidentAudio, tape: &InputTape) -> bool {
+    bank.content.tracks == tape.content.tracks
+        && bank.content.effects == tape.content.effects
+        && bank.music_reply == tape.seed.resident_music_reply
+        && bank.echo_delay == tape.seed.song.mix.echo_delay
+        && aliases_match(&bank.aliases, &tape.aliases)
+        && tape.aliases.iter().all(|alias| is_routed(bank, alias))
+}
+
+fn is_routed(bank: &data::assets::audio::ResidentAudio, alias: &super::Alias) -> bool {
+    matches!(
+        (super::group(alias.group), bank.content.effect_bank.queue(alias.cue)),
+        (Ok(observed), Ok(admitted)) if observed == admitted
+    )
+}
+
+/// Whether the tape's initial reply for a group encodes the seed's reply.
+fn is_initial_reply(tape: &InputTape, line: SoundGroup) -> bool {
+    encode(&tape.aliases, line, tape.seed.groups[line].reply)
+        == tape.initial_replies.get(super::slot(line)).copied()
+}
+
 pub(crate) fn admit(
     sources: &Sources,
     origin: Origin,
@@ -92,18 +115,7 @@ pub(crate) fn admit(
     let rom = import::rom::Rom::new(image)
         .map_err(|_| data_failure(None, "opening Ceres ROM identity"))?;
     let bank = crate::replay::cartridge::from_rom(&rom)?.sound;
-    let aliases_match = aliases_match(&bank.aliases, &tape.aliases);
-    let routing_matches = tape.aliases.iter().all(|alias| {
-        matches!(
-            (super::group(alias.group), bank.content.effect_bank.queue(alias.cue)),
-            (Ok(observed), Ok(admitted)) if observed == admitted
-        )
-    });
-    let graph_matches =
-        bank.content.tracks == tape.content.tracks && bank.content.effects == tape.content.effects;
-    let music_matches = bank.music_reply == tape.seed.resident_music_reply
-        && bank.echo_delay == tape.seed.song.mix.echo_delay;
-    if graph_matches && music_matches && aliases_match && routing_matches {
+    if is_native_graph(&bank, tape) {
         Ok(())
     } else {
         Err(data_failure(
@@ -120,20 +132,17 @@ pub(crate) fn admit(
     let history = by_group(origin.history);
     let senders = by_group(origin.sender);
     let seed = &tape.seed;
-    let loaded = senders
+    if !senders
         .values()
-        .all(|sender| sender.progress == SenderProgress::Ready && sender.queue.cues().is_empty());
-    let replies_match = SoundGroup::IN_TURN_ORDER.iter().all(|line| {
-        encode(&tape.aliases, *line, seed.groups[*line].reply)
-            == tape.initial_replies.get(super::slot(*line)).copied()
-    });
-    if !loaded
+        .all(|sender| sender.progress == SenderProgress::Ready && sender.queue.cues().is_empty())
         || request_lines != seed.requests
         || seed
             .groups
             .iter()
             .any(|(line, saved)| saved.history != history[line])
-        || !replies_match
+        || !SoundGroup::IN_TURN_ORDER
+            .into_iter()
+            .all(|line| is_initial_reply(tape, line))
         || tape.initial_replies.first() != Some(&seed.resident_music_reply.original_byte)
     {
         Err(data_failure(None, "opening Ceres audio load"))
