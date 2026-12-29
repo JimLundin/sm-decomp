@@ -244,10 +244,7 @@ fn placed_high(piece: &SpritePlacedPiece) -> u8 {
     } else {
         let column = piece.decoded.encoded_position().column;
         let [_, x_high] = column.to_le_bytes();
-        mapped_high(
-            x_high,
-            u8::from(piece.look.size == sprite::SpriteSize::Large),
-        )
+        mapped_high(x_high, piece.look.size)
     }
 }
 
@@ -344,8 +341,12 @@ fn setting_bytes(setting: SettingIndex) -> Range<usize> {
     start..start.saturating_add(SETTING_BYTES)
 }
 
-const fn mapped_high(column: u8, size: u8) -> u8 {
-    (column & 1) | (size << 1)
+const fn mapped_high(column: u8, size: sprite::SpriteSize) -> u8 {
+    let size_bit: u8 = match size {
+        sprite::SpriteSize::Small => 0,
+        sprite::SpriteSize::Large => 1,
+    };
+    (column & 1) | (size_bit << 1)
 }
 
 fn low_entry(x: u8, y: u8, look: SpriteAttributes) -> OamEntry {
