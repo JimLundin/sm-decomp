@@ -1,7 +1,7 @@
 #![cfg(test)]
 
-use core::{fmt, num};
-use enum_map::{Enum, EnumMap};
+use core::num;
+use enum_map::EnumMap;
 use std::collections::BTreeMap;
 
 use render::{Colour, RowColours};
@@ -108,8 +108,8 @@ struct StateDoc {
     brain: Option<Maybe<BrainDoc>>,
     offset: Option<i16>,
     pair: Option<Maybe<PairDoc>>,
-    rings: Option<BTreeMap<String, RingDoc>>,
-    bursts: Option<BTreeMap<String, BurstDoc>>,
+    rings: Option<BTreeMap<RingPath, RingDoc>>,
+    bursts: Option<BTreeMap<BurstPlace, BurstDoc>>,
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone)]
@@ -156,42 +156,22 @@ struct ExpectDoc {
     output: Option<OutputDoc>,
 }
 
-#[derive(Deserialize, PartialEq, Eq)]
+#[derive(Deserialize, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 struct DrawDoc {
-    name: String,
+    art: Art,
     x: Px,
     y: Px,
     image: ClipImage,
     palette: u8,
 }
 
-impl fmt::Debug for DrawDoc {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_tuple("")
-            .field(&self.name)
-            .field(&self.x)
-            .field(&self.y)
-            .field(&self.image)
-            .field(&self.palette)
-            .finish()
-    }
-}
-
-#[derive(Deserialize, PartialEq, Eq)]
+#[derive(Deserialize, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 struct BurstArtDoc {
-    name: String,
-    family: String,
+    place: BurstPlace,
+    size: BurstSize,
     image: ClipImage,
-}
-
-impl fmt::Debug for BurstArtDoc {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_tuple("")
-            .field(&self.name)
-            .field(&self.family)
-            .field(&self.image)
-            .finish()
-    }
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq, Default)]
@@ -257,37 +237,6 @@ struct RingHitDoc {
     direction: String,
     invincible: u8,
     knockback: u8,
-}
-
-const fn ring_name(key: RingPath) -> &'static str {
-    match key {
-        RingPath::FirstToward => "first_toward",
-        RingPath::FirstAcross => "first_across",
-        RingPath::SecondToward => "second_toward",
-        RingPath::SecondAcross => "second_across",
-    }
-}
-
-const fn burst_name(key: BurstPlace) -> &'static str {
-    match key {
-        BurstPlace::Near => "small_near",
-        BurstPlace::Low => "small_low",
-        BurstPlace::High => "small_high",
-        BurstPlace::Centre => "large_center",
-        BurstPlace::UpperRight => "large_upper_right",
-        BurstPlace::LowerLeft => "large_lower_left",
-        BurstPlace::UpperLeft => "large_upper_left",
-        BurstPlace::LowerRight => "large_lower_right",
-    }
-}
-
-fn by_name<K: Enum + Copy>(name: &str, name_of: impl Fn(K) -> &'static str) -> K {
-    let key = EnumMap::<K, ()>::default()
-        .into_iter()
-        .map(|(key, ())| key)
-        .find(|&key| name_of(key) == name);
-    assert_ne!(key.map(&name_of), None, "unknown name {name}");
-    key.expect("a known name")
 }
 
 fn hold(beats: u16) -> Frames {
@@ -402,8 +351,30 @@ fn burst_step_of(cursor: Cursor) -> i8 {
     }
 }
 
+fn ring_of(ring: &RingDoc) -> Ring {
+    Ring {
+        position: Pair {
+            x: ring.x,
+            y: ring.y,
+        },
+        clip: cursor(ring.step, ring.hold),
+        rank: ring.rank,
+    }
+}
+
+fn burst_of(burst: &BurstDoc) -> FlashbackBurst {
+    FlashbackBurst {
+        at: Pair {
+            x: burst.x,
+            y: burst.y,
+        },
+        clip: burst_cursor(burst.step, burst.hold),
+        rank: burst.rank,
+    }
+}
+
 fn state_of(doc: &StateDoc) -> EncounterState {
-    let mut state = EncounterState {
+    EncounterState {
         start: doc.pending_start.unwrap_or(PendingStart::Clear),
         brain: match &doc.brain {
             Some(Maybe::Value(brain)) => Some(brain_of(brain)),
@@ -413,29 +384,10 @@ fn state_of(doc: &StateDoc) -> EncounterState {
             Some(Maybe::Value(pair)) => Some(pair_of(pair)),
             _ => None,
         },
+        rings: EnumMap::from_fn(|path| doc.rings.as_ref()?.get(&path).map(ring_of)),
+        bursts: EnumMap::from_fn(|place| doc.bursts.as_ref()?.get(&place).map(burst_of)),
         ..EncounterState::before_encounter(RoomBackgroundY(doc.offset.unwrap_or(0)))
-    };
-    for (name, ring) in doc.rings.iter().flatten() {
-        state.rings[by_name(name, ring_name)] = Some(Ring {
-            position: Pair {
-                x: ring.x,
-                y: ring.y,
-            },
-            clip: cursor(ring.step, ring.hold),
-            rank: ring.rank,
-        });
     }
-    for (name, burst) in doc.bursts.iter().flatten() {
-        state.bursts[by_name(name, burst_name)] = Some(FlashbackBurst {
-            at: Pair {
-                x: burst.x,
-                y: burst.y,
-            },
-            clip: burst_cursor(burst.step, burst.hold),
-            rank: burst.rank,
-        });
-    }
-    state
 }
 
 fn brain_phase_name(phase: BrainPhase) -> String {
@@ -507,19 +459,12 @@ fn doc_of(state: &EncounterState) -> StateDoc {
     let rings = state
         .rings
         .iter()
-        .filter_map(|(path, ring)| {
-            ring.map(RingDoc::observe)
-                .map(|doc| (ring_name(path).to_owned(), doc))
-        })
+        .filter_map(|(path, ring)| Some((path, RingDoc::observe((*ring)?))))
         .collect();
     let bursts = state
         .bursts
         .iter()
-        .filter_map(|(place, burst)| {
-            burst
-                .map(BurstDoc::observe)
-                .map(|doc| (burst_name(place).to_owned(), doc))
-        })
+        .filter_map(|(place, burst)| Some((place, BurstDoc::observe((*burst)?))))
         .collect();
     StateDoc {
         pending_start: Some(state.start),
@@ -533,13 +478,8 @@ fn doc_of(state: &EncounterState) -> StateDoc {
 
 fn draw_doc(drawing: FightDrawing) -> DrawDoc {
     let ImagePalette(palette) = drawing.palette;
-    let name = match drawing.art {
-        Art::MotherBrain => "brain".to_owned(),
-        Art::Ring(path) => ring_name(path).to_owned(),
-        Art::FlashbackBurst { place, .. } => burst_name(place).to_owned(),
-    };
     DrawDoc {
-        name,
+        art: drawing.art,
         x: drawing.at.x,
         y: drawing.at.y,
         image: drawing.image,
@@ -598,13 +538,9 @@ fn burst_art_doc(drawing: FightDrawing) -> Option<BurstArtDoc> {
     let Art::FlashbackBurst { place, size } = drawing.art else {
         return None;
     };
-    let family = match size {
-        BurstSize::Small => "Small",
-        BurstSize::Large => "Large",
-    };
     Some(BurstArtDoc {
-        name: burst_name(place).to_owned(),
-        family: family.to_owned(),
+        place,
+        size,
         image: drawing.image,
     })
 }

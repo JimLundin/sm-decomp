@@ -1,3 +1,4 @@
+use serde::Deserialize;
 use types::{Pair, Parts, Px};
 
 use crate::flashback::brain::BRAIN_ORIGIN;
@@ -10,7 +11,7 @@ use crate::flashback::state::{
 
 const BURST_PALETTE: ImagePalette = ImagePalette(5);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum Art {
     MotherBrain,
     Ring(RingPath),

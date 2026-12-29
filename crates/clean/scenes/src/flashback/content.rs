@@ -39,7 +39,7 @@ impl EncounterContent {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum BurstSize {
     Small,
     Large,
