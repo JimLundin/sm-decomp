@@ -1,4 +1,4 @@
-use super::{GetawayInputs, GetawayPass, TurnContent, step_getaway};
+use super::{GetawayInputs, GetawayPass, GetawayTurn, TurnContent, step_getaway};
 use crate::production::played::{Content, Fault, Inputs, Rules, tests};
 use crate::production::tests::empty_world;
 use crate::production::world::MovementWorld;
@@ -66,12 +66,12 @@ impl GetawayFixture {
         getaway: GetawayInputs,
     ) -> Result<Outcome, Fault> {
         let run = |samus, world| {
-            step_getaway(
-                samus,
-                (inputs, getaway, world),
-                (&[], &self.rules.ceres, &self.content.door_program),
-                self.turn_content(),
-            )
+            let turn = GetawayTurn {
+                inputs,
+                getaway,
+                geometry: world,
+            };
+            step_getaway(samus, turn, &[], self.turn_content())
         };
         match &self.room {
             Some(room) => run(state, room),
@@ -242,8 +242,12 @@ fn adjusted_push(fixture: &GetawayFixture, her: &player::State) -> player::State
     };
     let _ = step_getaway(
         &mut adjusted,
-        (&inputs, NO_PASS, fixture.room.as_ref().unwrap()),
-        (&[], &adjusted_rules.ceres, &fixture.content.door_program),
+        GetawayTurn {
+            inputs: &inputs,
+            getaway: NO_PASS,
+            geometry: fixture.room.as_ref().unwrap(),
+        },
+        &[],
         TurnContent {
             movement_rules: &adjusted_rules.movement,
             appearance_rules: &adjusted_rules.appearance,
@@ -300,8 +304,12 @@ fn a_missing_recoil_clip_leaves_the_pending_turn_and_its_appearance_intact() {
     let appearance = only_appearance(&fixture, her.figure);
     let fault = step_getaway(
         &mut her,
-        (&inputs, NO_PASS, &empty_world()),
-        (&[], &fixture.rules.ceres, &fixture.content.door_program),
+        GetawayTurn {
+            inputs: &inputs,
+            getaway: NO_PASS,
+            geometry: &empty_world(),
+        },
+        &[],
         TurnContent {
             appearance: &appearance,
             ..fixture.turn_content()

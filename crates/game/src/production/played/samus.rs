@@ -188,18 +188,25 @@ impl MovingPlayer<'_> {
     }
 }
 
+#[derive(Clone, Copy)]
+pub struct GetawayTurn<'a> {
+    pub inputs: &'a Inputs,
+    pub getaway: GetawayInputs,
+    pub geometry: &'a world::MovementWorld,
+}
+
 pub fn step_getaway(
     state: &mut player::State,
-    (inputs, getaway, geometry): (&Inputs, GetawayInputs, &world::MovementWorld),
-    (doors, rules, program): (
-        &[actors::door::CeresDoor],
-        &actors::population::rules::Rules,
-        &actors::door::DoorProgram,
-    ),
+    turn: GetawayTurn<'_>,
+    blocking: &[types::Hitbox],
     content: TurnContent<'_>,
 ) -> Result<Outcome, Fault> {
-    let blocking = actors::population::roster::blocking(doors, rules, program);
-    let world = super::ceres_doors::WithDoors::new(geometry.room(), &blocking);
+    let GetawayTurn {
+        inputs,
+        getaway,
+        geometry,
+    } = turn;
+    let world = super::ceres_doors::WithDoors::new(geometry.room(), blocking);
     let her = state
         .frame(
             (

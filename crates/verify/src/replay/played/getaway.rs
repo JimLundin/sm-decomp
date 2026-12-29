@@ -258,13 +258,18 @@ fn advance(
     content: &GetawayContent<'_>,
     cut: u64,
 ) -> Result<player::movement::Outcome, Outcome> {
-    played::samus::step_getaway(
-        state,
-        (&input.samus, input.getaway, &input.geometry),
-        (&input.doors, &content.door_rules, content.door_program),
-        content.turn,
-    )
-    .map_err(|fault| Outcome::Unsupported {
+    let blocking = actors::population::roster::blocking(
+        &input.doors,
+        &content.door_rules,
+        content.door_program,
+    );
+    let turn = played::samus::GetawayTurn {
+        inputs: &input.samus,
+        getaway: input.getaway,
+        geometry: &input.geometry,
+    };
+    let stepped = played::samus::step_getaway(state, turn, &blocking, content.turn);
+    stepped.map_err(|fault| Outcome::Unsupported {
         cut: Some(cut),
         dependency: format!("scoped getaway {}", crate::replay::failure_text(&fault)),
     })
