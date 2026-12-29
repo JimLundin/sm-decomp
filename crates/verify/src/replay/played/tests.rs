@@ -1,4 +1,5 @@
 use crate::replay::played::ReplayStop;
+use flow::modes::OpeningMusicState;
 use game::production::RoomSnapshot;
 use std::ops::BitXorAssign;
 mod samus_look;
@@ -1129,7 +1130,7 @@ fn a_report_only_borrows_inputs_reached_in_its_window() {
 }
 
 struct QueuedRoom {
-    world: game::State,
+    world: game::State<OpeningMusicState>,
     content: game::production::Content,
     rules: game::production::Rules,
 }
@@ -1158,7 +1159,7 @@ fn room_with_queue(run: &super::Run) -> QueuedRoom {
 }
 
 pub(super) struct QueuedAudio {
-    pub(super) world: game::State,
+    pub(super) world: game::State<OpeningMusicState>,
     pub(super) content: game::production::Content,
 }
 

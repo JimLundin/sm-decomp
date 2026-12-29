@@ -10,7 +10,7 @@ use flow::modes::{
 use scenes::boot::{Outcome, PowerOnFrame};
 use scenes::menu::FrameEnd;
 
-impl Screens {
+impl Screens<OpeningMusicState> {
     pub(super) fn is_retiring_options(&self) -> bool {
         self.opening.pass() == flow::modes::OpeningMusicPass::AwaitingDispatchEnd
     }
@@ -37,7 +37,7 @@ impl Screens {
     }
 }
 
-impl State {
+impl State<OpeningMusicState> {
     pub(super) fn step_report(
         &mut self,
         (clock, end): (&mut Option<FrameClock>, FrameInput),
@@ -227,7 +227,7 @@ impl ScreenOutput {
         &mut self,
         screen: render::light::ScreenLight,
         scenes::boot::FinishedFrames(frames): scenes::boot::FinishedFrames,
-    ) -> Screens {
+    ) -> Screens<OpeningMusicState> {
         let sequence = shared_random::power_on_sequence();
         self.clock = Some(FrameClock::opening(frames, sequence));
         Screens::settled(screen)

@@ -1,4 +1,5 @@
 use super::samus::TurnContent;
+use flow::modes::OpeningMusicState;
 
 use crate::production::room_loading;
 use crate::production::world::MovementWorld;
@@ -533,7 +534,11 @@ pub struct Opportunity {
 
 impl Scoped {
     #[must_use]
-    pub fn seed(actor: Actor, grid: CollisionGrid, finished_frames: u16) -> crate::State {
+    pub fn seed(
+        actor: Actor,
+        grid: CollisionGrid,
+        finished_frames: u16,
+    ) -> crate::State<OpeningMusicState> {
         let Actor {
             samus,
             health,

@@ -3,6 +3,7 @@ use super::super::{
     Production, ProductionContent, ProductionFault, ProductionRules, Rules, State, System,
     Unsupported,
 };
+use flow::modes::OpeningMusicState;
 
 use core::num::Wrapping;
 use types::Pair;
@@ -430,7 +431,7 @@ const fn quiet_outputs() -> player::appearance::FrameOutputs {
     }
 }
 
-fn assert_committed_together(world: &State) {
+fn assert_committed_together(world: &State<OpeningMusicState>) {
     assert_eq!(world.progress.as_ref().unwrap().zebetites.get(), 1);
     assert_eq!(
         world.camera.unwrap().vertical_fraction(),

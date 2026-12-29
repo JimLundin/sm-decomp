@@ -1,13 +1,14 @@
 use crate::production::{AdmissionFault, ProductionContent, SceneContent, Selection, System};
 use crate::{IntroState, ModeState, State};
 use canonical::CheckpointBytes;
+use flow::modes::OpeningMusicState;
 use flow::modes::SavedOpeningMusicState;
 
 pub(crate) fn restore_seed(
     content: &ProductionContent,
     state: &CheckpointBytes,
     selection: Selection,
-) -> Result<Box<State>, AdmissionFault> {
+) -> Result<Box<State<OpeningMusicState>>, AdmissionFault> {
     let world = canonical::from_bytes::<Box<State<SavedOpeningMusicState>>>(state)
         .map_err(AdmissionFault::Checkpoint)?;
     let mut restored_world = restore_music(*world, content)?;
@@ -37,14 +38,16 @@ pub(crate) fn restore_seed(
     Ok(Box::new(restored_world))
 }
 
-pub(crate) fn save_world(world: &State) -> Result<CheckpointBytes, canonical::EncodeError> {
+pub(crate) fn save_world(
+    world: &State<OpeningMusicState>,
+) -> Result<CheckpointBytes, canonical::EncodeError> {
     canonical::try_to_bytes(world)
 }
 
 fn restore_music(
     world: State<SavedOpeningMusicState>,
     content: &ProductionContent,
-) -> Result<State, AdmissionFault> {
+) -> Result<State<OpeningMusicState>, AdmissionFault> {
     let State {
         movement,
         figure,
@@ -77,7 +80,7 @@ fn restore_music(
 fn restore_mode_music(
     mode: Option<ModeState<SavedOpeningMusicState>>,
     scene: Option<&SceneContent>,
-) -> Result<Option<ModeState>, AdmissionFault> {
+) -> Result<Option<ModeState<OpeningMusicState>>, AdmissionFault> {
     match (mode, scene) {
         (None, _) => Ok(None),
         (Some(ModeState::Intro(intro)), intro_scene) => Ok(Some(ModeState::Intro(
@@ -105,7 +108,7 @@ fn restore_mode_music(
 fn restore_intro_music(
     intro: IntroState<SavedOpeningMusicState>,
     scene: Option<&SceneContent>,
-) -> Result<IntroState, AdmissionFault> {
+) -> Result<IntroState<OpeningMusicState>, AdmissionFault> {
     Ok(match intro {
         IntroState::Missiles(state) => IntroState::Missiles(state),
         IntroState::Rooms(state) => IntroState::Rooms(state),

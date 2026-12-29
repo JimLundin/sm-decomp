@@ -3,6 +3,7 @@ use crate::production::{AdmissionFault, Production, Rules, SceneContent, SceneFr
 use crate::{IntroState, ModeState};
 use data::assets::discovery::Scene;
 use data::spritemap::{Spritemap, SpritemapEntry};
+use flow::modes::OpeningMusicState;
 use scenes::discovery::scene::{
     DiscoveryScene, DrawingRef, DropletContent, FragmentContent, PaletteRef, ShellPictures,
     SpriteRef, Track,
@@ -125,7 +126,7 @@ const FRAME: Frame = Frame {
     },
 };
 
-fn mode(state: DiscoveryState) -> ModeState {
+fn mode(state: DiscoveryState) -> ModeState<OpeningMusicState> {
     ModeState::Intro(IntroState::Discovery(Box::new(state)))
 }
 

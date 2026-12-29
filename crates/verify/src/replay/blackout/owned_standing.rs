@@ -1,4 +1,5 @@
 #![cfg(test)]
+use flow::modes::OpeningMusicState;
 
 use super::{
     Outcome, Production, Rom, blackout, data_failure, hud, record, seed, standing, word, work,
@@ -84,7 +85,7 @@ fn toggled_vram(
 }
 
 struct StandingOwners {
-    state: game::State,
+    state: game::State<OpeningMusicState>,
     content: blackout::Content,
 }
 

@@ -1,4 +1,5 @@
 use core::num::Wrapping;
+use flow::modes::OpeningMusicState;
 use game::production::escape_departure;
 
 use game::production::played::zebes::Cut;
@@ -110,7 +111,7 @@ pub(crate) fn content(rom: &std::path::Path) -> Result<data::assets::zebes::Zebe
 }
 
 pub(crate) struct FlightSeed {
-    pub(crate) world: game::State,
+    pub(crate) world: game::State<OpeningMusicState>,
     pub(crate) content: data::assets::zebes::Zebes,
 }
 
@@ -229,7 +230,7 @@ pub(crate) fn admit_seed(rom: &std::path::Path, seed: &FrameRecord) -> Result<Pr
 }
 
 fn admit(
-    state: game::State,
+    state: game::State<OpeningMusicState>,
     content: data::assets::zebes::Zebes,
     cut: u64,
 ) -> Result<Production, Outcome> {

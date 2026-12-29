@@ -6,6 +6,7 @@ use crate::exact::save_files::{Format, writable};
 use crate::production::save_files::{Input, Receipt, advance, image, power_on};
 use ::save_files::{BatteryImage, PendingAction, RunSnapshot, SaveFilesState};
 use flow::modes::IntroCutTiming;
+use flow::modes::OpeningMusicState;
 use save_files::{
     BootReport, FileSelectFrame, FrameOfWork, Refusal, SaveFiles, SaveFrameEnd, SaveWork,
     file_begins,
@@ -166,7 +167,7 @@ fn cartridge_fault(refusal: Refusal) -> Fault {
     }
 }
 
-const fn ahead_of_screen(before: &State) -> Option<FrameOfWork> {
+const fn ahead_of_screen(before: &State<OpeningMusicState>) -> Option<FrameOfWork> {
     if let State::Screens(screens) = before
         && let Screen::FileSelect(file) = &screens.screen
         && let FileSelectStage::Loading(step) = file.menu.stage
@@ -177,7 +178,7 @@ const fn ahead_of_screen(before: &State) -> Option<FrameOfWork> {
     }
 }
 
-const fn is_reporting_menu(state: &State) -> bool {
+const fn is_reporting_menu(state: &State<OpeningMusicState>) -> bool {
     if let State::Screens(screens) = state
         && let Screen::FileSelect(file) = &screens.screen
     {
@@ -198,7 +199,10 @@ const fn confirming(screen: &Screen) -> Option<Slot> {
     }
 }
 
-fn after_screen(before: &State, after: &State) -> Option<FrameOfWork> {
+fn after_screen(
+    before: &State<OpeningMusicState>,
+    after: &State<OpeningMusicState>,
+) -> Option<FrameOfWork> {
     let (State::Screens(prior_screens), State::Screens(next_screens)) = (before, after) else {
         return None;
     };
@@ -257,7 +261,7 @@ pub struct CartridgeFrame<'a> {
     pub intro: IntroCutTiming<'a>,
 }
 
-impl State {
+impl State<OpeningMusicState> {
     pub fn step_with_cartridge(
         &mut self,
         (cartridge, clock): (&mut Cartridge, &mut Option<FrameClock>),

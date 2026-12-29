@@ -1,4 +1,5 @@
 use crate::replay::played::rows::Playback;
+use flow::modes::OpeningMusicState;
 
 use super::{
     BABY_COUNT, BABY_LIST, BABY_TIMER, BABY_X, BABY_Y, Baby, Cursor, IntroStage, Outcome, Pair,
@@ -484,7 +485,10 @@ impl Admission {
     }
 }
 
-fn delivery(production: &Production, cut: u64) -> Result<&intro::Playback, Outcome> {
+fn delivery(
+    production: &Production,
+    cut: u64,
+) -> Result<&intro::Playback<OpeningMusicState>, Outcome> {
     let Some(ModeState::Intro(IntroState::Script(state))) = production.world().mode.as_ref() else {
         return Err(data_failure(Some(cut), "delivery scene state"));
     };

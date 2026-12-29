@@ -4,6 +4,7 @@ use super::super::{
 };
 use crate::production::weapons::ActorSlotIdentity;
 use crate::production::weapons::{ActorOccurrence, DoorOpportunity, Opportunity, QuietBeamWorld};
+use flow::modes::OpeningMusicState;
 
 use crate::weapons_projectiles_bridge::PowerContent;
 use data::assets::{projectile, samus};
@@ -668,7 +669,7 @@ fn intro_missile_content() -> Content {
     }
 }
 
-fn one_missile_start() -> State {
+fn one_missile_start() -> State<OpeningMusicState> {
     use crate::production::intro_missile_scope;
     use crate::production::played::intro_missiles;
     use crate::{IntroState, ModeState};
@@ -690,7 +691,11 @@ fn one_missile_start() -> State {
     }
 }
 
-fn admit_missiles(start: &State, content: Content, rules: ProductionRules) -> Production {
+fn admit_missiles(
+    start: &State<OpeningMusicState>,
+    content: Content,
+    rules: ProductionRules,
+) -> Production {
     Production::admit(
         (
             Box::new(start.clone()),

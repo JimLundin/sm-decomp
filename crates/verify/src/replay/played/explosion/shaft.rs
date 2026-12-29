@@ -1,5 +1,6 @@
 use super::carry;
 use crate::replay::{blackout, compared, data_failure, explosion, result::Outcome};
+use flow::modes::OpeningMusicState;
 use game::exact::save_files::Format;
 use game::production::SceneContent;
 use game::production::played::landing_site;
@@ -36,7 +37,7 @@ fn entry_at(flow: u16, cut: Cut) -> Option<blackout::Entry> {
 }
 
 pub(crate) struct ShaftSeed {
-    pub(crate) world: game::State,
+    pub(crate) world: game::State<OpeningMusicState>,
     pub(crate) content: Content,
 }
 
@@ -135,7 +136,7 @@ fn world(
         clock,
     }: WorldOwners,
     progress: session::progress::Progress,
-) -> game::State {
+) -> game::State<OpeningMusicState> {
     game::State {
         mode: Some(game::ModeState::Escape(Box::new(State::Shaft(Box::new(
             shaft,
@@ -149,7 +150,7 @@ fn world(
 }
 
 pub(crate) fn admit_owned(
-    world: game::State,
+    world: game::State<OpeningMusicState>,
     assets: Content,
     cut: u64,
 ) -> Result<Production, Outcome> {

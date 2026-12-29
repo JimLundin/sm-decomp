@@ -27,13 +27,13 @@ use types::options::FileBegins;
 use types::{ControllerButton, Set};
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum State<Opening = OpeningMusicState> {
+pub enum State<Opening> {
     PowerOn(PowerOnState),
     Screens(Screens<Opening>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct Screens<Opening = OpeningMusicState> {
+pub struct Screens<Opening> {
     pub screen: Screen,
     pub opening: Opening,
     pub enemy_staging: super::room_video::EnemyStaging,
@@ -159,7 +159,7 @@ pub enum Fault {
     Intro(super::intro::Fault),
 }
 
-impl State {
+impl State<OpeningMusicState> {
     pub const AT_POWER_ON: Self = Self::PowerOn(PowerOnState::AT_POWER_ON);
 
     pub fn step(
@@ -202,7 +202,7 @@ impl ScreenOutput {
     }
 }
 
-impl Screens {
+impl Screens<OpeningMusicState> {
     const fn settled(screen: render::light::ScreenLight) -> Self {
         Self {
             screen: Screen::Title(TitleState::begun(screen)),

@@ -3,6 +3,7 @@ use super::{
     Sound, State,
 };
 use ::save_files::{Destination, PlayerProfile, RestartPoint, RunSnapshot};
+use flow::modes::OpeningMusicState;
 use render::light::{Level, ScreenLight};
 use scenes::boot::{BEFORE_LOGO, DriverUpload, FinishedFrames, SETTLING, SOUND_LOADING};
 use scenes::intro::IntroContent;
@@ -139,14 +140,14 @@ fn fixture_clock() -> FrameClock {
 }
 
 fn step(
-    state: &mut State,
+    state: &mut State<OpeningMusicState>,
     clock: &mut Option<FrameClock>,
     frame: FrameInput,
 ) -> Result<Vec<Sound>, Fault> {
     step_with(state, clock, frame, &NEW_GAME)
 }
 
-fn power_on(state: &State) -> scenes::boot::PowerOnState {
+fn power_on(state: &State<OpeningMusicState>) -> scenes::boot::PowerOnState {
     state.boot().expect("the title has begun")
 }
 
@@ -234,7 +235,7 @@ fn y_shoot_run() -> RunSnapshot {
     }
 }
 
-fn intro_stage(current: &State) -> Option<scenes::intro::state::IntroStage> {
+fn intro_stage(current: &State<OpeningMusicState>) -> Option<scenes::intro::state::IntroStage> {
     current
         .screens()
         .and_then(|screens| screens.screen.intro())
@@ -291,7 +292,7 @@ fn opening_sounds() -> [Sound; 2] {
 }
 
 fn first_work_carries(
-    state: &State,
+    state: &State<OpeningMusicState>,
     settings: Settings,
     controls: &types::save_files::ControlBindings,
 ) {
@@ -360,7 +361,7 @@ fn the_lend_creates_her_owners_and_the_return_reaches_the_weapons_count() {
     assert_eq!(actors.ammunition(Ammo::Missiles), Stock::EMPTY);
 }
 
-fn options_begin() -> State {
+fn options_begin() -> State<OpeningMusicState> {
     use scenes::file_select::{FileEdits, MenuItem, MenuPhase, WayOut};
     use scenes::file_select::{FileSelectStage, FileSelectState, MenuState};
     let menu = FileSelectState {
@@ -378,7 +379,7 @@ fn options_begin() -> State {
     }))
 }
 
-fn options_stage(state: &State) -> Option<scenes::options::OptionsStage> {
+fn options_stage(state: &State<OpeningMusicState>) -> Option<scenes::options::OptionsStage> {
     match state {
         State::Screens(Screens {
             screen: Screen::Options(options),
@@ -389,7 +390,7 @@ fn options_stage(state: &State) -> Option<scenes::options::OptionsStage> {
 }
 
 fn step_with(
-    state: &mut State,
+    state: &mut State<OpeningMusicState>,
     clock: &mut Option<FrameClock>,
     frame: FrameInput,
     save: &Begins,
@@ -486,7 +487,7 @@ fn a_file_saved_at_the_ceres_arrival_hands_on_to_the_arrival() {
 }
 
 fn arrival_after_frame(
-    state: &mut State,
+    state: &mut State<OpeningMusicState>,
     clock: &mut Option<FrameClock>,
     save: &Begins,
 ) -> Option<scenes::arrival::SavedArrival> {
@@ -608,7 +609,7 @@ fn two_frames_finished_as_the_options_begin_play_the_whole_load() {
     assert_eq!(clock.unwrap().finished_frames, 7);
 }
 
-fn on_screen(screen: Screen) -> State {
+fn on_screen(screen: Screen) -> State<OpeningMusicState> {
     State::Screens(Screens {
         opening: flow::modes::OpeningMusicState::POWER_ON,
         screen,
@@ -616,18 +617,21 @@ fn on_screen(screen: Screen) -> State {
     })
 }
 
-fn options_with_selection(menu: scenes::options::OptionsState, selected: FileStart) -> State {
+fn options_with_selection(
+    menu: scenes::options::OptionsState,
+    selected: FileStart,
+) -> State<OpeningMusicState> {
     on_screen(Screen::Options(Options { menu, selected }))
 }
 
-fn in_options(menu: scenes::options::OptionsState) -> State {
+fn in_options(menu: scenes::options::OptionsState) -> State<OpeningMusicState> {
     options_with_selection(
         menu,
         file_start(FileBegins::Intro, selected_run(Destination::Intro)),
     )
 }
 
-fn saved_arrival_options() -> State {
+fn saved_arrival_options() -> State<OpeningMusicState> {
     use scenes::options::{OptionsItem, OptionsStage, OptionsState};
 
     let menu = OptionsState {
@@ -781,7 +785,7 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
 struct OptionsRun {
     format: crate::exact::save_files::Format,
     cartridge: super::Cartridge,
-    state: State,
+    state: State<OpeningMusicState>,
     clock: Option<FrameClock>,
 }
 
@@ -972,8 +976,8 @@ fn power_on_production() -> crate::production::Production {
 #[track_caller]
 fn restore_checkpoint(
     opening: &crate::production::Production,
-    world: crate::State,
-    continuation: super::Continuation,
+    world: crate::State<OpeningMusicState>,
+    continuation: super::Continuation<OpeningMusicState>,
 ) -> Result<crate::production::Production, crate::production::AdmissionFault> {
     let continued = crate::State {
         mode: Some(crate::ModeState::FrontEnd(Box::new(continuation))),
@@ -1076,8 +1080,8 @@ fn first_work_cannot_bypass_route_and_blank_level() {
     }
 }
 
-impl State {
-    const fn screens(&self) -> Option<&Screens> {
+impl State<OpeningMusicState> {
+    const fn screens(&self) -> Option<&Screens<OpeningMusicState>> {
         match self {
             Self::Screens(screens) => Some(screens),
             Self::PowerOn(_) => None,

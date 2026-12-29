@@ -1,6 +1,7 @@
 use crate::replay::explosion::word;
 use crate::replay::{data_failure, result::Outcome};
 use data::map::{MAP_BIT_BYTES, MapCells};
+use flow::modes::OpeningMusicState;
 use game::production::played::departure::{Carry, Room, Run, Scene};
 use game::production::played::landing_site::{
     self, Area, AreaMaps, Entrance, ExploredMap, ShadowTilemaps,
@@ -178,7 +179,7 @@ fn check_maps(
 pub(super) fn origin(
     station: game::production::played::explosion::State,
     record: &FrameRecord,
-) -> Result<game::State, Outcome> {
+) -> Result<game::State<OpeningMusicState>, Outcome> {
     let RecordedRoom { placement, shadow } = room(record)?;
     let sprites = station.model.carried.sprites;
     let cgram = game::exact::encode::colours::palette(&station.model.carried.palette);

@@ -1,3 +1,4 @@
+use flow::modes::OpeningMusicState;
 mod expected;
 mod inputs;
 mod observe;
@@ -70,7 +71,7 @@ fn admitted(
         content: weapon,
         ..
     }: Recording,
-    seed: game::State,
+    seed: game::State<OpeningMusicState>,
     schedule: Vec<u64>,
     first: u64,
 ) -> Result<readers::AdmittedCase, Outcome> {
@@ -90,7 +91,10 @@ fn weapon_content(assets: data::assets::Content) -> Result<Content, Outcome> {
     Content::new(art, power).map_err(|_| data_failure(None, "cinematic weapon content"))
 }
 
-fn admit_weapons(seed: game::State, weapon: Content) -> Result<Production, Outcome> {
+fn admit_weapons(
+    seed: game::State<OpeningMusicState>,
+    weapon: Content,
+) -> Result<Production, Outcome> {
     let production_content = game::production::Content {
         projectiles: Some(ProjectileContent::IntroMissiles(Box::new(weapon))),
         ..game::production::Content::default()
@@ -189,7 +193,7 @@ fn origin_fraction(
     }
 }
 
-fn seed(frame: &FrameRecord) -> Result<game::State, Outcome> {
+fn seed(frame: &FrameRecord) -> Result<game::State<OpeningMusicState>, Outcome> {
     inputs::check_demo_origin(frame)?;
     let fractions = enum_map::EnumMap::try_from_fn(|slot| {
         origin_fraction(frame, enum_map::Enum::into_usize(slot))

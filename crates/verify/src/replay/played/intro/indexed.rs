@@ -4,6 +4,7 @@ use crate::replay::index::{Case, Start};
 use crate::replay::played::{at, open_rows, read_lock};
 use crate::replay::readers::{ActualReader, AdmittedCase, CutTape, ExpectedReader, InputReader};
 use crate::replay::{Outcome, Sources, data_failure};
+use flow::modes::OpeningMusicState;
 use game::production::{Production, Rules, SceneContent};
 
 use game::{IntroState, ModeState};
@@ -101,7 +102,7 @@ fn seeded_playback(
     reading: &mut super::Reading,
     seed: &oracle_record::FrameRecord,
     start: u64,
-) -> Result<game::production::played::intro::Playback, Outcome> {
+) -> Result<game::production::played::intro::Playback<OpeningMusicState>, Outcome> {
     let state = reading
         .page_seed(seed, scenes::intro::state::IntroStage::PageOneWaits)
         .map_err(|outcome| at(start, outcome))?;
@@ -121,7 +122,7 @@ fn joined(
 }
 
 fn admit_production(
-    playback_state: game::production::played::intro::Playback,
+    playback_state: game::production::played::intro::Playback<OpeningMusicState>,
     content: super::IntroContent,
     start: u64,
 ) -> Result<Production, Outcome> {

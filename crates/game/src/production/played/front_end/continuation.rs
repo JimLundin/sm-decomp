@@ -13,7 +13,7 @@ pub struct CheckpointContent {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Continuation<Opening = OpeningMusicState> {
+pub struct Continuation<Opening> {
     pub state: State<Opening>,
 }
 
@@ -25,7 +25,10 @@ pub struct Cut<'a> {
 }
 
 impl Continuation<SavedOpeningMusicState> {
-    pub(crate) fn restore_music(self, content: &CheckpointContent) -> Result<Continuation, Fault> {
+    pub(crate) fn restore_music(
+        self,
+        content: &CheckpointContent,
+    ) -> Result<Continuation<OpeningMusicState>, Fault> {
         let state = match self.state {
             State::PowerOn(boot) => State::PowerOn(boot),
             State::Screens(Screens {
@@ -44,7 +47,7 @@ impl Continuation<SavedOpeningMusicState> {
     }
 }
 
-impl Continuation {
+impl Continuation<OpeningMusicState> {
     pub(in crate::production) const fn has_clock(&self, clock: Option<FrameClock>) -> bool {
         matches!(self.state, State::Screens(_)) == clock.is_some()
     }
@@ -97,7 +100,7 @@ impl Continuation {
     }
 }
 
-impl Screens {
+impl Screens<OpeningMusicState> {
     fn validate(&self, content: &Content) -> Result<(), Fault> {
         self.opening
             .validate(self.recipient().mode(), &content.music)

@@ -1,4 +1,5 @@
 #![cfg(test)]
+use flow::modes::OpeningMusicState;
 
 use super::{Run, ordinary, tests, witnesses};
 use crate::replay::{data_failure, result::Outcome};
@@ -15,7 +16,7 @@ use scenes::options::{OptionsItem, OptionsStage};
 use std::sync::Arc;
 use types::{ControllerButton, Set};
 
-fn front(production: &Production) -> &front_end::State {
+fn front(production: &Production) -> &front_end::State<OpeningMusicState> {
     production.front_end().expect("front-end scope")
 }
 
@@ -86,7 +87,10 @@ const fn options_button(stage: OptionsStage, language: LanguageChoice) -> Openin
     }
 }
 
-fn opening_choice(front: &front_end::State, language: LanguageChoice) -> OpeningChoice {
+fn opening_choice(
+    front: &front_end::State<OpeningMusicState>,
+    language: LanguageChoice,
+) -> OpeningChoice {
     match front {
         front_end::State::PowerOn(boot) => {
             OpeningChoice::DuringUpload(if boot.position == SOUND_LOADING {

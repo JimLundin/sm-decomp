@@ -1,3 +1,4 @@
+use flow::modes::OpeningMusicState;
 pub(super) mod intro_timing;
 pub(crate) mod shaft_picture;
 use super::escape_departure;
@@ -215,7 +216,7 @@ impl ProjectileContent {
     fn validate(
         &self,
         state: &projectiles::State,
-        mode: Option<&ModeState>,
+        mode: Option<&ModeState<OpeningMusicState>>,
     ) -> Result<(), AdmissionFault> {
         match (self, mode) {
             (Self::Ordinary(content), None) => content
@@ -337,7 +338,7 @@ fn require<S, C>(
 }
 
 pub(super) fn validate(
-    world: &State,
+    world: &State<OpeningMusicState>,
     selection: Selection,
     content: &Content,
     rules: &Rules,
@@ -350,7 +351,7 @@ pub(super) fn validate(
 }
 
 fn validate_selected(
-    world: &State,
+    world: &State<OpeningMusicState>,
     selection: Selection,
     content: &Content,
     rules: &Rules,
@@ -384,7 +385,7 @@ fn validate_selected(
 }
 
 fn validate_movement(
-    world: &State,
+    world: &State<OpeningMusicState>,
     selection: Selection,
     content: &Content,
 ) -> Result<(), AdmissionFault> {
@@ -406,7 +407,7 @@ fn validate_movement(
 }
 
 fn validate_audio(
-    world: &State,
+    world: &State<OpeningMusicState>,
     selection: Selection,
     content: &Content,
 ) -> Result<(), AdmissionFault> {
@@ -422,7 +423,7 @@ fn validate_audio(
 }
 
 fn validate_projectiles(
-    world: &State,
+    world: &State<OpeningMusicState>,
     selection: Selection,
     content: &Content,
 ) -> Result<(), AdmissionFault> {
@@ -437,7 +438,10 @@ fn validate_projectiles(
     }
 }
 
-fn validate_figure(world: &State, selection: Selection) -> Result<(), AdmissionFault> {
+fn validate_figure(
+    world: &State<OpeningMusicState>,
+    selection: Selection,
+) -> Result<(), AdmissionFault> {
     match world
         .figure
         .filter(|_| !has_intro_room(selection, world.mode.as_ref()))
@@ -475,12 +479,12 @@ fn check_touchdown(
     }
 }
 
-fn has_intro_room(selection: Selection, mode: Option<&ModeState>) -> bool {
+fn has_intro_room(selection: Selection, mode: Option<&ModeState<OpeningMusicState>>) -> bool {
     selection.has(System::Scene) && matches!(mode, Some(ModeState::Intro(IntroState::Rooms(_))))
 }
 
 fn validate_intro_room(
-    world: &State,
+    world: &State<OpeningMusicState>,
     selection: Selection,
     content: &Content,
 ) -> Result<(), AdmissionFault> {
@@ -491,7 +495,10 @@ fn validate_intro_room(
     }
 }
 
-fn require_intro_parts(world: &State, content: &Content) -> Result<(), AdmissionFault> {
+fn require_intro_parts(
+    world: &State<OpeningMusicState>,
+    content: &Content,
+) -> Result<(), AdmissionFault> {
     let _ = world
         .movement
         .as_ref()
@@ -520,7 +527,7 @@ fn require_intro_parts(world: &State, content: &Content) -> Result<(), Admission
 }
 
 fn validate_scene(
-    world: &State,
+    world: &State<OpeningMusicState>,
     selection: Selection,
     content: &Content,
     rules: &Rules,
@@ -589,7 +596,7 @@ fn validate_scene(
 }
 
 fn validate_played(
-    world: &State,
+    world: &State<OpeningMusicState>,
     state: &played::State,
     played: &played::Content,
     rules: &Rules,
@@ -605,8 +612,8 @@ fn validate_played(
 }
 
 fn validate_front_end(
-    world: &State,
-    state: &front_end::Continuation,
+    world: &State<OpeningMusicState>,
+    state: &front_end::Continuation<OpeningMusicState>,
     front_end: &front_end::CheckpointContent,
     rules: &Rules,
 ) -> Result<(), AdmissionFault> {
@@ -624,7 +631,7 @@ fn validate_front_end(
 }
 
 fn validate_blackout(
-    world: &State,
+    world: &State<OpeningMusicState>,
     state: &blackout::State,
     blackout: &blackout::Content,
 ) -> Result<(), AdmissionFault> {
@@ -648,7 +655,7 @@ fn validate_blackout(
 const MISSING: ProductionFault = ProductionFault::WrongScope;
 
 fn advance_video_mode(
-    world: &mut crate::State,
+    world: &mut crate::State<OpeningMusicState>,
     scene: Option<&SceneContent>,
     rules: &Rules,
     input: SceneFrame<'_>,
@@ -747,7 +754,7 @@ fn advance_video_mode(
     }
 }
 
-fn session_scope(world: &State) -> Result<(), AdmissionFault> {
+fn session_scope(world: &State<OpeningMusicState>) -> Result<(), AdmissionFault> {
     let _ = world.progress.as_ref().ok_or(AdmissionFault::WrongScope)?;
     let _ = world
         .frame_clock
@@ -758,7 +765,7 @@ fn session_scope(world: &State) -> Result<(), AdmissionFault> {
 
 fn validate_escape(
     state: &escape_departure::State,
-    world: &State,
+    world: &State<OpeningMusicState>,
     content: &SceneContent,
     rules: &Rules,
 ) -> Result<(), AdmissionFault> {
@@ -888,14 +895,18 @@ fn advance_escape(
 }
 
 pub(super) struct FrameWork<'a> {
-    world: &'a mut State,
+    world: &'a mut State<OpeningMusicState>,
     content: &'a Content,
     rules: &'a Rules,
     appearance: Option<&'a AppearanceContent>,
 }
 
 impl<'a> FrameWork<'a> {
-    pub(super) fn systems(world: &'a mut State, content: &'a Content, rules: &'a Rules) -> Self {
+    pub(super) fn systems(
+        world: &'a mut State<OpeningMusicState>,
+        content: &'a Content,
+        rules: &'a Rules,
+    ) -> Self {
         let appearance = content.appearance.as_deref();
         Self {
             world,
@@ -1260,7 +1271,7 @@ impl<'a> FrameWork<'a> {
 
 impl super::Production {
     pub(super) fn admit_known_scene(
-        world: State,
+        world: State<OpeningMusicState>,
         context: super::Context,
     ) -> Result<Self, AdmissionFault> {
         let selection = scene_selection();
@@ -1274,7 +1285,7 @@ impl super::Production {
     }
 
     pub fn admit_scene(
-        mode: ModeState,
+        mode: ModeState<OpeningMusicState>,
         scene: SceneContent,
         rules: Rules,
     ) -> Result<Self, AdmissionFault> {
@@ -1289,7 +1300,7 @@ impl super::Production {
     }
 
     pub fn admit_scene_state(
-        world: State,
+        world: State<OpeningMusicState>,
         scene: SceneContent,
         rules: Rules,
     ) -> Result<Self, AdmissionFault> {
@@ -1305,7 +1316,7 @@ impl super::Production {
     }
 
     pub fn admit_world(
-        world: State,
+        world: State<OpeningMusicState>,
         selection: Selection,
         content: Content,
         rules: Rules,
@@ -1314,7 +1325,7 @@ impl super::Production {
     }
 
     #[must_use]
-    pub const fn world(&self) -> &State {
+    pub const fn world(&self) -> &State<OpeningMusicState> {
         &self.state
     }
 }

@@ -2,7 +2,7 @@ use flow::modes::OpeningMusicState;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct State<Opening = OpeningMusicState> {
+pub struct State<Opening> {
     pub movement: Option<player::movement::Samus>,
     pub figure: Option<player::appearance::Figure>,
     pub mode: Option<ModeState<Opening>>,
@@ -16,7 +16,7 @@ pub struct State<Opening = OpeningMusicState> {
     pub frame_clock: Option<crate::production::played::frame::State>,
 }
 
-impl Default for State {
+impl Default for State<OpeningMusicState> {
     fn default() -> Self {
         Self {
             movement: None,
@@ -102,7 +102,7 @@ impl From<Box<Video>> for VideoState {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum ModeState<Opening = OpeningMusicState> {
+pub enum ModeState<Opening> {
     Intro(IntroState<Opening>),
     Escape(Box<crate::production::escape_departure::State>),
     Played(Box<crate::production::played::State>),
@@ -112,7 +112,7 @@ pub enum ModeState<Opening = OpeningMusicState> {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum IntroState<Opening = OpeningMusicState> {
+pub enum IntroState<Opening> {
     Missiles(Box<crate::production::intro_missile_scope::State>),
     Rooms(Box<crate::production::played::intro_rooms::Scoped>),
     Flashback(Box<scenes::flashback::EncounterState>),

@@ -156,7 +156,7 @@ fn the_flight_plays_to_its_end_and_then_hands_on() {
     assert_eq!(journey, waiting);
 }
 
-fn waiting_owners() -> crate::production::flight_admission::Continuation {
+fn waiting_owners() -> crate::production::flight_admission::Continuation<OpeningMusicState> {
     use crate::production::flight_admission;
     let initial = crate::production::played::tests::state(Vec::new());
     flight_admission::Continuation {

@@ -1,5 +1,6 @@
 use crate::replay::played::ReplayStop;
 use crate::replay::played::tests::flip_word;
+use flow::modes::OpeningMusicState;
 mod pages;
 
 use crate::replay::played::rows::Playback;
@@ -62,7 +63,7 @@ fn shaft_to_flight(
     crate::replay::zebes::assert_admitted_picture(&sources.rom, &flight_seed);
 }
 
-fn copy_bg2_scroll(world: &mut game::State, room: &game::state::video::Video) {
+fn copy_bg2_scroll(world: &mut game::State<OpeningMusicState>, room: &game::state::video::Video) {
     let shaft_video = match world.video.as_mut().unwrap() {
         game::VideoState::Platform(platform) => platform,
         game::VideoState::Room(_) => panic!("shaft uses platform video"),
@@ -142,7 +143,10 @@ fn leaving_the_shaft_uses_the_current_world_video() -> Result<(), super::Outcome
     ))
 }
 
-fn flip_vram_word(seed: &mut game::State, word: usize) -> Result<u16, super::Outcome> {
+fn flip_vram_word(
+    seed: &mut game::State<OpeningMusicState>,
+    word: usize,
+) -> Result<u16, super::Outcome> {
     let game::VideoState::Platform(video) = seed.video.as_mut().unwrap() else {
         return Err(crate::replay::data_failure(
             None,
@@ -233,7 +237,7 @@ fn check_dispatch_owners(
 }
 
 fn edit_preserved(
-    world: &mut game::State,
+    world: &mut game::State<OpeningMusicState>,
     input: &game::production::played::departure::Input,
 ) -> Preserved {
     let original = world.frame_clock.unwrap();
@@ -266,7 +270,7 @@ struct Preserved {
 }
 
 impl Preserved {
-    fn check(&self, world: &game::State) {
+    fn check(&self, world: &game::State<OpeningMusicState>) {
         assert_eq!(world.frame_clock, Some(self.clock));
         assert_eq!(
             world.progress.as_ref(),
@@ -415,7 +419,7 @@ fn refuse_publication(
 }
 
 fn admit_escape(
-    world: game::State,
+    world: game::State<OpeningMusicState>,
     assets: Box<game::production::escape_departure::Content>,
     cut: u64,
 ) -> Result<game::production::Production, super::Outcome> {
@@ -489,7 +493,7 @@ fn navigation_light_progress_and_look_are_checked_at_both_checkpoint_boundaries(
 }
 
 struct LightCase {
-    state: game::State,
+    state: game::State<OpeningMusicState>,
     content: game::production::SceneContent,
     refused: game::production::AdmissionFault,
 }
@@ -561,7 +565,7 @@ fn check_changed_light(
     );
 }
 
-fn light_slot(state: &mut game::State) -> &mut render::colour_effects::Place {
+fn light_slot(state: &mut game::State<OpeningMusicState>) -> &mut render::colour_effects::Place {
     match &mut state.mode {
         Some(game::ModeState::Escape(escape)) => escape_light_slot(escape),
         _ => panic!("expected departure"),

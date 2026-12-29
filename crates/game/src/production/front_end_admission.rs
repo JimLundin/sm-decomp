@@ -2,6 +2,7 @@ use super::{
     AdmissionFault, Production, ProductionFault, Rules, SceneContent, SceneFrame, SceneOutputs,
     Unsupported, played::front_end,
 };
+use flow::modes::OpeningMusicState;
 use std::sync::Arc;
 
 impl Production {
@@ -33,7 +34,7 @@ impl Production {
     }
 
     #[must_use]
-    pub fn front_end(&self) -> Option<&front_end::State> {
+    pub fn front_end(&self) -> Option<&front_end::State<OpeningMusicState>> {
         let crate::ModeState::FrontEnd(front) = self.world().mode.as_ref()? else {
             return None;
         };

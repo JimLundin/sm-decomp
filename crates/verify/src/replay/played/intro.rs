@@ -1,5 +1,6 @@
 use super::ReplaySpan;
 use crate::replay::played::ReplayStop;
+use flow::modes::OpeningMusicState;
 pub(crate) mod delivery;
 pub(crate) mod indexed;
 
@@ -773,7 +774,11 @@ impl LastPages {
         })
     }
 
-    fn departure(&self, intro: &intro::Playback, controller: Controller) -> Departure {
+    fn departure(
+        &self,
+        intro: &intro::Playback<OpeningMusicState>,
+        controller: Controller,
+    ) -> Departure<OpeningMusicState> {
         Departure {
             intro: intro.clone(),
             frame: self.frame,
@@ -802,7 +807,7 @@ fn checked_pages(
 
 #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct Departure<Opening = flow::modes::OpeningMusicState> {
+pub(crate) struct Departure<Opening> {
     pub(crate) intro: intro::Playback<Opening>,
     pub(crate) frame: game::production::played::frame::State,
     pub(crate) controller: Controller,
@@ -811,7 +816,7 @@ pub(crate) struct Departure<Opening = flow::modes::OpeningMusicState> {
     pub(crate) input: super::start::ArrivalInputs,
 }
 
-impl Departure {
+impl Departure<OpeningMusicState> {
     pub(crate) fn continue_flight(
         self,
         journey: game::production::played::flight::Journey,
@@ -852,7 +857,10 @@ impl Departure {
     }
 }
 
-fn playback(scene: intro::State, seed: &FrameRecord) -> Result<intro::Playback, Outcome> {
+fn playback(
+    scene: intro::State,
+    seed: &FrameRecord,
+) -> Result<intro::Playback<OpeningMusicState>, Outcome> {
     Ok(intro::Playback::new(
         scene,
         music_request::seed(seed, flow::modes::Mode::Intro)?,
@@ -867,7 +875,7 @@ struct Run {
 
 impl Run {
     fn admit(
-        state: intro::Playback,
+        state: intro::Playback<OpeningMusicState>,
         content: IntroContent,
         reading: Reading,
         cut: u64,
@@ -889,7 +897,7 @@ impl Run {
         })
     }
 
-    fn intro(&self, cut: u64) -> Result<&intro::Playback, Outcome> {
+    fn intro(&self, cut: u64) -> Result<&intro::Playback<OpeningMusicState>, Outcome> {
         let Some(ModeState::Intro(game::IntroState::Script(state))) = &self.selected.world().mode
         else {
             return Err(Outcome::CheckpointFailure { cut });

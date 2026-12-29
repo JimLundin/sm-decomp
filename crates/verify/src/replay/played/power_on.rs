@@ -15,6 +15,7 @@ use crate::replay::{data_failure, result::Outcome, unencodable};
 use crate::source;
 use crate::source::{NUM_DEMO_SETS, SAMUS_PROFILE};
 use ::save_files::RunSnapshot;
+use flow::modes::OpeningMusicState;
 use front_end::{Cartridge, CheckpointContent, FrameInput, Rules};
 use game::exact::save_files::{Format, profile_bytes};
 use game::production::Production;
@@ -358,7 +359,7 @@ const fn cut_end(record: &FrameRecord) -> CutEnd {
 }
 
 fn sound_queues(
-    after: &front_end::Screens,
+    after: &front_end::Screens<OpeningMusicState>,
     record: &FrameRecord,
 ) -> Result<screens::SoundQueues, Outcome> {
     if matches!(after.screen, front_end::Screen::Intro(_))
@@ -529,7 +530,7 @@ impl Run {
         }
     }
 
-    fn state(&self) -> Result<&front_end::State, Outcome> {
+    fn state(&self) -> Result<&front_end::State<OpeningMusicState>, Outcome> {
         self.current()
             .front_end()
             .ok_or_else(|| data_failure(None, "expected the front end"))
@@ -925,7 +926,7 @@ impl Run {
 
     fn compare_screens(
         &mut self,
-        after: &front_end::Screens,
+        after: &front_end::Screens<OpeningMusicState>,
         observed: ObservedCut<'_>,
     ) -> Result<(), Outcome> {
         let ObservedCut { record, cut, .. } = observed;
@@ -1195,7 +1196,11 @@ const fn intro_picture_boundary(cut: u64) -> Option<IntroPicture> {
     }
 }
 
-fn admit_upload(before: &front_end::State, upload: DriverUpload, cut: u64) -> Result<(), Outcome> {
+fn admit_upload(
+    before: &front_end::State<OpeningMusicState>,
+    upload: DriverUpload,
+    cut: u64,
+) -> Result<(), Outcome> {
     if upload == DriverUpload::Ended
         && !matches!(before, front_end::State::PowerOn(power_on) if power_on.position == SOUND_LOADING)
     {

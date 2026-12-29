@@ -4,6 +4,7 @@ use crate::replay::compare::Observation;
 use crate::replay::light::ObservedLight;
 use crate::replay::{data_failure, result::Outcome};
 use crate::source;
+use flow::modes::OpeningMusicState;
 use game::production::played::front_end::{Mode, Screen, Screens, Sound};
 use oracle_record::FrameRecord;
 use scenes::file_select::{self, MenuItem, MenuPhase};
@@ -288,7 +289,7 @@ fn intro_mode(wram: &[u8]) -> Result<Mode, Outcome> {
 
 pub(super) fn compared(
     record: &FrameRecord,
-    screens: &Screens,
+    screens: &Screens<OpeningMusicState>,
     clock: game::production::played::frame::State,
     asked: Option<Asked>,
 ) -> Result<Pairs, Outcome> {
@@ -304,7 +305,7 @@ pub(super) fn compared(
 
 fn opening_pairs(
     record: &FrameRecord,
-    screens: &Screens,
+    screens: &Screens<OpeningMusicState>,
     finished_frames: u16,
 ) -> Result<Pairs, Outcome> {
     let wram = &record.wram;
@@ -347,7 +348,7 @@ struct FinishedClock {
 
 fn finished_pairs(
     record: &FrameRecord,
-    screens: &Screens,
+    screens: &Screens<OpeningMusicState>,
     FinishedClock { random, asked }: FinishedClock,
     mut pairs: Pairs,
 ) -> Result<Pairs, Outcome> {

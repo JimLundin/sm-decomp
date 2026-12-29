@@ -8,6 +8,7 @@ use super::readers::{
 use super::result::Outcome;
 use super::{Sources, appearance, camera, data_failure, production_failure, progress, weapons};
 use crate::cache::Cache;
+use flow::modes::OpeningMusicState;
 use game::production::escape_departure;
 
 use game::production::{
@@ -226,7 +227,7 @@ impl PartialEq for Actual {
 impl Eq for Actual {}
 
 struct RecipeSeed {
-    world: Box<game::State>,
+    world: Box<game::State<OpeningMusicState>>,
     selected_systems: Selection,
 }
 
@@ -335,7 +336,7 @@ fn door_visit(
         .ordinary(&preceding(cache, cut)?.wram, content)
 }
 
-fn scene_seed(world: game::State) -> RecipeSeed {
+fn scene_seed(world: game::State<OpeningMusicState>) -> RecipeSeed {
     RecipeSeed {
         world: Box::new(world),
         selected_systems: types::set_of([System::Scene]),
@@ -799,7 +800,7 @@ impl Actual {
 
     fn projectile(
         &self,
-        world: &game::State,
+        world: &game::State<OpeningMusicState>,
         output: Option<&ProjectileOutputs>,
         cut: u64,
     ) -> Result<Vec<Observation>, Outcome> {
