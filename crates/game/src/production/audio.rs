@@ -59,18 +59,17 @@ const fn refused(reason: Inadmissible) -> AdmissionFault {
     AdmissionFault::Audio(Fault::Refused(reason))
 }
 
-pub fn validate(state: &State, content: &Content) -> Result<(), AdmissionFault> {
-    content.0.validate(state).map_err(refused)
+pub fn validate(state: &State, Content(content): &Content) -> Result<(), AdmissionFault> {
+    content.validate(state).map_err(refused)
 }
 
 pub(super) fn play(
     state: &mut State,
-    content: &Content,
+    Content(content): &Content,
     work: &[EffectWork],
     cadence: FrameCadence,
 ) -> Result<AudioFrameReport, ProductionFault> {
     let (playback, report) = content
-        .0
         .restore(state.clone())
         .map_err(|reason| unsupported(Fault::Refused(reason)))?
         .play_once(work, cadence)

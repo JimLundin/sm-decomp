@@ -628,12 +628,13 @@ fn show_colours(
     }
     if let Some(colours) = frame.goal {
         let ceres = &content.ceres_colours;
+        let render::SeenColours(door_colours) = &ceres.doors[colours.colours];
         palette
             .target
             .lay(
                 &content.owner_sets,
                 ceres.owners.of(colours.over),
-                &ceres.doors[colours.colours].0,
+                door_colours,
             )
             .map_err(|_| Fault::Actor(ActorFault::STATION_STATE))?;
     }

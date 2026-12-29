@@ -116,10 +116,11 @@ impl NmiBatch {
         reset: Range<usize>,
     ) -> Result<(), Refusal> {
         check_placed(&contribution.writes)?;
+        let SlotsUsed(next_slots) = contribution.next;
         if reset.start > reset.end || reset.end > OAM_SPRITES {
             Err(Refusal::Unencodable(Unencodable::OutsideTheTable))
         } else {
-            let next = SlotsUsed::restore(Rules::REFERENCE, contribution.next.0)
+            let next = SlotsUsed::restore(Rules::REFERENCE, next_slots)
                 .map_err(|_| Refusal::InvalidCursor)?;
             clear_high_slots(&mut self.oam, reset);
             self.write_placed(&contribution.writes);

@@ -444,9 +444,10 @@ pub(super) fn advance_room(
     let selected = cartridge.as_deref().and_then(front_end::Cartridge::started);
     let equipped = equipment_at_start(progress, selected);
     let timing = cut.frame.passing.timing;
+    let hud::FrameCount(status_bar_frames) = clock.count;
     let reach = blackout::RoomCut {
         finished_before_work: FinishedPasses(clock.finished_frames),
-        status_before_work: StatusBarFrames(clock.count.0),
+        status_before_work: StatusBarFrames(status_bar_frames),
         publication: timing.publishes,
         display: cut.pictures.display,
     };
