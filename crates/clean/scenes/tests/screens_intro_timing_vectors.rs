@@ -443,13 +443,13 @@ impl IntroRoomPlay for Room {
 
 impl RoomSound {
     fn authored(name: &str) -> Self {
-        let cue = match name {
+        let known = match name {
             "actor" => Some(CueId::SpinEnded),
             "encounter" => Some(CueId::ScrewAttackEnded),
             _ => None,
         };
-        assert_ne!(cue, None, "unknown room offer {name}");
-        let cue = cue.expect("unknown room offer");
+        assert_ne!(known, None, "unknown room offer {name}");
+        let cue = known.expect("unknown room offer");
         Self {
             offer: EffectOffer::usual(cue),
             name: name.to_owned(),

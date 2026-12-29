@@ -634,26 +634,50 @@ fn observe(
 
 fn mismatches(expected: &Fields, observed: &Fields) -> Vec<String> {
     [
-        mismatch("phase", &expected.phase, &observed.phase),
-        mismatch("hatch_age", &expected.hatch_age, &observed.hatch_age),
-        mismatch("baby_phase", &expected.baby_phase, &observed.baby_phase),
-        mismatch("draw", &expected.draw, &observed.draw),
-        mismatch("egg", &expected.egg, &observed.egg),
-        mismatch("baby", &expected.baby, &observed.baby),
-        mismatch("x", &expected.x, &observed.x),
-        mismatch("y", &expected.y, &observed.y),
-        mismatch("vx", &expected.vx, &observed.vx),
-        mismatch("vy", &expected.vy, &observed.vy),
-        mismatch("hover", &expected.hover, &observed.hover),
-        mismatch("cry", &expected.cry, &observed.cry),
-        mismatch("baby_age", &expected.baby_age, &observed.baby_age),
-        mismatch("slime", &expected.slime, &observed.slime),
-        mismatch("sound", &expected.sound, &observed.sound),
-        mismatch("reply", &expected.reply, &observed.reply),
-        mismatch("fragments", &expected.fragments, &observed.fragments),
-        mismatch("drops", &expected.drops, &observed.drops),
-        mismatch("room_work", &expected.room_work, &observed.room_work),
-        mismatch("picture", &expected.picture, &observed.picture),
+        mismatch("phase", expected.phase.as_ref(), observed.phase.as_ref()),
+        mismatch(
+            "hatch_age",
+            expected.hatch_age.as_ref(),
+            observed.hatch_age.as_ref(),
+        ),
+        mismatch(
+            "baby_phase",
+            expected.baby_phase.as_ref(),
+            observed.baby_phase.as_ref(),
+        ),
+        mismatch("draw", expected.draw.as_ref(), observed.draw.as_ref()),
+        mismatch("egg", expected.egg.as_ref(), observed.egg.as_ref()),
+        mismatch("baby", expected.baby.as_ref(), observed.baby.as_ref()),
+        mismatch("x", expected.x.as_ref(), observed.x.as_ref()),
+        mismatch("y", expected.y.as_ref(), observed.y.as_ref()),
+        mismatch("vx", expected.vx.as_ref(), observed.vx.as_ref()),
+        mismatch("vy", expected.vy.as_ref(), observed.vy.as_ref()),
+        mismatch("hover", expected.hover.as_ref(), observed.hover.as_ref()),
+        mismatch("cry", expected.cry.as_ref(), observed.cry.as_ref()),
+        mismatch(
+            "baby_age",
+            expected.baby_age.as_ref(),
+            observed.baby_age.as_ref(),
+        ),
+        mismatch("slime", expected.slime.as_ref(), observed.slime.as_ref()),
+        mismatch("sound", expected.sound.as_ref(), observed.sound.as_ref()),
+        mismatch("reply", expected.reply.as_ref(), observed.reply.as_ref()),
+        mismatch(
+            "fragments",
+            expected.fragments.as_ref(),
+            observed.fragments.as_ref(),
+        ),
+        mismatch("drops", expected.drops.as_ref(), observed.drops.as_ref()),
+        mismatch(
+            "room_work",
+            expected.room_work.as_ref(),
+            observed.room_work.as_ref(),
+        ),
+        mismatch(
+            "picture",
+            expected.picture.as_ref(),
+            observed.picture.as_ref(),
+        ),
     ]
     .into_iter()
     .flatten()
@@ -662,8 +686,8 @@ fn mismatches(expected: &Fields, observed: &Fields) -> Vec<String> {
 
 fn mismatch<T: PartialEq + fmt::Debug>(
     field: &str,
-    expected: &Option<T>,
-    observed: &Option<T>,
+    expected: Option<&T>,
+    observed: Option<&T>,
 ) -> Option<String> {
     if expected.is_some() && expected != observed {
         Some(format!("{field}: expected {expected:?}, got {observed:?}"))

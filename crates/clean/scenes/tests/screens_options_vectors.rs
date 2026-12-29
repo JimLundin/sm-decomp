@@ -324,14 +324,14 @@ fn file_start(input: &Input) -> FileStart {
 }
 
 fn file_select_stage(name: &str) -> FileSelectStage {
-    let phase = match name {
+    let known = match name {
         "options-begin" => Some(MenuPhase::Out(file_select::WayOut::OptionsBegin)),
         "title-returns" => Some(MenuPhase::Out(file_select::WayOut::TitleReturns)),
         "leaving" => Some(MenuPhase::Leaving),
         _ => None,
     };
-    assert_ne!(phase, None, "unknown file select stage {name}");
-    let phase = phase.expect("unknown file select stage");
+    assert_ne!(known, None, "unknown file select stage {name}");
+    let phase = known.expect("unknown file select stage");
     FileSelectStage::Menu(MenuState {
         phase,
         cursor: MenuItem::File(Slot::First),
