@@ -394,7 +394,7 @@ fn index_header(path: &Path, lines: &mut std::str::Lines<'_>) -> Result<Header, 
             path,
             lines.next(),
             2,
-            preceded("row ", rest.map(|name: &str| RowId(name.to_owned()))),
+            preceded("row ", rest.map(|name| RowId(String::from(name)))),
         )?,
         seed_record: index_field(
             path,
