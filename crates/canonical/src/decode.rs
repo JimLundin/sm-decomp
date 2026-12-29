@@ -3,37 +3,49 @@ use serde::de::{self, DeserializeOwned, DeserializeSeed, IntoDeserializer, Visit
 use crate::{DecodeError, Error};
 
 pub(crate) fn from_bytes<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, DecodeError> {
-    let mut input = Decoder { rest: bytes };
+    let mut input = Decoder {
+        bytes: bytes.to_vec(),
+        at: 0,
+        lefts: Vec::new(),
+    };
     let value = T::deserialize(&mut input).map_err(|error| match error {
         Error::Decode(cause) => cause,
         Error::Custom(_) => DecodeError::Refused,
     })?;
-    match input.rest.len() {
+    match input.rest().len() {
         0 => Ok(value),
         left => Err(DecodeError::TrailingBytes(left)),
     }
 }
 
-struct Decoder<'a> {
-    rest: &'a [u8],
+struct Decoder {
+    bytes: Vec<u8>,
+    at: usize,
+    lefts: Vec<usize>,
 }
 
-impl Decoder<'_> {
+impl Decoder {
+    fn rest(&self) -> &[u8] {
+        match self.bytes.get(self.at..) {
+            Some(rest) => rest,
+            None => &[],
+        }
+    }
+
     fn take<const N: usize>(&mut self) -> Result<[u8; N], DecodeError> {
-        let (&bytes, rest) = self
-            .rest
+        let (&bytes, _) = self
+            .rest()
             .split_first_chunk::<N>()
             .ok_or(DecodeError::UnexpectedEnd)?;
-        self.rest = rest;
+        self.at = self.at.saturating_add(N);
         Ok(bytes)
     }
 
     fn take_slice(&mut self, len: usize) -> Result<&[u8], DecodeError> {
-        let (bytes, rest) = self
-            .rest
-            .split_at_checked(len)
-            .ok_or(DecodeError::UnexpectedEnd)?;
-        self.rest = rest;
+        let from = self.at;
+        let to = from.checked_add(len).ok_or(DecodeError::UnexpectedEnd)?;
+        let bytes = self.bytes.get(from..to).ok_or(DecodeError::UnexpectedEnd)?;
+        self.at = to;
         Ok(bytes)
     }
 
@@ -46,34 +58,41 @@ impl Decoder<'_> {
         let [tag] = self.take()?;
         Ok(tag)
     }
+
+    fn close(&mut self) {
+        self.lefts.truncate(self.lefts.len().saturating_sub(1));
+    }
+
+    fn left(&self) -> usize {
+        self.lefts.last().copied().unwrap_or_default()
+    }
 }
 
-struct Elements<'d, 'a> {
-    decoder: &'d mut Decoder<'a>,
-    left: usize,
-}
-
-impl<'de> de::SeqAccess<'de> for Elements<'_, '_> {
+impl<'de> de::SeqAccess<'de> for &mut Decoder {
     type Error = Error;
 
     fn next_element_seed<T: DeserializeSeed<'de>>(
         &mut self,
         seed: T,
     ) -> Result<Option<T::Value>, Error> {
-        if self.left == 0 {
-            Ok(None)
-        } else {
-            self.left = self.left.saturating_sub(1);
-            seed.deserialize(&mut *self.decoder).map(Some)
+        match self.lefts.pop() {
+            Some(left @ 1..) => {
+                self.lefts.push(left.saturating_sub(1));
+                seed.deserialize(&mut **self).map(Some)
+            }
+            left => {
+                self.lefts.extend(left);
+                Ok(None)
+            }
         }
     }
 
     fn size_hint(&self) -> Option<usize> {
-        Some(self.left)
+        Some(self.left())
     }
 }
 
-impl<'de> de::MapAccess<'de> for Elements<'_, '_> {
+impl<'de> de::MapAccess<'de> for &mut Decoder {
     type Error = Error;
 
     fn next_key_seed<K: DeserializeSeed<'de>>(
@@ -84,42 +103,29 @@ impl<'de> de::MapAccess<'de> for Elements<'_, '_> {
     }
 
     fn next_value_seed<V: DeserializeSeed<'de>>(&mut self, seed: V) -> Result<V::Value, Error> {
-        seed.deserialize(&mut *self.decoder)
+        seed.deserialize(&mut **self)
     }
 
     fn size_hint(&self) -> Option<usize> {
-        Some(self.left)
+        Some(self.left())
     }
 }
 
-struct Variant<'d, 'a> {
-    decoder: &'d mut Decoder<'a>,
-    name: &'static str,
-    count: usize,
-}
-
-impl<'de, 'd, 'a> de::EnumAccess<'de> for Variant<'d, 'a> {
+impl<'de> de::EnumAccess<'de> for &mut Decoder {
     type Error = Error;
-    type Variant = &'d mut Decoder<'a>;
+    type Variant = Self;
 
     fn variant_seed<V: DeserializeSeed<'de>>(
         self,
         seed: V,
     ) -> Result<(V::Value, Self::Variant), Error> {
-        let tag = self.decoder.tag()?;
-        if usize::from(tag) >= self.count {
-            Err(Error::Decode(DecodeError::UnknownVariant {
-                type_name: self.name,
-                tag,
-            }))
-        } else {
-            let index: de::value::U32Deserializer<Error> = u32::from(tag).into_deserializer();
-            Ok((seed.deserialize(index)?, self.decoder))
-        }
+        let tag = self.tag()?;
+        let index: de::value::U32Deserializer<Error> = u32::from(tag).into_deserializer();
+        Ok((seed.deserialize(index)?, self))
     }
 }
 
-impl<'de> de::VariantAccess<'de> for &mut Decoder<'_> {
+impl<'de> de::VariantAccess<'de> for &mut Decoder {
     type Error = Error;
 
     fn unit_variant(self) -> Result<(), Error> {
@@ -131,10 +137,10 @@ impl<'de> de::VariantAccess<'de> for &mut Decoder<'_> {
     }
 
     fn tuple_variant<V: Visitor<'de>>(self, len: usize, visitor: V) -> Result<V::Value, Error> {
-        visitor.visit_seq(Elements {
-            decoder: self,
-            left: len,
-        })
+        self.lefts.push(len);
+        let visited = visitor.visit_seq(&mut *self);
+        self.close();
+        visited
     }
 
     fn struct_variant<V: Visitor<'de>>(
@@ -160,7 +166,7 @@ fn undescribed() -> Error {
     ))
 }
 
-impl<'de> de::Deserializer<'de> for &mut Decoder<'_> {
+impl<'de> de::Deserializer<'de> for &mut Decoder {
     type Error = Error;
 
     decode_le!(
@@ -252,10 +258,10 @@ impl<'de> de::Deserializer<'de> for &mut Decoder<'_> {
     }
 
     fn deserialize_tuple<V: Visitor<'de>>(self, len: usize, visitor: V) -> Result<V::Value, Error> {
-        visitor.visit_seq(Elements {
-            decoder: self,
-            left: len,
-        })
+        self.lefts.push(len);
+        let visited = visitor.visit_seq(&mut *self);
+        self.close();
+        visited
     }
 
     fn deserialize_tuple_struct<V: Visitor<'de>>(
@@ -269,10 +275,10 @@ impl<'de> de::Deserializer<'de> for &mut Decoder<'_> {
 
     fn deserialize_map<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
         let left = self.len()?;
-        visitor.visit_map(Elements {
-            decoder: self,
-            left,
-        })
+        self.lefts.push(left);
+        let visited = visitor.visit_map(&mut *self);
+        self.close();
+        visited
     }
 
     fn deserialize_struct<V: Visitor<'de>>(
@@ -290,11 +296,15 @@ impl<'de> de::Deserializer<'de> for &mut Decoder<'_> {
         variants: &[&str],
         visitor: V,
     ) -> Result<V::Value, Error> {
-        visitor.visit_enum(Variant {
-            decoder: self,
-            name,
-            count: variants.len(),
-        })
+        match self.rest().first() {
+            Some(&tag) if usize::from(tag) >= variants.len() => {
+                Err(Error::Decode(DecodeError::UnknownVariant {
+                    type_name: name,
+                    tag,
+                }))
+            }
+            _ => visitor.visit_enum(self),
+        }
     }
 
     fn deserialize_identifier<V: Visitor<'de>>(self, _visitor: V) -> Result<V::Value, Error> {

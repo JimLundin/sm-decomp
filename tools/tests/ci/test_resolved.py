@@ -91,8 +91,8 @@ def test_parameter_exclusions_are_specific_to_the_derived_field_visitor_and_code
 ):
     rule = "inventory-boolean-parameter"
     visitor = "<_::<impl serde::Deserialize<'de> for Room>::deserialize::__FieldVisitor as serde::de::Visitor<'de>>::visit_bool"
-    encoder = "<&'e mut encode::Encoder as serde::Serializer>::serialize_bool"
-    prior = "<&'e mut encode::Encoder<'o> as serde::Serializer>::serialize_bool"
+    encoder = "<&mut encode::Encoder as serde::Serializer>::serialize_bool"
+    prior = "<&'e mut encode::Encoder as serde::Serializer>::serialize_bool"
     rows = report(
         diagnostic(rule, visitor),
         diagnostic(rule, encoder, "canonical/src/encode.rs"),
