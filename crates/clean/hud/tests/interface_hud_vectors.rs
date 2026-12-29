@@ -1070,8 +1070,8 @@ mod convert {
                     pictures,
                 },
                 hud::OpeningHud {
-                    opening: &opening,
-                    preview: &preview,
+                    opening,
+                    preview,
                     frame: FrameCount(self.frame),
                 },
                 now,
@@ -1130,8 +1130,8 @@ mod convert {
                 pictures,
             },
             hud::OpeningHud {
-                opening: &opening,
-                preview: &preview,
+                opening,
+                preview,
                 frame: FrameCount(case.frame),
             },
             now,
@@ -1386,8 +1386,8 @@ mod convert {
                 pictures,
             },
             hud::OpeningHud {
-                opening: &opening,
-                preview: &preview,
+                opening,
+                preview,
                 frame,
             },
             energy,

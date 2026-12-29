@@ -196,7 +196,7 @@ impl super::State {
 
     fn new_file_hud(&self, frame: &frame::RoomTurnFrame<'_>) -> Result<hud::NewFileHud, Fault> {
         let content = frame.content;
-        let super::OpeningHudArt {
+        let &super::OpeningHudArt {
             frame: opening,
             preview,
         } = content.opening_hud.as_ref().ok_or(Fault::HudStartup)?;
