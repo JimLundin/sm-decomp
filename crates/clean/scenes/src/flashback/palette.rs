@@ -19,7 +19,8 @@ pub struct FlashRow {
 
 impl FlashRow {
     pub fn apply_to(self, palette: &mut Palette) {
-        if let Some(set) = SpriteSet::new(self.sprite.0) {
+        let ImagePalette(sprite) = self.sprite;
+        if let Some(set) = SpriteSet::new(sprite) {
             palette.replace_sprite_row(set, self.row_colours());
         }
     }

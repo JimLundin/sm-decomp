@@ -43,10 +43,10 @@ impl ZebesState {
         &mut self,
         scene: &ZebesScene,
         subtitles: SubtitleChoice,
-        age: CaptionAge,
+        CaptionAge(age): CaptionAge,
     ) -> Requests {
         let caption = scene.caption;
-        let next_age = age.0.saturating_add(1);
+        let next_age = age.saturating_add(1);
         self.stage = ZebesStage::Caption {
             age: CaptionAge(next_age),
         };
