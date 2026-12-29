@@ -176,17 +176,17 @@ impl Sprite {
         [lo, hi, self.y, self.size.width, self.size.height, priority]
     }
 
-    fn displayed(&self) -> bool {
+    fn is_displayed(&self) -> bool {
         self.x != -SCREEN_WIDTH && self.fetched.iter().any(|&mask| mask != 0)
     }
 
     fn is_competing(&self, rows: u8) -> bool {
-        let reaches_screen = self.y < rows || self.intersects(0);
+        let reaches_screen = self.y < rows || self.is_on_line(0);
         reaches_screen
             && (self.x == -SCREEN_WIDTH || self.x.wrapping_add(i16::from(self.size.width)) > 0)
     }
 
-    const fn intersects(&self, y: u8) -> bool {
+    const fn is_on_line(&self, y: u8) -> bool {
         y.wrapping_sub(self.y) < self.rows.screen(self.size.height)
     }
 
@@ -363,7 +363,7 @@ fn fetch_line(mut sprites: Vec<Sprite>, y: u8) -> Vec<Sprite> {
     let mut entries = sprites
         .iter()
         .enumerate()
-        .filter(|(_, sprite)| sprite.intersects(y));
+        .filter(|(_, sprite)| sprite.is_on_line(y));
     let stop = match entries.nth(OBJECTS_PER_LINE) {
         Some((slot, _)) => slot,
         None => sprites.len(),
@@ -372,7 +372,7 @@ fn fetch_line(mut sprites: Vec<Sprite>, y: u8) -> Vec<Sprite> {
         .iter_mut()
         .take(stop)
         .rev()
-        .filter(|sprite| sprite.intersects(y))
+        .filter(|sprite| sprite.is_on_line(y))
         .fold(TILES_PER_LINE, |free, sprite| sprite.fetch(y, free));
     sprites
 }
@@ -585,7 +585,7 @@ impl SpritePicture {
         let competing = Vec::from_iter(read.into_iter().filter(|sprite| sprite.is_competing(rows)));
         let fetched = (0..rows).fold(competing, fetch_line);
         Ok(Self {
-            sprites: Vec::from_iter(fetched.into_iter().filter(Sprite::displayed)),
+            sprites: Vec::from_iter(fetched.into_iter().filter(Sprite::is_displayed)),
             objects,
         })
     }

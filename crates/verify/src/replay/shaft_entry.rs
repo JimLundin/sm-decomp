@@ -224,7 +224,7 @@ const HUD_BACKGROUNDS: [HudBackground; 3] = [
     },
 ];
 
-pub(super) const fn small_tiled_room(mode: BgMode) -> bool {
+pub(super) const fn has_small_tiles(mode: BgMode) -> bool {
     const DRAWING_BITS: u8 = MODE_BITS | BG1_LARGE_TILES | BG2_LARGE_TILES;
     mode.bits() & DRAWING_BITS == THREE_TILED_BACKGROUNDS
 }
@@ -350,7 +350,7 @@ impl Aperture {
 
     fn bg3_priority(&self, format: &TiledFormat, mode: BgMode) -> Option<Bg3Placement> {
         if matches!(format, TiledFormat::ThreePalettedBackgrounds)
-            && [self.main, self.sub].into_iter().any(bg3_competes)
+            && [self.main, self.sub].into_iter().any(has_competing_bg3)
         {
             Some(bg3_placement(mode))
         } else {
@@ -374,7 +374,7 @@ impl Aperture {
     }
 }
 
-fn bg3_competes(screen: Layers) -> bool {
+fn has_competing_bg3(screen: Layers) -> bool {
     screen.contains(Layer::Bg3)
         && [Layer::Bg1, Layer::Bg2, Layer::Objects]
             .into_iter()

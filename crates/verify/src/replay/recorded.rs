@@ -54,7 +54,7 @@ pub(crate) enum Witness {
 }
 
 impl Witness {
-    pub(crate) fn valid_for(case: &Case) -> bool {
+    pub(crate) fn is_valid_for(case: &Case) -> bool {
         let declared = case.expectations.provider == ExpectedProvider::WitnessedRecordCache;
         declared == case.ordinary_witness.is_some()
             && !matches!(case.ordinary_witness.as_ref(), Some(witness) if !witness.is_witness_for(case))
@@ -76,7 +76,7 @@ impl Witness {
                     && case.first_cut() == Some(source.cut)
             }
             Self::DoorVisits { inputs, actors } => {
-                inputs.is_valid() && super::shot_drawing::valid_slots(actors)
+                inputs.is_valid() && super::shot_drawing::has_valid_slots(actors)
             }
         }
     }

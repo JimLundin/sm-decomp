@@ -41,7 +41,7 @@ enum Retention {
 }
 
 impl Retention {
-    const fn retained(self) -> bool {
+    const fn is_retained(self) -> bool {
         matches!(self, Self::Retained)
     }
 }
@@ -262,10 +262,10 @@ impl Publication {
         let id = &self.id;
         assert_eq!(video.batch.sprites.0, self.cursor.unwrap_or(0), "{id}");
         if let Some(kept) = self.prepared_retained {
-            assert_eq!(oam == prepared, kept.retained(), "{id}");
+            assert_eq!(oam == prepared, kept.is_retained(), "{id}");
         }
         if let Some(kept) = self.display_retained {
-            assert_eq!(shown == display, kept.retained(), "{id}");
+            assert_eq!(shown == display, kept.is_retained(), "{id}");
         }
         if self.publish != Some(DisplayAction::Hold) && self.refusal.is_none() {
             assert_eq!(shown, oam, "{id}");

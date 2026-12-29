@@ -302,7 +302,7 @@ impl FixturePair {
 
     fn is_valid(&self) -> bool {
         let slots_valid = if self.provider == InputProvider::ScopedShotDrawingInputs {
-            matches!(self.door_slots(), Some(slots) if super::shot_drawing::valid_slots(slots))
+            matches!(self.door_slots(), Some(slots) if super::shot_drawing::has_valid_slots(slots))
         } else {
             self.door_slots.is_none()
         };
@@ -706,7 +706,7 @@ impl Case {
         let owners: BTreeSet<&Responsibility> = self.responsibilities.iter().collect();
         owners.len() == self.responsibilities.len()
             && self.is_cut_admitted()
-            && super::recorded::Witness::valid_for(self)
+            && super::recorded::Witness::is_valid_for(self)
     }
 
     const fn is_cut_admitted(&self) -> bool {
