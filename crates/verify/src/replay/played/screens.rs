@@ -136,12 +136,11 @@ pub(super) struct Queues {
 
 impl Queues {
     pub(crate) fn read(record: &FrameRecord) -> Result<Self, Outcome> {
-        let bad = || data_failure(None, "played sound queues");
         let wram = &record.wram;
         let end = |group| {
             wram.get(NativeQueue::at(group).end)
                 .copied()
-                .ok_or_else(bad)
+                .ok_or_else(queue_failure)
         };
         Ok(Self {
             action: end(SoundGroup::Action)?,
@@ -188,18 +187,21 @@ fn queue_entries(
 ) -> impl Iterator<Item = Result<QueuedSound, Outcome>> {
     let NativeQueue { entries, .. } = NativeQueue::at(group);
     let count = usize::from(after.wrapping_sub(before)) % RING;
-    (0..count).map(move |step| {
-        let slot = usize::from(before).wrapping_add(step) % RING;
-        let entry = record
-            .wram
-            .get(entries.wrapping_add(slot))
-            .copied()
-            .ok_or_else(|| data_failure(None, "played sound queues"))?;
-        Ok(QueuedSound {
-            group,
-            number: entry,
-        })
+    (0..count)
+        .map(move |step| usize::from(before).wrapping_add(step) % RING)
+        .map(move |slot| queue_entry(record, group, entries.wrapping_add(slot)))
+}
+
+fn queue_entry(record: &FrameRecord, group: SoundGroup, at: usize) -> Result<QueuedSound, Outcome> {
+    let entry = record.wram.get(at).copied().ok_or_else(queue_failure)?;
+    Ok(QueuedSound {
+        group,
+        number: entry,
     })
+}
+
+fn queue_failure() -> Outcome {
+    data_failure(None, "played sound queues")
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
@@ -269,12 +271,18 @@ const fn recorded_mode(raw: u16) -> Option<Mode> {
 
 pub(crate) fn expected_mode(wram: &[u8], previous: Mode) -> Result<Mode, Outcome> {
     match (recorded_mode(word(wram, GAME_STATE)?), previous) {
-        (Some(Mode::Intro), _) if super::flight::start(wram)? == super::flight::Start::Begins => {
-            Ok(Mode::FlightToCeres)
-        }
+        (Some(Mode::Intro), _) => intro_mode(wram),
         (Some(mode), _) => Ok(mode),
         (None, Mode::PowerOn) => Ok(Mode::PowerOn),
         (None, _) => Err(data_failure(None, "recorded front-end mode")),
+    }
+}
+
+fn intro_mode(wram: &[u8]) -> Result<Mode, Outcome> {
+    if super::flight::start(wram)? == super::flight::Start::Begins {
+        Ok(Mode::FlightToCeres)
+    } else {
+        Ok(Mode::Intro)
     }
 }
 
