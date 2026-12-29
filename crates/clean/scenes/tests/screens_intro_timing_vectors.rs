@@ -637,6 +637,52 @@ type Timing = IntroTiming<Drawn>;
 type Prepared = PreparedFrame<Drawn>;
 type Event = IntroCutEvent<Drawn>;
 
+fn opening_colour(initial: &Initial) -> Option<u16> {
+    match initial.next {
+        Work::Opening => initial.next_picture.and_then(|p| p.colour),
+        Work::FightStart
+        | Work::Fight
+        | Work::FightHide
+        | Work::Text
+        | Work::DiscoveryStart
+        | Work::Discovery => None,
+    }
+}
+
+fn scene_work(initial: &Initial, scene: &mut IntroState, sample: IntroSample) -> IntroWork<Drawn> {
+    let content = content();
+    let frame = scenes::intro::begin_frame(
+        scene,
+        sample.pressed,
+        &sample.music,
+        ScriptContext {
+            content: &content,
+            rules: Rules::REFERENCE,
+        },
+    )
+    .hold();
+    IntroWork::AwaitingSceneEnd {
+        kind: if initial.pending == Some(Pending::OpeningSetup) {
+            scenes::intro::SceneWorkKind::OpeningSetup
+        } else {
+            scenes::intro::SceneWorkKind::SceneOnly
+        },
+        frame: Box::new(frame),
+        sample,
+    }
+}
+
+fn light_opening(scene: &mut IntroState, initial: &Initial) {
+    if let Some(colour) = opening_colour(initial) {
+        let fade = scene.colours.colour_mut(0);
+        *fade = scenes::intro::state::FadingColour {
+            red: fade.red.with_level(colour),
+            green: fade.green.with_level(0),
+            blue: fade.blue.with_level(0),
+        };
+    }
+}
+
 fn timing(initial: &Initial) -> Timing {
     let start = initial.next.start();
     let default_pad = start.pressed;
@@ -645,16 +691,7 @@ fn timing(initial: &Initial) -> Timing {
         pressed: initial.pad.unwrap_or(default_pad),
         music: music(initial.track_waits.unwrap_or(MusicWaiting::Ready)),
     };
-    if let (Work::Opening, Some(colour)) =
-        (initial.next, initial.next_picture.and_then(|p| p.colour))
-    {
-        let fade = scene.colours.colour_mut(0);
-        *fade = scenes::intro::state::FadingColour {
-            red: fade.red.with_level(colour),
-            green: fade.green.with_level(0),
-            blue: fade.blue.with_level(0),
-        };
-    }
+    light_opening(&mut scene, initial);
     let work = match initial.pending.unwrap_or(Pending::Nothing) {
         Pending::Nothing => IntroWork::AtRest,
         Pending::Room => IntroWork::AwaitingRoom {
@@ -673,28 +710,7 @@ fn timing(initial: &Initial) -> Timing {
             report: IntroReport::empty(),
             room: EncounterArt::of(initial.next_picture).map(every_contribution),
         })),
-        Pending::OpeningSetup | Pending::Scene => {
-            let content = content();
-            let frame = scenes::intro::begin_frame(
-                &mut scene,
-                sample.pressed,
-                &sample.music,
-                ScriptContext {
-                    content: &content,
-                    rules: Rules::REFERENCE,
-                },
-            )
-            .hold();
-            IntroWork::AwaitingSceneEnd {
-                kind: if initial.pending == Some(Pending::OpeningSetup) {
-                    scenes::intro::SceneWorkKind::OpeningSetup
-                } else {
-                    scenes::intro::SceneWorkKind::SceneOnly
-                },
-                frame: Box::new(frame),
-                sample,
-            }
-        }
+        Pending::OpeningSetup | Pending::Scene => scene_work(initial, &mut scene, sample),
     };
     IntroTiming {
         scene,
