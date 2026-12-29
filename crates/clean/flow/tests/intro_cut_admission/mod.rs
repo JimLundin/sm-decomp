@@ -126,21 +126,20 @@ fn admitted(part: &AdmissionPart) -> ExpectedAdmission {
 }
 
 pub(crate) fn failures(vectors: &[IntroCutVector]) -> Vec<String> {
-    vectors
-        .iter()
-        .filter_map(|vector| {
-            let actual = admitted(&vector.admission);
-            let expected = &vector.expected_admission;
-            if &actual == expected {
-                None
-            } else {
-                Some(format!(
-                    "{}: expected {expected:?}, got {actual:?}",
-                    vector.id
-                ))
-            }
-        })
-        .collect()
+    vectors.iter().filter_map(failure).collect()
+}
+
+fn failure(vector: &IntroCutVector) -> Option<String> {
+    let actual = admitted(&vector.admission);
+    let expected = &vector.expected_admission;
+    if &actual == expected {
+        None
+    } else {
+        Some(format!(
+            "{}: expected {expected:?}, got {actual:?}",
+            vector.id
+        ))
+    }
 }
 
 #[test]
