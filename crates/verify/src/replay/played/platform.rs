@@ -219,10 +219,9 @@ fn music_waiting(wram: &[u8]) -> Result<sound::MusicWaiting, Outcome> {
 }
 
 pub(crate) fn music_reply(wram: &[u8]) -> Result<sound::MusicReply, Outcome> {
-    Ok(sound::MusicReply {
-        waiting: music_waiting(wram)?,
-        ..crate::replay::music_request::reply(wram)?
-    })
+    let waiting = music_waiting(wram)?;
+    let reply = crate::replay::music_request::reply(wram)?;
+    Ok(sound::MusicReply { waiting, ..reply })
 }
 
 const SOUND_QUEUE_STARTS: core::ops::Range<usize> = 0x0643..0x0646;

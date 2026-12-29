@@ -161,10 +161,11 @@ fn check_reversed_contacts(
     rules: &rooms::doors::Rules,
 ) {
     let reached: Vec<Touch> = input.play.reached.iter().copied().rev().collect();
+    let play = input.play;
     let door_inputs = rooms::doors::Inputs {
         play: rooms::doors::FrameOfPlay {
             reached: &reached,
-            ..input.play
+            ..play
         },
         ..*input
     };
@@ -508,10 +509,11 @@ impl Approach {
 
     fn samus(&self, motion: &Motion) -> player::movement::Samus {
         let start = player::movement::Samus::appears(position(self.position), motion.facing).samus;
+        let start_pose = start.pose;
         let pose = player::pose::Pose {
             body: self.body,
             action: self.action,
-            ..start.pose
+            ..start_pose
         };
         let choices = player::movement::Choices::starting_in(pose);
         let way = if motion.speed_x.negative() {
@@ -519,13 +521,14 @@ impl Approach {
         } else {
             types::Side::Right
         };
+        let start_run = start.run;
         player::movement::Samus {
             pose,
             choices,
             run: player::movement::Run {
                 way,
                 speed: motion.speed_x.size(),
-                ..start.run
+                ..start_run
             },
             ..start
         }
