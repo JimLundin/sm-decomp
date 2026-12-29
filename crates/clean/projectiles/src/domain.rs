@@ -286,8 +286,7 @@ pub enum ShootPress {
     New,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(test, derive(Deserialize))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum MuzzleMotion {
     Stationary,
     Moving,
@@ -317,8 +316,7 @@ impl CannonInput {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(test, derive(Deserialize))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum MissileRelease {
     Allowed,
     Held,
@@ -329,8 +327,7 @@ pub struct MissileSupply {
     pub selection: MissileSelection,
     pub ammo: u16,
 }
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[cfg_attr(test, derive(Deserialize))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 pub enum CannonClock {
     #[default]
     Running,
@@ -492,8 +489,7 @@ impl State {
         Some(slot)
     }
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(test, derive(Deserialize))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum Axis {
     Horizontal,
     Vertical,
@@ -509,8 +505,7 @@ pub struct Contact {
     pub perpendicular_start: u16,
     pub cell_count: u16,
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(test, derive(Deserialize))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum ContactResponse {
     Blocks,
     Passes,
