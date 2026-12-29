@@ -4,7 +4,9 @@ use super::{
 };
 use crate::replay::played::ReplayStop;
 use crate::replay::played::rows::RowLocation;
-use crate::replay::played::{rows::Playback, rows::Turn, seed_controller, tests::RoomFixture};
+use crate::replay::played::{
+    rows::Playback, rows::Turn, seed_controller, tests::RoomFixture, tests::play_span,
+};
 use crate::replay::sprites::TILE_WORDS;
 use data::assets::art::{Cell, TileRef};
 use game::production::RoomSnapshot;
@@ -55,12 +57,8 @@ const HALL: &str = "chain-any-0010-DF8D";
 fn arrival_hud_reads_only_the_selected_glyphs() -> Result<(), Outcome> {
     let fixture = RoomFixture::load()?;
     let (mut run, mut rows, seed) = fixture.start("any-ceres-arrival", 0)?;
-    let controller = seed_controller(&seed)?;
     let cut = 194;
-    assert_eq!(
-        run.through(&mut rows, Playback::new(seed, controller, 1..=cut))?,
-        ReplayStop::expected_end(cut)
-    );
+    play_span(&mut run, &mut rows, seed, 1..=cut)?;
     let sample = rows.record(cut)?;
     let video = run.view()?.video.video.as_ref().clone();
     let native = crate::ppu::registers(&sample.ppu);
@@ -120,12 +118,8 @@ fn arrival_hud_reads_only_the_selected_glyphs() -> Result<(), Outcome> {
 fn shaft_affine_picture_reads_only_the_sampled_texels() -> Result<(), Outcome> {
     let fixture = RoomFixture::load()?;
     let (mut run, mut rows, seed) = fixture.start(HALL, 0)?;
-    let controller = seed_controller(&seed)?;
     let cut = 239;
-    assert_eq!(
-        run.through(&mut rows, Playback::new(seed, controller, 1..=cut))?,
-        ReplayStop::expected_end(cut)
-    );
+    play_span(&mut run, &mut rows, seed, 1..=cut)?;
     let recorded = rows.record(cut)?;
     let live = run.view()?.video.video.as_ref().clone();
     let view = crate::ppu::registers(&recorded.ppu);
@@ -181,12 +175,8 @@ struct VisibleTile {
 fn restored_shaft_draw_publishes_selected_overlay_art() -> Result<(), Outcome> {
     let fixture = RoomFixture::load()?;
     let (mut run, mut rows, seed) = fixture.start(HALL, 0)?;
-    let controller = seed_controller(&seed)?;
     let cut = 240;
-    assert_eq!(
-        run.through(&mut rows, Playback::new(seed, controller, 1..=cut - 1))?,
-        ReplayStop::expected_end(cut - 1)
-    );
+    play_span(&mut run, &mut rows, seed, 1..=cut - 1)?;
     let previous = rows.record(cut - 1)?;
     let current = rows.record(cut)?;
     let trace = SpritePicture::published(&current.oam, &crate::ppu::registers(&current.ppu))?;
@@ -278,12 +268,8 @@ fn restored_shaft_draw_publishes_selected_overlay_art() -> Result<(), Outcome> {
 fn carried_arrival_art_uses_the_published_object_bank() -> Result<(), Outcome> {
     let fixture = RoomFixture::load()?;
     let (mut run, mut rows, seed) = fixture.start("any-ceres-arrival", 0)?;
-    let controller = seed_controller(&seed)?;
     let cut = 340;
-    assert_eq!(
-        run.through(&mut rows, Playback::new(seed, controller, 1..=cut - 1))?,
-        ReplayStop::expected_end(cut - 1)
-    );
+    play_span(&mut run, &mut rows, seed, 1..=cut - 1)?;
     let previous = rows.record(cut - 1)?;
     let current = rows.record(cut)?;
     let place = rows.place(cut)?;

@@ -13,7 +13,7 @@ use game::production::played::room_video::StandardObjects;
 pub(crate) use witnesses::{Lane, Picture, RoomVideoWitnesses};
 
 #[cfg(test)]
-use super::{open_rows, read_lock, seed_controller, tests::sources};
+use super::{open_rows, read_lock, seed_controller, tests::play_span, tests::sources};
 use game::production::played::{
     arrival::Readiness,
     room_video::{EnemyStaging, RoomVideo},
@@ -89,11 +89,7 @@ fn arrival_sprite_strips_match_rom_and_native_publication() -> Result<(), Outcom
             "published strip at {cut}"
         );
     }
-    let controller = seed_controller(&prior)?;
-    assert_eq!(
-        run.through(&mut rows, Playback::new(prior, controller, 192..=222))?,
-        ReplayStop::expected_end(31)
-    );
+    play_span(&mut run, &mut rows, prior, 192..=222)?;
     Ok(())
 }
 
@@ -139,11 +135,7 @@ fn arrival_beam_cut_accepts_channel_residue_and_rejects_changed_art() -> Result<
     const FIELD: &str = "room-video.beam-tiles";
     let fixture = super::tests::RoomFixture::load()?;
     let (mut run, mut rows, seed) = fixture.start("any-ceres-arrival", 0)?;
-    let controller = seed_controller(&seed)?;
-    assert_eq!(
-        run.through(&mut rows, Playback::new(seed, controller, 1..=CUT - 1))?,
-        ReplayStop::expected_end(CUT - 1),
-    );
+    play_span(&mut run, &mut rows, seed, 1..=CUT - 1)?;
     let previous = rows.record(CUT - 1)?;
     let current = rows.record(CUT)?;
     let place = rows.place(CUT)?;
@@ -518,20 +510,10 @@ fn arrival_produces_standard_background_before_hud() {
     let row = "any-ceres-arrival";
     let fixture = super::tests::RoomFixture::load().unwrap();
     let (mut run, mut rows, seed) = fixture.start(row, 0).unwrap();
-    let controller = seed_controller(&seed).unwrap();
-    assert_eq!(
-        run.through(&mut rows, Playback::new(seed, controller, 1..=1))
-            .unwrap(),
-        ReplayStop::expected_end(1)
-    );
+    play_span(&mut run, &mut rows, seed, 1..=1).unwrap();
     assert!(run.view().unwrap().video.standard_bg3().is_none());
     let prior = rows.record(1).unwrap();
-    let prior_controller = seed_controller(&prior).unwrap();
-    assert_eq!(
-        run.through(&mut rows, Playback::new(prior, prior_controller, 2..=2))
-            .unwrap(),
-        ReplayStop::expected_end(1)
-    );
+    play_span(&mut run, &mut rows, prior, 2..=2).unwrap();
     let written = run.view().unwrap().video.standard_bg3().unwrap().to_vec();
     let sampled = rows.record(2).unwrap();
     assert!(
@@ -541,15 +523,7 @@ fn arrival_produces_standard_background_before_hud() {
     let video = run.view().unwrap().video;
     assert_eq!(video.standard_objects(), Some(StandardObjects::Loading));
 
-    let sampled_controller = seed_controller(&sampled).unwrap();
-    assert_eq!(
-        run.through(
-            &mut rows,
-            Playback::new(sampled, sampled_controller, 3..=85)
-        )
-        .unwrap(),
-        ReplayStop::expected_end(83)
-    );
+    play_span(&mut run, &mut rows, sampled, 3..=85).unwrap();
     let active_video = run.view().unwrap().video;
     assert_eq!(
         active_video.standard_objects(),
@@ -562,15 +536,7 @@ fn arrival_produces_standard_background_before_hud() {
         retained_matches,
         "ROM-backed object words carried to the next sprite writer"
     );
-    let retained_controller = seed_controller(&retained).unwrap();
-    assert_eq!(
-        run.through(
-            &mut rows,
-            Playback::new(retained, retained_controller, 86..=222)
-        )
-        .unwrap(),
-        ReplayStop::expected_end(137)
-    );
+    play_span(&mut run, &mut rows, retained, 86..=222).unwrap();
     assert!(
         run.view().unwrap().video.standard_bg3() == Some(written.as_slice()),
         "standard BG3 retained"
@@ -582,11 +548,7 @@ fn arrival_produces_standard_background_before_hud() {
 fn return_hall_publishes_the_complete_shaft_sheet() -> Result<(), Outcome> {
     let fixture = super::tests::RoomFixture::load()?;
     let (mut run, mut rows, seed) = fixture.start("chain-any-0010-DF8D", 0)?;
-    let controller = seed_controller(&seed)?;
-    assert_eq!(
-        run.through(&mut rows, Playback::new(seed, controller, 1..=220))?,
-        ReplayStop::expected_end(220)
-    );
+    play_span(&mut run, &mut rows, seed, 1..=220)?;
     let start = rows.record(220)?;
     let start_controller = seed_controller(&start)?;
     rows.replay(
@@ -638,11 +600,7 @@ fn shaft_slide_latches_back_scroll_on_an_overrun() -> Result<(), super::Outcome>
 
     let fixture = super::tests::RoomFixture::load()?;
     let (mut run, mut rows, seed) = fixture.start("chain-any-0010-DF8D", 0)?;
-    let controller = seed_controller(&seed)?;
-    assert_eq!(
-        run.through(&mut rows, Playback::new(seed, controller, 1..=169))?,
-        ReplayStop::expected_end(169)
-    );
+    play_span(&mut run, &mut rows, seed, 1..=169)?;
     let previous = rows.record(169)?;
     let previous_controller = seed_controller(&previous)?;
     let mut cursor = super::RoomTurnCursor::new(previous, previous_controller);
@@ -783,32 +741,14 @@ fn arrival_stages_enemy_tiles_before_publication() {
     let content = ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = crate::replay::played::witnesses::indexed().unwrap();
     let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
-    let controller = seed_controller(&seed).unwrap();
-    assert_eq!(
-        run.through(&mut rows, Playback::new(seed, controller, 1..=105))
-            .unwrap(),
-        ReplayStop::expected_end(105)
-    );
+    play_span(&mut run, &mut rows, seed, 1..=105).unwrap();
     assert!(run.view().unwrap().video.staged_enemy_tiles().is_none());
 
     let prior = rows.record(105).unwrap();
-    let prior_controller = seed_controller(&prior).unwrap();
-    assert_eq!(
-        run.through(&mut rows, Playback::new(prior, prior_controller, 106..=106))
-            .unwrap(),
-        ReplayStop::expected_end(1)
-    );
+    play_span(&mut run, &mut rows, prior, 106..=106).unwrap();
     assert_ne!(run.view().unwrap().video.staged_enemy_tiles(), None);
     let before_turn = rows.record(106).unwrap();
-    let turn_controller = seed_controller(&before_turn).unwrap();
-    assert_eq!(
-        run.through(
-            &mut rows,
-            Playback::new(before_turn, turn_controller, 107..=183)
-        )
-        .unwrap(),
-        ReplayStop::expected_end(77)
-    );
+    play_span(&mut run, &mut rows, before_turn, 107..=183).unwrap();
     assert_eq!(
         run.view()
             .unwrap()
@@ -1030,12 +970,7 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
     let row = "chain-any-0010-DF8D";
     let fixture = super::tests::RoomFixture::load().unwrap();
     let (mut run, mut rows, seed) = fixture.start(row, 0).unwrap();
-    let controller = seed_controller(&seed).unwrap();
-    assert_eq!(
-        run.through(&mut rows, Playback::new(seed, controller, 1..=238))
-            .unwrap(),
-        ReplayStop::expected_end(238)
-    );
+    play_span(&mut run, &mut rows, seed, 1..=238).unwrap();
     let prior = rows.record(238).unwrap();
     let initial_controller = seed_controller(&prior).unwrap();
     let before = run.view().unwrap().video.video.memory.clone();
@@ -1264,12 +1199,7 @@ fn fresh_arrival_produces_retained_bg1() {
 fn assert_bg1(row: &str, origin: u64, end: u64) {
     let fixture = super::tests::RoomFixture::load().unwrap();
     let (mut run, mut rows, seed) = fixture.start(row, 0).unwrap();
-    let controller = seed_controller(&seed).unwrap();
-    assert_eq!(
-        run.through(&mut rows, Playback::new(seed, controller, 1..=origin))
-            .unwrap(),
-        ReplayStop::expected_end(origin)
-    );
+    play_span(&mut run, &mut rows, seed, 1..=origin).unwrap();
 
     let page = 0x5000..0x5800;
     let mut previous = rows.record(origin).unwrap();
@@ -1284,15 +1214,7 @@ fn assert_bg1(row: &str, origin: u64, end: u64) {
     });
     for cut in origin.saturating_add(1)..=end {
         let current = rows.record(cut).unwrap();
-        let prior_controller = seed_controller(&previous).unwrap();
-        assert_eq!(
-            run.through(
-                &mut rows,
-                Playback::new(previous, prior_controller, cut..=cut)
-            )
-            .unwrap(),
-            ReplayStop::expected_end(1)
-        );
+        play_span(&mut run, &mut rows, previous, cut..=cut).unwrap();
         let expected = current.vram.get(page.clone()).expect("native BG1 page");
         let played = &run.view().unwrap().video.video.memory.vram;
         let actual = played.as_slice().get(page.clone()).expect("played BG1");
@@ -1328,12 +1250,7 @@ fn ridley_doorway_publishes_the_selected_enemy_sheets() {
     let row = "chain-any-0005-E06B";
     let fixture = super::tests::RoomFixture::load().unwrap();
     let (mut run, mut rows, seed) = fixture.start(row, 0).unwrap();
-    let controller = seed_controller(&seed).unwrap();
-    assert_eq!(
-        run.through(&mut rows, Playback::new(seed, controller, 1..=177))
-            .unwrap(),
-        ReplayStop::expected_end(177)
-    );
+    play_span(&mut run, &mut rows, seed, 1..=177).unwrap();
     let before = run
         .view()
         .unwrap()
@@ -1350,15 +1267,7 @@ fn ridley_doorway_publishes_the_selected_enemy_sheets() {
         super::platform::door_enemy_tiles(&prior, &current),
         game::production::played::passage::EnemyTileTransfer::Published
     );
-    let initial_controller = seed_controller(&prior).unwrap();
-    assert_eq!(
-        run.through(
-            &mut rows,
-            Playback::new(prior, initial_controller, 178..=178)
-        )
-        .unwrap(),
-        ReplayStop::expected_end(1)
-    );
+    play_span(&mut run, &mut rows, prior, 178..=178).unwrap();
     let published = &run.view().unwrap().video.video;
     let published_words = published.memory.vram.as_slice();
     let (retained_words, enemy_sheets) = published_words
@@ -1381,15 +1290,7 @@ fn ridley_doorway_publishes_the_selected_enemy_sheets() {
         "the physical video checkpoint preserves both sheets"
     );
     run.edit_room(|game::production::RoomSnapshot { video: room, .. }| room.video = restored);
-    let current_controller = seed_controller(&current).unwrap();
-    assert_eq!(
-        run.through(
-            &mut rows,
-            Playback::new(current, current_controller, 179..=181)
-        )
-        .unwrap(),
-        ReplayStop::expected_end(3)
-    );
+    play_span(&mut run, &mut rows, current, 179..=181).unwrap();
     let native = rows.record(181).unwrap();
     let vram = run.view().unwrap().video.video.memory.vram.as_slice();
     let (_, restored_enemy_sheets) = vram.split_at_checked(ENEMY_SHEETS_START).unwrap();
@@ -1405,12 +1306,7 @@ fn warning_object_upload_restores_the_live_video() {
     let row = "chain-any-0006-E0B5";
     let fixture = super::tests::RoomFixture::load().unwrap();
     let (mut run, mut rows, seed) = fixture.start(row, 1270).unwrap();
-    let controller = seed_controller(&seed).unwrap();
-    assert_eq!(
-        run.through(&mut rows, Playback::new(seed, controller, 1271..=1271))
-            .unwrap(),
-        ReplayStop::expected_end(1)
-    );
+    play_span(&mut run, &mut rows, seed, 1271..=1271).unwrap();
     let previous = rows.record(1271).unwrap();
     let published = &run.view().unwrap().video.video;
     assert!(

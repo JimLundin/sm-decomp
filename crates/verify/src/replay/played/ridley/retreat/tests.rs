@@ -2,9 +2,8 @@
 
 use super::{Outcome, Video, WALL_COLOURS, colours};
 use crate::replay::compared;
-use crate::replay::played::ReplayStop;
 use crate::replay::played::colours::visible::Sample;
-use crate::replay::played::{rows::Playback, seed_controller, tests::RoomFixture};
+use crate::replay::played::tests::{RoomFixture, play_span};
 use game::state::video::BgMode;
 
 #[test]
@@ -12,11 +11,7 @@ use game::state::video::BgMode;
 fn the_stopped_retreat_compares_the_visible_wall_colours() -> Result<(), Outcome> {
     let fixture = RoomFixture::load()?;
     let (mut run, mut rows, seed) = fixture.start("samus-ceres-push", 1156)?;
-    let controller = seed_controller(&seed)?;
-    assert_eq!(
-        run.through(&mut rows, Playback::new(seed, controller, 1157..=1157))?,
-        ReplayStop::expected_end(1)
-    );
+    play_span(&mut run, &mut rows, seed, 1157..=1157)?;
     let record = rows.record(1157)?;
     let live = &run.view()?.video.video;
     let check = |video: &Video| {
