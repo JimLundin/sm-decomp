@@ -1181,7 +1181,7 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
         })?;
         let local = place.local_cut;
         if cut == first_locked {
-            let mut wrong = (*run.view()?.video.video).clone();
+            let mut wrong = run.view()?.video.video.as_ref().clone();
             wrong.committed.objects.0 ^= 1;
             assert_eq!(
                 compare_live(&wrong, &current, art, local),

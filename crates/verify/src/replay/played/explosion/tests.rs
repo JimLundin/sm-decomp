@@ -210,7 +210,7 @@ fn check_dispatch_owners(
     let expected = original ^ 1;
     video.memory.cgram[PROBE] = game::state::video::CgramWord(expected);
     let preserved = edit_preserved(&mut world, input);
-    let mut live = super::shaft::admit_owned(world, (**content).clone(), cut)?;
+    let mut live = super::shaft::admit_owned(world, content.as_ref().clone(), cut)?;
     let mut restored = live.restore_from(&live.save().unwrap()).unwrap();
     for production in [&mut live, &mut restored] {
         let _ = production
