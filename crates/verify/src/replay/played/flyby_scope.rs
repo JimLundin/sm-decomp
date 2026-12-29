@@ -37,18 +37,7 @@ impl Run<'_> {
             .filter(|&cut| cut >= start)
             .ok_or_else(|| data_failure(Some(start), "flyby origin"))?;
         let prepared = self.prepare_flyby_origin(rows, previous, ready)?;
-        let view = self.view()?;
-        let mut held = ridley::flyby::origin(view.state, &view.video.video, &prepared)?;
-        held.extend(ceres_doors::actual(
-            &self.view()?.state.station,
-            &self.played.content().door_program,
-        )?);
-        held.extend(ridley::actual(
-            &self.view()?.state.station,
-            &self.played.content().ridley,
-        )?);
-        held.extend(frame::actual(self.view()?.clock));
-        hold_flyby_outputs(self.view()?.state, &mut held)?;
+        let mut held = self.flyby_held(&prepared)?;
         let controller = super::Controller::seeded(&prepared.wram)?;
         rows.replay(
             Playback::new(prepared, controller, cuts),
@@ -64,6 +53,53 @@ impl Run<'_> {
                 Ok(())
             },
         )
+    }
+
+    fn flyby_held(&self, prepared: &FrameRecord) -> Result<Vec<Observation>, Outcome> {
+        let view = self.view()?;
+        let mut held = ridley::flyby::origin(view.state, &view.video.video, prepared)?;
+        held.extend(ceres_doors::actual(
+            &self.view()?.state.station,
+            &self.played.content().door_program,
+        )?);
+        held.extend(ridley::actual(
+            &self.view()?.state.station,
+            &self.played.content().ridley,
+        )?);
+        held.extend(frame::actual(self.view()?.clock));
+        hold_flyby_outputs(self.view()?.state, &mut held)?;
+        Ok(held)
+    }
+
+    fn flyby_expected(
+        &self,
+        previous: &FrameRecord,
+        current: &FrameRecord,
+    ) -> Result<Vec<Observation>, Outcome> {
+        let mut expected = ridley::expected(&current.wram, &self.played.content().ridley)?;
+        expected.extend(ceres_doors::expected(&current.wram)?);
+        expected.extend(quake::expected(
+            previous,
+            current,
+            quake::FrontLayer::Flyby,
+        )?);
+        expected.extend(frame::expected(&current.wram)?);
+        Ok(expected)
+    }
+
+    fn flyby_actual(
+        &self,
+        live: &super::Room<'_>,
+        quake: effects::quake::Effects,
+    ) -> Result<Vec<Observation>, Outcome> {
+        let mut actual = ridley::actual(&live.state.station, &self.played.content().ridley)?;
+        actual.extend(ceres_doors::actual(
+            &live.state.station,
+            &self.played.content().door_program,
+        )?);
+        actual.extend(quake::actual(live.state, Some(quake))?);
+        actual.extend(frame::actual(live.clock));
+        Ok(actual)
     }
 
     fn compare_flyby_checkpoint(
@@ -126,26 +162,7 @@ impl Run<'_> {
         } else {
             Ok(())
         }?;
-        let passing = played::passage::Passing {
-            timing: played::passage::Timing {
-                work_begun: WorkStart::Began,
-                work_done: PassageWork::Ready,
-                publishes: PassagePublication::Publishes,
-                shaft_slide_latch: PassagePublication::Publishes,
-            },
-            admitted: played::passage::Admitted {
-                blocks: tilemap::Run::Runs,
-                contents: rooms::doors::ContentsProgress::BeforeSet,
-                enemy_tiles: played::passage::EnemyTileTransfer::Waiting,
-                shaft_background: played::ShaftBackground::Pending,
-                audio: played::passage::PassageAudio {
-                    service: played::passage::RoomSoundService::All(sound::EffectService::Withheld),
-                    sounds_sent: PassageSounds::Sent,
-                    music: crate::replay::music_request::READY_IN_SILENCE,
-                },
-                start: played::arrival::Readiness::NotYet,
-            },
-        };
+        let passing = flyby_passing();
         let output = self
             .production
             .advance(SceneFrame::RidleyFlyby(&passing).into())
@@ -164,30 +181,33 @@ impl Run<'_> {
             (previous, current),
             (live.state, &live.video.video, Some(effects.picture)),
         )?;
-        expected.extend(ridley::expected(
-            &current.wram,
-            &self.played.content().ridley,
-        )?);
-        expected.extend(ceres_doors::expected(&current.wram)?);
-        expected.extend(quake::expected(
-            previous,
-            current,
-            quake::FrontLayer::Flyby,
-        )?);
-        expected.extend(frame::expected(&current.wram)?);
-
-        actual.extend(ridley::actual(
-            &live.state.station,
-            &self.played.content().ridley,
-        )?);
-        actual.extend(ceres_doors::actual(
-            &live.state.station,
-            &self.played.content().door_program,
-        )?);
-        actual.extend(quake::actual(live.state, Some(effects.quake))?);
-        actual.extend(frame::actual(live.clock));
+        expected.extend(self.flyby_expected(previous, current)?);
+        actual.extend(self.flyby_actual(&live, effects.quake)?);
         compare(&expected, &actual).map_err(|fault| comparison_failure(cut, fault))?;
         Ok(FlybyCut { expected, actual })
+    }
+}
+
+const fn flyby_passing() -> played::passage::Passing {
+    played::passage::Passing {
+        timing: played::passage::Timing {
+            work_begun: WorkStart::Began,
+            work_done: PassageWork::Ready,
+            publishes: PassagePublication::Publishes,
+            shaft_slide_latch: PassagePublication::Publishes,
+        },
+        admitted: played::passage::Admitted {
+            blocks: tilemap::Run::Runs,
+            contents: rooms::doors::ContentsProgress::BeforeSet,
+            enemy_tiles: played::passage::EnemyTileTransfer::Waiting,
+            shaft_background: played::ShaftBackground::Pending,
+            audio: played::passage::PassageAudio {
+                service: played::passage::RoomSoundService::All(sound::EffectService::Withheld),
+                sounds_sent: PassageSounds::Sent,
+                music: crate::replay::music_request::READY_IN_SILENCE,
+            },
+            start: played::arrival::Readiness::NotYet,
+        },
     }
 }
 
