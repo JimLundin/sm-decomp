@@ -214,20 +214,26 @@ fn takeoff_content() -> RidleyContent {
 }
 
 fn takeoff_wram() -> Vec<u8> {
-    let mut wram = Vec::from_iter(std::iter::repeat_n(0, 0x10000));
     let slot = RIDLEY_SLOT;
-    write_words(&mut wram, TAKEOFF_WORDS);
-    write_word(&mut wram, slot + 0x30, 0xA354);
-    write_word(&mut wram, slot + 0x1A, 0xE92F);
-    write_word(&mut wram, slot + 0x1C, 299);
-    write_word(&mut wram, slot + 0x16, 0xEA4F);
-    write_word(&mut wram, slot + 0x04, 0x4000);
-    write_word(&mut wram, slot + 0x34, 0xFEA0);
-    write_word(&mut wram, 0x7800, 5);
-    write_word(&mut wram, 0x2014, 1);
-    write_word(&mut wram, 0x201A, u16::MAX);
-    write_word(&mut wram, 0x201C, u16::MAX);
-    wram
+    TAKEOFF_WORDS
+        .iter()
+        .fold(
+            crate::replay::tests::FixtureWram::from_bytes(Vec::from_iter(std::iter::repeat_n(
+                0, 0x10000,
+            ))),
+            |wram, word| wram.word(word.offset, word.value),
+        )
+        .word(slot + 0x30, 0xA354)
+        .word(slot + 0x1A, 0xE92F)
+        .word(slot + 0x1C, 299)
+        .word(slot + 0x16, 0xEA4F)
+        .word(slot + 0x04, 0x4000)
+        .word(slot + 0x34, 0xFEA0)
+        .word(0x7800, 5)
+        .word(0x2014, 1)
+        .word(0x201A, u16::MAX)
+        .word(0x201C, u16::MAX)
+        .bytes()
 }
 
 fn check_takeoff_refusals(wram: &mut [u8], content: &RidleyContent) {
