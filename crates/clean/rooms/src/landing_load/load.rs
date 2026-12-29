@@ -34,7 +34,9 @@ pub enum Drain {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Unsupported;
+pub enum Unsupported {
+    UnreadableSprites,
+}
 
 pub fn open(
     state: &mut LandingLoadState,
@@ -134,7 +136,7 @@ impl LandingLoadState {
             return Ok(Acceptance::Refused);
         };
         if next.upload().accepted > content.readable_sprites {
-            Err(Unsupported)
+            Err(Unsupported::UnreadableSprites)
         } else {
             self.phase = LoadPhase::Sprites(next);
             Ok(Acceptance::Accepted)
