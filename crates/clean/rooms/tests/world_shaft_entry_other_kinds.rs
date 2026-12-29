@@ -65,11 +65,7 @@ fn a_cell_of_another_kind_outside_the_door_comes_back_unchanged() {
 fn a_door_cell_of_another_kind_turns_solid_and_keeps_the_rest() {
     let before = grid();
     let after = sealed(&before);
-    for (at, cell) in before
-        .iter_cells()
-        .into_iter()
-        .filter(|&(at, _)| is_door_cell(at))
-    {
+    for (at, cell) in before.iter_cells().filter(|&(at, _)| is_door_cell(at)) {
         let expected = RoomCell {
             kind: CellKind::Solid,
             ..cell.clone()
