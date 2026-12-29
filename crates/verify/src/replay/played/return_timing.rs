@@ -4,7 +4,7 @@ use rooms::doors::{ContentsProgress, Doors, Passage, PassagePublication, Passage
 use serde::{Deserialize, Serialize};
 use session::modes::WorkStart;
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct PassageTiming {
     room_set: u64,
