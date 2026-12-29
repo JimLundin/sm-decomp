@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+use core::fmt::Debug;
 use std::collections::BTreeMap;
 
 use player::intro_turns::EntryLock;
@@ -361,37 +362,34 @@ fn run(vector: &Vector, invented: &BTreeMap<String, ContentRecord>) -> Vec<Strin
     }
 
     let after = phase(id, &vector.after);
-    let after_failure = if state == after {
-        None
-    } else {
-        Some(format!("after {state:?}, expected {after:?}"))
-    };
+    let after_failure = failure("after", &state, &after);
     let handoffs: Vec<Handoff> = vector.output.handoffs.iter().map(|&h| handoff(h)).collect();
-    let handoffs_failure = if report.handoffs == handoffs {
+    let handoffs_failure = failure("handoffs", &report.handoffs, &handoffs);
+    let pad = expected_pad(id, &vector.output);
+    let pad_failure = failure("pad", &report.pad, &pad);
+    [after_failure, handoffs_failure, pad_failure]
+        .into_iter()
+        .flatten()
+        .collect()
+}
+
+fn failure<T: PartialEq + Debug>(name: &str, actual: &T, expected: &T) -> Option<String> {
+    if actual == expected {
         None
     } else {
-        Some(format!(
-            "handoffs {:?}, expected {handoffs:?}",
-            report.handoffs
-        ))
-    };
-    let pad = match (&vector.output.pad, &vector.output.previous) {
+        Some(format!("{name} {actual:?}, expected {expected:?}"))
+    }
+}
+
+fn expected_pad(id: &str, output: &OutputRecord) -> Option<DemoPad> {
+    match (&output.pad, &output.previous) {
         (Some(current), Some(previous)) => Some(DemoPad {
             current: sample(current),
             previous: sample(previous),
         }),
         (None, None) => None,
         _ => panic!("{id}: pad and previous come together"),
-    };
-    let pad_failure = if report.pad == pad {
-        None
-    } else {
-        Some(format!("pad {:?}, expected {pad:?}", report.pad))
-    };
-    [after_failure, handoffs_failure, pad_failure]
-        .into_iter()
-        .flatten()
-        .collect()
+    }
 }
 
 #[test]

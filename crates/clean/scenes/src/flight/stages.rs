@@ -140,8 +140,12 @@ impl State {
     }
 
     fn rush_in(&mut self, scene: &Scene) {
-        if self.pose.zoom.get() >= TURN_ZOOM {
-            self.pose.zoom = self.pose.zoom.shifted(RUSH_ZOOM_STEP);
+        let pose = self.pose;
+        if pose.zoom.get() >= TURN_ZOOM {
+            self.pose = PlanePose {
+                zoom: pose.zoom.shifted(RUSH_ZOOM_STEP),
+                ..pose
+            };
         } else {
             self.turn_away(scene);
         }
@@ -172,12 +176,24 @@ impl State {
 
     fn fly_away(&mut self, scene: &Scene, rules: Rules) -> Option<TypedLetter> {
         self.flash = faded(self.flash);
-        self.pose.scroll.x -= PLANE_DRIFT_LEFT;
-        let zoom = self.pose.zoom;
+        let pose = self.pose;
+        let scroll = pose.scroll;
+        let drifted = PlanePose {
+            scroll: Pair {
+                x: scroll.x - PLANE_DRIFT_LEFT,
+                ..scroll
+            },
+            ..pose
+        };
+        self.pose = drifted;
+        let zoom = drifted.zoom;
         let Some(band) = AWAY_BANDS.iter().find(|band| zoom.get() < band.below) else {
             return self.start_station_label(&scene.label, rules);
         };
-        self.pose.zoom = zoom.shifted(band.step);
+        self.pose = PlanePose {
+            zoom: zoom.shifted(band.step),
+            ..drifted
+        };
         None
     }
 

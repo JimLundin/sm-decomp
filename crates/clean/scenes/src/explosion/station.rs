@@ -1,5 +1,5 @@
 use crate::explosion::state::{ExplosionScene, ExplosionStage, ExplosionState, PlaneView};
-use render::plane::PlaneZoom;
+use render::plane::{PlanePose, PlaneZoom};
 
 use crate::explosion::events::{MapRegion, SceneEvent};
 use crate::explosion::{bursts, plane};
@@ -21,7 +21,11 @@ impl ExplosionState {
     fn break_up(&mut self, scene: &ExplosionScene) -> Vec<SceneEvent> {
         let center = bursts::screen_anchor(scene.pivot, self.pose.whole_pixels());
         bursts::launch_final(&mut self.bursts, center);
-        self.pose.zoom = DEPARTING_ZOOM;
+        let pose = self.pose;
+        self.pose = PlanePose {
+            zoom: DEPARTING_ZOOM,
+            ..pose
+        };
         self.view = PlaneView::Gunship;
         self.stage = ExplosionStage::Departing;
         Vec::from([
