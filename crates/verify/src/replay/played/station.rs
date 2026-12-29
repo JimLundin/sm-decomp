@@ -12,28 +12,22 @@ const fn room_slot(entry: &RoomSlot) -> usize {
     entry.slot
 }
 
-pub(crate) fn seed(
-    wram: &[u8],
-    doors: Vec<actors::door::CeresDoor>,
-    stage: actors::population::stage::Stage,
-    content: &played::Content,
-) -> Result<played::station::State, Outcome> {
-    use actors::population::roster::{HeadActor, StationActor, StationActors};
-    let door_slots = if doors.is_empty() {
+fn door_slots(wram: &[u8], doors: &[actors::door::CeresDoor]) -> Result<Vec<usize>, Outcome> {
+    Ok(if doors.is_empty() {
         Vec::new()
     } else {
         ceres::doors(wram)?
             .iter()
             .map(|slot| usize::from(slot.index()))
             .collect()
-    };
-    let vents = super::steam::decode_station(wram, &content.vent_content.programs)?;
-    let ridley = ridley::seed(wram, &content.ridley)?;
-    let head = match ridley {
-        Some(seeded_ridley) => Some(HeadActor::Ridley(seeded_ridley)),
-        None => super::shaft_native::overlay_picture::seed(wram, &content.overlay_program)?
-            .map(HeadActor::Overlay),
-    };
+    })
+}
+
+fn room_slots(
+    door_slots: Vec<usize>,
+    doors: Vec<actors::door::CeresDoor>,
+    vents: Vec<super::steam::SlottedVent>,
+) -> Vec<RoomSlot> {
     let mut rest = Vec::from_iter(
         door_slots
             .into_iter()
@@ -48,6 +42,25 @@ pub(crate) fn seed(
             })),
     );
     rest.sort_by_key(room_slot);
+    rest
+}
+
+pub(crate) fn seed(
+    wram: &[u8],
+    doors: Vec<actors::door::CeresDoor>,
+    stage: actors::population::stage::Stage,
+    content: &played::Content,
+) -> Result<played::station::State, Outcome> {
+    use actors::population::roster::{HeadActor, StationActor, StationActors};
+    let door_slots = door_slots(wram, &doors)?;
+    let vents = super::steam::decode_station(wram, &content.vent_content.programs)?;
+    let ridley = ridley::seed(wram, &content.ridley)?;
+    let head = match ridley {
+        Some(seeded_ridley) => Some(HeadActor::Ridley(seeded_ridley)),
+        None => super::shaft_native::overlay_picture::seed(wram, &content.overlay_program)?
+            .map(HeadActor::Overlay),
+    };
+    let rest = room_slots(door_slots, doors, vents);
     let roster = head
         .into_iter()
         .map(|actor| StationActor::Head(Box::new(actor)))
