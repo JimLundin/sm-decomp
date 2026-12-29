@@ -180,6 +180,13 @@ pub struct Session<'a> {
     pub content: &'a Content,
 }
 
+pub(in crate::production) struct Producing<'a, A> {
+    pub(in crate::production) context: &'a Session<'a>,
+    pub(in crate::production) answers: &'a A,
+    pub(in crate::production) end: FrameInput,
+    pub(in crate::production) output: &'a mut ScreenOutput,
+}
+
 #[derive(Default)]
 pub(in crate::production) struct ScreenOutput {
     pub(in crate::production) clock: Option<FrameClock>,

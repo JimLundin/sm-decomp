@@ -1,14 +1,15 @@
-use super::{Answers, Fault, FileSelect, Screen, ScreenOutput, Sound};
+use super::{Answers, Fault, FileSelect, Producing, Screen, Sound};
 use flow::modes::OpeningWorkReport;
-use scenes::file_select::{FileSelectState, FrameOfWork, Rules, UnsupportedWayOut};
+use scenes::file_select::{FileSelectState, FrameOfWork, UnsupportedWayOut};
 
 impl Screen {
     pub(super) fn select(
         &mut self,
         work: scenes::menu::FrameEnd,
-        (rules, save): (Rules, &impl Answers),
-        output: &mut ScreenOutput,
+        turn: &mut Producing<'_, impl Answers>,
     ) -> Result<OpeningWorkReport, Fault> {
+        let rules = turn.context.rules.file_select;
+        let save = turn.answers;
         let FileSelect { mut menu, frame } = match *self {
             Self::Title(title) => Ok(FileSelect {
                 menu: FileSelectState::after_title(title).ok_or(Fault::ModeEnd)?,
@@ -21,9 +22,9 @@ impl Screen {
             .map_err(|UnsupportedWayOut(way)| Fault::FileSelectLeft(way))?;
         let report = reports.pop().ok_or(Fault::ModeEnd)?;
         if frame == FrameOfWork::Ends {
-            output.record_draws(1);
+            turn.output.record_draws(1);
         }
-        output
+        turn.output
             .sounds
             .extend(report.sounds.iter().copied().map(Sound::Effect));
         *self = Self::FileSelect(FileSelect {

@@ -1,7 +1,7 @@
 use crate::production::played::front_end::intro::actors_content;
 use crate::production::played::front_end::{
     Actors, Answers, Content, DiscoveryRoom, Fault, IntroPicturePublication, PlayingIntro,
-    ScreenOutput, Session, Sound, intro_actor::FightWork, intro_discovery,
+    Producing, ScreenOutput, Session, Sound, intro_actor::FightWork, intro_discovery,
 };
 use crate::production::played::intro::{self, EncounterReplies};
 use flow::modes::IntroOpeningReport;
@@ -49,36 +49,41 @@ impl PlayingIntro {
 
     pub(in crate::production) fn advance_timing(
         &mut self,
-        (completed, permissions, music): (FrameEnd, CutPermissions, &MusicReply),
-        (context, answers): (&Session<'_>, &impl Answers),
-        output: &mut ScreenOutput,
+        permissions: CutPermissions,
+        music: &MusicReply,
+        turn: &mut Producing<'_, impl Answers>,
     ) -> Result<IntroOpeningReport, Fault> {
         let published_stage = self.scene.intro.stage;
-        let count = output
+        let count = turn
+            .output
             .clock
             .ok_or(Fault::CheckpointContent)?
             .finished_frames;
         let parity = crate::production::played::frame::parity(count);
-        let mut work = self.pressed_work(completed, permissions, answers.pending_buttons());
+        let mut work =
+            self.pressed_work(turn.end.work, permissions, turn.answers.pending_buttons());
         let cut = IntroCut {
             permissions,
             pressed: super::intro_press(&work.pressed),
             music: music.clone(),
             frame_count: parity,
         };
-        let events = self.take_cut(&mut work, &cut, context)?;
+        let events = self.take_cut(&mut work, &cut, turn.context)?;
         let discovery_installed = events.contains(&IntroCutEvent::Installed(
             scenes::intro::state::IntroRoom::Discovery,
         ));
         let report = IntroOpeningReport::from_events(&events, work.timing.publication());
-        let mut published = output.receive_intro_events(self, events, published_stage)?;
+        let mut published = turn
+            .output
+            .receive_intro_events(self, events, published_stage)?;
         if discovery_installed && matches!(work.timing.work, IntroWork::AwaitingRoom { .. }) {
             self.scene.show(work.timing.scene.clone());
         }
         if !matches!(work.timing.work, IntroWork::AtRest) {
             self.pending = Some(work);
         }
-        output.publish_intro(self, &mut published, context.content)?;
+        turn.output
+            .publish_intro(self, &mut published, turn.context.content)?;
         Ok(report)
     }
 
