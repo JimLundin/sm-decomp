@@ -12,6 +12,7 @@ use winnow::{
     ModalResult, Parser,
     ascii::dec_uint,
     combinator::{alt, opt, preceded},
+    stream::AsChar,
     token::take_while,
 };
 
@@ -467,7 +468,7 @@ const fn hex_word(digits: &str) -> Result<u32, std::num::ParseIntError> {
 }
 
 fn trace_hit(input: &mut &str) -> ModalResult<TraceHit> {
-    let hex = |size| take_while(size, |ch: char| ch.is_ascii_hexdigit()).try_map(hex_word);
+    let hex = |size| take_while(size, AsChar::is_hex_digit).try_map(hex_word);
     let (pc, v, h, peek) = (
         hex(6),
         preceded(' ', dec_uint),
