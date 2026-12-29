@@ -16,7 +16,9 @@ use actors::population::rules::Rules;
 use actors::shaft::picture::DrawView;
 use actors::vent::figures::{VentDrawStyle, VentFigures};
 use actors::vent::puff::{PuffFigure, VentFacing};
-use actors::vent::{MountedVent, MountedVentParticipation, Vent, VentContent, VentPhase};
+use actors::vent::{
+    MountedVent, MountedVentParticipation, Vent, VentContent, VentPhase, VentSetup,
+};
 use collision::{DoorContact, has_door_overlap, is_wrapped_overlap};
 use core::num::Wrapping;
 use render::budget::{self, Placement, Placing, SlotsUsed, TableSize};
@@ -347,7 +349,14 @@ impl SteamVector {
             pivot,
             matrix: [128, 0, 0, 128],
         };
-        let turn = vent.run((camera, view), Some(&her), (content, &Rules::default()));
+        let turn = vent.run(
+            (camera, view),
+            Some(&her),
+            VentSetup {
+                content,
+                rules: &Rules::default(),
+            },
+        );
         let RanTurn { touch } = ran_touch(turn).expect("the vent took its turn");
         assert_eq!(TouchSide::of(touch.map(|hit| hit.side)), case.contact);
         assert_eq!(u8::from(touch.is_some()), case.hit_count);

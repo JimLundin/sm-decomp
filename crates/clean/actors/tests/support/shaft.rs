@@ -19,7 +19,7 @@ use actors::shaft::rotation::{
 use actors::vent::puff::VentFacing;
 use actors::vent::{
     FirstPuffWait, MountedVent, MountedVentParticipation, Vent, VentContent, VentDrawOffset,
-    VentPhase, VentTurn,
+    VentPhase, VentSetup, VentTurn,
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use types::ceres_shaft::ShaftView;
@@ -66,7 +66,12 @@ fn shaft_turn_publishes_after_vent_and_locks_only_in_play() {
         },
     };
     let track = TiltTrack::from_array(&TILT_SAMPLES);
-    let _ = vent.run((anchor, rotation.view), None, (&vent_content(), &rules));
+    let content = vent_content();
+    let setup = VentSetup {
+        content: &content,
+        rules: &rules,
+    };
+    let _ = vent.run((anchor, rotation.view), None, setup);
     let turn = actors::shaft::rotation::turn_shaft(
         &mut rotation,
         Some(StartShaftRotation),
@@ -80,7 +85,7 @@ fn shaft_turn_publishes_after_vent_and_locks_only_in_play() {
         ElevatorAnimation::StartStanding
     );
 
-    let _ = vent.run((anchor, turn.view), None, (&vent_content(), &rules));
+    let _ = vent.run((anchor, turn.view), None, setup);
     let during_scene = actors::shaft::rotation::turn_shaft(&mut rotation, None, track, None);
     assert_eq!(vent.offset, VentDrawOffset(Pair { x: 0, y: 1 }));
     assert_eq!(during_scene.view.matrix, [256, 0, 0, 256]);
@@ -595,13 +600,13 @@ impl ProjectionVector {
         let expected_participation = self.input.participation;
         let view = self.view();
         let camera = self.camera(anchor);
-        let participation = vent.run((camera, view), None, (&vent_content(), &Rules::default()));
-        let expected = if expected_participation == Participation::Ran {
-            MountedVentParticipation::Ran { touch: None }
-        } else {
-            MountedVentParticipation::Skipped
-        };
-        assert_eq!(participation, expected, "{}: participation", self.id);
+        let participation = run_untouched(&mut vent, camera, view, &vent_content());
+        assert_eq!(
+            participation,
+            untouched_participation(expected_participation),
+            "{}: participation",
+            self.id
+        );
         let VentDrawOffset(Pair {
             x: offset_x,
             y: offset_y,
@@ -620,6 +625,26 @@ impl ProjectionVector {
             ),
             expected_participation == Participation::Ran
         );
+    }
+}
+
+fn run_untouched(
+    vent: &mut MountedVent,
+    camera: Pair<Px>,
+    view: ShaftView,
+    content: &VentContent,
+) -> MountedVentParticipation {
+    let setup = VentSetup {
+        content,
+        rules: &Rules::default(),
+    };
+    vent.run((camera, view), None, setup)
+}
+
+const fn untouched_participation(participation: Participation) -> MountedVentParticipation {
+    match participation {
+        Participation::Ran => MountedVentParticipation::Ran { touch: None },
+        Participation::Skipped => MountedVentParticipation::Skipped,
     }
 }
 
@@ -718,10 +743,11 @@ impl MountedVentInput {
             position: active_mount,
             phase: phase_name,
         });
-        let turn = vent.run(
-            (current_camera, identity_view(active_mount)),
-            None,
-            (&content, &Rules::default()),
+        let turn = run_untouched(
+            &mut vent,
+            current_camera,
+            identity_view(active_mount),
+            &content,
         );
         MountedVentAfter {
             participation: Some(match turn {
@@ -783,7 +809,10 @@ fn mounted_vent_keeps_touch_at_its_mount_even_when_hidden_and_projected() {
     let participation = vent.run(
         (position, view),
         Some(&her),
-        (&vent_content(), &Rules::default()),
+        VentSetup {
+            content: &vent_content(),
+            rules: &Rules::default(),
+        },
     );
     assert_eq!(
         participation,
