@@ -131,7 +131,8 @@ pub(crate) fn publish_flyby(video: &mut Video, pending: &mut Option<FlybyBatch>)
     } else {
         Mode7 {
             select: batch.mode7.select,
-            ..video.published.mode7
+            matrix: video.published.mode7.matrix,
+            centre: video.published.mode7.centre,
         }
     };
     let displayed = plane::PlaneRegisters {
