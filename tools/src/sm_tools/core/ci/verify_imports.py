@@ -8,7 +8,13 @@ from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
 lazy from std.collections import OrderedSequence
 
-ENTRY: Final = FrozenOrderedSet(("content", "Places", "rom", "reader"))
+ENTRY: Final = FrozenOrderedSet((
+    "content",
+    "ImportedContent",
+    "Places",
+    "rom",
+    "reader",
+))
 ADDRESS_LOOKUPS: Final = FrozenOrderedSet((
     "world::id",
     "world::key",
@@ -16,6 +22,7 @@ ADDRESS_LOOKUPS: Final = FrozenOrderedSet((
     "world::doorway_pointer",
     "room::decode",
     "room::Door",
+    "room::Room",
     "spritemap::load",
     "countdown::platform_tiles",
     "countdown::indirect_hdma_start",
@@ -26,6 +33,7 @@ PLACES: Final = FrozenOrderedSet((
     "intro::ListPlaces",
     "intro::Places",
     "projectile::Places",
+    "projectile::ClipPlaces",
     "samus::clips::Clips",
     "samus::clips::Imported",
     "samus::clips::figure_of",
