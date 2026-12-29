@@ -4,7 +4,7 @@ use super::{
     Content, Fault, Frame, Outputs, PictureSinks, RoomVideo, Rules, passage, quake, ridley, samus,
     station, warning,
 };
-use ::hud::{FinishedFrames, FrameCount, FrameOutputs, HudState, OutOfPlayInputs};
+use ::hud::{FinishedFrames, FrameCount, FrameOutputs, HudState, PassageInputs};
 use actors::shaft::pad::PadAndCover;
 use actors::shaft::rotation::ElevatorLock;
 use effects::quake::{Effects, Offset, Time};
@@ -340,7 +340,7 @@ pub(super) struct PassageReceivers<'a> {
 
 impl play::PassageRoom for PassageReceivers<'_> {
     type Pad = PadAndCover;
-    type Hud = OutOfPlayInputs<'static>;
+    type Hud = PassageInputs<'static>;
 
     fn jump_history(&mut self, drawn: &mut player::State, _: &Report) {
         passage::write_jump_history(drawn, self.visit, self.held);

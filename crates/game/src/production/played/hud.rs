@@ -4,7 +4,7 @@ use actors::bosses::ridley::RidleyPlacing;
 use core::num::Wrapping;
 use hud::{
     CancelButton, ClickContext, Controls, CountdownInputs, CountdownRuns, Dropped, FinishedFrames,
-    FrameInputs, FrameOutputs, MiniMapInputs, MovedBy, NewArea, OutOfPlayInputs, SelectButton,
+    FrameInputs, FrameOutputs, MiniMapInputs, MovedBy, NewArea, PassageInputs, SelectButton,
     StartTime, StockAtStart,
 };
 use types::{Pair, Parts};
@@ -143,9 +143,9 @@ impl super::State {
     }
 }
 
-pub(super) fn out_of_play(report: &rooms::doors::Report) -> OutOfPlayInputs<'static> {
-    OutOfPlayInputs {
-        mini_map_turned_on: play::passage_minimap(report.minimap_on),
+pub(super) fn out_of_play(report: &rooms::doors::Report) -> PassageInputs<'static> {
+    PassageInputs {
+        mini_map_wake: play::passage_minimap(report.minimap_on),
         new_area: NewArea::SameArea,
         dropped: Dropped::Nothing,
         doors_draw: play::passage_draws(report),

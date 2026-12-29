@@ -687,7 +687,7 @@ mod convert {
         CountdownRuns, Draw, Dropped, FigurePieces, FinishedFrames, FrameCount, FrameInputs,
         FrameOutputs, HerMap, HudEvent, HudGrid, HudPictures, HudState, Icons, Look, MapCellSet,
         MapPictures, MiniMapInputs, MiniMapPower, MovedBy, NewArea, NewFileHud, OpeningFrame,
-        OpeningPreview, OutOfPlayInputs, Pair, PicturePlace, Pieces, Place, PlacedFigure,
+        OpeningPreview, Pair, PassageInputs, PicturePlace, Pieces, Place, PlacedFigure,
         PreviewCell, Room, Rules, Screen, SelectButton, Selectable, Selection, Shown, StartTime,
         StockAtStart, Tile, TimeLeft,
     };
@@ -717,7 +717,7 @@ mod convert {
 
     enum Step<'a> {
         FrameOfPlay(FrameInputs),
-        OutOfPlay(OutOfPlayInputs<'a>),
+        OutOfPlay(PassageInputs<'a>),
         BossEncountered(Boss, Place),
     }
 
@@ -727,7 +727,7 @@ mod convert {
         selection_after_controls: Option<Selection>,
     }
 
-    fn outside_step(state: &mut HudState, inputs: &OutOfPlayInputs<'_>) -> StepObservation {
+    fn outside_step(state: &mut HudState, inputs: &PassageInputs<'_>) -> StepObservation {
         let _ = state.out_of_play(inputs);
         StepObservation::default()
     }
@@ -1442,8 +1442,8 @@ mod convert {
             );
         };
         let before = hud.clone();
-        let picture = hud.out_of_play(&OutOfPlayInputs {
-            mini_map_turned_on: hud::MiniMapWake::Unchanged,
+        let picture = hud.out_of_play(&PassageInputs {
+            mini_map_wake: hud::MiniMapWake::Unchanged,
             new_area: NewArea::SameArea,
             dropped: Dropped::Nothing,
             doors_draw: draws,
@@ -1767,7 +1767,7 @@ mod convert {
     fn out_of_play<'a>(
         inputs: &InputsIn,
         new_area: Option<&'a MapCellSet>,
-    ) -> Result<OutOfPlayInputs<'a>, String> {
+    ) -> Result<PassageInputs<'a>, String> {
         let refusal = "an OutOfPlay step's only inputs are mini_map's turned_on, new_area and dropped \
              without its when";
         check_event_inputs(inputs, refusal)?;
@@ -1792,8 +1792,8 @@ mod convert {
             &Some(DroppedIn { what, when: None }) => Ok(drop_of(what)),
             Some(DroppedIn { when: Some(_), .. }) => Err(refusal.to_owned()),
         }?;
-        Ok(OutOfPlayInputs {
-            mini_map_turned_on: minimap_wake,
+        Ok(PassageInputs {
+            mini_map_wake: minimap_wake,
             new_area: new_area_of(new_area),
             dropped: dropped_state,
             doors_draw: hud::PassageDraws::Nothing,
