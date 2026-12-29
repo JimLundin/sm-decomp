@@ -409,20 +409,23 @@ fn replace_terrain(world: &MovementWorld, replace: &Replacement) -> MovementWorl
 pub(crate) fn run(case: &Terrain) {
     let assets = super::assets();
     let loaded = load(case, &assets);
-    let checks = match &case.outcome {
-        LoadExpectation::Admitted(checks) => checks,
-        LoadExpectation::Refused { .. } => {
-            assert!(matches!(
-                loaded,
-                Err(played::Fault::Load(LoadFault::Content(
-                    game::content::loader::ContentFault::Slope
-                )))
-            ));
-            return;
-        }
-    };
+    match &case.outcome {
+        LoadExpectation::Admitted(checks) => run_admitted(case, &assets, loaded.unwrap(), checks),
+        LoadExpectation::Refused { .. } => assert!(matches!(
+            loaded,
+            Err(played::Fault::Load(LoadFault::Content(
+                game::content::loader::ContentFault::Slope
+            )))
+        )),
+    }
+}
 
-    let room = loaded.unwrap();
+fn run_admitted(
+    case: &Terrain,
+    assets: &data::assets::Content,
+    room: passage::Room,
+    checks: &LoadedChecks,
+) {
     for GeometryCheck { at, meets } in &checks.geometry {
         assert_eq!(
             block_at(&super::geometry(&room), *at),
@@ -452,7 +455,7 @@ pub(crate) fn run(case: &Terrain) {
         match &stage.action {
             StageAction::Replace { replace, save } => replay.replace(replace, *save, rule),
             StageAction::Restore(restored) => {
-                replay.restore(load(case, &assets).unwrap(), restored, rule);
+                replay.restore(load(case, assets).unwrap(), restored, rule);
             }
         }
     }
