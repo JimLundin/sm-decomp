@@ -20,8 +20,8 @@ impl OpeningReplay {
     fn play_cuts(&mut self, rows: &mut super::Rows, cuts: core::ops::RangeInclusive<u64>) {
         for cut in cuts {
             let current = rows.record(cut).unwrap();
-            let observed = ObservedCut::new(&self.previous, &current, cut);
-            let _ = self.run.step(observed, None).unwrap();
+            let observed = ObservedCut::new(self.previous.clone(), current.clone(), cut);
+            let _ = self.run.step(&observed, None).unwrap();
             self.previous = current;
         }
     }
@@ -96,9 +96,9 @@ fn first_requested_nmi_begins_the_logo_fade() {
     } = start_opening(&sources.rom, &mut rows);
     for cut in 1..=FIRST_REQUESTED {
         let current = rows.record(cut).unwrap();
-        let observed = ObservedCut::new(&previous, &current, cut);
+        let observed = ObservedCut::new(previous.clone(), current.clone(), cut);
         assert_eq!(observed.is_finished(), cut == FIRST_REQUESTED);
-        let _ = run.step(observed, None).unwrap();
+        let _ = run.step(&observed, None).unwrap();
         let found = power_on(run.state().unwrap());
         assert_ne!(found, None, "boot at cut {cut}");
         let boot = found.unwrap();
@@ -148,7 +148,7 @@ fn flashback_hide_finishes_room_turn_and_suppresses_live_shot() {
     let OpeningReplay { run, previous } = opening;
 
     let current = rows.record(HIDE).unwrap();
-    let observed = ObservedCut::new(&previous, &current, HIDE);
+    let observed = ObservedCut::new(previous, current, HIDE);
     assert_eq!(observed.ending, CutEnd::Finished);
     assert_ne!(flying_body(&shot), None);
     let start = shot.body().unwrap().position;
@@ -259,27 +259,25 @@ fn power_on_resumes_after_opening_and_battle_setup() {
         0, 17, 32, 33, 152, 167, 168, 252, 253, 270, 271, 307, 308, 309, 2474, 2614, 2615,
     ];
     for cut in 1..=LAST_HELD_CUT {
-        let frame = rows.record(cut).unwrap();
-        check_first_missile(&frame, cut);
+        let observed = ObservedCut::new(previous, rows.record(cut).unwrap(), cut);
+        check_first_missile(&observed.record, cut);
         let prior = cut.saturating_sub(1);
         let checkpoint = Some(prior)
             .filter(|earlier| checkpoints.contains(earlier) || unfinished.contains(earlier));
-        let super::TurnResult { journey, .. } = uninterrupted
-            .step(ObservedCut::new(&previous, &frame, cut), checkpoint)
-            .unwrap();
+        let super::TurnResult { journey, .. } = uninterrupted.step(&observed, checkpoint).unwrap();
         restored += usize::from(checkpoint.is_some());
         if cut == LAST_HELD_CUT {
             check_flight_entry(
                 &uninterrupted.fork(cut).unwrap(),
                 &journey.unwrap(),
-                ObservedCut::new(&previous, &frame, cut),
+                &observed,
             );
         }
-        check_opening_cut(&uninterrupted, &frame, cut);
+        check_opening_cut(&uninterrupted, &observed.record, cut);
         if unfinished.contains(&cut) {
-            assert_eq!(super::cut_end(&frame), CutEnd::Unfinished);
+            assert_eq!(super::cut_end(&observed.record), CutEnd::Unfinished);
         }
-        previous = frame;
+        previous = observed.record;
     }
     assert_eq!(restored, checkpoints.len() + unfinished.len());
 }
@@ -380,11 +378,7 @@ fn check_title_sequence(production: &Production, cut: u64) {
     }
 }
 
-fn check_flight_entry(
-    run: &super::Run,
-    handoff: &flow::modes::HandOn<()>,
-    observed: ObservedCut<'_>,
-) {
+fn check_flight_entry(run: &super::Run, handoff: &flow::modes::HandOn<()>, observed: &ObservedCut) {
     use types::ControllerButton::{L, R};
     use types::save_files::{Binding, Control};
     let mut state = run.state().unwrap().clone();
@@ -436,13 +430,18 @@ fn check_flying_run(production: &Production) {
 fn check_flight_owners(
     flight: &Production,
     expected: player::health::State,
-    observed: ObservedCut<'_>,
+    observed: &ObservedCut,
 ) {
     let owners = flight.flight().unwrap();
     assert_eq!(owners.arrival.health, expected);
     let carried = owners.opening.music();
-    crate::replay::music_request::compare(observed.record, observed.cut, carried, &carried.reply())
-        .unwrap();
+    crate::replay::music_request::compare(
+        &observed.record,
+        observed.cut,
+        carried,
+        &carried.reply(),
+    )
+    .unwrap();
 }
 
 fn refuse_retired_intro(opening: &Production) {
@@ -696,7 +695,7 @@ fn seed_page_two(
 }
 
 fn checked_discovery_room(
-    observed: ObservedCut<'_>,
+    observed: &ObservedCut,
     first: u64,
     state: &super::front_end::State,
     scenes: &mut super::Scenes,
@@ -704,12 +703,9 @@ fn checked_discovery_room(
     use crate::replay::intro_rooms;
     use scenes::discovery::state::DiscoveryOrder;
 
-    let ObservedCut {
-        previous,
-        record: current,
-        cut,
-        ..
-    } = observed;
+    let previous = &observed.previous;
+    let current = &observed.record;
+    let cut = observed.cut;
     let shown = screens(state);
     assert_ne!(shown, None, "discovery front end at {cut}");
     let playing = intro(shown.unwrap());
@@ -722,7 +718,7 @@ fn checked_discovery_room(
     let discovery = intro.actors.discovery.as_ref().unwrap();
     let room = intro.actors.rooms.as_ref().unwrap();
     check_discovery_proposal(&room.actor.samus.movement, current, cut);
-    check_discovery_start(&observed, first, intro);
+    check_discovery_start(observed, first, intro);
     if discovery.encounter().order != DiscoveryOrder::Hidden
         || previous_visibility == scenes::intro::state::FightVisibility::InFront
     {
@@ -732,7 +728,7 @@ fn checked_discovery_room(
 }
 
 fn check_discovery_start(
-    observed: &ObservedCut<'_>,
+    observed: &ObservedCut,
     first: u64,
     intro: &super::front_end::PlayingIntro,
 ) {
@@ -1160,7 +1156,7 @@ impl DiscoveryPlay {
         cut: u64,
     ) -> DiscoveryTally {
         let previous = tally.previous;
-        let observed = ObservedCut::new(&previous, &current, cut);
+        let observed = ObservedCut::new(previous.clone(), current.clone(), cut);
         let timing = discovery_entry_cuts(self.first_cut, cut);
         let frame = discovery_frame(
             observed.ending,
@@ -1183,7 +1179,7 @@ impl DiscoveryPlay {
             );
             assert_eq!(*fork, self.run.production, "restored Discovery at {cut}");
         }
-        let interrupted = self.observe(observed, report);
+        let interrupted = self.observe(&observed, report);
         DiscoveryTally {
             restored: self.unfinished_checkpoint(observed.ending, cut, tally.restored),
             restored_release: self.release_checkpoint(exit, cut, tally.restored_release),
@@ -1208,19 +1204,12 @@ impl DiscoveryPlay {
         }
     }
 
-    fn observe(
-        &mut self,
-        observed: ObservedCut<'_>,
-        report: super::front_end::FrameReport,
-    ) -> usize {
+    fn observe(&mut self, observed: &ObservedCut, report: super::front_end::FrameReport) -> usize {
         use crate::replay::discovery;
 
-        let ObservedCut {
-            previous,
-            record: current,
-            cut,
-            ..
-        } = observed;
+        let previous = &observed.previous;
+        let current = &observed.record;
+        let cut = observed.cut;
         let state = checked_discovery_room(
             observed,
             self.first_cut,
@@ -1372,7 +1361,7 @@ fn intro_required_cut_rejects_missing_and_conflicting_offers() {
         assert_eq!(forked.production, run.production);
     }
     let _ = run
-        .step(ObservedCut::new(&previous, &current, 569), None)
+        .step(&ObservedCut::new(previous, current, 569), None)
         .unwrap();
 }
 
@@ -1398,28 +1387,28 @@ fn a_missing_logo_hold_names_the_expected_field() {
     );
 }
 
-fn check_unsampled_colour(run: &super::Run, observed: ObservedCut<'_>) {
+fn check_unsampled_colour(run: &super::Run, observed: &ObservedCut) {
     const VISIBLE_ENCOUNTER_COLOUR: usize = 241;
 
-    let ObservedCut {
-        previous,
-        record: current,
-        cut,
-        ..
-    } = observed;
+    let previous = &observed.previous;
+    let current = &observed.record;
+    let cut = observed.cut;
     let unsampled = unsampled_encounter(current);
     let restored = cut.checked_sub(1);
     let _ = run
         .fork(cut)
         .unwrap()
-        .step(ObservedCut::new(previous, &unsampled, cut), restored)
+        .step(
+            &ObservedCut::new(previous.clone(), unsampled.clone(), cut),
+            restored,
+        )
         .unwrap();
 
     let changed = flipped_colour(&unsampled, VISIBLE_ENCOUNTER_COLOUR);
     let outcome = run
         .fork(cut)
         .unwrap()
-        .step(ObservedCut::new(previous, &changed, cut), restored);
+        .step(&ObservedCut::new(previous.clone(), changed, cut), restored);
     assert_eq!(
         outcome.err(),
         Some(crate::replay::Outcome::Difference {
@@ -1429,17 +1418,14 @@ fn check_unsampled_colour(run: &super::Run, observed: ObservedCut<'_>) {
     );
 }
 
-fn check_moved_encounter(run: &super::Run, observed: ObservedCut<'_>) {
-    let ObservedCut {
-        previous,
-        record: current,
-        cut,
-        ..
-    } = observed;
+fn check_moved_encounter(run: &super::Run, observed: &ObservedCut) {
+    let previous = &observed.previous;
+    let current = &observed.record;
+    let cut = observed.cut;
     let mut changed = current.clone();
     move_encounter_piece(&run.encounter_picture, &mut changed.oam);
     let outcome = run.fork(cut).unwrap().step(
-        ObservedCut::new(previous, &changed, cut),
+        &ObservedCut::new(previous.clone(), changed, cut),
         cut.checked_sub(1),
     );
     assert_eq!(
@@ -1466,16 +1452,22 @@ fn flashback_picture_exposes_encounter_draw_and_colours_when_work_resumes() {
     for cut in 1..=RECOVERY {
         let current = rows.record(cut).unwrap();
         if super::intro_picture_boundary(cut).is_some() {
-            check_unsampled_colour(&run, ObservedCut::new(&previous, &current, cut));
+            check_unsampled_colour(
+                &run,
+                &ObservedCut::new(previous.clone(), current.clone(), cut),
+            );
         }
         if super::intro_picture_boundary(cut) == Some(super::IntroPicture::Published) {
-            check_moved_encounter(&run, ObservedCut::new(&previous, &current, cut));
+            check_moved_encounter(
+                &run,
+                &ObservedCut::new(previous.clone(), current.clone(), cut),
+            );
         }
         if matches!(cut, 2_388 | 2_389 | 2_394 | 2_426) {
             check_suit_tint(&run, &previous, &current, cut);
         }
-        let cut_observation = ObservedCut::new(&previous, &current, cut);
-        let _ = run.step(cut_observation, None).unwrap();
+        let cut_observation = ObservedCut::new(previous.clone(), current.clone(), cut);
+        let _ = run.step(&cut_observation, None).unwrap();
         previous = current;
     }
 }
@@ -1518,13 +1510,16 @@ fn check_suit_tint(
     let _ = run
         .fork(cut)
         .unwrap()
-        .step(ObservedCut::new(previous, &tinted, cut), restored)
+        .step(
+            &ObservedCut::new(previous.clone(), tinted.clone(), cut),
+            restored,
+        )
         .unwrap();
     let changed = flipped_colours(&tinted, 193..208);
     assert_eq!(
         run.fork(cut)
             .unwrap()
-            .step(ObservedCut::new(previous, &changed, cut), restored)
+            .step(&ObservedCut::new(previous.clone(), changed, cut), restored)
             .err(),
         Some(crate::replay::Outcome::Difference {
             cut,
