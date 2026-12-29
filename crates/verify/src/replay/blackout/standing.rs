@@ -546,6 +546,45 @@ pub(crate) fn compare_live(
     (rom, art): (Lorom<'_>, &Standing),
     cut: u64,
 ) -> Result<(), Outcome> {
+    let LivePictures {
+        prepared,
+        published,
+    } = live_pictures(record, video, cut)?;
+    let vram = ObservationLanes {
+        expected: record.vram.as_ref(),
+        actual: video.memory.vram.as_slice(),
+    };
+    compare_draws(&prepared, &vram, "pending", cut)?;
+    compare_draws(&published, &vram, "published", cut)?;
+    check_oam_cursor(record, video, cut)?;
+    let native_tiles = prepared.expected.tiles(BODY_SLOTS);
+    let pending_tiles = prepared.actual.tiles(BODY_SLOTS);
+    if prepared_pixels(
+        &native_tiles,
+        &native_art(&self::pending(record, rom)?, rom)?,
+    ) == prepared_pixels(
+        &pending_tiles,
+        &prepared_art(video.batch.standing_strips, art)?,
+    ) {
+        Ok(())
+    } else {
+        Err(difference(cut, "live-shaft.standing-strips"))
+    }?;
+    compare_published(&published, video, record, cut)
+}
+
+#[cfg(test)]
+struct LivePictures {
+    prepared: ObservationLanes<SpritePicture>,
+    published: ObservationLanes<SpritePicture>,
+}
+
+#[cfg(test)]
+fn live_pictures(
+    record: &FrameRecord,
+    video: &game::state::video::Video,
+    cut: u64,
+) -> Result<LivePictures, Outcome> {
     let shadow = crate::source::OAM
         .read(&record.wram)
         .map_err(|_| data_failure(Some(cut), "live locked OAM"))?;
@@ -555,68 +594,68 @@ pub(crate) fn compare_live(
         SpritePicture::read_selected(&oam_bytes(&video.batch.oam), video.batch.registers.objects)?;
     let published =
         SpritePicture::read_selected(&oam_bytes(&video.memory.oam), video.committed.objects)?;
-    let vram = ObservationLanes {
-        expected: record.vram.as_ref(),
-        actual: video.memory.vram.as_slice(),
-    };
-    compare_draws(
-        &ObservationLanes {
-            expected: &native_pending,
-            actual: &pending,
+    Ok(LivePictures {
+        prepared: ObservationLanes {
+            expected: native_pending,
+            actual: pending,
         },
-        &vram,
-        "pending",
-        cut,
-    )?;
-    compare_draws(
-        &ObservationLanes {
-            expected: &native_live,
-            actual: &published,
+        published: ObservationLanes {
+            expected: native_live,
+            actual: published,
         },
-        &vram,
-        "published",
-        cut,
-    )?;
-    let different = |field: &str| Outcome::Difference {
+    })
+}
+
+#[cfg(test)]
+fn difference(cut: u64, field: &str) -> Outcome {
+    Outcome::Difference {
         cut,
         field: field.into(),
-    };
+    }
+}
+
+#[cfg(test)]
+fn check_oam_cursor(
+    record: &FrameRecord,
+    video: &game::state::video::Video,
+    cut: u64,
+) -> Result<(), Outcome> {
     if super::word(&record.wram, 0x0590)? == video.batch.sprites.count().saturating_mul(4) {
         Ok(())
     } else {
-        Err(different("live-shaft.oam-cursor"))
-    }?;
-    let native_tiles = native_pending.tiles(BODY_SLOTS);
-    let pending_tiles = pending.tiles(BODY_SLOTS);
-    let observed = native_art(&self::pending(record, rom)?, rom)?;
-    let prepared = prepared_art(video.batch.standing_strips, art)?;
-    if prepared_pixels(&native_tiles, &observed) == prepared_pixels(&pending_tiles, &prepared) {
-        Ok(())
-    } else {
-        Err(different("live-shaft.standing-strips"))
-    }?;
-    let native_body = native_live.tiles(BODY_SLOTS);
-    let live_tiles = published.tiles(BODY_SLOTS);
+        Err(difference(cut, "live-shaft.oam-cursor"))
+    }
+}
+
+#[cfg(test)]
+fn compare_published(
+    pictures: &ObservationLanes<SpritePicture>,
+    video: &game::state::video::Video,
+    record: &FrameRecord,
+    cut: u64,
+) -> Result<(), Outcome> {
+    let native_body = pictures.expected.tiles(BODY_SLOTS);
+    let live_tiles = pictures.actual.tiles(BODY_SLOTS);
     for StripRegion { field: name, base } in STRIPS {
         if published_pixels(&live_tiles, base, video.memory.vram.as_slice())?
             == published_pixels(&native_body, base, &record.vram)?
         {
             Ok(())
         } else {
-            Err(different(&format!("live-shaft.standing-{name}")))
+            Err(difference(cut, &format!("live-shaft.standing-{name}")))
         }?;
     }
     let hud_rows = 0x5820..0x5880;
     if video.memory.vram.as_slice().get(hud_rows.clone()) == record.vram.get(hud_rows) {
         Ok(())
     } else {
-        Err(different("live-shaft.hud-tilemap"))
+        Err(difference(cut, "live-shaft.hud-tilemap"))
     }
 }
 
 #[cfg(test)]
 fn compare_draws(
-    pictures: &ObservationLanes<&SpritePicture>,
+    pictures: &ObservationLanes<SpritePicture>,
     vram: &ObservationLanes<&[u16]>,
     stage: &str,
     cut: u64,
