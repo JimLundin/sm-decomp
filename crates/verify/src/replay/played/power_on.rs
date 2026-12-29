@@ -1093,7 +1093,7 @@ impl Run {
                 let missiles = self.missile_observations.played(
                     record,
                     crate::replay::intro_missiles::WeaponState {
-                        shots: &room.actor.shots,
+                        shots: projectiles::State::clone(&room.actor.shots),
                         stock: intro.actors.ammunition(types::supplies::Ammo::Missiles),
                         selection: room.actor.carry.selection,
                         protection: intro.actors.cannon_protection(),

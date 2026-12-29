@@ -87,9 +87,8 @@ pub(super) fn stock(count: u16, arming: Arming, protection: u16) -> Result<Obser
     )
 }
 
-#[derive(Clone, Copy)]
-pub(crate) struct WeaponState<'a> {
-    pub shots: &'a projectiles::State,
+pub(crate) struct WeaponState {
+    pub shots: projectiles::State,
     pub stock: Stock,
     pub selection: Selection,
     pub protection: u16,
@@ -101,7 +100,7 @@ pub(crate) fn weapon_state(
         stock: ammo,
         selection,
         protection,
-    }: WeaponState<'_>,
+    }: WeaponState,
 ) -> Result<Vec<Observation>, Outcome> {
     let arming = match selection {
         Selection::Item(ITEM) => Arming::Missile,
@@ -110,7 +109,7 @@ pub(crate) fn weapon_state(
         Selection::None | Selection::Item(_) => Arming::NoMissile,
     };
     let stock = stock(ammo.count, arming, protection)?;
-    Ok(core::iter::once(stock).chain(shots(weapons)?).collect())
+    Ok(core::iter::once(stock).chain(shots(&weapons)?).collect())
 }
 
 #[derive(serde::Serialize)]
