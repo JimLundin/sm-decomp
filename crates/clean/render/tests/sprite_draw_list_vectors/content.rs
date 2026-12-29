@@ -402,14 +402,18 @@ impl BoxRow {
 
 impl FigureContent {
     fn check(&self) {
-        let mut fixtures: BTreeMap<&String, SpriteFigure> = self
+        let fixtures: BTreeMap<&String, SpriteFigure> = self
             .figures
             .iter()
             .map(|row| (&row.key, row.figure(&self.id)))
             .collect();
         let art = &self.replacement;
-        let figure = fixtures.get_mut(&art.key).unwrap();
-        figure.replace_pieces(piece_rows(&art.pieces)).unwrap();
+        let figure = &fixtures
+            .get(&art.key)
+            .unwrap()
+            .clone()
+            .with_pieces(piece_rows(&art.pieces))
+            .unwrap();
         let pictures: Vec<SpritePicture> = figure
             .pieces()
             .iter()
@@ -703,7 +707,7 @@ fn maximum_figure() -> SpriteFigure {
     let piece = plain_piece();
     let maximum = usize::from(u16::MAX);
     let geometry = ContactBoxOffsets::new(0, 0, 0, 0).unwrap();
-    let mut figure = SpriteFigure::new(
+    let figure = SpriteFigure::new(
         std::iter::repeat_n(piece, maximum).collect(),
         Vec::from([geometry]),
     )
@@ -714,7 +718,7 @@ fn maximum_figure() -> SpriteFigure {
         None
     );
     assert_eq!(
-        figure.replace_pieces(oversized),
+        figure.clone().with_pieces(oversized),
         Err(render::budget::TooManyPieces)
     );
     assert_eq!(figure.pieces().len(), maximum);

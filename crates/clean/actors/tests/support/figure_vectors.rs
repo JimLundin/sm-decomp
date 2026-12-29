@@ -295,8 +295,8 @@ impl SteamVector {
             .get_mut(usize::from(replacement.index.get().strict_sub(1)))
             .expect("the replaced puff figure exists");
         let boxes = selected.contact_boxes().to_vec();
-        selected
-            .replace_pieces(puff_pieces(&replacement.pieces))
+        *selected = std::mem::replace(selected, SpriteFigure::EMPTY)
+            .with_pieces(puff_pieces(&replacement.pieces))
             .unwrap();
         assert_eq!(selected.contact_boxes(), boxes);
         let original = self

@@ -52,10 +52,12 @@ impl SpriteFigure {
         &self.contact_boxes
     }
 
-    pub fn replace_pieces(&mut self, pieces: Vec<SpritePiece>) -> Result<(), TooManyPieces> {
-        self.count = piece_count(&pieces)?;
-        self.pieces = pieces;
-        Ok(())
+    pub fn with_pieces(self, pieces: Vec<SpritePiece>) -> Result<Self, TooManyPieces> {
+        Ok(Self {
+            count: piece_count(&pieces)?,
+            pieces,
+            ..self
+        })
     }
 }
 
