@@ -660,8 +660,8 @@ impl Room {
         pictures
             .vents
             .into_iter()
-            .find(|&(at, _)| at == self.at)
-            .map(|(_, request)| request)
+            .find(|vent| vent.slot == self.at)
+            .map(|vent| vent.request)
     }
 }
 
