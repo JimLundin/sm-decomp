@@ -68,7 +68,6 @@ pub struct RidleyContent {
     pub body_sets: FadeSets<BodyColours>,
     pub getaway: GetawayContent,
     pub flyby: FlybyContent,
-    #[serde(flatten)]
     pub pictures: RidleyPictures,
 }
 
