@@ -275,7 +275,7 @@ fn check_station_picture(
             if turn.cut == LOOK_CUT {
                 assert!(vram(base_video).ne(vram(other_video)), "station body tiles");
                 assert!(
-                    base_video.memory.oam != other_video.memory.oam,
+                    base_video.memory.oam.ne(&other_video.memory.oam),
                     "station picture"
                 );
                 let saved = switched.save().unwrap();
@@ -487,7 +487,7 @@ fn check_oam(
     let span = base_span.start..usize::from(expected.sprites.count());
     let expected_pieces = pieces(&expected.oam, span.clone());
     assert!(
-        expected_pieces != pieces(&live.video.video.batch.oam, base_span),
+        expected_pieces.ne(&pieces(&live.video.video.batch.oam, base_span)),
         "the replacement must change the Samus body"
     );
     assert_eq!(
@@ -551,7 +551,7 @@ fn check_vram(
         .transfer_samus_tiles(base.played.content().samus_uploads.as_ref().unwrap())
         .unwrap();
     assert!(
-        vram(&expected) != vram(video(base)?),
+        vram(&expected).ne(vram(video(base)?)),
         "the replacement must change Samus tiles"
     );
     let published = video(mounted)?;
