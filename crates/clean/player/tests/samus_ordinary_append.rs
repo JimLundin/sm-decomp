@@ -538,7 +538,10 @@ fn check_malformed(vector: &AppendVector) {
             picture(Some(plain_map(count, ObjectSize::Small)), None, None),
         );
         assert_eq!(
-            resolved_draws[0].sprite_group(),
+            resolved_draws
+                .first()
+                .expect("a resolved draw")
+                .sprite_group(),
             None,
             "{id}: an oversized group has no figure"
         );
@@ -576,7 +579,7 @@ fn check_late_refusal(vector: &AppendVector) {
         None,
         "{id}: oversized lower is refused"
     );
-    let _ = appended(&draws[..2], vector.start.unwrap());
+    let _ = appended(draws.get(..2).expect("two draws"), vector.start.unwrap());
 }
 
 fn check_stray(vector: &AppendVector) {
@@ -602,7 +605,7 @@ fn check_stray(vector: &AppendVector) {
         ),
     );
     let placed = appended(&draws, vector.start.unwrap()).writes;
-    let first_lower = placed[1];
+    let first_lower = placed.get(1).copied().expect("a first lower write");
     let settings = u8::from(first_lower.decoded.encoded_position().column >= 256)
         | (u8::from(first_lower.look.size == SpriteSize::Large) << 1);
     assert_eq!(

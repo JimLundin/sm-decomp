@@ -235,7 +235,10 @@ fn continued_state(vector: &Vector, results: &HashMap<String, IntroEntryState>) 
     let Some(continued) = &vector.continues else {
         return blank_state();
     };
-    results[continued]
+    results
+        .get(continued)
+        .copied()
+        .expect("the continued vector ran earlier")
 }
 
 fn blank_state() -> IntroEntryState {

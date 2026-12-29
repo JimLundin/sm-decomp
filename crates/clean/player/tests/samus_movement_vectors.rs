@@ -4436,7 +4436,7 @@ impl HistoryTurn {
     fn candidate(&self) -> Option<player::movement::Choice> {
         let pose = self.choice?.model()?;
         let effects = match self.command {
-            Some(HistoryCommand::EndDash) => &[player::movement::Effect::LoseDash][..],
+            Some(HistoryCommand::EndDash) => std::slice::from_ref(&Effect::LoseDash),
             None => &[],
         };
         Some(player::movement::Choice {

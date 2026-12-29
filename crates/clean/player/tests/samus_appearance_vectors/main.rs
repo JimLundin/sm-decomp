@@ -562,7 +562,10 @@ fn pace(holds: &[u8]) -> Pace {
 fn animation(step: u8, left: u8, stage: u8, laps: u8) -> Animation {
     let without_booster = Animation {
         progress: ClipProgress::new(Step(step), Frames(left)),
-        stage: BoostStage::ALL[usize::from(stage)],
+        stage: BoostStage::ALL
+            .get(usize::from(stage))
+            .copied()
+            .expect("a boost stage"),
         laps_left: LapsLeft::WithoutBooster,
     };
     let Some(lap_count) = Laps::new(laps) else {
