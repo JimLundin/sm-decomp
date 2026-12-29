@@ -63,10 +63,6 @@ mod shape {
     use types::supplies::ReserveMode;
     use types::{ControllerButton, Facing, WholeEnergy};
 
-    pub(crate) type HudPlaceIn = PlaceIn<32, 3>;
-    pub(crate) type MapPlaceIn = PlaceIn<64, 32>;
-    pub(crate) type BeyondPlaceIn = PlaceIn<2, 32>;
-
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
     pub(crate) enum UpperRow {
         Different,
@@ -158,9 +154,6 @@ mod shape {
         },
     }
 
-    pub(crate) type OpeningPlaceIn = PlaceIn<32, 4>;
-    pub(crate) type PreviewPlaceIn = PlaceIn<5, 3>;
-
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub(crate) struct StartupIn {
@@ -173,8 +166,8 @@ mod shape {
         pub frame: u8,
         pub energy: [WholeEnergy; 2],
         pub opening_fill: Tile,
-        pub opening: CellTable<OpeningPlaceIn, Tile>,
-        pub preview: CellTable<PreviewPlaceIn, Look>,
+        pub opening: CellTable<PlaceIn<32, 4>, Tile>,
+        pub preview: CellTable<PlaceIn<5, 3>, Look>,
         pub after: StartupAfterIn,
     }
 
@@ -187,7 +180,7 @@ mod shape {
         pub mini_map: MiniMapPower,
         pub explored: Vec<[i32; 2]>,
         pub countdown: CurrentCountdownIn,
-        pub replaced: CellTable<HudPlaceIn, Tile>,
+        pub replaced: CellTable<PlaceIn<32, 3>, Tile>,
     }
 
     #[derive(Deserialize)]
@@ -393,7 +386,6 @@ mod shape {
         #[serde(rename = "entries")]
         pub _entries: Vec<String>,
         pub rules: Option<RulesIn>,
-        #[serde(default)]
         pub step: StepIn,
         pub frame: Option<u8>,
         #[serde(default)]
@@ -409,9 +401,8 @@ mod shape {
         Constructed,
     }
 
-    #[derive(Deserialize, Default, Clone, Copy)]
+    #[derive(Deserialize, Clone, Copy)]
     pub(crate) enum StepIn {
-        #[default]
         Frame,
         BossEvent,
         OutOfPlay,
@@ -441,7 +432,7 @@ mod shape {
     #[serde(deny_unknown_fields)]
     pub(crate) struct InitialGrid {
         pub fill: Tile,
-        pub cells: CellTable<HudPlaceIn, Tile>,
+        pub cells: CellTable<PlaceIn<32, 3>, Tile>,
     }
 
     #[derive(Deserialize, Default)]
@@ -460,7 +451,7 @@ mod shape {
     #[serde(deny_unknown_fields)]
     pub(crate) struct AfterIn {
         #[serde(default)]
-        pub changed: CellTable<HudPlaceIn, Tile>,
+        pub changed: CellTable<PlaceIn<32, 3>, Tile>,
         pub shown: Option<ShownAfterIn>,
         pub selection: Option<Selection>,
         pub mini_map: Option<MiniMapPower>,
@@ -574,11 +565,11 @@ mod shape {
     pub(crate) struct MapIn {
         pub collected: Option<AreaMap>,
         #[serde(default)]
-        pub pictures: CellTable<MapPlaceIn, Look>,
+        pub pictures: CellTable<PlaceIn<64, 32>, Look>,
         #[serde(default)]
         pub charted: Vec<[i32; 2]>,
         #[serde(default)]
-        pub beyond: CellTable<BeyondPlaceIn, Look>,
+        pub beyond: CellTable<PlaceIn<2, 32>, Look>,
     }
 
     #[derive(Deserialize, Default, Clone, Copy)]
@@ -712,10 +703,9 @@ mod convert {
         AfterIn, AtStartIn, BeforeIn, BegunIn, BossName, BossScreensIn, CancelIn,
         CountdownExpected, CountdownFrameIn, CountdownIn, CountdownPictureIn, CountdownStepIn,
         CurrentCountdownIn, DormantIn, DrawIn, DropWhatIn, DropWhenIn, DroppedIn, Equipment,
-        FiguresIn, HudPlaceIn, InputsIn, ItemName, LayoutIn, MapIn, MiniMapIn, MovedByIn, MuteIn,
-        OpeningPlaceIn, PicturesIn, PlaceIn, PlacedFigureIn, PlacingIn, PreviewPlaceIn, RoomIn,
-        RulesIn, SelectIn, ShownIn, ShownPictureIn, StartupIn, StartupObservedIn, StepIn,
-        UnshownIn, VectorFile, VectorIn,
+        FiguresIn, InputsIn, ItemName, LayoutIn, MapIn, MiniMapIn, MovedByIn, MuteIn, PicturesIn,
+        PlaceIn, PlacedFigureIn, PlacingIn, RoomIn, RulesIn, SelectIn, ShownIn, ShownPictureIn,
+        StartupIn, StartupObservedIn, StepIn, UnshownIn, VectorFile, VectorIn,
     };
 
     const HUD_ROWS: i32 = 3;
@@ -1188,7 +1178,7 @@ mod convert {
 
     fn opening_frame(
         fill: Tile,
-        cells: &CellTable<OpeningPlaceIn, Tile>,
+        cells: &CellTable<PlaceIn<32, 4>, Tile>,
     ) -> Result<OpeningFrame, String> {
         let mut opening = filled_opening(fill);
         for (place, &tile) in cells.ordered() {
@@ -1212,7 +1202,7 @@ mod convert {
         Ok(opening)
     }
 
-    fn opening_preview(cells: &CellTable<PreviewPlaceIn, Look>) -> Result<OpeningPreview, String> {
+    fn opening_preview(cells: &CellTable<PlaceIn<5, 3>, Look>) -> Result<OpeningPreview, String> {
         let mut preview: OpeningPreview =
             std::array::repeat(std::array::repeat(PreviewCell::Empty));
         for (place, &picture) in cells.ordered() {
@@ -2132,7 +2122,7 @@ mod convert {
         })
     }
 
-    fn with_cells(mut grid: HudGrid, cells: &CellTable<HudPlaceIn, Tile>) -> HudGrid {
+    fn with_cells(mut grid: HudGrid, cells: &CellTable<PlaceIn<32, 3>, Tile>) -> HudGrid {
         for (place, &tile) in cells.ordered() {
             grid.set(place.place(), tile);
         }
