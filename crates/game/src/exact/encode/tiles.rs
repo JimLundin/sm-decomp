@@ -163,16 +163,18 @@ pub(crate) fn word_bytes(words: usize) -> Option<Bytes> {
 }
 
 pub(crate) fn map_squares(MapCells(rows): &MapCells) -> std::collections::BTreeSet<MapSquare> {
-    let mut squares = std::collections::BTreeSet::new();
-    for (row, &word) in (0..u16::from(data::map::MAP_ROWS)).zip(rows) {
-        let start = row.strict_mul(u16::from(data::map::MAP_COLUMNS));
-        squares.extend(
-            (0..u16::from(data::map::MAP_COLUMNS))
-                .filter(|&column| word.wrapping_shr(u32::from(column)) & 1 != 0)
-                .map(|column| MapSquare(start.strict_add(column))),
-        );
-    }
-    squares
+    (0..u16::from(data::map::MAP_ROWS))
+        .flat_map(|row| row_squares(rows, row))
+        .collect()
+}
+
+fn row_squares(rows: &[u64], row: u16) -> Vec<MapSquare> {
+    let start = row.strict_mul(u16::from(data::map::MAP_COLUMNS));
+    let word = rows.get(usize::from(row)).copied().unwrap_or(0);
+    (0..u16::from(data::map::MAP_COLUMNS))
+        .filter(|&column| word.wrapping_shr(u32::from(column)) & 1 != 0)
+        .map(|column| MapSquare(start.strict_add(column)))
+        .collect()
 }
 
 pub(crate) fn map_cells(squares: &std::collections::BTreeSet<MapSquare>) -> Option<MapCells> {
