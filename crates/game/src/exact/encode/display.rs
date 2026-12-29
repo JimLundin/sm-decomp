@@ -386,7 +386,7 @@ impl Registers {
         self.colour_math = ColourMath {
             layers: ColourMathLayers::default(),
             select: ColourMathSelect::default(),
-            ..self.colour_math
+            fixed: self.colour_math.fixed,
         };
     }
 

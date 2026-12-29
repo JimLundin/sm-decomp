@@ -82,7 +82,8 @@ impl Video {
         } else {
             Mode7 {
                 select: mirrors.mode7.select,
-                ..self.committed.mode7
+                matrix: self.committed.mode7.matrix,
+                centre: self.committed.mode7.centre,
             }
         };
         let colour_math = mirrors.colour_math;
