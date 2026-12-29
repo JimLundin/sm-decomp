@@ -327,7 +327,7 @@ impl super::State {
 }
 
 fn reset_arrival_sprites(room_video: &mut RoomVideo) {
-    room_video.video.clear_first_live_sprite_position();
+    room_video.video.park_first_sprite();
     room_video.video.batch.clear_high_oam();
     room_video.video.batch.restart_sprites();
 }

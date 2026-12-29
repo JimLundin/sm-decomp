@@ -54,7 +54,8 @@ fn mounted_vents_preserve_the_hidden_sprite_suffix() -> Result<(), Outcome> {
         }
         if matches!(current.cut, Cut::NmiReturn(nmi) if nmi.kind == NmiKind::Requested) {
             video.batch.finalise_oam().unwrap();
-            video.upload_oam_and_cgram();
+            video.upload_oam();
+            video.upload_cgram();
         }
         compare_suffix(&current, &video)?;
         previous = current;

@@ -76,7 +76,8 @@ fn sprite_and_palette_publication_take_the_pending_picture() {
         },
         ..Video::default()
     };
-    video.upload_oam_and_cgram();
+    video.upload_oam();
+    video.upload_cgram();
     assert_eq!(video.memory.oam, video.batch.oam);
     assert_eq!(video.memory.cgram, video.batch.cgram);
 }
@@ -211,7 +212,8 @@ fn the_palette_buffer_and_mirrors_commit() {
         },
         ..Video::default()
     };
-    video.upload_oam_and_cgram();
+    video.upload_oam();
+    video.upload_cgram();
     video.commit_registers();
     assert_eq!(video.memory.cgram[5], CgramWord(0x8000));
     assert_eq!(video.committed.brightness, Brightness(15));

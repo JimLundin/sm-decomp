@@ -3,7 +3,7 @@ use super::{
     Video, VramWord, commit_exposures, expose,
 };
 use crate::state::video::{
-    ColumnUpload, NmiBatch, Registers, RowUpload, UploadRequests, VideoMemory,
+    COLUMN_WORDS, ColumnUpload, NmiBatch, Registers, RowUpload, UploadRequests, VideoMemory,
 };
 
 fn entry(word: u16) -> Cell {
@@ -20,7 +20,14 @@ struct SegmentByteCounts {
     wrapped: u16,
 }
 
-fn column(SegmentByteCounts { first, wrapped }: SegmentByteCounts) -> ColumnUpload {
+fn column(counts: SegmentByteCounts) -> ColumnUpload {
+    column_with(counts, entries(0x100))
+}
+
+fn column_with(
+    SegmentByteCounts { first, wrapped }: SegmentByteCounts,
+    left: [Cell; COLUMN_WORDS],
+) -> ColumnUpload {
     ColumnUpload {
         first: TilemapPart {
             to: VramWord(0x5010),
@@ -31,7 +38,7 @@ fn column(SegmentByteCounts { first, wrapped }: SegmentByteCounts) -> ColumnUplo
             bytes: wrapped,
         },
         requests: UploadRequests(1),
-        left: entries(0x100),
+        left,
         right: entries(0x200),
     }
 }
@@ -140,6 +147,13 @@ fn a_row_goes_along_the_tilemap_and_its_bottom_half_is_20h_on() {
     assert_eq!(video.batch.level.bg1.row.requests, UploadRequests(0));
 }
 
+fn overlapping_left(index: usize) -> Cell {
+    entry(match index {
+        0 => 0x153,
+        _ => 0x100_u16.wrapping_add(u16::try_from(index).unwrap()),
+    })
+}
+
 #[test]
 fn later_bg2_lines_win_when_both_layers_target_the_same_cells() {
     let mut video = Video::seeded(
@@ -155,17 +169,19 @@ fn later_bg2_lines_win_when_both_layers_target_the_same_cells() {
                     ..LayerUploads::default()
                 },
                 bg2: LayerUploads {
-                    column: column(SegmentByteCounts {
-                        first: 60,
-                        wrapped: 4,
-                    }),
+                    column: column_with(
+                        SegmentByteCounts {
+                            first: 60,
+                            wrapped: 4,
+                        },
+                        core::array::from_fn(overlapping_left),
+                    ),
                     ..LayerUploads::default()
                 },
             },
             ..NmiBatch::default()
         },
     );
-    video.batch.level.bg2.column.left[0] = entry(0x153);
     commit_exposures(&mut video);
     assert_eq!(vram(&video, 0x5010, 1), [0x153]);
     assert_eq!(vram(&video, 0x5000, 1), [0x11e]);
@@ -173,19 +189,17 @@ fn later_bg2_lines_win_when_both_layers_target_the_same_cells() {
     assert_eq!(video.batch.level.bg2.column.requests, UploadRequests(0));
 }
 
-#[test]
-fn only_the_low_byte_gates_and_the_high_byte_stays() {
+fn bg1_requests(requests: UploadRequests) -> Video {
     let starting_column = column(SegmentByteCounts {
         first: 64,
         wrapped: 0,
     });
-    let first_request = UploadRequests(0x0300);
-    let mut video = Video {
+    Video {
         batch: NmiBatch {
             level: LevelUploads {
                 bg1: LayerUploads {
                     column: ColumnUpload {
-                        requests: first_request,
+                        requests,
                         ..starting_column
                     },
                     ..LayerUploads::default()
@@ -195,10 +209,15 @@ fn only_the_low_byte_gates_and_the_high_byte_stays() {
             ..NmiBatch::default()
         },
         ..Video::default()
-    };
-    commit_exposures(&mut video);
-    assert_eq!(vram(&video, 0x5010, 1), [0]);
-    video.batch.level.bg1.column.requests = UploadRequests(0x0305);
+    }
+}
+
+#[test]
+fn only_the_low_byte_gates_and_the_high_byte_stays() {
+    let mut gated = bg1_requests(UploadRequests(0x0300));
+    commit_exposures(&mut gated);
+    assert_eq!(vram(&gated, 0x5010, 1), [0]);
+    let mut video = bg1_requests(UploadRequests(0x0305));
     commit_exposures(&mut video);
     assert_eq!(
         video.batch.level.bg1.column.requests,
