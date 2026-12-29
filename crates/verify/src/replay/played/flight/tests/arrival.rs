@@ -149,29 +149,53 @@ fn a_new_file_supplies_the_room_goal_and_resumes_in_a_fresh_receiver() -> Result
         played::rows::Playback::new(previous, controller, 1..=192),
         (),
         |(), turn, _| {
-            let cut = turn.cut;
-            source.production = fresh.clone();
-            let passing = source.room_work(&turn)?;
-            let input = game::production::SceneFrame::Station {
-                pad: turn.controller.pad(),
-                passing: &passing,
-            };
-            let _ = fresh.advance(input.into()).unwrap();
-            if cut == 191 {
+            advance_fresh(&mut source, &mut fresh, &turn)?;
+            if turn.cut == 191 {
                 let held = &movie.samples[&8506].as_ref().unwrap().saved;
-                assert_eq!(fresh.save().unwrap(), *held, "pending room");
-                fresh = Production::start(
-                    &fixture.content.assets,
-                    game::production::played::front_end::Rules::REFERENCE,
-                )
-                .unwrap()
-                .restore_from(held)
-                .unwrap();
+                fresh = reload_pending(&fresh, held, &fixture);
             }
             Ok(())
         },
     )?;
-    let ready = played::room(&fresh)?;
+    check_published_room(&fresh, &movie.samples, dark)
+}
+
+fn advance_fresh(
+    source: &mut played::Run<'_>,
+    fresh: &mut Production,
+    turn: &played::rows::Turn<'_>,
+) -> Result<(), Outcome> {
+    source.production = fresh.clone();
+    let passing = source.room_work(turn)?;
+    let input = game::production::SceneFrame::Station {
+        pad: turn.controller.pad(),
+        passing: &passing,
+    };
+    let _ = fresh.advance(input.into()).unwrap();
+    Ok(())
+}
+
+fn reload_pending(
+    fresh: &Production,
+    held: &game::production::SavedProduction,
+    fixture: &played::tests::RoomFixture,
+) -> Production {
+    assert_eq!(fresh.save().unwrap(), *held, "pending room");
+    Production::start(
+        &fixture.content.assets,
+        game::production::played::front_end::Rules::REFERENCE,
+    )
+    .unwrap()
+    .restore_from(held)
+    .unwrap()
+}
+
+fn check_published_room(
+    fresh: &Production,
+    samples: &std::collections::BTreeMap<u64, Option<played::tests::Handoff>>,
+    dark: [Colour; 2],
+) -> Result<(), Outcome> {
+    let ready = played::room(fresh)?;
     assert_ne!(
         ready.state.arrival.room_preparation(),
         types::RoomPreparation::Preparing
@@ -186,7 +210,7 @@ fn a_new_file_supplies_the_room_goal_and_resumes_in_a_fresh_receiver() -> Result
     );
     assert_eq!(
         fresh.save().unwrap(),
-        movie.samples[&8507].as_ref().unwrap().saved,
+        samples[&8507].as_ref().unwrap().saved,
         "published room"
     );
     Ok(())
@@ -208,58 +232,91 @@ fn arrival_holds_the_outgoing_picture_until_the_room_is_ready() -> Result<(), Ou
         &fixture.content.assets,
         crate::replay::music_request::bank()?,
     );
-    let scoped = |first| {
-        let colours = (0..render::PALETTE_SLOTS)
-            .map(|slot| match slot {
-                FIRST_UNFILLED => colour(first),
-                SECOND_UNFILLED => colour(11),
-                _ => colour(16),
-            })
-            .collect::<Vec<Colour>>();
-        RoomGoal::Seeded(Box::new(Palette::try_from(colours).unwrap()))
+    let arrival = ArrivalReplay {
+        fixture,
+        flight,
+        assets,
     };
-    for (goal, outgoing, loaded, [left, right]) in [
-        (RoomGoal::Fresh, 3, 7, [0, 0]),
-        (scoped(9), 3, 7, [9, 11]),
-        (scoped(9), 4, 7, [9, 11]),
-        (scoped(10), 3, 7, [10, 11]),
-        (scoped(9), 3, 8, [9, 11]),
+    for case in [
+        ArrivalCase::new(RoomGoal::Fresh, 3, 7, [0, 0]),
+        ArrivalCase::new(scoped_goal(9), 3, 7, [9, 11]),
+        ArrivalCase::new(scoped_goal(9), 4, 7, [9, 11]),
+        ArrivalCase::new(scoped_goal(10), 3, 7, [10, 11]),
+        ArrivalCase::new(scoped_goal(9), 3, 8, [9, 11]),
     ] {
-        let (mut run, mut rows, previous) = fixture.start("any-ceres-arrival", 0)?;
-        run.played = prepare(&run.played, colour(loaded));
-        let start = arrival_seed(seeded(&flight)?, goal.clone());
-        let mut seeded =
-            Production::seed_flight(start.owners, start.frame, assets.clone()).unwrap();
-        run.played.after_flight(&mut seeded).unwrap();
-        assert_eq!(seeded.station(), None, "seeded.station() must be None");
-        assert_eq!(
-            seeded
-                .restore_from(&seeded.save().unwrap())
-                .unwrap()
-                .station(),
-            None
-        );
+        arrival.check(case)?;
+    }
+    Ok(())
+}
 
-        run.production = enter(&flight, &assets, goal, colour(outgoing))?;
+fn scoped_goal(first: u16) -> RoomGoal {
+    let colours = (0..render::PALETTE_SLOTS)
+        .map(|slot| match slot {
+            FIRST_UNFILLED => colour(first),
+            SECOND_UNFILLED => colour(11),
+            _ => colour(16),
+        })
+        .collect::<Vec<Colour>>();
+    RoomGoal::Seeded(Box::new(Palette::try_from(colours).unwrap()))
+}
+
+struct ArrivalCase {
+    goal: RoomGoal,
+    outgoing: u16,
+    loaded: u16,
+    retained: [u16; 2],
+}
+
+impl ArrivalCase {
+    const fn new(goal: RoomGoal, outgoing: u16, loaded: u16, retained: [u16; 2]) -> Self {
+        Self {
+            goal,
+            outgoing,
+            loaded,
+            retained,
+        }
+    }
+
+    fn pictures(&self) -> ArrivalPictures {
+        let outgoing_colour = colour(self.outgoing);
+        let [left, right] = self.retained;
+        ArrivalPictures {
+            held: ArrivalColours {
+                beam: outgoing_colour,
+                first_retained: outgoing_colour,
+                second_retained: outgoing_colour,
+                loaded: outgoing_colour,
+            },
+            ready: ArrivalColours {
+                beam: colour(21),
+                first_retained: colour(left),
+                second_retained: colour(right),
+                loaded: colour(self.loaded),
+            },
+        }
+    }
+}
+
+struct ArrivalReplay {
+    fixture: played::tests::RoomFixture,
+    flight: oracle_record::FrameRecord,
+    assets: Arc<CheckpointContent>,
+}
+
+impl ArrivalReplay {
+    fn check(&self, case: ArrivalCase) -> Result<(), Outcome> {
+        let (mut run, mut rows, previous) = self.fixture.start("any-ceres-arrival", 0)?;
+        run.played = prepare(&run.played, colour(case.loaded));
+        self.check_seeded_flight(&run.played, case.goal.clone())?;
+
+        let ArrivalPictures { held, ready } = case.pictures();
+        run.production = enter(&self.flight, &self.assets, case.goal, colour(case.outgoing))?;
         run.played.after_flight(&mut run.production).unwrap();
         assert_eq!(
             run.production.station(),
             None,
             "run.production.station() must be None"
         );
-        let outgoing_colour = colour(outgoing);
-        let held = ArrivalColours {
-            beam: outgoing_colour,
-            first_retained: outgoing_colour,
-            second_retained: outgoing_colour,
-            loaded: outgoing_colour,
-        };
-        let ready = ArrivalColours {
-            beam: colour(21),
-            first_retained: colour(left),
-            second_retained: colour(right),
-            loaded: colour(loaded),
-        };
         let initial = run.view()?;
         assert_eq!(picture(&initial.video.video), held);
         assert_eq!(initial.state.palette.current.0[BEAM], colour(21));
@@ -276,9 +333,24 @@ fn arrival_holds_the_outgoing_picture_until_the_room_is_ready() -> Result<(), Ou
             &mut rows,
             previous,
             ArrivalPictures { held, ready },
-        )?;
+        )
     }
-    Ok(())
+
+    fn check_seeded_flight(&self, played: &RoomAdmission, goal: RoomGoal) -> Result<(), Outcome> {
+        let start = arrival_seed(seeded(&self.flight)?, goal);
+        let mut seeded =
+            Production::seed_flight(start.owners, start.frame, self.assets.clone()).unwrap();
+        played.after_flight(&mut seeded).unwrap();
+        assert_eq!(seeded.station(), None, "seeded.station() must be None");
+        assert_eq!(
+            seeded
+                .restore_from(&seeded.save().unwrap())
+                .unwrap()
+                .station(),
+            None
+        );
+        Ok(())
+    }
 }
 
 fn check_room_picture(
