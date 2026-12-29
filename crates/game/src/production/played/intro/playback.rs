@@ -40,7 +40,7 @@ pub enum ScriptTurn {
     Frame(FrameEnd, FightInput),
 }
 
-impl Playback<flow::modes::SavedOpeningMusicState> {
+impl Playback<flow::modes::SavedOpeningMusic> {
     pub fn restore_music(
         self,
         bank: &MusicBank,

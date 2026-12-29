@@ -21,6 +21,6 @@ pub use opening::{
     BootProgress, IntroCompletion, IntroOpeningReport, MusicLoadTiming, OpeningCut,
     OpeningCutFailure, OpeningCutRefusal, OpeningCutReport, OpeningEvent, OpeningMusicCheckpoint,
     OpeningMusicContext, OpeningMusicPass, OpeningMusicState, OpeningRecipient, OpeningSceneWork,
-    OpeningWorkReport, OptionsWork, SavedOpeningMusicState, take_opening_cut,
+    OpeningWorkReport, OptionsWork, SavedOpeningMusic, take_opening_cut,
 };
 pub use scene::{Mode, ModeEnd};

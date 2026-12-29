@@ -81,7 +81,7 @@ struct Vector {
 #[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct StateRow {
-    waiting: VecDeque<WaitingMusicChange>,
+    waiting: VecDeque<WaitingMusicChange<MusicSelection>>,
     #[serde(default)]
     left_behind: u8,
     active: Option<ActiveRow>,
@@ -113,7 +113,7 @@ impl ActiveRowFault {
 }
 
 impl ActiveRow {
-    fn checkpoint(self) -> Result<ActiveMusicChange, ActiveRowFault> {
+    fn checkpoint(self) -> Result<ActiveMusicChange<MusicSelection>, ActiveRowFault> {
         match (self.change, self.remaining, self.loading) {
             (Some(change), Some(remaining), None) => {
                 Ok(ActiveMusicChange::Counting { change, remaining })

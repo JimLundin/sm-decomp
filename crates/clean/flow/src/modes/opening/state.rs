@@ -45,11 +45,17 @@ impl OpeningMusicCheckpoint {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct OpeningMusicState {
+    pub(super) continuation: Continuation,
+    pub(super) music: MusicRequestState,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct OpeningMusicState<Music = MusicRequestState> {
+pub struct SavedOpeningMusic {
     pub(super) continuation: Continuation,
-    pub(super) music: Music,
+    pub(super) music: MusicRequestCheckpoint,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -62,9 +68,7 @@ pub(super) enum Continuation {
     FlightFinished,
 }
 
-pub type SavedOpeningMusicState = OpeningMusicState<MusicRequestCheckpoint>;
-
-impl SavedOpeningMusicState {
+impl SavedOpeningMusic {
     pub fn restore(self, bank: &MusicBank) -> Result<OpeningMusicState, OpeningCutRefusal> {
         let state = OpeningMusicState {
             continuation: self.continuation,
@@ -89,7 +93,7 @@ impl OpeningMusicState {
         bank: &MusicBank,
     ) -> Result<Self, OpeningCutRefusal> {
         let continuation = checkpoint.continuation()?;
-        let state = SavedOpeningMusicState {
+        let state = SavedOpeningMusic {
             continuation,
             music: checkpoint.music,
         }

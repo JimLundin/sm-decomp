@@ -826,7 +826,7 @@ impl Departure<OpeningMusicState> {
             &self,
             cut,
             "intro departure checkpoint",
-            |saved: Departure<flow::modes::SavedOpeningMusicState>| {
+            |saved: Departure<flow::modes::SavedOpeningMusic>| {
                 Ok(Self {
                     intro: saved
                         .intro

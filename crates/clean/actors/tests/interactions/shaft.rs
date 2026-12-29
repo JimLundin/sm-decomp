@@ -358,7 +358,7 @@ const fn picture(request: FigureRequest) -> Picture {
     }
 }
 
-const fn sprite_contribution(request: FigureRequest) -> ShaftContribution<Picture> {
+const fn sprite_contribution(request: FigureRequest) -> ShaftContribution<Picture, Picture> {
     ShaftContribution::Sprite {
         order: request.order,
         draw: picture(request),
@@ -379,7 +379,7 @@ struct OverlayVisitObservation {
 
 struct VentVisits {
     vent_clock: ActorClock,
-    pictures: Vec<ShaftContribution<Picture>>,
+    pictures: Vec<ShaftContribution<Picture, Picture>>,
 }
 
 struct MountedVisit {
@@ -545,7 +545,7 @@ fn resolve_vents(
     turns: &[ActorTurn],
     views: ShaftDrawViews,
     content: &VentContent,
-) -> Vec<ShaftContribution<Picture>> {
+) -> Vec<ShaftContribution<Picture, Picture>> {
     let overlay = OverlayTurn {
         figure: None,
         lights: None,
@@ -577,7 +577,7 @@ fn resolve_vents(
         .collect()
 }
 
-fn vent_contribution(at: Slot, request: &SpriteDrawRequest) -> ShaftContribution<Picture> {
+fn vent_contribution(at: Slot, request: &SpriteDrawRequest) -> ShaftContribution<Picture, Picture> {
     let figure = request
         .figure
         .pieces()
@@ -595,7 +595,7 @@ fn vent_contribution(at: Slot, request: &SpriteDrawRequest) -> ShaftContribution
     }
 }
 
-fn actor_requests(vector: &Vector) -> Vec<ShaftContribution<Picture>> {
+fn actor_requests(vector: &Vector) -> Vec<ShaftContribution<Picture, Picture>> {
     let VentVisits {
         vent_clock,
         mut pictures,
@@ -619,7 +619,7 @@ fn actor_requests(vector: &Vector) -> Vec<ShaftContribution<Picture>> {
     pictures
 }
 
-fn check_picture(vector: &Vector, mut requests: Vec<ShaftContribution<Picture>>) {
+fn check_picture(vector: &Vector, mut requests: Vec<ShaftContribution<Picture, Picture>>) {
     requests.extend(vector.overlay.map(|draw| ShaftContribution::Sprite {
         order: ShaftPictureOrder::Overlay,
         draw: Picture::from_cells(draw),

@@ -85,7 +85,7 @@ fn restore<T: Serialize + DeserializeOwned + Eq + core::fmt::Debug>(state: &T) -
 
 fn restore_music(state: &OpeningMusicState) -> OpeningMusicState {
     let saved = toml::to_string(state).unwrap();
-    let wire: flow::modes::SavedOpeningMusicState = toml::from_str(&saved).unwrap();
+    let wire: flow::modes::SavedOpeningMusic = toml::from_str(&saved).unwrap();
     let loaded = wire.restore(&bank()).unwrap();
     assert_eq!(state, &loaded);
     loaded
@@ -702,7 +702,7 @@ fn refuse_forged_continuation() {
     let serialized = toml::to_string(&loaded)
         .unwrap()
         .replace("continuation = \"Open\"", "continuation = \"Ready\"");
-    let saved: flow::modes::SavedOpeningMusicState = toml::from_str(&serialized).unwrap();
+    let saved: flow::modes::SavedOpeningMusic = toml::from_str(&serialized).unwrap();
     assert_eq!(
         saved.restore(&bank()),
         Err(OpeningCutRefusal::InvalidContinuation)

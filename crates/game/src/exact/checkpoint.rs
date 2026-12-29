@@ -2,14 +2,14 @@ use crate::production::{AdmissionFault, ProductionContent, SceneContent, Selecti
 use crate::{IntroState, ModeState, State};
 use canonical::CheckpointBytes;
 use flow::modes::OpeningMusicState;
-use flow::modes::SavedOpeningMusicState;
+use flow::modes::SavedOpeningMusic;
 
 pub(crate) fn restore_seed(
     content: &ProductionContent,
     state: &CheckpointBytes,
     selection: Selection,
 ) -> Result<Box<State<OpeningMusicState>>, AdmissionFault> {
-    let world = canonical::from_bytes::<Box<State<SavedOpeningMusicState>>>(state)
+    let world = canonical::from_bytes::<Box<State<SavedOpeningMusic>>>(state)
         .map_err(AdmissionFault::Checkpoint)?;
     let mut restored_world = restore_music(*world, content)?;
     if selection.contains(System::Scene) {
@@ -45,7 +45,7 @@ pub(crate) fn save_world(
 }
 
 fn restore_music(
-    world: State<SavedOpeningMusicState>,
+    world: State<SavedOpeningMusic>,
     content: &ProductionContent,
 ) -> Result<State<OpeningMusicState>, AdmissionFault> {
     let State {
@@ -78,7 +78,7 @@ fn restore_music(
 }
 
 fn restore_mode_music(
-    mode: Option<ModeState<SavedOpeningMusicState>>,
+    mode: Option<ModeState<SavedOpeningMusic>>,
     scene: Option<&SceneContent>,
 ) -> Result<Option<ModeState<OpeningMusicState>>, AdmissionFault> {
     match (mode, scene) {
@@ -106,7 +106,7 @@ fn restore_mode_music(
 }
 
 fn restore_intro_music(
-    intro: IntroState<SavedOpeningMusicState>,
+    intro: IntroState<SavedOpeningMusic>,
     scene: Option<&SceneContent>,
 ) -> Result<IntroState<OpeningMusicState>, AdmissionFault> {
     Ok(match intro {

@@ -400,7 +400,7 @@ impl FigureRequest {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ShaftContribution<T, H = T> {
+pub enum ShaftContribution<T, H> {
     Sprite { order: ShaftPictureOrder, draw: T },
     HorizontalDust(H),
 }
@@ -420,7 +420,7 @@ impl<T, H> ShaftContribution<T, H> {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ShaftPicture<T, H = T> {
+pub enum ShaftPicture<T, H> {
     Hold,
     Prepare(Vec<ShaftContribution<T, H>>),
 }

@@ -25,9 +25,7 @@ pub use report::{
     BootProgress, IntroCompletion, IntroOpeningReport, OpeningCutFailure, OpeningCutRefusal,
     OpeningCutReport, OpeningEvent, OpeningWorkReport, OptionsWork,
 };
-pub use state::{
-    OpeningMusicCheckpoint, OpeningMusicPass, OpeningMusicState, SavedOpeningMusicState,
-};
+pub use state::{OpeningMusicCheckpoint, OpeningMusicPass, OpeningMusicState, SavedOpeningMusic};
 pub use work::{OpeningRecipient, OpeningSceneWork};
 
 use self::state::Continuation;
