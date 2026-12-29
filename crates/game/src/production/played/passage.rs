@@ -533,7 +533,7 @@ impl PassageArrival {
     const fn drawn_at_seed(&self) -> Result<(), Fault> {
         if matches!(self.loaded.arrival.completion.as_ref(), Some(reply) if reply.pending_draws != 0)
         {
-            Err(Fault::FamiliesDrawAtSeed)
+            Err(Fault::SeedDraws)
         } else {
             Ok(())
         }

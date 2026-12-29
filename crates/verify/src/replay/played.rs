@@ -181,7 +181,7 @@ fn word(wram: &[u8], at: source::WramWord) -> Result<u16, Outcome> {
 }
 
 fn seed_contents_failure(fault: played::Fault) -> Outcome {
-    if fault == played::Fault::FamiliesDrawAtSeed {
+    if fault == played::Fault::SeedDraws {
         Outcome::Unsupported {
             cut: None,
             dependency: "played seed inside the contents work of a room whose families draw".into(),
