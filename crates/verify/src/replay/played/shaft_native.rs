@@ -344,7 +344,7 @@ pub(crate) fn actual(
             .unwrap_or_default(),
     )?);
     observations.extend(effect_pool::actual(shaft.effects.slots())?);
-    observations.extend(clocks(actors).map(clock));
+    observations.extend(clocks(actors).into_iter().map(clock));
     Ok(observations)
 }
 
@@ -403,7 +403,7 @@ pub(super) struct SlotClock {
     clock: actors::clock::ActorClock,
 }
 
-pub(super) fn clocks(actors: &StationActors) -> impl Iterator<Item = SlotClock> {
+pub(super) fn clocks(actors: &StationActors) -> Vec<SlotClock> {
     actors
         .overlay()
         .map(|head| SlotClock {
@@ -415,6 +415,7 @@ pub(super) fn clocks(actors: &StationActors) -> impl Iterator<Item = SlotClock> 
             slot: slot.index(),
             clock: vent.clock,
         }))
+        .collect()
 }
 
 fn clock(SlotClock { slot, clock }: SlotClock) -> Observation {

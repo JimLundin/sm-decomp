@@ -515,7 +515,7 @@ fn check_held_owners(
     ) else {
         return Err(data_failure(Some(cut), "shaft publication owners"));
     };
-    (if super::clocks(&previous_station.actors).eq(super::clocks(&current_station.actors)) {
+    (if super::clocks(&previous_station.actors) == super::clocks(&current_station.actors) {
         Ok(())
     } else {
         Err(difference(cut, "shaft-picture.hold-actor-clocks"))
