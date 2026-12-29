@@ -119,10 +119,52 @@ fn admit_room(
     let last = records.qualify(&mut rows, first)?;
     let pending = rows.record(first)?;
     let done = rows.record(last)?;
-    interrupted_setup(&seed, &pending, &done, starting_room)?;
-    consecutive_video(&seed, &pending, &done)?;
-    latched_press(&seed, starting_room)?;
-    let previous = &seed.wram;
+    qualified_opening(&seed, &pending, &done, starting_room)?;
+    let rooms = room_production(&seed.wram, sources, origin)?;
+    let setup = opportunity(&seed.wram, &pending, starting_room, origin)?;
+    let completion = intro_rooms::Opportunity {
+        start: None,
+        cut: room_cut(&done),
+        ..setup
+    };
+    Ok(AdmittedCase {
+        production: rooms.production,
+        actual: ActualReader::IntroRooms {
+            missiles: rooms.missiles,
+        },
+        schedule: Vec::from([first, last]),
+        inputs: InputReader::IntroRooms(CutTape::new(
+            first,
+            ::std::vec::Vec::from([setup, completion]),
+        )),
+        expected: ExpectedReader::RecordedCuts(CutTape::new(
+            first,
+            Vec::from([expected(&pending)?, expected(&done)?]),
+        )),
+    })
+}
+
+fn qualified_opening(
+    seed: &FrameRecord,
+    pending: &FrameRecord,
+    done: &FrameRecord,
+    starting_room: intro_rooms::Start,
+) -> Result<(), Outcome> {
+    interrupted_setup(seed, pending, done, starting_room)?;
+    consecutive_video(seed, pending, done)?;
+    latched_press(seed, starting_room)
+}
+
+struct RoomProduction {
+    production: Production,
+    missiles: u16,
+}
+
+fn room_production(
+    previous: &[u8],
+    sources: &Sources,
+    origin: u64,
+) -> Result<RoomProduction, Outcome> {
     let clock = word(previous, source::NMI_FRAME_COUNTER_WORD)?;
     let imported = super::ordinary::Content::load(&sources.rom)?;
     let rooms = room_content(&imported.assets)?;
@@ -143,10 +185,22 @@ fn admit_room(
         Rules::default(),
     )
     .map_err(|_| data_failure(Some(origin), "intro room production admission"))?;
+    Ok(RoomProduction {
+        production,
+        missiles,
+    })
+}
+
+fn opportunity(
+    previous: &[u8],
+    pending: &FrameRecord,
+    starting_room: intro_rooms::Start,
+    origin: u64,
+) -> Result<intro_rooms::Opportunity, Outcome> {
     let waiting = byte(previous, 0x0644)?.wrapping_sub(byte(previous, 0x0645)?) & 15;
-    let setup = intro_rooms::Opportunity {
+    Ok(intro_rooms::Opportunity {
         start: Some(starting_room),
-        cut: room_cut(&pending),
+        cut: room_cut(pending),
         pad: intro_rooms::DemoPad::default(),
         phase: super::playback::room_entry_phase(&pending.wram)?,
         stock_at_start: super::hud::stock_at_start(&pending.wram)?,
@@ -155,24 +209,6 @@ fn admit_room(
             .ok_or_else(|| data_failure(Some(origin), "appearance sound queue count"))?,
         charge: appearance::charge(previous)?,
         hurt: appearance::hurt(previous)?,
-    };
-    let completion = intro_rooms::Opportunity {
-        start: None,
-        cut: room_cut(&done),
-        ..setup
-    };
-    Ok(AdmittedCase {
-        production,
-        actual: ActualReader::IntroRooms { missiles },
-        schedule: Vec::from([first, last]),
-        inputs: InputReader::IntroRooms(CutTape::new(
-            first,
-            ::std::vec::Vec::from([setup, completion]),
-        )),
-        expected: ExpectedReader::RecordedCuts(CutTape::new(
-            first,
-            Vec::from([expected(&pending)?, expected(&done)?]),
-        )),
     })
 }
 
@@ -562,41 +598,27 @@ impl InventoryRow {
     }
 }
 
-pub(crate) fn opening_fields(
-    actors: &Actors,
-    wram: &[u8],
-) -> Result<crate::replay::compare::ObservationLanes<Vec<Observation>>, Outcome> {
-    use types::supplies::Ammo;
-
+fn recorded_actor(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
     let raw = |address| raw_word(wram, address, "intro actor entry");
     let quantity = Observation::quantity;
-    let recorded = match raw(0x0a44)? {
-        0 => ActorAdmission::Waiting,
-        _ => ActorAdmission::Admitted,
-    };
-    let played = match &actors.rooms {
-        None => ActorAdmission::Waiting,
-        Some(_) => ActorAdmission::Admitted,
-    };
-    let mut expected = Vec::from([Observation::encoded("intro-actor.started", &recorded)?]);
-    let mut actual = Vec::from([Observation::encoded("intro-actor.started", &played)?]);
-    if matches!(recorded, ActorAdmission::Admitted) {
-        expected.push(quantity("intro-actor.protection", i64::from(raw(0x18a8)?)));
-        expected.push(quantity("intro-actor.push-hold", i64::from(raw(0x18aa)?)));
-        expected.extend(ActorView::read(wram)?.observations()?);
-        expected.push(quantity(
-            "intro-actor.cannon-delay",
-            2_i64.saturating_sub(i64::from(raw(0x0aaa)?)),
-        ));
-        expected.push(recorded_controls(
-            wram,
-            "intro-actor.saved-buttons",
-            0x0d82,
-        )?);
-    }
-    if let Some(room) = &actors.rooms {
-        played_active_actor(actors, room, &mut actual)?;
-    }
+    let protection = quantity("intro-actor.protection", i64::from(raw(0x18a8)?));
+    let push_hold = quantity("intro-actor.push-hold", i64::from(raw(0x18aa)?));
+    let view = ActorView::read(wram)?.observations()?;
+    let cannon_delay = quantity(
+        "intro-actor.cannon-delay",
+        2_i64.saturating_sub(i64::from(raw(0x0aaa)?)),
+    );
+    let saved = recorded_controls(wram, "intro-actor.saved-buttons", 0x0d82)?;
+    Ok([protection, push_hold]
+        .into_iter()
+        .chain(view)
+        .chain([cannon_delay, saved])
+        .collect())
+}
+
+fn inventory_rows(actors: &Actors) -> Result<[InventoryRow; 14], Outcome> {
+    use types::supplies::Ammo;
+
     let health = actors
         .energy()
         .ok_or_else(|| data_failure(None, "intro actor energy"))?;
@@ -606,11 +628,7 @@ pub(crate) fn opening_fields(
     let reserves = actors.reserves();
     let [owned_items, owned_beams] = game::exact::save_files::gear_words(&actors.owned);
     let [equipped_items, equipped_beams] = game::exact::save_files::gear_words(&actors.gear);
-    for InventoryRow {
-        field,
-        address,
-        value,
-    } in [
+    Ok([
         InventoryRow::new("intro-actor.current-energy", 0x09c2, health.count),
         InventoryRow::new("intro-actor.energy-capacity", 0x09c4, health.capacity),
         InventoryRow::new("intro-actor.current-missiles", 0x09c6, missiles.count),
@@ -633,14 +651,52 @@ pub(crate) fn opening_fields(
         InventoryRow::new("intro-actor.equipped-items", 0x09a2, equipped_items),
         InventoryRow::new("intro-actor.owned-beams", 0x09a8, owned_beams),
         InventoryRow::new("intro-actor.equipped-beams", 0x09a6, equipped_beams),
-    ] {
+    ])
+}
+
+const fn played_admission(actors: &Actors) -> ActorAdmission {
+    match &actors.rooms {
+        None => ActorAdmission::Waiting,
+        Some(_) => ActorAdmission::Admitted,
+    }
+}
+
+fn recorded_moonwalk(wram: &[u8]) -> Result<SpecialSetting, Outcome> {
+    Ok(match raw_word(wram, 0x09e4, "intro actor entry")? {
+        0 => SpecialSetting::Off,
+        _ => SpecialSetting::On,
+    })
+}
+
+pub(crate) fn opening_fields(
+    actors: &Actors,
+    wram: &[u8],
+) -> Result<crate::replay::compare::ObservationLanes<Vec<Observation>>, Outcome> {
+    let raw = |address| raw_word(wram, address, "intro actor entry");
+    let quantity = Observation::quantity;
+    let recorded = match raw(0x0a44)? {
+        0 => ActorAdmission::Waiting,
+        _ => ActorAdmission::Admitted,
+    };
+    let played = played_admission(actors);
+    let mut expected = Vec::from([Observation::encoded("intro-actor.started", &recorded)?]);
+    let mut actual = Vec::from([Observation::encoded("intro-actor.started", &played)?]);
+    if matches!(recorded, ActorAdmission::Admitted) {
+        expected.extend(recorded_actor(wram)?);
+    }
+    if let Some(room) = &actors.rooms {
+        played_active_actor(actors, room, &mut actual)?;
+    }
+    for InventoryRow {
+        field,
+        address,
+        value,
+    } in inventory_rows(actors)?
+    {
         expected.push(quantity(field, i64::from(raw(address)?)));
         actual.push(quantity(field, i64::from(value)));
     }
-    let moonwalk = match raw(0x09e4)? {
-        0 => SpecialSetting::Off,
-        _ => SpecialSetting::On,
-    };
+    let moonwalk = recorded_moonwalk(wram)?;
     expected.push(Observation::encoded("intro-actor.moonwalk", &moonwalk)?);
     actual.push(Observation::encoded(
         "intro-actor.moonwalk",
@@ -718,13 +774,65 @@ pub(crate) fn fight_visibility(wram: &[u8]) -> Result<FightVisibility, Outcome> 
     }
 }
 
+fn native_room_fields(
+    wram: &[u8],
+    native: intro_rooms::Start,
+    initial: Observation,
+) -> Result<Vec<Observation>, Outcome> {
+    let quantity = Observation::quantity;
+    let width = word(wram, source::ROOM_WIDTH_IN_BLOCKS)?;
+    let height = word(wram, source::ROOM_HEIGHT_IN_BLOCKS)?;
+    let populated_rows = match native {
+        intro_rooms::Start::Discovery => 12,
+        intro_rooms::Start::Fight => 14,
+    };
+    let length = usize::from(width)
+        .saturating_mul(populated_rows)
+        .saturating_mul(2);
+    let bytes = crate::source::LEVEL_DATA
+        .read(wram)
+        .ok()
+        .and_then(|level| level.get(..length))
+        .ok_or_else(|| data_failure(None, "intro room installed rectangle"))?;
+    Ok(Vec::from([
+        initial,
+        quantity("intro-room.width", i64::from(width)),
+        quantity("intro-room.height", i64::from(height)),
+        Observation {
+            field: "intro-room.populated".to_owned(),
+            bytes: bytes.to_vec(),
+        },
+    ]))
+}
+
+fn played_room_fields(
+    content: &intro_rooms::Content,
+    active: intro_rooms::Start,
+    initial: Observation,
+) -> Vec<Observation> {
+    let quantity = Observation::quantity;
+    let opened = content.opened.of(active);
+    Vec::from([
+        initial,
+        quantity("intro-room.width", i64::from(opened.size.columns)),
+        quantity("intro-room.height", i64::from(opened.size.rows)),
+        Observation {
+            field: "intro-room.populated".to_owned(),
+            bytes: opened
+                .cells
+                .iter()
+                .flat_map(|cell| cell::word(cell.kind, cell.look).to_le_bytes())
+                .collect(),
+        },
+    ])
+}
+
 pub(crate) fn populated(
     room: Option<intro_rooms::Start>,
     content: &intro_rooms::Content,
     wram: &[u8],
     native_room: Option<intro_rooms::Start>,
 ) -> Result<crate::replay::compare::ObservationLanes<Vec<Observation>>, Outcome> {
-    let quantity = Observation::quantity;
     let visibility = |start: Option<intro_rooms::Start>| match start {
         Some(_) => FightVisibility::InFront,
         None => FightVisibility::Hidden,
@@ -732,50 +840,11 @@ pub(crate) fn populated(
     let initial_expected = Observation::encoded("intro-actor.shown", &visibility(native_room))?;
     let initial_actual = Observation::encoded("intro-actor.shown", &visibility(room))?;
     let expected = match native_room {
-        Some(native) => {
-            let width = word(wram, source::ROOM_WIDTH_IN_BLOCKS)?;
-            let height = word(wram, source::ROOM_HEIGHT_IN_BLOCKS)?;
-            let populated_rows = match native {
-                intro_rooms::Start::Discovery => 12,
-                intro_rooms::Start::Fight => 14,
-            };
-            let length = usize::from(width)
-                .saturating_mul(populated_rows)
-                .saturating_mul(2);
-            let bytes = crate::source::LEVEL_DATA
-                .read(wram)
-                .ok()
-                .and_then(|level| level.get(..length))
-                .ok_or_else(|| data_failure(None, "intro room installed rectangle"))?;
-            Vec::from([
-                initial_expected,
-                quantity("intro-room.width", i64::from(width)),
-                quantity("intro-room.height", i64::from(height)),
-                Observation {
-                    field: "intro-room.populated".to_owned(),
-                    bytes: bytes.to_vec(),
-                },
-            ])
-        }
+        Some(native) => native_room_fields(wram, native, initial_expected)?,
         None => Vec::from([initial_expected]),
     };
     let actual = match room {
-        Some(active) => {
-            let opened = content.opened.of(active);
-            Vec::from([
-                initial_actual,
-                quantity("intro-room.width", i64::from(opened.size.columns)),
-                quantity("intro-room.height", i64::from(opened.size.rows)),
-                Observation {
-                    field: "intro-room.populated".to_owned(),
-                    bytes: opened
-                        .cells
-                        .iter()
-                        .flat_map(|cell| cell::word(cell.kind, cell.look).to_le_bytes())
-                        .collect(),
-                },
-            ])
-        }
+        Some(active) => played_room_fields(content, active, initial_actual),
         None => Vec::from([initial_actual]),
     };
     Ok(crate::replay::compare::ObservationLanes { expected, actual })
