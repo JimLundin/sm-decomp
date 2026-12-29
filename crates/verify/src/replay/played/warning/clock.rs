@@ -57,16 +57,16 @@ pub(super) fn fields(
 ) -> Result<ClockObservations, Outcome> {
     let display = crate::ppu::registers(&record.ppu);
     let context = ClockScene {
-        display: &display,
+        display,
         area: Bounds::from_clock(clock),
-        native_vram: &record.vram,
-        played_vram: room_video.video.memory.vram.as_slice(),
-        native_cgram: &record.cgram,
+        native_vram: record.vram.to_vec(),
+        played_vram: room_video.video.memory.vram.as_slice().to_vec(),
+        native_cgram: record.cgram.to_vec(),
         played_cgram: room_video.video.memory.cgram.map(|CgramWord(bits)| bits),
     };
-    if display.is_forced_blank()
-        || display.brightness == game::state::video::Brightness(0)
-        || !display.main_screen.has(Layer::Objects)
+    if context.display.is_forced_blank()
+        || context.display.brightness == game::state::video::Brightness(0)
+        || !context.display.main_screen.has(Layer::Objects)
     {
         Ok(ClockObservations::default())
     } else {
@@ -78,7 +78,7 @@ fn shown_clock(
     record: &FrameRecord,
     clock_picture: &game::production::played::clock_picture::ClockPicture,
     publication: rooms::doors::PassagePublication,
-    context: &ClockScene<'_>,
+    context: &ClockScene,
 ) -> Result<ClockObservations, Outcome> {
     let bad = || data_failure(Some(record.index), "Ceres countdown drawing");
     let mut observations =
@@ -95,16 +95,16 @@ fn shown_clock(
     Ok(observations)
 }
 
-struct ClockScene<'a> {
-    display: &'a Registers,
+struct ClockScene {
+    display: Registers,
     area: Bounds,
-    native_vram: &'a [u16],
-    played_vram: &'a [u16],
-    native_cgram: &'a [u16],
+    native_vram: Vec<u16>,
+    played_vram: Vec<u16>,
+    native_cgram: Vec<u16>,
     played_cgram: [u16; render::PALETTE_SLOTS],
 }
 
-impl ClockScene<'_> {
+impl ClockScene {
     fn slot_art(
         &self,
         scene: &SpritePicture,
@@ -137,14 +137,14 @@ impl ClockScene<'_> {
 
     const fn vram(&self, memory: PictureMemory) -> &[u16] {
         match memory {
-            PictureMemory::Native => self.native_vram,
-            PictureMemory::Played => self.played_vram,
+            PictureMemory::Native => self.native_vram.as_slice(),
+            PictureMemory::Played => self.played_vram.as_slice(),
         }
     }
 
     const fn cgram(&self, memory: PictureMemory) -> &[u16] {
         match memory {
-            PictureMemory::Native => self.native_cgram,
+            PictureMemory::Native => self.native_cgram.as_slice(),
             PictureMemory::Played => &self.played_cgram,
         }
     }
@@ -186,7 +186,7 @@ fn project(
     image: &[u8],
     slots: &[usize],
 ) -> Result<Vec<Observation>, Outcome> {
-    let scene = SpritePicture::published(image, context.display)?;
+    let scene = SpritePicture::published(image, &context.display)?;
     let shown = slots
         .iter()
         .map(|&at| context.slot_art(&scene, at, projection))
