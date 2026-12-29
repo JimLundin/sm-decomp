@@ -5464,15 +5464,13 @@ mod spin_end_offers {
         }
     }
 
-    fn joined_offers(
-        group: SoundGroup,
-        expected: &[Admission],
-    ) -> impl Iterator<Item = CueId> + '_ {
+    fn joined_offers(group: SoundGroup, expected: &[Admission]) -> Vec<CueId> {
         expected
             .iter()
-            .filter(move |admission| admission.queue == group)
+            .filter(|admission| admission.queue == group)
             .filter(|admission| admission.result == EffectDisposition::Joined)
             .map(|admission| admission.offer.cue)
+            .collect()
     }
 
     fn drawing(figure: Figure, figure_after: Figure) -> Vec<sound::EffectOffer> {
