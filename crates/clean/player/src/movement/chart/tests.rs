@@ -201,8 +201,8 @@ fn named(tests: &[Test]) -> PadProbe {
         .fold(PadProbe::default(), PadProbe::union)
 }
 
-fn subsets(of: u16) -> impl Iterator<Item = u16> {
-    (0..=of).filter(move |b| b & !of == 0)
+fn subsets(of: u16) -> Vec<u16> {
+    (0..=of).filter(move |b| b & !of == 0).collect()
 }
 
 fn row_tests(r: &Row) -> Vec<Test> {
@@ -221,8 +221,16 @@ fn pads(s: &Situation) -> Vec<PadProbe> {
     } = named(&tests);
     let up_down = UP.union(DOWN);
     subsets(held | pressed)
+        .into_iter()
         .filter(|&subset| Buttons(subset).intersection(up_down) != up_down)
-        .flat_map(|h| subsets(pressed & h).map(move |p| PadProbe::of(h, p)))
+        .flat_map(|h| probes_holding(h, pressed))
+        .collect()
+}
+
+fn probes_holding(held: u16, pressed: u16) -> Vec<PadProbe> {
+    subsets(pressed & held)
+        .into_iter()
+        .map(|p| PadProbe::of(held, p))
         .collect()
 }
 
@@ -248,8 +256,7 @@ fn misnamed(rows: &[Row], a: &Row) -> Option<String> {
         .or_else(|| mutual.map(|b| format!("{:?} and {:?} beat each other", a.id, b.id)))
 }
 
-fn shared(rows: impl Iterator<Item = RowId>) -> Vec<RowId> {
-    let ids: Vec<RowId> = rows.collect();
+fn shared(ids: &[RowId]) -> Vec<RowId> {
     let twice: Vec<RowId> = ids
         .iter()
         .enumerate()
@@ -277,11 +284,17 @@ fn beats_clauses_name_rows_of_their_situation_and_go_one_way() {
 #[test]
 fn no_two_rows_share_an_identity() {
     for s in situations() {
-        let twice = shared(s.rows.iter().chain([&s.last]).map(|r| r.id));
+        let twice = shared(
+            &s.rows
+                .iter()
+                .chain([&s.last])
+                .map(|r| r.id)
+                .collect::<Vec<RowId>>(),
+        );
         assert_eq!(twice.len(), 0, "rows of one situation share {twice:?}");
     }
     for rows in [table::MOVES_MET, table::ANIMATION_ENDS] {
-        let twice = shared(rows.iter().map(|r| r.id));
+        let twice = shared(&rows.iter().map(|r| r.id).collect::<Vec<RowId>>());
         assert_eq!(twice.len(), 0, "rows of one table share {twice:?}");
     }
 }
