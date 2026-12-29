@@ -100,14 +100,11 @@ fn leaving_the_shaft_uses_the_current_world_video() -> Result<(), super::Outcome
         world: mut shaft,
         content,
     } = super::shaft::seed(&sources.rom, &previous)?;
-    let video = match shaft.video.as_mut().unwrap() {
-        game::VideoState::Platform(video) => video,
-        game::VideoState::Room(_) => {
-            return Err(crate::replay::data_failure(
-                None,
-                "shaft uses platform video",
-            ));
-        }
+    let game::VideoState::Platform(video) = shaft.video.as_mut().unwrap() else {
+        return Err(crate::replay::data_failure(
+            None,
+            "shaft uses platform video",
+        ));
     };
     let word = 0x5fff;
     let changed = video.memory.vram.as_slice()[word] ^ 1;
