@@ -116,14 +116,14 @@ impl play::EncounteredPlayerTurn for MovingPlayer<'_> {
 impl RoomTurn {
     pub(super) fn from_admission(
         moved: Option<Self>,
-        player: &player::State,
+        player: player::State,
         admission: play::RoomPlayerAdmission,
         timing: super::passage::Timing,
     ) -> Self {
         if let Some(turn) = moved {
             return turn;
         }
-        let mut held = *player;
+        let mut held = player;
         let drawing = timing
             .ordinary_route()
             .ordinary_draw(|| prepared_held_drawing(admission, &mut held))

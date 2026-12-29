@@ -576,8 +576,7 @@ fn assert_motion(row: &RoomOrderVector, report: Option<&PlayerReport>) {
     }
 }
 
-fn spinning(appeared: &State) -> State {
-    let state = *appeared;
+fn spinning(state: State) -> State {
     let figure = state.figure;
     let pose = figure.pose;
     State {
@@ -595,7 +594,7 @@ fn spinning(appeared: &State) -> State {
 fn crossing(row: &RoomOrderVector, cut: PassageCut, sender: &EffectSender) -> RoomSoundReport {
     let appeared = State::appears(Pair { x: ZERO, y: ZERO }, Facing::Right, WholeEnergy::ZERO);
     let state = if row.held_spin == Some(CueId::PlainSpin) {
-        spinning(&appeared)
+        spinning(appeared)
     } else {
         appeared
     };
