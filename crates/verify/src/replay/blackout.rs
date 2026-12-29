@@ -110,6 +110,10 @@ fn unlocked_origin(case: &Case, record: &oracle_record::FrameRecord) -> Result<O
     }
 }
 
+const fn has_standing_body(origin: Origin) -> bool {
+    matches!(origin, Origin::Standing | Origin::SuspendedStanding)
+}
+
 fn admission_failure(frame: u64, why: &game::production::AdmissionFault) -> Outcome {
     data_failure(
         Some(frame),
@@ -128,7 +132,6 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let format = game::exact::save_files::Format(assets.save.clone());
     let previous = record(&mut cache, frame)?;
     let origin = origin(case, &previous)?;
-    let body = matches!(origin, Origin::Standing | Origin::SuspendedStanding);
     origin.check(case, frame)?;
     let entry = Entry::from_checkpoint_origin(origin);
     let seed::StartOwners {
@@ -142,7 +145,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     } else {
         None
     };
-    let art = if body {
+    let art = if has_standing_body(origin) {
         let standing_sources = &places.samus_standing_sources;
         if entry == Entry::Suspended {
             standing::prepare_suspended_art(&previous, &mut video, rom.lorom(), standing_sources)?;
@@ -194,7 +197,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         schedule,
         inputs: InputReader::Blackout(CutTape::new(first, inputs)),
         expected: ExpectedReader::RecordedCuts(CutTape::new(first, expected)),
-        actual: if body {
+        actual: if has_standing_body(origin) {
             ActualReader::StandingBody
         } else {
             ActualReader::Blackout(entry)

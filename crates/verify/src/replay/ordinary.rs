@@ -70,8 +70,11 @@ fn lead(bytes: &[u8]) -> Result<::camera::LeadSetting, Outcome> {
 }
 
 pub(crate) fn camera_frame(before: &[u8], after: &[u8]) -> Result<CameraFrame, Outcome> {
-    let changed = word(before, 0x0941)? != word(after, 0x0941)?;
-    let lead_set = if changed { Some(lead(after)?) } else { None };
+    let lead_set = if word(before, 0x0941)? == word(after, 0x0941)? {
+        None
+    } else {
+        Some(lead(after)?)
+    };
     Ok(CameraFrame {
         time: camera::time(after)?,
         lead_set,
