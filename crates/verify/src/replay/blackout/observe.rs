@@ -308,13 +308,7 @@ fn sprite_view(registers: &game::state::video::Registers) -> Vec<Composition> {
     let ColourMathSelect(select) = registers.colour_math.select;
     let ColourMathLayers(math_layers) = registers.colour_math.layers;
     let BgMode(mode) = registers.mode;
-    let object_window = object_and_colour & 0x0a != 0;
-    let colour_window = object_and_colour & 0xa0 != 0;
-    let clips = match select >> 6 {
-        0 => false,
-        2 => colour_window,
-        _ => true,
-    };
+    let clip_mode = select >> 6;
     let active = registers.main_screen;
     let mut view = Vec::new();
     if mode & MODE == GAMEPLAY_MODE {
@@ -325,13 +319,13 @@ fn sprite_view(registers: &game::state::video::Registers) -> Vec<Composition> {
             view.push(part);
         }
     }
-    if object_window && registers.main_window_mask.contains(Layer::Objects) {
+    if object_and_colour & 0x0a != 0 && registers.main_window_mask.contains(Layer::Objects) {
         view.push(Composition::MaskedObjects);
     }
     if math_layers & OBJECT_OR_BACKDROP_MATH != 0 {
         view.push(Composition::BlendedObjectsOrBackdrop);
     }
-    if clips {
+    if clip_mode != 0 && (clip_mode != 2 || object_and_colour & 0xa0 != 0) {
         view.push(Composition::Clipped);
     }
     view
@@ -434,7 +428,7 @@ pub(crate) fn actual(
     let live = SpritePicture::read_selected(&oam_bytes(objects.oam), regs.objects)?;
     let vram = video.memory.vram.as_slice();
     let drawing = live.drawing(0..TIMER_END, vram)?;
-    let mut fields = Vec::from([
+    let fields = Vec::from([
         field("scene", shape),
         field("room", room),
         field("frozen-clock", scene.timer.time.to_le_bytes().into()),
@@ -452,15 +446,12 @@ pub(crate) fn actual(
             view(phase, || Ok(sprite_view(&video.batch.registers)), regs)?,
         ),
     ]);
-    if entry == super::Entry::Suspended {
-        fields.extend(actual_picture(
-            state,
-            video,
-            (&live, &objects.colours),
-            out,
-        )?);
-    }
-    Ok(fields)
+    let picture = if entry == super::Entry::Suspended {
+        actual_picture(state, video, (&live, &objects.colours), out)?
+    } else {
+        Vec::new()
+    };
+    Ok(fields.into_iter().chain(picture).collect())
 }
 
 struct PublishedObjects<'a> {
@@ -933,7 +924,7 @@ pub(crate) fn expected(
             current: flow,
         },
     )?;
-    let mut fields = Vec::from([
+    let recorded = Vec::from([
         field("scene", shape),
         field("room", room),
         field("frozen-clock", digits(ram)?.to_le_bytes().into()),
@@ -950,13 +941,16 @@ pub(crate) fn expected(
             )?,
         ),
     ]);
-    if entry == super::Entry::Suspended {
+    let picture = if entry == super::Entry::Suspended {
         let preceding_work = match station {
             StationProgress::Dispatched => None,
             StationProgress::InShaft | StationProgress::AtStation => Some(prior),
         };
-        fields.extend(expected_picture(preceding_work, boundary, &live)?);
-    }
+        expected_picture(preceding_work, boundary, &live)?
+    } else {
+        Vec::new()
+    };
+    let fields: Vec<Observation> = recorded.into_iter().chain(picture).collect();
     Ok(ExpectedCut {
         semantics: fields.iter().take(3).cloned().collect(),
         semantic_count: 3,
