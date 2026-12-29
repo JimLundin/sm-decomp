@@ -232,6 +232,7 @@ pub fn play_scheduled(
     )
 }
 
+#[derive(Clone)]
 struct ReplaySpan {
     row: String,
     start: u64,
@@ -304,7 +305,15 @@ fn play_seeded(
         Route::Zebes => zebes::play(rows, &sources.rom, &span.row, span.seeded_from_start(seed)),
         Route::Explosion => explosion::play(rows, &sources.rom, seed, span),
         Route::Flight => flight::play(rows, &sources.rom, &seed, span),
-        Route::Intro(part) => intro::play(rows, &sources.rom, part, intro::Origin { span, seed }),
+        Route::Intro(part) => intro::play(
+            rows,
+            &sources.rom,
+            part,
+            intro::Origin {
+                span: span.clone(),
+                seed,
+            },
+        ),
         Route::Ordinary => play_ordinary(sources, rows, span, seed),
     }
 }
