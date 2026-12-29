@@ -152,19 +152,14 @@ fn the_escape_refuses_the_shafts_overlay_and_leaves_state_as_it_was() {
     assert_eq!(escaping, before);
 }
 
-#[test]
-fn a_player_refusal_leaves_the_staged_door_turn_uncommitted() {
-    use crate::production::played::Frame;
-    use crate::production::played::room_video::RoomVideo;
-    use session::progress::Progress;
-
+fn other_suit_room() -> crate::production::played::State {
     let staged = state_at_stage(
         Vec::from([opening_ends(DoorPlacement::NearSamus)]),
         Stage::Escape,
     );
     let samus = staged.samus;
     let figure = samus.figure;
-    let mut room = crate::production::played::State {
+    crate::production::played::State {
         samus: player::State {
             figure: player::appearance::Figure {
                 sprite: player::pose::Sprite::OtherSuit,
@@ -173,20 +168,34 @@ fn a_player_refusal_leaves_the_staged_door_turn_uncommitted() {
             ..samus
         },
         ..staged
-    };
+    }
+}
+
+#[test]
+fn a_player_refusal_leaves_the_staged_door_turn_uncommitted() {
+    use crate::production::played::frame::RoomTurnFrame;
+    use crate::production::played::room_video::RoomVideo;
+    use crate::production::played::{Frame, PictureSinks};
+    use session::progress::Progress;
+
+    let mut room = other_suit_room();
     let mut video = RoomVideo::default();
     let mut clock = clock();
     let mut progress = Progress::default();
     let before = (room.clone(), video.clone(), clock, progress.clone());
-    let received = room.step(
-        (&mut video, &mut clock, &mut progress),
-        Frame {
+    let received = room.step(RoomTurnFrame {
+        room_video: &mut video,
+        clock: &mut clock,
+        progress: &mut progress,
+        turn: Frame {
             inputs: &inputs(types::Buttons::default()),
             passing: &passing(),
             hud: &hud_frame(),
         },
-        (&content(), &rules()),
-    );
+        content: &content(),
+        rules: &rules(),
+        sinks: PictureSinks::ENCODE,
+    });
     assert_eq!(
         received,
         Err(Fault::Player(player::Unplayed::Clip(before.0.samus.figure)))

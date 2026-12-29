@@ -1,4 +1,4 @@
-use super::passage::{Passing, Timing};
+use super::passage::Passing;
 use super::{Content, Fault, Outputs, Rules, frame};
 use crate::exact::encode::room::shaft::ObjectUpload;
 use crate::production::played::room_video::RoomVideo;
@@ -90,111 +90,136 @@ struct GraphicsCut {
 impl super::State {
     pub(super) fn prepare(
         &mut self,
-        (room_video, clock, progress): (&mut RoomVideo, &mut frame::State, &Progress),
-        passing: &Passing,
-        (content, rules, display): (&Content, &Rules, super::RoomDisplay),
+        frame: &mut frame::RoomTurnFrame<'_>,
     ) -> Result<Outputs, Fault> {
-        let news = news(passing.admitted.start);
-        if !passing.timing.work_done.is_ready() && news != types::Set::default() {
-            return Err(Fault::ArrivalNews);
-        }
+        let passing = frame.turn.passing;
+        let display = frame.sinks.display;
         let mut arrival = self.arrival.arrival;
-        let report = if passing.timing.work_done.is_ready() {
-            Some(
-                Self::arrival_scene(progress, content, &self.palette.target, rules).step(
-                    &mut arrival,
-                    news,
-                    &content.owner_sets,
-                ),
-            )
-        } else {
-            None
-        };
+        let report = self.arrival_report(&mut arrival, frame)?;
         let status_bar_up = report.as_ref().and_then(|hud| hud.status_bar_up.as_ref());
         let opening = status_bar_up
-            .map(|_| self.new_file_hud((*clock, progress), content, rules))
+            .map(|_| self.new_file_hud(frame))
             .transpose()?;
         if report.iter().any(|update| update.arrival.is_some())
             && arrival.status_bar != StatusBarWait::Up
         {
             return Err(Fault::HudStartup);
         }
-        self.prepare_graphics(
-            room_video,
-            GraphicsCut {
-                readiness: passing.admitted.start,
-                work: passing.timing.work_done,
-                display,
-            },
-            content,
-        )?;
-        if let Some(active) = &opening {
-            room_video.opening_hud(active, display)?;
-        }
-        display.stage(|| room_video.video.publish_oam(passing.timing.publishes));
+        self.publish_arrival_video(frame, opening.as_ref())?;
         self.arrival.arrival = arrival;
         if let Some(up) = status_bar_up {
             self.palette.target.clone_from(&up.goal);
         }
-        let upper_row = opening.map(|visible| {
-            let state = visible.state;
-            self.hud = hud::HudState {
-                explored: self.hud.explored,
-                ..state
-            };
-            visible.upper_row
-        });
+        let upper_row = opening.map(|visible| self.show_opening(visible));
         if let Some(arrived) = report.and_then(|passage| passage.arrival) {
-            let samus = &mut self.samus.movement;
-            samus.position = types::Pair {
-                x: types::fixed(arrived.place.x, 0),
-                y: types::fixed(arrived.place.y, 0),
-            };
-            samus.pose.facing = arrived.facing;
-            self.station.pad_and_cover =
-                PadAndCover::arrival(arrived.place, &rules.ceres).pad_and_cover;
-            self.palette.current = arrived.colours;
-            display.stage(|| self.prepare_room_palette(room_video, passing.timing));
+            self.place_arrival(arrived, frame.rules);
+            display.stage(|| self.prepare_room_palette(frame.room_video, passing.timing));
         }
         let doors = rooms::doors::Report {
             finishing: passing.timing.work_done.finishing(),
             ..rooms::doors::Report::play()
         };
-        self.arrival.prepare_frame(clock, passing, doors.finishing);
+        self.arrival
+            .prepare_frame(frame.clock, passing, doors.finishing);
         Ok(Outputs {
             opening_hud: upper_row,
             ..Outputs::quiet(doors)
         })
     }
 
-    fn new_file_hud(
+    fn publish_arrival_video(
         &self,
-        (clock, progress): (frame::State, &Progress),
-        content: &Content,
-        rules: &Rules,
-    ) -> Result<hud::NewFileHud, Fault> {
+        frame: &mut frame::RoomTurnFrame<'_>,
+        opening: Option<&hud::NewFileHud>,
+    ) -> Result<(), Fault> {
+        let passing = frame.turn.passing;
+        let display = frame.sinks.display;
+        self.prepare_graphics(
+            frame.room_video,
+            GraphicsCut {
+                readiness: passing.admitted.start,
+                work: passing.timing.work_done,
+                display,
+            },
+            frame.content,
+        )?;
+        if let Some(active) = opening {
+            frame.room_video.opening_hud(active, display)?;
+        }
+        display.stage(|| frame.room_video.video.publish_oam(passing.timing.publishes));
+        Ok(())
+    }
+
+    fn arrival_report(
+        &self,
+        arrival: &mut ArrivalState,
+        frame: &frame::RoomTurnFrame<'_>,
+    ) -> Result<Option<scenes::arrival::ArrivalReport>, Fault> {
+        let passing = frame.turn.passing;
+        let content = frame.content;
+        let news = news(passing.admitted.start);
+        if !passing.timing.work_done.is_ready() && news != types::Set::default() {
+            return Err(Fault::ArrivalNews);
+        }
+        let report = if passing.timing.work_done.is_ready() {
+            Some(
+                Self::arrival_scene(frame.progress, content, &self.palette.target, frame.rules)
+                    .step(arrival, news, &content.owner_sets),
+            )
+        } else {
+            None
+        };
+        Ok(report)
+    }
+
+    const fn show_opening(&mut self, visible: hud::NewFileHud) -> hud::UpperRow {
+        let state = visible.state;
+        self.hud = hud::HudState {
+            explored: self.hud.explored,
+            ..state
+        };
+        visible.upper_row
+    }
+
+    fn place_arrival(&mut self, arrived: scenes::arrival::Arrival, rules: &Rules) {
+        let samus = &mut self.samus.movement;
+        samus.position = types::Pair {
+            x: types::fixed(arrived.place.x, 0),
+            y: types::fixed(arrived.place.y, 0),
+        };
+        samus.pose.facing = arrived.facing;
+        self.station.pad_and_cover =
+            PadAndCover::arrival(arrived.place, &rules.ceres).pad_and_cover;
+        self.palette.current = arrived.colours;
+    }
+
+    fn new_file_hud(&self, frame: &frame::RoomTurnFrame<'_>) -> Result<hud::NewFileHud, Fault> {
+        let content = frame.content;
         let (opening, preview) = content.opening_hud.as_ref().ok_or(Fault::HudStartup)?;
         Ok(hud::HudState::new_file(
             hud::HudLook {
-                rules: &rules.hud,
+                rules: &frame.rules.hud,
                 pictures: &content.hud,
             },
             hud::OpeningHud {
                 opening,
                 preview,
-                frame: clock.count,
+                frame: frame.clock.count,
             },
             self.health.energy.whole,
-            &progress.inventory.supplies,
+            &frame.progress.inventory.supplies,
         ))
     }
 
     pub(super) fn after_play(
         &mut self,
-        (room_video, timing, display): (&mut RoomVideo, Timing, super::RoomDisplay),
-        progress: &Progress,
-        (content, rules): (&Content, &Rules),
+        work: &mut frame::RoomTurnFrame<'_>,
     ) -> Result<Option<Mode>, Fault> {
+        let timing = work.turn.passing.timing;
+        let display = work.sinks.display;
+        let progress: &Progress = work.progress;
+        let content = work.content;
+        let rules = work.rules;
         if self.arrival.arrival.stage != ArrivalStage::FadingIn {
             return Ok(None);
         }
@@ -206,13 +231,13 @@ impl super::State {
         );
         let mode = scene_mode::arrival_mode(report.stage)?;
         crate::exact::encode::light::carry_room_publication(
-            room_video,
+            work.room_video,
             report.brightness,
             timing.publishes,
         );
         display.stage(|| {
             crate::exact::encode::light::held_or_published(
-                &mut room_video.video,
+                &mut work.room_video.video,
                 report.brightness,
                 timing.publishes,
             );

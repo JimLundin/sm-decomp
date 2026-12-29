@@ -13,19 +13,19 @@ fn frame_of_play(
     hud: &HudFrame,
 ) -> FrameOutputs {
     let outputs = state
-        .step(
-            (
-                &mut RoomVideo::default(),
-                &mut clock,
-                &mut session::progress::Progress::default(),
-            ),
-            crate::production::played::Frame {
+        .step(crate::production::played::frame::RoomTurnFrame {
+            room_video: &mut RoomVideo::default(),
+            clock: &mut clock,
+            progress: &mut session::progress::Progress::default(),
+            turn: crate::production::played::Frame {
                 inputs: &inputs(types::Buttons::default()),
                 passing: &passing(),
                 hud,
             },
-            (&content(), &rules()),
-        )
+            content: &content(),
+            rules: &rules(),
+            sinks: crate::production::played::PictureSinks::ENCODE,
+        })
         .unwrap();
     outputs.hud.unwrap()
 }

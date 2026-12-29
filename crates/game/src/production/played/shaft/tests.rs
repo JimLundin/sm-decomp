@@ -1,8 +1,9 @@
 use super::{EscapeShaft, TiltSample};
+use crate::production::played::frame::RoomTurnFrame;
 use crate::production::played::tests::{
     clock, content, hud_frame, inputs, passing, play, play_with, rules, set_station_head, state,
 };
-use crate::production::played::{Content, Fault, Frame, Outputs};
+use crate::production::played::{Content, Fault, Frame, Outputs, PictureSinks};
 use crate::production::tests::fixtures;
 use crate::production::{AdmissionFault, RoomAdmission, RoomSnapshot};
 use actors::population::roster::HeadActor;
@@ -309,15 +310,19 @@ fn advance_shaft(
         },
         ..ready
     };
-    room.step(
-        (video, time, progress),
-        Frame {
+    room.step(RoomTurnFrame {
+        room_video: video,
+        clock: time,
+        progress,
+        turn: Frame {
             inputs: &inputs(types::Buttons::default()),
             passing: &passage,
             hud: &hud_frame(),
         },
-        (admission.content(), admission.rules()),
-    )
+        content: admission.content(),
+        rules: admission.rules(),
+        sinks: PictureSinks::ENCODE,
+    })
 }
 
 #[test]

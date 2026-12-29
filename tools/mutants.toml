@@ -1034,38 +1034,18 @@ case = "chain-any-0007-E06B/0-258"
 name = "played-return-passage-drops-carried-position"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''        let play::PassageSamples {
+before = '''        let PassageDraw {
             drawn,
             pad: pad_and_cover,
             hud: out_of_play,
-        } = play::passage_samples(
-            &mut frame::PassageReceivers {
-                state: self,
-                visit,
-                pad_program: &content.pad_program,
-                held: JumpButton::of(inputs.held),
-                rules,
-            },
-            self.samus.clone(),
-            &exports,
-        );'''
+        } = self.passage_samples(&work, visit, &exports);'''
 after = '''        let intended_position = exports.scene.her;
         exports.scene.her = self.samus.movement.position;
-        let play::PassageSamples {
+        let PassageDraw {
             drawn,
             pad: pad_and_cover,
             hud: out_of_play,
-        } = play::passage_samples(
-            &mut frame::PassageReceivers {
-                state: self,
-                visit,
-                pad_program: &content.pad_program,
-                held: JumpButton::of(inputs.held),
-                rules,
-            },
-            self.samus.clone(),
-            &exports,
-        );
+        } = self.passage_samples(&work, visit, &exports);
         exports.scene.her = intended_position;'''
 case = "chain-any-0006-E0B5/1698-1781"
 
@@ -1108,7 +1088,7 @@ name = "played-status-bar-omits-opening-picture"
 rule = "screens-arrival/TheStatusBarGoesUp"
 responsibility = "played"
 file = "crates/game/src/production/played/arrival.rs"
-before = "            room_video.opening_hud(active, display)?;"
+before = "            frame.room_video.opening_hud(active, display)?;"
 after = "            let _ = active;"
 case = "any-ceres-arrival/0-222"
 
@@ -1117,8 +1097,8 @@ name = "played-opening-hud-uses-a-later-clock"
 rule = "interface-hud/HerBlink"
 responsibility = "played"
 file = "crates/game/src/production/played/arrival.rs"
-before = "                frame: clock.count,"
-after = "                frame: hud::FrameCount(clock.count.0.wrapping_add(8)),"
+before = "                frame: frame.clock.count,"
+after = "                frame: hud::FrameCount(frame.clock.count.0.wrapping_add(8)),"
 case = "any-fly-to-ceres/0-1437"
 
 [[fault]]
@@ -1343,12 +1323,12 @@ responsibility = "played"
 file = "crates/game/src/production/played.rs"
 before = '''        let visit = play::passage_jump_history(
             &self.passage.doors,
-            passing.timing.work_begun,
+            work.turn.passing.timing.work_begun,
             &exports.report,
         );'''
 after = '''        let visit = play::passage_jump_history(
             &self.passage.doors,
-            if passing.timing.work_done.is_ready() { session::modes::WorkStart::Began } else { session::modes::WorkStart::Continues },
+            if work.turn.passing.timing.work_done.is_ready() { session::modes::WorkStart::Began } else { session::modes::WorkStart::Continues },
             &exports.report,
         );'''
 case = "chain-any-0009-DFD7/0-330"
@@ -1399,7 +1379,7 @@ case = "chain-any-0010-DF8D/0-518"
 name = "played-active-jump-latch-omitted"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''let jump = JumpButton::of(turn.inputs.held);
+before = '''let jump = JumpButton::of(work.turn.inputs.held);
         self.samus.played(selected.movement, &her, jump);'''
 after = '''let jump = self.samus.last_draw_jump;
         self.samus.played(selected.movement, &her, jump);'''
@@ -2540,16 +2520,16 @@ case = "audio-sender/shaft-bursts"
 name = "shaft-sound-service-before-offer"
 responsibility = "audio-sender"
 file = "crates/game/src/production/played.rs"
-before = '''        let Suit::Power = turn.inputs.items.suit() else {
+before = '''        let Suit::Power = work.turn.inputs.items.suit() else {
             return Err(Fault::Suit);
         };'''
-after = '''        let Suit::Power = turn.inputs.items.suit() else {
+after = '''        let Suit::Power = work.turn.inputs.items.suit() else {
             return Err(Fault::Suit);
         };
         let mut early = admitted.clone();
         if let play::RoomSoundService::Ambient(reply) = early.audio.service {
             early.audio.service = play::RoomSoundService::All(sound::EffectService::Withheld);
-            let mut sender = self.effect_sender(content)?;
+            let mut sender = self.effect_sender(work.content)?;
             sender.apply(&[sound::SenderWork::Service { group: sound::SoundGroup::Ambient, reply }]).map_err(Fault::Sound)?;
             self.sender = sender.into_state();
         }
@@ -2827,8 +2807,8 @@ name = "played-hud-capacity-not-inventory"
 rule = "interface-hud/EnergyGauge"
 responsibility = "played"
 file = "crates/game/src/production/played/arrival.rs"
-before = "&progress.inventory.supplies,"
-after = "&types::supplies::Supplies { energy_capacity: types::WholeEnergy::new(progress.inventory.supplies.energy_capacity.get().wrapping_add(1)).unwrap_or(types::WholeEnergy::MAX), ..progress.inventory.supplies },"
+before = "&frame.progress.inventory.supplies,"
+after = "&types::supplies::Supplies { energy_capacity: types::WholeEnergy::new(frame.progress.inventory.supplies.energy_capacity.get().wrapping_add(1)).unwrap_or(types::WholeEnergy::MAX), ..frame.progress.inventory.supplies },"
 case = "any-power-on/0-9000"
 
 [[fault]]

@@ -123,7 +123,7 @@ pub(super) fn draw(mut random: shared_random::RandomSequence) -> shared_random::
     random
 }
 
-pub(super) struct RoomTurnFrame<'a> {
+pub struct RoomTurnFrame<'a> {
     pub room_video: &'a mut RoomVideo,
     pub clock: &'a mut State,
     pub progress: &'a mut Progress,
@@ -143,12 +143,8 @@ impl play::RoomWork for RoomWork<'_> {
     type Refusal = Fault;
 
     fn preparation(self) -> Result<Self::Outcome, Self::Refusal> {
-        let frame = self.frame;
-        self.state.prepare(
-            (frame.room_video, frame.clock, frame.progress),
-            frame.turn.passing,
-            (frame.content, frame.rules, frame.sinks.display),
-        )
+        let mut frame = self.frame;
+        self.state.prepare(&mut frame)
     }
 
     fn passage(self) -> Result<Self::Outcome, Self::Refusal> {

@@ -451,11 +451,15 @@ pub(super) fn advance_room(
         display: cut.pictures.display,
     };
     let mut output = room
-        .step_with_picture_sinks(
-            (video, clock, progress),
-            cut.frame,
-            (content, rules, cut.pictures),
-        )
+        .step(played::frame::RoomTurnFrame {
+            room_video: video,
+            clock,
+            progress,
+            turn: cut.frame,
+            content,
+            rules,
+            sinks: cut.pictures,
+        })
         .map_err(played_fault)?;
     if let Some(published) = cartridge.filter(|_| timing.is_publishing()) {
         let receipt = published.arrival_published(&content.cartridge_format);
