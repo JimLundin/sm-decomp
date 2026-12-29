@@ -117,8 +117,8 @@ fn phase(mode: Getaway) -> Result<Observation, Outcome> {
     Observation::encoded("movement.getaway-phase", &mode)
 }
 
-fn appearance_fields(fields: Vec<Observation>) -> Vec<Observation> {
-    fields.into_iter().filter(is_appearance_field).collect()
+fn appearance_fields(fields: Vec<Observation>) -> impl Iterator<Item = Observation> {
+    fields.into_iter().filter(is_appearance_field)
 }
 
 fn is_appearance_field(obs: &Observation) -> bool {
