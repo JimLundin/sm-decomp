@@ -134,21 +134,22 @@ impl State {
         sink: super::RidleyBodySink,
     ) -> Result<Spans, Fault> {
         if sampled.is_none() && samus.is_none() {
-            return Ok(Spans::default());
+            Ok(Spans::default())
+        } else {
+            let OrdinaryActorDraws { early, body, late } = sampled.unwrap_or_default();
+            room_video.begin_ordinary_sprites();
+            let early_door = write_all(&mut room_video.video.batch, &early)?;
+            let visible = samus
+                .map(|figure| room_video.append_ordinary_body(figure))
+                .transpose()?;
+            let batch = &mut room_video.video.batch;
+            sink.write(batch, &body).map_err(Fault::Sprites)?;
+            let late_door = write_all(batch, &late)?;
+            Ok(Spans {
+                samus: visible,
+                door: late_door.or(early_door),
+            })
         }
-        let OrdinaryActorDraws { early, body, late } = sampled.unwrap_or_default();
-        room_video.begin_ordinary_sprites();
-        let early_door = write_all(&mut room_video.video.batch, &early)?;
-        let visible = samus
-            .map(|figure| room_video.append_ordinary_body(figure))
-            .transpose()?;
-        let batch = &mut room_video.video.batch;
-        sink.write(batch, &body).map_err(Fault::Sprites)?;
-        let late_door = write_all(batch, &late)?;
-        Ok(Spans {
-            samus: visible,
-            door: late_door.or(early_door),
-        })
     }
 }
 
