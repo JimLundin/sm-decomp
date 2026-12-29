@@ -48,4 +48,4 @@
 "const BLOCK_PIXELS" = { "16" = 1 }
 "const MAX_GRID_DIMENSION" = { "255" = 1 }
 "const MAX_SAFE_RADIUS" = { "120" = 1 }
-"const SPEED_UNITS_PER_PIXEL" = { "256" = 1 }
+"const SPEED_PER_PIXEL" = { "256" = 1 }
