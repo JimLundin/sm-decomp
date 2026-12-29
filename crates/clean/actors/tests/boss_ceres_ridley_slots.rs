@@ -284,7 +284,7 @@ fn the_family_refuses_an_unadmitted_population() {
                 &colour_sets(),
                 &door_fixture::reference()
             )
-            .map(|answer| answer.placement.actors.occupied().count()),
+            .map(|answer| answer.placement.actors.occupied().len()),
             None,
             "{name}"
         );
@@ -340,7 +340,12 @@ fn the_family_admits_a_full_dense_population() {
             &door_fixture::reference(),
         )
         .expect("a valid dense roster is admitted");
-        let slots: Vec<Slot> = placement.actors.occupied().map(|(at, _)| at).collect();
+        let slots: Vec<Slot> = placement
+            .actors
+            .occupied()
+            .into_iter()
+            .map(|(at, _)| at)
+            .collect();
         assert_eq!(
             slots,
             ascending(count),
@@ -543,7 +548,7 @@ fn the_walls_join_together_when_two_slots_are_free() {
         "new walls wait for the next pass"
     );
     let pair = walls();
-    let tail = Vec::from_iter(actors.occupied().skip(occupants));
+    let tail = Vec::from_iter(actors.occupied().into_iter().skip(occupants));
     assert_eq!(
         tail,
         [
@@ -562,10 +567,11 @@ fn neither_wall_joins_when_one_slot_is_free() {
     let frame = advance(&mut actors, start()).station;
     assert_eq!(frame.turns.first().and_then(ActorTurn::placed), None);
     assert_eq!(frame.goal, None);
-    assert_eq!(actors.occupied().count(), occupants);
+    assert_eq!(actors.occupied().len(), occupants);
     assert_eq!(
         actors
             .doors()
+            .into_iter()
             .position(|door| door.kind() != DoorKind::Door),
         None
     );
@@ -783,6 +789,7 @@ fn vent_turns_use_their_slots_among_other_actors() {
     assert_eq!(
         actors
             .mounted_vents()
+            .into_iter()
             .map(|(slot, _)| slot)
             .collect::<Vec<_>>(),
         [slot(4)]
@@ -954,7 +961,7 @@ fn check_full_rosters() {
     for roster in admitted {
         let saved = toml::to_string(&roster).unwrap();
         let restored: StationActors = toml::from_str(&saved).unwrap();
-        assert_eq!(restored.occupied().count(), STATION_SLOTS, "{roster:?}");
+        assert_eq!(restored.occupied().len(), STATION_SLOTS, "{roster:?}");
     }
 }
 
@@ -965,7 +972,7 @@ fn a_saved_roster_the_slots_cannot_hold_is_refused() {
         assert_eq!(
             toml::from_str::<StationActors>(&saved)
                 .ok()
-                .map(|actors| actors.occupied().count()),
+                .map(|actors| actors.occupied().len()),
             None,
             "{roster:?}"
         );
@@ -980,7 +987,7 @@ fn a_saved_roster_the_slots_cannot_hold_is_refused() {
         assert_eq!(
             toml::from_str::<StationActors>(incompatible)
                 .ok()
-                .map(|actors| actors.occupied().count()),
+                .map(|actors| actors.occupied().len()),
             None,
             "{incompatible}"
         );

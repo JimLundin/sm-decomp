@@ -13,7 +13,7 @@ use super::{Content, Fault, State, station::Enemies};
 use crate::state::video::NmiBatch;
 
 fn door_beside(actors: &StationActors, program: &actors::door::DoorProgram) -> Option<Pair<Px>> {
-    let RoomActor::Door(door) = actors.room_actors().next()? else {
+    let RoomActor::Door(door) = actors.room_actors().into_iter().next()? else {
         return None;
     };
     door.position_beside_ridley(program)

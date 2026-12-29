@@ -514,13 +514,9 @@ impl ActorsFrame {
 }
 
 #[must_use]
-pub fn blocking(
-    doors: impl IntoIterator<Item = CeresDoor>,
-    rules: &Rules,
-    program: &DoorProgram,
-) -> Vec<Hitbox> {
+pub fn blocking(doors: &[CeresDoor], rules: &Rules, program: &DoorProgram) -> Vec<Hitbox> {
     doors
-        .into_iter()
+        .iter()
         .filter_map(|door| door.blocking(rules, program))
         .collect()
 }
@@ -611,7 +607,8 @@ impl StationActors {
         Slots::<StationActor, STATION_SLOTS>::slot(ordinal)
     }
 
-    pub fn occupied(&self) -> impl DoubleEndedIterator<Item = (Slot, &StationActor)> {
+    #[must_use]
+    pub fn occupied(&self) -> Vec<(Slot, &StationActor)> {
         self.slots.occupied()
     }
 
@@ -689,7 +686,7 @@ impl StationActors {
 
     #[must_use]
     pub fn is_contact_needed(&self) -> bool {
-        self.last_ridley().is_some() || self.overlay().is_some() || self.vents().next().is_some()
+        self.last_ridley().is_some() || self.overlay().is_some() || !self.vents().is_empty()
     }
 
     #[must_use]
@@ -703,7 +700,7 @@ impl StationActors {
     }
 
     fn can_mount_vents(&self, stage: Stage, rotation: Option<&ShaftRotation>) -> bool {
-        self.mounted_vents().next().is_none() || (stage == Stage::Escape && rotation.is_some())
+        self.mounted_vents().is_empty() || (stage == Stage::Escape && rotation.is_some())
     }
 
     fn can_light_unrotated(&self, stage: Stage) -> bool {
@@ -726,34 +723,51 @@ impl StationActors {
         Some(overlay)
     }
 
-    pub fn room_actors(&self) -> impl Iterator<Item = &RoomActor> {
-        self.occupied().filter_map(|(_, actor)| match actor {
-            StationActor::Room(room) => Some(room),
-            StationActor::Head(_) => None,
-        })
+    #[must_use]
+    pub fn room_actors(&self) -> Vec<&RoomActor> {
+        self.occupied()
+            .into_iter()
+            .filter_map(|(_, actor)| match actor {
+                StationActor::Room(room) => Some(room),
+                StationActor::Head(_) => None,
+            })
+            .collect()
     }
 
-    pub fn doors(&self) -> impl Iterator<Item = &CeresDoor> {
-        self.room_actors().filter_map(|actor| match actor {
-            RoomActor::Door(door) => Some(door),
-            RoomActor::Vent(_) | RoomActor::MountedVent(_) => None,
-        })
+    #[must_use]
+    pub fn doors(&self) -> Vec<&CeresDoor> {
+        self.room_actors()
+            .into_iter()
+            .filter_map(|actor| match actor {
+                RoomActor::Door(door) => Some(door),
+                RoomActor::Vent(_) | RoomActor::MountedVent(_) => None,
+            })
+            .collect()
     }
 
-    pub fn vents(&self) -> impl Iterator<Item = &Vent> {
-        self.room_actors().filter_map(|actor| match actor {
-            RoomActor::Vent(vent) | RoomActor::MountedVent(MountedVent { vent, .. }) => Some(vent),
-            RoomActor::Door(_) => None,
-        })
+    #[must_use]
+    pub fn vents(&self) -> Vec<&Vent> {
+        self.room_actors()
+            .into_iter()
+            .filter_map(|actor| match actor {
+                RoomActor::Vent(vent) | RoomActor::MountedVent(MountedVent { vent, .. }) => {
+                    Some(vent)
+                }
+                RoomActor::Door(_) => None,
+            })
+            .collect()
     }
 
-    pub fn mounted_vents(&self) -> impl Iterator<Item = (Slot, &MountedVent)> {
-        self.occupied().filter_map(|(at, actor)| match actor {
-            StationActor::Room(RoomActor::MountedVent(vent)) => Some((at, vent)),
-            StationActor::Head(_) | StationActor::Room(RoomActor::Door(_) | RoomActor::Vent(_)) => {
-                None
-            }
-        })
+    #[must_use]
+    pub fn mounted_vents(&self) -> Vec<(Slot, &MountedVent)> {
+        self.occupied()
+            .into_iter()
+            .filter_map(|(at, actor)| match actor {
+                StationActor::Room(RoomActor::MountedVent(vent)) => Some((at, vent)),
+                StationActor::Head(_)
+                | StationActor::Room(RoomActor::Door(_) | RoomActor::Vent(_)) => None,
+            })
+            .collect()
     }
 
     #[must_use]
@@ -772,18 +786,25 @@ impl StationActors {
 
     #[must_use]
     pub fn blocking(&self, rules: &Rules, program: &DoorProgram) -> Vec<Hitbox> {
-        blocking(self.doors().copied(), rules, program)
+        blocking(
+            &Vec::from_iter(self.doors().into_iter().copied()),
+            rules,
+            program,
+        )
     }
 
     #[must_use]
     pub fn can_restore_doors(&self, program: &DoorProgram) -> bool {
         self.doors()
+            .into_iter()
             .all(|door| program.can_admit(door.variant, door.cursor))
     }
 
     #[must_use]
     pub fn can_restore_vents(&self, programs: &VentPrograms) -> bool {
-        self.vents().all(|vent| vent.restore(programs).is_some())
+        self.vents()
+            .into_iter()
+            .all(|vent| vent.restore(programs).is_some())
     }
 
     #[must_use]
@@ -840,7 +861,7 @@ impl StationActors {
             free,
         };
         candidate.slots.take_turns(|at, mut actor| Turned {
-            arrivals: offer.visit(at, &mut actor).into_iter().flatten(),
+            arrivals: offer.visit(at, &mut actor).into_iter().flatten().collect(),
             stays: Some(actor),
         });
         match offer.status {
@@ -853,7 +874,7 @@ impl StationActors {
     }
 
     pub fn leave(&mut self) {
-        self.slots.replace([]);
+        self.slots.replace(Vec::new());
     }
 
     #[must_use]
@@ -887,7 +908,7 @@ impl From<StationActors> for SavedRoster {
     fn from(actors: StationActors) -> Self {
         Self {
             head: actors.head().copied(),
-            rest: actors.room_actors().copied().collect(),
+            rest: actors.room_actors().into_iter().copied().collect(),
         }
     }
 }

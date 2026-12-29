@@ -264,7 +264,7 @@ fn advance(
     cut: u64,
 ) -> Result<player::movement::Outcome, Outcome> {
     let blocking = actors::population::roster::blocking(
-        input.doors.iter().copied(),
+        &input.doors,
         &content.door_rules,
         content.door_program,
     );

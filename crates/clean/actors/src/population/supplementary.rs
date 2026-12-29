@@ -49,8 +49,12 @@ impl SupplementaryActors {
         }
     }
 
-    pub fn occupants(&self) -> impl Iterator<Item = SupplementaryActor> + '_ {
-        self.shutters.occupants().map(SupplementaryActor::Shutter)
+    #[must_use]
+    pub fn occupants(&self) -> Vec<SupplementaryActor> {
+        self.shutters
+            .occupants()
+            .map(SupplementaryActor::Shutter)
+            .collect()
     }
 
     #[must_use]

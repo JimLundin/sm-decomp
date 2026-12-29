@@ -168,7 +168,7 @@ impl Vector {
             ShaftPictureOpportunity::Prepare(preparation) => prepared_dust(preparation),
             ShaftPictureOpportunity::Hold => DustVisit::Skipped,
         };
-        let picture = opportunity.compose(self.input.contributions());
+        let picture = opportunity.compose(Vec::from_iter(self.input.contributions()));
         assert_eq!(dust_visit, self.after.dust_visit, "{} dust_visit", self.id);
         let plan = match &picture {
             ShaftPicture::Hold => PicturePlan::Hold,
@@ -205,7 +205,7 @@ fn same_row_keeps_owner_order_and_budget() {
     let timer = sprite(ShaftPictureOrder::Countdown, Drawn::Time);
     let dust = ShaftContribution::HorizontalDust(10);
     assert_eq!(
-        opportunity.compose([top, dust, timer, bottom]),
+        opportunity.compose(Vec::from([top, dust, timer, bottom])),
         ShaftPicture::Prepare(Vec::from([timer, dust, top, bottom]))
     );
 }
@@ -255,6 +255,8 @@ fn check_idle_hold() {
         OverlayVisit::Skipped,
         ElevatorAtStart::Locked,
     );
-    let draws = std::iter::from_fn::<ShaftContribution<()>, _>(|| panic!("hold requested a draw"));
-    assert_eq!(held.compose(draws), ShaftPicture::Hold);
+    assert_eq!(
+        held.compose(Vec::<ShaftContribution<()>>::new()),
+        ShaftPicture::Hold
+    );
 }

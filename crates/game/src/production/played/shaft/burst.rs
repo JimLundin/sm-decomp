@@ -179,6 +179,7 @@ impl EscapeShaft {
                 },
                 &art.clips,
             )
+            .into_iter()
             .collect())
     }
 

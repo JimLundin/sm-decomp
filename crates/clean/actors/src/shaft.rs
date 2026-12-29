@@ -139,7 +139,7 @@ impl<'figure> ActorPictures<'figure> {
         if !mounted
             .clone()
             .map(|visit| visit.slot)
-            .eq(actors.mounted_vents().map(|(at, _)| at))
+            .eq(actors.mounted_vents().into_iter().map(|(at, _)| at))
         {
             return None;
         }

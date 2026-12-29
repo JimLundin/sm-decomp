@@ -369,7 +369,7 @@ impl Enemies {
 
 impl State {
     pub fn doors(&self) -> Vec<&CeresDoor> {
-        self.actors.doors().collect()
+        self.actors.doors().into_iter().collect()
     }
 
     #[must_use]
