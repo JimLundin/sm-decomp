@@ -67,22 +67,13 @@ pub enum Cause {
     Record(String),
 }
 
-#[derive(Debug)]
-pub struct Failure {
+#[derive(Debug, thiserror::Error)]
+#[error("lsnes (pid {pid}) {cause} at step {step}: {report}")]
+pub struct EmulatorError {
     pub cause: Cause,
     pub step: u64,
     pub pid: u32,
     pub report: String,
-}
-
-impl core::fmt::Display for Failure {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(
-            f,
-            "lsnes (pid {}) {} at step {}: {}",
-            self.pid, self.cause, self.step, self.report
-        )
-    }
 }
 
 pub struct Lsnes {
@@ -893,7 +884,7 @@ impl Lsnes {
         self.disposal = SessionDirectory::Retain;
         let mut cleanup = CleanupReport::default();
         let status = stop_child(&mut self.child, &mut cleanup);
-        OracleError::Lsnes(Failure {
+        OracleError::Lsnes(EmulatorError {
             cause,
             step: self.steps,
             pid: self.child.process.id(),
