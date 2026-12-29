@@ -66,18 +66,26 @@ enum TerrainVersion {
     HallOpen,
 }
 
-#[derive(Deserialize)]
-struct Shape {
-    key: u16,
-    #[serde(flatten)]
-    form: ShapeForm,
-}
-
 #[derive(Clone, Copy, Deserialize)]
 #[serde(untagged, deny_unknown_fields)]
-enum ShapeForm {
-    Surface { depths: [u8; 16], factor: u16 },
-    Square { square: [Quarter; 4] },
+enum Shape {
+    Surface {
+        key: u16,
+        depths: [u8; 16],
+        factor: u16,
+    },
+    Square {
+        key: u16,
+        square: [Quarter; 4],
+    },
+}
+
+impl Shape {
+    const fn key(self) -> u16 {
+        match self {
+            Self::Surface { key, .. } | Self::Square { key, .. } => key,
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -122,21 +130,34 @@ enum MovementCheck {
 }
 
 #[derive(Deserialize)]
-struct Stage {
-    #[serde(flatten)]
-    action: StageAction,
-    meets: Geometry,
-    movement: MovementCheck,
+#[serde(untagged)]
+enum Stage {
+    Replace(ReplaceStage),
+    Restore(RestoreStage),
+}
+
+impl Stage {
+    fn rule(&self) -> TerrainRule {
+        match self {
+            Self::Replace(replaced) => TerrainRule {
+                movement: replaced.movement,
+                meets: replaced.meets.block(),
+            },
+            Self::Restore(restored) => TerrainRule {
+                movement: restored.movement,
+                meets: restored.meets.block(),
+            },
+        }
+    }
 }
 
 #[derive(Deserialize)]
-#[serde(untagged, deny_unknown_fields)]
-enum StageAction {
-    Replace {
-        replace: Replacement,
-        save: SaveCheck,
-    },
-    Restore(RestoreStage),
+#[serde(deny_unknown_fields)]
+struct ReplaceStage {
+    replace: Replacement,
+    save: SaveCheck,
+    meets: Geometry,
+    movement: MovementCheck,
 }
 
 #[derive(Deserialize)]
@@ -350,18 +371,18 @@ impl Terrain {
         self.shapes
             .iter()
             .rev()
-            .find(|shape| usize::from(shape.key) == slot)
-            .map(|shape| slope_shape(shape.form))
+            .find(|shape| usize::from(shape.key()) == slot)
+            .map(|&shape| slope_shape(shape))
     }
 }
 
-fn slope_shape(form: ShapeForm) -> level::slope::Shape {
-    match form {
-        ShapeForm::Surface { depths, factor } => level::slope::Shape::Surface(Surface {
+fn slope_shape(shape: Shape) -> level::slope::Shape {
+    match shape {
+        Shape::Surface { depths, factor, .. } => level::slope::Shape::Surface(Surface {
             tops: depths,
             factor,
         }),
-        ShapeForm::Square { square } => level::slope::Shape::Square(Square { quarters: square }),
+        Shape::Square { square, .. } => level::slope::Shape::Square(Square { quarters: square }),
     }
 }
 
@@ -375,7 +396,7 @@ fn load(case: &Terrain, assets: &data::assets::Content) -> Result<passage::Room,
     let slots = case
         .shapes
         .iter()
-        .map(|shape| shape.key)
+        .map(|shape| shape.key())
         .max()
         .map(usize::from)
         .unwrap()
@@ -460,17 +481,14 @@ fn run_admitted(
         live_cut: None,
     };
     for stage in &checks.stage {
-        let rule = TerrainRule {
-            movement: stage.movement,
-            meets: stage.meets.block(),
-        };
-        match &stage.action {
-            StageAction::Replace { replace, save } => replay.replace(replace, *save, rule),
-            StageAction::Restore(restored) => {
+        let rule = stage.rule();
+        match stage {
+            Stage::Replace(replaced) => replay.replace(&replaced.replace, replaced.save, rule),
+            Stage::Restore(restored) => {
                 replay.restore(load(case, assets).unwrap(), restored, rule);
             }
         }
-        replay.check_movement(&stage.action, rule.movement, &checks.movement);
+        replay.check_movement(stage, rule.movement, &checks.movement);
     }
 }
 
@@ -492,6 +510,8 @@ struct RestoreStage {
     fresh: Fresh,
     restore: RestoreCheck,
     at: [u16; 2],
+    meets: Geometry,
+    movement: MovementCheck,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -520,12 +540,12 @@ impl TerrainReplay {
         }
     }
 
-    fn check_movement(&mut self, action: &StageAction, check: MovementCheck, frame: &Movement) {
+    fn check_movement(&mut self, stage: &Stage, check: MovementCheck, frame: &Movement) {
         if matches!(check, MovementCheck::Compare) {
             let moved = movement(frame, &super::geometry(&self.room));
-            match action {
-                StageAction::Replace { .. } => self.live_cut = Some(moved),
-                StageAction::Restore(_) => assert_eq!(Some(moved), self.live_cut),
+            match stage {
+                Stage::Replace(_) => self.live_cut = Some(moved),
+                Stage::Restore(_) => assert_eq!(Some(moved), self.live_cut),
             }
         }
     }
