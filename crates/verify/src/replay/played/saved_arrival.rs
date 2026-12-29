@@ -265,7 +265,7 @@ fn saved_ceres_reaches_rooms_through_ordinary_production() -> Result<(), Outcome
     let mut rows = super::open_rows(&sources, &lock, "any-ceres-arrival").unwrap();
     let native = rows.record(1).unwrap();
     let first_upload = rows.record(2).unwrap();
-    let standard_bg3 = &first_upload.vram[0x4000..0x4800];
+    let standard_bg3 = first_upload.vram.get(0x4000..0x4800).expect("BG3 tiles");
     let imported = ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = witnesses::indexed().unwrap();
     let borrowed = Run::from_record(&native, &imported, &witnesses).unwrap();
@@ -446,7 +446,7 @@ fn boot(
     battery: &::save_files::BatteryImage,
 ) -> Production {
     let mut video = Video::default();
-    video.memory.vram.as_mut_slice()[0x7fff] = 0xbeef;
+    tests::write_words(&mut video.memory.vram, 0x7fff, &[0xbeef]);
     let world = State {
         mode: Some(ModeState::FrontEnd(Box::new(front_end::Continuation {
             state: front_end::State::AT_POWER_ON,
@@ -731,11 +731,11 @@ fn check_first_room(
 fn assert_initial_video(production: &Production, standard_bg3: &[u16]) {
     let video = production.state().video.as_ref().unwrap().image();
     assert!(
-        video.memory.vram.as_slice()[0x7fff] == 0xbeef,
+        video.memory.vram.as_slice().get(0x7fff) == Some(&0xbeef),
         "saved inherited VRAM"
     );
     assert!(
-        &video.memory.vram.as_slice()[0x4000..0x4800] == standard_bg3,
+        video.memory.vram.as_slice().get(0x4000..0x4800) == Some(standard_bg3),
         "saved first standard graphics"
     );
     assert_eq!(
