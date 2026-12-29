@@ -52,7 +52,7 @@ fn physical_parts_and_cue_aliases_belong_to_their_own_list() {
         region: upload.block(0x100).unwrap(),
         directory_end: 0x104,
     };
-    let content = clip(source_region, first, &mut resources, &mut used).unwrap();
+    let content = clip(&source_region, first, &mut resources, &mut used).unwrap();
     assert_eq!(content.parts.len(), 2);
     let first_part = content.parts.first().expect("first physical effect part");
     let second_part = content.parts.last().expect("second physical effect part");
@@ -72,13 +72,13 @@ fn physical_parts_and_cue_aliases_belong_to_their_own_list() {
 
     let duplicate = definition(SoundGroup::Contact, 2, 2);
     assert_eq!(
-        clip(source_region, duplicate, &mut resources, &mut used),
+        clip(&source_region, duplicate, &mut resources, &mut used),
         Err(cue_fault())
     );
 
     let wrong_arity = definition(SoundGroup::Contact, 1, 1);
     assert_eq!(
-        clip(source_region, wrong_arity, &mut resources, &mut Vec::new()),
+        clip(&source_region, wrong_arity, &mut resources, &mut Vec::new()),
         Err(cue_fault())
     );
 
@@ -92,7 +92,7 @@ fn physical_parts_and_cue_aliases_belong_to_their_own_list() {
     let broken = parsed.block(0x100).unwrap();
     assert_eq!(
         clip(
-            CueLibrary {
+            &CueLibrary {
                 region: broken,
                 ..source_region
             },
@@ -137,7 +137,7 @@ fn cue_directory_slots_cannot_supply_part_lists() {
     let cue = definition(SoundGroup::Action, 1, 1);
     assert_eq!(
         clip(
-            CueLibrary {
+            &CueLibrary {
                 region,
                 directory_end: 0x10c
             },
