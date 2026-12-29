@@ -319,15 +319,14 @@ fn restore(fresh: &mut RoomCells, saved: &str) {
 }
 
 impl DoorsRow {
-    fn placements(&self) -> Vec<&PlacementRow> {
+    fn placements(&self) -> impl Iterator<Item = &PlacementRow> {
         self.placements
             .iter()
             .filter(|row| row.version == self.version)
-            .collect()
     }
 
     fn content(&self) -> RoomContent {
-        let exits = self.placements().into_iter().map(PlacementRow::declaration);
+        let exits = self.placements().map(PlacementRow::declaration);
         RoomContent {
             doors: DoorExits::new(exits.collect()).unwrap(),
             ..RoomContent::default()
@@ -338,7 +337,6 @@ impl DoorsRow {
         let mut cells = empty(self.size);
         let footprints = self
             .placements()
-            .into_iter()
             .flat_map(|row| row.footprint.iter().copied().map(|at| row.stamp(at)))
             .collect::<Vec<DoorStamp>>();
         cells.place_doors(&footprints).unwrap();
@@ -346,9 +344,7 @@ impl DoorsRow {
     }
 
     fn placement_at(&self, at: VectorPoint<u16>) -> Option<&PlacementRow> {
-        self.placements()
-            .into_iter()
-            .find(|row| row.footprint.contains(&at))
+        self.placements().find(|row| row.footprint.contains(&at))
     }
 
     fn expected_contact(&self, at: VectorPoint<u16>, answer: Option<&ContactRow>) -> DoorContact {
@@ -380,7 +376,7 @@ impl DoorsRow {
     }
 
     fn check_unlisted(&self, cells: &RoomCells, content: &RoomContent) {
-        let door = self.placements().into_iter().next().unwrap();
+        let door = self.placements().next().unwrap();
         let key = door.key;
         let &first = door
             .footprint

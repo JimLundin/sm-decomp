@@ -159,14 +159,11 @@ fn vectors() -> vector_file::NonEmpty<Vector> {
 
 fn room_vectors(
     vectors: &vector_file::NonEmpty<Vector>,
-) -> Vec<&Case<CollisionGrid, Option<Opening>, Show>> {
-    vectors
-        .iter()
-        .filter_map(|vector| match vector {
-            Vector::Room(case) => Some(case),
-            Vector::Placement(_) => None,
-        })
-        .collect()
+) -> impl Iterator<Item = &Case<CollisionGrid, Option<Opening>, Show>> {
+    vectors.iter().filter_map(|vector| match vector {
+        Vector::Room(case) => Some(case),
+        Vector::Placement(_) => None,
+    })
 }
 
 #[test]
@@ -216,16 +213,15 @@ fn has_mixed_kinds(case: &Case<CollisionGrid, Option<Opening>, Show>) -> bool {
 #[test]
 fn some_vector_holds_cells_of_different_kinds() {
     let vectors = vectors();
-    let mixed = room_vectors(&vectors).into_iter().position(has_mixed_kinds);
+    let mixed = room_vectors(&vectors).position(has_mixed_kinds);
     assert_ne!(mixed, None, "no vector's cells differ in kind");
 }
 
 #[test]
 fn a_model_copying_only_looks_fails_the_vectors() {
     let vectors = vectors();
-    let caught = room_vectors(&vectors)
-        .into_iter()
-        .position(|case| room_after(case, show_looks_only) != case.after);
+    let caught =
+        room_vectors(&vectors).position(|case| room_after(case, show_looks_only) != case.after);
     assert_ne!(
         caught, None,
         "the vectors pass a model that copies only the looks"

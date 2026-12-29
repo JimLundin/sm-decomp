@@ -119,12 +119,8 @@ struct Step {
 }
 
 impl Step {
-    fn composed_offers(&self) -> Vec<EffectOffer> {
-        self.producer
-            .iter()
-            .flat_map(Producer::offers)
-            .copied()
-            .collect()
+    fn composed_offers(&self) -> impl Iterator<Item = EffectOffer> {
+        self.producer.iter().flat_map(Producer::offers).copied()
     }
 }
 
@@ -428,7 +424,6 @@ fn work_step(step: &Step, work: &mut Vec<SenderWork>) {
     }
     work.extend(
         step.composed_offers()
-            .into_iter()
             .map(EffectWork::Offer)
             .map(SenderWork::from),
     );
