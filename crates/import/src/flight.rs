@@ -344,19 +344,25 @@ fn keystroke(read: Reader<'_>, place: u16, drawing: u16) -> Result<Keystroke, Re
     let drawing_place = Place::new(LABEL, drawing);
     match read.word(drawing_place)? {
         DRAW_NOTHING => Ok(Keystroke::Pause),
-        DRAW_TILES if read.word(read.advance(drawing_place, 2)?)? == 0x0101 => {
-            let letter = letter(read.word(read.advance(drawing_place, 4)?)?)
-                .ok_or_else(|| read.refused(Why::Unknown))?;
-            let [column, row] = place.to_le_bytes();
-            Ok(Keystroke::Letter(TypedLetter {
-                letter,
-                place: LabelPlace {
-                    column: column.into(),
-                    row: row.into(),
-                },
-            }))
-        }
+        DRAW_TILES => typed_letter(read, place, drawing_place),
         _ => Err(read.refused(Why::Unknown)),
+    }
+}
+
+fn typed_letter(read: Reader<'_>, place: u16, drawing_place: Place) -> Result<Keystroke, Refused> {
+    if read.word(read.advance(drawing_place, 2)?)? == 0x0101 {
+        let letter = letter(read.word(read.advance(drawing_place, 4)?)?)
+            .ok_or_else(|| read.refused(Why::Unknown))?;
+        let [column, row] = place.to_le_bytes();
+        Ok(Keystroke::Letter(TypedLetter {
+            letter,
+            place: LabelPlace {
+                column: column.into(),
+                row: row.into(),
+            },
+        }))
+    } else {
+        Err(read.refused(Why::Unknown))
     }
 }
 
@@ -390,9 +396,17 @@ fn drift(read: Reader<'_>, offset: u16) -> Result<Drift, Refused> {
 fn wrap(read: Reader<'_>, offset: u16) -> Result<SpriteWrap, Refused> {
     let after = read.advance(Place::new(CODE, offset), WRAP_AT)?;
     match read.byte(after)? {
-        MASK if read.word(read.advance(after, 1)?)? == WRAP_MASK => Ok(SpriteWrap::Wraps),
+        MASK => masked_wrap(read, after),
         STORE => Ok(SpriteWrap::RunsOn),
         _ => Err(read.refused(Why::Unknown)),
+    }
+}
+
+fn masked_wrap(read: Reader<'_>, after: Place) -> Result<SpriteWrap, Refused> {
+    if read.word(read.advance(after, 1)?)? == WRAP_MASK {
+        Ok(SpriteWrap::Wraps)
+    } else {
+        Err(read.refused(Why::Unknown))
     }
 }
 
