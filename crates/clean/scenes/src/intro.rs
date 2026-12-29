@@ -21,7 +21,7 @@ mod work;
 
 pub use crate::fade_rhythm::Rules;
 pub use content::{Dissolve, DissolveSets, IndexedColour, IntroContent};
-pub use discovery::{DiscoveryPictureClear, DiscoveryReply, discovery_picture_clear};
+pub use discovery::{DiscoveryPicture, DiscoveryReply, discovery_picture_clear};
 pub use entry::{HandOn, IntroEntered, enter};
 pub use flashback::FightReply;
 pub use frame::{

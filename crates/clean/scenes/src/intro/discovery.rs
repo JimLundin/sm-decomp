@@ -36,21 +36,23 @@ pub(crate) fn discovery_signals(
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct DiscoveryPictureClear;
+pub enum DiscoveryPicture {
+    Clear,
+}
 
 #[must_use]
 pub fn discovery_picture_clear(
     previously_published: IntroStage,
     scene: &IntroState,
     report: &IntroReport,
-) -> Option<DiscoveryPictureClear> {
+) -> Option<DiscoveryPicture> {
     if matches!(previously_published, IntroStage::OutOfDiscovery)
         && matches!(scene.stage, IntroStage::Text)
         && report.events.contains(&IntroEvent::Layout(
             crate::intro::report::PictureLayout::PlainText,
         ))
     {
-        Some(DiscoveryPictureClear)
+        Some(DiscoveryPicture::Clear)
     } else {
         None
     }
