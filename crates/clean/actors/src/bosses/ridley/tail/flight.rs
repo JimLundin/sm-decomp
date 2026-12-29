@@ -284,6 +284,7 @@ impl FlightTail {
             SwingPace::Slow
         };
         let [root, rest @ ..] = &mut self.segments;
+        let TailAngle(root_angle) = root.angle;
         if root.swing == TailSwing::Holding
             && rest
                 .iter()
@@ -297,7 +298,7 @@ impl FlightTail {
                 .iter()
                 .all(|segment| segment.swing == TailSwing::Swinging)
             && let Some(mark) = her.and_then(|target| aim.mark(root.place, target.position))
-            && mark < root.angle.0
+            && mark < root_angle
         {
             self.mark = TailMark::new(TailAngle(mark));
             self.pace = SwingPace::Whip;
