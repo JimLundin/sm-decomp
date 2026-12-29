@@ -226,11 +226,13 @@ impl Room {
         }
     }
 
-    pub fn states(&self) -> impl Iterator<Item = &RoomState> + '_ {
+    #[must_use]
+    pub fn states(&self) -> Vec<&RoomState> {
         self.conditional
             .iter()
             .map(|entry| &entry.state)
             .chain(core::iter::once(&self.default))
+            .collect()
     }
 }
 
