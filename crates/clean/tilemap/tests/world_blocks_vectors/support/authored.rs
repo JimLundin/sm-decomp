@@ -965,38 +965,79 @@ impl GeometryCheck {
 fn check_stages(
     row: &TerrainRoomRow,
     checks: &LoadedTerrainChecks,
-    mut room: RoomCells,
+    room: RoomCells,
     content: &RoomContent,
 ) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut checkpoint = None;
-    for stage in &checks.stage {
-        let at = stage.apply(&mut room);
-        if let Some(fresh) = &stage.fresh {
-            room = row.prepare().unwrap();
-            out.extend(differ(
-                "fresh geometry",
-                &live_block(&room, content, at),
-                &met(&fresh.meets),
-            ));
-        }
+    let start = TerrainRun {
+        content: content.clone(),
+        room,
+        checkpoint: None,
+        out: Vec::new(),
+    };
+    checks
+        .stage
+        .iter()
+        .fold(start, |run, stage| run.stage(stage, row, &checks.movement))
+        .out
+}
+
+impl FreshTerrain {
+    fn difference(
+        &self,
+        room: &RoomCells,
+        content: &RoomContent,
+        at: VectorPoint<u16>,
+    ) -> Option<String> {
+        differ(
+            "fresh geometry",
+            &live_block(room, content, at),
+            &met(&self.meets),
+        )
+    }
+}
+
+struct TerrainRun {
+    content: RoomContent,
+    room: RoomCells,
+    checkpoint: Option<String>,
+    out: Vec<String>,
+}
+
+impl TerrainRun {
+    fn stage(mut self, stage: &TerrainStage, row: &TerrainRoomRow, movement: &TerrainMove) -> Self {
+        let at = stage.apply(&mut self.room);
+        let mut room = match &stage.fresh {
+            Some(_) => row.prepare().unwrap(),
+            None => self.room,
+        };
+        let fresh = stage
+            .fresh
+            .as_ref()
+            .and_then(|fresh| fresh.difference(&room, &self.content, at));
         if stage.restore.is_some() {
-            restore(&mut room, checkpoint.as_deref().unwrap());
+            restore(&mut room, self.checkpoint.as_deref().unwrap());
         }
-        out.extend(differ(
+        let live = differ(
             "live geometry",
-            &live_block(&room, content, at),
+            &live_block(&room, &self.content, at),
             &met(&stage.meets),
-        ));
+        );
         if stage.movement.is_some() {
-            checks.movement.check(&room, content);
+            movement.check(&room, &self.content);
         }
-        if stage.save.is_some() {
-            checkpoint = Some(save(&room));
+        let checkpoint = match stage.save {
+            Some(_) => Some(save(&room)),
+            None => self.checkpoint,
+        };
+        Self {
+            room,
+            checkpoint,
+            out: self.out.into_iter().chain(fresh).chain(live).collect(),
+            ..self
         }
     }
-    out
 }
+
 impl TerrainStage {
     fn apply(&self, room: &mut RoomCells) -> VectorPoint<u16> {
         match &self.replace {
