@@ -23,10 +23,10 @@ fn intro_content() -> IntroContent {
         baby: enum_map::EnumMap::from_fn(empty_script),
         caret: enum_map::EnumMap::from_fn(empty_script),
         full: render::Palette::BLACK,
-        sets: enum_map::EnumMap::from_fn(|_| DissolveSets {
+        sets: enum_map::EnumMap::from_array(std::array::repeat(DissolveSets {
             dims: Vec::new(),
             brightens: Vec::new(),
-        }),
+        })),
         text: Vec::new(),
         caret_colours: Vec::new(),
         caret_home: Pair {

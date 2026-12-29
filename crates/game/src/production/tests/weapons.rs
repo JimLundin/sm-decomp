@@ -10,6 +10,8 @@ use data::assets::{projectile, samus};
 use std::num::Wrapping;
 use types::weapons::FiringDirection;
 
+const NO_OFFSET: projectiles::Offset = projectiles::Offset { x: 0, y: 0 };
+
 fn content() -> PowerContent {
     PowerContent::new(assets()).unwrap()
 }
@@ -18,7 +20,7 @@ fn assets() -> projectile::Content {
     let clip = clip(projectiles::ClipEnding::RepeatFrom(
         projectiles::ClipFrame::new(0, 1).unwrap(),
     ));
-    let flight = enum_map::EnumMap::from_fn(|_| clip.clone());
+    let flight = enum_map::EnumMap::from_array(std::array::repeat(clip.clone()));
     projectile::Content {
         power: projectile::PowerBeam {
             sheet: sheet(),
@@ -289,8 +291,8 @@ fn cannon(aim: projectiles::MuzzleAim) -> projectiles::CannonInput {
         muzzle: projectiles::Muzzle {
             aim,
             lift: 0,
-            stationary: enum_map::EnumMap::from_fn(|_| projectiles::Offset { x: 0, y: 0 }),
-            moving: enum_map::EnumMap::from_fn(|_| projectiles::Offset { x: 0, y: 0 }),
+            stationary: enum_map::EnumMap::from_array(std::array::repeat(NO_OFFSET)),
+            moving: enum_map::EnumMap::from_array(std::array::repeat(NO_OFFSET)),
         },
         previous_muzzle: projectiles::MuzzleAim::Forbidden,
         muzzle_motion: projectiles::MuzzleMotion::Stationary,

@@ -559,7 +559,9 @@ fn looping_appearance(
             .collect(),
         player::appearance::Paces {
             plain: player::appearance::Pace(Vec::new()),
-            boosted: enum_map::EnumMap::from_fn(|_| player::appearance::Pace(Vec::new())),
+            boosted: enum_map::EnumMap::from_array(std::array::repeat(player::appearance::Pace(
+                Vec::new(),
+            ))),
         },
         crate::production::pulse_colours(palettes),
     )
@@ -603,12 +605,12 @@ fn ridley_content() -> actors::bosses::ridley::waking::RidleyContent {
 }
 
 fn clock_figures() -> data::assets::countdown::Figures {
-    let figure = || data::spritemap::Spritemap {
+    let figure = data::spritemap::Spritemap {
         entries: Vec::from([data::spritemap::SpritemapEntry::default()]),
     };
     data::assets::countdown::Figures {
-        frame: figure(),
-        digits: core::array::from_fn(|_| figure()),
+        frame: figure.clone(),
+        digits: repeat(figure),
     }
 }
 
