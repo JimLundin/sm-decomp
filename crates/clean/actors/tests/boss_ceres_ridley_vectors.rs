@@ -4005,7 +4005,7 @@ struct SeenDoor {
 }
 
 fn check_door_rows(
-    checks: &mut Checks<'_>,
+    checks: &mut Checks,
     expected: &[DoorLeftRow],
     actors: &StationActors,
     turns: &[ActorTurn],
@@ -4024,15 +4024,15 @@ fn check_door_rows(
     }
 }
 
-struct Checks<'a> {
-    id: &'a str,
+struct Checks {
+    id: String,
     failures: Vec<String>,
 }
 
-impl Checks<'_> {
+impl Checks {
     fn compare<T: PartialEq + core::fmt::Debug>(&mut self, field: &str, expected: &T, actual: &T) {
         if expected != actual {
-            let id = self.id;
+            let id = &self.id;
             self.failures.push(format!(
                 "{id}: {field}: expected {expected:?}, got {actual:?}"
             ));
@@ -4481,7 +4481,7 @@ impl StationVector {
             .map(|observed| observed.turns.as_slice())
             .unwrap_or_default();
         let mut checks = Checks {
-            id: self.id.as_str(),
+            id: self.id.clone(),
             failures: Vec::new(),
         };
         let after = &self.after;
@@ -4506,12 +4506,7 @@ impl StationVector {
         checks.failures
     }
 
-    fn check_blocking(
-        &self,
-        checks: &mut Checks<'_>,
-        asked: &[Hitbox],
-        frame: Option<&ActorsFrame>,
-    ) {
+    fn check_blocking(&self, checks: &mut Checks, asked: &[Hitbox], frame: Option<&ActorsFrame>) {
         let blocking: Option<Vec<Hitbox>> = self
             .after
             .blocking
@@ -4525,13 +4520,13 @@ impl StationVector {
         }
     }
 
-    fn check_doors(&self, checks: &mut Checks<'_>, actors: &StationActors, turns: &[ActorTurn]) {
+    fn check_doors(&self, checks: &mut Checks, actors: &StationActors, turns: &[ActorTurn]) {
         if let Some(expected) = &self.after.doors {
             check_door_rows(checks, expected, actors, turns);
         }
     }
 
-    fn check_progress(&self, checks: &mut Checks<'_>, progress: StationProgress, random: u16) {
+    fn check_progress(&self, checks: &mut Checks, progress: StationProgress, random: u16) {
         let after = &self.after;
         if let Some(expected) = after.stage {
             checks.compare("stage", &expected, &progress.stage);
@@ -4544,19 +4539,14 @@ impl StationVector {
         }
     }
 
-    fn check_frame(
-        &self,
-        checks: &mut Checks<'_>,
-        frame: Option<&ActorsFrame>,
-        start: &FrameStart,
-    ) {
+    fn check_frame(&self, checks: &mut Checks, frame: Option<&ActorsFrame>, start: &FrameStart) {
         match frame {
             None => self.check_progress(checks, start.progress, start.random),
             Some(observed) => self.check_observed(checks, observed),
         }
     }
 
-    fn check_observed(&self, checks: &mut Checks<'_>, observed: &ActorsFrame) {
+    fn check_observed(&self, checks: &mut Checks, observed: &ActorsFrame) {
         self.check_progress(checks, observed.progress, observed.random);
         let after = &self.after;
         let shake = after.shake.map(|row| ShakeUnderWay {
@@ -4602,7 +4592,7 @@ impl RoomsVector {
             None => before,
         };
         let mut checks = Checks {
-            id: self.id.as_str(),
+            id: self.id.clone(),
             failures: Vec::new(),
         };
         checks.compare("actors", &self.after.actors, &actor_names(&actors));

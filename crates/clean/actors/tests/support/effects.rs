@@ -87,7 +87,7 @@ pub(crate) fn check_offers(
     let receipts = sender.apply(&work).unwrap();
     let expected = reports.iter().map(ReportRow::receipt).collect();
     let mut checks = crate::Checks {
-        id: "Sound",
+        id: "Sound".to_owned(),
         failures: Vec::new(),
     };
     checks.compare("receipts", &expected, &receipts);
