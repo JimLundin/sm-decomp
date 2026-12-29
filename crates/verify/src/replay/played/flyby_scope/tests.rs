@@ -14,37 +14,14 @@ fn flyby_restores_both_native_paths_through_the_warning_handoff() {
     let witnesses = crate::replay::played::witnesses::indexed().unwrap();
     for row in ["chain-any-0006-E0B5", "samus-ceres-push"] {
         let mut rows = super::super::open_rows(&sources, &lock, row).unwrap();
-        let seed = rows.record(1156).unwrap();
-        let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
-        let mut history = HeldFlyby::default();
-        run.flyby_scope(
-            &mut rows,
-            super::SeededCuts {
-                seed,
-                cuts: 1158..=1270,
-            },
-            |_, fields, held| history.check(&fields, held),
-        )
-        .unwrap();
-        assert_ne!(history.turns_changed, 0);
+        let run = flown_flyby(&mut rows, &content, &witnesses);
         let settled = Settled::of(&run);
         assert_eq!(
             settled.state.station.actors.last_ridley().unwrap().phase,
             actors::bosses::ridley::phase::RidleyPhase::Getaway(GetawayState::WarningReady)
         );
         for cut in [1157, 1170, 1261, 1262, 1269, 1270] {
-            let record = rows.record(cut).unwrap();
-            let origin = rows.record(1156).unwrap();
-            let resumed = Run::from_record(&origin, &content, &witnesses)
-                .unwrap()
-                .resumed_flyby(
-                    &mut rows,
-                    super::SeededCuts {
-                        seed: origin,
-                        cuts: 1158..=cut,
-                    },
-                    record,
-                );
+            let resumed = resumed_at(&mut rows, &content, &witnesses, cut);
             assert_eq!(
                 *resumed.view().unwrap().state,
                 settled.state,
@@ -58,6 +35,47 @@ fn flyby_restores_both_native_paths_through_the_warning_handoff() {
         }
         check_warning_handoff(&mut rows, &run, row);
     }
+}
+
+fn flown_flyby(
+    rows: &mut super::Rows,
+    content: &std::rc::Rc<ordinary::Content>,
+    witnesses: &crate::replay::played::witnesses::Witnesses,
+) -> Run {
+    let seed = rows.record(1156).unwrap();
+    let mut run = Run::from_record(&seed, content, witnesses).unwrap();
+    let mut history = HeldFlyby::default();
+    run.flyby_scope(
+        rows,
+        super::SeededCuts {
+            seed,
+            cuts: 1158..=1270,
+        },
+        |_, fields, held| history.check(&fields, held),
+    )
+    .unwrap();
+    assert_ne!(history.turns_changed, 0);
+    run
+}
+
+fn resumed_at(
+    rows: &mut super::Rows,
+    content: &std::rc::Rc<ordinary::Content>,
+    witnesses: &crate::replay::played::witnesses::Witnesses,
+    cut: u64,
+) -> Run {
+    let record = rows.record(cut).unwrap();
+    let origin = rows.record(1156).unwrap();
+    Run::from_record(&origin, content, witnesses)
+        .unwrap()
+        .resumed_flyby(
+            rows,
+            super::SeededCuts {
+                seed: origin,
+                cuts: 1158..=cut,
+            },
+            record,
+        )
 }
 
 struct Settled {

@@ -988,25 +988,30 @@ fn restore_checkpoint(
     opening.restore_from(&saved)
 }
 
+fn restored_boot_position(
+    opening: &crate::production::Production,
+    position: types::program::Cursor,
+) -> Result<Option<types::program::Cursor>, crate::production::AdmissionFault> {
+    let state = State::PowerOn(scenes::boot::PowerOnState {
+        position,
+        ..scenes::boot::PowerOnState::AT_POWER_ON
+    });
+    restore_checkpoint(
+        opening,
+        opening.world().clone(),
+        super::Continuation { state },
+    )
+    .map(|restored| restored.front_end().and_then(State::boot))
+    .map(|boot| boot.map(|power_on| power_on.position))
+}
+
 #[test]
 fn boot_checkpoints_require_a_reachable_timeline_position() {
     use crate::production::AdmissionFault;
-    use scenes::boot::{LogoHoldFrames, PowerOnState};
+    use scenes::boot::LogoHoldFrames;
     use types::program::{At, Cursor, Frames, StepIndex};
     let opening = power_on_production();
-    let restore = |position| {
-        let state = State::PowerOn(PowerOnState {
-            position,
-            ..PowerOnState::AT_POWER_ON
-        });
-        restore_checkpoint(
-            &opening,
-            opening.world().clone(),
-            super::Continuation { state },
-        )
-        .map(|restored| restored.front_end().and_then(State::boot))
-        .map(|boot| boot.map(|power_on| power_on.position))
-    };
+    let restore = |position| restored_boot_position(&opening, position);
     let holding = Rules::REFERENCE
         .power_on
         .logo_hold_at(LogoHoldFrames(119))

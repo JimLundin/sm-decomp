@@ -10,11 +10,11 @@ pub(in crate::replay::played) enum Sample {
     Fetched,
 }
 
-type Shown = [Sample; render::PALETTE_SLOTS];
-
 const HUD_LINES: usize = 31;
 
-pub(in crate::replay::played) fn shown(record: &FrameRecord) -> Result<Shown, Outcome> {
+pub(in crate::replay::played) fn shown(
+    record: &FrameRecord,
+) -> Result<[Sample; render::PALETTE_SLOTS], Outcome> {
     let display = crate::ppu::registers(&record.ppu);
     if super::super::cinematic::is_lit(&display) {
         lit(record, &display).map(Samples::into_shown)
@@ -46,7 +46,7 @@ fn lit(record: &FrameRecord, display: &Registers) -> Result<Samples, Outcome> {
 }
 
 struct Samples {
-    shown: Shown,
+    shown: [Sample; render::PALETTE_SLOTS],
 }
 
 impl Samples {
@@ -64,7 +64,7 @@ impl Samples {
         }
     }
 
-    const fn into_shown(self) -> Shown {
+    const fn into_shown(self) -> [Sample; render::PALETTE_SLOTS] {
         self.shown
     }
 }
@@ -141,50 +141,57 @@ pub(in crate::replay::played) fn rgb(shown: &[Sample], colours: &[u16]) -> Vec<u
 #[ignore = "pinned record cache and player ROM"]
 fn held_room_colours_compare_light_from_fetched_slots() -> Result<(), Outcome> {
     use super::super::{open_rows, read_lock, tests::sources};
-    use game::state::video::CgramWord;
 
     let sources = sources();
     let lock = read_lock(&sources)?;
     let mut rows = open_rows(&sources, &lock, "chain-any-0006-E0B5")?;
     for cut in [1618, 1690] {
-        let record = rows.record(cut)?;
-        let recorded: &[u16; render::PALETTE_SLOTS] = record
-            .cgram
-            .as_ref()
-            .try_into()
-            .expect("a recorded palette holds every slot");
-        let original = recorded.map(CgramWord);
-        let check = |published: &[CgramWord; render::PALETTE_SLOTS]| {
-            super::compare_publication(&record, published, cut)
-        };
-        check(&original)?;
-        let seen = shown(&record)?;
-        let (spare, _) = seen
-            .iter()
-            .enumerate()
-            .find(|&(slot, &sample)| sample == Sample::Unused && slot > 128 && slot % 16 != 0)
-            .unwrap();
-        let spare_changed = flipped(&original, spare, 1);
-        check(&spare_changed)?;
-        let Some((slot, _)) = seen
-            .iter()
-            .enumerate()
-            .skip(1)
-            .find(|&(_, &sample)| sample == Sample::Fetched)
-        else {
-            assert_eq!(cut, 1690);
-            continue;
-        };
-        let unlit = flipped(&spare_changed, slot, 0x8000);
-        check(&unlit)?;
-        let recoloured = flipped(&unlit, slot, 1);
-        assert_eq!(
-            check(&recoloured),
-            Err(Outcome::Difference {
-                cut,
-                field: "doors.colours.published".into()
-            })
-        );
+        compare_held_colours(&rows.record(cut)?, cut)?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+fn compare_held_colours(record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
+    use game::state::video::CgramWord;
+
+    let recorded: &[u16; render::PALETTE_SLOTS] = record
+        .cgram
+        .as_ref()
+        .try_into()
+        .expect("a recorded palette holds every slot");
+    let original = recorded.map(CgramWord);
+    let check = |published: &[CgramWord; render::PALETTE_SLOTS]| {
+        super::compare_publication(record, published, cut)
+    };
+    check(&original)?;
+    let seen = shown(record)?;
+    let (spare, _) = seen
+        .iter()
+        .enumerate()
+        .find(|&(slot, &sample)| sample == Sample::Unused && slot > 128 && slot % 16 != 0)
+        .unwrap();
+    let spare_changed = flipped(&original, spare, 1);
+    check(&spare_changed)?;
+    match seen
+        .iter()
+        .enumerate()
+        .skip(1)
+        .find(|&(_, &sample)| sample == Sample::Fetched)
+    {
+        Some((slot, _)) => {
+            let unlit = flipped(&spare_changed, slot, 0x8000);
+            check(&unlit)?;
+            let recoloured = flipped(&unlit, slot, 1);
+            assert_eq!(
+                check(&recoloured),
+                Err(Outcome::Difference {
+                    cut,
+                    field: "doors.colours.published".into()
+                })
+            );
+        }
+        None => assert_eq!(cut, 1690),
     }
     Ok(())
 }

@@ -379,16 +379,21 @@ fn check_battle_restore(run: &super::Run) {
 }
 
 fn check_title_sequence(production: &Production, cut: u64) {
-    let expected = match cut {
-        271 => 758,
-        308 => 20588,
-        309 => 37677,
-        _ => return,
-    };
-    let clock = production.world().frame_clock.unwrap();
-    assert_eq!(clock.random.number.0, expected, "title cut {cut}");
-    if cut == 271 {
-        assert_eq!(clock.finished_frames, 1);
+    if let Some(expected) = title_random(cut) {
+        let clock = production.world().frame_clock.unwrap();
+        assert_eq!(clock.random.number.0, expected, "title cut {cut}");
+        if cut == 271 {
+            assert_eq!(clock.finished_frames, 1);
+        }
+    }
+}
+
+const fn title_random(cut: u64) -> Option<u16> {
+    match cut {
+        271 => Some(758),
+        308 => Some(20588),
+        309 => Some(37677),
+        _ => None,
     }
 }
 
