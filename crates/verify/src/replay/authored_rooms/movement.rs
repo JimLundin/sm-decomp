@@ -32,17 +32,24 @@ enum Button {
     Run,
 }
 
+impl Button {
+    const fn mask(self) -> Buttons {
+        match self {
+            Self::AimDown => button::AIM_DOWN,
+            Self::Jump => button::JUMP,
+            Self::Left => button::LEFT,
+            Self::Right => button::RIGHT,
+            Self::Run => button::RUN,
+        }
+    }
+}
+
 fn buttons(buttons: &[Button]) -> Buttons {
-    buttons.iter().fold(Buttons::default(), |bits, label| {
-        let mask = match label {
-            Button::AimDown => button::AIM_DOWN,
-            Button::Jump => button::JUMP,
-            Button::Left => button::LEFT,
-            Button::Right => button::RIGHT,
-            Button::Run => button::RUN,
-        };
-        bits.union(mask)
-    })
+    buttons
+        .iter()
+        .copied()
+        .map(Button::mask)
+        .fold(Buttons::default(), Buttons::union)
 }
 
 #[derive(Clone, Copy)]

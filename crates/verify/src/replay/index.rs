@@ -259,6 +259,15 @@ pub struct Borrowed {
     pub claim: String,
 }
 
+impl Borrowed {
+    fn is_incomplete(&self) -> bool {
+        self.fields.is_empty()
+            || [&self.dependency, &self.provider, &self.phase]
+                .into_iter()
+                .any(String::is_empty)
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct FixtureFile {
@@ -831,12 +840,7 @@ impl Case {
         !self.is_start_admitted()
             || !self.has_consistent_scope()
             || !super::borrowed::is_valid(self)
-            || self.borrowed.iter().any(|borrowed| {
-                borrowed.fields.is_empty()
-                    || [&borrowed.dependency, &borrowed.provider, &borrowed.phase]
-                        .into_iter()
-                        .any(String::is_empty)
-            })
+            || self.borrowed.iter().any(Borrowed::is_incomplete)
     }
 
     #[must_use]

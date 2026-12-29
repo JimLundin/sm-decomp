@@ -406,10 +406,16 @@ fn imported_pose(
     clips
         .poses()
         .iter()
-        .find(|imported| {
-            imported.figure.pose == actual_pose && imported.figure.sprite == observed.sprite
-        })
+        .find(|imported| is_figure_of(imported, actual_pose, observed))
         .ok_or_else(|| unsupported("actual movement pose animation content"))
+}
+
+fn is_figure_of(
+    imported: &import::samus::clips::Imported,
+    pose: Pose,
+    observed: player::appearance::Figure,
+) -> bool {
+    imported.figure.pose == pose && imported.figure.sprite == observed.sprite
 }
 
 fn observed_appearance(

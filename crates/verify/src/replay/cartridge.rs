@@ -50,12 +50,14 @@ pub(crate) fn with_places(rom: &Rom) -> Result<ContentWithPlaces, Outcome> {
 }
 
 fn installed(file: &Path) -> Result<Content, Outcome> {
-    data::cache::load(file).map_err(|fault| {
-        data_failure(
-            None,
-            &format!("installed content {}", super::failure_text(&fault)),
-        )
-    })
+    data::cache::load(file).map_err(installed_refusal)
+}
+
+fn installed_refusal(fault: data::cache::Fault) -> Outcome {
+    data_failure(
+        None,
+        &format!("installed content {}", super::failure_text(&fault)),
+    )
 }
 
 #[cfg(test)]
