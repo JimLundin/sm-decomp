@@ -210,7 +210,7 @@ fn restored_door(variant: DoorVariant, program: &DoorProgram) -> CeresDoor {
     let saved = toml::to_string(&initial).unwrap();
     let restored: CeresDoor = toml::from_str(&saved).unwrap();
     assert_eq!(
-        Some(restored.cursor).filter(|&cursor| program.admits(restored.variant, cursor)),
+        Some(restored.cursor).filter(|&cursor| program.can_admit(restored.variant, cursor)),
         Some(restored.cursor)
     );
     restored

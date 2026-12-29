@@ -141,7 +141,7 @@ impl CeresDoor {
     }
 
     pub fn run(self, inputs: &Inputs, rules: &Rules, program: &DoorProgram) -> Option<Run> {
-        if program.admits(self.variant, self.cursor) {
+        if program.can_admit(self.variant, self.cursor) {
             self.admitted_run(inputs, rules, program)
         } else {
             None
@@ -153,7 +153,7 @@ impl CeresDoor {
         let ran = types::program::run(self.cursor, program.rows(), &mut turn);
         let cursor = ran
             .after
-            .filter(|&cursor| program.admits(self.variant, cursor))?;
+            .filter(|&cursor| program.can_admit(self.variant, cursor))?;
         let sounds = ran
             .handed
             .iter()
