@@ -1450,28 +1450,27 @@ fn every_any_power_on_cut_resumes() {
     ));
 }
 
+fn has_door_advanced(previous: &[u8], current: &[u8], index: u16) -> bool {
+    use crate::source::{ENEMY_DATA, ENEMY_FRAME_COUNTER, ENEMY_PARAMETER_1};
+
+    let parameter = ENEMY_DATA.word(ENEMY_PARAMETER_1, index).unwrap();
+    let counter = ENEMY_DATA.word(ENEMY_FRAME_COUNTER, index).unwrap();
+    parameter.read(previous).unwrap() == parameter.read(current).unwrap()
+        && counter.read(current).unwrap() == counter.read(previous).unwrap().wrapping_add(1)
+}
+
 fn native_ceres_door_turns(turn: &super::rows::Turn<'_>) -> Result<usize, super::Outcome> {
     use crate::replay::ceres;
-    use crate::source::{ENEMY_DATA, ENEMY_FRAME_COUNTER, ENEMY_PARAMETER_1};
 
     let previous = &turn.previous.wram;
     let current = &turn.current.wram;
     let before = ceres::doors(previous)?;
-    let mut advanced = 0_usize;
-    for slot in ceres::doors(current)? {
-        let index = slot.index();
-        if before.iter().all(|door| door.index() != index) {
-            continue;
-        }
-        let parameter = ENEMY_DATA.word(ENEMY_PARAMETER_1, index).unwrap();
-        let counter = ENEMY_DATA.word(ENEMY_FRAME_COUNTER, index).unwrap();
-        if parameter.read(previous).unwrap() == parameter.read(current).unwrap()
-            && counter.read(current).unwrap() == counter.read(previous).unwrap().wrapping_add(1)
-        {
-            advanced = advanced.saturating_add(1);
-        }
-    }
-    Ok(advanced)
+    Ok(ceres::doors(current)?
+        .into_iter()
+        .map(ceres::Slot::index)
+        .filter(|&index| before.iter().any(|door| door.index() == index))
+        .filter(|&index| has_door_advanced(previous, current, index))
+        .count())
 }
 
 fn compare_passage_fade(

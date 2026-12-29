@@ -19,13 +19,14 @@ fn put(wram: &mut [u8], field: SlotField, value: u16) {
 #[test]
 fn overlay_seed_checks_fresh_and_held_native_pictures() -> Result<(), Outcome> {
     let mut wram = [0_u8; 0x2000];
+    let [phase_field, ..] = source::ENEMY_AI_VARIABLES;
     let program = OverlayProgram::new(FigureId(1), Frames::of::<3>());
     assert_eq!(seed(&wram, &program)?, None);
 
     for (field, value) in [
         (source::ENEMY_SPECIES, 0xe23f),
         (source::ENEMY_PARAMETER_1, 2),
-        (source::ENEMY_AI_VARIABLES[0], OPENING),
+        (phase_field, OPENING),
         (source::ENEMY_INSTRUCTION, ENTRY),
         (source::ENEMY_INSTRUCTION_TIMER, 1),
         (source::ENEMY_SPRITEMAP, EMPTY),
@@ -48,16 +49,22 @@ fn overlay_seed_checks_fresh_and_held_native_pictures() -> Result<(), Outcome> {
     assert_eq!(held.figure(&program).unwrap().anchor.x.0, 24);
 
     put(&mut wram, source::ENEMY_SPRITEMAP, ALTERNATE);
-    assert!(matches!(
-        seed(&wram, &program),
-        Err(Outcome::Unsupported { .. })
-    ));
+    assert_eq!(
+        seed(&wram, &program).err(),
+        Some(Outcome::Unsupported {
+            cut: None,
+            dependency: "shaft overlay picture at seed".into(),
+        })
+    );
     put(&mut wram, source::ENEMY_SPRITEMAP, WHOLE);
     put(&mut wram, source::ENEMY_INSTRUCTION_TIMER, 4);
-    assert!(matches!(
-        seed(&wram, &program),
-        Err(Outcome::Unsupported { .. })
-    ));
+    assert_eq!(
+        seed(&wram, &program).err(),
+        Some(Outcome::Unsupported {
+            cut: None,
+            dependency: "shaft overlay picture at seed".into(),
+        })
+    );
 
     put(&mut wram, source::ENEMY_PROPERTIES, HIDDEN);
     let retired = super::observed(&wram, super::slot(&wram)?.unwrap())?;
