@@ -456,10 +456,10 @@ pub struct State {
 impl State {
     #[must_use]
     pub fn newly_created() -> Self {
-        Self::reset(EnumMap::from_fn(|_| Pair {
+        Self::reset(EnumMap::from_array(std::array::repeat(Pair {
             x: PixelFraction(0),
             y: PixelFraction(0),
-        }))
+        })))
     }
     #[must_use]
     pub fn reset(fractions: EnumMap<ShotSlot, Pair<PixelFraction>>) -> Self {
@@ -467,7 +467,7 @@ impl State {
             cooldown: ShotCooldown(0),
             count: ShotCount(0),
             slots: fractions.map(ShotState::free_from_fraction),
-            exhaust: std::array::from_fn(|_| ExhaustSlot::Free),
+            exhaust: std::array::repeat(ExhaustSlot::Free),
         }
     }
     pub fn consume(&mut self, slot: ShotSlot) {

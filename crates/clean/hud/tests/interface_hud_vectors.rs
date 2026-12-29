@@ -1165,7 +1165,7 @@ mod convert {
 
     fn filled_opening(tile: Tile) -> OpeningFrame {
         OpeningFrame {
-            upper_row: std::array::from_fn(|_| tile),
+            upper_row: std::array::repeat(tile),
             lower_rows: HudGrid::filled(tile),
         }
     }
@@ -1194,7 +1194,7 @@ mod convert {
 
     fn opening_preview(cells: &CellTable<PreviewPlaceIn, Look>) -> Result<OpeningPreview, String> {
         let mut preview: OpeningPreview =
-            std::array::from_fn(|_| std::array::from_fn(|_| PreviewCell::Empty));
+            std::array::repeat(std::array::repeat(PreviewCell::Empty));
         for (place, &picture) in cells.ordered() {
             let Pair { x, y } = place.place();
             let index = |n: i32| usize::try_from(n).map_err(|_| format!("no preview cell {n}"));

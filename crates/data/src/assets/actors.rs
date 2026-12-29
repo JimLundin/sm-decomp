@@ -238,7 +238,7 @@ impl Actors {
     #[must_use]
     pub fn population_rules(&self) -> actors::population::rules::Rules {
         actors::population::rules::Rules {
-            door_radii: enum_map::EnumMap::from_fn(|_| self.ceres_door_radius),
+            door_radii: enum_map::EnumMap::from_array(std::array::repeat(self.ceres_door_radius)),
             ..actors::population::rules::Rules::default()
         }
     }

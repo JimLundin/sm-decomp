@@ -810,7 +810,7 @@ fn offsets(
     flat: Offset,
 ) -> EnumMap<FiringDirection, Offset> {
     let Some(m) = map else {
-        return EnumMap::from_fn(|_| flat);
+        return EnumMap::from_array(std::array::repeat(flat));
     };
     m.map(|_, v| offset(v))
 }
@@ -889,7 +889,7 @@ const POWER: ClipId = ClipId::PowerBeam(PowerClipId::Flight(FiringDirection::Rig
 const IMPACT: ClipId = ClipId::PowerBeam(PowerClipId::Impact);
 
 fn power_clips() -> EnumMap<FiringDirection, ClipId> {
-    EnumMap::from_fn(|_| POWER)
+    EnumMap::from_array(std::array::repeat(POWER))
 }
 
 fn content(r: &ContentRecord) -> Result<PowerBeam, String> {
@@ -1298,8 +1298,8 @@ fn intro_input(r: &IntroInputRecord, mode: UpdateMode) -> UpdateInput {
         muzzle: Muzzle {
             aim,
             lift: 0,
-            stationary: EnumMap::from_fn(|_| flat),
-            moving: EnumMap::from_fn(|_| flat),
+            stationary: EnumMap::from_array(std::array::repeat(flat)),
+            moving: EnumMap::from_array(std::array::repeat(flat)),
         },
         previous_muzzle: MuzzleAim::Forbidden,
         muzzle_motion: MuzzleMotion::Stationary,

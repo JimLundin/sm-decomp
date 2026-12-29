@@ -185,7 +185,7 @@ pub type RememberedMaps = EnumMap<Area, ExploredCells>;
 
 #[must_use]
 pub fn blank_maps() -> RememberedMaps {
-    EnumMap::from_fn(|_| ExploredCells::zeroed())
+    EnumMap::from_array(std::array::repeat(ExploredCells::zeroed()))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

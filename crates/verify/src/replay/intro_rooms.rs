@@ -240,7 +240,7 @@ pub(crate) fn actor(
         cooldown: projectiles::ShotCooldown(observed.cooldown),
         count: projectiles::ShotCount(observed.shots),
         slots: enum_map::EnumMap::try_from_fn(|slot| recorded_free_shot(wram, slot))?,
-        exhaust: std::array::from_fn(|_| projectiles::ExhaustSlot::Free),
+        exhaust: std::array::repeat(projectiles::ExhaustSlot::Free),
     };
     Ok(intro_rooms::Actor {
         samus,

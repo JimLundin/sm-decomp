@@ -11,7 +11,7 @@ use types::bounded_quantity;
 use types::{Pair, Px, shifted_pixel};
 
 use crate::bosses::ridley::Drawn;
-use crate::bosses::ridley::art::{LinkFigure, PictureFigure, RidleyArt};
+use crate::bosses::ridley::art::{BodyPart, LinkFigure, PictureFigure, RidleyArt};
 use crate::bosses::ridley::baby::BabyLook;
 use crate::bosses::ridley::fight::picture::{
     BabyPicture, FightColours, FightParts, FightPictureOrder, RoomLayerOrder,
@@ -158,19 +158,7 @@ impl HisPicture {
         let colours = self.parts_palette();
         let requests = art.bodies[body.look]
             .iter()
-            .filter_map(|part| {
-                let origin = part_origin(place, part.offset)?;
-                Some(SpriteDrawRequest {
-                    colours,
-                    clip: SpriteClip::SinksCarryingColumn,
-                    ..SpriteDrawRequest::unclipped(
-                        SpriteLayer::Actors(depth),
-                        &part.figure,
-                        origin,
-                        Placing::Wrapping,
-                    )
-                })
-            })
+            .filter_map(|part| part_draw(part, place, colours, depth))
             .collect();
         BodyDraw {
             requests,
@@ -248,6 +236,7 @@ impl HisPicture {
             RoomLayerOrder::Before => SpriteLayer::ActorsDuringTurns,
             RoomLayerOrder::After => SpriteLayer::ActorsLast,
         };
+        let view = room.view;
         let baby = self
             .baby
             .filter(|_| self.order.baby == BabyPicture::WithRidley)
@@ -255,7 +244,7 @@ impl HisPicture {
                 clipped(
                     layer,
                     &art.babies[baby.look],
-                    on_screen(baby.position, room.view),
+                    on_screen(baby.position, view),
                 )
             });
         let door = room
@@ -312,6 +301,25 @@ impl BodyShake {
             },
         }
     }
+}
+
+fn part_draw(
+    part: &BodyPart,
+    place: Pair<i16>,
+    colours: SpriteColours,
+    depth: SpriteActorDepth,
+) -> Option<SpriteDrawRequest<'_>> {
+    let origin = part_origin(place, part.offset)?;
+    Some(SpriteDrawRequest {
+        colours,
+        clip: SpriteClip::SinksCarryingColumn,
+        ..SpriteDrawRequest::unclipped(
+            SpriteLayer::Actors(depth),
+            &part.figure,
+            origin,
+            Placing::Wrapping,
+        )
+    })
 }
 
 fn part_origin(body: Pair<i16>, offset: Pair<i16>) -> Option<Pair<i16>> {

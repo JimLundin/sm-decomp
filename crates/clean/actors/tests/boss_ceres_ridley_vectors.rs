@@ -1463,10 +1463,10 @@ fn ridley_content(row: &ContentRow) -> RidleyContent {
     let eye_steps = row
         .eye_steps
         .iter()
-        .map(|&set| EyeColours(core::array::from_fn(|_| numbered_colour(set))))
+        .map(|&set| EyeColours(std::array::repeat(numbered_colour(set))))
         .collect();
     let body_sets = (1..=row.body_sets)
-        .map(|set| BodyColours(core::array::from_fn(|_| numbered_colour(set))))
+        .map(|set| BodyColours(std::array::repeat(numbered_colour(set))))
         .collect();
     RidleyContent {
         baby_program: ridley_fixture::baby_program(),
@@ -2443,7 +2443,7 @@ fn wing_beat_art(beat: FlybyWingBeat) -> Picture {
 
 fn flyby_shade(shade: usize) -> [Colour; 15] {
     let colour = numbered_colour(u16::try_from(shade).unwrap());
-    core::array::from_fn(|_| colour)
+    std::array::repeat(colour)
 }
 
 fn getaway_sound(offer: EffectOffer) -> GetawaySoundRow {

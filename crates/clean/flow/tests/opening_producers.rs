@@ -943,10 +943,10 @@ fn content() -> IntroContent {
         baby: EnumMap::from_fn(empty_script),
         caret: EnumMap::from_fn(empty_script),
         full: Palette([Colour::BLACK; PALETTE_SLOTS]),
-        sets: EnumMap::from_fn(|_| DissolveSets {
+        sets: EnumMap::from_array(std::array::repeat(DissolveSets {
             dims: Vec::new(),
             brightens: Vec::new(),
-        }),
+        })),
         text: Vec::new(),
         caret_colours: Vec::new(),
         caret_home: Pair {
