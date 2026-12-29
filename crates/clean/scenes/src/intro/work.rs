@@ -592,11 +592,9 @@ impl RoomMove {
 }
 
 #[must_use]
-pub fn return_dissolve(
-    mut requests: impl Iterator<Item = FlashbackRequest>,
-) -> crate::flashback::ReturnDissolve {
+pub fn return_dissolve(requests: &[FlashbackRequest]) -> crate::flashback::ReturnDissolve {
     use crate::flashback::ReturnDissolve;
-    if requests.any(|request| request == FlashbackRequest::HideFightSamusAndShots) {
+    if requests.contains(&FlashbackRequest::HideFightSamusAndShots) {
         ReturnDissolve::ReachesZero
     } else {
         ReturnDissolve::Continuing
