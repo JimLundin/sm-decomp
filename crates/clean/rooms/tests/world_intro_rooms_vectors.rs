@@ -145,7 +145,11 @@ fn show_looks_only(room: &mut CollisionGrid, cue: RoomCue<'_>) {
     let original = room.clone();
     show_intro_room(room, cue);
     for (index, cell) in room.cells.iter_mut().enumerate() {
-        cell.kind = original.cells[index].kind;
+        cell.kind = original
+            .cells
+            .get(index)
+            .expect("the cue keeps every cell")
+            .kind;
     }
 }
 
