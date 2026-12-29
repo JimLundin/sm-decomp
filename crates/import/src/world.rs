@@ -400,8 +400,12 @@ fn door_footprints(
     version: usize,
 ) -> Option<()> {
     for (index, block) in level.iter_mut().enumerate() {
-        if let BlockKind::Door(mark) = block.kind {
-            let door = doors.get_mut(usize::from(mark.door.0))?;
+        if let BlockKind::Door(types::room_cell::DoorMark {
+            door: types::room_cell::DoorPlace(place),
+            flag,
+        }) = block.kind
+        {
+            let door = doors.get_mut(usize::from(place))?;
             let cell = types::Cell {
                 x: u16::try_from(index.checked_rem(width)?).ok()?,
                 y: u16::try_from(index.checked_div(width)?).ok()?,
@@ -409,7 +413,7 @@ fn door_footprints(
             door.footprint.push(world::DoorCellPlacement {
                 version,
                 cell,
-                flag: mark.flag,
+                flag,
             });
             block.kind = BlockKind::default();
         }
