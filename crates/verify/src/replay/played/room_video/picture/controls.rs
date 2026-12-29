@@ -252,7 +252,7 @@ fn overlay_tiles(current: &FrameRecord) -> Result<OverlayTiles, Outcome> {
 
 fn visible_tile(tile: &super::SpriteTile, current: &FrameRecord) -> Option<VisibleTile> {
     let art = read_tile(&current.vram, tile.address).unwrap();
-    let index = tile.pixels(&art).find(|&index| index != 0)?;
+    let index = tile.pixels(&art).into_iter().find(|&index| index != 0)?;
     Some(VisibleTile {
         address: tile.address,
         colour: tile.palette_start().strict_add(usize::from(index)),

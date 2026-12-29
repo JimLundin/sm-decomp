@@ -398,7 +398,7 @@ const fn piece(tile: &SpriteTile, base: usize) -> usize {
 
 fn strip_update(tile: &SpriteTile, shown: Option<&Tile>) -> StripUpdate {
     match shown {
-        Some(piece_art) => StripUpdate::Replace(tile.pixels(piece_art).collect()),
+        Some(piece_art) => StripUpdate::Replace(tile.pixels(piece_art)),
         None => StripUpdate::Retain,
     }
 }
@@ -429,7 +429,7 @@ fn published_pixels(tiles: &[SpriteTile], base: usize, vram: &[u16]) -> Result<V
 }
 
 fn tile_pixels(tile: &SpriteTile, vram: &[u16]) -> Result<Vec<u8>, Outcome> {
-    Ok(tile.pixels(&read_tile(vram, tile.address)?).collect())
+    Ok(tile.pixels(&read_tile(vram, tile.address)?))
 }
 
 fn standing_field(name: &str, bytes: Vec<u8>) -> Observation {

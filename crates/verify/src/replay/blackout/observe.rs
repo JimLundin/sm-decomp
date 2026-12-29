@@ -1165,6 +1165,7 @@ fn tile_colour(
 ) -> Result<Option<usize>, Outcome> {
     Ok(tile
         .pixels(&crate::replay::sprites::read_tile(vram, tile.address)?)
+        .into_iter()
         .find(|&pixel| pixel != 0)
         .map(|colour| tile.palette_start().strict_add(usize::from(colour))))
 }
