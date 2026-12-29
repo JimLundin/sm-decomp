@@ -451,7 +451,11 @@ impl PlayedWitness {
             .into_iter()
             .flat_map(|moment| moment.sounds.iter().copied());
         let sent = report.sounds.iter().filter_map(discovery_offer);
-        assert!(sent.eq(expected_offers), "discovery sent sounds at {cut}");
+        assert_eq!(
+            Vec::from_iter(sent),
+            Vec::from_iter(expected_offers),
+            "discovery sent sounds at {cut}"
+        );
         let expected = self
             .native
             .at(previous, current)
