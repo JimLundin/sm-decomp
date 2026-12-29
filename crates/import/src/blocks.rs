@@ -271,8 +271,12 @@ impl Places {
             .copied()
     }
 
-    fn script_positions(&self, id: ReactionId, script: Script) -> Option<&Vec<Vec<u16>>> {
-        let [broken, revealed, touched] = self.positions.get(usize::from(id.0))?;
+    fn script_positions(
+        &self,
+        ReactionId(index): ReactionId,
+        script: Script,
+    ) -> Option<&Vec<Vec<u16>>> {
+        let [broken, revealed, touched] = self.positions.get(usize::from(index))?;
         Some(match script {
             Script::Broken => broken,
             Script::Revealed => revealed,
