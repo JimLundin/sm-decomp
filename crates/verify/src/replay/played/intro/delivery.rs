@@ -427,16 +427,16 @@ pub(crate) fn run(
             };
             let mut null = observations(&View {
                 part: Part::Delivery,
-                state: &delivery_state.scene.intro,
-                colours: &delivery_state.scene.colours,
+                state: delivery_state.scene.intro.clone(),
+                colours: delivery_state.scene.colours.clone(),
             })?;
             null.extend(publications(&[], None)?);
             null.push(super::indexed::music(delivery_state.opening.music())?);
             let output = checked_advance(&mut live, admission, input, cut)
                 .map_err(|outcome| crate::replay::played::at(cut, outcome))?;
             let produced = Projection {
-                state: &delivery(&live, cut)?.scene,
-                report: output.as_deref(),
+                state: delivery(&live, cut)?.scene.clone(),
+                report: output,
                 admission,
             };
             let Presented {
@@ -562,9 +562,9 @@ struct Presented {
     actual: Vec<Observation>,
 }
 
-struct Projection<'a> {
-    state: &'a intro::State,
-    report: Option<&'a IntroReport>,
+struct Projection {
+    state: intro::State,
+    report: Option<Box<IntroReport>>,
     admission: Admission,
 }
 
@@ -575,7 +575,7 @@ fn project(
         state: actual,
         report,
         admission,
-    }: Projection<'_>,
+    }: Projection,
 ) -> Result<Presented, Outcome> {
     if admission != Admission::Opening && !is_finished(current) {
         return Ok(Presented {
@@ -590,15 +590,17 @@ fn project(
     let palette = shown(&current.wram)?;
     let semantics = observations(&View {
         part: Part::Delivery,
-        state: &expected,
-        colours: &palette,
+        state: expected.clone(),
+        colours: palette.clone(),
     })?;
     let mut actual_fields = observations(&View {
         part: Part::Delivery,
-        state: &actual.intro,
-        colours: &actual.colours,
+        state: actual.intro.clone(),
+        colours: actual.colours,
     })?;
-    let delivery_report = report.ok_or_else(|| data_failure(None, "delivery frame report"))?;
+    let delivery_report = report
+        .as_deref()
+        .ok_or_else(|| data_failure(None, "delivery frame report"))?;
     let Publications {
         events,
         palette: palette_published,

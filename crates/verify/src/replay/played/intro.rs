@@ -385,13 +385,13 @@ impl Scenes {
         let recorded = self.reading.state(&current.wram)?;
         let expected = observations(&View {
             part: self.reading.part,
-            state: &recorded,
-            colours: &shown(&current.wram)?,
+            state: recorded,
+            colours: shown(&current.wram)?,
         })?;
         let actual = observations(&View {
             part: self.reading.part,
-            state: &state.intro,
-            colours: &state.colours,
+            state: state.intro.clone(),
+            colours: state.colours.clone(),
         })?;
         Ok(ObservationLanes { expected, actual })
     }
@@ -1052,8 +1052,8 @@ fn actual_finished(
 ) -> Result<IntroObservations, Outcome> {
     let semantics = observations(&View {
         part,
-        state: &state.intro,
-        colours: &state.colours,
+        state: state.intro.clone(),
+        colours: state.colours.clone(),
     })?;
     let outputs = Reported::from_report(observed)?;
     let mut observations = outputs.observations()?;
@@ -1306,8 +1306,8 @@ impl Reading {
         let colours = shown(&current.wram)?;
         let semantics = observations(&View {
             part: self.part,
-            state: &state,
-            colours: &colours,
+            state: state.clone(),
+            colours: colours.clone(),
         })?;
         let mut outputs = Reported {
             caret: caret_visibility(&state, content),
@@ -1655,10 +1655,10 @@ fn returned(began: &FrameRecord, current: &FrameRecord) -> Result<ReturnedEquipm
     }
 }
 
-struct View<'a> {
+struct View {
     part: Part,
-    state: &'a IntroState,
-    colours: &'a Palette,
+    state: IntroState,
+    colours: Palette,
 }
 
 #[derive(serde::Serialize)]
@@ -1946,8 +1946,8 @@ const fn position(place: Option<Pair<Px>>) -> [Option<Px>; 2] {
     }
 }
 
-fn observations(view: &View<'_>) -> Result<Vec<Observation>, Outcome> {
-    let state = view.state;
+fn observations(view: &View) -> Result<Vec<Observation>, Outcome> {
+    let state = &view.state;
     let scene = scene_observations(view)?;
     let places = place_observations(view)?;
     let turn = [
@@ -1970,8 +1970,8 @@ fn observations(view: &View<'_>) -> Result<Vec<Observation>, Outcome> {
         .collect())
 }
 
-fn scene_observations(view: &View<'_>) -> Result<Vec<Observation>, Outcome> {
-    let state = view.state;
+fn scene_observations(view: &View) -> Result<Vec<Observation>, Outcome> {
+    let state = &view.state;
     let wait = if is_waiting(state.stage) {
         Some(state.wait)
     } else {
@@ -2000,10 +2000,10 @@ fn scene_observations(view: &View<'_>) -> Result<Vec<Observation>, Outcome> {
         .collect())
 }
 
-fn colour_observations(view: &View<'_>) -> Vec<Observation> {
-    let state = view.state;
+fn colour_observations(view: &View) -> Vec<Observation> {
+    let state = &view.state;
     let FadingColours(fading_colours) = &state.colours;
-    let Palette(shown_colours) = view.colours;
+    let Palette(shown_colours) = &view.colours;
     let fading = if view.part != Part::Opening
         && !(view.part == Part::Flashback && state.stage == IntroStage::PageOneWaits)
     {
@@ -2035,8 +2035,8 @@ fn colour_observations(view: &View<'_>) -> Vec<Observation> {
     fading.into_iter().chain(shown).collect()
 }
 
-fn place_observations(view: &View<'_>) -> Result<Vec<Observation>, Outcome> {
-    let state = view.state;
+fn place_observations(view: &View) -> Result<Vec<Observation>, Outcome> {
+    let state = &view.state;
     let [baby_x, baby_y] = position(state.baby.map(|baby| baby.place));
     let baby = Observation::encoded("intro.baby.y", &baby_y)?;
     let delivered = if view.part == Part::Delivery {
