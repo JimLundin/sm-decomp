@@ -39,34 +39,69 @@ pub(crate) fn advance(
     ]);
     let leave = leaving(rules);
     let rows = rows(buttons, rules, leave);
-    timeline::advance(&rows, state, opportunity, |cue, display| match cue {
-        Cue::Load if opportunity.work.is_unfinished() => {
-            display.light = ScreenLight::BLACK;
-            TimelinePhaseProgress::Going
-        }
-        Cue::Load => {
-            display.light = ScreenLight::FULL;
-            TimelinePhaseProgress::Done
-        }
-        Cue::Prepare => TimelinePhaseProgress::Done,
-        Cue::StartCountdown => {
-            *countdown = Some(DemoCountdown::whole(rules.demo_wait));
-            TimelinePhaseProgress::Done
-        }
-        Cue::CountOrLeave => {
-            let left = countdown.expect("title countdown").counted_down();
-            *countdown = Some(left);
-            if left == DemoCountdown::RAN_OUT {
-                TimelinePhaseProgress::GoTo(DEMO_BEGINS)
-            } else if opportunity.pressed.intersects(&buttons) {
-                display.fade_count = leave.begins();
-                TimelinePhaseProgress::Done
-            } else {
+    let title = TitleTurn {
+        rules,
+        buttons,
+        leave,
+        work: opportunity.work,
+        pressed: opportunity.pressed,
+    };
+    timeline::advance(&rows, state, opportunity, |cue, display| {
+        title.phase(cue, display, countdown)
+    })
+}
+
+#[derive(Clone, Copy)]
+struct TitleTurn {
+    rules: Rules,
+    buttons: Set<ControllerButton>,
+    leave: FadeRow,
+    work: scenes::cut::CutEnd,
+    pressed: Set<ControllerButton>,
+}
+
+impl TitleTurn {
+    fn phase(
+        self,
+        cue: Cue,
+        display: &mut TimelineLight,
+        countdown: &mut Option<DemoCountdown>,
+    ) -> TimelinePhaseProgress {
+        match cue {
+            Cue::Load if self.work.is_unfinished() => {
+                display.light = ScreenLight::BLACK;
                 TimelinePhaseProgress::Going
             }
+            Cue::Load => {
+                display.light = ScreenLight::FULL;
+                TimelinePhaseProgress::Done
+            }
+            Cue::Prepare => TimelinePhaseProgress::Done,
+            Cue::StartCountdown => {
+                *countdown = Some(DemoCountdown::whole(self.rules.demo_wait));
+                TimelinePhaseProgress::Done
+            }
+            Cue::CountOrLeave => self.counted_turn(display, countdown),
+            Cue::Exit(_) => panic!("a title exit doesn't run phase work"),
         }
-        Cue::Exit(_) => panic!("a title exit doesn't run phase work"),
-    })
+    }
+
+    fn counted_turn(
+        self,
+        display: &mut TimelineLight,
+        countdown: &mut Option<DemoCountdown>,
+    ) -> TimelinePhaseProgress {
+        let left = countdown.expect("title countdown").counted_down();
+        *countdown = Some(left);
+        if left == DemoCountdown::RAN_OUT {
+            TimelinePhaseProgress::GoTo(DEMO_BEGINS)
+        } else if self.pressed.intersects(&self.buttons) {
+            display.fade_count = self.leave.begins();
+            TimelinePhaseProgress::Done
+        } else {
+            TimelinePhaseProgress::Going
+        }
+    }
 }
 
 const fn rows(
