@@ -122,7 +122,7 @@ struct FrontScrollComparison {
     discarded: Scroll,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Copy)]
 struct FrontScrollEvidence {
     scope: PictureScope,
     enabled: Scroll,

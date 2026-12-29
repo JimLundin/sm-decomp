@@ -68,7 +68,7 @@ pub struct PlayerFrame {
     pub energy: WholeEnergy,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct PlayerReport {
     pub samus: Samus,
     pub outcome: Option<Outcome>,

@@ -491,7 +491,7 @@ fn check_admitted_frame(row: &Constructed) {
     let (player_turns, turns_taken) = channel();
     let frame = RunningFrame {
         player: CountedPlayerTurn {
-            turn: ReportedTurn(report.clone()),
+            turn: ReportedTurn(reported(&state, early, completed)),
             player_turns,
         },
         map: row.map,
