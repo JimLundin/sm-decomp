@@ -230,15 +230,19 @@ impl SceneReader<'_> {
                 .record("discovery rocking repeats")
                 .refused(Why::Range))
         }?;
-        let mut rest = Vec::new();
         let rocking = self.frames(0xcb43..0xcb53)?;
-        for _ in 0..repeats {
-            rest.extend_from_slice(&rocking);
-        }
-        rest.extend(self.frames(0xcb57..0xcb73)?);
-        let mut hatch = Clip { first, rest };
-        let release = duration(self.read, &hatch)?;
-        hatch.rest.extend(self.frames(0xcb75..0xcb91)?);
+        let rocked = std::iter::repeat_n(rocking, usize::from(repeats)).flatten();
+        let rest = rocked.chain(self.frames(0xcb57..0xcb73)?).collect();
+        let held = Clip { first, rest };
+        let release = duration(self.read, &held)?;
+        let hatch = Clip {
+            first: held.first,
+            rest: held
+                .rest
+                .into_iter()
+                .chain(self.frames(0xcb75..0xcb91)?)
+                .collect(),
+        };
         if release >= duration(self.read, &hatch)? {
             Err(self
                 .read
@@ -258,22 +262,29 @@ impl SceneReader<'_> {
 
     fn fragments(&mut self) -> Result<Vec<Fragment>, Refused> {
         let scatter_origin = self.point(0xa966, 0xa970)?;
-        let mut fragments = Vec::new();
-        for source in FRAGMENT_SOURCES {
-            let anchor = shifted(
-                self.read,
-                self.point(source.anchor_x, source.anchor_y)?,
-                scatter_origin,
-            )?;
-            let flight = Flight {
-                picture: self.picture(source.picture)?,
-                drift: self.offset(source.drift)?,
-                path: self.path(0xaa02, 38)?,
-            };
-            check_flight(self.read, anchor, &flight)?;
-            fragments.push(Fragment { anchor, flight });
-        }
-        Ok(fragments)
+        FRAGMENT_SOURCES
+            .iter()
+            .map(|source| self.fragment(scatter_origin, source))
+            .collect()
+    }
+
+    fn fragment(
+        &mut self,
+        scatter_origin: RoomPoint,
+        source: &FragmentSource,
+    ) -> Result<Fragment, Refused> {
+        let anchor = shifted(
+            self.read,
+            self.point(source.anchor_x, source.anchor_y)?,
+            scatter_origin,
+        )?;
+        let flight = Flight {
+            picture: self.picture(source.picture)?,
+            drift: self.offset(source.drift)?,
+            path: self.path(0xaa02, 38)?,
+        };
+        check_flight(self.read, anchor, &flight)?;
+        Ok(Fragment { anchor, flight })
     }
 
     fn droplets(&mut self, home: RoomPoint) -> Result<Vec<Flight>, Refused> {
