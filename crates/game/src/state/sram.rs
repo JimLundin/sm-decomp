@@ -63,14 +63,15 @@ impl CheckPlane {
 }
 
 impl Checks {
-    fn words(&self) -> impl Iterator<Item = u16> + '_ {
+    fn words(&self) -> Vec<u16> {
         let checks = || self.files.iter().chain([&self.spare]);
         checks()
             .map(|check| check.sum)
             .chain(checks().map(|check| check.complement))
+            .collect()
     }
 
-    fn read(words: &mut impl Iterator<Item = u16>) -> Self {
+    fn read(words: &mut std::slice::Iter<'_, u16>) -> Self {
         let sums = CheckPlane::from_words(take(words));
         let complements = CheckPlane::from_words(take(words));
         Self {
@@ -103,15 +104,16 @@ pub struct SaveRam {
     pub mirror: Checks,
 }
 
-fn take<const N: usize>(words: &mut impl Iterator<Item = u16>) -> [u16; N] {
-    std::array::from_fn(|_| words.next().unwrap_or_default())
+fn take<const N: usize>(words: &mut std::slice::Iter<'_, u16>) -> [u16; N] {
+    std::array::from_fn(|_| words.next().copied().unwrap_or_default())
 }
 
 impl SaveRam {
     #[must_use]
     pub fn from_bytes(bytes: &[u8; SAVE_RAM_BYTES]) -> Self {
         let (pairs, _) = bytes.as_chunks::<2>();
-        let mut words = pairs.iter().map(|&pair| u16::from_le_bytes(pair));
+        let decoded: Vec<u16> = pairs.iter().map(|&pair| u16::from_le_bytes(pair)).collect();
+        let mut words = decoded.iter();
         let checks = Checks::read(&mut words);
         let files = std::array::from_fn(|_| SaveFile(take(&mut words)));
         let unused = Unused(take(&mut words));
@@ -134,6 +136,7 @@ impl SaveRam {
         } = self;
         let words = checks
             .words()
+            .into_iter()
             .chain(
                 files
                     .iter()
