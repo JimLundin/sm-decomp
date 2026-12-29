@@ -140,6 +140,7 @@ pub(crate) fn actual(
     Result::and_then(
         station
             .doors()
+            .into_iter()
             .map(|door| ceres::initial(door, program))
             .collect(),
         observations,

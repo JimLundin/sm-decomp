@@ -368,8 +368,8 @@ impl Enemies {
 }
 
 impl State {
-    pub fn doors(&self) -> impl Iterator<Item = &CeresDoor> {
-        self.actors.doors()
+    pub fn doors(&self) -> Vec<&CeresDoor> {
+        self.actors.doors().collect()
     }
 
     #[must_use]
