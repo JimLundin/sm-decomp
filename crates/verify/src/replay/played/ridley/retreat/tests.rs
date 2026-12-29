@@ -99,6 +99,6 @@ fn fetched_wall(shown: &[Sample]) -> FetchedWall {
 
 fn with_colour_flipped(live: &Video, slot: usize) -> Video {
     let mut changed = live.clone();
-    changed.memory.cgram[slot].0 ^= 1;
+    changed.memory.cgram.get_mut(slot).expect("a colour slot").0 ^= 1;
     changed
 }
