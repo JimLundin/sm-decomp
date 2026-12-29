@@ -230,7 +230,11 @@ impl Supply {
     }
 }
 
-pub fn hit(state: &mut projectiles::State, slot: projectiles::ShotSlot, content: &Content) -> bool {
+pub fn hit(
+    state: &mut projectiles::State,
+    slot: projectiles::ShotSlot,
+    content: &Content,
+) -> projectiles::BurstStart {
     projectiles::encounter_hit(state, slot, &content.model.missile)
 }
 

@@ -202,7 +202,9 @@ fn apply_impact(
     content: &intro_missiles::Content,
 ) -> Result<(), Fault> {
     let _ = intro_missiles::slot_from_id(id)
-        .filter(|&slot| intro_missiles::hit(shots, slot, content))
+        .filter(|&slot| {
+            intro_missiles::hit(shots, slot, content) == projectiles::BurstStart::Started
+        })
         .ok_or(Fault::IntroRoomTurn)?;
     Ok(())
 }
