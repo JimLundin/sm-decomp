@@ -47,7 +47,7 @@ pub(super) const fn countdown_begun(hud: &hud::HudState) -> rooms::doors::Passag
 #[derive(Clone, Copy)]
 pub(super) struct PostMoveHud {
     pub(super) pose: player::pose::Pose,
-    pub(super) position_before_pose_fit: types::Position,
+    pub(super) unfitted_position: types::Position,
     pub(super) energy: types::WholeEnergy,
     pub(super) countdown_start: Option<StartTime>,
 }
@@ -161,7 +161,7 @@ fn hud_inputs(
         after:
             PostMoveHud {
                 pose,
-                position_before_pose_fit: after_moves,
+                unfitted_position: after_moves,
                 energy,
                 countdown_start,
             },

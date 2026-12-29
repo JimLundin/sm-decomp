@@ -1747,13 +1747,13 @@ before = '''        let control = room
             room.actor.turns.place_at_handoff(standing);
         }
         let pad = match (control.item_controls, turn.pad) {
-            (ItemControls::Ran, Some(pad)) => rooms::DemoPad {
+            (ItemControls::Ran, Some(pad)) => Ok(rooms::DemoPad {
                 held: playback::buttons(pad.current.held),
                 pressed: playback::buttons(pad.current.pressed),
-            },
-            (ItemControls::Skipped, None) => rooms::DemoPad::default(),
-            _ => return Err(Fault::IntroControls),
-        };
+            }),
+            (ItemControls::Skipped, None) => Ok(rooms::DemoPad::default()),
+            _ => Err(Fault::IntroControls),
+        }?;
         let mode = control.weapons;
         let previous = owners
             .cannon
@@ -1792,13 +1792,13 @@ after = '''        let control = room
             room.actor.turns.place_at_handoff(standing);
         }
         let pad = match (control.item_controls, turn.pad) {
-            (ItemControls::Ran, Some(pad)) => rooms::DemoPad {
+            (ItemControls::Ran, Some(pad)) => Ok(rooms::DemoPad {
                 held: playback::buttons(pad.current.held),
                 pressed: playback::buttons(pad.current.pressed),
-            },
-            (ItemControls::Skipped, None) => rooms::DemoPad::default(),
-            _ => return Err(Fault::IntroControls),
-        };
+            }),
+            (ItemControls::Skipped, None) => Ok(rooms::DemoPad::default()),
+            _ => Err(Fault::IntroControls),
+        }?;
         let mode = control.weapons;
         let previous = owners
             .cannon

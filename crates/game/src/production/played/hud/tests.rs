@@ -118,7 +118,7 @@ fn a_running_countdown_takes_the_rhythm_of_the_count_of_finished_frames_state_ca
 fn post_move(played: &State, after: &player::movement::Samus) -> super::PostMoveHud {
     super::PostMoveHud {
         pose: after.pose,
-        position_before_pose_fit: after.position,
+        unfitted_position: after.position,
         energy: played.health.energy.whole,
         countdown_start: None,
     }
