@@ -178,21 +178,27 @@ fn source_reads_reject_truncation() {
     );
 }
 
+const SYNTHETIC_TABLE: WramTable = WramTable {
+    name: "synthetic table",
+    offset: 6,
+    stride: 4,
+};
+
+const SYNTHETIC_FIELD: SlotField = SlotField {
+    name: "synthetic field",
+    offset: 2,
+};
+
+const SYNTHETIC_ARRAY: WramArray = WramArray {
+    name: "synthetic array",
+    offset: 6,
+};
+
 #[test]
 fn table_and_array_readers_reject_address_wraparound() {
-    let table = WramTable {
-        name: "synthetic table",
-        offset: 6,
-        stride: 4,
-    };
-    let field = SlotField {
-        name: "synthetic field",
-        offset: 2,
-    };
-    let array = WramArray {
-        name: "synthetic array",
-        offset: 6,
-    };
+    let table = SYNTHETIC_TABLE;
+    let field = SYNTHETIC_FIELD;
+    let array = SYNTHETIC_ARRAY;
     let bytes = filled(
         20,
         &[
@@ -220,12 +226,18 @@ fn table_and_array_readers_reject_address_wraparound() {
             source: "synthetic array"
         })
     );
+}
+
+#[test]
+fn table_and_array_offsets_past_the_address_space_are_refused() {
+    let table = SYNTHETIC_TABLE;
+    let array = SYNTHETIC_ARRAY;
     assert_eq!(
         WramTable {
             offset: u16::MAX,
             ..table
         }
-        .word(field, 0),
+        .word(SYNTHETIC_FIELD, 0),
         Err(DecodeError::WramTooShort {
             source: "synthetic field"
         })
