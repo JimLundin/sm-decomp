@@ -21,10 +21,7 @@ fn front(production: &Production) -> &front_end::State<OpeningMusicState> {
 }
 
 fn room(production: &Production) -> &played::State {
-    let Some(ModeState::Played(room)) = &production.state().mode else {
-        panic!("played scope");
-    };
-    room
+    production.played().expect("played scope")
 }
 
 fn cartridge(production: &Production) -> &front_end::Cartridge {

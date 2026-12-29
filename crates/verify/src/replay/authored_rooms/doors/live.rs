@@ -104,9 +104,10 @@ impl Scenario {
         let output = production
             .advance(SceneFrame::Played(frame.into()).into())
             .unwrap();
-        let Some(SceneOutputs::Played(played)) = output.scene else {
-            panic!("authored room cut returned a different scene");
-        };
+        let played = output
+            .scene
+            .and_then(SceneOutputs::into_played)
+            .expect("authored room cut returned a different scene");
         let RoomSnapshot {
             room: next,
             video: next_video,
