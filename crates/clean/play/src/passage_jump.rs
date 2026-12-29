@@ -1,10 +1,10 @@
 use player::State;
 use rooms::doors::{Activity, Doors, Report};
+use serde::Deserialize;
 use session::modes::WorkStart;
 use sound::EffectOffer;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, types::serde::Deserialize)]
-#[serde(crate = "types::serde")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum JumpHistoryVisit {
     Offered,
     Held,

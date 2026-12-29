@@ -5,6 +5,7 @@ use player::appearance::{
 };
 use player::{PlayerReport, PlayerSoundOffers};
 use rooms::doors::{HerSound, PassageSoundPermission, Report};
+use serde::Deserialize;
 use sound::{
     EffectBatch, EffectOffer, EffectOfferResult, EffectRefusal, EffectSender, EffectService,
     EffectServiceResult, EffectWork, PopulationSoundOffers, Request, SoundGroup,
@@ -31,8 +32,7 @@ impl From<EffectRefusal> for RoomSoundRefusal {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, types::serde::Deserialize)]
-#[serde(crate = "types::serde")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum RoomSoundService {
     All(EffectService),
     Ambient(Request),

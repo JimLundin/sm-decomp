@@ -16,6 +16,7 @@ use super::{
     missile_travel, pictures, prepare_shot, remove_shot, space_discovery_release, update_clip,
     update_spacing, update_trail,
 };
+use collision::ProtectionFrames;
 use core::num;
 use enum_map::{Enum, EnumMap};
 use serde::Deserialize;
@@ -1397,7 +1398,7 @@ fn exhaust_point(event: &Event) -> Option<[usize; 3]> {
 
 fn intro_protection(event: &Event) -> Option<u16> {
     match event {
-        Event::Protection(n) => Some(n.0),
+        &Event::Protection(ProtectionFrames(n)) => Some(n),
         Event::FireSound { .. }
         | Event::ImpactSound { .. }
         | Event::PendingAimConsumed
@@ -1758,7 +1759,7 @@ fn event_value(e: &Event) -> EventRecord {
                 slot: slot_number(slot),
             }
         }
-        Event::Protection(n) => EventRecord::Protection { updates: n.0 },
+        &Event::Protection(ProtectionFrames(updates)) => EventRecord::Protection { updates },
         Event::PendingAimConsumed => EventRecord::PendingAimConsumed,
         &Event::ImpactSound { slot, offer } => {
             assert_eq!(offer, EffectOffer::usual(CueId::BeamImpact));
@@ -2082,7 +2083,7 @@ fn contact_value(visit: &ContactVisit) -> ContactRecord {
         heading: c.heading,
         axis: c.axis,
         centre: pair(c.centre),
-        radius: pair(c.radius).map(|v| v.0),
+        radius: pair(c.radius).map(|Radius(v)| v),
         leading: c.leading_boundary,
         start: c.perpendicular_start,
         count: c.cell_count,
@@ -2232,14 +2233,14 @@ fn origin(r: &CannonRecord) -> OriginAfter {
     match cannon_origin(&input) {
         Some(ShotOrigin {
             heading: h,
-            centre: c,
+            centre: SamusCentre(c),
         }) => OriginAfter {
             origin: Some(match input.pending_aim {
                 Some(_) => OriginSource::PendingAim,
                 None => OriginSource::CurrentAim,
             }),
             heading: Some(h),
-            centre: Some(pair(c.0)),
+            centre: Some(pair(c)),
         },
         None => OriginAfter {
             origin: Some(OriginSource::NoOrigin),
@@ -2285,9 +2286,8 @@ fn probe(r: &ProbeBefore) -> Result<MotionAfter, String> {
         Vec::from_iter(std::iter::repeat_n(response, 16)),
     ]));
     let content = invented_content(radius([0, 0]));
-    BeamTurn::new(&input, &content, Rules::REFERENCE, &mut world)
-        .0
-        .muzzle_contact(&mut shot, ShotSlot::Slot0);
+    let BeamTurn(mut pass) = BeamTurn::new(&input, &content, Rules::REFERENCE, &mut world);
+    pass.muzzle_contact(&mut shot, ShotSlot::Slot0);
     let probe_body = shot.body().ok_or("probe lost body")?;
     Ok(MotionAfter {
         position: Some(pair(probe_body.position).map(|FixedPosition(word)| word)),
@@ -2410,9 +2410,9 @@ fn diagonal(r: &DiagonalBefore, rules: Rules) -> Result<BodyAfter, String> {
         room_screens: Some(TEST_ROOM),
         ..InputRecord::default()
     });
-    let mut turn = BeamTurn::new(&input, &c, rules, &mut world);
-    turn.0.move_beam(&mut shot, ShotSlot::Slot0).unwrap();
-    let events = turn.0.events;
+    let BeamTurn(mut pass) = BeamTurn::new(&input, &c, rules, &mut world);
+    pass.move_beam(&mut shot, ShotSlot::Slot0).unwrap();
+    let events = pass.events;
     Ok(BodyAfter {
         impact_sound: Some(impact_sound(&events)),
         vertical_probe: Some(

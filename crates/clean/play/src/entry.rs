@@ -4,11 +4,11 @@ use rooms::loader::{RoomArrival, RoomParts, VersionSetup};
 use rooms::shaft_entry::door::{RoomSetup, start_room_setup};
 use rooms::shaft_entry::state::RoomView;
 use rooms::shaft_entry::view::{affine_off, after_door_setup, split_ended};
+use serde::Deserialize;
 use tilemap::{PackedSlopes, RoomCells, RoomContent, Screens};
 use types::{Area, Pair, Set, set_of};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, types::serde::Deserialize)]
-#[serde(crate = "types::serde")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Deserialize)]
 pub enum Belonging {
     AnimatedTiles,
     BlockPlaces,

@@ -1,7 +1,7 @@
 use rooms::doors::{Activity, Doors, Report};
+use serde::Deserialize;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, types::serde::Deserialize)]
-#[serde(crate = "types::serde")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum ActorsAfterDoor {
     Opportunity,
     Held,
