@@ -551,11 +551,16 @@ impl PoseStep {
 }
 
 fn met_support(action: ActionName, met: Option<Met>) -> PoseSupport {
-    let in_air_pose = matches!(
-        action,
-        ActionName::Jumping | ActionName::Spinning | ActionName::Falling | ActionName::WallJumping
-    );
-    if met == Some(Met::NoFloor) || met != Some(Met::Floor) && in_air_pose {
+    if met == Some(Met::NoFloor)
+        || met != Some(Met::Floor)
+            && matches!(
+                action,
+                ActionName::Jumping
+                    | ActionName::Spinning
+                    | ActionName::Falling
+                    | ActionName::WallJumping
+            )
+    {
         PoseSupport::Airborne
     } else {
         PoseSupport::Grounded
@@ -1807,9 +1812,9 @@ fn unpushed_motion(speed_x: Signed, facing: Side) -> MotionName {
     }
 }
 
-fn start_phase(before: &Before, pose: Pose, speed_y: Signed) -> Phase {
-    let airborne = matches!(
-        pose.action,
+const fn is_airborne_action(action: Action) -> bool {
+    matches!(
+        action,
         Action::TakingOff
             | Action::Jumping
             | Action::Spinning
@@ -1817,13 +1822,18 @@ fn start_phase(before: &Before, pose: Pose, speed_y: Signed) -> Phase {
             | Action::WallJumping
             | Action::Leaping
             | Action::Turning(Turn::Jump | Turn::Fall)
-    );
-    let moving_phase = if airborne {
+    )
+}
+
+fn start_phase(before: &Before, pose: Pose, speed_y: Signed) -> Phase {
+    let moving_phase = if is_airborne_action(pose.action) {
         Phase::Falling
     } else {
         settled_phase(before.falling)
     };
-    if speed_y.sign == Sign::Negative && (airborne || pose.action == Action::Recoiling) {
+    if speed_y.sign == Sign::Negative
+        && (is_airborne_action(pose.action) || pose.action == Action::Recoiling)
+    {
         Phase::Rising
     } else {
         match before.vertical_motion {
@@ -4461,9 +4471,15 @@ impl HistoryTurn {
         if let Some(heading) = &self.heading {
             assert_eq!(samus.vertical.phase, heading.phase(), "{name}: heading");
         }
-        let stopped = matches!(self.heading, Some(ReleaseHeading::None))
-            || matches!(self.visible_pose, Some(HistoryPose::JumpLanding));
-        let speed = self.down_speed.or(if stopped { Some(ZERO) } else { None });
+        let speed = self.down_speed.or(
+            if matches!(self.heading, Some(ReleaseHeading::None))
+                || matches!(self.visible_pose, Some(HistoryPose::JumpLanding))
+            {
+                Some(ZERO)
+            } else {
+                None
+            },
+        );
         if let Some(rate) = speed {
             assert_eq!(samus.vertical.speed, rate, "{name}: vertical speed");
         }
