@@ -605,18 +605,18 @@ fn page_number(page: PageScript) -> u8 {
     }
 }
 
-fn room_lookup(name: &str) -> Option<Option<IntroRoom>> {
+fn room_lookup(name: &str) -> Result<Option<IntroRoom>, &str> {
     match name {
-        "" => Some(None),
-        "fight" => Some(Some(IntroRoom::Fight)),
-        "discovery" => Some(Some(IntroRoom::Discovery)),
-        _ => None,
+        "" => Ok(None),
+        "fight" => Ok(Some(IntroRoom::Fight)),
+        "discovery" => Ok(Some(IntroRoom::Discovery)),
+        other => Err(other),
     }
 }
 
 fn room_named(name: &str) -> Option<IntroRoom> {
     let found = room_lookup(name);
-    assert_ne!(found, None, "no room {name}");
+    assert_eq!(found.err(), None, "no room {name}");
     found.expect("no room")
 }
 
@@ -696,7 +696,7 @@ fn timing(initial: &Initial) -> Timing {
         Pending::Nothing => IntroWork::AtRest,
         Pending::Room => IntroWork::AwaitingRoom {
             room: scene.stage.room().expect("pending room work names a room"),
-            sample: sample.clone(),
+            sample,
             frame: Box::new(HeldFrame {
                 stage_step: IntroReport::empty(),
                 turn: RoomTurnCheckpoint {
@@ -706,7 +706,7 @@ fn timing(initial: &Initial) -> Timing {
         },
         Pending::Picture => IntroWork::AwaitingPublication(Box::new(PreparedFrame {
             scene: scene.clone(),
-            sample: sample.clone(),
+            sample,
             report: IntroReport::empty(),
             room: EncounterArt::of(initial.next_picture).map(every_contribution),
         })),

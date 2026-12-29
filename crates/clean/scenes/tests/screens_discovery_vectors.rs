@@ -475,33 +475,33 @@ impl Fields {
         found.expect("unknown egg phase")
     }
 
-    fn baby_motion(&self) -> Option<Option<BabyMotion>> {
+    fn baby_motion(&self) -> Result<Option<BabyMotion>, &str> {
         let velocity = Pair {
             x: Speed(self.vx.unwrap_or(0)),
             y: Speed(self.vy.unwrap_or(0)),
         };
         match self.baby_phase.as_deref() {
-            None | Some("absent") => Some(None),
-            Some("inside") => Some(Some(BabyMotion::Inside)),
-            Some("rising") => Some(Some(BabyMotion::Rising {
+            None | Some("absent") => Ok(None),
+            Some("inside") => Ok(Some(BabyMotion::Inside)),
+            Some("rising") => Ok(Some(BabyMotion::Rising {
                 vertical: velocity.y,
                 slime: self.slime.unwrap_or(Slime::Clinging),
             })),
-            Some("hover") => Some(Some(BabyMotion::Hovering {
+            Some("hover") => Ok(Some(BabyMotion::Hovering {
                 left: self.hover.unwrap_or(0),
             })),
-            Some("following") => Some(Some(BabyMotion::Following {
+            Some("following") => Ok(Some(BabyMotion::Following {
                 velocity,
                 cry: self.cry.unwrap_or(0),
             })),
-            Some(_) => None,
+            Some(other) => Err(other),
         }
     }
 
     fn restore_baby(&self, scene: &DiscoveryScene) -> Option<Hatchling> {
         let found = self.baby_motion();
-        assert_ne!(
-            found,
+        assert_eq!(
+            found.err(),
             None,
             "unknown baby phase {}",
             self.baby_phase.as_deref().unwrap_or_default()

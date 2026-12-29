@@ -484,10 +484,10 @@ const fn options_stage_row(stage: OptionsStage) -> Option<OptionsStageRow> {
 }
 
 fn options_row(state: OptionsState) -> OptionsRow {
-    let stage = options_stage_row(state.stage);
-    assert_ne!(stage, None, "Options left its leave: {:?}", state.stage);
+    let row = options_stage_row(state.stage);
+    assert_ne!(row, None, "Options left its leave: {:?}", state.stage);
     OptionsRow {
-        stage: stage.expect("Options left its leave"),
+        stage: row.expect("Options left its leave"),
         level: state.screen.level(),
         moonwalk: state.settings.moonwalk,
     }

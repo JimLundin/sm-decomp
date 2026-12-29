@@ -136,7 +136,15 @@ fn whole_pass(state: &mut BlackoutState, counts: &mut Counts, reach: Reach) -> V
 const fn room_pass(request: &Request) -> Option<&RoomPass> {
     match request {
         Request::RoomPass(pass) => Some(pass),
-        _ => None,
+        Request::StandAndLock
+        | Request::DisableShaftInterrupts
+        | Request::PrepareSpriteOnly
+        | Request::CaptureEscapeSave(_)
+        | Request::FinishSaveWrite
+        | Request::Music(_)
+        | Request::Effect(_)
+        | Request::PrepareStationExplosion(_)
+        | Request::DispatchExplosion(_) => None,
     }
 }
 
