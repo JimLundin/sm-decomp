@@ -35,17 +35,12 @@ pub struct DuplicateDoor(pub DoorPlace);
 #[serde(transparent)]
 pub struct DoorExits {
     rows: Vec<DoorExit>,
-    #[serde(skip)]
-    by_place: BTreeMap<DoorPlace, DoorLeads>,
 }
 
 impl DoorExits {
     #[must_use]
     pub const fn empty() -> Self {
-        Self {
-            rows: Vec::new(),
-            by_place: BTreeMap::new(),
-        }
+        Self { rows: Vec::new() }
     }
 
     pub fn new(rows: impl IntoIterator<Item = DoorExit>) -> Result<Self, DuplicateDoor> {
@@ -57,12 +52,20 @@ impl DoorExits {
     }
 
     fn declare(&mut self, row: DoorExit) -> Result<(), DuplicateDoor> {
-        let std::collections::btree_map::Entry::Vacant(entry) = self.by_place.entry(row.key) else {
-            return Err(DuplicateDoor(row.key));
-        };
-        let _ = entry.insert(row.exit);
-        self.rows.push(row);
-        Ok(())
+        match self.leads(row.key) {
+            Some(_) => Err(DuplicateDoor(row.key)),
+            None => {
+                self.rows.push(row);
+                Ok(())
+            }
+        }
+    }
+
+    fn leads(&self, place: DoorPlace) -> Option<DoorLeads> {
+        self.rows
+            .iter()
+            .find(|row| row.key == place)
+            .map(|row| row.exit)
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &DoorExit> {
@@ -103,7 +106,7 @@ impl RoomContent {
 
     #[must_use]
     pub fn door(&self, place: DoorPlace) -> Option<DoorLeads> {
-        self.doors.by_place.get(&place).copied()
+        self.doors.leads(place)
     }
 }
 
