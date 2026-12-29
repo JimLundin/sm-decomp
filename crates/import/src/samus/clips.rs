@@ -12,6 +12,7 @@ use player::appearance::{
     AppearanceProgram, BoostStage, Branch, Clip, ClipMarks, Control, Figure, Hold, MountedFrame,
     Pace, Paces, Step,
 };
+use std::collections::BTreeSet;
 use types::program::{self, Program};
 
 const BRANCH_SPIN: usize = 0x01;
@@ -66,37 +67,76 @@ pub(super) fn project(
     raw: &SamusAssets,
 ) -> Result<ProjectedClips, Refused> {
     let authored = imported_paces(paces)?;
-    let mut poses = Vec::with_capacity(map::MAP.len());
-    let mut figures = Vec::with_capacity(map::MAP.len());
-    for entry in map::MAP {
-        let id = entry.id;
-        let figure = entry.figure();
-        let missing = || pose_fault(id, "clip", Why::Unknown);
-        let list = tables.delays.of(id).ok_or_else(missing)?;
-        let ClipFrames { mut clip, frames } = imported(entry, list, tables.delays.contacts())?;
-        if clip.admits(figure, &authored) {
-            Ok(())
-        } else {
-            Err(pose_fault(id, "clip program", Why::Layout))
-        }?;
-        let art = raw.clip(figure).ok_or_else(missing)?;
-        for (step, frame) in (0..=u8::MAX).zip(&frames) {
-            let picture = art.frames.get(frame.index()).ok_or_else(missing)?;
-            let mounted = MountedFrame {
-                picture: body::step_picture(&raw.sheet, raw.chest, picture),
-                tiles: picture.tiles,
-            };
-            clip.mount_frame(Step(step), mounted)
-                .map_err(|_| missing())?;
-        }
-        figures.push(FigureClip { figure, clip });
-        poses.push(Imported { id, figure, frames });
-    }
+    let Projection { figures, poses } = map::MAP.into_iter().try_fold(
+        Projection {
+            figures: Vec::with_capacity(map::MAP.len()),
+            poses: Vec::with_capacity(map::MAP.len()),
+        },
+        |projection, entry| {
+            project_pose(tables, &authored, raw, entry).map(|pose| projection.with(pose))
+        },
+    )?;
     let clips = data::assets::samus::body::Clips::new(figures, authored)
         .map_err(|_| Refused::new("duplicate Samus figure", Why::Layout))?;
     Ok(ProjectedClips {
         clips,
         positions: Clips { poses },
+    })
+}
+
+struct Projection {
+    figures: Vec<FigureClip>,
+    poses: Vec<Imported>,
+}
+
+struct ProjectedPose {
+    figure: FigureClip,
+    imported: Imported,
+}
+
+impl Projection {
+    fn with(mut self, pose: ProjectedPose) -> Self {
+        self.figures.push(pose.figure);
+        self.poses.push(pose.imported);
+        self
+    }
+}
+
+fn missing_clip(id: PoseId) -> Refused {
+    pose_fault(id, "clip", Why::Unknown)
+}
+
+fn project_pose(
+    tables: &Tables,
+    authored: &Paces,
+    raw: &SamusAssets,
+    entry: map::Entry,
+) -> Result<ProjectedPose, Refused> {
+    let id = entry.id;
+    let figure = entry.figure();
+    let list = tables.delays.of(id).ok_or_else(|| missing_clip(id))?;
+    let ClipFrames { mut clip, frames } = imported(entry, list, tables.delays.contacts())?;
+    if clip.admits(figure, authored) {
+        Ok(())
+    } else {
+        Err(pose_fault(id, "clip program", Why::Layout))
+    }?;
+    let art = raw.clip(figure).ok_or_else(|| missing_clip(id))?;
+    for (step, frame) in (0..=u8::MAX).zip(&frames) {
+        let picture = art
+            .frames
+            .get(frame.index())
+            .ok_or_else(|| missing_clip(id))?;
+        let mounted = MountedFrame {
+            picture: body::step_picture(&raw.sheet, raw.chest, picture),
+            tiles: picture.tiles,
+        };
+        clip.mount_frame(Step(step), mounted)
+            .map_err(|_| missing_clip(id))?;
+    }
+    Ok(ProjectedPose {
+        figure: FigureClip { figure, clip },
+        imported: Imported { id, figure, frames },
     })
 }
 
@@ -131,65 +171,97 @@ fn imported(
     list: &DelayList,
     contacts: &[AnimationFrame],
 ) -> Result<ClipFrames, Refused> {
-    use animation::Instruction;
     let id = entry.id;
     let frames: Vec<AnimationFrame> = list.steps().map(|(frame, _)| frame).collect();
-    let step_at = |requested: Option<AnimationFrame>| -> Result<Step, Refused> {
-        requested
-            .and_then(|frame| step_in(&frames, frame))
-            .ok_or_else(|| pose_fault(id, "clip step", Why::Layout))
-    };
-
     let rows = list
         .steps()
-        .map(|(frame, item)| match item {
-            DelayItem::Delay(delay) => Ok(AppearanceProgram::show(hold(id, delay)?, None)),
-            DelayItem::Instruction(instruction) => Ok(program::Step::Family(match instruction {
-                Instruction::NoOp(_) => Control::Rest,
-                Instruction::LoopIfHealthy => Control::Breathe,
-                Instruction::AutoJumpTransition(_) => Control::EndUnlessJump,
-                Instruction::Transition(_)
-                | Instruction::BySpeed(_)
-                | Instruction::ByItems { .. }
-                | Instruction::ByItemsAndSpeed { .. } => Control::End,
-                Instruction::WallJump => Control::Branch(Branch {
-                    spin: step_at(frame.following(BRANCH_SPIN))?,
-                    space_jump: step_at(frame.following(BRANCH_SPACE_JUMP))?,
-                    screw_attack: step_at(frame.following(BRANCH_SCREW_ATTACK))?,
-                }),
-                Instruction::GoBack(back) => {
-                    Control::Again(step_at(frame.preceding(usize::from(back)))?)
-                }
-                Instruction::Loop => Control::Again(Step::FIRST),
-                Instruction::DrainedFalling => {
-                    return Err(pose_fault(id, "clip step", Why::Layout));
-                }
-            })),
-        })
-        .collect::<Result<Vec<_>, _>>()?;
+        .map(|(frame, item)| clip_row(id, &frames, frame, item))
+        .collect::<Result<Vec<program::Step<AppearanceProgram>>, Refused>>()?;
     let FrameMarks {
         kick,
         fast_fall,
         rising,
     } = marks(id);
-    let mark =
-        |frame: Option<AnimationFrame>| frame.map(|current| step_at(Some(current))).transpose();
     let active_contacts = if entry.key.action == player::pose::Action::Running {
         contacts
             .iter()
-            .map(|&frame| step_at(Some(frame)))
-            .collect::<Result<_, _>>()?
+            .map(|&frame| step_at(&frames, id, Some(frame)))
+            .collect::<Result<BTreeSet<Step>, Refused>>()?
     } else {
-        std::collections::BTreeSet::new()
+        BTreeSet::new()
     };
     let marks = ClipMarks {
-        kick: mark(kick)?,
-        fast_fall: mark(fast_fall)?,
-        rising: mark(rising)?,
+        kick: mark_step(&frames, id, kick)?,
+        fast_fall: mark_step(&frames, id, fast_fall)?,
+        rising: mark_step(&frames, id, rising)?,
         contacts: active_contacts,
     };
     let clip = Clip::new(Program(rows), marks);
     Ok(ClipFrames { clip, frames })
+}
+
+fn step_at(
+    frames: &[AnimationFrame],
+    id: PoseId,
+    requested: Option<AnimationFrame>,
+) -> Result<Step, Refused> {
+    requested
+        .and_then(|frame| step_in(frames, frame))
+        .ok_or_else(|| pose_fault(id, "clip step", Why::Layout))
+}
+
+fn mark_step(
+    frames: &[AnimationFrame],
+    id: PoseId,
+    frame: Option<AnimationFrame>,
+) -> Result<Option<Step>, Refused> {
+    frame
+        .map(|current| step_at(frames, id, Some(current)))
+        .transpose()
+}
+
+fn clip_row(
+    id: PoseId,
+    frames: &[AnimationFrame],
+    frame: AnimationFrame,
+    item: DelayItem,
+) -> Result<program::Step<AppearanceProgram>, Refused> {
+    match item {
+        DelayItem::Delay(delay) => Ok(AppearanceProgram::show(hold(id, delay)?, None)),
+        DelayItem::Instruction(instruction) => {
+            control(id, frames, frame, instruction).map(program::Step::Family)
+        }
+    }
+}
+
+fn control(
+    id: PoseId,
+    frames: &[AnimationFrame],
+    frame: AnimationFrame,
+    instruction: animation::Instruction,
+) -> Result<Control, Refused> {
+    use animation::Instruction;
+    match instruction {
+        Instruction::NoOp(_) => Ok(Control::Rest),
+        Instruction::LoopIfHealthy => Ok(Control::Breathe),
+        Instruction::AutoJumpTransition(_) => Ok(Control::EndUnlessJump),
+        Instruction::Transition(_)
+        | Instruction::BySpeed(_)
+        | Instruction::ByItems { .. }
+        | Instruction::ByItemsAndSpeed { .. } => Ok(Control::End),
+        Instruction::WallJump => Ok(Control::Branch(Branch {
+            spin: step_at(frames, id, frame.following(BRANCH_SPIN))?,
+            space_jump: step_at(frames, id, frame.following(BRANCH_SPACE_JUMP))?,
+            screw_attack: step_at(frames, id, frame.following(BRANCH_SCREW_ATTACK))?,
+        })),
+        Instruction::GoBack(back) => Ok(Control::Again(step_at(
+            frames,
+            id,
+            frame.preceding(usize::from(back)),
+        )?)),
+        Instruction::Loop => Ok(Control::Again(Step::FIRST)),
+        Instruction::DrainedFalling => Err(pose_fault(id, "clip step", Why::Layout)),
+    }
 }
 
 struct FrameMarks {
