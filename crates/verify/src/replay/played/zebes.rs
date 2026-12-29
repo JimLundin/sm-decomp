@@ -36,9 +36,9 @@ pub(crate) fn play(
 ) -> Result<Report, Outcome> {
     let &start = cuts.start();
     let report_seed = ReportSeed {
-        row,
+        row: row.to_owned(),
         start,
-        seed_held: SEED,
+        seed_held: SEED.to_vec(),
     };
 
     let &end = cuts.end();

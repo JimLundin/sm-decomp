@@ -79,9 +79,9 @@ pub(crate) fn play(
 ) -> Result<Report, Outcome> {
     let (start, end) = cuts.into_inner();
     let report_seed = ReportSeed {
-        row,
+        row: row.to_owned(),
         start,
-        seed_held: &[],
+        seed_held: Vec::new(),
     };
 
     if start == 0 {
@@ -98,11 +98,11 @@ pub(crate) fn play(
 fn play_from_boot(
     rows: &mut Rows,
     rom: &Path,
-    report_seed: ReportSeed<'_>,
+    report_seed: ReportSeed,
     end: u64,
 ) -> Result<Report, Outcome> {
     let previous = rows.record(0)?;
-    let run = Run::begin(rom, rows, report_seed.row)?;
+    let run = Run::begin(rom, rows, &report_seed.row)?;
     match compare_battery(run.cartridge()?, &run.admitted.format, &previous, 0) {
         Ok(()) => play_cuts(rows, Booted { run, previous }, report_seed, end),
         Err(outcome) => Ok(rows.report(report_seed, 0, Stop::At(outcome))),
@@ -117,7 +117,7 @@ struct Booted {
 fn play_cuts(
     rows: &mut Rows,
     Booted { run, previous }: Booted,
-    report_seed: ReportSeed<'_>,
+    report_seed: ReportSeed,
     end: u64,
 ) -> Result<Report, Outcome> {
     let start = Played {
