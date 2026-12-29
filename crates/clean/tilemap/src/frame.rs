@@ -18,8 +18,8 @@ pub struct Frame<'a> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Refused {
     OutsideTheRoom(Cell),
-    DrawAtPlaceNotHeld(PlaceNumber),
-    TwoDrawsAtPlace(PlaceNumber),
+    UnheldDraw(PlaceNumber),
+    RepeatedDraw(PlaceNumber),
 }
 
 impl Frame<'_> {
@@ -50,11 +50,11 @@ impl Frame<'_> {
             .iter()
             .take(order)
             .find(|other| other.place == draw.place)
-            .map(|_| Refused::TwoDrawsAtPlace(draw.place));
+            .map(|_| Refused::RepeatedDraw(draw.place));
         duplicate.or_else(|| match places.at(draw.place) {
             Some(Place::OtherPart) => None,
             Some(Place::Free | Place::Running(_) | Place::Scroll(_) | Place::HeldUntilRun)
-            | None => Some(Refused::DrawAtPlaceNotHeld(draw.place)),
+            | None => Some(Refused::UnheldDraw(draw.place)),
         })
     }
 }
