@@ -1280,7 +1280,7 @@ fn held_draws_admits_bursts_even_while_the_scene_is_pending() {
 
 #[test]
 fn imported_asteroid_motion_wraps_a_negative_fraction_after_addition() {
-    let scene = with_large_asteroid_speed(shipped_scene(None), subpixels(-0.25));
+    let scene = with_asteroid_speed(shipped_scene(None), subpixels(-0.25));
     let mut station = stand_in_station(ExplosionState {
         stage: ExplosionStage::WaitingForMusic,
         asteroids: EnumMap::from_array([subpixels(0.125), types::ZERO]),
@@ -1304,7 +1304,7 @@ fn imported_asteroid_motion_wraps_a_negative_fraction_after_addition() {
     assert_eq!(report.draws.first().unwrap().place.x, 511);
 }
 
-fn with_large_asteroid_speed(shipped: ExplosionScene, speed: Fixed) -> ExplosionScene {
+fn with_asteroid_speed(shipped: ExplosionScene, speed: Fixed) -> ExplosionScene {
     let SkyContent {
         asteroids,
         backdrop,
@@ -1349,7 +1349,7 @@ fn with_first_track(scene: ExplosionScene, first: BurstTrack) -> ExplosionScene 
     }
 }
 
-fn advance_blank(explosion: &Explosion<'_>, current: &mut Station) {
+fn advance_blank(explosion: &Explosion<'_>, current: &mut StationState<CarriedHealth, Vec<u16>>) {
     let music = music_reply(MusicWaiting::Pending);
     let report = explosion
         .step(
@@ -1371,7 +1371,10 @@ fn advance_blank(explosion: &Explosion<'_>, current: &mut Station) {
     );
 }
 
-fn started_blank_burst(station: &Station, blank_hold: program::Frames) -> Burst {
+fn started_blank_burst(
+    station: &StationState<CarriedHealth, Vec<u16>>,
+    blank_hold: program::Frames,
+) -> Burst {
     let burst = station
         .scene
         .bursts
@@ -1475,10 +1478,6 @@ struct CarriedHealth {
     fractional: Option<u8>,
     carried: Option<String>,
 }
-
-type Station = StationState<CarriedHealth, Vec<u16>>;
-type Observation = StationObservation<CarriedHealth, Vec<u16>>;
-type Refusal = Box<AdmissionRefused<CarriedHealth, Vec<u16>>>;
 
 const UNLISTED_PLACES: u8 = 8;
 const UNLISTED_HOLD: u16 = 1;
@@ -1601,7 +1600,7 @@ impl CarriedRow {
         }
     }
 
-    fn station(&self, scene: ExplosionState) -> Station {
+    fn station(&self, scene: ExplosionState) -> StationState<CarriedHealth, Vec<u16>> {
         StationState {
             scene,
             carried: self.hand_on(),
@@ -1638,11 +1637,11 @@ const STAND_IN_CARRIES: CarriedRow = CarriedRow {
     places: None,
 };
 
-fn stand_in_station(scene: ExplosionState) -> Station {
+fn stand_in_station(scene: ExplosionState) -> StationState<CarriedHealth, Vec<u16>> {
     STAND_IN_CARRIES.station(scene)
 }
 
-fn observed_station(before: &ObservedBefore, stage: &str) -> Station {
+fn observed_station(before: &ObservedBefore, stage: &str) -> StationState<CarriedHealth, Vec<u16>> {
     let scene = ExplosionState {
         stage: stage_of(stage, Some(UNLISTED_HOLD), before.dark).expect("unknown stage"),
         ..ExplosionState::begun()
@@ -1654,14 +1653,20 @@ fn observed_station(before: &ObservedBefore, stage: &str) -> Station {
         .station(scene)
 }
 
-fn restored(station: &Station) -> Station {
+fn restored(
+    station: &StationState<CarriedHealth, Vec<u16>>,
+) -> StationState<CarriedHealth, Vec<u16>> {
     let saved = toml::to_string(station).expect("the station State saves");
-    let restored: Station = toml::from_str(&saved).expect("the station State restores");
+    let restored: StationState<CarriedHealth, Vec<u16>> =
+        toml::from_str(&saved).expect("the station State restores");
     assert_eq!(station, &restored);
     restored
 }
 
-fn expected_observation(observation: &str, flight: Option<&CarriedRow>) -> Observation {
+fn expected_observation(
+    observation: &str,
+    flight: Option<&CarriedRow>,
+) -> StationObservation<CarriedHealth, Vec<u16>> {
     match flight {
         None => StationObservation::Stage(
             Deserialize::deserialize(
@@ -1679,11 +1684,11 @@ fn expected_observation(observation: &str, flight: Option<&CarriedRow>) -> Obser
 #[derive(Default)]
 struct EntryRun {
     finished: FinishedPasses,
-    station: Option<Station>,
-    refusal: Option<Refusal>,
+    station: Option<StationState<CarriedHealth, Vec<u16>>>,
+    refusal: Option<Box<AdmissionRefused<CarriedHealth, Vec<u16>>>>,
     events: Vec<SceneEvent>,
     pictures: Vec<Option<PublishedPicture>>,
-    reads: Vec<Observation>,
+    reads: Vec<StationObservation<CarriedHealth, Vec<u16>>>,
 }
 
 impl EntryRun {
@@ -1711,7 +1716,7 @@ impl EntryRun {
             .entry
             .as_ref()
             .expect("an Admit take reads the entry");
-        let admitted: Result<Station, Refusal> = row.hand_on().admit(row.capacity());
+        let admitted = row.hand_on().admit(row.capacity());
         match admitted {
             Ok(station) => {
                 self.station = Some(station);
@@ -1729,7 +1734,7 @@ impl EntryRun {
         self.reads.push(observation);
     }
 
-    fn station(&self) -> &Station {
+    fn station(&self) -> &StationState<CarriedHealth, Vec<u16>> {
         self.station
             .as_ref()
             .expect("the station exists before this take")
@@ -1739,7 +1744,7 @@ impl EntryRun {
 fn run_entry(
     vector: &EntryVector,
     explosion: &Explosion<'_>,
-    station: Option<Station>,
+    station: Option<StationState<CarriedHealth, Vec<u16>>>,
 ) -> EntryRun {
     let flight = vector
         .before
@@ -1764,7 +1769,7 @@ fn no_rows(gaps: &mut Mismatches, field: &str, rows: &[String]) {
 fn check_carries(
     gaps: &mut Mismatches,
     after: &EntryAfter,
-    station: &Station,
+    station: &StationState<CarriedHealth, Vec<u16>>,
     count: FinishedPasses,
 ) {
     let carried = &station.carried;
@@ -1845,7 +1850,7 @@ fn check_admitted(gaps: &mut Mismatches, vector: &EntryVector, admission: &Admis
 
 fn check_admission_step(
     gaps: &mut Mismatches,
-    station: &Station,
+    station: &StationState<CarriedHealth, Vec<u16>>,
     mut finished: FinishedPasses,
     explosion: &Explosion<'_>,
 ) {
@@ -1891,13 +1896,17 @@ fn check_refusal(gaps: &mut Mismatches, after: &EntryAfter, run: &EntryRun) {
     }
 }
 
-fn check_reads(gaps: &mut Mismatches, after: &EntryAfter, reads: &[Observation]) {
+fn check_reads(
+    gaps: &mut Mismatches,
+    after: &EntryAfter,
+    reads: &[StationObservation<CarriedHealth, Vec<u16>>],
+) {
     if let Some(observation) = &after.observation {
         let expected = Vec::from([expected_observation(observation, after.flight.as_ref())]);
         gaps.check("observation", &expected, &reads.to_vec());
     }
     if let Some(rows) = &after.reads {
-        let expected: Vec<Observation> = rows
+        let expected: Vec<StationObservation<CarriedHealth, Vec<u16>>> = rows
             .iter()
             .map(|row| expected_observation(&row.observation, row.flight.as_ref()))
             .collect();
@@ -1912,11 +1921,11 @@ fn check_each_stage(
     stages: &[String],
 ) {
     let before = vector.before.as_ref().expect("stages are a before field");
-    let reads: Vec<Observation> = stages
+    let reads: Vec<StationObservation<CarriedHealth, Vec<u16>>> = stages
         .iter()
         .flat_map(|stage| run_entry(vector, explosion, Some(observed_station(before, stage))).reads)
         .collect();
-    let expected: Vec<Observation> = vector
+    let expected: Vec<StationObservation<CarriedHealth, Vec<u16>>> = vector
         .after
         .observations
         .iter()
@@ -1934,7 +1943,7 @@ fn check_entry_vector(gaps: &mut Mismatches, vector: &EntryVector, explosion: &E
     }
 }
 
-fn staged_station(initial: &ObservedBefore) -> Station {
+fn staged_station(initial: &ObservedBefore) -> StationState<CarriedHealth, Vec<u16>> {
     observed_station(initial, initial.stage.as_deref().expect("a before stage"))
 }
 
@@ -2096,15 +2105,19 @@ struct RefusedBurst {
     reason: BurstRefusalReason,
 }
 
-fn restore_station(age: u32, bursts: Vec<Burst>) -> Station {
+fn restore_station(age: u32, bursts: Vec<Burst>) -> StationState<CarriedHealth, Vec<u16>> {
     restore_station_at(ExplosionStage::Dimming, age, bursts)
 }
 
-fn waiting_station(bursts: Vec<Burst>) -> Station {
+fn waiting_station(bursts: Vec<Burst>) -> StationState<CarriedHealth, Vec<u16>> {
     restore_station_at(ExplosionStage::WaitingForMusic, 700, bursts)
 }
 
-fn restore_station_at(stage: ExplosionStage, age: u32, bursts: Vec<Burst>) -> Station {
+fn restore_station_at(
+    stage: ExplosionStage,
+    age: u32,
+    bursts: Vec<Burst>,
+) -> StationState<CarriedHealth, Vec<u16>> {
     restored(&stand_in_station(ExplosionState {
         stage,
         light: ScreenLight::FULL,
@@ -2174,7 +2187,7 @@ fn check_restored_cut(case: &RestoredCut, explosion: &Explosion<'_>, id: &str) {
 }
 
 struct RestoredRun {
-    station: Station,
+    station: StationState<CarriedHealth, Vec<u16>>,
     finished: FinishedPasses,
     result: Result<ExplosionReport, ExplosionRefusal>,
     burst: Burst,
@@ -2259,7 +2272,7 @@ fn previous_display(
         .expect("the previous finished cut publishes")
 }
 
-fn duplicate_station(vector: &DuplicateVector) -> Station {
+fn duplicate_station(vector: &DuplicateVector) -> StationState<CarriedHealth, Vec<u16>> {
     restore_station(
         vector.age.unwrap_or(700),
         vector
@@ -2272,7 +2285,7 @@ fn duplicate_station(vector: &DuplicateVector) -> Station {
 
 fn check_duplicate_refused(
     explosion: &Explosion<'_>,
-    before: &Station,
+    before: &StationState<CarriedHealth, Vec<u16>>,
     before_finished: FinishedPasses,
     expected: ExplosionRefusal,
 ) {
@@ -2316,7 +2329,7 @@ fn check_duplicate(vector: &DuplicateVector, explosion: &Explosion<'_>) {
 }
 
 struct DuplicateStart {
-    station: Station,
+    station: StationState<CarriedHealth, Vec<u16>>,
     finished: FinishedPasses,
     displayed: PublishedPicture,
 }
@@ -2598,7 +2611,7 @@ fn the_station_admits_every_reachable_burst_sample_through_the_last_pass() {
 
 fn check_held_sample(
     explosion: &Explosion<'_>,
-    station: &mut Station,
+    station: &mut StationState<CarriedHealth, Vec<u16>>,
     finished: &mut FinishedPasses,
     id: BurstId,
 ) {

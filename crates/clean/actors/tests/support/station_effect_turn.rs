@@ -1,4 +1,5 @@
 use core::num::Wrapping;
+use std::collections::BTreeMap;
 
 use actors::bosses::ridley::flight::Fight;
 use actors::bosses::ridley::outcome::RidleyOutcome;
@@ -13,11 +14,11 @@ use actors::shaft::picture::FigureId;
 use actors::slots::Slot;
 use actors::{PopulationFrame, ScopedFrameStart, SupplementaryActors, take_population_turn};
 use serde::Deserialize;
-use sound::{CueId, EffectOccasion, EffectOffer};
+use sound::{CueId, CueQueue, EffectOccasion, EffectOffer, SoundGroup};
 use types::program::Frames;
 use types::{Pair, Px, Side};
 
-use super::effects::{Queues, ReportRow, check_offers};
+use super::effects::{ReportRow, check_offers};
 use super::population::PALETTE_OWNERS;
 use super::ridley_baby_program::SavedBaby;
 use super::ridley_picture_program::{self, RidleyPhaseName, ShowRow};
@@ -48,9 +49,9 @@ pub(crate) struct StationEffectVector {
     #[serde(default)]
     doors: Vec<DoorRow>,
     #[serde(default)]
-    before_queues: Queues,
+    before_queues: BTreeMap<SoundGroup, CueQueue>,
     reports: Vec<ReportRow>,
-    after_queues: Queues,
+    after_queues: BTreeMap<SoundGroup, CueQueue>,
     after: After,
 }
 
