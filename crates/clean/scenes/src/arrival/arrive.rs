@@ -28,7 +28,8 @@ pub(crate) fn at_the_top(
 fn screen_colours(suit: &SeenColours, goal: &Palette, sets: &OwnerSets) -> Palette {
     let mut colours = goal.clone();
     colours.lay_over_sprite_set(sets.suit, suit);
-    if let Some(colour) = colours.0.get_mut(TURNED_BLACK) {
+    let Palette(slots) = &mut colours;
+    if let Some(colour) = slots.get_mut(TURNED_BLACK) {
         *colour = Colour::BLACK;
     }
     colours
