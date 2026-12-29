@@ -17,9 +17,13 @@ fn buttons(names: Option<&Vec<String>>) -> Set<ControllerButton> {
     names
         .into_iter()
         .flatten()
-        .map(|name| match ControllerButton::from_name(name) {
-            Some(button) => button,
-            None => panic!("unknown button {name}"),
-        })
+        .map(String::as_str)
+        .map(button)
         .collect()
+}
+
+fn button(name: &str) -> ControllerButton {
+    let found = ControllerButton::from_name(name);
+    assert_ne!(found, None, "unknown button {name}");
+    found.expect("unknown button")
 }

@@ -293,10 +293,11 @@ fn phase(before: &Before) -> MenuPhase {
             turn_left: TurnLeft::new(before.turn_left.expect("a turn left")).expect("1 to 255"),
         },
         "leaving" => MenuPhase::Leaving,
-        other => match way_out(other) {
-            Some(way) => MenuPhase::Out(way),
-            None => panic!("unknown stage {other}"),
-        },
+        other => {
+            let way = way_out(other);
+            assert_ne!(way, None, "unknown stage {other}");
+            MenuPhase::Out(way.expect("unknown stage"))
+        }
     }
 }
 
