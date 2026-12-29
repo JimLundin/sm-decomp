@@ -5,7 +5,7 @@ use std::process::ExitCode;
 use oracle::lsnes::{executable, executable_sha256};
 
 use oracle_record::cache::Cache;
-use oracle_record::lock::{Lock, RowId, Sha256, Start};
+use oracle_record::lock::{Lock, Row, RowId, Sha256, Start};
 
 const USAGE: &str = "cache-check LOCK [BUNDLE CACHE ROW [[--carry-watches] WATCH_PCS]]";
 
@@ -98,16 +98,7 @@ fn run(args: &[String]) -> Result<String, String> {
     }
 }
 
-fn check(paths: [&String; 3], id: &String, options: &[String]) -> Result<String, String> {
-    let [lock_path, bundle_path, cache_root] = paths;
-    let report = WatchReport::requested(options)?;
-    let requested = options.last().map(String::as_str).unwrap_or_default();
-    let lock = Lock::read(Path::new(lock_path))?;
-    let row = lock
-        .row(&RowId(id.clone()))
-        .ok_or_else(|| format!("{id}: not in the lock"))?;
-    let bundle = Path::new(bundle_path);
-    require_pin(&bundle.join("pads").join(format!("{id}.pads")), row.pads)?;
+fn require_seed_pins(bundle: &Path, row: &Row, id: &str) -> Result<(), String> {
     if let Start::Seed { capture, index } = &row.start {
         let state = bundle
             .join("seeds")
@@ -123,15 +114,10 @@ fn check(paths: [&String; 3], id: &String, options: &[String]) -> Result<String,
             None => require_absent(&words),
         }?;
     }
+    Ok(())
+}
 
-    let root = Path::new(cache_root);
-    if root.join(id).join("lean.txt").is_file() {
-        Ok(())
-    } else {
-        Err(format!("{id}: no lean cache index"))
-    }?;
-    let invalid = |error| format!("{id}: {error}");
-    let mut cache = Cache::open(root, row).map_err(invalid)?;
+fn require_recorder(cache: &Cache, lock: &Lock, id: &str) -> Result<(), String> {
     let lsnes =
         executable_sha256().map_err(|error| format!("{}: {error}", executable().display()))?;
     if cache.recorder().lsnes == lsnes {
@@ -143,8 +129,10 @@ fn check(paths: [&String; 3], id: &String, options: &[String]) -> Result<String,
         Ok(())
     } else {
         Err(format!("{id}: recorded by another server"))
-    }?;
-    let captured = require_watches(cache.watched().to_vec(), requested, report, id)?;
+    }
+}
+
+fn require_indexed(cache: &Cache, id: &str) -> Result<(), String> {
     let end = match cache.entries().last() {
         Some(entry) => entry.offset.saturating_add(entry.length),
         None => 0,
@@ -158,7 +146,32 @@ fn check(paths: [&String; 3], id: &String, options: &[String]) -> Result<String,
         Ok(())
     } else {
         Err(format!("{id}: unindexed cache bytes"))
+    }
+}
+
+fn check(paths: [&String; 3], id: &String, options: &[String]) -> Result<String, String> {
+    let [lock_path, bundle_path, cache_root] = paths;
+    let report = WatchReport::requested(options)?;
+    let requested = options.last().map(String::as_str).unwrap_or_default();
+    let lock = Lock::read(Path::new(lock_path))?;
+    let row = lock
+        .row(&RowId(id.clone()))
+        .ok_or_else(|| format!("{id}: not in the lock"))?;
+    let bundle = Path::new(bundle_path);
+    require_pin(&bundle.join("pads").join(format!("{id}.pads")), row.pads)?;
+    require_seed_pins(bundle, row, id)?;
+
+    let root = Path::new(cache_root);
+    if root.join(id).join("lean.txt").is_file() {
+        Ok(())
+    } else {
+        Err(format!("{id}: no lean cache index"))
     }?;
+    let invalid = |error| format!("{id}: {error}");
+    let mut cache = Cache::open(root, row).map_err(invalid)?;
+    require_recorder(&cache, &lock, id)?;
+    let captured = require_watches(cache.watched().to_vec(), requested, report, id)?;
+    require_indexed(&cache, id)?;
     for record in cache.records() {
         let _ = record.map_err(invalid)?;
     }
