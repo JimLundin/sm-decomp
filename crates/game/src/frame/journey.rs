@@ -204,24 +204,31 @@ impl Production {
         Ok(bus)
     }
 
+    fn check_new_file(&self) -> Result<(), ProductionFault> {
+        let _ = self
+            .state
+            .cartridge
+            .as_deref()
+            .and_then(front_end::Cartridge::new_file)
+            .ok_or(ProductionFault::WrongScope)?;
+        Ok(())
+    }
+
     fn finish_scene(&mut self, bus: &mut Bus) -> Result<(), ProductionFault> {
         let Some(journey) = self.journey.take() else {
             return Ok(());
         };
-        let wrong = ProductionFault::WrongScope;
         let next = match bus.scene.as_ref() {
-            Some(SceneOutputs::FrontEnd(report)) if let Some(hand_on) = &report.ceres_flight => {
-                let _ = self
-                    .state
-                    .cartridge
-                    .as_deref()
-                    .and_then(front_end::Cartridge::new_file)
-                    .ok_or(wrong)?;
-                bus.outgoing = Some(self.clone());
-                self.enter_flight(hand_on, Arc::clone(&journey.cartridge.flight))
-                    .map_err(|_| wrong)?;
-                journey.with_file(File::Flight)
-            }
+            Some(SceneOutputs::FrontEnd(report)) => match &report.ceres_flight {
+                Some(hand_on) => {
+                    self.check_new_file()?;
+                    bus.outgoing = Some(self.clone());
+                    self.enter_flight(hand_on, Arc::clone(&journey.cartridge.flight))
+                        .map_err(|_| ProductionFault::WrongScope)?;
+                    journey.with_file(File::Flight)
+                }
+                None => journey,
+            },
             Some(SceneOutputs::CeresFlight(report))
                 if report.music.active == flow::modes::Mode::Arrival =>
             {
@@ -230,15 +237,18 @@ impl Production {
                     .cartridge
                     .rooms
                     .after_flight(self)
-                    .map_err(|_| wrong)?;
+                    .map_err(|_| ProductionFault::WrongScope)?;
                 journey.with_file(File::Station)
             }
-            Some(SceneOutputs::Played(report)) if report.blackout.is_some() => {
-                bus.outgoing = Some(self.clone());
-                self.enter_shaft(&journey.cartridge.departure)
-                    .map_err(|_| wrong)?;
-                journey.with_file(File::Escape(Arc::clone(&self.context)))
-            }
+            Some(SceneOutputs::Played(report)) => match &report.blackout {
+                Some(_) => {
+                    bus.outgoing = Some(self.clone());
+                    self.enter_shaft(&journey.cartridge.departure)
+                        .map_err(|_| ProductionFault::WrongScope)?;
+                    journey.with_file(File::Escape(Arc::clone(&self.context)))
+                }
+                None => journey,
+            },
             _ => journey,
         };
         self.journey = Some(next);
