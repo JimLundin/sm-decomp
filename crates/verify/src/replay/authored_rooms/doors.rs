@@ -395,7 +395,11 @@ impl DoorCase {
             .collect();
         let &RoomId(room) = loads.last().unwrap();
         let target = usize::from(room);
-        assert_eq!(Some(&self.arrivals[target].room), expected.room.as_ref());
+        let arrival = self
+            .arrivals
+            .get(target)
+            .expect("the loaded room has an authored arrival");
+        assert_eq!(Some(&arrival.room), expected.room.as_ref());
         check_spawn(&cut.scene, expected);
         let next = step(&cut);
         assert_eq!(
