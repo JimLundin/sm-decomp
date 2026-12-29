@@ -71,14 +71,14 @@ fixes = ["fix-a"]
     assert_eq!(Lock::parse(text).unwrap().header, fixture().header);
 }
 
-#[test]
-fn the_reader_is_strict() {
-    struct InvalidEdit {
-        source: &'static str,
-        replacement: &'static str,
-        expected: ErrorKind,
-    }
-    let cases: [InvalidEdit; 8] = [
+struct InvalidEdit {
+    source: &'static str,
+    replacement: &'static str,
+    expected: ErrorKind,
+}
+
+fn structure_edits() -> [InvalidEdit; 4] {
+    [
         InvalidEdit {
             source: "format = 2",
             replacement: "format = 3",
@@ -99,6 +99,11 @@ fn the_reader_is_strict() {
             replacement: "fixes = [\"fix-a\"], patches = [] }",
             expected: ErrorKind::InvalidToml,
         },
+    ]
+}
+
+fn value_edits() -> [InvalidEdit; 4] {
+    [
         InvalidEdit {
             source: "pads = \"3333",
             replacement: "pads = \"333X",
@@ -119,12 +124,16 @@ fn the_reader_is_strict() {
             replacement: "id = \"row-alpha\"",
             expected: ErrorKind::DuplicateRow(RowId("row-alpha".to_owned())),
         },
-    ];
+    ]
+}
+
+#[test]
+fn the_reader_is_strict() {
     for InvalidEdit {
         source: from,
         replacement: to,
         expected,
-    } in cases
+    } in structure_edits().into_iter().chain(value_edits())
     {
         assert_ne!(FIXTURE.find(from), None, "{from}");
         assert_eq!(error(&FIXTURE.replacen(from, to, 1)), expected, "{to}");

@@ -304,19 +304,7 @@ impl DoorCase {
             .find(|a| a.name == expected.approach)
             .unwrap();
         let MovementTurn { samus, reached } = approach.travel(&super::geometry(live), &self.motion);
-        let contacts: Vec<&Touch> = reached
-            .iter()
-            .filter(|touch| self.is_placed_at([touch.cell.x, touch.cell.y]))
-            .collect();
-        let positions = Vec::from_iter(contacts.iter().map(|touch| [touch.cell.x, touch.cell.y]));
-        assert_eq!(positions, expected.reached, "{}", approach.name);
-        assert_eq!(
-            contacts
-                .iter()
-                .position(|touch| touch.way != types::Way::Move(Heading::Right)),
-            None,
-            "every contact moves right"
-        );
+        self.check_touches(&reached, expected, &approach.name);
         let marked = room_loading::door_cells(
             &super::loader(rooms).unwrap(),
             live.id,
@@ -342,19 +330,7 @@ impl DoorCase {
             music_reply: &crate::replay::music_request::READY_IN_SILENCE,
             room_music: &live.music,
         };
-        let black = [render::Colour::BLACK; render::PALETTE_SLOTS];
-        let scene = rooms::doors::Scene {
-            her: samus.position,
-            seen: Pair {
-                x: samus.position.x.pixel(),
-                y: samus.position.y.pixel(),
-            },
-            camera: position([0, 0]),
-            palettes: render::Palettes {
-                current: render::Palette(black),
-                target: render::Palette(black),
-            },
-        };
+        let scene = start_scene(samus.position);
         let rules = rooms::doors::Rules::default();
         let start = rooms::doors::Doors::Play.step(scene.clone(), &inputs, &rules);
         let Some(id) = expected.doorway else {
@@ -380,6 +356,22 @@ impl DoorCase {
         })
     }
 
+    fn check_touches(&self, reached: &[Touch], expected: &Transition, approach: &str) {
+        let contacts: Vec<&Touch> = reached
+            .iter()
+            .filter(|touch| self.is_placed_at([touch.cell.x, touch.cell.y]))
+            .collect();
+        let positions = Vec::from_iter(contacts.iter().map(|touch| [touch.cell.x, touch.cell.y]));
+        assert_eq!(positions, expected.reached, "{approach}");
+        assert_eq!(
+            contacts
+                .iter()
+                .position(|touch| touch.way != types::Way::Move(Heading::Right)),
+            None,
+            "every contact moves right"
+        );
+    }
+
     fn follow(
         &self,
         (rooms, program, expected): (&Rooms, &actors::door::DoorProgram, &Transition),
@@ -402,25 +394,50 @@ impl DoorCase {
             .collect();
         let target = usize::from(loads.last().unwrap().0);
         assert_eq!(Some(&self.arrivals[target].room), expected.room.as_ref());
-        let spawn = position(expected.position.unwrap());
-        assert_eq!(cut.scene.her, spawn);
-        assert_eq!(
-            cut.scene.seen,
-            Pair {
-                x: spawn.x.pixel(),
-                y: spawn.y.pixel()
-            }
-        );
+        check_spawn(&cut.scene, expected);
         let next = step(&cut);
-        let (a, b) = (cut.scene.her, next.scene.her);
-        let ahead = match expected.travel.unwrap() {
-            Heading::Left => b.x.cmp(&a.x),
-            Heading::Up => b.y.cmp(&a.y),
-            Heading::Right => a.x.cmp(&b.x),
-            Heading::Down => a.y.cmp(&b.y),
-        };
-        assert_eq!(ahead, core::cmp::Ordering::Less);
+        assert_eq!(
+            ahead(expected.travel.unwrap(), cut.scene.her, next.scene.her),
+            core::cmp::Ordering::Less
+        );
         walked.into_iter().chain([cut, next]).collect()
+    }
+}
+
+fn check_spawn(scene: &rooms::doors::Scene, expected: &Transition) {
+    let spawn = position(expected.position.unwrap());
+    assert_eq!(scene.her, spawn);
+    assert_eq!(
+        scene.seen,
+        Pair {
+            x: spawn.x.pixel(),
+            y: spawn.y.pixel()
+        }
+    );
+}
+
+fn ahead(travel: Heading, from: Position, to: Position) -> core::cmp::Ordering {
+    match travel {
+        Heading::Left => to.x.cmp(&from.x),
+        Heading::Up => to.y.cmp(&from.y),
+        Heading::Right => from.x.cmp(&to.x),
+        Heading::Down => from.y.cmp(&to.y),
+    }
+}
+
+fn start_scene(her: Position) -> rooms::doors::Scene {
+    let black = [render::Colour::BLACK; render::PALETTE_SLOTS];
+    rooms::doors::Scene {
+        her,
+        seen: Pair {
+            x: her.x.pixel(),
+            y: her.y.pixel(),
+        },
+        camera: position([0, 0]),
+        palettes: render::Palettes {
+            current: render::Palette(black),
+            target: render::Palette(black),
+        },
     }
 }
 

@@ -367,19 +367,8 @@ pub(crate) fn input(prior: &[u8], content: &Content) -> Result<AppearanceFrame, 
         types::Buttons(held),
         types::Buttons(word(prior, 0x09b2)?),
     );
-    let moves = if matches!(word(prior, 0x0a1c)?, 1 | 2)
-        && shoot_held == player::appearance::ButtonHold::Held
-    {
-        types::set_of([MoveEvent::StandingRestart])
-    } else {
-        Set::default()
-    };
-    let equipped = word(prior, 0x09a2)?;
-    let items: Set<Item> = APPEARANCE_EQUIPMENT
-        .into_iter()
-        .filter(|bit| equipped & bit.mask != 0)
-        .map(|bit| bit.item)
-        .collect();
+    let moves = restart_moves(prior, shoot_held)?;
+    let items = equipped_items(prior)?;
     let inputs = Inputs {
         figure: imported.figure,
         figure_after: imported.figure,
@@ -408,6 +397,30 @@ pub(crate) fn input(prior: &[u8], content: &Content) -> Result<AppearanceFrame, 
         item_controls: types::item_controls::ItemControlOutcome::Skipped,
         palette: PaletteOpportunity::Absent,
     })
+}
+
+fn restart_moves(
+    prior: &[u8],
+    shoot_held: player::appearance::ButtonHold,
+) -> Result<Set<MoveEvent>, Outcome> {
+    Ok(
+        if matches!(word(prior, 0x0a1c)?, 1 | 2)
+            && shoot_held == player::appearance::ButtonHold::Held
+        {
+            types::set_of([MoveEvent::StandingRestart])
+        } else {
+            Set::default()
+        },
+    )
+}
+
+fn equipped_items(prior: &[u8]) -> Result<Set<Item>, Outcome> {
+    let equipped = word(prior, 0x09a2)?;
+    Ok(APPEARANCE_EQUIPMENT
+        .into_iter()
+        .filter(|bit| equipped & bit.mask != 0)
+        .map(|bit| bit.item)
+        .collect())
 }
 
 pub(crate) fn activities(wram: &[u8]) -> Result<Set<Activity>, Outcome> {
