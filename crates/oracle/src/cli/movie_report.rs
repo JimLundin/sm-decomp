@@ -46,14 +46,18 @@ pub(super) fn lag_difference(
         .chain(lag)
         .chain(positions.iter().copied().flatten())
         .collect();
+    Ok(differences_line(frame, &differences))
+}
+
+fn differences_line(frame: usize, differences: &[&str]) -> Option<String> {
     if differences.is_empty() {
-        Ok(None)
+        None
     } else {
-        Ok(Some(format!(
+        Some(format!(
             "frame {frame}: {} fields differ [{}]",
             differences.len(),
             differences.join(", ")
-        )))
+        ))
     }
 }
 
