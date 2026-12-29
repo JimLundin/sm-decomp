@@ -107,17 +107,12 @@ fn content() -> Content {
         music: data::assets::music::bank().unwrap().into(),
         actors: None,
         intro: IntroContent {
-            pages: enum_map::enum_map! { _ => types::program::Program(Vec::new()) },
-            eyes: enum_map::enum_map! { _ => types::program::Program(Vec::new()) },
-            baby: enum_map::enum_map! { _ => types::program::Program(Vec::new()) },
-            caret: enum_map::enum_map! { _ => types::program::Program(Vec::new()) },
+            pages: enum_map::EnumMap::from_fn(empty_script),
+            eyes: enum_map::EnumMap::from_fn(empty_script),
+            baby: enum_map::EnumMap::from_fn(empty_script),
+            caret: enum_map::EnumMap::from_fn(empty_script),
             full: render::Palette::BLACK,
-            sets: enum_map::enum_map! {
-                _ => scenes::intro::DissolveSets {
-                    dims: Vec::new(),
-                    brightens: Vec::new(),
-                },
-            },
+            sets: enum_map::EnumMap::from_fn(no_dissolve),
             text: Vec::new(),
             caret_colours: Vec::new(),
             caret_home: types::Pair {
@@ -125,6 +120,17 @@ fn content() -> Content {
                 y: core::num::Wrapping(0),
             },
         },
+    }
+}
+
+fn empty_script<Key>(_: Key) -> scenes::intro::Script {
+    types::program::Program(Vec::new())
+}
+
+const fn no_dissolve(_: scenes::intro::Dissolve) -> scenes::intro::DissolveSets {
+    scenes::intro::DissolveSets {
+        dims: Vec::new(),
+        brightens: Vec::new(),
     }
 }
 
@@ -193,23 +199,35 @@ fn the_boot_runs_from_power_on_until_the_title_begins() {
     );
 }
 
-fn y_shoot_run() -> RunSnapshot {
+fn shooting_with(run: RunSnapshot, button: ControllerButton) -> RunSnapshot {
     use types::save_files::{Binding, Control};
-    let base = selected_run(Destination::Intro);
-    let PlayerProfile {
-        energy,
-        mut controls,
-        ..
-    } = base.profile;
-    controls[Control::Shoot] = Binding::Button(ControllerButton::Y);
+    let profile = run.profile;
+    let controls = profile.controls.map(|control, binding| {
+        if control == Control::Shoot {
+            Binding::Button(button)
+        } else {
+            binding
+        }
+    });
+    RunSnapshot {
+        profile: PlayerProfile {
+            controls,
+            ..profile
+        },
+        ..run
+    }
+}
+
+fn y_shoot_run() -> RunSnapshot {
+    let base = shooting_with(selected_run(Destination::Intro), ControllerButton::Y);
     let profile = base.profile;
+    let energy = profile.energy;
     RunSnapshot {
         profile: PlayerProfile {
             energy: types::supplies::Stock {
                 count: 73,
                 ..energy
             },
-            controls,
             ..profile
         },
         ..base
@@ -303,22 +321,25 @@ fn first_work_carries(
     );
 }
 
+const fn lent_binding(control: types::save_files::Control) -> types::save_files::Binding {
+    use types::save_files::{Binding, Control};
+    Binding::Button(match control {
+        Control::Shoot => ControllerButton::Y,
+        Control::Jump => ControllerButton::B,
+        Control::Run => ControllerButton::A,
+        Control::ItemCancel => ControllerButton::X,
+        Control::ItemSelect => ControllerButton::Select,
+        Control::AimDown => ControllerButton::R,
+        Control::AimUp => ControllerButton::L,
+    })
+}
+
 #[test]
 fn the_lend_creates_her_owners_and_the_return_reaches_the_weapons_count() {
     use scenes::intro::{LENT_EQUIPMENT, RETURNED_EQUIPMENT};
-    use types::ControllerButton;
-    use types::save_files::{Binding, Control};
     use types::supplies::{Ammo, Stock};
     let base = selected_run(Destination::Intro).profile;
-    let controls = enum_map::enum_map! {
-        Control::Shoot => Binding::Button(ControllerButton::Y),
-        Control::Jump => Binding::Button(ControllerButton::B),
-        Control::Run => Binding::Button(ControllerButton::A),
-        Control::ItemCancel => Binding::Button(ControllerButton::X),
-        Control::ItemSelect => Binding::Button(ControllerButton::Select),
-        Control::AimDown => Binding::Button(ControllerButton::R),
-        Control::AimUp => Binding::Button(ControllerButton::L),
-    };
+    let controls = enum_map::EnumMap::from_fn(lent_binding);
     let file = PlayerProfile { controls, ..base };
     let mut actors = super::Actors::waiting(&file, Settings::default());
     assert_eq!(actors.energy(), Some(file.energy));
@@ -854,12 +875,12 @@ fn rebound_after_refusal(
     use crate::exact::save_files::Unencodable;
     use ::save_files::{BatteryImage, EncodedRun};
     use save_files::SaveFormat;
-    use types::save_files::{Binding, Control};
-    let mut cartridge = super::Cartridge::power_on(format, &BatteryImage::zeroed());
-    cartridge.state.active = Some(Slot::First);
-    let mut run = format.decode(&EncodedRun::zeroed());
-    run.profile.controls[Control::Shoot] = Binding::Button(ControllerButton::Start);
-    cartridge.state.run = Some(run.clone());
+    let run = format.decode(&EncodedRun::zeroed());
+    let mut cartridge = super::Cartridge::from_saved_state(::save_files::SaveFilesState {
+        active: Some(Slot::First),
+        run: Some(shooting_with(run.clone(), ControllerButton::Start)),
+        ..crate::production::save_files::power_on(format, &BatteryImage::zeroed())
+    });
     let before = cartridge.clone();
     assert_eq!(
         cartridge.frame_end(format, hands_on, scenes::cut::CutEnd::Finished),
@@ -868,9 +889,11 @@ fn rebound_after_refusal(
         ))
     );
     assert_eq!(cartridge, before, "a refused save changes nothing");
-    run.profile.controls[Control::Shoot] = Binding::Button(ControllerButton::X);
-    cartridge.state.run = Some(run);
-    cartridge
+    let refused = cartridge.state;
+    super::Cartridge::from_saved_state(::save_files::SaveFilesState {
+        run: Some(shooting_with(run, ControllerButton::X)),
+        ..refused
+    })
 }
 
 #[test]
@@ -955,13 +978,16 @@ fn power_on_production() -> crate::production::Production {
 #[track_caller]
 fn restore_checkpoint(
     opening: &crate::production::Production,
-    world: &mut crate::State,
+    world: crate::State,
     continuation: super::Continuation,
 ) -> Result<crate::production::Production, crate::production::AdmissionFault> {
-    world.mode = Some(crate::ModeState::FrontEnd(Box::new(continuation)));
+    let continued = crate::State {
+        mode: Some(crate::ModeState::FrontEnd(Box::new(continuation))),
+        ..world
+    };
     let opened = opening.save().expect("save the opening checkpoint");
     let saved = crate::production::SavedProduction {
-        state: crate::exact::checkpoint::save_world(world)
+        state: crate::exact::checkpoint::save_world(&continued)
             .expect("encode the checkpoint test world"),
         ..opened
     };
@@ -979,10 +1005,13 @@ fn boot_checkpoints_require_a_reachable_timeline_position() {
             position,
             ..PowerOnState::AT_POWER_ON
         });
-        let mut world = opening.world().clone();
-        restore_checkpoint(&opening, &mut world, super::Continuation { state })
-            .map(|restored| restored.front_end().and_then(State::boot))
-            .map(|boot| boot.map(|power_on| power_on.position))
+        restore_checkpoint(
+            &opening,
+            opening.world().clone(),
+            super::Continuation { state },
+        )
+        .map(|restored| restored.front_end().and_then(State::boot))
+        .map(|boot| boot.map(|power_on| power_on.position))
     };
     let holding = Rules::REFERENCE
         .power_on
@@ -1026,7 +1055,7 @@ fn a_pending_checkpoint_requires_the_ceres_route_and_blank_level_zero() {
             state: on_screen(Screen::SavedArrival(Box::new(entry))),
         };
         world.frame_clock = Some(fixture_clock());
-        restore_checkpoint(&opening, &mut world, state.clone())
+        restore_checkpoint(&opening, world.clone(), state.clone())
             .map(|restored| assert_eq!(restored.front_end(), Some(&state.state)))
     };
     let valid = pending_arrival(Destination::CeresArrival, ScreenLight::BLACK);

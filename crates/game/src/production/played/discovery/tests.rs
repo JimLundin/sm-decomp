@@ -84,6 +84,38 @@ fn scene_with_shell(shell: ShellPictures) -> Scene {
     }
 }
 
+fn with_droplet_track(base: Scene, track: Track) -> Scene {
+    let (first, rest) = base.scene.droplets.split_first().unwrap();
+    let droplets = Vec::from_iter(
+        core::iter::once(DropletContent {
+            track,
+            ..first.clone()
+        })
+        .chain(rest.iter().cloned()),
+    );
+    let scene = base.scene;
+    Scene {
+        scene: DiscoveryScene { droplets, ..scene },
+        ..base
+    }
+}
+
+fn with_fragment_track(base: Scene, track: Track) -> Scene {
+    let (first, rest) = base.scene.fragments.split_first().unwrap();
+    let fragments = Vec::from_iter(
+        core::iter::once(FragmentContent {
+            track,
+            ..first.clone()
+        })
+        .chain(rest.iter().cloned()),
+    );
+    let scene = base.scene;
+    Scene {
+        scene: DiscoveryScene { fragments, ..scene },
+        ..base
+    }
+}
+
 const FRAME: Frame = Frame {
     cut: CutEnd::Finished,
     request: None,
@@ -97,6 +129,30 @@ fn mode(state: DiscoveryState) -> ModeState {
     ModeState::Intro(IntroState::Discovery(Box::new(state)))
 }
 
+fn with_spent_drawing(base: Scene, drawing: DrawingRef) -> Scene {
+    let referenced = base.scene;
+    let pictures = referenced.shell;
+    let spent = pictures.spent;
+    Scene {
+        scene: DiscoveryScene {
+            shell: ShellPictures {
+                spent: SpriteRef { drawing, ..spent },
+                ..pictures
+            },
+            ..referenced
+        },
+        ..base
+    }
+}
+
+fn hatch_markers(scatter_at: u16, release_at: u16) -> Scene {
+    scene_with_shell(ShellPictures {
+        scatter_at,
+        release_at,
+        ..shell()
+    })
+}
+
 #[test]
 fn discovery_admits_only_usable_referenced_art() {
     let mut art = scene();
@@ -106,23 +162,27 @@ fn discovery_admits_only_usable_referenced_art() {
             .map(|admitted| admitted.maps.last().map(|map| map.entries.len())),
         Ok(Some(0))
     );
-    art.scene.shell.spent.drawing = DrawingRef(1);
-    assert_eq!(Discovery::new(art.clone()), Err("discovery picture"));
-    let empty = art.art.last_mut().unwrap();
+    let mut spent_elsewhere = with_spent_drawing(art, DrawingRef(1));
+    assert_eq!(
+        Discovery::new(spent_elsewhere.clone()),
+        Err("discovery picture")
+    );
+    let empty = spent_elsewhere.art.last_mut().unwrap();
     empty
         .entries
         .resize(usize::from(u16::MAX), SpritemapEntry::default());
     assert_eq!(
-        Discovery::new(art.clone())
+        Discovery::new(spent_elsewhere.clone())
             .map(|admitted| admitted.maps.last().map(|map| map.entries.len())),
         Ok(Some(usize::from(u16::MAX)))
     );
-    art.art
+    spent_elsewhere
+        .art
         .last_mut()
         .unwrap()
         .entries
         .push(SpritemapEntry::default());
-    assert_eq!(Discovery::new(art), Err("discovery picture"));
+    assert_eq!(Discovery::new(spent_elsewhere), Err("discovery picture"));
 
     let bad_palette = scene_with_shell(ShellPictures {
         closed: SpriteRef {
@@ -143,11 +203,7 @@ fn discovery_checks_cast_size_hatch_markers_and_droplet_descent() {
     surplus.scene.fragments.push(fragment);
     assert_eq!(Discovery::new(surplus), Err("discovery fragment count"));
 
-    let mut at_limit = scene_with_shell(ShellPictures {
-        scatter_at: 4,
-        release_at: 4,
-        ..shell()
-    });
+    let at_limit = hatch_markers(4, 4);
     {
         let admitted = Discovery::new(at_limit.clone()).unwrap();
         assert_eq!(
@@ -159,19 +215,20 @@ fn discovery_checks_cast_size_hatch_markers_and_droplet_descent() {
             at_limit.scene.shell.release_at
         );
     }
-    let late_scatter = scene_with_shell(ShellPictures {
-        scatter_at: 5,
-        release_at: 4,
-        ..shell()
-    });
-    assert_eq!(Discovery::new(late_scatter), Err("discovery hatch marker"));
-    at_limit.scene.shell.release_at = 5;
-    assert_eq!(Discovery::new(at_limit), Err("discovery hatch marker"));
+    assert_eq!(
+        Discovery::new(hatch_markers(5, 4)),
+        Err("discovery hatch marker")
+    );
+    assert_eq!(
+        Discovery::new(hatch_markers(4, 5)),
+        Err("discovery hatch marker")
+    );
 
     for last in [Offset(0), Offset(-1)] {
-        let mut art = scene();
-        art.scene.droplets.first_mut().unwrap().track =
-            Track::new(::std::vec::Vec::from([Offset(65_536), last])).unwrap();
+        let art = with_droplet_track(
+            scene(),
+            Track::new(::std::vec::Vec::from([Offset(65_536), last])).unwrap(),
+        );
         assert_eq!(Discovery::new(art), Err("discovery droplet descent"));
     }
 }
@@ -182,22 +239,23 @@ const SPLASH_START: types::program::Cursor = types::program::Cursor {
     counter: None,
 };
 
-#[test]
-fn discovery_droplet_repeats_the_final_descent_at_saturation() {
-    let mut art = scene();
-    let full_descent = |level: usize| {
+fn full_descent(level: usize) -> Scene {
+    with_droplet_track(
+        scene(),
         Track::new(Vec::from_iter(
             core::iter::repeat_n(Offset(0), level).chain([Offset(65_536)]),
         ))
-        .unwrap()
-    };
-    art.scene.droplets.first_mut().unwrap().track = full_descent(usize::from(u16::MAX) + 1);
+        .unwrap(),
+    )
+}
+
+#[test]
+fn discovery_droplet_repeats_the_final_descent_at_saturation() {
     assert_eq!(
-        Discovery::new(art.clone()),
+        Discovery::new(full_descent(usize::from(u16::MAX) + 1)),
         Err("discovery droplet descent")
     );
-    art.scene.droplets.first_mut().unwrap().track = full_descent(usize::from(u16::MAX));
-    let discovery = Discovery::new(art).unwrap();
+    let discovery = Discovery::new(full_descent(usize::from(u16::MAX))).unwrap();
     let mut state = DiscoveryState {
         order: DiscoveryOrder::SceneFirst,
         droplets: Droplets::new(Vec::from([SlimeDroplet {
@@ -225,15 +283,20 @@ fn discovery_droplet_repeats_the_final_descent_at_saturation() {
 
 #[test]
 fn discovery_fragment_finishes_at_the_largest_finite_track_length() {
-    let mut art = scene();
     let track_len = usize::from(u16::MAX);
-    art.scene.fragments.first_mut().unwrap().track = Track::new(Vec::from_iter(
-        core::iter::repeat_n(Offset(0), track_len + 1),
-    ))
-    .unwrap();
-    assert_eq!(Discovery::new(art.clone()), Err("discovery fragment track"));
-    art.scene.fragments.first_mut().unwrap().track =
-        Track::new(Vec::from_iter(core::iter::repeat_n(Offset(0), track_len))).unwrap();
+    let too_long = with_fragment_track(
+        scene(),
+        Track::new(Vec::from_iter(core::iter::repeat_n(
+            Offset(0),
+            track_len + 1,
+        )))
+        .unwrap(),
+    );
+    assert_eq!(Discovery::new(too_long), Err("discovery fragment track"));
+    let art = with_fragment_track(
+        scene(),
+        Track::new(Vec::from_iter(core::iter::repeat_n(Offset(0), track_len))).unwrap(),
+    );
     let place = art.scene.home;
     let discovery = Discovery::new(art).unwrap();
     let mut state = DiscoveryState {
