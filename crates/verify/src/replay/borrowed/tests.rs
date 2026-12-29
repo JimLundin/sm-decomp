@@ -75,8 +75,8 @@ fn a_case_borrows_what_its_own_index_defines() {
         "the committed phases must include \"per frame\""
     );
 
-    assert_eq!(edited_index(|_, table| Some(table.to_owned())), INDEX);
-    let other = edited_index(|name, table| Some(per_field_audio(name, table)));
+    assert_eq!(edited_index(&OperationEdit::Keep), INDEX);
+    let other = edited_index(&OperationEdit::PerFieldAudio);
     let selected = phases(&other).unwrap();
     assert_eq!(selected.len(), committed.len());
     assert_ne!(
@@ -90,14 +90,14 @@ fn a_case_borrows_what_its_own_index_defines() {
         "the selected phases must not include \"per frame\""
     );
 
-    let undefined = edited_index(without_audio);
+    let undefined = edited_index(&OperationEdit::WithoutAudio);
     assert_ne!(
         Index::parse(&undefined).err(),
         None,
         "Index::parse(&undefined) must be refused"
     );
     assert_ne!(
-        Index::parse(&edited_index(|_, _| None)).err(),
+        Index::parse(&edited_index(&OperationEdit::DropAll)).err(),
         None,
         "an index without operations must be refused"
     );
@@ -124,15 +124,9 @@ fn borrowed_field_sets_ignore_order_and_refuse_duplicates() {
 }
 
 fn with_second_operation(original: &str, replacement: &str) -> String {
-    edited_index(|name, table| {
-        Some(if name == AUDIO_OPERATION {
-            let second = table
-                .replacen(AUDIO_OPERATION, "second-audio-frame", 1)
-                .replacen(original, replacement, 1);
-            format!("{table}{second}")
-        } else {
-            table.to_owned()
-        })
+    edited_index(&OperationEdit::SecondAudio {
+        original: original.to_owned(),
+        replacement: replacement.to_owned(),
     })
 }
 
@@ -190,7 +184,38 @@ fn assert_invalid_audio(source: &str) {
     );
 }
 
-fn edited_index(edit: impl Fn(&str, &str) -> Option<String>) -> String {
+enum OperationEdit {
+    Keep,
+    PerFieldAudio,
+    WithoutAudio,
+    DropAll,
+    SecondAudio {
+        original: String,
+        replacement: String,
+    },
+}
+
+fn edited_operation(edit: &OperationEdit, name: &str, table: &str) -> Option<String> {
+    match edit {
+        OperationEdit::Keep => Some(table.to_owned()),
+        OperationEdit::PerFieldAudio => Some(per_field_audio(name, table)),
+        OperationEdit::WithoutAudio => without_audio(name, table),
+        OperationEdit::DropAll => None,
+        OperationEdit::SecondAudio {
+            original,
+            replacement,
+        } => Some(if name == AUDIO_OPERATION {
+            let second = table
+                .replacen(AUDIO_OPERATION, "second-audio-frame", 1)
+                .replacen(original.as_str(), replacement, 1);
+            format!("{table}{second}")
+        } else {
+            table.to_owned()
+        }),
+    }
+}
+
+fn edited_index(edit: &OperationEdit) -> String {
     INDEX
         .match_indices("\n[")
         .map(|(at, _)| at.saturating_add(1))
@@ -198,7 +223,7 @@ fn edited_index(edit: impl Fn(&str, &str) -> Option<String>) -> String {
         .scan(0, |from, to| Some(std::mem::replace(from, to)..to))
         .map(|section| INDEX.get(section).expect("a section of the index"))
         .filter_map(|section| match operation_name(section) {
-            Some(name) => edit(name, section),
+            Some(name) => edited_operation(edit, name, section),
             None => Some(section.to_owned()),
         })
         .collect()
