@@ -9,7 +9,7 @@ use camera::{
 };
 use camera::{PlacementY, VerticalFraction};
 use serde::Deserialize;
-use types::{Facing, Fixed, Pair, Parts, ScreenKind, fixed};
+use types::{Facing, Fixed, Pair, Parts, Px, ScreenKind, fixed};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -45,9 +45,9 @@ struct Vector {
 #[serde(deny_unknown_fields)]
 struct AdjustedRules {
     extra: Option<Fixed>,
-    ahead: Option<[u16; 2]>,
-    push: Option<u16>,
-    margin: Option<u16>,
+    ahead: Option<Leads>,
+    push: Option<Px>,
+    margin: Option<Px>,
 }
 
 impl AdjustedRules {
@@ -59,18 +59,15 @@ impl AdjustedRules {
                 None => reference.extra,
             },
             ahead: match self.ahead {
-                Some([right, left]) => Leads {
-                    right: num::Wrapping(right),
-                    left: num::Wrapping(left),
-                },
+                Some(ahead) => ahead,
                 None => reference.ahead,
             },
             push: match self.push {
-                Some(push) => num::Wrapping(push),
+                Some(push) => push,
                 None => reference.push,
             },
             margin: match self.margin {
-                Some(margin) => num::Wrapping(margin),
+                Some(margin) => margin,
                 None => reference.margin,
             },
             ..reference
@@ -131,7 +128,7 @@ struct RoomShape {
     screens: vector_file::NonEmpty<Vec<ScreenKind>>,
     #[serde(default)]
     below: Vec<ScreenKind>,
-    heights: [u16; 2],
+    heights: Heights,
 }
 
 #[derive(Deserialize)]
@@ -238,14 +235,23 @@ impl SamusShape {
     }
 }
 
-impl TryFrom<RoomShape> for CameraRoom {
-    type Error = &'static str;
+#[derive(Debug)]
+enum RoomShapeError {
+    UnevenRows,
+    InvalidDimensions,
+}
 
-    fn try_from(shape: RoomShape) -> Result<Self, Self::Error> {
-        let width = shape.screens.first().len();
-        if shape.screens.iter().any(|row| row.len() != width) {
-            return Err("room rows differ in width");
-        }
+impl core::fmt::Display for RoomShapeError {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        formatter.write_str(match self {
+            Self::UnevenRows => "room rows differ in width",
+            Self::InvalidDimensions => "invalid room dimensions",
+        })
+    }
+}
+
+impl CameraRoom {
+    fn laid_out(shape: RoomShape, width: usize) -> Result<Self, RoomShapeError> {
         let size = Pair {
             x: width,
             y: shape.screens.len(),
@@ -256,14 +262,22 @@ impl TryFrom<RoomShape> for CameraRoom {
             .flatten()
             .chain(shape.below)
             .collect();
-        let [while_not_rising, while_rising] = shape.heights;
-        let heights = Heights {
-            while_not_rising: num::Wrapping(while_not_rising),
-            while_rising: num::Wrapping(while_rising),
-        };
-        let room =
-            Room::new(screens.len(), size, heights).map_err(|_| "invalid room dimensions")?;
+        let room = Room::new(screens.len(), size, shape.heights)
+            .map_err(|_| RoomShapeError::InvalidDimensions)?;
         Ok(Self { room, screens })
+    }
+}
+
+impl TryFrom<RoomShape> for CameraRoom {
+    type Error = RoomShapeError;
+
+    fn try_from(shape: RoomShape) -> Result<Self, Self::Error> {
+        let width = shape.screens.first().len();
+        if shape.screens.iter().any(|row| row.len() != width) {
+            Err(RoomShapeError::UnevenRows)
+        } else {
+            Self::laid_out(shape, width)
+        }
     }
 }
 
