@@ -3,11 +3,10 @@
 use super::{
     DrawComparison, Lane, OAM_SPRITES, Outcome, PictureVideos, RoomVideo, SpritePicture, Turn,
 };
-use crate::replay::played::ReplayStop;
 use crate::replay::played::{
-    rows::{Playback, RowLocation},
+    rows::RowLocation,
     seed_controller,
-    tests::RoomFixture,
+    tests::{RoomFixture, play_span},
 };
 
 #[test]
@@ -20,11 +19,7 @@ fn locked_vent_picture_ignores_a_hidden_tail_but_checks_a_shown_piece() -> Resul
 
     let fixture = RoomFixture::load()?;
     let (mut run, mut rows, seed) = fixture.start(HALL, 0)?;
-    let controller = seed_controller(&seed)?;
-    assert_eq!(
-        run.through(&mut rows, Playback::new(seed, controller, 1..=CUT - 1))?,
-        ReplayStop::expected_end(CUT - 1)
-    );
+    play_span(&mut run, &mut rows, seed, 1..=CUT - 1)?;
     let previous = rows.record(CUT - 1)?;
     let current = rows.record(CUT)?;
     let place = rows.place(CUT)?;
@@ -44,12 +39,7 @@ fn locked_vent_picture_ignores_a_hidden_tail_but_checks_a_shown_piece() -> Resul
     let video = run.view()?.video;
     let display = crate::ppu::registers(&current.ppu);
     let native = SpritePicture::published(&current.oam, &display)?;
-    let visible = (START..OAM_SPRITES)
-        .find(|&slot| !native.placements(slot..slot.saturating_add(1)).is_empty())
-        .unwrap();
-    let hidden = (visible.saturating_add(1)..OAM_SPRITES)
-        .find(|&slot| native.placements(slot..slot.saturating_add(1)).is_empty())
-        .unwrap();
+    let VentSlots { visible, hidden } = vent_slots(&native, START);
     let span = START..hidden.saturating_add(1);
     let compare = |candidate: &RoomVideo| {
         DrawComparison::at(
@@ -79,14 +69,34 @@ fn locked_vent_picture_ignores_a_hidden_tail_but_checks_a_shown_piece() -> Resul
     });
     assert_eq!(compare(&mutated).map(|_| ()), difference);
 
+    let contested = contested_video(video, visible, span.end);
+    assert_eq!(compare(&contested).map(|_| ()), difference);
+    Ok(())
+}
+
+struct VentSlots {
+    visible: usize,
+    hidden: usize,
+}
+
+fn vent_slots(native: &SpritePicture, start: usize) -> VentSlots {
+    let visible = (start..OAM_SPRITES)
+        .find(|&slot| !native.placements(slot..slot.saturating_add(1)).is_empty())
+        .unwrap();
+    let hidden = (visible.saturating_add(1)..OAM_SPRITES)
+        .find(|&slot| native.placements(slot..slot.saturating_add(1)).is_empty())
+        .unwrap();
+    VentSlots { visible, hidden }
+}
+
+fn contested_video(video: &RoomVideo, visible: usize, first_free: usize) -> RoomVideo {
     let mut contested = video.clone();
     let objects = &mut contested.video.memory.oam;
     let y = objects.low[visible].y;
-    for slot in span.end..OAM_SPRITES {
+    for slot in first_free..OAM_SPRITES {
         objects.low[slot].x = 0;
         objects.low[slot].y = y;
         objects.high[slot / 4] |= 3 << (slot % 4).strict_mul(2);
     }
-    assert_eq!(compare(&contested).map(|_| ()), difference);
-    Ok(())
+    contested
 }
