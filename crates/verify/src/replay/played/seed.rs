@@ -589,8 +589,14 @@ pub(crate) fn version_of<'a>(
         area: types::Area::try_from(room.place.area).ok()?,
         entered_by,
     };
-    room.selected(entered.choose(
-        progress,
-        room.conditional.iter().map(|entry| entry.condition),
-    ))
+    room.selected(
+        entered.choose(
+            progress,
+            &room
+                .conditional
+                .iter()
+                .map(|entry| entry.condition)
+                .collect::<Vec<session::progress::Condition>>(),
+        ),
+    )
 }

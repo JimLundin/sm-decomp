@@ -75,11 +75,10 @@ fn answer(asks: &Asks, progress: &Progress, area: Area, rules: &Rules) -> Answer
         area,
         entered_by: asks.entered_by.map(DoorwayId),
     };
-    let room_state =
-        |conditional: Vec<Condition>| match room.choose(progress, conditional.iter().copied()) {
-            Version::Conditional(index) => index,
-            Version::Default => conditional.len(),
-        };
+    let room_state = |conditional: Vec<Condition>| match room.choose(progress, &conditional) {
+        Version::Conditional(index) => index,
+        Version::Default => conditional.len(),
+    };
     Answers {
         room_state: asks.room_states().map(room_state),
         percentage: if asks.percentage == support::AskFor::Read {
