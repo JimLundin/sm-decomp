@@ -240,9 +240,7 @@ impl Step<'_> {
             Work::VerticalEnded => self.part(BlackoutCut::VerticalIntervalEnded, cut)?,
             Work::SaveCompleted => self.part(BlackoutCut::SaveCompleted, cut)?,
         };
-        let dispatch = requests.iter().try_fold(None, |dispatch, request| {
-            self.fulfill(request, content).map(|run| run.or(dispatch))
-        })?;
+        let dispatch = self.fulfill_all(&requests, content)?;
         crate::exact::light::write(
             &mut self.video.batch.registers,
             self.state.owners.scene.light,
@@ -254,6 +252,25 @@ impl Step<'_> {
             standing_publication: standing,
             regular_publication: regular,
         })
+    }
+
+    fn fulfill_all(
+        &mut self,
+        requests: &[Request],
+        content: &Content,
+    ) -> Result<Option<Box<Dispatch>>, Fault> {
+        requests
+            .iter()
+            .try_fold(None, |run, ask| self.then_fulfill(run, ask, content))
+    }
+
+    fn then_fulfill(
+        &mut self,
+        dispatch: Option<Box<Dispatch>>,
+        request: &Request,
+        content: &Content,
+    ) -> Result<Option<Box<Dispatch>>, Fault> {
+        self.fulfill(request, content).map(|run| run.or(dispatch))
     }
 
     fn fulfill(
@@ -480,14 +497,24 @@ impl Step<'_> {
     }
 
     fn publish(&mut self, cut: Cut, content: &Content) -> Result<PublishedVideo, Fault> {
+        if cut.publication.publishes() {
+            self.publish_after_cut(content)
+        } else {
+            Ok(PublishedVideo::default())
+        }
+    }
+
+    fn publish_after_cut(&mut self, content: &Content) -> Result<PublishedVideo, Fault> {
         let unpublished = matches!(self.state.owners.scene.pass, WorkPass::Prepared(_));
-        if !cut.publication.publishes() {
-            return Ok(PublishedVideo::default());
-        }
         let _ = self.scene_cut(BlackoutCut::Published);
-        if !unpublished || !matches!(self.state.owners.scene.pass, WorkPass::Finished) {
-            return Ok(PublishedVideo::default());
+        if unpublished && matches!(self.state.owners.scene.pass, WorkPass::Finished) {
+            self.publish_video(content)
+        } else {
+            Ok(PublishedVideo::default())
         }
+    }
+
+    fn publish_video(&mut self, content: &Content) -> Result<PublishedVideo, Fault> {
         self.video
             .publish_blackout_display()
             .map_err(Fault::Sprites)?;

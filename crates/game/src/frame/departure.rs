@@ -183,11 +183,14 @@ const fn taken_cut<Health, Sprites>(taken: &CutTaken<Health, Sprites>) -> Result
 
 const fn scene_work_done(output: &Output, end: CutEnd) -> Result<WorkDone, Fault> {
     match output {
-        Output::Zebes(out) if out.scene.requests.handoff.is_some() => match end {
-            CutEnd::Finished => Ok(WorkDone::Finished(LoadAsk::Asked)),
-            CutEnd::Unfinished => Err(Fault::Timing),
+        Output::Zebes(out) => match out.scene.requests.handoff {
+            Some(_) => match end {
+                CutEnd::Finished => Ok(WorkDone::Finished(LoadAsk::Asked)),
+                CutEnd::Unfinished => Err(Fault::Timing),
+            },
+            None => Ok(WorkDone::without_request(end)),
         },
-        Output::Blackout(_) | Output::Explosion(_) | Output::Zebes(_) | Output::LandingSite => {
+        Output::Blackout(_) | Output::Explosion(_) | Output::LandingSite => {
             Ok(WorkDone::without_request(end))
         }
     }

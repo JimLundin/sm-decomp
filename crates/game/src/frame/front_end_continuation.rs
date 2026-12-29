@@ -61,8 +61,7 @@ impl Continuation {
             Err(Fault::CheckpointContent)
         } else {
             match &self.state {
-                State::PowerOn(state) if boot.admits_position(state.position) => Ok(()),
-                State::PowerOn(_) => Err(Fault::CheckpointContent),
+                State::PowerOn(state) => validate_power_on(boot, state),
                 State::Screens(screens) => screens.validate(&content.scenes),
             }
         }
@@ -113,11 +112,8 @@ impl Screens {
             .map_err(Fault::Opening)?;
         match &self.screen {
             Screen::Intro(intro) => intro.validate(&self.opening, content.actors.as_ref()),
-            Screen::SavedArrival(entry) if !entry.can_begin() => Err(Fault::CheckpointContent),
-            Screen::Title(_)
-            | Screen::FileSelect(_)
-            | Screen::Options(_)
-            | Screen::SavedArrival(_) => Ok(()),
+            Screen::SavedArrival(entry) => validate_saved_arrival(entry),
+            Screen::Title(_) | Screen::FileSelect(_) | Screen::Options(_) => Ok(()),
         }
     }
 }
@@ -166,5 +162,24 @@ impl Actors {
         } else {
             Ok(())
         }
+    }
+}
+
+const fn validate_power_on(
+    boot: scenes::boot::Rules,
+    state: &scenes::boot::PowerOnState,
+) -> Result<(), Fault> {
+    if boot.admits_position(state.position) {
+        Ok(())
+    } else {
+        Err(Fault::CheckpointContent)
+    }
+}
+
+fn validate_saved_arrival(entry: &scenes::arrival::SavedArrival) -> Result<(), Fault> {
+    if entry.can_begin() {
+        Ok(())
+    } else {
+        Err(Fault::CheckpointContent)
     }
 }
