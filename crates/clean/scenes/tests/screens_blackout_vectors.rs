@@ -508,6 +508,17 @@ struct Run {
 }
 
 impl Run {
+    fn round_tripped(self) -> Self {
+        Self {
+            state: restored(&self.state),
+            counts: toml::from_str(&toml::to_string(&self.counts).unwrap()).unwrap(),
+            colours: self.colours,
+            carried_colours: self.carried_colours,
+            requests: self.requests,
+            exchanges: self.exchanges,
+        }
+    }
+
     fn take(&mut self, requests: Vec<Request>) {
         self.exchanges.extend(
             requests
@@ -610,8 +621,7 @@ fn run(vector: &Vector) -> Run {
             Take::VblankEnded => BlackoutCut::VerticalIntervalEnded,
             Take::SaveFinished => BlackoutCut::SaveCompleted,
             Take::Restore => {
-                run.state = restored(&run.state);
-                run.counts = toml::from_str(&toml::to_string(&run.counts).unwrap()).unwrap();
+                run = run.round_tripped();
                 continue;
             }
             Take::Admit => {

@@ -133,11 +133,17 @@ fn whole_pass(state: &mut BlackoutState, counts: &mut Counts, reach: Reach) -> V
     requests
 }
 
-fn only_pass(requests: &[Request]) -> &RoomPass {
-    match requests.first() {
-        Some(Request::RoomPass(pass)) => pass,
-        other => panic!("no room pass: {other:?}"),
+const fn room_pass(request: &Request) -> Option<&RoomPass> {
+    match request {
+        Request::RoomPass(pass) => Some(pass),
+        _ => None,
     }
+}
+
+fn only_pass(requests: &[Request]) -> &RoomPass {
+    let found = requests.first().and_then(room_pass);
+    assert_ne!(found, None, "no room pass: {:?}", requests.first());
+    found.expect("no room pass")
 }
 
 fn check_hold(state: &mut BlackoutState, counts: &mut Counts) {

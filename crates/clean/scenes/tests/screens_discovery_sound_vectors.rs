@@ -234,20 +234,26 @@ impl Before {
     }
 }
 
-fn shown_hatch(picture: &Publication<()>) -> Option<SpriteRef> {
+fn hatch_in(picture: &Publication<()>) -> Option<Option<SpriteRef>> {
     match picture {
-        Publication::Unpublished => None,
+        Publication::Unpublished => Some(None),
         Publication::Visible {
             groups: [PictureGroup::Encounter(figures), PictureGroup::Room(())],
             ..
-        } => figures
-            .iter()
-            .find(|drawing| drawing.figure == Figure::Shell)
-            .map(|drawing| drawing.sprite),
-        other @ (Publication::Empty | Publication::Visible { .. }) => {
-            panic!("unexpected picture {other:?}")
-        }
+        } => Some(
+            figures
+                .iter()
+                .find(|drawing| drawing.figure == Figure::Shell)
+                .map(|drawing| drawing.sprite),
+        ),
+        Publication::Empty | Publication::Visible { .. } => None,
     }
+}
+
+fn shown_hatch(picture: &Publication<()>) -> Option<SpriteRef> {
+    let found = hatch_in(picture);
+    assert_ne!(found, None, "unexpected picture {picture:?}");
+    found.expect("unexpected picture")
 }
 
 fn baby_motion(state: &DiscoveryState) -> &str {
