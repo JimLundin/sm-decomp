@@ -1,27 +1,36 @@
+const LAST_INPUT: usize = render::ROW_COLOURS - 1;
+const LAST_VISIBLE: usize = render::SEEN_COLOURS - 1;
+const DISTINCT: render::Colour = render::Colour::from_channels([1, 2, 3]);
+const LAST: render::Colour = render::Colour::from_channels([3, 4, 5]);
+
+const fn input_colour(position: usize) -> render::Colour {
+    match position {
+        0 => render::Colour::from_channels([2, 3, 4]),
+        1 => DISTINCT,
+        LAST_INPUT => LAST,
+        _ => render::Colour::BLACK,
+    }
+}
+
+const fn seen_colour(position: usize) -> render::Colour {
+    match position {
+        0 => DISTINCT,
+        LAST_VISIBLE => LAST,
+        _ => render::Colour::BLACK,
+    }
+}
+
 #[test]
 fn charge_keeps_one_beam_palette_and_only_its_visible_colours() {
     use super::{Actors, SamusPalettes, her_colours};
     use data::assets::samus::palettes::BeamPalette;
-    use render::{Colour, RowColours, SeenColours};
+    use render::{RowColours, SeenColours};
     use types::Beam;
 
-    const LAST_INPUT: usize = render::ROW_COLOURS - 1;
-    const LAST_VISIBLE: usize = render::SEEN_COLOURS - 1;
     let wave = std::iter::once(Beam::Wave).collect();
     let beam_loadout = [Beam::Wave, Beam::Charge].into_iter().collect();
-    let distinct = Colour::from_channels([1, 2, 3]);
-    let last = Colour::from_channels([3, 4, 5]);
-    let row = RowColours(core::array::from_fn(|position| match position {
-        0 => Colour::from_channels([2, 3, 4]),
-        1 => distinct,
-        LAST_INPUT => last,
-        _ => Colour::BLACK,
-    }));
-    let expected = SeenColours(core::array::from_fn(|position| match position {
-        0 => distinct,
-        LAST_VISIBLE => last,
-        _ => Colour::BLACK,
-    }));
+    let row = RowColours(core::array::from_fn(input_colour));
+    let expected = SeenColours(core::array::from_fn(seen_colour));
     for supplied in [wave, beam_loadout] {
         let palettes = SamusPalettes {
             beams: Vec::from([BeamPalette {
@@ -94,13 +103,13 @@ fn packed_slopes_refuse_zero_width_and_indices_past_u16() {
     use types::{Cell, Flip};
 
     assert_eq!(packed_slopes(&[], 0), Err(ContentFault::Geometry));
-    let mut level: Vec<Block> =
-        std::iter::repeat_n(Block::default(), usize::from(u16::MAX)).collect();
     let slope = Slope::packed(1, Flip::Across, RoomMarkFlag::Set);
-    level.push(Block {
-        kind: BlockKind::Slope(slope),
-        ..Block::default()
-    });
+    let level: Vec<Block> = std::iter::repeat_n(Block::default(), usize::from(u16::MAX))
+        .chain(std::iter::once(Block {
+            kind: BlockKind::Slope(slope),
+            ..Block::default()
+        }))
+        .collect();
     assert_eq!(
         packed_slopes(&level, 1),
         Ok(PackedSlopes(vec![PackedSlope {
@@ -110,8 +119,8 @@ fn packed_slopes_refuse_zero_width_and_indices_past_u16() {
             flag: slope.bit5,
         }]))
     );
-    level.push(Block::default());
-    assert_eq!(packed_slopes(&level, 1), Err(ContentFault::Geometry));
+    let longer = [level.as_slice(), &[Block::default()]].concat();
+    assert_eq!(packed_slopes(&longer, 1), Err(ContentFault::Geometry));
 }
 
 #[test]

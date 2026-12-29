@@ -1,5 +1,8 @@
 use super::{BatteryImage, BootProgress, EncodedRun, Format, SaveFormat, explored_cells};
+use ::save_files::RunSnapshot;
+use enum_map::EnumMap;
 use types::Area;
+use types::save_files::ExploredCells;
 
 #[test]
 fn opaque_payload_and_battery_round_trip() {
@@ -20,15 +23,52 @@ fn opaque_payload_and_battery_round_trip() {
     assert_eq!(format.encode(&format.decode(&payload)), payload);
 }
 
+fn marked_cell(area: Area, cell: usize) -> u8 {
+    match area {
+        Area::Crateria => match cell {
+            47 => 0x11,
+            12 => 0x22,
+            13 => 0x33,
+            _ => 0,
+        },
+        Area::Brinstar => match cell {
+            33 => 0x44,
+            _ => 0,
+        },
+        Area::Ceres => match cell {
+            47 => 0x55,
+            _ => 0,
+        },
+        Area::Maridia | Area::Norfair | Area::Tourian | Area::WreckedShip => 0,
+    }
+}
+
+fn marked_cells(area: Area) -> ExploredCells {
+    ExploredCells::new(
+        (0..ExploredCells::zeroed().as_slice().len())
+            .map(|cell| marked_cell(area, cell))
+            .collect(),
+    )
+    .expect("explored cells hold one byte per cell")
+}
+
 #[test]
 fn packed_maps_project_selected_cells_in_order_without_ceres() {
     let format = Format::test_format();
-    let mut run = format.decode(&EncodedRun::zeroed());
-    run.maps[Area::Crateria].as_mut_slice()[47] = 0x11;
-    run.maps[Area::Crateria].as_mut_slice()[12] = 0x22;
-    run.maps[Area::Crateria].as_mut_slice()[13] = 0x33;
-    run.maps[Area::Brinstar].as_mut_slice()[33] = 0x44;
-    run.maps[Area::Ceres].as_mut_slice()[47] = 0x55;
+    let RunSnapshot {
+        profile,
+        progress,
+        restart,
+        tail,
+        ..
+    } = format.decode(&EncodedRun::zeroed());
+    let run = RunSnapshot {
+        profile,
+        progress,
+        maps: EnumMap::from_fn(marked_cells),
+        restart,
+        tail,
+    };
     let payload = format.encode(&run);
     assert_eq!(payload.as_slice()[174..176], [0x2211, 0x4411]);
     let decoded = format.decode(&payload);
@@ -196,6 +236,16 @@ fn boot_restoring_patterns_only_the_prefix() {
     );
 }
 
+fn explored_byte(byte: usize) -> u8 {
+    match byte {
+        0 => 0x80,
+        131 => 0x01,
+        124 => 0x40,
+        255 => 0x02,
+        _ => 0,
+    }
+}
+
 #[test]
 fn explored_map_keeps_bits_and_pages_in_cartridge_order() {
     use types::Pair;
@@ -205,13 +255,7 @@ fn explored_map_keeps_bits_and_pages_in_cartridge_order() {
         marked.insert(Pair { x, y });
     }
     let bitmap = explored_cells(&marked).to_bitmap();
-    let expected = core::array::from_fn(|byte| match byte {
-        0 => 0x80,
-        131 => 0x01,
-        124 => 0x40,
-        255 => 0x02,
-        _ => 0,
-    });
+    let expected = core::array::from_fn(explored_byte);
     assert_eq!(bitmap, expected);
     assert_eq!(
         crate::content::map_cells(&data::map::MapCells::from_bitmap(&bitmap)),

@@ -33,15 +33,15 @@ fn shot() -> beam::ShotBody {
     }
 }
 
-struct ArchivedIdentifiers<'a> {
-    clip: &'a str,
-    picture: Option<&'a str>,
-    trail_appearance: Option<&'a str>,
+struct ArchivedIdentifiers {
+    clip: String,
+    picture: Option<String>,
+    trail_appearance: Option<String>,
 }
 
 fn archived(
     body: &beam::ShotBody,
-    identifiers: &ArchivedIdentifiers<'_>,
+    identifiers: &ArchivedIdentifiers,
 ) -> canonical::CheckpointBytes {
     canonical::try_to_bytes(&(
         body.kind,
@@ -51,11 +51,11 @@ fn archived(
         body.radius,
         body.damage,
         body.trail,
-        identifiers.clip,
+        &identifiers.clip,
         body.next_frame,
         body.remaining_hold,
-        identifiers.picture,
-        identifiers.trail_appearance,
+        &identifiers.picture,
+        &identifiers.trail_appearance,
     ))
     .unwrap()
 }
@@ -66,9 +66,9 @@ fn prior_projectile_identifiers_keep_the_same_checkpoint_bytes() {
     let bytes = archived(
         &body,
         &ArchivedIdentifiers {
-            clip: "Flight(DownLeft)",
-            picture: Some("65535"),
-            trail_appearance: Some("65535"),
+            clip: String::from("Flight(DownLeft)"),
+            picture: Some(String::from("65535")),
+            trail_appearance: Some(String::from("65535")),
         },
     );
     assert_eq!(canonical::from_bytes::<Body>(&bytes).unwrap().0, body);
@@ -80,24 +80,24 @@ fn checkpoint_refuses_unknown_projectile_identifiers() {
     let body = shot();
     for ids in [
         ArchivedIdentifiers {
-            clip: "Flight(Unknown)",
+            clip: String::from("Flight(Unknown)"),
             picture: None,
             trail_appearance: None,
         },
         ArchivedIdentifiers {
-            clip: "Flight(DownLeft)",
-            picture: Some("65536"),
+            clip: String::from("Flight(DownLeft)"),
+            picture: Some(String::from("65536")),
             trail_appearance: None,
         },
         ArchivedIdentifiers {
-            clip: "Flight(DownLeft)",
+            clip: String::from("Flight(DownLeft)"),
             picture: None,
-            trail_appearance: Some("65536"),
+            trail_appearance: Some(String::from("65536")),
         },
         ArchivedIdentifiers {
-            clip: "Flight(DownLeft)",
+            clip: String::from("Flight(DownLeft)"),
             picture: None,
-            trail_appearance: Some("unknown-exhaust"),
+            trail_appearance: Some(String::from("unknown-exhaust")),
         },
     ] {
         assert_eq!(

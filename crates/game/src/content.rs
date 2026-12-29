@@ -2,6 +2,7 @@ use crate::production::played::{Content, Rules, arrival, shaft, warning};
 use crate::production::{
     AdmissionFault, AppearanceContent, MovementContent, RoomAdmission, ridley,
 };
+use data::assets;
 use hud::{HerMap, HudPictures, Icons, MapCellSet, MapPictures};
 use std::sync::Arc;
 use types::{Area, Pair, options::Language};
@@ -91,56 +92,31 @@ impl RoomAdmission {
 }
 
 impl Content {
-    fn from_cartridge(
-        assets: &data::assets::Content,
-        intake: RoomIntake,
-    ) -> Result<Self, ImportFault> {
-        let ceres = &assets.ceres;
-        let looks = &assets.looks;
-        let shaft = &ceres.graphics.shaft;
-        let ridley = ridley::content(
-            &assets.rooms.actors.ceres_ridley,
-            &ceres.flyby,
-            &looks.ridley,
-        )
-        .map_err(|ridley::ColourFault| ImportFault::Ridley)?;
-        let warning = match intake.language {
-            Language::English => Some(
-                warning::Content::new(ceres.warning.clone(), intake.language)
-                    .ok_or(ImportFault::Warning)?,
-            ),
-            Language::Japanese => None,
-        };
+    fn from_cartridge(assets: &assets::Content, intake: RoomIntake) -> Result<Self, ImportFault> {
+        let ridley = ridley_content(assets)?;
+        let warning = warning_content(&assets.ceres, intake.language)?;
         Ok(Self {
             effect_bank: assets.sound.content.effect_bank.clone(),
             cartridge_format: crate::exact::save_files::Format(assets.save.clone()),
-            clock_figures: looks.clock.clone(),
+            clock_figures: assets.looks.clock.clone(),
             standing: Some(assets.standing_samus.clone()),
-            graphics: Some(Arc::clone(&ceres.graphics)),
-            shaft_track: Some(shaft::track(shaft)),
-            wall_jump_dust_art: Some(ceres.wall_jump_dust),
-            depths: looks.depths,
-            door_program: looks.door_program.clone(),
-            vent_content: looks.shaft_vents.clone(),
-            overlay_program: looks.overlay_program.clone(),
-            pad_program: looks.pad_program.clone(),
-            shaft_burst_art: Some(
-                shaft::BurstArt::new(ceres.shaft_burst.clone())
-                    .map_err(|_| ImportFault::ShaftBurstEncoding)?,
-            ),
+            graphics: Some(Arc::clone(&assets.ceres.graphics)),
+            shaft_track: Some(shaft::track(&assets.ceres.graphics.shaft)),
+            wall_jump_dust_art: Some(assets.ceres.wall_jump_dust),
+            depths: assets.looks.depths,
+            door_program: assets.looks.door_program.clone(),
+            vent_content: assets.looks.shaft_vents.clone(),
+            overlay_program: assets.looks.overlay_program.clone(),
+            pad_program: assets.looks.pad_program.clone(),
+            shaft_burst_art: Some(burst_art(&assets.ceres)?),
             movement: MovementContent::from_cartridge(assets).map_err(ImportFault::Admission)?,
             appearance: AppearanceContent::from_cartridge(assets),
             samus_uploads: Some(Arc::clone(&assets.samus_body.uploads)),
-            ridley_picture: Some(looks.ridley.ordinary.clone()),
+            ridley_picture: Some(assets.looks.ridley.ordinary.clone()),
             colour_groups: data::assets::hud::passage_colour_groups(),
-            loader: loader::loader_content(
-                &assets.rooms,
-                loader::flashback_rooms(&assets.scenes.intro_rooms).map_err(ImportFault::Loader)?,
-            )
-            .map_err(ImportFault::Loader)?,
+            loader: room_loader(assets)?,
             owner_sets: loader::owner_sets().map_err(ImportFault::Loader)?,
-            ceres_colours: loader::ceres_colours(&assets.rooms.actors)
-                .map_err(ImportFault::Loader)?,
+            ceres_colours: ceres_colours(assets)?,
             rooms: assets.rooms.clone(),
             hud: hud_pictures(assets.screens.hud),
             opening_hud: match intake.opening_hud {
@@ -148,20 +124,65 @@ impl Content {
                 OpeningHud::Omit => None,
             },
             map: area_map(&assets.screens.maps, intake.area),
-            start: arrival::start(
-                &assets.start,
-                assets
-                    .rooms
-                    .starts
-                    .station_start()
-                    .ok_or(ImportFault::Start)?,
-            ),
+            start: station_start(assets)?,
             ridley,
-            ridley_flyby_art: Some(ceres.flyby.art.clone()),
-            ridley_ribs_art: Some(looks.ridley_ribs.clone()),
+            ridley_flyby_art: Some(assets.ceres.flyby.art.clone()),
+            ridley_ribs_art: Some(assets.looks.ridley_ribs.clone()),
             warning,
         })
     }
+}
+
+fn ridley_content(
+    assets: &assets::Content,
+) -> Result<actors::bosses::ridley::waking::RidleyContent, ImportFault> {
+    ridley::content(
+        &assets.rooms.actors.ceres_ridley,
+        &assets.ceres.flyby,
+        &assets.looks.ridley,
+    )
+    .map_err(|ridley::ColourFault| ImportFault::Ridley)
+}
+
+fn warning_content(
+    ceres: &assets::Ceres,
+    language: Language,
+) -> Result<Option<warning::Content>, ImportFault> {
+    Ok(match language {
+        Language::English => Some(
+            warning::Content::new(ceres.warning.clone(), language).ok_or(ImportFault::Warning)?,
+        ),
+        Language::Japanese => None,
+    })
+}
+
+fn ceres_colours(
+    assets: &assets::Content,
+) -> Result<actors::population::placing::PopulationColourSets, ImportFault> {
+    loader::ceres_colours(&assets.rooms.actors).map_err(ImportFault::Loader)
+}
+
+fn burst_art(ceres: &assets::Ceres) -> Result<shaft::BurstArt, ImportFault> {
+    shaft::BurstArt::new(ceres.shaft_burst.clone()).map_err(|_| ImportFault::ShaftBurstEncoding)
+}
+
+fn room_loader(assets: &assets::Content) -> Result<rooms::loader::LoaderContent, ImportFault> {
+    loader::loader_content(
+        &assets.rooms,
+        loader::flashback_rooms(&assets.scenes.intro_rooms).map_err(ImportFault::Loader)?,
+    )
+    .map_err(ImportFault::Loader)
+}
+
+fn station_start(assets: &assets::Content) -> Result<scenes::arrival::Start, ImportFault> {
+    Ok(arrival::start(
+        &assets.start,
+        assets
+            .rooms
+            .starts
+            .station_start()
+            .ok_or(ImportFault::Start)?,
+    ))
 }
 
 #[must_use]
