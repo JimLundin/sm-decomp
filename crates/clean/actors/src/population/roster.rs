@@ -510,14 +510,13 @@ impl ActorsFrame {
 }
 
 #[must_use]
-pub fn blocking<'a>(
-    doors: impl IntoIterator<Item = &'a CeresDoor>,
+pub fn blocking(
+    doors: impl IntoIterator<Item = CeresDoor>,
     rules: &Rules,
     program: &DoorProgram,
 ) -> Vec<Hitbox> {
     doors
         .into_iter()
-        .copied()
         .filter_map(|door| door.blocking(rules, program))
         .collect()
 }
@@ -748,7 +747,7 @@ impl StationActors {
 
     #[must_use]
     pub fn blocking(&self, rules: &Rules, program: &DoorProgram) -> Vec<Hitbox> {
-        blocking(self.doors(), rules, program)
+        blocking(self.doors().copied(), rules, program)
     }
 
     #[must_use]
