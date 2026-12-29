@@ -34,16 +34,17 @@ where
     V: Deserialize<'de>,
 {
     fn deserialize<D: serde::Deserializer<'de>>(decoder: D) -> Result<Self, D::Error> {
-        let mut by_position = BTreeMap::new();
-        let given = Vec::<Cell<P, V>>::deserialize(decoder)?;
-        if given
+        Vec::<Cell<P, V>>::deserialize(decoder)?
             .into_iter()
-            .any(|Cell { at, value }| by_position.insert(at, value).is_some())
-        {
-            Err(serde::de::Error::custom("duplicate grid position"))
-        } else {
-            Ok(Self { by_position })
-        }
+            .try_fold(
+                BTreeMap::new(),
+                |mut by_position, Cell { at, value }| match by_position.insert(at, value) {
+                    None => Some(by_position),
+                    Some(_) => None,
+                },
+            )
+            .map(|by_position| Self { by_position })
+            .ok_or_else(|| serde::de::Error::custom("duplicate grid position"))
     }
 }
 
@@ -1349,8 +1350,9 @@ mod convert {
                 other => Err(format!("{}: no window colours {other}", setup.id)),
             },
         )?;
-        let cell = |colour| preview_cell(colour, pictures);
-        let preview = setup.preview_colours.map(|row| row.map(cell));
+        let preview = setup
+            .preview_colours
+            .map(|row| row.map(|colour| preview_cell(colour, pictures)));
         let blank = pictures.blank_cell();
         let opening = filled_opening(blank);
         let energy = WholeEnergy::new(setup.shown.energy)
@@ -1631,13 +1633,11 @@ mod convert {
                 ),
             );
         }
-        for cell in [
+        hud.explored.extend([
             Pair { x: 31, y: 30 },
             Pair { x: 32, y: 31 },
             Pair { x: 63, y: 31 },
-        ] {
-            hud.explored.insert(cell);
-        }
+        ]);
         Ok(HudState {
             shown: hud::Shown {
                 energy: 299,
@@ -2129,10 +2129,7 @@ mod convert {
         pub(crate) fn check(&self) {
             let mut selected = self.before;
             let stock = StockAtStart {
-                counts: EnumMap::from_fn(|ammo| match self.stock.get(&ammo) {
-                    Some(&count) => count,
-                    None => 0,
-                }),
+                counts: EnumMap::from_fn(|ammo| self.stock.get(&ammo).copied().unwrap_or(0)),
                 equipped: types::Set::default(),
             };
             let (outcome, event) = selected.run_item_controls(
@@ -2906,16 +2903,19 @@ fn check_bound_items(case: shape::BoundItemsIn) {
         pressed: case.pressed.into_iter().collect(),
     };
     let mut bindings = default_controls();
-    for (control, binding) in case.bindings {
-        bindings[control] = binding;
-    }
+    bindings.extend(case.bindings);
     let expected = match (case.select, case.cancel, case.refused) {
-        (Some(select), Some(cancel), None) => Ok((select, cancel)),
-        (None, None, Some(control)) => Err(control),
-        _ => panic!("{}: give both item requests or a refusal", case.id),
+        (Some(select), Some(cancel), None) => Some(Ok((select, cancel))),
+        (None, None, Some(control)) => Some(Err(control)),
+        _ => None,
     };
+    assert_ne!(
+        expected, None,
+        "{}: give both item requests or a refusal",
+        case.id
+    );
     assert_eq!(
-        bound_item_controls(&sample, &bindings),
+        Some(bound_item_controls(&sample, &bindings)),
         expected,
         "{}",
         case.id

@@ -224,28 +224,41 @@ impl Content {
     }
 
     fn resolve(&self) -> Result<CountdownArt, ContentOverflow> {
-        let figure = |figure: Figure, count: usize| {
-            SpriteFigure::new(
-                Vec::from_iter(std::iter::repeat_n(plain_piece(identity(figure)), count)),
-                Vec::new(),
-            )
-            .ok_or(ContentOverflow)
-        };
         match self {
             Self::OnePieceEach => Ok(CountdownArt {
-                time: figure(Figure::Time, 1)?,
-                digits: EnumMap::from_fn(|digit| figure(Figure::Digit(digit), 1).unwrap()),
+                time: figure_art(Figure::Time, 1)?,
+                digits: EnumMap::from_fn(one_piece_digit),
             }),
             &Self::Counts { time, digits } => Ok(CountdownArt {
-                time: figure(Figure::Time, time)?,
-                digits: digits.try_map(|digit, count| figure(Figure::Digit(digit), count))?,
+                time: figure_art(Figure::Time, time)?,
+                digits: digits.try_map(digit_art)?,
             }),
             &Self::TimeOnly(piece) => Ok(CountdownArt {
                 time: SpriteFigure::new(Vec::from([piece]), Vec::new()).unwrap(),
-                digits: EnumMap::from_fn(|_| SpriteFigure::EMPTY),
+                digits: EnumMap::from_fn(no_digit_art),
             }),
         }
     }
+}
+
+fn figure_art(figure: Figure, count: usize) -> Result<SpriteFigure, ContentOverflow> {
+    SpriteFigure::new(
+        Vec::from_iter(std::iter::repeat_n(plain_piece(identity(figure)), count)),
+        Vec::new(),
+    )
+    .ok_or(ContentOverflow)
+}
+
+fn digit_art(digit: Digit, count: usize) -> Result<SpriteFigure, ContentOverflow> {
+    figure_art(Figure::Digit(digit), count)
+}
+
+fn one_piece_digit(digit: Digit) -> SpriteFigure {
+    digit_art(digit, 1).unwrap()
+}
+
+const fn no_digit_art(_: Digit) -> SpriteFigure {
+    SpriteFigure::EMPTY
 }
 
 fn normalised(offset: PieceOffset, input: &InputPieceIn, vector: &CountdownVector) -> SpritePiece {

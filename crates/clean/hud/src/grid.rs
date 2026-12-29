@@ -50,6 +50,16 @@ impl<const COLUMNS: usize, const ROWS: usize> Grid<types::Membership, COLUMNS, R
     }
 }
 
+impl<const COLUMNS: usize, const ROWS: usize> Extend<Place>
+    for Grid<types::Membership, COLUMNS, ROWS>
+{
+    fn extend<I: IntoIterator<Item = Place>>(&mut self, places: I) {
+        for place in places {
+            self.insert(place);
+        }
+    }
+}
+
 impl<T: Copy + Default, const COLUMNS: usize, const ROWS: usize> Default
     for Grid<T, COLUMNS, ROWS>
 {

@@ -11,7 +11,7 @@ use hud::{
 use sound::{
     CueAllowance, CueId, CueQueue, EffectBank, EffectBankRow, EffectDisposition, EffectOccasion,
     EffectOffer, EffectOfferResult, EffectSender, OfferCurrent, OfferPermission, SenderCheckpoint,
-    SoundGroup, SoundsWaiting,
+    SenderProgress, SenderState, SoundGroup, SoundsWaiting,
 };
 use std::collections::VecDeque;
 use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
@@ -67,15 +67,16 @@ fn fixture_grid() -> HudGrid {
 
 fn fixture_explored() -> MapCellSet {
     let mut explored = MapCellSet::default();
-    for y in 0_i32..32 {
-        for x in (0_i32..64).filter(|x| x.wrapping_mul(3).wrapping_add(y) % 5 == 0) {
-            explored.insert(at(x, y));
-        }
-    }
-    for cell in [at(31, 30), at(32, 31), at(63, 31)] {
-        explored.insert(cell);
-    }
+    explored.extend((0_i32..32).flat_map(explored_row));
+    explored.extend([at(31, 30), at(32, 31), at(63, 31)]);
     explored
+}
+
+fn explored_row(y: i32) -> Vec<Pair<i32>> {
+    (0_i32..64)
+        .filter(|x| x.wrapping_mul(3).wrapping_add(y) % 5 == 0)
+        .map(|x| at(x, y))
+        .collect()
 }
 
 fn state(countdown: Countdown) -> HudState {
@@ -167,9 +168,11 @@ fn fixture_map() -> HerMap {
                 ),
             );
         }
-        for x in (0_i32..66).filter(|x| x.wrapping_add(y) % 3 == 0) {
-            map.charted.insert(at(x, y));
-        }
+        map.charted.extend(
+            (0_i32..66)
+                .filter(|x| x.wrapping_add(y) % 3 == 0)
+                .map(|x| at(x, y)),
+        );
     }
     map
 }
@@ -344,12 +347,9 @@ fn assert_click_admission(turns: [&[HudEvent]; 2]) {
     let click = EffectOffer::usual(CueId::ItemSwitchClick);
     assert_eq!(offers, [Some(click); 2]);
     let bank = click_bank(click);
-    let mut seed = SenderCheckpoint::new(OfferCurrent::ENABLED);
     let action = VecDeque::from([CueId::PlainSpin; 5]);
     let contact = VecDeque::from([CueId::Footstep; 8]);
-    seed.senders[SoundGroup::Action].queue = CueQueue::try_from(action.clone()).unwrap();
-    seed.senders[SoundGroup::Contact].queue = CueQueue::try_from(contact).unwrap();
-    let mut sender = EffectSender::restore(&bank, seed.clone()).unwrap();
+    let mut sender = EffectSender::restore(&bank, queued(&action, &contact)).unwrap();
     let actual = offers.map(|offer| sender.offer(offer.unwrap()).unwrap());
     let report = |waiting, result| EffectOfferResult {
         cue: click.cue,
@@ -367,10 +367,24 @@ fn assert_click_admission(turns: [&[HudEvent]; 2]) {
             report(6, EffectDisposition::AtLimit),
         ]
     );
-    let mut selected_action = action;
-    selected_action.push_back(click.cue);
-    seed.senders[SoundGroup::Action].queue = CueQueue::try_from(selected_action).unwrap();
-    assert_eq!(sender.state(), &seed);
+    let selected_action = action.into_iter().chain([click.cue]).collect();
+    assert_eq!(sender.state(), &queued(&selected_action, &contact));
+}
+
+fn queued(action: &VecDeque<CueId>, contact: &VecDeque<CueId>) -> SenderCheckpoint {
+    let empty = VecDeque::new();
+    let cues = EnumMap::from_array([action, &empty, contact]);
+    SenderCheckpoint {
+        senders: cues.map(ready_sender),
+        ..SenderCheckpoint::new(OfferCurrent::ENABLED)
+    }
+}
+
+fn ready_sender(_: SoundGroup, cues: &VecDeque<CueId>) -> SenderState {
+    SenderState {
+        queue: CueQueue::try_from(cues.clone()).unwrap(),
+        progress: SenderProgress::Ready,
+    }
 }
 
 fn check_switch_outcome(outcome: hud::ItemControlOutcome, after: Selectable) {
@@ -552,14 +566,16 @@ fn saved_grid_membership_requires_named_cases() {
     let membership: Grid<Membership, 2, 1> =
         toml::from_str(r#"rows = [["Absent", "Present"]]"#).unwrap();
     let absent = at(0, 0);
-    assert!(!membership.contains(absent));
     assert_eq!(membership.get(absent), Some(Membership::Absent));
     let present = at(1, 0);
-    assert!(membership.contains(present));
     assert_eq!(membership.get(present), Some(Membership::Present));
     let outside = at(2, 0);
-    assert!(!membership.contains(outside));
     assert_eq!(membership.get(outside), None);
+    let contained: Vec<Pair<i32>> = [absent, present, outside]
+        .into_iter()
+        .filter(|&place| membership.contains(place))
+        .collect();
+    assert_eq!(contained, [present]);
     assert_eq!(
         toml::from_str::<Grid<Membership, 2, 1>>(&toml::to_string(&membership).unwrap()).unwrap(),
         membership
