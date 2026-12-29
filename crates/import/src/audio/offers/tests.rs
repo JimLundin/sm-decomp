@@ -54,14 +54,12 @@ fn spin_restarts(cue: super::CueId) -> [EffectBankRow; 2] {
 }
 
 fn sorted(mut rows: Vec<EffectBankRow>) -> Vec<EffectBankRow> {
-    rows.sort_unstable_by(order);
+    rows.sort_unstable_by(|left, right| {
+        left.cue
+            .cmp(&right.cue)
+            .then(left.occasion.cmp(&right.occasion))
+    });
     rows
-}
-
-fn order(left: &EffectBankRow, right: &EffectBankRow) -> std::cmp::Ordering {
-    left.cue
-        .cmp(&right.cue)
-        .then(left.occasion.cmp(&right.occasion))
 }
 
 struct UsualExpectation {
