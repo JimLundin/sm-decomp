@@ -126,27 +126,48 @@ impl DiscoveryScene {
         )
     }
 
-    pub fn validate_production(&self) -> Result<(), &'static str> {
+    pub fn validate_production(&self) -> Result<(), ProductionRefusal> {
         if self.fragments.len() != MOST_FRAGMENTS {
-            return Err("discovery fragment count");
+            return Err(ProductionRefusal::FragmentCount);
         }
         if !self.shell.has_reachable_markers() {
-            return Err("discovery hatch marker");
+            return Err(ProductionRefusal::HatchMarker);
         }
         if self.fragments.iter().any(|part| !part.track.can_run_out()) {
-            return Err("discovery fragment track");
+            return Err(ProductionRefusal::FragmentTrack);
         }
         if self
             .droplets
             .iter()
             .any(|part| !part.track.is_repeatable_descent())
         {
-            Err("discovery droplet descent")
+            Err(ProductionRefusal::DropletDescent)
         } else if self.droplets.len() > MOST_DROPLETS {
-            Err("production discovery exceeds the supported droplet count")
+            Err(ProductionRefusal::DropletCount)
         } else {
             Ok(())
         }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProductionRefusal {
+    FragmentCount,
+    HatchMarker,
+    FragmentTrack,
+    DropletDescent,
+    DropletCount,
+}
+
+impl core::fmt::Display for ProductionRefusal {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        formatter.write_str(match self {
+            Self::FragmentCount => "discovery fragment count",
+            Self::HatchMarker => "discovery hatch marker",
+            Self::FragmentTrack => "discovery fragment track",
+            Self::DropletDescent => "discovery droplet descent",
+            Self::DropletCount => "production discovery exceeds the supported droplet count",
+        })
     }
 }
 

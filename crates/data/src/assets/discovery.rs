@@ -9,15 +9,22 @@ use types::program::{Program, Step};
 
 pub type Scene = super::Scene<DiscoveryScene, Vec<Spritemap>>;
 
-impl Scene {
-    const INVALID_PICTURE: &str = "discovery picture";
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InvalidPicture;
 
-    pub fn validate_pictures(&self) -> Result<(), &'static str> {
+impl core::fmt::Display for InvalidPicture {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        formatter.write_str("discovery picture")
+    }
+}
+
+impl Scene {
+    pub fn validate_pictures(&self) -> Result<(), InvalidPicture> {
         let _ = self.prepare_pictures()?;
         Ok(())
     }
 
-    pub fn prepare_pictures(&self) -> Result<BTreeMap<u16, Arc<SpriteFigure>>, &'static str> {
+    pub fn prepare_pictures(&self) -> Result<BTreeMap<u16, Arc<SpriteFigure>>, InvalidPicture> {
         let content = &self.scene;
         let shows = [&content.shell.hatch, &content.baby, &content.splash]
             .into_iter()
@@ -38,18 +45,18 @@ impl Scene {
             palette: PaletteRef(palette),
         }: SpriteRef,
         mut figures: BTreeMap<u16, Arc<SpriteFigure>>,
-    ) -> Result<BTreeMap<u16, Arc<SpriteFigure>>, &'static str> {
+    ) -> Result<BTreeMap<u16, Arc<SpriteFigure>>, InvalidPicture> {
         let _ = u8::try_from(palette)
             .ok()
             .and_then(SpriteColourRow::new)
-            .ok_or(Self::INVALID_PICTURE)?;
+            .ok_or(InvalidPicture)?;
         if let Entry::Vacant(slot) = figures.entry(drawing) {
             let figure = self
                 .art
                 .get(usize::from(drawing))
                 .and_then(Spritemap::wrapping_figure)
                 .filter(|figure| !figure.pieces().is_empty())
-                .ok_or(Self::INVALID_PICTURE)?;
+                .ok_or(InvalidPicture)?;
             let _ = slot.insert(Arc::new(figure));
         }
         Ok(figures)
