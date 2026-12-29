@@ -1430,12 +1430,7 @@ impl<'a> Run<'a> {
         };
         match live.state.blackout {
             None => Ok(()),
-            Some(_) => explosion::carry::check_placement_and_maps(
-                (live.state, live.progress),
-                started,
-                record,
-                cut,
-            ),
+            Some(_) => explosion::carry::check_departure(&live, started, record, cut),
         }
     }
 

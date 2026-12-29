@@ -348,7 +348,10 @@ fn navigation_light_progress_and_look_are_checked_at_both_checkpoint_boundaries(
     let sources = super::super::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
     let mut row = super::super::open_rows(&sources, &lock, "chain-any-0011-DF45").unwrap();
-    let (station, departure) = super::seed(&sources.rom, &row.record(241).unwrap()).unwrap();
+    let super::DepartureSeed {
+        world: station,
+        content: departure,
+    } = super::seed(&sources.rom, &row.record(241).unwrap()).unwrap();
     let crate::replay::zebes::FlightSeed {
         world: flight,
         content: zebes,

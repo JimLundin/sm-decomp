@@ -401,16 +401,20 @@ fn compare_lit_backdrop(
     };
     let painted = TiledLayer::at(layout, BACK_LAYER, video.committed.scroll[BACK_LAYER])?;
     let foreground = TiledLayer::from_screen(&display, FRONT_LAYER)?;
-    let native = (record.vram.as_ref(), record.cgram.as_ref());
-    let actual = (video.memory.vram.as_slice(), colours.as_slice());
     for point in viewport {
         let foreground_pixel = if front {
-            foreground.pixel(point, native)?
+            foreground.pixel(point, &record.vram, &record.cgram)?
         } else {
             None
         };
-        let expected = visible_backdrop(back.pixel(point, native)?, foreground_pixel);
-        let actual_pixel = visible_backdrop(painted.pixel(point, actual)?, foreground_pixel);
+        let expected = visible_backdrop(
+            back.pixel(point, &record.vram, &record.cgram)?,
+            foreground_pixel,
+        );
+        let actual_pixel = visible_backdrop(
+            painted.pixel(point, video.memory.vram.as_slice(), &colours)?,
+            foreground_pixel,
+        );
         if expected == actual_pixel {
             Ok(())
         } else {

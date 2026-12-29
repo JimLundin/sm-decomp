@@ -474,25 +474,38 @@ fn landing_work(run: &Run, record: &FrameRecord) -> Result<Work, Outcome> {
 }
 
 fn admit_seed(path: &Path, record: &FrameRecord) -> Result<Production, Outcome> {
-    let (seed, content) = seed(path, record)?;
+    let DepartureSeed {
+        world: seed,
+        content,
+    } = seed(path, record)?;
     let production = Production::admit_scene_state(
         seed,
         SceneContent::Departure(Box::new(content)),
         game::production::Rules::default(),
     )
-    .map_err(|why| {
-        data_failure(
-            Some(record.index),
-            &format!("departure intake {}", crate::replay::failure_text(&why)),
-        )
-    })?;
+    .map_err(|why| intake_failure("departure", record.index, &why))?;
     Ok(production)
 }
 
-pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(game::State, Content), Outcome> {
+fn intake_failure(scene: &str, cut: u64, why: &game::production::AdmissionFault) -> Outcome {
+    data_failure(
+        Some(cut),
+        &format!("{scene} intake {}", crate::replay::failure_text(why)),
+    )
+}
+
+pub(crate) struct DepartureSeed {
+    pub(crate) world: game::State,
+    pub(crate) content: Content,
+}
+
+pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<DepartureSeed, Outcome> {
     let content = Content::from_cartridge(&crate::replay::cartridge::load(path)?);
     let station = explosion::seed_state(record, &content.station)?;
-    Ok((carry::origin(station, record)?, content))
+    Ok(DepartureSeed {
+        world: carry::origin(station, record)?,
+        content,
+    })
 }
 
 #[cfg(test)]
