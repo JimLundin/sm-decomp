@@ -405,7 +405,7 @@ mod unix {
     fn a_broken_request_pipe_remains_primary_when_the_log_is_unreadable() -> Result<(), OracleError>
     {
         let sandbox = super::protocol_tests::Sandbox::new();
-        let mut session = session_with_closed_input(sandbox.path());
+        let mut session = stdin_closed_session(sandbox.path());
         let directory = session.directory.clone();
         std::fs::create_dir(directory.join(LUA_LOG)).unwrap();
         assert_eq!(
@@ -480,7 +480,7 @@ mod unix {
         );
     }
 
-    fn session_with_closed_input(parent: &Path) -> Lsnes {
+    fn stdin_closed_session(parent: &Path) -> Lsnes {
         let directory = create_session_directory(parent, SystemTime::now()).unwrap();
         let mut command = Command::new("sh");
         let _ = command.args([
@@ -502,7 +502,7 @@ mod unix {
     #[test]
     fn failed_kill_keeps_the_primary_request_error_and_retains_the_directory() {
         let sandbox = protocol_tests::Sandbox::new();
-        let mut session = session_with_closed_input(sandbox.path());
+        let mut session = stdin_closed_session(sandbox.path());
         let directory = session.directory.clone();
         let pid = session.child.process.id();
         session.child.script.expect([
@@ -535,7 +535,7 @@ mod unix {
     #[test]
     fn broken_quit_is_reported_and_fallback_reaps_the_child() {
         let sandbox = protocol_tests::Sandbox::new();
-        let mut session = session_with_closed_input(sandbox.path());
+        let mut session = stdin_closed_session(sandbox.path());
         let directory = session.directory.clone();
         let pid = session.child.process.id();
         let report = session.cleanup(Duration::from_secs(1));
@@ -562,7 +562,7 @@ mod unix {
 
     fn check_reap_uncertainty(kill_action: ChildAction, confirm: ChildAction, expected: &str) {
         let sandbox = protocol_tests::Sandbox::new();
-        let mut session = session_with_closed_input(sandbox.path());
+        let mut session = stdin_closed_session(sandbox.path());
         let directory = session.directory.clone();
         session
             .child
