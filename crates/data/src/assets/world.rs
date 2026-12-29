@@ -122,6 +122,16 @@ pub struct Version {
     pub setup: RoomSetup,
 }
 
+impl Version {
+    fn enemy_tile_sources(&self) -> Vec<EnemyTileSource> {
+        self.starting_enemy_tiles
+            .iter()
+            .map(|patch| patch.source)
+            .chain(self.door_enemy_tiles.iter().map(|patch| patch.source))
+            .collect()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Conditional {
     pub condition: Condition,
@@ -171,13 +181,7 @@ impl Room {
             .iter()
             .map(|entry| &entry.version)
             .chain(std::iter::once(&self.default))
-            .flat_map(|version| {
-                version
-                    .starting_enemy_tiles
-                    .iter()
-                    .map(|patch| patch.source)
-                    .chain(version.door_enemy_tiles.iter().map(|patch| patch.source))
-            })
+            .flat_map(Version::enemy_tile_sources)
             .collect()
     }
 

@@ -357,22 +357,24 @@ impl Trace {
         number: usize,
     ) -> Result<TraceLine, Cause> {
         text.clear();
-        let invalid = |reason: &str| {
-            Cause::Record(format!(
-                "{}: {reason} at line {} of the cut starting at byte {}",
-                self.log.display(),
-                number,
-                self.read
-            ))
-        };
         let _ = reader
             .read_line(text)
-            .map_err(|error| invalid(&error.to_string()))?;
+            .map_err(|error| self.invalid_line(number, &error.to_string()))?;
         let line = text
             .strip_suffix('\n')
-            .ok_or_else(|| invalid("no cut line"))?;
+            .ok_or_else(|| self.invalid_line(number, "no cut line"))?;
         let trimmed = line.strip_suffix('\r').unwrap_or(line);
-        Self::parse(trimmed, self.detail, self.rti).ok_or_else(|| invalid("invalid trace line"))
+        Self::parse(trimmed, self.detail, self.rti)
+            .ok_or_else(|| self.invalid_line(number, "invalid trace line"))
+    }
+
+    fn invalid_line(&self, number: usize, reason: &str) -> Cause {
+        Cause::Record(format!(
+            "{}: {reason} at line {} of the cut starting at byte {}",
+            self.log.display(),
+            number,
+            self.read
+        ))
     }
 
     fn take(&mut self, cut: Cut) -> Result<Vec<Hit>, Cause> {
