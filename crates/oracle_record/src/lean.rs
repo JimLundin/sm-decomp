@@ -147,14 +147,22 @@ fn write_header(
 fn write_delta(old: &[u8], image: &[u8], out: &mut Vec<u8>) -> Result<(), CodecError> {
     let runs = runs(old, image);
     push_len(out, runs.len(), WireField::Runs)?;
-    let mut end = 0;
-    for run in runs {
-        push_len(out, run.start.saturating_sub(end), WireField::RunGap)?;
-        push_len(out, run.len(), WireField::RunLength)?;
-        out.extend(image.iter().copied().skip(run.start).take(run.len()));
-        end = run.end;
-    }
+    let _ = runs
+        .into_iter()
+        .try_fold(0, |end, run| write_run(image, end, run, out))?;
     Ok(())
+}
+
+fn write_run(
+    image: &[u8],
+    end: usize,
+    run: core::ops::Range<usize>,
+    out: &mut Vec<u8>,
+) -> Result<usize, CodecError> {
+    push_len(out, run.start.saturating_sub(end), WireField::RunGap)?;
+    push_len(out, run.len(), WireField::RunLength)?;
+    out.extend(image.iter().copied().skip(run.start).take(run.len()));
+    Ok(run.end)
 }
 
 fn push_len(out: &mut Vec<u8>, len: usize, field: WireField) -> Result<(), CodecError> {
@@ -173,9 +181,11 @@ fn runs(old: &[u8], new: &[u8]) -> Vec<core::ops::Range<usize>> {
 }
 
 fn with_change(mut runs: Vec<core::ops::Range<usize>>, at: usize) -> Vec<core::ops::Range<usize>> {
-    match runs.last_mut() {
-        Some(run) if at.saturating_sub(run.end) < RUN_HEADER => run.end = at.saturating_add(1),
-        _ => runs.push(at..at.saturating_add(1)),
+    let change = at..at.saturating_add(1);
+    match runs.pop() {
+        Some(run) if at.saturating_sub(run.end) < RUN_HEADER => runs.push(run.start..change.end),
+        Some(run) => runs.extend([run, change]),
+        None => runs.push(change),
     }
     runs
 }
@@ -228,19 +238,21 @@ fn read_memories(
 }
 
 fn read_delta(r: &mut Reader<'_>, memories: &mut Memories) -> Result<(), CodecError> {
-    let mut end = 0_usize;
-    for _ in 0..r.len(WireField::Runs)? {
-        let start = end.saturating_add(r.len(WireField::RunGap)?);
-        let length = r.len(WireField::RunLength)?;
-        end = start.saturating_add(length);
-        let changed = r.take(WireField::Run, length)?;
-        memories
-            .image
-            .get_mut(start..end)
-            .ok_or(WireField::Run.too_long())?
-            .copy_from_slice(changed);
-    }
+    let _ = (0..r.len(WireField::Runs)?).try_fold(0_usize, |end, _| read_run(r, memories, end))?;
     Ok(())
+}
+
+fn read_run(r: &mut Reader<'_>, memories: &mut Memories, end: usize) -> Result<usize, CodecError> {
+    let start = end.saturating_add(r.len(WireField::RunGap)?);
+    let length = r.len(WireField::RunLength)?;
+    let run_end = start.saturating_add(length);
+    let changed = r.take(WireField::Run, length)?;
+    memories
+        .image
+        .get_mut(start..run_end)
+        .ok_or(WireField::Run.too_long())?
+        .copy_from_slice(changed);
+    Ok(run_end)
 }
 
 fn read_whole(

@@ -613,10 +613,14 @@ impl Reader<'_> {
             self.scroll_pair(field)?,
         ];
         let m7sel = self.u8(field)?;
-        let mut m7 = [0; 6];
-        for value in &mut m7 {
-            *value = self.i16(field)?;
-        }
+        let m7 = [
+            self.i16(field)?,
+            self.i16(field)?,
+            self.i16(field)?,
+            self.i16(field)?,
+            self.i16(field)?,
+            self.i16(field)?,
+        ];
         Ok(PpuRegisters {
             inidisp,
             obsel,
