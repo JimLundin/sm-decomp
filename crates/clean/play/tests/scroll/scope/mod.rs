@@ -798,6 +798,19 @@ fn complete_inside(label: &str, case: &InsideCase, installed: &Installed, candid
     );
 }
 
+fn followed_stand_ins(
+    world: &RoomWorld<'_>,
+    answer: Result<SpanCell, MotionRefusal>,
+) -> Result<SpanCell, MotionRefusal> {
+    match answer {
+        Ok(SpanCell {
+            block: types::Block::StandsFor(Some(next)),
+            ..
+        }) => followed_stand_ins(world, (world.span(Span::one(next)))()),
+        settled => settled,
+    }
+}
+
 fn check_interior_sample(label: &str, carried: &Carried, expected: Option<[u16; 2]>) {
     let position = carried.player.movement.position;
     let original = GridCell::holding(Pair {
@@ -806,14 +819,7 @@ fn check_interior_sample(label: &str, carried: &Carried, expected: Option<[u16; 
     });
     let content = no_reactions();
     let world = room_world(carried, &content);
-    let mut answer = world.inside_sample(original);
-    while let Ok(SpanCell {
-        block: types::Block::StandsFor(Some(next)),
-        ..
-    }) = answer
-    {
-        answer = (world.span(Span::one(next)))();
-    }
+    let answer = followed_stand_ins(&world, world.inside_sample(original));
     assert_eq!(
         answer.ok().map(|response| response.cell),
         expected.map(xy),
