@@ -216,18 +216,20 @@ fn scripted_turn(
     }
 }
 
+fn with_id(mut ids: BTreeSet<String>, vector: &Vector) -> BTreeSet<String> {
+    assert_eq!(
+        ids.replace(vector.id.clone()),
+        None,
+        "duplicate vector {}",
+        vector.id
+    );
+    ids
+}
+
 #[test]
 fn every_vector_runs_through_the_store() -> Result<(), Box<dyn std::error::Error>> {
     let suite: Suite = toml::from_str(&vector_file::read("actor-slots")?)?;
-    let mut ids = BTreeSet::new();
-    for vector in &suite.vector {
-        assert_eq!(
-            ids.replace(vector.id.as_str()),
-            None,
-            "duplicate vector {}",
-            vector.id
-        );
-    }
+    let ids = suite.vector.iter().fold(BTreeSet::new(), with_id);
     let required = SPEC
         .split('[')
         .skip(1)
