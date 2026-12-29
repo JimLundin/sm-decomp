@@ -40,7 +40,8 @@ fn a_frame_offers_then_serves_and_the_service_presents_the_offered_cue() {
         .audio
         .unwrap();
     let contact = SoundGroup::Contact;
-    assert_eq!(report.offers[0].result, EffectDisposition::Joined);
+    let offer = report.offers.first().expect("an offer");
+    assert_eq!(offer.result, EffectDisposition::Joined);
     assert_eq!(report.service[contact], Some(Request::Cue(CueId::Land)));
     let state = production.transport().unwrap();
     assert_eq!(
@@ -205,7 +206,8 @@ fn held_service_reports_each_clear_and_the_rejected_offer() {
         .unwrap()
         .audio
         .unwrap();
-    assert_eq!(report.offers[0].result, EffectDisposition::Disabled);
+    let offer = report.offers.first().expect("an offer");
+    assert_eq!(offer.result, EffectDisposition::Disabled);
     assert_eq!(
         report
             .service

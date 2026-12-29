@@ -29,7 +29,10 @@ fn the_queue_writes_in_order_and_empties() {
         },
     );
     let _ = video.process_vram_writes();
-    assert_eq!(video.memory.vram.as_slice()[0x10..0x13], [1, 9, 3]);
+    assert_eq!(
+        video.memory.vram.as_slice().get(0x10..0x13),
+        Some(&[1, 9, 3][..])
+    );
     assert_eq!(video.batch.vram, []);
 }
 
@@ -95,8 +98,8 @@ fn a_column_upload_steps_a_row_of_the_tilemap_and_wraps() {
         },
     );
     let _ = video.process_vram_writes();
-    assert_eq!(video.memory.vram.as_slice()[VRAM_WORDS - 1], 7);
-    assert_eq!(video.memory.vram.as_slice()[31], 8);
+    assert_eq!(video.memory.vram.as_slice().last(), Some(&7));
+    assert_eq!(video.memory.vram.as_slice().get(31), Some(&8));
 }
 
 fn samus_strip(pixel: u8) -> TileStrip {

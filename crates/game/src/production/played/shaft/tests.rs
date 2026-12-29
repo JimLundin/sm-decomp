@@ -142,7 +142,12 @@ fn check_beacon_band(shaft: &crate::production::played::State) {
         Some(&render::Colour::BLACK)
     );
     assert_eq!(
-        shaft.palette.current.0[first..first + 6]
+        shaft
+            .palette
+            .current
+            .0
+            .get(first..first + 6)
+            .expect("the beacon band")
             .iter()
             .find(|colour| colour.bits() != 4),
         None
@@ -238,13 +243,25 @@ fn the_beacon_shows_before_the_fade_in_takes_its_step_and_not_once_the_fade_out_
     let ShaftObservation { shown, brightening } =
         faded(&content, rooms::doors::Phase::Brightening(FadeTime::START));
     assert_ne!(shown, None, "shown must not be None");
-    assert_eq!(brightening.palette.current.0[first].bits(), 7);
+    assert_eq!(
+        brightening
+            .palette
+            .current
+            .0
+            .get(first)
+            .expect("the beacon slot")
+            .bits(),
+        7
+    );
     let ShaftObservation {
         shown: darkened,
         brightening: darkening,
     } = faded(&content, rooms::doors::Phase::Darkening(FadeTime::START));
     assert_eq!(darkened, None);
-    assert_eq!(darkening.palette.current.0[first], render::Colour::BLACK);
+    assert_eq!(
+        darkening.palette.current.0.get(first),
+        Some(&render::Colour::BLACK)
+    );
 }
 
 fn shaft_room() -> RoomSnapshot {
