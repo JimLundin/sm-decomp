@@ -295,7 +295,7 @@ fn word(wram: &[u8], at: WramWord) -> Result<u16, Outcome> {
 
 fn raw_word(wram: &[u8], at: usize, name: &str) -> Result<u16, Outcome> {
     wram.get(at..)
-        .and_then(<[u8]>::first_chunk::<2>)
+        .and_then(|tail| tail.first_chunk::<2>())
         .copied()
         .map(u16::from_le_bytes)
         .ok_or_else(|| data_failure(None, name))

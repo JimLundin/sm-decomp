@@ -265,7 +265,7 @@ fn described_half(
     let bytes = rom
         .read(descriptor, 7)
         .ok()
-        .and_then(<[u8]>::first_chunk::<7>)
+        .and_then(|read| read.first_chunk::<7>())
         .ok_or_else(bad)?;
     let &[
         low,
