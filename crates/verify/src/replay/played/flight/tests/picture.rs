@@ -33,11 +33,7 @@ fn played_flight_compares_the_picture_on_its_publication_cut() {
             local_cut: local,
         } = rows.place(cut).unwrap();
         let input = flight_admission::Cut {
-            work: if played::finished(&previous) {
-                Some(flight::WorkStart)
-            } else {
-                None
-            },
+            work: work_start(&previous),
             end: played::screens::frame_end(&current, controller),
             load: timing.load(&row, local),
         };
@@ -50,6 +46,14 @@ fn played_flight_compares_the_picture_on_its_publication_cut() {
         let _ = run.step(input, observed, Some(cut - 1)).unwrap();
         controller = controller.read(&current);
         previous = current;
+    }
+}
+
+const fn work_start(previous: &FrameRecord) -> Option<flight::WorkStart> {
+    if played::finished(previous) {
+        Some(flight::WorkStart)
+    } else {
+        None
     }
 }
 
