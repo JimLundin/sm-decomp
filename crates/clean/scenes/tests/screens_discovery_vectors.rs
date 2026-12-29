@@ -1,6 +1,7 @@
 #![cfg(test)]
 
 use core::convert::Infallible;
+use core::fmt;
 
 use scenes::clip;
 use scenes::discovery::pulse;
@@ -348,6 +349,10 @@ fn offset(eighths: i32) -> Offset {
     Offset(eighths.checked_mul(EIGHTH).unwrap())
 }
 
+fn point_of([x, y]: [i32; 2]) -> RoomPoint {
+    point(x, y)
+}
+
 fn point(x: i32, y: i32) -> RoomPoint {
     Pair {
         x: coord(x),
@@ -443,7 +448,7 @@ fn scene(rows: &SceneRows, names: &mut Names) -> DiscoveryScene {
         })
         .collect();
     DiscoveryScene {
-        home: point(rows.home[0], rows.home[1]),
+        home: point_of(rows.home),
         shell,
         baby: looping(names, &rows.baby),
         fragments,
@@ -628,24 +633,43 @@ fn observe(
 }
 
 fn mismatches(expected: &Fields, observed: &Fields) -> Vec<String> {
-    let mut found = Vec::new();
-    macro_rules! compare {
-    ($($field:ident),*) => {$(
-        if expected.$field.is_some() && expected.$field != observed.$field {
-            found.push(format!(
-                "{}: expected {:?}, got {:?}",
-                stringify!($field),
-                expected.$field,
-                observed.$field
-            ));
-        }
-    )*};
+    [
+        mismatch("phase", &expected.phase, &observed.phase),
+        mismatch("hatch_age", &expected.hatch_age, &observed.hatch_age),
+        mismatch("baby_phase", &expected.baby_phase, &observed.baby_phase),
+        mismatch("draw", &expected.draw, &observed.draw),
+        mismatch("egg", &expected.egg, &observed.egg),
+        mismatch("baby", &expected.baby, &observed.baby),
+        mismatch("x", &expected.x, &observed.x),
+        mismatch("y", &expected.y, &observed.y),
+        mismatch("vx", &expected.vx, &observed.vx),
+        mismatch("vy", &expected.vy, &observed.vy),
+        mismatch("hover", &expected.hover, &observed.hover),
+        mismatch("cry", &expected.cry, &observed.cry),
+        mismatch("baby_age", &expected.baby_age, &observed.baby_age),
+        mismatch("slime", &expected.slime, &observed.slime),
+        mismatch("sound", &expected.sound, &observed.sound),
+        mismatch("reply", &expected.reply, &observed.reply),
+        mismatch("fragments", &expected.fragments, &observed.fragments),
+        mismatch("drops", &expected.drops, &observed.drops),
+        mismatch("room_work", &expected.room_work, &observed.room_work),
+        mismatch("picture", &expected.picture, &observed.picture),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
-    compare!(
-        phase, hatch_age, baby_phase, draw, egg, baby, x, y, vx, vy, hover, cry, baby_age, slime,
-        sound, reply, fragments, drops, room_work, picture
-    );
-    found
+
+fn mismatch<T: PartialEq + fmt::Debug>(
+    field: &str,
+    expected: &Option<T>,
+    observed: &Option<T>,
+) -> Option<String> {
+    if expected.is_some() && expected != observed {
+        Some(format!("{field}: expected {expected:?}, got {observed:?}"))
+    } else {
+        None
+    }
 }
 
 struct CutInputs {

@@ -6,15 +6,15 @@ use std::collections::BTreeMap;
 
 use render::{Colour, RowColours};
 use scenes::flashback::{
-    Art, Brain, BrainPhase, BurstPlace, BurstSize, ContactLine, ContactRules, DrawRank, Effects,
-    EncounterContent, EncounterState, EncounterTurn, FightCue, FightDrawing, FlashBeats,
+    Art, Brain, BrainPhase, BurstPlace, BurstSize, ClipImage, ContactLine, ContactRules, DrawRank,
+    Effects, EncounterContent, EncounterState, EncounterTurn, FightCue, FightDrawing, FlashBeats,
     FlashContents, FlashRow, FlashbackBurst, HitThreshold, PairSchedule, PendingStart, PriorHits,
     ReturnDissolve, Ring, RingKnockback, RingPair, RingPath, RoomBackgroundY, RoomPlay, Rules,
     ShakeBeats, ShakeHold, ShakeTravel, ShotCandidate, ShotId, ShotKind, beat, pictures,
 };
 use serde::Deserialize;
 use types::program::{At, Cursor, Frames, StepIndex};
-use types::{Pair, Parity, Side};
+use types::{Fixed, Pair, Parity, Px, Side};
 
 mod flashback_programs;
 
@@ -131,21 +131,21 @@ struct PairDoc {
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone)]
 #[serde(deny_unknown_fields)]
 struct RingDoc {
-    x: u32,
-    y: u32,
+    x: Fixed,
+    y: Fixed,
     step: usize,
     hold: u16,
-    rank: u8,
+    rank: DrawRank,
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone)]
 #[serde(deny_unknown_fields)]
 struct BurstDoc {
-    x: u16,
-    y: u16,
+    x: Px,
+    y: Px,
     step: i8,
     hold: u16,
-    rank: u8,
+    rank: DrawRank,
 }
 
 #[derive(Deserialize)]
@@ -158,9 +158,9 @@ struct ExpectDoc {
 #[derive(Deserialize, PartialEq, Eq)]
 struct DrawDoc {
     name: String,
-    x: u16,
-    y: u16,
-    image: u8,
+    x: Px,
+    y: Px,
+    image: ClipImage,
     palette: u8,
 }
 
@@ -180,7 +180,7 @@ impl fmt::Debug for DrawDoc {
 struct BurstArtDoc {
     name: String,
     family: String,
-    image: u8,
+    image: ClipImage,
 }
 
 impl fmt::Debug for BurstArtDoc {
@@ -414,21 +414,21 @@ fn state_of(doc: &StateDoc) -> EncounterState {
     for (name, ring) in doc.rings.iter().flatten() {
         state.rings[by_name(name, ring_name)] = Some(Ring {
             position: Pair {
-                x: num::Wrapping(ring.x),
-                y: num::Wrapping(ring.y),
+                x: ring.x,
+                y: ring.y,
             },
             clip: cursor(ring.step, ring.hold),
-            rank: DrawRank(ring.rank),
+            rank: ring.rank,
         });
     }
     for (name, burst) in doc.bursts.iter().flatten() {
         state.bursts[by_name(name, burst_name)] = Some(FlashbackBurst {
             at: Pair {
-                x: num::Wrapping(burst.x),
-                y: num::Wrapping(burst.y),
+                x: burst.x,
+                y: burst.y,
             },
             clip: burst_cursor(burst.step, burst.hold),
-            rank: DrawRank(burst.rank),
+            rank: burst.rank,
         });
     }
     state
@@ -452,11 +452,11 @@ fn brain_doc(brain: &Brain) -> BrainDoc {
 impl RingDoc {
     fn observe(ring: Ring) -> Self {
         Self {
-            x: ring.position.x.0,
-            y: ring.position.y.0,
+            x: ring.position.x,
+            y: ring.position.y,
             step: step_of(ring.clip),
             hold: ring.clip.hold.get(),
-            rank: ring.rank.0,
+            rank: ring.rank,
         }
     }
 }
@@ -465,11 +465,11 @@ impl BurstDoc {
     fn observe(burst: FlashbackBurst) -> Self {
         let step = burst_step_of(burst.clip);
         Self {
-            x: burst.at.x.0,
-            y: burst.at.y.0,
+            x: burst.at.x,
+            y: burst.at.y,
             step,
             hold: burst.clip.hold.get(),
-            rank: burst.rank.0,
+            rank: burst.rank,
         }
     }
 }
@@ -518,9 +518,9 @@ fn draw_doc(drawing: FightDrawing) -> DrawDoc {
     };
     DrawDoc {
         name,
-        x: drawing.at.x.0,
-        y: drawing.at.y.0,
-        image: drawing.image.0,
+        x: drawing.at.x,
+        y: drawing.at.y,
+        image: drawing.image,
         palette: drawing.palette.0,
     }
 }
@@ -581,7 +581,7 @@ fn burst_art_doc(drawing: FightDrawing) -> Option<BurstArtDoc> {
     Some(BurstArtDoc {
         name: burst_name(place).to_owned(),
         family: family.to_owned(),
-        image: drawing.image.0,
+        image: drawing.image,
     })
 }
 

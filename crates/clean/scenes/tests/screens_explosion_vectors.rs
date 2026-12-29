@@ -1050,60 +1050,73 @@ fn check_after(
 #[test]
 fn every_vector_passes() {
     let vectors = vectors();
-    let _ = vector_file::check_cases(vectors.iter().map(|vector| {
-        vector_file::check_source(&vector.id, &vector.source)
-            .expect("the case source is recognized");
-        let mut gaps = Mismatches::default();
-        let scene = &scene_for(vector.scene.as_ref());
-        let explosion = model(scene, rules_for(vector.rules.as_ref()));
-        let mut station = stand_in_station(start_of(vector, scene));
-        let before = station.clone();
-        let mut finished = FinishedPasses::default();
-        check_before(&mut gaps, vector, &station.scene, scene);
-        let music = vector.music();
-        let result = explosion.step(&mut station, &mut finished, advance(vector.cut, &music));
-        check_after(&mut gaps, vector, &station.scene, scene);
-        gaps.check(
-            "outcome",
-            &vector.output.outcome.unwrap_or(Admission::Accepted),
-            &Admission::of(&result),
-        );
-        let events = match result {
-            Ok(report) => {
-                check_draws(&mut gaps, vector, &report);
-                check_draw_sources(&mut gaps, &station.scene, scene, &report);
-                check_picture(
-                    &mut gaps,
-                    vector.output.picture.as_deref(),
-                    &report,
-                    &station.scene,
-                );
-                report.events
-            }
-            Err(refusal) => {
-                assert_ne!(origin_outside_rows(refusal), None, "{}", vector.id);
-                gaps.check("refused state", &before, &station);
-                gaps.check("refused picture", &None, &vector.output.picture);
-                gaps.check(
-                    "refused completed passes",
-                    &FinishedPasses::default(),
-                    &finished,
-                );
-                gaps.check("after.draws", &None, &vector.after.draws);
-                gaps.check("after.pieces", &None, &vector.after.pieces);
-                gaps.check("output.described", &None, &vector.output.described);
-                gaps.check(
-                    "output.described_burst",
-                    &None,
-                    &vector.output.described_burst,
-                );
-                Vec::new()
-            }
-        };
-        gaps.check("output", &expected_events(&vector.output), &events);
-        vector_file::case_result(&vector.id, &gaps.found)
-    }))
-    .expect("every vector case passes");
+    let _ = vector_file::check_cases(vectors.iter().map(checked_case))
+        .expect("every vector case passes");
+}
+
+fn checked_case(vector: &Vector) -> Result<(), String> {
+    vector_file::check_source(&vector.id, &vector.source).expect("the case source is recognized");
+    let mut gaps = Mismatches::default();
+    let scene = &scene_for(vector.scene.as_ref());
+    let explosion = model(scene, rules_for(vector.rules.as_ref()));
+    let mut station = stand_in_station(start_of(vector, scene));
+    let before = station.clone();
+    let mut finished = FinishedPasses::default();
+    check_before(&mut gaps, vector, &station.scene, scene);
+    let music = vector.music();
+    let result = explosion.step(&mut station, &mut finished, advance(vector.cut, &music));
+    check_after(&mut gaps, vector, &station.scene, scene);
+    gaps.check(
+        "outcome",
+        &vector.output.outcome.unwrap_or(Admission::Accepted),
+        &Admission::of(&result),
+    );
+    let events = match result {
+        Ok(report) => reported_events(&mut gaps, vector, &station.scene, scene, report),
+        Err(refusal) => refused_events(&mut gaps, vector, &before, &station, finished, refusal),
+    };
+    gaps.check("output", &expected_events(&vector.output), &events);
+    vector_file::case_result(&vector.id, &gaps.found)
+}
+
+fn reported_events(
+    gaps: &mut Mismatches,
+    vector: &Vector,
+    state: &ExplosionState,
+    scene: &ExplosionScene,
+    report: ExplosionReport,
+) -> Vec<SceneEvent> {
+    check_draws(gaps, vector, &report);
+    check_draw_sources(gaps, state, scene, &report);
+    check_picture(gaps, vector.output.picture.as_deref(), &report, state);
+    report.events
+}
+
+fn refused_events(
+    gaps: &mut Mismatches,
+    vector: &Vector,
+    before: &Station,
+    station: &Station,
+    finished: FinishedPasses,
+    refusal: ExplosionRefusal,
+) -> Vec<SceneEvent> {
+    assert_ne!(origin_outside_rows(refusal), None, "{}", vector.id);
+    gaps.check("refused state", before, station);
+    gaps.check("refused picture", &None, &vector.output.picture);
+    gaps.check(
+        "refused completed passes",
+        &FinishedPasses::default(),
+        &finished,
+    );
+    gaps.check("after.draws", &None, &vector.after.draws);
+    gaps.check("after.pieces", &None, &vector.after.pieces);
+    gaps.check("output.described", &None, &vector.output.described);
+    gaps.check(
+        "output.described_burst",
+        &None,
+        &vector.output.described_burst,
+    );
+    Vec::new()
 }
 
 #[test]
@@ -1840,18 +1853,24 @@ fn every_entry_vector_passes() {
     let vectors = entry_vectors();
     let scene = shipped_scene(None);
     let explosion = model(&scene, Rules::SPACE_REFERENCE);
-    let _ = vector_file::check_cases(vectors.iter().map(|vector| {
-        assert!(
-            vector.source == "constructed" || vector.source.starts_with("recorded: "),
-            "{}: unknown source {}",
-            vector.id,
-            vector.source
-        );
-        let mut gaps = Mismatches::default();
-        check_entry_vector(&mut gaps, vector, &explosion);
-        vector_file::case_result(&vector.id, &gaps.found)
-    }))
+    let _ = vector_file::check_cases(
+        vectors
+            .iter()
+            .map(|vector| checked_entry(vector, &explosion)),
+    )
     .expect("every vector case passes");
+}
+
+fn checked_entry(vector: &EntryVector, explosion: &Explosion<'_>) -> Result<(), String> {
+    assert!(
+        vector.source == "constructed" || vector.source.starts_with("recorded: "),
+        "{}: unknown source {}",
+        vector.id,
+        vector.source
+    );
+    let mut gaps = Mismatches::default();
+    check_entry_vector(&mut gaps, vector, explosion);
+    vector_file::case_result(&vector.id, &gaps.found)
 }
 
 #[test]
