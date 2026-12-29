@@ -93,10 +93,8 @@ impl View {
             fixed_at,
             first_at,
         } = self.window(line);
-        if !fixed.has_coordinate(fixed_at) {
-            return None;
-        }
-        let first = Some(first_at.max(along.first)).filter(|&first| first <= along.last)?;
+        let first = Some(first_at.max(along.first))
+            .filter(|&first| fixed.has_coordinate(fixed_at) && first <= along.last)?;
         let before = usize::try_from(first.saturating_sub(first_at)).ok()?;
         let visible = usize::try_from(along.last.saturating_sub(first))
             .ok()?
@@ -129,15 +127,18 @@ enum Shape {
 
 impl Shape {
     fn of(kept: &Line) -> Self {
-        let in_screen = usize::from(kept.first.x % SCREEN_COLUMNS);
         match kept.direction {
             Direction::Down => Self::Column,
-            Direction::Across
-                if in_screen.saturating_add(kept.looks.len()) > usize::from(SCREEN_COLUMNS) =>
-            {
-                Self::CrossingRow
-            }
-            Direction::Across => Self::Row,
+            Direction::Across => Self::across(kept),
+        }
+    }
+
+    fn across(kept: &Line) -> Self {
+        let in_screen = usize::from(kept.first.x % SCREEN_COLUMNS);
+        if in_screen.saturating_add(kept.looks.len()) > usize::from(SCREEN_COLUMNS) {
+            Self::CrossingRow
+        } else {
+            Self::Row
         }
     }
 

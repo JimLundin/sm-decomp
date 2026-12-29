@@ -571,7 +571,7 @@ impl Run {
                 LoadWork::Accept(bytes) => self.accepting(bytes),
                 LoadWork::Drain => self.draining(),
                 LoadWork::Restore => self.restoring(),
-                LoadWork::LeavePending => (),
+                LoadWork::LeavePending => {}
             }
         }
     }
