@@ -108,6 +108,12 @@ struct CutWork {
     readiness: Readiness,
 }
 
+impl CutWork {
+    const fn is_before(&self, next: &Self) -> bool {
+        self.cut < next.cut
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum PreparationFault {
     NoWork,
@@ -162,7 +168,7 @@ impl Preparation {
             Readiness::EnemyActors,
         ]
         .into_iter()
-        .find(|needed| earlier.iter().all(|work| work.readiness != *needed))
+        .find(|&needed| earlier.iter().all(|work| work.readiness != needed))
         .map(PreparationFault::Missing)
     }
 
@@ -174,7 +180,7 @@ impl Preparation {
     }
 
     fn order_fault(&self) -> Option<PreparationFault> {
-        if self.work.is_sorted_by(|work, next| work.cut < next.cut) {
+        if self.work.is_sorted_by(CutWork::is_before) {
             None
         } else {
             Some(PreparationFault::Unordered)
