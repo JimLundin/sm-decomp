@@ -1,5 +1,5 @@
 use crate::appearance::SpinTurn;
-use crate::movement::collide::{Moved, Probe, Stop, vertical_heading};
+use crate::movement::collide::{Moved, Probe, Stop, horizontal_heading, vertical_heading};
 use crate::movement::getaway::{Getaway, displacement};
 use crate::movement::knockback::Push;
 use crate::movement::refused::Asked;
@@ -111,10 +111,8 @@ impl Samus {
         let stored = side.heading();
         let actual = if by == ZERO {
             stored
-        } else if by.negative() {
-            Heading::Left
         } else {
-            Heading::Right
+            horizontal_heading(by)
         };
         let from = self.bounds(t);
         let terrain = from.axis(actual, by.size(), Probe::Move);
@@ -150,10 +148,11 @@ impl Samus {
         let posed = if self.is_riding_elevator(t.frame) {
             let _ = self.vertical_step(t.rules.elevator_descent, &mut travelled, t)?;
             PosedMovement::STILL
-        } else if self.pose.facing == Facing::Screen {
-            PosedMovement::STILL
         } else {
-            self.move_as_posed(situation, &mut travelled, t)?
+            match self.pose.facing {
+                Facing::Screen => PosedMovement::STILL,
+                Facing::Left | Facing::Right => self.move_as_posed(situation, &mut travelled, t)?,
+            }
         };
         let left = *self;
         self.vertical.meet_in_moves(posed.contact.met);
@@ -303,7 +302,13 @@ impl Samus {
     fn thrown_clear(&mut self, push: Push, stop: Option<Stop>, rules: &MovementRules) {
         if push == Push::Up {
             self.vertical.grow(rules);
-        } else if stop.is_some() {
+        } else {
+            self.halt_if_stopped(stop);
+        }
+    }
+
+    const fn halt_if_stopped(&mut self, stop: Option<Stop>) {
+        if stop.is_some() {
             self.vertical.stand();
             self.run.stop();
         }

@@ -54,6 +54,14 @@ const fn is_positive_heading(h: Heading) -> bool {
     matches!(h, Heading::Right | Heading::Down)
 }
 
+pub(crate) fn horizontal_heading(by: Fixed) -> Heading {
+    if by.negative() {
+        Heading::Left
+    } else {
+        Heading::Right
+    }
+}
+
 pub(crate) fn vertical_heading(by: Fixed) -> Heading {
     if by.negative() {
         Heading::Up
