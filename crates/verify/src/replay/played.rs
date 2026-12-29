@@ -452,14 +452,13 @@ fn check_play_cut(before: &played::State, turn: &rows::Turn<'_>) -> Result<(), O
     if !preparing && is_polled(previous) {
         controller.check_poll(&previous.wram, cut)?;
     }
-    let final_room_work = matches!(
-        &before.blackout,
-        Some(scene) if scene.has_final_work()
-    ) && super::blackout::final_room_overrun(previous, current);
     if !preparing
         && before.passage.doors == Doors::Play
         && !is_finished(current)
-        && !final_room_work
+        && (!matches!(
+            &before.blackout,
+            Some(scene) if scene.has_final_work()
+        ) || !super::blackout::final_room_overrun(previous, current))
     {
         Err(Outcome::Unsupported {
             cut: None,
@@ -1734,7 +1733,7 @@ impl Run {
             },
         };
         let activity = player::appearance::Activity::SpecialColourTime;
-        let special_colour_time = super::appearance::activities(&previous.wram)?.has(activity);
+        let previous_activities = super::appearance::activities(&previous.wram)?;
         let appearance = super::appearance::pose_inputs(&previous.wram)?;
         let held = self
             .room
@@ -1747,7 +1746,7 @@ impl Run {
             parity: parity(self.view()?.clock.finished_frames),
             ..initial_state
         };
-        if special_colour_time {
+        if previous_activities.has(activity) {
             inputs.activities.insert(activity);
         } else {
             inputs.activities.remove(activity);
@@ -2126,20 +2125,29 @@ impl Run {
         load: Option<platform::RoomLoadLeft>,
         ObservationLanes { expected, actual }: &mut ObservationLanes<Vec<Observation>>,
     ) -> Result<(), Outcome> {
+        if Self::is_retiring_return(self.view()?.state) && load.is_none() {
+            self.retiring_return_fields(frame, expected, actual)?;
+        }
+        Ok(())
+    }
+
+    fn retiring_return_fields(
+        &self,
+        frame: &Frame<'_>,
+        expected: &mut Vec<Observation>,
+        actual: &mut Vec<Observation>,
+    ) -> Result<(), Outcome> {
         let live = self.view()?;
         let current = frame.current;
-        let retiring_return = Self::is_retiring_return(live.state) && load.is_none();
-        if retiring_return && !is_finished(current) {
+        if !is_finished(current) {
             expected.extend(ceres_doors::expected(&current.wram)?);
             actual.extend(ceres_doors::actual(
                 &live.state.station,
                 &self.played.content().door_program,
             )?);
         }
-        if retiring_return {
-            expected.push(ridley::placement(&current.wram)?);
-            actual.push(ridley::placed(live.state.station.actors.last_ridley())?);
-        }
+        expected.push(ridley::placement(&current.wram)?);
+        actual.push(ridley::placed(live.state.station.actors.last_ridley())?);
         Ok(())
     }
 
@@ -2203,17 +2211,16 @@ impl Run {
     ) -> Result<(), Outcome> {
         let ObservationLanes { expected, actual } = fields;
         let live = room(self.outgoing.as_ref().unwrap_or(&self.production))?;
-        let warning_turn = matches!(
-            frame.doors_before,
-            Doors::Play
-                | Doors::Passing(rooms::doors::Passage {
-                    phase: rooms::doors::Phase::Quieting { .. },
-                    ..
-                })
-        );
         if live.state.station.actors.warning().is_some()
             && is_finished(frame.current)
-            && warning_turn
+            && matches!(
+                frame.doors_before,
+                Doors::Play
+                    | Doors::Passing(rooms::doors::Passage {
+                        phase: rooms::doors::Phase::Quieting { .. },
+                        ..
+                    })
+            )
         {
             let ObservationLanes {
                 expected: warning_expected,
