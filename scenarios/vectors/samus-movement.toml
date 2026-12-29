@@ -50,12 +50,12 @@
 #   - enemy: one solid enemy: centre = [x, y] in px; radius = [x, y], its half-width and half-height
 #     in px (its box is centre - radius to centre + radius, measured as her body's box is, spec §8).
 #   - elevator_moving: "Moving" when the elevator carries her, otherwise "Held" (default; spec §1.3).
-#   - cells: the other kinds of cell (spec `OtherBlockKinds`), a list of { block = [x, y], kind }, the
-#     block's top-left corner and its kind: "DoorToRoom", "DoorToNowhere", "Spikes",
+#   - cells: the other kinds of cell (spec `OtherBlockKinds`), a list of { block = [x, y], kind,
+#     answer }, the block's top-left corner, its kind: "DoorToRoom", "DoorToNowhere", "Spikes",
 #     "AirWithSpikes", "BreaksToShots", "HoldsGrapple", "AirShotsActOn", "BreaksToBombs",
-#     "AirBombsActOn", "ReactingBlock", "ReactingAir" or "StandIn". A "BreaksToBombs" or
-#     "ReactingBlock" also gives answer = "Solid" or "Air", the world's answer for every touch
-#     this frame (default "Solid"). A "StandIn" gives names = [x, y], the top-left corner of the
+#     "AirBombsActOn", "ReactingBlock", "ReactingAir" or "StandIn", and answer = "Solid" or "Air",
+#     the world's answer for every touch this frame, which only a "BreaksToBombs" or
+#     "ReactingBlock" asks for. A "StandIn" gives names = [x, y], the top-left corner of the
 #     cell it stands for.
 #   A recorded vector's world answers its frames as the room did: open air where she met nothing,
 #   the floor she stood on where she was on flat ground, and the wall she stood flush against
@@ -2667,7 +2667,7 @@ after = { reached = [], inside = [{ cell = [128, 48], point = "Bottom" }, { cell
 id = "C-touch-inside-stand-in"
 source = "constructed"
 entries = ["TouchedCells", "HerMotionAsksSpans"]
-world = { cells = [{ block = [128, 352], kind = "StandIn", names = [160, 352] }] }
+world = { cells = [{ block = [128, 352], kind = "StandIn", answer = "Solid", names = [160, 352] }] }
 before = { position = [0x0080_0000, 0x0163_0000] }
 pose = { body = "Upright", action = "Falling", facing = "Right", radius = [5, 21] }
 pad = []
@@ -2678,7 +2678,7 @@ after = { reached = [], inside = [{ cell = [128, 368], point = "Bottom" }, { cel
 id = "C-kind-spikes"
 source = "constructed"
 entries = ["OtherBlockKinds", "TouchedCells", "BlocksStopFlush"]
-world = { floor_top = 288, cells = [{ block = [256, 256], kind = "Spikes" }] }
+world = { floor_top = 288, cells = [{ block = [256, 256], kind = "Spikes", answer = "Solid" }] }
 before = { position = [0x00FA_0000, 0x010B_FFFF], speed_x = { sign = "Positive", size = 0x0002_0000 } }
 pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21] }
 next_pose = { body = "Upright", action = "AgainstWall", facing = "Right", radius = [5, 21] }
@@ -2690,7 +2690,7 @@ after = { position = [0x00FB_FFFF, 0x010B_FFFF], speed_x = { sign = "Positive", 
 id = "C-kind-door"
 source = "constructed"
 entries = ["OtherBlockKinds", "TouchedCells", "WordwiseTopSpeed"]
-world = { floor_top = 288, cells = [{ block = [256, 256], kind = "DoorToRoom" }] }
+world = { floor_top = 288, cells = [{ block = [256, 256], kind = "DoorToRoom", answer = "Solid" }] }
 before = { position = [0x00FA_0000, 0x010B_FFFF], speed_x = { sign = "Positive", size = 0x0002_0000 } }
 pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21] }
 pad = ["right"]
@@ -2724,7 +2724,7 @@ after = { position = [0x00FB_FFFF, 0x010B_FFFF], speed_x = { sign = "Positive", 
 id = "C-kind-stand-in"
 source = "constructed"
 entries = ["OtherBlockKinds", "TouchedCells", "BlocksStopFlush", "HerMotionAsksSpans"]
-world = { floor_top = 288, solid_block = [288, 256], cells = [{ block = [256, 256], kind = "StandIn", names = [288, 256] }] }
+world = { floor_top = 288, solid_block = [288, 256], cells = [{ block = [256, 256], kind = "StandIn", answer = "Solid", names = [288, 256] }] }
 before = { position = [0x00FA_0000, 0x010B_FFFF], speed_x = { sign = "Positive", size = 0x0002_0000 } }
 pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21] }
 next_pose = { body = "Upright", action = "AgainstWall", facing = "Right", radius = [5, 21] }
@@ -4585,7 +4585,7 @@ after = { position = [0x04AB_DFFF, 0x0245_F3FF], speed_x = { sign = "Positive", 
 id = "C-near-wall-item"
 source = "constructed"
 entries = ["TouchedCells", "WallJump", "TurningRound", "DriftInTheAir"]
-world = { solid_block = [1360, 544], cells = [{ block = [1360, 528], kind = "ReactingAir" }] }
+world = { solid_block = [1360, 544], cells = [{ block = [1360, 528], kind = "ReactingAir", answer = "Solid" }] }
 before = { position = [0x0571_3FFF, 0x020D_0800], speed_x = { sign = "Negative", size = 0x0001_6000 }, dash = 0x0000_A000, speed_y = { sign = "Positive", size = 0x0000_5400 }, dashing = "On" }
 lead_in = [
   { pose = { body = "Upright", action = "Spinning", facing = "Left", radius = [5, 12] }, pad = ["right"], jump_pressed = "NotPressed", pressed = ["right"] },
@@ -8493,7 +8493,7 @@ after = { refused = { span = { first = [16, 17], way = "Left", length = 2 }, cel
 id = "C-refuse-stand-in"
 source = "constructed"
 entries = ["TheRoomRefuses", "HerMotionAsksSpans", "OtherBlockKinds"]
-world = { floor_top = 288, refused = [[256, 400]], cells = [{ block = [256, 256], kind = "StandIn", names = [256, 400] }] }
+world = { floor_top = 288, refused = [[256, 400]], cells = [{ block = [256, 256], kind = "StandIn", answer = "Solid", names = [256, 400] }] }
 before = { position = [0x00FA_0000, 0x010B_FFFF], speed_x = { sign = "Positive", size = 0x0002_0000 } }
 pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21] }
 pad = ["right"]
