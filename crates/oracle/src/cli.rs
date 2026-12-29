@@ -878,6 +878,13 @@ fn read_lag_log(
         .map_err(|error| format!("{}: {error}", path.display()))
 }
 
+fn is_lock_name(value: &str) -> bool {
+    !value.is_empty()
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+}
+
 fn read_corpus_lock(path: &Path) -> Result<crate::lock::Lock, String> {
     let text =
         std::fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))?;
@@ -888,15 +895,9 @@ fn read_corpus_lock(path: &Path) -> Result<crate::lock::Lock, String> {
     } else {
         Err(format!("{}: incompatible oracle", path.display()))
     }?;
-    let name = |value: &str| {
-        !value.is_empty()
-            && value
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
-    };
     for row in &lock.rows {
-        if !name(row.id.as_str())
-            || matches!(&row.start, crate::lock::Start::Seed { capture, .. } if !name(capture))
+        if !is_lock_name(row.id.as_str())
+            || matches!(&row.start, crate::lock::Start::Seed { capture, .. } if !is_lock_name(capture))
         {
             Err(format!("{}: invalid row or seed name", path.display()))
         } else {
