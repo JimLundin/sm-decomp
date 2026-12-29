@@ -302,8 +302,19 @@ impl Production {
             },
             departure: departure.clone(),
         };
-        let (blackout, live_video) = live
-            .into_blackout((&mut room, &mut video, progress), cartridge, hud)
+        let blackout::Transferred {
+            state: blackout,
+            video: live_video,
+        } = live
+            .into_blackout(
+                blackout::RoomDeparture {
+                    room: &mut room,
+                    room_video: &mut video,
+                    progress,
+                },
+                cartridge,
+                hud,
+            )
             .map_err(ShaftAdmissionFault::Transfer)?;
         let shaft = Shaft {
             blackout,
@@ -464,41 +475,41 @@ pub(super) fn advance_room(
         output.blackout_handoff.as_ref(),
         output.next_mode,
     ) {
-        (None, Some(handoff), Some(front_end::Mode::Blackout)) => {
-            let missing = || blackout_fault(super::blackout::Fault::OrdinaryHud);
-            let language = cut.language.ok_or_else(missing)?;
-            let name = data::assets::world::rooms::name(room_id).ok_or_else(missing)?;
-            let [stock, _] = crate::exact::save_files::gear_words(&equipped);
-            let ordinary = room
-                .ordinary_hud(StatusBarStock(stock), RoomName(name.to_owned()))
-                .ok_or_else(missing)?;
-            let published_light = video.published_light();
-            room.blackout = Some(
-                LiveRoom::reached(
-                    (room, video, worked),
-                    handoff,
-                    reach,
-                    blackout::LiveInputs {
-                        ordinary,
-                        language,
-                        published_light,
-                    },
-                )
-                .map_err(blackout_fault)?,
-            );
-            Ok(None)
-        }
+        (None, Some(handoff), Some(front_end::Mode::Blackout)) => enter_blackout(BlackoutEntry {
+            room,
+            room_video: video,
+            clock: worked,
+            handoff,
+            reach,
+            language: cut.language,
+            room_id,
+            equipped: &equipped,
+        }),
         (_, Some(_), _) => Err(blackout_fault(super::blackout::Fault::State)),
         (Some(_), None, _) if timing.work_begun.has_begun() => {
             let standing = StandingFrame::from_locked(&room.samus, room.camera.position(), view);
-            room.advance_blackout((video, worked, progress), standing, reach)
-                .map_err(blackout_fault)
+            room.advance_blackout(
+                blackout::RoomMachine {
+                    room_video: video,
+                    clock: worked,
+                    progress,
+                },
+                standing,
+                reach,
+            )
+            .map_err(blackout_fault)
         }
         (Some(live), None, _)
             if reach.publication.should_publish() && live.is_publication_pending() =>
         {
-            room.publish_blackout((video, worked), reach)
-                .map_err(blackout_fault)?;
+            room.publish_blackout(
+                blackout::RoomScreen {
+                    room_video: video,
+                    clock: worked,
+                },
+                reach,
+            )
+            .map_err(blackout_fault)?;
             Ok(None)
         }
         (Some(_) | None, None, _) => Ok(None),
@@ -518,6 +529,57 @@ fn same_format(
     } else {
         Err(AdmissionFault::WrongScope)
     }
+}
+
+struct BlackoutEntry<'a> {
+    room: &'a mut played::State,
+    room_video: &'a mut played::room_video::RoomVideo,
+    clock: played::frame::State,
+    handoff: &'a flow::modes::HandOn<actors::shaft::rotation::ElevatorLock>,
+    reach: blackout::RoomCut,
+    language: Option<types::options::Language>,
+    room_id: rooms::loader::RoomId,
+    equipped: &'a ::save_files::Gear,
+}
+
+fn enter_blackout(
+    BlackoutEntry {
+        room,
+        room_video,
+        clock,
+        handoff,
+        reach,
+        language: chosen_language,
+        room_id,
+        equipped,
+    }: BlackoutEntry<'_>,
+) -> Result<Option<ReadyForBlank>, super::ProductionFault> {
+    let missing = || blackout_fault(super::blackout::Fault::OrdinaryHud);
+    let language = chosen_language.ok_or_else(missing)?;
+    let name = data::assets::world::rooms::name(room_id).ok_or_else(missing)?;
+    let [stock, _] = crate::exact::save_files::gear_words(equipped);
+    let ordinary = room
+        .ordinary_hud(StatusBarStock(stock), RoomName(name.to_owned()))
+        .ok_or_else(missing)?;
+    let published_light = room_video.published_light();
+    room.blackout = Some(
+        LiveRoom::reached(
+            blackout::RoomEntry {
+                room,
+                room_video,
+                clock,
+            },
+            handoff,
+            reach,
+            blackout::LiveInputs {
+                ordinary,
+                language,
+                published_light,
+            },
+        )
+        .map_err(blackout_fault)?,
+    );
+    Ok(None)
 }
 
 const fn blackout_fault(fault: blackout::Fault) -> super::ProductionFault {
