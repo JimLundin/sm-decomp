@@ -372,10 +372,12 @@ fn native_search_null_and_one_cell_omission_are_distinct() {
         .read(case.end.cut_inclusive)
         .unwrap()
         .fields;
-    assert!(matches!(
-        compare::compare(&expected, &touched_cells::initial().unwrap()),
-        Err(compare::CompareFault::Difference(_))
-    ));
+    assert_eq!(
+        compare::compare(&expected, &touched_cells::initial().unwrap()).err(),
+        Some(compare::CompareFault::Difference(
+            "movement.reached.complete.count".into()
+        ))
+    );
     let vanilla = retained(&admitted.actual).unwrap();
     let mut omitted = vanilla.clone();
     assert_ne!(vanilla.inside.len(), 0);

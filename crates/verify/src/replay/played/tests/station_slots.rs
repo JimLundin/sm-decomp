@@ -574,10 +574,14 @@ fn refused_positions(
     ] {
         let mut changed = snapshot.clone();
         set_warning_typing(&mut changed.room.station.actors, progress);
-        assert!(matches!(
-            run.played.admit(changed),
-            Err(AdmissionFault::Played(_))
-        ));
+        assert_eq!(
+            run.played.admit(changed).err(),
+            Some(AdmissionFault::Played(
+                game::production::played::Fault::Actor(
+                    game::production::played::station::ActorFault::WARNING_STATE
+                )
+            ))
+        );
     }
 }
 
