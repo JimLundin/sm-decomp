@@ -176,7 +176,7 @@ fn admit_shutters(shutters: usize) -> Option<SupplementaryActors> {
     Some(placement.supplementary)
 }
 
-fn seen(actors: &SupplementaryActors) -> Seen {
+fn seen(actors: SupplementaryActors) -> Seen {
     match actors.occupants().into_iter().next() {
         Some(SupplementaryActor::Shutter(shutter)) => Seen::Shutter(shutter.state),
         None => Seen::Unplaced(Unplaced::Empty),
@@ -215,7 +215,7 @@ impl Room {
 
     fn standing(&self) -> Observed {
         Observed {
-            state: seen(&self.actors),
+            state: seen(self.actors),
             blocking: shutter_blocking(&self.actors.blocking()),
             clicks: 0,
             proposed: 0,
@@ -255,7 +255,7 @@ impl Room {
         assert_eq!(usize::from(remaining.checked_sub(queued).unwrap()), clicks);
         self.actors = turn.candidate;
         Observed {
-            state: seen(&self.actors),
+            state: seen(self.actors),
             blocking: shutter_blocking(&turn.blocking),
             clicks,
             proposed,
@@ -275,14 +275,14 @@ impl Room {
         assert_eq!(sender.apply(&work), Err(EffectRefusal::UnknownOccasion));
         assert_eq!(sender.into_state(), before);
         Observed {
-            state: seen(&self.actors),
+            state: seen(self.actors),
             blocking: shutter_blocking(&turn.blocking),
             clicks: 0,
             proposed: turn.deferred.len(),
         }
     }
 
-    fn restore(&mut self, checkpoint: &SupplementaryActors) -> Observed {
+    fn restore(&mut self, checkpoint: SupplementaryActors) -> Observed {
         self.actors = roundtrip_actors(checkpoint);
         self.standing()
     }
@@ -294,24 +294,18 @@ impl Room {
             Take::ReplaceEmpty => self.admit(0),
             Take::Hold => self.standing(),
             Take::Turn | Take::TurnWithoutContact => {
-                self.before_turn = self.actors.clone();
+                self.before_turn = self.actors;
                 let observed = self.commit(self.actors.turn(HerPresence::InTheRoom));
-                self.after_turn = self.actors.clone();
+                self.after_turn = self.actors;
                 observed
             }
             Take::Passage => self.commit(self.actors.turn(HerPresence::InPassage)),
             Take::RefuseWouldOpen => {
-                self.before_turn = self.actors.clone();
+                self.before_turn = self.actors;
                 self.refuse(&self.actors.turn(HerPresence::InTheRoom))
             }
-            Take::RestoreBeforeTurn => {
-                let checkpoint = self.before_turn.clone();
-                self.restore(&checkpoint)
-            }
-            Take::RestoreAfterTurn => {
-                let checkpoint = self.after_turn.clone();
-                self.restore(&checkpoint)
-            }
+            Take::RestoreBeforeTurn => self.restore(self.before_turn),
+            Take::RestoreAfterTurn => self.restore(self.after_turn),
         }
     }
 }
@@ -321,11 +315,8 @@ struct Checkpoint {
     actors: SupplementaryActors,
 }
 
-fn roundtrip_actors(actors: &SupplementaryActors) -> SupplementaryActors {
-    let saved = toml::to_string(&Checkpoint {
-        actors: actors.clone(),
-    })
-    .expect("a supplementary checkpoint saves");
+fn roundtrip_actors(actors: SupplementaryActors) -> SupplementaryActors {
+    let saved = toml::to_string(&Checkpoint { actors }).expect("a supplementary checkpoint saves");
     toml::from_str::<Checkpoint>(&saved)
         .expect("a supplementary checkpoint loads")
         .actors
@@ -463,11 +454,11 @@ fn a_shutter_leaves_the_ceres_entries_their_order_and_capacity() {
     assert_eq!(ceres_with.actors.occupied().len(), STATION_SLOTS);
     assert_eq!(ceres_with.actors, ceres_without.actors);
     assert_eq!(
-        seen(&ceres_with.supplementary),
+        seen(ceres_with.supplementary),
         Seen::Shutter(ShutterState::Closed)
     );
     assert_eq!(
-        seen(&ceres_without.supplementary),
+        seen(ceres_without.supplementary),
         Seen::Unplaced(Unplaced::Empty)
     );
 }
@@ -487,7 +478,7 @@ fn admission_returns_both_rosters_or_refuses_the_population() {
     .expect("both families admit their entries");
     assert_eq!(live.actors.occupied().len(), 1);
     assert_eq!(
-        seen(&live.supplementary),
+        seen(live.supplementary),
         Seen::Shutter(ShutterState::Closed)
     );
 
@@ -542,10 +533,10 @@ fn a_refused_turn_leaves_the_held_roster_untouched() {
     let refused = held.turn(HerPresence::InTheRoom);
     assert_eq!(refused.deferred.len(), 1);
     drop(refused);
-    assert_eq!(seen(&held), Seen::Shutter(ShutterState::Closed));
+    assert_eq!(seen(held), Seen::Shutter(ShutterState::Closed));
     let retried = held.turn(HerPresence::InTheRoom);
     assert_eq!(retried.deferred.len(), 1);
-    assert_eq!(seen(&retried.candidate), Seen::Shutter(ShutterState::Open));
+    assert_eq!(seen(retried.candidate), Seen::Shutter(ShutterState::Open));
 }
 
 struct Cut {
@@ -630,38 +621,35 @@ fn a_passage_turn_contributes_no_box_and_no_sound() {
     assert_eq!(passage.candidate, held);
 }
 
-fn checkpoint_text(actors: &SupplementaryActors) -> String {
-    toml::to_string(&Checkpoint {
-        actors: actors.clone(),
-    })
-    .expect("a supplementary checkpoint saves")
+fn checkpoint_text(actors: SupplementaryActors) -> String {
+    toml::to_string(&Checkpoint { actors }).expect("a supplementary checkpoint saves")
 }
 
 #[test]
 fn an_empty_roster_saves_and_loads_as_empty() {
     let empty = SupplementaryActors::empty();
-    let saved = checkpoint_text(&empty);
+    let saved = checkpoint_text(empty);
     assert_eq!(saved, "[actors]\nshutters = []\n");
     let loaded = toml::from_str::<Checkpoint>(&saved)
         .expect("an empty checkpoint loads")
         .actors;
     assert_eq!(loaded, empty);
-    assert_eq!(seen(&loaded), Seen::Unplaced(Unplaced::Empty));
+    assert_eq!(seen(loaded), Seen::Unplaced(Unplaced::Empty));
     assert_eq!(loaded.blocking(), Vec::new());
     let replaced = admit_shutters(0).expect("an empty room is admitted");
-    assert_eq!(roundtrip_actors(&replaced), empty);
+    assert_eq!(roundtrip_actors(replaced), empty);
 }
 
 #[test]
 fn an_occupied_roster_saves_and_loads_with_its_state() {
     let closed = admit_shutters(1).expect("one Shutter is admitted");
     let open = closed.turn(HerPresence::InTheRoom).candidate;
-    for (held, state) in [(&closed, ShutterState::Closed), (&open, ShutterState::Open)] {
+    for (held, state) in [(closed, ShutterState::Closed), (open, ShutterState::Open)] {
         let loaded = toml::from_str::<Checkpoint>(&checkpoint_text(held))
             .expect("an occupied checkpoint loads")
             .actors;
-        assert_eq!(&loaded, held);
-        assert_eq!(seen(&loaded), Seen::Shutter(state));
+        assert_eq!(loaded, held);
+        assert_eq!(seen(loaded), Seen::Shutter(state));
         assert_eq!(loaded.blocking(), held.blocking());
         assert_eq!(
             loaded.turn(HerPresence::InTheRoom),
@@ -672,7 +660,7 @@ fn an_occupied_roster_saves_and_loads_with_its_state() {
 
 #[test]
 fn a_checkpoint_holding_more_shutters_than_the_slot_is_refused() {
-    let one = checkpoint_text(&admit_shutters(1).expect("one Shutter"));
+    let one = checkpoint_text(admit_shutters(1).expect("one Shutter"));
     let (_, shutter) = one
         .split_once("[[actors.shutters]]")
         .expect("the occupant saves as a table");
