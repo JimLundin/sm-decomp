@@ -974,11 +974,11 @@ fn discovery_cases() -> crate::replay::index::Index {
 fn discovery_entry_cuts(first: u64, cut: u64) -> Option<Vec<scenes::intro::CutPermissions>> {
     use super::super::witnesses::IntroPermission;
     let offer = match cut.checked_sub(first) {
-        Some(0) => IntroPermission::Begin,
-        Some(1) => IntroPermission::RoomAndPublish,
-        _ => return None,
+        Some(0) => Some(IntroPermission::Begin),
+        Some(1) => Some(IntroPermission::RoomAndPublish),
+        _ => None,
     };
-    Some(Vec::from([offer.permissions()]))
+    offer.map(|permission| Vec::from([permission.permissions()]))
 }
 
 fn advance_held(
