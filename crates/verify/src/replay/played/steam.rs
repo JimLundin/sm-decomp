@@ -153,14 +153,33 @@ impl VentEncoding {
     };
 }
 
+fn vent_failure() -> Outcome {
+    data_failure(None, "steam vent encoding")
+}
+
+fn vent_word(wram: &[u8], slot: u16, field: SlotField) -> Result<u16, Outcome> {
+    source::ENEMY_DATA
+        .word(field, slot)
+        .and_then(|descriptor| descriptor.read(wram))
+        .map_err(|_| vent_failure())
+}
+
+fn first_wait(wram: &[u8], slot: u16) -> Result<FirstPuffWait, Outcome> {
+    let [_, _, _, wait_field, ..] = source::ENEMY_AI_VARIABLES;
+    let wait = u8::try_from(vent_word(wram, slot, wait_field)?).map_err(|_| vent_failure())?;
+    FirstPuffWait::new(wait).ok_or_else(vent_failure)
+}
+
+fn puff_hold(wram: &[u8], slot: u16) -> Result<Frames, Outcome> {
+    Frames::new(vent_word(wram, slot, source::ENEMY_INSTRUCTION_TIMER)?).ok_or_else(vent_failure)
+}
+
+const fn is_visible(picture: &Picture) -> bool {
+    matches!(picture, Picture::Placed(_) | Picture::Puff { .. })
+}
+
 fn read_vent(wram: &[u8], slot: u16, place: Place) -> Result<Reading, Outcome> {
-    let bad = || data_failure(None, "steam vent encoding");
-    let read = |field: SlotField| {
-        source::ENEMY_DATA
-            .word(field, slot)
-            .and_then(|descriptor| descriptor.read(wram))
-            .map_err(|_| bad())
-    };
+    let read = |field: SlotField| vent_word(wram, slot, field);
     let VentEncoding {
         facing,
         list,
@@ -174,31 +193,27 @@ fn read_vent(wram: &[u8], slot: u16, place: Place) -> Result<Reading, Outcome> {
             cut: None,
             dependency: "steam vents on the turning shaft".into(),
         }),
-        _ => Err(bad()),
+        _ => Err(vent_failure()),
     }?;
     let instruction = read(source::ENEMY_INSTRUCTION)?;
     let figure = read(source::ENEMY_SPRITEMAP)?;
-    let wait = || {
-        let wait = u8::try_from(read(source::ENEMY_AI_VARIABLES[3])?).map_err(|_| bad())?;
-        FirstPuffWait::new(wait).ok_or_else(bad)
-    };
-    let hold = || Frames::new(read(source::ENEMY_INSTRUCTION_TIMER)?).ok_or_else(bad);
     let picture = match (instruction.checked_sub(list), figure) {
-        (Some(0), 0x804f) => Ok(Picture::Placed(wait()?)),
-        (Some(6), _) => Ok(Picture::Waiting(wait()?)),
-        (Some(0x12), current) if current == first_figure => Ok(Picture::Rest(hold()?)),
-        (Some(offset @ 0x18..=0x30), _) if offset.is_multiple_of(4) => {
+        (Some(0), 0x804f) => Ok(Picture::Placed(first_wait(wram, slot)?)),
+        (Some(6), _) => Ok(Picture::Waiting(first_wait(wram, slot)?)),
+        (Some(0x12), current) if current == first_figure => {
+            Ok(Picture::Rest(puff_hold(wram, slot)?))
+        }
+        (Some(offset @ 0x18..=0x30), _) if offset % 4 == 0 => {
             let row = usize::from(offset.wrapping_sub(0x14) / 4);
             Ok(Picture::Puff {
                 row,
-                figure: puff_figure(figure, first_figure).ok_or_else(bad)?,
-                hold: hold()?,
+                figure: puff_figure(figure, first_figure).ok_or_else(vent_failure)?,
+                hold: puff_hold(wram, slot)?,
             })
         }
-        _ => Err(bad()),
+        _ => Err(vent_failure()),
     }?;
-    let visible = matches!(picture, Picture::Placed(_) | Picture::Puff { .. });
-    if (read(source::ENEMY_PROPERTIES)? & 0x0500 == 0) == visible {
+    if (read(source::ENEMY_PROPERTIES)? & 0x0500 == 0) == is_visible(&picture) {
         Ok(Reading {
             facing,
             position: Pair {
@@ -208,7 +223,7 @@ fn read_vent(wram: &[u8], slot: u16, place: Place) -> Result<Reading, Outcome> {
             picture,
         })
     } else {
-        Err(bad())
+        Err(vent_failure())
     }
 }
 
@@ -223,23 +238,23 @@ fn puff_figure(figure: u16, first_figure: u16) -> Option<PuffFigure> {
 }
 
 pub(crate) fn expected(wram: &[u8]) -> Result<Observation, Outcome> {
-    state(
-        slots(wram)?
-            .into_iter()
-            .map(|slot| read_vent(wram, slot, Place::TurningShaft)),
-    )
+    let readings = slots(wram)?
+        .into_iter()
+        .map(|slot| read_vent(wram, slot, Place::TurningShaft))
+        .collect::<Result<Vec<Reading>, Outcome>>()?;
+    state(&readings)
 }
 
 pub(crate) fn station(
     station: &game::production::played::station::State,
     programs: &VentPrograms,
 ) -> Result<Observation, Outcome> {
-    state(
-        station
-            .actors
-            .vents()
-            .map(|vent| vent_reading(programs, vent)),
-    )
+    let readings = station
+        .actors
+        .vents()
+        .map(|vent| vent_reading(programs, vent))
+        .collect::<Result<Vec<Reading>, Outcome>>()?;
+    state(&readings)
 }
 
 fn vent_reading(programs: &VentPrograms, vent: &Vent) -> Result<Reading, Outcome> {
@@ -262,9 +277,8 @@ fn vent_reading(programs: &VentPrograms, vent: &Vent) -> Result<Reading, Outcome
     })
 }
 
-fn state(vents: impl Iterator<Item = Result<Reading, Outcome>>) -> Result<Observation, Outcome> {
-    let readings = vents.collect::<Result<Vec<Reading>, Outcome>>()?;
-    Observation::encoded("steam.vents", &readings)
+fn state(readings: &[Reading]) -> Result<Observation, Outcome> {
+    Observation::encoded("steam.vents", readings)
 }
 
 pub(crate) fn expected_hit(previous: &[u8], current: &[u8]) -> Result<Observation, Outcome> {
