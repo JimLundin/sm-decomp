@@ -127,15 +127,18 @@ fn defeat_flag(area: Area, kind: BossKind) -> usize {
         .wrapping_add(kind.into_usize())
 }
 
+fn defeat_flags(area: Area, kinds: Set<BossKind>) -> Vec<usize> {
+    kinds
+        .members()
+        .into_iter()
+        .map(|kind| defeat_flag(area, kind))
+        .collect()
+}
+
 fn bosses_word(bosses: &EnumMap<Area, Set<BossKind>>) -> u16 {
     bosses
         .iter()
-        .flat_map(|(area, kinds)| {
-            kinds
-                .members()
-                .into_iter()
-                .map(move |kind| defeat_flag(area, kind))
-        })
+        .flat_map(|(area, &kinds)| defeat_flags(area, kinds))
         .filter(|&flag| flag < WORD_BITS)
         .fold(0, |word, flag| word | 1 << flag)
 }

@@ -141,17 +141,12 @@ fn with_integer(checkpoint: &str, tables: &[&str], key: &str, value: i64) -> Opt
     let target = checkpoint.lines().enumerate().position(|(index, line)| {
         line.starts_with(&prefix) && is_target_table(table_at(checkpoint, index), &header, tables)
     })?;
+    let replacement = format!("{prefix}{value}");
     Some(
         checkpoint
             .lines()
             .enumerate()
-            .map(|(index, line)| {
-                if index == target {
-                    format!("{prefix}{value}")
-                } else {
-                    line.to_owned()
-                }
-            })
+            .map(|(index, line)| checkpoint_line(line, index, target, &replacement))
             .collect::<Vec<String>>()
             .join("\n"),
     )
@@ -202,4 +197,12 @@ fn zebetites_stop_at_four() {
     let mut progress = populated_progress();
     let _ = progress.apply(&Rules::reference(), &[Report::ZebetiteDestroyed]);
     assert_eq!(progress.zebetites, ZebetiteCount::ALL);
+}
+
+fn checkpoint_line(line: &str, index: usize, target: usize, replacement: &str) -> String {
+    if index == target {
+        replacement.to_owned()
+    } else {
+        line.to_owned()
+    }
 }

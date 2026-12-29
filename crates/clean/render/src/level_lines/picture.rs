@@ -81,10 +81,9 @@ impl BackgroundPicture {
         if let Some(departure) = cut.shaft_departure {
             self.anchor = Some(departure.anchor());
         }
-        let prepared = self.anchor.and_then(|anchor| {
-            let shaken_view = cut.back?.shaken_view(cut.form)?;
-            Some(anchor.prepared(shaken_view))
-        });
+        let prepared = self
+            .anchor
+            .and_then(|anchor| Some(anchor.prepared(cut.back?.shaken_view(cut.form)?)));
         if let Some(ready) = prepared {
             self.prepared = ready;
         }
