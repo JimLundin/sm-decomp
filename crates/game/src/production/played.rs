@@ -269,7 +269,7 @@ pub enum Fault {
     SamusTiles(Figure),
     SamusTileUpload(data::assets::samus::TilesId),
     Sprites(crate::production::sprite_budget::Refusal),
-    FamiliesDrawAtSeed,
+    SeedDraws,
 }
 
 #[derive(Clone, Copy, Debug)]

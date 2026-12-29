@@ -1781,7 +1781,7 @@ fn a_late_seed_refusal_keeps_the_previous_room_and_video_for_retry() {
     let original_video = video.clone();
     assert_eq!(
         load_at_seed(&mut state, &mut video, &Progress::default(), &rejected).err(),
-        Some(Fault::FamiliesDrawAtSeed)
+        Some(Fault::SeedDraws)
     );
     assert_eq!(state, before);
     assert_eq!(video, original_video);
