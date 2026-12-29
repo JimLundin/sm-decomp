@@ -72,9 +72,7 @@ pub(super) fn project(
             figures: Vec::with_capacity(map::MAP.len()),
             poses: Vec::with_capacity(map::MAP.len()),
         },
-        |projection, entry| {
-            project_pose(tables, &authored, raw, entry).map(|pose| projection.with(pose))
-        },
+        |done, entry| project_pose(tables, &authored, raw, entry).map(|pose| done.with(pose)),
     )?;
     let clips = data::assets::samus::body::Clips::new(figures, authored)
         .map_err(|_| Refused::new("duplicate Samus figure", Why::Layout))?;

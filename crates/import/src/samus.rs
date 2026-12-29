@@ -131,12 +131,7 @@ pub fn from_tables(tables: &Tables) -> Result<SamusAssets, Refused> {
     let uploads = checked_uploads(tables)?;
     let clips = map::MAP
         .iter()
-        .map(|entry| {
-            frames(tables, entry.id, &mut pools).map(|frames| PoseArt {
-                figure: entry.figure(),
-                frames,
-            })
-        })
+        .map(|entry| pose_art(tables, entry, &mut pools))
         .collect::<Result<Vec<PoseArt>, Refused>>()?;
     let unkeyed = (0..POSE_COUNT)
         .map(PoseId)
@@ -153,6 +148,13 @@ pub fn from_tables(tables: &Tables) -> Result<SamusAssets, Refused> {
         CHEST,
     )
     .map_err(|fault| Refused::new(fault, Why::Layout))
+}
+
+fn pose_art(tables: &Tables, entry: &map::Entry, pools: &mut Pools) -> Result<PoseArt, Refused> {
+    frames(tables, entry.id, pools).map(|frames| PoseArt {
+        figure: entry.figure(),
+        frames,
+    })
 }
 
 fn is_unkeyed(tables: &Tables, id: PoseId) -> bool {
@@ -230,9 +232,7 @@ fn frames(tables: &Tables, id: PoseId, pools: &mut Pools) -> Result<Vec<Frame>, 
         .of(id)
         .ok_or_else(|| pose_fault(id, "definition or delays", Why::Unknown))?;
     (0..list.len())
-        .map(|index| {
-            PoseFrame::new(id, index).and_then(|at| pose_frame(tables, definition, at, pools))
-        })
+        .map(|index| pose_frame(tables, definition, PoseFrame::new(id, index)?, pools))
         .collect()
 }
 
