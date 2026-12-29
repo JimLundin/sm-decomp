@@ -187,7 +187,15 @@ fn assert_held(
         loaded_cell.kind == kind && loaded_cell.look == look && loaded_cell.mark == stock.mark,
         "cell at turn {turn}"
     );
-    assert!(matches!(loaded_cell.mark, Mark::Reacting(_)));
+    assert_ne!(reacting(&loaded_cell.mark), None);
+}
+
+const fn reacting(mark: &Mark) -> Option<&types::room_cell::ReactingMark> {
+    if let Mark::Reacting(reacting) = mark {
+        Some(reacting)
+    } else {
+        None
+    }
 }
 
 fn blank_between(stock: &RoomCell) -> RoomCells {
@@ -246,10 +254,18 @@ fn assert_place(place: &Place, turn: usize, shows: &[NativeShow]) {
     }
 }
 
+const fn running_of(place: &Place) -> Option<&tilemap::Running> {
+    if let Place::Running(running) = place {
+        Some(running)
+    } else {
+        None
+    }
+}
+
 fn assert_running(place: &Place, turn: usize, shows: &[NativeShow]) {
-    let Place::Running(running) = place else {
-        panic!("no running place at turn {turn}");
-    };
+    let found = running_of(place);
+    assert_ne!(found, None, "no running place at turn {turn}");
+    let running = found.unwrap();
     let next = shows
         .iter()
         .map(|show| show.turn)
