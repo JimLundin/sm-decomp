@@ -24,7 +24,7 @@ use actors::bosses::ridley::{CeresRidley, PictureCry, RidleyFrame, RidleyRun};
 use actors::clock::ActorClock;
 use actors::colour::PaletteOwners;
 use actors::door::phase::Phase;
-use actors::door::{CeresDoor, DoorKind, DoorProgram, DoorVariant};
+use actors::door::{CeresDoor, DoorFamily, DoorKind, DoorProgram, DoorVariant};
 use actors::effect::{Burst, BurstKind, EffectClip, EffectClips, EffectShow, EffectSlots};
 use actors::passage_fade::FadeSteps;
 use actors::population::contact::Her;
@@ -1334,16 +1334,18 @@ fn check_mounted_pictures(mut actors: StationActors, content: &VentContent) {
     }
 }
 
+fn is_closed_show(row: &Step<DoorFamily>, variant: DoorVariant) -> bool {
+    matches!(row, Step::Show { shows, .. }
+        if shows.variant() == variant && shows.presentation().phase == Phase::Closed)
+}
+
 fn door_before_opening(program: &DoorProgram) -> StationActor {
     let variant = DoorVariant::DoorRight;
     let index = program
         .rows()
         .steps()
         .iter()
-        .position(|row| {
-            matches!(row, Step::Show { shows, .. }
-                if shows.variant() == variant && shows.presentation().phase == Phase::Closed)
-        })
+        .position(|row| is_closed_show(row, variant))
         .unwrap();
     StationActor::Room(RoomActor::Door(CeresDoor {
         variant,
