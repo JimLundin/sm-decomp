@@ -26,39 +26,63 @@ fn change_word(rom: &[u8], at: u16, value: u16) -> Result<Scene, Refused> {
     load(Lorom::new(&changed))
 }
 
+struct ClipCase {
+    span: std::ops::Range<u16>,
+    record: &'static str,
+}
+const RING_CASE: ClipCase = ClipCase {
+    span: RING.span,
+    record: "flashback ring",
+};
+const CLIP_CASES: [ClipCase; 5] = [
+    ClipCase {
+        span: BRAIN.span,
+        record: "flashback brain",
+    },
+    ClipCase {
+        span: RETURN.span,
+        record: "flashback returning brain",
+    },
+    RING_CASE,
+    ClipCase {
+        span: SMALL.span,
+        record: "flashback small burst",
+    },
+    ClipCase {
+        span: LARGE.span,
+        record: "flashback large burst",
+    },
+];
+
+fn check_scene_motion(scene: &Scene) {
+    let ring = &scene.scene.ring;
+    let first = loop_start(ring.steps().last())
+        .copied()
+        .expect("missing movement loop");
+    assert_eq!(ring_motion(ring.step(first)), Some(RingMotion::Moving));
+    assert_eq!(
+        ring_motion(ring.step(StepIndex(first.0.strict_sub(1)))),
+        Some(RingMotion::Forming)
+    );
+    for burst in [&scene.scene.small_burst, &scene.scene.large_burst] {
+        assert!(matches!(
+            burst.steps(),
+            [
+                Step::Show { shows: Some(_), .. },
+                ..,
+                Step::Show { shows: None, .. },
+                Step::Goto(StepIndex(0))
+            ]
+        ));
+    }
+}
+
 #[test]
 #[ignore = "requires the player's ROM"]
 fn each_picture_list_checks_its_own_shows_and_back_edge() {
-    struct ClipCase {
-        span: std::ops::Range<u16>,
-        record: &'static str,
-    }
-    const RING_CASE: ClipCase = ClipCase {
-        span: RING.span,
-        record: "flashback ring",
-    };
     let rom = crate::rom::test_image();
     let scene = load(Lorom::new(&rom)).unwrap();
-    let cases = [
-        ClipCase {
-            span: BRAIN.span,
-            record: "flashback brain",
-        },
-        ClipCase {
-            span: RETURN.span,
-            record: "flashback returning brain",
-        },
-        RING_CASE,
-        ClipCase {
-            span: SMALL.span,
-            record: "flashback small burst",
-        },
-        ClipCase {
-            span: LARGE.span,
-            record: "flashback large burst",
-        },
-    ];
-    for case in cases {
+    for case in CLIP_CASES {
         let span = case.span;
         assert_eq!(
             change_word(&rom, span.start, 0).err(),
@@ -87,24 +111,5 @@ fn each_picture_list_checks_its_own_shows_and_back_edge() {
         change_word(&rom, RING.span.end - 2, RING.span.start).err(),
         Some(Refused::new(RING_CASE.record, Why::Layout))
     );
-    let ring = &scene.scene.ring;
-    let first = loop_start(ring.steps().last())
-        .copied()
-        .expect("missing movement loop");
-    assert_eq!(ring_motion(ring.step(first)), Some(RingMotion::Moving));
-    assert_eq!(
-        ring_motion(ring.step(StepIndex(first.0 - 1))),
-        Some(RingMotion::Forming)
-    );
-    for burst in [scene.scene.small_burst, scene.scene.large_burst] {
-        assert!(matches!(
-            burst.0.as_slice(),
-            [
-                Step::Show { shows: Some(_), .. },
-                ..,
-                Step::Show { shows: None, .. },
-                Step::Goto(StepIndex(0))
-            ]
-        ));
-    }
+    check_scene_motion(&scene);
 }
