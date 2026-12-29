@@ -972,10 +972,10 @@ impl Run {
                 "front-end.random",
                 i64::from(word(&observed.record.wram, source::RANDOM_NUMBER)?),
             ));
-            pairs.actual.push(Observation::quantity(
-                "front-end.random",
-                i64::from(counts.random.number.0),
-            ));
+            let shared_random::RandomNumber(number) = counts.random.number;
+            pairs
+                .actual
+                .push(Observation::quantity("front-end.random", i64::from(number)));
         }
         Ok(())
     }
@@ -1350,13 +1350,14 @@ impl Fields {
     }
 
     fn played(state: PowerOnState) -> Self {
+        let scenes::boot::FinishedFrames(finished_frames) = state.frames;
         Self {
             screen: display(state.screen),
-            finished_frames: state.frames.0,
+            finished_frames,
             hold: RULES
                 .power_on
                 .logo_hold_left(state.position)
-                .map(|frames| frames.0),
+                .map(|scenes::boot::LogoHoldFrames(frames)| frames),
         }
     }
 }

@@ -12,6 +12,7 @@ use crate::replay::{
     result::Outcome,
     runner,
 };
+use core::num::Wrapping;
 
 fn flyby_selection(field: &str) -> Option<FieldRole> {
     if field.starts_with("ceres.") || field.starts_with("quake.") || field == "finished-frames" {
@@ -232,8 +233,11 @@ impl RoomOutput {
                     .collect::<Result<Vec<music_request::QueueEntry>, Outcome>>()?,
             ),
             RoomOutputKind::ShaftBg2Prepared => {
-                let prepared = run.view()?.video.picture.prepared;
-                Observation::encoded(self.field, &shaft_back_offset([prepared.x.0, prepared.y.0]))
+                let types::Pair {
+                    x: Wrapping(x),
+                    y: Wrapping(y),
+                } = run.view()?.video.picture.prepared;
+                Observation::encoded(self.field, &shaft_back_offset([x, y]))
             }
             RoomOutputKind::ShaftBg2Scroll => {
                 let scroll = run.view()?.video.video.committed.scroll[1];
