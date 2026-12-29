@@ -41,8 +41,11 @@ impl ArrivalInputs {
     }
 }
 
-pub(super) enum Arrival {
-    Seed(Box<oracle_record::FrameRecord>, render::light::ScreenLight),
+pub(super) enum Arrival<'seed> {
+    Seed(
+        &'seed oracle_record::FrameRecord,
+        render::light::ScreenLight,
+    ),
     Flight {
         production: game::production::Production,
         input: ArrivalInputs,
@@ -54,7 +57,7 @@ pub(super) struct AdmittedArrival {
     pub(super) room: seed::Room,
 }
 
-impl Arrival {
+impl Arrival<'_> {
     pub(super) fn language(&self) -> Result<types::options::Language, Outcome> {
         match self {
             Self::Seed(seed, _) => seed::language(&seed.wram),
@@ -74,7 +77,7 @@ impl Arrival {
             Self::Seed(record, brightness) => {
                 let seed = &record.wram;
                 let displayed =
-                    crate::replay::colour_effects::seed_palette(&record, "arrival picture")?;
+                    crate::replay::colour_effects::seed_palette(record, "arrival picture")?;
                 let production = rooms
                     .seed_arrival(
                         game::production::ArrivalSeed {

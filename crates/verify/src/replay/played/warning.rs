@@ -34,11 +34,11 @@ pub(crate) struct Picture {
 
 impl Picture {
     pub(super) fn at_entry(
-        origin: &super::SeedStart,
+        origin: &super::SeedStart<'_>,
         source: &crate::replay::ordinary::Content,
         video: &mut played::room_video::RoomVideo,
     ) -> Result<Self, Outcome> {
-        let seed = &origin.record;
+        let seed = origin.record;
         let plane = if origin.picture == super::SeedPicture::Room
             && ridley_warning_native::is_warning_room(seed)
         {
