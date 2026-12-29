@@ -92,10 +92,10 @@ fn admit_start_places(
 ) -> Result<AdmittedStarts, ContentFault> {
     let mut named_starts = EnumMap::default();
     for place in starts.places() {
-        let Some((room, plan)) = place
-            .room
-            .and_then(|room| plans.get_mut(&room).map(|plan| (room, plan)))
-        else {
+        let Some(room) = place.room else {
+            continue;
+        };
+        let Some(plan) = plans.get_mut(&room) else {
             continue;
         };
         let number =
@@ -426,10 +426,10 @@ fn placement(plms: &PlmPopulation, entry: PlmEntry, across: u8) -> Result<Placem
 
 fn stand_in(cell: Cell, kind: BlockKind) -> Result<Placement, ContentFault> {
     use types::room_cell::{CellKind, Mark};
-    let (CellKind::StandIn(way), Some(Mark::Reach(reach))) = (
-        data::level::cell::cell_kind(kind),
-        data::level::cell::layout_mark(kind),
-    ) else {
+    let CellKind::StandIn(way) = data::level::cell::cell_kind(kind) else {
+        return Err(ContentFault::Geometry);
+    };
+    let Some(Mark::Reach(reach)) = data::level::cell::layout_mark(kind) else {
         return Err(ContentFault::Geometry);
     };
     Ok(Placement::StandIn { cell, way, reach })
