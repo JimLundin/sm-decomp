@@ -1,8 +1,8 @@
 use super::rom_tables::records::tiles::TileDefinitionId;
 use super::{
-    AnimationFrame, BottomHalf, MovementType, Pools, PoseId, SamusAssets, SpriteId, Spritemap,
-    Tables, TileStrip, Why, art_from_tables, body, bottom_half, from_tables, import, map,
-    read_tables, rom_tables,
+    AnimationFrame, BottomHalf, ImportedArt, MovementType, Pools, PoseId, SamusAssets, SpriteId,
+    Spritemap, Tables, TileStrip, Why, art_from_tables, body, bottom_half, clips, from_tables,
+    import, map, read_tables, rom_tables,
 };
 use data::assets::samus::TilesId;
 use data::assets::samus::map::{MAP, NativeFigures, key_of};
@@ -173,29 +173,48 @@ fn shown_steps_project_the_cartridge_picture_and_strip_rows() {
     let raw = from_tables(&tables).unwrap();
     let paces = rom_tables::animation::paces(rom).unwrap();
     let imported = art_from_tables(&tables, &paces).unwrap();
-    let mut shifted = 0_usize;
-    let frames = imported.clips.poses().iter().flat_map(|pose| {
-        raw.clip(pose.figure)
-            .expect("source pose")
-            .frames
-            .iter()
-            .enumerate()
-            .map(move |(index, original)| (pose, index, original))
-    });
-    for (pose, index, original) in frames {
-        if let Some(step) = pose.step_of(AnimationFrame(u16::try_from(index).unwrap())) {
+    let shifted: usize = imported
+        .clips
+        .poses()
+        .iter()
+        .map(|pose| shifted_frames(&raw, &imported, pose))
+        .sum();
+    assert_ne!(
+        shifted, 0,
+        "wall jump reaches picture rows after an instruction operand"
+    );
+}
+
+fn shifted_frames(raw: &SamusAssets, imported: &ImportedArt, pose: &clips::Imported) -> usize {
+    let count = raw.clip(pose.figure).expect("source pose").frames.len();
+    (0..count)
+        .map(|index| frame_shift(raw, imported, pose, index))
+        .sum()
+}
+
+fn frame_shift(
+    raw: &SamusAssets,
+    imported: &ImportedArt,
+    pose: &clips::Imported,
+    index: usize,
+) -> usize {
+    let original = raw
+        .clip(pose.figure)
+        .expect("source pose")
+        .frames
+        .get(index)
+        .expect("source frame");
+    match pose.step_of(AnimationFrame(u16::try_from(index).unwrap())) {
+        Some(step) => {
             let clip = imported.body.clips.get(pose.figure).unwrap();
             let actual = clip.frame(step).unwrap();
             let expected = body::step_picture(&raw.sheet, raw.chest, original);
             assert!(actual.picture.eq(&expected), "{:?} {step:?}", pose.id);
             assert_eq!(actual.tiles, original.tiles, "{:?} {step:?}", pose.id);
-            shifted = shifted.saturating_add(usize::from(usize::from(step.0) != index));
+            usize::from(usize::from(step.0) != index)
         }
+        None => 0,
     }
-    assert_ne!(
-        shifted, 0,
-        "wall jump reaches picture rows after an instruction operand"
-    );
 }
 
 const IDS: u16 = 0xFD;
