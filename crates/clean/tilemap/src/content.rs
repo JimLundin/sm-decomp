@@ -68,8 +68,9 @@ impl DoorExits {
             .map(|row| row.exit)
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = &DoorExit> {
-        self.rows.iter()
+    #[must_use]
+    pub fn exits(&self) -> &[DoorExit] {
+        &self.rows
     }
 }
 

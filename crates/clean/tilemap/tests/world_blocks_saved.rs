@@ -256,10 +256,7 @@ fn door_declarations_keep_their_order_and_refuse_duplicate_keys() {
     };
     let rows = [first.clone(), second.clone()];
     let exits = DoorExits::new(rows.clone()).unwrap();
-    assert_eq!(
-        exits.iter().collect::<Vec<_>>(),
-        rows.iter().collect::<Vec<_>>()
-    );
+    assert_eq!(exits.exits(), rows);
     assert_eq!(saved(exits), saved(rows));
     for repeated in [
         first.clone(),
@@ -272,7 +269,7 @@ fn door_declarations_keep_their_order_and_refuse_duplicate_keys() {
         assert_eq!(
             loads::<DoorExits>(&saved(&duplicate))
                 .ok()
-                .map(|loaded_exits| loaded_exits.iter().count()),
+                .map(|loaded_exits| loaded_exits.exits().len()),
             None
         );
         assert_eq!(DoorExits::new(duplicate), Err(DuplicateDoor(first.key)));
