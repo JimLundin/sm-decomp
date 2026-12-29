@@ -85,21 +85,27 @@ impl super::State {
     }
 
     #[must_use]
-    pub(in crate::production) fn locked_hud(
+    pub(in crate::production) fn locked_hud(&self) -> crate::production::blackout::LockedHud {
+        crate::production::blackout::LockedHud {
+            model: self.hud.clone(),
+        }
+    }
+
+    #[must_use]
+    pub(in crate::production) fn locked_hud_content(
         &self,
         content: &Content,
         rules: &Rules,
         progress: &session::progress::Progress,
-    ) -> (
-        crate::production::blackout::LockedHud,
-        crate::production::blackout::HudContent,
-    ) {
-        crate::production::blackout::LockedHud::from_ordinary(
-            &self.hud,
-            (content.hud, content.map.clone(), self.passage.map_room),
-            rules.hud.clone(),
-            HudFrame::supplies(progress, self.passage.room.area),
-        )
+    ) -> crate::production::blackout::HudContent {
+        crate::production::blackout::HudContent {
+            rules: rules.hud.clone(),
+            pictures: content.hud,
+            map: content.map.clone(),
+            room: self.passage.map_room,
+            map_collected: HudFrame::map_collected(progress, self.passage.room.area),
+            stock: HudFrame::stock_at_start(progress),
+        }
     }
 
     #[must_use]

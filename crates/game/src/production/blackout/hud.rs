@@ -28,28 +28,6 @@ pub struct HudContent {
 }
 
 impl LockedHud {
-    #[must_use]
-    pub fn from_ordinary(
-        model: &hud::HudState,
-        (pictures, map, room): (HudPictures, HerMap, Room),
-        rules: Rules,
-        (stock, map_collected): (StockAtStart, hud::AreaMap),
-    ) -> (Self, HudContent) {
-        (
-            Self {
-                model: model.clone(),
-            },
-            HudContent {
-                rules,
-                pictures,
-                map,
-                room,
-                map_collected,
-                stock,
-            },
-        )
-    }
-
     pub(in crate::production) fn prepare(
         &mut self,
         content: &HudContent,

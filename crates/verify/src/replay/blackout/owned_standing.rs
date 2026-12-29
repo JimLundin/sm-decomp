@@ -145,15 +145,18 @@ fn carried_hud(
         [word(wram, 0x07a1)?, word(wram, 0x07a3)?],
         [word(wram, 0x07a5)?, word(wram, 0x07a7)?],
     );
-    let (model, assets) = blackout::LockedHud::from_ordinary(
-        &crate::replay::hud::decode_state(wram)?,
-        (game::content::hud_pictures(screens.hud), map, map_room),
-        ::hud::Rules::reference(),
-        (
-            crate::replay::hud::stock_at_start(wram)?,
-            crate::replay::hud::map_collection(wram)?,
-        ),
-    );
+    let model = blackout::LockedHud {
+        model: crate::replay::hud::decode_state(wram)?,
+    };
+    let stock = crate::replay::hud::stock_at_start(wram)?;
+    let assets = blackout::HudContent {
+        rules: ::hud::Rules::reference(),
+        pictures: game::content::hud_pictures(screens.hud),
+        map,
+        room: map_room,
+        map_collected: crate::replay::hud::map_collection(wram)?,
+        stock,
+    };
     Ok(CarriedHud {
         state: super::hud::locked(state, model),
         assets,

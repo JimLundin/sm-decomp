@@ -277,13 +277,12 @@ impl Production {
         let clock = self.state.frame_clock.ok_or(wrong)?;
         let progress = self.state.progress.as_ref().ok_or(wrong)?;
         let inputs = station_inputs(actions, clock, progress)?;
-        let (stock_at_start, map_collected) = HudFrame::supplies(progress, room.passage.room.area);
         Ok(StationTurn {
             inputs,
             hud: HudFrame {
                 buttons,
-                stock_at_start,
-                map_collected,
+                stock_at_start: HudFrame::stock_at_start(progress),
+                map_collected: HudFrame::map_collected(progress, room.passage.room.area),
                 countdown: CountdownRuns::MaintainCountdown,
             },
         })
