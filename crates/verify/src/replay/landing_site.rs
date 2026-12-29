@@ -7,6 +7,7 @@ use super::readers::{
 use super::result::Outcome;
 use super::{Sources, data_failure, production_failure};
 use data::map::MapCells;
+use flow::modes::OpeningMusicState;
 use game::production::escape_departure;
 
 use game::production::played::landing_site::{
@@ -201,7 +202,7 @@ fn search_cut(
 }
 
 struct CarriedFlight {
-    world: game::State,
+    world: game::State<OpeningMusicState>,
     last: FrameRecord,
 }
 

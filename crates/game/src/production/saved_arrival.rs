@@ -1,3 +1,4 @@
+use flow::modes::OpeningMusicState;
 use std::sync::Arc;
 
 use super::played::{self, front_end};
@@ -117,11 +118,13 @@ impl Production {
 }
 
 struct Arrival {
-    state: Box<crate::State>,
+    state: Box<crate::State<OpeningMusicState>>,
     station: SavedArrivalStation,
 }
 
-fn awaiting_screens(candidate: &mut crate::State) -> Result<front_end::Screens, ProductionFault> {
+fn awaiting_screens(
+    candidate: &mut crate::State<OpeningMusicState>,
+) -> Result<front_end::Screens<OpeningMusicState>, ProductionFault> {
     let wrong = ProductionFault::WrongScope;
     let Some(ModeState::FrontEnd(front)) = candidate.mode.take() else {
         return Err(wrong);
@@ -155,7 +158,7 @@ struct PendingArrival {
 }
 
 fn played_arrival(
-    mut candidate: crate::State,
+    mut candidate: crate::State<OpeningMusicState>,
     arriving: PendingArrival,
     content: &Arc<played::Content>,
 ) -> Result<Arrival, ProductionFault> {

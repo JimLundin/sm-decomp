@@ -1,3 +1,4 @@
+use flow::modes::OpeningMusicState;
 use std::{collections::VecDeque, path::PathBuf};
 
 use game::production::{
@@ -334,7 +335,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
 }
 
 fn admit_world(
-    state: game::State,
+    state: game::State<OpeningMusicState>,
     movement: game::production::MovementContent,
     bank: EffectBank,
 ) -> Result<Production, game::production::AdmissionFault> {

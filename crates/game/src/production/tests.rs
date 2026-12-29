@@ -4,6 +4,7 @@ use super::{
     Selection, State, System, Unsupported, movement, played, world,
 };
 use data::assets::samus::PoseContent;
+use flow::modes::OpeningMusicState;
 
 use core::num::Wrapping;
 use player::pose::Sprite;
@@ -49,7 +50,7 @@ impl super::ProjectileOutputs {
     }
 }
 
-impl crate::ModeState {
+impl crate::ModeState<OpeningMusicState> {
     pub(crate) fn played(&self) -> Option<&played::State> {
         let Self::Played(room) = self else {
             return None;
@@ -107,7 +108,7 @@ fn movement_content(width: types::Px) -> MovementContent {
     .unwrap()
 }
 
-fn movement_seed(samus: player::movement::Samus) -> (Box<State>, Selection) {
+fn movement_seed(samus: player::movement::Samus) -> (Box<State<OpeningMusicState>>, Selection) {
     (
         Box::new(State {
             movement: Some(samus),

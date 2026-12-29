@@ -1,6 +1,7 @@
 use super::ReplaySpan;
 use crate::replay::played::rows::Playback;
 use crate::replay::played::{ReplayStop, Stop, halted};
+use flow::modes::OpeningMusicState;
 
 use super::{
     Report, arrival, frame,
@@ -238,7 +239,7 @@ pub(crate) fn restored<T: serde::Serialize + PartialEq, Saved: serde::de::Deseri
 }
 
 pub(crate) struct Continuation {
-    pub(crate) owners: flight_admission::Continuation,
+    pub(crate) owners: flight_admission::Continuation<OpeningMusicState>,
     pub(crate) frame: game::production::played::frame::State,
     pub(crate) controller: super::Controller,
     pub(crate) input: super::start::ArrivalInputs,
@@ -641,7 +642,9 @@ impl Run {
         }
     }
 
-    pub(super) fn owners(&self) -> Result<&flight_admission::Continuation, Outcome> {
+    pub(super) fn owners(
+        &self,
+    ) -> Result<&flight_admission::Continuation<OpeningMusicState>, Outcome> {
         self.published()
             .flight()
             .ok_or_else(|| data_failure(None, "expected an admitted flight"))

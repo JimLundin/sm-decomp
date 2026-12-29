@@ -5,6 +5,7 @@ use super::{
 };
 use crate::exact::save_files::Format;
 use crate::state::video::Video;
+use flow::modes::OpeningMusicState;
 use scenes::flight::{
     Flight,
     state::{FlightStage, Scene},
@@ -37,7 +38,7 @@ impl RoomGoal {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Continuation<Opening = flow::modes::OpeningMusicState> {
+pub struct Continuation<Opening> {
     pub journey: flight::Journey,
     pub opening: Opening,
     pub arrival: ArrivalCarry,
@@ -48,7 +49,7 @@ impl Continuation<flow::modes::SavedOpeningMusicState> {
     pub(crate) fn restore_music(
         self,
         content: &CheckpointContent,
-    ) -> Result<Continuation, AdmissionFault> {
+    ) -> Result<Continuation<OpeningMusicState>, AdmissionFault> {
         Ok(Continuation {
             journey: self.journey,
             opening: self
@@ -62,11 +63,11 @@ impl Continuation<flow::modes::SavedOpeningMusicState> {
 }
 
 struct IntroHandoff {
-    continuation: Continuation,
+    continuation: Continuation<OpeningMusicState>,
     controls: types::save_files::ControlBindings,
 }
 
-impl Continuation {
+impl Continuation<OpeningMusicState> {
     fn travelled(&mut self, journey: flight::Journey, opening: flow::modes::OpeningMusicState) {
         self.journey = journey;
         self.opening = opening;
@@ -74,7 +75,7 @@ impl Continuation {
 
     #[must_use]
     fn after_intro(
-        front: &front_end::State,
+        front: &front_end::State<OpeningMusicState>,
         handoff: &flow::modes::HandOn<()>,
         cartridge: &front_end::Cartridge,
     ) -> Option<IntroHandoff> {
@@ -205,7 +206,7 @@ impl CheckpointContent {
     pub(super) fn advance(
         &self,
         (state, video, cartridge, clock): (
-            &mut Continuation,
+            &mut Continuation<OpeningMusicState>,
             &mut Video,
             Option<&mut front_end::Cartridge>,
             &mut super::played::frame::State,
@@ -255,7 +256,7 @@ impl CheckpointContent {
 
     pub(super) fn validate(
         &self,
-        state: &Continuation,
+        state: &Continuation<OpeningMusicState>,
         video: Option<&Video>,
     ) -> Result<(), AdmissionFault> {
         use canonical::DecodeError::Refused;
@@ -277,7 +278,7 @@ impl CheckpointContent {
         }
     }
 
-    fn check_showing(&self, state: &Continuation) -> Result<(), AdmissionFault> {
+    fn check_showing(&self, state: &Continuation<OpeningMusicState>) -> Result<(), AdmissionFault> {
         use canonical::DecodeError::Refused;
 
         let flight::Stage::Flight(scene) = state.journey.stage else {
@@ -391,7 +392,7 @@ impl Production {
     }
 
     pub fn seed_flight(
-        owners: Continuation,
+        owners: Continuation<OpeningMusicState>,
         clock: super::played::frame::State,
         flight: Arc<CheckpointContent>,
     ) -> Result<Self, AdmissionFault> {
@@ -412,7 +413,7 @@ impl Production {
     }
 
     #[must_use]
-    pub fn flight(&self) -> Option<&Continuation> {
+    pub fn flight(&self) -> Option<&Continuation<OpeningMusicState>> {
         let crate::ModeState::CeresFlight(state) = self.state.mode.as_ref()? else {
             return None;
         };

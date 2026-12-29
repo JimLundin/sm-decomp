@@ -3,6 +3,7 @@ use self::played::zebes;
 use crate::State;
 use crate::exact::checkpoint;
 use crate::exact::checkpoint_identity::{ContentDigest, Identity, RulesDigest};
+use flow::modes::OpeningMusicState;
 use std::sync::Arc;
 
 mod animation;
@@ -123,7 +124,7 @@ pub struct SavedProduction {
 
 impl SavedProduction {
     pub(crate) fn for_scene(
-        world: &State,
+        world: &State<OpeningMusicState>,
         identity: Identity,
     ) -> Result<Self, canonical::EncodeError> {
         let selection = systems::scene_selection();
@@ -144,7 +145,7 @@ struct StationTurn {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Production {
     journey: Option<journey::Journey>,
-    state: Box<State>,
+    state: Box<State<OpeningMusicState>>,
     selection: Selection,
     context: Arc<Context>,
 }
@@ -164,7 +165,7 @@ impl Production {
     }
 
     pub fn admit(
-        (state, selection): (Box<State>, Selection),
+        (state, selection): (Box<State<OpeningMusicState>>, Selection),
         content: Content,
         rules: Rules,
     ) -> Result<Self, AdmissionFault> {
@@ -256,7 +257,7 @@ impl Production {
     }
 
     #[must_use]
-    pub const fn state(&self) -> &State {
+    pub const fn state(&self) -> &State<OpeningMusicState> {
         &self.state
     }
 
@@ -304,7 +305,7 @@ impl Production {
         saved: &SavedProduction,
         context: &Context,
         selection: Selection,
-    ) -> Result<Box<State>, AdmissionFault> {
+    ) -> Result<Box<State<OpeningMusicState>>, AdmissionFault> {
         let identity = context.identity;
         saved.identity.check_content(identity.content)?;
         saved.identity.check_rules(identity.rules)?;
@@ -316,7 +317,7 @@ impl Production {
         saved: &SavedProduction,
         content: &ProductionContent,
         rules: &ProductionRules,
-    ) -> Result<Box<State>, AdmissionFault> {
+    ) -> Result<Box<State<OpeningMusicState>>, AdmissionFault> {
         let seed = checkpoint::restore_seed(content, &saved.state, saved.selection)?;
         systems::validate(&seed, saved.selection, content, rules)?;
         Ok(seed)

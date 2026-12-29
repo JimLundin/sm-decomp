@@ -1,6 +1,7 @@
 use super::ReplaySpan;
 use super::lag_schedule::{ModelWork, PagePublication};
 use crate::replay::played::ReplayStop;
+use flow::modes::OpeningMusicState;
 use game::production::escape_departure;
 use game::production::{SceneContent, SceneFrame};
 pub(crate) mod carry;
@@ -498,7 +499,7 @@ fn intake_failure(scene: &str, cut: u64, why: &game::production::AdmissionFault)
 }
 
 pub(crate) struct DepartureSeed {
-    pub(crate) world: game::State,
+    pub(crate) world: game::State<OpeningMusicState>,
     pub(crate) content: Content,
 }
 

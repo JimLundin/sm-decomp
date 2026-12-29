@@ -1,4 +1,5 @@
 #![cfg(test)]
+use flow::modes::OpeningMusicState;
 
 use super::{Compared, Counter, CutEnd, ObservedCut, Screen, upload_end};
 use game::production::{Production, ProductionRules, SceneContent};
@@ -29,7 +30,7 @@ impl OpeningReplay {
 
 fn with_opening(
     run: &super::Run,
-    state: super::front_end::State,
+    state: super::front_end::State<OpeningMusicState>,
     frame_clock: Option<super::frame::State>,
 ) -> Production {
     let world = game::State {
@@ -158,8 +159,8 @@ fn flashback_hide_finishes_room_turn_and_suppresses_live_shot() {
 
 fn hidden_front_end(
     run: &super::Run,
-    mut constructed: super::front_end::State,
-) -> super::front_end::State {
+    mut constructed: super::front_end::State<OpeningMusicState>,
+) -> super::front_end::State<OpeningMusicState> {
     use scenes::intro::state::FightVisibility;
     let pressed = super::screens::pressed(run.controller);
     let input = super::front_end::Cut {
@@ -181,7 +182,10 @@ fn hidden_front_end(
     world.front_end().unwrap().clone()
 }
 
-fn with_live_shot(run: &super::Run, shot: projectiles::ShotState) -> super::front_end::State {
+fn with_live_shot(
+    run: &super::Run,
+    shot: projectiles::ShotState,
+) -> super::front_end::State<OpeningMusicState> {
     let mut constructed = run.state().unwrap().clone();
     let room = intro_actors(&mut constructed).rooms.as_mut().unwrap();
     room.actor.shots.slots[projectiles::ShotSlot::Slot0] = shot;
@@ -562,7 +566,10 @@ fn check_room_entry(mut trial: Production, rules: game::production::flight_admis
     check_restored_room(&restored, &trial);
 }
 
-fn arrived_world(trial: &Production, seed: &oracle_record::FrameRecord) -> game::State {
+fn arrived_world(
+    trial: &Production,
+    seed: &oracle_record::FrameRecord,
+) -> game::State<OpeningMusicState> {
     use game::production::played::flight::Stage;
     let mut world = trial.world().clone();
     let state = flight_mode(&mut world).expect("flight state");
@@ -600,7 +607,7 @@ fn check_restored_room(restored: &Production, trial: &Production) {
 }
 
 fn check_fight_entry(
-    state: &mut super::front_end::State,
+    state: &mut super::front_end::State<OpeningMusicState>,
     record: &oracle_record::FrameRecord,
     cut: u64,
 ) {
@@ -677,7 +684,7 @@ fn opening_before_fight(
 fn seed_page_two(
     sources: &crate::replay::Sources,
     scenes: &mut super::Scenes,
-    state: &mut super::front_end::State,
+    state: &mut super::front_end::State<OpeningMusicState>,
     seed: &oracle_record::FrameRecord,
 ) {
     use crate::replay::intro_rooms;
@@ -698,7 +705,7 @@ fn seed_page_two(
 fn checked_discovery_room(
     observed: ObservedCut<'_>,
     first: u64,
-    state: &super::front_end::State,
+    state: &super::front_end::State<OpeningMusicState>,
     scenes: &mut super::Scenes,
 ) -> game::production::played::discovery::DiscoveryState {
     use crate::replay::intro_rooms;
@@ -774,11 +781,15 @@ fn check_discovery_actor(
     );
 }
 
-fn intro_actors(state: &mut super::front_end::State) -> &mut super::front_end::Actors {
+fn intro_actors(
+    state: &mut super::front_end::State<OpeningMusicState>,
+) -> &mut super::front_end::Actors {
     &mut playing_intro(state).actors
 }
 
-fn playing_intro(state: &mut super::front_end::State) -> &mut super::front_end::PlayingIntro {
+fn playing_intro(
+    state: &mut super::front_end::State<OpeningMusicState>,
+) -> &mut super::front_end::PlayingIntro {
     let screens = screens_mut(state).expect("intro front end");
     intro_mut(screens).expect("playing intro")
 }
@@ -790,28 +801,36 @@ fn flying_body(shot: &projectiles::ShotState) -> Option<&projectiles::ShotBody> 
     Some(body)
 }
 
-fn power_on(state: &super::front_end::State) -> Option<&scenes::boot::PowerOnState> {
+fn power_on(
+    state: &super::front_end::State<OpeningMusicState>,
+) -> Option<&scenes::boot::PowerOnState> {
     match state {
         super::front_end::State::PowerOn(boot) => Some(boot),
         super::front_end::State::Screens(_) => None,
     }
 }
 
-fn screens(state: &super::front_end::State) -> Option<&super::front_end::Screens> {
+fn screens(
+    state: &super::front_end::State<OpeningMusicState>,
+) -> Option<&super::front_end::Screens<OpeningMusicState>> {
     match state {
         super::front_end::State::Screens(screens) => Some(screens),
         super::front_end::State::PowerOn(_) => None,
     }
 }
 
-fn screens_mut(state: &mut super::front_end::State) -> Option<&mut super::front_end::Screens> {
+fn screens_mut(
+    state: &mut super::front_end::State<OpeningMusicState>,
+) -> Option<&mut super::front_end::Screens<OpeningMusicState>> {
     match state {
         super::front_end::State::Screens(screens) => Some(screens),
         super::front_end::State::PowerOn(_) => None,
     }
 }
 
-fn intro(screens: &super::front_end::Screens) -> Option<&super::front_end::PlayingIntro> {
+fn intro(
+    screens: &super::front_end::Screens<OpeningMusicState>,
+) -> Option<&super::front_end::PlayingIntro> {
     let super::front_end::Screen::Intro(intro) = &screens.screen else {
         return None;
     };
@@ -819,7 +838,7 @@ fn intro(screens: &super::front_end::Screens) -> Option<&super::front_end::Playi
 }
 
 fn intro_mut(
-    screens: &mut super::front_end::Screens,
+    screens: &mut super::front_end::Screens<OpeningMusicState>,
 ) -> Option<&mut super::front_end::PlayingIntro> {
     let super::front_end::Screen::Intro(intro) = &mut screens.screen else {
         return None;
@@ -827,7 +846,9 @@ fn intro_mut(
     Some(intro)
 }
 
-fn front_end_mode(world: &mut game::State) -> Option<&mut super::front_end::Continuation> {
+fn front_end_mode(
+    world: &mut game::State<OpeningMusicState>,
+) -> Option<&mut super::front_end::Continuation<OpeningMusicState>> {
     let Some(game::ModeState::FrontEnd(entry)) = &mut world.mode else {
         return None;
     };
@@ -835,8 +856,8 @@ fn front_end_mode(world: &mut game::State) -> Option<&mut super::front_end::Cont
 }
 
 fn flight_mode(
-    world: &mut game::State,
-) -> Option<&mut game::production::flight_admission::Continuation> {
+    world: &mut game::State<OpeningMusicState>,
+) -> Option<&mut game::production::flight_admission::Continuation<OpeningMusicState>> {
     let Some(game::ModeState::CeresFlight(state)) = &mut world.mode else {
         return None;
     };
@@ -1009,7 +1030,7 @@ struct HeldStage {
     work: super::IntroWork,
 }
 
-fn held_stage(state: &super::front_end::State) -> HeldStage {
+fn held_stage(state: &super::front_end::State<OpeningMusicState>) -> HeldStage {
     let screens = screens(state).expect("held Discovery screens");
     let intro = intro(screens).expect("held Discovery Intro");
     HeldStage {

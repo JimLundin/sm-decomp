@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use sound::{DemoPlayback, MusicBank};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Playback<Opening = OpeningMusicState> {
+pub struct Playback<Opening> {
     pub scene: State,
     pub opening: Opening,
     work: IntroWork<()>,
@@ -35,7 +35,10 @@ pub enum ScriptTurn {
 }
 
 impl Playback<flow::modes::SavedOpeningMusicState> {
-    pub fn restore_music(self, bank: &MusicBank) -> Result<Playback, OpeningCutRefusal> {
+    pub fn restore_music(
+        self,
+        bank: &MusicBank,
+    ) -> Result<Playback<OpeningMusicState>, OpeningCutRefusal> {
         Ok(Playback {
             scene: self.scene,
             opening: self.opening.restore(bank)?,
@@ -44,7 +47,7 @@ impl Playback<flow::modes::SavedOpeningMusicState> {
     }
 }
 
-impl Playback {
+impl Playback<OpeningMusicState> {
     #[must_use]
     pub const fn new(scene: State, opening: OpeningMusicState) -> Self {
         Self {

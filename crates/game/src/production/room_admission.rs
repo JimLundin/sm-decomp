@@ -6,6 +6,7 @@ use super::{
 use crate::production::blackout::{self, LiveRoom, ReadyForBlank, StandingFrame};
 use crate::production::played::station::ActorFault;
 use data::assets::samus::looks;
+use flow::modes::OpeningMusicState;
 use played::front_end;
 use scenes::blackout::{FinishedPasses, RoomName, StatusBarFrames, StatusBarStock};
 use session::progress::Progress;
@@ -21,7 +22,7 @@ pub struct RoomSnapshot {
 }
 
 impl RoomSnapshot {
-    fn into_world(self) -> crate::State {
+    fn into_world(self) -> crate::State<OpeningMusicState> {
         crate::State {
             mode: Some(crate::ModeState::Played(Box::new(self.room))),
             video: Some(crate::VideoState::Room(self.video)),
@@ -191,7 +192,7 @@ impl RoomAdmission {
 
     fn admit_arrived(
         &self,
-        world: Box<crate::State>,
+        world: Box<crate::State<OpeningMusicState>>,
         flight: &Production,
     ) -> Result<Production, AdmissionFault> {
         let scene_content = Content {
@@ -346,7 +347,7 @@ impl Production {
     }
 }
 
-impl crate::State {
+impl crate::State<OpeningMusicState> {
     fn arrived(&mut self, room: played::State, video: RoomVideo, clock: played::frame::State) {
         self.video = Some(crate::VideoState::Room(Box::new(video)));
         self.mode = Some(crate::ModeState::Played(Box::new(room)));
@@ -366,7 +367,7 @@ impl RoomVideo {
     }
 }
 
-fn room_snapshot(world: crate::State) -> Result<RoomSnapshot, AdmissionFault> {
+fn room_snapshot(world: crate::State<OpeningMusicState>) -> Result<RoomSnapshot, AdmissionFault> {
     let Some(crate::ModeState::Played(state)) = world.mode else {
         return Err(AdmissionFault::WrongScope);
     };
@@ -417,7 +418,7 @@ const fn equipment_at_start(
 }
 
 pub(super) fn advance_room(
-    world: &mut crate::State,
+    world: &mut crate::State<OpeningMusicState>,
     cut: RoomCut<'_>,
     content: &played::Content,
     played_rules: Option<&played::Rules>,
