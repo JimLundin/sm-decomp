@@ -235,6 +235,17 @@ pub struct RidleyPictureProgram {
     lift_show: Option<StepIndex>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FigureRuns {
+    pub figure: usize,
+    pub runs: Option<u16>,
+}
+
+struct HeldAt {
+    index: StepIndex,
+    remaining: Option<Frames>,
+}
+
 struct HeldShow {
     index: StepIndex,
     show: RidleyPictureShow,
@@ -270,7 +281,7 @@ impl RidleyPictureProgram {
     }
 
     #[must_use]
-    pub fn figure_runs(&self, progress: PictureProgress) -> Option<(usize, Option<u16>)> {
+    pub fn figure_runs(&self, progress: PictureProgress) -> Option<FigureRuns> {
         let held = self.held_show(progress)?;
         let StepIndex(through) = held.index.next();
         let number = self
@@ -280,24 +291,32 @@ impl RidleyPictureProgram {
             .take(through)
             .filter(|row| matches!(row, Step::Show { .. }))
             .count();
-        Some((number, held.runs))
+        Some(FigureRuns {
+            figure: number,
+            runs: held.runs,
+        })
     }
 
-    fn held_show(&self, progress: PictureProgress) -> Option<HeldShow> {
-        let (index, remaining) = match progress {
+    fn held_at(&self, progress: PictureProgress) -> Option<HeldAt> {
+        match progress {
             PictureProgress::Timed(Cursor {
                 at: At::On(index),
                 hold,
                 counter: None,
-            }) => Some((index, Some(hold))),
-            PictureProgress::Settled => self
-                .rows
-                .steps()
-                .len()
-                .checked_sub(1)
-                .map(|last| (StepIndex(last), None)),
+            }) => Some(HeldAt {
+                index,
+                remaining: Some(hold),
+            }),
+            PictureProgress::Settled => self.rows.steps().len().checked_sub(1).map(|last| HeldAt {
+                index: StepIndex(last),
+                remaining: None,
+            }),
             PictureProgress::Timed(_) => None,
-        }?;
+        }
+    }
+
+    fn held_show(&self, progress: PictureProgress) -> Option<HeldShow> {
+        let HeldAt { index, remaining } = self.held_at(progress)?;
         let &Step::Show { shows, hold } = self.rows.step(index)? else {
             return None;
         };

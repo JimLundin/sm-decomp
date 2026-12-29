@@ -8,7 +8,7 @@ use actors::bosses::ridley::flight::{HoverRuns, Speed};
 use actors::bosses::ridley::getaway::progress::{FlybyBeats, GetawayState};
 use actors::bosses::ridley::phase::{Attack, CoastRuns, FlightPhase, RidleyPhase};
 use actors::bosses::ridley::picture_program::{
-    PictureHold, PictureProgramKind, PictureProgress, RidleyPicture,
+    FigureRuns, PictureHold, PictureProgramKind, PictureProgress, RidleyPicture,
 };
 use actors::bosses::ridley::roar::RidleyLook;
 use actors::bosses::ridley::tail::TailCurl;
@@ -689,7 +689,7 @@ struct PictureReading {
 
 impl PictureReading {
     fn modelled(picture: RidleyPicture, content: &RidleyContent) -> Option<Self> {
-        let (figure, runs) = content
+        let FigureRuns { figure, runs } = content
             .picture_program(picture.program)
             .figure_runs(picture.progress)?;
         Some(Self {
