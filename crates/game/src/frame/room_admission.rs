@@ -438,8 +438,9 @@ pub(super) fn advance_room(
     let timing = cut.frame.passing.timing;
     let reach = blackout::RoomCut {
         finished_before_work: FinishedPasses(clock.finished_frames),
-        status_bar_before_work: StatusBarFrames(clock.count.0),
+        status_before_work: StatusBarFrames(clock.count.0),
         publication: timing.publishes,
+        display: cut.pictures.display,
     };
     let mut output = room
         .step_with_picture_sinks(
@@ -471,8 +472,12 @@ pub(super) fn advance_room(
                 LiveRoom::reached(
                     (room, video, worked),
                     handoff,
-                    (reach, cut.pictures.display),
-                    (ordinary, language, published_light),
+                    reach,
+                    blackout::LiveInputs {
+                        ordinary,
+                        language,
+                        published_light,
+                    },
                 )
                 .map_err(blackout_fault)?,
             );
@@ -481,15 +486,11 @@ pub(super) fn advance_room(
         (_, Some(_), _) => Err(blackout_fault(super::blackout::Fault::State)),
         (Some(_), None, _) if timing.work_begun.began() => {
             let standing = StandingFrame::from_locked(&room.samus, room.camera.position(), view);
-            room.advance_blackout(
-                (video, worked, progress),
-                standing,
-                (reach, cut.pictures.display),
-            )
-            .map_err(blackout_fault)
+            room.advance_blackout((video, worked, progress), standing, reach)
+                .map_err(blackout_fault)
         }
-        (Some(live), None, _) if reach.publication.publishes() && live.pending_publication() => {
-            room.publish_blackout((video, worked), (reach, cut.pictures.display))
+        (Some(live), None, _) if reach.publication.publishes() && live.is_publication_pending() => {
+            room.publish_blackout((video, worked), reach)
                 .map_err(blackout_fault)?;
             Ok(None)
         }

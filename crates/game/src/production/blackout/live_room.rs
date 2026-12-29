@@ -25,18 +25,26 @@ pub struct LiveRoom {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ReadyForBlank;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug)]
 pub struct RoomCut {
     pub finished_before_work: FinishedPasses,
-    pub status_bar_before_work: StatusBarFrames,
+    pub status_before_work: StatusBarFrames,
     pub publication: Publication,
+    pub display: played::RoomDisplay,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LiveInputs {
+    pub ordinary: OrdinaryHudInputs,
+    pub language: Language,
+    pub published_light: Option<ScreenLight>,
 }
 
 impl RoomCut {
     const fn counts(self) -> Counts {
         Counts {
             finished: self.finished_before_work,
-            status_bar_frames: self.status_bar_before_work,
+            status_bar_frames: self.status_before_work,
         }
     }
 }
@@ -55,8 +63,12 @@ impl LiveRoom {
     pub fn reached(
         (room, room_video, clock): (&mut played::State, &mut RoomVideo, played::frame::State),
         handoff: &HandOn<ElevatorLock>,
-        (cut, display): (RoomCut, played::RoomDisplay),
-        (ordinary, language, published_light): (OrdinaryHudInputs, Language, Option<ScreenLight>),
+        cut: RoomCut,
+        LiveInputs {
+            ordinary,
+            language,
+            published_light,
+        }: LiveInputs,
     ) -> Result<Self, Fault> {
         let Countdown::Begun(timer) = room.hud.countdown else {
             return Err(Fault::Timer);
@@ -80,7 +92,7 @@ impl LiveRoom {
             AdmissionFault::Light => Fault::Picture,
             AdmissionFault::Hold => Fault::State,
         })?;
-        let scene = prepare_light(cut, admitted, room_video, clock)?.encode(room_video, display);
+        let scene = prepare_light(cut, admitted, room_video, clock)?.encode(room_video);
         Ok(Self {
             scene,
             standing: None,
@@ -90,17 +102,17 @@ impl LiveRoom {
     }
 
     #[must_use]
-    pub const fn pending_publication(&self) -> bool {
+    pub const fn is_publication_pending(&self) -> bool {
         matches!(self.scene.pass, WorkPass::Prepared(_))
     }
 
     #[must_use]
-    pub const fn awaits_blank(&self) -> bool {
+    pub const fn is_awaiting_blank(&self) -> bool {
         matches!(self.scene.phase, BlackoutPhase::AwaitBlank)
     }
 
     #[must_use]
-    pub fn needs_final_room_work(&self) -> bool {
+    pub fn has_final_work(&self) -> bool {
         self.scene.phase == BlackoutPhase::Fade
             && self.scene.light == ScreenLight::Lit(Level::BLACK.brighter())
     }
@@ -114,7 +126,7 @@ impl LiveRoom {
             &Progress,
         ),
         standing: super::StandingFrame,
-        (cut, display): (RoomCut, played::RoomDisplay),
+        cut: RoomCut,
     ) -> Result<Option<ReadyForBlank>, Fault> {
         let mut scene = self.scene.clone();
         let RoomOpportunity::Pass(grant) =
@@ -122,9 +134,9 @@ impl LiveRoom {
         else {
             return Err(Fault::State);
         };
-        if !matches!(grant.pass().work, RoomWork::Locked(_)) {
+        let RoomWork::Locked(_) = grant.pass().work else {
             return Err(Fault::State);
-        }
+        };
         let result = RoomPassResult {
             reach: Reach::NotReached,
             picture: PreparedPicture {
@@ -132,9 +144,9 @@ impl LiveRoom {
             },
         };
         let _ = grant.complete(&mut scene, result);
-        self.scene = prepare_light(cut, scene, room_video, clock)?.encode(room_video, display);
+        self.scene = prepare_light(cut, scene, room_video, clock)?.encode(room_video);
         self.standing = Some(standing);
-        if self.awaits_blank() {
+        if self.is_awaiting_blank() {
             Ok(Some(ReadyForBlank))
         } else {
             Ok(None)
@@ -147,7 +159,7 @@ impl LiveRoom {
         cartridge: &front_end::Cartridge,
         hud: LockedHud,
     ) -> Result<(State, Box<crate::state::video::Video>), TransferFault> {
-        if !self.awaits_blank() || self.standing.is_none() {
+        if !self.is_awaiting_blank() || self.standing.is_none() {
             return Err(TransferFault::Phase);
         }
         let location = (room.passage.room.area, room.passage.station);
@@ -197,7 +209,7 @@ fn sprites(entries: &[[u8; 5]]) -> Vec<TimerSprite> {
 }
 
 struct RoomPublication {
-    publication: Publication,
+    cut: RoomCut,
     scene: BlackoutState,
 }
 
@@ -210,34 +222,38 @@ fn prepare_light(
     let mut counts = cut.counts();
     if cut.publication.publishes() {
         let _ = scenes::blackout::advance(&mut scene, &mut counts, BlackoutCut::Published);
-        if !matches!(scene.pass, WorkPass::Finished)
-            || scene.published.timer_sprites != sprites(&room_video.clock_picture.published)
-        {
-            return Err(Fault::Picture);
-        }
+        check_published(&scene, room_video)?;
     }
     if counts == super::counts(clock) {
-        Ok(RoomPublication {
-            publication: cut.publication,
-            scene,
-        })
+        Ok(RoomPublication { cut, scene })
     } else {
         Err(Fault::State)
     }
 }
 
+fn check_published(scene: &BlackoutState, room_video: &RoomVideo) -> Result<(), Fault> {
+    let WorkPass::Finished = scene.pass else {
+        return Err(Fault::Picture);
+    };
+    if scene.published.timer_sprites == sprites(&room_video.clock_picture.published) {
+        Ok(())
+    } else {
+        Err(Fault::Picture)
+    }
+}
+
 impl RoomPublication {
-    fn encode(self, room_video: &mut RoomVideo, display: played::RoomDisplay) -> BlackoutState {
+    fn encode(self, room_video: &mut RoomVideo) -> BlackoutState {
         crate::exact::encode::light::carry_room_publication(
             room_video,
             self.scene.published.light,
-            self.publication,
+            self.cut.publication,
         );
-        display.stage(|| {
+        self.cut.display.stage(|| {
             crate::exact::encode::light::encode_live_blackout(
                 &mut room_video.video,
                 self.scene.light,
-                (self.publication, self.scene.published.light),
+                (self.cut.publication, self.scene.published.light),
             );
         });
         self.scene
@@ -248,11 +264,11 @@ impl played::State {
     pub fn publish_blackout(
         &mut self,
         (room_video, clock): (&mut RoomVideo, played::frame::State),
-        (cut, display): (RoomCut, played::RoomDisplay),
+        cut: RoomCut,
     ) -> Result<(), Fault> {
         let live = self.blackout.as_mut().ok_or(Fault::State)?;
         let publication = prepare_light(cut, live.scene.clone(), room_video, clock)?;
-        live.scene = publication.encode(room_video, display);
+        live.scene = publication.encode(room_video);
         Ok(())
     }
 
@@ -260,14 +276,10 @@ impl played::State {
         &mut self,
         (room_video, clock, progress): (&mut RoomVideo, played::frame::State, &Progress),
         standing: super::StandingFrame,
-        (cut, display): (RoomCut, played::RoomDisplay),
+        cut: RoomCut,
     ) -> Result<Option<ReadyForBlank>, Fault> {
         let mut scene = self.blackout.take().ok_or(Fault::State)?;
-        let result = scene.worked(
-            (self, room_video, clock, progress),
-            standing,
-            (cut, display),
-        );
+        let result = scene.worked((self, room_video, clock, progress), standing, cut);
         self.blackout = Some(scene);
         result
     }
