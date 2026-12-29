@@ -677,6 +677,13 @@ mod shape {
     }
 }
 
+fn at_frame(frame: u8, problems: Vec<String>) -> Vec<String> {
+    problems
+        .into_iter()
+        .map(|problem| format!("at frame {frame}: {problem}"))
+        .collect()
+}
+
 mod convert {
     use super::CellTable;
 
@@ -823,15 +830,23 @@ mod convert {
         }
 
         fn check_frame_range(&self, pictures: &HudPictures) -> Result<Vec<String>, String> {
-            let first_failing = (0..=u8::MAX)
-                .map(|frame| (frame, self.run_at(Some(FrameCount(frame)), pictures)))
-                .find(|(_, run)| !matches!(run, Ok(problems) if problems.is_empty()));
+            let first_failing = (0..=u8::MAX).find_map(|frame| self.failing_at(frame, pictures));
             match first_failing {
                 None => Ok(Vec::new()),
-                Some((frame, run)) => Ok(run?
-                    .into_iter()
-                    .map(|problem| format!("at frame {frame}: {problem}"))
-                    .collect()),
+                Some(problems) => problems,
+            }
+        }
+
+        fn failing_at(
+            &self,
+            frame: u8,
+            pictures: &HudPictures,
+        ) -> Option<Result<Vec<String>, String>> {
+            match self.run_at(Some(FrameCount(frame)), pictures) {
+                Ok(problems) => Some(problems)
+                    .filter(|found| !found.is_empty())
+                    .map(|found| Ok(super::at_frame(frame, found))),
+                Err(fault) => Some(Err(fault)),
             }
         }
 
@@ -1582,8 +1597,7 @@ mod convert {
         }
 
         fn expected_layout(&self) -> Result<Option<Layout>, String> {
-            let given = (self.figures.as_slice(), self.colours, self.draw.as_ref());
-            match given {
+            match (self.figures.as_slice(), self.colours, self.draw.as_ref()) {
                 ([], None, None) => Ok(None),
                 (
                     [_, ..],
