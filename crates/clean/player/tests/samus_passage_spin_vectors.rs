@@ -90,7 +90,7 @@ impl AuthoredClip {
 }
 
 fn shown_rows(steps: usize) -> Vec<program::Step<AppearanceProgram>> {
-    vec![AppearanceProgram::show(Hold::new(5).unwrap(), None); steps]
+    std::iter::repeat_n(AppearanceProgram::show(Hold::new(5).unwrap(), None), steps).collect()
 }
 
 fn figure_clip(step: Step) -> Clip {

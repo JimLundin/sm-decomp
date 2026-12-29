@@ -1836,12 +1836,14 @@ fn start_phase(before: &Before, pose: Pose, speed_y: Signed) -> Phase {
 }
 
 fn model_bounces(count: u8) -> Bounces {
-    match count {
-        0 => Bounces::None,
-        1 => Bounces::Once,
-        2 => Bounces::Twice,
-        n => panic!("bounces {n}, past 2"),
-    }
+    let bounces = match count {
+        0 => Some(Bounces::None),
+        1 => Some(Bounces::Once),
+        2 => Some(Bounces::Twice),
+        _ => None,
+    };
+    assert_ne!(bounces, None, "bounces {count}, past 2");
+    bounces.unwrap()
 }
 
 fn pushes(pose: Pose, knockback: Knockback) -> Option<Side> {

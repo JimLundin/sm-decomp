@@ -127,7 +127,7 @@ impl BodyDrawing {
         };
         let chest = |chest: &ChestPiece| BodyDraw {
             placing: Placing::Lone,
-            pieces: vec![place_chest(*chest, centre)],
+            pieces: Vec::from([place_chest(chest, centre)]),
         };
         Ok([
             picture.upper.as_ref().map(map),
@@ -151,7 +151,7 @@ fn place_map_piece(piece: BodyPiece, art_origin: RoomPoint) -> ScreenPiece {
     }
 }
 
-fn place_chest(chest: ChestPiece, centre: RoomPoint) -> ScreenPiece {
+fn place_chest(chest: &ChestPiece, centre: RoomPoint) -> ScreenPiece {
     let offset = Pair {
         x: room_pixels(i64::from(chest.left)),
         y: room_pixels(i64::from(chest.up)),
