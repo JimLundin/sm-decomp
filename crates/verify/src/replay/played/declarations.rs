@@ -76,11 +76,12 @@ impl Listed {
     }
 
     #[cfg(test)]
-    pub(crate) fn unowned<'a>(&self, kind: Admits, items: &[&'a str]) -> Vec<&'a str> {
+    pub(crate) fn unowned(&self, kind: Admits, items: &[&str]) -> Vec<String> {
         items
             .iter()
             .copied()
             .filter(|&item| !self.is_admitted(kind, item))
+            .map(str::to_owned)
             .collect()
     }
 
