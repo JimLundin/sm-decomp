@@ -514,9 +514,15 @@ impl Step<'_> {
 
     fn countdown(&mut self, pass: &RoomPass, work: &RoomWork) -> Result<CountdownPicture, Fault> {
         let o = &mut self.state.owners;
-        let (mover, finished) = match work {
-            RoomWork::Ordinary => (Mover::Player, FinishedPasses(self.clock.finished_frames)),
-            RoomWork::Locked(bar) => (bar.mover, bar.finished),
+        let CountdownMove { mover, finished } = match work {
+            RoomWork::Ordinary => CountdownMove {
+                mover: Mover::Player,
+                finished: FinishedPasses(self.clock.finished_frames),
+            },
+            RoomWork::Locked(bar) => CountdownMove {
+                mover: bar.mover,
+                finished: bar.finished,
+            },
         };
         let inputs = CountdownInputs {
             runs: hud::runs(pass.countdown()),
@@ -611,6 +617,11 @@ const fn is_retired(phase: BlackoutPhase) -> bool {
 
 const fn is_waiting(phase: BlackoutPhase) -> bool {
     matches!(phase, BlackoutPhase::Saving(_) | BlackoutPhase::AwaitBlank)
+}
+
+struct CountdownMove {
+    mover: Mover,
+    finished: FinishedPasses,
 }
 
 #[cfg(test)]
