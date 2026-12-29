@@ -19,9 +19,15 @@ pub(in crate::production) struct TimedWork {
     pressed: Set<ControllerButton>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+struct SpriteColours {
+    set: render::SpriteSet,
+    colours: render::RowColours,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Picture {
-    colours: Option<(render::SpriteSet, render::RowColours)>,
+    colours: Option<SpriteColours>,
     encounter: crate::intent::SpriteDraw,
     discovery: Option<crate::production::played::discovery::Publication>,
     weapons: crate::production::played::intro_missiles::WeaponDraws,
@@ -52,17 +58,7 @@ impl PlayingIntro {
             .clock
             .ok_or(Fault::CheckpointContent)?
             .finished_frames;
-        let mut work = match self.pending.take() {
-            Some(pending) => pending,
-            None => Box::new(TimedWork {
-                timing: IntroTiming {
-                    scene: self.scene.intro.clone(),
-                    room: self.installed_room(),
-                    work: IntroWork::AtRest,
-                },
-                pressed: Set::default(),
-            }),
-        };
+        let mut work = self.timed_work();
         let parity = crate::production::played::frame::parity(count);
         if matches!(work.timing.work, IntroWork::AtRest) && permissions.new_work.offered() {
             work.pressed = match completed {
@@ -76,23 +72,7 @@ impl PlayingIntro {
             music: music.clone(),
             frame_count: parity,
         };
-        let mut recipient = Receiver {
-            actors: &mut self.actors,
-            assets: context.content,
-            parity,
-            pressed: work.pressed,
-            fault: None,
-        };
-        let events = scenes::intro::take_cut(
-            &mut work.timing,
-            &cut,
-            ScriptContext {
-                content: &context.content.intro,
-                rules: context.rules.intro,
-            },
-            &mut recipient,
-        );
-        intro_fault(recipient.fault)?;
+        let events = self.take_cut(&mut work, &cut, context)?;
         let discovery_installed = events.contains(&IntroCutEvent::Installed(
             scenes::intro::state::IntroRoom::Discovery,
         ));
@@ -106,6 +86,46 @@ impl PlayingIntro {
         }
         output.publish_intro(self, &mut published, context.content)?;
         Ok(report)
+    }
+
+    fn timed_work(&mut self) -> Box<TimedWork> {
+        match self.pending.take() {
+            Some(pending) => pending,
+            None => Box::new(TimedWork {
+                timing: IntroTiming {
+                    scene: self.scene.intro.clone(),
+                    room: self.installed_room(),
+                    work: IntroWork::AtRest,
+                },
+                pressed: Set::default(),
+            }),
+        }
+    }
+
+    fn take_cut(
+        &mut self,
+        work: &mut TimedWork,
+        cut: &IntroCut,
+        context: &Session<'_>,
+    ) -> Result<Vec<IntroCutEvent<Picture>>, Fault> {
+        let mut recipient = Receiver {
+            actors: &mut self.actors,
+            assets: context.content,
+            parity: cut.frame_count,
+            pressed: work.pressed,
+            fault: None,
+        };
+        let events = scenes::intro::take_cut(
+            &mut work.timing,
+            cut,
+            ScriptContext {
+                content: &context.content.intro,
+                rules: context.rules.intro,
+            },
+            &mut recipient,
+        );
+        intro_fault(recipient.fault)?;
+        Ok(events)
     }
 
     fn discovery_picture(
@@ -203,10 +223,12 @@ impl PlayingIntro {
     }
 
     fn publish_picture(&mut self, current: scenes::intro::RoomPicture<Picture>) {
-        if let Some((set, colours)) = current.encounter.colours {
+        if let Some(SpriteColours { set, colours }) = current.encounter.colours {
             self.scene.colours.replace_sprite_row(set, colours);
         }
-        if let Some((set, colours)) = current.samus.and_then(|picture| picture.colours) {
+        if let Some(SpriteColours { set, colours }) =
+            current.samus.and_then(|picture| picture.colours)
+        {
             self.scene.colours.lay_over_sprite_set(set, &colours.seen());
         }
         if let Some(discovery) = &mut self.actors.discovery {
@@ -302,19 +324,13 @@ impl Receiver<'_> {
         encounter: types::Parity,
         turn: &scenes::intro::IntroRoomContext<'_>,
     ) -> Result<scenes::intro::IntroRoomTurned<Picture>, intro::Fault> {
-        let returning = scenes::intro::return_dissolve(turn.report.events.iter().filter_map(
-            |event| match event {
-                &IntroEvent::Flashback(request) => Some(request),
-                IntroEvent::TextCleared
-                | IntroEvent::Effect(_)
-                | IntroEvent::EquipmentSet(_)
-                | IntroEvent::Discovery(_)
-                | IntroEvent::PictureSelected(_)
-                | IntroEvent::FlashingLightsBegin
-                | IntroEvent::Layout(_)
-                | IntroEvent::TextUpdates(_) => None,
-            },
-        ));
+        let returning = scenes::intro::return_dissolve(
+            turn.report
+                .events
+                .iter()
+                .copied()
+                .filter_map(flashback_request),
+        );
         let presentation = self.actors.battle.as_ref().map(|battle| FightDraws {
             encounter: battle.encounter_draw.clone(),
             weapons: battle.weapon_draws.clone(),
@@ -330,54 +346,16 @@ impl Receiver<'_> {
             },
             actors_content(self.assets)?,
         )?;
-        let encounter_colours = match fight.flash {
-            Some(flash) => {
-                let set =
-                    render::SpriteSet::new(flash.sprite.0).ok_or(intro::Fault::IntroRoomTurn)?;
-                Some((set, flash.row_colours()))
-            }
-            None => None,
-        };
-        let samus_colours = match fight.suit {
-            Some(tint) => {
-                let set = render::SpriteSet::new(data::assets::actors::SpriteRow::SUIT.get())
-                    .ok_or(intro::Fault::IntroRoomTurn)?;
-                Some((set, tint))
-            }
-            None => None,
-        };
-        let FightDraws {
-            encounter: encounter_draw,
-            weapons: weapon_draws,
-        } = match (&mut self.actors.battle, presentation) {
+        let encounter_colours = fight.flash.map(flash_colours).transpose()?;
+        let samus_colours = fight.suit.map(suit_colours).transpose()?;
+        let draws = match (&mut self.actors.battle, presentation) {
             (Some(battle), Some(before)) => FightDraws {
                 encounter: std::mem::replace(&mut battle.encounter_draw, before.encounter),
                 weapons: std::mem::replace(&mut battle.weapon_draws, before.weapons),
             },
             _ => FightDraws::default(),
         };
-        Ok(scenes::intro::IntroRoomTurned {
-            replies: EncounterReplies {
-                fight: fight.reply,
-                ..EncounterReplies::QUIET
-            },
-            sounds: fight.sounds,
-            picture: scenes::intro::RoomContributions {
-                encounter: Picture {
-                    encounter: encounter_draw,
-                    colours: encounter_colours,
-                    ..Picture::default()
-                },
-                samus: Picture {
-                    colours: samus_colours,
-                    ..Picture::default()
-                },
-                shots: Picture {
-                    weapons: weapon_draws,
-                    ..Picture::default()
-                },
-            },
-        })
+        Ok(fight_turned(fight, encounter_colours, samus_colours, draws))
     }
 
     fn discovery(
@@ -459,6 +437,67 @@ impl scenes::intro::IntroRoomPlay for Receiver<'_> {
         }
         result
     }
+}
+
+fn fight_turned(
+    fight: crate::production::played::front_end::intro_actor::FightTurn,
+    encounter_colours: Option<SpriteColours>,
+    samus_colours: Option<SpriteColours>,
+    FightDraws {
+        encounter: encounter_draw,
+        weapons: weapon_draws,
+    }: FightDraws,
+) -> scenes::intro::IntroRoomTurned<Picture> {
+    scenes::intro::IntroRoomTurned {
+        replies: EncounterReplies {
+            fight: fight.reply,
+            ..EncounterReplies::QUIET
+        },
+        sounds: fight.sounds,
+        picture: scenes::intro::RoomContributions {
+            encounter: Picture {
+                encounter: encounter_draw,
+                colours: encounter_colours,
+                ..Picture::default()
+            },
+            samus: Picture {
+                colours: samus_colours,
+                ..Picture::default()
+            },
+            shots: Picture {
+                weapons: weapon_draws,
+                ..Picture::default()
+            },
+        },
+    }
+}
+
+const fn flashback_request(event: IntroEvent) -> Option<scenes::intro::FlashbackRequest> {
+    match event {
+        IntroEvent::Flashback(request) => Some(request),
+        IntroEvent::TextCleared
+        | IntroEvent::Effect(_)
+        | IntroEvent::EquipmentSet(_)
+        | IntroEvent::Discovery(_)
+        | IntroEvent::PictureSelected(_)
+        | IntroEvent::FlashingLightsBegin
+        | IntroEvent::Layout(_)
+        | IntroEvent::TextUpdates(_) => None,
+    }
+}
+
+fn flash_colours(flash: scenes::flashback::FlashRow) -> Result<SpriteColours, intro::Fault> {
+    let set = render::SpriteSet::new(flash.sprite.0).ok_or(intro::Fault::IntroRoomTurn)?;
+    Ok(SpriteColours {
+        set,
+        colours: flash.row_colours(),
+    })
+}
+
+fn suit_colours(tint: render::RowColours) -> Result<SpriteColours, intro::Fault> {
+    let set = render::SpriteSet::new(data::assets::actors::SpriteRow::SUIT.get())
+        .ok_or(intro::Fault::IntroRoomTurn)?;
+    Ok(SpriteColours { set, colours: tint })
 }
 
 const fn intro_fault(found: Option<intro::Fault>) -> Result<(), Fault> {
