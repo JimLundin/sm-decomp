@@ -5,7 +5,7 @@ use tilemap::{
     Direction, DoorExits, Frame, Line, Meeting, OtherParts, Place, Places, Report, Request,
     RoomCells, RoomContent, Rules, Run, SCREEN_COUNT, Screens, ScreensSize, State, View,
 };
-use types::room_cell::{CellKind, Mark, ReactionName};
+use types::room_cell::{CellKind, Mark, ReactionName, RoomCell};
 use types::{Cell, Heading, Pair, ScreenKind, Way};
 
 const CRUMBLE: &str = "crumble-1x1-regrows";
@@ -104,38 +104,10 @@ fn native_block_import_runs_to_retirement() {
         .unwrap()
         .rooms
         .reactions;
-    let reaction = reactions.get(reactions.named(CRUMBLE).unwrap()).unwrap();
-    let stock = reactions
-        .room_cell(
-            data::level::Block::new(0xb000, 0),
-            data::room::Area::Crateria,
-            None,
-        )
-        .unwrap();
-    let blank = types::room_cell::RoomCell {
-        look: types::Look::default(),
-        ..stock.clone()
-    };
-    let cells = RoomCells::new(
-        3,
-        std::iter::repeat_n(stock.clone(), 4)
-            .chain([blank])
-            .chain(std::iter::repeat_n(stock.clone(), 4))
-            .collect(),
-    )
-    .unwrap();
-    let content = RoomContent {
-        reactions: [(ReactionName(CRUMBLE.into()), reaction.rows.clone())].into(),
-        doors: DoorExits::empty(),
-    };
-    let mut state = State {
-        cells,
-        places: Places::default(),
-        screens: Screens {
-            size: ScreensSize::new(1, 1).unwrap(),
-            kinds: [ScreenKind::Open; SCREEN_COUNT],
-        },
-    };
+    let content = crumble_content(reactions);
+    let stock = crateria_stock(reactions);
+    let cells = blank_between(&stock);
+    let mut state = one_open_screen(cells);
     let start = [Request::Meets {
         cell: AT,
         meeting: Meeting::Touch(Way::Move(Heading::Down)),
@@ -147,44 +119,122 @@ fn native_block_import_runs_to_retirement() {
     let shows = native_show_looks(rom.lorom());
     let whole_look = source_look(rom.lorom(), CRUMBLE_WHOLE_LOOK);
     for turn in 1..=51 {
-        let report = state
-            .step(
-                &Rules::default(),
-                &content,
-                Frame {
-                    requests: if turn == 1 { &start } else { &[] },
-                    moving: types::Set::default(),
-                    run: Run::Runs,
-                    view: View(Pair { x: 0, y: 0 }),
-                    others: &others,
-                },
-            )
-            .unwrap();
-        match (shows.iter().find(|show| show.turn == turn), turn) {
-            (Some(show), _) => one_cell_draw(&report, show.look),
-            (None, 50) => one_cell_draw(&report, whole_look),
-            (None, _) => {
-                assert_eq!(report.written.len(), 0, "{turn}");
-                assert_eq!(report.drawn.len(), 0, "{turn}");
-            }
-        }
-        let HeldCell { kind, look } = held_cell(turn, &shows, whole_look, stock.kind);
-        let loaded_cell = state.cells.get(AT).unwrap();
-        assert!(
-            loaded_cell.kind == kind && loaded_cell.look == look && loaded_cell.mark == stock.mark,
-            "cell at turn {turn}"
+        let report = step_still(
+            &mut state,
+            &content,
+            &others,
+            if turn == 1 { &start } else { &[] },
         );
-        assert!(matches!(loaded_cell.mark, Mark::Reacting(_)));
+        assert_draw(&report, turn, &shows, whole_look);
+        assert_held(
+            state.cells.get(AT).unwrap(),
+            held_cell(turn, &shows, whole_look, stock.kind),
+            &stock,
+            turn,
+        );
         let place = &state.places.0[tilemap::PLACE_COUNT - 1];
         assert_place(place, turn, &shows);
-        if turn == 4 {
-            assert_eq!(
-                report.sounds,
-                [sound::EffectOffer::usual(sound::CueId::BlockCrumbles)]
-            );
-        } else {
-            assert_eq!(report.sounds.len(), 0, "{turn}");
+        assert_sounds(&report, turn);
+    }
+}
+
+fn step_still(
+    state: &mut State,
+    content: &RoomContent,
+    others: &OtherParts,
+    requests: &[Request],
+) -> Report {
+    state
+        .step(
+            &Rules::default(),
+            content,
+            Frame {
+                requests,
+                moving: types::Set::default(),
+                run: Run::Runs,
+                view: View(Pair { x: 0, y: 0 }),
+                others,
+            },
+        )
+        .unwrap()
+}
+
+fn crumble_content(reactions: &data::blocks::Reactions) -> RoomContent {
+    let reaction = reactions.get(reactions.named(CRUMBLE).unwrap()).unwrap();
+    RoomContent {
+        reactions: [(ReactionName(CRUMBLE.into()), reaction.rows.clone())].into(),
+        doors: DoorExits::empty(),
+    }
+}
+
+fn crateria_stock(reactions: &data::blocks::Reactions) -> RoomCell {
+    reactions
+        .room_cell(
+            data::level::Block::new(0xb000, 0),
+            data::room::Area::Crateria,
+            None,
+        )
+        .unwrap()
+}
+
+fn assert_held(
+    loaded_cell: &RoomCell,
+    HeldCell { kind, look }: HeldCell,
+    stock: &RoomCell,
+    turn: usize,
+) {
+    assert!(
+        loaded_cell.kind == kind && loaded_cell.look == look && loaded_cell.mark == stock.mark,
+        "cell at turn {turn}"
+    );
+    assert!(matches!(loaded_cell.mark, Mark::Reacting(_)));
+}
+
+fn blank_between(stock: &RoomCell) -> RoomCells {
+    let blank = RoomCell {
+        look: types::Look::default(),
+        ..stock.clone()
+    };
+    RoomCells::new(
+        3,
+        std::iter::repeat_n(stock.clone(), 4)
+            .chain([blank])
+            .chain(std::iter::repeat_n(stock.clone(), 4))
+            .collect(),
+    )
+    .unwrap()
+}
+
+fn one_open_screen(cells: RoomCells) -> State {
+    State {
+        cells,
+        places: Places::default(),
+        screens: Screens {
+            size: ScreensSize::new(1, 1).unwrap(),
+            kinds: [ScreenKind::Open; SCREEN_COUNT],
+        },
+    }
+}
+
+fn assert_draw(report: &Report, turn: usize, shows: &[NativeShow], whole_look: types::Look) {
+    match (shows.iter().find(|show| show.turn == turn), turn) {
+        (Some(show), _) => one_cell_draw(report, show.look),
+        (None, 50) => one_cell_draw(report, whole_look),
+        (None, _) => {
+            assert_eq!(report.written.len(), 0, "{turn}");
+            assert_eq!(report.drawn.len(), 0, "{turn}");
         }
+    }
+}
+
+fn assert_sounds(report: &Report, turn: usize) {
+    if turn == 4 {
+        assert_eq!(
+            report.sounds,
+            [sound::EffectOffer::usual(sound::CueId::BlockCrumbles)]
+        );
+    } else {
+        assert_eq!(report.sounds.len(), 0, "{turn}");
     }
 }
 
