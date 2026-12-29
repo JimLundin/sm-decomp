@@ -19,7 +19,7 @@ pub enum EnemyStaging {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum EnemyUploads {
     Waiting(Vec<EnemyTilePatch>),
-    Staged { source: Box<[u8]>, queued: usize },
+    Staged { source: Vec<u8>, queued: usize },
     FullyQueued,
 }
 
