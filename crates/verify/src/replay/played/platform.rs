@@ -159,9 +159,10 @@ pub(crate) fn door_enemy_tiles(
 }
 
 pub(crate) fn contents_readiness(doors: &Doors) -> PassageWork {
-    match arriving(doors) {
-        Some(n) if n.successor() == Some(WorkFrames::HIGHEST) => PassageWork::Ready,
-        Some(_) | None => PassageWork::Pending,
+    if arriving(doors).and_then(WorkFrames::successor) == Some(WorkFrames::HIGHEST) {
+        PassageWork::Ready
+    } else {
+        PassageWork::Pending
     }
 }
 
