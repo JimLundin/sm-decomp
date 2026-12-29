@@ -177,16 +177,15 @@ fn ridleys_eye_steps_hold_the_sets_they_name_and_his_body_its_sixteen_sets() {
     let expected_body_sets = row_starts.map(body_shades);
     let body_sets = ridley.body_sets.as_array::<16>().unwrap();
     assert_eq!(
-        body_sets
-            .iter()
-            .zip(expected_body_sets.iter())
-            .position(|(actual, expected)| actual != expected),
-        None,
+        body_sets, &expected_body_sets,
         "body shade sets differ from the authored palette sequence"
     );
+    check_step_refusals(&image);
+}
 
+fn check_step_refusals(image: &[u8]) {
     for script in [[16, END_OF_STEPS], [END_OF_STEPS, 0]] {
-        let scripted = patched_image(&image, &[TestPatch::at(EYE_STEPS, &script)]);
+        let scripted = patched_image(image, &[TestPatch::at(EYE_STEPS, &script)]);
         assert_eq!(
             ceres_ridley_colours(Lorom::new(&scripted)),
             Err(Refused::new("Ceres Ridley eye steps", Why::Layout))
@@ -194,9 +193,9 @@ fn ridleys_eye_steps_hold_the_sets_they_name_and_his_body_its_sixteen_sets() {
     }
     let space = usize::from(EYE_SETS.offset - EYE_STEPS.offset);
     let unended: Vec<u8> = std::iter::repeat_n(1, space).collect();
-    let after = test_offset(BODY_SETS) + 2 * 11 * 16;
+    let after = test_offset(BODY_SETS).strict_add(2 * 11 * 16);
     let filled = patched_image(
-        &image,
+        image,
         &[
             TestPatch::at(EYE_STEPS, &unended),
             TestPatch::bytes(after, &[END_OF_STEPS]),
@@ -435,6 +434,14 @@ fn enemy_tile_fixture() -> Vec<u8> {
     enemy_tiles_with(Vec::new())
 }
 
+fn first_ridley_row(found: &EnemySheets) -> Option<[u8; 8]> {
+    found
+        .get(&EnemyTileSource::Species(CERES_RIDLEY))
+        .and_then(|sheet| sheet.as_slice().first())
+        .and_then(|Tile(rows)| rows.first())
+        .copied()
+}
+
 #[test]
 fn both_enemy_paths_reference_the_same_imported_species_sheets() {
     let at = RomAddress::new(SETS, 0x9000);
@@ -445,56 +452,36 @@ fn both_enemy_paths_reference_the_same_imported_species_sheets() {
     assert_eq!(sheets.len(), 3);
     let ridley = EnemyTileSource::Species(CERES_RIDLEY);
     let doors = EnemyTileSource::Species(CERES_DOOR);
+    let patch = |first, source| EnemyTilePatch {
+        first_sheet_tile: TileRef(first),
+        source,
+    };
+    let sprites = |first, source| DoorEnemyTiles {
+        first_sprite_tile: TileRef(first),
+        source,
+    };
     assert_eq!(
         arrival,
         [
-            EnemyTilePatch {
-                first_sheet_tile: TileRef(0),
-                source: EnemyTileSource::Common
-            },
-            EnemyTilePatch {
-                first_sheet_tile: TileRef(64),
-                source: ridley
-            },
-            EnemyTilePatch {
-                first_sheet_tile: TileRef(32),
-                source: doors
-            },
+            patch(0, EnemyTileSource::Common),
+            patch(64, ridley),
+            patch(32, doors)
         ]
     );
-    assert_eq!(
-        door,
-        [
-            DoorEnemyTiles {
-                first_sprite_tile: TileRef(256),
-                source: ridley
-            },
-            DoorEnemyTiles {
-                first_sprite_tile: TileRef(32),
-                source: doors
-            },
-        ]
-    );
+    assert_eq!(door, [sprites(256, ridley), sprites(32, doors)]);
     let row = [1, 2, 4, 8, 3, 12, 0, 0];
-    let first_row = |found: &EnemySheets| {
-        found
-            .get(&ridley)
-            .and_then(|sheet| sheet.as_slice().first())
-            .and_then(|Tile(rows)| rows.first())
-            .copied()
-    };
-    assert_eq!(first_row(&sheets), Some(row));
+    assert_eq!(first_ridley_row(&sheets), Some(row));
 
     let changed = patched_image(
         &image,
         &[TestPatch::words(RomAddress::new(0x90, 0x9000), &[0x4808])],
     );
     let _ = door_enemy_tiles(Lorom::new(&changed), at, &mut sheets).unwrap();
-    assert_eq!(first_row(&sheets), Some(row));
+    assert_eq!(first_ridley_row(&sheets), Some(row));
 
     let mut fresh = EnemySheets::new();
     let _ = door_enemy_tiles(Lorom::new(&changed), at, &mut fresh).unwrap();
-    assert_eq!(first_row(&fresh), Some([0, 2, 4, 8, 3, 12, 0, 0]));
+    assert_eq!(first_ridley_row(&fresh), Some([0, 2, 4, 8, 3, 12, 0, 0]));
 }
 
 #[test]
@@ -549,36 +536,23 @@ fn reordered_enemy_rows_keep_their_species_and_route_placement() {
     let doors = door_enemy_tiles(rom, set, &mut sheets).unwrap();
     let ridley = EnemyTileSource::Species(CERES_RIDLEY);
     let door = EnemyTileSource::Species(CERES_DOOR);
+    let patch = |first, source| data::assets::actors::EnemyTilePatch {
+        first_sheet_tile: TileRef(first),
+        source,
+    };
+    let sprites = |first, source| data::assets::actors::DoorEnemyTiles {
+        first_sprite_tile: TileRef(first),
+        source,
+    };
     assert_eq!(
         arrivals,
         [
-            data::assets::actors::EnemyTilePatch {
-                first_sheet_tile: TileRef(0),
-                source: EnemyTileSource::Common
-            },
-            data::assets::actors::EnemyTilePatch {
-                first_sheet_tile: TileRef(48),
-                source: door
-            },
-            data::assets::actors::EnemyTilePatch {
-                first_sheet_tile: TileRef(1089),
-                source: ridley
-            },
+            patch(0, EnemyTileSource::Common),
+            patch(48, door),
+            patch(1089, ridley)
         ],
     );
-    assert_eq!(
-        doors,
-        [
-            data::assets::actors::DoorEnemyTiles {
-                first_sprite_tile: TileRef(48),
-                source: door
-            },
-            data::assets::actors::DoorEnemyTiles {
-                first_sprite_tile: TileRef(256),
-                source: ridley
-            },
-        ],
-    );
+    assert_eq!(doors, [sprites(48, door), sprites(256, ridley)]);
     assert_ne!(sheets.get(&door), None);
     assert_ne!(sheets.get(&ridley), None);
 }
