@@ -159,8 +159,9 @@ fn check(case: &Case, authored: &AuthoredClip) {
             boosted: enum_map::EnumMap::from_fn(|_| Pace(Vec::new())),
         },
     };
-    assert!(
-        content.clip.admits(figure, content.paces()),
+    assert_eq!(
+        content.clip.admission(figure, content.paces()),
+        Ok(()),
         "{id}: structurally valid clip"
     );
     let base = player::State::appears(

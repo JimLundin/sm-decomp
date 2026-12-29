@@ -114,11 +114,8 @@ fn project_pose(
     let figure = entry.figure();
     let list = tables.delays.of(id).ok_or_else(|| missing_clip(id))?;
     let ClipFrames { mut clip, frames } = imported(entry, list, tables.delays.contacts())?;
-    if clip.admits(figure, authored) {
-        Ok(())
-    } else {
-        Err(pose_fault(id, "clip program", Why::Layout))
-    }?;
+    clip.admission(figure, authored)
+        .map_err(|_| pose_fault(id, "clip program", Why::Layout))?;
     let art = raw.clip(figure).ok_or_else(|| missing_clip(id))?;
     for (step, frame) in (0..=u8::MAX).zip(&frames) {
         let picture = art

@@ -1,6 +1,6 @@
 use types::program;
 
-use crate::appearance::clip::{Clip, Control, Paces, Step};
+use crate::appearance::clip::{Branch, Clip, Control, Paces, Step};
 use crate::appearance::inputs::Figure;
 use crate::appearance::starting::{Start, possible_starts};
 use crate::pose::{Action, Pose};
@@ -8,26 +8,42 @@ use crate::pose::{Action, Pose};
 const SHORTEST_CLIP: usize = 2;
 const LONGEST_CLIP: usize = 256;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClipRefusal {
+    Length,
+    FirstRow,
+    LastRow,
+    Start(Step),
+    Mark(Step),
+    Row(Step),
+    Pace(Step),
+}
+
 impl Clip {
-    #[must_use]
-    pub fn admits(&self, figure: Figure, paces: &Paces) -> bool {
+    pub fn admission(&self, figure: Figure, paces: &Paces) -> Result<(), ClipRefusal> {
         let rows = self.program().steps();
-        (SHORTEST_CLIP..=LONGEST_CLIP).contains(&rows.len())
-            && self.shows_at(Step::FIRST)
-            && matches!(rows.last(), Some(program::Step::Family(_)))
-            && self.has_valid_starts(figure.pose)
-            && self.has_valid_marks()
-            && (0..rows.len()).all(|index| self.is_step_valid(index, figure.pose, paces))
+        if (SHORTEST_CLIP..=LONGEST_CLIP).contains(&rows.len()) {
+            Ok(())
+        } else {
+            Err(ClipRefusal::Length)
+        }?;
+        self.show_admission(Step::FIRST, ClipRefusal::FirstRow)?;
+        match rows.last() {
+            Some(program::Step::Family(_)) => Ok(()),
+            _ => Err(ClipRefusal::LastRow),
+        }?;
+        self.start_admission(figure.pose)?;
+        self.mark_admission()?;
+        for step in (0..=u8::MAX).map(Step).take(rows.len()) {
+            self.row_admission(step, figure.pose, paces)?;
+        }
+        Ok(())
     }
 
-    fn is_step_valid(&self, index: usize, pose: Pose, paces: &Paces) -> bool {
-        let Ok(position) = u8::try_from(index) else {
-            return false;
-        };
-        let step = Step(position);
+    fn row_admission(&self, step: Step, pose: Pose, paces: &Paces) -> Result<(), ClipRefusal> {
         match self.at(step) {
-            Some(program::Step::Show { .. }) => pace_covers(pose, step, paces),
-            Some(&program::Step::Family(control)) => self.admits_control(step, control, pose),
+            Some(program::Step::Show { .. }) => pace_admission(pose, step, paces),
+            Some(&program::Step::Family(control)) => self.control_admission(step, control, pose),
             Some(
                 program::Step::Goto(_)
                 | program::Step::Repeat { .. }
@@ -35,63 +51,100 @@ impl Clip {
                 | program::Step::Spawn(_)
                 | program::Step::End,
             )
-            | None => false,
+            | None => Err(ClipRefusal::Row(step)),
         }
     }
 
-    fn shows_at(&self, step: Step) -> bool {
-        self.hold(step).is_some()
+    fn show_admission(&self, step: Step, refusal: ClipRefusal) -> Result<(), ClipRefusal> {
+        match self.hold(step) {
+            Some(_) => Ok(()),
+            None => Err(refusal),
+        }
     }
 
-    fn has_valid_starts(&self, pose: Pose) -> bool {
-        possible_starts(pose).all(|start| match start {
-            Start::At(step) => self.shows_at(step),
-            Start::Kept => true,
-        })
+    fn start_admission(&self, pose: Pose) -> Result<(), ClipRefusal> {
+        for start in possible_starts(pose) {
+            match start {
+                Start::At(step) => self.show_admission(step, ClipRefusal::Start(step)),
+                Start::Kept => Ok(()),
+            }?;
+        }
+        Ok(())
     }
 
-    fn has_valid_marks(&self) -> bool {
-        (match self.marks.kick {
-            None => true,
-            Some(step) => {
-                step.before().is_some()
-                    && matches!(
-                        self.at(step),
-                        Some(program::Step::Show { .. } | program::Step::Family(Control::Again(_)))
-                    )
-            }
-        }) && self
-            .marks
-            .fast_fall
-            .into_iter()
-            .chain(self.marks.rising)
-            .chain(self.marks.contacts.iter().copied())
-            .all(|step| self.shows_at(step))
+    fn mark_admission(&self) -> Result<(), ClipRefusal> {
+        match self.marks.kick {
+            None => Ok(()),
+            Some(step) => self.kick_admission(step),
+        }?;
+        let shown = self.marks.fast_fall.into_iter().chain(self.marks.rising);
+        for step in shown.chain(self.marks.contacts.iter().copied()) {
+            self.show_admission(step, ClipRefusal::Mark(step))?;
+        }
+        Ok(())
     }
 
-    fn admits_control(&self, position: Step, control: Control, pose: Pose) -> bool {
+    fn kick_admission(&self, step: Step) -> Result<(), ClipRefusal> {
+        if step.before().is_some()
+            && matches!(
+                self.at(step),
+                Some(program::Step::Show { .. } | program::Step::Family(Control::Again(_)))
+            )
+        {
+            Ok(())
+        } else {
+            Err(ClipRefusal::Mark(step))
+        }
+    }
+
+    fn control_admission(
+        &self,
+        position: Step,
+        control: Control,
+        pose: Pose,
+    ) -> Result<(), ClipRefusal> {
+        let refused = ClipRefusal::Row(position);
         match control {
-            Control::Rest | Control::Breathe => {
-                position.next().and_then(|step| self.hold(step)).is_some()
-            }
-            Control::Again(step) => self.shows_at(step),
-            Control::Branch(branch) => branch.shown_in(self),
-            Control::End | Control::EndUnlessJump => self.admits_end(pose),
+            Control::Rest | Control::Breathe => match position.next() {
+                Some(step) => self.show_admission(step, refused),
+                None => Err(refused),
+            },
+            Control::Again(step) => self.show_admission(step, refused),
+            Control::Branch(branch) => self.branch_admission(branch, refused),
+            Control::End | Control::EndUnlessJump => self.end_admission(pose, refused),
         }
     }
 
-    fn admits_end(&self, pose: Pose) -> bool {
-        self.marks.kick.is_none()
+    fn branch_admission(&self, branch: Branch, refused: ClipRefusal) -> Result<(), ClipRefusal> {
+        if branch.shown_in(self) {
+            Ok(())
+        } else {
+            Err(refused)
+        }
+    }
+
+    fn end_admission(&self, pose: Pose, refused: ClipRefusal) -> Result<(), ClipRefusal> {
+        if self.marks.kick.is_none()
             && self.marks.fast_fall.is_none()
             && self.marks.rising.is_none()
             && !pose.is_standing_unaimed()
             && !possible_starts(pose).any(|start| matches!(start, Start::Kept))
+        {
+            Ok(())
+        } else {
+            Err(refused)
+        }
     }
 }
 
-fn pace_covers(pose: Pose, step: Step, paces: &Paces) -> bool {
-    pose.action != Action::Running
-        || std::iter::once(&paces.plain)
-            .chain(paces.boosted.values())
-            .all(|pace| pace.hold(step).is_some())
+fn pace_admission(pose: Pose, step: Step, paces: &Paces) -> Result<(), ClipRefusal> {
+    if pose.action == Action::Running {
+        for pace in std::iter::once(&paces.plain).chain(paces.boosted.values()) {
+            match pace.hold(step) {
+                Some(_) => Ok(()),
+                None => Err(ClipRefusal::Pace(step)),
+            }?;
+        }
+    }
+    Ok(())
 }
