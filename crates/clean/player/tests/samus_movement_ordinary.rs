@@ -343,7 +343,7 @@ fn continue_after_restore(
     };
     let resumed = play(&mut restored.samus);
     let uninterrupted = play(samus);
-    assert_eq!(restored.samus, *samus);
+    assert_eq!(&restored.samus, samus);
     assert_eq!(resumed, uninterrupted);
     uninterrupted
 }

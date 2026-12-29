@@ -2250,7 +2250,7 @@ fn the_discovery_release_keeps_the_ordinary_proposal_pending() {
 
 fn check_held_restores(samus: &Samus, entered: &Samus, expected: Option<OrdinaryObservation>) {
     let restored = restored_samus(samus);
-    assert_eq!(restored, *samus, "the held State restores whole");
+    assert_eq!(&restored, samus, "the held State restores whole");
     let kept = restored.pending_proposal.expect("the restored proposal");
     assert_eq!(kept.entry(), entered.pose);
     assert_eq!(kept.proposal().map(|p| p.map(proposed)), Ok(expected));
@@ -2258,8 +2258,8 @@ fn check_held_restores(samus: &Samus, entered: &Samus, expected: Option<Ordinary
     let earlier = toml::to_string(entered).unwrap();
     assert_eq!(earlier.find("pending_proposal"), None, "{earlier}");
     assert_eq!(
-        restored_samus(entered),
-        *entered,
+        &restored_samus(entered),
+        entered,
         "an old checkpoint has none"
     );
 }
@@ -4506,8 +4506,8 @@ impl HistoryTurn {
             let completed = *samus;
             samus.request_getaway();
             assert_eq!(
-                *samus,
-                Samus {
+                samus,
+                &Samus {
                     getaway: Getaway::Pending,
                     ..completed
                 }
