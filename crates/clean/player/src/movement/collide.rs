@@ -470,29 +470,19 @@ impl<W: World> MovementTurn<'_, W> {
     }
 
     fn follow(&self, answer: SpanCell, coordinate: GridCell) -> Asked<ResolvedCell, W> {
-        let mut cell = ResolvedCell { answer, coordinate };
-        while let Block::StandsFor(Some(next)) = cell.answer.block {
-            cell = ResolvedCell {
-                answer: self.ask_one(next)?,
-                coordinate: next,
-            };
-        }
-        let ResolvedCell {
-            answer: found,
-            coordinate: at,
-        } = cell;
-        let resolved = if found.block == Block::StandsFor(None) {
-            SpanCell {
-                block: Block::Air,
-                ..found
+        match answer.block {
+            Block::StandsFor(Some(next)) => self.follow(self.ask_one(next)?, next),
+            Block::StandsFor(None) => Ok(ResolvedCell {
+                answer: SpanCell {
+                    block: Block::Air,
+                    ..answer
+                },
+                coordinate,
+            }),
+            Block::Air | Block::Solid | Block::Answered | Block::Slope(_) | Block::Stepped(_) => {
+                Ok(ResolvedCell { answer, coordinate })
             }
-        } else {
-            found
-        };
-        Ok(ResolvedCell {
-            answer: resolved,
-            coordinate: at,
-        })
+        }
     }
 
     fn touch(&self, reached: ReachedTouch) -> Asked<TouchPassage, W> {
