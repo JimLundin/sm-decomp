@@ -413,13 +413,12 @@ fn explored(
     pointer: u16,
     headers: &std::ops::Range<u16>,
 ) -> BTreeMap<u16, Vec<Condition>> {
+    let header = conditions(image, pointer);
+    assert_eq!(header.as_ref().err(), None, "room {pointer:#06X}");
     let HeaderConditions {
         doors: list,
         conditions: read,
-    } = match conditions(image, pointer) {
-        Ok(conditions) => conditions,
-        Err(error) => panic!("room {pointer:#06X}: {error:?}"),
-    };
+    } = header.unwrap();
     let _ = rooms.insert(pointer, read);
     room_targets(image, list, headers)
         .into_iter()
