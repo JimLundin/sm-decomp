@@ -134,10 +134,17 @@ impl RoomAdmission {
         (colours, displayed): (render::Palettes, &render::Palette),
         mut clock: played::frame::State,
     ) -> Result<Production, AdmissionFault> {
-        let (_, light) = initial;
-        let played::start::StartedRoom { room, mut video } =
-            played::State::new_game(&self.content, initial, colours, &mut clock)
-                .map_err(AdmissionFault::Played)?;
+        let (arrival, light) = initial;
+        let played::start::StartedRoom { room, mut video } = played::State::new_game(
+            &self.content,
+            played::start::NewGame {
+                arrival,
+                brightness: light,
+            },
+            colours,
+            &mut clock,
+        )
+        .map_err(AdmissionFault::Played)?;
         video.video.batch.stage_palette(displayed);
         video.video.upload_cgram();
         crate::exact::light::write(&mut video.video.batch.registers, light);
@@ -172,7 +179,10 @@ impl RoomAdmission {
         let mut clock = flight.state.frame_clock.ok_or(AdmissionFault::WrongScope)?;
         let played::start::StartedRoom { room, mut video } = played::State::new_game(
             &self.content,
-            (state.arrival, brightness),
+            played::start::NewGame {
+                arrival: state.arrival,
+                brightness,
+            },
             colours,
             &mut clock,
         )
