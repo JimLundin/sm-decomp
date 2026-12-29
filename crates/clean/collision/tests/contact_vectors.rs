@@ -149,33 +149,50 @@ const fn figure(centre: [u16; 2], radius: [u16; 2]) -> Hitbox {
     }
 }
 
-fn consume(shots: &mut [ContactShot], index: usize) {
-    if let Some(ContactShot::Power { consumed, .. }) = shots.get_mut(index) {
-        *consumed = ShotConsumption::Consumed;
+const fn consumed(shot: ContactShot) -> ContactShot {
+    match shot {
+        ContactShot::Power { figure, .. } => ContactShot::Power {
+            figure,
+            consumed: ShotConsumption::Consumed,
+        },
+        ContactShot::Free | ContactShot::Impact => shot,
+    }
+}
+
+fn consume(shots: Vec<ContactShot>, index: usize) -> Vec<ContactShot> {
+    shots
+        .into_iter()
+        .enumerate()
+        .map(|(slot, shot)| if slot == index { consumed(shot) } else { shot })
+        .collect()
+}
+
+fn contact_once(vector: &Vector, shots: Vec<ContactShot>) -> Vec<ContactShot> {
+    let door = vector.door.contact();
+    let facts = vector.conditions.facts();
+    let count = ShotCount(vector.count);
+    let selected = consumption(facts, door, count, shots.iter().copied().enumerate());
+    match selected {
+        None => {
+            assert_eq!(vector.after.slot, -1, "{} consumption", vector.id);
+            shots
+        }
+        Some(index) => {
+            assert_eq!(
+                i16::try_from(index),
+                Ok(vector.after.slot),
+                "{} consumption",
+                vector.id
+            );
+            consume(shots, index)
+        }
     }
 }
 
 fn run_vector(vector: &Vector) {
-    let mut shots = vector.shots.map(Shot::contact);
-    let door = vector.door.contact();
-    let facts = vector.conditions.facts();
-    let count = ShotCount(vector.count);
+    let contacts = vector.shots.map(Shot::contact).to_vec();
     let repeats = vector.repeat.unwrap_or(std::num::NonZeroUsize::MIN).get();
-    for _ in 0..repeats {
-        let selected = consumption(facts, door, count, shots.into_iter().enumerate());
-        match selected {
-            None => assert_eq!(vector.after.slot, -1, "{} consumption", vector.id),
-            Some(index) => {
-                assert_eq!(
-                    i16::try_from(index),
-                    Ok(vector.after.slot),
-                    "{} consumption",
-                    vector.id
-                );
-                consume(&mut shots, index);
-            }
-        }
-    }
+    let _ = (0..repeats).fold(contacts, |shots, _| contact_once(vector, shots));
     assert_eq!(vector.source, Source::Constructed);
     if let Some(observation) = &vector.observation {
         assert_eq!(observation, "translated geometry");
@@ -235,8 +252,8 @@ fn radius_rules_keep_their_distinct_boundaries() {
     let radii = [0_u16, 1, 2, 0x7fff, 0x8000, 0x8001, u16::MAX];
     for delta in distances {
         let gap = delta.cast_signed().unsigned_abs();
-        let pairs = radii.into_iter().flat_map(|a| radii.map(|b| (a, b)));
-        for (a, b) in pairs {
+        let pairs = radii.into_iter().flat_map(|a| radii.map(|b| [a, b]));
+        for [a, b] in pairs {
             let body = figure([delta, delta], [a, a]);
             let other = figure([0, 0], [b, b]);
             let door_rule = gap < a || gap.wrapping_sub(a) < b;

@@ -99,7 +99,7 @@ struct PlaceRow {
 
 struct Effects {
     content: EffectContent,
-    names: BTreeMap<String, ColourEffectRef>,
+    names: Vec<String>,
 }
 
 fn reference_at(index: usize) -> ColourEffectRef {
@@ -108,47 +108,60 @@ fn reference_at(index: usize) -> ColourEffectRef {
 
 const MISSING: ColourEffectRef = ColourEffectRef(u16::MAX);
 
+fn effect(row: &EffectRow) -> ColourEffect {
+    let shows = row
+        .samples
+        .iter()
+        .map(|sample| clip::show(sample.colours.clone(), sample.frames));
+    let ending = match row.end {
+        EndingRow::Ends => Step::End,
+        EndingRow::StartsOver => Step::Goto(StepIndex(0)),
+    };
+    let program = Program(shows.chain([ending]).collect());
+    ColourEffect::new(row.first, program).unwrap()
+}
+
 impl Effects {
     fn new(rows: &BTreeMap<String, EffectRow>) -> Self {
-        let mut content = EffectContent::new();
-        let names = rows
-            .keys()
+        let names = rows.keys().cloned().collect();
+        let content = rows
+            .values()
             .enumerate()
-            .map(|(index, name)| (name.clone(), reference_at(index)))
+            .map(|(index, row)| (reference_at(index), effect(row)))
             .collect();
-        for (index, row) in rows.values().enumerate() {
-            let reference = reference_at(index);
-            let shows = row
-                .samples
-                .iter()
-                .map(|sample| clip::show(sample.colours.clone(), sample.frames));
-            let ending = match row.end {
-                EndingRow::Ends => Step::End,
-                EndingRow::StartsOver => Step::Goto(StepIndex(0)),
-            };
-            let program = Program(shows.chain([ending]).collect());
-            let effect = ColourEffect::new(row.first, program).unwrap();
-            let _ = content.insert(reference, effect);
-        }
         Self { content, names }
     }
 
+    fn position(&self, name: &str) -> Option<usize> {
+        self.names.iter().position(|known| known == name)
+    }
+
     fn reference(&self, name: &str) -> ColourEffectRef {
-        match (name, self.names.get(name)) {
-            ("Missing", _) => MISSING,
-            (_, Some(&reference)) => reference,
-            (_, None) => panic!("no effect {name}"),
+        if name == "Missing" {
+            MISSING
+        } else {
+            let found = self.position(name);
+            assert_ne!(found, None, "no effect {name}");
+            reference_at(found.unwrap())
         }
+    }
+
+    fn running(&self, row: &PlaceRow) -> Option<Place> {
+        let name = row.effect.as_ref()?;
+        let samples_shown = row.shown?;
+        let frames_left = row.left?;
+        Some(Place::Running(RunningEffect {
+            effect: self.reference(name),
+            cursor: observed_cursor(samples_shown, frames_left),
+        }))
     }
 
     fn place(&self, row: &PlaceRow) -> Place {
         match (&row.effect, row.shown, row.left) {
             (None, None, None) => Place::Free,
-            (Some(name), Some(samples_shown), Some(frames_left)) => Place::Running(RunningEffect {
-                effect: self.reference(name),
-                cursor: observed_cursor(samples_shown, frames_left),
-            }),
-            _ => panic!("a place is {{}} or has effect, shown and left"),
+            _ => self
+                .running(row)
+                .expect("a place is {} or has effect, shown and left"),
         }
     }
 
@@ -315,7 +328,7 @@ fn every_vector_passes() {
     let file = read_file();
     let effects = Effects::new(&file.effects);
     assert_eq!(
-        effects.names.get("Missing"),
+        effects.position("Missing"),
         None,
         "no effect is named Missing"
     );
