@@ -27,7 +27,7 @@ pub(crate) fn at_the_top(
 
 fn screen_colours(suit: &SeenColours, goal: &Palette, sets: &OwnerSets) -> Palette {
     let mut colours = goal.clone();
-    colours.lay_over_sprite_set(sets.suit, suit);
+    colours.lay_sprite_set(sets.suit, suit);
     colours.lay_from(TURNED_BLACK, &[Colour::BLACK]);
     colours
 }

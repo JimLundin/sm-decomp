@@ -38,7 +38,7 @@ impl StationDisplay {
     };
 
     const SETUP_OPENS: Self = Self {
-        opening: StationOpening::Select(CinematicView::ShipAndSprites),
+        opening: StationOpening::Select(CinematicView::ShipWithSprites),
         publishing: Publishing::OnFinishedWork,
     };
 

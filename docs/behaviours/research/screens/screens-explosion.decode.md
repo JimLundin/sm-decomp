@@ -237,7 +237,7 @@ For integration, add a narrow comparison of the offered opening selection on the
 played route starting at 239. Use the independent
 [StationDisplay](../../screens/screens-departure.md#stationdisplay) rule and the cached display
 shadow trace: expect `Keep` on 250 during the last dark work and
-`Select(ShipAndSprites)` on 251 before stalled setup. Compare the actual opening
+`Select(ShipWithSprites)` on 251 before stalled setup. Compare the actual opening
 selection used by production for the cut. The existing pending Station witness does
 not compare opening selection or display registers. Plant the wrong `Dark` observation
 when the wait reaches zero. The new comparison should first detect it at 251.

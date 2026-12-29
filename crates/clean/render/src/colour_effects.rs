@@ -17,7 +17,7 @@ pub enum BrokenContent {
     InvalidEnding,
     NonShowRow,
     NoColours,
-    PastTheLastColour,
+    PastLastColour,
 }
 
 impl fmt::Display for BrokenContent {
@@ -28,7 +28,7 @@ impl fmt::Display for BrokenContent {
             Self::InvalidEnding => "an effect ends or goes back to its first show",
             Self::NonShowRow => "every row before the ending is a show",
             Self::NoColours => "a sample has at least one colour",
-            Self::PastTheLastColour => "a sample's colours end at or before the 256th colour",
+            Self::PastLastColour => "a sample's colours end at or before the 256th colour",
         })
     }
 }
@@ -137,7 +137,7 @@ const fn check_show(step: &Step<Clip<Vec<Colour>>>, available: usize) -> Result<
 
     match colours.len() {
         0 => Err(BrokenContent::NoColours),
-        width if width > available => Err(BrokenContent::PastTheLastColour),
+        width if width > available => Err(BrokenContent::PastLastColour),
         _ => Ok(()),
     }
 }

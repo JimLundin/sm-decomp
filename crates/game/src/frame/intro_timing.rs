@@ -229,7 +229,7 @@ impl PlayingIntro {
         if let Some(SpriteColours { set, colours }) =
             current.samus.and_then(|picture| picture.colours)
         {
-            self.scene.colours.lay_over_sprite_set(set, &colours.seen());
+            self.scene.colours.lay_sprite_set(set, &colours.seen());
         }
         if let Some(discovery) = &mut self.actors.discovery {
             discovery.retain_publication(current.encounter.discovery);

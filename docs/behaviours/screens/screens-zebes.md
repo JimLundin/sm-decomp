@@ -31,7 +31,7 @@ setup frame.
 | Quantity | Domain type and units | Read by |
 | --- | --- | --- |
 | Scene stage | `ZebesStage` with `Pending`, `Revealing`, `Caption`, `Rightward`, `Banking`, `Leftward`, `Still`, `Sliding`, `Leaving`, `Complete` | Every entry |
-| Drawing selection | `render::CinematicView` with `MosaicPage`, `ShipAndSprites`, `SpritesOnly` | Output to E2, E4 and E1. Held by `LandingSiteLoadBegins` through the final blank. |
+| Drawing selection | `render::CinematicView` with `MosaicPage`, `ShipWithSprites`, `SpritesOnly` | Output to E2, E4 and E1. Held by `LandingSiteLoadBegins` through the final blank. |
 | Screen light | `ScreenLight` ([screen-light](screen-light.md)): `Blank(0)` (blanked) or `Lit(level)` (shown), level 1 through 15 | `GunshipAppears`, `PlanetAppears`, output |
 | Fade wait | `FadeCount`: one frame or zero frames left | `GunshipAppears` |
 | Mosaic block size | Square width in screen pixels, 1 through 9 | `GunshipAppears`, `PlanetAppears`, output |
@@ -115,7 +115,7 @@ picture and colour references before play. Language choice changes the subtitle'
 - switch: Fixed.
 - `Revealing`, the sampled mosaic clock is 0, and after the reveal step the light is
   full and the blocks are 1 px wide → choose
-  `ShipAndSprites`, place the planet and star fields from content, set the ship pose to the
+  `ShipWithSprites`, place the planet and star fields from content, set the ship pose to the
   new view and enter `Caption` with age 0 [R-planet, C-planet].
 - checked: oracle; constructed.
 

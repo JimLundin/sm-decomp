@@ -115,7 +115,7 @@ pub enum AtEnd {
     Settles,
     SettlesKeepingCount,
     AwaitsEndLight,
-    CountLeftAtBlack,
+    BlackCountsDown,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -165,7 +165,7 @@ impl FadeRow {
     const fn settled(self) -> Fading {
         let count = match self.at_end {
             AtEnd::SettlesKeepingCount => self.pace.restart,
-            AtEnd::Settles | AtEnd::AwaitsEndLight | AtEnd::CountLeftAtBlack => FadeCount::ZERO,
+            AtEnd::Settles | AtEnd::AwaitsEndLight | AtEnd::BlackCountsDown => FadeCount::ZERO,
         };
         Fading {
             light: self.end_light(),
@@ -194,7 +194,7 @@ impl FadeRow {
         match self.at_end {
             AtEnd::Settles | AtEnd::SettlesKeepingCount => self.settled(),
             AtEnd::AwaitsEndLight => self.awaiting_end_light(light, self.pace.restart),
-            AtEnd::CountLeftAtBlack => Fading {
+            AtEnd::BlackCountsDown => Fading {
                 light,
                 count: match count.less_one() {
                     Some(left) => left,
@@ -224,7 +224,7 @@ impl FadeRow {
     const fn count_down(self, light: ScreenLight, count: FadeCount) -> Fading {
         match self.at_end {
             AtEnd::AwaitsEndLight => self.awaiting_end_light(light, count.counted_down()),
-            AtEnd::Settles | AtEnd::SettlesKeepingCount | AtEnd::CountLeftAtBlack => Fading {
+            AtEnd::Settles | AtEnd::SettlesKeepingCount | AtEnd::BlackCountsDown => Fading {
                 light,
                 count: count.counted_down(),
                 progress: Progress::Going,

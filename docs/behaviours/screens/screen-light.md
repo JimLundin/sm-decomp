@@ -60,7 +60,7 @@ A fade is a row, `FadeRow`, of four values:
 - **at end**, `AtEnd`: `Settles` (the end light shows, the fade is done, the count goes to 0),
   `SettlesKeepingCount` (the same, the count keeping the restart its last step set),
   `AwaitsEndLight` (the fade is done only on a frame whose light is the end light) or
-  `CountLeftAtBlack` (a step that finds the level already at the end leaves the light, is done
+  `BlackCountsDown` (a step that finds the level already at the end leaves the light, is done
   and leaves the count one less).
 
 These are the rows. Each screen's entries cite their row by its name; `k`, `p` and `r` are that
@@ -72,14 +72,14 @@ screen's rules.
 | `logo_dims` | power-on `LogoHeld`, `LogoDims` | `Darken` | fade step `k` | every frame | `Settles` |
 | `skip_dims` | title `SkipDims` | `Darken` | fast step `k` | every frame | `Settles` |
 | `title_brightens` | title `TitleBrightens` | `Brighten` | fast step `k` | every frame | `Settles` |
-| `title_leaves` | title `TitleWaits`, `TitleLeaves` | `Darken` | 1 | (leaving pace `p`, `AtOne`) | `CountLeftAtBlack` |
+| `title_leaves` | title `TitleWaits`, `TitleLeaves` | `Darken` | 1 | (leaving pace `p`, `AtOne`) | `BlackCountsDown` |
 | `menu_brightens` | file select `MenuLoads`, `MenuBrightens` | `Brighten` | 1 | (menu pace `p` − 1, `AtZero`) | `SettlesKeepingCount` |
 | `menu_dims` | file select `MenuDims` | `Darken` | 1 | (menu pace `p` − 1, `AtZero`) | `SettlesKeepingCount` |
 | `BRIGHTENS` | options `OptionsBrighten`, `Dissolve` | `Brighten` | 1 | every frame | `Settles` |
 | `DARKENS` | options `Dissolve`, `OptionsLeave` | `Darken` | 1 | every frame | `Settles` |
 | `picture_brightens` | arrival `TheStatusBarGoesUp`, `PictureBrightens` | `Brighten` | 1 | (rhythm `r`, `AtZero`) | `AwaitsEndLight` |
 | `SLOW_BRIGHTENS` | intro `OpeningUnfolds`, `PageOneBegins`, `SlowFade` | `Brighten` | 1 | (2, `AtOne`) | `Settles` |
-| `SLOW_DARKENS` | intro `OpeningUnfolds`, `SlowFade` | `Darken` | 1 | (2, `AtOne`) | `CountLeftAtBlack` |
+| `SLOW_DARKENS` | intro `OpeningUnfolds`, `SlowFade` | `Darken` | 1 | (2, `AtOne`) | `BlackCountsDown` |
 | `picture_darkens` (intro) | intro `PageEnds`, `PictureDarkens` | `Darken` | 1 | (rhythm `r`, `AtZero`) | `AwaitsEndLight` |
 | `picture_darkens` (flight) | flight `LabelIsTyped`, `PictureDarkens` | `Darken` | 1 | (rhythm `r`, `AtZero`) | `AwaitsEndLight` |
 | `GUNSHIP_APPEARS` | zebes `GunshipAppears` | `Brighten` | 1 | (1, `AtZero`) | `Settles` |
@@ -151,7 +151,7 @@ of 2 is `SLOW_DARKENS`.
   the light is the end light [screens-arrival C-full-shown], otherwise going with the count `n`
   [screens-arrival C-full-blanked, screens-intro C-fade-at-zero, screens-flight C-fade-at-zero].
   A darkening step at `Blank(0)` is done with count 0. At `Lit(0)` it goes on with count `n`.
-- The same, under `CountLeftAtBlack` → the light unchanged, the fade done, the count one less
+- The same, under `BlackCountsDown` → the light unchanged, the fade done, the count one less
   than the frame found it, a count of 0 becoming 255 [screens-intro C-darken-at-zero].
 - checked: oracle (screens-boot R-brightening, R-dark; screens-title R-leave-dims;
   screens-file-select R-brighten-full; screens-intro R-darken-step; screens-arrival R-first-step;

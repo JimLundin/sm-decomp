@@ -2,6 +2,8 @@ use serde::{Deserialize, Serialize};
 use types::bounded::Bounded;
 use types::bounded_quantity;
 
+use crate::RejectedContent;
+
 const DEEPEST_ACTORS: u16 = 7;
 const LAST_RANK: u16 = 255;
 
@@ -27,7 +29,7 @@ pub enum SpriteLayer {
     ActorsDuringTurns,
     Effects,
     Bursts,
-    ActorShotsInFront,
+    ActorShotsAhead,
     ActorShotsBehind,
     Actors(SpriteActorDepth),
     Samus,
@@ -67,9 +69,9 @@ impl SpriteFrameOrder {
 }
 
 impl TryFrom<Vec<SpriteLayer>> for SpriteFrameOrder {
-    type Error = &'static str;
+    type Error = RejectedContent;
 
     fn try_from(layers: Vec<SpriteLayer>) -> Result<Self, Self::Error> {
-        Self::new(layers).ok_or("a frame's order names each layer at most once")
+        Self::new(layers).ok_or(RejectedContent::RepeatedLayer)
     }
 }

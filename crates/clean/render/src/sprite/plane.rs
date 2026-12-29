@@ -100,7 +100,7 @@ pub(super) fn spot(
         SpriteClip::LeavesOut(rows) => left_out(rows, x, displaced_row()),
         SpriteClip::Parks => Some(parks(x, place.y, dy)),
         SpriteClip::Sinks => Some(sinks(x, place.y, dy)),
-        SpriteClip::SinksWithColumnCarry => Some(sinks(
+        SpriteClip::SinksCarryingColumn => Some(sinks(
             x,
             place.y,
             dy.strict_add(carry(piece.look.size, place.x, dx)),

@@ -166,7 +166,7 @@ placement. Unmodelled actor families and effect kinds require their own capabili
 
 Draw list: these contributions are rows of [the sprite draw list](../game/sprite-draw-list.md), each
 in its
-layer of the play row (the stationary effects in `ActorShotsInFront`); the order between them is
+layer of the play row (the stationary effects in `ActorShotsAhead`); the order between them is
 that spec's.
 
 These rows use [the sprite budget](../game/sprite-budget.md). Each contribution retains the

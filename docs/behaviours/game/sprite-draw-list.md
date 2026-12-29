@@ -77,7 +77,7 @@ equal to it mod 65,536.
 
 The draw list keeps no State of its own between frames. Within a frame it steps the budget's
 slots used, which the budget's spec lists as State. Vectors spell the two sinking clips
-`sinks` and `sinks_with_column_carry` and record admission and publication checks as
+`sinks` and `sinks_carrying_column` and record admission and publication checks as
 `Yes` or `No`.
 
 | Quantity | Units and domain type | Read by |
@@ -99,7 +99,7 @@ slots used, which the budget's spec lists as State. Vectors spell the two sinkin
 | a request's art base | `SpriteArtBase`, 0 to 511, the picture adjustment; 0 leaves the look unchanged | `SpriteArtBaseCarries` |
 | a request's placing | the budget's `Placing`: `Wrapping`, `Capped` or `Lone` | `SpriteRequestsCountAgainstTheBudget` |
 | a span | `render::sprite::SpriteSpan`: two inclusive signed `i16` endpoints, first at most last | `SpriteWindow`, `SpriteClip::LeavesOut` |
-| a request's clip | `SpriteClip`: `Wraps`, `LeavesOut(SpriteSpan)`, `Parks`, `Sinks` or `SinksWithColumnCarry` | the clip entries |
+| a request's clip | `SpriteClip`: `Wraps`, `LeavesOut(SpriteSpan)`, `Parks`, `Sinks` or `SinksCarryingColumn` | the clip entries |
 | a request's window | `SpriteWindow`: a row `SpriteSpan` and an optional column `SpriteSpan`; the request can omit the window entirely | `SpriteWindowKeepsTheRequest` |
 | the frame's order | `SpriteFrameOrder`: an explicit list of layers, each at most once (a list naming one twice cannot be built), front first | `SpriteLayersInFrameOrder` |
 | a placed piece's column | 0 to 511, the sprite plane's column; columns 256 to 511 sit left of the screen | output |
@@ -113,7 +113,7 @@ the frame's `SpriteFrameOrder`:
 - `ActorsDuringTurns`: what an actor draws during its own turn, before the frame's drawing;
 - `Effects`: short-lived effect pictures, such as dust and smoke;
 - `Bursts`: her bombs and her shots' bursts;
-- `ActorShotsInFront` and `ActorShotsBehind`: actors' shots, in front of Samus or behind her;
+- `ActorShotsAhead` and `ActorShotsBehind`: actors' shots, in front of Samus or behind her;
 - `Actors(n)`: the actors at depth `n`, 0 to 7, as each actor's content gives it;
 - `Samus` and `SamusShots`: her picture, and her shots';
 - `ActorsLast`: what an actor draws after every other actor;
@@ -211,7 +211,7 @@ are read after cleanup.
   plane's left end shows one row lower.
 - params: the sinking row, 240.
 - switch: none.
-- The carry `k`: for `SinksWithColumnCarry`, `k = 1` for a large piece when
+- The carry `k`: for `SinksCarryingColumn`, `k = 1` for a large piece when
   `(px mod 65,536) + (dx mod 512) ≥ 32,768`, and for a small one when it is at least 65,536;
   else `k = 0`. For `Sinks`, `k = 0` [C-sinks-carry, C-sinks-carry-sinks,
   C-sinks-without-the-carry].
@@ -395,9 +395,9 @@ specs cite them. The recorded witnesses are named in First domains and rows to c
 
 | Frame | Its order |
 | --- | --- |
-| play in a room | `ActorsDuringTurns`, `Countdown`, `Effects`, `Bursts`, `ActorShotsInFront`, `Actors(0)`, `Actors(1)`, `Actors(2)`, `Samus`, `SamusShots`, `Actors(3)`, `Actors(4)`, `Actors(5)`, `ActorShotsBehind`, `Actors(6)`, `Actors(7)`, `ActorsLast` |
-| play as the station's elevator takes her, and its blackout (unwitnessed, below) | `Countdown`, `ActorsDuringTurns`, `Effects`, `Bursts`, `ActorShotsInFront`, `Actors(0)`, `Actors(1)`, `Actors(2)`, `Samus`, `SamusShots`, `Actors(3)`, `Actors(4)`, `Actors(5)`, `ActorShotsBehind`, `Actors(6)`, `Actors(7)`, `ActorsLast` |
-| a passage between rooms | `ActorsDuringTurns`, `Effects`, `Bursts`, `ActorShotsInFront`, `Actors(0)`, `Actors(1)`, `Actors(2)`, `Samus`, `SamusShots`, `Actors(3)`, `Actors(4)`, `Actors(5)`, `ActorShotsBehind`, `Actors(6)`, `Actors(7)`, `ActorsLast`, `HeldSamus`, `Countdown` |
+| play in a room | `ActorsDuringTurns`, `Countdown`, `Effects`, `Bursts`, `ActorShotsAhead`, `Actors(0)`, `Actors(1)`, `Actors(2)`, `Samus`, `SamusShots`, `Actors(3)`, `Actors(4)`, `Actors(5)`, `ActorShotsBehind`, `Actors(6)`, `Actors(7)`, `ActorsLast` |
+| play as the station's elevator takes her, and its blackout (unwitnessed, below) | `Countdown`, `ActorsDuringTurns`, `Effects`, `Bursts`, `ActorShotsAhead`, `Actors(0)`, `Actors(1)`, `Actors(2)`, `Samus`, `SamusShots`, `Actors(3)`, `Actors(4)`, `Actors(5)`, `ActorShotsBehind`, `Actors(6)`, `Actors(7)`, `ActorsLast` |
+| a passage between rooms | `ActorsDuringTurns`, `Effects`, `Bursts`, `ActorShotsAhead`, `Actors(0)`, `Actors(1)`, `Actors(2)`, `Samus`, `SamusShots`, `Actors(3)`, `Actors(4)`, `Actors(5)`, `ActorShotsBehind`, `Actors(6)`, `Actors(7)`, `ActorsLast`, `HeldSamus`, `Countdown` |
 | a played intro scene, the scene first | `SceneObjects`, `Samus`, `SamusShots` |
 | a played intro scene, Samus first | `Samus`, `SamusShots`, `SceneObjects` |
 | a played intro scene, Samus hidden | `SceneObjects` |
@@ -481,8 +481,8 @@ descriptions for observation and offers no new frame. See
 | [interface-hud](../interface/interface-hud.md) | `Countdown`, `Wraps`, `Capped`, `Replaced(5)` |
 | [samus-appearance](../samus/samus-appearance.md) | `Samus` and `HeldSamus`, `Wraps`, own colours: the upper and lower halves `Wrapping` at their projected art origin, the chest piece `Lone` at its unrotated origin. Use the authored figures at those origins when this consumer moves. |
 | [weapons-projectiles](../weapons/weapons-projectiles.md) | `SamusShots` and `Bursts`, `Wraps`, own colours |
-| [boss-ceres-ridley](../boss/boss-ceres-ridley.md) | `ActorsDuringTurns` (the early draws, `LeavesOut` rows 0 to 223), his actor depth (the body, `SinksWithColumnCarry`, as each part origin is admitted by [BodyParts](../boss/boss-ceres-ridley.md#bodyparts)), `ActorsLast` (the late draws; the door `Parks` and `Capped` at a row 0 through 255); witnessed by its RP-order vectors |
-| [enemy-interactions](../enemy/enemy-interactions.md) | the shaft's picture: the stationary effects in `ActorShotsInFront`, the overlay and the vents at their actor depths, joined colours and art base; the [vent's same keyed figure](../boss/boss-ceres-ridley.md#puffreach) supplies pieces and local boxes; witnessed by the shaft's indexed actor picture |
+| [boss-ceres-ridley](../boss/boss-ceres-ridley.md) | `ActorsDuringTurns` (the early draws, `LeavesOut` rows 0 to 223), his actor depth (the body, `SinksCarryingColumn`, as each part origin is admitted by [BodyParts](../boss/boss-ceres-ridley.md#bodyparts)), `ActorsLast` (the late draws; the door `Parks` and `Capped` at a row 0 through 255); witnessed by its RP-order vectors |
+| [enemy-interactions](../enemy/enemy-interactions.md) | the shaft's picture: the stationary effects in `ActorShotsAhead`, the overlay and the vents at their actor depths, joined colours and art base; the [vent's same keyed figure](../boss/boss-ceres-ridley.md#puffreach) supplies pieces and local boxes; witnessed by the shaft's indexed actor picture |
 | [screens-blackout](../screens/screens-blackout.md) | the countdown and her held picture in the passage's order |
 
 ## Appending to a picture already being prepared

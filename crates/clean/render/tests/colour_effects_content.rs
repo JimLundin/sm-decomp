@@ -77,7 +77,7 @@ fn ending_cases() -> [ColourAdmissionCase; 4] {
 }
 
 fn row_cases() -> [ColourAdmissionCase; 4] {
-    use BrokenContent::{NoColours, NonShowRow, PastTheLastColour};
+    use BrokenContent::{NoColours, NonShowRow, PastLastColour};
 
     [
         ColourAdmissionCase {
@@ -96,7 +96,7 @@ fn row_cases() -> [ColourAdmissionCase; 4] {
             id: "C-program-past-palette",
             width: 255,
             steps: Vec::from([show(1, &[1, 2]), Step::End]),
-            expected: Err(PastTheLastColour),
+            expected: Err(PastLastColour),
         },
         ColourAdmissionCase {
             id: "C-program-maximum-shows",

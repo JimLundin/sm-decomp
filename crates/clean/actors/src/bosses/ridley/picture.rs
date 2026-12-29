@@ -162,7 +162,7 @@ impl HisPicture {
                 let origin = part_origin(place, part.offset)?;
                 Some(SpriteDrawRequest {
                     colours,
-                    clip: SpriteClip::SinksWithColumnCarry,
+                    clip: SpriteClip::SinksCarryingColumn,
                     ..SpriteDrawRequest::unclipped(
                         SpriteLayer::Actors(depth),
                         &part.figure,

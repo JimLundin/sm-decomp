@@ -70,7 +70,7 @@ impl ZebesState {
 
     fn planet_appears(&mut self, scene: &ZebesScene) {
         let shown = self.pictures;
-        self.view = CinematicView::ShipAndSprites;
+        self.view = CinematicView::ShipWithSprites;
         self.pictures = PlacedPictures::from_fn(|kind| match kind {
             ZebesPicture::Planet => Some(PictureMotion::placed(scene.planet.planet.anchor)),
             ZebesPicture::Stars(field) => Some(PictureMotion::placed(

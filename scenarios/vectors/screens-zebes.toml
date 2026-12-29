@@ -66,7 +66,7 @@ id = "R-planet"
 source = "recorded"
 entries = ["PlanetAppears", "GunshipAppears"]
 before = { stage = "Revealing", level = 15, block = 2, beat = 0 }
-after = { stage = "Caption", view = "ShipAndSprites", level = 15, block = 1, age = 0, pose = { angle = 32, zoom = 256, scroll = { x = 8388608, y = 4288151552 } } }
+after = { stage = "Caption", view = "ShipWithSprites", level = 15, block = 1, age = 0, pose = { angle = 32, zoom = 256, scroll = { x = 8388608, y = 4288151552 } } }
 output = { matrix = [181, 181, -181, 181], scroll = [128, -104] }
 
 [[vector]]
@@ -74,7 +74,7 @@ id = "C-planet"
 source = "constructed"
 entries = ["PlanetAppears"]
 before = { stage = "Revealing", level = 15, block = 2 }
-after = { stage = "Caption", view = "ShipAndSprites", age = 0, pictures = [["Planet", { position = { x = 7340032, y = 6422528 }, speed = 0 }], [{ Stars = "First" }, { position = { x = 1310720, y = 2162688 }, speed = 0 }], [{ Stars = "Second" }, { position = { x = 14352384, y = 2031616 }, speed = 0 }], [{ Stars = "Third" }, { position = { x = 1769472, y = 11599872 }, speed = 0 }], [{ Stars = "Fourth" }, { position = { x = 13959168, y = 11796480 }, speed = 0 }]] }
+after = { stage = "Caption", view = "ShipWithSprites", age = 0, pictures = [["Planet", { position = { x = 7340032, y = 6422528 }, speed = 0 }], [{ Stars = "First" }, { position = { x = 1310720, y = 2162688 }, speed = 0 }], [{ Stars = "Second" }, { position = { x = 14352384, y = 2031616 }, speed = 0 }], [{ Stars = "Third" }, { position = { x = 1769472, y = 11599872 }, speed = 0 }], [{ Stars = "Fourth" }, { position = { x = 13959168, y = 11796480 }, speed = 0 }]] }
 output = { events = [] }
 
 [[vector]]
@@ -108,8 +108,8 @@ id = "C-caption-holds"
 source = "constructed"
 entries = ["PlanetIsNamed"]
 subtitles = "WithJapanese"
-before = { stage = "Caption", view = "ShipAndSprites", level = 15, age = 7, pictures = [["English", { position = { x = 6553600, y = 11010048 }, speed = 0 }], ["Japanese", { position = { x = 6684672, y = 11862016 }, speed = 0 }]] }
-after = { stage = "Caption", view = "ShipAndSprites", level = 15, age = 8, pictures = [["English", { position = { x = 6553600, y = 11010048 }, speed = 0 }], ["Japanese", { position = { x = 6684672, y = 11862016 }, speed = 0 }]] }
+before = { stage = "Caption", view = "ShipWithSprites", level = 15, age = 7, pictures = [["English", { position = { x = 6553600, y = 11010048 }, speed = 0 }], ["Japanese", { position = { x = 6684672, y = 11862016 }, speed = 0 }]] }
+after = { stage = "Caption", view = "ShipWithSprites", level = 15, age = 8, pictures = [["English", { position = { x = 6553600, y = 11010048 }, speed = 0 }], ["Japanese", { position = { x = 6684672, y = 11862016 }, speed = 0 }]] }
 output = { events = [] }
 
 [[vector]]
@@ -186,7 +186,7 @@ output = { matrix = [1911, -1912, 1912, 1911], scroll = [-129, -65] }
 id = "R-hold-starts"
 source = "recorded"
 entries = ["ShipApproachesPlanet", "PlanetHolds"]
-before = { stage = "Leftward", view = "ShipAndSprites", pose = { angle = 224, zoom = 8208, scroll = { x = 4287963136, y = 4292165632 } } }
+before = { stage = "Leftward", view = "ShipWithSprites", pose = { angle = 224, zoom = 8208, scroll = { x = 4287963136, y = 4292165632 } } }
 after = { stage = "Still", view = "SpritesOnly", pose = { angle = 224, zoom = 8208, scroll = { x = 4287971328, y = 4292173824 } }, hold = 64 }
 
 [[vector]]
@@ -194,7 +194,7 @@ id = "C-short-hold"
 source = "constructed"
 entries = ["ShipApproachesPlanet", "PlanetHolds"]
 rules = { hold_frames = 3 }
-before = { stage = "Leftward", view = "ShipAndSprites", pose = { angle = 224, zoom = 8192, scroll = { x = 0, y = 0 } } }
+before = { stage = "Leftward", view = "ShipWithSprites", pose = { angle = 224, zoom = 8192, scroll = { x = 0, y = 0 } } }
 after = { stage = "Still", view = "SpritesOnly", pose = { angle = 224, zoom = 8192, scroll = { x = 8192, y = 8192 } }, hold = 3 }
 
 [[vector]]

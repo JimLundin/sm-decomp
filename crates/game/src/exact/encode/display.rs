@@ -306,7 +306,7 @@ impl ZebesDisplay {
                     main_screen: scenery(),
                 }
             }
-            ZebesView::ShipAndSprites => Self {
+            ZebesView::ShipWithSprites => Self {
                 background: AFFINE,
                 main_screen: scenery(),
             },
