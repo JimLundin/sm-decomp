@@ -55,7 +55,7 @@ impl Playback {
     }
 
     #[must_use]
-    pub const fn interrupted(&self) -> bool {
+    pub const fn is_interrupted(&self) -> bool {
         matches!(self.work, IntroWork::AwaitingRoom { .. })
     }
 
@@ -114,16 +114,20 @@ impl Playback {
             completed = Some(receipt(events, &mut timing_state.work)?);
             Ok(OpeningWorkReport::Intro(report))
         })
-        .map_err(|failure| match failure {
-            OpeningCutFailure::Scene(fault) => fault,
-            OpeningCutFailure::Opening(reason) => Fault::Opening(reason),
-        })?;
+        .map_err(opening_fault)?;
         self.scene.intro = timing_state.scene;
         self.work = timing_state.work;
         if let Some(report) = &completed {
             report.publish_colours(&mut self.scene.colours, None);
         }
         Ok(completed)
+    }
+}
+
+const fn opening_fault(failure: OpeningCutFailure<Fault>) -> Fault {
+    match failure {
+        OpeningCutFailure::Scene(fault) => fault,
+        OpeningCutFailure::Opening(reason) => Fault::Opening(reason),
     }
 }
 

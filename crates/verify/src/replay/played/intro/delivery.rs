@@ -399,7 +399,7 @@ pub(crate) fn run(
             let before = turn.previous;
             let active_controller = turn.controller;
             let delivery_state = delivery(&live, cut)?;
-            let admission = if delivery_state.interrupted() {
+            let admission = if delivery_state.is_interrupted() {
                 Admission::Restoring
             } else {
                 Admission::starting(cut, start)
