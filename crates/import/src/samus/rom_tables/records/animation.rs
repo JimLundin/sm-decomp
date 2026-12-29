@@ -50,6 +50,12 @@ pub enum Instruction {
     Loop,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DelayStep {
+    pub frame: AnimationFrame,
+    pub item: DelayItem,
+}
+
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum DelayItem {
     Delay(u8),
@@ -131,14 +137,16 @@ impl DelayList {
         self.bytes.get(frame.index()).copied()
     }
 
-    pub fn steps(&self) -> impl Iterator<Item = (AnimationFrame, DelayItem)> + '_ {
-        let mut at = 0_usize;
-        core::iter::from_fn(move || {
-            let frame = AnimationFrame(u16::try_from(at).ok()?);
-            let item = self.at(frame)?;
-            at = at.wrapping_add(item.size());
-            Some((frame, item))
+    pub fn steps(&self) -> impl Iterator<Item = DelayStep> + '_ {
+        core::iter::successors(self.step_at(0), |step| {
+            self.step_at(step.frame.index().wrapping_add(step.item.size()))
         })
+    }
+
+    fn step_at(&self, at: usize) -> Option<DelayStep> {
+        let frame = AnimationFrame(u16::try_from(at).ok()?);
+        let item = self.at(frame)?;
+        Some(DelayStep { frame, item })
     }
 
     #[must_use]
