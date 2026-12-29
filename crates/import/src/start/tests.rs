@@ -15,7 +15,7 @@ fn the_new_games_colour_row_is_her_row_of_sixteen_words() {
     let start = super::import(Lorom::new(&image)).unwrap();
     assert_eq!(start.her_row.0[3].bits(), 0x0103);
     assert_eq!(
-        super::import(Lorom::new(&image[..0x4000]))
+        super::import(Lorom::new(image.get(..0x4000).expect("a short image")))
             .err()
             .map(|error| error.why),
         Some(super::Why::Outside)

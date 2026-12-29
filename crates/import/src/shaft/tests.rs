@@ -47,7 +47,10 @@ fn station_assets_preserve_order_and_signed_coefficients() {
         shaft.platform,
         [[1, 2, 3, 4], [8, 7, 6, 5]].map(|row| row.map(PlatformTile))
     );
-    assert_eq!(shaft.overlay.0[0].0[0], [0, 1, 0, 0, 0, 0, 1, 0]);
+    assert_eq!(
+        shaft.overlay.0.first().expect("an overlay tile").0[0],
+        [0, 1, 0, 0, 0, 0, 1, 0]
+    );
     assert_eq!(
         import(Lorom::new(image.split_last().unwrap().1)),
         Err(Refused::new(

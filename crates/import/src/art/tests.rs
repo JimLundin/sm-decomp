@@ -33,7 +33,10 @@ fn sheets_read_two_plane_tiles_and_mode_7_pixels_in_picture_order() {
     let planar = low_rows.as_flattened();
     let read = Reader::new(Lorom::new(planar), "test planar tile");
     let picture = read.sheet(START, Depth::Two, 1).unwrap();
-    assert_eq!(picture.0[0].0[0], [1, 2, 0, 0, 0, 0, 0, 0]);
+    assert_eq!(
+        picture.0.first().expect("a planar tile").0[0],
+        [1, 2, 0, 0, 0, 0, 0, 0]
+    );
     assert_eq!(
         read.sheet(START, Depth::Four, 1),
         Err(read.refused(Why::Outside))
@@ -42,8 +45,14 @@ fn sheets_read_two_plane_tiles_and_mode_7_pixels_in_picture_order() {
     let chunky: Vec<u8> = (0..64).collect();
     let chunky_reader = Reader::new(Lorom::new(&chunky), "test Mode 7 tile");
     let chunky_picture = chunky_reader.sheet(START, Depth::Eight, 1).unwrap();
-    assert_eq!(chunky_picture.0[0].0[0], [0, 1, 2, 3, 4, 5, 6, 7]);
-    assert_eq!(chunky_picture.0[0].0[7], [56, 57, 58, 59, 60, 61, 62, 63]);
+    assert_eq!(
+        chunky_picture.0.first().expect("a Mode 7 tile").0[0],
+        [0, 1, 2, 3, 4, 5, 6, 7]
+    );
+    assert_eq!(
+        chunky_picture.0.first().expect("a Mode 7 tile").0[7],
+        [56, 57, 58, 59, 60, 61, 62, 63]
+    );
 }
 
 const fn whole_tiles(size: usize, tile_bytes: usize) -> Option<usize> {
@@ -60,7 +69,7 @@ fn sheets_accept_only_whole_tiles_at_each_depth() {
     for (depth, tile_bytes) in [(Depth::Two, 16), (Depth::Four, 32), (Depth::Eight, 64)] {
         for size in 0..=bytes.len() {
             assert_eq!(
-                sheet(&bytes[..size], depth).map(|tiles| tiles.0.len()),
+                sheet(bytes.get(..size).expect("a prefix"), depth).map(|tiles| tiles.0.len()),
                 whole_tiles(size, tile_bytes),
             );
         }

@@ -17,7 +17,12 @@ fn patch_checks_alignment_capacity_and_complete_tiles() {
         Err(read.refused(Why::Layout))
     );
     assert_eq!(
-        patch(read, 0x1820, &bytes[..31], FOREGROUND_TILES),
+        patch(
+            read,
+            0x1820,
+            bytes.get(..31).expect("a short patch"),
+            FOREGROUND_TILES
+        ),
         Err(read.refused(Why::Layout))
     );
     assert_eq!(

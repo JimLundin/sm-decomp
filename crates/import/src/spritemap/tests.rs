@@ -29,7 +29,7 @@ fn a_spritemap_requires_the_complete_declared_entries() {
     let image = [0x01, 0x00, 0x02, 0x00, 0x00, 0x21, 0x38];
     for size in 2..image.len() {
         assert_eq!(
-            load(Lorom::new(&image[..size]), at),
+            load(Lorom::new(image.get(..size).expect("a prefix")), at),
             Err(Refused::new("spritemap", crate::reader::Why::Outside))
         );
     }
