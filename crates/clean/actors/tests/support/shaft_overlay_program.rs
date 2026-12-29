@@ -478,7 +478,7 @@ fn place(row: &OverlayRow, trace: &OverlayTrace) -> StationActors {
     assert_eq!(
         overlay.map(|shown| shown.upload),
         if row.upload == Some(SpriteUpload::Upload) {
-            Some(OverlaySpriteUpload)
+            Some(OverlaySpriteUpload::Queued)
         } else {
             None
         }
