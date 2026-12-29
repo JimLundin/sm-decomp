@@ -255,13 +255,14 @@ fn shown_hatch(picture: &Publication<()>) -> Option<SpriteRef> {
 }
 
 fn baby_motion(state: &DiscoveryState) -> &str {
-    match state.baby.expect("the case leaves a baby").motion {
-        BabyMotion::Inside => "Inside",
-        BabyMotion::Rising { .. } => "Rising",
-        other @ (BabyMotion::Hovering { .. } | BabyMotion::Following { .. }) => {
-            panic!("unexpected baby motion {other:?}")
-        }
-    }
+    let motion = state.baby.expect("the case leaves a baby").motion;
+    let name = match motion {
+        BabyMotion::Inside => Some("Inside"),
+        BabyMotion::Rising { .. } => Some("Rising"),
+        BabyMotion::Hovering { .. } | BabyMotion::Following { .. } => None,
+    };
+    assert_ne!(name, None, "unexpected baby motion {motion:?}");
+    name.expect("unexpected baby motion")
 }
 
 fn effect_bank() -> EffectBank {

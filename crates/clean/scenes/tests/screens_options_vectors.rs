@@ -342,8 +342,9 @@ fn file_select_stage(name: &str) -> FileSelectStage {
 
 fn frame_end(vector: &Vector) -> FrameEnd {
     let finished = usize::from(vector.finished);
-    assert!(
-        vector.pressed.len() <= finished,
+    let unpressed = finished.checked_sub(vector.pressed.len());
+    assert_ne!(
+        unpressed, None,
         "{}: a list of buttons for each finished frame",
         vector.id
     );

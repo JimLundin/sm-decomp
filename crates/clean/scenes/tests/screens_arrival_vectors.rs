@@ -83,10 +83,11 @@ impl StateRow {
             Some(BarRow::NotBegun) => StatusBarWait::NotBegun,
             Some(BarRow::Pausing) => StatusBarWait::Pausing(self.paused.unwrap()),
         };
-        assert!(
-            self.paused.is_none() || self.bar == Some(BarRow::Pausing),
-            "paused is for a Pausing bar only"
-        );
+        let stray_pause = match self.bar {
+            Some(BarRow::Pausing) => None,
+            None | Some(BarRow::Up | BarRow::NotBegun) => self.paused,
+        };
+        assert_eq!(stray_pause, None, "paused is for a Pausing bar only");
         ArrivalState {
             stage: self.stage,
             brightness: self.screen.at(self.level),
@@ -181,7 +182,7 @@ struct OutputRow {
     start: Option<StartOutRow>,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct StartOutRow {
     place: Pair<Px>,
@@ -199,7 +200,7 @@ enum Others {
     Goal,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
 enum GoalAfter {
     Kept,
@@ -419,10 +420,10 @@ fn run_begins(vector: &Vector, begins: &BeginsRow) -> Vec<String> {
             &expected_goal,
         ))
         .collect();
-    assert!(
-        output.arrives.is_none() && output.status_bar.is_none() && output.now.is_none(),
-        "the new game's beginning reports only its start"
-    );
+    let only_start = "the new game's beginning reports only its start";
+    assert_eq!(output.arrives, None, "{only_start}");
+    assert_eq!(output.status_bar, None, "{only_start}");
+    assert_eq!(output.now.as_ref().map(Vec::len), None, "{only_start}");
     wrong
 }
 
@@ -446,9 +447,10 @@ fn run_frame(vector: &Vector, mut state: ArrivalState) -> Vec<String> {
     let state_wrong = state_mismatches(state, vector.after.state(), &report);
     let output = vector.output.as_ref();
     if let Some(o) = output {
-        assert!(o.start.is_none(), "start is for begins only");
-        assert!(
-            !matches!(o.goal, Some(GoalAfter::Kept)) || o.goal_at.is_none(),
+        assert_eq!(o.start, None, "start is for begins only");
+        assert_eq!(
+            o.goal.as_ref().and(o.goal_at.as_ref()).map(Vec::len),
+            None,
             "a goal kept lists no goal colour"
         );
     }

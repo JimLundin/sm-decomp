@@ -155,8 +155,9 @@ fn is_stage_named(stage: TitleStage, expected: &str) -> bool {
 }
 
 fn frame_end(vector: &Vector) -> FrameEnd {
-    assert!(
-        vector.pressed.len() <= vector.finished,
+    let unpressed = vector.finished.checked_sub(vector.pressed.len());
+    assert_ne!(
+        unpressed, None,
         "{}: more presses than finished frames",
         vector.id
     );
