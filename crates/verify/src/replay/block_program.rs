@@ -149,11 +149,11 @@ fn step_still(
             &Rules::default(),
             content,
             Frame {
-                requests,
+                requests: requests.to_vec(),
                 moving: types::Set::default(),
                 run: Run::Runs,
                 view: View(Pair { x: 0, y: 0 }),
-                others,
+                others: others.clone(),
             },
         )
         .unwrap()

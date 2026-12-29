@@ -354,11 +354,7 @@ impl OrdinaryRoom for OrdinaryReceivers {
         )
     }
 
-    fn blocks(
-        &mut self,
-        candidate: &mut Candidate,
-        _: tilemap::Frame<'_>,
-    ) -> Result<Screens, Refused> {
+    fn blocks(&mut self, candidate: &mut Candidate, _: tilemap::Frame) -> Result<Screens, Refused> {
         self.visit(Visit::Blocks, None)?;
         Ok(candidate.screens.clone())
     }

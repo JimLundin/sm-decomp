@@ -1688,11 +1688,11 @@ fn run_frame(
     start_room(state, current);
     let requests: Vec<Request> = current.requests.iter().flatten().map(request).collect();
     let given = Frame {
-        requests: &requests,
+        requests,
         moving: current.moving.iter().flatten().copied().collect(),
         run: current.run.unwrap_or(Run::Runs),
         view: BLOCKS_VIEW,
-        others: &others,
+        others,
     };
     state
         .step(rules, content, given)
@@ -1961,11 +1961,11 @@ fn run_drawing_frame(
     };
     let unchanged = state.clone();
     let given = Frame {
-        requests: &[],
+        requests: Vec::new(),
         moving: Set::default(),
         run: Run::Runs,
         view: View(frame.view.pair()),
-        others: &run.others,
+        others: run.others.clone(),
     };
     let drawn = state.step(rules, &run.content, given);
     if drawn.is_err() {

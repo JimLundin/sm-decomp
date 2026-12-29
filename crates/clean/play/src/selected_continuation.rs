@@ -70,7 +70,7 @@ pub trait OrdinaryRoom {
     fn blocks(
         &mut self,
         candidate: &mut Self::Candidate,
-        frame: Frame<'_>,
+        frame: Frame,
     ) -> Result<Screens, Self::Refusal>;
     fn completed_camera_subject(&self, candidate: &Self::Candidate) -> Option<Self::CameraSubject>;
     fn held_camera_subject(&self, candidate: &Self::Candidate) -> Self::CameraSubject;
@@ -167,11 +167,11 @@ fn ordinary_camera<R: OrdinaryRoom>(
     let Wrapping(x) = previous.x.pixel();
     let Wrapping(y) = previous.y.pixel();
     let frame = Frame {
-        requests: &requests,
+        requests,
         moving: Set::default(),
         run: room.block_opportunity(),
         view: View(Pair { x, y }),
-        others: &OtherParts {
+        others: OtherParts {
             transfers_before: 0,
             draws: Vec::new(),
         },
