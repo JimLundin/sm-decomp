@@ -90,6 +90,13 @@ enum Maybe<T> {
     Value(T),
 }
 
+fn value_mut<T>(maybe: &mut Maybe<T>) -> Option<&mut T> {
+    match maybe {
+        Maybe::Value(value) => Some(value),
+        Maybe::Word(_) => None,
+    }
+}
+
 fn none<T>() -> Maybe<T> {
     Maybe::Word("none".to_owned())
 }
@@ -660,9 +667,7 @@ impl Mismatches {
         expected: Option<&T>,
         actual: Option<&T>,
     ) {
-        if let Some(wanted) = expected
-            && Some(wanted) != actual
-        {
+        if let Some(wanted) = expected.filter(|&wanted| Some(wanted) != actual) {
             self.found
                 .push(format!("{field}: expected {wanted:?}, got {actual:?}"));
         }
@@ -671,8 +676,10 @@ impl Mismatches {
 
 fn expected_brain(expected: &StateDoc) -> Option<Maybe<BrainDoc>> {
     let mut brain = expected.brain.clone();
-    if let Some(Maybe::Value(doc)) = &mut brain
-        && matches!(doc.phase.as_str(), "endures" | "shaking")
+    if let Some(doc) = brain
+        .as_mut()
+        .and_then(value_mut)
+        .filter(|doc| matches!(doc.phase.as_str(), "endures" | "shaking"))
     {
         let _ = doc.progress.get_or_insert(0);
     }
@@ -726,9 +733,7 @@ impl Mismatches {
             actual.ring_hit.as_ref(),
         );
         let cue = actual.cue;
-        if let Some(expected_cue) = expected.cue
-            && !expected_cue.is_satisfied_by(cue)
-        {
+        if let Some(expected_cue) = expected.cue.filter(|wanted| !wanted.is_satisfied_by(cue)) {
             self.found
                 .push(format!("cue: expected {expected_cue:?}, got {cue:?}"));
         }

@@ -2724,15 +2724,14 @@ struct ScenarioCheckpoint {
 
 impl Case {
     fn check_source(&self) -> Result<(), String> {
-        if let Source::Recorded { row, cut } = Source::read(&self.source)?
-            && !matches!(self.operation, Operation::Created { .. })
-        {
-            Err(format!(
+        match (Source::read(&self.source)?, &self.operation) {
+            (Source::Recorded { .. }, Operation::Created { .. }) | (Source::Constructed, _) => {
+                Ok(())
+            }
+            (Source::Recorded { row, cut }, _) => Err(format!(
                 "{}: recorded source {row}:{cut} outside the created vectors",
                 self.id
-            ))
-        } else {
-            Ok(())
+            )),
         }
     }
 

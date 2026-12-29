@@ -474,9 +474,7 @@ struct Failures {
 
 impl Failures {
     fn check<T: PartialEq + Debug + Copy>(&mut self, what: &str, expected: Option<T>, actual: T) {
-        if let Some(wanted) = expected
-            && wanted != actual
-        {
+        if let Some(wanted) = expected.filter(|&wanted| wanted != actual) {
             self.found
                 .push(format!("{what}: expected {wanted:?}, got {actual:?}"));
         }

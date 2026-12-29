@@ -772,14 +772,15 @@ fn after(
     let show = door
         .presentation(program)
         .expect("an admitted door presentation");
-    if let &[offer] = sounds {
-        let result = support::effects::resolve(offer, CueId::Door);
-        assert_eq!(
-            (result.queue, result.allowance.cues()),
-            (SoundGroup::Contact, 6)
-        );
-    } else {
-        assert_eq!(sounds.len(), 0, "unexpected additional Door offers");
+    match sounds {
+        &[offer] => {
+            let result = support::effects::resolve(offer, CueId::Door);
+            assert_eq!(
+                (result.queue, result.allowance.cues()),
+                (SoundGroup::Contact, 6)
+            );
+        }
+        _ => assert_eq!(sounds.len(), 0, "unexpected additional Door offers"),
     }
     let PhaseRow { phase, step, wait } = phase_row(show.phase, door.cursor.hold.get());
     After {
