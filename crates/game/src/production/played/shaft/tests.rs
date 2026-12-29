@@ -119,7 +119,7 @@ fn levelled_beacon_content() -> Content {
         content(),
         data::assets::actors::BeaconColours {
             sets: [1, 2, 3, 4, 5, 6, 7, 8]
-                .map(|level| [data::assets::art::Colour::new(level).unwrap(); 6]),
+                .map(|level| std::array::repeat(data::assets::art::Colour::new(level).unwrap())),
         },
     )
 }
@@ -192,44 +192,46 @@ struct ShaftObservation {
     brightening: crate::production::played::State,
 }
 
+fn faded(content: &Content, phase: rooms::doors::Phase) -> ShaftObservation {
+    let mut shaft = state(Vec::new());
+    crate::production::played::tests::set_station_head(
+        &mut shaft.station.actors,
+        &actors::population::roster::HeadActor::Lights,
+    );
+    shaft
+        .passage
+        .replace_doors(crate::production::played::tests::doors_at(phase));
+    let outputs = play_with(
+        (&mut shaft, &mut crate::production::played::tests::clock()),
+        content,
+        types::Buttons::default(),
+        Stage::Calm,
+    )
+    .unwrap();
+    ShaftObservation {
+        shown: outputs.station.lights.and_then(|lights| lights.beacon),
+        brightening: shaft,
+    }
+}
+
 #[test]
 fn the_beacon_shows_before_the_fade_in_takes_its_step_and_not_once_the_fade_out_has() {
+    let seven = data::assets::art::Colour::new(7).unwrap();
     let content = beacon_content(
         content(),
         data::assets::actors::BeaconColours {
-            sets: [[data::assets::art::Colour::new(7).unwrap(); 6]; 8],
+            sets: std::array::repeat(std::array::repeat(seven)),
         },
     );
-    let fading = |phase| {
-        let mut shaft = state(Vec::new());
-        crate::production::played::tests::set_station_head(
-            &mut shaft.station.actors,
-            &actors::population::roster::HeadActor::Lights,
-        );
-        shaft
-            .passage
-            .replace_doors(crate::production::played::tests::doors_at(phase));
-        let outputs = play_with(
-            (&mut shaft, &mut crate::production::played::tests::clock()),
-            &content,
-            types::Buttons::default(),
-            Stage::Calm,
-        )
-        .unwrap();
-        ShaftObservation {
-            shown: outputs.station.lights.and_then(|lights| lights.beacon),
-            brightening: shaft,
-        }
-    };
     let first = data::assets::actors::BeaconColours::FIRST;
     let ShaftObservation { shown, brightening } =
-        fading(rooms::doors::Phase::Brightening(FadeTime::START));
+        faded(&content, rooms::doors::Phase::Brightening(FadeTime::START));
     assert_ne!(shown, None, "shown must not be None");
     assert_eq!(brightening.palette.current.0[first].bits(), 7);
     let ShaftObservation {
         shown: darkened,
         brightening: darkening,
-    } = fading(rooms::doors::Phase::Darkening(FadeTime::START));
+    } = faded(&content, rooms::doors::Phase::Darkening(FadeTime::START));
     assert_eq!(darkened, None);
     assert_eq!(darkening.palette.current.0[first], render::Colour::BLACK);
 }

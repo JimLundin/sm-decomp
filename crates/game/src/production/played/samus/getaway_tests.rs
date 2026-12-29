@@ -119,18 +119,18 @@ fn the_pass_keeps_ordinary_travel_and_the_next_turn_reads_the_completed_position
     assert_eq!(ordinary.movement.getaway, Getaway::Travelling(Side::Left));
 }
 
+const TERRAIN_WIDTH: u8 = 16;
+
+const fn corner_cell(cell: u8) -> CellKind {
+    if cell / TERRAIN_WIDTH >= 6 || cell % TERRAIN_WIDTH == 4 {
+        CellKind::Solid
+    } else {
+        CellKind::Air
+    }
+}
+
 fn corner_terrain() -> MovementWorld {
-    let width: u8 = 16;
-    crate::production::tests::terrain(
-        width,
-        (0..128).map(|cell| {
-            if cell / width >= 6 || cell % width == 4 {
-                CellKind::Solid
-            } else {
-                CellKind::Air
-            }
-        }),
-    )
+    crate::production::tests::terrain(TERRAIN_WIDTH, Vec::from_iter((0..128).map(corner_cell)))
 }
 
 fn getaway_radii(previous: player::pose::Pose) -> crate::production::MovementContent {
@@ -227,8 +227,19 @@ fn assert_others_kept(first: &Outcome, previous: player::pose::Pose) {
 fn adjusted_push(fixture: &GetawayFixture, her: &player::State) -> player::State {
     let inputs = tests::inputs(button::RIGHT);
     let mut adjusted = her.clone();
-    let mut adjusted_rules = fixture.rules.clone();
-    adjusted_rules.movement.push.step = types::px(Wrapping(3));
+    let rules = fixture.rules.clone();
+    let movement = rules.movement;
+    let push = movement.push;
+    let adjusted_rules = Rules {
+        movement: player::movement::MovementRules {
+            push: player::movement::rules::Limits {
+                step: types::px(Wrapping(3)),
+                ..push
+            },
+            ..movement
+        },
+        ..rules
+    };
     let _ = step_getaway(
         &mut adjusted,
         (&inputs, NO_PASS, fixture.room.as_ref().unwrap()),
@@ -249,26 +260,34 @@ fn assert_released(
     resumed: &mut player::State,
     floor_y: types::Fixed,
 ) {
-    for _ in 0..5 {
-        let direct = fixture.advance_right(her);
-        assert_eq!(fixture.advance_right(resumed), direct);
-        assert_eq!(resumed, her);
-        if her.movement.getaway == Getaway::Idle {
-            assert_eq!(her.movement.position.x.pixel(), Wrapping(85));
-            assert_eq!(her.movement.position.y, floor_y);
-            assert_eq!(her.movement.run.speed, ZERO);
-            assert_eq!(her.movement.vertical.speed, ZERO);
-            assert_eq!(direct.travelled[Direction::Down].0, ZERO);
-            assert_eq!(direct.travelled[Direction::Left].0, leftward(1));
-            assert_eq!(her.travelled.travels, direct.travelled);
-            assert_ne!(
-                fixture.advance_right(her).deferred_motion,
-                direct.deferred_motion
-            );
-            return;
-        }
+    let direct = (0..5)
+        .find_map(|_| released_step(fixture, her, resumed))
+        .expect("the solid wall must release the shove");
+    assert_eq!(her.movement.position.x.pixel(), Wrapping(85));
+    assert_eq!(her.movement.position.y, floor_y);
+    assert_eq!(her.movement.run.speed, ZERO);
+    assert_eq!(her.movement.vertical.speed, ZERO);
+    assert_eq!(direct.travelled[Direction::Down].0, ZERO);
+    assert_eq!(direct.travelled[Direction::Left].0, leftward(1));
+    assert_eq!(her.travelled.travels, direct.travelled);
+    assert_ne!(
+        fixture.advance_right(her).deferred_motion,
+        direct.deferred_motion
+    );
+}
+
+fn released_step(
+    fixture: &GetawayFixture,
+    her: &mut player::State,
+    resumed: &mut player::State,
+) -> Option<Outcome> {
+    let direct = fixture.advance_right(her);
+    assert_eq!(fixture.advance_right(resumed), direct);
+    assert_eq!(resumed, her);
+    match her.movement.getaway {
+        Getaway::Idle => Some(direct),
+        Getaway::Pending | Getaway::Travelling(_) => None,
     }
-    panic!("the solid wall must release the shove");
 }
 
 #[test]
@@ -278,21 +297,7 @@ fn a_missing_recoil_clip_leaves_the_pending_turn_and_its_appearance_intact() {
     let saved = her.clone();
     let inputs = tests::inputs(button::LEFT);
     let fixture = GetawayFixture::new();
-    let figure = her.figure;
-    let appearance = crate::production::AppearanceContent::new(
-        Vec::from([crate::production::FigureClip {
-            figure,
-            clip: fixture.content.appearance.get(figure).unwrap().clone(),
-        }]),
-        player::appearance::Paces {
-            plain: player::appearance::Pace(Vec::new()),
-            boosted: enum_map::EnumMap::from_array(std::array::repeat(player::appearance::Pace(
-                Vec::new(),
-            ))),
-        },
-        crate::production::pulse_colours(&data::assets::samus::palettes::SamusPalettes::default()),
-    )
-    .unwrap();
+    let appearance = only_appearance(&fixture, her.figure);
     let fault = step_getaway(
         &mut her,
         (&inputs, NO_PASS, &empty_world()),
@@ -313,6 +318,26 @@ fn a_missing_recoil_clip_leaves_the_pending_turn_and_its_appearance_intact() {
         "the step must be accepted"
     );
     assert_eq!(her.movement.getaway, Getaway::Travelling(Side::Left));
+}
+
+fn only_appearance(
+    fixture: &GetawayFixture,
+    figure: player::appearance::Figure,
+) -> crate::production::AppearanceContent {
+    crate::production::AppearanceContent::new(
+        Vec::from([crate::production::FigureClip {
+            figure,
+            clip: fixture.content.appearance.get(figure).unwrap().clone(),
+        }]),
+        player::appearance::Paces {
+            plain: player::appearance::Pace(Vec::new()),
+            boosted: enum_map::EnumMap::from_array(std::array::repeat(player::appearance::Pace(
+                Vec::new(),
+            ))),
+        },
+        crate::production::pulse_colours(&data::assets::samus::palettes::SamusPalettes::default()),
+    )
+    .unwrap()
 }
 
 fn running_start() -> player::State {
@@ -377,16 +402,19 @@ const fn recoiling_figure() -> player::appearance::Figure {
     }
 }
 
+const fn seventh_column_cell(cell: u8) -> CellKind {
+    if cell % TERRAIN_WIDTH == 7 {
+        CellKind::Solid
+    } else {
+        CellKind::Air
+    }
+}
+
 fn seventh_column_wall() -> MovementWorld {
-    let width: u8 = 16;
-    let cells = (0..128).map(|cell| {
-        if cell % width == 7 {
-            CellKind::Solid
-        } else {
-            CellKind::Air
-        }
-    });
-    crate::production::tests::terrain(width, cells)
+    crate::production::tests::terrain(
+        TERRAIN_WIDTH,
+        Vec::from_iter((0..128).map(seventh_column_cell)),
+    )
 }
 
 #[test]

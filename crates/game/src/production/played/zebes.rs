@@ -238,6 +238,16 @@ impl State {
     }
 }
 
+fn placed_piece(
+    entry: data::spritemap::SpritemapEntry,
+    intent: scenes::zebes::SpriteDraw,
+) -> Option<render::sprite::SpritePiece> {
+    let piece = entry.wrapping_piece()?;
+    let point = intent.piece_position(piece.offset);
+    let offset = PieceOffset::from_plane(point.x, point.y);
+    Some(render::sprite::SpritePiece { offset, ..piece })
+}
+
 fn append_picture(
     batch: &mut NmiBatch,
     map: &Spritemap,
@@ -248,12 +258,7 @@ fn append_picture(
         .ok()
         .and_then(SpriteColourRow::new)
         .ok_or(Fault::Sprite)?;
-    let pieces = map.entries.iter().map(|entry| {
-        let piece = entry.wrapping_piece()?;
-        let point = intent.piece_position(piece.offset);
-        let offset = PieceOffset::from_plane(point.x, point.y);
-        Some(render::sprite::SpritePiece { offset, ..piece })
-    });
+    let pieces = map.entries.iter().map(|&entry| placed_piece(entry, intent));
     let figure = SpriteFigure::new(Option::from_iter(pieces).ok_or(Fault::Sprite)?, Vec::new())
         .ok_or(Fault::Sprite)?;
     let request = SpriteDrawRequest {

@@ -466,7 +466,7 @@ fn tilted_flyby() -> actors::bosses::ridley::flyby::GetawayView {
             matrix: [12, 3, -3, 12],
         },
         zoom: FlybyZoom::new(0).unwrap(),
-        body_colours: [render::Colour::BLACK; 15],
+        body_colours: std::array::repeat(render::Colour::BLACK),
         baby_look: types::Picture::new(0),
         wing_look: None,
     }

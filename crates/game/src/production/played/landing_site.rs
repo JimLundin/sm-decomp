@@ -138,56 +138,41 @@ impl State {
         } = loader;
         content.validate().map_err(|_| Fault::Content)?;
         let supplied = model_content(content)?;
-        let Begun { mut load, crateria } = match self {
-            Self::Pending(carried) => Begun {
-                load: pending(carried, destination, video)?,
-                crateria: carried.maps.crateria,
-            },
-            Self::Begun(begun) => Begun {
-                load: begun.load.clone(),
-                crateria: begun.crateria,
-            },
-        };
+        let Begun { mut load, crateria } = self.current_load(destination, video)?;
         let stored = stored(&crateria);
         let Opening::Began { hud, view } =
             rooms::landing_load::open(&mut load, &Rules::reference(), &supplied, &stored)
         else {
             return Err(Fault::Work);
         };
-        if load.selection.area != types::Area::Crateria {
-            return Err(Fault::Carried);
-        }
-        let background = room::StandardBackground::prepare(
-            &content.background,
-            tiles::upload_page(hud.destination),
-            hud.accepted,
-        )
-        .ok_or(Fault::Content)?;
+        in_crateria(&load)?;
+        let background = landing_background(content, hud)?;
         progress(&mut load, &supplied, bytes)?;
         let mut live = video.committed;
         let mut next = video.batch.registers;
         let display = display::write_landing(&mut live, &mut next, view).ok_or(Fault::Carried)?;
-        let fixed = colours::fixed(load.colours.backdrop);
-        if colours::queued(fixed, video.batch.fixed_colour) != Ok(load.colours.queued) {
-            return Err(Fault::Carried);
-        }
-
+        let fixed = queued_fixed(&load, video)?;
         let _ = shared_random::advance_random(random);
-        let colour_math = live.colour_math;
-        let registers = crate::state::video::Registers {
-            colour_math: crate::state::video::ColourMath {
-                fixed,
-                ..colour_math
-            },
-            ..live
-        };
-        video.install_landing_display(registers, next);
+        video.install_landing_display(landing_registers(live, fixed), next);
         background.install(video, display::RoomDisplay::Encode);
         *self = Self::Begun(Box::new(Begun {
             load: LandingLoadState { display, ..load },
             crateria,
         }));
         Ok(())
+    }
+
+    fn current_load(&self, destination: NamedStart, video: &Video) -> Result<Begun, Fault> {
+        match self {
+            Self::Pending(carried) => Ok(Begun {
+                load: pending(carried, destination, video)?,
+                crateria: carried.maps.crateria,
+            }),
+            Self::Begun(begun) => Ok(Begun {
+                load: begun.load.clone(),
+                crateria: begun.crateria,
+            }),
+        }
     }
 
     #[must_use]
@@ -292,6 +277,52 @@ fn model_content(content: &Graphics) -> Result<LandingContent, Fault> {
         readable_sprites: tiles::word_bytes(words).ok_or(Fault::Content)?,
         fills: EnumMap::from_array([fills.top_band, fills.first_blank, fills.second_blank]),
     })
+}
+
+fn in_crateria(load: &LandingLoadState) -> Result<(), Fault> {
+    if load.selection.area == types::Area::Crateria {
+        Ok(())
+    } else {
+        Err(Fault::Carried)
+    }
+}
+
+fn landing_background(
+    content: &Graphics,
+    hud: rooms::landing_load::Upload,
+) -> Result<room::StandardBackground, Fault> {
+    room::StandardBackground::prepare(
+        &content.background,
+        tiles::upload_page(hud.destination),
+        hud.accepted,
+    )
+    .ok_or(Fault::Content)
+}
+
+fn queued_fixed(
+    load: &LandingLoadState,
+    video: &Video,
+) -> Result<crate::state::video::FixedColour, Fault> {
+    let fixed = colours::fixed(load.colours.backdrop);
+    if colours::queued(fixed, video.batch.fixed_colour) == Ok(load.colours.queued) {
+        Ok(fixed)
+    } else {
+        Err(Fault::Carried)
+    }
+}
+
+const fn landing_registers(
+    live: crate::state::video::Registers,
+    fixed: crate::state::video::FixedColour,
+) -> crate::state::video::Registers {
+    let colour_math = live.colour_math;
+    crate::state::video::Registers {
+        colour_math: crate::state::video::ColourMath {
+            fixed,
+            ..colour_math
+        },
+        ..live
+    }
 }
 
 fn pending(

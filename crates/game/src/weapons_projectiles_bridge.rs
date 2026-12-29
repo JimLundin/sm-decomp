@@ -295,11 +295,12 @@ const fn flight_clip(heading: FiringDirection) -> projectiles::ClipId {
 fn model_offsets(
     values: &EnumMap<FiringDirection, projectile::Offset>,
 ) -> EnumMap<FiringDirection, projectiles::Offset> {
-    EnumMap::from_fn(|heading| {
-        let offset = values[heading];
-        projectiles::Offset {
-            x: i64::from(offset.x),
-            y: i64::from(offset.y),
-        }
-    })
+    EnumMap::from_array(values.as_array().map(model_offset))
+}
+
+fn model_offset(offset: projectile::Offset) -> projectiles::Offset {
+    projectiles::Offset {
+        x: i64::from(offset.x),
+        y: i64::from(offset.y),
+    }
 }

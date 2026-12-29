@@ -127,7 +127,7 @@ fn room() -> passage::Room {
         blocks: tilemap::State {
             cells: terrain_cells(
                 16,
-                std::iter::repeat_n(types::room_cell::CellKind::Air, 256),
+                Vec::from_iter(std::iter::repeat_n(types::room_cell::CellKind::Air, 256)),
             ),
             places: tilemap::Places::default(),
             screens: crate::production::tests::screens(),
@@ -931,10 +931,11 @@ fn with_floor(start: State) -> State {
     let blocks = room.blocks;
     let cells = terrain_cells(
         16,
-        std::iter::repeat_n(types::room_cell::CellKind::Air, 16 * 8).chain(std::iter::repeat_n(
-            types::room_cell::CellKind::Solid,
-            16 * 8,
-        )),
+        Vec::from_iter(
+            std::iter::repeat_n(types::room_cell::CellKind::Air, 16 * 8).chain(
+                std::iter::repeat_n(types::room_cell::CellKind::Solid, 16 * 8),
+            ),
+        ),
     );
     State {
         passage: passage::State {

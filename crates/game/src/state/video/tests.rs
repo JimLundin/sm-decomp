@@ -13,7 +13,7 @@ impl Memory {
     fn with_words(vram: Vec<u16>) -> Self {
         Self {
             vram,
-            cgram: [CgramWord::default(); CGRAM_COLOURS],
+            cgram: std::array::repeat(CgramWord::default()),
             oam: Oam::default(),
         }
     }

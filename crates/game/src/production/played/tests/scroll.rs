@@ -11,7 +11,7 @@ use crate::production::{
 use ::camera::{RememberedPosition, ViewPosition};
 use actors::shaft::pad::PadAndCover;
 use core::num::Wrapping;
-use data::assets::art::{TILE_SIDE, Tile};
+use data::assets::art::Tile;
 use rooms::loader::{RoomPlan, VersionPlan};
 use session::progress::Progress;
 use tilemap::{Place, Placement, Run, ScreenChange, ScreensAtStart, Touched};
@@ -47,7 +47,10 @@ impl GridExtent {
     fn air(self) -> tilemap::RoomCells {
         terrain_cells(
             self.width,
-            std::iter::repeat_n(types::room_cell::CellKind::Air, self.cells),
+            Vec::from_iter(std::iter::repeat_n(
+                types::room_cell::CellKind::Air,
+                self.cells,
+            )),
         )
     }
 }
@@ -678,7 +681,7 @@ fn smaller_grid(content: super::Content, id: rooms::loader::RoomId) -> super::Co
         .sets
         .push(data::assets::tilesets::Tileset {
             sheet: data::assets::art::TileSheet(Vec::from_iter(std::iter::repeat_n(
-                Tile([[1; TILE_SIDE]; TILE_SIDE]),
+                Tile(std::array::repeat(std::array::repeat(1))),
                 192,
             ))),
             ..data::assets::tilesets::Tileset::default()
