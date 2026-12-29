@@ -356,9 +356,9 @@ struct ReplacementRow {
 }
 
 #[derive(Serialize)]
-struct FigureInput<'a> {
-    pieces: &'a [SpritePiece],
-    contact_boxes: &'a [[i16; 4]],
+struct FigureInput {
+    pieces: Vec<SpritePiece>,
+    contact_boxes: Vec<[i16; 4]>,
 }
 
 impl FigureRow {
@@ -389,8 +389,8 @@ impl BoxRow {
             self.bounds
         );
         let encoded = FigureInput {
-            pieces,
-            contact_boxes: &[self.bounds],
+            pieces: pieces.to_vec(),
+            contact_boxes: Vec::from([self.bounds]),
         };
         let decoded_figure = decode::<SpriteFigure>(&encoded).ok();
         let expected =
