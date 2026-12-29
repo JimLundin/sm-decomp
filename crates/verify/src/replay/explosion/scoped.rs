@@ -288,31 +288,13 @@ pub(crate) fn actual(
     };
     let scene = &station.model.scene;
     let stage = Stage::carried(scene.stage);
-    let dark = match scene.stage {
-        ExplosionStage::Pending(left) => left.get(),
-        ExplosionStage::WaitingForMusic
-        | ExplosionStage::Revealing
-        | ExplosionStage::Station
-        | ExplosionStage::Departing
-        | ExplosionStage::Holding(_)
-        | ExplosionStage::Dimming
-        | ExplosionStage::Complete => 0,
-    };
+    let dark = pending_dark(scene.stage);
     let requests: Vec<Request> = output
         .into_iter()
         .flat_map(|observed| &observed.scene.events)
         .filter_map(colour_request)
         .collect();
-    let drawn = match output {
-        Some(observed) => draw_observations(&observed.scene.draws, &content.scene)?,
-        None => draw_observations(
-            &content
-                .scene
-                .held_draws(scene)
-                .map_err(|_| data_failure(None, "held station draws"))?,
-            &content.scene,
-        )?,
-    };
+    let drawn = scoped_draws(output, content, scene)?;
     let draws_published = match output.map(|observed| observed.scene.picture.as_ref()) {
         Some(Some(_)) => Publication::HandedOver,
         Some(None) | None => Publication::Held,
@@ -332,4 +314,34 @@ pub(crate) fn actual(
         }
         .observation()?,
     ]))
+}
+
+const fn pending_dark(stage: ExplosionStage) -> u8 {
+    match stage {
+        ExplosionStage::Pending(left) => left.get(),
+        ExplosionStage::WaitingForMusic
+        | ExplosionStage::Revealing
+        | ExplosionStage::Station
+        | ExplosionStage::Departing
+        | ExplosionStage::Holding(_)
+        | ExplosionStage::Dimming
+        | ExplosionStage::Complete => 0,
+    }
+}
+
+fn scoped_draws(
+    output: Option<&Output>,
+    content: &Station,
+    scene: &scenes::explosion::state::ExplosionState,
+) -> Result<Vec<DrawObservation>, Outcome> {
+    match output {
+        Some(observed) => draw_observations(&observed.scene.draws, &content.scene),
+        None => draw_observations(
+            &content
+                .scene
+                .held_draws(scene)
+                .map_err(|_| data_failure(None, "held station draws"))?,
+            &content.scene,
+        ),
+    }
 }

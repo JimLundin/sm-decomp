@@ -109,10 +109,9 @@ enum Absent {
     None,
 }
 
-#[derive(Clone, Copy)]
-pub(crate) struct Origin<'a> {
-    pub pin: &'a str,
-    pub wram: &'a [u8],
+pub(crate) struct Origin {
+    pub pin: String,
+    pub wram: Vec<u8>,
 }
 
 struct HudCursor {
@@ -154,7 +153,7 @@ pub(crate) fn load(
     file: &FixtureFile,
     native: &Path,
     window: &Window<'_>,
-    origin: Origin<'_>,
+    origin: &Origin,
 ) -> Result<Vec<FrameInputs>, Outcome> {
     let Origin {
         pin: origin_pin,

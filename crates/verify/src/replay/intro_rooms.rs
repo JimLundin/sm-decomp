@@ -83,7 +83,8 @@ fn consecutive_video(
 fn latched_press(seed: &FrameRecord, starting_room: intro_rooms::Start) -> Result<(), Outcome> {
     if starting_room == intro_rooms::Start::Fight {
         let latch = Controller::seeded(&seed.wram)?;
-        if polled(seed) && latch.held == seed.pad.0 && latch.pressed != 0 {
+        let oracle_record::Pad(pad) = seed.pad;
+        if polled(seed) && latch.held == pad && latch.pressed != 0 {
             Ok(())
         } else {
             Err(data_failure(Some(seed.index), "intro fight latched press"))
