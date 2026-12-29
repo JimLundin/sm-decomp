@@ -173,7 +173,7 @@ fn hud_inputs(
     FrameInputs {
         frame: clock.count,
         stock_at_start: hud.stock_at_start,
-        moved_by: if state.elevator_locked() {
+        moved_by: if state.is_elevator_locked() {
             MovedBy::Elevator
         } else {
             MovedBy::Player

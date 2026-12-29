@@ -8,12 +8,12 @@ pub enum Cut {
 }
 
 impl Cut {
-    pub(crate) const fn finished(self) -> bool {
+    pub(crate) const fn is_finished(self) -> bool {
         matches!(self, Self::Finished)
     }
 
     pub(crate) fn finished_frames(self) -> u8 {
-        u8::from(self.finished())
+        u8::from(self.is_finished())
     }
 }
 
