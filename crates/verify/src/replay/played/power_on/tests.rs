@@ -937,37 +937,59 @@ fn discovery_entry_cuts(first: u64, cut: u64) -> Option<Vec<scenes::intro::CutPe
     Some(Vec::from([offer.permissions()]))
 }
 
+fn advance_held(
+    current: &mut super::Run,
+    controller: super::Controller,
+    permission: super::super::witnesses::IntroPermission,
+    work_end: flow::modes::OpeningWorkTiming,
+) -> super::front_end::FrameReport {
+    let timing = [permission.permissions()];
+    let frame = super::front_end::Cut {
+        end: super::FrameInput {
+            load: flow::modes::MusicLoadTiming::MayReturn,
+            work_end,
+            work: scenes::menu::FrameEnd::NoneFinished,
+            upload: super::DriverUpload::Continuing,
+        },
+        in_flight: super::screens::pressed(controller),
+        intro: super::intro_timing(Some(&timing)),
+    };
+    current.production.advance_front_end(frame).unwrap()
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct HeldStage {
+    stage: scenes::intro::state::IntroStage,
+    work: super::IntroWork,
+}
+
+fn held_stage(state: &super::front_end::State) -> HeldStage {
+    let screens = screens(state).expect("held Discovery screens");
+    let intro = intro(screens).expect("held Discovery Intro");
+    HeldStage {
+        stage: intro.scene.intro.stage,
+        work: super::IntroWork::at(intro),
+    }
+}
+
 fn check_discovery_resume(run: &super::Run, controller: super::Controller, cut: u64) {
     use super::super::witnesses::IntroPermission;
     use flow::modes::OpeningWorkTiming::{AtFrameEnd, MayEnd};
     use scenes::intro::state::IntroStage;
 
     let advance = |current: &mut super::Run, permission: IntroPermission, work_end| {
-        let timing = [permission.permissions()];
-        let frame = super::front_end::Cut {
-            end: super::FrameInput {
-                load: flow::modes::MusicLoadTiming::MayReturn,
-                work_end,
-                work: scenes::menu::FrameEnd::NoneFinished,
-                upload: super::DriverUpload::Continuing,
-            },
-            in_flight: super::screens::pressed(controller),
-            intro: super::intro_timing(Some(&timing)),
-        };
-        current.production.advance_front_end(frame).unwrap()
-    };
-    let stage = |state: &super::front_end::State| {
-        let screens = screens(state).expect("held Discovery screens");
-        let intro = intro(screens).expect("held Discovery Intro");
-        (intro.scene.intro.stage, super::IntroWork::at(intro))
+        advance_held(current, controller, permission, work_end)
     };
     let mut held = run.fork(cut.saturating_sub(1)).unwrap();
     let first = advance(&mut held, IntroPermission::Begin, AtFrameEnd);
     assert_eq!(first.intro_picture, None);
     assert_eq!(first.discovery.as_ref().map(|shown| shown.reply), None);
     assert_eq!(
-        stage(held.state().unwrap()),
-        (IntroStage::OutOfDiscovery, super::IntroWork::Pending)
+        held_stage(held.state().unwrap()),
+        HeldStage {
+            stage: IntroStage::OutOfDiscovery,
+            work: super::IntroWork::Pending
+        }
     );
     let publish = IntroPermission::Publish;
     let early = advance(&mut held, publish, AtFrameEnd);
@@ -981,8 +1003,11 @@ fn check_discovery_resume(run: &super::Run, controller: super::Controller, cut: 
     assert_eq!(advance(&mut restored, publish, AtFrameEnd), direct);
     assert_eq!(restored.production, held.production);
     assert_eq!(
-        stage(restored.state().unwrap()),
-        (IntroStage::Text, super::IntroWork::Ready)
+        held_stage(restored.state().unwrap()),
+        HeldStage {
+            stage: IntroStage::Text,
+            work: super::IntroWork::Ready
+        }
     );
     assert_eq!(
         direct.intro_picture,
@@ -1216,11 +1241,63 @@ fn a_missing_logo_hold_names_the_expected_field() {
     );
 }
 
+fn check_unsampled_colour(run: &super::Run, observed: ObservedCut<'_>) {
+    const VISIBLE_ENCOUNTER_COLOUR: usize = 241;
+
+    let ObservedCut {
+        previous,
+        record: current,
+        cut,
+        ..
+    } = observed;
+    let unsampled = unsampled_encounter(current);
+    let restored = cut.checked_sub(1);
+    let _ = run
+        .fork(cut)
+        .unwrap()
+        .step(ObservedCut::new(previous, &unsampled, cut), restored)
+        .unwrap();
+
+    let changed = flipped_colour(&unsampled, VISIBLE_ENCOUNTER_COLOUR);
+    let outcome = run
+        .fork(cut)
+        .unwrap()
+        .step(ObservedCut::new(previous, &changed, cut), restored);
+    assert_eq!(
+        outcome.err(),
+        Some(crate::replay::Outcome::Difference {
+            cut,
+            field: "intro.flashback-sprite7".into(),
+        })
+    );
+}
+
+fn check_moved_encounter(run: &super::Run, observed: ObservedCut<'_>) {
+    let ObservedCut {
+        previous,
+        record: current,
+        cut,
+        ..
+    } = observed;
+    let mut changed = current.clone();
+    move_encounter_piece(&run.encounter_picture, &mut changed.oam);
+    let outcome = run.fork(cut).unwrap().step(
+        ObservedCut::new(previous, &changed, cut),
+        cut.checked_sub(1),
+    );
+    assert_eq!(
+        outcome.err(),
+        Some(crate::replay::Outcome::Difference {
+            cut,
+            field: "front-end.intro-encounter-draw".into(),
+        })
+    );
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn flashback_picture_exposes_encounter_draw_and_colours_when_work_resumes() {
     const RECOVERY: u64 = 2_427;
-    const VISIBLE_ENCOUNTER_COLOUR: usize = 241;
 
     let sources = super::super::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
@@ -1232,41 +1309,10 @@ fn flashback_picture_exposes_encounter_draw_and_colours_when_work_resumes() {
     for cut in 1..=RECOVERY {
         let current = rows.record(cut).unwrap();
         if super::intro_picture_boundary(cut).is_some() {
-            let unsampled = unsampled_encounter(&current);
-            let restored = cut.checked_sub(1);
-            let _ = run
-                .fork(cut)
-                .unwrap()
-                .step(ObservedCut::new(&previous, &unsampled, cut), restored)
-                .unwrap();
-
-            let changed = flipped_colour(&unsampled, VISIBLE_ENCOUNTER_COLOUR);
-            let outcome = run
-                .fork(cut)
-                .unwrap()
-                .step(ObservedCut::new(&previous, &changed, cut), restored);
-            assert_eq!(
-                outcome.err(),
-                Some(crate::replay::Outcome::Difference {
-                    cut,
-                    field: "intro.flashback-sprite7".into(),
-                })
-            );
+            check_unsampled_colour(&run, ObservedCut::new(&previous, &current, cut));
         }
         if super::intro_picture_boundary(cut) == Some(super::IntroPicture::Published) {
-            let mut changed = current.clone();
-            move_encounter_piece(&run.encounter_picture, &mut changed.oam);
-            let outcome = run.fork(cut).unwrap().step(
-                ObservedCut::new(&previous, &changed, cut),
-                cut.checked_sub(1),
-            );
-            assert_eq!(
-                outcome.err(),
-                Some(crate::replay::Outcome::Difference {
-                    cut,
-                    field: "front-end.intro-encounter-draw".into(),
-                })
-            );
+            check_moved_encounter(&run, ObservedCut::new(&previous, &current, cut));
         }
         if matches!(cut, 2_388 | 2_389 | 2_394 | 2_426) {
             check_suit_tint(&run, &previous, &current, cut);
