@@ -852,7 +852,6 @@ fn rebound_after_refusal(
     hands_on: save_files::FrameOfWork,
 ) -> super::Cartridge {
     use crate::exact::save_files::Unencodable;
-    use crate::production::save_files::Fault as SaveFault;
     use ::save_files::{BatteryImage, EncodedRun};
     use save_files::SaveFormat;
     use types::save_files::{Binding, Control};
@@ -864,9 +863,9 @@ fn rebound_after_refusal(
     let before = cartridge.clone();
     assert_eq!(
         cartridge.frame_end(format, hands_on, scenes::cut::CutEnd::Finished),
-        Err(Fault::Cartridge(SaveFault::Unencodable(Unencodable(
-            ControllerButton::Start
-        ))))
+        Err(Fault::Cartridge(
+            crate::production::save_files::Fault::Unencodable(Unencodable(ControllerButton::Start))
+        ))
     );
     assert_eq!(cartridge, before, "a refused save changes nothing");
     run.profile.controls[Control::Shoot] = Binding::Button(ControllerButton::X);

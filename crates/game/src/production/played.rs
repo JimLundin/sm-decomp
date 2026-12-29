@@ -74,7 +74,6 @@ use player::health::PlayedFrame;
 use render::{PALETTE_SLOTS, Palettes};
 use rooms::doors::{ColourGroup, Exports, StepParts};
 use serde::{Deserialize, Serialize};
-use station::Report as StationReport;
 use types::suit::Suit;
 use types::{Buttons, Parity, Set};
 
@@ -399,7 +398,7 @@ impl State {
     fn prepare_affine(
         &self,
         room_video: &mut RoomVideo,
-        station: &StationReport,
+        station: &station::Report,
         content: &Content,
     ) -> Result<(), Fault> {
         let entry = &self.passage.room.entry;
@@ -540,7 +539,7 @@ impl State {
             health: Some(health),
             hud: Some(hud_outputs),
             early_map_position: Some(selected.player.early_map_position),
-            station: StationReport::played(enemies, sprites.door),
+            station: station::Report::played(enemies, sprites.door),
             next_mode: arrival_mode
                 .or_else(|| blackout_handoff.as_ref().map(|handoff| handoff.owner)),
             blackout_handoff,
