@@ -24,7 +24,9 @@ pub struct LiveRoom {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ReadyForBlank;
+pub enum Blank {
+    Ready,
+}
 
 #[derive(Clone, Copy, Debug)]
 pub struct RoomCut {
@@ -128,7 +130,7 @@ impl LiveRoom {
         ),
         standing: super::StandingFrame,
         cut: RoomCut,
-    ) -> Result<Option<ReadyForBlank>, Fault> {
+    ) -> Result<Option<Blank>, Fault> {
         let mut scene = self.scene.clone();
         let RoomOpportunity::Pass(grant) =
             scenes::blackout::offer(&mut scene, cut.counts(), self.owners(room, progress))
@@ -148,7 +150,7 @@ impl LiveRoom {
         self.scene = prepare_light(cut, scene, room_video, clock)?.encode(room_video);
         self.standing = Some(standing);
         if self.is_awaiting_blank() {
-            Ok(Some(ReadyForBlank))
+            Ok(Some(Blank::Ready))
         } else {
             Ok(None)
         }
@@ -284,7 +286,7 @@ impl played::State {
         (room_video, clock, progress): (&mut RoomVideo, played::frame::State, &Progress),
         standing: super::StandingFrame,
         cut: RoomCut,
-    ) -> Result<Option<ReadyForBlank>, Fault> {
+    ) -> Result<Option<Blank>, Fault> {
         let mut scene = self.blackout.take().ok_or(Fault::State)?;
         let result = scene.worked((self, room_video, clock, progress), standing, cut);
         self.blackout = Some(scene);

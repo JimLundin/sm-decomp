@@ -3,7 +3,7 @@ use super::{
     AdmissionFault, Content, Context, Identity, Production, ProductionContent, ProductionRules,
     Rules, SavedProduction, SceneContent, played, systems,
 };
-use crate::production::blackout::{self, LiveRoom, ReadyForBlank, StandingFrame};
+use crate::production::blackout::{self, Blank, LiveRoom, StandingFrame};
 use crate::production::played::station::ActorFault;
 use data::assets::samus::looks;
 use flow::modes::OpeningMusicState;
@@ -54,7 +54,7 @@ impl<'a> From<played::Frame<'a>> for RoomCut<'a> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RoomOutput {
     pub room: played::Outputs,
-    pub blackout: Option<ReadyForBlank>,
+    pub blackout: Option<Blank>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

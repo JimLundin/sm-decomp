@@ -55,7 +55,7 @@ use super::compare::{CompareFault, Observation, ObservationLanes, compare};
 use super::result::{Outcome, at};
 use super::{Sources, camera, data_failure, health_tail, movement, ordinary, read_lock};
 use crate::source;
-use game::production::blackout::ReadyForBlank;
+use game::production::blackout::Blank;
 use game::production::{Production, played};
 use game::{ModeState, VideoState};
 use oracle_record::FrameRecord;
@@ -709,7 +709,7 @@ impl SeededRoom {
 
 struct ComparedTurn {
     fields: Vec<Observation>,
-    handoff: Option<ReadyForBlank>,
+    handoff: Option<Blank>,
 }
 
 type ComparedCheck<'check> = dyn FnMut(&Run, u64, Vec<Observation>) -> Result<(), Outcome> + 'check;
@@ -746,7 +746,7 @@ struct TurnOutput {
 struct RoomFrameResult {
     fields: Vec<Observation>,
     outputs: played::Outputs,
-    blackout: Option<ReadyForBlank>,
+    blackout: Option<Blank>,
 }
 
 pub(crate) struct Room<'a> {
