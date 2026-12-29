@@ -435,12 +435,39 @@ enum GraphicsMilestone {
 }
 
 impl GraphicsMilestone {
-    const fn field(&self) -> &'static str {
+    const fn field(&self) -> RoomVideoField {
         match self {
-            Self::CommonBackground => "room-video.common-background-ready",
-            Self::CommonObjects => "room-video.common-objects-ready",
-            Self::EnemyArt => "room-video.enemy-art-staged",
+            Self::CommonBackground => RoomVideoField::CommonBackgroundReady,
+            Self::CommonObjects => RoomVideoField::CommonObjectsReady,
+            Self::EnemyArt => RoomVideoField::EnemyArtStaged,
         }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum RoomVideoField {
+    CommonBackgroundReady,
+    CommonObjectsReady,
+    EnemyArtStaged,
+    ShaftPlatformPending,
+    ShaftOverlayPrepared,
+    ShaftOverlayPublished,
+    ShaftEffectsFirst,
+    ShaftOverlayAfterEffects,
+}
+
+impl core::fmt::Display for RoomVideoField {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        formatter.write_str(match self {
+            Self::CommonBackgroundReady => "room-video.common-background-ready",
+            Self::CommonObjectsReady => "room-video.common-objects-ready",
+            Self::EnemyArtStaged => "room-video.enemy-art-staged",
+            Self::ShaftPlatformPending => "room-video.shaft-platform-pending",
+            Self::ShaftOverlayPrepared => "room-video.shaft-overlay-prepared",
+            Self::ShaftOverlayPublished => "room-video.shaft-overlay-published",
+            Self::ShaftEffectsFirst => "room-video.shaft-effects-first",
+            Self::ShaftOverlayAfterEffects => "room-video.shaft-overlay-after-effects",
+        })
     }
 }
 
@@ -975,7 +1002,7 @@ fn shaft_draw(picture: Picture, overlay_pieces: u8) -> ShaftPublication {
     match picture {
         Picture::Prepare => ShaftPublication::OverlayTransfer {
             draw: ShaftDraw {
-                field: "room-video.shaft-overlay-prepared",
+                field: RoomVideoField::ShaftOverlayPrepared,
                 lane: Lane::Prepared,
                 kind: ShaftSprite::Overlay,
                 slots: overlay_slots,
@@ -984,7 +1011,7 @@ fn shaft_draw(picture: Picture, overlay_pieces: u8) -> ShaftPublication {
         },
         Picture::Publish => ShaftPublication::OverlayTransfer {
             draw: ShaftDraw {
-                field: "room-video.shaft-overlay-published",
+                field: RoomVideoField::ShaftOverlayPublished,
                 lane: Lane::Published,
                 kind: ShaftSprite::Overlay,
                 slots: overlay_slots,
@@ -992,13 +1019,13 @@ fn shaft_draw(picture: Picture, overlay_pieces: u8) -> ShaftPublication {
             platform: PlatformPublication::Clear,
         },
         Picture::FirstEffect { lane, slot } => ShaftPublication::Sprites(ShaftDraw {
-            field: "room-video.shaft-effects-first",
+            field: RoomVideoField::ShaftEffectsFirst,
             lane,
             kind: ShaftSprite::Effect,
             slots: usize::from(slot)..usize::from(slot).saturating_add(1),
         }),
         Picture::Overlay { slot } => ShaftPublication::Sprites(ShaftDraw {
-            field: "room-video.shaft-overlay-after-effects",
+            field: RoomVideoField::ShaftOverlayAfterEffects,
             lane: Lane::Prepared,
             kind: ShaftSprite::Overlay,
             slots: usize::from(slot)..usize::from(slot).saturating_add(usize::from(overlay_pieces)),
@@ -1016,13 +1043,13 @@ fn platform_publication(
         Some(_) => PlatformPublication::Pending,
         None => PlatformPublication::Clear,
     };
-    let field = "room-video.shaft-platform-pending";
+    let field = RoomVideoField::ShaftPlatformPending;
     ComparedField { cut, field }.record(&queued, &pending, fields)
 }
 
 struct ComparedField {
     cut: u64,
-    field: &'static str,
+    field: RoomVideoField,
 }
 
 impl ComparedField {
@@ -1033,8 +1060,8 @@ impl ComparedField {
         fields: &mut ObservationLanes<Vec<Observation>>,
     ) -> Result<(), Outcome> {
         self.record_bytes(
-            crate::replay::compare::framed(self.field, native)?,
-            crate::replay::compare::framed(self.field, played)?,
+            crate::replay::compare::framed(&self.field.to_string(), native)?,
+            crate::replay::compare::framed(&self.field.to_string(), played)?,
             fields,
         )
     }
@@ -1048,18 +1075,18 @@ impl ComparedField {
         let &Self { cut, field } = self;
         if native == played {
             fields.expected.push(Observation {
-                field: field.into(),
+                field: field.to_string(),
                 bytes: native,
             });
             fields.actual.push(Observation {
-                field: field.into(),
+                field: field.to_string(),
                 bytes: played,
             });
             Ok(())
         } else {
             Err(Outcome::Difference {
                 cut,
-                field: field.into(),
+                field: field.to_string(),
             })
         }
     }
