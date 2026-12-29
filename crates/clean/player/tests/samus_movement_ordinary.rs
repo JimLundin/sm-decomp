@@ -454,25 +454,29 @@ fn an_active_frame_after_a_passage_counts_against_the_last_draw() {
         );
         let continued_moves = ordinary.moves(next_turn).unwrap();
         let _ = ordinary.react(continued_moves, None).unwrap();
-        let name = case.name;
-        assert_eq!(drawn.jump_held.frames.0, case.after_draw, "{name}");
-        assert_eq!(ordinary.jump_held.frames.0, case.ordinary, "{name}");
-        let took_off = drawn.pose.action == player::pose::Action::TakingOff;
-        assert_eq!(
-            took_off,
-            case.takes_off == ExpectedTakeoff::TakesOff,
-            "{name}"
-        );
-        let drawn_held = drawn.jump_held;
-        let drawn_as_ordinary = Samus {
-            jump_held: JumpHeld {
-                frames: ordinary.jump_held.frames,
-                ..drawn_held
-            },
-            ..drawn
-        };
-        assert_eq!(drawn_as_ordinary, ordinary, "{name}");
+        check_after_passage(case, drawn, ordinary);
     }
+}
+
+fn check_after_passage(case: &AfterPassage, drawn: Samus, ordinary: Samus) {
+    let name = case.name;
+    assert_eq!(drawn.jump_held.frames.0, case.after_draw, "{name}");
+    assert_eq!(ordinary.jump_held.frames.0, case.ordinary, "{name}");
+    let took_off = drawn.pose.action == player::pose::Action::TakingOff;
+    assert_eq!(
+        took_off,
+        case.takes_off == ExpectedTakeoff::TakesOff,
+        "{name}"
+    );
+    let drawn_held = drawn.jump_held;
+    let drawn_as_ordinary = Samus {
+        jump_held: JumpHeld {
+            frames: ordinary.jump_held.frames,
+            ..drawn_held
+        },
+        ..drawn
+    };
+    assert_eq!(drawn_as_ordinary, ordinary, "{name}");
 }
 
 #[test]
