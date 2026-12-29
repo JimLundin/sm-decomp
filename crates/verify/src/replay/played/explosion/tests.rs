@@ -31,13 +31,17 @@ fn shaft_bg2_scroll_reaches_the_station_and_flight() {
     super::super::room_video::compare_shaft_bg2_scroll(video, &prepared, 13_311).unwrap();
 
     let mut shaft = super::shaft::seed(&sources.rom, &prepared).unwrap();
-    let shaft_video = match shaft.world.video.as_mut().unwrap() {
-        game::VideoState::Platform(platform) => platform,
-        game::VideoState::Room(_) => panic!("shaft uses platform video"),
-    };
-    shaft_video.committed.scroll[1] = video.committed.scroll[1];
-    shaft_video.batch.registers.scroll[1] = video.batch.registers.scroll[1];
-    let mut movie = open_rows(&sources, &lock, "any-power-on").unwrap();
+    copy_bg2_scroll(&mut shaft.world, video);
+    shaft_to_flight(&sources, &lock, shaft, prepared);
+}
+
+fn shaft_to_flight(
+    sources: &crate::replay::Sources,
+    lock: &crate::lock::Lock,
+    shaft: super::shaft::ShaftSeed,
+    prepared: oracle_record::FrameRecord,
+) {
+    let mut movie = super::super::open_rows(sources, lock, "any-power-on").unwrap();
     assert_eq!(
         super::through_shaft(
             shaft,
@@ -50,9 +54,18 @@ fn shaft_bg2_scroll_reaches_the_station_and_flight() {
         .unwrap(),
         ReplayStop::expected_end(1885)
     );
-    let mut flight = open_rows(&sources, &lock, "chain-any-0011-DF45").unwrap();
+    let mut flight = super::super::open_rows(sources, lock, "chain-any-0011-DF45").unwrap();
     let flight_seed = flight.record(1004).unwrap();
     crate::replay::zebes::assert_checkpoint_holds_the_admitted_picture(&sources.rom, &flight_seed);
+}
+
+fn copy_bg2_scroll(world: &mut game::State, room: &game::state::video::Video) {
+    let shaft_video = match world.video.as_mut().unwrap() {
+        game::VideoState::Platform(platform) => platform,
+        game::VideoState::Room(_) => panic!("shaft uses platform video"),
+    };
+    shaft_video.committed.scroll[1] = room.committed.scroll[1];
+    shaft_video.batch.registers.scroll[1] = room.batch.registers.scroll[1];
 }
 
 #[test]
@@ -89,7 +102,6 @@ fn owned_shaft_uses_the_existing_movie_coordinates() {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn leaving_the_shaft_uses_the_current_world_video() -> Result<(), super::Outcome> {
-    use game::production::played::departure::Input;
     use game::production::{SceneFrame, escape_departure::Output};
 
     let sources = super::super::tests::sources();
@@ -100,43 +112,19 @@ fn leaving_the_shaft_uses_the_current_world_video() -> Result<(), super::Outcome
         world: mut shaft,
         content,
     } = super::shaft::seed(&sources.rom, &previous)?;
-    let game::VideoState::Platform(video) = shaft.video.as_mut().unwrap() else {
-        return Err(crate::replay::data_failure(
-            None,
-            "shaft uses platform video",
-        ));
-    };
     let word = 0x5fff;
-    let changed = video.memory.vram.as_slice()[word] ^ 1;
-    video.memory.vram.as_mut_slice()[word] = changed;
+    let changed = flip_vram_word(&mut shaft, word)?;
     let mut live = super::shaft::admit_owned(shaft, content, 13_311)?;
 
     for cut in 13_312..=13_450 {
         let current = rows.successor(cut, &previous)?;
-        let input = Input::Shaft {
-            work: crate::replay::blackout::work(
-                &previous,
-                &current,
-                crate::replay::blackout::Elevator::Continuing,
-            )?,
-            station: crate::replay::explosion::timing(&previous, &current)?,
-        };
+        let input = shaft_input(&previous, &current)?;
         let saved = live.save().unwrap();
-        let mut restored = live.restore_from(&saved).unwrap();
+        let restored = live.restore_from(&saved).unwrap();
         let output = live.advance(SceneFrame::Departure(&input).into()).unwrap();
         if matches!(output.escape(), Some(Output::Explosion(_))) {
             check_dispatch_owners(&restored, &input, cut)?;
-            let replayed = restored
-                .advance(SceneFrame::Departure(&input).into())
-                .unwrap();
-            assert_eq!(
-                replayed, output,
-                "restored departure publishes the same output"
-            );
-            assert_eq!(
-                restored, live,
-                "restored production follows the live departure"
-            );
+            check_replayed(restored, &live, &input, &output);
             assert_eq!(live.video().unwrap().memory.vram.as_slice()[word], changed);
             return Ok(());
         }
@@ -148,15 +136,57 @@ fn leaving_the_shaft_uses_the_current_world_video() -> Result<(), super::Outcome
     ))
 }
 
+fn flip_vram_word(seed: &mut game::State, word: usize) -> Result<u16, super::Outcome> {
+    let game::VideoState::Platform(video) = seed.video.as_mut().unwrap() else {
+        return Err(crate::replay::data_failure(
+            None,
+            "shaft uses platform video",
+        ));
+    };
+    let changed = video.memory.vram.as_slice()[word] ^ 1;
+    video.memory.vram.as_mut_slice()[word] = changed;
+    Ok(changed)
+}
+
+fn shaft_input(
+    previous: &oracle_record::FrameRecord,
+    current: &oracle_record::FrameRecord,
+) -> Result<game::production::played::departure::Input, super::Outcome> {
+    Ok(game::production::played::departure::Input::Shaft {
+        work: crate::replay::blackout::work(
+            previous,
+            current,
+            crate::replay::blackout::Elevator::Continuing,
+        )?,
+        station: crate::replay::explosion::timing(previous, current)?,
+    })
+}
+
+fn check_replayed(
+    mut restored: game::production::Production,
+    live: &game::production::Production,
+    input: &game::production::played::departure::Input,
+    output: &game::production::ProductionOutputs,
+) {
+    let replayed = restored
+        .advance(game::production::SceneFrame::Departure(input).into())
+        .unwrap();
+    assert_eq!(
+        &replayed, output,
+        "restored departure publishes the same output"
+    );
+    assert_eq!(
+        &restored, live,
+        "restored production follows the live departure"
+    );
+}
+
 fn check_dispatch_owners(
     shaft: &game::production::Production,
     input: &game::production::played::departure::Input,
     cut: u64,
 ) -> Result<(), super::Outcome> {
-    use game::production::played::{
-        departure::{Input, Scene},
-        explosion::Cut,
-    };
+    use game::production::played::departure::Scene;
     use game::production::{SceneContent, SceneFrame};
 
     let mut world = shaft.world().clone();
@@ -169,6 +199,33 @@ fn check_dispatch_owners(
     let colour = &mut video.memory.cgram[slot].0;
     *colour ^= 1;
     let expected = *colour;
+    let preserved = edit_preserved(&mut world, input);
+    let mut live = super::shaft::admit_owned(world, (**content).clone(), cut)?;
+    let mut restored = live.restore_from(&live.save().unwrap()).unwrap();
+    for production in [&mut live, &mut restored] {
+        let _ = production
+            .advance(SceneFrame::Departure(input).into())
+            .unwrap();
+        let run = production
+            .departure()
+            .expect("Station departure is admitted");
+        let Scene::Station(station) = &run.scene else {
+            return Err(crate::replay::data_failure(Some(cut), "station dispatch"));
+        };
+        assert_eq!(station.model.carried.palette.0[slot].bits(), expected);
+        preserved.check(production.world());
+    }
+    assert_eq!(
+        live, restored,
+        "restored station dispatch matches live production"
+    );
+    Ok(())
+}
+
+fn edit_preserved(
+    world: &mut game::State,
+    input: &game::production::played::departure::Input,
+) -> Preserved {
     let original = world.frame_clock.unwrap();
     let admitted_clock = game::production::played::frame::State {
         finished_frames: original.finished_frames ^ 256,
@@ -178,6 +235,47 @@ fn check_dispatch_owners(
         ..original
     };
     world.frame_clock = Some(admitted_clock);
+    let clock = dispatched_clock(admitted_clock, input);
+    let cartridge = world.cartridge.as_mut().unwrap();
+    cartridge.state.cartridge.mark.0[0] ^= 1;
+    let saved_cartridge = cartridge.clone();
+    let progress = world.progress.as_mut().unwrap();
+    progress.inventory.supplies.energy_capacity = types::WholeEnergy::new(399).unwrap();
+    Preserved {
+        clock,
+        progress: progress.clone(),
+        cartridge: saved_cartridge,
+    }
+}
+
+struct Preserved {
+    clock: game::production::played::frame::State,
+    progress: session::progress::Progress,
+    cartridge: Box<game::production::played::front_end::Cartridge>,
+}
+
+impl Preserved {
+    fn check(&self, world: &game::State) {
+        assert_eq!(world.frame_clock, Some(self.clock));
+        assert_eq!(
+            world.progress.as_ref(),
+            Some(&self.progress),
+            "station dispatch preserves progress"
+        );
+        assert_eq!(
+            world.cartridge.as_deref(),
+            Some(self.cartridge.as_ref()),
+            "station dispatch preserves the cartridge"
+        );
+    }
+}
+
+fn dispatched_clock(
+    admitted_clock: game::production::played::frame::State,
+    input: &game::production::played::departure::Input,
+) -> game::production::played::frame::State {
+    use game::production::played::{departure::Input, explosion::Cut};
+
     let extra_frames = match input {
         &Input::Shaft {
             station: Cut::Finished { frames, .. },
@@ -192,49 +290,13 @@ fn check_dispatch_owners(
     };
     let mut random = admitted_clock.random;
     let _ = shared_random::advance_random(&mut random);
-    let clock = game::production::played::frame::State {
+    game::production::played::frame::State {
         finished_frames: admitted_clock
             .finished_frames
             .wrapping_add(u16::from(extra_frames)),
         random,
         ..admitted_clock
-    };
-    let cartridge = world.cartridge.as_mut().unwrap();
-    cartridge.state.cartridge.mark.0[0] ^= 1;
-    let saved_cartridge = cartridge.clone();
-    let progress = world.progress.as_mut().unwrap();
-    progress.inventory.supplies.energy_capacity = types::WholeEnergy::new(399).unwrap();
-    let saved_progress = progress.clone();
-    let mut live = super::shaft::admit_owned(world, (**content).clone(), cut)?;
-    let mut restored = live.restore_from(&live.save().unwrap()).unwrap();
-    for production in [&mut live, &mut restored] {
-        let _ = production
-            .advance(SceneFrame::Departure(input).into())
-            .unwrap();
-        let run = production
-            .departure()
-            .expect("Station departure is admitted");
-        let Scene::Station(station) = &run.scene else {
-            return Err(crate::replay::data_failure(Some(cut), "station dispatch"));
-        };
-        assert_eq!(station.model.carried.palette.0[slot].bits(), expected);
-        assert_eq!(production.world().frame_clock, Some(clock));
-        assert_eq!(
-            production.world().progress.as_ref(),
-            Some(&saved_progress),
-            "station dispatch preserves progress"
-        );
-        assert_eq!(
-            production.world().cartridge.as_deref(),
-            Some(saved_cartridge.as_ref()),
-            "station dispatch preserves the cartridge"
-        );
     }
-    assert_eq!(
-        live, restored,
-        "restored station dispatch matches live production"
-    );
-    Ok(())
 }
 
 pub(super) const BLACKOUT_PUBLICATION_CUT: u64 = 13_313;
@@ -244,11 +306,8 @@ pub(super) fn check_native_publication_rollback(
     input: &game::production::played::departure::Input,
     cut: u64,
 ) -> Result<(), super::Outcome> {
-    use game::production::blackout::{Fault, Publication};
+    use game::production::blackout::Publication;
     use game::production::played::departure::Input;
-    use game::production::{
-        Production, ProductionFault, Rules, SceneContent, SceneFrame, Unsupported,
-    };
 
     let Input::Shaft { work, .. } = input else {
         return Err(crate::replay::data_failure(
@@ -257,6 +316,34 @@ pub(super) fn check_native_publication_rollback(
         ));
     };
     assert_eq!(work.publication, Publication::Publishes);
+    let assets = publication_assets(live, cut)?;
+    let fail = |_| super::Outcome::CheckpointFailure { cut };
+    let saved = live.save().map_err(fail)?;
+    let retried = refuse_publication(live, assets, input, cut)?;
+    let direct = live
+        .restore_from(&saved)
+        .map_err(|_| super::Outcome::CheckpointFailure { cut })?;
+    let wanted = check_retried_publication(direct, retried, input, cut)?;
+    let Some(game::production::escape_departure::Output::Blackout(output)) = wanted.escape() else {
+        return Err(crate::replay::data_failure(
+            Some(cut),
+            "blackout publication output",
+        ));
+    };
+    assert_ne!(
+        output.standing_publication,
+        game::state::video::StandingStrips::default()
+    );
+    super::super::tests::diagnostic(&format!("BLACKOUT PUBLICATION ROLLBACK {cut}"));
+    Ok(())
+}
+
+fn publication_assets(
+    live: &game::production::Production,
+    cut: u64,
+) -> Result<&game::production::escape_departure::Content, super::Outcome> {
+    use game::production::SceneContent;
+
     let Some(game::VideoState::Platform(video)) = &live.world().video else {
         return Err(crate::replay::data_failure(
             Some(cut),
@@ -273,16 +360,22 @@ pub(super) fn check_native_publication_rollback(
             "shaft publication content",
         ));
     };
-    let mut missing = assets.clone();
+    Ok(assets)
+}
+
+fn refuse_publication(
+    live: &game::production::Production,
+    assets: &game::production::escape_departure::Content,
+    input: &game::production::played::departure::Input,
+    cut: u64,
+) -> Result<game::production::Production, super::Outcome> {
+    use game::production::blackout::Fault;
+    use game::production::{ProductionFault, SceneFrame, Unsupported};
+
+    let mut missing = Box::new(assets.clone());
     missing.shaft.standing = None;
     let fail = |_| super::Outcome::CheckpointFailure { cut };
-    let saved = live.save().map_err(fail)?;
-    let mut refused = Production::admit_scene_state(
-        live.world().clone(),
-        SceneContent::Escape(missing),
-        Rules::default(),
-    )
-    .map_err(|_| super::Outcome::CheckpointFailure { cut })?;
+    let mut refused = admit_escape(live.world().clone(), missing, cut)?;
     let before = refused.save().map_err(fail)?;
     let frame = SceneFrame::Departure(input);
     assert_eq!(
@@ -301,16 +394,30 @@ pub(super) fn check_native_publication_rollback(
         live.world(),
         "refused cut {cut} changed world"
     );
+    admit_escape(refused.world().clone(), Box::new(assets.clone()), cut)
+}
 
-    let mut retried = Production::admit_scene_state(
-        refused.world().clone(),
-        SceneContent::Escape(assets.clone()),
-        Rules::default(),
-    )
-    .map_err(|_| super::Outcome::CheckpointFailure { cut })?;
-    let mut direct = live
-        .restore_from(&saved)
-        .map_err(|_| super::Outcome::CheckpointFailure { cut })?;
+fn admit_escape(
+    world: game::State,
+    assets: Box<game::production::escape_departure::Content>,
+    cut: u64,
+) -> Result<game::production::Production, super::Outcome> {
+    use game::production::{Production, Rules, SceneContent};
+
+    Production::admit_scene_state(world, SceneContent::Escape(assets), Rules::default())
+        .map_err(|_| super::Outcome::CheckpointFailure { cut })
+}
+
+fn check_retried_publication(
+    mut direct: game::production::Production,
+    mut retried: game::production::Production,
+    input: &game::production::played::departure::Input,
+    cut: u64,
+) -> Result<game::production::ProductionOutputs, super::Outcome> {
+    use game::production::{Production, Rules, SceneFrame};
+
+    let fail = |_| super::Outcome::CheckpointFailure { cut };
+    let frame = SceneFrame::Departure(input);
     let wanted = direct.advance(frame.into()).unwrap();
     let retried_output = retried.advance(frame.into()).unwrap();
     assert_eq!(retried_output, wanted, "retried publication at {cut}");
@@ -323,18 +430,7 @@ pub(super) fn check_native_publication_rollback(
         direct.world(),
         "retried checkpoint at {cut}"
     );
-    let Some(game::production::escape_departure::Output::Blackout(output)) = wanted.escape() else {
-        return Err(crate::replay::data_failure(
-            Some(cut),
-            "blackout publication output",
-        ));
-    };
-    assert_ne!(
-        output.standing_publication,
-        game::state::video::StandingStrips::default()
-    );
-    super::super::tests::diagnostic(&format!("BLACKOUT PUBLICATION ROLLBACK {cut}"));
-    Ok(())
+    Ok(wanted)
 }
 
 #[test]
@@ -342,8 +438,7 @@ pub(super) fn check_native_publication_rollback(
 fn navigation_light_progress_and_look_are_checked_at_both_checkpoint_boundaries() {
     use effects::palette::Unsupported::InvalidPlace;
     use game::production::played::{departure, explosion, zebes};
-    use game::production::{AdmissionFault, Production, Rules, SceneContent};
-    use types::program::{At, Cursor, Frames, StepIndex};
+    use game::production::{AdmissionFault, SceneContent};
 
     let sources = super::super::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
@@ -358,59 +453,94 @@ fn navigation_light_progress_and_look_are_checked_at_both_checkpoint_boundaries(
     } = crate::replay::zebes::seed_state(&sources.rom, &row.record(1004).unwrap()).unwrap();
     let navigation = zebes.art.navigation_light;
     assert_eq!(departure.station.scene.navigation_light, navigation);
-    let show = StepIndex(13);
-    let last = Cursor {
-        at: At::On(show),
-        hold: Frames::of::<4>(),
-        counter: None,
-    };
-    for (mut state, mut content, refused) in [
-        (
-            station,
-            SceneContent::Departure(Box::new(departure)),
-            AdmissionFault::Departure(departure::Fault::Station(explosion::Fault::ColourEffect(
-                InvalidPlace(1),
-            ))),
-        ),
-        (
-            flight,
-            SceneContent::Zebes(Box::new(zebes)),
-            AdmissionFault::Zebes(zebes::Fault::ColourEffect(InvalidPlace(1))),
-        ),
+    for case in [
+        LightCase {
+            state: station,
+            content: SceneContent::Departure(Box::new(departure)),
+            refused: AdmissionFault::Departure(departure::Fault::Station(
+                explosion::Fault::ColourEffect(InvalidPlace(1)),
+            )),
+        },
+        LightCase {
+            state: flight,
+            content: SceneContent::Zebes(Box::new(zebes)),
+            refused: AdmissionFault::Zebes(zebes::Fault::ColourEffect(InvalidPlace(1))),
+        },
     ] {
-        let running = |cursor| {
-            render::colour_effects::Place::Running(render::colour_effects::RunningEffect {
-                effect: navigation,
-                cursor,
-            })
-        };
-        *light_slot(&mut state) = running(last);
-        let live = Production::admit_scene_state(state.clone(), content.clone(), Rules::default())
-            .unwrap();
-        let saved = live.save().unwrap();
-        assert_eq!(live.restore_from(&saved).unwrap(), live);
-        *light_slot(&mut state) = running(Cursor {
+        check_light_case(case, navigation);
+    }
+}
+
+struct LightCase {
+    state: game::State,
+    content: game::production::SceneContent,
+    refused: game::production::AdmissionFault,
+}
+
+fn running_light(
+    effect: render::colour_effects::ColourEffectRef,
+    cursor: types::program::Cursor,
+) -> render::colour_effects::Place {
+    render::colour_effects::Place::Running(render::colour_effects::RunningEffect { effect, cursor })
+}
+
+fn check_light_case(
+    LightCase {
+        mut state,
+        content,
+        refused,
+    }: LightCase,
+    navigation: render::colour_effects::ColourEffectRef,
+) {
+    use game::production::{Production, Rules};
+    use types::program::{Cursor, Frames};
+
+    let last = LAST_LIGHT;
+    *light_slot(&mut state) = running_light(navigation, last);
+    let live =
+        Production::admit_scene_state(state.clone(), content.clone(), Rules::default()).unwrap();
+    let saved = live.save().unwrap();
+    assert_eq!(live.restore_from(&saved).unwrap(), live);
+    *light_slot(&mut state) = running_light(
+        navigation,
+        Cursor {
             hold: Frames::of::<5>(),
             ..last
-        });
-        assert_eq!(
-            Production::admit_scene_state(state, content.clone(), Rules::default()),
-            Err(refused)
-        );
+        },
+    );
+    assert_eq!(
+        Production::admit_scene_state(state, content.clone(), Rules::default()),
+        Err(refused)
+    );
+    check_changed_light(&saved, content, navigation);
+}
 
-        let effect = light_content(&mut content).get_mut(&navigation).unwrap();
-        let mut colours = effect.program().showing(last).unwrap().clone();
-        colours[0] = render::Colour::new(colours[0].bits() ^ 1).unwrap();
-        effect.replace_colours(show, &colours).unwrap();
-        let changed = game::production::Content {
-            scene: Some(content),
-            ..Default::default()
-        };
-        assert_eq!(
-            Production::restore(&saved, changed, Rules::default()),
-            Err(AdmissionFault::ContentChanged)
-        );
-    }
+const LIGHT_SHOWN: types::program::StepIndex = types::program::StepIndex(13);
+const LAST_LIGHT: types::program::Cursor = types::program::Cursor {
+    at: types::program::At::On(LIGHT_SHOWN),
+    hold: types::program::Frames::of::<4>(),
+    counter: None,
+};
+
+fn check_changed_light(
+    saved: &game::production::SavedProduction,
+    mut content: game::production::SceneContent,
+    navigation: render::colour_effects::ColourEffectRef,
+) {
+    use game::production::{AdmissionFault, Production, Rules};
+
+    let effect = light_content(&mut content).get_mut(&navigation).unwrap();
+    let mut colours = effect.program().showing(LAST_LIGHT).unwrap().clone();
+    colours[0] = render::Colour::new(colours[0].bits() ^ 1).unwrap();
+    effect.replace_colours(LIGHT_SHOWN, &colours).unwrap();
+    let changed = game::production::Content {
+        scene: Some(content),
+        ..Default::default()
+    };
+    assert_eq!(
+        Production::restore(saved, changed, Rules::default()),
+        Err(AdmissionFault::ContentChanged)
+    );
 }
 
 fn light_slot(state: &mut game::State) -> &mut render::colour_effects::Place {

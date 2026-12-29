@@ -349,6 +349,14 @@ fn fly_from(
     }
 }
 
+const fn cut_end(record: &FrameRecord) -> CutEnd {
+    if super::finished(record) {
+        CutEnd::Finished
+    } else {
+        CutEnd::Unfinished
+    }
+}
+
 #[derive(Clone, Copy)]
 struct ObservedCut<'a> {
     previous: &'a FrameRecord,
@@ -359,16 +367,11 @@ struct ObservedCut<'a> {
 
 impl<'a> ObservedCut<'a> {
     const fn new(previous: &'a FrameRecord, record: &'a FrameRecord, cut: u64) -> Self {
-        let ending = if super::finished(record) {
-            CutEnd::Finished
-        } else {
-            CutEnd::Unfinished
-        };
         Self {
             previous,
             record,
             cut,
-            ending,
+            ending: cut_end(record),
         }
     }
 

@@ -19,16 +19,37 @@ fn source() -> NativePaths {
 }
 fn named_case(packet: &Path, id: &str) -> crate::replay::index::Case {
     let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
-    let mut case = index
+    let case = index
         .cases
         .into_iter()
         .find(|case| case.id.as_str() == id)
         .unwrap();
-    assert!(matches!(case.start, Start::NativeOpportunity { .. }));
-    if let Start::NativeOpportunity { path, .. } = &mut case.start {
-        *path = packet.to_owned();
+    crate::replay::index::Case {
+        start: with_packet(case.start, packet).expect("native opportunity start"),
+        ..case
     }
-    case
+}
+fn with_packet(start: Start, packet: &Path) -> Option<Start> {
+    match start {
+        Start::NativeOpportunity {
+            sha256,
+            video_frame,
+            source_start_index,
+            source_completion_index,
+            ..
+        } => Some(Start::NativeOpportunity {
+            path: packet.to_owned(),
+            sha256,
+            video_frame,
+            source_start_index,
+            source_completion_index,
+        }),
+        Start::PlayedContinuation { .. }
+        | Start::NativeSenderOffer { .. }
+        | Start::ConstructedSenderOffer { .. }
+        | Start::CacheCut { .. }
+        | Start::NativeSeed { .. } => None,
+    }
 }
 fn native_case(packet: &Path) -> crate::replay::index::Case {
     named_case(packet, "movement-native-occupied-first-search")
@@ -109,28 +130,42 @@ fn native_search_contract() {
     )
     .unwrap();
 }
+struct FileIntervention {
+    case_folder: &'static str,
+    fault: CompletionFault,
+}
+
+const FILE_INTERVENTIONS: &[FileIntervention; 2] = &[
+    FileIntervention {
+        case_folder: "complete-missing",
+        fault: CompletionFault::Missing,
+    },
+    FileIntervention {
+        case_folder: "complete-altered",
+        fault: CompletionFault::Malformed,
+    },
+];
+
+enum CompletionFault {
+    Missing,
+    Malformed,
+}
+
+fn copy_work_pins(native: &Path, work_root: &Path) {
+    for name in [
+        "packet-pins.txt",
+        "baseline-expected.toml",
+        "intervention-expected.toml",
+    ] {
+        let _ = std::fs::copy(
+            native.join("native-search-work-v2").join(name),
+            work_root.join(name),
+        )
+        .unwrap();
+    }
+}
+
 fn expected_failure(packet: &Path, rom: PathBuf, case_id: &str, complete_name: &str) {
-    struct FileIntervention {
-        case_folder: &'static str,
-        fault: CompletionFault,
-    }
-
-    const FILE_INTERVENTIONS: &[FileIntervention; 2] = &[
-        FileIntervention {
-            case_folder: "complete-missing",
-            fault: CompletionFault::Missing,
-        },
-        FileIntervention {
-            case_folder: "complete-altered",
-            fault: CompletionFault::Malformed,
-        },
-    ];
-
-    enum CompletionFault {
-        Missing,
-        Malformed,
-    }
-
     let case = named_case(packet, case_id);
     let sources = Sources {
         rom,
@@ -148,17 +183,7 @@ fn expected_failure(packet: &Path, rom: PathBuf, case_id: &str, complete_name: &
         let named = named_case(&root, case_id);
         let work_root = root.join("native-search-work-v2");
         std::fs::create_dir_all(&work_root).unwrap();
-        for name in [
-            "packet-pins.txt",
-            "baseline-expected.toml",
-            "intervention-expected.toml",
-        ] {
-            let _ = std::fs::copy(
-                sources.native.join("native-search-work-v2").join(name),
-                work_root.join(name),
-            )
-            .unwrap();
-        }
+        copy_work_pins(&sources.native, &work_root);
         let mutation_sources = Sources {
             rom: sources.rom.clone(),
             native: root.clone(),
@@ -171,25 +196,33 @@ fn expected_failure(packet: &Path, rom: PathBuf, case_id: &str, complete_name: &
         }
         let mut admitted = admission::admit(&named, &mutation_sources).unwrap();
         let failure = admitted.execute(named.end.cut_inclusive).err().unwrap();
-        assert!(matches!(
-            failure,
-            Outcome::DataFailure {
-                cut: Some(cut),
-                ..
-            } if cut == named.end.cut_inclusive
-        ));
-        assert_eq!(
-            admitted.production, baseline.production,
-            "complete native production equality"
-        );
-        assert_eq!(
-            retained(&admitted.actual),
-            retained(&baseline.actual),
-            "complete native output equality"
-        );
-        assert_ne!(retained(&admitted.actual), None);
+        check_retained(&failure, &admitted, &baseline, named.end.cut_inclusive);
         std::fs::remove_dir_all(root).unwrap();
     }
+}
+fn check_retained(
+    failure: &Outcome,
+    admitted: &crate::replay::readers::AdmittedCase,
+    baseline: &crate::replay::readers::AdmittedCase,
+    end: u64,
+) {
+    assert!(matches!(
+        failure,
+        Outcome::DataFailure {
+            cut: Some(cut),
+            ..
+        } if cut == &end
+    ));
+    assert_eq!(
+        admitted.production, baseline.production,
+        "complete native production equality"
+    );
+    assert_eq!(
+        retained(&admitted.actual),
+        retained(&baseline.actual),
+        "complete native output equality"
+    );
+    assert_ne!(retained(&admitted.actual), None);
 }
 #[test]
 #[ignore = "private independently pinned native search packet"]
@@ -226,9 +259,9 @@ fn native_search_corrupt_inputs_refuse_before_execution() {
             }
             "corrupt-input" => {
                 let path = root.join("inputs/frame.bin");
-                let mut bytes = std::fs::read(&path).unwrap();
-                bytes[0] ^= 1;
-                std::fs::write(path, bytes).unwrap();
+                let bytes = std::fs::read(&path).unwrap();
+                let (first, rest) = bytes.split_first().unwrap();
+                std::fs::write(path, [[first ^ 1].as_slice(), rest].concat()).unwrap();
             }
             _ => {
                 std::fs::write(root.join("packet-pins.txt"), "invalid\n").unwrap();
@@ -246,6 +279,15 @@ fn native_search_corrupt_inputs_refuse_before_execution() {
         ));
         std::fs::remove_dir_all(root).unwrap();
     }
+}
+fn open_air() -> game::production::world::MovementWorld {
+    let air = data::level::cell::room_cell(data::level::Block::default(), None).unwrap();
+    game::production::world::MovementWorld::new(
+        tilemap::RoomCells::new(1, Vec::from([air])).unwrap(),
+        tilemap::RoomContent::default(),
+        Vec::new(),
+    )
+    .unwrap()
 }
 #[test]
 #[ignore = "private independently pinned native search packet"]
@@ -269,13 +311,7 @@ fn native_search_actual_query_refusal_retains_complete_state_and_output() {
         .advance(&mut production, case.end.cut_inclusive)
         .unwrap();
     let before = production.clone();
-    let air = data::level::cell::room_cell(data::level::Block::default(), None).unwrap();
-    inputs.input.world = game::production::world::MovementWorld::new(
-        tilemap::RoomCells::new(1, Vec::from([air])).unwrap(),
-        tilemap::RoomContent::default(),
-        Vec::new(),
-    )
-    .unwrap();
+    inputs.input.world = open_air();
     let failure = inputs.advance(&mut production, case.end.cut_inclusive);
     let retained = Some(failure.as_ref().unwrap_or(&output).clone());
     assert!(matches!(
