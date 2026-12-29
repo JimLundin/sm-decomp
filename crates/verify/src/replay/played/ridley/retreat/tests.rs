@@ -14,16 +14,37 @@ fn the_stopped_retreat_compares_the_visible_wall_colours() -> Result<(), Outcome
     play_span(&mut run, &mut rows, seed, 1157..=1157)?;
     let record = rows.record(1157)?;
     let live = &run.view()?.video.video;
-    let check = |video: &Video| {
-        let (mut expected, mut actual) = (Vec::new(), Vec::new());
-        colours(&record, video, (&mut expected, &mut actual))?;
-        compared(record.index, &expected, &actual)
-    };
+    let check = |video: &Video| checked_colours(&record, video);
     check(live)?;
 
     let shown = crate::replay::played::colours::visible::shown(&record)?;
-    let mut spare = live.clone();
-    let slot = WALL_COLOURS
+    check(&with_colour_flipped(live, unused_wall_slot(&shown)))?;
+    let FetchedWall { field, slot } = fetched_wall(&shown);
+    assert_eq!(
+        check(&with_colour_flipped(live, slot)),
+        Err(Outcome::Difference { cut: 1157, field }),
+    );
+
+    let mut premature = live.clone();
+    premature.committed.mode = BgMode::AFFINE;
+    assert_eq!(
+        check(&premature),
+        Err(Outcome::Difference {
+            cut: 1157,
+            field: "ridley.backdrop.room-view".into(),
+        }),
+    );
+    Ok(())
+}
+
+fn checked_colours(record: &oracle_record::FrameRecord, video: &Video) -> Result<(), Outcome> {
+    let (mut expected, mut actual) = (Vec::new(), Vec::new());
+    colours(record, video, (&mut expected, &mut actual))?;
+    compared(record.index, &expected, &actual)
+}
+
+fn unused_wall_slot(shown: &[Sample]) -> usize {
+    WALL_COLOURS
         .iter()
         .flat_map(
             |super::WallColourStrip {
@@ -32,10 +53,15 @@ fn the_stopped_retreat_compares_the_visible_wall_colours() -> Result<(), Outcome
              }| range.clone(),
         )
         .find(|&slot| shown.get(slot) == Some(&Sample::Unused))
-        .unwrap();
-    spare.memory.cgram[slot].0 ^= 1;
-    check(&spare)?;
+        .unwrap()
+}
 
+struct FetchedWall {
+    field: String,
+    slot: usize,
+}
+
+fn fetched_wall(shown: &[Sample]) -> FetchedWall {
     let super::WallColourStrip {
         diagnostic_name: field,
         palette_slots: mut slots,
@@ -52,27 +78,17 @@ fn the_stopped_retreat_compares_the_visible_wall_colours() -> Result<(), Outcome
             },
         )
         .unwrap();
-    let mut visible = live.clone();
-    visible.memory.cgram[slots
+    let slot = slots
         .find(|&index| shown.get(index) == Some(&Sample::Fetched))
-        .unwrap()]
-    .0 ^= 1;
-    assert_eq!(
-        check(&visible),
-        Err(Outcome::Difference {
-            cut: 1157,
-            field: field.into(),
-        }),
-    );
+        .unwrap();
+    FetchedWall {
+        field: field.to_owned(),
+        slot,
+    }
+}
 
-    let mut premature = live.clone();
-    premature.committed.mode = BgMode::AFFINE;
-    assert_eq!(
-        check(&premature),
-        Err(Outcome::Difference {
-            cut: 1157,
-            field: "ridley.backdrop.room-view".into(),
-        }),
-    );
-    Ok(())
+fn with_colour_flipped(live: &Video, slot: usize) -> Video {
+    let mut changed = live.clone();
+    changed.memory.cgram[slot].0 ^= 1;
+    changed
 }
