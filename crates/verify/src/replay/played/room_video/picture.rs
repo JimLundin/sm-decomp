@@ -1,5 +1,7 @@
 use super::super::background::{BackgroundPixel, HEIGHT, TiledLayer, WIDTH};
-use super::{ComparedField, Fields, Lane, Outcome, RoomVideo};
+use super::{ComparedField, Lane, Outcome, RoomVideo};
+use crate::replay::compare::Observation;
+use crate::replay::compare::ObservationLanes;
 use crate::replay::played::cinematic::{art::AffineSample, lit};
 use crate::replay::sprites::{SpriteInk, SpritePicture, SpriteTile, oam_bytes, read_tile};
 use crate::replay::{compare::encode, data_failure, shaft_entry::is_small_tiled};
@@ -40,7 +42,7 @@ impl ShaftDraw {
         &self,
         room: &RoomVideo,
         frame: &super::super::Frame<'_>,
-        fields: Fields<'_>,
+        fields: &mut ObservationLanes<Vec<Observation>>,
     ) -> Result<(), Outcome> {
         match self.lane {
             Lane::Published => self.compare_published(&room.video, frame, fields),
@@ -52,7 +54,7 @@ impl ShaftDraw {
         &self,
         video: &Video,
         frame: &super::super::Frame<'_>,
-        fields: Fields<'_>,
+        fields: &mut ObservationLanes<Vec<Observation>>,
     ) -> Result<(), Outcome> {
         let record = frame.current;
         let view = crate::ppu::registers(&record.ppu);
@@ -80,7 +82,7 @@ impl ShaftDraw {
         &self,
         video: &Video,
         frame: &super::super::Frame<'_>,
-        fields: Fields<'_>,
+        fields: &mut ObservationLanes<Vec<Observation>>,
     ) -> Result<(), Outcome> {
         let record = frame.current;
         let view = crate::ppu::registers(&record.ppu);

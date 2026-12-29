@@ -1814,15 +1814,7 @@ impl<'a> Run<'a> {
             ),
             fields,
         )?;
-        room_video::compare(
-            live.video,
-            &live.state.station,
-            frame,
-            room_video::Fields {
-                expected: &mut fields.expected,
-                actual: &mut fields.actual,
-            },
-        )?;
+        room_video::compare(live.video, &live.state.station, frame, fields)?;
         if let Some(scene) = &live.state.blackout {
             super::blackout::observe::live_scene(
                 frame.current,
