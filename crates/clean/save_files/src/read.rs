@@ -1,4 +1,6 @@
-use crate::state::{CheckPair, EncodedRun, RunSnapshot, WorkingRun};
+use crate::state::{
+    CheckPair, EncodedRun, MenuInspection, RunSnapshot, SaveFilesState, WorkingRun,
+};
 use types::bounded::add_words;
 use types::file_select::Slot;
 use types::supplies::Stock;
@@ -59,6 +61,19 @@ impl ReadReceipt {
     }
 }
 
+impl SaveFilesState {
+    pub(crate) fn keep_working(&mut self, run: &RunSnapshot) {
+        self.working = WorkingRun {
+            profile: run.profile.clone(),
+            maps: run.maps.clone(),
+        };
+    }
+
+    pub(crate) const fn note_menu(&mut self, menu: MenuInspection) {
+        self.menu = menu;
+    }
+}
+
 impl<F: SaveFormat> SaveFiles<F> {
     pub fn read_slot(&mut self, slot: Slot) -> Result<ReadReceipt, Refusal> {
         self.admit()?;
@@ -71,13 +86,10 @@ impl<F: SaveFormat> SaveFiles<F> {
         let copied = record.payload.clone();
         let outcome = if record.primary == expected || record.mirror == expected {
             let run = self.format.decode(&copied);
-            self.state.working = WorkingRun {
-                profile: run.profile.clone(),
-                maps: run.maps.clone(),
-            };
+            self.state.keep_working(&run);
             ReadOutcome::Decoded(Box::new(run))
         } else {
-            record.payload = EncodedRun::zeroed();
+            record.store_payload(EncodedRun::zeroed());
             ReadOutcome::Empty {
                 area: EMPTY_FILE_AREA,
                 station: EMPTY_FILE_STATION,

@@ -1,7 +1,7 @@
 use crate::state::{
     ContentFlags, Destination, Gear, MenuInspection, MoveDirection, NO_PLAY_TIME, PendingAction,
     PlayerProfile, Progress, RestartPoint, RetainedWords, RunSnapshot, SaveFilesState, Stored,
-    StoredArea, UnnamedParts, WorkingRun, blank_maps,
+    StoredArea, UnnamedParts, blank_maps,
 };
 use enum_map::EnumMap;
 use serde::{Deserialize, Serialize};
@@ -159,10 +159,7 @@ impl<F: SaveFormat> SaveFiles<F> {
                     },
                     tail: copied.tail,
                 };
-                self.state.working = WorkingRun {
-                    profile: fresh.profile.clone(),
-                    maps: fresh.maps.clone(),
-                };
+                self.state.keep_working(&fresh);
                 fresh
             }
         };

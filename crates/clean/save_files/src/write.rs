@@ -139,7 +139,7 @@ impl<F: SaveFormat> SaveFiles<F> {
 
 impl SaveFilesState {
     fn begin_write(&mut self, slot: Slot, payload: EncodedRun, pair: CheckPair) {
-        self.cartridge.slots[slot].payload = payload;
+        self.cartridge.slots[slot].store_payload(payload);
         self.pending = PendingAction::Write { slot, pair };
     }
 
@@ -150,6 +150,10 @@ impl SaveFilesState {
 }
 
 impl SlotRecord {
+    pub(crate) fn store_payload(&mut self, payload: EncodedRun) {
+        self.payload = payload;
+    }
+
     const fn commit_checks(&mut self, pair: CheckPair) {
         self.primary = pair;
         self.mirror = pair;
