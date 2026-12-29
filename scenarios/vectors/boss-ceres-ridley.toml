@@ -5984,7 +5984,7 @@ source = "constructed"
 entries = ["OverlayAppears"]
 input = { operation = "Place", anchor = [160, 224] }
 after = { phase = "Opening" }
-output = { upload = "Upload", door_colours = "Escape" }
+output = { upload = "Upload", door_colours = "Escape", figure = "Omitted", start_rotation = "Unchanged" }
 
 [[shaft_overlay]]
 # before the escape the shaft still places the overlay, its tiles asked for, in the calm set
@@ -5993,7 +5993,7 @@ source = "constructed"
 entries = ["OverlayAppears"]
 input = { operation = "Place", anchor = [160, 224], stage = "Calm" }
 after = { phase = "Opening" }
-output = { upload = "Upload", door_colours = "Calm" }
+output = { upload = "Upload", door_colours = "Calm", figure = "Omitted", start_rotation = "Unchanged" }
 
 [[shaft_overlay]]
 # a calm turn: the figure shows and the lights step; count 77 → beacon (77 / 8) mod 8 = 1,
@@ -6004,7 +6004,7 @@ entries = ["OverlayStands"]
 before = { phase = "Opening" }
 input = { anchor = [160, 224], stage = "Calm", count = 77, fade_steps = 0 }
 after = { phase = "Opening" }
-output = { figure = "Drawn", beacon = 1, platform = "First" }
+output = { upload = "Unchanged", figure = "Drawn", beacon = 1, platform = "First", start_rotation = "Unchanged" }
 
 [[shaft_overlay]]
 # the getaway is not the escape: the overlay stands; the fade has taken 2 steps, so no beacon
@@ -6015,7 +6015,7 @@ entries = ["OverlayStands"]
 before = { phase = "Opening" }
 input = { anchor = [160, 224], stage = "Getaway", count = 13, fade_steps = 2 }
 after = { phase = "Opening" }
-output = { figure = "Drawn", platform = "First" }
+output = { upload = "Unchanged", figure = "Drawn", platform = "First", start_rotation = "Unchanged" }
 
 [[shaft_overlay]]
 id = "C-overlay-first"
@@ -6024,7 +6024,7 @@ entries = ["OverlayRumbles"]
 before = { phase = "Opening" }
 input = { anchor = [160, 224], count = 2, fade_steps = 0 }
 after = { phase = "Rumbling", remaining = 48, wait = 0, point = 0 }
-output = { figure = "Drawn", beacon = 0, platform = "Second" }
+output = { upload = "Unchanged", figure = "Drawn", beacon = 0, platform = "Second", start_rotation = "Unchanged" }
 
 [[shaft_overlay]]
 id = "C-rumble-waits"
@@ -6033,7 +6033,7 @@ entries = ["OverlayRumbles"]
 before = { phase = "Rumbling", remaining = 47, wait = 4, point = 1 }
 input = { anchor = [160, 224], count = 3, fade_steps = 1 }
 after = { phase = "Rumbling", remaining = 46, wait = 3, point = 1 }
-output = { figure = "Drawn" }
+output = { upload = "Unchanged", figure = "Drawn", start_rotation = "Unchanged" }
 
 [[shaft_overlay]]
 id = "C-rumble-smoke"
@@ -6042,7 +6042,7 @@ entries = ["OverlayRumbles"]
 before = { phase = "Rumbling", remaining = 48, wait = 0, point = 0 }
 input = { anchor = [160, 224], drawn_random = 16383 }
 after = { phase = "Rumbling", remaining = 47, wait = 4, point = 1 }
-output = { figure = "Drawn", particle = "Smoke", centre = [162, 236], sound_limit = 6 }
+output = { upload = "Unchanged", figure = "Drawn", particle = "Smoke", centre = [162, 236], sound_limit = 6, start_rotation = "Unchanged" }
 
 [[shaft_overlay]]
 id = "C-rumble-burst"
@@ -6051,7 +6051,7 @@ entries = ["OverlayRumbles"]
 before = { phase = "Rumbling", remaining = 33, wait = 0, point = 3 }
 input = { anchor = [160, 224], drawn_random = 16384 }
 after = { phase = "Rumbling", remaining = 32, wait = 4, point = 0 }
-output = { figure = "Drawn", particle = "SmallExplosion", centre = [156, 216], sound_limit = 6 }
+output = { upload = "Unchanged", figure = "Drawn", particle = "SmallExplosion", centre = [156, 216], sound_limit = 6, start_rotation = "Unchanged" }
 
 [[shaft_overlay]]
 id = "C-rumble-finishes"
@@ -6060,7 +6060,7 @@ entries = ["OverlayRumbles"]
 before = { phase = "Rumbling", remaining = 0, wait = 2, point = 2 }
 input = { anchor = [160, 224], count = 16, fade_steps = 0 }
 after = { phase = "Hidden" }
-output = { start_rotation = "Starts" }
+output = { upload = "Unchanged", figure = "Omitted", start_rotation = "Starts" }
 
 [[shaft_overlay]]
 id = "C-hidden-lights"
@@ -6069,13 +6069,14 @@ entries = ["OverlayRumbles"]
 before = { phase = "Hidden" }
 input = { anchor = [160, 224], count = 20, fade_steps = 3 }
 after = { phase = "Hidden" }
-output = { platform = "First" }
+output = { upload = "Unchanged", figure = "Omitted", platform = "First", start_rotation = "Unchanged" }
 
 [[shaft_rotation]]
 id = "C-tilt-waits"
 source = "constructed"
 entries = ["ShaftTilts"]
 track = [{ hold = 6, cross = -5, diagonal = 243 }, { hold = 2, cross = 0, diagonal = 256 }, { hold = 8, cross = 5, diagonal = 243 }]
+start = "Unchanged"
 before = { mode = "Still", next = 1, direction = "Forward", hold = 3, matrix = [256, 0, 0, 256] }
 after = { mode = "Still", next = 1, direction = "Forward", hold = 3, matrix = [256, 0, 0, 256] }
 
@@ -6093,6 +6094,7 @@ id = "C-tilt-holds"
 source = "constructed"
 entries = ["ShaftTilts"]
 track = [{ hold = 6, cross = -5, diagonal = 243 }, { hold = 2, cross = 0, diagonal = 256 }, { hold = 8, cross = 5, diagonal = 243 }]
+start = "Unchanged"
 before = { mode = "Turning", next = 1, direction = "Forward", hold = 1, matrix = [243, -5, 5, 243] }
 after = { mode = "Turning", next = 1, direction = "Forward", hold = 0, matrix = [243, -5, 5, 243] }
 
@@ -6101,6 +6103,7 @@ id = "C-tilt-samples"
 source = "constructed"
 entries = ["ShaftTilts"]
 track = [{ hold = 6, cross = -5, diagonal = 243 }, { hold = 2, cross = 0, diagonal = 256 }, { hold = 8, cross = 5, diagonal = 243 }]
+start = "Unchanged"
 before = { mode = "Turning", next = 0, direction = "Forward", hold = 0, matrix = [256, 0, 0, 256] }
 after = { mode = "Turning", next = 1, direction = "Forward", hold = 6, matrix = [243, -5, 5, 243] }
 
@@ -6109,6 +6112,7 @@ id = "C-tilt-upper"
 source = "constructed"
 entries = ["ShaftTilts"]
 track = [{ hold = 6, cross = -5, diagonal = 243 }, { hold = 2, cross = 0, diagonal = 256 }, { hold = 8, cross = 5, diagonal = 243 }]
+start = "Unchanged"
 before = { mode = "Turning", next = 1, direction = "Forward", hold = 0, matrix = [243, -5, 5, 243] }
 after = { mode = "Turning", next = 2, direction = "Backward", hold = 2, matrix = [256, 0, 0, 256] }
 
@@ -6117,6 +6121,7 @@ id = "C-tilt-lower"
 source = "constructed"
 entries = ["ShaftTilts"]
 track = [{ hold = 6, cross = -5, diagonal = 243 }, { hold = 2, cross = 0, diagonal = 256 }, { hold = 8, cross = 5, diagonal = 243 }]
+start = "Unchanged"
 before = { mode = "Turning", next = 1, direction = "Backward", hold = 0, matrix = [243, 5, -5, 243] }
 after = { mode = "Turning", next = 0, direction = "Forward", hold = 2, matrix = [256, 0, 0, 256] }
 
