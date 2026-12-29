@@ -648,9 +648,9 @@ impl Playback {
         rules: Rules,
         content: &EncounterContent,
     ) -> Self {
-        steps.into_iter().fold(self, |playback, inputs| {
-            playback.step(rules, inputs, content)
-        })
+        steps
+            .into_iter()
+            .fold(self, |run, inputs| run.step(rules, inputs, content))
     }
 }
 
