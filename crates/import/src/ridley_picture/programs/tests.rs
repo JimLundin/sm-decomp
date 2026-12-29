@@ -46,15 +46,10 @@ fn handler_op(handler: Place, relative: usize, opcode: u8, argument: u16) -> [Te
     ]
 }
 
-#[test]
-fn takeoff_reads_signed_motion_and_checks_the_lift_handler() {
+fn takeoff_words(hop: Pair<i16>) -> [u16; 20] {
     let [first, ..] = BODIES;
     let map = first.left;
-    let hop = Pair {
-        x: -9_i16,
-        y: 11_i16,
-    };
-    let words = [
+    [
         FACE,
         TAKEOFF_END,
         7,
@@ -75,10 +70,12 @@ fn takeoff_reads_signed_motion_and_checks_the_lift_handler() {
         31,
         map,
         SLEEP,
-    ];
+    ]
+}
+
+fn takeoff_image(hop: Pair<i16>, speed: i16, return_index: usize) -> Vec<u8> {
+    let words = takeoff_words(hop);
     let lift_handler = Place::new(BANK, LIFT);
-    let speed = -127_i16;
-    let return_index = test_offset(lift_handler.advance(12).unwrap());
     let patches: Vec<TestPatch> =
         std::iter::once(TestPatch::words(Place::new(BANK, TAKEOFF_START), &words))
             .chain(
@@ -93,7 +90,18 @@ fn takeoff_reads_signed_motion_and_checks_the_lift_handler() {
             )
             .chain([TestPatch::bytes(return_index, &[RETURN_LONG])])
             .collect();
-    let image = blank_image(Rom::SIZE, &patches);
+    blank_image(Rom::SIZE, &patches)
+}
+
+#[test]
+fn takeoff_reads_signed_motion_and_checks_the_lift_handler() {
+    let hop = Pair {
+        x: -9_i16,
+        y: 11_i16,
+    };
+    let speed = -127_i16;
+    let return_index = test_offset(Place::new(BANK, LIFT).advance(12).unwrap());
+    let image = takeoff_image(hop, speed, return_index);
     let read = Reader::new(Lorom::new(&image), "test takeoff");
     let rows = takeoff(read).unwrap().0;
     assert_ne!(
