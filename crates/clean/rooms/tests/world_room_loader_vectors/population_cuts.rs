@@ -4,7 +4,7 @@ use actors::population::placing::{PopulationColourSets, RidleyRoomColours};
 use actors::population::roster::{RoomActor, StationActor, StationProgress};
 use actors::population::stage::{ColourSet, Stage};
 use actors::vent::{FirstPuffWait, VentPhase};
-use actors::{Population, PopulationPlacement, PopulationReply, answer_population};
+use actors::{Population, PopulationAnswer, PopulationPlacement, answer_population};
 use enum_map::EnumMap;
 use play::{LoadedPassageRoom, RoomSequences, passage_load_handoff};
 use rooms::doors::{
@@ -13,6 +13,7 @@ use rooms::doors::{
     PassagePublication, PassageSounds, PassageTimer, PassageWork, PendingRoomLoad, Phase, Report,
     RoomMusic, Rules, Scene, StepParts, WorkFrames,
 };
+use rooms::loader::LoadCarry;
 use serde::{Deserialize, Serialize};
 use session::modes::WorkStart;
 use shared_random::{RandomNumber, RandomSequence, advance_random_by};
@@ -527,7 +528,7 @@ impl Load {
         assert_eq!(before.kind, KindName::Passage, "{id}: a passage load");
         let requested = doorway(before.doorway.as_deref().unwrap());
         let live = self.live(requested, id);
-        let carried = Carried {
+        let carried = LoadCarry {
             random: self.opening(&live),
             palettes: live.scene.palettes.clone(),
         };
@@ -641,22 +642,17 @@ impl Load {
     }
 }
 
-struct Carried {
-    palettes: render::Palettes,
-    random: RandomSequence,
-}
-
 struct PlacedPopulation {
     placed: PopulationPlacement,
     family_seed: RandomNumber,
 }
 
 impl PlacedPopulation {
-    fn answer(
-        population: &Population,
-        station: StationProgress,
-    ) -> Option<(Self, PopulationReply)> {
-        let (placed, reply) = answer_population(
+    fn answer(population: &Population, station: StationProgress) -> Option<PopulationAnswer<Self>> {
+        let PopulationAnswer {
+            placement: placed,
+            reply,
+        } = answer_population(
             population,
             station,
             &colour_sets(),
@@ -666,7 +662,7 @@ impl PlacedPopulation {
             placed,
             family_seed: population.random,
         };
-        Some((placement, reply))
+        Some(PopulationAnswer { placement, reply })
     }
 }
 
@@ -679,7 +675,7 @@ fn load_room(
     ask: Option<PendingRoomLoad<'_>>,
     content: &LoaderContent,
     before: &Before,
-    carried: &Carried,
+    carried: &LoadCarry,
 ) -> LoadedRoom {
     let run = run_of(before);
     let ridley = CeresDefeat::MainBoss.outcome(&run.defeated);
@@ -699,12 +695,13 @@ fn load_room(
             run: &run,
         };
         let resolved = turn.resolve(
-            (&carried.palettes, carried.random),
+            carried,
             rooms::ceres_setup::haze_colour(ridley),
             |population| PlacedPopulation::answer(population, station),
         )?;
-        let (parts, population) = resolved.expect("a passage installs a whole room");
-        let built = RoomEntry::build(parts, Some(&held.blocks.screens), held.view);
+        let room = resolved.expect("a passage installs a whole room");
+        let population = room.placed;
+        let built = RoomEntry::build(room.parts, Some(&held.blocks.screens), held.view);
         Ok::<LoadedPassageRoom<LoadedRoom>, rooms::RoomLoadRefusal>(LoadedPassageRoom {
             completion: built.arrival.completion.clone(),
             output: LoadedRoom { built, population },

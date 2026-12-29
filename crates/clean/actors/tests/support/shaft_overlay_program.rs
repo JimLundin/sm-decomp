@@ -20,7 +20,7 @@ use actors::shaft::picture::{
 };
 use actors::shaft::{ActorPictures, ShaftDrawViews, ShownOverlay, VentDrawing};
 use actors::{
-    ActorFamily, Population, PopulationEntry, PopulationFrame, ScopedFrameStart,
+    ActorFamily, Population, PopulationAnswer, PopulationEntry, PopulationFrame, ScopedFrameStart,
     SupplementaryActors, answer_population, take_population_turn,
 };
 use collision::DoorContact;
@@ -472,7 +472,7 @@ fn place(row: &OverlayRow, trace: &OverlayTrace) -> StationActors {
         });
     }
     let sets = colour_sets();
-    let (placement, reply) =
+    let PopulationAnswer { placement, reply } =
         answer_population(&population, progress(row), &sets, &trace.door_program).unwrap();
     let overlay = placement.shaft_placement;
     assert_eq!(

@@ -39,6 +39,12 @@ pub struct PopulationPlacement {
     pub shaft_placement: Option<OverlayPlacement>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PopulationAnswer<P = PopulationPlacement> {
+    pub placement: P,
+    pub reply: PopulationReply,
+}
+
 struct Placing {
     station: StationProgress,
     random: RandomSequence,
@@ -56,7 +62,7 @@ pub fn answer_population(
     station: StationProgress,
     sets: &PopulationColourSets,
     door_program: &DoorProgram,
-) -> Option<(PopulationPlacement, PopulationReply)> {
+) -> Option<PopulationAnswer> {
     let mut placing = Placing {
         station,
         random: RandomSequence {
@@ -84,7 +90,7 @@ pub fn answer_population(
         draws: placing.draws,
         music: placing.music,
     };
-    Some((placement, reply))
+    Some(PopulationAnswer { placement, reply })
 }
 
 enum MountRefusal {

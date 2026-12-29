@@ -12,7 +12,9 @@ use std::fmt::Debug;
 use actors::bosses::ridley::outcome::CeresDefeat;
 use actors::vent::VentMount;
 use actors::vent::puff::VentFacing;
-use actors::{ActorFamily, ColourRun, Population, PopulationEntry, PopulationReply, Species};
+use actors::{
+    ActorFamily, ColourRun, Population, PopulationAnswer, PopulationEntry, PopulationReply, Species,
+};
 use camera::{Heights, ViewPosition};
 use effects::haze::HazeColour;
 use play::{Belonging, RoomEntry};
@@ -25,10 +27,10 @@ use rooms::intro_rooms::state::{CollisionGrid, DemoPad, GridSize, IntroActor, Ro
 use rooms::landing_load::{Bytes, LoadPhase, SpriteProgress};
 use rooms::loader::{
     BeamColours, BeamPalettes, ConditionalVersion, DoorwayPlan, Entrance, FlashbackLoad,
-    FlashbackLoadProgress, FlashbackRooms, HazePlacement, HerColours, LoadTurn, LoaderContent,
-    LoaderPlans, NamedPlace, PopulationWorkStarts, RoomId, RoomLoad, RoomParts, RoomPlan,
-    RoomVersion, SpeciesRow, StartPlace, StartPlacePlan, Tileset, TilesetId, VersionPlan,
-    VersionSetup,
+    FlashbackLoadProgress, FlashbackRooms, HazePlacement, HerColours, LoadCarry, LoadTurn,
+    LoaderContent, LoaderPlans, NamedPlace, PopulationWorkStarts, ResolvedRoom, RoomId, RoomLoad,
+    RoomParts, RoomPlan, RoomVersion, SpeciesRow, StartPlace, StartPlacePlan, Tileset, TilesetId,
+    VersionPlan, VersionSetup,
 };
 use rooms::shaft_entry::door::{RoomSetup, ShaftVersion};
 use rooms::shaft_entry::state::{DoorPlacement, RoomView, ScreenLines, ViewSplit};
@@ -1659,6 +1661,15 @@ struct Owners {
     intro_her: IntroActor,
 }
 
+impl Owners {
+    fn carry(&self) -> LoadCarry {
+        LoadCarry {
+            palettes: self.palettes.clone(),
+            random: self.random,
+        }
+    }
+}
+
 fn owners() -> Owners {
     owners_with_palettes(held_palettes())
 }
@@ -1871,6 +1882,13 @@ fn run(vector: &Vector, content: &LoaderContent) -> Outcome {
     }
 }
 
+const fn unplaced(reply: PopulationReply) -> PopulationAnswer<()> {
+    PopulationAnswer {
+        placement: (),
+        reply,
+    }
+}
+
 fn reply_to(
     population: &Population,
     family_reply: Option<ColourRun>,
@@ -1910,17 +1928,15 @@ fn run_load(vector: &Vector, content: &LoaderContent) -> Outcome {
     };
     let music = before.family_placement_requests.clone().unwrap_or_default();
     let haze_colour = rooms::ceres_setup::haze_colour(CeresDefeat::MainBoss.outcome(&run.defeated));
-    let resolved = turn.resolve(
-        (&owners.palettes, owners.random),
-        haze_colour,
-        |population| reply_to(population, family_reply, music, &vector.id).map(|reply| ((), reply)),
-    );
+    let resolved = turn.resolve(&owners.carry(), haze_colour, |population| {
+        reply_to(population, family_reply, music, &vector.id).map(unplaced)
+    });
     match resolved {
         Ok(None) => Outcome {
             owners,
             seen: Seen::default(),
         },
-        Ok(Some((parts, ()))) => built_outcome(parts, owners),
+        Ok(Some(ResolvedRoom { parts, placed: () })) => built_outcome(parts, owners),
         Err(refusal) => Outcome {
             owners,
             seen: Seen {

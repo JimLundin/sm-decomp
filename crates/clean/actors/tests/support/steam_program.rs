@@ -27,7 +27,7 @@ use actors::vent::{
     FirstPuffWait, MountedVent, Vent, VentContent, VentDrawOffset, VentMount, VentPhase,
 };
 use actors::{
-    ActorFamily, Population, PopulationEntry, PopulationFrame, ScopedFrameStart,
+    ActorFamily, Population, PopulationAnswer, PopulationEntry, PopulationFrame, ScopedFrameStart,
     SupplementaryActors, answer_population, take_population_turn,
 };
 use render::budget;
@@ -458,7 +458,10 @@ impl Room {
         );
         let place = point(replacement.anchor);
         let population = replacement.population();
-        let (placed, reply) = answer_population(
+        let PopulationAnswer {
+            placement: placed,
+            reply,
+        } = answer_population(
             &population,
             self.station,
             &colour_sets(),

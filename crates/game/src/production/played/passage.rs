@@ -634,9 +634,12 @@ pub fn load(
         stage,
     } = placing;
     let station = super::station::progress_at(stage, turn.run);
-    let (parts, placed) = turn
+    let rooms::loader::ResolvedRoom { parts, placed } = turn
         .resolve(
-            (carry.palettes, carry.random),
+            &rooms::loader::LoadCarry {
+                palettes: carry.palettes.clone(),
+                random: carry.random,
+            },
             rooms::ceres_setup::haze_colour(station.ridley),
             |population| answer_population(population, station, ceres_colours, door_program),
         )
