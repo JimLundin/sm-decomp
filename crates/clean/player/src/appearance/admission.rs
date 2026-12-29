@@ -116,7 +116,7 @@ impl Clip {
     }
 
     fn branch_admission(&self, branch: Branch, refused: ClipRefusal) -> Result<(), ClipRefusal> {
-        if branch.shown_in(self) {
+        if branch.is_shown_in(self) {
             Ok(())
         } else {
             Err(refused)

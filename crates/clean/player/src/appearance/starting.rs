@@ -119,18 +119,20 @@ pub(crate) fn start(
 }
 
 fn start_of(from: Pose, takes: Pose) -> Start {
-    let Some(row) = rows_for(takes).find(|row| row.from.has_pose(from)) else {
+    let Some(row) = TABLE
+        .iter()
+        .find(|row| row.takes.has_pose(takes) && row.from.has_pose(from))
+    else {
         return Start::At(Step::FIRST);
     };
     row.starts
 }
 
 pub(crate) fn possible_starts(pose: Pose) -> impl Iterator<Item = Start> {
-    rows_for(pose).map(|row| row.starts)
-}
-
-fn rows_for(pose: Pose) -> impl Iterator<Item = &'static Row> {
-    TABLE.iter().filter(move |row| row.takes.has_pose(pose))
+    TABLE
+        .iter()
+        .filter(move |row| row.takes.has_pose(pose))
+        .map(|row| row.starts)
 }
 
 fn hand_over_slowdown(inputs: &Inputs) -> ClipSlowdown {

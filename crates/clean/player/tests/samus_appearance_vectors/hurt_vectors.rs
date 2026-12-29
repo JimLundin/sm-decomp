@@ -3,7 +3,7 @@ use enum_map::EnumMap;
 use player::appearance::{
     Appearance, AppearanceFrame, AppearanceRules, Figure, FrameOutputs, FramePart, GrappleActivity,
     HurtCount, MoveEvent, PaletteObservations, PaletteOpportunity, PulseColours, PulseObservations,
-    PulseOutcome, Pulsed, Reading, RoomColours, Unrecognized,
+    Pulsed, Reading, RoomColours, Unrecognized,
 };
 use player::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite};
 use render::{Colour, RowColours};
@@ -72,7 +72,7 @@ enum Outcome {
 }
 
 impl Outcome {
-    const fn expected(self) -> PulseOutcome {
+    const fn expected(self) -> Result<Pulsed, Unrecognized> {
         match self {
             Self::Pulsed => Ok(Pulsed),
             Self::Unrecognized => Err(Unrecognized),

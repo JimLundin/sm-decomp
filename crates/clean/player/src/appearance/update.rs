@@ -5,10 +5,10 @@ use types::Set;
 use types::item_controls::ItemControlOutcome;
 
 use crate::appearance::colours::{
-    ColourSequences, DryColourOutcome, HurtCount, PaletteObservations, PaletteOpportunity,
-    PulseObservations, Reading, ordinary_dry_colours,
+    ColourSequences, DryColourReset, HurtCount, PaletteObservations, PaletteOpportunity,
+    PulseObservations, Reading, Unrecognized, ordinary_dry_colours,
 };
-use crate::appearance::hurt::{AppearanceDraw, Pulse, PulseOutcome, Pulsed, drawn, pulse, pushed};
+use crate::appearance::hurt::{AppearanceDraw, Pulse, Pulsed, drawn, pulse, pushed};
 use crate::appearance::inputs::{AppearanceContent, Inputs, MissingClip, MoveEvent, clip_of};
 use crate::appearance::moves::{
     fast_fall, recoil_restart, rising_hold, standing_restart, wall_jump_ready,
@@ -73,9 +73,9 @@ const fn played_palette(hurt: Option<PulseObservations>) -> PaletteOpportunity {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FrameOutputs {
     pub contact: Option<GraphicalContact>,
-    pub dry_colours: Option<DryColourOutcome>,
+    pub dry_colours: Option<Result<DryColourReset, Unrecognized>>,
     pub her_colours: Option<RowColours>,
-    pub hurt_colours: Option<PulseOutcome>,
+    pub hurt_colours: Option<Result<Pulsed, Unrecognized>>,
     pub sounds: PlayerSoundOffers,
     pub passage_entry: Option<EffectOffer>,
 }
@@ -276,7 +276,7 @@ fn appearance_motion<C: AppearanceContent>(
 
 struct PalettePulse {
     pulse: Pulse,
-    outcome: Option<PulseOutcome>,
+    outcome: Option<Result<Pulsed, Unrecognized>>,
 }
 
 fn palette_pulse(

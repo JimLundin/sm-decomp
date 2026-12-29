@@ -3,9 +3,8 @@ use std::collections::BTreeMap;
 
 use player::appearance::{
     Appearance, AppearanceFrame, AppearanceRules, CannonDelay, ChargeGlowPosition, ColourEffect,
-    ColourSequences, DryColourOutcome, DryColourReset, FrameOutputs, HurtCount, LiquidLevel,
-    PaletteObservations, PaletteOpportunity, PulseObservations, Reading, Unrecognized, VisorDelay,
-    VisorStep, update,
+    ColourSequences, DryColourReset, FrameOutputs, HurtCount, LiquidLevel, PaletteObservations,
+    PaletteOpportunity, PulseObservations, Reading, Unrecognized, VisorDelay, VisorStep, update,
 };
 use player::pose::Action;
 use render::{Colour, PALETTE_SLOTS, Palette, Palettes};
@@ -144,7 +143,7 @@ enum Outcome {
 }
 
 impl Outcome {
-    const fn expected(self) -> DryColourOutcome {
+    const fn expected(self) -> Result<DryColourReset, Unrecognized> {
         match self {
             Self::Refused => Ok(DryColourReset::Refused),
             Self::Unrecognized => Err(Unrecognized),
