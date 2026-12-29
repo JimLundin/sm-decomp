@@ -33,33 +33,33 @@ fn production_ribs_advance_all_thirty_reveals() {
     let content = ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = crate::replay::played::witnesses::indexed().unwrap();
     let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
-    let mut reveals = 0_usize;
-    let mut previous = Observation::encoded(BEAT_FIELD, &RibBeat::Closed).unwrap();
+    let mut beats = Vec::from([Observation::encoded(BEAT_FIELD, &RibBeat::Closed).unwrap()]);
     let ReplayStop { held, stop } = run
         .witness_through(
             &mut rows,
             Playback::new(seed, controller, 1..=LAST_FIGHT_CUT),
-            |_, _, fields| {
-                let beat = fields
-                    .iter()
-                    .find(|field| field.field == BEAT_FIELD)
-                    .ok_or_else(|| data_failure(None, BEAT_FIELD))?;
-                if beat != &previous {
-                    reveals = reveals.saturating_add(1);
-                    previous = beat.clone();
-                }
-                Ok(())
-            },
+            |_, _, fields| record_beat(&mut beats, fields),
         )
         .unwrap();
     assert_eq!(
         ReplayStop { held, stop },
         ReplayStop::expected_end(LAST_FIGHT_CUT)
     );
+    beats.dedup();
+    let reveals = beats.len().saturating_sub(1);
     assert_eq!(reveals, 30);
     tests::diagnostic(&format!(
         "{held} fight cuts with {reveals} production ribs reveals"
     ));
+}
+
+fn record_beat(beats: &mut Vec<Observation>, fields: Vec<Observation>) -> Result<(), Outcome> {
+    let beat = fields
+        .into_iter()
+        .find(|field| field.field == BEAT_FIELD)
+        .ok_or_else(|| data_failure(None, BEAT_FIELD))?;
+    beats.push(beat);
+    Ok(())
 }
 
 const HELD_CLOCK: FightRibs = FightRibs {
