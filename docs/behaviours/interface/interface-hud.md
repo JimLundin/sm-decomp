@@ -1076,7 +1076,7 @@ countdown as the frame leaves it.
   - `EnergyGauge` (`ENERGY_PER_TANK`, `HudState::draw_number`, `HudState::energy_gauge`)
   - `IconsAppear` (`HudState::icon_appears`)
   - `OneShotFlash` (`HudState::one_shot_flash`)
-  - `SelectionHighlight` (`HudState::colour_icon`, `HudState::highlight`)
+  - `SelectionHighlight` (`HudState::colour_icon`, `HudState::move_highlight`)
   - `SwitchClick` (`HudState::draw_status_bar`)
 - [src/step.rs](../../../crates/clean/hud/src/step.rs)
   - `CountdownShown` (`HudState::out_of_play`)

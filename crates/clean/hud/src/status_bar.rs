@@ -69,9 +69,11 @@ impl HudState {
         if let Some(item) = inputs.collected {
             self.icon_appears(pictures, item);
         }
-        let highlight_moved = self.highlight(pictures);
+        let previous = self.shown.highlighted;
+        self.move_highlight(pictures);
+        let highlighted = self.shown.highlighted;
         self.one_shot_flash(rules, pictures, inputs.frame);
-        if highlight_moved && switch_click(inputs.click_context) == SwitchClick::Sounds {
+        if previous != highlighted && switch_click(inputs.click_context) == SwitchClick::Sounds {
             Some(HudEvent::Click(EffectOffer::usual(CueId::ItemSwitchClick)))
         } else {
             None
@@ -150,12 +152,6 @@ impl HudState {
         for PictureCell { place, look } in cells {
             self.grid.set(place, Tile::new(look, colours));
         }
-    }
-
-    fn highlight(&mut self, pictures: &HudPictures) -> bool {
-        let previous = self.shown.highlighted;
-        self.move_highlight(pictures);
-        previous != self.shown.highlighted
     }
 
     fn move_highlight(&mut self, pictures: &HudPictures) {
