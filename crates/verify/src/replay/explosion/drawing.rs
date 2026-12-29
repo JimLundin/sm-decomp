@@ -59,6 +59,27 @@ pub(super) enum EscapeRoute {
     OtherDestination,
 }
 
+impl StationHandoff {
+    fn at(stage: ExplosionStage) -> Self {
+        if stage == ExplosionStage::Complete {
+            Self::Complete
+        } else {
+            Self::InScene
+        }
+    }
+}
+
+impl EscapeRoute {
+    const fn to(destination: types::NamedStart) -> Self {
+        match destination {
+            types::NamedStart::LandingSite => Self::LandingSite,
+            types::NamedStart::StationStart | types::NamedStart::Elsewhere => {
+                Self::OtherDestination
+            }
+        }
+    }
+}
+
 pub(super) struct Context {
     pub(super) finished: u16,
     pub(super) destination: EscapeRoute,
@@ -86,6 +107,20 @@ pub(super) fn context(
 pub(super) enum FadeSchedule {
     NoWait,
     Wait(u16),
+}
+
+impl FadeSchedule {
+    fn of(scene: &scenes::explosion::state::ExplosionState) -> Self {
+        if matches!(
+            scene.stage,
+            ExplosionStage::WaitingForMusic | ExplosionStage::Revealing | ExplosionStage::Dimming
+        ) && scene.fade == FadeCount::ONE
+        {
+            Self::Wait(scene.fade.get())
+        } else {
+            Self::NoWait
+        }
+    }
 }
 
 #[derive(serde::Serialize)]
@@ -129,36 +164,39 @@ pub(crate) fn actual(
         .frame_clock
         .ok_or_else(|| data_failure(None, "station actual clock"))?;
     let scene = &state.model.scene;
-    let mut fields = Vec::from([
+    Ok(Vec::from([
         Observation::encoded("explosion.stage", &Stage::carried(scene.stage))?,
         Observation::encoded("explosion.light", &ObservedLight::carried(scene.light))?,
         context(Context {
             finished: clock.finished_frames,
-            destination: match state.model.carried.destination {
-                types::NamedStart::LandingSite => EscapeRoute::LandingSite,
-                types::NamedStart::StationStart | types::NamedStart::Elsewhere => {
-                    EscapeRoute::OtherDestination
-                }
-            },
+            destination: EscapeRoute::to(state.model.carried.destination),
             maximum: progress.inventory.supplies.energy_capacity.get(),
             subtitles: state.subtitles(),
-            handoff: if scene.stage == ExplosionStage::Complete {
-                StationHandoff::Complete
-            } else {
-                StationHandoff::InScene
-            },
+            handoff: StationHandoff::at(scene.stage),
         })?,
         bytes(
             "health",
             framed("explosion.health", &state.model.carried.health)?,
         ),
-    ]);
-    if let ExplosionStage::Pending(dark) = scene.stage {
+    ])
+    .into_iter()
+    .chain(scene_fields(state, output, content)?)
+    .collect())
+}
+
+fn scene_fields(
+    state: &game::production::played::explosion::State,
+    output: Option<&Output>,
+    content: &Station,
+) -> Result<Vec<Observation>, Outcome> {
+    let shown = state.model.scene.stage;
+    let mut fields = Vec::new();
+    if let ExplosionStage::Pending(dark) = shown {
         fields.push(quantity("dark", dark.get()));
     }
     match output {
         Some(observed) => {
-            if !matches!(scene.stage, ExplosionStage::Pending(_)) {
+            if !matches!(shown, ExplosionStage::Pending(_)) {
                 fields.extend(drawn(state, content)?);
             }
             fields.push(ordered_requests(&observed.scene.events)?);
@@ -273,25 +311,8 @@ fn drawn(
         .into_iter()
         .chain(fixed_pair(scene.pose.scroll.x))
         .chain(fixed_pair(scene.pose.scroll.y));
-    let fade = if matches!(
-        scene.stage,
-        ExplosionStage::WaitingForMusic | ExplosionStage::Revealing | ExplosionStage::Dimming
-    ) && scene.fade == FadeCount::ONE
-    {
-        FadeSchedule::Wait(scene.fade.get())
-    } else {
-        FadeSchedule::NoWait
-    };
-    let hold = match scene.stage {
-        ExplosionStage::Holding(hold) => hold.get(),
-        ExplosionStage::Pending(_)
-        | ExplosionStage::WaitingForMusic
-        | ExplosionStage::Revealing
-        | ExplosionStage::Station
-        | ExplosionStage::Departing
-        | ExplosionStage::Dimming
-        | ExplosionStage::Complete => 0,
-    };
+    let fade = FadeSchedule::of(scene);
+    let hold = holding(scene.stage);
     let sky = [AsteroidField::Large, AsteroidField::Small]
         .into_iter()
         .flat_map(|field| asteroid_words(scene.asteroids[field], &content.scene, field))
@@ -313,6 +334,19 @@ fn drawn(
                 .collect::<Result<Vec<ObservedBurst>, Outcome>>()?,
         )?,
     ]))
+}
+
+const fn holding(stage: ExplosionStage) -> u16 {
+    match stage {
+        ExplosionStage::Holding(hold) => hold.get(),
+        ExplosionStage::Pending(_)
+        | ExplosionStage::WaitingForMusic
+        | ExplosionStage::Revealing
+        | ExplosionStage::Station
+        | ExplosionStage::Departing
+        | ExplosionStage::Dimming
+        | ExplosionStage::Complete => 0,
+    }
 }
 
 fn asteroid_words(position: Fixed, scene: &ExplosionScene, field: AsteroidField) -> [u16; 4] {
