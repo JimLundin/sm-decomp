@@ -269,6 +269,63 @@ const CAPTION_SHAPE: EffectShape = EffectShape {
     colours_per_row: 3,
 };
 
+fn terminal_step(
+    read: Reader<'_>,
+    cursor: Place,
+    start: u16,
+    end: Ending,
+) -> Result<Step<clip::Clip<Vec<Colour>>>, Refused> {
+    let terminal_word = read.word(cursor)?;
+    match end {
+        Ending::StartsOver => {
+            if terminal_word == 0xc61e && read.word(read.advance(cursor, 2)?)? == start {
+                Ok(Step::Goto(StepIndex(0)))
+            } else {
+                Err(read.refused(Why::Layout))
+            }
+        }
+        Ending::Ends => {
+            if terminal_word == 0xc5cf {
+                Ok(Step::End)
+            } else {
+                Err(read.refused(Why::Layout))
+            }
+        }
+    }
+}
+
+struct EffectRows {
+    steps: Vec<Step<clip::Clip<Vec<Colour>>>>,
+    cursor: Place,
+}
+
+impl EffectRows {
+    fn read_row(mut self, read: Reader<'_>, colours_per_row: usize) -> Result<Self, Refused> {
+        let duration = Frames::new(read.word(self.cursor)?)
+            .filter(|frames| frames.get() < 0x8000)
+            .ok_or_else(|| read.refused(Why::Range))?;
+        let colours = read
+            .words(read.advance(self.cursor, 2)?, colours_per_row)?
+            .into_iter()
+            .map(|bits| Colour::new(bits).ok_or_else(|| read.refused(Why::Layout)))
+            .collect::<Result<Vec<Colour>, Refused>>()?;
+        let row_end = read.advance(
+            self.cursor,
+            colours_per_row.saturating_mul(2).saturating_add(2),
+        )?;
+        if read.word(row_end)? == 0xc595 {
+            Ok(())
+        } else {
+            Err(read.refused(Why::Layout))
+        }?;
+        self.steps.push(clip::show(colours, duration));
+        Ok(Self {
+            cursor: read.advance(row_end, 2)?,
+            ..self
+        })
+    }
+}
+
 #[derive(Clone, Copy)]
 enum Ending {
     StartsOver,
@@ -294,50 +351,22 @@ fn effect(
         Ok(())
     }?;
     let header_end = read.advance(at, 4)?;
-    let mut cursor = if read.word(header_end)? == 0xc61e {
+    let first_row = if read.word(header_end)? == 0xc61e {
         Place::new(PALETTES, read.word(read.advance(header_end, 2)?)?)
     } else {
         header_end
     };
-    let start = cursor.offset;
-    let mut rows = Vec::with_capacity(row_count.saturating_add(1));
-    for _ in 0..row_count {
-        let duration = Frames::new(read.word(cursor)?)
-            .filter(|frames| frames.get() < 0x8000)
-            .ok_or_else(|| read.refused(Why::Range))?;
-        let colours = read
-            .words(read.advance(cursor, 2)?, colours_per_row)?
-            .into_iter()
-            .map(|bits| Colour::new(bits).ok_or_else(|| read.refused(Why::Layout)))
-            .collect::<Result<Vec<Colour>, Refused>>()?;
-        let row_end = read.advance(cursor, colours_per_row.saturating_mul(2).saturating_add(2))?;
-        if read.word(row_end)? == 0xc595 {
-            Ok(())
-        } else {
-            Err(read.refused(Why::Layout))
-        }?;
-        rows.push(clip::show(colours, duration));
-        cursor = read.advance(row_end, 2)?;
-    }
-    let terminal_word = read.word(cursor)?;
-    let terminal = match end {
-        Ending::StartsOver => {
-            if terminal_word == 0xc61e && read.word(read.advance(cursor, 2)?)? == start {
-                Ok(Step::Goto(StepIndex(0)))
-            } else {
-                Err(read.refused(Why::Layout))
-            }
-        }
-        Ending::Ends => {
-            if terminal_word == 0xc5cf {
-                Ok(Step::End)
-            } else {
-                Err(read.refused(Why::Layout))
-            }
-        }
-    }?;
-    rows.push(terminal);
-    ColourEffect::new(first_colour, Program(rows)).map_err(|_| read.refused(Why::Range))
+    let start = first_row.offset;
+    let EffectRows { mut steps, cursor } = (0..row_count).try_fold(
+        EffectRows {
+            steps: Vec::with_capacity(row_count.saturating_add(1)),
+            cursor: first_row,
+        },
+        |read_rows, _| read_rows.read_row(read, colours_per_row),
+    )?;
+    let terminal = terminal_step(read, cursor, start, end)?;
+    steps.push(terminal);
+    ColourEffect::new(first_colour, Program(steps)).map_err(|_| read.refused(Why::Range))
 }
 
 fn flat_map(read: Reader<'_>) -> Result<Vec<Cell>, Refused> {

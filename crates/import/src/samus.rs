@@ -179,19 +179,19 @@ fn checked_upload(
 }
 
 #[derive(Default)]
-struct Pools<'tables> {
+struct Pools {
     sprites: Vec<Spritemap>,
-    sprite_ids: HashMap<&'tables Spritemap, SpriteId>,
+    sprite_ids: HashMap<Spritemap, SpriteId>,
 }
 
-impl<'tables> Pools<'tables> {
-    fn sprite(&mut self, map: &'tables Spritemap) -> Result<SpriteId, Why> {
+impl Pools {
+    fn sprite(&mut self, map: &Spritemap) -> Result<SpriteId, Why> {
         match self.sprite_ids.get(map) {
             Some(&id) => Ok(id),
             None => {
                 let id = SpriteId(u16::try_from(self.sprites.len()).map_err(|_| Why::Range)?);
                 self.sprites.push(map.clone());
-                let _ = self.sprite_ids.insert(map, id);
+                let _ = self.sprite_ids.insert(map.clone(), id);
                 Ok(id)
             }
         }
@@ -220,11 +220,7 @@ fn upload(graphics: &Graphics, definition: TileDefinition) -> Result<TileUpload,
     })
 }
 
-fn frames<'tables>(
-    tables: &'tables Tables,
-    id: PoseId,
-    pools: &mut Pools<'tables>,
-) -> Result<Vec<Frame>, Refused> {
+fn frames(tables: &Tables, id: PoseId, pools: &mut Pools) -> Result<Vec<Frame>, Refused> {
     let definition = tables
         .poses
         .get(id)
@@ -234,41 +230,70 @@ fn frames<'tables>(
         .of(id)
         .ok_or_else(|| pose_fault(id, "definition or delays", Why::Unknown))?;
     (0..list.len())
-        .map(|at| {
-            let frame = AnimationFrame(
-                u16::try_from(at).map_err(|_| pose_fault(id, "animation frame", Why::Range))?,
-            );
-            let mut sprite = |half| {
-                tables
-                    .spritemaps
-                    .index(half, id, frame)
-                    .and_then(|index| tables.spritemaps.spritemap(index))
-                    .map(|map| pools.sprite(map))
-                    .transpose()
-                    .map_err(|why| pose_fault(id, "spritemap", why))
-            };
-            let top = sprite(Half::Top)?;
-            let lower = bottom_half(definition.movement, id, frame);
-            let bottom = match lower {
-                BottomHalf::Drawn | BottomHalf::WithChest => sprite(Half::Bottom)?,
-                BottomHalf::Hidden => None,
-            };
-            let tiles = tables.tiles.frame(id, frame).map(|uploads| FrameTiles {
-                top: TilesId(uploads.top.0),
-                bottom: uploads.bottom.map(|bottom_id| TilesId(bottom_id.0)),
-            });
-            Ok(Frame {
-                top,
-                bottom,
-                chest: match lower {
-                    BottomHalf::WithChest => ChestLayer::Shown,
-                    BottomHalf::Drawn | BottomHalf::Hidden => ChestLayer::Hidden,
-                },
-                origin_y: origin_y(definition, id, frame, &tables.spritemaps.offsets),
-                tiles,
-            })
+        .map(|index| {
+            PoseFrame::new(id, index).and_then(|at| pose_frame(tables, definition, at, pools))
         })
         .collect()
+}
+
+#[derive(Clone, Copy)]
+struct PoseFrame {
+    id: PoseId,
+    frame: AnimationFrame,
+}
+
+impl PoseFrame {
+    fn new(id: PoseId, index: usize) -> Result<Self, Refused> {
+        let frame = u16::try_from(index)
+            .map(AnimationFrame)
+            .map_err(|_| pose_fault(id, "animation frame", Why::Range))?;
+        Ok(Self { id, frame })
+    }
+}
+
+fn pose_frame(
+    tables: &Tables,
+    definition: &PoseDefinition,
+    at: PoseFrame,
+    pools: &mut Pools,
+) -> Result<Frame, Refused> {
+    let PoseFrame { id, frame } = at;
+    let top = frame_sprite(tables, pools, at, Half::Top)?;
+    let lower = bottom_half(definition.movement, id, frame);
+    let bottom = match lower {
+        BottomHalf::Drawn | BottomHalf::WithChest => frame_sprite(tables, pools, at, Half::Bottom)?,
+        BottomHalf::Hidden => None,
+    };
+    let tiles = tables.tiles.frame(id, frame).map(|uploads| FrameTiles {
+        top: TilesId(uploads.top.0),
+        bottom: uploads.bottom.map(|bottom_id| TilesId(bottom_id.0)),
+    });
+    Ok(Frame {
+        top,
+        bottom,
+        chest: match lower {
+            BottomHalf::WithChest => ChestLayer::Shown,
+            BottomHalf::Drawn | BottomHalf::Hidden => ChestLayer::Hidden,
+        },
+        origin_y: origin_y(definition, id, frame, &tables.spritemaps.offsets),
+        tiles,
+    })
+}
+
+fn frame_sprite(
+    tables: &Tables,
+    pools: &mut Pools,
+    at: PoseFrame,
+    half: Half,
+) -> Result<Option<SpriteId>, Refused> {
+    let PoseFrame { id, frame } = at;
+    tables
+        .spritemaps
+        .index(half, id, frame)
+        .and_then(|index| tables.spritemaps.spritemap(index))
+        .map(|map| pools.sprite(map))
+        .transpose()
+        .map_err(|why| pose_fault(id, "spritemap", why))
 }
 
 fn origin_y(
