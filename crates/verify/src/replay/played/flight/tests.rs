@@ -109,17 +109,35 @@ fn reused_slot_has_speed_only_while_it_holds_the_rushing_stars() {
     );
 }
 
-fn rushing_stars_byte(offset: usize) -> u8 {
-    use super::{SPRITE_LIST, SPRITE_SPEED, STARS_SLOT};
+struct SlotWord {
+    table: usize,
+    value: u16,
+}
 
-    let slot_offset = STARS_SLOT.saturating_mul(2);
-    [(SPRITE_LIST, 1_u16), (SPRITE_SPEED, 17)]
-        .into_iter()
-        .find_map(|(table, value)| {
-            value
-                .to_le_bytes()
-                .get(offset.checked_sub(table.saturating_add(slot_offset))?)
-                .copied()
-        })
-        .unwrap_or(0)
+impl SlotWord {
+    fn byte(&self, offset: usize) -> Option<u8> {
+        let start = self
+            .table
+            .saturating_add(super::STARS_SLOT.saturating_mul(2));
+        self.value
+            .to_le_bytes()
+            .get(offset.checked_sub(start)?)
+            .copied()
+    }
+}
+
+fn rushing_stars_byte(offset: usize) -> u8 {
+    [
+        SlotWord {
+            table: super::SPRITE_LIST,
+            value: 1,
+        },
+        SlotWord {
+            table: super::SPRITE_SPEED,
+            value: 17,
+        },
+    ]
+    .iter()
+    .find_map(|word| word.byte(offset))
+    .unwrap_or(0)
 }
