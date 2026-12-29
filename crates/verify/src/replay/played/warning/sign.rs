@@ -45,20 +45,20 @@ fn compare_shown(
     let display = crate::ppu::registers(&record.ppu);
     let colours = video.memory.cgram.map(|CgramWord(word)| word);
     let original = Drawing {
-        vram: &record.vram,
-        colours: &record.cgram,
+        vram: record.vram.to_vec(),
+        colours: record.cgram.to_vec(),
     };
     let produced = Drawing {
-        vram: video.memory.vram.as_slice(),
-        colours: &colours,
+        vram: video.memory.vram.as_slice().to_vec(),
+        colours: colours.to_vec(),
     };
     let footprint = &picture.footprint;
     let captions = footprint.captions(phase, picture.plane);
-    let [expected_text, actual_text] = text(&display, original, produced, &captions)?;
+    let [expected_text, actual_text] = text(&display, &original, &produced, &captions)?;
 
-    let art = background_reads(&display, original, &captions, footprint.loaded_art(phase))?;
-    let expected_art = artwork(original, &art)?;
-    let actual_art = artwork(produced, &art)?;
+    let art = background_reads(&display, &original, &captions, footprint.loaded_art(phase))?;
+    let expected_art = artwork(&original, &art)?;
+    let actual_art = artwork(&produced, &art)?;
     Ok(ObservationLanes {
         expected: expected_text.into_iter().chain([expected_art]).collect(),
         actual: actual_text.into_iter().chain([actual_art]).collect(),
@@ -67,8 +67,8 @@ fn compare_shown(
 
 fn text(
     display: &Registers,
-    original: Drawing<'_>,
-    produced: Drawing<'_>,
+    original: &Drawing,
+    produced: &Drawing,
     captions: &[usize],
 ) -> Result<[Option<Observation>; 2], Outcome> {
     if display.main_screen.has(Layer::Bg1) {
@@ -82,14 +82,13 @@ fn text(
     }
 }
 
-#[derive(Clone, Copy)]
-struct Drawing<'a> {
-    vram: &'a [u16],
-    colours: &'a [u16],
+struct Drawing {
+    vram: Vec<u16>,
+    colours: Vec<u16>,
 }
 
-impl Drawing<'_> {
-    fn cell(self, at: usize) -> Result<Cell, Outcome> {
+impl Drawing {
+    fn cell(&self, at: usize) -> Result<Cell, Outcome> {
         self.vram
             .get(at)
             .copied()
@@ -97,7 +96,7 @@ impl Drawing<'_> {
             .ok_or_else(|| data_failure(None, "Ceres warning map"))
     }
 
-    fn colour(self, slot: Option<usize>) -> Result<Ink, Outcome> {
+    fn colour(&self, slot: Option<usize>) -> Result<Ink, Outcome> {
         let Some(index) = slot else {
             return Ok(Ink::Transparent);
         };
@@ -107,7 +106,7 @@ impl Drawing<'_> {
             .ok_or_else(|| data_failure(None, "warning colour"))
     }
 
-    fn art_at(self, plane: TiledLayer, at: usize) -> Result<Option<ArtRead>, Outcome> {
+    fn art_at(&self, plane: TiledLayer, at: usize) -> Result<Option<ArtRead>, Outcome> {
         let Some(shown) = plane.exposed(at) else {
             return Ok(None);
         };
@@ -115,7 +114,7 @@ impl Drawing<'_> {
         Ok(Some(ArtRead { cell, plane, shown }))
     }
 
-    fn letter_at(self, plane: TiledLayer, position: usize) -> Result<Option<LetterDraw>, Outcome> {
+    fn letter_at(&self, plane: TiledLayer, position: usize) -> Result<Option<LetterDraw>, Outcome> {
         let Some(read) = self.art_at(plane, position)? else {
             return Ok(None);
         };
@@ -128,7 +127,7 @@ impl Drawing<'_> {
         Ok(Some(LetterDraw { pixels, priority }))
     }
 
-    fn pixels(self, read: &ArtRead) -> Result<Vec<Ink>, Outcome> {
+    fn pixels(&self, read: &ArtRead) -> Result<Vec<Ink>, Outcome> {
         let cell = read.cell;
         let plane = read.plane;
         let shown = &read.shown;
@@ -136,13 +135,13 @@ impl Drawing<'_> {
             .rows
             .clone()
             .flat_map(|y| shown.columns.clone().map(move |x| [x, y]))
-            .map(|point| self.colour(plane.ink(self.vram, cell, point)?))
+            .map(|point| self.colour(plane.ink(&self.vram, cell, point)?))
             .collect()
     }
 }
 
 fn letters(
-    drawing: Drawing<'_>,
+    drawing: &Drawing,
     plane: TiledLayer,
     positions: &[usize],
 ) -> Result<Observation, Outcome> {
@@ -172,7 +171,7 @@ impl ArtRead {
 
 fn background_reads(
     display: &Registers,
-    original: Drawing<'_>,
+    original: &Drawing,
     captions: &[usize],
     loaded: &[Range<usize>],
 ) -> Result<Vec<ArtRead>, Outcome> {
@@ -199,7 +198,7 @@ fn layer_captions(name: Layer, captions: &[usize]) -> &[usize] {
 
 fn background(
     plane: TiledLayer,
-    original: Drawing<'_>,
+    original: &Drawing,
     captions: &[usize],
     loaded: &[Range<usize>],
 ) -> Result<Vec<ArtRead>, Outcome> {
@@ -213,7 +212,7 @@ fn background(
         .collect()
 }
 
-fn artwork(drawing: Drawing<'_>, reads: &[ArtRead]) -> Result<Observation, Outcome> {
+fn artwork(drawing: &Drawing, reads: &[ArtRead]) -> Result<Observation, Outcome> {
     let pixels = reads
         .iter()
         .map(|read| drawing.pixels(read))
