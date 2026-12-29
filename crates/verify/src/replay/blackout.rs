@@ -143,12 +143,14 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         None
     };
     let art = if body {
-        standing::prepare_art(
-            &previous,
-            &mut video,
-            (rom.lorom(), &places.samus_standing_sources),
-            entry,
-        )?;
+        if entry == Entry::Suspended {
+            standing::prepare_suspended_art(
+                &previous,
+                &mut video,
+                rom.lorom(),
+                &places.samus_standing_sources,
+            )?;
+        }
         Some(assets.standing_samus)
     } else {
         None

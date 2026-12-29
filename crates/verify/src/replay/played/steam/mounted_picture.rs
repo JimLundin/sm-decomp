@@ -222,13 +222,11 @@ fn compare_range(
 
 #[cfg(test)]
 pub(crate) fn compare_live_written(
-    (previous, current): (&FrameRecord, &FrameRecord),
+    current: &FrameRecord,
     video: &Video,
-    art: &actors::vent::figures::VentFigures,
-    retained: &mut usize,
+    retained: usize,
 ) -> Result<(), Outcome> {
-    *retained = (*retained).max(live_end(previous, current, art)?);
-    compare_range(current, video, usize::from(PREFIX_SLOTS)..*retained)
+    compare_range(current, video, usize::from(PREFIX_SLOTS)..retained)
 }
 
 fn puff_pieces(
