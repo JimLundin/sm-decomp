@@ -941,20 +941,36 @@ impl SteamProgramVector {
             programs: VentPrograms::new(shows),
             figures: puff_figures(&self.figures),
         };
-        match (
-            &self.before,
-            &self.steps,
-            &self.restore_after,
-            &self.invalid,
-        ) {
-            (Some(before), Some(steps), Some(restores), None) => {
-                self.check_playback(before, (steps, restores), &content);
-            }
-            (None, None, None, Some(invalid)) => {
-                self.check_invalid(invalid, &content.programs);
-            }
-            _ => panic!("{} names playback or invalid restores", self.id),
+        self.assert_one_check();
+        match &self.invalid {
+            Some(invalid) => self.check_invalid(invalid, &content.programs),
+            None => self.check_playback(
+                self.before.as_ref().expect("playback names its before"),
+                (
+                    self.steps.as_ref().expect("playback names its steps"),
+                    self.restore_after
+                        .as_ref()
+                        .expect("playback names its restores"),
+                ),
+                &content,
+            ),
         }
+    }
+
+    fn assert_one_check(&self) {
+        let either = "names playback or invalid restores";
+        let id = &self.id;
+        assert_ne!(
+            self.before.is_some(),
+            self.invalid.is_some(),
+            "{id} {either}"
+        );
+        assert_eq!(self.steps.is_some(), self.before.is_some(), "{id} {either}");
+        assert_eq!(
+            self.restore_after.is_some(),
+            self.before.is_some(),
+            "{id} {either}"
+        );
     }
 
     fn check_invalid(&self, invalid: &[InvalidRestore], programs: &VentPrograms) {
