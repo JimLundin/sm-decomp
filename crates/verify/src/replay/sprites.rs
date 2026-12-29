@@ -178,11 +178,11 @@ impl Sprite {
     }
 
     fn is_competing(&self, rows: u8) -> bool {
-        (self.y < rows || self.intersects(0))
+        (self.y < rows || self.is_on_line(0))
             && (self.x == -SCREEN_WIDTH || self.x.wrapping_add(i16::from(self.size.width)) > 0)
     }
 
-    const fn intersects(&self, y: u8) -> bool {
+    const fn is_on_line(&self, y: u8) -> bool {
         y.wrapping_sub(self.y) < self.rows.screen(self.size.height)
     }
 
@@ -405,7 +405,7 @@ fn fetch_line(sprites: &mut [Sprite], y: u8) {
     let mut entries = sprites
         .iter()
         .enumerate()
-        .filter(|(_, sprite)| sprite.intersects(y));
+        .filter(|(_, sprite)| sprite.is_on_line(y));
     let stop = match entries.nth(OBJECTS_PER_LINE) {
         Some((slot, _)) => slot,
         None => sprites.len(),
@@ -414,7 +414,7 @@ fn fetch_line(sprites: &mut [Sprite], y: u8) {
         .iter_mut()
         .take(stop)
         .rev()
-        .filter(|sprite| sprite.intersects(y))
+        .filter(|sprite| sprite.is_on_line(y))
         .fold(TILES_PER_LINE, |left, sprite| sprite.fetch(y, left));
 }
 
