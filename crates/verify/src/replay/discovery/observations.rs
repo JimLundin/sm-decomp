@@ -514,7 +514,7 @@ pub(crate) fn effects(
     room: Participation,
 ) -> Result<[Observation; 3], Outcome> {
     Ok([
-        Observation::encoded("discovery.sounds", &sounds.collect::<Vec<_>>())?,
+        Observation::encoded("discovery.sounds", &sounds.collect::<Vec<OpeningCue>>())?,
         page_three(reply)?,
         Observation::encoded("discovery.room-turn", &room)?,
     ])

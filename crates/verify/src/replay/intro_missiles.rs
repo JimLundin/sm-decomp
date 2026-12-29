@@ -52,30 +52,30 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     let schedule: Vec<u64> = (first..=case.end.cut_inclusive).collect();
     let tape = Inputs::new(inputs::Demo::load(rom)?, world, first);
     let observations = Expected::load(rom)?;
-    let start = Recording {
-        inputs: tape,
-        expected: Vec::with_capacity(schedule.len()),
-        previous: None,
-        boundary: BattleBoundary::Ongoing,
-        content,
-        observations,
-    };
+    let start = Recording::start(tape, schedule.len(), content, observations);
     let opening = start.record(origin)?;
-    let Recording {
-        inputs,
-        expected,
-        content: weapon,
-        ..
-    } = schedule
+    let recorded = schedule
         .iter()
         .skip(1)
         .copied()
         .map(read)
         .try_fold(opening, |state, cut| state.record(cut?))?;
+    admitted(recorded, seed, schedule, first)
+}
 
-    let production = admit_weapons(seed, weapon)?;
+fn admitted(
+    Recording {
+        inputs,
+        expected,
+        content: weapon,
+        ..
+    }: Recording,
+    seed: game::State,
+    schedule: Vec<u64>,
+    first: u64,
+) -> Result<readers::AdmittedCase, Outcome> {
     Ok(readers::AdmittedCase {
-        production,
+        production: admit_weapons(seed, weapon)?,
         schedule,
         inputs: readers::InputReader::IntroMissiles(inputs),
         expected: readers::ExpectedReader::RecordedCuts(readers::CutTape::new(first, expected)),
@@ -119,6 +119,17 @@ struct Recording {
 }
 
 impl Recording {
+    fn start(inputs: Inputs, cuts: usize, content: Content, observations: Expected) -> Self {
+        Self {
+            inputs,
+            expected: Vec::with_capacity(cuts),
+            previous: None,
+            boundary: BattleBoundary::Ongoing,
+            content,
+            observations,
+        }
+    }
+
     fn record(mut self, frame: FrameRecord) -> Result<Self, Outcome> {
         let boundary = match self.boundary {
             BattleBoundary::Ended => Err(data_failure(Some(frame.index), "missile battle ended")),

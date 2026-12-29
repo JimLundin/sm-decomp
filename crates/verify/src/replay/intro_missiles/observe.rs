@@ -163,7 +163,10 @@ pub(crate) fn shots(weapons: &projectiles::State) -> Result<[Observation; 3], Ou
     let projectiles::State { slots, exhaust, .. } = weapons;
     let projectiles::ShotCount(count) = weapons.count;
     let projectiles::ShotCooldown(cooldown) = weapons.cooldown;
-    let shots = slots.values().map(shot).collect::<Result<Vec<_>, _>>()?;
+    let shots = slots
+        .values()
+        .map(shot)
+        .collect::<Result<Vec<Shot>, Outcome>>()?;
     let active_exhaust = exhaust
         .iter()
         .map(|current| match current {
