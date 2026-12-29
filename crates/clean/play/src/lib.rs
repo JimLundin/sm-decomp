@@ -18,7 +18,7 @@ mod selected_continuation;
 mod shot_audio;
 mod touchdown;
 
-pub use after_door::{ActorsAfterDoor, actors_after_door_report};
+pub use after_door::{ActorsAfterDoor, actors_after_door};
 pub use brightening::{BrighteningTurn, admitted_brightening_turns};
 pub use entry::{Belonging, RoomEntry, room_map};
 pub use late_reach::{LateReachReceiver, LateRoomReach, late_room_reach};

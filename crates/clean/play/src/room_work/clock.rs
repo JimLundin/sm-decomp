@@ -13,7 +13,8 @@ pub struct RoomSequences {
 impl RoomSequences {
     #[must_use]
     pub fn opening(self, work: WorkStart) -> RandomSequence {
-        let mut sequence = self.supplied.unwrap_or(self.carried);
+        let Self { carried, supplied } = self;
+        let mut sequence = supplied.unwrap_or(carried);
         if work.began() {
             let _ = work_start_draw(&mut sequence);
         }

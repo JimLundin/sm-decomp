@@ -91,7 +91,9 @@ fn later_spin(branch: Branch, step: Step) -> Spin {
     }
 }
 
-const fn branch_of(row: &program::Step<crate::appearance::clip::AppearanceProgram>) -> Option<Branch> {
+const fn branch_of(
+    row: &program::Step<crate::appearance::clip::AppearanceProgram>,
+) -> Option<Branch> {
     let &program::Step::Family(Control::Branch(branch)) = row else {
         return None;
     };

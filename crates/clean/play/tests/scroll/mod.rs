@@ -381,7 +381,13 @@ fn still_clip() -> Clips {
     Clips::new(
         Some(clip),
         Paces {
-            boosted: EnumMap::from_fn(|_| pace.clone()),
+            boosted: EnumMap::from_array([
+                pace.clone(),
+                pace.clone(),
+                pace.clone(),
+                pace.clone(),
+                pace.clone(),
+            ]),
             plain: pace,
         },
     )

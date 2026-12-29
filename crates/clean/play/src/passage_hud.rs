@@ -19,11 +19,14 @@ pub const fn passage_minimap(wake: PassageMiniMap) -> MiniMapWake {
 
 #[must_use]
 pub fn passage_draws(report: &Report) -> PassageDraws {
-    if report.runs.contains(Activity::Timer) {
-        PassageDraws::Countdown
-    } else if report.runs.contains(Activity::Drawn) {
+    let drawn = if report.runs.contains(Activity::Drawn) {
         PassageDraws::OtherSprites
     } else {
         PassageDraws::Nothing
+    };
+    if report.runs.contains(Activity::Timer) {
+        PassageDraws::Countdown
+    } else {
+        drawn
     }
 }
