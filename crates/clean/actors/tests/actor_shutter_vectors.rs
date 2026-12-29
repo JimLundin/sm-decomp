@@ -15,7 +15,7 @@ use actors::{
     ActorFamily, Population, PopulationEntry, Species, SupplementaryActor, SupplementaryActors,
     SupplementaryTurn, answer_population,
 };
-use enum_map::enum_map;
+use enum_map::EnumMap;
 use render::{ActorOwner, SeenColours};
 use serde::{Deserialize, Serialize};
 use shared_random::RandomNumber;
@@ -141,7 +141,7 @@ fn population(shutters: usize) -> Population {
         place: PLACE,
     };
     Population {
-        entries: vec![shutter; shutters],
+        entries: core::iter::repeat_n(shutter, shutters).collect(),
         random: RandomNumber(0),
     }
 }
@@ -382,12 +382,13 @@ fn an_unknown_key_is_refused() {
     );
 }
 
+const fn black_set(_: ColourSet) -> SeenColours {
+    SeenColours::BLACK
+}
+
 fn colour_sets() -> PopulationColourSets {
     PopulationColourSets {
-        doors: enum_map! {
-            ColourSet::Calm => SeenColours::BLACK,
-            ColourSet::Escape => SeenColours::BLACK,
-        },
+        doors: EnumMap::from_fn(black_set),
         ridley_room: RidleyRoomColours {
             baby: SeenColours::BLACK,
             his_door: SeenColours::BLACK,
@@ -421,12 +422,18 @@ fn mixed(families: &[ActorFamily]) -> Population {
 fn a_shutter_leaves_the_ceres_entries_their_order_and_capacity() {
     let door = ActorFamily::Door(Side::Left);
     let vent = ActorFamily::Vent(VentMount::Facing(VentFacing::Down));
-    let mut families: Vec<ActorFamily> = (0..STATION_SLOTS)
+    let families: Vec<ActorFamily> = (0..STATION_SLOTS)
         .map(|index| if index == 1 { vent } else { door })
         .collect();
     let without = mixed(&families);
-    families.insert(1, SHUTTER);
-    let with = mixed(&families);
+    let with_shutter: Vec<ActorFamily> = (0..=STATION_SLOTS)
+        .map(|index| match index {
+            1 => SHUTTER,
+            2 => vent,
+            _ => door,
+        })
+        .collect();
+    let with = mixed(&with_shutter);
     let sets = colour_sets();
     let (ceres_without, reply_without) =
         answer_population(&without, CALM, &sets, &door_fixture::reference())
@@ -520,74 +527,75 @@ fn a_refused_turn_leaves_the_held_roster_untouched() {
     assert_eq!(seen(&retried.candidate), Seen::Shutter(ShutterState::Open));
 }
 
+struct Cut {
+    take: Take,
+    expected: Observed,
+}
+
+const EMPTY_ROOM: Observed = Observed {
+    state: Seen::Unplaced(Unplaced::Empty),
+    blocking: ShutterBlocking::Clear,
+    clicks: 0,
+    proposed: 0,
+};
+const OPEN_ROOM: Observed = Observed {
+    state: Seen::Shutter(ShutterState::Open),
+    blocking: ShutterBlocking::Clear,
+    clicks: 0,
+    proposed: 0,
+};
+
+const ROSTER_CUTS: [Cut; 7] = [
+    Cut {
+        take: Take::RefuseWouldOpen,
+        expected: Observed {
+            state: Seen::Shutter(ShutterState::Closed),
+            blocking: ShutterBlocking::Blocks,
+            clicks: 0,
+            proposed: 1,
+        },
+    },
+    Cut {
+        take: Take::ReplaceEmpty,
+        expected: EMPTY_ROOM,
+    },
+    Cut {
+        take: Take::RestoreBeforeTurn,
+        expected: Observed {
+            state: Seen::Shutter(ShutterState::Closed),
+            blocking: ShutterBlocking::Blocks,
+            clicks: 0,
+            proposed: 0,
+        },
+    },
+    Cut {
+        take: Take::Turn,
+        expected: Observed {
+            state: Seen::Shutter(ShutterState::Open),
+            blocking: ShutterBlocking::Blocks,
+            clicks: 1,
+            proposed: 1,
+        },
+    },
+    Cut {
+        take: Take::ReplaceEmpty,
+        expected: EMPTY_ROOM,
+    },
+    Cut {
+        take: Take::RestoreAfterTurn,
+        expected: OPEN_ROOM,
+    },
+    Cut {
+        take: Take::Turn,
+        expected: OPEN_ROOM,
+    },
+];
+
 #[test]
 fn restores_the_saved_roster_before_and_after_a_shutter_turn() {
-    struct Cut {
-        take: Take,
-        expected: Observed,
-    }
-
-    const EMPTY_ROOM: Observed = Observed {
-        state: Seen::Unplaced(Unplaced::Empty),
-        blocking: ShutterBlocking::Clear,
-        clicks: 0,
-        proposed: 0,
-    };
-    const OPEN_ROOM: Observed = Observed {
-        state: Seen::Shutter(ShutterState::Open),
-        blocking: ShutterBlocking::Clear,
-        clicks: 0,
-        proposed: 0,
-    };
-
     let bank = EffectBank::new([DOOR_ROW, SHUTTER_ROW]).unwrap();
     let mut room = Room::fixture(&bank);
-    let cuts = [
-        Cut {
-            take: Take::RefuseWouldOpen,
-            expected: Observed {
-                state: Seen::Shutter(ShutterState::Closed),
-                blocking: ShutterBlocking::Blocks,
-                clicks: 0,
-                proposed: 1,
-            },
-        },
-        Cut {
-            take: Take::ReplaceEmpty,
-            expected: EMPTY_ROOM,
-        },
-        Cut {
-            take: Take::RestoreBeforeTurn,
-            expected: Observed {
-                state: Seen::Shutter(ShutterState::Closed),
-                blocking: ShutterBlocking::Blocks,
-                clicks: 0,
-                proposed: 0,
-            },
-        },
-        Cut {
-            take: Take::Turn,
-            expected: Observed {
-                state: Seen::Shutter(ShutterState::Open),
-                blocking: ShutterBlocking::Blocks,
-                clicks: 1,
-                proposed: 1,
-            },
-        },
-        Cut {
-            take: Take::ReplaceEmpty,
-            expected: EMPTY_ROOM,
-        },
-        Cut {
-            take: Take::RestoreAfterTurn,
-            expected: OPEN_ROOM,
-        },
-        Cut {
-            take: Take::Turn,
-            expected: OPEN_ROOM,
-        },
-    ];
-    for Cut { take, expected } in cuts {
+    for Cut { take, expected } in ROSTER_CUTS {
         assert_eq!(room.take(take), expected, "after {take:?}");
     }
 }
