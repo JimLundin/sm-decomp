@@ -37,7 +37,7 @@ impl CannonDelay {
     }
 
     #[must_use]
-    pub const fn may_follow(self) -> bool {
+    pub const fn is_ready(self) -> bool {
         matches!(self.0, Remaining::Ready)
     }
 

@@ -245,7 +245,7 @@ impl Samus {
         let stride = self.run.stride(moves, (self.pose.facing, self.vertical), t);
         let speed = self.run.speed + self.run.dash;
         let heading = self.moving_to(moves).heading();
-        let by = if stride == Stride::SpeedAndDash {
+        let by = if stride == Stride::SpeedWithDash {
             speed
         } else {
             self.run.dash
@@ -399,7 +399,7 @@ impl Samus {
         };
         let by = match course {
             Course::Pulled => self.pull(motion.pull_speed, t.rules),
-            Course::BallMovesByIt | Course::InTheAir => self.vertical.speed,
+            Course::BallDrifts | Course::InTheAir => self.vertical.speed,
         };
         let moved = self.move_vertical(by, t)?;
         if course == Course::Pulled && footing == Footing::ChangingShape && moved.stop.is_none() {

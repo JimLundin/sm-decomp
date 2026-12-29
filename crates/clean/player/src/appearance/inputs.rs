@@ -64,17 +64,17 @@ pub enum Dash {
 
 impl Dash {
     #[must_use]
-    pub const fn dashing_as_the_clip_moves_on(self) -> bool {
+    pub const fn is_dashing_after(self) -> bool {
         matches!(self.report().dashing_after_moves, DashDuringMoves::On)
     }
 
     #[must_use]
-    pub const fn began(self) -> bool {
+    pub const fn has_begun(self) -> bool {
         matches!(self.report().began, DashStart::Began)
     }
 
     #[must_use]
-    pub const fn lost(self) -> bool {
+    pub const fn is_lost(self) -> bool {
         matches!(self.report().lost, DashEnd::Lost)
     }
 

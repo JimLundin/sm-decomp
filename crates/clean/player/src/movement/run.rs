@@ -28,7 +28,7 @@ pub(crate) enum Stride {
     Nothing,
     DashAlone,
     DashThenHalt,
-    SpeedAndDash,
+    SpeedWithDash,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -189,7 +189,7 @@ impl Run {
             Moves::DashKeepingSpeeds => Stride::DashAlone,
             Moves::Pushed(_) => {
                 self.pushed(t.rules);
-                Stride::SpeedAndDash
+                Stride::SpeedWithDash
             }
             Moves::DropsInPlace => Stride::Nothing,
             Moves::Leap => self.leap(t.frame.pad, t.rules),
@@ -207,7 +207,7 @@ impl Run {
     fn leap(&mut self, pad: Buttons, rules: &MovementRules) -> Stride {
         if pad.any(SIDES) {
             let _ = self.gain(rules.leap, rules);
-            Stride::SpeedAndDash
+            Stride::SpeedWithDash
         } else {
             self.speed = ZERO;
             Stride::Nothing
@@ -268,9 +268,9 @@ impl Run {
             Drift::Spin => self.spin_drift(topped, facing, pad),
             Drift::WallJump => {
                 self.carry = Carry::CarriesOn;
-                Stride::SpeedAndDash
+                Stride::SpeedWithDash
             }
-            Drift::Ground | Drift::Air | Drift::BallAir => Stride::SpeedAndDash,
+            Drift::Ground | Drift::Air | Drift::BallAir => Stride::SpeedWithDash,
         }
     }
 
@@ -278,7 +278,7 @@ impl Run {
         if matches!(topped, SpeedGain::Capped) || seen(pad, facing).any(FORWARD) {
             self.way = Side::of(facing);
             self.carry = Carry::CarriesOn;
-            Stride::SpeedAndDash
+            Stride::SpeedWithDash
         } else {
             self.stop();
             Stride::DashAlone
@@ -298,7 +298,7 @@ impl Run {
     fn brake(&mut self, drift: Drift, facing: Facing, t: &MovementTurn<impl World>) -> Stride {
         if self.speed >= t.rules.brake {
             self.speed -= t.rules.brake;
-            Stride::SpeedAndDash
+            Stride::SpeedWithDash
         } else {
             self.speed = ZERO;
             self.braked_to_rest(drift, facing, t.frame.pad)
@@ -310,7 +310,7 @@ impl Run {
             self.spin_drift(SpeedGain::WithinLimit, facing, pad)
         } else {
             self.carry = Carry::FollowsPad;
-            Stride::SpeedAndDash
+            Stride::SpeedWithDash
         }
     }
 

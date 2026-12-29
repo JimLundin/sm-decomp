@@ -332,13 +332,13 @@ fn check_delay(delay: CannonDelay, drawn: CannonDelay, step: &HistoryStep, at: &
         "{at}: expected the delay `expected_delay` gives"
     );
     assert_eq!(
-        delay.may_follow(),
+        delay.is_ready(),
         step.expected_may_follow == CannonReadiness::Ready,
         "{at}: expected readiness as `expected_may_follow` gives it"
     );
     if step.kind == Operation::Draw {
         assert_eq!(
-            drawn.may_follow(),
+            drawn.is_ready(),
             step.expected_may_follow == CannonReadiness::Ready,
             "{at}: expected the picture to read readiness as the frame left it"
         );
@@ -405,7 +405,7 @@ fn the_delay_is_built_and_restored_only_in_its_range() {
         let delay = CannonDelay::new(frames).expect("expected each delay of 0 to 2 frames");
         assert_eq!(delay.remaining(), frames, "expected the delay built");
         assert_eq!(
-            delay.may_follow(),
+            delay.is_ready(),
             frames == 0,
             "expected readiness at 0 alone"
         );

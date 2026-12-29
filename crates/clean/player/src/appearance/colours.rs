@@ -24,7 +24,7 @@ impl HurtCount {
     }
 
     #[must_use]
-    pub const fn pulsing(self) -> bool {
+    pub const fn is_pulsing(self) -> bool {
         self.0.predecessor().is_some()
     }
 
@@ -178,7 +178,7 @@ impl PaletteObservations {
         let levels = self.levels.read()?;
         let effects = self.effects.read()?;
         if is_reset_pose(figure, items)
-            && !hurt.pulsing()
+            && !hurt.is_pulsing()
             && suit == Suit::Power
             && room_colours == RoomColours::Standard
             && levels.is_empty()

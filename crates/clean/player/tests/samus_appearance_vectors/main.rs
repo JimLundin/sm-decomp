@@ -942,7 +942,7 @@ fn run(vector: &Vector, library: &Library) -> Result<(), String> {
 }
 
 fn cannon_kept(vector: &Vector, before: Appearance, after: Appearance) -> Result<(), String> {
-    if before.cannon.may_follow() == after.cannon.may_follow() {
+    if before.cannon.is_ready() == after.cannon.is_ready() {
         Ok(())
     } else {
         Err(format!(
