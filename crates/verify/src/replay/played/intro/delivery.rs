@@ -2,11 +2,17 @@ use crate::replay::played::rows::Playback;
 
 use super::{
     BABY_COUNT, BABY_LIST, BABY_TIMER, BABY_X, BABY_Y, Baby, Cursor, IntroStage, Outcome, Pair,
-    Pan, Reading, ScriptPlace, Times, Wrapping, data_failure, hold, source, step_at, word, wram,
+    Pan, Reading, ScriptPlace, Times, Wrapping, data_failure, hold, source, step_at, word,
 };
 
-const SCENE_TILEMAP: super::WramWord = wram("CINEMATIC_SCENE_TILEMAP", 0x58);
-const HORIZONTAL: super::WramWord = wram("CINEMATIC_BG1_X", 0x1993);
+const SCENE_TILEMAP: super::WramWord = super::WramWord {
+    name: "CINEMATIC_SCENE_TILEMAP",
+    offset: 0x58,
+};
+const HORIZONTAL: super::WramWord = super::WramWord {
+    name: "CINEMATIC_BG1_X",
+    offset: 0x1993,
+};
 
 pub(crate) fn next_part(part: super::Part, wram: &[u8]) -> Result<super::Part, Outcome> {
     use super::Part::{Delivery, Flashback, LastPages};
@@ -154,8 +160,14 @@ use scenes::intro::{
     TextTiles,
 };
 
-const EGG_SCRIPT: super::WramWord = wram("DISCOVERY_EGG_INSTRUCTION", 0x1b39);
-const EGG_HOLD: super::WramWord = wram("DISCOVERY_EGG_HOLD", 0x1b79);
+const EGG_SCRIPT: super::WramWord = super::WramWord {
+    name: "DISCOVERY_EGG_INSTRUCTION",
+    offset: 0x1b39,
+};
+const EGG_HOLD: super::WramWord = super::WramWord {
+    name: "DISCOVERY_EGG_HOLD",
+    offset: 0x1b79,
+};
 
 pub(super) fn reply(
     began: &FrameRecord,
@@ -258,7 +270,10 @@ fn publications_for(
     }
 }
 
-const TEXT_UPDATES: super::WramWord = super::wram("CINEMATIC_TEXT_UPDATE", 0x19f3);
+const TEXT_UPDATES: super::WramWord = super::WramWord {
+    name: "CINEMATIC_TEXT_UPDATE",
+    offset: 0x19f3,
+};
 
 fn confirm_publications(events: &[IntroEvent], wram: &[u8]) -> Result<(), Outcome> {
     for &event in events {

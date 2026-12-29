@@ -73,8 +73,14 @@ pub(crate) const FLASHBACK_MASKED: &[&str] = &[
 ];
 
 fn fight_reply(began: &FrameRecord, current: &FrameRecord) -> Result<FightReply, Outcome> {
-    const CALLBACK: WramWord = wram("ZEBES_BOSS_CALLBACK", 0x1b3d);
-    const ELAPSED: WramWord = wram("ZEBES_BOSS_EXPLOSION_HOLD", 0x1b7d);
+    const CALLBACK: WramWord = WramWord {
+        name: "ZEBES_BOSS_CALLBACK",
+        offset: 0x1b3d,
+    };
+    const ELAPSED: WramWord = WramWord {
+        name: "ZEBES_BOSS_EXPLOSION_HOLD",
+        offset: 0x1b7d,
+    };
     let ready = word(&began.wram, CALLBACK)? == 0xb80f
         && word(&began.wram, ELAPSED)? == 127
         && word(&current.wram, CALLBACK)? == 0xb82e
@@ -120,9 +126,18 @@ fn active_script(wram: &[u8]) -> Result<Option<u16>, Outcome> {
     }
 }
 
-const LANGUAGE: WramWord = wram("JAPANESE_TEXT", 0x09e2);
-const TO_SCENE_COUNT: WramWord = wram("CINEMATIC_FUNCTION_TIMER", 0x1a49);
-const TO_TEXT_COUNT: WramWord = wram("INTRO_CROSS_FADE_TIMER", 0x1a4b);
+const LANGUAGE: WramWord = WramWord {
+    name: "JAPANESE_TEXT",
+    offset: 0x09e2,
+};
+const TO_SCENE_COUNT: WramWord = WramWord {
+    name: "CINEMATIC_FUNCTION_TIMER",
+    offset: 0x1a49,
+};
+const TO_TEXT_COUNT: WramWord = WramWord {
+    name: "INTRO_CROSS_FADE_TIMER",
+    offset: 0x1a4b,
+};
 struct FadeChannel {
     level: WramWord,
     step: WramWord,
@@ -150,46 +165,136 @@ struct FadeChannels {
 
 const FADE_CHANNELS: FadeChannels = FadeChannels {
     red: FadeChannel {
-        level: wram("INTRO_RED_LEVELS", 0x2400),
-        step: wram("INTRO_RED_STEPS", 0x2a00),
+        level: WramWord {
+            name: "INTRO_RED_LEVELS",
+            offset: 0x2400,
+        },
+        step: WramWord {
+            name: "INTRO_RED_STEPS",
+            offset: 0x2a00,
+        },
     },
     green: FadeChannel {
-        level: wram("INTRO_GREEN_LEVELS", 0x2600),
-        step: wram("INTRO_GREEN_STEPS", 0x2c00),
+        level: WramWord {
+            name: "INTRO_GREEN_LEVELS",
+            offset: 0x2600,
+        },
+        step: WramWord {
+            name: "INTRO_GREEN_STEPS",
+            offset: 0x2c00,
+        },
     },
     blue: FadeChannel {
-        level: wram("INTRO_BLUE_LEVELS", 0x2800),
-        step: wram("INTRO_BLUE_STEPS", 0x2e00),
+        level: WramWord {
+            name: "INTRO_BLUE_LEVELS",
+            offset: 0x2800,
+        },
+        step: WramWord {
+            name: "INTRO_BLUE_STEPS",
+            offset: 0x2e00,
+        },
     },
 };
-const SHOWN_COLOURS: WramWord = wram("PALETTE_BUFFER", 0xc000);
-const BOSS_FLASH_TIMER: WramWord = wram("ZEBES_BOSS_FLASH_TIMER", 0x1add);
-const FIGHT_VISIBILITY: WramWord = wram("INTRO_FIGHT_VISIBILITY", 0x1a57);
-const HEIGHT: WramWord = wram("CINEMATIC_BG1_Y", 0x1997);
-const BABY_X: WramWord = wram("CINEMATIC_SPRITE_X", 0x1a99);
-const BABY_Y: WramWord = wram("CINEMATIC_SPRITE_Y", 0x1ab9);
-const BABY_LIST: WramWord = wram("CINEMATIC_SPRITE_LIST", 0x1b39);
-const BABY_TIMER: WramWord = wram("CINEMATIC_SPRITE_TIMER", 0x1b79);
-const BABY_COUNT: WramWord = wram("CINEMATIC_SPRITE_LOOP", 0x1b99);
-const CARET_X: WramWord = wram("CINEMATIC_SPRITE_X", 0x1a9b);
-const CARET_Y: WramWord = wram("CINEMATIC_SPRITE_Y", 0x1abb);
-const CARET_LIST: WramWord = wram("CINEMATIC_SPRITE_LIST", 0x1b3b);
-const CARET_TIMER: WramWord = wram("CINEMATIC_SPRITE_TIMER", 0x1b7b);
-const PAGE_LIST: WramWord = wram("CINEMATIC_BG_LIST", 0x19d1);
-const PAGE_TIMER: WramWord = wram("CINEMATIC_BG_TIMER", 0x19e1);
-const EYES_LIST: WramWord = wram("CINEMATIC_BG_LIST", 0x19d3);
-const EYES_TIMER: WramWord = wram("CINEMATIC_BG_TIMER", 0x19e3);
+const SHOWN_COLOURS: WramWord = WramWord {
+    name: "PALETTE_BUFFER",
+    offset: 0xc000,
+};
+const BOSS_FLASH_TIMER: WramWord = WramWord {
+    name: "ZEBES_BOSS_FLASH_TIMER",
+    offset: 0x1add,
+};
+const FIGHT_VISIBILITY: WramWord = WramWord {
+    name: "INTRO_FIGHT_VISIBILITY",
+    offset: 0x1a57,
+};
+const HEIGHT: WramWord = WramWord {
+    name: "CINEMATIC_BG1_Y",
+    offset: 0x1997,
+};
+const BABY_X: WramWord = WramWord {
+    name: "CINEMATIC_SPRITE_X",
+    offset: 0x1a99,
+};
+const BABY_Y: WramWord = WramWord {
+    name: "CINEMATIC_SPRITE_Y",
+    offset: 0x1ab9,
+};
+const BABY_LIST: WramWord = WramWord {
+    name: "CINEMATIC_SPRITE_LIST",
+    offset: 0x1b39,
+};
+const BABY_TIMER: WramWord = WramWord {
+    name: "CINEMATIC_SPRITE_TIMER",
+    offset: 0x1b79,
+};
+const BABY_COUNT: WramWord = WramWord {
+    name: "CINEMATIC_SPRITE_LOOP",
+    offset: 0x1b99,
+};
+const CARET_X: WramWord = WramWord {
+    name: "CINEMATIC_SPRITE_X",
+    offset: 0x1a9b,
+};
+const CARET_Y: WramWord = WramWord {
+    name: "CINEMATIC_SPRITE_Y",
+    offset: 0x1abb,
+};
+const CARET_LIST: WramWord = WramWord {
+    name: "CINEMATIC_SPRITE_LIST",
+    offset: 0x1b3b,
+};
+const CARET_TIMER: WramWord = WramWord {
+    name: "CINEMATIC_SPRITE_TIMER",
+    offset: 0x1b7b,
+};
+const PAGE_LIST: WramWord = WramWord {
+    name: "CINEMATIC_BG_LIST",
+    offset: 0x19d1,
+};
+const PAGE_TIMER: WramWord = WramWord {
+    name: "CINEMATIC_BG_TIMER",
+    offset: 0x19e1,
+};
+const EYES_LIST: WramWord = WramWord {
+    name: "CINEMATIC_BG_LIST",
+    offset: 0x19d3,
+};
+const EYES_TIMER: WramWord = WramWord {
+    name: "CINEMATIC_BG_TIMER",
+    offset: 0x19e3,
+};
 const GLOW_SLOTS: u16 = 8;
-const GLOW_POINTER: WramWord = wram("INTRO_GLOW_POINTERS", 0x19f7);
-const GLOW_TIMER: WramWord = wram("INTRO_GLOW_TIMERS", 0x1a07);
-const GLOW_COLUMN: WramWord = wram("INTRO_GLOW_COLUMNS", 0x1a17);
-const GLOW_ROW: WramWord = wram("INTRO_GLOW_ROWS", 0x1a27);
-const GLOW_PALETTE: WramWord = wram("INTRO_GLOW_PALETTES", 0x1a37);
+const GLOW_POINTER: WramWord = WramWord {
+    name: "INTRO_GLOW_POINTERS",
+    offset: 0x19f7,
+};
+const GLOW_TIMER: WramWord = WramWord {
+    name: "INTRO_GLOW_TIMERS",
+    offset: 0x1a07,
+};
+const GLOW_COLUMN: WramWord = WramWord {
+    name: "INTRO_GLOW_COLUMNS",
+    offset: 0x1a17,
+};
+const GLOW_ROW: WramWord = WramWord {
+    name: "INTRO_GLOW_ROWS",
+    offset: 0x1a27,
+};
+const GLOW_PALETTE: WramWord = WramWord {
+    name: "INTRO_GLOW_PALETTES",
+    offset: 0x1a37,
+};
 const GLOW_SET_SHIFT: u32 = 10;
-const CLICK_TURN: WramWord = wram("INTRO_CLICK_TURN", 0x1ba1);
+const CLICK_TURN: WramWord = WramWord {
+    name: "INTRO_CLICK_TURN",
+    offset: 0x1ba1,
+};
 const BLANK: u8 = 0x80;
 const LEVEL: u8 = 0x0f;
-const FADE_COUNT: WramWord = wram("SCREEN_FADE_COUNTER", 0x0725);
+const FADE_COUNT: WramWord = WramWord {
+    name: "SCREEN_FADE_COUNTER",
+    offset: 0x0725,
+};
 const SLOW_FADE_COUNT: WramByte = WramByte {
     name: "SCREEN_FADE_DELAY",
     offset: 0x0723,
@@ -199,13 +304,15 @@ const CLICK_QUEUE: WramByte = WramByte {
     offset: 0x0648,
 };
 const QUEUE_ENTRIES: u8 = 0x0f;
-const BINDINGS: WramWord = wram("BUTTON_BINDINGS", 0x09b2);
-const SAVED_BINDINGS: WramWord = wram("SAVED_BUTTON_BINDINGS", 0x0d82);
+const BINDINGS: WramWord = WramWord {
+    name: "BUTTON_BINDINGS",
+    offset: 0x09b2,
+};
+const SAVED_BINDINGS: WramWord = WramWord {
+    name: "SAVED_BUTTON_BINDINGS",
+    offset: 0x0d82,
+};
 const BINDING_COUNT: u16 = 7;
-
-const fn wram(name: &'static str, offset: u16) -> WramWord {
-    WramWord { name, offset }
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Part {

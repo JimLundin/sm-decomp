@@ -17,9 +17,45 @@ use game::production::played::samus::{GetawayInputs, GetawayPass, TurnContent};
 use player::movement::{Getaway, TravelDistance};
 use types::Parts;
 
-fn field(wram: &[u8], name: &'static str, offset: u16) -> Result<u16, Outcome> {
-    word(wram, WramWord { name, offset })
-}
+const FLYBY_MODE: WramWord = WramWord {
+    name: "Ridley flyby mode",
+    offset: 0x0fa8,
+};
+
+const FLYBY_PICTURE_CURSOR: WramWord = WramWord {
+    name: "Ridley flyby picture cursor",
+    offset: 0x8026,
+};
+
+const HORIZONTAL_SLOWDOWN: WramWord = WramWord {
+    name: "Samus horizontal slowdown",
+    offset: 0x0a66,
+};
+
+const ROOM_CARRY: WramWord = WramWord {
+    name: "Samus horizontal room carry",
+    offset: 0x0b58,
+};
+
+const ROOM_CARRY_FRACTION: WramWord = WramWord {
+    name: "Samus horizontal room carry fraction",
+    offset: 0x0b56,
+};
+
+const VIEW_LEFT: WramWord = WramWord {
+    name: "front layer view left",
+    offset: 0x0911,
+};
+
+const HALF_WIDTH: WramWord = WramWord {
+    name: "Samus sampled half-width",
+    offset: 0x0afe,
+};
+
+const HALF_HEIGHT: WramWord = WramWord {
+    name: "Samus sampled half-height",
+    offset: 0x0b00,
+};
 
 struct Opportunity {
     geometry: game::production::world::MovementWorld,
@@ -54,20 +90,20 @@ fn input(wram: &[u8], content: &ordinary::Content) -> Result<Opportunity, Outcom
 }
 
 fn getaway_inputs(wram: &[u8]) -> Result<GetawayInputs, Outcome> {
-    let flyby = field(wram, "Ridley flyby mode", 0x0fa8)?;
-    let picture_cursor = field(wram, "Ridley flyby picture cursor", 0x8026)?;
-    let slowdown = u8::try_from(field(wram, "Samus horizontal slowdown", 0x0a66)?)
+    let flyby = word(wram, FLYBY_MODE)?;
+    let picture_cursor = word(wram, FLYBY_PICTURE_CURSOR)?;
+    let slowdown = u8::try_from(word(wram, HORIZONTAL_SLOWDOWN)?)
         .ok()
         .and_then(player::movement::GetawaySlowdown::new)
         .ok_or_else(|| data_failure(None, "Samus horizontal slowdown range"))?;
     let carry = types::fixed(
-        Wrapping(field(wram, "Samus horizontal room carry", 0x0b58)?),
-        field(wram, "Samus horizontal room carry fraction", 0x0b56)?,
+        Wrapping(word(wram, ROOM_CARRY)?),
+        word(wram, ROOM_CARRY_FRACTION)?,
     );
     Ok(GetawayInputs {
         energy: appearance::energy(wram)?,
         waiting: appearance::sounds_waiting(wram)?,
-        view_left: Wrapping(field(wram, "front layer view left", 0x0911)?),
+        view_left: Wrapping(word(wram, VIEW_LEFT)?),
         pass: match (flyby, picture_cursor) {
             (FLYBY_FLYING, FLYBY_LAST_PICTURE) => Some(GetawayPass),
             _ => None,
@@ -135,8 +171,8 @@ fn expected(wram: &[u8], content: &appearance::Content) -> Result<ExpectedCut, O
     let latest = recorded_pose(wram, crate::source::SAMUS_PREV_POSE, LATEST)?;
     let older = recorded_pose(wram, crate::source::SAMUS_LAST_DIFFERENT_POSE, OLDER)?;
     let body = body_fields(types::Radius {
-        x: Wrapping(field(wram, "Samus sampled half-width", 0x0afe)?),
-        y: Wrapping(field(wram, "Samus sampled half-height", 0x0b00)?),
+        x: Wrapping(word(wram, HALF_WIDTH)?),
+        y: Wrapping(word(wram, HALF_HEIGHT)?),
     });
     let animation = appearance::animation_owner(wram, content)?.animation;
     let look = appearance_fields(appearance::initial(animation, content)?);
