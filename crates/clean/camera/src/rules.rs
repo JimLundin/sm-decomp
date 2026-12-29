@@ -4,7 +4,7 @@ use types::{Facing, Fixed, PIXEL, Px};
 
 use crate::input::LeadSetting;
 
-#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Leads {
     pub right: Px,
     pub left: Px,

@@ -18,7 +18,7 @@
 #     screen past its end is Closed. The screen right of a row's last column is the next in the
 #     run: the first of the row below, or from the room's last row the run's first (spec
 #     `ScreensRunOn`).
-#   - heights: [while she isn't rising, while she rises], in px (spec `AimingHeight`).
+#   - heights: { while_not_rising, while_rising }, in px (spec `AimingHeight`).
 # - lead (optional, default "Ahead"): the lead setting the frame starts with, "Ahead", "KeepLeft",
 #   "KeepRight" or "Near" (spec §1 and `LeadingHer`; listed alphabetically, the order means
 #   nothing). Following doesn't change it.
@@ -47,7 +47,7 @@
 # - after: compared at the end of the frame: camera = { x, y } and seen = { x, y }, as in before.
 # - before.vertical_fraction defaults to zero; after.vertical_fraction is the retained
 #   fractional height difference as a subpixel count (65536 per pixel) (RememberedHeightFraction).
-# - rules optionally overrides extra (P.S), ahead ([right, left] px), push (px), or margin
+# - rules optionally overrides extra (P.S), ahead ({ right, left } px), push (px), or margin
 #   (px); every omitted rule uses the reference profile.
 # - distance_vector cases compare only the retained receipt: operation Follow measures from
 #   seen_y (placed replaces only its pixel), Retain leaves before unchanged, Initialize yields
@@ -72,7 +72,7 @@
 id = "C-lead-near-right"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "GoingBackwards"]
-room = { screens = [["Open", "Open", "Open", "Open"]], heights = [104, 150] }
+room = { screens = [["Open", "Open", "Open", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 lead = "Near"
 before = { camera = { x = 0x0140_0000, y = 0x0010_0000 }, seen = { x = 0x0180_0000, y = 0x0108_0000 } }
 samus = { position = { x = 0x0182_0000, y = 0x0108_0000 }, facing = "Right" }
@@ -82,7 +82,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0142_0000, y = 0x0010_0000 }, 
 id = "C-lead-near-left"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer"]
-room = { screens = [["Open", "Open", "Open", "Open"]], heights = [104, 150] }
+room = { screens = [["Open", "Open", "Open", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 lead = "Near"
 before = { camera = { x = 0x0130_8000, y = 0x0010_0000 }, seen = { x = 0x0180_0000, y = 0x0108_0000 } }
 samus = { position = { x = 0x0182_0000, y = 0x0108_0000 }, facing = "Left" }
@@ -92,7 +92,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0132_0000, y = 0x0010_0000 }, 
 id = "C-lead-keep-left"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer"]
-room = { screens = [["Open", "Open", "Open", "Open"]], heights = [104, 150] }
+room = { screens = [["Open", "Open", "Open", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 lead = "KeepLeft"
 before = { camera = { x = 0x0160_0000, y = 0x0010_0000 }, seen = { x = 0x0180_0000, y = 0x0108_0000 } }
 samus = { position = { x = 0x0182_0000, y = 0x0108_0000 }, facing = "Left" }
@@ -102,7 +102,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0162_0000, y = 0x0010_0000 }, 
 id = "C-lead-keep-right"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer"]
-room = { screens = [["Open", "Open", "Open", "Open"]], heights = [104, 150] }
+room = { screens = [["Open", "Open", "Open", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 lead = "KeepRight"
 before = { camera = { x = 0x00A4_0000, y = 0x0010_0000 }, seen = { x = 0x0180_0000, y = 0x0108_0000 } }
 samus = { position = { x = 0x0182_0000, y = 0x0108_0000 }, facing = "Right" }
@@ -112,7 +112,7 @@ after = { vertical_fraction = 0, camera = { x = 0x00A2_0000, y = 0x0010_0000 }, 
 id = "C-facing-screen"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer"]
-room = { screens = [["Open", "Open", "Open", "Open"]], heights = [104, 150] }
+room = { screens = [["Open", "Open", "Open", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0120_0000, y = 0x0010_0000 }, seen = { x = 0x0180_0000, y = 0x0108_0000 } }
 samus = { position = { x = 0x0182_0000, y = 0x0108_0000 }, facing = "Screen" }
 after = { vertical_fraction = 0, camera = { x = 0x0122_0000, y = 0x0010_0000 }, seen = { x = 0x0182_0000, y = 0x0108_0000 } }
@@ -121,7 +121,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0122_0000, y = 0x0010_0000 }, 
 id = "C-placed"
 source = "constructed"
 entries = ["Remembering", "Settling"]
-room = { screens = [["Open", "Open"], ["Open", "Open"], ["Open", "Open"]], heights = [104, 150] }
+room = { screens = [["Open", "Open"], ["Open", "Open"], ["Open", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0100_0000, y = 0x0080_0000 }, seen = { x = 0x0180_0000, y = 0x00F8_0000 } }
 samus = { position = { x = 0x0180_0000, y = 0x00F0_0000 }, facing = "Right", placed = 240 }
 after = { vertical_fraction = 0, camera = { x = 0x0100_0000, y = 0x0080_0000 }, seen = { x = 0x0180_0000, y = 0x00F0_0000 } }
@@ -130,7 +130,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0100_0000, y = 0x0080_0000 }, 
 id = "C-placed-pixel"
 source = "constructed"
 entries = ["Remembering", "Settling", "CreepReadsRightward"]
-room = { screens = [["Closed"], ["Open"]], heights = [104, 150] }
+room = { screens = [["Closed"], ["Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0000_0000, y = 0x00F0_0000 }, seen = { x = 0x0080_0000, y = 0x0148_8000 } }
 samus = { position = { x = 0x0080_0000, y = 0x0144_4000 }, facing = "Right", placed = 324 }
 after = { vertical_fraction = 49152, camera = { x = 0x0000_0000, y = 0x00F2_0000 }, seen = { x = 0x0080_0000, y = 0x0144_4000 } }
@@ -139,7 +139,7 @@ after = { vertical_fraction = 49152, camera = { x = 0x0000_0000, y = 0x00F2_0000
 id = "C-rise-at-0"
 source = "constructed"
 entries = ["AimingHeight", "FollowingHer"]
-room = { screens = [["Open"], ["Open"]], heights = [104, 150] }
+room = { screens = [["Open"], ["Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0000_0000, y = 0x00B0_0000 }, seen = { x = 0x0080_0000, y = 0x0146_0000 } }
 samus = { position = { x = 0x0080_0000, y = 0x0143_0000 }, facing = "Right", ascent = "Rising" }
 after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x00AD_0000 }, seen = { x = 0x0080_0000, y = 0x0143_0000 } }
@@ -148,7 +148,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x00AD_0000 }, 
 id = "C-rise-spent"
 source = "constructed"
 entries = ["AimingHeight", "FollowingHer", "Remembering"]
-room = { screens = [["Open"], ["Open"]], heights = [104, 150] }
+room = { screens = [["Open"], ["Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0000_0000, y = 0x0080_0000 }, seen = { x = 0x0080_0000, y = 0x00F6_0800 } }
 samus = { position = { x = 0x0080_0000, y = 0x00F5_F800 }, facing = "Right", ascent = "Rising" }
 after = { vertical_fraction = 4096, camera = { x = 0x0000_0000, y = 0x007E_F000 }, seen = { x = 0x0080_0000, y = 0x00F5_F800 } }
@@ -157,7 +157,7 @@ after = { vertical_fraction = 4096, camera = { x = 0x0000_0000, y = 0x007E_F000 
 id = "C-not-rising"
 source = "constructed"
 entries = ["AimingHeight", "FollowingHer"]
-room = { screens = [["Open"], ["Open"]], heights = [104, 150] }
+room = { screens = [["Open"], ["Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0000_0000, y = 0x00B0_0000 }, seen = { x = 0x0080_0000, y = 0x0148_0000 } }
 samus = { position = { x = 0x0080_0000, y = 0x0145_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x00B4_0000 }, seen = { x = 0x0080_0000, y = 0x0145_0000 } }
@@ -166,7 +166,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x00B4_0000 }, 
 id = "C-wrap"
 source = "constructed"
 entries = ["ScreensRunOn", "Settling"]
-room = { screens = [["Open", "Closed"], ["Open", "Open"], ["Short", "Closed"]], heights = [104, 150] }
+room = { screens = [["Open", "Closed"], ["Open", "Open"], ["Short", "Closed"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0100_0000, y = 0x0010_0000 }, seen = { x = 0x0150_0000, y = 0x0088_0000 } }
 samus = { position = { x = 0x0150_0000, y = 0x0088_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0103_0000, y = 0x0013_0000 }, seen = { x = 0x0150_0000, y = 0x0088_0000 } }
@@ -175,7 +175,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0103_0000, y = 0x0013_0000 }, 
 id = "C-unplaced"
 source = "constructed"
 entries = ["Remembering", "FollowingHer", "AimingHeight"]
-room = { screens = [["Open", "Open"], ["Open", "Open"], ["Open", "Open"]], heights = [104, 150] }
+room = { screens = [["Open", "Open"], ["Open", "Open"], ["Open", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0100_0000, y = 0x0080_0000 }, seen = { x = 0x0180_0000, y = 0x00F8_0000 } }
 samus = { position = { x = 0x0180_0000, y = 0x00F0_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0100_0000, y = 0x0088_0000 }, seen = { x = 0x0180_0000, y = 0x00F0_0000 } }
@@ -184,7 +184,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0100_0000, y = 0x0088_0000 }, 
 id = "C-ease-right"
 source = "constructed"
 entries = ["Settling", "ClosedScreens"]
-room = { screens = [["Closed", "Open", "Open"]], heights = [104, 150] }
+room = { screens = [["Closed", "Open", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x00F0_0000, y = 0x0010_0000 }, seen = { x = 0x0150_8000, y = 0x0088_0000 } }
 samus = { position = { x = 0x0150_8000, y = 0x0088_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x00F3_0000, y = 0x0010_0000 }, seen = { x = 0x0150_8000, y = 0x0088_0000 } }
@@ -193,7 +193,7 @@ after = { vertical_fraction = 0, camera = { x = 0x00F3_0000, y = 0x0010_0000 }, 
 id = "C-creep"
 source = "constructed"
 entries = ["CreepReadsRightward", "Settling"]
-room = { screens = [["Closed", "Open", "Open"]], heights = [104, 150] }
+room = { screens = [["Closed", "Open", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x00F0_0000, y = 0x0010_0000 }, seen = { x = 0x0150_8000, y = 0x0088_0000 } }
 samus = { position = { x = 0x0150_4000, y = 0x0088_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x00F2_0000, y = 0x0010_0000 }, seen = { x = 0x0150_4000, y = 0x0088_0000 } }
@@ -202,7 +202,7 @@ after = { vertical_fraction = 0, camera = { x = 0x00F2_0000, y = 0x0010_0000 }, 
 id = "C-ease-right-snap"
 source = "constructed"
 entries = ["Settling"]
-room = { screens = [["Closed", "Open", "Open"]], heights = [104, 150] }
+room = { screens = [["Closed", "Open", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x00FE_0000, y = 0x0010_0000 }, seen = { x = 0x0150_0000, y = 0x0088_0000 } }
 samus = { position = { x = 0x0150_0000, y = 0x0088_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0100_0000, y = 0x0010_0000 }, seen = { x = 0x0150_0000, y = 0x0088_0000 } }
@@ -211,7 +211,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0100_0000, y = 0x0010_0000 }, 
 id = "C-ease-both-closed"
 source = "constructed"
 entries = ["Settling"]
-room = { screens = [["Closed", "Closed", "Open"]], heights = [104, 150] }
+room = { screens = [["Closed", "Closed", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0010_0000, y = 0x0010_0000 }, seen = { x = 0x0150_0000, y = 0x0088_0000 } }
 samus = { position = { x = 0x0150_0000, y = 0x0088_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x0000_0000 }, seen = { x = 0x0150_0000, y = 0x0088_0000 } }
@@ -220,7 +220,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x0000_0000 }, 
 id = "C-ease-left"
 source = "constructed"
 entries = ["Settling"]
-room = { screens = [["Open", "Closed", "Open"]], heights = [104, 150] }
+room = { screens = [["Open", "Closed", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0020_0000, y = 0x0010_0000 }, seen = { x = 0x0050_0000, y = 0x0088_0000 } }
 samus = { position = { x = 0x0050_0000, y = 0x0088_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x001D_0000, y = 0x0010_0000 }, seen = { x = 0x0050_0000, y = 0x0088_0000 } }
@@ -229,7 +229,7 @@ after = { vertical_fraction = 0, camera = { x = 0x001D_0000, y = 0x0010_0000 }, 
 id = "C-ease-left-snap"
 source = "constructed"
 entries = ["Settling"]
-room = { screens = [["Open", "Closed", "Open"]], heights = [104, 150] }
+room = { screens = [["Open", "Closed", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0001_0000, y = 0x0010_0000 }, seen = { x = 0x0050_0000, y = 0x0088_0000 } }
 samus = { position = { x = 0x0050_0000, y = 0x0088_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x0010_0000 }, seen = { x = 0x0050_0000, y = 0x0088_0000 } }
@@ -238,7 +238,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x0010_0000 }, 
 id = "C-stopped"
 source = "constructed"
 entries = ["TimeStopped"]
-room = { screens = [["Closed", "Open", "Open"]], heights = [104, 150] }
+room = { screens = [["Closed", "Open", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 time = "Stopped"
 before = { camera = { x = 0x00F0_0000, y = 0x0010_0000 }, seen = { x = 0x0150_8000, y = 0x0088_0000 } }
 samus = { position = { x = 0x0150_8000, y = 0x0088_0000 }, facing = "Right" }
@@ -248,7 +248,7 @@ after = { vertical_fraction = 0, camera = { x = 0x00F0_0000, y = 0x0010_0000 }, 
 id = "C-ease-down"
 source = "constructed"
 entries = ["Settling"]
-room = { screens = [["Closed"], ["Open"], ["Open"]], heights = [104, 150] }
+room = { screens = [["Closed"], ["Open"], ["Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0000_0000, y = 0x00F0_0000 }, seen = { x = 0x0080_0000, y = 0x0148_0000 } }
 samus = { position = { x = 0x0080_0000, y = 0x0148_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x00F3_0000 }, seen = { x = 0x0080_0000, y = 0x0148_0000 } }
@@ -257,7 +257,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x00F3_0000 }, 
 id = "C-ease-up"
 source = "constructed"
 entries = ["Settling", "ShortScreens"]
-room = { screens = [["Open"], ["Closed"]], heights = [104, 150] }
+room = { screens = [["Open"], ["Closed"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0000_0000, y = 0x0030_0000 }, seen = { x = 0x0080_0000, y = 0x0088_0000 } }
 samus = { position = { x = 0x0080_0000, y = 0x0088_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x002D_0000 }, seen = { x = 0x0080_0000, y = 0x0088_0000 } }
@@ -266,7 +266,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x002D_0000 }, 
 id = "C-ease-up-short"
 source = "constructed"
 entries = ["Settling", "ShortScreens"]
-room = { screens = [["Short"], ["Closed"]], heights = [104, 150] }
+room = { screens = [["Short"], ["Closed"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0000_0000, y = 0x0002_0000 }, seen = { x = 0x0080_0000, y = 0x0088_0000 } }
 samus = { position = { x = 0x0080_0000, y = 0x0088_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x0000_0000 }, seen = { x = 0x0080_0000, y = 0x0088_0000 } }
@@ -275,7 +275,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x0000_0000 }, 
 id = "C-settle-into-room-down"
 source = "constructed"
 entries = ["Settling", "ShortScreens", "RoomEdges"]
-room = { screens = [["Open"], ["Short"]], heights = [104, 150] }
+room = { screens = [["Open"], ["Short"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0000_0000, y = 0x011F_0000 }, seen = { x = 0x0080_0000, y = 0x0188_0000 } }
 samus = { position = { x = 0x0080_0000, y = 0x0188_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x0100_0000 }, seen = { x = 0x0080_0000, y = 0x0188_0000 } }
@@ -284,7 +284,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x0100_0000 }, 
 id = "C-push-right-back"
 source = "constructed"
 entries = ["ClosedScreens", "FollowingHer", "LeadingHer"]
-room = { screens = [["Open", "Open", "Closed"]], heights = [104, 150] }
+room = { screens = [["Open", "Open", "Closed"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0110_0000, y = 0x0010_0000 }, seen = { x = 0x01A0_0000, y = 0x0088_0000 } }
 samus = { position = { x = 0x01A2_0000, y = 0x0088_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x010E_0000, y = 0x0010_0000 }, seen = { x = 0x01A2_0000, y = 0x0088_0000 } }
@@ -293,7 +293,7 @@ after = { vertical_fraction = 0, camera = { x = 0x010E_0000, y = 0x0010_0000 }, 
 id = "C-push-left-back"
 source = "constructed"
 entries = ["ClosedScreens", "FollowingHer", "LeadingHer"]
-room = { screens = [["Closed", "Open", "Open"]], heights = [104, 150] }
+room = { screens = [["Closed", "Open", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x00F0_0000, y = 0x0010_0000 }, seen = { x = 0x0180_0000, y = 0x0088_0000 } }
 samus = { position = { x = 0x017E_0000, y = 0x0088_0000 }, facing = "Left" }
 after = { vertical_fraction = 0, camera = { x = 0x00F2_0000, y = 0x0010_0000 }, seen = { x = 0x017E_0000, y = 0x0088_0000 } }
@@ -302,7 +302,7 @@ after = { vertical_fraction = 0, camera = { x = 0x00F2_0000, y = 0x0010_0000 }, 
 id = "C-push-up-back"
 source = "constructed"
 entries = ["ClosedScreens", "FollowingHer", "AimingHeight"]
-room = { screens = [["Closed"], ["Open"]], heights = [104, 150] }
+room = { screens = [["Closed"], ["Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0000_0000, y = 0x00F0_0000 }, seen = { x = 0x0100_0000, y = 0x014A_0000 } }
 samus = { position = { x = 0x0100_0000, y = 0x0146_0000 }, facing = "Right", ascent = "Rising" }
 after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x00F2_0000 }, seen = { x = 0x0100_0000, y = 0x0146_0000 } }
@@ -311,7 +311,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x00F2_0000 }, 
 id = "C-push-down-back"
 source = "constructed"
 entries = ["ClosedScreens", "ShortScreens", "FollowingHer", "AimingHeight"]
-room = { screens = [["Open"], ["Open"], ["Closed"]], heights = [104, 150] }
+room = { screens = [["Open"], ["Open"], ["Closed"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0000_0000, y = 0x0130_0000 }, seen = { x = 0x0080_0000, y = 0x01D3_0000 } }
 samus = { position = { x = 0x0080_0000, y = 0x01D8_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x012E_0000 }, seen = { x = 0x0080_0000, y = 0x01D8_0000 } }
@@ -320,7 +320,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x012E_0000 }, 
 id = "C-ahead"
 source = "constructed"
 entries = ["DownwardLooksAhead", "ClosedScreens", "FollowingHer"]
-room = { screens = [["Open"], ["Open"], ["Closed"]], heights = [104, 150] }
+room = { screens = [["Open"], ["Open"], ["Closed"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0000_0000, y = 0x00FA_0000 }, seen = { x = 0x0080_0000, y = 0x0160_0000 } }
 samus = { position = { x = 0x0080_0000, y = 0x0166_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x00F8_0000 }, seen = { x = 0x0080_0000, y = 0x0166_0000 } }
@@ -330,7 +330,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x00F8_0000 }, 
 id = "C-below-closed"
 source = "constructed"
 entries = ["BelowTheRoom", "DownwardLooksAhead"]
-room = { screens = [["Open"], ["Open"]], heights = [104, 150] }
+room = { screens = [["Open"], ["Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0000_0000, y = 0x00FA_0000 }, seen = { x = 0x0080_0000, y = 0x0160_0000 } }
 samus = { position = { x = 0x0080_0000, y = 0x0166_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x00F8_0000 }, seen = { x = 0x0080_0000, y = 0x0166_0000 } }
@@ -339,7 +339,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x00F8_0000 }, 
 id = "C-below-open"
 source = "constructed"
 entries = ["BelowTheRoom", "DownwardLooksAhead"]
-room = { screens = [["Open"], ["Open"]], heights = [104, 150], below = ["Open"] }
+room = { screens = [["Open"], ["Open"]], heights = { while_not_rising = 104, while_rising = 150 }, below = ["Open"] }
 before = { camera = { x = 0x0000_0000, y = 0x00FA_0000 }, seen = { x = 0x0080_0000, y = 0x0160_0000 } }
 samus = { position = { x = 0x0080_0000, y = 0x0166_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x00FE_0000 }, seen = { x = 0x0080_0000, y = 0x0166_0000 } }
@@ -349,7 +349,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x00FE_0000 }, 
 id = "C-edge-right-from-left"
 source = "constructed"
 entries = ["RoomEdges", "FollowingHer"]
-room = { screens = [["Open", "Open"]], heights = [104, 150] }
+room = { screens = [["Open", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0xFFF0_0000, y = 0x0010_0000 }, seen = { x = 0x0100_0000, y = 0x0088_0000 } }
 samus = { position = { x = 0x0102_0000, y = 0x0088_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0100_0000, y = 0x0010_0000 }, seen = { x = 0x0102_0000, y = 0x0088_0000 } }
@@ -359,7 +359,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0100_0000, y = 0x0010_0000 }, 
 id = "C-edge-down-from-above"
 source = "constructed"
 entries = ["RoomEdges", "FollowingHer", "ShortScreens", "BelowTheRoom"]
-room = { screens = [["Open"], ["Open"]], heights = [104, 150] }
+room = { screens = [["Open"], ["Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0000_0000, y = 0xFFF0_0000 }, seen = { x = 0x0080_0000, y = 0x00F8_0000 } }
 samus = { position = { x = 0x0080_0000, y = 0x00FA_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x011F_0000 }, seen = { x = 0x0080_0000, y = 0x00FA_0000 } }
@@ -371,7 +371,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x011F_0000 }, 
 id = "C-edge-down-from-below"
 source = "constructed"
 entries = ["RoomEdges", "FollowingHer"]
-room = { screens = [["Open"], ["Open"]], heights = [104, 150] }
+room = { screens = [["Open"], ["Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0000_0000, y = 0x0150_0000 }, seen = { x = 0x0080_0000, y = 0x01F8_0000 } }
 samus = { position = { x = 0x0080_0000, y = 0x01FA_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x014E_0000 }, seen = { x = 0x0080_0000, y = 0x01FA_0000 } }
@@ -381,7 +381,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x014E_0000 }, 
 id = "C-settle-reach-from-left"
 source = "constructed"
 entries = ["Settling", "ClosedScreens"]
-room = { screens = [["Closed", "Open"]], heights = [104, 150] }
+room = { screens = [["Closed", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0xFFF0_0000, y = 0x0010_0000 }, seen = { x = 0x0150_0000, y = 0x0088_0000 } }
 samus = { position = { x = 0x0150_0000, y = 0x0088_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0100_0000, y = 0x0010_0000 }, seen = { x = 0x0150_0000, y = 0x0088_0000 } }
@@ -392,7 +392,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0100_0000, y = 0x0010_0000 }, 
 id = "C-push-left-far"
 source = "constructed"
 entries = ["ClosedScreens", "FollowingHer", "LeadingHer"]
-room = { screens = [["Closed", "Open"]], heights = [104, 150] }
+room = { screens = [["Closed", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x80FE_0000, y = 0x0010_0000 }, seen = { x = 0x815F_0000, y = 0x0088_0000 } }
 samus = { position = { x = 0x015F_0000, y = 0x0088_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0100_0000, y = 0x0010_0000 }, seen = { x = 0x015F_0000, y = 0x0088_0000 } }
@@ -402,7 +402,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0100_0000, y = 0x0010_0000 }, 
 id = "C-aim-half-way"
 source = "constructed"
 entries = ["FollowingHer", "LeadingHer"]
-room = { screens = [["Open", "Open"]], heights = [104, 150] }
+room = { screens = [["Open", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0010_0000, y = 0x0010_0000 }, seen = { x = 0x806F_0000, y = 0x0088_0000 } }
 samus = { position = { x = 0x8070_0000, y = 0x0088_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x000E_0000, y = 0x0010_0000 }, seen = { x = 0x8070_0000, y = 0x0088_0000 } }
@@ -413,7 +413,7 @@ after = { vertical_fraction = 0, camera = { x = 0x000E_0000, y = 0x0010_0000 }, 
 id = "C-below-short-row"
 source = "constructed"
 entries = ["BelowTheRoom", "DownwardLooksAhead"]
-room = { screens = [["Open", "Open"], ["Open", "Open"]], heights = [104, 150], below = ["Open"] }
+room = { screens = [["Open", "Open"], ["Open", "Open"]], heights = { while_not_rising = 104, while_rising = 150 }, below = ["Open"] }
 before = { camera = { x = 0x0100_0000, y = 0x00FA_0000 }, seen = { x = 0x0180_0000, y = 0x0160_0000 } }
 samus = { position = { x = 0x0180_0000, y = 0x0166_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0100_0000, y = 0x00F8_0000 }, seen = { x = 0x0180_0000, y = 0x0166_0000 } }
@@ -424,7 +424,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0100_0000, y = 0x00F8_0000 }, 
 id = "C-settle-back-right-of-room"
 source = "constructed"
 entries = ["Settling", "ClosedScreens", "ScreensRunOn"]
-room = { screens = [["Open", "Open"]], heights = [104, 150] }
+room = { screens = [["Open", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0150_0000, y = 0x0010_0000 }, seen = { x = 0x01A0_0000, y = 0x0088_0000 } }
 samus = { position = { x = 0x01A0_0000, y = 0x0088_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x014D_0000, y = 0x0010_0000 }, seen = { x = 0x01A0_0000, y = 0x0088_0000 } }
@@ -435,7 +435,7 @@ after = { vertical_fraction = 0, camera = { x = 0x014D_0000, y = 0x0010_0000 }, 
 id = "C-settle-back-far-right"
 source = "constructed"
 entries = ["Settling", "ClosedScreens", "ScreensRunOn"]
-room = { screens = [["Open", "Open"], ["Closed", "Open"]], heights = [104, 150] }
+room = { screens = [["Open", "Open"], ["Closed", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0250_0000, y = 0x0010_0000 }, seen = { x = 0x01A0_0000, y = 0x0088_0000 } }
 samus = { position = { x = 0x01A0_0000, y = 0x0088_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0300_0000, y = 0x0010_0000 }, seen = { x = 0x01A0_0000, y = 0x0088_0000 } }
@@ -446,7 +446,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0300_0000, y = 0x0010_0000 }, 
 id = "C-edge-down-from-above-short"
 source = "constructed"
 entries = ["RoomEdges", "ShortScreens", "DownwardLooksAhead", "BelowTheRoom", "FollowingHer"]
-room = { screens = [["Short"], ["Short"]], heights = [104, 150] }
+room = { screens = [["Short"], ["Short"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0000_0000, y = 0xFFF0_0000 }, seen = { x = 0x0080_0000, y = 0x00F8_0000 } }
 samus = { position = { x = 0x0080_0000, y = 0x00FA_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x011F_0000 }, seen = { x = 0x0080_0000, y = 0x00FA_0000 } }
@@ -457,7 +457,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x011F_0000 }, 
 id = "C-push-carries"
 source = "constructed"
 entries = ["PushCarries", "Settling", "ClosedScreens"]
-room = { screens = [["Closed", "Open"]], heights = [104, 150] }
+room = { screens = [["Closed", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0xFFFF_0000, y = 0x0010_0000 }, seen = { x = 0x0150_0000, y = 0x0088_0000 } }
 samus = { position = { x = 0x0150_0000, y = 0x0088_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0003_0000, y = 0x0000_0000 }, seen = { x = 0x0150_0000, y = 0x0088_0000 } }
@@ -468,7 +468,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0003_0000, y = 0x0000_0000 }, 
 id = "C-push-carries-move"
 source = "constructed"
 entries = ["PushCarries", "ClosedScreens", "FollowingHer", "LeadingHer"]
-room = { screens = [["Closed", "Open"]], heights = [104, 150] }
+room = { screens = [["Closed", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0003_0000, y = 0x0010_0000 }, seen = { x = 0x0066_0000, y = 0x0088_0000 } }
 samus = { position = { x = 0x0062_0000, y = 0x0088_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0006_0000, y = 0x0000_0000 }, seen = { x = 0x0062_0000, y = 0x0088_0000 } }
@@ -480,7 +480,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0006_0000, y = 0x0000_0000 }, 
 id = "C-settle-up-from-below-short"
 source = "constructed"
 entries = ["Settling", "ShortScreens", "RoomEdges", "BelowTheRoom"]
-room = { screens = [["Open"], ["Short"]], heights = [104, 150] }
+room = { screens = [["Open"], ["Short"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0000_0000, y = 0x0250_0000 }, seen = { x = 0x0080_0000, y = 0x0188_0000 } }
 samus = { position = { x = 0x0080_0000, y = 0x0188_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x011F_0000 }, seen = { x = 0x0080_0000, y = 0x0188_0000 } }
@@ -491,7 +491,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x011F_0000 }, 
 id = "C-below-second-row"
 source = "constructed"
 entries = ["BelowTheRoom", "DownwardLooksAhead", "FollowingHer"]
-room = { screens = [["Open", "Open"], ["Open", "Open"]], heights = [104, 150], below = ["Open", "Open", "Open"] }
+room = { screens = [["Open", "Open"], ["Open", "Open"]], heights = { while_not_rising = 104, while_rising = 150 }, below = ["Open", "Open", "Open"] }
 before = { camera = { x = 0x0000_0000, y = 0x00F0_0000 }, seen = { x = 0x0080_0000, y = 0x0041_0000 } }
 samus = { position = { x = 0x0080_0000, y = 0x0160_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x00F8_0000 }, seen = { x = 0x0080_0000, y = 0x0160_0000 } }
@@ -502,7 +502,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x00F8_0000 }, 
 id = "C-wrap-into-below"
 source = "constructed"
 entries = ["ScreensRunOn", "BelowTheRoom", "Settling"]
-room = { screens = [["Open", "Open"], ["Open", "Closed"]], heights = [104, 150], below = ["Open"] }
+room = { screens = [["Open", "Open"], ["Open", "Closed"]], heights = { while_not_rising = 104, while_rising = 150 }, below = ["Open"] }
 before = { camera = { x = 0x0100_0000, y = 0x0100_0000 }, seen = { x = 0x0180_0000, y = 0x0188_0000 } }
 samus = { position = { x = 0x0180_0000, y = 0x0188_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0103_0000, y = 0x0100_0000 }, seen = { x = 0x0180_0000, y = 0x0188_0000 } }
@@ -511,7 +511,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0103_0000, y = 0x0100_0000 }, 
 id = "C-read-point-across"
 source = "constructed"
 entries = ["ClosedScreens", "FollowingHer", "LeadingHer"]
-room = { screens = [["Open", "Open"], ["Open", "Closed"]], heights = [104, 150] }
+room = { screens = [["Open", "Open"], ["Open", "Closed"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0010_0000, y = 0x0080_0000 }, seen = { x = 0x0080_0000, y = 0x0100_0000 } }
 samus = { position = { x = 0x0082_0000, y = 0x0100_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x000E_0000, y = 0x0080_0000 }, seen = { x = 0x0082_0000, y = 0x0100_0000 } }
@@ -520,7 +520,7 @@ after = { vertical_fraction = 0, camera = { x = 0x000E_0000, y = 0x0080_0000 }, 
 id = "C-read-point-down"
 source = "constructed"
 entries = ["ClosedScreens", "FollowingHer", "AimingHeight"]
-room = { screens = [["Open", "Open"], ["Open", "Closed"]], heights = [104, 150] }
+room = { screens = [["Open", "Open"], ["Open", "Closed"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0080_0000, y = 0x0040_0000 }, seen = { x = 0x0100_0000, y = 0x0100_0000 } }
 samus = { position = { x = 0x0100_0000, y = 0x0102_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0080_0000, y = 0x003E_0000 }, seen = { x = 0x0100_0000, y = 0x0102_0000 } }
@@ -529,7 +529,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0080_0000, y = 0x003E_0000 }, 
 id = "C-read-point-across-7F"
 source = "constructed"
 entries = ["ClosedScreens", "FollowingHer", "LeadingHer"]
-room = { screens = [["Open", "Closed"], ["Open", "Open"]], heights = [104, 150] }
+room = { screens = [["Open", "Closed"], ["Open", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0010_0000, y = 0x007F_0000 }, seen = { x = 0x0080_0000, y = 0x0100_0000 } }
 samus = { position = { x = 0x0082_0000, y = 0x0100_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x000E_0000, y = 0x007F_0000 }, seen = { x = 0x0082_0000, y = 0x0100_0000 } }
@@ -538,7 +538,7 @@ after = { vertical_fraction = 0, camera = { x = 0x000E_0000, y = 0x007F_0000 }, 
 id = "C-leap-in-push"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "Settling", "Remembering", "GoingBackwards"]
-room = { screens = [["Open", "Open", "Open", "Open"]], heights = [104, 150] }
+room = { screens = [["Open", "Open", "Open", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0150_0000, y = 0x0000_0000 }, seen = { x = 0x01D3_A000, y = 0x00B0_0000 } }
 samus = { position = { x = 0x01CF_E000, y = 0x00B0_0000 }, facing = "Right", push = "Backwards", leap = "Backwards" }
 after = { vertical_fraction = 0, camera = { x = 0x0154_C000, y = 0x0000_0000 }, seen = { x = 0x01CF_E000, y = 0x00B0_0000 } }
@@ -547,7 +547,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0154_C000, y = 0x0000_0000 }, 
 id = "C-aim-above-top"
 source = "constructed"
 entries = ["Settling", "FollowingHer", "AimingHeight", "RoomEdges", "Remembering"]
-room = { screens = [["Closed", "Open", "Closed", "Open"], ["Open", "Open", "Closed", "Short"]], heights = [104, 150] }
+room = { screens = [["Closed", "Open", "Closed", "Open"], ["Open", "Open", "Closed", "Short"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0100_C000, y = 0x0000_FC01 }, seen = { x = 0x0180_1000, y = 0x0064_0000 } }
 samus = { position = { x = 0x0180_1000, y = 0x0066_0000 }, facing = "Screen" }
 after = { vertical_fraction = 0, camera = { x = 0x0100_C000, y = 0x0000_0000 }, seen = { x = 0x0180_1000, y = 0x0066_0000 } }
@@ -556,7 +556,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0100_C000, y = 0x0000_0000 }, 
 id = "C-aim-above-top-right-edge"
 source = "constructed"
 entries = ["Settling", "FollowingHer", "AimingHeight", "RoomEdges", "Remembering"]
-room = { screens = [["Closed", "Short"]], heights = [104, 150] }
+room = { screens = [["Closed", "Short"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0100_5000, y = 0x0000_0400 }, seen = { x = 0x0195_0000, y = 0x0063_6BFF } }
 samus = { position = { x = 0x0195_0000, y = 0x0066_7BFF }, facing = "Left" }
 after = { vertical_fraction = 4096, camera = { x = 0x0100_5000, y = 0x0000_0000 }, seen = { x = 0x0195_0000, y = 0x0066_7BFF } }
@@ -565,7 +565,7 @@ after = { vertical_fraction = 4096, camera = { x = 0x0100_5000, y = 0x0000_0000 
 id = "C-down-within-margin"
 source = "constructed"
 entries = ["Settling", "FollowingHer", "ClosedScreens", "AimingHeight", "Remembering"]
-room = { screens = [["Open", "Open", "Closed", "Short"], ["Open", "Closed", "Closed", "Open"], ["Open", "Closed", "Closed", "Closed"]], heights = [104, 150] }
+room = { screens = [["Open", "Open", "Closed", "Short"], ["Open", "Closed", "Closed", "Open"], ["Open", "Closed", "Closed", "Closed"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0100_C000, y = 0x0000_0000 }, seen = { x = 0x0180_1000, y = 0x0067_0000 } }
 samus = { position = { x = 0x0180_1000, y = 0x0069_0000 }, facing = "Screen" }
 after = { vertical_fraction = 0, camera = { x = 0x0100_C000, y = 0x0001_0000 }, seen = { x = 0x0180_1000, y = 0x0069_0000 } }
@@ -574,7 +574,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0100_C000, y = 0x0001_0000 }, 
 id = "C-down-into-last-row"
 source = "constructed"
 entries = ["BelowTheRoom", "Settling", "FollowingHer", "AimingHeight", "Remembering"]
-room = { screens = [["Closed", "Closed", "Closed", "Short"], ["Closed", "Short", "Open", "Open"], ["Short", "Short", "Short", "Open"]], heights = [104, 150], below = ["Closed", "Open"] }
+room = { screens = [["Closed", "Closed", "Closed", "Short"], ["Closed", "Short", "Open", "Open"], ["Short", "Short", "Short", "Open"]], heights = { while_not_rising = 104, while_rising = 150 }, below = ["Closed", "Open"] }
 before = { camera = { x = 0x0100_C000, y = 0x01FD_0000 }, seen = { x = 0x0180_1000, y = 0x0265_0000 } }
 samus = { position = { x = 0x0180_1000, y = 0x0267_0000 }, facing = "Screen" }
 after = { vertical_fraction = 0, camera = { x = 0x0100_C000, y = 0x01FF_0000 }, seen = { x = 0x0180_1000, y = 0x0267_0000 } }
@@ -583,7 +583,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0100_C000, y = 0x01FF_0000 }, 
 id = "C-down-into-last-row-moving-left"
 source = "constructed"
 entries = ["BelowTheRoom", "LeadingHer", "FollowingHer", "AimingHeight", "Remembering"]
-room = { screens = [["Closed", "Open", "Short"], ["Closed", "Open", "Closed"], ["Short", "Short", "Open"]], heights = [104, 150], below = ["Closed", "Short"] }
+room = { screens = [["Closed", "Open", "Short"], ["Closed", "Open", "Closed"], ["Short", "Short", "Open"]], heights = { while_not_rising = 104, while_rising = 150 }, below = ["Closed", "Short"] }
 before = { camera = { x = 0x0163_0000, y = 0x01FE_8C00 }, seen = { x = 0x0203_6800, y = 0x0266_A3FF } }
 samus = { position = { x = 0x0200_9800, y = 0x0267_4BFF }, facing = "Left" }
 after = { vertical_fraction = 43008, camera = { x = 0x0160_0000, y = 0x01FF_0000 }, seen = { x = 0x0200_9800, y = 0x0267_4BFF } }
@@ -592,7 +592,7 @@ after = { vertical_fraction = 43008, camera = { x = 0x0160_0000, y = 0x01FF_0000
 id = "C-right-onto-edge"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "RoomEdges", "Settling", "ShortScreens", "Remembering", "GoingBackwards"]
-room = { screens = [["Open", "Closed"], ["Closed", "Short"], ["Closed", "Closed"]], heights = [104, 150] }
+room = { screens = [["Open", "Closed"], ["Closed", "Short"], ["Closed", "Closed"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0100_B000, y = 0x0100_2400 }, seen = { x = 0x01AB_9FFF, y = 0x0183_FFFF } }
 samus = { position = { x = 0x01A3_BFFF, y = 0x0183_FFFF }, facing = "Left" }
 after = { vertical_fraction = 0, camera = { x = 0x0100_0000, y = 0x0100_2400 }, seen = { x = 0x01A3_BFFF, y = 0x0183_FFFF } }
@@ -601,7 +601,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0100_0000, y = 0x0100_2400 }, 
 id = "C-left-past-edge"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "RoomEdges", "Settling", "ShortScreens", "Remembering"]
-room = { screens = [["Open"], ["Short"], ["Short"], ["Closed"]], heights = [104, 150] }
+room = { screens = [["Open"], ["Short"], ["Short"], ["Closed"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0000_0000, y = 0x0200_2400 }, seen = { x = 0x00A3_BFFF, y = 0x0283_FFFF } }
 samus = { position = { x = 0x009B_CFFF, y = 0x0283_FFFF }, facing = "Left" }
 after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x0200_2400 }, seen = { x = 0x009B_CFFF, y = 0x0283_FFFF } }
@@ -610,7 +610,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x0200_2400 }, 
 id = "C-hold-creep"
 source = "constructed"
 entries = ["Settling", "Remembering"]
-room = { screens = [["Open", "Short"]], heights = [104, 150] }
+room = { screens = [["Open", "Short"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0100_8000, y = 0x0000_2400 }, seen = { x = 0x0184_4FFF, y = 0x0083_FFFF } }
 samus = { position = { x = 0x0184_1FFF, y = 0x0083_FFFF }, facing = "Left" }
 after = { vertical_fraction = 0, camera = { x = 0x0100_8000, y = 0x0000_2400 }, seen = { x = 0x0184_1FFF, y = 0x0083_FFFF } }
@@ -619,7 +619,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0100_8000, y = 0x0000_2400 }, 
 id = "C-hold-creep-up"
 source = "constructed"
 entries = ["Settling", "Remembering"]
-room = { screens = [["Closed", "Short"]], heights = [104, 150] }
+room = { screens = [["Closed", "Short"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0100_F000, y = 0x0000_F800 }, seen = { x = 0x01BB_FFFF, y = 0x009D_C7FF } }
 samus = { position = { x = 0x01BB_FFFF, y = 0x009D_37FF }, facing = "Right", ascent = "Rising" }
 after = { vertical_fraction = 28672, camera = { x = 0x0100_F000, y = 0x0000_F800 }, seen = { x = 0x01BB_FFFF, y = 0x009D_37FF } }
@@ -628,7 +628,7 @@ after = { vertical_fraction = 28672, camera = { x = 0x0100_F000, y = 0x0000_F800
 id = "C-stopped-hold"
 source = "constructed"
 entries = ["TimeStopped", "Remembering"]
-room = { screens = [["Closed", "Open"]], heights = [104, 150] }
+room = { screens = [["Closed", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 time = "Stopped"
 before = { camera = { x = 0x0100_E000, y = 0x0000_2400 }, seen = { x = 0x0144_FFFF, y = 0x0088_FFFF } }
 samus = { position = { x = 0x0144_FFFF, y = 0x0088_FFFF }, facing = "Left" }
@@ -638,7 +638,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0100_E000, y = 0x0000_2400 }, 
 id = "C-stopped-hold-other-heights"
 source = "constructed"
 entries = ["TimeStopped", "Remembering"]
-room = { screens = [["Closed", "Closed"], ["Open", "Short"]], heights = [128, 150] }
+room = { screens = [["Closed", "Closed"], ["Open", "Short"]], heights = { while_not_rising = 128, while_rising = 150 } }
 time = "Stopped"
 before = { camera = { x = 0x0100_1000, y = 0x00FD_0000 }, seen = { x = 0x01D4_3000, y = 0x017B_FFFF } }
 samus = { position = { x = 0x01D4_3000, y = 0x017B_FFFF }, facing = "Left" }
@@ -648,7 +648,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0100_1000, y = 0x00FD_0000 }, 
 id = "C-rise-into-corner"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "RoomEdges", "AimingHeight", "Remembering"]
-room = { screens = [["Closed", "Open"]], heights = [104, 150] }
+room = { screens = [["Closed", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0100_9001, y = 0x0000_2800 }, seen = { x = 0x01A4_A000, y = 0x005A_0FFF } }
 samus = { position = { x = 0x01A2_5000, y = 0x0056_2BFF }, facing = "Left", ascent = "Rising" }
 after = { vertical_fraction = 58368, camera = { x = 0x0100_0000, y = 0x0000_4400 }, seen = { x = 0x01A2_5000, y = 0x0056_2BFF } }
@@ -657,7 +657,7 @@ after = { vertical_fraction = 58368, camera = { x = 0x0100_0000, y = 0x0000_4400
 id = "C-at-aim-across-rising"
 source = "constructed"
 entries = ["FollowingHer", "LeadingHer", "AimingHeight", "RoomEdges", "Remembering"]
-room = { screens = [["Closed", "Open"]], heights = [104, 150] }
+room = { screens = [["Closed", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0100_0000, y = 0x0000_4400 }, seen = { x = 0x01A2_5000, y = 0x0056_2BFF } }
 samus = { position = { x = 0x01A0_0000, y = 0x0052_63FF }, facing = "Left", ascent = "Rising" }
 after = { vertical_fraction = 51200, camera = { x = 0x0100_0000, y = 0x0000_7C00 }, seen = { x = 0x01A0_0000, y = 0x0052_63FF } }
@@ -666,7 +666,7 @@ after = { vertical_fraction = 51200, camera = { x = 0x0100_0000, y = 0x0000_7C00
 id = "C-at-aim-across"
 source = "constructed"
 entries = ["FollowingHer", "LeadingHer", "Settling", "ShortScreens", "Remembering"]
-room = { screens = [["Short", "Open"]], heights = [104, 150] }
+room = { screens = [["Short", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0000_0000, y = 0x0000_3400 }, seen = { x = 0x005D_FFFF, y = 0x00A3_FFFF } }
 samus = { position = { x = 0x0060_FFFF, y = 0x00A3_FFFF }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x0000_3400 }, seen = { x = 0x0060_FFFF, y = 0x00A3_FFFF } }
@@ -675,7 +675,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x0000_3400 }, 
 id = "C-left-edge-keeps-subpixel"
 source = "constructed"
 entries = ["LeadingHer", "RoomEdges", "FollowingHer", "ClosedScreens", "AimingHeight", "Remembering"]
-room = { screens = [["Closed", "Open"], ["Open", "Closed"], ["Open", "Open"], ["Open", "Short"]], heights = [104, 150] }
+room = { screens = [["Closed", "Open"], ["Open", "Closed"], ["Open", "Open"], ["Open", "Short"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0000_4000, y = 0x0300_5800 }, seen = { x = 0x0022_CFFF, y = 0x0383_FFFF } }
 samus = { position = { x = 0x002A_8FFF, y = 0x0387_BFFF }, facing = "Right" }
 after = { vertical_fraction = 49152, camera = { x = 0x0000_8000, y = 0x0305_1800 }, seen = { x = 0x002A_8FFF, y = 0x0387_BFFF } }
@@ -684,7 +684,7 @@ after = { vertical_fraction = 49152, camera = { x = 0x0000_8000, y = 0x0305_1800
 id = "C-down-to-bottom-31"
 source = "constructed"
 entries = ["Settling", "RoomEdges", "ShortScreens", "FollowingHer", "AimingHeight", "Remembering"]
-room = { screens = [["Open", "Closed", "Open"], ["Open", "Open", "Closed"]], heights = [104, 150] }
+room = { screens = [["Open", "Closed", "Open"], ["Open", "Open", "Closed"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0100_0000, y = 0x011E_5400 }, seen = { x = 0x013B_FFFF, y = 0x0196_9FFF } }
 samus = { position = { x = 0x013B_FFFF, y = 0x0198_7BFF }, facing = "Right" }
 after = { vertical_fraction = 56320, camera = { x = 0x0100_0000, y = 0x011F_3000 }, seen = { x = 0x013B_FFFF, y = 0x0198_7BFF } }
@@ -693,7 +693,7 @@ after = { vertical_fraction = 56320, camera = { x = 0x0100_0000, y = 0x011F_3000
 id = "C-at-aim-down"
 source = "constructed"
 entries = ["Settling", "FollowingHer", "Remembering"]
-room = { screens = [["Short", "Short", "Closed", "Open"], ["Open", "Short", "Short", "Closed"]], heights = [104, 150] }
+room = { screens = [["Short", "Short", "Closed", "Open"], ["Open", "Short", "Short", "Closed"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0100_C000, y = 0x0100_0000 }, seen = { x = 0x0181_0000, y = 0x0169_8000 } }
 samus = { position = { x = 0x0181_0000, y = 0x0168_8000 }, facing = "Screen" }
 after = { vertical_fraction = 0, camera = { x = 0x0100_C000, y = 0x0100_0000 }, seen = { x = 0x0181_0000, y = 0x0168_8000 } }
@@ -702,7 +702,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0100_C000, y = 0x0100_0000 }, 
 id = "C-at-aim-down-held-across"
 source = "constructed"
 entries = ["Settling", "FollowingHer", "Remembering"]
-room = { screens = [["Closed", "Open", "Closed"], ["Open", "Closed", "Short"]], heights = [104, 150] }
+room = { screens = [["Closed", "Open", "Closed"], ["Open", "Closed", "Short"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0100_4000, y = 0x0000_0000 }, seen = { x = 0x01AC_8000, y = 0x0066_B3FF } }
 samus = { position = { x = 0x01AC_8000, y = 0x0068_C7FF }, facing = "Right" }
 after = { vertical_fraction = 5120, camera = { x = 0x0100_4000, y = 0x0000_0000 }, seen = { x = 0x01AC_8000, y = 0x0068_C7FF } }
@@ -711,7 +711,7 @@ after = { vertical_fraction = 5120, camera = { x = 0x0100_4000, y = 0x0000_0000 
 id = "C-up-to-aim"
 source = "constructed"
 entries = ["Settling", "FollowingHer", "AimingHeight", "Remembering"]
-room = { screens = [["Open", "Short", "Closed", "Closed"], ["Closed", "Open", "Short", "Open"], ["Closed", "Short", "Short", "Closed"]], heights = [104, 150] }
+room = { screens = [["Open", "Short", "Closed", "Closed"], ["Closed", "Open", "Short", "Open"], ["Closed", "Short", "Short", "Closed"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0100_C000, y = 0x0200_0000 }, seen = { x = 0x0181_0000, y = 0x0268_8000 } }
 samus = { position = { x = 0x0181_0000, y = 0x0267_8000 }, facing = "Screen" }
 after = { vertical_fraction = 0, camera = { x = 0x0100_C000, y = 0x01FF_0000 }, seen = { x = 0x0181_0000, y = 0x0267_8000 } }
@@ -720,7 +720,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0100_C000, y = 0x01FF_0000 }, 
 id = "C-settle-open-creep"
 source = "constructed"
 entries = ["Settling", "Remembering"]
-room = { screens = [["Closed", "Closed", "Short", "Closed"], ["Closed", "Short", "Open", "Closed"], ["Open", "Short", "Short", "Open"]], heights = [104, 150] }
+room = { screens = [["Closed", "Closed", "Short", "Closed"], ["Closed", "Short", "Open", "Closed"], ["Open", "Short", "Short", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x01F9_8000, y = 0x01D3_C000 }, seen = { x = 0x027D_C000, y = 0x023B_FFFF } }
 samus = { position = { x = 0x027D_8000, y = 0x023B_FFFF }, facing = "Left" }
 after = { vertical_fraction = 0, camera = { x = 0x01F9_8000, y = 0x01D3_C000 }, seen = { x = 0x027D_8000, y = 0x023B_FFFF } }
@@ -729,7 +729,7 @@ after = { vertical_fraction = 0, camera = { x = 0x01F9_8000, y = 0x01D3_C000 }, 
 id = "C-skid-rising-down-to-bottom"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "RoomEdges", "ShortScreens", "AimingHeight", "Remembering", "GoingBackwards"]
-room = { screens = [["Short", "Open", "Open"], ["Short", "Short", "Closed"]], heights = [104, 150] }
+room = { screens = [["Short", "Open", "Open"], ["Short", "Short", "Closed"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x00F3_0000, y = 0x0100_1800 }, seen = { x = 0x0193_2400, y = 0x019F_27FF } }
 samus = { position = { x = 0x0192_E400, y = 0x019A_B7FF }, facing = "Right", skid = "Backwards", ascent = "Rising" }
 after = { vertical_fraction = 28672, camera = { x = 0x00F2_0000, y = 0x0100_0000 }, seen = { x = 0x0192_E400, y = 0x019A_B7FF } }
@@ -738,7 +738,7 @@ after = { vertical_fraction = 28672, camera = { x = 0x00F2_0000, y = 0x0100_0000
 id = "C-rise-up-to-closed-edge"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "AimingHeight", "ClosedScreens", "Remembering"]
-room = { screens = [["Closed", "Closed", "Open"], ["Short", "Closed", "Closed"], ["Closed", "Short", "Short"]], heights = [104, 150] }
+room = { screens = [["Closed", "Closed", "Open"], ["Short", "Closed", "Closed"], ["Closed", "Short", "Short"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x00F2_0000, y = 0x0200_0000 }, seen = { x = 0x0192_E400, y = 0x0296_63FF } }
 samus = { position = { x = 0x0193_A400, y = 0x0292_2BFF }, facing = "Right", ascent = "Rising" }
 after = { vertical_fraction = 14336, camera = { x = 0x00F3_C000, y = 0x0200_0000 }, seen = { x = 0x0193_A400, y = 0x0292_2BFF } }
@@ -747,7 +747,7 @@ after = { vertical_fraction = 14336, camera = { x = 0x00F3_C000, y = 0x0200_0000
 id = "C-rise-up-to-closed-edge-moving-left"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "AimingHeight", "ClosedScreens", "Remembering"]
-room = { screens = [["Short", "Short", "Closed", "Closed"], ["Open", "Open", "Closed", "Open"], ["Closed", "Short", "Closed", "Open"]], heights = [104, 150] }
+room = { screens = [["Short", "Short", "Closed", "Closed"], ["Open", "Open", "Closed", "Open"], ["Closed", "Short", "Closed", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x01A6_8000, y = 0x0200_0000 }, seen = { x = 0x023D_D000, y = 0x0298_5BFF } }
 samus = { position = { x = 0x023B_5000, y = 0x0293_B3FF }, facing = "Left", ascent = "Rising" }
 after = { vertical_fraction = 43008, camera = { x = 0x01A3_0000, y = 0x0200_0000 }, seen = { x = 0x023B_5000, y = 0x0293_B3FF } }
@@ -756,7 +756,7 @@ after = { vertical_fraction = 43008, camera = { x = 0x01A3_0000, y = 0x0200_0000
 id = "C-down-short-closed-below"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "RoomEdges", "ClosedScreens", "ShortScreens", "AimingHeight", "Remembering"]
-room = { screens = [["Closed", "Short"], ["Closed", "Closed"], ["Short", "Open"]], heights = [104, 150] }
+room = { screens = [["Closed", "Short"], ["Closed", "Closed"], ["Short", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0100_9000, y = 0x0000_1400 }, seen = { x = 0x01B0_EC00, y = 0x0083_FFFF } }
 samus = { position = { x = 0x01AB_6C00, y = 0x0086_FFFF }, facing = "Left" }
 after = { vertical_fraction = 0, camera = { x = 0x0100_1000, y = 0x0000_1400 }, seen = { x = 0x01AB_6C00, y = 0x0086_FFFF } }
@@ -765,7 +765,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0100_1000, y = 0x0000_1400 }, 
 id = "C-skid-left-to-closed-edge"
 source = "constructed"
 entries = ["LeadingHer", "ClosedScreens", "FollowingHer", "Settling", "Remembering", "GoingBackwards"]
-room = { screens = [["Closed", "Open", "Open"], ["Closed", "Open", "Closed"], ["Closed", "Closed", "Open"]], heights = [104, 150] }
+room = { screens = [["Closed", "Open", "Open"], ["Closed", "Open", "Closed"], ["Closed", "Closed", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0100_8000, y = 0x0000_6800 }, seen = { x = 0x019B_8000, y = 0x0053_FFFF } }
 samus = { position = { x = 0x019C_0000, y = 0x0053_FFFF }, facing = "Right", skid = "Backwards" }
 after = { vertical_fraction = 0, camera = { x = 0x0100_0000, y = 0x0000_6800 }, seen = { x = 0x019C_0000, y = 0x0053_FFFF } }
@@ -774,7 +774,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0100_0000, y = 0x0000_6800 }, 
 id = "C-moonwalk-right-to-closed-edge"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "ClosedScreens", "Settling", "Remembering", "GoingBackwards"]
-room = { screens = [["Open", "Short", "Open"], ["Short", "Short", "Closed"]], heights = [104, 150] }
+room = { screens = [["Open", "Short", "Open"], ["Short", "Short", "Closed"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0100_FFFF, y = 0x0100_5400 }, seen = { x = 0x01DB_3FFF, y = 0x0183_FFFF } }
 samus = { position = { x = 0x01DA_BFFF, y = 0x0183_FFFF }, facing = "Left", moonwalk = "Backwards" }
 after = { vertical_fraction = 0, camera = { x = 0x0100_7FFF, y = 0x0100_5400 }, seen = { x = 0x01DA_BFFF, y = 0x0183_FFFF } }
@@ -783,7 +783,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0100_7FFF, y = 0x0100_5400 }, 
 id = "C-moonwalk-left-to-aim"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "Settling", "Remembering", "GoingBackwards"]
-room = { screens = [["Short", "Short", "Closed", "Open"], ["Open", "Open", "Open", "Closed"]], heights = [128, 150] }
+room = { screens = [["Short", "Short", "Closed", "Open"], ["Open", "Open", "Open", "Closed"]], heights = { while_not_rising = 128, while_rising = 150 } }
 before = { camera = { x = 0x01AC_2000, y = 0x0101_7400 }, seen = { x = 0x020C_7FFF, y = 0x017B_FFFF } }
 samus = { position = { x = 0x020B_FFFF, y = 0x017B_FFFF }, facing = "Left", moonwalk = "Backwards" }
 after = { vertical_fraction = 0, camera = { x = 0x01AB_0000, y = 0x0101_7400 }, seen = { x = 0x020B_FFFF, y = 0x017B_FFFF } }
@@ -792,7 +792,7 @@ after = { vertical_fraction = 0, camera = { x = 0x01AB_0000, y = 0x0101_7400 }, 
 id = "C-knockback-left"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "Settling", "Remembering", "GoingBackwards"]
-room = { screens = [["Open", "Short", "Short"]], heights = [104, 150] }
+room = { screens = [["Open", "Short", "Short"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0200_6000, y = 0x0000_E000 }, seen = { x = 0x026F_5FFF, y = 0x00A1_FFFF } }
 samus = { position = { x = 0x0273_9FFF, y = 0x00A1_FFFF }, facing = "Right", push = "Backwards", ascent = "Rising" }
 after = { vertical_fraction = 0, camera = { x = 0x01FB_2000, y = 0x0000_E000 }, seen = { x = 0x0273_9FFF, y = 0x00A1_FFFF } , last = { travel = "Backwards", ascent = "Rising" } }
@@ -801,7 +801,7 @@ after = { vertical_fraction = 0, camera = { x = 0x01FB_2000, y = 0x0000_E000 }, 
 id = "C-knockback-rising-down-closed"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "ClosedScreens", "ShortScreens", "AimingHeight", "Remembering", "GoingBackwards"]
-room = { screens = [["Closed", "Open", "Short"], ["Open", "Short", "Closed"]], heights = [128, 150] }
+room = { screens = [["Closed", "Open", "Short"], ["Open", "Short", "Closed"]], heights = { while_not_rising = 128, while_rising = 150 } }
 before = { camera = { x = 0x01B1_4000, y = 0x0000_5000 }, seen = { x = 0x024E_8FFF, y = 0x00A1_FFFF } }
 samus = { position = { x = 0x024F_4FFF, y = 0x009C_FFFF }, facing = "Left", push = "Backwards", ascent = "Rising" }
 after = { vertical_fraction = 0, camera = { x = 0x01B3_0000, y = 0x0000_5000 }, seen = { x = 0x024F_4FFF, y = 0x009C_FFFF } }
@@ -810,7 +810,7 @@ after = { vertical_fraction = 0, camera = { x = 0x01B3_0000, y = 0x0000_5000 }, 
 id = "C-right-to-closed-edge-down-to-bottom"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "ClosedScreens", "RoomEdges", "ShortScreens", "AimingHeight", "Remembering"]
-room = { screens = [["Short", "Closed", "Open", "Short"]], heights = [104, 150] }
+room = { screens = [["Short", "Closed", "Open", "Short"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x02FF_4000, y = 0x0000_0400 }, seen = { x = 0x036C_FFFF, y = 0x0095_D3FF } }
 samus = { position = { x = 0x036D_1FFF, y = 0x0096_0BFF }, facing = "Right" }
 after = { vertical_fraction = 14336, camera = { x = 0x0300_6000, y = 0x0000_3C00 }, seen = { x = 0x036D_1FFF, y = 0x0096_0BFF } }
@@ -819,7 +819,7 @@ after = { vertical_fraction = 14336, camera = { x = 0x0300_6000, y = 0x0000_3C00
 id = "C-corner-other-heights"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "RoomEdges", "AimingHeight", "Remembering"]
-room = { screens = [["Open", "Closed"], ["Open", "Closed"]], heights = [128, 150] }
+room = { screens = [["Open", "Closed"], ["Open", "Closed"]], heights = { while_not_rising = 128, while_rising = 150 } }
 before = { camera = { x = 0x0100_8000, y = 0x0000_1000 }, seen = { x = 0x01D7_1FFF, y = 0x0073_6FFF } }
 samus = { position = { x = 0x01D5_DFFF, y = 0x0077_43FF }, facing = "Left" }
 after = { vertical_fraction = 54272, camera = { x = 0x0100_C000, y = 0x0000_3C00 }, seen = { x = 0x01D5_DFFF, y = 0x0077_43FF } }
@@ -828,7 +828,7 @@ after = { vertical_fraction = 54272, camera = { x = 0x0100_C000, y = 0x0000_3C00
 id = "C-up-other-heights"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "RoomEdges", "AimingHeight", "Remembering"]
-room = { screens = [["Open", "Open"], ["Closed", "Open"]], heights = [128, 150] }
+room = { screens = [["Open", "Open"], ["Closed", "Open"]], heights = { while_not_rising = 128, while_rising = 150 } }
 before = { camera = { x = 0x0100_1000, y = 0x00FA_D400 }, seen = { x = 0x01D7_3000, y = 0x0176_FFFF } }
 samus = { position = { x = 0x01D4_3000, y = 0x0172_1BFF }, facing = "Left" }
 after = { vertical_fraction = 58368, camera = { x = 0x0100_1000, y = 0x00F4_F000 }, seen = { x = 0x01D4_3000, y = 0x0172_1BFF } }
@@ -837,7 +837,7 @@ after = { vertical_fraction = 58368, camera = { x = 0x0100_1000, y = 0x00F4_F000
 id = "C-rise-up-free"
 source = "constructed"
 entries = ["Settling", "FollowingHer", "AimingHeight", "Remembering"]
-room = { screens = [["Open", "Open"], ["Open", "Short"]], heights = [104, 150] }
+room = { screens = [["Open", "Open"], ["Open", "Short"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0100_4000, y = 0x0100_0000 }, seen = { x = 0x01EB_79FF, y = 0x0181_FFFF } }
 samus = { position = { x = 0x01EB_D9FF, y = 0x017B_FFFF }, facing = "Right", ascent = "Rising" }
 after = { vertical_fraction = 0, camera = { x = 0x0100_4000, y = 0x00F9_0000 }, seen = { x = 0x01EB_D9FF, y = 0x017B_FFFF } }
@@ -846,7 +846,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0100_4000, y = 0x00F9_0000 }, 
 id = "C-right-free-creep-up"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "Settling", "Remembering"]
-room = { screens = [["Closed", "Closed", "Open", "Open"], ["Open", "Closed", "Short", "Open"]], heights = [104, 150] }
+room = { screens = [["Closed", "Closed", "Open", "Open"], ["Open", "Closed", "Short", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x01E8_4000, y = 0x0100_DC00 }, seen = { x = 0x027A_FFFF, y = 0x0193_9400 } }
 samus = { position = { x = 0x027C_3FFF, y = 0x0193_0000 }, facing = "Right" }
 after = { vertical_fraction = 27648, camera = { x = 0x01EA_8000, y = 0x0100_DC00 }, seen = { x = 0x027C_3FFF, y = 0x0193_0000 } }
@@ -855,7 +855,7 @@ after = { vertical_fraction = 27648, camera = { x = 0x01EA_8000, y = 0x0100_DC00
 id = "C-rise-at-0-to-aim"
 source = "constructed"
 entries = ["AimingHeight", "FollowingHer", "Remembering"]
-room = { screens = [["Short", "Open", "Closed", "Closed"], ["Short", "Short", "Open", "Closed"], ["Open", "Short", "Short", "Open"]], heights = [104, 150] }
+room = { screens = [["Short", "Open", "Closed", "Closed"], ["Short", "Short", "Open", "Closed"], ["Open", "Short", "Short", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x01E4_9900, y = 0x0200_0000 }, seen = { x = 0x024A_58FF, y = 0x0298_F3FF } }
 samus = { position = { x = 0x0241_CCFF, y = 0x0295_F3FF }, facing = "Left", ascent = "Rising" }
 after = { vertical_fraction = 0, camera = { x = 0x01DB_0D00, y = 0x01FF_0000 }, seen = { x = 0x0241_CCFF, y = 0x0295_F3FF } }
@@ -864,7 +864,7 @@ after = { vertical_fraction = 0, camera = { x = 0x01DB_0D00, y = 0x01FF_0000 }, 
 id = "C-leap-on-aim"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "RoomEdges", "ShortScreens", "Remembering", "GoingBackwards"]
-room = { screens = [["Open", "Open", "Open"], ["Open", "Open", "Short"]], heights = [104, 150] }
+room = { screens = [["Open", "Open", "Open"], ["Open", "Open", "Short"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0200_0000, y = 0x0100_0C00 }, seen = { x = 0x02A6_2000, y = 0x019D_BBFF } }
 samus = { position = { x = 0x02A0_6000, y = 0x019E_63FF }, facing = "Right", leap = "Backwards" }
 after = { vertical_fraction = 43008, camera = { x = 0x0200_0000, y = 0x0100_B400 }, seen = { x = 0x02A0_6000, y = 0x019E_63FF } }
@@ -873,7 +873,7 @@ after = { vertical_fraction = 43008, camera = { x = 0x0200_0000, y = 0x0100_B400
 id = "C-leap-left-edge-keeps-subpixel"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "RoomEdges", "ShortScreens", "Remembering", "GoingBackwards"]
-room = { screens = [["Open", "Open"], ["Short", "Short"]], heights = [104, 150] }
+room = { screens = [["Open", "Open"], ["Short", "Short"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0000_0000, y = 0x0100_7800 }, seen = { x = 0x009B_6000, y = 0x019F_27FF } }
 samus = { position = { x = 0x0095_A000, y = 0x01A0_07FF }, facing = "Right", leap = "Backwards" }
 after = { vertical_fraction = 57344, camera = { x = 0x0000_4000, y = 0x0100_5800 }, seen = { x = 0x0095_A000, y = 0x01A0_07FF } }
@@ -882,7 +882,7 @@ after = { vertical_fraction = 57344, camera = { x = 0x0000_4000, y = 0x0100_5800
 id = "C-right-edge-keeps-subpixel"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "RoomEdges", "Settling", "ShortScreens", "Remembering", "GoingBackwards"]
-room = { screens = [["Open", "Open", "Open"], ["Open", "Open", "Short"]], heights = [104, 150] }
+room = { screens = [["Open", "Open", "Open"], ["Open", "Open", "Short"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0200_C000, y = 0x0100_9C00 }, seen = { x = 0x02C6_6000, y = 0x019C_17FF } }
 samus = { position = { x = 0x02C0_A000, y = 0x019C_17FF }, facing = "Right", leap = "Backwards" }
 after = { vertical_fraction = 0, camera = { x = 0x0200_8000, y = 0x0100_9C00 }, seen = { x = 0x02C0_A000, y = 0x019C_17FF } }
@@ -891,7 +891,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0200_8000, y = 0x0100_9C00 }, 
 id = "C-top-edge-keeps-subpixel"
 source = "constructed"
 entries = ["AimingHeight", "FollowingHer", "RoomEdges", "Settling", "Remembering"]
-room = { screens = [["Open", "Short"], ["Open", "Open"]], heights = [104, 150] }
+room = { screens = [["Open", "Short"], ["Open", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0100_8000, y = 0x0000_C000 }, seen = { x = 0x0168_A000, y = 0x0044_4FFF } }
 samus = { position = { x = 0x0168_F000, y = 0x0043_CFFF }, facing = "Right", ascent = "Rising" }
 after = { vertical_fraction = 32768, camera = { x = 0x0100_8000, y = 0x0000_4000 }, seen = { x = 0x0168_F000, y = 0x0043_CFFF } }
@@ -900,7 +900,7 @@ after = { vertical_fraction = 32768, camera = { x = 0x0100_8000, y = 0x0000_4000
 id = "C-left-edge-after-aim"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "RoomEdges", "ShortScreens", "Remembering"]
-room = { screens = [["Open", "Open"], ["Open", "Open"], ["Short", "Open"]], heights = [104, 150] }
+room = { screens = [["Open", "Open"], ["Open", "Open"], ["Short", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0000_E800, y = 0x01E4_A400 }, seen = { x = 0x0058_EC00, y = 0x0253_FFFF } }
 samus = { position = { x = 0x005D_1C00, y = 0x0257_FFFF }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x01E9_A400 }, seen = { x = 0x005D_1C00, y = 0x0257_FFFF } }
@@ -908,7 +908,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x01E9_A400 }, 
 id = "C-adjust-extra"
 source = "constructed"
 entries = ["FollowingHer"]
-room = { screens = [["Open"], ["Open"]], heights = [104, 150] }
+room = { screens = [["Open"], ["Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0000_0000, y = 0x0080_0000 }, seen = { x = 0x0080_0000, y = 0x00F6_0800 } }
 samus = { position = { x = 0x0080_0000, y = 0x00F5_F800 }, facing = "Right", ascent = "Rising" }
 after = { vertical_fraction = 4096, camera = { x = 0x0000_0000, y = 0x007D_B000 }, seen = { x = 0x0080_0000, y = 0x00F5_F800 } }
@@ -918,17 +918,17 @@ rules = { extra = 0x0002_4000 }
 id = "C-adjust-ahead"
 source = "constructed"
 entries = ["LeadingHer"]
-room = { screens = [["Open", "Open", "Open", "Open"]], heights = [104, 150] }
+room = { screens = [["Open", "Open", "Open", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0120_0000, y = 0x0010_0000 }, seen = { x = 0x0180_0000, y = 0x0108_0000 } }
 samus = { position = { x = 0x0182_0000, y = 0x0108_0000 }, facing = "Screen" }
 after = { vertical_fraction = 0, camera = { x = 0x0123_0000, y = 0x0010_0000 }, seen = { x = 0x0182_0000, y = 0x0108_0000 } }
-rules = { ahead = [88, 160] }
+rules = { ahead = { right = 88, left = 160 } }
 
 [[vector]]
 id = "C-adjust-push"
 source = "constructed"
 entries = ["ClosedScreens"]
-room = { screens = [["Closed", "Open", "Open"]], heights = [104, 150] }
+room = { screens = [["Closed", "Open", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x00F0_0000, y = 0x0010_0000 }, seen = { x = 0x0150_8000, y = 0x0088_0000 } }
 samus = { position = { x = 0x0150_8000, y = 0x0088_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x00F5_0000, y = 0x0010_0000 }, seen = { x = 0x0150_8000, y = 0x0088_0000 } }
@@ -938,7 +938,7 @@ rules = { push = 4 }
 id = "C-adjust-margin"
 source = "constructed"
 entries = ["ShortScreens"]
-room = { screens = [["Open"], ["Open"]], heights = [104, 150] }
+room = { screens = [["Open"], ["Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0000_0000, y = 0xFFF0_0000 }, seen = { x = 0x0080_0000, y = 0x00F8_0000 } }
 samus = { position = { x = 0x0080_0000, y = 0x00FA_0000 }, facing = "Right" }
 after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x0117_0000 }, seen = { x = 0x0080_0000, y = 0x00FA_0000 } }
@@ -949,7 +949,7 @@ rules = { margin = 23 }
 id = "C-leap-skid"
 source = "constructed"
 entries = ["GoingBackwards", "LeadingHer", "FollowingHer", "Settling", "Remembering"]
-room = { screens = [["Open", "Short", "Short"]], heights = [104, 150] }
+room = { screens = [["Open", "Short", "Short"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0200_6000, y = 0x0000_E000 }, seen = { x = 0x026F_5FFF, y = 0x00A1_FFFF } }
 samus = { position = { x = 0x0273_9FFF, y = 0x00A1_FFFF }, facing = "Right", leap = "Backwards", skid = "Backwards", ascent = "Rising" }
 after = { vertical_fraction = 0, camera = { x = 0x0200_A000, y = 0x0000_E000 }, seen = { x = 0x0273_9FFF, y = 0x00A1_FFFF } }
@@ -958,7 +958,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0200_A000, y = 0x0000_E000 }, 
 id = "C-push-skid"
 source = "constructed"
 entries = ["GoingBackwards", "LeadingHer", "FollowingHer", "Settling", "Remembering"]
-room = { screens = [["Open", "Short", "Short"]], heights = [104, 150] }
+room = { screens = [["Open", "Short", "Short"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0200_6000, y = 0x0000_E000 }, seen = { x = 0x026F_5FFF, y = 0x00A1_FFFF } }
 samus = { position = { x = 0x0273_9FFF, y = 0x00A1_FFFF }, facing = "Right", push = "Backwards", skid = "Backwards", ascent = "Rising" }
 after = { vertical_fraction = 0, camera = { x = 0x01FB_2000, y = 0x0000_E000 }, seen = { x = 0x0273_9FFF, y = 0x00A1_FFFF } }
@@ -967,7 +967,7 @@ after = { vertical_fraction = 0, camera = { x = 0x01FB_2000, y = 0x0000_E000 }, 
 id = "C-leap-push-skid"
 source = "constructed"
 entries = ["GoingBackwards", "LeadingHer", "FollowingHer", "Settling", "Remembering"]
-room = { screens = [["Open", "Short", "Short"]], heights = [104, 150] }
+room = { screens = [["Open", "Short", "Short"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0200_6000, y = 0x0000_E000 }, seen = { x = 0x026F_5FFF, y = 0x00A1_FFFF } }
 samus = { position = { x = 0x0273_9FFF, y = 0x00A1_FFFF }, facing = "Right", leap = "Backwards", push = "Backwards", skid = "Backwards", ascent = "Rising" }
 after = { vertical_fraction = 0, camera = { x = 0x0200_A000, y = 0x0000_E000 }, seen = { x = 0x0273_9FFF, y = 0x00A1_FFFF } }
@@ -976,7 +976,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0200_A000, y = 0x0000_E000 }, 
 id = "C-held-carried-down"
 source = "constructed"
 entries = ["HeldFrames", "LeadingHer", "FollowingHer", "AimingHeight", "RoomEdges", "ShortScreens", "Remembering"]
-room = { screens = [["Short", "Open", "Open"], ["Short", "Short", "Closed"]], heights = [104, 150] }
+room = { screens = [["Short", "Open", "Open"], ["Short", "Short", "Closed"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x00F3_0000, y = 0x0100_1800 }, seen = { x = 0x0193_2400, y = 0x019F_27FF } }
 samus = { position = { x = 0x0192_E400, y = 0x019A_B7FF }, facing = "Right", skid = "Backwards", ascent = "Rising", motion = "Held" }
 after = { vertical_fraction = 28672, camera = { x = 0x00F4_4000, y = 0x0100_8800 }, seen = { x = 0x0192_E400, y = 0x019A_B7FF } , last = { travel = "WithFacing", ascent = "NotRising" } }
@@ -985,7 +985,7 @@ after = { vertical_fraction = 28672, camera = { x = 0x00F4_4000, y = 0x0100_8800
 id = "C-held-carried-left"
 source = "constructed"
 entries = ["HeldFrames", "LeadingHer", "FollowingHer", "Settling", "Remembering"]
-room = { screens = [["Open", "Short", "Short"]], heights = [104, 150] }
+room = { screens = [["Open", "Short", "Short"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0200_6000, y = 0x0000_E000 }, seen = { x = 0x026F_5FFF, y = 0x00A1_FFFF } }
 samus = { position = { x = 0x0273_9FFF, y = 0x00A1_FFFF }, facing = "Right", push = "Backwards", placed = 160, motion = "Held" }
 after = { vertical_fraction = 0, camera = { x = 0x0200_A000, y = 0x0000_E000 }, seen = { x = 0x0273_9FFF, y = 0x00A1_FFFF } , last = { travel = "WithFacing", ascent = "NotRising" } }
@@ -994,7 +994,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0200_A000, y = 0x0000_E000 }, 
 id = "C-held-still"
 source = "constructed"
 entries = ["HeldFrames", "Settling", "Remembering"]
-room = { screens = [["Open", "Open", "Closed", "Short"], ["Open", "Closed", "Closed", "Open"], ["Open", "Closed", "Closed", "Closed"]], heights = [104, 150] }
+room = { screens = [["Open", "Open", "Closed", "Short"], ["Open", "Closed", "Closed", "Open"], ["Open", "Closed", "Closed", "Closed"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0100_C000, y = 0x0000_0000 }, seen = { x = 0x0180_1000, y = 0x0069_0000 } }
 samus = { position = { x = 0x0180_1000, y = 0x0069_0000 }, facing = "Screen", ascent = "Rising", placed = 64, motion = "Held" }
 after = { vertical_fraction = 0, camera = { x = 0x0100_C000, y = 0x0000_0000 }, seen = { x = 0x0180_1000, y = 0x0069_0000 } , last = { travel = "WithFacing", ascent = "NotRising" } }
@@ -1003,7 +1003,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0100_C000, y = 0x0000_0000 }, 
 id = "C-ride-recorded"
 source = "constructed"
 entries = ["HeldFrames", "AimingHeight", "FollowingHer", "Settling", "Remembering"]
-room = { screens = [["Closed", "Open", "Closed"], ["Closed", "Open", "Closed"], ["Short", "Short", "Short"]], heights = [112, 160] }
+room = { screens = [["Closed", "Open", "Closed"], ["Closed", "Open", "Closed"], ["Short", "Short", "Short"]], heights = { while_not_rising = 112, while_rising = 160 } }
 before = { camera = { x = 0x0100_C000, y = 0x0026_0000 }, seen = { x = 0x0180_1000, y = 0x0096_0000 } }
 samus = { position = { x = 0x0180_1000, y = 0x0098_0000 }, facing = "Screen" }
 after = { vertical_fraction = 0, camera = { x = 0x0100_C000, y = 0x0028_0000 }, seen = { x = 0x0180_1000, y = 0x0098_0000 }, last = { travel = "WithFacing", ascent = "NotRising" } }
@@ -1012,7 +1012,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0100_C000, y = 0x0028_0000 }, 
 id = "C-held-recorded"
 source = "constructed"
 entries = ["HeldFrames", "AimingHeight", "FollowingHer", "Settling", "Remembering"]
-room = { screens = [["Open", "Open"], ["Open", "Open"], ["Open", "Open"], ["Open", "Open"], ["Short", "Short"]], heights = [112, 160] }
+room = { screens = [["Open", "Open"], ["Open", "Open"], ["Open", "Open"], ["Open", "Open"], ["Short", "Short"]], heights = { while_not_rising = 112, while_rising = 160 } }
 before = { camera = { x = 0x0000_C000, y = 0x00A0_8000 }, seen = { x = 0x0080_0000, y = 0x0110_0000 } }
 samus = { position = { x = 0x0080_0000, y = 0x0114_8000 }, facing = "Screen", motion = "Held" }
 after = { vertical_fraction = 32768, camera = { x = 0x0000_C000, y = 0x00A4_0000 }, seen = { x = 0x0080_0000, y = 0x0114_8000 }, last = { travel = "WithFacing", ascent = "NotRising" } }
@@ -1021,7 +1021,7 @@ after = { vertical_fraction = 32768, camera = { x = 0x0000_C000, y = 0x00A4_0000
 id = "C-held-carried-down-rising"
 source = "constructed"
 entries = ["HeldFrames", "LeadingHer", "FollowingHer", "AimingHeight", "RoomEdges", "ShortScreens", "Remembering"]
-room = { screens = [["Short", "Open", "Open"], ["Short", "Short", "Closed"]], heights = [104, 150] }
+room = { screens = [["Short", "Open", "Open"], ["Short", "Short", "Closed"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x00F3_0000, y = 0x0100_1800 }, seen = { x = 0x0193_2400, y = 0x019F_27FF }, last = { travel = "Backwards", ascent = "Rising" } }
 samus = { position = { x = 0x0192_E400, y = 0x019A_B7FF }, facing = "Right", motion = "Held" }
 after = { vertical_fraction = 28672, camera = { x = 0x00F2_0000, y = 0x0100_0000 }, seen = { x = 0x0192_E400, y = 0x019A_B7FF }, last = { travel = "Backwards", ascent = "Rising" } }
@@ -1030,7 +1030,7 @@ after = { vertical_fraction = 28672, camera = { x = 0x00F2_0000, y = 0x0100_0000
 id = "C-held-resumes"
 source = "constructed"
 entries = ["HeldFrames", "LeadingHer", "FollowingHer", "RoomEdges", "Settling", "ShortScreens", "Remembering"]
-room = { screens = [["Open", "Closed"], ["Closed", "Short"], ["Closed", "Closed"]], heights = [104, 150] }
+room = { screens = [["Open", "Closed"], ["Closed", "Short"], ["Closed", "Closed"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0100_B000, y = 0x0100_2400 }, seen = { x = 0x01AB_9FFF, y = 0x0183_FFFF }, last = { travel = "Backwards", ascent = "Rising" } }
 samus = { position = { x = 0x01A3_BFFF, y = 0x0183_FFFF }, facing = "Left" }
 after = { vertical_fraction = 0, camera = { x = 0x0100_0000, y = 0x0100_2400 }, seen = { x = 0x01A3_BFFF, y = 0x0183_FFFF }, last = { travel = "WithFacing", ascent = "NotRising" } }
@@ -1039,7 +1039,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0100_0000, y = 0x0100_2400 }, 
 id = "C-held-carried-down-backwards"
 source = "constructed"
 entries = ["HeldFrames", "LeadingHer", "FollowingHer", "AimingHeight", "RoomEdges", "ShortScreens", "Remembering"]
-room = { screens = [["Short", "Open", "Open"], ["Short", "Short", "Closed"]], heights = [104, 150] }
+room = { screens = [["Short", "Open", "Open"], ["Short", "Short", "Closed"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x00F3_0000, y = 0x0100_1800 }, seen = { x = 0x0193_2400, y = 0x019F_27FF }, last = { travel = "Backwards", ascent = "NotRising" } }
 samus = { position = { x = 0x0192_E400, y = 0x019A_B7FF }, facing = "Right", motion = "Held" }
 after = { vertical_fraction = 28672, camera = { x = 0x00F2_0000, y = 0x0100_8800 }, seen = { x = 0x0192_E400, y = 0x019A_B7FF }, last = { travel = "Backwards", ascent = "NotRising" } }
@@ -1048,7 +1048,7 @@ after = { vertical_fraction = 28672, camera = { x = 0x00F2_0000, y = 0x0100_8800
 id = "C-leap-moonwalk"
 source = "constructed"
 entries = ["GoingBackwards", "LeadingHer", "FollowingHer", "Settling", "Remembering"]
-room = { screens = [["Open", "Short", "Short"]], heights = [104, 150] }
+room = { screens = [["Open", "Short", "Short"]], heights = { while_not_rising = 104, while_rising = 150 } }
 before = { camera = { x = 0x0200_6000, y = 0x0000_E000 }, seen = { x = 0x026F_5FFF, y = 0x00A1_FFFF } }
 samus = { position = { x = 0x0273_9FFF, y = 0x00A1_FFFF }, facing = "Right", leap = "Backwards", moonwalk = "Backwards", ascent = "Rising" }
 after = { vertical_fraction = 0, camera = { x = 0x0200_A000, y = 0x0000_E000 }, seen = { x = 0x0273_9FFF, y = 0x00A1_FFFF } }
@@ -1057,7 +1057,7 @@ after = { vertical_fraction = 0, camera = { x = 0x0200_A000, y = 0x0000_E000 }, 
 id = "C-lead-set-aims"
 source = "constructed"
 entries = ["TheLeadSetting", "LeadingHer", "FollowingHer"]
-room = { screens = [["Open", "Open", "Open", "Open"]], heights = [104, 150] }
+room = { screens = [["Open", "Open", "Open", "Open"]], heights = { while_not_rising = 104, while_rising = 150 } }
 lead_set = "Near"
 before = { camera = { x = 0x0140_0000, y = 0x0010_0000 }, seen = { x = 0x0180_0000, y = 0x0108_0000 } }
 samus = { position = { x = 0x0182_0000, y = 0x0108_0000 }, facing = "Right" }
