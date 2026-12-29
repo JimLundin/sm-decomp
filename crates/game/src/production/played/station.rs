@@ -324,6 +324,19 @@ impl Enemies {
         self.frame.as_ref().and_then(|frame| frame.flyby)
     }
 
+    #[cfg(test)]
+    pub(super) fn with_ridley(
+        quake: effects::quake::State,
+        actors: Option<StationActors>,
+        ridley: Option<RidleyRun>,
+    ) -> Self {
+        Self {
+            actors,
+            ridley,
+            ..Self::none(quake)
+        }
+    }
+
     pub(super) fn none(quake: effects::quake::State) -> Self {
         Self {
             actors: None,

@@ -1,3 +1,4 @@
+use crate::production::played::RidleyBodySink;
 use crate::production::played::room_video::RoomVideo;
 use crate::production::played::station::Enemies;
 use crate::production::played::tests::{content, state};
@@ -107,24 +108,17 @@ fn baby_draw_is_available_without_parts_or_body() {
     assert_eq!(draws.requests().len(), 1);
 }
 
-#[test]
-fn discarding_the_body_writer_still_spends_ridleys_retained_shake() {
+fn hovering_ridley() -> actors::bosses::ridley::CeresRidley {
+    use actors::bosses::ridley::CeresRidley;
     use actors::bosses::ridley::outcome::RidleyOutcome;
     use actors::bosses::ridley::phase::{FlightPhase, RidleyPhase};
     use actors::bosses::ridley::roar::RidleyLook;
-    use actors::bosses::ridley::{CeresRidley, RidleyRun};
-    use actors::clock::ActorClock;
 
-    let mut room = state(Vec::new());
-    let content = crate::production::played::Content {
-        ridley_picture: Some(art()),
-        ..content()
-    };
     let placed = CeresRidley::place(RidleyOutcome::Undefeated)
         .unwrap()
         .ridley;
-    let ridley = CeresRidley {
-        clock: ActorClock { count: 1, shake: 2 },
+    CeresRidley {
+        clock: actors::clock::ActorClock { count: 1, shake: 2 },
         phase: RidleyPhase::InFlight(FlightPhase::Hovering),
         look: Some(RidleyLook::Rest),
         position: Pair {
@@ -132,14 +126,11 @@ fn discarding_the_body_writer_still_spends_ridleys_retained_shake() {
             y: Wrapping(40),
         },
         ..placed
-    };
-    let mut enabled = Enemies::none(room.quake);
-    crate::production::played::tests::set_station_head(
-        &mut room.station.actors,
-        &actors::population::roster::HeadActor::Ridley(ridley),
-    );
-    enabled.actors = Some(room.station.actors.clone());
-    enabled.ridley = Some(RidleyRun {
+    }
+}
+
+fn quiet_run(ridley: actors::bosses::ridley::CeresRidley) -> actors::bosses::ridley::RidleyRun {
+    actors::bosses::ridley::RidleyRun {
         ridley,
         sounds: Vec::new(),
         baby_cry: None,
@@ -156,41 +147,57 @@ fn discarding_the_body_writer_still_spends_ridleys_retained_shake() {
         parts: None,
         rib_reveal: None,
         hurt_refresh: None,
-    });
-    let mut disabled = Enemies::none(room.quake);
-    disabled.ridley = enabled.ridley.clone();
-    disabled.actors = enabled.actors.clone();
-    let mut enabled_video = RoomVideo::default();
-    let mut disabled_video = enabled_video.clone();
-    let unchanged = disabled_video.video.batch.oam;
-
-    for (enemies, video, sink) in [
-        (
-            &mut enabled,
-            &mut enabled_video,
-            super::super::RidleyBodySink::Encode,
-        ),
-        (
-            &mut disabled,
-            &mut disabled_video,
-            super::super::RidleyBodySink::Discard,
-        ),
-    ] {
-        let _ = room
-            .write_ordinary_sprites(
-                video,
-                (None, room.camera.position()),
-                (
-                    enemies,
-                    &content,
-                    super::super::PictureSinks {
-                        ridley_body: sink,
-                        ..super::super::PictureSinks::ENCODE
-                    },
-                ),
-            )
-            .unwrap();
     }
+}
+
+fn written_ridley(
+    room: &super::super::State,
+    enemies: &mut Enemies,
+    sink: RidleyBodySink,
+) -> RoomVideo {
+    let mut video = RoomVideo::default();
+    let content = crate::production::played::Content {
+        ridley_picture: Some(art()),
+        ..content()
+    };
+    let _ = room
+        .write_ordinary_sprites(
+            &mut video,
+            (None, room.camera.position()),
+            (
+                enemies,
+                &content,
+                super::super::PictureSinks {
+                    ridley_body: sink,
+                    ..super::super::PictureSinks::ENCODE
+                },
+            ),
+        )
+        .unwrap();
+    video
+}
+
+#[test]
+fn discarding_the_body_writer_still_spends_ridleys_retained_shake() {
+    use actors::clock::ActorClock;
+
+    let mut room = state(Vec::new());
+    let ridley = hovering_ridley();
+    crate::production::played::tests::set_station_head(
+        &mut room.station.actors,
+        &actors::population::roster::HeadActor::Ridley(ridley),
+    );
+    let mut enabled = Enemies::with_ridley(
+        room.quake,
+        Some(room.station.actors.clone()),
+        Some(quiet_run(ridley)),
+    );
+    let mut disabled =
+        Enemies::with_ridley(room.quake, enabled.actors.clone(), enabled.ridley.clone());
+    let unchanged = RoomVideo::default().video.batch.oam;
+
+    let enabled_video = written_ridley(&room, &mut enabled, RidleyBodySink::Encode);
+    let disabled_video = written_ridley(&room, &mut disabled, RidleyBodySink::Discard);
     let clock = |enemies: &Enemies| enemies.actors.as_ref().unwrap().ridley().unwrap().clock;
     assert_eq!(clock(&enabled), ActorClock { count: 1, shake: 1 });
     assert_eq!(clock(&disabled), clock(&enabled));
@@ -202,27 +209,27 @@ fn discarding_the_body_writer_still_spends_ridleys_retained_shake() {
     assert_eq!(room.station.actors.ridley().unwrap().clock.shake, 1);
 }
 
+const fn turn_request(
+    figure: &SpriteFigure,
+    placing: render::budget::Placing,
+) -> render::sprite::SpriteDrawRequest<'_> {
+    render::sprite::SpriteDrawRequest::unclipped(
+        render::sprite::SpriteLayer::ActorsDuringTurns,
+        figure,
+        Pair { x: 0, y: 0 },
+        placing,
+    )
+}
+
 #[test]
 fn submission_reports_the_attached_role_independently_of_the_budget() {
     use actors::bosses::ridley::picture::SideDraws;
     use render::budget::Placing;
-    use render::sprite::{SpriteDrawRequest, SpriteLayer};
 
     let auxiliary = figure(15, 0);
     let door = figure(23, 0);
-    let origin = Pair { x: 0, y: 0 };
-    let capped = SpriteDrawRequest::unclipped(
-        SpriteLayer::ActorsDuringTurns,
-        &auxiliary,
-        origin,
-        Placing::Capped,
-    );
-    let attached = SpriteDrawRequest::unclipped(
-        SpriteLayer::ActorsDuringTurns,
-        &door,
-        origin,
-        Placing::Wrapping,
-    );
+    let capped = turn_request(&auxiliary, Placing::Capped);
+    let attached = turn_request(&door, Placing::Wrapping);
     let mut batch = super::NmiBatch::default();
     let other_only = SideDraws::new(Vec::from([capped]), None);
     assert_eq!(super::write_all(&mut batch, &other_only), Ok(None));
