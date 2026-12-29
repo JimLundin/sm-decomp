@@ -528,7 +528,7 @@ fn arrival_produces_standard_background_before_hud() {
     let fixture = super::tests::RoomFixture::load().unwrap();
     let (mut run, mut rows, seed) = fixture.start(row, 0).unwrap();
     play_span(&mut run, &mut rows, seed, 1..=1).unwrap();
-    assert!(run.view().unwrap().video.standard_bg3().is_none());
+    assert_eq!(run.view().unwrap().video.standard_bg3().iter().len(), 0);
     let prior = rows.record(1).unwrap();
     play_span(&mut run, &mut rows, prior, 2..=2).unwrap();
     let written = run.view().unwrap().video.standard_bg3().unwrap().to_vec();
@@ -760,7 +760,10 @@ fn arrival_stages_enemy_tiles_before_publication() {
     let witnesses = crate::replay::played::witnesses::indexed().unwrap();
     let mut run = super::Run::from_record(&seed, &content, &witnesses).unwrap();
     play_span(&mut run, &mut rows, seed, 1..=105).unwrap();
-    assert!(run.view().unwrap().video.staged_enemy_tiles().is_none());
+    assert_eq!(
+        run.view().unwrap().video.staged_enemy_tiles().iter().len(),
+        0
+    );
 
     let prior = rows.record(105).unwrap();
     play_span(&mut run, &mut rows, prior, 106..=106).unwrap();
