@@ -57,8 +57,21 @@ pub(crate) enum Elevator {
     Continuing,
 }
 
-fn has_standing_rule(case: &Case) -> bool {
-    case.rules.iter().any(|rule| rule == standing::RULE)
+/// Which recorded observations a blackout case checks.
+#[derive(Clone, Copy)]
+enum Checks {
+    /// The standing body's drawing, under the standing rule.
+    Standing,
+    /// The whole blackout scene.
+    Scene,
+}
+
+fn checks(case: &Case) -> Checks {
+    if case.rules.iter().any(|rule| rule == standing::RULE) {
+        Checks::Standing
+    } else {
+        Checks::Scene
+    }
 }
 
 fn origin(case: &Case, record: &oracle_record::FrameRecord) -> Result<Origin, Outcome> {
@@ -68,14 +81,13 @@ fn origin(case: &Case, record: &oracle_record::FrameRecord) -> Result<Origin, Ou
     } else {
         Err(bad())
     }?;
-    if has_standing_rule(case) {
-        match super::played::explosion::shaft_starts(record)? {
+    match checks(case) {
+        Checks::Standing => match super::played::explosion::shaft_starts(record)? {
             Some(Entry::Ordinary) => Ok(Origin::Standing),
             Some(Entry::Suspended) => Ok(Origin::SuspendedStanding),
             None => Err(bad()),
-        }
-    } else {
-        unlocked_origin(case, record)
+        },
+        Checks::Scene => unlocked_origin(case, record),
     }
 }
 
@@ -110,7 +122,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let super::cartridge::ContentWithPlaces { assets, places } =
         super::cartridge::with_places(&rom)?;
     let format = game::exact::save_files::Format(assets.save.clone());
-    let mut previous = record(&mut cache, frame)?;
+    let previous = record(&mut cache, frame)?;
     let origin = origin(case, &previous)?;
     let body = matches!(origin, Origin::Standing | Origin::SuspendedStanding);
     origin.check(case, frame)?;
@@ -162,35 +174,24 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
             &format!("blackout admission {}", crate::replay::failure_text(&why)),
         )
     })?;
-    let schedule: Vec<u64> = (frame.saturating_add(1)..=case.end.cut_inclusive).collect();
-    let mut inputs = Vec::new();
-    let mut expected = Vec::new();
-    for &cut in &schedule {
-        let current = record(&mut cache, cut)?;
-        let input = work(
-            &previous,
-            &current,
-            if origin == Origin::Reach && cut == frame.saturating_add(1) {
-                Elevator::Reached
-            } else {
-                Elevator::Continuing
-            },
-        )?;
-        inputs.push(blackout::Cut {
-            standing: match (&locked_look, input.work) {
-                (Some(look), blackout::Work::Fresh(_)) => Some(look.drawing(&previous)?),
-                _ => input.standing,
-            },
-            ..input
-        });
-        expected.push(if has_standing_rule(case) {
-            standing::expected(&current, rom.lorom())?
-        } else {
-            observe::expected(&previous, &current, entry)?
-        });
-        previous = current;
-    }
     let first = frame.saturating_add(1);
+    let schedule: Vec<u64> = (first..=case.end.cut_inclusive).collect();
+    let CutReader {
+        inputs, expected, ..
+    } = schedule.iter().try_fold(
+        CutReader {
+            cache,
+            previous,
+            origin,
+            first,
+            locked_look,
+            checks: checks(case),
+            entry,
+            inputs: Vec::new(),
+            expected: Vec::new(),
+        },
+        |reader, &cut| reader.admitted(cut, rom.lorom()),
+    )?;
     Ok(AdmittedCase {
         production,
         schedule,
@@ -202,6 +203,47 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
             ActualReader::Blackout(entry)
         },
     })
+}
+
+/// The recorded cuts after a blackout seed, read in order into the run's inputs and expectations.
+struct CutReader {
+    cache: crate::cache::Cache,
+    previous: oracle_record::FrameRecord,
+    origin: Origin,
+    first: u64,
+    locked_look: Option<standing::LockedLook>,
+    checks: Checks,
+    entry: Entry,
+    inputs: Vec<blackout::Cut>,
+    expected: Vec<ExpectedCut>,
+}
+
+impl CutReader {
+    fn admitted(mut self, cut: u64, rom: import::rom::Lorom<'_>) -> Result<Self, Outcome> {
+        let previous = std::mem::replace(&mut self.previous, record(&mut self.cache, cut)?);
+        let current = &self.previous;
+        let worked = work(&previous, current, self.elevator(cut))?;
+        self.inputs.push(blackout::Cut {
+            standing: match (&self.locked_look, worked.work) {
+                (Some(look), blackout::Work::Fresh(_)) => Some(look.drawing(&previous)?),
+                _ => worked.standing,
+            },
+            ..worked
+        });
+        self.expected.push(match self.checks {
+            Checks::Standing => standing::expected(current, rom)?,
+            Checks::Scene => observe::expected(&previous, current, self.entry)?,
+        });
+        Ok(self)
+    }
+
+    fn elevator(&self, cut: u64) -> Elevator {
+        if self.origin == Origin::Reach && cut == self.first {
+            Elevator::Reached
+        } else {
+            Elevator::Continuing
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
