@@ -339,11 +339,12 @@ enum RoomCall {
 }
 
 impl RoomCall {
-    const fn name(&self) -> &'static str {
+    fn name(&self) -> String {
         match self {
             Self::Install(_) => "install",
             Self::Turn(_) => "turn",
         }
+        .to_owned()
     }
 }
 
@@ -609,11 +610,12 @@ fn room_named(name: &str) -> Option<IntroRoom> {
     }
 }
 
-const fn room_name(room: IntroRoom) -> &'static str {
+fn room_name(room: IntroRoom) -> String {
     match room {
         IntroRoom::Fight => "fight",
         IntroRoom::Discovery => "discovery",
     }
+    .to_owned()
 }
 
 const UNNAMED_ART: EncounterArt = EncounterArt {
@@ -781,13 +783,13 @@ fn has_samus_play(event: &Event) -> bool {
     )
 }
 
-fn order_name(event: &Event) -> Option<&'static str> {
+fn order_name(event: &Event) -> Option<String> {
     match event {
-        IntroCutEvent::Sampled { .. } => Some("sample"),
-        IntroCutEvent::DrawAsked => Some("draw"),
-        IntroCutEvent::Installed(_) => Some("install"),
-        IntroCutEvent::RoomTurned(_) => Some("turn"),
-        IntroCutEvent::Published(_) => Some("publish"),
+        IntroCutEvent::Sampled { .. } => Some("sample".to_owned()),
+        IntroCutEvent::DrawAsked => Some("draw".to_owned()),
+        IntroCutEvent::Installed(_) => Some("install".to_owned()),
+        IntroCutEvent::RoomTurned(_) => Some("turn".to_owned()),
+        IntroCutEvent::Published(_) => Some("publish".to_owned()),
         IntroCutEvent::Scene(_)
         | IntroCutEvent::Music(_)
         | IntroCutEvent::InstallationRefused(_)
@@ -971,11 +973,11 @@ impl CutTaken {
         let names: Vec<String> = self
             .calls
             .iter()
-            .map(|call| call.observation().name().to_owned())
+            .map(|call| call.observation().name())
             .collect();
         let stated = expect.order.as_deref().map(room_call_names);
         failures.check("room call order", stated, &names);
-        let installs: Vec<&str> = self
+        let installs: Vec<String> = self
             .calls
             .iter()
             .filter_map(|call| match call {
@@ -993,7 +995,7 @@ impl CutTaken {
     }
 }
 
-fn installed_name(event: &Event) -> Option<&'static str> {
+fn installed_name(event: &Event) -> Option<String> {
     let &IntroCutEvent::Installed(room) = event else {
         return None;
     };
@@ -1021,7 +1023,7 @@ fn check_cut(failures: &mut Failures, expect: &Expect, events: &[Event], run: &m
         expect.draw,
         &count(events, |e| matches!(e, IntroCutEvent::DrawAsked)),
     );
-    let installed: Vec<&str> = events.iter().filter_map(installed_name).collect();
+    let installed: Vec<String> = events.iter().filter_map(installed_name).collect();
     failures.check("install", expect.install.clone(), &installed.concat());
     let turns = count(events, |e| matches!(e, IntroCutEvent::RoomTurned(_)));
     failures.check("turns", expect.turn, &turns);
@@ -1045,11 +1047,7 @@ fn check_cut(failures: &mut Failures, expect: &Expect, events: &[Event], run: &m
     let music: Vec<MusicRequest> = events.iter().filter_map(music_request).collect();
     failures.check("music offers", expect.music.clone(), &music);
     failures.check("sample", expect.sample.map(Some), &run.sample);
-    let order: Vec<String> = events
-        .iter()
-        .filter_map(order_name)
-        .map(str::to_owned)
-        .collect();
+    let order: Vec<String> = events.iter().filter_map(order_name).collect();
     failures.check("order", expect.order.clone(), &order);
     let sounds: Vec<String> = events
         .iter()
