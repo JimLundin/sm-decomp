@@ -66,13 +66,15 @@ fn opportunity(inputs: &Inputs) -> Input<'_> {
 fn refuses_incoherent_figure(production: &mut Production, inputs: &Inputs) {
     let before = production.save().unwrap();
     let base = opportunity(inputs);
+    let movement = base.movement;
+    let movement_inputs = movement.inputs;
     let wrong_figure = Input {
         movement: MovementFrame {
             inputs: MovementInputs {
                 sprite_before_movement: Sprite::ScrewAttack,
-                ..base.movement.inputs
+                ..movement_inputs
             },
-            ..base.movement
+            ..movement
         },
         ..base
     };
@@ -157,10 +159,11 @@ fn advance_without_enqueue(owner: &mut Production, input: Input<'_>) -> Outputs 
 
 fn floorless_holds_graphics(mut owner: Production, inputs: &Inputs, open: &MovementWorld) {
     let base = opportunity(inputs);
+    let movement = base.movement;
     let no_floor = Input {
         movement: MovementFrame {
             world: open,
-            ..base.movement
+            ..movement
         },
         ..base
     };
@@ -175,13 +178,15 @@ fn floorless_holds_graphics(mut owner: Production, inputs: &Inputs, open: &Movem
 
 fn cinematic_publishes_graphics(mut production: Production, inputs: &Inputs) -> Outputs {
     let base = opportunity(inputs);
+    let movement = base.movement;
+    let movement_inputs = movement.inputs;
     let cinematic = Input {
         movement: MovementFrame {
             inputs: MovementInputs {
                 cinematic: player::movement::MovementCinematic::Active,
-                ..base.movement.inputs
+                ..movement_inputs
             },
-            ..base.movement
+            ..movement
         },
         ..base
     };
