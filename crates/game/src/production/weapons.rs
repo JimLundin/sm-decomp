@@ -370,7 +370,7 @@ fn update(
             },
         )?;
     }
-    let events = projectiles::BeamTurn::new(input, content.model(), rules, &mut world)
+    let events = projectiles::BeamTurn::new(input.clone(), content.model(), rules, &mut world)
         .update(state)
         .map_err(projectiles::ContactRefusal::into_reason)?;
     content
