@@ -4,7 +4,7 @@ fn shared_kind_and_look_encode_every_cell_word() {
     use types::room_cell::Mark;
 
     for word in 0..=u16::MAX {
-        let mark = word.to_le_bytes()[0];
+        let [mark, _] = word.to_le_bytes();
         let source = Block::new(word, mark);
         let loaded = super::loaded_cell(source, mark).unwrap();
         assert_eq!(cell::word(loaded.kind, loaded.look), word);

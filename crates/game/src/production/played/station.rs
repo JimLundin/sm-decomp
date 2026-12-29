@@ -316,7 +316,7 @@ impl Enemies {
         let shaken = self
             .actors
             .as_mut()
-            .filter(|_| actors_asked.asked())
+            .filter(|_| actors_asked.is_asked())
             .and_then(StationActors::ridley_mut);
         if let Some(ridley) = shaken {
             ridley.clock.refresh(Participation::Ran);

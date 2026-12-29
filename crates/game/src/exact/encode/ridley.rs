@@ -20,7 +20,7 @@ pub fn queue_ribs(batch: &mut NmiBatch, look: RibLook, art: &Art) -> Option<()> 
     if strips
         .iter()
         .flatten()
-        .all(data::assets::art::Tile::fits_4bpp)
+        .all(data::assets::art::Tile::is_4bpp)
     {
         batch.vram.extend(
             RIDLEY_RIBS

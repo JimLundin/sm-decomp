@@ -1,4 +1,4 @@
-use enum_map::{Enum, EnumMap, enum_map};
+use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 
 use crate::{Item, Set};
@@ -24,7 +24,7 @@ impl Suit {
 }
 
 pub mod rows {
-    use super::{EnumMap, Suit, enum_map};
+    use super::{EnumMap, Suit};
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
     #[derive(Serialize, Deserialize)]
@@ -38,10 +38,11 @@ pub mod rows {
         rows: &EnumMap<Suit, T>,
         serializer: S,
     ) -> Result<S::Ok, S::Error> {
+        let [power, varia, gravity] = rows.as_array();
         Rows {
-            power: &rows[Suit::Power],
-            varia: &rows[Suit::Varia],
-            gravity: &rows[Suit::Gravity],
+            power,
+            varia,
+            gravity,
         }
         .serialize(serializer)
     }
@@ -54,10 +55,6 @@ pub mod rows {
             varia,
             gravity,
         } = Rows::deserialize(deserializer)?;
-        Ok(enum_map! {
-            Suit::Power => power,
-            Suit::Varia => varia,
-            Suit::Gravity => gravity,
-        })
+        Ok(EnumMap::from_array([power, varia, gravity]))
     }
 }

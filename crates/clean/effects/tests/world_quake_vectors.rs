@@ -200,10 +200,9 @@ fn starting_state(vector: &Vector, completed: &BTreeMap<String, State>) -> State
     let Some(previous) = &vector.continues else {
         return restore(vector.before.state().expect("the before record is a state"));
     };
-    let prior = match completed.get(previous) {
-        Some(&prior) => prior,
-        None => panic!("{}", unknown_previous(vector, previous)),
-    };
+    let found = completed.get(previous).copied();
+    assert_ne!(found, None, "{}", unknown_previous(vector, previous));
+    let prior = found.unwrap();
     let mut uninterrupted = prior;
     vector.run(&mut uninterrupted);
     restore(prior)

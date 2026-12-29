@@ -31,16 +31,30 @@ impl AxisFlip {
     }
 
     #[must_use]
-    pub const fn reversed(self) -> bool {
+    pub const fn is_reversed(self) -> bool {
         matches!(self, Self::Reversed)
     }
 
     #[must_use]
+    pub const fn mask(self, bit: u16) -> u16 {
+        match self {
+            Self::Normal => 0,
+            Self::Reversed => bit,
+        }
+    }
+
+    const fn opposite(self) -> Self {
+        match self {
+            Self::Normal => Self::Reversed,
+            Self::Reversed => Self::Normal,
+        }
+    }
+
+    #[must_use]
     pub const fn combined(self, other: Self) -> Self {
-        if self.reversed() ^ other.reversed() {
-            Self::Reversed
-        } else {
-            Self::Normal
+        match self {
+            Self::Normal => other,
+            Self::Reversed => other.opposite(),
         }
     }
 }
@@ -64,10 +78,8 @@ impl Tile {
 
     #[must_use]
     pub const fn word(self) -> u16 {
-        let x_flip = if self.x_flip.reversed() { X_FLIP } else { 0 };
-        let y_flip = if self.y_flip.reversed() { Y_FLIP } else { 0 };
         let TileNumber(number) = self.number;
-        (number & TILE_NUMBER) | x_flip | y_flip
+        (number & TILE_NUMBER) | self.x_flip.mask(X_FLIP) | self.y_flip.mask(Y_FLIP)
     }
 }
 
@@ -125,12 +137,12 @@ impl Slope {
             RoomMarkFlag::Clear => 0,
             RoomMarkFlag::Set => Self::BIT5,
         };
-        let x_flip = if self.x_flip.reversed() {
+        let x_flip = if self.x_flip.is_reversed() {
             Self::X_FLIP
         } else {
             0
         };
-        let y_flip = if self.y_flip.reversed() {
+        let y_flip = if self.y_flip.is_reversed() {
             Self::Y_FLIP
         } else {
             0
