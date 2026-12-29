@@ -617,10 +617,8 @@ fn reduced_equipment(switched_on: Set<Item>) -> Equipment {
 }
 
 #[derive(serde::Serialize)]
-struct ConflictingSpin {
+struct SavedSpin {
     spin: Spin,
-    #[serde(flatten)]
-    inputs: Inputs,
 }
 
 #[test]
@@ -643,14 +641,16 @@ fn appearance_inputs_select_suit_and_spin_from_the_saved_items() {
         toml::to_string(&switched_on).unwrap()
     );
     let reloaded = reduced_equipment(switched_on);
-    let conflicting = ConflictingSpin {
+    let spin = SavedSpin {
         spin: given.items.spin(),
-        inputs: Inputs {
-            items: reloaded,
-            ..given
-        },
     };
-    let conflicting_save = toml::to_string(&conflicting).unwrap();
+    let inputs = Inputs {
+        items: reloaded,
+        ..given
+    };
+    let inputs_save = toml::to_string(&inputs).unwrap();
+    assert_ne!(toml::from_str::<Inputs>(&inputs_save).ok(), None);
+    let conflicting_save = format!("{}{inputs_save}", toml::to_string(&spin).unwrap());
     assert_eq!(
         toml::from_str::<Inputs>(&conflicting_save)
             .ok()
