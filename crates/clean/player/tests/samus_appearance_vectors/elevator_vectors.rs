@@ -168,7 +168,7 @@ struct OutsidePoseCase {
 }
 
 impl OutsidePoseCase {
-    fn check(&self, id: &str, art: &ElevatorArt<&str>) {
+    fn check(&self, id: &str, art: &ElevatorArt<String>) {
         for &pose in &self.declined_poses {
             let drawing = ElevatorDrawing::Locked {
                 pose,
@@ -191,7 +191,7 @@ struct MissingStepCase {
 }
 
 impl MissingStepCase {
-    fn check(&self, id: &str, art: &ElevatorArt<&str>) {
+    fn check(&self, id: &str, art: &ElevatorArt<String>) {
         for &LookRow { facing, step } in &self.missing_looks {
             let drawing = standing_drawing(facing, step, IDENTITY_PROJECTION);
             let look = StandingLook {
@@ -207,7 +207,7 @@ impl MissingStepCase {
     }
 }
 
-fn half<'a>(pieces: &[PlacedPiece], rows: &'a [String]) -> BodyHalf<&'a str> {
+fn half(pieces: &[PlacedPiece], rows: &[String]) -> BodyHalf<String> {
     let objects = pieces
         .iter()
         .map(|piece| piece.object(piece.offset))
@@ -215,13 +215,13 @@ fn half<'a>(pieces: &[PlacedPiece], rows: &'a [String]) -> BodyHalf<&'a str> {
     match rows {
         [first] => Some(BodyHalf {
             pieces: objects,
-            first_strip: first.as_str(),
+            first_strip: first.clone(),
             second_strip: None,
         }),
         [first, second] => Some(BodyHalf {
             pieces: objects,
-            first_strip: first.as_str(),
-            second_strip: Some(second.as_str()),
+            first_strip: first.clone(),
+            second_strip: Some(second.clone()),
         }),
         _ => None,
     }
@@ -236,7 +236,7 @@ fn standing_drawing(facing: Facing, step: u8, projection: ElevatorProjection) ->
     }
 }
 
-fn art(vectors: &vector_file::NonEmpty<ElevatorVector>) -> ElevatorArt<&str> {
+fn art(vectors: &vector_file::NonEmpty<ElevatorVector>) -> ElevatorArt<String> {
     let empty = StandingPoseArt {
         displacement: ArtDisplacement(0),
         steps: BTreeMap::new(),
@@ -273,7 +273,7 @@ fn art(vectors: &vector_file::NonEmpty<ElevatorVector>) -> ElevatorArt<&str> {
 }
 
 impl DrawingCase {
-    fn check(&self, id: &str, art: &ElevatorArt<&str>) {
+    fn check(&self, id: &str, art: &ElevatorArt<String>) {
         let [diagonal, cross] = self.view;
         let projection = ElevatorProjection {
             centre: pair(self.centre),
@@ -296,7 +296,7 @@ impl DrawingCase {
                 .strips
                 .into_values()
                 .flatten()
-                .copied()
+                .cloned()
                 .collect::<Vec<_>>(),
             self.rows,
             "{id}: rows"
@@ -339,12 +339,12 @@ impl Rows {
     }
 }
 
-fn by_row(rows: &Rows) -> EnumMap<BodyRow, Option<&str>> {
+fn by_row(rows: &Rows) -> EnumMap<BodyRow, Option<String>> {
     EnumMap::from_fn(|row| match row {
-        BodyRow::UpperFirst => rows.upper_first.as_deref(),
-        BodyRow::UpperSecond => rows.upper_second.as_deref(),
-        BodyRow::LowerFirst => rows.lower_first.as_deref(),
-        BodyRow::LowerSecond => rows.lower_second.as_deref(),
+        BodyRow::UpperFirst => rows.upper_first.clone(),
+        BodyRow::UpperSecond => rows.upper_second.clone(),
+        BodyRow::LowerFirst => rows.lower_first.clone(),
+        BodyRow::LowerSecond => rows.lower_second.clone(),
     })
 }
 
@@ -413,7 +413,7 @@ impl InterruptedCase {
         );
     }
 
-    fn check_cuts(&self, id: &str, draw: ElevatorDrawing, art: &ElevatorArt<&str>) {
+    fn check_cuts(&self, id: &str, draw: ElevatorDrawing, art: &ElevatorArt<String>) {
         let mut pending = None;
         let mut live_picture = picture(&self.live_picture);
         let mut live_rows = by_row(&self.live_rows);
@@ -452,11 +452,11 @@ impl InterruptedCase {
     }
 }
 
-fn publish<'a>(
+fn publish(
     opportunity: Opportunity,
-    pending: &mut Option<ElevatorBody<&&'a str>>,
+    pending: &mut Option<ElevatorBody<&String>>,
     live_picture: &mut Vec<BodyPlacement>,
-    live_rows: &mut EnumMap<BodyRow, Option<&'a str>>,
+    live_rows: &mut EnumMap<BodyRow, Option<String>>,
 ) {
     if !matches!(opportunity, Opportunity::Publish) {
         return;
@@ -464,8 +464,8 @@ fn publish<'a>(
     let work = pending.take().expect("publication of prepared room work");
     *live_picture = work.placements;
     for (row, strip) in work.strips {
-        if let Some(label) = strip.copied() {
-            live_rows[row] = Some(label);
+        if let Some(label) = strip {
+            live_rows[row] = Some(label.clone());
         }
     }
 }
@@ -494,7 +494,7 @@ fn elevator_body_vectors() {
     }
 }
 
-fn check_vector(vector: &ElevatorVector, art: &ElevatorArt<&str>) {
+fn check_vector(vector: &ElevatorVector, art: &ElevatorArt<String>) {
     let id = format!("{} ({})", vector.id, vector.source);
     match &vector.case {
         Case::Drawing(case) => case.check(&id, art),
@@ -506,7 +506,7 @@ fn check_vector(vector: &ElevatorVector, art: &ElevatorArt<&str>) {
 }
 
 impl RecordedCut {
-    fn check(&self, id: &str, art: &ElevatorArt<&str>) {
+    fn check(&self, id: &str, art: &ElevatorArt<String>) {
         if self.suspended == DrawingPass::Suspended {
             assert_eq!(
                 elevator_standing_picture(ElevatorDrawing::NoNewDrawing, art),
