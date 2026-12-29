@@ -3,14 +3,14 @@ use crate::frames::{Entry, FrameList, SheetBuilder};
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
 use core::num::{NonZeroU8, Wrapping};
-use data::assets::art::AffineTileIndex;
+use data::assets::art::{AffineTileIndex, TileSheet};
 use data::assets::explosion::{
     ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, BurstGroup, BurstShow,
     BurstTrack, DrawingReference, ExplosionScene, MapDrawing, Pair, Palette, PictureColours,
     SkyContent, SpacePalette, SpriteColourRow, SpriteDrawing, Station, StationFlashStyle,
     StationMap,
 };
-use data::assets::zebes::EffectContent;
+use data::assets::zebes::{ColourEffectRef, EffectContent};
 use enum_map::enum_map;
 use types::program::{Frames, Program, Step, StepIndex, Times};
 
@@ -231,18 +231,11 @@ fn positive(read: Reader<'_>, word: u16) -> Result<NonZeroU8, Refused> {
         .ok_or_else(|| read.refused(Why::Layout))
 }
 
-pub fn import(rom: Lorom<'_>) -> Result<Station, Refused> {
-    let read = Reader::new(rom, "station explosion");
-    let mut art = Drawings {
-        read,
-        sheet: SheetBuilder::default(),
-    };
-    let sky_colours = colour_group(read, "sky", read.operand(Place::new(SCENE, 0xbfbf), 0xa9)?)?;
-    let burst_colours = colour_group(
-        read,
-        "bursts",
-        read.operand(Place::new(SCENE, 0xc464), 0xa9)?,
-    )?;
+fn sky(
+    read: Reader<'_>,
+    art: &mut Drawings<'_>,
+    sky_colours: PictureColours,
+) -> Result<SkyContent, Refused> {
     let backdrop = BackdropContent {
         place: Pair {
             x: read.operand(Place::new(SCENE, 0xbfa5), 0xa9)?.cast_signed(),
@@ -253,22 +246,32 @@ pub fn import(rom: Lorom<'_>) -> Result<Station, Refused> {
             BackdropFrame::Second => art.drawing("space-second".into(), read.word(Place::new(SCENE, 0xcc59))?)?,
         },
     };
-    let sky = SkyContent {
+    Ok(SkyContent {
         asteroids: enum_map! {AsteroidField::Large => art.asteroid("large-asteroids", AsteroidSource { init: 0xbf22, speed: 0xbf39, list: 0xcc3f })?, AsteroidField::Small => art.asteroid("small-asteroids", AsteroidSource { init: 0xbf76, speed: 0xbf8d, list: 0xcc4f })?},
         backdrop,
         palette: sky_colours,
-    };
-    let tracks = enum_map! {
-        BurstGroup::First => track(&mut art, "first", 0xccdb, &burst_colours)?,
-        BurstGroup::Middle => track(&mut art, "middle", 0xccf5, &burst_colours)?,
-        BurstGroup::Last => track(&mut art, "last", 0xcd1b, &burst_colours)?,
-        BurstGroup::Final => track(&mut art, "final", 0xce1b, &burst_colours)?,
-    };
-    let crate::zebes::NavigationLight {
-        reference: light,
-        effect: navigation,
-    } = crate::zebes::navigation_light(rom)?;
-    let scene = ExplosionScene {
+    })
+}
+
+fn burst_tracks(
+    art: &mut Drawings<'_>,
+    burst_colours: &PictureColours,
+) -> Result<enum_map::EnumMap<BurstGroup, BurstTrack>, Refused> {
+    Ok(enum_map! {
+        BurstGroup::First => track(art, "first", 0xccdb, burst_colours)?,
+        BurstGroup::Middle => track(art, "middle", 0xccf5, burst_colours)?,
+        BurstGroup::Last => track(art, "last", 0xcd1b, burst_colours)?,
+        BurstGroup::Final => track(art, "final", 0xce1b, burst_colours)?,
+    })
+}
+
+fn explosion_scene(
+    read: Reader<'_>,
+    light: ColourEffectRef,
+    sky: SkyContent,
+    tracks: enum_map::EnumMap<BurstGroup, BurstTrack>,
+) -> Result<ExplosionScene, Refused> {
+    Ok(ExplosionScene {
         art: ArtSet("station".into()),
         space_palette: SpacePalette("navigation".into()),
         navigation_light: light,
@@ -281,7 +284,64 @@ pub fn import(rom: Lorom<'_>) -> Result<Station, Refused> {
         },
         sky,
         tracks,
-    };
+    })
+}
+
+fn drawings(read: Reader<'_>) -> Drawings<'_> {
+    Drawings {
+        read,
+        sheet: SheetBuilder::default(),
+    }
+}
+
+fn station_palette(read: Reader<'_>) -> Result<Palette, Refused> {
+    Ok(Palette(
+        read.record("station palette")
+            .colours(Place::new(ART_BANK, 0xe5e9))?,
+    ))
+}
+
+fn plane_sheet(read: Reader<'_>) -> Result<TileSheet, Refused> {
+    let plane_bytes = read.decompressed(Place::new(0x95, 0xa82f))?;
+    plane_bytes
+        .get(..0x4000)
+        .and_then(|bytes| sheet(bytes, Depth::Eight))
+        .ok_or_else(|| read.refused(Why::Layout))
+}
+
+fn sprite_sheet(read: Reader<'_>, sprite_tiles: &[u8]) -> Result<TileSheet, Refused> {
+    if sprite_tiles.len() == 0x4000 {
+        Ok(())
+    } else {
+        Err(read.refused(Why::Layout))
+    }?;
+    sheet(sprite_tiles, Depth::Four).ok_or_else(|| read.refused(Why::Layout))
+}
+
+fn sprite_bytes(read: Reader<'_>) -> Result<Vec<u8>, Refused> {
+    let mut sprite_tiles = read.decompressed(Place::new(0x96, 0xd10a))?;
+    sprite_tiles.truncate(0x4000);
+    let common = read.bytes(Place::new(0x9a, 0xd200), 0x1a00)?;
+    sprite_tiles
+        .get_mut(..common.len())
+        .ok_or_else(|| read.refused(Why::Layout))?
+        .copy_from_slice(common);
+    Ok(sprite_tiles)
+}
+
+pub fn import(rom: Lorom<'_>) -> Result<Station, Refused> {
+    let read = Reader::new(rom, "station explosion");
+    let mut art = drawings(read);
+    let sky_colours = colour_group(read, "sky", read.operand(Place::new(SCENE, 0xbfbf), 0xa9)?)?;
+    let burst_colours = colour_group(
+        read,
+        "bursts",
+        read.operand(Place::new(SCENE, 0xc464), 0xa9)?,
+    )?;
+    let sky = sky(read, &mut art, sky_colours)?;
+    let tracks = burst_tracks(&mut art, &burst_colours)?;
+    let light = crate::zebes::navigation_light(rom)?;
+    let scene = explosion_scene(read, light.reference, sky, tracks)?;
     let maps = read.decompressed(Place::new(0x96, 0xfe69))?;
     let region = |range| {
         maps.get(range)
@@ -292,28 +352,10 @@ pub fn import(rom: Lorom<'_>) -> Result<Station, Refused> {
         drawing: region(0x600..0xc00)?,
         outside: AffineTileIndex(read.byte(Place::new(0x8b, 0xc1b8))?),
     };
-    let mut sprite_tiles = read.decompressed(Place::new(0x96, 0xd10a))?;
-    sprite_tiles.truncate(0x4000);
-    let common = read.bytes(Place::new(0x9a, 0xd200), 0x1a00)?;
-    sprite_tiles
-        .get_mut(..common.len())
-        .ok_or_else(|| read.refused(Why::Layout))?
-        .copy_from_slice(common);
-    let plane_bytes = read.decompressed(Place::new(0x95, 0xa82f))?;
-    let plane_tiles = plane_bytes
-        .get(..0x4000)
-        .and_then(|bytes| sheet(bytes, Depth::Eight))
-        .ok_or_else(|| read.refused(Why::Layout))?;
-    if sprite_tiles.len() == 0x4000 {
-        Ok(())
-    } else {
-        Err(read.refused(Why::Layout))
-    }?;
-    let sheet_tiles = sheet(&sprite_tiles, Depth::Four).ok_or_else(|| read.refused(Why::Layout))?;
-    let palette = Palette(
-        read.record("station palette")
-            .colours(Place::new(ART_BANK, 0xe5e9))?,
-    );
+    let sprite_tiles = sprite_bytes(read)?;
+    let plane_tiles = plane_sheet(read)?;
+    let sheet_tiles = sprite_sheet(read, &sprite_tiles)?;
+    let palette = station_palette(read)?;
     Ok(Station {
         scene,
         art: data::assets::explosion::Art {
@@ -323,7 +365,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Station, Refused> {
             plane_tiles,
             sprite_tiles: sheet_tiles,
             palette,
-            effects: EffectContent::from([(light, navigation)]),
+            effects: EffectContent::from([(light.reference, light.effect)]),
         },
     })
 }
