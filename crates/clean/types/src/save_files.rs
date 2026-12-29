@@ -90,7 +90,11 @@ pub type ControlBindings = EnumMap<Control, Binding>;
 
 #[must_use]
 pub fn default_controls() -> ControlBindings {
-    EnumMap::from_fn(|control| match control {
+    EnumMap::from_fn(default_binding)
+}
+
+const fn default_binding(control: Control) -> Binding {
+    match control {
         Control::Shoot => Binding::Button(ControllerButton::X),
         Control::Jump => Binding::Button(ControllerButton::A),
         Control::Run => Binding::Button(ControllerButton::B),
@@ -98,5 +102,5 @@ pub fn default_controls() -> ControlBindings {
         Control::ItemSelect => Binding::Button(ControllerButton::Select),
         Control::AimDown => Binding::Button(ControllerButton::L),
         Control::AimUp => Binding::Button(ControllerButton::R),
-    })
+    }
 }

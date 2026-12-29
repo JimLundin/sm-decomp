@@ -177,7 +177,7 @@ impl PlayingIntro {
                 end: discovery::CutEnd::Finished,
                 request: None,
             },
-            || Err(intro::Fault::IntroRoomTurn),
+            intro_discovery::refused_room_turn,
         )?;
         publication.show_caret(observed.caret.take());
         Ok(Some(publication))
