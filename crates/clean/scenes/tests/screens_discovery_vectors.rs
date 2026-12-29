@@ -324,7 +324,8 @@ impl Names {
     }
 
     fn sprite_name(&self, sprite: SpriteRef) -> String {
-        self.sprites[usize::from(sprite.drawing.0)].clone()
+        let DrawingRef(drawing) = sprite.drawing;
+        self.sprites[usize::from(drawing)].clone()
     }
 }
 

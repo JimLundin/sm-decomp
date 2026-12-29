@@ -17,21 +17,20 @@ impl Coord {
 
     #[must_use]
     pub fn whole(self) -> i32 {
-        i32::from(self.fixed().pixel().0.cast_signed())
+        let num::Wrapping(pixel) = self.fixed().pixel();
+        i32::from(pixel.cast_signed())
     }
 
     #[must_use]
     pub fn snapped(self) -> Self {
-        Self(self.fixed().with_sub(0).0.cast_signed())
+        let num::Wrapping(snapped) = self.fixed().with_sub(0);
+        Self(snapped.cast_signed())
     }
 
     #[must_use]
-    pub fn moved(self, by: Offset) -> Self {
-        Self(
-            (self.fixed() + num::Wrapping(by.0.cast_unsigned()))
-                .0
-                .cast_signed(),
-        )
+    pub fn moved(self, Offset(by): Offset) -> Self {
+        let num::Wrapping(moved) = self.fixed() + num::Wrapping(by.cast_unsigned());
+        Self(moved.cast_signed())
     }
 }
 

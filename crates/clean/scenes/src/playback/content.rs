@@ -31,10 +31,12 @@ pub(super) struct Timeline {
     end: TimelineProgress,
 }
 
-fn count_turns(total: TimelineProgress, hold: &PadHold) -> Result<TimelineProgress, TimelineFault> {
+fn count_turns(
+    TimelineProgress(total): TimelineProgress,
+    hold: &PadHold,
+) -> Result<TimelineProgress, TimelineFault> {
     if hold.sample.is_valid() {
         total
-            .0
             .checked_add(u32::from(hold.turns.get()))
             .map(TimelineProgress)
             .ok_or(TimelineFault::TooLong)

@@ -232,19 +232,19 @@ fn goal(row: Option<&GoalColoursRow>) -> Palette {
     let Some(entry) = row else {
         return Palette([Colour::BLACK; PALETTE_SLOTS]);
     };
-    let mut goal = Palette([entry.default.goal; PALETTE_SLOTS]);
+    let mut goal = [entry.default.goal; PALETTE_SLOTS];
     for listed in &entry.at {
-        goal.0[listed.index] = listed.goal;
+        goal[listed.index] = listed.goal;
     }
-    goal
+    Palette(goal)
 }
 
 fn goal_after(before: &Palette, listed: Option<&Vec<IndexedGoal>>) -> Palette {
-    let mut goal = before.clone();
+    let Palette(mut goal) = before.clone();
     for item in listed.into_iter().flatten() {
-        goal.0[item.index] = item.goal;
+        goal[item.index] = item.goal;
     }
-    goal
+    Palette(goal)
 }
 
 fn start(inputs: Option<&InputsRow>) -> Start {
@@ -348,12 +348,12 @@ fn colour_mismatches(row: &OutputRow, report: &ArrivalReport, goal: &Palette) ->
     let Some(arrival) = &report.arrival else {
         return Vec::from(["colours: expected, but she didn't arrive".to_owned()]);
     };
-    let mut expected = goal.clone();
+    let Palette(mut expected) = goal.clone();
     assert_eq!(row.others, Some(Others::Goal), "others must be \"goal\"");
     for listed in now {
-        expected.0[listed.index] = listed.now;
+        expected[listed.index] = listed.now;
     }
-    palette_mismatches("colour", &expected, &arrival.colours)
+    palette_mismatches("colour", &Palette(expected), &arrival.colours)
 }
 
 fn palette_mismatches(

@@ -45,8 +45,8 @@ bounded_quantity! {
 
 impl TurnLeft {
     #[must_use]
-    pub const fn whole(turn: HelmetTurn) -> Self {
-        Self(turn.0)
+    pub const fn whole(HelmetTurn(turn): HelmetTurn) -> Self {
+        Self(turn)
     }
 
     #[must_use]

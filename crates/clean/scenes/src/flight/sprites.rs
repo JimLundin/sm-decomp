@@ -101,7 +101,8 @@ impl DriftingSprite {
 }
 
 fn wrap_drift(x: Fixed) -> Fixed {
-    fixed(Wrapping(x.pixel().0 % DRIFT_WRAP_WIDTH), x.sub())
+    let Wrapping(pixel) = x.pixel();
+    fixed(Wrapping(pixel % DRIFT_WRAP_WIDTH), x.sub())
 }
 
 pub(crate) fn vortex_turn(cursor: Cursor, program: &VortexProgram) -> Option<Cursor> {

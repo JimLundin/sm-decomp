@@ -32,8 +32,8 @@ impl DemoCountdown {
     pub const RAN_OUT: Self = Self(Bounded::LOWEST);
 
     #[must_use]
-    pub const fn whole(wait: DemoWait) -> Self {
-        Self(wait.0.widened())
+    pub const fn whole(DemoWait(wait): DemoWait) -> Self {
+        Self(wait.widened())
     }
 
     #[must_use]
