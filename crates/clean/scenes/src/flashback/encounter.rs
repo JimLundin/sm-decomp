@@ -22,7 +22,7 @@ pub struct Effects {
 }
 
 #[must_use]
-pub fn admits(state: &EncounterState, content: &EncounterContent) -> bool {
+pub fn can_admit(state: &EncounterState, content: &EncounterContent) -> bool {
     let mut occupied_bursts = state
         .bursts
         .iter()
@@ -40,7 +40,7 @@ pub fn admits(state: &EncounterState, content: &EncounterContent) -> bool {
 }
 
 fn is_show_admitted<T: Row>(cursor: Cursor, program: &Program<Clip<T>>) -> bool {
-    matches!(cursor.at, At::On(_)) && types::program::clip::admits(cursor, program)
+    matches!(cursor.at, At::On(_)) && types::program::clip::can_admit(cursor, program)
 }
 
 impl EncounterState {

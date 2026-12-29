@@ -368,7 +368,7 @@ fn a_misspelled_flag_name_fails_the_reader_that_checks_it() {
             .iter()
             .find(|case| case.id.as_str() == id)
             .unwrap();
-        assert!(case.checked_expectations(known).unwrap().declares(flag));
+        assert!(case.checked_expectations(known).unwrap().has_field(flag));
         let misspelled = with_misspelled(case, flag);
         assert_eq!(
             misspelled.checked_expectations(known).unwrap_err(),

@@ -1,7 +1,7 @@
 use super::compare::Observation;
 use super::index::Case;
 use super::intro_sources::{self, Join};
-use super::played::platform::{Controller, finished, polled};
+use super::played::platform::{Controller, is_finished, is_polled};
 use super::readers::{
     ActualReader, AdmittedCase, CutTape, ExpectedCut, ExpectedReader, InputReader,
 };
@@ -52,9 +52,9 @@ fn interrupted_setup(
     starting_room: intro_rooms::Start,
 ) -> Result<(), Outcome> {
     if super::played::intro::waiting_room(&seed.wram)? != Some(starting_room)
-        || !finished(seed)
-        || finished(pending)
-        || !finished(done)
+        || !is_finished(seed)
+        || is_finished(pending)
+        || !is_finished(done)
     {
         Err(data_failure(
             Some(seed.index),
@@ -86,7 +86,7 @@ fn latched_press(seed: &FrameRecord, starting_room: intro_rooms::Start) -> Resul
     if starting_room == intro_rooms::Start::Fight {
         let latch = Controller::seeded(&seed.wram)?;
         let oracle_record::Pad(pad) = seed.pad;
-        if polled(seed) && latch.held == pad && latch.pressed != 0 {
+        if is_polled(seed) && latch.held == pad && latch.pressed != 0 {
             Ok(())
         } else {
             Err(data_failure(Some(seed.index), "intro fight latched press"))
@@ -887,7 +887,7 @@ pub(crate) fn populated(
 }
 
 const fn room_cut(record: &oracle_record::FrameRecord) -> scenes::cut::CutEnd {
-    if finished(record) {
+    if is_finished(record) {
         scenes::cut::CutEnd::Finished
     } else {
         scenes::cut::CutEnd::Unfinished

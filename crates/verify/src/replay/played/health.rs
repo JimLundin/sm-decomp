@@ -37,7 +37,7 @@ impl TailWitness {
     }
 
     pub(super) fn has_sample(&self, place: RowLocation<&str>) -> bool {
-        self.window.contains(place)
+        self.window.has(place)
     }
 }
 

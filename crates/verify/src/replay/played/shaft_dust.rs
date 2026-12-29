@@ -145,7 +145,7 @@ pub(crate) fn observations(
     }: &mut ObservationLanes<Vec<Observation>>,
 ) -> Result<(), Outcome> {
     let trace = frame.witnesses.shaft()?;
-    if trace.elevator.contains(frame.place) {
+    if trace.elevator.has(frame.place) {
         let looks = run
             .played
             .content()

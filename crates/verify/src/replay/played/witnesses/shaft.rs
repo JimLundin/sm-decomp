@@ -150,12 +150,12 @@ impl Shaft {
                 .all(|pair| matches!(pair, [[_, last], [next, _]] if last < next))
     }
 
-    pub(crate) fn actors(&self, place: RowLocation<&str>) -> bool {
-        self.hall.contains(place) || self.elevator.contains(place)
+    pub(crate) fn has_actors(&self, place: RowLocation<&str>) -> bool {
+        self.hall.has(place) || self.elevator.has(place)
     }
 
     pub(crate) fn following_vent(&self, place: RowLocation<&str>) -> Option<usize> {
-        if self.elevator.contains(place) && self.following_vent.cut == place.local_cut {
+        if self.elevator.has(place) && self.following_vent.cut == place.local_cut {
             Some(usize::from(self.following_vent.slot))
         } else {
             None
@@ -163,6 +163,6 @@ impl Shaft {
     }
 
     pub(crate) fn sound(&self, place: RowLocation<&str>) -> Option<&Sound> {
-        self.sound.iter().find(|s| s.window.contains(place))
+        self.sound.iter().find(|s| s.window.has(place))
     }
 }

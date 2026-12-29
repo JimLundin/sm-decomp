@@ -263,7 +263,7 @@ pub(in crate::replay::played) fn compare(
     let current = &frame.current.wram;
     let head = station.actors.overlay();
     let recorded = slot(current)?;
-    let shaft_cut = frame.witnesses.shaft()?.actors(frame.place);
+    let shaft_cut = frame.witnesses.shaft()?.has_actors(frame.place);
     let occupant = Occupant {
         recorded,
         head: head.copied(),

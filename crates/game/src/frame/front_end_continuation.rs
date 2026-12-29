@@ -137,7 +137,7 @@ impl Actors {
 
     fn validate_content(&self, content: &ActorsContent) -> Result<(), Fault> {
         if matches!(self.battle.as_ref(), Some(battle) if !content.pad.can_accept_phase(battle.playback.phase())
-                || !scenes::flashback::admits(&battle.encounter, &content.encounter.scene))
+                || !scenes::flashback::can_admit(&battle.encounter, &content.encounter.scene))
         {
             Err(Fault::CheckpointContent)
         } else {

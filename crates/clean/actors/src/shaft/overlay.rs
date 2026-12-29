@@ -107,7 +107,7 @@ impl ShaftOverlay {
             return self.phase == ShaftOverlayPhase::Hidden;
         };
         self.phase != ShaftOverlayPhase::Hidden
-            && clip::admits(cursor, program.rows())
+            && clip::can_admit(cursor, program.rows())
             && (matches!(cursor.at, At::On(_))
                 || (self.phase == ShaftOverlayPhase::Opening && self.clock == ActorClock::PLACED))
     }

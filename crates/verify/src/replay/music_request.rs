@@ -378,7 +378,7 @@ pub(crate) fn seed(
     mode: flow::modes::Mode,
 ) -> Result<flow::modes::OpeningMusicState, Outcome> {
     use flow::modes::{OpeningMusicCheckpoint, OpeningMusicPass, OpeningMusicState};
-    let pass = if super::played::platform::finished(record) {
+    let pass = if super::played::platform::is_finished(record) {
         OpeningMusicPass::AwaitingPass
     } else {
         OpeningMusicPass::Open

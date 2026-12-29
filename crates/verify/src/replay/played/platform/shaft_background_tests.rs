@@ -144,7 +144,7 @@ impl BackgroundReplay {
             .get(0x5be0..0x6000)
             .expect("shaft effect words");
         assert!(
-            super::super::room_video::rom_words_match(source, words),
+            super::super::room_video::is_rom_match(source, words),
             "ROM effects at {cut}"
         );
     }

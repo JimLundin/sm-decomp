@@ -63,11 +63,15 @@ pub enum JumpButton {
 impl JumpButton {
     #[must_use]
     pub const fn of(pad: Buttons) -> Self {
-        if pad.any(JUMP) { Self::Held } else { Self::Up }
+        if pad.has_any(JUMP) {
+            Self::Held
+        } else {
+            Self::Up
+        }
     }
 
     pub(crate) const fn previous_draw(f: &MovementFrame) -> Self {
-        if f.pressed.any(JUMP) {
+        if f.pressed.has_any(JUMP) {
             Self::Up
         } else {
             Self::of(f.pad)

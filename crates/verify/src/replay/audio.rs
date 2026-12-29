@@ -1,6 +1,6 @@
 use super::audio_projection::SemanticObservation;
 use super::compare::Observation;
-use super::index::{FixtureFile, valid_hash};
+use super::index::{FixtureFile, is_valid_hash};
 use data::assets::audio::{CueAliases, cue_name};
 use serde::{Deserialize, Serialize};
 use sound::frame::{EffectCadence, FrameCadence, TurnCount};
@@ -56,8 +56,8 @@ impl AudioPacket {
     pub(crate) fn is_valid(&self) -> bool {
         self.origin.is_valid()
             && !self.seed_row.is_empty()
-            && valid_hash(&self.roster_sha256)
-            && valid_hash(&self.resources_sha256)
+            && is_valid_hash(&self.roster_sha256)
+            && is_valid_hash(&self.resources_sha256)
             && self.roster_files > 0
             && self.pins > 0
             && matches!(usize::try_from(self.expiry_prefix_end), Ok(end) if end < self.cuts)
@@ -477,7 +477,7 @@ fn validate_provenance(fixture: &Fixture, packet: &AudioPacket) -> Result<(), Pr
         || fixture
             .pins
             .iter()
-            .any(|pin| pin.name.is_empty() || pin.size == 0 || !valid_hash(&pin.sha256))
+            .any(|pin| pin.name.is_empty() || pin.size == 0 || !is_valid_hash(&pin.sha256))
         || fixture.cuts.len() != packet.cuts
         || fixture.publications.len() != packet.publications
         || fixture

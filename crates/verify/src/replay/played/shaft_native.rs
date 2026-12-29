@@ -650,9 +650,9 @@ fn check_first_rumble(hall: &mut super::rows::Rows<'_>) -> Result<(), Outcome> {
     let before_first = hall.record(238)?;
     let first = hall.record(239)?;
     let published = hall.record(240)?;
-    assert!(super::finished(&before_first));
-    assert!(!super::finished(&first));
-    assert!(super::finished(&published));
+    assert!(super::is_finished(&before_first));
+    assert!(!super::is_finished(&first));
+    assert!(super::is_finished(&published));
     assert_eq!(overlay(&before_first)?, Overlay::Opening);
     assert_eq!(
         overlay(&first)?,

@@ -141,8 +141,8 @@ fn placed_baby(
 }
 
 use super::{
-    PalettePublication, Part, Scenes, View, brightness, brightness_of, event_observation, finished,
-    intro, observations, published_palette, shown,
+    PalettePublication, Part, Scenes, View, brightness, brightness_of, event_observation, intro,
+    is_finished, observations, published_palette, shown,
 };
 use crate::replay::compare::Observation;
 use crate::replay::index::{Case, Start};
@@ -458,7 +458,7 @@ pub(crate) fn run(
                 Admission::Running => {}
             }
 
-            if finished(current) {
+            if is_finished(current) {
                 began = current.clone();
             }
             Ok(live)
@@ -528,7 +528,7 @@ fn checked_advance(
 
 fn opening_turn(input: super::InputCut<'_>, cut: u64) -> Result<ScriptTurn, Outcome> {
     use scenes::intro::AdvancePress;
-    if finished(input.current) {
+    if is_finished(input.current) {
         Err(data_failure(Some(cut), "discovery room work timing"))
     } else {
         Ok(ScriptTurn::Interrupted(if input.controller.pressed == 0 {
@@ -540,7 +540,7 @@ fn opening_turn(input: super::InputCut<'_>, cut: u64) -> Result<ScriptTurn, Outc
 }
 
 fn restoring_turn(input: super::InputCut<'_>, cut: u64) -> Result<ScriptTurn, Outcome> {
-    if finished(input.current) {
+    if is_finished(input.current) {
         Ok(ScriptTurn::Resume(reply(input.began, input.current)?))
     } else {
         Err(data_failure(Some(cut), "discovery room work timing"))
@@ -574,7 +574,7 @@ fn project(
         admission,
     }: Projection<'_>,
 ) -> Result<Presented, Outcome> {
-    if admission != Admission::Opening && !finished(current) {
+    if admission != Admission::Opening && !is_finished(current) {
         return Ok(Presented {
             expected: expected_cut(brightness(brightness_of(&current.wram)?)?, Vec::new()),
             actual: brightness(actual.intro.brightness)?,

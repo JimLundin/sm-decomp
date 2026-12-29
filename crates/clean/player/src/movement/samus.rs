@@ -70,7 +70,7 @@ pub enum StandingAnimation {
 
 impl StandingAnimation {
     pub(crate) const fn of(pose: Pose, pad: Buttons) -> Self {
-        if pose.is_standing_unaimed() && pad.any(SHOOT) {
+        if pose.is_standing_unaimed() && pad.has_any(SHOOT) {
             Self::Restarts
         } else {
             Self::PlaysOn

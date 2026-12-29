@@ -48,7 +48,7 @@ pub(crate) fn admit_enemy_staging(wram: &[u8]) -> Option<EnemyStaging> {
 }
 
 #[cfg(test)]
-pub(super) fn rom_words_match(bytes: &[u8], words: &[u16]) -> bool {
+pub(super) fn is_rom_match(bytes: &[u8], words: &[u16]) -> bool {
     words
         .iter()
         .copied()
@@ -79,13 +79,13 @@ fn arrival_sprite_strips_match_rom_and_native_publication() -> Result<(), Outcom
         );
         prior = rows.record(cut)?;
         assert!(
-            rom_words_match(&strip.image, prior.vram.get(strip.range.clone()).unwrap()),
+            is_rom_match(&strip.image, prior.vram.get(strip.range.clone()).unwrap()),
             "native strip at {cut}"
         );
         let played = &run.view()?.video.video.memory.vram;
         let actual = played.as_slice().get(strip.range).expect("published strip");
         assert!(
-            rom_words_match(&strip.image, actual),
+            is_rom_match(&strip.image, actual),
             "published strip at {cut}"
         );
     }
@@ -270,7 +270,7 @@ fn check_rom_strip(rom: &Rom, video: &Video, strip: std::ops::Range<usize>) {
         .read(import::rom::RomAddress::new(0xb0, 0xc400), 0x400)
         .unwrap();
     assert!(
-        rom_words_match(source, video.memory.vram.as_slice().get(strip).unwrap()),
+        is_rom_match(source, video.memory.vram.as_slice().get(strip).unwrap()),
         "ROM strip"
     );
 }
@@ -301,7 +301,7 @@ pub(super) fn compare(
     Fields { expected, actual }: Fields<'_>,
 ) -> Result<(), super::Outcome> {
     let trace = frame.witnesses.room_video()?;
-    if trace.overlay_placement.contains(frame.place) && !station.has_shaft_overlay() {
+    if trace.overlay_placement.has(frame.place) && !station.has_shaft_overlay() {
         Err(super::Outcome::Difference {
             cut: frame.cut,
             field: "room-video.shaft-overlay-placement".into(),
@@ -318,10 +318,10 @@ fn compare_placed(
     Fields { expected, actual }: Fields<'_>,
 ) -> Result<(), super::Outcome> {
     compare_shaft_picture(room, frame, trace, Fields { expected, actual })?;
-    if trace.shaft_backdrop.contains(frame.place) {
+    if trace.shaft_backdrop.has(frame.place) {
         compare_shaft_backdrop(&room.video, frame.current, frame.cut)?;
     }
-    if trace.shaft_transform.contains(frame.place) {
+    if trace.shaft_transform.has(frame.place) {
         let crate::replay::compare::ObservationLanes {
             expected: native,
             actual: published,
@@ -367,9 +367,9 @@ fn published_art(
     frame: &super::Frame,
     trace: &RoomVideoWitnesses,
 ) -> Option<BorrowedArt> {
-    if trace.calm_sprites.contains(frame.place) {
+    if trace.calm_sprites.has(frame.place) {
         Some(BorrowedArt::Arrival(room.video.committed.objects))
-    } else if trace.ridley_sprites.contains(frame.place) {
+    } else if trace.ridley_sprites.has(frame.place) {
         Some(BorrowedArt::RidleyDoorway)
     } else {
         None
@@ -960,7 +960,7 @@ fn compare_shaft_picture(
             }
         }
     }
-    if trace.platform.iter().any(|window| window.contains(place)) {
+    if trace.platform.iter().any(|window| window.has(place)) {
         const FIELD: &str = "room-video.shaft-platform-look";
         expected.push(Observation::encoded(
             FIELD,

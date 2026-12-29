@@ -1,5 +1,5 @@
 use super::{
-    Run, Stop, ceres_doors, compare, comparison_failure, finished, frame, played, quake, ridley,
+    Run, Stop, ceres_doors, compare, comparison_failure, frame, is_finished, played, quake, ridley,
     rows::{Playback, Rows, SeededCuts, Turn},
     seed_controller,
 };
@@ -157,7 +157,7 @@ impl Run<'_> {
             ..
         }: Turn<'_>,
     ) -> Result<FlybyCut, Outcome> {
-        if !finished(previous) || !finished(current) {
+        if !is_finished(previous) || !is_finished(current) {
             Err(data_failure(Some(cut), "complete flyby turn"))
         } else {
             Ok(())

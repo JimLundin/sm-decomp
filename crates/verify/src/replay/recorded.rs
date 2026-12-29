@@ -32,7 +32,7 @@ impl ObservedCut {
     fn is_valid(&self, case: &Case) -> bool {
         self.row == case.row
             && self.cut > 0
-            && super::index::valid_hash(&self.preceding_wram_sha256)
+            && super::index::is_valid_hash(&self.preceding_wram_sha256)
     }
 }
 

@@ -1,6 +1,6 @@
 use super::super::background::{BackgroundPixel, HEIGHT, TiledLayer, WIDTH};
 use super::{ComparedField, Fields, Lane, Outcome, RoomVideo};
-use crate::replay::played::cinematic::{art::AffineSample, lit};
+use crate::replay::played::cinematic::{art::AffineSample, is_lit};
 use crate::replay::sprites::{SpriteInk, SpritePicture, SpriteTile, oam_bytes, read_tile};
 use crate::replay::{compare::encode, data_failure, shaft_entry::is_small_tiled};
 use data::assets::art::{BackgroundPriority, TILE_SIDE, Tile};
@@ -219,7 +219,7 @@ pub(super) fn compare_arrival_hud(
     cut: u64,
 ) -> Result<(), Outcome> {
     let view = crate::ppu::registers(&record.ppu);
-    if lit(&view) && view.sub_screen.contains(Layer::Bg3) {
+    if is_lit(&view) && view.sub_screen.has(Layer::Bg3) {
         compare_hud_glyphs(video, record, cut, &view)
     } else {
         Ok(())
@@ -283,7 +283,7 @@ pub(super) fn compare_shaft_backdrop(
 ) -> Result<(), Outcome> {
     let view = crate::ppu::registers(&record.ppu);
     let room_mode = record.wram.get(ROOM_PLANE_MODE).copied().map(BgMode);
-    if matches!(room_mode, Some(mode) if mode.is_mode7()) && view.main_screen.contains(Layer::Bg1) {
+    if matches!(room_mode, Some(mode) if mode.is_mode7()) && view.main_screen.has(Layer::Bg1) {
         let origin =
             picture_origin(&view).ok_or_else(|| data_failure(Some(cut), "hall shaft view"))?;
         let colours = video.memory.cgram.map(|CgramWord(word)| word);
@@ -395,7 +395,7 @@ pub(super) fn compare_borrowed_draw_art(
     art: BorrowedArt,
 ) -> Result<(), Outcome> {
     let view = crate::ppu::registers(&record.ppu);
-    if lit(&view) && view.main_screen.contains(Layer::Objects) {
+    if is_lit(&view) && view.main_screen.has(Layer::Objects) {
         let draws = SpritePicture::published(&record.oam, &view)?;
         let banked = if is_small_tiled(view.mode) {
             art.carried_objects()
@@ -521,7 +521,7 @@ fn shown_plane(
     index: usize,
     layer: Layer,
 ) -> Result<Option<TiledLayer>, Outcome> {
-    if view.main_screen.contains(layer) {
+    if view.main_screen.has(layer) {
         TiledLayer::from_screen(view, index).map(Some)
     } else {
         Ok(None)

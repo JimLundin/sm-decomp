@@ -7,7 +7,7 @@ use super::{
     word,
 };
 use crate::replay::{
-    compare::Observation, played::platform::finished, readers::ExpectedCut, result::Outcome,
+    compare::Observation, played::platform::is_finished, readers::ExpectedCut, result::Outcome,
 };
 use data::spritemap::Spritemap;
 use import::rom::{Lorom, RomAddress};
@@ -91,7 +91,7 @@ impl Expected {
             &frame.wram,
             frame.index,
         )?);
-        let sprites = if finished(frame) {
+        let sprites = if is_finished(frame) {
             self.oam(frame)?
         } else {
             Vec::new()

@@ -247,7 +247,7 @@ pub(crate) struct Continuation {
 
 fn seeded(seed: &FrameRecord) -> Result<Continuation, Outcome> {
     let frame = frame::seed(&seed.wram)?;
-    let journey = if super::finished(seed) {
+    let journey = if super::is_finished(seed) {
         flight::Journey::start()
     } else {
         flight::Journey::resume_setup()
@@ -463,7 +463,7 @@ impl Flying {
         } = halted(rows.place(cut))?;
         rows.admit(BORROWED, MASKED);
         let input = flight_admission::Cut {
-            work: if super::finished(&self.previous) {
+            work: if super::is_finished(&self.previous) {
                 Some(flight::WorkStart)
             } else {
                 None
@@ -752,7 +752,7 @@ impl Run {
     ) -> Result<(), Outcome> {
         lanes.expected.extend(frame::expected(&current.wram)?);
         lanes.actual.extend(frame::actual(self.clock()?));
-        if recorded == Recorded::Elsewhere || super::finished(current) {
+        if recorded == Recorded::Elsewhere || super::is_finished(current) {
             lanes
                 .expected
                 .push(frame::random_observation(frame::random(&current.wram)?));
@@ -1100,7 +1100,7 @@ fn sampled_music(
     previous_function: u16,
     current: &FrameRecord,
 ) -> Result<Option<sound::MusicReply>, Outcome> {
-    if stage_of(previous_function) == Some(Stage::WaitingForMusic) && super::finished(current) {
+    if stage_of(previous_function) == Some(Stage::WaitingForMusic) && super::is_finished(current) {
         music_request::reply(&current.wram).map(Some)
     } else {
         Ok(None)

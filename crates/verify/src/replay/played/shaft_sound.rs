@@ -21,7 +21,7 @@ pub(crate) fn service(
     current: &oracle_record::FrameRecord,
 ) -> game::production::played::passage::RoomSoundService {
     use game::production::played::passage::RoomSoundService;
-    let finished_trace = if super::finished(current) {
+    let finished_trace = if super::is_finished(current) {
         trace
     } else {
         None

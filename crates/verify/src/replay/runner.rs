@@ -577,7 +577,7 @@ fn origin_checkpoint(
                 || (case.inputs == InputProvider::PrecedingCutMovement
                     && case
                         .checked_expectations(&super::movement::NAMES)?
-                        .declares(super::movement::LANDING_FLOOR)
+                        .has_field(super::movement::LANDING_FLOOR)
                     && frame.checked_add(1) == Some(case.end.cut_inclusive))
             {
                 capture_checkpoint(production, actual, frame).map(Some)

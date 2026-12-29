@@ -76,7 +76,7 @@ pub(crate) fn expected(
         draws(&drawn)?,
         {
             let published =
-                if stage != Stage::Pending && super::super::played::platform::finished(now) {
+                if stage != Stage::Pending && super::super::played::platform::is_finished(now) {
                     Publication::HandedOver
                 } else {
                     Publication::Held

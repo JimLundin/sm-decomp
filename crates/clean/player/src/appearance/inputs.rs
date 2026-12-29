@@ -170,7 +170,7 @@ pub enum ButtonHold {
 impl ButtonHold {
     #[must_use]
     pub const fn of(held: types::Buttons, binding: types::Buttons) -> Self {
-        if held.any(binding) {
+        if held.has_any(binding) {
             Self::Held
         } else {
             Self::Released

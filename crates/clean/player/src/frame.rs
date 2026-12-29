@@ -255,7 +255,7 @@ impl State {
 }
 
 fn cinematic(inputs: &PlayerFrame) -> MovementCinematic {
-    if inputs.activities.contains(Activity::Cinematic) {
+    if inputs.activities.has(Activity::Cinematic) {
         MovementCinematic::Active
     } else {
         MovementCinematic::Inactive

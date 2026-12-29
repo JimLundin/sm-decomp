@@ -14,7 +14,7 @@ use sound::{
 
 use super::audio::fixture_cue;
 use super::compare::Observation;
-use super::index::{Case, FixtureFile, SenderOfferControl, Start, valid_hash};
+use super::index::{Case, FixtureFile, SenderOfferControl, Start, is_valid_hash};
 use super::readers::{ActualReader, AdmittedCase, ExpectedReader, InputReader};
 use super::result::Outcome;
 use super::{Sources, data_failure, production_failure};
@@ -64,7 +64,7 @@ impl SenderPacket {
 
     pub(crate) fn is_valid(&self) -> bool {
         !self.row.is_empty()
-            && valid_hash(&self.capture_sha256)
+            && is_valid_hash(&self.capture_sha256)
             && self.windows > 0
             && self.inputs.is_valid()
             && self.expected.is_valid()

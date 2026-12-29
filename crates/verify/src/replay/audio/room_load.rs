@@ -1,4 +1,4 @@
-use super::super::index::valid_hash;
+use super::super::index::is_valid_hash;
 use super::{AudioPacket, InputTape, NativeAudioArm, encode, is_alias_match};
 use crate::lock::{Lock, RowId, Sha256};
 use crate::replay::{Outcome, Sources, data_failure, read_lock};
@@ -57,8 +57,8 @@ impl Origin {
         if packet.schema != "opening-ceres-audio-v1"
             || packet.room != "magnet-stairs"
             || Some(seed_identity) != locked
-            || !valid_hash(&packet.control_sha256)
-            || !valid_hash(&packet.expiry_sha256)
+            || !is_valid_hash(&packet.control_sha256)
+            || !is_valid_hash(&packet.expiry_sha256)
             || packet.control_sha256 == packet.expiry_sha256
         {
             Err(data_failure(None, "opening Ceres audio origin lineage"))

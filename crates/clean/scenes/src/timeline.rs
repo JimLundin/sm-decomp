@@ -308,7 +308,7 @@ impl<T: Copy + Eq> TimelineTurn<'_, T> {
         otherwise: Option<StepIndex>,
         then: TimelineContinuation,
     ) -> Flow {
-        if self.opportunity.pressed.intersects(&buttons) {
+        if self.opportunity.pressed.has_overlap(&buttons) {
             then.flow()
         } else {
             match otherwise {

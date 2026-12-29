@@ -195,7 +195,7 @@ pub(crate) fn is_fixture_component(name: &str) -> bool {
 }
 
 pub(crate) fn is_pinned_directory(directory: &str, sha256: &str) -> bool {
-    is_fixture_component(directory) && valid_hash(sha256)
+    is_fixture_component(directory) && is_valid_hash(sha256)
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -213,7 +213,7 @@ pub struct Expectations {
 }
 
 impl Expectations {
-    pub(crate) fn declares(&self, field: &str) -> bool {
+    pub(crate) fn has_field(&self, field: &str) -> bool {
         self.fields
             .iter()
             .chain(&self.outputs)
@@ -280,7 +280,7 @@ impl FixtureFile {
         matches!(
             self.path.split_once('/'),
             Some((directory, name)) if is_clean_component(directory) && is_clean_component(name)
-        ) && valid_hash(&self.sha256)
+        ) && is_valid_hash(&self.sha256)
     }
 
     pub(crate) fn read<T: serde::de::DeserializeOwned>(
@@ -619,7 +619,7 @@ impl Case {
     fn inherited_packet(&self, declarations: &[NativePacket]) -> Option<NativePacket> {
         declarations
             .iter()
-            .find(|packet| packet.applies_to(self))
+            .find(|packet| packet.is_applicable_to(self))
             .cloned()
     }
 }
@@ -769,7 +769,7 @@ impl Case {
                 source_completion_index,
             } => {
                 !path.as_os_str().is_empty()
-                    && valid_hash(sha256)
+                    && is_valid_hash(sha256)
                     && video_frame == &self.end.cut_inclusive
                     && source_start_index < source_completion_index
             }
@@ -789,7 +789,7 @@ impl Case {
                     || (frame == self.end.cut_inclusive && self.first_cut() == Some(frame))
             }
             Start::NativeSeed { path, sha256 } => {
-                !path.as_os_str().is_empty() && valid_hash(sha256)
+                !path.as_os_str().is_empty() && is_valid_hash(sha256)
             }
             Start::NativeSenderOffer { source_id } => matches!(
                 self.sender_packet(),
@@ -826,7 +826,7 @@ impl Case {
                 && self.fixture_pair().is_err())
             || matches!(
                 self.native_packet.as_ref(),
-                Some(packet) if !packet.applies_to(self) || !packet.is_valid()
+                Some(packet) if !packet.is_applicable_to(self) || !packet.is_valid()
             )
             || (self.inputs == InputProvider::NativeFrameInputs
                 && self.audio_declaration().is_err())
@@ -993,7 +993,7 @@ fn known_selection(
 }
 
 #[must_use]
-pub fn valid_hash(hash: &str) -> bool {
+pub fn is_valid_hash(hash: &str) -> bool {
     hash.len() == 64
         && hash
             .bytes()

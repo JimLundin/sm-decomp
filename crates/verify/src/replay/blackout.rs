@@ -90,7 +90,7 @@ fn origin(case: &Case, record: &oracle_record::FrameRecord) -> Result<Origin, Ou
 
 fn unlocked_origin(case: &Case, record: &oracle_record::FrameRecord) -> Result<Origin, Outcome> {
     let bad = || data_failure(Some(record.index), "blackout elevator origin");
-    let expected = if case.checked_expectations(&NAMES)?.declares(PLATFORM_TILES) {
+    let expected = if case.checked_expectations(&NAMES)?.has_field(PLATFORM_TILES) {
         Entry::Suspended
     } else {
         Entry::Ordinary

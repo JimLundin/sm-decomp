@@ -1,6 +1,6 @@
 use super::intro::{Part, Scenes};
 use super::lag_schedule::ModelWork;
-use super::platform::{Controller, polled};
+use super::platform::{Controller, is_polled};
 use super::screens::{self, Asked, Queues};
 use super::{
     Report, Stop,
@@ -350,7 +350,7 @@ fn fly_from(
 }
 
 const fn cut_end(record: &FrameRecord) -> CutEnd {
-    if super::finished(record) {
+    if super::is_finished(record) {
         CutEnd::Finished
     } else {
         CutEnd::Unfinished
@@ -889,7 +889,7 @@ impl Run {
     }
 
     fn compare_pad(&self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
-        if polled(record) {
+        if is_polled(record) {
             self.compare_polled_pad(record, cut)
         } else {
             Ok(())

@@ -213,7 +213,7 @@ pub(crate) fn seed_state(
 }
 
 pub(crate) fn timing(previous: &FrameRecord, record: &FrameRecord) -> Result<Cut, Outcome> {
-    if super::played::platform::finished(record) {
+    if super::played::platform::is_finished(record) {
         let music = super::music_request::reply(&record.wram)?;
         let frames = u8::try_from(word(record, FINISHED)?.wrapping_sub(word(previous, FINISHED)?))
             .map_err(|_| data_failure(Some(record.index), "station finished frames"))?;

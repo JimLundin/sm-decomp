@@ -51,7 +51,7 @@ impl Controller {
     }
 
     pub(crate) const fn read(self, record: &FrameRecord) -> Self {
-        if polled(record) {
+        if is_polled(record) {
             let oracle_record::Pad(pad) = record.pad;
             Self {
                 held: pad,
@@ -71,11 +71,11 @@ pub(crate) const fn parity(counter: u16) -> Parity {
     }
 }
 
-pub(crate) const fn polled(record: &FrameRecord) -> bool {
+pub(crate) const fn is_polled(record: &FrameRecord) -> bool {
     matches!(record.cut, Cut::NmiReturn(nmi) if matches!(nmi.pad_poll, PadPoll::Read))
 }
 
-pub(crate) const fn finished(record: &FrameRecord) -> bool {
+pub(crate) const fn is_finished(record: &FrameRecord) -> bool {
     matches!(record.cut, Cut::NmiReturn(nmi) if matches!(nmi.kind, NmiKind::Requested))
 }
 
@@ -359,7 +359,7 @@ const HUD_DRAW_MODE: source::WramByte = source::WramByte {
 fn compare_hud_backdrop(room: &RoomVideo, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
     let setup = crate::replay::shaft_entry::observed(record)?.view;
     let display = crate::ppu::registers(&record.ppu);
-    if super::cinematic::lit(&display) && display.main_screen.contains(Layer::Bg2) {
+    if super::cinematic::is_lit(&display) && display.main_screen.has(Layer::Bg2) {
         compare_lit_backdrop(room, record, setup.room.split, cut)
     } else {
         Ok(())
@@ -406,7 +406,7 @@ fn compare_lit_backdrop(
     let rows = hud_rows(split, cut)?;
     check_hud_mode(record, cut)?;
     let back = TiledLayer::from_screen(&display, BACK_LAYER)?;
-    let front = display.main_screen.contains(Layer::Bg1);
+    let front = display.main_screen.has(Layer::Bg1);
     let viewport = (1..=usize::from(rows)).flat_map(|y| (0..SCREEN_COLUMNS).map(move |x| [x, y]));
     let colours = room.video.memory.cgram.map(|CgramWord(word)| word);
     let painted = painted_layer(room, &display)?;

@@ -12,7 +12,7 @@ pub enum Axis {
 impl Axis {
     #[must_use]
     pub const fn of(way: Heading) -> Self {
-        if way.vertical() {
+        if way.is_vertical() {
             Self::DownUp
         } else {
             Self::Across

@@ -276,7 +276,7 @@ fn loaded_work(previous: &FrameRecord, current: &FrameRecord) -> Result<Readines
 
 #[cfg(test)]
 fn actor_work(previous: &FrameRecord, current: &FrameRecord) -> Result<Readiness, Outcome> {
-    if super::finished(current)
+    if super::is_finished(current)
         && source::ENEMY_LOAD_PROGRESS.read(&previous.wram) == Ok(0xfffe)
         && source::ENEMY_LOAD_PROGRESS.read(&current.wram) == Ok(0xffff)
     {
@@ -311,7 +311,7 @@ const fn has_started_objects(record: &FrameRecord) -> bool {
 
 #[cfg(test)]
 fn has_published_beam(previous: &FrameRecord, current: &FrameRecord) -> bool {
-    super::finished(current)
+    super::is_finished(current)
         && source::VRAM_WRITE_QUEUE_TAIL.read(&previous.wram) == Ok(7)
         && matches!(source::VRAM_WRITE_QUEUE.read(&previous.wram), Ok(queue)
             if queue.get(..2) == Some(&0x100_u16.to_le_bytes())
@@ -343,7 +343,7 @@ pub(crate) fn enemy_tiles_written(
     previous: &FrameRecord,
     current: &FrameRecord,
 ) -> Result<Option<usize>, Outcome> {
-    if super::finished(current) && word(&previous.wram, source::GAME_STATE)? == PREPARING {
+    if super::is_finished(current) && word(&previous.wram, source::GAME_STATE)? == PREPARING {
         enemy_upload(previous, current)
     } else {
         Ok(None)
@@ -395,7 +395,7 @@ fn is_music_waiting(record: &FrameRecord) -> bool {
             interrupted_pc: WAIT_FIRST..=WAIT_LAST,
             ..
         })
-    ) && super::finished(record)
+    ) && super::is_finished(record)
         && record.wram.get(address..address.saturating_add(2)) == Some(&MUSIC_CALLER.to_le_bytes())
 }
 

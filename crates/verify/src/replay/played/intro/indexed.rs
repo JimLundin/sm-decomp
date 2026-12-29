@@ -1,4 +1,4 @@
-use super::{Controller, Part, Scenes, finished, frame_input, music_request};
+use super::{Controller, Part, Scenes, frame_input, is_finished, music_request};
 use crate::replay::compare::Observation;
 use crate::replay::index::{Case, Start};
 use crate::replay::played::{at, open_rows, read_lock};
@@ -90,7 +90,7 @@ impl IntroWalk {
 
     fn advance(&mut self, current: oracle_record::FrameRecord) {
         self.controller = self.controller.read(&current);
-        if finished(&current) {
+        if is_finished(&current) {
             self.began = current.clone();
         }
         self.previous = current;

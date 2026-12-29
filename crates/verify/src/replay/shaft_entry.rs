@@ -331,7 +331,7 @@ impl Aperture {
     }
 
     fn has_layer(&self, layer: Layer) -> bool {
-        self.main.contains(layer) || self.sub.contains(layer)
+        self.main.has(layer) || self.sub.has(layer)
     }
 
     fn layout(&self, mode: BgMode) -> Option<Layout> {
@@ -400,10 +400,10 @@ const fn bg3_placement(mode: BgMode) -> Bg3Placement {
 }
 
 fn is_bg3_competing(screen: Layers) -> bool {
-    screen.contains(Layer::Bg3)
+    screen.has(Layer::Bg3)
         && [Layer::Bg1, Layer::Bg2, Layer::Objects]
             .into_iter()
-            .any(|layer| screen.contains(layer))
+            .any(|layer| screen.has(layer))
 }
 
 struct PictureView {

@@ -374,7 +374,11 @@ impl<'a> Rows<'a> {
     }
 
     pub(super) fn lag_work(&mut self, frame: u64, record: &FrameRecord, work: ModelWork) {
-        if let Some(lag) = self.lag_work.as_mut().filter(|_| !super::finished(record)) {
+        if let Some(lag) = self
+            .lag_work
+            .as_mut()
+            .filter(|_| !super::is_finished(record))
+        {
             let _ = lag.insert(frame, work);
         }
     }

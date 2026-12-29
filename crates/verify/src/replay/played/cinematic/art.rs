@@ -1,5 +1,5 @@
 use super::super::background::{HEIGHT, TiledLayer, WIDTH};
-use super::{Layer, Registers, SpritePicture, VideoWords, lit, oam_bytes};
+use super::{Layer, Registers, SpritePicture, VideoWords, is_lit, oam_bytes};
 use crate::replay::{data_failure, result::Outcome};
 use data::assets::art::TILE_SIDE;
 use game::state::video::{CgramWord, OAM_SPRITES, Video};
@@ -19,7 +19,7 @@ pub(super) fn check(
     video: &Video,
     cut: u64,
 ) -> Result<(), Outcome> {
-    if lit(native) {
+    if is_lit(native) {
         compare_lit(record, native, video, cut)
     } else {
         Ok(())
@@ -44,14 +44,14 @@ fn compare_lit(
         },
     };
     compare_backdrop(words, cut)?;
-    if native.main_screen.contains(Layer::Bg1) {
+    if native.main_screen.has(Layer::Bg1) {
         if native.mode.is_mode7() {
             compare_affine(native, words, cut)?;
         } else {
             compare_tiles(native, &video.committed, words, cut)?;
         }
     }
-    if native.main_screen.contains(Layer::Objects)
+    if native.main_screen.has(Layer::Objects)
         && !(native.objects == game::state::video::ObjectSelect(3)
             && native.objects == video.committed.objects
             && words.original.vram.get(0x6000..) == words.produced.vram.get(0x6000..)

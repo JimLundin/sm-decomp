@@ -66,7 +66,7 @@ pub(crate) fn timing(
 }
 
 fn setup_timing(current: &FrameRecord, cut: u64) -> Result<Timing, Outcome> {
-    if super::super::played::platform::finished(current)
+    if super::super::played::platform::is_finished(current)
         || word(current, 0x1a57) == 0
         || word(current, 0x1f51) != 0xb250
     {
@@ -85,7 +85,7 @@ fn running_timing(
     cut: u64,
 ) -> Result<Timing, Outcome> {
     let actor = word(current, CINEMATIC_FRAME) != word(previous, CINEMATIC_FRAME);
-    let finished = super::super::played::platform::finished(current);
+    let finished = super::super::played::platform::is_finished(current);
     if finished != (word(current, FRAME_COUNT) != word(previous, FRAME_COUNT))
         || (!finished && actor && word(current, 0x1b5d) == word(previous, 0x1b5d))
     {

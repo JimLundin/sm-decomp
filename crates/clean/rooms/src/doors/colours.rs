@@ -22,11 +22,7 @@ pub(crate) fn head_for_dark(
 ) {
     let Palettes { current, target } = palettes;
     for ((goal, &now), &group) in target.0.iter_mut().zip(&current.0).zip(groups) {
-        *goal = if kept.contains(group) {
-            now
-        } else {
-            Colour::BLACK
-        };
+        *goal = if kept.has(group) { now } else { Colour::BLACK };
     }
 }
 

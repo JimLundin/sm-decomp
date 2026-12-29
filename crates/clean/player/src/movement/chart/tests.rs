@@ -136,7 +136,7 @@ fn poses(s: &Situation) -> Vec<Pose> {
 }
 
 const fn probe_buttons(buttons: Buttons) -> Buttons {
-    let sides = if buttons.any(FORWARD.union(BACK)) {
+    let sides = if buttons.has_any(FORWARD.union(BACK)) {
         SIDES
     } else {
         Buttons(0)

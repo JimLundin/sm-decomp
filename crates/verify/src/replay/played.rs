@@ -60,7 +60,7 @@ use game::production::{Production, played};
 use game::{ModeState, VideoState};
 use oracle_record::FrameRecord;
 use platform::{
-    Controller, finished, is_fetch_active, music_reply, parity, passage_sounds, polled,
+    Controller, is_fetch_active, is_finished, is_polled, music_reply, parity, passage_sounds,
 };
 use rooms::doors::{Doors, PassagePublication};
 use rows::{ReportSeed, RowLocation};
@@ -450,14 +450,18 @@ fn check_play_cut(before: &played::State, turn: &rows::Turn<'_>) -> Result<(), O
         ..
     } = turn;
     let preparing = before.arrival.is_preparing();
-    if !preparing && polled(previous) {
+    if !preparing && is_polled(previous) {
         controller.check_poll(&previous.wram, cut)?;
     }
     let final_room_work = matches!(
         &before.blackout,
         Some(scene) if scene.has_final_work()
     ) && super::blackout::final_room_overrun(previous, current);
-    if !preparing && before.passage.doors == Doors::Play && !finished(current) && !final_room_work {
+    if !preparing
+        && before.passage.doors == Doors::Play
+        && !is_finished(current)
+        && !final_room_work
+    {
         Err(Outcome::Unsupported {
             cut: None,
             dependency: "lag cut in play (T1)".into(),
@@ -470,7 +474,7 @@ fn check_play_cut(before: &played::State, turn: &rows::Turn<'_>) -> Result<(), O
 fn seed_controller(seed: &FrameRecord) -> Result<Controller, Outcome> {
     let controller = Controller::seeded(&seed.wram)?;
     let oracle_record::Pad(pad) = seed.pad;
-    if polled(seed) && pad != controller.held {
+    if is_polled(seed) && pad != controller.held {
         Err(data_failure(None, "played pad alignment"))
     } else {
         Ok(controller)
@@ -490,7 +494,7 @@ pub(crate) struct Frame<'a> {
 
 impl Frame<'_> {
     fn is_hud_settled(&self) -> bool {
-        finished(self.current) || !is_fetch_active(self.doors_before)
+        is_finished(self.current) || !is_fetch_active(self.doors_before)
     }
 }
 
@@ -890,7 +894,7 @@ fn shaft_actor_fields(
     live: &Room<'_>,
     ObservationLanes { expected, actual }: &mut ObservationLanes<Vec<Observation>>,
 ) -> Result<(), Outcome> {
-    if frame.witnesses.shaft()?.actors(frame.place) {
+    if frame.witnesses.shaft()?.has_actors(frame.place) {
         let loading = platform::room_load_left(frame.current)?;
         let shown = |o: &Observation| loading.is_none() || o.field != shaft_native::PLACED;
         expected.extend(shaft_native::expected(frame)?.into_iter().filter(shown));
@@ -1702,7 +1706,7 @@ impl<'a> Run<'a> {
             },
         };
         let activity = player::appearance::Activity::SpecialColourTime;
-        let special_colour_time = super::appearance::activities(&previous.wram)?.contains(activity);
+        let special_colour_time = super::appearance::activities(&previous.wram)?.has(activity);
         let appearance = super::appearance::pose_inputs(&previous.wram)?;
         let held = self
             .room
@@ -1760,7 +1764,7 @@ impl<'a> Run<'a> {
             .witnesses
             .ordinary
             .iter()
-            .any(|window| window.contains(frame.place))
+            .any(|window| window.has(frame.place))
         {
             let expected = ordinary::expected(&frame.current.wram, &self.content.appearance)?;
             let actual = ordinary::played_observations(
@@ -1771,7 +1775,7 @@ impl<'a> Run<'a> {
             compare(&expected, &actual).map_err(|fault| comparison_failure(frame.cut, fault))?;
         }
         if let Some(map) = &self.early_map
-            && self.witnesses.early_map.window.contains(frame.place)
+            && self.witnesses.early_map.window.has(frame.place)
         {
             let cut = frame.place.local_cut;
             let position = outputs
@@ -1921,7 +1925,7 @@ impl<'a> Run<'a> {
 
     fn expected(&self, frame: &Frame<'_>) -> Result<Vec<Observation>, Outcome> {
         let wram = &frame.current.wram;
-        let finished = finished(frame.current);
+        let finished = is_finished(frame.current);
         let mut fields = samus::expected(&frame.previous.wram, wram, &self.content.appearance)?;
         fields.extend(camera::expected(wram)?);
         let shaft_elevator = shaft_native::elevator_lock(frame)?;
@@ -1963,7 +1967,7 @@ impl<'a> Run<'a> {
             Doors::Play => passage::Observed::Playing,
         })?);
         fields.push(frame::random_observation(live.clock.random));
-        if finished(current) && load.is_none() {
+        if is_finished(current) && load.is_none() {
             self.actual_station(state, &mut fields)?;
         }
         fields.extend(shaft::actual(
@@ -2037,7 +2041,7 @@ impl<'a> Run<'a> {
         self.population_fields(frame, &mut fields)?;
         shaft_actor_fields(frame, outputs, &live, &mut fields)?;
         hud_fields(frame, outputs, &live, &mut fields)?;
-        if finished(current) {
+        if is_finished(current) {
             self.ridley_fields(frame, outputs, &mut fields)?;
             fields.expected.extend(quake::expected(
                 previous,
@@ -2088,7 +2092,7 @@ impl<'a> Run<'a> {
         let load = platform::room_load_left(frame.current)?;
         self.retiring_fields(frame, load, fields)?;
         let shaft = frame.witnesses.shaft()?;
-        if shaft.entry.contains(frame.place) {
+        if shaft.entry.has(frame.place) {
             self.shaft_entry_fields(frame, shaft, fields)?;
             self.partial_shaft_fields(frame, load, fields)
         } else {
@@ -2105,7 +2109,7 @@ impl<'a> Run<'a> {
         let live = self.view()?;
         let current = frame.current;
         let retiring_return = Self::is_retiring_return(live.state) && load.is_none();
-        if retiring_return && !finished(current) {
+        if retiring_return && !is_finished(current) {
             expected.extend(ceres_doors::expected(&current.wram)?);
             actual.extend(ceres_doors::actual(
                 &live.state.station,
@@ -2158,7 +2162,7 @@ impl<'a> Run<'a> {
         let ObservationLanes { expected, actual } = fields;
         let live = self.view()?;
         let current = frame.current;
-        if !finished(current) && load.is_none() {
+        if !is_finished(current) && load.is_none() {
             expected.extend(ceres_doors::expected(&current.wram)?);
             actual.extend(ceres_doors::actual(
                 &live.state.station,
@@ -2189,7 +2193,9 @@ impl<'a> Run<'a> {
                     ..
                 })
         );
-        if live.state.station.actors.warning().is_some() && finished(frame.current) && warning_turn
+        if live.state.station.actors.warning().is_some()
+            && is_finished(frame.current)
+            && warning_turn
         {
             let ObservationLanes {
                 expected: warning_expected,

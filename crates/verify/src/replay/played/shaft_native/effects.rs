@@ -178,7 +178,7 @@ fn due_lights(
         (before, after),
         (Some(Overlay::Opening), Overlay::Rumble { .. })
     ) || before == Some(Overlay::Hidden)
-        && super::super::finished(frame.previous)
+        && super::super::is_finished(frame.previous)
         && word(frame.previous, 0x099c)? == 0xe737
     {
         Ok(Some(lights(frame.previous)?))
