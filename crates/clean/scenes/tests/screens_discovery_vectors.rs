@@ -107,12 +107,31 @@ struct Vector {
     cut: Option<u32>,
 }
 
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+enum EggPhase {
+    Absent,
+    Closed,
+    Hatching,
+    Spent,
+}
+
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+enum BabyPhase {
+    Absent,
+    Inside,
+    Rising,
+    Hover,
+    Following,
+}
+
 #[derive(Deserialize, Default, Clone, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct Fields {
-    phase: Option<String>,
+    phase: Option<EggPhase>,
     hatch_age: Option<u16>,
-    baby_phase: Option<String>,
+    baby_phase: Option<BabyPhase>,
     draw: Option<DiscoveryOrder>,
     egg: Option<String>,
     baby: Option<String>,
@@ -195,7 +214,9 @@ impl DiscoveryRoom for SampleRoom {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-struct RoomFailure(&'static str);
+enum RoomFailure {
+    TurnFailed,
+}
 
 #[derive(Default)]
 struct FailingRoom {
@@ -208,7 +229,7 @@ impl DiscoveryRoom for FailingRoom {
 
     fn turn(&mut self) -> Result<RoomView, Self::Error> {
         self.work.push(RoomWork::Turn);
-        Err(RoomFailure("room turn failed"))
+        Err(RoomFailure::TurnFailed)
     }
 
     fn figures(&mut self) -> Self::Figures {
@@ -458,70 +479,57 @@ fn scene(rows: &SceneRows, names: &mut Names) -> DiscoveryScene {
 
 impl Fields {
     fn restore_egg(&self, shell: &ShellPictures) -> Egg {
-        let found = match self.phase.as_deref() {
-            None | Some("absent") => Some(Egg::Absent),
-            Some("closed") => Some(Egg::Waiting),
-            Some("hatching") => Some({
+        match self.phase.unwrap_or(EggPhase::Absent) {
+            EggPhase::Absent => Egg::Absent,
+            EggPhase::Closed => Egg::Waiting,
+            EggPhase::Hatching => {
                 let age = self.hatch_age.unwrap_or(0);
                 Egg::Hatching {
                     age,
                     show: cursor_at(&shell.hatch, age),
                 }
-            }),
-            Some("spent") => Some(Egg::Spent),
-            Some(_) => None,
-        };
-        assert_ne!(found, None, "unknown egg phase {:?}", self.phase);
-        found.expect("unknown egg phase")
+            }
+            EggPhase::Spent => Egg::Spent,
+        }
     }
 
-    fn baby_motion(&self) -> Result<Option<BabyMotion>, &str> {
+    fn baby_motion(&self) -> Option<BabyMotion> {
         let velocity = Pair {
             x: Speed(self.vx.unwrap_or(0)),
             y: Speed(self.vy.unwrap_or(0)),
         };
-        match self.baby_phase.as_deref() {
-            None | Some("absent") => Ok(None),
-            Some("inside") => Ok(Some(BabyMotion::Inside)),
-            Some("rising") => Ok(Some(BabyMotion::Rising {
+        match self.baby_phase? {
+            BabyPhase::Absent => None,
+            BabyPhase::Inside => Some(BabyMotion::Inside),
+            BabyPhase::Rising => Some(BabyMotion::Rising {
                 vertical: velocity.y,
                 slime: self.slime.unwrap_or(Slime::Clinging),
-            })),
-            Some("hover") => Ok(Some(BabyMotion::Hovering {
+            }),
+            BabyPhase::Hover => Some(BabyMotion::Hovering {
                 left: self.hover.unwrap_or(0),
-            })),
-            Some("following") => Ok(Some(BabyMotion::Following {
+            }),
+            BabyPhase::Following => Some(BabyMotion::Following {
                 velocity,
                 cry: self.cry.unwrap_or(0),
-            })),
-            Some(other) => Err(other),
+            }),
         }
     }
 
     fn restore_baby(&self, scene: &DiscoveryScene) -> Option<Hatchling> {
-        let found = self.baby_motion();
-        assert_eq!(
-            found.err(),
-            None,
-            "unknown baby phase {}",
-            self.baby_phase.as_deref().unwrap_or_default()
-        );
-        found
-            .expect("unknown baby phase")
-            .map(|movement| Hatchling {
-                place: Pair {
-                    x: match self.x {
-                        Some(x) => coord(x),
-                        None => scene.home.x,
-                    },
-                    y: match self.y {
-                        Some(y) => coord(y),
-                        None => scene.home.y,
-                    },
+        self.baby_motion().map(|movement| Hatchling {
+            place: Pair {
+                x: match self.x {
+                    Some(x) => coord(x),
+                    None => scene.home.x,
                 },
-                motion: movement,
-                pulse: restored_pulse(&scene.baby, self.baby_age),
-            })
+                y: match self.y {
+                    Some(y) => coord(y),
+                    None => scene.home.y,
+                },
+            },
+            motion: movement,
+            pulse: restored_pulse(&scene.baby, self.baby_age),
+        })
     }
 
     fn restore(&self, scene: &DiscoveryScene) -> DiscoveryState {
@@ -550,14 +558,14 @@ fn picture_of(drawings: &[DiscoveryDrawing], figure: Figure, names: &Names) -> S
     names.sprite_name(drawing.sprite)
 }
 
-const fn baby_phase(baby: Option<&Hatchling>) -> &'static str {
+const fn baby_phase(baby: Option<&Hatchling>) -> BabyPhase {
     match baby {
-        None => "absent",
+        None => BabyPhase::Absent,
         Some(Hatchling { motion, .. }) => match motion {
-            BabyMotion::Inside => "inside",
-            BabyMotion::Rising { .. } => "rising",
-            BabyMotion::Hovering { .. } => "hover",
-            BabyMotion::Following { .. } => "following",
+            BabyMotion::Inside => BabyPhase::Inside,
+            BabyMotion::Rising { .. } => BabyPhase::Rising,
+            BabyMotion::Hovering { .. } => BabyPhase::Hover,
+            BabyMotion::Following { .. } => BabyPhase::Following,
         },
     }
 }
@@ -583,14 +591,13 @@ struct CutObservation<'a> {
     drawings: &'a [DiscoveryDrawing],
 }
 
-fn egg_phase(egg: Egg) -> String {
+const fn egg_phase(egg: Egg) -> EggPhase {
     match egg {
-        Egg::Absent => "absent",
-        Egg::Waiting => "closed",
-        Egg::Hatching { .. } => "hatching",
-        Egg::Spent => "spent",
+        Egg::Absent => EggPhase::Absent,
+        Egg::Waiting => EggPhase::Closed,
+        Egg::Hatching { .. } => EggPhase::Hatching,
+        Egg::Spent => EggPhase::Spent,
     }
-    .to_owned()
 }
 
 const fn hatch_age(egg: Egg) -> Option<u16> {
@@ -638,7 +645,7 @@ fn observe(
     Fields {
         phase: Some(egg_phase(state.egg)),
         hatch_age: hatch_age(state.egg),
-        baby_phase: Some(baby_phase(state.baby.as_ref()).to_owned()),
+        baby_phase: Some(baby_phase(state.baby.as_ref())),
         draw: Some(state.order),
         egg: Some(picture_of(drawings, Figure::Shell, names)),
         baby: Some(picture_of(drawings, Figure::Baby, names)),
@@ -903,7 +910,6 @@ fn recorded_observation(vector: &Vector) -> Fields {
         baby_phase: vector
             .after
             .baby_phase
-            .clone()
             .or_else(|| implied_baby_phase(&vector.after)),
         ..vector.after.clone()
     }
@@ -989,17 +995,16 @@ fn snapshot_mismatches(expected: Fields, observed: &Fields) -> Vec<String> {
     mismatches(&snapshot_only, observed)
 }
 
-fn implied_baby_phase(observed: &Fields) -> Option<String> {
-    let phase = if observed.cry.is_some() || observed.vx.is_some() {
-        Some("following")
+fn implied_baby_phase(observed: &Fields) -> Option<BabyPhase> {
+    if observed.cry.is_some() || observed.vx.is_some() {
+        Some(BabyPhase::Following)
     } else if observed.slime.is_some() || observed.vy.is_some() {
-        Some("rising")
+        Some(BabyPhase::Rising)
     } else if observed.x.is_some() || observed.y.is_some() || observed.baby_age.is_some() {
-        Some("inside")
+        Some(BabyPhase::Inside)
     } else {
         None
-    };
-    phase.map(str::to_owned)
+    }
 }
 
 struct DiscoveryVectors {
@@ -1102,7 +1107,7 @@ fn failed_finished_start_preserves_the_incoming_snapshot() {
             end: CutEnd::Finished,
         },
     );
-    assert_eq!(result, Err(RoomFailure("room turn failed")));
+    assert_eq!(result, Err(RoomFailure::TurnFailed));
     assert_eq!(room.work, [RoomWork::Turn]);
 }
 
@@ -1123,7 +1128,7 @@ fn failed_last_room_turn_keeps_the_encounter_visible() {
             end: CutEnd::Finished,
         },
     );
-    assert_eq!(result, Err(RoomFailure("room turn failed")));
+    assert_eq!(result, Err(RoomFailure::TurnFailed));
     assert_ne!(before.order, DiscoveryOrder::Hidden);
     assert_eq!(room.work, [RoomWork::Turn]);
 }
