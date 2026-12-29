@@ -46,9 +46,14 @@ pub(crate) fn to_bytes<T: Serialize + ?Sized>(value: &T, format: Format) -> Resu
     let mut encoder = Encoder {
         out: Vec::new(),
         format,
+        counts: Vec::new(),
     };
     value.serialize(&mut encoder)?;
     Ok(encoder.out)
+}
+
+fn gone_length() -> Error {
+    Error::Custom(String::from("a length's place is gone"))
 }
 
 fn length_overflow() -> Error {
@@ -58,6 +63,7 @@ fn length_overflow() -> Error {
 struct Encoder {
     out: Vec<u8>,
     format: Format,
+    counts: Vec<Counted>,
 }
 
 impl Encoder {
@@ -74,47 +80,43 @@ impl Encoder {
     }
 }
 
-struct Counted<'e> {
-    encoder: &'e mut Encoder,
+struct Counted {
     at: usize,
     count: usize,
 }
 
-impl Counted<'_> {
-    fn start(encoder: &mut Encoder, len: Option<usize>) -> Result<Counted<'_>, Error> {
+impl Encoder {
+    fn start(&mut self, len: Option<usize>) -> Result<&mut Self, Error> {
         if let Some(known_len) = len {
-            let _ = encoder.format.length(known_len)?;
+            let _ = self.format.length(known_len)?;
         }
-        let at = encoder.out.len();
+        let at = self.out.len();
         let end = at
-            .checked_add(encoder.format.length_width())
+            .checked_add(self.format.length_width())
             .ok_or_else(length_overflow)?;
-        encoder.out.resize(end, 0);
-        Ok(Counted {
-            encoder,
-            at,
-            count: 0,
-        })
+        self.out.resize(end, 0);
+        self.counts.push(Counted { at, count: 0 });
+        Ok(self)
     }
 
     fn element<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), Error> {
-        self.count = self.count.checked_add(1).ok_or_else(length_overflow)?;
-        self.encoder.field(value)
+        let Counted { at, count } = self.counts.pop().ok_or_else(gone_length)?;
+        let counted = Counted {
+            at,
+            count: count.checked_add(1).ok_or_else(length_overflow)?,
+        };
+        self.counts.push(counted);
+        self.field(value)
     }
 
-    fn end(self) -> Result<(), Error> {
-        let format = self.encoder.format;
-        let len = format.length(self.count)?;
+    fn end_counted(&mut self) -> Result<(), Error> {
+        let Counted { at, count } = self.counts.pop().ok_or_else(gone_length)?;
+        let len = self.format.length(count)?;
         let length_bytes = len.bytes();
-        let end = self
-            .at
+        let end = at
             .checked_add(length_bytes.len())
             .ok_or_else(length_overflow)?;
-        let slot = self
-            .encoder
-            .out
-            .get_mut(self.at..end)
-            .ok_or_else(|| Error::Custom(String::from("a length's place is gone")))?;
+        let slot = self.out.get_mut(at..end).ok_or_else(gone_length)?;
         slot.copy_from_slice(length_bytes);
         Ok(())
     }
@@ -129,14 +131,14 @@ macro_rules! encode_le {
     )*};
 }
 
-impl<'e> ser::Serializer for &'e mut Encoder {
+impl ser::Serializer for &mut Encoder {
     type Ok = ();
     type Error = Error;
-    type SerializeSeq = Counted<'e>;
+    type SerializeSeq = Self;
     type SerializeTuple = Self;
     type SerializeTupleStruct = Self;
     type SerializeTupleVariant = Self;
-    type SerializeMap = Counted<'e>;
+    type SerializeMap = Self;
     type SerializeStruct = Self;
     type SerializeStructVariant = Self;
 
@@ -216,8 +218,8 @@ impl<'e> ser::Serializer for &'e mut Encoder {
         value.serialize(self)
     }
 
-    fn serialize_seq(self, len: Option<usize>) -> Result<Counted<'e>, Error> {
-        Counted::start(self, len)
+    fn serialize_seq(self, len: Option<usize>) -> Result<Self, Error> {
+        self.start(len)
     }
 
     fn serialize_tuple(self, _len: usize) -> Result<Self, Error> {
@@ -239,8 +241,8 @@ impl<'e> ser::Serializer for &'e mut Encoder {
         Ok(self)
     }
 
-    fn serialize_map(self, len: Option<usize>) -> Result<Counted<'e>, Error> {
-        Counted::start(self, len)
+    fn serialize_map(self, len: Option<usize>) -> Result<Self, Error> {
+        self.start(len)
     }
 
     fn serialize_struct(self, _name: &str, _len: usize) -> Result<Self, Error> {
@@ -263,7 +265,7 @@ impl<'e> ser::Serializer for &'e mut Encoder {
     }
 }
 
-impl ser::SerializeSeq for Counted<'_> {
+impl ser::SerializeSeq for &mut Encoder {
     type Ok = ();
     type Error = Error;
 
@@ -272,11 +274,11 @@ impl ser::SerializeSeq for Counted<'_> {
     }
 
     fn end(self) -> Result<(), Error> {
-        Counted::end(self)
+        self.end_counted()
     }
 }
 
-impl ser::SerializeMap for Counted<'_> {
+impl ser::SerializeMap for &mut Encoder {
     type Ok = ();
     type Error = Error;
 
@@ -285,11 +287,11 @@ impl ser::SerializeMap for Counted<'_> {
     }
 
     fn serialize_value<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), Error> {
-        self.encoder.field(value)
+        self.field(value)
     }
 
     fn end(self) -> Result<(), Error> {
-        Counted::end(self)
+        self.end_counted()
     }
 }
 
