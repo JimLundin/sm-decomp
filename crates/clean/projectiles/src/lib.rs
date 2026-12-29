@@ -108,8 +108,8 @@ impl BeamSpeed {
         self.0.is_negative()
     }
 
-    const fn accelerated(self, acceleration: Self, axis: i16) -> Self {
-        Self(self.0.wrapping_add(acceleration.0.wrapping_mul(axis)))
+    const fn accelerated(self, Self(acceleration): Self, axis: i16) -> Self {
+        Self(self.0.wrapping_add(acceleration.wrapping_mul(axis)))
     }
 
     const fn with_inheritance(self, motion: u16) -> Self {
