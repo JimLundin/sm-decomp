@@ -3488,8 +3488,7 @@ fn ordinary_call_delivers_outputs_and_comparison_checks_transport_fields() {
         .iter()
         .find(|v| v.id == "C-output-spin-soft")
         .unwrap();
-    let content = vector.checked();
-    let step = step_of(&content);
+    let step = step_of(&vector.checked());
     let end = vector.next_pose.as_ref().map(PoseTable::sized);
     let known = [
         vector.pose.sized(),
@@ -3520,22 +3519,30 @@ fn ordinary_call_delivers_outputs_and_comparison_checks_transport_fields() {
         ))
         .unwrap();
     let outcome = samus.react(moves, None).unwrap();
-    let saved = toml::to_string(&samus).unwrap();
+    check_restores(&samus);
+    check_delivered(&vector.after, &outcome);
+}
+
+fn check_restores(samus: &Samus) {
+    let saved = toml::to_string(samus).unwrap();
     let restored: Samus = toml::from_str(&saved).unwrap();
-    assert_eq!(restored, samus);
+    assert_eq!(&restored, samus);
+}
+
+fn check_delivered(after: &After, outcome: &Outcome) {
     let next_firing = TravelledDistances {
         travels: outcome.travelled,
     };
     assert_eq!(next_firing.travels, outcome.travelled);
     assert_eq!(
-        compared_new_outputs(&vector.after, &outcome)
+        compared_new_outputs(after, outcome)
             .into_iter()
             .find_map(|compared| compared.mismatch(None)),
         None
     );
     let requests = &outcome.touchdown_requests;
     let mismatched_requests =
-        |offers: &[EffectOffer]| compared_touchdown_requests(&vector.after, offers).mismatch(None);
+        |offers: &[EffectOffer]| compared_touchdown_requests(after, offers).mismatch(None);
     for (index, offer) in requests.iter().copied().enumerate() {
         let wrong_cue = requests_with_replacement(
             requests,
@@ -3554,6 +3561,10 @@ fn ordinary_call_delivers_outputs_and_comparison_checks_transport_fields() {
             "wrong occasion must fail"
         );
     }
+    check_transport(outcome);
+}
+
+fn check_transport(outcome: &Outcome) {
     let &later_request = outcome
         .touchdown_requests
         .first()
@@ -3561,7 +3572,10 @@ fn ordinary_call_delivers_outputs_and_comparison_checks_transport_fields() {
     let mut transport = outcome.touchdown_requests.clone();
     transport.push(later_request);
     assert_eq!(transport.first(), transport.last());
-    assert_eq!(transport.len(), outcome.touchdown_requests.len() + 1);
+    assert_eq!(
+        transport.len(),
+        outcome.touchdown_requests.len().strict_add(1)
+    );
     assert_eq!(outcome.touchdown_graphics, TouchdownGraphics::Published);
     assert_ne!(outcome.floor_response, None);
 }
