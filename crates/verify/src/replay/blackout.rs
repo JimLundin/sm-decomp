@@ -262,7 +262,7 @@ pub(crate) fn elevator_room(record: &oracle_record::FrameRecord) -> Result<Room,
 
 const FINAL_ROOM_WAIT: u32 = 0x0080_82ce;
 
-pub(crate) fn final_room_overrun(
+pub(crate) fn is_final_room_overrun(
     previous: &oracle_record::FrameRecord,
     current: &oracle_record::FrameRecord,
 ) -> bool {
