@@ -180,19 +180,19 @@ impl Selection {
             ..
         } = turn;
         let shaft = witnesses.shaft()?;
-        if !shaft.actors(place) {
-            return Err(data_failure(Some(cut), "shaft picture actor trace"));
-        }
-        let writers = witnesses.room_video()?;
-        let elevator = if !shaft.elevator.contains(place)
-            || !matches!(word(previous, 0x0998)?, 32 | 33)
-            || !matches!(word(current, 0x0998)?, 32 | 33)
-        {
-            ElevatorCut::Ordinary
-        } else if crate::replay::blackout::final_room_overrun(previous, current) {
-            ElevatorCut::Suspended
+        (if shaft.actors(place) {
+            Ok(())
         } else {
-            ElevatorCut::Locked
+            Err(data_failure(Some(cut), "shaft picture actor trace"))
+        })?;
+        let writers = witnesses.room_video()?;
+        let elevator = if shaft.elevator.contains(place)
+            && matches!(word(previous, 0x0998)?, 32 | 33)
+            && matches!(word(current, 0x0998)?, 32 | 33)
+        {
+            held_elevator(previous, current)
+        } else {
+            ElevatorCut::Ordinary
         };
         Ok(Self {
             writer: writers.picture(place).copied(),
@@ -204,6 +204,14 @@ impl Selection {
     }
 }
 
+fn held_elevator(previous: &FrameRecord, current: &FrameRecord) -> ElevatorCut {
+    if crate::replay::blackout::final_room_overrun(previous, current) {
+        ElevatorCut::Suspended
+    } else {
+        ElevatorCut::Locked
+    }
+}
+
 fn picture(
     videos: PictureVideos<'_>,
     turn: &Turn<'_>,
@@ -212,12 +220,6 @@ fn picture(
 ) -> Result<PictureRead<Vec<Observation>>, Outcome> {
     let &Turn { current, cut, .. } = turn;
     let video = &videos.produced.video;
-    let pending = |name: &str, slots: Range<usize>| {
-        DrawComparison::at(videos, turn, Lane::Prepared)?.compare(cut, name, slots)
-    };
-    let published = |name: &str, slots: Range<usize>| {
-        DrawComparison::at(videos, turn, Lane::Published)?.compare(cut, name, slots)
-    };
     let prefix = usize::from(selected.prepared_prefix);
     let observations = match (selected.writer, selected.elevator) {
         (Some(Picture::Prepare), _) => {
@@ -228,7 +230,11 @@ fn picture(
             } else {
                 Err(difference(cut, "shaft-picture.pending-cursor"))
             })?;
-            Vec::from([pending("shaft-picture.prepared-prefix", 0..prefix)?])
+            Vec::from([DrawComparison::at(videos, turn, Lane::Prepared)?.compare(
+                turn.cut,
+                "shaft-picture.prepared-prefix",
+                0..prefix,
+            )?])
         }
         (Some(Picture::Publish), _) => {
             (if video.batch.sprites.count() == 0 {
@@ -236,26 +242,38 @@ fn picture(
             } else {
                 Err(difference(cut, "shaft-picture.consumed-cursor"))
             })?;
-            Vec::from([published("shaft-picture.published-prefix", 0..prefix)?])
+            Vec::from([DrawComparison::at(videos, turn, Lane::Published)?.compare(
+                turn.cut,
+                "shaft-picture.published-prefix",
+                0..prefix,
+            )?])
         }
         (Some(Picture::FirstEffect { lane, slot }), _) => {
             let first = usize::from(slot);
             let span = first..first.saturating_add(1);
             Vec::from([match lane {
-                Lane::Prepared => pending("shaft-picture.pending-first-effect", span)?,
-                Lane::Published => published("shaft-picture.published-first-effect", span)?,
+                Lane::Prepared => DrawComparison::at(videos, turn, Lane::Prepared)?.compare(
+                    turn.cut,
+                    "shaft-picture.pending-first-effect",
+                    span,
+                )?,
+                Lane::Published => DrawComparison::at(videos, turn, Lane::Published)?.compare(
+                    turn.cut,
+                    "shaft-picture.published-first-effect",
+                    span,
+                )?,
             }])
         }
         (Some(Picture::Overlay { slot }), _) => {
             let first = usize::from(slot);
-            Vec::from([pending(
+            Vec::from([DrawComparison::at(videos, turn, Lane::Prepared)?.compare(
+                turn.cut,
                 "shaft-picture.overlay-after-effects",
                 first..first.saturating_add(usize::from(selected.overlay_pieces)),
             )?])
         }
         (None, ElevatorCut::Locked | ElevatorCut::Suspended) => {
-            let observations =
-                locked_picture(selected.locked_prefix, retained, pending, published)?;
+            let observations = locked_picture(selected.locked_prefix, retained, videos, turn)?;
             (if selected.elevator != ElevatorCut::Suspended
                 || word(current, 0x0590)? == video.batch.sprites.count().saturating_mul(4)
             {
@@ -282,17 +300,33 @@ struct PictureRead<T> {
 fn locked_picture(
     prefix: usize,
     retained: usize,
-    pending: impl Fn(&str, Range<usize>) -> Result<PictureRead<Observation>, Outcome>,
-    published: impl Fn(&str, Range<usize>) -> Result<PictureRead<Observation>, Outcome>,
+    videos: PictureVideos<'_>,
+    turn: &Turn<'_>,
 ) -> Result<Vec<PictureRead<Observation>>, Outcome> {
     let locked = [
-        pending("shaft-picture.pending-locked-prefix", 0..prefix)?,
-        published("shaft-picture.published-locked-prefix", 0..prefix)?,
+        DrawComparison::at(videos, turn, Lane::Prepared)?.compare(
+            turn.cut,
+            "shaft-picture.pending-locked-prefix",
+            0..prefix,
+        )?,
+        DrawComparison::at(videos, turn, Lane::Published)?.compare(
+            turn.cut,
+            "shaft-picture.published-locked-prefix",
+            0..prefix,
+        )?,
     ];
     let mounted = if retained > prefix {
         Some([
-            pending("mounted-vent.pending-oam", prefix..retained)?,
-            published("mounted-vent.published-oam", prefix..retained)?,
+            DrawComparison::at(videos, turn, Lane::Prepared)?.compare(
+                turn.cut,
+                "mounted-vent.pending-oam",
+                prefix..retained,
+            )?,
+            DrawComparison::at(videos, turn, Lane::Published)?.compare(
+                turn.cut,
+                "mounted-vent.published-oam",
+                prefix..retained,
+            )?,
         ])
     } else {
         None
@@ -335,10 +369,9 @@ pub(in crate::replay::played) fn check_vent_offers(
             Err(difference(turn.cut, "ceres.station.mounted-vent-offers"))
         })?;
     }
-    if offered.next().is_none() {
-        Ok(())
-    } else {
-        Err(difference(turn.cut, "ceres.station.mounted-vent-offers"))
+    match offered.next() {
+        None => Ok(()),
+        Some(_) => Err(difference(turn.cut, "ceres.station.mounted-vent-offers")),
     }
 }
 
@@ -436,8 +469,8 @@ fn platform_tiles(
         .memory
         .vram
         .as_slice()
-        .get(usize::from(start.0)..)
-        .and_then(<[u16]>::first_chunk::<4>)
+        .get(usize::from(start.address())..)
+        .and_then(|cells| cells.first_chunk::<4>())
         .ok_or_else(|| data_failure(None, "shaft platform cells"))?;
     Ok(cells.map(|word| data::assets::shaft::PlatformTile(word.to_le_bytes()[0])))
 }
