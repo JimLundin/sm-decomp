@@ -50,13 +50,11 @@ impl Authored {
 
     pub(crate) fn check(&self) -> Vec<String> {
         match self {
-            Self::AuthoredDoor(row) => row.check_contacts(unobserved),
+            Self::AuthoredDoor(row) => row.check_contacts(),
             Self::AuthoredTerrain(row) => row.check(),
         }
     }
 }
-
-const fn unobserved(_: &[DoorContact], _: &TransitionRow) {}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -475,10 +473,7 @@ impl DoorsRow {
         }
     }
 
-    pub(crate) fn check_contacts(
-        &self,
-        mut observe: impl FnMut(&[DoorContact], &TransitionRow),
-    ) -> Vec<String> {
+    pub(crate) fn check_contacts(&self) -> Vec<String> {
         let mut run = DoorRun {
             row: self,
             content: self.content(),
@@ -493,7 +488,7 @@ impl DoorsRow {
         let staged: Vec<String> = self
             .stage
             .iter()
-            .flat_map(|stage| run.stage(stage, &mut observe))
+            .flat_map(|stage| run.stage(stage))
             .collect();
         first.into_iter().chain(staged).collect()
     }
@@ -521,11 +516,6 @@ impl RedirectRow {
     }
 }
 
-struct CheckedApproach {
-    contacts: Vec<DoorContact>,
-    differences: Vec<String>,
-}
-
 struct DoorRun<'r> {
     row: &'r DoorsRow,
     content: RoomContent,
@@ -545,11 +535,7 @@ impl DoorRun<'_> {
         .unwrap()
     }
 
-    fn stage(
-        &mut self,
-        stage: &DoorStage,
-        observe: &mut impl FnMut(&[DoorContact], &TransitionRow),
-    ) -> Vec<String> {
+    fn stage(&mut self, stage: &DoorStage) -> Vec<String> {
         self.edit(stage);
         let fresh = self.refresh(stage);
         self.settle(stage);
@@ -560,22 +546,17 @@ impl DoorRun<'_> {
             .map(|room| world(&room.cells, &room.content));
         let worlds: Vec<String> = core::iter::once(edited)
             .chain(restored)
-            .flat_map(|active_world| self.in_world(&active_world, stage, observe))
+            .flat_map(|active_world| self.in_world(&active_world, stage))
             .collect();
         fresh.into_iter().chain(worlds).collect()
     }
 
-    fn in_world(
-        &self,
-        active_world: &RoomWorld<'_>,
-        stage: &DoorStage,
-        observe: &mut impl FnMut(&[DoorContact], &TransitionRow),
-    ) -> Vec<String> {
+    fn in_world(&self, active_world: &RoomWorld<'_>, stage: &DoorStage) -> Vec<String> {
         let contacts = self.row.contacts(active_world, &self.expected);
         let approaches = stage
             .transition
             .iter()
-            .flat_map(|row| self.approach(active_world, row, observe));
+            .flat_map(|row| self.approach(active_world, row));
         contacts.into_iter().chain(approaches).collect()
     }
 
@@ -619,21 +600,7 @@ impl DoorRun<'_> {
         }
     }
 
-    fn approach(
-        &self,
-        live: &RoomWorld<'_>,
-        row: &TransitionRow,
-        observe: &mut impl FnMut(&[DoorContact], &TransitionRow),
-    ) -> Vec<String> {
-        let CheckedApproach {
-            contacts,
-            differences,
-        } = self.check_approach(live, row);
-        observe(&contacts, row);
-        differences
-    }
-
-    fn check_approach(&self, live: &RoomWorld, row: &TransitionRow) -> CheckedApproach {
+    fn approach(&self, live: &RoomWorld, row: &TransitionRow) -> Vec<String> {
         let approach = self
             .row
             .approaches
@@ -655,10 +622,7 @@ impl DoorRun<'_> {
             &actual,
             &expected,
         );
-        CheckedApproach {
-            contacts: actual,
-            differences: reached.into_iter().chain(ordered).collect(),
-        }
+        reached.into_iter().chain(ordered).collect()
     }
 
     fn answer_at(&self, at: VectorPoint<u16>) -> Option<&ContactRow> {
