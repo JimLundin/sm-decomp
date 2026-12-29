@@ -12,7 +12,7 @@ const SOLID_CONTACT: WramWord = WramWord {
 };
 
 pub(crate) fn seed(wram: &[u8], content: &appearance::Content) -> Result<player::State, Outcome> {
-    let (appearance, figure) = appearance::owner(wram, content)?;
+    let appearance::OwnedAppearance { appearance, figure } = appearance::owner(wram, content)?;
     Ok(player::State {
         movement: movement::seed(wram)?,
         last_draw_jump: last_draw(wram)?,

@@ -72,7 +72,7 @@ fn native_fields(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
     let native_walls = walls
         .into_iter()
         .flatten()
-        .map(|(side, at)| WallSighting { side, at });
+        .map(|ceres::PlacedWall { side, at }| WallSighting { side, at });
     fields.extend(wall_fields(native_walls)?);
     fields.push(Observation::encoded(
         "ridley.retreat.bound",

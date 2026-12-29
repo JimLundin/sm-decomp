@@ -299,12 +299,17 @@ const fn is_standing_row(
     )
 }
 
-pub(crate) fn owner(
-    wram: &[u8],
-    content: &Content,
-) -> Result<(Appearance, player::appearance::Figure), Outcome> {
+pub(crate) struct OwnedAppearance {
+    pub(crate) appearance: Appearance,
+    pub(crate) figure: player::appearance::Figure,
+}
+
+pub(crate) fn owner(wram: &[u8], content: &Content) -> Result<OwnedAppearance, Outcome> {
     let imported = content.drawn(wram)?;
-    Ok((whole(wram, content, imported)?, imported.figure))
+    Ok(OwnedAppearance {
+        appearance: whole(wram, content, imported)?,
+        figure: imported.figure,
+    })
 }
 
 pub(crate) fn animation_owner(wram: &[u8], content: &Content) -> Result<DrawnAnimation, Outcome> {

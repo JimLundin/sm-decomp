@@ -155,16 +155,21 @@ pub(super) fn position(wram: &[u8], slot: Slot) -> Result<Pair<types::Px>, Outco
     })
 }
 
-pub(crate) fn placed_wall(
-    wram: &[u8],
-    slot: Slot,
-) -> Result<Option<(Side, Pair<types::Px>)>, Outcome> {
+pub(crate) struct PlacedWall {
+    pub(crate) side: Side,
+    pub(crate) at: Pair<types::Px>,
+}
+
+pub(crate) fn placed_wall(wram: &[u8], slot: Slot) -> Result<Option<PlacedWall>, Outcome> {
     let variant = identity(wram, slot)?;
     Ok(
         if matches!(variant, DoorVariant::WallLeft | DoorVariant::WallRight)
             && phase(wram, slot, variant)? == Phase::Placed
         {
-            Some((variant.facing(), position(wram, slot)?))
+            Some(PlacedWall {
+                side: variant.facing(),
+                at: position(wram, slot)?,
+            })
         } else {
             None
         },
