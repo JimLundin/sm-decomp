@@ -38,7 +38,7 @@ enum Case {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DrawingCase {
-    look: (Facing, u8),
+    look: LookRow,
     centre: [i32; 2],
     pivot: [i32; 2],
     camera: [i32; 2],
@@ -54,13 +54,27 @@ struct DrawingCase {
 }
 
 #[derive(Clone, Copy, Deserialize)]
+struct LookRow {
+    facing: Facing,
+    step: u8,
+}
+
+#[derive(Clone, Copy, Deserialize)]
 enum Size {
     Small,
     Large,
 }
 
 #[derive(Clone, Deserialize)]
-struct Piece(i32, i32, u16, u8, Size, u8, Flip);
+struct Piece {
+    x: i32,
+    y: i32,
+    tile: u16,
+    palette: u8,
+    size: Size,
+    priority: u8,
+    flip: Flip,
+}
 
 #[derive(Clone, Deserialize)]
 #[serde(from = "Piece")]
@@ -70,7 +84,17 @@ struct PlacedPiece {
 }
 
 impl From<Piece> for PlacedPiece {
-    fn from(Piece(x, y, tile, palette, size, priority, flip): Piece) -> Self {
+    fn from(
+        Piece {
+            x,
+            y,
+            tile,
+            palette,
+            size,
+            priority,
+            flip,
+        }: Piece,
+    ) -> Self {
         Self {
             offset: Pair { x, y },
             style: ObjectStyle {
@@ -140,20 +164,12 @@ const IDENTITY_PROJECTION: ElevatorProjection = ElevatorProjection {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct OutsidePoseCase {
-    declined_poses: Vec<(Body, Action, Facing, Aim, Gun, Legs)>,
+    declined_poses: Vec<Pose>,
 }
 
 impl OutsidePoseCase {
     fn check(&self, id: &str, art: &ElevatorArt<&str>) {
-        for &(body, action, facing, aim, gun, legs) in &self.declined_poses {
-            let pose = Pose {
-                body,
-                action,
-                facing,
-                aim,
-                gun,
-                legs,
-            };
+        for &pose in &self.declined_poses {
             let drawing = ElevatorDrawing::Locked {
                 pose,
                 step: Step(0),
@@ -171,12 +187,12 @@ impl OutsidePoseCase {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct MissingStepCase {
-    missing_looks: Vec<(Facing, u8)>,
+    missing_looks: Vec<LookRow>,
 }
 
 impl MissingStepCase {
     fn check(&self, id: &str, art: &ElevatorArt<&str>) {
-        for &(facing, step) in &self.missing_looks {
+        for &LookRow { facing, step } in &self.missing_looks {
             let drawing = standing_drawing(facing, step, IDENTITY_PROJECTION);
             let look = StandingLook {
                 side: standing_side(facing),
@@ -192,20 +208,24 @@ impl MissingStepCase {
 }
 
 fn half<'a>(pieces: &[PlacedPiece], rows: &'a [String]) -> BodyHalf<&'a str> {
-    let (first, second) = match rows {
-        [first] => Some((first.as_str(), None)),
-        [first, second] => Some((first.as_str(), Some(second.as_str()))),
+    let objects = pieces
+        .iter()
+        .map(|piece| piece.object(piece.offset))
+        .collect();
+    match rows {
+        [first] => Some(BodyHalf {
+            pieces: objects,
+            first_strip: first.as_str(),
+            second_strip: None,
+        }),
+        [first, second] => Some(BodyHalf {
+            pieces: objects,
+            first_strip: first.as_str(),
+            second_strip: Some(second.as_str()),
+        }),
         _ => None,
     }
-    .expect("expected one or two strips for a body half");
-    BodyHalf {
-        pieces: pieces
-            .iter()
-            .map(|piece| piece.object(piece.offset))
-            .collect(),
-        first_strip: first,
-        second_strip: second,
-    }
+    .expect("expected one or two strips for a body half")
 }
 
 fn standing_drawing(facing: Facing, step: u8, projection: ElevatorProjection) -> ElevatorDrawing {
@@ -232,7 +252,7 @@ fn art(vectors: &vector_file::NonEmpty<ElevatorVector>) -> ElevatorArt<&str> {
         }
     });
     for case in drawings {
-        let (facing, step) = case.look;
+        let LookRow { facing, step } = case.look;
         let pose = match standing_side(facing) {
             Side::Left => &mut art.left,
             Side::Right => &mut art.right,
@@ -266,7 +286,7 @@ impl DrawingCase {
             ScreenPoint(pair(self.origin.map(i64::from))),
             "{id}: origin"
         );
-        let (facing, step) = self.look;
+        let LookRow { facing, step } = self.look;
         let output = elevator_standing_picture(standing_drawing(facing, step, projection), art)
             .expect(id)
             .expect("new body work");
@@ -451,7 +471,7 @@ struct RecordedCut {
     #[serde(default)]
     suspended: DrawingPass,
     #[serde(rename = "look")]
-    _look: (Facing, u8),
+    _look: LookRow,
     #[serde(rename = "centre")]
     _centre: [i32; 2],
     #[serde(rename = "origin")]
@@ -464,30 +484,32 @@ struct RecordedCut {
 fn elevator_body_vectors() {
     let AppearanceVectors { file, .. } = read_file();
     let art = art(&file.elevator_body);
-    let mut checked = 0;
-    let mut observation_only = 0;
     for vector in &file.elevator_body {
-        let id = format!("{} ({})", vector.id, vector.source);
-        match &vector.case {
-            Case::Drawing(case) => case.check(&id, &art),
-            Case::OutsidePose(case) => case.check(&id, &art),
-            Case::MissingStep(case) => case.check(&id, &art),
-            Case::Interrupted(case) => case.check(&id),
-            Case::Recorded(case) if case.suspended == DrawingPass::Suspended => {
-                assert_eq!(
-                    elevator_standing_picture(ElevatorDrawing::NoNewDrawing, &art),
-                    Ok(None),
-                    "{id}: no submission"
-                );
-            }
-            Case::Recorded(_) => {
-                observation_only += 1;
-                continue;
-            }
-        }
-        checked += 1;
+        check_vector(vector, &art);
     }
-    assert_eq!(checked + observation_only, file.elevator_body.len());
+}
+
+fn check_vector(vector: &ElevatorVector, art: &ElevatorArt<&str>) {
+    let id = format!("{} ({})", vector.id, vector.source);
+    match &vector.case {
+        Case::Drawing(case) => case.check(&id, art),
+        Case::OutsidePose(case) => case.check(&id, art),
+        Case::MissingStep(case) => case.check(&id, art),
+        Case::Interrupted(case) => case.check(&id),
+        Case::Recorded(case) => case.check(&id, art),
+    }
+}
+
+impl RecordedCut {
+    fn check(&self, id: &str, art: &ElevatorArt<&str>) {
+        if self.suspended == DrawingPass::Suspended {
+            assert_eq!(
+                elevator_standing_picture(ElevatorDrawing::NoNewDrawing, art),
+                Ok(None),
+                "{id}: no submission"
+            );
+        }
+    }
 }
 
 #[test]
