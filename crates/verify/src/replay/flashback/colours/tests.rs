@@ -17,21 +17,19 @@ fn sprite_table(first: [u8; 4], second: [u8; 4], high_first: u8) -> Box<[u8]> {
         .collect()
 }
 
-#[test]
-fn colour_selection_follows_displayed_pixels_and_object_rows() {
+const ROW_SEVEN: u8 = 0b0000_1110;
+const ROW_SIX: u8 = 0b0000_1100;
+const COVERED: [u8; 4] = [0, 0, 0, ROW_SIX];
+const SHOWN_BLUE: usize = 242;
+
+fn flash_frame(first: [u8; 4], high_first: u8) -> FrameRecord {
     const SIZE_8_AND_16: u8 = 0;
-    const ROW_SEVEN: u8 = 0b0000_1110;
-    const ROW_SIX: u8 = 0b0000_1100;
-    const AT_LEFT_EDGE: [u8; 4] = [255, 0, 0, ROW_SEVEN];
-    const COVERED: [u8; 4] = [0, 0, 0, ROW_SIX];
-    const HIGH_X_FIRST: u8 = 1;
-    const SHOWN_BLUE: usize = 242;
     const TILE_WORDS: usize = super::super::super::sprites::TILE_WORDS;
     let vram = once(0b0100_0000_1000_0000).chain(repeat_n(0, TILE_WORDS - 1));
     let cgram = repeat_n(0, FLASH_CGRAM)
         .chain([9, 11, 0x8007])
         .chain(repeat_n(0, ROW_COLOURS - 3));
-    let native = FrameRecord {
+    FrameRecord {
         index: 0,
         video_frame: 0,
         pad: Pad::default(),
@@ -43,7 +41,7 @@ fn colour_selection_follows_displayed_pixels_and_object_rows() {
         wram: Vec::new().into_boxed_slice(),
         vram: vram.collect(),
         cgram: cgram.collect(),
-        oam: sprite_table(AT_LEFT_EDGE, COVERED, HIGH_X_FIRST),
+        oam: sprite_table(first, COVERED, high_first),
         sram: Vec::new().into_boxed_slice(),
         ppu: PpuRegisters {
             obsel: SIZE_8_AND_16,
@@ -51,15 +49,25 @@ fn colour_selection_follows_displayed_pixels_and_object_rows() {
         },
         apu_log: Vec::new(),
         hits: Vec::new(),
-    };
-    let expected_colour = Colour::new(7).unwrap();
-    let palette = Palette(std::array::from_fn(|slot| {
+    }
+}
+
+fn shown_blue(colour: Colour) -> Palette {
+    Palette(std::array::from_fn(|slot| {
         if slot == SHOWN_BLUE {
-            expected_colour
+            colour
         } else {
             Colour::BLACK
         }
-    }));
+    }))
+}
+
+#[test]
+fn colour_selection_follows_displayed_pixels_and_object_rows() {
+    const AT_LEFT_EDGE: [u8; 4] = [255, 0, 0, ROW_SEVEN];
+    const HIGH_X_FIRST: u8 = 1;
+    let native = flash_frame(AT_LEFT_EDGE, HIGH_X_FIRST);
+    let palette = shown_blue(Colour::new(7).unwrap());
     let reached = Reached::read(&native).unwrap();
     let recorded = reached.recorded(&native, FIELD).unwrap();
     assert_eq!(recorded.bytes, [4, 0, 7, 0]);

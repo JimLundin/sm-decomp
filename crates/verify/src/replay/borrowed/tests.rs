@@ -38,19 +38,36 @@ fn qualifications_can_change_without_supplying_an_input() {
     assert_eq!(moved.validate(), Err(IndexFault::InvalidCase(moved.id)),);
 }
 
+fn phases(text: &str) -> Option<Vec<String>> {
+    let index = Index::parse(text).ok()?;
+    Some(
+        index
+            .cases
+            .iter()
+            .filter(|case| case.inputs == InputProvider::NativeFrameInputs)
+            .flat_map(|case| case.borrowed.iter().map(|input| input.phase.clone()))
+            .collect(),
+    )
+}
+
+fn per_field_audio(name: &str, table: &str) -> String {
+    if name == AUDIO_OPERATION {
+        table.replacen("phase = \"per frame\"", "phase = \"per field\"", 1)
+    } else {
+        table.to_owned()
+    }
+}
+
+fn without_audio(name: &str, table: &str) -> Option<String> {
+    if name == AUDIO_OPERATION {
+        None
+    } else {
+        Some(table.to_owned())
+    }
+}
+
 #[test]
 fn a_case_borrows_what_its_own_index_defines() {
-    let phases = |text: &str| -> Option<Vec<String>> {
-        let index = Index::parse(text).ok()?;
-        Some(
-            index
-                .cases
-                .iter()
-                .filter(|case| case.inputs == InputProvider::NativeFrameInputs)
-                .flat_map(|case| case.borrowed.iter().map(|input| input.phase.clone()))
-                .collect(),
-        )
-    };
     let committed = phases(INDEX).unwrap();
     assert_ne!(
         committed.iter().position(|phase| phase == "per frame"),
@@ -62,13 +79,7 @@ fn a_case_borrows_what_its_own_index_defines() {
         index_with_operations_edited(|_, table| Some(table.to_owned())),
         INDEX
     );
-    let other = index_with_operations_edited(|name, table| {
-        Some(if name == AUDIO_OPERATION {
-            table.replacen("phase = \"per frame\"", "phase = \"per field\"", 1)
-        } else {
-            table.to_owned()
-        })
-    });
+    let other = index_with_operations_edited(|name, table| Some(per_field_audio(name, table)));
     let selected = phases(&other).unwrap();
     assert_eq!(selected.len(), committed.len());
     assert_ne!(
@@ -82,13 +93,7 @@ fn a_case_borrows_what_its_own_index_defines() {
         "the selected phases must not include \"per frame\""
     );
 
-    let undefined = index_with_operations_edited(|name, table| {
-        if name == AUDIO_OPERATION {
-            None
-        } else {
-            Some(table.to_owned())
-        }
-    });
+    let undefined = index_with_operations_edited(without_audio);
     assert_ne!(
         Index::parse(&undefined).err(),
         None,
@@ -101,15 +106,18 @@ fn a_case_borrows_what_its_own_index_defines() {
     );
 }
 
+const AUDIO_INPUT: &str = r#"dependency = "audio.offers-and-cadence"
+provider = "pinned-native-capture"
+phase = "per frame""#;
+
+fn published(fields: &str) -> String {
+    INDEX.replacen(AUDIO_REFERENCE, &format!("{AUDIO_INPUT}\n{fields}"), 1)
+}
+
 #[test]
 fn borrowed_field_sets_ignore_order_and_refuse_duplicates() {
     const DUPLICATE: &str = r#"fields = ["frame.offers", "frame.offers"]"#;
     const UNRELATED: &str = r#"fields = ["frame.offers", "other"]"#;
-    const AUDIO_INPUT: &str = r#"dependency = "audio.offers-and-cadence"
-provider = "pinned-native-capture"
-phase = "per frame""#;
-    let published =
-        |fields| INDEX.replacen(AUDIO_REFERENCE, &format!("{AUDIO_INPUT}\n{fields}"), 1);
 
     assert_valid(&published(REVERSED_FIELDS));
     assert_invalid_audio(&published(UNRELATED));
