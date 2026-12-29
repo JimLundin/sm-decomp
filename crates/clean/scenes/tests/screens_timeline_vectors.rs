@@ -599,15 +599,25 @@ fn resumed(vector: &Vector, completed: &BTreeMap<String, Fixture>) -> Fixture {
 }
 
 fn opportunities(vector: &Vector, fixture: &mut Fixture) -> Vec<MusicRequest> {
-    let mut offered = Vec::new();
-    for (index, work) in vector.opportunities.iter().enumerate() {
-        let music = fixture.advance(vector, work);
-        if vector.id == "R-title-two-works" {
-            assert_eq!(Some(&music.len()), [2, 0].get(index));
-        }
-        offered.extend(music);
+    vector
+        .opportunities
+        .iter()
+        .enumerate()
+        .flat_map(|(index, work)| offered_music(vector, fixture, index, work))
+        .collect()
+}
+
+fn offered_music(
+    vector: &Vector,
+    fixture: &mut Fixture,
+    index: usize,
+    work: &WorkEnd,
+) -> Vec<MusicRequest> {
+    let music = fixture.advance(vector, work);
+    if vector.id == "R-title-two-works" {
+        assert_eq!(Some(&music.len()), [2, 0].get(index));
     }
-    offered
+    music
 }
 
 const EXIT_ROWS: &[TimelineRow<TitleStage>] = &[
