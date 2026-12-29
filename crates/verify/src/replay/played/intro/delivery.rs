@@ -202,6 +202,22 @@ struct Publications {
 }
 
 impl Publications {
+    fn observed(
+        &self,
+        palette: &render::Palette,
+        wram: &[u8],
+    ) -> Result<Vec<Observation>, Outcome> {
+        confirm_publications(&self.events, wram)?;
+        let published = if self.palette == PalettePublication::Published {
+            Some(palette)
+        } else {
+            None
+        };
+        publications(&self.events, published)
+    }
+}
+
+impl Publications {
     const fn published(events: Vec<IntroEvent>) -> Self {
         Self {
             events,
@@ -425,11 +441,10 @@ pub(crate) fn run(
             previous: before,
             current,
         };
-        let mut null = observations(&View {
-            part: Part::Delivery,
-            state: delivery_state.scene.intro.clone(),
-            colours: delivery_state.scene.colours.clone(),
-        })?;
+        let mut null = delivery_observations(
+            delivery_state.scene.intro.clone(),
+            delivery_state.scene.colours.clone(),
+        )?;
         null.extend(publications(&[], None)?);
         null.push(super::indexed::music(delivery_state.opening.music())?);
         let output = checked_advance(&mut live, admission, input, cut)
@@ -571,6 +586,21 @@ struct Projection {
 
 fn project(
     reading: &mut Reading,
+    cut: super::InputCut<'_>,
+    projection: Projection,
+) -> Result<Presented, Outcome> {
+    if projection.admission != Admission::Opening && !is_finished(cut.current) {
+        Ok(Presented {
+            expected: expected_cut(brightness(brightness_of(&cut.current.wram)?)?, Vec::new()),
+            actual: brightness(projection.state.intro.brightness)?,
+        })
+    } else {
+        project_delivery(reading, cut, projection)
+    }
+}
+
+fn project_delivery(
+    reading: &mut Reading,
     super::InputCut { began, current, .. }: super::InputCut<'_>,
     Projection {
         state: actual,
@@ -578,75 +608,79 @@ fn project(
         admission,
     }: Projection,
 ) -> Result<Presented, Outcome> {
-    if admission != Admission::Opening && !is_finished(current) {
-        return Ok(Presented {
-            expected: expected_cut(brightness(brightness_of(&current.wram)?)?, Vec::new()),
-            actual: brightness(actual.intro.brightness)?,
-        });
-    }
     let prior = reading
         .previous_flashback
         .ok_or_else(|| data_failure(None, "delivery preceding stage"))?;
     let expected = reading.state(&current.wram)?;
     let palette = shown(&current.wram)?;
-    let semantics = observations(&View {
-        part: Part::Delivery,
-        state: expected.clone(),
-        colours: palette.clone(),
-    })?;
-    let mut actual_fields = observations(&View {
-        part: Part::Delivery,
-        state: actual.intro.clone(),
-        colours: actual.colours,
-    })?;
+    let semantics = delivery_observations(expected.clone(), palette.clone())?;
+    let mut actual_fields = delivery_observations(actual.intro.clone(), actual.colours)?;
     let delivery_report = report
         .as_deref()
         .ok_or_else(|| data_failure(None, "delivery frame report"))?;
-    let Publications {
-        events,
-        palette: palette_published,
-    } = if admission == Admission::Restoring {
-        Publications {
-            events: Vec::new(),
-            palette: PalettePublication::Held,
-        }
-    } else {
-        publications_for(prior, expected.stage)
-    };
-    confirm_publications(&events, &current.wram)?;
-    let published = if palette_published == PalettePublication::Published {
-        Some(&palette)
-    } else {
-        None
-    };
-    let mut expected_outputs = publications(&events, published)?;
+    let mut expected_outputs = admitted_publications(admission, prior, expected.stage)
+        .observed(&palette, &current.wram)?;
     let mut actual_outputs =
         publications(&delivery_report.events, delivery_report.colours.as_ref())?;
-    if matches!(
-        expected.stage,
-        IntroStage::OutOfDiscovery
-            | IntroStage::PageThreeWaits
-            | IntroStage::OutOfDelivery
-            | IntroStage::PageFourWaits
-            | IntroStage::Text
-    ) {
+    if is_clicking_stage(expected.stage) {
         expected_outputs.push(Observation::quantity(
             "intro.clicks",
             i64::from(super::clicks(began, current)?),
         ));
-        actual_outputs.push(Observation::quantity(
-            "intro.clicks",
-            super::count(
-                delivery_report,
-                IntroEvent::Effect(sound::EffectOffer::usual(sound::CueId::IntroClick)),
-            )?,
-        ));
+        actual_outputs.push(reported_clicks(delivery_report)?);
     }
     actual_fields.extend(actual_outputs);
     Ok(Presented {
         expected: expected_cut(semantics, expected_outputs),
         actual: actual_fields,
     })
+}
+
+fn delivery_observations(
+    state: super::IntroState,
+    colours: super::Palette,
+) -> Result<Vec<Observation>, Outcome> {
+    observations(&View {
+        part: Part::Delivery,
+        state,
+        colours,
+    })
+}
+
+fn admitted_publications(
+    admission: Admission,
+    prior: super::FlashbackCut,
+    stage: IntroStage,
+) -> Publications {
+    if admission == Admission::Restoring {
+        Publications {
+            events: Vec::new(),
+            palette: PalettePublication::Held,
+        }
+    } else {
+        publications_for(prior, stage)
+    }
+}
+
+const fn is_clicking_stage(stage: IntroStage) -> bool {
+    matches!(
+        stage,
+        IntroStage::OutOfDiscovery
+            | IntroStage::PageThreeWaits
+            | IntroStage::OutOfDelivery
+            | IntroStage::PageFourWaits
+            | IntroStage::Text
+    )
+}
+
+fn reported_clicks(report: &IntroReport) -> Result<Observation, Outcome> {
+    Ok(Observation::quantity(
+        "intro.clicks",
+        super::count(
+            report,
+            IntroEvent::Effect(sound::EffectOffer::usual(sound::CueId::IntroClick)),
+        )?,
+    ))
 }
 
 fn expected_cut(semantics: Vec<Observation>, outputs: Vec<Observation>) -> ExpectedCut {
