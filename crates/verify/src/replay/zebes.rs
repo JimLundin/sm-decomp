@@ -533,24 +533,7 @@ pub(crate) fn expected(
     let flow = word(current, GAME_FLOW)?;
     let turn = flight_turn(previous, current)?;
     let stage = stage(current, flow)?;
-    let route = match flow {
-        SCENE_FLOW => Ok(Route::Flight),
-        LOADING_FLOW => Ok(Route::Loading),
-        _ => Err(data_failure(Some(current.index), "flight observed route")),
-    }?;
-    let start = destination(word(current, DESTINATION)?)
-        .ok_or_else(|| data_failure(Some(current.index), "flight observed destination"))?;
-    let recorded = [
-        Observation::encoded(
-            "zebes.light",
-            &ObservedLight::recorded(byte(current, 0x0051)?),
-        )?,
-        quantity("energy", word(current, ENERGY)?),
-        quantity("maximum", word(current, ENERGY_CAPACITY)?),
-        quantity("finished", word(current, FINISHED)?),
-        Observation::encoded("zebes.flow", &route)?,
-        Observation::encoded("zebes.destination", &start)?,
-    ];
+    let recorded = recorded_fields(current, flow)?;
     let picture = match turn {
         FlightTurn::Held => Vec::new(),
         FlightTurn::Setup | FlightTurn::Advance => expected_picture(current, stage)?,
@@ -570,6 +553,27 @@ pub(crate) fn expected(
         output_count,
         replies: 0,
     })
+}
+
+fn recorded_fields(current: &FrameRecord, flow: u16) -> Result<[Observation; 6], Outcome> {
+    let route = match flow {
+        SCENE_FLOW => Ok(Route::Flight),
+        LOADING_FLOW => Ok(Route::Loading),
+        _ => Err(data_failure(Some(current.index), "flight observed route")),
+    }?;
+    let start = destination(word(current, DESTINATION)?)
+        .ok_or_else(|| data_failure(Some(current.index), "flight observed destination"))?;
+    Ok([
+        Observation::encoded(
+            "zebes.light",
+            &ObservedLight::recorded(byte(current, 0x0051)?),
+        )?,
+        quantity("energy", word(current, ENERGY)?),
+        quantity("maximum", word(current, ENERGY_CAPACITY)?),
+        quantity("finished", word(current, FINISHED)?),
+        Observation::encoded("zebes.flow", &route)?,
+        Observation::encoded("zebes.destination", &start)?,
+    ])
 }
 
 fn flight_turn(previous: &FrameRecord, current: &FrameRecord) -> Result<FlightTurn, Outcome> {
