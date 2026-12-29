@@ -71,7 +71,7 @@ fn text(
     produced: &Drawing,
     captions: &[usize],
 ) -> Result<[Option<Observation>; 2], Outcome> {
-    if display.main_screen.has(Layer::Bg1) {
+    if display.main_screen.contains(Layer::Bg1) {
         let plane = TiledLayer::from_screen(display, 0)?;
         Ok([
             Some(letters(original, plane, captions)?),
@@ -186,7 +186,7 @@ fn background_reads(
     let layers = [Layer::Bg1, Layer::Bg2]
         .into_iter()
         .enumerate()
-        .filter(|&(_, name)| display.main_screen.has(name))
+        .filter(|&(_, name)| display.main_screen.contains(name))
         .map(layer_reads)
         .collect::<Result<Vec<Vec<ArtRead>>, Outcome>>()?;
     Ok(layers.into_iter().flatten().collect())

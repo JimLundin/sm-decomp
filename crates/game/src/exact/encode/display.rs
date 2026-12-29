@@ -126,7 +126,10 @@ fn prepared_registers(registers: &Registers, settings: &DisplaySettings) -> Opti
     if mode > MODE_BITS
         || settings.windows == WindowMask::Applied
         || settings.blending == ColourBlending::On
-        || settings.mosaic.layers.has(landing_load::Layer::Objects)
+        || settings
+            .mosaic
+            .layers
+            .contains(landing_load::Layer::Objects)
     {
         None
     } else {

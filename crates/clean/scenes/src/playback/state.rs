@@ -19,7 +19,9 @@ pub struct PadSample {
 
 impl PadSample {
     pub(super) fn is_valid(self) -> bool {
-        self.pressed.members().all(|action| self.held.has(action))
+        self.pressed
+            .members()
+            .all(|action| self.held.contains(action))
     }
 
     #[must_use]

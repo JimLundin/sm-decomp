@@ -59,7 +59,7 @@ impl TryFrom<Vec<System>> for UniqueOwners {
 
 impl UniqueOwners {
     fn insert(&mut self, owner: System) -> Result<(), String> {
-        if self.0.has(owner) {
+        if self.0.contains(owner) {
             Err(format!("duplicate selected owner {owner:?}"))
         } else {
             self.0.insert(owner);

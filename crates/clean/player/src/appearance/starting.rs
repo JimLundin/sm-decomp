@@ -136,7 +136,7 @@ pub(crate) fn possible_starts(pose: Pose) -> impl Iterator<Item = Start> {
 }
 
 fn hand_over_slowdown(inputs: &Inputs) -> ClipSlowdown {
-    if inputs.moves.has(MoveEvent::HandedOver) {
+    if inputs.moves.contains(MoveEvent::HandedOver) {
         inputs.liquid.step_slowdown
     } else {
         ClipSlowdown::NONE

@@ -75,7 +75,7 @@ impl ArrivalScene {
         news: Set<LoadingNews>,
         sets: &OwnerSets,
     ) -> ArrivalPublications {
-        let pause = if news.has(LoadingNews::MusicPauseBegins) {
+        let pause = if news.contains(LoadingNews::MusicPauseBegins) {
             MusicPause::Begins
         } else {
             MusicPause::Waiting
@@ -86,7 +86,7 @@ impl ArrivalScene {
                 goal: her_block::with_her_block(&self.goal, &self.start.own),
             }),
         };
-        let arrival = if news.has(LoadingNews::StartReady) {
+        let arrival = if news.contains(LoadingNews::StartReady) {
             let goal_now = match &status_bar_up {
                 Some(up) => &up.goal,
                 None => &self.goal,

@@ -139,7 +139,7 @@ impl Cannon {
         let Binding::Button(binding) = shoot else {
             return Err(Fault::IntroControls);
         };
-        Ok(if self.previous_movie.has(binding) {
+        Ok(if self.previous_movie.contains(binding) {
             ShootPress::New
         } else {
             ShootPress::None

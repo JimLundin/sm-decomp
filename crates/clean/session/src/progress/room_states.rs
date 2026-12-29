@@ -26,11 +26,11 @@ impl Condition {
         let inventory = &progress.inventory;
         let has_capacity = |ammo| Supply::Ammo(ammo).capacity(&inventory.supplies) != 0;
         match self {
-            Self::Happened(event) => progress.events.has(event),
+            Self::Happened(event) => progress.events.contains(event),
             Self::Defeated(kinds) => progress.defeated[room.area].has_overlap(&kinds),
-            Self::Has(item) => inventory.items.has(item),
+            Self::Has(item) => inventory.items.contains(item),
             Self::MorphBallAndMissiles => {
-                inventory.items.has(Item::MorphBall) && has_capacity(Ammo::Missiles)
+                inventory.items.contains(Item::MorphBall) && has_capacity(Ammo::Missiles)
             }
             Self::PowerBombs => has_capacity(Ammo::PowerBombs),
             Self::EnteredBy(entrance) => room.entered_by == Some(entrance),

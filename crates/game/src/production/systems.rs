@@ -398,7 +398,7 @@ fn validate_selected(
     validate_movement(world, selection, content)?;
     validate_audio(world, selection, content)?;
     validate_projectiles(world, selection, content)?;
-    if selection.has(System::Scene) {
+    if selection.contains(System::Scene) {
         validate_scene(world, selection, content, rules)?;
     }
     validate_figure(world, selection)
@@ -413,7 +413,7 @@ fn validate_movement(
         .movement
         .as_deref()
         .zip(world.movement)
-        .filter(|_| selection.has(System::Movement))
+        .filter(|_| selection.contains(System::Movement))
     {
         Some((movement, samus)) => {
             movement.validate()?;
@@ -435,7 +435,7 @@ fn validate_audio(
         .audio
         .as_deref()
         .zip(world.audio.as_deref())
-        .filter(|_| selection.has(System::Audio))
+        .filter(|_| selection.contains(System::Audio))
     {
         Some((audio, state)) => super::audio::validate(state, audio),
         None => Ok(()),
@@ -451,7 +451,7 @@ fn validate_projectiles(
         .projectiles
         .as_ref()
         .zip(world.projectiles.as_deref())
-        .filter(|_| selection.has(System::Projectiles))
+        .filter(|_| selection.contains(System::Projectiles))
     {
         Some((projectiles, state)) => projectiles.validate(state, world.mode.as_ref()),
         None => Ok(()),
@@ -481,7 +481,7 @@ fn check_figure(
     figure: player::pose::Pose,
     movement: player::pose::Pose,
 ) -> Result<(), AdmissionFault> {
-    if selection.has(System::Movement) && selection.has(System::Audio) {
+    if selection.contains(System::Movement) && selection.contains(System::Audio) {
         check_touchdown(figure, movement)
     } else {
         Err(AdmissionFault::WrongScope)
@@ -500,7 +500,8 @@ fn check_touchdown(
 }
 
 fn has_intro_room(selection: Selection, mode: Option<&ModeState<OpeningMusicState>>) -> bool {
-    selection.has(System::Scene) && matches!(mode, Some(ModeState::Intro(IntroState::Rooms(_))))
+    selection.contains(System::Scene)
+        && matches!(mode, Some(ModeState::Intro(IntroState::Rooms(_))))
 }
 
 fn validate_intro_room(
@@ -508,7 +509,7 @@ fn validate_intro_room(
     selection: Selection,
     content: &Content,
 ) -> Result<(), AdmissionFault> {
-    if selection.has(System::Movement) || selection.has(System::Appearance) {
+    if selection.contains(System::Movement) || selection.contains(System::Appearance) {
         Err(AdmissionFault::WrongScope)
     } else {
         require_intro_parts(world, content)

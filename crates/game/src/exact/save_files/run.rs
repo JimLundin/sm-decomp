@@ -164,7 +164,7 @@ fn bits<K: Enum + Copy>(raw: u16, table: &[FlagWord<K>]) -> Set<K> {
 
 fn overlay<K: Enum + Copy>(raw: u16, table: &[FlagWord<K>], set: &Set<K>) -> u16 {
     table.iter().fold(raw, |bits, flag| {
-        (bits & !flag.mask) | if set.has(flag.key) { flag.mask } else { 0 }
+        (bits & !flag.mask) | if set.contains(flag.key) { flag.mask } else { 0 }
     })
 }
 
@@ -674,14 +674,18 @@ const fn restart_destination(value: u16) -> Destination {
 fn write_progress_event(progress: &Progress, raw: &mut [u8], number: u8, event: types::Event) {
     let position = usize::from(number / 8);
     let mask = 1 << (number % 8);
-    let set = if progress.events.has(event) { mask } else { 0 };
+    let set = if progress.events.contains(event) {
+        mask
+    } else {
+        0
+    };
     write(raw, position, (byte_at(raw, position) & !mask) | set);
 }
 
 fn write_collected_map(progress: &Progress, raw: &mut [u8], index: usize, area: Area) {
     let position = 232_usize.wrapping_add(index);
-    if progress.maps_collected.has(area) != (byte_at(raw, position) != 0) {
-        let marked = if progress.maps_collected.has(area) {
+    if progress.maps_collected.contains(area) != (byte_at(raw, position) != 0) {
+        let marked = if progress.maps_collected.contains(area) {
             u8::MAX
         } else {
             0

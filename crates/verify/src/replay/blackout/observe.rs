@@ -318,14 +318,14 @@ fn sprite_view(registers: &game::state::video::Registers) -> Vec<Composition> {
     };
     let layers = LAYER_COMPOSITIONS
         .into_iter()
-        .filter(|row| active.has(row.layer))
+        .filter(|row| active.contains(row.layer))
         .map(|row| row.part);
-    let masked = if object_and_colour & 0x0a != 0 && registers.main_window_mask.has(Layer::Objects)
-    {
-        Some(Composition::MaskedObjects)
-    } else {
-        None
-    };
+    let masked =
+        if object_and_colour & 0x0a != 0 && registers.main_window_mask.contains(Layer::Objects) {
+            Some(Composition::MaskedObjects)
+        } else {
+            None
+        };
     let blended = if math_layers & (OBJECT_MATH | BACKDROP_MATH) != 0 {
         Some(Composition::BlendedLayers)
     } else {

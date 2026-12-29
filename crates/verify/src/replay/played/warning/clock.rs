@@ -66,7 +66,7 @@ pub(super) fn fields(
     };
     if context.display.is_forced_blank()
         || context.display.brightness == game::state::video::Brightness(0)
-        || !context.display.main_screen.has(Layer::Objects)
+        || !context.display.main_screen.contains(Layer::Objects)
     {
         Ok(ClockObservations::default())
     } else {

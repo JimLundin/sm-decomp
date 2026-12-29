@@ -121,7 +121,7 @@ fn is_plain_display(view: &Registers) -> bool {
         && select & 0xc0 == 0
         && layers & 0x31 == 0
         && (!view.mode.is_mode7()
-            || !view.main_screen.has(Layer::Bg1)
+            || !view.main_screen.contains(Layer::Bg1)
             || (select & 1 == 0 && art::mosaic(view).get() == 1))
 }
 
@@ -252,7 +252,8 @@ impl Picture {
             hidden.insert(Layer::Objects);
         }
         let get = |layers: Layers, mask: Layers| {
-            let shown = |layer| layers.has(layer) && !(hidden.has(layer) && mask.has(layer));
+            let shown =
+                |layer| layers.contains(layer) && !(hidden.contains(layer) && mask.contains(layer));
             pixel(
                 view,
                 palette,

@@ -236,7 +236,7 @@ impl State {
     fn finish(&mut self, doors: Doors, report: &rooms::doors::Report) {
         self.doors = doors;
         self.room.entry.cut_after_passage(report);
-        if report.runs.has(rooms::doors::Activity::Blocks) {
+        if report.runs.contains(rooms::doors::Activity::Blocks) {
             self.room.entry.run_blocks();
         }
     }

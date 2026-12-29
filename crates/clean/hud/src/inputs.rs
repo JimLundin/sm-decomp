@@ -31,8 +31,8 @@ impl StockAtStart {
     pub fn has(&self, item: Selectable) -> bool {
         match item {
             Selectable::Ammo(ammo) => self.counts[ammo] != 0,
-            Selectable::GrappleBeam => self.equipped.has(Item::GrappleBeam),
-            Selectable::XRayScope => self.equipped.has(Item::XRayScope),
+            Selectable::GrappleBeam => self.equipped.contains(Item::GrappleBeam),
+            Selectable::XRayScope => self.equipped.contains(Item::XRayScope),
         }
     }
 }
@@ -56,14 +56,14 @@ pub fn bound_item_controls(
 ) -> Result<ItemButtons, Control> {
     let select = bound_button(bindings, Control::ItemSelect)?;
     let cancel = bound_button(bindings, Control::ItemCancel)?;
-    let select_press = if sample.pressed.has(select) {
+    let select_press = if sample.pressed.contains(select) {
         SelectButton::Pressed
     } else {
         SelectButton::NotPressed
     };
-    let cancel_press = if sample.pressed.has(cancel) {
+    let cancel_press = if sample.pressed.contains(cancel) {
         CancelButton::Pressed
-    } else if sample.held.has(cancel) {
+    } else if sample.held.contains(cancel) {
         CancelButton::Held
     } else {
         CancelButton::NotPressed

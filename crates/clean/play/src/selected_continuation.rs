@@ -39,7 +39,7 @@ pub fn admit_scroll_player(
     equipment: &Equipment,
 ) -> Result<(), ScrollPlayerUnsupported> {
     let on = equipment.switched_on();
-    let refused = REFUSED_ITEMS.iter().find(|row| on.has(row.item));
+    let refused = REFUSED_ITEMS.iter().find(|row| on.contains(row.item));
     match (
         refused,
         state.appearance.animation.stage,

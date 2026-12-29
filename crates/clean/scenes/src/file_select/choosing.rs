@@ -27,7 +27,10 @@ impl FileAction {
             MenuAction::Down,
             MenuAction::Back,
         ];
-        match priority.into_iter().find(|&action| pressed.has(action)) {
+        match priority
+            .into_iter()
+            .find(|&action| pressed.contains(action))
+        {
             Some(MenuAction::Choose) => Self::Choose,
             Some(MenuAction::Up) => Self::Move(CursorStep::Up),
             Some(MenuAction::Down) => Self::Move(CursorStep::Down),

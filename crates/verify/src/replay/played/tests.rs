@@ -480,15 +480,15 @@ fn defeat_after_warning(
     let native_after = crate::replay::progress::decode(&active.wram).unwrap();
     let main_boss = Some(BossKind::MainBoss);
     assert_eq!(
-        main_boss.filter(|&boss| native_before.defeated[Area::Ceres].has(boss)),
+        main_boss.filter(|&boss| native_before.defeated[Area::Ceres].contains(boss)),
         None
     );
     assert_eq!(
-        main_boss.filter(|&boss| native_after.defeated[Area::Ceres].has(boss)),
+        main_boss.filter(|&boss| native_after.defeated[Area::Ceres].contains(boss)),
         main_boss
     );
     assert_eq!(
-        main_boss.filter(|&boss| before.defeated[Area::Ceres].has(boss)),
+        main_boss.filter(|&boss| before.defeated[Area::Ceres].contains(boss)),
         None
     );
     let mut expected = before;

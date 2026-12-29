@@ -90,7 +90,7 @@ pub(crate) fn spin_start(inputs: &Inputs) -> Option<EffectOffer> {
         let rule = spin_rule(inputs.items.spin());
         if !matches!(rule.start, StartPolicy::EveryEntry) && from.pose.action.is_spin()
             || matches!(rule.start, StartPolicy::FreshOutsideCinematics)
-                && inputs.activities.has(Activity::Cinematic)
+                && inputs.activities.contains(Activity::Cinematic)
         {
             None
         } else {

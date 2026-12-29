@@ -166,7 +166,7 @@ impl Vertical {
         if self.phase == Phase::Falling
             && doing == Doing::Spinning
             && f.pressed.has_any(JUMP)
-            && f.items.switched_on().has(Item::SpaceJump)
+            && f.items.switched_on().contains(Item::SpaceJump)
             && r.space_jump.contains(&speed)
         {
             self.jump(dash, &t.frame.items, t.rules);

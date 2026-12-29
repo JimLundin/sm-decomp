@@ -15,7 +15,7 @@ impl MenuState {
     ) -> FileSelectReport {
         let remaining = turn_left
             .counted_down()
-            .filter(|_| !pressed.has(MenuAction::Choose));
+            .filter(|_| !pressed.contains(MenuAction::Choose));
         self.phase = match remaining {
             Some(successor) => MenuPhase::Confirming {
                 chosen,

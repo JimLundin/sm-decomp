@@ -47,7 +47,7 @@ impl FromIterator<Layer> for FlagSet<Layer> {
 
 impl FlagSet<Layer> {
     #[must_use]
-    pub const fn has(&self, member: Layer) -> bool {
+    pub const fn contains(&self, member: Layer) -> bool {
         (self.bits & member.bit()) != 0
     }
 

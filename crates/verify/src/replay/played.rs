@@ -1773,7 +1773,7 @@ impl Run {
             parity: parity(self.view()?.clock.finished_frames),
             ..initial_state
         };
-        if previous_activities.has(activity) {
+        if previous_activities.contains(activity) {
             inputs.activities.insert(activity);
         } else {
             inputs.activities.remove(activity);

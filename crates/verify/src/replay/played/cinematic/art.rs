@@ -43,14 +43,14 @@ fn compare_lit(
         },
     };
     compare_backdrop(&words, cut)?;
-    if native.main_screen.has(Layer::Bg1) {
+    if native.main_screen.contains(Layer::Bg1) {
         if native.mode.is_mode7() {
             compare_affine(native, &words, cut)?;
         } else {
             compare_tiles(native, &video.committed, &words, cut)?;
         }
     }
-    if native.main_screen.has(Layer::Objects)
+    if native.main_screen.contains(Layer::Objects)
         && !(native.objects == game::state::video::ObjectSelect(3)
             && native.objects == video.committed.objects
             && words.original.vram.get(0x6000..) == words.produced.vram.get(0x6000..)

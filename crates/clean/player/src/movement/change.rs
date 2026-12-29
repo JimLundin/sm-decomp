@@ -218,7 +218,7 @@ impl Samus {
             });
         };
         let fitted = if changing.pose.action == Action::Morphing
-            && !t.frame.items.switched_on().has(Item::MorphBall)
+            && !t.frame.items.switched_on().contains(Item::MorphBall)
         {
             Fitted::Refused
         } else {

@@ -15,16 +15,16 @@ pub(crate) fn choose(
     sounds: &mut Vec<EffectOffer>,
 ) -> OptionsState {
     let moved = cursor::special(cursor, actions, sounds);
-    let switches = actions.has(MenuAction::Choose) || actions.has(MenuAction::Sideways);
+    let switches = actions.contains(MenuAction::Choose) || actions.contains(MenuAction::Sideways);
     let displayed = OptionsStage::Special(moved);
-    if !actions.has(MenuAction::Back) && !switches {
+    if !actions.contains(MenuAction::Back) && !switches {
         OptionsState {
             stage: displayed,
             ..state
         }
     } else {
         sounds.push(EffectOffer::usual(CueId::MenuSelected));
-        if actions.has(MenuAction::Back) {
+        if actions.contains(MenuAction::Back) {
             back_to_options(state)
         } else {
             selected(state, moved)

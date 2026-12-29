@@ -46,7 +46,7 @@ pub struct Pulsed;
 
 #[must_use]
 pub(crate) fn pushed(count: HurtCount, inputs: &Inputs) -> HurtCount {
-    if inputs.moves.has(MoveEvent::PushStarted) {
+    if inputs.moves.contains(MoveEvent::PushStarted) {
         HurtCount::STRUCK
     } else {
         count
@@ -76,7 +76,7 @@ fn pulsing(
         None => None,
         Some(PulseTint::Hurt) => Some(colours.hurt),
         Some(PulseTint::Suit) => {
-            if inputs.activities.has(Activity::Cinematic) {
+            if inputs.activities.contains(Activity::Cinematic) {
                 Some(colours.cinematic_grey)
             } else {
                 Some(colours.suits[observed.suit.read()?])
@@ -85,7 +85,7 @@ fn pulsing(
     };
     let next = count.next();
     let sound = if count.frames() == HURT_SOUND_COUNT {
-        if inputs.activities.has(Activity::Cinematic) {
+        if inputs.activities.contains(Activity::Cinematic) {
             None
         } else {
             Some(EffectOffer::usual(CueId::Hurt))
