@@ -592,6 +592,14 @@ pub fn load(
         .ok_or(Fault::NewGame)?;
     let built = play::RoomEntry::build(parts, screens, before.room);
     admit_blocks(&built.blocks, &built.content)?;
+    loaded_room(built, before, placing)
+}
+
+fn loaded_room(
+    built: play::RoomEntry,
+    before: shaft_entry::View,
+    placing: PopulationPlacement,
+) -> Result<LoadedRoom, Fault> {
     let arrival = built.arrival;
     let view = shaft_entry::View {
         room: built.view,

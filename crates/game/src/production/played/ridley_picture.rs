@@ -51,7 +51,29 @@ struct OrdinaryActorDraws<'art> {
     late: SideDraws<'art>,
 }
 
+fn late_room(enemies: &Enemies, view: Position, content: &Content) -> RoomAsDrawn {
+    let after = enemies
+        .actors
+        .as_ref()
+        .and_then(|actors| door_beside(actors, &content.door_program));
+    let QuakeDuration(late_shaking) = enemies.quake.remaining();
+    RoomAsDrawn {
+        view: pixels(view),
+        door: after,
+        shaking: late_shaking,
+    }
+}
+
 impl State {
+    fn early_room(&self, content: &Content) -> RoomAsDrawn {
+        let QuakeDuration(early_shaking) = self.quake.remaining();
+        RoomAsDrawn {
+            view: self.vent_camera(),
+            door: door_beside(&self.station.actors, &content.door_program),
+            shaking: early_shaking,
+        }
+    }
+
     fn ordinary_actor_draws<'art>(
         &self,
         view: Position,
@@ -61,10 +83,7 @@ impl State {
         let Some((art, run)) = content.ridley_picture.as_ref().zip(enemies.ridley.as_ref()) else {
             return Ok(None);
         };
-        let after = enemies
-            .actors
-            .as_ref()
-            .and_then(|actors| door_beside(actors, &content.door_program));
+        let late = late_room(enemies, view, content);
         let drawing = run.ridley.drawing(&content.ridley);
         let picture = HisPicture {
             parts: run.parts,
@@ -72,18 +91,7 @@ impl State {
             body: drawing.ridley,
             baby: drawing.baby,
         };
-        let QuakeDuration(early_shaking) = self.quake.remaining();
-        let early = RoomAsDrawn {
-            view: self.vent_camera(),
-            door: door_beside(&self.station.actors, &content.door_program),
-            shaking: early_shaking,
-        };
-        let QuakeDuration(late_shaking) = enemies.quake.remaining();
-        let late = RoomAsDrawn {
-            view: pixels(view),
-            door: after,
-            shaking: late_shaking,
-        };
+        let early = self.early_room(content);
         let clock = &mut enemies
             .actors
             .as_mut()

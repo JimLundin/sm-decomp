@@ -166,15 +166,23 @@ impl State {
                 .transpose()?;
             super::departure::display::flight(video, self, &scene);
         }
+        self.take_handoff(scene.requests.handoff.as_ref(), capacity);
+        Ok(Output { scene })
+    }
+
+    const fn take_handoff(
+        &mut self,
+        handoff: Option<&LandingHandoff>,
+        capacity: types::WholeEnergy,
+    ) {
         if let Some(LandingHandoff {
             health: RestoreFullEnergy,
             ..
-        }) = scene.requests.handoff
+        }) = handoff
         {
             self.health = self.health.refilled(capacity);
             self.flow = Flow::Loading(self.flow.destination());
         }
-        Ok(Output { scene })
     }
 
     fn play_colours(
