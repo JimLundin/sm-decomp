@@ -7,7 +7,6 @@ publish.workspace = true
 description = "A clean model's vector file, read by its vector test when the test runs"
 
 [dependencies]
-thiserror = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 toml.workspace = true
 

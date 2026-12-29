@@ -7,7 +7,6 @@ publish.workspace = true
 description = "The audio-transport model, built from its behaviour spec"
 
 [dependencies]
-thiserror = { workspace = true }
 types = { path = "../types" }
 serde = { workspace = true, features = ["derive"] }
 enum-map = { workspace = true, features = ["serde"] }
