@@ -2,7 +2,7 @@ use flow::modes::OpeningMusicState;
 use std::{collections::VecDeque, path::PathBuf};
 
 use game::production::{
-    Bus, Content, MovementInputs, Production, ProductionOutputs, Rules, System,
+    Bus, Content, MovementFrame, MovementInputs, Production, ProductionOutputs, Rules, System,
     movement_touchdown::{Input, Publications},
     world::MovementWorld,
 };
@@ -196,8 +196,10 @@ impl Inputs {
             owner
                 .advance(
                     Input {
-                        movement: self.movement,
-                        world: &self.world,
+                        movement: MovementFrame {
+                            inputs: self.movement,
+                            world: &self.world,
+                        },
                         suppression: self.suppression,
                         audio: sender_offer::offers_only(),
                         graphics_area: self.air,
