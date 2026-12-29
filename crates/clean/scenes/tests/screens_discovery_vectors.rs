@@ -586,9 +586,9 @@ const fn speeds(motion: BabyMotion) -> Pair<i8> {
     }
 }
 
-struct CutObservation<'a> {
-    report: &'a DiscoveryReport<RoomFigure>,
-    drawings: &'a [DiscoveryDrawing],
+struct CutObservation {
+    report: DiscoveryReport<RoomFigure>,
+    drawings: Vec<DiscoveryDrawing>,
 }
 
 const fn egg_phase(egg: Egg) -> EggPhase {
@@ -630,7 +630,7 @@ const fn slime_of(movement: BabyMotion) -> Option<Slime> {
 
 fn observe(
     state: &DiscoveryState,
-    observed: &CutObservation<'_>,
+    observed: &CutObservation,
     scene: &DiscoveryScene,
     names: &Names,
 ) -> Fields {
@@ -822,17 +822,18 @@ fn play_cut(
     let CutInputs { mut room, cut } = vector.inputs.for_cut();
     let report = encounter.step(state, &mut room, cut).unwrap();
     let drawings = encounter.drawings(&report.state);
+    let observation = CutObservation { report, drawings };
     let fields = observe(
-        &report.state,
-        &CutObservation {
-            report: &report,
-            drawings: &drawings,
-        },
+        &observation.report.state,
+        &observation,
         &encounter.scene,
         names,
     );
     Fields {
-        picture: Some(picture_observation(&report.picture, &drawings)),
+        picture: Some(picture_observation(
+            &observation.report.picture,
+            &observation.drawings,
+        )),
         room_work: Some(room.work),
         ..fields
     }
@@ -933,8 +934,8 @@ fn run_recorded(
     let observed = observe(
         &reloaded,
         &CutObservation {
-            report: &quiet(reloaded.clone()),
-            drawings: &encounter.drawings(&reloaded),
+            report: quiet(reloaded.clone()),
+            drawings: encounter.drawings(&reloaded),
         },
         &encounter.scene,
         names,
