@@ -12,19 +12,12 @@ mod non_empty;
 pub use non_empty::NonEmpty;
 pub mod spec;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ListFault {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum ListError {
+    #[error("expected at least one entry")]
     Empty,
+    #[error("duplicate index")]
     DuplicateIndex,
-}
-
-impl std::fmt::Display for ListFault {
-    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        out.write_str(match self {
-            Self::Empty => "expected at least one entry",
-            Self::DuplicateIndex => "duplicate index",
-        })
-    }
 }
 
 #[derive(Clone, Copy, Debug)]
