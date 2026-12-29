@@ -229,28 +229,31 @@ enum Offered {
 }
 
 fn offered(take: &Take) -> Offered {
-    if let Some(loader) = take.loader {
-        assert_eq!(take.cut_end, None, "a loader's cut");
-        assert_eq!(take.station, None, "a loader's cut");
-        return Offered::Loader(match loader {
-            LoaderName::Open => LoaderWork::Open,
-            LoaderName::Continue => LoaderWork::Continue,
-        });
-    }
-    let end = take.cut_end.expect("a scene cut says whether it finished");
-    Offered::Scene {
-        observed: observation(take),
-        done: work_done(end, take.load_request),
+    match take.loader {
+        Some(loader) => {
+            assert_eq!(take.cut_end, None, "a loader's cut");
+            assert_eq!(take.station, None, "a loader's cut");
+            Offered::Loader(match loader {
+                LoaderName::Open => LoaderWork::Open,
+                LoaderName::Continue => LoaderWork::Continue,
+            })
+        }
+        None => {
+            let end = take.cut_end.expect("a scene cut says whether it finished");
+            Offered::Scene {
+                observed: observation(take),
+                done: work_done(end, take.load_request)
+                    .expect("the flight asks only on a cut that finishes"),
+            }
+        }
     }
 }
 
-fn work_done(end: CutEnd, load_request: Option<LoadAsk>) -> WorkDone {
+fn work_done(end: CutEnd, load_request: Option<LoadAsk>) -> Option<WorkDone> {
     match (end, load_request.unwrap_or(LoadAsk::NotAsked)) {
-        (CutEnd::Finished, LoadAsk::Asked) => WorkDone::Finished(LoadAsk::Asked),
-        (CutEnd::Unfinished, LoadAsk::Asked) => {
-            panic!("the flight asks only on a cut that finishes")
-        }
-        (_, LoadAsk::NotAsked) => WorkDone::without_request(end),
+        (CutEnd::Finished, LoadAsk::Asked) => Some(WorkDone::Finished(LoadAsk::Asked)),
+        (CutEnd::Unfinished, LoadAsk::Asked) => None,
+        (_, LoadAsk::NotAsked) => Some(WorkDone::without_request(end)),
     }
 }
 
@@ -324,10 +327,11 @@ fn check_state(id: &str, after: &After, state: DepartureState) {
         assert_eq!(scene_name(state.scene), scene, "{id}: scene");
     }
     if let Some(expected) = after.station_cuts {
-        let DepartureScene::Station(cuts) = state.scene else {
-            panic!("{id}: only a station scene has station cuts");
-        };
-        assert_eq!(cuts, expected, "{id}: station cuts");
+        assert_eq!(
+            state.scene,
+            DepartureScene::Station(expected),
+            "{id}: station cuts"
+        );
     }
     if let Some(next_cut) = after.next_cut {
         assert_eq!(state.next_cut, next_cut, "{id}: next cut");

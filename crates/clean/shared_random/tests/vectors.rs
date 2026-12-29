@@ -92,30 +92,44 @@ enum Source {
     Constructed,
 }
 
+fn is_recorded_for(source: Source, entries: &[String], name: &str) -> bool {
+    source == Source::Recorded && entries.iter().any(|entry| entry == name)
+}
+
 fn all_vectors() -> Result<Vectors, Box<dyn std::error::Error>> {
     Ok(toml::from_str(&vector_file::read("shared-random")?)?)
 }
 
 #[test]
 fn passage_work_frames() -> Result<(), Box<dyn std::error::Error>> {
-    let mut completed = BTreeMap::<String, RandomSequence>::new();
-    for work in all_vectors()?.passage_work {
-        let id = &work.id;
-        assert_ne!(work.entries.len(), 0, "{id} has no entries");
-        assert_eq!(work.source, Source::Constructed, "{id}: source");
-        if let Some(previous) = &work.continues {
-            let saved = completed_continuation(&completed, id, previous)?;
-            assert_eq!(saved, work.before, "{id}: before continues {previous}");
-        }
-        let mut sequence: RandomSequence = toml::from_str(&toml::to_string(&work.before)?)?;
-        if matches!(work.turn, PassageTurn::StartWork) {
-            let drawn = work_start_draw(&mut sequence);
-            assert_eq!(drawn, sequence.number, "{id}: drawn");
-        }
-        assert_eq!(sequence, work.after, "{id}: after");
-        register_completed(&mut completed, work.id, sequence);
-    }
+    let passages = all_vectors()?.passage_work;
+    let count = passages.len();
+    let completed = passages
+        .into_iter()
+        .try_fold(BTreeMap::new(), with_passage)?;
+    assert_eq!(completed.len(), count, "every passage completes");
     Ok(())
+}
+
+fn with_passage(
+    mut completed: BTreeMap<String, RandomSequence>,
+    work: PassageWork,
+) -> Result<BTreeMap<String, RandomSequence>, Box<dyn std::error::Error>> {
+    let id = &work.id;
+    assert_ne!(work.entries.len(), 0, "{id} has no entries");
+    assert_eq!(work.source, Source::Constructed, "{id}: source");
+    if let Some(previous) = &work.continues {
+        let saved = completed_continuation(&completed, id, previous)?;
+        assert_eq!(saved, work.before, "{id}: before continues {previous}");
+    }
+    let mut sequence: RandomSequence = toml::from_str(&toml::to_string(&work.before)?)?;
+    if matches!(work.turn, PassageTurn::StartWork) {
+        let drawn = work_start_draw(&mut sequence);
+        assert_eq!(drawn, sequence.number, "{id}: drawn");
+    }
+    assert_eq!(sequence, work.after, "{id}: after");
+    register_completed(&mut completed, work.id, sequence);
+    Ok(completed)
 }
 
 #[test]
@@ -188,9 +202,7 @@ fn recorded_vectors_check_reset_and_advance() -> Result<(), Box<dyn std::error::
     let oracle_ids: Vec<&str> = vectors
         .power_on_reset
         .iter()
-        .filter(|vector| {
-            vector.source == Source::Recorded && vector.entries.iter().any(|entry| entry == name)
-        })
+        .filter(|vector| is_recorded_for(vector.source, &vector.entries, name))
         .map(|vector| vector.id.as_str())
         .collect();
     assert_eq!(
@@ -203,10 +215,7 @@ fn recorded_vectors_check_reset_and_advance() -> Result<(), Box<dyn std::error::
     let expected_ids: Vec<&str> = vectors
         .vector
         .iter()
-        .filter(|vector| {
-            vector.source == Source::Recorded
-                && vector.entries.iter().any(|entry| entry == entry_name)
-        })
+        .filter(|vector| is_recorded_for(vector.source, &vector.entries, entry_name))
         .map(|vector| vector.id.as_str())
         .collect();
     assert_eq!(

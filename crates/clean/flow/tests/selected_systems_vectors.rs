@@ -87,13 +87,18 @@ fn selected_case(case: &SelectedCase) -> Result<(), String> {
             Ok(())
         }
     });
-    if visited != case.visited {
-        return Err(format!(
+    if visited == case.visited {
+        refusal_matches(case, result.err())
+    } else {
+        Err(format!(
             "{}: visited {visited:?}, expected {:?}",
             case.id, case.visited
-        ));
+        ))
     }
-    if result.err() == case.refusal {
+}
+
+fn refusal_matches(case: &SelectedCase, refusal: Option<System>) -> Result<(), String> {
+    if refusal == case.refusal {
         Ok(())
     } else {
         Err(format!("{}: expected refusal {:?}", case.id, case.refusal))

@@ -249,9 +249,7 @@ impl Palette {
     }
 
     pub fn lay_from(&mut self, first: usize, colours: &[Colour]) {
-        let Some(room) = self.0.get_mut(first..) else {
-            return;
-        };
+        let room = self.0.get_mut(first..).unwrap_or_default();
         let length = room.len().min(colours.len());
         let spans = room.get_mut(..length).zip(colours.get(..length));
         if let Some((target, source)) = spans {
