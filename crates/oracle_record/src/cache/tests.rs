@@ -416,10 +416,9 @@ fn the_first_stale_pin_precedes_later_mismatches() -> Result<(), String> {
 fn lean_header_and_rows_round_trip_in_the_installed_format() {
     let fixture = index("2");
     let Index { header, entries } = parse_index(Path::new("lean.txt"), &fixture).unwrap();
-    let mut encoded = header.to_string();
-    for entry in entries {
-        writeln!(encoded, "{entry}").unwrap();
-    }
+    let encoded: String = std::iter::once(header.to_string())
+        .chain(entries.iter().map(|entry| entry.to_string() + "\n"))
+        .collect();
     assert_eq!(encoded, fixture);
 }
 

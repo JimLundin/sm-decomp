@@ -17,19 +17,6 @@ fn record(index: u64, change: u8) -> FrameRecord {
     }
 }
 
-fn is_same_lean(a: &FrameRecord, b: &FrameRecord) -> bool {
-    a.index == b.index
-        && a.cut == b.cut
-        && a.pad == b.pad
-        && a.cpu == b.cpu
-        && a.ppu == b.ppu
-        && a.wram == b.wram
-        && a.vram == b.vram
-        && a.cgram == b.cgram
-        && a.oam == b.oam
-        && a.sram == b.sram
-}
-
 fn chain(records: &[FrameRecord]) -> Vec<Vec<u8>> {
     let mut memories = Memories::default();
     records
@@ -58,7 +45,7 @@ fn a_chain_decodes_to_its_records() {
     let mut memories = Memories::default();
     for (bytes, record) in encoded.iter().zip(&records) {
         let decoded = decode(bytes, &mut memories);
-        assert!(is_same_lean(&decoded.expect("record decodes"), record));
+        assert_eq!(&decoded.expect("record decodes"), record);
     }
     let whole = match encoded.first() {
         Some(bytes) => bytes.len(),

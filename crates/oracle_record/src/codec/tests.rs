@@ -63,30 +63,11 @@ fn encoded(record: &FrameRecord) -> Vec<u8> {
     bytes
 }
 
-fn is_equal(a: &FrameRecord, b: &FrameRecord) -> bool {
-    a.index == b.index
-        && a.video_frame == b.video_frame
-        && a.pad == b.pad
-        && a.cut == b.cut
-        && a.joypad_reads == b.joypad_reads
-        && a.wait_entry == b.wait_entry
-        && a.scan == b.scan
-        && a.cpu == b.cpu
-        && a.wram == b.wram
-        && a.vram == b.vram
-        && a.cgram == b.cgram
-        && a.oam == b.oam
-        && a.sram == b.sram
-        && a.ppu == b.ppu
-        && a.apu_log == b.apu_log
-        && a.hits == b.hits
-}
-
 #[test]
 fn a_record_decodes_to_itself() {
     let record = sample();
     let bytes = encoded(&record);
-    assert!(is_equal(&decode(&bytes).expect("record decodes"), &record));
+    assert_eq!(decode(&bytes).expect("record decodes"), record);
 }
 
 #[test]

@@ -178,7 +178,7 @@ impl ScanHeight {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FrameRecord {
     pub index: u64,
     pub video_frame: u32,
