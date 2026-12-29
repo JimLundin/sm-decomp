@@ -32,10 +32,6 @@ fn compare_lit(
     video: &Video,
     cut: u64,
 ) -> Result<(), Outcome> {
-    let differs = |field: &str| Outcome::Difference {
-        cut,
-        field: format!("cinematic.{field}"),
-    };
     let palette = video.memory.cgram.map(|CgramWord(word)| word);
     let words = ComparedVideoWords {
         original: VideoWords {
@@ -47,11 +43,7 @@ fn compare_lit(
             palette: palette.as_slice(),
         },
     };
-    if rgb(words.original.palette, 0)? == rgb(words.produced.palette, 0)? {
-        Ok(())
-    } else {
-        Err(differs("backdrop"))
-    }?;
+    compare_backdrop(words, cut)?;
     if native.main_screen.contains(Layer::Bg1) {
         if native.mode.is_mode7() {
             compare_affine(native, words, cut)?;
@@ -65,25 +57,50 @@ fn compare_lit(
             && words.original.vram.get(0x6000..) == words.produced.vram.get(0x6000..)
             && words.original.palette.get(128..) == words.produced.palette.get(128..))
     {
-        let expected = SpritePicture::published(&record.oam, native)?;
-        let actual = SpritePicture::published(&oam_bytes(&video.memory.oam), &video.committed)?;
-        let all = 0..OAM_SPRITES;
-        if expected.drawing(all.clone(), words.original.vram)?
-            == actual.drawing(all.clone(), words.produced.vram)?
-        {
-            Ok(())
-        } else {
-            Err(differs("sprite-art"))
-        }?;
-        if expected.colours(all.clone(), words.original.vram, words.original.palette)?
-            == actual.colours(all, words.produced.vram, words.produced.palette)?
-        {
-            Ok(())
-        } else {
-            Err(differs("sprite-colours"))
-        }?;
+        let pictures = [
+            SpritePicture::published(&record.oam, native)?,
+            SpritePicture::published(&oam_bytes(&video.memory.oam), &video.committed)?,
+        ];
+        compare_sprites(&pictures, words, cut)?;
     }
     Ok(())
+}
+
+fn compare_backdrop(words: ComparedVideoWords<'_>, cut: u64) -> Result<(), Outcome> {
+    if rgb(words.original.palette, 0)? == rgb(words.produced.palette, 0)? {
+        Ok(())
+    } else {
+        Err(cinematic_difference(cut, "backdrop"))
+    }
+}
+
+fn compare_sprites(
+    [expected, actual]: &[SpritePicture; 2],
+    words: ComparedVideoWords<'_>,
+    cut: u64,
+) -> Result<(), Outcome> {
+    let all = 0..OAM_SPRITES;
+    if expected.drawing(all.clone(), words.original.vram)?
+        == actual.drawing(all.clone(), words.produced.vram)?
+    {
+        Ok(())
+    } else {
+        Err(cinematic_difference(cut, "sprite-art"))
+    }?;
+    if expected.colours(all.clone(), words.original.vram, words.original.palette)?
+        == actual.colours(all, words.produced.vram, words.produced.palette)?
+    {
+        Ok(())
+    } else {
+        Err(cinematic_difference(cut, "sprite-colours"))
+    }
+}
+
+fn cinematic_difference(cut: u64, field: &str) -> Outcome {
+    Outcome::Difference {
+        cut,
+        field: format!("cinematic.{field}"),
+    }
 }
 
 fn rgb(palette: &[u16], index: usize) -> Result<u16, Outcome> {

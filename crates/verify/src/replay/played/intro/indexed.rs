@@ -97,6 +97,45 @@ impl IntroWalk {
     }
 }
 
+fn seeded_playback(
+    reading: &mut super::Reading,
+    seed: &oracle_record::FrameRecord,
+    start: u64,
+) -> Result<game::production::played::intro::Playback, Outcome> {
+    let state = reading
+        .page_seed(seed, scenes::intro::state::IntroStage::PageOneWaits)
+        .map_err(|outcome| at(start, outcome))?;
+    super::playback(state, seed)
+}
+
+fn joined(
+    previous: &oracle_record::FrameRecord,
+    current: &oracle_record::FrameRecord,
+    cut: u64,
+) -> Result<(), Outcome> {
+    if current.video_frame == previous.video_frame.wrapping_add(1) {
+        Ok(())
+    } else {
+        Err(data_failure(Some(cut), "indexed intro rows join"))
+    }
+}
+
+fn admit_production(
+    playback_state: game::production::played::intro::Playback,
+    content: super::IntroContent,
+    start: u64,
+) -> Result<Production, Outcome> {
+    Production::admit_scene(
+        ModeState::Intro(IntroState::Script(Box::new(playback_state))),
+        SceneContent::Intro(Box::new(content), super::music_request::bank()?),
+        Rules {
+            intro: super::RULES,
+            ..Rules::default()
+        },
+    )
+    .map_err(|_| data_failure(Some(start), "indexed intro production"))
+}
+
 pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     let Start::CacheCut { frame: start } = case.start else {
         return Err(data_failure(None, "indexed intro seed"));
@@ -108,10 +147,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         content,
         mut reading,
     } = Scenes::import(&sources.rom, Part::Flashback)?;
-    let state = reading
-        .page_seed(&seed, scenes::intro::state::IntroStage::PageOneWaits)
-        .map_err(|outcome| at(start, outcome))?;
-    let playback_state = super::playback(state, &seed)?;
+    let playback_state = seeded_playback(&mut reading, &seed, start)?;
     let mut walk = IntroWalk {
         controller: Controller::seeded(&seed.wram)?,
         began: seed.clone(),
@@ -123,30 +159,17 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let mut expected = CutTape::new(first, Vec::with_capacity(schedule.len()));
     for &cut in &schedule {
         let current = rows.record(cut).map_err(|outcome| at(cut, outcome))?;
-        if current.video_frame == walk.previous.video_frame.wrapping_add(1) {
-            Ok(())
-        } else {
-            Err(data_failure(Some(cut), "indexed intro rows join"))
-        }?;
+        joined(&walk.previous, &current, cut)?;
         inputs.push(walk.input(&current).map_err(|outcome| at(cut, outcome))?);
-        let read = reading
+        let observed = reading
             .expected(&walk.began, &current, &content)
+            .and_then(|read| with_music(read, &current))
             .map_err(|outcome| at(cut, outcome))?;
-        let observed = with_music(read, &current).map_err(|outcome| at(cut, outcome))?;
         expected.push(observed);
         walk.advance(current);
     }
-    let production = Production::admit_scene(
-        ModeState::Intro(IntroState::Script(Box::new(playback_state))),
-        SceneContent::Intro(Box::new(content), super::music_request::bank()?),
-        Rules {
-            intro: super::RULES,
-            ..Rules::default()
-        },
-    )
-    .map_err(|_| data_failure(Some(start), "indexed intro production"))?;
     Ok(AdmittedCase {
-        production,
+        production: admit_production(playback_state, content, start)?,
         actual: ActualReader::Intro,
         schedule,
         inputs: InputReader::Intro(inputs),
