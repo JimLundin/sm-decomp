@@ -137,10 +137,12 @@ impl DelayList {
         self.bytes.get(frame.index()).copied()
     }
 
-    pub fn steps(&self) -> impl Iterator<Item = DelayStep> + '_ {
+    #[must_use]
+    pub fn steps(&self) -> Vec<DelayStep> {
         core::iter::successors(self.step_at(0), |step| {
             self.step_at(step.frame.index().wrapping_add(step.item.size()))
         })
+        .collect()
     }
 
     fn step_at(&self, at: usize) -> Option<DelayStep> {
