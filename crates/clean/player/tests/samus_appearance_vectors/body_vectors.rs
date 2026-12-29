@@ -218,7 +218,6 @@ pub(crate) struct BodyPictureVector {
     rotating: Option<Rotating>,
     art: Vec<Art>,
     draws: Option<Vec<Draw>>,
-    #[serde(default)]
     missing: BodyLookup,
 }
 

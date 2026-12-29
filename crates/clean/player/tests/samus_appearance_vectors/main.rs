@@ -35,16 +35,14 @@ use types::{Fixed, Item, Membership, Set, WholeEnergy};
 use types::{fixed, set_of};
 use vector_file::NonEmpty;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum Presence {
-    #[default]
     Absent,
     Present,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum ActivityState {
-    #[default]
     Inactive,
     Active,
 }
@@ -55,9 +53,8 @@ enum Drawn {
     Visible,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum Preservation {
-    #[default]
     AllowChange,
     Preserve,
 }
@@ -68,16 +65,14 @@ enum CannonReadiness {
     Ready,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum CheckpointRestore {
-    #[default]
     Keep,
     Restore,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum BodyLookup {
-    #[default]
     Found,
     Missing,
 }
@@ -95,9 +90,8 @@ enum DrawingPass {
     Suspended,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum Preparation {
-    #[default]
     Waiting,
     Prepared,
 }
@@ -1072,9 +1066,17 @@ fn part_of(kind: OpportunityKind) -> FramePart {
 }
 
 fn check_contact(outputs: &FrameOutputs, frame: &AppearanceFrame, at_start: Animation, id: &str) {
-    let Some(contact) = outputs.contact else {
-        return;
-    };
+    if let Some(contact) = outputs.contact {
+        check_run_contact(contact, frame, at_start, id);
+    }
+}
+
+fn check_run_contact(
+    contact: player::appearance::GraphicalContact,
+    frame: &AppearanceFrame,
+    at_start: Animation,
+    id: &str,
+) {
     assert_eq!(
         contact.figure.pose.action,
         Action::Running,

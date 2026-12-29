@@ -99,6 +99,12 @@ service = { All = "Withheld" }
 id = "R-door-then-land"
 entries = ["RoomSoundWork"]
 source = "recorded"
+hurt_palette = "Inactive"
+player_held = "Running"
+changed_item = "Unchanged"
+player_picture = "Other"
+low_energy = "Usual"
+discard_picture = "Kept"
 row = "Ceres hall"
 cut = 87
 offers = [
@@ -111,6 +117,12 @@ service = { All = "Withheld" }
 id = "R-warning-before-drawing"
 entries = ["RoomSoundWork"]
 source = "recorded"
+hurt_palette = "Inactive"
+player_held = "Running"
+changed_item = "Unchanged"
+player_picture = "Other"
+low_energy = "Usual"
+discard_picture = "Kept"
 row = "Ceres hurt escape"
 cut = 993
 offers = [
@@ -123,6 +135,12 @@ service = { All = "Withheld" }
 id = "R-actor-sound-moments"
 entries = ["RoomSoundWork"]
 source = "recorded"
+hurt_palette = "Inactive"
+player_held = "Running"
+changed_item = "Unchanged"
+player_picture = "Other"
+low_energy = "Usual"
+discard_picture = "Kept"
 row = "Ceres hurt escape"
 actor_offers = [
   [145, "CeresBabyCry", "ActorTurn"],
@@ -137,6 +155,12 @@ service = { All = "Withheld" }
 id = "R-door-quieting"
 entries = ["RoomSoundWork"]
 source = "recorded"
+hurt_palette = "Inactive"
+player_held = "Running"
+changed_item = "Unchanged"
+player_picture = "Other"
+low_energy = "Usual"
+discard_picture = "Kept"
 row = "Ceres hall"
 cut = 113
 offers = [
@@ -150,6 +174,12 @@ service = { All = "Withheld" }
 id = "C-door-takes-place"
 entries = ["RoomSoundWork"]
 source = "constructed"
+hurt_palette = "Inactive"
+player_held = "Running"
+changed_item = "Unchanged"
+player_picture = "Other"
+low_energy = "Usual"
+discard_picture = "Kept"
 before = { Contact = ["Footstep", "Footstep", "Footstep", "Footstep", "Footstep"] }
 actor_turn = [["Door", "Usual"]]
 touchdown = "Land"
@@ -164,6 +194,12 @@ service = { All = "Withheld" }
 id = "C-door-silent"
 entries = ["RoomSoundWork"]
 source = "constructed"
+hurt_palette = "Inactive"
+player_held = "Running"
+changed_item = "Unchanged"
+player_picture = "Other"
+low_energy = "Usual"
+discard_picture = "Kept"
 before = { Contact = ["Footstep", "Footstep", "Footstep", "Footstep", "Footstep"] }
 touchdown = "Land"
 offers = [
@@ -176,6 +212,12 @@ service = { All = "Withheld" }
 id = "C-door-boosts-earlier"
 entries = ["RoomSoundWork"]
 source = "constructed"
+hurt_palette = "Inactive"
+player_held = "Running"
+changed_item = "Unchanged"
+player_picture = "Other"
+low_energy = "Usual"
+discard_picture = "Kept"
 before = { Contact = ["Land", "Land"] }
 actor_turn = [["Door", "Usual"]]
 boost = { marked_stride = "Unmarked", first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }
@@ -194,6 +236,12 @@ service = { All = "Withheld" }
 id = "C-door-quiet-before-boost"
 entries = ["RoomSoundWork"]
 source = "constructed"
+hurt_palette = "Inactive"
+player_held = "Running"
+changed_item = "Unchanged"
+player_picture = "Other"
+low_energy = "Usual"
+discard_picture = "Kept"
 before = { Contact = ["Land", "Land"] }
 boost = { marked_stride = "Unmarked", first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }
 touchdown = "Land"
@@ -210,6 +258,12 @@ service = { All = "Withheld" }
 id = "C-boost-with-stride"
 entries = ["RoomSoundWork"]
 source = "constructed"
+hurt_palette = "Inactive"
+player_held = "Running"
+changed_item = "Unchanged"
+player_picture = "Other"
+low_energy = "Usual"
+discard_picture = "Kept"
 before = { Contact = ["Land", "Land"] }
 boost = { marked_stride = "Marked", first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }
 offers = [
@@ -225,6 +279,12 @@ service = { All = "Withheld" }
 id = "C-boost-without-stride"
 entries = ["RoomSoundWork"]
 source = "constructed"
+hurt_palette = "Inactive"
+player_held = "Running"
+changed_item = "Unchanged"
+player_picture = "Other"
+low_energy = "Usual"
+discard_picture = "Kept"
 before = { Contact = ["Land", "Land"] }
 boost = { marked_stride = "Unmarked", first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }
 offers = [
@@ -239,6 +299,12 @@ service = { All = "Withheld" }
 id = "C-boost-other-queue"
 entries = ["RoomSoundWork"]
 source = "constructed"
+hurt_palette = "Inactive"
+player_held = "Running"
+changed_item = "Unchanged"
+player_picture = "Other"
+low_energy = "Usual"
+discard_picture = "Kept"
 before = { Ambient = ["ShaftExplosion", "ShaftExplosion"] }
 boost = { marked_stride = "Unmarked", first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }
 offers = [
@@ -253,6 +319,12 @@ service = { All = "Withheld" }
 id = "C-boost-with-touchdown"
 entries = ["RoomSoundWork"]
 source = "constructed"
+hurt_palette = "Inactive"
+player_held = "Running"
+changed_item = "Unchanged"
+player_picture = "Other"
+low_energy = "Usual"
+discard_picture = "Kept"
 before = { Contact = ["Land", "Land"] }
 boost = { marked_stride = "Marked", first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }
 touchdown = "Land"
@@ -270,6 +342,12 @@ service = { All = "Withheld" }
 id = "C-boost-full-queue"
 entries = ["RoomSoundWork"]
 source = "constructed"
+hurt_palette = "Inactive"
+player_held = "Running"
+changed_item = "Unchanged"
+player_picture = "Other"
+low_energy = "Usual"
+discard_picture = "Kept"
 before = { Contact = ["Land", "Land", "Land", "Land", "Land", "Land"] }
 boost = { marked_stride = "Unmarked", first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }
 offers = [
@@ -284,6 +362,9 @@ service = { All = "Withheld" }
 id = "C-warning-with-highlight"
 entries = ["RoomSoundWork"]
 source = "constructed"
+hurt_palette = "Inactive"
+player_held = "Running"
+discard_picture = "Kept"
 low_energy = "Low"
 player_picture = "EndOfSpin"
 changed_item = "Changed"
@@ -299,6 +380,10 @@ service = { All = "Withheld" }
 id = "C-warning-without-highlight"
 entries = ["RoomSoundWork"]
 source = "constructed"
+hurt_palette = "Inactive"
+player_held = "Running"
+changed_item = "Unchanged"
+discard_picture = "Kept"
 low_energy = "Low"
 player_picture = "EndOfSpin"
 offers = [
@@ -312,6 +397,9 @@ service = { All = "Withheld" }
 id = "C-baby-early"
 entries = ["RoomSoundWork"]
 source = "constructed"
+hurt_palette = "Inactive"
+player_held = "Running"
+discard_picture = "Kept"
 before = { Contact = ["Land", "Land", "Land", "Land", "Land"] }
 cry_at_picture = "ActorTurn"
 low_energy = "Low"
@@ -330,6 +418,9 @@ service = { All = "Withheld" }
 id = "C-baby-late"
 entries = ["RoomSoundWork"]
 source = "constructed"
+hurt_palette = "Inactive"
+player_held = "Running"
+discard_picture = "Kept"
 before = { Contact = ["Land", "Land", "Land", "Land", "Land"] }
 cry_at_picture = "ActorPicture"
 low_energy = "Low"
@@ -348,6 +439,8 @@ service = { All = "Withheld" }
 id = "C-baby-late-picture-discarded"
 entries = ["RoomSoundWork"]
 source = "constructed"
+hurt_palette = "Inactive"
+player_held = "Running"
 before = { Contact = ["Land", "Land", "Land", "Land", "Land"] }
 cry_at_picture = "ActorPicture"
 discard_picture = "Discarded"
@@ -367,6 +460,12 @@ service = { All = { Ordinary = { Action = "Absent", Ambient = "Absent", Contact 
 id = "C-fade-with-burst"
 entries = ["RoomSoundWork"]
 source = "constructed"
+hurt_palette = "Inactive"
+player_held = "Running"
+changed_item = "Unchanged"
+player_picture = "Other"
+low_energy = "Usual"
+discard_picture = "Kept"
 room = "LastBrightening"
 permission_before = "Disabled"
 actor_turn = [["ShaftExplosion", "Usual"]]
@@ -386,6 +485,12 @@ service = { All = { Ordinary = { Action = "Absent", Ambient = "Absent", Contact 
 id = "C-fade-without-burst"
 entries = ["RoomSoundWork"]
 source = "constructed"
+hurt_palette = "Inactive"
+player_held = "Running"
+changed_item = "Unchanged"
+player_picture = "Other"
+low_energy = "Usual"
+discard_picture = "Kept"
 room = "LastBrightening"
 permission_before = "Disabled"
 held_spin = "PlainSpin"
@@ -403,6 +508,12 @@ service = { Ambient = "Absent" }
 id = "C-service-with-reply"
 entries = ["RoomSoundWork"]
 source = "constructed"
+hurt_palette = "Inactive"
+player_held = "Running"
+changed_item = "Unchanged"
+player_picture = "Other"
+low_energy = "Usual"
+discard_picture = "Kept"
 # An earlier explicit clear is awaiting a driver reply.
 before = { Ambient = ["ShaftExplosion"] }
 before_progress = { Ambient = "AwaitClear" }
@@ -416,6 +527,12 @@ service = { All = "Withheld" }
 id = "C-service-without-reply"
 entries = ["RoomSoundWork"]
 source = "constructed"
+hurt_palette = "Inactive"
+player_held = "Running"
+changed_item = "Unchanged"
+player_picture = "Other"
+low_energy = "Usual"
+discard_picture = "Kept"
 before = { Ambient = ["ShaftExplosion"] }
 before_progress = { Ambient = "AwaitClear" }
 after = { Ambient = ["ShaftExplosion"] }
@@ -426,6 +543,12 @@ service = { All = { Ordinary = { Action = "Absent", Ambient = "Absent", Contact 
 id = "C-door-hold-still-serves"
 entries = ["RoomSoundWork"]
 source = "constructed"
+hurt_palette = "Inactive"
+player_held = "Running"
+changed_item = "Unchanged"
+player_picture = "Other"
+low_energy = "Usual"
+discard_picture = "Kept"
 room = "FirstQuieting"
 doorway_sound = "SamusSilence"
 offers = [
@@ -443,6 +566,12 @@ service = { All = "Held" }
 id = "C-music-holds-service"
 entries = ["RoomSoundWork"]
 source = "constructed"
+hurt_palette = "Inactive"
+player_held = "Running"
+changed_item = "Unchanged"
+player_picture = "Other"
+low_energy = "Usual"
+discard_picture = "Kept"
 before = { Action = ["Beam"], Contact = ["Land"] }
 before_lines = { Action = "SpinEnded" }
 before_progress = { Action = { AwaitCue = "SpinEnded" } }
@@ -459,6 +588,12 @@ service = { Ambient = "Absent" }
 id = "C-ordinary-after-fade"
 entries = ["RoomSoundWork"]
 source = "constructed"
+hurt_palette = "Inactive"
+player_held = "Running"
+changed_item = "Unchanged"
+player_picture = "Other"
+low_energy = "Usual"
+discard_picture = "Kept"
 continued_from = "C-fade-with-burst"
 actor_turn = [["ShaftExplosion", "Usual"]]
 offers = [
@@ -475,6 +610,11 @@ service = { All = "Withheld" }
 id = "C-actor-while-player-held"
 entries = ["RoomSoundWork"]
 source = "constructed"
+hurt_palette = "Inactive"
+changed_item = "Unchanged"
+player_picture = "Other"
+low_energy = "Usual"
+discard_picture = "Kept"
 player_held = "Held"
 actor_turn = [["Door", "Usual"]]
 offers = [
@@ -487,6 +627,12 @@ service = { All = { Ordinary = { Action = { Cue = "Beam" }, Ambient = "Absent", 
 id = "C-ordinary-group-replies"
 entries = ["RoomSoundWork"]
 source = "constructed"
+hurt_palette = "Inactive"
+player_held = "Running"
+changed_item = "Unchanged"
+player_picture = "Other"
+low_energy = "Usual"
+discard_picture = "Kept"
 before = { Ambient = ["ShaftExplosion"], Contact = ["Footstep"] }
 before_lines = { Action = "Beam", Contact = "Land" }
 before_progress = { Action = { AwaitCue = "Beam" }, Ambient = "AwaitClear", Contact = { AwaitCue = "Land" } }
@@ -500,6 +646,12 @@ service = { All = { Ordinary = { Action = "Absent", Ambient = { Cue = "Door" }, 
 id = "C-room-service-refused"
 entries = ["RoomSoundWork"]
 source = "constructed"
+hurt_palette = "Inactive"
+player_held = "Running"
+changed_item = "Unchanged"
+player_picture = "Other"
+low_energy = "Usual"
+discard_picture = "Kept"
 before = { Contact = ["Footstep"] }
 actor_turn = [["Door", "Usual"]]
 refusal = "WrongQueue"
@@ -510,6 +662,12 @@ service = { All = { Ordinary = { Action = "Absent", Ambient = "Absent", Contact 
 id = "C-room-service-retried"
 entries = ["RoomSoundWork"]
 source = "constructed"
+hurt_palette = "Inactive"
+player_held = "Running"
+changed_item = "Unchanged"
+player_picture = "Other"
+low_energy = "Usual"
+discard_picture = "Kept"
 continued_from = "C-room-service-refused"
 actor_turn = [["Door", "Usual"]]
 offers = [
@@ -525,6 +683,10 @@ service = { All = "Withheld" }
 id = "C-landing-with-hurt-palette"
 entries = ["RoomSoundWork"]
 source = "constructed"
+player_held = "Running"
+changed_item = "Unchanged"
+player_picture = "Other"
+discard_picture = "Kept"
 touchdown = "Land"
 hurt_palette = "Active"
 low_energy = "Low"
@@ -540,6 +702,11 @@ service = { All = "Withheld" }
 id = "C-landing-without-hurt-palette"
 entries = ["RoomSoundWork"]
 source = "constructed"
+hurt_palette = "Inactive"
+player_held = "Running"
+changed_item = "Unchanged"
+player_picture = "Other"
+discard_picture = "Kept"
 touchdown = "Land"
 low_energy = "Low"
 offers = [
@@ -553,6 +720,11 @@ service = { All = "Withheld" }
 id = "C-getaway-with-highlight"
 entries = ["RoomSoundWork"]
 source = "constructed"
+hurt_palette = "Inactive"
+player_held = "Running"
+player_picture = "Other"
+low_energy = "Usual"
+discard_picture = "Kept"
 changed_item = "Changed"
 late_room = [["RidleyGetaway", "Usual"]]
 offers = [
@@ -566,6 +738,12 @@ service = { All = "Withheld" }
 id = "C-getaway-without-highlight"
 entries = ["RoomSoundWork"]
 source = "constructed"
+hurt_palette = "Inactive"
+player_held = "Running"
+changed_item = "Unchanged"
+player_picture = "Other"
+low_energy = "Usual"
+discard_picture = "Kept"
 late_room = [["RidleyGetaway", "Usual"]]
 offers = [
   ["RidleyGetaway", "Usual", "Ambient", "Six", 0, "Enabled", "Joined"],

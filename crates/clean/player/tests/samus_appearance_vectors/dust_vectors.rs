@@ -23,15 +23,12 @@ pub(crate) struct DustVector {
     inputs: DrawInputs,
     after: Puff,
     placement: Picture,
-    #[serde(default)]
     clip: ClipFixture,
-    #[serde(default)]
     restore: CheckpointRestore,
 }
 
-#[derive(Deserialize, Default)]
+#[derive(Deserialize)]
 enum ClipFixture {
-    #[default]
     Reference,
     Adjusted,
 }
@@ -72,9 +69,8 @@ impl Puff {
     }
 }
 
-#[derive(Deserialize, Default)]
+#[derive(Deserialize)]
 enum Arrival {
-    #[default]
     None,
     DryTouchdown,
     WallJump,
@@ -91,7 +87,6 @@ enum DustDraw {
 struct DrawInputs {
     view: [u16; 2],
     fresh: Option<DustDraw>,
-    #[serde(default)]
     arrival: Arrival,
     facing: Option<Side>,
     centre: Option<[u16; 2]>,

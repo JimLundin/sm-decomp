@@ -22,7 +22,6 @@ pub(crate) struct CannonHistory {
     #[serde(rename = "entries")]
     pub(crate) _entries: Vec<String>,
     initial_delay: u8,
-    #[serde(default)]
     preserve_other_appearance: Preservation,
     steps: vector_file::NonEmpty<HistoryStep>,
 }
@@ -445,7 +444,7 @@ fn every_cannon_history() {
 
 #[test]
 fn strict_cannon_parser_rejects_unknown_fields_and_names() {
-    let text = "id='test'\nsource='constructed'\nentries=[]\ninitial_delay=0\nsteps=[{kind='draw',expected_delay=0,expected_may_follow='Ready'}]";
+    let text = "id='test'\nsource='constructed'\nentries=[]\ninitial_delay=0\npreserve_other_appearance='AllowChange'\nsteps=[{kind='draw',expected_delay=0,expected_may_follow='Ready'}]";
     let refused = "expected the parser to refuse it";
     assert_eq!(
         toml::from_str::<CannonHistory>(text).err(),
