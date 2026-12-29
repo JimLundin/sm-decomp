@@ -747,6 +747,20 @@ fn a_mixed_population_combines_starting_boxes_only_on_an_ordinary_room_turn() {
     assert_eq!(flyby.supplementary, None);
 }
 
+#[derive(Debug, PartialEq, Eq)]
+enum SlottedVent {
+    Unmounted(u8),
+    Mounted(u8),
+}
+
+fn slotted_vent(turn: &ActorTurn) -> Option<SlottedVent> {
+    let at = turn.at.ordinal();
+    Some(match turn.vent()? {
+        VentTurn::Unmounted { .. } => SlottedVent::Unmounted(at),
+        VentTurn::Mounted(_) => SlottedVent::Mounted(at),
+    })
+}
+
 #[test]
 fn vent_turns_use_their_slots_among_other_actors() {
     let mut actors = StationActors::new(Vec::from([
@@ -759,19 +773,10 @@ fn vent_turns_use_their_slots_among_other_actors() {
     .unwrap();
     let frame = advance(&mut actors, start());
     assert_eq!(turns(&frame), ascending(5));
-    let slots = Vec::from_iter(
-        frame
-            .station
-            .turns
-            .iter()
-            .filter_map(|turn| turn.vent().map(|vent| (turn.at.ordinal(), vent))),
-    );
-    assert!(
-        matches!(
-            slots.as_slice(),
-            [(2, VentTurn::Unmounted { .. }), (4, VentTurn::Mounted(_))]
-        ),
-        "expected an unmounted vent in slot 2 and a mounted vent in slot 4, got {slots:?}"
+    assert_eq!(
+        Vec::from_iter(frame.station.turns.iter().filter_map(slotted_vent)),
+        [SlottedVent::Unmounted(2), SlottedVent::Mounted(4)],
+        "expected an unmounted vent in slot 2 and a mounted vent in slot 4"
     );
     assert_eq!(
         actors
