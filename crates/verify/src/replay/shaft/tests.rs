@@ -14,18 +14,18 @@ fn write(wram: &mut [u8], at: u16, value: u16) {
 }
 
 fn pad_cover_wram() -> Vec<u8> {
-    let mut wram = Vec::from_iter(std::iter::repeat_n(0, 0x2000));
-    write(&mut wram, ID + 0x22, PAD);
-    write(&mut wram, TIMER + 0x22, 29);
-    write(&mut wram, X + 0x22, 128);
-    write(&mut wram, Y + 0x22, 28);
-    write(&mut wram, INSTRUCTION + 0x22, 0xa295);
-    write(&mut wram, HOLD + 0x22, 2);
-    write(&mut wram, SPRITEMAP + 0x22, SECOND_LOOK);
-    write(&mut wram, ID + 0x20, COVER);
-    write(&mut wram, X + 0x20, 128);
-    write(&mut wram, Y + 0x20, 97);
-    wram
+    crate::replay::tests::FixtureWram::from_bytes(Vec::from_iter(std::iter::repeat_n(0, 0x2000)))
+        .word(usize::from(ID + 0x22), PAD)
+        .word(usize::from(TIMER + 0x22), 29)
+        .word(usize::from(X + 0x22), 128)
+        .word(usize::from(Y + 0x22), 28)
+        .word(usize::from(INSTRUCTION + 0x22), 0xa295)
+        .word(usize::from(HOLD + 0x22), 2)
+        .word(usize::from(SPRITEMAP + 0x22), SECOND_LOOK)
+        .word(usize::from(ID + 0x20), COVER)
+        .word(usize::from(X + 0x20), 128)
+        .word(usize::from(Y + 0x20), 97)
+        .bytes()
 }
 
 fn unsupported(dependency: &str) -> Outcome {
@@ -89,12 +89,15 @@ fn the_pad_and_the_cover_are_read_from_their_slots_and_hold_her() {
 
 #[test]
 fn equal_art_does_not_hide_a_different_pad_row_or_hold() {
-    let mut wram = Vec::from_iter(std::iter::repeat_n(0, 0x2000));
-    write(&mut wram, ID, PAD);
-    write(&mut wram, SAMUS_NEW_STATE_HANDLER, HELD_HANDLER);
-    write(&mut wram, INSTRUCTION, 0xa295);
-    write(&mut wram, SPRITEMAP, FIRST_LOOK);
-    write(&mut wram, HOLD, 2);
+    let wram = crate::replay::tests::FixtureWram::from_bytes(Vec::from_iter(std::iter::repeat_n(
+        0, 0x2000,
+    )))
+    .word(usize::from(ID), PAD)
+    .word(usize::from(SAMUS_NEW_STATE_HANDLER), HELD_HANDLER)
+    .word(usize::from(INSTRUCTION), 0xa295)
+    .word(usize::from(SPRITEMAP), FIRST_LOOK)
+    .word(usize::from(HOLD), 2)
+    .bytes();
     let show = PadFrame {
         look: AlternatingLook::First,
         hold: Frames::of::<3>(),
@@ -108,8 +111,9 @@ fn equal_art_does_not_hide_a_different_pad_row_or_hold() {
     );
     let [observed_pad, observed_cover] = observed;
     for (address, value) in [(HOLD, 1), (INSTRUCTION, 0xa291)] {
-        let mut changed = wram.clone();
-        write(&mut changed, address, value);
+        let changed = crate::replay::tests::FixtureWram::from_bytes(wram.clone())
+            .word(usize::from(address), value)
+            .bytes();
         let [other_pad, other_cover] = expected(&changed, ElevatorAtStart::Unlocked).unwrap();
         assert_ne!(observed_pad, other_pad);
         assert_eq!(observed_cover, other_cover);
