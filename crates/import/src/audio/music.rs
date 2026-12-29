@@ -3,6 +3,7 @@ use data::assets::audio::{
     VoiceId,
 };
 use std::num::NonZeroU8;
+use std::ops::ControlFlow;
 use std::ops::Range;
 
 use super::DecodedMusic;
@@ -127,32 +128,31 @@ impl Tracks {
     fn phrase(
         &mut self,
         start: usize,
-        mut calls: Option<&mut PhraseCalls>,
+        calls: Option<&mut PhraseCalls>,
         resources: &mut Resources,
     ) -> Result<Vec<MusicEvent>, Refused> {
-        let mut reader = Reader {
-            region: self.song.clone(),
-            at: start,
+        let opening = PhraseRead {
+            reader: Reader {
+                region: self.song.clone(),
+                at: start,
+            },
+            events: Vec::new(),
+            stretch: PhraseStretch::UntilSound,
         };
-        let mut events = Vec::new();
-        while !matches!(
-            events.last(),
-            Some(MusicEvent::Tone(_) | MusicEvent::Sustain | MusicEvent::Complete)
-        ) {
-            let event = self.event(&mut reader, None, resources)?;
-            check_timing(events.last(), &event)?;
-            events.push(event);
-        }
-        if events.last() == Some(&MusicEvent::Complete) {
+        let sounded = self.events_through(opening, None, resources)?;
+        if sounded.events.last() == Some(&MusicEvent::Complete) {
             Err(track_fault())
         } else {
             Ok(())
         }?;
-        while events.last() != Some(&MusicEvent::Complete) {
-            let event = self.event(&mut reader, calls.as_deref_mut(), resources)?;
-            check_timing(events.last(), &event)?;
-            events.push(event);
-        }
+        let PhraseRead { reader, events, .. } = self.events_through(
+            PhraseRead {
+                stretch: PhraseStretch::UntilComplete,
+                ..sounded
+            },
+            calls,
+            resources,
+        )?;
         if self
             .used
             .iter()
@@ -163,6 +163,43 @@ impl Tracks {
             self.used.push(start..reader.at);
             Ok(events)
         }
+    }
+
+    fn events_through(
+        &mut self,
+        from: PhraseRead,
+        mut calls: Option<&mut PhraseCalls>,
+        resources: &mut Resources,
+    ) -> Result<PhraseRead, Refused> {
+        let flow = core::iter::repeat(())
+            .try_fold(from, |read, ()| self.read_one(read, &mut calls, resources));
+        match flow {
+            ControlFlow::Break(outcome) => outcome,
+            ControlFlow::Continue(read) => Ok(read),
+        }
+    }
+
+    fn read_one(
+        &mut self,
+        mut read: PhraseRead,
+        calls: &mut Option<&mut PhraseCalls>,
+        resources: &mut Resources,
+    ) -> ControlFlow<Result<PhraseRead, Refused>, PhraseRead> {
+        match self.timed_event(&mut read, calls.as_deref_mut(), resources) {
+            Ok(event) => read.extended(event).map_break(Ok),
+            Err(fault) => ControlFlow::Break(Err(fault)),
+        }
+    }
+
+    fn timed_event(
+        &mut self,
+        read: &mut PhraseRead,
+        calls: Option<&mut PhraseCalls>,
+        resources: &mut Resources,
+    ) -> Result<MusicEvent, Refused> {
+        let event = self.event(&mut read.reader, calls, resources)?;
+        check_timing(read.events.last(), &event)?;
+        Ok(event)
     }
 
     fn event(
@@ -233,7 +270,7 @@ impl Tracks {
                     target,
                 })
             }
-            0xf4 if reader.take::<1>()? == [0] => Ok(MusicEvent::Offset(PitchOffset::Zero)),
+            0xf4 => zero_offset(reader),
             0xf5 => echo_mix(reader),
             0xf7 => self.echo_space(reader),
             0xfa => {
@@ -265,6 +302,45 @@ impl Tracks {
 struct PhraseCalls {
     start: usize,
     targets: Vec<usize>,
+}
+
+struct PhraseRead {
+    reader: Reader,
+    events: Vec<MusicEvent>,
+    stretch: PhraseStretch,
+}
+
+#[derive(Clone, Copy)]
+enum PhraseStretch {
+    UntilSound,
+    UntilComplete,
+}
+
+impl PhraseRead {
+    fn extended(self, event: MusicEvent) -> ControlFlow<Self, Self> {
+        match (self.stretch, &event) {
+            (
+                PhraseStretch::UntilSound,
+                MusicEvent::Tone(_) | MusicEvent::Sustain | MusicEvent::Complete,
+            )
+            | (PhraseStretch::UntilComplete, MusicEvent::Complete) => {
+                ControlFlow::Break(self.with(event))
+            }
+            _ => ControlFlow::Continue(self.with(event)),
+        }
+    }
+
+    fn with(mut self, event: MusicEvent) -> Self {
+        self.events.push(event);
+        self
+    }
+}
+
+fn zero_offset(reader: &mut Reader) -> Result<MusicEvent, Refused> {
+    match reader.take()? {
+        [0] => Ok(MusicEvent::Offset(PitchOffset::Zero)),
+        _ => Err(track_fault()),
+    }
 }
 
 fn check_timing(last: Option<&MusicEvent>, event: &MusicEvent) -> Result<(), Refused> {
