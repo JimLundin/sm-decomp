@@ -442,8 +442,23 @@ fn condition(reader: &mut Cursor, read: Reader<'_>) -> Result<Option<Condition>,
     }
 }
 
-fn state(rom: Lorom<'_>, at: RomAddress, size: Screens) -> Result<RoomState, Refused> {
-    let read = Reader::new(rom, "state header");
+struct StateHeader {
+    level_at: RomAddress,
+    tileset: u8,
+    music: Music,
+    fx: RomAddress,
+    enemy_population: RomAddress,
+    enemy_set: RomAddress,
+    layer2_scroll: [u8; 2],
+    scroll: RomAddress,
+    special_xray_blocks: RomAddress,
+    main_code: RomAddress,
+    plm_population: RomAddress,
+    library_background: RomAddress,
+    setup_code: RomAddress,
+}
+
+fn state_header(read: Reader<'_>, at: RomAddress) -> Result<StateHeader, Refused> {
     let mut reader = Cursor { at };
     let [
         level_low,
@@ -453,45 +468,53 @@ fn state(rom: Lorom<'_>, at: RomAddress, size: Screens) -> Result<RoomState, Ref
         music_data,
         music_track,
     ] = reader.take(read)?;
-    let fx = reader.pointer(read, FX_BANK)?;
-    let enemy_population = reader.pointer(read, ENEMY_POPULATION_BANK)?;
-    let enemy_set = reader.pointer(read, ENEMY_SET_BANK)?;
-    let layer2_scroll = reader.take(read)?;
-    let scroll = reader.pointer(read, ROOM_BANK)?;
-    let special_xray_blocks = reader.pointer(read, ROOM_BANK)?;
-    let main_code = reader.pointer(read, ROOM_BANK)?;
-    let plm_population = reader.pointer(read, ROOM_BANK)?;
-    let library_background = reader.pointer(read, ROOM_BANK)?;
-    let setup_code = reader.pointer(read, ROOM_BANK)?;
-    let level_at = crate::rom::address_from_long([level_low, level_high, level_bank]);
-    let DecodedPopulation { plms, scroll_lists } = population(rom, plm_population)?;
-    let DecodedLevel {
-        data: level,
-        layers,
-    } = level(rom, level_at)?;
-    let scroll_areas = scroll_areas(rom, scroll, size)?;
-    Ok(RoomState {
-        at,
-        level,
-        layers,
+    Ok(StateHeader {
+        level_at: crate::rom::address_from_long([level_low, level_high, level_bank]),
         tileset,
         music: Music {
             data: music_data,
             track: music_track,
         },
-        fx,
-        enemy_population,
-        enemy_set,
-        layer2_scroll,
-        scroll,
+        fx: reader.pointer(read, FX_BANK)?,
+        enemy_population: reader.pointer(read, ENEMY_POPULATION_BANK)?,
+        enemy_set: reader.pointer(read, ENEMY_SET_BANK)?,
+        layer2_scroll: reader.take(read)?,
+        scroll: reader.pointer(read, ROOM_BANK)?,
+        special_xray_blocks: reader.pointer(read, ROOM_BANK)?,
+        main_code: reader.pointer(read, ROOM_BANK)?,
+        plm_population: reader.pointer(read, ROOM_BANK)?,
+        library_background: reader.pointer(read, ROOM_BANK)?,
+        setup_code: reader.pointer(read, ROOM_BANK)?,
+    })
+}
+
+fn state(rom: Lorom<'_>, at: RomAddress, size: Screens) -> Result<RoomState, Refused> {
+    let header = state_header(Reader::new(rom, "state header"), at)?;
+    let DecodedPopulation { plms, scroll_lists } = population(rom, header.plm_population)?;
+    let DecodedLevel {
+        data: level,
+        layers,
+    } = level(rom, header.level_at)?;
+    let scroll_areas = scroll_areas(rom, header.scroll, size)?;
+    Ok(RoomState {
+        at,
+        level,
+        layers,
+        tileset: header.tileset,
+        music: header.music,
+        fx: header.fx,
+        enemy_population: header.enemy_population,
+        enemy_set: header.enemy_set,
+        layer2_scroll: header.layer2_scroll,
+        scroll: header.scroll,
         scroll_areas,
-        special_xray_blocks,
-        main_code,
-        plm_population,
+        special_xray_blocks: header.special_xray_blocks,
+        main_code: header.main_code,
+        plm_population: header.plm_population,
         plms,
         scroll_lists,
-        library_background,
-        setup_code,
+        library_background: header.library_background,
+        setup_code: header.setup_code,
     })
 }
 
