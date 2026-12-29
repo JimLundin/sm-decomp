@@ -78,6 +78,10 @@ impl Encoder {
         }
         Ok(())
     }
+
+    fn append(&mut self, bytes: &[u8]) {
+        self.out.extend_from_slice(bytes);
+    }
 }
 
 struct Counted {
@@ -122,15 +126,6 @@ impl Encoder {
     }
 }
 
-macro_rules! encode_le {
-    ($($method:ident: $ty:ty),* $(,)?) => {$(
-        fn $method(self, value: $ty) -> Result<(), Error> {
-            self.out.extend_from_slice(&value.to_le_bytes());
-            Ok(())
-        }
-    )*};
-}
-
 impl ser::Serializer for &mut Encoder {
     type Ok = ();
     type Error = Error;
@@ -142,11 +137,55 @@ impl ser::Serializer for &mut Encoder {
     type SerializeStruct = Self;
     type SerializeStructVariant = Self;
 
-    encode_le!(
-        serialize_i8: i8, serialize_i16: i16, serialize_i32: i32, serialize_i64: i64,
-        serialize_i128: i128, serialize_u8: u8, serialize_u16: u16, serialize_u32: u32,
-        serialize_u64: u64, serialize_u128: u128,
-    );
+    fn serialize_i8(self, value: i8) -> Result<(), Error> {
+        self.append(&value.to_le_bytes());
+        Ok(())
+    }
+
+    fn serialize_i16(self, value: i16) -> Result<(), Error> {
+        self.append(&value.to_le_bytes());
+        Ok(())
+    }
+
+    fn serialize_i32(self, value: i32) -> Result<(), Error> {
+        self.append(&value.to_le_bytes());
+        Ok(())
+    }
+
+    fn serialize_i64(self, value: i64) -> Result<(), Error> {
+        self.append(&value.to_le_bytes());
+        Ok(())
+    }
+
+    fn serialize_i128(self, value: i128) -> Result<(), Error> {
+        self.append(&value.to_le_bytes());
+        Ok(())
+    }
+
+    fn serialize_u8(self, value: u8) -> Result<(), Error> {
+        self.append(&value.to_le_bytes());
+        Ok(())
+    }
+
+    fn serialize_u16(self, value: u16) -> Result<(), Error> {
+        self.append(&value.to_le_bytes());
+        Ok(())
+    }
+
+    fn serialize_u32(self, value: u32) -> Result<(), Error> {
+        self.append(&value.to_le_bytes());
+        Ok(())
+    }
+
+    fn serialize_u64(self, value: u64) -> Result<(), Error> {
+        self.append(&value.to_le_bytes());
+        Ok(())
+    }
+
+    fn serialize_u128(self, value: u128) -> Result<(), Error> {
+        self.append(&value.to_le_bytes());
+        Ok(())
+    }
 
     fn serialize_bool(self, _value: bool) -> Result<(), Error> {
         Err(Error::Custom(String::from(
