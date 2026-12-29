@@ -18,18 +18,6 @@ impl Slot {
     }
 }
 
-impl TryFrom<u16> for Slot {
-    type Error = Outcome;
-
-    fn try_from(value: u16) -> Result<Self, Self::Error> {
-        if value < SLOTS {
-            Ok(Self(value))
-        } else {
-            Err(data_failure(None, "Ceres actor slot"))
-        }
-    }
-}
-
 pub(super) fn word(wram: &[u8], slot: Slot, field: SlotField) -> Result<u16, Outcome> {
     source::ENEMY_DATA
         .word(field, slot.index())

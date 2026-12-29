@@ -20,7 +20,7 @@ fn expected_flags_and_figure_are_observed_independently_of_phase()
         .word(0x0F86, 0x8000)
         .word(0x0FAA, 1)
         .bytes();
-    let observed = expected(&wram, Slot::try_from(0).unwrap()).unwrap();
+    let observed = expected(&wram, Slot(0)).unwrap();
     let closed = super::Figure {
         facing: types::Side::Right,
         look: super::FigureLook::Closed,
