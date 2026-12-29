@@ -164,17 +164,17 @@ fn observed_puff(
     }))
 }
 
+fn draw_input(frame: &FrameRecord, slot: u16, field: SlotField, cut: u64) -> Result<u16, Outcome> {
+    ENEMY_DATA
+        .word(field, slot)
+        .and_then(|descriptor| descriptor.read(&frame.wram))
+        .map_err(|_| data_failure(Some(cut), "mounted vent draw inputs"))
+}
+
 fn shake(previous: &FrameRecord, current: &FrameRecord, slot: u16) -> Result<i16, Outcome> {
-    let bad = || data_failure(Some(current.index), "mounted vent draw inputs");
-    let read = |frame: &FrameRecord, field: SlotField| {
-        ENEMY_DATA
-            .word(field, slot)
-            .and_then(|descriptor| descriptor.read(&frame.wram))
-            .map_err(|_| bad())
-    };
-    match read(previous, ENEMY_SHAKE_TIMER)? {
+    match draw_input(previous, slot, ENEMY_SHAKE_TIMER, current.index)? {
         0 => Ok(0),
-        _ => read(current, ENEMY_FRAME_COUNTER).map(shake_offset),
+        _ => draw_input(current, slot, ENEMY_FRAME_COUNTER, current.index).map(shake_offset),
     }
 }
 
@@ -206,14 +206,16 @@ fn compare_range(
             &video.memory.oam,
         ),
     ] {
-        if packed_oam(expected, slots.clone()).ok_or_else(bad)?
-            != packed_oam(&oam_bytes(actual), slots.clone()).ok_or_else(bad)?
+        (if packed_oam(expected, slots.clone()).ok_or_else(bad)?
+            == packed_oam(&oam_bytes(actual), slots.clone()).ok_or_else(bad)?
         {
-            return Err(Outcome::Difference {
+            Ok(())
+        } else {
+            Err(Outcome::Difference {
                 cut: record.index,
                 field: field.into(),
-            });
-        }
+            })
+        })?;
     }
     Ok(())
 }
