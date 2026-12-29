@@ -71,10 +71,9 @@ fn run_vector(
 fn start_clock(vector: &Vector, completed: &HashMap<String, PlayTime>) -> Clock {
     match &vector.continues {
         Some(previous) => {
-            let snapshot = match completed.get(previous) {
-                Some(snapshot) => snapshot,
-                None => panic!("{}: no completed vector {previous}", vector.id),
-            };
+            let found = completed.get(previous);
+            assert_ne!(found, None, "{}: no completed vector {previous}", vector.id);
+            let snapshot = found.expect("a completed vector");
             let saved = toml::to_string(snapshot).expect("a play time saves");
             Clock::restore(toml::from_str(&saved).expect("a saved play time reads"))
         }

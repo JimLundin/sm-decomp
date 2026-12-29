@@ -436,7 +436,7 @@ impl ElevatorPadProgramVector {
     fn program(&self) -> PadProgram {
         let mut shows = REFERENCE_SHOWS;
         for authored in &self.authored {
-            assert!(authored.look.is_some() || authored.hold.is_some());
+            assert_ne!((authored.look, authored.hold), (None, None));
             let StepIndex(row) = show_index(authored.row);
             shows
                 .get_mut(row)

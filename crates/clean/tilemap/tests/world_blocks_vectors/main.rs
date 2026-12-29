@@ -786,10 +786,12 @@ fn remembers(name: &str) -> ReactingKind {
 }
 
 fn known<T>(what: &str, name: &str, found: Option<T>) -> T {
-    match found {
-        Some(value) => value,
-        None => panic!("unknown {what} {name}"),
-    }
+    assert_eq!(
+        found.as_ref().map(|_| name),
+        Some(name),
+        "unknown {what} {name}"
+    );
+    found.expect("a known name")
 }
 
 fn screen_kind(name: char) -> ScreenKind {

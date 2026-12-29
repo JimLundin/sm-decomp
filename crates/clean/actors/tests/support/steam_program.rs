@@ -919,7 +919,7 @@ impl InvalidRestore {
 
 impl AuthoredShow {
     fn apply(&self, show: &mut VentShow) {
-        assert!(self.figure.is_some() || self.hold.is_some());
+        assert_ne!((self.figure, self.hold), (None, None));
         show.figure = match self.figure {
             Some(figure) => figure,
             None => show.figure,

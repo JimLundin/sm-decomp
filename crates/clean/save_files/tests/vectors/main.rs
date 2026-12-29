@@ -460,10 +460,9 @@ const fn area_code(name: AreaName) -> u16 {
 }
 
 fn button_named(name: &str) -> Binding {
-    match ControllerButton::from_name(name) {
-        Some(button) => Binding::Button(button),
-        None => panic!("unknown button {name}"),
-    }
+    let button = ControllerButton::from_name(name);
+    assert_ne!(button, None, "unknown button {name}");
+    Binding::Button(button.expect("a known button"))
 }
 
 fn button_name(binding: Binding) -> String {
