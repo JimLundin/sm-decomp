@@ -391,22 +391,53 @@ fn check_admitted(cache: &mut crate::cache::Cache, row: &str) -> FrameRecord {
 
 #[cfg(test)]
 fn check_escape_track(cache: &mut crate::cache::Cache, row: &str, origin: FrameRecord) {
-    let mut prior = origin;
-    for number in 1271..=1294 {
-        let after = native_record(cache, number);
-        assert_eq!(
-            music(&prior, &after).unwrap(),
-            if number == 1284 { Some(8) } else { None },
-            "{row} cut {number} escape track offer"
-        );
-        let track = byte(&after.wram, CURRENT_TRACK).unwrap();
-        assert_eq!(
-            byte(&prior.wram, CURRENT_TRACK).unwrap() != track,
-            number == 1293,
-            "{row} cut {number} track reply"
-        );
-        assert!(number != 1293 || track == 7, "{row} selected escape track");
-        prior = after;
+    let _ = (1271..=1294).fold(origin, |prior, cut| track_turn(cache, row, &prior, cut));
+}
+
+#[cfg(test)]
+fn track_turn(
+    cache: &mut crate::cache::Cache,
+    row: &str,
+    prior: &FrameRecord,
+    number: u64,
+) -> FrameRecord {
+    let after = native_record(cache, number);
+    assert_eq!(
+        music(prior, &after).unwrap(),
+        if number == 1284 { Some(8) } else { None },
+        "{row} cut {number} escape track offer"
+    );
+    let track = byte(&after.wram, CURRENT_TRACK).unwrap();
+    assert_eq!(
+        byte(&prior.wram, CURRENT_TRACK).unwrap() != track,
+        number == 1293,
+        "{row} cut {number} track reply"
+    );
+    assert!(number != 1293 || track == 7, "{row} selected escape track");
+    after
+}
+
+#[cfg(test)]
+struct StrokeCount {
+    prior: FrameRecord,
+    count: u16,
+}
+
+#[cfg(test)]
+fn stroke_turn(
+    cache: &mut crate::cache::Cache,
+    row: &str,
+    StrokeCount { prior, count }: StrokeCount,
+    number: u64,
+) -> StrokeCount {
+    let after = native_record(cache, number);
+    assert!(
+        matches!(state(&after).unwrap().phase, Phase::Typing { .. }),
+        "{row} {number}"
+    );
+    StrokeCount {
+        count: count.saturating_add(u16::from(strokes(&prior, &after).unwrap())),
+        prior: after,
     }
 }
 
@@ -426,17 +457,14 @@ fn check_strokes(cache: &mut crate::cache::Cache, row: &str) {
         phase(&unknown_beat.wram),
         Err(data_failure(None, "native warning stroke selector")),
     );
-    let mut prior_record = native_record(cache, 1412);
-    let mut count = 0u16;
-    for number in 1413..=1584 {
-        let after = native_record(cache, number);
-        assert!(
-            matches!(state(&after).unwrap().phase, Phase::Typing { .. }),
-            "{row} {number}"
-        );
-        count = count.saturating_add(u16::from(strokes(&prior_record, &after).unwrap()));
-        prior_record = after;
-    }
+    let start = StrokeCount {
+        prior: native_record(cache, 1412),
+        count: 0,
+    };
+    let StrokeCount {
+        prior: prior_record,
+        count,
+    } = (1413..=1584).fold(start, |so_far, cut| stroke_turn(cache, row, so_far, cut));
     assert_eq!(count, 27, "{row} native stroke offers");
     assert_eq!(
         state(&prior_record).unwrap().phase,
@@ -467,7 +495,7 @@ fn check_escape(cache: &mut crate::cache::Cache, row: &str) {
     assert_eq!(activated.ridley, RidleyOutcome::Defeated);
     assert_eq!(activated.door, Door::Unlocked);
     assert_eq!(activated.walls, [WallVisibility::Hidden; 2]);
-    assert!(matches!(activated.countdown, hud::Countdown::Begun(_)));
+    assert_ne!(activated.countdown, hud::Countdown::Dormant);
 }
 
 pub(crate) const SHADOW_OAM: std::ops::Range<usize> = 0x0370..0x0590;
@@ -475,29 +503,41 @@ pub(crate) const SHADOW_OAM: std::ops::Range<usize> = 0x0370..0x0590;
 #[cfg(test)]
 fn has_oam_run(image: &[u8], batch: &game::state::video::NmiBatch, count: usize) -> bool {
     use game::state::video::OAM_SPRITES;
-    let Some((low, high)) = image.split_at_checked(OAM_SPRITES.saturating_mul(4)) else {
-        return false;
-    };
-    let Some(entries) = batch.oam.low.get(..count) else {
-        return false;
-    };
     count != 0
-        && low
-            .as_chunks::<4>()
-            .0
-            .windows(count)
-            .enumerate()
-            .any(|(start, window)| {
-                window
-                    .iter()
-                    .zip(entries)
-                    .enumerate()
-                    .all(|(offset, (&raw, entry))| {
-                        let at = start.saturating_add(offset);
-                        raw == [entry.x, entry.y, entry.tile, entry.attributes]
-                            && oam_sprite_bits(high, at) == oam_sprite_bits(&batch.oam.high, offset)
-                    })
-            })
+        && count <= batch.oam.low.len()
+        && image
+            .split_at_checked(OAM_SPRITES.saturating_mul(4))
+            .into_iter()
+            .any(|(low, high)| has_run_in(low, high, batch, count))
+}
+
+#[cfg(test)]
+fn has_run_in(low: &[u8], high: &[u8], batch: &game::state::video::NmiBatch, count: usize) -> bool {
+    let (entries, []) = low.as_chunks::<4>() else {
+        return false;
+    };
+    entries
+        .windows(count)
+        .enumerate()
+        .any(|(start, window)| is_run_at(window, start, high, batch))
+}
+
+#[cfg(test)]
+fn is_run_at(
+    window: &[[u8; 4]],
+    start: usize,
+    high: &[u8],
+    batch: &game::state::video::NmiBatch,
+) -> bool {
+    window
+        .iter()
+        .zip(&batch.oam.low)
+        .enumerate()
+        .all(|(offset, (&raw, entry))| {
+            let at = start.saturating_add(offset);
+            raw == [entry.x, entry.y, entry.tile, entry.attributes]
+                && oam_sprite_bits(high, at) == oam_sprite_bits(&batch.oam.high, offset)
+        })
 }
 
 #[cfg(test)]

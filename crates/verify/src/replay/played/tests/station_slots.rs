@@ -390,10 +390,7 @@ fn dense_station_rosters_round_trip_with_the_occupants_in_slot_order() {
         ),
         ..placed
     };
-    for RosterCase {
-        head,
-        ordinary_count: ordinary,
-    } in [
+    for case in [
         RosterCase {
             head: None,
             ordinary_count: 0,
@@ -418,33 +415,42 @@ fn dense_station_rosters_round_trip_with_the_occupants_in_slot_order() {
             ordinary_count: 2,
         },
     ] {
-        let roster = SavedRoster {
-            head,
-            rest: (0..ordinary).map(test_vent).collect(),
-        };
-        let bytes = canonical::try_to_bytes(&roster).unwrap();
-        let restored: StationActors = canonical::from_bytes(&bytes).unwrap();
-        let expected: Vec<StationActor> = head
-            .map(|actor| StationActor::Head(Box::new(actor)))
-            .into_iter()
-            .chain(roster.rest.into_iter().map(StationActor::Room))
-            .collect();
-        assert_eq!(
-            restored
-                .occupied()
-                .map(|(slot, _)| slot.index())
-                .collect::<Vec<usize>>(),
-            (0..expected.len()).collect::<Vec<usize>>()
-        );
-        assert_eq!(
-            restored
-                .occupied()
-                .map(|(_, actor)| actor.clone())
-                .collect::<Vec<StationActor>>(),
-            expected
-        );
-        assert_eq!(canonical::try_to_bytes(&restored).unwrap(), bytes);
+        check_roster(case);
     }
+}
+
+fn check_roster(
+    RosterCase {
+        head,
+        ordinary_count: ordinary,
+    }: RosterCase,
+) {
+    let roster = SavedRoster {
+        head,
+        rest: (0..ordinary).map(test_vent).collect(),
+    };
+    let bytes = canonical::try_to_bytes(&roster).unwrap();
+    let restored: StationActors = canonical::from_bytes(&bytes).unwrap();
+    let expected: Vec<StationActor> = head
+        .map(|actor| StationActor::Head(Box::new(actor)))
+        .into_iter()
+        .chain(roster.rest.into_iter().map(StationActor::Room))
+        .collect();
+    assert_eq!(
+        restored
+            .occupied()
+            .map(|(slot, _)| slot.index())
+            .collect::<Vec<usize>>(),
+        (0..expected.len()).collect::<Vec<usize>>()
+    );
+    assert_eq!(
+        restored
+            .occupied()
+            .map(|(_, actor)| actor.clone())
+            .collect::<Vec<StationActor>>(),
+        expected
+    );
+    assert_eq!(canonical::try_to_bytes(&restored).unwrap(), bytes);
 }
 
 #[test]

@@ -108,11 +108,10 @@ pub(crate) fn observed(record: &FrameRecord) -> Result<State, Outcome> {
     observed_state(record, recorded(record)?)
 }
 
-fn observed_state(record: &FrameRecord, view: Recorded) -> Result<State, Outcome> {
-    let wram = &record.wram;
+fn observed_placement(wram: &[u8]) -> Result<DoorPlacement, Outcome> {
     let get = |at| word(wram, at);
     let width = get(source::ROOM_WIDTH_IN_BLOCKS.offset)?;
-    let placement = if get(0x1c85)? == 0xba48 {
+    Ok(if get(0x1c85)? == 0xba48 {
         let index = get(0x1cd5)? / 2;
         DoorPlacement::Pending(Pair {
             x: index
@@ -124,7 +123,20 @@ fn observed_state(record: &FrameRecord, view: Recorded) -> Result<State, Outcome
         })
     } else {
         DoorPlacement::Absent
-    };
+    })
+}
+
+const fn rotation_sample(sample: i16) -> RotationSample {
+    if sample == 0 {
+        RotationSample::Centre
+    } else {
+        RotationSample::OffCentre
+    }
+}
+
+fn observed_state(record: &FrameRecord, view: Recorded) -> Result<State, Outcome> {
+    let wram = &record.wram;
+    let placement = observed_placement(wram)?;
     let [pivot_x, pivot_y] = view.transform.centre.map(i16::cast_unsigned);
     Ok(State {
         packed_slopes: tilemap::PackedSlopes(Vec::new()),
@@ -150,11 +162,7 @@ fn observed_state(record: &FrameRecord, view: Recorded) -> Result<State, Outcome
                 },
                 split: view.split,
                 rotation: RotationSeed {
-                    sample: if view.rotation.sample == 0 {
-                        RotationSample::Centre
-                    } else {
-                        RotationSample::OffCentre
-                    },
+                    sample: rotation_sample(view.rotation.sample),
                     next: view.rotation.reverse,
                     hold: HoldTurns(view.rotation.hold),
                 },

@@ -812,32 +812,17 @@ pub(crate) fn assert_checkpoint_holds_the_admitted_picture(
     let finished = live
         .advance(SceneFrame::Zebes(Cut::Finished).into())
         .unwrap();
-    let Some(escape_departure::Output::Zebes(finished_zebes)) = finished.escape() else {
-        panic!("Zebes publishes a finished picture");
-    };
+    let finished_zebes = zebes_output(&finished).expect("Zebes publishes a finished picture");
 
     let checkpoint = live.save().unwrap();
     let pivot_x = &mut changed.scene.pages.ship_origin.x;
     *pivot_x = pivot_x.wrapping_add(1);
-    assert_eq!(
-        Production::restore(
-            &checkpoint,
-            game::production::Content {
-                scene: Some(SceneContent::Zebes(Box::new(changed))),
-                ..game::production::Content::default()
-            },
-            game::production::Rules::default(),
-        )
-        .err(),
-        Some(game::production::AdmissionFault::ContentChanged)
-    );
+    assert_content_refused(&checkpoint, changed);
     let mut restored = live.restore_from(&checkpoint).unwrap();
     let held = restored
         .advance(SceneFrame::Zebes(Cut::BorrowedLag).into())
         .unwrap();
-    let Some(escape_departure::Output::Zebes(held_zebes)) = held.escape() else {
-        panic!("Zebes returns its held picture");
-    };
+    let held_zebes = zebes_output(&held).expect("Zebes returns its held picture");
     assert!(
         held_zebes.scene.picture == finished_zebes.scene.picture,
         "the lag cut holds its finished picture"
@@ -846,5 +831,32 @@ pub(crate) fn assert_checkpoint_holds_the_admitted_picture(
     assert!(
         restored.state() == live.state(),
         "the lag cut holds its finished state"
+    );
+}
+
+#[cfg(test)]
+fn zebes_output(output: &ProductionOutputs) -> Option<&Output> {
+    match output.escape() {
+        Some(escape_departure::Output::Zebes(zebes)) => Some(zebes),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+fn assert_content_refused(
+    checkpoint: &game::production::SavedProduction,
+    changed: data::assets::zebes::Zebes,
+) {
+    assert_eq!(
+        Production::restore(
+            checkpoint,
+            game::production::Content {
+                scene: Some(SceneContent::Zebes(Box::new(changed))),
+                ..game::production::Content::default()
+            },
+            game::production::Rules::default(),
+        )
+        .err(),
+        Some(game::production::AdmissionFault::ContentChanged)
     );
 }

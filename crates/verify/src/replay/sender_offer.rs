@@ -268,8 +268,7 @@ impl NativeOffer {
             (Some(id), Some(time)) => {
                 id < after.group_service_id && time <= self.seed.now_master_ticks
             }
-            (None, None) => true,
-            _ => false,
+            (id, time) => id.is_none() && time.is_none(),
         };
         self.has_valid_seed() && prior_service && self.exec_master_ticks < after.master_ticks
     }

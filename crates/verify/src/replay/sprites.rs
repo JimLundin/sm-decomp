@@ -211,14 +211,32 @@ impl Sprite {
         remaining
     }
 
-    fn tiles(&self, settings: u8) -> impl Iterator<Item = SpriteTile> + '_ {
-        let grid = ObjectSize {
+    const fn grid(&self) -> ObjectSize {
+        ObjectSize {
             width: self.size.width / TILE_PIXELS,
             height: self.size.height / TILE_PIXELS,
-        };
+        }
+    }
+
+    fn tiles(&self, settings: u8) -> impl Iterator<Item = SpriteTile> + '_ {
+        let grid = self.grid();
         (0..grid.height)
             .flat_map(move |y| (0..grid.width).map(move |x| Pair { x, y }))
             .filter_map(move |location| self.tile_at(settings, location, grid))
+    }
+
+    fn banked_tiles(&self, settings: u8, selected: u8) -> Vec<BankedTile> {
+        self.tiles(settings)
+            .filter_map(|piece| self.banked(piece, selected))
+            .collect()
+    }
+
+    fn banked(&self, piece: SpriteTile, bank: u8) -> Option<BankedTile> {
+        let selected = self.tile_at(bank, piece.location, self.grid())?;
+        Some(BankedTile {
+            piece,
+            selected: selected.address,
+        })
     }
 
     fn tile_at(
@@ -268,27 +286,33 @@ impl Sprite {
         }
     }
 
-    fn append_ink(
-        &self,
-        piece: &SpriteTile,
-        art: &data::assets::art::Tile,
-        pixels: &mut Vec<SpriteInk>,
-    ) {
-        let Pair { x: column, y: row } = piece.location;
-        let left = self.tile_x(column).to_le_bytes()[0];
-        let top = row.wrapping_mul(TILE_PIXELS);
-        for sample in piece
+    fn inks(&self, piece: &SpriteTile, art: &data::assets::art::Tile) -> Vec<SpriteInk> {
+        piece
             .samples(art)
             .filter(|sample| sample.palette_index != 0)
-        {
-            let Pair { x: dx, y: dy } = sample.offset;
-            pixels.push(SpriteInk {
-                x: left.wrapping_add(dx),
-                y: self.y.wrapping_add(self.rows.screen(top.wrapping_add(dy))),
-                slot: piece.colour.strict_add(usize::from(sample.palette_index)),
-                priority: (self.attributes >> 4) & 3,
-                address: piece.address,
-            });
+            .map(|sample| self.ink(piece, &sample))
+            .collect()
+    }
+
+    fn banked_inks(
+        &self,
+        banked: &BankedTile,
+        tile: &impl Fn(usize, usize) -> Result<data::assets::art::Tile, Outcome>,
+    ) -> Result<Vec<SpriteInk>, Outcome> {
+        Ok(self.inks(&banked.piece, &tile(banked.piece.address, banked.selected)?))
+    }
+
+    fn ink(&self, piece: &SpriteTile, sample: &SpriteSample) -> SpriteInk {
+        let Pair { x: column, y: row } = piece.location;
+        let [left, _] = self.tile_x(column).to_le_bytes();
+        let top = row.wrapping_mul(TILE_PIXELS);
+        let Pair { x: dx, y: dy } = sample.offset;
+        SpriteInk {
+            x: left.wrapping_add(dx),
+            y: self.y.wrapping_add(self.rows.screen(top.wrapping_add(dy))),
+            slot: piece.colour.strict_add(usize::from(sample.palette_index)),
+            priority: (self.attributes >> 4) & 3,
+            address: piece.address,
         }
     }
 
@@ -381,6 +405,11 @@ pub(super) struct SpriteTile {
     flip_x: AxisFlip,
     flip_y: AxisFlip,
     location: Pair<u8>,
+}
+
+struct BankedTile {
+    piece: SpriteTile,
+    selected: usize,
 }
 
 struct SpriteSample {
@@ -563,11 +592,11 @@ impl SpritePicture {
         let bad = || data_failure(None, "object picture entries");
         let packed = packed_oam(oam, 0..OAM_SPRITES).ok_or_else(bad)?;
         let (entries, _) = packed.as_chunks::<5>();
-        let mut sprites = Vec::new();
-        for (slot, &entry) in entries.iter().enumerate() {
-            let sprite = Sprite::read(slot, entry, objects, field).ok_or_else(bad)?;
-            sprites.push(sprite);
-        }
+        let mut sprites = entries
+            .iter()
+            .enumerate()
+            .map(|(slot, &entry)| Sprite::read(slot, entry, objects, field).ok_or_else(bad))
+            .collect::<Result<Vec<Sprite>, Outcome>>()?;
         sprites.retain(|sprite| sprite.is_competing(rows));
         for y in 0..rows {
             fetch_line(&mut sprites, y);
@@ -607,21 +636,23 @@ impl SpritePicture {
         tile: impl Fn(usize, usize) -> Result<data::assets::art::Tile, Outcome>,
     ) -> Result<Vec<SpriteInk>, Outcome> {
         let mut seen = std::collections::BTreeSet::new();
-        let mut pixels = Vec::new();
         let ObjectSelect(selected_bank) = banks;
-        let pairs = self.sprites.iter().flat_map(|sprite| {
-            let selected = sprite.tiles(selected_bank);
-            sprite
-                .tiles(self.objects)
-                .zip(selected)
-                .map(move |pair| (sprite, pair))
-        });
-        for (sprite, (piece, other)) in pairs {
-            let art = tile(piece.address, other.address)?;
-            sprite.append_ink(&piece, &art, &mut pixels);
-        }
-        pixels.retain(|ink| seen.insert([ink.x, ink.y]));
-        Ok(pixels)
+        let read = &tile;
+        let drawn = self
+            .sprites
+            .iter()
+            .flat_map(|sprite| {
+                sprite
+                    .banked_tiles(self.objects, selected_bank)
+                    .into_iter()
+                    .map(move |banked| sprite.banked_inks(&banked, read))
+            })
+            .collect::<Result<Vec<Vec<SpriteInk>>, Outcome>>()?;
+        Ok(drawn
+            .into_iter()
+            .flatten()
+            .filter(|ink| seen.insert([ink.x, ink.y]))
+            .collect())
     }
 
     pub(super) fn drawing(
@@ -653,14 +684,17 @@ impl SpritePicture {
 
 #[test]
 fn a_later_sprite_reappears_when_the_earlier_pieces_leave_the_scanline() -> Result<(), Outcome> {
-    let mut oam = Oam::default();
-    for sprite in &mut oam.low {
-        sprite.y = 240;
-    }
-    for sprite in &mut oam.low[..OBJECTS_PER_LINE] {
-        sprite.y = 0;
-    }
-    oam.low[OBJECTS_PER_LINE].y = 7;
+    let crowded = |first_y: u8| Oam {
+        low: core::array::from_fn(|slot| OamEntry {
+            y: if slot == 0 {
+                first_y
+            } else {
+                crowded_line_y(slot)
+            },
+            ..OamEntry::default()
+        }),
+        ..Oam::default()
+    };
     let late_slot = OBJECTS_PER_LINE..33;
     let rows = |memory: &Oam| {
         let sprite = SpritePicture::read(&oam_bytes(memory), 0)?;
@@ -670,10 +704,18 @@ fn a_later_sprite_reappears_when_the_earlier_pieces_leave_the_scanline() -> Resu
         };
         Ok(tile.shown_rows)
     };
-    assert_eq!(rows(&oam)?, 0xfe);
-    oam.low[0].y = 240;
-    assert_eq!(rows(&oam)?, 0xff);
+    assert_eq!(rows(&crowded(0))?, 0xfe);
+    assert_eq!(rows(&crowded(240))?, 0xff);
     Ok(())
+}
+
+#[cfg(test)]
+fn crowded_line_y(slot: usize) -> u8 {
+    match slot.cmp(&OBJECTS_PER_LINE) {
+        core::cmp::Ordering::Less => 0,
+        core::cmp::Ordering::Equal => 7,
+        core::cmp::Ordering::Greater => 240,
+    }
 }
 
 #[test]
@@ -695,20 +737,23 @@ fn clipping_keeps_the_left_and_top_edges_and_respects_overscan() -> Result<(), O
         tile: 3,
         attributes: 0,
     };
-    let mut oam = Oam {
-        low: [hidden; OAM_SPRITES],
-        ..Oam::default()
+    let edges = |first: OamEntry, second: OamEntry| {
+        let leading = [
+            first,
+            second,
+            at_bottom,
+            OamEntry {
+                y: 224,
+                ..at_bottom
+            },
+        ];
+        Oam {
+            low: core::array::from_fn(|slot| leading.get(slot).copied().unwrap_or(hidden)),
+            high: core::array::from_fn(|byte| if byte == 0 { 0b0000_0101 } else { 0 }),
+        }
     };
-    oam.low.first_chunk_mut::<4>().unwrap().copy_from_slice(&[
-        wrapped,
-        OamEntry { x: 250, ..wrapped },
-        at_bottom,
-        OamEntry {
-            y: 224,
-            ..at_bottom
-        },
-    ]);
-    oam.high[0] = 0b0000_0101;
+    let oam = edges(wrapped, OamEntry { x: 250, ..wrapped });
+    let swapped = edges(OamEntry { x: 250, ..wrapped }, wrapped);
 
     let shown = |memory: &Oam| SpritePicture::read(&oam_bytes(memory), 0);
     let expected = shown(&oam)?;
@@ -719,9 +764,9 @@ fn clipping_keeps_the_left_and_top_edges_and_respects_overscan() -> Result<(), O
     let tiles = expected.tiles(0..4);
     assert_eq!(tiles.first().map(|tile| tile.shown_rows), Some(0xc0));
     assert_eq!(tiles.get(1).map(|tile| tile.shown_rows), Some(1));
-    oam.low.swap(0, 1);
-    assert_eq!(shown(&oam)?.draws(), expected.draws());
-    let extended = SpritePicture::with_rows(&oam_bytes(&oam), 0, OVERSCAN_ROWS, SpriteRows::All)?;
+    assert_eq!(shown(&swapped)?.draws(), expected.draws());
+    let extended =
+        SpritePicture::with_rows(&oam_bytes(&swapped), 0, OVERSCAN_ROWS, SpriteRows::All)?;
     assert_eq!(extended.sprites.len(), 3);
     Ok(())
 }

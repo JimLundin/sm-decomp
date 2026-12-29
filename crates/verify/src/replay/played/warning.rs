@@ -371,23 +371,33 @@ impl Footprint {
         self.sheets.get(..self.loaded(phase)).unwrap_or_default()
     }
 
+    const fn caption_heading(&self, phase: native::Phase) -> Option<&Range<usize>> {
+        match phase {
+            native::Phase::Ready | native::Phase::Art(_) => None,
+            native::Phase::Heading(_)
+            | native::Phase::Typing { .. }
+            | native::Phase::EscapeReady
+            | native::Phase::Escape => Some(&self.heading),
+        }
+    }
+
+    fn consumed_letters(&self, phase: native::Phase) -> usize {
+        match phase {
+            native::Phase::Ready | native::Phase::Art(_) | native::Phase::Heading(_) => 0,
+            native::Phase::Typing { consumed, .. } => usize::from(consumed),
+            native::Phase::EscapeReady | native::Phase::Escape => self.english.len(),
+        }
+    }
+
     fn captions(&self, phase: native::Phase, plane: WarningPlane) -> Vec<usize> {
-        let (heading, consumed) = match phase {
-            native::Phase::Ready | native::Phase::Art(_) => (None, 0),
-            native::Phase::Heading(_) => (Some(&self.heading), 0),
-            native::Phase::Typing { consumed, .. } => (Some(&self.heading), usize::from(consumed)),
-            native::Phase::EscapeReady | native::Phase::Escape => {
-                (Some(&self.heading), self.english.len())
-            }
-        };
-        heading
+        self.caption_heading(phase)
             .cloned()
             .into_iter()
             .flatten()
             .chain(
                 self.english
                     .iter()
-                    .take(consumed)
+                    .take(self.consumed_letters(phase))
                     .filter_map(|cell| match (cell, plane) {
                         (native::TextCell::Blank(_), WarningPlane::Unadmitted) => None,
                         (

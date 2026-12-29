@@ -50,7 +50,7 @@ fn mounted_vents_preserve_the_hidden_sprite_suffix() -> Result<(), Outcome> {
     for cut in 165..=241 {
         let current = rows.record(cut)?;
         if cut <= 239 {
-            prepare_mounted_vents((&previous, &current), &mut video, art)?;
+            prepare_mounted_vents(&previous, &current, &mut video, art)?;
         }
         if matches!(current.cut, Cut::NmiReturn(nmi) if nmi.kind == NmiKind::Requested) {
             video.batch.finalise_oam().unwrap();
@@ -66,7 +66,8 @@ fn mounted_vents_preserve_the_hidden_sprite_suffix() -> Result<(), Outcome> {
 
 #[cfg(test)]
 fn prepare_mounted_vents(
-    (previous, current): (&FrameRecord, &FrameRecord),
+    previous: &FrameRecord,
+    current: &FrameRecord,
     video: &mut Video,
     art: &actors::vent::figures::VentFigures,
 ) -> Result<(), Outcome> {
