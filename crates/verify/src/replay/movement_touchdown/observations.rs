@@ -107,32 +107,36 @@ impl Captured {
         self,
         fifo: &sender_offer::ContactFifo,
     ) -> Result<ExpectedCut, Outcome> {
-        if !self.has_ordered_contact(fifo) {
-            return Err(data_failure(
+        if self.has_ordered_contact(fifo) {
+            self.ordered_cut(fifo)
+        } else {
+            Err(data_failure(
                 Some(self.cut),
                 "touchdown independent consumer bracket",
-            ));
+            ))
         }
+    }
+
+    fn ordered_cut(&self, fifo: &sender_offer::ContactFifo) -> Result<ExpectedCut, Outcome> {
         let semantics = self.fields(fifo)?;
-        let mut fields = semantics.clone();
-        fields.push(Observation::encoded(
+        let offer = Observation::encoded(
             OFFER,
             std::slice::from_ref(&ContactPublication {
                 index: 0,
                 cue: self.cue,
                 allowance: self.allowance,
             }),
-        )?);
-        fields.push(Observation::encoded(
+        )?;
+        let graphics = Observation::encoded(
             GRAPHICS,
             std::slice::from_ref(&GraphicsPublication {
                 index: 1,
                 figure: FigurePublication::MatchesShown,
                 placement: self.graphics_placement,
             }),
-        )?);
+        )?;
         Ok(ExpectedCut {
-            fields,
+            fields: semantics.iter().cloned().chain([offer, graphics]).collect(),
             semantic_count: semantics.len(),
             semantics,
             output_count: 2,

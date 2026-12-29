@@ -78,11 +78,12 @@ fn impact(native: &Path) -> Impact {
     assert_eq!(source.initial_cut, ORIGIN);
     assert_eq!(source.format, "ceres-tail-offer-v1");
     assert_eq!(source.row, ROW);
-    let [offer, quiet] = source.opportunity.as_slice() else {
-        panic!("two actor opportunities");
-    };
+    let [offer, quiet] = source
+        .opportunity
+        .as_array::<2>()
+        .expect("two actor opportunities");
     assert_ne!(offer.delivery, None, "the offer must deliver");
-    assert!(quiet.delivery.is_none());
+    assert_eq!(quiet.delivery, None);
     ingress(offer).unwrap()
 }
 
