@@ -538,9 +538,9 @@ fn check_malformed(vector: &AppendVector) {
     for case in vector.cases.as_ref().unwrap() {
         assert_eq!(case.art, Some(GivenArt::OversizedUpper));
         assert_eq!(case.refusal, Some(Refusal::Pieces));
-        let &[count] = case.group_counts.as_deref().unwrap() else {
-            panic!("{id}: expected one group");
-        };
+        let counts = case.group_counts.as_deref().unwrap();
+        assert_eq!(counts.len(), 1, "{id}: expected one group");
+        let &[count] = counts.as_array::<1>().expect("one group");
         let resolved_draws = resolved(
             &flat_drawing(),
             picture(Some(plain_map(count, ObjectSize::Small)), None, None),
@@ -559,9 +559,9 @@ fn check_malformed(vector: &AppendVector) {
 fn check_late_refusal(vector: &AppendVector) {
     let id = &vector.id;
     assert_eq!(vector.refusal, Some(Refusal::Pieces));
-    let Some([upper_shape, _chest, lower_shape]) = vector.groups.as_deref() else {
-        panic!("{}: unexpected group shape", vector.id);
-    };
+    let groups = vector.groups.as_deref().unwrap_or_default();
+    assert_eq!(groups.len(), 3, "{}: unexpected group shape", vector.id);
+    let [upper_shape, _chest, lower_shape] = groups.as_array::<3>().expect("three groups");
     let draws = check_shape(
         vector,
         picture(
@@ -570,9 +570,8 @@ fn check_late_refusal(vector: &AppendVector) {
             Some(plain_map(lower_shape.pieces, ObjectSize::Small)),
         ),
     );
-    let [upper, chest, lower] = draws.as_slice() else {
-        panic!("{id}: expected three groups");
-    };
+    assert_eq!(draws.len(), 3, "{id}: expected three groups");
+    let [upper, chest, lower] = draws.as_array::<3>().expect("three draws");
     assert_ne!(upper.sprite_group(), None, "{id}: upper resolves");
     assert_ne!(chest.sprite_group(), None, "{id}: chest resolves");
     assert_eq!(
@@ -586,9 +585,9 @@ fn check_late_refusal(vector: &AppendVector) {
 fn check_stray(vector: &AppendVector) {
     let id = &vector.id;
     assert_eq!(vector.refusal, Some(Refusal::StrayWrite));
-    let Some([_chest, lower_shape]) = vector.groups.as_deref() else {
-        panic!("{}: unexpected group shape", vector.id);
-    };
+    let groups = vector.groups.as_deref().unwrap_or_default();
+    assert_eq!(groups.len(), 2, "{}: unexpected group shape", vector.id);
+    let [_chest, lower_shape] = groups.as_array::<2>().expect("two groups");
     let draws = check_shape(
         vector,
         picture(
@@ -636,9 +635,9 @@ fn check_missing_step(vector: &AppendVector) {
 
 fn check_reach(vector: &AppendVector) {
     assert_eq!(vector.refusal, Some(Refusal::PastTheReach));
-    let Some([_chest, lower_shape]) = vector.groups.as_deref() else {
-        panic!("{}: unexpected group shape", vector.id);
-    };
+    let groups = vector.groups.as_deref().unwrap_or_default();
+    assert_eq!(groups.len(), 2, "{}: unexpected group shape", vector.id);
+    let [_chest, lower_shape] = groups.as_array::<2>().expect("two groups");
     let _ = check_shape(
         vector,
         picture(
@@ -656,9 +655,14 @@ fn every_ordinary_append_vector_passes() {
         .append
         .iter()
         .filter(|case| case.example == Example::Projected);
-    let (Some(only), None) = (projected.next(), projected.next()) else {
-        panic!("the wrap case shares exactly one projected picture");
-    };
+    let only = projected
+        .next()
+        .expect("the wrap case shares exactly one projected picture");
+    assert_eq!(
+        projected.next().map(|case| &case.id),
+        None,
+        "the wrap case shares exactly one projected picture"
+    );
     for vector in &file.append {
         assert_eq!(vector.entries, [ENTRY], "{}: its entries", vector.id);
         match vector.example {

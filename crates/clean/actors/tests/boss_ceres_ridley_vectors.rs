@@ -2591,9 +2591,9 @@ fn check_getaway(vector: &Vector, expected: &GetawayRow) -> Option<String> {
         ..reference
     };
     let run = run_getaway(vector, restored, &content);
-    let RidleyPhase::Getaway(getaway) = run.ridley.phase else {
-        panic!("{}: lost the flyby state", vector.id)
-    };
+    let held = getaway_of(run.ridley.phase);
+    assert_ne!(held, None, "{}: lost the flyby state", vector.id);
+    let getaway = held.expect("the flyby state");
     assert_eq!(run.sounds, []);
     let tangible = Some(run.ridley.phase).filter(|phase| phase.is_tangible());
     assert_eq!((run.hit, run.shake, tangible), (None, None, None));
@@ -2612,6 +2612,14 @@ fn check_getaway(vector: &Vector, expected: &GetawayRow) -> Option<String> {
             "{}: expected {expected:?}, {expected_effects:?}; got {actual:?}, {effects:?}",
             vector.id
         ))
+    }
+}
+
+const fn getaway_of(phase: RidleyPhase) -> Option<GetawayState> {
+    if let RidleyPhase::Getaway(getaway) = phase {
+        Some(getaway)
+    } else {
+        None
     }
 }
 
