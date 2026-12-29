@@ -91,8 +91,16 @@ fn every_registered_tileset_imports_from_the_rom() {
     let tilesets = import(cartridge.lorom(), &world).unwrap();
     assert_eq!(tilesets.shared.looks.len(), usize::from(SHARED_BLOCKS));
     assert_eq!(tilesets.sets.len(), TILESETS.count());
-    for (id, tileset) in TILESETS.ids().into_iter().zip(&tilesets.sets) {
-        assert_eq!(tileset.id, id);
+    assert_eq!(
+        tilesets
+            .sets
+            .iter()
+            .map(|tileset| tileset.id)
+            .collect::<Vec<_>>(),
+        TILESETS.ids()
+    );
+    for tileset in &tilesets.sets {
+        let id = tileset.id;
         assert_ne!(tileset.sheet.0.len(), 0, "{id:?}");
         assert_ne!(tileset.palettes.rows().next(), None, "{id:?}");
         let expected = if id == BRINSTAR {
