@@ -37,10 +37,21 @@ pub struct Publications {
     pub service: EffectServiceResult,
 }
 
+pub(super) struct Owners<'a> {
+    pub samus: &'a player::movement::Samus,
+    pub previous: &'a mut Figure,
+    pub audio: &'a mut sound::State,
+    pub content: &'a audio::Content,
+}
+
 pub(super) fn publish(
-    (samus, previous): (&player::movement::Samus, &mut Figure),
+    Owners {
+        samus,
+        previous,
+        audio,
+        content,
+    }: Owners<'_>,
     movement: &player::movement::Outcome,
-    (audio, content): (&mut sound::State, &audio::Content),
     input: Input<'_>,
 ) -> Result<Publications, ProductionFault> {
     let figure = Figure {
