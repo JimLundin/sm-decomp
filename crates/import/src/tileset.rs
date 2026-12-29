@@ -31,13 +31,14 @@ pub fn raw_shared(rom: Lorom<'_>) -> Result<Vec<u8>, Refused> {
 }
 
 pub fn raw(rom: Lorom<'_>, id: TilesetId) -> Result<Raw, Refused> {
-    let record = format!("tileset {}", id.0);
+    let TilesetId(number) = id;
+    let record = format!("tileset {number}");
     let read = Reader::new(rom, &record);
     let index = tileset_index(id).ok_or_else(|| read.refused(Why::Unknown))?;
     let entry = read.advance(TILESET_POINTERS, usize::from(index.0).wrapping_mul(2))?;
     let address = RomAddress::new(TILESET_POINTERS.bank, read.word(entry)?);
     let read_part = |offset, part| {
-        let name = format!("tileset {} {part}", id.0);
+        let name = format!("tileset {number} {part}");
         let record_reader = read.record(&name);
         let long = record_reader.array(record_reader.advance(address, offset)?)?;
         record_reader.decompressed(crate::rom::address_from_long(long))
