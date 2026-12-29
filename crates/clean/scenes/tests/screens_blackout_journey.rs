@@ -289,10 +289,10 @@ fn a_scoped_reach_without_the_full_hold_leaves_the_shaft_running() {
     );
     assert_eq!(state.phase, BlackoutPhase::Shaft);
     assert_eq!(state.timer.time, TimerCentiseconds(5_000));
-    assert!(matches!(
+    assert_eq!(
         offer(&mut state, counts, owners()),
         RoomOpportunity::Withheld
-    ));
+    );
 }
 
 #[test]

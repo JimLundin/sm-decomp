@@ -1902,11 +1902,14 @@ fn every_entry_vector_passes() {
 }
 
 fn checked_entry(vector: &EntryVector, explosion: &Explosion<'_>) -> Result<(), String> {
-    assert!(
-        vector.source == "constructed" || vector.source.starts_with("recorded: "),
+    let origin = match vector.source.as_str() {
+        "constructed" => Some(""),
+        other => other.strip_prefix("recorded: "),
+    };
+    assert_ne!(
+        origin, None,
         "{}: unknown source {}",
-        vector.id,
-        vector.source
+        vector.id, vector.source
     );
     let mut gaps = Mismatches::default();
     check_entry_vector(&mut gaps, vector, explosion);

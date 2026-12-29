@@ -129,6 +129,7 @@ pub fn advance(state: &mut BlackoutState, counts: &mut Counts, cut: BlackoutCut)
 }
 
 #[must_use]
+#[derive(Debug, PartialEq, Eq)]
 pub enum RoomOpportunity {
     Pass(RoomGrant),
     Dispatched(Box<DepartureHandoff>),
@@ -153,6 +154,7 @@ enum PassEnd {
 }
 
 #[must_use]
+#[derive(Debug, PartialEq, Eq)]
 pub struct RoomGrant {
     pass: RoomPass,
     end: PassEnd,
