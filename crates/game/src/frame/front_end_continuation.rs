@@ -68,21 +68,13 @@ impl Continuation {
     }
 
     pub(crate) fn reattach(&mut self, content: &CheckpointContent) -> Result<(), Fault> {
-        if let State::Screens(Screens {
-            screen: Screen::Intro(intro),
-            ..
-        }) = &mut self.state
-            && let Some(room) = &mut intro.actors.rooms
-        {
-            let actors = content
-                .scenes
-                .actors
-                .as_ref()
-                .ok_or(Fault::CheckpointContent)?;
-            room.restore_movement(&actors.room.rooms)
-                .map_err(|fault| Fault::Intro(super::super::intro::Fault::IntroRoom(fault)))?;
+        match &mut self.state {
+            State::Screens(Screens {
+                screen: Screen::Intro(intro),
+                ..
+            }) => reattach_intro(intro, content),
+            State::Screens(_) | State::PowerOn(_) => Ok(()),
         }
-        Ok(())
     }
 
     pub fn advance(
@@ -154,13 +146,9 @@ impl Actors {
     }
 
     fn validate_discovery(&self, content: &ActorsContent) -> Result<(), Fault> {
-        if let Some(encounter) = &self.discovery
-            && (!encounter.can_accept_playback(&content.pad)
-                || !matches!(&content.discovery, Some(discovery) if discovery.accepts_state(encounter.encounter())))
-        {
-            Err(Fault::CheckpointContent)
-        } else {
-            Ok(())
+        match &self.discovery {
+            Some(encounter) => validate_encounter(encounter, content),
+            None => Ok(()),
         }
     }
 }
@@ -181,5 +169,33 @@ fn validate_saved_arrival(entry: &scenes::arrival::SavedArrival) -> Result<(), F
         Ok(())
     } else {
         Err(Fault::CheckpointContent)
+    }
+}
+
+fn reattach_intro(intro: &mut PlayingIntro, content: &CheckpointContent) -> Result<(), Fault> {
+    match &mut intro.actors.rooms {
+        Some(room) => {
+            let actors = content
+                .scenes
+                .actors
+                .as_ref()
+                .ok_or(Fault::CheckpointContent)?;
+            room.restore_movement(&actors.room.rooms)
+                .map_err(|fault| Fault::Intro(super::super::intro::Fault::IntroRoom(fault)))
+        }
+        None => Ok(()),
+    }
+}
+
+fn validate_encounter(
+    encounter: &super::DiscoveryRoom,
+    content: &ActorsContent,
+) -> Result<(), Fault> {
+    if !encounter.can_accept_playback(&content.pad)
+        || !matches!(&content.discovery, Some(discovery) if discovery.accepts_state(encounter.encounter()))
+    {
+        Err(Fault::CheckpointContent)
+    } else {
+        Ok(())
     }
 }

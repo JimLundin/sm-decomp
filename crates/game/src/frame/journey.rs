@@ -98,13 +98,14 @@ impl SavedProduction {
 
 impl Production {
     pub fn restore_from(&self, saved: &SavedProduction) -> Result<Self, AdmissionFault> {
-        let mut context = Arc::clone(&self.context);
         let journey = saved.restore_journey(self.journey.as_ref())?;
-        if let Some(run) = &journey
-            && context.identity != saved.identity
+        let context = match journey
+            .as_ref()
+            .filter(|_| self.context.identity != saved.identity)
         {
-            context = run.context()?;
-        }
+            Some(run) => run.context()?,
+            None => Arc::clone(&self.context),
+        };
         Ok(Self {
             state: Self::restore_admitted(saved, &context, self.selection)?,
             selection: saved.selection,
