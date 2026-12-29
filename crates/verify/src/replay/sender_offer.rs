@@ -248,34 +248,34 @@ impl NativeOffer {
 
     fn has_valid_seed(&self) -> bool {
         let seed = &self.seed;
-        let at_cut = match seed.boundary {
-            StartBoundary::LockedLoad => {
-                self.source_id == 0
-                    && seed.now_master_ticks == 0
-                    && self.cut == 0
-                    && seed.cut.is_none()
-            }
-            StartBoundary::PrecedingCut => {
-                self.source_id != 0 && seed.cut.and_then(|cut| cut.checked_add(1)) == Some(self.cut)
-            }
-        };
-        at_cut
+        (matches!(seed.boundary, StartBoundary::LockedLoad)
+            && self.source_id == 0
+            && seed.now_master_ticks == 0
+            && self.cut == 0
+            && seed.cut.is_none()
+            || matches!(seed.boundary, StartBoundary::PrecedingCut)
+                && self.source_id != 0
+                && seed.cut.and_then(|cut| cut.checked_add(1)) == Some(self.cut))
             && seed.service == Service::Idle
             && seed.now_master_ticks < self.prefetch_master_ticks
             && self.prefetch_master_ticks.checked_add(2) == Some(self.exec_master_ticks)
     }
 
     fn has_valid_bracket(&self, after: &Fifo) -> bool {
-        let prior_service = match (
-            self.previous_group_service_id,
-            self.previous_group_service_end_master_ticks,
-        ) {
-            (Some(id), Some(time)) => {
-                id < after.group_service_id && time <= self.seed.now_master_ticks
-            }
-            (id, time) => id.is_none() && time.is_none(),
-        };
-        self.has_valid_seed() && prior_service && self.exec_master_ticks < after.master_ticks
+        self.has_valid_seed()
+            && self.has_prior_service(after)
+            && self.exec_master_ticks < after.master_ticks
+    }
+
+    const fn has_prior_service(&self, after: &Fifo) -> bool {
+        matches!(
+            (
+                self.previous_group_service_id,
+                self.previous_group_service_end_master_ticks,
+            ),
+            (Some(id), Some(time)) if id < after.group_service_id && time <= self.seed.now_master_ticks
+        ) || self.previous_group_service_id.is_none()
+            && self.previous_group_service_end_master_ticks.is_none()
     }
 }
 
