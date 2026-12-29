@@ -66,7 +66,7 @@ pub struct Beam {
     pub h: u16,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct CpuRegisters {
     pub a: u16,
     pub x: u16,
@@ -80,11 +80,25 @@ pub struct CpuRegisters {
     pub mode: CpuMode,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CpuMode {
-    #[default]
     Native,
     Emulation,
+}
+
+impl CpuRegisters {
+    pub const ZERO: Self = Self {
+        a: 0,
+        x: 0,
+        y: 0,
+        s: 0,
+        pc: 0,
+        d: 0,
+        k: 0,
+        db: 0,
+        p: 0,
+        mode: CpuMode::Native,
+    };
 }
 
 impl CpuMode {
@@ -209,7 +223,7 @@ impl FrameRecord {
             joypad_reads: 0,
             wait_entry: None,
             scan: crate::ScanHeight::Standard,
-            cpu: CpuRegisters::default(),
+            cpu: CpuRegisters::ZERO,
             wram: wram.into_boxed_slice(),
             vram,
             cgram: std::iter::repeat_n(0x7FFF, 0x100).collect(),
