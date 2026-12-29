@@ -91,7 +91,7 @@ fn sparse_beam_rows_keep_their_order_in_the_content_identity() {
             colours: SeenColours::BLACK,
         },
     ];
-    let palettes = BeamPalettes::new(rows).unwrap();
+    let palettes = BeamPalettes::new(&rows).unwrap();
     assert_eq!(
         canonical::try_identity_bytes(&palettes).unwrap(),
         canonical::try_identity_bytes(rows.as_slice()).unwrap(),

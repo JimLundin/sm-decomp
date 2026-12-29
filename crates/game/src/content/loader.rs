@@ -249,7 +249,8 @@ fn her_colours(samus: &SamusPalettes, actors: &Actors) -> Result<HerColours, Con
         colours: beam.palette.seen(),
     });
     Ok(HerColours {
-        beams: BeamPalettes::new(beams).map_err(ContentFault::BeamPalette)?,
+        beams: BeamPalettes::new(&beams.collect::<Vec<BeamColours>>())
+            .map_err(ContentFault::BeamPalette)?,
         suits: samus.suits.map(|_, row| row.seen()),
         flashing: actors.flash.seen(),
         common: actors.common.seen(),

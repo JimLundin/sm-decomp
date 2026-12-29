@@ -1505,7 +1505,7 @@ fn doorways() -> BTreeMap<DoorwayId, DoorwayPlan> {
 
 fn her_colours() -> HerColours {
     HerColours {
-        beams: BeamPalettes::new([BeamColours {
+        beams: BeamPalettes::new(&[BeamColours {
             switched_on: set_of([Beam::Wave]),
             colours: colours("WaveBeam"),
         }])
