@@ -197,6 +197,13 @@ struct WriterMask {
     writer: String,
 }
 
+impl WriterMask {
+    /// Whether the mask names a captured cut, a field and a declared writer.
+    fn is_declared(&self, cuts: usize, writers: &BTreeSet<String>) -> bool {
+        self.cut < cuts && !self.field.is_empty() && writers.contains(&self.writer)
+    }
+}
+
 #[derive(Clone, Deserialize)]
 pub(crate) struct Seed {
     pub groups: enum_map::EnumMap<SoundGroup, GroupState>,
@@ -265,6 +272,16 @@ struct PresentedWrite {
     group: SoundGroup,
     byte: u8,
     at: Instant,
+}
+
+impl PresentedWrite {
+    fn read(input: &Presentation) -> Result<Self, ProviderFault> {
+        Ok(Self {
+            group: group(input.group)?,
+            byte: input.byte,
+            at: input.at,
+        })
+    }
 }
 
 pub(crate) struct InputTape {
@@ -370,13 +387,7 @@ pub(crate) fn load(
     let writes = fixture
         .inputs
         .iter()
-        .map(|input| {
-            Ok(PresentedWrite {
-                group: group(input.group)?,
-                byte: input.byte,
-                at: input.at,
-            })
-        })
+        .map(PresentedWrite::read)
         .collect::<Result<Vec<PresentedWrite>, ProviderFault>>()?;
     let frames = frames(&fixture, &writes, end)?;
     let expected = expected(&fixture, &writes, end)?;
@@ -424,11 +435,10 @@ fn validate_extent(
 fn validate_provenance(fixture: &Fixture, packet: &AudioPacket) -> Result<(), ProviderFault> {
     if fixture.source_writer_masks != packet.writer_masks
         || fixture.masks.len() != packet.writer_masks
-        || fixture.masks.iter().any(|mask| {
-            mask.cut >= fixture.cuts.len()
-                || mask.field.is_empty()
-                || !packet.writers.contains(&mask.writer)
-        })
+        || fixture
+            .masks
+            .iter()
+            .any(|mask| !mask.is_declared(fixture.cuts.len(), &packet.writers))
         || fixture.pins.len() != packet.pins
         || fixture.roster_files != packet.roster_files
         || fixture.roster_sha256 != packet.roster_sha256
