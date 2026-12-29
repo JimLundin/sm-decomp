@@ -18,15 +18,36 @@ fn admitted_windows() -> [AdmittedCase; 2] {
         ..Sources::default()
     };
 
-    [57, 124].map(|cut| {
-        let id = format!("movement/soft-touchdown-{cut}");
-        let case = cases
-            .cases
-            .iter()
-            .find(|case| case.id.as_str() == id)
-            .unwrap();
-        admit(case, &sources).unwrap()
-    })
+    [57, 124].map(|cut| admitted_window(&cases, &sources, cut))
+}
+
+fn admitted_window(cases: &Index, sources: &Sources, cut: u32) -> AdmittedCase {
+    let id = format!("movement/soft-touchdown-{cut}");
+    let case = cases
+        .cases
+        .iter()
+        .find(|case| case.id.as_str() == id)
+        .unwrap();
+    admit(case, sources).unwrap()
+}
+
+fn touchdown_inputs(reader: InputReader) -> Option<Box<Inputs>> {
+    match reader {
+        InputReader::MovementTouchdown(inputs) => Some(inputs),
+        InputReader::Blackout(_)
+        | InputReader::Intro(_)
+        | InputReader::IntroRooms(_)
+        | InputReader::Flashback(_)
+        | InputReader::Playback(_)
+        | InputReader::IntroMissiles(_)
+        | InputReader::Discovery(_)
+        | InputReader::LandingSite(_)
+        | InputReader::SenderOffer(_)
+        | InputReader::NativeSearch(_)
+        | InputReader::Recorded(_)
+        | InputReader::Audio(_)
+        | InputReader::Movement { .. } => None,
+    }
 }
 
 fn opportunity<'a>(inputs: &'a Inputs, world: &'a MovementWorld) -> Input<'a> {
@@ -39,34 +60,36 @@ fn opportunity<'a>(inputs: &'a Inputs, world: &'a MovementWorld) -> Input<'a> {
     }
 }
 
+fn refuses_incoherent_figure(production: &mut Production, inputs: &Inputs) {
+    let before = production.save().unwrap();
+    let movement = inputs.movement;
+    let wrong_figure = Input {
+        movement: MovementInputs {
+            sprite_before_movement: Sprite::ScrewAttack,
+            ..movement
+        },
+        ..opportunity(inputs, &inputs.world)
+    };
+    assert_eq!(
+        production.advance(wrong_figure.into()).err(),
+        Some(ProductionFault::Unsupported(
+            Unsupported::MovementTouchdownCurrent
+        ))
+    );
+    assert_eq!(
+        production.save().unwrap(),
+        before,
+        "incoherent figure rolled back"
+    );
+}
+
 #[test]
 #[ignore = "pinned native Movement and Contact inputs"]
 fn incoherent_figure_refuses_and_restored_owner_plays_on() {
     for mut admitted in admitted_windows() {
-        let InputReader::MovementTouchdown(inputs) = admitted.inputs else {
-            panic!("touchdown inputs");
-        };
+        let inputs = touchdown_inputs(admitted.inputs).expect("touchdown inputs");
         let asking = &inputs.world;
-        let before = admitted.production.save().unwrap();
-        let movement = inputs.movement;
-        let wrong_figure = Input {
-            movement: MovementInputs {
-                sprite_before_movement: Sprite::ScrewAttack,
-                ..movement
-            },
-            ..opportunity(&inputs, asking)
-        };
-        assert_eq!(
-            admitted.production.advance(wrong_figure.into()).err(),
-            Some(ProductionFault::Unsupported(
-                Unsupported::MovementTouchdownCurrent
-            ))
-        );
-        assert_eq!(
-            admitted.production.save().unwrap(),
-            before,
-            "incoherent figure rolled back"
-        );
+        refuses_incoherent_figure(&mut admitted.production, &inputs);
         let _ = inputs
             .advance(&mut admitted.production, inputs.cut)
             .unwrap();
@@ -92,9 +115,7 @@ fn incoherent_figure_refuses_and_restored_owner_plays_on() {
 #[ignore = "pinned native Movement and Contact inputs"]
 fn graphics_refusal_rolls_back_the_contact_visit() {
     for admitted in admitted_windows() {
-        let InputReader::MovementTouchdown(inputs) = admitted.inputs else {
-            panic!("touchdown inputs");
-        };
+        let inputs = touchdown_inputs(admitted.inputs).expect("touchdown inputs");
         let accepted = opportunity(&inputs, &inputs.world);
         let unsupported = Input {
             graphics_area: player::appearance::Air::Other,
@@ -131,6 +152,59 @@ fn advance_without_enqueue(owner: &mut Production, input: Input<'_>) -> Outputs 
     outputs(bus, 0).unwrap()
 }
 
+fn floorless_holds_graphics(mut owner: Production, inputs: &Inputs, open: &MovementWorld) {
+    let no_floor = opportunity(inputs, open);
+    let no_contact = advance_without_enqueue(&mut owner, no_floor);
+    assert_eq!(no_contact.movement.floor_response, None);
+    assert_eq!(
+        no_contact.movement.touchdown_graphics,
+        TouchdownGraphics::Held
+    );
+    assert_eq!(no_contact.publications.ordered.len(), 0);
+}
+
+fn cinematic_publishes_graphics(mut production: Production, inputs: &Inputs) -> Outputs {
+    let movement = inputs.movement;
+    let cinematic = Input {
+        movement: MovementInputs {
+            cinematic: player::movement::MovementCinematic::Active,
+            ..movement
+        },
+        ..opportunity(inputs, &inputs.world)
+    };
+    advance_without_enqueue(&mut production, cinematic)
+}
+
+fn assert_silent(silent: &Outputs) {
+    assert_ne!(
+        silent.movement.floor_response, None,
+        "silent.movement.floor_response must not be None"
+    );
+    assert_eq!(silent.movement.touchdown_requests.len(), 0);
+    assert_eq!(
+        silent.movement.touchdown_graphics,
+        TouchdownGraphics::Published
+    );
+    assert!(matches!(
+        silent.publications.ordered.as_slice(),
+        [Publication::Graphics(
+            player::appearance::LandingAtmosphereCleared(_)
+        )]
+    ));
+}
+
+fn demo_offer(mut restored: Production, inputs: &Inputs) -> Outputs {
+    let suppression = inputs.suppression;
+    let demo = Input {
+        suppression: OfferCurrent {
+            demo: sound::DemoPlayback::Active,
+            ..suppression
+        },
+        ..opportunity(inputs, &inputs.world)
+    };
+    advance_without_enqueue(&mut restored, demo)
+}
+
 #[test]
 #[ignore = "pinned native Movement and Contact inputs"]
 fn graphics_and_contact_obey_separate_permissions() {
@@ -142,56 +216,11 @@ fn graphics_and_contact_obey_separate_permissions() {
     )
     .unwrap();
     for admitted in admitted_windows() {
-        let InputReader::MovementTouchdown(inputs) = admitted.inputs else {
-            panic!("touchdown inputs");
-        };
-        let asking = &inputs.world;
-        let mut owner = admitted.production.clone();
-        let no_floor = opportunity(&inputs, &open);
-        let no_contact = advance_without_enqueue(&mut owner, no_floor);
-        assert_eq!(no_contact.movement.floor_response, None);
-        assert_eq!(
-            no_contact.movement.touchdown_graphics,
-            TouchdownGraphics::Held
-        );
-        assert_eq!(no_contact.publications.ordered.len(), 0);
-
-        let mut production = admitted.production.clone();
-        let movement = inputs.movement;
-        let cinematic = Input {
-            movement: MovementInputs {
-                cinematic: player::movement::MovementCinematic::Active,
-                ..movement
-            },
-            ..opportunity(&inputs, asking)
-        };
-        let silent = advance_without_enqueue(&mut production, cinematic);
-        assert_ne!(
-            silent.movement.floor_response, None,
-            "silent.movement.floor_response must not be None"
-        );
-        assert_eq!(silent.movement.touchdown_requests.len(), 0);
-        assert_eq!(
-            silent.movement.touchdown_graphics,
-            TouchdownGraphics::Published
-        );
-        assert!(matches!(
-            silent.publications.ordered.as_slice(),
-            [Publication::Graphics(
-                player::appearance::LandingAtmosphereCleared(_)
-            )]
-        ));
-
-        let mut restored = admitted.production;
-        let suppression = inputs.suppression;
-        let demo = Input {
-            suppression: OfferCurrent {
-                demo: sound::DemoPlayback::Active,
-                ..suppression
-            },
-            ..opportunity(&inputs, asking)
-        };
-        let suppressed = advance_without_enqueue(&mut restored, demo);
+        let inputs = touchdown_inputs(admitted.inputs).expect("touchdown inputs");
+        floorless_holds_graphics(admitted.production.clone(), &inputs, &open);
+        let silent = cinematic_publishes_graphics(admitted.production.clone(), &inputs);
+        assert_silent(&silent);
+        let suppressed = demo_offer(admitted.production, &inputs);
         assert!(matches!(
             suppressed.publications.ordered.as_slice(),
             [

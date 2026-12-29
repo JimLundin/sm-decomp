@@ -31,11 +31,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     let image = super::cartridge::open(&sources.rom)?;
     let rom = image.lorom();
     let assets = super::cartridge::from_rom(&image)?;
-    let art = assets.intro_missile.clone();
-    let power = PowerContent::new(assets.projectiles)
-        .map_err(|_| data_failure(None, "ordinary weapon content"))?;
-    let content =
-        Content::new(art, power).map_err(|_| data_failure(None, "cinematic weapon content"))?;
+    let content = weapon_content(assets)?;
     let offset =
         usize::try_from(first).map_err(|_| data_failure(Some(first), "missile row offset"))?;
     let mut records = cache.records().skip(offset);
@@ -77,17 +73,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
         .map(read)
         .try_fold(opening, |state, cut| state.record(cut?))?;
 
-    let production_content = game::production::Content {
-        projectiles: Some(ProjectileContent::IntroMissiles(Box::new(weapon))),
-        ..game::production::Content::default()
-    };
-    let production = Production::admit_world(
-        seed,
-        types::set_of([System::Projectiles]),
-        production_content,
-        Rules::default(),
-    )
-    .map_err(|_| data_failure(None, "cinematic weapon admission"))?;
+    let production = admit_weapons(seed, weapon)?;
     Ok(readers::AdmittedCase {
         production,
         schedule,
@@ -95,6 +81,27 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
         expected: readers::ExpectedReader::RecordedCuts(readers::CutTape::new(first, expected)),
         actual: readers::ActualReader::IntroMissiles,
     })
+}
+
+fn weapon_content(assets: data::assets::Content) -> Result<Content, Outcome> {
+    let art = assets.intro_missile;
+    let power = PowerContent::new(assets.projectiles)
+        .map_err(|_| data_failure(None, "ordinary weapon content"))?;
+    Content::new(art, power).map_err(|_| data_failure(None, "cinematic weapon content"))
+}
+
+fn admit_weapons(seed: game::State, weapon: Content) -> Result<Production, Outcome> {
+    let production_content = game::production::Content {
+        projectiles: Some(ProjectileContent::IntroMissiles(Box::new(weapon))),
+        ..game::production::Content::default()
+    };
+    Production::admit_world(
+        seed,
+        types::set_of([System::Projectiles]),
+        production_content,
+        Rules::default(),
+    )
+    .map_err(|_| data_failure(None, "cinematic weapon admission"))
 }
 
 enum BattleBoundary {
@@ -152,24 +159,30 @@ fn hidden_twice(prior: &FrameRecord, frame: &FrameRecord) -> Result<BattleBounda
     }
 }
 
+fn origin_fraction(
+    frame: &FrameRecord,
+    index: usize,
+) -> Result<types::Pair<projectiles::PixelFraction>, Outcome> {
+    let offset = index.saturating_mul(2);
+    let w = |column: usize| word(frame, column.saturating_add(offset));
+    if w(0x0c40)? != 0 || w(0x0c90)? != 0 {
+        Err(data_failure(
+            Some(frame.index),
+            "cinematic weapon origin slots",
+        ))
+    } else {
+        Ok(types::Pair {
+            x: projectiles::PixelFraction(w(0x0b8c)?),
+            y: projectiles::PixelFraction(w(0x0ba0)?),
+        })
+    }
+}
+
 fn seed(frame: &FrameRecord) -> Result<game::State, Outcome> {
     inputs::check_demo_origin(frame)?;
-    let mut fractions = enum_map::EnumMap::from_fn(|_| types::Pair {
-        x: projectiles::PixelFraction(0),
-        y: projectiles::PixelFraction(0),
-    });
-    for (index, fraction) in fractions.values_mut().enumerate() {
-        let offset = index.saturating_mul(2);
-        let w = |column: usize| word(frame, column.saturating_add(offset));
-        if w(0x0c40)? != 0 || w(0x0c90)? != 0 {
-            return Err(data_failure(
-                Some(frame.index),
-                "cinematic weapon origin slots",
-            ));
-        }
-        fraction.x = projectiles::PixelFraction(w(0x0b8c)?);
-        fraction.y = projectiles::PixelFraction(w(0x0ba0)?);
-    }
+    let fractions = enum_map::EnumMap::try_from_fn(|slot| {
+        origin_fraction(frame, enum_map::Enum::into_usize(slot))
+    })?;
     let selection = match (word(frame, 0x09d2)?, word(frame, 0x0a04)?) {
         (0, 0) => Ok(Selection::None),
         (1, 0) => Ok(Selection::Item(ITEM)),

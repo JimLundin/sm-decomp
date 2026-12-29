@@ -469,7 +469,8 @@ fn check_play_cut(before: &played::State, turn: &rows::Turn<'_>) -> Result<(), O
 
 fn seed_controller(seed: &FrameRecord) -> Result<Controller, Outcome> {
     let controller = Controller::seeded(&seed.wram)?;
-    if polled(seed) && seed.pad.0 != controller.held {
+    let oracle_record::Pad(pad) = seed.pad;
+    if polled(seed) && pad != controller.held {
         Err(data_failure(None, "played pad alignment"))
     } else {
         Ok(controller)

@@ -130,9 +130,9 @@ impl Gauge {
             &file(HUD_FILE, HUD_PIN),
             &native,
             &window,
-            hud_inputs::Origin {
-                pin: &Sha256::of(&seed.wram).to_string(),
-                wram: &seed.wram,
+            &hud_inputs::Origin {
+                pin: Sha256::of(&seed.wram).to_string(),
+                wram: seed.wram.to_vec(),
             },
         )
         .unwrap();
