@@ -3168,19 +3168,21 @@ impl FightPictureVector {
             Some(speed) => restored.wings.ran(picture_speed(speed)),
             None => restored.wings,
         };
-        let parts = self.looks.as_ref().map(|_| {
-            FightParts::at_anchor(
-                wings,
-                point(self.anchor.unwrap_or_default()),
-                self.tail_intent(),
-                picture,
-            )
-        });
+        let parts = self.looks.as_ref().map(|_| self.parts_at(wings, picture));
         FightPictureResult {
             wings,
             parts,
             refresh: picture.flash.refresh(),
         }
+    }
+
+    fn parts_at(&self, wings: FightWings, picture: FightPictureInputs) -> FightParts {
+        FightParts::at_anchor(
+            wings,
+            point(self.anchor.unwrap_or_default()),
+            self.tail_intent(),
+            picture,
+        )
     }
 
     fn tail_intent(&self) -> Option<TailIntent> {
@@ -3189,9 +3191,7 @@ impl FightPictureVector {
             None => self
                 .places
                 .zip(self.angles)
-                .map(|(places, [penultimate, last])| {
-                    TailIntent::linked(places.map(point), TailAngle(penultimate), TailAngle(last))
-                }),
+                .map(|(places, angles)| linked_tail(places, angles)),
         }
     }
 
@@ -3384,6 +3384,10 @@ enum RibTurn {
 struct RibClockRow {
     beat: RibBeat,
     remaining: u8,
+}
+
+fn linked_tail(places: [[u16; 2]; TAIL_SEGMENTS], [penultimate, last]: [u16; 2]) -> TailIntent {
+    TailIntent::linked(places.map(point), TailAngle(penultimate), TailAngle(last))
 }
 
 fn saved_ribs(RibClockRow { beat, remaining }: RibClockRow) -> FightRibs {
