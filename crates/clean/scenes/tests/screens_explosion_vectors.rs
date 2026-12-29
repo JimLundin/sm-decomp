@@ -135,6 +135,12 @@ enum PlaceRow {
     Word(String),
 }
 
+#[derive(Deserialize, Debug, PartialEq, Eq)]
+struct SubjectPlaces {
+    subject: String,
+    places: Vec<PlaceRow>,
+}
+
 #[derive(Deserialize)]
 struct BurstRow {
     id: BurstId,
@@ -158,7 +164,7 @@ struct Snapshot {
     hold: Option<u16>,
     dark: Option<u8>,
     draws: Option<Vec<DrawRow>>,
-    pieces: Option<Vec<(String, Vec<PlaceRow>)>>,
+    pieces: Option<Vec<SubjectPlaces>>,
 }
 
 #[derive(Deserialize)]
@@ -816,12 +822,15 @@ fn check_pieces(
     frame: &SpriteFrame,
 ) {
     if let Some(rows) = &vector.after.pieces {
-        let actual: Vec<(String, Vec<PlaceRow>)> = report
+        let actual: Vec<SubjectPlaces> = report
             .draws
             .iter()
             .enumerate()
-            .map(|(request, draw)| (subject_name(draw.subject), place_rows(request, frame)))
-            .filter(|(_, places)| !places.is_empty())
+            .map(|(request, draw)| SubjectPlaces {
+                subject: subject_name(draw.subject),
+                places: place_rows(request, frame),
+            })
+            .filter(|row| !row.places.is_empty())
             .collect();
         gaps.check("pieces", rows, &actual);
     }
@@ -1769,7 +1778,11 @@ fn check_publication(gaps: &mut Mismatches, after: &EntryAfter, run: &EntryRun) 
     }
     if let Some(picture) = &after.picture {
         assert_eq!(picture, "none", "the entry vectors publish no picture");
-        gaps.check("picture", &vec![None; run.pictures.len()], &run.pictures);
+        gaps.check(
+            "published picture",
+            &None,
+            &run.pictures.iter().position(Option::is_some),
+        );
     }
 }
 
@@ -1992,8 +2005,16 @@ struct RefusedBurst {
 }
 
 fn restore_station(age: u32, bursts: Vec<Burst>) -> Station {
+    restore_station_at(ExplosionStage::Dimming, age, bursts)
+}
+
+fn waiting_station(bursts: Vec<Burst>) -> Station {
+    restore_station_at(ExplosionStage::WaitingForMusic, 700, bursts)
+}
+
+fn restore_station_at(stage: ExplosionStage, age: u32, bursts: Vec<Burst>) -> Station {
     restored(&stand_in_station(ExplosionState {
-        stage: ExplosionStage::Dimming,
+        stage,
         light: ScreenLight::FULL,
         age: PictureAge(age),
         bursts,
@@ -2370,8 +2391,7 @@ fn the_station_admits_every_reachable_burst_sample_through_the_last_pass() {
             },
             position: point(120.0, 100.0),
         };
-        let mut station = restore_station(700, ::std::vec::Vec::from([burst]));
-        station.scene.stage = ExplosionStage::WaitingForMusic;
+        let mut station = waiting_station(::std::vec::Vec::from([burst]));
         let mut finished = FinishedPasses(300);
         for _ in 0..case.reachable_frames() {
             check_held_sample(&explosion, &mut station, &mut finished, id);
