@@ -222,17 +222,16 @@ impl SamusShape {
     }
 
     fn moved_reading(&self) -> Reading {
-        let turned = [self.skid, self.moonwalk, self.push].contains(&Travel::Backwards);
-        let backwards = if self.leap == Travel::Backwards {
-            !turned
+        let turned = if [self.skid, self.moonwalk, self.push].contains(&Travel::Backwards) {
+            Travel::Backwards
         } else {
-            turned
+            Travel::WithFacing
         };
         Reading {
-            travel: if backwards {
-                Travel::Backwards
-            } else {
+            travel: if turned == self.leap {
                 Travel::WithFacing
+            } else {
+                Travel::Backwards
             },
             ascent: self.ascent,
         }
@@ -278,47 +277,45 @@ fn show(p: Pair<Fixed>) -> String {
 }
 
 fn run(v: Vector) -> Result<(), String> {
-    let Vector {
-        id,
-        source,
-        _entries: _,
-        room,
-        lead,
-        lead_set,
-        time,
-        before,
-        samus,
-        after,
-        rules,
-    } = v;
+    let id = &v.id;
     assert_eq!(
-        source,
+        v.source,
         Source::Constructed,
         "{id}: full frames are constructed"
     );
-    let CameraRoom {
-        room: interior,
-        screens,
-    } = room;
     let frame = Frame {
-        samus: samus.samus(),
-        room: &interior,
-        screens: &screens,
+        samus: v.samus.samus(),
+        room: &v.room.room,
+        screens: &v.room.screens,
         lead: LeadChanges {
             room_build: RoomBuild::Unchanged,
-            boss_sets: lead_set,
+            boss_sets: v.lead_set,
         },
-        time,
+        time: v.time,
     };
-    let before_camera = before.camera(lead);
-    let got = before_camera.step(&rules.rules(), &frame);
-    let lead_after = lead_set.unwrap_or(lead);
-    let last_after = match after.last {
+    let before_camera = v.before.camera(v.lead);
+    let got = before_camera.step(&v.rules.rules(), &frame);
+    let lead_after = v.lead_set.unwrap_or(v.lead);
+    let last_after = match v.after.last {
         Some(last) => last,
-        None => samus.reading(before_camera.last_read()),
+        None => v.samus.reading(before_camera.last_read()),
     };
-    let after_camera = after.camera(lead_after);
-    let wrong: Vec<String> = [
+    let after_camera = v.after.camera(lead_after);
+    let wrong = camera_differences(&got, lead_after, last_after, &after_camera);
+    if wrong.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("{id}: {}", wrong.join("; ")))
+    }
+}
+
+fn camera_differences(
+    got: &Camera,
+    lead_after: LeadSetting,
+    last_after: Reading,
+    after_camera: &Camera,
+) -> Vec<String> {
+    [
         if got.lead() == lead_after {
             None
         } else {
@@ -335,6 +332,15 @@ fn run(v: Vector) -> Result<(), String> {
                 got.last_read()
             ))
         },
+    ]
+    .into_iter()
+    .flatten()
+    .chain(view_differences(got, after_camera))
+    .collect()
+}
+
+fn view_differences(got: &Camera, after_camera: &Camera) -> Vec<String> {
+    [
         if got.position() == after_camera.position() {
             None
         } else {
@@ -365,15 +371,44 @@ fn run(v: Vector) -> Result<(), String> {
     ]
     .into_iter()
     .flatten()
-    .collect();
-    if wrong.is_empty() {
-        Ok(())
-    } else {
-        Err(format!("{id}: {}", wrong.join("; ")))
-    }
+    .collect()
 }
 
-fn run_distance(v: &DistanceVector) -> Result<(), String> {
+fn followed(camera: Camera, zero: Fixed, samus_y: Fixed, placed: Option<u16>) -> Camera {
+    let room = Room::new(
+        1,
+        Pair { x: 1, y: 1 },
+        Heights {
+            while_not_rising: num::Wrapping(0),
+            while_rising: num::Wrapping(0),
+        },
+    )
+    .unwrap();
+    camera.step(
+        &Rules::REFERENCE,
+        &Frame {
+            samus: Samus {
+                position: Pair {
+                    x: zero,
+                    y: samus_y,
+                },
+                facing: Facing::Right,
+                motion: Motion::Runs(MotionOutputs {
+                    placed: placed.map(PlacementY),
+                    turns: TurnsRound::default(),
+                    leap: Travel::WithFacing,
+                    ascent: Ascent::NotRising,
+                }),
+            },
+            room: &room,
+            screens: &[ScreenKind::Open],
+            lead: LeadChanges::NONE,
+            time: CameraTime::Running,
+        },
+    )
+}
+
+fn check_receipt(v: &DistanceVector) {
     match v.source {
         Source::Recorded => {
             assert_ne!(
@@ -388,6 +423,10 @@ fn run_distance(v: &DistanceVector) -> Result<(), String> {
             assert_eq!(v.frame, None, "{}: constructed receipt", v.id);
         }
     }
+}
+
+fn run_distance(v: &DistanceVector) -> Result<(), String> {
+    check_receipt(v);
     let zero = fixed(num::Wrapping(0), 0);
     let view = ViewPosition(Pair { x: zero, y: zero });
     let remembered = RememberedPosition(Pair {
@@ -406,39 +445,7 @@ fn run_distance(v: &DistanceVector) -> Result<(), String> {
     let got = match v.operation {
         Operation::Follow {
             samus_y, placed, ..
-        } => {
-            let room = Room::new(
-                1,
-                Pair { x: 1, y: 1 },
-                Heights {
-                    while_not_rising: num::Wrapping(0),
-                    while_rising: num::Wrapping(0),
-                },
-            )
-            .unwrap();
-            camera.step(
-                &Rules::REFERENCE,
-                &Frame {
-                    samus: Samus {
-                        position: Pair {
-                            x: zero,
-                            y: samus_y,
-                        },
-                        facing: Facing::Right,
-                        motion: Motion::Runs(MotionOutputs {
-                            placed: placed.map(PlacementY),
-                            turns: TurnsRound::default(),
-                            leap: Travel::WithFacing,
-                            ascent: Ascent::NotRising,
-                        }),
-                    },
-                    room: &room,
-                    screens: &[ScreenKind::Open],
-                    lead: LeadChanges::NONE,
-                    time: CameraTime::Running,
-                },
-            )
-        }
+        } => followed(camera, zero, samus_y, placed),
         Operation::Retain => camera.with_view(view).with_remembered(remembered),
         Operation::Initialize => Camera::initialise(view, remembered),
     };

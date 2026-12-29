@@ -59,9 +59,13 @@ impl LeadChanges {
 #[must_use]
 pub fn motion_reading(outputs: MotionOutputs) -> Reading {
     let turns = outputs.turns;
-    let turns_backwards = [turns.skid, turns.moonwalk, turns.push].contains(&Travel::Backwards);
+    let turned = if [turns.skid, turns.moonwalk, turns.push].contains(&Travel::Backwards) {
+        Travel::Backwards
+    } else {
+        Travel::WithFacing
+    };
     Reading {
-        travel: if turns_backwards == (outputs.leap == Travel::Backwards) {
+        travel: if turned == outputs.leap {
             Travel::WithFacing
         } else {
             Travel::Backwards
