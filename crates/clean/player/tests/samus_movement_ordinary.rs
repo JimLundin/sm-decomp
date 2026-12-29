@@ -26,7 +26,8 @@ impl Content {
 
     fn imported() -> Self {
         let upright = Self::UPRIGHT;
-        assert!(upright.x.0 > 0 && upright.y.0 > 0);
+        assert_ne!(upright.x, Wrapping(0));
+        assert_ne!(upright.y, Wrapping(0));
         Self {
             rules: MovementRules::default(),
             eligible: Vec::new(),
@@ -64,16 +65,14 @@ impl World for Content {
         &self.eligible
     }
 }
-#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Serialize, Deserialize, Debug, PartialEq, Eq)]
 struct Checkpoint {
     samus: Samus,
     travels: TravelledDistances,
     pending_aim: Option<FiringDirection>,
 }
 
-#[test]
-fn complete_ordinary_call_and_publication_lifetimes() {
-    let content = Content::imported();
+fn restored_checkpoint() -> Checkpoint {
     let initial = Checkpoint {
         samus: standing(JumpHeld::NONE),
         travels: TravelledDistances::fresh(),
@@ -83,6 +82,13 @@ fn complete_ordinary_call_and_publication_lifetimes() {
     let restored: Checkpoint = toml::from_str(&encoded).unwrap();
     assert_eq!(restored, initial);
     assert_eq!(restored.pending_aim, Some(FiringDirection::UpFacingLeft));
+    restored
+}
+
+#[test]
+fn complete_ordinary_call_and_publication_lifetimes() {
+    let content = Content::imported();
+    let restored = restored_checkpoint();
     let mut caller = Checkpoint {
         pending_aim: None,
         ..restored
@@ -116,6 +122,10 @@ fn complete_ordinary_call_and_publication_lifetimes() {
         .unwrap();
     assert_eq!(moves.position_after_moves().x, Wrapping(0x002B_4000));
     let outcome = caller.samus.react(moves, None).unwrap();
+    check_published(&outcome, caller);
+}
+
+fn check_published(outcome: &player::movement::Outcome, caller: Checkpoint) {
     assert_eq!(outcome.push_started, player::movement::PushStart::NoPush);
     let published = Checkpoint {
         travels: TravelledDistances {
