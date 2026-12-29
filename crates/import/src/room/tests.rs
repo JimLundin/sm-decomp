@@ -180,10 +180,8 @@ fn states_include_the_default_at_the_last_representable_index() {
     let mut room = decode(Lorom::new(&image), SYNTHETIC).unwrap();
     let conditional = room.conditional.first().unwrap().clone();
     room.conditional.resize(usize::from(u8::MAX), conditional);
-    assert_eq!(
-        room.states().last(),
-        Some((StateIndex(u8::MAX), &room.default))
-    );
+    assert_eq!(room.states().last(), Some(&room.default));
+    assert_eq!(room.state(StateIndex(u8::MAX)), Some(&room.default));
 }
 
 #[test]

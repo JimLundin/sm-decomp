@@ -72,7 +72,7 @@ fn opening_selection(rom: Lorom<'_>, selected: RoomId) -> Result<Music, Refused>
     for id in continuation.into_iter().take(rooms_to_check) {
         if decode_room(id)?
             .states()
-            .any(|(_, state)| state.music != INHERIT_MUSIC)
+            .any(|state| state.music != INHERIT_MUSIC)
         {
             Err(selection_fault(id))
         } else {
