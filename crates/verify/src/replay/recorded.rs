@@ -258,44 +258,10 @@ fn weapons_recipe(
         ))),
         ..production::Content::default()
     };
-    let (source, actual) = if case.inputs == InputProvider::ScopedShotDrawingInputs {
-        let fixtures = case.fixture_pair()?;
-        (
-            InputContext::ShotDrawing {
-                content,
-                tape: super::shot_drawing::InputCut::load(
-                    case,
-                    &sources.native,
-                    &fixtures.inputs,
-                    fixtures
-                        .door_slots()
-                        .ok_or_else(|| data_failure(None, "shot door roster"))?,
-                )?,
-            },
-            Actual::ShotDrawing,
-        )
+    let WeaponSource { source, actual } = if case.inputs == InputProvider::ScopedShotDrawingInputs {
+        shot_drawing_source(case, sources, content)?
     } else {
-        let window = case.cache_window()?;
-        let &first = window.cuts.start();
-        let Some(Witness::DoorVisits { inputs, actors }) = case.ordinary_witness() else {
-            return Err(data_failure(None, "ordinary door visit source"));
-        };
-        let observed = super::shot_drawing::InputCut::load(case, &sources.native, inputs, actors)?;
-        let visits = window
-            .cuts
-            .map(|cut| {
-                observed
-                    .at(cut)?
-                    .ordinary(&preceding(cache, cut)?.wram, &content)
-            })
-            .collect::<Result<Vec<weapons::Input>, _>>()?;
-        (
-            InputContext::DoorVisits {
-                content,
-                tape: CutTape::new(first, visits),
-            },
-            Actual::Weapons,
-        )
+        door_visit_source(case, sources, cache, content)?
     };
     Ok(Recipe {
         source,
@@ -304,6 +270,69 @@ fn weapons_recipe(
         content: production_content,
         rules: ProductionRules::default(),
     })
+}
+
+struct WeaponSource {
+    source: InputContext,
+    actual: Actual,
+}
+
+fn shot_drawing_source(
+    case: &Case,
+    sources: &Sources,
+    content: Arc<weapons::Content>,
+) -> Result<WeaponSource, Outcome> {
+    let fixtures = case.fixture_pair()?;
+    Ok(WeaponSource {
+        source: InputContext::ShotDrawing {
+            content,
+            tape: super::shot_drawing::InputCut::load(
+                case,
+                &sources.native,
+                &fixtures.inputs,
+                fixtures
+                    .door_slots()
+                    .ok_or_else(|| data_failure(None, "shot door roster"))?,
+            )?,
+        },
+        actual: Actual::ShotDrawing,
+    })
+}
+
+fn door_visit_source(
+    case: &Case,
+    sources: &Sources,
+    cache: &mut Cache,
+    content: Arc<weapons::Content>,
+) -> Result<WeaponSource, Outcome> {
+    let window = case.cache_window()?;
+    let &first = window.cuts.start();
+    let Some(Witness::DoorVisits { inputs, actors }) = case.ordinary_witness() else {
+        return Err(data_failure(None, "ordinary door visit source"));
+    };
+    let observed = super::shot_drawing::InputCut::load(case, &sources.native, inputs, actors)?;
+    let visits = window
+        .cuts
+        .map(|cut| door_visit(&observed, cache, cut, &content))
+        .collect::<Result<Vec<weapons::Input>, Outcome>>()?;
+    Ok(WeaponSource {
+        source: InputContext::DoorVisits {
+            content,
+            tape: CutTape::new(first, visits),
+        },
+        actual: Actual::Weapons,
+    })
+}
+
+fn door_visit(
+    observed: &CutTape<super::shot_drawing::InputCut>,
+    cache: &mut Cache,
+    cut: u64,
+    content: &weapons::Content,
+) -> Result<weapons::Input, Outcome> {
+    observed
+        .at(cut)?
+        .ordinary(&preceding(cache, cut)?.wram, content)
 }
 
 fn scene_seed(world: game::State) -> RecipeSeed {
