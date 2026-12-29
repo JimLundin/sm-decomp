@@ -2,7 +2,7 @@ mod cartridge;
 mod continuation;
 mod schedule;
 pub use cartridge::{Cartridge, CartridgeFrame, CartridgeWork};
-pub use continuation::{CheckpointContent, Continuation, Cut};
+pub use continuation::{CheckpointContent, CheckpointScope, Continuation, Cut, Machine};
 mod file_select;
 pub(in crate::production) mod intro;
 pub(in crate::production) mod intro_actor;
