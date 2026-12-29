@@ -1145,24 +1145,37 @@ fn every_vector_passes() {
     let mut checkpoints = BTreeMap::new();
     let results: Vec<IntroVectorResult> = vectors()
         .into_iter()
-        .map(|vector| {
-            let differences = run(&vector, &mut checkpoints);
-            IntroVectorResult {
-                id: vector.id,
-                differences,
-            }
-        })
+        .map(|vector| vector_result(vector, &mut checkpoints))
         .collect();
-    let _ = vector_file::check_cases(results.into_iter().map(
-        |IntroVectorResult {
-             id,
-             mut differences,
-         }| {
-            if checkpoints.contains_key(&id) {
-                differences.push("setup was never continued".to_owned());
-            }
-            vector_file::case_result(&id, &differences)
-        },
-    ))
+    let _ = vector_file::check_cases(
+        results
+            .into_iter()
+            .map(|result| continued_case(result, &checkpoints)),
+    )
     .expect("every vector case passes");
+}
+
+fn vector_result(
+    vector: Vector,
+    checkpoints: &mut BTreeMap<String, Checkpoint>,
+) -> IntroVectorResult {
+    let differences = run(&vector, checkpoints);
+    IntroVectorResult {
+        id: vector.id,
+        differences,
+    }
+}
+
+fn continued_case(
+    result: IntroVectorResult,
+    checkpoints: &BTreeMap<String, Checkpoint>,
+) -> Result<(), String> {
+    let IntroVectorResult { id, differences } = result;
+    let unfinished = if checkpoints.contains_key(&id) {
+        Some("setup was never continued".to_owned())
+    } else {
+        None
+    };
+    let found: Vec<String> = differences.into_iter().chain(unfinished).collect();
+    vector_file::case_result(&id, &found)
 }
