@@ -466,14 +466,14 @@ fn load() -> VectorFile {
     vector_file::load("screens-zebes").expect("the vector file reads")
 }
 
-fn run(sample: &ZebesScene, vector: &Vector) {
+fn run(sample: ZebesScene, vector: &Vector) {
     let planet = sample.planet;
     let scene = ZebesScene {
         planet: PlanetPictures {
             last_field: vector.last_field.unwrap_or(planet.last_field),
             ..planet
         },
-        ..*sample
+        ..sample
     };
     let rules = Rules {
         hold_frames: match &vector.rules {
@@ -513,7 +513,7 @@ fn every_vector_passes() {
     let _ = vector_file::for_each_case(&file.vector, |vector| {
         vector_file::check_source(&vector.id, &vector.source)
             .expect("the case source is recognized");
-        run(&file.scene, vector);
+        run(file.scene, vector);
     })
     .expect("every vector case passes");
 }
