@@ -72,7 +72,7 @@ impl Completion {
         match self {
             Self::Overrun => Finishing::Overrun,
             Self::Finished => Finishing::Finished,
-            Self::Restart => Finishing::Restarts(SlideScreen::FrontAndSprites),
+            Self::Restart => Finishing::Restarts(SlideScreen::Front),
         }
     }
 }

@@ -1,4 +1,4 @@
-use rooms::doors::{PendingRoomLoad, RoomLoadCompletion, RoomLoadCompletionRefusal};
+use rooms::doors::{CompletionRefusal, PendingRoomLoad, RoomLoadCompletion};
 use types::DoorwayId;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -10,14 +10,14 @@ pub struct LoadedPassageRoom<O> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PassageLoadRefusal<R> {
     Loader(R),
-    Rooms(RoomLoadCompletionRefusal),
+    Rooms(CompletionRefusal),
 }
 
 impl<R> PassageLoadRefusal<R> {
     pub fn fold<T>(
         self,
         loader: impl FnOnce(R) -> T,
-        rooms: impl FnOnce(RoomLoadCompletionRefusal) -> T,
+        rooms: impl FnOnce(CompletionRefusal) -> T,
     ) -> T {
         match self {
             Self::Loader(refusal) => loader(refusal),

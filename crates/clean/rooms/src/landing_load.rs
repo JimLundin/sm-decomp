@@ -11,6 +11,7 @@ pub use rules::{Rules, Run};
 pub use state::{
     BackgroundMode, Bg3Placement, Bytes, CellPriority, ColourBlending, ColourRow, Colours, Display,
     DisplaySettings, ExploredMap, LandingLoadState, Layer, LoadPhase, MAP_CELLS, MapAvailability,
-    MapCell, MapSquare, Mosaic, MosaicSize, ObjectSizes, PreparedMap, RoomEntrance, Scanning,
-    Selection, SpriteProgress, TileSize, Upload, UploadContent, UploadDestination, WindowMask,
+    MapCell, MapSquare, Mosaic, MosaicSize, ObjectSizes, PreparedMap, PreparedMapError,
+    RoomEntrance, Scanning, Selection, SpriteProgress, TileSize, Upload, UploadContent,
+    UploadDestination, WindowMask,
 };

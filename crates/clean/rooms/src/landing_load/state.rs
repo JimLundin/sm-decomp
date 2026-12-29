@@ -217,11 +217,24 @@ impl PreparedMap {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PreparedMapError {
+    WrongCellCount,
+}
+
+impl std::fmt::Display for PreparedMapError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::WrongCellCount => formatter.write_str("a prepared map holds 1,024 cells"),
+        }
+    }
+}
+
 impl TryFrom<Vec<MapCell>> for PreparedMap {
-    type Error = &'static str;
+    type Error = PreparedMapError;
 
     fn try_from(cells: Vec<MapCell>) -> Result<Self, Self::Error> {
-        Self::new(cells).ok_or("a prepared map holds 1,024 cells")
+        Self::new(cells).ok_or(PreparedMapError::WrongCellCount)
     }
 }
 

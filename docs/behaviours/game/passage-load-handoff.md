@@ -39,7 +39,7 @@ its pending draw count. This entry concerns delivery of the completion.
 Direct use retains prior installations and any changes the loader makes
 before Rooms examines the reply. Selected production owns transactional
 candidate discard. The Play result distinguishes the loader’s refusal
-from `rooms::doors::RoomLoadCompletionRefusal`.
+from `rooms::doors::CompletionRefusal`.
 Population participation, deferred sound, exact transfers and physical
 publication keep their existing owners. A valid completion is a semantic
 Rooms answer and does not depend on physical publication.

@@ -8,8 +8,8 @@ use std::sync::mpsc::{Sender, channel};
 
 use play::{LoadedPassageRoom, PassageLoadRefusal, passage_load_handoff};
 use rooms::doors::{
-    Arrival, ContentsProgress, Door, Doors, EscapeRoute, Exports, ItemVisibility, Passage,
-    PassagePublication, PassageWork, Phase, RoomLoadCompletion, RoomLoadCompletionRefusal, Rules,
+    Arrival, CompletionRefusal, ContentsProgress, Door, Doors, EscapeRoute, Exports,
+    ItemVisibility, Passage, PassagePublication, PassageWork, Phase, RoomLoadCompletion, Rules,
     Scene,
 };
 use serde::Deserialize;
@@ -202,15 +202,13 @@ fn expected(result: ResultCase) -> Result<Option<LoadedRoom>, PassageLoadRefusal
     match result {
         ResultCase::NoLoad => Ok(None),
         ResultCase::Released => Ok(Some(LOADED_ROOM)),
-        ResultCase::MissingCompletion => Err(PassageLoadRefusal::Rooms(
-            RoomLoadCompletionRefusal::Missing,
-        )),
-        ResultCase::OtherDoorway => Err(PassageLoadRefusal::Rooms(
-            RoomLoadCompletionRefusal::OtherDoorway {
+        ResultCase::MissingCompletion => Err(PassageLoadRefusal::Rooms(CompletionRefusal::Missing)),
+        ResultCase::OtherDoorway => {
+            Err(PassageLoadRefusal::Rooms(CompletionRefusal::OtherDoorway {
                 asked: REQUESTED,
                 completed: FOREIGN,
-            },
-        )),
+            }))
+        }
         ResultCase::LoaderRefused => Err(PassageLoadRefusal::Loader(LoaderFault::Refused)),
     }
 }
@@ -230,12 +228,12 @@ fn the_fixture_tells_the_completion_music_from_the_staged_music() {
 #[derive(Debug, PartialEq, Eq)]
 enum CallerFault {
     Load(LoaderFault),
-    Completion(RoomLoadCompletionRefusal),
+    Completion(CompletionRefusal),
 }
 
 #[test]
 fn a_refusal_folds_into_the_callers_own_variants() {
-    let foreign = RoomLoadCompletionRefusal::OtherDoorway {
+    let foreign = CompletionRefusal::OtherDoorway {
         asked: REQUESTED,
         completed: FOREIGN,
     };
@@ -247,10 +245,8 @@ fn a_refusal_folds_into_the_callers_own_variants() {
         CallerFault::Load(LoaderFault::Refused)
     );
     assert_eq!(
-        fold(PassageLoadRefusal::Rooms(
-            RoomLoadCompletionRefusal::Missing
-        )),
-        CallerFault::Completion(RoomLoadCompletionRefusal::Missing)
+        fold(PassageLoadRefusal::Rooms(CompletionRefusal::Missing)),
+        CallerFault::Completion(CompletionRefusal::Missing)
     );
     assert_eq!(
         fold(PassageLoadRefusal::Rooms(foreign)),

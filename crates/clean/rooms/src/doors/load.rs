@@ -9,7 +9,7 @@ pub struct RoomLoadCompletion {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RoomLoadCompletionRefusal {
+pub enum CompletionRefusal {
     Missing,
     OtherDoorway {
         asked: DoorwayId,
