@@ -193,12 +193,13 @@ fn put_impact(image: &mut [u8]) {
 
 fn put_pose_lifts(image: &mut [u8]) {
     for entry in &map::MAP {
+        let data::pose::PoseId(pose) = entry.id;
         put(
             image,
             0x91,
             advance(
                 POSE_DEFINITIONS.offset,
-                entry.id.0.checked_mul(8).unwrap().checked_add(3).unwrap(),
+                pose.checked_mul(8).unwrap().checked_add(3).unwrap(),
             )
             .unwrap(),
             &[0x10, 0xf0],
@@ -690,13 +691,9 @@ fn check_clip_end(rom: Lorom<'_>, ending: ClipEnding, places: &ClipPlaces) {
 fn check_muzzles(rom: Lorom<'_>, content: &Content) {
     for entry in &map::MAP {
         let muzzle = content.muzzle(entry.key).unwrap();
+        let data::pose::PoseId(pose) = entry.id;
         let source = rom
-            .read(
-                POSE_DEFINITIONS
-                    .advance(usize::from(entry.id.0) * 8)
-                    .unwrap(),
-                8,
-            )
+            .read(POSE_DEFINITIONS.advance(usize::from(pose) * 8).unwrap(), 8)
             .unwrap();
         let &[_, _, _, aim, lift, _, _, _]: &[u8; 8] = source.try_into().unwrap();
         assert!(muzzle.aim.eq(&muzzle_aim(aim).unwrap()), "pose aim");
