@@ -5,7 +5,6 @@ use super::intro_sources::{Join, Room};
 use game::production::played::intro_rooms::Start as Scene;
 use serde::Deserialize;
 use std::{
-    borrow::Cow,
     collections::{BTreeMap, BTreeSet},
     fmt,
     sync::Arc,
@@ -65,7 +64,7 @@ enum Selection {
 }
 
 impl Selection {
-    fn applies(&self, case: &Case, origin: Option<escape::Origin>) -> bool {
+    fn is_applicable(&self, case: &Case, origin: Option<escape::Origin>) -> bool {
         match self {
             Self::All => true,
             Self::Movement => case.responsibilities == [Responsibility::Movement],
@@ -155,15 +154,15 @@ impl Operations {
 }
 
 #[derive(Eq, Ord, PartialEq, PartialOrd)]
-struct OperationIdentity<'a> {
-    dependency: &'a str,
-    provider: Cow<'a, str>,
-    fields: BTreeSet<&'a str>,
-    phase: &'a str,
+struct OperationIdentity {
+    dependency: String,
+    provider: String,
+    fields: BTreeSet<String>,
+    phase: String,
 }
 
-fn field_set(fields: &[String]) -> Option<BTreeSet<&str>> {
-    let set: BTreeSet<&str> = fields.iter().map(String::as_str).collect();
+fn field_set(fields: &[String]) -> Option<BTreeSet<String>> {
+    let set: BTreeSet<String> = fields.iter().cloned().collect();
     if set.len() == fields.len() {
         Some(set)
     } else {
@@ -171,67 +170,72 @@ fn field_set(fields: &[String]) -> Option<BTreeSet<&str>> {
     }
 }
 
+/// The identities as a set, when every one is known and none repeats.
+fn identity_set(found: Option<Vec<OperationIdentity>>) -> Option<BTreeSet<OperationIdentity>> {
+    let identities = found?;
+    let count = identities.len();
+    let set = BTreeSet::from_iter(identities);
+    if set.len() == count { Some(set) } else { None }
+}
+
 impl Borrowed {
-    fn identity(&self) -> Option<OperationIdentity<'_>> {
+    fn identity(&self) -> Option<OperationIdentity> {
         Some(OperationIdentity {
-            dependency: &self.dependency,
-            provider: Cow::Borrowed(&self.provider),
+            dependency: self.dependency.clone(),
+            provider: self.provider.clone(),
             fields: field_set(&self.fields)?,
-            phase: &self.phase,
+            phase: self.phase.clone(),
         })
     }
 }
 
 impl Operation {
-    fn identity(&self, case: &Case) -> Option<OperationIdentity<'_>> {
+    fn is_required_by(&self, case: &Case, origin: Option<escape::Origin>) -> bool {
+        self.readers.contains(&case.inputs) && self.selection.is_applicable(case, origin)
+    }
+
+    fn identity(&self, case: &Case) -> Option<OperationIdentity> {
         let provider = match &self.provider {
-            Provider::Fixed(provider) => Cow::Borrowed(provider.as_str()),
+            Provider::Fixed(provider) => provider.clone(),
             Provider::Selected {
                 packet,
                 prefix,
                 suffix,
             } => {
                 let path = case.input_path(packet)?;
-                Cow::Owned(format!("{prefix}{path}{suffix}"))
+                format!("{prefix}{path}{suffix}")
             }
         };
         Some(OperationIdentity {
-            dependency: &self.dependency,
+            dependency: self.dependency.clone(),
             provider,
             fields: field_set(&self.fields)?,
-            phase: &self.phase,
+            phase: self.phase.clone(),
         })
     }
 }
 
 pub(crate) fn is_valid(case: &Case) -> bool {
-    let origins = escape::Origin::candidates(case);
-    if origins.is_empty() {
-        valid_for(case, None)
+    let candidates = escape::Origin::candidates(case);
+    let origins: Vec<Option<escape::Origin>> = if candidates.is_empty() {
+        Vec::from([None])
     } else {
-        origins.iter().any(|&origin| valid_for(case, Some(origin)))
-    }
+        candidates.into_iter().map(Some).collect()
+    };
+    origins.into_iter().any(|origin| is_valid_for(case, origin))
 }
 
-fn valid_for(case: &Case, origin: Option<escape::Origin>) -> bool {
-    let mut required = BTreeSet::new();
-    for operation in case
-        .operations
-        .by_name
-        .values()
-        .filter(|op| op.readers.contains(&case.inputs) && op.selection.applies(case, origin))
-    {
-        let Some(identity) = operation.identity(case) else {
-            return false;
-        };
-        if !required.insert(identity) {
-            return false;
-        }
-    }
-    case.borrowed
-        .iter()
-        .all(|input| matches!(input.identity(), Some(identity) if required.remove(&identity)))
-        && required.is_empty()
+fn is_valid_for(case: &Case, origin: Option<escape::Origin>) -> bool {
+    let required = identity_set(
+        case.operations
+            .by_name
+            .values()
+            .filter(|operation| operation.is_required_by(case, origin))
+            .map(|operation| operation.identity(case))
+            .collect(),
+    );
+    let borrowed = identity_set(case.borrowed.iter().map(Borrowed::identity).collect());
+    required.is_some() && required == borrowed
 }
 
 #[cfg(test)]
