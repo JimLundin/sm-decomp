@@ -81,6 +81,11 @@ fn a_header_and_its_states_decode() {
     assert_eq!(room.doors.at, RomAddress::new(0x8f, 0x9e91));
     assert_eq!(room.doors.doors, []);
     assert_eq!(room.conditional.len(), 1);
+    check_synthetic_conditional(&room);
+    check_synthetic_default(&room.default);
+}
+
+fn check_synthetic_conditional(room: &Room) {
     let conditional = room.conditional.first().unwrap();
     assert_eq!(conditional.condition, Condition::Event(Event::PlanetAwake));
     assert_eq!(conditional.state.at, RomAddress::new(0x8f, 0x8100));
@@ -94,8 +99,9 @@ fn a_header_and_its_states_decode() {
         tile: data::level::Tile::from_word(0x0211),
     };
     assert_eq!(conditional.state.layers.layer1, [spike_air]);
+}
 
-    let default = &room.default;
+fn check_synthetic_default(default: &RoomState) {
     assert_eq!(default.at, RomAddress::new(0x8f, 0x8012));
     assert_eq!(default.tileset, 6);
     assert_eq!(default.music, Music { data: 6, track: 7 });
