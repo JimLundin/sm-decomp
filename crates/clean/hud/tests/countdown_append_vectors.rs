@@ -196,7 +196,10 @@ fn plain_piece(picture: SpritePicture) -> SpritePiece {
 }
 
 #[derive(Debug)]
-struct ContentOverflow;
+enum ContentOverflow {
+    Time,
+    Digit,
+}
 
 enum Content {
     OnePieceEach,
@@ -246,7 +249,10 @@ fn figure_art(figure: Figure, count: usize) -> Result<SpriteFigure, ContentOverf
         Vec::from_iter(std::iter::repeat_n(plain_piece(identity(figure)), count)),
         Vec::new(),
     )
-    .ok_or(ContentOverflow)
+    .ok_or(match figure {
+        Figure::Time => ContentOverflow::Time,
+        Figure::Digit(_) => ContentOverflow::Digit,
+    })
 }
 
 fn digit_art(digit: Digit, count: usize) -> Result<SpriteFigure, ContentOverflow> {
