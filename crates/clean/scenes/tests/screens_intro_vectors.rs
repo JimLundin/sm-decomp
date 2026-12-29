@@ -618,8 +618,9 @@ fn check_shown_palette(
     palette: &Palette,
 ) {
     let vector_file::Indexed(entries) = shown;
+    let Palette(slots) = palette;
     for (&key, &colour) in entries {
-        let actual = palette.0[usize::from(key)];
+        let actual = slots[usize::from(key)];
         failures.check(&format!("shown {key}"), Some(colour), actual);
     }
 }

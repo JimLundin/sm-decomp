@@ -45,6 +45,12 @@ struct Vector {
 #[derive(Deserialize, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct VectorName(String);
 
+impl VectorName {
+    fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum Source {
@@ -541,7 +547,7 @@ fn every_vector_passes() {
     let _ = vector_file::check_cases(
         vectors()
             .iter()
-            .map(|vector| vector_file::case_result(&vector.id.0, &run(vector))),
+            .map(|vector| vector_file::case_result(vector.id.as_str(), &run(vector))),
     )
     .expect("every vector case passes");
 }
@@ -557,7 +563,7 @@ fn a_continued_vector_starts_where_its_previous_frame_ended() {
                 .map(|previous| &previous.id),
             None,
             "duplicate arrival vector {}",
-            vector.id.0
+            vector.id.as_str()
         );
     }
     for (vector, previous) in vectors
@@ -569,7 +575,7 @@ fn a_continued_vector_starts_where_its_previous_frame_ended() {
             previous_row.after.state(),
             vector.before.unwrap().state(),
             "{}",
-            vector.id.0
+            vector.id.as_str()
         );
     }
 }

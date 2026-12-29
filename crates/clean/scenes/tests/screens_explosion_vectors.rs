@@ -850,9 +850,10 @@ fn described_burst(draw: &SceneDrawDescription) -> Option<DescribedBurst> {
     let DrawSubject::Burst(id) = draw.subject else {
         return None;
     };
+    let DrawingReference(drawing) = &draw.drawing;
     Some(DescribedBurst {
         id,
-        drawing: draw.drawing.0.clone(),
+        drawing: drawing.clone(),
         at: [draw.place.x, draw.place.y],
         colours: draw.colours.name.clone(),
     })
