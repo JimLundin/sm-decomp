@@ -51,6 +51,7 @@ fn timing_at(cuts: [u64; 8]) -> super::Preparation {
                 Readiness::EnemyActors,
                 Readiness::Ready,
             ])
+            .map(|(cut, readiness)| super::CutWork { cut, readiness })
             .collect(),
     }
 }
@@ -85,7 +86,13 @@ fn preparation_requires_each_kind_of_work_on_ordered_distinct_cuts() {
     use super::{PreparationFault, Readiness};
     let timing = arrival_timing();
     assert_eq!(timing.fault(), None);
-    for (index, &(_, removed)) in timing.work.iter().enumerate() {
+    for (
+        index,
+        &super::CutWork {
+            readiness: removed, ..
+        },
+    ) in timing.work.iter().enumerate()
+    {
         let without = super::Preparation {
             row: timing.row.clone(),
             work: timing

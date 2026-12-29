@@ -17,12 +17,19 @@ ribs = [
 [played_witnesses.preparation]
 row = "any-ceres-arrival"
 work = [
-    [2, "standard-background"], [3, "standard-objects-finished"],
-    [86, "beam-graphics"], [106, "room-effects"], [107, "beam-graphics"],
-    [164, "final-music-wait"],
-    [184, "enemy-graphics"], [185, "enemy-graphics"], [186, "enemy-graphics"],
-    [187, "enemy-graphics"], [188, "enemy-graphics"],
-    [191, "enemy-actors"], [192, "ready"],
+    { cut = 2, readiness = "standard-background" },
+    { cut = 3, readiness = "standard-objects-finished" },
+    { cut = 86, readiness = "beam-graphics" },
+    { cut = 106, readiness = "room-effects" },
+    { cut = 107, readiness = "beam-graphics" },
+    { cut = 164, readiness = "final-music-wait" },
+    { cut = 184, readiness = "enemy-graphics" },
+    { cut = 185, readiness = "enemy-graphics" },
+    { cut = 186, readiness = "enemy-graphics" },
+    { cut = 187, readiness = "enemy-graphics" },
+    { cut = 188, readiness = "enemy-graphics" },
+    { cut = 191, readiness = "enemy-actors" },
+    { cut = 192, readiness = "ready" },
 ]
 
 # Row-local platform timing. The slide can publish before work returns.
