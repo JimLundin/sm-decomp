@@ -5,7 +5,7 @@ use data::assets::{
     Content,
     samus::{TilesId, palettes::SamusPalettes},
 };
-use data::dma::{GraphicsRef, StandingStripSources};
+use data::dma::GraphicsRef;
 use game::exact::art::planar_4bpp;
 use game::state::video::Video;
 use import::rom::Lorom;
@@ -177,13 +177,7 @@ pub(super) fn compare(
     places: &import::Places,
 ) {
     named_poses(check, rom, content);
-    let observed_spans = ordinary(check, rom, content, places);
-    standing(
-        check,
-        rom,
-        content,
-        (&places.samus_standing_sources, &observed_spans),
-    );
+    standing(check, rom, content, places);
     palettes(check, rom, content);
 }
 
@@ -269,12 +263,9 @@ fn uploaded(video: &Video, start: usize, span: Span, tiles: usize) -> Vec<u8> {
     )
 }
 
-fn standing(
-    check: &mut Check,
-    rom: Lorom<'_>,
-    content: &Content,
-    (sources, observed_spans): (&StandingStripSources, &BTreeSet<Span>),
-) {
+fn standing(check: &mut Check, rom: Lorom<'_>, content: &Content, places: &import::Places) {
+    let observed_spans = ordinary(check, rom, content, places);
+    let sources = &places.samus_standing_sources;
     let uploads = &content.standing_samus.uploads;
     assert_eq!(uploads.len(), sources.len());
     for (id, strip) in uploads {
