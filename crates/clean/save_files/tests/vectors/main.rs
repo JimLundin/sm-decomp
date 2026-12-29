@@ -12,8 +12,9 @@ use save_files::{
     SaveFilesState, SlotRecord, Stored, StoredArea, UnnamedParts, WorkingRun,
 };
 use save_files::{
-    ChoiceProgress, ChoiceStage, FileSelectFrame, FlightFrame, FrameOfWork, LiveRun, ReadOutcome,
-    ReadReceipt, Refusal, SaveCut, SaveFiles, SaveFormat, SaveWork, StartData, WriteStage,
+    ChoiceProgress, ChoiceStage, FileSelectFrame, FlightFrame, FrameOfWork, LiveRun, MenuReport,
+    ReadOutcome, ReadReceipt, Refusal, SaveCut, SaveFiles, SaveFormat, SaveWork, StartData,
+    WriteStage,
 };
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -632,11 +633,15 @@ fn record_of(supplied: Option<&SlotSpec>) -> SlotRecord {
         Some(authored) => authored,
         None => &blank,
     };
+    assert_eq!(
+        spec.run.as_ref().and(spec.words.as_ref()),
+        None,
+        "a slot takes either words or a run"
+    );
     let payload = match (&spec.words, &spec.run) {
-        (Some(words), None) => payload_of(words.clone()),
+        (Some(words), _) => payload_of(words.clone()),
         (None, Some(run)) => run_words(run),
         (None, None) => EncodedRun::zeroed(),
-        (Some(_), Some(_)) => panic!("a slot takes either words or a run"),
     };
     SlotRecord {
         payload,
@@ -1193,22 +1198,17 @@ fn inspect_oracle_menu(
     row: &str,
     owner: &mut SaveFiles<Fixture>,
 ) -> Facts {
-    let inspecting = FrameOfWork::FileSelect(FileSelectFrame::Loading(LoadStep::Step3));
-    let SaveWork::Inspected(report) = work(owner, inspecting) else {
-        panic!("{id}: the fourth frame of work inspects");
-    };
-    let menu = Facts {
-        cursor: Some(slot_name(report.cursor)),
-        slot_reads: Some(report.receipts.iter().map(SlotRead::of).collect()),
-        ..Facts::default()
-    };
+    let menu = oracle_menu(id, owner);
     match stop {
         MenuStop::Inspected => menu,
         MenuStop::Choose(next) => {
             let choosing = FrameOfWork::FileSelect(FileSelectFrame::Menu(Some(Slot::First)));
-            let SaveWork::Started(start) = work(owner, choosing) else {
-                panic!("{id}: the frame a file is chosen in starts it");
-            };
+            let started = started_file(work(owner, choosing));
+            assert_ne!(
+                started, None,
+                "{id}: the frame a file is chosen in starts it"
+            );
+            let start = started.expect("the frame a file is chosen in starts it");
             let selection = owner.state.cartridge.selection;
             let selection_facts = Facts {
                 selection: Some([selection.slot_word, selection.check_word]),
@@ -1224,6 +1224,42 @@ fn inspect_oracle_menu(
                 }
             }
         }
+    }
+}
+
+fn oracle_menu(id: &str, owner: &mut SaveFiles<Fixture>) -> Facts {
+    let inspecting = FrameOfWork::FileSelect(FileSelectFrame::Loading(LoadStep::Step3));
+    let inspected = inspected_menu(work(owner, inspecting));
+    assert_ne!(inspected, None, "{id}: the fourth frame of work inspects");
+    let report = inspected.expect("the fourth frame of work inspects");
+    Facts {
+        cursor: Some(slot_name(report.cursor)),
+        slot_reads: Some(report.receipts.iter().map(SlotRead::of).collect()),
+        ..Facts::default()
+    }
+}
+
+fn inspected_menu(work: SaveWork) -> Option<MenuReport> {
+    match work {
+        SaveWork::Inspected(report) => Some(report),
+        SaveWork::Nothing
+        | SaveWork::SelectionWritten
+        | SaveWork::Started(_)
+        | SaveWork::SettingsFollowed
+        | SaveWork::PayloadWritten
+        | SaveWork::Saved => None,
+    }
+}
+
+fn started_file(work: SaveWork) -> Option<Box<StartData>> {
+    match work {
+        SaveWork::Started(start) => Some(start),
+        SaveWork::Nothing
+        | SaveWork::Inspected(_)
+        | SaveWork::SelectionWritten
+        | SaveWork::SettingsFollowed
+        | SaveWork::PayloadWritten
+        | SaveWork::Saved => None,
     }
 }
 
