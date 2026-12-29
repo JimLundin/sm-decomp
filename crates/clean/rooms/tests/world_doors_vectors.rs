@@ -13,7 +13,6 @@ use rooms::doors::{
     SlideScreen, StepParts, WorkFrames,
 };
 use serde::Deserialize;
-use serde::de::{IgnoredAny, MapAccess, Visitor};
 use sound::{
     CueId, EffectOffer, MusicAdmission, MusicChange, MusicHeard, MusicPasses, MusicPlace,
     MusicReply, MusicRequest, MusicSet, MusicTrack, MusicTrackSelection, MusicWaiting,
@@ -261,8 +260,8 @@ enum LoadCompletion {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct AfterRecord {
-    #[serde(flatten)]
     passage: PassageRecord,
     completed_load: Option<LoadCompletion>,
     her: Position,
@@ -279,8 +278,6 @@ struct AfterRecord {
     restart: CountRestart,
     screen: Option<ScreenName>,
     minimap_on: Option<PassageMiniMap>,
-    #[serde(flatten)]
-    unknown: UnknownKeys,
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq)]
@@ -793,12 +790,6 @@ impl Differences {
 
 fn check_after_keys(vector: &Vector) {
     let after = &vector.after;
-    assert_eq!(
-        after.unknown.0,
-        BTreeSet::new(),
-        "unknown after keys: {:?}",
-        after.unknown.0
-    );
     assert_eq!(
         after.completed_load.is_some(),
         vector.complete_load.is_some(),
@@ -1421,11 +1412,8 @@ after = { now = 0, goal = 0 }"#;
     );
 }
 
-#[test]
-fn an_after_key_no_field_takes_is_kept_for_rejection() {
-    let after: AfterRecord = toml::from_str(
-        r#"
-phase = "Play"
+const PLAY_AFTER: &str = r#"
+passage = { phase = "Play" }
 her = { x = 0, y = 0 }
 seen = { x = 0, y = 0 }
 camera = { x = 0, y = 0 }
@@ -1434,39 +1422,14 @@ sounds = []
 her_sounds = []
 finished = "Publishes"
 restart = "Continues"
-stray = { nested = [1, 2] }
-"#,
-    )
-    .expect("an after record");
-    assert_eq!(after.unknown.0, BTreeSet::from(["stray".to_owned()]));
+"#;
+
+#[test]
+fn an_after_key_no_field_takes_is_rejected() {
+    let after: AfterRecord = toml::from_str(PLAY_AFTER).expect("an after record");
     assert_eq!(after.passage.phase, PhaseName::Play);
-}
-
-struct UnknownKeys(BTreeSet<String>);
-
-struct UnknownKeysVisitor;
-
-impl<'de> Visitor<'de> for UnknownKeysVisitor {
-    type Value = UnknownKeys;
-
-    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("the after keys no field takes")
-    }
-
-    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
-        let mut keys = BTreeSet::new();
-        while let Some(key) = map.next_key::<String>()? {
-            let _ = map.next_value::<IgnoredAny>()?;
-            let _ = keys.insert(key);
-        }
-        Ok(UnknownKeys(keys))
-    }
-}
-
-impl<'de> Deserialize<'de> for UnknownKeys {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        deserializer.deserialize_map(UnknownKeysVisitor)
-    }
+    let stray = format!("{PLAY_AFTER}stray = {{ nested = [1, 2] }}\n");
+    assert_ne!(toml::from_str::<AfterRecord>(&stray).err(), None);
 }
 
 #[derive(PartialEq)]
