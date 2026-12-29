@@ -214,13 +214,23 @@ fn parse_hits(path: &Path, text: &str) -> Result<Hits, CacheError> {
         .split(',')
         .map(|pc| u32::from_str_radix(pc, 16).map_err(|_| malformed(path, 1)))
         .collect::<Result<Vec<u32>, CacheError>>()?;
-    let mut hits: BTreeMap<u64, Vec<Hit>> = BTreeMap::new();
-    for (number, line) in lines.filter(|(_, line)| !line.starts_with('#')) {
-        let bad = || malformed(path, number.saturating_add(1));
-        let HitRow { frame, hit } = HitRow::parse(line).ok_or_else(bad)?;
-        hits.entry(frame).or_default().push(hit);
-    }
+    let empty = BTreeMap::new();
+    let hits = lines
+        .filter(|(_, line)| !line.starts_with('#'))
+        .try_fold(empty, |hits, (at, row)| with_hit(path, hits, at, row))?;
     Ok(Hits { watched, hits })
+}
+
+fn with_hit(
+    path: &Path,
+    mut hits: BTreeMap<u64, Vec<Hit>>,
+    number: usize,
+    line: &str,
+) -> Result<BTreeMap<u64, Vec<Hit>>, CacheError> {
+    let bad = || malformed(path, number.saturating_add(1));
+    let HitRow { frame, hit } = HitRow::parse(line).ok_or_else(bad)?;
+    hits.entry(frame).or_default().push(hit);
+    Ok(hits)
 }
 
 struct HitRow {
@@ -581,15 +591,12 @@ impl Cache {
             records.memories = lean::Memories::default();
             position.saturating_sub(position % lean::KEY_INTERVAL)
         };
-        let mut last = None;
-        for part in self
+        let last = self
             .entries
             .iter()
             .take(position.saturating_add(1))
             .skip(first)
-        {
-            last = Some(records.read(part, bytes)?);
-        }
+            .try_fold(None, |_, part| records.read(part, bytes).map(Some))?;
         let mut record = last.ok_or(CacheError::OutOfRange(entry.frame))?;
         records.at = Some(position);
         let Frame(frame) = entry.frame;

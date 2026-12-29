@@ -201,7 +201,22 @@ fn encode_into(
     write_u32(out, record.video_frame);
     let Pad(pad) = record.pad;
     write_u16(out, pad);
-    match record.cut {
+    write_cut(out, record.cut);
+    write_u32(out, record.joypad_reads);
+    write_optional_beam(out, record.wait_entry);
+    out.push(record.scan.tag().byte);
+    write_cpu(out, &record.cpu);
+    write_seq8(out, payload.stored(&record.wram), WireField::Wram)?;
+    write_seq16(out, payload.stored(&record.vram), WireField::Vram)?;
+    write_seq16(out, payload.stored(&record.cgram), WireField::Cgram)?;
+    write_seq8(out, payload.stored(&record.oam), WireField::Oam)?;
+    write_seq8(out, payload.stored(&record.sram), WireField::Sram)?;
+    write_ppu(out, &record.ppu);
+    write_observations(record, payload, out)
+}
+
+fn write_cut(out: &mut Vec<u8>, cut: Cut) {
+    match cut {
         Cut::NmiReturn(nmi) => {
             out.push(0);
             out.push(nmi.kind.tag().byte);
@@ -214,16 +229,13 @@ fn encode_into(
             write_u32(out, interrupted_pc);
         }
     }
-    write_u32(out, record.joypad_reads);
-    write_optional_beam(out, record.wait_entry);
-    out.push(record.scan.tag().byte);
-    write_cpu(out, &record.cpu);
-    write_seq8(out, payload.stored(&record.wram), WireField::Wram)?;
-    write_seq16(out, payload.stored(&record.vram), WireField::Vram)?;
-    write_seq16(out, payload.stored(&record.cgram), WireField::Cgram)?;
-    write_seq8(out, payload.stored(&record.oam), WireField::Oam)?;
-    write_seq8(out, payload.stored(&record.sram), WireField::Sram)?;
-    write_ppu(out, &record.ppu);
+}
+
+fn write_observations(
+    record: &FrameRecord,
+    payload: Payload,
+    out: &mut Vec<u8>,
+) -> Result<(), CodecError> {
     write_len(out, record.apu_log.len(), WireField::ApuLog)?;
     for access in &record.apu_log {
         out.push(access.kind.tag().byte);
@@ -247,21 +259,7 @@ pub fn decode(bytes: &[u8]) -> Result<FrameRecord, CodecError> {
     let index = r.u64(WireField::Index)?;
     let video_frame = r.u32(WireField::VideoFrame)?;
     let pad = Pad(r.u16(WireField::Pad)?);
-    let cut = match r.u8(WireField::Cut)? {
-        0 => {
-            let kind = r.tag(WireField::NmiKind, &NmiKind::TAGS)?;
-            Ok(Cut::NmiReturn(Nmi {
-                kind,
-                interrupted_pc: r.u32(WireField::InterruptedPc)?,
-                pad_poll: r.tag(WireField::PadPoll, &PadPoll::TAGS)?,
-            }))
-        }
-        1 => Ok(Cut::VblankWithoutNmi),
-        2 => Ok(Cut::NmiStillRunning {
-            interrupted_pc: r.u32(WireField::InterruptedPc)?,
-        }),
-        tag => Err(WireField::Cut.bad_tag(tag)),
-    }?;
+    let cut = r.cut()?;
     let joypad_reads = r.u32(WireField::JoypadReads)?;
     let wait_entry = r.option(WireField::WaitEntry, Reader::beam)?;
     let scan = r.tag(WireField::Scan, &ScanHeight::TAGS)?;
@@ -274,28 +272,24 @@ pub fn decode(bytes: &[u8]) -> Result<FrameRecord, CodecError> {
     let ppu = r.ppu()?;
     let apu_log = r.list(WireField::ApuLog, Reader::apu_access)?;
     let hits = r.list(WireField::Hits, Reader::hit)?;
-    if r.rest.is_empty() {
-        Ok(FrameRecord {
-            index,
-            video_frame,
-            pad,
-            cut,
-            joypad_reads,
-            wait_entry,
-            scan,
-            cpu,
-            wram,
-            vram,
-            cgram,
-            oam,
-            sram,
-            ppu,
-            apu_log,
-            hits,
-        })
-    } else {
-        Err(CodecError::Trailing(r.rest.len()))
-    }
+    r.finished(FrameRecord {
+        index,
+        video_frame,
+        pad,
+        cut,
+        joypad_reads,
+        wait_entry,
+        scan,
+        cpu,
+        wram,
+        vram,
+        cgram,
+        oam,
+        sram,
+        ppu,
+        apu_log,
+        hits,
+    })
 }
 
 fn write_u16(out: &mut Vec<u8>, value: u16) {
@@ -420,6 +414,32 @@ pub(crate) struct Reader<'a> {
 }
 
 impl Reader<'_> {
+    pub(crate) fn finished<T>(&self, value: T) -> Result<T, CodecError> {
+        if self.rest.is_empty() {
+            Ok(value)
+        } else {
+            Err(CodecError::Trailing(self.rest.len()))
+        }
+    }
+
+    fn cut(&mut self) -> Result<Cut, CodecError> {
+        match self.u8(WireField::Cut)? {
+            0 => {
+                let kind = self.tag(WireField::NmiKind, &NmiKind::TAGS)?;
+                Ok(Cut::NmiReturn(Nmi {
+                    kind,
+                    interrupted_pc: self.u32(WireField::InterruptedPc)?,
+                    pad_poll: self.tag(WireField::PadPoll, &PadPoll::TAGS)?,
+                }))
+            }
+            1 => Ok(Cut::VblankWithoutNmi),
+            2 => Ok(Cut::NmiStillRunning {
+                interrupted_pc: self.u32(WireField::InterruptedPc)?,
+            }),
+            tag => Err(WireField::Cut.bad_tag(tag)),
+        }
+    }
+
     fn array<const N: usize>(&mut self, field: WireField) -> Result<[u8; N], CodecError> {
         let (&bytes, rest) = self
             .rest
