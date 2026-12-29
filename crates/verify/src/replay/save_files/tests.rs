@@ -4,14 +4,12 @@ use game::exact::save_files::Format;
 use import::rom::RomAddress;
 use types::Area;
 
-#[test]
-#[ignore = "requires the private player ROM"]
-fn cartridge_projection_imports_nonzero_selected_cells() {
-    let path = std::env::var_os("SM_ROM").unwrap();
-    let rom = import::rom::Rom::new(std::fs::read(path).unwrap()).unwrap();
-    let assets = crate::replay::cartridge::from_rom(&rom).unwrap();
-    let format = Format(assets.save);
-    let lorom = rom.lorom();
+struct MapCells {
+    selected: usize,
+    unselected: usize,
+}
+
+fn listed_cells(lorom: import::rom::Lorom<'_>) -> MapCells {
     let &[count] = lorom
         .read(RomAddress::new(0x81, 0x8131), 1)
         .unwrap()
@@ -28,8 +26,23 @@ fn cartridge_projection_imports_nonzero_selected_cells() {
     let list = lorom
         .read(RomAddress::new(0x81, pointer), usize::from(count))
         .unwrap();
-    let selected = usize::from(list.first().copied().expect("a listed map byte"));
-    let unselected = usize::from((0..=u8::MAX).find(|index| !list.contains(index)).unwrap());
+    MapCells {
+        selected: usize::from(list.first().copied().expect("a listed map byte")),
+        unselected: usize::from((0..=u8::MAX).find(|index| !list.contains(index)).unwrap()),
+    }
+}
+
+#[test]
+#[ignore = "requires the private player ROM"]
+fn cartridge_projection_imports_nonzero_selected_cells() {
+    let path = std::env::var_os("SM_ROM").unwrap();
+    let rom = import::rom::Rom::new(std::fs::read(path).unwrap()).unwrap();
+    let assets = crate::replay::cartridge::from_rom(&rom).unwrap();
+    let format = Format(assets.save);
+    let MapCells {
+        selected,
+        unselected,
+    } = listed_cells(rom.lorom());
 
     let mut run = format.decode(&EncodedRun::zeroed());
     run.maps[Area::Crateria].as_mut_slice()[selected] = 0xac;
