@@ -265,93 +265,99 @@ fn movement_actual(
     ))
 }
 
-pub(crate) struct Projection<'a> {
-    pub production: &'a Production,
+pub(crate) struct Projection {
     pub outputs: ProductionOutputs,
     pub cut: u64,
+}
+
+struct SceneCut {
+    scene: SceneOutputs,
+    cut: u64,
 }
 
 impl ActualReader {
     fn accept_scene(
         &self,
         inputs: &InputReader,
-        scene: SceneOutputs,
-        turn: &Projection<'_>,
+        production: &Production,
+        SceneCut { scene, cut }: SceneCut,
     ) -> Result<Vec<Observation>, Outcome> {
         match (self, inputs, scene) {
             (Self::Intro, InputReader::Intro(_), SceneOutputs::Intro(report)) => {
-                super::played::intro::indexed::actual(turn.production, report.as_deref())
+                super::played::intro::indexed::actual(production, report.as_deref())
             }
             (
                 &Self::IntroRooms { missiles },
                 InputReader::IntroRooms(_),
                 SceneOutputs::IntroRooms(_),
-            ) => super::intro_rooms::actual(turn.production, missiles),
+            ) => super::intro_rooms::actual(production, missiles),
             (
                 Self::Flashback,
                 InputReader::Flashback(flashback_inputs),
                 SceneOutputs::Flashback(output),
-            ) => super::flashback::actual(
-                turn.production,
-                &output,
-                Some((flashback_inputs, turn.cut)),
-            ),
+            ) => super::flashback::actual(production, &output, Some((flashback_inputs, cut))),
             (Self::Playback, InputReader::Playback(_), SceneOutputs::Playback(output)) => {
-                super::playback::actual(turn.production, output)
+                super::playback::actual(production, output)
             }
             (
                 Self::Discovery(projection),
                 InputReader::Discovery(_),
                 SceneOutputs::Discovery(output),
-            ) => super::discovery::actual(turn.production, projection, Some(&output)),
+            ) => super::discovery::actual(production, projection, Some(&output)),
             (
                 Self::LandingSite,
                 InputReader::LandingSite(_),
                 SceneOutputs::Escape(game::production::escape_departure::Output::LandingSite),
-            ) => super::landing_site::actual(turn.production),
+            ) => super::landing_site::actual(production),
             (Self::StandingBody, InputReader::Blackout(_), SceneOutputs::Blackout(out)) => {
-                super::blackout::standing::actual(turn.production, &out)
+                super::blackout::standing::actual(production, &out)
             }
             (&Self::Blackout(entry), InputReader::Blackout(_), SceneOutputs::Blackout(out)) => {
-                super::blackout::actual(turn.production, &out, entry)
+                super::blackout::actual(production, &out, entry)
             }
-            _ => Err(data_failure(Some(turn.cut), "selected scene output")),
+            _ => Err(data_failure(Some(cut), "selected scene output")),
         }
     }
 
     pub(crate) fn accept(
         &mut self,
         inputs: &InputReader,
-        projection: Projection<'_>,
+        production: &Production,
+        projection: Projection,
     ) -> Result<Vec<Observation>, Outcome> {
         if matches!(self, Self::Recorded(_)) {
-            self.accept_bus(inputs, projection)
+            self.accept_bus(inputs, production, projection)
         } else {
-            self.accept_any(inputs, projection)
+            self.accept_any(inputs, production, projection)
         }
     }
 
     fn accept_any(
         &mut self,
         inputs: &InputReader,
-        mut projection: Projection<'_>,
+        production: &Production,
+        mut projection: Projection,
     ) -> Result<Vec<Observation>, Outcome> {
         match projection.outputs.scene.take() {
-            Some(scene) => self.accept_scene(inputs, scene, &projection),
-            None => self.accept_bus(inputs, projection),
+            Some(scene) => self.accept_scene(
+                inputs,
+                production,
+                SceneCut {
+                    scene,
+                    cut: projection.cut,
+                },
+            ),
+            None => self.accept_bus(inputs, production, projection),
         }
     }
 
     fn accept_bus(
         &mut self,
         inputs: &InputReader,
-        projection: Projection<'_>,
+        production: &Production,
+        projection: Projection,
     ) -> Result<Vec<Observation>, Outcome> {
-        let Projection {
-            production,
-            outputs,
-            cut,
-        } = projection;
+        let Projection { outputs, cut } = projection;
         match (self, inputs, outputs) {
             (Self::IntroMissiles, InputReader::IntroMissiles(_), bus) => {
                 super::intro_missiles::actual_turn(production, bus, cut)

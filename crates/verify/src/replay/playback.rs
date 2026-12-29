@@ -691,8 +691,8 @@ fn holding_a_started_scene_keeps_its_phase_without_reissuing_the_handoff() {
     let started = reader
         .accept(
             &inputs,
+            &production,
             super::readers::Projection {
-                production: &production,
                 outputs: output,
                 cut: 1,
             },

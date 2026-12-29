@@ -76,11 +76,8 @@ fn played_through(sources: &Sources, stop: u64) -> Vec<Observation> {
         .actual
         .accept(
             &scope.inputs,
-            Projection {
-                production: &scope.production,
-                outputs,
-                cut: stop,
-            },
+            &scope.production,
+            Projection { outputs, cut: stop },
         )
         .unwrap()
 }
