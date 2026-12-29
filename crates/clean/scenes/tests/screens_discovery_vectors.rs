@@ -797,7 +797,7 @@ fn picture_observation(
         Publication::Unpublished => PictureObservation::Missing(MissingPicture::Unpublished),
         Publication::Empty => PictureObservation::Published(Vec::new()),
         Publication::Visible { scroll, groups } => {
-            assert_eq!(*scroll, ROOM_SCROLL);
+            assert_eq!(scroll, &ROOM_SCROLL);
             PictureObservation::Published(
                 groups
                     .iter()
@@ -807,7 +807,7 @@ fn picture_observation(
                             Group::Encounter
                         }
                         PictureGroup::Room(figures) => {
-                            assert_eq!(*figures, ROOM_FIGURE);
+                            assert_eq!(figures, &ROOM_FIGURE);
                             Group::Room
                         }
                     })
