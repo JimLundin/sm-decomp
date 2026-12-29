@@ -107,55 +107,48 @@ impl Expectations {
         let bad = || data_failure(Some(cut), "flashback encounter record");
         let start = pending_start(current);
         let observed = decode(current, start).ok_or_else(bad)?;
-        let finished = word(current, 0x05b6) != word(previous, 0x05b6);
-        let acted = start == PendingStart::Clear
-            && if word(previous, SCRIPT) != 0 || word(current, SCRIPT) != 0 {
-                [SCRIPT, PICTURE, HOLD, 0x1b7d]
-                    .into_iter()
-                    .any(|addr| word(previous, addr) != word(current, addr))
-            } else {
-                finished
-            };
         let semantics = state(&observed)?;
-        let mut fields = semantics.clone();
-        let events = if acted {
+        let events = if has_acted(previous, current, start) {
             Some(observed_effects(previous, current).ok_or_else(bad)?)
         } else {
             None
         };
-        fields.extend(effect_fields(events)?);
+        let effects = effect_fields(events)?;
+        let reached = flash_reach(events, previous, current)?;
+        let colours = reached
+            .map(|colour| colour.recorded(current, super::colours::FIELD))
+            .transpose()?;
+        let picture = self.published(previous, current, cut)?;
+        let drawing = oam(picture.as_ref().map(|image| image.drawing.as_slice()))?;
+        let background_y = background(picture.as_ref().map(|image| image.background_y))?;
+        let fields = semantics
+            .iter()
+            .cloned()
+            .chain(effects)
+            .chain(colours)
+            .chain([drawing, background_y])
+            .collect();
+        Ok(CutReading {
+            observations: recorded_cut(semantics, fields),
+            reached,
+        })
+    }
 
-        let reached = if matches!(events, Some(effects) if effects.flash != Flash::None)
-            && finished
-            && has_objects_enabled(current)
-        {
-            let reached = Reached::read(current)?;
-            fields.push(reached.recorded(current, super::colours::FIELD)?);
-            Some(reached)
-        } else {
+    fn published(
+        &self,
+        previous: &FrameRecord,
+        current: &FrameRecord,
+        cut: u64,
+    ) -> Result<Option<PublishedPicture>, Outcome> {
+        Ok(if word(current, 0x05b6) == word(previous, 0x05b6) {
             None
-        };
-        let picture = if finished {
+        } else {
             Some(PublishedPicture {
-                drawing: self.oam(&current.oam).ok_or_else(bad)?,
+                drawing: self
+                    .oam(&current.oam)
+                    .ok_or_else(|| data_failure(Some(cut), "flashback encounter record"))?,
                 background_y: word(current, 0x00b3).cast_signed(),
             })
-        } else {
-            None
-        };
-        fields.push(oam(picture.as_ref().map(|image| image.drawing.as_slice()))?);
-        fields.push(background(
-            picture.as_ref().map(|image| image.background_y),
-        )?);
-        Ok(CutReading {
-            observations: ExpectedCut {
-                semantic_count: semantics.len(),
-                output_count: fields.len().saturating_sub(semantics.len()),
-                fields,
-                semantics,
-                replies: 0,
-            },
-            reached,
         })
     }
 
@@ -199,6 +192,44 @@ fn picture_tiles(rom: Lorom<'_>, picture: u16, palette_bits: u16) -> Result<Vec<
         .iter()
         .map(|&[_, _, _, low, high]| u16::from_le_bytes([low, high]) | palette_bits)
         .collect())
+}
+
+fn has_acted(previous: &FrameRecord, current: &FrameRecord, start: PendingStart) -> bool {
+    start == PendingStart::Clear
+        && if word(previous, SCRIPT) != 0 || word(current, SCRIPT) != 0 {
+            [SCRIPT, PICTURE, HOLD, 0x1b7d]
+                .into_iter()
+                .any(|addr| word(previous, addr) != word(current, addr))
+        } else {
+            word(current, 0x05b6) != word(previous, 0x05b6)
+        }
+}
+
+fn flash_reach(
+    events: Option<EffectFields>,
+    previous: &FrameRecord,
+    current: &FrameRecord,
+) -> Result<Option<Reached>, Outcome> {
+    Ok(
+        if matches!(events, Some(effects) if effects.flash != Flash::None)
+            && word(current, 0x05b6) != word(previous, 0x05b6)
+            && has_objects_enabled(current)
+        {
+            Some(Reached::read(current)?)
+        } else {
+            None
+        },
+    )
+}
+
+const fn recorded_cut(semantics: Vec<Observation>, fields: Vec<Observation>) -> ExpectedCut {
+    ExpectedCut {
+        semantic_count: semantics.len(),
+        output_count: fields.len().saturating_sub(semantics.len()),
+        fields,
+        semantics,
+        replies: 0,
+    }
 }
 
 fn missing_mask_source() -> Outcome {
@@ -595,14 +626,32 @@ fn ring_knockback(
 }
 
 fn flash(previous: &FrameRecord, current: &FrameRecord) -> Flash {
-    let p = |address| word(previous, address);
-    let c = |address| word(current, address);
-    let remaining = c(BOSS_FLASH);
-    if c(SCRIPT) == 0 {
+    let remaining = word(current, BOSS_FLASH);
+    if word(current, SCRIPT) == 0 {
         Flash::None
-    } else if (1..8).contains(&remaining) && remaining & 1 == 1 {
+    } else {
+        running_flash(remaining, previous)
+    }
+}
+
+fn running_flash(remaining: u16, previous: &FrameRecord) -> Flash {
+    if (1..8).contains(&remaining) {
+        counting_flash(remaining)
+    } else {
+        closing_flash(previous)
+    }
+}
+
+const fn counting_flash(remaining: u16) -> Flash {
+    if remaining & 1 == 1 {
         Flash::White
-    } else if (1..8).contains(&remaining) || (p(SCRIPT) != 0 && p(BOSS_FLASH) == 1) {
+    } else {
+        Flash::Normal
+    }
+}
+
+fn closing_flash(previous: &FrameRecord) -> Flash {
+    if word(previous, SCRIPT) != 0 && word(previous, BOSS_FLASH) == 1 {
         Flash::Normal
     } else {
         Flash::None

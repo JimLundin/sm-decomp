@@ -47,10 +47,10 @@ pub(crate) fn decode(wram: &[u8], cut: Option<u64>) -> Result<player::health::St
     let energy = ENERGY.read(wram, cut)?;
     let pending_loss = PENDING_LOSS.read(wram, cut)?;
     let warning = match word(wram, WARNING, cut)? {
-        0 => Warning::Off,
-        1 => Warning::On,
-        _ => return Err(data_failure(cut, "Health record warning range")),
-    };
+        0 => Ok(Warning::Off),
+        1 => Ok(Warning::On),
+        _ => Err(data_failure(cut, "Health record warning range")),
+    }?;
     let protection = u8::try_from(word(wram, usize::from(SAMUS_HIT_PROTECTION.offset), cut)?)
         .ok()
         .and_then(ProtectionFrames::new)

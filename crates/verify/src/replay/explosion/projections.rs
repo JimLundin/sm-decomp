@@ -333,8 +333,17 @@ fn burst_identity(
     if let Some(previous) = slot
         && group == previous.group
     {
-        return previous.occurrence;
+        previous.occurrence
+    } else {
+        launch(slot, launched, group)
     }
+}
+
+fn launch(
+    slot: &mut Option<BurstIdentity>,
+    launched: &mut EnumMap<BurstGroup, u16>,
+    group: BurstGroup,
+) -> u16 {
     let count = &mut launched[group];
     let occurrence = count.saturating_add(1);
     *count = occurrence;

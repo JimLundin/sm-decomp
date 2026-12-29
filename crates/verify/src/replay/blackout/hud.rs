@@ -90,15 +90,21 @@ fn fields(
     Ok(observed)
 }
 
+fn pending_fault(record: &FrameRecord) -> Outcome {
+    data_failure(Some(record.index), "pending shaft HUD")
+}
+
 pub(crate) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome> {
-    let bad = || data_failure(Some(record.index), "pending shaft HUD");
     let pending = match VRAM_WRITE_QUEUE_TAIL
         .read(&record.wram)
-        .map_err(|_| bad())?
+        .map_err(|_| pending_fault(record))?
     {
         0 => Ok(Vec::new()),
-        7 => Ok(HUD_TILEMAP.read(&record.wram).map_err(|_| bad())?.to_vec()),
-        _ => Err(bad()),
+        7 => Ok(HUD_TILEMAP
+            .read(&record.wram)
+            .map_err(|_| pending_fault(record))?
+            .to_vec()),
+        _ => Err(pending_fault(record)),
     }?;
     fields(
         hud::native_fields(&record.wram)?,

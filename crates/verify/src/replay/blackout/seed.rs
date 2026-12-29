@@ -370,10 +370,13 @@ fn display(r: &FrameRecord) -> Result<Video, Outcome> {
     })
 }
 
+fn supplies_fault(r: &FrameRecord) -> Outcome {
+    data_failure(Some(r.index), "blackout supplies")
+}
+
 pub(crate) fn supplies(r: &FrameRecord) -> Result<Supplies, Outcome> {
-    let bad = || data_failure(Some(r.index), "blackout supplies");
-    let capture = Capture::from_record(r).ok_or_else(bad)?;
-    let whole = |count| WholeEnergy::new(count).ok_or_else(bad);
+    let capture = Capture::from_record(r).ok_or_else(|| supplies_fault(r))?;
+    let whole = |count| WholeEnergy::new(count).ok_or_else(|| supplies_fault(r));
     let Stored::Known(mode) = capture.profile.reserve_mode else {
         return Err(super::production_failure(
             r.index,

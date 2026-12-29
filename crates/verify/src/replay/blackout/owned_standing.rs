@@ -1,6 +1,5 @@
 #![cfg(test)]
 
-use super::observe::{Toggle, toggled_words};
 use super::{
     Outcome, Production, Rom, blackout, data_failure, hud, record, seed, standing, word, work,
 };
@@ -74,7 +73,12 @@ fn toggled_vram(
     mask: u16,
 ) -> oracle_record::FrameRecord {
     oracle_record::FrameRecord {
-        vram: toggled_words(&record.vram, &[Toggle { at, mask }]).into(),
+        vram: record
+            .vram
+            .iter()
+            .enumerate()
+            .map(|(index, &cell)| if index == at { cell ^ mask } else { cell })
+            .collect(),
         ..record.clone()
     }
 }
