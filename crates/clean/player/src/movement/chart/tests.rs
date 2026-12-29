@@ -13,17 +13,19 @@ fn situations() -> Vec<&'static Situation> {
     CLASSES
         .iter()
         .enumerate()
-        .filter(|(index, class)| {
-            !CLASSES[..*index]
-                .iter()
-                .any(|earlier| ::core::ptr::eq(earlier.is, class.is))
-        })
+        .filter(|&(index, class)| first_class_of(class.is) == Some(index))
         .map(|(_, class)| class.is)
         .collect()
 }
 
+fn first_class_of(situation: &Situation) -> Option<usize> {
+    CLASSES
+        .iter()
+        .position(|class| ::core::ptr::eq(class.is, situation))
+}
+
 struct Outcome {
-    next: &'static Next,
+    next: Next,
     row: String,
 }
 
@@ -34,11 +36,11 @@ fn every_outcome() -> Vec<Outcome> {
     pad.chain(table::MOVES_MET)
         .chain(table::ANIMATION_ENDS)
         .map(|r| Outcome {
-            next: &r.next,
+            next: r.next,
             row: format!("{:?}", r.id),
         })
         .chain([Outcome {
-            next: &table::STEP_BLOCKED,
+            next: table::STEP_BLOCKED,
             row: "the blocked step's".to_owned(),
         }])
         .collect()
@@ -203,11 +205,14 @@ fn subsets(of: u16) -> impl Iterator<Item = u16> {
     (0..=of).filter(move |b| b & !of == 0)
 }
 
+fn row_tests(r: &Row) -> Vec<&[Test]> {
+    core::iter::once(r.needs)
+        .chain(r.beats_unless.iter().flat_map(|c| c.unless.iter().copied()))
+        .collect()
+}
+
 fn pads(s: &Situation) -> Vec<PadProbe> {
-    let tests = s.rows.iter().chain([&s.last]).flat_map(|r| {
-        let conditions = r.beats_unless.iter().flat_map(|c| c.unless.iter().copied());
-        core::iter::once(r.needs).chain(conditions)
-    });
+    let tests = s.rows.iter().chain([&s.last]).flat_map(row_tests);
     let PadProbe {
         held: Buttons(held),
         pressed: Buttons(pressed),
@@ -243,14 +248,19 @@ fn misnamed(rows: &[Row], a: &Row) -> Option<String> {
 
 fn shared(rows: impl Iterator<Item = RowId>) -> Vec<RowId> {
     let ids: Vec<RowId> = rows.collect();
-    let mut twice: Vec<RowId> = ids
+    let twice: Vec<RowId> = ids
         .iter()
         .enumerate()
-        .filter(|&(n, id)| ids[..n].contains(id))
+        .filter(|&(n, id)| ids.iter().take(n).any(|earlier| earlier == id))
         .map(|(_, &id)| id)
         .collect();
-    twice.dedup();
+    let before = core::iter::once(None).chain(twice.iter().map(Some));
     twice
+        .iter()
+        .zip(before)
+        .filter(|&(id, earlier)| earlier != Some(id))
+        .map(|(&id, _)| id)
+        .collect()
 }
 
 #[test]
@@ -319,18 +329,23 @@ const ITEMS_READ: [Option<Item>; 4] = [
 fn moments() -> Vec<Moment> {
     MOTIONS
         .into_iter()
-        .flat_map(|MotionCase { support, speed }| {
-            ITEMS_READ.map(|item| Moment {
-                pad: Buttons(0),
-                pressed: Buttons(0),
-                items: item.iter().copied().collect(),
-                animation_ends: None,
-                speed,
-                support,
-                met: None,
-            })
-        })
+        .flat_map(still_moments)
         .flat_map(|moment| EVERY_MET.map(|met| Moment { met, ..moment }))
+        .collect()
+}
+
+fn still_moments(MotionCase { support, speed }: MotionCase) -> Vec<Moment> {
+    ITEMS_READ
+        .into_iter()
+        .map(|item| Moment {
+            pad: Buttons(0),
+            pressed: Buttons(0),
+            items: item.iter().copied().collect(),
+            animation_ends: None,
+            speed,
+            support,
+            met: None,
+        })
         .collect()
 }
 
