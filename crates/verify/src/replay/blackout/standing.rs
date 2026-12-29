@@ -402,19 +402,21 @@ fn strip_update(tile: &SpriteTile, shown: Option<&Tile>) -> StripUpdate {
     }
 }
 
-fn strip_pixels(tiles: &[SpriteTile], base: usize, art: Option<&[Tile]>) -> Vec<StripUpdate> {
+fn strip_pixels(tiles: &[SpriteTile], slot: &StripSlot, strips: &StripArt) -> Vec<StripUpdate> {
+    let base = slot.region().base;
+    let art = strips.read(slot).unwrap_or_default();
     let wanted = base..base.wrapping_add(STRIP_WORDS);
     tiles
         .iter()
         .filter(|tile| wanted.contains(&tile.address))
-        .map(|tile| strip_update(tile, art.and_then(|row| row.get(piece(tile, base)))))
+        .map(|tile| strip_update(tile, art.get(piece(tile, base))))
         .collect()
 }
 
 fn prepared_pixels(tiles: &[SpriteTile], art: &StripArt) -> Vec<StripUpdate> {
     STRIP_SLOTS
         .iter()
-        .flat_map(|slot| strip_pixels(tiles, slot.region().base, art.read(slot)))
+        .flat_map(|slot| strip_pixels(tiles, slot, art))
         .collect()
 }
 
