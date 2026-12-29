@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use data::spritemap::{SpriteAttributes, SpriteSize, SpritemapEntry};
-use game::exact::oam::Unencodable;
+use game::exact::sprites::Unencodable;
 use game::production::sprite_budget::Refusal;
 use game::state::video::{NmiBatch, OAM_HIGH_BYTES, OAM_SPRITES, Oam, OamEntry, Video};
 use render::budget::{Placing, Rules, SlotsUsed, TableSize};

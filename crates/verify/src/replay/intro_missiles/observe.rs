@@ -3,7 +3,7 @@ use crate::replay::weapons::word;
 use crate::replay::{compare::Observation, result::Outcome};
 use data::spritemap::SpriteSize;
 use game::{
-    exact::oam::HIDDEN_Y,
+    exact::sprites::HIDDEN_Y,
     production::{
         intro_missile_scope::Output,
         played::intro_missiles::{ITEM, slot_id},

@@ -1340,7 +1340,7 @@ fn unsampled_encounter(current: &oracle_record::FrameRecord) -> oracle_record::F
     let (chunks, _) = changed.oam[..512].as_chunks_mut::<4>();
     let hidden = chunks
         .iter_mut()
-        .find(|piece| piece[1] == game::exact::oam::HIDDEN_Y)
+        .find(|piece| piece[1] == game::exact::sprites::HIDDEN_Y)
         .unwrap();
     hidden[2] ^= 1;
     changed

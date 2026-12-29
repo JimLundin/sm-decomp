@@ -1,5 +1,5 @@
 use super::Fault;
-use crate::exact::oam::attributes;
+use crate::exact::sprites::attributes;
 use crate::production::hud::countdown_art;
 use crate::state::video::{NmiBatch, Video, VramWord};
 use data::assets::countdown::Figures;

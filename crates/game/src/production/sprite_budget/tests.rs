@@ -3,7 +3,7 @@ use render::budget::{Placing, SlotsUsed};
 use types::Pair;
 
 use super::Refusal;
-use crate::exact::oam::{HIDDEN_Y, Unencodable};
+use crate::exact::sprites::{HIDDEN_Y, Unencodable};
 use crate::intent::{self, SpriteDraw, SpritePiece};
 use crate::state::video::{NmiBatch, OamEntry};
 

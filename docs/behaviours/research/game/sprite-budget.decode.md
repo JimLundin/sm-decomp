@@ -109,7 +109,7 @@ The domain's outputs are placements, so the replay compares them through the enc
   values compared.
 - **Skipped:** $7E:0590 at a cut that follows the finish, which has cleared it.
 - **Masks:** none of this domain's own. Entries past `u` keep their X, tile and attributes from
-  whatever last wrote them; the encoder (`exact::oam`) writes only Y there.
+  whatever last wrote them; the encoder (`exact::sprites`) writes only Y there.
 
 Two refusals, from the root's rulings:
 

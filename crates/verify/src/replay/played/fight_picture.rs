@@ -213,7 +213,7 @@ fn ordinary_fight_image_reaches_both_native_door_cursors() {
 fn hidden_entries_and_spare_slots_do_not_change_the_fight_picture() {
     use game::state::video::{OAM_SPRITES, OamEntry};
     let hidden = OamEntry {
-        y: game::exact::oam::HIDDEN_Y,
+        y: game::exact::sprites::HIDDEN_Y,
         ..OamEntry::default()
     };
     let shown = |first: [OamEntry; 3]| {

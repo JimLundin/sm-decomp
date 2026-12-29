@@ -2,7 +2,7 @@ use render::budget::{Draw, Pieces, Placing, SlotsUsed};
 use render::budget::{PastTheReach, Placement, Rules};
 use render::sprite::SpriteLayer;
 
-use crate::exact::oam::Unencodable;
+use crate::exact::sprites::Unencodable;
 use crate::intent::SpriteDraw;
 use crate::state::video::NmiBatch;
 
