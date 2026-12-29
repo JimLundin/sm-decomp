@@ -123,25 +123,31 @@ impl Shaft {
                 .into_iter()
                 .all(|len| len > 0 && usize::from(len) <= OAM_SPRITES)
             && !self.sound.is_empty()
-            && self.sound.iter().enumerate().all(|(index, trace)| {
-                let w = &trace.window;
-                w.is_valid()
-                    && self.can_use_sound(trace)
-                    && self
-                        .sound
-                        .iter()
-                        .take(index)
-                        .all(|prior| !prior.window.is_overlapping(w))
-                    && trace
-                        .acknowledged
-                        .iter()
-                        .all(|&[first, last]| w.is_covering(&w.row, first, last))
-                    && trace
-                        .acknowledged
-                        .windows(2)
-                        .all(|pair| matches!(pair, [[_, last], [next, _]] if last < next))
-            })
+            && self
+                .sound
+                .iter()
+                .enumerate()
+                .all(|(index, trace)| self.is_valid_trace(index, trace))
             && self.return_fade.is_valid()
+    }
+
+    fn is_valid_trace(&self, index: usize, trace: &Sound) -> bool {
+        let w = &trace.window;
+        w.is_valid()
+            && self.can_use_sound(trace)
+            && self
+                .sound
+                .iter()
+                .take(index)
+                .all(|prior| !prior.window.is_overlapping(w))
+            && trace
+                .acknowledged
+                .iter()
+                .all(|&[first, last]| w.is_covering(&w.row, first, last))
+            && trace
+                .acknowledged
+                .windows(2)
+                .all(|pair| matches!(pair, [[_, last], [next, _]] if last < next))
     }
 
     pub(crate) fn actors(&self, place: RowLocation<&str>) -> bool {
