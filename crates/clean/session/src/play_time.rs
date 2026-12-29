@@ -6,7 +6,9 @@ use crate::modes::WorkStart;
 pub use types::{PlayFrames, PlayHours, PlayMinutes, PlaySeconds, PlayTime};
 
 #[derive(Debug)]
-pub struct QualifiedOpportunity;
+pub enum PlayOpportunity {
+    Qualified,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Clock {
@@ -28,7 +30,7 @@ impl Clock {
         self.time = time;
     }
 
-    pub const fn advance(&mut self, _opportunity: QualifiedOpportunity) -> PlayTime {
+    pub const fn advance(&mut self, _opportunity: PlayOpportunity) -> PlayTime {
         self.time = self.time.next_frame();
         self.time
     }
@@ -37,7 +39,7 @@ impl Clock {
 #[must_use]
 pub const fn after_work(time: PlayTime, energy: WholeEnergy, work_begun: WorkStart) -> PlayTime {
     if work_begun.has_begun() && energy.get() > 0 {
-        Clock::restore(time).advance(QualifiedOpportunity)
+        Clock::restore(time).advance(PlayOpportunity::Qualified)
     } else {
         time
     }
