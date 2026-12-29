@@ -9,7 +9,7 @@ use crate::replay::{
 use actors::bosses::ridley::flyby::{GetawayEffects, GetawayView};
 use actors::bosses::ridley::getaway::progress::GetawayState;
 use actors::bosses::ridley::phase::RidleyPhase;
-use game::state::video::Video;
+use game::state::video::{Registers, Video};
 use oracle_record::FrameRecord;
 
 pub(in crate::replay::played) use native::{PushOffer, SoundOffer};
@@ -17,15 +17,23 @@ pub(in crate::replay::played) use native::{PushOffer, SoundOffer};
 pub(crate) fn admit(video: &mut Video, seed: &FrameRecord) -> Result<(), Outcome> {
     native::seed_tiles(video.memory.vram.as_mut_slice(), seed)?;
     let physical = crate::ppu::registers(&seed.ppu);
-    for registers in [&mut video.committed, &mut video.published] {
-        registers.mode = physical.mode;
-        registers.mode7 = physical.mode7;
-        registers.scroll[0] = physical.scroll[0];
-    }
+    video.committed = with_physical(video.committed, &physical);
+    video.published = with_physical(video.published, &physical);
     if native::state(seed)?.is_some() {
         video.committed.mode = native::display(seed)?.mode;
     }
     Ok(())
+}
+
+const fn with_physical(registers: Registers, physical: &Registers) -> Registers {
+    let [front, ..] = physical.scroll;
+    let [_, back, third, fourth] = registers.scroll;
+    Registers {
+        mode: physical.mode,
+        mode7: physical.mode7,
+        scroll: [front, back, third, fourth],
+        ..registers
+    }
 }
 
 pub(crate) fn observations(
