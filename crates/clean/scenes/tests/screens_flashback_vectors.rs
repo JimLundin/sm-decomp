@@ -835,35 +835,23 @@ fn every_vector_passes() {
     .expect("every vector case passes");
 }
 
-#[test]
-fn playback_batch_keeps_order_and_clears_held_effects() {
-    let content = reference_content();
-    let rules = rules_of(None);
-    let initial = || Playback {
+fn initial_playback() -> Playback {
+    Playback {
         state: EncounterState::before_encounter(RoomBackgroundY(0)),
         effects: None,
-    };
-    let held = InputsDoc {
-        beat: Some(EncounterBeat::Held),
-        start_at: Some(8),
-        ..InputsDoc::default()
-    };
-    let advance = InputsDoc {
-        beat: Some(EncounterBeat::Advances),
-        ..InputsDoc::default()
-    };
-    let start = InputsDoc {
-        start_at: Some(8),
-        ..advance.clone()
-    };
+    }
+}
 
-    let empty = initial().batch(&[], rules, &content);
+fn check_empty_batch(rules: Rules, content: &EncounterContent) {
+    let empty = initial_playback().batch(&[], rules, content);
     assert_eq!(empty.state.start, PendingStart::Clear);
     assert_eq!(empty.state.background_y, RoomBackgroundY(0));
     assert_eq!(empty.state.brain, None);
     assert_eq!(empty.effects, None);
+}
 
-    let forward = initial().batch(&[held.clone(), advance], rules, &content);
+fn check_forward_batch(steps: &[InputsDoc], rules: Rules, content: &EncounterContent) {
+    let forward = initial_playback().batch(steps, rules, content);
     assert_eq!(forward.state.start, PendingStart::Clear);
     assert_eq!(forward.state.background_y, RoomBackgroundY(8));
     assert_ne!(
@@ -879,8 +867,31 @@ fn playback_batch_keeps_order_and_clears_held_effects() {
             intro: None,
         })
     );
+}
 
-    let reverse = initial().batch(&[start, held], rules, &content);
+#[test]
+fn playback_batch_keeps_order_and_clears_held_effects() {
+    let content = reference_content();
+    let rules = rules_of(None);
+    let held = InputsDoc {
+        beat: Some(EncounterBeat::Held),
+        start_at: Some(8),
+        ..InputsDoc::default()
+    };
+    let advance = InputsDoc {
+        beat: Some(EncounterBeat::Advances),
+        ..InputsDoc::default()
+    };
+    let start = InputsDoc {
+        start_at: Some(8),
+        ..advance.clone()
+    };
+
+    check_empty_batch(rules, &content);
+
+    check_forward_batch(&[held.clone(), advance], rules, &content);
+
+    let reverse = initial_playback().batch(&[start, held], rules, &content);
     assert_eq!(reverse.state.start, PendingStart::Pending);
     assert_eq!(reverse.state.background_y, RoomBackgroundY(8));
     assert_ne!(
