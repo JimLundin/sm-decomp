@@ -79,61 +79,20 @@ fn remove_zebes_planet(content: &mut data::assets::Content) {
 #[ignore = "requires the player's ROM"]
 fn the_pinned_cartridge_supplies_the_required_content() {
     use data::assets::InvalidContent;
-    use data::cache::{Fault, encode};
-
+    use data::cache::Fault;
     use game::content::LoadFault;
-    use game::production::Production;
-    #[derive(serde::Serialize, serde::Deserialize)]
-    struct Envelope {
-        magic: [u8; 8],
-        rom: [u8; 32],
-        schema: [u8; 32],
-        importer: u32,
-        payload: Vec<u8>,
-    }
 
     let content = import::content(&player_rom()).unwrap().content;
     let directory = tempfile::tempdir().unwrap();
-    let path = directory.path().join("base.sm-content");
-    let Envelope {
-        magic,
-        rom,
-        schema,
-        importer,
-        payload,
-    } = canonical::from_bytes(&encode(&content).unwrap()).unwrap();
-    drop(payload);
-    let installed = |trial: &data::assets::Content| {
-        let candidate = Envelope {
-            magic,
-            rom,
-            schema,
-            importer,
-            payload: canonical::try_to_bytes(trial).unwrap().into_vec(),
-        };
-        std::fs::write(
-            &path,
-            canonical::try_to_bytes(&candidate).unwrap().as_slice(),
-        )
-        .unwrap();
-        Production::load(&path, None).err()
-    };
-    assert_eq!(installed(&content), None);
+    let installer = Installer::new(directory.path().join("base.sm-content"), &content);
+    assert_eq!(installer.installed(&content), None);
     let mut changed = content.clone();
     std::sync::Arc::make_mut(&mut changed.ceres.graphics).beam.0[0].0[0][0] ^= 1;
     assert_eq!(
-        installed(&changed),
+        installer.installed(&changed),
         Some(LoadFault::Base(Fault::Fingerprint))
     );
-    let reject = |missing: MissingArt, expected| {
-        let mut trial = content.clone();
-        missing.remove(&mut trial);
-        assert_eq!(encode(&trial), Err(Fault::Content(expected)));
-        assert_eq!(
-            installed(&trial),
-            Some(LoadFault::Base(Fault::Content(expected)))
-        );
-    };
+    let reject = |missing, expected| installer.reject(&content, missing, expected);
     reject(MissingArt::ShaftOverlay, InvalidContent::ShaftOverlayTiles);
     reject(MissingArt::ShaftEffects, InvalidContent::ShaftEffects);
     reject(MissingArt::FlybyBaby, InvalidContent::FlybyBaby(1));
@@ -148,6 +107,75 @@ fn the_pinned_cartridge_supplies_the_required_content() {
         MissingArt::ZebesPlanet,
         InvalidContent::ZebesPicture(planet),
     );
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Envelope {
+    magic: [u8; 8],
+    rom: [u8; 32],
+    schema: [u8; 32],
+    importer: u32,
+    payload: Vec<u8>,
+}
+
+struct Installer {
+    path: std::path::PathBuf,
+    magic: [u8; 8],
+    rom: [u8; 32],
+    schema: [u8; 32],
+    importer: u32,
+}
+
+impl Installer {
+    fn new(path: std::path::PathBuf, content: &data::assets::Content) -> Self {
+        let Envelope {
+            magic,
+            rom,
+            schema,
+            importer,
+            payload,
+        } = canonical::from_bytes(&data::cache::encode(content).unwrap()).unwrap();
+        drop(payload);
+        Self {
+            path,
+            magic,
+            rom,
+            schema,
+            importer,
+        }
+    }
+
+    fn installed(&self, trial: &data::assets::Content) -> Option<game::content::LoadFault> {
+        let candidate = Envelope {
+            magic: self.magic,
+            rom: self.rom,
+            schema: self.schema,
+            importer: self.importer,
+            payload: canonical::try_to_bytes(trial).unwrap().into_vec(),
+        };
+        std::fs::write(
+            &self.path,
+            canonical::try_to_bytes(&candidate).unwrap().as_slice(),
+        )
+        .unwrap();
+        game::production::Production::load(&self.path, None).err()
+    }
+
+    fn reject(
+        &self,
+        content: &data::assets::Content,
+        missing: MissingArt,
+        expected: data::assets::InvalidContent,
+    ) {
+        use data::cache::Fault;
+        let mut trial = content.clone();
+        missing.remove(&mut trial);
+        assert_eq!(data::cache::encode(&trial), Err(Fault::Content(expected)));
+        assert_eq!(
+            self.installed(&trial),
+            Some(game::content::LoadFault::Base(Fault::Content(expected)))
+        );
+    }
 }
 
 #[test]
@@ -397,11 +425,13 @@ fn all_room_versions_decode() {
 #[test]
 #[ignore = "requires the player's ROM"]
 fn all_placed_items_count_a_hundred_percent() {
-    use game::production::{Content, Production, System};
-
-    use session::progress::{Progress, Report, Rules};
     let rom = player_rom();
     let population = population(rom.lorom());
+    check_placed_tanks(&population);
+    check_item_percentage(&population);
+}
+
+fn check_placed_tanks(population: &Population) {
     let tanks = population
         .items
         .values()
@@ -428,6 +458,12 @@ fn all_placed_items_count_a_hundred_percent() {
         Some(&tally(10, 5))
     );
     assert_eq!(tallied(Supply::Ammo(Ammo::PowerBombs)), Some(&tally(10, 5)));
+}
+
+fn check_item_percentage(population: &Population) {
+    use game::production::{Content, Production, System};
+
+    use session::progress::{Progress, Report, Rules};
     let mut production = Production::admit_world(
         game::State {
             progress: Some(Progress::default()),

@@ -299,6 +299,11 @@ impl Publication {
         if let Some(bytes) = self.after_settings_bytes {
             assert_eq!(oam.high.first_chunk(), Some(&bytes), "{id}");
         }
+        self.check_slots(oam, shown);
+    }
+
+    fn check_slots(&self, oam: &Oam, shown: &Oam) {
+        let id = &self.id;
         for (i, &expected) in slots(&self.final_rows) {
             assert_eq!(oam.low[i].y, expected, "{id} row {i}");
         }

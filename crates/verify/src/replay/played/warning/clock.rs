@@ -104,6 +104,50 @@ struct ClockScene<'a> {
 }
 
 impl ClockScene<'_> {
+    fn slot_art(
+        &self,
+        scene: &SpritePicture,
+        at: usize,
+        projection: ClockProjection,
+    ) -> Result<SlotArt, Outcome> {
+        let slot = at..at.strict_add(1);
+        let vram = self.vram(projection.memory);
+        let drawing = scene.drawing(slot.clone(), vram)?;
+        let colours = if drawing.is_empty() {
+            Vec::new()
+        } else {
+            self.slot_colours(scene, slot, projection)?
+        };
+        Ok(SlotArt { drawing, colours })
+    }
+
+    fn slot_colours(
+        &self,
+        scene: &SpritePicture,
+        slot: core::ops::Range<usize>,
+        projection: ClockProjection,
+    ) -> Result<Vec<u8>, Outcome> {
+        let ClockProjection { phase, memory } = projection;
+        match phase {
+            Drawing::Prepared => Ok(Vec::new()),
+            Drawing::Published => scene.colours(slot, self.vram(memory), self.cgram(memory)),
+        }
+    }
+
+    const fn vram(&self, memory: PictureMemory) -> &[u16] {
+        match memory {
+            PictureMemory::Native => self.native_vram,
+            PictureMemory::Played => self.played_vram,
+        }
+    }
+
+    const fn cgram(&self, memory: PictureMemory) -> &[u16] {
+        match memory {
+            PictureMemory::Native => self.native_cgram,
+            PictureMemory::Played => &self.played_cgram,
+        }
+    }
+
     fn draws(
         &self,
         phase: Drawing,
@@ -137,47 +181,47 @@ impl ClockScene<'_> {
 
 fn project(
     context: &ClockScene,
-    ClockProjection { phase, memory }: ClockProjection,
+    projection: ClockProjection,
     image: &[u8],
     slots: &[usize],
 ) -> Result<Vec<Observation>, Outcome> {
     let scene = SpritePicture::published(image, context.display)?;
-    let (vram, cgram) = match memory {
-        PictureMemory::Native => (context.native_vram, context.native_cgram),
-        PictureMemory::Played => (context.played_vram, context.played_cgram.as_slice()),
-    };
-    let mut art = Vec::new();
-    let mut colours = match phase {
-        Drawing::Prepared => None,
-        Drawing::Published => Some(Vec::new()),
-    };
-    for &at in slots {
-        let slot = at..at.strict_add(1);
-        let drawing = scene.drawing(slot.clone(), vram)?;
-        if drawing.is_empty() {
-            continue;
-        }
-        art.extend(drawing);
-        if let Some(palette) = &mut colours {
-            palette.extend(scene.colours(slot, vram, cgram)?);
-        }
-    }
+    let shown = slots
+        .iter()
+        .map(|&at| context.slot_art(&scene, at, projection))
+        .collect::<Result<Vec<SlotArt>, Outcome>>()?;
     let drawn = Observation {
-        field: phase.field().into(),
-        bytes: art,
+        field: projection.phase.field().into(),
+        bytes: shown
+            .iter()
+            .flat_map(|slot| slot.drawing.iter().copied())
+            .collect(),
     };
-    let coloured = colours.map(|observed| Observation {
-        field: "ridley.warning.clock.colours".into(),
-        bytes: observed,
-    });
+    let coloured = match projection.phase {
+        Drawing::Prepared => None,
+        Drawing::Published => Some(Observation {
+            field: "ridley.warning.clock.colours".into(),
+            bytes: shown
+                .iter()
+                .flat_map(|slot| slot.colours.iter().copied())
+                .collect(),
+        }),
+    };
     Ok(core::iter::once(drawn).chain(coloured).collect())
 }
 
+#[derive(Clone, Copy)]
 enum PictureMemory {
     Native,
     Played,
 }
 
+struct SlotArt {
+    drawing: Vec<u8>,
+    colours: Vec<u8>,
+}
+
+#[derive(Clone, Copy)]
 struct ClockProjection {
     phase: Drawing,
     memory: PictureMemory,
@@ -257,18 +301,31 @@ fn compose(
         .chain(after..after.strict_add(extra))
         .collect();
     Ok(ComposedClock {
-        image: encode(context)?,
+        image: encode(&context),
         slots,
     })
 }
 
-fn encode(pieces: Vec<Piece>) -> Result<Vec<u8>, Outcome> {
-    let bad = || data_failure(None, "Ceres countdown object slot");
-    let mut oam = Oam::default();
-    for (slot, Piece { entry, obj_bits }) in pieces.into_iter().take(OAM_SPRITES).enumerate() {
-        *oam.low.get_mut(slot).ok_or_else(bad)? = entry;
-        *oam.high.get_mut(slot / 4).ok_or_else(bad)? |=
-            (obj_bits & 3) << ((slot % 4).strict_mul(2));
+fn encode(pieces: &[Piece]) -> Vec<u8> {
+    oam_bytes(&Oam {
+        low: core::array::from_fn(|slot| entry_at(pieces, slot)),
+        high: core::array::from_fn(|byte| high_bits(pieces, byte)),
+    })
+}
+
+fn entry_at(pieces: &[Piece], slot: usize) -> OamEntry {
+    match pieces.get(slot) {
+        Some(piece) => piece.entry,
+        None => OamEntry::default(),
     }
-    Ok(oam_bytes(&oam))
+}
+
+fn high_bits(pieces: &[Piece], byte: usize) -> u8 {
+    pieces
+        .iter()
+        .skip(byte.strict_mul(4))
+        .take(4)
+        .enumerate()
+        .map(|(lane, piece)| (piece.obj_bits & 3) << lane.strict_mul(2))
+        .fold(0, core::ops::BitOr::bitor)
 }

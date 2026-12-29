@@ -107,9 +107,6 @@ pub(crate) fn check_receivers(
     fixture: &RoomFixture,
     rows: &played::rows::Rows<'_>,
 ) -> Result<Production, Outcome> {
-    use data::assets::samus::looks::Fault;
-    use game::production::{AdmissionFault, SceneContent};
-
     let Installations {
         plain,
         mut mounted,
@@ -120,6 +117,16 @@ pub(crate) fn check_receivers(
         plain.save().unwrap() == mounted.save().unwrap(),
         "plain and mounted saves"
     );
+    check_restore_order(fixture, &plain, rows);
+    let active = check_switched_looks(&plain, &mut mounted, &pack, at(8315));
+    check_station_picture(fixture, &plain.restore_from(at(10_769)).unwrap(), &pack)?;
+    Ok(active)
+}
+
+fn check_restore_order(fixture: &RoomFixture, plain: &Production, rows: &played::rows::Rows<'_>) {
+    use game::production::AdmissionFault;
+
+    let at = |cut| &rows.samples[&cut].as_ref().unwrap().saved;
     let reference = production::played::front_end::Rules::REFERENCE;
     let power_on = reference.power_on;
     let wrong = production::played::front_end::Rules {
@@ -143,17 +150,25 @@ pub(crate) fn check_receivers(
         assert!(cold == later, "restore backwards at {cut}");
         assert!(cold.save().unwrap() == *saved, "fresh receiver at {cut}");
     }
+}
 
-    let saved = at(8315);
-    let mut active = plain.restore_from(saved).unwrap();
-    let shown = |run: &Production| {
-        let Some(SceneContent::Played(room)) = &run.content().scene else {
-            panic!("not in the station")
-        };
-        let current = run.station().unwrap().content();
-        assert!(std::ptr::eq(room.as_ref(), current));
-        current.appearance.frame(look(CROUCHING)).unwrap().clone()
+fn shown(run: &Production) -> player::appearance::MountedFrame {
+    use game::production::SceneContent;
+    let Some(SceneContent::Played(room)) = &run.content().scene else {
+        panic!("not in the station")
     };
+    let current = run.station().unwrap().content();
+    assert!(std::ptr::eq(room.as_ref(), current));
+    current.appearance.frame(look(CROUCHING)).unwrap().clone()
+}
+
+fn check_switched_looks(
+    plain: &Production,
+    mounted: &mut Production,
+    pack: &Pack,
+    saved: &production::SavedProduction,
+) -> Production {
+    let mut active = plain.restore_from(saved).unwrap();
     let original = shown(&active);
     let expected = plain
         .station()
@@ -171,7 +186,7 @@ pub(crate) fn check_receivers(
         shown(&mounted.restore_from(saved).unwrap()) == expected,
         "mounted restore shows the replacement"
     );
-    active.switch_look(Some(&pack)).unwrap();
+    active.switch_look(Some(pack)).unwrap();
     assert!(
         shown(&active) == expected,
         "switched look shows the replacement"
@@ -180,35 +195,53 @@ pub(crate) fn check_receivers(
         active.save().unwrap() == *saved,
         "switched look keeps the save"
     );
-    let invalid = changed_hold(&pack);
-    assert_eq!(
-        active.switch_look(Some(&invalid)),
-        Err(Fault::ChangedHold(invalid.replacements[0].target.clone()))
-    );
-    assert!(
-        shown(&active) == expected,
-        "refused look keeps the replacement"
-    );
-    assert!(
-        shown(&active.restore_from(saved).unwrap()) == expected,
-        "restore keeps the replacement"
-    );
+    check_refused_look(&mut active, pack, saved, &expected);
+    check_cleared_look(&mut active, mounted, saved, &original);
+    active
+}
+
+fn check_cleared_look(
+    active: &mut Production,
+    mounted: &mut Production,
+    saved: &production::SavedProduction,
+    original: &player::appearance::MountedFrame,
+) {
     active.switch_look(None).unwrap();
     assert!(
-        shown(&active) == original,
+        shown(active) == *original,
         "cleared look shows the original"
     );
     mounted.switch_look(None).unwrap();
     assert!(
-        shown(&mounted.restore_from(saved).unwrap()) == original,
+        shown(&mounted.restore_from(saved).unwrap()) == *original,
         "cleared mounted restore shows the original"
     );
     assert!(
         active.save().unwrap() == *saved,
         "cleared look keeps the save"
     );
-    check_station_picture(fixture, &plain.restore_from(at(10_769)).unwrap(), &pack)?;
-    Ok(active)
+}
+
+fn check_refused_look(
+    active: &mut Production,
+    pack: &Pack,
+    saved: &production::SavedProduction,
+    expected: &player::appearance::MountedFrame,
+) {
+    use data::assets::samus::looks::Fault;
+    let invalid = changed_hold(pack);
+    assert_eq!(
+        active.switch_look(Some(&invalid)),
+        Err(Fault::ChangedHold(invalid.replacements[0].target.clone()))
+    );
+    assert!(
+        shown(active) == *expected,
+        "refused look keeps the replacement"
+    );
+    assert!(
+        shown(&active.restore_from(saved).unwrap()) == *expected,
+        "restore keeps the replacement"
+    );
 }
 
 fn changed_hold(pack: &Pack) -> Pack {
