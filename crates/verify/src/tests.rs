@@ -112,7 +112,7 @@ fn directional_observations_preserve_sign_fraction_and_direction() {
     assert_eq!(
         directional_travel(wram.get(..0x0DB9).expect("a short WRAM")),
         Err(DecodeError::WramTooShort {
-            source: "SAMUS_DOWN_TRAVEL_FRACTION"
+            region: "SAMUS_DOWN_TRAVEL_FRACTION"
         })
     );
 }
@@ -150,7 +150,7 @@ fn source_reads_preserve_endianness() {
     assert_eq!(
         outside.read(&complete),
         Err(DecodeError::WramTooShort {
-            source: "synthetic block"
+            region: "synthetic block"
         })
     );
 }
@@ -161,19 +161,19 @@ fn source_reads_reject_truncation() {
     assert_eq!(
         SYNTHETIC_BYTE.read(&truncated),
         Err(DecodeError::WramTooShort {
-            source: "synthetic byte"
+            region: "synthetic byte"
         })
     );
     assert_eq!(
         SYNTHETIC_WORD.read(&truncated),
         Err(DecodeError::WramTooShort {
-            source: "synthetic word"
+            region: "synthetic word"
         })
     );
     assert_eq!(
         SYNTHETIC_BLOCK.read(&truncated),
         Err(DecodeError::WramTooShort {
-            source: "synthetic block"
+            region: "synthetic block"
         })
     );
 }
@@ -217,13 +217,13 @@ fn table_and_array_readers_reject_address_wraparound() {
     assert_eq!(
         table.word(field, u16::MAX),
         Err(DecodeError::WramTooShort {
-            source: "synthetic field"
+            region: "synthetic field"
         })
     );
     assert_eq!(
         array.word(u16::MAX),
         Err(DecodeError::WramTooShort {
-            source: "synthetic array"
+            region: "synthetic array"
         })
     );
 }
@@ -239,7 +239,7 @@ fn table_and_array_offsets_past_the_address_space_are_refused() {
         }
         .word(SYNTHETIC_FIELD, 0),
         Err(DecodeError::WramTooShort {
-            source: "synthetic field"
+            region: "synthetic field"
         })
     );
     assert_eq!(
@@ -249,7 +249,7 @@ fn table_and_array_offsets_past_the_address_space_are_refused() {
         }
         .word(1),
         Err(DecodeError::WramTooShort {
-            source: "synthetic array"
+            region: "synthetic array"
         })
     );
 }
