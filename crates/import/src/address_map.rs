@@ -1,5 +1,5 @@
 use crate::rom::RomAddress;
-use crate::room::{Room, StateIndex};
+use crate::room::{Room, RoomState, StateIndex};
 use rooms::loader::RoomId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -27,6 +27,23 @@ struct AddressEntry {
     address: RomAddress,
 }
 
+fn state_entries(id: RoomId, index: StateIndex, state: &RoomState) -> [AddressEntry; 8] {
+    let entry = |part, address| AddressEntry {
+        location: Location::State(id, index, part),
+        address,
+    };
+    [
+        entry(StatePart::Header, state.at),
+        entry(StatePart::LevelData, state.level.at),
+        entry(StatePart::Fx, state.fx),
+        entry(StatePart::EnemyPopulation, state.enemy_population),
+        entry(StatePart::EnemySet, state.enemy_set),
+        entry(StatePart::Scroll, state.scroll),
+        entry(StatePart::PlmPopulation, state.plm_population),
+        entry(StatePart::LibraryBackground, state.library_background),
+    ]
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AddressMap {
     entries: Vec<AddressEntry>,
@@ -49,24 +66,10 @@ impl AddressMap {
             },
         ];
         self.entries.extend(
-            headers
-                .into_iter()
-                .chain(room.states().flat_map(|(index, state)| {
-                    let entry = |part, address| AddressEntry {
-                        location: Location::State(id, index, part),
-                        address,
-                    };
-                    [
-                        entry(StatePart::Header, state.at),
-                        entry(StatePart::LevelData, state.level.at),
-                        entry(StatePart::Fx, state.fx),
-                        entry(StatePart::EnemyPopulation, state.enemy_population),
-                        entry(StatePart::EnemySet, state.enemy_set),
-                        entry(StatePart::Scroll, state.scroll),
-                        entry(StatePart::PlmPopulation, state.plm_population),
-                        entry(StatePart::LibraryBackground, state.library_background),
-                    ]
-                })),
+            headers.into_iter().chain(
+                room.states()
+                    .flat_map(|(index, state)| state_entries(id, index, state)),
+            ),
         );
     }
 
@@ -76,11 +79,5 @@ impl AddressMap {
             .iter()
             .find(|entry| entry.location == location)
             .map(|entry| entry.address)
-    }
-
-    pub fn iter(&self) -> impl Iterator<Item = (Location, RomAddress)> + '_ {
-        self.entries
-            .iter()
-            .map(|entry| (entry.location, entry.address))
     }
 }
