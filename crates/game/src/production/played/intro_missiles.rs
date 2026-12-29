@@ -43,18 +43,18 @@ fn missile_content(art: &projectile::IntroMissile) -> Result<projectiles::Missil
         damage: art.damage,
         clips: BTreeMap::from([
             (
-                flight_clip,
+                projectiles::ClipId::CinematicMissileFlight,
                 projectile_clip(&art.flight, &art.sheet, |_| Ok(Some(exhaust_id)))?,
             ),
             (
-                impact_clip,
+                projectiles::ClipId::CinematicMissileImpact,
                 projectile_clip(&art.impact, &art.sheet, |_| Ok(None))?,
             ),
         ]),
         flight_clip,
         impact_clip,
         exhaust: BTreeMap::from([(
-            exhaust_id,
+            projectiles::TrailAppearanceId::CinematicMissileExhaust,
             projectiles::ExhaustAppearance {
                 offset: projectiles::Offset {
                     x: i64::from(art.exhaust_offset.x),
