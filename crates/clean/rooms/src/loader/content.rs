@@ -161,9 +161,9 @@ pub struct BeamPalettes {
 }
 
 impl BeamPalettes {
-    pub fn new(rows: impl IntoIterator<Item = BeamColours>) -> Result<Self, DuplicateBeamPalette> {
+    pub fn new(rows: &[BeamColours]) -> Result<Self, DuplicateBeamPalette> {
         let mut palettes = Self::default();
-        for row in rows {
+        for &row in rows {
             palettes.insert(row)?;
         }
         Ok(palettes)
@@ -182,8 +182,8 @@ impl BeamPalettes {
         }
     }
 
-    pub fn colours_mut(&mut self) -> impl Iterator<Item = &mut SeenColours> {
-        self.rows.iter_mut().map(|row| &mut row.colours)
+    pub fn colours_mut(&mut self) -> Vec<&mut SeenColours> {
+        self.rows.iter_mut().map(|row| &mut row.colours).collect()
     }
 
     fn get(&self, switched_on: BeamPaletteKey) -> Option<&SeenColours> {
