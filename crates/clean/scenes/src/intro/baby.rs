@@ -20,12 +20,15 @@ impl IntroState {
     }
 
     fn raise_baby(&mut self) {
-        if !(self.stage == IntroStage::ToScene
+        if self.stage == IntroStage::ToScene
             && is_dissolve_beat(self.dissolve)
-            && self.height < SETTLED_PICTURE_HEIGHT)
+            && self.height < SETTLED_PICTURE_HEIGHT
         {
-            return;
+            self.lift_baby();
         }
+    }
+
+    fn lift_baby(&mut self) {
         if let Some(baby) = self.baby {
             let Pair { x, y } = baby.place;
             self.height = self.height.wrapping_add(1);
@@ -40,9 +43,12 @@ impl IntroState {
     }
 
     fn pan_to_baby(&mut self) {
-        if self.stage != IntroStage::IntoDelivery || !is_dissolve_beat(self.dissolve) {
-            return;
+        if self.stage == IntroStage::IntoDelivery && is_dissolve_beat(self.dissolve) {
+            self.follow_baby();
         }
+    }
+
+    fn follow_baby(&mut self) {
         if let Some((baby, narrower)) = self.baby.zip(self.pan.narrower()) {
             let Pair { x, y } = baby.place;
             self.pan = narrower;
