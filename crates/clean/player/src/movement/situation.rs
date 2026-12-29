@@ -346,7 +346,7 @@ const TO_ROLLING: Next = Next {
 const ANY_BUTTON: Buttons = Buttons(u16::MAX);
 const NAMED: Buttons = FORWARD.union(BACK).union(SHOOT).union(UDA);
 
-static FACING_THE_SCREEN: Situation = Situation {
+const FACING_THE_SCREEN: Situation = Situation {
     doing: Doing::Standing,
     moves: Moves::HaltsAfterDash,
     footing: Footing::OnHerFeet,
@@ -380,7 +380,7 @@ static FACING_THE_SCREEN: Situation = Situation {
     },
 };
 
-static STANDING: Situation = Situation {
+const STANDING: Situation = Situation {
     doing: Doing::Standing,
     moves: Moves::HaltsAfterDash,
     footing: Footing::OnHerFeet,
@@ -511,7 +511,7 @@ static STANDING: Situation = Situation {
     },
 };
 
-static RUNNING: Situation = Situation {
+const RUNNING: Situation = Situation {
     doing: Doing::Running,
     moves: Moves::Build(BuildSpeed {
         gait: Gait::Running,
@@ -616,7 +616,7 @@ static RUNNING: Situation = Situation {
     },
 };
 
-static TAKING_OFF: Situation = Situation {
+const TAKING_OFF: Situation = Situation {
     doing: Doing::TakingOff,
     moves: Moves::TakeOff,
     footing: Footing::OnHerFeet,
@@ -665,7 +665,7 @@ static TAKING_OFF: Situation = Situation {
     },
 };
 
-static STRAIGHT_JUMP: Situation = Situation {
+const STRAIGHT_JUMP: Situation = Situation {
     doing: Doing::StraightJump,
     moves: Moves::Build(BuildSpeed {
         gait: Gait::StraightJump,
@@ -790,7 +790,7 @@ static STRAIGHT_JUMP: Situation = Situation {
     },
 };
 
-static SPINNING: Situation = Situation {
+const SPINNING: Situation = Situation {
     doing: Doing::Spinning,
     moves: Moves::Build(BuildSpeed {
         gait: Gait::SpinJump,
@@ -855,7 +855,7 @@ static SPINNING: Situation = Situation {
     },
 };
 
-static FALLING: Situation = Situation {
+const FALLING: Situation = Situation {
     doing: Doing::Falling,
     moves: Moves::Build(BuildSpeed {
         gait: Gait::Falling,
@@ -938,7 +938,7 @@ const FALLING_LET_GO: Row = Row {
     ..NO_CHANGE
 };
 
-static CROUCHED: Situation = Situation {
+const CROUCHED: Situation = Situation {
     doing: Doing::Crouched,
     moves: Moves::HaltsAfterDash,
     footing: Footing::OnHerFeet,
@@ -1167,7 +1167,7 @@ const SPRING_BALL_HALTS: Row = Row {
     ..NO_CHANGE
 };
 
-static ROLLING: Situation = Situation {
+const ROLLING: Situation = Situation {
     doing: Doing::Ball,
     moves: Moves::Build(BuildSpeed {
         gait: Gait::Rolling,
@@ -1178,7 +1178,7 @@ static ROLLING: Situation = Situation {
     last: BALL_SETTLES,
 };
 
-static RESTING: Situation = Situation {
+const RESTING: Situation = Situation {
     doing: Doing::Ball,
     moves: Moves::Rest,
     footing: Footing::Ball,
@@ -1186,7 +1186,7 @@ static RESTING: Situation = Situation {
     last: BALL_SETTLES,
 };
 
-static BALL_IN_AIR: Situation = Situation {
+const BALL_IN_AIR: Situation = Situation {
     doing: Doing::Ball,
     moves: Moves::Build(BuildSpeed {
         gait: Gait::Falling,
@@ -1197,7 +1197,7 @@ static BALL_IN_AIR: Situation = Situation {
     last: AIRBORNE_BALL_FALLBACK,
 };
 
-static HOP: Situation = Situation {
+const HOP: Situation = Situation {
     doing: Doing::Hop,
     moves: Moves::Build(BuildSpeed {
         gait: Gait::StraightJump,
@@ -1208,7 +1208,7 @@ static HOP: Situation = Situation {
     last: SPRING_BALL_HALTS,
 };
 
-static TURNING: Situation = Situation {
+const TURNING: Situation = Situation {
     doing: Doing::Turning,
     moves: Moves::Build(BuildSpeed {
         gait: Gait::Turning,
@@ -1259,7 +1259,7 @@ static TURNING: Situation = Situation {
     },
 };
 
-static TURNING_ON: Situation = Situation {
+const TURNING_ON: Situation = Situation {
     doing: Doing::Turning,
     moves: Moves::Build(BuildSpeed {
         gait: Gait::Turning,
@@ -1295,7 +1295,7 @@ static TURNING_ON: Situation = Situation {
     },
 };
 
-static SHAPING: Situation = Situation {
+const SHAPING: Situation = Situation {
     doing: Doing::Shaping,
     moves: Moves::DashKeepingSpeeds,
     footing: Footing::ChangingShape,
@@ -1306,7 +1306,7 @@ static SHAPING: Situation = Situation {
     },
 };
 
-static MOONWALKING: Situation = Situation {
+const MOONWALKING: Situation = Situation {
     doing: Doing::Moonwalking,
     moves: Moves::Build(BuildSpeed {
         gait: Gait::Moonwalking,
@@ -1378,7 +1378,7 @@ static MOONWALKING: Situation = Situation {
     },
 };
 
-static WALL_JUMPING: Situation = Situation {
+const WALL_JUMPING: Situation = Situation {
     doing: Doing::WallJumping,
     moves: Moves::Build(BuildSpeed {
         gait: Gait::SpinJump,
@@ -1444,7 +1444,7 @@ static WALL_JUMPING: Situation = Situation {
     },
 };
 
-static AGAINST_WALL: Situation = Situation {
+const AGAINST_WALL: Situation = Situation {
     doing: Doing::AgainstWall,
     moves: Moves::HaltsAfterDash,
     footing: Footing::OnHerFeet,
@@ -1536,7 +1536,7 @@ const TO_LEAPING: Next = Next {
 
 const BACK_JUMP_HELD: &[Test] = &[Test::Held(BACK), Test::Held(JUMP)];
 
-static RECOILING: Situation = Situation {
+const RECOILING: Situation = Situation {
     doing: Doing::Recoiling,
     moves: Moves::DropsInPlace,
     footing: Footing::OnHerFeet,
@@ -1553,7 +1553,7 @@ static RECOILING: Situation = Situation {
     },
 };
 
-static LEAPING: Situation = Situation {
+const LEAPING: Situation = Situation {
     doing: Doing::StraightJump,
     moves: Moves::Leap,
     footing: Footing::OnHerFeet,
