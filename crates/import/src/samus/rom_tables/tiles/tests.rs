@@ -2,7 +2,7 @@ use super::{
     FrameTiles, GRAPHICS_BANKS, POSE_COUNT, PoseId, SamusTiles, TileDefinition, decode_definition,
     load,
 };
-use crate::samus::rom_tables::records::animation::AnimationFrame;
+use crate::samus::rom_tables::records::animation::{AnimationDelays, AnimationFrame};
 use crate::samus::rom_tables::records::tiles::TileDefinitionId;
 use data::dma::{Graphics, GraphicsRef};
 
@@ -122,64 +122,8 @@ fn the_tables_decode_as_the_bank_logs_say() {
     let poses = crate::samus::rom_tables::poses(cartridge.lorom()).unwrap();
     let delays = crate::samus::rom_tables::animation::delays(cartridge.lorom(), &poses).unwrap();
     let tiles = load(cartridge.lorom(), &delays, &poses).unwrap();
-    let definition = |pose, frame| {
-        let tile_frame = tiles.frame(PoseId(pose), AnimationFrame(frame)).unwrap();
-        let top = tiles.definition(tile_frame.top).copied().unwrap();
-        let bottom = tile_frame
-            .bottom
-            .and_then(|id| tiles.definition(id))
-            .copied()
-            .unwrap();
-        (
-            tiles.pointer(tile_frame.top),
-            top,
-            tile_frame.bottom.and_then(|id| tiles.pointer(id)),
-            bottom,
-        )
-    };
-    let tile = |bank, offset, first, second| TileDefinition {
-        source: GraphicsRef { bank, offset },
-        first,
-        second,
-    };
-    assert_eq!(
-        definition(1, 0),
-        (
-            Some(0xD0B0),
-            tile(0x9C, 0xE100, 0xC0, 0x80),
-            Some(0xD1C8),
-            tile(0x9D, 0x8820, 0xC0, 0xC0)
-        )
-    );
-    assert_eq!(
-        definition(0x1D, 0),
-        (
-            Some(0xD613),
-            tile(0x9C, 0x8000, 0x60, 0x40),
-            Some(0xD19E),
-            tile(0x9D, 0x8000, 0x80, 0x80)
-        )
-    );
-    for TilePointers {
-        pose,
-        frame,
-        top,
-        bottom,
-    } in EXPECTED_POINTERS
-    {
-        let listed = delays.of(PoseId(pose)).unwrap().len();
-        assert_eq!(usize::from(frame).cmp(&listed), core::cmp::Ordering::Less);
-        let reached = tiles.frame(PoseId(pose), AnimationFrame(frame)).unwrap();
-        assert_eq!(tiles.pointer(reached.top), Some(top));
-        assert_eq!(
-            reached.bottom.and_then(|id| tiles.pointer(id)),
-            Some(bottom)
-        );
-    }
-    assert_eq!(
-        tiles.definition_count().cmp(&300),
-        core::cmp::Ordering::Greater
-    );
+    check_known_definitions(&tiles);
+    check_listed_pointers(&tiles, &delays);
     let graphics = super::graphics(cartridge.lorom(), GRAPHICS_BANKS).unwrap();
     let selected = &tiles;
     let uploads = (0..POSE_COUNT)
@@ -204,4 +148,80 @@ fn the_tables_decode_as_the_bank_logs_say() {
             None
         );
     }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct FrameDefinitions {
+    top_pointer: Option<u16>,
+    top: TileDefinition,
+    bottom_pointer: Option<u16>,
+    bottom: TileDefinition,
+}
+
+fn frame_definitions(tiles: &SamusTiles, pose: u16, frame: u16) -> FrameDefinitions {
+    let tile_frame = tiles.frame(PoseId(pose), AnimationFrame(frame)).unwrap();
+    let top = tiles.definition(tile_frame.top).copied().unwrap();
+    let bottom = tile_frame
+        .bottom
+        .and_then(|id| tiles.definition(id))
+        .copied()
+        .unwrap();
+    FrameDefinitions {
+        top_pointer: tiles.pointer(tile_frame.top),
+        top,
+        bottom_pointer: tile_frame.bottom.and_then(|id| tiles.pointer(id)),
+        bottom,
+    }
+}
+
+const fn tile(bank: u8, offset: u16, first: u16, second: u16) -> TileDefinition {
+    TileDefinition {
+        source: GraphicsRef { bank, offset },
+        first,
+        second,
+    }
+}
+
+fn check_known_definitions(tiles: &SamusTiles) {
+    assert_eq!(
+        frame_definitions(tiles, 1, 0),
+        FrameDefinitions {
+            top_pointer: Some(0xD0B0),
+            top: tile(0x9C, 0xE100, 0xC0, 0x80),
+            bottom_pointer: Some(0xD1C8),
+            bottom: tile(0x9D, 0x8820, 0xC0, 0xC0),
+        }
+    );
+    assert_eq!(
+        frame_definitions(tiles, 0x1D, 0),
+        FrameDefinitions {
+            top_pointer: Some(0xD613),
+            top: tile(0x9C, 0x8000, 0x60, 0x40),
+            bottom_pointer: Some(0xD19E),
+            bottom: tile(0x9D, 0x8000, 0x80, 0x80),
+        }
+    );
+}
+
+fn check_listed_pointers(tiles: &SamusTiles, delays: &AnimationDelays) {
+    for TilePointers {
+        pose,
+        frame,
+        top,
+        bottom,
+    } in EXPECTED_POINTERS
+    {
+        let listed = delays.of(PoseId(pose)).unwrap().len();
+        assert_eq!(usize::from(frame).cmp(&listed), core::cmp::Ordering::Less);
+        let reached = tiles.frame(PoseId(pose), AnimationFrame(frame)).unwrap();
+        assert_eq!(tiles.pointer(reached.top), Some(top));
+        assert_eq!(
+            reached.bottom.and_then(|id| tiles.pointer(id)),
+            Some(bottom)
+        );
+    }
+    assert_eq!(
+        tiles.definition_count().cmp(&300),
+        core::cmp::Ordering::Greater
+    );
 }

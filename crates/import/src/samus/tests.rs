@@ -13,15 +13,19 @@ use types::Facing;
 
 #[test]
 fn a_full_sprite_pool_refuses_new_maps_and_preserves_existing_ids() {
-    let map = |x| Spritemap {
-        entries: Vec::from([SpritemapEntry {
-            x,
-            ..SpritemapEntry::default()
-        }]),
-    };
-    let samples: Vec<Spritemap> = (0..=u16::MAX).map(|id| map(id.cast_signed())).collect();
+    fn sprite_at(x: i16) -> Spritemap {
+        Spritemap {
+            entries: Vec::from([SpritemapEntry {
+                x,
+                ..SpritemapEntry::default()
+            }]),
+        }
+    }
+    let samples: Vec<Spritemap> = (0..=u16::MAX)
+        .map(|id| sprite_at(id.cast_signed()))
+        .collect();
     let missing = Spritemap::default();
-    let duplicate = map(-1);
+    let duplicate = sprite_at(-1);
     let mut pools = Pools::default();
     for (index, sample) in samples.iter().enumerate() {
         let id = u16::try_from(index).unwrap();

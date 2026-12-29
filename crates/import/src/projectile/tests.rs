@@ -450,11 +450,11 @@ fn right_frame(content: &mut Content) -> &mut Frame {
 #[test]
 fn owned_content_validation_checks_references_and_complete_pose_coverage() {
     let mut content = import(Lorom::new(&fixture())).unwrap().content;
-    check_right_flight_refusals(&mut content);
+    check_flight_refusals(&mut content);
     check_muzzle_refusals(&mut content);
 }
 
-fn check_right_flight_refusals(content: &mut Content) {
+fn check_flight_refusals(content: &mut Content) {
     content.power.flight[FiringDirection::Right].end =
         ClipEnding::RepeatFrom(ClipFrame::new(1, 1).unwrap());
     assert_eq!(
