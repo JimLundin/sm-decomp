@@ -58,7 +58,8 @@ impl Track {
     }
 
     fn is_repeatable_descent(&self) -> bool {
-        u16::try_from(self.leading.len()).is_ok() && self.last.0 > 0
+        let Offset(last) = self.last;
+        u16::try_from(self.leading.len()).is_ok() && last > 0
     }
 }
 

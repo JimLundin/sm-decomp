@@ -257,7 +257,6 @@ fn fate(path: RingPath, ring: Ring, ring_clip: &Program<Clip<RingLook>>, samus_x
     }
 }
 
-fn is_within_reach(ring_x: Px, samus_x: Px) -> bool {
-    i32::from(ring_x.0).saturating_add(RING_REACH)
-        >= i32::from(samus_x.0).saturating_sub(SAMUS_EDGE)
+fn is_within_reach(Wrapping(ring_x): Px, Wrapping(samus_x): Px) -> bool {
+    i32::from(ring_x).saturating_add(RING_REACH) >= i32::from(samus_x).saturating_sub(SAMUS_EDGE)
 }

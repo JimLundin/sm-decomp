@@ -32,8 +32,8 @@ impl Rules {
     }
 
     #[must_use]
-    pub const fn logo_hold_at(self, left: LogoHoldFrames) -> Option<Cursor> {
-        self.logo_hold().at(LOGO_HOLD, left.0)
+    pub const fn logo_hold_at(self, LogoHoldFrames(left): LogoHoldFrames) -> Option<Cursor> {
+        self.logo_hold().at(LOGO_HOLD, left)
     }
 
     #[must_use]
@@ -53,9 +53,10 @@ impl Rules {
     }
 
     pub(super) const fn logo_hold(self) -> TimelineHold {
+        let LogoHoldFrames(hold) = self.hold;
         TimelineHold {
             light: ScreenLight::FULL,
-            frames: Frames::new(self.hold.0),
+            frames: Frames::new(hold),
         }
     }
 }

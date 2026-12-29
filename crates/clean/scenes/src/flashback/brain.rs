@@ -7,7 +7,7 @@ use crate::clip;
 use crate::flashback::contacts::{EncounterTurn, ReturnDissolve, RoomPlay, ShotId};
 use crate::flashback::content::EncounterContent;
 use crate::flashback::palette::{BOSS_PALETTE, FlashContents, FlashRow};
-use crate::flashback::rules::{ContactRules, HitThreshold, Rules, ShakeHold};
+use crate::flashback::rules::{ContactLine, ContactRules, HitThreshold, Rules, ShakeHold};
 use crate::flashback::state::{Brain, BrainPhase, FlashBeats, PriorHits, ShakeBeats};
 use types::program::clip::START;
 
@@ -108,7 +108,8 @@ pub(crate) fn step(
 
 impl ContactRules {
     fn has_x(self, x: Px) -> bool {
-        x < num::Wrapping(u16::from(self.limit.0))
+        let ContactLine(limit) = self.limit;
+        x < num::Wrapping(u16::from(limit))
     }
 }
 
