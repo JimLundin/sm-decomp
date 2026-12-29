@@ -69,9 +69,12 @@ pub(crate) fn room_picture(
 ) -> Result<(), Outcome> {
     use game::state::video::{CgramWord, Scroll};
     use render::level_lines::{BackgroundPicture, FrontAlignment, ShaftAnchor};
-    video.video.memory.cgram = <[u16; render::PALETTE_SLOTS]>::try_from(seed.cgram.as_ref())
-        .map_err(|_| data_failure(Some(seed.index), "seed room displayed colours"))?
-        .map(CgramWord);
+    let colours: [u16; render::PALETTE_SLOTS] = seed
+        .cgram
+        .as_ref()
+        .try_into()
+        .map_err(|_| data_failure(Some(seed.index), "seed room displayed colours"))?;
+    video.video.memory.cgram = colours.map(CgramWord);
 
     let words = |[x, y]: [u16; 2], name| {
         [x, y].map(|offset| word(&seed.wram, source::WramWord { name, offset }))
@@ -106,7 +109,7 @@ pub(crate) fn room_picture(
         x: core::num::Wrapping(prepared_x),
         y: core::num::Wrapping(prepared_y),
     };
-    let [live_x, live_y] = seed.ppu.bg_scroll[1];
+    let [_, [live_x, live_y], ..] = seed.ppu.bg_scroll;
     video.video.committed.scroll[1] = Scroll {
         x: live_x,
         y: live_y,
@@ -250,27 +253,37 @@ fn ordinary_room(
 }
 
 fn imported_room<'a>(seed: &[u8], world: &'a world::World) -> Result<&'a world::Room, Outcome> {
-    let bad = || data_failure(None, "played room doors");
     let id = import::world::id(RoomKey::from_room_pointer(word(seed, source::ROOM_PTR)?))
-        .ok_or_else(bad)?;
-    world.room(id).ok_or_else(bad)
+        .ok_or_else(room_doors_failure)?;
+    world.room(id).ok_or_else(room_doors_failure)
+}
+
+fn room_doors_failure() -> Outcome {
+    data_failure(None, "played room doors")
+}
+
+fn screens_failure() -> Outcome {
+    data_failure(None, "played blocks screens")
+}
+
+fn screens_size(seed: &[u8], offset: u16) -> Result<u8, Outcome> {
+    word(
+        seed,
+        source::WramWord {
+            name: "played room screens",
+            offset,
+        },
+    )
+    .and_then(|screens| u8::try_from(screens).map_err(|_| screens_failure()))
 }
 
 fn screens(seed: &[u8]) -> Result<tilemap::Screens, Outcome> {
-    let bad = || data_failure(None, "played blocks screens");
-    let size = |offset| {
-        word(
-            seed,
-            source::WramWord {
-                name: "played room screens",
-                offset,
-            },
-        )
-        .and_then(|screens| u8::try_from(screens).map_err(|_| bad()))
-    };
     Ok(tilemap::Screens {
-        size: tilemap::ScreensSize::new(size(0x07a9)?, size(0x07ab)?).ok_or_else(bad)?,
-        kinds: screen_kinds(seed)?.try_into().map_err(|_| bad())?,
+        size: tilemap::ScreensSize::new(screens_size(seed, 0x07a9)?, screens_size(seed, 0x07ab)?)
+            .ok_or_else(screens_failure)?,
+        kinds: screen_kinds(seed)?
+            .try_into()
+            .map_err(|_| screens_failure())?,
     })
 }
 
@@ -338,8 +351,7 @@ fn return_phase(
     let read = |offset| return_word(&record.wram, offset);
     let slide_frames = read(0x0925)?;
     let slide_status = read(0x0931)?;
-    let ended = slide_status & 0x8000 != 0;
-    let actors = if !ended
+    let actors = if !has_slide_ended(slide_status)
         && matches!(
             super::platform::actor_fetch(record),
             super::platform::ActorFetch::Clearing(_) | super::platform::ActorFetch::Graphics
@@ -375,15 +387,29 @@ const fn return_phase_of(
 ) -> Option<rooms::doors::Phase> {
     use rooms::doors::{Phase, WorkFrames};
 
-    let ended = slide_status & 0x8000 != 0;
-    if ended && super::finished(record) {
+    if has_slide_ended(slide_status) && super::finished(record) {
         Some(Phase::Landing(WorkFrames::LOWEST))
-    } else if matches!(actors, ReturnActors::Awaited)
-        || (!ended && matches!(record.nmi(), Some(nmi) if nmi.interrupted_pc == 0x0082_e529))
+    } else {
+        arriving_phase(record, slide_status, actors)
+    }
+}
+
+const fn has_slide_ended(slide_status: u16) -> bool {
+    slide_status & 0x8000 != 0
+}
+
+const fn arriving_phase(
+    record: &oracle_record::FrameRecord,
+    slide_status: u16,
+    actors: ReturnActors,
+) -> Option<rooms::doors::Phase> {
+    if matches!(actors, ReturnActors::Awaited)
+        || (!has_slide_ended(slide_status)
+            && matches!(record.nmi(), Some(nmi) if nmi.interrupted_pc == 0x0082_e529))
     {
-        Some(Phase::Arriving {
+        Some(rooms::doors::Phase::Arriving {
             placed: rooms::doors::ArrivalPlacement::Placed,
-            n: WorkFrames::HIGHEST,
+            n: rooms::doors::WorkFrames::HIGHEST,
         })
     } else {
         None
