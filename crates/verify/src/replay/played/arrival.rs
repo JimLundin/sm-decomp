@@ -98,7 +98,14 @@ pub(crate) fn seed(wram: &[u8]) -> Result<played::arrival::State, Outcome> {
 #[serde(deny_unknown_fields)]
 pub(super) struct Preparation {
     row: String,
-    work: Vec<(u64, Readiness)>,
+    work: Vec<CutWork>,
+}
+
+#[derive(Clone, Copy, Debug, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+struct CutWork {
+    cut: u64,
+    readiness: Readiness,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -120,7 +127,9 @@ impl Preparation {
     fn fault(&self) -> Option<PreparationFault> {
         match self.work.last() {
             None => Some(PreparationFault::NoWork),
-            Some(&(_, last)) => self
+            Some(&CutWork {
+                readiness: last, ..
+            }) => self
                 .row_fault()
                 .or_else(|| unfinished(last))
                 .or_else(|| self.missing_work())
@@ -153,19 +162,19 @@ impl Preparation {
             Readiness::EnemyActors,
         ]
         .into_iter()
-        .find(|needed| earlier.iter().all(|(_, event)| event != needed))
+        .find(|needed| earlier.iter().all(|work| work.readiness != *needed))
         .map(PreparationFault::Missing)
     }
 
     fn cut_fault(&self) -> Option<PreparationFault> {
         match self.work.first() {
-            Some(&(0, _)) | None => Some(PreparationFault::StartsAtZero),
+            Some(&CutWork { cut: 0, .. }) | None => Some(PreparationFault::StartsAtZero),
             Some(_) => self.order_fault(),
         }
     }
 
     fn order_fault(&self) -> Option<PreparationFault> {
-        if self.work.is_sorted_by(|(cut, _), (next, _)| cut < next) {
+        if self.work.is_sorted_by(|work, next| work.cut < next.cut) {
             None
         } else {
             Some(PreparationFault::Unordered)
@@ -176,7 +185,7 @@ impl Preparation {
         self.work
             .iter()
             .take(self.work.len().saturating_sub(1))
-            .map(|&(_, work)| work)
+            .map(|work| work.readiness)
             .find(|work| matches!(work, Readiness::Ready | Readiness::NotYet))
             .map(PreparationFault::Early)
     }
@@ -201,10 +210,10 @@ impl Preparation {
                 dependency: format!("room preparation timing for {row}"),
             })
         }?;
-        let Some(&(_, work)) = self.work.iter().find(|&&(at, _)| at == place.local_cut) else {
+        let Some(work) = self.work.iter().find(|work| work.cut == place.local_cut) else {
             return Ok(Readiness::NotYet);
         };
-        Ok(work)
+        Ok(work.readiness)
     }
 }
 
