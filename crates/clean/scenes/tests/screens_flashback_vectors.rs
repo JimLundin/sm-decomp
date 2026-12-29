@@ -680,15 +680,25 @@ fn run_step(
         state.admit_start(RoomBackgroundY(offset));
     }
     if inputs.beat == Some(EncounterBeat::Held) {
-        return None;
+        None
+    } else {
+        Some(played_beat(state, rules, inputs, content))
     }
+}
+
+fn played_beat(
+    state: &mut EncounterState,
+    rules: Rules,
+    inputs: &InputsDoc,
+    content: &EncounterContent,
+) -> Effects {
     let parity = inputs.parity.unwrap_or(Parity::Even);
     let dissolve = inputs.dissolve.unwrap_or(ReturnDissolve::Continuing);
     let play = RoomPlay {
         samus_x: num::Wrapping(inputs.samus_x.unwrap_or(155)),
         shots: inputs.shots.iter().flatten().map(shot_of).collect(),
     };
-    Some(beat(
+    beat(
         state,
         rules,
         EncounterTurn {
@@ -697,7 +707,7 @@ fn run_step(
             play: &play,
         },
         content,
-    ))
+    )
 }
 
 #[derive(Default)]
