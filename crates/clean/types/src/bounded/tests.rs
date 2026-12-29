@@ -3,6 +3,11 @@ use serde::de::value::Error;
 
 use super::{Bounded, Carry, RangeError, add_words, byte_index, num, word_index};
 
+type Byte = Bounded<u8, 0, 255>;
+type Word = Bounded<u16, 0, 65_535>;
+type PositiveWord = Bounded<num::NonZeroU16, 1, 65_535>;
+type ThreeToNine = Bounded<u8, 3, 9>;
+
 fn load_byte<T: serde::de::DeserializeOwned>(number: u8) -> Result<T, Error> {
     T::deserialize(number.into_deserializer())
 }
@@ -13,43 +18,32 @@ fn load_word<T: serde::de::DeserializeOwned>(number: u16) -> Result<T, Error> {
 
 #[test]
 fn a_byte_holds_0_to_255() {
-    assert_eq!(
-        Bounded::<u8, 0, 255>::new(0).map(Bounded::<u8, 0, 255>::get),
-        Some(0)
-    );
-    assert_eq!(
-        Bounded::<u8, 0, 255>::new(255).map(Bounded::<u8, 0, 255>::get),
-        Some(255)
-    );
-    assert_eq!(Bounded::<u8, 0, 255>::LOWEST.get(), 0);
-    assert_eq!(Bounded::<u8, 0, 255>::HIGHEST.get(), 255);
+    assert_eq!(Byte::new(0).map(Byte::get), Some(0));
+    assert_eq!(Byte::new(255).map(Byte::get), Some(255));
+    assert_eq!(Byte::LOWEST.get(), 0);
+    assert_eq!(Byte::HIGHEST.get(), 255);
 }
 
 #[test]
 fn a_word_holds_0_to_65535() {
-    assert_eq!(
-        Bounded::<u16, 0, 65_535>::new(0).map(Bounded::<u16, 0, 65_535>::get),
-        Some(0)
-    );
-    assert_eq!(
-        Bounded::<u16, 0, 65_535>::new(u16::MAX).map(Bounded::<u16, 0, 65_535>::get),
-        Some(u16::MAX)
-    );
-    assert_eq!(Bounded::<u16, 0, 65_535>::HIGHEST.get(), u16::MAX);
+    assert_eq!(Word::new(0).map(Word::get), Some(0));
+    assert_eq!(Word::new(u16::MAX).map(Word::get), Some(u16::MAX));
+    assert_eq!(Word::HIGHEST.get(), u16::MAX);
 }
 
 #[test]
 fn addition_carries_at_the_declared_limit() {
-    let four = Bounded::<u16, 0, 9>::constant::<4>();
-    let five = Bounded::<u16, 0, 9>::constant::<5>();
-    let six = Bounded::<u16, 0, 9>::constant::<6>();
+    type Digit = Bounded<u16, 0, 9>;
+    let four = Digit::constant::<4>();
+    let five = Digit::constant::<5>();
+    let six = Digit::constant::<6>();
     let last = four.add_with_overflow(five);
-    assert_eq!(last.value, Bounded::<u16, 0, 9>::HIGHEST);
+    assert_eq!(last.value, Digit::HIGHEST);
     assert_eq!(last.carry, Carry::Clear);
     let next = four.add_with_overflow(six);
-    assert_eq!(next.value, Bounded::<u16, 0, 9>::LOWEST);
+    assert_eq!(next.value, Digit::LOWEST);
     assert_eq!(next.carry, Carry::Set);
-    let twice = Bounded::<u16, 0, 9>::HIGHEST.add_with_overflow(Bounded::<u16, 0, 9>::HIGHEST);
+    let twice = Digit::HIGHEST.add_with_overflow(Digit::HIGHEST);
     assert_eq!(twice.value.get(), 8);
     assert_eq!(twice.carry, Carry::Set);
 }
@@ -57,7 +51,7 @@ fn addition_carries_at_the_declared_limit() {
 #[test]
 fn word_addition_keeps_the_remainder_and_the_carry() {
     let zero = add_words(0, 0);
-    assert_eq!(zero.value, Bounded::<u16, 0, 65_535>::LOWEST);
+    assert_eq!(zero.value, Word::LOWEST);
     assert_eq!(zero.carry, Carry::Clear);
     for left in 1..=u16::MAX {
         let last = u16::MAX.strict_sub(left);
@@ -72,20 +66,15 @@ fn word_addition_keeps_the_remainder_and_the_carry() {
 
 #[test]
 fn a_positive_word_holds_1_to_65535_and_never_0() {
+    assert_eq!(PositiveWord::new(1).map(PositiveWord::get), Some(1));
     assert_eq!(
-        Bounded::<num::NonZeroU16, 1, 65_535>::new(1)
-            .map(Bounded::<num::NonZeroU16, 1, 65_535>::get),
-        Some(1)
-    );
-    assert_eq!(
-        Bounded::<num::NonZeroU16, 1, 65_535>::new(u16::MAX)
-            .map(Bounded::<num::NonZeroU16, 1, 65_535>::get),
+        PositiveWord::new(u16::MAX).map(PositiveWord::get),
         Some(u16::MAX)
     );
-    assert_eq!(Bounded::<num::NonZeroU16, 1, 65_535>::new(0), None);
-    assert_eq!(Bounded::<num::NonZeroU16, 1, 65_535>::LOWEST.get(), 1);
+    assert_eq!(PositiveWord::new(0), None);
+    assert_eq!(PositiveWord::LOWEST.get(), 1);
     assert_eq!(
-        size_of::<Option<Bounded<num::NonZeroU16, 1, 65_535>>>(),
+        size_of::<Option<PositiveWord>>(),
         size_of::<u16>(),
         "none is the 0 a positive word never holds"
     );
@@ -93,159 +82,117 @@ fn a_positive_word_holds_1_to_65535_and_never_0() {
 
 #[test]
 fn a_range_refuses_the_numbers_outside_it() {
-    assert_eq!(Bounded::<u8, 3, 9>::new(2), None);
-    assert_eq!(
-        Bounded::<u8, 3, 9>::new(3).map(Bounded::<u8, 3, 9>::get),
-        Some(3)
-    );
-    assert_eq!(
-        Bounded::<u8, 3, 9>::new(9).map(Bounded::<u8, 3, 9>::get),
-        Some(9)
-    );
-    assert_eq!(Bounded::<u8, 3, 9>::new(10), None);
+    assert_eq!(ThreeToNine::new(2), None);
+    assert_eq!(ThreeToNine::new(3).map(ThreeToNine::get), Some(3));
+    assert_eq!(ThreeToNine::new(9).map(ThreeToNine::get), Some(9));
+    assert_eq!(ThreeToNine::new(10), None);
     assert_eq!(Bounded::<u16, 0, 32_768>::new(32_769), None);
 }
 
 #[test]
 fn a_range_of_inverted_bounds_holds_no_value() {
-    assert_eq!(Bounded::<u8, 9, 3>::COUNT, 0);
+    type Inverted = Bounded<u8, 9, 3>;
+    assert_eq!(Inverted::COUNT, 0);
     for number in [0, 3, 6, 9, 255] {
-        assert_eq!(Bounded::<u8, 9, 3>::new(number), None);
+        assert_eq!(Inverted::new(number), None);
     }
 }
 
 #[test]
 fn a_range_past_its_storage_holds_no_value() {
-    assert_eq!(Bounded::<u8, 0, 256>::COUNT, 0);
-    assert_eq!(Bounded::<num::NonZeroU16, 0, 5>::COUNT, 0);
-    assert_eq!(Bounded::<u8, 0, 256>::new(0), None);
-    assert_eq!(Bounded::<u8, 0, 256>::new(255), None);
-    assert_eq!(Bounded::<num::NonZeroU16, 0, 5>::new(1), None);
-    assert_eq!(Bounded::<num::NonZeroU16, 0, 5>::new(5), None);
-    assert_eq!(load_byte::<Bounded<u8, 0, 256>>(0).ok(), None);
+    type PastTheByte = Bounded<u8, 0, 256>;
+    type ZeroInAPositiveWord = Bounded<num::NonZeroU16, 0, 5>;
+    assert_eq!(PastTheByte::COUNT, 0);
+    assert_eq!(ZeroInAPositiveWord::COUNT, 0);
+    assert_eq!(PastTheByte::new(0), None);
+    assert_eq!(PastTheByte::new(255), None);
+    assert_eq!(ZeroInAPositiveWord::new(1), None);
+    assert_eq!(ZeroInAPositiveWord::new(5), None);
+    assert_eq!(load_byte::<PastTheByte>(0).ok(), None);
 }
 
 #[test]
 fn widening_preserves_values_at_both_endpoints() {
-    const LOW: Bounded<u8, 0, 255> = Bounded::<u8, 3, 9>::LOWEST.widened();
-    const HIGH: Bounded<u8, 0, 255> = Bounded::<u8, 3, 9>::HIGHEST.widened();
+    type TwoToAThousand = Bounded<num::NonZeroU16, 2, 1000>;
+    const LOW: Byte = ThreeToNine::LOWEST.widened();
+    const HIGH: Byte = ThreeToNine::HIGHEST.widened();
     assert_eq!(LOW.get(), 3);
     assert_eq!(HIGH.get(), 9);
 
-    let low: Bounded<num::NonZeroU16, 1, 65_535> =
-        Bounded::<num::NonZeroU16, 2, 1000>::LOWEST.widened();
-    let high: Bounded<num::NonZeroU16, 1, 65_535> =
-        Bounded::<num::NonZeroU16, 2, 1000>::HIGHEST.widened();
+    let low: PositiveWord = TwoToAThousand::LOWEST.widened();
+    let high: PositiveWord = TwoToAThousand::HIGHEST.widened();
     assert_eq!(low.get(), 2);
     assert_eq!(high.get(), 1000);
 }
 
 #[test]
 fn the_minimum_has_no_predecessor() {
-    assert_eq!(Bounded::<u8, 0, 255>::LOWEST.predecessor(), None);
-    assert_eq!(Bounded::<u16, 0, 65_535>::LOWEST.predecessor(), None);
+    assert_eq!(Byte::LOWEST.predecessor(), None);
+    assert_eq!(Word::LOWEST.predecessor(), None);
+    assert_eq!(PositiveWord::LOWEST.predecessor(), None);
+    assert_eq!(ThreeToNine::LOWEST.predecessor(), None);
+    let four = ThreeToNine::new(4).unwrap();
+    assert_eq!(four.predecessor(), Some(ThreeToNine::LOWEST));
     assert_eq!(
-        Bounded::<num::NonZeroU16, 1, 65_535>::LOWEST.predecessor(),
-        None
-    );
-    assert_eq!(Bounded::<u8, 3, 9>::LOWEST.predecessor(), None);
-    let four = Bounded::<u8, 3, 9>::new(4).unwrap();
-    assert_eq!(four.predecessor(), Some(Bounded::<u8, 3, 9>::LOWEST));
-    assert_eq!(
-        Bounded::<num::NonZeroU16, 1, 65_535>::HIGHEST
-            .predecessor()
-            .map(Bounded::<num::NonZeroU16, 1, 65_535>::get),
+        PositiveWord::HIGHEST.predecessor().map(PositiveWord::get),
         Some(65_534)
     );
 }
 
 #[test]
 fn the_saturating_steps_stay_at_either_end() {
+    assert_eq!(Byte::HIGHEST.saturating_successor(), Byte::HIGHEST);
+    assert_eq!(Word::HIGHEST.saturating_successor(), Word::HIGHEST);
     assert_eq!(
-        Bounded::<u8, 0, 255>::HIGHEST.saturating_successor(),
-        Bounded::<u8, 0, 255>::HIGHEST
+        PositiveWord::HIGHEST.saturating_successor(),
+        PositiveWord::HIGHEST
     );
     assert_eq!(
-        Bounded::<u16, 0, 65_535>::HIGHEST.saturating_successor(),
-        Bounded::<u16, 0, 65_535>::HIGHEST
+        ThreeToNine::HIGHEST.saturating_successor(),
+        ThreeToNine::HIGHEST
+    );
+    assert_eq!(ThreeToNine::LOWEST.saturating_successor().get(), 4);
+    assert_eq!(
+        ThreeToNine::LOWEST.saturating_predecessor(),
+        ThreeToNine::LOWEST
     );
     assert_eq!(
-        Bounded::<num::NonZeroU16, 1, 65_535>::HIGHEST.saturating_successor(),
-        Bounded::<num::NonZeroU16, 1, 65_535>::HIGHEST
+        PositiveWord::LOWEST.saturating_predecessor(),
+        PositiveWord::LOWEST
     );
-    assert_eq!(
-        Bounded::<u8, 3, 9>::HIGHEST.saturating_successor(),
-        Bounded::<u8, 3, 9>::HIGHEST
-    );
-    assert_eq!(Bounded::<u8, 3, 9>::LOWEST.saturating_successor().get(), 4);
-    assert_eq!(
-        Bounded::<u8, 3, 9>::LOWEST.saturating_predecessor(),
-        Bounded::<u8, 3, 9>::LOWEST
-    );
-    assert_eq!(
-        Bounded::<num::NonZeroU16, 1, 65_535>::LOWEST.saturating_predecessor(),
-        Bounded::<num::NonZeroU16, 1, 65_535>::LOWEST
-    );
-    assert_eq!(
-        Bounded::<u8, 3, 9>::HIGHEST.saturating_predecessor().get(),
-        8
-    );
+    assert_eq!(ThreeToNine::HIGHEST.saturating_predecessor().get(), 8);
 }
 
 #[test]
 fn a_named_constant_is_its_number() {
-    assert_eq!(
-        Bounded::<u16, 0, 65_535>::constant::<32_768>().get(),
-        32_768
-    );
-    assert_eq!(Bounded::<u8, 3, 9>::constant::<5>().get(), 5);
-    assert_eq!(
-        Bounded::<num::NonZeroU16, 1, 65_535>::constant::<300>().get(),
-        300
-    );
+    assert_eq!(Word::constant::<32_768>().get(), 32_768);
+    assert_eq!(ThreeToNine::constant::<5>().get(), 5);
+    assert_eq!(PositiveWord::constant::<300>().get(), 300);
 }
 
 #[test]
 fn loading_admits_the_range_and_refuses_the_rest() {
+    assert_eq!(load_byte::<Byte>(255).unwrap(), Byte::HIGHEST);
+    assert_eq!(load_byte::<ThreeToNine>(9).unwrap(), ThreeToNine::HIGHEST);
+    assert_eq!(load_byte::<ThreeToNine>(2).ok(), None);
+    assert_eq!(load_byte::<ThreeToNine>(10).ok(), None);
     assert_eq!(
-        load_byte::<Bounded<u8, 0, 255>>(255).unwrap(),
-        Bounded::<u8, 0, 255>::HIGHEST
-    );
-    assert_eq!(
-        load_byte::<Bounded<u8, 3, 9>>(9).unwrap(),
-        Bounded::<u8, 3, 9>::HIGHEST
-    );
-    assert_eq!(load_byte::<Bounded<u8, 3, 9>>(2).ok(), None);
-    assert_eq!(load_byte::<Bounded<u8, 3, 9>>(10).ok(), None);
-    assert_eq!(
-        load_word::<Bounded<u8, 0, 255>>(256).ok(),
+        load_word::<Byte>(256).ok(),
         None,
         "a byte loads no word past 255"
     );
-    assert_eq!(
-        load_word::<Bounded<u16, 0, 65_535>>(u16::MAX).unwrap(),
-        Bounded::<u16, 0, 65_535>::HIGHEST
-    );
+    assert_eq!(load_word::<Word>(u16::MAX).unwrap(), Word::HIGHEST);
     assert_eq!(load_word::<Bounded<u16, 0, 32_768>>(32_769).ok(), None);
-    assert_eq!(
-        load_word::<Bounded<num::NonZeroU16, 1, 65_535>>(1).unwrap(),
-        Bounded::<num::NonZeroU16, 1, 65_535>::LOWEST
-    );
-    assert_eq!(
-        load_word::<Bounded<num::NonZeroU16, 1, 65_535>>(0).ok(),
-        None
-    );
+    assert_eq!(load_word::<PositiveWord>(1).unwrap(), PositiveWord::LOWEST);
+    assert_eq!(load_word::<PositiveWord>(0).ok(), None);
 }
 
 #[test]
 fn a_conversion_admits_the_range_and_names_what_it_refuses() {
+    assert_eq!(ThreeToNine::try_from(9), Ok(ThreeToNine::HIGHEST));
+    assert_eq!(u8::from(ThreeToNine::HIGHEST), 9);
     assert_eq!(
-        Bounded::<u8, 3, 9>::try_from(9),
-        Ok(Bounded::<u8, 3, 9>::HIGHEST)
-    );
-    assert_eq!(u8::from(Bounded::<u8, 3, 9>::HIGHEST), 9);
-    assert_eq!(
-        Bounded::<num::NonZeroU16, 1, 65_535>::try_from(0),
+        PositiveWord::try_from(0),
         Err(RangeError {
             number: 0,
             min: 1,
@@ -253,7 +200,7 @@ fn a_conversion_admits_the_range_and_names_what_it_refuses() {
         })
     );
     assert_eq!(
-        Bounded::<u8, 3, 9>::try_from(10),
+        ThreeToNine::try_from(10),
         Err(RangeError {
             number: 10,
             min: 3,
@@ -331,23 +278,13 @@ fn a_span_includes_both_endpoints_even_across_the_pixel_wrap() {
 
 #[test]
 fn a_derived_word_stays_within_both_ends() {
-    assert_eq!(
-        Bounded::<u16, 1, 4096>::clamped(0),
-        Bounded::<u16, 1, 4096>::LOWEST
-    );
-    assert_eq!(
-        Bounded::<u16, 1, 4096>::clamped(1),
-        Bounded::<u16, 1, 4096>::LOWEST
-    );
-    assert_eq!(Bounded::<u16, 1, 4096>::clamped(25).get(), 25);
-    assert_eq!(
-        Bounded::<u16, 1, 4096>::clamped(4096),
-        Bounded::<u16, 1, 4096>::HIGHEST
-    );
-    assert_eq!(
-        Bounded::<u16, 1, 4096>::clamped(u16::MAX),
-        Bounded::<u16, 1, 4096>::HIGHEST
-    );
+    type Count = Bounded<u16, 1, 4096>;
+
+    assert_eq!(Count::clamped(0), Count::LOWEST);
+    assert_eq!(Count::clamped(1), Count::LOWEST);
+    assert_eq!(Count::clamped(25).get(), 25);
+    assert_eq!(Count::clamped(4096), Count::HIGHEST);
+    assert_eq!(Count::clamped(u16::MAX), Count::HIGHEST);
 }
 
 #[test]
@@ -373,9 +310,9 @@ fn constant_indexes_match_lossless_widening() {
 
 #[test]
 fn counts_include_both_endpoints_and_only_representable_values() {
-    assert_eq!(Bounded::<u8, 0, 255>::COUNT, 256);
-    assert_eq!(Bounded::<u16, 0, 65_535>::COUNT, 65_536);
-    assert_eq!(Bounded::<num::NonZeroU16, 1, 65_535>::COUNT, 65_535);
+    assert_eq!(Byte::COUNT, 256);
+    assert_eq!(Word::COUNT, 65_536);
+    assert_eq!(PositiveWord::COUNT, 65_535);
     assert_eq!(Declared::COUNT, 7);
     assert_eq!(Bounded::<u16, 1, 1>::COUNT, 1);
     assert_eq!(Bounded::<u8, 9, 3>::COUNT, 0);
