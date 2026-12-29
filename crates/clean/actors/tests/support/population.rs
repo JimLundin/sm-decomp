@@ -294,7 +294,7 @@ fn overlay_row(
     let shaft = placement
         .shaft_placement
         .expect("shaft placement gives upload evidence");
-    let actors::shaft::overlay::OverlaySpriteUpload = shaft.upload;
+    let actors::shaft::overlay::OverlaySpriteUpload::Queued = shaft.upload;
     assert_eq!(&shaft.overlay, overlay);
     PlacedRow {
         actor: "Overlay".to_owned(),

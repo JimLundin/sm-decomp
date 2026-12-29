@@ -80,7 +80,7 @@ fn shaft_turn_publishes_after_vent_and_locks_only_in_play() {
     let _ = vent.run(sight, None, setup);
     let turn = actors::shaft::rotation::turn_shaft(
         &mut rotation,
-        Some(StartShaftRotation),
+        Some(StartShaftRotation::Requested),
         &track,
         Some(SHAFT_PLACEMENT),
     );
@@ -311,7 +311,7 @@ impl OverlayVector {
         assert_eq!(self.before, None);
         let placed = place_shaft_overlay(self.stage(), anchor);
         assert_eq!(placed.door_colours.over, DoorOwner::Doors);
-        let actors::shaft::overlay::OverlaySpriteUpload = placed.upload;
+        let actors::shaft::overlay::OverlaySpriteUpload::Queued = placed.upload;
         OverlayObservation {
             overlay: placed.overlay,
             output: OverlayOutput {
@@ -455,7 +455,7 @@ impl RotationVector {
         let mut state = restore(&saved);
         assert_eq!(state, saved);
         let start = if self.start == RotationRequest::Starts {
-            Some(StartShaftRotation)
+            Some(StartShaftRotation::Requested)
         } else {
             None
         };
