@@ -587,7 +587,8 @@ fn actor_fields(
         missiles,
     }: ActorRoom,
 ) -> Result<[Observation; ACTOR_FIELDS], Outcome> {
-    let progress = appearance.animation.progress;
+    let player::appearance::Step(step) = appearance.animation.progress.step();
+    let player::appearance::Frames(hold) = appearance.animation.progress.time_left();
     let selected = match selection {
         selected @ (Selection::None | Selection::Item(Selectable::Ammo(Ammo::Missiles))) => {
             Ok(ObservedSelection::Recognized(selected))
@@ -603,13 +604,13 @@ fn actor_fields(
         prior_pose: turns.poses.last,
         older_pose: turns.poses.older,
         radius: turns.radius,
-        step: u16::from(progress.step().0),
-        hold: u16::from(progress.time_left().0),
+        step: u16::from(step),
+        hold: u16::from(hold),
         selected,
         missiles,
         energy: energy.get(),
         demo,
-        cooldown: shots.cooldown.0,
+        cooldown: shots.cooldown.frames(),
         shots: shots.count.active_shots(),
     }
     .observations()
