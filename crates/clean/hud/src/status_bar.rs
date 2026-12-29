@@ -22,11 +22,17 @@ use crate::tile::{
 
 const ENERGY_PER_TANK: u16 = 100;
 
-const fn is_click_allowed(context: ClickContext) -> bool {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SwitchClick {
+    Sounds,
+    Muted,
+}
+
+const fn switch_click(context: ClickContext) -> SwitchClick {
     match context {
         ClickContext::Action(Action::Spinning | Action::WallJumping)
         | ClickContext::Grapple
-        | ClickContext::TimeStopped => false,
+        | ClickContext::TimeStopped => SwitchClick::Muted,
         ClickContext::Unrestricted
         | ClickContext::Action(
             Action::AgainstWall
@@ -45,7 +51,7 @@ const fn is_click_allowed(context: ClickContext) -> bool {
             | Action::TakingOff
             | Action::Turning(_)
             | Action::Unmorphing,
-        ) => true,
+        ) => SwitchClick::Sounds,
     }
 }
 
@@ -64,7 +70,7 @@ impl HudState {
         }
         let highlight_moved = self.highlight(pictures);
         self.one_shot_flash(rules, pictures, inputs.frame);
-        if highlight_moved && is_click_allowed(inputs.click_context) {
+        if highlight_moved && switch_click(inputs.click_context) == SwitchClick::Sounds {
             Some(HudEvent::Click(EffectOffer::usual(CueId::ItemSwitchClick)))
         } else {
             None

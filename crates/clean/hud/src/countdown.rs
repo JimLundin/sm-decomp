@@ -1,3 +1,5 @@
+use core::fmt;
+
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 use types::bounded::Bounded;
@@ -107,11 +109,26 @@ impl TimeLeft {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RejectedCountdown {
+    TimeTooLong,
+    PlaceOffSlide,
+}
+
+impl fmt::Display for RejectedCountdown {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
+            Self::TimeTooLong => "a time left is at most 99'59\"99",
+            Self::PlaceOffSlide => "a countdown's place lies between the middle and the corner",
+        })
+    }
+}
+
 impl TryFrom<u32> for TimeLeft {
-    type Error = &'static str;
+    type Error = RejectedCountdown;
 
     fn try_from(total: u32) -> Result<Self, Self::Error> {
-        Self::in_hundredths(total).ok_or("a time left is at most 99'59\"99")
+        Self::in_hundredths(total).ok_or(RejectedCountdown::TimeTooLong)
     }
 }
 
@@ -203,10 +220,10 @@ impl CountdownPlace {
 }
 
 impl TryFrom<Pair<u16>> for CountdownPlace {
-    type Error = &'static str;
+    type Error = RejectedCountdown;
 
     fn try_from(subpixels: Pair<u16>) -> Result<Self, Self::Error> {
-        Self::new(subpixels).ok_or("a countdown's place lies between the middle and the corner")
+        Self::new(subpixels).ok_or(RejectedCountdown::PlaceOffSlide)
     }
 }
 
