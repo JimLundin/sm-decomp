@@ -633,10 +633,6 @@ const UNNAMED_ART: EncounterArt = EncounterArt {
     sprite: 0,
 };
 
-type Timing = IntroTiming<Drawn>;
-type Prepared = PreparedFrame<Drawn>;
-type Event = IntroCutEvent<Drawn>;
-
 fn opening_colour(initial: &Initial) -> Option<u16> {
     match initial.next {
         Work::Opening => initial.next_picture.and_then(|p| p.colour),
@@ -683,7 +679,7 @@ fn light_opening(scene: &mut IntroState, initial: &Initial) {
     }
 }
 
-fn timing(initial: &Initial) -> Timing {
+fn timing(initial: &Initial) -> IntroTiming<Drawn> {
     let start = initial.next.start();
     let default_pad = start.pressed;
     let mut scene = scene(initial, &start);
@@ -729,7 +725,7 @@ const fn music(waiting: MusicWaiting) -> MusicReply {
 
 enum Shown {
     Prior(PictureRecord),
-    Published(Box<Prepared>),
+    Published(Box<PreparedFrame<Drawn>>),
 }
 
 impl Shown {
@@ -753,7 +749,7 @@ impl Shown {
     }
 }
 
-fn opening_marker(frame: &Prepared) -> Option<u16> {
+fn opening_marker(frame: &PreparedFrame<Drawn>) -> Option<u16> {
     let FadingColours(colours) = &frame.scene.colours;
     if frame.scene.stage == IntroStage::OpeningLoads {
         Some(colours[0].red.level())
@@ -796,7 +792,7 @@ fn check_shown(failures: &mut Failures, expected: Option<PictureRecord>, shown: 
     }
 }
 
-fn has_samus_play(event: &Event) -> bool {
+fn has_samus_play(event: &IntroCutEvent<Drawn>) -> bool {
     matches!(
         event,
         IntroCutEvent::RoomTurned(IntroRoomTurn::Fight {
@@ -806,7 +802,7 @@ fn has_samus_play(event: &Event) -> bool {
     )
 }
 
-fn order_name(event: &Event) -> Option<String> {
+fn order_name(event: &IntroCutEvent<Drawn>) -> Option<String> {
     match event {
         IntroCutEvent::Sampled { .. } => Some("sample".to_owned()),
         IntroCutEvent::DrawAsked => Some("draw".to_owned()),
@@ -822,7 +818,7 @@ fn order_name(event: &Event) -> Option<String> {
     }
 }
 
-fn sound_name(event: &Event, room: &Room) -> Option<String> {
+fn sound_name(event: &IntroCutEvent<Drawn>, room: &Room) -> Option<String> {
     match event {
         IntroCutEvent::Music(_) => Some("music".to_owned()),
         &IntroCutEvent::Scene(IntroEvent::Effect(offer)) => {
@@ -849,7 +845,7 @@ fn sound_name(event: &Event, room: &Room) -> Option<String> {
     }
 }
 
-const fn call_reported(event: &Event) -> Option<RoomCall> {
+const fn call_reported(event: &IntroCutEvent<Drawn>) -> Option<RoomCall> {
     match event {
         &IntroCutEvent::Installed(room) | &IntroCutEvent::InstallationRefused(room) => {
             Some(RoomCall::Install(room))
@@ -882,15 +878,15 @@ const fn pending<Picture>(work: &IntroWork<Picture>) -> Pending {
     }
 }
 
-fn restored(state: &Timing, failures: &mut Failures) -> Timing {
+fn restored(state: &IntroTiming<Drawn>, failures: &mut Failures) -> IntroTiming<Drawn> {
     let saved = toml::to_string(state).expect("the timing saves");
-    let loaded: Timing = toml::from_str(&saved).expect("the saved timing reads");
+    let loaded: IntroTiming<Drawn> = toml::from_str(&saved).expect("the saved timing reads");
     failures.check("restored timing", Some(state.clone()), &loaded);
     loaded
 }
 
 struct Run {
-    state: Timing,
+    state: IntroTiming<Drawn>,
     room: Room,
     pad: AdvancePress,
     track_waits: MusicWaiting,
@@ -900,7 +896,7 @@ struct Run {
 }
 
 struct CutTaken {
-    events: Vec<Event>,
+    events: Vec<IntroCutEvent<Drawn>>,
     calls: Vec<Call>,
 }
 
@@ -1018,14 +1014,14 @@ impl CutTaken {
     }
 }
 
-fn installed_name(event: &Event) -> Option<String> {
+fn installed_name(event: &IntroCutEvent<Drawn>) -> Option<String> {
     let &IntroCutEvent::Installed(room) = event else {
         return None;
     };
     Some(room_name(room))
 }
 
-fn music_request(event: &Event) -> Option<MusicRequest> {
+fn music_request(event: &IntroCutEvent<Drawn>) -> Option<MusicRequest> {
     let IntroCutEvent::Music(request) = event else {
         return None;
     };
@@ -1033,7 +1029,7 @@ fn music_request(event: &Event) -> Option<MusicRequest> {
 }
 
 impl Run {
-    fn note(&mut self, event: &Event) {
+    fn note(&mut self, event: &IntroCutEvent<Drawn>) {
         if let &IntroCutEvent::Sampled { pressed, .. } = event {
             self.sample = Some(pressed);
         }
@@ -1043,7 +1039,7 @@ impl Run {
     }
 }
 
-fn work_completion(events: &[Event]) -> WorkCompletion {
+fn work_completion(events: &[IntroCutEvent<Drawn>]) -> WorkCompletion {
     if events.contains(&IntroCutEvent::WorkCompleted) {
         WorkCompletion::Completed
     } else {
@@ -1051,7 +1047,12 @@ fn work_completion(events: &[Event]) -> WorkCompletion {
     }
 }
 
-fn check_cut(failures: &mut Failures, expect: &Expect, events: &[Event], run: &mut Run) {
+fn check_cut(
+    failures: &mut Failures,
+    expect: &Expect,
+    events: &[IntroCutEvent<Drawn>],
+    run: &mut Run,
+) {
     for event in events {
         run.note(event);
     }
@@ -1083,7 +1084,12 @@ fn check_cut(failures: &mut Failures, expect: &Expect, events: &[Event], run: &m
     check_fight(failures, expect, events, run);
 }
 
-fn check_outputs(failures: &mut Failures, expect: &Expect, events: &[Event], run: &Run) {
+fn check_outputs(
+    failures: &mut Failures,
+    expect: &Expect,
+    events: &[IntroCutEvent<Drawn>],
+    run: &Run,
+) {
     failures.check(
         "work completed",
         expect.work_completed,
@@ -1103,7 +1109,7 @@ fn check_outputs(failures: &mut Failures, expect: &Expect, events: &[Event], run
     check_shown(failures, expect.shown, &run.shown);
 }
 
-fn check_room_events(failures: &mut Failures, expect: &Expect, events: &[Event]) {
+fn check_room_events(failures: &mut Failures, expect: &Expect, events: &[IntroCutEvent<Drawn>]) {
     let refused = events
         .iter()
         .any(|event| matches!(event, IntroCutEvent::RoomRefused(_)));
@@ -1126,14 +1132,19 @@ fn check_room_events(failures: &mut Failures, expect: &Expect, events: &[Event])
     failures.check("health ticks", expect.health, &plays);
 }
 
-fn fight_encounter(event: &Event) -> Option<Parity> {
+fn fight_encounter(event: &IntroCutEvent<Drawn>) -> Option<Parity> {
     let &IntroCutEvent::RoomTurned(IntroRoomTurn::Fight { encounter, .. }) = event else {
         return None;
     };
     Some(encounter)
 }
 
-fn check_fight(failures: &mut Failures, expect: &Expect, events: &[Event], run: &Run) {
+fn check_fight(
+    failures: &mut Failures,
+    expect: &Expect,
+    events: &[IntroCutEvent<Drawn>],
+    run: &Run,
+) {
     let parity = events.iter().find_map(fight_encounter);
     failures.check("encounter parity", expect.parity.map(Some), &parity);
     if let Some(expected) = expect.actor_picture {
@@ -1174,7 +1185,7 @@ fn check_contributions(
     failures: &mut Failures,
     which: &str,
     expected: ActorPicture,
-    frame: &Prepared,
+    frame: &PreparedFrame<Drawn>,
 ) {
     match &frame.room {
         None => failures.found.push(format!(
@@ -1401,7 +1412,7 @@ fn the_fight_starts_from_the_current_picture_height() {
     assert_eq!(shown, Some(PAGE_ONE_HEIGHT));
 }
 
-fn published_height(event: &Event) -> Option<i16> {
+fn published_height(event: &IntroCutEvent<Drawn>) -> Option<i16> {
     let IntroCutEvent::Published(frame) = event else {
         return None;
     };
@@ -1461,9 +1472,9 @@ fn a_mixed_case_is_refused() {
 }
 
 struct FightTurn {
-    state: Timing,
+    state: IntroTiming<Drawn>,
     room: Room,
-    events: Vec<Event>,
+    events: Vec<IntroCutEvent<Drawn>>,
 }
 
 fn observe_fight_turn(turns: Installation) -> FightTurn {
