@@ -685,8 +685,10 @@ fn announced_size(
         }?;
         let size = match line.strip_prefix("R ") {
             Some(size) => size,
-            None if line == "R" => "",
-            None => continue,
+            None => match line.as_str() {
+                "R" => "",
+                _ => continue,
+            },
         };
         return dec_uint::<_, usize, ()>
             .parse(size)
