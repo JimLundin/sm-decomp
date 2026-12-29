@@ -8,6 +8,10 @@ struct RoomSlot {
     occupant: RoomActor,
 }
 
+const fn room_slot(entry: &RoomSlot) -> usize {
+    entry.slot
+}
+
 pub(crate) fn seed(
     wram: &[u8],
     doors: Vec<actors::door::CeresDoor>,
@@ -43,7 +47,7 @@ pub(crate) fn seed(
                 occupant: RoomActor::Vent(entry.vent),
             })),
     );
-    rest.sort_by_key(|entry| entry.slot);
+    rest.sort_by_key(room_slot);
     let roster = head
         .into_iter()
         .map(|actor| StationActor::Head(Box::new(actor)))

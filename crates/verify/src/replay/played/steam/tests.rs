@@ -15,7 +15,7 @@ fn matching_vent_art_preserves_the_show_number_and_full_hold() {
                 hold: Frames::new(hold).unwrap(),
             },
         };
-        state(std::iter::once(Ok(puff))).unwrap()
+        state(&[puff]).unwrap()
     };
     let held = observed(1, 300);
     assert_ne!(held, observed(2, 300));
