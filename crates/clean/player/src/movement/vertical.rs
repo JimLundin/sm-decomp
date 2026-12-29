@@ -146,13 +146,14 @@ impl Vertical {
     }
 
     pub(crate) fn end_rise(&mut self, doing: Doing, pad: Buttons) {
-        let lets_go = !pad.has_any(JUMP)
-            && matches!(
-                doing,
-                Doing::StraightJump | Doing::Spinning | Doing::WallJumping | Doing::Hop
-            );
-        let spent = !self.speed.is_negative() && self.speed != ZERO;
-        if self.phase == Phase::Rising && (lets_go || spent) {
+        if self.phase == Phase::Rising
+            && (!pad.has_any(JUMP)
+                && matches!(
+                    doing,
+                    Doing::StraightJump | Doing::Spinning | Doing::WallJumping | Doing::Hop
+                )
+                || !self.speed.is_negative() && self.speed != ZERO)
+        {
             self.fall_from_rest();
         }
     }
@@ -193,12 +194,12 @@ impl Vertical {
     }
 
     pub(crate) fn course(self, footing: Footing) -> Course {
-        let ground = self.is_on_ground();
-        let moves_by_it =
-            self.has_motion() && matches!(footing, Footing::ChangingShape | Footing::Ball);
-        if ground && !moves_by_it || self.phase == Phase::Moonfall && footing == Footing::Turning {
+        if self.is_on_ground()
+            && !(self.has_motion() && matches!(footing, Footing::ChangingShape | Footing::Ball))
+            || self.phase == Phase::Moonfall && footing == Footing::Turning
+        {
             Course::Pulled
-        } else if ground && footing == Footing::Ball {
+        } else if self.is_on_ground() && footing == Footing::Ball {
             Course::BallMovesByIt
         } else {
             Course::InTheAir
