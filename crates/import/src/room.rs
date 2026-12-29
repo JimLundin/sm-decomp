@@ -10,6 +10,7 @@ use data::room::{
     event,
 };
 use rooms::loader::RoomId;
+use types::room_cell::{DoorMark, DoorPlace};
 
 const BANK_ROM: u16 = 0x8000;
 const FX_BANK: u8 = 0x83;
@@ -374,10 +375,14 @@ fn conditional_state(
 }
 
 fn door_place(block: &data::level::Block) -> Option<usize> {
-    let BlockKind::Door(index) = block.kind else {
+    let BlockKind::Door(DoorMark {
+        door: DoorPlace(door),
+        ..
+    }) = block.kind
+    else {
         return None;
     };
-    Some(usize::from(index.door.0))
+    Some(usize::from(door))
 }
 
 fn door_entry(list: &mut Cursor, read: Reader<'_>) -> Result<Door, Refused> {

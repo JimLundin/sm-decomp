@@ -670,11 +670,11 @@ impl ScriptControl {
     }
 }
 
-fn has_loop_hold(steps: &[Step<IntroPictures>], to: StepIndex) -> bool {
+fn has_loop_hold(steps: &[Step<IntroPictures>], StepIndex(to): StepIndex) -> bool {
     steps
         .iter()
         .enumerate()
-        .skip(to.0)
+        .skip(to)
         .any(|(at, step)| is_show(step) || is_repeated_show(steps, at, step))
 }
 

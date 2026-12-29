@@ -645,11 +645,12 @@ impl SyntheticEnemyRead {
         let set = RomAddress::new(0, 0x8100);
         let population = RomAddress::new(0, 0x8200);
         let species = crate::enemy::SpeciesKey::MORPH_BALL_EYE;
+        let crate::enemy::SpeciesKey(species_word) = species;
         let end = set.advance(SET_BYTES).unwrap();
         let image = blank_image(
             1 << 22,
             &[
-                TestPatch::words(set, &[species.0, 0]),
+                TestPatch::words(set, &[species_word, 0]),
                 TestPatch::words(end, &[SET_END]),
                 TestPatch::words(population, &[POPULATION_END, 0]),
                 TestPatch::words(species.address(), &[32]),
@@ -671,6 +672,7 @@ impl SyntheticEnemyRead {
 
     fn decoded(&self) -> RoomState {
         let unused = RomAddress::new(0, 0);
+        let TilesetIndex(tileset) = tileset_index(CERES_ELEVATOR).unwrap();
         let size = Screens {
             width: 1,
             height: 1,
@@ -685,7 +687,7 @@ impl SyntheticEnemyRead {
                 layer1: std::iter::repeat_n(data::level::Block::default(), size.blocks()).collect(),
                 layer2: None,
             },
-            tileset: tileset_index(CERES_ELEVATOR).unwrap().0,
+            tileset,
             music: room::Music { data: 0, track: 0 },
             fx: unused,
             enemy_population: self.population,

@@ -121,7 +121,8 @@ impl PopulationWalk {
             .ok_or_else(|| read.refused(Why::Range))?;
         self.scroll_changes
             .push(scroll_changes(read.record("scroll changes"), at)?);
-        self.scroll_lists.0.push(at);
+        let ScrollLists(scroll_lists) = &mut self.scroll_lists;
+        scroll_lists.push(at);
         Ok(ScrollChangesId(index))
     }
 }

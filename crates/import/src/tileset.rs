@@ -34,8 +34,8 @@ pub fn raw(rom: Lorom<'_>, id: TilesetId) -> Result<Raw, Refused> {
     let TilesetId(number) = id;
     let record = format!("tileset {number}");
     let read = Reader::new(rom, &record);
-    let index = tileset_index(id).ok_or_else(|| read.refused(Why::Unknown))?;
-    let entry = read.advance(TILESET_POINTERS, usize::from(index.0).wrapping_mul(2))?;
+    let TilesetIndex(index) = tileset_index(id).ok_or_else(|| read.refused(Why::Unknown))?;
+    let entry = read.advance(TILESET_POINTERS, usize::from(index).wrapping_mul(2))?;
     let address = RomAddress::new(TILESET_POINTERS.bank, read.word(entry)?);
     let read_part = |offset, part| {
         let name = format!("tileset {number} {part}");

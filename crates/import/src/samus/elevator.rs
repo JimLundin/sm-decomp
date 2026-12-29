@@ -167,7 +167,8 @@ fn half_art(
 ) -> Option<BodyHalf<StandingStripId>> {
     let map = body.sheet.sprite(frame.sprite)?;
     let upload = body.sheet.upload(frame.tiles)?;
-    let original = tables.tiles.definition(TileDefinitionId(frame.tiles.0))?;
+    let TilesId(tiles) = frame.tiles;
+    let original = tables.tiles.definition(TileDefinitionId(tiles))?;
     let first_strip = strips.add(original.source, &upload.first)?;
     let second_strip = match &upload.second {
         Some(strip) => Some(strips.add(original.second_source(), strip)?),
