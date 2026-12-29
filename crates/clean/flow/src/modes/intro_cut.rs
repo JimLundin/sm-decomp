@@ -42,7 +42,7 @@ pub struct AdmittedIntroCut {
 pub enum UnsupportedCutCoverage {
     DeclarationMissing,
     DeclarationsConflict,
-    EarlyEndAtFrameEnd,
+    EarlyFrameEnd,
 }
 
 pub fn admit_intro_cut(
@@ -68,9 +68,7 @@ fn permissions(
     end: IntroWorkTiming,
 ) -> Result<CutPermissions, UnsupportedCutCoverage> {
     let scene_work_end = match (end.completion, end.work) {
-        (CutEnd::Finished, OpeningWorkTiming::MayEnd) => {
-            Err(UnsupportedCutCoverage::EarlyEndAtFrameEnd)
-        }
+        (CutEnd::Finished, OpeningWorkTiming::MayEnd) => Err(UnsupportedCutCoverage::EarlyFrameEnd),
         (CutEnd::Finished, OpeningWorkTiming::AtFrameEnd)
         | (CutEnd::Unfinished, OpeningWorkTiming::MayEnd) => Ok(Offer::Offered),
         (CutEnd::Unfinished, OpeningWorkTiming::AtFrameEnd) => Ok(Offer::Withheld),
