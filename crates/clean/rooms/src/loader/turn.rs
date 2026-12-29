@@ -88,7 +88,7 @@ impl<'c> LoadTurn<'c> {
         };
         Ok(Some(ResolvedRoom {
             parts: RoomParts {
-                room: entering.room,
+                room: chosen.room,
                 plan: chosen.plan,
                 geometry: chosen.built,
                 door: entering.doorway.map(|door| door.rule),
@@ -181,10 +181,7 @@ impl<'c> LoadTurn<'c> {
     }
 }
 
-fn entering(
-    load: RoomLoad,
-    content: &LoaderContent,
-) -> Result<Option<Entering<'_>>, RoomLoadRefusal> {
+fn entering(load: RoomLoad, content: &LoaderContent) -> Result<Option<Entering>, RoomLoadRefusal> {
     match load {
         RoomLoad::Passage { doorway, .. } => Entering::through(doorway, content).map(Some),
         RoomLoad::Start {

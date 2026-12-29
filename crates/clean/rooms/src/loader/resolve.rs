@@ -12,9 +12,8 @@ use crate::loader::geometry::{BuiltRoom, LoaderContent};
 use crate::loader::request::{Entrance, RoomId, RoomLoadRefusal, RoomLoadRequest, RoomVersion};
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Entering<'c> {
+pub(crate) struct Entering {
     pub room_id: RoomId,
-    pub room: &'c RoomPlan,
     pub doorway: Option<EnteredDoor>,
     pub place: Option<StartPlacePlan>,
 }
@@ -41,10 +40,18 @@ pub(crate) struct ContentsColours {
 #[derive(Clone, Debug)]
 pub(crate) struct Chosen<'c> {
     pub destination: RoomVersion,
+    pub room: &'c RoomPlan,
     pub plan: &'c VersionPlan,
     pub tiles: TileColours,
     pub built: &'c BuiltRoom,
     pub colours: ContentsColours,
+}
+
+fn room_plan(content: &LoaderContent, room_id: RoomId) -> Result<&RoomPlan, RoomLoadRefusal> {
+    content
+        .rooms
+        .get(&room_id)
+        .ok_or(RoomLoadRefusal::UnknownRoom)
 }
 
 fn doorway(content: &LoaderContent, id: DoorwayId) -> Result<EnteredDoor, RoomLoadRefusal> {
@@ -156,19 +163,13 @@ impl RoomStartTarget {
     }
 }
 
-impl<'c> Entering<'c> {
-    pub(crate) fn through(
-        id: DoorwayId,
-        content: &'c LoaderContent,
-    ) -> Result<Self, RoomLoadRefusal> {
+impl Entering {
+    pub(crate) fn through(id: DoorwayId, content: &LoaderContent) -> Result<Self, RoomLoadRefusal> {
         let entered = doorway(content, id)?;
         let room_id = entered.room;
+        let _ = room_plan(content, room_id)?;
         Ok(Self {
             room_id,
-            room: content
-                .rooms
-                .get(&room_id)
-                .ok_or(RoomLoadRefusal::UnknownRoom)?,
             doorway: Some(entered),
             place: None,
         })
@@ -176,7 +177,7 @@ impl<'c> Entering<'c> {
 
     pub(crate) fn start(
         request: RoomLoadRequest,
-        content: &'c LoaderContent,
+        content: &LoaderContent,
     ) -> Result<Self, RoomLoadRefusal> {
         let RoomStartTarget { room_id, entrance } =
             RoomStartTarget::from_request(request, content)?;
@@ -190,29 +191,27 @@ impl<'c> Entering<'c> {
             Entrance::Place(_) => place.and_then(|placement| placement.doorway),
         };
         let entered = entered_by.map(|id| doorway(content, id)).transpose()?;
-        let room_plan = plan.ok_or(RoomLoadRefusal::UnknownRoom)?;
+        let _ = plan.ok_or(RoomLoadRefusal::UnknownRoom)?;
         door_into(entered, room_id)?;
         if matches!(entrance, Entrance::Place(_)) && place.is_none() {
             Err(RoomLoadRefusal::UnknownStartPlace)
         } else {
             Ok(Self {
                 room_id,
-                room: room_plan,
                 doorway: entered,
                 place,
             })
         }
     }
 
-    fn version_for_run(&self, run: &Progress) -> Version {
+    fn version_for_run(&self, room: &RoomPlan, run: &Progress) -> Version {
         let entered = EnteredRoom {
-            area: self.room.area,
+            area: room.area,
             entered_by: self.doorway.map(|door| door.id),
         };
         entered.choose(
             run,
-            &self
-                .room
+            &room
                 .versions
                 .iter()
                 .map(|version| version.condition)
@@ -220,15 +219,15 @@ impl<'c> Entering<'c> {
         )
     }
 
-    pub(crate) fn choose(
+    pub(crate) fn choose<'c>(
         &self,
         content: &'c LoaderContent,
         sets: &OwnerSets,
         run: &Progress,
     ) -> Result<Chosen<'c>, RoomLoadRefusal> {
-        let version = self.version_for_run(run);
-        let plan = self
-            .room
+        let room = room_plan(content, self.room_id)?;
+        let version = self.version_for_run(room, run);
+        let plan = room
             .version(version)
             .ok_or(RoomLoadRefusal::UnknownVersion)?;
         let tileset = tileset(content, plan.tileset)?;
@@ -246,6 +245,7 @@ impl<'c> Entering<'c> {
         validate_population_coverage(plan)?;
         Ok(Chosen {
             destination,
+            room,
             plan,
             tiles: tileset.colours,
             built,
