@@ -176,9 +176,9 @@ const PARTS: &[RecordPart] = &[
     },
 ];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PartDifference {
-    pub part: &'static str,
+    pub part: String,
     pub bytes: usize,
 }
 
@@ -195,7 +195,7 @@ fn part_difference(part: &RecordPart, left: &[u8], right: &[u8]) -> Option<PartD
         .strict_add(a.len().abs_diff(b.len()));
     if differing > 0 {
         Some(PartDifference {
-            part: part.name,
+            part: part.name.to_owned(),
             bytes: differing,
         })
     } else {
@@ -208,7 +208,7 @@ pub fn differences(left: &[u8], right: &[u8]) -> Vec<PartDifference> {
         None
     } else {
         Some(PartDifference {
-            part: "length",
+            part: "length".to_owned(),
             bytes: left.len().abs_diff(right.len()),
         })
     };
