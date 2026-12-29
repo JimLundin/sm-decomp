@@ -259,6 +259,21 @@ fn observe_body(body: &projectiles::ShotBody) -> Result<Body, Outcome> {
     })
 }
 
+fn puff_words(event: &projectiles::Event) -> Option<[u16; 3]> {
+    match event {
+        &projectiles::Event::PuffRequest { slot, centre, .. } => {
+            Some([u16::from(slot_id(slot)), centre.x, centre.y])
+        }
+        projectiles::Event::MissileDebit
+        | projectiles::Event::ClearSelection
+        | projectiles::Event::Protection(_)
+        | projectiles::Event::PendingAimConsumed
+        | projectiles::Event::Trail { .. }
+        | projectiles::Event::FireSound { .. }
+        | projectiles::Event::ImpactSound { .. } => None,
+    }
+}
+
 pub(crate) fn actual_output(output: Option<&Output>) -> Result<Vec<Observation>, Outcome> {
     let turn = output.and_then(|out| out.turn.as_ref());
     let events = turn.into_iter().flat_map(|step| &step.events);
@@ -269,20 +284,7 @@ pub(crate) fn actual_output(output: Option<&Output>) -> Result<Vec<Observation>,
             .count(),
     )?;
     let sound = index(events.clone().filter(|event| is_sound(event)).count())?;
-    let puffs = events
-        .filter_map(|event| match event {
-            &projectiles::Event::PuffRequest { slot, centre, .. } => {
-                Some([u16::from(slot_id(slot)), centre.x, centre.y])
-            }
-            projectiles::Event::MissileDebit
-            | projectiles::Event::ClearSelection
-            | projectiles::Event::Protection(_)
-            | projectiles::Event::PendingAimConsumed
-            | projectiles::Event::Trail { .. }
-            | projectiles::Event::FireSound { .. }
-            | projectiles::Event::ImpactSound { .. } => None,
-        })
-        .flatten();
+    let puffs = events.filter_map(puff_words).flatten();
     let contacts = output.map(|out| out.point_contacts).unwrap_or_default();
     let sprites = output
         .and_then(|out| out.sprites.as_ref())

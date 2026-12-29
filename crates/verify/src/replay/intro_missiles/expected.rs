@@ -37,34 +37,15 @@ impl Expected {
         let flight = rom_word(rom, SPRITES, add_words(FLIGHT, 2).value.get())?;
         let shot_pictures = shot_pictures(rom, flight)?;
         let puff_pictures = (0..4_u16)
-            .map(|frame| {
-                rom_word(
-                    rom,
-                    0x90,
-                    add_words(
-                        add_words(EXHAUST_START, frame.wrapping_mul(4)).value.get(),
-                        2,
-                    )
-                    .value
-                    .get(),
-                )
-            })
+            .map(|frame| puff_picture(rom, frame))
             .collect::<Result<Vec<u16>, Outcome>>()?;
         let pieces = rom_word(rom, SPRITES, flight)?;
-        let mut missile_oam_attributes = puff_pictures.clone();
-        missile_oam_attributes.extend(
-            (0..pieces)
-                .map(|piece| {
-                    rom_word(
-                        rom,
-                        SPRITES,
-                        add_words(add_words(flight, piece.wrapping_mul(5)).value.get(), 5)
-                            .value
-                            .get(),
-                    )
-                })
-                .collect::<Result<Vec<u16>, Outcome>>()?,
-        );
+        let missile_oam_attributes = puff_pictures
+            .iter()
+            .copied()
+            .map(Ok)
+            .chain((0..pieces).map(|piece| piece_attributes(rom, flight, piece)))
+            .collect::<Result<Vec<u16>, Outcome>>()?;
         Ok(Self {
             shot_pictures,
             puff_pictures,
@@ -345,14 +326,18 @@ struct ImpactPosition {
 }
 
 fn has_impact_piece(visible: &[OamPiece], map: &Spritemap, x: u16, y: u16) -> bool {
-    map.entries.iter().any(|piece| {
-        visible.contains(&OamPiece {
-            x: add_words(x, piece.x.cast_unsigned()).value.get() & 511,
-            y: add_words(y, u16::from(piece.y)).value.get() & 255,
-            attributes: piece.attributes.word(),
-            size: piece.size,
-        })
-    })
+    map.entries
+        .iter()
+        .any(|piece| visible.contains(&placed_piece(piece, x, y)))
+}
+
+fn placed_piece(piece: &data::spritemap::SpritemapEntry, x: u16, y: u16) -> OamPiece {
+    OamPiece {
+        x: add_words(x, piece.x.cast_unsigned()).value.get() & 511,
+        y: add_words(y, u16::from(piece.y)).value.get() & 255,
+        attributes: piece.attributes.word(),
+        size: piece.size,
+    }
 }
 
 fn drawn_sprites(draws: &[game::intent::SpriteDraw; 2]) -> Result<Vec<OamPiece>, Outcome> {
@@ -361,21 +346,50 @@ fn drawn_sprites(draws: &[game::intent::SpriteDraw; 2]) -> Result<Vec<OamPiece>,
     Ok(super::observe::actual_oam(&oam))
 }
 
-fn shot_pictures(rom: Lorom<'_>, flight: u16) -> Result<Vec<ShotPicture>, Outcome> {
-    let mut pictures = Vec::from([flight]);
-    for number in 0..6_u16 {
-        let address = add_words(add_words(IMPACT, number.wrapping_mul(8)).value.get(), 2)
+fn puff_picture(rom: Lorom<'_>, frame: u16) -> Result<u16, Outcome> {
+    rom_word(
+        rom,
+        0x90,
+        add_words(
+            add_words(EXHAUST_START, frame.wrapping_mul(4)).value.get(),
+            2,
+        )
+        .value
+        .get(),
+    )
+}
+
+fn piece_attributes(rom: Lorom<'_>, flight: u16, piece: u16) -> Result<u16, Outcome> {
+    rom_word(
+        rom,
+        SPRITES,
+        add_words(add_words(flight, piece.wrapping_mul(5)).value.get(), 5)
             .value
-            .get();
-        let picture = rom_word(rom, SPRITES, address)?;
-        if !pictures.contains(&picture) {
-            pictures.push(picture);
-        }
-    }
-    pictures
-        .into_iter()
-        .map(|pointer| shot_picture(rom, pointer))
+            .get(),
+    )
+}
+
+fn shot_pictures(rom: Lorom<'_>, flight: u16) -> Result<Vec<ShotPicture>, Outcome> {
+    let pointers = std::iter::once(Ok(flight))
+        .chain((0..6_u16).map(|number| impact_picture(rom, number)))
+        .collect::<Result<Vec<u16>, Outcome>>()?;
+    pointers
+        .iter()
+        .enumerate()
+        .filter(|&(index, &pointer)| is_first_seen(&pointers, index, pointer))
+        .map(|(_, &pointer)| shot_picture(rom, pointer))
         .collect()
+}
+
+fn is_first_seen(pointers: &[u16], index: usize, pointer: u16) -> bool {
+    pointers.iter().position(|&other| other == pointer) == Some(index)
+}
+
+fn impact_picture(rom: Lorom<'_>, number: u16) -> Result<u16, Outcome> {
+    let address = add_words(add_words(IMPACT, number.wrapping_mul(8)).value.get(), 2)
+        .value
+        .get();
+    rom_word(rom, SPRITES, address)
 }
 
 fn shot_picture(rom: Lorom<'_>, pointer: u16) -> Result<ShotPicture, Outcome> {
