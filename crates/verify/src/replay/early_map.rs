@@ -47,6 +47,54 @@ pub(crate) struct Expectations {
 
 const EARLY_FIELDS: usize = 4;
 
+fn check_alignment(
+    window: &Window<'_>,
+    captured: &Expected,
+    carried: &Carried,
+) -> Result<(), Outcome> {
+    let &carry_cut = window.cuts.start();
+    let &map_cut = window.cuts.end();
+    let [first, second] = &captured.opportunity;
+    if captured.format != "scoped-movement-map-expected-v1"
+        || captured.row != window.row
+        || captured.required_carried_owner_cut != carry_cut
+        || captured.second_consumer_cut != map_cut
+        || first.end_cut != carry_cut
+        || second.end_cut != map_cut
+        || second.carried.is_some()
+        || carried.complete_movement_appearance_camera_expected_source_cut != carry_cut
+    {
+        Err(data_failure(
+            None,
+            "early Map expected opportunity alignment",
+        ))
+    } else {
+        Ok(())
+    }
+}
+
+fn check_carry(
+    movement: &player::movement::Samus,
+    carried: &Carried,
+    carry_cut: u64,
+) -> Result<(), Outcome> {
+    let [x, y] = carried.late_whole;
+    let [sub_x, sub_y] = carried.late_fraction;
+    if movement.position
+        == (Pair {
+            x: types::fixed(Wrapping(x), sub_x),
+            y: types::fixed(Wrapping(y), sub_y),
+        })
+    {
+        Ok(())
+    } else {
+        Err(data_failure(
+            Some(carry_cut),
+            "early Map independent carry alignment",
+        ))
+    }
+}
+
 impl Expectations {
     pub(crate) fn for_played(
         file: &FixtureFile,
@@ -54,7 +102,8 @@ impl Expectations {
         sources: &Sources,
         content: &ordinary::Content,
     ) -> Result<Self, Outcome> {
-        let mut cache = super::row_cache(sources, window.row, *window.cuts.end())?;
+        let &last = window.cuts.end();
+        let mut cache = super::row_cache(sources, window.row, last)?;
         Self::load(window, file.read(&sources.native)?, &mut cache, content)
     }
 
@@ -87,47 +136,17 @@ impl Expectations {
         content: &ordinary::Content,
     ) -> Result<Self, Outcome> {
         let &carry_cut = window.cuts.start();
-        let &map_cut = window.cuts.end();
-        let [first, second] = &captured.opportunity;
+        let [first, _] = &captured.opportunity;
         let Some(carried) = &first.carried else {
             return Err(data_failure(
                 Some(carry_cut),
                 "early Map carry record locator",
             ));
         };
-        if captured.format != "scoped-movement-map-expected-v1"
-            || captured.row != window.row
-            || captured.required_carried_owner_cut != carry_cut
-            || captured.second_consumer_cut != map_cut
-            || first.end_cut != carry_cut
-            || second.end_cut != map_cut
-            || second.carried.is_some()
-            || carried.complete_movement_appearance_camera_expected_source_cut != carry_cut
-        {
-            Err(data_failure(
-                None,
-                "early Map expected opportunity alignment",
-            ))
-        } else {
-            Ok(())
-        }?;
+        check_alignment(window, &captured, carried)?;
         let record = record(cache, carry_cut)?;
         let movement = movement::seed(&record.wram)?;
-        let [x, y] = carried.late_whole;
-        let [sub_x, sub_y] = carried.late_fraction;
-        if movement.position
-            == (Pair {
-                x: types::fixed(Wrapping(x), sub_x),
-                y: types::fixed(Wrapping(y), sub_y),
-            })
-        {
-            Ok(())
-        } else {
-            Err(data_failure(
-                Some(carry_cut),
-                "early Map independent carry alignment",
-            ))
-        }?;
+        check_carry(&movement, carried, carry_cut)?;
         let drawn = appearance::running_animation(&record.wram, &content.appearance)?;
         let camera = camera::seed(&record.wram)?;
         let carry = carry(
