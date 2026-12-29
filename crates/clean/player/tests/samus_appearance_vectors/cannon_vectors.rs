@@ -408,6 +408,11 @@ fn strict_cannon_parser_rejects_unknown_fields_and_names() {
         None,
         "an unknown item: {refused}"
     );
+}
+
+#[test]
+fn the_vector_file_refuses_an_unknown_key() {
+    let refused = "expected the parser to refuse it";
     assert_eq!(
         toml::from_str::<VectorFile>(&format!(
             "unknown=1\n{}",
