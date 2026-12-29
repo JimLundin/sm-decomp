@@ -7,8 +7,9 @@ use crate::{
 use player::pose::{Body, LandedFrom, Turn};
 use serde::{Deserialize, Serialize};
 use tilemap::{
-    DoorContact, DoorExit, DoorExits, DoorLeads, DoorRefusal, MissingShape, MotionRefusal,
-    PackedSlope, PackedSlopes, RoomCells, RoomContent, RoomWorld, SlopeRefusal, SlopeShapes,
+    DoorContact, DoorExit, DoorExits, DoorLeads, DoorRefusal, DoorStamp, MissingShape,
+    MotionRefusal, PackedSlope, PackedSlopes, RoomCells, RoomContent, RoomWorld, SlopeRefusal,
+    SlopeShapes,
 };
 use types::room_cell::{
     CellKind, DoorPlace, Mark, RoomCell, RoomMarkFlag, ShapeNumber, SlopeMark, TerrainGeometry,
@@ -85,6 +86,13 @@ struct PlacementRow {
 }
 
 impl PlacementRow {
+    fn stamp(&self, at: VectorPoint<u16>) -> DoorStamp {
+        DoorStamp {
+            door: self.key,
+            at: at.pair(),
+        }
+    }
+
     fn declaration(&self) -> DoorExit {
         DoorExit {
             key: self.key,
@@ -329,7 +337,7 @@ impl DoorsRow {
         let mut cells = empty(self.size);
         let footprints = self
             .placements()
-            .flat_map(|row| row.footprint.iter().copied().map(|at| (row.key, at.pair())));
+            .flat_map(|row| row.footprint.iter().copied().map(|at| row.stamp(at)));
         cells.place_doors(footprints).unwrap();
         cells
     }

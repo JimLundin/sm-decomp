@@ -8,11 +8,11 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use sound::{CueId, EffectOccasion, EffectOffer};
 use tilemap::{
-    Answer, Becomes, Blocks, Direction, DoorExit, DoorExits, DoorLeads, DoorRefusal, DuplicateDoor,
-    Family, Frame, Meeting, OtherParts, OwnStep, PLACE_COUNT, PackedSlope, PatternCell,
-    PatternLine, Place, PlaceNumber, Placement, Places, Reaction, Refused, Report, Request,
-    RoomCells, RoomContent, Rules, Run, Running, SCREEN_COUNT, ScreenChange, Screens, ScreensSize,
-    Script, ScrollReaction, State, SurfaceDepth, Touched, View,
+    Answer, Becomes, Blocks, Direction, DoorExit, DoorExits, DoorLeads, DoorRefusal, DoorStamp,
+    DuplicateDoor, Family, Frame, Meeting, OtherParts, OwnStep, PLACE_COUNT, PackedSlope,
+    PatternCell, PatternLine, Place, PlaceNumber, Placement, Places, Reaction, Refused, Report,
+    Request, RoomCells, RoomContent, Rules, Run, Running, SCREEN_COUNT, ScreenChange, Screens,
+    ScreensSize, Script, ScrollReaction, State, SurfaceDepth, Touched, View,
 };
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex, Times};
 use types::room_cell::{
@@ -287,7 +287,16 @@ fn a_late_placement_refusal_leaves_the_entire_batch_unchanged() {
     let outside = Cell { x: 2, y: 0 };
     let place = DoorPlace(128);
     assert_eq!(
-        cells.place_doors([(place, inside), (place, outside)]),
+        cells.place_doors([
+            DoorStamp {
+                door: place,
+                at: inside,
+            },
+            DoorStamp {
+                door: place,
+                at: outside,
+            },
+        ]),
         Err(DoorRefusal::Outside(outside))
     );
     assert_eq!(cells, original);
