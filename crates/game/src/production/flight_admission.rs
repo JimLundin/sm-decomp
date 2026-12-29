@@ -218,9 +218,13 @@ impl CheckpointContent {
         let mut next_clock = *clock;
         let report = journey
             .step(
-                (&mut next_clock, &mut opening),
+                flight::FlightWork {
+                    clock: &mut next_clock,
+                    opening: &mut opening,
+                    scene: &self.flight,
+                    bank: &self.bank,
+                },
                 cut,
-                (&self.flight, &self.bank),
             )
             .map_err(AdvanceFault::Journey)?;
         let candidate = self.next_cartridge(

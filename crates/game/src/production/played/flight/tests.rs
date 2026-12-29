@@ -1,4 +1,4 @@
-use super::{Fault, Journey, Stage, State, WorkStart};
+use super::{Fault, FlightWork, Journey, Stage, State, WorkStart};
 use crate::production::flight_admission::Cut;
 use flow::modes::{MusicLoadTiming, OpeningMusicState};
 use render::budget;
@@ -82,7 +82,15 @@ fn the_setup_reports_music_requests_in_order() {
     let mut opening = OpeningMusicState::POWER_ON;
     let mut step = |end| {
         journey
-            .step((&mut frame, &mut opening), end, (&scene, &bank))
+            .step(
+                FlightWork {
+                    clock: &mut frame,
+                    opening: &mut opening,
+                    scene: &scene,
+                    bank: &bank,
+                },
+                end,
+            )
             .unwrap()
             .scene
     };
@@ -115,9 +123,13 @@ fn a_lagged_frame_opens_the_pass_without_advancing_the_flight() {
     let mut opening = OpeningMusicState::POWER_ON;
     let bank = data::assets::music::bank().unwrap();
     let report = journey.step(
-        (&mut frame, &mut opening),
+        FlightWork {
+            clock: &mut frame,
+            opening: &mut opening,
+            scene: &authored_flight(),
+            bank: &bank,
+        },
         cut(FrameEnd::NoneFinished),
-        (&authored_flight(), &bank),
     );
     assert_eq!(report.unwrap().scene, None);
     assert_eq!(journey.stage, Stage::Flight(State::begins()));
@@ -131,8 +143,17 @@ fn the_flight_plays_to_its_end_and_then_hands_on() {
     let scene = authored_flight();
     let bank = data::assets::music::bank().unwrap();
     let mut opening = OpeningMusicState::POWER_ON;
-    let mut step =
-        |current: &mut Journey, end| current.step((&mut frame, &mut opening), end, (&scene, &bank));
+    let mut step = |current: &mut Journey, end| {
+        current.step(
+            FlightWork {
+                clock: &mut frame,
+                opening: &mut opening,
+                scene: &scene,
+                bank: &bank,
+            },
+            end,
+        )
+    };
     let brightness = (1..1000)
         .map(|_| step(&mut journey, finished()).unwrap().scene.unwrap())
         .find(scenes::flight::FlightReport::has_arrived)
