@@ -310,19 +310,20 @@ impl super::State {
         content: &Content,
         display: super::RoomDisplay,
     ) -> Result<(), Fault> {
-        if !self.station.has_shaft_overlay() {
-            return Ok(());
+        if self.station.has_shaft_overlay() {
+            let overlay = &content
+                .graphics
+                .as_ref()
+                .ok_or(Fault::ArrivalGraphics)?
+                .shaft
+                .overlay;
+            room_video
+                .queue_objects(&ObjectUpload::ShaftOverlay(overlay))
+                .ok_or(Fault::ArrivalGraphics)?;
+            room_video.publish_room(None, display).map(|_| ())
+        } else {
+            Ok(())
         }
-        let overlay = &content
-            .graphics
-            .as_ref()
-            .ok_or(Fault::ArrivalGraphics)?
-            .shaft
-            .overlay;
-        room_video
-            .queue_objects(&ObjectUpload::ShaftOverlay(overlay))
-            .ok_or(Fault::ArrivalGraphics)?;
-        room_video.publish_room(None, display).map(|_| ())
     }
 }
 
