@@ -471,7 +471,7 @@ fn stage_of(name: &str, hold: Option<u16>, dark: Option<u8>) -> Result<Explosion
     }
 }
 
-fn stage_name(stage: ExplosionStage) -> &'static str {
+fn stage_name(stage: ExplosionStage) -> String {
     match stage {
         ExplosionStage::Pending(_) => "Pending",
         ExplosionStage::WaitingForMusic => "WaitingForMusic",
@@ -482,6 +482,7 @@ fn stage_name(stage: ExplosionStage) -> &'static str {
         ExplosionStage::Dimming => "Dimming",
         ExplosionStage::Complete => "Complete",
     }
+    .to_owned()
 }
 
 fn hold_of(stage: ExplosionStage) -> u16 {
@@ -1013,7 +1014,7 @@ fn check_after(
 ) {
     let after = &vector.after;
     if let Some(stage) = &after.stage {
-        gaps.check("stage", &stage.as_str(), &stage_name(state.stage));
+        gaps.check("stage", stage, &stage_name(state.stage));
     }
     if let Some(dark) = after.dark {
         gaps.check("dark", &Some(dark), &dark_of(state.stage));
@@ -1687,7 +1688,7 @@ fn check_carries(
 
 fn check_scene(gaps: &mut Mismatches, after: &EntryAfter, scene: &ExplosionState) {
     if let Some(stage) = &after.stage {
-        gaps.check("stage", &stage.as_str(), &stage_name(scene.stage));
+        gaps.check("stage", stage, &stage_name(scene.stage));
     }
     if let Some(dark) = after.dark {
         gaps.check("dark", &Some(dark), &dark_of(scene.stage));
