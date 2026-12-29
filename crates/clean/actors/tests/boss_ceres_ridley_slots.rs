@@ -57,7 +57,8 @@ use actors::warning::text::{WarningEnglishCell, WarningEnglishProgram, WarningTe
 use actors::warning::{WarningInputs, WarningStroke, WarningTurnMode, step_warning};
 use actors::{
     ActorFamily, Population, PopulationEntry, PopulationFrame, PopulationPlacement,
-    PopulationScope, SupplementaryActors, answer_population, take_population_turn,
+    PopulationScope, ScopedFrameStart, SupplementaryActors, answer_population,
+    take_population_turn,
 };
 use enum_map::{EnumMap, enum_map};
 use render::budget::Placing;
@@ -168,19 +169,19 @@ fn ridley_run(ridley: &CeresRidley, content: &RidleyContent, rules: &Rules) -> R
 
 fn isolated_room_turn(
     actors: &StationActors,
-    start: &FrameStart,
+    start: FrameStart,
     inputs: TurnInputs,
     rules: &Rules,
 ) -> Option<PopulationFrame> {
     take_population_turn(
         (actors, &SupplementaryActors::empty()),
-        (start, PopulationScope::Room),
+        ScopedFrameStart::room(start),
         inputs,
         rules,
     )
 }
 
-fn advance(actors: &mut StationActors, start: &FrameStart) -> PopulationFrame {
+fn advance(actors: &mut StationActors, start: FrameStart) -> PopulationFrame {
     let content = content();
     let rules = Rules::default();
     let ridley = actors
@@ -363,8 +364,8 @@ fn the_authored_calm_overlay_retains_its_anchor_and_lights_after_restore() {
     assert_eq!(overlay.phase, ShaftOverlayPhase::Opening);
     assert_eq!(overlay.anchor, PLACE);
     let mut resumed = restore(&live);
-    let opening = advance(&mut live, &start());
-    assert_eq!(advance(&mut resumed, &start()), opening);
+    let opening = advance(&mut live, start());
+    assert_eq!(advance(&mut resumed, start()), opening);
     let turn = opening.overlay.unwrap();
     assert_eq!(
         turn.figure,
@@ -383,7 +384,7 @@ fn the_authored_calm_overlay_retains_its_anchor_and_lights_after_restore() {
 #[test]
 fn a_lights_only_head_steps_its_lights() {
     let mut actors = StationActors::new(roster(Some(head(&HeadActor::Lights)), 0)).unwrap();
-    let turn = advance(&mut actors, &start()).overlay.unwrap();
+    let turn = advance(&mut actors, start()).overlay.unwrap();
     assert_eq!(turn.figure, None);
     assert_eq!(turn.lights.unwrap().beacon.map(BeaconStep::place), Some(0));
     assert_eq!(turn.burst, None);
@@ -536,7 +537,7 @@ fn an_unadmitted_roster_is_refused_by_name() {
 fn the_walls_join_together_when_two_slots_are_free() {
     let occupants = STATION_SLOTS - 2;
     let mut actors = coasting_roster(occupants);
-    let first = advance(&mut actors, &start());
+    let first = advance(&mut actors, start());
     assert_eq!(
         turns(&first),
         ascending(occupants),
@@ -551,7 +552,7 @@ fn the_walls_join_together_when_two_slots_are_free() {
             (slot(31), &StationActor::Room(RoomActor::Door(pair.right))),
         ]
     );
-    let next = advance(&mut actors, &start());
+    let next = advance(&mut actors, start());
     assert_eq!(turns(&next), ascending(STATION_SLOTS));
 }
 
@@ -559,7 +560,7 @@ fn the_walls_join_together_when_two_slots_are_free() {
 fn neither_wall_joins_when_one_slot_is_free() {
     let occupants = STATION_SLOTS - 1;
     let mut actors = coasting_roster(occupants);
-    let frame = advance(&mut actors, &start()).station;
+    let frame = advance(&mut actors, start()).station;
     assert_eq!(frame.turns.first().and_then(ActorTurn::placed), None);
     assert_eq!(frame.goal, None);
     assert_eq!(actors.occupied().count(), occupants);
@@ -603,8 +604,8 @@ fn wall_arrival_and_the_next_warning_turn_agree_through_restore() {
 fn check_wall_arrival(WallArrivalCase { count, admitted }: WallArrivalCase) {
     let mut live = coasting_roster(count);
     let mut resumed = restore(&live);
-    let frame = advance(&mut live, &start());
-    assert_eq!(advance(&mut resumed, &start()), frame);
+    let frame = advance(&mut live, start());
+    assert_eq!(advance(&mut resumed, start()), frame);
     assert_eq!(resumed, live);
     assert_eq!(frame.station.turns.len(), count);
     assert_eq!(
@@ -627,7 +628,7 @@ fn return_flyby(actors: &mut StationActors) {
             turn: FlybyTurn(1),
             beats: FlybyBeats::START,
         }));
-    let _ = advance(actors, &start());
+    let _ = advance(actors, start());
     assert_eq!(
         actors.ridley().unwrap().phase,
         RidleyPhase::Getaway(GetawayState::WarningReady)
@@ -647,7 +648,7 @@ fn check_warning_arrival(
 ) {
     let mut restored = restore(&live);
     let &last = live.ridley().unwrap();
-    let expected = advance(&mut live, &start());
+    let expected = advance(&mut live, start());
     assert_eq!(live.warning(), Some(WarningState::ready()));
     assert_eq!(live.last_ridley(), Some(&last));
     assert_eq!(
@@ -659,7 +660,7 @@ fn check_warning_arrival(
         })
     );
     for actors in [&mut resumed, &mut restored] {
-        assert_eq!(advance(actors, &start()), expected);
+        assert_eq!(advance(actors, start()), expected);
         assert_eq!(*actors, live);
     }
 }
@@ -722,17 +723,17 @@ fn a_mixed_population_combines_starting_boxes_only_on_an_ordinary_room_turn() {
     let run = |start, scope| {
         take_population_turn(
             (&placed.actors, &placed.supplementary),
-            (start, scope),
+            ScopedFrameStart { start, scope },
             content.inputs(&placed.actors, None, Stage::Calm),
             &Rules::default(),
         )
         .unwrap()
     };
 
-    let room = run(&ordinary, PopulationScope::Room);
+    let room = run(ordinary, PopulationScope::Room);
     check_room_turn(&room, &placed);
 
-    let during_passage = run(&passage, PopulationScope::Room);
+    let during_passage = run(passage, PopulationScope::Room);
     assert_eq!(during_passage.blocking, during_passage.station.blocking);
     assert_eq!(during_passage.sound_offers.turns, []);
     assert_eq!(
@@ -740,7 +741,7 @@ fn a_mixed_population_combines_starting_boxes_only_on_an_ordinary_room_turn() {
         Some(&placed.supplementary)
     );
 
-    let flyby = run(&ordinary, PopulationScope::RidleyFlyby);
+    let flyby = run(ordinary, PopulationScope::RidleyFlyby);
     assert_eq!(flyby.station, room.station);
     assert_eq!(flyby.blocking, flyby.station.blocking);
     assert_eq!(flyby.sound_offers.turns, []);
@@ -757,7 +758,7 @@ fn vent_turns_use_their_slots_among_other_actors() {
         StationActor::Room(RoomActor::MountedVent(MOUNTED)),
     ]))
     .unwrap();
-    let frame = advance(&mut actors, &start());
+    let frame = advance(&mut actors, start());
     assert_eq!(turns(&frame), ascending(5));
     let slots = Vec::from_iter(
         frame
@@ -809,7 +810,7 @@ fn the_warning_takes_his_slot_and_its_turn_and_keeps_the_others() {
         }),
         ..calm
     };
-    let frame = isolated_room_turn(&actors, &start(), inputs, &Rules::default()).unwrap();
+    let frame = isolated_room_turn(&actors, start(), inputs, &Rules::default()).unwrap();
     assert_eq!(turns(&frame), ascending(3));
     check_warning_roster(&frame, &returned, next);
 }
@@ -899,8 +900,8 @@ fn a_restored_roster_continues_as_the_saved_one_would() {
             toml::from_str(&toml::to_string(&roster).unwrap()).unwrap();
         for _ in 0..2 {
             assert_eq!(
-                advance(&mut restored, &start()),
-                advance(&mut kept, &start()),
+                advance(&mut restored, start()),
+                advance(&mut kept, start()),
                 "{roster:?}"
             );
             assert_eq!(restored, kept, "{roster:?}");
@@ -1062,7 +1063,7 @@ fn incomplete_turn_inputs_leave_all_slots_untouched() {
         ..content.escape_inputs(&actors)
     };
     assert_eq!(
-        isolated_room_turn(&actors, &start(), inputs, &Rules::default()),
+        isolated_room_turn(&actors, start(), inputs, &Rules::default()),
         None,
         "the isolated room turn is refused"
     );
@@ -1085,7 +1086,7 @@ fn the_overlay_burst_changes_the_following_door_shake() {
         drawn: 0x100,
         ..content.escape_inputs(&actors)
     };
-    let run = |population| isolated_room_turn(population, &start, inputs, &rules).unwrap();
+    let run = |population| isolated_room_turn(population, start, inputs, &rules).unwrap();
     let opening = run(&actors);
     assert_eq!(opening.station.random, 0);
     assert_eq!(
@@ -1134,7 +1135,7 @@ fn the_first_steam_touch_wins_in_slot_order() {
         }),
         ..calm
     };
-    let frame = isolated_room_turn(&actors, &start, inputs, &Rules::default()).unwrap();
+    let frame = isolated_room_turn(&actors, start, inputs, &Rules::default()).unwrap();
     assert_eq!(
         frame.station.hit.map(|hit| (hit.by, hit.worth)),
         Some((slot(0), 0))
@@ -1282,7 +1283,7 @@ fn invalid_turns(turns: &[ActorTurn]) -> [Vec<ActorTurn>; 2] {
 }
 
 fn check_mounted_pictures(mut actors: StationActors, content: &VentContent) {
-    let mut frame = advance(&mut actors, &start());
+    let mut frame = advance(&mut actors, start());
     let overlay = (frame.overlay.unwrap(), 0);
     let draw_camera = Pair {
         x: PLACE.x - Wrapping(200),
@@ -1403,13 +1404,13 @@ fn shaft_and_door_offers_precede_shutter_even_when_the_burst_is_culled() {
     let run = |population, supplementary, start| {
         take_population_turn(
             (population, supplementary),
-            (start, PopulationScope::Room),
+            ScopedFrameStart::room(start),
             content.escape_inputs(population),
             &Rules::default(),
         )
         .unwrap()
     };
-    let room = run(&actors, &placed.supplementary, &ordinary);
+    let room = run(&actors, &placed.supplementary, ordinary);
     assert_eq!(room.sound_offers.turns, [shaft, door, shutter]);
     assert_eq!(room.station.door_runs()[0].sounds, [door]);
 
@@ -1417,17 +1418,13 @@ fn shaft_and_door_offers_precede_shutter_even_when_the_burst_is_culled() {
     assert_eq!(room.sound_offers.turns, [shaft, door, shutter]);
 
     let passage = start();
-    let during_passage = run(&actors, &placed.supplementary, &passage);
+    let during_passage = run(&actors, &placed.supplementary, passage);
     assert_eq!(during_passage.sound_offers.turns, [shaft, door]);
     assert_eq!(
         during_passage.supplementary.as_ref(),
         Some(&placed.supplementary),
     );
-    let afterwards = run(
-        &room.actors,
-        room.supplementary.as_ref().unwrap(),
-        &ordinary,
-    );
+    let afterwards = run(&room.actors, room.supplementary.as_ref().unwrap(), ordinary);
     assert_eq!(afterwards.sound_offers.turns, []);
 }
 
@@ -1491,7 +1488,7 @@ fn check_offer_case(case: &RidleyOfferCase, baby: Baby, content: &RidleyContent,
     let actors = StationActors::new(roster(Some(head(&HeadActor::Ridley(with_baby))), 0)).unwrap();
     let fixture = ShaftTurnContent::reference();
     let inputs = fixture.inputs(&actors, Some(&run), Stage::Escape);
-    let frame = isolated_room_turn(&actors, &start(), inputs, rules).unwrap();
+    let frame = isolated_room_turn(&actors, start(), inputs, rules).unwrap();
     let turn_cry = if opportunity == RoomLayerOrder::Before {
         Some(cry)
     } else {
@@ -1591,7 +1588,7 @@ fn check_stroke_turn(actors: &StationActors, next: WarningState, stroke: Option<
         }),
         ..content.escape_inputs(actors)
     };
-    let frame = isolated_room_turn(actors, &start(), turns, &Rules::default()).unwrap();
+    let frame = isolated_room_turn(actors, start(), turns, &Rules::default()).unwrap();
     assert_eq!(frame.actors.warning(), Some(next));
     assert_eq!(
         frame.sound_offers.turns,
@@ -1656,11 +1653,11 @@ fn the_first_flyby_picture_publishes_stage_and_offer() {
         ..ridley()
     };
     let mut actors = StationActors::new(roster(Some(head(&HeadActor::Ridley(ready))), 0)).unwrap();
-    let first = advance(&mut actors, &start());
+    let first = advance(&mut actors, start());
     assert_eq!(
         first.sound_offers.late_room,
         [EffectOffer::usual(CueId::RidleyGetaway)]
     );
     assert_eq!(first.station.progress.stage, Stage::Getaway);
-    assert_eq!(advance(&mut actors, &start()).sound_offers.late_room, []);
+    assert_eq!(advance(&mut actors, start()).sound_offers.late_room, []);
 }

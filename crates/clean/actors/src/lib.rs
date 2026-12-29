@@ -20,4 +20,4 @@ pub use population::exchange::{
 };
 pub use population::placing::{PopulationPlacement, answer_population};
 pub use population::supplementary::{SupplementaryActor, SupplementaryActors, SupplementaryTurn};
-pub use population::{PopulationFrame, PopulationScope, take_population_turn};
+pub use population::{PopulationFrame, PopulationScope, ScopedFrameStart, take_population_turn};

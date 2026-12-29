@@ -11,7 +11,7 @@ use actors::population::roster::{FrameStart, HerPresence, StationProgress};
 use actors::shaft::overlay::OverlayProgram;
 use actors::shaft::picture::FigureId;
 use actors::slots::Slot;
-use actors::{PopulationFrame, PopulationScope, SupplementaryActors, take_population_turn};
+use actors::{PopulationFrame, ScopedFrameStart, SupplementaryActors, take_population_turn};
 use serde::Deserialize;
 use sound::{CueId, EffectOccasion, EffectOffer};
 use types::program::Frames;
@@ -226,7 +226,7 @@ impl StationEffectVector {
             .map(|ridley| ridley.run(opening, setup));
         let turn = take_population_turn(
             (actors, &SupplementaryActors::empty()),
-            (&start, PopulationScope::Room),
+            ScopedFrameStart::room(start),
             TurnInputs {
                 ridley: boss_turn.as_ref(),
                 ridley_content: content,

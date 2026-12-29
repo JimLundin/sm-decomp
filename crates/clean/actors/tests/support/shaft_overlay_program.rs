@@ -20,7 +20,7 @@ use actors::shaft::picture::{
 };
 use actors::shaft::{ActorPictures, ShaftDrawViews};
 use actors::{
-    ActorFamily, Population, PopulationEntry, PopulationFrame, PopulationScope,
+    ActorFamily, Population, PopulationEntry, PopulationFrame, ScopedFrameStart,
     SupplementaryActors, answer_population, take_population_turn,
 };
 use collision::DoorContact;
@@ -547,7 +547,7 @@ fn turn(row: &OverlayRow, actors: &mut StationActors, trace: &OverlayTrace) -> T
         shake_frames_left: 0,
         random: 0,
     };
-    let frame = take_turn(row, actors, &start, trace);
+    let frame = take_turn(row, actors, start, trace);
     let drawn: Vec<u16> = frame
         .station
         .turns
@@ -581,7 +581,7 @@ fn turn(row: &OverlayRow, actors: &mut StationActors, trace: &OverlayTrace) -> T
 fn take_turn(
     row: &OverlayRow,
     actors: &StationActors,
-    start: &FrameStart,
+    start: FrameStart,
     trace: &OverlayTrace,
 ) -> PopulationFrame {
     let vent_content = crate::vent_fixture::vent_content();
@@ -608,7 +608,7 @@ fn take_turn(
     };
     take_population_turn(
         (actors, &SupplementaryActors::empty()),
-        (start, PopulationScope::Room),
+        ScopedFrameStart::room(start),
         inputs,
         &Rules::default(),
     )

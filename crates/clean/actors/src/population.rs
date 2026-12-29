@@ -40,6 +40,22 @@ pub enum PopulationScope {
     RidleyFlyby,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ScopedFrameStart {
+    pub start: FrameStart,
+    pub scope: PopulationScope,
+}
+
+impl ScopedFrameStart {
+    #[must_use]
+    pub const fn room(start: FrameStart) -> Self {
+        Self {
+            start,
+            scope: PopulationScope::Room,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct TurnInputs<'a> {
     pub ridley: Option<&'a RidleyRun>,
@@ -77,7 +93,7 @@ pub struct PopulationFrame {
 #[must_use]
 pub fn take_population_turn(
     (actors, supplementary): (&StationActors, &SupplementaryActors),
-    (start, scope): (&FrameStart, PopulationScope),
+    ScopedFrameStart { start, scope }: ScopedFrameStart,
     inputs: TurnInputs<'_>,
     rules: &Rules,
 ) -> Option<PopulationFrame> {
@@ -90,7 +106,7 @@ pub fn take_population_turn(
         actors: updated_actors,
         frame: station,
     } = actors.take_turns(
-        start,
+        &start,
         DoorRules {
             rules,
             program: turns.inputs.door_program,
