@@ -464,23 +464,19 @@ impl CartridgeWitness {
         Ok(Self { selected, started })
     }
 
-    pub(crate) fn compare(
-        &self,
-        (cartridge, format): (&Cartridge, &Format),
-        (record, cut): (&FrameRecord, u64),
-    ) -> Result<(), Outcome> {
+    pub(crate) fn compare_selection(&self, cartridge: &Cartridge, cut: u64) -> Result<(), Outcome> {
         if cartridge.state.active != self.selected || cartridge.started() != Some(&self.started) {
             Err(Outcome::Difference {
                 cut,
                 field: "save-files.selected-file".into(),
             })
         } else {
-            compare_battery(cartridge, format, record, cut)
+            Ok(())
         }
     }
 }
 
-fn compare_battery(
+pub(crate) fn compare_battery(
     cartridge: &Cartridge,
     format: &Format,
     record: &FrameRecord,
