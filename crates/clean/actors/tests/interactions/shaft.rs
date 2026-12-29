@@ -633,7 +633,7 @@ fn check_picture(vector: &Vector, mut requests: Vec<ShaftContribution<Picture>>)
         OverlayVisit::Visited,
         ElevatorAtStart::Unlocked,
     );
-    let composed = opportunity.compose(requests.into_iter().chain(body));
+    let composed = opportunity.compose(Vec::from_iter(requests.into_iter().chain(body)));
     assert_ne!(
         composed,
         ShaftPicture::Hold,
@@ -739,6 +739,7 @@ pub(crate) fn run(vector: &Vector) {
                 displacement(vector.effect_shake.unwrap_or_default()),
                 &clips,
             )
+            .into_iter()
             .map(sprite_contribution),
         );
     }

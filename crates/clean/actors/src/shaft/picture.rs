@@ -283,10 +283,7 @@ impl ShaftPictureOpportunity {
     }
 
     #[must_use]
-    pub fn compose<T, H>(
-        self,
-        contributions: impl IntoIterator<Item = ShaftContribution<T, H>>,
-    ) -> ShaftPicture<T, H> {
+    pub fn compose<T, H>(self, contributions: Vec<ShaftContribution<T, H>>) -> ShaftPicture<T, H> {
         let Self::Prepare(preparation) = self else {
             return ShaftPicture::Hold;
         };
@@ -305,7 +302,7 @@ impl ShaftPreparation {
     #[must_use]
     pub fn compose<T, H>(
         self,
-        contributions: impl IntoIterator<Item = ShaftContribution<T, H>>,
+        contributions: Vec<ShaftContribution<T, H>>,
     ) -> Vec<ShaftContribution<T, H>> {
         let mut ordered = Vec::from_iter(
             contributions

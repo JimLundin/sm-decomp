@@ -376,7 +376,11 @@ impl OverlayTrace {
             );
             row.check_figure(overlay.figure(&self.program));
             row.check_turn(observation);
-            let doors: Vec<DoorVariant> = current.doors().map(|door| door.variant).collect();
+            let doors: Vec<DoorVariant> = current
+                .doors()
+                .into_iter()
+                .map(|door| door.variant)
+                .collect();
             assert_eq!(
                 doors,
                 row.door
@@ -496,7 +500,7 @@ fn place(row: &OverlayRow, trace: &OverlayTrace) -> StationActors {
 
 fn check_placed_door(actors: &StationActors, row: &OverlayRow, trace: &OverlayTrace) {
     let doors = &trace.door_program;
-    let &placed = actors.doors().next().unwrap();
+    let &placed = actors.doors().into_iter().next().unwrap();
     let rules = Rules::default();
     assert_eq!(placed.presentation(doors).unwrap().phase, Phase::Placed);
     assert_eq!(
@@ -505,7 +509,7 @@ fn check_placed_door(actors: &StationActors, row: &OverlayRow, trace: &OverlayTr
     );
     let mut initial_actors = actors.clone();
     let _ = turn(row, &mut initial_actors, trace);
-    let &door = initial_actors.doors().next().unwrap();
+    let &door = initial_actors.doors().into_iter().next().unwrap();
     let show = door.presentation(doors).unwrap();
     match row.placed_door.unwrap() {
         DoorName::LeftDoor => {
@@ -557,7 +561,7 @@ fn turn(row: &OverlayRow, actors: &mut StationActors, trace: &OverlayTrace) -> T
     assert_eq!(drawn, row.drawn.into_iter().collect::<Vec<_>>());
     assert_eq!(frame.station.random, row.drawn.unwrap_or(start.random));
     assert_eq!(frame.station.hit, None);
-    assert_eq!(frame.blocking.len(), actors.doors().count());
+    assert_eq!(frame.blocking.len(), actors.doors().len());
     let offer = frame.overlay.unwrap();
     assert_eq!(
         offer.figure,

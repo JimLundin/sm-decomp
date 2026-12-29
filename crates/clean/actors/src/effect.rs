@@ -133,14 +133,20 @@ impl EffectSlots {
     pub fn admitted_by(&self, clips: &EffectClips) -> bool {
         self.0
             .occupied()
+            .into_iter()
             .all(|(_, effect)| clips[effect.burst.kind].can_admit(effect.cursor))
     }
 
     pub fn accept(&mut self, bursts: &[Burst]) {
-        self.0.place(bursts.iter().map(|&burst| ActiveEffect {
-            burst,
-            cursor: clip::START,
-        }));
+        self.0.place(
+            bursts
+                .iter()
+                .map(|&burst| ActiveEffect {
+                    burst,
+                    cursor: clip::START,
+                })
+                .collect(),
+        );
     }
 
     pub fn advance(&mut self, view: PreScrollView, clips: &EffectClips) {
@@ -148,17 +154,20 @@ impl EffectSlots {
             .take_turns(|_, effect| Turned::alone(effect.advance(view, &clips[effect.burst.kind])));
     }
 
+    #[must_use]
     pub fn pictures(
         &self,
         view: DrawView,
         shake: Displacement,
         clips: &EffectClips,
-    ) -> impl Iterator<Item = FigureRequest> {
+    ) -> Vec<FigureRequest> {
         let place = move |centre| view.on_screen(centre) + shake;
         self.0
             .occupied()
+            .into_iter()
             .rev()
             .filter_map(move |(at, effect)| effect.picture(at, place(effect.burst.centre), clips))
             .filter(|request| request.origin.is_in_picture())
+            .collect()
     }
 }

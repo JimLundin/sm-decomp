@@ -34,17 +34,17 @@ impl Slot {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Turned<T, A> {
+pub struct Turned<T> {
     pub stays: Option<T>,
-    pub arrivals: A,
+    pub arrivals: Vec<T>,
 }
 
-impl<T> Turned<T, [T; 0]> {
+impl<T> Turned<T> {
     #[must_use]
     pub const fn alone(stays: Option<T>) -> Self {
         Self {
             stays,
-            arrivals: [],
+            arrivals: Vec::new(),
         }
     }
 }
@@ -75,7 +75,11 @@ impl<T, const N: usize> Slots<T, N> {
     #[must_use]
     pub fn slot(ordinal: u8) -> Option<Slot> {
         let () = Self::CAPACITY;
-        Self::slots().nth(usize::from(ordinal))
+        if usize::from(ordinal) < N {
+            Some(Slot(ordinal))
+        } else {
+            None
+        }
     }
 
     #[must_use]
@@ -97,11 +101,16 @@ impl<T, const N: usize> Slots<T, N> {
         self.places.iter().filter(|place| place.is_none()).count()
     }
 
-    pub fn occupied(&self) -> impl DoubleEndedIterator<Item = (Slot, &T)> {
-        Self::slots().filter_map(|slot| Some((slot, self.get(slot)?)))
+    #[must_use]
+    pub fn occupied(&self) -> Vec<(Slot, &T)> {
+        self.places
+            .iter()
+            .enumerate()
+            .filter_map(|(index, place)| Some((Slot(u8::try_from(index).ok()?), place.as_ref()?)))
+            .collect()
     }
 
-    pub fn place(&mut self, arrivals: impl IntoIterator<Item = T>) {
+    pub fn place(&mut self, arrivals: Vec<T>) {
         let free = self.places.iter_mut().filter(|place| place.is_none());
         match self.family.placement {
             Placement::LowestFree => fill(free.collect(), arrivals),
@@ -109,21 +118,15 @@ impl<T, const N: usize> Slots<T, N> {
         }
     }
 
-    pub fn replace(&mut self, occupants: impl IntoIterator<Item = T>) {
+    pub fn replace(&mut self, occupants: Vec<T>) {
         self.places.fill_with(Option::default);
         self.place(occupants);
     }
 
-    pub fn take_turns<A: IntoIterator<Item = T>>(
-        &mut self,
-        mut turn: impl FnMut(Slot, T) -> Turned<T, A>,
-    ) {
-        let scheduled: [Option<Slot>; N] = {
-            let mut occupied = self.occupied().map(|(slot, _)| slot);
-            core::array::from_fn(|_| occupied.next())
-        };
+    pub fn take_turns(&mut self, mut turn: impl FnMut(Slot, T) -> Turned<T>) {
+        let scheduled: Vec<Slot> = self.occupied().into_iter().map(|(slot, _)| slot).collect();
         let order = self.family.turns;
-        let mut visits = scheduled.into_iter().flatten();
+        let mut visits = scheduled.into_iter();
         while let Some(slot) = match order {
             TurnOrder::Ascending => visits.next(),
             TurnOrder::Descending => visits.next_back(),
@@ -132,11 +135,7 @@ impl<T, const N: usize> Slots<T, N> {
         }
     }
 
-    fn visit_slot<A: IntoIterator<Item = T>>(
-        &mut self,
-        slot: Slot,
-        turn: &mut impl FnMut(Slot, T) -> Turned<T, A>,
-    ) {
+    fn visit_slot(&mut self, slot: Slot, turn: &mut impl FnMut(Slot, T) -> Turned<T>) {
         if let Some(place) = self.places.get_mut(slot.index())
             && let Some(occupant) = place.take()
         {
@@ -144,10 +143,6 @@ impl<T, const N: usize> Slots<T, N> {
             stay(place, stays);
             self.place(arrivals);
         }
-    }
-
-    fn slots() -> impl DoubleEndedIterator<Item = Slot> + ExactSizeIterator {
-        (0..=u8::MAX).take(N).map(Slot)
     }
 }
 
@@ -157,7 +152,7 @@ fn stay<T>(place: &mut Option<T>, stays: Option<T>) {
     }
 }
 
-fn fill<T>(free: Vec<&mut Option<T>>, arrivals: impl IntoIterator<Item = T>) {
+fn fill<T>(free: Vec<&mut Option<T>>, arrivals: Vec<T>) {
     let mut pending = arrivals.into_iter();
     for place in free {
         let Some(arrival) = pending.next() else {

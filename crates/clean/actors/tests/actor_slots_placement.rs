@@ -9,27 +9,21 @@ const fn family(placement: Placement) -> Family {
     }
 }
 
-fn counted(polls: &mut u32, names: &[&'static str]) -> impl Iterator<Item = &'static str> {
-    let mut unique_names = names.iter().copied();
-    std::iter::from_fn(move || {
-        *polls = polls.saturating_add(1);
-        unique_names.next()
-    })
-}
-
 #[test]
-fn a_full_pool_draws_no_arrival() {
+fn a_full_pool_places_no_arrival() {
     for placement in PLACEMENTS {
         let mut pool = Slots::restored(family(placement), [Some("old"), Some("older")]);
-        let mut polls = 0;
-        pool.place(counted(&mut polls, &["lost", "also lost"]));
-        assert_eq!(polls, 0, "{placement:?}");
-        assert_eq!(pool.places(), &[Some("old"), Some("older")]);
+        pool.place(Vec::from(["lost", "also lost"]));
+        assert_eq!(
+            pool.places(),
+            &[Some("old"), Some("older")],
+            "{placement:?}"
+        );
     }
 }
 
 #[test]
-fn filling_the_last_free_slot_ends_the_draws() {
+fn filling_the_last_free_slot_drops_the_rest() {
     for (placement, after) in [
         (
             Placement::LowestFree,
@@ -41,9 +35,7 @@ fn filling_the_last_free_slot_ends_the_draws() {
         ),
     ] {
         let mut pool = Slots::restored(family(placement), [None, Some("old"), None]);
-        let mut polls = 0;
-        pool.place(counted(&mut polls, &["first", "second", "lost"]));
-        assert_eq!(polls, 2, "{placement:?}");
+        pool.place(Vec::from(["first", "second", "lost"]));
         assert_eq!(pool.places(), &after, "{placement:?}");
     }
 }
@@ -55,9 +47,7 @@ fn arrivals_that_run_out_leave_the_rest_free() {
         (Placement::HighestFree, [None, None, Some("first")]),
     ] {
         let mut pool = Slots::new(family(placement));
-        let mut polls = 0;
-        pool.place(counted(&mut polls, &["first"]));
-        assert_eq!(polls, 2, "{placement:?}");
+        pool.place(Vec::from(["first"]));
         assert_eq!(pool.places(), &after, "{placement:?}");
     }
 }

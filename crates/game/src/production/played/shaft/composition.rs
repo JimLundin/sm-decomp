@@ -249,7 +249,7 @@ impl State {
             );
         let sampled = SampledPicture {
             platform: turn.lights.and_then(|lights| lights.platform),
-            draws: preparation.compose(draws),
+            draws: preparation.compose(draws.collect()),
         };
         sink.write(|| room_video.prepare_shaft_picture(sampled.platform, sampled.draws, content))
     }

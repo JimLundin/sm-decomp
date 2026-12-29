@@ -4048,6 +4048,7 @@ fn check_door_rows(
 ) {
     let doors: Vec<SeenDoor> = actors
         .occupied()
+        .into_iter()
         .filter_map(|(slot, actor)| match actor {
             &StationActor::Room(RoomActor::Door(door)) => Some(SeenDoor { slot, door }),
             StationActor::Room(RoomActor::Vent(_) | RoomActor::MountedVent(_))
@@ -4362,6 +4363,7 @@ fn station_actors(roster: Vec<StationActor>) -> StationActors {
 fn actor_names(actors: &StationActors) -> Vec<ActorName> {
     actors
         .occupied()
+        .into_iter()
         .map(|(_, actor)| match actor {
             StationActor::Head(head) => match head.as_ref() {
                 HeadActor::Lights | HeadActor::Overlay(_) => ActorName::Overlay,

@@ -321,6 +321,7 @@ impl After {
         let actual_doors: Vec<HeldDoor> = turn
             .actors
             .doors()
+            .into_iter()
             .map(|door| HeldDoor {
                 phase: door.presentation(doors).unwrap().phase,
                 hold: door.cursor.hold,

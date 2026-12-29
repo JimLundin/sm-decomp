@@ -172,9 +172,9 @@ impl Vector {
 impl Pass {
     fn run<const N: usize>(&self, pool: &mut Slots<OccupantName, N>) -> Vec<OccupantName> {
         if let Some(room) = &self.room {
-            pool.replace(room.iter().cloned());
+            pool.replace(room.clone());
         }
-        pool.place(self.arrivals.iter().cloned());
+        pool.place(self.arrivals.clone());
         if self.work == Some(SlotPass::Held) {
             assert_eq!(self.arrivals.len(), 0, "a held pass has no arrivals");
             Vec::new()
@@ -194,10 +194,7 @@ impl Pass {
     }
 }
 
-fn scripted_turn(
-    occupant: OccupantName,
-    script: Option<&Scripted>,
-) -> Turned<OccupantName, Vec<OccupantName>> {
+fn scripted_turn(occupant: OccupantName, script: Option<&Scripted>) -> Turned<OccupantName> {
     let Some(program) = script else {
         return Turned {
             stays: Some(occupant),
@@ -262,15 +259,11 @@ fn occupied_slots_are_listed_in_ascending_order() {
         turns: TurnOrder::Descending,
     };
     let mut pool = Slots::<&str, 3>::new(family);
-    pool.place(["top", "middle"]);
-    let mut listed = pool.occupied();
-    let first = listed.next();
-    assert_eq!(first.map(|(slot, _)| slot.ordinal()), Some(1));
-    assert_eq!(first.map(|(_, name)| *name), Some("middle"));
-
-    let second = listed.next();
-    assert_eq!(second.map(|(slot, _)| slot.ordinal()), Some(2));
-    assert_eq!(second.map(|(_, name)| *name), Some("top"));
-
-    assert_eq!(listed.count(), 0);
+    pool.place(Vec::from(["top", "middle"]));
+    let listed: Vec<(u8, &str)> = pool
+        .occupied()
+        .into_iter()
+        .map(|(slot, &name)| (slot.ordinal(), name))
+        .collect();
+    assert_eq!(listed, [(1, "middle"), (2, "top")]);
 }

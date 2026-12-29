@@ -330,6 +330,7 @@ pub(crate) fn actual(
         rotation_of(shaft)?,
         actors
             .mounted_vents()
+            .into_iter()
             .map(|(slot, vent)| MountedOffset {
                 slot: u16::from(slot.ordinal()),
                 offset: vent.offset.0,
@@ -411,10 +412,15 @@ pub(super) fn clocks(actors: &StationActors) -> Vec<SlotClock> {
             clock: head.clock,
         })
         .into_iter()
-        .chain(actors.mounted_vents().map(|(slot, vent)| SlotClock {
-            slot: slot.index(),
-            clock: vent.clock,
-        }))
+        .chain(
+            actors
+                .mounted_vents()
+                .into_iter()
+                .map(|(slot, vent)| SlotClock {
+                    slot: slot.index(),
+                    clock: vent.clock,
+                }),
+        )
         .collect()
 }
 
@@ -532,6 +538,7 @@ fn check_mounted(
     let mounted: Vec<actors::vent::Vent> = placing
         .actors
         .mounted_vents()
+        .into_iter()
         .map(|(_, vent)| vent.vent)
         .collect();
     let anchor = placing.actors.overlay().map(|head| head.anchor);
@@ -539,6 +546,7 @@ fn check_mounted(
         placing
             .actors
             .mounted_vents()
+            .into_iter()
             .map(|(slot, _)| u16::from(slot.ordinal()))
             .collect::<Vec<u16>>(),
         native_slots

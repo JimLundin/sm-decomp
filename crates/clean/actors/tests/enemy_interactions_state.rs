@@ -233,6 +233,7 @@ fn advance_turn(pool: &mut EffectSlots, x: u16, clips: &EffectClips) -> Turn {
     pool.advance(PreScrollView(view), clips);
     let drawn = pool
         .pictures(DrawView(view), Displacement { dx: 0, dy: 0 }, clips)
+        .into_iter()
         .collect();
     Turn {
         pool: pool.clone(),

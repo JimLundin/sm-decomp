@@ -177,7 +177,7 @@ fn admit_shutters(shutters: usize) -> Option<SupplementaryActors> {
 }
 
 fn seen(actors: &SupplementaryActors) -> Seen {
-    match actors.occupants().next() {
+    match actors.occupants().into_iter().next() {
         Some(SupplementaryActor::Shutter(shutter)) => Seen::Shutter(shutter.state),
         None => Seen::Unplaced(Unplaced::Empty),
     }
@@ -460,7 +460,7 @@ fn a_shutter_leaves_the_ceres_entries_their_order_and_capacity() {
     assert_eq!(ceres_with.shaft_placement, ceres_without.shaft_placement);
     assert_eq!(ceres_with.station, ceres_without.station);
     assert_eq!(answer_with.reply, answer_without.reply);
-    assert_eq!(ceres_with.actors.occupied().count(), STATION_SLOTS);
+    assert_eq!(ceres_with.actors.occupied().len(), STATION_SLOTS);
     assert_eq!(ceres_with.actors, ceres_without.actors);
     assert_eq!(
         seen(&ceres_with.supplementary),
@@ -485,7 +485,7 @@ fn admission_returns_both_rosters_or_refuses_the_population() {
         &door_fixture::reference(),
     )
     .expect("both families admit their entries");
-    assert_eq!(live.actors.occupied().count(), 1);
+    assert_eq!(live.actors.occupied().len(), 1);
     assert_eq!(
         seen(&live.supplementary),
         Seen::Shutter(ShutterState::Closed)
