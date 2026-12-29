@@ -11,20 +11,16 @@ use crate::fade_rhythm::Rules;
 use crate::flashback::FightCue;
 use crate::intro::content::IntroContent;
 use crate::intro::delivery::page_four_begins;
-use crate::intro::discovery::{
-    DiscoveryReply, discovery_begins, discovery_signals, page_three_begins,
-};
+use crate::intro::discovery::{DiscoveryReply, discovery_signals, page_three_begins};
 use crate::intro::dissolve::Crossing;
 use crate::intro::fade::light_fades;
-use crate::intro::flashback::{
-    FightReply, battle_begins, fight_signals, hide_asked_in, page_two_begins,
-};
+use crate::intro::flashback::{FightReply, fight_signals, hide_asked_in, page_two_begins};
 use crate::intro::pages::letters_glow;
 use crate::intro::report::{
     DiscoveryRequest, FlashbackRequest, IntroEvent, IntroReport, ShownPicture,
 };
 use crate::intro::script::{IntroPictures, Letter, PictureName, Script, Shows, walk};
-use crate::intro::state::FightVisibility;
+use crate::intro::state::{FightHide, FightVisibility};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FrameInputs {
@@ -163,7 +159,7 @@ impl FrameAwaitingReply<'_> {
             script,
             mut report,
         } = self;
-        saved.hide.takes_effect(state);
+        state.take_fight_hide(saved.hide);
         fight_signals(state, replies.fight, &mut report);
         discovery_signals(state, replies.discovery, &mut report);
         state.baby_frame(script, &mut report);
@@ -279,7 +275,7 @@ impl FrameAwaitingReply<'_> {
             (IntroStage::PageOneMadeReady, _) => state.prepare_first_page(content, report),
             (IntroStage::PageOneLoads, _) => state.page_one_loads(music),
             (IntroStage::PageOneBrightens, _) => state.page_one_brightens(),
-            (IntroStage::PageOneWaits, AdvancePress::Any) => battle_begins(state, content, report),
+            (IntroStage::PageOneWaits, AdvancePress::Any) => state.battle_begins(content, report),
             (IntroStage::IntoFight, _) => {
                 state.dissolve_frame(Crossing::IntoFight, content, report);
             }
@@ -288,7 +284,7 @@ impl FrameAwaitingReply<'_> {
                 state.dissolve_frame(Crossing::OutOfFight, content, report);
             }
             (IntroStage::PageTwoWaits, AdvancePress::Any) => {
-                discovery_begins(state, content, report);
+                state.discovery_begins(content, report);
             }
             (IntroStage::IntoDiscovery, _) => {
                 state.dissolve_frame(Crossing::IntoDiscovery, content, report);
@@ -396,6 +392,12 @@ impl<S> ScriptPlace<S> {
 }
 
 impl IntroState {
+    const fn take_fight_hide(&mut self, hide: FightHide) {
+        if matches!(hide, FightHide::Asked) {
+            self.fight = FightVisibility::Hidden;
+        }
+    }
+
     fn baby_frame(&mut self, context: ScriptContext<'_>, report: &mut IntroReport) {
         self.move_baby();
         if let Some(baby) = self.baby {

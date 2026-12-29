@@ -30,9 +30,9 @@ impl PictureAge {
 impl ExplosionState {
     pub(crate) fn advance_sky(&mut self, sky: &SkyContent) {
         self.age = self.age.advanced();
-        for (field, x) in &mut self.asteroids {
-            *x = advanced_x(*x, sky.asteroids[field].speed);
-        }
+        self.asteroids = self
+            .asteroids
+            .map(|field, x| advanced_x(x, sky.asteroids[field].speed));
     }
 }
 

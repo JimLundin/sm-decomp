@@ -574,14 +574,6 @@ pub enum FightHide {
     Asked,
 }
 
-impl FightHide {
-    pub const fn takes_effect(self, state: &mut IntroState) {
-        if matches!(self, Self::Asked) {
-            state.fight = FightVisibility::Hidden;
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoomTurnCheckpoint {
     pub hide: FightHide,

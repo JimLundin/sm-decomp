@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::intro::content::IntroContent;
 use crate::intro::dissolve::Crossing;
-use crate::intro::passage::{ReturnPage, text_gives_way, text_returns};
+use crate::intro::passage::ReturnPage;
 use crate::intro::report::{DiscoveryRequest, IntroEvent, IntroReport, ScenePicture};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -12,19 +12,17 @@ pub enum DiscoveryReply {
     ReadyForPageThree,
 }
 
-pub(crate) fn discovery_begins(
-    state: &mut IntroState,
-    content: &IntroContent,
-    report: &mut IntroReport,
-) {
-    report
-        .events
-        .push(IntroEvent::PictureSelected(ScenePicture::Discovery));
-    state.pan = Pan::AT_REST;
-    text_gives_way(state, Crossing::IntoDiscovery, content, report);
-    report
-        .events
-        .push(IntroEvent::Discovery(DiscoveryRequest::StartDiscovery));
+impl IntroState {
+    pub(crate) fn discovery_begins(&mut self, content: &IntroContent, report: &mut IntroReport) {
+        report
+            .events
+            .push(IntroEvent::PictureSelected(ScenePicture::Discovery));
+        self.pan = Pan::AT_REST;
+        self.text_gives_way(Crossing::IntoDiscovery, content, report);
+        report
+            .events
+            .push(IntroEvent::Discovery(DiscoveryRequest::StartDiscovery));
+    }
 }
 
 pub(crate) fn discovery_signals(
@@ -63,5 +61,5 @@ pub(crate) fn page_three_begins(
     content: &IntroContent,
     report: &mut IntroReport,
 ) {
-    text_returns(state, ReturnPage::Three, content, report);
+    state.text_returns(ReturnPage::Three, content, report);
 }

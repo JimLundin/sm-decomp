@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::intro::content::IntroContent;
 use crate::intro::dissolve::Crossing;
-use crate::intro::passage::{ReturnPage, text_gives_way, text_returns};
+use crate::intro::passage::ReturnPage;
 use crate::intro::report::{FlashbackRequest, IntroEvent, IntroReport};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -12,16 +12,14 @@ pub enum FightReply {
     ReadyToReturn,
 }
 
-pub(crate) fn battle_begins(
-    state: &mut IntroState,
-    content: &IntroContent,
-    report: &mut IntroReport,
-) {
-    report
-        .events
-        .push(IntroEvent::Flashback(FlashbackRequest::StartZebesFight));
-    state.fight = FightVisibility::InFront;
-    text_gives_way(state, Crossing::IntoFight, content, report);
+impl IntroState {
+    pub(crate) fn battle_begins(&mut self, content: &IntroContent, report: &mut IntroReport) {
+        report
+            .events
+            .push(IntroEvent::Flashback(FlashbackRequest::StartZebesFight));
+        self.fight = FightVisibility::InFront;
+        self.text_gives_way(Crossing::IntoFight, content, report);
+    }
 }
 
 #[must_use]
@@ -45,5 +43,5 @@ pub(crate) fn page_two_begins(
     content: &IntroContent,
     report: &mut IntroReport,
 ) {
-    text_returns(state, ReturnPage::Two, content, report);
+    state.text_returns(ReturnPage::Two, content, report);
 }

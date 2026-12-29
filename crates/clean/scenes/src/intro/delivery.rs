@@ -5,7 +5,7 @@ use types::{Pair, Px};
 
 use crate::intro::content::IntroContent;
 use crate::intro::dissolve::Crossing;
-use crate::intro::passage::{ReturnPage, text_gives_way, text_returns};
+use crate::intro::passage::ReturnPage;
 use crate::intro::report::{IntroEvent, IntroReport, ScenePicture};
 
 const DELIVERY_HEIGHT: i16 = 8;
@@ -62,7 +62,7 @@ impl IntroState {
         self.pan = opening.pan;
         self.height = opening.height;
         self.baby = Some(opening.baby);
-        text_gives_way(self, opening.crossing, content, report);
+        self.text_gives_way(opening.crossing, content, report);
     }
 }
 
@@ -71,7 +71,7 @@ pub(crate) fn page_four_begins(
     content: &IntroContent,
     report: &mut IntroReport,
 ) {
-    text_returns(state, ReturnPage::Four, content, report);
+    state.text_returns(ReturnPage::Four, content, report);
 }
 
 const fn baby_at_start(script: BabyScript, place: Pair<Px>) -> Baby {
