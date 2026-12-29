@@ -991,15 +991,15 @@ fn snapshot_mismatches(expected: Fields, observed: &Fields) -> Vec<String> {
 
 fn implied_baby_phase(observed: &Fields) -> Option<String> {
     let phase = if observed.cry.is_some() || observed.vx.is_some() {
-        "following"
+        Some("following")
     } else if observed.slime.is_some() || observed.vy.is_some() {
-        "rising"
+        Some("rising")
     } else if observed.x.is_some() || observed.y.is_some() || observed.baby_age.is_some() {
-        "inside"
+        Some("inside")
     } else {
-        return None;
+        None
     };
-    Some(phase.to_owned())
+    phase.map(str::to_owned)
 }
 
 struct DiscoveryVectors {

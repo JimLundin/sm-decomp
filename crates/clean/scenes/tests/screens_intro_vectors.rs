@@ -1134,14 +1134,14 @@ fn run_fresh(vector: &Vector, checkpoints: &mut BTreeMap<String, Checkpoint>) ->
             whole: state,
         };
         let _ = checkpoints.insert(vector.id.clone(), cut);
-        return failures.found;
+    } else {
+        let split_report = split.finish(frame.encounters);
+        failures.check("two-part frame's state", Some(&state), &split_state);
+        failures.check("two-part frame's report", Some(&report), &split_report);
+        let reloaded = reloaded_frame(before, &frame, script);
+        failures.check("restored frame's state", Some(&state), &reloaded);
+        check_vector(&mut failures, vector, &state, &report);
     }
-    let split_report = split.finish(frame.encounters);
-    failures.check("two-part frame's state", Some(&state), &split_state);
-    failures.check("two-part frame's report", Some(&report), &split_report);
-    let reloaded = reloaded_frame(before, &frame, script);
-    failures.check("restored frame's state", Some(&state), &reloaded);
-    check_vector(&mut failures, vector, &state, &report);
     failures.found
 }
 

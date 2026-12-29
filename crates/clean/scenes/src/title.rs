@@ -246,7 +246,17 @@ mod end {
         let remaining = countdown.counted_down();
         if remaining == DemoCountdown::RAN_OUT {
             TitleStage::DemoBegins
-        } else if has_skip_input(pressed) {
+        } else {
+            counting_stage(rules, remaining, pressed)
+        }
+    }
+
+    fn counting_stage(
+        rules: Rules,
+        remaining: DemoCountdown,
+        pressed: &Set<ControllerButton>,
+    ) -> TitleStage {
+        if has_skip_input(pressed) {
             TitleStage::Leaving {
                 countdown: remaining,
                 next_dim: rules.title_leaves().begins(),

@@ -52,8 +52,17 @@ impl PadHold {
         let TimelineProgress(first_turn) = first;
         let after = TimelineProgress(first_turn.strict_add(u32::from(self.turns.get())));
         if progress == first {
-            return ControlFlow::Break(self.sample);
+            ControlFlow::Break(self.sample)
+        } else {
+            self.held_sample(progress, after)
         }
+    }
+
+    fn held_sample(
+        &self,
+        progress: TimelineProgress,
+        after: TimelineProgress,
+    ) -> ControlFlow<PadSample, TimelineProgress> {
         if progress < after {
             ControlFlow::Break(self.sample.held_on())
         } else {
