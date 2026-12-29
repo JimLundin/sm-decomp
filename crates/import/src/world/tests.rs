@@ -14,13 +14,13 @@ use data::assets::actors::{EnemyTileSource, MORPH_BALL_EYE};
 use data::assets::art::TileSheet;
 use data::assets::tilesets;
 use data::assets::world::doorways;
-use data::assets::world::rooms::{ROOMS, name};
+use data::assets::world::rooms::ROOMS;
 use data::assets::world::{BossKind, Event, Set};
 
 #[test]
 fn every_registered_room_has_one_place() {
     for room in ROOMS.ids() {
-        let label = name(room).unwrap();
+        let label = ROOMS.name(room).unwrap();
         assert_eq!(key(room).and_then(id), Some(room), "{label}");
     }
     for (place, entry) in PLACES.iter().enumerate() {
@@ -37,7 +37,7 @@ fn every_registered_room_has_one_place() {
 #[test]
 fn every_registered_doorway_and_tileset_has_one_place() {
     for id in doorways::DOORWAYS.ids() {
-        let label = doorways::name(id).unwrap();
+        let label = doorways::DOORWAYS.name(id).unwrap();
         let places = Vec::from_iter(DOORWAYS.iter().filter(|entry| entry.id == id));
         assert_eq!(places.len(), 1, "{label}");
         assert_eq!(
@@ -50,7 +50,7 @@ fn every_registered_doorway_and_tileset_has_one_place() {
     }
     assert_eq!(DOORWAYS.len(), doorways::DOORWAYS.count());
     for id in tilesets::TILESETS.ids() {
-        let label = tilesets::name(id).unwrap();
+        let label = tilesets::TILESETS.name(id).unwrap();
         let index = tileset_index(id);
         assert_ne!(index, None, "{label}");
         assert_eq!(
@@ -174,7 +174,7 @@ fn destination_name(world: &World, exit: world::Door) -> &str {
     let Some(to) = world.leads_to(exit) else {
         return "nowhere";
     };
-    name(to).unwrap()
+    ROOMS.name(to).unwrap()
 }
 
 #[test]
@@ -255,7 +255,9 @@ fn a_condition_names_progress_terms_and_refuses_what_has_no_id() {
 }
 
 fn escape(version: &Version) -> Option<&str> {
-    tilesets::name(version.tileset).and_then(|name| name.strip_suffix(", escape"))
+    tilesets::TILESETS
+        .name(version.tileset)
+        .and_then(|name| name.strip_suffix(", escape"))
 }
 
 fn assert_door_destinations(world: &World, id: RoomId, room: &Room, decoded: &room::Room) {
@@ -265,8 +267,15 @@ fn assert_door_destinations(world: &World, id: RoomId, room: &Room, decoded: &ro
                 let into = world.leads_to(ours.exit).unwrap();
                 assert_eq!(key(into), Some(at));
                 assert_eq!(
-                    doorways::name(through),
-                    Some(format!("{} to {}", name(id).unwrap(), name(into).unwrap()).as_str())
+                    doorways::DOORWAYS.name(through),
+                    Some(
+                        format!(
+                            "{} to {}",
+                            ROOMS.name(id).unwrap(),
+                            ROOMS.name(into).unwrap()
+                        )
+                        .as_str()
+                    )
                 );
             }
             pair => assert_eq!(pair, (world::Door::Nowhere, room::Door::Nowhere)),
@@ -464,7 +473,7 @@ fn each_doorway_names_the_rule_its_door_code_runs() {
             falling_tile::TO_ELEVATOR => DoorRule::ToCeresElevatorShaft,
             _ => DoorRule::Nothing,
         };
-        assert_eq!(rule, Some(expected), "{:?}", doorways::name(id));
+        assert_eq!(rule, Some(expected), "{:?}", doorways::DOORWAYS.name(id));
     }
     let first = DOORWAYS.first().expect("first registered doorway");
     let header = RomAddress::new(DOOR_BANK, first.address);

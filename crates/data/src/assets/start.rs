@@ -29,10 +29,10 @@ impl StartPlace {
     pub(super) fn validate_links(&self) -> Result<(), InvalidContent> {
         let invalid = InvalidContent::Start(self.key);
         if let Some(room) = self.room {
-            let _ = super::world::rooms::name(room).ok_or(invalid)?;
+            let _ = super::world::rooms::ROOMS.name(room).ok_or(invalid)?;
         }
         if let Some(door) = self.doorway {
-            let _ = super::world::doorways::name(door).ok_or(invalid)?;
+            let _ = super::world::doorways::DOORWAYS.name(door).ok_or(invalid)?;
         }
         Ok(())
     }

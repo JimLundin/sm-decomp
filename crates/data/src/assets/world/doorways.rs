@@ -103,8 +103,3 @@ pub const DOORWAYS: Registry<DoorwayId> = Registry::new(&[
         name: "Ceres Ridley's Room to 58 Escape Room",
     },
 ]);
-
-#[must_use]
-pub fn name(id: DoorwayId) -> Option<&'static str> {
-    DOORWAYS.name(id)
-}

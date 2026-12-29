@@ -462,7 +462,9 @@ pub(super) fn advance_room(
         (None, Some(handoff), Some(front_end::Mode::Blackout)) => {
             let missing = || blackout_fault(super::blackout::Fault::OrdinaryHud);
             let language = cut.language.ok_or_else(missing)?;
-            let name = data::assets::world::rooms::name(room_id).ok_or_else(missing)?;
+            let name = data::assets::world::rooms::ROOMS
+                .name(room_id)
+                .ok_or_else(missing)?;
             let [stock, _] = crate::exact::save_files::gear_words(&equipped);
             let ordinary = room
                 .ordinary_hud(StatusBarStock(stock), RoomName(name.to_owned()))

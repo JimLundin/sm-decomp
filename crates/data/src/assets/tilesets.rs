@@ -100,10 +100,5 @@ pub const TILESETS: Registry<TilesetId> = Registry::new(&[
     },
 ]);
 
-#[must_use]
-pub fn name(id: TilesetId) -> Option<&'static str> {
-    TILESETS.name(id)
-}
-
 #[cfg(test)]
 mod tests;
