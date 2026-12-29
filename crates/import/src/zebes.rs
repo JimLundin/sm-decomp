@@ -98,75 +98,12 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Refused> {
         .into_iter()
         .map(|source| picture(read, source, &mut sheet))
         .collect::<Result<Vec<DecodedDrawing>, Refused>>()?;
-    let [planet, first, second, third, fourth, english, japanese] = placements.as_slice() else {
-        return Err(read.refused(Why::Layout));
-    };
-    let engine = ColourEffectRef(1);
-    let bright = ColourEffectRef(2);
-    let dim = ColourEffectRef(3);
+    let drawings: &[DecodedDrawing; 7] = placements
+        .as_array()
+        .ok_or_else(|| read.refused(Why::Layout))?;
     let light = navigation_light(rom)?;
-    let read_effect =
-        |record, definition, shape, end| effect(read.record(record), definition, shape, end);
-    let accent = read_effect(
-        "Zebes engine accent",
-        0xe1a8,
-        ENGINE_SHAPE,
-        Ending::StartsOver,
-    )?;
-    let brightening = read_effect(
-        "Zebes caption brightening",
-        0xe1b0,
-        CAPTION_SHAPE,
-        Ending::Ends,
-    )?;
-    let dimming = read_effect("Zebes caption dimming", 0xe1b4, CAPTION_SHAPE, Ending::Ends)?;
-    let effects = EffectContent::from([
-        (engine, accent),
-        (bright, brightening),
-        (dim, dimming),
-        (light.reference, light.effect),
-    ]);
-    let caption_hold = |at| hold(read.record("Zebes caption holds"), Place::new(SCENE, at));
-    let scene = ZebesScene {
-        pages: DrawingPages {
-            flat: PageRefs {
-                map: TileMapRef(1),
-                graphics: TileGraphicsRef(1),
-            },
-            ship: PageRefs {
-                map: TileMapRef(2),
-                graphics: TileGraphicsRef(2),
-            },
-            ship_origin: PixelPoint {
-                x: read.operand(Place::new(SCENE, 0xc74a), 0xa9)?.cast_signed(),
-                y: read.operand(Place::new(SCENE, 0xc752), 0xa9)?.cast_signed(),
-            },
-            sprite_graphics: SpriteGraphicsRef(1),
-        },
-        planet: PlanetPictures {
-            planet: planet.placement,
-            star_fields: enum_map::enum_map! {
-                StarField::First => first.placement,
-                StarField::Second => second.placement,
-                StarField::Third => third.placement,
-                StarField::Fourth => fourth.placement,
-            },
-            last_field: StarField::Fourth,
-        },
-        caption: CaptionContent {
-            english: english.placement,
-            japanese: Some(japanese.placement),
-            holds: CaptionHolds {
-                hidden_lead: caption_hold(0xccbb)?,
-                english_lead: caption_hold(0xccc1)?,
-                full_caption: caption_hold(0xccc7)?,
-                fading_caption: caption_hold(0xcccd)?,
-            },
-            brightening: bright,
-            dimming: dim,
-        },
-        engine_accent: engine,
-    };
+    let effects = scene_effects(read, light.reference, light.effect)?;
+    let scene = zebes_scene(read, drawings)?;
     let ship_map = SHIP_MAP_WINDOW
         .read(read.record("Zebes ship map"))?
         .into_iter()
@@ -190,6 +127,91 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Refused> {
             effects,
             navigation_light: light.reference,
         },
+    })
+}
+
+const ENGINE: ColourEffectRef = ColourEffectRef(1);
+const BRIGHT: ColourEffectRef = ColourEffectRef(2);
+const DIM: ColourEffectRef = ColourEffectRef(3);
+
+fn scene_effects(
+    read: Reader<'_>,
+    light: ColourEffectRef,
+    navigation: ColourEffect,
+) -> Result<EffectContent, Refused> {
+    let read_effect =
+        |record, definition, shape, end| effect(read.record(record), definition, shape, end);
+    let accent = read_effect(
+        "Zebes engine accent",
+        0xe1a8,
+        ENGINE_SHAPE,
+        Ending::StartsOver,
+    )?;
+    let brightening = read_effect(
+        "Zebes caption brightening",
+        0xe1b0,
+        CAPTION_SHAPE,
+        Ending::Ends,
+    )?;
+    let dimming = read_effect("Zebes caption dimming", 0xe1b4, CAPTION_SHAPE, Ending::Ends)?;
+    Ok(EffectContent::from([
+        (ENGINE, accent),
+        (BRIGHT, brightening),
+        (DIM, dimming),
+        (light, navigation),
+    ]))
+}
+
+fn zebes_scene(read: Reader<'_>, drawings: &[DecodedDrawing; 7]) -> Result<ZebesScene, Refused> {
+    let [planet, first, second, third, fourth, english, japanese] = drawings;
+    Ok(ZebesScene {
+        pages: drawing_pages(read)?,
+        planet: PlanetPictures {
+            planet: planet.placement,
+            star_fields: enum_map::enum_map! {
+                StarField::First => first.placement,
+                StarField::Second => second.placement,
+                StarField::Third => third.placement,
+                StarField::Fourth => fourth.placement,
+            },
+            last_field: StarField::Fourth,
+        },
+        caption: CaptionContent {
+            english: english.placement,
+            japanese: Some(japanese.placement),
+            holds: caption_holds(read)?,
+            brightening: BRIGHT,
+            dimming: DIM,
+        },
+        engine_accent: ENGINE,
+    })
+}
+
+fn drawing_pages(read: Reader<'_>) -> Result<DrawingPages, Refused> {
+    Ok(DrawingPages {
+        flat: PageRefs {
+            map: TileMapRef(1),
+            graphics: TileGraphicsRef(1),
+        },
+        ship: PageRefs {
+            map: TileMapRef(2),
+            graphics: TileGraphicsRef(2),
+        },
+        ship_origin: PixelPoint {
+            x: read.operand(Place::new(SCENE, 0xc74a), 0xa9)?.cast_signed(),
+            y: read.operand(Place::new(SCENE, 0xc752), 0xa9)?.cast_signed(),
+        },
+        sprite_graphics: SpriteGraphicsRef(1),
+    })
+}
+
+fn caption_holds(read: Reader<'_>) -> Result<CaptionHolds, Refused> {
+    let caption_hold = |at| hold(read.record("Zebes caption holds"), Place::new(SCENE, at));
+    Ok(CaptionHolds {
+        hidden_lead: caption_hold(0xccbb)?,
+        english_lead: caption_hold(0xccc1)?,
+        full_caption: caption_hold(0xccc7)?,
+        fading_caption: caption_hold(0xcccd)?,
     })
 }
 
