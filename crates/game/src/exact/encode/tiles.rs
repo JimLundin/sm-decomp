@@ -176,13 +176,35 @@ pub(crate) fn map_squares(MapCells(rows): &MapCells) -> std::collections::BTreeS
 }
 
 pub(crate) fn map_cells(squares: &std::collections::BTreeSet<MapSquare>) -> Option<MapCells> {
-    let MapCells(mut rows) = MapCells::default();
-    for &MapSquare(square) in squares {
-        let index = u32::from(square);
-        let word = rows.get_mut(usize::try_from(index.checked_div(u64::BITS)?).ok()?)?;
-        *word |= 1_u64.wrapping_shl(index.checked_rem(u64::BITS)?);
+    let MapCells(empty) = MapCells::default();
+    let bits = squares
+        .iter()
+        .map(|&MapSquare(square)| MapBit::at(&empty, u32::from(square)))
+        .collect::<Option<Vec<MapBit>>>()?;
+    let words: Vec<u64> = (0..empty.len()).map(|row| row_word(&bits, row)).collect();
+    Some(MapCells(words.try_into().ok()?))
+}
+
+fn row_word(bits: &[MapBit], row: usize) -> u64 {
+    bits.iter()
+        .filter(|bit| bit.row == row)
+        .fold(0, |word, bit| word | bit.mask)
+}
+
+struct MapBit {
+    row: usize,
+    mask: u64,
+}
+
+impl MapBit {
+    fn at(rows: &[u64], index: u32) -> Option<Self> {
+        let row = usize::try_from(index.checked_div(u64::BITS)?).ok()?;
+        let _ = rows.get(row)?;
+        Some(Self {
+            row,
+            mask: 1_u64.wrapping_shl(index.checked_rem(u64::BITS)?),
+        })
     }
-    Some(MapCells(rows))
 }
 
 #[cfg(test)]
