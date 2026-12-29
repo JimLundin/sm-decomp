@@ -88,8 +88,8 @@ impl ShutterSlots {
         }
     }
 
-    pub(crate) fn admit(centres: impl Iterator<Item = Pair<Px>>) -> Result<Self, ShutterCapacity> {
-        Self::holding(centres.map(Shutter::placed).collect())
+    pub(crate) fn admit(centres: Vec<Pair<Px>>) -> Result<Self, ShutterCapacity> {
+        Self::holding(centres.into_iter().map(Shutter::placed).collect())
     }
 
     fn holding(occupants: Vec<Shutter>) -> Result<Self, ShutterCapacity> {
@@ -108,8 +108,8 @@ impl ShutterSlots {
         self.places.iter().flatten().copied()
     }
 
-    pub(crate) fn blocking(&self) -> impl Iterator<Item = Hitbox> + '_ {
-        self.occupants().filter_map(Shutter::hitbox)
+    pub(crate) fn blocking(self) -> Vec<Hitbox> {
+        self.occupants().filter_map(Shutter::hitbox).collect()
     }
 
     pub(crate) fn turn(self, presence: HerPresence, deferred: &mut Vec<EffectOffer>) -> Self {

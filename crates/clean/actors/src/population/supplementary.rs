@@ -36,7 +36,8 @@ impl SupplementaryActors {
             .entries
             .iter()
             .filter(|entry| entry.family == ActorFamily::Shutter)
-            .map(|entry| entry.place);
+            .map(|entry| entry.place)
+            .collect();
         Some(Self {
             shutters: ShutterSlots::admit(centres).ok()?,
         })
@@ -54,7 +55,7 @@ impl SupplementaryActors {
 
     #[must_use]
     pub fn blocking(&self) -> Vec<Hitbox> {
-        self.shutters.blocking().collect()
+        self.shutters.blocking()
     }
 
     #[must_use]
