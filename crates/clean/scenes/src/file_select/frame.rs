@@ -16,11 +16,10 @@ pub fn frame_end(
 ) -> Result<Vec<FileSelectReport>, UnsupportedWayOut> {
     let mut playing = *state;
     still_in(playing)?;
-    let mut reports = Vec::new();
-    for &pressed in menu::finished_frames(&end) {
-        still_in(playing)?;
-        reports.push(playing.finished_frame(pressed, save, rules));
-    }
+    let reports = menu::finished_frames(&end)
+        .iter()
+        .map(|&pressed| still_in(playing).map(|()| playing.finished_frame(pressed, save, rules)))
+        .collect::<Result<Vec<FileSelectReport>, UnsupportedWayOut>>()?;
     *state = playing;
     Ok(reports)
 }
