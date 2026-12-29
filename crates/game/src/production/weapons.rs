@@ -234,6 +234,10 @@ fn largest_radius(
     projectiles::Radius(a.max(b))
 }
 
+const PAST_THE_REACH: ProductionFault = unsupported(Unsupported::Sprites(
+    super::sprite_budget::Refusal::PastTheReach,
+));
+
 const fn unsupported(reason: Unsupported) -> ProductionFault {
     ProductionFault::Unsupported(reason)
 }
@@ -468,11 +472,7 @@ fn place_shots(
         used,
         &requests,
     )
-    .map_err(|_| {
-        unsupported(Unsupported::Sprites(
-            super::sprite_budget::Refusal::PastTheReach,
-        ))
-    })?;
+    .map_err(|_| PAST_THE_REACH)?;
     let mut batch = drawn.clone();
     batch
         .append_sprite_writes(&placed)
