@@ -352,88 +352,122 @@ fn warning_native_admits_both_room_origins() {
     let sources = super::played::tests::sources();
     for row in ["chain-any-0006-E0B5", "samus-ceres-push"] {
         let mut cache = super::row_cache(&sources, row, 1270).unwrap();
-        let mut record = |number| super::readers::record(&mut cache, number).unwrap();
-        let origin = record(1270);
-        let anchor = state(&origin).unwrap();
-        assert_eq!(anchor.phase, Phase::Ready, "{row} admitted phase");
-        assert_eq!(anchor.station, 1, "{row} admitted Getaway stage");
-        assert_eq!(word(&origin.wram, SUBTITLES).unwrap(), 0, "{row} English");
-        assert_eq!(anchor.door, Door::Locked, "{row} admitted room");
-        assert_eq!(
-            anchor.ridley,
-            RidleyOutcome::Undefeated,
-            "{row} admitted room"
-        );
-        assert_eq!(anchor.countdown, hud::Countdown::Dormant);
-        assert_eq!(state(&record(1277)).unwrap().phase, Phase::Art(7));
-        assert_eq!(state(&record(1284)).unwrap().phase, Phase::Heading(128));
-        let mut prior = origin;
-        for number in 1271..=1294 {
-            let after = record(number);
-            assert_eq!(
-                music(&prior, &after).unwrap(),
-                if number == 1284 { Some(8) } else { None },
-                "{row} cut {number} escape track offer"
-            );
-            let track = byte(&after.wram, CURRENT_TRACK).unwrap();
-            assert_eq!(
-                byte(&prior.wram, CURRENT_TRACK).unwrap() != track,
-                number == 1293,
-                "{row} cut {number} track reply"
-            );
-            assert!(number != 1293 || track == 7, "{row} selected escape track");
-            prior = after;
-        }
-        assert!(matches!(
-            state(&record(1412)).unwrap().phase,
-            Phase::Typing { consumed: 0, .. }
-        ));
-        let mut unknown_beat = record(1412);
-        unknown_beat
-            .wram
-            .get_mut(AUDIBLE..AUDIBLE + 2)
-            .unwrap()
-            .copy_from_slice(&2_u16.to_le_bytes());
-        assert_eq!(
-            phase(&unknown_beat.wram),
-            Err(data_failure(None, "native warning stroke selector")),
-        );
-        let mut prior_record = record(1412);
-        let mut count = 0u16;
-        for number in 1413..=1584 {
-            let after = record(number);
-            assert!(
-                matches!(state(&after).unwrap().phase, Phase::Typing { .. }),
-                "{row} {number}"
-            );
-            count = count.saturating_add(u16::from(strokes(&prior_record, &after).unwrap()));
-            prior_record = after;
-        }
-        assert_eq!(count, 27, "{row} native stroke offers");
-        assert_eq!(
-            state(&prior_record).unwrap().phase,
-            Phase::Typing {
-                consumed: 58,
-                wait: 0,
-                beat: StrokeBeat::Silent,
-            }
-        );
-        assert_eq!(state(&record(1585)).unwrap().phase, Phase::EscapeReady);
-        let started = record(1586);
-        let activated = state(&started).unwrap();
-        assert_eq!(activated.station, 2, "{row} activated Escape stage");
-        assert_eq!(
-            byte(&record(1585).wram, BOSS_PROGRESS).unwrap()
-                ^ byte(&started.wram, BOSS_PROGRESS).unwrap(),
-            1,
-            "{row} only Ceres MainBoss changes"
-        );
-        assert_eq!(activated.phase, Phase::Escape);
-        assert_eq!(activated.ridley, RidleyOutcome::Defeated);
-        assert_eq!(activated.door, Door::Unlocked);
-        assert_eq!(activated.walls, [WallVisibility::Hidden; 2]);
-        assert!(matches!(activated.countdown, hud::Countdown::Begun(_)));
+        let origin = check_admitted(&mut cache, row);
+        check_escape_track(&mut cache, row, origin);
+        check_strokes(&mut cache, row);
+        check_escape(&mut cache, row);
     }
+}
+
+#[cfg(test)]
+fn native_record(cache: &mut crate::cache::Cache, number: u64) -> FrameRecord {
+    super::readers::record(cache, number).unwrap()
+}
+
+#[cfg(test)]
+fn check_admitted(cache: &mut crate::cache::Cache, row: &str) -> FrameRecord {
+    let origin = native_record(cache, 1270);
+    let anchor = state(&origin).unwrap();
+    assert_eq!(anchor.phase, Phase::Ready, "{row} admitted phase");
+    assert_eq!(anchor.station, 1, "{row} admitted Getaway stage");
+    assert_eq!(word(&origin.wram, SUBTITLES).unwrap(), 0, "{row} English");
+    assert_eq!(anchor.door, Door::Locked, "{row} admitted room");
+    assert_eq!(
+        anchor.ridley,
+        RidleyOutcome::Undefeated,
+        "{row} admitted room"
+    );
+    assert_eq!(anchor.countdown, hud::Countdown::Dormant);
+    assert_eq!(
+        state(&native_record(cache, 1277)).unwrap().phase,
+        Phase::Art(7)
+    );
+    assert_eq!(
+        state(&native_record(cache, 1284)).unwrap().phase,
+        Phase::Heading(128)
+    );
+    origin
+}
+
+#[cfg(test)]
+fn check_escape_track(cache: &mut crate::cache::Cache, row: &str, origin: FrameRecord) {
+    let mut prior = origin;
+    for number in 1271..=1294 {
+        let after = native_record(cache, number);
+        assert_eq!(
+            music(&prior, &after).unwrap(),
+            if number == 1284 { Some(8) } else { None },
+            "{row} cut {number} escape track offer"
+        );
+        let track = byte(&after.wram, CURRENT_TRACK).unwrap();
+        assert_eq!(
+            byte(&prior.wram, CURRENT_TRACK).unwrap() != track,
+            number == 1293,
+            "{row} cut {number} track reply"
+        );
+        assert!(number != 1293 || track == 7, "{row} selected escape track");
+        prior = after;
+    }
+}
+
+#[cfg(test)]
+fn check_strokes(cache: &mut crate::cache::Cache, row: &str) {
+    assert!(matches!(
+        state(&native_record(cache, 1412)).unwrap().phase,
+        Phase::Typing { consumed: 0, .. }
+    ));
+    let mut unknown_beat = native_record(cache, 1412);
+    unknown_beat
+        .wram
+        .get_mut(AUDIBLE..AUDIBLE + 2)
+        .unwrap()
+        .copy_from_slice(&2_u16.to_le_bytes());
+    assert_eq!(
+        phase(&unknown_beat.wram),
+        Err(data_failure(None, "native warning stroke selector")),
+    );
+    let mut prior_record = native_record(cache, 1412);
+    let mut count = 0u16;
+    for number in 1413..=1584 {
+        let after = native_record(cache, number);
+        assert!(
+            matches!(state(&after).unwrap().phase, Phase::Typing { .. }),
+            "{row} {number}"
+        );
+        count = count.saturating_add(u16::from(strokes(&prior_record, &after).unwrap()));
+        prior_record = after;
+    }
+    assert_eq!(count, 27, "{row} native stroke offers");
+    assert_eq!(
+        state(&prior_record).unwrap().phase,
+        Phase::Typing {
+            consumed: 58,
+            wait: 0,
+            beat: StrokeBeat::Silent,
+        }
+    );
+}
+
+#[cfg(test)]
+fn check_escape(cache: &mut crate::cache::Cache, row: &str) {
+    assert_eq!(
+        state(&native_record(cache, 1585)).unwrap().phase,
+        Phase::EscapeReady
+    );
+    let started = native_record(cache, 1586);
+    let activated = state(&started).unwrap();
+    assert_eq!(activated.station, 2, "{row} activated Escape stage");
+    assert_eq!(
+        byte(&native_record(cache, 1585).wram, BOSS_PROGRESS).unwrap()
+            ^ byte(&started.wram, BOSS_PROGRESS).unwrap(),
+        1,
+        "{row} only Ceres MainBoss changes"
+    );
+    assert_eq!(activated.phase, Phase::Escape);
+    assert_eq!(activated.ridley, RidleyOutcome::Defeated);
+    assert_eq!(activated.door, Door::Unlocked);
+    assert_eq!(activated.walls, [WallVisibility::Hidden; 2]);
+    assert!(matches!(activated.countdown, hud::Countdown::Begun(_)));
 }
 
 pub(crate) const SHADOW_OAM: std::ops::Range<usize> = 0x0370..0x0590;
