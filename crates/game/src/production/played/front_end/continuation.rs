@@ -17,6 +17,18 @@ pub struct Continuation<Opening> {
     pub state: State<Opening>,
 }
 
+pub struct Machine<'a> {
+    pub video: &'a mut Video,
+    pub cartridge: &'a mut Cartridge,
+    pub clock: &'a mut Option<FrameClock>,
+}
+
+#[derive(Clone, Copy)]
+pub struct CheckpointScope<'a> {
+    pub content: &'a CheckpointContent,
+    pub rules: &'a Rules,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Cut<'a> {
     pub end: FrameInput,
@@ -82,8 +94,12 @@ impl Continuation<OpeningMusicState> {
 
     pub fn advance(
         &mut self,
-        (_video, cartridge, clock): (&mut Video, &mut Cartridge, &mut Option<FrameClock>),
-        (content, rules): (&CheckpointContent, &Rules),
+        Machine {
+            video: _,
+            cartridge,
+            clock,
+        }: Machine<'_>,
+        CheckpointScope { content, rules }: CheckpointScope<'_>,
         cut: Cut<'_>,
     ) -> Result<FrameReport, Fault> {
         self.state.cartridge_step(
