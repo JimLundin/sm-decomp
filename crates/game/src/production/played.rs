@@ -99,6 +99,12 @@ pub struct Inputs {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct OpeningHudArt {
+    pub frame: ::hud::OpeningFrame,
+    pub preview: ::hud::OpeningPreview,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Content {
     pub effect_bank: sound::EffectBank,
     pub cartridge_format: crate::exact::save_files::Format,
@@ -125,7 +131,7 @@ pub struct Content {
     pub owner_sets: render::OwnerSets,
     pub ceres_colours: actors::population::placing::PopulationColourSets,
     pub hud: HudPictures,
-    pub opening_hud: Option<(::hud::OpeningFrame, ::hud::OpeningPreview)>,
+    pub opening_hud: Option<OpeningHudArt>,
     pub map: HerMap,
     pub start: scenes::arrival::Start,
     pub ridley: RidleyContent,
