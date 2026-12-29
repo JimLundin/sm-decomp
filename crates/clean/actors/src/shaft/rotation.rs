@@ -50,33 +50,33 @@ impl TiltSample {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TiltTrack<'a>(&'a [TiltSample]);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TiltTrack(Box<[TiltSample]>);
 
-impl<'a> TiltTrack<'a> {
+impl TiltTrack {
     const MIN_SAMPLES: usize = 2;
 
     #[must_use]
-    pub const fn from_array<const N: usize>(samples: &'a [TiltSample; N]) -> Self {
+    pub fn from_array<const N: usize>(samples: &[TiltSample; N]) -> Self {
         const {
             assert!(
                 N >= Self::MIN_SAMPLES,
                 "a tilt track needs at least two samples"
             );
         };
-        Self(samples)
+        Self(Box::from(samples.as_slice()))
     }
 
     #[must_use]
-    pub const fn new(samples: &'a [TiltSample]) -> Option<Self> {
+    pub fn new(samples: &[TiltSample]) -> Option<Self> {
         if samples.len() < Self::MIN_SAMPLES {
             None
         } else {
-            Some(Self(samples))
+            Some(Self(Box::from(samples)))
         }
     }
 
-    fn step(self, index: usize, previous_direction: TiltDirection) -> Option<TiltStep> {
+    fn step(&self, index: usize, previous_direction: TiltDirection) -> Option<TiltStep> {
         let sample = self.0.get(index)?;
         let last = self.0.len().saturating_sub(1);
         let direction = inward_at_end(index, last, previous_direction);
@@ -109,7 +109,7 @@ const fn inward_at_end(index: usize, last: usize, direction: TiltDirection) -> T
 }
 
 impl ShaftRotation {
-    fn turn(&mut self, start: Option<StartShaftRotation>, track: TiltTrack) -> ShaftView {
+    fn turn(&mut self, start: Option<StartShaftRotation>, track: &TiltTrack) -> ShaftView {
         if start.is_some() {
             self.mode = ShaftRotationMode::Turning;
         }
@@ -143,7 +143,7 @@ impl ShaftRotation {
 pub fn turn_shaft_rotation(
     rotation: &mut ShaftRotation,
     start: Option<StartShaftRotation>,
-    track: TiltTrack<'_>,
+    track: &TiltTrack,
 ) -> ShaftView {
     rotation.turn(start, track)
 }
@@ -216,7 +216,7 @@ pub struct ShaftTurn {
 pub fn turn_shaft(
     rotation: &mut ShaftRotation,
     start: Option<StartShaftRotation>,
-    track: TiltTrack<'_>,
+    track: &TiltTrack,
     ordinary_play: Option<ShaftPlacement>,
 ) -> ShaftTurn {
     let view = turn_shaft_rotation(rotation, start, track);

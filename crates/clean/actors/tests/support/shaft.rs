@@ -81,7 +81,7 @@ fn shaft_turn_publishes_after_vent_and_locks_only_in_play() {
     let turn = actors::shaft::rotation::turn_shaft(
         &mut rotation,
         Some(StartShaftRotation),
-        track,
+        &track,
         Some(SHAFT_PLACEMENT),
     );
     assert_eq!(vent.offset, VentDrawOffset::ZERO);
@@ -96,7 +96,7 @@ fn shaft_turn_publishes_after_vent_and_locks_only_in_play() {
         ..sight
     };
     let _ = vent.run(turned, None, setup);
-    let during_scene = actors::shaft::rotation::turn_shaft(&mut rotation, None, track, None);
+    let during_scene = actors::shaft::rotation::turn_shaft(&mut rotation, None, &track, None);
     assert_eq!(vent.offset, VentDrawOffset(Pair { x: 0, y: 1 }));
     assert_eq!(during_scene.view.matrix, [256, 0, 0, 256]);
     assert_eq!(during_scene.elevator, None);
@@ -453,7 +453,7 @@ impl RotationVector {
         } else {
             None
         };
-        let view = turn_shaft_rotation(&mut state, start, track);
+        let view = turn_shaft_rotation(&mut state, start, &track);
         let expected = self.after.state();
         assert_eq!(state, expected, "{}: shaft rotation", self.id);
         assert_eq!(view, expected.view, "{}: published view", self.id);
