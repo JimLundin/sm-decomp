@@ -12,7 +12,7 @@ use crate::loader::content::{
 };
 use crate::loader::geometry::{BuiltRoom, LoaderContent};
 use crate::loader::request::{RoomLoad, RoomLoadRefusal, RoomVersion};
-use crate::loader::resolve::{Chosen, RoomAndEntrance};
+use crate::loader::resolve::{Chosen, Entering};
 
 #[derive(Clone, Debug)]
 pub struct LoadTurn<'c> {
@@ -171,13 +171,13 @@ impl<'c> LoadTurn<'c> {
 fn entering(
     load: RoomLoad,
     content: &LoaderContent,
-) -> Result<Option<RoomAndEntrance<'_>>, RoomLoadRefusal> {
+) -> Result<Option<Entering<'_>>, RoomLoadRefusal> {
     match load {
-        RoomLoad::Passage { doorway, .. } => RoomAndEntrance::through(doorway, content).map(Some),
+        RoomLoad::Passage { doorway, .. } => Entering::through(doorway, content).map(Some),
         RoomLoad::Start {
             request,
             preface: LoadPhase::Ready,
-        } => RoomAndEntrance::start(request, content).map(Some),
+        } => Entering::start(request, content).map(Some),
         RoomLoad::Start { .. } => Ok(None),
     }
 }

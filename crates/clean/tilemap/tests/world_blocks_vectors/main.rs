@@ -894,7 +894,7 @@ fn change(name: &str) -> Change {
         match name {
             "Plain" => Some(Change::StopsReacting),
             "Air" => Some(Change::BecomesAir),
-            "AsItIs" => Some(Change::LeftAsItIs),
+            "AsItIs" => Some(Change::Stays),
             _ => None,
         },
     )

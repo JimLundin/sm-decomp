@@ -12,7 +12,7 @@ use crate::loader::geometry::{BuiltRoom, LoaderContent};
 use crate::loader::request::{Entrance, RoomId, RoomLoadRefusal, RoomLoadRequest, RoomVersion};
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct RoomAndEntrance<'c> {
+pub(crate) struct Entering<'c> {
     pub room_id: RoomId,
     pub room: &'c RoomPlan,
     pub doorway: Option<EnteredDoor>,
@@ -156,7 +156,7 @@ impl RoomStartTarget {
     }
 }
 
-impl<'c> RoomAndEntrance<'c> {
+impl<'c> Entering<'c> {
     pub(crate) fn through(
         id: DoorwayId,
         content: &'c LoaderContent,

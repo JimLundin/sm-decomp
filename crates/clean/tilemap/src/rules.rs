@@ -106,7 +106,7 @@ pub enum FirstStep {
 pub enum Change {
     StopsReacting,
     BecomesAir,
-    LeftAsItIs,
+    Stays,
 }
 
 const BREAKS: Start = Start {
@@ -136,7 +136,7 @@ const BURSTS: Start = Start {
 const REVEALS: Start = Start {
     script: Script::Revealed,
     from: FirstStep::First,
-    change: Change::LeftAsItIs,
+    change: Change::Stays,
 };
 
 impl Default for Rules {
@@ -187,7 +187,7 @@ const SUPER_MISSILE: List<HitBy> = Cow::Borrowed(&[HitBy::SuperMissile]);
 
 const AT_SPEED: List<Motion> = Cow::Borrowed(&[Motion::Dashing, Motion::Shinesparking]);
 
-const AT_SPEED_OR_SCREWING: List<Motion> = Cow::Borrowed(&[
+const BOMB_BLOCK_MOTIONS: List<Motion> = Cow::Borrowed(&[
     Motion::Dashing,
     Motion::Shinesparking,
     Motion::ScrewAttacking,
@@ -196,7 +196,7 @@ const AT_SPEED_OR_SCREWING: List<Motion> = Cow::Borrowed(&[
 const BOMB_BLOCKS: Row<Family, Start> = Row {
     member: Family::Bomb,
     touch: TouchRule::Reacts {
-        when: Starter::Moving(AT_SPEED_OR_SCREWING),
+        when: Starter::Moving(BOMB_BLOCK_MOTIONS),
         act: BURSTS,
     },
     hits: Cow::Borrowed(&[
@@ -401,7 +401,7 @@ impl Change {
         match self {
             Self::StopsReacting => Some(plain(body)),
             Self::BecomesAir => Some(CellKind::Air),
-            Self::LeftAsItIs => None,
+            Self::Stays => None,
         }
     }
 }

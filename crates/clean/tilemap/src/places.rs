@@ -191,7 +191,7 @@ impl Places {
     pub(crate) fn start_running(&mut self, running: Running, change: Change) -> Change {
         match self.take(Place::Running(running)) {
             Acquisition::FoundFreeSlot => change,
-            Acquisition::NoFreeSlot => Change::LeftAsItIs,
+            Acquisition::NoFreeSlot => Change::Stays,
         }
     }
 
