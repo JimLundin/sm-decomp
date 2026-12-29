@@ -93,7 +93,7 @@ pub struct Borrowed<'a> {
         &'a player::appearance::AppearanceFrame,
         sound::SoundsWaiting,
     )>,
-    pub camera: Option<&'a camera::Frame<'a>>,
+    pub camera: Option<camera::Frame<'a>>,
     pub progress: Option<&'a [session::progress::Report]>,
     pub projectiles: Option<ProjectileFrame<'a>>,
     pub scene: Option<SceneFrame<'a>>,
@@ -911,7 +911,7 @@ impl<'a> FrameWork<'a> {
         frame: &camera::Frame<'_>,
     ) -> Result<camera::Camera, ProductionFault> {
         let borrowed = Borrowed {
-            camera: Some(frame),
+            camera: Some(*frame),
             ..Borrowed::default()
         };
         let selected = Self::selected(types::set_of([System::Camera]));
@@ -1048,7 +1048,7 @@ impl<'a> FrameWork<'a> {
         borrowed: Borrowed<'_>,
     ) -> Result<(), ProductionFault> {
         let missing = ProductionFault::Unsupported(Unsupported::MissingSystemInput(System::Camera));
-        *state = state.step(rules, borrowed.camera.ok_or(missing)?);
+        *state = state.step(rules, &borrowed.camera.ok_or(missing)?);
         Ok(())
     }
 
