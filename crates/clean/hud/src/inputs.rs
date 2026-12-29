@@ -10,7 +10,7 @@ use crate::grid::Place;
 use crate::her_control::MovedBy;
 use crate::map::MapCellSet;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct FrameCount(pub u8);
 
 impl FrameCount {
