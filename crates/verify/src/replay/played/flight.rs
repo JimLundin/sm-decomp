@@ -903,16 +903,14 @@ struct Vortex {
     look: Option<VortexLook>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 enum Display {
-    #[default]
     Lit,
     Blanked,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 enum FlightEnd {
-    #[default]
     Continues,
     Done,
 }
@@ -936,7 +934,7 @@ struct LetterObservation {
     letter: char,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct Fields {
     stage: Option<Stage>,
     angle: i64,
@@ -965,7 +963,21 @@ impl Fields {
                 ScreenLight::Blank(_) => Display::Blanked,
                 ScreenLight::Lit(_) => Display::Lit,
             },
-            ..Self::default()
+            stage: None,
+            angle: 0,
+            zoom: 0,
+            scroll_x: 0,
+            scroll_y: 0,
+            flash: [0; 3],
+            fade_count: 0,
+            label: None,
+            stars: None,
+            drifting: EnumMap::default(),
+            vortex: None,
+            others: 0,
+            typed: Vec::new(),
+            views: Vec::new(),
+            end: FlightEnd::Continues,
         }
     }
 

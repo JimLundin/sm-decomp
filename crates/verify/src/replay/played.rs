@@ -513,9 +513,8 @@ pub(crate) struct Run<'a> {
     language: types::options::Language,
 }
 
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum PictureScope {
-    #[default]
     Room,
     Fight(u8),
     ShaftActors,
@@ -1921,15 +1920,9 @@ impl<'a> Run<'a> {
         let mut fields = samus::expected(&frame.previous.wram, wram, &self.content.appearance)?;
         fields.extend(camera::expected(wram)?);
         let shaft_elevator = shaft_native::elevator_lock(frame)?;
-        let (passing, shaft_hold) = match shaft_elevator {
-            shaft_native::ElevatorAtStart::Locked => (
-                passage::Observed::Playing,
-                actors::shaft::picture::ElevatorAtStart::Locked,
-            ),
-            shaft_native::ElevatorAtStart::Unlocked => (
-                passage::observed(wram)?,
-                actors::shaft::picture::ElevatorAtStart::Unlocked,
-            ),
+        let passing = match shaft_elevator {
+            shaft_native::ElevatorAtStart::Locked => passage::Observed::Playing,
+            shaft_native::ElevatorAtStart::Unlocked => passage::observed(wram)?,
         };
         fields.push(passage::observation(passing)?);
         let load = platform::room_load_left(frame.current)?;
@@ -1937,7 +1930,7 @@ impl<'a> Run<'a> {
         if finished && load.is_none() {
             self.expected_station(wram, &mut fields)?;
         }
-        fields.extend(shaft::expected(wram, shaft_hold)?);
+        fields.extend(shaft::expected(wram, shaft_elevator)?);
         fields.extend(health::parts(&health_tail::decode(wram, None)?)?);
         if frame.is_hud_settled() {
             fields.extend(hud::settled(super::hud::native_fields(wram)?, load));
@@ -2271,14 +2264,17 @@ impl RoomTurnCursor {
 pub(crate) mod tests;
 
 #[cfg(test)]
-pub(crate) fn authored_play() -> (
-    played::State,
-    played::frame::State,
-    played::Content,
-    played::Rules,
-    game::production::played::Inputs,
-    played::HudFrame,
-) {
+pub(crate) struct AuthoredPlay {
+    pub(crate) seed: played::State,
+    pub(crate) clock: played::frame::State,
+    pub(crate) content: played::Content,
+    pub(crate) rules: played::Rules,
+    pub(crate) seed_input: game::production::played::Inputs,
+    pub(crate) hud: played::HudFrame,
+}
+
+#[cfg(test)]
+pub(crate) fn authored_play() -> AuthoredPlay {
     let sources = tests::sources();
     let lock = read_lock(&sources).unwrap();
     let mut rows = open_rows(&sources, &lock, "chain-any-0009-DFD7").unwrap();
@@ -2291,17 +2287,18 @@ pub(crate) fn authored_play() -> (
         seed_controller(&seed).unwrap(),
     );
     let live = run.view().unwrap();
-    (
-        live.state.clone(),
-        live.clock,
-        run.played.content().clone(),
-        run.played.rules().clone(),
-        run.room
+    AuthoredPlay {
+        seed: live.state.clone(),
+        clock: live.clock,
+        content: run.played.content().clone(),
+        rules: run.played.rules().clone(),
+        seed_input: run
+            .room
             .as_ref()
             .unwrap()
             .inputs
             .at_seed(&seed.wram)
             .unwrap(),
         hud,
-    )
+    }
 }

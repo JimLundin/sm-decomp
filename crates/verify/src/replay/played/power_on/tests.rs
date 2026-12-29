@@ -113,12 +113,12 @@ fn first_requested_nmi_begins_the_logo_fade() {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn power_on_holds_flashback_protection() {
-    const FLASHBACK_RING_NEXT_CUT: u64 = 2_388;
+    const AFTER_FLASHBACK_RING: u64 = 2_388;
     let sources = super::super::tests::sources();
-    let ending = super::super::play(&sources, "any-power-on", 0, FLASHBACK_RING_NEXT_CUT).unwrap();
+    let ending = super::super::play(&sources, "any-power-on", 0, AFTER_FLASHBACK_RING).unwrap();
     assert_eq!(
         (ending.held, ending.stop),
-        (FLASHBACK_RING_NEXT_CUT, super::super::Stop::End)
+        (AFTER_FLASHBACK_RING, super::super::Stop::End)
     );
     assert_eq!(ending.seed_held.first(), None);
 }

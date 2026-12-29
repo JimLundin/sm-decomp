@@ -50,7 +50,7 @@ impl Listed {
             .validate()
             .map_err(|why| admission_error(admitted, why))?;
         if self.has_earlier(at, admitted) {
-            Err(admission_error(admitted, "listed twice"))
+            Err(admission_error(admitted, Invalid::ListedTwice))
         } else {
             Ok(())
         }
@@ -90,7 +90,40 @@ impl Listed {
     }
 }
 
-fn admission_error(admitted: &Admitted, why: &str) -> String {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Invalid {
+    ListedTwice,
+    EmptyItem,
+    NotDomainTag,
+    MaskedUnowned,
+    TagOutsideMask,
+    NoIssue,
+    EndBeforeSeed,
+    Contradicts,
+    Unfinished,
+}
+
+impl std::fmt::Display for Invalid {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(match self {
+            Self::ListedTwice => "listed twice",
+            Self::EmptyItem => "an item has no text",
+            Self::NotDomainTag => "a tag is not a domain tag such as E1",
+            Self::MaskedUnowned => "a masked item names no issue and no domain tag",
+            Self::TagOutsideMask => "only a masked item may name a domain tag",
+            Self::NoIssue => "an item names no issue",
+            Self::EndBeforeSeed => "the end must follow the seed cut",
+            Self::Contradicts => {
+                "the outcome contradicts the held cuts or omits its field or dependency"
+            }
+            Self::Unfinished => {
+                "the outcome must describe a completed run, a difference or an unsupported dependency"
+            }
+        })
+    }
+}
+
+fn admission_error(admitted: &Admitted, why: Invalid) -> String {
     format!("{PATH}: {}: {why}", admitted.item)
 }
 
@@ -114,23 +147,21 @@ pub(crate) struct Admitted {
 }
 
 impl Admitted {
-    fn validate(&self) -> Result<(), &'static str> {
+    fn validate(&self) -> Result<(), Invalid> {
         if self.item.is_empty() {
-            Err("an item has no text")
+            Err(Invalid::EmptyItem)
         } else {
             Ok(())
         }?;
         if self.tags.iter().all(|tag| is_domain_tag(tag)) {
             Ok(())
         } else {
-            Err("a tag is not a domain tag such as E1")
+            Err(Invalid::NotDomainTag)
         }?;
         match (self.kind, self.issues.as_slice(), self.tags.as_slice()) {
-            (Admits::Masked, [], []) => Err("a masked item names no issue and no domain tag"),
-            (Admits::Borrowed | Admits::SeedHeld, _, [_, ..]) => {
-                Err("only a masked item may name a domain tag")
-            }
-            (Admits::Borrowed | Admits::SeedHeld, [], []) => Err("an item names no issue"),
+            (Admits::Masked, [], []) => Err(Invalid::MaskedUnowned),
+            (Admits::Borrowed | Admits::SeedHeld, _, [_, ..]) => Err(Invalid::TagOutsideMask),
+            (Admits::Borrowed | Admits::SeedHeld, [], []) => Err(Invalid::NoIssue),
             (Admits::Masked, [_, ..], _)
             | (Admits::Masked, [], [_, ..])
             | (Admits::Borrowed | Admits::SeedHeld, [_, ..], []) => Ok(()),
@@ -170,9 +201,9 @@ impl Listing {
         format!("{}/{}-{}", self.row, self.start, self.end)
     }
 
-    fn validate(&self) -> Result<(), &'static str> {
+    fn validate(&self) -> Result<(), Invalid> {
         let Some(asked) = self.end.checked_sub(self.start).filter(|&asked| asked > 0) else {
-            return Err("the end must follow the seed cut");
+            return Err(Invalid::EndBeforeSeed);
         };
         let next = self
             .start
@@ -188,33 +219,29 @@ fn check_outcome(
     held: u64,
     asked: u64,
     next: Option<u64>,
-) -> Result<(), &'static str> {
-    const CONTRADICTS: &str =
-        "the outcome contradicts the held cuts or omits its field or dependency";
+) -> Result<(), Invalid> {
     match outcome {
         Outcome::Pass => {
             if held == asked {
                 Ok(())
             } else {
-                Err(CONTRADICTS)
+                Err(Invalid::Contradicts)
             }
         }
         Outcome::Difference { cut, field } => {
             if next.as_ref() == Some(cut) && !field.is_empty() {
                 Ok(())
             } else {
-                Err(CONTRADICTS)
+                Err(Invalid::Contradicts)
             }
         }
         Outcome::Unsupported { cut, dependency } => {
             if cut.is_some() && cut == &next && !dependency.is_empty() {
                 Ok(())
             } else {
-                Err(CONTRADICTS)
+                Err(Invalid::Contradicts)
             }
         }
-        Outcome::DataFailure { .. } | Outcome::CheckpointFailure { .. } => Err(
-            "the outcome must describe a completed run, a difference or an unsupported dependency",
-        ),
+        Outcome::DataFailure { .. } | Outcome::CheckpointFailure { .. } => Err(Invalid::Unfinished),
     }
 }

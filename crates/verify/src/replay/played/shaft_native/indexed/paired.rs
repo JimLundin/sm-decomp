@@ -448,7 +448,7 @@ fn carried_passage_jump_history_without_front_scroll_writes() -> Result<(), Outc
     let (mut run, mut rows, previous) = fixture.start("chain-any-0009-DFD7", 0)?;
     let controller = seed_controller(&previous)?;
     let front = FrontScrollEvidence::start(
-        PictureScope::default(),
+        PictureScope::Room,
         run.view()?.video.video.batch.registers.scroll[0],
     );
     run.paired_gameplay = Some(Witness::new(&run, 0, Some(front))?);

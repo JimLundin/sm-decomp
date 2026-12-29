@@ -302,7 +302,7 @@ fn dispatched_clock(
 
 pub(super) const BLACKOUT_PUBLICATION_CUT: u64 = 13_313;
 
-pub(super) fn check_native_publication_rollback(
+pub(super) fn check_publication_rollback(
     live: &game::production::Production,
     input: &game::production::played::departure::Input,
     cut: u64,

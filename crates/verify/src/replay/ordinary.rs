@@ -13,17 +13,15 @@ pub(crate) struct Content {
 
 impl Content {
     pub(crate) fn load(path: &std::path::Path) -> Result<Self, Outcome> {
-        Self::with_intro(path).map(|(content, _)| content)
+        Self::with_intro(path).map(|loaded| loaded.content)
     }
 
-    pub(crate) fn with_intro(
-        path: &std::path::Path,
-    ) -> Result<(Self, import::intro::Places), Outcome> {
+    pub(crate) fn with_intro(path: &std::path::Path) -> Result<WithIntro, Outcome> {
         let rom = super::cartridge::open(path)?;
         let super::cartridge::ContentWithPlaces { assets, places } =
             super::cartridge::with_places(&rom)?;
-        Ok((
-            Self {
+        Ok(WithIntro {
+            content: Self {
                 movement: game::production::MovementContent::from_cartridge(&assets)
                     .map_err(|_| data_failure(None, "movement content relation"))?,
                 appearance: appearance::Content::from_import(
@@ -34,9 +32,14 @@ impl Content {
                 assets,
                 rom,
             },
-            places.intro,
-        ))
+            intro: places.intro,
+        })
     }
+}
+
+pub(crate) struct WithIntro {
+    pub content: Content,
+    pub intro: import::intro::Places,
 }
 
 fn word(bytes: &[u8], at: usize) -> Result<u16, Outcome> {

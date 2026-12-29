@@ -226,7 +226,7 @@ impl Departing {
         };
         #[cfg(test)]
         if rows.is_proving_checkpoints() && cut == tests::BLACKOUT_PUBLICATION_CUT {
-            halted(tests::check_native_publication_rollback(
+            halted(tests::check_publication_rollback(
                 production,
                 &received.input,
                 cut,
