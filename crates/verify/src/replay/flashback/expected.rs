@@ -194,13 +194,15 @@ fn picture_tiles(rom: Lorom<'_>, picture: u16, palette_bits: u16) -> Result<Vec<
 
 fn has_acted(previous: &FrameRecord, current: &FrameRecord, start: PendingStart) -> bool {
     start == PendingStart::Clear
-        && if word(previous, SCRIPT) != 0 || word(current, SCRIPT) != 0 {
-            [SCRIPT, PICTURE, HOLD, 0x1b7d]
+        && ((is_scripted(previous, current)
+            && [SCRIPT, PICTURE, HOLD, 0x1b7d]
                 .into_iter()
-                .any(|addr| word(previous, addr) != word(current, addr))
-        } else {
-            word(current, 0x05b6) != word(previous, 0x05b6)
-        }
+                .any(|addr| word(previous, addr) != word(current, addr)))
+            || (!is_scripted(previous, current) && word(current, 0x05b6) != word(previous, 0x05b6)))
+}
+
+fn is_scripted(previous: &FrameRecord, current: &FrameRecord) -> bool {
+    word(previous, SCRIPT) != 0 || word(current, SCRIPT) != 0
 }
 
 fn flash_reach(
