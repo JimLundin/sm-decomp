@@ -229,6 +229,12 @@ pub struct DemoPad {
     pub pressed: Buttons,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PadFrame {
+    pub pad: DemoPad,
+    pub parity: Parity,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State<Shots = Box<projectiles::State>> {
     pub actor: Actor<Shots>,
@@ -341,12 +347,19 @@ impl<Shots> State<Shots> {
         let controls = self
             .actor
             .recorded_item_controls(control.item_controls, input.stock_at_start);
-        self.actor_turn((input.pad, parity), environment, controls)
+        self.actor_turn(
+            PadFrame {
+                pad: input.pad,
+                parity,
+            },
+            environment,
+            controls,
+        )
     }
 
     pub(super) fn actor_turn(
         &mut self,
-        (pad, parity): (DemoPad, Parity),
+        PadFrame { pad, parity }: PadFrame,
         RoomMotion { content, motion }: RoomMotion<'_>,
         item_controls: ItemControlOutcome,
     ) -> Result<FirstTurn, Fault> {
