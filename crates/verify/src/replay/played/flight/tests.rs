@@ -1,11 +1,6 @@
 mod arrival;
 mod picture;
 
-fn diagnostic(args: std::fmt::Arguments<'_>) {
-    use std::io::Write;
-    writeln!(std::io::stdout().lock(), "{args}").unwrap();
-}
-
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn the_flight_to_ceres_played_alone() {
@@ -29,7 +24,7 @@ fn the_flight_to_ceres_played_alone() {
     assert_eq!(room_one.held, 1437);
     assert_eq!(room_one.stop, super::Stop::End);
 
-    diagnostic(format_args!(
+    super::super::tests::diagnostic(&format!(
         "PLAYED_ALONE row={} start={} held={} stop={:?}",
         report.row, report.start, report.held, report.stop
     ));
