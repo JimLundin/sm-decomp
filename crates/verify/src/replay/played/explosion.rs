@@ -331,7 +331,7 @@ fn playing_input(
     let timing = if super::finished(current) {
         Cut::Finished {
             music: crate::replay::music_request::reply(&current.wram)?,
-            frames: if extra_finished.binary_search(&current.index).is_ok() {
+            frames: if extra_finished.contains(&current.index) {
                 2
             } else {
                 1

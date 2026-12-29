@@ -22,17 +22,19 @@ pub(super) fn goal(wram: &[u8]) -> Result<render::Palette, Outcome> {
 }
 
 fn colours(wram: &[u8], at: usize) -> Result<[render::Colour; render::PALETTE_SLOTS], Outcome> {
-    let bad = || data_failure(None, "played colours observation");
+    fn bad() -> Outcome {
+        data_failure(None, "played colours observation")
+    }
     let (pairs, _) = wram
         .get(at..)
         .map(|bank| bank.as_chunks::<2>())
         .ok_or_else(bad)?;
     let words = pairs.get(..render::PALETTE_SLOTS).ok_or_else(bad)?;
-    let mut colours = std::array::repeat(render::Colour::BLACK);
-    for (colour, &word) in colours.iter_mut().zip(words) {
-        *colour = render::Colour::new(u16::from_le_bytes(word)).ok_or_else(bad)?;
-    }
-    Ok(colours)
+    let colours = words
+        .iter()
+        .map(|&word| render::Colour::new(u16::from_le_bytes(word)).ok_or_else(bad))
+        .collect::<Result<Vec<render::Colour>, Outcome>>()?;
+    colours.try_into().map_err(|_| bad())
 }
 
 const SPRITE_COLOURS: usize = 128;
