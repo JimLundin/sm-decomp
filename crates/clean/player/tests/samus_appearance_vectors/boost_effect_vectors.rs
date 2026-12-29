@@ -284,13 +284,8 @@ fn check_refusals(
     }
 }
 
-fn check_staged(
-    bank: &EffectBank,
-    before: SenderCheckpoint,
-    offers: &[EffectOffer],
-    (after, reports): (&SenderCheckpoint, &[EffectOfferResult]),
-) {
-    let groups = EnumMap::from_fn(|group| GroupState {
+fn group_state(group: SoundGroup) -> GroupState {
+    GroupState {
         history: std::iter::repeat_n(
             ReleaseMemory::Inactive,
             if group == SoundGroup::Contact { 2 } else { 1 },
@@ -304,11 +299,48 @@ fn check_staged(
         },
         reply: Request::Absent,
         playback: Playback::Empty,
-    });
+    }
+}
+
+fn sound_state(
+    sender: SenderCheckpoint,
+    groups: EnumMap<SoundGroup, GroupState>,
+    echo_delay: u8,
+) -> sound::State {
     let resident = ResidentMusicReply {
         identity: "invented".into(),
         original_byte: 0,
     };
+    sound::State {
+        sender,
+        groups,
+        song: SongState {
+            tracks: Vec::new(),
+            mix: SongMix {
+                master: Loudness(0),
+                percussion: 0,
+                echo_voices: BTreeSet::new(),
+                echo_left: 0,
+                echo_right: 0,
+                echo_delay,
+                feedback: 0,
+                filter: 0,
+                echo_enabled: EchoWrites::Disabled,
+            },
+        },
+        music_reply: resident.clone(),
+        resident_music_reply: resident,
+        reservations: BTreeSet::new(),
+    }
+}
+
+fn check_staged(
+    bank: &EffectBank,
+    before: SenderCheckpoint,
+    offers: &[EffectOffer],
+    (after, reports): (&SenderCheckpoint, &[EffectOfferResult]),
+) {
+    let groups = EnumMap::from_fn(group_state);
     let content = Content {
         effect_bank: bank.clone(),
         effects: BTreeMap::new(),
@@ -318,27 +350,7 @@ fn check_staged(
         timbres: 0,
         echo_delay: 2,
     };
-    let state = sound::State {
-        sender: before,
-        groups: groups.clone(),
-        song: SongState {
-            tracks: Vec::new(),
-            mix: SongMix {
-                master: Loudness(0),
-                percussion: 0,
-                echo_voices: BTreeSet::new(),
-                echo_left: 0,
-                echo_right: 0,
-                echo_delay: admission.echo_delay,
-                feedback: 0,
-                filter: 0,
-                echo_enabled: EchoWrites::Disabled,
-            },
-        },
-        music_reply: resident.clone(),
-        resident_music_reply: resident,
-        reservations: BTreeSet::new(),
-    };
+    let state = sound_state(before, groups.clone(), admission.echo_delay);
     let mut audio = AudioPlayback::restore(&content, admission, state, None).unwrap();
     let work: Vec<EffectWork> = offers.iter().copied().map(EffectWork::Offer).collect();
     let frame = audio
