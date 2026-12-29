@@ -11,7 +11,7 @@ use crate::appearance::state::Animation;
 use crate::equipment::Spin;
 
 pub(crate) struct ClipPlay<'a> {
-    pub inputs: &'a Inputs,
+    pub inputs: Inputs,
     pub clip: &'a Clip,
     pub paces: &'a Paces,
     pub rules: &'a AppearanceRules,
@@ -32,7 +32,7 @@ impl ClipPlay<'_> {
             playing: self,
             offers: sound,
             animation,
-            pace: stride(self.inputs, animation.stage),
+            pace: stride(&self.inputs, animation.stage),
             sound: None,
             refused: None,
         };
@@ -83,7 +83,7 @@ impl ClipTurn<'_, '_> {
 
     fn restart_lap(&mut self) -> Option<RunPace> {
         match lap_end(
-            self.playing.inputs,
+            &self.playing.inputs,
             self.animation,
             self.playing.rules,
             self.offers,
