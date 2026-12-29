@@ -376,7 +376,7 @@ impl Actors {
             });
         };
         let room = self.rooms.as_mut().ok_or(Fault::ActorUnstarted)?;
-        let visible = turn.participation.plays();
+        let visible = turn.participation.should_play();
         let samus = if visible {
             let mut owners = TurnOwners {
                 entry: &mut self.entry,
@@ -425,7 +425,7 @@ impl Actors {
             room.actor.health.ring_protect(protection);
             room.actor.samus.movement.apply_ring_push(hit);
         }
-        let weapon_draws = if turn.participation.draws_after(effects.intro) {
+        let weapon_draws = if turn.participation.should_draw_after(effects.intro) {
             self.cannon.drawn(turn.movie_pressed);
             intro_missiles::draw_twice(&mut room.actor.shots, VIEW, &content.missiles)
                 .map_err(Fault::IntroWeapon)?

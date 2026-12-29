@@ -57,7 +57,7 @@ impl PadProgram {
     }
 
     #[must_use]
-    pub fn admits(&self, cursor: Cursor) -> bool {
+    pub fn can_admit(&self, cursor: Cursor) -> bool {
         clip::admits(cursor, &self.0)
     }
 }
@@ -127,7 +127,7 @@ impl Pad {
 
     #[must_use]
     pub fn figure(self, program: &PadProgram) -> Option<PadFigure> {
-        if program.admits(self.cursor) {
+        if program.can_admit(self.cursor) {
             Some(PadFigure {
                 look: program.rows().showing(self.cursor).copied()?,
                 position: self.position,
@@ -226,12 +226,14 @@ impl PadAndCover {
     }
 
     #[must_use]
-    pub fn admitted_by(&self, program: &PadProgram) -> bool {
-        self.pad.into_iter().all(|pad| program.admits(pad.cursor))
+    pub fn is_admitted_by(&self, program: &PadProgram) -> bool {
+        self.pad
+            .into_iter()
+            .all(|pad| program.can_admit(pad.cursor))
     }
 
     #[must_use]
-    pub const fn holds_her(&self) -> bool {
+    pub const fn is_holding_her(&self) -> bool {
         matches!(self.pad_hold(), types::PadHold::Holding)
     }
 

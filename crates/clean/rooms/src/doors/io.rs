@@ -64,7 +64,7 @@ pub enum PassagePublication {
 
 impl PassagePublication {
     #[must_use]
-    pub const fn publishes(self) -> bool {
+    pub const fn should_publish(self) -> bool {
         matches!(self, Self::Publishes)
     }
 }

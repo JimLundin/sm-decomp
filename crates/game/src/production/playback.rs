@@ -24,7 +24,7 @@ pub struct Playback {
 
 impl Content {
     pub(in crate::production) fn can_accept_phase(&self, phase: ScenePhase) -> bool {
-        self.0.accepts_phase(phase)
+        self.0.can_accept_phase(phase)
     }
 
     fn start(&self, phase: &mut ScenePhase, scene: SceneStart) -> Option<Handoff> {

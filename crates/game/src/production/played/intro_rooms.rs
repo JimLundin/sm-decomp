@@ -282,12 +282,12 @@ impl<Shots> State<Shots> {
     }
 
     #[must_use]
-    pub const fn pending(&self) -> bool {
+    pub const fn is_pending(&self) -> bool {
         matches!(self.room.phase, Some(Phase::Pending(_)))
     }
 
     fn admits(&self, start: Start) -> Result<(), Fault> {
-        if self.pending() || self.active() == Some(start) {
+        if self.is_pending() || self.active() == Some(start) {
             Err(Fault::Order)
         } else {
             Ok(())

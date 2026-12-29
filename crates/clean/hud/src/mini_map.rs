@@ -242,9 +242,9 @@ impl HudState {
             .pictures
             .get(reading.picture)
             .unwrap_or(content.look.pictures.map_blank);
-        if self.explored.contains(reading.state) {
+        if self.explored.has_place(reading.state) {
             WindowCell::Explored(look)
-        } else if area_map == AreaMap::Collected && content.map.charted.contains(reading.state) {
+        } else if area_map == AreaMap::Collected && content.map.charted.has_place(reading.state) {
             WindowCell::Charted(look)
         } else {
             WindowCell::Blank

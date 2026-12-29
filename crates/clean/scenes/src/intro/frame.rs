@@ -71,7 +71,7 @@ pub enum AdvancePress {
 
 impl AdvancePress {
     #[must_use]
-    pub const fn pressed(self) -> bool {
+    pub const fn is_pressed(self) -> bool {
         matches!(self, Self::Any)
     }
 }

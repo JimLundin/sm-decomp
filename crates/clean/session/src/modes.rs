@@ -6,7 +6,7 @@ pub enum WorkStart {
 
 impl WorkStart {
     #[must_use]
-    pub const fn began(self) -> bool {
+    pub const fn has_begun(self) -> bool {
         matches!(self, Self::Began)
     }
 }

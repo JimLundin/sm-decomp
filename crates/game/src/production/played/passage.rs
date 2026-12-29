@@ -156,7 +156,7 @@ impl Timing {
 
     #[must_use]
     pub const fn is_publishing(&self) -> bool {
-        self.publishes.publishes()
+        self.publishes.should_publish()
     }
 }
 

@@ -51,7 +51,7 @@ impl Video {
     }
 
     pub(crate) const fn publish_oam(&mut self, publication: rooms::doors::PassagePublication) {
-        if publication.publishes() {
+        if publication.should_publish() {
             self.upload_oam();
         }
     }

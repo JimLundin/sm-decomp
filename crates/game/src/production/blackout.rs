@@ -551,7 +551,7 @@ impl Step<'_> {
 
     fn publish(&mut self, cut: Cut, content: &Content) -> Result<PublishedVideo, Fault> {
         let unpublished = matches!(self.state.owners.scene.pass, WorkPass::Prepared(_));
-        if !cut.publication.publishes() {
+        if !cut.publication.should_publish() {
             return Ok(PublishedVideo::default());
         }
         let _ = self.scene_cut(BlackoutCut::Published);

@@ -90,7 +90,7 @@ impl ColourEffect {
     }
 
     #[must_use]
-    pub fn admits(&self, cursor: Cursor) -> bool {
+    pub fn can_admit(&self, cursor: Cursor) -> bool {
         clip::admits(cursor, self.program())
     }
 

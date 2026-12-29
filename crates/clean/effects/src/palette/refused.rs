@@ -51,7 +51,7 @@ fn is_valid(place: Place, content: &EffectContent) -> bool {
         Place::Free => true,
         Place::Running(running) => matches!(
             content.get(&running.effect),
-            Some(effect) if effect.admits(running.cursor)
+            Some(effect) if effect.can_admit(running.cursor)
         ),
     }
 }

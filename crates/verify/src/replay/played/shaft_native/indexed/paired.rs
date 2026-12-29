@@ -206,13 +206,13 @@ impl Witness {
         ),
     ) -> Result<(), Outcome> {
         let prior = room(&self.right)?;
-        let route = if prior.state.passage.doors == Doors::Play && !prior.state.arrival.preparing()
-        {
-            self.ordinary_turns = self.ordinary_turns.saturating_add(1);
-            RoomRoute::Ordinary
-        } else {
-            RoomRoute::Passage
-        };
+        let route =
+            if prior.state.passage.doors == Doors::Play && !prior.state.arrival.is_preparing() {
+                self.ordinary_turns = self.ordinary_turns.saturating_add(1);
+                RoomRoute::Ordinary
+            } else {
+                RoomRoute::Passage
+            };
         let previous_dust = prior.state.samus.appearance.dust;
         let before = PriorPicture::of(&prior.video.video);
         let RoomOutput {

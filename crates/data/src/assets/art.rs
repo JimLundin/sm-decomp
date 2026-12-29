@@ -118,7 +118,7 @@ impl SheetLayout {
     }
 
     #[must_use]
-    pub fn accepts(self, sheet: &TileSheet) -> bool {
+    pub fn can_accept(self, sheet: &TileSheet) -> bool {
         let tiles = sheet.as_slice();
         tiles.len() == self.count
             && match self.format {

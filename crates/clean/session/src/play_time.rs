@@ -36,7 +36,7 @@ impl Clock {
 
 #[must_use]
 pub const fn after_work(time: PlayTime, energy: WholeEnergy, work_begun: WorkStart) -> PlayTime {
-    if work_begun.began() && energy.get() > 0 {
+    if work_begun.has_begun() && energy.get() > 0 {
         Clock::restore(time).advance(QualifiedOpportunity)
     } else {
         time

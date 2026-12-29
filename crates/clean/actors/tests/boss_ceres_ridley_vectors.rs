@@ -977,7 +977,7 @@ fn check_pad(vector: &Vector, expected: &ShaftAfter) -> Option<String> {
     let actual = ShaftAfter {
         her_y,
         her_fraction: step.her_y.sub(),
-        held: if state.holds_her() {
+        held: if state.is_holding_her() {
             PadHold::Holds
         } else {
             PadHold::Free
@@ -2074,7 +2074,7 @@ fn vent(row: &VentRow, programs: &VentPrograms) -> Vent {
 fn vent_after(vent: Vent, programs: &VentPrograms) -> VentAfter {
     let phase = vent_phase_after(vent, programs);
     let after = VentAfter {
-        shown: if vent.shown(programs) {
+        shown: if vent.is_shown(programs) {
             Visibility::Shown
         } else {
             Visibility::Hidden

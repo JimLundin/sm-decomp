@@ -30,7 +30,7 @@ pub struct OrdinaryBodyDraw {
 
 impl OrdinaryBodyDraw {
     #[must_use]
-    pub fn body_drawn(self) -> bool {
+    pub fn is_body_drawn(self) -> bool {
         self.protection_while_drawn == ProtectionFrames::ZERO
             || self.push_time != PushFrames::NONE
             || self.timed_special_colour == TimedSpecialColour::Active

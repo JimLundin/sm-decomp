@@ -27,7 +27,7 @@ fn is_looping_show(steps: &[Step<Clip<ClipImage>>]) -> bool {
 
 impl EncounterContent {
     #[must_use]
-    pub fn accepts_brain(&self) -> bool {
+    pub fn can_accept_brain(&self) -> bool {
         is_looping_show(self.brain.steps())
     }
 

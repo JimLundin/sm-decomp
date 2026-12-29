@@ -92,15 +92,15 @@ impl PlayingIntro {
             timing,
             pressed: held,
         } = *self.timed_work();
-        let pressed = if matches!(timing.work, IntroWork::AtRest) && permissions.new_work.offered()
-        {
-            match completed {
-                FrameEnd::OneFinished(finished) => finished,
-                FrameEnd::NoneFinished | FrameEnd::TwoFinished(_) => pending,
-            }
-        } else {
-            held
-        };
+        let pressed =
+            if matches!(timing.work, IntroWork::AtRest) && permissions.new_work.is_offered() {
+                match completed {
+                    FrameEnd::OneFinished(finished) => finished,
+                    FrameEnd::NoneFinished | FrameEnd::TwoFinished(_) => pending,
+                }
+            } else {
+                held
+            };
         Box::new(TimedWork { timing, pressed })
     }
 

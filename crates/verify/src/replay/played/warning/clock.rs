@@ -83,7 +83,7 @@ fn shown_clock(
     let bad = || data_failure(Some(record.index), "Ceres countdown drawing");
     let mut observations =
         context.draws(Drawing::Published, &record.oam, &clock_picture.published)?;
-    if !publication.publishes() {
+    if !publication.should_publish() {
         let shadow = record
             .wram
             .get(ridley_warning_native::SHADOW_OAM)

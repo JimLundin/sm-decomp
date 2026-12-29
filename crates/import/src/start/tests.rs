@@ -193,7 +193,7 @@ fn beam_source_must_match_the_published_transfer() {
     let image = blank_image(0x10_0000, &[TestPatch::words(pointer, &[0xf200])]);
     assert!(matches!(
         super::beam_tiles(Lorom::new(&image)),
-        Ok(sheet) if data::assets::landing_site::BEAM_LAYOUT.accepts(&sheet)
+        Ok(sheet) if data::assets::landing_site::BEAM_LAYOUT.can_accept(&sheet)
     ));
     let moved = patched_image(&image, &[TestPatch::words(pointer, &[0x8100])]);
     let error = super::beam_tiles(Lorom::new(&moved)).unwrap_err();

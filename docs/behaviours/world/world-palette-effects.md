@@ -208,7 +208,7 @@ holds this frame writes nothing, so an earlier place's write shows over it
 - [clean/render/src/colour_effects.rs](../../../crates/clean/render/src/colour_effects.rs)
   - `AfterTheLastSample` (`ColourEffect::new`)
   - `SampleShows` (`ColourEffect::replace_colours`)
-  - `RefusedInput` (`ColourEffect::admits`)
+  - `RefusedInput` (`ColourEffect::can_admit`)
 - [types/src/program/clip.rs](../../../crates/clean/types/src/program/clip.rs)
   - `SampleShows` and `AfterTheLastSample` (`run`)
   - `RefusedInput` (`admits`)

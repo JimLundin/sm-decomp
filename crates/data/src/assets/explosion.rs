@@ -60,8 +60,8 @@ impl Art {
     }
 
     fn validate_tiles(&self) -> Result<(), super::InvalidContent> {
-        if STATION_PLANE_LAYOUT.accepts(&self.plane_tiles)
-            && STATION_SPRITE_LAYOUT.accepts(&self.sprite_tiles)
+        if STATION_PLANE_LAYOUT.can_accept(&self.plane_tiles)
+            && STATION_SPRITE_LAYOUT.can_accept(&self.sprite_tiles)
         {
             Ok(())
         } else {

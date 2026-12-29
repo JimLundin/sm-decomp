@@ -45,7 +45,7 @@ impl Rules {
     }
 
     #[must_use]
-    pub const fn admits_position(self, position: Cursor) -> bool {
+    pub const fn can_admit_position(self, position: Cursor) -> bool {
         matches!(
             position,
             BEFORE_LOGO | BRIGHTENING | DIMMING | SOUND_LOADING | SETTLING

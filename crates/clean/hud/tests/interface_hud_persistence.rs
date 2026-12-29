@@ -581,7 +581,7 @@ fn saved_grid_membership_requires_named_cases() {
     assert_eq!(membership.get(outside), None);
     let contained: Vec<Pair<i32>> = [absent, present, outside]
         .into_iter()
-        .filter(|&place| membership.contains(place))
+        .filter(|&place| membership.has_place(place))
         .collect();
     assert_eq!(contained, [present]);
     assert_eq!(

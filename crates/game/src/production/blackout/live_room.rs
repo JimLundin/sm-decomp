@@ -225,7 +225,7 @@ fn prepare_light(
     clock: played::frame::State,
 ) -> Result<RoomPublication, Fault> {
     let mut counts = cut.counts();
-    if cut.publication.publishes() {
+    if cut.publication.should_publish() {
         let _ = scenes::blackout::advance(&mut scene, &mut counts, BlackoutCut::Published);
         check_published(&scene, room_video)?;
     }

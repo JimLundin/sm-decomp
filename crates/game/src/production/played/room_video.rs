@@ -114,7 +114,7 @@ impl RoomVideo {
         if let Some(prepared) = scroll.prepared {
             display::prepare_back_scroll(&mut self.video, prepared);
         }
-        if let Some(publishable) = scroll.publishable.filter(|_| publication.publishes()) {
+        if let Some(publishable) = scroll.publishable.filter(|_| publication.should_publish()) {
             self.video.publish_back_scroll(publishable);
         }
     }

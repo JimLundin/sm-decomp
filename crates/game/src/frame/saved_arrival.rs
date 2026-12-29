@@ -30,7 +30,7 @@ fn arrival_scope(
     selection: super::Selection,
 ) -> Result<(), ProductionFault> {
     if opening.format != cut.content.cartridge_format
-        || !cut.frame.passing.timing.work_begun.began()
+        || !cut.frame.passing.timing.work_begun.has_begun()
         || !selection.contains(System::Scene)
     {
         Err(ProductionFault::WrongScope)

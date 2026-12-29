@@ -1134,7 +1134,7 @@ impl Run {
 
 fn is_fight_pending(rooms: Option<&game::production::played::intro_rooms::State>) -> bool {
     matches!(rooms, Some(room)
-        if room.pending() && room.active() == Some(game::production::played::intro_rooms::Start::Fight))
+        if room.is_pending() && room.active() == Some(game::production::played::intro_rooms::Start::Fight))
 }
 
 fn declared_permissions(

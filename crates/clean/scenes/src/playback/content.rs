@@ -133,7 +133,7 @@ impl ScenePad {
     }
 
     #[must_use]
-    pub fn accepts_phase(&self, phase: ScenePhase) -> bool {
+    pub fn can_accept_phase(&self, phase: ScenePhase) -> bool {
         match phase {
             ScenePhase::Battle(place) => self.battle.can_resume_at(place),
             ScenePhase::Approach(place) => self.approach.can_resume_at(place),

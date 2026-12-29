@@ -646,7 +646,7 @@ fn show_colours(
 }
 
 fn flyby_ready(passing: &Passing, doors: &rooms::doors::Doors) -> Result<(), Fault> {
-    if !passing.timing.work_begun.began()
+    if !passing.timing.work_begun.has_begun()
         || !passing.timing.work_done.is_ready()
         || doors != &rooms::doors::Doors::Play
     {

@@ -74,7 +74,7 @@ pub enum Completion {
 
 impl FlightReport {
     #[must_use]
-    pub const fn arrived(&self) -> bool {
+    pub const fn has_arrived(&self) -> bool {
         matches!(self.completion, Completion::Arrived)
     }
 }

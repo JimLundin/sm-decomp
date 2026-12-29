@@ -107,7 +107,7 @@ fn has_valid_ids(ids: &[PieceId], limit: usize) -> bool {
 
 impl DiscoveryScene {
     #[must_use]
-    pub fn accepts_state(&self, state: &DiscoveryState) -> bool {
+    pub fn can_accept_state(&self, state: &DiscoveryState) -> bool {
         has_valid_ids(
             &state
                 .fragments

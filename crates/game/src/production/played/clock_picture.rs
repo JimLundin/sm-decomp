@@ -33,7 +33,7 @@ impl ClockPicture {
         if let Some(prepared) = drawn {
             self.prepared = prepared;
         }
-        if publication.publishes() {
+        if publication.should_publish() {
             self.publish();
         }
     }

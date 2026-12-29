@@ -391,7 +391,7 @@ fn while_the_pad_holds_her_from_her_creation_no_body_of_hers_is_read() {
     let created = arriving.samus.movement.pose;
     let not_yet = with_readiness(Readiness::NotYet);
     let mut held = 1;
-    while arriving.station.pad_and_cover.holds_her() {
+    while arriving.station.pad_and_cover.is_holding_her() {
         assert_ne!(held, 600, "the pad lets her go");
         let _ = step(&mut arriving, &not_yet).unwrap();
         assert_eq!(arriving.samus.movement.pose, created, "her moves don't run");

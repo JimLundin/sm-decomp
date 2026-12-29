@@ -50,11 +50,6 @@ pub enum IntroStage {
 
 impl IntroStage {
     #[must_use]
-    pub const fn awaits_page_one(self) -> bool {
-        matches!(self, Self::PageOneWaits)
-    }
-
-    #[must_use]
     pub const fn is_beginning(self) -> bool {
         matches!(self, Self::Begins)
     }

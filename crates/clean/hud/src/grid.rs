@@ -41,7 +41,7 @@ impl<T: Copy, const COLUMNS: usize, const ROWS: usize> Grid<T, COLUMNS, ROWS> {
 
 impl<const COLUMNS: usize, const ROWS: usize> Grid<types::Membership, COLUMNS, ROWS> {
     #[must_use]
-    pub fn contains(&self, place: Place) -> bool {
+    pub fn has_place(&self, place: Place) -> bool {
         self.get(place) == Some(types::Membership::Present)
     }
 

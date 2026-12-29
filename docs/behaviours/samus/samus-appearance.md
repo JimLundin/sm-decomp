@@ -1716,7 +1716,7 @@ Holds keep the bounds in §1.5.
     `StandingLook::from_pose`, `elevator_standing_picture`)
   - `OrdinaryBodyPicture` (`ShaftView::project`)
 - [src/appearance/flicker.rs](../../../crates/clean/player/src/appearance/flicker.rs)
-  - `ProtectionFlicker` (`OrdinaryBodyDraw::body_drawn`)
+  - `ProtectionFlicker` (`OrdinaryBodyDraw::is_body_drawn`)
   - `PushAtTheDraw` (`push_at_draw`)
 - [src/appearance/hurt.rs](../../../crates/clean/player/src/appearance/hurt.rs)
   - `HurtColours` (`HURT_SOUND_COUNT`, module, `PULSE`, `Pulsed`, `SPIN_AGAIN_COUNT`, `drawn`,

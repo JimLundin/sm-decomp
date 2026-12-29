@@ -268,7 +268,7 @@ impl Samus {
             items,
             animation_ends: None,
             speed: self.run.speed,
-            support: if self.vertical.on_ground() {
+            support: if self.vertical.is_on_ground() {
                 PoseSupport::Grounded
             } else {
                 PoseSupport::Airborne

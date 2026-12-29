@@ -30,7 +30,7 @@ pub fn passage_jump_history(doors: &Doors, work: WorkStart, report: &Report) -> 
 }
 
 const fn brightening_visit(work: WorkStart) -> JumpHistoryVisit {
-    if work.began() {
+    if work.has_begun() {
         JumpHistoryVisit::Offered
     } else {
         JumpHistoryVisit::Held

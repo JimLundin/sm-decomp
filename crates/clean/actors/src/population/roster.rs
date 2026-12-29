@@ -791,7 +791,7 @@ impl StationActors {
     pub fn is_overlay_admitted(&self, program: &OverlayProgram) -> bool {
         self.overlay()
             .into_iter()
-            .all(|overlay| overlay.admitted_by(program))
+            .all(|overlay| overlay.is_admitted_by(program))
     }
 
     #[must_use]

@@ -398,7 +398,7 @@ fn refused_cursor_leaves_the_whole_cut_as_supplied() {
         };
         let before = state.clone();
         let mut palette = supplied_palette.clone();
-        assert!(!authored.admits(cursor), "{id}");
+        assert!(!authored.can_admit(cursor), "{id}");
         let result = play_cut(
             &mut state,
             &mut palette,

@@ -912,7 +912,7 @@ fn saved_passing(
 }
 
 fn arrival_readiness(production: &Production, hud_seen: ArrivalHud, start: Readiness) -> Readiness {
-    if hud_seen == ArrivalHud::Published && room(production).arrival.preparing() {
+    if hud_seen == ArrivalHud::Published && room(production).arrival.is_preparing() {
         Readiness::Ready
     } else {
         start

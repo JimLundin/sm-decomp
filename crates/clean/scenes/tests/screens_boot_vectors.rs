@@ -368,7 +368,7 @@ fn power_on_begins_before_the_logo() {
 fn checkpoint_admits_each_boot_place_and_the_configured_hold_range() {
     let refused_places: Vec<Cursor> = [BEFORE_LOGO, BRIGHTENING, DIMMING, SOUND_LOADING, SETTLING]
         .into_iter()
-        .filter(|&position| !Rules::REFERENCE.admits_position(position))
+        .filter(|&position| !Rules::REFERENCE.can_admit_position(position))
         .collect();
     assert_eq!(refused_places, []);
     let LogoHoldFrames(reference_hold) = Rules::REFERENCE.hold;
@@ -380,7 +380,7 @@ fn checkpoint_admits_each_boot_place_and_the_configured_hold_range() {
         let refused_holds: Vec<Cursor> = [0, count.saturating_sub(1), count]
             .into_iter()
             .map(|frames| rules.logo_hold_at(LogoHoldFrames(frames)).unwrap())
-            .filter(|&position| !rules.admits_position(position))
+            .filter(|&position| !rules.can_admit_position(position))
             .collect();
         assert_eq!(refused_holds, [], "hold {count}");
     }
@@ -412,8 +412,8 @@ fn checkpoint_rejects_unrelated_rows_counters_and_malformed_holds() {
     };
     let admitted: Vec<Cursor> = unrelated_positions(whole, active, settling, brightening)
         .into_iter()
-        .filter(|&position| rules.admits_position(position))
-        .chain(Some(active).filter(|&position| no_hold.admits_position(position)))
+        .filter(|&position| rules.can_admit_position(position))
+        .chain(Some(active).filter(|&position| no_hold.can_admit_position(position)))
         .collect();
     assert_eq!(admitted, []);
 }

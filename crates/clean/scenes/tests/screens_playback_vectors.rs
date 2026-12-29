@@ -274,7 +274,7 @@ fn timeline(id: &str, holds: &[HoldRecord]) -> Vec<PadHold> {
 }
 
 fn has_valid_before(vector: &Vector, invented: &BTreeMap<String, ContentRecord>) -> bool {
-    scene_pad(vector, invented).accepts_phase(phase(&vector.id, &vector.before))
+    scene_pad(vector, invented).can_accept_phase(phase(&vector.id, &vector.before))
 }
 
 fn scene_pad(vector: &Vector, invented: &BTreeMap<String, ContentRecord>) -> ScenePad {

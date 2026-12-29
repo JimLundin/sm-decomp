@@ -37,7 +37,7 @@ fn protection_flicker_vectors() {
             finished_frame_parity: vector.parity,
         };
         assert_eq!(
-            drawing.body_drawn(),
+            drawing.is_body_drawn(),
             matches!(vector.body_drawn, ExpectedBody::Drawn),
             "{} ({}): body_drawn for {drawing:?}",
             vector.id,

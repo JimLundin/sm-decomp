@@ -26,7 +26,7 @@ pub(crate) const fn held_or_published(
     publication: PassagePublication,
 ) {
     write(&mut video.batch.registers, light);
-    if publication.publishes() {
+    if publication.should_publish() {
         publish(video, light);
     }
 }
@@ -47,7 +47,7 @@ pub(crate) const fn carry_room_publication(
     light: ScreenLight,
     publication: rooms::doors::PassagePublication,
 ) {
-    if publication.publishes() {
+    if publication.should_publish() {
         room.record_published_light(light);
     }
 }
@@ -61,7 +61,7 @@ pub(crate) struct StagedLight {
 
 pub(crate) const fn encode_live_blackout(video: &mut Video, light: StagedLight) {
     write(&mut video.batch.registers, light.batched);
-    if light.publication.publishes() {
+    if light.publication.should_publish() {
         publish(video, light.published);
     }
 }
