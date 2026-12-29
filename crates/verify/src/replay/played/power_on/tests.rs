@@ -16,7 +16,7 @@ fn start_opening(rom: &std::path::Path, rows: &mut super::Rows<'_>) -> OpeningRe
 }
 
 impl OpeningReplay {
-    fn play_cuts(&mut self, rows: &mut super::Rows<'_>, cuts: impl Iterator<Item = u64>) {
+    fn play_cuts(&mut self, rows: &mut super::Rows<'_>, cuts: core::ops::RangeInclusive<u64>) {
         for cut in cuts {
             let current = rows.record(cut).unwrap();
             let observed = ObservedCut::new(&self.previous, &current, cut);
@@ -120,8 +120,7 @@ fn power_on_holds_flashback_protection() {
         (ending.held, ending.stop),
         (FLASHBACK_RING_NEXT_CUT, super::super::Stop::End)
     );
-    let no_seed: &[&str] = &[];
-    assert_eq!(ending.seed_held, no_seed);
+    assert_eq!(ending.seed_held.first(), None);
 }
 
 #[test]
@@ -140,7 +139,7 @@ fn flashback_hide_finishes_room_turn_and_suppresses_live_shot() {
     let mut armed = opening.run.state().unwrap().clone();
     let actor = &intro_actors(&mut armed).rooms.as_ref().unwrap().actor;
     let shot = actor.shots.slots[ShotSlot::Slot0].clone();
-    opening.play_cuts(&mut rows, FIRST_MISSILE + 1..HIDE);
+    opening.play_cuts(&mut rows, FIRST_MISSILE + 1..=HIDE.saturating_sub(1));
     let OpeningReplay { run, previous } = opening;
 
     let current = rows.record(HIDE).unwrap();
@@ -1297,11 +1296,18 @@ fn the_upload_ends_with_a_zero_size_after_the_entry() {
     assert_eq!(upload_end(&[]), None);
 }
 
+fn counted_after_logo(cut: u64) -> [Option<Counter>; 2] {
+    Compared::at(CutEnd::Unfinished, Some(253), cut).counters
+}
+
+fn finished_counters(cut: u64) -> [Option<Counter>; 2] {
+    Compared::at(CutEnd::Finished, None, cut).counters
+}
+
 #[test]
 fn the_record_selects_the_visible_logo_timer_and_count() {
-    let counted = |cut| Compared::at(CutEnd::Unfinished, Some(253), cut).counters;
     assert_eq!(
-        [253, 254, 255, 256].map(counted),
+        [253, 254, 255, 256].map(counted_after_logo),
         [
             [None, None],
             [None, None],
@@ -1314,9 +1320,8 @@ fn the_record_selects_the_visible_logo_timer_and_count() {
     assert_eq!(before(18).screen, Screen::Whole);
     assert_eq!(before(166).counters, [None, None]);
     assert_eq!(before(167).counters, [Some(Counter::FinishedFrames), None]);
-    let hold = |cut| Compared::at(CutEnd::Finished, None, cut).counters;
     assert_eq!(
-        [32, 33, 152, 153].map(hold),
+        [32, 33, 152, 153].map(finished_counters),
         [
             [Some(Counter::FinishedFrames), None],
             [Some(Counter::FinishedFrames), Some(Counter::Hold)],
@@ -1336,7 +1341,7 @@ fn intro_required_cut_rejects_missing_and_conflicting_offers() {
     let lock = super::super::read_lock(&sources).unwrap();
     let mut rows = super::super::open_rows(&sources, &lock, "any-power-on").unwrap();
     let mut opening = start_opening(&sources.rom, &mut rows);
-    opening.play_cuts(&mut rows, 1..569);
+    opening.play_cuts(&mut rows, 1..=568);
     let OpeningReplay { mut run, previous } = opening;
     let current = rows.record(569).unwrap();
     for (declarations, expected) in [

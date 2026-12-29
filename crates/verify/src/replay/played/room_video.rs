@@ -554,9 +554,8 @@ fn arrival_produces_standard_background_before_hud() {
     );
     let prefix = 0x6000..0x7700;
     let retained = rows.record(85).unwrap();
-    let retained_matches = has_native_vram(&active_video.video, &retained, prefix);
     assert!(
-        retained_matches,
+        has_native_vram(&active_video.video, &retained, prefix),
         "ROM-backed object words carried to the next sprite writer"
     );
     play_span(&mut run, &mut rows, retained, 86..=222).unwrap();
@@ -1402,9 +1401,8 @@ fn warning_object_upload_restores_the_live_video() {
             ReplayStop::expected_end(6)
         );
     }
-    let matches_run = restored.view().unwrap().video == run.view().unwrap().video;
     assert!(
-        matches_run,
+        restored.view().unwrap().video == run.view().unwrap().video,
         "the remaining sheets match after restoring physical video"
     );
 }
