@@ -29,7 +29,7 @@ use data::assets::world::{
     RoomSetup, ScreenCoordinate, VentMount, Version, World,
 };
 use data::level::{Block, BlockKind};
-use data::room::{DOOR_BANK, RoomKey, Screens};
+use data::room::{Area, DOOR_BANK, MapPosition, RoomKey, Screens};
 use rooms::loader::{RoomId, TilesetId};
 use types::DoorwayId;
 
@@ -325,14 +325,7 @@ fn from_decoded(
     imported: &mut ImportedWorld,
 ) -> Result<Room, Refused> {
     let from = configuration.id;
-    let list = decoded.doors.at;
-    let mut doors = decoded
-        .doors
-        .doors
-        .iter()
-        .enumerate()
-        .map(|(place, &door)| imported.door(rom, NativeDoor { from, list, place }, door))
-        .collect::<Result<Vec<world::PlacedDoor>, Refused>>()?;
+    let mut doors = placed_doors(rom, from, &decoded.doors, imported)?;
     let source = VersionSource {
         room: configuration,
         size: decoded.size,
@@ -355,11 +348,7 @@ fn from_decoded(
     }
     Ok(Room {
         id: from,
-        place: MapPlace {
-            area: decoded.area,
-            x: decoded.map_position.x,
-            y: decoded.map_position.y,
-        },
+        place: map_place(decoded.area, decoded.map_position),
         size: decoded.size,
         scrollers: decoded.scrollers,
         item_lighting: item_lighting(decoded.cre),
@@ -367,6 +356,29 @@ fn from_decoded(
         conditional,
         default,
     })
+}
+
+fn placed_doors(
+    rom: Lorom<'_>,
+    from: RoomId,
+    doors: &room::DoorList,
+    imported: &mut ImportedWorld,
+) -> Result<Vec<world::PlacedDoor>, Refused> {
+    let list = doors.at;
+    doors
+        .doors
+        .iter()
+        .enumerate()
+        .map(|(place, &door)| imported.door(rom, NativeDoor { from, list, place }, door))
+        .collect()
+}
+
+const fn map_place(area: Area, position: MapPosition) -> MapPlace {
+    MapPlace {
+        area,
+        x: position.x,
+        y: position.y,
+    }
 }
 
 fn conditional_version(

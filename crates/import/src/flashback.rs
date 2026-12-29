@@ -48,13 +48,7 @@ const BEGIN_MOVING: u16 = 0xb8c5;
 pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
     let read = Reader::new(rom, "flashback boss palette");
     let normal_palette = read.palette(Place::new(ART_BANK, NORMAL_BOSS))?;
-    let brain = read_clip(read.record("flashback brain"), &BRAIN, drawn_image)?;
-    let returning = read.record("flashback returning brain");
-    if read_clip(returning, &RETURN, drawn_image)? == brain {
-        Ok(())
-    } else {
-        Err(returning.refused(Why::Layout))
-    }?;
+    let brain = brain_clip(read)?;
     let DecodedClip {
         program: ring,
         art: ring_art,
@@ -62,15 +56,11 @@ pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
     let DecodedClip {
         program: small_burst,
         art: small_art,
-    } = read_clip(read.record("flashback small burst"), &SMALL, |image, _| {
-        Some(image)
-    })?;
+    } = burst_clip(read, "flashback small burst", &SMALL)?;
     let DecodedClip {
         program: large_burst,
         art: large_art,
-    } = read_clip(read.record("flashback large burst"), &LARGE, |image, _| {
-        Some(image)
-    })?;
+    } = burst_clip(read, "flashback large burst", &LARGE)?;
     let DecodedClip {
         program: brain_program,
         art: brain_art,
@@ -90,6 +80,24 @@ pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
             large_burst: large_art,
         },
     })
+}
+
+fn brain_clip(read: Reader<'_>) -> Result<DecodedClip<ClipImage>, Refused> {
+    let brain = read_clip(read.record("flashback brain"), &BRAIN, drawn_image)?;
+    let returning = read.record("flashback returning brain");
+    if read_clip(returning, &RETURN, drawn_image)? == brain {
+        Ok(brain)
+    } else {
+        Err(returning.refused(Why::Layout))
+    }
+}
+
+fn burst_clip(
+    read: Reader<'_>,
+    record: &str,
+    source: &ClipSource,
+) -> Result<DecodedClip<Option<ClipImage>>, Refused> {
+    read_clip(read.record(record), source, |image, _| Some(image))
 }
 
 const fn drawn_image(image: Option<ClipImage>, _: RingMotion) -> Option<ClipImage> {

@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use super::POSE_COUNT;
 use super::records::spritemap::{PoseHalves, PositionOffsets, SamusSpritemaps, SpritemapIndex};
 use crate::reader::{Reader, Refused};
@@ -23,11 +25,13 @@ pub(in crate::samus) fn load(rom: Lorom<'_>) -> Result<SamusSpritemaps, Refused>
     };
     let top = indices("Samus top half spritemap indices", TOP_HALVES)?;
     let bottom = indices("Samus bottom half spritemap indices", BOTTOM_HALVES)?;
-    let mut targets = read.words(SPRITEMAP_POINTERS, SPRITEMAP_COUNT)?;
-    let raw = targets.clone();
-    targets.retain(|&pointer| pointer != 0);
-    targets.sort_unstable();
-    targets.dedup();
+    let raw = read.words(SPRITEMAP_POINTERS, SPRITEMAP_COUNT)?;
+    let targets = Vec::from_iter(
+        raw.iter()
+            .copied()
+            .filter(|&pointer| pointer != 0)
+            .collect::<BTreeSet<u16>>(),
+    );
     let sprites = read.record("Samus spritemap");
     let maps = targets
         .iter()
@@ -37,7 +41,16 @@ pub(in crate::samus) fn load(rom: Lorom<'_>) -> Result<SamusSpritemaps, Refused>
         .iter()
         .map(|pointer| targets.binary_search(pointer).ok())
         .collect();
-    let offsets = PositionOffsets {
+    Ok(SamusSpritemaps::new(
+        PoseHalves { top, bottom },
+        pointers,
+        maps,
+        position_offsets(read)?,
+    ))
+}
+
+fn position_offsets(read: Reader<'_>) -> Result<PositionOffsets, Refused> {
+    Ok(PositionOffsets {
         landing: read
             .record("Samus landing offsets")
             .array(LANDING_OFFSETS)?,
@@ -49,13 +62,7 @@ pub(in crate::samus) fn load(rom: Lorom<'_>) -> Result<SamusSpritemaps, Refused>
             .record("Samus drained offsets")
             .array(DRAINED_OFFSETS)?
             .map(|byte| i8::from_le_bytes([byte])),
-    };
-    Ok(SamusSpritemaps::new(
-        PoseHalves { top, bottom },
-        pointers,
-        maps,
-        offsets,
-    ))
+    })
 }
 
 #[cfg(test)]
