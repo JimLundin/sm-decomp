@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::{Listed, Listing, Origin, PATH as PLAYED};
+use super::{Listed, Listing, Origin, PATH};
 use crate::lock::{Lock, Row, RowId, Start};
 use crate::replay::seeds::{Seeds, row_movie};
 
@@ -52,7 +52,7 @@ fn listed(
             .collect()
     } else {
         Err(format!(
-            "{PLAYED}: the runs play {}, not the milestone's {movie}",
+            "{PATH}: the runs play {}, not the milestone's {movie}",
             listed.movie
         ))
     }
@@ -73,10 +73,7 @@ fn reach(lock: &Lock, seeds: &mut Seeds, row: &Row, wanted: u64) -> Result<u64, 
 }
 
 fn wrong(listing: &Listing, what: &str) -> String {
-    format!(
-        "{PLAYED}: {} from cut {}: {what}",
-        listing.row, listing.start
-    )
+    format!("{PATH}: {} from cut {}: {what}", listing.row, listing.start)
 }
 
 fn checked(lock: &Lock, seeds: &mut Seeds, movie: &str, listing: &Listing) -> Result<Run, String> {

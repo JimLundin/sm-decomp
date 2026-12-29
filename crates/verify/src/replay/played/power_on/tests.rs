@@ -29,7 +29,7 @@ impl OpeningReplay {
 fn with_opening(
     run: &super::Run,
     state: super::front_end::State,
-    frame_clock: Option<super::FrameClock>,
+    frame_clock: Option<super::frame::State>,
 ) -> Production {
     let world = game::State {
         mode: Some(game::ModeState::FrontEnd(Box::new(
@@ -641,7 +641,7 @@ fn discovery_seed(
     let mut scenes = super::Scenes::import(&sources.rom, super::Part::Delivery).unwrap();
     let mut state = run.state().unwrap().clone();
     seed_page_two(sources, &mut scenes, &mut state, seed);
-    let clock = Some(super::FrameClock::opening(
+    let clock = Some(super::frame::State::opening(
         super::word(&seed.wram, super::source::NMI_FRAME_COUNTER_WORD).unwrap(),
         crate::replay::played::frame::random(&seed.wram).unwrap(),
     ));
@@ -1551,7 +1551,7 @@ fn flipped_colour(record: &oracle_record::FrameRecord, slot: usize) -> oracle_re
     flipped_colours(record, slot..slot.strict_add(1))
 }
 
-fn move_encounter_piece(encounter: &super::encounter_picture::Expectations, oam: &mut [u8]) {
+fn move_encounter_piece(encounter: &super::expected::Expectations, oam: &mut [u8]) {
     let draw = encounter.oam(oam).unwrap();
     let &[x, y, tile, attributes, ..] = draw.first_chunk::<5>().unwrap();
     let (chunks, _) = oam[..512].as_chunks_mut::<4>();

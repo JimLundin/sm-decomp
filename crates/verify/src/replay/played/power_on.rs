@@ -8,7 +8,7 @@ use super::{
     word,
 };
 use crate::replay::compare::{CompareFault, Observation, compare};
-use crate::replay::flashback::expected as encounter_picture;
+use crate::replay::flashback::expected;
 use crate::replay::light::ObservedLight;
 use crate::replay::played::ReplayStop;
 use crate::replay::{data_failure, result::Outcome, unencodable};
@@ -18,7 +18,7 @@ use ::save_files::RunSnapshot;
 use front_end::{Cartridge, CheckpointContent, FrameInput, Rules};
 use game::exact::save_files::{Format, profile_bytes};
 use game::production::Production;
-use game::production::played::{discovery::CutEnd, frame::State as FrameClock, front_end};
+use game::production::played::{discovery::CutEnd, frame, front_end};
 use game::state::video::Registers;
 use oracle_record::{ApuAccess, ApuAccessKind, FrameRecord};
 use render::light::ScreenLight;
@@ -426,7 +426,7 @@ impl<'a> ObservedCut<'a> {
 #[derive(Clone, Copy)]
 struct IntroFrame<'a> {
     intro: &'a front_end::PlayingIntro,
-    counts: FrameClock,
+    counts: frame::State,
 }
 
 struct Run {
@@ -438,7 +438,7 @@ struct Run {
     row: String,
     admitted: Arc<CheckpointContent>,
     scenes: Scenes,
-    encounter_picture: encounter_picture::Expectations,
+    encounter_picture: expected::Expectations,
     missile_observations: crate::replay::intro_missiles::Expected,
     discovery_observations: crate::replay::discovery::Played,
     ended: Option<u64>,
@@ -617,7 +617,7 @@ impl Run {
             row: row.to_owned(),
             admitted: shared,
             scenes,
-            encounter_picture: encounter_picture::Expectations::new(image.lorom())?,
+            encounter_picture: expected::Expectations::new(image.lorom())?,
             missile_observations: crate::replay::intro_missiles::Expected::load(image.lorom())?,
             discovery_observations,
             ended: None,
@@ -876,7 +876,7 @@ impl Run {
             .battle
             .as_ref()
             .ok_or(Outcome::CheckpointFailure { cut })?;
-        let draw = encounter_picture::draw(&battle.encounter_draw)
+        let draw = expected::draw(&battle.encounter_draw)
             .map_err(crate::replay::sprite_refusal(Some(cut)))?;
         let native = self
             .encounter_picture
@@ -960,7 +960,7 @@ impl Run {
     fn compare_intro_random(
         &self,
         observed: ObservedCut<'_>,
-        counts: FrameClock,
+        counts: frame::State,
         pairs: &mut screens::Pairs,
     ) -> Result<(), Outcome> {
         if self
