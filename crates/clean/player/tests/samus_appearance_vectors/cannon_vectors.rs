@@ -146,14 +146,16 @@ impl HistoryStep {
     }
 }
 
-fn borrowed<'a>(file: &'a VectorFile, id: &str) -> &'a VectorInputs {
-    let vector = file.vector.iter().find(|vector| vector.id == id);
-    assert_ne!(
-        vector.map(|found| &found.id),
-        None,
-        "expected an animation vector {id}"
-    );
-    &vector.unwrap().inputs
+impl VectorFile {
+    fn borrowed(&self, id: &str) -> &VectorInputs {
+        let vector = self.vector.iter().find(|vector| vector.id == id);
+        assert_ne!(
+            vector.map(|found| &found.id),
+            None,
+            "expected an animation vector {id}"
+        );
+        &vector.unwrap().inputs
+    }
 }
 
 enum Given {
@@ -229,8 +231,8 @@ fn play_step(
     let given = match action.given {
         Given::Standing => &standing,
         Given::Running => &running,
-        Given::ClipStart => borrowed(&vectors.file, "C-start"),
-        Given::ClipEnd => borrowed(&vectors.file, "C-end"),
+        Given::ClipStart => vectors.file.borrowed("C-start"),
+        Given::ClipEnd => vectors.file.borrowed("C-end"),
     };
     let played = AppearanceFrame {
         item_controls: action.item_controls,
