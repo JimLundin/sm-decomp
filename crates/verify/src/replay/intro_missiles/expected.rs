@@ -56,7 +56,7 @@ impl Expected {
     pub(crate) fn played(
         &self,
         frame: &FrameRecord,
-        weapons: WeaponState<'_>,
+        weapons: WeaponState,
         draws: Option<&[game::intent::SpriteDraw; 2]>,
     ) -> Result<crate::replay::compare::ObservationLanes<Vec<Observation>>, Outcome> {
         let mut expected = self.state(frame)?;
