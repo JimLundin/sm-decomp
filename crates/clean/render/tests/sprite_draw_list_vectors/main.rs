@@ -451,19 +451,18 @@ fn check_writes(
     requests: &[SpriteDrawRequest],
 ) {
     let mut observed = writes.iter();
-    for (row, ahead) in rows
-        .iter()
-        .flat_map(|row| (0..row.count.unwrap_or(1)).map(move |ahead| (row, ahead)))
-    {
-        let write = observed.next().expect("missing sprite write");
-        assert_eq!(write.request.0, row.request, "request index for {write:?}");
-        row.check_place(write, ahead, table);
-        assert_eq!(
-            write.mode,
-            row.mode(requests.get(row.request).expect("a listed request").placing),
-            "placing for {write:?}"
-        );
-        assert_eq!(write.look, row.look(), "look for {write:?}");
+    for row in rows {
+        for ahead in 0..row.count.unwrap_or(1) {
+            let write = observed.next().expect("missing sprite write");
+            assert_eq!(write.request.0, row.request, "request index for {write:?}");
+            row.check_place(write, ahead, table);
+            assert_eq!(
+                write.mode,
+                row.mode(requests.get(row.request).expect("a listed request").placing),
+                "placing for {write:?}"
+            );
+            assert_eq!(write.look, row.look(), "look for {write:?}");
+        }
     }
     assert_eq!(observed.next(), None, "extra sprite write");
 }
