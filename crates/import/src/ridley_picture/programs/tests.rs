@@ -103,7 +103,8 @@ fn takeoff_reads_signed_motion_and_checks_the_lift_handler() {
     let return_index = test_offset(Place::new(BANK, LIFT).advance(12).unwrap());
     let image = takeoff_image(hop, speed, return_index);
     let read = Reader::new(Lorom::new(&image), "test takeoff");
-    let rows = takeoff(read).unwrap().0;
+    let program = takeoff(read).unwrap();
+    let rows = program.steps();
     assert_ne!(
         rows.iter()
             .position(|row| row == &Step::Signal(PictureSignal::Hop(hop))),

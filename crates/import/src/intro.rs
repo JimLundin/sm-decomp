@@ -108,15 +108,14 @@ pub struct ListPlaces<S> {
     after: Vec<AfterStep>,
 }
 
-impl<S> ListPlaces<S> {
+impl<S: Copy> ListPlaces<S> {
     #[must_use]
-    pub const fn script(&self) -> S
-    where
-        S: Copy,
-    {
+    pub const fn script(&self) -> S {
         self.script
     }
+}
 
+impl<S> ListPlaces<S> {
     #[must_use]
     pub fn step_at(&self, pointer: u16) -> Option<At> {
         if pointer == self.start {

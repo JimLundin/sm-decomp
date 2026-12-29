@@ -251,21 +251,23 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
 }
 
 fn sprites(read: Reader<'_>) -> Result<[SheetPatch; 7], Refused> {
-    transfer_list(read, SPRITE_LIST, SPRITES, |dest, bytes| {
-        patch(read, dest, bytes, SPRITE_TILES)
-    })
+    transfer_list(read, SPRITE_LIST, SPRITES, sprite_patch)
+}
+
+fn sprite_patch(read: Reader<'_>, dest: u16, bytes: &[u8]) -> Result<SheetPatch, Refused> {
+    patch(read, dest, bytes, SPRITE_TILES)
 }
 
 fn foreground(read: Reader<'_>) -> Result<[ForegroundPatch; 8], Refused> {
-    transfer_list(read, FOREGROUND_LIST, FOREGROUND, |dest, bytes| {
-        foreground_patch(read, dest, bytes)
-    })
+    transfer_list(read, FOREGROUND_LIST, FOREGROUND, foreground_patch)
 }
 
 fn subtitle(read: Reader<'_>) -> Result<[Line; 4], Refused> {
-    transfer_list(read, SUBTITLE_LIST, SUBTITLE, |dest, bytes| {
-        caption(read, dest, bytes, PaletteRow(7))
-    })
+    transfer_list(read, SUBTITLE_LIST, SUBTITLE, subtitle_caption)
+}
+
+fn subtitle_caption(read: Reader<'_>, dest: u16, bytes: &[u8]) -> Result<Line, Refused> {
+    caption(read, dest, bytes, PaletteRow(7))
 }
 
 fn translated(read: Reader<'_>, subtitle: &[Line]) -> Result<WarningSubtitle, Refused> {
@@ -377,7 +379,7 @@ fn transfer_list<T, const N: usize>(
     read: Reader<'_>,
     first: u16,
     shape: [TransferShape; N],
-    convert: impl Fn(u16, &[u8]) -> Result<T, Refused>,
+    convert: impl Fn(Reader<'_>, u16, &[u8]) -> Result<T, Refused>,
 ) -> Result<[T; N], Refused> {
     let Transfers { values, offset } = shape.into_iter().try_fold(
         Transfers {
@@ -386,7 +388,7 @@ fn transfer_list<T, const N: usize>(
         },
         |transfers, expected| {
             transfer_bytes(read, transfers.offset, expected)
-                .and_then(|bytes| convert(expected.destination, bytes))
+                .and_then(|bytes| convert(read, expected.destination, bytes))
                 .map(|value| transfers.with(value))
         },
     )?;

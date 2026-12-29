@@ -1,4 +1,5 @@
-use super::*;
+use super::{AddressError, Lorom, Rom, RomAddress, RomError};
+use sha2::{Digest, Sha256};
 
 #[test]
 fn the_wrong_size_is_rejected_before_hashing() {
