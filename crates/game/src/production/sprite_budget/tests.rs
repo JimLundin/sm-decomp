@@ -140,7 +140,7 @@ fn the_finish_hides_the_slots_no_draw_reached() {
 #[test]
 fn a_leftover_write_past_a_full_table_is_refused() {
     let mut batch = from(128);
-    assert_eq!(batch.write_puff_x(7), Err(Refusal::LeftoverPastTheEnd));
+    assert_eq!(batch.write_puff_x(7), Err(Refusal::PastTheEnd));
     let mut next_batch = from(4);
     next_batch.write_puff_x(7).unwrap();
     assert_eq!(

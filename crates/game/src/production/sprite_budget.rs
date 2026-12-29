@@ -14,7 +14,7 @@ pub enum Refusal {
     InvalidCursor,
     Unencodable(Unencodable),
     Pieces,
-    LeftoverPastTheEnd,
+    PastTheEnd,
 }
 
 impl NmiBatch {
@@ -57,7 +57,7 @@ impl NmiBatch {
             .map_err(|PastTheReach| Refusal::PastTheReach)?;
         match drawn.placements.first() {
             Some(&Placement::Slot(slot)) => self.oam.write_x(slot, x).map_err(Refusal::Unencodable),
-            Some(Placement::Beyond(_)) | None => Err(Refusal::LeftoverPastTheEnd),
+            Some(Placement::Beyond(_)) | None => Err(Refusal::PastTheEnd),
         }
     }
 }
