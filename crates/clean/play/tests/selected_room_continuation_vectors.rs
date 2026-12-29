@@ -356,7 +356,7 @@ impl OrdinaryRoom for OrdinaryReceivers {
 
     fn blocks(&mut self, candidate: &mut Candidate, _: tilemap::Frame) -> Result<Screens, Refused> {
         self.visit(Visit::Blocks, None)?;
-        Ok(candidate.screens.clone())
+        Ok(candidate.screens)
     }
 
     fn completed_camera_subject(&self, candidate: &Candidate) -> Option<CameraSubject> {
@@ -733,7 +733,7 @@ fn check_passage(row: &PassageVector) {
         entered_cells: entered,
         seen: Vec::new(),
     };
-    let PassageSamples { drawn, pad, hud } = passage_samples(&mut room, carried.clone(), &exports);
+    let PassageSamples { drawn, pad, hud } = passage_samples(&mut room, carried, &exports);
     let visits: Vec<Visit> = room.seen.iter().map(|seen| seen.visit).collect();
     assert_eq!(visits, row.visits, "{id}: passage visits");
     check_seen(id, &room.seen, &exports, exported);

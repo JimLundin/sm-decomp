@@ -895,7 +895,7 @@ fn ordinary_held_drawing_reuses_retained_action_until_locked_preparation() {
     let bank = effect_bank(EffectOccasion::PassageSpinRestart);
     let sender = EffectSender::new(&bank, OfferCurrent::ENABLED);
     let mut held = held_after_spin();
-    let start = held.clone();
+    let start = held;
     let pad_hold = RoomPlayerAdmission {
         lock: RoomLock::Open,
         pad: PadHold::Holding,

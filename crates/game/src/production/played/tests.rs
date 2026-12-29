@@ -1074,7 +1074,7 @@ fn room_restore_binds_the_camera_and_screen_extent_to_the_admitted_room() {
     let size = base.passage.room.blocks.screens.size;
     let screens = tilemap::Screens { size, kinds };
     let camera = base.passage.room.camera.clone();
-    let room = with_room_bounds(base, screens.clone(), camera.clone());
+    let room = with_room_bounds(base, screens, camera.clone());
     assert_eq!(restore(&room).unwrap(), room);
     let narrow = tilemap::Screens {
         size: tilemap::ScreensSize::new(2, 1).unwrap(),

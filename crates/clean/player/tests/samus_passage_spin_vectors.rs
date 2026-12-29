@@ -229,7 +229,7 @@ fn check(case: &Case, authored: &AuthoredClip) {
         "{id}: structurally valid clip"
     );
     let state = held_state(case, figure);
-    let before = state.clone();
+    let before = state;
     let equipment = player::equipment::Equipment::from(equipped_items(case.equipped));
     assert_eq!(equipment.spin(), case.equipped, "{id}");
     let actual = passage_spin_restart(

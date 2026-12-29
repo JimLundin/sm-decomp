@@ -123,7 +123,7 @@ impl RoomTurn {
         if let Some(turn) = moved {
             return turn;
         }
-        let mut held = player.clone();
+        let mut held = *player;
         let drawing = timing
             .ordinary_route()
             .ordinary_draw(|| prepared_held_drawing(admission, &mut held))

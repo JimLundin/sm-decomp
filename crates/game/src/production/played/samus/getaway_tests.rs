@@ -85,7 +85,7 @@ fn the_pass_keeps_ordinary_travel_and_the_next_turn_reads_the_completed_position
     let mut her = running_start();
     let inputs = tests::inputs(button::RIGHT);
     let fixture = GetawayFixture::new();
-    let mut ordinary = her.clone();
+    let mut ordinary = her;
     let expected = fixture.step(&mut ordinary, &inputs, NO_PASS).unwrap();
     let arm = GetawayInputs {
         pass: Some(GetawayPass),
@@ -226,7 +226,7 @@ fn assert_others_kept(first: &Outcome, previous: player::pose::Pose) {
 
 fn adjusted_push(fixture: &GetawayFixture, her: &player::State) -> player::State {
     let inputs = tests::inputs(button::RIGHT);
-    let mut adjusted = her.clone();
+    let mut adjusted = *her;
     let rules = fixture.rules.clone();
     let movement = rules.movement;
     let push = movement.push;
@@ -298,7 +298,7 @@ fn released_step(
 fn a_missing_recoil_clip_leaves_the_pending_turn_and_its_appearance_intact() {
     let mut her = tests::state(Vec::new()).samus;
     her.movement.request_getaway();
-    let saved = her.clone();
+    let saved = her;
     let inputs = tests::inputs(button::LEFT);
     let fixture = GetawayFixture::new();
     let appearance = only_appearance(&fixture, her.figure);
@@ -388,7 +388,7 @@ fn moved(
             run,
             ..movement
         },
-        ..her.clone()
+        ..*her
     }
 }
 

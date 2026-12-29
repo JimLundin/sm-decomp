@@ -62,7 +62,7 @@ struct SavedScreens {
     kinds: Vec<ScreenKind>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(into = "SavedScreens", try_from = "SavedScreens")]
 pub struct Screens {
     pub size: ScreensSize,
