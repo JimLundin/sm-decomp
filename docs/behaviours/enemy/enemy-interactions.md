@@ -214,7 +214,7 @@ that only publishes a pending picture takes no actor, effect, drawing or refresh
   - `ShaftActorDraw` (`ActorDrawVisit`, `ActorDrawVisit::schedule`)
 - [src/effect.rs](../../../crates/clean/actors/src/effect.rs)
   - `EffectClip` (`ActiveEffect::advance`, `EffectClip`, `EffectFigures`,
-    `EffectSlots::advance`, `EffectSlots::admitted_by`)
+    `EffectSlots::advance`, `EffectSlots::is_admitted_by`)
   - `EffectSlots` (`Burst`, `BurstKind`, `EffectSlots`, `EffectSlots::accept`)
   - `PictureWindow` (`EffectSlots::pictures`)
   - `ShaftPictureOrder` (`EffectSlots::pictures`)

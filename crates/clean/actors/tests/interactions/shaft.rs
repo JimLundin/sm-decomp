@@ -695,7 +695,7 @@ fn advanced_pool(vector: &Vector, clips: &EffectClips) -> EffectSlots {
     let mut pool = restore(vector.all_slots, &vector.effects);
     let mounted = mounted_slots(&pool, &vector.clips);
     assert_eq!(
-        Some(&mounted).filter(|slots| slots.admitted_by(clips)),
+        Some(&mounted).filter(|slots| slots.is_admitted_by(clips)),
         Some(&mounted),
         "{} effects",
         vector.id
