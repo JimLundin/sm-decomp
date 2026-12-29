@@ -19,58 +19,66 @@ fn put(wram: &mut [u8], field: SlotField, value: u16) {
 #[test]
 fn overlay_seed_checks_fresh_and_held_native_pictures() -> Result<(), Outcome> {
     let mut wram = [0_u8; 0x2000];
-    let [phase_field, ..] = source::ENEMY_AI_VARIABLES;
     let program = OverlayProgram::new(FigureId(1), Frames::of::<3>());
     assert_eq!(seed(&wram, &program)?, None);
 
-    for (field, value) in [
-        (source::ENEMY_SPECIES, 0xe23f),
-        (source::ENEMY_PARAMETER_1, 2),
-        (phase_field, OPENING),
-        (source::ENEMY_INSTRUCTION, ENTRY),
-        (source::ENEMY_INSTRUCTION_TIMER, 1),
-        (source::ENEMY_SPRITEMAP, EMPTY),
-    ] {
-        put(&mut wram, field, value);
-    }
-    let fresh = seed(&wram, &program)?.unwrap();
-    assert_eq!(fresh.picture, Some(clip::START));
-    assert_eq!(fresh.figure(&program), None);
-
-    put(&mut wram, source::ENEMY_INSTRUCTION, LOOP);
-    put(&mut wram, source::ENEMY_INSTRUCTION_TIMER, 2);
-    put(&mut wram, source::ENEMY_SPRITEMAP, WHOLE);
-    put(&mut wram, source::ENEMY_FRAME_COUNTER, 17);
-    put(&mut wram, source::ENEMY_X_POS, 24);
-    let held = seed(&wram, &program)?.unwrap();
-    assert_eq!(held.clock.count, 17);
-    assert_eq!(held.picture.unwrap().at, At::On(StepIndex(0)));
-    assert_eq!(held.picture.unwrap().hold, Frames::of::<2>());
-    assert_eq!(held.figure(&program).unwrap().anchor.x.0, 24);
-
-    put(&mut wram, source::ENEMY_SPRITEMAP, ALTERNATE);
-    assert_eq!(
-        seed(&wram, &program).err(),
-        Some(Outcome::Unsupported {
-            cut: None,
-            dependency: "shaft overlay picture at seed".into(),
-        })
-    );
-    put(&mut wram, source::ENEMY_SPRITEMAP, WHOLE);
-    put(&mut wram, source::ENEMY_INSTRUCTION_TIMER, 4);
-    assert_eq!(
-        seed(&wram, &program).err(),
-        Some(Outcome::Unsupported {
-            cut: None,
-            dependency: "shaft overlay picture at seed".into(),
-        })
-    );
+    check_fresh(&mut wram, &program)?;
+    check_held(&mut wram, &program)?;
+    check_refused(&mut wram, &program);
 
     put(&mut wram, source::ENEMY_PROPERTIES, HIDDEN);
     let retired = super::observed(&wram, super::slot(&wram)?.unwrap())?;
     assert_eq!(retired.cursor, None);
     assert_eq!(retired.figure, None);
     Ok(())
+}
+
+fn check_fresh(wram: &mut [u8], program: &OverlayProgram) -> Result<(), Outcome> {
+    let [phase_field, ..] = source::ENEMY_AI_VARIABLES;
+    put(wram, source::ENEMY_SPECIES, 0xe23f);
+    put(wram, source::ENEMY_PARAMETER_1, 2);
+    put(wram, phase_field, OPENING);
+    put(wram, source::ENEMY_INSTRUCTION, ENTRY);
+    put(wram, source::ENEMY_INSTRUCTION_TIMER, 1);
+    put(wram, source::ENEMY_SPRITEMAP, EMPTY);
+    let fresh = seed(wram, program)?.unwrap();
+    assert_eq!(fresh.picture, Some(clip::START));
+    assert_eq!(fresh.figure(program), None);
+    Ok(())
+}
+
+fn check_held(wram: &mut [u8], program: &OverlayProgram) -> Result<(), Outcome> {
+    put(wram, source::ENEMY_INSTRUCTION, LOOP);
+    put(wram, source::ENEMY_INSTRUCTION_TIMER, 2);
+    put(wram, source::ENEMY_SPRITEMAP, WHOLE);
+    put(wram, source::ENEMY_FRAME_COUNTER, 17);
+    put(wram, source::ENEMY_X_POS, 24);
+    let held = seed(wram, program)?.unwrap();
+    assert_eq!(held.clock.count, 17);
+    assert_eq!(held.picture.unwrap().at, At::On(StepIndex(0)));
+    assert_eq!(held.picture.unwrap().hold, Frames::of::<2>());
+    assert_eq!(held.figure(program).unwrap().anchor.x.0, 24);
+    Ok(())
+}
+
+fn check_refused(wram: &mut [u8], program: &OverlayProgram) {
+    put(wram, source::ENEMY_SPRITEMAP, ALTERNATE);
+    assert_eq!(
+        seed(wram, program).err(),
+        Some(Outcome::Unsupported {
+            cut: None,
+            dependency: "shaft overlay picture at seed".into(),
+        })
+    );
+    put(wram, source::ENEMY_SPRITEMAP, WHOLE);
+    put(wram, source::ENEMY_INSTRUCTION_TIMER, 4);
+    assert_eq!(
+        seed(wram, program).err(),
+        Some(Outcome::Unsupported {
+            cut: None,
+            dependency: "shaft overlay picture at seed".into(),
+        })
+    );
 }
 
 #[test]

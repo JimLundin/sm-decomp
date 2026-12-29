@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use super::{
     OAM_SPRITES, Outcome, SHAFT_HUD_LINES, SpritePicture, TiledLayer, Video, compare_arrival_hud,
     compare_shaft_backdrop, lit, picture_origin, read_tile, texel_address,
