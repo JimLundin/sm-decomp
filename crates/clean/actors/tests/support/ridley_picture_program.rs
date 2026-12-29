@@ -72,7 +72,7 @@ enum PictureEvent {
     Lift,
 }
 
-#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ShowRow {
     program: PictureProgramKind,
@@ -101,7 +101,7 @@ struct AuthoredRow {
     lift_speed: Option<i16>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Snapshot {
     phase: RidleyPhaseName,
@@ -117,7 +117,7 @@ struct Snapshot {
     parts_anchor: Option<[u16; 2]>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct TurnRow {
     advance: Option<Participation>,
@@ -606,7 +606,7 @@ impl Snapshot {
     }
 }
 
-impl RecordedTurn<'_, TurnRow> {
+impl RecordedTurn<TurnRow> {
     fn check_pose(&self, content: &RidleyContent, site: &PlaybackCut) {
         let PlaybackCut { id, cut: step } = site;
         let ridley = self.after;
@@ -756,8 +756,8 @@ pub(crate) fn after_turn(ridley: CeresRidley, receipt: Option<&RidleyRun>) -> Ce
     }
 }
 
-pub(super) struct RecordedTurn<'a, T> {
-    pub row: &'a T,
+pub(super) struct RecordedTurn<T> {
+    pub row: T,
     pub after: CeresRidley,
     pub receipt: Option<RidleyRun>,
 }
@@ -767,13 +767,13 @@ pub(super) struct PlaybackCut {
     pub cut: usize,
 }
 
-pub(super) struct RidleyTrace<'a, T> {
+pub(super) struct RidleyTrace<T> {
     pub id: String,
     pub initial: CeresRidley,
-    pub turns: Vec<RecordedTurn<'a, T>>,
+    pub turns: Vec<RecordedTurn<T>>,
 }
 
-impl<T> RidleyTrace<'_, T> {
+impl<T> RidleyTrace<T> {
     pub(super) fn latest(&self) -> CeresRidley {
         match self.turns.last() {
             Some(turn) => turn.after,
@@ -800,7 +800,7 @@ impl<T> RidleyTrace<'_, T> {
         assert_eq!(ridley, checkpoint, "{id} checkpoint {start}");
         for (offset, record) in remaining.iter().enumerate() {
             let step = start.strict_add(offset);
-            let run = turn(record.row, ridley, step);
+            let run = turn(&record.row, ridley, step);
             ridley = after_turn(ridley, run.as_ref());
             let cut = step.strict_add(1);
             assert_eq!(
@@ -955,7 +955,7 @@ impl PictureProgramVector {
     }
 }
 
-fn check_pause(record: &RecordedTurn<'_, TurnRow>, prior: CeresRidley, site: &PlaybackCut) {
+fn check_pause(record: &RecordedTurn<TurnRow>, prior: CeresRidley, site: &PlaybackCut) {
     let PlaybackCut { id, cut } = site;
     if record.receipt.is_none() {
         assert_eq!(
@@ -984,7 +984,7 @@ impl PictureTrace {
             let run = row.run(prior, step, turn_content);
             let ridley = after_turn(prior, run.as_ref());
             let record = RecordedTurn {
-                row,
+                row: row.clone(),
                 after: ridley,
                 receipt: run,
             };

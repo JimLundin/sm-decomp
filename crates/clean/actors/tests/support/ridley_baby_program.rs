@@ -218,7 +218,7 @@ enum BabyEvent {
     Colours(BabyColours),
 }
 
-#[derive(Debug, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct BabyAfter {
     routine: BabyRoutineName,
@@ -314,7 +314,7 @@ impl BabyAfter {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Opportunity {
     advance: Option<Participation>,
@@ -863,7 +863,7 @@ impl BabyTrace {
             let prior = trace.latest();
             let run = turn.run(prior, cut, turn_content);
             let record = RecordedTurn {
-                row: turn,
+                row: turn.clone(),
                 after: after_turn(prior, run.as_ref()),
                 receipt: run,
             };
