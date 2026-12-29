@@ -265,6 +265,30 @@ fn a_downward_contact_changes_this_view_and_the_next_room() {
     smaller(game, Open, 254);
 }
 
+fn held_on_pad(snapshot: RoomSnapshot, entry: &RoomAdmission) -> RoomSnapshot {
+    let RoomSnapshot { room, .. } = snapshot;
+    let pos = room.samus.movement.position;
+    let arrival = PadAndCover::arrival(
+        Pair {
+            x: pos.x.pixel(),
+            y: pos.y.pixel(),
+        },
+        &entry.rules().ceres,
+    )
+    .pad_and_cover;
+    let station = room.station;
+    RoomSnapshot {
+        room: State {
+            station: crate::production::played::station::State {
+                pad_and_cover: arrival,
+                ..station
+            },
+            ..room
+        },
+        ..snapshot
+    }
+}
+
 #[test]
 fn a_restored_scroll_can_open_while_the_pad_holds_her() {
     struct ScrollAfterRestore {
@@ -298,17 +322,7 @@ fn a_restored_scroll_can_open_while_the_pad_holds_her() {
             next_room_top: 254,
         },
     ] {
-        let mut snapshot = entry.restore(&saved).unwrap();
-        let RoomSnapshot { room, .. } = &mut snapshot;
-        let pos = room.samus.movement.position;
-        room.station.pad_and_cover = PadAndCover::arrival(
-            Pair {
-                x: pos.x.pixel(),
-                y: pos.y.pixel(),
-            },
-            &entry.rules().ceres,
-        )
-        .pad_and_cover;
+        let snapshot = held_on_pad(entry.restore(&saved).unwrap(), &entry);
         let mut restored = entry.admit(snapshot).unwrap();
         assert_eq!(advance(&mut restored, case.opportunity).movement, None);
         check(&restored, case.kind, case.corner, case.reservations);

@@ -344,6 +344,18 @@ const fn recoiling_figure() -> player::appearance::Figure {
     }
 }
 
+fn seventh_column_wall() -> MovementWorld {
+    let width: u8 = 16;
+    let cells = (0..128).map(|cell| {
+        if cell % width == 7 {
+            CellKind::Solid
+        } else {
+            CellKind::Air
+        }
+    });
+    crate::production::tests::terrain(width, cells)
+}
+
 #[test]
 fn slowdown_precedes_signed_room_carry_and_the_move_can_reverse() {
     let mut her = dashing_start();
@@ -371,17 +383,8 @@ fn slowdown_precedes_signed_room_carry_and_the_move_can_reverse() {
     assert_eq!(outcome.travelled[Direction::Right].0, right);
     assert_eq!(outcome.travelled[Direction::Left].0, ZERO);
 
-    let width: u8 = 16;
-    let cells = (0..128).map(|cell| {
-        if cell % width == 7 {
-            CellKind::Solid
-        } else {
-            CellKind::Air
-        }
-    });
-    let blocked = crate::production::tests::terrain(width, cells);
     let blocked_fixture = GetawayFixture {
-        room: Some(blocked),
+        room: Some(seventh_column_wall()),
         ..fixture
     };
     let output = blocked_fixture
