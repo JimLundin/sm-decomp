@@ -113,13 +113,6 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
     let front = extended(read, Place::new(BANK, 0xead7), 1, &mut contacts)?;
     let baby = read.record("Ceres Ridley baby");
     let babies = EnumMap::try_from_fn(|look| baby_figure(baby, look))?;
-    let link = |offset| {
-        simple(
-            read.record("Ceres Ridley tail links"),
-            Place::new(BANK, offset),
-            1,
-        )
-    };
     let tip = read.record("Ceres Ridley tail tip");
     let ordinary = RidleyArt {
         babies,
@@ -128,20 +121,11 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
             right: wings(read, 1)?,
         },
         links: enum_map! {
-            LinkFigure::Base => link(0xdc90)?,
-            LinkFigure::Middle => link(0xdc97)?,
-            LinkFigure::Outer => link(0xdc9e)?,
+            LinkFigure::Base => tail_link(read, 0xdc90)?,
+            LinkFigure::Middle => tail_link(read, 0xdc97)?,
+            LinkFigure::Outer => tail_link(read, 0xdc9e)?,
         },
-        tips: maps(
-            tip,
-            (0..TIP_LOOKS).map(|look| {
-                simple(
-                    tip,
-                    pointer(tip, Place::new(BANK, TIPS), look.saturating_mul(2))?,
-                    1,
-                )
-            }),
-        )?,
+        tips: maps(tip, (0..TIP_LOOKS).map(|look| tail_tip(tip, look)))?,
         door: actor_figure(
             read.record("Ceres Ridley door"),
             &crate::actors::attached_ridley_door(rom)?,
@@ -159,26 +143,53 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
     })
 }
 
+fn tail_link(read: Reader<'_>, offset: u16) -> Result<SpriteFigure, Refused> {
+    simple(
+        read.record("Ceres Ridley tail links"),
+        Place::new(BANK, offset),
+        1,
+    )
+}
+
+fn tail_tip(tip: Reader<'_>, look: usize) -> Result<SpriteFigure, Refused> {
+    simple(
+        tip,
+        pointer(tip, Place::new(BANK, TIPS), look.saturating_mul(2))?,
+        1,
+    )
+}
+
 fn wings(
     read: Reader<'_>,
     side: usize,
 ) -> Result<[SpriteFigure; actors::bosses::ridley::art::WING_BEATS], Refused> {
     let wings_reader = read.record("Ceres Ridley wings");
-    let counts = [6, 5, 3, 3, 5, 6, 5, 3, 3, 5];
     maps(
         wings_reader,
-        counts.into_iter().enumerate().map(|(beat, count)| {
-            let index = side.saturating_mul(counts.len()).saturating_add(beat);
-            simple(
-                wings_reader,
-                pointer(
-                    wings_reader,
-                    Place::new(BANK, WINGS),
-                    index.saturating_mul(2),
-                )?,
-                count,
-            )
-        }),
+        WING_PIECES
+            .into_iter()
+            .enumerate()
+            .map(|(beat, count)| wing(wings_reader, side, beat, count)),
+    )
+}
+
+const WING_PIECES: [usize; 10] = [6, 5, 3, 3, 5, 6, 5, 3, 3, 5];
+
+fn wing(
+    wings_reader: Reader<'_>,
+    side: usize,
+    beat: usize,
+    count: usize,
+) -> Result<SpriteFigure, Refused> {
+    let index = side.saturating_mul(WING_PIECES.len()).saturating_add(beat);
+    simple(
+        wings_reader,
+        pointer(
+            wings_reader,
+            Place::new(BANK, WINGS),
+            index.saturating_mul(2),
+        )?,
+        count,
     )
 }
 
@@ -199,7 +210,9 @@ fn maps<const N: usize>(
     read: Reader<'_>,
     input: impl IntoIterator<Item = Result<SpriteFigure, Refused>>,
 ) -> Result<[SpriteFigure; N], Refused> {
-    let maps = input.into_iter().collect::<Result<Vec<_>, _>>()?;
+    let maps = input
+        .into_iter()
+        .collect::<Result<Vec<SpriteFigure>, Refused>>()?;
     maps.try_into().map_err(|_| read.refused(Why::Layout))
 }
 
@@ -211,15 +224,22 @@ fn extended(
 ) -> Result<Vec<BodyPart>, Refused> {
     require_header_count(read, at, count)?;
     (0..count)
-        .map(|index| {
-            let PlacedFigure { offset, figure } = contacts.part(read, at, index)?;
-            if (1..=32).contains(&figure.pieces().len()) {
-                Ok(BodyPart { offset, figure })
-            } else {
-                Err(read.refused(Why::Layout))
-            }
-        })
+        .map(|index| body_part(read, at, index, contacts))
         .collect()
+}
+
+fn body_part(
+    read: Reader<'_>,
+    at: Place,
+    index: usize,
+    contacts: &mut ContactFamily,
+) -> Result<BodyPart, Refused> {
+    let PlacedFigure { offset, figure } = contacts.part(read, at, index)?;
+    if (1..=32).contains(&figure.pieces().len()) {
+        Ok(BodyPart { offset, figure })
+    } else {
+        Err(read.refused(Why::Layout))
+    }
 }
 
 fn pointer(read: Reader<'_>, at: Place, offset: usize) -> Result<Place, Refused> {
