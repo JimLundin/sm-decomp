@@ -43,7 +43,7 @@ word at `$0370,x` before the Y checks at $90:8AF1 and $90:8AF6 reject it, and th
 same ($90:B700 before the check at $90:B70D, below $0200 only). Game carries this as
 `NmiBatch::write_puff_x` (`production::sprite_budget`), which asks the model where a
 lone sprite would go without committing it. At `u >= S` the atmospheric's write lands at
-high-table byte `4(u - S)`, which game refuses as a typed Unsupported (`LeftoverPastTheEnd`).
+high-table byte `4(u - S)`, which game refuses as a typed Unsupported (`PastTheEnd`).
 
 Placings in the engine today: each call site passes `NmiBatch::draw_sprites` its placing,
 `Capped` for the flight's objects and Ridley's door and `Wrapping` for every other picture, and

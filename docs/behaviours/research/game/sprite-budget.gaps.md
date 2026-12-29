@@ -26,7 +26,7 @@ caller's typed fault:
 - `PastTheReach`: the model refuses a lone sprite or a wrapping picture at the reach.
 - `Unencodable(StrayWrite)`: a wrapping picture's first piece lands Beyond with its X ninth bit
   or size bit set (see [content and comparison limits](#content-and-comparison-limits)).
-- `LeftoverPastTheEnd`: a producer's leftover X write (`write_puff_x`, the wall-jump
+- `PastTheEnd`: a producer's leftover X write (`write_puff_x`, the wall-jump
   dust) once the table is full, where the original's lands in the size settings. The write stays
   with its producer (samus-appearance), which finds the slot by asking the model where a lone
   sprite would go, without committing it.
