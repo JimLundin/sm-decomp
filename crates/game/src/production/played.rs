@@ -352,7 +352,7 @@ impl State {
         self.station.validate_shaft_cursor(content)?;
         let passing = frame.passing;
         let turn = play::RoomTurn::of(self.arrival.room_preparation(), &self.passage.doors);
-        let mut output = turn.run(frame::RoomWork {
+        let output = turn.run(frame::RoomWork {
             state: self,
             frame: frame::RoomTurnFrame {
                 room_video,
@@ -369,14 +369,25 @@ impl State {
             self.prepare_affine(room_video, &output.station, content)
         })?;
         if passing.timing.is_publishing() {
-            sinks
-                .display
-                .receive((), || Self::publish_sprites(room_video, content))?;
-            output.serviced_vram =
-                room_video.publish_room(content.standing.as_ref(), sinks.display)?;
-            sinks.display.receive((), || room_video.publish_flyby())?;
+            Self::published(room_video, content, sinks.display, output)
+        } else {
+            Ok(output)
         }
-        Ok(output)
+    }
+
+    fn published(
+        room_video: &mut RoomVideo,
+        content: &Content,
+        display: RoomDisplay,
+        output: Outputs,
+    ) -> Result<Outputs, Fault> {
+        display.receive((), || Self::publish_sprites(room_video, content))?;
+        let serviced_vram = room_video.publish_room(content.standing.as_ref(), display)?;
+        display.receive((), || room_video.publish_flyby())?;
+        Ok(Outputs {
+            serviced_vram,
+            ..output
+        })
     }
 
     fn prepare_affine(

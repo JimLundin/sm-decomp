@@ -455,7 +455,7 @@ pub(super) fn advance_room(
         publication: timing.publishes,
         display: cut.pictures.display,
     };
-    let mut output = room
+    let stepped = room
         .step(played::frame::RoomTurnFrame {
             room_video: video,
             clock,
@@ -466,10 +466,11 @@ pub(super) fn advance_room(
             sinks: cut.pictures,
         })
         .map_err(played_fault)?;
-    if let Some(published) = cartridge.filter(|_| timing.is_publishing()) {
-        let receipt = published.arrival_published(&content.cartridge_format);
-        output.cartridge_work = Some(receipt.map_err(cartridge_fault).map_err(played_fault)?);
-    }
+    let output = with_arrival_receipt(
+        stepped,
+        cartridge.filter(|_| timing.is_publishing()),
+        &content.cartridge_format,
+    )?;
     let worked = *clock;
     let blackout = match (
         &room.blackout,
@@ -534,6 +535,23 @@ fn same_format(
 
 const fn blackout_fault(fault: blackout::Fault) -> super::ProductionFault {
     super::ProductionFault::Unsupported(super::Unsupported::Blackout(fault))
+}
+
+fn with_arrival_receipt(
+    stepped: played::Outputs,
+    published: Option<&mut front_end::Cartridge>,
+    format: &crate::exact::save_files::Format,
+) -> Result<played::Outputs, super::ProductionFault> {
+    Ok(match published {
+        Some(cartridge) => {
+            let receipt = cartridge.arrival_published(format);
+            played::Outputs {
+                cartridge_work: Some(receipt.map_err(cartridge_fault).map_err(played_fault)?),
+                ..stepped
+            }
+        }
+        None => stepped,
+    })
 }
 
 const fn played_fault(fault: played::Fault) -> super::ProductionFault {
