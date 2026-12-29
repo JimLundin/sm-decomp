@@ -5,23 +5,23 @@ use super::{
 };
 use crate::rom::{Rom, TestPatch, blank_image, patched_image};
 
+#[derive(serde::Serialize)]
+struct AuthoredShow {
+    variant: DoorVariant,
+    presentation: AuthoredPresentation,
+}
+
+#[derive(serde::Serialize)]
+struct AuthoredPresentation {
+    phase: Phase,
+    figure: Option<Figure>,
+    visibility: Visibility,
+    solidity: Solidity,
+    ridley_draw: RidleyDraw,
+}
+
 #[test]
 fn authored_door_shows_keep_their_canonical_layout() {
-    #[derive(serde::Serialize)]
-    struct AuthoredShow {
-        variant: DoorVariant,
-        presentation: AuthoredPresentation,
-    }
-
-    #[derive(serde::Serialize)]
-    struct AuthoredPresentation {
-        phase: Phase,
-        figure: Option<Figure>,
-        visibility: Visibility,
-        solidity: Solidity,
-        ridley_draw: RidleyDraw,
-    }
-
     let variant = DoorVariant::RidleyDoor;
     let presentation = Presentation {
         phase: Phase::Locked,
