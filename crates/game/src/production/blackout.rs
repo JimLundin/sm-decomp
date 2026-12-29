@@ -15,7 +15,10 @@ pub use body::StandingFrame;
 use data::assets::countdown::Figures;
 use data::assets::samus::body::Standing;
 pub use hud::{HudContent, LockedHud};
-pub use live_room::{Blank, LiveInputs, LiveRoom, RoomCut, TransferFault};
+pub use live_room::{
+    Blank, LiveInputs, LiveRoom, LiveWork, RoomCut, RoomDeparture, RoomEntry, RoomMachine,
+    RoomScreen, TransferFault, Transferred,
+};
 pub use picture::Platform;
 use render::light::ScreenLight;
 use scenes::blackout::{
