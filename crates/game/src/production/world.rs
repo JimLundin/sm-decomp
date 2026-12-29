@@ -23,6 +23,19 @@ pub enum WorldFault {
     StandInLoop(Cell),
 }
 
+impl core::fmt::Display for WorldFault {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::StandInLoop(_) => f.write_str("a stand-in chain of the saved world loops"),
+        }
+    }
+}
+
+pub struct Geometry {
+    pub cells: tilemap::RoomCells,
+    pub enemies: Vec<Hitbox>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(try_from = "SavedWorld", into = "SavedWorld")]
 pub struct MovementWorld {
@@ -39,11 +52,10 @@ struct SavedWorld {
 }
 
 impl TryFrom<SavedWorld> for MovementWorld {
-    type Error = &'static str;
+    type Error = WorldFault;
 
     fn try_from(saved: SavedWorld) -> Result<Self, Self::Error> {
         Self::new(saved.cells, saved.content, saved.enemies)
-            .map_err(|_| "a stand-in chain of the saved world loops")
     }
 }
 
@@ -108,8 +120,11 @@ impl MovementWorld {
     }
 
     #[must_use]
-    pub fn into_geometry(self) -> (tilemap::RoomCells, Vec<Hitbox>) {
-        (self.cells, self.enemies)
+    pub fn into_geometry(self) -> Geometry {
+        Geometry {
+            cells: self.cells,
+            enemies: self.enemies,
+        }
     }
 
     pub fn set_enemies(&mut self, enemies: Vec<Hitbox>) {

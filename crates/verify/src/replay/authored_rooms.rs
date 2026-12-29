@@ -178,10 +178,6 @@ fn load_through(
     let owner_sets = game::content::loader::owner_sets().map_err(content)?;
     let ceres_colours = game::content::loader::ceres_colours(&rooms.actors).map_err(content)?;
     let progress = session::progress::Progress::default();
-    let palettes = render::Palettes::BLACK;
-    let random = shared_random::RandomSequence {
-        number: shared_random::RandomNumber(0),
-    };
     let turn = rooms::loader::LoadTurn {
         load: rooms::loader::RoomLoad::Passage {
             doorway: through,
@@ -193,13 +189,18 @@ fn load_through(
     };
     let destination = passage::load(
         &turn,
-        (None, game::production::shaft_entry::View::default()),
-        (&palettes, random),
-        (
-            &ceres_colours,
-            program,
-            actors::population::stage::Stage::Calm,
-        ),
+        passage::Leaving::default(),
+        passage::Carry {
+            palettes: &render::Palettes::BLACK,
+            random: shared_random::RandomSequence {
+                number: shared_random::RandomNumber(0),
+            },
+        },
+        passage::Placing {
+            ceres_colours: &ceres_colours,
+            door_program: program,
+            stage: actors::population::stage::Stage::Calm,
+        },
     )?;
     Ok(destination.room)
 }

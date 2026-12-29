@@ -110,11 +110,12 @@ impl play::DoorExport for ExportTurn<'_> {
                 turn_ready: fade,
                 doorway: arrival,
                 escape: state.escape_picture_context(),
-                ..self.passing.doors_inputs(
-                    OUT_OF_PLAY,
-                    super::hud::countdown_begun(&state.hud),
-                    (&state.passage.room.music, content),
-                )
+                ..self.passing.doors_inputs(DoorsTurn {
+                    play: OUT_OF_PLAY,
+                    timer_running: super::hud::countdown_begun(&state.hud),
+                    room_music: &state.passage.room.music,
+                    content,
+                })
             },
             &self.rules.doors,
         );
@@ -272,25 +273,33 @@ impl State {
                 .iter()
                 .flat_map(player::movement::Outcome::reached_touches),
         );
-        let play = FrameOfPlay {
-            reached: &reached,
-            door_cells: &door_cells,
-            here_dark: room_loading::items_dark(world, self.room.id).map_err(Fault::Load)?,
+        let turn = DoorsTurn {
+            play: FrameOfPlay {
+                reached: &reached,
+                door_cells: &door_cells,
+                here_dark: room_loading::items_dark(world, self.room.id).map_err(Fault::Load)?,
+            },
+            timer_running: inputs.timer,
+            room_music: &self.room.music,
+            content,
         };
         let exports = self.doors.clone().step(
             scene,
-            &inputs
-                .passing
-                .doors_inputs(play, inputs.timer, (&self.room.music, content)),
+            &inputs.passing.doors_inputs(turn),
             &inputs.rules.doors,
         );
+        self.kept_in_area(exports, content)
+    }
+
+    fn kept_in_area(&self, exports: Exports, content: &Content) -> Result<Exports, Fault> {
         if let Some(through) = exports.doors().doorway()
             && room_loading::area_entered(&content.loader, through).map_err(Fault::Load)?
                 != self.room.area
         {
-            return Err(Fault::NewArea);
+            Err(Fault::NewArea)
+        } else {
+            Ok(exports)
         }
-        Ok(exports)
     }
 }
 
@@ -367,11 +376,24 @@ impl super::State {
 
     pub fn load_seeded(
         &mut self,
-        (room_video, clock, progress): (&mut RoomVideo, super::frame::State, &Progress),
         through: types::DoorwayId,
-        (content, rules): (&Content, &Rules),
+        seeded: Seeded<'_>,
     ) -> Result<(), Fault> {
-        let ready = self.next_room(through, (progress, content), (&self.palette, clock.random))?;
+        let Seeded {
+            room_video,
+            clock,
+            progress,
+            content,
+            rules,
+        } = seeded;
+        let visit = Visit {
+            progress,
+            carry: Carry {
+                palettes: &self.palette,
+                random: clock.random,
+            },
+        };
+        let ready = self.next_room(through, content, visit)?;
         ready.drawn_at_seed()?;
         let mut enemies = super::station::Enemies::none(self.quake);
         let InstalledPassage { taken, palette, .. } = self.passage.install(
@@ -406,8 +428,14 @@ impl super::State {
         let ready = play::passage_load_handoff(load, |doorway| {
             let mut ready = self.next_room(
                 doorway,
-                (progress, content),
-                (&owners.palette, owners.random),
+                content,
+                Visit {
+                    progress,
+                    carry: Carry {
+                        palettes: &owners.palette,
+                        random: owners.random,
+                    },
+                },
             )?;
             Ok(play::LoadedPassageRoom {
                 completion: ready.loaded.arrival.completion.take(),
@@ -447,9 +475,10 @@ impl super::State {
     fn next_room(
         &self,
         through: types::DoorwayId,
-        (progress, content): (&Progress, &Content),
-        carry: (&Palettes, shared_random::RandomSequence),
+        content: &Content,
+        visit: Visit<'_>,
     ) -> Result<PassageArrival, Fault> {
+        let Visit { progress, carry } = visit;
         let turn = LoadTurn {
             load: RoomLoad::Passage {
                 doorway: through,
@@ -462,13 +491,16 @@ impl super::State {
         let here = &self.passage.room;
         let ready = load(
             &turn,
-            (Some(&here.blocks.screens), here.entry.view),
+            Leaving {
+                screens: Some(&here.blocks.screens),
+                view: here.entry.view,
+            },
             carry,
-            (
-                &content.ceres_colours,
-                &content.door_program,
-                self.station.stage,
-            ),
+            Placing {
+                ceres_colours: &content.ceres_colours,
+                door_program: &content.door_program,
+                stage: self.station.stage,
+            },
         )?;
         let version = room_loading::version(&content.rooms.world, ready.arrival.destination)
             .ok_or(Fault::Load(LoadFault::Room(through)))?;
@@ -571,28 +603,48 @@ impl LoadedRoom {
     }
 }
 
+#[derive(Clone, Copy, Default)]
+pub struct Leaving<'a> {
+    pub screens: Option<&'a tilemap::Screens>,
+    pub view: shaft_entry::View,
+}
+
+#[derive(Clone, Copy)]
+pub struct Carry<'a> {
+    pub palettes: &'a Palettes,
+    pub random: shared_random::RandomSequence,
+}
+
+#[derive(Clone, Copy)]
+pub struct Placing<'a> {
+    pub ceres_colours: &'a actors::population::placing::PopulationColourSets,
+    pub door_program: &'a actors::door::DoorProgram,
+    pub stage: Stage,
+}
+
 pub fn load(
     turn: &LoadTurn<'_>,
-    (screens, before): (Option<&tilemap::Screens>, shaft_entry::View),
-    carry: (&Palettes, shared_random::RandomSequence),
-    (ceres_colours, door_program, stage): (
-        &actors::population::placing::PopulationColourSets,
-        &actors::door::DoorProgram,
-        Stage,
-    ),
+    leaving: Leaving<'_>,
+    carry: Carry<'_>,
+    placing: Placing<'_>,
 ) -> Result<LoadedRoom, Fault> {
+    let Placing {
+        ceres_colours,
+        door_program,
+        stage,
+    } = placing;
     let station = super::station::progress_at(stage, turn.run);
-    let (parts, placing) = turn
+    let (parts, placed) = turn
         .resolve(
-            carry,
+            (carry.palettes, carry.random),
             rooms::ceres_setup::haze_colour(station.ridley),
             |population| answer_population(population, station, ceres_colours, door_program),
         )
         .map_err(Fault::RoomLoad)?
         .ok_or(Fault::NewGame)?;
-    let built = play::RoomEntry::build(parts, screens, before.room);
+    let built = play::RoomEntry::build(parts, leaving.screens, leaving.view.room);
     admit_blocks(&built.blocks, &built.content)?;
-    loaded_room(built, before, placing)
+    loaded_room(built, leaving.view, placed)
 }
 
 fn loaded_room(
@@ -646,6 +698,20 @@ pub(crate) fn admit_blocks(
     }
 }
 
+pub struct Seeded<'a> {
+    pub room_video: &'a mut RoomVideo,
+    pub clock: super::frame::State,
+    pub progress: &'a Progress,
+    pub content: &'a Content,
+    pub rules: &'a Rules,
+}
+
+#[derive(Clone, Copy)]
+struct Visit<'a> {
+    progress: &'a Progress,
+    carry: Carry<'a>,
+}
+
 pub(super) struct Taken {
     pub(super) placed: PopulationPlacement,
     pub(super) shaft: Option<super::shaft::EscapeShaft>,
@@ -679,13 +745,25 @@ pub(super) fn scene(
     }
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct DoorsTurn<'a> {
+    play: FrameOfPlay<'a>,
+    timer_running: PassageTimer,
+    room_music: &'a RoomMusic,
+    content: &'a Content,
+}
+
 impl Passing {
     pub(super) const fn doors_inputs<'a>(
         &'a self,
-        play: FrameOfPlay<'a>,
-        timer_running: PassageTimer,
-        (room_music, content): (&'a RoomMusic, &Content),
+        turn: DoorsTurn<'a>,
     ) -> rooms::doors::Inputs<'a> {
+        let DoorsTurn {
+            play,
+            timer_running,
+            room_music,
+            content,
+        } = turn;
         rooms::doors::Inputs {
             play,
             turn_ready: self.timing.work_done,

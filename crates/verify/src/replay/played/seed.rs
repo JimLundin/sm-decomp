@@ -267,7 +267,7 @@ fn seeded_passage(
     geometry: game::production::world::MovementWorld,
 ) -> Result<SeededPassage, Outcome> {
     let seed = &record.wram;
-    let (cells, enemies) = geometry.into_geometry();
+    let game::production::world::Geometry { cells, enemies } = geometry.into_geometry();
     let area = types::Area::try_from(room.place.area)
         .map_err(|_| data_failure(None, "played room area"))?;
     let map_location = game::content::loader::room_map(room);

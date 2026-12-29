@@ -1,4 +1,4 @@
-use super::{CGRAM_COLOURS, CgramWord, Oam, VRAM_WORDS, VideoMemory, Vram};
+use super::{CGRAM_COLOURS, CgramWord, Oam, VRAM_WORDS, VideoMemory, Vram, VramFault};
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -46,8 +46,8 @@ fn check_invalid_vram(source: Vec<u16>) {
         "canonical decode of {word_count} VRAM words",
     );
     assert_eq!(
-        Vram::try_from(words).ok().map(|vram| vram.as_slice().len()),
-        None,
+        Vram::try_from(words).err(),
+        Some(VramFault::WordCount),
         "direct construction from {word_count} VRAM words",
     );
 }

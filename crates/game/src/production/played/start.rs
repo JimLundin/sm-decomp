@@ -126,13 +126,16 @@ fn load_start(
     };
     super::passage::load(
         &turn,
-        (None, crate::production::shaft_entry::View::default()),
-        (&initial.palettes, random),
-        (
-            &content.ceres_colours,
-            &content.door_program,
-            actors::population::stage::Stage::Calm,
-        ),
+        super::passage::Leaving::default(),
+        super::passage::Carry {
+            palettes: &initial.palettes,
+            random,
+        },
+        super::passage::Placing {
+            ceres_colours: &content.ceres_colours,
+            door_program: &content.door_program,
+            stage: actors::population::stage::Stage::Calm,
+        },
     )
 }
 
