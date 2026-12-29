@@ -45,13 +45,6 @@ pub(super) fn room(record: &FrameRecord) -> Result<RecordedRoom, Outcome> {
 
 fn departure_placement(record: &FrameRecord) -> Result<DeparturePlacement, Outcome> {
     let w = |at| word(record, at);
-    let cells = |at| {
-        Ok(MapCells::from_bitmap(
-            ram(record, at, MAP_BIT_BYTES)?
-                .try_into()
-                .map_err(|_| data_failure(Some(record.index), "departure map extent"))?,
-        ))
-    };
     let area = u8::try_from(w(0x079f)?)
         .ok()
         .and_then(|id| Area::try_from(id).ok())
@@ -69,27 +62,35 @@ fn departure_placement(record: &FrameRecord) -> Result<DeparturePlacement, Outco
         area,
         maps: AreaMaps {
             active: ExploredMap {
-                cells: cells(0x07f7)?,
-                available: if w(0x0789)? == 0 {
-                    MapAvailability::Unmapped
-                } else {
-                    MapAvailability::Mapped
-                },
+                cells: explored_cells(record, 0x07f7)?,
+                available: availability(w(0x0789)?),
             },
             crateria: ExploredMap {
-                cells: cells(0xcd52)?,
-                available: if crate::source::CRATERIA_MAP_STATION
-                    .read(&record.wram)
-                    .map_err(|_| data_failure(Some(record.index), "Crateria map flag"))?
-                    == 0
-                {
-                    MapAvailability::Unmapped
-                } else {
-                    MapAvailability::Mapped
-                },
+                cells: explored_cells(record, 0xcd52)?,
+                available: availability(u16::from(
+                    crate::source::CRATERIA_MAP_STATION
+                        .read(&record.wram)
+                        .map_err(|_| data_failure(Some(record.index), "Crateria map flag"))?,
+                )),
             },
         },
     })
+}
+
+fn explored_cells(record: &FrameRecord, at: usize) -> Result<MapCells, Outcome> {
+    Ok(MapCells::from_bitmap(
+        ram(record, at, MAP_BIT_BYTES)?
+            .try_into()
+            .map_err(|_| data_failure(Some(record.index), "departure map extent"))?,
+    ))
+}
+
+const fn availability(station: u16) -> MapAvailability {
+    if station == 0 {
+        MapAvailability::Unmapped
+    } else {
+        MapAvailability::Mapped
+    }
 }
 
 fn ram(record: &FrameRecord, at: usize, count: usize) -> Result<&[u8], Outcome> {

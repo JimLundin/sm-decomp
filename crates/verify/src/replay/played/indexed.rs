@@ -371,14 +371,7 @@ fn tail(
     result: &mut runner::Receipt,
 ) -> Result<(), Outcome> {
     let start = room.origin;
-    let retreat = if case
-        .checked_expectations(&TAIL_NAMES)?
-        .declares(RETREAT_BODY)
-    {
-        TailCoverage::Retreat
-    } else {
-        TailCoverage::TailOnly
-    };
+    let retreat = tail_coverage(case)?;
     let mut held = tail_held(&room.run, retreat)?;
     let played = room.run.witness_through(
         &mut room.rows,
@@ -388,14 +381,7 @@ fn tail(
             start.saturating_add(1)..=case.end.cut_inclusive,
         ),
         |run, cut, fields| {
-            if fields.iter().any(|field| field.field == "ridley.tail.pace") {
-                Ok(())
-            } else {
-                Err(data_failure(
-                    Some(cut),
-                    "flight tail comparison opportunity",
-                ))
-            }?;
+            paced(&fields, cut)?;
             let observed = ExpectedCut::select(fields, |field| selection(field, retreat));
             result.record(&observed, &held, cut)?;
             held = tail_held(run, retreat)?;
@@ -406,6 +392,28 @@ fn tail(
     match played?.stop {
         Stop::End => Ok(()),
         Stop::At(outcome) => Err(outcome),
+    }
+}
+
+fn tail_coverage(case: &Case) -> Result<TailCoverage, Outcome> {
+    if case
+        .checked_expectations(&TAIL_NAMES)?
+        .declares(RETREAT_BODY)
+    {
+        Ok(TailCoverage::Retreat)
+    } else {
+        Ok(TailCoverage::TailOnly)
+    }
+}
+
+fn paced(fields: &[Observation], cut: u64) -> Result<(), Outcome> {
+    if fields.iter().any(|field| field.field == "ridley.tail.pace") {
+        Ok(())
+    } else {
+        Err(data_failure(
+            Some(cut),
+            "flight tail comparison opportunity",
+        ))
     }
 }
 
