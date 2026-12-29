@@ -433,22 +433,14 @@ fn check_outputs(vector: &HurtVector, outputs: &FrameOutputs, id: &str) {
     );
 }
 
-fn run_drawn(vector: &DrawnEnergyVector, library: &Library) {
-    let id = &vector.id;
-    let source = &vector.source;
+fn drawn_frame(vector: &DrawnEnergyVector) -> AppearanceFrame {
     let given = VectorInputs {
         pose: READ_POSE,
         energy: vector.energy,
         ..VectorInputs::default()
     };
-    let before = Appearance {
-        hurt_count: hurt_count(vector.before.count),
-        drawn_energy: whole_energy(vector.before.drawn_energy),
-        ..untouched()
-    };
-    let figure = READ_POSE;
-    let frame = hurt_frame(
-        id,
+    hurt_frame(
+        &vector.id,
         &vector.parts,
         hurt_inputs(&given, vector.push_started),
         observations(
@@ -459,28 +451,39 @@ fn run_drawn(vector: &DrawnEnergyVector, library: &Library) {
             GrappleActivity::Dormant,
             &[],
         ),
-    );
+    )
+}
+
+fn run_drawn(vector: &DrawnEnergyVector, library: &Library) {
+    let id = &vector.id;
+    let source = &vector.source;
+    let before = Appearance {
+        hurt_count: hurt_count(vector.before.count),
+        drawn_energy: whole_energy(vector.before.drawn_energy),
+        ..untouched()
+    };
+    let figure = READ_POSE;
+    let frame = drawn_frame(vector);
     let content = hurt_content(figure, library);
     let after = play(before, &frame, &content, &AppearanceRules::VANILLA).after;
-    let expected = (
-        whole_energy(vector.after.drawn_energy),
-        hurt_count(vector.after.count),
-    );
+    let expected = Appearance {
+        drawn_energy: whole_energy(vector.after.drawn_energy),
+        hurt_count: hurt_count(vector.after.count),
+        ..after
+    };
     assert_eq!(
-        (after.drawn_energy, after.hurt_count),
-        expected,
+        after, expected,
         "{id} ({source}): expected the energy her drawing keeps and the hurt count `after` gives"
     );
     let only_initialized = vector.parts.contains(&HurtPart::Initialization)
         && !vector.parts.contains(&HurtPart::Movement)
         && !vector.parts.contains(&HurtPart::Palette);
     if only_initialized {
-        let (drawn_energy, hurt_count) = expected;
         assert_eq!(
             after,
             Appearance {
-                drawn_energy,
-                hurt_count,
+                drawn_energy: expected.drawn_energy,
+                hurt_count: expected.hurt_count,
                 ..Appearance::initialized(whole_energy(vector.energy))
             },
             "{id}: expected the rest of her State as initialization gives it"
