@@ -12,7 +12,9 @@ pub struct Drawn {
 pub struct PastTheReach;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct InvalidCursor;
+pub struct InvalidCursor {
+    pub raw: u16,
+}
 
 impl SlotsUsed {
     pub(crate) fn place(
@@ -46,7 +48,7 @@ impl SlotsUsed {
         if raw <= rules.slots.reach() {
             Ok(self)
         } else {
-            Err(InvalidCursor)
+            Err(InvalidCursor { raw })
         }
     }
 }
