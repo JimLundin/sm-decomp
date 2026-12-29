@@ -1,7 +1,7 @@
 pub(crate) mod escape;
 
 use super::index::{Borrowed, Case, InputProvider, Responsibility, Start};
-use super::intro_sources::{Join, Room};
+use super::intro_sources::Join;
 use game::production::played::intro_rooms;
 use serde::Deserialize;
 use std::{
@@ -58,7 +58,7 @@ enum Selection {
     Escape(Vec<escape::Origin>),
     NativeOffer,
     ConstructedOffer,
-    IntroRoom(#[serde(with = "Room")] intro_rooms::Start),
+    IntroRoom(intro_rooms::Start),
 }
 
 impl Selection {
