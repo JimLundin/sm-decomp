@@ -64,15 +64,19 @@ pub enum ColourEffectRequest {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct RestoreFullEnergy;
+pub enum EnergyRequest {
+    RestoreFull,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct BeginLandingSiteLoad;
+pub enum LandingSiteRequest {
+    BeginLoad,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LandingHandoff {
-    pub health: RestoreFullEnergy,
-    pub landing_site: BeginLandingSiteLoad,
+    pub health: EnergyRequest,
+    pub landing_site: LandingSiteRequest,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
