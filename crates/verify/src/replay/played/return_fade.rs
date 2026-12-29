@@ -27,47 +27,21 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
     let witnesses = super::witnesses::read(super::lock_root(sources)?)?;
     let fade = &witnesses.shaft()?.return_fade;
     let window = &fade.window;
-    let first_palette = fade.first_palette;
     let mut rows = super::open_rows(sources, &lock, &window.row)?;
     let seed = rows.record(0)?;
     let content = super::ordinary::Content::load(&sources.rom)?;
     let controller = super::seed_controller(&seed)?;
-    let mut run = super::Run::from_record(&seed, &content, &witnesses)?;
-    let mut restored = None;
+    let mut replay = FadeRun {
+        run: super::Run::from_record(&seed, &content, &witnesses)?,
+        restored: None,
+    };
     let counts = rows.replay(
         Playback::new(seed, controller, 1..=window.last),
         FadeCounts {
             interrupted: 0,
             prepared: 0,
         },
-        |counts, turn, _| {
-            let timing = observed_timing(&run, &turn)?;
-            let direct = turn.advance(&mut run)?;
-            if turn.cut < window.first {
-                return Ok(counts);
-            }
-            if let Some(mut saved) = restored.take() {
-                turn.check_continuation(&mut saved, &run, &direct)?;
-            }
-            let work = FadeWork::from_timing(timing);
-            if work == FadeWork::Interrupted {
-                restored = Some(run.restore_room(turn.cut)?);
-            }
-            let door = DoorTurn {
-                runs: direct.outputs.doors.runs,
-                timing,
-            };
-            compare(&turn, &run, door, fade)?;
-            if turn.cut == 1618 {
-                let view = run.view()?;
-                let colours = ShownColours {
-                    palette: view.state.palette.clone(),
-                    physical: view.video.video.memory.cgram,
-                };
-                colour_controls(&turn, &colours, timing)?;
-            }
-            Ok(counts.record(&work, first_palette.., turn.cut))
-        },
+        |counts, turn, _| replay.turn(fade, counts, &turn),
     )?;
     let FadeCounts {
         interrupted: early,
@@ -76,6 +50,64 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
     assert_eq!(early, fade.interrupted);
     assert_eq!(prepared, fade.prepared);
     Ok(())
+}
+
+struct FadeRun<'a> {
+    run: super::Run<'a>,
+    restored: Option<super::Run<'a>>,
+}
+
+impl FadeRun<'_> {
+    fn turn(
+        &mut self,
+        fade: &super::witnesses::shaft::Fade,
+        counts: FadeCounts,
+        turn: &Turn<'_>,
+    ) -> Result<FadeCounts, Outcome> {
+        let timing = observed_timing(&self.run, turn)?;
+        let direct = turn.advance(&mut self.run)?;
+        if turn.cut < fade.window.first {
+            Ok(counts)
+        } else {
+            let work = self.check(fade, turn, FadeStep { timing, direct })?;
+            Ok(counts.record(&work, fade.first_palette.., turn.cut))
+        }
+    }
+
+    fn check(
+        &mut self,
+        fade: &super::witnesses::shaft::Fade,
+        turn: &Turn<'_>,
+        FadeStep { timing, direct }: FadeStep,
+    ) -> Result<FadeWork, Outcome> {
+        let FadeRun { run, restored } = self;
+        if let Some(mut saved) = restored.take() {
+            turn.check_continuation(&mut saved, run, &direct)?;
+        }
+        let work = FadeWork::from_timing(timing);
+        if work == FadeWork::Interrupted {
+            let _ = restored.insert(run.restore_room(turn.cut)?);
+        }
+        let door = DoorTurn {
+            runs: direct.outputs.doors.runs,
+            timing,
+        };
+        compare(turn, run, door, fade)?;
+        if turn.cut == 1618 {
+            let view = run.view()?;
+            let colours = ShownColours {
+                palette: view.state.palette.clone(),
+                physical: view.video.video.memory.cgram,
+            };
+            colour_controls(turn, &colours, timing)?;
+        }
+        Ok(work)
+    }
+}
+
+struct FadeStep {
+    timing: CutTiming,
+    direct: super::TurnOutput,
 }
 
 struct FadeCounts {
@@ -257,9 +289,8 @@ fn colour_controls(
     colours: &ShownColours,
     timing: CutTiming,
 ) -> Result<(), Outcome> {
-    assert!(timing.publishes.publishes());
+    assert_eq!(timing.publishes, PassagePublication::Publishes);
     let shown = visible::shown(turn.current)?;
-    let mut unused = colours.physical;
     let (spare, _) = shown
         .iter()
         .enumerate()
@@ -267,16 +298,20 @@ fn colour_controls(
             present == visible::Sample::Unused && slot > 128 && slot % 16 != 0
         })
         .unwrap();
-    unused[spare].0 ^= 1;
     let spare_changed = ShownColours {
         palette: colours.palette.clone(),
-        physical: unused,
+        physical: with_spare_changed(&colours.physical, spare),
     };
     compare_colours(turn.cut, turn.current, &spare_changed, timing)?;
 
     let stale = ShownColours {
         palette: colours.palette.clone(),
-        physical: std::array::from_fn(|slot| CgramWord(turn.previous.cgram[slot])),
+        physical: turn
+            .previous
+            .cgram
+            .first_chunk()
+            .expect("stale colours")
+            .map(CgramWord),
     };
     assert_eq!(
         compare_colours(turn.cut, turn.current, &stale, timing),
@@ -286,4 +321,22 @@ fn colour_controls(
         }),
     );
     Ok(())
+}
+
+fn with_spare_changed(
+    physical: &[CgramWord; render::PALETTE_SLOTS],
+    spare: usize,
+) -> [CgramWord; render::PALETTE_SLOTS] {
+    let changed: Vec<CgramWord> = physical
+        .iter()
+        .enumerate()
+        .map(|(slot, &CgramWord(word))| {
+            if slot == spare {
+                CgramWord(word ^ 1)
+            } else {
+                CgramWord(word)
+            }
+        })
+        .collect();
+    changed.try_into().expect("spare colours")
 }
