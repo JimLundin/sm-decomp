@@ -13,6 +13,7 @@ use sound::{EffectOfferResult, OfferCurrent, SenderCheckpoint, SoundGroup, Sound
 use std::{collections::VecDeque, num::NonZeroU8};
 
 const OUTPUTS: usize = 2;
+const SENDER_QUEUE: core::num::NonZeroUsize = core::num::NonZeroUsize::new(16).unwrap();
 
 pub(crate) fn service(
     trace: Option<&super::witnesses::shaft::Sound>,
@@ -20,11 +21,14 @@ pub(crate) fn service(
     current: &oracle_record::FrameRecord,
 ) -> game::production::played::passage::RoomSoundService {
     use game::production::played::passage::RoomSoundService;
-    match trace {
-        Some(finished_trace) if super::finished(current) => {
-            RoomSoundService::Ambient(finished_trace.reply(cut))
-        }
-        Some(_) | None => RoomSoundService::All(sound::EffectService::Withheld),
+    let finished_trace = if super::finished(current) {
+        trace
+    } else {
+        None
+    };
+    match finished_trace {
+        Some(finished) => RoomSoundService::Ambient(finished.reply(cut)),
+        None => RoomSoundService::All(sound::EffectService::Withheld),
     }
 }
 
@@ -86,40 +90,54 @@ fn observations(
     })
 }
 
+fn sender_failure(cut: u64) -> Outcome {
+    data_failure(Some(cut), "Ambient sender RAM")
+}
+
+fn source_cue(value: u8, cut: u64) -> Result<CueId, Outcome> {
+    match value {
+        0x25 => Ok(CueId::ShaftExplosion),
+        _ => Err(sender_failure(cut)),
+    }
+}
+
+fn sender_byte(wram: &[u8], cut: u64, offset: usize) -> Result<u8, Outcome> {
+    wram.get(offset).copied().ok_or_else(|| sender_failure(cut))
+}
+
+fn queued_cue(wram: &[u8], cut: u64, slot: usize) -> Result<CueId, Outcome> {
+    source_cue(
+        sender_byte(wram, cut, 0x0666_usize.saturating_add(slot))?,
+        cut,
+    )
+}
+
 fn expected(wram: &[u8], visit: Visit, cut: u64) -> Result<ExpectedCut, Outcome> {
-    let bad = || data_failure(Some(cut), "Ambient sender RAM");
-    let byte = |offset| wram.get(offset).copied().ok_or_else(bad);
+    let byte = |offset| sender_byte(wram, cut, offset);
     let head = byte(0x0644)?;
     let tail = byte(0x0647)?;
-    if head >= 16 || tail >= 16 {
-        return Err(bad());
-    }
-    let source_cue = |value| match value {
-        0x25 => Ok(CueId::ShaftExplosion),
-        _ => Err(bad()),
-    };
-    let queue = super::super::ring_span(
-        usize::from(head),
-        usize::from(tail),
-        const { core::num::NonZeroUsize::new(16).unwrap() },
-        1,
-    )
-    .map(|slot| byte(0x0666_usize.saturating_add(slot)).and_then(source_cue))
-    .collect::<Result<VecDeque<CueId>, Outcome>>()?;
+    (if head < 16 && tail < 16 {
+        Ok(())
+    } else {
+        Err(sender_failure(cut))
+    })?;
+    let queue = super::super::ring_span(usize::from(head), usize::from(tail), SENDER_QUEUE, 1)
+        .map(|slot| queued_cue(wram, cut, slot))
+        .collect::<Result<VecDeque<CueId>, Outcome>>()?;
     let line = byte(0x064e)?;
     let request = if line == 0 {
         Request::Absent
     } else {
-        Request::Cue(source_cue(line)?)
+        Request::Cue(source_cue(line, cut)?)
     };
     let progress = match byte(0x064a)? {
         0 => Ok(SenderProgress::Ready),
-        1 => Ok(SenderProgress::AwaitCue(source_cue(line)?)),
+        1 => Ok(SenderProgress::AwaitCue(source_cue(line, cut)?)),
         2 => Ok(SenderProgress::ClearDelay(
-            NonZeroU8::new(byte(0x0651)?).ok_or_else(bad)?,
+            NonZeroU8::new(byte(0x0651)?).ok_or_else(|| sender_failure(cut))?,
         )),
         3 => Ok(SenderProgress::AwaitClear),
-        _ => Err(bad()),
+        _ => Err(sender_failure(cut)),
     }?;
     let sounds = permission(wram)?;
     let offer = if visit == Visit::None {
