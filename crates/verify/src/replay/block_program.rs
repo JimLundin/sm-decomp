@@ -191,10 +191,9 @@ fn assert_held(
 }
 
 const fn reacting(mark: &Mark) -> Option<&types::room_cell::ReactingMark> {
-    if let Mark::Reacting(reacting) = mark {
-        Some(reacting)
-    } else {
-        None
+    match mark {
+        Mark::Reacting(reacting) => Some(reacting),
+        Mark::Number(_) | Mark::Door(_) | Mark::Slope(_) | Mark::Reach(_) => None,
     }
 }
 
@@ -255,10 +254,9 @@ fn assert_place(place: &Place, turn: usize, shows: &[NativeShow]) {
 }
 
 const fn running_of(place: &Place) -> Option<&tilemap::Running> {
-    if let Place::Running(running) = place {
-        Some(running)
-    } else {
-        None
+    match place {
+        Place::Running(running) => Some(running),
+        Place::Free | Place::Scroll(_) | Place::OtherPart | Place::HeldUntilRun => None,
     }
 }
 
