@@ -665,15 +665,16 @@ pub(crate) fn actual(
 
 impl ObservedOffer {
     fn is_expected_offer(self, group: SoundGroup, report: &AudioFrameReport) -> bool {
-        let [issued] = report.offers.as_slice() else {
-            return false;
-        };
-        let observed = Self {
-            cue: issued.cue,
-            allowance: issued.allowance,
-            permission: issued.permission,
-        };
-        issued.queue == group && issued.occasion == EffectOccasion::Usual && observed == self
+        matches!(
+            report.offers.as_slice(),
+            [issued] if issued.queue == group
+                && issued.occasion == EffectOccasion::Usual
+                && Self {
+                    cue: issued.cue,
+                    allowance: issued.allowance,
+                    permission: issued.permission,
+                } == self
+        )
     }
 }
 
