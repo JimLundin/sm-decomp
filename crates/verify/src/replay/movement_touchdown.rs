@@ -72,6 +72,14 @@ impl<T> Fixture<T> {
     }
 }
 
+const fn borrowed_cut(window: &Borrowed) -> u64 {
+    window.cut
+}
+
+const fn captured_cut(window: &observations::Captured) -> u64 {
+    window.cut
+}
+
 #[derive(Deserialize)]
 struct Borrowed {
     cut: u64,
@@ -214,7 +222,7 @@ impl Expected {
     pub(crate) fn read(&self, cut: u64) -> Result<ExpectedCut, Outcome> {
         if cut == self.cut {
             let fixture: Fixture<observations::Captured> = self.observations.read(&self.path)?;
-            let captured = fixture.window(&self.sender.row, cut, |window| window.cut)?;
+            let captured = fixture.window(&self.sender.row, cut, captured_cut)?;
             let fifo = sender_offer::contact_fifo(&self.path, &self.sender, self.source_id, cut)?;
             captured.compare_with(&fifo)
         } else {
@@ -245,7 +253,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let sender = case.sender_packet()?;
     sender_origin(&sender.row, &case.row, cut)?;
     let fixture: Fixture<Borrowed> = files.inputs.read(&sources.native)?;
-    let observed = fixture.window(&case.row, cut, |window| window.cut)?;
+    let observed = fixture.window(&case.row, cut, borrowed_cut)?;
     let content = super::ordinary::Content::load(&sources.rom)?;
     let samus = movement::seed(wram)?;
     let preceding = movement::input(wram, samus.pose, &content)?;

@@ -16,6 +16,12 @@ pub enum Wait {
     NmiStillRunning,
 }
 
+impl LagCut {
+    const fn frame(&self) -> u64 {
+        self.frame
+    }
+}
+
 impl Wait {
     const fn observed(record: &FrameRecord) -> Option<Self> {
         match CutKind::of(record.cut) {
@@ -237,7 +243,7 @@ impl Schedule {
     #[must_use]
     pub fn wait(&self, frame: u64) -> Option<Wait> {
         self.lag
-            .binary_search_by_key(&frame, |entry| entry.frame)
+            .binary_search_by_key(&frame, LagCut::frame)
             .ok()
             .and_then(|index| self.lag.get(index))
             .map(|entry| entry.wait)
