@@ -331,7 +331,7 @@ const fn script_stage(function: u16) -> Option<IntroStage> {
 }
 
 pub(super) struct Origin<'a> {
-    pub(super) span: &'a ReplaySpan<'a>,
+    pub(super) span: &'a ReplaySpan,
     pub(super) seed: FrameRecord,
 }
 

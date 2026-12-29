@@ -29,7 +29,7 @@ pub(super) fn play(
     rows: &mut Rows<'_>,
     path: &Path,
     previous: FrameRecord,
-    span: &ReplaySpan<'_>,
+    span: &ReplaySpan,
 ) -> Result<Report, Outcome> {
     let window = span.seeded(previous);
     match shaft::starts(&window.seed)? {
