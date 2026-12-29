@@ -966,12 +966,12 @@ fn a_stand_in_keeps_the_centre_point_at_the_scrolling_cell() {
     let vector = vector("C-scroll-contact-centre");
     let InitialRoom {
         installed,
-        mut carried,
+        carried: mut started,
         body,
     } = vector.start();
     let scroll = installed.scroll.unwrap().cell;
     let start = xy([9, 22]);
-    carried
+    started
         .blocks
         .start_placements(&[Placement::StandIn {
             cell: start,
@@ -979,7 +979,7 @@ fn a_stand_in_keeps_the_centre_point_at_the_scrolling_cell() {
             reach: -1,
         }])
         .unwrap();
-    carried.player.movement.position.x = at(144, 355).x;
+    let carried = across(started, at(144, 355).x);
     let report = player_report(&carried, &body, PlayerVisit::Admitted(Parity::Even)).unwrap();
     assert_eq!(
         report.outcome.as_ref().unwrap().inside.get(1),
@@ -1155,9 +1155,11 @@ fn an_outside_wrapped_move_keeps_its_span_question() {
 
     let vector = vector("C-scroll-contact-runs");
     let InitialRoom {
-        mut carried, body, ..
+        carried: started,
+        body,
+        ..
     } = vector.start();
-    carried.player.movement.position.x = at(0, 355).x;
+    let carried = across(started, at(0, 355).x);
     let first = GridCell::new(4095, 23).unwrap();
     assert_eq!(
         player_report(&carried, &body, PlayerVisit::Admitted(Parity::Even)),
@@ -1211,6 +1213,27 @@ fn an_unsupported_reacting_cell_refuses_at_installation_and_dispatch() {
         ))),
     );
     assert_eq!(receivers.visits, [super::Visit::Pad, super::Visit::Blocks]);
+}
+
+fn across(carried: Carried, x: types::Fixed) -> Carried {
+    let Carried {
+        player,
+        blocks,
+        camera,
+    } = carried;
+    let movement = player.movement;
+    let position = movement.position;
+    Carried {
+        player: player::State {
+            movement: player::movement::Samus {
+                position: Pair { x, ..position },
+                ..movement
+            },
+            ..player
+        },
+        blocks,
+        camera,
+    }
 }
 
 fn touch_reacting_air() -> RoomCell {
