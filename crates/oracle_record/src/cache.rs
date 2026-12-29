@@ -340,13 +340,10 @@ impl fmt::Display for Entry {
 }
 
 fn entry(input: &mut &str) -> ModalResult<Entry> {
-    let (frame, offset, length, cut) = (
-        dec_uint.map(Frame),
-        preceded(' ', dec_uint),
-        preceded(' ', dec_uint),
-        preceded(' ', any.verify_map(CutKind::from_letter)),
-    )
-        .parse_next(input)?;
+    let frame = dec_uint.map(Frame).parse_next(input)?;
+    let offset = preceded(' ', dec_uint).parse_next(input)?;
+    let length = preceded(' ', dec_uint).parse_next(input)?;
+    let cut = preceded(' ', any.verify_map(CutKind::from_letter)).parse_next(input)?;
     Ok(Entry {
         frame,
         offset,
