@@ -524,88 +524,60 @@ struct BurstAdmissionCase {
     clip: Cursor,
 }
 
+fn waiting_cursor(beats: u16) -> Cursor {
+    Cursor {
+        hold: hold(beats),
+        ..START
+    }
+}
+
+const fn burst_case(place: BurstPlace, clip: Cursor) -> BurstAdmissionCase {
+    BurstAdmissionCase { place, clip }
+}
+
+fn burst_candidates() -> [BurstAdmissionCase; 11] {
+    [
+        burst_case(BurstPlace::Low, waiting_cursor(8)),
+        burst_case(BurstPlace::Near, waiting_cursor(8)),
+        burst_case(BurstPlace::Low, waiting_cursor(9)),
+        burst_case(BurstPlace::Low, cursor(0, 2)),
+        burst_case(BurstPlace::Low, cursor(0, 3)),
+        burst_case(BurstPlace::Centre, cursor(0, 3)),
+        burst_case(BurstPlace::Centre, cursor(1, 2)),
+        burst_case(BurstPlace::Centre, cursor(1, 3)),
+        burst_case(BurstPlace::Centre, cursor(2, 1)),
+        BurstAdmissionCase {
+            place: BurstPlace::Low,
+            clip: Cursor {
+                at: At::Before(StepIndex(1)),
+                ..START
+            },
+        },
+        BurstAdmissionCase {
+            place: BurstPlace::Low,
+            clip: Cursor {
+                counter: Times::new(1),
+                ..START
+            },
+        },
+    ]
+}
+
 #[test]
 fn burst_cursors_use_their_places_delay_and_program() {
     let content = vectors().picture_programs.content();
-    let waiting = |beats| Cursor {
-        hold: hold(beats),
-        ..START
-    };
     let admitted = Vec::from_iter(
-        [
-            BurstAdmissionCase {
-                place: BurstPlace::Low,
-                clip: waiting(8),
-            },
-            BurstAdmissionCase {
-                place: BurstPlace::Near,
-                clip: waiting(8),
-            },
-            BurstAdmissionCase {
-                place: BurstPlace::Low,
-                clip: waiting(9),
-            },
-            BurstAdmissionCase {
-                place: BurstPlace::Low,
-                clip: cursor(0, 2),
-            },
-            BurstAdmissionCase {
-                place: BurstPlace::Low,
-                clip: cursor(0, 3),
-            },
-            BurstAdmissionCase {
-                place: BurstPlace::Centre,
-                clip: cursor(0, 3),
-            },
-            BurstAdmissionCase {
-                place: BurstPlace::Centre,
-                clip: cursor(1, 2),
-            },
-            BurstAdmissionCase {
-                place: BurstPlace::Centre,
-                clip: cursor(1, 3),
-            },
-            BurstAdmissionCase {
-                place: BurstPlace::Centre,
-                clip: cursor(2, 1),
-            },
-            BurstAdmissionCase {
-                place: BurstPlace::Low,
-                clip: Cursor {
-                    at: At::Before(StepIndex(1)),
-                    ..START
-                },
-            },
-            BurstAdmissionCase {
-                place: BurstPlace::Low,
-                clip: Cursor {
-                    counter: Times::new(1),
-                    ..START
-                },
-            },
-        ]
-        .into_iter()
-        .filter(|case| admits(&burst_state(case), &content)),
+        burst_candidates()
+            .into_iter()
+            .filter(|case| admits(&burst_state(case), &content)),
     );
     assert_eq!(
         admitted,
         [
-            BurstAdmissionCase {
-                place: BurstPlace::Low,
-                clip: waiting(8)
-            },
-            BurstAdmissionCase {
-                place: BurstPlace::Low,
-                clip: cursor(0, 2)
-            },
-            BurstAdmissionCase {
-                place: BurstPlace::Centre,
-                clip: cursor(0, 3)
-            },
-            BurstAdmissionCase {
-                place: BurstPlace::Centre,
-                clip: cursor(1, 2)
-            },
+            burst_case(BurstPlace::Low, waiting_cursor(8)),
+            burst_case(BurstPlace::Low, cursor(0, 2)),
+            burst_case(BurstPlace::Centre, cursor(0, 3)),
+            burst_case(BurstPlace::Centre, cursor(1, 2)),
         ]
     );
 }
