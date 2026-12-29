@@ -1,7 +1,10 @@
 use crate::replay::played::ReplayStop;
+use crate::replay::played::tests::flip_word;
 mod pages;
 
 use crate::replay::played::rows::Playback;
+
+const PROBE: usize = 0xfe;
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
@@ -125,7 +128,10 @@ fn leaving_the_shaft_uses_the_current_world_video() -> Result<(), super::Outcome
         if matches!(output.escape(), Some(Output::Explosion(_))) {
             check_dispatch_owners(&restored, &input, cut)?;
             check_replayed(restored, &live, &input, &output);
-            assert_eq!(live.video().unwrap().memory.vram.as_slice()[word], changed);
+            assert_eq!(
+                live.video().unwrap().memory.vram.as_slice().get(word),
+                Some(&changed)
+            );
             return Ok(());
         }
         previous = current;
@@ -143,9 +149,14 @@ fn flip_vram_word(seed: &mut game::State, word: usize) -> Result<u16, super::Out
             "shaft uses platform video",
         ));
     };
-    let changed = video.memory.vram.as_slice()[word] ^ 1;
-    video.memory.vram.as_mut_slice()[word] = changed;
-    Ok(changed)
+    flip_word(&mut video.memory.vram, word, 1);
+    Ok(video
+        .memory
+        .vram
+        .as_slice()
+        .get(word)
+        .copied()
+        .expect("the flipped word"))
 }
 
 fn shaft_input(
@@ -195,10 +206,9 @@ fn check_dispatch_owners(
     else {
         return Err(crate::replay::data_failure(Some(cut), "shaft admission"));
     };
-    let slot = 0xfe;
-    let game::state::video::CgramWord(original) = video.memory.cgram[slot];
+    let game::state::video::CgramWord(original) = video.memory.cgram[PROBE];
     let expected = original ^ 1;
-    video.memory.cgram[slot] = game::state::video::CgramWord(expected);
+    video.memory.cgram[PROBE] = game::state::video::CgramWord(expected);
     let preserved = edit_preserved(&mut world, input);
     let mut live = super::shaft::admit_owned(world, (**content).clone(), cut)?;
     let mut restored = live.restore_from(&live.save().unwrap()).unwrap();
@@ -212,7 +222,7 @@ fn check_dispatch_owners(
         let Scene::Station(station) = &run.scene else {
             return Err(crate::replay::data_failure(Some(cut), "station dispatch"));
         };
-        assert_eq!(station.model.carried.palette.0[slot].bits(), expected);
+        assert_eq!(station.model.carried.palette.0[PROBE].bits(), expected);
         preserved.check(production.world());
     }
     assert_eq!(
@@ -532,7 +542,8 @@ fn check_changed_light(
 
     let effect = light_content(&mut content).get_mut(&navigation).unwrap();
     let mut colours = effect.program().showing(LAST_LIGHT).unwrap().clone();
-    colours[0] = render::Colour::new(colours[0].bits() ^ 1).unwrap();
+    let first = colours.first_mut().expect("a lit colour");
+    first.clone_from(&render::Colour::new(first.bits() ^ 1).unwrap());
     effect.replace_colours(LIGHT_SHOWN, &colours).unwrap();
     let changed = game::production::Content {
         scene: Some(content),
@@ -559,10 +570,20 @@ fn escape_light_slot(
 
     match escape {
         escape_departure::State::Departure(run) => match &mut run.scene {
-            Scene::Station(station) => &mut station.model.places.places[0],
+            Scene::Station(station) => station
+                .model
+                .places
+                .places
+                .first_mut()
+                .expect("a light place"),
             Scene::Flight(_) => panic!("expected station"),
         },
-        escape_departure::State::Zebes(flight) => &mut flight.colours.effects.places[0],
+        escape_departure::State::Zebes(flight) => flight
+            .colours
+            .effects
+            .places
+            .first_mut()
+            .expect("a light place"),
         escape_departure::State::Shaft(_)
         | escape_departure::State::Cinematics(_)
         | escape_departure::State::LandingSite(_) => {
