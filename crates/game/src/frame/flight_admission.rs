@@ -30,7 +30,7 @@ pub enum RoomGoal {
 impl RoomGoal {
     pub(super) fn colours(&self) -> render::Palette {
         match self {
-            Self::Fresh => render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
+            Self::Fresh => render::Palette::BLACK,
             Self::Seeded(goal) => goal.as_ref().clone(),
         }
     }

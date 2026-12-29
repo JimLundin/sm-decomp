@@ -170,7 +170,7 @@ struct TakenOpening {
     opening: OpeningMusicState,
 }
 
-fn opening_cut(
+const fn opening_cut(
     recipient: OpeningRecipient,
     end: FrameInput,
     intro: flow::modes::IntroCutTiming<'_>,

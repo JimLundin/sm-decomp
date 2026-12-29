@@ -77,10 +77,14 @@ fn sparse_beam_rows_keep_their_order_in_the_content_identity() {
     use render::{Colour, SeenColours};
     use types::{Beam, Set};
 
+    let tint = Colour::from_channels([1, 2, 3]);
     let rows = [
         BeamColours {
             switched_on: [Beam::Wave, Beam::Ice].into_iter().collect(),
-            colours: SeenColours([Colour::from_channels([1, 2, 3]); render::SEEN_COLOURS]),
+            colours: SeenColours([
+                tint, tint, tint, tint, tint, tint, tint, tint, tint, tint, tint, tint, tint, tint,
+                tint,
+            ]),
         },
         BeamColours {
             switched_on: Set::default(),

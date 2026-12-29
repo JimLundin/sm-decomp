@@ -13,7 +13,7 @@ use data::assets::world::{self, Door, PlacedDoor};
 use data::level::slope::{Shape, Slopes};
 use data::level::{BlockKind, ScrollArea};
 use data::plm::{PlmKind, PlmPopulation};
-use enum_map::{Enum, EnumMap, enum_map};
+use enum_map::{Enum, EnumMap};
 use render::{
     ActorOwner, ActorSet, ColourOwner, OwnerSets, SeenColours, SpriteSet, TileColours, TileSet,
 };
@@ -129,11 +129,11 @@ impl CeresExtraOwner {
 
 pub fn owner_sets() -> Result<OwnerSets, ContentFault> {
     let set = |row: SpriteRow| SpriteSet::new(row.get()).ok_or(ContentFault::SpriteRow);
-    let extra = enum_map! {
-        CeresExtraOwner::Ridley => Some(ActorSet::Sprite(set(SpriteRow::CERES_DOORS)?)),
-        CeresExtraOwner::Flyby => TileSet::new(FLYBY_TILE_ROW).map(ActorSet::Tile),
-        CeresExtraOwner::WallTiles => TileSet::new(GETAWAY_WALLS_TILE_ROW).map(ActorSet::Tile),
-    };
+    let extra: EnumMap<CeresExtraOwner, Option<ActorSet>> = EnumMap::from_array([
+        Some(ActorSet::Sprite(set(SpriteRow::CERES_DOORS)?)),
+        TileSet::new(FLYBY_TILE_ROW).map(ActorSet::Tile),
+        TileSet::new(GETAWAY_WALLS_TILE_ROW).map(ActorSet::Tile),
+    ]);
     Ok(OwnerSets {
         beam: set(SpriteRow::BEAM)?,
         suit: set(SpriteRow::SUIT)?,
