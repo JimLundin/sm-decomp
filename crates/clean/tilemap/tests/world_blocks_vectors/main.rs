@@ -1612,12 +1612,16 @@ struct ScreenStart {
 
 fn screens_at_start(row: &RoomScreensRow) -> ScreenStart {
     let size = ScreensSize::new(row.across, row.down).expect("a room's size in screens");
-    let screens = match (&row.table, &row.preset) {
-        (Some(table), None) => ScreensAtStart::Table(fifty(screen_kinds(table))),
-        (None, Some(preset)) => ScreensAtStart::Preset(screen_kinds(preset)),
-        _ => panic!("room_screens gives a table or a preset"),
-    };
+    let screens = authored_screens(row).expect("room_screens gives a table or a preset");
     ScreenStart { size, screens }
+}
+
+fn authored_screens(row: &RoomScreensRow) -> Option<ScreensAtStart> {
+    match (&row.table, &row.preset) {
+        (Some(table), None) => Some(ScreensAtStart::Table(fifty(screen_kinds(table)))),
+        (None, Some(preset)) => Some(ScreensAtStart::Preset(screen_kinds(preset))),
+        _ => None,
+    }
 }
 
 const BLOCKS_VIEW: View = View(Pair { x: 0, y: 0 });
