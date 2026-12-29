@@ -339,7 +339,11 @@ fn check_geometry(
 }
 
 fn validate_doorway(doorway: &world::Doorway) -> Result<(), InvalidContent> {
-    let _ = world::doorways::name(doorway.id).ok_or(InvalidContent::Doorway(doorway.id))?;
-    let _ = world::rooms::name(doorway.room).ok_or(InvalidContent::Room(doorway.room))?;
+    let _ = world::doorways::DOORWAYS
+        .name(doorway.id)
+        .ok_or(InvalidContent::Doorway(doorway.id))?;
+    let _ = world::rooms::ROOMS
+        .name(doorway.room)
+        .ok_or(InvalidContent::Room(doorway.room))?;
     Ok(())
 }

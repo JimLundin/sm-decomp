@@ -236,7 +236,7 @@ pub(crate) struct EntryHud {
 pub(crate) fn entry_hud(r: &FrameRecord) -> Result<EntryHud, Outcome> {
     let room = data::room::RoomKey::from_room_pointer(word(&r.wram, 0x079b)?);
     let name = import::world::id(room)
-        .and_then(data::assets::world::rooms::name)
+        .and_then(|id| data::assets::world::rooms::ROOMS.name(id))
         .ok_or_else(|| data_failure(Some(r.index), "blackout stock and room name"))?;
     Ok(EntryHud {
         stock: StatusBarStock(word(&r.wram, 0x09a2)?),

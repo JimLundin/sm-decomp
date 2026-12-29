@@ -64,8 +64,3 @@ pub const LOADED: [RoomId; 7] = [
     ESCAPE_ROOM_58,
     CERES_RIDLEY_ROOM,
 ];
-
-#[must_use]
-pub fn name(id: RoomId) -> Option<&'static str> {
-    ROOMS.name(id)
-}
