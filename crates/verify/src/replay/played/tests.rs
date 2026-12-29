@@ -1,5 +1,6 @@
 use crate::replay::played::ReplayStop;
 use game::production::RoomSnapshot;
+use std::ops::BitXorAssign;
 mod samus_look;
 pub(super) use samus_look::check_receivers;
 
@@ -31,6 +32,20 @@ impl super::rows::Rows<'_> {
     }
 }
 mod station_slots;
+
+pub(super) fn flip_word(vram: &mut game::state::video::Vram, at: usize, bits: u16) {
+    vram.as_mut_slice()
+        .get_mut(at)
+        .expect("the flipped word is in VRAM")
+        .bitxor_assign(bits);
+}
+
+pub(super) fn write_words(vram: &mut game::state::video::Vram, at: usize, words: &[u16]) {
+    vram.as_mut_slice()
+        .get_mut(at..at.strict_add(words.len()))
+        .expect("the written words are in VRAM")
+        .copy_from_slice(words);
+}
 
 use crate::replay::played::rows::Playback;
 

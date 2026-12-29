@@ -3,6 +3,7 @@ use super::{
 };
 use crate::replay::compared;
 use crate::replay::played::ReplayStop;
+use crate::replay::played::tests::{flip_word, write_words};
 use crate::replay::played::{rows::Playback, seed_controller, tests::RoomFixture};
 
 #[test]
@@ -52,7 +53,7 @@ fn check_sign_mutations(
     let mut unused = live.clone();
     unused.memory.cgram[96].0 ^= 1;
     unused.memory.cgram[97].0 ^= 0x8000;
-    unused.memory.vram.as_mut_slice()[0x7ef0] ^= u16::MAX;
+    flip_word(&mut unused.memory.vram, 0x7ef0, u16::MAX);
     check(&unused)?;
 
     let mut glow = live.clone();
@@ -60,7 +61,7 @@ fn check_sign_mutations(
     assert_eq!(check(&glow), Err(difference(1284, "ridley.warning.text")));
 
     let mut glyph = live.clone();
-    glyph.memory.vram.as_mut_slice()[picture.footprint.heading.start] ^= 1;
+    flip_word(&mut glyph.memory.vram, picture.footprint.heading.start, 1);
     assert_eq!(check(&glyph), Err(difference(1284, "ridley.warning.text")));
     Ok(())
 }
@@ -71,7 +72,11 @@ fn warning_clock_checks_visible_art_and_the_held_publication() -> Result<(), Out
     let fixture = RoomFixture::load()?;
     let (mut run, mut rows, ready) = fixture.start("chain-any-0006-E0B5", 1270)?;
     let controller = seed_controller(&ready)?;
-    let carried = ready.vram[0x7ef0..0x7f00].to_vec();
+    let carried = ready
+        .vram
+        .get(0x7ef0..0x7f00)
+        .expect("the clock's words")
+        .to_vec();
     assert_eq!(
         run.through(&mut rows, Playback::new(ready, controller, 1271..=1603))?,
         ReplayStop::expected_end(333)
@@ -124,7 +129,7 @@ fn check_clock_mutations(
 
     let mut unused = live.clone();
     unused.video.memory.cgram[208].0 ^= 1;
-    unused.video.memory.vram.as_mut_slice()[0x100] ^= 1;
+    flip_word(&mut unused.video.memory.vram, 0x100, 1);
     unused.clock_picture.published.insert(0, [0, 240, 0, 0, 0]);
     check(&unused)?;
 
@@ -136,7 +141,11 @@ fn check_clock_mutations(
     );
 
     let mut misplaced = live.clone();
-    misplaced.clock_picture.published[0][0] ^= 1;
+    misplaced
+        .clock_picture
+        .published
+        .first_mut()
+        .expect("a published clock sprite")[0] ^= 1;
     assert_eq!(
         check(&misplaced),
         Err(difference(1610, "ridley.warning.clock.published"))
@@ -221,7 +230,7 @@ fn check_short_sheet(
     check(video)?;
 
     let mut missing = video.clone();
-    missing.video.memory.vram.as_mut_slice()[0x7ef0..0x7f00].copy_from_slice(carried);
+    write_words(&mut missing.video.memory.vram, 0x7ef0, carried);
     assert_eq!(
         check(&missing),
         Err(difference(1603, "ridley.warning.clock.published"))
