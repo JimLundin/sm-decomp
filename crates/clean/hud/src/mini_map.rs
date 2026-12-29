@@ -150,7 +150,7 @@ impl HudState {
         let mini_map = &inputs.mini_map;
         self.apply_map_wake(mini_map.turned_on);
         if inputs.mother_brain_falls == MotherBrainFall::Falls {
-            self.boss_blanks_the_map(content.look, Boss::MotherBrain, mini_map.room.cell);
+            self.blank_boss_map(content.look, Boss::MotherBrain, mini_map.room.cell);
         }
         if self.can_explore(mini_map) {
             self.explore_mini_map(content, mini_map, inputs.frame);
@@ -211,7 +211,7 @@ impl HudState {
         }
     }
 
-    pub fn boss_blanks_the_map(&mut self, look: HudLook<'_>, boss: Boss, room: Place) {
+    pub fn blank_boss_map(&mut self, look: HudLook<'_>, boss: Boss, room: Place) {
         for offset in window_offsets() {
             self.grid.set(
                 plus(HER_CELL, offset),
