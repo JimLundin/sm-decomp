@@ -15,13 +15,20 @@ pub struct EncounterContent {
     pub large_burst: Program<Clip<Option<ClipImage>>>,
 }
 
+fn is_looping_show(steps: &[Step<Clip<ClipImage>>]) -> bool {
+    matches!(steps.last(), Some(Step::Goto(StepIndex(0))))
+        && steps.len() > 1
+        && steps
+            .iter()
+            .rev()
+            .skip(1)
+            .all(|step| matches!(step, Step::Show { .. }))
+}
+
 impl EncounterContent {
     #[must_use]
     pub fn accepts_brain(&self) -> bool {
-        let Some((Step::Goto(StepIndex(0)), shows)) = self.brain.steps().split_last() else {
-            return false;
-        };
-        !shows.is_empty() && shows.iter().all(|step| matches!(step, Step::Show { .. }))
+        is_looping_show(self.brain.steps())
     }
 
     pub(super) const fn burst(&self, size: BurstSize) -> &Program<Clip<Option<ClipImage>>> {
