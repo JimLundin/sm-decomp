@@ -91,12 +91,15 @@ pub(in crate::replay::played) fn seed(
         return Ok(None);
     };
     let read = |field| ceres::word(wram, slot, field);
-    if read(ENEMY_AI_VARIABLES[0])? != OPENING {
-        return Err(Outcome::Unsupported {
+    let [phase_field, ..] = ENEMY_AI_VARIABLES;
+    (if read(phase_field)? == OPENING {
+        Ok(())
+    } else {
+        Err(Outcome::Unsupported {
             cut: None,
             dependency: "shaft overlay seed outside Opening".into(),
-        });
-    }
+        })
+    })?;
     let native = observed(wram, slot)?;
     let overlay = ShaftOverlay {
         phase: ShaftOverlayPhase::Opening,

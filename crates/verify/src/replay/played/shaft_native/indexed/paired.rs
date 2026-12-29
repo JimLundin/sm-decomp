@@ -220,19 +220,23 @@ impl Witness {
             blackout,
         } = self.advance_production(cut, frame, language)?;
         let right = room(&self.right)?;
-        if blackout != expected_blackout || right.state.blackout != left.blackout {
-            return Err(data_failure(Some(cut), "paired live Blackout fact"));
-        }
+        (if blackout == expected_blackout && right.state.blackout == left.blackout {
+            Ok(())
+        } else {
+            Err(data_failure(Some(cut), "paired live Blackout fact"))
+        })?;
         assert_eq!(right.clock, left_clock, "frame clock at {cut}");
         if right.state.samus.appearance.dust != previous_dust {
             self.dust_changes = self.dust_changes.saturating_add(1);
         }
-        if right.progress != progress {
-            return Err(Outcome::Difference {
+        (if right.progress == progress {
+            Ok(())
+        } else {
+            Err(Outcome::Difference {
                 cut,
                 field: "paired.state.progress".into(),
-            });
-        }
+            })
+        })?;
         let video = right.video;
         before.check_display(cut, self.sinks, video)?;
         if let Some(front) = &mut self.front {
@@ -267,7 +271,6 @@ impl Witness {
         frame: played::Frame<'_>,
         language: types::options::Language,
     ) -> Result<RoomOutput, Outcome> {
-        let failure = || Outcome::CheckpointFailure { cut };
         let output = self
             .right
             .advance(
@@ -285,10 +288,10 @@ impl Witness {
                     crate::replay::failure_text(&fault)
                 ),
             })?;
-        let Some(SceneOutputs::Played(played)) = output.scene else {
-            return Err(failure());
-        };
-        Ok(*played)
+        match output.scene {
+            Some(SceneOutputs::Played(played)) => Ok(*played),
+            _ => Err(checkpoint_failure(cut)),
+        }
     }
 }
 
@@ -391,17 +394,19 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
     }
     let pair = run.paired_gameplay.expect("shaft pair admitted at cut 224");
     let front = pair.front.expect("combined discarded writers");
-    if pair.ordinary_turns == 0
-        || pair.dust_changes == 0
-        || checked_pictures == 0
-        || front.ordinary == 0
-        || front.passage == 0
+    (if pair.ordinary_turns != 0
+        && pair.dust_changes != 0
+        && checked_pictures != 0
+        && front.ordinary != 0
+        && front.passage != 0
     {
-        return Err(data_failure(
+        Ok(())
+    } else {
+        Err(data_failure(
             Some(434),
             "paired gameplay route or physical picture coverage",
-        ));
-    }
+        ))
+    })?;
     tests::diagnostic(&format!(
         "paired 210 cuts, ordinary {}, dust changes {}, positive picture fields {checked_pictures}, front changes ordinary {} passage {}",
         pair.ordinary_turns, pair.dust_changes, front.ordinary, front.passage,
@@ -466,14 +471,25 @@ fn resumed_ordinary(run: &Run<'_>) -> Option<u64> {
     run.paired_gameplay.as_ref()?.front.as_ref()?.resumed
 }
 
+const fn checkpoint_failure(cut: u64) -> Outcome {
+    Outcome::CheckpointFailure { cut }
+}
+
 fn restore_front_pair(run: &mut Run<'_>, cut: u64) -> Result<(), Outcome> {
-    let failure = || Outcome::CheckpointFailure { cut };
-    let mut pair = run.paired_gameplay.take().ok_or_else(failure)?;
-    let saved = pair.right.save().map_err(|_| failure())?;
-    let restored = pair.right.restore_from(&saved).map_err(|_| failure())?;
-    if restored != pair.right {
-        return Err(failure());
-    }
+    let mut pair = run
+        .paired_gameplay
+        .take()
+        .ok_or_else(|| checkpoint_failure(cut))?;
+    let saved = pair.right.save().map_err(|_| checkpoint_failure(cut))?;
+    let restored = pair
+        .right
+        .restore_from(&saved)
+        .map_err(|_| checkpoint_failure(cut))?;
+    (if restored == pair.right {
+        Ok(())
+    } else {
+        Err(checkpoint_failure(cut))
+    })?;
     pair.right = restored;
     let resumed = run.restore_room(cut)?;
     *run = Run {
@@ -558,8 +574,7 @@ fn fresh_arrival_keeps_transfer_progress_with_display_discarded() -> Result<(), 
         types::RoomPreparation::Preparing
     );
     assert_ne!(run.view()?.video.standard_objects(), None);
-    let published_tiles = run.view()?.video.video.memory.vram != initial.vram;
-    assert!(published_tiles);
+    assert!(run.view()?.video.video.memory.vram.ne(&initial.vram));
     assert_ne!(run.view()?.video.video.committed.brightness, initial_light);
     Ok(())
 }
