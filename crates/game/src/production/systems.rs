@@ -919,10 +919,10 @@ impl<'a> FrameWork<'a> {
     pub(super) fn camera(
         mut camera: camera::Camera,
         rules: &camera::Rules,
-        frame: &camera::Frame<'_>,
+        &frame: &camera::Frame<'_>,
     ) -> Result<camera::Camera, ProductionFault> {
         let borrowed = Borrowed {
-            camera: Some(*frame),
+            camera: Some(frame),
             ..Borrowed::default()
         };
         let selected = Self::selected(types::set_of([System::Camera]));
