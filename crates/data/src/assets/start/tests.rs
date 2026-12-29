@@ -120,9 +120,8 @@ fn the_places_into_a_room_are_every_place_naming_it() {
     let starts = Starts::new(places(), Vec::from([LANDING, STATION])).unwrap();
     let numbers: Vec<u16> = starts
         .entering(CERES_ELEVATOR_ROOM)
-        .into_iter()
         .map(|place| place.key.number)
         .collect();
     assert_eq!(numbers, [0, 1]);
-    assert_eq!(starts.entering(FALLING_TILE_ROOM).len(), 0);
+    assert_eq!(starts.entering(FALLING_TILE_ROOM).count(), 0);
 }

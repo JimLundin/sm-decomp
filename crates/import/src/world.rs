@@ -585,7 +585,6 @@ fn has_invalid_entry(world: &World, starts: &Starts, room: RoomId) -> bool {
         || key(room).is_none()
         || !starts
             .entering(room)
-            .into_iter()
             .all(|place| matches!(place.doorway, Some(door) if is_shaft_turn(world, door)))
 }
 
