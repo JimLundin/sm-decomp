@@ -116,11 +116,10 @@ pub(crate) struct Rows {
     pub(super) samples: BTreeMap<u64, Option<super::tests::Handoff>>,
 }
 
-#[derive(Clone, Copy)]
-pub(super) struct ReportSeed<'a> {
-    pub(super) row: &'a str,
+pub(super) struct ReportSeed {
+    pub(super) row: String,
     pub(super) start: u64,
-    pub(super) seed_held: &'static [&'static str],
+    pub(super) seed_held: Vec<&'static str>,
 }
 
 pub(crate) struct SeededCuts {
@@ -301,12 +300,12 @@ impl Rows {
             row,
             start,
             seed_held,
-        }: ReportSeed<'_>,
+        }: ReportSeed,
         held: u64,
         stop: super::Stop,
     ) -> super::Report {
         super::Report {
-            row: row.to_owned(),
+            row,
             start,
             held,
             stop,
