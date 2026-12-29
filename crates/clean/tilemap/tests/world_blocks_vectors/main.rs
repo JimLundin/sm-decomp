@@ -5,7 +5,7 @@ use std::fmt::{Debug, Formatter};
 
 use core::num;
 
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 use sound::{CueId, EffectOccasion, EffectOffer};
 use tilemap::block_program::{
     Becomes, Blocks, ContentRefusal, Direction, LookReplacement, LookSlot, OwnStep, PatternCell,
@@ -540,15 +540,21 @@ struct SurfaceRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AskRow {
-    #[serde(deserialize_with = "grid_cell")]
-    at: GridCell,
+    at: RecordedCell,
     way: SpanWay,
     cells: Option<SpanLength>,
 }
 
-fn grid_cell<'de, D: Deserializer<'de>>(deserializer: D) -> Result<GridCell, D::Error> {
-    let at = VectorPoint::<u16>::deserialize(deserializer)?;
-    GridCell::try_from(at.pair()).map_err(serde::de::Error::custom)
+#[derive(Clone, Copy, Deserialize)]
+#[serde(try_from = "VectorPoint<u16>")]
+struct RecordedCell(GridCell);
+
+impl TryFrom<VectorPoint<u16>> for RecordedCell {
+    type Error = types::ShapeFault;
+
+    fn try_from(at: VectorPoint<u16>) -> Result<Self, Self::Error> {
+        GridCell::try_from(at.pair()).map(Self)
+    }
 }
 
 #[derive(Deserialize)]
@@ -598,7 +604,7 @@ struct StandsForRow {
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum StandsForTarget {
-    Cell(#[serde(deserialize_with = "grid_cell")] GridCell),
+    Cell(RecordedCell),
     Word(NoTarget),
 }
 
@@ -1209,8 +1215,8 @@ fn named(reactions: &BTreeMap<ReactionName, Reaction>, name: &str) -> ReactionNa
     reaction_name
 }
 
-struct Names<'a> {
-    reactions: &'a BTreeMap<ReactionName, Reaction>,
+struct Names {
+    reactions: BTreeMap<ReactionName, Reaction>,
     shapes: BTreeMap<String, SlopeShape>,
 }
 
@@ -1220,7 +1226,7 @@ fn meaning(names: &Names, row: &CellRow) -> Option<MarkMeaning> {
         row.mark.as_deref(),
         row.met_as.as_deref(),
     ) {
-        (Some(name), None, None) => Some(MarkMeaning::Reaction(named(names.reactions, name))),
+        (Some(name), None, None) => Some(MarkMeaning::Reaction(named(&names.reactions, name))),
         (None, Some("Scroll"), None) => Some(MarkMeaning::Scroll),
         (None, Some("Nothing"), Some(family)) => Some(MarkMeaning::Nothing(met_as(family))),
         (None, Some("Inert"), None) => Some(MarkMeaning::Inert),
@@ -1539,7 +1545,7 @@ fn closed_to_fifty(kinds: Vec<ScreenKind>) -> Vec<ScreenKind> {
 fn before(reactions: &BTreeMap<ReactionName, Reaction>, vector: &Vector) -> State {
     let side = &vector.before;
     let names = Names {
-        reactions,
+        reactions: reactions.clone(),
         shapes: BTreeMap::new(),
     };
     State {
@@ -1562,7 +1568,7 @@ struct ExpectedFrame {
 fn after(reactions: &BTreeMap<ReactionName, Reaction>, vector: &Vector) -> ExpectedFrame {
     let side = &vector.after;
     let names = Names {
-        reactions,
+        reactions: reactions.clone(),
         shapes: BTreeMap::new(),
     };
     let state = State {
@@ -2024,7 +2030,7 @@ fn motion_content(
 
 fn span(row: &AskRow) -> Span {
     Span {
-        first: row.at,
+        first: row.at.0,
         way: row.way,
         length: row.cells.unwrap_or(SpanLength::ONE),
     }
@@ -2060,7 +2066,7 @@ fn met(row: &MetRow) -> Result<Block, MotionRefusal> {
             factor: SlopeFactor(ceiling.factor),
         })),
         MetRow::StandsFor(substitute) => Ok(Block::StandsFor(match &substitute.stands_for {
-            &StandsForTarget::Cell(at) => Some(at),
+            &StandsForTarget::Cell(RecordedCell(at)) => Some(at),
             StandsForTarget::Word(NoTarget::None) => None,
         })),
     }
@@ -2073,7 +2079,7 @@ fn check_motion(
     let room = &vector.room;
     let content = motion_content(reactions, room);
     let names = Names {
-        reactions,
+        reactions: reactions.clone(),
         shapes: room
             .slopes
             .iter()
