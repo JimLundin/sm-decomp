@@ -31,23 +31,22 @@ fn rise(motion: PictureMotion, acceleration: u16) -> PictureMotion {
     }
 }
 
-pub(crate) fn slide(state: &mut ZebesState, scene: &ZebesScene) {
-    let last_field = ZebesPicture::Stars(scene.planet.last_field);
-    for (which, placed) in &mut state.pictures {
-        let moved = if let Some(acceleration) = acceleration(which)
-            && let Some(motion) = placed.as_ref().copied()
-        {
-            rise(motion, acceleration)
-        } else {
-            continue;
-        };
-        *placed = if moved.whole_pixels().y >= EXIT_Y {
-            Some(moved)
-        } else {
-            None
-        };
-        if placed.is_none() && which == last_field {
-            state.stage = ZebesStage::Leaving;
+fn slid(which: ZebesPicture, placed: Option<PictureMotion>) -> Option<PictureMotion> {
+    match (acceleration(which), placed) {
+        (Some(acceleration), Some(motion)) => {
+            Some(rise(motion, acceleration)).filter(|moved| moved.whole_pixels().y >= EXIT_Y)
+        }
+        (None, _) | (_, None) => placed,
+    }
+}
+
+impl ZebesState {
+    pub(crate) fn slide(&mut self, scene: &ZebesScene) {
+        let last_field = ZebesPicture::Stars(scene.planet.last_field);
+        let before = self.pictures;
+        self.pictures = before.map(slid);
+        if before[last_field].is_some() && self.pictures[last_field].is_none() {
+            self.stage = ZebesStage::Leaving;
         }
     }
 }

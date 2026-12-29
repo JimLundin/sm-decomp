@@ -3,7 +3,9 @@ use render::plane::{PlaneAngle, PlanePose, PlaneZoom};
 use types::Pair;
 
 use crate::zebes::report::{ColourEffectRequest, Requests};
-use crate::zebes::state::{CaptionAge, PictureMotion, ZebesPicture, ZebesStage, ZebesState};
+use crate::zebes::state::{
+    CaptionAge, PictureMotion, PlacedPictures, ZebesPicture, ZebesStage, ZebesState,
+};
 
 const FLIGHT_START_POSE: PlanePose =
     PlanePose::at(PlaneAngle(32), PlaneZoom::held(16), Pair { x: 62, y: -112 });
@@ -58,7 +60,7 @@ impl ZebesState {
                 Requests::NONE
             }
             (CaptionCue::CaptionDims, _, _) => {
-                self.pictures[ZebesPicture::Japanese] = None;
+                self.pictures = placed(self.pictures, ZebesPicture::Japanese, None);
                 Requests::colour_effect(ColourEffectRequest::CaptionDims(caption.dimming))
             }
             (CaptionCue::CaptionEnds, _, _) => {
@@ -70,13 +72,23 @@ impl ZebesState {
     }
 
     fn show(&mut self, which: ZebesPicture, anchor: PixelPoint) {
-        self.pictures[which] = Some(PictureMotion::placed(anchor));
+        self.pictures = placed(self.pictures, which, Some(PictureMotion::placed(anchor)));
     }
 
     fn resume_flight(&mut self) {
-        self.pictures[ZebesPicture::English] = None;
-        self.pictures[ZebesPicture::Japanese] = None;
+        self.pictures = self.pictures.map(|picture, motion| match picture {
+            ZebesPicture::English | ZebesPicture::Japanese => None,
+            ZebesPicture::Planet | ZebesPicture::Stars(_) => motion,
+        });
         self.pose = FLIGHT_START_POSE;
         self.stage = ZebesStage::Rightward;
     }
+}
+
+fn placed(
+    pictures: PlacedPictures,
+    which: ZebesPicture,
+    motion: Option<PictureMotion>,
+) -> PlacedPictures {
+    pictures.map(|picture, current| if picture == which { motion } else { current })
 }

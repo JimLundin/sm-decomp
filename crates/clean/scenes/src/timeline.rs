@@ -21,6 +21,10 @@ impl TimelineLight {
             fade_count: FadeCount::ZERO,
         }
     }
+
+    const fn showing(self, light: ScreenLight) -> Self {
+        Self { light, ..self }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -239,7 +243,7 @@ impl<T: Copy + Eq> TimelineTurn<'_, T> {
             return TimelinePosition::At(self.start);
         }
         if let (At::On(_), TimelineRow::Hold(hold)) = (self.start.at, row) {
-            self.display.light = hold.light;
+            self.display = self.display.showing(hold.light);
         }
         let after = program::run_family(self.start, self.rows, |index, instruction| {
             self.carry_out(index, instruction)
@@ -270,7 +274,7 @@ impl<T: Copy + Eq> TimelineTurn<'_, T> {
     }
 
     fn hold(&mut self, index: StepIndex, hold: TimelineHold) -> Flow {
-        self.display.light = hold.light;
+        self.display = self.display.showing(hold.light);
         match hold.frames {
             Some(frames) if self.start.at == At::Before(index) => Flow::Hold(frames),
             Some(_) => Flow::Stay,
@@ -318,7 +322,7 @@ impl<T: Copy + Eq> TimelineTurn<'_, T> {
         light: ScreenLight,
         then: TimelineContinuation,
     ) -> Flow {
-        self.display.light = light;
+        self.display = self.display.showing(light);
         if self.opportunity.signal == Some(signal) {
             then.flow()
         } else {
@@ -327,9 +331,14 @@ impl<T: Copy + Eq> TimelineTurn<'_, T> {
     }
 
     fn carry_out(&mut self, index: StepIndex, row: &TimelineRow<T>) -> Flow {
-        if !row.work().can_advance(self.opportunity.work) {
-            return Flow::Stay;
+        if row.work().can_advance(self.opportunity.work) {
+            self.carry_out_row(index, row)
+        } else {
+            Flow::Stay
         }
+    }
+
+    fn carry_out_row(&mut self, index: StepIndex, row: &TimelineRow<T>) -> Flow {
         match row {
             &TimelineRow::Fade(fade, then) => self.fade(fade, then),
             &TimelineRow::Hold(hold) => self.hold(index, hold),
