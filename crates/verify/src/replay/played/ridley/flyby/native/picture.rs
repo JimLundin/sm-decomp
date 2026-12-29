@@ -10,7 +10,7 @@ const PATCH_WORDS: usize = 16;
 
 #[derive(Default)]
 pub(in crate::replay::played::ridley) struct Picture {
-    cells: [u16; TILES.len()],
+    cells: [u16; 8],
     colours: [Sample; 15],
 }
 
