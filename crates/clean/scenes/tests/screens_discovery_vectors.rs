@@ -1,7 +1,6 @@
 #![cfg(test)]
 
 use core::convert::Infallible;
-use core::fmt;
 
 use scenes::clip;
 use scenes::discovery::pulse;
@@ -674,87 +673,24 @@ fn observe(
 }
 
 fn mismatches(expected: &Fields, observed: &Fields) -> Vec<String> {
-    egg_mismatches(expected, observed)
-        .chain(baby_mismatches(expected, observed))
-        .chain(output_mismatches(expected, observed))
-        .collect()
-}
-
-fn egg_mismatches(expected: &Fields, observed: &Fields) -> impl Iterator<Item = String> {
-    [
-        mismatch("phase", expected.phase.as_ref(), observed.phase.as_ref()),
-        mismatch(
-            "hatch_age",
-            expected.hatch_age.as_ref(),
-            observed.hatch_age.as_ref(),
-        ),
-        mismatch(
-            "baby_phase",
-            expected.baby_phase.as_ref(),
-            observed.baby_phase.as_ref(),
-        ),
-        mismatch("draw", expected.draw.as_ref(), observed.draw.as_ref()),
-        mismatch("egg", expected.egg.as_ref(), observed.egg.as_ref()),
-        mismatch("baby", expected.baby.as_ref(), observed.baby.as_ref()),
-    ]
-    .into_iter()
-    .flatten()
-}
-
-fn baby_mismatches(expected: &Fields, observed: &Fields) -> impl Iterator<Item = String> {
-    [
-        mismatch("x", expected.x.as_ref(), observed.x.as_ref()),
-        mismatch("y", expected.y.as_ref(), observed.y.as_ref()),
-        mismatch("vx", expected.vx.as_ref(), observed.vx.as_ref()),
-        mismatch("vy", expected.vy.as_ref(), observed.vy.as_ref()),
-        mismatch("hover", expected.hover.as_ref(), observed.hover.as_ref()),
-        mismatch("cry", expected.cry.as_ref(), observed.cry.as_ref()),
-        mismatch(
-            "baby_age",
-            expected.baby_age.as_ref(),
-            observed.baby_age.as_ref(),
-        ),
-        mismatch("slime", expected.slime.as_ref(), observed.slime.as_ref()),
-    ]
-    .into_iter()
-    .flatten()
-}
-
-fn output_mismatches(expected: &Fields, observed: &Fields) -> impl Iterator<Item = String> {
-    [
-        mismatch("sound", expected.sound.as_ref(), observed.sound.as_ref()),
-        mismatch("reply", expected.reply.as_ref(), observed.reply.as_ref()),
-        mismatch(
-            "fragments",
-            expected.fragments.as_ref(),
-            observed.fragments.as_ref(),
-        ),
-        mismatch("drops", expected.drops.as_ref(), observed.drops.as_ref()),
-        mismatch(
-            "room_work",
-            expected.room_work.as_ref(),
-            observed.room_work.as_ref(),
-        ),
-        mismatch(
-            "picture",
-            expected.picture.as_ref(),
-            observed.picture.as_ref(),
-        ),
-    ]
-    .into_iter()
-    .flatten()
-}
-
-fn mismatch<T: PartialEq + fmt::Debug>(
-    field: &str,
-    expected: Option<&T>,
-    observed: Option<&T>,
-) -> Option<String> {
-    if expected.is_some() && expected != observed {
-        Some(format!("{field}: expected {expected:?}, got {observed:?}"))
-    } else {
-        None
+    let mut found = Vec::new();
+    macro_rules! compare {
+        ($($field:ident),*) => {$(
+            if expected.$field.is_some() && expected.$field != observed.$field {
+                found.push(format!(
+                    "{}: expected {:?}, got {:?}",
+                    stringify!($field),
+                    expected.$field,
+                    observed.$field
+                ));
+            }
+        )*};
     }
+    compare!(
+        phase, hatch_age, baby_phase, draw, egg, baby, x, y, vx, vy, hover, cry, baby_age, slime,
+        sound, reply, fragments, drops, room_work, picture
+    );
+    found
 }
 
 struct CutInputs {
