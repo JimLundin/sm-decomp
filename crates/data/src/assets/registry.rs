@@ -44,19 +44,14 @@ impl<K> Registry<K> {
 }
 
 const fn has_repeat(names: &[&str]) -> bool {
-    match names.split_first() {
-        Some((&name, rest)) => has_name(rest, name) || has_repeat(rest),
-        None => false,
-    }
+    matches!(names.split_first(), Some((&name, rest)) if has_name(rest, name) || has_repeat(rest))
 }
 
 const fn has_name(names: &[&str], name: &str) -> bool {
-    match names.split_first() {
-        Some((&other, tail)) => {
-            is_same_name(name.as_bytes(), other.as_bytes()) || has_name(tail, name)
-        }
-        None => false,
-    }
+    matches!(
+        names.split_first(),
+        Some((&other, tail)) if is_same_name(name.as_bytes(), other.as_bytes()) || has_name(tail, name)
+    )
 }
 
 const fn is_same_name(left: &[u8], right: &[u8]) -> bool {
