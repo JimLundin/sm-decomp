@@ -122,7 +122,7 @@ fn restored_effect_continues_at_its_stored_show() {
     let SavedPool { effects } = toml::from_str(&saved).unwrap();
     let mut restored = effects;
     assert_eq!(
-        Some(&restored).filter(|pool| pool.admitted_by(&clips)),
+        Some(&restored).filter(|pool| pool.is_admitted_by(&clips)),
         Some(&restored)
     );
     assert_eq!(restored, saved_pool.effects);
@@ -245,7 +245,7 @@ fn admitted_cursors(pool: &EffectSlots, clips: &EffectClips, cursors: &[Cursor])
     cursors
         .iter()
         .copied()
-        .filter(|&cursor| with_cursor(pool, SHOWING_SLOT, cursor).admitted_by(clips))
+        .filter(|&cursor| with_cursor(pool, SHOWING_SLOT, cursor).is_admitted_by(clips))
         .collect()
 }
 
@@ -284,7 +284,7 @@ fn mixed_slot_admission_witness() {
     let decoded: SavedSlots = toml::from_str(&saved).unwrap();
     let restored = decoded.pool();
     assert_eq!(
-        Some(&restored).filter(|pool| pool.admitted_by(&clips)),
+        Some(&restored).filter(|pool| pool.is_admitted_by(&clips)),
         Some(&restored)
     );
     assert_eq!(restored, original);
