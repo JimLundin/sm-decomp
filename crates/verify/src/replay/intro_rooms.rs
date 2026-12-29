@@ -31,9 +31,11 @@ const ACTOR_FIELDS: usize = 18;
 fn expected(record: &oracle_record::FrameRecord) -> Result<ExpectedCut, Outcome> {
     let wram = &record.wram;
     let GridReading { size, cells } = recorded_grid(wram)?;
-    let mut fields = grid_fields(size, cells);
-    fields.extend(ActorView::read(wram)?.observations()?);
-    fields.push(clock(word(wram, source::NMI_FRAME_COUNTER_WORD)?));
+    let fields: Vec<Observation> = grid_fields(size, cells)
+        .into_iter()
+        .chain(ActorView::read(wram)?.observations()?)
+        .chain([clock(word(wram, source::NMI_FRAME_COUNTER_WORD)?)])
+        .collect();
     Ok(ExpectedCut {
         semantics: fields.clone(),
         semantic_count: fields.len(),
@@ -375,21 +377,25 @@ fn grid(grid: &CollisionGrid) -> Result<Vec<Observation>, Outcome> {
 }
 
 fn grid_fields(size: GridSize, cells: impl IntoIterator<Item = CellReading>) -> Vec<Observation> {
-    let mut fields = Vec::from([
+    [
         Observation::quantity("intro-room.width", i64::from(size.columns)),
         Observation::quantity("intro-room.height", i64::from(size.rows)),
-    ]);
-    for (index, CellReading { word, mark }) in cells.into_iter().enumerate() {
-        fields.push(Observation::quantity(
-            format!("intro-room.cell.{index}"),
-            i64::from(word),
-        ));
-        fields.push(Observation::quantity(
-            format!("intro-room.mark.{index}"),
-            i64::from(mark),
-        ));
-    }
-    fields
+    ]
+    .into_iter()
+    .chain(
+        cells
+            .into_iter()
+            .enumerate()
+            .flat_map(|(index, cell)| cell_fields(index, cell)),
+    )
+    .collect()
+}
+
+fn cell_fields(index: usize, CellReading { word, mark }: CellReading) -> [Observation; 2] {
+    [
+        Observation::quantity(format!("intro-room.cell.{index}"), i64::from(word)),
+        Observation::quantity(format!("intro-room.mark.{index}"), i64::from(mark)),
+    ]
 }
 
 fn clock(count: u16) -> Observation {

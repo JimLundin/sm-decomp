@@ -88,11 +88,13 @@ pub(crate) struct Expectations {
 
 impl Expectations {
     pub(crate) fn new(rom: Lorom<'_>) -> Result<Self, Outcome> {
-        let mut encounter_tiles = BTreeSet::new();
-        BRAIN_PICTURES.extend_tiles(&mut encounter_tiles, rom)?;
-        RING_PICTURES.extend_tiles(&mut encounter_tiles, rom)?;
-        SMALL_PICTURES.extend_tiles(&mut encounter_tiles, rom)?;
-        LARGE_PICTURES.extend_tiles(&mut encounter_tiles, rom)?;
+        let encounter_tiles = BRAIN_PICTURES
+            .tiles(rom)?
+            .into_iter()
+            .chain(RING_PICTURES.tiles(rom)?)
+            .chain(SMALL_PICTURES.tiles(rom)?)
+            .chain(LARGE_PICTURES.tiles(rom)?)
+            .collect();
         Ok(Self { encounter_tiles })
     }
 
@@ -168,28 +170,35 @@ impl Expectations {
 }
 
 impl<const N: usize> PictureGroup<N> {
-    fn extend_tiles(
-        &self,
-        encounter_tiles: &mut BTreeSet<u16>,
-        rom: Lorom<'_>,
-    ) -> Result<(), Outcome> {
+    fn tiles(&self, rom: Lorom<'_>) -> Result<Vec<u16>, Outcome> {
         let palette_bits = self.palette << 9;
-        for picture in self.images.iter().copied().filter(|&picture| picture != 0) {
-            let at = RomAddress::new(0x8c, picture);
-            let [lo, hi] = <[u8; 2]>::try_from(rom.read(at, 2).map_err(|_| missing_mask_source())?)
-                .map_err(|_| missing_mask_source())?;
-            let size = usize::from(u16::from_le_bytes([lo, hi])).saturating_mul(5);
-            let entries = rom
-                .read(at.advance(2).ok_or_else(missing_mask_source)?, size)
-                .map_err(|_| missing_mask_source())?;
-            let (pieces, _) = entries.as_chunks::<5>();
-            let attributes = pieces
-                .iter()
-                .map(|&[_, _, _, low, high]| u16::from_le_bytes([low, high]) | palette_bits);
-            encounter_tiles.extend(attributes);
-        }
-        Ok(())
+        let pictures = self
+            .images
+            .iter()
+            .copied()
+            .filter(|&picture| picture != 0)
+            .map(|picture| picture_tiles(rom, picture, palette_bits))
+            .collect::<Result<Vec<Vec<u16>>, Outcome>>()?;
+        Ok(pictures.into_iter().flatten().collect())
     }
+}
+
+fn picture_tiles(rom: Lorom<'_>, picture: u16, palette_bits: u16) -> Result<Vec<u16>, Outcome> {
+    let at = RomAddress::new(0x8c, picture);
+    let [lo, hi]: [u8; 2] = rom
+        .read(at, 2)
+        .map_err(|_| missing_mask_source())?
+        .try_into()
+        .map_err(|_| missing_mask_source())?;
+    let size = usize::from(u16::from_le_bytes([lo, hi])).saturating_mul(5);
+    let entries = rom
+        .read(at.advance(2).ok_or_else(missing_mask_source)?, size)
+        .map_err(|_| missing_mask_source())?;
+    let (pieces, _) = entries.as_chunks::<5>();
+    Ok(pieces
+        .iter()
+        .map(|&[_, _, _, low, high]| u16::from_le_bytes([low, high]) | palette_bits)
+        .collect())
 }
 
 fn missing_mask_source() -> Outcome {
