@@ -56,20 +56,32 @@ struct OneClip {
     pulse_colours: PulseColours,
 }
 
+const BLACK_ROW: RowColours = RowColours([Colour::BLACK; 16]);
+
+fn even_pace() -> Pace {
+    Pace(Vec::from([hold(3), hold(3)]))
+}
+
+fn stage_pace(_: BoostStage) -> Pace {
+    even_pace()
+}
+
+const fn black_suit(_: Suit) -> RowColours {
+    BLACK_ROW
+}
+
 impl OneClip {
     fn of(clip: Clip) -> Self {
-        let pace = || Pace(Vec::from([hold(3), hold(3)]));
-        let black = RowColours([Colour::BLACK; 16]);
         Self {
             clip,
             paces: Paces {
-                plain: pace(),
-                boosted: EnumMap::from_fn(|_| pace()),
+                plain: even_pace(),
+                boosted: EnumMap::from_fn(stage_pace),
             },
             pulse_colours: PulseColours {
-                hurt: black,
-                suits: EnumMap::from_fn(|_| black),
-                cinematic_grey: black,
+                hurt: BLACK_ROW,
+                suits: EnumMap::from_fn(black_suit),
+                cinematic_grey: BLACK_ROW,
             },
         }
     }
@@ -419,37 +431,9 @@ fn played_frame_reports_the_graphical_contact_from_its_start() {
 
 #[test]
 fn a_player_turn_uses_the_same_spin_for_its_figure_and_offer() {
-    struct SpinCase {
-        items: Set<Item>,
-        sprite: Sprite,
-        sound: CueId,
-    }
-
-    let centre = types::Pair {
-        x: types::fixed(Wrapping(100), 0),
-        y: types::fixed(Wrapping(139), u16::MAX),
-    };
     let running = upright(Action::Running);
-    let base = player::State::appears(centre, Facing::Right, energy());
-    let movement = base.movement;
-    let run = movement.run;
-    let state = player::State {
-        figure: running,
-        movement: player::movement::Samus {
-            pose: running.pose,
-            run: player::movement::Run {
-                speed: types::fixed(Wrapping(2), 0xc000),
-                ..run
-            },
-            ..movement
-        },
-        ..base
-    };
-    let frame = player::PlayerFrame {
-        held: types::button::RIGHT.union(types::button::JUMP),
-        pressed: types::button::JUMP,
-        ..player_frame(inputs(running, running))
-    };
+    let state = running_state();
+    let frame = jumping_frame(running);
     let floor = Floor {
         solid_from_row: Some(10),
     };
@@ -461,28 +445,11 @@ fn a_player_turn_uses_the_same_spin_for_its_figure_and_offer() {
         movement_rules: &rules,
         appearance_rules: &AppearanceRules::VANILLA,
     };
-    let cases = [
-        SpinCase {
-            items: Set::default(),
-            sprite: Sprite::Plain,
-            sound: CueId::PlainSpin,
-        },
-        SpinCase {
-            items: set_of([Item::SpaceJump]),
-            sprite: Sprite::SpaceJump,
-            sound: CueId::SpaceJump,
-        },
-        SpinCase {
-            items: set_of([Item::SpaceJump, Item::ScrewAttack]),
-            sprite: Sprite::ScrewAttack,
-            sound: CueId::ScrewAttack,
-        },
-    ];
     for SpinCase {
         items,
         sprite,
         sound,
-    } in cases
+    } in spin_cases()
     {
         let player_frame = player::PlayerFrame {
             items: items.into(),
@@ -502,6 +469,63 @@ fn a_player_turn_uses_the_same_spin_for_its_figure_and_offer() {
             Some(EffectOffer::usual(sound))
         );
     }
+}
+
+fn jumping_frame(running: Figure) -> player::PlayerFrame {
+    player::PlayerFrame {
+        held: types::button::RIGHT.union(types::button::JUMP),
+        pressed: types::button::JUMP,
+        ..player_frame(inputs(running, running))
+    }
+}
+
+fn running_state() -> player::State {
+    let centre = types::Pair {
+        x: types::fixed(Wrapping(100), 0),
+        y: types::fixed(Wrapping(139), u16::MAX),
+    };
+    let running = upright(Action::Running);
+    let base = player::State::appears(centre, Facing::Right, energy());
+    let movement = base.movement;
+    let run = movement.run;
+    player::State {
+        figure: running,
+        movement: player::movement::Samus {
+            pose: running.pose,
+            run: player::movement::Run {
+                speed: types::fixed(Wrapping(2), 0xc000),
+                ..run
+            },
+            ..movement
+        },
+        ..base
+    }
+}
+
+struct SpinCase {
+    items: Set<Item>,
+    sprite: Sprite,
+    sound: CueId,
+}
+
+fn spin_cases() -> [SpinCase; 3] {
+    [
+        SpinCase {
+            items: Set::default(),
+            sprite: Sprite::Plain,
+            sound: CueId::PlainSpin,
+        },
+        SpinCase {
+            items: set_of([Item::SpaceJump]),
+            sprite: Sprite::SpaceJump,
+            sound: CueId::SpaceJump,
+        },
+        SpinCase {
+            items: set_of([Item::SpaceJump, Item::ScrewAttack]),
+            sprite: Sprite::ScrewAttack,
+            sound: CueId::ScrewAttack,
+        },
+    ]
 }
 
 fn pulse_frame(given: Inputs, pulse: PulseObservations) -> AppearanceFrame {
@@ -561,15 +585,27 @@ const RETAINED_APPEARANCE_ITEMS: [Item; 5] = [
     Item::SpeedBooster,
 ];
 
+fn reduced_equipment(switched_on: Set<Item>) -> Equipment {
+    let mut changed_items = switched_on;
+    changed_items.remove(Item::ScrewAttack);
+    changed_items.remove(Item::GravitySuit);
+    let saved_items = toml::to_string(&changed_items).unwrap();
+    let reloaded: Equipment = toml::from_str(&saved_items).unwrap();
+    assert_eq!(reloaded.switched_on(), &changed_items);
+    assert_eq!(reloaded.suit(), Suit::Varia);
+    assert_eq!(reloaded.spin(), Spin::SpaceJump);
+    reloaded
+}
+
+#[derive(serde::Serialize)]
+struct ConflictingSpin {
+    spin: Spin,
+    #[serde(flatten)]
+    inputs: Inputs,
+}
+
 #[test]
 fn appearance_inputs_select_suit_and_spin_from_the_saved_items() {
-    #[derive(serde::Serialize)]
-    struct ConflictingSpin {
-        spin: Spin,
-        #[serde(flatten)]
-        inputs: Inputs,
-    }
-
     let running = upright(Action::Running);
     let switched_on = set_of(RETAINED_APPEARANCE_ITEMS);
     let given = Inputs {
@@ -587,15 +623,7 @@ fn appearance_inputs_select_suit_and_spin_from_the_saved_items() {
         toml::to_string(&given.items).unwrap(),
         toml::to_string(&switched_on).unwrap()
     );
-    let mut changed_items = switched_on;
-    changed_items.remove(Item::ScrewAttack);
-    changed_items.remove(Item::GravitySuit);
-    let saved_items = toml::to_string(&changed_items).unwrap();
-    let reloaded: Equipment = toml::from_str(&saved_items).unwrap();
-    assert_eq!(reloaded.switched_on(), &changed_items);
-    assert_eq!(reloaded.suit(), Suit::Varia);
-    assert_eq!(reloaded.spin(), Spin::SpaceJump);
-
+    let reloaded = reduced_equipment(switched_on);
     let conflicting = ConflictingSpin {
         spin: given.items.spin(),
         inputs: Inputs {
@@ -673,16 +701,15 @@ fn a_contact_on_a_control_is_none() {
     assert_eq!(asked(&outputs), [], "expected no sound");
 }
 
-#[test]
-fn drawing_and_passage_have_no_hidden_engine_admission_guards() {
-    struct SoundCase {
-        frame: AppearanceFrame,
-        expected: Vec<CueId>,
-    }
+struct SoundCase {
+    frame: AppearanceFrame,
+    expected: Vec<CueId>,
+}
 
+fn admission_cases() -> [SoundCase; 3] {
     let most = Charge::new(Charge::MOST).expect("expected the most charge in range");
     let spinning = upright(Action::Spinning);
-    let cases = [
+    [
         SoundCase {
             frame: frame(
                 inputs(spinning, upright(Action::Unmorphing)),
@@ -711,8 +738,12 @@ fn drawing_and_passage_have_no_hidden_engine_admission_guards() {
             ),
             expected: Vec::new(),
         },
-    ];
-    for SoundCase { frame, expected } in cases {
+    ]
+}
+
+#[test]
+fn drawing_and_passage_have_no_hidden_engine_admission_guards() {
+    for SoundCase { frame, expected } in admission_cases() {
         let before = appearance(on_contact(BoostStage::Stage0, LapsLeft::WithoutBooster));
         let PlayedAppearance { after, outputs } = play(before, &frame);
         assert_eq!(after, before, "expected the State as it was: {frame:?}");
@@ -848,6 +879,10 @@ fn the_frames_sounds_come_in_the_frames_order() {
         "expected the stride's, the update's, the spin start's and the door's, in order"
     );
     assert_ne!(outputs.contact, None, "expected the stride's contact");
+    check_boosted_spin(after, at_start);
+}
+
+fn check_boosted_spin(after: Appearance, at_start: Animation) {
     assert_eq!(
         after.animation.stage,
         BoostStage::Boosting,
@@ -866,9 +901,8 @@ fn the_frames_sounds_come_in_the_frames_order() {
     assert_eq!(after.colours, COLOURS, "expected her colours unchanged");
 }
 
-#[test]
-fn the_pushs_poses_start_their_clips_as_any_pose_does() {
-    let palette = PaletteOpportunity::Observed(PaletteObservations {
+fn power_palette() -> PaletteOpportunity {
+    PaletteOpportunity::Observed(PaletteObservations {
         completed_suit: Reading::Read(Suit::Power),
         pulse: PulseObservations {
             suit: Reading::Read(Suit::Power),
@@ -877,10 +911,14 @@ fn the_pushs_poses_start_their_clips_as_any_pose_does() {
         room_colours: Reading::Read(RoomColours::Standard),
         levels: Reading::Read(Set::default()),
         effects: Reading::Read(Set::default()),
-    });
+    })
+}
+
+#[test]
+fn the_pushs_poses_start_their_clips_as_any_pose_does() {
+    let palette = power_palette();
     let running = upright(Action::Running);
     let recoiling = upright(Action::Recoiling);
-    let leaping = upright(Action::Leaping);
     let pushed = Inputs {
         moves: set_of([MoveEvent::PushStarted]),
         ..inputs(running, recoiling)
@@ -906,8 +944,14 @@ fn the_pushs_poses_start_their_clips_as_any_pose_does() {
         [CueId::Footstep],
         "expected the stride's sound alone"
     );
+    check_leap(after, started);
+}
+
+fn check_leap(after: Appearance, started: ClipProgress) {
+    let recoiling = upright(Action::Recoiling);
+    let leaping = upright(Action::Leaping);
     let second = AppearanceFrame {
-        palette,
+        palette: power_palette(),
         ..frame(inputs(recoiling, leaping), [FramePart::Movement])
     };
     let PlayedAppearance {
