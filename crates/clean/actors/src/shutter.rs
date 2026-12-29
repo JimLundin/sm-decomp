@@ -5,16 +5,8 @@ use sound::{CueId, EffectOccasion, EffectOffer};
 use types::{Hitbox, Pair, Px, Radius};
 
 use crate::population::roster::HerPresence;
+use crate::refusal::ContentRefused;
 use crate::slots::{self, Placement, Slots, TurnOrder, Turned};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct ShutterCapacity;
-
-impl core::fmt::Display for ShutterCapacity {
-    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        formatter.write_str("the population holds more Shutter entries than their slots")
-    }
-}
 
 const SHUTTER_SLOTS: usize = 1;
 const BLOCKING_RADIUS: Px = Wrapping(8);
@@ -88,13 +80,13 @@ impl ShutterSlots {
         }
     }
 
-    pub(crate) fn admit(centres: Vec<Pair<Px>>) -> Result<Self, ShutterCapacity> {
+    pub(crate) fn admit(centres: Vec<Pair<Px>>) -> Result<Self, ContentRefused> {
         Self::holding(centres.into_iter().map(Shutter::placed).collect())
     }
 
-    fn holding(occupants: Vec<Shutter>) -> Result<Self, ShutterCapacity> {
+    fn holding(occupants: Vec<Shutter>) -> Result<Self, ContentRefused> {
         if occupants.len() > SHUTTER_SLOTS {
-            Err(ShutterCapacity)
+            Err(ContentRefused::ShutterCapacity)
         } else {
             let mut slots = Self::empty().slots();
             slots.replace(occupants);
@@ -124,7 +116,7 @@ impl ShutterSlots {
 }
 
 impl TryFrom<Vec<Shutter>> for ShutterSlots {
-    type Error = ShutterCapacity;
+    type Error = ContentRefused;
 
     fn try_from(occupants: Vec<Shutter>) -> Result<Self, Self::Error> {
         Self::holding(occupants)

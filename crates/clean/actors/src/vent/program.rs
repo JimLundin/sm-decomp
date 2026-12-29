@@ -7,6 +7,8 @@ use types::program::{self, At, Cursor, Flow, Frames, NoRow, Program, Step, StepI
 
 use super::puff::{PUFF_FIGURES, PuffFigure, VentFacing};
 
+use crate::refusal::ContentRefused;
+
 const FIRST_SHOW: StepIndex = StepIndex(0);
 const LONGEST_REST: u16 = 255;
 
@@ -103,13 +105,13 @@ fn has_vent_rows(steps: &[Step<VentFamily>]) -> bool {
 }
 
 impl TryFrom<Program<VentFamily>> for VentProgram {
-    type Error = &'static str;
+    type Error = ContentRefused;
 
     fn try_from(rows: Program<VentFamily>) -> Result<Self, Self::Error> {
         if has_vent_rows(rows.steps()) {
             Ok(Self(rows))
         } else {
-            Err("invalid vent program")
+            Err(ContentRefused::VentProgram)
         }
     }
 }

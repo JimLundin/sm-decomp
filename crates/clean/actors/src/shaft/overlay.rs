@@ -7,6 +7,7 @@ use types::{Pair, Px, bounded_end_steps, bounded_quantity};
 use crate::clock::{ActorClock, Participation};
 use crate::population::rules::Rules;
 use crate::population::stage::{DoorColours, DoorOwner, Stage};
+use crate::refusal::ContentRefused;
 use crate::shaft::lights::{Lights, LightsInputs};
 use crate::shaft::look::FigureId;
 
@@ -21,13 +22,13 @@ const SHOW_ROW: StepIndex = StepIndex(0);
 pub struct OverlayProgram(Program<Clip<FigureId>>);
 
 impl TryFrom<Program<Clip<FigureId>>> for OverlayProgram {
-    type Error = &'static str;
+    type Error = ContentRefused;
 
     fn try_from(rows: Program<Clip<FigureId>>) -> Result<Self, Self::Error> {
         if matches!(rows.steps(), [Step::Show { .. }, Step::Goto(SHOW_ROW)]) {
             Ok(Self(rows))
         } else {
-            Err("invalid overlay program")
+            Err(ContentRefused::OverlayProgram)
         }
     }
 }

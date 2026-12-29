@@ -8,6 +8,11 @@ pub enum ContentRefused {
     TailMark,
     RemainingTurns,
     WarningSubtitle,
+    BabyProgram,
+    OverlayProgram,
+    PadProgram,
+    VentProgram,
+    ShutterCapacity,
 }
 
 impl fmt::Display for ContentRefused {
@@ -19,6 +24,11 @@ impl fmt::Display for ContentRefused {
             Self::TailMark => "invalid tail mark",
             Self::RemainingTurns => "invalid remaining turns",
             Self::WarningSubtitle => "invalid warning subtitle program",
+            Self::BabyProgram => "invalid baby program",
+            Self::OverlayProgram => "invalid overlay program",
+            Self::PadProgram => "invalid pad program",
+            Self::VentProgram => "invalid vent program",
+            Self::ShutterCapacity => "the population holds more Shutter entries than their slots",
         })
     }
 }
