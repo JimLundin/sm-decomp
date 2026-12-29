@@ -1,7 +1,7 @@
 use core::num;
 use core::num::Wrapping;
 
-use enum_map::{EnumMap, enum_map};
+use enum_map::EnumMap;
 use types::program::Frames;
 use types::{Px, Radius};
 
@@ -54,16 +54,15 @@ pub struct Rules {
     pub steam_rest: num::NonZeroU8,
 }
 
+const fn reference_door_radius(_: DoorKind) -> Radius {
+    REFERENCE_DOOR_RADIUS
+}
+
 impl Default for Rules {
     fn default() -> Self {
         Self {
             reach: REACH,
-            door_radii: enum_map! {
-                DoorKind::Door => REFERENCE_DOOR_RADIUS,
-                DoorKind::GetawayWall => REFERENCE_DOOR_RADIUS,
-                DoorKind::RidleyDoor => REFERENCE_DOOR_RADIUS,
-                DoorKind::ShaftDoor => REFERENCE_DOOR_RADIUS,
-            },
+            door_radii: EnumMap::from_fn(reference_door_radius),
             poll: None,
             hold: None,
             strong_below: STRONG_BELOW,
