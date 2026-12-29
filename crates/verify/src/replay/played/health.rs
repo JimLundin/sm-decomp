@@ -20,16 +20,13 @@ impl TailWitness {
         self.window.is_valid() && self.expected.is_valid()
     }
 
-    pub(super) fn load(
-        &self,
-        native: &std::path::Path,
-    ) -> Result<std::rc::Rc<[Expected]>, Outcome> {
+    pub(super) fn load(&self, native: &std::path::Path) -> Result<Vec<Expected>, Outcome> {
         let window = crate::replay::index::Window {
             row: self.window.row.clone(),
             origin: self.window.first.saturating_sub(1),
             cuts: self.window.first..=self.window.last,
         };
-        Ok(health_tail::load(&self.expected, native, &window)?.into())
+        health_tail::load(&self.expected, native, &window)
     }
 
     pub(super) fn has_tail_overlap(&self, row: &str, start: u64, end: u64) -> bool {
