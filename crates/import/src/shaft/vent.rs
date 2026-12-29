@@ -8,7 +8,7 @@ use actors::vent::figures::VentFigures;
 use actors::vent::program::{VentPrograms, VentShow};
 use actors::vent::puff::{PUFF_FIGURES, PuffFigure, VentFacing};
 use data::spritemap::SpriteFigure;
-use enum_map::{EnumMap, enum_map};
+use enum_map::EnumMap;
 
 const BANK: u8 = 0xa6;
 const FIGURE_BYTES: usize = 10;
@@ -41,12 +41,16 @@ fn programs(rom: Lorom<'_>) -> Result<VentPrograms, Refused> {
     {
         Err(read.refused(Why::Layout))
     } else {
-        Ok(VentPrograms::new(enum_map! {
-            VentFacing::Up => visible(read, up, VentFacing::Up)?,
-            VentFacing::Left => visible(read, left, VentFacing::Left)?,
-            VentFacing::Down => visible(read, down, VentFacing::Down)?,
-            VentFacing::Right => visible(read, right, VentFacing::Right)?,
-        }))
+        let facing_down = visible(read, down, VentFacing::Down)?;
+        let facing_left = visible(read, left, VentFacing::Left)?;
+        let facing_right = visible(read, right, VentFacing::Right)?;
+        let facing_up = visible(read, up, VentFacing::Up)?;
+        Ok(VentPrograms::new(EnumMap::from_array([
+            facing_down,
+            facing_left,
+            facing_right,
+            facing_up,
+        ])))
     }
 }
 

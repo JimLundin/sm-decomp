@@ -64,12 +64,16 @@ const FLASH: RomAddress = RomAddress::new(0x9a, 0xfc00);
 const BEACON: RomAddress = RomAddress::new(0xa6, 0xf871);
 const RIDLEY_ROOM: RomAddress = RomAddress::new(0xa6, 0xe16f);
 pub(crate) fn baby_sets() -> enum_map::EnumMap<BabyColours, RomAddress> {
-    enum_map::EnumMap::from_fn(|colours| match colours {
+    enum_map::EnumMap::from_fn(baby_set)
+}
+
+const fn baby_set(colours: BabyColours) -> RomAddress {
+    match colours {
         BabyColours::Rest => RomAddress::new(0xa6, 0xe1f1),
         BabyColours::Glow1 => RomAddress::new(0xa6, 0xe20f),
         BabyColours::Glow2 => RomAddress::new(0xa6, 0xe22d),
         BabyColours::Glow3 => RomAddress::new(0xa6, 0xe24b),
-    })
+    }
 }
 
 const EYE_STEPS: RomAddress = RomAddress::new(0xa6, 0xe269);

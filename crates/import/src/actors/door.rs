@@ -7,7 +7,7 @@ use actors::door::{
     DoorChoice, DoorCondition, DoorFamily, DoorHold, DoorProgram, DoorShow, DoorVariant,
     OpeningSound, Presentation, RidleyDraw, Solidity, Visibility,
 };
-use enum_map::{EnumMap, enum_map};
+use enum_map::EnumMap;
 use std::collections::BTreeMap;
 use types::Side;
 use types::program::{Frames, Program, Step, StepIndex};
@@ -93,7 +93,7 @@ pub fn door_program(rom: Lorom<'_>) -> Result<DoorProgram, Refused> {
     list.expect_offset(list.offset(), OVERLAY)?;
     list.expect_offset(overlay, OVERLAY)?;
     list.expect_offset(shaft, SHAFT)?;
-    list.source = FrameList::new(Place::new(BANK, SHAFT), 0, BANK);
+    list.start_shaft();
     let shaft_entry = list.entry(shaft)?;
     list.shaft(left)?;
     let wall_left_entry = list.entry(wall_left)?;
@@ -101,14 +101,14 @@ pub fn door_program(rom: Lorom<'_>) -> Result<DoorProgram, Refused> {
     let wall_right_entry = list.entry(wall_right)?;
     list.wall(DoorVariant::WallRight)?;
     list.expect_offset(list.offset(), END)?;
-    list.finish(enum_map! {
-        DoorVariant::DoorRight => right_entry,
-        DoorVariant::DoorLeft => left_entry,
-        DoorVariant::RidleyDoor => ridley_entry,
-        DoorVariant::ShaftDoor => shaft_entry,
-        DoorVariant::WallLeft => wall_left_entry,
-        DoorVariant::WallRight => wall_right_entry,
-    })
+    list.finish(EnumMap::from_array([
+        left_entry,
+        right_entry,
+        shaft_entry,
+        ridley_entry,
+        wall_left_entry,
+        wall_right_entry,
+    ]))
 }
 
 enum Row {
@@ -132,6 +132,10 @@ impl DoorList<'_> {
             labels: BTreeMap::new(),
             rows: Vec::new(),
         }
+    }
+
+    const fn start_shaft(&mut self) {
+        self.source = FrameList::new(Place::new(BANK, SHAFT), 0, BANK);
     }
 
     fn expect_offset(&self, actual: u16, expected: u16) -> Result<(), Refused> {
