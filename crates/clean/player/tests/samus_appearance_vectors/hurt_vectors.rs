@@ -72,7 +72,7 @@ enum Outcome {
 impl Outcome {
     const fn expected(self) -> Result<Pulsed, Unrecognized> {
         match self {
-            Self::Pulsed => Ok(Pulsed),
+            Self::Pulsed => Ok(Pulsed::Hurt),
             Self::Unrecognized => Err(Unrecognized::Unreadable),
         }
     }

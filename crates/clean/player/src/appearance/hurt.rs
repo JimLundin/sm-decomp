@@ -42,7 +42,9 @@ impl Pulse {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Pulsed;
+pub enum Pulsed {
+    Hurt,
+}
 
 #[must_use]
 pub(crate) fn pushed(count: HurtCount, inputs: &Inputs) -> HurtCount {
