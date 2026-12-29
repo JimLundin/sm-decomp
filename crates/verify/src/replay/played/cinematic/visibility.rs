@@ -252,7 +252,7 @@ impl Picture {
         let shown = colour(view, main, sub, x);
         let DisplaySettings(settings) = view.settings;
         Ok(if settings & INTERLEAVE == 0 {
-            [shown; 2]
+            [shown, shown]
         } else {
             [sub.colour, shown]
         })
@@ -314,7 +314,7 @@ fn colour(view: &Registers, main: Pixel, sub: Pixel, column: u8) -> Colour {
     let ColourMath {
         select: ColourMathSelect(select),
         layers: ColourMathLayers(layers),
-        fixed,
+        ..
     } = view.colour_math;
     let base = if applies(select >> 6) {
         Colour::BLACK
@@ -322,8 +322,18 @@ fn colour(view: &Registers, main: Pixel, sub: Pixel, column: u8) -> Colour {
         main.colour
     };
     if layers & main.blend == 0 || applies(select >> 4) {
-        return base;
+        base
+    } else {
+        blended(base, sub, view.colour_math)
     }
+}
+
+fn blended(base: Colour, sub: Pixel, math: ColourMath) -> Colour {
+    let ColourMath {
+        select: ColourMathSelect(select),
+        layers: ColourMathLayers(layers),
+        fixed,
+    } = math;
     let operand = Operand::read(select, sub);
     let channels = match operand {
         Operand::Screen(channels) => channels,

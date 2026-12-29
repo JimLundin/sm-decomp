@@ -612,8 +612,11 @@ impl Run {
         Ok(content)
     }
 
-    fn published(&self) -> &Production {
-        self.outgoing.as_ref().unwrap_or(&self.production)
+    const fn published(&self) -> &Production {
+        match &self.outgoing {
+            Some(outgoing) => outgoing,
+            None => &self.production,
+        }
     }
 
     pub(super) fn owners(&self) -> Result<&flight_admission::Continuation, Outcome> {

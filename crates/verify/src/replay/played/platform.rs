@@ -394,10 +394,9 @@ fn compare_lit_backdrop(
     let front = display.main_screen.contains(Layer::Bg1);
     let viewport = (1..=usize::from(rows)).flat_map(|y| (0..SCREEN_COLUMNS).map(move |x| [x, y]));
     let colours = video.memory.cgram.map(|CgramWord(word)| word);
-    let layout = if room.standard_objects().is_some() {
-        &video.committed
-    } else {
-        &display
+    let layout = match room.standard_objects() {
+        Some(_) => &video.committed,
+        None => &display,
     };
     let painted = TiledLayer::at(layout, BACK_LAYER, video.committed.scroll[BACK_LAYER])?;
     let foreground = TiledLayer::from_screen(&display, FRONT_LAYER)?;
