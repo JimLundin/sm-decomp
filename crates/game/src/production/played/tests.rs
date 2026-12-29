@@ -279,7 +279,10 @@ pub(super) fn inputs(held: types::Buttons) -> Inputs {
 
 pub(super) fn hud_frame() -> HudFrame {
     HudFrame {
-        buttons: (SelectButton::NotPressed, CancelButton::NotPressed),
+        buttons: hud::ItemButtons {
+            select: SelectButton::NotPressed,
+            cancel: CancelButton::NotPressed,
+        },
         stock_at_start: StockAtStart {
             counts: enum_map::EnumMap::default(),
             equipped: types::Set::default(),
@@ -1099,8 +1102,7 @@ fn station_rejects_scoped_cartridges_and_binds_movement_before_item_buttons() {
         let run = station_run(&entry, map);
         let mut resumed = run.restore_from(&run.save().unwrap()).unwrap();
         let station = resumed.station_turn(pad, &map).unwrap();
-        let (_, cancel) = station.hud.buttons;
-        assert_eq!(cancel, expected_cancel);
+        assert_eq!(station.hud.buttons.cancel, expected_cancel);
         let frame = Frame {
             inputs: &station.inputs,
             hud: &station.hud,

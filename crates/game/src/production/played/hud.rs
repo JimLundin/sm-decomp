@@ -3,15 +3,15 @@ use crate::production::ridley;
 use actors::bosses::ridley::RidleyPlacing;
 use core::num::Wrapping;
 use hud::{
-    CancelButton, ClickContext, Controls, CountdownInputs, CountdownRuns, Dropped, FinishedFrames,
-    FrameInputs, FrameOutputs, MiniMapInputs, MovedBy, NewArea, OutOfPlayInputs, SelectButton,
-    StartTime, StockAtStart,
+    ClickContext, Controls, CountdownInputs, CountdownRuns, Dropped, FinishedFrames, FrameInputs,
+    FrameOutputs, ItemButtons, MiniMapInputs, MovedBy, NewArea, OutOfPlayInputs, StartTime,
+    StockAtStart,
 };
 use types::{Pair, Parts};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HudFrame {
-    pub buttons: (SelectButton, CancelButton),
+    pub buttons: ItemButtons,
     pub stock_at_start: StockAtStart,
     pub map_collected: hud::AreaMap,
     pub countdown: CountdownRuns,
@@ -167,7 +167,7 @@ fn hud_inputs(
             },
     }: HudTurn,
 ) -> FrameInputs {
-    let (select, cancel) = hud.buttons;
+    let ItemButtons { select, cancel } = hud.buttons;
     let Wrapping(x) = after_moves.x.pixel();
     let Wrapping(y) = after_moves.y.pixel();
     FrameInputs {

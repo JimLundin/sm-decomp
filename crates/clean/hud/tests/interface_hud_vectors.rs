@@ -692,7 +692,8 @@ mod convert {
         StockAtStart, Tile, TimeLeft,
     };
     use hud::{
-        AreaMap, ItemControlAnswer, ItemControlOutcome, MiniMapTurn, MiniMapWake, MotherBrainFall,
+        AreaMap, ItemControlAnswer, ItemControlInputs, ItemControlOutcome, ItemControlTurn,
+        MiniMapTurn, MiniMapWake, MotherBrainFall,
     };
     use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
     use types::{Facing, WholeEnergy};
@@ -2139,13 +2140,16 @@ mod convert {
                 counts: EnumMap::from_fn(|ammo| self.stock.get(&ammo).copied().unwrap_or(0)),
                 equipped: types::Set::default(),
             };
-            let (outcome, event) = selected.run_item_controls(
+            let ItemControlTurn {
+                outcome,
+                switched: event,
+            } = selected.run_item_controls(
                 self.decision,
-                (
-                    buttons_at_entry(self.select, self.cancel, self.facing),
-                    moved_by(Some(self.moved_by)),
-                ),
-                stock,
+                ItemControlInputs {
+                    controls: buttons_at_entry(self.select, self.cancel, self.facing),
+                    moved_by: moved_by(Some(self.moved_by)),
+                    stock,
+                },
             );
             let after = self.after;
             let item = after.item();
@@ -2323,7 +2327,7 @@ mod convert {
     }
 }
 
-use hud::bound_item_controls;
+use hud::{ItemButtons, bound_item_controls};
 use player::controls::ControllerSample;
 use types::save_files::default_controls;
 
@@ -2916,7 +2920,7 @@ fn check_bound_items(case: shape::BoundItemsIn) {
             .map(|row| (row.control, row.binding)),
     );
     let expected = match (case.select, case.cancel, case.refused) {
-        (Some(select), Some(cancel), None) => Some(Ok((select, cancel))),
+        (Some(select), Some(cancel), None) => Some(Ok(ItemButtons { select, cancel })),
         (None, None, Some(control)) => Some(Err(control)),
         _ => None,
     };

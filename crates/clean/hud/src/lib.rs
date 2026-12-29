@@ -33,9 +33,9 @@ pub use figures::{
 pub use grid::{Grid, Place};
 pub use her_control::MovedBy;
 pub use inputs::{
-    AreaMap, CancelButton, ClickContext, Controls, Dropped, FrameCount, FrameInputs, MiniMapInputs,
-    MiniMapTurn, MiniMapWake, MotherBrainFall, NewArea, OutOfPlayInputs, Room, SelectButton,
-    StockAtStart, bound_item_controls,
+    AreaMap, CancelButton, ClickContext, Controls, Dropped, FrameCount, FrameInputs, ItemButtons,
+    MiniMapInputs, MiniMapTurn, MiniMapWake, MotherBrainFall, NewArea, OutOfPlayInputs, Room,
+    SelectButton, StockAtStart, bound_item_controls,
 };
 pub use map::{HerMap, MapCellSet, MapPictures};
 pub use mini_map::{OpeningPreview, PreviewCell};
@@ -43,6 +43,7 @@ pub use new_file::{NewFileHud, OpeningFrame, OpeningHud, UpperRow};
 pub use pictures::{HudPictures, Icons};
 pub use render::budget::{Draw, Pieces};
 pub use rules::{Alternation, Boss, Rules};
+pub use selection::{ItemControlInputs, ItemControlTurn};
 pub use state::{HudState, MiniMapPower, Selection, Shown};
 pub use step::{FrameOutputs, HudContent, HudLook};
 pub use tile::{ColourSet, HudGrid, Tile};

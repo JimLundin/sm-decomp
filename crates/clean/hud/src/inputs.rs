@@ -53,7 +53,7 @@ pub enum CancelButton {
 pub fn bound_item_controls(
     sample: &ControllerSample,
     bindings: &ControlBindings,
-) -> Result<(SelectButton, CancelButton), Control> {
+) -> Result<ItemButtons, Control> {
     let select = bound_button(bindings, Control::ItemSelect)?;
     let cancel = bound_button(bindings, Control::ItemCancel)?;
     let select_press = if sample.pressed.contains(select) {
@@ -68,7 +68,16 @@ pub fn bound_item_controls(
     } else {
         CancelButton::NotPressed
     };
-    Ok((select_press, cancel_press))
+    Ok(ItemButtons {
+        select: select_press,
+        cancel: cancel_press,
+    })
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ItemButtons {
+    pub select: SelectButton,
+    pub cancel: CancelButton,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

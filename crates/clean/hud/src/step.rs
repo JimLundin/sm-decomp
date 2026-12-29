@@ -6,6 +6,7 @@ use crate::inputs::{FrameInputs, NewArea, OutOfPlayInputs};
 use crate::map::HerMap;
 use crate::pictures::HudPictures;
 use crate::rules::Rules;
+use crate::selection::{ItemControlInputs, ItemControlTurn};
 use crate::state::{HudState, Selection};
 
 #[derive(Clone, Copy)]
@@ -35,10 +36,16 @@ impl HudState {
         inputs: &FrameInputs,
     ) -> Result<FrameOutputs, UnsupportedFrame> {
         let countdown = self.countdown.play(inputs.countdown, inputs.moved_by)?;
-        let (item_control_outcome, switched) = self.selection.run_item_controls(
+        let ItemControlTurn {
+            outcome: item_control_outcome,
+            switched,
+        } = self.selection.run_item_controls(
             ItemControls::Ran,
-            (inputs.controls, inputs.moved_by),
-            inputs.stock_at_start,
+            ItemControlInputs {
+                controls: inputs.controls,
+                moved_by: inputs.moved_by,
+                stock: inputs.stock_at_start,
+            },
         );
         let selection_after_controls = self.selection;
         self.mini_map_turn(content, inputs);

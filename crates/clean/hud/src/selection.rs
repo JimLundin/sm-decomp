@@ -8,6 +8,19 @@ use crate::inputs::{CancelButton, Controls, Dropped, SelectButton, StockAtStart}
 use crate::item::next_item;
 use crate::state::Selection;
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ItemControlInputs {
+    pub controls: Controls,
+    pub moved_by: MovedBy,
+    pub stock: StockAtStart,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ItemControlTurn {
+    pub outcome: ItemControlOutcome,
+    pub switched: Option<HudEvent>,
+}
+
 impl Selection {
     pub const fn apply_drop(&mut self, dropped: Dropped) {
         *self = match (dropped, *self) {
@@ -30,11 +43,17 @@ impl Selection {
     pub fn run_item_controls(
         &mut self,
         decision: ItemControls,
-        (controls, moved_by): (Controls, MovedBy),
-        stock: StockAtStart,
-    ) -> (ItemControlOutcome, Option<HudEvent>) {
+        ItemControlInputs {
+            controls,
+            moved_by,
+            stock,
+        }: ItemControlInputs,
+    ) -> ItemControlTurn {
         if decision == ItemControls::Skipped {
-            (ItemControlOutcome::Skipped, None)
+            ItemControlTurn {
+                outcome: ItemControlOutcome::Skipped,
+                switched: None,
+            }
         } else {
             let before = self.item();
             let eligibility = she_can_switch(moved_by, controls.facing);
@@ -47,7 +66,10 @@ impl Selection {
                 before,
                 after: self.item(),
             };
-            (ItemControlOutcome::Ran(answer), switched)
+            ItemControlTurn {
+                outcome: ItemControlOutcome::Ran(answer),
+                switched,
+            }
         }
     }
 
