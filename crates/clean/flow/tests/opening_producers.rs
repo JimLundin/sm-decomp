@@ -107,6 +107,74 @@ fn services(report: &OpeningCutReport) -> usize {
         .count()
 }
 
+fn admissions(report: &OpeningCutReport) -> usize {
+    report
+        .events
+        .iter()
+        .filter(|event| matches!(event, OpeningEvent::Admitted(_)))
+        .count()
+}
+
+fn title_frame(work: &OpeningSceneWork) -> Option<FrameEnd> {
+    match work {
+        &OpeningSceneWork::Title(frame) => Some(frame),
+        OpeningSceneWork::PowerOn(_)
+        | OpeningSceneWork::FileSelect(_)
+        | OpeningSceneWork::Options(_)
+        | OpeningSceneWork::OptionsLoad
+        | OpeningSceneWork::Intro { .. }
+        | OpeningSceneWork::Flight(_) => None,
+    }
+}
+
+fn file_select_press(work: &OpeningSceneWork) -> Option<Set<types::ControllerButton>> {
+    match work {
+        &OpeningSceneWork::FileSelect(pressed) => Some(pressed),
+        OpeningSceneWork::PowerOn(_)
+        | OpeningSceneWork::Title(_)
+        | OpeningSceneWork::Options(_)
+        | OpeningSceneWork::OptionsLoad
+        | OpeningSceneWork::Intro { .. }
+        | OpeningSceneWork::Flight(_) => None,
+    }
+}
+
+fn options_frames(work: &OpeningSceneWork) -> Option<FrameEnd> {
+    match work {
+        &OpeningSceneWork::Options(frames) => Some(frames),
+        OpeningSceneWork::PowerOn(_)
+        | OpeningSceneWork::Title(_)
+        | OpeningSceneWork::FileSelect(_)
+        | OpeningSceneWork::OptionsLoad
+        | OpeningSceneWork::Intro { .. }
+        | OpeningSceneWork::Flight(_) => None,
+    }
+}
+
+fn options_begun(start: options::MenuBegins) -> Option<OptionsState> {
+    match start {
+        options::MenuBegins::Begun(state) => Some(state),
+        options::MenuBegins::NotYet | options::MenuBegins::NoWayToStart => None,
+    }
+}
+
+fn intro_input(work: &OpeningSceneWork) -> Option<IntroCut> {
+    match work {
+        OpeningSceneWork::Intro { permissions, music } => Some(IntroCut {
+            permissions: *permissions,
+            pressed: AdvancePress::None,
+            music: music.clone(),
+            frame_count: Parity::Even,
+        }),
+        OpeningSceneWork::PowerOn(_)
+        | OpeningSceneWork::Title(_)
+        | OpeningSceneWork::FileSelect(_)
+        | OpeningSceneWork::Options(_)
+        | OpeningSceneWork::OptionsLoad
+        | OpeningSceneWork::Flight(_) => None,
+    }
+}
+
 #[test]
 fn title_holds_open_at_zero_ends_and_refuses_a_way_out_across_two_ends() {
     let mut state = OpeningMusicState::POWER_ON;
@@ -158,10 +226,8 @@ fn title_cut(
         state,
         ordinary(OpeningRecipient::from_title(staged), frame),
         |work| {
-            let OpeningSceneWork::Title(title_frame) = work else {
-                panic!("expected Title work");
-            };
-            let report = title::end_frame(staged, title::Rules::REFERENCE, title_frame).unwrap();
+            let title_frame = title_frame(work).expect("expected Title work");
+            let report = title::end_frame(staged, title::Rules::REFERENCE, &title_frame).unwrap();
             staged = report.state;
             Ok(OpeningWorkReport::Title(report))
         },
@@ -195,18 +261,29 @@ fn title_exit_projects_file_select_across_an_unfinished_cut() {
 }
 
 fn file_select_entry(title: TitleState, work: &OpeningSceneWork) -> OpeningWorkReport {
-    let &OpeningSceneWork::FileSelect(pressed) = work else {
-        panic!("expected File Select work");
-    };
+    let pressed = file_select_press(work).expect("expected File Select work");
     let start = file_select::begin_after_title(
         &title,
         FrameEnd::OneFinished(pressed),
         &EmptySave,
         &file_select::Rules::REFERENCE,
     );
-    let file_select::Beginning::Begun { state, reports } = start else {
-        panic!("File Select begins after the title");
-    };
+    file_select_begun(start).expect("File Select begins after the title")
+}
+
+fn file_select_begun(start: file_select::Beginning) -> Option<OpeningWorkReport> {
+    match start {
+        file_select::Beginning::Begun { state, reports } => {
+            Some(file_select_report(state, reports))
+        }
+        file_select::Beginning::TitleStillOn => None,
+    }
+}
+
+fn file_select_report(
+    state: FileSelectState,
+    reports: Vec<file_select::FileSelectReport>,
+) -> OpeningWorkReport {
     let expected = FileSelectStage::Loading(FileLoadStep::Step1);
     assert_eq!(state.stage, expected);
     assert_eq!(
@@ -264,17 +341,13 @@ fn file_select_exit_projects_options_across_an_unfinished_cut() {
 }
 
 fn first_options_work(files: FileSelectStage, work: &OpeningSceneWork) -> OpeningWorkReport {
-    let &OpeningSceneWork::Options(frames) = work else {
-        panic!("expected Options work");
-    };
+    let frames = options_frames(work).expect("expected Options work");
     let start = options::begin(
         files,
         options::FileStart::Starts(Settings::default()),
         frames,
     );
-    let options::MenuBegins::Begun(state) = start else {
-        panic!("Options begins after File Select");
-    };
+    let state = options_begun(start).expect("Options begins after File Select");
     assert_eq!(
         state.stage,
         OptionsStage::Loading(options::LoadStep::Second)
@@ -390,10 +463,8 @@ fn assert_dispatch(DispatchCase { way_out, recipient }: DispatchCase) {
         report: retired_report,
     } = held_then_retired(restored_state, recipient);
     assert_eq!(retired_report.active, recipient.mode());
-    assert!(matches!(
-        retired_report.events.as_slice(),
-        [OpeningEvent::Effects(_)]
-    ));
+    assert_eq!(retired_report.events.len(), 1);
+    assert_eq!(effects(&retired_report), 1);
     assert_eq!(retired_state.pass(), OpeningMusicPass::AwaitingPass);
     assert_following_cut(retired_state, recipient);
 }
@@ -498,9 +569,7 @@ fn options_cut(
         state,
         ordinary(OpeningRecipient::Options(staged.stage), frames),
         |work| {
-            let &OpeningSceneWork::Options(option_frames) = work else {
-                panic!("expected Options work");
-            };
+            let option_frames = options_frames(work).expect("expected Options work");
             let outcome = match options::step(&mut staged, option_frames, FileBegins::Intro) {
                 Ok(_) => OptionsWork::Stepped(staged.stage.way_out()),
                 Err(piece) => OptionsWork::Dispatched(piece),
@@ -586,10 +655,8 @@ fn final_intro_publication_before_its_end_keeps_the_outgoing_owner() {
         OpeningRecipient::Intro(restored_intro.publication()),
     );
     assert_eq!(retired_report.active, Mode::FlightToCeres);
-    assert!(matches!(
-        retired_report.events.as_slice(),
-        [OpeningEvent::Admitted(_)]
-    ));
+    assert_eq!(retired_report.events.len(), 1);
+    assert_eq!(admissions(&retired_report), 1);
     assert_eq!(retired_state.pending_end(), None);
     flight_service(&mut retired_state);
 }
@@ -832,15 +899,7 @@ struct StagedIntro {
 
 impl StagedIntro {
     fn work(&mut self, request: &OpeningSceneWork) -> OpeningWorkReport {
-        let OpeningSceneWork::Intro { permissions, music } = request else {
-            panic!("expected Intro work");
-        };
-        let input = IntroCut {
-            permissions: *permissions,
-            pressed: AdvancePress::None,
-            music: music.clone(),
-            frame_count: Parity::Even,
-        };
+        let input = intro_input(request).expect("expected Intro work");
         let content = content();
         let script = ScriptContext {
             content: &content,

@@ -74,14 +74,14 @@ enum ContinuationRestore {
 }
 
 impl Active {
-    fn state(&self) -> ActiveMusicChange {
+    fn state(&self) -> Option<ActiveMusicChange> {
         match (&self.change, self.remaining, self.loading) {
-            (None, None, Some(SetLoad::LoadingSet)) => ActiveMusicChange::LoadingSet,
-            (Some(change), Some(remaining), None) => ActiveMusicChange::Counting {
+            (None, None, Some(SetLoad::LoadingSet)) => Some(ActiveMusicChange::LoadingSet),
+            (Some(change), Some(remaining), None) => Some(ActiveMusicChange::Counting {
                 change: change.clone(),
                 remaining,
-            },
-            _ => panic!("the active change is counting or loading a set"),
+            }),
+            _ => None,
         }
     }
 }
@@ -293,13 +293,21 @@ struct FixtureScene {
     intro_sample: Option<MusicReply>,
 }
 
+fn seed_options(
+    stage: Option<OptionsStart>,
+    way_out: Option<options::WayOut>,
+) -> Option<OptionsStage> {
+    match (stage, way_out) {
+        (Some(OptionsStart::HandedOn), Some(out)) => Some(OptionsStage::HandedOn(out)),
+        (None, None) => Some(OptionsStage::Loading(LoadStep::First)),
+        _ => None,
+    }
+}
+
 impl FixtureScene {
     fn from_before(before: &Before) -> Self {
-        let options = match (before.options_stage, before.options_way_out) {
-            (Some(OptionsStart::HandedOn), Some(out)) => OptionsStage::HandedOn(out),
-            (None, None) => OptionsStage::Loading(LoadStep::First),
-            _ => panic!("an Options dispatch seed supplies its way out"),
-        };
+        let options = seed_options(before.options_stage, before.options_way_out)
+            .expect("an Options dispatch seed supplies its way out");
         Self {
             title: TitleState::begun(ScreenLight::BLACK),
             files: FileSelectState::begin(ScreenLight::BLACK).stage,
@@ -349,7 +357,11 @@ impl Before {
         let music = MusicRequestCheckpoint {
             waiting: self.waiting.clone(),
             left_behind: MusicQueueSize::EMPTY,
-            active: self.active.as_ref().map(Active::state),
+            active: self
+                .active
+                .as_ref()
+                .map(Active::state)
+                .map(|state| state.expect("the active change is counting or loading a set")),
             set: self.set.clone(),
             track: heard(self.track.clone()),
             hold: self.hold.unwrap_or(MusicEffectHold::NONE),
@@ -406,10 +418,14 @@ impl OpeningVector {
             } else {
                 checkpoint
             };
-        let state = match OpeningMusicState::admit(saved.clone(), active, &bank) {
-            Ok(state) => state,
-            Err(refusal) => return self.check_invalid(&saved, &bank, refusal),
-        };
+        match OpeningMusicState::admit(saved.clone(), active, &bank) {
+            Ok(state) => self.check_journey(state, &bank),
+            Err(refusal) => self.check_invalid(&saved, &bank, refusal),
+        }
+    }
+
+    fn check_journey(&self, state: OpeningMusicState, bank: &MusicBank) {
+        let active = self.before.mode;
         let mut journey = Journey {
             active,
             state,
@@ -417,7 +433,7 @@ impl OpeningVector {
         };
         for (index, cut) in self.cut.iter().enumerate() {
             let at = format!("{} cut {index}", self.id);
-            cut.check(&mut journey, &bank, &at);
+            cut.check(&mut journey, bank, &at);
         }
     }
 
@@ -427,9 +443,16 @@ impl OpeningVector {
         bank: &MusicBank,
         refusal: OpeningCutRefusal,
     ) {
-        let [cut] = self.cut.as_slice() else {
-            panic!("{}: an invalid continuation has one cut", self.id);
-        };
+        assert_eq!(
+            self.cut.len(),
+            1,
+            "{}: an invalid continuation has one cut",
+            self.id
+        );
+        let [cut] = self
+            .cut
+            .as_array::<1>()
+            .expect("an invalid continuation has one cut");
         assert_eq!(
             Some(refusal),
             cut.unsupported.as_ref().map(refusal_of),
@@ -636,16 +659,7 @@ impl Work {
             Some(light) => light.value(),
             None => scene.title.screen,
         };
-        let stage = match (self.end, self.way_out) {
-            (Some(ModeEnd::FileSelectReady), None)
-            | (_, Some(WayOut::Title(TitleStage::FileSelectBegins))) => {
-                TitleStage::FileSelectBegins
-            }
-            (_, Some(WayOut::Title(TitleStage::OpeningPlays))) => TitleStage::OpeningPlays,
-            (_, Some(WayOut::Title(TitleStage::DemoBegins))) => TitleStage::DemoBegins,
-            (None, None) => TitleStage::Loading,
-            _ => panic!("Title owns its way out"),
-        };
+        let stage = title_stage(self.end, self.way_out).expect("Title owns its way out");
         let title = TitleState { stage, screen };
         scene.title = title;
         OpeningWorkReport::Title(TitleReport {
@@ -663,23 +677,16 @@ impl Work {
             );
             return OpeningWorkReport::Options(OptionsWork::Dispatched(NextPiece(piece)));
         }
-        match self.way_out {
-            Some(WayOut::Options(out)) => scene.options = OptionsStage::HandedOn(out),
-            Some(WayOut::FileSelect(_) | WayOut::Title(_)) => panic!("Options owns its way out"),
-            None => {}
+        if let Some(way_out) = self.way_out {
+            let out = options_out(way_out).expect("Options owns its way out");
+            scene.options = OptionsStage::HandedOn(out);
         }
         OpeningWorkReport::Options(OptionsWork::Stepped(scene.options.way_out()))
     }
 
     fn file_report(&self, scene: &mut FixtureScene) -> OpeningWorkReport {
-        match (self.end, self.way_out) {
-            (Some(ModeEnd::OptionsReady), None) => {
-                scene.files = file_stage(file_select::WayOut::OptionsBegin);
-            }
-            (None, Some(WayOut::FileSelect(out))) => scene.files = file_stage(out),
-            (None, None) => {}
-            _ => panic!("File Select owns its way out"),
-        }
+        scene.files =
+            files_after(self.end, self.way_out, scene.files).expect("File Select owns its way out");
         OpeningWorkReport::FileSelect {
             report: FileSelectReport {
                 sounds: Vec::new(),
@@ -732,16 +739,53 @@ impl Work {
     }
 
     fn flight_report(&self, music: &MusicReply) -> OpeningWorkReport {
-        let completion = match self.end {
-            Some(ModeEnd::CeresFlightFinished) => Completion::Arrived,
-            None => Completion::Flying,
-            _ => panic!("Flight owns its end"),
-        };
+        let completion = flight_completion(self.end).expect("Flight owns its end");
         OpeningWorkReport::Flight {
             completion,
             sample: self.music_sample.as_ref().map(|_| music.clone()),
             offers: self.offers.clone(),
         }
+    }
+}
+
+fn title_stage(end: Option<ModeEnd>, way_out: Option<WayOut>) -> Option<TitleStage> {
+    match (end, way_out) {
+        (Some(ModeEnd::FileSelectReady), None)
+        | (_, Some(WayOut::Title(TitleStage::FileSelectBegins))) => {
+            Some(TitleStage::FileSelectBegins)
+        }
+        (_, Some(WayOut::Title(TitleStage::OpeningPlays))) => Some(TitleStage::OpeningPlays),
+        (_, Some(WayOut::Title(TitleStage::DemoBegins))) => Some(TitleStage::DemoBegins),
+        (None, None) => Some(TitleStage::Loading),
+        _ => None,
+    }
+}
+
+fn options_out(way_out: WayOut) -> Option<options::WayOut> {
+    match way_out {
+        WayOut::Options(out) => Some(out),
+        WayOut::FileSelect(_) | WayOut::Title(_) => None,
+    }
+}
+
+fn files_after(
+    end: Option<ModeEnd>,
+    way_out: Option<WayOut>,
+    files: FileSelectStage,
+) -> Option<FileSelectStage> {
+    match (end, way_out) {
+        (Some(ModeEnd::OptionsReady), None) => Some(file_stage(file_select::WayOut::OptionsBegin)),
+        (None, Some(WayOut::FileSelect(out))) => Some(file_stage(out)),
+        (None, None) => Some(files),
+        _ => None,
+    }
+}
+
+fn flight_completion(end: Option<ModeEnd>) -> Option<Completion> {
+    match end {
+        Some(ModeEnd::CeresFlightFinished) => Some(Completion::Arrived),
+        None => Some(Completion::Flying),
+        _ => None,
     }
 }
 
