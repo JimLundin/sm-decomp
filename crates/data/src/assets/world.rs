@@ -123,12 +123,11 @@ pub struct Version {
 }
 
 impl Version {
-    fn enemy_tile_sources(&self) -> Vec<EnemyTileSource> {
+    fn enemy_tile_sources(&self) -> impl Iterator<Item = EnemyTileSource> {
         self.starting_enemy_tiles
             .iter()
             .map(|patch| patch.source)
             .chain(self.door_enemy_tiles.iter().map(|patch| patch.source))
-            .collect()
     }
 }
 

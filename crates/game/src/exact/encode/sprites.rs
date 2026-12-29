@@ -382,15 +382,14 @@ fn timer_sprites(batch: &NmiBatch, count: usize) -> Vec<[u8; 5]> {
         .collect()
 }
 
-fn clock_lanes(entries: &[OamEntry], bits: u8) -> Vec<ClockSprite> {
+fn clock_lanes(entries: &[OamEntry], bits: u8) -> impl Iterator<Item = [u8; 5]> {
     entries
         .iter()
         .enumerate()
-        .map(|(lane, &entry)| clock_sprite(entry, bits, lane))
-        .collect()
+        .map(move |(lane, &entry)| clock_sprite(entry, bits, lane))
 }
 
-const fn clock_sprite(entry: OamEntry, bits: u8, lane: usize) -> ClockSprite {
+const fn clock_sprite(entry: OamEntry, bits: u8, lane: usize) -> [u8; 5] {
     let high = (bits >> high_slot_shift(lane)) & HIGH_SLOT_MASK;
     [entry.x, entry.y, entry.tile, entry.attributes, high]
 }

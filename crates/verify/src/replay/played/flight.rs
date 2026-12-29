@@ -1630,13 +1630,12 @@ fn typed_row(
     old: &[u16; LAYER_WIDTH],
     new: &[u16; LAYER_WIDTH],
     row: u32,
-) -> Vec<LetterObservation> {
+) -> impl Iterator<Item = LetterObservation> {
     old.iter()
         .zip(new)
         .zip(0_u32..)
         .filter(|((old_cell, new_cell), _)| old_cell != new_cell)
-        .filter_map(|((_, &cell), column)| letter_at(row, column, cell))
-        .collect()
+        .filter_map(move |((_, &cell), column)| letter_at(row, column, cell))
 }
 
 fn letter_at(row: u32, column: u32, cell: u16) -> Option<LetterObservation> {

@@ -253,12 +253,11 @@ fn sheet_patch(patch: &WarningArtUpdate<'_, Tile>) -> Option<SheetPatch> {
     })
 }
 
-fn write_letters(write: WarningTextWrite<'_>) -> Vec<Option<Letter>> {
+fn write_letters(write: WarningTextWrite<'_>) -> impl Iterator<Item = Option<Letter>> {
     write
         .cells
         .iter()
-        .map(|&glyph| letter(glyph, write.palette))
-        .collect()
+        .map(move |&glyph| letter(glyph, write.palette))
 }
 
 fn letter(glyph: PositionedGlyph, palette: WarningPalette) -> Option<Letter> {
