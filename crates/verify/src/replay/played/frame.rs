@@ -8,7 +8,7 @@ use game::production::played;
 pub(crate) fn seed(wram: &[u8]) -> Result<played::frame::State, Outcome> {
     Ok(played::frame::State {
         count: hud::frame_count(wram)?,
-        finished_frames: word(wram, source::NMI_FRAME_COUNTER)?,
+        finished_frames: word(wram, source::NMI_FRAME_COUNTER_WORD)?,
         random: random(wram)?,
     })
 }
@@ -16,7 +16,7 @@ pub(crate) fn seed(wram: &[u8]) -> Result<played::frame::State, Outcome> {
 pub(crate) fn expected(wram: &[u8]) -> Result<[Observation; 2], Outcome> {
     Ok(observations(
         hud::frame_count(wram)?,
-        word(wram, source::NMI_FRAME_COUNTER)?,
+        word(wram, source::NMI_FRAME_COUNTER_WORD)?,
     ))
 }
 

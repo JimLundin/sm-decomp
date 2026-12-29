@@ -21,7 +21,7 @@ pub(crate) fn expected(
     let before = super::word(previous, protection)?;
     let after = super::word(current, protection)?;
     let receipt = if before == 0 && after == 95 {
-        let direction = super::word(current, source::KNOCKBACK_X_DIRECTION)?;
+        let direction = super::word(current, source::SAMUS_KNOCKBACK_X_DIRECTION)?;
         let push =
             u32::from(super::word(current, source::SAMUS_KNOCKBACK_TIMER)?).saturating_add(1);
         match direction {

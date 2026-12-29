@@ -1334,7 +1334,7 @@ impl Fields {
     fn recorded(record: &FrameRecord) -> Result<Self, Outcome> {
         Ok(Self {
             screen: ObservedLight::recorded(record.ppu.inidisp),
-            finished_frames: word(&record.wram, source::NMI_FRAME_COUNTER)?,
+            finished_frames: word(&record.wram, source::NMI_FRAME_COUNTER_WORD)?,
             hold: Some(word(&record.wram, HOLD_LEFT)?),
         })
     }

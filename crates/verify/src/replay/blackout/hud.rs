@@ -1,6 +1,6 @@
 use super::{Outcome, data_failure, word};
 use crate::replay::{compare::Observation, hud};
-use crate::source::{HUD_TILEMAP, VRAM_QUEUE_TAIL};
+use crate::source::{HUD_TILEMAP, VRAM_WRITE_QUEUE_TAIL};
 use ::hud::Countdown;
 use game::production::Production;
 use game::production::blackout::{HudContent, LockedHud, Owners, State};
@@ -95,7 +95,7 @@ fn pending_fault(record: &FrameRecord) -> Outcome {
 }
 
 pub(crate) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome> {
-    let pending = match VRAM_QUEUE_TAIL
+    let pending = match VRAM_WRITE_QUEUE_TAIL
         .read(&record.wram)
         .map_err(|_| pending_fault(record))?
     {
