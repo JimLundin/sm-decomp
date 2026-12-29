@@ -1340,13 +1340,9 @@ fn intro_update(r: &IntroUpdateBefore) -> Result<IntroUpdateAfter, String> {
         },
     };
     let hit = match r.hit_slot {
-        Some(index) => {
-            if encounter_hit(&mut s, slot(index)?, &content.missile).is_ok() {
-                Some(index)
-            } else {
-                None
-            }
-        }
+        Some(index) => encounter_hit(&mut s, slot(index)?, &content.missile)
+            .ok()
+            .and(Some(index)),
         None => None,
     };
     assert_eq!(s, roundtrip(&s)?, "complete State serde roundtrip");
