@@ -22,6 +22,13 @@ impl super::rows::Rows<'_> {
             });
         }
     }
+
+    pub(super) fn handoff(&self, cut: u64) -> &Handoff {
+        self.samples
+            .get(&cut)
+            .and_then(Option::as_ref)
+            .expect("a handoff sampled at the cut")
+    }
 }
 mod station_slots;
 

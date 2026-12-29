@@ -28,8 +28,8 @@ fn named_look_changes_the_pending_and_published_played_body() -> Result<(), Outc
     let fixture = RoomFixture::load()?;
     let (mut seeded, mut rows, seed) = fixture.start(ROW, SEED)?;
     seeded.edit_room(|RoomSnapshot { video, .. }| {
-        video.video.memory.vram.as_mut_slice()[SAMUS_TILES]
-            .copy_from_slice(&seed.vram[SAMUS_TILES]);
+        samus_tiles_mut(video.video.memory.vram.as_mut_slice())
+            .copy_from_slice(samus_tiles(&seed.vram));
     });
     let Installations {
         plain,
@@ -116,7 +116,7 @@ pub(crate) fn check_receivers(
         mut mounted,
         pack,
     } = installations(&fixture.content.assets);
-    let at = |cut| &rows.samples[&cut].as_ref().unwrap().saved;
+    let at = |cut| &rows.handoff(cut).saved;
     assert!(
         plain.save().unwrap() == mounted.save().unwrap(),
         "plain and mounted saves"
@@ -130,7 +130,7 @@ pub(crate) fn check_receivers(
 fn check_restore_order(fixture: &RoomFixture, plain: &Production, rows: &played::rows::Rows<'_>) {
     use game::production::AdmissionFault;
 
-    let at = |cut| &rows.samples[&cut].as_ref().unwrap().saved;
+    let at = |cut| &rows.handoff(cut).saved;
     let reference = production::played::front_end::Rules::REFERENCE;
     let power_on = reference.power_on;
     let wrong = production::played::front_end::Rules {
@@ -236,7 +236,14 @@ fn check_refused_look(
     let invalid = changed_hold(pack);
     assert_eq!(
         active.switch_look(Some(&invalid)),
-        Err(Fault::ChangedHold(invalid.replacements[0].target.clone()))
+        Err(Fault::ChangedHold(
+            invalid
+                .replacements
+                .first()
+                .expect("a changed replacement")
+                .target
+                .clone()
+        ))
     );
     assert!(
         shown(active) == *expected,
@@ -414,7 +421,7 @@ fn compare_look<'a>(
         .expect("body span in the recorded cut");
     assert_eq!(base.view()?.state.samus.held().body_look(), look(CROUCHING));
     assert!(
-        vram(video(base)?) == &turn.current.vram[SAMUS_TILES],
+        vram(video(base)?) == samus_tiles(&turn.current.vram),
         "recorded Samus VRAM at cut {LOOK_CUT}"
     );
 
@@ -721,13 +728,21 @@ fn pieces(oam: &Oam, span: Range<usize>) -> Vec<SpriteObservation> {
 fn piece(oam: &Oam, slot: usize) -> SpriteObservation {
     let shift = (slot % 4).wrapping_mul(2);
     SpriteObservation {
-        entry: oam.low[slot],
-        high_bits: (oam.high[slot / 4] >> shift) & 3,
+        entry: oam.low.get(slot).copied().expect("a low OAM slot"),
+        high_bits: (oam.high.get(slot / 4).expect("a high OAM byte") >> shift) & 3,
     }
 }
 
 fn vram(video: &Video) -> &[u16] {
-    &video.memory.vram.as_slice()[SAMUS_TILES]
+    samus_tiles(video.memory.vram.as_slice())
+}
+
+fn samus_tiles(vram: &[u16]) -> &[u16] {
+    vram.get(SAMUS_TILES).expect("VRAM holds Samus's tiles")
+}
+
+fn samus_tiles_mut(vram: &mut [u16]) -> &mut [u16] {
+    vram.get_mut(SAMUS_TILES).expect("VRAM holds Samus's tiles")
 }
 
 fn same_gameplay(base: &Run<'_>, other: &Run<'_>, cut: u64) {
