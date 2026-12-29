@@ -64,15 +64,33 @@ struct ScrollWords {
     fraction: WramWord,
 }
 
-const ANGLE: WramWord = wram("MODE7_ANGLE", 0x198d);
-const ZOOM: WramWord = wram("MODE7_ZOOM", 0x198f);
+const ANGLE: WramWord = WramWord {
+    name: "MODE7_ANGLE",
+    offset: 0x198d,
+};
+const ZOOM: WramWord = WramWord {
+    name: "MODE7_ZOOM",
+    offset: 0x198f,
+};
 const SCROLL_X: ScrollWords = ScrollWords {
-    whole: wram("BG1_X", 0x1993),
-    fraction: wram("BG1_X_FRACTION", 0x1991),
+    whole: WramWord {
+        name: "BG1_X",
+        offset: 0x1993,
+    },
+    fraction: WramWord {
+        name: "BG1_X_FRACTION",
+        offset: 0x1991,
+    },
 };
 const SCROLL_Y: ScrollWords = ScrollWords {
-    whole: wram("BG1_Y", 0x1997),
-    fraction: wram("BG1_Y_FRACTION", 0x1995),
+    whole: WramWord {
+        name: "BG1_Y",
+        offset: 0x1997,
+    },
+    fraction: WramWord {
+        name: "BG1_Y_FRACTION",
+        offset: 0x1995,
+    },
 };
 const FLASH_RED: usize = 0x0074;
 const FLASH_GREEN: usize = 0x0075;
@@ -80,9 +98,18 @@ const FLASH_BLUE: usize = 0x0076;
 const CHANNEL: u8 = 0x1f;
 const BLANK: u8 = 0x80;
 const LEVEL: u8 = 0x0f;
-const FADE_COUNT: WramWord = wram("SCREEN_FADE_COUNTER", 0x0725);
-const LABEL_LIST: WramWord = wram("CINEMATIC_BG_LIST", 0x19d3);
-const LABEL_TIMER: WramWord = wram("CINEMATIC_BG_TIMER", 0x19e3);
+const FADE_COUNT: WramWord = WramWord {
+    name: "SCREEN_FADE_COUNTER",
+    offset: 0x0725,
+};
+const LABEL_LIST: WramWord = WramWord {
+    name: "CINEMATIC_BG_LIST",
+    offset: 0x19d3,
+};
+const LABEL_TIMER: WramWord = WramWord {
+    name: "CINEMATIC_BG_TIMER",
+    offset: 0x19e3,
+};
 
 const SLOTS: usize = 16;
 const SPRITE_LIST: usize = 0x1b1d;
@@ -132,10 +159,6 @@ const ROW_TEST_LIMIT: u16 = 0x1ff;
 
 const LABEL_LAYER: core::ops::Range<usize> = 0x5c00..0x6000;
 const LAYER_WIDTH: usize = 32;
-
-const fn wram(name: &'static str, offset: u16) -> WramWord {
-    WramWord { name, offset }
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 enum Stage {
@@ -199,7 +222,7 @@ pub(super) fn play(
 pub(crate) fn restored<T: serde::Serialize + PartialEq, Saved: serde::de::DeserializeOwned>(
     original: &T,
     cut: u64,
-    owner: &'static str,
+    owner: &str,
     restore: impl FnOnce(Saved) -> Result<T, Outcome>,
 ) -> Result<T, Outcome> {
     let failure = || data_failure(Some(cut), owner);

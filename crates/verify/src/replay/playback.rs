@@ -266,6 +266,33 @@ struct NativeTail {
     elapsed: u32,
 }
 
+struct Walked {
+    holds: Vec<NativeHold>,
+    total: u32,
+    pointer: u16,
+}
+
+impl Walked {
+    fn next(self, rom: Lorom<'_>) -> Result<Self, Outcome> {
+        let duration = word(
+            rom.from(RomAddress::new(0x91, self.pointer))
+                .map_err(|_| data_failure(None, "native recorded pad span"))?,
+            0,
+        )?;
+        let next_pointer = self.pointer.wrapping_add(6);
+        let hold = NativeHold {
+            next_pointer,
+            elapsed_before: self.total,
+            duration,
+        };
+        Ok(Self {
+            holds: self.holds.into_iter().chain([hold]).collect(),
+            total: self.total.saturating_add(u32::from(duration)),
+            pointer: next_pointer,
+        })
+    }
+}
+
 struct NativeTimeline {
     start: u16,
     holds: Vec<NativeHold>,
@@ -274,23 +301,14 @@ struct NativeTimeline {
 
 impl NativeTimeline {
     fn read(rom: Lorom<'_>, start: u16, count: u16, tail: Option<u16>) -> Result<Self, Outcome> {
-        let mut holds = Vec::new();
-        let mut total = 0_u32;
-        let mut pointer = start;
-        for _ in 0..count {
-            let duration = word(
-                rom.from(RomAddress::new(0x91, pointer))
-                    .map_err(|_| data_failure(None, "native recorded pad span"))?,
-                0,
-            )?;
-            pointer = pointer.wrapping_add(6);
-            holds.push(NativeHold {
-                next_pointer: pointer,
-                elapsed_before: total,
-                duration,
-            });
-            total = total.saturating_add(u32::from(duration));
-        }
+        let Walked { holds, total, .. } = (0..count).try_fold(
+            Walked {
+                holds: Vec::new(),
+                total: 0,
+                pointer: start,
+            },
+            |walked, _| walked.next(rom),
+        )?;
         Ok(Self {
             start,
             holds,
@@ -342,7 +360,7 @@ fn pose_update(
     }
 }
 
-fn require_pose(found: u16, expected: u16, detail: &'static str) -> Result<(), Outcome> {
+fn require_pose(found: u16, expected: u16, detail: &str) -> Result<(), Outcome> {
     if found == expected {
         Ok(())
     } else {
@@ -438,16 +456,18 @@ impl NativeTimelines {
         let phase = Phase::native(after)?;
         let prior = Phase::native(before)?;
         let progress = self.progress(phase, after)?;
-        let pose_updated = pose_update(record)?.is_some();
+        let pose = pose_update(record)?;
         let last = Pad::retained(after)?;
-        let transition = match (prior, phase, progress) {
-            (Phase::Off, Phase::Battle, Some(0)) => NativePublication::Start(Handoff::StartBattle),
-            (Phase::Locked, Phase::Approach, Some(0)) => {
+        let transition = match (prior, phase, progress, pose) {
+            (Phase::Off, Phase::Battle, Some(0), _) => {
+                NativePublication::Start(Handoff::StartBattle)
+            }
+            (Phase::Locked, Phase::Approach, Some(0), _) => {
                 NativePublication::Start(Handoff::StartDiscovery)
             }
-            (Phase::Battle, Phase::Locked, _) => stand_left(after)?,
-            (Phase::Watch, Phase::Released, _) => release(before, after)?,
-            _ if pose_updated => match phase {
+            (Phase::Battle, Phase::Locked, _, _) => stand_left(after)?,
+            (Phase::Watch, Phase::Released, _, _) => release(before, after)?,
+            (_, _, _, Some(_)) => match phase {
                 Phase::Battle | Phase::Approach | Phase::Watch => NativePublication::WithPad {
                     finish: None,
                     authority: Authority::Controlled,
