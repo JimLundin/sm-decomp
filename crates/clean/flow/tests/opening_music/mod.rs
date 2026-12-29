@@ -94,7 +94,7 @@ struct Cut {
     load: MusicLoadTiming,
     #[serde(default)]
     work_timing: OpeningWorkTiming,
-    intro: Option<IntroTiming>,
+    intro: Option<CutPermissions>,
     restore: Option<ContinuationRestore>,
     #[serde(default)]
     work: Vec<Work>,
@@ -103,61 +103,6 @@ struct Cut {
     selection: Option<MusicSelection>,
     unsupported: Option<Unsupported>,
     expected: Expected,
-}
-
-#[derive(Deserialize, Copy, Clone)]
-enum IntroTiming {
-    Hold,
-    Begin,
-    BeginAndRoom,
-    Room,
-    Continue,
-    ContinueAndPublish,
-    Publish,
-    RoomAndPublish,
-    BeginAndPublish,
-}
-
-impl IntroTiming {
-    const fn declaration(self) -> CutPermissions {
-        const WITHHELD_OFFERS: CutPermissions = CutPermissions {
-            new_work: Offer::Withheld,
-            scene_work_end: Offer::Withheld,
-            room_advance: Offer::Withheld,
-            publication: Offer::Withheld,
-        };
-        match self {
-            Self::Hold | Self::Continue => WITHHELD_OFFERS,
-            Self::Begin => CutPermissions {
-                new_work: Offer::Offered,
-                ..WITHHELD_OFFERS
-            },
-            Self::BeginAndRoom => CutPermissions {
-                new_work: Offer::Offered,
-                room_advance: Offer::Offered,
-                ..WITHHELD_OFFERS
-            },
-            Self::Room => CutPermissions {
-                room_advance: Offer::Offered,
-                ..WITHHELD_OFFERS
-            },
-            Self::ContinueAndPublish | Self::RoomAndPublish => CutPermissions {
-                room_advance: Offer::Offered,
-                publication: Offer::Offered,
-                ..WITHHELD_OFFERS
-            },
-            Self::Publish => CutPermissions {
-                publication: Offer::Offered,
-                ..WITHHELD_OFFERS
-            },
-            Self::BeginAndPublish => CutPermissions {
-                new_work: Offer::Offered,
-                room_advance: Offer::Offered,
-                publication: Offer::Offered,
-                ..WITHHELD_OFFERS
-            },
-        }
-    }
 }
 
 #[derive(Deserialize)]
@@ -277,10 +222,17 @@ struct Expected {
     loading: Option<SetLoad>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
-struct Journey<Opening = OpeningMusicState> {
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+struct Journey {
     active: Mode,
-    state: Opening,
+    state: OpeningMusicState,
+    scene: FixtureScene,
+}
+
+#[derive(Deserialize)]
+struct SavedJourney {
+    active: Mode,
+    state: flow::modes::SavedOpeningMusicState,
     scene: FixtureScene,
 }
 
@@ -383,17 +335,16 @@ fn heard(track: Option<MusicTrackSelection>) -> MusicHeard {
 }
 
 fn intro_timing(declaration: Option<&CutPermissions>) -> IntroCutTiming<'_> {
-    let Some(permissions) = declaration else {
-        return IntroCutTiming::Ordinary;
-    };
-    IntroCutTiming::Exceptional(core::slice::from_ref(permissions))
+    match declaration {
+        None => IntroCutTiming::Ordinary,
+        Some(permissions) => IntroCutTiming::Exceptional(core::slice::from_ref(permissions)),
+    }
 }
 
 fn bank() -> MusicBank {
-    let named = |name: &'static str| std::borrow::Cow::Borrowed(name);
     MusicBank::from_arrays(
-        [MusicSet::new(named("alpha")), MusicSet::new(named("beta"))],
-        [MusicBankRow::Shared(MusicTrack::new(named("first_tune")))],
+        [MusicSet::new("alpha".into()), MusicSet::new("beta".into())],
+        [MusicBankRow::Shared(MusicTrack::new("first_tune".into()))],
     )
     .expect("the invented sets and tracks form a bank")
 }
@@ -474,8 +425,7 @@ impl OpeningVector {
 
 fn restored_journey(journey: &Journey, bank: &MusicBank) -> Journey {
     let saved = toml::to_string(journey).expect("save the opening journey");
-    let wire: Journey<flow::modes::SavedOpeningMusicState> =
-        toml::from_str(&saved).expect("read saved music names");
+    let wire: SavedJourney = toml::from_str(&saved).expect("read saved music names");
     Journey {
         active: wire.active,
         scene: wire.scene,
@@ -514,8 +464,7 @@ impl Cut {
         bank: &MusicBank,
         at: &str,
     ) -> Result<MusicReply, OpeningCutFailure<Infallible>> {
-        let declaration = self.intro.map(IntroTiming::declaration);
-        let intro = intro_timing(declaration.as_ref());
+        let intro = intro_timing(self.intro.as_ref());
         let mut work = self.work.iter();
         let mut staged = journey.scene.clone();
         let result = take_opening_cut(
@@ -701,14 +650,20 @@ impl Work {
     }
 
     fn options_report(&self, scene: &mut FixtureScene) -> OpeningWorkReport {
-        if let Some(piece) = self.next_piece {
-            assert_eq!(scene.options.way_out(), Some(piece));
-            assert_eq!(
-                piece.file_begins().map(flow::modes::file_start_end),
-                self.end
-            );
-            return OpeningWorkReport::Options(OptionsWork::Dispatched(NextPiece(piece)));
+        match self.next_piece {
+            Some(piece) => {
+                assert_eq!(scene.options.way_out(), Some(piece));
+                assert_eq!(
+                    piece.file_begins().map(flow::modes::file_start_end),
+                    self.end
+                );
+                OpeningWorkReport::Options(OptionsWork::Dispatched(NextPiece(piece)))
+            }
+            None => self.stepped_options(scene),
         }
+    }
+
+    fn stepped_options(&self, scene: &mut FixtureScene) -> OpeningWorkReport {
         if let Some(way_out) = self.way_out {
             let out = options_out(way_out).expect("Options owns its way out");
             scene.options = OptionsStage::HandedOn(out);
@@ -735,11 +690,14 @@ impl Work {
         scene: &mut FixtureScene,
     ) -> OpeningWorkReport {
         self.check_intro_permissions(permissions);
-        let sample = self.sample.as_ref().map(|_| {
-            assert_eq!(permissions.new_work, Offer::Offered);
-            scene.intro_sample = Some(music.clone());
-            music.clone()
-        });
+        let sample = match &self.sample {
+            None => None,
+            Some(_) => {
+                assert_eq!(permissions.new_work, Offer::Offered);
+                scene.intro_sample = Some(music.clone());
+                Some(music.clone())
+            }
+        };
         self.check_carried_sample(scene);
         let publication = self.publication.unwrap_or(scene.intro);
         scene.intro = match publication {
@@ -838,7 +796,7 @@ fn file_stage(out: file_select::WayOut) -> FileSelectStage {
     })
 }
 
-fn round_trip<T: Serialize + serde::de::DeserializeOwned + Eq + core::fmt::Debug>(state: &T) -> T {
+fn round_trip(state: &OpeningMusicCheckpoint) -> OpeningMusicCheckpoint {
     let restored =
         toml::from_str(&toml::to_string(state).expect("a cut saves")).expect("a cut restores");
     assert_eq!(*state, restored);
