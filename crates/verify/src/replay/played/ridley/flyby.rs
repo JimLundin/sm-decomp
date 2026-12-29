@@ -91,11 +91,19 @@ fn actual(
 }
 
 #[cfg(test)]
-pub(crate) fn published(
-    video: &Video,
-) -> Result<(game::state::video::Registers, Vec<Observation>), Outcome> {
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct FlybyDrawing {
+    registers: Registers,
+    tiles: Vec<Observation>,
+}
+
+#[cfg(test)]
+pub(crate) fn published(video: &Video) -> Result<FlybyDrawing, Outcome> {
     let tiles = native::Picture::complete_patches().tiles(video.memory.vram.as_slice())?;
-    Ok((video.published, tiles))
+    Ok(FlybyDrawing {
+        registers: video.published,
+        tiles,
+    })
 }
 
 pub(crate) fn origin(
