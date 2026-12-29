@@ -199,12 +199,12 @@ const VIEW_Y: AxisWords = AxisWords {
     sub: source::LAYER1_Y_SUBPOS.offset,
 };
 const SEEN_X: AxisWords = AxisWords {
-    pixel: source::SAMUS_PREV_X_POS.offset,
-    sub: source::SAMUS_PREV_X_SUBPOS.offset,
+    pixel: source::SAMUS_PREV_X.offset,
+    sub: source::SAMUS_PREV_SUBX.offset,
 };
 const SEEN_Y: AxisWords = AxisWords {
-    pixel: source::SAMUS_PREV_Y_POS.offset,
-    sub: source::SAMUS_PREV_Y_SUBPOS.offset,
+    pixel: source::SAMUS_PREV_Y.offset,
+    sub: source::SAMUS_PREV_SUBY.offset,
 };
 const SAMUS_X: AxisWords = AxisWords {
     pixel: 0x0af6,
