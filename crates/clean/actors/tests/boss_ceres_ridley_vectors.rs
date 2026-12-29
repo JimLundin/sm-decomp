@@ -64,7 +64,7 @@ use actors::bosses::ridley::flyby::{
     FlybyBabyLook, FlybyColourUpdate, FlybyContent, FlybyFrame, FlybyPath, FlybyZoom, GetawayView,
 };
 use actors::bosses::ridley::getaway::progress::{
-    FlybyBabyBeat, FlybyBeats, FlybyProgress, FlybyTurn, FlybyWingBeat, GetawayState, OutOfTheWay,
+    FlybyBabyBeat, FlybyBeats, FlybyProgress, FlybyTurn, FlybyWingBeat, GetawayState, PushAside,
 };
 use actors::bosses::ridley::getaway::{GetawayBackdrop, GetawayContent};
 use actors::bosses::ridley::outcome::{CeresDefeat, RidleyOutcome};
@@ -2259,7 +2259,7 @@ enum GetawaySoundRow {
 
 #[derive(Deserialize, Debug, PartialEq, Eq)]
 enum PushRow {
-    OutOfTheWay,
+    Aside,
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq)]
@@ -2490,7 +2490,7 @@ fn effects_row(
         sound: effects.sound.map(getaway_sound),
         push: effects
             .push
-            .map(|actors::bosses::ridley::getaway::progress::OutOfTheWay| PushRow::OutOfTheWay),
+            .map(|actors::bosses::ridley::getaway::progress::PushAside| PushRow::Aside),
         quake: effects.quake.map(
             |QuakeRequest {
                  kind:
@@ -4158,7 +4158,7 @@ const fn shake_start(row: ShakeStartRow) -> ShakeStart {
 fn flyby_requests(row: FlybyRow) -> FlybyRequests {
     FlybyRequests {
         push: if row.push == Some(FlybyPush::Push) {
-            Some(OutOfTheWay)
+            Some(PushAside)
         } else {
             None
         },
