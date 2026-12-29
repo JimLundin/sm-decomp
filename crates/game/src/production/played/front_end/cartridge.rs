@@ -287,21 +287,22 @@ impl State {
             rules: frame.rules,
             content: frame.content,
         };
-        let mut report = next.step_report((&mut next_clock, frame.end), &session, &answers)?;
+        let report = next.step_report((&mut next_clock, frame.end), &session, &answers)?;
         let ran = if cut.is_unfinished() {
             self.work_after_unfinished(*clock, frame, &answers)?
         } else {
             after_screen(self, &next)
         };
-        if let Some(work) = ran {
-            report.cartridge_work = Some(save.work_receipt(format, work, cut)?);
-        }
+        let receipt = ran
+            .map(|work| save.work_receipt(format, work, cut))
+            .transpose()?;
         let cartridge_boot = self.finish_boot(&next, &mut save, format)?;
         *self = next;
         *clock = next_clock;
         *cartridge = save;
         Ok(FrameReport {
             cartridge_boot,
+            cartridge_work: receipt.or(report.cartridge_work),
             ..report
         })
     }
