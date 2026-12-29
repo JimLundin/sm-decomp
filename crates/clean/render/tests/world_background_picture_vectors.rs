@@ -34,7 +34,7 @@ struct Cut {
     after_alignment: Option<Whole>,
     after_anchor: Option<Whole>,
     #[serde(default)]
-    placed: Vec<(LineAxis, [i16; 2], [u16; 2])>,
+    placed: Vec<PlacedRow>,
     back: Option<Vec<i32>>,
     publishable: Option<Whole>,
 }
@@ -50,7 +50,21 @@ struct Departure {
 #[serde(deny_unknown_fields)]
 struct LineOffer {
     service_view: Whole,
-    lines: Vec<(LineAxis, EdgeDistance, [i16; 2])>,
+    lines: Vec<OfferedLine>,
+}
+
+#[derive(Deserialize)]
+struct OfferedLine {
+    axis: LineAxis,
+    edge: EdgeDistance,
+    first_block: Pair<i16>,
+}
+
+#[derive(Deserialize)]
+struct PlacedRow {
+    axis: LineAxis,
+    source: Pair<i16>,
+    first_block: Pair<u16>,
 }
 
 #[derive(Deserialize)]
@@ -99,11 +113,17 @@ impl LineOffer {
             lines: self
                 .lines
                 .iter()
-                .map(|&(axis, edge, [x, y])| LevelLine {
-                    axis,
-                    first_block: Pair { x, y },
-                    edge,
-                })
+                .map(
+                    |&OfferedLine {
+                         axis,
+                         edge,
+                         first_block,
+                     }| LevelLine {
+                        axis,
+                        first_block,
+                        edge,
+                    },
+                )
                 .collect(),
         }
     }
@@ -157,16 +177,16 @@ fn starting(start: &Start) -> BackgroundPicture {
 fn placed_lines(cut: &Cut) -> Vec<FrontLine> {
     cut.placed
         .iter()
-        .map(|&(axis, [source_x, source_y], [x, y])| FrontLine {
-            source: Pair {
-                x: source_x,
-                y: source_y,
+        .map(
+            |&PlacedRow {
+                 axis,
+                 source,
+                 first_block,
+             }| FrontLine {
+                source,
+                destination: PlacedLine { axis, first_block },
             },
-            destination: PlacedLine {
-                axis,
-                first_block: Pair { x, y },
-            },
-        })
+        )
         .collect()
 }
 

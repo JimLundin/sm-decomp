@@ -935,9 +935,10 @@ impl Expected {
 }
 
 fn journey_arrival(mode: Option<Mode>) -> Option<ModeEnd> {
-    match mode {
-        Some(Mode::Arrival) => Some(ModeEnd::CeresFlightFinished),
-        None => None,
-        _ => panic!("only Arrival has a pending admission"),
-    }
+    assert_eq!(
+        mode.unwrap_or(Mode::Arrival),
+        Mode::Arrival,
+        "only Arrival has a pending admission"
+    );
+    mode.map(|_| ModeEnd::CeresFlightFinished)
 }

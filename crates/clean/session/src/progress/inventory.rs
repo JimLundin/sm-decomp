@@ -1,7 +1,7 @@
 use enum_map::EnumMap;
 use serde::{Deserialize, Serialize};
 use types::bounded::add_words;
-use types::supplies::{Reserve, ReserveMode, Supplies};
+use types::supplies::{Ammo, Reserve, ReserveMode, Stock, Supplies};
 
 use crate::progress::supply::Supply;
 use types::{Beam, Item, Set, WholeEnergy};
@@ -75,25 +75,41 @@ impl Inventory {
     }
 
     fn take_tank(&mut self, supply: Supply, amount: u16) -> Option<WholeEnergy> {
-        let supplies = &mut self.supplies;
+        self.supplies = with_tank(self.supplies, supply, amount);
         match supply {
-            Supply::Energy => {
-                supplies.energy_capacity = grow_capacity(supplies.energy_capacity, amount);
-                Some(supplies.energy_capacity)
-            }
-            Supply::Reserve => {
-                supplies.reserve = reserve_with_tank(supplies.reserve, amount);
-                None
-            }
-            Supply::Ammo(ammo) => {
-                let stock = &mut supplies.ammunition[ammo];
-                *stock = types::supplies::Stock {
-                    capacity: add_words(stock.capacity, amount).value.get(),
-                    count: add_words(stock.count, amount).value.get(),
-                };
-                None
-            }
+            Supply::Energy => Some(self.supplies.energy_capacity),
+            Supply::Reserve | Supply::Ammo(_) => None,
         }
+    }
+}
+
+fn with_tank(supplies: Supplies, supply: Supply, amount: u16) -> Supplies {
+    match supply {
+        Supply::Energy => Supplies {
+            energy_capacity: grow_capacity(supplies.energy_capacity, amount),
+            ..supplies
+        },
+        Supply::Reserve => Supplies {
+            reserve: reserve_with_tank(supplies.reserve, amount),
+            ..supplies
+        },
+        Supply::Ammo(ammo) => Supplies {
+            ammunition: supplies
+                .ammunition
+                .map(|kind, stock| stock_with_tank(stock, kind, ammo, amount)),
+            ..supplies
+        },
+    }
+}
+
+fn stock_with_tank(stock: Stock, kind: Ammo, tank: Ammo, amount: u16) -> Stock {
+    if kind == tank {
+        Stock {
+            capacity: add_words(stock.capacity, amount).value.get(),
+            count: add_words(stock.count, amount).value.get(),
+        }
+    } else {
+        stock
     }
 }
 

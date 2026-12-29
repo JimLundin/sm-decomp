@@ -44,7 +44,7 @@ struct SpanRow {
 #[serde(deny_unknown_fields)]
 struct WindowRow {
     window: WindowInput,
-    origin: (i16, i16),
+    origin: Pair<i16>,
     admitted: Option<FixtureCheck>,
     accepted: Option<FixtureCheck>,
 }
@@ -144,12 +144,11 @@ impl WindowRow {
     }
 
     fn check_window(&self, window: SpriteWindow, id: &str) {
-        let (x, y) = self.origin;
         let layer = SpriteLayer::SceneObjects;
         let empty = SpriteFigure::EMPTY;
         let request = SpriteDrawRequest {
             window: Some(window),
-            ..SpriteDrawRequest::unclipped(layer, &empty, Pair { x, y }, Placing::Capped)
+            ..SpriteDrawRequest::unclipped(layer, &empty, self.origin, Placing::Capped)
         };
         let plan = frame(Rules::REFERENCE, &SpriteFrameOrder::only(layer), &[request]);
         let expected = if self.admitted.unwrap() == FixtureCheck::Yes {
@@ -178,7 +177,7 @@ pub(crate) struct DefaultVector {
 #[serde(deny_unknown_fields)]
 struct DefaultInput {
     layer: SpriteLayer,
-    place: (i16, i16),
+    place: Pair<i16>,
     placing: String,
     piece: PieceRow,
 }
@@ -214,9 +213,12 @@ impl DefaultVector {
             Vec::new(),
         )
         .unwrap();
-        let (x, y) = self.input.place;
-        let request =
-            SpriteDrawRequest::unclipped(layer, &figure, Pair { x, y }, named(&self.input.placing));
+        let request = SpriteDrawRequest::unclipped(
+            layer,
+            &figure,
+            self.input.place,
+            named(&self.input.placing),
+        );
         assert_eq!(request.rank, self.expected.rank, "{}", self.id);
         assert_eq!(request.art_base, self.expected.base, "{}", self.id);
         assert_eq!(request.colours, self.expected.colours, "{}", self.id);
@@ -458,30 +460,23 @@ pub(crate) struct MultipartContent {
     _source: String,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
-    origin: (i16, i16),
+    origin: Pair<i16>,
     parts: Vec<PartRow>,
     expected_points: Vec<DrawPoint>,
     expected_boxes: Vec<[i16; 4]>,
 }
 
 #[derive(Debug, Deserialize, PartialEq, Eq)]
-#[serde(from = "(i16, i16, SpritePicture)")]
 struct DrawPoint {
     x: i16,
     y: i16,
     picture: SpritePicture,
 }
 
-impl From<(i16, i16, SpritePicture)> for DrawPoint {
-    fn from((x, y, picture): (i16, i16, SpritePicture)) -> Self {
-        Self { x, y, picture }
-    }
-}
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PartRow {
-    offset: (i16, i16),
+    offset: Pair<i16>,
     pieces: Vec<PieceRow>,
     boxes: Vec<ContactBoxOffsets>,
 }
@@ -494,9 +489,8 @@ struct FigureAtOffset {
 impl PartRow {
     fn figure(&self) -> FigureAtOffset {
         let figure = SpriteFigure::new(piece_rows(&self.pieces), self.boxes.clone()).unwrap();
-        let (x, y) = self.offset;
         FigureAtOffset {
-            offset: Pair { x, y },
+            offset: self.offset,
             figure,
         }
     }
@@ -516,9 +510,11 @@ impl MultipartContent {
     fn check(&self) {
         let layer = SpriteLayer::SceneObjects;
         let figures = Vec::from_iter(self.parts.iter().map(PartRow::figure));
-        let (x, y) = self.origin;
-        let origin = Pair { x, y };
-        let requests = Vec::from_iter(figures.iter().map(|placed| placed.request(origin, layer)));
+        let requests = Vec::from_iter(
+            figures
+                .iter()
+                .map(|placed| placed.request(self.origin, layer)),
+        );
         let planned = frame(Rules::REFERENCE, &SpriteFrameOrder::only(layer), &requests);
         let points = Vec::from_iter(planned.ordinary_points().map(projected_point));
         let boxes = Vec::from_iter(requests.iter().flat_map(translated_boxes));

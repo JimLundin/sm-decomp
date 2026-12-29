@@ -45,7 +45,7 @@ struct FrameVector {
     outcomes: ExpectedOutcomes,
     hidden: HiddenRow,
     survivors: Option<Vec<SurvivorRow>>,
-    surviving_points: Option<Vec<(u16, usize, usize)>>,
+    surviving_points: Option<Vec<SurvivingPoint>>,
     #[serde(rename = "source")]
     _source: String,
     #[serde(rename = "entries")]
@@ -53,6 +53,20 @@ struct FrameVector {
 }
 
 type FigureRows = BTreeMap<String, Vec<PieceRow>>;
+
+#[derive(Debug, PartialEq, Eq)]
+struct SurvivingLook {
+    slot: u16,
+    request: usize,
+    picture: SpritePicture,
+}
+
+#[derive(Debug, Deserialize, PartialEq, Eq)]
+struct SurvivingPoint {
+    slot: u16,
+    request: usize,
+    piece: usize,
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -91,7 +105,14 @@ enum FixtureCheck {
 #[serde(untagged)]
 enum DecodedRow {
     Point(Pair<i16>),
-    Word(String),
+    Word(DecodedWord),
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum DecodedWord {
+    Parked,
+    Sunk,
 }
 
 #[derive(Deserialize)]
@@ -213,6 +234,16 @@ struct SurvivorRow {
     picture: SpritePicture,
 }
 
+impl SurvivorRow {
+    fn looks(&self) -> Vec<SurvivingLook> {
+        Vec::from_iter((self.from..=self.to).map(|slot| SurvivingLook {
+            slot,
+            request: self.request,
+            picture: self.picture,
+        }))
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum OutcomeRow {
@@ -328,12 +359,9 @@ impl WriteRow {
     fn decoded(&self) -> Option<SpriteDecodedPlace> {
         self.decoded.as_ref().map(|row| match row {
             &DecodedRow::Point(point) => SpriteDecodedPlace::Point(point),
-            DecodedRow::Word(word) => match word.as_str() {
-                "parked" => SpriteDecodedPlace::Parked,
-                "sunk" => SpriteDecodedPlace::Sunk {
-                    column: self.column,
-                },
-                _ => panic!("unknown decoded place {word}"),
+            DecodedRow::Word(DecodedWord::Parked) => SpriteDecodedPlace::Parked,
+            DecodedRow::Word(DecodedWord::Sunk) => SpriteDecodedPlace::Sunk {
+                column: self.column,
             },
         })
     }
@@ -428,17 +456,18 @@ fn ordinary_slot(placement: Placement) -> u16 {
 
 fn check_survivors(vector: &FrameVector, frame: &SpriteFrame) {
     if let Some(rows) = &vector.survivors {
-        let expected = Vec::from_iter(
-            rows.iter()
-                .flat_map(|row| (row.from..=row.to).map(|slot| (slot, row.request, row.picture))),
-        );
+        let expected = Vec::from_iter(rows.iter().flat_map(SurvivorRow::looks));
         let got = Vec::from_iter(frame.ordinary_points().map(
             |&SpritePlacedPiece {
                  placement,
                  request: SpriteRequestIndex(request),
                  look,
                  ..
-             }| (ordinary_slot(placement), request, look.picture),
+             }| SurvivingLook {
+                slot: ordinary_slot(placement),
+                request,
+                picture: look.picture,
+            },
         ));
         assert_eq!(got, expected, "ordinary writes");
     }
@@ -449,7 +478,11 @@ fn check_survivors(vector: &FrameVector, frame: &SpriteFrame) {
                  request: SpriteRequestIndex(request),
                  piece: SpritePieceIndex(piece),
                  ..
-             }| (ordinary_slot(placement), request, piece),
+             }| SurvivingPoint {
+                slot: ordinary_slot(placement),
+                request,
+                piece,
+            },
         ));
         assert_eq!(&got, expected, "ordinary write source");
     }
@@ -623,7 +656,7 @@ fn expected_outcomes(
                 .surviving_points
                 .iter()
                 .flatten()
-                .map(|&(_, request, _)| request),
+                .map(|point| point.request),
         );
     match references.find(|&index| requests.get(index).is_none()) {
         Some(index) => Err(OutcomeFault::UnknownRequest(index)),

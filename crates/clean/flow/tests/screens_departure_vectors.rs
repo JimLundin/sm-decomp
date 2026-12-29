@@ -94,7 +94,7 @@ struct Take {
     loader: Option<LoaderName>,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct HandsOn {
     finished: u16,
@@ -259,7 +259,7 @@ fn work_done(end: CutEnd, load_request: Option<LoadAsk>) -> Option<WorkDone> {
 
 fn observation(take: &Take) -> SceneObservation<WholeEnergy, Origin> {
     let stage = |stage| {
-        assert!(take.hands_on.is_none(), "only a hand-off hands on");
+        assert_eq!(take.hands_on, None, "only a hand-off hands on");
         SceneObservation::Station(StationObservation::Stage(stage))
     };
     match take.station {

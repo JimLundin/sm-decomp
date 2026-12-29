@@ -32,7 +32,7 @@ pub(crate) struct AppendVector {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct GroupRow {
-    runs: Vec<(Placing, usize)>,
+    runs: Vec<Run>,
     pieces: Option<Vec<InputPiece>>,
     outcomes: Vec<OutcomeRow>,
     writes: Vec<WriteRow>,
@@ -56,19 +56,40 @@ enum LoneRefusal {
     PastTheReach,
 }
 
+#[derive(Clone, Copy, Deserialize)]
+struct Run {
+    mode: Placing,
+    count: usize,
+}
+
 struct FigureRun {
     mode: Placing,
     figure: SpriteFigure,
 }
 
 #[derive(Clone, Copy, Deserialize)]
-struct InputPiece(u16, u8, SpritePicture, u8);
+struct InputPiece {
+    column: u16,
+    row: u8,
+    picture: SpritePicture,
+    size: u8,
+}
 
-const PLAIN: InputPiece = InputPiece(0, 0, SpritePicture::FIRST, 0);
+const PLAIN: InputPiece = InputPiece {
+    column: 0,
+    row: 0,
+    picture: SpritePicture::FIRST,
+    size: 0,
+};
 
 impl InputPiece {
     fn piece(self) -> SpritePiece {
-        let Self(column, row, picture, size) = self;
+        let Self {
+            column,
+            row,
+            picture,
+            size,
+        } = self;
         let x = if column >= 256 {
             column.cast_signed().strict_sub(512)
         } else {
@@ -118,13 +139,17 @@ impl FigureRun {
 
 impl GroupRow {
     fn figures(&self, id: &str) -> Vec<FigureRun> {
-        let total = self.runs.iter().map(|(_, count)| count).sum();
+        let total = self.runs.iter().map(|run| run.count).sum();
         let parts = self.pieces.as_deref().unwrap_or_default();
-        assert!(self.pieces.is_none() || parts.len() == total, "{id}");
+        assert_eq!(
+            self.pieces.as_ref().map(Vec::len),
+            self.pieces.as_ref().map(|_| total),
+            "{id}"
+        );
         let mut pieces = parts.iter().copied().chain(core::iter::repeat(PLAIN));
         self.runs
             .iter()
-            .map(|&(mode, count)| FigureRun {
+            .map(|&Run { mode, count }| FigureRun {
                 mode,
                 figure: SpriteFigure::new(
                     pieces.by_ref().take(count).map(InputPiece::piece).collect(),
@@ -319,23 +344,11 @@ impl ExpectedPlacement {
 }
 
 #[derive(Deserialize)]
-#[serde(from = "(usize, usize, u16, u16)")]
 struct PlacementRun {
     request: usize,
     first_piece: usize,
     first_slot: u16,
     count: u16,
-}
-
-impl From<(usize, usize, u16, u16)> for PlacementRun {
-    fn from((request, first_piece, first_slot, count): (usize, usize, u16, u16)) -> Self {
-        Self {
-            request,
-            first_piece,
-            first_slot,
-            count,
-        }
-    }
 }
 
 impl PlacementRun {
