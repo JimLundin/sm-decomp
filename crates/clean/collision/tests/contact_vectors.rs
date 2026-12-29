@@ -300,22 +300,20 @@ fn puff_edges_keep_their_contact_boundaries_across_zero() {
         top: Wrapping(0),
         bottom: Wrapping(1),
     };
-    assert!(has_edge_contact(reaches_left, body));
-    assert!(!has_edge_contact(
-        ContactEdges {
-            right: Wrapping(0xfffb),
-            ..reaches_left
-        },
-        body
-    ));
-    assert!(!has_edge_contact(
-        ContactEdges {
-            left: Wrapping(4),
-            right: Wrapping(5),
-            ..reaches_left
-        },
-        body
-    ));
+    let crossed = ContactEdges {
+        right: Wrapping(0xfffb),
+        ..reaches_left
+    };
+    let beyond = ContactEdges {
+        left: Wrapping(4),
+        right: Wrapping(5),
+        ..reaches_left
+    };
+    let touching = [reaches_left, crossed, beyond]
+        .into_iter()
+        .filter(|&edges| has_edge_contact(edges, body))
+        .collect::<Vec<ContactEdges>>();
+    assert_eq!(touching, [reaches_left]);
 }
 
 #[test]
@@ -402,6 +400,11 @@ protection = 0
     }
 }
 
+const OTHER_RADIUS: Pair<Wrapping<u16>> = Pair {
+    x: Wrapping(2),
+    y: Wrapping(2),
+};
+
 #[test]
 fn carried_radius_does_not_skip_the_other_axis() {
     let body = Hitbox {
@@ -416,10 +419,7 @@ fn carried_radius_does_not_skip_the_other_axis() {
     };
     let other = |centre| Hitbox {
         centre,
-        radius: Pair {
-            x: Wrapping(2),
-            y: Wrapping(2),
-        },
+        radius: OTHER_RADIUS,
     };
     let separated = other(Pair {
         x: Wrapping(0),
@@ -433,9 +433,14 @@ fn carried_radius_does_not_skip_the_other_axis() {
         x: Wrapping(1),
         y: Wrapping(1),
     });
-
-    assert!(!has_radii_overlap(body, separated));
-    assert!(has_radii_overlap(body, one_pixel));
-    assert!(!is_wrapped_overlap(body, one_pixel));
-    assert!(is_wrapped_overlap(body, closer));
+    let radii = [separated, one_pixel]
+        .into_iter()
+        .filter(|&candidate| has_radii_overlap(body, candidate))
+        .collect::<Vec<Hitbox>>();
+    let wrapped = [one_pixel, closer]
+        .into_iter()
+        .filter(|&candidate| is_wrapped_overlap(body, candidate))
+        .collect::<Vec<Hitbox>>();
+    assert_eq!(radii, [one_pixel]);
+    assert_eq!(wrapped, [closer]);
 }
