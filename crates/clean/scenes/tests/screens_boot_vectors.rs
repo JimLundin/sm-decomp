@@ -308,7 +308,7 @@ fn continued(
 
 #[test]
 fn handoff_carries_the_power_on_values() {
-    let _ = vector_file::for_each_case(vectors().handoff, |record| {
+    for record in vectors().handoff {
         let HandoffRecord {
             receiver: Receiver::Title,
             ..
@@ -329,8 +329,7 @@ fn handoff_carries_the_power_on_values() {
             "{} does not hand on to the title",
             record.id
         );
-    })
-    .expect("the vector suite contains cases");
+    }
 }
 
 #[test]

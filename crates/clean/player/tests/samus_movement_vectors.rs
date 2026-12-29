@@ -2781,7 +2781,7 @@ fn bound_control(rows: &[BindingRow], control: Control, default: Binding) -> Bin
 
 #[test]
 fn every_bound_actions_case_passes() {
-    let _ = vector_file::for_each_case(file().bound_actions, |case| {
+    for case in file().bound_actions {
         vector_file::check_source(&case.id, &case.source).expect("the case source is recognized");
         let bindings = bound_controls(&case.bindings);
         let sample = ControllerSample {
@@ -2796,8 +2796,7 @@ fn every_bound_actions_case_passes() {
             BoundResult::Refused(control) => Err(control),
         };
         assert_eq!(sample.movement_actions(&bindings), expected, "{}", case.id);
-    })
-    .expect("every vector case passes");
+    }
 }
 
 #[test]

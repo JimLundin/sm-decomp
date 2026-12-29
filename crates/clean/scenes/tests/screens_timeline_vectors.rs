@@ -605,7 +605,7 @@ fn every_vector_passes() {
     let vectors: vector_file::NonEmpty<Vector> =
         vector_file::load_vectors("screens-timeline").expect("the vector file reads");
     let mut completed = BTreeMap::<String, Fixture>::new();
-    let _ = vector_file::for_each_case(vectors, |vector| {
+    for vector in vectors {
         let mut fixture = resumed(&vector, &completed);
         vector.check(fixture, &vector.before, &[]);
         let offered = opportunities(&vector, &mut fixture);
@@ -616,8 +616,7 @@ fn every_vector_passes() {
             None,
             "{id}: a repeated id"
         );
-    })
-    .expect("the vector suite contains cases");
+    }
 }
 
 fn resumed(vector: &Vector, completed: &BTreeMap<String, Fixture>) -> Fixture {
