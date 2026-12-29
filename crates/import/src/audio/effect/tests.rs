@@ -1,6 +1,6 @@
 use super::{
     ClipSource, CueAlias, CueId, CueLibrary, Refused, Resources, SoundGroup, Upload, Why, clip,
-    cue_fault, decode, effect_fault, library, library_clip, native_alias,
+    cue_fault, cue_library, decode, effect_fault, library, native_alias,
 };
 use crate::audio::{
     MUSIC_UPLOADS,
@@ -163,7 +163,8 @@ fn the_shaft_clip_resolves_in_the_boss_resident_library() {
         parts: 1,
     };
     let mut used = Vec::new();
-    let clip = library_clip((&common, &area), definition, &mut resources, &mut used).unwrap();
+    let library = cue_library(&common, &area, definition.alias.group).unwrap();
+    let clip = clip(&library, definition, &mut resources, &mut used).unwrap();
     assert_eq!(used.len(), 1);
     assert_eq!(used.first(), Some(&(0x3e20..0x3e41)));
     assert_eq!(clip.parts.len(), 1);
