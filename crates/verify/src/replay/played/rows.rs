@@ -121,7 +121,7 @@ pub(crate) struct Rows {
 pub(super) struct ReportSeed {
     pub(super) row: String,
     pub(super) start: u64,
-    pub(super) seed_held: Vec<&'static str>,
+    pub(super) seed_held: &'static [&'static str],
 }
 
 pub(crate) struct SeededCuts {

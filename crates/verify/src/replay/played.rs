@@ -172,7 +172,7 @@ pub struct Report {
     pub start: u64,
     pub held: u64,
     pub stop: Stop,
-    pub seed_held: Vec<&'static str>,
+    pub seed_held: &'static [&'static str],
     pub borrowed: Vec<&'static str>,
     pub masked: Vec<&'static str>,
 }
@@ -245,11 +245,11 @@ impl ReplaySpan {
         self.start.saturating_add(1)..=self.end
     }
 
-    fn report_seed(&self, seed_held: &[&'static str]) -> ReportSeed {
+    fn report_seed(&self, seed_held: &'static [&'static str]) -> ReportSeed {
         ReportSeed {
             row: self.row.clone(),
             start: self.start,
-            seed_held: seed_held.to_vec(),
+            seed_held,
         }
     }
 
