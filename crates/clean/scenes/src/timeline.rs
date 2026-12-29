@@ -300,9 +300,16 @@ impl<T: Copy + Eq> TimelineTurn<'_, T> {
     fn hold(&mut self, index: StepIndex, hold: TimelineHold) -> Flow {
         self.display = self.display.showing(hold.light);
         match hold.frames {
-            Some(frames) if self.start.at == At::Before(index) => Flow::Hold(frames),
-            Some(_) => Flow::Stay,
+            Some(frames) => self.held(index, frames),
             None => Flow::Next,
+        }
+    }
+
+    fn held(&self, index: StepIndex, frames: Frames) -> Flow {
+        if self.start.at == At::Before(index) {
+            Flow::Hold(frames)
+        } else {
+            Flow::Stay
         }
     }
 

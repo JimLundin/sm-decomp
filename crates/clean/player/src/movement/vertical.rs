@@ -78,20 +78,32 @@ impl Vertical {
     pub(crate) fn ascent(self) -> Ascent {
         match self.phase {
             Phase::Rising => Ascent::Rising,
-            Phase::Ground if self.speed.is_negative() => Ascent::Rising,
-            Phase::Ground | Phase::GroundFalling | Phase::Falling | Phase::Moonfall => {
-                Ascent::NotRising
-            }
+            Phase::Ground => self.ground_ascent(),
+            Phase::GroundFalling | Phase::Falling | Phase::Moonfall => Ascent::NotRising,
+        }
+    }
+
+    fn ground_ascent(self) -> Ascent {
+        if self.speed.is_negative() {
+            Ascent::Rising
+        } else {
+            Ascent::NotRising
+        }
+    }
+
+    fn ground_heading(self) -> DrawVerticalHeading {
+        if !self.speed.is_negative() && self.speed != ZERO {
+            DrawVerticalHeading::Down
+        } else {
+            DrawVerticalHeading::UpOrStill
         }
     }
 
     pub(crate) fn drawing_heading(self) -> DrawVerticalHeading {
         match self.phase {
             Phase::Falling | Phase::GroundFalling => DrawVerticalHeading::Down,
-            Phase::Ground if !self.speed.is_negative() && self.speed != ZERO => {
-                DrawVerticalHeading::Down
-            }
-            Phase::Ground | Phase::Rising | Phase::Moonfall => DrawVerticalHeading::UpOrStill,
+            Phase::Ground => self.ground_heading(),
+            Phase::Rising | Phase::Moonfall => DrawVerticalHeading::UpOrStill,
         }
     }
 
@@ -292,11 +304,19 @@ impl Vertical {
         }
     }
 
+    fn first_bounce(self, r: &MovementRules) -> Option<Bounce> {
+        if self.speed.pixel() >= r.bounce_threshold {
+            Some(r.bounces.first)
+        } else {
+            None
+        }
+    }
+
     fn bounce(self, r: &MovementRules) -> Option<Bounce> {
         match self.bounces {
-            Bounces::None if self.speed.pixel() >= r.bounce_threshold => Some(r.bounces.first),
+            Bounces::None => self.first_bounce(r),
             Bounces::Once => Some(r.bounces.second),
-            Bounces::None | Bounces::Twice => None,
+            Bounces::Twice => None,
         }
     }
 

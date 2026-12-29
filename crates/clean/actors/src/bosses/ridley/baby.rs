@@ -163,16 +163,24 @@ struct BabyEntrance {
     arrival: BabyArrival,
 }
 
+const FIDGETS_AGAIN: BabyEntrance = BabyEntrance {
+    figure: FIRST_FIDGET,
+    arrival: BabyArrival::Silent,
+};
+
 const fn expected_entrance(from: Option<BabyFigure>, random: u16) -> BabyEntrance {
     match from {
-        Some(BabyFigure::Fidget(LAST_FIDGET)) if random == EVEN => BabyEntrance {
-            figure: FIRST_GLOW,
-            arrival: BabyArrival::Cry,
-        },
-        None | Some(BabyFigure::Fidget(LAST_FIDGET)) => BabyEntrance {
-            figure: FIRST_FIDGET,
-            arrival: BabyArrival::Silent,
-        },
+        Some(BabyFigure::Fidget(LAST_FIDGET)) => {
+            if random == EVEN {
+                BabyEntrance {
+                    figure: FIRST_GLOW,
+                    arrival: BabyArrival::Cry,
+                }
+            } else {
+                FIDGETS_AGAIN
+            }
+        }
+        None => FIDGETS_AGAIN,
         Some(BabyFigure::Fidget(index)) => BabyEntrance {
             figure: BabyFigure::Fidget(index.saturating_add(1)),
             arrival: BabyArrival::Silent,
