@@ -206,8 +206,7 @@ impl SceneReader<'_> {
         Ok(clip)
     }
 
-    fn hatch(&mut self) -> Result<ShellHatch, Refused> {
-        let first = self.frame(0xcb3b)?;
+    fn check_hatch_markers(&self) -> Result<(), Refused> {
         if self.value(0xcb3f)? != 0x94d6
             || self.value(0xcb53)? != 0x94c3
             || self.value(0xcb55)? != 0xcb43
@@ -220,16 +219,25 @@ impl SceneReader<'_> {
                 .refused(Why::Layout))
         } else {
             Ok(())
-        }?;
+        }
+    }
+
+    fn rocking_repeats(&self) -> Result<u16, Refused> {
         let repeats = self.value(0xcb41)?;
         if (1..=128).contains(&repeats) {
-            Ok(())
+            Ok(repeats)
         } else {
             Err(self
                 .read
                 .record("discovery rocking repeats")
                 .refused(Why::Range))
-        }?;
+        }
+    }
+
+    fn hatch(&mut self) -> Result<ShellHatch, Refused> {
+        let first = self.frame(0xcb3b)?;
+        self.check_hatch_markers()?;
+        let repeats = self.rocking_repeats()?;
         let rocking = self.frames(0xcb43..0xcb53)?;
         let rocked = std::iter::repeat_n(rocking, usize::from(repeats)).flatten();
         let rest = rocked.chain(self.frames(0xcb57..0xcb73)?).collect();
@@ -328,6 +336,18 @@ impl SceneReader<'_> {
         }
     }
 
+    fn home(&self) -> Result<RoomPoint, Refused> {
+        let home = self.point(0xa8d6, 0xa8dc)?;
+        if home == self.point(0xba4c, 0xba52)? {
+            Ok(home)
+        } else {
+            Err(self
+                .read
+                .record("discovery egg and baby home")
+                .refused(Why::Layout))
+        }
+    }
+
     fn point(&self, x: u16, y: u16) -> Result<RoomPoint, Refused> {
         Ok(Pair {
             x: Coord(i32::from(self.value(x)?.cast_signed()) << 16),
@@ -407,21 +427,17 @@ fn droplet_content(
     })
 }
 
-pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
-    let read = Reader::new(rom, "discovery");
-    let mut scene_reader = SceneReader {
+fn scene_reader(read: Reader<'_>) -> SceneReader<'_> {
+    SceneReader {
         read,
         drawings: SheetBuilder::default(),
-    };
-    let home = scene_reader.point(0xa8d6, 0xa8dc)?;
-    if home == scene_reader.point(0xba4c, 0xba52)? {
-        Ok(())
-    } else {
-        Err(scene_reader
-            .read
-            .record("discovery egg and baby home")
-            .refused(Why::Layout))
-    }?;
+    }
+}
+
+pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
+    let read = Reader::new(rom, "discovery");
+    let mut scene_reader = scene_reader(read);
+    let home = scene_reader.home()?;
     let hatch = scene_reader.hatch()?;
     let closed = scene_reader.picture(0xcb35)?;
     let spent = scene_reader.picture(0xcb99)?;
@@ -453,9 +469,8 @@ pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
         hatch_sound,
         cry_sound,
     };
-    let crate::frames::FinishedSheet { sheet, .. } = scene_reader.drawings.finish();
     Ok(Scene {
         scene: content,
-        art: sheet.sprites,
+        art: scene_reader.drawings.finish().sheet.sprites,
     })
 }
