@@ -49,27 +49,48 @@ pub(crate) enum Check {
 
 impl Vector {
     pub(crate) fn check(&self) -> Check {
-        match (
-            &self.reports,
-            &self.after,
-            &self.asks,
-            &self.answers,
-            self.fill_energy,
-        ) {
-            (Some(reports), Some(after), None, None, fill_energy) => Check::Frame {
+        self.assert_one_check();
+        match &self.reports {
+            Some(reports) => Check::Frame {
                 reports: reports.iter().map(|r| r.report(self.area)).collect(),
-                after: Box::new(after.progress()),
-                asked: asked(fill_energy),
+                after: Box::new(
+                    self.after
+                        .as_ref()
+                        .expect("reports have an after")
+                        .progress(),
+                ),
+                asked: asked(self.fill_energy),
             },
-            (None, None, Some(asks), Some(answers), None) => Check::Asks {
-                asks: Box::new(asks.clone()),
-                answers: Box::new(answers.clone()),
+            None => Check::Asks {
+                asks: Box::new(self.asks.clone().expect("a vector without reports asks")),
+                answers: Box::new(self.answers.clone().expect("asks have answers")),
             },
-            _ => panic!(
-                "{}: a vector is reports and after, or asks and answers",
-                self.id
-            ),
         }
+    }
+
+    fn assert_one_check(&self) {
+        let either = "a vector is reports and after, or asks and answers";
+        let id = &self.id;
+        assert_eq!(
+            self.reports.is_some(),
+            self.after.is_some(),
+            "{id}: {either}"
+        );
+        assert_eq!(
+            self.asks.is_some(),
+            self.answers.is_some(),
+            "{id}: {either}"
+        );
+        assert_ne!(
+            self.reports.is_some(),
+            self.asks.is_some(),
+            "{id}: {either}"
+        );
+        assert_eq!(
+            self.asks.as_ref().and(self.fill_energy),
+            None,
+            "{id}: {either}"
+        );
     }
 
     pub(crate) fn rules(&self) -> Rules {
