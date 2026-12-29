@@ -72,16 +72,16 @@ impl State {
     ) -> Result<Output, ProductionFault> {
         let departure_fault = |fault| ProductionFault::Unsupported(Unsupported::Departure(fault));
         let shaft = match self {
-            Self::Shaft(shaft) => shaft,
+            Self::Shaft(shaft) => Ok(shaft),
             Self::Cinematics(run) => {
                 return run
                     .advance((video, clock), (progress, &content.departure, rules), input)
                     .map_err(departure_fault);
             }
             Self::Departure(_) | Self::Zebes(_) | Self::LandingSite(_) => {
-                return Err(ProductionFault::WrongScope);
+                Err(ProductionFault::WrongScope)
             }
-        };
+        }?;
         let departure::Input::Shaft { work, station } = input else {
             return Err(ProductionFault::WrongScope);
         };

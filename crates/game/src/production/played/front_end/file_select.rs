@@ -10,15 +10,13 @@ impl Screen {
         output: &mut ScreenOutput,
     ) -> Result<OpeningWorkReport, Fault> {
         let FileSelect { mut menu, frame } = match *self {
-            Self::Title(title) => FileSelect {
+            Self::Title(title) => Ok(FileSelect {
                 menu: FileSelectState::after_title(title).ok_or(Fault::ModeEnd)?,
                 frame: FrameOfWork::Ends,
-            },
-            Self::FileSelect(file) => file,
-            Self::Options(_) | Self::Intro(_) | Self::SavedArrival(_) => {
-                return Err(Fault::ModeEnd);
-            }
-        };
+            }),
+            Self::FileSelect(file) => Ok(file),
+            Self::Options(_) | Self::Intro(_) | Self::SavedArrival(_) => Err(Fault::ModeEnd),
+        }?;
         let mut reports = scenes::file_select::frame_end(&mut menu, work, save, &rules)
             .map_err(|UnsupportedWayOut(way)| Fault::FileSelectLeft(way))?;
         let report = reports.pop().ok_or(Fault::ModeEnd)?;

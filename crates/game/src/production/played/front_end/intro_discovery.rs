@@ -60,24 +60,25 @@ impl DiscoveryRoom {
         .map_err(Fault::IntroRoom)?;
         let mut playback = Playback::OFF;
         if playback.start(&content.pad, playback::SceneStart::Discovery)
-            != Some(playback::Handoff::StartDiscovery)
+            == Some(playback::Handoff::StartDiscovery)
         {
-            return Err(Fault::IntroControls);
+            let mut encounter = discovery::DiscoveryState::dormant();
+            let publication = art.turn(
+                &mut encounter,
+                discovery::Cut {
+                    end: discovery::CutEnd::Unfinished,
+                    request: Some(discovery::DiscoveryRequest::StartDiscovery),
+                },
+                || Err(Fault::IntroRoomTurn),
+            )?;
+            Ok(Self {
+                playback,
+                encounter,
+                publication: Some(publication),
+            })
+        } else {
+            Err(Fault::IntroControls)
         }
-        let mut encounter = discovery::DiscoveryState::dormant();
-        let publication = art.turn(
-            &mut encounter,
-            discovery::Cut {
-                end: discovery::CutEnd::Unfinished,
-                request: Some(discovery::DiscoveryRequest::StartDiscovery),
-            },
-            || Err(Fault::IntroRoomTurn),
-        )?;
-        Ok(Self {
-            playback,
-            encounter,
-            publication: Some(publication),
-        })
     }
 
     #[must_use]
