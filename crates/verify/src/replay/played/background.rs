@@ -1,5 +1,5 @@
 use crate::replay::{data_failure, result::Outcome};
-use data::assets::art::{BackgroundPriority, Cell, TILE_SIDE, TileRef};
+use data::assets::art::{BackgroundPriority, Cell, PaletteRow, TILE_SIDE, TileRef};
 use game::state::video::{Registers, Scroll, TileBases, TilemapBase, VRAM_WORDS};
 use std::ops::Range;
 
@@ -143,7 +143,7 @@ impl TiledLayer {
                 .ok_or_else(|| data_failure(None, "tiled picture row"))
                 .copied()?;
             let bits = word >> bit;
-            Ok::<_, Outcome>((bits & 1) | ((bits >> 7) & 2))
+            Ok::<u16, Outcome>((bits & 1) | ((bits >> 7) & 2))
         };
         let low = pair(row)?;
         let (stride, index) = match self.colours {
@@ -153,7 +153,8 @@ impl TiledLayer {
         Ok(if index == 0 {
             None
         } else {
-            let offset = usize::from(cell.palette.0).strict_mul(stride);
+            let PaletteRow(palette_row) = cell.palette;
+            let offset = usize::from(palette_row).strict_mul(stride);
             Some(offset.strict_add(usize::from(index)))
         })
     }
