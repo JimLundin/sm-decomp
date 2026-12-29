@@ -345,6 +345,7 @@ fn dissolve_set(dissolve: Dissolve) -> DissolveSets {
     }
 }
 
+#[derive(Clone, Copy)]
 struct RoomSource {
     start: Place,
     grid: GridSize,
@@ -352,18 +353,7 @@ struct RoomSource {
 }
 
 pub fn room_cells(rom: Lorom<'_>) -> Result<data::assets::intro::RoomCells, Refused> {
-    let load = |record, source: RoomSource| {
-        let read = Reader::new(rom, record);
-        let count =
-            usize::from(source.grid.columns).saturating_mul(usize::from(source.stored_rows));
-        let cells = (0..count)
-            .map(|index| {
-                read.word(read.advance(source.start, index.saturating_mul(2))?)
-                    .map(|word| data::level::Block::new(word, 0))
-            })
-            .collect::<Result<Vec<data::level::Block>, Refused>>()?;
-        room(record, source.grid, cells)
-    };
+    let load = |record, source| stored_room(rom, record, source);
     Ok(data::assets::intro::RoomCells {
         fight: load(
             "intro fight room",
@@ -388,6 +378,24 @@ pub fn room_cells(rom: Lorom<'_>) -> Result<data::assets::intro::RoomCells, Refu
             },
         )?,
     })
+}
+
+fn stored_room(
+    rom: Lorom<'_>,
+    record: &str,
+    source: RoomSource,
+) -> Result<data::assets::intro::IntroRoom, Refused> {
+    let read = Reader::new(rom, record);
+    let count = usize::from(source.grid.columns).saturating_mul(usize::from(source.stored_rows));
+    let cells = (0..count)
+        .map(|index| room_block(read, source.start, index))
+        .collect::<Result<Vec<data::level::Block>, Refused>>()?;
+    room(record, source.grid, cells)
+}
+
+fn room_block(read: Reader<'_>, start: Place, index: usize) -> Result<data::level::Block, Refused> {
+    read.word(read.advance(start, index.saturating_mul(2))?)
+        .map(|word| data::level::Block::new(word, 0))
 }
 
 fn room(
