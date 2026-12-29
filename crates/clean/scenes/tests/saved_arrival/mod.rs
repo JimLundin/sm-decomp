@@ -391,7 +391,10 @@ fn maps(row: Option<&ProgressRow>) -> RememberedMaps {
     let mut maps = blank_maps();
     if let Some(entry) = row {
         let cells = maps[entry.remembered_area].as_mut_slice();
-        cells[..entry.remembered_cells.len()].copy_from_slice(&entry.remembered_cells);
+        cells
+            .get_mut(..entry.remembered_cells.len())
+            .expect("the remembered cells fit the map")
+            .copy_from_slice(&entry.remembered_cells);
     }
     maps
 }
@@ -624,10 +627,10 @@ fn check_carried(vector: &SavedVector, begun: &SavedArrivalBegun) {
     check_profile(id, vector.installed_profile, &run.profile);
     if let Some(row) = &vector.installed_progress {
         assert_eq!(run.progress.item_count, row.item_count, "{id}: items");
-        let cells = &run.maps[row.remembered_area].as_slice()[..row.remembered_cells.len()];
+        let cells = run.maps[row.remembered_area].as_slice();
         assert_eq!(
-            cells,
-            row.remembered_cells.as_slice(),
+            cells.get(..row.remembered_cells.len()),
+            Some(row.remembered_cells.as_slice()),
             "{id}: remembered map"
         );
         let ceres = run.maps[Area::Ceres].as_slice();

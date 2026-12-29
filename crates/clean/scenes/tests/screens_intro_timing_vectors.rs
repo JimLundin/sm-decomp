@@ -1457,7 +1457,8 @@ fn a_mixed_case_is_refused() {
         "#,
     )
     .expect("the mixed case reads");
-    assert_ne!(mixed.timing_vector[0].case().err(), None);
+    let row = mixed.timing_vector.first().expect("a timing row");
+    assert_ne!(row.case().err(), None);
 }
 
 struct FightTurn {
@@ -1558,5 +1559,6 @@ fn a_refused_turn_keeps_the_frame_waiting() {
         .work
         .room_frame()
         .expect("the frame still waits for its room");
-    assert_eq!(room.heard[0].events, frame.stage_step.events);
+    let heard = room.heard.first().expect("a heard step");
+    assert_eq!(heard.events, frame.stage_step.events);
 }

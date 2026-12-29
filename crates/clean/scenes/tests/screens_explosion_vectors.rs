@@ -2590,7 +2590,8 @@ fn check_held_sample(
     let held = explosion
         .step(station, finished, FrameAdvance::Unfinished)
         .unwrap();
-    assert_eq!(station.scene.bursts[0].cursor, cursor);
+    let burst = station.scene.bursts.first().expect("a burst");
+    assert_eq!(burst.cursor, cursor);
     assert_eq!(*finished, before);
     assert_eq!(held.picture, None, "held.picture must be None");
     let drawing = held

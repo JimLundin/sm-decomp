@@ -228,13 +228,21 @@ fn owner_sets() -> OwnerSets {
     }
 }
 
+fn paint(palette: &mut Palette, slot: usize, colour: Colour) {
+    palette
+        .0
+        .get_mut(slot..=slot)
+        .expect("a listed palette slot")
+        .fill(colour);
+}
+
 fn goal(row: Option<&GoalColoursRow>) -> Palette {
     let Some(entry) = row else {
         return Palette([Colour::BLACK; PALETTE_SLOTS]);
     };
     let mut goal = Palette([entry.default.goal; PALETTE_SLOTS]);
     for listed in &entry.at {
-        goal.0[listed.index] = listed.goal;
+        paint(&mut goal, listed.index, listed.goal);
     }
     goal
 }
@@ -242,7 +250,7 @@ fn goal(row: Option<&GoalColoursRow>) -> Palette {
 fn goal_after(before: &Palette, listed: Option<&Vec<IndexedGoal>>) -> Palette {
     let mut goal = before.clone();
     for item in listed.into_iter().flatten() {
-        goal.0[item.index] = item.goal;
+        paint(&mut goal, item.index, item.goal);
     }
     goal
 }
@@ -351,7 +359,7 @@ fn colour_mismatches(row: &OutputRow, report: &ArrivalReport, goal: &Palette) ->
     let mut expected = goal.clone();
     assert_eq!(row.others, Some(Others::Goal), "others must be \"goal\"");
     for listed in now {
-        expected.0[listed.index] = listed.now;
+        paint(&mut expected, listed.index, listed.now);
     }
     palette_mismatches("colour", &expected, &arrival.colours)
 }
