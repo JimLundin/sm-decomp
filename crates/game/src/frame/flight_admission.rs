@@ -67,6 +67,11 @@ struct IntroHandoff {
 }
 
 impl Continuation {
+    fn travelled(&mut self, journey: flight::Journey, opening: flow::modes::OpeningMusicState) {
+        self.journey = journey;
+        self.opening = opening;
+    }
+
     #[must_use]
     fn after_intro(
         front: &front_end::State,
@@ -225,8 +230,7 @@ impl CheckpointContent {
         if let Some(scene_report) = &report.scene {
             flight::publish(video, scene_report).map_err(AdvanceFault::Sprites)?;
         }
-        state.journey = journey;
-        state.opening = opening;
+        state.travelled(journey, opening);
         *clock = next_clock;
         if let Some((target, next_cartridge)) = cartridge.zip(candidate) {
             *target = next_cartridge;
@@ -369,7 +373,10 @@ impl Production {
                 .ok_or(AdmissionFault::WrongScope)?,
         )
         .ok_or(AdmissionFault::WrongScope)?;
-        let mut world = self.state.clone();
+        let mut world = Box::new(crate::State {
+            mode: Some(crate::ModeState::CeresFlight(Box::new(continuation))),
+            ..self.state.as_ref().clone()
+        });
         world
             .cartridge
             .as_mut()
@@ -377,7 +384,6 @@ impl Production {
             .ok_or(AdmissionFault::WrongScope)?
             .profile
             .controls = controls;
-        world.mode = Some(crate::ModeState::CeresFlight(Box::new(continuation)));
         let FlightScope { content, rules } = self.context.for_flight(flight);
         let next = Self::admit((world, self.selection), content, rules)?;
         self.commit(next);
