@@ -401,10 +401,9 @@ fn actual_fields(
         .into_iter()
         .flat_map(|o| &o.sounds)
         .map(|&offer| super::sender_offer::opening(bank, offer))
-        .collect::<Result<Vec<super::sender_offer::OpeningCue>, Outcome>>()?
-        .into_iter();
+        .collect::<Result<Vec<super::sender_offer::OpeningCue>, Outcome>>()?;
     let status = PublicationStatus::observed(output);
-    fields.extend(observations::effects(sounds, status.reply, status.room)?);
+    fields.extend(observations::effects(&sounds, status.reply, status.room)?);
     fields.push(observations::drawn_picture(output)?);
     Ok(fields)
 }

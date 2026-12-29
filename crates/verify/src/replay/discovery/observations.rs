@@ -75,7 +75,7 @@ impl Native {
             PassagePublication::Held => None,
         };
         Some(
-            effects(offers.into_iter(), reply, room)
+            effects(&offers, reply, room)
                 .and_then(|effects| expected_cut(semantics, effects, drawing.as_ref())),
         )
     }
@@ -361,6 +361,7 @@ fn queue_sounds(
             const { core::num::NonZeroUsize::new(16).unwrap() },
             1,
         )
+        .into_iter()
         .map(|slot| current.wram.get(queue.slots.checked_add(slot)?).copied())
         .collect::<Option<Vec<u8>>>()?;
         Some(
@@ -509,12 +510,12 @@ pub(super) fn page_three(reply: DiscoveryReply) -> Result<Observation, Outcome> 
 }
 
 pub(crate) fn effects(
-    sounds: impl Iterator<Item = OpeningCue>,
+    sounds: &[OpeningCue],
     reply: DiscoveryReply,
     room: Participation,
 ) -> Result<[Observation; 3], Outcome> {
     Ok([
-        Observation::encoded("discovery.sounds", &sounds.collect::<Vec<OpeningCue>>())?,
+        Observation::encoded("discovery.sounds", sounds)?,
         page_three(reply)?,
         Observation::encoded("discovery.room-turn", &room)?,
     ])
@@ -535,10 +536,7 @@ fn native_oam(r: &FrameRecord) -> Option<OamPicture> {
         .read(&r.wram)
         .ok()?
         .as_chunks::<4>();
-    visible(
-        low.iter().copied(),
-        crate::source::OAM_HIGH_TABLE.read(&r.wram).ok()?,
-    )
+    visible(low, crate::source::OAM_HIGH_TABLE.read(&r.wram).ok()?)
 }
 
 enum SpriteGroups {
@@ -612,8 +610,10 @@ const fn is_shown(sprite: [u8; 4]) -> bool {
     !matches!(y, 224 | 240)
 }
 
-fn visible(entries: impl Iterator<Item = [u8; 4]>, high: &[u8]) -> Option<OamPicture> {
+fn visible(entries: &[[u8; 4]], high: &[u8]) -> Option<OamPicture> {
     let seen = entries
+        .iter()
+        .copied()
         .enumerate()
         .filter(|&(_, sprite)| is_shown(sprite))
         .try_fold(
@@ -641,9 +641,10 @@ pub(crate) fn drawn_picture(output: Option<&super::Publication>) -> Result<Obser
                 .oam
                 .low
                 .iter()
-                .map(|e| [e.x, e.y, e.tile, e.attributes]);
+                .map(|e| [e.x, e.y, e.tile, e.attributes])
+                .collect::<Vec<[u8; 4]>>();
             Some(
-                visible(entries, &batch.oam.high)
+                visible(&entries, &batch.oam.high)
                     .ok_or_else(|| super::data_failure(None, "discovery sprite groups"))?,
             )
         }
@@ -704,13 +705,14 @@ pub(crate) fn check_caret(
         .read(&native.wram)
         .map_err(|_| super::data_failure(Some(cut), "native discovery caret settings"))?;
     let (entries, _) = native_low.as_chunks::<4>();
-    let expected = caret_projection(entries.iter().copied(), native_high)?;
+    let expected = caret_projection(entries, native_high)?;
     let written = batch
         .oam
         .low
         .iter()
-        .map(|e| [e.x, e.y, e.tile, e.attributes]);
-    let actual = caret_projection(written, &batch.oam.high)?;
+        .map(|e| [e.x, e.y, e.tile, e.attributes])
+        .collect::<Vec<[u8; 4]>>();
+    let actual = caret_projection(&written, &batch.oam.high)?;
     super::super::compared(cut, &expected, &actual)
 }
 
@@ -743,11 +745,10 @@ fn caret_bytes(slot: usize, sprite: [u8; 4], high: &[u8]) -> [u8; 5] {
 }
 
 #[cfg(test)]
-fn caret_projection(
-    entries: impl Iterator<Item = [u8; 4]>,
-    high: &[u8],
-) -> Result<[Observation; 2], Outcome> {
+fn caret_projection(entries: &[[u8; 4]], high: &[u8]) -> Result<[Observation; 2], Outcome> {
     let shown = entries
+        .iter()
+        .copied()
         .enumerate()
         .filter(|&(_, sprite)| is_shown(sprite))
         .collect::<Vec<(usize, [u8; 4])>>();

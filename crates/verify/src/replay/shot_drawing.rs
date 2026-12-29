@@ -182,8 +182,15 @@ impl InputCut {
         wram: &[u8],
         content: &weapons::Content,
     ) -> Result<weapons::Input, Outcome> {
-        let input =
-            weapons::ordinary_input(wram, content, self.actor.iter().map(|actor| actor.slot))?;
+        let input = weapons::ordinary_input(
+            wram,
+            content,
+            &self
+                .actor
+                .iter()
+                .map(|actor| actor.slot)
+                .collect::<Vec<u8>>(),
+        )?;
         if input.update.cannon.shoot != self.shoot
             || input.update.cannon.new_press != self.new_press
             || input.update.cannon.previous_new_press != self.previous_new_press
@@ -284,8 +291,8 @@ enum Update {
     PuffRequest,
 }
 
-fn updates(events: impl Iterator<Item = Update>) -> Result<Observation, Outcome> {
-    Observation::encoded("weapons.update-events", &events.collect::<Vec<Update>>())
+fn updates(events: &[Update]) -> Result<Observation, Outcome> {
+    Observation::encoded("weapons.update-events", events)
 }
 
 fn field(name: &str, bytes: Vec<u8>) -> Observation {
@@ -365,11 +372,17 @@ impl ExpectedCut {
             .map(Sprite::entry_bytes)
             .unwrap_or_default();
         Ok(Vec::from([
-            updates(self.events.iter().filter_map(|event| match event {
-                Event::PowerBeamSpawn => Some(Update::FireSound),
-                Event::Trail => Some(Update::Trail),
-                Event::Consume | Event::Remove => None,
-            }))?,
+            updates(
+                &self
+                    .events
+                    .iter()
+                    .filter_map(|event| match event {
+                        Event::PowerBeamSpawn => Some(Update::FireSound),
+                        Event::Trail => Some(Update::Trail),
+                        Event::Consume | Event::Remove => None,
+                    })
+                    .collect::<Vec<Update>>(),
+            )?,
             field(
                 "contact.receivers",
                 self.hit_actor_and_shot.iter().flatten().copied().collect(),
@@ -392,7 +405,7 @@ const fn slot(slot: projectiles::ShotSlot) -> u8 {
 
 pub(crate) fn held(state: &projectiles::State) -> Result<Vec<Observation>, Outcome> {
     let mut observations = weapons::initial(state)?;
-    observations.push(updates(std::iter::empty())?);
+    observations.push(updates(&[])?);
     observations.extend(
         [
             "contact.receivers",
@@ -412,7 +425,7 @@ pub(crate) fn actual(
     let mut fields = weapons::actual(state, &output.weapons)?;
     let sprites = inserted_sprites(output, cut)?;
     fields.extend([
-        updates(output.weapons.events.iter().filter_map(event_update))?,
+        updates(&update_events(&output.weapons.events))?,
         field(
             "contact.receivers",
             output
@@ -443,6 +456,10 @@ pub(crate) fn actual(
         field("weapons.oam-insertion", sprites),
     ]);
     Ok(fields)
+}
+
+fn update_events(events: &[projectiles::Event]) -> Vec<Update> {
+    events.iter().filter_map(event_update).collect()
 }
 
 const fn event_update(event: &projectiles::Event) -> Option<Update> {

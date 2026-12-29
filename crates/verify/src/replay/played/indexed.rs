@@ -434,7 +434,7 @@ fn tail_held(run: &Run<'_>, retreat: TailCoverage) -> Result<Vec<Observation>, O
         .actors
         .last_ridley()
         .and_then(|ridley| ridley.flight_tail)
-        .map(|tail| ridley::places(&tail.places()).collect::<Vec<Observation>>());
+        .map(|tail| ridley::places(&tail.places()));
     let retreating = if retreat == TailCoverage::Retreat {
         ridley::retreat::actual(run.view()?.state, None)?
     } else {

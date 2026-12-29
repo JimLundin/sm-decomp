@@ -186,8 +186,14 @@ impl Schedule {
         if schedule.format != FORMAT
             || schedule.row != ROW
             || schedule.through != LAST
-            || !has_ordered_cuts(schedule.lag.iter().map(|cut| cut.frame))
-            || !has_ordered_cuts(schedule.extra_completions.iter().copied())
+            || !has_ordered_cuts(
+                &schedule
+                    .lag
+                    .iter()
+                    .map(|cut| cut.frame)
+                    .collect::<Vec<u64>>(),
+            )
+            || !has_ordered_cuts(&schedule.extra_completions)
             || schedule
                 .extra_completions
                 .iter()
@@ -271,7 +277,7 @@ impl Counts {
     }
 }
 
-fn has_ordered_cuts(frames: impl IntoIterator<Item = u64>) -> bool {
+fn has_ordered_cuts(frames: &[u64]) -> bool {
     let step = |previous, frame| {
         if frame <= previous || frame > LAST {
             None
@@ -279,7 +285,7 @@ fn has_ordered_cuts(frames: impl IntoIterator<Item = u64>) -> bool {
             Some(frame)
         }
     };
-    frames.into_iter().try_fold(0, step).is_some()
+    frames.iter().copied().try_fold(0, step).is_some()
 }
 
 struct Census {
