@@ -520,12 +520,12 @@ fn palettes_restore_only_whole_and_representable() {
         "expected a sixteenth bit refused"
     );
     assert_ne!(
-        Palette::try_from(vec![Colour::BLACK; PALETTE_SLOTS - 1]).err(),
+        Palette::try_from(Vec::from([Colour::BLACK; PALETTE_SLOTS - 1])).err(),
         None,
         "expected 255 colours refused"
     );
     assert_ne!(
-        Palette::try_from(vec![Colour::BLACK; PALETTE_SLOTS + 1]).err(),
+        Palette::try_from(Vec::from([Colour::BLACK; PALETTE_SLOTS + 1])).err(),
         None,
         "expected 257 colours refused"
     );

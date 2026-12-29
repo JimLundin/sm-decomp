@@ -50,8 +50,8 @@ fn clip(rows: impl Into<Vec<Row<AppearanceProgram>>>) -> Clip {
 
 fn paces(rows: usize) -> Paces {
     Paces {
-        plain: Pace(vec![hold(); rows]),
-        boosted: EnumMap::from_fn(|_| Pace(vec![hold(); rows])),
+        plain: Pace(std::iter::repeat_n(hold(), rows).collect()),
+        boosted: EnumMap::from_fn(|_| Pace(std::iter::repeat_n(hold(), rows).collect())),
     }
 }
 

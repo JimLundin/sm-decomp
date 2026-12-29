@@ -114,7 +114,7 @@ impl<'a> Labels<'a> {
         MountedFrame {
             picture: Some(StepPicture {
                 displacement: ArtDisplacement(0),
-                upper: Some(vec![BodyObject {
+                upper: Some(Vec::from([BodyObject {
                     position: Pair { x: 0, y: 0 },
                     style: ObjectStyle {
                         tile: self.index(&art.body),
@@ -123,7 +123,7 @@ impl<'a> Labels<'a> {
                         priority: 0,
                         flip: types::Flip::None,
                     },
-                }]),
+                }])),
                 chest: None,
                 lower: None,
             }),
@@ -578,9 +578,12 @@ fn the_last_supported_position_counts_down_and_keeps_its_exact_due_time() {
         picture: Some(picture),
         tiles: None,
     };
-    let mut rows = vec![AppearanceProgram::show(super::hold(1), None); usize::from(u8::MAX)];
-    rows.push(program::Step::Family(Control::End));
-    let mut clip = Clip::new(Program(rows), ClipMarks::default());
+    let rows = std::iter::repeat_n(
+        AppearanceProgram::show(super::hold(1), None),
+        usize::from(u8::MAX),
+    )
+    .chain([program::Step::Family(Control::End)]);
+    let mut clip = Clip::new(Program(rows.collect()), ClipMarks::default());
     assert_eq!(clip.mount_frame(terminal, mounted.clone()), Ok(()));
     assert_eq!(clip.replace_frame(Step::FIRST, replacement.clone()), None);
     assert_eq!(
@@ -675,11 +678,11 @@ fn replacing_a_show_leaves_an_identical_neighbour_at_its_own_step() {
     let labels = Labels::from_art([&base_art, &new_art].into_iter());
     let base_frame = labels.frame(&base_art);
     let new_frame = labels.frame(&new_art);
-    let program = Program(vec![
+    let program = Program(Vec::from([
         AppearanceProgram::show(super::hold(2), Some(base_frame.clone())),
         AppearanceProgram::show(super::hold(3), None),
         types::program::Step::Family(Control::Again(Step::FIRST)),
-    ]);
+    ]));
     let marks = ClipMarks {
         contacts: std::iter::once(Step::SECOND).collect(),
         ..ClipMarks::default()
