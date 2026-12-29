@@ -304,8 +304,8 @@ impl BabyAfter {
             .receipt
             .iter()
             .flat_map(|turn_result| turn_result.colour_runs(content, PALETTE_OWNERS))
-            .filter(|&(owner, _)| owner == RidleyColours::Baby)
-            .map(|(_, colour_run)| colour_run);
+            .filter(|laid| laid.set == RidleyColours::Baby)
+            .map(|laid| laid.run);
         assert_eq!(
             Vec::from_iter(actual),
             Vec::from_iter(expected),

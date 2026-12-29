@@ -7,7 +7,7 @@ use actors::bosses::ridley::art::{
     BodyPart, LinkFigure, PictureFigure, RidleyArt, TIP_LOOKS, WING_BEATS, WingFigures,
 };
 use actors::bosses::ridley::baby::{BabyColours, BabyLook};
-use actors::bosses::ridley::colours::RidleyColours;
+use actors::bosses::ridley::colours::{LaidColours, RidleyColours};
 use actors::bosses::ridley::fight::WingBeat;
 use actors::bosses::ridley::fight::picture::{
     FightColours, FightParts, FightPictureInputs, FightPictureOrder, RoomLayerOrder, TailIntent,
@@ -522,6 +522,21 @@ impl PictureVector {
         }
     }
 
+    fn expected_colours(&self) -> Vec<LaidColours> {
+        self.after
+            .colours
+            .iter()
+            .flatten()
+            .map(|row| LaidColours {
+                set: row.set,
+                run: ColourRun {
+                    over: row.over.owner(),
+                    colours: colours(&row.colours),
+                },
+            })
+            .collect()
+    }
+
     fn check_colours(&self, shown: &[RidleyColours]) -> Option<String> {
         let sets = self
             .sets
@@ -529,29 +544,22 @@ impl PictureVector {
             .expect("ColoursWhere's vectors give sets");
         let content = ridley_content(sets);
         let run = shown_run(sets, &content);
-        let mut actual = run.colour_runs(&content, PALETTE_OWNERS);
-        if let Some(flyby) = run.flyby_colours(PALETTE_OWNERS) {
-            actual.push((RidleyColours::FlybyBody, flyby));
-        }
+        let flyby = run.flyby_colours(PALETTE_OWNERS).map(|flyby| LaidColours {
+            set: RidleyColours::FlybyBody,
+            run: flyby,
+        });
+        let actual = Vec::from_iter(
+            run.colour_runs(&content, PALETTE_OWNERS)
+                .into_iter()
+                .chain(flyby),
+        );
         let mut actual_sets = actual
             .iter()
-            .map(|&(set, _)| set)
+            .map(|laid| laid.set)
             .collect::<Vec<RidleyColours>>();
         actual_sets.dedup();
         assert_eq!(actual_sets, shown);
-        let expected: Vec<(RidleyColours, ColourRun)> = self
-            .after
-            .colours
-            .iter()
-            .flatten()
-            .map(|row| {
-                let laid = ColourRun {
-                    over: row.over.owner(),
-                    colours: colours(&row.colours),
-                };
-                (row.set, laid)
-            })
-            .collect();
+        let expected = self.expected_colours();
         if actual == expected {
             None
         } else {

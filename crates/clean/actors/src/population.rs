@@ -307,7 +307,7 @@ fn ridley_turn(at: Slot, run: &RidleyRun, inputs: &TurnInputs<'_>) -> ActorTurn 
         }),
         colours: colours
             .into_iter()
-            .map(|(set, palette_run)| ShownColours::Ridley(set, palette_run))
+            .map(|laid| ShownColours::Ridley(laid.set, laid.run))
             .collect(),
     }
 }
