@@ -215,31 +215,29 @@ exact!(
     TrailAppearanceId,
     PictureRow
 );
-impl<T: Expect> Expect for [T] {
-    fn check(&self, actual: &Self, path: &str) -> Result<(), String> {
-        if self.len() == actual.len() {
-            Ok(())
-        } else {
-            Err(format!(
-                "{path} expected {} items actual {}",
-                self.len(),
-                actual.len()
-            ))
-        }?;
-        for (i, (e, a)) in self.iter().zip(actual).enumerate() {
-            e.check(a, &format!("{path}[{i}]"))?;
-        }
+fn check_items<T: Expect>(expected: &[T], actual: &[T], path: &str) -> Result<(), String> {
+    if expected.len() == actual.len() {
         Ok(())
+    } else {
+        Err(format!(
+            "{path} expected {} items actual {}",
+            expected.len(),
+            actual.len()
+        ))
+    }?;
+    for (i, (e, a)) in expected.iter().zip(actual).enumerate() {
+        e.check(a, &format!("{path}[{i}]"))?;
     }
+    Ok(())
 }
 impl<T: Expect, const N: usize> Expect for [T; N] {
     fn check(&self, actual: &Self, path: &str) -> Result<(), String> {
-        self.as_slice().check(actual.as_slice(), path)
+        check_items(self, actual, path)
     }
 }
 impl<T: Expect> Expect for Vec<T> {
     fn check(&self, actual: &Self, path: &str) -> Result<(), String> {
-        self.as_slice().check(actual.as_slice(), path)
+        check_items(self, actual, path)
     }
 }
 macro_rules! observation {
