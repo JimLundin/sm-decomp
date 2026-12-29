@@ -331,11 +331,11 @@ struct VectorInput {
     frames: Option<NonEmpty<u32>>,
     action: Option<AuthoredAction>,
     want: Option<Facts>,
-    #[serde(flatten)]
     setup: Setup,
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Setup {
     slot: Option<SlotLabel>,
     #[serde(rename = "A")]
@@ -1412,7 +1412,7 @@ fn every_vector_passes() {
 
 fn decode_action(action: &str) -> Result<Vector, toml::de::Error> {
     toml::from_str(&format!(
-        "id = \"sequence\"\nentries = [\"MenuInspectsFiles\"]\naction = {action}\n"
+        "id = \"sequence\"\nentries = [\"MenuInspectsFiles\"]\naction = {action}\nsetup = {{}}\n"
     ))
 }
 
@@ -1431,7 +1431,7 @@ fn authored_work_requires_actions_with_expectations() {
 
 #[test]
 fn recorded_observations_require_a_row_and_frames() {
-    let header = "id = \"observed\"\nentries = [\"BootFiles\"]\n";
+    let header = "id = \"observed\"\nentries = [\"BootFiles\"]\nsetup = {}\n";
     for observation in [
         "",
         "row = \"any-power-on\"\nframes = []\n",
