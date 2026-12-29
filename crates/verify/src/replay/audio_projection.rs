@@ -202,7 +202,7 @@ fn track_fields(index: usize, track: &sound::TrackState) -> Vec<SemanticObservat
     .collect()
 }
 
-fn mix_fields(mix: &sound::SongMix) -> Vec<SemanticObservation> {
+fn mix_fields(mix: &sound::SongMix) -> impl Iterator<Item = SemanticObservation> {
     let Loudness(master) = mix.master;
     [
         sound::VoiceId::FirstMusic,
@@ -216,7 +216,7 @@ fn mix_fields(mix: &sound::SongMix) -> Vec<SemanticObservation> {
     ]
     .into_iter()
     .enumerate()
-    .map(|(index, voice)| SemanticObservation {
+    .map(move |(index, voice)| SemanticObservation {
         field: format!("{ECHO_VOICE}{index}"),
         value: SemanticValue::EchoInput(echo_input(mix, voice)),
     })
@@ -237,7 +237,6 @@ fn mix_fields(mix: &sound::SongMix) -> Vec<SemanticObservation> {
         .into_iter()
         .map(|QuantityRow { name, value }| quantity(format!("mix.{name}"), i64::from(value))),
     )
-    .collect()
 }
 
 fn echo_input(mix: &sound::SongMix, voice: sound::VoiceId) -> EchoInput {
