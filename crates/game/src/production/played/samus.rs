@@ -100,7 +100,7 @@ impl play::EncounteredPlayerTurn for MovingPlayer<'_> {
         encounter: &play::PopulationEncounter,
         sound: &mut sound::EffectBatch,
     ) -> Result<RoomTurn, Fault> {
-        let energy = self.state.energy_the_hit_leaves(encounter.hit);
+        let energy = self.state.energy_after_hit(encounter.hit);
         let play::FrameStartBlocking(blocking) = &encounter.blocking;
         self.her_frame(
             blocking,
