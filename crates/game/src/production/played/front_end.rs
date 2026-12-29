@@ -68,6 +68,12 @@ pub struct FrameInput {
     pub work_end: flow::modes::OpeningWorkTiming,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FrameStep {
+    pub clock: Option<FrameClock>,
+    pub end: FrameInput,
+}
+
 pub(in crate::production) const fn finished(work: scenes::menu::FrameEnd) -> u16 {
     match work {
         scenes::menu::FrameEnd::NoneFinished => 0,
@@ -164,12 +170,12 @@ impl State<OpeningMusicState> {
 
     pub fn step(
         &mut self,
-        (clock, end): (&mut Option<FrameClock>, FrameInput),
+        frame: &mut FrameStep,
         context: &Session<'_>,
         answers: &impl Answers,
     ) -> Result<Vec<Sound>, Fault> {
         let mut next = self.clone();
-        let report = next.step_report((clock, end), context, answers)?;
+        let report = next.step_report(frame, context, answers)?;
         *self = next;
         Ok(report.sounds)
     }

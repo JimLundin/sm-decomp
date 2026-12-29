@@ -395,14 +395,20 @@ fn step_with(
     frame: FrameInput,
     save: &Begins,
 ) -> Result<Vec<Sound>, Fault> {
-    state.step(
-        (clock, frame),
+    let mut step = super::FrameStep {
+        clock: clock.as_ref().copied(),
+        end: frame,
+    };
+    let sounds = state.step(
+        &mut step,
         &super::Session {
             rules: &Rules::REFERENCE,
             content: &content(),
         },
         save,
-    )
+    );
+    clock.clone_from(&step.clock);
+    sounds
 }
 
 #[test]
@@ -738,16 +744,6 @@ fn ceres_arrival_cartridge(format: &crate::exact::save_files::Format) -> super::
     })
 }
 
-fn options_frame(pressed: Set<ControllerButton>, content: &Content) -> super::CartridgeFrame<'_> {
-    super::CartridgeFrame {
-        end: end(scenes::menu::FrameEnd::OneFinished(pressed)),
-        in_flight: pressed,
-        rules: &Rules::REFERENCE,
-        content,
-        intro: flow::modes::IntroCutTiming::Ordinary,
-    }
-}
-
 #[test]
 fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
     let format = crate::exact::save_files::Format::test_format();
@@ -762,8 +758,15 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
     let a = set_of([ControllerButton::A]);
     let report = std::iter::once(a)
         .chain(std::iter::repeat_n(Set::default(), 32))
-        .map(|pressed| options_frame(pressed, &content))
-        .map(|cut| state.cartridge_step((&mut cartridge, &mut clock), &format, &cut))
+        .map(|pressed| super::CartridgeFrame {
+            end: end(scenes::menu::FrameEnd::OneFinished(pressed)),
+            in_flight: pressed,
+            rules: &Rules::REFERENCE,
+            content: &content,
+            intro: flow::modes::IntroCutTiming::Ordinary,
+            format: &format,
+        })
+        .map(|cut| state.cartridge_step(&mut cartridge, &mut clock, &cut))
         .map(Result::unwrap)
         .find(|report| report.music.active == super::Mode::Arrival)
         .expect("Options did not report the saved Arrival");
@@ -809,14 +812,15 @@ impl OptionsRun {
 
     fn play(&mut self, pressed: Set<ControllerButton>) -> Result<Vec<Sound>, Fault> {
         self.state.step_with_cartridge(
-            (&mut self.cartridge, &mut self.clock),
-            &self.format,
+            &mut self.cartridge,
+            &mut self.clock,
             &super::CartridgeFrame {
                 end: end(scenes::menu::FrameEnd::OneFinished(pressed)),
                 in_flight: pressed,
                 rules: &Rules::REFERENCE,
                 content: &content(),
                 intro: flow::modes::IntroCutTiming::Ordinary,
+                format: &self.format,
             },
         )
     }

@@ -87,14 +87,15 @@ impl Continuation<OpeningMusicState> {
         cut: Cut<'_>,
     ) -> Result<FrameReport, Fault> {
         self.state.cartridge_step(
-            (cartridge, clock),
-            &content.format,
+            cartridge,
+            clock,
             &CartridgeFrame {
                 end: cut.end,
                 in_flight: cut.in_flight,
                 rules,
                 content: &content.scenes,
                 intro: cut.intro,
+                format: &content.format,
             },
         )
     }

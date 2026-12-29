@@ -1,6 +1,6 @@
 use super::{
-    Answers, Content, Fault, FileStart, FrameClock, FrameInput, FrameReport, Rules, Screen,
-    Session, State,
+    Answers, Content, Fault, FileStart, FrameClock, FrameInput, FrameReport, FrameStep, Rules,
+    Screen, Session, State,
 };
 use crate::exact::save_files::{Format, writable};
 use crate::production::save_files::{Input, Receipt, advance, image, power_on};
@@ -259,29 +259,33 @@ pub struct CartridgeFrame<'a> {
     pub rules: &'a Rules,
     pub content: &'a Content,
     pub intro: IntroCutTiming<'a>,
+    pub format: &'a Format,
 }
 
 impl State<OpeningMusicState> {
     pub fn step_with_cartridge(
         &mut self,
-        (cartridge, clock): (&mut Cartridge, &mut Option<FrameClock>),
-        format: &Format,
+        cartridge: &mut Cartridge,
+        clock: &mut Option<FrameClock>,
         frame: &CartridgeFrame<'_>,
     ) -> Result<Vec<super::Sound>, Fault> {
-        self.cartridge_step((cartridge, clock), format, frame)
+        self.cartridge_step(cartridge, clock, frame)
             .map(|report| report.sounds)
     }
 
     pub fn cartridge_step(
         &mut self,
-        (cartridge, clock): (&mut Cartridge, &mut Option<FrameClock>),
-        format: &Format,
+        cartridge: &mut Cartridge,
+        clock: &mut Option<FrameClock>,
         frame: &CartridgeFrame<'_>,
     ) -> Result<FrameReport, Fault> {
         let mut next = self.clone();
-        let mut next_clock = *clock;
+        let mut step = FrameStep {
+            clock: *clock,
+            end: frame.end,
+        };
         let cut = frame.end.work.cut();
-        let mut save = self.saved_ahead(cartridge, format, cut)?;
+        let mut save = self.saved_ahead(cartridge, frame.format, cut)?;
         let answers = LiveAnswers {
             cartridge: &save,
             intro: frame.intro,
@@ -291,18 +295,18 @@ impl State<OpeningMusicState> {
             rules: frame.rules,
             content: frame.content,
         };
-        let report = next.step_report((&mut next_clock, frame.end), &session, &answers)?;
+        let report = next.step_report(&mut step, &session, &answers)?;
         let ran = if cut.is_unfinished() {
             self.work_after_unfinished(*clock, frame, &answers)?
         } else {
             after_screen(self, &next)
         };
         let receipt = ran
-            .map(|work| save.work_receipt(format, work, cut))
+            .map(|work| save.work_receipt(frame.format, work, cut))
             .transpose()?;
-        let cartridge_boot = self.finish_boot(&next, &mut save, format)?;
+        let cartridge_boot = self.finish_boot(&next, &mut save, frame.format)?;
         *self = next;
-        *clock = next_clock;
+        *clock = step.clock;
         *cartridge = save;
         Ok(FrameReport {
             cartridge_boot,
@@ -339,12 +343,11 @@ impl State<OpeningMusicState> {
                 work: scenes::menu::FrameEnd::OneFinished(frame.in_flight),
                 ..unfinished
             };
-            let mut ahead_clock = clock;
             let session = Session {
                 rules: frame.rules,
                 content: frame.content,
             };
-            let _ = ahead.step_report((&mut ahead_clock, ending), &session, answers)?;
+            let _ = ahead.step_report(&mut FrameStep { clock, end: ending }, &session, answers)?;
             Ok(after_screen(self, &ahead))
         } else {
             Ok(None)
