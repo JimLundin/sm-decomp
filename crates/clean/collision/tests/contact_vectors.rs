@@ -1,7 +1,7 @@
 use collision::{
     ActorUpdates, ContactConditions, ContactEdges, ContactShot, ContactTime, DoorContact,
     DoorMeeting, Interactions, ProcessingMembership, ProtectionFrames, ShotConsumption, ShotCount,
-    door_meeting, has_door_overlap, has_edge_contact, has_radii_overlap, is_wrapped_overlap,
+    door_meeting, has_edge_contact, has_radii_overlap, is_wrapped_overlap,
 };
 use serde::Deserialize;
 use std::num::Wrapping;
@@ -220,15 +220,8 @@ fn every_vector_runs() {
 fn full_word_domains_and_wrapped_large_radii() {
     let door = figure([0, 0], [u16::MAX, u16::MAX]);
     let shot = figure([0x8000, 0x8000], [u16::MAX, u16::MAX]);
-    assert!(has_door_overlap(shot, door));
-    let facts = ContactConditions {
-        actor_updates: ActorUpdates::Enabled,
-        interactions: Interactions::Enabled,
-        samus_time: ContactTime::Running,
-        enemies_time: ContactTime::Running,
-        processing_membership: ProcessingMembership::Present,
-        protection_remaining: ProtectionFrames(0),
-    };
+    let facts = open_conditions();
+    assert_eq!(door_consumer(shot, door), Some(0));
     assert_eq!(
         facts.allowed_box(DoorContact::Box(door), ShotCount(u16::MAX)),
         Some(door)
@@ -241,14 +234,41 @@ fn full_word_domains_and_wrapped_large_radii() {
         .allowed_box(DoorContact::Box(door), ShotCount(u16::MAX)),
         None
     );
-    assert!(has_door_overlap(
-        figure([0x8000, 0x8000], [0x8001, 0x8001]),
-        figure([0, 0], [0, 0])
-    ));
-    assert!(!has_door_overlap(
-        figure([0, 0], [0, 0]),
-        figure([0, 0], [0, 0])
-    ));
+    assert_eq!(
+        door_consumer(
+            figure([0x8000, 0x8000], [0x8001, 0x8001]),
+            figure([0, 0], [0, 0])
+        ),
+        Some(0)
+    );
+    assert_eq!(
+        door_consumer(figure([0, 0], [0, 0]), figure([0, 0], [0, 0])),
+        None
+    );
+}
+
+const fn open_conditions() -> ContactConditions {
+    ContactConditions {
+        actor_updates: ActorUpdates::Enabled,
+        interactions: Interactions::Enabled,
+        samus_time: ContactTime::Running,
+        enemies_time: ContactTime::Running,
+        processing_membership: ProcessingMembership::Present,
+        protection_remaining: ProtectionFrames(0),
+    }
+}
+
+fn door_consumer(shot: Hitbox, door: Hitbox) -> Option<usize> {
+    let power = ContactShot::Power {
+        figure: shot,
+        consumed: ShotConsumption::Available,
+    };
+    consumed_index(
+        open_conditions(),
+        DoorContact::Box(door),
+        ShotCount(1),
+        &[power],
+    )
 }
 
 #[test]
