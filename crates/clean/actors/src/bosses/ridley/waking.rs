@@ -8,7 +8,6 @@ use crate::bosses::ridley::getaway::GetawayContent;
 use crate::bosses::ridley::picture_program::{
     PictureProgramKind, RidleyPictureProgram, RidleyPictures,
 };
-use crate::refusal::ContentRefused;
 
 const EYE_COLOURS: usize = 3;
 const BODY_COLOURS: usize = 11;
@@ -29,7 +28,7 @@ pub struct FadeSets<T> {
     rest: Vec<T>,
 }
 
-impl<T: Copy> FadeSets<T> {
+impl<T> FadeSets<T> {
     #[must_use]
     pub fn new(sets: Vec<T>) -> Option<Self> {
         let mut colour_sets = sets.into_iter();
@@ -46,17 +45,19 @@ impl<T: Copy> FadeSets<T> {
     }
 
     #[must_use]
-    pub fn get(&self, place: u16) -> Option<T> {
+    pub fn get(&self, place: u16) -> Option<&T> {
         let Some(after_first) = place.checked_sub(1) else {
-            return Some(self.first);
+            return Some(&self.first);
         };
-        self.rest.get(usize::from(after_first)).copied()
+        self.rest.get(usize::from(after_first))
     }
 
     #[must_use]
-    pub fn last(&self) -> T {
-        let &Self { first, .. } = self;
-        self.rest.last().copied().unwrap_or(first)
+    pub fn last(&self) -> &T {
+        match self.rest.last() {
+            Some(last) => last,
+            None => &self.first,
+        }
     }
 }
 
@@ -81,14 +82,6 @@ impl RidleyContent {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(transparent)]
 pub struct RemainingTurns<const LONGEST: u16>(Bounded<u8, 0, LONGEST>);
-
-impl<const LONGEST: u16> TryFrom<u8> for RemainingTurns<LONGEST> {
-    type Error = ContentRefused;
-
-    fn try_from(runs: u8) -> Result<Self, Self::Error> {
-        Self::new(runs).ok_or(ContentRefused::RemainingTurns)
-    }
-}
 
 impl<const LONGEST: u16> RemainingTurns<LONGEST> {
     pub const FULL: Self = Self(Bounded::HIGHEST);

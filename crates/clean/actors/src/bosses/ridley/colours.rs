@@ -72,10 +72,11 @@ fn body_runs(
     body: BodyColours,
 ) -> [RidleyColourRun; 2] {
     let BodyColours(body_rows) = &body;
+    let &last_eye = content.eye_steps.last();
     [
         RidleyColourRun {
             set: RidleyColours::Body,
-            run: his_colours(owners.ridley, body, content.eye_steps.last()),
+            run: his_colours(owners.ridley, body, last_eye),
         },
         RidleyColourRun {
             set: RidleyColours::Body,
