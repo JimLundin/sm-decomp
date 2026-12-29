@@ -680,7 +680,7 @@ enum AtName {
     On,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum RowName {
     Entry,
     Show,
@@ -1028,11 +1028,18 @@ impl InvalidRestore {
                 .rows()
                 .step(next)
                 .expect("expected the continuation");
-            assert!(matches!(
-                (self.row, continuation),
-                (RowName::Choice, Step::Family(_)) | (RowName::Jump, Step::Goto(_))
-            ));
+            assert_eq!(continuation_row(continuation), Some(self.row));
             next
+        }
+    }
+}
+
+const fn continuation_row(step: &Step<DoorFamily>) -> Option<RowName> {
+    match step {
+        Step::Family(_) => Some(RowName::Choice),
+        Step::Goto(_) => Some(RowName::Jump),
+        Step::Show { .. } | Step::Signal(_) | Step::Spawn(_) | Step::Repeat { .. } | Step::End => {
+            None
         }
     }
 }

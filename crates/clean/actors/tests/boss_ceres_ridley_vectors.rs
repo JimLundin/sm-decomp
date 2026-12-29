@@ -375,10 +375,10 @@ impl Vector {
     }
 
     fn has_tail_expectation(&self) -> bool {
-        let Some(after) = &self.ridley_after else {
-            return false;
-        };
-        after.curl.is_some()
+        self.ridley_after
+            .as_ref()
+            .and_then(|after| after.curl)
+            .is_some()
     }
 
     const fn has_flight_fields(&self) -> bool {
