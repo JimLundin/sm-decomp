@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::rejected::RejectedContent;
 
-pub(super) const PLANE_COLUMNS: u16 = 512;
+pub(crate) const PLANE_COLUMNS: u16 = 512;
 const HALF_PLANE_COLUMNS: i16 = 0_i16.midpoint(PLANE_COLUMNS.cast_signed());
 const LEAST_PIECE_X: i16 = -HALF_PLANE_COLUMNS;
 const GREATEST_PIECE_X: i16 = HALF_PLANE_COLUMNS.strict_sub(1);
