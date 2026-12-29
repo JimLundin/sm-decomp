@@ -227,11 +227,10 @@ fn decode_rejects_bad_bytes() {
 
 #[test]
 fn booleans_are_refused() {
-    const BOOLEANS: [bool; 2] = [false, true];
-    for value in BOOLEANS {
-        assert_eq!(try_to_bytes(&value).ok(), None, "{value}");
-        assert_eq!(try_identity_bytes(&value).ok(), None, "{value}");
-    }
+    assert_eq!(try_to_bytes(&false).ok(), None);
+    assert_eq!(try_to_bytes(&true).ok(), None);
+    assert_eq!(try_identity_bytes(&false).ok(), None);
+    assert_eq!(try_identity_bytes(&true).ok(), None);
     for byte in [0, 1, 2] {
         assert_eq!(
             from_raw_bytes::<bool>(&[byte]),
