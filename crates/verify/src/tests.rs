@@ -110,7 +110,7 @@ fn directional_observations_preserve_sign_fraction_and_direction() {
         assert_eq!(actual[direction], TravelDistance(Wrapping(expected)));
     }
     assert_eq!(
-        directional_travel(&wram[..0x0DB9]),
+        directional_travel(wram.get(..0x0DB9).expect("a short WRAM")),
         Err(DecodeError::WramTooShort {
             source: "SAMUS_DOWN_TRAVEL_FRACTION"
         })
