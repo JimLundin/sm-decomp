@@ -1360,7 +1360,7 @@ fn contents_case(step: &ContentsStep, previous: &mut Option<Doors>) -> Result<()
     let play = PlayRecords::of(&record);
     let input = Inputs {
         contents: step.observed,
-        ..play.inputs(&record, [ColourGroup::Other; PALETTE_SLOTS])
+        ..play.inputs(&record, std::array::repeat(ColourGroup::Other))
     };
     let exports = doors.step(contents_scene(), &input, &Rules::default());
     let result = vector_file::case_result(&step.id, &contents_differences(step, &exports));

@@ -297,7 +297,7 @@ fn a_late_placement_refusal_leaves_the_entire_batch_unchanged() {
         places: Places::default(),
         screens: Screens {
             size: ScreensSize::new(1, 1).unwrap(),
-            kinds: [ScreenKind::Open; SCREEN_COUNT],
+            kinds: std::array::repeat(ScreenKind::Open),
         },
     };
     let unchanged = state.clone();
@@ -462,11 +462,15 @@ fn places() -> Places {
 fn screens() -> Screens {
     Screens {
         size: ScreensSize::new(2, 1).expect("a room of two screens"),
-        kinds: core::array::from_fn(|index| match index {
-            1 => ScreenKind::Open,
-            2 => ScreenKind::Short,
-            _ => ScreenKind::Closed,
-        }),
+        kinds: core::array::from_fn(screen_kind),
+    }
+}
+
+const fn screen_kind(index: usize) -> ScreenKind {
+    match index {
+        1 => ScreenKind::Open,
+        2 => ScreenKind::Short,
+        _ => ScreenKind::Closed,
     }
 }
 
@@ -528,7 +532,7 @@ fn ended_crumble(reaction: ReactionName) -> Running {
 }
 
 fn crumble_room(cells: [RoomCell; 2], freed: PlaceNumber, occupant: Place) -> State {
-    let mut places = Places(core::array::from_fn(|_| Place::OtherPart));
+    let mut places = Places(std::array::repeat(Place::OtherPart));
     PlaceSeed::new(freed, occupant).install(&mut places);
     State {
         cells: RoomCells::new(2, Vec::from(cells)).expect("a whole row"),

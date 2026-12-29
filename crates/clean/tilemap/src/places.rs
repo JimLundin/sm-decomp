@@ -22,12 +22,12 @@ pub(crate) struct Room<'a> {
     pub(crate) drawing: Drawing,
 }
 
-type PlaceRange = Bounded<u8, 0, 39>;
-pub const PLACE_COUNT: usize = PlaceRange::COUNT;
+const LAST_PLACE: u16 = 39;
+pub const PLACE_COUNT: usize = Bounded::<u8, 0, LAST_PLACE>::COUNT;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct PlaceNumber(PlaceRange);
+pub struct PlaceNumber(Bounded<u8, 0, LAST_PLACE>);
 
 impl PlaceNumber {
     #[must_use]
@@ -36,7 +36,7 @@ impl PlaceNumber {
             None
         } else {
             let [low, ..] = number.to_le_bytes();
-            match PlaceRange::new(low) {
+            match Bounded::<u8, 0, LAST_PLACE>::new(low) {
                 Some(place) => Some(Self(place)),
                 None => None,
             }
@@ -152,7 +152,7 @@ enum Progress {
 
 impl Default for Places {
     fn default() -> Self {
-        Self(core::array::from_fn(|_| Place::Free))
+        Self(std::array::repeat(Place::Free))
     }
 }
 

@@ -25,8 +25,6 @@ enum JumpPress {
     Absent,
 }
 
-type At = VectorPoint<u16>;
-
 #[derive(Deserialize)]
 #[serde(tag = "kind", deny_unknown_fields)]
 pub enum Authored {
@@ -82,7 +80,7 @@ pub struct DoorsRow {
 struct PlacementRow {
     key: DoorPlace,
     version: String,
-    footprint: Vec<At>,
+    footprint: Vec<VectorPoint<u16>>,
     exit: ExitRow,
 }
 
@@ -133,14 +131,14 @@ impl ExitRow {
 pub struct ArrivalRow {
     pub doorway: u16,
     pub room: String,
-    pub position: At,
+    pub position: VectorPoint<u16>,
     pub way: Heading,
 }
 
 #[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ContactRow {
-    at: At,
+    at: VectorPoint<u16>,
     block: ContactBlock,
     exit: Option<DoorwayId>,
 }
@@ -164,10 +162,10 @@ impl ContactBlock {
 #[serde(deny_unknown_fields)]
 struct ApproachRow {
     name: String,
-    position: At,
+    position: VectorPoint<u16>,
     body: Body,
     action: DoorAction,
-    radius: At,
+    radius: VectorPoint<u16>,
 }
 
 #[derive(Deserialize, PartialEq, Eq, Debug)]
@@ -201,11 +199,11 @@ struct DoorStage {
     redirect: Option<RedirectRow>,
     contacts: Option<NonEmpty<ContactRow>>,
     transition: NonEmpty<TransitionRow>,
-    seal: Option<At>,
+    seal: Option<VectorPoint<u16>>,
     save: Option<CheckpointSave>,
     fresh: Option<FreshDoors>,
     restore: Option<CheckpointRestore>,
-    unseal: Option<At>,
+    unseal: Option<VectorPoint<u16>>,
 }
 
 #[derive(Deserialize)]
@@ -225,10 +223,10 @@ struct FreshDoors {
 #[serde(deny_unknown_fields)]
 pub struct TransitionRow {
     pub approach: String,
-    pub reached: Vec<At>,
+    pub reached: Vec<VectorPoint<u16>>,
     pub doorway: Option<u16>,
     pub room: Option<String>,
-    pub position: Option<At>,
+    pub position: Option<VectorPoint<u16>>,
     pub travel: Option<Heading>,
     pub passage: Option<PassageOutcome>,
 }
@@ -283,7 +281,11 @@ pub(crate) fn world<'a>(cells: &'a RoomCells, content: &'a RoomContent) -> RoomW
     }
 }
 
-fn live_block(cells: &RoomCells, content: &RoomContent, at: At) -> Result<Block, MotionRefusal> {
+fn live_block(
+    cells: &RoomCells,
+    content: &RoomContent,
+    at: VectorPoint<u16>,
+) -> Result<Block, MotionRefusal> {
     let room = world(cells, content);
     room.inside_sample(GridCell::try_from(at.pair()).unwrap())
         .map(|met| met.block)
@@ -329,11 +331,11 @@ impl DoorsRow {
         cells
     }
 
-    fn placement_at(&self, at: At) -> Option<&PlacementRow> {
+    fn placement_at(&self, at: VectorPoint<u16>) -> Option<&PlacementRow> {
         self.placements().find(|row| row.footprint.contains(&at))
     }
 
-    fn expected_contact(&self, at: At, answer: Option<&ContactRow>) -> DoorContact {
+    fn expected_contact(&self, at: VectorPoint<u16>, answer: Option<&ContactRow>) -> DoorContact {
         match self.placement_at(at) {
             Some(door) => door.expected_contact(answer),
             None => DoorContact::NotDoor,
@@ -630,12 +632,12 @@ impl DoorRun<'_> {
         actual
     }
 
-    fn answer_at(&self, at: At) -> Option<&ContactRow> {
+    fn answer_at(&self, at: VectorPoint<u16>) -> Option<&ContactRow> {
         self.expected.iter().find(|check| check.at == at)
     }
 
     fn check_reach(&self, reach: &Reach, row: &TransitionRow, out: &mut Vec<String>) {
-        let footprint: Vec<At> = reach
+        let footprint: Vec<VectorPoint<u16>> = reach
             .cells
             .iter()
             .copied()
@@ -688,7 +690,7 @@ impl DoorRun<'_> {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct GeometryCheck {
-    at: At,
+    at: VectorPoint<u16>,
     meets: MetRow,
 }
 
@@ -787,7 +789,7 @@ impl TerrainRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct TerrainCell {
-    at: At,
+    at: VectorPoint<u16>,
     shape: ShapeNumber,
     flip: types::Flip,
 }
@@ -796,7 +798,7 @@ struct TerrainCell {
 #[serde(deny_unknown_fields)]
 struct TerrainStage {
     replace: Option<ReplaceTerrain>,
-    at: Option<At>,
+    at: Option<VectorPoint<u16>>,
     meets: MetRow,
     movement: Option<TerrainMovement>,
     save: Option<CheckpointSave>,
@@ -813,14 +815,14 @@ struct FreshTerrain {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ReplaceTerrain {
-    at: At,
+    at: VectorPoint<u16>,
     stepped: [types::Quarter; 4],
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ProbeRow {
-    at: At,
+    at: VectorPoint<u16>,
     before: BeforeMove,
     pose: TerrainPose,
     pad: Vec<PadButton>,
@@ -844,7 +846,7 @@ struct TerrainPose {
     body: Body,
     action: TerrainAction,
     facing: types::Facing,
-    radius: At,
+    radius: VectorPoint<u16>,
     turn: Option<Turn>,
     landed_from: Option<LandedFrom>,
 }
@@ -970,7 +972,7 @@ fn check_stages(
     out
 }
 impl TerrainStage {
-    fn apply(&self, room: &mut RoomCells) -> At {
+    fn apply(&self, room: &mut RoomCells) -> VectorPoint<u16> {
         match &self.replace {
             Some(replacement) => replacement.apply(room),
             None => self.at.unwrap(),
@@ -1002,7 +1004,7 @@ fn stepped(block: Block) -> Option<[[types::Quarter; 2]; 2]> {
 }
 
 impl ReplaceTerrain {
-    fn apply(&self, room: &mut RoomCells) -> At {
+    fn apply(&self, room: &mut RoomCells) -> VectorPoint<u16> {
         let [upper_left, upper_right, lower_left, lower_right] = self.stepped;
         let target = room.get(self.at.pair()).unwrap();
         let mark = terrain_mark(&target.mark).expect("expected terrain");

@@ -69,7 +69,7 @@ impl<'c> LoadTurn<'c> {
             patches: chosen.plan.patches.clone(),
             haze: haze(chosen.plan.haze, haze_colour),
             population,
-            completion: self.completion(&mut random, &reply),
+            completion: self.completion(&mut random, reply),
             palettes,
             random,
         };
@@ -88,7 +88,7 @@ impl<'c> LoadTurn<'c> {
     fn completion(
         &self,
         random: &mut RandomSequence,
-        reply: &PopulationReply,
+        reply: PopulationReply,
     ) -> Option<RoomLoadCompletion> {
         match self.load {
             RoomLoad::Passage { doorway, .. } => Some(RoomLoadCompletion {

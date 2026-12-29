@@ -155,7 +155,7 @@ impl Screens {
     }
 
     fn with_preset(size: ScreensSize, own: &[ScreenKind], preceding: Option<&Self>) -> Self {
-        let mut kinds = [ScreenKind::Closed; SCREEN_COUNT];
+        let mut kinds: [ScreenKind; SCREEN_COUNT] = std::array::repeat(ScreenKind::Closed);
         if let Some(screens) = preceding {
             kinds.copy_from_slice(&screens.kinds);
         }

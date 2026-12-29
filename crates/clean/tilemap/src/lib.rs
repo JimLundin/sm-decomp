@@ -15,8 +15,7 @@ mod screens;
 mod state;
 
 pub use crate::block_program::{
-    Becomes, Blocks, Direction, Family, NoSpawn, OwnStep, PatternCell, PatternLine, Reaction,
-    Script,
+    Becomes, Blocks, Direction, Family, OwnStep, PatternCell, PatternLine, Reaction, Script,
 };
 pub use cells::RoomCells;
 pub use content::{

@@ -6,8 +6,6 @@ use actors::door::{
 use enum_map::enum_map;
 use types::program::{Frames, Program, Step, StepIndex};
 
-type Row = Step<DoorFamily>;
-
 pub(crate) fn program() -> DoorProgram {
     let mut rows = Vec::new();
     let left = ordinary(&mut rows, DoorVariant::DoorLeft);
@@ -30,7 +28,7 @@ pub(crate) fn program() -> DoorProgram {
     .expect("the population fixture has admitted door entrances")
 }
 
-fn next_indices<const N: usize>(rows: &[Row]) -> [StepIndex; N] {
+fn next_indices<const N: usize>(rows: &[Step<DoorFamily>]) -> [StepIndex; N] {
     let start = rows.len();
     core::array::from_fn(|index| StepIndex(start.strict_add(index)))
 }
@@ -47,7 +45,7 @@ struct OrdinaryDoorEntries {
     closed: StepIndex,
 }
 
-fn ordinary(rows: &mut Vec<Row>, variant: DoorVariant) -> OrdinaryDoorEntries {
+fn ordinary(rows: &mut Vec<Step<DoorFamily>>, variant: DoorVariant) -> OrdinaryDoorEntries {
     let show = |phase| invisible(variant, phase, DoorHold::Poll(Frames::ONE));
     let [entry, _, closed, _, cue, _, _, _, _, open, _, closing, ..] = next_indices::<16>(rows);
     let [opening_1, opening_2, opening_3, opening_4] =
@@ -75,7 +73,7 @@ fn ordinary(rows: &mut Vec<Row>, variant: DoorVariant) -> OrdinaryDoorEntries {
     OrdinaryDoorEntries { entry, closed }
 }
 
-fn shaft(rows: &mut Vec<Row>, ordinary_left: StepIndex) -> StepIndex {
+fn shaft(rows: &mut Vec<Step<DoorFamily>>, ordinary_left: StepIndex) -> StepIndex {
     let [entry, wall, _] = next_indices(rows);
     rows.extend([
         choice(DoorCondition::RidleyHasFled, wall, ordinary_left),
@@ -85,7 +83,7 @@ fn shaft(rows: &mut Vec<Row>, ordinary_left: StepIndex) -> StepIndex {
     entry
 }
 
-fn ridley(rows: &mut Vec<Row>, ordinary_closed: StepIndex) -> StepIndex {
+fn ridley(rows: &mut Vec<Step<DoorFamily>>, ordinary_closed: StepIndex) -> StepIndex {
     let variant = DoorVariant::RidleyDoor;
     let [slam_1, slam_2, slam_3, slam_4] = QUARTERS.map(|quarter| slamming(variant, quarter));
     let [entry, _, _, _, _, _, locked, _] = next_indices(rows);
@@ -102,7 +100,7 @@ fn ridley(rows: &mut Vec<Row>, ordinary_closed: StepIndex) -> StepIndex {
     entry
 }
 
-fn wall(rows: &mut Vec<Row>, variant: DoorVariant) -> StepIndex {
+fn wall(rows: &mut Vec<Step<DoorFamily>>, variant: DoorVariant) -> StepIndex {
     let [entry, standing, _, unseen, _] = next_indices(rows);
     rows.extend([
         choice(DoorCondition::Getaway, standing, unseen),
@@ -114,11 +112,11 @@ fn wall(rows: &mut Vec<Row>, variant: DoorVariant) -> StepIndex {
     entry
 }
 
-fn sliding(variant: DoorVariant, phase: Phase) -> Row {
+fn sliding(variant: DoorVariant, phase: Phase) -> Step<DoorFamily> {
     invisible(variant, phase, DoorHold::Slide(Frames::ONE))
 }
 
-fn slamming(variant: DoorVariant, quarter: Quarter) -> Row {
+fn slamming(variant: DoorVariant, quarter: Quarter) -> Step<DoorFamily> {
     invisible(
         variant,
         Phase::Slamming(quarter),
@@ -126,11 +124,11 @@ fn slamming(variant: DoorVariant, quarter: Quarter) -> Row {
     )
 }
 
-fn fixed(variant: DoorVariant, phase: Phase) -> Row {
+fn fixed(variant: DoorVariant, phase: Phase) -> Step<DoorFamily> {
     invisible(variant, phase, DoorHold::Fixed(Frames::ONE))
 }
 
-fn invisible(variant: DoorVariant, phase: Phase, hold: DoorHold) -> Row {
+fn invisible(variant: DoorVariant, phase: Phase, hold: DoorHold) -> Step<DoorFamily> {
     let ridley_draw = if matches!(phase, Phase::Slammed | Phase::Locked) {
         RidleyDraw::WithRidley
     } else {
@@ -152,7 +150,7 @@ fn invisible(variant: DoorVariant, phase: Phase, hold: DoorHold) -> Row {
     }
 }
 
-const fn choice(when: DoorCondition, then: StepIndex, otherwise: StepIndex) -> Row {
+const fn choice(when: DoorCondition, then: StepIndex, otherwise: StepIndex) -> Step<DoorFamily> {
     Step::Family(DoorChoice {
         when,
         then,
