@@ -13,8 +13,7 @@ fn write(wram: &mut [u8], at: u16, value: u16) {
         .copy_from_slice(&value.to_le_bytes());
 }
 
-#[test]
-fn the_pad_and_the_cover_are_read_from_their_slots_and_hold_her() {
+fn pad_cover_wram() -> Vec<u8> {
     let mut wram = Vec::from_iter(std::iter::repeat_n(0, 0x2000));
     write(&mut wram, ID + 0x22, PAD);
     write(&mut wram, TIMER + 0x22, 29);
@@ -23,7 +22,21 @@ fn the_pad_and_the_cover_are_read_from_their_slots_and_hold_her() {
     write(&mut wram, INSTRUCTION + 0x22, 0xa295);
     write(&mut wram, HOLD + 0x22, 2);
     write(&mut wram, SPRITEMAP + 0x22, SECOND_LOOK);
-    let program = PadProgram::new(
+    write(&mut wram, ID + 0x20, COVER);
+    write(&mut wram, X + 0x20, 128);
+    write(&mut wram, Y + 0x20, 97);
+    wram
+}
+
+fn unsupported(dependency: &str) -> Outcome {
+    Outcome::Unsupported {
+        cut: None,
+        dependency: dependency.into(),
+    }
+}
+
+fn two_look_program() -> PadProgram {
+    PadProgram::new(
         PadFrame {
             look: AlternatingLook::First,
             hold: Frames::ONE,
@@ -32,18 +45,15 @@ fn the_pad_and_the_cover_are_read_from_their_slots_and_hold_her() {
             look: AlternatingLook::Second,
             hold: Frames::of::<3>(),
         }],
-    );
-    write(&mut wram, ID + 0x20, COVER);
-    write(&mut wram, X + 0x20, 128);
-    write(&mut wram, Y + 0x20, 97);
-    let held_state = Outcome::Unsupported {
-        cut: None,
-        dependency: "her lock without the Ceres pad, or the pad without her lock".into(),
-    };
-    let pad_cursor = Outcome::Unsupported {
-        cut: None,
-        dependency: "Ceres pad's imported picture".into(),
-    };
+    )
+}
+
+#[test]
+fn the_pad_and_the_cover_are_read_from_their_slots_and_hold_her() {
+    let mut wram = pad_cover_wram();
+    let program = two_look_program();
+    let held_state = unsupported("her lock without the Ceres pad, or the pad without her lock");
+    let pad_cursor = unsupported("Ceres pad's imported picture");
     assert_eq!(
         pad_and_cover(&wram, &program).err(),
         Some(held_state.clone()),
