@@ -31,7 +31,9 @@ pub enum Air {
 pub struct LandingAtmosphereCleared(pub Figure);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct UnsupportedAir;
+pub struct UnsupportedAir {
+    pub air: Air,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MissingHalfHeight(pub Figure);
@@ -86,7 +88,7 @@ impl AppearanceMoves {
         };
         match air {
             Air::Dry => Ok(Some(LandingAtmosphereCleared(figure_after))),
-            Air::Other => Err(UnsupportedAir),
+            Air::Other => Err(UnsupportedAir { air }),
         }
     }
 }
