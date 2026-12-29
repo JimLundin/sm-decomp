@@ -469,16 +469,20 @@ impl IntroReport {
             .and_then(|eyes| content.eyes[eyes.script].showing(eyes.cursor))
             .and_then(image)
             .cloned();
-        self.baby = state.baby.and_then(|baby| {
-            baby.script
-                .shown_picture(&content.baby[baby.script.script], baby.place)
-        });
-        self.caret = state.caret.and_then(|caret| {
-            caret
-                .script
-                .shown_picture(&content.caret[caret.script.script], caret.place)
-        });
+        self.baby = state.baby.and_then(|baby| baby_picture(baby, content));
+        self.caret = state.caret.and_then(|caret| caret_picture(caret, content));
     }
+}
+
+fn baby_picture(baby: Baby, content: &IntroContent) -> Option<ShownPicture> {
+    baby.script
+        .shown_picture(&content.baby[baby.script.script], baby.place)
+}
+
+fn caret_picture(caret: Caret, content: &IntroContent) -> Option<ShownPicture> {
+    caret
+        .script
+        .shown_picture(&content.caret[caret.script.script], caret.place)
 }
 
 const fn image(shows: &Shows) -> Option<&PictureName> {
