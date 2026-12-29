@@ -15,6 +15,7 @@ player = { path = "../player" }
 projectiles = { path = "../projectiles" }
 rooms = { path = "../rooms" }
 save_files = { path = "../save_files" }
+serde = { workspace = true, features = ["derive"] }
 session = { path = "../session" }
 shared_random = { path = "../shared_random" }
 sound = { path = "../sound" }
@@ -22,7 +23,6 @@ types = { path = "../types" }
 
 [dev-dependencies]
 render = { path = "../render" }
-serde = { workspace = true, features = ["derive"] }
 toml.workspace = true
 vector_file = { path = "../../vector_file" }
 

@@ -1,3 +1,4 @@
+use serde::Deserialize;
 use sound::PopulationSoundOffers;
 use types::{Hit, Hitbox, Position, WholeEnergy};
 
@@ -8,8 +9,7 @@ pub enum PopulationOpportunity {
     AfterExport,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, types::serde::Deserialize)]
-#[serde(crate = "types::serde")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum ContactGeometry {
     Available,
     Withheld,

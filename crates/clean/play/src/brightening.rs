@@ -1,10 +1,10 @@
 use core::iter::Chain;
 use core::option;
 use rooms::doors::PassageWork;
+use serde::Deserialize;
 use session::modes::WorkStart;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, types::serde::Deserialize)]
-#[serde(crate = "types::serde")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum BrighteningTurn {
     Actors,
     Fade,

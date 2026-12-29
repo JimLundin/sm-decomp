@@ -1,9 +1,9 @@
 use player::appearance::{AppearanceContent, BoostSound};
 use player::{HerPoses, PlayerContent, PlayerFrame, PlayerReport, State, Unplayed};
+use serde::Deserialize;
 use types::{Position, World};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, types::serde::Deserialize)]
-#[serde(crate = "types::serde")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum EarlyMiniMap {
     Absent,
     Present,
