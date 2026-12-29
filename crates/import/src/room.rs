@@ -249,11 +249,7 @@ impl Rooms {
         let mut addresses = AddressMap::default();
         let rooms = map
             .iter()
-            .map(|room| {
-                let decoded = decode(rom, room.key)?;
-                addresses.record_room(room.id, &decoded);
-                Ok(decoded)
-            })
+            .map(|room| decode_recorded(rom, room, &mut addresses))
             .collect::<Result<Vec<Room>, Refused>>()?;
         Ok(LoadedRooms {
             rooms: Self { map, rooms },
@@ -270,6 +266,16 @@ impl Rooms {
     pub fn get(&self, id: RoomId) -> Option<&Room> {
         self.rooms.get(usize::from(id.0))
     }
+}
+
+fn decode_recorded(
+    rom: Lorom<'_>,
+    mapped: MappedRoom,
+    addresses: &mut AddressMap,
+) -> Result<Room, Refused> {
+    let decoded = decode(rom, mapped.key)?;
+    addresses.record_room(mapped.id, &decoded);
+    Ok(decoded)
 }
 
 struct Cursor {

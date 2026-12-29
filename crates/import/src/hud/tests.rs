@@ -22,14 +22,13 @@ fn look(number: u16, flip: Flip) -> Look {
     }
 }
 
+const fn alternating_flip(k: u16) -> Flip {
+    if k % 2 == 1 { Flip::Across } else { Flip::None }
+}
+
 fn run(first: u16, count: u16) -> Vec<u16> {
     (0..count)
-        .map(|k| {
-            tilemap_word(
-                first.wrapping_add(k),
-                if k % 2 == 1 { Flip::Across } else { Flip::None },
-            )
-        })
+        .map(|k| tilemap_word(first.wrapping_add(k), alternating_flip(k)))
         .collect()
 }
 

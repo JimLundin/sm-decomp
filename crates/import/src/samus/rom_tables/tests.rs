@@ -1,7 +1,7 @@
 use super::{
     DEFINITION_BYTES, MovementType, POSE_COUNT, PoseDefinition, PoseId, Why, decode_poses,
 };
-use crate::samus::rom_tables::records::{PoseFacing, Shot};
+use crate::samus::rom_tables::records::{PoseFacing, Poses, Shot};
 use types::weapons::FiringDirection;
 
 #[test]
@@ -170,6 +170,10 @@ fn definition_with(offset: usize, byte: u8) -> [u8; DEFINITION_BYTES] {
     std::array::from_fn(|index| if index == offset { byte } else { 0 })
 }
 
+fn is_forward(poses: &Poses, number: u16) -> bool {
+    poses.get(PoseId(number)).map(|pose| pose.facing) == Some(PoseFacing::Forward)
+}
+
 #[test]
 #[ignore = "requires the player's ROM"]
 fn the_pose_table_decodes_as_the_bank_log_says() {
@@ -214,9 +218,7 @@ fn the_pose_table_decodes_as_the_bank_log_says() {
         })
     );
     let forward = (0..0xFD_u16)
-        .filter(|&number| {
-            poses.get(PoseId(number)).map(|pose| pose.facing) == Some(PoseFacing::Forward)
-        })
+        .filter(|&number| is_forward(&poses, number))
         .collect::<Vec<u16>>();
     assert_eq!(forward, [0, 0x9B]);
 }

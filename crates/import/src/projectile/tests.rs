@@ -482,19 +482,18 @@ fn owned_content_validation_checks_references_and_complete_pose_coverage() {
     );
 }
 
+fn has_twin(entry: &map::Entry) -> bool {
+    map::MAP
+        .iter()
+        .any(|other| other.id != entry.id && other.key == entry.key)
+}
+
 #[test]
 fn impact_has_no_trail_selector_and_one_pose_cannot_have_two_muzzle_heights() {
     let mut image = fixture();
     put_word(&mut image, 0x93, 0x9406, u16::MAX);
     assert_eq!(import(Lorom::new(&image)).err(), None);
-    let duplicate = map::MAP
-        .iter()
-        .find(|entry| {
-            map::MAP
-                .iter()
-                .any(|other| other.id != entry.id && other.key == entry.key)
-        })
-        .unwrap();
+    let duplicate = map::MAP.iter().find(|entry| has_twin(entry)).unwrap();
     put(
         &mut image,
         0x91,

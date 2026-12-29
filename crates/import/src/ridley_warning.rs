@@ -468,6 +468,10 @@ fn place(dest: u16) -> Option<Place> {
     }
 }
 
+fn is_front_in(cell: Cell, palette: PaletteRow) -> bool {
+    cell.priority == data::assets::art::BackgroundPriority::Front && cell.palette == palette
+}
+
 fn caption(
     read: Reader<'_>,
     dest: u16,
@@ -483,9 +487,7 @@ fn caption(
             .iter()
             .map(|&word| cell(u16::from_le_bytes(word)))
             .collect();
-        if cells.iter().all(|cell| {
-            cell.priority == data::assets::art::BackgroundPriority::Front && cell.palette == palette
-        }) {
+        if cells.iter().all(|&cell| is_front_in(cell, palette)) {
             Ok(Line { first, cells })
         } else {
             Err(read.refused(Why::Layout))
