@@ -134,7 +134,13 @@ fn opportunity(previous: &FrameRecord, frame: &FrameRecord) -> Result<Opportunit
             Presentation::Prepare(view(frame)?)
         }
         (PriorWork::Runs, CutEnd::Finished, FightVisibility::Hidden) => Presentation::Hidden,
-        (PriorWork::Waits, CutEnd::Finished, _) if !finished(previous) => Presentation::Publish,
+        (PriorWork::Waits, CutEnd::Finished, _) => {
+            if finished(previous) {
+                Presentation::Hold
+            } else {
+                Presentation::Publish
+            }
+        }
         _ => Presentation::Hold,
     };
     Ok(Opportunity { work, drawing })
@@ -235,10 +241,10 @@ impl Inputs {
         let input = self.tape.at(cut)?;
         let contact = |candidates: &[projectiles::MissileCandidate]| {
             let work = input.work.as_ref()?;
-            let shot = candidates.first()?;
+            let &shot = candidates.first()?;
             match work.target {
-                Target::Enduring if shot.whole_x.cast_signed() < 84 => Some(shot.slot),
-                Target::Enduring | Target::Inactive => None,
+                Target::Enduring => enduring_contact(shot),
+                Target::Inactive => None,
             }
         };
         let turn = input.work.as_ref().map(|work| Turn {
@@ -410,4 +416,12 @@ fn cannon(
         ShotPermission::Held
     };
     Ok(CannonReading { update, eligible })
+}
+
+const fn enduring_contact(shot: projectiles::MissileCandidate) -> Option<projectiles::ShotSlot> {
+    if shot.whole_x.cast_signed() < 84 {
+        Some(shot.slot)
+    } else {
+        None
+    }
 }

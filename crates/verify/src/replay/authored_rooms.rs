@@ -46,11 +46,19 @@ fn case<T: DeserializeOwned>(id: &str) -> T {
     let rows: Vectors<Row<T>> = toml::from_str(VECTORS).unwrap();
     rows.vector
         .into_iter()
-        .find_map(|row| match row {
-            Row::Shaped(named) if named.id == id => Some(named.case),
-            Row::Shaped(_) | Row::Other(_) => None,
-        })
+        .filter_map(Row::shaped)
+        .find(|named| named.id == id)
         .unwrap()
+        .case
+}
+
+impl<T> Row<T> {
+    fn shaped(self) -> Option<Named<T>> {
+        match self {
+            Self::Shaped(named) => Some(named),
+            Self::Other(_) => None,
+        }
+    }
 }
 
 fn assets() -> data::assets::Content {

@@ -75,15 +75,26 @@ impl VerticalMotion {
         );
         let turning = matches!(action, Action::Turning(Turn::Jump | Turn::Fall));
         match word(wram, source::SAMUS_Y_DIR)? {
-            0 if airborne || (turning && magnitude != ZERO) => {
-                Ok(Self::new(Phase::Moonfall, -magnitude))
-            }
-            0 => Ok(Self::new(Phase::Ground, -magnitude)),
+            0 => Ok(if airborne || (turning && magnitude != ZERO) {
+                Self::new(Phase::Moonfall, -magnitude)
+            } else {
+                Self::new(Phase::Ground, -magnitude)
+            }),
             1 => Ok(Self::new(Phase::Rising, -magnitude)),
-            2 if airborne || turning => Ok(Self::new(Phase::Falling, magnitude)),
-            2 if magnitude == ZERO => Ok(Self::new(Phase::GroundFalling, ZERO)),
-            2 => Ok(Self::new(Phase::Ground, magnitude)),
+            2 => Ok(if airborne || turning {
+                Self::new(Phase::Falling, magnitude)
+            } else {
+                Self::settling(magnitude)
+            }),
             _ => Err(data_failure(None, "movement vertical phase")),
+        }
+    }
+
+    fn settling(magnitude: Fixed) -> Self {
+        if magnitude == ZERO {
+            Self::new(Phase::GroundFalling, ZERO)
+        } else {
+            Self::new(Phase::Ground, magnitude)
         }
     }
 
