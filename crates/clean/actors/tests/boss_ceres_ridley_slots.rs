@@ -56,8 +56,8 @@ use actors::warning::state::{WarningPhase, WarningState, WarningTypingProgress};
 use actors::warning::text::{WarningEnglishCell, WarningEnglishProgram, WarningTerminalRest};
 use actors::warning::{WarningInputs, WarningStroke, WarningTurnMode, step_warning};
 use actors::{
-    ActorFamily, Population, PopulationEntry, PopulationFrame, PopulationScope,
-    SupplementaryActors, answer_population, take_population_turn,
+    ActorFamily, Population, PopulationEntry, PopulationFrame, PopulationPlacement,
+    PopulationScope, SupplementaryActors, answer_population, take_population_turn,
 };
 use enum_map::enum_map;
 use render::budget::Placing;
@@ -663,12 +663,13 @@ fn check_warning_arrival(
     }
 }
 
-#[test]
-fn a_mixed_population_combines_starting_boxes_only_on_an_ordinary_room_turn() {
-    let shutter = Pair {
-        x: Wrapping(0x80),
-        ..PLACE
-    };
+const MIXED_SHUTTER: Pair<Px> = Pair {
+    x: Wrapping(0x80),
+    ..PLACE
+};
+
+fn mixed_population() -> PopulationPlacement {
+    let shutter = MIXED_SHUTTER;
     let entries = Population {
         entries: Vec::from([
             PopulationEntry {
@@ -684,6 +685,33 @@ fn a_mixed_population_combines_starting_boxes_only_on_an_ordinary_room_turn() {
     };
     let (placed, _) = answer_population(&entries, CALM, &colour_sets(), &door_fixture::reference())
         .expect("a door and a Shutter are admitted");
+    placed
+}
+
+fn check_room_turn(room: &PopulationFrame, placed: &PopulationPlacement) {
+    assert_eq!(room.station.turns.len(), 1);
+    assert_eq!(room.station.blocking.len(), 1);
+    assert_eq!(
+        room.blocking
+            .iter()
+            .map(|box_| box_.centre)
+            .collect::<Vec<_>>(),
+        [PLACE, MIXED_SHUTTER]
+    );
+    assert_eq!(
+        room.sound_offers.turns,
+        [EffectOffer::new(
+            CueId::Door,
+            EffectOccasion::ShutterOpening
+        )]
+    );
+    assert_eq!(room.supplementary.as_ref().unwrap().blocking(), []);
+    assert_eq!(placed.supplementary.blocking().len(), 1);
+}
+
+#[test]
+fn a_mixed_population_combines_starting_boxes_only_on_an_ordinary_room_turn() {
+    let placed = mixed_population();
     let ordinary = FrameStart {
         presence: HerPresence::InTheRoom,
         ..start()
@@ -701,24 +729,7 @@ fn a_mixed_population_combines_starting_boxes_only_on_an_ordinary_room_turn() {
     };
 
     let room = run(&ordinary, PopulationScope::Room);
-    assert_eq!(room.station.turns.len(), 1);
-    assert_eq!(room.station.blocking.len(), 1);
-    assert_eq!(
-        room.blocking
-            .iter()
-            .map(|box_| box_.centre)
-            .collect::<Vec<_>>(),
-        [PLACE, shutter]
-    );
-    assert_eq!(
-        room.sound_offers.turns,
-        [EffectOffer::new(
-            CueId::Door,
-            EffectOccasion::ShutterOpening
-        )]
-    );
-    assert_eq!(room.supplementary.unwrap().blocking(), []);
-    assert_eq!(placed.supplementary.blocking().len(), 1);
+    check_room_turn(&room, &placed);
 
     let during_passage = run(&passage, PopulationScope::Room);
     assert_eq!(during_passage.blocking, during_passage.station.blocking);
@@ -799,10 +810,14 @@ fn the_warning_takes_his_slot_and_its_turn_and_keeps_the_others() {
     };
     let frame = isolated_room_turn(&actors, &start(), inputs, &Rules::default()).unwrap();
     assert_eq!(turns(&frame), ascending(3));
+    check_warning_roster(&frame, &returned, next);
+}
+
+fn check_warning_roster(frame: &PopulationFrame, returned: &CeresRidley, next: WarningState) {
     let current_actors = &frame.actors;
     assert_eq!(current_actors.warning(), Some(next));
     assert_eq!(current_actors.ridley(), None);
-    assert_eq!(current_actors.last_ridley(), Some(&returned));
+    assert_eq!(current_actors.last_ridley(), Some(returned));
     assert_eq!(
         frame.station.colours().cloned().collect::<Vec<_>>(),
         [ShownColours::Glow]
@@ -892,10 +907,12 @@ fn a_restored_roster_continues_as_the_saved_one_would() {
     }
 }
 
-#[test]
-fn a_saved_roster_the_slots_cannot_hold_is_refused() {
-    let vents = |count: usize| vec![RoomActor::Vent(VENT); count];
-    let refused = [
+fn vents(count: usize) -> Vec<RoomActor> {
+    vec![RoomActor::Vent(VENT); count]
+}
+
+fn overfull_rosters() -> [SavedRoster; 4] {
+    [
         SavedRoster {
             head: Some(HeadActor::Lights),
             rest: vents(STATION_SLOTS),
@@ -915,17 +932,10 @@ fn a_saved_roster_the_slots_cannot_hold_is_refused() {
             }),
             rest: Vec::new(),
         },
-    ];
-    for roster in refused {
-        let saved = toml::to_string(&roster).unwrap();
-        assert_eq!(
-            toml::from_str::<StationActors>(&saved)
-                .ok()
-                .map(|actors| actors.occupied().count()),
-            None,
-            "{roster:?}"
-        );
-    }
+    ]
+}
+
+fn check_full_rosters() {
     let admitted = [
         SavedRoster {
             head: Some(HeadActor::Lights),
@@ -941,6 +951,21 @@ fn a_saved_roster_the_slots_cannot_hold_is_refused() {
         let restored: StationActors = toml::from_str(&saved).unwrap();
         assert_eq!(restored.occupied().count(), STATION_SLOTS, "{roster:?}");
     }
+}
+
+#[test]
+fn a_saved_roster_the_slots_cannot_hold_is_refused() {
+    for roster in overfull_rosters() {
+        let saved = toml::to_string(&roster).unwrap();
+        assert_eq!(
+            toml::from_str::<StationActors>(&saved)
+                .ok()
+                .map(|actors| actors.occupied().count()),
+            None,
+            "{roster:?}"
+        );
+    }
+    check_full_rosters();
     for incompatible in [
         "head = \"Door\"\nrest = []\n",
         "rest = [\"Ridley\"]\n",
@@ -1172,6 +1197,11 @@ const VENT_CLOCKS: [VentClockExpectation; 4] = [
 #[test]
 fn mounted_vent_pictures_use_the_actual_slot_and_visits() {
     let content = vent_fixture::vent_content();
+    let actors = mounted_station(&content);
+    check_mounted_pictures(actors, &content);
+}
+
+fn mounted_station(content: &VentContent) -> StationActors {
     let puff = Vent {
         phase: VentPhase::Playing(
             content
@@ -1191,7 +1221,7 @@ fn mounted_vent_pictures_use_the_actual_slot_and_visits() {
     };
     let outside = at_x(900);
     let clipped = at_x(300);
-    let mut actors = StationActors::new(Vec::from([
+    StationActors::new(Vec::from([
         head(&overlay()),
         StationActor::Room(RoomActor::Vent(puff)),
         shaking_vent(MountedVent::new(outside), 1),
@@ -1200,7 +1230,57 @@ fn mounted_vent_pictures_use_the_actual_slot_and_visits() {
         shaking_vent(MountedVent::new(clipped), 1),
         shaking_vent(MOUNTED, 1),
     ]))
-    .unwrap();
+    .unwrap()
+}
+
+fn check_vent_clocks(placed_actors: &mut StationActors, refresh: ActorShake) {
+    for VentClockExpectation {
+        clock_frame,
+        count,
+        without_refresh,
+        with_refresh,
+    } in VENT_CLOCKS
+    {
+        let shake = match refresh {
+            ActorShake::Unasked => without_refresh,
+            ActorShake::Asked => with_refresh,
+        };
+        let clock = placed_actors
+            .mounted_vent_mut(slot(clock_frame))
+            .unwrap()
+            .clock;
+        assert_eq!((clock.count, clock.shake), (count, shake));
+    }
+}
+
+fn slot_four_style(at: Slot) -> VentDrawStyle {
+    assert_eq!(at, slot(4));
+    VentDrawStyle {
+        depth: SpriteActorDepth::new(1).unwrap(),
+        rank: SpriteRank::of::<0>(),
+        colour_row: SpriteColourRow::FIRST,
+        art_base: SpriteArtBase::ZERO,
+        placing: Placing::Wrapping,
+        clip: SpriteClip::Wraps,
+    }
+}
+
+fn invalid_turns(turns: &[ActorTurn]) -> [Vec<ActorTurn>; 2] {
+    let incomplete: Vec<ActorTurn> = turns
+        .iter()
+        .filter(|turn| turn.at != slot(4))
+        .cloned()
+        .collect();
+    let duplicate = incomplete
+        .iter()
+        .find(|turn| turn.at == slot(2))
+        .unwrap()
+        .clone();
+    let duplicated = incomplete.iter().cloned().chain([duplicate]).collect();
+    [incomplete, duplicated]
+}
+
+fn check_mounted_pictures(mut actors: StationActors, content: &VentContent) {
     let mut frame = advance(&mut actors, &start());
     let overlay = (frame.overlay.unwrap(), 0);
     let draw_camera = Pair {
@@ -1212,27 +1292,9 @@ fn mounted_vent_pictures_use_the_actual_slot_and_visits() {
         draw: DrawView(draw_camera.into()),
         refresh: ActorShake::Unasked,
     };
-    let style = |at| {
-        assert_eq!(at, slot(4));
-        VentDrawStyle {
-            depth: SpriteActorDepth::new(1).unwrap(),
-            rank: SpriteRank::of::<0>(),
-            colour_row: SpriteColourRow::FIRST,
-            art_base: SpriteArtBase::ZERO,
-            placing: Placing::Wrapping,
-            clip: SpriteClip::Wraps,
-        }
-    };
-    let drawing = (view, (&content, style));
-    let mut incomplete = frame.station.turns.clone();
-    incomplete.retain(|turn| turn.at != slot(4));
-    let duplicate = incomplete
-        .iter()
-        .find(|turn| turn.at == slot(2))
-        .unwrap()
-        .clone();
-    let duplicated = incomplete.iter().cloned().chain([duplicate]).collect();
-    for invalid in [incomplete, duplicated] {
+    let style = slot_four_style;
+    let drawing = (view, (content, style));
+    for invalid in invalid_turns(&frame.station.turns) {
         assert_eq!(
             ActorPictures::resolve(&mut frame.actors, overlay, &invalid, drawing),
             None
@@ -1245,7 +1307,7 @@ fn mounted_vent_pictures_use_the_actual_slot_and_visits() {
             &mut placed_actors,
             overlay,
             &frame.station.turns,
-            (ShaftDrawViews { refresh, ..view }, (&content, style)),
+            (ShaftDrawViews { refresh, ..view }, (content, style)),
         )
         .unwrap();
         let [(at, picture)] = pictures
@@ -1253,23 +1315,7 @@ fn mounted_vent_pictures_use_the_actual_slot_and_visits() {
             .as_array::<1>()
             .expect("one visible mounted vent");
         assert_eq!((*at, picture.place.x), (slot(4), 201));
-        for VentClockExpectation {
-            clock_frame,
-            count,
-            without_refresh,
-            with_refresh,
-        } in VENT_CLOCKS
-        {
-            let shake = match refresh {
-                ActorShake::Unasked => without_refresh,
-                ActorShake::Asked => with_refresh,
-            };
-            let clock = placed_actors
-                .mounted_vent_mut(slot(clock_frame))
-                .unwrap()
-                .clock;
-            assert_eq!((clock.count, clock.shake), (count, shake));
-        }
+        check_vent_clocks(&mut placed_actors, refresh);
     }
 }
 
@@ -1295,16 +1341,7 @@ fn door_before_opening(program: &DoorProgram) -> StationActor {
     }))
 }
 
-#[test]
-fn shaft_and_door_offers_precede_shutter_even_when_the_burst_is_culled() {
-    let content = ShaftTurnContent::reference();
-    let (placed, _) = answer_population(
-        &population([ActorFamily::Shutter]),
-        CALM,
-        &colour_sets(),
-        &content.doors,
-    )
-    .unwrap();
+fn rumbling_shaft(doors: &DoorProgram) -> StationActors {
     let placed_overlay = place_shaft_overlay(Stage::Escape, PLACE).overlay;
     let overlay = ShaftOverlay {
         phase: ShaftOverlayPhase::Rumbling {
@@ -1314,15 +1351,51 @@ fn shaft_and_door_offers_precede_shutter_even_when_the_burst_is_culled() {
         },
         ..placed_overlay
     };
-    let actors = StationActors::new(Vec::from([
+    StationActors::new(Vec::from([
         head(&HeadActor::Overlay(overlay)),
-        door_before_opening(&content.doors),
+        door_before_opening(doors),
     ]))
-    .unwrap();
-    let ordinary = FrameStart {
+    .unwrap()
+}
+
+fn in_the_room() -> FrameStart {
+    FrameStart {
         presence: HerPresence::InTheRoom,
         ..start()
-    };
+    }
+}
+
+fn placed_shutter(doors: &DoorProgram) -> PopulationPlacement {
+    let (placed, _) = answer_population(
+        &population([ActorFamily::Shutter]),
+        CALM,
+        &colour_sets(),
+        doors,
+    )
+    .unwrap();
+    placed
+}
+
+fn check_culled_burst(room: &PopulationFrame) {
+    let burst = room.overlay.and_then(|shown| shown.burst).unwrap();
+    assert_eq!(burst.particle, RumbleParticle::Smoke);
+    let clips: EffectClips = enum_map! { _ => EffectClip::showing((FigureId(0), Frames::ONE), []) };
+    let mut particles = EffectSlots::default();
+    particles.accept([Burst {
+        kind: BurstKind::Smoke,
+        centre: burst.centre.into(),
+    }]);
+    assert_ne!(particles.places().iter().position(Option::is_some), None);
+    particles.advance(PreScrollView(RoomPoint { x: 0x400, y: 0x400 }), &clips);
+    assert_eq!(particles.places().iter().position(Option::is_some), None);
+}
+
+#[test]
+fn shaft_and_door_offers_precede_shutter_even_when_the_burst_is_culled() {
+    let content = ShaftTurnContent::reference();
+    let placed = placed_shutter(&content.doors);
+    let actors = rumbling_shaft(&content.doors);
+    let ordinary = in_the_room();
     let shaft = EffectOffer::usual(CueId::ShaftExplosion);
     let door = EffectOffer::usual(CueId::Door);
     let shutter = EffectOffer::new(CueId::Door, EffectOccasion::ShutterOpening);
@@ -1339,17 +1412,7 @@ fn shaft_and_door_offers_precede_shutter_even_when_the_burst_is_culled() {
     assert_eq!(room.sound_offers.turns, [shaft, door, shutter]);
     assert_eq!(room.station.door_runs()[0].sounds, [door]);
 
-    let burst = room.overlay.and_then(|shown| shown.burst).unwrap();
-    assert_eq!(burst.particle, RumbleParticle::Smoke);
-    let clips: EffectClips = enum_map! { _ => EffectClip::showing((FigureId(0), Frames::ONE), []) };
-    let mut particles = EffectSlots::default();
-    particles.accept([Burst {
-        kind: BurstKind::Smoke,
-        centre: burst.centre.into(),
-    }]);
-    assert_ne!(particles.places().iter().position(Option::is_some), None);
-    particles.advance(PreScrollView(RoomPoint { x: 0x400, y: 0x400 }), &clips);
-    assert_eq!(particles.places().iter().position(Option::is_some), None);
+    check_culled_burst(&room);
     assert_eq!(room.sound_offers.turns, [shaft, door, shutter]);
 
     let passage = start();
@@ -1373,17 +1436,7 @@ struct RidleyOfferCase {
     opportunity: RoomLayerOrder,
 }
 
-#[test]
-fn ridley_offers_the_roar_or_swish_before_the_babys_cry() {
-    let content = content();
-    let baby = Baby {
-        cursor: Some(Cursor {
-            at: At::On(BabyFigure::Fidget(7).step(&content.baby_program).unwrap()),
-            hold: Frames::ONE,
-            counter: None,
-        }),
-        position: None,
-    };
+fn moving_ridleys(baby: Baby) -> [CeresRidley; 2] {
     let roaring = CeresRidley {
         phase: RidleyPhase::Roaring {
             wait: RoarWait::FULL,
@@ -1415,9 +1468,61 @@ fn ridley_offers_the_roar_or_swish_before_the_babys_cry() {
         baby,
         ..ridley()
     };
+    [roaring, flying]
+}
 
-    let rules = Rules::default();
+fn check_offer_case(case: &RidleyOfferCase, baby: Baby, content: &RidleyContent, rules: &Rules) {
+    let &RidleyOfferCase {
+        boss,
+        turn_cue,
+        opportunity,
+    } = case;
     let cry = EffectOffer::usual(CueId::CeresBabyCry);
+    let with_baby = CeresRidley { baby, ..boss };
+    let run = ridley_run(&with_baby, content, rules);
+    assert_eq!(
+        run.sounds.as_slice(),
+        turn_cue.map(EffectOffer::usual).as_slice()
+    );
+    assert_eq!(run.baby_picture_sound(), Some((opportunity, cry)));
+    assert_ne!(run.colours, None, "the run names its colours");
+
+    let actors = StationActors::new(roster(Some(head(&HeadActor::Ridley(with_baby))), 0)).unwrap();
+    let fixture = ShaftTurnContent::reference();
+    let inputs = fixture.inputs(&actors, Some(&run), Stage::Escape);
+    let frame = isolated_room_turn(&actors, &start(), inputs, rules).unwrap();
+    let turn_cry = if opportunity == RoomLayerOrder::Before {
+        Some(cry)
+    } else {
+        None
+    };
+    let turn = turn_cue.map(EffectOffer::usual).into_iter().chain(turn_cry);
+    assert_eq!(
+        frame.sound_offers.turns,
+        turn.collect::<Vec<_>>(),
+        "the turn offers its cue and cry"
+    );
+    let picture = if opportunity == RoomLayerOrder::After {
+        Some(cry)
+    } else {
+        None
+    };
+    assert_eq!(frame.sound_offers.picture.as_slice(), picture.as_slice());
+}
+
+#[test]
+fn ridley_offers_the_roar_or_swish_before_the_babys_cry() {
+    let content = content();
+    let baby = Baby {
+        cursor: Some(Cursor {
+            at: At::On(BabyFigure::Fidget(7).step(&content.baby_program).unwrap()),
+            hold: Frames::ONE,
+            counter: None,
+        }),
+        position: None,
+    };
+    let [roaring, flying] = moving_ridleys(baby);
+    let rules = Rules::default();
     let cases = [
         RidleyOfferCase {
             boss: ridley(),
@@ -1435,65 +1540,13 @@ fn ridley_offers_the_roar_or_swish_before_the_babys_cry() {
             opportunity: RoomLayerOrder::After,
         },
     ];
-    for RidleyOfferCase {
-        boss,
-        turn_cue,
-        opportunity,
-    } in cases
-    {
-        let with_baby = CeresRidley { baby, ..boss };
-        let run = ridley_run(&with_baby, &content, &rules);
-        assert_eq!(
-            run.sounds.as_slice(),
-            turn_cue.map(EffectOffer::usual).as_slice()
-        );
-        assert_eq!(run.baby_picture_sound(), Some((opportunity, cry)));
-        assert_ne!(run.colours, None, "the run names its colours");
-
-        let actors =
-            StationActors::new(roster(Some(head(&HeadActor::Ridley(with_baby))), 0)).unwrap();
-        let fixture = ShaftTurnContent::reference();
-        let inputs = fixture.inputs(&actors, Some(&run), Stage::Escape);
-        let frame = isolated_room_turn(&actors, &start(), inputs, &rules).unwrap();
-        let turn_cry = if opportunity == RoomLayerOrder::Before {
-            Some(cry)
-        } else {
-            None
-        };
-        let turn = turn_cue.map(EffectOffer::usual).into_iter().chain(turn_cry);
-        assert_eq!(
-            frame.sound_offers.turns,
-            turn.collect::<Vec<_>>(),
-            "the turn offers its cue and cry"
-        );
-        let picture = if opportunity == RoomLayerOrder::After {
-            Some(cry)
-        } else {
-            None
-        };
-        assert_eq!(frame.sound_offers.picture.as_slice(), picture.as_slice());
+    for case in cases {
+        check_offer_case(&case, baby, &content, &rules);
     }
 }
 
-#[test]
-fn an_audible_warning_cell_offers_once_in_its_roster_turn() {
-    let warning = WarningState {
-        phase: WarningPhase::Typing(WarningTypingProgress::Running(clip::START)),
-        ..WarningState::ready()
-    };
-    let returned = CeresRidley {
-        phase: RidleyPhase::Getaway(GetawayState::WarningReady),
-        ..ridley()
-    };
-    let actors = StationActors::new(roster(
-        Some(head(&HeadActor::Warning {
-            state: warning,
-            last: returned,
-        })),
-        0,
-    ))
-    .unwrap();
-    let english = WarningEnglishProgram {
+fn english_cell() -> WarningEnglishProgram {
+    WarningEnglishProgram {
         cells: Program(Vec::from([
             clip::show(
                 WarningEnglishCell::Letter {
@@ -1508,19 +1561,49 @@ fn an_audible_warning_cell_offers_once_in_its_roster_turn() {
             Step::End,
         ])),
         terminal_rest: WarningTerminalRest::new(0).unwrap(),
+    }
+}
+
+fn warning_roster(warning: WarningState) -> StationActors {
+    let returned = CeresRidley {
+        phase: RidleyPhase::Getaway(GetawayState::WarningReady),
+        ..ridley()
     };
-    let words = WarningContent::<u8> {
-        schedule: &[],
-        heading: &[],
-        subtitle: None,
-        english: &english,
-        glow_palettes: &std::array::repeat(std::array::repeat(Colour::BLACK)),
+    StationActors::new(roster(
+        Some(head(&HeadActor::Warning {
+            state: warning,
+            last: returned,
+        })),
+        0,
+    ))
+    .unwrap()
+}
+
+fn check_stroke_turn(actors: &StationActors, next: WarningState, stroke: Option<EffectOffer>) {
+    let content = ShaftTurnContent::reference();
+    let turns = TurnInputs {
+        warning: Some(WarningTurn {
+            state: next,
+            defeat: None,
+            glow: WarningGlowUpdate::Keep,
+            sound: stroke,
+        }),
+        ..content.escape_inputs(actors)
     };
+    let frame = isolated_room_turn(actors, &start(), turns, &Rules::default()).unwrap();
+    assert_eq!(frame.actors.warning(), Some(next));
+    assert_eq!(
+        frame.sound_offers.turns,
+        [EffectOffer::usual(CueId::WarningStroke)]
+    );
+}
+
+fn held_warning() -> WarningInputs {
     let colours = WarningColourPair {
         slot_one: Colour::BLACK,
         slot_three: Colour::BLACK,
     };
-    let waiting = WarningInputs {
+    WarningInputs {
         mode: WarningTurnMode::Held,
         finished: GameFrames(1),
         fade_steps: FadeSteps::NONE,
@@ -1529,7 +1612,25 @@ fn an_audible_warning_cell_offers_once_in_its_roster_turn() {
             palette_zero: colours,
             palette_one: colours,
         },
+    }
+}
+
+#[test]
+fn an_audible_warning_cell_offers_once_in_its_roster_turn() {
+    let warning = WarningState {
+        phase: WarningPhase::Typing(WarningTypingProgress::Running(clip::START)),
+        ..WarningState::ready()
     };
+    let actors = warning_roster(warning);
+    let english = english_cell();
+    let words = WarningContent::<u8> {
+        schedule: &[],
+        heading: &[],
+        subtitle: None,
+        english: &english,
+        glow_palettes: &std::array::repeat(std::array::repeat(Colour::BLACK)),
+    };
+    let waiting = held_warning();
     let mut next = warning;
     let held = step_warning(&mut next, waiting, &words);
     assert_eq!(held.stroke, None);
@@ -1541,22 +1642,7 @@ fn an_audible_warning_cell_offers_once_in_its_roster_turn() {
     };
     let typed = step_warning(&mut next, playing, &words);
     assert_eq!(typed.picture.text().count(), 1);
-    let content = ShaftTurnContent::reference();
-    let turns = TurnInputs {
-        warning: Some(WarningTurn {
-            state: next,
-            defeat: None,
-            glow: WarningGlowUpdate::Keep,
-            sound: typed.stroke,
-        }),
-        ..content.escape_inputs(&actors)
-    };
-    let frame = isolated_room_turn(&actors, &start(), turns, &Rules::default()).unwrap();
-    assert_eq!(frame.actors.warning(), Some(next));
-    assert_eq!(
-        frame.sound_offers.turns,
-        [EffectOffer::usual(CueId::WarningStroke)]
-    );
+    check_stroke_turn(&actors, next, typed.stroke);
     let holding = step_warning(&mut next, playing, &words);
     assert_eq!(holding.stroke, None);
     assert_eq!(holding.picture.text().count(), 0);
