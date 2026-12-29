@@ -128,7 +128,7 @@ impl BabyProgram {
         let next = ran.after.and_then(|cursor| self.rows().showing(cursor));
         let expected = expected_entrance(from, random);
         matches!(next, Some(show) if show.figure == expected.figure)
-            && expected.arrival.has_matching_signals(signals(ran.handed))
+            && expected.arrival.has_matching_signals(&signals(ran.handed))
     }
 
     fn play(&self, cursor: Cursor, random: u16) -> program::Ran<'_, BabyFamily> {
@@ -144,18 +144,19 @@ const fn is_baby_step(row: &Step<BabyFamily>) -> bool {
 }
 
 fn has_valid_rows(rows: &Program<BabyFamily>) -> bool {
-    let allowed = rows.steps().iter().all(is_baby_step);
-    let choices = rows
-        .steps()
-        .iter()
-        .filter(|row| matches!(row, Step::Family(_)))
-        .count();
-    let shows = rows
-        .steps()
-        .iter()
-        .filter(|row| matches!(row, Step::Show { .. }))
-        .count();
-    allowed && choices == 1 && shows == BABY_SHOWS
+    rows.steps().iter().all(is_baby_step)
+        && rows
+            .steps()
+            .iter()
+            .filter(|row| matches!(row, Step::Family(_)))
+            .count()
+            == 1
+        && rows
+            .steps()
+            .iter()
+            .filter(|row| matches!(row, Step::Show { .. }))
+            .count()
+            == BABY_SHOWS
 }
 
 struct BabyEntrance {
@@ -204,26 +205,24 @@ enum BabyArrival {
 }
 
 impl BabyArrival {
-    fn has_matching_signals(self, mut signals: impl Iterator<Item = BabySignal>) -> bool {
-        let first = signals.next();
-        let valid = match self {
-            Self::Silent => first.is_none(),
-            Self::Cry => {
-                first == Some(BabySignal::Cry)
-                    && matches!(signals.next(), Some(BabySignal::Colours(_)))
-            }
-            Self::Glow => matches!(first, Some(BabySignal::Colours(_))),
-            Self::Rest => first == Some(BabySignal::Colours(BabyColours::Rest)),
-        };
-        valid && signals.next().is_none()
+    fn has_matching_signals(self, signals: &[BabySignal]) -> bool {
+        match self {
+            Self::Silent => signals.is_empty(),
+            Self::Cry => matches!(signals, [BabySignal::Cry, BabySignal::Colours(_)]),
+            Self::Glow => matches!(signals, [BabySignal::Colours(_)]),
+            Self::Rest => signals == [BabySignal::Colours(BabyColours::Rest)],
+        }
     }
 }
 
-fn signals(events: Vec<Event<'_, BabyFamily>>) -> impl Iterator<Item = BabySignal> + use<'_> {
-    events.into_iter().filter_map(|event| match event {
-        Event::Signal(&signal) => Some(signal),
-        Event::Show { .. } | Event::Spawn(_) => None,
-    })
+fn signals(events: Vec<Event<'_, BabyFamily>>) -> Vec<BabySignal> {
+    events
+        .into_iter()
+        .filter_map(|event| match event {
+            Event::Signal(&signal) => Some(signal),
+            Event::Show { .. } | Event::Spawn(_) => None,
+        })
+        .collect()
 }
 
 const INITIAL_ENTRANCE: Cursor = entrance(At::Before(StepIndex(0)));
@@ -316,12 +315,12 @@ impl Baby {
         }
     }
 
-    pub(super) fn run<'a>(
+    pub(super) fn run(
         &mut self,
         ridley: Pair<Px>,
         random: u16,
-        program: &'a BabyProgram,
-    ) -> impl Iterator<Item = BabySignal> + use<'a> {
+        program: &BabyProgram,
+    ) -> Vec<BabySignal> {
         let cursor = self.cursor.unwrap_or(INITIAL_ENTRANCE);
         let ran = program.play(cursor, random);
         self.cursor = ran.after;

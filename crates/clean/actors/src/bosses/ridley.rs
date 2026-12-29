@@ -425,16 +425,18 @@ impl CeresRidley {
     ) -> RidleyRun {
         let mut ridley = self;
         let signals = ridley.baby.run(self.position, random, program);
-        let effects = signals.fold(HeldBabyEffects::default(), |effects, signal| match signal {
-            BabySignal::Cry => HeldBabyEffects {
-                cry: Some(EffectOffer::usual(CueId::CeresBabyCry)),
-                ..effects
-            },
-            BabySignal::Colours(colours) => HeldBabyEffects {
-                colours: Some(colours),
-                ..effects
-            },
-        });
+        let effects = signals
+            .into_iter()
+            .fold(HeldBabyEffects::default(), |effects, signal| match signal {
+                BabySignal::Cry => HeldBabyEffects {
+                    cry: Some(EffectOffer::usual(CueId::CeresBabyCry)),
+                    ..effects
+                },
+                BabySignal::Colours(colours) => HeldBabyEffects {
+                    colours: Some(colours),
+                    ..effects
+                },
+            });
         RidleyRun {
             sounds,
             baby_cry: effects.cry,
