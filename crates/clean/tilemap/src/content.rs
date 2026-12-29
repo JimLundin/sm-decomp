@@ -44,19 +44,15 @@ impl DoorExits {
     }
 
     pub fn new(rows: Vec<DoorExit>) -> Result<Self, DuplicateDoor> {
-        let mut exits = Self::empty();
-        for row in rows {
-            exits.declare(row)?;
-        }
-        Ok(exits)
+        rows.into_iter().try_fold(Self::empty(), Self::declared)
     }
 
-    fn declare(&mut self, row: DoorExit) -> Result<(), DuplicateDoor> {
+    fn declared(mut self, row: DoorExit) -> Result<Self, DuplicateDoor> {
         match self.leads(row.key) {
             Some(_) => Err(DuplicateDoor(row.key)),
             None => {
                 self.rows.push(row);
-                Ok(())
+                Ok(self)
             }
         }
     }
