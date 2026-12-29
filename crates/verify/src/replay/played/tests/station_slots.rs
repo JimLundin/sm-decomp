@@ -189,9 +189,15 @@ fn check_shutter(run: &Run, output: &Outputs, cut: u64) -> Result<(), Outcome> {
 
 fn check_blocking(run: &Run, cut: u64) -> Result<(), Outcome> {
     let added = &run.view().unwrap().state.station.supplementary;
-    if added.occupants().count() != usize::from(cut >= 146)
-        || added.blocking().len() != usize::from((146..=320).contains(&cut))
-    {
+    let occupants = match cut {
+        146.. => 1,
+        _ => 0,
+    };
+    let blocking = match cut {
+        146..=320 => 1,
+        _ => 0,
+    };
+    if added.occupants().count() != occupants || added.blocking().len() != blocking {
         Err(Outcome::Difference {
             cut,
             field: "ceres.shutter.blocking".into(),
