@@ -326,12 +326,14 @@ fn palettes(check: &mut Check, rom: Lorom<'_>, content: &Content) {
 }
 
 fn row_bytes(row: render::RowColours) -> Vec<u8> {
-    let mut palette = render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]);
-    palette
-        .0
-        .first_chunk_mut::<ROW_COLOURS>()
-        .unwrap()
-        .copy_from_slice(&row.0);
+    let render::RowColours(colours) = row;
+    let unused = render::PALETTE_SLOTS.strict_sub(ROW_COLOURS);
+    let palette = render::Palette::try_from(Vec::from_iter(
+        colours
+            .into_iter()
+            .chain(core::iter::repeat_n(render::Colour::BLACK, unused)),
+    ))
+    .expect("a full palette");
     let encoded = game::exact::encode::colours::palette(&palette);
     words(encoded.iter().take(render::ROW_COLOURS).map(|word| word.0))
 }

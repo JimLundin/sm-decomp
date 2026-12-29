@@ -143,7 +143,7 @@ impl DoorActor {
     }
 }
 
-pub(crate) fn valid_slots(slots: &[u8]) -> bool {
+pub(crate) fn has_valid_slots(slots: &[u8]) -> bool {
     matches!(slots.last(), Some(&slot) if slot < 32) && slots.iter().is_sorted_by(PartialOrd::lt)
 }
 

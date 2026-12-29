@@ -9,7 +9,7 @@ use game::exact::{
     encode::{colours, tiles},
 };
 use game::production::played::room_video::RoomVideo;
-use game::state::video::{NmiBatch, Video};
+use game::state::video::{NmiBatch, Oam, OamEntry, Video};
 use import::{reader::Reader, rom::Lorom};
 use render::sprite::{SpriteDrawRequest, SpriteFigure, SpriteLayer};
 use scenes::explosion::MapRegion;
@@ -255,12 +255,7 @@ fn descriptors(
         usize::from(count).saturating_mul(5),
     );
     let (chunks, _) = source.as_chunks::<5>();
-    let expected: Vec<u8> = chunks
-        .iter()
-        .flat_map(|&[x, x_size, y, tile, attributes]| {
-            [x, y, tile, attributes, (x_size & 1) | ((x_size >> 6) & 2)]
-        })
-        .collect();
+    let expected: Vec<u8> = chunks.iter().copied().flat_map(descriptor_entry).collect();
     let render::budget::SlotsUsed(used_slots) = batch.sprites;
     let slots = usize::from(used_slots);
     assert_eq!(
@@ -276,20 +271,27 @@ fn descriptors(
         .expect("used OAM slots")
         .iter()
         .enumerate()
-        .flat_map(|(slot, entry)| {
-            let high = (batch.oam.high[slot / 4] >> ((slot % 4).saturating_mul(2))) & 3;
-            [entry.x, entry.y, entry.tile, entry.attributes, high]
-        })
+        .flat_map(|(slot, &entry)| used_entry(&batch.oam, slot, entry))
         .collect();
     check.sprite_descriptor.bytes(name, actual, &expected);
 }
 
-struct Transfer<'a> {
-    start: usize,
-    bytes: &'a [u8],
+const fn descriptor_entry([x, x_size, y, tile, attributes]: [u8; 5]) -> [u8; 5] {
+    [x, y, tile, attributes, (x_size & 1) | ((x_size >> 6) & 2)]
 }
 
-fn warning_transfer(rom: Lorom<'_>, pointer: u16) -> Transfer<'_> {
+fn used_entry(oam: &Oam, slot: usize, entry: OamEntry) -> [u8; 5] {
+    let settings = oam.high.get(slot / 4).copied().expect("used high OAM byte");
+    let high = (settings >> ((slot % 4).saturating_mul(2))) & 3;
+    [entry.x, entry.y, entry.tile, entry.attributes, high]
+}
+
+struct Transfer {
+    start: usize,
+    bytes: Vec<u8>,
+}
+
+fn warning_transfer(rom: Lorom<'_>, pointer: u16) -> Transfer {
     let &[
         count_lo,
         count_hi,
@@ -306,7 +308,8 @@ fn warning_transfer(rom: Lorom<'_>, pointer: u16) -> Transfer<'_> {
             bank,
             u16::from_le_bytes([source_lo, source_hi]),
             usize::from(u16::from_le_bytes([count_lo, count_hi])),
-        ),
+        )
+        .to_vec(),
     }
 }
 
@@ -344,7 +347,7 @@ fn warning(check: &mut Check, rom: Lorom<'_>, warning: &Art) {
         check.planar_4.bytes(
             &format!("{name} {id}"),
             words(vram.get(written).expect("written span").iter().copied()),
-            transfer.bytes,
+            &transfer.bytes,
         );
     };
     for (index, patch) in warning.sprites.iter().enumerate() {
@@ -363,6 +366,6 @@ fn warning(check: &mut Check, rom: Lorom<'_>, warning: &Art) {
     check.tilemap_word.bytes(
         "warning heading",
         words(vram.get(written).expect("written span").iter().copied()),
-        transfer.bytes,
+        &transfer.bytes,
     );
 }

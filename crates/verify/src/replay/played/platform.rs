@@ -385,7 +385,7 @@ fn compare_lit_backdrop(
     let mode = HUD_DRAW_MODE
         .read(&record.wram)
         .map_err(|_| data_failure(Some(cut), "shaft published HUD mode"))?;
-    if crate::replay::shaft_entry::small_tiled_room(BgMode(mode)) {
+    if crate::replay::shaft_entry::is_small_tiled_room(BgMode(mode)) {
         Ok(())
     } else {
         Err(data_failure(Some(cut), "shaft tiled HUD backdrop"))

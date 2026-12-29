@@ -117,51 +117,61 @@ fn directional_observations_preserve_sign_fraction_and_direction() {
     );
 }
 
+const SYNTHETIC_BYTE: WramByte = WramByte {
+    name: "synthetic byte",
+    offset: 2,
+};
+
+const SYNTHETIC_WORD: WramWord = WramWord {
+    name: "synthetic word",
+    offset: 1,
+};
+
+const SYNTHETIC_BLOCK: WramBlock = WramBlock {
+    name: "synthetic block",
+    offset: 1,
+    len: 2,
+};
+
 #[test]
-fn source_reads_reject_truncation_and_preserve_endianness() {
+fn source_reads_preserve_endianness() {
     let complete: [u8; 3] = [0x31, 0x82, 0x49];
     let expected_block: [u8; 2] = [0x82, 0x49];
-    let truncated: [u8; 2] = [0x31, 0x82];
-    let byte = WramByte {
-        name: "synthetic byte",
-        offset: 2,
-    };
-    let word = WramWord {
-        name: "synthetic word",
-        offset: 1,
-    };
-    let block = WramBlock {
-        name: "synthetic block",
-        offset: 1,
-        len: 2,
-    };
-    assert_eq!(byte.read(&complete), Ok(0x49));
-    assert_eq!(word.read(&complete), Ok(0x4982));
-    assert_eq!(block.read(&complete), Ok(expected_block.as_slice()));
+    assert_eq!(SYNTHETIC_BYTE.read(&complete), Ok(0x49));
+    assert_eq!(SYNTHETIC_WORD.read(&complete), Ok(0x4982));
     assert_eq!(
-        byte.read(&truncated),
+        SYNTHETIC_BLOCK.read(&complete),
+        Ok(expected_block.as_slice())
+    );
+    let outside = WramBlock {
+        offset: u32::MAX,
+        ..SYNTHETIC_BLOCK
+    };
+    assert_eq!(
+        outside.read(&complete),
+        Err(DecodeError::WramTooShort {
+            source: "synthetic block"
+        })
+    );
+}
+
+#[test]
+fn source_reads_reject_truncation() {
+    let truncated: [u8; 2] = [0x31, 0x82];
+    assert_eq!(
+        SYNTHETIC_BYTE.read(&truncated),
         Err(DecodeError::WramTooShort {
             source: "synthetic byte"
         })
     );
     assert_eq!(
-        word.read(&truncated),
+        SYNTHETIC_WORD.read(&truncated),
         Err(DecodeError::WramTooShort {
             source: "synthetic word"
         })
     );
     assert_eq!(
-        block.read(&truncated),
-        Err(DecodeError::WramTooShort {
-            source: "synthetic block"
-        })
-    );
-    let outside = WramBlock {
-        offset: u32::MAX,
-        ..block
-    };
-    assert_eq!(
-        outside.read(&complete),
+        SYNTHETIC_BLOCK.read(&truncated),
         Err(DecodeError::WramTooShort {
             source: "synthetic block"
         })
