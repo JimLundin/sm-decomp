@@ -1067,8 +1067,8 @@ impl CorpusRows {
         crate::corpus::Observe {
             streams: self.recording.as_ref().map(|_| Streams::PpuAndApuLog),
             watch: &self.watched_pcs,
+            peek: None,
             capture: self.capture,
-            ..Default::default()
         }
     }
 
@@ -1254,7 +1254,9 @@ fn trace(arguments: &[String]) -> Result<(), String> {
         &sources,
         &crate::corpus::Observe {
             streams: Some(Streams::PpuAndApuLog),
-            ..Default::default()
+            watch: &[],
+            peek: None,
+            capture: Capture::Full,
         },
         &mut |record| {
             if range.contains(&frame) {
@@ -1290,7 +1292,7 @@ fn measure(arguments: &[String]) -> Result<(), String> {
                 streams: Some(Streams::PpuAndApuLog),
                 watch: &crate::measure::WATCHED,
                 peek: Some(crate::measure::PEEK),
-                ..crate::corpus::Observe::default()
+                capture: Capture::Full,
             },
             &mut |record| measurements.frame(record),
         );

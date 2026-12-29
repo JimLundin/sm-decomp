@@ -97,7 +97,7 @@ fn the_records_read_in_order_and_out_of_it() -> Result<(), String> {
     let mut cache = Cache::open(&root, &row).expect("the cache opens");
     let in_order: Vec<FrameRecord> = cache
         .records()
-        .map(|record| record.expect("a record").1)
+        .map(|record| record.expect("a record"))
         .collect();
     let expected = usize::try_from(frames).map_err(|error| error.to_string())?;
     assert_eq!(in_order.len(), expected);

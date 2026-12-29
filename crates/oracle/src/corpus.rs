@@ -122,7 +122,7 @@ impl Sources {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct Observe<'a> {
     pub streams: Option<Streams>,
     pub watch: &'a [u32],

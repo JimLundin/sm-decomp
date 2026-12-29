@@ -1,4 +1,3 @@
-use oracle_record::lock::Frame;
 use oracle_record::{Cut, FrameRecord, NmiKind};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
@@ -167,10 +166,10 @@ enum ScanEnd {
 
 fn scan_flow(
     checked: Option<u64>,
-    record: Result<(Frame, FrameRecord), CacheError>,
+    record: Result<FrameRecord, CacheError>,
     expected_landing: u64,
 ) -> ControlFlow<ScanEnd, Option<u64>> {
-    match record.map(|(cut, observed)| scan_step(checked, cut, &observed, expected_landing)) {
+    match record.map(|observed| scan_step(checked, &observed, expected_landing)) {
         Err(fault) => ControlFlow::Break(ScanEnd::Cache(fault)),
         Ok(Err(fault)) => ControlFlow::Break(ScanEnd::Decode(fault)),
         Ok(Ok(ScanStep::Checked(cut))) => ControlFlow::Continue(Some(cut)),
@@ -180,10 +179,10 @@ fn scan_flow(
 
 fn scan_step(
     checked: Option<u64>,
-    Frame(cut): Frame,
     observed: &FrameRecord,
     expected_landing: u64,
 ) -> Result<ScanStep, DecodeError> {
+    let cut = observed.index;
     let expected_cut = match checked {
         Some(previous) => previous.strict_add(1),
         None => 0,
