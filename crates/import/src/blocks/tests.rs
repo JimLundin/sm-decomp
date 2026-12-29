@@ -180,6 +180,10 @@ fn the_games_reactions_import_with_their_marks() {
         let plm = places.plm_of(id, Script::Broken).unwrap();
         assert_eq!(places.runs(plm), Some(Runs::Script(id, Script::Broken)));
     }
+    check_crumbling_marks(&reactions);
+}
+
+fn check_crumbling_marks(reactions: &super::Reactions) {
     let crumble = reactions.named("crumble-1x1-regrows").unwrap();
     assert_eq!(reactions.get(crumble).unwrap().rows.first_wait.get(), 4);
     assert!(
