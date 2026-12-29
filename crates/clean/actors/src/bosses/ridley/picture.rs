@@ -240,19 +240,26 @@ impl HisPicture {
         let baby = self
             .baby
             .filter(|_| self.order.baby == BabyPicture::WithRidley)
-            .map(|baby| {
-                clipped(
-                    layer,
-                    &art.babies[baby.look],
-                    on_screen(baby.position, view),
-                )
-            });
+            .map(|baby| baby_draw(layer, art, baby, view));
         let door = room
             .door
             .map(|position| door_draw(layer, &art.door, position, room.shaking));
         draws.extend(baby);
         SideDraws::new(draws, door)
     }
+}
+
+fn baby_draw(
+    layer: SpriteLayer,
+    art: &RidleyArt,
+    baby: Drawn<BabyLook>,
+    view: Pair<Px>,
+) -> SpriteDrawRequest<'_> {
+    clipped(
+        layer,
+        &art.babies[baby.look],
+        on_screen(baby.position, view),
+    )
 }
 
 const fn on_screen(position: Pair<Px>, view: Pair<Px>) -> Pair<i16> {
