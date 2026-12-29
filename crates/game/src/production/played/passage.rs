@@ -79,6 +79,14 @@ pub struct Passing {
     pub admitted: Admitted,
 }
 
+pub(super) struct PassageHandoff<'a> {
+    pub(super) room_video: &'a mut RoomVideo,
+    pub(super) progress: &'a Progress,
+    pub(super) video: super::PassageVideo,
+    pub(super) content: &'a Content,
+    pub(super) owners: &'a mut super::station::OwnerInputs,
+}
+
 pub(super) struct ExportTurn<'a> {
     pub(super) state: &'a super::State,
     pub(super) passing: &'a Passing,
@@ -406,9 +414,13 @@ impl super::State {
             },
         )?;
         self.quake = self.passage_quake(
-            enemies.quake,
-            (None, taken.placed.ridley.as_ref()),
-            (content, rules),
+            super::QuakeTurn {
+                quake: enemies.quake,
+                loaded: None,
+                ridley: taken.placed.ridley.as_ref(),
+            },
+            content,
+            rules,
         );
         self.station.passed(&mut enemies, Some(taken));
         self.palette = palette;
@@ -417,9 +429,14 @@ impl super::State {
 
     pub(super) fn publish_passage(
         &mut self,
-        (room_video, progress, video): (&mut RoomVideo, &Progress, super::PassageVideo),
+        PassageHandoff {
+            room_video,
+            progress,
+            video,
+            content,
+            owners,
+        }: PassageHandoff<'_>,
         load: Option<rooms::doors::PendingRoomLoad<'_>>,
-        (content, owners): (&Content, &mut super::station::OwnerInputs),
     ) -> Result<Option<Taken>, Fault> {
         let mut tiles = PassageTiles {
             room_video,
