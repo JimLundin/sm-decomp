@@ -180,14 +180,9 @@ impl BurstTrack {
     ) -> Result<Self, SceneDataFault> {
         let BurstPass { shows, .. } =
             burst_pass(program.steps()).ok_or(SceneDataFault::BurstTrackShape)?;
-        if shows.is_empty()
-            || shows
-                .iter()
-                .any(|step| !matches!(step, program::Step::Show { .. }))
-        {
-            Err(SceneDataFault::BurstTrackShows)
-        } else {
-            Ok(Self { program, palette })
+        match shows {
+            PassShows::Refused => Err(SceneDataFault::BurstTrackShows),
+            PassShows::Shows => Ok(Self { program, palette }),
         }
     }
 
@@ -222,12 +217,30 @@ impl BurstTrack {
     }
 }
 
-struct BurstPass<'a> {
-    shows: &'a [program::Step<Clip<BurstShow>>],
+#[derive(Clone, Copy)]
+enum PassShows {
+    Shows,
+    Refused,
+}
+
+fn pass_shows(shows: &[program::Step<Clip<BurstShow>>]) -> PassShows {
+    if shows.is_empty()
+        || shows
+            .iter()
+            .any(|step| !matches!(step, program::Step::Show { .. }))
+    {
+        PassShows::Refused
+    } else {
+        PassShows::Shows
+    }
+}
+
+struct BurstPass {
+    shows: PassShows,
     repeat: Option<program::Times>,
 }
 
-fn burst_pass(rows: &[program::Step<Clip<BurstShow>>]) -> Option<BurstPass<'_>> {
+fn burst_pass(rows: &[program::Step<Clip<BurstShow>>]) -> Option<BurstPass> {
     let [pass @ .., program::Step::End] = rows else {
         return None;
     };
@@ -236,13 +249,13 @@ fn burst_pass(rows: &[program::Step<Clip<BurstShow>>]) -> Option<BurstPass<'_>> 
             if clip::START.at == program::At::Before(*from) =>
         {
             Some(BurstPass {
-                shows,
+                shows: pass_shows(shows),
                 repeat: Some(*times),
             })
         }
         [.., program::Step::Repeat { .. }] => None,
         shows => Some(BurstPass {
-            shows,
+            shows: pass_shows(shows),
             repeat: None,
         }),
     }
