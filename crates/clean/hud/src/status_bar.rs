@@ -120,7 +120,8 @@ impl HudState {
     fn draw_number(&mut self, pictures: &HudPictures, layout: &[NumberCell], value: u16) {
         let cells = layout
             .iter()
-            .filter_map(|cell| cell.picture(value, &pictures.digits));
+            .filter_map(|cell| cell.picture(value, &pictures.digits))
+            .collect();
         self.write(cells, DIGIT_COLOURS);
     }
 
@@ -146,7 +147,7 @@ impl HudState {
         }
     }
 
-    fn write(&mut self, cells: impl IntoIterator<Item = PictureCell>, colours: ColourSet) {
+    fn write(&mut self, cells: Vec<PictureCell>, colours: ColourSet) {
         for PictureCell { place, look } in cells {
             self.grid.set(place, Tile::new(look, colours));
         }
