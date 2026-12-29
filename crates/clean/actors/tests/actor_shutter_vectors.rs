@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 use shared_random::RandomNumber;
 use sound::{
     CueAllowance, CueId, EffectBank, EffectBankRow, EffectDisposition, EffectOccasion, EffectOffer,
-    EffectRefusal, EffectSender, EffectWork, OfferCurrent, SoundGroup,
+    EffectOfferResult, EffectRefusal, EffectSender, EffectWork, OfferCurrent, SoundGroup,
 };
 use types::{Pair, Px, Side};
 
@@ -174,6 +174,18 @@ fn shutter_blocking(boxes: &[types::Hitbox]) -> ShutterBlocking {
     }
 }
 
+fn is_joined_click(report: EffectOfferResult) -> bool {
+    assert_eq!(
+        (report.cue, report.occasion),
+        (CueId::Door, EffectOccasion::ShutterOpening)
+    );
+    assert_eq!(
+        (report.queue, report.allowance),
+        (SoundGroup::Contact, CueAllowance::One)
+    );
+    report.result == EffectDisposition::Joined
+}
+
 impl Room {
     fn fixture(bank: &EffectBank) -> Self {
         Self {
@@ -220,17 +232,7 @@ impl Room {
         let reports = self.sound.apply(&work).unwrap();
         let clicks = reports
             .iter()
-            .filter(|report| {
-                assert_eq!(
-                    (report.cue, report.occasion),
-                    (CueId::Door, EffectOccasion::ShutterOpening)
-                );
-                assert_eq!(
-                    (report.queue, report.allowance),
-                    (SoundGroup::Contact, CueAllowance::One)
-                );
-                report.result == EffectDisposition::Joined
-            })
+            .filter(|&&report| is_joined_click(report))
             .count();
         let remaining = self.sound.waiting(CueId::Door).unwrap().get();
         assert_eq!(usize::from(remaining.checked_sub(queued).unwrap()), clicks);
