@@ -66,13 +66,10 @@ impl SpriteFrame {
 }
 
 fn last_ordinary_writes(writes: &[SpritePlacedPiece]) -> BTreeMap<SlotIndex, &SpritePlacedPiece> {
-    let mut slots = BTreeMap::new();
-    for write in writes {
-        if let Placement::Slot(slot) = write.placement {
-            let _ = slots.insert(slot, write);
-        }
-    }
-    slots
+    writes
+        .iter()
+        .filter_map(|write| write.placement.slot().map(|slot| (slot, write)))
+        .collect()
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -46,6 +46,14 @@ impl SpriteDecodedPlace {
         };
         (column, row)
     }
+
+    #[must_use]
+    pub const fn point(self) -> Option<Pair<i16>> {
+        match self {
+            Self::Point(point) => Some(point),
+            Self::Parked | Self::Sunk { .. } => None,
+        }
+    }
 }
 
 struct PlanePosition {

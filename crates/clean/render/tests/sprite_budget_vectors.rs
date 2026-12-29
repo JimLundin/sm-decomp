@@ -106,12 +106,18 @@ fn rules_of(vector: &Vector) -> Rules {
 
 fn expected_placements(runs: &[Run]) -> Vec<Placed> {
     runs.iter()
-        .flat_map(|run| match (run.at, run.count, run.beyond) {
-            (Some(at), Some(count), None) => (at..at.strict_add(count)).map(Placed::Slot).collect(),
-            (None, None, Some(beyond)) => Vec::from([Placed::Beyond(beyond)]),
-            _ => panic!("a run is `at` with `count`, or `beyond`"),
-        })
+        .flat_map(|run| run_placements(run).expect("a run is `at` with `count`, or `beyond`"))
         .collect()
+}
+
+fn run_placements(run: &Run) -> Option<Vec<Placed>> {
+    match (run.at, run.count, run.beyond) {
+        (Some(at), Some(count), None) => {
+            Some((at..at.strict_add(count)).map(Placed::Slot).collect())
+        }
+        (None, None, Some(beyond)) => Some(Vec::from([Placed::Beyond(beyond)])),
+        _ => None,
+    }
 }
 
 fn as_placed(placement: Placement) -> Placed {
@@ -137,17 +143,21 @@ impl DrawName {
 fn check_draw(the_draw: Draw, drawn: Drawn, runs: &[Run], unshown: u16) -> Result<(), String> {
     let placed: Vec<Placed> = drawn.placements.into_iter().map(as_placed).collect();
     let placements = expected_placements(runs);
-    if placed != placements {
-        return Err(format!(
+    if placed == placements {
+        check_unshown(the_draw, drawn.unshown, unshown)
+    } else {
+        Err(format!(
             "{the_draw:?}: placed {placed:?}, expected {placements:?}"
-        ));
+        ))
     }
-    if drawn.unshown == Pieces(unshown) {
+}
+
+fn check_unshown(the_draw: Draw, left_unshown: Pieces, unshown: u16) -> Result<(), String> {
+    if left_unshown == Pieces(unshown) {
         Ok(())
     } else {
         Err(format!(
-            "{the_draw:?}: unshown {:?}, expected {unshown}",
-            drawn.unshown
+            "{the_draw:?}: unshown {left_unshown:?}, expected {unshown}"
         ))
     }
 }

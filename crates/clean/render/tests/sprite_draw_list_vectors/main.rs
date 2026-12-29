@@ -345,11 +345,13 @@ impl WriteRow {
         named(word)
     }
 
-    fn destination(&self, ahead: u16, table: TableSize) -> Destination {
+    fn destination(&self, ahead: u16, table: TableSize) -> Option<Destination> {
         match (self.at, self.beyond) {
-            (Some(at), None) => Destination::Slot(at.strict_add(ahead).strict_rem(table.slots())),
-            (None, Some(beyond)) => Destination::Beyond(beyond.strict_add(ahead)),
-            _ => panic!("a write is either at a slot or beyond the end"),
+            (Some(at), None) => Some(Destination::Slot(
+                at.strict_add(ahead).strict_rem(table.slots()),
+            )),
+            (None, Some(beyond)) => Some(Destination::Beyond(beyond.strict_add(ahead))),
+            _ => None,
         }
     }
 }
@@ -391,7 +393,8 @@ fn check_writes(
         }
         assert_eq!(
             Destination::observed(write.placement),
-            row.destination(ahead, table),
+            row.destination(ahead, table)
+                .expect("a write is either at a slot or beyond the end"),
             "destination for {write:?}"
         );
         assert_eq!(
@@ -592,7 +595,7 @@ fn expected_outcomes(
     vector: &FrameVector,
     requests: &[SpriteDrawRequest<'_>],
 ) -> Result<Vec<SpriteRequestOutcome>, OutcomeFault> {
-    let references = vector
+    let mut references = vector
         .sprites
         .iter()
         .map(|row| row.request)
@@ -604,11 +607,10 @@ fn expected_outcomes(
                 .flatten()
                 .map(|&(_, request, _)| request),
         );
-    for index in references {
-        if requests.get(index).is_none() {
-            return Err(OutcomeFault::UnknownRequest(index));
-        }
-    }
+    match references.find(|&index| requests.get(index).is_none()) {
+        Some(index) => Err(OutcomeFault::UnknownRequest(index)),
+        None => Ok(()),
+    }?;
     match &vector.outcomes {
         ExpectedOutcomes::Explicit { rows } if rows.len() == requests.len() => {
             Ok(rows.iter().map(OutcomeRow::outcome).collect())
@@ -628,23 +630,23 @@ fn check_write_outcomes(
     id: &str,
 ) {
     assert_eq!(outcomes.len(), requests, "{id}: one outcome per request");
-    let mut written = vec![0_u16; requests];
-    for &SpritePlacedPiece {
-        request: SpriteRequestIndex(request),
-        ..
-    } in writes
-    {
-        let Some(count) = written.get_mut(request) else {
-            panic!("{id}: no outcome for write's request {request}");
-        };
-        *count = count.strict_add(1);
-    }
-    for (index, (&outcome, count)) in outcomes.iter().zip(written).enumerate() {
+    assert_eq!(
+        writes
+            .iter()
+            .position(|write| write.request >= SpriteRequestIndex(requests)),
+        None,
+        "{id}: no outcome for a write's request"
+    );
+    for (index, &outcome) in outcomes.iter().enumerate() {
+        let count = writes
+            .iter()
+            .filter(|write| write.request == SpriteRequestIndex(index))
+            .count();
         let expected = match outcome {
             SpriteRequestOutcome::Admitted {
                 written: Pieces(amount),
                 ..
-            } => amount,
+            } => usize::from(amount),
             SpriteRequestOutcome::MissingLayer | SpriteRequestOutcome::OutsideWindow => 0,
         };
         assert_eq!(count, expected, "{id}: writes for request {index}");
@@ -655,10 +657,7 @@ fn check_frame(vector: &FrameVector) {
     let rules = rules(vector.slots);
     let figures = figures(&vector.figures);
     let requests = Vec::from_iter(vector.requests.iter().map(|row| request(row, &figures)));
-    let expected = match expected_outcomes(vector, &requests) {
-        Ok(outcomes) => outcomes,
-        Err(fault) => panic!("{}: {fault:?}", vector.id),
-    };
+    let expected = expected_outcomes(vector, &requests).expect(&vector.id);
     let frame = frame(rules, &vector.order, &requests);
     check_write_outcomes(requests.len(), &frame.writes, &frame.outcomes, &vector.id);
     check_writes(&vector.sprites, &frame.writes, rules.slots, &requests);
