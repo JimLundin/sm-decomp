@@ -625,30 +625,32 @@ fn run(vector: &Vector) -> Run {
     let unstated = Input::default();
     let input = vector.input.as_ref().unwrap_or(&unstated);
     let mut run = initial_run(&vector.before);
-    let colours = input.published_colours.unwrap_or(PUBLISHED_COLOURS);
     let mut takes = vector.takes.iter().peekable();
     while let Some(take) = takes.next() {
-        match take {
-            Take::Begin => run.cut(
-                BlackoutCut::Begin(Surroundings {
-                    owners: owners(&vector.before),
-                    result: result(input),
-                }),
-                colours,
-            ),
-            Take::Publish => run.cut(BlackoutCut::Published, colours),
-            Take::Interrupt => run.cut(BlackoutCut::Continue, colours),
-            Take::VblankEnded => run.cut(BlackoutCut::VerticalIntervalEnded, colours),
-            &other @ (Take::SaveFinished | Take::Complete) => {
-                run.cut(saved_cut(other, &vector.id), colours);
+        let cut = match take {
+            Take::Begin => BlackoutCut::Begin(Surroundings {
+                owners: owners(&vector.before),
+                result: result(input),
+            }),
+            Take::Publish => BlackoutCut::Published,
+            Take::Interrupt => BlackoutCut::Continue,
+            Take::VblankEnded => BlackoutCut::VerticalIntervalEnded,
+            &other @ (Take::SaveFinished | Take::Complete) => saved_cut(other, &vector.id),
+            Take::Restore => {
+                run = run.round_tripped();
+                continue;
             }
-            Take::Restore => run = run.round_tripped(),
-            Take::Admit => run.admit(input),
+            Take::Admit => {
+                run.admit(input);
+                continue;
+            }
             Take::Offer => {
                 let completion = takes.next_if_eq(&&Take::Complete).map(|_| result(input));
                 run.offer(owners(&vector.before), completion);
+                continue;
             }
-        }
+        };
+        run.cut(cut, input.published_colours.unwrap_or(PUBLISHED_COLOURS));
     }
     run
 }
