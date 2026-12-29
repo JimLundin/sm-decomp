@@ -2240,7 +2240,7 @@ rule = "samus-movement/GetawayTravels"
 name = "getaway-locked-door-omitted"
 responsibility = "movement"
 file = "crates/game/src/production/played/samus.rs"
-before = '''    let world = super::ceres_doors::WithDoors::new(geometry.room(), &blocking);'''
+before = '''    let world = super::ceres_doors::WithDoors::new(geometry.room(), blocking);'''
 after = '''    let _ = blocking;
     let world = super::ceres_doors::WithDoors::new(geometry.room(), &[]);'''
 case = "movement/getaway-shove-door"
