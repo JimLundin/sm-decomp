@@ -113,6 +113,13 @@ fn unlocked_origin(case: &Case, record: &oracle_record::FrameRecord) -> Result<O
     }
 }
 
+fn admission_failure(frame: u64, why: &game::production::AdmissionFault) -> Outcome {
+    data_failure(
+        Some(frame),
+        &format!("blackout admission {}", crate::replay::failure_text(why)),
+    )
+}
+
 pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     let Start::CacheCut { frame } = case.start else {
         return Err(data_failure(None, "blackout seed"));
@@ -168,12 +175,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         content,
         game::production::Rules::default(),
     )
-    .map_err(|why| {
-        data_failure(
-            Some(frame),
-            &format!("blackout admission {}", crate::replay::failure_text(&why)),
-        )
-    })?;
+    .map_err(|why| admission_failure(frame, &why))?;
     let first = frame.saturating_add(1);
     let schedule: Vec<u64> = (first..=case.end.cut_inclusive).collect();
     let CutReader {
@@ -317,15 +319,18 @@ pub(crate) fn word(r: &[u8], at: usize) -> Result<u16, Outcome> {
     read_le_word(r, at).ok_or_else(|| data_failure(None, "blackout record word"))
 }
 
+/// The value of two binary-coded decimal digits.
+fn packed_decimal(n: u8) -> u32 {
+    u32::from(n >> 4)
+        .saturating_mul(10)
+        .saturating_add(u32::from(n & 15))
+}
+
 fn digits(r: &[u8]) -> Result<u32, Outcome> {
     let decimal = |at| {
         r.get(at)
             .copied()
-            .map(|n| {
-                u32::from(n >> 4)
-                    .saturating_mul(10)
-                    .saturating_add(u32::from(n & 15))
-            })
+            .map(packed_decimal)
             .ok_or_else(|| data_failure(None, "timer digits"))
     };
     Ok(decimal(0x947)?
