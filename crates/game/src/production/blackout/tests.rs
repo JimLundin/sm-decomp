@@ -215,6 +215,49 @@ fn assert_quiet_cut(state: &mut State, machine: &mut Machine, cut: Cut, content:
     assert_eq!(&canonical::from_bytes::<State>(&bytes).unwrap(), state);
 }
 
+fn with_last_colour<const COLOURS: usize>(
+    cgram: &[crate::state::video::CgramWord; COLOURS],
+    word: u16,
+) -> [crate::state::video::CgramWord; COLOURS] {
+    let (_, kept) = cgram.split_last().expect("a last colour");
+    kept.iter()
+        .copied()
+        .chain([crate::state::video::CgramWord(word)])
+        .collect::<Vec<crate::state::video::CgramWord>>()
+        .try_into()
+        .expect("a whole palette")
+}
+
+fn with_shown_last(machine: &Machine, word: u16) -> Machine {
+    let video = &machine.video;
+    let memory = &video.memory;
+    Machine {
+        video: crate::state::video::Video {
+            memory: crate::state::video::VideoMemory {
+                cgram: with_last_colour(&memory.cgram, word),
+                ..memory.clone()
+            },
+            ..video.clone()
+        },
+        ..machine.clone()
+    }
+}
+
+fn with_queued_last(machine: &Machine, word: u16) -> Machine {
+    let video = &machine.video;
+    let batch = &video.batch;
+    Machine {
+        video: crate::state::video::Video {
+            batch: crate::state::video::NmiBatch {
+                cgram: with_last_colour(&batch.cgram, word),
+                ..batch.clone()
+            },
+            ..video.clone()
+        },
+        ..machine.clone()
+    }
+}
+
 fn assert_dispatches_once(state: &mut State, machine: &mut Machine, content: &Content) {
     assert_eq!(
         state
@@ -232,17 +275,15 @@ fn assert_dispatches_once(state: &mut State, machine: &mut Machine, content: &Co
         None,
         "an interrupted cut must not dispatch"
     );
-    let mut invalid = machine.clone();
-    invalid.video.memory.cgram.last_mut().unwrap().0 = 0x8000;
+    let mut invalid = with_shown_last(machine, 0x8000);
     assert_eq!(
         state.advance(&mut invalid, NEW_CUT, content),
         Err(Fault::Picture)
     );
     let grey = render::Colour::from_channels([16; 3]);
-    machine.video.memory.cgram.last_mut().unwrap().0 = grey.bits();
-    machine.video.batch.cgram.last_mut().unwrap().0 = 0x1234;
+    let mut greyed = with_queued_last(&with_shown_last(machine, grey.bits()), 0x1234);
     let dispatch = state
-        .advance(machine, NEW_CUT, content)
+        .advance(&mut greyed, NEW_CUT, content)
         .unwrap()
         .dispatch
         .unwrap();
@@ -301,17 +342,15 @@ fn a_checkpoint_restores_the_scene_and_the_carried_owners() {
         mut machine,
         content,
     } = pending();
-    let blank = state.owners.scene.clone();
     for phase in [
         BlackoutPhase::Shaft,
         BlackoutPhase::Hold(WaitPasses::new(37).unwrap()),
         BlackoutPhase::Fade,
     ] {
-        state = lit_room(state, phase);
-        assert_eq!(state.validate(machine.view(), &content), Ok(()));
-        assert_restores(&state.owners);
+        let lit = lit_room(state.clone(), phase);
+        assert_eq!(lit.validate(machine.view(), &content), Ok(()));
+        assert_restores(&lit.owners);
     }
-    state.owners.scene = blank;
     assert_restores(&state.owners);
     for cut in RESTORED_CUTS {
         let _ = state.advance(&mut machine, cut, &content).unwrap();
