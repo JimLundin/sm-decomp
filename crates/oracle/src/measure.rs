@@ -15,11 +15,10 @@ pub const WATCHED: [u32; 6] = [
 ];
 
 pub(crate) fn word(wram: &[u8], address: usize) -> Result<u16, String> {
-    let &pair = wram
-        .get(address..)
-        .and_then(<[u8]>::first_chunk::<2>)
-        .ok_or_else(|| format!("work RAM too short for word at {address:05X}"))?;
-    Ok(u16::from_le_bytes(pair))
+    let Some(&[low, high, ..]) = wram.get(address..) else {
+        return Err(format!("work RAM too short for word at {address:05X}"));
+    };
+    Ok(u16::from_le_bytes([low, high]))
 }
 
 const DOOR_STATES: [u16; 3] = [0x09, 0x0a, 0x0b];
