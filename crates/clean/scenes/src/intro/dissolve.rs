@@ -285,11 +285,9 @@ fn dissolve_ends(
     }
 }
 
-fn caret_colours_shown(content: &IntroContent, Palette(shown): &mut Palette) {
+fn caret_colours_shown(content: &IntroContent, shown: &mut Palette) {
     for caret in &content.caret_colours {
-        if let Some(colour) = shown.get_mut(usize::from(caret.index)) {
-            *colour = caret.colour;
-        }
+        shown.lay_from(usize::from(caret.index), &[caret.colour]);
     }
 }
 
