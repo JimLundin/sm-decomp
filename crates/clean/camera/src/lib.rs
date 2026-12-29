@@ -59,12 +59,7 @@ impl Camera {
 
     #[must_use]
     pub fn initialise(view: ViewPosition, remembered: RememberedPosition) -> Self {
-        Self::restore(
-            view,
-            remembered,
-            VerticalFraction::ZERO,
-            LeadSetting::default(),
-        )
+        Self::restore(view, remembered, VerticalFraction::ZERO, LeadSetting::Ahead)
     }
 
     #[must_use]
