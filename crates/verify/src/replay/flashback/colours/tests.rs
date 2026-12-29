@@ -23,7 +23,7 @@ const COVERED: [u8; 4] = [0, 0, 0, ROW_SIX];
 const SHOWN_BLUE: usize = 242;
 
 fn flash_frame(first: [u8; 4], high_first: u8) -> FrameRecord {
-    const SIZE_8_AND_16: u8 = 0;
+    const SIZES_8_16: u8 = 0;
     const TILE_WORDS: usize = super::super::super::sprites::TILE_WORDS;
     let vram = once(0b0100_0000_1000_0000).chain(repeat_n(0, TILE_WORDS - 1));
     let cgram = repeat_n(0, FLASH_CGRAM)
@@ -44,7 +44,7 @@ fn flash_frame(first: [u8; 4], high_first: u8) -> FrameRecord {
         oam: sprite_table(first, COVERED, high_first),
         sram: Vec::new().into_boxed_slice(),
         ppu: PpuRegisters {
-            obsel: SIZE_8_AND_16,
+            obsel: SIZES_8_16,
             ..PpuRegisters::default()
         },
         apu_log: Vec::new(),

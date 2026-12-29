@@ -1393,7 +1393,7 @@ perframe.py, misses.py, lean.py).
   scoped case, `$0A68` from the records, timing unproved. Its producer is this domain's part 2
   colour effects (§7), which has no issue yet; #1000's fixed-input item carries it until then.
 - The played `room_inputs` supplies the preceding cut's suit selection `$0A74` and grapple
-  activity `$0D32` via `suit_and_grapple`. `frame_inputs` feeds them to `PulseObservations`.
+  activity `$0D32` via `pose_inputs`. `frame_inputs` feeds them to `PulseObservations`.
   The decoder admits Power and dormant grapple. `ordinary_room` also refuses upgraded
   suit items. The pulse's original live suit read and the dry rule's completed selection need
   their own evidence at their opportunities.

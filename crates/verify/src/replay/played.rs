@@ -1699,7 +1699,7 @@ impl<'a> Run<'a> {
         };
         let activity = player::appearance::Activity::SpecialColourTime;
         let special_colour_time = super::appearance::activities(&previous.wram)?.contains(activity);
-        let appearance = super::appearance::suit_and_grapple(&previous.wram)?;
+        let appearance = super::appearance::pose_inputs(&previous.wram)?;
         let held = self
             .room
             .as_ref()

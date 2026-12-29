@@ -439,7 +439,7 @@ pub(super) struct PoseInputs {
     pub(super) grapple: GrappleActivity,
 }
 
-pub(super) fn suit_and_grapple(wram: &[u8]) -> Result<PoseInputs, Outcome> {
+pub(super) fn pose_inputs(wram: &[u8]) -> Result<PoseInputs, Outcome> {
     if word(wram, 0x0a74)? == 0 {
         Ok(())
     } else {
@@ -456,7 +456,7 @@ pub(super) fn suit_and_grapple(wram: &[u8]) -> Result<PoseInputs, Outcome> {
 }
 
 pub(crate) fn hurt(wram: &[u8]) -> Result<PulseObservations, Outcome> {
-    let PoseInputs { suit, grapple } = suit_and_grapple(wram)?;
+    let PoseInputs { suit, grapple } = pose_inputs(wram)?;
     Ok(PulseObservations {
         suit: Reading::Read(suit),
         grapple: Reading::Read(grapple),

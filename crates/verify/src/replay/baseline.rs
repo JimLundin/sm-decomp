@@ -155,12 +155,16 @@ fn with_floor(
 }
 
 fn is_valid_floor(floor: &Floor) -> bool {
-    match (&floor.claim, &floor.expected, floor.counts.cuts) {
-        (Claim::Behaviour, Outcome::Pass, 0) => false,
-        (Claim::Boundary, Outcome::Unsupported { .. }, 0) => floor.observation_sha256.is_empty(),
-        (Claim::Behaviour, Outcome::Pass, _)
-        | (Claim::Boundary, Outcome::Unsupported { .. }, _) => {
-            valid_hash(&floor.observation_sha256)
+    match (&floor.claim, &floor.expected) {
+        (Claim::Behaviour, Outcome::Pass) => {
+            floor.counts.cuts != 0 && valid_hash(&floor.observation_sha256)
+        }
+        (Claim::Boundary, Outcome::Unsupported { .. }) => {
+            if floor.counts.cuts == 0 {
+                floor.observation_sha256.is_empty()
+            } else {
+                valid_hash(&floor.observation_sha256)
+            }
         }
         _ => false,
     }
