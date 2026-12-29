@@ -128,8 +128,9 @@ fn expected(cut: &Cut) -> Option<LevelLines> {
                 edge: EdgeDistance::new(edge).unwrap(),
             })
             .collect();
+        let ViewPosition(service_view) = view(cut.service_view?);
         Some(LevelLines {
-            service_view: view(cut.service_view?).0,
+            service_view,
             lines,
         })
     }
