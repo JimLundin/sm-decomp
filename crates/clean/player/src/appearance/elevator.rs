@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use crate::pose::{Action, Aim, Body, Gun, Legs, Pose};
-use enum_map::{Enum, EnumMap, enum_map};
+use enum_map::{Enum, EnumMap};
 use types::{Facing, Pair, Side};
 
 use crate::appearance::art::{ArtDisplacement, BodyObject, BodyPiece};
@@ -201,11 +201,11 @@ pub fn elevator_standing_picture<T>(
             .chain(&art_step.lower.pieces)
             .map(|piece| piece.place(origin))
             .collect(),
-        strips: enum_map! {
-            BodyRow::UpperFirst => Some(&art_step.upper.first_strip),
-            BodyRow::UpperSecond => art_step.upper.second_strip.as_ref(),
-            BodyRow::LowerFirst => Some(&art_step.lower.first_strip),
-            BodyRow::LowerSecond => art_step.lower.second_strip.as_ref(),
-        },
+        strips: EnumMap::from_array([
+            Some(&art_step.upper.first_strip),
+            art_step.upper.second_strip.as_ref(),
+            Some(&art_step.lower.first_strip),
+            art_step.lower.second_strip.as_ref(),
+        ]),
     }))
 }
