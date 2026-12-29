@@ -535,7 +535,6 @@ struct After {
     figure: Option<Figure>,
     visibility: Visibility,
     solidity: Solidity,
-    #[serde(default)]
     sound: DoorAudio,
     shake: Option<ShakeRow>,
     movement_contact: Option<MovementContactRow>,
@@ -557,14 +556,12 @@ struct SizeRow {
 struct ShakeRow {
     pixels: u16,
     frames: u16,
-    #[serde(default)]
     layers: LayersName,
 }
 
-#[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy, Default)]
+#[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
 enum LayersName {
     Back,
-    #[default]
     Whole,
 }
 
@@ -4839,9 +4836,8 @@ enum PadHold {
     Holds,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum DoorAudio {
-    #[default]
     Quiet,
     Opening,
 }
