@@ -3351,10 +3351,77 @@ after = { pose = { body = "Upright", action = "TakingOff", facing = "Right" } }
     assert_ne!(run_pose_step(&step), None, "a radius in a pose step passed");
 }
 
+const ENDING_HEADING_CASE: &str = "C-aim-jump-press";
+
+fn check_aim_published(
+    vectors: &vector_file::NonEmpty<Vector>,
+    direction: types::weapons::FiringDirection,
+) {
+    for id in [
+        ENDING_HEADING_CASE,
+        "C-aim-moonwalk-turn",
+        "C-aim-moonwalk-jump",
+    ] {
+        let vector = vectors
+            .iter()
+            .find(|v| v.id == id)
+            .expect("supplied movement vector");
+        let headings = match id {
+            ENDING_HEADING_CASE => FiringHeadings {
+                ending: Some(direction),
+                starting: None,
+            },
+            _ => FiringHeadings {
+                ending: None,
+                starting: Some(direction),
+            },
+        };
+        let case = Vector {
+            cannon_heading: headings.ending,
+            previous_cannon_heading: headings.starting,
+            after: After {
+                pending_aim: Some(Observation::Present(direction)),
+                ..vector.after.clone()
+            },
+            ..vector.clone()
+        };
+        assert_eq!(run(&case), Vec::<String>::new(), "{id}: {direction:?}");
+    }
+}
+
+fn check_aim_checkpoint(direction: types::weapons::FiringDirection) {
+    let retained = AimCheckpoint {
+        aim: Some(direction),
+    };
+    let saved = toml::to_string(&retained).expect("serialize optional firing direction");
+    let cleared = AimCheckpoint { aim: None };
+    assert_eq!(cleared.aim, None);
+    let restored: AimCheckpoint =
+        toml::from_str(&saved).expect("restore optional firing direction");
+    assert_eq!(restored.aim, Some(direction));
+}
+
+fn check_aim_unpublished(
+    vectors: &vector_file::NonEmpty<Vector>,
+    direction: types::weapons::FiringDirection,
+) {
+    for id in ["C-aim-jump-held", "C-aim-jump-released", "C-aim-same-pose"] {
+        let vector = vectors
+            .iter()
+            .find(|v| v.id == id)
+            .expect("supplied no publication case");
+        let case = Vector {
+            cannon_heading: Some(direction),
+            previous_cannon_heading: Some(direction),
+            ..vector.clone()
+        };
+        assert_eq!(run(&case), Vec::<String>::new(), "{id}");
+    }
+}
+
 #[test]
 fn every_firing_direction_is_published_and_checkpointed_unchanged() {
     use types::weapons::FiringDirection;
-    const ENDING_HEADING_CASE: &str = "C-aim-jump-press";
 
     let directions = [
         FiringDirection::Left,
@@ -3370,57 +3437,9 @@ fn every_firing_direction_is_published_and_checkpointed_unchanged() {
     ];
     let vectors = file().vector;
     for direction in directions {
-        for id in [
-            ENDING_HEADING_CASE,
-            "C-aim-moonwalk-turn",
-            "C-aim-moonwalk-jump",
-        ] {
-            let vector = vectors
-                .iter()
-                .find(|v| v.id == id)
-                .expect("supplied movement vector");
-            let headings = match id {
-                ENDING_HEADING_CASE => FiringHeadings {
-                    ending: Some(direction),
-                    starting: None,
-                },
-                _ => FiringHeadings {
-                    ending: None,
-                    starting: Some(direction),
-                },
-            };
-            let case = Vector {
-                cannon_heading: headings.ending,
-                previous_cannon_heading: headings.starting,
-                after: After {
-                    pending_aim: Some(Observation::Present(direction)),
-                    ..vector.after.clone()
-                },
-                ..vector.clone()
-            };
-            assert_eq!(run(&case), Vec::<String>::new(), "{id}: {direction:?}");
-        }
-        let retained = AimCheckpoint {
-            aim: Some(direction),
-        };
-        let saved = toml::to_string(&retained).expect("serialize optional firing direction");
-        let cleared = AimCheckpoint { aim: None };
-        assert_eq!(cleared.aim, None);
-        let restored: AimCheckpoint =
-            toml::from_str(&saved).expect("restore optional firing direction");
-        assert_eq!(restored.aim, Some(direction));
-        for id in ["C-aim-jump-held", "C-aim-jump-released", "C-aim-same-pose"] {
-            let vector = vectors
-                .iter()
-                .find(|v| v.id == id)
-                .expect("supplied no publication case");
-            let case = Vector {
-                cannon_heading: Some(direction),
-                previous_cannon_heading: Some(direction),
-                ..vector.clone()
-            };
-            assert_eq!(run(&case), Vec::<String>::new(), "{id}");
-        }
+        check_aim_published(&vectors, direction);
+        check_aim_checkpoint(direction);
+        check_aim_unpublished(&vectors, direction);
     }
     let empty = AimCheckpoint { aim: None };
     let saved = toml::to_string(&empty).expect("serialize no pending aim");
