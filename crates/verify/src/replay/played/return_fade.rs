@@ -186,7 +186,7 @@ fn compare(
     compare_phase(run, current, cut)?;
     compare_held(run, current, cut)?;
     if cut < fade.first_palette {
-        if door.runs.has(Activity::Timer) == (cut == fade.timer_draw) {
+        if door.runs.contains(Activity::Timer) == (cut == fade.timer_draw) {
             Ok(())
         } else {
             Err(difference(cut, "doors.timer-draw"))

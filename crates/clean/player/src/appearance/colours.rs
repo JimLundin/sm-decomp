@@ -132,7 +132,7 @@ const ORDINARY_SPIN: PoseSet = PoseSet::doing(Part::OneOf(&[Body::Upright]), &[A
 
 fn is_reset_pose(figure: Figure, items: &Set<Item>) -> bool {
     ADMITTED_DRY_MOVEMENTS.has_pose(figure.pose)
-        || (!items.has(Item::ScrewAttack) && ORDINARY_SPIN.has_pose(figure.pose))
+        || (!items.contains(Item::ScrewAttack) && ORDINARY_SPIN.has_pose(figure.pose))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

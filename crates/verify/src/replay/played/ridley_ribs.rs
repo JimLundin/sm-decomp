@@ -61,7 +61,8 @@ fn picture(record: &FrameRecord) -> Result<Vec<sprites::SpriteTile>, Outcome> {
     let display = crate::ppu::registers(&record.ppu);
     if display.is_forced_blank()
         || display.brightness == game::state::video::Brightness(0)
-        || !(display.main_screen.has(Layer::Objects) || display.sub_screen.has(Layer::Objects))
+        || !(display.main_screen.contains(Layer::Objects)
+            || display.sub_screen.contains(Layer::Objects))
     {
         Ok(Vec::new())
     } else {

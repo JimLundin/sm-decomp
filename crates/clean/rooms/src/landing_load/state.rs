@@ -48,7 +48,7 @@ impl MapAvailability {
 
     #[must_use]
     pub fn collected(maps: &Set<Area>, area: Area) -> Self {
-        if maps.has(area) {
+        if maps.contains(area) {
             Self::Mapped
         } else {
             Self::Unmapped

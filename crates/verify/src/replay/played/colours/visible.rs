@@ -30,13 +30,13 @@ fn lit(record: &FrameRecord, display: &Registers) -> Result<Samples, Outcome> {
         _ => HEIGHT,
     };
     for band in background_bands(rows) {
-        if display.main_screen.has(band.layer)
-            || (band.layer == Layer::Bg3 && display.sub_screen.has(band.layer))
+        if display.main_screen.contains(band.layer)
+            || (band.layer == Layer::Bg3 && display.sub_screen.contains(band.layer))
         {
             background(record, display, band, &mut seen)?;
         }
     }
-    if display.main_screen.has(Layer::Objects) {
+    if display.main_screen.contains(Layer::Objects) {
         let picture = sprites::SpritePicture::published(&record.oam, display)?;
         for tile in picture.tiles(0..OAM_SPRITES) {
             object(record, &tile, &mut seen)?;

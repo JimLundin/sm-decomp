@@ -32,7 +32,7 @@ fn arrival_scope(
 ) -> Result<(), ProductionFault> {
     if opening.format != cut.content.cartridge_format
         || !cut.frame.passing.timing.work_begun.has_begun()
-        || !selection.has(System::Scene)
+        || !selection.contains(System::Scene)
     {
         Err(ProductionFault::WrongScope)
     } else {
@@ -272,7 +272,7 @@ fn saved_progress(run: &::save_files::RunSnapshot) -> Option<Progress> {
         emptied: Remembered(items.iter().copied().map(LocationId).collect()),
         opened: Remembered(doors.iter().copied().map(DoorId).collect()),
         maps: enum_map::EnumMap::from_fn(|area| {
-            if stored.maps_collected.has(area) {
+            if stored.maps_collected.contains(area) {
                 MapStatus::Downloaded
             } else {
                 MapStatus::Unmapped

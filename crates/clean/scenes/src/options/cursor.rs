@@ -59,7 +59,7 @@ pub(crate) fn special(
 fn step(actions: Set<MenuAction>, sounds: &mut Vec<EffectOffer>) -> Option<CursorStep> {
     let movement = CURSOR_PRIORITY
         .iter()
-        .find(|movement| actions.has(movement.action))?;
+        .find(|movement| actions.contains(movement.action))?;
     sounds.push(EffectOffer::usual(CueId::MenuCursor));
     Some(movement.direction)
 }

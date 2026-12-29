@@ -1163,7 +1163,7 @@ pub(super) fn suit_tint(record: &FrameRecord, Palette(shown): &Palette) -> Resul
     const SUIT: std::ops::Range<usize> = 192..208;
     let display = crate::ppu::registers(&record.ppu);
     let missing = || data_failure(Some(record.index), "Intro fight suit drawing");
-    if !super::cinematic::is_lit(&display) || !display.main_screen.has(Layer::Objects) {
+    if !super::cinematic::is_lit(&display) || !display.main_screen.contains(Layer::Objects) {
         Err(missing())
     } else {
         Ok(())

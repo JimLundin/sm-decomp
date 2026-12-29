@@ -25,7 +25,11 @@ pub(crate) fn head_for_dark(
         target: Palette(target),
     } = palettes;
     for ((goal, &now), &group) in target.iter_mut().zip(current.iter()).zip(groups) {
-        *goal = if kept.has(group) { now } else { Colour::BLACK };
+        *goal = if kept.contains(group) {
+            now
+        } else {
+            Colour::BLACK
+        };
     }
 }
 

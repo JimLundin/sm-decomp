@@ -60,7 +60,7 @@ impl MovementBinding {
         buttons: &Set<ControllerButton>,
         button: ControllerButton,
     ) -> Buttons {
-        if buttons.has(button) {
+        if buttons.contains(button) {
             actions.union(self.action)
         } else {
             actions

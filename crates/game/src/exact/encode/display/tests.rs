@@ -11,10 +11,10 @@ const BRIGHTNESS_BITS: u8 = 0x0F;
 const MOSAIC_LAYERS: u8 = 0x0F;
 
 fn model_layers(layers: Layers) -> Option<Set<landing_load::Layer>> {
-    if layers.has(Layer::Bg4) {
+    if layers.contains(Layer::Bg4) {
         None
     } else {
-        Some(Set::from_fn(|model| layers.has(register_layer(model))))
+        Some(Set::from_fn(|model| layers.contains(register_layer(model))))
     }
 }
 

@@ -65,7 +65,7 @@ impl RoomPlayerAdmission {
 }
 
 pub fn passage_pad<T>(report: &Report, carried: T, visit: impl FnOnce(T) -> T) -> T {
-    if report.runs.has(Activity::Projectiles) {
+    if report.runs.contains(Activity::Projectiles) {
         visit(carried)
     } else {
         carried

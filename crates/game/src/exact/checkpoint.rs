@@ -12,7 +12,7 @@ pub(crate) fn restore_seed(
     let world = canonical::from_bytes::<Box<State<SavedOpeningMusicState>>>(state)
         .map_err(AdmissionFault::Checkpoint)?;
     let mut restored_world = restore_music(*world, content)?;
-    if selection.has(System::Scene) {
+    if selection.contains(System::Scene) {
         match (&content.scene, &mut restored_world.mode) {
             (
                 Some(SceneContent::IntroRooms(intro_content)),

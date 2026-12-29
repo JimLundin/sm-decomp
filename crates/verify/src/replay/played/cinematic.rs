@@ -54,7 +54,7 @@ pub(super) fn observe(
 ) -> Result<(), super::Outcome> {
     plane(lanes, native, &video.committed)?;
     let ObservationLanes { expected, actual } = lanes;
-    if is_lit(native) && native.main_screen.has(Layer::Objects) {
+    if is_lit(native) && native.main_screen.contains(Layer::Objects) {
         let field = |picture: SpritePicture| Observation {
             field: "cinematic.sprites".into(),
             bytes: picture.draws(),
@@ -91,7 +91,7 @@ fn shown_plane(
     let main = |registers| quantity("main", main_layers(registers).into());
     expected.push(main(native));
     actual.push(main(committed));
-    if native.main_screen.has(Layer::Bg1) {
+    if native.main_screen.contains(Layer::Bg1) {
         expected.extend(background(native));
         actual.extend(background(committed));
         if native.mode.is_mode7() {

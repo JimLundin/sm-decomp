@@ -53,7 +53,7 @@ pub struct WithItem {
 impl WithItem {
     #[must_use]
     pub fn of(self, items: &Set<Item>) -> Fixed {
-        if items.has(self.item) {
+        if items.contains(self.item) {
             self.with
         } else {
             self.without
@@ -250,7 +250,8 @@ impl MovementRules {
     #[must_use]
     pub fn rise_speed(&self, base: WithItem, items: &Set<Item>, dash: Fixed) -> Fixed {
         let speed = base.of(items);
-        if self.booster_lifts_jumps == BoosterJumpLift::Lifts && items.has(Item::SpeedBooster) {
+        if self.booster_lifts_jumps == BoosterJumpLift::Lifts && items.contains(Item::SpeedBooster)
+        {
             let types::FixedWords {
                 pixel,
                 sub: fraction,

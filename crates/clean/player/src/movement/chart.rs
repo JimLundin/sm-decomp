@@ -208,7 +208,7 @@ impl Reading {
             Test::Action(actions) => actions.contains(&pose.action),
             Test::Doing(doings) => doings.contains(&self.situation.doing),
             Test::Airborne => moment.support == PoseSupport::Airborne,
-            Test::With(items) => items.iter().any(|&i| moment.items.has(i)),
+            Test::With(items) => items.iter().any(|&i| moment.items.contains(i)),
             Test::Moving => moment.speed != ZERO,
             Test::Met(met) => moment.met == Some(met),
         }

@@ -49,7 +49,7 @@ impl<E: Flag> FromIterator<E> for FlagSet<E> {
 
 impl<E: Flag> FlagSet<E> {
     #[must_use]
-    pub fn has(&self, member: E) -> bool {
+    pub fn contains(&self, member: E) -> bool {
         (self.bits & member.bit()) != 0
     }
 

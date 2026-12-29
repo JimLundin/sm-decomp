@@ -38,7 +38,7 @@ const fn brightening_visit(work: WorkStart) -> JumpHistoryVisit {
 }
 
 fn reported_visit(report: &Report) -> JumpHistoryVisit {
-    if report.runs.has(Activity::Drawn) {
+    if report.runs.contains(Activity::Drawn) {
         JumpHistoryVisit::Offered
     } else {
         JumpHistoryVisit::Held

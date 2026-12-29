@@ -22,7 +22,7 @@ impl PadSample {
         self.pressed
             .members()
             .into_iter()
-            .all(|action| self.held.has(action))
+            .all(|action| self.held.contains(action))
     }
 
     #[must_use]

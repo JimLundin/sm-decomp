@@ -12,7 +12,7 @@ pub enum TimedSpecialColour {
 impl TimedSpecialColour {
     #[must_use]
     pub fn during(activities: &Set<Activity>) -> Self {
-        if activities.has(Activity::SpecialColourTime) {
+        if activities.contains(Activity::SpecialColourTime) {
             Self::Active
         } else {
             Self::Inactive

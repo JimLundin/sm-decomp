@@ -27,7 +27,7 @@ impl CeresDefeat {
     #[must_use]
     pub fn outcome(self, defeated: &EnumMap<Area, Set<BossKind>>) -> RidleyOutcome {
         let AreaBoss { area, boss } = self.boss();
-        if defeated[area].has(boss) {
+        if defeated[area].contains(boss) {
             RidleyOutcome::Defeated
         } else {
             RidleyOutcome::Undefeated

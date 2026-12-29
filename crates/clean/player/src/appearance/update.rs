@@ -177,7 +177,7 @@ fn finish_appearance<C: AppearanceContent>(
         pulse: pulsed,
         outcome: hurt_colours,
     } = palette_pulse(hurt_count, frame.palette, inputs, content);
-    let passage_entry = if parts.has(FramePart::PassageEntry) {
+    let passage_entry = if parts.contains(FramePart::PassageEntry) {
         at_the_door(inputs.figure_after, inputs.shoot_held, inputs.charge)
     } else {
         None
@@ -228,7 +228,7 @@ fn post_movement_draw(
     frame: &AppearanceFrame,
     count: HurtCount,
 ) -> MovementDrawing {
-    if frame.parts.has(FramePart::Drawing) {
+    if frame.parts.contains(FramePart::Drawing) {
         MovementDrawing {
             sound: spin_end(state.kept_action, frame.inputs.figure_after.pose.action),
             appearance: drawn(count, state.drawn_energy, frame.inputs.energy),
@@ -245,13 +245,13 @@ fn post_movement_draw(
 }
 
 fn prepare_appearance(state: Appearance, frame: &AppearanceFrame) -> Appearance {
-    let mut next = if frame.parts.has(FramePart::Initialization) {
+    let mut next = if frame.parts.contains(FramePart::Initialization) {
         Appearance::initialized(frame.inputs.energy)
     } else {
         state
     }
     .after_item_controls(frame.item_controls);
-    if frame.parts.has(FramePart::Preparation) {
+    if frame.parts.contains(FramePart::Preparation) {
         next.prepare_action(frame.inputs.figure.pose.action);
     }
     next
@@ -275,7 +275,7 @@ fn appearance_motion<C: AppearanceContent>(
     sound: &mut BoostSound<'_>,
     model: &AppearanceModel<'_, C>,
 ) -> Result<AppearanceMotion, AppearanceRefusal> {
-    let motion = if frame.parts.has(FramePart::Movement) {
+    let motion = if frame.parts.contains(FramePart::Movement) {
         let moved = move_her(state.animation, &frame.inputs, sound, model)?;
         AppearanceMotion {
             animation: moved.animation,
@@ -336,7 +336,7 @@ struct ClipStart {
 }
 
 fn clip_start(at_start: Animation, inputs: &Inputs, clip_after: &Clip) -> ClipStart {
-    if inputs.moves.has(MoveEvent::ForcedRecoil) {
+    if inputs.moves.contains(MoveEvent::ForcedRecoil) {
         ClipStart {
             from: inputs.figure_after,
             animation: at_start.with_progress(recoil_restart(inputs, clip_after)),

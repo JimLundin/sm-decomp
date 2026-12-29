@@ -642,7 +642,7 @@ impl<K: Enum> Set<K> {
     }
 
     #[must_use]
-    pub fn has(&self, member: K) -> bool {
+    pub fn contains(&self, member: K) -> bool {
         self.0[member] == Membership::Present
     }
 
@@ -661,7 +661,9 @@ impl<K: Enum> Set<K> {
 
     #[must_use]
     pub fn has_overlap(&self, other: &Self) -> bool {
-        self.members().into_iter().any(|member| other.has(member))
+        self.members()
+            .into_iter()
+            .any(|member| other.contains(member))
     }
 
     #[must_use]
