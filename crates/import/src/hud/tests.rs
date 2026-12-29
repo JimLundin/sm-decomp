@@ -33,9 +33,19 @@ fn run(first: u16, count: u16) -> Vec<u16> {
         .collect()
 }
 
-#[test]
-fn each_picture_is_read_from_its_table() {
-    let image = blank_image(
+fn pair(first: u16) -> [Look; 2] {
+    [
+        look(first, Flip::None),
+        look(first.wrapping_add(1), Flip::Across),
+    ]
+}
+
+fn two_by_two(first: u16) -> [[Look; 2]; 2] {
+    [pair(first), pair(first.wrapping_add(2))]
+}
+
+fn hud_image() -> Vec<u8> {
+    blank_image(
         0x9_0000,
         &[
             put(BLANK, &[tilemap_word(0x101, Flip::None)]),
@@ -51,15 +61,13 @@ fn each_picture_is_read_from_its_table() {
             put(MAP_BLANK, &[tilemap_word(0x191, Flip::None)]),
             put(DIAGONAL, &[tilemap_word(0x192, Flip::None)]),
         ],
-    );
+    )
+}
+
+#[test]
+fn each_picture_is_read_from_its_table() {
+    let image = hud_image();
     let pictures = load(Lorom::new(&image)).unwrap();
-    let pair = |first: u16| {
-        [
-            look(first, Flip::None),
-            look(first.wrapping_add(1), Flip::Across),
-        ]
-    };
-    let two_by_two = |first: u16| [pair(first), pair(first.wrapping_add(2))];
     assert_eq!(
         pictures,
         HudPictures {
