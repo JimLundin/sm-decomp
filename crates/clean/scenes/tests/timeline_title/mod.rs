@@ -118,7 +118,7 @@ impl TitleTurn {
         let left = countdown.count_down();
         if left == DemoCountdown::RAN_OUT {
             TimelinePhaseProgress::GoTo(DEMO_BEGINS)
-        } else if self.pressed.has_overlap(&self.buttons) {
+        } else if self.pressed.intersects(&self.buttons) {
             display.begin_fade(self.leave.begins());
             TimelinePhaseProgress::Done
         } else {

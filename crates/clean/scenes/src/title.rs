@@ -186,7 +186,7 @@ mod end {
     }
 
     fn has_skip_input(pressed: &Set<ControllerButton>) -> bool {
-        pressed.has_overlap(&set_of([
+        pressed.intersects(&set_of([
             ControllerButton::A,
             ControllerButton::B,
             ControllerButton::Start,

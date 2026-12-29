@@ -658,7 +658,7 @@ impl<K: Enum> Set<K> {
     }
 
     #[must_use]
-    pub fn has_overlap(&self, other: &Self) -> bool {
+    pub fn intersects(&self, other: &Self) -> bool {
         self.members().any(|member| other.contains(member))
     }
 
