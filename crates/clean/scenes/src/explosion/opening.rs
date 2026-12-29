@@ -50,19 +50,14 @@ impl ExplosionState {
     }
 
     fn prepare(&mut self, scene: &ExplosionScene) -> Vec<SceneEvent> {
-        let asteroids = sky::starting_asteroids(&scene.sky);
-        let mut bursts = core::mem::take(&mut self.bursts);
-        bursts.clear();
-        *self = Self {
-            stage: ExplosionStage::WaitingForMusic,
-            light: ScreenLight::BLACK,
-            fade: STATION_BRIGHTENS.begins(),
-            pose: INITIAL_POSE,
-            view: PlaneView::Station,
-            age: PictureAge(1),
-            asteroids,
-            bursts,
-        };
+        self.stage = ExplosionStage::WaitingForMusic;
+        self.light = ScreenLight::BLACK;
+        self.fade = STATION_BRIGHTENS.begins();
+        self.pose = INITIAL_POSE;
+        self.view = PlaneView::Station;
+        self.age = PictureAge(1);
+        self.asteroids = sky::starting_asteroids(&scene.sky);
+        self.bursts.clear();
         let [music_set, music_track] = STATION_PICTURE_ARRIVES;
         Vec::from([
             SceneEvent::InstallArt(scene.art.clone()),
