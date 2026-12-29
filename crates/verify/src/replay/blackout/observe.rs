@@ -1071,9 +1071,9 @@ fn difference(cut: u64, field: &str) -> Result<(), Outcome> {
 
 #[cfg(test)]
 #[derive(Clone, Copy)]
-struct Toggle<T> {
-    at: usize,
-    mask: T,
+pub(super) struct Toggle<T> {
+    pub(super) at: usize,
+    pub(super) mask: T,
 }
 
 #[cfg(test)]
@@ -1102,7 +1102,7 @@ fn toggled_bytes(cells: &[u8], toggles: &[Toggle<u8>]) -> Vec<u8> {
 }
 
 #[cfg(test)]
-fn toggled_words(cells: &[u16], toggles: &[Toggle<u16>]) -> Vec<u16> {
+pub(super) fn toggled_words(cells: &[u16], toggles: &[Toggle<u16>]) -> Vec<u16> {
     cells
         .iter()
         .enumerate()

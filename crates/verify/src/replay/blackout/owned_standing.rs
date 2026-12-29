@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+use super::observe::{Toggle, toggled_words};
 use super::{
     Outcome, Production, Rom, blackout, data_failure, hud, record, seed, standing, word, work,
 };
@@ -26,19 +27,7 @@ fn first_locked_turn_reads_the_carried_look() -> Result<(), Outcome> {
     )
     .unwrap();
     let camera = camera::seed(&prior.wram)?;
-    let view = Mode7 {
-        centre: [
-            word(&prior.wram, 0x80)?.cast_signed(),
-            word(&prior.wram, 0x82)?.cast_signed(),
-        ],
-        matrix: [
-            word(&prior.wram, 0x78)?.cast_signed(),
-            word(&prior.wram, 0x7a)?.cast_signed(),
-            0,
-            0,
-        ],
-        ..Mode7::default()
-    };
+    let view = locked_view(&prior.wram)?;
     let standing = StandingFrame::from_locked(&samus, camera.position(), view);
     let places = crate::replay::cartridge::with_places(&image)?.places;
     assert!(
@@ -61,6 +50,33 @@ fn first_locked_turn_reads_the_carried_look() -> Result<(), Outcome> {
         &standing::actual(&production, &blackout)?,
     )?;
     compared(165, &hud::expected(&current)?, &hud::actual(&production)?)
+}
+
+fn locked_view(wram: &[u8]) -> Result<Mode7, Outcome> {
+    Ok(Mode7 {
+        centre: [
+            word(wram, 0x80)?.cast_signed(),
+            word(wram, 0x82)?.cast_signed(),
+        ],
+        matrix: [
+            word(wram, 0x78)?.cast_signed(),
+            word(wram, 0x7a)?.cast_signed(),
+            0,
+            0,
+        ],
+        ..Mode7::default()
+    })
+}
+
+fn toggled_vram(
+    record: &oracle_record::FrameRecord,
+    at: usize,
+    mask: u16,
+) -> oracle_record::FrameRecord {
+    oracle_record::FrameRecord {
+        vram: toggled_words(&record.vram, &[Toggle { at, mask }]).into(),
+        ..record.clone()
+    }
 }
 
 struct StandingOwners {
@@ -150,12 +166,10 @@ fn suspended_body_ignores_strip_tails_and_keeps_visible_art() -> Result<(), Outc
     let rom = image.lorom();
     let before = standing::expected(&published, rom)?.fields;
 
-    let mut harmless = published.clone();
-    harmless.vram[0x607f] ^= 0x0100;
+    let harmless = toggled_vram(&published, 0x607f, 0x0100);
     compared(241, &before, &standing::expected(&harmless, rom)?.fields)?;
 
-    let mut changed = published;
-    changed.vram[0x6000] ^= 0x0080;
+    let changed = toggled_vram(&published, 0x6000, 0x0080);
     assert_eq!(
         compared(241, &before, &standing::expected(&changed, rom)?.fields),
         Err(Outcome::Difference {
