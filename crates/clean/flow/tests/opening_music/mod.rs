@@ -253,6 +253,29 @@ fn seed_options(
 }
 
 impl FixtureScene {
+    const fn show_title(&mut self, title: TitleState) {
+        self.title = title;
+    }
+
+    const fn hand_options_on(&mut self, out: options::WayOut) {
+        self.options = OptionsStage::HandedOn(out);
+    }
+
+    fn advance_files(&mut self, end: Option<ModeEnd>, way_out: Option<WayOut>) {
+        self.files = files_after(end, way_out, self.files).expect("File Select owns its way out");
+    }
+
+    fn keep_intro_sample(&mut self, music: &MusicReply) {
+        self.intro_sample = Some(music.clone());
+    }
+
+    const fn carry_publication(&mut self, publication: Publication) {
+        self.intro = match publication {
+            Publication::Published | Publication::None => Publication::None,
+            Publication::Pending => Publication::Pending,
+        };
+    }
+
     fn from_before(before: &Before) -> Self {
         let options = seed_options(before.options_stage, before.options_way_out)
             .expect("an Options dispatch seed supplies its way out");
@@ -429,12 +452,30 @@ fn restored_journey(journey: &Journey, bank: &MusicBank) -> Journey {
     }
 }
 
+impl Journey {
+    fn restore(&mut self, bank: &MusicBank) {
+        let restored = restored_journey(self, bank);
+        assert_eq!(*self, restored);
+        let Self {
+            active,
+            state,
+            scene,
+        } = restored;
+        self.active = active;
+        self.state = state;
+        self.scene = scene;
+    }
+
+    fn finish_cut(&mut self, active: Mode, scene: FixtureScene) {
+        self.active = active;
+        self.scene = scene;
+    }
+}
+
 impl Cut {
     fn check(&self, journey: &mut Journey, bank: &MusicBank, at: &str) {
         if self.restore == Some(ContinuationRestore::Restore) {
-            let restored = restored_journey(journey, bank);
-            assert_eq!(*journey, restored);
-            *journey = restored;
+            journey.restore(bank);
         }
         let before = journey.clone();
         let reply = match self.take(journey, bank, at) {
@@ -485,8 +526,7 @@ impl Cut {
         let report = result?;
         assert_eq!(self.unsupported, None, "{at}: expected refusal");
         self.check_events(&report, at);
-        journey.active = report.active;
-        journey.scene = staged;
+        journey.finish_cut(report.active, staged);
         Ok(report.reply)
     }
 
@@ -638,7 +678,7 @@ impl Work {
         };
         let stage = title_stage(self.end, self.way_out).expect("Title owns its way out");
         let title = TitleState { stage, screen };
-        scene.title = title;
+        scene.show_title(title);
         OpeningWorkReport::Title(TitleReport {
             state: title,
             music: self.offers.clone(),
@@ -662,14 +702,13 @@ impl Work {
     fn stepped_options(&self, scene: &mut FixtureScene) -> OpeningWorkReport {
         if let Some(way_out) = self.way_out {
             let out = options_out(way_out).expect("Options owns its way out");
-            scene.options = OptionsStage::HandedOn(out);
+            scene.hand_options_on(out);
         }
         OpeningWorkReport::Options(OptionsWork::Stepped(scene.options.way_out()))
     }
 
     fn file_report(&self, scene: &mut FixtureScene) -> OpeningWorkReport {
-        scene.files =
-            files_after(self.end, self.way_out, scene.files).expect("File Select owns its way out");
+        scene.advance_files(self.end, self.way_out);
         OpeningWorkReport::FileSelect {
             report: FileSelectReport {
                 sounds: Vec::new(),
@@ -690,16 +729,13 @@ impl Work {
             None => None,
             Some(_) => {
                 assert_eq!(permissions.new_work, Offer::Offered);
-                scene.intro_sample = Some(music.clone());
+                scene.keep_intro_sample(music);
                 Some(music.clone())
             }
         };
         self.check_carried_sample(scene);
         let publication = self.publication.unwrap_or(scene.intro);
-        scene.intro = match publication {
-            Publication::Published | Publication::None => Publication::None,
-            Publication::Pending => Publication::Pending,
-        };
+        scene.carry_publication(publication);
         let completed = self.completed.unwrap_or(IntroCompletion::Pending);
         OpeningWorkReport::Intro(IntroOpeningReport {
             completed,
