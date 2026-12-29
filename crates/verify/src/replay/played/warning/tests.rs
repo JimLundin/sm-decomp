@@ -3,7 +3,7 @@ use super::{
 };
 use crate::replay::compared;
 use crate::replay::played::ReplayStop;
-use crate::replay::played::tests::{flip_word, write_words};
+use crate::replay::played::tests::{flip_word, flipped_colour, flipped_vram, write_words};
 use crate::replay::played::{rows::Playback, seed_controller, tests::RoomFixture};
 
 #[test]
@@ -50,14 +50,24 @@ fn check_sign_mutations(
     };
     check(live)?;
 
-    let mut unused = live.clone();
-    unused.memory.cgram[96].0 ^= 1;
-    unused.memory.cgram[97].0 ^= 0x8000;
-    flip_word(&mut unused.memory.vram, 0x7ef0, u16::MAX);
+    let memory = &live.memory;
+    let unused = game::state::video::Video {
+        memory: game::state::video::VideoMemory {
+            vram: flipped_vram(&memory.vram, 0x7ef0, u16::MAX),
+            cgram: flipped_colour(&flipped_colour(&memory.cgram, 96, 1), 97, 0x8000),
+            ..memory.clone()
+        },
+        ..live.clone()
+    };
     check(&unused)?;
 
-    let mut glow = live.clone();
-    glow.memory.cgram[97].0 ^= 1;
+    let glow = game::state::video::Video {
+        memory: game::state::video::VideoMemory {
+            cgram: flipped_colour(&memory.cgram, 97, 1),
+            ..memory.clone()
+        },
+        ..live.clone()
+    };
     assert_eq!(check(&glow), Err(difference(1284, "ridley.warning.text")));
 
     let mut glyph = live.clone();

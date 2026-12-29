@@ -6,6 +6,7 @@ use super::{
 };
 use crate::replay::played::ReplayStop;
 use crate::replay::played::rows::RowLocation;
+use crate::replay::played::tests::flipped_words;
 use crate::replay::played::{
     rows::Playback, rows::Turn, seed_controller, tests::RoomFixture, tests::play_span,
 };
@@ -24,17 +25,6 @@ fn change_tile(video: &mut Video, address: usize) {
         .expect("changed tile words");
     let inverted: Vec<u16> = tile.iter().map(|word| word ^ u16::MAX).collect();
     tile.copy_from_slice(&inverted);
-}
-
-fn flipped_words(words: &[u16], at: usize, bits: u16) -> Vec<u16> {
-    let (before, rest) = words.split_at_checked(at).expect("flipped word");
-    let (&word, after) = rest.split_first().expect("flipped word");
-    before
-        .iter()
-        .copied()
-        .chain([word ^ bits])
-        .chain(after.iter().copied())
-        .collect()
 }
 
 fn replaced_word(words: &[u16], at: usize, word: u16) -> Vec<u16> {
