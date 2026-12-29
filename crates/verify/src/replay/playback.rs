@@ -57,8 +57,7 @@ fn demo_production(
     demo: data::assets::playback::ScenePad,
     origin: u64,
 ) -> Result<Production, Outcome> {
-    let playback = demo
-        .try_into()
+    let playback = game::production::playback::Content::admit(demo)
         .map_err(|_| data_failure(Some(origin), "playback timeline"))?;
     admit_playback(playback).map_err(|_| data_failure(Some(origin), "playback origin admission"))
 }
@@ -667,12 +666,11 @@ fn walking_production() -> Production {
         sample: PadSample::walking_left(),
     };
     admit_playback(
-        data::assets::playback::ScenePad {
+        game::production::playback::Content::admit(data::assets::playback::ScenePad {
             battle: Vec::from([walking]),
             approach: Vec::from([walking]),
             watch: Vec::from([walking]),
-        }
-        .try_into()
+        })
         .unwrap(),
     )
     .unwrap()

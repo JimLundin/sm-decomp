@@ -8,10 +8,8 @@ use types::{Buttons, Set, button};
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Content(ScenePad);
 
-impl TryFrom<playback::ScenePad> for Content {
-    type Error = TimelineFault;
-
-    fn try_from(pad: playback::ScenePad) -> Result<Self, Self::Error> {
+impl Content {
+    pub fn admit(pad: playback::ScenePad) -> Result<Self, TimelineFault> {
         ScenePad::new(pad.battle, pad.approach, pad.watch).map(Self)
     }
 }
