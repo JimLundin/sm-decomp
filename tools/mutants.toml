@@ -2340,7 +2340,7 @@ case = "chain-any-0011-DF45/239-2124"
 name = "played-departure-holds-previous-sprites"
 responsibility = "played"
 file = "crates/game/src/production/played/departure/display.rs"
-before = "    video.batch.oam = oam;"
+before = "    video.batch.stage_oam(&oam);"
 after = "    let _ = oam;"
 case = "chain-any-0011-DF45/239-2124"
 

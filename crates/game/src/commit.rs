@@ -1,8 +1,8 @@
 use crate::exact::art::planar_words;
 use crate::exact::vram_map::{SAMUS_BOTTOM, SAMUS_TOP, StripTargets};
 use crate::state::video::{
-    ColourMath, Mode7, NmiBatch, Registers, Scroll, StandingStrips, VRAM_WORDS, Video,
-    VramTransfer, VramWord,
+    CGRAM_COLOURS, CgramWord, ColourMath, Mode7, NmiBatch, Oam, Registers, Scroll, StandingStrips,
+    VRAM_WORDS, Video, VideoMemory, Vram, VramTransfer, VramWord,
 };
 use data::assets::samus::{TileStrip, TileUpload, TilesId, body::Standing};
 
@@ -19,7 +19,25 @@ impl NmiBatch {
     }
 }
 
+impl VideoMemory {
+    pub(crate) fn upload_vram(&mut self, vram: Vram) {
+        self.vram = vram;
+    }
+
+    pub(crate) const fn upload_oam(&mut self, &oam: &Oam) {
+        self.oam = oam;
+    }
+
+    pub(crate) const fn upload_cgram(&mut self, &cgram: &[CgramWord; CGRAM_COLOURS]) {
+        self.cgram = cgram;
+    }
+}
+
 impl Video {
+    pub(crate) const fn publish_committed(&mut self) {
+        self.published = self.committed;
+    }
+
     pub(crate) fn publish_blackout_display(
         &mut self,
     ) -> Result<(), crate::production::sprite_budget::Refusal> {
@@ -39,11 +57,11 @@ impl Video {
     }
 
     pub const fn upload_oam(&mut self) {
-        self.memory.oam = self.batch.oam;
+        self.memory.upload_oam(&self.batch.oam);
     }
 
     pub const fn upload_cgram(&mut self) {
-        self.memory.cgram = self.batch.cgram;
+        self.memory.upload_cgram(&self.batch.cgram);
     }
 
     pub(crate) const fn publish_back_scroll(&mut self, pixels: types::Pair<types::Px>) {

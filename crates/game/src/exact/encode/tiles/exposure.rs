@@ -77,8 +77,8 @@ pub fn expose(
     let blocks: Vec<BlockLook> = looks.into_iter().collect();
     let parts = UploadParts::at(Tilemap { base }, placed.first_block, placed.axis);
     match placed.axis {
-        LineAxis::Column => layer.column = prepared_column(&layer.column, parts, &blocks),
-        LineAxis::Row => layer.row = prepared_row(&layer.row, parts, &blocks),
+        LineAxis::Column => layer.stage_column(&prepared_column(&layer.column, parts, &blocks)),
+        LineAxis::Row => layer.stage_row(&prepared_row(&layer.row, parts, &blocks)),
     }
 }
 
@@ -280,7 +280,7 @@ pub fn commit_exposures(video: &mut Video) {
     let bg2_column = served_column(&bg2.column, vram);
     let bg1_row = served_row(&bg1.row, vram);
     let bg2_row = served_row(&bg2.row, vram);
-    video.batch.level = LevelUploads {
+    video.batch.stage_level(&LevelUploads {
         bg1: LayerUploads {
             column: bg1_column,
             row: bg1_row,
@@ -289,7 +289,7 @@ pub fn commit_exposures(video: &mut Video) {
             column: bg2_column,
             row: bg2_row,
         },
-    };
+    });
 }
 
 #[cfg(test)]

@@ -77,7 +77,7 @@ pub(crate) fn publish_warning(
     for glyph in text {
         let _ = warning_letter(updated.as_mut_slice(), glyph)?;
     }
-    video.memory.vram = updated;
+    video.memory.upload_vram(updated);
     Some(())
 }
 
