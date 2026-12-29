@@ -228,7 +228,6 @@ impl State {
             .unwrap_or(player::appearance::DustPlacement::None);
         let draws = self
             .shaft_body_draws(preparation, frame.view, pictures)
-            .into_iter()
             .chain(countdown_draw(frame.timer))
             .chain(
                 stationary
@@ -263,7 +262,7 @@ impl State {
         preparation: ShaftPreparation,
         view: Position,
         BodyPictures { ordinary, held }: BodyPictures,
-    ) -> Vec<ShaftDraw> {
+    ) -> impl Iterator<Item = ShaftDraw> {
         let standing_order = ShaftPictureOrder::Body(BodyChoice::Standing);
         let ordinary_order = ShaftPictureOrder::Body(BodyChoice::Ordinary);
         let standing = preparation.visit(standing_order, || self.standing_frame(view));
@@ -274,7 +273,6 @@ impl State {
         ]
         .into_iter()
         .flatten()
-        .collect()
     }
 }
 
