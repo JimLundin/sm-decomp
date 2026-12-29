@@ -74,6 +74,23 @@ fn arrival_hud_reads_only_the_selected_glyphs() -> Result<(), Outcome> {
         .map(TileRef)
         .find(|&tile| !tiles.clone().any(|occupied| occupied == tile))
         .unwrap();
+    for wrong in &misplaced_hud(&video) {
+        assert_eq!(
+            compare_arrival_hud(wrong, &sample, cut),
+            hud_glyph_difference(cut)
+        );
+    }
+    let unused_changed = with_vram_flipped(&video, hud.tile_address(unused), u16::MAX);
+    compare_arrival_hud(&unused_changed, &sample, cut)?;
+    let used_changed = with_vram_flipped(&unused_changed, hud.tile_address(used), u16::MAX);
+    assert_eq!(
+        compare_arrival_hud(&used_changed, &sample, cut),
+        hud_glyph_difference(cut)
+    );
+    Ok(())
+}
+
+fn misplaced_hud(video: &Video) -> [Video; 2] {
     let committed = video.committed;
     let [first_map, second_map, _, fourth_map] = committed.tilemaps;
     let map = Video {
@@ -91,26 +108,14 @@ fn arrival_hud_reads_only_the_selected_glyphs() -> Result<(), Outcome> {
         },
         ..video.clone()
     };
-    for wrong in [&map, &bank] {
-        assert_eq!(
-            compare_arrival_hud(wrong, &sample, cut),
-            Err(Outcome::Difference {
-                cut,
-                field: "room-video.arrival-hud-glyphs".into()
-            })
-        );
-    }
-    let unused_changed = with_vram_flipped(&video, hud.tile_address(unused), u16::MAX);
-    compare_arrival_hud(&unused_changed, &sample, cut)?;
-    let used_changed = with_vram_flipped(&unused_changed, hud.tile_address(used), u16::MAX);
-    assert_eq!(
-        compare_arrival_hud(&used_changed, &sample, cut),
-        Err(Outcome::Difference {
-            cut,
-            field: "room-video.arrival-hud-glyphs".into()
-        })
-    );
-    Ok(())
+    [map, bank]
+}
+
+fn hud_glyph_difference(cut: u64) -> Result<(), Outcome> {
+    Err(Outcome::Difference {
+        cut,
+        field: "room-video.arrival-hud-glyphs".into(),
+    })
 }
 
 #[test]
@@ -179,28 +184,13 @@ fn restored_shaft_draw_publishes_selected_overlay_art() -> Result<(), Outcome> {
     play_span(&mut run, &mut rows, seed, 1..=cut - 1)?;
     let previous = rows.record(cut - 1)?;
     let current = rows.record(cut)?;
-    let trace = SpritePicture::published(&current.oam, &crate::ppu::registers(&current.ppu))?;
-    let tiles = trace.tiles(0..12);
-    let overlay = 0x7000..0x7200;
-    let VisibleTile {
-        address: shown,
-        colour,
-    } = tiles
-        .iter()
-        .filter(|tile| overlay.contains(&tile.address))
-        .find_map(|tile| {
-            let art = read_tile(&current.vram, tile.address).unwrap();
-            let index = tile.pixels(&art).find(|&index| index != 0)?;
-            Some(VisibleTile {
-                address: tile.address,
-                colour: tile.palette_start() + usize::from(index),
-            })
-        })
-        .unwrap();
-    let unused = overlay
-        .step_by(TILE_WORDS)
-        .find(|&address| !tiles.iter().any(|tile| tile.address == address))
-        .unwrap();
+    let OverlayTiles {
+        shown: VisibleTile {
+            address: shown,
+            colour,
+        },
+        unused,
+    } = overlay_tiles(&current)?;
     let turn = Turn {
         controller: seed_controller(&previous)?,
         previous: &previous,
@@ -210,7 +200,7 @@ fn restored_shaft_draw_publishes_selected_overlay_art() -> Result<(), Outcome> {
     };
     let mut equivalent = run.restore_room(cut - 1)?;
     let mut changed = run.restore_room(cut - 1)?;
-    let mut palette = run.restore_room(cut - 1)?;
+    let palette = run.restore_room(cut - 1)?;
     let baseline = turn.fields(&mut run)?;
     equivalent.edit_room(|RoomSnapshot { video: room, .. }| change_tile(&mut room.video, unused));
     let observations = turn.fields(&mut equivalent)?;
@@ -218,24 +208,70 @@ fn restored_shaft_draw_publishes_selected_overlay_art() -> Result<(), Outcome> {
         observations == baseline,
         "undrawn art changes no observation"
     );
-    changed.edit_room(|RoomSnapshot { video: room, .. }| {
-        room.video
-            .memory
-            .vram
-            .as_mut_slice()
-            .get_mut(shown..shown + TILE_WORDS)
-            .expect("shown overlay tile")
-            .fill(0);
-    });
+    changed.edit_room(|RoomSnapshot { video: room, .. }| clear_tile(&mut room.video, shown));
     let difference = Err(Outcome::Difference {
         cut,
         field: "room-video.shaft-overlay-published".into(),
     });
     assert_eq!(turn.fields(&mut changed).map(|_| ()), difference);
+    check_colour_residue(turn, palette, colour, &baseline)
+}
 
+struct OverlayTiles {
+    shown: VisibleTile,
+    unused: usize,
+}
+
+fn overlay_tiles(current: &FrameRecord) -> Result<OverlayTiles, Outcome> {
+    let trace = SpritePicture::published(&current.oam, &crate::ppu::registers(&current.ppu))?;
+    let tiles = trace.tiles(0..12);
+    let overlay = 0x7000..0x7200;
+    let shown = tiles
+        .iter()
+        .filter(|tile| overlay.contains(&tile.address))
+        .find_map(|tile| visible_tile(tile, current))
+        .unwrap();
+    Ok(OverlayTiles {
+        shown,
+        unused: unused_tile(overlay, &tiles),
+    })
+}
+
+fn visible_tile(tile: &super::SpriteTile, current: &FrameRecord) -> Option<VisibleTile> {
+    let art = read_tile(&current.vram, tile.address).unwrap();
+    let index = tile.pixels(&art).find(|&index| index != 0)?;
+    Some(VisibleTile {
+        address: tile.address,
+        colour: tile.palette_start().strict_add(usize::from(index)),
+    })
+}
+
+fn unused_tile(range: core::ops::Range<usize>, tiles: &[super::SpriteTile]) -> usize {
+    range
+        .step_by(TILE_WORDS)
+        .find(|&address| !tiles.iter().any(|tile| tile.address == address))
+        .unwrap()
+}
+
+fn clear_tile(video: &mut Video, address: usize) {
+    video
+        .memory
+        .vram
+        .as_mut_slice()
+        .get_mut(address..address.strict_add(TILE_WORDS))
+        .expect("shown overlay tile")
+        .fill(0);
+}
+
+fn check_colour_residue(
+    turn: Turn<'_>,
+    mut palette: crate::replay::played::Run<'_>,
+    colour: usize,
+    baseline: &[crate::replay::compare::Observation],
+) -> Result<(), Outcome> {
     let decorated = FrameRecord {
-        cgram: flipped_words(&current.cgram, colour, 0x8000).into_boxed_slice(),
-        ..current.clone()
+        cgram: flipped_words(&turn.current.cgram, colour, 0x8000).into_boxed_slice(),
+        ..turn.current.clone()
     };
     let alternative = Turn {
         current: &decorated,
@@ -256,7 +292,7 @@ fn restored_shaft_draw_publishes_selected_overlay_art() -> Result<(), Outcome> {
     assert_eq!(
         alternate_turn.fields(&mut palette).map(|_| ()),
         Err(Outcome::Difference {
-            cut,
+            cut: turn.cut,
             field: "doors.colours.published".into(),
         })
     );
@@ -277,18 +313,6 @@ fn carried_arrival_art_uses_the_published_object_bank() -> Result<(), Outcome> {
         place.borrowed(),
         RowLocation::new("chain-any-0001-DF45", 117)
     );
-    let objects = SpritePicture::published(&current.oam, &crate::ppu::registers(&current.ppu))?;
-    let tiles = objects.tiles(0..OAM_SPRITES);
-    let beam = 0x6300..0x6380;
-    let shown = tiles
-        .iter()
-        .find(|tile| beam.contains(&tile.address))
-        .unwrap()
-        .address;
-    let unused = beam
-        .step_by(TILE_WORDS)
-        .find(|&address| !tiles.iter().any(|tile| tile.address == address))
-        .unwrap();
     let turn = Turn {
         controller: seed_controller(&previous)?,
         previous: &previous,
@@ -296,26 +320,7 @@ fn carried_arrival_art_uses_the_published_object_bank() -> Result<(), Outcome> {
         cut,
         place: place.borrowed(),
     };
-    let mut equivalent = run.clone();
-    let mut changed = run.clone();
-    let mut wrong_bank = run.clone();
-    let baseline = turn.fields(&mut run)?;
-    equivalent.edit_room(|RoomSnapshot { video: room, .. }| change_tile(&mut room.video, unused));
-    assert!(
-        turn.fields(&mut equivalent)? == baseline,
-        "an undrawn tile is inert"
-    );
-    changed.edit_room(|RoomSnapshot { video: room, .. }| change_tile(&mut room.video, shown));
-    let difference = Err(Outcome::Difference {
-        cut,
-        field: "room-video.arrival-beam-art".into(),
-    });
-    assert_eq!(turn.fields(&mut changed).map(|_| ()), difference);
-    wrong_bank.edit_room(|RoomSnapshot { video: room, .. }| {
-        let committed_selection = room.video.committed.objects;
-        room.video.committed.objects = alternate_object_bank(committed_selection);
-    });
-    assert_eq!(turn.fields(&mut wrong_bank).map(|_| ()), difference);
+    check_beam_edits(turn, &mut run)?;
 
     let dormant = 514;
     let next_controller = turn.controller.read(&current);
@@ -326,7 +331,54 @@ fn carried_arrival_art_uses_the_published_object_bank() -> Result<(), Outcome> {
         )?,
         ReplayStop::expected_end(dormant - cut - 1)
     );
-    let before_dormant = rows.record(dormant - 1)?;
+    check_dormant_bank(&mut run, &mut rows, dormant)
+}
+
+fn check_beam_edits(
+    turn: Turn<'_>,
+    run: &mut crate::replay::played::Run<'_>,
+) -> Result<(), Outcome> {
+    let current = turn.current;
+    let objects = SpritePicture::published(&current.oam, &crate::ppu::registers(&current.ppu))?;
+    let tiles = objects.tiles(0..OAM_SPRITES);
+    let beam = 0x6300..0x6380;
+    let shown = tiles
+        .iter()
+        .find(|tile| beam.contains(&tile.address))
+        .unwrap()
+        .address;
+    let unused = unused_tile(beam, &tiles);
+    let mut equivalent = run.clone();
+    let mut changed = run.clone();
+    let mut wrong_bank = run.clone();
+    let baseline = turn.fields(run)?;
+    equivalent.edit_room(|RoomSnapshot { video: room, .. }| change_tile(&mut room.video, unused));
+    assert!(
+        turn.fields(&mut equivalent)? == baseline,
+        "an undrawn tile is inert"
+    );
+    changed.edit_room(|RoomSnapshot { video: room, .. }| change_tile(&mut room.video, shown));
+    let difference = Err(Outcome::Difference {
+        cut: turn.cut,
+        field: "room-video.arrival-beam-art".into(),
+    });
+    assert_eq!(turn.fields(&mut changed).map(|_| ()), difference);
+    wrong_bank.edit_room(select_alternate_bank);
+    assert_eq!(turn.fields(&mut wrong_bank).map(|_| ()), difference);
+    Ok(())
+}
+
+fn select_alternate_bank(RoomSnapshot { video: room, .. }: &mut RoomSnapshot) {
+    let committed_selection = room.video.committed.objects;
+    room.video.committed.objects = alternate_object_bank(committed_selection);
+}
+
+fn check_dormant_bank(
+    run: &mut crate::replay::played::Run<'_>,
+    rows: &mut crate::replay::played::rows::Rows<'_>,
+    dormant: u64,
+) -> Result<(), Outcome> {
+    let before_dormant = rows.record(dormant.strict_sub(1))?;
     let dormant_record = rows.record(dormant)?;
     let dormant_place = rows.place(dormant)?;
     assert_eq!(
@@ -341,12 +393,9 @@ fn carried_arrival_art_uses_the_published_object_bank() -> Result<(), Outcome> {
         place: dormant_place.borrowed(),
     };
     let mut dormant_copy = run.clone();
-    dormant_copy.edit_room(|RoomSnapshot { video: room, .. }| {
-        let committed_selection = room.video.committed.objects;
-        room.video.committed.objects = alternate_object_bank(committed_selection);
-    });
+    dormant_copy.edit_room(select_alternate_bank);
     assert!(
-        dormant_turn.fields(&mut dormant_copy)? == dormant_turn.fields(&mut run)?,
+        dormant_turn.fields(&mut dormant_copy)? == dormant_turn.fields(run)?,
         "the object bank has no effect on the black picture"
     );
     Ok(())
