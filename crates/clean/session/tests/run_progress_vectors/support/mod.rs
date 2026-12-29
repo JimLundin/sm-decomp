@@ -35,20 +35,20 @@ pub(crate) struct Vector {
     answers: Option<Answers>,
 }
 
-pub(crate) enum Check<'a> {
+pub(crate) enum Check {
     Frame {
         reports: Vec<Report>,
         after: Box<Progress>,
         asked: Asked,
     },
     Asks {
-        asks: &'a Asks,
-        answers: &'a Answers,
+        asks: Box<Asks>,
+        answers: Box<Answers>,
     },
 }
 
 impl Vector {
-    pub(crate) fn check(&self) -> Check<'_> {
+    pub(crate) fn check(&self) -> Check {
         match (
             &self.reports,
             &self.after,
@@ -61,7 +61,10 @@ impl Vector {
                 after: Box::new(after.progress()),
                 asked: asked(fill_energy),
             },
-            (None, None, Some(asks), Some(answers), None) => Check::Asks { asks, answers },
+            (None, None, Some(asks), Some(answers), None) => Check::Asks {
+                asks: Box::new(asks.clone()),
+                answers: Box::new(answers.clone()),
+            },
             _ => panic!(
                 "{}: a vector is reports and after, or asks and answers",
                 self.id
@@ -150,7 +153,7 @@ impl TankNames {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(try_from = "Vec<T>")]
 struct UniqueMembers<T: Ord>(BTreeSet<T>);
 
@@ -171,6 +174,16 @@ impl<T: Ord> TryFrom<Vec<T>> for UniqueMembers<T> {
 impl<T: Ord> Default for UniqueMembers<T> {
     fn default() -> Self {
         Self(BTreeSet::new())
+    }
+}
+
+impl<T: Ord + Copy> UniqueMembers<T> {
+    fn members(&self) -> BTreeSet<T> {
+        self.0.clone()
+    }
+
+    fn remembered(&self) -> Remembered<T> {
+        Remembered(self.members())
     }
 }
 
@@ -274,9 +287,9 @@ impl Default for Capacity {
 }
 
 impl State {
-    pub(crate) fn progress(&self) -> Progress {
+    fn ammunition(&self) -> EnumMap<Ammo, Stock> {
         let capacity = &self.capacity;
-        let ammunition = EnumMap::from_fn(|ammo| match ammo {
+        EnumMap::from_fn(|ammo| match ammo {
             Ammo::Missiles => Stock {
                 count: self.missiles,
                 capacity: capacity.missiles,
@@ -289,7 +302,12 @@ impl State {
                 count: self.power_bombs,
                 capacity: capacity.power_bombs,
             },
-        });
+        })
+    }
+
+    pub(crate) fn progress(&self) -> Progress {
+        let capacity = &self.capacity;
+        let ammunition = self.ammunition();
         Progress {
             inventory: Inventory {
                 items: self.items.enum_set(),
@@ -309,10 +327,10 @@ impl State {
             events: self.events.enum_set(),
             zebetites: self.zebetites,
             defeated: per_member(&self.defeated, UniqueMembers::enum_set),
-            emptied: Remembered(self.emptied.0.clone()),
-            opened: Remembered(self.opened.0.clone()),
-            maps: per_member(&self.maps, |&map| map),
-            stations: per_member(&self.stations, |ids| ids.0.clone()),
+            emptied: self.emptied.remembered(),
+            opened: self.opened.remembered(),
+            maps: per_member(&self.maps, Clone::clone),
+            stations: per_member(&self.stations, UniqueMembers::members),
             items_placed: num::Wrapping(self.items_placed),
         }
     }
@@ -407,7 +425,7 @@ impl ReportRow {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(tag = "when", deny_unknown_fields)]
 enum When {
     Always(vector_file::EmptyTable),
@@ -433,14 +451,14 @@ impl When {
     }
 }
 
-#[derive(Deserialize, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Deserialize, Default, PartialEq, Eq)]
 pub(crate) enum AskFor {
     #[default]
     Skip,
     Read,
 }
 
-#[derive(Deserialize, Default)]
+#[derive(Clone, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Asks {
     room_states: Option<Vec<When>>,
@@ -495,7 +513,7 @@ pub(crate) enum MapKnowledge {
     Unknown,
 }
 
-#[derive(Deserialize, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Deserialize, Debug, Default, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Answers {
     pub room_state: Option<usize>,

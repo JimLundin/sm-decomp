@@ -162,8 +162,8 @@ fn run(vector: &Vector) -> Vec<String> {
                 .collect()
         }
         Check::Asks { asks, answers } => {
-            let answers_given = answer(asks, &before, vector.area, &rules);
-            difference("answers", &answers_given, answers)
+            let answers_given = answer(&asks, &before, vector.area, &rules);
+            difference("answers", &answers_given, answers.as_ref())
                 .into_iter()
                 .collect()
         }
