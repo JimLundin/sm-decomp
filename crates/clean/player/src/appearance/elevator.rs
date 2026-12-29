@@ -102,11 +102,9 @@ impl ElevatorProjection {
     }
 }
 
-pub type BodyPlacement = BodyObject<ScreenPoint>;
-
 impl BodyPiece {
-    fn place(self, ScreenPoint(origin): ScreenPoint) -> BodyPlacement {
-        BodyPlacement {
+    fn place(self, ScreenPoint(origin): ScreenPoint) -> BodyObject<ScreenPoint> {
+        BodyObject {
             position: ScreenPoint(Pair {
                 x: origin.x.wrapping_add(i64::from(self.position.x)),
                 y: origin.y.wrapping_add(i64::from(self.position.y)),
@@ -161,7 +159,7 @@ pub enum ElevatorDrawing {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ElevatorBody<T> {
-    pub placements: Vec<BodyPlacement>,
+    pub placements: Vec<BodyObject<ScreenPoint>>,
     pub strips: EnumMap<BodyRow, Option<T>>,
 }
 

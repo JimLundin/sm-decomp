@@ -5,7 +5,7 @@ use super::back::{BackPreparation, BackScroll, ShaftAnchor, ShaftDeparture};
 use super::front::{
     FrontAlignment, FrontDeparture, FrontMode, FrontPicture, PassagePicture, PlacedLine,
 };
-use super::lines::{LevelLines, RoomBlock};
+use super::lines::LevelLines;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BackgroundPicture {
@@ -39,7 +39,7 @@ pub struct PictureRequest {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FrontLine {
-    pub source: RoomBlock,
+    pub source: Pair<i16>,
     pub destination: PlacedLine,
 }
 

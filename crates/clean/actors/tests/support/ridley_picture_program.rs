@@ -1,4 +1,5 @@
 use actors::bosses::ridley::RidleySetup;
+use actors::bosses::ridley::waking::RemainingTurns;
 use core::num::Wrapping;
 
 use actors::bosses::ridley::baby::{Baby, BabyFamily, BabyFigure};
@@ -11,7 +12,7 @@ use actors::bosses::ridley::picture_program::{
     RidleyPictureShow, RidleyPictures, RoarPresence,
 };
 use actors::bosses::ridley::roar::RidleyLook;
-use actors::bosses::ridley::waking::{ReadyWait, RidleyContent, RoarWait};
+use actors::bosses::ridley::waking::RidleyContent;
 use actors::bosses::ridley::{CeresRidley, Drawn, RidleyFrame, RidleyRun};
 use actors::door::DoorProgram;
 use actors::population::inputs::GameFrames;
@@ -372,10 +373,10 @@ fn point([x, y]: [u16; 2]) -> Pair<Px> {
 pub(super) fn phase(name: RidleyPhaseName, wait: Option<u8>) -> RidleyPhase {
     match name {
         RidleyPhaseName::ReadyToRoar => RidleyPhase::ReadyToRoar {
-            wait: ReadyWait::new(wait.unwrap()).unwrap(),
+            wait: RemainingTurns::new(wait.unwrap()).unwrap(),
         },
         RidleyPhaseName::Roaring => RidleyPhase::Roaring {
-            wait: RoarWait::new(wait.unwrap()).unwrap(),
+            wait: RemainingTurns::new(wait.unwrap()).unwrap(),
         },
         RidleyPhaseName::TakingOff
         | RidleyPhaseName::Rising

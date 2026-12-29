@@ -121,9 +121,6 @@ pub enum Keystroke {
     Pause,
 }
 
-pub type LabelProgram = Program<Clip<Keystroke>>;
-pub type VortexProgram = Program<Clip<VortexLook>>;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SceneSetup {
     pub angle: PlaneAngle,
@@ -153,8 +150,8 @@ pub struct Scene {
     pub origin: WholePlace,
     pub setup: SceneSetup,
     pub turn: SceneTurn,
-    pub label: LabelProgram,
-    pub vortex: VortexProgram,
+    pub label: Program<Clip<Keystroke>>,
+    pub vortex: Program<Clip<VortexLook>>,
     pub looks: SpriteLooks,
     pub colours: SpriteColourRows,
 }

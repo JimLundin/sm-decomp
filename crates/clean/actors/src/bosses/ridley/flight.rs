@@ -1,3 +1,5 @@
+use crate::bosses::ridley::phase::AFTER_FIRST_COAST;
+use crate::bosses::ridley::waking::RemainingTurns;
 use core::cmp::Ordering;
 use core::num::Wrapping;
 
@@ -5,7 +7,7 @@ use types::bounded::Bounded;
 use types::bounded_quantity;
 use types::{Pair, Px, is_pixel_below, pixel_displacement, pixel_distance, shifted_pixel};
 
-use crate::bosses::ridley::phase::{Attack, CoastRuns, FlightPhase, RidleyPhase};
+use crate::bosses::ridley::phase::{Attack, FlightPhase, RidleyPhase};
 use crate::population::stage::{Shake, ShakeLayers, ShakeMotion, ShakeStart};
 
 pub type Speed = Wrapping<i16>;
@@ -209,7 +211,7 @@ impl Steered {
     ) -> Self {
         Self {
             phase: if is_before_edge(position.y, RETREAT_POINT.y) {
-                RidleyPhase::CoastingAbove(CoastRuns::FULL)
+                RidleyPhase::CoastingAbove(RemainingTurns::FULL)
             } else {
                 RidleyPhase::Retreating
             },
@@ -218,7 +220,11 @@ impl Steered {
         }
     }
 
-    pub(crate) const fn coasts(runs: CoastRuns, speed: Pair<Speed>, hover_runs: HoverRuns) -> Self {
+    pub(crate) const fn coasts(
+        runs: RemainingTurns<AFTER_FIRST_COAST>,
+        speed: Pair<Speed>,
+        hover_runs: HoverRuns,
+    ) -> Self {
         let Some(remaining) = runs.counted_down() else {
             return Self {
                 phase: RidleyPhase::GETAWAY_START,

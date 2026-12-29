@@ -179,10 +179,8 @@ pub struct Progress {
     pub pass_through: RetainedWords,
 }
 
-pub type RememberedMaps = EnumMap<Area, ExploredCells>;
-
 #[must_use]
-pub fn blank_maps() -> RememberedMaps {
+pub fn blank_maps() -> EnumMap<Area, ExploredCells> {
     EnumMap::from_array(std::array::repeat(ExploredCells::zeroed()))
 }
 
@@ -190,7 +188,7 @@ pub fn blank_maps() -> RememberedMaps {
 pub struct RunSnapshot {
     pub profile: PlayerProfile,
     pub progress: Progress,
-    pub maps: RememberedMaps,
+    pub maps: EnumMap<Area, ExploredCells>,
     pub restart: RestartPoint,
     pub tail: RetainedWords,
 }
@@ -214,7 +212,7 @@ impl DemoCount {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorkingRun {
     pub profile: PlayerProfile,
-    pub maps: RememberedMaps,
+    pub maps: EnumMap<Area, ExploredCells>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

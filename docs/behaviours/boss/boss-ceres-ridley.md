@@ -1180,7 +1180,7 @@ the frames he runs.
 | the eye's steps shown | count, 1 to the eye's steps' count, while `EyeFading` | how bright his eye is | `EyeFadesIn` |
 | the body's sets shown | count, 0 to the body's sets' count less 1, while `BodyFading` | how far his body has faded in | `BodyFadesIn` |
 | the body's runs | runs since his body last took a set, or since its fade began, 0 to `p` − 1, while `BodyFading` | when it takes its next set | `BodyFadesIn` |
-| his phase wait | existing `ReadyWait` (0 to 4 runs) or `RoarWait` (0 to 252 runs) | when the phase starts or leaves the roar | `ReadyToRoar`, `Roars` |
+| his phase wait | existing `RemainingTurns<READY_RUNS>` (0 to 4 runs) or `RemainingTurns<ROAR_RUNS>` (0 to 252 runs) | when the phase starts or leaves the roar | `ReadyToRoar`, `Roars` |
 | the roar's picture | a `types::program::Cursor` on the chosen show, or its settled last show | his look, whether he is roaring | `Roars`, `RidleyPictureRestores` |
 | his look | `RidleyLook`: part 3's `Rest`, and `Open` (his jaws open) and `Wide` (his jaws wide, roaring), all facing left | which figure is drawn | output (drawing) |
 | the eye's steps | content: a list of at least one step, each naming one of the eye's colour sets; the game's has 64 | how his eye brightens | `EyeFadesIn` |

@@ -1,6 +1,9 @@
+use data::assets::samus::body::StandingStripId;
 use data::assets::{
     Ceres, Content, Looks, RoomGraphics, Rooms, Scenes, Screens, world::rooms::MAGNET_STAIRS_ROOM,
 };
+use data::dma::RomWords;
+use std::collections::BTreeMap;
 
 use crate::rom::{Lorom, Rom};
 use crate::{
@@ -96,7 +99,7 @@ pub struct Places {
     pub samus_poses: samus::rom_tables::records::Poses,
     pub samus_clips: samus::clips::Clips,
     pub samus_sources: std::sync::Arc<[data::dma::GraphicsRef]>,
-    pub samus_standing_sources: data::dma::StandingStripSources,
+    pub samus_standing_sources: BTreeMap<StandingStripId, RomWords>,
     pub samus_tile_pointers: Vec<u16>,
 }
 
@@ -104,7 +107,7 @@ struct SamusSourceParts {
     poses: samus::rom_tables::records::Poses,
     tiles: samus::rom_tables::records::tiles::SamusTiles,
     clips: samus::clips::Clips,
-    standing: data::dma::StandingStripSources,
+    standing: BTreeMap<StandingStripId, RomWords>,
 }
 
 impl Places {

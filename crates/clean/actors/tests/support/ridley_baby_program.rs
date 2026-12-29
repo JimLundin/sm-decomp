@@ -8,7 +8,8 @@ use actors::bosses::ridley::colours::RidleyColours;
 use actors::bosses::ridley::flight::Fight;
 use actors::bosses::ridley::getaway::progress::GetawayState;
 use actors::bosses::ridley::outcome::RidleyOutcome;
-use actors::bosses::ridley::phase::{CoastRuns, RidleyPassage, RidleyPhase};
+use actors::bosses::ridley::phase::{RidleyPassage, RidleyPhase};
+use actors::bosses::ridley::waking::RemainingTurns;
 use actors::bosses::ridley::waking::RidleyContent;
 use actors::bosses::ridley::{CeresRidley, Drawn, RidleyFrame, RidleyRun, RidleySetup};
 use actors::clock::Participation;
@@ -202,7 +203,7 @@ impl BossStart {
         assert_eq!(self.phase, BossPhase::CoastingAbove);
         let [x, y] = self.fraction;
         CeresRidley {
-            phase: RidleyPhase::CoastingAbove(CoastRuns::new(self.coast_runs).unwrap()),
+            phase: RidleyPhase::CoastingAbove(RemainingTurns::new(self.coast_runs).unwrap()),
             picture: Some(super::ridley_picture_program::TAKEOFF_SETTLED),
             position: point(self.position),
             fraction: Pair { x, y },

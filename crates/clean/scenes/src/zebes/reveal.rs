@@ -1,4 +1,5 @@
 use crate::zebes::content::ZebesScene;
+use enum_map::EnumMap;
 use render::CinematicView;
 use render::light::{AtEnd, Due, FadeCount, FadeRow, Levels, Pace, ScreenLight, Way, fade};
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom};
@@ -6,8 +7,7 @@ use types::Pair;
 
 use crate::zebes::report::{ColourEffectRequest, Requests, StartingPalette};
 use crate::zebes::state::{
-    CaptionAge, MosaicWidth, PictureMotion, PlacedPictures, QuarterBeat, ZebesPicture, ZebesStage,
-    ZebesState,
+    CaptionAge, MosaicWidth, PictureMotion, QuarterBeat, ZebesPicture, ZebesStage, ZebesState,
 };
 
 const SETUP_POSE: PlanePose =
@@ -37,7 +37,7 @@ impl ZebesState {
         self.light = ScreenLight::BLACK;
         self.mosaic = MosaicWidth::WIDEST;
         self.pose = SETUP_POSE;
-        self.pictures = PlacedPictures::default();
+        self.pictures = EnumMap::<ZebesPicture, Option<PictureMotion>>::default();
         Requests {
             pages: Some(scene.pages),
             colour_effect: Some(ColourEffectRequest::ReplaceActive {
@@ -71,13 +71,14 @@ impl ZebesState {
     fn planet_appears(&mut self, scene: &ZebesScene) {
         let shown = self.pictures;
         self.view = CinematicView::ShipWithSprites;
-        self.pictures = PlacedPictures::from_fn(|kind| match kind {
-            ZebesPicture::Planet => Some(PictureMotion::placed(scene.planet.planet.anchor)),
-            ZebesPicture::Stars(field) => Some(PictureMotion::placed(
-                scene.planet.star_fields[field].anchor,
-            )),
-            ZebesPicture::English | ZebesPicture::Japanese => shown[kind],
-        });
+        self.pictures =
+            EnumMap::<ZebesPicture, Option<PictureMotion>>::from_fn(|kind| match kind {
+                ZebesPicture::Planet => Some(PictureMotion::placed(scene.planet.planet.anchor)),
+                ZebesPicture::Stars(field) => Some(PictureMotion::placed(
+                    scene.planet.star_fields[field].anchor,
+                )),
+                ZebesPicture::English | ZebesPicture::Japanese => shown[kind],
+            });
         self.pose = PLANET_VIEW_POSE;
         self.stage = ZebesStage::Caption { age: CaptionAge(0) };
     }

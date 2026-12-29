@@ -8,6 +8,7 @@ mod ridley_fixture;
 mod support;
 mod vent_fixture;
 
+use actors::bosses::ridley::waking::RemainingTurns;
 use std::cmp::Ordering;
 
 use crate::door_vectors::{DoorProgramVector, MovementContactRow, PowerContactRow};
@@ -68,7 +69,7 @@ use actors::bosses::ridley::getaway::progress::{
 };
 use actors::bosses::ridley::getaway::{GetawayBackdrop, GetawayContent};
 use actors::bosses::ridley::outcome::{CeresDefeat, RidleyOutcome};
-use actors::bosses::ridley::phase::{Attack, CoastRuns, FlightPhase, RidleyPassage, RidleyPhase};
+use actors::bosses::ridley::phase::{Attack, FlightPhase, RidleyPassage, RidleyPhase};
 use actors::bosses::ridley::picture_program::{FigureRuns, PictureProgramKind};
 use actors::bosses::ridley::roar::RidleyLook;
 use actors::bosses::ridley::tail::TailCurl;
@@ -77,9 +78,7 @@ use actors::bosses::ridley::tail::flight::{
     TailLength, TailMark, TailSegment, TailStretch, TailSwing,
 };
 use actors::bosses::ridley::wait::{RidleyWait, WakeWait};
-use actors::bosses::ridley::waking::{
-    BodyColours, EyeColours, FadeSets, ReadyWait, RidleyContent, RoarWait,
-};
+use actors::bosses::ridley::waking::{BodyColours, EyeColours, FadeSets, RidleyContent};
 use actors::bosses::ridley::{
     CeresRidley, RidleyPlacing, RidleyRun, RidleySolidity, RidleyVisibility,
 };
@@ -1304,7 +1303,7 @@ fn ridley_phase(row: &RidleyRow) -> RidleyPhase {
         RidleyPhaseName::CoastingAbove => RidleyPhase::CoastingAbove(
             cells
                 .coast_runs
-                .and_then(CoastRuns::new)
+                .and_then(RemainingTurns::new)
                 .expect("coast runs are 0 to 63"),
         ),
         RidleyPhaseName::Fireballs => RidleyPhase::Attacking(Attack::Fireballs),
@@ -1313,12 +1312,12 @@ fn ridley_phase(row: &RidleyRow) -> RidleyPhase {
         RidleyPhaseName::Hovering => RidleyPhase::InFlight(FlightPhase::Hovering),
         RidleyPhaseName::Lunge => RidleyPhase::Attacking(Attack::Lunge),
         RidleyPhaseName::ReadyToRoar => RidleyPhase::ReadyToRoar {
-            wait: ReadyWait::new(runs_left(cells.wait)).expect("ready's wait is 0 to 4"),
+            wait: RemainingTurns::new(runs_left(cells.wait)).expect("ready's wait is 0 to 4"),
         },
         RidleyPhaseName::Retreating => RidleyPhase::Retreating,
         RidleyPhaseName::Rising => RidleyPhase::InFlight(FlightPhase::Rising),
         RidleyPhaseName::Roaring => RidleyPhase::Roaring {
-            wait: RoarWait::new(runs_left(cells.wait)).expect("the roar's wait is 0 to 252"),
+            wait: RemainingTurns::new(runs_left(cells.wait)).expect("the roar's wait is 0 to 252"),
         },
         RidleyPhaseName::Slowing => RidleyPhase::InFlight(FlightPhase::Slowing),
         RidleyPhaseName::Swoop => RidleyPhase::Attacking(Attack::Swoop),
@@ -2716,7 +2715,7 @@ fn settled_roar() -> CeresRidley {
         .ridley;
     CeresRidley {
         phase: RidleyPhase::Roaring {
-            wait: RoarWait::new(0).expect("the roar is over"),
+            wait: RemainingTurns::new(0).expect("the roar is over"),
         },
         curl: TailCurl::new(23).expect("tight curl"),
         picture: Some(ROAR_SETTLED),
@@ -3131,7 +3130,7 @@ impl FightPictureVector {
     fn check_takeoff(&self, restored: CeresRidley) -> FightPictureResult {
         let roaring = CeresRidley {
             phase: RidleyPhase::Roaring {
-                wait: RoarWait::new(0).unwrap(),
+                wait: RemainingTurns::new(0).unwrap(),
             },
             picture: Some(ROAR_SETTLED),
             speed: picture_speed(self.speed.unwrap()),

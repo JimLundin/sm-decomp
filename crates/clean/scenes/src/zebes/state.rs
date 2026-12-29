@@ -64,8 +64,6 @@ impl ZebesPicture {
     }
 }
 
-pub type PlacedPictures = EnumMap<ZebesPicture, Option<PictureMotion>>;
-
 const WIDEST_BLOCK: u16 = 9;
 const SINGLE_PIXEL: u16 = 1;
 const LAST_BEAT: u16 = 3;
@@ -126,7 +124,7 @@ pub struct ZebesState {
     pub light: ScreenLight,
     pub mosaic: MosaicWidth,
     pub pose: PlanePose,
-    pub pictures: PlacedPictures,
+    pub pictures: EnumMap<ZebesPicture, Option<PictureMotion>>,
 }
 
 impl ZebesState {
@@ -138,7 +136,7 @@ impl ZebesState {
             light: ScreenLight::BLACK,
             mosaic: MosaicWidth::SINGLE_PIXEL,
             pose: PlanePose::CLEARED,
-            pictures: PlacedPictures::default(),
+            pictures: EnumMap::<ZebesPicture, Option<PictureMotion>>::default(),
         }
     }
 }

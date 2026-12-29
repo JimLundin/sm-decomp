@@ -1,8 +1,11 @@
+use crate::flight::state::VortexLook;
 use core::num::Wrapping;
+use types::program::Program;
+use types::program::clip::Clip;
 
 use crate::flight::state::{
     Drift, DriftingSprite, FlightSprites, Place, RushSpeed, SpriteWrap, StarRush, State,
-    VortexProgram, VortexSprite,
+    VortexSprite,
 };
 use render::plane::PlanePose;
 use types::bounded::add_words;
@@ -71,7 +74,7 @@ impl FlightSprites {
         }
     }
 
-    pub(crate) fn advance_vortex(&mut self, program: &VortexProgram) {
+    pub(crate) fn advance_vortex(&mut self, program: &Program<Clip<VortexLook>>) {
         self.vortex = self.vortex.map(|vortex| VortexSprite {
             cursor: vortex
                 .cursor
@@ -105,6 +108,6 @@ fn wrap_drift(x: Fixed) -> Fixed {
     fixed(Wrapping(pixel % DRIFT_WRAP_WIDTH), x.sub())
 }
 
-pub(crate) fn vortex_turn(cursor: Cursor, program: &VortexProgram) -> Option<Cursor> {
+pub(crate) fn vortex_turn(cursor: Cursor, program: &Program<Clip<VortexLook>>) -> Option<Cursor> {
     clip::run(cursor, program).after
 }

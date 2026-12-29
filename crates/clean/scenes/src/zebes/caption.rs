@@ -1,11 +1,10 @@
 use crate::zebes::content::{CaptionHolds, PixelPoint, SubtitleChoice, ZebesScene};
+use enum_map::EnumMap;
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom};
 use types::Pair;
 
 use crate::zebes::report::{ColourEffectRequest, Requests};
-use crate::zebes::state::{
-    CaptionAge, PictureMotion, PlacedPictures, ZebesPicture, ZebesStage, ZebesState,
-};
+use crate::zebes::state::{CaptionAge, PictureMotion, ZebesPicture, ZebesStage, ZebesState};
 
 const FLIGHT_START_POSE: PlanePose =
     PlanePose::at(PlaneAngle(32), PlaneZoom::held(16), Pair { x: 62, y: -112 });
@@ -86,9 +85,9 @@ impl ZebesState {
 }
 
 fn placed(
-    pictures: PlacedPictures,
+    pictures: EnumMap<ZebesPicture, Option<PictureMotion>>,
     which: ZebesPicture,
     motion: Option<PictureMotion>,
-) -> PlacedPictures {
+) -> EnumMap<ZebesPicture, Option<PictureMotion>> {
     pictures.map(|picture, current| if picture == which { motion } else { current })
 }

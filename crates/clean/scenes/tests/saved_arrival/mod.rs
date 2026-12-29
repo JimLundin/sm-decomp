@@ -1,13 +1,13 @@
 use core::num::Wrapping;
 use core::ops::ControlFlow;
+use types::save_files::ExploredCells;
 
 use enum_map::EnumMap;
 use hud::Countdown;
 use render::light::{FadeCount, Level, ScreenLight};
 use save_files::{
-    ContentFlags, Destination, Gear, NO_PLAY_TIME, PlayerProfile, Progress, RememberedMaps,
-    RestartPoint, RetainedWords, RunSnapshot, SavedStart, Stored, StoredArea, UnnamedParts,
-    blank_maps,
+    ContentFlags, Destination, Gear, NO_PLAY_TIME, PlayerProfile, Progress, RestartPoint,
+    RetainedWords, RunSnapshot, SavedStart, Stored, StoredArea, UnnamedParts, blank_maps,
 };
 use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};
 use scenes::arrival::{ArrivalScene, LoadingNews, Rules, SavedArrival, SavedArrivalBegun, Start};
@@ -404,7 +404,7 @@ fn progress(row: Option<&ProgressRow>) -> Progress {
     }
 }
 
-fn maps(row: Option<&ProgressRow>) -> RememberedMaps {
+fn maps(row: Option<&ProgressRow>) -> EnumMap<Area, ExploredCells> {
     let mut maps = blank_maps();
     if let Some(entry) = row {
         let cells = maps[entry.remembered_area].as_mut_slice();

@@ -1,7 +1,10 @@
+use crate::zebes::PictureMotion;
+use crate::zebes::ZebesPicture;
+use enum_map::EnumMap;
 use render::plane::PlanePose;
 
 use crate::zebes::report::{BeginLandingSiteLoad, LandingHandoff, Requests, RestoreFullEnergy};
-use crate::zebes::state::{PlacedPictures, ZebesStage, ZebesState};
+use crate::zebes::state::{ZebesStage, ZebesState};
 use render::light::ScreenLight;
 
 impl ZebesState {
@@ -9,7 +12,7 @@ impl ZebesState {
     pub(crate) fn leave(&mut self) -> Requests {
         self.light = ScreenLight::BLACK;
         self.pose = PlanePose::CLEARED;
-        self.pictures = PlacedPictures::default();
+        self.pictures = EnumMap::<ZebesPicture, Option<PictureMotion>>::default();
         self.stage = ZebesStage::Complete;
         Requests {
             handoff: Some(LandingHandoff {

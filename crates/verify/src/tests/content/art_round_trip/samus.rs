@@ -1,11 +1,14 @@
 use super::{Check, span, words};
+use data::assets::samus::body::StandingStripId;
+use data::dma::RomWords;
+use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
 use data::assets::{
     Content,
     samus::{TilesId, palettes::SamusPalettes},
 };
-use data::dma::{GraphicsRef, StandingStripSources};
+use data::dma::GraphicsRef;
 use game::exact::art::planar_4bpp;
 use game::state::video::Video;
 use import::rom::Lorom;
@@ -273,7 +276,7 @@ fn standing(
     check: &mut Check,
     rom: Lorom<'_>,
     content: &Content,
-    (sources, observed_spans): (&StandingStripSources, &BTreeSet<Span>),
+    (sources, observed_spans): (&BTreeMap<StandingStripId, RomWords>, &BTreeSet<Span>),
 ) {
     let uploads = &content.standing_samus.uploads;
     assert_eq!(uploads.len(), sources.len());

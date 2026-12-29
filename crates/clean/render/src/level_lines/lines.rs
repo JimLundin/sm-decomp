@@ -64,12 +64,10 @@ impl EdgeDistance {
     }
 }
 
-pub type RoomBlock = Pair<i16>;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LevelLine {
     pub axis: LineAxis,
-    pub first_block: RoomBlock,
+    pub first_block: Pair<i16>,
     pub edge: EdgeDistance,
 }
 

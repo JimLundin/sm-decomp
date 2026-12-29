@@ -5,6 +5,7 @@ mod ridley_content;
 mod ridley_fixture;
 mod vent_fixture;
 
+use actors::bosses::ridley::waking::RemainingTurns;
 use core::num::Wrapping;
 
 use actors::bosses::ridley::RidleySetup;
@@ -16,10 +17,10 @@ use actors::bosses::ridley::getaway::progress::{
     FlybyBeats, FlybyProgress, FlybyTurn, GetawayState,
 };
 use actors::bosses::ridley::outcome::RidleyOutcome;
-use actors::bosses::ridley::phase::{CoastRuns, FlightPhase, RidleyPassage, RidleyPhase};
+use actors::bosses::ridley::phase::{FlightPhase, RidleyPassage, RidleyPhase};
 use actors::bosses::ridley::picture_program::{PictureProgramKind, PictureProgress, RidleyPicture};
 use actors::bosses::ridley::tail::flight::{FlightTail, SwingPace, SwishRuns};
-use actors::bosses::ridley::waking::{RidleyContent, RoarWait};
+use actors::bosses::ridley::waking::RidleyContent;
 use actors::bosses::ridley::{CeresRidley, PictureCry, RidleyFrame, RidleyRun};
 use actors::clock::ActorClock;
 use actors::colour::PaletteOwners;
@@ -203,7 +204,7 @@ fn restore(actors: &StationActors) -> StationActors {
 
 fn coasting_roster(count: usize) -> StationActors {
     let coasting = CeresRidley {
-        phase: RidleyPhase::CoastingAbove(CoastRuns::new(0).unwrap()),
+        phase: RidleyPhase::CoastingAbove(RemainingTurns::new(0).unwrap()),
         ..ridley()
     };
     StationActors::new(roster(
@@ -1471,7 +1472,7 @@ struct RidleyOfferCase {
 fn moving_ridleys(baby: Baby) -> [CeresRidley; 2] {
     let roaring = CeresRidley {
         phase: RidleyPhase::Roaring {
-            wait: RoarWait::FULL,
+            wait: RemainingTurns::FULL,
         },
         picture: Some(RidleyPicture {
             program: PictureProgramKind::Roar,

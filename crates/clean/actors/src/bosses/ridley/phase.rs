@@ -1,12 +1,12 @@
+use crate::bosses::ridley::waking::READY_RUNS;
+use crate::bosses::ridley::waking::ROAR_RUNS;
 use core::num;
 
 use crate::bosses::ridley::getaway::progress::{FlybyBeats, GetawayState};
 use sound::{MusicChange, MusicRequest, MusicTrack};
 
 use crate::bosses::ridley::wait::RidleyWait;
-use crate::bosses::ridley::waking::{
-    BodyColours, EyeColours, ReadyWait, RemainingTurns, RidleyContent, RoarWait,
-};
+use crate::bosses::ridley::waking::{BodyColours, EyeColours, RemainingTurns, RidleyContent};
 use crate::population::rules::Rules;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
@@ -30,9 +30,7 @@ pub enum Attack {
     Swoop,
 }
 
-const AFTER_FIRST_COAST: u16 = 63;
-
-pub type CoastRuns = RemainingTurns<AFTER_FIRST_COAST>;
+pub const AFTER_FIRST_COAST: u16 = 63;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum RidleyPhase {
@@ -41,13 +39,13 @@ pub enum RidleyPhase {
     BodyFading { sets: u16, runs: u8 },
     EyeFading { steps: num::NonZeroU16 },
     Retreating,
-    CoastingAbove(CoastRuns),
+    CoastingAbove(RemainingTurns<AFTER_FIRST_COAST>),
     Getaway(GetawayState),
     FakeRetreat,
     Holding,
     InFlight(FlightPhase),
-    ReadyToRoar { wait: ReadyWait },
-    Roaring { wait: RoarWait },
+    ReadyToRoar { wait: RemainingTurns<READY_RUNS> },
+    Roaring { wait: RemainingTurns<ROAR_RUNS> },
     Waiting { wait: RidleyWait },
 }
 
@@ -75,7 +73,7 @@ impl PhaseRun {
 #[derive(Clone, Copy)]
 pub(super) enum RoarTurn {
     Starts,
-    Advances(RoarWait),
+    Advances(RemainingTurns<ROAR_RUNS>),
 }
 
 pub(super) enum PhaseStep {
@@ -84,7 +82,7 @@ pub(super) enum PhaseStep {
     TakesOff,
     Flies(FlightPhase),
     PullsAway,
-    Coasts(CoastRuns),
+    Coasts(RemainingTurns<AFTER_FIRST_COAST>),
     Flyby(GetawayState),
     HandedOver,
 }
@@ -168,7 +166,7 @@ impl RidleyPhase {
     }
 }
 
-const fn ready_to_roar(wait: ReadyWait) -> PhaseStep {
+const fn ready_to_roar(wait: RemainingTurns<READY_RUNS>) -> PhaseStep {
     match wait.counted_down() {
         Some(delay) => {
             PhaseStep::Waking(PhaseRun::at_rest(RidleyPhase::ReadyToRoar { wait: delay }))
@@ -177,7 +175,7 @@ const fn ready_to_roar(wait: ReadyWait) -> PhaseStep {
     }
 }
 
-const fn roaring(wait: RoarWait) -> PhaseStep {
+const fn roaring(wait: RemainingTurns<ROAR_RUNS>) -> PhaseStep {
     let Some(remaining) = wait.counted_down() else {
         return PhaseStep::TakesOff;
     };
@@ -226,7 +224,7 @@ fn body_step(sets: u16, runs: u8, content: &RidleyContent, rules: &Rules) -> Pha
                 body: Some(last),
                 music: Some(BODY_FADES_IN),
                 ..PhaseRun::at_rest(RidleyPhase::ReadyToRoar {
-                    wait: ReadyWait::FULL,
+                    wait: RemainingTurns::FULL,
                 })
             }
         }

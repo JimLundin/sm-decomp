@@ -1,13 +1,14 @@
 use crate::CinematicSpritePolicy;
 use crate::flight::state::{
-    Drifter, FlightSprite, FlightSprites, Place, Scene, VortexLook, VortexProgram, WholePlace,
-    whole_pixels,
+    Drifter, FlightSprite, FlightSprites, Place, Scene, VortexLook, WholePlace, whole_pixels,
 };
 use render::budget;
 use render::sprite::{
     SpriteDrawRequest, SpriteFigure, SpriteFrame, SpriteFrameOrder, SpriteRank, SpriteRequestIndex,
     SpriteRequestOutcome, frame,
 };
+use types::program::Program;
+use types::program::clip::Clip;
 
 pub const DRAW_ORDER: [FlightSprite; 6] = [
     FlightSprite::RushingStars,
@@ -100,7 +101,11 @@ struct RankedKind {
 }
 
 impl RankedKind {
-    fn offer(self, sprites: &FlightSprites, program: &VortexProgram) -> Option<RankedOffer> {
+    fn offer(
+        self,
+        sprites: &FlightSprites,
+        program: &Program<Clip<VortexLook>>,
+    ) -> Option<RankedOffer> {
         offered(sprites, program, self.kind).map(|offer| RankedOffer {
             rank: self.rank,
             offer,
@@ -148,7 +153,7 @@ fn request(
 
 fn offered(
     sprites: &FlightSprites,
-    program: &VortexProgram,
+    program: &Program<Clip<VortexLook>>,
     kind: FlightSprite,
 ) -> Option<SpriteOffer> {
     match kind {

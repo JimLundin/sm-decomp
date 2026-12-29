@@ -6,7 +6,7 @@ use actors::bosses::ridley::fight::WingBeat;
 use actors::bosses::ridley::fight::wings::{FightWings, WingCount};
 use actors::bosses::ridley::flight::{HoverRuns, Speed};
 use actors::bosses::ridley::getaway::progress::{FlybyBeats, GetawayState};
-use actors::bosses::ridley::phase::{Attack, CoastRuns, FlightPhase, RidleyPhase};
+use actors::bosses::ridley::phase::{Attack, FlightPhase, RidleyPhase};
 use actors::bosses::ridley::picture_program::{
     FigureRuns, PictureHold, PictureProgramKind, PictureProgress, RidleyPicture,
 };
@@ -17,7 +17,8 @@ use actors::bosses::ridley::tail::flight::{
     TailMark, TailSegment, TailStretch, TailSwing,
 };
 use actors::bosses::ridley::wait::RidleyWait;
-use actors::bosses::ridley::waking::{ReadyWait, RidleyContent, RoarWait};
+use actors::bosses::ridley::waking::RemainingTurns;
+use actors::bosses::ridley::waking::RidleyContent;
 use core::num::{NonZeroU16, Wrapping};
 use types::program::{At, Cursor, Frames, Step, StepIndex};
 use types::{Pair, Px};
@@ -578,10 +579,10 @@ fn phase_of(
         },
         0xA3DF => body_fading(count_word, wait_word),
         0xA455 => Ok(RidleyPhase::ReadyToRoar {
-            wait: ReadyWait::new(runs(wait_word)?).ok_or_else(wait_unsupported)?,
+            wait: RemainingTurns::new(runs(wait_word)?).ok_or_else(wait_unsupported)?,
         }),
         0xA478 => Ok(RidleyPhase::Roaring {
-            wait: RoarWait::new(runs(wait_word)?).ok_or_else(wait_unsupported)?,
+            wait: RemainingTurns::new(runs(wait_word)?).ok_or_else(wait_unsupported)?,
         }),
         0xA354 => Ok(RidleyPhase::InFlight(FlightPhase::TakingOff)),
         0xA6AF => Ok(RidleyPhase::InFlight(FlightPhase::Rising)),
@@ -592,7 +593,7 @@ fn phase_of(
         0xA88D => Ok(RidleyPhase::Attacking(Attack::Swoop)),
         0xA971 => Ok(RidleyPhase::Retreating),
         0xA9A0 => Ok(RidleyPhase::CoastingAbove(
-            CoastRuns::new(runs(wait_word)?).ok_or_else(wait_unsupported)?,
+            RemainingTurns::new(runs(wait_word)?).ok_or_else(wait_unsupported)?,
         )),
         code @ (0xAA11 | 0xAA4F | 0xC04E | 0xAA50) => getaway(wram, code),
         0xBD9A => Ok(RidleyPhase::FakeRetreat),

@@ -16,6 +16,7 @@ pub mod wait;
 pub mod waking;
 
 use super::Boss;
+use crate::bosses::ridley::waking::RemainingTurns;
 use core::num::Wrapping;
 
 use crate::bosses::ridley::fight::RibLook;
@@ -50,7 +51,7 @@ use crate::bosses::ridley::roar::RidleyLook;
 use crate::bosses::ridley::tail::aim::TailAim;
 use crate::bosses::ridley::tail::flight::{FlightTail, TAIL_SEGMENTS};
 use crate::bosses::ridley::tail::{TailCurl, place_at_rest, tail_hit};
-use crate::bosses::ridley::waking::{BodyColours, EyeColours, RidleyContent, RoarWait};
+use crate::bosses::ridley::waking::{BodyColours, EyeColours, RidleyContent};
 use crate::door::DoorProgram;
 use crate::population::contact::Her;
 use crate::population::rules::Rules;
@@ -522,7 +523,7 @@ impl CeresRidley {
     fn roar_turn(self, turn: RoarTurn, frame: RidleyFrame, setup: RidleySetup<'_>) -> RidleyRun {
         let program = PictureProgramKind::Roar;
         let wait = match turn {
-            RoarTurn::Starts => RoarWait::FULL,
+            RoarTurn::Starts => RemainingTurns::FULL,
             RoarTurn::Advances(wait) => wait,
         };
         let advance = match turn {

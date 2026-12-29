@@ -5,6 +5,9 @@ mod elevator;
 pub mod rom_tables;
 
 use core::num::Wrapping;
+use data::assets::samus::body::StandingStripId;
+use data::dma::RomWords;
+use std::collections::BTreeMap;
 use std::collections::HashMap;
 
 use self::rom_tables::POSE_COUNT;
@@ -21,7 +24,7 @@ use data::assets::samus::{
     Chest, ChestLayer, Frame, FrameTiles, PoseArt, PoseContent, SamusAssets, SpriteId, SpriteSheet,
     TileStrip, TileUpload, Unkeyed,
 };
-use data::dma::{Graphics, StandingStripSources};
+use data::dma::Graphics;
 use data::pose::PoseId;
 use data::spritemap::{SpriteAttributes, Spritemap};
 
@@ -53,7 +56,7 @@ pub(crate) struct ImportedArt {
     pub body: Body,
     pub standing: Standing,
     pub clips: clips::Clips,
-    pub standing_sources: StandingStripSources,
+    pub standing_sources: BTreeMap<StandingStripId, RomWords>,
 }
 
 pub(crate) fn pose_content(poses: &Poses) -> Result<Vec<PoseContent>, Refused> {
@@ -82,7 +85,7 @@ fn entry_content(poses: &Poses, entry: &map::Entry) -> Result<PoseContent, Refus
 
 struct StandingArt {
     standing: Standing,
-    sources: StandingStripSources,
+    sources: BTreeMap<StandingStripId, RomWords>,
 }
 
 struct ProjectedClips {

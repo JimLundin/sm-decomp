@@ -46,9 +46,9 @@ pub use colours::{
 };
 pub use dust::{Dust, DustArrival, DustClip, DustDrawing, DustLook, DustPlacement, RoomPoint};
 pub use elevator::{
-    BodyHalf, BodyPlacement, BodyRow, ElevatorArt, ElevatorBody, ElevatorDrawing,
-    ElevatorPictureError, ElevatorProjection, ScreenPoint, ShaftView, StandingLook,
-    StandingPoseArt, StandingStepArt, elevator_standing_picture,
+    BodyHalf, BodyRow, ElevatorArt, ElevatorBody, ElevatorDrawing, ElevatorPictureError,
+    ElevatorProjection, ScreenPoint, ShaftView, StandingLook, StandingPoseArt, StandingStepArt,
+    elevator_standing_picture,
 };
 pub use flicker::{OrdinaryBodyDraw, TimedSpecialColour, push_at_draw};
 pub use hurt::Pulsed;
