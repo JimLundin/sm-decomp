@@ -204,13 +204,15 @@ fn explored_bytes(explore_hex: &[u8], cut: u64) -> Result<Vec<u8>, Outcome> {
     } else {
         Err(data_failure(Some(cut), "early Map explored extent"))
     }?;
-    let (chunks, _) = explore_hex.as_chunks::<2>();
-    chunks
-        .iter()
-        .copied()
-        .map(hex_byte)
-        .collect::<Option<Vec<u8>>>()
-        .ok_or_else(|| data_failure(Some(cut), "early Map bitmap encoding"))
+    match explore_hex.as_chunks::<2>() {
+        (chunks, []) => chunks
+            .iter()
+            .copied()
+            .map(hex_byte)
+            .collect::<Option<Vec<u8>>>()
+            .ok_or_else(|| data_failure(Some(cut), "early Map bitmap encoding")),
+        (_, [_, ..]) => Err(data_failure(Some(cut), "early Map explored extent")),
+    }
 }
 
 fn map_observations(
