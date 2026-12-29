@@ -1144,9 +1144,13 @@ impl<'a> FrameWork<'a> {
                 let movement = bus.movement.as_ref().ok_or(ProductionFault::WrongScope)?;
                 Bus {
                     touchdown: Some(super::movement_touchdown::publish(
-                        (samus, figure),
+                        super::movement_touchdown::Owners {
+                            samus,
+                            previous: figure,
+                            audio: state,
+                            content,
+                        },
                         movement,
-                        (state, content),
                         input,
                     )?),
                     ..bus
