@@ -60,14 +60,15 @@ struct Puff {
 impl Puff {
     fn state(&self) -> Option<Dust> {
         match (self.centre, self.look, self.visits_left) {
-            (None, None, None) => None,
-            (Some(centre), Some(look), Some(visits_left)) => Some(Dust {
+            (None, None, None) => Some(None),
+            (Some(centre), Some(look), Some(visits_left)) => Some(Some(Dust {
                 centre: point(centre),
                 look,
                 visits_left,
-            }),
-            _ => panic!("expected all three dust quantities or none"),
+            })),
+            _ => None,
         }
+        .expect("expected all three dust quantities or none")
     }
 }
 
@@ -100,17 +101,18 @@ struct DrawInputs {
 impl DrawInputs {
     fn drawing(&self, clip: DustClip) -> DustDrawing {
         let arrival = match (&self.arrival, self.facing, self.centre, self.half_height) {
-            (Arrival::None, None, None, None) => DustArrival::None,
-            (Arrival::DryTouchdown, None, None, None) => DustArrival::DryTouchdown,
+            (Arrival::None, None, None, None) => Some(DustArrival::None),
+            (Arrival::DryTouchdown, None, None, None) => Some(DustArrival::DryTouchdown),
             (Arrival::WallJump, Some(facing), Some(centre), Some(half_height)) => {
-                DustArrival::WallJump {
+                Some(DustArrival::WallJump {
                     facing,
                     centre: point(centre),
                     half_height,
-                }
+                })
             }
-            _ => panic!("expected complete pose geometry only for a wall-jump arrival"),
-        };
+            _ => None,
+        }
+        .expect("expected complete pose geometry only for a wall-jump arrival");
         if self.fresh.unwrap_or(DustDraw::Fresh) == DustDraw::Fresh {
             DustDrawing::Fresh {
                 arrival,
@@ -134,13 +136,14 @@ struct Picture {
 impl Picture {
     fn placement(&self) -> DustPlacement {
         match (self.left, self.top, self.look) {
-            (None, None, None) => DustPlacement::None,
-            (Some(left), None, None) => DustPlacement::HorizontalOnly { left },
-            (Some(left), Some(top), Some(look)) => DustPlacement::SmallSprite { left, top, look },
-            _ => {
-                panic!("expected no placement, only a horizontal coordinate, or a complete sprite")
+            (None, None, None) => Some(DustPlacement::None),
+            (Some(left), None, None) => Some(DustPlacement::HorizontalOnly { left }),
+            (Some(left), Some(top), Some(look)) => {
+                Some(DustPlacement::SmallSprite { left, top, look })
             }
+            _ => None,
         }
+        .expect("expected no placement, only a horizontal coordinate, or a complete sprite")
     }
 }
 

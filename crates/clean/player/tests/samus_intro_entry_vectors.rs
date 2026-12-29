@@ -266,16 +266,18 @@ fn blank_state() -> IntroEntryState {
 
 fn waiting_energy(samus: Presence) -> u16 {
     match samus {
-        Presence::Waiting { energy } => energy,
-        Presence::Created { .. } => panic!("her energy isn't this domain's once she exists"),
+        Presence::Waiting { energy } => Some(energy),
+        Presence::Created { .. } => None,
     }
+    .expect("her energy isn't this domain's once she exists")
 }
 
 fn players_map(samus: Presence) -> ControlBindings {
     match samus {
-        Presence::Created { players_map } => players_map,
-        Presence::Waiting { .. } => panic!("no player's map is kept while she waits"),
+        Presence::Created { players_map } => Some(players_map),
+        Presence::Waiting { .. } => None,
     }
+    .expect("no player's map is kept while she waits")
 }
 
 fn creation_value(creation: Option<Creation>) -> Created {
@@ -385,16 +387,26 @@ struct EntryResult {
 fn run(vector: &Vector, start: IntroEntryState) -> EntryResult {
     let mut state = restored(start, &vector.before);
     let rules = rules(vector);
-    let creation = match (vector.event, &vector.input) {
-        (Event::File, Some(Input::File(input))) => {
-            receive(&mut state, &rules, IntroInput::File(file(&input.file)))
-        }
-        (Event::Lend | Event::Return, Some(Input::Change(input))) => {
-            receive(&mut state, &rules, IntroInput::Change(change(input)))
-        }
-        (Event::Hold, None) => None,
-        _ => panic!("{}: the input doesn't fit the event", vector.id),
+    let fitting = match (vector.event, &vector.input) {
+        (Event::File, Some(Input::File(input))) => Some(receive(
+            &mut state,
+            &rules,
+            IntroInput::File(file(&input.file)),
+        )),
+        (Event::Lend | Event::Return, Some(Input::Change(input))) => Some(receive(
+            &mut state,
+            &rules,
+            IntroInput::Change(change(input)),
+        )),
+        (Event::Hold, None) => Some(None),
+        _ => None,
     };
+    assert_ne!(
+        fitting, None,
+        "{}: the input doesn't fit the event",
+        vector.id
+    );
+    let creation = fitting.unwrap();
     EntryResult { state, creation }
 }
 
