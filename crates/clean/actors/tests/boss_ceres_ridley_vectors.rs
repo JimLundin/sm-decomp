@@ -4320,7 +4320,7 @@ fn actor_names(actors: &StationActors) -> Vec<ActorName> {
     actors
         .occupied()
         .map(|(_, actor)| match actor {
-            StationActor::Head(head) => match **head {
+            StationActor::Head(head) => match head.as_ref() {
                 HeadActor::Lights | HeadActor::Overlay(_) => ActorName::Overlay,
                 HeadActor::Ridley(_) => ActorName::Ridley,
                 HeadActor::Warning { .. } => ActorName::Warning,
