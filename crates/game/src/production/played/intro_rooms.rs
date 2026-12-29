@@ -608,11 +608,11 @@ impl Scoped {
 
     pub(crate) fn advance(
         &mut self,
-        (movement, appearance, figure): (
-            &mut player::movement::Samus,
-            &mut player::appearance::Appearance,
-            &mut Figure,
-        ),
+        SamusOwners {
+            movement,
+            appearance,
+            figure,
+        }: SamusOwners<'_>,
         input: Opportunity,
         environment: RoomMotion<'_>,
     ) -> Result<Option<FirstTurn>, Fault> {
@@ -645,6 +645,12 @@ impl Scoped {
         *figure = player.figure;
         Ok(turn)
     }
+}
+
+pub(crate) struct SamusOwners<'a> {
+    pub movement: &'a mut player::movement::Samus,
+    pub appearance: &'a mut player::appearance::Appearance,
+    pub figure: &'a mut Figure,
 }
 
 impl Scoped {

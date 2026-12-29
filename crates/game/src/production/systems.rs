@@ -1178,7 +1178,11 @@ impl<'a> FrameWork<'a> {
                 let figure = self.world.figure.as_mut().ok_or(missing)?;
                 state
                     .advance(
-                        (movement, appearance, figure),
+                        intro_rooms::SamusOwners {
+                            movement,
+                            appearance,
+                            figure,
+                        },
                         intro_input,
                         intro_rooms::RoomMotion {
                             content: rooms,
