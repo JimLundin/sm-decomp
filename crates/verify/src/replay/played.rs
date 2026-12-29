@@ -1022,18 +1022,28 @@ fn clock_fields(
     )
 }
 
+struct SeededPassage {
+    doors: Vec<actors::door::CeresDoor>,
+    room: played::passage::Room,
+}
+
 fn seeded_doors(
     seed: &FrameRecord,
-    seeded: &mut played::passage::Room,
+    seeded: played::passage::Room,
     pending: Option<&seed::ReturnFetch>,
     admission: &game::production::RoomAdmission,
-) -> Result<Vec<actors::door::CeresDoor>, Outcome> {
+) -> Result<SeededPassage, Outcome> {
     let ceres_doors::SeededDoors { doors, roster } =
         ceres_doors::seed_with_roster(&seed.wram, &seeded.enemies, pending, admission)?;
-    if roster == ceres_doors::Roster::CeresDoors {
-        seeded.enemies = Vec::new();
-    }
-    Ok(doors)
+    let room = if roster == ceres_doors::Roster::CeresDoors {
+        played::passage::Room {
+            enemies: Vec::new(),
+            ..seeded
+        }
+    } else {
+        seeded
+    };
+    Ok(SeededPassage { doors, room })
 }
 
 fn seeded_video(
@@ -1237,15 +1247,15 @@ impl Run {
         content: &ordinary::Content,
         seed::RecordedRoom {
             held: room,
-            passage: mut seeded,
+            passage,
             progress,
         }: seed::RecordedRoom,
         admission: &game::production::RoomAdmission,
     ) -> Result<SeededRoom, Outcome> {
         let pending = seed::return_fetch(seed, &content.assets.rooms.world)?;
-        let ceres_doors = seeded_doors(seed, &mut seeded, pending.as_ref(), admission)?;
-        let station = station::seed(&seed.wram, ceres_doors, room.ceres, admission.content())?;
-        let video = seeded_video(seed, &seeded, &station)?;
+        let seeded = seeded_doors(seed, passage, pending.as_ref(), admission)?;
+        let station = station::seed(&seed.wram, seeded.doors, room.ceres, admission.content())?;
+        let video = seeded_video(seed, &seeded.room, &station)?;
         let doors = match pending {
             Some(inside) => Doors::Passing(inside.passage),
             None => Doors::Play,
@@ -1255,7 +1265,7 @@ impl Run {
             content,
             SeededParts {
                 doors,
-                room: seeded,
+                room: seeded.room,
                 map_room: room.map_location,
                 station,
             },
