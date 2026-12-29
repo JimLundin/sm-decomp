@@ -126,10 +126,7 @@ impl RoomTurn {
         let mut held = player.clone();
         let drawing = timing
             .ordinary_route()
-            .ordinary_draw(|| {
-                admission.prepare_held(&mut held);
-                admission.held_drawing(&held)
-            })
+            .ordinary_draw(|| prepared_held_drawing(admission, &mut held))
             .flatten();
         let drawn = held.held();
         let offers = drawn.sound_offers;
@@ -243,6 +240,14 @@ pub(super) fn tiles(
         top: Some(tiles.top),
         bottom: tiles.bottom,
     }))
+}
+
+const fn prepared_held_drawing(
+    admission: play::RoomPlayerAdmission,
+    held: &mut player::State,
+) -> Option<sound::EffectOffer> {
+    admission.prepare_held(held);
+    admission.held_drawing(held)
 }
 
 #[cfg(test)]

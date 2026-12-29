@@ -101,21 +101,10 @@ pub fn advance(
         Input::FinishChoice => Receipt::Start(Box::new(owner.continue_choice()?)),
         Input::Write {
             cut,
-            run,
-            live_map,
+            run: snapshot,
+            live_map: explored,
             stage,
-        } => {
-            writable(&run.profile)?;
-            owner.write_file(
-                cut,
-                LiveRun {
-                    snapshot: run,
-                    explored: live_map,
-                },
-                stage,
-            )?;
-            Receipt::None
-        }
+        } => write_file(&mut owner, cut, LiveRun { snapshot, explored }, stage)?,
         Input::FinishWrite => {
             owner.continue_write()?;
             Receipt::None
@@ -124,6 +113,17 @@ pub fn advance(
     let image = format.image(&owner.state.cartridge);
     *state = owner.state;
     Ok(Output { image, receipt })
+}
+
+fn write_file(
+    owner: &mut SaveFiles<Format>,
+    cut: SaveCut,
+    live: LiveRun<'_>,
+    stage: WriteStage,
+) -> Result<Receipt, Fault> {
+    writable(&live.snapshot.profile)?;
+    owner.write_file(cut, live, stage)?;
+    Ok(Receipt::None)
 }
 
 #[must_use]

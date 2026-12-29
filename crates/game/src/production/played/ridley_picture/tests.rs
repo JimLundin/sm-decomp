@@ -24,33 +24,41 @@ fn figure(tile: u16, palette: u8) -> SpriteFigure {
     .unwrap()
 }
 
+fn baby_figure(look: BabyLook) -> SpriteFigure {
+    match look {
+        BabyLook::First => figure(1, 3),
+        BabyLook::Second | BabyLook::Third => SpriteFigure::EMPTY,
+    }
+}
+
+fn body_parts(look: actors::bosses::ridley::roar::RidleyLook) -> Vec<BodyPart> {
+    use actors::bosses::ridley::roar::RidleyLook::{Open, Rest, TakeOff1, TakeOff2, Wide};
+    match look {
+        Rest => Vec::from([BodyPart {
+            offset: Pair { x: 0, y: 0 },
+            figure: figure(2, 0),
+        }]),
+        Open | Wide | TakeOff1 | TakeOff2 => Vec::new(),
+    }
+}
+
 fn art() -> RidleyArt {
-    use actors::bosses::ridley::roar::RidleyLook;
-    let tips = [SpriteFigure::EMPTY; actors::bosses::ridley::art::TIP_LOOKS];
-    let links = enum_map::EnumMap::from_fn(|_| SpriteFigure::EMPTY);
+    let tips = std::array::repeat(SpriteFigure::EMPTY);
+    let links = enum_map::EnumMap::from_array(std::array::repeat(SpriteFigure::EMPTY));
     let wings = WingFigures {
-        left: core::array::from_fn(|_| SpriteFigure::EMPTY),
-        right: core::array::from_fn(|_| SpriteFigure::EMPTY),
+        left: std::array::repeat(SpriteFigure::EMPTY),
+        right: std::array::repeat(SpriteFigure::EMPTY),
     };
     let door = figure(3, 0);
-    let bodies = enum_map::EnumMap::default();
-    let mut art = RidleyArt {
+    RidleyArt {
         tips,
         links,
         wings,
-        babies: enum_map::EnumMap::from_fn(|look| match look {
-            BabyLook::First => figure(1, 3),
-            BabyLook::Second | BabyLook::Third => SpriteFigure::EMPTY,
-        }),
+        babies: enum_map::EnumMap::from_fn(baby_figure),
         door,
-        bodies,
+        bodies: enum_map::EnumMap::from_fn(body_parts),
         body_reactions: None,
-    };
-    art.bodies[RidleyLook::Rest].push(BodyPart {
-        offset: Pair { x: 0, y: 0 },
-        figure: figure(2, 0),
-    });
-    art
+    }
 }
 
 #[test]
@@ -150,6 +158,10 @@ fn quiet_run(ridley: actors::bosses::ridley::CeresRidley) -> actors::bosses::rid
     }
 }
 
+fn ridley_clock(enemies: &Enemies) -> actors::clock::ActorClock {
+    enemies.actors.as_ref().unwrap().ridley().unwrap().clock
+}
+
 fn written_ridley(
     room: &super::super::State,
     enemies: &mut Enemies,
@@ -198,9 +210,8 @@ fn discarding_the_body_writer_still_spends_ridleys_retained_shake() {
 
     let enabled_video = written_ridley(&room, &mut enabled, RidleyBodySink::Encode);
     let disabled_video = written_ridley(&room, &mut disabled, RidleyBodySink::Discard);
-    let clock = |enemies: &Enemies| enemies.actors.as_ref().unwrap().ridley().unwrap().clock;
-    assert_eq!(clock(&enabled), ActorClock { count: 1, shake: 1 });
-    assert_eq!(clock(&disabled), clock(&enabled));
+    assert_eq!(ridley_clock(&enabled), ActorClock { count: 1, shake: 1 });
+    assert_eq!(ridley_clock(&disabled), ridley_clock(&enabled));
     assert_ne!(enabled_video.video.batch.oam, unchanged);
     assert_eq!(disabled_video.video.batch.oam, unchanged);
     assert_eq!(usize::from(enabled_video.video.batch.sprites.0), 1);

@@ -12,13 +12,16 @@ use crate::production::systems::shaft_picture::{
 use actors::shaft::{ActorPictures, ShaftDrawViews};
 use actors::vent::figures::VentDrawStyle;
 use data::assets::actors::SpriteRow;
-use render::sprite::{SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteRank};
+use render::sprite::{
+    SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteDrawRequest, SpriteRank,
+};
 
 use actors::shaft::look::AlternatingLook;
 use actors::shaft::picture::{
     BodyChoice, DrawView, OverlayVisit, PreScrollView, ShaftContribution, ShaftPictureOpportunity,
     ShaftPictureOrder, ShaftPreparation, ShaftRoute,
 };
+use actors::slots::Slot;
 use effects::quake::ActorShake;
 use hud::CountdownPicture;
 use types::{Pair, Parts, Position};
@@ -182,33 +185,43 @@ impl State {
         )
         .ok_or(Fault::Escape)?;
         let stationary = shaft.effect_pictures(effects, view, frame.shake)?;
+        let samus_turn = frame.samus_turn;
         let dust = preparation
             .visit(ShaftPictureOrder::Dust, || {
-                super::dust::advance(frame.samus_turn, view, content)
+                super::dust::advance(samus_turn, view, content)
             })
             .transpose()?
             .unwrap_or(player::appearance::DustPlacement::None);
-        let mut draws = self.shaft_body_draws(preparation, frame.view, pictures);
-        draws.extend(countdown_draw(frame.timer));
-        draws.extend(
-            stationary
-                .into_iter()
-                .map(|figure| sprite(figure.order, ShaftSprite::Effect(figure))),
-        );
-        draws.extend(
-            actors
-                .overlay
-                .map(|figure| sprite(figure.order, ShaftSprite::Overlay(figure))),
-        );
-        draws.extend(dust_draw(dust));
-        draws.extend(actors.vents.into_iter().map(|(slot, request)| {
-            sprite(ShaftPictureOrder::Vent(slot), ShaftSprite::Vent(request))
-        }));
+        let draws = self
+            .shaft_body_draws(preparation, frame.view, pictures)
+            .into_iter()
+            .chain(countdown_draw(frame.timer))
+            .chain(
+                stationary
+                    .into_iter()
+                    .map(|figure| sprite(figure.order, ShaftSprite::Effect(figure))),
+            )
+            .chain(
+                actors
+                    .overlay
+                    .map(|figure| sprite(figure.order, ShaftSprite::Overlay(figure))),
+            )
+            .chain(dust_draw(dust))
+            .chain(
+                actors
+                    .vents
+                    .into_iter()
+                    .map(|(slot, request)| vent_draw(slot, request)),
+            );
         let sampled = SampledPicture {
             platform: turn.lights.and_then(|lights| lights.platform),
             draws: preparation.compose(draws),
         };
         sink.write(|| room_video.prepare_shaft_picture(sampled.platform, sampled.draws, content))
+    }
+
+    fn standing_frame(&self, view: Position) -> StandingFrame {
+        StandingFrame::from_locked(&self.samus, view, self.passage.room.entry.view.transform())
     }
 
     fn shaft_body_draws(
@@ -217,28 +230,22 @@ impl State {
         view: Position,
         BodyPictures { ordinary, held }: BodyPictures,
     ) -> Vec<ShaftDraw<'static>> {
-        let standing = preparation.visit(ShaftPictureOrder::Body(BodyChoice::Standing), || {
-            StandingFrame::from_locked(&self.samus, view, self.passage.room.entry.view.transform())
-        });
+        let standing_order = ShaftPictureOrder::Body(BodyChoice::Standing);
+        let ordinary_order = ShaftPictureOrder::Body(BodyChoice::Ordinary);
+        let standing = preparation.visit(standing_order, || self.standing_frame(view));
         [
-            ordinary.map(|figure| {
-                sprite(
-                    ShaftPictureOrder::Body(BodyChoice::Ordinary),
-                    ShaftSprite::Body(figure),
-                )
-            }),
-            standing.map(|figure| {
-                sprite(
-                    ShaftPictureOrder::Body(BodyChoice::Standing),
-                    ShaftSprite::Standing(figure),
-                )
-            }),
+            ordinary.map(|figure| sprite(ordinary_order, ShaftSprite::Body(figure))),
+            standing.map(|figure| sprite(standing_order, ShaftSprite::Standing(figure))),
             held.map(|figure| sprite(ShaftPictureOrder::HeldBody, ShaftSprite::Body(figure))),
         ]
         .into_iter()
         .flatten()
         .collect()
     }
+}
+
+const fn vent_draw(slot: Slot, request: SpriteDrawRequest<'_>) -> ShaftDraw<'_> {
+    sprite(ShaftPictureOrder::Vent(slot), ShaftSprite::Vent(request))
 }
 
 const fn sprite(order: ShaftPictureOrder, draw: ShaftSprite<'_>) -> ShaftDraw<'_> {

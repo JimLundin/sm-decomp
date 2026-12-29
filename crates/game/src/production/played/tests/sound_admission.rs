@@ -187,10 +187,7 @@ fn service(opportunity: EffectService) -> Passing {
 }
 
 fn replies(ambient: Request) -> EnumMap<SoundGroup, Request> {
-    EnumMap::from_fn(|group| match group {
-        SoundGroup::Ambient => ambient,
-        SoundGroup::Action | SoundGroup::Contact => Request::Absent,
-    })
+    EnumMap::from_array([Request::Absent, ambient, Request::Absent])
 }
 
 #[test]

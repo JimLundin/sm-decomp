@@ -166,7 +166,7 @@ pub(super) fn countdown_start(output: Option<&Output>) -> Result<Option<hud::Sta
 }
 
 pub(super) fn run(
-    mut state: WarningState,
+    state: WarningState,
     content: &Content,
     (frame, mode): (frame::State, WarningTurnMode),
     (doors, palette): (&Doors, &Palettes),
@@ -191,10 +191,16 @@ pub(super) fn run(
         language: content.language,
         foreground,
     };
-    content.with_model(|model| {
-        let effects = step_warning(&mut state, inputs, model);
-        publish(state, effects)
-    })
+    content.with_model(|model| stepped(state, inputs, model))
+}
+
+fn stepped(
+    mut state: WarningState,
+    inputs: WarningInputs,
+    model: &WarningContent<'_, Tile>,
+) -> Result<Output, Fault> {
+    let effects = step_warning(&mut state, inputs, model);
+    publish(state, effects)
 }
 
 fn publish(

@@ -1288,23 +1288,9 @@ name = "save-files-wrong-slot"
 rule = "save-files/WriteFile"
 responsibility = "played"
 file = "crates/game/src/production/save_files.rs"
-before = '''owner.write_file(
-                cut,
-                LiveRun {
-                    snapshot: run,
-                    explored: live_map,
-                },
-                stage,
-            )?;'''
+before = '''owner.write_file(cut, live, stage)?;'''
 after = '''owner.state.active = Some(Slot::Second);
-            owner.write_file(
-                cut,
-                LiveRun {
-                    snapshot: run,
-                    explored: live_map,
-                },
-                stage,
-            )?;'''
+    owner.write_file(cut, live, stage)?;'''
 case = "any-power-on/0-15196"
 
 [[fault]]
@@ -1325,26 +1311,12 @@ name = "save-files-omitted-route"
 rule = "save-files/WriteFile"
 responsibility = "played"
 file = "crates/game/src/production/save_files.rs"
-before = '''owner.write_file(
-                cut,
-                LiveRun {
-                    snapshot: run,
-                    explored: live_map,
-                },
-                stage,
-            )?;'''
-after = '''owner.write_file(
-                cut,
-                LiveRun {
-                    snapshot: run,
-                    explored: live_map,
-                },
-                stage,
-            )?;
-            if let Some(slot) = owner.state.active
-                && let Some(route) = owner.state.cartridge.slots[slot].payload.as_mut_slice().get_mut(170) {
-                *route = 0;
-            }'''
+before = '''owner.write_file(cut, live, stage)?;'''
+after = '''owner.write_file(cut, live, stage)?;
+    if let Some(slot) = owner.state.active
+        && let Some(route) = owner.state.cartridge.slots[slot].payload.as_mut_slice().get_mut(170) {
+        *route = 0;
+    }'''
 case = "any-power-on/0-15196"
 
 [[fault]]
@@ -2717,8 +2689,13 @@ name = "shaft-mounted-first-draw-omitted"
 rule = "enemy-interactions/ShaftActorDraw"
 responsibility = "shaft-picture"
 file = "crates/game/src/production/played/shaft/composition.rs"
-before = "draws.extend(actors.vents.into_iter().map(|(slot, request)| {"
-after = "draws.extend(actors.vents.into_iter().skip(1).map(|(slot, request)| {"
+before = '''                    .vents
+                    .into_iter()
+                    .map(|(slot, request)| vent_draw(slot, request)),'''
+after = '''                    .vents
+                    .into_iter()
+                    .skip(1)
+                    .map(|(slot, request)| vent_draw(slot, request)),'''
 case = "enemy-interactions/shaft-actor-picture"
 
 [[fault]]
@@ -3175,11 +3152,11 @@ name = "shaft-overlay-drawing-withheld"
 rule = "enemy-interactions/ShaftActorDraw"
 responsibility = "shaft-picture"
 file = "crates/game/src/production/played/shaft/composition.rs"
-before = '''                .overlay
-                .map(|figure| sprite(figure.order, ShaftSprite::Overlay(figure))),'''
-after = '''                .overlay
-                .filter(|_| false)
-                .map(|figure| sprite(figure.order, ShaftSprite::Overlay(figure))),'''
+before = '''                    .overlay
+                    .map(|figure| sprite(figure.order, ShaftSprite::Overlay(figure))),'''
+after = '''                    .overlay
+                    .filter(|_| false)
+                    .map(|figure| sprite(figure.order, ShaftSprite::Overlay(figure))),'''
 case = "enemy-interactions/shaft-actor-picture"
 
 [[fault]]

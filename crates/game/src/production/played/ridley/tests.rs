@@ -8,8 +8,7 @@ use actors::bosses::ridley::waking::{BodyColours, EyeColours, FadeSets, RidleyCo
 use actors::population::contact::Her;
 use core::num::{NonZeroU16, Wrapping};
 use render::Colour;
-use render::{PALETTE_SLOTS, Palettes};
-use shared_random::{RandomNumber, RandomSequence};
+use render::Palettes;
 use types::{Hit, Pair, PushFrames, Px, Side};
 
 const SECOND: usize = (8 + 1) * 16;
@@ -77,13 +76,10 @@ fn ran_by(
         ridley: waking(base.ridley),
         ..base
     };
-    let random = RandomSequence {
-        number: RandomNumber(1),
-    };
-    run(
+    let run = run(
         ridley(phase),
         actors::bosses::ridley::RidleyFrame {
-            random: random.number.0,
+            random: 1,
             her: Some(her),
             fight: actors::bosses::ridley::flight::Fight {
                 her_energy: 99,
@@ -95,15 +91,21 @@ fn ran_by(
         },
         &content,
         &rules(),
-    )
-    .and_then(|run| {
-        for (_, colours) in run.colour_runs(&content.ridley, content.ceres_colours.owners) {
-            super::show(&colours, &content, palette)?;
-        }
-        Ok(RidleyObservation {
-            phase: run.ridley.phase,
-            hit: run.hit,
-        })
+    )?;
+    observe_shown(&run, &content, palette)
+}
+
+fn observe_shown(
+    run: &actors::bosses::ridley::RidleyRun,
+    content: &Content,
+    palette: &mut Palettes,
+) -> Result<RidleyObservation, Fault> {
+    for (_, colours) in run.colour_runs(&content.ridley, content.ceres_colours.owners) {
+        super::show(&colours, content, palette)?;
+    }
+    Ok(RidleyObservation {
+        phase: run.ridley.phase,
+        hit: run.hit,
     })
 }
 
@@ -113,7 +115,7 @@ fn ran(phase: RidleyPhase, palette: &mut Palettes) -> Result<RidleyPhase, Fault>
 
 fn unlit() -> Palettes {
     Palettes {
-        current: render::Palette([colour(0x7fff); PALETTE_SLOTS]),
+        current: render::Palette(std::array::repeat(colour(0x7fff))),
         target: render::Palette::BLACK,
     }
 }

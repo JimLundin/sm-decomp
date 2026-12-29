@@ -45,84 +45,51 @@ impl State {
         content: &super::Content,
         progress: &session::progress::Progress,
     ) -> Result<(Self, super::room_video::RoomVideo), Fault> {
-        let StartRoom {
-            palettes,
-            hud,
-            energy,
-            arrival,
-            start,
-            destination,
-            play_time,
-            quake,
-            staging,
-        } = initial;
-        let rooms = &content.rooms;
-        let turn = rooms::loader::LoadTurn {
-            load: rooms::loader::RoomLoad::Start {
-                request: rooms::RoomLoadRequest::Named(destination),
-                preface: rooms::landing_load::LoadPhase::Ready,
-            },
-            content: &content.loader,
-            owner_sets: &content.owner_sets,
-            run: progress,
-        };
-        let mut started = super::passage::load(
-            &turn,
-            (None, crate::production::shaft_entry::View::default()),
-            (&palettes, clock.random),
-            (
-                &content.ceres_colours,
-                &content.door_program,
-                actors::population::stage::Stage::Calm,
-            ),
-        )?;
-        let placed = started.placing;
-        let samus = fresh(whole(start.place), start.facing, energy);
+        let mut started = load_start(content, progress, &initial, clock.random)?;
         started
             .room
             .entry
             .show_hud(crate::state::video::BgMode::TILED);
-        let mut room_video = super::room_video::RoomVideo::default();
-        let enemy_tiles =
-            crate::production::room_loading::version(&rooms.world, started.arrival.destination)
-                .ok_or(Fault::NewGame)?
-                .starting_enemy_tiles
-                .clone();
-        room_video.offer_enemy_tiles(staging, enemy_tiles);
+        let room_video = staged_video(content, &started, initial.staging)?;
         clock.reseed(started.arrival.random);
-        Ok((
-            Self {
-                blackout: None,
-                play_time,
-                sender: sound::SenderCheckpoint::new(sound::OfferCurrent::ENABLED),
-                room_tiles: super::ShaftBackground::Pending,
-                samus,
-                camera: Camera::initialise(
-                    ViewPosition(whole(start.view)),
-                    RememberedPosition(whole(start.remembered)),
-                ),
-                exposure: camera::ExposureState::filled(ViewPosition(whole(start.view))),
-                health: player::health::State::start_of_play(energy),
-                hud,
-                passage: super::passage::State {
-                    doors: Doors::Play,
-                    room: started.room,
-                    station: start.station,
-                    map_room: started.map,
-                },
-                palette: started.arrival.palettes,
-                station: super::station::State {
-                    actors: placed.actors,
-                    supplementary: placed.supplementary,
-                    pad_and_cover: crate::production::shaft::GONE,
-                    escape_shaft: None,
-                    stage: actors::population::stage::Stage::Calm,
-                },
-                quake,
-                arrival: arrival::State::after_flight(arrival),
+        Ok((Self::from_start(initial, started), room_video))
+    }
+
+    fn from_start(initial: StartRoom, started: super::passage::LoadedRoom) -> Self {
+        let StartRoom {
+            hud,
+            energy,
+            arrival,
+            start,
+            play_time,
+            quake,
+            ..
+        } = initial;
+        let samus = fresh(whole(start.place), start.facing, energy);
+        Self {
+            blackout: None,
+            play_time,
+            sender: sound::SenderCheckpoint::new(sound::OfferCurrent::ENABLED),
+            room_tiles: super::ShaftBackground::Pending,
+            samus,
+            camera: Camera::initialise(
+                ViewPosition(whole(start.view)),
+                RememberedPosition(whole(start.remembered)),
+            ),
+            exposure: camera::ExposureState::filled(ViewPosition(whole(start.view))),
+            health: player::health::State::start_of_play(energy),
+            hud,
+            passage: super::passage::State {
+                doors: Doors::Play,
+                room: started.room,
+                station: start.station,
+                map_room: started.map,
             },
-            room_video,
-        ))
+            palette: started.arrival.palettes,
+            station: calm_station(started.placing),
+            quake,
+            arrival: arrival::State::after_flight(arrival),
+        }
     }
 }
 
@@ -130,6 +97,58 @@ impl frame::State {
     const fn reseed(&mut self, random: shared_random::RandomSequence) {
         self.random = random;
     }
+}
+
+fn calm_station(placed: actors::PopulationPlacement) -> super::station::State {
+    super::station::State {
+        actors: placed.actors,
+        supplementary: placed.supplementary,
+        pad_and_cover: crate::production::shaft::GONE,
+        escape_shaft: None,
+        stage: actors::population::stage::Stage::Calm,
+    }
+}
+
+fn load_start(
+    content: &super::Content,
+    progress: &session::progress::Progress,
+    initial: &StartRoom,
+    random: shared_random::RandomSequence,
+) -> Result<super::passage::LoadedRoom, Fault> {
+    let turn = rooms::loader::LoadTurn {
+        load: rooms::loader::RoomLoad::Start {
+            request: rooms::RoomLoadRequest::Named(initial.destination),
+            preface: rooms::landing_load::LoadPhase::Ready,
+        },
+        content: &content.loader,
+        owner_sets: &content.owner_sets,
+        run: progress,
+    };
+    super::passage::load(
+        &turn,
+        (None, crate::production::shaft_entry::View::default()),
+        (&initial.palettes, random),
+        (
+            &content.ceres_colours,
+            &content.door_program,
+            actors::population::stage::Stage::Calm,
+        ),
+    )
+}
+
+fn staged_video(
+    content: &super::Content,
+    started: &super::passage::LoadedRoom,
+    staging: Option<super::room_video::EnemyStaging>,
+) -> Result<super::room_video::RoomVideo, Fault> {
+    let mut room_video = super::room_video::RoomVideo::default();
+    let enemy_tiles =
+        crate::production::room_loading::version(&content.rooms.world, started.arrival.destination)
+            .ok_or(Fault::NewGame)?
+            .starting_enemy_tiles
+            .clone();
+    room_video.offer_enemy_tiles(staging, enemy_tiles);
+    Ok(room_video)
 }
 
 struct StartRoom {

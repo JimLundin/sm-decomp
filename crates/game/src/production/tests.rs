@@ -193,16 +193,13 @@ pub(super) fn content() -> tilemap::RoomContent {
     .unwrap()
 }
 
-pub(super) fn terrain(
-    width: u8,
-    kinds: impl IntoIterator<Item = types::room_cell::CellKind>,
-) -> world::MovementWorld {
+pub(super) fn terrain(width: u8, kinds: Vec<types::room_cell::CellKind>) -> world::MovementWorld {
     world::MovementWorld::new(terrain_cells(width, kinds), content(), Vec::new()).unwrap()
 }
 
 pub(super) fn terrain_cells(
     width: u8,
-    kinds: impl IntoIterator<Item = types::room_cell::CellKind>,
+    kinds: Vec<types::room_cell::CellKind>,
 ) -> tilemap::RoomCells {
     tilemap::RoomCells::new(width, kinds.into_iter().map(cell).collect()).unwrap()
 }
@@ -500,7 +497,7 @@ fn falling_pad_chart_cancels_the_dash_only_on_the_fallback() {
 pub(super) fn screens() -> tilemap::Screens {
     tilemap::Screens {
         size: tilemap::ScreensSize::new(1, 1).unwrap(),
-        kinds: [types::ScreenKind::Closed; tilemap::SCREEN_COUNT],
+        kinds: std::array::repeat(types::ScreenKind::Closed),
     }
 }
 
