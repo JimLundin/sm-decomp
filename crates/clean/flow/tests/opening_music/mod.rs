@@ -739,10 +739,7 @@ impl Work {
             }
         };
         self.check_carried_sample(scene);
-        let publication = match self.publication {
-            Some(publication) => publication,
-            None => scene.intro,
-        };
+        let publication = self.publication.unwrap_or(scene.intro);
         scene.carry_publication(publication);
         let completed = self.completed.unwrap_or(IntroCompletion::Pending);
         OpeningWorkReport::Intro(IntroOpeningReport {

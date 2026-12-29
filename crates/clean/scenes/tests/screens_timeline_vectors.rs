@@ -420,10 +420,7 @@ impl Vector {
     fn boot_rules(&self) -> boot::Rules {
         assert_eq!(self.rules.fast_step, None, "{}", self.id);
         boot::Rules {
-            hold: match self.rules.hold {
-                Some(hold) => hold,
-                None => boot::Rules::REFERENCE.hold,
-            },
+            hold: self.rules.hold.unwrap_or(boot::Rules::REFERENCE.hold),
             ..boot::Rules::REFERENCE
         }
     }
@@ -431,10 +428,10 @@ impl Vector {
     fn title_rules(&self) -> title::Rules {
         assert_eq!(self.rules.hold, None, "{}", self.id);
         title::Rules {
-            fast_step: match self.rules.fast_step {
-                Some(step) => step,
-                None => title::Rules::REFERENCE.fast_step,
-            },
+            fast_step: self
+                .rules
+                .fast_step
+                .unwrap_or(title::Rules::REFERENCE.fast_step),
             ..title::Rules::REFERENCE
         }
     }

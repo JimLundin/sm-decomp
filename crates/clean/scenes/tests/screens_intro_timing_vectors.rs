@@ -935,14 +935,8 @@ impl Run {
         if cut.restore == Some(Checkpoint::Restore) {
             self.state = restored(&self.state, failures);
         }
-        self.pad = match cut.pad {
-            Some(pad) => pad,
-            None => self.pad,
-        };
-        self.track_waits = match cut.track_waits {
-            Some(waits) => waits,
-            None => self.track_waits,
-        };
+        self.pad = cut.pad.unwrap_or(self.pad);
+        self.track_waits = cut.track_waits.unwrap_or(self.track_waits);
         if let Some(next) = EncounterArt::of(cut.next_picture) {
             self.room.show_art(next);
         }

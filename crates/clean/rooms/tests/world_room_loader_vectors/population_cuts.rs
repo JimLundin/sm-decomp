@@ -566,10 +566,7 @@ impl Load {
         };
         let live = LivePassage::new(
             Doors::Passing(passage),
-            match self.carried {
-                Some(carried) => carried,
-                None => RandomNumber(FIRST_RANDOM),
-            },
+            self.carried.unwrap_or(RandomNumber(FIRST_RANDOM)),
         );
         self.phase.check(live.passage(), None, id);
         live

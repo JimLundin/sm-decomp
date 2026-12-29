@@ -772,10 +772,9 @@ fn bombable(read: Reader<'_>, places: &Places, index: u16) -> Result<Mark, Refus
         COLLISION_BANK,
         table::BOMBABLE.wrapping_add(index.wrapping_mul(2)),
     ))?;
-    Ok(match places.mark_of(plm, MetAs::Bomb) {
-        Some(mark) => mark,
-        None => Mark::Other(OtherMetAs::NoFamily),
-    })
+    Ok(places
+        .mark_of(plm, MetAs::Bomb)
+        .unwrap_or(Mark::Other(OtherMetAs::NoFamily)))
 }
 
 fn resolve_tables(read: Reader<'_>, places: &Places) -> Result<Tables, Refused> {

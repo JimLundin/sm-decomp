@@ -1533,11 +1533,7 @@ impl Run {
 
     fn room_work(&mut self, turn: &rows::Turn<'_>) -> Result<played::passage::Passing, Outcome> {
         let &rows::Turn { current, place, .. } = turn;
-        let state = room(match &self.outgoing {
-            Some(outgoing) => outgoing,
-            None => &self.production,
-        })?
-        .state;
+        let state = room(self.outgoing.as_ref().unwrap_or(&self.production))?.state;
         let doors = &state.passage.doors;
         let work = self
             .return_timing
@@ -1611,10 +1607,7 @@ impl Run {
         frame: played::Frame<'_>,
         result: &game::production::RoomOutput,
     ) -> Result<(), Outcome> {
-        let live = room(match &self.outgoing {
-            Some(outgoing) => outgoing,
-            None => &self.production,
-        })?;
+        let live = room(self.outgoing.as_ref().unwrap_or(&self.production))?;
         if let Some(pair) = &mut self.paired_gameplay {
             pair.advance(
                 turn.cut,
@@ -2261,10 +2254,7 @@ impl Run {
         fields: &mut ObservationLanes<Vec<Observation>>,
     ) -> Result<(), Outcome> {
         let ObservationLanes { expected, actual } = fields;
-        let live = room(match &self.outgoing {
-            Some(outgoing) => outgoing,
-            None => &self.production,
-        })?;
+        let live = room(self.outgoing.as_ref().unwrap_or(&self.production))?;
         if live.state.station.actors.warning().is_some()
             && is_finished(frame.current)
             && matches!(

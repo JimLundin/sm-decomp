@@ -154,14 +154,11 @@ impl Outcome {
 }
 
 fn boundary_case(history: &History, replacement: &ObservationChanges) -> VectorInputs {
-    let pose_after = match replacement.pose_after {
-        Some(pose) => pose,
-        None => history.pose_after,
-    };
-    let items = match &replacement.items {
-        Some(items) => items,
-        None => &history.items,
-    };
+    let &pose_after = replacement
+        .pose_after
+        .as_ref()
+        .unwrap_or(&history.pose_after);
+    let items = replacement.items.as_ref().unwrap_or(&history.items);
     frame_inputs(pose_after, items)
 }
 

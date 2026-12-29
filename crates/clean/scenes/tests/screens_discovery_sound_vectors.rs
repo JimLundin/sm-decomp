@@ -161,10 +161,22 @@ impl Scene {
             x: whole(90),
             y: whole(154),
         };
+        let hatch = self
+            .hatch
+            .iter()
+            .map(|row| show(row.picture.sprite(), Frames::new(row.hold).unwrap()))
+            .chain([Step::End])
+            .collect();
         let stationary = Track::new(::std::vec::Vec::from([Offset(0)])).unwrap();
         Encounter::new(DiscoveryScene {
             home,
-            shell: self.shell(),
+            shell: ShellPictures {
+                closed: sprite(3),
+                hatch: Program(hatch),
+                spent: sprite(4),
+                scatter_at: self.scatter_at,
+                release_at: self.release_at,
+            },
             baby: still_picture(sprite(5)),
             fragments: Vec::from([FragmentContent {
                 sprite: sprite(6),
@@ -178,31 +190,9 @@ impl Scene {
                 track: stationary,
             }]),
             splash: still_picture(sprite(8)),
-            hatch_sound: EffectOffer::usual(match choices.hatch_sound {
-                Some(sound) => sound,
-                None => self.hatch_sound,
-            }),
-            cry_sound: EffectOffer::usual(match choices.cry_sound {
-                Some(sound) => sound,
-                None => self.cry_sound,
-            }),
+            hatch_sound: EffectOffer::usual(choices.hatch_sound.unwrap_or(self.hatch_sound)),
+            cry_sound: EffectOffer::usual(choices.cry_sound.unwrap_or(self.cry_sound)),
         })
-    }
-
-    fn shell(&self) -> ShellPictures {
-        let hatch = self
-            .hatch
-            .iter()
-            .map(|row| show(row.picture.sprite(), Frames::new(row.hold).unwrap()))
-            .chain([Step::End])
-            .collect();
-        ShellPictures {
-            closed: sprite(3),
-            hatch: Program(hatch),
-            spent: sprite(4),
-            scatter_at: self.scatter_at,
-            release_at: self.release_at,
-        }
     }
 }
 

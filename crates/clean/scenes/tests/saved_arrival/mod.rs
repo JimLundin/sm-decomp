@@ -339,14 +339,8 @@ fn base_profile(stored: Settings) -> PlayerProfile {
 fn row_stock(row: &ProfileRow, ammo: Ammo, stock: Stock) -> Stock {
     match ammo {
         Ammo::Missiles => Stock {
-            count: match row.missiles {
-                Some(count) => count,
-                None => stock.count,
-            },
-            capacity: match row.missiles_capacity {
-                Some(capacity) => capacity,
-                None => stock.capacity,
-            },
+            count: row.missiles.unwrap_or(stock.count),
+            capacity: row.missiles_capacity.unwrap_or(stock.capacity),
         },
         Ammo::SuperMissiles | Ammo::PowerBombs => stock,
     }
@@ -371,10 +365,7 @@ fn with_profile_row(profile: PlayerProfile, row: ProfileRow) -> PlayerProfile {
         controls,
         energy: Stock {
             count: row.energy,
-            capacity: match row.energy_capacity {
-                Some(capacity) => capacity,
-                None => profile.energy.capacity,
-            },
+            capacity: row.energy_capacity.unwrap_or(profile.energy.capacity),
         },
         play_time: match row.play_time {
             Some(PlayTimeRow {

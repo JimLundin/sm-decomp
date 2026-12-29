@@ -1160,10 +1160,8 @@ struct QueuedRoom {
 
 fn room_with_queue(run: &super::Run) -> QueuedRoom {
     use game::production::Rules;
-    let QueuedAudio { world, content } = queued_audio(match &run.outgoing {
-        Some(outgoing) => outgoing,
-        None => &run.production,
-    });
+    let QueuedAudio { world, content } =
+        queued_audio(run.outgoing.as_ref().unwrap_or(&run.production));
     let rules = Rules {
         played: Some(std::sync::Arc::new(run.played.rules().clone())),
         ..Rules::default()

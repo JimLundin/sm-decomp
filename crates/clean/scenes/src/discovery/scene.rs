@@ -50,10 +50,7 @@ impl Track {
 
     #[must_use]
     pub fn offset_at(&self, step: u16) -> Offset {
-        match self.at(step) {
-            Some(offset) => offset,
-            None => self.last,
-        }
+        self.at(step).unwrap_or(self.last)
     }
 
     fn can_run_out(&self) -> bool {

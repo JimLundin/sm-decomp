@@ -147,14 +147,8 @@ struct TitleAfter {
 
 fn rules(record: &RulesRecord) -> Rules {
     Rules {
-        fade_step: match record.fade_step {
-            Some(step) => step,
-            None => Rules::REFERENCE.fade_step,
-        },
-        hold: match record.hold {
-            Some(hold) => hold,
-            None => Rules::REFERENCE.hold,
-        },
+        fade_step: record.fade_step.unwrap_or(Rules::REFERENCE.fade_step),
+        hold: record.hold.unwrap_or(Rules::REFERENCE.hold),
     }
 }
 

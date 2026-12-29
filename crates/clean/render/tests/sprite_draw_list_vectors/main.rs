@@ -355,10 +355,7 @@ fn request<'figure>(
 ) -> SpriteDrawRequest<'figure> {
     SpriteDrawRequest {
         layer: row.layer,
-        rank: match row.rank {
-            Some(rank) => rank,
-            None => SpriteRank::of::<0>(),
-        },
+        rank: row.rank.unwrap_or(SpriteRank::of::<0>()),
         figure: figures.get(&row.figure).expect("a listed figure"),
         place: row.place,
         colours: row.colours.unwrap_or(SpriteColours::Own),

@@ -470,10 +470,10 @@ fn load() -> VectorFile {
 }
 
 fn run(sample: ZebesScene, vector: &Vector) {
-    let planet @ PlanetPictures { last_field, .. } = sample.planet;
+    let planet = sample.planet;
     let scene = ZebesScene {
         planet: PlanetPictures {
-            last_field: vector.last_field.unwrap_or(last_field),
+            last_field: vector.last_field.unwrap_or(planet.last_field),
             ..planet
         },
         ..sample

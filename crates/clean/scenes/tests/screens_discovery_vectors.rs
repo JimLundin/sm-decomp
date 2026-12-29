@@ -351,14 +351,13 @@ fn sound_name(offer: EffectOffer) -> String {
 }
 
 fn index_of(names: &mut Vec<String>, name: &str) -> u16 {
-    let index = match names.iter().position(|known| known == name) {
-        Some(index) => index,
-        None => {
-            let fresh = names.len();
-            names.push(name.to_owned());
-            fresh
-        }
-    };
+    let index = names
+        .iter()
+        .position(|known| known == name)
+        .unwrap_or(names.len());
+    if index == names.len() {
+        names.push(name.to_owned());
+    }
     u16::try_from(index).unwrap()
 }
 
