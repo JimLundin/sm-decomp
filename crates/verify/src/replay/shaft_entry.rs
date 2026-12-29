@@ -7,7 +7,7 @@ use data::level::{Block, Slope, cell};
 use game::{
     content::loader::packed_slopes,
     production::shaft_entry::{Haze, Rotation, State, View},
-    state::video::{BgMode, Layer, Layers, Mode7, Mode7Select, Registers},
+    state::video::{BgMode, Brightness, Layer, Layers, Mode7, Mode7Select, Registers},
 };
 use oracle_record::FrameRecord;
 use rooms::landing_load::{Bg3Placement, TileSize};
@@ -227,9 +227,9 @@ const HUD_BACKGROUNDS: [HudBackground; HUD_LAYERS] = [
     },
 ];
 
-pub(super) const fn is_small_tiled(mode: BgMode) -> bool {
+pub(super) const fn is_small_tiled(BgMode(mode): BgMode) -> bool {
     const DRAWING_BITS: u8 = MODE_BITS | BG1_LARGE_TILES | BG2_LARGE_TILES;
-    mode.0 & DRAWING_BITS == THREE_TILED_BACKGROUNDS
+    mode & DRAWING_BITS == THREE_TILED_BACKGROUNDS
 }
 
 #[derive(serde::Serialize)]
@@ -318,7 +318,8 @@ impl Aperture {
     }
 
     const fn is_lit(display: &Registers) -> bool {
-        !display.is_forced_blank() && display.brightness.0 & BRIGHTNESS_BITS != 0
+        let Brightness(brightness) = display.brightness;
+        !display.is_forced_blank() && brightness & BRIGHTNESS_BITS != 0
     }
 
     fn should_read_affine(&self, modes: PictureModes, split: ViewSplit) -> bool {
@@ -383,8 +384,8 @@ impl Aperture {
     }
 }
 
-const fn tile_size_of(mode: BgMode, large_tiles: u8) -> TileSize {
-    if mode.0 & large_tiles == 0 {
+const fn tile_size_of(BgMode(mode): BgMode, large_tiles: u8) -> TileSize {
+    if mode & large_tiles == 0 {
         TileSize::Small
     } else {
         TileSize::Large
@@ -547,12 +548,15 @@ fn live_cell(
     at: types::Cell,
     cell: &types::room_cell::RoomCell,
 ) -> Result<[u8; 3], Outcome> {
-    let source = state
-        .packed_slopes
-        .0
-        .iter()
-        .find(|slope| slope.at == at)
-        .map(|slope| Slope::packed(slope.shape.0, slope.flip, slope.flag));
+    let tilemap::PackedSlopes(packed_slopes) = &state.packed_slopes;
+    let source = packed_slopes.iter().find(|slope| slope.at == at).map(
+        |&tilemap::PackedSlope {
+             shape: ShapeNumber(shape),
+             flip,
+             flag,
+             ..
+         }| Slope::packed(shape, flip, flag),
+    );
     verify_slope(slopes, &cell.mark, source)?;
     let mark = cell::packed_mark(&cell.mark, source)
         .ok_or_else(|| data_failure(None, "shaft cell mark"))?;

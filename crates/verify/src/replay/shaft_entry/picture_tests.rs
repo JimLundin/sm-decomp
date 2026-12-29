@@ -37,10 +37,11 @@ fn dormant_room_mode_and_transform_leave_the_unsplit_picture_alone() -> Result<(
         room: BgMode::TILED,
     };
     let picture = unsplit_view(modes);
+    let BgMode(hud) = modes.hud;
     let expected = view_fields(picture, Mode7::default(), &aperture)?;
     let dormant = view_fields(
         unsplit_view(PictureModes {
-            hud: BgMode(modes.hud.0 ^ 0x88),
+            hud: BgMode(hud ^ 0x88),
             room: BgMode::AFFINE,
         }),
         Mode7 {
@@ -53,7 +54,7 @@ fn dormant_room_mode_and_transform_leave_the_unsplit_picture_alone() -> Result<(
     assert_eq!(compare(&expected, &dormant), Ok(()));
     let visible = view_fields(
         unsplit_view(PictureModes {
-            hud: BgMode(modes.hud.0 ^ 0x20),
+            hud: BgMode(hud ^ 0x20),
             ..modes
         }),
         Mode7::default(),
@@ -87,7 +88,8 @@ fn a_changed_hud_band_reports_the_split() -> Result<(), Outcome> {
         )
     };
     let expected = project(HUD_LINES)?;
-    let early = project(ScreenLines(HUD_LINES.0.strict_sub(1)))?;
+    let ScreenLines(hud_lines) = HUD_LINES;
+    let early = project(ScreenLines(hud_lines.strict_sub(1)))?;
     assert_eq!(
         compare(&expected, &early),
         Err(CompareFault::Difference("shaft-entry.split".into()))

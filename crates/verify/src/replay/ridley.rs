@@ -1077,14 +1077,18 @@ fn body_observations(cut: &Cut, seen: Presentation) -> Result<[Observation; 11],
         .map(|reading| reading.runs)
         .unwrap_or_default();
     let quantity = Observation::quantity;
+    let Pair {
+        x: Wrapping(speed_x),
+        y: Wrapping(speed_y),
+    } = cut.speed;
     Ok([
         quantity("ridley.position", position(cut.position)),
         quantity(
             "ridley.fraction",
             (i64::from(cut.fraction.x) << 8) | i64::from(cut.fraction.y),
         ),
-        quantity("ridley.speed.x", i64::from(cut.speed.x.0)),
-        quantity("ridley.speed.y", i64::from(cut.speed.y.0)),
+        quantity("ridley.speed.x", i64::from(speed_x)),
+        quantity("ridley.speed.y", i64::from(speed_y)),
         Observation::encoded(
             "ridley.takeoff.figure",
             &takeoff.map(|takeoff_picture| takeoff_picture.figure),
@@ -1105,8 +1109,13 @@ fn body_observations(cut: &Cut, seen: Presentation) -> Result<[Observation; 11],
     ])
 }
 
-fn position(Pair { x, y }: Pair<Px>) -> i64 {
-    (i64::from(x.0) << 16) | i64::from(y.0)
+fn position(
+    Pair {
+        x: Wrapping(x),
+        y: Wrapping(y),
+    }: Pair<Px>,
+) -> i64 {
+    (i64::from(x) << 16) | i64::from(y)
 }
 
 fn flight_tail_observations(tail: &FlightTail) -> Result<Vec<Observation>, Outcome> {
@@ -1128,13 +1137,14 @@ fn flight_tail_observations(tail: &FlightTail) -> Result<Vec<Observation>, Outco
 
 fn segment_observations(index: usize, segment: &TailSegment) -> Result<[Observation; 8], Outcome> {
     let field = |name| format!("ridley.tail.{index}.{name}");
+    let TailAngle(angle) = segment.angle;
     Ok([
         Observation::encoded(&field("swinging"), &segment.swing)?,
         Observation::encoded(&field("lag"), &segment.lag)?,
         Observation::encoded(&field("ahead"), &segment.way)?,
         Observation::quantity(field("length"), i64::from(segment.length.subpixels())),
         Observation::encoded(&field("stretching"), &segment.stretch)?,
-        Observation::quantity(field("angle"), i64::from(segment.angle.0)),
+        Observation::quantity(field("angle"), i64::from(angle)),
         Observation::quantity(field("offset.x"), i64::from(segment.offset.x)),
         Observation::quantity(field("offset.y"), i64::from(segment.offset.y)),
     ])

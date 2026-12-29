@@ -387,7 +387,7 @@ fn row_bytes(row: render::RowColours) -> Vec<u8> {
         &encoded
             .iter()
             .take(render::ROW_COLOURS)
-            .map(|word| word.0)
+            .map(|&game::state::video::CgramWord(word)| word)
             .collect::<Vec<u16>>(),
     )
 }

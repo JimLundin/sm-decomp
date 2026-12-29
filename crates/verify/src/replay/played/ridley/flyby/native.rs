@@ -1,7 +1,7 @@
 use crate::replay::{compare::Observation, data_failure, read_le_word, result::Outcome};
 use actors::bosses::ridley::getaway::progress::{FlybyBabyBeat, FlybyWingBeat};
 use data::assets::ridley_flyby::MAP_SIDE;
-use game::state::video::{BgMode, CgramWord, Registers, SCROLL_BITS, Video};
+use game::state::video::{BgMode, CgramWord, Mode7Select, Registers, SCROLL_BITS, Video};
 use oracle_record::FrameRecord;
 
 mod picture;
@@ -258,10 +258,11 @@ enum RoomPicture {
 
 impl RoomPicture {
     const fn read(mode: BgMode) -> Self {
+        let BgMode(bits) = mode;
         if mode.is_mode7() {
             Self::Flyby
         } else {
-            match BgMode(mode.0 & 15) {
+            match BgMode(bits & 15) {
                 BgMode::TILED => Self::Room,
                 BgMode(value) => Self::Unrecognized(value),
             }
@@ -324,13 +325,11 @@ struct AffinePlane {
 
 impl AffinePlane {
     fn read(display: &Registers, affine_scroll: [u16; 2]) -> Result<Self, Outcome> {
+        let Mode7Select(select) = display.mode7.select;
         Ok(Self {
             offsets: offsets(affine_scroll, display.mode7.centre).map(bits),
             fields: [
-                Observation::encoded(
-                    "ridley.flyby.aperture",
-                    &Aperture::read(display.mode7.select.0),
-                )?,
+                Observation::encoded("ridley.flyby.aperture", &Aperture::read(select))?,
                 words(
                     "ridley.flyby.pivot",
                     &display.mode7.centre.map(|axis| bits(axis) & 0x1fff),
