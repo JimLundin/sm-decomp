@@ -62,7 +62,7 @@ fn construction_and_loading_check_the_total_and_the_active_change() {
             waiting: waiting(8),
             ..empty
         },
-        MusicCheckpointError::FullWaitingBeforeService,
+        MusicCheckpointError::FullBeforeService,
     );
     assert_eq!(MusicQueueSize::new(9), None);
     assert_eq!(MusicPassesLeft::new(0), None);
@@ -102,7 +102,7 @@ fn loading_requires_the_current_set() {
         set: None,
         ..checkpoint
     };
-    refuses(without_set, MusicCheckpointError::LoadingWithoutCurrentSet);
+    refuses(without_set, MusicCheckpointError::LoadingWithoutSet);
 }
 
 #[test]

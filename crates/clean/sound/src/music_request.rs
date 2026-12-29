@@ -663,8 +663,8 @@ pub struct MusicRequestCheckpoint<Selection = MusicSelection, Set = MusicSet, Tr
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MusicCheckpointError {
     Capacity,
-    FullWaitingBeforeService,
-    LoadingWithoutCurrentSet,
+    FullBeforeService,
+    LoadingWithoutSet,
     Selection(MusicOfferError),
 }
 
@@ -672,12 +672,10 @@ impl fmt::Display for MusicCheckpointError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Capacity => f.write_str("a music queue holds at most eight changes"),
-            Self::FullWaitingBeforeService => {
+            Self::FullBeforeService => {
                 f.write_str("eight waiting changes require an active change")
             }
-            Self::LoadingWithoutCurrentSet => {
-                f.write_str("a pending music load requires a current set")
-            }
+            Self::LoadingWithoutSet => f.write_str("a pending music load requires a current set"),
             Self::Selection(error) => error.fmt(f),
         }
     }
@@ -720,10 +718,10 @@ impl MusicRequestCheckpoint {
                 Err(MusicCheckpointError::Capacity)
             }
             (count, None, _) if count == usize::from(CAPACITY) => {
-                Err(MusicCheckpointError::FullWaitingBeforeService)
+                Err(MusicCheckpointError::FullBeforeService)
             }
             (_, Some(ActiveMusicChange::LoadingSet), None) => {
-                Err(MusicCheckpointError::LoadingWithoutCurrentSet)
+                Err(MusicCheckpointError::LoadingWithoutSet)
             }
             _ => Ok(()),
         }
