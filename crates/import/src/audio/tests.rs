@@ -29,7 +29,7 @@ fn corridor_carries_the_arrangement_selected_at_its_entrance() {
         opening.content.effect_bank.eq(&effect_bank(&rom).unwrap()),
         "the resident effect bank differs from the cartridge's"
     );
-    check_the_shaft_explosion_is_queued_without_a_resident_clip(&opening);
+    check_shaft_explosion(&opening);
     assert_eq!(opening.fits(), Ok(()));
     let mut mismatched = opening.clone();
     mismatched.aliases.get_mut("Spin").unwrap().group = SoundGroup::Contact;
@@ -43,7 +43,7 @@ fn corridor_carries_the_arrangement_selected_at_its_entrance() {
     );
 }
 
-fn check_the_shaft_explosion_is_queued_without_a_resident_clip(opening: &ResidentAudio) {
+fn check_shaft_explosion(opening: &ResidentAudio) {
     assert_eq!(
         opening.content.effect_bank.queue(CueId::ShaftExplosion),
         Ok(SoundGroup::Ambient)
