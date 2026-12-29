@@ -90,7 +90,7 @@ fn a_box_is_transparent() {
         try_to_bytes(&restored).unwrap(),
         try_to_bytes(&state).unwrap()
     );
-    assert_eq!(*restored, state);
+    assert_eq!(restored.as_ref(), &state);
 }
 
 #[test]
