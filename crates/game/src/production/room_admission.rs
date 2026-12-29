@@ -266,10 +266,15 @@ impl Production {
             .cartridge
             .as_deref()
             .ok_or(ShaftAdmissionFault::Cartridge)?;
-        let (placement, entry_door, area, maps) = cartridge
+        let played::departure::DepartureRoom {
+            room: placement,
+            entered_through: entry_door,
+            area,
+            maps,
+        } = cartridge
             .started()
             .and_then(|selected| room.departure_room(selected, progress))
-            .filter(|&(_, _, area, _)| area == played::landing_site::Area::Ceres)
+            .filter(|leaving| leaving.area == played::landing_site::Area::Ceres)
             .ok_or(ShaftAdmissionFault::Placement)?;
         let shadows = room
             .departure_shadows(&video)

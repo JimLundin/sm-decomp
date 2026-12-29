@@ -107,7 +107,12 @@ pub(in crate::replay::played) fn check_departure(
     record: &FrameRecord,
     cut: u64,
 ) -> Result<(), Outcome> {
-    let (room, door, area, maps) = live
+    let game::production::played::departure::DepartureRoom {
+        room,
+        entered_through: door,
+        area,
+        maps,
+    } = live
         .state
         .departure_room(selected, live.progress)
         .ok_or_else(|| Outcome::Unsupported {

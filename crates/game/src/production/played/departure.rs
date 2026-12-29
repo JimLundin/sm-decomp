@@ -20,6 +20,14 @@ pub struct Scope<'a> {
     pub rules: Rules,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DepartureRoom {
+    pub room: Room,
+    pub entered_through: Option<DoorwayId>,
+    pub area: landing_site::Area,
+    pub maps: landing_site::AreaMaps,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Room {
     pub placement: landing_site::Placement,
@@ -32,23 +40,18 @@ impl super::State {
         &self,
         selected: &RunSnapshot,
         progress: &Progress,
-    ) -> Option<(
-        Room,
-        Option<DoorwayId>,
-        landing_site::Area,
-        landing_site::AreaMaps,
-    )> {
+    ) -> Option<DepartureRoom> {
         let room = &self.passage.room;
         let area = room.area;
         let stored = selected.maps[types::Area::Crateria]
             .as_slice()
             .try_into()
             .ok()?;
-        Some((
-            self.departure_placement(),
-            room.entered_through,
-            landing_site::Area::from(room.area),
-            landing_site::AreaMaps {
+        Some(DepartureRoom {
+            room: self.departure_placement(),
+            entered_through: room.entered_through,
+            area: landing_site::Area::from(room.area),
+            maps: landing_site::AreaMaps {
                 active: landing_site::ExploredMap {
                     cells: super::save_snapshot::explored(&self.hud),
                     available: MapAvailability::of(progress.maps[area]),
@@ -61,7 +64,7 @@ impl super::State {
                     ),
                 },
             },
-        ))
+        })
     }
 
     fn departure_placement(&self) -> Room {
