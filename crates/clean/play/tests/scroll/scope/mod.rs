@@ -682,7 +682,7 @@ fn install_scroll_places(carried: &mut Carried, case: &PlacesCase, placement: &P
             }]),
         };
         carried.blocks.start_placements(&[scroll]).unwrap();
-        let Place::Scroll(mounted) = &mut carried.blocks.places.0[slot] else {
+        let Some(Place::Scroll(mounted)) = carried.blocks.places.0.get_mut(slot) else {
             panic!("the scroll did not take the highest free place");
         };
         mounted.touched = match row.state {
