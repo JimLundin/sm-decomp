@@ -94,7 +94,7 @@ impl EscapeShaft {
             facing: samus.pose.facing,
             earlier_pose,
         });
-        let turn = turn_shaft(&mut self.rotation, start, tilt, placement);
+        let turn = turn_shaft(&mut self.rotation, start, &tilt, placement);
         self.locked = self.locked.reached(turn.elevator);
         turn.elevator
     }
