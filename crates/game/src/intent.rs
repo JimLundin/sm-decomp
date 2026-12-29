@@ -20,6 +20,10 @@ pub struct SpritePiece {
 }
 
 impl SpritePiece {
+    const fn is_lone(&self) -> bool {
+        matches!(self.placing, Placing::Lone)
+    }
+
     pub(crate) fn wrapping_piece(self) -> Option<sprite::SpritePiece> {
         let [x_low, x_high, ..] = self.at.x.to_le_bytes();
         let [y, ..] = self.at.y.to_le_bytes();
@@ -47,9 +51,7 @@ impl SpriteDraw {
         &self,
         placing: budget::Placing,
     ) -> Result<Vec<(Draw, &[SpritePiece])>, TooManyPieces> {
-        budget::picture_draws(placing, &self.pieces, |piece| {
-            matches!(piece.placing, Placing::Lone)
-        })
+        budget::picture_draws(placing, &self.pieces, SpritePiece::is_lone)
     }
 
     pub fn place(&mut self, map: &Spritemap, origin: ScreenPoint) {
