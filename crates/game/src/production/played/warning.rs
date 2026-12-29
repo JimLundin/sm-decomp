@@ -47,7 +47,7 @@ impl Content {
     }
 
     pub(crate) fn accepts(&self, state: WarningState) -> bool {
-        self.with_model(|model| model.accepts_phase(state.phase))
+        self.with_model(|model| model.can_accept_phase(state.phase))
     }
 
     fn with_model<T>(&self, use_model: impl FnOnce(&WarningContent<'_, Tile>) -> T) -> T {

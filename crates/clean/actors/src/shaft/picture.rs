@@ -310,7 +310,7 @@ impl ShaftPreparation {
         let mut ordered = Vec::from_iter(
             contributions
                 .into_iter()
-                .filter(|contribution| self.includes(contribution.order())),
+                .filter(|contribution| self.can_include(contribution.order())),
         );
         ordered.sort_by(|a, b| a.order().compare(b.order()));
         ordered
@@ -318,7 +318,7 @@ impl ShaftPreparation {
 
     #[must_use]
     pub fn visit<T>(self, order: ShaftPictureOrder, draw: impl FnOnce() -> T) -> Option<T> {
-        if self.includes(order) {
+        if self.can_include(order) {
             Some(draw())
         } else {
             None
@@ -326,7 +326,7 @@ impl ShaftPreparation {
     }
 
     #[must_use]
-    pub const fn dust_visit(self) -> bool {
+    pub const fn has_dust_visit(self) -> bool {
         matches!(self, Self::Ordinary(_))
     }
 
@@ -338,9 +338,9 @@ impl ShaftPreparation {
     }
 
     #[must_use]
-    pub fn includes(self, order: ShaftPictureOrder) -> bool {
+    pub fn can_include(self, order: ShaftPictureOrder) -> bool {
         match order {
-            ShaftPictureOrder::Countdown | ShaftPictureOrder::Dust => self.dust_visit(),
+            ShaftPictureOrder::Countdown | ShaftPictureOrder::Dust => self.has_dust_visit(),
             ShaftPictureOrder::Body(body) => body == self.body_choice(),
             ShaftPictureOrder::HeldBody => matches!(self, Self::Passage(_)),
             ShaftPictureOrder::Effect(_)

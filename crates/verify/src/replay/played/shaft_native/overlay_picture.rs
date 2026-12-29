@@ -107,7 +107,7 @@ pub(in crate::replay::played) fn seed(
         anchor: ceres::position(wram, slot)?,
         picture: native.cursor,
     };
-    if !overlay.admitted_by(program) || overlay.figure(program) != native.figure {
+    if !overlay.is_admitted_by(program) || overlay.figure(program) != native.figure {
         Err(Outcome::Unsupported {
             cut: None,
             dependency: "shaft overlay picture at seed".into(),

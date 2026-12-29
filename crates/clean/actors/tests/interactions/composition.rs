@@ -82,7 +82,7 @@ const fn sprite<T, H>(order: ShaftPictureOrder, draw: T) -> ShaftContribution<T,
 }
 
 fn prepared_dust(preparation: ShaftPreparation) -> DustVisit {
-    if preparation.dust_visit() {
+    if preparation.has_dust_visit() {
         DustVisit::Visited
     } else {
         DustVisit::Skipped
@@ -227,7 +227,7 @@ fn passage_selects_the_starting_lock_and_hold_does_not_visit_contributors() {
     assert_eq!(
         orders
             .into_iter()
-            .filter(|&order| preparation.includes(order))
+            .filter(|&order| preparation.can_include(order))
             .collect::<Vec<_>>(),
         [
             ShaftPictureOrder::Body(BodyChoice::Standing),
@@ -235,7 +235,7 @@ fn passage_selects_the_starting_lock_and_hold_does_not_visit_contributors() {
         ]
     );
     assert_eq!(
-        Some(preparation).filter(|prepared| prepared.dust_visit()),
+        Some(preparation).filter(|prepared| prepared.has_dust_visit()),
         None
     );
 

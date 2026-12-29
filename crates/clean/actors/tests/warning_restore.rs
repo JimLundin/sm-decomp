@@ -63,7 +63,7 @@ fn accepted(content: &WarningContent<'_, u8>, phases: &[WarningPhase]) -> Vec<Wa
     phases
         .iter()
         .copied()
-        .filter(|&phase| content.accepts_phase(phase))
+        .filter(|&phase| content.can_accept_phase(phase))
         .collect()
 }
 
@@ -71,7 +71,7 @@ fn refused(content: &WarningContent<'_, u8>, phases: &[WarningPhase]) -> Vec<War
     phases
         .iter()
         .copied()
-        .filter(|&phase| !content.accepts_phase(phase))
+        .filter(|&phase| !content.can_accept_phase(phase))
         .collect()
 }
 

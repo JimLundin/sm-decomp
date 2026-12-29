@@ -20,7 +20,7 @@ pub struct Inputs {
 
 impl Inputs {
     #[must_use]
-    pub const fn she_is_near(&self, door: Pair<Px>, reach: u16) -> bool {
+    pub const fn is_she_near(&self, door: Pair<Px>, reach: u16) -> bool {
         types::pixel_distance(door.x, self.her.x) < reach
             && types::pixel_distance(door.y, self.her.y) < reach
     }

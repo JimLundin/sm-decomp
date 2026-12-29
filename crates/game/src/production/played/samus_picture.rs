@@ -151,5 +151,5 @@ fn shaft_draws_ordinary_body(opportunity: ShaftPictureOpportunity) -> bool {
     let ShaftPictureOpportunity::Prepare(preparation) = opportunity else {
         return false;
     };
-    preparation.includes(ShaftPictureOrder::Body(BodyChoice::Ordinary))
+    preparation.can_include(ShaftPictureOrder::Body(BodyChoice::Ordinary))
 }

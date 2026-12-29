@@ -611,7 +611,7 @@ fn station_admitted(
         || !state
             .station
             .pad_and_cover
-            .admitted_by(&content.pad_program)
+            .is_admitted_by(&content.pad_program)
     {
         Err(AdmissionFault::Played(played::Fault::Actor(
             ActorFault::STATION_STATE,

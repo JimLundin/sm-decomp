@@ -338,7 +338,7 @@ impl OverlayVector {
         let mut overlay = restore(&saved);
         assert_eq!(overlay, saved);
         assert_eq!(
-            Some(overlay).filter(|restored| restored.admitted_by(&program)),
+            Some(overlay).filter(|restored| restored.is_admitted_by(&program)),
             Some(overlay)
         );
         let mut random = self.input.drawn_random;
@@ -729,7 +729,7 @@ impl MountedVentInput {
                 MountedVentParticipation::Ran { .. } => ParticipationRow::Ran,
                 MountedVentParticipation::Skipped => ParticipationRow::Skipped,
             }),
-            shown: Some(if vent.vent.shown(&content.programs) {
+            shown: Some(if vent.vent.is_shown(&content.programs) {
                 VentVisibility::Shown
             } else {
                 VentVisibility::Hidden

@@ -125,7 +125,9 @@ impl Vent {
     #[must_use]
     pub fn restore(self, programs: &VentPrograms) -> Option<Self> {
         match self.phase {
-            VentPhase::Playing(cursor) if !programs.for_facing(self.facing).admits(cursor) => None,
+            VentPhase::Playing(cursor) if !programs.for_facing(self.facing).can_admit(cursor) => {
+                None
+            }
             VentPhase::AwaitingFirstPuff(_) | VentPhase::Placed(_) | VentPhase::Playing(_) => {
                 Some(self)
             }
@@ -144,12 +146,12 @@ impl Vent {
     }
 
     #[must_use]
-    pub fn shown(&self, programs: &VentPrograms) -> bool {
+    pub fn is_shown(&self, programs: &VentPrograms) -> bool {
         self.shown_puff_figure(programs).is_some()
     }
 
     #[must_use]
-    pub const fn in_view(self, camera: Pair<Px>) -> bool {
+    pub const fn is_in_view(self, camera: Pair<Px>) -> bool {
         ACTIVATION_WINDOW.x.is_inside(self.position.x, camera.x)
             && ACTIVATION_WINDOW.y.is_inside(self.position.y, camera.y)
     }
@@ -203,7 +205,7 @@ impl Vent {
         her: Option<&Her>,
         (content, rules): (&VentContent, &Rules),
     ) -> Option<Hit> {
-        if self.in_view(camera) {
+        if self.is_in_view(camera) {
             self.run_in_view(her, content, rules)
         } else {
             None
@@ -325,7 +327,7 @@ impl MountedVent {
         her: Option<&Her>,
         (content, rules): (&VentContent, &Rules),
     ) -> MountedVentParticipation {
-        if self.vent.in_view(camera) {
+        if self.vent.is_in_view(camera) {
             self.clock.advance(Participation::Ran);
             self.offset = projected_vent_offset(self.vent.position, view);
             MountedVentParticipation::Ran {
