@@ -23,7 +23,7 @@ use sound::{
     CueAllowance, CueId, EffectBank, EffectBankRow, EffectDisposition, EffectOccasion, EffectOffer,
     EffectOfferResult, EffectRefusal, EffectSender, EffectWork, OfferCurrent, SoundGroup,
 };
-use types::{Pair, Px, Side};
+use types::{Hitbox, Pair, Px, Side};
 
 const PLACE: Pair<Px> = Pair {
     x: Wrapping(0x80),
@@ -351,7 +351,16 @@ fn check_shutter_box(vector: &Vector) {
             .blocking();
         let radii: Vec<[u16; 2]> = boxes
             .iter()
-            .map(|hitbox| [hitbox.radius.x.0, hitbox.radius.y.0])
+            .map(
+                |&Hitbox {
+                     radius:
+                         Pair {
+                             x: Wrapping(radius_x),
+                             y: Wrapping(radius_y),
+                         },
+                     ..
+                 }| [radius_x, radius_y],
+            )
             .collect();
         assert_eq!(radii, Vec::from([[x, y]]), "{id}: radius");
         assert_eq!(

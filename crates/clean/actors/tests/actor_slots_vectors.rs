@@ -135,11 +135,10 @@ impl Vector {
     }
 
     fn pool<const N: usize>(&self) -> Result<Slots<OccupantName, N>, String> {
-        let Some(before) = &self.before else {
+        let Some(Occupancy(before)) = &self.before else {
             return Ok(Slots::new(self.family()));
         };
         let places = before
-            .0
             .clone()
             .try_into()
             .map_err(|_| format!("{}: before holds other than {N} slots", self.id))?;

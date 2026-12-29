@@ -179,15 +179,12 @@ impl VentProgram {
         else {
             return None;
         };
+        let StepIndex(row) = at.next();
         match self.rows().step(at)? {
             &Step::Show {
                 shows: VentImage::Puff(figure),
                 hold: VentHold::Authored(authored),
-            } if hold <= authored => Some(VentPicture::Puff {
-                row: at.next().0,
-                figure,
-                hold,
-            }),
+            } if hold <= authored => Some(VentPicture::Puff { row, figure, hold }),
             Step::Show {
                 shows: VentImage::Hidden,
                 hold: VentHold::Rest,
