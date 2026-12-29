@@ -449,17 +449,10 @@ impl DoorsRow {
                 x: span.first.x(),
                 y: span.first.y().checked_add(offset).unwrap(),
             });
-            match answer()
+            let met = answer()
                 .expect("an approach within the authored room")
-                .block
-            {
-                Block::Air => ControlFlow::Continue(cells),
-                Block::Solid => ControlFlow::Break(cells),
-                other @ (Block::Answered
-                | Block::Slope(_)
-                | Block::Stepped(_)
-                | Block::StandsFor(_)) => panic!("door approach met {other:?}"),
-            }
+                .block;
+            approach_step(met, cells)
         };
         match (0..span.length.get()).try_fold(Vec::new(), visit) {
             ControlFlow::Continue(cells) => Reach {
@@ -1108,9 +1101,13 @@ impl ProbeRow {
         assert_eq!(self.pose.body, Body::Upright);
         match &self.pose.action {
             TerrainAction::Turning => self.check_turning(&surface),
-            TerrainAction::Spinning => self.check_spinning(&surface),
-            other @ (TerrainAction::Falling | TerrainAction::Landing) => {
-                panic!("unexpected probe pose {other:?}")
+            other @ (TerrainAction::Spinning | TerrainAction::Falling | TerrainAction::Landing) => {
+                assert_eq!(
+                    other,
+                    &TerrainAction::Spinning,
+                    "unexpected probe pose {other:?}"
+                );
+                self.check_spinning(&surface);
             }
         }
     }
@@ -1284,4 +1281,18 @@ fn terrain_compares_against_the_authored_missing_shape() {
     let _ = terrain_case("outcome = { missing_shape = 34 }")
         .unwrap()
         .check();
+}
+
+fn approach_step(met: Block, cells: Vec<Cell>) -> ControlFlow<Vec<Cell>, Vec<Cell>> {
+    match met {
+        Block::Air => ControlFlow::Continue(cells),
+        other @ (Block::Solid
+        | Block::Answered
+        | Block::Slope(_)
+        | Block::Stepped(_)
+        | Block::StandsFor(_)) => {
+            assert_eq!(other, Block::Solid, "door approach met {other:?}");
+            ControlFlow::Break(cells)
+        }
+    }
 }
