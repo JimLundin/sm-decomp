@@ -404,8 +404,6 @@ fn compare_look<'a>(
     };
 
     let recorded = turn.advance(base)?;
-    let is_prepared_field =
-        |field: &crate::replay::compare::Observation| field.field == "samus-oam.prepared";
     assert_ne!(recorded.fields.iter().position(is_prepared_field), None);
     let base_output = &recorded.outputs;
     let base_span = base_output
@@ -739,4 +737,8 @@ fn same_gameplay(base: &Run<'_>, other: &Run<'_>, cut: u64) {
         without_video(base) == without_video(other),
         "gameplay, animation or frame clock at cut {cut}"
     );
+}
+
+fn is_prepared_field(field: &crate::replay::compare::Observation) -> bool {
+    field.field == "samus-oam.prepared"
 }
