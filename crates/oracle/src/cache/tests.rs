@@ -16,9 +16,7 @@ fn synthetic_row() -> Row {
 }
 
 fn second_frame(first_frame: crate::FrameRecord) -> crate::FrameRecord {
-    let wram = crate::with_byte(&first_frame.wram, 0x1234, 0x5A)
-        .expect("a work-RAM byte")
-        .into_boxed_slice();
+    let wram = crate::with_byte(&first_frame.wram, 0x1234, 0x5A).expect("a work-RAM byte");
     crate::FrameRecord {
         index: 1,
         wram,

@@ -230,7 +230,7 @@ fn projection_failures_after_a_join_use_the_run_cut() {
         crate::replay::played::rows::RowLocation::new("chain-any-0004-E021".into(), 0)
     );
     let record = oracle_record::FrameRecord {
-        wram: Box::default(),
+        wram: Vec::new(),
         ..rows.record(join).unwrap()
     };
     assert_eq!(

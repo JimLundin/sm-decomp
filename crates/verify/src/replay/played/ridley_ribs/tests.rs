@@ -88,7 +88,7 @@ struct StripTally {
 impl StripTally {
     fn new(seed: &FrameRecord) -> Self {
         Self {
-            seed_vram: seed.vram.to_vec(),
+            seed_vram: seed.vram.clone(),
             held: None,
             null_cuts: 0,
             null_fields: 0,

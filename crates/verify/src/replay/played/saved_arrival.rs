@@ -272,7 +272,7 @@ fn saved_ceres_reaches_rooms_through_ordinary_production() -> Result<(), Outcome
     let opening_scenes = imported.assets.scenes.intro.scene.clone();
     let content = Arc::new(borrowed.played.content().clone());
     let rules = Arc::new(borrowed.played.rules().clone());
-    let battery = ::save_files::BatteryImage::new(native.sram.to_vec()).unwrap();
+    let battery = ::save_files::BatteryImage::new(native.sram.clone()).unwrap();
     let arrival = ArrivalFixture {
         room_seed: borrowed.room,
         native,

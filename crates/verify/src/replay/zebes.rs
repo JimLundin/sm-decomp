@@ -137,7 +137,7 @@ fn handoff_state(rom: &std::path::Path, seed: &FrameRecord) -> Result<FlightSeed
     let cgram = flight.colours.cgram();
     let video = game::state::video::Video::seeded(
         VideoMemory {
-            vram: Vram::try_from(seed.vram.to_vec())
+            vram: Vram::try_from(seed.vram.clone())
                 .map_err(|_| data_failure(Some(seed.index), "flight seed VRAM"))?,
             oam,
             cgram,

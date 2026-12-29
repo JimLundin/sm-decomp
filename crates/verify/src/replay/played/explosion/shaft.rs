@@ -222,7 +222,7 @@ pub(crate) fn check_cartridge(
         let image = production
             .battery()
             .ok_or_else(|| data_failure(Some(cut), "departure cartridge"))?;
-        if image.as_slice() == current.sram.as_ref() {
+        if image.as_slice() == current.sram.as_slice() {
             Ok(())
         } else {
             Err(Outcome::Difference {

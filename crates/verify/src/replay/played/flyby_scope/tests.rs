@@ -188,7 +188,7 @@ fn all_flyby_looks_publish_the_cartridge_tiles_into_the_live_room() {
     let expected_origin = run.prepare_flyby_origin(&mut rows, seed, 1157).unwrap();
     let baseline = Baseline {
         patches: cartridge_patches(content.rom.lorom()),
-        initial: expected_origin.vram.to_vec(),
+        initial: expected_origin.vram.clone(),
     };
     let shown = rows
         .replay(

@@ -283,7 +283,7 @@ fn check_colour_residue(
     baseline: &[crate::replay::compare::Observation],
 ) -> Result<(), Outcome> {
     let decorated = FrameRecord {
-        cgram: flipped_words(&turn.current.cgram, colour, 0x8000).into_boxed_slice(),
+        cgram: flipped_words(&turn.current.cgram, colour, 0x8000),
         ..turn.current.clone()
     };
     let alternative = Turn {
@@ -295,7 +295,7 @@ fn check_colour_residue(
         "colour residue is inert"
     );
     let redecorated = FrameRecord {
-        cgram: flipped_words(&decorated.cgram, colour, 0x001f).into_boxed_slice(),
+        cgram: flipped_words(&decorated.cgram, colour, 0x001f),
         ..decorated.clone()
     };
     let alternate_turn = Turn {

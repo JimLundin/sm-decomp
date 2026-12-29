@@ -150,7 +150,7 @@ fn held_room_colours_compare_light_from_fetched_slots() -> Result<(), Outcome> {
         let record = rows.record(cut)?;
         let recorded: &[u16; render::PALETTE_SLOTS] = record
             .cgram
-            .as_ref()
+            .as_slice()
             .try_into()
             .expect("a recorded palette holds every slot");
         let original = recorded.map(CgramWord);

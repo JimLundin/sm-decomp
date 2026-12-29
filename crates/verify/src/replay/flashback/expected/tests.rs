@@ -43,7 +43,7 @@ fn first_flash_compares_exposed_obj_rgb() {
     );
 }
 
-fn flipped(cgram: &[u16], rows: &[usize]) -> Box<[u16]> {
+fn flipped(cgram: &[u16], rows: &[usize]) -> Vec<u16> {
     cgram
         .iter()
         .enumerate()

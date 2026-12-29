@@ -41,7 +41,7 @@ struct MemoryLengths {
 }
 
 impl MemoryLengths {
-    fn of(record: &FrameRecord) -> Self {
+    const fn of(record: &FrameRecord) -> Self {
         Self {
             wram: record.wram.len(),
             vram: record.vram.len().saturating_mul(2),
@@ -294,16 +294,16 @@ impl FrameRecord {
             oam,
             sram,
         } = lengths;
-        self.wram = Box::from(reader.take(WireField::Wram, wram)?);
+        self.wram = Vec::from(reader.take(WireField::Wram, wram)?);
         self.vram = words(reader.take(WireField::Vram, vram)?, WireField::Vram)?;
         self.cgram = words(reader.take(WireField::Cgram, cgram)?, WireField::Cgram)?;
-        self.oam = Box::from(reader.take(WireField::Oam, oam)?);
-        self.sram = Box::from(reader.take(WireField::Sram, sram)?);
+        self.oam = Vec::from(reader.take(WireField::Oam, oam)?);
+        self.sram = Vec::from(reader.take(WireField::Sram, sram)?);
         Ok(())
     }
 }
 
-fn words(bytes: &[u8], field: WireField) -> Result<Box<[u16]>, CodecError> {
+fn words(bytes: &[u8], field: WireField) -> Result<Vec<u16>, CodecError> {
     let (pairs, odd) = bytes.as_chunks::<2>();
     if odd.is_empty() {
         Ok(pairs.iter().map(|&pair| u16::from_le_bytes(pair)).collect())

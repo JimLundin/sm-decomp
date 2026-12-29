@@ -234,7 +234,7 @@ fn shaft_overlay_placement_publishes_its_complete_strip() {
     let placed = rows.record(225).unwrap();
     let mut video = Video {
         memory: game::state::video::VideoMemory {
-            vram: prior.vram.to_vec().try_into().unwrap(),
+            vram: prior.vram.clone().try_into().unwrap(),
             ..game::state::video::VideoMemory::default()
         },
         ..Video::default()

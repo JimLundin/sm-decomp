@@ -168,7 +168,7 @@ impl PictureEdit {
                 with_oam(record, flipped(&record.oam, oam_byte(front, 2), 1))
             }
             Self::SwapOverlap(overlap) => with_oam(record, overlap.swapped(&record.oam)),
-            Self::PreviousOam => with_oam(record, previous.oam.to_vec()),
+            Self::PreviousOam => with_oam(record, previous.oam.clone()),
             Self::StationAffine => with_ppu(record, station_affine(record.ppu)),
             Self::StationScroll => with_ppu(record, station_scroll(record.ppu)),
         }
@@ -224,7 +224,7 @@ fn with_ppu(record: &FrameRecord, ppu: PpuRegisters) -> FrameRecord {
 
 fn with_oam(record: &FrameRecord, oam: Vec<u8>) -> FrameRecord {
     FrameRecord {
-        oam: oam.into_boxed_slice(),
+        oam,
         ..record.clone()
     }
 }
@@ -248,7 +248,7 @@ fn dark_registers(record: &FrameRecord) -> FrameRecord {
             m7sel: previous.m7sel ^ 0xc3,
             ..previous
         },
-        oam: Box::default(),
+        oam: Vec::new(),
         ..record.clone()
     }
 }

@@ -89,7 +89,7 @@ fn boot_memory_test_writes_the_battery_the_record_holds() {
     let mut cache = crate::replay::row_cache(&sources, "any-power-on", 271).unwrap();
     let mut battery = |cut| {
         let record = crate::replay::readers::record(&mut cache, cut).unwrap();
-        BatteryImage::new(record.sram.into_vec()).unwrap()
+        BatteryImage::new(record.sram).unwrap()
     };
     let mut state = power_on(&format, &battery(0));
     for (cut, input) in [
