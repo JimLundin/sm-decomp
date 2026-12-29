@@ -722,7 +722,9 @@ fn maximum_figure() -> SpriteFigure {
     );
     assert_eq!(
         figure.clone().with_pieces(oversized),
-        Err(render::budget::TooManyPieces)
+        Err(render::budget::TooManyPieces {
+            count: maximum.strict_add(1)
+        })
     );
     assert_eq!(figure.pieces().len(), maximum);
     assert_eq!(
