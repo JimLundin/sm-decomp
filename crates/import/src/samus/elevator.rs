@@ -37,7 +37,8 @@ impl Strips {
             words,
         };
         let next = StandingStripId(u16::try_from(self.art.len()).ok()?);
-        let id = *self.ids.entry(words_source).or_insert(next);
+        let id = self.ids.get(&words_source).copied().unwrap_or(next);
+        let _ = self.ids.insert(words_source, id);
         let _ = self.art.entry(id).or_insert_with(|| strip.clone());
         Some(id)
     }
