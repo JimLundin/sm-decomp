@@ -418,7 +418,7 @@ impl CursorRow {
             if self.restore == FixtureCheck::Yes {
                 Ok(start)
             } else {
-                Err(InvalidCursor)
+                Err(InvalidCursor { raw: self.start })
             },
             "{id}"
         );
@@ -433,7 +433,7 @@ impl CursorRow {
                 );
             }
             Some(CursorRefusal::InvalidCursor) => {
-                assert_eq!(finished, Err(InvalidCursor), "{id}");
+                assert_eq!(finished, Err(InvalidCursor { raw: self.start }), "{id}");
                 assert_eq!(self.finish.hidden, None, "{id}");
             }
         }
@@ -454,7 +454,7 @@ impl CursorRow {
             None => assert_eq!(lone.as_ref().err(), None, "{id}: {lone:?}"),
             Some(LoneRefusal::InvalidCursor) => assert_eq!(
                 lone.unwrap_err(),
-                SpriteContributionRefused::InvalidCursor(InvalidCursor),
+                SpriteContributionRefused::InvalidCursor(InvalidCursor { raw: start.0 }),
                 "{id}"
             ),
             Some(LoneRefusal::PastTheReach) => {
@@ -488,7 +488,7 @@ impl CursorRow {
         } else {
             assert_eq!(
                 empty.unwrap_err(),
-                SpriteContributionRefused::InvalidCursor(InvalidCursor),
+                SpriteContributionRefused::InvalidCursor(InvalidCursor { raw: start.0 }),
                 "{id}"
             );
         }
