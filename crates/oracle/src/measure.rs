@@ -63,7 +63,7 @@ impl Watch {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Debug, Default)]
 pub struct Measurements {
     frames: Vec<Frame>,
     decompressions: Vec<Decompression>,

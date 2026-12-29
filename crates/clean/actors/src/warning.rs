@@ -73,7 +73,7 @@ impl WarningInputs {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct WarningEffects<'a, T> {
     pub picture: WarningPictureUpdates<'a, T>,
     pub music: Option<MusicRequest>,

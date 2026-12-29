@@ -322,7 +322,7 @@ impl fmt::Display for MusicOfferError {
 
 impl std::error::Error for MusicOfferError {}
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Debug, PartialEq, Eq, Serialize)]
 pub struct MusicBank {
     sets: BTreeMap<MusicSet, BTreeMap<MusicPlace, Option<MusicTrack>>>,
     tracks: BTreeMap<MusicTrack, SelectedTrack>,

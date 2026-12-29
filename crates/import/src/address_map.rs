@@ -45,7 +45,7 @@ fn state_entries(room: &Room, id: RoomId, index: StateIndex) -> Option<[AddressE
     ])
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Default, PartialEq, Eq)]
 pub struct AddressMap {
     entries: Vec<AddressEntry>,
 }
