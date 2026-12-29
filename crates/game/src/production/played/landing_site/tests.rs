@@ -3,7 +3,7 @@ use super::{
     Work,
 };
 use crate::state::video::{ColourWrite, FixedColour};
-use data::assets::art::{TILE_SIDE, Tile, TileSheet};
+use data::assets::art::{Tile, TileSheet};
 use data::assets::landing_site::{BACKGROUND_TILES, OBJECT_TILES};
 use rooms::landing_load::{ColourRow, SpriteProgress};
 
@@ -78,8 +78,8 @@ fn opening_landing_publishes_background_and_keeps_queued_colour_writes() {
         number: shared_random::RandomNumber(0),
     };
     let last_tile = graphics.background.0.last_mut().unwrap();
-    last_tile.0[TILE_SIDE - 1][0] = 2;
-    video.memory.vram.as_mut_slice()[0x5000] = 0xbeef;
+    last_tile.0.last_mut().expect("a tile row")[0] = 2;
+    video.memory.vram.write_word(0x5000, 0xbeef);
     loader
         .advance(
             types::NamedStart::LandingSite,
@@ -94,8 +94,8 @@ fn opening_landing_publishes_background_and_keeps_queued_colour_writes() {
     assert_eq!(video.committed.colour_math.fixed, FixedColour::default());
     assert_eq!(video.batch.fixed_colour, queued);
     assert_eq!(
-        video.memory.vram.as_slice()[0x4fff..=0x5000],
-        [0x8000, 0xbeef]
+        video.memory.vram.as_slice().get(0x4fff..=0x5000),
+        Some(&[0x8000, 0xbeef][..])
     );
     video.commit_registers();
     assert_eq!(

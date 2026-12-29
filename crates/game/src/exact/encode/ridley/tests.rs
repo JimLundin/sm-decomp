@@ -15,7 +15,10 @@ fn restored_ribs_queue_publishes_two_complete_strips() {
         canonical::from_bytes(&canonical::try_to_bytes(&video).unwrap()).unwrap();
     let strips = [0x7220..0x7240, 0x7320..0x7340];
     for span in strips.clone() {
-        assert_eq!(&restored.memory.vram.as_slice()[span], &[0; 32]);
+        assert_eq!(
+            restored.memory.vram.as_slice().get(span),
+            Some(&[0; 32][..])
+        );
     }
 
     let serviced = restored.process_vram_writes();
@@ -27,9 +30,11 @@ fn restored_ribs_queue_publishes_two_complete_strips() {
         let mut words = [0; 32];
         let (chunks, _) = words.as_chunks_mut::<16>();
         for tile in chunks {
-            tile[..8].fill(low_planes);
+            tile.first_chunk_mut::<8>()
+                .expect("low planes")
+                .fill(low_planes);
         }
-        assert_eq!(&restored.memory.vram.as_slice()[span], &words);
+        assert_eq!(restored.memory.vram.as_slice().get(span), Some(&words[..]));
     }
     assert_eq!(restored.batch.vram.len(), 0);
 }
