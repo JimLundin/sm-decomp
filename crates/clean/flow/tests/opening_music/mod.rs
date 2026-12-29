@@ -90,9 +90,7 @@ impl Active {
 #[serde(deny_unknown_fields)]
 struct Cut {
     finished: u8,
-    #[serde(default)]
     load: MusicLoadTiming,
-    #[serde(default)]
     work_timing: OpeningWorkTiming,
     intro: Option<CutPermissions>,
     restore: Option<ContinuationRestore>,

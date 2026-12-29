@@ -2,9 +2,8 @@ use crate::modes::scene::Mode;
 use scenes::cut::CutEnd;
 use scenes::intro::{CutPermissions, Offer};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub enum OpeningWorkTiming {
-    #[default]
     AtFrameEnd,
     MayEnd,
 }
