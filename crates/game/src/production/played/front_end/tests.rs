@@ -759,7 +759,7 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
     let report = std::iter::once(a)
         .chain(std::iter::repeat_n(Set::default(), 32))
         .map(|pressed| options_frame(pressed, &content))
-        .map(|cut| state.step_with_cartridge_report((&mut cartridge, &mut clock), &format, &cut))
+        .map(|cut| state.cartridge_step((&mut cartridge, &mut clock), &format, &cut))
         .map(Result::unwrap)
         .find(|report| report.music.active == super::Mode::Arrival)
         .expect("Options did not report the saved Arrival");
