@@ -1011,10 +1011,10 @@ fn capped_draws(report: &FlightReport) -> Vec<Draw> {
 fn is_expected_sprite(row: &DrawnRow, got: &DrawnSprite, frame: &SpriteFrame) -> bool {
     row.kind == got.appearance
         && Pair { x: row.x, y: row.y } == got.place
-        && match row.pieces.as_ref() {
-            Some(pieces) => Vec::from_iter(pieces.iter().map(landing)) == pieces_of(got, frame),
-            None => true,
-        }
+        && row
+            .pieces
+            .iter()
+            .all(|pieces| Vec::from_iter(pieces.iter().map(landing)) == pieces_of(got, frame))
 }
 
 fn drawn_difference(
