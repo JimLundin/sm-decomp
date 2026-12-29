@@ -606,13 +606,14 @@ fn group_of(name: &str) -> Result<BurstGroup, String> {
     }
 }
 
-fn group_name(group: BurstGroup) -> &'static str {
+fn group_name(group: BurstGroup) -> String {
     match group {
         BurstGroup::Final => "final",
         BurstGroup::First => "first",
         BurstGroup::Middle => "middle",
         BurstGroup::Last => "last",
     }
+    .to_owned()
 }
 
 fn cursor_at_update(track: &BurstTrack, update: i16) -> program::Cursor {
