@@ -40,7 +40,7 @@ pub struct PopulationPlacement {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PopulationAnswer<P = PopulationPlacement> {
+pub struct PopulationAnswer<P> {
     pub placement: P,
     pub reply: PopulationReply,
 }
@@ -62,7 +62,7 @@ pub fn answer_population(
     station: StationProgress,
     sets: &PopulationColourSets,
     door_program: &DoorProgram,
-) -> Option<PopulationAnswer> {
+) -> Option<PopulationAnswer<PopulationPlacement>> {
     let mut placing = Placing {
         station,
         random: RandomSequence {
