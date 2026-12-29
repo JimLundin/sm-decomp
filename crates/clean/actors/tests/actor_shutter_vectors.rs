@@ -270,7 +270,7 @@ impl Room {
         let before = sender.state().clone();
         let work = [
             EffectWork::Offer(EffectOffer::usual(CueId::Door)).into(),
-            EffectWork::Offer(turn.deferred[0]).into(),
+            EffectWork::Offer(turn.deferred.first().copied().expect("the deferred offer")).into(),
         ];
         assert_eq!(sender.apply(&work), Err(EffectRefusal::UnknownOccasion));
         assert_eq!(sender.into_state(), before);

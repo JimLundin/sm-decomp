@@ -2329,7 +2329,10 @@ fn flyby_state(row: &GetawayRow) -> GetawayState {
 
 fn flyby_beats(row: &GetawayRow) -> FlybyBeats {
     FlybyBeats {
-        baby: BABY_BEATS[row.baby.unwrap()],
+        baby: BABY_BEATS
+            .get(row.baby.unwrap())
+            .copied()
+            .expect("a listed baby beat"),
         wings: FlybyWingBeat::from_usize(row.wings.unwrap()),
     }
 }
