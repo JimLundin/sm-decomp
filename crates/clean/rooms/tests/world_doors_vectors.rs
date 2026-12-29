@@ -13,7 +13,7 @@ use rooms::doors::{
     Rules, Scene, SlideScreen, StepParts, WorkFrames,
 };
 use serde::Deserialize;
-use serde::de::IgnoredAny;
+use serde::de::{IgnoredAny, MapAccess, Visitor};
 use sound::{
     CueId, EffectOffer, MusicAdmission, MusicChange, MusicHeard, MusicPasses, MusicPlace,
     MusicReply, MusicRequest, MusicSet, MusicTrack, MusicTrackSelection, MusicWaiting,
@@ -280,7 +280,7 @@ struct AfterRecord {
     screen: Option<ScreenName>,
     minimap_on: Option<PassageMiniMap>,
     #[serde(flatten)]
-    unknown: BTreeMap<String, IgnoredAny>,
+    unknown: UnknownKeys,
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq)]
@@ -794,9 +794,10 @@ impl Differences {
 fn check_after_keys(vector: &Vector) {
     let after = &vector.after;
     assert_eq!(
-        Vec::from_iter(after.unknown.keys()),
-        Vec::<&String>::new(),
-        "unknown after keys"
+        after.unknown.0,
+        BTreeSet::new(),
+        "unknown after keys: {:?}",
+        after.unknown.0
     );
     assert_eq!(
         after.completed_load.is_some(),
@@ -1439,8 +1440,35 @@ stray = { nested = [1, 2] }
 "#,
     )
     .expect("an after record");
-    assert_eq!(Vec::from_iter(after.unknown.keys()), ["stray"]);
+    assert_eq!(after.unknown.0, BTreeSet::from(["stray".to_owned()]));
     assert_eq!(after.passage.phase, PhaseName::Play);
+}
+
+struct UnknownKeys(BTreeSet<String>);
+
+struct UnknownKeysVisitor;
+
+impl<'de> Visitor<'de> for UnknownKeysVisitor {
+    type Value = UnknownKeys;
+
+    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("the after keys no field takes")
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+        let mut keys = BTreeSet::new();
+        while let Some(key) = map.next_key::<String>()? {
+            let _ = map.next_value::<IgnoredAny>()?;
+            let _ = keys.insert(key);
+        }
+        Ok(UnknownKeys(keys))
+    }
+}
+
+impl<'de> Deserialize<'de> for UnknownKeys {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_map(UnknownKeysVisitor)
+    }
 }
 
 #[derive(PartialEq)]

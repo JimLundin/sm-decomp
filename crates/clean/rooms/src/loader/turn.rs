@@ -58,7 +58,7 @@ impl<'c> LoadTurn<'c> {
         let prepared = self.colours_before_families(palettes, &chosen)?;
         let population = self.population(chosen.plan, random);
         let (placed, reply) = families(&population).ok_or(RoomLoadRefusal::FamilyUnsupported)?;
-        let palettes = Palettes {
+        let laid = Palettes {
             current: prepared.current,
             target: self.colours_after_families(prepared.target, &reply)?,
         };
@@ -70,7 +70,7 @@ impl<'c> LoadTurn<'c> {
             haze: haze(chosen.plan.haze, haze_colour),
             population,
             completion: self.completion(&mut random, reply),
-            palettes,
+            palettes: laid,
             random,
         };
         Ok(Some((
@@ -182,7 +182,7 @@ fn entering(
     }
 }
 
-fn haze(placement: HazePlacement, colour: HazeColour) -> Option<HazeColour> {
+const fn haze(placement: HazePlacement, colour: HazeColour) -> Option<HazeColour> {
     match placement {
         HazePlacement::Ceres => Some(colour),
         HazePlacement::None => None,
