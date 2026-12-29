@@ -3,7 +3,7 @@ pub(crate) mod table;
 mod tests;
 
 use crate::movement::rows::{
-    AimStep, AnimationHandover, Effect, Met, Row, RowPlace, Situation, Test, seen,
+    AimStep, AnimationHandover, Beat, Effect, Met, Row, RowPlace, Situation, Test, seen,
 };
 use crate::movement::rules::Lowers;
 use crate::movement::situation::{UnknownPose, classify};
@@ -174,11 +174,16 @@ impl Reading {
 
     fn unless_precedence(&self, a: &Row, b: &Row) -> Ordering {
         match a.beats_unless.as_ref().filter(|clause| clause.row == b.id) {
-            Some(clause) if clause.unless.iter().any(|tests| self.is_match_for(tests)) => {
-                Ordering::Less
-            }
-            Some(_) => Ordering::Greater,
+            Some(clause) => self.beat_order(clause),
             None => Ordering::Equal,
+        }
+    }
+
+    fn beat_order(&self, clause: &Beat) -> Ordering {
+        if clause.unless.iter().any(|tests| self.is_match_for(tests)) {
+            Ordering::Less
+        } else {
+            Ordering::Greater
         }
     }
 
