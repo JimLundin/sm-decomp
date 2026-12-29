@@ -331,18 +331,11 @@ impl DoorProgram {
     }
 
     fn can_admit_step(&self, variant: DoorVariant, at: StepIndex, row: &Step<DoorFamily>) -> bool {
-        match row {
-            Step::Show { shows, .. } => {
-                !shows.can_show(variant)
-                    || self.can_admit_entrance(variant, At::On(at), shows.presentation.phase)
-            }
-            Step::Goto(_)
-            | Step::Repeat { .. }
-            | Step::Signal(_)
-            | Step::Spawn(_)
-            | Step::Family(_)
-            | Step::End => true,
-        }
+        !matches!(
+            row,
+            Step::Show { shows, .. } if shows.can_show(variant)
+                && !self.can_admit_entrance(variant, At::On(at), shows.presentation.phase)
+        )
     }
 
     fn can_admit_entrance(&self, variant: DoorVariant, at: At, phase: Phase) -> bool {
