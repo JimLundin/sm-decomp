@@ -423,6 +423,7 @@ fn scene_fields(state: &State, output: &Output) -> Result<[Observation; 6], Outc
     let FlightStage { phase, counter } = flight_stage(owned.stage);
     let [x_whole, x_fraction] = fixed_words(owned.pose.scroll.x);
     let [y_whole, y_fraction] = fixed_words(owned.pose.scroll.y);
+    let render::plane::PlaneAngle(angle) = owned.pose.angle;
     Ok([
         Observation::encoded("zebes.stage", &phase)?,
         Observation::encoded("zebes.light", &ObservedLight::carried(picture.light))?,
@@ -432,7 +433,7 @@ fn scene_fields(state: &State, output: &Output) -> Result<[Observation; 6], Outc
         packed(
             "pose",
             &[
-                u16::from(owned.pose.angle.0),
+                u16::from(angle),
                 owned.pose.zoom.get(),
                 x_whole,
                 x_fraction,
