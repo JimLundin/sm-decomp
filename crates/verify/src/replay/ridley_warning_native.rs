@@ -447,23 +447,40 @@ fn has_oam_run(image: &[u8], batch: &game::state::video::NmiBatch, count: usize)
     let Some(entries) = batch.oam.low.get(..count) else {
         return false;
     };
+    let expected = entries
+        .iter()
+        .enumerate()
+        .map(|(offset, entry)| PackedSprite {
+            raw: [entry.x, entry.y, entry.tile, entry.attributes],
+            bits: oam_sprite_bits(&batch.oam.high, offset),
+        })
+        .collect::<Vec<PackedSprite>>();
     count != 0
         && low
             .as_chunks::<4>()
             .0
             .windows(count)
             .enumerate()
-            .any(|(start, window)| {
-                window
-                    .iter()
-                    .zip(entries)
-                    .enumerate()
-                    .all(|(offset, (&raw, entry))| {
-                        let at = start.saturating_add(offset);
-                        raw == [entry.x, entry.y, entry.tile, entry.attributes]
-                            && oam_sprite_bits(high, at) == oam_sprite_bits(&batch.oam.high, offset)
-                    })
-            })
+            .any(|(start, window)| image_sprites(high, start, window) == expected)
+}
+
+#[cfg(test)]
+#[derive(PartialEq, Eq)]
+struct PackedSprite {
+    raw: [u8; 4],
+    bits: Option<u8>,
+}
+
+#[cfg(test)]
+fn image_sprites(high: &[u8], start: usize, window: &[[u8; 4]]) -> Vec<PackedSprite> {
+    window
+        .iter()
+        .enumerate()
+        .map(|(offset, &raw)| PackedSprite {
+            raw,
+            bits: oam_sprite_bits(high, start.saturating_add(offset)),
+        })
+        .collect()
 }
 
 #[cfg(test)]

@@ -107,11 +107,10 @@ pub(crate) fn ordinary_input(
     let words = CannonWords::read(wram)?;
     let update = update_input(wram, content, &words)?;
     let world = terrain(wram)?;
+    let radius = content.door_radius;
     let opportunities = slots
         .enumerate()
-        .map(|(occurrence, slot)| {
-            opportunity(wram, occurrence, usize::from(slot), content.door_radius)
-        })
+        .map(|(occurrence, slot)| opportunity(wram, occurrence, usize::from(slot), radius))
         .collect::<Result<Vec<DoorOpportunity>, Outcome>>()?;
     Ok(Input {
         update,

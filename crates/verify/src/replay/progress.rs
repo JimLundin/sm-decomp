@@ -324,16 +324,33 @@ pub(crate) fn input(record: &FrameRecord) -> Vec<Report> {
         .collect()
 }
 
+fn expected_event(
+    wram: &[u8],
+    &EventBit { index, label, .. }: &EventBit,
+) -> Result<Observation, Outcome> {
+    let membership = match bit(wram, 0xD820, index)? {
+        0 => Membership::Absent,
+        _ => Membership::Present,
+    };
+    Observation::encoded(&format!("progress.events.{label}"), &membership)
+}
+
+fn actual_event(
+    progress: &Progress,
+    &EventBit { event, label, .. }: &EventBit,
+) -> Result<Observation, Outcome> {
+    let membership = if progress.events.contains(event) {
+        Membership::Present
+    } else {
+        Membership::Absent
+    };
+    Observation::encoded(&format!("progress.events.{label}"), &membership)
+}
+
 pub(crate) fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
     let mut observations = EVENTS
         .iter()
-        .map(|&EventBit { index, label, .. }| {
-            let membership = match bit(wram, 0xD820, index)? {
-                0 => Membership::Absent,
-                _ => Membership::Present,
-            };
-            Observation::encoded(&format!("progress.events.{label}"), &membership)
-        })
+        .map(|event| expected_event(wram, event))
         .collect::<Result<Vec<_>, Outcome>>()?;
     observations.push(Observation::quantity(
         "progress.zebetites",
@@ -345,14 +362,7 @@ pub(crate) fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
 pub(crate) fn actual(progress: &Progress) -> Result<Vec<Observation>, Outcome> {
     let mut observations = EVENTS
         .iter()
-        .map(|&EventBit { event, label, .. }| {
-            let membership = if progress.events.contains(event) {
-                Membership::Present
-            } else {
-                Membership::Absent
-            };
-            Observation::encoded(&format!("progress.events.{label}"), &membership)
-        })
+        .map(|event| actual_event(progress, event))
         .collect::<Result<Vec<_>, Outcome>>()?;
     observations.push(Observation::quantity(
         "progress.zebetites",

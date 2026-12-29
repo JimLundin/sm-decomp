@@ -235,15 +235,17 @@ fn admit(
         SceneContent::Zebes(Box::new(content)),
         game::production::Rules::default(),
     )
-    .map_err(|fault| {
-        data_failure(
-            Some(cut),
-            &format!(
-                "flight production admission {}",
-                crate::replay::failure_text(&fault)
-            ),
-        )
-    })
+    .map_err(|fault| admission_failure(cut, &fault))
+}
+
+fn admission_failure(cut: u64, fault: &game::production::AdmissionFault) -> Outcome {
+    data_failure(
+        Some(cut),
+        &format!(
+            "flight production admission {}",
+            crate::replay::failure_text(fault)
+        ),
+    )
 }
 
 pub(crate) const fn cadence(record: &FrameRecord) -> Cut {
@@ -436,18 +438,20 @@ fn scene_fields(state: &State, output: &Output) -> Result<[Observation; 6], Outc
     ])
 }
 
+const fn motion_word_array(motion: scenes::zebes::PictureMotion) -> [u16; 5] {
+    let [position_x, fraction_x] = fixed_words(motion.position.x);
+    let [position_y, fraction_y] = fixed_words(motion.position.y);
+    [
+        position_x,
+        fraction_x,
+        position_y,
+        fraction_y,
+        motion.speed.get(),
+    ]
+}
+
 fn motion_words(state: &State, kind: ZebesPicture) -> Option<[u16; 5]> {
-    state.scene.pictures[kind].map(|motion| {
-        let [position_x, fraction_x] = fixed_words(motion.position.x);
-        let [position_y, fraction_y] = fixed_words(motion.position.y);
-        [
-            position_x,
-            fraction_x,
-            position_y,
-            fraction_y,
-            motion.speed.get(),
-        ]
-    })
+    state.scene.pictures[kind].map(motion_word_array)
 }
 
 const fn request(output: &Output) -> Request {
