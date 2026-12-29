@@ -11,8 +11,9 @@ use crate::grid::Place;
 use crate::inputs::{ClickContext, FrameCount, FrameInputs};
 use crate::layout::{
     ENERGY_DIGITS, NumberCell, PictureCell, RESERVE_SIGN, TANKS, ammo_digits, icon_top_left, laid,
+    laid_icon,
 };
-use crate::pictures::{HudPictures, rows};
+use crate::pictures::HudPictures;
 use crate::rules::Rules;
 use crate::state::HudState;
 use crate::tile::{
@@ -132,7 +133,7 @@ impl HudState {
             SIGN_LIT
         };
         if reserve.mode == ReserveMode::Automatic {
-            self.write(laid(RESERVE_SIGN, rows(&pictures.reserve_sign)), colours);
+            self.write(laid(RESERVE_SIGN, &pictures.reserve_sign), colours);
         }
     }
 
@@ -142,7 +143,7 @@ impl HudState {
             self.grid.get(top_left),
             Some(tile) if tile.look.picture == pictures.blank
         ) {
-            self.write(laid(top_left, pictures.icons.of(item)), PLAIN);
+            self.write(laid_icon(top_left, &pictures.icons, item), PLAIN);
         }
     }
 
@@ -188,7 +189,7 @@ impl HudState {
 
     fn colour_icon(&mut self, pictures: &HudPictures, item: Selectable, colours: ColourSet) {
         let blank_cell = pictures.blank_cell();
-        for PictureCell { place, .. } in laid(icon_top_left(item), pictures.icons.of(item)) {
+        for PictureCell { place, .. } in laid_icon(icon_top_left(item), &pictures.icons, item) {
             self.recolour(place, blank_cell, colours);
         }
     }
