@@ -1,5 +1,4 @@
 use core::num::NonZeroU8;
-use core::ops::Index;
 
 use enum_map::EnumMap;
 use serde::{Deserialize, Serialize};
@@ -51,14 +50,6 @@ impl VentPrograms {
     #[must_use]
     pub fn for_facing(&self, facing: VentFacing) -> &VentProgram {
         &self.0[facing]
-    }
-}
-
-impl Index<VentFacing> for VentPrograms {
-    type Output = VentProgram;
-
-    fn index(&self, facing: VentFacing) -> &Self::Output {
-        self.for_facing(facing)
     }
 }
 
