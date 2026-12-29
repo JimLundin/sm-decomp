@@ -183,24 +183,48 @@ fn knockback(knockback: player::movement::Knockback) -> Result<Observation, Outc
         side,
         push,
     } = knockback;
-    let push_side = push.map(|_| side);
-    Observation::encoded("movement.knockback", &(time_left, push_side, push))
+    Observation::encoded(
+        "movement.knockback",
+        &KnockbackSeen {
+            time_left,
+            push_side: push.map(|_| side),
+            push,
+        },
+    )
+}
+
+#[derive(serde::Serialize)]
+struct KnockbackSeen {
+    time_left: PushFrames,
+    push_side: Option<types::Side>,
+    push: Option<Push>,
 }
 
 fn run(run: &player::movement::Run) -> Result<Observation, Outcome> {
-    let player::movement::Run {
-        speed,
-        way,
-        carry,
-        dash,
-        dashing,
-    } = run;
-    let next_way = if carry == &player::movement::Carry::CarriesOn {
-        Some(way)
+    let next_way = if run.carry == player::movement::Carry::CarriesOn {
+        Some(run.way)
     } else {
         None
     };
-    Observation::encoded("movement.run", &(speed, next_way, carry, dash, dashing))
+    Observation::encoded(
+        "movement.run",
+        &RunSeen {
+            speed: run.speed,
+            next_way,
+            carry: run.carry,
+            dash: run.dash,
+            dashing: run.dashing,
+        },
+    )
+}
+
+#[derive(serde::Serialize)]
+struct RunSeen {
+    speed: types::Fixed,
+    next_way: Option<types::Side>,
+    carry: player::movement::Carry,
+    dash: types::Fixed,
+    dashing: player::movement::Dashing,
 }
 
 #[cfg(test)]

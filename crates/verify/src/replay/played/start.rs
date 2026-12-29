@@ -70,7 +70,7 @@ impl Arrival<'_> {
         rooms: &game::production::RoomAdmission,
     ) -> Result<AdmittedArrival, Outcome> {
         let bad = |fault| data_failure(None, &crate::replay::failure_text(&fault));
-        let (production, input) = match self {
+        let Entering { production, input } = match self {
             Self::Seed(record, brightness) => {
                 let seed = &record.wram;
                 let displayed =
@@ -82,20 +82,28 @@ impl Arrival<'_> {
                         super::frame::seed(seed)?,
                     )
                     .map_err(bad)?;
-                (production, ArrivalInputs::seed(seed)?)
+                Entering {
+                    production,
+                    input: ArrivalInputs::seed(seed)?,
+                }
             }
             Self::Flight {
                 mut production,
                 input,
             } => {
                 rooms.after_flight(&mut production).map_err(bad)?;
-                (production, input)
+                Entering { production, input }
             }
         };
         let current = super::room(&production)?;
         let room = entered(current.state, current.progress, input);
         Ok(AdmittedArrival { production, room })
     }
+}
+
+struct Entering {
+    production: game::production::Production,
+    input: ArrivalInputs,
 }
 
 fn entered(

@@ -120,21 +120,44 @@ pub(in crate::replay::played) fn seed(
     }
 }
 
-const fn figure_value(figure: OverlayFigure) -> (FigureId, types::Pair<types::Px>) {
-    (figure.figure, figure.anchor)
+#[derive(Clone, Copy, serde::Serialize)]
+struct FigureSeen {
+    figure: FigureId,
+    anchor: types::Pair<types::Px>,
 }
 
-#[derive(Clone, Copy, Default, serde::Serialize)]
+const fn figure_value(figure: OverlayFigure) -> FigureSeen {
+    FigureSeen {
+        figure: figure.figure,
+        anchor: figure.anchor,
+    }
+}
+
+#[derive(serde::Serialize)]
+struct CursorSeen {
+    at: At,
+    counter: Option<types::program::Times>,
+}
+
+const fn cursor_value(cursor: Cursor) -> CursorSeen {
+    CursorSeen {
+        at: cursor.at,
+        counter: cursor.counter,
+    }
+}
+
+#[derive(Clone, Copy, serde::Serialize)]
 enum FigureReceipt {
-    #[default]
     Withheld,
-    Offered(Option<(FigureId, types::Pair<types::Px>)>),
+    Offered(Option<FigureSeen>),
 }
 
 impl FigureReceipt {
     fn reported(turn: Option<OverlayTurn>) -> Self {
-        turn.map(|offered| Self::Offered(offered.figure.map(figure_value)))
-            .unwrap_or_default()
+        match turn {
+            Some(offered) => Self::Offered(offered.figure.map(figure_value)),
+            None => Self::Withheld,
+        }
     }
 }
 
@@ -144,10 +167,7 @@ fn fields(
     shaft_turn: FigureReceipt,
 ) -> Result<[Observation; 5], Outcome> {
     Ok([
-        Observation::encoded(
-            CURSOR,
-            &picture.cursor.map(|cursor| (cursor.at, cursor.counter)),
-        )?,
+        Observation::encoded(CURSOR, &picture.cursor.map(cursor_value))?,
         Observation::quantity(
             HOLD,
             picture

@@ -129,16 +129,26 @@ fn lights(before: &FrameRecord) -> Result<Lights, Outcome> {
     })
 }
 
+#[derive(serde::Serialize)]
+struct BurstSeen {
+    particle: RumbleParticle,
+    centre: Pair<Px>,
+}
+
+const fn burst_value(burst: RumbleBurst) -> BurstSeen {
+    BurstSeen {
+        particle: burst.particle,
+        centre: burst.centre,
+    }
+}
+
 fn observations(
     burst: Option<RumbleBurst>,
     limit: Option<sound::CueAllowance>,
     lights: Option<Lights>,
 ) -> Result<[Observation; 3], Outcome> {
     Ok([
-        Observation::encoded(
-            "shaft-actors.burst-particle",
-            &burst.map(|b| (b.particle, b.centre)),
-        )?,
+        Observation::encoded("shaft-actors.burst-particle", &burst.map(burst_value))?,
         Observation::encoded("shaft-actors.burst-sound-limit", &limit)?,
         Observation::encoded("shaft-actors.lights", &lights)?,
     ])

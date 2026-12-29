@@ -361,33 +361,29 @@ fn locked_picture(
         .collect())
 }
 
+#[derive(PartialEq, Eq)]
+struct VentOffer {
+    slot: u16,
+    participation: actors::clock::Participation,
+}
+
 pub(in crate::replay::played) fn check_vent_offers(
     turn: &Turn<'_>,
     report: &station::Report,
 ) -> Result<(), Outcome> {
-    use crate::source::{ENEMY_DATA, ENEMY_FRAME_COUNTER};
-    use actors::clock::Participation;
-
     let Some(pass) = &report.actor_pass else {
         return Ok(());
     };
     let mut offered = pass.turns.iter().filter_map(|actor| {
         let result = actor.vent()?.mounted()?;
-        Some((u16::from(actor.at.ordinal()), result.participation()))
+        Some(VentOffer {
+            slot: u16::from(actor.at.ordinal()),
+            participation: result.participation(),
+        })
     });
     for slot in super::super::steam::slots(&turn.current.wram)? {
-        let count = |record: &oracle_record::FrameRecord| {
-            ENEMY_DATA
-                .word(ENEMY_FRAME_COUNTER, slot)
-                .and_then(|field| field.read(&record.wram))
-                .map_err(|_| data_failure(Some(turn.cut), "mounted vent clock"))
-        };
-        let participation = if count(turn.previous)? == count(turn.current)? {
-            Participation::Skipped
-        } else {
-            Participation::Ran
-        };
-        (if offered.next() == Some((slot, participation)) {
+        let native = native_vent_offer(turn, slot)?;
+        (if offered.next() == Some(native) {
             Ok(())
         } else {
             Err(difference(turn.cut, "ceres.station.mounted-vent-offers"))
@@ -397,6 +393,27 @@ pub(in crate::replay::played) fn check_vent_offers(
         None => Ok(()),
         Some(_) => Err(difference(turn.cut, "ceres.station.mounted-vent-offers")),
     }
+}
+
+fn native_vent_offer(turn: &Turn<'_>, slot: u16) -> Result<VentOffer, Outcome> {
+    use crate::source::{ENEMY_DATA, ENEMY_FRAME_COUNTER};
+    use actors::clock::Participation;
+
+    let count = |record: &oracle_record::FrameRecord| {
+        ENEMY_DATA
+            .word(ENEMY_FRAME_COUNTER, slot)
+            .and_then(|field| field.read(&record.wram))
+            .map_err(|_| data_failure(Some(turn.cut), "mounted vent clock"))
+    };
+    let participation = if count(turn.previous)? == count(turn.current)? {
+        Participation::Skipped
+    } else {
+        Participation::Ran
+    };
+    Ok(VentOffer {
+        slot,
+        participation,
+    })
 }
 
 struct HeldHall<'a> {
