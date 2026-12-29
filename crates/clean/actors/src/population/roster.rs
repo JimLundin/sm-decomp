@@ -529,18 +529,19 @@ pub fn blocking(
 
 fn admit(roster: &[StationActor]) -> Result<(), RosterRefused> {
     if roster.len() > STATION_SLOTS {
-        return Err(RosterRefused::OverCapacity);
+        Err(RosterRefused::OverCapacity)
+    } else {
+        let Some((first, rest)) = roster.split_first() else {
+            return Ok(());
+        };
+        let head = match first {
+            StationActor::Head(head) => Some(head.as_ref()),
+            StationActor::Room(_) => None,
+        };
+        refuse_late_head(head, rest)?;
+        refuse_early_warning(head)?;
+        refuse_lone_vent(head, roster)
     }
-    let Some((first, rest)) = roster.split_first() else {
-        return Ok(());
-    };
-    let head = match first {
-        StationActor::Head(head) => Some(head.as_ref()),
-        StationActor::Room(_) => None,
-    };
-    refuse_late_head(head, rest)?;
-    refuse_early_warning(head)?;
-    refuse_lone_vent(head, roster)
 }
 
 fn refuse_late_head(head: Option<&HeadActor>, rest: &[StationActor]) -> Result<(), RosterRefused> {
