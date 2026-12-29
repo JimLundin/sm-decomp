@@ -3861,7 +3861,6 @@ fn place_solid(
     }
 }
 
-/// Travels listed in `Direction` order: down, left, right, up.
 fn travels([down, left, right, up]: [Signed; 4]) -> DirectionalTravels {
     DirectionalTravels::from_array([down, left, right, up].map(signed_travel))
 }
