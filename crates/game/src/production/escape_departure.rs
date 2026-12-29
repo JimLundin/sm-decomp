@@ -1,6 +1,6 @@
-use super::played::{departure, explosion, front_end::Cartridge, landing_site, zebes};
+use super::played::frame::Screen;
+use super::played::{departure, explosion, landing_site, zebes};
 use super::{AdmissionFault, ProductionFault, Unsupported, blackout};
-use crate::state::video::Video;
 use flow::modes::{Mode, ModeEnd, hand_on};
 use serde::{Deserialize, Serialize};
 use session::progress::Progress;
@@ -9,6 +9,12 @@ use session::progress::Progress;
 pub struct Content {
     pub shaft: blackout::Content,
     pub departure: departure::Content,
+}
+
+pub struct Scope<'a> {
+    pub progress: &'a Progress,
+    pub content: &'a Content,
+    pub rules: departure::Rules,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -39,7 +45,7 @@ pub enum Output {
 impl State {
     pub(super) fn validate(
         &self,
-        (video, cartridge): (Option<&Video>, &Cartridge),
+        machine: blackout::MachineView<'_>,
         content: &Content,
         rules: departure::Rules,
     ) -> Result<(), AdmissionFault> {
@@ -51,12 +57,12 @@ impl State {
                     .as_ref()
                     .ok_or(AdmissionFault::Blackout(blackout::Fault::Hud))?;
                 s.blackout
-                    .validate((video, cartridge), &content.shaft)
+                    .validate(machine, &content.shaft)
                     .map_err(AdmissionFault::Blackout)?;
                 rules.check_capacity().map_err(AdmissionFault::Departure)
             }
             Self::Cinematics(run) => run
-                .validate(video, &content.departure, rules)
+                .validate(machine.video, &content.departure, rules)
                 .map_err(AdmissionFault::Departure),
             Self::Departure(_) | Self::Zebes(_) | Self::LandingSite(_) => {
                 Err(AdmissionFault::WrongScope)
@@ -66,16 +72,29 @@ impl State {
 
     pub(super) fn advance(
         &mut self,
-        (video, cartridge, clock): (&mut Video, &mut Cartridge, &mut super::played::frame::State),
-        (progress, content, rules): (&Progress, &Content, departure::Rules),
+        blackout::MachineWork {
+            video,
+            cartridge,
+            clock,
+        }: blackout::MachineWork<'_>,
+        Scope {
+            progress,
+            content,
+            rules,
+        }: Scope<'_>,
         input: departure::Input,
     ) -> Result<Output, ProductionFault> {
+        let departure_scope = departure::Scope {
+            progress,
+            content: &content.departure,
+            rules,
+        };
         let departure_fault = |fault| ProductionFault::Unsupported(Unsupported::Departure(fault));
         let shaft = match self {
             Self::Shaft(shaft) => Ok(shaft),
             Self::Cinematics(run) => {
                 return run
-                    .advance((video, clock), (progress, &content.departure, rules), input)
+                    .advance(Screen { video, clock }, departure_scope, input)
                     .map_err(departure_fault);
             }
             Self::Departure(_) | Self::Zebes(_) | Self::LandingSite(_) => {
@@ -88,9 +107,16 @@ impl State {
         let out = shaft
             .blackout
             .step(
-                (video, cartridge, clock),
+                blackout::MachineWork {
+                    video,
+                    cartridge,
+                    clock,
+                },
                 work,
-                (&content.shaft, progress.inventory.supplies),
+                blackout::Supplied {
+                    content: &content.shaft,
+                    supplies: progress.inventory.supplies,
+                },
             )
             .map_err(|f| ProductionFault::Unsupported(Unsupported::Blackout(f)))?;
         let Some(dispatch) = out.dispatch else {
@@ -104,8 +130,8 @@ impl State {
             .map_err(departure_fault)?;
         let outcome = run
             .advance(
-                (video, clock),
-                (progress, &content.departure, rules),
+                Screen { video, clock },
+                departure_scope,
                 departure::Input::Scene(station),
             )
             .map_err(departure_fault)?;

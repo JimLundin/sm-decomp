@@ -24,6 +24,11 @@ pub struct State {
     pub random: shared_random::RandomSequence,
 }
 
+pub struct Screen<'a> {
+    pub video: &'a mut crate::state::video::Video,
+    pub clock: &'a mut State,
+}
+
 #[derive(serde::Serialize, serde::Deserialize)]
 #[serde(remote = "FrameCount")]
 struct SavedFrameCount(u8);

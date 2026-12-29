@@ -200,9 +200,7 @@ fn assert_quiet_cut(state: &mut State, machine: &mut Machine, cut: Cut, content:
     let report = state.advance(machine, cut, content).unwrap();
     assert_eq!(report.dispatch, None, "report.dispatch must be None");
     assert_eq!(
-        state
-            .validate((Some(&machine.video), &machine.cartridge), content)
-            .err(),
+        state.validate(machine.view(), content).err(),
         None,
         "the advanced state must validate"
     );
@@ -303,20 +301,14 @@ fn a_checkpoint_restores_the_scene_and_the_carried_owners() {
         BlackoutPhase::Fade,
     ] {
         state = lit_room(state, phase);
-        assert_eq!(
-            state.validate((Some(&machine.video), &machine.cartridge), &content),
-            Ok(())
-        );
+        assert_eq!(state.validate(machine.view(), &content), Ok(()));
         assert_restores(&state.owners);
     }
     state.owners.scene = blank;
     assert_restores(&state.owners);
     for cut in RESTORED_CUTS {
         let _ = state.advance(&mut machine, cut, &content).unwrap();
-        assert_eq!(
-            state.validate((Some(&machine.video), &machine.cartridge), &content),
-            Ok(())
-        );
+        assert_eq!(state.validate(machine.view(), &content), Ok(()));
         assert_restores(&state.owners);
     }
 }
@@ -364,10 +356,7 @@ fn an_unpublished_departure_cannot_be_admitted_as_finished() {
         },
         ..pending_state
     };
-    assert_eq!(
-        state.validate((Some(&machine.video), &machine.cartridge), &content),
-        Err(Fault::State)
-    );
+    assert_eq!(state.validate(machine.view(), &content), Err(Fault::State));
 }
 
 fn strip(count: usize) -> data::assets::samus::TileStrip {

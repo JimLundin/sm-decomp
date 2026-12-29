@@ -66,6 +66,31 @@ pub struct Machine {
     pub clock: Clock,
 }
 
+impl Machine {
+    pub const fn view(&self) -> MachineView<'_> {
+        MachineView {
+            video: Some(&self.video),
+            cartridge: &self.cartridge,
+        }
+    }
+}
+
+pub struct MachineView<'a> {
+    pub video: Option<&'a Video>,
+    pub cartridge: &'a Cartridge,
+}
+
+pub struct MachineWork<'a> {
+    pub video: &'a mut Video,
+    pub cartridge: &'a mut Cartridge,
+    pub clock: &'a mut Clock,
+}
+
+pub struct Supplied<'a> {
+    pub content: &'a Content,
+    pub supplies: Supplies,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Work {
     Fresh(ElevatorArrival),
@@ -144,7 +169,7 @@ pub enum Fault {
 impl State {
     pub(super) fn output(
         &mut self,
-        owners: (&mut Video, &mut Cartridge, &mut Clock),
+        work: MachineWork<'_>,
         content: &Content,
         cut: Cut,
     ) -> Result<Output, super::ProductionFault> {
@@ -153,13 +178,13 @@ impl State {
             .ok_or(super::ProductionFault::Unsupported(
                 super::Unsupported::Blackout(Fault::OrdinaryHud),
             ))?;
-        self.step(owners, cut, (content, supplies))
+        self.step(work, cut, Supplied { content, supplies })
             .map_err(|why| super::ProductionFault::Unsupported(super::Unsupported::Blackout(why)))
     }
 
     pub(super) fn validate(
         &self,
-        (video, cartridge): (Option<&Video>, &Cartridge),
+        MachineView { video, cartridge }: MachineView<'_>,
         content: &Content,
     ) -> Result<(), Fault> {
         let o = &self.owners;
@@ -207,13 +232,13 @@ impl State {
         let mut next_machine = machine.clone();
         let supplies = content.scoped_supplies.ok_or(Fault::OrdinaryHud)?;
         let output = next.step(
-            (
-                &mut next_machine.video,
-                &mut next_machine.cartridge,
-                &mut next_machine.clock,
-            ),
+            MachineWork {
+                video: &mut next_machine.video,
+                cartridge: &mut next_machine.cartridge,
+                clock: &mut next_machine.clock,
+            },
             cut,
-            (content, supplies),
+            Supplied { content, supplies },
         )?;
         *self = next;
         *machine = next_machine;
@@ -222,9 +247,13 @@ impl State {
 
     pub(super) fn step(
         &mut self,
-        (video, cartridge, clock): (&mut Video, &mut Cartridge, &mut Clock),
+        MachineWork {
+            video,
+            cartridge,
+            clock,
+        }: MachineWork<'_>,
         cut: Cut,
-        (content, supplies): (&Content, Supplies),
+        Supplied { content, supplies }: Supplied<'_>,
     ) -> Result<Output, Fault> {
         let mut step = Step {
             state: self,
