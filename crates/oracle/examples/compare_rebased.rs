@@ -1,14 +1,43 @@
-use oracle_record::cache::Cache;
+use oracle_record::cache::{Cache, CacheError};
 use oracle_record::lock::{Frame, Lock, RowId};
 use oracle_record::{FrameRecord, codec, lsnes};
-use std::error::Error;
 use std::io::Write;
 use std::path::Path;
 
-fn open(root: &Path, id: &str) -> Result<Cache, Box<dyn Error>> {
-    let lock = Lock::read(&root.join("lsnes.toml"))?;
-    let row = lock.row(&RowId(id.to_owned())).ok_or("missing row")?;
-    Ok(Cache::open(&root.join("cache"), row)?)
+enum Fault {
+    Lock(String),
+    Refused(&'static str),
+    Cache(CacheError),
+    Codec(codec::CodecError),
+    Number(std::num::ParseIntError),
+    Count(std::num::TryFromIntError),
+    Read(std::io::Error),
+    Predecessor(lsnes::RawError),
+    Output(std::io::Error),
+    Differs(String),
+}
+
+impl std::fmt::Debug for Fault {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Lock(message) | Self::Differs(message) => formatter.write_str(message),
+            Self::Refused(message) => formatter.write_str(message),
+            Self::Cache(error) => write!(formatter, "{error:?}"),
+            Self::Codec(error) => write!(formatter, "{error:?}"),
+            Self::Number(error) => write!(formatter, "{error}"),
+            Self::Count(error) => write!(formatter, "{error}"),
+            Self::Read(error) | Self::Output(error) => write!(formatter, "{error}"),
+            Self::Predecessor(error) => write!(formatter, "{error:?}"),
+        }
+    }
+}
+
+fn open(root: &Path, id: &str) -> Result<Cache, Fault> {
+    let lock = Lock::read(&root.join("lsnes.toml")).map_err(Fault::Lock)?;
+    let row = lock
+        .row(&RowId(id.to_owned()))
+        .ok_or(Fault::Refused("missing row"))?;
+    Cache::open(&root.join("cache"), row).map_err(Fault::Cache)
 }
 
 fn encoded(record: &FrameRecord) -> Result<Vec<u8>, codec::CodecError> {
@@ -17,22 +46,21 @@ fn encoded(record: &FrameRecord) -> Result<Vec<u8>, codec::CodecError> {
     Ok(bytes)
 }
 
-fn compare(expected: &FrameRecord, actual: FrameRecord, id: &str) -> Result<(), Box<dyn Error>> {
+fn compare(expected: &FrameRecord, actual: FrameRecord, id: &str) -> Result<(), Fault> {
     let rebased = FrameRecord {
         index: expected.index,
         ..actual
     };
-    let original_bytes = encoded(expected)?;
-    let resumed_bytes = encoded(&rebased)?;
+    let original_bytes = encoded(expected).map_err(Fault::Codec)?;
+    let resumed_bytes = encoded(&rebased).map_err(Fault::Codec)?;
     if original_bytes == resumed_bytes {
         Ok(())
     } else {
-        Err(format!(
+        Err(Fault::Differs(format!(
             "{id} original cut {} differs: {}",
             expected.index,
             differing_fields(expected, &rebased)
-        )
-        .into())
+        )))
     }
 }
 
@@ -144,16 +172,18 @@ impl RebaseRequest {
     }
 }
 
-fn main() -> Result<(), Box<dyn Error>> {
-    let request = RebaseRequest::parse(std::env::args().skip(1).collect())?;
+fn main() -> Result<(), Fault> {
+    let request =
+        RebaseRequest::parse(std::env::args().skip(1).collect()).map_err(Fault::Refused)?;
     let full = Path::new(&request.full_path);
     let short = Path::new(&request.short_path);
-    let start: u64 = request.start_frame.parse()?;
+    let start: u64 = request.start_frame.parse().map_err(Fault::Number)?;
     let watch = request
         .watch_list
         .split(',')
         .map(|pc| u32::from_str_radix(pc, 16))
-        .collect::<Result<Vec<u32>, std::num::ParseIntError>>()?;
+        .collect::<Result<Vec<u32>, std::num::ParseIntError>>()
+        .map_err(Fault::Number)?;
     compare_original(full, &request, &watch, start)?;
     for row in request.resumed_rows() {
         compare_resumed(full, short, row, start)?;
@@ -171,7 +201,7 @@ fn compare_original(
     request: &RebaseRequest,
     watch: &[u32],
     start: u64,
-) -> Result<(), Box<dyn Error>> {
+) -> Result<(), Fault> {
     let RebaseRequest {
         control,
         candidate,
@@ -184,58 +214,73 @@ fn compare_original(
         if cache.watched() == watch && cache.recorder() == base.recorder() {
             Ok(())
         } else {
-            Err("original watch coverage or recorder differs")
+            Err(Fault::Refused(
+                "original watch coverage or recorder differs",
+            ))
         }?;
     }
     for (a, b) in base
         .records()
         .zip(branch.records())
-        .take(usize::try_from(start)?)
+        .take(usize::try_from(start).map_err(Fault::Count)?)
     {
-        compare(&a?, b?, "common prefix")?;
+        compare(
+            &a.map_err(Fault::Cache)?,
+            b.map_err(Fault::Cache)?,
+            "common prefix",
+        )?;
     }
-    let before = Frame(start.checked_sub(1).ok_or("no predecessor cut")?);
-    let mut previous = base.record(before)?;
+    compare_predecessor(&mut base, predecessor, start)
+}
+
+fn compare_predecessor(base: &mut Cache, predecessor: &str, start: u64) -> Result<(), Fault> {
+    let before = Frame(
+        start
+            .checked_sub(1)
+            .ok_or(Fault::Refused("no predecessor cut"))?,
+    );
+    let mut previous = base.record(before).map_err(Fault::Cache)?;
     previous.hits.clear();
     let mut raw = lsnes::blank();
-    lsnes::decode(&std::fs::read(predecessor)?, &mut raw).map_err(|error| error.to_string())?;
+    lsnes::decode(&std::fs::read(predecessor).map_err(Fault::Read)?, &mut raw)
+        .map_err(Fault::Predecessor)?;
     compare(&previous, raw, "native predecessor")
 }
 
-fn compare_resumed(
-    full: &Path,
-    short: &Path,
-    row: ResumedRow,
-    start: u64,
-) -> Result<(), Box<dyn Error>> {
+fn compare_resumed(full: &Path, short: &Path, row: ResumedRow, start: u64) -> Result<(), Fault> {
     let ResumedRow { id, short_id } = row;
     let mut expected = open(full, &id)?;
     let mut actual = open(short, &short_id)?;
     if expected.watched() == actual.watched() && expected.recorder() == actual.recorder() {
         Ok(())
     } else {
-        Err(format!("{id} resumed watch coverage or recorder differs"))
+        Err(Fault::Differs(format!(
+            "{id} resumed watch coverage or recorder differs"
+        )))
     }?;
     let count = actual.entries().len();
     if start
-        .checked_add(u64::try_from(count)?)
-        .ok_or("frame count overflow")?
-        > u64::try_from(expected.entries().len())?
+        .checked_add(u64::try_from(count).map_err(Fault::Count)?)
+        .ok_or(Fault::Refused("frame count overflow"))?
+        > u64::try_from(expected.entries().len()).map_err(Fault::Count)?
     {
-        Err(format!("{id} resumes beyond the original recording"))
+        Err(Fault::Differs(format!(
+            "{id} resumes beyond the original recording"
+        )))
     } else {
         Ok(())
     }?;
     for (a, b) in expected
         .records()
-        .skip(usize::try_from(start)?)
+        .skip(usize::try_from(start).map_err(Fault::Count)?)
         .zip(actual.records())
     {
-        compare(&a?, b?, &id)?;
+        compare(&a.map_err(Fault::Cache)?, b.map_err(Fault::Cache)?, &id)?;
     }
     writeln!(
         std::io::stdout().lock(),
         "{id}: {count} resumed records and watch traces match"
-    )?;
+    )
+    .map_err(Fault::Output)?;
     Ok(())
 }
