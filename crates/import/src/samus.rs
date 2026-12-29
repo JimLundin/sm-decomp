@@ -312,8 +312,9 @@ struct PoseFrameLayout {
 }
 
 impl PoseFrameLayout {
-    fn index(&self, pose: PoseId, frame: AnimationFrame) -> Option<usize> {
-        let relative_pose = usize::from(pose.0.checked_sub(self.first_pose.0)?);
+    fn index(&self, PoseId(pose): PoseId, frame: AnimationFrame) -> Option<usize> {
+        let PoseId(first) = self.first_pose;
+        let relative_pose = usize::from(pose.checked_sub(first)?);
         relative_pose
             .checked_mul(self.frames_per_pose)?
             .checked_add(frame.index())
