@@ -115,7 +115,7 @@ use actors::vent::puff::{PuffFigure, VentFacing};
 use actors::vent::{FirstPuffWait, Vent, VentContent, VentPhase, run_vents};
 use actors::warning::WarningTurnMode;
 use actors::warning::state::{WarningGlow, WarningState};
-use enum_map::{Enum, enum_map};
+use enum_map::{Enum, EnumMap};
 use render::{Colour, SeenColours};
 use serde::Deserialize;
 use types::program::Frames;
@@ -1450,6 +1450,10 @@ fn numbered_colour(number: u16) -> Colour {
     Colour::new(number).expect("a set's number is a colour")
 }
 
+const fn black_baby_set(_: BabyColours) -> SeenColours {
+    SeenColours::BLACK
+}
+
 fn ridley_content(row: &ContentRow) -> RidleyContent {
     let eye_steps = row
         .eye_steps
@@ -1462,7 +1466,7 @@ fn ridley_content(row: &ContentRow) -> RidleyContent {
     RidleyContent {
         baby_program: ridley_fixture::baby_program(),
         pictures: ridley_fixture::pictures(),
-        baby_sets: enum_map! { _ => SeenColours::BLACK },
+        baby_sets: EnumMap::from_fn(black_baby_set),
         eye_steps: FadeSets::new(eye_steps).expect("the eye has at least one step"),
         body_sets: FadeSets::new(body_sets).expect("the body has at least one set"),
         flyby: flyby_content(flyby_path("stand-in flyby", 1, 0, None)),
@@ -2408,15 +2412,23 @@ fn flyby_content(path: FlybyPath) -> FlybyContent {
     FlybyContent {
         path,
         body_shades: core::array::from_fn(flyby_shade),
-        baby_looks: enum_map! {
-            FlybyBabyLook::First => Picture::new(11).unwrap(),
-            FlybyBabyLook::Middle => Picture::new(12).unwrap(),
-            FlybyBabyLook::Third => Picture::new(13).unwrap(),
-        },
-        wing_looks: enum_map! {
-            FlybyWingBeat::First => Picture::new(21).unwrap(),
-            FlybyWingBeat::Second => Picture::new(22).unwrap(),
-        },
+        baby_looks: EnumMap::from_fn(baby_look_art),
+        wing_looks: EnumMap::from_fn(wing_beat_art),
+    }
+}
+
+fn baby_look_art(look: FlybyBabyLook) -> Picture {
+    match look {
+        FlybyBabyLook::First => Picture::new(11).unwrap(),
+        FlybyBabyLook::Middle => Picture::new(12).unwrap(),
+        FlybyBabyLook::Third => Picture::new(13).unwrap(),
+    }
+}
+
+fn wing_beat_art(beat: FlybyWingBeat) -> Picture {
+    match beat {
+        FlybyWingBeat::First => Picture::new(21).unwrap(),
+        FlybyWingBeat::Second => Picture::new(22).unwrap(),
     }
 }
 
