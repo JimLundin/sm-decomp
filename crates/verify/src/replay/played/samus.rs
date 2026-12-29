@@ -98,9 +98,13 @@ pub(crate) fn actual(
     let samus = &state.movement;
     let mut fields = parts(samus, samus.vertical)?;
     fields.push(last_draw_observation(state.last_draw_jump)?);
+    let types::Pair {
+        x: core::num::Wrapping(x),
+        y: core::num::Wrapping(y),
+    } = samus.position;
     fields.extend([
-        Observation::quantity("movement.position.x", i64::from(samus.position.x.0)),
-        Observation::quantity("movement.position.y", i64::from(samus.position.y.0)),
+        Observation::quantity("movement.position.x", i64::from(x)),
+        Observation::quantity("movement.position.y", i64::from(y)),
     ]);
     fields.extend(appearance::actual(&state.appearance, content)?);
     fields.push(appearance::hurt_observation(state.appearance.hurt_count));

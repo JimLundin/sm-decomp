@@ -4,7 +4,8 @@ use crate::replay::compare::Observation;
 use crate::replay::result::Outcome;
 use crate::source::{self, WramByte, WramWord};
 use effects::quake::{
-    ActorShake, Effects, Offset, QuakeDirection, QuakeKind, QuakeReach, QuakeSize, Shake, State,
+    ActorShake, Effects, Offset, QuakeDirection, QuakeDuration, QuakeKind, QuakePhase, QuakeReach,
+    QuakeSize, Shake, State,
 };
 use game::production::played;
 use oracle_record::FrameRecord;
@@ -234,9 +235,11 @@ pub(crate) fn actual(
     update: Option<Effects>,
 ) -> Result<[Observation; 6], Outcome> {
     let quake = state.quake;
+    let QuakeDuration(remaining) = quake.remaining();
+    let QuakePhase(phase) = quake.phase;
     Ok([
-        remaining_observation(quake.remaining().0),
-        phase_observation(quake.phase.0),
+        remaining_observation(remaining),
+        phase_observation(phase),
         kind_observation(quake.shake.map(|shake| shake.kind))?,
         offset_observation("quake.front", update.map(|effects| effects.front)),
         offset_observation("quake.back", update.map(|effects| effects.back)),
