@@ -153,6 +153,13 @@ impl Cut {
     }
 }
 
+pub(super) struct FlightMachine<'a> {
+    pub state: &'a mut Continuation<OpeningMusicState>,
+    pub video: &'a mut Video,
+    pub cartridge: Option<&'a mut front_end::Cartridge>,
+    pub clock: &'a mut super::played::frame::State,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CheckpointContent {
     flight: Flight,
@@ -205,12 +212,12 @@ impl CheckpointContent {
 
     pub(super) fn advance(
         &self,
-        (state, video, cartridge, clock): (
-            &mut Continuation<OpeningMusicState>,
-            &mut Video,
-            Option<&mut front_end::Cartridge>,
-            &mut super::played::frame::State,
-        ),
+        FlightMachine {
+            state,
+            video,
+            cartridge,
+            clock,
+        }: FlightMachine<'_>,
         cut: Cut,
     ) -> Result<flight::Report, AdvanceFault> {
         let mut journey = state.journey;
