@@ -7,7 +7,7 @@ use sound::{
 
 fn music_history(pitch: u8) -> State {
     let mut state = fixtures::transport();
-    state.song.tracks[0].pitch = MusicalPitch::new(pitch).unwrap();
+    state.song.tracks.first_mut().expect("a music track").pitch = MusicalPitch::new(pitch).unwrap();
     state
 }
 
@@ -79,7 +79,10 @@ fn check_rejected_pitch(
         .as_array::<1>()
         .expect("expected one saved pitch byte to differ");
     assert_eq!((old, new), (boundary, neighbour));
-    bytes[offset] = invalid;
+    bytes
+        .get_mut(offset..=offset)
+        .expect("the saved pitch byte")
+        .fill(invalid);
     let refused = crate::production::SavedProduction {
         state: canonical::CheckpointBytes::from_raw(bytes),
         ..saved

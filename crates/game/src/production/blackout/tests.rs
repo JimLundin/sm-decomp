@@ -336,7 +336,7 @@ fn stored_shaft_and_fade_tags_restore_distinct_room_phases() {
     let state = lit_room(pending_state, BlackoutPhase::Shaft);
     let mut wire = canonical::try_to_bytes(&state.owners).unwrap().into_vec();
     for (stored_tag, phase) in [(0, BlackoutPhase::Shaft), (2, BlackoutPhase::Fade)] {
-        wire[0] = stored_tag;
+        wire.get_mut(..1).expect("a stored tag").fill(stored_tag);
         let restored =
             canonical::from_raw_bytes::<crate::production::blackout::Owners>(&wire).unwrap();
         assert_eq!(restored.scene.phase, phase);
@@ -569,7 +569,7 @@ fn check_standing_publication(
     assert_eq!(checkpoint.machine.video.batch.standing_strips, strips);
     assert_eq!(held.standing_publication, StandingStrips::default());
     let mut expected_oam = pending_oam;
-    for unused in &mut expected_oam.low[2..] {
+    for unused in expected_oam.low.iter_mut().skip(2) {
         unused.y = 240;
     }
     check_publishing_standing(&mut checkpoint, content, strips, &expected_oam);
