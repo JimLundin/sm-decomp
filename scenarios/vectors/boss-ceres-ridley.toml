@@ -8090,6 +8090,7 @@ last_tiles = [[2, 3, "A"]]
 id = "ST-look-and-reach"
 source = "constructed"
 entries = ["PuffReach", "PuffTouches", "VentDrawFollowsShaft", "VentPuffs"]
+[figure_contact.case.steam]
 figures = [
   { facing = "Left", index = 2, pieces = [[-7, 1, 41]], boxes = [[20, -1, 25, 4], [-14, -1, -9, 4], [-12, 0, -10, 3]] },
   { facing = "Left", index = 3, pieces = [[-3, 1, 42]], boxes = [[-6, -1, -1, 4]] },
@@ -8110,6 +8111,7 @@ look_replacement = { facing = "Left", index = 2, pieces = [[-4, 6, 44]], contact
 id = "D-species-contact"
 source = "constructed"
 entries = ["Solid"]
+[figure_contact.case.door]
 at = [150, 70]
 radii = [3, 9]
 shot_radius = [2, 2]
@@ -8127,6 +8129,7 @@ reference_box = { centre = [150, 70], radius = [8, 32], edges = [142, 38, 158, 1
 id = "RP-body-part-window"
 source = "constructed"
 entries = ["BodyParts"]
+[multipart_picture.case.window]
 origins = [
   { body = [40, -105], offset = [0, -24], offered_at = [40, -129] },
   { body = [40, -106], offset = [0, -24] },
@@ -8139,6 +8142,7 @@ origins = [
 id = "RP-body-part-draw"
 source = "constructed"
 entries = ["BodyParts", "PictureOrder"]
+[multipart_picture.case.draw]
 origin = [5, 100]
 parts = [
   { offset = [-15, 0], pieces = [{ x = 5, y = 0, picture = 21, size = "large" }, { x = 5, y = 0, picture = 22 }], boxes = [[-2, 0, 2, 5]] },
@@ -8173,6 +8177,7 @@ cases = [
 id = "C-figure-contact-family"
 source = "constructed"
 entries = ["FigureContactFamilyImport"]
+[figure_contact.case.family]
 cases = [
   { family = "visible_puffs", figures = [{ key = "left_1", boxes = [{ bounds = [1, 1, 3, 3], touch = "push", shot = "absorb" }, { bounds = [0, 0, 0, 0], touch = "push", shot = "absorb" }] }, { key = "right_1", boxes = [{ bounds = [-3, 1, -1, 3], touch = "push", shot = "absorb" }] }, { key = "left_7", boxes = [] }], accepted = "Admitted", reactions = ["push", "absorb"], imported_boxes = [[[1, 1, 3, 3], [0, 0, 0, 0]], [[-3, 1, -1, 3]], []] },
   { family = "placed_vent", figures = [{ key = "placed", pieces = [], boxes = [{ bounds = [0, 0, 0, 0], touch = "hold", shot = "absorb" }] }], accepted = "Admitted", reactions = ["hold", "absorb"], imported_boxes = [[[0, 0, 0, 0]]] },
