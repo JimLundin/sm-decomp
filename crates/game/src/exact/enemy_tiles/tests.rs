@@ -17,6 +17,18 @@ enum DoorSheet {
     Missing,
 }
 
+const fn door_row(pixel: u8, row: u8) -> [u8; 8] {
+    match row {
+        0 => [pixel, 0, 0, 0, 0, 0, 0, 0],
+        7 => [4, 8, 12, 0, 4, 8, 12, 0],
+        _ => [0; 8],
+    }
+}
+
+fn door_tile(pixel: u8) -> Tile {
+    Tile([0, 1, 2, 3, 4, 5, 6, 7].map(|row| door_row(pixel, row)))
+}
+
 fn sheets(door: DoorSheet) -> EnemySheets {
     let rows = [0, 1, 2, 3, 4, 5, 6, 7];
     let common_pixels = [1, 2, 4, 8, 3, 12, 0, 0];
@@ -26,13 +38,7 @@ fn sheets(door: DoorSheet) -> EnemySheets {
         DoorSheet::InvalidPixel => Some(16),
         DoorSheet::Missing => None,
     };
-    let doors = first_pixel.map(|pixel| {
-        Tile(rows.map(|row| match row {
-            0 => [pixel, 0, 0, 0, 0, 0, 0, 0],
-            7 => [4, 8, 12, 0, 4, 8, 12, 0],
-            _ => [0; 8],
-        }))
-    });
+    let doors = first_pixel.map(door_tile);
     std::iter::once((COMMON, TileSheet(Vec::from([common]))))
         .chain(doors.map(|tile| (DOORS, TileSheet(Vec::from([tile])))))
         .collect()
@@ -93,9 +99,13 @@ fn check_untouched(words: &[u16], stage: &str) {
     );
 }
 
+fn untouched_vram() -> Vec<u16> {
+    std::iter::repeat_n(UNTOUCHED, 0x6020).collect()
+}
+
 #[test]
-fn validates_every_door_tile_range_before_installing() {
-    let mut vram = std::iter::repeat_n(UNTOUCHED, 0x6020).collect::<Vec<u16>>();
+fn refuses_out_of_range_door_tiles_without_writing() {
+    let mut vram = untouched_vram();
     let valid = sheets(DoorSheet::Valid);
     let outside = direct(requests(TileRef(1), TileRef(2)));
     for (stage, display) in [
@@ -109,6 +119,11 @@ fn validates_every_door_tile_range_before_installing() {
         );
         check_untouched(&vram, stage);
     }
+}
+
+#[test]
+fn refuses_invalid_or_missing_door_sheets_without_writing() {
+    let mut vram = untouched_vram();
     let inside = direct(requests(TileRef(1), TileRef(0)));
     let invalid = sheets(DoorSheet::InvalidPixel);
     let missing = sheets(DoorSheet::Missing);
@@ -120,7 +135,13 @@ fn validates_every_door_tile_range_before_installing() {
         );
         check_untouched(&vram, stage);
     }
-    let [first, _] = inside;
+}
+
+#[test]
+fn installs_the_in_range_door_tile_only_when_encoding() {
+    let mut vram = untouched_vram();
+    let [first, _] = direct(requests(TileRef(1), TileRef(0)));
+    let missing = sheets(DoorSheet::Missing);
     assert_eq!(
         install_tiles(&mut vram, &[first], &missing, RoomDisplay::Discard),
         Some(())
@@ -209,7 +230,7 @@ fn check_placement(
 }
 
 #[test]
-fn configured_enemy_sheets_keep_offsets_word_order_and_overwrites() {
+fn configured_enemy_sheets_keep_offsets_and_word_order() {
     check_placement(
         &trial_sheets(Tile(repeat([10; 8]))),
         [
@@ -237,6 +258,10 @@ fn configured_enemy_sheets_keep_offsets_word_order_and_overwrites() {
             },
         ],
     );
+}
+
+#[test]
+fn configured_enemy_sheets_overwrite_a_shared_tile() {
     check_placement(
         &trial_sheets(Tile(repeat([6; 8]))),
         [

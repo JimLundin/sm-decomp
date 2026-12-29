@@ -26,6 +26,46 @@ const fn tile_size(mode: u8) -> Option<TileSize> {
     }
 }
 
+const fn bg3_placement(mode: u8) -> Bg3Placement {
+    if mode & BG3_FRONT == 0 {
+        Bg3Placement::Usual
+    } else {
+        Bg3Placement::Front
+    }
+}
+
+const fn screen_light(registers: &Registers, level: Level) -> ScreenLight {
+    if registers.is_forced_blank() {
+        ScreenLight::Blank(level)
+    } else {
+        ScreenLight::Lit(level)
+    }
+}
+
+fn window_mask(registers: &Registers) -> WindowMask {
+    if registers.windows != Windows::default()
+        || !registers.main_window_mask.is_empty()
+        || !registers.sub_window_mask.is_empty()
+    {
+        WindowMask::Applied
+    } else {
+        WindowMask::Clear
+    }
+}
+
+fn colour_blending(registers: &Registers) -> ColourBlending {
+    if registers.colour_math
+        == (ColourMath {
+            fixed: registers.colour_math.fixed,
+            ..ColourMath::default()
+        })
+    {
+        ColourBlending::Off
+    } else {
+        ColourBlending::On
+    }
+}
+
 fn read(registers: &Registers) -> Option<DisplaySettings> {
     let &Registers {
         objects: ObjectSelect(objects),
@@ -43,38 +83,15 @@ fn read(registers: &Registers) -> Option<DisplaySettings> {
     };
     let level = Level::new(brightness & BRIGHTNESS_BITS)?;
     Some(DisplaySettings {
-        brightness: if registers.is_forced_blank() {
-            ScreenLight::Blank(level)
-        } else {
-            ScreenLight::Lit(level)
-        },
+        brightness: screen_light(registers, level),
         mode: BackgroundMode(mode & MODE_BITS),
-        bg3: if mode & BG3_FRONT == 0 {
-            Bg3Placement::Usual
-        } else {
-            Bg3Placement::Front
-        },
+        bg3: bg3_placement(mode),
         tiles,
         object_sizes,
         primary: model_layers(registers.main_screen)?,
         secondary: model_layers(registers.sub_screen)?,
-        windows: if registers.windows != Windows::default()
-            || !registers.main_window_mask.is_empty()
-            || !registers.sub_window_mask.is_empty()
-        {
-            WindowMask::Applied
-        } else {
-            WindowMask::Clear
-        },
-        blending: if registers.colour_math
-            == (ColourMath {
-                fixed: registers.colour_math.fixed,
-                ..ColourMath::default()
-            }) {
-            ColourBlending::Off
-        } else {
-            ColourBlending::On
-        },
+        windows: window_mask(registers),
+        blending: colour_blending(registers),
         scanning: if scanning & INTERLACE == 0 {
             Scanning::Noninterlaced
         } else {
@@ -85,6 +102,26 @@ fn read(registers: &Registers) -> Option<DisplaySettings> {
             layers: model_layers(mosaic_layers)?,
         },
     })
+}
+
+fn loading_registers(mode7: Mode7) -> Registers {
+    Registers {
+        forced_blank: ForcedBlank::Active,
+        objects: ObjectSelect(3),
+        mode: BgMode::TILED,
+        tilemaps: [
+            TilemapBase(0x51),
+            TilemapBase(0x49),
+            TilemapBase(0x5a),
+            TilemapBase(0),
+        ],
+        tile_bases: [TileBases(0), TileBases(4)],
+        main_screen: [Layer::Bg1, Layer::Bg2, Layer::Bg3, Layer::Objects]
+            .into_iter()
+            .collect(),
+        mode7,
+        ..Registers::default()
+    }
 }
 
 #[test]
@@ -111,24 +148,7 @@ fn landing_loading_encodes_the_same_profile_for_both_register_sets() {
         (live, live_before, snapshot.live),
         (next, next_before, snapshot.next),
     ] {
-        let expected = Registers {
-            forced_blank: ForcedBlank::Active,
-            objects: ObjectSelect(3),
-            mode: BgMode::TILED,
-            tilemaps: [
-                TilemapBase(0x51),
-                TilemapBase(0x49),
-                TilemapBase(0x5a),
-                TilemapBase(0),
-            ],
-            tile_bases: [TileBases(0), TileBases(4)],
-            main_screen: [Layer::Bg1, Layer::Bg2, Layer::Bg3, Layer::Objects]
-                .into_iter()
-                .collect(),
-            mode7: before.mode7,
-            ..Registers::default()
-        };
-        assert_eq!(registers, expected);
+        assert_eq!(registers, loading_registers(before.mode7));
         assert_eq!(read(&registers), Some(saved));
     }
 }

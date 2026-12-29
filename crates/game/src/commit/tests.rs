@@ -51,15 +51,27 @@ fn an_empty_queue_keeps_the_picture() {
     assert_eq!(video, before);
 }
 
+const fn first_high_entry(index: usize) -> u8 {
+    if index == 0 { 0x80 } else { 0 }
+}
+
+const fn pending_colour(index: usize) -> CgramWord {
+    CgramWord(if index == 7 { 0x100 } else { 0 })
+}
+
+const fn mirrored_colour(index: usize) -> CgramWord {
+    CgramWord(if index == 5 { 0x8000 } else { 0 })
+}
+
 #[test]
 fn sprite_and_palette_publication_take_the_pending_picture() {
     let mut video = Video {
         batch: NmiBatch {
             oam: Oam {
-                high: core::array::from_fn(|index| if index == 0 { 0x80 } else { 0 }),
+                high: core::array::from_fn(first_high_entry),
                 ..Oam::default()
             },
-            cgram: core::array::from_fn(|index| CgramWord(if index == 7 { 0x100 } else { 0 })),
+            cgram: core::array::from_fn(pending_colour),
             ..NmiBatch::default()
         },
         ..Video::default()
@@ -163,10 +175,13 @@ fn an_absent_second_strip_and_an_empty_queue_transfer_nothing_more() {
     let before = video.clone();
     video.transfer_samus_tiles(&samus_tiles(None)).unwrap();
     assert_eq!(video, before);
-    video.batch.samus_tiles.top = Some(TilesId(0));
-    video.transfer_samus_tiles(&samus_tiles(None)).unwrap();
-    assert_eq!(video.memory.vram.as_slice()[0x6000..0x6008], [0xff; 8]);
-    assert_eq!(video.memory.vram.as_slice()[0x6100], 0);
+    let mut queued = video_with_uploads(SamusTileUploads {
+        top: Some(TilesId(0)),
+        bottom: None,
+    });
+    queued.transfer_samus_tiles(&samus_tiles(None)).unwrap();
+    assert_eq!(queued.memory.vram.as_slice()[0x6000..0x6008], [0xff; 8]);
+    assert_eq!(queued.memory.vram.as_slice()[0x6100], 0);
 }
 
 #[test]
@@ -187,7 +202,7 @@ fn a_missing_samus_upload_refuses_the_whole_batch() {
 fn the_palette_buffer_and_mirrors_commit() {
     let mut video = Video {
         batch: NmiBatch {
-            cgram: core::array::from_fn(|index| CgramWord(if index == 5 { 0x8000 } else { 0 })),
+            cgram: core::array::from_fn(mirrored_colour),
             registers: Registers {
                 brightness: Brightness(15),
                 ..Registers::default()
