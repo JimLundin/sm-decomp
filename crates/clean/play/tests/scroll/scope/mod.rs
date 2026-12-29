@@ -696,7 +696,8 @@ fn install_scroll_places(carried: &mut Carried, case: &PlacesCase, placement: &P
             }]),
         };
         carried.blocks.start_placements(&[scroll]).unwrap();
-        let Some(Place::Scroll(mounted)) = carried.blocks.places.0.get_mut(slot) else {
+        let tilemap::Places(places) = &mut carried.blocks.places;
+        let Some(Place::Scroll(mounted)) = places.get_mut(slot) else {
             panic!("the scroll did not take the highest free place");
         };
         mounted.touched = match row.state {
@@ -704,10 +705,8 @@ fn install_scroll_places(carried: &mut Carried, case: &PlacesCase, placement: &P
             Pending::Untouched => Touched::No,
         };
     }
-    for place in carried
-        .blocks
-        .places
-        .0
+    let tilemap::Places(places) = &mut carried.blocks.places;
+    for place in places
         .iter_mut()
         .rev()
         .filter(|place| matches!(place, Place::Free))

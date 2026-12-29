@@ -79,7 +79,8 @@ impl SelectedVector {
 
 fn selected_case(case: &SelectedCase) -> Result<(), String> {
     let mut visited = Vec::new();
-    let result = SelectedFrame::from_selection(case.selected.0).visit(|owner| {
+    let &UniqueOwners(selected) = &case.selected;
+    let result = SelectedFrame::from_selection(selected).visit(|owner| {
         visited.push(owner);
         if case.refusal == Some(owner) {
             Err(owner)

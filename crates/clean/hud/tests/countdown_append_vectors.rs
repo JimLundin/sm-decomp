@@ -5,7 +5,7 @@ use hud::{
     CountdownArt, CountdownContribution, CountdownPicture, CountdownRefusal, Digit, Figure, Flip,
     Pair, PicturePlace, TimeLeft,
 };
-use render::budget::{Placement, Rules, SlotsUsed};
+use render::budget::{Pieces, Placement, Rules, SlotsUsed};
 use render::piece::PieceOffset;
 use render::sprite::{
     PlanePosition, SpriteColourRow, SpriteFigure, SpriteLook, SpritePicture, SpritePiece,
@@ -370,7 +370,10 @@ struct RequestPicture {
 
 const fn admitted_cap(outcome: &SpriteRequestOutcome) -> Option<u16> {
     match outcome {
-        SpriteRequestOutcome::Admitted { capped, .. } => Some(capped.0),
+        &SpriteRequestOutcome::Admitted {
+            capped: Pieces(capped),
+            ..
+        } => Some(capped),
         SpriteRequestOutcome::MissingLayer | SpriteRequestOutcome::OutsideWindow => None,
     }
 }
@@ -425,6 +428,7 @@ fn check_placed(
         .map(admitted_cap)
         .sum::<Option<u16>>()
         .expect("each countdown request is admitted");
+    let SlotsUsed(next) = placed.next;
     [
         same(
             "written pieces",
@@ -432,7 +436,7 @@ fn check_placed(
             &writes.as_slice(),
         ),
         same("unshown", vector.unshown, &unshown),
-        same("next", vector.next, &placed.next.0),
+        same("next", vector.next, &next),
         vector
             .layout
             .as_ref()

@@ -1020,7 +1020,8 @@ fn a_scope_refusal_precedes_the_camera_on_admitted_and_held_player_visits() {
         mut carried,
         body,
     } = vector.start();
-    carried.blocks.places.0[0] = Place::OtherPart;
+    let tilemap::Places(places) = &mut carried.blocks.places;
+    places[0] = Place::OtherPart;
     for player in [PlayerVisit::Admitted(Parity::Even), PlayerVisit::Held] {
         let report = player_report(&carried, &body, player).unwrap();
         let mut receivers = Receivers::new(&installed, carried.camera, Run::Runs);
