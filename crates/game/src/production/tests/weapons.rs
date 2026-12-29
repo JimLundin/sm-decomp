@@ -596,7 +596,7 @@ fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() 
     };
     let attempt = intro_missile_scope::Input {
         turn: Some(turn),
-        presentation: intro_missile_scope::Presentation::DrawAndPublish(input.camera),
+        presentation: intro_missile_scope::Presentation::Present(input.camera),
     };
     let saved = production.save().unwrap();
     assert_eq!(production.advance(attempt.into()), Err(REACTIVE_WORLD));

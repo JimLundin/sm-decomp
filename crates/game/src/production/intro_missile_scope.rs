@@ -16,7 +16,7 @@ pub struct State {
 pub enum Presentation {
     Hold,
     Prepare(projectiles::ScreenOrigin),
-    DrawAndPublish(projectiles::ScreenOrigin),
+    Present(projectiles::ScreenOrigin),
     Publish,
     Hidden,
 }
@@ -144,7 +144,7 @@ impl State {
                 self.pending = Some(prepare(weapons, view, content)?);
                 None
             }
-            Presentation::DrawAndPublish(view) => {
+            Presentation::Present(view) => {
                 self.pending = None;
                 Some(prepare(weapons, view, content)?)
             }
