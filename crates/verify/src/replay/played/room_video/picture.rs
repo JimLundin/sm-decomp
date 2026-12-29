@@ -144,6 +144,7 @@ impl ShaftDraw {
             let pattern = read_tile(&art.vram, address)?;
             let pixels = tile
                 .pixels(&pattern)
+                .into_iter()
                 .map(|index| ink(&art.cgram, palette, index))
                 .collect::<Result<Vec<Option<render::Colour>>, Outcome>>()?;
             TileContent::Painted(pixels)
@@ -456,8 +457,7 @@ impl BorrowedTile {
         field: &str,
         [native, produced]: [Tile; 2],
     ) -> Result<(), Outcome> {
-        if tile.pixels(&native).collect::<Vec<u8>>() == tile.pixels(&produced).collect::<Vec<u8>>()
-        {
+        if tile.pixels(&native) == tile.pixels(&produced) {
             Ok(())
         } else {
             Err(Outcome::Difference {

@@ -76,7 +76,7 @@ fn object(
 ) -> Result<(), Outcome> {
     let art = sprites::read_tile(&record.vram, tile.address)?;
     let start = tile.palette_start();
-    for index in tile.pixels(&art).filter(|&index| index != 0) {
+    for index in tile.pixels(&art).into_iter().filter(|&index| index != 0) {
         seen.fetch(start.strict_add(usize::from(index)));
     }
     Ok(())

@@ -26,7 +26,10 @@ impl Reached {
             .filter(|tile| tile.palette_start() == FLASH_CGRAM)
         {
             let art = read_tile(&record.vram, tile.address)?;
-            indices |= tile.pixels(&art).fold(0, |used, index| used | (1 << index));
+            indices |= tile
+                .pixels(&art)
+                .into_iter()
+                .fold(0, |used, index| used | (1 << index));
         }
         Ok(Self(indices & NONTRANSPARENT))
     }

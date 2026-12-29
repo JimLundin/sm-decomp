@@ -316,14 +316,12 @@ struct CellReading {
     mark: u8,
 }
 
-struct GridReading<Cells> {
+struct GridReading {
     size: GridSize,
-    cells: Cells,
+    cells: Vec<CellReading>,
 }
 
-fn recorded_grid(
-    wram: &[u8],
-) -> Result<GridReading<impl Iterator<Item = CellReading> + '_>, Outcome> {
+fn recorded_grid(wram: &[u8]) -> Result<GridReading, Outcome> {
     let size = GridSize {
         columns: word(wram, source::ROOM_WIDTH_IN_BLOCKS)?,
         rows: word(wram, source::ROOM_HEIGHT_IN_BLOCKS)?,
@@ -339,16 +337,21 @@ fn recorded_grid(
         .and_then(|marks| marks.get(..BACKED_CELLS))
         .ok_or_else(|| data_failure(None, "cell mark mirror"))?;
     let (chunks, _) = words.as_chunks::<2>();
-    let cells = chunks.iter().zip(marks).map(|(&word, &mark)| CellReading {
-        word: u16::from_le_bytes(word),
-        mark,
-    });
+    let cells = chunks
+        .iter()
+        .zip(marks)
+        .map(|(&word, &mark)| CellReading {
+            word: u16::from_le_bytes(word),
+            mark,
+        })
+        .collect();
     Ok(GridReading { size, cells })
 }
 
 fn backed_grid(wram: &[u8]) -> Result<CollisionGrid, Outcome> {
     let GridReading { size, cells } = recorded_grid(wram)?;
     let mapped_cells = cells
+        .into_iter()
         .map(|CellReading { word, mark }| intro::loaded_cell(Block::new(word, mark), mark))
         .collect::<Option<Vec<types::room_cell::RoomCell>>>()
         .ok_or_else(|| data_failure(None, "level data mirror"))?;
@@ -376,7 +379,7 @@ fn grid(grid: &CollisionGrid) -> Result<Vec<Observation>, Outcome> {
     Ok(grid_fields(grid.size, cells))
 }
 
-fn grid_fields(size: GridSize, cells: impl IntoIterator<Item = CellReading>) -> Vec<Observation> {
+fn grid_fields(size: GridSize, cells: Vec<CellReading>) -> Vec<Observation> {
     [
         Observation::quantity("intro-room.width", i64::from(size.columns)),
         Observation::quantity("intro-room.height", i64::from(size.rows)),

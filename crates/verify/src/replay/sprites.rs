@@ -218,15 +218,17 @@ impl Sprite {
         }
     }
 
-    fn tiles(&self, settings: u8) -> impl Iterator<Item = SpriteTile> + '_ {
+    fn tiles(&self, settings: u8) -> Vec<SpriteTile> {
         let grid = self.grid();
         (0..grid.height)
-            .flat_map(move |y| (0..grid.width).map(move |x| Pair { x, y }))
-            .filter_map(move |location| self.tile_at(settings, location, grid))
+            .flat_map(|y| (0..grid.width).map(move |x| Pair { x, y }))
+            .filter_map(|location| self.tile_at(settings, location, grid))
+            .collect()
     }
 
     fn banked_tiles(&self, settings: u8, selected: u8) -> Vec<BankedTile> {
         self.tiles(settings)
+            .into_iter()
             .filter_map(|piece| self.banked(piece, selected))
             .collect()
     }
@@ -295,6 +297,7 @@ impl Sprite {
     fn inks(&self, piece: &SpriteTile, art: &data::assets::art::Tile) -> Vec<SpriteInk> {
         piece
             .samples(art)
+            .into_iter()
             .filter(|sample| sample.palette_index != 0)
             .map(|sample| self.ink(piece, &sample))
             .collect()
@@ -335,6 +338,7 @@ impl Sprite {
     fn drawing(&self, settings: u8, vram: &[u16]) -> Result<Vec<u8>, Outcome> {
         let tiles = self
             .tiles(settings)
+            .into_iter()
             .map(|tile| read_tile(vram, tile.address).map(|art| tile.drawing(&art)))
             .collect::<Result<Vec<Vec<u8>>, Outcome>>()?;
         let pixels = Vec::from_iter(tiles.into_iter().flatten());
@@ -444,11 +448,14 @@ impl SpriteTile {
         [x, y, self.shown_columns, self.shown_rows]
     }
 
-    pub(super) fn pixels(&self, tile: &data::assets::art::Tile) -> impl Iterator<Item = u8> {
-        self.samples(tile).map(|sample| sample.palette_index)
+    pub(super) fn pixels(&self, tile: &data::assets::art::Tile) -> Vec<u8> {
+        self.samples(tile)
+            .into_iter()
+            .map(|sample| sample.palette_index)
+            .collect()
     }
 
-    fn samples(&self, tile: &data::assets::art::Tile) -> impl Iterator<Item = SpriteSample> {
+    fn samples(&self, tile: &data::assets::art::Tile) -> Vec<SpriteSample> {
         let &Self {
             shown_columns,
             shown_rows,
@@ -457,14 +464,15 @@ impl SpriteTile {
             ..
         } = self;
         (0..TILE_PIXELS)
-            .filter(move |y| shown_rows & (1 << y) != 0)
-            .flat_map(move |y| (0..TILE_PIXELS).map(move |x| Pair { x, y }))
-            .filter(move |Pair { x, .. }| shown_columns & (1 << x) != 0)
-            .filter_map(move |offset| sample_at(tile, flip_x, flip_y, offset))
+            .filter(|y| shown_rows & (1 << y) != 0)
+            .flat_map(|y| (0..TILE_PIXELS).map(move |x| Pair { x, y }))
+            .filter(|Pair { x, .. }| shown_columns & (1 << x) != 0)
+            .filter_map(|offset| sample_at(tile, flip_x, flip_y, offset))
+            .collect()
     }
 
     fn drawing(&self, art: &data::assets::art::Tile) -> Vec<u8> {
-        let shown: Vec<u8> = self.pixels(art).collect();
+        let shown = self.pixels(art);
         if shown.iter().any(|&index| index != 0) {
             Vec::from_iter(self.coverage().into_iter().chain(shown))
         } else {
@@ -475,6 +483,7 @@ impl SpriteTile {
     fn colours(&self, art: &data::assets::art::Tile, cgram: &[u16]) -> Result<Vec<u8>, Outcome> {
         let used = self
             .pixels(art)
+            .into_iter()
             .filter(|&index| index != 0)
             .fold(0u16, |used, index| used | (1 << index));
         let palette = cgram
@@ -611,10 +620,11 @@ impl SpritePicture {
         Ok(Self { sprites, objects })
     }
 
-    fn displayed(&self, slots: core::ops::Range<usize>) -> impl Iterator<Item = &Sprite> {
+    fn displayed(&self, slots: core::ops::Range<usize>) -> Vec<&Sprite> {
         self.sprites
             .iter()
-            .filter(move |sprite| slots.contains(&sprite.slot))
+            .filter(|sprite| slots.contains(&sprite.slot))
+            .collect()
     }
 
     pub(super) fn draws(&self) -> Vec<u8> {
@@ -622,11 +632,15 @@ impl SpritePicture {
     }
 
     pub(super) fn placements(&self, slots: core::ops::Range<usize>) -> Vec<u8> {
-        self.displayed(slots).flat_map(Sprite::placement).collect()
+        self.displayed(slots)
+            .into_iter()
+            .flat_map(Sprite::placement)
+            .collect()
     }
 
     pub(super) fn tiles(&self, slots: core::ops::Range<usize>) -> Vec<SpriteTile> {
         self.displayed(slots)
+            .into_iter()
             .flat_map(|sprite| sprite.tiles(self.objects))
             .collect()
     }
@@ -668,6 +682,7 @@ impl SpritePicture {
     ) -> Result<Vec<u8>, Outcome> {
         let drawn = self
             .displayed(slots)
+            .into_iter()
             .map(|sprite| sprite.drawing(self.objects, vram))
             .collect::<Result<Vec<Vec<u8>>, Outcome>>()?;
         Ok(Vec::from_iter(drawn.into_iter().flatten()))

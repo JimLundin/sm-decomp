@@ -88,9 +88,7 @@ fn strip(
 }
 
 fn tile_bytes(tile: &sprites::SpriteTile, vram: &[u16]) -> Result<Vec<u8>, Outcome> {
-    Ok(tile
-        .pixels(&sprites::read_tile(vram, tile.address)?)
-        .collect())
+    Ok(tile.pixels(&sprites::read_tile(vram, tile.address)?))
 }
 
 pub(crate) fn admit(video: &mut Video, seed: &FrameRecord) -> Result<(), Outcome> {
