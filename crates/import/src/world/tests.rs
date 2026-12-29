@@ -274,7 +274,7 @@ fn assert_door_destinations(world: &World, id: RoomId, room: &Room, decoded: &ro
 fn check_versions(image: Lorom<'_>, id: RoomId, room: &Room, decoded: &room::Room) {
     let places = version_places(image, id).unwrap();
     assert_eq!(places.len(), room.conditional.len().saturating_add(1));
-    for ((place, state), held) in decoded.states().enumerate().zip(&places) {
+    for ((place, state), held) in decoded.states().into_iter().enumerate().zip(&places) {
         let version = room.version(place).unwrap();
         assert!(
             room.level(place).unwrap().eq(&state.layers.layer1),

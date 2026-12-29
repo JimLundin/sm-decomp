@@ -300,7 +300,11 @@ fn population(image: Lorom<'_>) -> Population {
         let room = decode(image, key).expect("room content unavailable");
         let _ = seen.insert(pointer);
         rooms.push(key);
-        for &entry in room.states().flat_map(|state| &state.plms.entries) {
+        for &entry in room
+            .states()
+            .into_iter()
+            .flat_map(|state| &state.plms.entries)
+        {
             collect_pickup(image, entry, &mut items);
         }
         collect_destinations(image, room.doors.at.offset, &mut todo);
@@ -342,7 +346,7 @@ fn all_room_versions_decode() {
                 decode(rom.lorom(), key)
                     .expect("room version content")
                     .states()
-                    .count()
+                    .len()
             })
             .sum::<usize>()
     };
