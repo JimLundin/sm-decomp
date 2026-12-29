@@ -790,9 +790,10 @@ impl Run {
         observed: crate::replay::departure::ReceivingCut<'_>,
     ) -> Result<(), Outcome> {
         let crate::replay::departure::ReceivingCut { current, cut, .. } = observed;
-        let (Some(cartridge), Arrival::Running(witness)) =
-            (self.published().state().cartridge.as_deref(), &self.arrival)
-        else {
+        let Some(cartridge) = self.published().state().cartridge.as_deref() else {
+            return Ok(());
+        };
+        let Arrival::Running(witness) = &self.arrival else {
             return Ok(());
         };
         let format = self.content()?.format();
