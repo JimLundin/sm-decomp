@@ -675,7 +675,31 @@ fn ladder_check(arguments: &[String]) -> Result<i32, String> {
         .array_windows()
         .filter(|[from, _]| rungs.contains(from))
     {
-        report_rung(&mut counts, &image, &pads, &ladder, from..to)?;
+        let started = Instant::now();
+        let verdict = check_rung(&image, &pads, &ladder, from..to);
+        let seconds = started.elapsed().as_secs_f64();
+        match verdict {
+            Ok(parts) if parts.is_empty() => {
+                counts.count_equal();
+                write!(Output::Line, "rung {from} -> {to}: equal ({seconds:.0}s)")?;
+            }
+            Ok(parts) => {
+                counts.count_difference();
+                let descriptions: Vec<String> = parts
+                    .iter()
+                    .map(|(part, bytes)| format!("{part} {bytes}"))
+                    .collect();
+                write!(
+                    Output::Line,
+                    "rung {from} -> {to}: different, bytes {} ({seconds:.0}s)",
+                    descriptions.join(", ")
+                )?;
+            }
+            Err(error) => {
+                counts.count_difference();
+                write!(Output::Line, "rung {from} -> {to}: failed: {error}")?;
+            }
+        }
     }
     let LadderCounts { equal, different } = counts;
     write!(
@@ -684,45 +708,6 @@ fn ladder_check(arguments: &[String]) -> Result<i32, String> {
         equal.strict_add(different)
     )?;
     Ok(i32::from(different > 0))
-}
-
-fn report_rung(
-    counts: &mut LadderCounts,
-    image: &[u8],
-    pads: &[crate::Pad],
-    ladder: &crate::ladder::Ladder,
-    frames: std::ops::Range<u64>,
-) -> Result<(), String> {
-    let std::ops::Range {
-        start: from,
-        end: to,
-    } = frames;
-    let started = Instant::now();
-    let verdict = check_rung(image, pads, ladder, from..to);
-    let seconds = started.elapsed().as_secs_f64();
-    match verdict {
-        Ok(parts) if parts.is_empty() => {
-            counts.count_equal();
-            write!(Output::Line, "rung {from} -> {to}: equal ({seconds:.0}s)")?;
-        }
-        Ok(parts) => {
-            counts.count_difference();
-            let descriptions: Vec<String> = parts
-                .iter()
-                .map(|(part, bytes)| format!("{part} {bytes}"))
-                .collect();
-            write!(
-                Output::Line,
-                "rung {from} -> {to}: different, bytes {} ({seconds:.0}s)",
-                descriptions.join(", ")
-            )?;
-        }
-        Err(error) => {
-            counts.count_difference();
-            write!(Output::Line, "rung {from} -> {to}: failed: {error}")?;
-        }
-    }
-    Ok(())
 }
 
 fn check_rung(
