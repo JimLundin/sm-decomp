@@ -8,8 +8,6 @@ use types::{Area, BossKind, Event, Set, StationId, bounded_quantity};
 use crate::progress::inventory::Inventory;
 use crate::progress::places::{DoorId, LocationId, MapStatus, Remembered};
 
-pub type Count = num::Wrapping<u16>;
-
 bounded_quantity! {
     pub struct ZebetiteCount(Bounded<u16, 0, 4>) as u16;
 }
@@ -39,5 +37,5 @@ pub struct Progress {
     pub opened: Remembered<DoorId>,
     pub maps: EnumMap<Area, MapStatus>,
     pub stations: EnumMap<Area, BTreeSet<StationId>>,
-    pub items_placed: Count,
+    pub items_placed: num::Wrapping<u16>,
 }

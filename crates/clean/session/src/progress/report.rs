@@ -4,7 +4,7 @@ use types::{Area, BossKind, Event, StationId, WholeEnergy};
 use crate::progress::inventory::Pickup;
 use crate::progress::places::{DoorId, LocationId, MapStatus};
 use crate::progress::rules::Rules;
-use crate::progress::state::{Count, Progress};
+use crate::progress::state::Progress;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Report {
@@ -26,7 +26,7 @@ pub enum Report {
         area: Area,
         station: StationId,
     },
-    ItemsPlaced(Count),
+    ItemsPlaced(core::num::Wrapping<u16>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
