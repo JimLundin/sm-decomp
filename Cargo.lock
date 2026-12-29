@@ -47,6 +47,7 @@ version = "0.1.0"
 dependencies = [
  "render",
  "serde",
+ "thiserror",
  "toml",
  "types",
  "vector_file",
@@ -438,6 +439,7 @@ dependencies = [
  "render",
  "serde",
  "sound",
+ "thiserror",
  "toml",
  "types",
  "vector_file",

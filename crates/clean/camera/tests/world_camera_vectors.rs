@@ -232,19 +232,12 @@ impl SamusShape {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 enum RoomShapeError {
+    #[error("room rows differ in width")]
     UnevenRows,
+    #[error("invalid room dimensions")]
     InvalidDimensions,
-}
-
-impl core::fmt::Display for RoomShapeError {
-    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        formatter.write_str(match self {
-            Self::UnevenRows => "room rows differ in width",
-            Self::InvalidDimensions => "invalid room dimensions",
-        })
-    }
 }
 
 impl CameraRoom {
