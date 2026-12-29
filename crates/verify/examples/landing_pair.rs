@@ -1,14 +1,13 @@
 use oracle_record::{Cut, FrameRecord, NmiKind};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
-use std::error::Error;
 use std::io::{self, Write};
 use std::ops::ControlFlow;
 use std::path::Path;
 use std::process::ExitCode;
 use verify::DecodeError;
 use verify::cache::{Cache, CacheError};
-use verify::lock::{Lock, Row, RowId, Sha256};
+use verify::lock::{Lock, LockError, Row, RowId, Sha256};
 use verify::source::SAMUS_X_POS;
 
 const PREDICATE: &str = "first_upright_soft_touchdown_earlier_v1";
@@ -95,8 +94,48 @@ impl Source {
     }
 }
 
+enum Fault {
+    Missing(Argument),
+    MissingRow,
+    Cache(CacheError),
+    Decode(DecodeError),
+    Lock(String),
+    StockLock(LockError),
+    Read(io::Error),
+    Recipe(toml::de::Error),
+    Receipt(toml::ser::Error),
+    Output(io::Error),
+}
+
+#[derive(Debug)]
+enum Argument {
+    Recipe,
+    Lock,
+    Cache,
+}
+
+impl std::fmt::Debug for Fault {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Missing(argument) => write!(formatter, "missing {argument:?}"),
+            Self::MissingRow => formatter.write_str("missing row"),
+            Self::Cache(error) => write!(formatter, "{error:?}"),
+            Self::Decode(error) => write!(formatter, "{error:?}"),
+            Self::Lock(message) => formatter.write_str(message),
+            Self::StockLock(error) => write!(formatter, "{error:?}"),
+            Self::Read(error) | Self::Output(error) => write!(formatter, "{error}"),
+            Self::Recipe(error) => write!(formatter, "{error}"),
+            Self::Receipt(error) => write!(formatter, "{error}"),
+        }
+    }
+}
+
 impl Source {
-    fn observe(&mut self, cache: &mut Cache, server: Sha256) -> Result<(), Box<dyn Error>> {
+    fn observe_row(&mut self, root: &Path, row: &Row, server: Sha256) -> Result<(), Fault> {
+        self.observe(&mut Cache::open(root, row).map_err(Fault::Cache)?, server)
+    }
+
+    fn observe(&mut self, cache: &mut Cache, server: Sha256) -> Result<(), Fault> {
         let recorder = cache.recorder();
         self.lsnes_sha256 = Some(recorder.lsnes.to_string());
         self.recorded_server_sha256 = Some(recorder.server.to_string());
@@ -108,7 +147,7 @@ impl Source {
         }
     }
 
-    fn observe_watch(&mut self, cache: &mut Cache) -> Result<(), Box<dyn Error>> {
+    fn observe_watch(&mut self, cache: &mut Cache) -> Result<(), Fault> {
         let watched = cache.watched();
         let missing_watch: Vec<u32> = REQUIRED_WATCH
             .into_iter()
@@ -142,14 +181,14 @@ enum ScanStep {
     Ended(LandingEvidence),
 }
 
-fn scan_landing(cache: &mut Cache, landing_cut: u64) -> Result<LandingEvidence, Box<dyn Error>> {
+fn scan_landing(cache: &mut Cache, landing_cut: u64) -> Result<LandingEvidence, Fault> {
     let scanned = cache
         .records()
         .try_fold(None, |seen, record| scan_flow(seen, record, landing_cut));
     match scanned {
         ControlFlow::Break(ScanEnd::Evidence(evidence)) => Ok(evidence),
-        ControlFlow::Break(ScanEnd::Cache(fault)) => Err(fault.into()),
-        ControlFlow::Break(ScanEnd::Decode(fault)) => Err(fault.into()),
+        ControlFlow::Break(ScanEnd::Cache(fault)) => Err(Fault::Cache(fault)),
+        ControlFlow::Break(ScanEnd::Decode(fault)) => Err(Fault::Decode(fault)),
         ControlFlow::Continue(checked_through_cut) => Ok(LandingEvidence {
             checked_through_cut,
             landing: None,
@@ -378,8 +417,8 @@ struct Receipt {
     candidate: Source,
 }
 
-fn compare(root: &Path, lock: &Lock, recipe: Recipe) -> Result<Receipt, Box<dyn Error>> {
-    let row = |id| lock.row(&RowId(id)).ok_or("missing row");
+fn compare(root: &Path, lock: &Lock, recipe: Recipe) -> Result<Receipt, Fault> {
+    let row = |id| lock.row(&RowId(id)).ok_or(Fault::MissingRow);
     let control_row = row(recipe.control_row.clone())?;
     let candidate_row = row(recipe.candidate_row.clone())?;
     let mut control = Source::new(control_row, recipe.event.control_cut);
@@ -388,8 +427,8 @@ fn compare(root: &Path, lock: &Lock, recipe: Recipe) -> Result<Receipt, Box<dyn 
 
     if definition_failure.is_none() {
         let server = lock.header.oracle.server;
-        control.observe(&mut Cache::open(root, control_row)?, server)?;
-        candidate.observe(&mut Cache::open(root, candidate_row)?, server)?;
+        control.observe_row(root, control_row, server)?;
+        candidate.observe_row(root, candidate_row, server)?;
     }
     let start_failure = start_failure(control_row, candidate_row);
     let known_case = if definition_failure.is_none()
@@ -530,7 +569,7 @@ const fn landing_x(reference: &Landing, trial: &Landing) -> LandingX {
     }
 }
 
-fn check_reproduction(control: &Row) -> Result<KnownCase, Box<dyn Error>> {
+fn check_reproduction(control: &Row) -> Result<KnownCase, Fault> {
     if control.id.as_str() == KNOWN_ROW {
         stock_reproduction(control)
     } else {
@@ -538,9 +577,9 @@ fn check_reproduction(control: &Row) -> Result<KnownCase, Box<dyn Error>> {
     }
 }
 
-fn stock_reproduction(control: &Row) -> Result<KnownCase, Box<dyn Error>> {
+fn stock_reproduction(control: &Row) -> Result<KnownCase, Fault> {
     const LSNES_LOCK_TEXT: &str = include_str!("../../../scenarios/locks/lsnes.toml");
-    let stock = Lock::parse(LSNES_LOCK_TEXT)?;
+    let stock = Lock::parse(LSNES_LOCK_TEXT).map_err(Fault::StockLock)?;
     Ok(if stock.row(&control.id) == Some(control) {
         KnownCase::Reproduced
     } else {
@@ -548,17 +587,20 @@ fn stock_reproduction(control: &Row) -> Result<KnownCase, Box<dyn Error>> {
     })
 }
 
-fn main() -> Result<ExitCode, Box<dyn Error>> {
+fn main() -> Result<ExitCode, Fault> {
     let mut args = std::env::args().skip(1);
-    let recipe = toml::from_str(&std::fs::read_to_string(
-        args.next().ok_or("missing recipe")?,
-    )?)?;
-    let lock = Lock::read(Path::new(&args.next().ok_or("missing lock")?))?;
-    let root = args.next().ok_or("missing cache")?;
+    let recipe_path = args.next().ok_or(Fault::Missing(Argument::Recipe))?;
+    let recipe_text = std::fs::read_to_string(recipe_path).map_err(Fault::Read)?;
+    let recipe = toml::from_str(&recipe_text).map_err(Fault::Recipe)?;
+    let lock_path = args.next().ok_or(Fault::Missing(Argument::Lock))?;
+    let lock = Lock::read(Path::new(&lock_path)).map_err(Fault::Lock)?;
+    let root = args.next().ok_or(Fault::Missing(Argument::Cache))?;
     let receipt = compare(Path::new(&root), &lock, recipe)?;
+    let text = toml::to_string_pretty(&receipt).map_err(Fault::Receipt)?;
     io::stdout()
         .lock()
-        .write_all(toml::to_string_pretty(&receipt)?.as_bytes())?;
+        .write_all(text.as_bytes())
+        .map_err(Fault::Output)?;
     Ok(if matches!(receipt.criterion, Criterion::Satisfied) {
         ExitCode::SUCCESS
     } else {
