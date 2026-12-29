@@ -115,6 +115,23 @@ fn start() -> RoomSnapshot {
     }
 }
 
+fn falling_at(room: &State, her: Position) -> player::State {
+    let movement = fixtures::samus();
+    let vertical = movement.vertical;
+    player::State {
+        movement: player::movement::Samus {
+            position: her,
+            vertical: player::movement::Vertical {
+                speed: px(Wrapping(5)),
+                ..vertical
+            },
+            ..movement
+        },
+        figure: figure(),
+        ..room.samus
+    }
+}
+
 fn install(snapshot: RoomSnapshot, shape: &ScrollRoom) -> Production {
     let entry = admission(shape);
     let RoomSnapshot {
@@ -131,21 +148,7 @@ fn install(snapshot: RoomSnapshot, shape: &ScrollRoom) -> Production {
     )
     .unwrap();
     let her = at(128, shape.her_y);
-    let movement = fixtures::samus();
-    let vertical = movement.vertical;
-    let loaded_samus = room.samus;
-    let samus = player::State {
-        movement: player::movement::Samus {
-            position: her,
-            vertical: player::movement::Vertical {
-                speed: px(Wrapping(5)),
-                ..vertical
-            },
-            ..movement
-        },
-        figure: figure(),
-        ..loaded_samus
-    };
+    let samus = falling_at(&room, her);
     let loaded_station = room.station;
     let station = super::super::station::State {
         pad_and_cover: crate::production::shaft::GONE,

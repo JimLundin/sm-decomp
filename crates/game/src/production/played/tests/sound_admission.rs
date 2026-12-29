@@ -275,6 +275,27 @@ impl RoomSoundWork {
     }
 }
 
+fn delivered_sender(
+    withheld: &sound::SenderCheckpoint,
+    queued: &[sound::EffectOfferResult],
+    writes: sound::EffectServiceResult,
+) -> sound::SenderCheckpoint {
+    let mut expected = withheld.clone();
+    for offer in queued
+        .iter()
+        .filter(|offer| offer.result == EffectDisposition::Joined)
+    {
+        let group = offer.queue;
+        assert_eq!(writes[group], Some(Request::Cue(offer.cue)));
+        expected.senders[group] = sound::SenderState {
+            queue: sound::CueQueue::default(),
+            progress: SenderProgress::AwaitCue(offer.cue),
+        };
+        expected.request_lines[group] = Request::Cue(offer.cue);
+    }
+    expected
+}
+
 #[test]
 fn room_service_uses_replies_only_at_an_admitted_opportunity() {
     for work in [RoomSoundWork::HeldOnPad, RoomSoundWork::Passage] {
@@ -303,20 +324,7 @@ fn room_service_uses_replies_only_at_an_admitted_opportunity() {
         )
         .unwrap();
         assert_eq!(sent.effects, queued.effects);
-        let mut expected = sender(&withheld).clone();
-        for offer in queued
-            .effects
-            .iter()
-            .filter(|offer| offer.result == EffectDisposition::Joined)
-        {
-            let group = offer.queue;
-            assert_eq!(sent.effect_writes[group], Some(Request::Cue(offer.cue)));
-            expected.senders[group] = sound::SenderState {
-                queue: sound::CueQueue::default(),
-                progress: SenderProgress::AwaitCue(offer.cue),
-            };
-            expected.request_lines[group] = Request::Cue(offer.cue);
-        }
+        let expected = delivered_sender(sender(&withheld), &queued.effects, sent.effect_writes);
         assert_eq!(sender(&delivered), &expected);
     }
 }
@@ -372,6 +380,17 @@ fn with_effect_bank(
     }
 }
 
+fn lowered_first(rows: &[sound::EffectBankRow]) -> sound::EffectBank {
+    let first = rows.first().copied().unwrap();
+    assert_ne!(first.allowance, CueAllowance::One.cues());
+    let lowered = sound::EffectBankRow {
+        allowance: CueAllowance::One.cues(),
+        ..first
+    };
+    let changed_rows = core::iter::once(lowered).chain(rows.iter().skip(1).copied());
+    sound::EffectBank::new(changed_rows).unwrap()
+}
+
 #[test]
 fn room_save_uses_effect_rows_independently_of_their_order() {
     use sound::EffectBank;
@@ -385,10 +404,7 @@ fn room_save_uses_effect_rows_independently_of_their_order() {
     let saved = admitted
         .save((&room, &video, None, clock(), &progress))
         .unwrap();
-    let rows = Vec::from(original.effect_bank.clone())
-        .into_iter()
-        .rev()
-        .collect::<Vec<sound::EffectBankRow>>();
+    let rows = Vec::from_iter(Vec::from(original.effect_bank.clone()).into_iter().rev());
     let reordered = with_effect_bank(
         original.clone(),
         EffectBank::new(rows.iter().copied()).unwrap(),
@@ -397,36 +413,27 @@ fn room_save_uses_effect_rows_independently_of_their_order() {
         .unwrap()
         .restore(&saved)
         .unwrap();
-    let RoomSnapshot {
-        room: restored_room,
-        ..
-    } = restored;
-    assert_eq!(restored_room, room);
+    assert_eq!(restored.room, room);
 
-    let first = rows.first().copied().unwrap();
-    assert_ne!(first.allowance, CueAllowance::One.cues());
-    let lowered = sound::EffectBankRow {
-        allowance: CueAllowance::One.cues(),
-        ..first
-    };
-    let changed_rows = core::iter::once(lowered).chain(rows.iter().skip(1).copied());
-    let changed = with_effect_bank(original, EffectBank::new(changed_rows).unwrap());
+    let changed = with_effect_bank(original, lowered_first(&rows));
     let admission = RoomAdmission::new(changed, rules).unwrap();
     assert_eq!(
         admission.restore(&saved).err(),
         Some(AdmissionFault::ContentChanged)
     );
     assert_eq!(
-        admission
-            .admit(RoomSnapshot {
-                room,
-                video: Box::new(video),
-                cartridge: None,
-                clock: clock(),
-                progress
-            })
-            .err(),
+        admission.admit(room_snapshot(room, video, progress)).err(),
         None,
         "the room snapshot must be admitted"
     );
+}
+
+fn room_snapshot(room: State, video: RoomVideo, progress: Progress) -> RoomSnapshot {
+    RoomSnapshot {
+        room,
+        video: Box::new(video),
+        cartridge: None,
+        clock: clock(),
+        progress,
+    }
 }

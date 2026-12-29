@@ -253,13 +253,9 @@ pub(super) fn content() -> Content {
     content_with(&data::assets::samus::palettes::SamusPalettes::default())
 }
 
-pub(super) fn world() -> data::assets::world::World {
-    use data::assets::world::{
-        self, Arrival, Back, DoorRule, Doorway, Heading, ItemLighting, MapPlace, Room, RoomSetup,
-        ScreenCoordinate, Version, World,
-    };
-    let here = data::assets::world::rooms::CERES_ELEVATOR_ROOM;
-    let version = Version {
+fn plain_version() -> data::assets::world::Version {
+    use data::assets::world::{Back, RoomSetup, Version};
+    Version {
         music: data::assets::music::room_music(0, 0).unwrap(),
         level: Vec::from_iter(std::iter::repeat_n(data::level::Block::default(), 256)),
         scrolls: ::std::vec::Vec::from([data::level::ScrollArea::Green]),
@@ -274,7 +270,16 @@ pub(super) fn world() -> data::assets::world::World {
         door_enemy_tiles: Vec::new(),
         population: Vec::new(),
         setup: RoomSetup::Nothing,
+    }
+}
+
+pub(super) fn world() -> data::assets::world::World {
+    use data::assets::world::{
+        self, Arrival, DoorRule, Doorway, Heading, ItemLighting, MapPlace, Room, ScreenCoordinate,
+        World,
     };
+    let here = data::assets::world::rooms::CERES_ELEVATOR_ROOM;
+    let version = plain_version();
     let room = Room {
         id: here,
         place: MapPlace {

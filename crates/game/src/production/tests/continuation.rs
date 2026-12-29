@@ -272,6 +272,18 @@ fn screw_attack_frame(
     }
 }
 
+fn refuse_missing_clip(production: &mut Production, frame: &player::appearance::AppearanceFrame) {
+    let absent = screw_attack_frame(frame);
+    assert_eq!(
+        production.advance(appearance_frame(&absent)),
+        Err(ProductionFault::Appearance(
+            player::appearance::AppearanceRefusal::Clip(player::appearance::MissingClip(
+                absent.inputs.figure_after
+            ))
+        ))
+    );
+}
+
 #[test]
 fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advancing() {
     let AnimationFixture {
@@ -293,15 +305,7 @@ fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advan
         held.animation.progress.time_left(),
         player::appearance::Frames(2)
     );
-    let absent = screw_attack_frame(&frame);
-    assert_eq!(
-        production.advance(appearance_frame(&absent)),
-        Err(ProductionFault::Appearance(
-            player::appearance::AppearanceRefusal::Clip(player::appearance::MissingClip(
-                absent.inputs.figure_after
-            ))
-        ))
-    );
+    refuse_missing_clip(&mut production, &frame);
     assert_eq!(production.save().unwrap(), saved);
     let mut restored = Production::restore(&saved, content, rules).unwrap();
     for _ in 0..2 {

@@ -13,6 +13,21 @@ use scenes::zebes::content::{
 use types::NamedStart;
 use types::WholeEnergy;
 
+const fn bare_caption(picture: PlacedPicture, hold: core::num::NonZeroU16) -> CaptionContent {
+    CaptionContent {
+        english: picture,
+        japanese: None,
+        holds: CaptionHolds {
+            hidden_lead: hold,
+            english_lead: hold,
+            full_caption: hold,
+            fading_caption: hold,
+        },
+        brightening: ColourEffectRef(0),
+        dimming: ColourEffectRef(0),
+    }
+}
+
 pub(in crate::production::played) fn bare_content() -> Zebes {
     let picture = PlacedPicture {
         picture: SpritePictureRef(0),
@@ -35,18 +50,7 @@ pub(in crate::production::played) fn bare_content() -> Zebes {
         star_fields: EnumMap::from_fn(|_| picture),
         last_field: StarField::First,
     };
-    let label = CaptionContent {
-        english: picture,
-        japanese: None,
-        holds: CaptionHolds {
-            hidden_lead: hold,
-            english_lead: hold,
-            full_caption: hold,
-            fading_caption: hold,
-        },
-        brightening: ColourEffectRef(0),
-        dimming: ColourEffectRef(0),
-    };
+    let label = bare_caption(picture, hold);
     Zebes {
         scene: ZebesScene {
             pages,
