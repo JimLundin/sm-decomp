@@ -335,7 +335,7 @@ fn pending(
         destination,
         phase: Phase::Pending,
         selection: Selection {
-            area: types::Area::try_from(carried.area).map_err(|_| Fault::Carried)?,
+            area: carried.area.region().map_err(|_| Fault::Carried)?,
             entrance: RoomEntrance::CeresShaft,
         },
         explored: explored(&carried.maps.active),

@@ -319,7 +319,7 @@ fn read_room(rom: Lorom<'_>, key: RoomKey) -> Result<Room, Refused> {
     let mut reader = Cursor { at: header_at };
     let [index, area, x, y, width, height, up, down, cre] = reader.take(read)?;
     let size = Screens { width, height };
-    let region = Area::try_from(area).map_err(|_| read.refused(Why::Unknown))?;
+    let region = Area::from_number(area).map_err(|_| read.refused(Why::Unknown))?;
     let doors = reader.pointer(read, ROOM_BANK)?;
     let conditions = read.record("state condition");
     let conditional = std::iter::repeat(())
