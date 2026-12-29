@@ -264,7 +264,7 @@ fn flashback_checkpoint_is_bound_to_its_imported_shows() {
     ] {
         assert_eq!(admit_breath(invalid, &art), Err(AdmissionFault::WrongScope));
     }
-    let Step::Show { hold, .. } = &mut art.scene.brain.steps_mut()[0] else {
+    let Some(Step::Show { hold, .. }) = art.scene.brain.steps_mut().first_mut() else {
         panic!("missing opening breath")
     };
     *hold = Frames::new(hold.get() + 1).unwrap();
