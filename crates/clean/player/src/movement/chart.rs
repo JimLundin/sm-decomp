@@ -268,17 +268,20 @@ impl Reading {
     fn choose(&self) -> Choice {
         let pad_chart = self.pad_chart();
         let by_moves = self.moves_choice(pad_chart);
-        if let Some(end) = self.moment.animation_ends
-            && !is_jump_override(end, pad_chart.pose)
-            && let Some(row) = self.first(table::ANIMATION_ENDS)
-        {
-            Choice {
+        match self.animation_end_row(pad_chart) {
+            Some(row) => Choice {
                 aim_step: by_moves.aim_step,
                 handed_over: AnimationHandover::HandedOver,
                 ..self.choice(row, Decider::AnimationEnd)
-            }
-        } else {
-            by_moves
+            },
+            None => by_moves,
         }
+    }
+
+    fn animation_end_row(&self, pad_chart: Choice) -> Option<&Row> {
+        self.moment
+            .animation_ends
+            .filter(|&end| !is_jump_override(end, pad_chart.pose))
+            .and_then(|_| self.first(table::ANIMATION_ENDS))
     }
 }
