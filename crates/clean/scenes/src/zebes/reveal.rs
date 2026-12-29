@@ -50,15 +50,17 @@ impl ZebesState {
 
     pub(crate) fn reveal(&mut self, scene: &ZebesScene, count: FadeCount, beat: QuarterBeat) {
         let faded = fade(self.light, count, GUNSHIP_APPEARS);
-        let on_beat = beat == QuarterBeat::ON_BEAT;
-        let mosaic = if on_beat {
+        let mosaic = if beat == QuarterBeat::ON_BEAT {
             self.mosaic.finer()
         } else {
             self.mosaic
         };
         self.light = faded.light;
         self.mosaic = mosaic;
-        if on_beat && faded.light == ScreenLight::FULL && mosaic == MosaicWidth::SINGLE_PIXEL {
+        if beat == QuarterBeat::ON_BEAT
+            && faded.light == ScreenLight::FULL
+            && mosaic == MosaicWidth::SINGLE_PIXEL
+        {
             self.planet_appears(scene);
         } else {
             self.stage = ZebesStage::Revealing {
