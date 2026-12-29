@@ -513,7 +513,7 @@ fn every_vector_passes() {
         .map(run)
         .chain(file.distance_vector.iter().map(run_distance))
         .chain(file.lead_vector.iter().map(run_lead));
-    let _ = vector_file::check_cases(results.collect()).expect("every vector case passes");
+    let _ = vector_file::check_cases(results).expect("every vector case passes");
 }
 
 const ONE: &str = r#"

@@ -2364,11 +2364,11 @@ fn case_result(id: &str, run: Result<Vec<String>, String>) -> Result<(), String>
 fn every_startup_passes() {
     let file = load().unwrap();
     let pictures = pictures(&file.pictures);
-    let _ = vector_file::check_cases(Vec::from_iter(
+    let _ = vector_file::check_cases(
         file.startup
             .iter()
             .map(|case| case_result(&case.id, case.run(&pictures))),
-    ))
+    )
     .expect("every vector case passes");
 }
 
@@ -2668,11 +2668,11 @@ fn an_input_outside_its_step_fails_a_vector() {
 fn every_vector_passes() {
     let file = load().unwrap();
     let pictures = pictures(&file.pictures);
-    let _ = vector_file::check_cases(Vec::from_iter(
+    let _ = vector_file::check_cases(
         file.vector
             .iter()
             .map(|case| case_result(&case.id, case.run(&pictures))),
-    ))
+    )
     .expect("every vector case passes");
 }
 
@@ -2680,11 +2680,11 @@ fn every_vector_passes() {
 fn every_countdown_case_passes() {
     let file = load().unwrap();
     let pictures = pictures(&file.pictures);
-    let _ = vector_file::check_cases(Vec::from_iter(
+    let _ = vector_file::check_cases(
         file.countdown
             .iter()
             .map(|case| case_result(&case.id, case.run(&pictures))),
-    ))
+    )
     .expect("every vector case passes");
 }
 
@@ -2870,11 +2870,11 @@ fn a_countdown_value_out_of_range_fails_its_case() {
 fn every_countdown_layout_case_passes() {
     let file = load().unwrap();
     let pieces = figure_pieces(&file.countdown_figures);
-    let _ = vector_file::check_cases(Vec::from_iter(
+    let _ = vector_file::check_cases(
         file.countdown_layout
             .iter()
             .map(|case| case_result(&case.id, case.run(&pieces))),
-    ))
+    )
     .expect("every vector case passes");
 }
 

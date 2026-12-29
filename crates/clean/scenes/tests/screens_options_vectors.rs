@@ -627,7 +627,7 @@ fn the_options_load_work_cuts_report_the_reached_end() {
 
 #[test]
 fn every_vector_passes() {
-    let _ = vector_file::check_cases(Vec::from_iter(vectors().vector.iter().map(checked_case)))
+    let _ = vector_file::check_cases(vectors().vector.iter().map(checked_case))
         .expect("every vector case passes");
 }
 
