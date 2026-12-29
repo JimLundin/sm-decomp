@@ -63,16 +63,19 @@ pub(super) fn drawn(
         &SpriteFrameOrder::only(CinematicSpritePolicy::LAYER),
         &requests,
     );
-    sprites_drawn.retain(|sprite| {
-        matches!(
-            sprite_frame.outcomes.get(sprite.request.0),
-            Some(SpriteRequestOutcome::Admitted { .. })
-        )
-    });
+    sprites_drawn.retain(|sprite| is_admitted(&sprite_frame, sprite));
     FlightPicture {
         sprites: sprites_drawn,
         sprite_frame,
     }
+}
+
+fn is_admitted(sprite_frame: &SpriteFrame, sprite: &DrawnSprite) -> bool {
+    let SpriteRequestIndex(request) = sprite.request;
+    matches!(
+        sprite_frame.outcomes.get(request),
+        Some(SpriteRequestOutcome::Admitted { .. })
+    )
 }
 
 struct SpriteOffer {
