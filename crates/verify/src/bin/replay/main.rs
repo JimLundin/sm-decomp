@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use verify::replay::{
     self, Sources,
-    baseline::BaselineFault,
+    baseline::{BaselineFault, ValidatedBaseline},
     index::{Case, CaseId, CaseKind},
     played::{Report, Stop, lag_schedule},
     result::CaseResult,
@@ -239,18 +239,7 @@ fn run_index(command: &str, args: &[String]) -> Result<String, String> {
         .map(PathBuf::as_path)
         .map(read_baseline)
         .transpose()?;
-    if matches!(action, Operation::Check | Operation::Merge) && baseline.is_none() {
-        Err("check requires --baseline".to_owned())
-    } else {
-        Ok(())
-    }?;
-    if (action == Operation::Merge) == options.receipts.is_empty()
-        || (action == Operation::Merge && options.shard.is_some())
-    {
-        Err(USAGE.to_owned())
-    } else {
-        Ok(())
-    }?;
+    require_flags(action, &options, baseline.as_ref())?;
     let validated_baseline = baseline
         .as_ref()
         .map(|loaded| loaded.validated(&snapshot))
@@ -265,29 +254,95 @@ fn run_index(command: &str, args: &[String]) -> Result<String, String> {
         }
     }
     .map_err(|fault| format!("case selection: {fault:?}"))?;
+    let cases = in_shard(selected, options.shard)?;
+    perform(action, &cases, options, validated_baseline.as_ref())
+}
+
+fn perform(
+    action: Operation,
+    cases: &[&Case],
+    options: Options,
+    baseline: Option<&ValidatedBaseline>,
+) -> Result<String, String> {
+    let measured = match action {
+        Operation::List => None,
+        Operation::Merge => Some(Measurement::encode(
+            merge(cases, &options.receipts)?,
+            Vec::new(),
+        )?),
+        Operation::Run | Operation::Check | Operation::Benchmark => {
+            Some(measure(action, cases, &options.sources)?)
+        }
+    };
+    match measured {
+        None => Ok(list(cases)),
+        Some(measurement) => report(
+            Finish {
+                action,
+                write: options.write,
+                measurement,
+            },
+            cases,
+            baseline,
+        ),
+    }
+}
+
+fn require_flags(
+    action: Operation,
+    options: &Options,
+    baseline: Option<&replay::baseline::Baseline>,
+) -> Result<(), String> {
+    if matches!(action, Operation::Check | Operation::Merge) && baseline.is_none() {
+        Err("check requires --baseline".to_owned())
+    } else {
+        Ok(())
+    }?;
+    if (action == Operation::Merge) == options.receipts.is_empty()
+        || (action == Operation::Merge && options.shard.is_some())
+    {
+        Err(USAGE.to_owned())
+    } else {
+        Ok(())
+    }
+}
+
+fn in_shard(selected: Vec<&Case>, shard: Option<Shard>) -> Result<Vec<&Case>, String> {
     let cases: Vec<&Case> = selected
         .into_iter()
         .enumerate()
-        .filter(|&(ordinal, _)| is_in_shard(ordinal, options.shard))
+        .filter(|&(ordinal, _)| is_in_shard(ordinal, shard))
         .map(|(_, case)| case)
         .collect();
     if cases.is_empty() {
         Err("shard selects zero cases".to_owned())
     } else {
-        Ok(())
-    }?;
+        Ok(cases)
+    }
+}
+
+struct Finish {
+    action: Operation,
+    write: Option<PathBuf>,
+    measurement: Measurement,
+}
+
+fn report(
+    finish: Finish,
+    cases: &[&Case],
+    baseline: Option<&ValidatedBaseline>,
+) -> Result<String, String> {
+    let Finish {
+        action,
+        write,
+        measurement,
+    } = finish;
     let Measurement {
         results,
         elapsed,
         mut output,
-    } = match action {
-        Operation::List => return Ok(list(&cases)),
-        Operation::Merge => Measurement::encode(merge(&cases, &options.receipts)?, Vec::new())?,
-        Operation::Run | Operation::Check | Operation::Benchmark => {
-            measure(action, &cases, &options.sources)?
-        }
-    };
-    if let Some(path) = &options.write {
+    } = measurement;
+    if let Some(path) = &write {
         std::fs::write(path, &output).map_err(|_| "receipt write failed".to_owned())?;
     }
     if !matches!(action, Operation::Check | Operation::Merge)
@@ -295,24 +350,33 @@ fn run_index(command: &str, args: &[String]) -> Result<String, String> {
     {
         Err(output)
     } else {
-        if let Some(reviewed) = &validated_baseline {
-            let ids: Vec<CaseId> = cases.iter().map(|case| case.id.clone()).collect();
-            let summary = reviewed
-                .check_selected(&ids, &results)
-                .map_err(|fault| baseline_failure(&output, &fault))?;
-            output.push_str("\n[baseline]\n");
-            output.push_str(
-                &toml::to_string(&summary).map_err(|_| "baseline summary encoding".to_owned())?,
-            );
+        if let Some(reviewed) = baseline {
+            output.push_str(&baseline_summary(reviewed, cases, &results, &output)?);
         }
         if action == Operation::Benchmark {
             benchmark(&mut output, elapsed)?;
         }
-        if let Some(path) = options.write {
+        if let Some(path) = write {
             std::fs::write(path, &output).map_err(|_| "receipt write failed".to_owned())?;
         }
         Ok(output)
     }
+}
+
+fn baseline_summary(
+    reviewed: &ValidatedBaseline,
+    cases: &[&Case],
+    results: &[CaseResult],
+    output: &str,
+) -> Result<String, String> {
+    let ids: Vec<CaseId> = cases.iter().map(|case| case.id.clone()).collect();
+    let summary = reviewed
+        .check_selected(&ids, results)
+        .map_err(|fault| baseline_failure(output, &fault))?;
+    Ok(format!(
+        "\n[baseline]\n{}",
+        toml::to_string(&summary).map_err(|_| "baseline summary encoding".to_owned())?
+    ))
 }
 
 fn require_selection(command: Operation, selection: &Selection) -> Result<(), String> {
@@ -381,13 +445,15 @@ fn shard_cases(path: &Path) -> Result<Vec<CaseResult>, String> {
 }
 
 fn in_selection_order(selected: &[&Case], mut results: Vec<CaseResult>) -> Vec<CaseResult> {
-    results.sort_by_key(|result| {
-        selected
-            .iter()
-            .position(|case| case.id == result.id)
-            .unwrap_or(usize::MAX)
-    });
+    results.sort_by_key(|result| selection_position(selected, result));
     results
+}
+
+fn selection_position(selected: &[&Case], result: &CaseResult) -> usize {
+    selected
+        .iter()
+        .position(|case| case.id == result.id)
+        .unwrap_or(usize::MAX)
 }
 
 fn list(cases: &[&Case]) -> String {
@@ -576,18 +642,8 @@ struct PlayedOptions {
     action: PlayedAction,
 }
 
-fn played_options(
-    rest: &[String],
-    row: &str,
-    first_cut: u64,
-    last_cut: u64,
-) -> Result<PlayedOptions, String> {
-    let mut sources = Sources {
-        native: std::env::var_os("SM_AUDIO_NATIVE")
-            .map(PathBuf::from)
-            .unwrap_or_default(),
-        ..Sources::default()
-    };
+fn played_options(rest: &[String], row: &str, cuts: [u64; 2]) -> Result<PlayedOptions, String> {
+    let mut sources = played_sources();
     let mut schedule = None;
     let mut census_path = None;
     let mut receipt = None;
@@ -609,30 +665,59 @@ fn played_options(
             }
         }
     }
-    if (!remainder.is_empty()
-        || [&sources.cache, &sources.rom, &sources.lock]
-            .iter()
-            .any(|path| path.as_os_str().is_empty()))
-        || ((schedule.is_some() || census_path.is_some())
-            && (row != lag_schedule::ROW
-                || first_cut != 0
-                || last_cut != lag_schedule::LAST
-                || (schedule.is_some() && census_path.is_some())))
+    if is_incomplete(remainder, &sources)
+        || is_misscheduled(schedule.as_ref(), census_path.as_ref(), row, cuts)
     {
         Err(USAGE.to_owned())
     } else {
-        let action = match (census_path, schedule, receipt) {
-            (Some(path), _, None) => Ok(PlayedAction::Census(path)),
-            (Some(_), _, Some(_)) => Err("--write requires playing the window".to_owned()),
-            (None, Some(path), destination) => Ok(PlayedAction::Scheduled {
-                path,
-                receipt: destination,
-            }),
-            (None, None, destination) => Ok(PlayedAction::Play {
-                receipt: destination,
-            }),
-        }?;
+        let action = played_action(census_path, schedule, receipt)?;
         Ok(PlayedOptions { sources, action })
+    }
+}
+
+fn played_sources() -> Sources {
+    Sources {
+        native: std::env::var_os("SM_AUDIO_NATIVE")
+            .map(PathBuf::from)
+            .unwrap_or_default(),
+        ..Sources::default()
+    }
+}
+
+fn is_misscheduled(
+    schedule: Option<&PathBuf>,
+    census_path: Option<&PathBuf>,
+    row: &str,
+    cuts: [u64; 2],
+) -> bool {
+    (schedule.is_some() || census_path.is_some())
+        && (row != lag_schedule::ROW
+            || cuts != [0, lag_schedule::LAST]
+            || (schedule.is_some() && census_path.is_some()))
+}
+
+fn is_incomplete(remainder: &[String], sources: &Sources) -> bool {
+    !remainder.is_empty()
+        || [&sources.cache, &sources.rom, &sources.lock]
+            .iter()
+            .any(|path| path.as_os_str().is_empty())
+}
+
+fn played_action(
+    census_path: Option<PathBuf>,
+    schedule: Option<PathBuf>,
+    receipt: Option<PathBuf>,
+) -> Result<PlayedAction, String> {
+    match (census_path, schedule, receipt) {
+        (Some(path), _, None) => Ok(PlayedAction::Census(path)),
+        (Some(_), _, Some(_)) => Err("--write requires playing the window".to_owned()),
+        (None, Some(path), destination) => Ok(PlayedAction::Scheduled {
+            path,
+            receipt: destination,
+        }),
+        (None, None, destination) => Ok(PlayedAction::Play {
+            receipt: destination,
+        }),
     }
 }
 
@@ -643,7 +728,7 @@ fn played(args: &[String]) -> Result<String, String> {
     let cut = |text: &String| text.parse::<u64>().map_err(|_| USAGE.to_owned());
     let first_cut = cut(start)?;
     let last_cut = cut(end)?;
-    let PlayedOptions { sources, action } = played_options(rest, row, first_cut, last_cut)?;
+    let PlayedOptions { sources, action } = played_options(rest, row, [first_cut, last_cut])?;
     match action {
         PlayedAction::Census(path) => {
             let census = lag_schedule::census(&sources)
