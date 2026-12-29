@@ -593,9 +593,12 @@ fn read_word_options(
     while let Some(option) = options.next() {
         match option.as_str() {
             "--word" => {
-                words.push(crate::lsnes::WramWord::parse(
-                    options.next().ok_or("--word OFFSET=VALUE")?,
-                )?);
+                words.push(
+                    options
+                        .next()
+                        .ok_or("--word OFFSET=VALUE")?
+                        .parse::<crate::lsnes::WramWord>()?,
+                );
                 Ok(())
             }
             other => Err(format!("unknown option {other}")),
