@@ -113,7 +113,6 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
     let front = extended(read, Place::new(BANK, 0xead7), 1, &mut contacts)?;
     let baby = read.record("Ceres Ridley baby");
     let babies = EnumMap::try_from_fn(|look| baby_figure(baby, look))?;
-    let tip = read.record("Ceres Ridley tail tip");
     let ordinary = RidleyArt {
         babies,
         wings: WingFigures {
@@ -125,12 +124,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
             tail_link(read, 0xdc97)?,
             tail_link(read, 0xdc9e)?,
         ]),
-        tips: maps(
-            tip,
-            (0..TIP_LOOKS)
-                .map(|look| tail_tip(tip, look))
-                .collect::<Result<Vec<SpriteFigure>, Refused>>()?,
-        )?,
+        tips: tail_tips(read)?,
         door: actor_figure(
             read.record("Ceres Ridley door"),
             &crate::actors::attached_ridley_door(rom)?,
@@ -153,6 +147,16 @@ fn tail_link(read: Reader<'_>, offset: u16) -> Result<SpriteFigure, Refused> {
         read.record("Ceres Ridley tail links"),
         Place::new(BANK, offset),
         1,
+    )
+}
+
+fn tail_tips(read: Reader<'_>) -> Result<[SpriteFigure; TIP_LOOKS], Refused> {
+    let tip = read.record("Ceres Ridley tail tip");
+    maps(
+        tip,
+        (0..TIP_LOOKS)
+            .map(|look| tail_tip(tip, look))
+            .collect::<Result<Vec<SpriteFigure>, Refused>>()?,
     )
 }
 
