@@ -365,29 +365,41 @@ fn no_control_exit((): ()) -> Exit {
     panic!("these controls have no declared exit");
 }
 
-fn title_exit(cue: timeline_title::Cue) -> Exit {
+const fn title_way_out(cue: timeline_title::Cue) -> Option<TitleStage> {
     match cue {
-        timeline_title::Cue::Exit(stage) => title_stage_exit(stage),
+        timeline_title::Cue::Exit(stage) => Some(stage),
         timeline_title::Cue::Load
         | timeline_title::Cue::Prepare
         | timeline_title::Cue::StartCountdown
-        | timeline_title::Cue::CountOrLeave => panic!("only a title way out hands on"),
+        | timeline_title::Cue::CountOrLeave => None,
     }
 }
 
-fn title_stage_exit(stage: TitleStage) -> Exit {
+fn title_exit(cue: timeline_title::Cue) -> Exit {
+    let way_out = title_way_out(cue);
+    assert_ne!(way_out, None, "only a title way out hands on");
+    title_stage_exit(way_out.expect("only a title way out hands on"))
+}
+
+const fn known_title_exit(stage: TitleStage) -> Option<Exit> {
     match stage {
-        TitleStage::DemoBegins => Exit::Demo,
-        TitleStage::FileSelectBegins => Exit::FileSelect,
-        TitleStage::OpeningPlays => Exit::Opening,
+        TitleStage::DemoBegins => Some(Exit::Demo),
+        TitleStage::FileSelectBegins => Some(Exit::FileSelect),
+        TitleStage::OpeningPlays => Some(Exit::Opening),
         TitleStage::Begun
         | TitleStage::Loading
         | TitleStage::SkipDimming
         | TitleStage::Preparing
         | TitleStage::Brightening
         | TitleStage::TitleScreen { .. }
-        | TitleStage::Leaving { .. } => panic!("unknown title exit {stage:?}"),
+        | TitleStage::Leaving { .. } => None,
     }
+}
+
+fn title_stage_exit(stage: TitleStage) -> Exit {
+    let known = known_title_exit(stage);
+    assert_ne!(known, None, "unknown title exit {stage:?}");
+    known.expect("unknown title exit")
 }
 
 impl Sample {
@@ -516,10 +528,10 @@ fn brighten_row() -> TimelineRow<()> {
     )
 }
 
-fn control_rows(program: Program) -> Vec<TimelineRow<()>> {
+fn listed_control_rows(program: Program) -> Option<Vec<TimelineRow<()>>> {
     let brighten = brighten_row();
     match program {
-        Program::PressControl => Vec::from([
+        Program::PressControl => Some(Vec::from([
             TimelineRow::Wait {
                 condition: TimelineWait::Press {
                     buttons: set_of([ControllerButton::A]),
@@ -528,25 +540,31 @@ fn control_rows(program: Program) -> Vec<TimelineRow<()>> {
                 then: TimelineContinuation::Here,
             },
             brighten,
-        ]),
-        Program::TrackControl => Vec::from([
+        ])),
+        Program::TrackControl => Some(Vec::from([
             TimelineRow::Music(Track::OpeningTheme.request(), TimelineContinuation::Here),
             TimelineRow::Wait {
                 condition: TimelineWait::Music(MusicWaiting::Ready),
                 then: TimelineContinuation::Here,
             },
             brighten,
-        ]),
-        Program::PhaseControl => Vec::from([
+        ])),
+        Program::PhaseControl => Some(Vec::from([
             TimelineRow::Phase {
                 when: TimelineWork::EveryCut,
                 phase: (),
                 then: TimelineContinuation::NextOpportunity,
             },
             brighten,
-        ]),
-        Program::Boot | Program::Title => panic!("expected a control program"),
+        ])),
+        Program::Boot | Program::Title => None,
     }
+}
+
+fn control_rows(program: Program) -> Vec<TimelineRow<()>> {
+    let rows = listed_control_rows(program);
+    assert_ne!(rows, None, "expected a control program");
+    rows.expect("expected a control program")
 }
 
 fn run_control(program: Program, state: TimelineState, work: &WorkEnd) -> TimelineReport<()> {
