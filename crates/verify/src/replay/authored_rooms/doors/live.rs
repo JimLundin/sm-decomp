@@ -104,8 +104,12 @@ impl Scenario {
             progress: next_progress,
             ..
         } = RoomAdmission::into_room(production).unwrap();
-        (*state, owners.video, owners.clock, owners.progress) =
-            (next, *next_video, next_clock, next_progress);
+        *state = next;
+        *owners = PassageOwners {
+            video: *next_video,
+            clock: next_clock,
+            progress: next_progress,
+        };
         played.room
     }
 
@@ -207,9 +211,10 @@ impl Scenario {
         let mut restored_owners = owners.clone();
         let output = self.step(state, owners);
         let restored_output = self.step(&mut restored, &mut restored_owners);
-        let same_output = output == restored_output;
-        let same_state = restored == *state && restored_owners == *owners;
-        assert!(same_output && same_state, "{message}");
+        assert!(
+            output == restored_output && restored.eq(state) && restored_owners.eq(owners),
+            "{message}"
+        );
     }
 }
 
