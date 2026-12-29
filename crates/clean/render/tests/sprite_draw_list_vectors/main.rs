@@ -653,6 +653,10 @@ fn check_write_outcomes(
     }
 }
 
+fn has_refused_pieces(outcome: &SpriteRequestOutcome) -> bool {
+    matches!(outcome, SpriteRequestOutcome::Admitted { refused, .. } if *refused != Pieces(0))
+}
+
 fn check_frame(vector: &FrameVector) {
     let rules = rules(vector.slots);
     let figures = figures(&vector.figures);
@@ -662,9 +666,7 @@ fn check_frame(vector: &FrameVector) {
     check_write_outcomes(requests.len(), &frame.writes, &frame.outcomes, &vector.id);
     check_writes(&vector.sprites, &frame.writes, rules.slots, &requests);
     assert_eq!(frame.outcomes, expected, "{}: request outcomes", vector.id);
-    let refused = expected.iter().any(|outcome| {
-        matches!(outcome, SpriteRequestOutcome::Admitted { refused, .. } if *refused != Pieces(0))
-    });
+    let refused = expected.iter().any(has_refused_pieces);
     assert_eq!(frame.refusal().is_some(), refused, "budget refusal");
     let hidden = frame
         .hidden
