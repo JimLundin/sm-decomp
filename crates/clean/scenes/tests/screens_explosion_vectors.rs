@@ -1476,10 +1476,9 @@ struct CarriedHealth {
     carried: Option<String>,
 }
 
-type Sprites = Vec<u16>;
-type Station = StationState<CarriedHealth, Sprites>;
-type Observation = StationObservation<CarriedHealth, Sprites>;
-type Refusal = Box<AdmissionRefused<CarriedHealth, Sprites>>;
+type Station = StationState<CarriedHealth, Vec<u16>>;
+type Observation = StationObservation<CarriedHealth, Vec<u16>>;
+type Refusal = Box<AdmissionRefused<CarriedHealth, Vec<u16>>>;
 
 const UNLISTED_PLACES: u8 = 8;
 const UNLISTED_HOLD: u16 = 1;
@@ -1514,7 +1513,7 @@ struct CarriedRow {
     subtitles: SubtitleChoice,
     health: CarriedHealth,
     palette: Option<Colour>,
-    sprites: Option<Sprites>,
+    sprites: Option<Vec<u16>>,
     effect_places: Option<u8>,
     places: Option<Vec<Place>>,
 }
@@ -1555,7 +1554,7 @@ struct EntryAfter {
     subtitles: Option<SubtitleChoice>,
     health: Option<CarriedHealth>,
     palette: Option<Colour>,
-    sprites: Option<Sprites>,
+    sprites: Option<Vec<u16>>,
     effect_places: Option<usize>,
     active_effects: Option<usize>,
     events: Option<Vec<String>>,
@@ -1578,7 +1577,7 @@ fn filled_palette(colour: Colour) -> Box<Palette> {
 }
 
 impl CarriedRow {
-    fn hand_on(&self) -> HandOn<CarriedHealth, Sprites> {
+    fn hand_on(&self) -> HandOn<CarriedHealth, Vec<u16>> {
         HandOn {
             health: self.health.clone(),
             subtitles: self.subtitles,
@@ -1610,7 +1609,7 @@ impl CarriedRow {
         }
     }
 
-    fn flight(&self) -> zebes::HandOn<CarriedHealth, Sprites> {
+    fn flight(&self) -> zebes::HandOn<CarriedHealth, Vec<u16>> {
         let carried = self.hand_on();
         zebes::HandOn {
             finished: FinishedPasses(self.finished),
@@ -2375,7 +2374,7 @@ fn every_restored_burst_vector_passes() {
 
 #[derive(Serialize, Deserialize)]
 struct SavedBurstTrack {
-    program: BurstProgram,
+    program: program::Program<clip::Clip<BurstShow>>,
     palette: PictureColours,
 }
 
@@ -2386,11 +2385,9 @@ fn burst_repeat(from: usize, times: u16) -> program::Step<clip::Clip<BurstShow>>
     }
 }
 
-type BurstProgram = program::Program<clip::Clip<BurstShow>>;
-
 struct MalformedBurst {
     case: String,
-    program: BurstProgram,
+    program: program::Program<clip::Clip<BurstShow>>,
     fault: SceneDataFault,
 }
 
