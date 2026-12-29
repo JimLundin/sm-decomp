@@ -495,36 +495,37 @@ fn measure(command: Operation, cases: &[&Case], sources: &Sources) -> Result<Mea
             .map(|case| replay::run(case, sources))
             .collect::<Vec<CaseResult>>()
     };
-    if command != Operation::Benchmark {
+    if command == Operation::Benchmark {
+        let warmup = run();
+        let warmup_receipt = receipt(&warmup)?;
+        let output = if warmup.iter().any(|result| !result.passed()) {
+            Err(warmup_receipt)
+        } else {
+            Ok(warmup_receipt)
+        }?;
+        let repetitions = (0..5)
+            .map(|_| verify::timing::measured(run))
+            .map(|measured| Repetition::checked(measured.result, measured.duration, &output))
+            .collect::<Result<Vec<Repetition>, String>>()?;
+        Ok(Measurement {
+            elapsed: repetitions
+                .iter()
+                .map(|repetition| repetition.micros)
+                .collect(),
+            results: repetitions
+                .into_iter()
+                .map(|repetition| repetition.results)
+                .next_back()
+                .unwrap_or_default(),
+            output,
+        })
+    } else {
         let verify::timing::Measured {
             result: results,
             duration,
         } = verify::timing::measured(run);
-        return Measurement::encode(results, Vec::from([duration.as_micros()]));
+        Measurement::encode(results, Vec::from([duration.as_micros()]))
     }
-    let warmup = run();
-    let warmup_receipt = receipt(&warmup)?;
-    let output = if warmup.iter().any(|result| !result.passed()) {
-        Err(warmup_receipt)
-    } else {
-        Ok(warmup_receipt)
-    }?;
-    let repetitions = (0..5)
-        .map(|_| verify::timing::measured(run))
-        .map(|measured| Repetition::checked(measured.result, measured.duration, &output))
-        .collect::<Result<Vec<Repetition>, String>>()?;
-    Ok(Measurement {
-        elapsed: repetitions
-            .iter()
-            .map(|repetition| repetition.micros)
-            .collect(),
-        results: repetitions
-            .into_iter()
-            .map(|repetition| repetition.results)
-            .next_back()
-            .unwrap_or_default(),
-        output,
-    })
 }
 
 struct Repetition {
