@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use game::intent::on_screen;
 use game::production::played::shaft::burst_picture;
 use game::state::video::NmiBatch;
@@ -24,6 +26,22 @@ fn smoke_origin(wram: &[u8]) -> Option<Pair<i32>> {
     })
 }
 
+const fn first_settings(high: u8) -> u8 {
+    high & 3
+}
+
+fn first_smoke(rom_path: &std::path::Path, origin: Pair<i32>) -> NmiBatch {
+    let rom = Rom::new(std::fs::read(rom_path).unwrap()).unwrap();
+    let content = import::content(&rom).unwrap().content;
+    let art = content.ceres.shaft_burst;
+    let mut batch = NmiBatch::default();
+    let picture = burst_picture(&art.smoke.first().expect("a smoke picture").sprites, origin);
+    batch
+        .draw_sprites(render::budget::Placing::Wrapping, &picture)
+        .unwrap();
+    batch
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn first_smoke_picture_matches_the_prepared_and_published_oam_prefix() {
@@ -36,14 +54,7 @@ fn first_smoke_picture_matches_the_prepared_and_published_oam_prefix() {
     let published = record(243);
     let origin = smoke_origin(&actor.wram).unwrap();
 
-    let rom = Rom::new(std::fs::read(path("SM_ROM")).unwrap()).unwrap();
-    let content = import::content(&rom).unwrap().content;
-    let art = content.ceres.shaft_burst;
-    let mut batch = NmiBatch::default();
-    let picture = burst_picture(&art.smoke.first().expect("a smoke picture").sprites, origin);
-    batch
-        .draw_sprites(render::budget::Placing::Wrapping, &picture)
-        .unwrap();
+    let batch = first_smoke(&path("SM_ROM"), origin);
     let first_sprite = batch.oam.low[0];
     let prefix = [
         first_sprite.x,
@@ -52,10 +63,19 @@ fn first_smoke_picture_matches_the_prepared_and_published_oam_prefix() {
         first_sprite.attributes,
     ];
     assert_eq!(batch.sprites.0, 1);
-    assert_eq!(prefix, actor.wram[0x0370..0x0374], "prepared OAM");
-    assert!(prefix.ne(&actor.oam[..4]), "publication is still waiting");
-    assert_eq!(prefix, published.oam[..4], "published OAM");
-    let high = batch.oam.high[0] & 3;
-    assert_eq!(high, actor.wram[0x0570] & 3, "prepared high OAM");
-    assert_eq!(high, published.oam[0x0200] & 3, "published high OAM");
+    assert_eq!(
+        Some(prefix.as_slice()),
+        actor.wram.get(0x0370..0x0374),
+        "prepared OAM"
+    );
+    assert!(
+        actor.oam.first_chunk().ne(&Some(&prefix)),
+        "publication is still waiting"
+    );
+    assert_eq!(Some(&prefix), published.oam.first_chunk(), "published OAM");
+    let high = Some(first_settings(batch.oam.high[0]));
+    let prepared = actor.wram.get(0x0570).copied();
+    assert_eq!(high, prepared.map(first_settings), "prepared high OAM");
+    let shown = published.oam.get(0x0200).copied();
+    assert_eq!(high, shown.map(first_settings), "published high OAM");
 }
