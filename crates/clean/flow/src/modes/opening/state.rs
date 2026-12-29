@@ -8,9 +8,8 @@ use crate::modes::hand_on::hand_on;
 use crate::modes::opening::report::OpeningCutRefusal;
 use crate::modes::scene::{Mode, ModeEnd};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub enum OpeningMusicPass {
-    #[default]
     AwaitingPass,
     Open,
     AwaitingDispatchEnd,
