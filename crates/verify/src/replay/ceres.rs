@@ -236,11 +236,7 @@ struct DoorObservation {
     ridley_draw: RidleyDraw,
 }
 
-fn read_presentation(
-    wram: &[u8],
-    slot: Slot,
-    variant: DoorVariant,
-) -> Result<DoorObservation, Outcome> {
+fn figure(spritemap: u16) -> Result<Option<Figure>, Outcome> {
     use FigureLook::{Ajar1, Ajar2, Ajar3, Closed, Open};
     let left = |look| {
         Some(Figure {
@@ -254,7 +250,7 @@ fn read_presentation(
             look,
         })
     };
-    let figure = match word(wram, slot, source::ENEMY_SPRITEMAP)? {
+    match spritemap {
         0x804D => Ok(None),
         0xF95F => Ok(left(Closed)),
         0xF989 => Ok(left(Ajar1)),
@@ -269,7 +265,15 @@ fn read_presentation(
         0xFACE => Ok(left(FigureLook::Side)),
         0xFB2F => Ok(right(FigureLook::Side)),
         _ => Err(unsupported("Ceres figure observation")),
-    }?;
+    }
+}
+
+fn read_presentation(
+    wram: &[u8],
+    slot: Slot,
+    variant: DoorVariant,
+) -> Result<DoorObservation, Outcome> {
+    let figure = figure(word(wram, slot, source::ENEMY_SPRITEMAP)?)?;
     let properties = word(wram, slot, source::ENEMY_PROPERTIES)?;
     Ok(DoorObservation {
         presentation: Presentation {

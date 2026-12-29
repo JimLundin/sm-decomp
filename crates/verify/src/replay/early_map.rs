@@ -173,19 +173,7 @@ impl Expectations {
             x: types::fixed(Wrapping(x), sub_x),
             y: types::fixed(Wrapping(y), sub_y),
         };
-        let explore_hex = each.explored.as_bytes();
-        if explore_hex.len() == 512 {
-            Ok(())
-        } else {
-            Err(data_failure(Some(cut), "early Map explored extent"))
-        }?;
-        let (chunks, _) = explore_hex.as_chunks::<2>();
-        let explored = chunks
-            .iter()
-            .copied()
-            .map(hex_byte)
-            .collect::<Option<Vec<u8>>>()
-            .ok_or_else(|| data_failure(Some(cut), "early Map bitmap encoding"))?;
+        let explored = explored_bytes(each.explored.as_bytes(), cut)?;
         let mapped = Vec::from(map_observations(
             position,
             explored,
@@ -208,6 +196,21 @@ impl Expectations {
             replies: 0,
         })
     }
+}
+
+fn explored_bytes(explore_hex: &[u8], cut: u64) -> Result<Vec<u8>, Outcome> {
+    if explore_hex.len() == 512 {
+        Ok(())
+    } else {
+        Err(data_failure(Some(cut), "early Map explored extent"))
+    }?;
+    let (chunks, _) = explore_hex.as_chunks::<2>();
+    chunks
+        .iter()
+        .copied()
+        .map(hex_byte)
+        .collect::<Option<Vec<u8>>>()
+        .ok_or_else(|| data_failure(Some(cut), "early Map bitmap encoding"))
 }
 
 fn map_observations(

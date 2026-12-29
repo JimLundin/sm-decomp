@@ -26,14 +26,11 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
         .ok_or_else(|| data_failure(None, "flashback first comparison"))?;
     let cuts = first..=case.end.cut_inclusive;
     let lock = super::read_lock(sources)?;
-    let records = handoff.before(
-        &intro_sources::SegmentStart {
-            row: case.row.clone(),
-            cut: first,
-        },
-        sources,
-        &lock,
-    )?;
+    let start = intro_sources::SegmentStart {
+        row: case.row.clone(),
+        cut: first,
+    };
+    let records = handoff.before(&start, sources, &lock)?;
     let image = super::cartridge::open(&sources.rom)?;
     let rom = image.lorom();
     let art = super::cartridge::from_rom(&image)?.scenes.flashback;
@@ -41,42 +38,43 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     let native = expected::Expectations::new(rom)?;
     let mut expected = Vec::new();
     intro_sources::visit(records, segments, cuts.clone(), |cut, prior, current| {
-        let phase = if cut == first {
-            inputs::CutPhase::Setup
-        } else {
-            inputs::CutPhase::Ongoing
-        };
-        let timing = inputs::timing(prior, current, cut, phase)?;
+        let timing = inputs::timing(prior, current, cut, cut_phase(cut, first))?;
         let record = native.read_record(prior, current, cut)?;
-        stimuli.read(
-            prior,
-            current,
-            inputs::CutReading {
-                cut,
-                timing,
-                reached: record.reached,
-            },
-        )?;
+        let reading = inputs::CutReading {
+            cut,
+            timing,
+            reached: record.reached,
+        };
+        stimuli.read(prior, current, reading)?;
         expected.push(record.observations);
         Ok(())
     })?;
+    Ok(readers::AdmittedCase {
+        production: flashback_production(art)?,
+        inputs: readers::InputReader::Flashback(stimuli),
+        expected: readers::ExpectedReader::RecordedCuts(readers::CutTape::new(first, expected)),
+        actual: readers::ActualReader::Flashback,
+        schedule: cuts.collect(),
+    })
+}
 
-    let production = Production::admit_scene(
+const fn cut_phase(cut: u64, first: u64) -> inputs::CutPhase {
+    if cut == first {
+        inputs::CutPhase::Setup
+    } else {
+        inputs::CutPhase::Ongoing
+    }
+}
+
+fn flashback_production(art: data::assets::flashback::Scene) -> Result<Production, Outcome> {
+    Production::admit_scene(
         ModeState::Intro(IntroState::Flashback(Box::new(
             EncounterState::before_encounter(RoomBackgroundY(0)),
         ))),
         SceneContent::Flashback(Box::new(art)),
         Rules::default(),
     )
-    .map_err(|_| data_failure(None, "flashback production admission"))?;
-
-    Ok(readers::AdmittedCase {
-        production,
-        inputs: readers::InputReader::Flashback(stimuli),
-        expected: readers::ExpectedReader::RecordedCuts(readers::CutTape::new(first, expected)),
-        actual: readers::ActualReader::Flashback,
-        schedule: cuts.collect(),
-    })
+    .map_err(|_| data_failure(None, "flashback production admission"))
 }
 
 pub(crate) fn actual(
@@ -240,32 +238,16 @@ fn an_observed_actor_turn_survives_a_held_input_clock() -> Result<(), Outcome> {
 #[ignore = "pinned record cache and player ROM"]
 fn flashback_checkpoint_is_bound_to_its_imported_shows() {
     use game::production::AdmissionFault;
-    use scenes::flashback::{Brain, BrainPhase, FlashBeats, PriorHits};
     use types::program::{At, Cursor, Frames, Step, StepIndex, clip};
 
     let sources = super::played::tests::sources();
     let rom = super::cartridge::open(&sources.rom).unwrap();
     let mut art = super::cartridge::from_rom(&rom).unwrap().scenes.flashback;
-    let admit = |cursor, scene_art: &data::assets::flashback::Scene| {
-        let mut state = EncounterState::before_encounter(RoomBackgroundY(0));
-        state.brain = Some(Brain {
-            phase: BrainPhase::Endures {
-                hits: PriorHits::NONE,
-            },
-            flash: FlashBeats::NONE,
-            breath: cursor,
-        });
-        Production::admit_scene(
-            ModeState::Intro(IntroState::Flashback(Box::new(state))),
-            SceneContent::Flashback(Box::new(scene_art.clone())),
-            Rules::default(),
-        )
-    };
     let shown = Cursor {
         at: At::On(StepIndex(0)),
         ..clip::START
     };
-    let current = admit(shown, &art).unwrap();
+    let current = admit_breath(shown, &art).unwrap();
     let saved = current.save().unwrap();
     assert_eq!(current.restore_from(&saved).unwrap(), current);
     let control = StepIndex(art.scene.brain.steps().len() - 1);
@@ -280,15 +262,38 @@ fn flashback_checkpoint_is_bound_to_its_imported_shows() {
             ..shown
         },
     ] {
-        assert_eq!(admit(invalid, &art), Err(AdmissionFault::WrongScope));
+        assert_eq!(admit_breath(invalid, &art), Err(AdmissionFault::WrongScope));
     }
     let Step::Show { hold, .. } = &mut art.scene.brain.steps_mut()[0] else {
         panic!("missing opening breath")
     };
     *hold = Frames::new(hold.get() + 1).unwrap();
-    let changed = admit(shown, &art).unwrap();
+    let changed = admit_breath(shown, &art).unwrap();
     assert_eq!(
         changed.restore_from(&saved),
         Err(AdmissionFault::ContentChanged)
     );
+}
+
+#[cfg(test)]
+fn admit_breath(
+    breath: types::program::Cursor,
+    art: &data::assets::flashback::Scene,
+) -> Result<Production, game::production::AdmissionFault> {
+    use scenes::flashback::{Brain, BrainPhase, FlashBeats, PriorHits};
+    let state = EncounterState {
+        brain: Some(Brain {
+            phase: BrainPhase::Endures {
+                hits: PriorHits::NONE,
+            },
+            flash: FlashBeats::NONE,
+            breath,
+        }),
+        ..EncounterState::before_encounter(RoomBackgroundY(0))
+    };
+    Production::admit_scene(
+        ModeState::Intro(IntroState::Flashback(Box::new(state))),
+        SceneContent::Flashback(Box::new(art.clone())),
+        Rules::default(),
+    )
 }
