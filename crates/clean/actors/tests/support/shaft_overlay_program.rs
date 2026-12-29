@@ -439,7 +439,7 @@ fn step(
             let actual = turn(row, live, trace);
             let replay = turn(row, &mut restored, trace);
             assert_eq!(actual, replay);
-            assert_eq!(*live, restored);
+            assert_eq!(live, &restored);
             Some(actual)
         }
     }
