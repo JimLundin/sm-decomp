@@ -95,12 +95,12 @@ impl Cartridge {
         location: (types::Area, types::StationId),
     ) -> Result<crate::production::played::save_snapshot::Capture, Fault> {
         let selected = self.started().ok_or(Fault::FileUnstarted)?;
-        if self.state.active.is_none() || self.state.pending != PendingAction::Idle {
-            return Err(Fault::CartridgeReceipt);
+        if self.state.active.is_some() && self.state.pending == PendingAction::Idle {
+            crate::production::played::save_snapshot::capture(selected, room, location)
+                .ok_or(Fault::CartridgeReceipt)
+        } else {
+            Err(Fault::CartridgeReceipt)
         }
-        let capture = crate::production::played::save_snapshot::capture(selected, room, location)
-            .ok_or(Fault::CartridgeReceipt)?;
-        Ok(capture)
     }
 
     pub fn frame_end(
@@ -165,7 +165,7 @@ const fn ahead_of_screen(before: &State) -> Option<FrameOfWork> {
     }
 }
 
-const fn reports_at_its_end(state: &State) -> bool {
+const fn is_reporting_menu(state: &State) -> bool {
     if let State::Screens(screens) = state
         && let Screen::FileSelect(file) = &screens.screen
     {
@@ -312,7 +312,7 @@ impl State {
         frame: &CartridgeFrame<'_>,
         answers: &LiveAnswers<'_>,
     ) -> Result<Option<FrameOfWork>, Fault> {
-        if reports_at_its_end(self) {
+        if is_reporting_menu(self) {
             let mut ahead = self.clone();
             let ending = FrameInput {
                 work: scenes::menu::FrameEnd::OneFinished(frame.in_flight),

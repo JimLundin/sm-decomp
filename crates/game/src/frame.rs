@@ -538,7 +538,7 @@ fn validate_scene(
             &Some(ModeState::Intro(IntroState::Playback(phase))),
             Some(SceneContent::Playback(playback)),
         ) => {
-            if playback.accepts_phase(phase) {
+            if playback.can_accept_phase(phase) {
                 Ok(())
             } else {
                 Err(AdmissionFault::Playback)
@@ -558,7 +558,7 @@ fn validate_scene(
             Some(ModeState::Intro(IntroState::Discovery(state))),
             Some(SceneContent::Discovery(art)),
         ) => {
-            if art.accepts_state(state) {
+            if art.can_accept_state(state) {
                 Ok(())
             } else {
                 Err(AdmissionFault::WrongScope)

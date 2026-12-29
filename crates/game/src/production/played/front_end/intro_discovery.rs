@@ -44,7 +44,7 @@ impl DiscoveryRoom {
     }
 
     pub(super) fn can_accept_playback(&self, pad: &playback::Content) -> bool {
-        pad.accepts_phase(self.playback.phase())
+        pad.can_accept_phase(self.playback.phase())
     }
 
     pub(super) fn start(

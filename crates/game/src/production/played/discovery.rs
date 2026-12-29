@@ -43,7 +43,7 @@ impl Discovery {
     }
 
     #[must_use]
-    pub fn accepts_state(&self, state: &DiscoveryState) -> bool {
+    pub fn can_accept_state(&self, state: &DiscoveryState) -> bool {
         self.scene().accepts_state(state)
     }
 

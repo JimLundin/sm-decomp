@@ -24,7 +24,7 @@ pub(crate) fn check_receiving(
     };
     let clock = production.world().frame_clock.ok_or_else(missing)?;
     let video = production.video().ok_or_else(missing)?;
-    if !run.loading()
+    if !run.is_loading()
         || word(current, 0x0998)? != 6
         || super::zebes::destination(word(current, 0xd914)?) != Some(flight.flow.destination())
         || clock.finished_frames != word(current, 0x05b6)?

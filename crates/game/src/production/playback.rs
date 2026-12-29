@@ -23,7 +23,7 @@ pub struct Playback {
 }
 
 impl Content {
-    pub(in crate::production) fn accepts_phase(&self, phase: ScenePhase) -> bool {
+    pub(in crate::production) fn can_accept_phase(&self, phase: ScenePhase) -> bool {
         self.0.accepts_phase(phase)
     }
 

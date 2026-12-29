@@ -1976,7 +1976,7 @@ name = "played-file-choice-waits-for-finished-cut"
 rule = "save-files/ChoiceRecorded"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/cartridge.rs"
-before = '''        if reports_at_its_end(self) {'''
+before = '''        if is_reporting_menu(self) {'''
 after = '''        if false {'''
 case = "any-power-on/0-432"
 
@@ -1985,8 +1985,8 @@ name = "played-intro-flight-waits-until-shown"
 rule = "screens-intro/IntroEnds"
 responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
-before = "if intro.intro.stage != scenes::intro::state::IntroStage::Done {"
-after = "if intro.intro.stage != scenes::intro::state::IntroStage::Done || intro.intro.brightness == render::light::ScreenLight::BLACK {"
+before = "if intro.intro.stage == scenes::intro::state::IntroStage::Done {"
+after = "if intro.intro.stage == scenes::intro::state::IntroStage::Done && intro.intro.brightness != render::light::ScreenLight::BLACK {"
 case = "any-intro-6012/1-1532"
 
 [[fault]]

@@ -49,10 +49,11 @@ pub enum Fault {
 impl Journey {
     #[must_use]
     pub fn after_intro(intro: &super::intro::State) -> Option<Self> {
-        if intro.intro.stage != scenes::intro::state::IntroStage::Done {
-            return None;
+        if intro.intro.stage == scenes::intro::state::IntroStage::Done {
+            Some(Self::start())
+        } else {
+            None
         }
-        Some(Self::start())
     }
 
     #[must_use]

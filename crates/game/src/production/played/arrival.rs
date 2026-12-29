@@ -320,10 +320,9 @@ impl super::State {
             room_video
                 .queue_objects(&ObjectUpload::ShaftOverlay(overlay))
                 .ok_or(Fault::ArrivalGraphics)?;
-            room_video.publish_room(None, display).map(|_| ())
-        } else {
-            Ok(())
+            let _ = room_video.publish_room(None, display)?;
         }
+        Ok(())
     }
 }
 
