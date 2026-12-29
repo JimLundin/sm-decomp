@@ -203,7 +203,7 @@ impl Admission {
         })
     }
     fn check_track(self, track: &TrackState, graph: &TrackContent) -> Result<(), Inadmissible> {
-        if !self.has_timbre(track.timbre) || !is_positioned(&track.position, graph) {
+        if !self.has_timbre(track.timbre) || !is_positioned(track.position, graph) {
             Err(Inadmissible::SavedSong)
         } else {
             Ok(())
@@ -285,10 +285,10 @@ const fn is_placed(
         | MusicEvent::EchoSpace { .. } => true,
     }
 }
-fn is_positioned(position: &TrackPosition, graph: &TrackContent) -> bool {
+fn is_positioned(position: TrackPosition, graph: &TrackContent) -> bool {
     match position {
         TrackPosition::Root { .. } => graph.event_at(position).is_some(),
-        &TrackPosition::Repeated {
+        TrackPosition::Repeated {
             phrase,
             continuation,
             remaining,
