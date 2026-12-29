@@ -25,6 +25,16 @@ struct PassageOwners {
     video: RoomVideo,
 }
 
+impl PassageOwners {
+    fn starting(clock: frame::State) -> Self {
+        Self {
+            video: RoomVideo::default(),
+            clock,
+            progress: Progress::default(),
+        }
+    }
+}
+
 impl Scenario {
     fn fresh(&self) -> played::State {
         let content = self.admitted.content();
@@ -140,25 +150,10 @@ impl Scenario {
     }
 
     fn observe(&self, case: &DoorCase, state: &mut played::State, expected: &Transition) {
-        let mut owners = PassageOwners {
-            video: RoomVideo::default(),
-            clock: self.clock,
-            progress: Progress::default(),
-        };
+        let mut owners = PassageOwners::starting(self.clock);
         let output = self.step(state, &mut owners);
-        let movement = output.movement.unwrap();
-        let reached = Vec::from_iter(
-            movement
-                .reached_touches()
-                .filter(|touch| touch.way == types::Way::Move(Heading::Right))
-                .map(|touch| [touch.cell.x, touch.cell.y])
-                .filter(|&point| is_watched_point(case, point)),
-        );
-        assert_eq!(
-            reached, expected.reached,
-            "played {} reach order",
-            expected.approach
-        );
+        let touches: Vec<types::Touch> = output.movement.unwrap().reached_touches().collect();
+        case.check_reach(&touches, expected);
         match expected.doorway {
             None => assert_eq!(state.passage.doors, Doors::Play),
             Some(exit) => {
@@ -166,10 +161,7 @@ impl Scenario {
 
                 let turns = self.until_placement(state, &mut owners, 0);
                 assert_ne!(turns, 1024, "played passage did not offer placement");
-                let before = PlacementOrigin {
-                    seen: state.camera.seen(),
-                    view: state.camera.position(),
-                };
+                let before = PlacementOrigin::of(state);
                 self.same_turn(
                     state,
                     &mut owners,
@@ -181,14 +173,14 @@ impl Scenario {
                     &mut owners,
                     "restored turn continues from the placed body",
                 );
-                let moved = state.samus.movement.position;
-                let ahead = match expected.travel.unwrap() {
-                    Heading::Left => moved.x.cmp(&wanted.x),
-                    Heading::Right => wanted.x.cmp(&moved.x),
-                    Heading::Up => moved.y.cmp(&wanted.y),
-                    Heading::Down => wanted.y.cmp(&moved.y),
-                };
-                assert_eq!(ahead, core::cmp::Ordering::Less);
+                assert_eq!(
+                    super::ahead(
+                        expected.travel.unwrap(),
+                        wanted,
+                        state.samus.movement.position
+                    ),
+                    core::cmp::Ordering::Less
+                );
             }
         }
     }
@@ -237,6 +229,15 @@ struct PlacementOrigin {
     view: types::Position,
 }
 
+impl PlacementOrigin {
+    fn of(state: &played::State) -> Self {
+        Self {
+            seen: state.camera.seen(),
+            view: state.camera.position(),
+        }
+    }
+}
+
 impl DoorCase {
     fn content(&self, seed: played::Content, redirect: Option<&Redirect>) -> played::Content {
         let rooms = self.rooms(seed.rooms, redirect);
@@ -245,6 +246,21 @@ impl DoorCase {
             rooms,
             ..seed
         }
+    }
+
+    fn check_reach(&self, touches: &[types::Touch], expected: &Transition) {
+        let reached = Vec::from_iter(
+            touches
+                .iter()
+                .filter(|touch| touch.way == types::Way::Move(Heading::Right))
+                .map(|touch| [touch.cell.x, touch.cell.y])
+                .filter(|&point| is_watched_point(self, point)),
+        );
+        assert_eq!(
+            reached, expected.reached,
+            "played {} reach order",
+            expected.approach
+        );
     }
 
     fn check_placement(
@@ -265,27 +281,7 @@ impl DoorCase {
             }
         };
         assert_eq!([view.x.pixel().0, view.y.pixel().0], expected_view);
-        let seen = live.camera.seen();
-        assert_eq!(
-            Pair {
-                x: seen.x.pixel(),
-                y: seen.y.pixel()
-            },
-            Pair {
-                x: wanted.x.pixel(),
-                y: wanted.y.pixel()
-            }
-        );
-        assert_eq!(
-            Pair {
-                x: seen.x.sub(),
-                y: seen.y.sub()
-            },
-            Pair {
-                x: before.seen.x.sub(),
-                y: before.seen.y.sub()
-            }
-        );
+        check_seen(live.camera.seen(), wanted, before.seen);
         let index = self
             .arrivals
             .iter()
@@ -301,6 +297,29 @@ impl DoorCase {
         );
         wanted
     }
+}
+
+fn check_seen(seen: types::Position, wanted: types::Position, before: types::Position) {
+    assert_eq!(
+        Pair {
+            x: seen.x.pixel(),
+            y: seen.y.pixel()
+        },
+        Pair {
+            x: wanted.x.pixel(),
+            y: wanted.y.pixel()
+        }
+    );
+    assert_eq!(
+        Pair {
+            x: seen.x.sub(),
+            y: seen.y.sub()
+        },
+        Pair {
+            x: before.x.sub(),
+            y: before.y.sub()
+        }
+    );
 }
 
 fn is_watched_point(case: &DoorCase, point: [u16; 2]) -> bool {
@@ -336,14 +355,7 @@ fn passing() -> played::passage::Passing {
 pub(crate) fn run(case: &DoorCase) {
     let (mut seed, clock, content, rules, seed_input, hud) = crate::replay::played::authored_play();
     seed.station.actors.leave();
-    assert_eq!(seed.station.actors.vents().next(), None);
-    assert_eq!(seed.station.actors.warning(), None);
-    assert_eq!(
-        seed.arrival.room_preparation(),
-        types::RoomPreparation::Ready
-    );
-    assert_eq!(seed.station.escape_shaft, None);
-    assert_eq!(seed.station.actors.last_ridley(), None);
+    assert_quiet_arrival(&seed);
     let passage = seed.passage;
     let source = played::State {
         passage: played::passage::State {
@@ -376,6 +388,17 @@ pub(crate) fn run(case: &DoorCase) {
         .stage
         .iter()
         .fold(start, |progress, stage| progress.stage(case, stage));
+}
+
+fn assert_quiet_arrival(seed: &played::State) {
+    assert_eq!(seed.station.actors.vents().next(), None);
+    assert_eq!(seed.station.actors.warning(), None);
+    assert_eq!(
+        seed.arrival.room_preparation(),
+        types::RoomPreparation::Ready
+    );
+    assert_eq!(seed.station.escape_shaft, None);
+    assert_eq!(seed.station.actors.last_ridley(), None);
 }
 
 struct LiveProgress {
