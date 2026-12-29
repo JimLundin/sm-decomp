@@ -73,7 +73,7 @@ struct Shape {
     form: ShapeForm,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Deserialize)]
 #[serde(untagged, deny_unknown_fields)]
 enum ShapeForm {
     Surface { depths: [u8; 16], factor: u16 },
@@ -336,6 +336,27 @@ fn place(
     }
 }
 
+impl Terrain {
+    /// The last shape the case declares for a slot.
+    fn shape_at(&self, slot: usize) -> Option<level::slope::Shape> {
+        self.shapes
+            .iter()
+            .rev()
+            .find(|shape| usize::from(shape.key) == slot)
+            .map(|shape| slope_shape(shape.form))
+    }
+}
+
+fn slope_shape(form: ShapeForm) -> level::slope::Shape {
+    match form {
+        ShapeForm::Surface { depths, factor } => level::slope::Shape::Surface(Surface {
+            tops: depths,
+            factor,
+        }),
+        ShapeForm::Square { square } => level::slope::Shape::Square(Square { quarters: square }),
+    }
+}
+
 fn load(case: &Terrain, assets: &data::assets::Content) -> Result<passage::Room, played::Fault> {
     let [width, height] = case.size;
     let mut rooms = assets.rooms.clone();
@@ -352,18 +373,9 @@ fn load(case: &Terrain, assets: &data::assets::Content) -> Result<passage::Room,
         .unwrap()
         .checked_add(1)
         .unwrap();
-    let mut shapes = Vec::from_iter(std::iter::repeat_n(blank, slots));
-    for shape in &case.shapes {
-        shapes[usize::from(shape.key)] = match shape.form {
-            ShapeForm::Surface { depths, factor } => level::slope::Shape::Surface(Surface {
-                tops: depths,
-                factor,
-            }),
-            ShapeForm::Square { square } => {
-                level::slope::Shape::Square(Square { quarters: square })
-            }
-        };
-    }
+    let shapes: Vec<level::slope::Shape> = (0..slots)
+        .map(|slot| case.shape_at(slot).unwrap_or(blank))
+        .collect();
 
     let stride = usize::from(room.size.blocks_across());
     for placement in &case.cells {
