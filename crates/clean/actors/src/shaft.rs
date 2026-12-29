@@ -79,7 +79,13 @@ pub struct ShaftDrawViews {
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct ActorPictures {
     pub overlay: Option<FigureRequest>,
-    pub vents: Vec<(Slot, SpriteDrawRequest)>,
+    pub vents: Vec<VentPicture>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct VentPicture {
+    pub slot: Slot,
+    pub request: SpriteDrawRequest,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -159,7 +165,10 @@ impl ActorPictures {
         for visit in mounted {
             let vent = actors.mounted_vent_mut(visit.slot)?;
             let request = visit.vent_picture(vent, drawing);
-            vents.extend(request.map(|pending| (visit.slot, pending)));
+            vents.extend(request.map(|pending| VentPicture {
+                slot: visit.slot,
+                request: pending,
+            }));
         }
         Some(Self {
             overlay: picture,

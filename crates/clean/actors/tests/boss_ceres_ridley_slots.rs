@@ -44,7 +44,7 @@ use actors::shaft::overlay::{
 };
 use actors::shaft::picture::{DrawView, FigureId, PreScrollView, RoomPoint};
 use actors::shaft::rotation::{ShaftRotation, ShaftRotationMode, TiltDirection};
-use actors::shaft::{ActorPictures, ShaftDrawViews, ShownOverlay, VentDrawing};
+use actors::shaft::{ActorPictures, ShaftDrawViews, ShownOverlay, VentDrawing, VentPicture};
 use actors::slots::Slot;
 use actors::vent::figures::VentDrawStyle;
 use actors::vent::puff::VentFacing;
@@ -1338,11 +1338,11 @@ fn check_mounted_pictures(mut actors: StationActors, content: &VentContent) {
             },
         )
         .unwrap();
-        let [(at, picture)] = pictures
+        let [VentPicture { slot: at, request }] = pictures
             .vents
             .as_array::<1>()
             .expect("one visible mounted vent");
-        assert_eq!((*at, picture.place.x), (slot(4), 201));
+        assert_eq!((*at, request.place.x), (slot(4), 201));
         check_vent_clocks(&mut placed_actors, refresh);
     }
 }
