@@ -878,12 +878,13 @@ mod convert {
             (Some(_), None) => Ok(Some(selection)),
             (Some(_), Some(given)) => Ok(Some(given)),
         }?;
-        Ok(match observed {
-            same if same == expected_controls => None,
-            different => Some(format!(
+        Ok(if observed == expected_controls {
+            None
+        } else {
+            Some(format!(
                 "selection after the controls: expected {expected_controls:?}, got \
-                 {different:?}"
-            )),
+                 {observed:?}"
+            ))
         })
     }
 
@@ -896,13 +897,32 @@ mod convert {
             };
             let mut problems = play_frames(self, &mut hud, pictures)?;
             let after = current_countdown(&self.after)?;
-            match hud.countdown {
-                same if same == after => (),
-                different => problems.push(format!(
-                    "countdown after: expected {after:?}, got {different:?}"
-                )),
-            }
+            problems.extend(countdown_after_problem(after, hud.countdown));
             Ok(problems)
+        }
+    }
+
+    fn countdown_after_problem(after: Countdown, actual: Countdown) -> Option<String> {
+        if actual == after {
+            None
+        } else {
+            Some(format!(
+                "countdown after: expected {after:?}, got {actual:?}"
+            ))
+        }
+    }
+
+    fn frame_problem(
+        index: usize,
+        expected: Option<&StepOutputs>,
+        played: Option<&StepOutputs>,
+    ) -> Option<String> {
+        if played == expected {
+            None
+        } else {
+            Some(format!(
+                "frame {index}: expected {expected:?}, got {played:?}"
+            ))
         }
     }
 
@@ -958,12 +978,7 @@ mod convert {
             };
             status = status_after(played.as_ref());
             let expected = frame_outputs(frame)?;
-            match played {
-                same if same == expected => (),
-                different => problems.push(format!(
-                    "frame {index}: expected {expected:?}, got {different:?}"
-                )),
-            }
+            problems.extend(frame_problem(index, expected.as_ref(), played.as_ref()));
         }
         if status != case.expected {
             problems.push(format!("expected {:?}, got {status:?}", case.expected));
@@ -1172,7 +1187,6 @@ mod convert {
         observed: &vector_file::NonEmpty<StartupObservedIn>,
         pictures: &HudPictures,
     ) -> Result<Vec<String>, String> {
-        let mut problems = Vec::new();
         let setup = observed
             .iter()
             .find(|record| record.held_through.is_some())
@@ -1180,28 +1194,46 @@ mod convert {
         check_order(observed)?;
         let model = setup_from_record(setup, pictures)?;
         let recorded = setup.recorded(&model.grid)?;
-        if model != recorded {
-            problems.extend(
-                differences(&recorded, &model, &[], &[])
-                    .into_iter()
-                    .map(|problem| format!("{}: {problem}", setup.id)),
-            );
-        }
-        problems.extend(colours_problem(setup, &model.grid));
-        for play in observed
+        let setup_differences = if model == recorded {
+            Vec::new()
+        } else {
+            differences(&recorded, &model, &[], &[])
+                .into_iter()
+                .map(|problem| format!("{}: {problem}", setup.id))
+                .collect()
+        };
+        let colours = colours_problem(setup, &model.grid);
+        let plays = observed
             .iter()
             .filter(|record| record.held_through.is_none())
-        {
-            match setup.held_through {
-                Some(held) if held == play.before => (),
-                Some(_) | None => problems.push(format!(
-                    "{}: doesn't begin where the setup is held to",
-                    play.id
-                )),
-            }
-            problems.extend(carried_problem(setup, play, &model.grid)?);
+            .map(|play| play_problems(setup, play, &model.grid))
+            .collect::<Result<Vec<Vec<String>>, String>>()?;
+        Ok(setup_differences
+            .into_iter()
+            .chain(colours)
+            .chain(plays.into_iter().flatten())
+            .collect())
+    }
+
+    fn play_problems(
+        setup: &StartupObservedIn,
+        play: &StartupObservedIn,
+        grid: &HudGrid,
+    ) -> Result<Vec<String>, String> {
+        let held = held_problem(setup, play);
+        let carried = carried_problem(setup, play, grid)?;
+        Ok(held.into_iter().chain(carried).collect())
+    }
+
+    fn held_problem(setup: &StartupObservedIn, play: &StartupObservedIn) -> Option<String> {
+        if setup.held_through == Some(play.before) {
+            None
+        } else {
+            Some(format!(
+                "{}: doesn't begin where the setup is held to",
+                play.id
+            ))
         }
-        Ok(problems)
     }
 
     fn colours_problem(setup: &StartupObservedIn, grid: &HudGrid) -> Option<String> {
@@ -1222,14 +1254,19 @@ mod convert {
         play: &StartupObservedIn,
         grid: &HudGrid,
     ) -> Result<Option<String>, String> {
-        let mut carried = setup.recorded(grid)?;
-        carried.explored = cell_set(&play.explored)?;
-        Ok(match play.recorded(grid)? {
-            matching if matching == carried => None,
-            _ => Some(format!(
+        let recorded = setup.recorded(grid)?;
+        let carried = HudState {
+            explored: cell_set(&play.explored)?,
+            ..recorded
+        };
+        let played = play.recorded(grid)?;
+        Ok(if played == carried {
+            None
+        } else {
+            Some(format!(
                 "{}: the setup's State isn't carried into play",
                 play.id
-            )),
+            ))
         })
     }
 
@@ -1300,13 +1337,7 @@ mod convert {
             moved_by,
             countdown: CountdownInputs {
                 runs,
-                start: frame
-                    .start
-                    .map(|[minutes, seconds]| {
-                        StartTime::new(minutes, seconds)
-                            .ok_or_else(|| format!("no start at {minutes}:{seconds}"))
-                    })
-                    .transpose()?,
+                start: frame.start.map(start_time).transpose()?,
                 finished: FinishedFrames(frame.finished.unwrap_or(0)),
             },
             ..common
@@ -1321,6 +1352,10 @@ mod convert {
                 picture: outputs.countdown.picture,
             }))
         }
+    }
+
+    fn start_time([minutes, seconds]: [u8; 2]) -> Result<StartTime, String> {
+        StartTime::new(minutes, seconds).ok_or_else(|| format!("no start at {minutes}:{seconds}"))
     }
 
     fn passage_step(hud: &mut HudState, frame: &CountdownFrameIn) -> Result<StepOutputs, String> {
@@ -1446,9 +1481,8 @@ mod convert {
             colours: laid.colours.number(),
             draw: laid.draw,
         });
-        match laid {
-            same if same.as_ref() == expected => (),
-            different => problems.push(format!("expected {expected:?}, got {different:?}")),
+        if laid.as_ref() != expected {
+            problems.push(format!("expected {expected:?}, got {laid:?}"));
         }
         Ok(problems)
     }
@@ -2152,6 +2186,23 @@ mod convert {
         actual_events: &[HudEvent],
     ) -> Vec<String> {
         let mut problems = grid_differences(&expected.grid, &actual.grid);
+        push_state_differences(&mut problems, expected, actual);
+        if expected.explored != actual.explored {
+            problems.push(format!(
+                "explored: expected {:?}, got {:?}",
+                cell_list(&expected.explored),
+                cell_list(&actual.explored)
+            ));
+        }
+        if expected_events != actual_events {
+            problems.push(format!(
+                "events: expected {expected_events:?}, got {actual_events:?}"
+            ));
+        }
+        problems
+    }
+
+    fn push_state_differences(problems: &mut Vec<String>, expected: &HudState, actual: &HudState) {
         if expected.countdown != actual.countdown {
             problems.push(format!(
                 "countdown: expected {:?}, got {:?}",
@@ -2176,35 +2227,24 @@ mod convert {
                 expected.mini_map, actual.mini_map
             ));
         }
-        if expected.explored != actual.explored {
-            problems.push(format!(
-                "explored: expected {:?}, got {:?}",
-                cell_list(&expected.explored),
-                cell_list(&actual.explored)
-            ));
-        }
-        if expected_events != actual_events {
-            problems.push(format!(
-                "events: expected {expected_events:?}, got {actual_events:?}"
-            ));
-        }
-        problems
     }
 
     fn grid_differences(expected: &HudGrid, actual: &HudGrid) -> Vec<String> {
         hud_cells()
             .into_iter()
             .filter(|&at| expected.get(at) != actual.get(at))
-            .map(|at| {
-                format!(
-                    "cell {},{}: expected {:?}, got {:?}",
-                    at.x,
-                    at.y,
-                    expected.get(at),
-                    actual.get(at)
-                )
-            })
+            .map(|at| cell_difference(at, expected, actual))
             .collect()
+    }
+
+    fn cell_difference(at: Place, expected: &HudGrid, actual: &HudGrid) -> String {
+        format!(
+            "cell {},{}: expected {:?}, got {:?}",
+            at.x,
+            at.y,
+            expected.get(at),
+            actual.get(at)
+        )
     }
 
     fn hud_cells() -> Vec<Place> {
@@ -2798,28 +2838,30 @@ fn every_item_controls_case_passes() {
 #[test]
 fn every_bound_item_controls_case_passes() {
     let file = load().unwrap();
-    let _ = vector_file::for_each_case(file.bound_items, |case| {
-        let sample = ControllerSample {
-            held: case.held.into_iter().collect(),
-            pressed: case.pressed.into_iter().collect(),
-        };
-        let mut bindings = default_controls();
-        for (control, binding) in case.bindings {
-            bindings[control] = binding;
-        }
-        let expected = match (case.select, case.cancel, case.refused) {
-            (Some(select), Some(cancel), None) => Ok((select, cancel)),
-            (None, None, Some(control)) => Err(control),
-            _ => panic!("{}: give both item requests or a refusal", case.id),
-        };
-        assert_eq!(
-            bound_item_controls(&sample, &bindings),
-            expected,
-            "{}",
-            case.id
-        );
-    })
-    .expect("the vector suite contains cases");
+    let _ = vector_file::for_each_case(file.bound_items, check_bound_items)
+        .expect("the vector suite contains cases");
+}
+
+fn check_bound_items(case: shape::BoundItemsIn) {
+    let sample = ControllerSample {
+        held: case.held.into_iter().collect(),
+        pressed: case.pressed.into_iter().collect(),
+    };
+    let mut bindings = default_controls();
+    for (control, binding) in case.bindings {
+        bindings[control] = binding;
+    }
+    let expected = match (case.select, case.cancel, case.refused) {
+        (Some(select), Some(cancel), None) => Ok((select, cancel)),
+        (None, None, Some(control)) => Err(control),
+        _ => panic!("{}: give both item requests or a refusal", case.id),
+    };
+    assert_eq!(
+        bound_item_controls(&sample, &bindings),
+        expected,
+        "{}",
+        case.id
+    );
 }
 
 #[test]
