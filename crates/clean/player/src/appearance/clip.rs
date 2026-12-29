@@ -104,7 +104,7 @@ impl ShownFrames {
     }
 
     #[must_use]
-    pub const fn before_the_run_down(self) -> Frames {
+    pub const fn before_run_down(self) -> Frames {
         Frames(self.get().saturating_add(1))
     }
 }

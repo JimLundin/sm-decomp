@@ -168,7 +168,7 @@ impl State {
             last_draw: self.last_draw_jump,
         };
         history.draw(jump);
-        self.movement.jump_held = history.jump_held;
+        self.movement.hold_jump(history.jump_held);
         self.last_draw_jump = history.last_draw;
     }
 
@@ -320,7 +320,7 @@ impl PlayerReport {
         self.figure = self
             .appearance
             .reach_elevator(Some(reach), self.figure, content)?;
-        samus.pose = self.figure.pose;
+        samus.adopt_pose(self.figure.pose);
         Ok(())
     }
 

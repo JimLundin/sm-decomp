@@ -259,7 +259,7 @@ impl Samus {
         let stride = self.run.stride(moves, (self.pose.facing, self.vertical), t);
         let speed = self.run.speed + self.run.dash;
         let heading = self.moving_to(moves).heading();
-        let by = if stride == Stride::SpeedAndDash {
+        let by = if stride == Stride::SpeedWithDash {
             speed
         } else {
             self.run.dash

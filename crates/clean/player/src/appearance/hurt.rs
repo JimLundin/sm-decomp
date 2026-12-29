@@ -61,7 +61,7 @@ pub(crate) fn pulse(
     inputs: &Inputs,
     colours: &PulseColours,
 ) -> Result<Pulse, Unrecognized> {
-    if count.pulsing() {
+    if count.is_pulsing() {
         pulsing(count, observed, inputs, colours)
     } else {
         Ok(Pulse::held(count))
@@ -110,7 +110,7 @@ pub(crate) struct AppearanceDraw {
 
 #[must_use]
 pub(crate) fn drawn(count: HurtCount, kept: WholeEnergy, energy: WholeEnergy) -> AppearanceDraw {
-    let next_count = if energy < kept && !count.pulsing() {
+    let next_count = if energy < kept && !count.is_pulsing() {
         HurtCount::STRUCK
     } else {
         count

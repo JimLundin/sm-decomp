@@ -205,18 +205,20 @@ fn subsets(of: u16) -> impl Iterator<Item = u16> {
     (0..=of).filter(move |b| b & !of == 0)
 }
 
-fn row_tests(r: &Row) -> Vec<&[Test]> {
+fn row_tests(r: &Row) -> Vec<Test> {
     core::iter::once(r.needs)
         .chain(r.beats_unless.iter().flat_map(|c| c.unless.iter().copied()))
+        .flatten()
+        .copied()
         .collect()
 }
 
 fn pads(s: &Situation) -> Vec<PadProbe> {
-    let tests = s.rows.iter().chain([&s.last]).flat_map(row_tests);
+    let tests: Vec<Test> = s.rows.iter().chain([&s.last]).flat_map(row_tests).collect();
     let PadProbe {
         held: Buttons(held),
         pressed: Buttons(pressed),
-    } = tests.map(named).fold(PadProbe::default(), PadProbe::union);
+    } = named(&tests);
     let up_down = UP.union(DOWN);
     subsets(held | pressed)
         .filter(|&subset| Buttons(subset).intersection(up_down) != up_down)
