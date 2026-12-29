@@ -162,9 +162,10 @@ impl BackgroundReplay {
         }
         if cut >= trace.tiles_from {
             let span = 0x4800..0x5000;
-            let matches =
-                self.video.memory.vram.as_slice().get(span.clone()) == record.vram.get(span);
-            assert!(matches, "shaft backdrop layout at {cut}");
+            assert!(
+                self.video.memory.vram.as_slice().get(span.clone()) == record.vram.get(span),
+                "shaft backdrop layout at {cut}"
+            );
         }
     }
 }
