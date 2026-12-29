@@ -16,7 +16,7 @@ pub struct UnknownPose(pub Pose);
 pub(crate) fn classify(pose: Pose) -> Result<&'static Situation, UnknownPose> {
     CLASSES
         .iter()
-        .find(|c| c.poses.contains(pose))
+        .find(|c| c.poses.has_pose(pose))
         .map(|c| c.is)
         .ok_or(UnknownPose(pose))
 }

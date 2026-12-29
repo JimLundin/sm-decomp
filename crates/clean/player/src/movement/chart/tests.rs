@@ -118,7 +118,7 @@ fn a_specific_situation_takes_precedence_over_the_general_one() {
         (screen, RowId::RightHeld),
         (diagonal_turn, RowId::AnyButtonHeld),
     ] {
-        let matching = CLASSES.iter().filter(|class| class.poses.contains(pose));
+        let matching = CLASSES.iter().filter(|class| class.poses.has_pose(pose));
         assert_eq!(matching.count(), 2);
         let selected = classify(pose).unwrap();
         assert_eq!(selected.rows[0].id, first_row);

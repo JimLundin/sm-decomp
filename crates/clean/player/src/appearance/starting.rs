@@ -119,7 +119,7 @@ pub(crate) fn start(
 }
 
 fn start_of(from: Pose, takes: Pose) -> Start {
-    let Some(row) = rows_for(takes).find(|row| row.from.contains(from)) else {
+    let Some(row) = rows_for(takes).find(|row| row.from.has_pose(from)) else {
         return Start::At(Step::FIRST);
     };
     row.starts
@@ -130,7 +130,7 @@ pub(crate) fn possible_starts(pose: Pose) -> impl Iterator<Item = Start> {
 }
 
 fn rows_for(pose: Pose) -> impl Iterator<Item = &'static Row> {
-    TABLE.iter().filter(move |row| row.takes.contains(pose))
+    TABLE.iter().filter(move |row| row.takes.has_pose(pose))
 }
 
 fn hand_over_slowdown(inputs: &Inputs) -> ClipSlowdown {

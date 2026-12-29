@@ -36,7 +36,7 @@ pub(super) struct TouchdownOpportunities {
 }
 
 fn touchdown_sounds(prior_action: Action, sprite: Sprite, cue: Option<CueId>) -> Vec<EffectOffer> {
-    let ended = if prior_action.spins() {
+    let ended = if prior_action.is_spin() {
         Some(match (prior_action, sprite) {
             (Action::Spinning, Sprite::ScrewAttack) => EffectOffer::usual(CueId::ScrewAttackEnded),
             _ => EffectOffer::new(CueId::SpinEnded, EffectOccasion::Touchdown),

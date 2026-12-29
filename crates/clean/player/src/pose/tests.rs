@@ -101,7 +101,8 @@ fn a_part_holds_any_member_the_listed_ones_or_all_the_others() {
         Aim::DownForward,
         Aim::Down,
     ];
-    let held = |part: Part<Aim>| Vec::from_iter(aims.into_iter().filter(|&aim| part.holds(aim)));
+    let held =
+        |part: Part<Aim>| Vec::from_iter(aims.into_iter().filter(|&aim| part.is_allowed(aim)));
     assert_eq!(held(Part::Any), aims);
     assert_eq!(held(Part::OneOf(listed)), [Aim::Up, Aim::Down]);
     assert_eq!(
@@ -118,7 +119,7 @@ fn a_set_holds_the_poses_whose_every_part_it_holds() {
     };
     let held = every_pose()
         .into_iter()
-        .filter(|&pose| crouched_aiming_up.contains(pose));
+        .filter(|&pose| crouched_aiming_up.has_pose(pose));
     for pose in held.clone() {
         assert_eq!(
             (pose.body, pose.action, pose.aim),
@@ -129,7 +130,7 @@ fn a_set_holds_the_poses_whose_every_part_it_holds() {
     assert_eq!(
         every_pose()
             .into_iter()
-            .find(|&pose| !PoseSet::ANY.contains(pose)),
+            .find(|&pose| !PoseSet::ANY.has_pose(pose)),
         None
     );
 }

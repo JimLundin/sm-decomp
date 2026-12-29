@@ -85,9 +85,8 @@ pub(crate) fn spin_start(inputs: &Inputs) -> Option<EffectOffer> {
     {
         None
     } else {
-        let already_spinning = from.pose.action.spins();
         let rule = spin_rule(inputs.items.spin());
-        if !matches!(rule.start, StartPolicy::EveryEntry) && already_spinning
+        if !matches!(rule.start, StartPolicy::EveryEntry) && from.pose.action.is_spin()
             || matches!(rule.start, StartPolicy::FreshOutsideCinematics)
                 && inputs.activities.contains(Activity::Cinematic)
         {
@@ -104,7 +103,7 @@ pub const fn at_the_door(
     shoot_held: ButtonHold,
     charge: Charge,
 ) -> Option<EffectOffer> {
-    if figure_after.pose.action.spins() {
+    if figure_after.pose.action.is_spin() {
         Some(EffectOffer::usual(CueId::SpinEnded))
     } else if matches!(shoot_held, ButtonHold::Released) && charge.frames() < Charge::QUIET_BELOW {
         Some(EffectOffer::usual(CueId::SamusSilence))
@@ -115,7 +114,7 @@ pub const fn at_the_door(
 
 #[must_use]
 pub const fn spin_end(kept: Action, current: Action) -> Option<EffectOffer> {
-    if kept.spins() && !current.spins() {
+    if kept.is_spin() && !current.is_spin() {
         Some(EffectOffer::usual(CueId::SpinEnded))
     } else {
         None
