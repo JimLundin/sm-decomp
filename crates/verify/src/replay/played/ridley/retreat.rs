@@ -190,7 +190,11 @@ fn room_colours(
         expected.push(field(visible_bytes(slots, native)));
         actual.push(field(visible_bytes(
             slots,
-            &played.iter().map(|word| word.0).collect::<Vec<u16>>(),
+            &played
+                .iter()
+                .copied()
+                .map(game::state::video::CgramWord::bits)
+                .collect::<Vec<u16>>(),
         )));
     }
     Ok(())
