@@ -148,7 +148,7 @@ impl Outcome {
     const fn expected(self) -> Result<DryColourReset, Unrecognized> {
         match self {
             Self::Refused => Ok(DryColourReset::Refused),
-            Self::Unrecognized => Err(Unrecognized),
+            Self::Unrecognized => Err(Unrecognized::Unreadable),
         }
     }
 }
@@ -322,7 +322,7 @@ fn play_frame(kept: Kept, frame: &AppearanceFrame, library: &Library) -> ColourF
 fn applications(outputs: &FrameOutputs) -> usize {
     match outputs.dry_colours {
         Some(Ok(DryColourReset::Applied)) => 1,
-        Some(Ok(DryColourReset::Refused) | Err(Unrecognized)) | None => 0,
+        Some(Ok(DryColourReset::Refused) | Err(Unrecognized::Unreadable)) | None => 0,
     }
 }
 
