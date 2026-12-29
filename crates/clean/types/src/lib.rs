@@ -42,7 +42,7 @@ const PIXEL_BITS: u32 = 16;
 const BYTE: u32 = 8;
 
 pub trait Parts {
-    fn words(self) -> (u16, u16);
+    fn words(self) -> [u16; 2];
     fn pixel(self) -> Px;
     fn sub(self) -> u16;
     fn to_8_8(self) -> Px;
@@ -52,20 +52,20 @@ pub trait Parts {
 }
 
 impl Parts for Fixed {
-    fn words(self) -> (u16, u16) {
+    fn words(self) -> [u16; 2] {
         let [a, b, c, d] = self.0.to_be_bytes();
-        (u16::from_be_bytes([a, b]), u16::from_be_bytes([c, d]))
+        [u16::from_be_bytes([a, b]), u16::from_be_bytes([c, d])]
     }
     fn pixel(self) -> Px {
-        let (pixel, _) = self.words();
+        let [pixel, _] = self.words();
         Wrapping(pixel)
     }
     fn sub(self) -> u16 {
-        let (_, sub) = self.words();
+        let [_, sub] = self.words();
         sub
     }
     fn to_8_8(self) -> Px {
-        let (pixel, sub) = self.words();
+        let [pixel, sub] = self.words();
         Wrapping(pixel << BYTE | sub >> BYTE)
     }
     fn with_sub(self, sub: u16) -> Fixed {
@@ -143,11 +143,11 @@ impl Pair<Px> {
 
 impl<T: Copy> Pair<T> {
     #[must_use]
-    pub const fn along(self, h: Heading) -> (T, T) {
+    pub const fn along(self, h: Heading) -> [T; 2] {
         if h.vertical() {
-            (self.y, self.x)
+            [self.y, self.x]
         } else {
-            (self.x, self.y)
+            [self.x, self.y]
         }
     }
 
@@ -594,7 +594,7 @@ impl<K: Enum> Default for Set<K> {
 
 impl<K: Enum> Clone for Set<K> {
     fn clone(&self) -> Self {
-        Self(EnumMap::from_fn(|member| self.0[member]))
+        Self(EnumMap::from_fn(|member| self.membership(member)))
     }
 }
 
@@ -620,7 +620,7 @@ impl<K: Enum> Set<K> {
 
     #[must_use]
     pub fn contains(&self, member: K) -> bool {
-        self.0[member] == Membership::Present
+        self.membership(member) == Membership::Present
     }
 
     #[must_use]

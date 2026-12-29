@@ -268,8 +268,8 @@ impl Cut {
             .drawings
             .iter()
             .find(|drawing| drawing.art == Art::Ring(path))?;
-        let (x, fraction_x) = ring.position.x.words();
-        let (y, fraction_y) = ring.position.y.words();
+        let [x, fraction_x] = ring.position.x.words();
+        let [y, fraction_y] = ring.position.y.words();
         assert_eq!((drawing.at.x.0, drawing.at.y.0), (x, y));
         Some(RingObservation {
             step: step_of(ring.clip),

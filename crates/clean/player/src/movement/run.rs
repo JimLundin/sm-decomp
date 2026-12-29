@@ -310,7 +310,7 @@ impl Run {
     }
 
     fn grow_dash(&mut self, cap: Fixed, r: &MovementRules) {
-        let ((p, s), (cp, cs)) = (self.dash.words(), cap.words());
+        let [[p, s], [cp, cs]] = [self.dash.words(), cap.words()];
         self.dash = if is_part_below(p, cp) || is_part_below(s, cs) {
             self.dash + r.dash_gain
         } else {

@@ -3311,7 +3311,7 @@ fn caller_memory_preserves_complete_wrapping_values() {
         }
         .value(),
     );
-    assert_eq!(negative_fraction.0.words(), (0xFFFF, 0xC000));
+    assert_eq!(negative_fraction.0.words(), [0xFFFF, 0xC000]);
 }
 
 #[test]

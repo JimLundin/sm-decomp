@@ -158,7 +158,7 @@ fn map(buttons: &ControlMapNames) -> ControlBindings {
 }
 
 fn split(f: Fixed) -> [u16; 2] {
-    f.words().into()
+    f.words()
 }
 
 fn position_words(p: Position) -> [u16; 4] {

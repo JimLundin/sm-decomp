@@ -344,8 +344,8 @@ fn expected_draw(
 ) -> Option<SpriteDraw> {
     let content = which.content(scene)?;
     let motion = placed?;
-    let (x, _) = motion.position.x.words();
-    let (y, _) = motion.position.y.words();
+    let [x, _] = motion.position.x.words();
+    let [y, _] = motion.position.y.words();
     Some(SpriteDraw {
         picture: content.picture,
         palette: content.palette,

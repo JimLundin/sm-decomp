@@ -2,6 +2,7 @@ pub mod clip;
 
 use core::fmt::Debug;
 use core::num;
+use core::ops::ControlFlow;
 use std::collections::BTreeSet;
 
 use serde::de::DeserializeOwned;
@@ -216,28 +217,43 @@ struct Walk {
 
 impl Walk {
     fn run(cursor: Cursor, mut take: impl FnMut(StepIndex, &mut Self) -> Went) -> Option<Cursor> {
-        if let Some(hold) = cursor.hold.less_one() {
-            return Some(Cursor { hold, ..cursor });
-        }
-        let mut at = match cursor.at {
-            At::Before(step) => step,
-            At::On(step) => step.next(),
-        };
-        let mut walk = Self {
-            counter: cursor.counter,
-            reached: BTreeSet::new(),
-        };
-        while walk.reached.insert(Visit {
-            step: at,
-            counter: walk.counter,
-        }) {
-            match take(at, &mut walk) {
-                Went::To(next) => at = next,
-                Went::Holds(stands, hold) => return Some(walk.standing(stands, hold)),
-                Went::Ends => break,
+        match cursor.hold.less_one() {
+            Some(hold) => Some(Cursor { hold, ..cursor }),
+            None => {
+                let start = match cursor.at {
+                    At::Before(step) => step,
+                    At::On(step) => step.next(),
+                };
+                let mut walk = Self {
+                    counter: cursor.counter,
+                    reached: BTreeSet::new(),
+                };
+                core::iter::repeat(())
+                    .try_fold(start, |at, ()| walk.visit(at, &mut take))
+                    .break_value()
+                    .flatten()
             }
         }
-        None
+    }
+
+    fn visit(
+        &mut self,
+        at: StepIndex,
+        take: &mut dyn FnMut(StepIndex, &mut Self) -> Went,
+    ) -> ControlFlow<Option<Cursor>, StepIndex> {
+        let first = self.reached.insert(Visit {
+            step: at,
+            counter: self.counter,
+        });
+        if first {
+            match take(at, self) {
+                Went::To(next) => ControlFlow::Continue(next),
+                Went::Holds(stands, hold) => ControlFlow::Break(Some(self.standing(stands, hold))),
+                Went::Ends => ControlFlow::Break(None),
+            }
+        } else {
+            ControlFlow::Break(None)
+        }
     }
 
     const fn standing(&self, at: At, hold: Frames) -> Cursor {

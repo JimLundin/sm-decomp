@@ -210,8 +210,8 @@ impl Bounds {
     }
 
     pub const fn axis(self, heading: Heading, dist: Fixed, probe: Probe) -> Axis {
-        let (from, across) = self.at.along(heading);
-        let (ra, rc) = self.r.along(heading);
+        let [from, across] = self.at.along(heading);
+        let [ra, rc] = self.r.along(heading);
         let way = if matches!(probe, Probe::Walk | Probe::Move) {
             Way::Move(heading)
         } else {
@@ -293,8 +293,8 @@ impl Axis {
     }
 
     fn enemy(&self, e: Hitbox) -> Option<Moved> {
-        let (ea, _) = e.centre.along(self.heading);
-        let (era, _) = e.radius.along(self.heading);
+        let [ea, _] = e.centre.along(self.heading);
+        let [era, _] = e.radius.along(self.heading);
         let gap = self.ahead(ea) - era - self.ra;
         let push = if is_positive_heading(self.heading) {
             self.from.sub() | self.dist.sub()
