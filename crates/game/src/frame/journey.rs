@@ -272,7 +272,7 @@ impl Production {
         let actions = pad
             .movement_actions(controls)
             .map_err(ProductionFault::UnrecognizedBinding)?;
-        let buttons = hud::bound_item_controls(&pad, controls)
+        let (select, cancel) = hud::bound_item_controls(&pad, controls)
             .map_err(ProductionFault::UnrecognizedBinding)?;
         let clock = self.state.frame_clock.ok_or(wrong)?;
         let progress = self.state.progress.as_ref().ok_or(wrong)?;
@@ -280,7 +280,7 @@ impl Production {
         Ok(StationTurn {
             inputs,
             hud: HudFrame {
-                buttons,
+                buttons: super::played::ItemButtons { select, cancel },
                 stock_at_start: HudFrame::stock_at_start(progress),
                 map_collected: HudFrame::map_collected(progress, room.passage.room.area),
                 countdown: CountdownRuns::MaintainCountdown,

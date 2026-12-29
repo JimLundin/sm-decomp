@@ -481,7 +481,7 @@ pub(super) fn advance_room(
             let name = data::assets::world::rooms::name(room_id).ok_or_else(missing)?;
             let [stock, _] = crate::exact::save_files::gear_words(&equipped);
             let ordinary = room
-                .ordinary_hud((StatusBarStock(stock), RoomName(name.to_owned())))
+                .ordinary_hud(StatusBarStock(stock), RoomName(name.to_owned()))
                 .ok_or_else(missing)?;
             let published_light = video.published_light();
             room.blackout = Some(

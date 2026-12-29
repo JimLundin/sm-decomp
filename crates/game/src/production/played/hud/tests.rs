@@ -59,7 +59,7 @@ fn the_doors_read_the_countdown_started_by_the_hud() {
         countdown_start: StartTime::new(1, 0),
         ..seed
     };
-    let (hud, _) = played
+    let hud = played
         .hud_frame(
             super::HudTurn {
                 clock: clock(),
@@ -70,7 +70,8 @@ fn the_doors_read_the_countdown_started_by_the_hud() {
             &content(),
             &rules(),
         )
-        .unwrap();
+        .unwrap()
+        .state;
     assert_eq!(
         timer_activity(State { hud, ..played }),
         types::Membership::Present

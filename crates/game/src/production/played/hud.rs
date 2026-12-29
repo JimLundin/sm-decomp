@@ -10,8 +10,14 @@ use hud::{
 use types::{Pair, Parts};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ItemButtons {
+    pub select: SelectButton,
+    pub cancel: CancelButton,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HudFrame {
-    pub buttons: (SelectButton, CancelButton),
+    pub buttons: ItemButtons,
     pub stock_at_start: StockAtStart,
     pub map_collected: hud::AreaMap,
     pub countdown: CountdownRuns,
@@ -66,7 +72,7 @@ impl super::State {
         turn: HudTurn,
         content: &Content,
         rules: &Rules,
-    ) -> Result<(hud::HudState, FrameOutputs), Fault> {
+    ) -> Result<play::HudSample, Fault> {
         let hud_content = hud::HudContent {
             look: hud::HudLook {
                 rules: &rules.hud,
@@ -81,7 +87,10 @@ impl super::State {
         if let Some(input) = unproduced(turn.hud.stock_at_start, &outputs) {
             return Err(Fault::HudInput(input));
         }
-        Ok((hud_state, outputs))
+        Ok(play::HudSample {
+            state: hud_state,
+            outputs,
+        })
     }
 
     #[must_use]
@@ -111,7 +120,8 @@ impl super::State {
     #[must_use]
     pub fn ordinary_hud(
         &self,
-        (stock, room): (scenes::blackout::StatusBarStock, scenes::blackout::RoomName),
+        stock: scenes::blackout::StatusBarStock,
+        room: scenes::blackout::RoomName,
     ) -> Option<scenes::blackout::OrdinaryHudInputs> {
         let at = self.samus.movement.position;
         Some(scenes::blackout::OrdinaryHudInputs {
@@ -173,7 +183,7 @@ fn hud_inputs(
             },
     }: HudTurn,
 ) -> FrameInputs {
-    let (select, cancel) = hud.buttons;
+    let ItemButtons { select, cancel } = hud.buttons;
     let Wrapping(x) = after_moves.x.pixel();
     let Wrapping(y) = after_moves.y.pixel();
     FrameInputs {

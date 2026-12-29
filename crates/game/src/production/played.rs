@@ -40,7 +40,7 @@ pub use crate::exact::encode::display::{FrontScrollSink, RoomDisplay};
 pub use crate::exact::encode::room::shaft::ShaftBackground;
 pub use crate::exact::encode::sprites::RidleyBodySink;
 pub use crate::production::systems::shaft_picture::ShaftPictureSink;
-pub use hud::{HudFrame, UnproducedInput};
+pub use hud::{HudFrame, ItemButtons, UnproducedInput};
 
 #[derive(Clone, Copy, Debug)]
 pub struct PictureSinks {
