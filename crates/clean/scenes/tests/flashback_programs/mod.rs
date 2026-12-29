@@ -63,10 +63,7 @@ impl BurstImage {
     }
 }
 
-fn looping<T: Row>(
-    rows: impl IntoIterator<Item = Step<Clip<T>>>,
-    loops_to: usize,
-) -> Program<Clip<T>> {
+fn looping<T: Row>(rows: Vec<Step<Clip<T>>>, loops_to: usize) -> Program<Clip<T>> {
     Program(
         rows.into_iter()
             .chain([Step::Goto(StepIndex(loops_to))])
@@ -77,7 +74,8 @@ fn looping<T: Row>(
 fn burst_program(rows: Vec<ShowRow<BurstImage>>) -> Program<Clip<Option<ClipImage>>> {
     looping(
         rows.into_iter()
-            .map(|row| show(row.image.image(), row.hold)),
+            .map(|row| show(row.image.image(), row.hold))
+            .collect(),
         0,
     )
 }
@@ -87,17 +85,23 @@ impl PicturePrograms {
         EncounterContent {
             normal_palette: normal_palette(),
             brain: looping(
-                self.brain.into_iter().map(|row| show(row.image, row.hold)),
+                self.brain
+                    .into_iter()
+                    .map(|row| show(row.image, row.hold))
+                    .collect(),
                 0,
             ),
             ring: looping(
-                self.ring.into_iter().map(
-                    |RingRow {
-                         image,
-                         hold,
-                         motion,
-                     }| show(RingLook { image, motion }, hold),
-                ),
+                self.ring
+                    .into_iter()
+                    .map(
+                        |RingRow {
+                             image,
+                             hold,
+                             motion,
+                         }| show(RingLook { image, motion }, hold),
+                    )
+                    .collect(),
                 self.first_moving,
             ),
             small_burst: burst_program(self.small),
@@ -121,17 +125,19 @@ pub(crate) fn reference_content() -> EncounterContent {
         looping(
             (1..=6)
                 .map(move |image| show(Some(ClipImage(image)), hold(frames)))
-                .chain([show(None, hold(16))]),
+                .chain([show(None, hold(16))])
+                .collect(),
             0,
         )
     };
     EncounterContent {
         normal_palette: normal_palette(),
-        brain: looping(breath, 0),
+        brain: looping(breath.into(), 0),
         ring: looping(
             form.into_iter()
                 .chain(move_ring)
-                .map(|look| show(look, hold(10))),
+                .map(|look| show(look, hold(10)))
+                .collect(),
             first_moving,
         ),
         small_burst: burst(3),

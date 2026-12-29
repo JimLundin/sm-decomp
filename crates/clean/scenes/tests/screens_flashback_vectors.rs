@@ -603,14 +603,9 @@ impl Playback {
         Self { state, effects }
     }
 
-    fn batch<'a>(
-        self,
-        steps: impl IntoIterator<Item = &'a InputsDoc>,
-        rules: Rules,
-        content: &EncounterContent,
-    ) -> Self {
+    fn batch(self, steps: &[InputsDoc], rules: Rules, content: &EncounterContent) -> Self {
         steps
-            .into_iter()
+            .iter()
             .fold(self, |run, inputs| run.step(rules, inputs, content))
     }
 }
@@ -750,7 +745,11 @@ fn check(vector: &Vector, content: &EncounterContent) -> Result<(), String> {
     };
     let empty = InputsDoc::default();
     match (&vector.steps, &vector.inputs) {
-        (Some(steps), None) => played(vector, initial.batch(steps, rules, content), content),
+        (Some(steps), None) => played(
+            vector,
+            initial.batch(&Vec::from_iter(steps.iter().cloned()), rules, content),
+            content,
+        ),
         (None, inputs) => played(
             vector,
             initial.step(rules, inputs.as_ref().unwrap_or(&empty), content),
