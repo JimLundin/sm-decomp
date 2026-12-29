@@ -765,24 +765,29 @@ impl State {
         self.samus.drawn_in_passage(&drawn);
         self.apply_passage_view(room_video, content, (&exports, passing.timing, sinks));
         let taken = self.publish_passage(
-            (
+            passage::PassageHandoff {
                 room_video,
                 progress,
-                PassageVideo {
+                video: PassageVideo {
                     shaft_background: passing.admitted.shaft_background,
                     enemy_tiles: passing.admitted.enemy_tiles,
                     display: sinks.display,
                 },
-            ),
+                content,
+                owners: &mut owners,
+            },
             exports.room_load(),
-            (content, &mut owners),
         )?;
         Self::queue_ridley_ribs(room_video, &enemies, content)?;
         let ridley_placed = taken.as_ref().and_then(|turn| turn.placed.ridley.clone());
         self.quake = self.passage_quake(
-            enemies.quake,
-            (taken.as_ref(), ridley_placed.as_ref()),
-            (content, rules),
+            QuakeTurn {
+                quake: enemies.quake,
+                loaded: taken.as_ref(),
+                ridley: ridley_placed.as_ref(),
+            },
+            content,
+            rules,
         );
         let shaft_overlay_placement = taken
             .as_ref()
@@ -877,9 +882,13 @@ impl State {
 
     fn passage_quake(
         &mut self,
-        mut quake: effects::quake::State,
-        (loaded, ridley): (Option<&passage::Taken>, Option<&RidleyPlacing>),
-        (content, rules): (&Content, &Rules),
+        QuakeTurn {
+            mut quake,
+            loaded,
+            ridley,
+        }: QuakeTurn<'_>,
+        content: &Content,
+        rules: &Rules,
     ) -> effects::quake::State {
         if loaded.is_some() {
             quake::stop(&mut quake);
@@ -891,6 +900,12 @@ impl State {
         }
         quake
     }
+}
+
+struct QuakeTurn<'a> {
+    quake: effects::quake::State,
+    loaded: Option<&'a passage::Taken>,
+    ridley: Option<&'a RidleyPlacing>,
 }
 
 #[cfg(test)]
