@@ -42,32 +42,75 @@ pub(super) fn drawn(
     scene: &Scene,
     sprite_budget: budget::Rules,
 ) -> FlightPicture {
-    let mut requests = Vec::new();
-    let mut sprites_drawn = Vec::new();
-    for (index, kind) in DRAW_ORDER.into_iter().enumerate() {
-        let Some(rank) = u8::try_from(index).ok().and_then(SpriteRank::new) else {
-            break;
-        };
-        if let Some(SpriteOffer { appearance, place }) = offered(sprites, &scene.vortex, kind) {
-            let request = request(scene, appearance, whole_pixels(place), rank);
-            sprites_drawn.push(DrawnSprite {
-                appearance,
-                place: request.place,
-                request: SpriteRequestIndex(requests.len()),
-            });
-            requests.push(request);
-        }
-    }
+    let offers: Vec<RankedOffer> = DRAW_ORDER
+        .into_iter()
+        .enumerate()
+        .map_while(|(index, kind)| ranked_kind(index, kind))
+        .filter_map(|ranked| ranked.offer(sprites, &scene.vortex))
+        .collect();
+    let requests: Vec<SpriteDrawRequest<'_>> = offers
+        .iter()
+        .map(|&ranked| drawn_request(scene, ranked))
+        .collect();
     let sprite_frame = frame(
         sprite_budget,
         &SpriteFrameOrder::only(CinematicSpritePolicy::LAYER),
         &requests,
     );
-    sprites_drawn.retain(|sprite| is_admitted(&sprite_frame, sprite));
+    let sprites_drawn = offers
+        .iter()
+        .enumerate()
+        .map(|(index, offer)| offer.drawn(SpriteRequestIndex(index)))
+        .filter(|sprite| is_admitted(&sprite_frame, sprite))
+        .collect();
     FlightPicture {
         sprites: sprites_drawn,
         sprite_frame,
     }
+}
+
+#[derive(Clone, Copy)]
+struct RankedOffer {
+    rank: SpriteRank,
+    offer: SpriteOffer,
+}
+
+impl RankedOffer {
+    const fn drawn(&self, request: SpriteRequestIndex) -> DrawnSprite {
+        DrawnSprite {
+            appearance: self.offer.appearance,
+            place: whole_pixels(self.offer.place),
+            request,
+        }
+    }
+}
+
+fn drawn_request(scene: &Scene, ranked: RankedOffer) -> SpriteDrawRequest<'_> {
+    request(
+        scene,
+        ranked.offer.appearance,
+        whole_pixels(ranked.offer.place),
+        ranked.rank,
+    )
+}
+
+struct RankedKind {
+    rank: SpriteRank,
+    kind: FlightSprite,
+}
+
+impl RankedKind {
+    fn offer(self, sprites: &FlightSprites, program: &VortexProgram) -> Option<RankedOffer> {
+        offered(sprites, program, self.kind).map(|offer| RankedOffer {
+            rank: self.rank,
+            offer,
+        })
+    }
+}
+
+fn ranked_kind(index: usize, kind: FlightSprite) -> Option<RankedKind> {
+    let rank = u8::try_from(index).ok().and_then(SpriteRank::new)?;
+    Some(RankedKind { rank, kind })
 }
 
 fn is_admitted(sprite_frame: &SpriteFrame, sprite: &DrawnSprite) -> bool {
@@ -78,6 +121,7 @@ fn is_admitted(sprite_frame: &SpriteFrame, sprite: &DrawnSprite) -> bool {
     )
 }
 
+#[derive(Clone, Copy)]
 struct SpriteOffer {
     appearance: Appearance,
     place: Place,
