@@ -1248,10 +1248,17 @@ impl MotionName {
     }
 
     fn of(run: &Run, ahead: Side) -> Self {
-        match (run.carry, run.way == ahead) {
-            (Carry::FollowsPad, _) => Self::Follows,
-            (Carry::CarriesOn, true) => Self::CarriesOn,
-            (Carry::CarriesOn, false) => Self::Skids,
+        match run.carry {
+            Carry::FollowsPad => Self::Follows,
+            Carry::CarriesOn => Self::carrying(run.way, ahead),
+        }
+    }
+
+    fn carrying(way: Side, ahead: Side) -> Self {
+        if way == ahead {
+            Self::CarriesOn
+        } else {
+            Self::Skids
         }
     }
 }
@@ -1840,7 +1847,13 @@ fn model_bounces(count: u8) -> Bounces {
 fn pushes(pose: Pose, knockback: Knockback) -> Option<Side> {
     if pose.action == Action::Recoiling {
         Some(knockback.side)
-    } else if pose.action == Action::Leaping {
+    } else {
+        leap_push(pose)
+    }
+}
+
+fn leap_push(pose: Pose) -> Option<Side> {
+    if pose.action == Action::Leaping {
         Some(Side::of(pose.facing.back()))
     } else {
         None
