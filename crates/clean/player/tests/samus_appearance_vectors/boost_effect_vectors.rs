@@ -287,7 +287,8 @@ fn boosting_frame() -> player::appearance::AppearanceFrame {
 }
 
 fn first_held(pace: &player::appearance::Pace, first_hold: u8) -> player::appearance::Pace {
-    let (_, rest) = pace.0.split_first().unwrap();
+    let player::appearance::Pace(holds) = pace;
+    let (_, rest) = holds.split_first().unwrap();
     player::appearance::Pace(
         std::iter::once(hold(first_hold))
             .chain(rest.iter().copied())

@@ -14,6 +14,7 @@ use crate::movement::situation::UnknownPose;
 use crate::movement::tick::{MovementFrame, MovementTurn};
 use crate::movement::vertical::Vertical;
 use crate::pose::{Action, Pose, Sprite};
+use core::num::Wrapping;
 use types::motion::{Ascent, MotionOutputs, PlacementY, Travel, TurnsRound};
 use types::suit::Suit;
 use types::{Buttons, Cell, Facing, Fixed, Hit, InsideTouch, Item, Parts, Position, ReachedTouch};
@@ -136,7 +137,10 @@ impl Outcome {
     #[must_use]
     pub fn completed_motion(&self, current: &Samus) -> MotionOutputs {
         MotionOutputs {
-            placed: self.placed.map(|placed| PlacementY(placed.pixel().0)),
+            placed: self
+                .placed
+                .map(Parts::pixel)
+                .map(|Wrapping(pixel)| PlacementY(pixel)),
             turns: TurnsRound {
                 skid: match self.skidding {
                     Skid::Skidding => Travel::Backwards,

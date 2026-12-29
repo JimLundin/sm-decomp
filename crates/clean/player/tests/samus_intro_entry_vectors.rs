@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+use core::num::Wrapping;
 use std::collections::HashMap;
 use std::fmt::Debug;
 
@@ -12,7 +13,7 @@ use serde::Deserialize;
 use types::options::{Settings, SpecialSetting};
 use types::save_files::{Binding, Control, ControlBindings};
 use types::supplies::{Ammo, Selectable, Stock};
-use types::{ControllerButton, Facing, Fixed, Parts, Position};
+use types::{ControllerButton, Facing, Fixed, Pair, Parts, Position};
 
 type ControlMapNames = [String; 7];
 
@@ -282,6 +283,10 @@ fn players_map(samus: Presence) -> ControlBindings {
 }
 
 fn creation_value(creation: Option<Creation>) -> Created {
+    let Pair {
+        x: Wrapping(radius_x),
+        y: Wrapping(radius_y),
+    } = Creation::RADIUS;
     match creation {
         None => Created::Nothing(NoneWord::None),
         Some(created) => Created::Made(CreatedRecord {
@@ -302,7 +307,7 @@ fn creation_value(creation: Option<Creation>) -> Created {
                 ) => "other",
             }
             .to_owned(),
-            radius: [Creation::RADIUS.x.0, Creation::RADIUS.y.0],
+            radius: [radius_x, radius_y],
         }),
     }
 }

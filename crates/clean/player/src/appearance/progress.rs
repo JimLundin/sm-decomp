@@ -21,9 +21,9 @@ impl ClipProgress {
     }
 
     #[must_use]
-    pub fn new(step: Step, time_left: Frames) -> Self {
+    pub fn new(step: Step, Frames(time_left): Frames) -> Self {
         let at = step.into();
-        let Some(hold) = program::Frames::new(u16::from(time_left.0)) else {
+        let Some(hold) = program::Frames::new(u16::from(time_left)) else {
             return Self(Self::before(at));
         };
         Self(Cursor {
@@ -35,7 +35,8 @@ impl ClipProgress {
 
     #[must_use]
     pub const fn step(self) -> Step {
-        let [step, ..] = position(self.0).0.to_le_bytes();
+        let StepIndex(at) = position(self.0);
+        let [step, ..] = at.to_le_bytes();
         Step(step)
     }
 

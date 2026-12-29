@@ -105,8 +105,8 @@ impl DrawnJumpHistory {
     }
 }
 
-fn is_repeat_window(frames: Wrapping<u16>, r: &MovementRules) -> bool {
-    r.held_through.contains(&frames.0) || r.held_long.contains(&frames.0)
+fn is_repeat_window(Wrapping(frames): Wrapping<u16>, r: &MovementRules) -> bool {
+    r.held_through.contains(&frames) || r.held_long.contains(&frames)
 }
 
 impl FrameBefore {

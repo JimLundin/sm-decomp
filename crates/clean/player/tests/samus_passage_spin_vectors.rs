@@ -108,8 +108,8 @@ fn replaced(
         .collect()
 }
 
-fn figure_clip(step: Step) -> Clip {
-    let rows = shown_rows(usize::from(step.0).saturating_add(2).max(3));
+fn figure_clip(Step(step): Step) -> Clip {
+    let rows = shown_rows(usize::from(step).saturating_add(2).max(3));
     let last = rows.len().checked_sub(1).unwrap();
     let looped = replaced(
         rows,

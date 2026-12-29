@@ -2435,13 +2435,9 @@ fn her_memory(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
 
 fn push_memory(e: &ExpectedState, samus: &Samus) -> [Compared; 5] {
     let k = samus.knockback;
+    let Wrapping(held_frames) = samus.jump_held.frames;
     [
-        part(
-            "jump_held",
-            e.jump_held,
-            samus.jump_held.frames.0,
-            held_frames_text,
-        ),
+        part("jump_held", e.jump_held, held_frames, held_frames_text),
         part(
             "landed_or_ended",
             e.handover,
@@ -2667,10 +2663,13 @@ impl TravelDisplayRow {
         actual: &DirectionalTravels,
     ) -> Compared {
         let direction = self.heading;
+        let TravelDistance(travelled) = actual[direction];
         Compared::new(
             self.case_name,
-            expected.map(|e| speed_y(e[direction].0).show()),
-            speed_y(actual[direction].0).show(),
+            expected
+                .map(|&e| e[direction])
+                .map(|TravelDistance(e)| speed_y(e).show()),
+            speed_y(travelled).show(),
         )
     }
 }
