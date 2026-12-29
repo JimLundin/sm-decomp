@@ -63,7 +63,12 @@ pub struct SpeciesMap {
 impl SpeciesMap {
     #[must_use]
     pub fn new(species: Vec<KnownSpecies>) -> Option<Self> {
-        if crate::admits_ordinals(species.iter().map(|known| known.key)) {
+        if crate::has_ordinal_keys(
+            &species
+                .iter()
+                .map(|known| known.key)
+                .collect::<Vec<SpeciesKey>>(),
+        ) {
             Some(Self { species })
         } else {
             None
