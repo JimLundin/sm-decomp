@@ -1,10 +1,11 @@
 use crate::production::blackout::StandingFrame;
-use crate::production::played::Inputs;
 use crate::production::played::frame::{OrdinaryCandidate, OrdinaryReceivers};
 use crate::production::played::room_video::RoomVideo;
 use crate::production::played::{
-    BodyPictures, Content, Fault, RoomBody, ShaftPictureSink, State, ridley_picture::Spans,
-    samus_picture, station::Enemies,
+    BodyPictures, Content, Fault, RoomBody, ShaftPictureSink, State,
+    ridley_picture::{Spans, SpriteWork},
+    samus_picture,
+    station::Enemies,
 };
 use crate::production::systems::shaft_picture::{
     ShaftDraw, ShaftSprite, countdown_draw, dust_draw,
@@ -26,11 +27,11 @@ use effects::quake::ActorShake;
 use hud::CountdownPicture;
 use types::{Pair, Parts, Position};
 
-struct ShaftWork<'a> {
-    room_video: &'a mut RoomVideo,
-    sink: ShaftPictureSink,
-    enemies: &'a mut Enemies,
-    content: &'a Content,
+pub(in crate::production::played) struct ShaftWork<'a> {
+    pub(in crate::production::played) room_video: &'a mut RoomVideo,
+    pub(in crate::production::played) sink: ShaftPictureSink,
+    pub(in crate::production::played) enemies: &'a mut Enemies,
+    pub(in crate::production::played) content: &'a Content,
 }
 
 const fn vent_style(depth: SpriteActorDepth) -> VentDrawStyle {
@@ -105,9 +106,14 @@ impl State {
 
     pub(in crate::production::played) fn assemble_play_picture(
         &self,
-        (room_video, sinks): (&mut RoomVideo, super::super::PictureSinks),
-        (enemies, content): (&mut Enemies, &Content),
-        (hud, frame): (&hud::HudState, PictureFrame<'_>),
+        SpriteWork {
+            room_video,
+            sinks,
+            enemies,
+            content,
+        }: SpriteWork<'_>,
+        hud: &hud::HudState,
+        frame: PictureFrame<'_>,
     ) -> Result<Spans, Fault> {
         Self::queue_ridley_ribs(room_video, enemies, content)?;
         let refresh = frame.refresh;
@@ -122,9 +128,14 @@ impl State {
             Spans::default()
         } else {
             self.write_ordinary_sprites(
-                room_video,
-                (frame.body.pictures.ordinary.as_deref(), frame.view),
-                (enemies, content, sinks),
+                SpriteWork {
+                    room_video,
+                    sinks,
+                    enemies,
+                    content,
+                },
+                frame.body.pictures.ordinary.as_deref(),
+                frame.view,
             )?
         };
         sinks
@@ -136,16 +147,17 @@ impl State {
 
     pub(in crate::production::played) fn prepare_passage_shaft(
         &self,
-        (room_video, sink): (&mut RoomVideo, ShaftPictureSink),
-        (enemies, content): (&mut Enemies, &Content),
-        (view, samus, inputs): (Position, player::movement::Samus, &Inputs),
+        work: ShaftWork<'_>,
+        samus: player::movement::Samus,
+        draw: samus_picture::DrawFrame,
     ) -> Result<(), Fault> {
-        let opportunity = self.shaft_picture_opportunity(ShaftRoute::Passage, enemies);
+        let opportunity = self.shaft_picture_opportunity(ShaftRoute::Passage, work.enemies);
         let ShaftPictureOpportunity::Prepare(_) = opportunity else {
             return Ok(());
         };
+        let view = draw.camera;
         let pictures = self
-            .passage_shaft_body(samus, samus_picture::DrawFrame::new(view, inputs), content)?
+            .passage_shaft_body(samus, draw, work.content)?
             .map(|bodies| BodyPictures {
                 ordinary: bodies.ordinary,
                 held: Some(bodies.held),
@@ -153,7 +165,7 @@ impl State {
             .unwrap_or_default();
         let frame = PictureFrame {
             view,
-            shake: effects::quake::drawn_offset(enemies.quake, effects::quake::Time::Running),
+            shake: effects::quake::drawn_offset(work.enemies.quake, effects::quake::Time::Running),
             refresh: ActorShake::Unasked,
             timer: CountdownPicture::Absent,
             body: RoomBody {
@@ -161,12 +173,6 @@ impl State {
                 shaft_picture: opportunity,
             },
             samus_turn: None,
-        };
-        let work = ShaftWork {
-            room_video,
-            sink,
-            enemies,
-            content,
         };
         self.prepare_shaft_picture(work, frame)
     }

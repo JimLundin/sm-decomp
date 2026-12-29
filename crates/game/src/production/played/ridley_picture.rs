@@ -64,6 +64,13 @@ fn late_room(enemies: &Enemies, view: Position, content: &Content) -> RoomAsDraw
     }
 }
 
+pub(super) struct SpriteWork<'a> {
+    pub(super) room_video: &'a mut RoomVideo,
+    pub(super) sinks: super::PictureSinks,
+    pub(super) enemies: &'a mut Enemies,
+    pub(super) content: &'a Content,
+}
+
 impl State {
     fn early_room(&self, content: &Content) -> RoomAsDrawn {
         let QuakeDuration(early_shaking) = self.quake.remaining();
@@ -117,9 +124,14 @@ impl State {
 
     pub(super) fn write_ordinary_sprites(
         &self,
-        room_video: &mut RoomVideo,
-        (samus, view): (Option<&[player::appearance::BodyDraw]>, Position),
-        (enemies, content, sinks): (&mut Enemies, &Content, super::PictureSinks),
+        SpriteWork {
+            room_video,
+            sinks,
+            enemies,
+            content,
+        }: SpriteWork<'_>,
+        samus: Option<&[player::appearance::BodyDraw]>,
+        view: Position,
     ) -> Result<Spans, Fault> {
         let sampled = self.ordinary_actor_draws(view, enemies, content)?;
         sinks.display.receive(Spans::default(), || {

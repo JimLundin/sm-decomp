@@ -460,11 +460,8 @@ impl State {
             body,
             samus_turn: Some(&mut her),
         };
-        let sprites = self.assemble_play_picture(
-            (work.room_video, work.sinks),
-            (&mut enemies, work.content),
-            (&hud_state, picture),
-        )?;
+        let sprites =
+            self.assemble_play_picture(work.sprite_work(&mut enemies), &hud_state, picture)?;
         let parts = doors.into_parts().map_err(Fault::UnansweredRoomLoad)?;
         let effects =
             frame::ordinary_effects(sound, admitted, &her, (health.warning_sound, &hud_outputs))?;
@@ -473,11 +470,10 @@ impl State {
         if let Some(pending) = prepared.uploads {
             work.room_video.video.batch.queue_samus_tiles(pending);
         }
-        let view = ::camera::ViewPosition(camera.position());
         self.prepare_play_picture(
-            work.room_video,
-            work.content,
-            (view, shaken.front, work.sinks),
+            &mut work,
+            ::camera::ViewPosition(camera.position()),
+            shaken.front,
         );
 
         let jump = JumpButton::of(work.turn.inputs.held);
@@ -715,7 +711,6 @@ impl State {
             inputs: mut owners,
         } = self.passage_population(&work)?;
         shared_random::advance_random_by(&mut owners.random, exports.report.population_draws);
-        let view = exports.scene.camera;
         let visit = play::passage_jump_history(
             &self.passage.doors,
             work.turn.passing.timing.work_begun,
@@ -740,9 +735,14 @@ impl State {
         let countdown = self.hud.countdown.passage_picture(out_of_play.doors_draw);
         let clock_picture = RoomVideo::draw_clock(content, countdown)?;
         self.prepare_passage_shaft(
-            (room_video, sinks.shaft),
-            (&mut enemies, content),
-            (view, drawn.movement, inputs),
+            shaft::composition::ShaftWork {
+                room_video,
+                sink: sinks.shaft,
+                enemies: &mut enemies,
+                content,
+            },
+            drawn.movement,
+            samus_picture::DrawFrame::new(exports.scene.camera, inputs),
         )?;
         let effects = self.passage_effects(
             (inputs, content, &passing.admitted),

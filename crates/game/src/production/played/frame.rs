@@ -133,6 +133,20 @@ pub struct RoomTurnFrame<'a> {
     pub sinks: PictureSinks,
 }
 
+impl RoomTurnFrame<'_> {
+    pub(super) const fn sprite_work<'work>(
+        &'work mut self,
+        enemies: &'work mut super::station::Enemies,
+    ) -> super::ridley_picture::SpriteWork<'work> {
+        super::ridley_picture::SpriteWork {
+            room_video: self.room_video,
+            sinks: self.sinks,
+            enemies,
+            content: self.content,
+        }
+    }
+}
+
 pub(super) struct RoomWork<'a> {
     pub state: &'a mut super::State,
     pub frame: RoomTurnFrame<'a>,
