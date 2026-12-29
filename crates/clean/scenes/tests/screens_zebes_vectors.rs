@@ -320,10 +320,9 @@ fn check_requests(id: &str, output: &Output, report: &ZebesReport, scene: &Zebes
         );
     }
     if let Some(expected) = &output.handoff {
-        let handoff = if report.requests.handoff.is_some() {
-            LandingHandoff::LoadingLandingSite
-        } else {
-            LandingHandoff::InFlight
+        let handoff = match report.requests.handoff {
+            Some(_) => LandingHandoff::LoadingLandingSite,
+            None => LandingHandoff::InFlight,
         };
         assert_eq!(&handoff, expected, "{id}: handoff");
     }

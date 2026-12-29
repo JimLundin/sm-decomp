@@ -604,7 +604,7 @@ fn check_shown(
 ) {
     let vector_file::Indexed(entries) = shown;
     if entries.is_empty() {
-        failures.check("colours taken", Some(false), report.colours.is_some());
+        failures.check("colours taken", Some(0), report.colours.iter().len());
     } else {
         match &report.colours {
             None => failures.missing("colours shown"),
@@ -700,10 +700,9 @@ fn check_output(
         TextClear::Kept
     };
     failures.check("text_clear", output.text_clear, text_clear);
-    let caret = if report.caret.is_some() {
-        CaretPublication::Shown
-    } else {
-        CaretPublication::Hidden
+    let caret = match &report.caret {
+        Some(_) => CaretPublication::Shown,
+        None => CaretPublication::Hidden,
     };
     failures.check("caret", output.caret, caret);
     if let Some(expected) = output.equipment {

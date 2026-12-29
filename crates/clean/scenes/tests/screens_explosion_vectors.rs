@@ -2152,10 +2152,9 @@ impl RestoredRun {
             explosion.scene.held_draws(&station.scene).unwrap(),
             report.draws
         );
-        let actual = if report.picture.is_some() {
-            "draws"
-        } else {
-            "none"
+        let actual = match &report.picture {
+            Some(_) => "draws",
+            None => "none",
         };
         assert_eq!(case.picture.as_deref(), Some(actual));
         assert_eq!(
