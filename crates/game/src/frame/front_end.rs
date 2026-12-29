@@ -135,9 +135,7 @@ impl State {
                     .options(frame, output)
                     .map(OpeningWorkReport::Options),
                 (Screen::Options(options), OpeningSceneWork::OptionsLoad) => {
-                    Ok(OpeningWorkReport::OptionsLoad(
-                        scenes::options::end_load_work(&mut options.menu),
-                    ))
+                    Ok(OpeningWorkReport::OptionsLoad(options.menu.end_load_work()))
                 }
                 (Screen::Intro(intro), OpeningSceneWork::Intro { permissions, music }) => intro
                     .advance_timing((end.work, *permissions, music), (context, answers), output)

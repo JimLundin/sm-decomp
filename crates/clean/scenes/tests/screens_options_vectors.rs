@@ -14,7 +14,7 @@ use scenes::options::OptionsState;
 use scenes::options::{
     BlockSize, DissolveCursor, Dissolving, LoadStep, OptionsItem, OptionsStage, SpecialItem, WayOut,
 };
-use scenes::options::{FileStart, LoadWorkEnd, MenuBegins, begin, end_load_work, step};
+use scenes::options::{FileStart, LoadWorkEnd, MenuBegins, begin, step};
 use serde::Deserialize;
 use sound::EffectOffer;
 use support::Support;
@@ -570,7 +570,7 @@ fn the_options_load_work_cuts_report_the_reached_end() {
         let mut state = before_state(&vector.before);
         for cut in vector.cuts {
             let report = match cut.load_work_end {
-                LoadOpportunity::EndAdmitted => end_load_work(&mut state),
+                LoadOpportunity::EndAdmitted => state.end_load_work(),
                 LoadOpportunity::Holds => LoadWorkEnd::NoWork,
             };
             assert_eq!(report, cut.report, "{}", vector.id);

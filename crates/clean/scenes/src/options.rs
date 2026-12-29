@@ -16,7 +16,7 @@ use crate::menu::{self, MenuAction};
 pub use begin::{MenuBegins, begin};
 pub use entry::HandOn;
 pub use frame::{FileStart, NextPiece};
-pub use load::{LoadWorkEnd, end_load_work};
+pub use load::LoadWorkEnd;
 use sound::EffectOffer;
 pub use stage::{
     BlockSize, DissolveCursor, Dissolving, LoadStep, OptionsItem, OptionsStage, SpecialItem, WayOut,

@@ -79,7 +79,7 @@ pub(in crate::production) fn advance(
 ) -> Publication {
     let effects = match cut.phase {
         Phase::Start(y) => {
-            scenes::flashback::admit_start(state, y);
+            state.admit_start(y);
             None
         }
         Phase::Turn(current) => Some(scenes::flashback::beat(

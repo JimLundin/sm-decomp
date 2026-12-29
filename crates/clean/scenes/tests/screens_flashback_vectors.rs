@@ -10,8 +10,7 @@ use scenes::flashback::{
     EncounterContent, EncounterState, EncounterTurn, FightCue, FightDrawing, FlashBeats,
     FlashContents, FlashRow, FlashbackBurst, HitThreshold, PairSchedule, PendingStart, PriorHits,
     ReturnDissolve, Ring, RingKnockback, RingPair, RingPath, RoomBackgroundY, RoomPlay, Rules,
-    ShakeBeats, ShakeHold, ShakeTravel, ShotCandidate, ShotId, ShotKind, admit_start, beat,
-    pictures,
+    ShakeBeats, ShakeHold, ShakeTravel, ShotCandidate, ShotId, ShotKind, beat, pictures,
 };
 use serde::Deserialize;
 use types::program::{At, Cursor, Frames, StepIndex};
@@ -650,7 +649,7 @@ fn run_step(
     content: &EncounterContent,
 ) -> Option<Effects> {
     if let Some(offset) = inputs.start_at {
-        admit_start(state, RoomBackgroundY(offset));
+        state.admit_start(RoomBackgroundY(offset));
     }
     if inputs.beat == Some(EncounterBeat::Held) {
         return None;
