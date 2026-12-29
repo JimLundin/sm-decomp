@@ -63,10 +63,10 @@ impl CinematicSpritePolicy {
     #[must_use]
     pub const fn request(
         self,
-        figure: &SpriteFigure,
+        figure: SpriteFigure,
         place: Pair<i16>,
         row: SpriteColourRow,
-    ) -> SpriteDrawRequest<'_> {
+    ) -> SpriteDrawRequest {
         SpriteDrawRequest {
             layer: Self::LAYER,
             rank: self.rank,

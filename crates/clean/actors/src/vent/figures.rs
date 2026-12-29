@@ -39,11 +39,7 @@ pub struct VentDrawStyle {
 }
 
 impl VentDrawStyle {
-    pub(crate) const fn request(
-        self,
-        figure: &SpriteFigure,
-        place: Pair<i16>,
-    ) -> SpriteDrawRequest<'_> {
+    pub(crate) const fn request(self, figure: SpriteFigure, place: Pair<i16>) -> SpriteDrawRequest {
         SpriteDrawRequest {
             layer: SpriteLayer::Actors(self.depth),
             rank: self.rank,

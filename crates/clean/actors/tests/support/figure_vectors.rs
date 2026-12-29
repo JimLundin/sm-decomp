@@ -394,8 +394,8 @@ fn check_steam_draw(
         .draw(content, DrawView(camera.into()), vent_style)
         .unwrap();
     assert_eq!(
-        core::ptr::from_ref(request.figure),
-        core::ptr::from_ref(content.figures.puff(case.facing, case.figure))
+        &request.figure,
+        content.figures.puff(case.facing, case.figure)
     );
     let frame = frame(
         budget::Rules::REFERENCE,
@@ -701,7 +701,7 @@ impl WindowVector {
     }
 }
 
-fn origin_draw(picture: HisPicture, art: &RidleyArt) -> BodyDraw<'_> {
+fn origin_draw(picture: HisPicture, art: &RidleyArt) -> BodyDraw {
     picture.body_draw(
         art,
         BodyView {
@@ -733,7 +733,7 @@ fn emptied_part(index: usize, part: &BodyPart) -> BodyPart {
 impl PartDrawVector {
     fn check_runs(
         &self,
-        requests: &[SpriteDrawRequest<'_>],
+        requests: &[SpriteDrawRequest],
         budget: budget::Rules,
         order: &SpriteFrameOrder,
     ) {
@@ -956,7 +956,7 @@ fn colour_requests(
     picture: HisPicture,
     art: &RidleyArt,
     origin: Pair<Px>,
-) -> Vec<SpriteDrawRequest<'_>> {
+) -> Vec<SpriteDrawRequest> {
     match subject {
         ColourSubject::Tail => with_tail(picture, origin)
             .early_draws(art, COLOUR_ROOM)

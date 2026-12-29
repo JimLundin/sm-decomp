@@ -176,8 +176,8 @@ impl Vent {
         content: &VentContent,
         place: Pair<i16>,
         style: VentDrawStyle,
-    ) -> Option<SpriteDrawRequest<'_>> {
-        Some(style.request(self.drawing_figure(content)?, place))
+    ) -> Option<SpriteDrawRequest> {
+        Some(style.request(self.drawing_figure(content)?.clone(), place))
     }
 
     fn drawing_figure(self, content: &VentContent) -> Option<&SpriteFigure> {
@@ -308,12 +308,12 @@ impl MountedVent {
     }
 
     #[must_use]
-    pub fn draw<'figure>(
+    pub fn draw(
         &mut self,
-        content: &'figure VentContent,
+        content: &VentContent,
         view: DrawView,
         style: impl FnOnce() -> VentDrawStyle,
-    ) -> Option<SpriteDrawRequest<'figure>> {
+    ) -> Option<SpriteDrawRequest> {
         let figure = self.vent.drawing_figure(content)?;
         let narrow = |value: i32| {
             let [lo, hi, ..] = value.to_le_bytes();
@@ -327,7 +327,7 @@ impl MountedVent {
         };
         let origin = view.mounted_origin(mount, offset, &mut self.clock)?;
         Some(style().request(
-            figure,
+            figure.clone(),
             Pair {
                 x: origin.x,
                 y: origin.y,

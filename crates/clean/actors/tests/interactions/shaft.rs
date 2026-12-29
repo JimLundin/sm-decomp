@@ -577,7 +577,7 @@ fn resolve_vents(
         .collect()
 }
 
-fn vent_contribution(at: Slot, request: &SpriteDrawRequest<'_>) -> ShaftContribution<Picture> {
+fn vent_contribution(at: Slot, request: &SpriteDrawRequest) -> ShaftContribution<Picture> {
     let figure = request
         .figure
         .pieces()

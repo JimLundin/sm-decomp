@@ -333,12 +333,9 @@ impl Observed {
         }
     }
 
-    fn add_draw(&mut self, request: SpriteDrawRequest<'_>, vent: &Vent, content: &VentContent) {
+    fn add_draw(&mut self, request: SpriteDrawRequest, vent: &Vent, content: &VentContent) {
         let figure = self.figure.expect("the draw names the outgoing figure");
-        assert_eq!(
-            core::ptr::from_ref(request.figure),
-            core::ptr::from_ref(content.figures.puff(vent.facing, figure))
-        );
+        assert_eq!(&request.figure, content.figures.puff(vent.facing, figure));
         self.draw_figure = Some(figure);
         self.draw_origin = Some([request.place.x, request.place.y]);
         let picture = frame(
@@ -630,15 +627,15 @@ impl Room {
         .expect("the slot holds a vent")
     }
 
-    fn draw<'content>(
+    fn draw(
         &mut self,
         StationDraw {
             frame: station,
             overlay,
         }: StationDraw,
         VentDraw { camera, offered }: VentDraw,
-        content: &'content VentContent,
-    ) -> Option<SpriteDrawRequest<'content>> {
+        content: &VentContent,
+    ) -> Option<SpriteDrawRequest> {
         let Some(shown) = overlay else {
             return floor_request(offered, content);
         };
@@ -739,7 +736,7 @@ fn left_door(position: Pair<Px>, doors: &DoorProgram) -> StationActor {
     StationActor::Room(RoomActor::Door(door))
 }
 
-fn floor_request(offered: OfferedVent, content: &VentContent) -> Option<SpriteDrawRequest<'_>> {
+fn floor_request(offered: OfferedVent, content: &VentContent) -> Option<SpriteDrawRequest> {
     match offered.participation {
         Participation::Ran => {
             let [x, y] = crate::point_row(offered.vent.position)

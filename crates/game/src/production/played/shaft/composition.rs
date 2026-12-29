@@ -56,9 +56,9 @@ pub(in crate::production::played) struct PictureFrame<'a> {
     pub(in crate::production::played) samus_turn: Option<&'a mut player::PlayerReport>,
 }
 
-struct SampledPicture<'art> {
+struct SampledPicture {
     platform: Option<AlternatingLook>,
-    draws: Vec<ShaftDraw<'art>>,
+    draws: Vec<ShaftDraw>,
 }
 
 impl OrdinaryReceivers<'_> {
@@ -263,7 +263,7 @@ impl State {
         preparation: ShaftPreparation,
         view: Position,
         BodyPictures { ordinary, held }: BodyPictures,
-    ) -> Vec<ShaftDraw<'static>> {
+    ) -> Vec<ShaftDraw> {
         let standing_order = ShaftPictureOrder::Body(BodyChoice::Standing);
         let ordinary_order = ShaftPictureOrder::Body(BodyChoice::Ordinary);
         let standing = preparation.visit(standing_order, || self.standing_frame(view));
@@ -278,10 +278,10 @@ impl State {
     }
 }
 
-const fn vent_draw(slot: Slot, request: SpriteDrawRequest<'_>) -> ShaftDraw<'_> {
+const fn vent_draw(slot: Slot, request: SpriteDrawRequest) -> ShaftDraw {
     sprite(ShaftPictureOrder::Vent(slot), ShaftSprite::Vent(request))
 }
 
-const fn sprite(order: ShaftPictureOrder, draw: ShaftSprite<'_>) -> ShaftDraw<'_> {
+const fn sprite(order: ShaftPictureOrder, draw: ShaftSprite) -> ShaftDraw {
     ShaftContribution::Sprite { order, draw }
 }

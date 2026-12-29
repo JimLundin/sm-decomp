@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use super::look::SpriteLook;
-use super::order::SpriteFrameOrder;
+use super::order::{SpriteFrameOrder, SpriteRank};
 use super::plane::{SpriteDecodedPlace, spot};
 use super::request::SpriteDrawRequest;
 use crate::budget::{
@@ -91,7 +91,7 @@ pub enum SpriteContributionRefused {
 pub fn frame(
     rules: Rules,
     order: &SpriteFrameOrder,
-    requests: &[SpriteDrawRequest<'_>],
+    requests: &[SpriteDrawRequest],
 ) -> SpriteFrame {
     let mut used = SlotsUsed::NONE;
     budget::begin_frame(&mut used);
@@ -112,7 +112,7 @@ pub fn contribution(
     rules: Rules,
     order: &SpriteFrameOrder,
     from: SlotsUsed,
-    requests: &[SpriteDrawRequest<'_>],
+    requests: &[SpriteDrawRequest],
 ) -> Result<SpriteContribution, SpriteContributionRefused> {
     let used = from
         .checked(rules)
@@ -141,13 +141,13 @@ fn plan(
     rules: Rules,
     order: &SpriteFrameOrder,
     used: SlotsUsed,
-    requests: &[SpriteDrawRequest<'_>],
+    requests: &[SpriteDrawRequest],
 ) -> SpriteContribution {
     let mut listed = Vec::from_iter(requests.iter().enumerate().filter_map(|(index, request)| {
         order.place_of(request.layer).map(|layer| ScheduledDraw {
             layer,
+            rank: request.rank,
             index: SpriteRequestIndex(index),
-            request,
         })
     }));
     listed.sort_unstable_by(ScheduledDraw::drawn_before);
@@ -157,7 +157,11 @@ fn plan(
         used,
         writes: Vec::new(),
     };
-    let drawn = Vec::from_iter(listed.iter().map(|draw| drawing.drawn(draw)));
+    let drawn = Vec::from_iter(
+        listed
+            .iter()
+            .filter_map(|draw| drawing.drawn(draw, requests)),
+    );
     let outcomes = (0..requests.len())
         .map(|index| outcome_at(&drawn, SpriteRequestIndex(index)))
         .collect();
@@ -180,17 +184,17 @@ struct DrawnRequest {
     outcome: SpriteRequestOutcome,
 }
 
-struct ScheduledDraw<'request> {
+struct ScheduledDraw {
     layer: usize,
+    rank: SpriteRank,
     index: SpriteRequestIndex,
-    request: &'request SpriteDrawRequest<'request>,
 }
 
-impl ScheduledDraw<'_> {
+impl ScheduledDraw {
     fn drawn_before(&self, other: &Self) -> core::cmp::Ordering {
         self.layer
             .cmp(&other.layer)
-            .then(self.request.rank.cmp(&other.request.rank))
+            .then(self.rank.cmp(&other.rank))
             .then(self.index.cmp(&other.index))
     }
 }
@@ -202,18 +206,24 @@ struct Drawing {
 }
 
 impl Drawing {
-    fn drawn(&mut self, draw: &ScheduledDraw<'_>) -> DrawnRequest {
-        DrawnRequest {
+    fn drawn(
+        &mut self,
+        draw: &ScheduledDraw,
+        requests: &[SpriteDrawRequest],
+    ) -> Option<DrawnRequest> {
+        let SpriteRequestIndex(at) = draw.index;
+        let request = requests.get(at)?;
+        Some(DrawnRequest {
             index: draw.index,
-            outcome: draw_request(self, draw.index, draw.request),
-        }
+            outcome: draw_request(self, draw.index, request),
+        })
     }
 }
 
 fn draw_request(
     drawing: &mut Drawing,
     index: SpriteRequestIndex,
-    request: &SpriteDrawRequest<'_>,
+    request: &SpriteDrawRequest,
 ) -> SpriteRequestOutcome {
     if matches!(request.window, Some(window) if !window.has_point(request.place)) {
         SpriteRequestOutcome::OutsideWindow
@@ -225,7 +235,7 @@ fn draw_request(
 fn draw_pieces(
     drawing: &mut Drawing,
     index: SpriteRequestIndex,
-    request: &SpriteDrawRequest<'_>,
+    request: &SpriteDrawRequest,
 ) -> SpriteRequestOutcome {
     let mut tally = PieceTally::default();
     for (number, piece) in request.figure.pieces().iter().enumerate() {

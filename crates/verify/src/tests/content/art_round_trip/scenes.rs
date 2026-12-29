@@ -265,7 +265,7 @@ fn figure_batch(figure: &SpriteFigure) -> NmiBatch {
     batch
         .append_sprite_request(&SpriteDrawRequest::unclipped(
             SpriteLayer::SceneObjects,
-            figure,
+            figure.clone(),
             Pair { x: 0, y: 0 },
             render::budget::Placing::Wrapping,
         ))

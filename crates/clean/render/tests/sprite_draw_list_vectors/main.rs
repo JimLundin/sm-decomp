@@ -349,14 +349,11 @@ fn figures(rows: &BTreeMap<String, Vec<PieceRow>>) -> BTreeMap<String, SpriteFig
         .collect()
 }
 
-fn request<'figure>(
-    row: &RequestRow,
-    figures: &'figure BTreeMap<String, SpriteFigure>,
-) -> SpriteDrawRequest<'figure> {
+fn request(row: &RequestRow, figures: &BTreeMap<String, SpriteFigure>) -> SpriteDrawRequest {
     SpriteDrawRequest {
         layer: row.layer,
         rank: row.rank.unwrap_or(SpriteRank::of::<0>()),
-        figure: figures.get(&row.figure).expect("a listed figure"),
+        figure: figures.get(&row.figure).expect("a listed figure").clone(),
         place: row.place,
         colours: row.colours.unwrap_or(SpriteColours::Own),
         art_base: row.base.unwrap_or(SpriteArtBase::ZERO),
@@ -451,7 +448,7 @@ fn check_writes(
     rows: &[WriteRow],
     writes: &[SpritePlacedPiece],
     table: TableSize,
-    requests: &[SpriteDrawRequest<'_>],
+    requests: &[SpriteDrawRequest],
 ) {
     let mut observed = writes.iter();
     for (row, ahead) in rows
@@ -543,7 +540,7 @@ impl RequestExpectation {
     fn outcome(
         self,
         index: usize,
-        request: &SpriteDrawRequest<'_>,
+        request: &SpriteDrawRequest,
     ) -> Result<SpriteRequestOutcome, OutcomeFault> {
         match self {
             Self::MissingLayer => Ok(SpriteRequestOutcome::MissingLayer),
@@ -587,7 +584,7 @@ impl WriteExpectations {
     fn resolve(
         &self,
         writes: &[WriteRow],
-        requests: &[SpriteDrawRequest<'_>],
+        requests: &[SpriteDrawRequest],
     ) -> Result<Vec<SpriteRequestOutcome>, OutcomeFault> {
         let mut entries = Vec::from_iter((0..requests.len()).map(|_| RequestExpectation::EMPTY));
         self.reject(&mut entries)?;
@@ -655,7 +652,7 @@ impl WriteExpectations {
 
 fn expected_outcomes(
     vector: &FrameVector,
-    requests: &[SpriteDrawRequest<'_>],
+    requests: &[SpriteDrawRequest],
 ) -> Result<Vec<SpriteRequestOutcome>, OutcomeFault> {
     let mut references = vector
         .sprites
@@ -763,7 +760,7 @@ fn derived_outcomes_reject_unknown_requests_and_conflicting_statuses() {
     let figure = SpriteFigure::new(Vec::new(), Vec::new()).unwrap();
     let request = SpriteDrawRequest::unclipped(
         SpriteLayer::SceneObjects,
-        &figure,
+        figure,
         Pair { x: 0, y: 0 },
         Placing::Wrapping,
     );
@@ -781,7 +778,11 @@ fn derived_outcomes_reject_unknown_requests_and_conflicting_statuses() {
         ),
     ] {
         let expected: WriteExpectations = toml::from_str(source).unwrap();
-        assert_eq!(expected.resolve(&[], &[request]), Err(fault), "{source}");
+        assert_eq!(
+            expected.resolve(&[], core::slice::from_ref(&request)),
+            Err(fault),
+            "{source}"
+        );
     }
 }
 

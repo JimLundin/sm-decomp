@@ -27,7 +27,7 @@ impl RidleyBodySink {
     pub(crate) fn write(
         self,
         batch: &mut NmiBatch,
-        body: &[SpriteDrawRequest<'_>],
+        body: &[SpriteDrawRequest],
     ) -> Result<(), Refusal> {
         match self {
             Self::Discard => Ok(()),
@@ -36,7 +36,7 @@ impl RidleyBodySink {
     }
 }
 
-fn append_requests(batch: &mut NmiBatch, body: &[SpriteDrawRequest<'_>]) -> Result<(), Refusal> {
+fn append_requests(batch: &mut NmiBatch, body: &[SpriteDrawRequest]) -> Result<(), Refusal> {
     for draw in body {
         batch.append_sprite_request(draw)?;
     }
@@ -95,10 +95,7 @@ impl NmiBatch {
         Ok(())
     }
 
-    pub fn append_sprite_request(
-        &mut self,
-        request: &SpriteDrawRequest<'_>,
-    ) -> Result<(), Refusal> {
+    pub fn append_sprite_request(&mut self, request: &SpriteDrawRequest) -> Result<(), Refusal> {
         let placed = self.plan_sprite_layer(request.layer, core::slice::from_ref(request))?;
         self.append_sprite_writes(&placed)
     }
@@ -155,16 +152,16 @@ impl NmiBatch {
             .ok_or(Refusal::Pieces)?;
         let origin = Pair { x: 0, y: 0 };
         let requests = figures
-            .iter()
-            .map(|group| SpriteDrawRequest::unclipped(layer, &group.figure, origin, group.placing))
-            .collect::<Vec<SpriteDrawRequest<'_>>>();
+            .into_iter()
+            .map(|group| SpriteDrawRequest::unclipped(layer, group.figure, origin, group.placing))
+            .collect::<Vec<SpriteDrawRequest>>();
         self.plan_sprite_layer(layer, &requests)
     }
 
     fn plan_sprite_layer(
         &self,
         layer: SpriteLayer,
-        requests: &[SpriteDrawRequest<'_>],
+        requests: &[SpriteDrawRequest],
     ) -> Result<SpriteContribution, Refusal> {
         let order = SpriteFrameOrder::only(layer);
         sprite::contribution(Rules::REFERENCE, &order, self.sprites, requests)

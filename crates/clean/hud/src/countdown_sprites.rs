@@ -85,12 +85,12 @@ fn placed<ArtRefusal>(
         .map_err(CountdownRefusal::Budget)
 }
 
-fn request(art: &CountdownArt, placed: PlacedFigure) -> SpriteDrawRequest<'_> {
+fn request(art: &CountdownArt, placed: PlacedFigure) -> SpriteDrawRequest {
     SpriteDrawRequest {
         colours: SpriteColours::Replaced(COUNTDOWN_COLOURS.row()),
         ..SpriteDrawRequest::unclipped(
             SpriteLayer::Countdown,
-            art.of(placed.figure),
+            art.of(placed.figure).clone(),
             Pair {
                 x: placed.at.x.cast_signed(),
                 y: placed.at.y.cast_signed(),

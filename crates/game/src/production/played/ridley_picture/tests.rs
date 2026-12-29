@@ -227,9 +227,9 @@ fn discarding_the_body_writer_still_spends_ridleys_retained_shake() {
 }
 
 const fn turn_request(
-    figure: &SpriteFigure,
+    figure: SpriteFigure,
     placing: render::budget::Placing,
-) -> render::sprite::SpriteDrawRequest<'_> {
+) -> render::sprite::SpriteDrawRequest {
     render::sprite::SpriteDrawRequest::unclipped(
         render::sprite::SpriteLayer::ActorsDuringTurns,
         figure,
@@ -245,10 +245,10 @@ fn submission_reports_the_attached_role_independently_of_the_budget() {
 
     let auxiliary = figure(15, 0);
     let door = figure(23, 0);
-    let capped = turn_request(&auxiliary, Placing::Capped);
-    let attached = turn_request(&door, Placing::Wrapping);
+    let capped = turn_request(auxiliary, Placing::Capped);
+    let attached = turn_request(door, Placing::Wrapping);
     let mut batch = super::NmiBatch::default();
-    let other_only = SideDraws::new(Vec::from([capped]), None);
+    let other_only = SideDraws::new(Vec::from([capped.clone()]), None);
     assert_eq!(super::write_all(&mut batch, &other_only), Ok(None));
     let with_door = SideDraws::new(Vec::from([capped]), Some(attached));
     assert_eq!(super::write_all(&mut batch, &with_door), Ok(Some(2..3)));

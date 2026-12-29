@@ -35,7 +35,7 @@ fn small_figure(picture: SpritePicture) -> SpriteFigure {
 
 fn check_window_edges(figure: &SpriteFigure, rank: SpriteRank, row: SpriteColourRow) {
     let windowed =
-        |y| CinematicSpritePolicy::windowed(rank).request(figure, Pair { x: 23, y }, row);
+        |y| CinematicSpritePolicy::windowed(rank).request(figure.clone(), Pair { x: 23, y }, row);
     let order = SpriteFrameOrder::only(SpriteLayer::SceneObjects);
     let edges = frame(
         Rules::REFERENCE,
@@ -68,7 +68,7 @@ fn cinematic_requests_keep_authored_picture_palette_and_window_choice() {
     check_window_edges(&figure, rank, row);
 
     let admitted =
-        CinematicSpritePolicy::unwindowed(rank).request(&figure, Pair { x: 23, y: 383 }, row);
+        CinematicSpritePolicy::unwindowed(rank).request(figure, Pair { x: 23, y: 383 }, row);
     let order = SpriteFrameOrder::only(SpriteLayer::SceneObjects);
     assert_eq!(admitted.rank, rank);
     let plan = frame(

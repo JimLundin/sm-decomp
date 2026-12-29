@@ -625,7 +625,7 @@ impl BorrowedArt {
             .requests()
             .as_array()
             .expect("the eligible door supplies a single borrowed figure");
-        assert_eq!(draw.figure, &art.door);
+        assert_eq!(draw.figure, art.door);
         let rendered = frame(
             budget::Rules::REFERENCE,
             &SpriteFrameOrder::only(draw.layer),

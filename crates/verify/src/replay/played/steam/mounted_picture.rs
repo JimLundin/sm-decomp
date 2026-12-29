@@ -90,7 +90,7 @@ fn prepare_mounted_vents(
             ),
             ..SpriteDrawRequest::unclipped(
                 SpriteLayer::Actors(SpriteActorDepth::new(5).unwrap()),
-                art.puff(facing, figure),
+                art.puff(facing, figure).clone(),
                 origin,
                 render::budget::Placing::Wrapping,
             )

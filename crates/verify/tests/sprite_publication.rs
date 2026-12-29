@@ -175,8 +175,13 @@ struct AppendFigure {
 }
 
 impl AppendFigure {
-    fn request(&self, layer: SpriteLayer) -> SpriteDrawRequest<'_> {
-        SpriteDrawRequest::unclipped(layer, &self.figure, Pair { x: 0, y: 0 }, self.placing)
+    fn request(&self, layer: SpriteLayer) -> SpriteDrawRequest {
+        SpriteDrawRequest::unclipped(
+            layer,
+            self.figure.clone(),
+            Pair { x: 0, y: 0 },
+            self.placing,
+        )
     }
 }
 
@@ -264,7 +269,7 @@ impl Frame {
             clip: row.clip,
             ..SpriteDrawRequest::unclipped(
                 row.layer,
-                figures.get(&row.figure).expect("a named figure"),
+                figures.get(&row.figure).expect("a named figure").clone(),
                 row.place,
                 row.placing.placing(),
             )

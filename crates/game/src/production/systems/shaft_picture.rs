@@ -28,19 +28,19 @@ impl ShaftPictureSink {
     }
 }
 
-pub(crate) type ShaftDraw<'a> = ShaftContribution<ShaftSprite<'a>, u8>;
+pub(crate) type ShaftDraw = ShaftContribution<ShaftSprite, u8>;
 
-pub(crate) enum ShaftSprite<'a> {
+pub(crate) enum ShaftSprite {
     Countdown(CountdownPicture),
     Effect(FigureRequest),
     Overlay(FigureRequest),
     Dust(DustPlacement),
     Standing(blackout::StandingFrame),
     Body(Vec<BodyDraw>),
-    Vent(SpriteDrawRequest<'a>),
+    Vent(SpriteDrawRequest),
 }
 
-pub(crate) const fn countdown_draw(picture: CountdownPicture) -> Option<ShaftDraw<'static>> {
+pub(crate) const fn countdown_draw(picture: CountdownPicture) -> Option<ShaftDraw> {
     let CountdownPicture::Shown { .. } = picture else {
         return None;
     };
@@ -50,7 +50,7 @@ pub(crate) const fn countdown_draw(picture: CountdownPicture) -> Option<ShaftDra
     })
 }
 
-pub(crate) const fn dust_draw(dust: DustPlacement) -> Option<ShaftDraw<'static>> {
+pub(crate) const fn dust_draw(dust: DustPlacement) -> Option<ShaftDraw> {
     match dust {
         DustPlacement::None => None,
         DustPlacement::HorizontalOnly { left } => Some(ShaftContribution::HorizontalDust(left)),
@@ -63,7 +63,7 @@ pub(crate) const fn dust_draw(dust: DustPlacement) -> Option<ShaftDraw<'static>>
 
 pub(crate) fn encode(
     batch: &mut NmiBatch,
-    draws: Vec<ShaftDraw<'_>>,
+    draws: Vec<ShaftDraw>,
     content: &Content,
 ) -> Result<(), Fault> {
     let art = &content.graphics.as_ref().ok_or(Fault::Escape)?.shaft;
@@ -113,7 +113,12 @@ fn overlay(
     let layer = SpriteLayer::Actors(depth);
     let request = SpriteDrawRequest {
         colours: SpriteColours::Replaced(OVERLAY_COLOUR_ROW),
-        ..SpriteDrawRequest::unclipped(layer, figure, Pair { x: at.x, y: at.y }, Placing::Wrapping)
+        ..SpriteDrawRequest::unclipped(
+            layer,
+            figure.clone(),
+            Pair { x: at.x, y: at.y },
+            Placing::Wrapping,
+        )
     };
     batch.append_sprite_request(&request)
 }

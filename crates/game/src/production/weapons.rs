@@ -429,8 +429,8 @@ impl ShotFigure {
         })
     }
 
-    const fn request(&self, layer: SpriteLayer) -> SpriteDrawRequest<'_> {
-        SpriteDrawRequest::unclipped(layer, &self.figure, self.place, Placing::Wrapping)
+    fn request(&self, layer: SpriteLayer) -> SpriteDrawRequest {
+        SpriteDrawRequest::unclipped(layer, self.figure.clone(), self.place, Placing::Wrapping)
     }
 }
 
