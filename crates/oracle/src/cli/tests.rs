@@ -870,14 +870,13 @@ fn check_lag_seeds(directory: &Path, expected: &[RoomSeed]) -> Result<(), String
     Ok(())
 }
 
-fn lag_seed_mode(directory: &Path, mode: Option<&str>) -> Vec<Setting> {
-    match mode {
-        Some(selection) => Vec::from([
+fn lag_seed_mode(directory: &Path, mode: Option<&str>) -> impl Iterator<Item = Setting> {
+    mode.into_iter().flat_map(move |selection| {
+        [
             Setting::new("SM_LSNES_SEEDS", directory.as_os_str()),
             Setting::new("SM_LSNES_MB_PHASE_SEEDS", std::ffi::OsStr::new(selection)),
-        ]),
-        None => Vec::new(),
-    }
+        ]
+    })
 }
 
 #[derive(Clone, Copy)]
