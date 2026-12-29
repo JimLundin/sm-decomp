@@ -380,7 +380,7 @@ fn request_kind(cause: &Cause) -> Option<ErrorKind> {
     }
 }
 
-fn lsnes_failure(error: OracleError) -> Option<Failure> {
+fn lsnes_failure(error: OracleError) -> Option<EmulatorError> {
     match error {
         OracleError::Lsnes(failure) => Some(failure),
         OracleError::Rom | OracleError::State | OracleError::Watch => None,

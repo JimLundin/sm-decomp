@@ -32,7 +32,7 @@ pub enum OracleError {
     #[error("a watched address exceeds 24 bits")]
     Watch,
     #[error("{0}")]
-    Lsnes(lsnes::Failure),
+    Lsnes(lsnes::EmulatorError),
 }
 
 #[cfg(test)]
