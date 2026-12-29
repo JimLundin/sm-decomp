@@ -48,11 +48,6 @@ pub(super) fn decode_station(
 }
 
 #[cfg(test)]
-pub(crate) fn decode(wram: &[u8], programs: &VentPrograms) -> Result<Vec<Vent>, Outcome> {
-    decode_vents(wram, Place::Ceres, programs)
-}
-
-#[cfg(test)]
 pub(crate) fn decode_shaft(wram: &[u8], programs: &VentPrograms) -> Result<Vec<Vent>, Outcome> {
     decode_vents(wram, Place::TurningShaft, programs)
 }
