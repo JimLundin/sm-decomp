@@ -220,7 +220,7 @@ impl State {
             effects::palette::Cut {
                 content,
                 rules: frame.rules.effects,
-                requests: mapped.as_slice(),
+                requests: Vec::from_iter(mapped),
                 finished_frames: frame.cut.finished_frames(),
             },
         )

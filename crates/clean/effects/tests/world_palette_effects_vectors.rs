@@ -248,7 +248,7 @@ fn run(effects: &Effects, vector: &Vector) -> Result<(), String> {
         Cut {
             content: &effects.content,
             rules,
-            requests: &requests,
+            requests,
             finished_frames: vector.frames,
         },
     );
@@ -344,7 +344,7 @@ const fn on(step: usize, hold: Frames) -> Cursor {
 struct RefusalCase {
     id: &'static str,
     cursor: Cursor,
-    requests: &'static [Request],
+    request: Option<Request>,
 }
 
 const REFUSAL_CASES: &[RefusalCase] = &[
@@ -354,7 +354,7 @@ const REFUSAL_CASES: &[RefusalCase] = &[
             at: At::Before(StepIndex(1)),
             ..clip::START
         },
-        requests: &[Request::StopAll],
+        request: Some(Request::StopAll),
     },
     RefusalCase {
         id: "C-restore-before-longer",
@@ -362,12 +362,12 @@ const REFUSAL_CASES: &[RefusalCase] = &[
             hold: Frames::of::<2>(),
             ..clip::START
         },
-        requests: &[],
+        request: None,
     },
     RefusalCase {
         id: "C-restore-on-terminal",
         cursor: on(2, Frames::ONE),
-        requests: &[],
+        request: None,
     },
     RefusalCase {
         id: "C-restore-with-repeat",
@@ -375,7 +375,7 @@ const REFUSAL_CASES: &[RefusalCase] = &[
             counter: Times::new(2),
             ..on(0, Frames::ONE)
         },
-        requests: &[],
+        request: None,
     },
 ];
 
@@ -389,7 +389,7 @@ fn refused_cursor_leaves_the_whole_cut_as_supplied() {
     for &RefusalCase {
         id,
         cursor,
-        requests,
+        request,
     } in REFUSAL_CASES
     {
         let places = usize::from(rules.places.get());
@@ -412,7 +412,7 @@ fn refused_cursor_leaves_the_whole_cut_as_supplied() {
             Cut {
                 content: &effects.content,
                 rules,
-                requests,
+                requests: Vec::from_iter(request),
                 finished_frames: 1,
             },
         );
@@ -425,7 +425,7 @@ fn refused_cursor_leaves_the_whole_cut_as_supplied() {
 const LONG_DESTINATION: usize = 10;
 
 fn long_then_beacon(
-    cut: Cut<'_>,
+    cut: &Cut<'_>,
     long: ColourEffectRef,
     beacon: ColourEffectRef,
     supplied: Colour,
@@ -436,9 +436,10 @@ fn long_then_beacon(
         &mut state,
         &mut palette,
         Cut {
-            requests: &[Request::Start(long)],
+            content: cut.content,
+            rules: cut.rules,
+            requests: Vec::from([Request::Start(long)]),
             finished_frames: 3,
-            ..cut
         },
     )
     .unwrap();
@@ -446,8 +447,8 @@ fn long_then_beacon(
         &mut state,
         &mut palette,
         Cut {
-            requests: &[Request::Start(beacon)],
-            ..cut
+            requests: Vec::from([Request::Start(beacon)]),
+            ..cut.clone()
         },
     )
     .unwrap();
@@ -464,11 +465,11 @@ fn restored_places_continue_with_their_stored_cursors() {
     let cut = Cut {
         content: &effects.content,
         rules: Rules::REFERENCE,
-        requests: &[],
+        requests: Vec::new(),
         finished_frames: 0,
     };
     let supplied = Colour::new(5).unwrap();
-    let CutOutput { state, palette } = long_then_beacon(cut, long, beacon, supplied);
+    let CutOutput { state, palette } = long_then_beacon(&cut, long, beacon, supplied);
     let text = toml::to_string(&state).unwrap();
     let restored: ColourEffectsState = toml::from_str(&text).unwrap();
     let restored_palette = palette.clone();
@@ -486,7 +487,7 @@ fn restored_places_continue_with_their_stored_cursors() {
     ];
     assert_eq!(restored.places.first_chunk(), Some(&running));
     continue_together(
-        cut,
+        &cut,
         CutOutput { state, palette },
         CutOutput {
             state: restored,
@@ -497,7 +498,7 @@ fn restored_places_continue_with_their_stored_cursors() {
 }
 
 fn continue_together(
-    cut: Cut<'_>,
+    cut: &Cut<'_>,
     original: CutOutput,
     restored_output: CutOutput,
     supplied: Colour,
@@ -513,9 +514,9 @@ fn continue_together(
     for finished_frames in [0, 1, 2, 1, 1, 1] {
         let next = Cut {
             finished_frames,
-            ..cut
+            ..cut.clone()
         };
-        play_cut(&mut state, &mut palette, next).unwrap();
+        play_cut(&mut state, &mut palette, next.clone()).unwrap();
         play_cut(&mut restored, &mut restored_palette, next).unwrap();
         assert_eq!(restored, state);
         assert_eq!(restored_palette, palette);
@@ -568,21 +569,22 @@ const LATER_FRAMES: LookColours = LookColours {
     changed: [1, 2, 3, 9, 12, 13],
 };
 
-fn started(cut: Cut<'_>, before: &Palette) -> CutOutput {
+fn started(cut: &Cut<'_>, before: &Palette) -> CutOutput {
     let mut state = ColourEffectsState::all_free(cut.rules.places);
     let mut palette = before.clone();
-    play_cut(&mut state, &mut palette, cut).unwrap();
+    play_cut(&mut state, &mut palette, cut.clone()).unwrap();
     CutOutput { state, palette }
 }
 
-fn play_one_frame(cut: Cut<'_>, output: &mut CutOutput) {
+fn play_one_frame(cut: &Cut<'_>, output: &mut CutOutput) {
     play_cut(
         &mut output.state,
         &mut output.palette,
         Cut {
-            requests: &[],
+            content: cut.content,
+            rules: cut.rules,
+            requests: Vec::new(),
             finished_frames: 1,
-            ..cut
         },
     )
     .unwrap();
@@ -607,23 +609,23 @@ fn replacing_a_look_preserves_widths_timing_order_and_destinations() {
     let original_cut = Cut {
         content: &effects.content,
         rules: Rules::REFERENCE,
-        requests: &[Request::Start(wide), Request::Start(narrowing)],
+        requests: Vec::from([Request::Start(wide), Request::Start(narrowing)]),
         finished_frames: 0,
     };
     let changed_cut = Cut {
         content: &changed_content,
-        ..original_cut
+        ..original_cut.clone()
     };
     let before = Palette([Colour::new(7).unwrap(); PALETTE_SLOTS]);
-    let mut original = started(original_cut, &before);
-    let mut changed = started(changed_cut, &before);
+    let mut original = started(&original_cut, &before);
+    let mut changed = started(&changed_cut, &before);
     assert_eq!(original.state, changed.state);
     assert_eq!(original.palette, before);
     assert_eq!(changed.palette, before);
 
     for colours in [AFTER_FIRST_FRAME, LATER_FRAMES, LATER_FRAMES, LATER_FRAMES] {
-        play_one_frame(original_cut, &mut original);
-        play_one_frame(changed_cut, &mut changed);
+        play_one_frame(&original_cut, &mut original);
+        play_one_frame(&changed_cut, &mut changed);
         assert_eq!(original.state, changed.state);
         assert_eq!(original.palette, palette_with(&before, colours.original));
         assert_eq!(changed.palette, palette_with(&before, colours.changed));
