@@ -6,7 +6,7 @@ use crate::population::exchange::{ActorFamily, Population};
 use crate::population::roster::HerPresence;
 use crate::shutter::{Shutter, ShutterSlots};
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SupplementaryActors {
     shutters: ShutterSlots,
 }
