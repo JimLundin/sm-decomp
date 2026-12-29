@@ -345,7 +345,7 @@ fn from_decoded(
         .enumerate()
     {
         door_footprints(&mut version.level, &mut doors, width, place)
-            .ok_or_else(|| room_refusal(from, "door footprint", Why::Layout))?;
+            .map_err(|why| room_refusal(from, "door footprint", why))?;
     }
     Ok(Room {
         id: from,
@@ -399,18 +399,15 @@ fn door_footprints(
     doors: &mut [world::PlacedDoor],
     width: usize,
     version: usize,
-) -> Option<()> {
+) -> Result<(), Why> {
     for (index, block) in level.iter_mut().enumerate() {
         if let BlockKind::Door(types::room_cell::DoorMark {
             door: types::room_cell::DoorPlace(place),
             flag,
         }) = block.kind
         {
-            let door = doors.get_mut(usize::from(place))?;
-            let cell = types::Cell {
-                x: u16::try_from(index.checked_rem(width)?).ok()?,
-                y: u16::try_from(index.checked_div(width)?).ok()?,
-            };
+            let door = doors.get_mut(usize::from(place)).ok_or(Why::Layout)?;
+            let cell = door_cell(index, width).ok_or(Why::Layout)?;
             door.footprint.push(world::DoorCellPlacement {
                 version,
                 cell,
@@ -419,7 +416,14 @@ fn door_footprints(
             block.kind = BlockKind::default();
         }
     }
-    Some(())
+    Ok(())
+}
+
+fn door_cell(index: usize, width: usize) -> Option<types::Cell> {
+    Some(types::Cell {
+        x: u16::try_from(index.checked_rem(width)?).ok()?,
+        y: u16::try_from(index.checked_div(width)?).ok()?,
+    })
 }
 
 const fn item_lighting(cre: u8) -> world::ItemLighting {
