@@ -133,8 +133,13 @@ fn read_place(wram: &[u8], definitions: &[EffectDefinition], index: u16) -> Resu
 impl Definition {
     fn shown(&self, pointer: u16, hold: Frames) -> Result<At, Outcome> {
         if pointer == self.list && hold == Frames::ONE {
-            return Ok(clip::START.at);
+            Ok(clip::START.at)
+        } else {
+            self.sampled(pointer, hold)
         }
+    }
+
+    fn sampled(&self, pointer: u16, hold: Frames) -> Result<At, Outcome> {
         if hold.get() > self.hold {
             Err(data_failure(None, "recorded colour effect timer"))
         } else {
@@ -166,17 +171,15 @@ fn validate(place: &Place) -> Result<(), Outcome> {
 }
 
 pub(crate) fn seed_palette(seed: &FrameRecord, source: &str) -> Result<Palette, Outcome> {
-    let bad = || data_failure(Some(seed.index), source);
-    if seed.cgram.len() == render::PALETTE_SLOTS {
-        Ok(())
-    } else {
-        Err(bad())
-    }?;
-    let mut palette = Palette(std::array::repeat(Colour::BLACK));
-    for (slot, &word) in palette.0.iter_mut().zip(&seed.cgram) {
-        *slot = Colour::new(word).ok_or_else(bad)?;
-    }
-    Ok(palette)
+    let colours = seed
+        .cgram
+        .iter()
+        .map(|&word| Colour::new(word).ok_or_else(|| data_failure(Some(seed.index), source)))
+        .collect::<Result<Vec<Colour>, Outcome>>()?;
+    let slots: [Colour; render::PALETTE_SLOTS] = colours
+        .try_into()
+        .map_err(|_| data_failure(Some(seed.index), source))?;
+    Ok(Palette(slots))
 }
 
 fn observations(places: &[Place], palette: Vec<u8>) -> Result<Vec<Observation>, Outcome> {
