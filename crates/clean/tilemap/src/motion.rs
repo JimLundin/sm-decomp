@@ -17,7 +17,7 @@ const COUNT_RANGE: u32 = 32_768;
 const ONE_BACK: u32 = 32_767;
 
 impl RoomCells {
-    fn span_counts(&self, span: Span) -> Vec<u32> {
+    fn span_counts(&self, span: Span) -> impl Iterator<Item = u32> + use<> {
         let start = u32::from(span.first.y() % ROWS_COUNTED)
             .saturating_mul(u32::from(self.width()))
             .saturating_add(u32::from(span.first.x()))
@@ -31,7 +31,6 @@ impl RoomCells {
             Some(count.saturating_add(step) % COUNT_RANGE)
         })
         .take(usize::from(span.length.get()))
-        .collect()
     }
 
     pub(crate) fn met_at(&self, content: &RoomContent, at: Cell) -> Option<SpanCell> {
@@ -145,7 +144,7 @@ impl World for RoomWorld<'_> {
     type Reason = MotionRefusal;
 
     fn span(&self, span: Span) -> impl FnMut() -> Result<SpanCell, Self::Reason> {
-        let mut counts = self.cells.span_counts(span).into_iter();
+        let mut counts = self.cells.span_counts(span);
         move || {
             counts
                 .next()

@@ -73,13 +73,11 @@ impl RoomCells {
         }
     }
 
-    #[must_use]
-    pub fn iter_cells(&self) -> Vec<(Cell, &RoomCell)> {
+    pub fn iter_cells(&self) -> impl Iterator<Item = (Cell, &RoomCell)> {
         self.cells
             .iter()
             .enumerate()
             .filter_map(|(count, cell)| self.cell_at(count).map(|at| (at, cell)))
-            .collect()
     }
 
     pub(crate) fn count_of(&self, at: Cell) -> Option<usize> {

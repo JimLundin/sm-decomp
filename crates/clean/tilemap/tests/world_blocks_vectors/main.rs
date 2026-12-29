@@ -1699,7 +1699,7 @@ fn run_frame(
         .expect("requests in the room")
 }
 
-fn given_lines(frame: &DrawFrameRow) -> Vec<&LineRow> {
+fn given_lines(frame: &DrawFrameRow) -> impl Iterator<Item = &LineRow> {
     let in_order = frame.draws.iter().flatten().flat_map(|draw| match draw {
         DrawRow::Step(rows) => rows.as_slice(),
         DrawRow::Other(row) => row.lines.as_deref().unwrap_or_default(),
@@ -1709,10 +1709,10 @@ fn given_lines(frame: &DrawFrameRow) -> Vec<&LineRow> {
         .iter()
         .flatten()
         .flat_map(|draw| draw.lines.as_deref().unwrap_or_default());
-    in_order.chain(by_place).collect()
+    in_order.chain(by_place)
 }
 
-fn step_lines(frame: &DrawFrameRow) -> Vec<&LineRow> {
+fn step_lines(frame: &DrawFrameRow) -> impl Iterator<Item = &LineRow> {
     let in_order = frame.draws.iter().flatten().flat_map(|draw| match draw {
         DrawRow::Step(rows) => rows.as_slice(),
         DrawRow::Other(_) => &[],
@@ -1723,7 +1723,7 @@ fn step_lines(frame: &DrawFrameRow) -> Vec<&LineRow> {
         .flatten()
         .filter(|draw| draw.source.is_none())
         .flat_map(|draw| draw.lines.as_deref().unwrap_or_default());
-    in_order.chain(by_place).collect()
+    in_order.chain(by_place)
 }
 
 impl DrawnRow {
@@ -1841,7 +1841,6 @@ fn drawing_reaction(
 
 fn drawing_room_size(frame: &DrawFrameRow) -> Pair<usize> {
     step_lines(frame)
-        .into_iter()
         .map(line_end)
         .fold(Pair { x: 1, y: 1 }, |size, end| Pair {
             x: size.x.max(end.x),
