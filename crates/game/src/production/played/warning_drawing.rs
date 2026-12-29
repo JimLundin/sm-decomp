@@ -19,7 +19,7 @@ pub(super) fn publish(video: &mut Video, warning: Option<&Output>) -> Result<(),
 const ENGLISH: std::ops::Range<usize> = 81..84;
 const HEADING: std::ops::Range<usize> = 97..100;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct TextColours {
     live: [[Colour; 3]; 2],
     published: [[Colour; 3]; 2],

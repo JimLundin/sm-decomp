@@ -57,7 +57,7 @@ impl core::fmt::Debug for Observed {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Summary {
     pub passed_cases: usize,
     pub held_boundary_cases: usize,

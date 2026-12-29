@@ -101,7 +101,7 @@ pub struct WarningTextWrite<'a> {
     pub cells: &'a [PositionedGlyph],
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct WarningPictureUpdates<'a, T> {
     pub art: &'a [WarningArtUpdate<'a, T>],
     pub colours: Vec<WarningColourWrite>,
