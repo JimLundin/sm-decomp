@@ -239,13 +239,13 @@ fn run(vector: &Vector) -> IntroTurnsState {
                 radius(creation.radius),
             )
         }
-        Operation::RoomStart {
+        &Operation::RoomStart {
             place,
             placed_previous,
         } => {
             assert_eq!(vector.output, None, "{id}: a room start has no output");
             let mut state = state_before(&vector.before);
-            state.start_room(place.pose(), centre(*placed_previous));
+            state.start_room(place.pose(), centre(placed_previous));
             state
         }
         Operation::Turn(operation) => {
