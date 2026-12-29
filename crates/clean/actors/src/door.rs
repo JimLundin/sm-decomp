@@ -167,13 +167,16 @@ impl CeresDoor {
         Some(Run {
             door: Self { cursor, ..self },
             sounds,
-            shake: self.kind().policy().shake_layers.and_then(|layers| {
-                inputs.escape_shake(rules).map(|shake| ShakeStart {
-                    shake,
-                    layers,
-                    motion: ShakeMotion::Diagonal,
-                })
-            }),
+            shake: self.shake_start(&inputs, rules),
+        })
+    }
+
+    fn shake_start(self, inputs: &Inputs, rules: &Rules) -> Option<ShakeStart> {
+        let layers = self.kind().policy().shake_layers?;
+        inputs.escape_shake(rules).map(|shake| ShakeStart {
+            shake,
+            layers,
+            motion: ShakeMotion::Diagonal,
         })
     }
 

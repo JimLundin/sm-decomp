@@ -645,11 +645,11 @@ impl StationActors {
 
     #[must_use]
     pub fn warning_for_turn(&self) -> Option<WarningState> {
-        self.warning().or_else(|| {
-            self.ridley()
-                .filter(|ridley| ridley.phase.is_warning_ready())
-                .map(|_| WarningState::ready())
-        })
+        let ready = self
+            .ridley()
+            .filter(|ridley| ridley.phase.is_warning_ready())
+            .map(|_| WarningState::ready());
+        self.warning().or(ready)
     }
 
     #[must_use]

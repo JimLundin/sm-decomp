@@ -106,11 +106,8 @@ impl<'figure> SideDraws<'figure> {
         mut requests: Vec<SpriteDrawRequest<'figure>>,
         door: Option<SpriteDrawRequest<'figure>>,
     ) -> Self {
-        let attached_door = door.map(|request| {
-            let index = SpriteRequestIndex(requests.len());
-            requests.push(request);
-            index
-        });
+        let attached_door = door.map(|_| SpriteRequestIndex(requests.len()));
+        requests.extend(door);
         Self {
             requests,
             attached_door,
