@@ -186,7 +186,7 @@ fn a_player_refusal_leaves_the_staged_door_turn_uncommitted() {
     let mut video = RoomVideo::default();
     let mut clock = clock();
     let mut progress = Progress::default();
-    let before = (room.clone(), video.clone(), clock, progress.clone());
+    let before = snapshot(&room, &video, clock, &progress);
     let received = room.step(RoomTurnFrame {
         room_video: &mut video,
         clock: &mut clock,
@@ -202,7 +202,24 @@ fn a_player_refusal_leaves_the_staged_door_turn_uncommitted() {
     });
     assert_eq!(
         received,
-        Err(Fault::Player(player::Unplayed::Clip(before.0.samus.figure)))
+        Err(Fault::Player(player::Unplayed::Clip(
+            before.room.samus.figure
+        )))
     );
-    assert_eq!((room, video, clock, progress), before);
+    assert_eq!(snapshot(&room, &video, clock, &progress), before);
+}
+
+fn snapshot(
+    room: &crate::production::played::State,
+    video: &crate::production::played::room_video::RoomVideo,
+    clock: crate::production::played::frame::State,
+    progress: &session::progress::Progress,
+) -> crate::production::RoomSnapshot {
+    crate::production::RoomSnapshot {
+        room: room.clone(),
+        video: Box::new(video.clone()),
+        cartridge: None,
+        clock,
+        progress: progress.clone(),
+    }
 }
