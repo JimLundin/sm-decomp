@@ -254,14 +254,9 @@ fn station_page(
         .checked_span(AFFINE_PAGE_CELLS)
         .and_then(|span| vram.get_mut(span))
         .ok_or(VideoFault::OutsideVram)?;
-    let words: Vec<u16> = map_cells
-        .zip(pixels)
-        .take(page.len())
-        .map(|(&AffineTileIndex(tile), pixel)| u16::from_le_bytes([tile, pixel]))
-        .collect();
-    page.get_mut(..words.len())
-        .ok_or(VideoFault::OutsideVram)?
-        .copy_from_slice(&words);
+    for (slot, (&AffineTileIndex(tile), pixel)) in page.iter_mut().zip(map_cells.zip(pixels)) {
+        *slot = u16::from_le_bytes([tile, pixel]);
+    }
     Ok(())
 }
 

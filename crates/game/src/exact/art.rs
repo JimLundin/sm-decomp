@@ -42,7 +42,12 @@ pub(super) fn write_planar_sheet(
     destination: &mut [u16],
 ) -> Result<(), VideoFault> {
     if sheet.as_slice().len().checked_mul(TILE_WORDS) == Some(destination.len()) {
-        destination.copy_from_slice(&planar_words(sheet));
+        for (slot, word) in destination
+            .iter_mut()
+            .zip(sheet.as_slice().iter().flat_map(planar_tile))
+        {
+            *slot = word;
+        }
         Ok(())
     } else {
         Err(VideoFault::ArtRejected)
