@@ -37,7 +37,23 @@ struct GroupRow {
     outcomes: Vec<OutcomeRow>,
     writes: Vec<WriteRow>,
     next: u16,
-    refusal: Option<String>,
+    refusal: Option<ReachRefusal>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+enum ReachRefusal {
+    PastTheReach,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+enum CursorRefusal {
+    InvalidCursor,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+enum LoneRefusal {
+    InvalidCursor,
+    PastTheReach,
 }
 
 struct FigureRun {
@@ -58,11 +74,7 @@ impl InputPiece {
         } else {
             column.cast_signed()
         };
-        let extent = match size {
-            0 => SpriteSize::Small,
-            1 => SpriteSize::Large,
-            _ => panic!("a piece's size bit is zero or one"),
-        };
+        let extent = piece_size(size).expect("a piece's size bit is zero or one");
         SpritePiece {
             offset: PieceOffset::new(x, row.cast_signed()).expect("a point on the plane"),
             look: SpriteLook {
@@ -73,6 +85,14 @@ impl InputPiece {
                 flip: Flip::None,
             },
         }
+    }
+}
+
+fn piece_size(bit: u8) -> Option<SpriteSize> {
+    match bit {
+        0 => Some(SpriteSize::Small),
+        1 => Some(SpriteSize::Large),
+        _ => None,
     }
 }
 
@@ -119,7 +139,7 @@ impl GroupRow {
         let figures = self.figures(id);
         let requests = Vec::from_iter(figures.iter().map(FigureRun::request));
         let result = contribution(Rules::REFERENCE, order, previous, &requests);
-        let next = match self.refusal.as_deref() {
+        let next = match self.refusal {
             None => {
                 let accepted = result.unwrap();
                 check_write_outcomes(requests.len(), &accepted.writes, &accepted.outcomes, id);
@@ -132,7 +152,7 @@ impl GroupRow {
                 );
                 accepted.next
             }
-            Some("PastTheReach") => {
+            Some(ReachRefusal::PastTheReach) => {
                 assert_eq!(
                     result.unwrap_err(),
                     SpriteContributionRefused::PastTheReach {
@@ -143,7 +163,6 @@ impl GroupRow {
                 assert_eq!(self.writes.len(), 0, "{id}");
                 previous
             }
-            Some(word) => panic!("{id}: unknown refusal {word}"),
         };
         assert_eq!(next, SlotsUsed(self.next), "{id}");
         next
@@ -209,7 +228,7 @@ struct CallRow {
     next: u16,
     expected_outcomes: Vec<OutcomeRow>,
     placement_runs: Vec<PlacementRun>,
-    refusal: Option<String>,
+    refusal: Option<ReachRefusal>,
 }
 
 impl OrderedVector {
@@ -242,10 +261,9 @@ impl CallRow {
         previous: SlotsUsed,
         id: &str,
     ) -> SlotsUsed {
-        let Some(word) = self.refusal.as_deref() else {
+        let Some(ReachRefusal::PastTheReach) = self.refusal else {
             return self.check_accepted(&result.unwrap(), id);
         };
-        assert_eq!(word, "PastTheReach", "{id}");
         assert_eq!(
             result.unwrap_err(),
             SpriteContributionRefused::PastTheReach {
@@ -351,7 +369,7 @@ struct CursorRow {
     restore: FixtureCheck,
     finish: FinishRow,
     accepts_empty: FixtureCheck,
-    lone_refusal: Option<String>,
+    lone_refusal: Option<LoneRefusal>,
 }
 
 #[derive(Deserialize)]
@@ -359,7 +377,7 @@ struct CursorRow {
 struct FinishRow {
     next: u16,
     hidden: Option<Vec<u16>>,
-    refusal: Option<String>,
+    refusal: Option<CursorRefusal>,
 }
 
 impl CursorRow {
@@ -378,7 +396,7 @@ impl CursorRow {
             "{id}"
         );
         let finished = finish_checked(rules, &mut next);
-        match self.finish.refusal.as_deref() {
+        match self.finish.refusal {
             None => {
                 let hidden = finished.unwrap().map(hidden_range);
                 assert_eq!(
@@ -387,11 +405,10 @@ impl CursorRow {
                     "{id}"
                 );
             }
-            Some("InvalidCursor") => {
+            Some(CursorRefusal::InvalidCursor) => {
                 assert_eq!(finished, Err(InvalidCursor), "{id}");
                 assert_eq!(self.finish.hidden, None, "{id}");
             }
-            Some(word) => panic!("{id}: unknown refusal {word}"),
         }
         assert_eq!(next, SlotsUsed(self.finish.next), "{id}");
         self.check_append(rules, start, id);
@@ -406,14 +423,14 @@ impl CursorRow {
         let request =
             SpriteDrawRequest::unclipped(layer, &figure, Pair { x: 0, y: 0 }, Placing::Lone);
         let lone = contribution(rules, &order, start, &[request]);
-        match self.lone_refusal.as_deref() {
+        match self.lone_refusal {
             None => assert_eq!(lone.as_ref().err(), None, "{id}: {lone:?}"),
-            Some("InvalidCursor") => assert_eq!(
+            Some(LoneRefusal::InvalidCursor) => assert_eq!(
                 lone.unwrap_err(),
                 SpriteContributionRefused::InvalidCursor(InvalidCursor),
                 "{id}"
             ),
-            Some("PastTheReach") => {
+            Some(LoneRefusal::PastTheReach) => {
                 assert_eq!(
                     lone.unwrap_err(),
                     SpriteContributionRefused::PastTheReach {
@@ -427,7 +444,6 @@ impl CursorRow {
                         .unwrap_err()
                 );
             }
-            Some(word) => panic!("{id}: unknown refusal {word}"),
         }
     }
 

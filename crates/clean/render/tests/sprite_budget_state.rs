@@ -58,13 +58,18 @@ fn a_table_is_a_multiple_of_sixteen_from_16_to_1024() {
 fn a_picture_reaches_the_end_from_the_last_slot_on() {
     let table = TableSize::REFERENCE;
     let reaches = |pieces| table.reaches_the_end(SlotsUsed(100), Pieces(pieces));
-    assert!(!reaches(27));
-    assert!(reaches(28));
-    assert!(reaches(29));
+    assert_eq!(
+        Vec::from_iter((27..=29).filter(|&pieces| reaches(pieces))),
+        [28, 29]
+    );
     assert!(table.reaches_the_end(SlotsUsed(table.reach()), Pieces(u16::MAX)));
     let small = TableSize::new(16).unwrap();
-    assert!(!small.reaches_the_end(SlotsUsed(0), Pieces(15)));
-    assert!(small.reaches_the_end(SlotsUsed(0), Pieces(16)));
+    assert_eq!(
+        Vec::from_iter(
+            (15..=16).filter(|&pieces| small.reaches_the_end(SlotsUsed(0), Pieces(pieces)))
+        ),
+        [16]
+    );
 }
 
 #[test]
@@ -85,8 +90,9 @@ fn a_picture_s_lone_pieces_each_take_a_lone_draw() {
         [Draw::Capped(Pieces(2)), Draw::Lone, Draw::Capped(Pieces(1))]
     );
     let lone = picture_draws(Placing::Lone, &pieces, |&piece| piece == Placing::Lone).unwrap();
-    assert!(
+    assert_eq!(
         lone.iter()
-            .all(|(draw, run)| *draw == Draw::Lone && run.len() == 1)
+            .position(|(draw, run)| *draw != Draw::Lone || run.len() != 1),
+        None
     );
 }

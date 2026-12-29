@@ -2,10 +2,9 @@ use std::collections::BTreeMap;
 
 use render::budget::{Placing, Rules};
 use render::sprite::{
-    SpriteArtBase, SpriteClip, SpriteColourRow, SpriteColours, SpriteDecodedPlace,
-    SpriteDrawRequest, SpriteFigure, SpriteFrameOrder, SpriteLayer, SpriteLook, SpritePicture,
-    SpritePiece, SpritePlacedPiece, SpritePriority, SpriteRank, SpriteRequestOutcome, SpriteSize,
-    SpriteSpan, SpriteWindow, frame,
+    SpriteArtBase, SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest, SpriteFigure,
+    SpriteFrameOrder, SpriteLayer, SpriteLook, SpritePicture, SpritePiece, SpritePlacedPiece,
+    SpritePriority, SpriteRank, SpriteRequestOutcome, SpriteSize, SpriteSpan, SpriteWindow, frame,
 };
 use serde::de::DeserializeOwned;
 use serde::de::value::{Error, SeqDeserializer};
@@ -139,9 +138,12 @@ impl WindowRow {
             "{id}: {:?}",
             self.window
         );
-        let Ok(window) = decoded else {
-            return;
-        };
+        if let Ok(window) = decoded {
+            self.check_window(window, id);
+        }
+    }
+
+    fn check_window(&self, window: SpriteWindow, id: &str) {
         let (x, y) = self.origin;
         let layer = SpriteLayer::SceneObjects;
         let empty = SpriteFigure::EMPTY;
@@ -228,9 +230,8 @@ impl DefaultVector {
         assert_eq!(self.expected.window, "none", "{}", self.id);
         assert_eq!(request.window, None, "{}", self.id);
         let plan = frame(Rules::REFERENCE, &SpriteFrameOrder::only(layer), &[request]);
-        let [write] = plan.writes.as_slice() else {
-            panic!("{}: expected one write", self.id);
-        };
+        assert_eq!(plan.writes.len(), 1, "{}: expected one write", self.id);
+        let [write] = plan.writes.as_array::<1>().expect("expected one write");
         assert_eq!(
             super::Destination::observed(write.placement),
             super::Destination::Slot(self.write.at),
@@ -356,28 +357,7 @@ struct FigureInput<'a> {
 impl FigureRow {
     fn figure(&self, id: &str) -> SpriteFigure {
         let pieces = piece_rows(&self.pieces);
-        let mut boxes = Vec::new();
-        for row in &self.boxes {
-            let [left, top, right, bottom] = row.bounds;
-            let built = ContactBoxOffsets::new(left, top, right, bottom);
-            let decoded = decode::<ContactBoxOffsets>(&row.bounds).ok();
-            assert_eq!(built, decoded, "{id}: {:?}", row.bounds);
-            assert_eq!(
-                decoded.is_some(),
-                row.accepted == FixtureCheck::Yes,
-                "{id}: {:?}",
-                row.bounds
-            );
-            let encoded = FigureInput {
-                pieces: &pieces,
-                contact_boxes: &[row.bounds],
-            };
-            let decoded_figure = decode::<SpriteFigure>(&encoded).ok();
-            let expected = built
-                .map(|offsets| SpriteFigure::new(pieces.clone(), Vec::from([offsets])).unwrap());
-            assert_eq!(decoded_figure, expected, "{id}: nested {:?}", row.bounds);
-            boxes.extend(built);
-        }
+        let boxes = Vec::from_iter(self.boxes.iter().filter_map(|row| row.checked(&pieces, id)));
         let checked = SpriteFigure::new(pieces, boxes).unwrap();
         assert_eq!(
             decode::<SpriteFigure>(&checked).unwrap(),
@@ -386,6 +366,30 @@ impl FigureRow {
             self.key
         );
         checked
+    }
+}
+
+impl BoxRow {
+    fn checked(&self, pieces: &[SpritePiece], id: &str) -> Option<ContactBoxOffsets> {
+        let [left, top, right, bottom] = self.bounds;
+        let built = ContactBoxOffsets::new(left, top, right, bottom);
+        let decoded = decode::<ContactBoxOffsets>(&self.bounds).ok();
+        assert_eq!(built, decoded, "{id}: {:?}", self.bounds);
+        assert_eq!(
+            decoded.is_some(),
+            self.accepted == FixtureCheck::Yes,
+            "{id}: {:?}",
+            self.bounds
+        );
+        let encoded = FigureInput {
+            pieces,
+            contact_boxes: &[self.bounds],
+        };
+        let decoded_figure = decode::<SpriteFigure>(&encoded).ok();
+        let expected =
+            built.map(|offsets| SpriteFigure::new(pieces.to_vec(), Vec::from([offsets])).unwrap());
+        assert_eq!(decoded_figure, expected, "{id}: nested {:?}", self.bounds);
+        built
     }
 }
 
@@ -480,25 +484,34 @@ struct FigureAtOffset {
     figure: SpriteFigure,
 }
 
+impl PartRow {
+    fn figure(&self) -> FigureAtOffset {
+        let figure = SpriteFigure::new(piece_rows(&self.pieces), self.boxes.clone()).unwrap();
+        let (x, y) = self.offset;
+        FigureAtOffset {
+            offset: Pair { x, y },
+            figure,
+        }
+    }
+}
+
+impl FigureAtOffset {
+    fn request(&self, Pair { x, y }: Pair<i16>, layer: SpriteLayer) -> SpriteDrawRequest<'_> {
+        let place = Pair {
+            x: x.strict_add(self.offset.x),
+            y: y.strict_add(self.offset.y),
+        };
+        SpriteDrawRequest::unclipped(layer, &self.figure, place, Placing::Capped)
+    }
+}
+
 impl MultipartContent {
     fn check(&self) {
         let layer = SpriteLayer::SceneObjects;
-        let figures = Vec::from_iter(self.parts.iter().map(|part| {
-            let figure = SpriteFigure::new(piece_rows(&part.pieces), part.boxes.clone()).unwrap();
-            let (x, y) = part.offset;
-            FigureAtOffset {
-                offset: Pair { x, y },
-                figure,
-            }
-        }));
-        let requests = Vec::from_iter(figures.iter().map(|FigureAtOffset { offset, figure }| {
-            let (x, y) = self.origin;
-            let place = Pair {
-                x: x.strict_add(offset.x),
-                y: y.strict_add(offset.y),
-            };
-            SpriteDrawRequest::unclipped(layer, figure, place, Placing::Capped)
-        }));
+        let figures = Vec::from_iter(self.parts.iter().map(PartRow::figure));
+        let (x, y) = self.origin;
+        let origin = Pair { x, y };
+        let requests = Vec::from_iter(figures.iter().map(|placed| placed.request(origin, layer)));
         let planned = frame(Rules::REFERENCE, &SpriteFrameOrder::only(layer), &requests);
         let points = Vec::from_iter(planned.ordinary_points().map(projected_point));
         let boxes = Vec::from_iter(requests.iter().flat_map(translated_boxes));
@@ -508,9 +521,7 @@ impl MultipartContent {
 }
 
 fn projected_point(write: &SpritePlacedPiece) -> DrawPoint {
-    let SpriteDecodedPlace::Point(point) = write.decoded else {
-        panic!("a surviving point");
-    };
+    let point = write.decoded.point().expect("a surviving point");
     DrawPoint {
         x: point.x,
         y: point.y,
