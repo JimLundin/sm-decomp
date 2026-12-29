@@ -1478,10 +1478,9 @@ fn intro_draw(r: &IntroDrawBefore) -> Result<IntroDrawAfter, String> {
     let missile = missile_content();
     let mut s = intro_state(&r.state, &missile)?;
     let view = screen_origin(r.view);
-    let mut drawn = Vec::new();
-    for _ in 0..r.visits {
-        drawn.extend(batch_rows(intro_pictures(&mut s, view, &missile)));
-    }
+    let drawn = (0..r.visits)
+        .flat_map(|_| batch_rows(intro_pictures(&mut s, view, &missile)))
+        .collect();
     Ok(IntroDrawAfter {
         pictures: Some(drawn),
         puffs: Some(puffs_value(&s, plume_frames(&missile))),
