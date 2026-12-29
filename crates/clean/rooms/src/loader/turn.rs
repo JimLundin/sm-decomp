@@ -1,4 +1,4 @@
-use actors::{Population, PopulationReply};
+use actors::{Population, PopulationAnswer, PopulationReply};
 use effects::haze::HazeColour;
 use render::{Colour, ColourOwner, OwnerSets, Palette, Palettes, SeenColours};
 use session::progress::Progress;
@@ -20,6 +20,18 @@ pub struct LoadTurn<'c> {
     pub content: &'c LoaderContent,
     pub owner_sets: &'c OwnerSets,
     pub run: &'c Progress,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct LoadCarry {
+    pub palettes: Palettes,
+    pub random: RandomSequence,
+}
+
+#[derive(Debug)]
+pub struct ResolvedRoom<'c, P> {
+    pub parts: RoomParts<'c>,
+    pub placed: P,
 }
 
 #[derive(Debug)]
@@ -47,20 +59,21 @@ pub struct RoomArrival {
 impl<'c> LoadTurn<'c> {
     pub fn resolve<P>(
         &self,
-        (palettes, mut random): (&Palettes, RandomSequence),
+        carry: &LoadCarry,
         haze_colour: HazeColour,
-        families: impl FnOnce(&Population) -> Option<(P, PopulationReply)>,
-    ) -> Result<Option<(RoomParts<'c>, P)>, RoomLoadRefusal> {
+        families: impl FnOnce(&Population) -> Option<PopulationAnswer<P>>,
+    ) -> Result<Option<ResolvedRoom<'c, P>>, RoomLoadRefusal> {
         let Some(entering) = entering(self.load, self.content)? else {
             return Ok(None);
         };
         let chosen = entering.choose(self.content, self.owner_sets, self.run)?;
-        let prepared = self.colours_before_families(palettes, &chosen)?;
+        let prepared = self.colours_before_families(&carry.palettes, &chosen)?;
+        let mut random = carry.random;
         let population = self.population(chosen.plan, random);
-        let (placed, reply) = families(&population).ok_or(RoomLoadRefusal::FamilyUnsupported)?;
+        let answer = families(&population).ok_or(RoomLoadRefusal::FamilyUnsupported)?;
         let laid = Palettes {
             current: prepared.current,
-            target: self.colours_after_families(prepared.target, &reply)?,
+            target: self.colours_after_families(prepared.target, &answer.reply)?,
         };
         let arrival = RoomArrival {
             destination: chosen.destination,
@@ -69,20 +82,20 @@ impl<'c> LoadTurn<'c> {
             patches: chosen.plan.patches.clone(),
             haze: haze(chosen.plan.haze, haze_colour),
             population,
-            completion: self.completion(&mut random, reply),
+            completion: self.completion(&mut random, answer.reply),
             palettes: laid,
             random,
         };
-        Ok(Some((
-            RoomParts {
+        Ok(Some(ResolvedRoom {
+            parts: RoomParts {
                 room: entering.room,
                 plan: chosen.plan,
                 geometry: chosen.built,
                 door: entering.doorway.map(|door| door.rule),
                 arrival,
             },
-            placed,
-        )))
+            placed: answer.placement,
+        }))
     }
 
     fn completion(

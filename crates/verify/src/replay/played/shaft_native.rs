@@ -454,12 +454,12 @@ fn check_placement(
         .map_err(|_| data_failure(None, "shaft ROM"))?;
     let assets = crate::replay::cartridge::from_rom(&image)?;
     let vents = super::steam::decode_shaft(&installed.wram, &assets.looks.shaft_vents.programs)?;
-    let EscapePopulation { placing, reply } =
+    let actors::PopulationAnswer { placement, reply } =
         escape_population(before, installed, &assets, placed_random.number)?;
     for _ in 0..reply.draws {
         let _ = shared_random::advance_random(&mut placed_random);
     }
-    check_mounted(installed, &native_slots, &placing, &vents)?;
+    check_mounted(installed, &native_slots, &placement, &vents)?;
     for (slot, vent) in (2..).zip(vents) {
         let _ = shared_random::advance_random(&mut random);
         let actors::vent::VentPhase::Placed(wait) = vent.phase else {
@@ -477,18 +477,12 @@ fn check_placement(
 }
 
 #[cfg(test)]
-struct EscapePopulation {
-    placing: actors::PopulationPlacement,
-    reply: actors::PopulationReply,
-}
-
-#[cfg(test)]
 fn escape_population(
     before: &FrameRecord,
     installed: &FrameRecord,
     assets: &data::assets::Content,
     random: shared_random::RandomNumber,
-) -> Result<EscapePopulation, Outcome> {
+) -> Result<actors::PopulationAnswer, Outcome> {
     use actors::population::stage::Stage;
     use data::assets::world::doorways::FALLING_TILE_TO_ELEVATOR;
 
@@ -509,7 +503,7 @@ fn escape_population(
     };
     let colours = game::content::loader::ceres_colours(&rooms.actors)
         .map_err(|_| population_failure(installed.index))?;
-    let (placing, reply) = actors::answer_population(
+    let answer = actors::answer_population(
         &population,
         actors::population::roster::StationProgress {
             stage: Stage::Escape,
@@ -520,7 +514,7 @@ fn escape_population(
         &assets.looks.door_program,
     )
     .expect("shaft population unsupported");
-    Ok(EscapePopulation { placing, reply })
+    Ok(answer)
 }
 
 #[cfg(test)]

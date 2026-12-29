@@ -1,6 +1,8 @@
+use actors::PopulationAnswer;
 use camera::{
     Camera, CameraTime, Frame, LeadChanges, Motion, MotionOutputs, RememberedPosition, Samus,
 };
+use rooms::loader::{LoadCarry, ResolvedRoom};
 use serde::Serialize;
 use tilemap::{Meeting, OtherParts, Request, Run, ScreenChange, Touched};
 use types::{Facing, InsidePoint, Parts, Position, px};
@@ -178,8 +180,7 @@ struct Continuation {
     room: Option<PlayableRoom>,
     camera: Option<Camera>,
     view: RoomView,
-    palettes: Palettes,
-    random: RandomSequence,
+    carry: LoadCarry,
 }
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
@@ -279,12 +280,15 @@ fn wave_run() -> Progress {
     }
 }
 
-fn no_population(population: &actors::Population) -> PopulationReply {
+fn no_population(population: &actors::Population) -> PopulationAnswer<()> {
     assert_eq!(population.entries, Vec::<actors::PopulationEntry>::new());
-    PopulationReply {
-        colours: Vec::new(),
-        draws: 0,
-        music: Vec::new(),
+    PopulationAnswer {
+        placement: (),
+        reply: PopulationReply {
+            colours: Vec::new(),
+            draws: 0,
+            music: Vec::new(),
+        },
     }
 }
 
@@ -298,12 +302,14 @@ impl Continuation {
             room: None,
             camera: None,
             view: SHAFT_ENTRY_VIEW,
-            palettes: Palettes {
-                current: old_palette(),
-                target: render::Palette::BLACK,
-            },
-            random: RandomSequence {
-                number: RandomNumber(FIRST_RANDOM),
+            carry: LoadCarry {
+                palettes: Palettes {
+                    current: old_palette(),
+                    target: render::Palette::BLACK,
+                },
+                random: RandomSequence {
+                    number: RandomNumber(FIRST_RANDOM),
+                },
             },
         }
     }
@@ -327,18 +333,18 @@ impl Continuation {
             owner_sets: &owner_sets(),
             run: &run,
         };
-        let (parts, ()) = turn
-            .resolve(
-                (&self.palettes, self.random),
-                HazeColour::Blue,
-                |population| Some(((), no_population(population))),
-            )
+        let ResolvedRoom { parts, placed: () } = turn
+            .resolve(&self.carry, HazeColour::Blue, |population| {
+                Some(no_population(population))
+            })
             .unwrap()
             .unwrap();
         let built = RoomEntry::build(parts, preceding.map(|room| &room.blocks.screens), self.view);
         self.view = built.view;
-        self.palettes = built.arrival.palettes;
-        self.random = built.arrival.random;
+        self.carry = LoadCarry {
+            palettes: built.arrival.palettes,
+            random: built.arrival.random,
+        };
         self.room = Some(PlayableRoom {
             blocks: built.blocks,
             content: built.content,

@@ -7,7 +7,8 @@ use actors::population::stage::{ColourSet, Stage};
 use actors::vent::VentMount;
 use actors::vent::puff::VentFacing;
 use actors::{
-    ActorFamily, ColourRun, Population, PopulationEntry, PopulationReply, answer_population,
+    ActorFamily, ColourRun, Population, PopulationAnswer, PopulationEntry, PopulationReply,
+    answer_population,
 };
 use core::num::Wrapping;
 use render::{ActorOwner, Colour, ColourOwner, SEEN_COLOURS, SeenColours};
@@ -389,7 +390,9 @@ impl PopulationVector {
             &crate::door_fixture::reference(),
         );
         let observed = match placing {
-            Some((placement, reply)) => self.observe_placement(&placement, reply),
+            Some(PopulationAnswer { placement, reply }) => {
+                self.observe_placement(&placement, reply)
+            }
             None => ObservedPlacement::unsupported(station.stage),
         };
         observed.check(self, &sets)

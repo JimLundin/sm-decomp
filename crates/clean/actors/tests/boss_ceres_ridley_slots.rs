@@ -56,8 +56,8 @@ use actors::warning::state::{WarningPhase, WarningState, WarningTypingProgress};
 use actors::warning::text::{WarningEnglishCell, WarningEnglishProgram, WarningTerminalRest};
 use actors::warning::{WarningInputs, WarningStroke, WarningTurnMode, step_warning};
 use actors::{
-    ActorFamily, Population, PopulationEntry, PopulationFrame, PopulationPlacement,
-    PopulationScope, ScopedFrameStart, SupplementaryActors, answer_population,
+    ActorFamily, Population, PopulationAnswer, PopulationEntry, PopulationFrame,
+    PopulationPlacement, PopulationScope, ScopedFrameStart, SupplementaryActors, answer_population,
     take_population_turn,
 };
 use enum_map::{EnumMap, enum_map};
@@ -284,7 +284,7 @@ fn the_family_refuses_an_unadmitted_population() {
                 &colour_sets(),
                 &door_fixture::reference()
             )
-            .map(|(placement, _)| placement.actors.occupied().count()),
+            .map(|answer| answer.placement.actors.occupied().count()),
             None,
             "{name}"
         );
@@ -333,7 +333,7 @@ fn the_family_admits_a_full_dense_population() {
     for AdmittedRoster { label, entries } in admitted {
         let name = label.name();
         let count = entries.len();
-        let (placement, _) = answer_population(
+        let PopulationAnswer { placement, .. } = answer_population(
             &population(entries),
             CALM,
             &colour_sets(),
@@ -351,7 +351,7 @@ fn the_family_admits_a_full_dense_population() {
 
 #[test]
 fn the_authored_calm_overlay_retains_its_anchor_and_lights_after_restore() {
-    let (placement, _) = answer_population(
+    let PopulationAnswer { placement, .. } = answer_population(
         &population([OVERLAY_ENTRY]),
         CALM,
         &colour_sets(),
@@ -684,7 +684,9 @@ fn mixed_population() -> PopulationPlacement {
         ]),
         random: RandomNumber(0),
     };
-    let (placed, _) = answer_population(&entries, CALM, &colour_sets(), &door_fixture::reference())
+    let PopulationAnswer {
+        placement: placed, ..
+    } = answer_population(&entries, CALM, &colour_sets(), &door_fixture::reference())
         .expect("a door and a Shutter are admitted");
     placed
 }
@@ -1390,7 +1392,9 @@ fn in_the_room() -> FrameStart {
 }
 
 fn placed_shutter(doors: &DoorProgram) -> PopulationPlacement {
-    let (placed, _) = answer_population(
+    let PopulationAnswer {
+        placement: placed, ..
+    } = answer_population(
         &population([ActorFamily::Shutter]),
         CALM,
         &colour_sets(),

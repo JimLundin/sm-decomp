@@ -12,8 +12,8 @@ use actors::shutter::ShutterState;
 use actors::vent::VentMount;
 use actors::vent::puff::VentFacing;
 use actors::{
-    ActorFamily, Population, PopulationEntry, Species, SupplementaryActor, SupplementaryActors,
-    SupplementaryTurn, answer_population,
+    ActorFamily, Population, PopulationAnswer, PopulationEntry, Species, SupplementaryActor,
+    SupplementaryActors, SupplementaryTurn, answer_population,
 };
 use enum_map::EnumMap;
 use render::{ActorOwner, SeenColours};
@@ -164,7 +164,7 @@ fn population(shutters: usize) -> Population {
 }
 
 fn admit_shutters(shutters: usize) -> Option<SupplementaryActors> {
-    let (placement, reply) = answer_population(
+    let PopulationAnswer { placement, reply } = answer_population(
         &population(shutters),
         CALM,
         &colour_sets(),
@@ -441,16 +441,16 @@ fn a_shutter_leaves_the_ceres_entries_their_order_and_capacity() {
         .collect();
     let with = mixed(&with_shutter);
     let sets = colour_sets();
-    let (ceres_without, reply_without) =
-        answer_population(&without, CALM, &sets, &door_fixture::reference())
-            .expect("the Ceres entries are admitted");
-    let (ceres_with, reply_with) =
-        answer_population(&with, CALM, &sets, &door_fixture::reference())
-            .expect("the mixed population is admitted");
+    let answer_without = answer_population(&without, CALM, &sets, &door_fixture::reference())
+        .expect("the Ceres entries are admitted");
+    let answer_with = answer_population(&with, CALM, &sets, &door_fixture::reference())
+        .expect("the mixed population is admitted");
+    let ceres_without = &answer_without.placement;
+    let ceres_with = &answer_with.placement;
     assert_eq!(ceres_with.ridley, ceres_without.ridley);
     assert_eq!(ceres_with.shaft_placement, ceres_without.shaft_placement);
     assert_eq!(ceres_with.station, ceres_without.station);
-    assert_eq!(reply_with, reply_without);
+    assert_eq!(answer_with.reply, answer_without.reply);
     assert_eq!(ceres_with.actors.occupied().count(), STATION_SLOTS);
     assert_eq!(ceres_with.actors, ceres_without.actors);
     assert_eq!(
@@ -467,7 +467,9 @@ fn a_shutter_leaves_the_ceres_entries_their_order_and_capacity() {
 fn admission_returns_both_rosters_or_refuses_the_population() {
     let door = ActorFamily::Door(Side::Left);
     let sets = colour_sets();
-    let (live, _) = answer_population(
+    let PopulationAnswer {
+        placement: live, ..
+    } = answer_population(
         &mixed(&[door, SHUTTER]),
         CALM,
         &sets,
@@ -488,7 +490,9 @@ fn admission_returns_both_rosters_or_refuses_the_population() {
     );
     assert_eq!(refused, None, "refused must be None");
 
-    let (cleared, _) = answer_population(&mixed(&[]), CALM, &sets, &door_fixture::reference())
+    let PopulationAnswer {
+        placement: cleared, ..
+    } = answer_population(&mixed(&[]), CALM, &sets, &door_fixture::reference())
         .expect("the empty population is admitted");
     assert_eq!(cleared.actors, StationActors::empty());
     assert_eq!(cleared.supplementary, SupplementaryActors::empty());
@@ -510,7 +514,9 @@ fn an_unknown_entry_stays_inert_beside_the_supplementary_roster() {
         answer_population(&with, CALM, &sets, &door_fixture::reference()),
         Some(baseline)
     );
-    let (others, _) = answer_population(
+    let PopulationAnswer {
+        placement: others, ..
+    } = answer_population(
         &mixed(&[other, other]),
         CALM,
         &sets,

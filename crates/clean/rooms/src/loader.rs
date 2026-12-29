@@ -16,4 +16,4 @@ pub use request::{
     Entrance, PopulationWorkStarts, RoomId, RoomLoad, RoomLoadRefusal, RoomLoadRequest,
     RoomVersion, StartPlace,
 };
-pub use turn::{LoadTurn, RoomArrival, RoomParts};
+pub use turn::{LoadCarry, LoadTurn, ResolvedRoom, RoomArrival, RoomParts};
