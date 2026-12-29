@@ -653,15 +653,22 @@ pub(super) fn play(
     held: types::Buttons,
     ceres: Stage,
 ) -> Result<Outputs, Fault> {
-    play_with((state, &mut clock()), &content(), held, ceres)
+    play_with(state, &mut clock(), &content(), FrameAt { held, ceres })
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct FrameAt {
+    pub(super) held: types::Buttons,
+    pub(super) ceres: Stage,
 }
 
 pub(super) fn play_with(
-    (state, clock): (&mut State, &mut frame::State),
+    state: &mut State,
+    clock: &mut frame::State,
     content: &Content,
-    held: types::Buttons,
-    ceres: Stage,
+    frame_at: FrameAt,
 ) -> Result<Outputs, Fault> {
+    let FrameAt { held, ceres } = frame_at;
     let mut room_video = super::room_video::RoomVideo::default();
     let mut progress = Progress::default();
     state.station.enter_stage(ceres);
