@@ -1599,18 +1599,8 @@ impl Run {
     ) -> Result<(), Outcome> {
         let live = room(self.outgoing.as_ref().unwrap_or(&self.production))?;
         if let Some(pair) = &mut self.paired_gameplay {
-            pair.advance(
-                turn.cut,
-                (frame, self.language),
-                (
-                    live.state,
-                    live.video,
-                    live.clock,
-                    live.progress,
-                    &result.room,
-                    result.blackout,
-                ),
-            )?;
+            let paired = pair.turn(turn.cut, frame)?;
+            pair.check(paired, &live, result)?;
         }
         Ok(())
     }
