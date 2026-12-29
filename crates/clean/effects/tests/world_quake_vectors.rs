@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use effects::quake::{
     ActorShake, Effects, Offset, Opportunity, Outcome, QuakeDuration, QuakeKind, QuakePhase,
-    QuakeSize, Shake, ShakeOrder, State, Time, drawn_offset, start_or_stop, step,
+    QuakeSize, Shake, ShakeOrder, State, Time, drawn_offset, follow_order, step,
 };
 use serde::Deserialize;
 
@@ -136,7 +136,7 @@ impl Vector {
         let before = self.before.state().expect("the before record is a state");
         assert_eq!(state, &before, "{id}: before");
         for &order in &self.orders {
-            start_or_stop(state, order.shake_order());
+            follow_order(state, order.shake_order());
         }
         if let Some(drawn) = self.drawn {
             assert_eq!(drawn_offset(*state, self.time()), drawn, "{id}: drawn");

@@ -88,7 +88,7 @@ pub enum Outcome {
     Unsupported,
 }
 
-pub const fn start_or_stop(state: &mut State, order: ShakeOrder) {
+pub const fn follow_order(state: &mut State, order: ShakeOrder) {
     state.follow(order);
 }
 

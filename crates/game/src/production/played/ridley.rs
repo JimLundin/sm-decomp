@@ -83,7 +83,7 @@ pub(super) fn flyby_after_moves(
     (quake, palette): (&mut effects::quake::State, &mut Palettes),
 ) -> Result<(), Fault> {
     if let Some(request) = requests.shake {
-        effects::quake::start_or_stop(
+        effects::quake::follow_order(
             quake,
             effects::quake::ShakeOrder::Start {
                 kind: request.kind,
