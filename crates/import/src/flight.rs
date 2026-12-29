@@ -87,6 +87,12 @@ pub const fn letter(word: u16) -> Option<char> {
     }
 }
 
+fn drifter_placement(read: Reader<'_>, kind: Drifter) -> Result<Option<SpritePlacement>, Refused> {
+    let placed = placed(kind);
+    let name = format!("Ceres flight {kind:?}");
+    placement(read.record(&name), placed.place, placed.drift).map(Some)
+}
+
 pub fn import(rom: Lorom<'_>) -> Result<Scene, Refused> {
     let read = Reader::new(rom, "Ceres flight setup");
     let origin = place(read, SETUP_ORIGIN)?;
@@ -99,25 +105,19 @@ pub fn import(rom: Lorom<'_>) -> Result<Scene, Refused> {
         speed: RushSpeed(load(read, STARS_SPEED)?.cast_signed()),
     };
     let turn_reader = read.record("Ceres flight turn");
-    let mut turn = SceneTurn {
-        angle: angle(turn_reader, TURN_ANGLE)?,
-        plane: place(turn_reader, TURN_PLANE)?,
-        sprites: EnumMap::default(),
-        vortex: Some(placement(
-            turn_reader.record("Ceres flight vortex"),
-            VORTEX_PLACE,
-            VORTEX_DRIFT,
-        )?),
+    let turn_angle = angle(turn_reader, TURN_ANGLE)?;
+    let turn_plane = place(turn_reader, TURN_PLANE)?;
+    let vortex_place = Some(placement(
+        turn_reader.record("Ceres flight vortex"),
+        VORTEX_PLACE,
+        VORTEX_DRIFT,
+    )?);
+    let turn = SceneTurn {
+        angle: turn_angle,
+        plane: turn_plane,
+        sprites: EnumMap::try_from_fn(|kind| drifter_placement(turn_reader, kind))?,
+        vortex: vortex_place,
     };
-    for (kind, sprite) in &mut turn.sprites {
-        let placed = placed(kind);
-        let name = format!("Ceres flight {kind:?}");
-        *sprite = Some(placement(
-            turn_reader.record(&name),
-            placed.place,
-            placed.drift,
-        )?);
-    }
     let pictures = sprite_pictures(rom)?;
     Ok(Scene {
         origin,

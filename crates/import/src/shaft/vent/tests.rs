@@ -1,8 +1,8 @@
 use super::{
-    BANK, Frames, Lorom, PUFF_FIGURES, Place, Reader, Rules, VentFacing, Why, picture_start,
-    visible,
+    BANK, Lorom, PUFF_FIGURES, Place, Reader, Rules, VentFacing, Why, picture_start, visible,
 };
 use crate::rom::{Rom, TestPatch, blank_image, patched_image};
+use types::program::Frames;
 
 #[test]
 fn a_visible_vent_row_cannot_select_another_facings_art() {
