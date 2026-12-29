@@ -644,7 +644,7 @@ fn the_recorded_hall_hold_and_shaft_release_reach_the_sender() {
         let report = send_crossing(
             &sender,
             &room,
-            Some(passage_appearance(&held, &content)),
+            Some(content.passage_appearance(&held)),
             crossing_sound(&[SHAFT], NO_SERVICE),
         )
         .unwrap();
@@ -666,6 +666,16 @@ struct WallJump {
 const WALL_SCREW_START: Step = Step(3);
 
 impl WallJump {
+    fn passage_appearance(&self, held: &State) -> PassageSoundAppearance<'_, Self> {
+        PassageSoundAppearance {
+            figure: held.figure,
+            progress: held.appearance.animation.progress,
+            content: self,
+            shoot_held: ButtonHold::Held,
+            charge: Charge::new(Charge::QUIET_BELOW).unwrap(),
+        }
+    }
+
     fn admitted(figure: Figure) -> Self {
         let shown = AppearanceProgram::show(Hold::new(1).unwrap(), None);
         let branch = Branch {
@@ -747,19 +757,6 @@ fn held_wall_jump() -> State {
             ..appearance
         },
         ..base
-    }
-}
-
-fn passage_appearance<'a>(
-    held: &State,
-    content: &'a WallJump,
-) -> PassageSoundAppearance<'a, WallJump> {
-    PassageSoundAppearance {
-        figure: held.figure,
-        progress: held.appearance.animation.progress,
-        content,
-        shoot_held: ButtonHold::Held,
-        charge: Charge::new(Charge::QUIET_BELOW).unwrap(),
     }
 }
 
@@ -953,7 +950,7 @@ fn quieting_gives_held_drawing_the_new_permission() {
         Some(PassageSoundAppearance {
             shoot_held: ButtonHold::Released,
             charge: Charge::new(0).unwrap(),
-            ..passage_appearance(&held, &content)
+            ..content.passage_appearance(&held)
         }),
     )
     .unwrap();
@@ -988,7 +985,7 @@ fn overrun_draw(start: &Doors, held: &State, sender: EffectSender) -> EffectSend
     .run(
         sender,
         &pending.report,
-        Some(passage_appearance(held, &content)),
+        Some(content.passage_appearance(held)),
     )
     .unwrap();
     assert_eq!(
@@ -1012,7 +1009,7 @@ fn quiet_release(start: &Doors, held: &State, sender: EffectSender) -> EffectSen
     .run(
         sender,
         &release.report,
-        Some(passage_appearance(held, &content)),
+        Some(content.passage_appearance(held)),
     )
     .unwrap();
     assert_eq!(released.offers, []);
@@ -1082,7 +1079,7 @@ fn quieting_entry(sender: &EffectSender, held: &State) -> PassageStep {
     let entry = send_crossing(
         sender,
         &quieting.report,
-        Some(passage_appearance(held, &content)),
+        Some(content.passage_appearance(held)),
         crossing_sound(&[SHAFT], NO_SERVICE),
     )
     .unwrap();
@@ -1118,7 +1115,7 @@ fn assert_waiting_quiet(entry: &PassageStep, held: &State) {
         send_crossing(
             &entry.sender,
             &waiting.report,
-            Some(passage_appearance(held, &content)),
+            Some(content.passage_appearance(held)),
             crossing_sound(&[], NO_SERVICE)
         )
         .unwrap()
@@ -1138,7 +1135,7 @@ fn pending_quiet(sender: &EffectSender, held: &State) -> Doors {
         send_crossing(
             sender,
             &pending.report,
-            Some(passage_appearance(held, &content)),
+            Some(content.passage_appearance(held)),
             crossing_sound(&[], NO_SERVICE)
         )
         .unwrap()
@@ -1164,7 +1161,7 @@ fn released_restart(pending: Doors, sender: EffectSender, held: &State) -> Effec
     .run(
         sender,
         &release.report,
-        Some(passage_appearance(held, &content)),
+        Some(content.passage_appearance(held)),
     )
     .unwrap();
     assert_eq!(
@@ -1216,7 +1213,7 @@ fn refused_restart_withholds_the_release_and_earlier_results() {
         send_crossing(
             &sender,
             &release.report,
-            Some(passage_appearance(&held, &content)),
+            Some(content.passage_appearance(&held)),
             crossing_sound(&[SHAFT], AMBIENT_SERVICE)
         ),
         Err(RoomSoundRefusal::Sender(EffectRefusal::UnknownOccasion))
@@ -1244,7 +1241,7 @@ fn release_refuses_when_the_selected_wall_jump_clip_is_missing() {
         send_crossing(
             &sender,
             &release.report,
-            Some(passage_appearance(&held, &content)),
+            Some(content.passage_appearance(&held)),
             crossing_sound(&[SHAFT], NO_SERVICE)
         ),
         Err(RoomSoundRefusal::SpinRestart(
@@ -1286,7 +1283,7 @@ fn a_refused_actor_offer_withholds_quieting_offers_and_hold() {
         send_crossing(
             &sender,
             &quieting.report,
-            Some(passage_appearance(&held, &content)),
+            Some(content.passage_appearance(&held)),
             crossing_sound(&[actor], NO_SERVICE)
         ),
         Err(RoomSoundRefusal::Sender(EffectRefusal::UnknownCue))
