@@ -237,23 +237,13 @@ fn shaft_backdrop_reads_the_published_upper_picture() -> Result<(), Outcome> {
     let witnesses = rows.witnesses()?;
     let trace = &witnesses.shaft()?.background;
     let pattern = visible_backdrop_pattern(&sample)?;
-    compare_shaft_background(
-        ready_shaft_background(trace, state, cut)?,
-        &room,
-        &sample,
-        cut,
-    )?;
+    let ready = ready_shaft_background(trace, state, cut)?;
+    compare_shaft_background(ready, &room, &sample, cut)?;
 
     disturb_unread(&mut room, &mut sample);
-    compare_shaft_background(
-        ready_shaft_background(trace, state, cut)?,
-        &room,
-        &sample,
-        cut,
-    )?;
+    compare_shaft_background(ready, &room, &sample, cut)?;
 
     blank_pattern(&mut room, pattern);
-    let ready = ready_shaft_background(trace, state, cut)?;
     assert_eq!(
         compare_shaft_background(ready, &room, &sample, cut),
         difference(cut, "shaft-entry.hud-backdrop"),

@@ -58,13 +58,9 @@ pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<ShaftSeed, Outco
         state: blackout,
         content: hud,
     } = blackout::hud::admit(record, &assets.screens, started)?;
+    let sources = &places.samus_standing_sources;
     if entry == blackout::Entry::Suspended {
-        blackout::standing::prepare_suspended_art(
-            record,
-            &mut video,
-            rom,
-            &places.samus_standing_sources,
-        )?;
+        blackout::standing::prepare_suspended_art(record, &mut video, rom, sources)?;
     }
     record_batch(record, &mut video.batch)?;
     let shaft = seeded_shaft(blackout, record)?;
