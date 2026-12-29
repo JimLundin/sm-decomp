@@ -127,7 +127,21 @@ struct InputsRow {
     music: Option<MusicWaiting>,
     music_reply: Option<MusicReplyRow>,
     scene: Option<SceneRow>,
-    sprite_slots: Option<u16>,
+    sprite_slots: Option<SpriteSlots>,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug, Deserialize)]
+#[serde(try_from = "u16")]
+struct SpriteSlots(budget::TableSize);
+
+impl TryFrom<u16> for SpriteSlots {
+    type Error = &'static str;
+
+    fn try_from(slots: u16) -> Result<Self, Self::Error> {
+        budget::TableSize::new(slots)
+            .map(Self)
+            .ok_or("invalid sprite table size")
+    }
 }
 
 #[derive(PartialEq, Debug, Default, Deserialize)]
@@ -737,10 +751,9 @@ fn frame_rules(vector: &Vector) -> Rules {
 
 fn sprite_budget(inputs: Option<&InputsRow>) -> budget::Rules {
     budget::Rules {
-        slots: match inputs.and_then(|given| given.sprite_slots) {
-            Some(slots) => budget::TableSize::new(slots).expect("invalid sprite table size"),
-            None => budget::TableSize::REFERENCE,
-        },
+        slots: inputs
+            .and_then(|given| given.sprite_slots.map(|SpriteSlots(slots)| slots))
+            .unwrap_or(budget::TableSize::REFERENCE),
     }
 }
 
