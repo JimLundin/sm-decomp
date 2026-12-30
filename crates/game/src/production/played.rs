@@ -651,6 +651,20 @@ impl State {
         }
     }
 
+    const fn room_population<'a>(
+        &'a self,
+        work: &'a frame::RoomTurnFrame<'_>,
+    ) -> station::Population<'a> {
+        station::Population {
+            state: self,
+            timing: work.turn.passing.timing,
+            clock: *work.clock,
+            progress: work.progress,
+            content: work.content,
+            rules: work.rules,
+        }
+    }
+
     fn run_room_turn(
         &self,
         work: &frame::RoomTurnFrame<'_>,
@@ -659,16 +673,8 @@ impl State {
         let Frame {
             inputs, passing, ..
         } = work.turn;
-        let clock = *work.clock;
         let admission = self.room_player_admission();
-        let population = station::Population {
-            state: self,
-            timing: passing.timing,
-            clock,
-            progress: work.progress,
-            content: work.content,
-            rules: work.rules,
-        };
+        let population = self.room_population(work);
         let moving = samus::MovingPlayer {
             state: self,
             inputs,
@@ -687,7 +693,7 @@ impl State {
                 || player_turn,
                 self.samus.movement.position,
             )
-            .run(self.owner_inputs(clock, passing.timing), sound)?;
+            .run(self.owner_inputs(*work.clock, passing.timing), sound)?;
         let enemies = station::Enemies::from_turn(turn.population, self.quake);
         let player =
             samus::RoomTurn::from_admission(turn.player, self.samus, admission, passing.timing);
