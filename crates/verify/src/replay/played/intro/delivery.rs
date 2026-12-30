@@ -519,7 +519,7 @@ enum Admission {
 }
 
 impl Admission {
-    fn at(delivery_state: &intro::Playback<OpeningMusicState>, cut: u64, start: u64) -> Self {
+    const fn at(delivery_state: &intro::Playback<OpeningMusicState>, cut: u64, start: u64) -> Self {
         if delivery_state.is_interrupted() {
             Self::Restoring
         } else {
