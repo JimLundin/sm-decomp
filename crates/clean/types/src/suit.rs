@@ -23,38 +23,31 @@ impl Suit {
     }
 }
 
-pub mod rows {
-    use super::{EnumMap, Suit};
-    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Rows<T> {
+    pub power: T,
+    pub varia: T,
+    pub gravity: T,
+}
 
-    #[derive(Serialize, Deserialize)]
-    struct Rows<T> {
-        power: T,
-        varia: T,
-        gravity: T,
-    }
-
-    pub fn serialize<S: Serializer, T: Serialize>(
-        rows: &EnumMap<Suit, T>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
+impl<T> Rows<T> {
+    #[must_use]
+    pub const fn of(rows: &EnumMap<Suit, T>) -> Rows<&T> {
         let [power, varia, gravity] = rows.as_array();
         Rows {
             power,
             varia,
             gravity,
         }
-        .serialize(serializer)
     }
 
-    pub fn deserialize<'de, D: Deserializer<'de>, T: Copy + Deserialize<'de>>(
-        deserializer: D,
-    ) -> Result<EnumMap<Suit, T>, D::Error> {
-        let Rows {
+    #[must_use]
+    pub fn into_map(self) -> EnumMap<Suit, T> {
+        let Self {
             power,
             varia,
             gravity,
-        } = Rows::deserialize(deserializer)?;
-        Ok(EnumMap::from_array([power, varia, gravity]))
+        } = self;
+        EnumMap::from_array([power, varia, gravity])
     }
 }
