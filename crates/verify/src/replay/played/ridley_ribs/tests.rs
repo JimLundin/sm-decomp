@@ -120,14 +120,9 @@ impl StripTally {
             self.null_cuts = self
                 .null_cuts
                 .saturating_add(usize::from(&expected == previous));
-            self.null_fields = self.null_fields.saturating_add(
-                expected
-                    .iter()
-                    .take(2)
-                    .zip(previous)
-                    .filter(|(a, b)| a == b)
-                    .count(),
-            );
+            self.null_fields = self
+                .null_fields
+                .saturating_add(leading_equal_fields(&expected, previous));
         }
         self.held = Some(expected);
     }
@@ -473,4 +468,12 @@ fn strip_receipt([ll, lh, sl, sh, bank, dl, dh]: [u8; 7], destination: u16) -> O
     } else {
         None
     }
+}
+
+fn leading_equal_fields(expected: &[Observation], previous: &[Observation]) -> usize {
+    (0..2)
+        .filter(|&field| {
+            expected.get(field).is_some() && expected.get(field) == previous.get(field)
+        })
+        .count()
 }

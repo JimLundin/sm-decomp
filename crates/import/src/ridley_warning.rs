@@ -156,9 +156,9 @@ impl EnglishLetters {
             Ok(())
         }?;
         let start = add_words(self.cursor, 4).value.get();
-        for (column, &letter) in
-            (0..count).zip(read.bytes(RomAddress::new(BANK, start), usize::from(count))?)
-        {
+        let letters = read.bytes(RomAddress::new(BANK, start), usize::from(count))?;
+        for (index, &letter) in letters.iter().enumerate() {
+            let column = u16::try_from(index).map_err(|_| read.refused(Why::Layout))?;
             let glyph = english_glyph(read, letter)?;
             self.letters.push(Letter {
                 place: place(add_words(destination, column).value.get())
@@ -284,8 +284,9 @@ fn check_shared(
     if sprites
         .iter()
         .skip(2)
-        .zip(foreground)
-        .all(|(sprite, front)| sprite.tiles == front.patch.tiles)
+        .map(|sprite| &sprite.tiles)
+        .zip(foreground.iter().map(|front| &front.patch.tiles))
+        .all(|(sprite, front)| sprite == front)
     {
         Ok(())
     } else {

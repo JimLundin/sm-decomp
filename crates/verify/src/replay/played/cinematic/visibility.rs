@@ -270,25 +270,18 @@ impl Picture {
         palette: &[u16],
     ) -> Result<[Colour; 2], Outcome> {
         let [x, ..] = column.to_le_bytes();
-        let w = view.windows;
-        let [WindowSettings(bg), _, WindowSettings(sprites)] = w.select;
-        let WindowSettings(background_logic) = w.background_logic;
-        let WindowSettings(object_logic) = w.object_logic;
-        let mut hidden = Layers::default();
-        if is_masked(w, x, bg, background_logic) {
-            hidden.insert(Layer::Bg1);
-        }
-        if is_masked(w, x, sprites, object_logic) {
-            hidden.insert(Layer::Objects);
-        }
+        let hidden = hidden_layers(view.windows, x);
         let get = |layers: Layers, mask: Layers| {
-            let shown =
-                |layer| layers.contains(layer) && !(hidden.contains(layer) && mask.contains(layer));
+            let screen = ScreenLayers {
+                layers,
+                mask,
+                hidden,
+            };
             pixel(
                 view,
                 palette,
-                self.plane.filter(|_| shown(Layer::Bg1)),
-                self.object.filter(|_| shown(Layer::Objects)),
+                self.plane.filter(|_| screen.is_shown(Layer::Bg1)),
+                self.object.filter(|_| screen.is_shown(Layer::Objects)),
             )
         };
         let main = get(view.main_screen, view.main_window_mask)?;
@@ -431,6 +424,33 @@ impl Operand {
             (0, _) | (_, Self::Backdrop) => 0,
             _ => 1,
         }
+    }
+}
+
+fn hidden_layers(w: Windows, x: u8) -> Layers {
+    let [WindowSettings(bg), _, WindowSettings(sprites)] = w.select;
+    let WindowSettings(background_logic) = w.background_logic;
+    let WindowSettings(object_logic) = w.object_logic;
+    let mut hidden = Layers::default();
+    if is_masked(w, x, bg, background_logic) {
+        hidden.insert(Layer::Bg1);
+    }
+    if is_masked(w, x, sprites, object_logic) {
+        hidden.insert(Layer::Objects);
+    }
+    hidden
+}
+
+#[derive(Clone, Copy)]
+struct ScreenLayers {
+    layers: Layers,
+    mask: Layers,
+    hidden: Layers,
+}
+
+impl ScreenLayers {
+    const fn is_shown(self, layer: Layer) -> bool {
+        self.layers.contains(layer) && !(self.hidden.contains(layer) && self.mask.contains(layer))
     }
 }
 

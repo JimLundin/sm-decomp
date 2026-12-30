@@ -383,7 +383,8 @@ fn palettes(check: &mut Check, rom: Lorom<'_>, content: &Content) {
         "{} Samus beam palette count",
         check.path
     );
-    for (id, palette) in (0..12_u16).zip(&art.beams) {
+    for (index, palette) in art.beams.iter().enumerate() {
+        let id = u16::try_from(index).unwrap();
         let source = 0xc3c9_u16.wrapping_add(id.wrapping_mul(2));
         let pointer =
             u16::from_le_bytes(span(rom, 0x90, source, 2).first_chunk().copied().unwrap());
