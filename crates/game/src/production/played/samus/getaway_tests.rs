@@ -1,7 +1,8 @@
-use super::{GetawayInputs, GetawayPass, GetawayTurn, TurnContent, step_getaway};
+use super::{GetawayInputs, GetawayPass, GetawayTurn, step_getaway};
 use crate::production::played::{Content, Fault, Inputs, Rules, tests};
 use crate::production::tests::empty_world;
 use crate::production::world::MovementWorld;
+use crate::production::{AppearanceContent, MovementContent};
 use core::num::Wrapping;
 use player::movement::{Getaway, Outcome};
 use player::pose::Action;
@@ -33,8 +34,8 @@ impl GetawayFixture {
         }
     }
 
-    fn turn_content(&self) -> TurnContent<'_> {
-        TurnContent {
+    fn turn_content(&self) -> player::PlayerContent<'_, MovementContent, AppearanceContent> {
+        player::PlayerContent {
             movement: &self.content.movement,
             appearance: &self.content.appearance,
             movement_rules: &self.rules.movement,
@@ -249,7 +250,7 @@ fn adjusted_push(fixture: &GetawayFixture, her: player::State) -> player::State 
             geometry: fixture.room.as_ref().unwrap(),
         },
         &[],
-        TurnContent {
+        player::PlayerContent {
             movement_rules: &adjusted_rules.movement,
             appearance_rules: &adjusted_rules.appearance,
             ..fixture.turn_content()
@@ -311,7 +312,7 @@ fn a_missing_recoil_clip_leaves_the_pending_turn_and_its_appearance_intact() {
             geometry: &empty_world(),
         },
         &[],
-        TurnContent {
+        player::PlayerContent {
             appearance: &appearance,
             ..fixture.turn_content()
         },

@@ -1,4 +1,3 @@
-use super::samus::TurnContent;
 use flow::modes::OpeningMusicState;
 
 use crate::production::room_loading;
@@ -415,7 +414,7 @@ impl<Shots> State<Shots> {
                     sound: player::appearance::BoostSound::Observed(motion.sounds_waiting),
                 },
                 &world,
-                TurnContent {
+                player::PlayerContent {
                     movement: motion.movement,
                     appearance: motion.appearance,
                     movement_rules: motion.movement_rules,

@@ -1,15 +1,13 @@
 use super::{Content, Fault, Rules};
 use crate::production::played::Inputs;
 use crate::production::world;
+use crate::production::{AppearanceContent, MovementContent};
 use crate::state::video::SamusTileUploads;
 use core::num::Wrapping;
 use player::movement::{JumpButton, Outcome};
 use player::pose::Pose;
-use player::{PlayerFrame, PlayerReport};
+use player::{PlayerContent, PlayerFrame, PlayerReport};
 use types::{Parts, Position, Px};
-
-pub type TurnContent<'a> =
-    player::PlayerContent<'a, super::MovementContent, super::AppearanceContent>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GetawayPass {
@@ -63,8 +61,11 @@ pub const fn frame_inputs(
     }
 }
 
-pub(super) const fn content<'a>(content: &'a Content, rules: &'a Rules) -> TurnContent<'a> {
-    TurnContent {
+pub(super) const fn content<'a>(
+    content: &'a Content,
+    rules: &'a Rules,
+) -> PlayerContent<'a, MovementContent, AppearanceContent> {
+    PlayerContent {
         movement: &content.movement,
         appearance: &content.appearance,
         movement_rules: &rules.movement,
@@ -205,7 +206,7 @@ pub fn step_getaway(
     state: &mut player::State,
     turn: GetawayTurn<'_>,
     blocking: &[types::Hitbox],
-    content: TurnContent<'_>,
+    content: PlayerContent<'_, MovementContent, AppearanceContent>,
 ) -> Result<Outcome, Fault> {
     let GetawayTurn {
         inputs,
