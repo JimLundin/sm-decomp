@@ -7,9 +7,9 @@ use tilemap::{
     DoorContact, DoorRefusal, LocatedDoorContact, Places, RoomCells, Screens, ScreensAtStart,
     ScreensSize, State,
 };
-use types::Pair;
+use types::{DoorwayId, Pair};
 
-use crate::doors::DoorCell;
+use crate::doors::{DoorCell, ItemVisibility};
 use crate::loader::content::{LoaderPlans, RoomPlan, VersionPlan};
 use crate::loader::request::{RoomId, RoomLoadRefusal, RoomVersion};
 
@@ -191,16 +191,20 @@ fn door_cells(
     ) {
         Err(RoomLoadRefusal::DoorlessExit)
     } else {
-        let dark_beyond = |exit| {
-            content
-                .doorways
-                .get(&exit)
-                .map(|doorway| doorway.items_dark)
-                .ok_or(RoomLoadRefusal::UnknownExitDoorway(exit))
-        };
         contacts
             .into_iter()
-            .filter_map(|row| DoorCell::from_contact(row.cell, row.contact, dark_beyond).transpose())
+            .filter_map(|row| {
+                DoorCell::from_contact(row.cell, row.contact, |exit| dark_beyond(content, exit))
+                    .transpose()
+            })
             .collect()
     }
+}
+
+fn dark_beyond(content: &LoaderPlans, exit: DoorwayId) -> Result<ItemVisibility, RoomLoadRefusal> {
+    content
+        .doorways
+        .get(&exit)
+        .map(|doorway| doorway.items_dark)
+        .ok_or(RoomLoadRefusal::UnknownExitDoorway(exit))
 }

@@ -19,6 +19,8 @@ use serde::de::value::{Error, StrDeserializer};
 use serde::de::{DeserializeOwned, IgnoredAny};
 use types::{Flip, Pair};
 
+const FIRST_RANK: SpriteRank = SpriteRank::of::<0>();
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DrawListFile {
@@ -371,7 +373,7 @@ fn figures(rows: &BTreeMap<String, Vec<PieceRow>>) -> BTreeMap<String, SpriteFig
 fn request(row: &RequestRow, figures: &BTreeMap<String, SpriteFigure>) -> SpriteDrawRequest {
     SpriteDrawRequest {
         layer: row.layer,
-        rank: row.rank.unwrap_or(SpriteRank::of::<0>()),
+        rank: row.rank.unwrap_or(FIRST_RANK),
         figure: figures.get(&row.figure).expect("a listed figure").clone(),
         place: row.place,
         colours: row.colours.unwrap_or(SpriteColours::Own),
