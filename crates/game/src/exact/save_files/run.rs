@@ -791,7 +791,7 @@ impl Format {
         write(words, 171, station);
         write(words, 172, area_word(run.restart.area));
         write(words, 173, run.progress.item_count);
-        let mut pairs = [[0; 2]; ::save_files::PAYLOAD_WORDS];
+        let mut pairs = [BLANK_WORD; ::save_files::PAYLOAD_WORDS];
         for (pair, word) in pairs.iter_mut().zip(words.iter()) {
             *pair = word.to_le_bytes();
         }
@@ -810,6 +810,8 @@ impl Format {
         payload
     }
 }
+
+const BLANK_WORD: [u8; 2] = [0; 2];
 
 fn destination_word(destination: Destination) -> u16 {
     match destination {

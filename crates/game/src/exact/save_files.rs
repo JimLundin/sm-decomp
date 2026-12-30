@@ -212,11 +212,11 @@ fn pattern(words: &mut [[u8; 2]], skip: usize) {
 }
 
 pub(crate) fn explored_cells(marked: &hud::MapCellSet) -> data::map::MapCells {
-    let mut cells = data::map::MapCells::default();
-    for (row, y) in cells.0.iter_mut().zip(0..) {
+    let data::map::MapCells(mut rows) = data::map::MapCells::default();
+    for (row, y) in rows.iter_mut().zip(0..) {
         *row = explored_row(marked, y);
     }
-    cells
+    data::map::MapCells(rows)
 }
 
 fn explored_row(marked: &hud::MapCellSet, y: i32) -> u64 {
