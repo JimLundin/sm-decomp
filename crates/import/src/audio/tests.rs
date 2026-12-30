@@ -12,11 +12,11 @@ fn corridor_carries_the_arrangement_selected_at_its_entrance() {
     let carried = resident_ceres(&rom, MAGNET_STAIRS_ROOM).unwrap();
     let entered = resident_ceres(&rom, DEAD_SCIENTIST_ROOM).unwrap();
     assert!(
-        opening.eq(&carried),
+        opening == carried,
         "the corridor music differs from its entrance"
     );
     assert!(
-        opening.eq(&entered),
+        opening == entered,
         "the entered room's music differs from its entrance"
     );
     assert_eq!(opening.music_reply.original_byte, 6);
@@ -26,7 +26,7 @@ fn corridor_carries_the_arrangement_selected_at_its_entrance() {
     assert_ne!(opening.aliases.get("Spin"), None);
     assert_ne!(opening.aliases.get("EndSpin"), None);
     assert!(
-        opening.content.effect_bank.eq(&effect_bank(&rom).unwrap()),
+        opening.content.effect_bank == effect_bank(&rom).unwrap(),
         "the resident effect bank differs from the cartridge's"
     );
     check_shaft_explosion(&opening);
