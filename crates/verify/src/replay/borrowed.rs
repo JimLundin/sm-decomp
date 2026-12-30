@@ -26,18 +26,16 @@ impl fmt::Debug for Operations {
 #[serde(deny_unknown_fields)]
 struct Operation {
     readers: Vec<InputProvider>,
-    #[serde(default)]
-    selection: Selection,
+    selection: Option<Selection>,
     dependency: String,
     provider: Provider,
     fields: Vec<String>,
     phase: String,
 }
 
-#[derive(Default, Deserialize, serde::Serialize)]
+#[derive(Deserialize, serde::Serialize)]
 #[serde(rename_all = "kebab-case")]
 enum Selection {
-    #[default]
     All,
     Movement,
     Escape(Vec<escape::Origin>),
@@ -170,7 +168,12 @@ impl Borrowed {
 
 impl Operation {
     fn is_required_by(&self, case: &Case, origin: Option<escape::Origin>) -> bool {
-        self.readers.contains(&case.inputs) && self.selection.is_applicable(case, origin)
+        self.readers.contains(&case.inputs)
+            && self
+                .selection
+                .as_ref()
+                .unwrap_or(&Selection::All)
+                .is_applicable(case, origin)
     }
 
     fn identity(&self, case: &Case) -> Option<OperationIdentity> {

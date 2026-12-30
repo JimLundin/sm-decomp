@@ -8,10 +8,18 @@ use crate::replay::played::colours::visible::{self, Sample};
 const MAP_WORDS: usize = 128 * 128;
 const PATCH_WORDS: usize = 16;
 
-#[derive(Default)]
 pub(in crate::replay::played::ridley) struct Picture {
     cells: [u16; 8],
     colours: [Sample; 15],
+}
+
+impl Default for Picture {
+    fn default() -> Self {
+        Self {
+            cells: [0; 8],
+            colours: [Sample::Unused; 15],
+        }
+    }
 }
 
 impl Picture {
