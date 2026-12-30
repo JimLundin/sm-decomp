@@ -117,6 +117,16 @@ const fn room_actor(
 }
 
 impl<Shots> Actor<Shots> {
+    fn record_demo_turn(&mut self, her: &player::PlayerReport, pad: DemoPad) {
+        self.turns.resolve_choice(
+            her.outcome
+                .as_ref()
+                .and_then(|outcome| outcome.recorded_choice),
+        );
+        self.samus
+            .played(her.samus, her, player::movement::JumpButton::of(pad.held));
+        self.carry.hold_demo(pad);
+    }
     const fn room_actor(&self) -> IntroActor {
         room_actor(self.samus.movement.position, &self.turns, &self.carry)
     }
@@ -336,6 +346,13 @@ impl<Shots> State<Shots> {
         }
     }
 
+    fn ensure_movement_world(&mut self, content: &Content) -> Result<(), Fault> {
+        if self.room.movement_world_cache.is_none() {
+            self.restore_movement(content)?;
+        }
+        Ok(())
+    }
+
     pub(crate) fn restore_movement(&mut self, content: &Content) -> Result<(), Fault> {
         self.room.restore_movement(self.actor.room_actor(), content)
     }
@@ -405,9 +422,7 @@ impl<Shots> State<Shots> {
         item_controls: ItemControlOutcome,
     ) -> Result<FirstTurn, Fault> {
         let active = self.active().ok_or(Fault::Order)?;
-        if self.room.movement_world_cache.is_none() {
-            self.restore_movement(content)?;
-        }
+        self.ensure_movement_world(content)?;
         let actor = &mut self.actor;
         let world = self
             .room
@@ -415,54 +430,23 @@ impl<Shots> State<Shots> {
             .as_ref()
             .ok_or(Fault::Order)?
             .room();
-        let mut activities = types::Set::default();
-        activities.insert(player::appearance::Activity::Cinematic);
-        let energy = actor.health.energy.whole;
-        let (None | Some(Selectable::Ammo(supplies::Ammo::Missiles))) =
-            actor.carry.selection.item()
-        else {
-            return Err(Fault::ActiveEncounter);
-        };
+        demo_selection(&actor.carry)?;
         let her = actor
             .samus
             .frame(
                 player::FrameTurn {
-                    inputs: &player::PlayerFrame {
-                        held: pad.held,
-                        pressed: pad.pressed,
-                        parity,
-                        activities,
-                        items: motion.items.into(),
-                        liquid: player::appearance::Liquid::NONE,
-                        charge: motion.charge,
-                        hurt: motion.hurt,
+                    inputs: &motion.player_frame(
+                        PadFrame { pad, parity },
                         item_controls,
-                        view_left: core::num::Wrapping(0),
-                        getaway_slowdown: player::movement::GetawaySlowdown::NONE,
-                        getaway_carry: types::ZERO,
-                        hit: None,
-                        energy,
-                    },
+                        actor.health.energy.whole,
+                    ),
                     sound: player::appearance::BoostSound::Observed(motion.sounds_waiting),
                 },
                 &world,
-                player::PlayerContent {
-                    movement: motion.movement,
-                    appearance: motion.appearance,
-                    movement_rules: motion.movement_rules,
-                    appearance_rules: motion.appearance_rules,
-                },
+                motion.player_content(),
             )
             .map_err(|unplayed| outside_room(super::Fault::Player(unplayed)))?;
-        actor.turns.resolve_choice(
-            her.outcome
-                .as_ref()
-                .and_then(|outcome| outcome.recorded_choice),
-        );
-        actor
-            .samus
-            .played(her.samus, &her, player::movement::JumpButton::of(pad.held));
-        actor.carry.hold_demo(pad);
+        actor.record_demo_turn(&her, pad);
         self.room.played(active);
         Ok(FirstTurn {
             movement: her.outcome,
@@ -487,6 +471,52 @@ pub struct Motion<'a> {
     pub sounds_waiting: sound::SoundsWaiting,
     pub charge: player::appearance::Charge,
     pub hurt: player::appearance::PulseObservations,
+}
+
+impl Motion<'_> {
+    const fn player_content(
+        &self,
+    ) -> player::PlayerContent<'_, super::MovementContent, super::AppearanceContent> {
+        player::PlayerContent {
+            movement: self.movement,
+            appearance: self.appearance,
+            movement_rules: self.movement_rules,
+            appearance_rules: self.appearance_rules,
+        }
+    }
+
+    fn player_frame(
+        &self,
+        PadFrame { pad, parity }: PadFrame,
+        item_controls: ItemControlOutcome,
+        energy: types::WholeEnergy,
+    ) -> player::PlayerFrame {
+        let mut activities = types::Set::default();
+        activities.insert(player::appearance::Activity::Cinematic);
+        player::PlayerFrame {
+            held: pad.held,
+            pressed: pad.pressed,
+            parity,
+            activities,
+            items: self.items.into(),
+            liquid: player::appearance::Liquid::NONE,
+            charge: self.charge,
+            hurt: self.hurt,
+            item_controls,
+            view_left: core::num::Wrapping(0),
+            getaway_slowdown: player::movement::GetawaySlowdown::NONE,
+            getaway_carry: types::ZERO,
+            hit: None,
+            energy,
+        }
+    }
+}
+
+fn demo_selection(carry: &ActorCarry) -> Result<(), Fault> {
+    let (None | Some(Selectable::Ammo(supplies::Ammo::Missiles))) = carry.selection.item() else {
+        return Err(Fault::ActiveEncounter);
+    };
+    Ok(())
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
