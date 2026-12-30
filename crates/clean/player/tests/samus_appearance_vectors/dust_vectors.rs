@@ -17,8 +17,7 @@ use super::{frame, kept, moving_content, play, read_file, untouched};
 pub(crate) struct DustVector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    pub(crate) _entries: Vec<String>,
+    pub(crate) entries: Vec<String>,
     before: Puff,
     inputs: DrawInputs,
     after: Puff,
@@ -151,6 +150,7 @@ fn point([x, y]: [u16; 2]) -> RoomPoint {
 
 impl DustVector {
     fn run(&self) {
+        assert_ne!(self.entries.len(), 0, "{}: cites no entry", self.id);
         let before = Appearance {
             dust: self.before.state(),
             ..untouched()

@@ -86,8 +86,7 @@ struct Cut {
 pub(crate) struct ProgramLookVector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    pub(crate) entries: Vec<String>,
     before: Before,
     initial_base: Art,
     initial_look: Art,
@@ -213,6 +212,7 @@ struct SavedCut {
 
 impl ProgramLookVector {
     fn figures(&self) -> BTreeMap<&str, Figure> {
+        assert_ne!(self.entries.len(), 0, "{}: cites no entry", self.id);
         let figures = self
             .cut
             .iter()

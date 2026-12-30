@@ -35,7 +35,6 @@ use types::{ContactBoxOffsets, Flip, Hit, Hitbox, Pair, Px, Side};
 use vector_file::NonEmpty;
 
 use super::picture::empty_art;
-use super::source::Source;
 use crate::vent_fixture::{vent_content, vent_figures};
 
 #[test]
@@ -110,8 +109,6 @@ fn point_figure(index: usize) -> SpriteFigure {
 #[derive(Deserialize)]
 pub(crate) struct FigureVector {
     pub id: String,
-    #[serde(rename = "source")]
-    pub _source: Source,
     pub entries: Vec<String>,
     case: FigureCase,
 }
@@ -121,7 +118,7 @@ pub(crate) struct FigureVector {
 enum FigureCase {
     Steam(SteamVector),
     Door(DoorVector),
-    Family(ImporterVector),
+    Family(vector_file::EmptyTable),
 }
 
 #[derive(Deserialize)]
@@ -407,7 +404,6 @@ struct DoorVector {
     radii: [u16; 2],
     shot_radius: [u16; 2],
     shots: Vec<ShotRow>,
-    #[serde(rename = "box")]
     hitbox: BoxRow,
     reference_box: BoxRow,
 }
@@ -515,19 +511,12 @@ impl DoorVector {
     }
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ImporterVector {
-    #[serde(rename = "cases")]
-    _cases: Vec<serde::de::IgnoredAny>,
-}
-
 impl FigureVector {
     pub(crate) fn check(&self) {
         match &self.case {
             FigureCase::Steam(vent) => vent.check(),
             FigureCase::Door(door) => door.check(),
-            FigureCase::Family(ImporterVector { .. }) => {
+            FigureCase::Family(vector_file::EmptyTable) => {
                 assert_eq!(self.entries, ["FigureContactFamilyImport"]);
             }
         }
@@ -537,8 +526,6 @@ impl FigureVector {
 #[derive(Deserialize)]
 pub(crate) struct MultipartVector {
     pub id: String,
-    #[serde(rename = "source")]
-    pub _source: Source,
     pub entries: Vec<String>,
     case: MultipartCase,
 }
@@ -789,8 +776,6 @@ impl PartDrawVector {
 #[serde(deny_unknown_fields)]
 pub(crate) struct FigureColourVector {
     pub id: String,
-    #[serde(rename = "source")]
-    pub _source: Source,
     pub entries: Vec<String>,
     cases: NonEmpty<ColourCase>,
 }

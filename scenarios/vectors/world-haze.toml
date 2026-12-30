@@ -5,6 +5,7 @@
 id = "R-bright-edge"
 source = "recorded"
 entries = ["HazeBrightens"]
+change = "BrightEdgeGrew"
 before = { colour = "blue", fade = { Brightening = 15 }, bands = [0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] }
 after = { colour = "blue", fade = { Brightening = 16 }, bands = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
 output = { bands = "replace", backdrop = "black", third_background = "Excluded" }
@@ -13,6 +14,7 @@ output = { bands = "replace", backdrop = "black", third_background = "Excluded" 
 id = "R-reaches-steady"
 source = "recorded"
 entries = ["HazeSettles"]
+change = "ReachedSteady"
 before = { colour = "blue", fade = { Brightening = 16 }, bands = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
 after = { colour = "blue", fade = "Steady", bands = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
 output = { bands = "retain", backdrop = "black", third_background = "Excluded" }
@@ -22,6 +24,7 @@ continues = "R-bright-edge"
 id = "R-steady"
 source = "recorded"
 entries = ["HazeHolds"]
+change = "StayedSteady"
 before = { colour = "blue", fade = "Steady", bands = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
 after = { colour = "blue", fade = "Steady", bands = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
 output = { bands = "retain", backdrop = "black", third_background = "Excluded" }
@@ -31,6 +34,7 @@ continues = "R-reaches-steady"
 id = "C-early-ramp"
 source = "constructed"
 entries = ["HazeBrightens"]
+change = "BrightEdgeGrew"
 before = { colour = "red", fade = { Brightening = 0 }, bands = [12, 0, 7, 4, 8, 2, 3, 1, 2, 4, 15, 9, 9, 10, 11, 5] }
 after = { colour = "red", fade = { Brightening = 1 }, bands = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
 output = { bands = "replace", backdrop = "black", third_background = "Excluded" }
@@ -39,6 +43,7 @@ output = { bands = "replace", backdrop = "black", third_background = "Excluded" 
 id = "C-one-step"
 source = "constructed"
 entries = ["HazeBrightens"]
+change = "BrightEdgeGrew"
 before = { colour = "red", fade = { Brightening = 1 }, bands = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
 after = { colour = "red", fade = { Brightening = 2 }, bands = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] }
 output = { bands = "replace", backdrop = "black", third_background = "Excluded" }
@@ -48,6 +53,7 @@ continues = "C-early-ramp"
 id = "C-same-green-levels"
 source = "constructed"
 entries = ["HazeBrightens"]
+change = "BrightEdgeGrew"
 before = { colour = "green", fade = { Brightening = 7 }, bands = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7] }
 after = { colour = "green", fade = { Brightening = 8 }, bands = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7] }
 output = { bands = "replace", backdrop = "black", third_background = "Excluded" }
@@ -56,6 +62,7 @@ output = { bands = "replace", backdrop = "black", third_background = "Excluded" 
 id = "C-restored-settle"
 source = "constructed"
 entries = ["HazeSettles"]
+change = "ReachedSteady"
 before = { colour = "green", fade = { Brightening = 16 }, bands = [12, 0, 7, 4, 8, 2, 3, 1, 2, 4, 15, 9, 9, 10, 11, 5] }
 after = { colour = "green", fade = "Steady", bands = [12, 0, 7, 4, 8, 2, 3, 1, 2, 4, 15, 9, 9, 10, 11, 5] }
 output = { bands = "retain", backdrop = "black", third_background = "Excluded" }
@@ -64,6 +71,7 @@ output = { bands = "retain", backdrop = "black", third_background = "Excluded" }
 id = "C-restored-hold"
 source = "constructed"
 entries = ["HazeHolds"]
+change = "StayedSteady"
 before = { colour = "green", fade = "Steady", bands = [12, 0, 7, 4, 8, 2, 3, 1, 2, 4, 15, 9, 9, 10, 11, 5] }
 after = { colour = "green", fade = "Steady", bands = [12, 0, 7, 4, 8, 2, 3, 1, 2, 4, 15, 9, 9, 10, 11, 5] }
 output = { bands = "retain", backdrop = "black", third_background = "Excluded" }

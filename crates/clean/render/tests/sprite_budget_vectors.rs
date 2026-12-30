@@ -9,10 +9,7 @@ use serde::Deserialize;
 #[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
-    #[serde(rename = "source")]
-    _source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     rules: Option<RulesRow>,
     before: StateRow,
     steps: vector_file::NonEmpty<Step>,
@@ -96,6 +93,7 @@ impl StateRow {
 }
 
 fn rules_of(vector: &Vector) -> Rules {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let Some(row) = vector.rules.as_ref() else {
         return Rules::REFERENCE;
     };

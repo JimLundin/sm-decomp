@@ -19,8 +19,7 @@ use super::read_file;
 pub(crate) struct ElevatorVector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    pub(crate) _entries: Vec<String>,
+    pub(crate) entries: Vec<String>,
     case: Case,
 }
 
@@ -312,15 +311,11 @@ fn picture(pieces: &[PlacedPiece]) -> Vec<BodyObject<ScreenPoint>> {
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(deny_unknown_fields, rename_all = "PascalCase")]
 struct Rows {
-    #[serde(rename = "UpperFirst")]
     upper_first: Option<String>,
-    #[serde(rename = "UpperSecond")]
     upper_second: Option<String>,
-    #[serde(rename = "LowerFirst")]
     lower_first: Option<String>,
-    #[serde(rename = "LowerSecond")]
     lower_second: Option<String>,
 }
 
@@ -486,14 +481,6 @@ impl Live {
 #[serde(deny_unknown_fields)]
 struct RecordedCut {
     suspended: DrawingPass,
-    #[serde(rename = "look")]
-    _look: LookRow,
-    #[serde(rename = "centre")]
-    _centre: [i32; 2],
-    #[serde(rename = "origin")]
-    _origin: [i32; 2],
-    #[serde(rename = "piece_counts")]
-    _piece_counts: [usize; 2],
 }
 
 #[test]
@@ -506,6 +493,7 @@ fn elevator_body_vectors() {
 }
 
 fn check_vector(vector: &ElevatorVector, art: &ElevatorArt<String>) {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let id = format!("{} ({})", vector.id, vector.source);
     match &vector.case {
         Case::Drawing(case) => case.check(&id, art),
@@ -530,7 +518,7 @@ impl RecordedCut {
 
 #[test]
 fn elevator_reader_rejects_unknown_keys() {
-    let recorded = "id='test'\nsource='cut'\nentries=[]\n[case.recorded]\nsuspended='Continues'\nlook=['Left',0]\ncentre=[0,0]\norigin=[0,0]\npiece_counts=[4,3]";
+    let recorded = "id='test'\nsource='cut'\nentries=[]\n[case.recorded]\nsuspended='Continues'";
     assert_eq!(
         toml::from_str::<ElevatorVector>(recorded).err(),
         None,

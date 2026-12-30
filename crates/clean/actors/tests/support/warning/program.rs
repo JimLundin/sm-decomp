@@ -21,14 +21,11 @@ use super::{
     Art, GlyphRow, REFERENCE_REST, WarningEffectsRow, WarningLanguage, cell_progress, effects_row,
     foreground, glow_palettes, look,
 };
-use crate::support::source::Source;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ProgramVector {
     pub id: String,
-    #[serde(rename = "source")]
-    pub _source: Source,
     pub entries: Vec<String>,
     restore_after: u16,
     language: WarningLanguage,

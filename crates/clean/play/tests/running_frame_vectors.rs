@@ -72,10 +72,6 @@ struct Constructed {
     map_position: Option<[u16; 2]>,
     camera_position_input: Option<[u16; 2]>,
     player_refusal: Option<String>,
-    #[serde(rename = "appearance_calls")]
-    _appearance_calls: u32,
-    #[serde(rename = "camera_calls")]
-    _camera_calls: u32,
     candidate: Candidate,
 }
 

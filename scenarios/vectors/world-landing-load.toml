@@ -12,8 +12,8 @@
 #     affine plane cleared (affine = "Cleared").
 #   - published "Prior": the last publication, from the flight.
 #   - display: light { Blank = 0 }, mode 7, bg3 "Usual", tiles "Large",
-#     object_sizes [16, 32], primary ["BG1", "Objects"], secondary ["BG1"], windows "Applied",
-#     blending "On", scanning "Interlaced", mosaic [3, ["BG1"]]. next_display waits for the next
+#     object_sizes [16, 32], primary ["Bg1", "Objects"], secondary ["Bg1"], windows "Applied",
+#     blending "On", scanning "Interlaced", mosaic [3, ["Bg1"]]. next_display waits for the next
 #     publication: the same. live_colour [2, 3, 4]; no queued colour writes (next_colour "None").
 #   - objects [[61, 62], [63, 64]], each [x, y] in px; queued_sprites 5; palette
 #     [51, 52, 53, 54].
@@ -74,7 +74,7 @@ id = "L-display"
 source = "constructed"
 entries = ["LandedViewPrepared", "LoadingStaysBlank"]
 before = { work = ["Open"] }
-after = { display = { light = { Blank = 0 }, mode = 1, bg3 = "Front", tiles = "Small", object_sizes = [8, 16], primary = ["BG1", "BG2", "BG3", "Objects"], secondary = [], windows = "Clear", blending = "Off", scanning = "Noninterlaced", mosaic = [0, []] }, next_display = { light = { Blank = 0 }, mode = 1, bg3 = "Front", tiles = "Small", object_sizes = [8, 16], primary = ["BG1", "BG2", "BG3", "Objects"], secondary = [], windows = "Clear", blending = "Off", scanning = "Noninterlaced", mosaic = [0, []] }, objects = [[61, 62], [63, 64]], queued_sprites = 0, palette = [51, 52, 53, 54], live_colour = [0, 0, 0], next_colour = "None" }
+after = { display = { light = { Blank = 0 }, mode = 1, bg3 = "Front", tiles = "Small", object_sizes = [8, 16], primary = ["Bg1", "Bg2", "Bg3", "Objects"], secondary = [], windows = "Clear", blending = "Off", scanning = "Noninterlaced", mosaic = [0, []] }, next_display = { light = { Blank = 0 }, mode = 1, bg3 = "Front", tiles = "Small", object_sizes = [8, 16], primary = ["Bg1", "Bg2", "Bg3", "Objects"], secondary = [], windows = "Clear", blending = "Off", scanning = "Noninterlaced", mosaic = [0, []] }, objects = [[61, 62], [63, 64]], queued_sprites = 0, palette = [51, 52, 53, 54], live_colour = [0, 0, 0], next_colour = "None" }
 
 [[vector]]
 id = "L-colour"
@@ -102,14 +102,14 @@ id = "L-no-finish"
 source = "constructed"
 entries = ["LoadSelectsCrateria", "LoadingStaysBlank", "LoadProgresses"]
 before = { work = ["Open", { Accept = 2 }] }
-after = { count = 12, energy = 37, random = 368, room = "Shaft", camera = [0, 256], samus = [100, 200], affine = "Cleared", published = "Prior", phase = "Sprites", upload = { content = "SpriteGraphics", destination = "SpritePage", length = 4, accepted = 2 }, display = { light = { Blank = 0 }, mode = 1, bg3 = "Front", tiles = "Small", object_sizes = [8, 16], primary = ["BG1", "BG2", "BG3", "Objects"], secondary = [], windows = "Clear", blending = "Off", scanning = "Noninterlaced", mosaic = [0, []] } }
+after = { count = 12, energy = 37, random = 368, room = "Shaft", camera = [0, 256], samus = [100, 200], affine = "Cleared", published = "Prior", phase = "Sprites", upload = { content = "SpriteGraphics", destination = "SpritePage", length = 4, accepted = 2 }, display = { light = { Blank = 0 }, mode = 1, bg3 = "Front", tiles = "Small", object_sizes = [8, 16], primary = ["Bg1", "Bg2", "Bg3", "Objects"], secondary = [], windows = "Clear", blending = "Off", scanning = "Noninterlaced", mosaic = [0, []] } }
 
 [[vector]]
 id = "L-held"
 source = "constructed"
 entries = ["LoadingStaysBlank"]
 before = { work = ["LeavePending"] }
-after = { published = "Prior", display = { light = { Blank = 0 }, mode = 7, bg3 = "Usual", tiles = "Large", object_sizes = [16, 32], primary = ["BG1", "Objects"], secondary = ["BG1"], windows = "Applied", blending = "On", scanning = "Interlaced", mosaic = [3, ["BG1"]] } }
+after = { published = "Prior", display = { light = { Blank = 0 }, mode = 7, bg3 = "Usual", tiles = "Large", object_sizes = [16, 32], primary = ["Bg1", "Objects"], secondary = ["Bg1"], windows = "Applied", blending = "On", scanning = "Interlaced", mosaic = [3, ["Bg1"]] } }
 
 [[vector]]
 id = "L-resume"
@@ -213,5 +213,5 @@ after = { phase = "Ready", uploaded = ["HudGraphics", "SpriteGraphics"], upload 
 id = "L-recorded"
 source = "recorded"
 entries = ["LoadSelectsCrateria", "LoadingStaysBlank", "LandedViewPrepared", "LoadProgresses"]
-before = { work = ["Open", { Accept = 3246 }], target = "LandingSite", area = "Ceres", entrance = "Shaft", room = "Shaft", stored = { visited = [], mapped = "Unmapped" }, count = 13848, energy = 99, random = 26188, display = { light = { Blank = 0 }, mode = 7, bg3 = "Usual", tiles = "Small", object_sizes = [8, 16], primary = ["Objects"], secondary = [], windows = "Clear", blending = "Off", scanning = "Noninterlaced", mosaic = [0, ["BG1"]] }, hud_length = 8192, sprite_length = 16384, readable = 11776 }
-after = { area = "Crateria", entrance = "LandingSite", room = "Shaft", visited = [], mapped = "Unmapped", count = 13848, energy = 99, random = 142, phase = "Sprites", uploaded = ["HudGraphics"], upload = { content = "SpriteGraphics", destination = "SpritePage", length = 16384, accepted = 3246 }, display = { light = { Blank = 0 }, mode = 1, bg3 = "Front", tiles = "Small", object_sizes = [8, 16], primary = ["BG1", "BG2", "BG3", "Objects"], secondary = [], windows = "Clear", blending = "Off", scanning = "Noninterlaced", mosaic = [0, []] }, first_map = [[127, "TopBand", 3, "Front"], [896, "FirstBlank", 0, "Behind"], [1, "Kept"]], second_map = [[1023, "SecondBlank", 0, "Behind"], [1, "Kept"]] }
+before = { work = ["Open", { Accept = 3246 }], target = "LandingSite", area = "Ceres", entrance = "Shaft", room = "Shaft", stored = { visited = [], mapped = "Unmapped" }, count = 13848, energy = 99, random = 26188, display = { light = { Blank = 0 }, mode = 7, bg3 = "Usual", tiles = "Small", object_sizes = [8, 16], primary = ["Objects"], secondary = [], windows = "Clear", blending = "Off", scanning = "Noninterlaced", mosaic = [0, ["Bg1"]] }, hud_length = 8192, sprite_length = 16384, readable = 11776 }
+after = { area = "Crateria", entrance = "LandingSite", room = "Shaft", visited = [], mapped = "Unmapped", count = 13848, energy = 99, random = 142, phase = "Sprites", uploaded = ["HudGraphics"], upload = { content = "SpriteGraphics", destination = "SpritePage", length = 16384, accepted = 3246 }, display = { light = { Blank = 0 }, mode = 1, bg3 = "Front", tiles = "Small", object_sizes = [8, 16], primary = ["Bg1", "Bg2", "Bg3", "Objects"], secondary = [], windows = "Clear", blending = "Off", scanning = "Noninterlaced", mosaic = [0, []] }, first_map = [[127, "TopBand", 3, "Front"], [896, "FirstBlank", 0, "Behind"], [1, "Kept"]], second_map = [[1023, "SecondBlank", 0, "Behind"], [1, "Kept"]] }

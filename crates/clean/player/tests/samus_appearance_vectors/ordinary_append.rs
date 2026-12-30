@@ -1,5 +1,3 @@
-#![cfg(test)]
-
 use core::num::Wrapping;
 
 use player::appearance::{
@@ -15,14 +13,8 @@ use render::sprite::{
     SpriteLayer, SpriteLook, SpriteSize, contribution,
 };
 use serde::Deserialize;
-use serde::de::IgnoredAny;
 use types::{Facing, Flip, Pair, Parity, PushFrames};
 use vector_file::NonEmpty;
-
-#[derive(Deserialize)]
-struct VectorFile {
-    append: NonEmpty<AppendVector>,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -72,7 +64,6 @@ enum GivenArt {
     Unread,
     Unavailable,
     MissingLook,
-    #[serde(rename = "EmptyUpperAbsentOthers")]
     EmptyUpper,
     OversizedUpper,
 }
@@ -85,7 +76,7 @@ enum Missing {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct AppendVector {
+pub(crate) struct AppendVector {
     id: String,
     example: Example,
     entries: Vec<String>,
@@ -104,36 +95,6 @@ struct AppendVector {
     first_lower_settings: Option<u8>,
     cases: Option<NonEmpty<Case>>,
     refusal: Option<Refusal>,
-    #[serde(rename = "existing_settings")]
-    _existing_settings: Option<IgnoredAny>,
-    #[serde(rename = "introduced_settings")]
-    _introduced_settings: Option<IgnoredAny>,
-    #[serde(rename = "final_settings")]
-    _final_settings: Option<IgnoredAny>,
-    #[serde(rename = "low")]
-    _low: Option<IgnoredAny>,
-    #[serde(rename = "slots")]
-    _slots: Option<IgnoredAny>,
-    #[serde(rename = "span")]
-    _span: Option<IgnoredAny>,
-    #[serde(rename = "cleanup_on_publish")]
-    _cleanup_on_publish: Option<IgnoredAny>,
-    #[serde(rename = "attributes_byte")]
-    _attributes_byte: Option<IgnoredAny>,
-    #[serde(rename = "written_slots")]
-    _written_slots: Option<IgnoredAny>,
-    #[serde(rename = "next")]
-    _next: Option<IgnoredAny>,
-    #[serde(rename = "before_settings")]
-    _before_settings: Option<IgnoredAny>,
-    #[serde(rename = "after_settings")]
-    _after_settings: Option<IgnoredAny>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-enum PictureAccess {
-    Unread,
-    Opened,
 }
 
 #[derive(Deserialize)]
@@ -144,19 +105,12 @@ struct Case {
     group_counts: Option<Vec<usize>>,
     refusal: Option<Refusal>,
     missing: Option<Missing>,
-    #[serde(rename = "opens_picture")]
-    _opens_picture: Option<PictureAccess>,
-    #[serde(rename = "span")]
-    _span: Option<IgnoredAny>,
-    #[serde(rename = "next")]
-    _next: Option<IgnoredAny>,
 }
 
 const ENTRY: &str = "OrdinaryBodyAppends";
 
-fn read() -> VectorFile {
-    toml::from_str(&vector_file::read("samus-appearance").unwrap())
-        .expect("expected the ordinary append vectors to read")
+fn read() -> crate::VectorFile {
+    vector_file::load("samus-appearance").expect("expected the ordinary append vectors to read")
 }
 
 const fn figure() -> Figure {

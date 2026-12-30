@@ -39,8 +39,7 @@ enum Arrival {
 pub(crate) struct ArrivalVector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    pub(crate) _entries: Vec<String>,
+    pub(crate) entries: Vec<String>,
     moves: Option<Moves>,
     half_heights: Vec<super::body_vectors::HalfHeight>,
     arrival: Arrival,
@@ -50,6 +49,7 @@ const VIEW: [u16; 2] = [0, 0];
 
 impl ArrivalVector {
     fn run(&self) {
+        assert_ne!(self.entries.len(), 0, "{}: cites no entry", self.id);
         let moves = match self.moves {
             Some(Moves {
                 pose_change,
@@ -114,8 +114,7 @@ enum Report {
 pub(crate) struct AtmosphereVector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    pub(crate) _entries: Vec<String>,
+    pub(crate) entries: Vec<String>,
     touchdown: player::appearance::TouchdownGraphics,
     air: AirName,
     figure: Figure,
@@ -132,6 +131,7 @@ enum AirName {
 fn touchdown_atmosphere_vectors() {
     let AppearanceVectors { file, .. } = read_file();
     for vector in &file.touchdown_atmosphere {
+        assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
         let moves = AppearanceMoves::Moved {
             pose_change: None,
             centre: point(VIEW),

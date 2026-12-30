@@ -133,7 +133,6 @@ samples = [
 
 [[vector]]
 id = "R-lag-holds"
-source = "recorded"
 entries = ["SampleShows"]
 requests = []
 frames = 0
@@ -142,7 +141,6 @@ expected = { outcome = "Applied", state = { places = [{ Running = { effect = "Po
 
 [[vector]]
 id = "R-two-frames"
-source = "recorded"
 entries = ["SampleShows", "EffectStarts"]
 requests = [{ kind = "StopAll" }, { kind = "Start", effect = "Port" }]
 frames = 2
@@ -151,7 +149,6 @@ expected = { outcome = "Applied", state = { places = [{ Running = { effect = "Po
 
 [[vector]]
 id = "R-stop-and-start"
-source = "recorded"
 entries = ["EffectStarts", "SampleShows"]
 requests = [{ kind = "StopAll" }, { kind = "Start", effect = "Beacon" }]
 frames = 1
@@ -160,7 +157,6 @@ expected = { outcome = "Applied", state = { places = [{ Running = { effect = "Be
 
 [[vector]]
 id = "R-alternates"
-source = "recorded"
 entries = ["SampleShows"]
 requests = []
 frames = 1
@@ -169,7 +165,6 @@ expected = { outcome = "Applied", state = { places = [{ Running = { effect = "Be
 
 [[vector]]
 id = "R-starts-over"
-source = "recorded"
 entries = ["AfterTheLastSample"]
 requests = []
 frames = 1
@@ -178,7 +173,6 @@ expected = { outcome = "Applied", state = { places = [{ Running = { effect = "Be
 
 [[vector]]
 id = "R-second-place"
-source = "recorded"
 entries = ["EffectStarts", "SampleShows", "AfterTheLastSample"]
 requests = [{ kind = "Start", effect = "Glow" }]
 frames = 1
@@ -187,7 +181,6 @@ expected = { outcome = "Applied", state = { places = [{ Running = { effect = "Be
 
 [[vector]]
 id = "R-holds"
-source = "recorded"
 entries = ["SampleShows"]
 requests = []
 frames = 1
@@ -196,7 +189,6 @@ expected = { outcome = "Applied", state = { places = [{ Running = { effect = "Be
 
 [[vector]]
 id = "R-next-sample"
-source = "recorded"
 entries = ["SampleShows"]
 requests = []
 frames = 1
@@ -205,7 +197,6 @@ expected = { outcome = "Applied", state = { places = [{ Running = { effect = "Be
 
 [[vector]]
 id = "R-ends"
-source = "recorded"
 entries = ["AfterTheLastSample"]
 requests = []
 frames = 1
@@ -214,7 +205,6 @@ expected = { outcome = "Applied", state = { places = [{ Running = { effect = "Be
 
 [[vector]]
 id = "R-free-place-reused"
-source = "recorded"
 entries = ["EffectStarts", "SampleShows"]
 requests = [{ kind = "Start", effect = "Dim" }]
 frames = 1
@@ -223,7 +213,6 @@ expected = { outcome = "Applied", state = { places = [{ Running = { effect = "Be
 
 [[vector]]
 id = "R-dim-ends"
-source = "recorded"
 entries = ["AfterTheLastSample"]
 requests = []
 frames = 1
@@ -232,7 +221,6 @@ expected = { outcome = "Applied", state = { places = [{ Running = { effect = "Be
 
 [[vector]]
 id = "C-first-free"
-source = "constructed"
 entries = ["EffectStarts", "SampleShows"]
 requests = [{ kind = "Start", effect = "Long" }]
 frames = 1
@@ -241,7 +229,6 @@ expected = { outcome = "Applied", state = { places = [{ Running = { effect = "Be
 
 [[vector]]
 id = "C-same-effect-twice"
-source = "constructed"
 entries = ["EffectStarts", "SampleShows"]
 requests = [{ kind = "Start", effect = "Beacon" }]
 frames = 1
@@ -250,7 +237,6 @@ expected = { outcome = "Applied", state = { places = [{ Running = { effect = "Be
 
 [[vector]]
 id = "C-start-without-frame"
-source = "constructed"
 entries = ["EffectStarts", "SampleShows"]
 frames = 0
 requests = [{ kind = "Start", effect = "Long" }]
@@ -259,7 +245,6 @@ expected = { outcome = "Applied", state = { places = [{ Running = { effect = "Lo
 
 [[vector]]
 id = "C-long-starts"
-source = "constructed"
 entries = ["SampleShows"]
 requests = []
 frames = 1
@@ -268,7 +253,6 @@ expected = { outcome = "Applied", state = { places = [{ Running = { effect = "Lo
 
 [[vector]]
 id = "C-long-counts"
-source = "constructed"
 entries = ["SampleShows"]
 requests = []
 frames = 1
@@ -277,7 +261,6 @@ expected = { outcome = "Applied", state = { places = [{ Running = { effect = "Lo
 
 [[vector]]
 id = "C-last-colours"
-source = "constructed"
 entries = ["SampleShows"]
 requests = []
 frames = 1
@@ -286,7 +269,6 @@ expected = { outcome = "Applied", state = { places = [{ Running = { effect = "Wi
 
 [[vector]]
 id = "C-full-drops"
-source = "constructed"
 entries = ["EffectStarts"]
 requests = [{ kind = "Start", effect = "Beacon" }]
 frames = 1
@@ -305,7 +287,6 @@ expected = { outcome = "Applied", state = { places = [
 
 [[vector]]
 id = "C-adjusted-places"
-source = "constructed"
 entries = ["EffectStarts"]
 rules = { places = 2 }
 requests = [{ kind = "Start", effect = "Glow" }]
@@ -315,7 +296,6 @@ expected = { outcome = "Applied", state = { places = [{ Running = { effect = "Be
 
 [[vector]]
 id = "C-ending-still-full"
-source = "constructed"
 entries = ["EffectStarts", "AfterTheLastSample"]
 requests = [{ kind = "Start", effect = "Beacon" }]
 frames = 1
@@ -334,7 +314,6 @@ expected = { outcome = "Applied", state = { places = [
 
 [[vector]]
 id = "C-stop-all"
-source = "constructed"
 entries = ["EffectStarts"]
 requests = [{ kind = "StopAll" }]
 frames = 1
@@ -343,7 +322,6 @@ expected = { outcome = "Applied", state = { places = [], palette = [{ index = 40
 
 [[vector]]
 id = "C-later-place-shows"
-source = "constructed"
 entries = ["SampleShows"]
 requests = []
 frames = 1
@@ -352,7 +330,6 @@ expected = { outcome = "Applied", state = { places = [{ Running = { effect = "Be
 
 [[vector]]
 id = "C-earlier-shows-over-holding"
-source = "constructed"
 entries = ["SampleShows"]
 requests = []
 frames = 1
@@ -361,7 +338,6 @@ expected = { outcome = "Applied", state = { places = [{ Running = { effect = "Be
 
 [[vector]]
 id = "C-single-starts-over"
-source = "constructed"
 entries = ["AfterTheLastSample"]
 requests = []
 frames = 1
@@ -370,7 +346,6 @@ expected = { outcome = "Applied", state = { places = [{ Running = { effect = "So
 
 [[vector]]
 id = "C-single-ends"
-source = "constructed"
 entries = ["AfterTheLastSample"]
 requests = []
 frames = 1
@@ -379,7 +354,6 @@ expected = { outcome = "Applied", state = { places = [], palette = [{ index = 61
 
 [[vector]]
 id = "C-start-then-stop"
-source = "constructed"
 entries = ["EffectStarts"]
 requests = [{ kind = "Start", effect = "Long" }, { kind = "StopAll" }]
 frames = 1
@@ -388,7 +362,6 @@ expected = { outcome = "Applied", state = { places = [], palette = [{ index = 10
 
 [[vector]]
 id = "C-two-starts"
-source = "constructed"
 entries = ["EffectStarts", "SampleShows"]
 requests = [{ kind = "Start", effect = "Long" }, { kind = "Start", effect = "Wide" }]
 frames = 1
@@ -397,7 +370,6 @@ expected = { outcome = "Applied", state = { places = [{ Running = { effect = "Lo
 
 [[vector]]
 id = "C-unknown-refuses-cut"
-source = "constructed"
 entries = ["RefusedInput"]
 requests = [{ kind = "StopAll" }, { kind = "Start", effect = "Missing" }]
 expected = { outcome = "Unsupported" }
@@ -406,7 +378,6 @@ before = { places = [{ Running = { effect = "Beacon", shown = 1, left = 0 } }], 
 
 [[vector]]
 id = "C-restore-unknown-effect"
-source = "constructed"
 entries = ["RefusedInput"]
 expected = { outcome = "Unsupported" }
 requests = []
@@ -415,7 +386,6 @@ before = { places = [{ Running = { effect = "Missing", shown = 1, left = 0 } }],
 
 [[vector]]
 id = "C-restore-shown-above-count"
-source = "constructed"
 entries = ["RefusedInput"]
 expected = { outcome = "Unsupported" }
 requests = []
@@ -424,7 +394,6 @@ before = { places = [{ Running = { effect = "Beacon", shown = 3, left = 0 } }], 
 
 [[vector]]
 id = "C-restore-held-before-first"
-source = "constructed"
 entries = ["RefusedInput"]
 expected = { outcome = "Unsupported" }
 requests = []
@@ -433,7 +402,6 @@ before = { places = [{ Running = { effect = "Long", shown = 0, left = 2 } }], pa
 
 [[vector]]
 id = "C-restore-held-past-duration"
-source = "constructed"
 entries = ["RefusedInput"]
 expected = { outcome = "Unsupported" }
 requests = []
@@ -442,7 +410,6 @@ before = { places = [{ Running = { effect = "Long", shown = 1, left = 5 } }], pa
 
 [[vector]]
 id = "C-two-frames"
-source = "constructed"
 entries = ["SampleShows", "EffectStarts"]
 requests = [{ kind = "Start", effect = "Beacon" }]
 frames = 2
@@ -451,7 +418,6 @@ expected = { outcome = "Applied", state = { places = [{ Running = { effect = "Be
 
 [[vector]]
 id = "C-first-of-two-free"
-source = "constructed"
 entries = ["EffectStarts", "SampleShows"]
 requests = [{ kind = "Start", effect = "Long" }]
 frames = 1
@@ -460,7 +426,6 @@ expected = { outcome = "Applied", state = { places = [{ Running = { effect = "Be
 
 [[vector]]
 id = "C-unknown-after-start"
-source = "constructed"
 entries = ["RefusedInput"]
 requests = [{ kind = "Start", effect = "Long" }, { kind = "Start", effect = "Missing" }]
 expected = { outcome = "Unsupported" }
@@ -469,7 +434,6 @@ before = { places = [{ Running = { effect = "Beacon", shown = 1, left = 0 } }], 
 
 [[vector]]
 id = "C-restore-past-places"
-source = "constructed"
 entries = ["RefusedInput"]
 expected = { outcome = "Unsupported" }
 requests = []
@@ -481,7 +445,6 @@ before = { places = [
 
 [[vector]]
 id = "C-max-show-hold"
-source = "constructed"
 entries = ["EffectStarts", "SampleShows"]
 requests = [{ kind = "Start", effect = "Longest" }]
 frames = 1
@@ -490,7 +453,6 @@ expected = { outcome = "Applied", state = { places = [{ Running = { effect = "Lo
 
 [[vector]]
 id = "C-max-show-counts"
-source = "constructed"
 entries = ["SampleShows"]
 requests = []
 frames = 1
@@ -499,7 +461,6 @@ expected = { outcome = "Applied", state = { places = [{ Running = { effect = "Lo
 
 [[vector]]
 id = "C-replace-on-lag"
-source = "constructed"
 entries = ["EffectStarts", "SampleShows"]
 requests = [{ kind = "ReplaceActive", effect = "Long" }]
 frames = 0
@@ -508,7 +469,6 @@ expected = { outcome = "Applied", state = { places = [{ Running = { effect = "Lo
 
 [[vector]]
 id = "C-show-original-colours"
-source = "constructed"
 entries = ["SampleShows", "AfterTheLastSample"]
 requests = []
 frames = 1
@@ -517,7 +477,6 @@ expected = { outcome = "Applied", state = { places = [{ Running = { effect = "Or
 
 [[vector]]
 id = "C-show-replacement-colours"
-source = "constructed"
 entries = ["SampleShows", "AfterTheLastSample"]
 requests = []
 frames = 1
@@ -526,7 +485,6 @@ expected = { outcome = "Applied", state = { places = [{ Running = { effect = "Re
 
 [[vector]]
 id = "C-unknown-replacement"
-source = "constructed"
 entries = ["RefusedInput"]
 requests = [{ kind = "Start", effect = "Long" }, { kind = "ReplaceActive", effect = "Missing" }]
 frames = 0
@@ -535,7 +493,6 @@ before = { places = [{ Running = { effect = "Solo", shown = 1, left = 2 } }], pa
 
 [[vector]]
 id = "C-narrower-show"
-source = "constructed"
 entries = ["SampleShows"]
 requests = [{ kind = "Start", effect = "Narrowing" }]
 frames = 2

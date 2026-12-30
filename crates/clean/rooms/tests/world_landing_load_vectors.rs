@@ -20,8 +20,7 @@ use types::{Area, Picture};
 struct Vector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     before: Before,
     after: Expected,
 }
@@ -70,8 +69,8 @@ struct DisplayRecord {
     bg3: Bg3Placement,
     tiles: TileSize,
     object_sizes: [u8; 2],
-    primary: Vec<LayerName>,
-    secondary: Vec<LayerName>,
+    primary: Vec<Layer>,
+    secondary: Vec<Layer>,
     windows: WindowMask,
     blending: ColourBlending,
     scanning: Scanning,
@@ -82,7 +81,7 @@ struct DisplayRecord {
 #[serde(deny_unknown_fields)]
 struct MosaicRecord {
     size: u8,
-    layers: Vec<LayerName>,
+    layers: Vec<Layer>,
 }
 
 #[derive(Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -137,17 +136,6 @@ enum EntranceName {
 enum TargetName {
     LandingSite,
     Other,
-}
-
-#[derive(Clone, Copy, Deserialize, Debug, PartialEq, Eq)]
-enum LayerName {
-    #[serde(rename = "BG1")]
-    Bg1,
-    #[serde(rename = "BG2")]
-    Bg2,
-    #[serde(rename = "BG3")]
-    Bg3,
-    Objects,
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq)]
@@ -301,30 +289,12 @@ const fn destination(name: TargetName) -> NamedStart {
     }
 }
 
-const fn layer(name: LayerName) -> Layer {
-    match name {
-        LayerName::Bg1 => Layer::Bg1,
-        LayerName::Bg2 => Layer::Bg2,
-        LayerName::Bg3 => Layer::Bg3,
-        LayerName::Objects => Layer::Objects,
-    }
+fn layers(names: &[Layer]) -> types::Set<Layer> {
+    names.iter().copied().collect()
 }
 
-const fn layer_name(member: Layer) -> LayerName {
-    match member {
-        Layer::Bg1 => LayerName::Bg1,
-        Layer::Bg2 => LayerName::Bg2,
-        Layer::Bg3 => LayerName::Bg3,
-        Layer::Objects => LayerName::Objects,
-    }
-}
-
-fn layers(names: &[LayerName]) -> types::Set<Layer> {
-    names.iter().copied().map(layer).collect()
-}
-
-fn layer_names(set: types::Set<Layer>) -> Vec<LayerName> {
-    set.members().map(layer_name).collect()
+fn layer_names(set: types::Set<Layer>) -> Vec<Layer> {
+    set.members().collect()
 }
 
 fn settings(record: &DisplayRecord) -> DisplaySettings {
@@ -732,6 +702,7 @@ fn check_surroundings(id: &str, after: &After, run: &Run) {
 }
 
 fn run_vector(vector: &Vector) {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     vector_file::check_source(&vector.id, &vector.source).expect("the case source is recognized");
     let mut run = Run::from_base(&vector.before);
     run.apply(&vector.before);

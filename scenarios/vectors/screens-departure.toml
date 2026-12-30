@@ -15,7 +15,6 @@
 
 [[vector]]
 id = "R-dispatch-242"
-source = "recorded: chain-any-0011-DF45 cut 242"
 entries = ["SceneTakesTheCut", "CinematicRandomDraws"]
 before = { scene = "Station", station_cuts = "FirstToCome", next_cut = "BeginsNewWork", door = "Entered" }
 takes = [{ cut_end = "Finished", station = "Dark" }]
@@ -23,7 +22,6 @@ after = { scene = "Station", station_cuts = "Underway", next_cut = "BeginsNewWor
 
 [[vector]]
 id = "R-dark-243"
-source = "recorded: chain-any-0011-DF45 cut 243"
 entries = ["SceneTakesTheCut", "CinematicRandomDraws", "EntryDoorForgotten"]
 before = { scene = "Station", next_cut = "BeginsNewWork", door = "Entered" }
 takes = [{ cut_end = "Finished", station = "Dark" }]
@@ -31,7 +29,6 @@ after = { scene = "Station", next_cut = "BeginsNewWork", door = "Entered", draws
 
 [[vector]]
 id = "R-setup-251"
-source = "recorded: chain-any-0011-DF45 cut 251"
 entries = ["SceneTakesTheCut", "CinematicRandomDraws", "EntryDoorForgotten"]
 before = { scene = "Station", next_cut = "BeginsNewWork", door = "Entered" }
 takes = [{ cut_end = "Unfinished", station = "Setup" }]
@@ -39,7 +36,6 @@ after = { scene = "Station", next_cut = "ContinuesWork", door = "None", draws = 
 
 [[vector]]
 id = "R-setup-283"
-source = "recorded: chain-any-0011-DF45 cut 283"
 entries = ["SceneTakesTheCut", "CinematicRandomDraws"]
 before = { scene = "Station", next_cut = "ContinuesWork", door = "None" }
 takes = [{ cut_end = "Finished", station = "Setup" }]
@@ -47,7 +43,6 @@ after = { scene = "Station", next_cut = "BeginsNewWork", door = "None", draws = 
 
 [[vector]]
 id = "R-stall-306"
-source = "recorded: chain-any-0011-DF45 cut 306"
 entries = ["CinematicRandomDraws"]
 before = { scene = "Station", next_cut = "BeginsNewWork", door = "None" }
 takes = [{ cut_end = "Unfinished", station = "Running" }]
@@ -55,7 +50,6 @@ after = { next_cut = "ContinuesWork", draws = 0, turns = ["Station"] }
 
 [[vector]]
 id = "R-stall-333"
-source = "recorded: chain-any-0011-DF45 cut 333"
 entries = ["CinematicRandomDraws"]
 before = { scene = "Station", next_cut = "ContinuesWork", door = "None" }
 takes = [{ cut_end = "Finished", station = "Running" }]
@@ -63,7 +57,6 @@ after = { next_cut = "BeginsNewWork", draws = 1, turns = ["Station"] }
 
 [[vector]]
 id = "R-flight-1005"
-source = "recorded: chain-any-0011-DF45 cut 1005"
 entries = ["SceneTakesTheCut", "CinematicRandomDraws"]
 before = { scene = "Station", next_cut = "BeginsNewWork", door = "None" }
 takes = [{ cut_end = "Unfinished", station = "HandedOff", hands_on = { finished = 12738, energy = 24, subtitles = "EnglishOnly", destination = "LandingSite" } }]
@@ -71,7 +64,6 @@ after = { scene = "Flight", destination = "LandingSite", next_cut = "ContinuesWo
 
 [[vector]]
 id = "R-flight-1014"
-source = "recorded: chain-any-0011-DF45 cut 1014"
 entries = ["SceneTakesTheCut", "CinematicRandomDraws"]
 before = { scene = "Flight", next_cut = "ContinuesWork", door = "None" }
 takes = [{ cut_end = "Finished" }]
@@ -79,7 +71,6 @@ after = { scene = "Flight", next_cut = "BeginsNewWork", draws = 0, turns = ["Fli
 
 [[vector]]
 id = "R-flight-1015"
-source = "recorded: chain-any-0011-DF45 cut 1015"
 entries = ["CinematicRandomDraws"]
 before = { scene = "Flight", next_cut = "BeginsNewWork", door = "None" }
 takes = [{ cut_end = "Finished" }]
@@ -87,7 +78,6 @@ after = { scene = "Flight", next_cut = "BeginsNewWork", draws = 1, turns = ["Fli
 
 [[vector]]
 id = "R-handoff-2123"
-source = "recorded: chain-any-0011-DF45 cut 2123"
 entries = ["SceneTakesTheCut"]
 before = { scene = "Flight", next_cut = "BeginsNewWork", door = "None" }
 takes = [{ cut_end = "Finished", load_request = "Asked" }]
@@ -95,7 +85,6 @@ after = { scene = "Loading", next_cut = "BeginsNewWork", load_opening = "Unopene
 
 [[vector]]
 id = "D-flight-starts"
-source = "constructed"
 entries = ["SceneTakesTheCut", "EntryDoorForgotten"]
 before = { scene = "Station", next_cut = "BeginsNewWork", door = "None" }
 takes = [{ cut_end = "Finished", station = "HandedOff", hands_on = { finished = 700, energy = 61, subtitles = "WithJapanese", places = "LightInPlace3", destination = "LandingSite" } }, { cut_end = "Finished" }]
@@ -103,7 +92,6 @@ after = { scene = "Flight", destination = "LandingSite", next_cut = "BeginsNewWo
 
 [[vector]]
 id = "D-station-stall"
-source = "constructed"
 entries = ["CinematicRandomDraws"]
 before = { scene = "Station", next_cut = "BeginsNewWork", door = "None" }
 takes = [{ cut_end = "Unfinished", station = "Running" }, { cut_end = "Unfinished", station = "Running" }, { cut_end = "Finished", station = "Running" }, { cut_end = "Finished", station = "Running" }]
@@ -111,7 +99,6 @@ after = { next_cut = "BeginsNewWork", draws = 2, turns = ["Station", "Station", 
 
 [[vector]]
 id = "D-flight-stall"
-source = "constructed"
 entries = ["CinematicRandomDraws"]
 before = { scene = "Flight", next_cut = "BeginsNewWork", door = "None" }
 takes = [{ cut_end = "Finished" }, { cut_end = "Unfinished" }, { cut_end = "Unfinished" }, { cut_end = "Finished" }, { cut_end = "Finished" }]
@@ -119,7 +106,6 @@ after = { scene = "Flight", next_cut = "BeginsNewWork", draws = 3, turns = ["Fli
 
 [[vector]]
 id = "D-loader-opens"
-source = "constructed"
 entries = ["SceneTakesTheCut", "CinematicRandomDraws", "EntryDoorForgotten"]
 before = { scene = "Loading", next_cut = "BeginsNewWork", door = "None", destination = "LandingSite" }
 takes = [{ loader = "Open" }, { loader = "Continue" }, { loader = "Continue" }, { loader = "Open" }]
@@ -127,7 +113,6 @@ after = { scene = "Loading", load_opening = "Opened", next_cut = "ContinuesWork"
 
 [[vector]]
 id = "D-loader-waits"
-source = "constructed"
 entries = ["SceneTakesTheCut"]
 before = { scene = "Loading", next_cut = "ContinuesWork", door = "None" }
 takes = [{ loader = "Open" }]
@@ -135,7 +120,6 @@ after = { scene = "Loading", load_opening = "Unopened", next_cut = "ContinuesWor
 
 [[vector]]
 id = "D-loader-early"
-source = "constructed"
 entries = ["SceneTakesTheCut"]
 before = { scene = "Flight", next_cut = "BeginsNewWork", door = "None" }
 takes = [{ loader = "Open" }]
@@ -143,7 +127,6 @@ after = { scene = "Flight", load_opening = "Unopened", next_cut = "BeginsNewWork
 
 [[vector]]
 id = "D-back-to-ceres-refused"
-source = "constructed"
 entries = ["SceneTakesTheCut"]
 before = { scene = "Station", next_cut = "BeginsNewWork", door = "None" }
 takes = [{ cut_end = "Finished", station = "HandedOff", hands_on = { finished = 700, energy = 61, subtitles = "EnglishOnly", destination = "StationStart" } }]
@@ -151,7 +134,6 @@ after = { scene = "Station", next_cut = "BeginsNewWork", draws = 0, turns = ["Re
 
 [[vector]]
 id = "D-loader-continue-early"
-source = "constructed"
 entries = ["SceneTakesTheCut"]
 before = { scene = "Loading", next_cut = "BeginsNewWork", door = "None", destination = "LandingSite" }
 takes = [{ loader = "Continue" }, { loader = "Open" }]
@@ -159,7 +141,6 @@ after = { scene = "Loading", load_opening = "Opened", next_cut = "ContinuesWork"
 
 [[vector]]
 id = "D-loading-scene-cut"
-source = "constructed"
 entries = ["SceneTakesTheCut"]
 before = { scene = "Loading", next_cut = "BeginsNewWork", door = "None", destination = "LandingSite" }
 takes = [{ cut_end = "Finished" }, { cut_end = "Unfinished" }]

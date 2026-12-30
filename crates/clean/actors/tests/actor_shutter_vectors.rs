@@ -55,16 +55,6 @@ struct Suite {
     vector: Vec<Vector>,
 }
 
-#[derive(Deserialize)]
-enum Entry {
-    #[serde(rename = "ShutterPlacement")]
-    Placement,
-    #[serde(rename = "ShutterOpens")]
-    Opens,
-    #[serde(rename = "ShutterRollback")]
-    Rollback,
-}
-
 #[derive(Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum Source {
@@ -109,7 +99,7 @@ enum ShutterBlocking {
 #[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
-    entries: Vec<Entry>,
+    entries: Vec<String>,
     source: Source,
     takes: Vec<TakeRow>,
     radius: Option<[u16; 2]>,

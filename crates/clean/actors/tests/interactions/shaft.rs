@@ -305,11 +305,11 @@ const fn saved_effect(entry: &OccupiedSlot) -> SavedEffect {
 }
 
 #[derive(Default, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(deny_unknown_fields, rename_all = "PascalCase")]
 struct Clips {
-    #[serde(rename = "Smoke", default)]
+    #[serde(default)]
     smoke: Vec<ClipShow>,
-    #[serde(rename = "SmallExplosion", default)]
+    #[serde(default)]
     small_explosion: Vec<ClipShow>,
 }
 

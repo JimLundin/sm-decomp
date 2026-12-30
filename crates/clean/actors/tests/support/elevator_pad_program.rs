@@ -9,7 +9,6 @@ use types::program::clip;
 use types::program::{At, Cursor, Frames, Step, StepIndex, Times};
 use types::{Fixed, Parts};
 
-use super::source::Source;
 use crate::pad_fixture::{PadShow, REFERENCE_SHOWS};
 use crate::{DrawnRow, drawn_row, point, point_row};
 use crate::{PadHold, ProgramAdvance};
@@ -24,8 +23,6 @@ enum PadRelease {
 #[serde(deny_unknown_fields)]
 pub(crate) struct PadProgramVector {
     pub id: String,
-    #[serde(rename = "source")]
-    pub _source: Source,
     pub entries: Vec<String>,
     authored: Vec<AuthoredShow>,
     #[serde(default)]

@@ -21,10 +21,7 @@ use super::{
 #[serde(deny_unknown_fields)]
 pub(crate) struct AppendVector {
     id: String,
-    #[serde(rename = "source")]
-    _source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    pub(crate) entries: Vec<String>,
     start: u16,
     groups: Vec<GroupRow>,
     hide: Vec<u16>,
@@ -200,6 +197,7 @@ fn every_append_plan_passes() {
     let vectors = fixtures().append;
     let order = SpriteFrameOrder::only(SpriteLayer::SceneObjects);
     for vector in &vectors {
+        assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
         let start = SlotsUsed::restore(Rules::REFERENCE, vector.start).unwrap();
         assert_ne!(
             vector.groups.len(),
@@ -234,10 +232,7 @@ pub(crate) enum ContributionVector {
 #[serde(deny_unknown_fields)]
 pub(crate) struct OrderedVector {
     id: String,
-    #[serde(rename = "source")]
-    _source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    pub(crate) entries: Vec<String>,
     slots: u16,
     start: Option<u16>,
     order: SpriteFrameOrder,
@@ -259,6 +254,7 @@ struct CallRow {
 
 impl OrderedVector {
     fn check(&self) {
+        assert_ne!(self.entries.len(), 0, "{}: cites no entry", self.id);
         let figures = figures(&self.figures);
         let offerings = Vec::from_iter(self.requests.iter().map(|row| request(row, &figures)));
         self.check_calls(&offerings, &self.combined, "combined");
@@ -381,10 +377,7 @@ impl PlacementRun {
 #[serde(deny_unknown_fields)]
 pub(crate) struct CursorVector {
     id: String,
-    #[serde(rename = "source")]
-    _source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    pub(crate) entries: Vec<String>,
     cursor: Vec<CursorRow>,
 }
 
@@ -497,6 +490,7 @@ impl CursorRow {
 
 impl CursorVector {
     fn check(&self) {
+        assert_ne!(self.entries.len(), 0, "{}: cites no entry", self.id);
         assert_ne!(
             self.cursor.len(),
             0,

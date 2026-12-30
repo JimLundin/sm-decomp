@@ -42,7 +42,6 @@ use types::{Pair, Px, Side};
 use super::figure_vectors::{PuffRow, VENT_STYLE, drawn_point, puff_figures};
 use super::population::{PALETTE_OWNERS, colour_sets};
 use super::shaft::reference_overlay_program;
-use super::source::Source;
 use crate::ProgramAdvance;
 use crate::support::population::VentPlacement;
 use crate::vent_fixture::visible_vent_shows;
@@ -52,8 +51,6 @@ use crate::{HitRow, SamusRow, hit_row, point, ridley_content, stand_in_content};
 #[serde(deny_unknown_fields)]
 pub(crate) struct SteamProgramVector {
     pub id: String,
-    #[serde(rename = "source")]
-    pub _source: Source,
     pub entries: Vec<String>,
     before: Option<SavedVent>,
     #[serde(default)]

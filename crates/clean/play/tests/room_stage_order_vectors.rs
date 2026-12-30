@@ -21,11 +21,6 @@ enum Source {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-enum ReceiverReads {
-    CompletedMovement,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum EarlierPoseFrom {
     CarriedPlayer,
 }
@@ -41,15 +36,8 @@ enum OwnerAnswer {
 #[serde(deny_unknown_fields)]
 struct LateReachVector {
     id: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     source: Source,
-    #[serde(rename = "row")]
-    _row: Option<String>,
-    #[serde(rename = "cut")]
-    _cut: Option<u32>,
-    #[serde(rename = "receiver_reads")]
-    _receiver_reads: Option<ReceiverReads>,
     earlier_pose_from: Option<EarlierPoseFrom>,
     carried_position: Option<[u16; 2]>,
     completed_position: Option<[u16; 2]>,
@@ -205,6 +193,7 @@ fn each_constructed_late_reach_selects_the_completed_player_and_earlier_choice_o
 }
 
 fn check_late_reach(row: &LateReachVector) {
+    assert_ne!(row.entries.len(), 0, "{}: cites no entry", row.id);
     let id = &row.id;
 
     let answer = row.late_reach.unwrap_or(OwnerAnswer::Standing);

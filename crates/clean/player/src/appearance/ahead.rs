@@ -13,7 +13,6 @@ pub enum SpinTurn {
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Ahead {
     pub end: Option<ClipEnd>,
-    #[serde(rename = "turned_far")]
     pub spin_turn: SpinTurn,
 }
 

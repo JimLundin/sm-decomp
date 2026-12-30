@@ -37,7 +37,6 @@ pub enum ColourReplacementRefusal {
 pub struct ColourEffect(EffectDefinition);
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename = "ColourEffect")]
 struct EffectDefinition {
     first_colour: u8,
     program: Program<Clip<Vec<Colour>>>,

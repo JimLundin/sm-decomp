@@ -17,8 +17,7 @@ enum ExpectedBody {
 pub(crate) struct FlickerVector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    pub(crate) _entries: Vec<String>,
+    pub(crate) entries: Vec<String>,
     protection_while_drawn: ProtectionFrames,
     push_time: PushFrames,
     timed_special_colour: TimedSpecialColour,
@@ -30,6 +29,7 @@ pub(crate) struct FlickerVector {
 fn protection_flicker_vectors() {
     let AppearanceVectors { file, .. } = read_file();
     for vector in &file.protection_flicker {
+        assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
         let drawing = OrdinaryBodyDraw {
             protection_while_drawn: vector.protection_while_drawn,
             push_time: vector.push_time,

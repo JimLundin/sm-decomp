@@ -28,10 +28,7 @@ struct File {
 #[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
-    #[serde(rename = "source")]
-    _source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     before: Record,
     input: Input,
     after: Record,
@@ -286,6 +283,7 @@ fn view_after(setup: Setup, view: RoomView) -> Option<RoomView> {
 }
 
 fn run_view(vector: &Vector) {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let before = vector.before.as_view().expect("a view record");
     let after = vector.after.as_view().expect("a view record");
     assert_eq!(vector.input.door_top, None);
@@ -401,23 +399,12 @@ fn run_vector(vector: &Vector) {
 #[serde(deny_unknown_fields)]
 struct Observation {
     id: String,
-    #[serde(rename = "source")]
-    _source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
-    #[serde(rename = "cut")]
-    _cut: String,
+    entries: Vec<String>,
     room_mode: Option<ScreenMode>,
-    #[serde(rename = "ppu_mode")]
-    _ppu_mode: ScreenMode,
     enabled: rooms::shaft_entry::state::AffineView,
     hud_lines: Lines,
     requested_matrix: [i16; 4],
     requested_pivot: [u16; 2],
-    #[serde(rename = "published_matrix")]
-    _published_matrix: [i16; 4],
-    #[serde(rename = "published_pivot")]
-    _published_pivot: [u16; 2],
     rotation_sample: RotationSample,
     hold: u16,
     sealed_cells: Option<Vec<[u16; 2]>>,
@@ -484,6 +471,7 @@ fn enter_shaft(view: RoomView, grid: &mut RoomCells) -> ShaftObservation {
 
 impl ShaftObservation {
     fn observe(self, record: &Observation, shaft: &mut GetawayShaft) -> Self {
+        assert_ne!(record.entries.len(), 0, "{}: cites no entry", record.id);
         let next = self.advance(&record.id, &mut shaft.grid);
         next.check(record, shaft);
         next

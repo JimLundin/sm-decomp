@@ -26,8 +26,7 @@ struct VectorFile {
 struct Vector {
     id: String,
     source: Source,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     room: CameraRoom,
     lead: LeadSetting,
     lead_set: Option<LeadSetting>,
@@ -78,8 +77,7 @@ impl AdjustedRules {
 struct DistanceVector {
     id: String,
     source: Source,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     row: Option<String>,
     frame: Option<u32>,
     operation: Operation,
@@ -92,8 +90,7 @@ struct DistanceVector {
 struct LeadVector {
     id: String,
     source: Source,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     before: LeadSetting,
     room_build: RoomBuild,
     lead_set: Option<LeadSetting>,
@@ -280,6 +277,7 @@ fn show(p: Pair<Fixed>) -> String {
 }
 
 fn run(v: Vector) -> Result<(), String> {
+    assert_ne!(v.entries.len(), 0, "{}: cites no entry", v.id);
     let id = &v.id;
     assert_eq!(
         v.source,
@@ -411,6 +409,7 @@ fn followed(camera: Camera, zero: Fixed, samus_y: Fixed, placed: Option<u16>) ->
 }
 
 fn check_receipt(v: &DistanceVector) {
+    assert_ne!(v.entries.len(), 0, "{}: cites no entry", v.id);
     match v.source {
         Source::Recorded => {
             assert_ne!(
@@ -466,6 +465,7 @@ fn run_distance(v: &DistanceVector) -> Result<(), String> {
 }
 
 fn run_lead(v: &LeadVector) -> Result<(), String> {
+    assert_ne!(v.entries.len(), 0, "{}: cites no entry", v.id);
     assert_eq!(
         v.source,
         Source::Constructed,

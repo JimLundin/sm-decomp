@@ -2,26 +2,17 @@
 id = "R-power-contact"
 entries = ["ShotWork"]
 source = "recorded"
-row = "Magnet Stairs power shot"
-cuts = [157, 158, 159, 160]
 contacts = [0, 1]
 
 [[shot_work]]
 id = "R-power-flies"
 entries = ["ShotWork"]
 source = "recorded"
-row = "Magnet Stairs power shot"
-cuts = [157, 159]
-flying_picture = "Visible"
 
 [[shot_work]]
 id = "R-power-consumed"
 entries = ["ShotWork"]
 source = "recorded"
-row = "Magnet Stairs power shot"
-cut = 160
-actor_consumed_shot = "Consumed"
-flying_picture = "Absent"
 
 [[shot_work]]
 id = "C-contact-order"
@@ -51,19 +42,13 @@ visits = ["Update"]
 id = "R-hall-silent"
 entries = ["RoomSoundWork"]
 source = "recorded"
-row = "Ceres hall"
-cuts = [241, 256, 271]
 offer_admitted = "Refused"
-permission_restored = 278
 
 [[room_sound_work]]
 id = "R-shaft-audible"
 entries = ["RoomSoundWork"]
 source = "recorded"
-row = "Ceres last shaft"
-cuts = [1, 6, 11, 16, 21, 26, 31]
 offer_admitted = "Admitted"
-first_presentation = 1
 
 [[room_sound_work]]
 id = "C-service-only"
@@ -71,7 +56,6 @@ entries = ["RoomSoundWork"]
 source = "constructed"
 cue = "Quiet"
 service = "Service"
-visits = ["Sender"]
 
 [[room_sound_work]]
 id = "C-release-with-cue"
@@ -105,8 +89,6 @@ changed_item = "Unchanged"
 player_picture = "Other"
 low_energy = "Usual"
 discard_picture = "Kept"
-row = "Ceres hall"
-cut = 87
 offers = [
   ["Door", "Usual", "Contact", "Six", 0, "Enabled", "Joined"],
   ["Land", "Usual", "Contact", "Six", 1, "Enabled", "Joined"],
@@ -123,8 +105,6 @@ changed_item = "Unchanged"
 player_picture = "Other"
 low_energy = "Usual"
 discard_picture = "Kept"
-row = "Ceres hurt escape"
-cut = 993
 offers = [
   ["LowEnergyWarning", "Usual", "Contact", "Six", 0, "Enabled", "Joined"],
   ["SpinEnded", "Usual", "Action", "Fifteen", 0, "Enabled", "Joined"],
@@ -141,7 +121,6 @@ changed_item = "Unchanged"
 player_picture = "Other"
 low_energy = "Usual"
 discard_picture = "Kept"
-row = "Ceres hurt escape"
 actor_offers = [
   [145, "CeresBabyCry", "ActorTurn"],
   [620, "RidleyRoar", "ActorTurn"],
@@ -161,8 +140,6 @@ changed_item = "Unchanged"
 player_picture = "Other"
 low_energy = "Usual"
 discard_picture = "Kept"
-row = "Ceres hall"
-cut = 113
 offers = [
   ["SpinEnded", "Usual", "Action", "Fifteen", 0, "Enabled", "Joined"],
   ["BackgroundSilence", "Usual", "Ambient", "Fifteen", 0, "Enabled", "Joined"],

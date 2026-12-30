@@ -29,10 +29,7 @@ use types::Set;
 #[serde(deny_unknown_fields)]
 pub(crate) struct OpeningVector {
     id: String,
-    #[serde(rename = "source")]
-    _source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     before: Before,
     cut: Vec<Cut>,
 }
@@ -117,7 +114,6 @@ struct Work {
     sample: Option<Sample>,
     carried_sample: Option<Sample>,
     music_sample: Option<Sample>,
-    #[serde(rename = "work_completed")]
     completed: Option<IntroCompletion>,
     #[serde(default)]
     offers: Vec<MusicRequest>,
@@ -381,6 +377,7 @@ fn frame_end(finished: u8) -> FrameEnd {
 
 impl OpeningVector {
     pub(crate) fn check(&self) {
+        assert_ne!(self.entries.len(), 0, "{}: cites no entry", self.id);
         let bank = bank();
         let checkpoint = self.before.checkpoint();
         let active = self.before.mode;

@@ -182,7 +182,6 @@ impl fmt::Debug for FadingColour {
 }
 
 #[derive(Serialize, Deserialize)]
-#[serde(rename = "FadingColour")]
 struct SavedFadingColour {
     levels: [u16; 3],
     steps: [u16; 3],

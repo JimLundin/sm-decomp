@@ -165,6 +165,7 @@ fn differences(actual: &Progress, expected: &Progress) -> Vec<String> {
 }
 
 fn case_result(vector: &Vector) -> Result<(), String> {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let at = format!("{} ({})", vector.id, vector.source);
     vector_file::case_result(&at, &run(vector))
 }
@@ -277,7 +278,7 @@ fn known_vectors() -> [String; 9] {
         ),
         frame(
             "{}",
-            "{ report = \"Taken\", item = \"MissileTank\", amount = 5 }",
+            "{ report = \"Taken\", item = \"Missiles\", amount = 5 }",
         ),
         frame(
             "{}",

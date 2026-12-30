@@ -33,20 +33,10 @@ use types::program::{At, Cursor, Frames, Program, Step, StepIndex};
 use types::{Fixed, Pair, fixed};
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "lowercase")]
-enum Source {
-    Recorded,
-    Constructed,
-}
-
-#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
-    #[serde(rename = "source")]
-    _source: Source,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     entry: Option<FlightEntry>,
     rules: Option<RulesRow>,
     before: Option<StateRow>,
@@ -105,19 +95,13 @@ struct RushRow {
 }
 
 #[derive(PartialEq, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(deny_unknown_fields, rename_all = "PascalCase")]
 struct SpritesRow {
-    #[serde(rename = "RushingStars")]
     rushing_stars: Option<RushRow>,
-    #[serde(rename = "Station")]
     station: Option<DrifterRow>,
-    #[serde(rename = "SmallAsteroids")]
     small_asteroids: Option<DrifterRow>,
-    #[serde(rename = "LargeAsteroids")]
     large_asteroids: Option<DrifterRow>,
-    #[serde(rename = "Vortex")]
     vortex: Option<DrifterRow>,
-    #[serde(rename = "DistantStars")]
     distant_stars: Option<DrifterRow>,
 }
 
@@ -162,21 +146,14 @@ enum VortexRow {
 }
 
 #[derive(PartialEq, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(deny_unknown_fields, rename_all = "PascalCase")]
 struct LooksRow {
-    #[serde(rename = "RushingStars")]
     rushing_stars: Option<Vec<PieceOffset>>,
-    #[serde(rename = "Station")]
     station: Option<Vec<PieceOffset>>,
-    #[serde(rename = "SmallAsteroids")]
     small_asteroids: Option<Vec<PieceOffset>>,
-    #[serde(rename = "LargeAsteroids")]
     large_asteroids: Option<Vec<PieceOffset>>,
-    #[serde(rename = "Vortex")]
     vortex: Option<Vec<PieceOffset>>,
-    #[serde(rename = "VortexSecond")]
     vortex_second: Option<Vec<PieceOffset>>,
-    #[serde(rename = "DistantStars")]
     distant_stars: Option<Vec<PieceOffset>>,
 }
 
@@ -208,17 +185,12 @@ struct PlacementRow {
 }
 
 #[derive(PartialEq, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(deny_unknown_fields, rename_all = "PascalCase")]
 struct TurnSpritesRow {
-    #[serde(rename = "Station")]
     station: Option<PlacementRow>,
-    #[serde(rename = "SmallAsteroids")]
     small_asteroids: Option<PlacementRow>,
-    #[serde(rename = "LargeAsteroids")]
     large_asteroids: Option<PlacementRow>,
-    #[serde(rename = "Vortex")]
     vortex: Option<PlacementRow>,
-    #[serde(rename = "DistantStars")]
     distant_stars: Option<PlacementRow>,
 }
 
@@ -719,6 +691,7 @@ const fn queue_status(waiting: MusicWaiting) -> MusicReply {
 }
 
 fn run(vector: &Vector) -> Vec<String> {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let expected = state(&vector.after);
     if vector.entry == Some(FlightEntry::FlightBegins) {
         begins_differences(vector, &expected)

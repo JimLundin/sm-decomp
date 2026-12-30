@@ -31,10 +31,7 @@ enum Origin {
 #[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
-    #[serde(rename = "source")]
-    _source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     before: Before,
     takes: Vec<Take>,
     after: After,
@@ -438,6 +435,7 @@ fn advanced(draws: usize) -> RandomSequence {
 #[test]
 fn every_vector_passes() {
     for vector in vectors() {
+        assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
         let mut state = before_state(&vector.before);
         let mut random = SEED;
         let turns: Vec<Turn> = vector

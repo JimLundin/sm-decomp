@@ -33,10 +33,7 @@ pub(crate) enum Vector {
 #[serde(deny_unknown_fields)]
 pub(crate) struct Scope<T> {
     id: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
-    #[serde(rename = "source")]
-    _source: super::Source,
+    pub(crate) entries: Vec<String>,
     fixture: FixtureName,
     cases: NonEmpty<T>,
 }
@@ -187,6 +184,7 @@ impl Vector {
 
 impl<T> Scope<T> {
     fn check(&self, check: impl Fn(&str, &FixtureName, &T)) {
+        assert_ne!(self.entries.len(), 0, "{}: cites no entry", self.id);
         for (number, case) in self.cases.iter().enumerate() {
             let label = format!("{} case {}", self.id, number.saturating_add(1));
             check(&label, &self.fixture, case);

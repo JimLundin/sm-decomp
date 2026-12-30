@@ -51,7 +51,6 @@ impl PieceOffset {
 }
 
 #[derive(Deserialize)]
-#[serde(rename = "PieceOffset")]
 struct OffsetFields {
     x: i16,
     y: i8,

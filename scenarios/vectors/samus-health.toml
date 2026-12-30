@@ -33,7 +33,7 @@ entries = ["PeriodicLoss", "LowEnergyWarning"]
 before = { pending_fraction = 0, energy_fraction = 0, pending_whole = 0, energy_whole = 99, warning = "Off", protection = 0 }
 after = { pending_fraction = 0, energy_fraction = 0, pending_whole = 0, energy_whole = 99, warning = "Off", protection = 0 }
 sound = "None"
-inputs = { time = "Running", suit = "NeitherSuit" }
+inputs = { time = "Running", suit = "Neither" }
 
 [[vector]]
 id = "C-zero"
@@ -42,7 +42,7 @@ entries = ["PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
 after = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
 sound = "None"
-inputs = { time = "Running", suit = "NeitherSuit" }
+inputs = { time = "Running", suit = "Neither" }
 
 [[vector]]
 id = "C-whole-loss"
@@ -51,7 +51,7 @@ entries = ["PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 99, energy_fraction = 0, pending_whole = 3, pending_fraction = 0, warning = "Off", protection = 0 }
 after = { energy_whole = 96, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
 sound = "None"
-inputs = { time = "Running", suit = "NeitherSuit" }
+inputs = { time = "Running", suit = "Neither" }
 
 [[vector]]
 id = "C-fraction-loss"
@@ -60,7 +60,7 @@ entries = ["PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 99, energy_fraction = 500, pending_whole = 0, pending_fraction = 100, warning = "Off", protection = 0 }
 after = { energy_whole = 99, energy_fraction = 400, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
 sound = "None"
-inputs = { time = "Running", suit = "NeitherSuit" }
+inputs = { time = "Running", suit = "Neither" }
 
 [[vector]]
 id = "C-borrow"
@@ -69,7 +69,7 @@ entries = ["PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 31, energy_fraction = 0, pending_whole = 0, pending_fraction = 1, warning = "Off", protection = 0 }
 after = { energy_whole = 30, energy_fraction = 65535, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 0 }
 sound = "Start"
-inputs = { time = "Running", suit = "NeitherSuit" }
+inputs = { time = "Running", suit = "Neither" }
 
 [[vector]]
 id = "C-borrow-once"
@@ -78,7 +78,7 @@ entries = ["PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 30, energy_fraction = 65535, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 0 }
 after = { energy_whole = 30, energy_fraction = 65535, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 0 }
 sound = "None"
-inputs = { time = "Running", suit = "NeitherSuit" }
+inputs = { time = "Running", suit = "Neither" }
 continues = "C-borrow"
 
 [[vector]]
@@ -88,7 +88,7 @@ entries = ["PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 99, energy_fraction = 100, pending_whole = 0, pending_fraction = 100, warning = "Off", protection = 0 }
 after = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
 sound = "None"
-inputs = { time = "Running", suit = "NeitherSuit" }
+inputs = { time = "Running", suit = "Neither" }
 
 [[vector]]
 id = "C-empty-clamp"
@@ -97,7 +97,7 @@ entries = ["PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 1, energy_fraction = 0, pending_whole = 2, pending_fraction = 1, warning = "Off", protection = 0 }
 after = { energy_whole = 0, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 0 }
 sound = "Start"
-inputs = { time = "Running", suit = "NeitherSuit" }
+inputs = { time = "Running", suit = "Neither" }
 
 [[vector]]
 id = "C-zero-fraction-clamp"
@@ -106,7 +106,7 @@ entries = ["PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 0, energy_fraction = 0, pending_whole = 0, pending_fraction = 1, warning = "Off", protection = 0 }
 after = { energy_whole = 0, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 0 }
 sound = "Start"
-inputs = { time = "Running", suit = "NeitherSuit" }
+inputs = { time = "Running", suit = "Neither" }
 
 [[vector]]
 id = "C-warning-start-at-29"
@@ -115,7 +115,7 @@ entries = ["PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 29, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
 after = { energy_whole = 29, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 0 }
 sound = "Start"
-inputs = { time = "Running", suit = "NeitherSuit" }
+inputs = { time = "Running", suit = "Neither" }
 
 [[vector]]
 id = "C-threshold-low"
@@ -124,7 +124,7 @@ entries = ["PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 30, energy_fraction = 65535, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
 after = { energy_whole = 30, energy_fraction = 65535, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 0 }
 sound = "Start"
-inputs = { time = "Running", suit = "NeitherSuit" }
+inputs = { time = "Running", suit = "Neither" }
 
 [[vector]]
 id = "C-threshold-high"
@@ -133,7 +133,7 @@ entries = ["PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 31, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 0 }
 after = { energy_whole = 31, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
 sound = "Stop"
-inputs = { time = "Running", suit = "NeitherSuit" }
+inputs = { time = "Running", suit = "Neither" }
 
 [[vector]]
 id = "C-warning-repeat"
@@ -142,7 +142,7 @@ entries = ["PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 30, energy_fraction = 65535, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 0 }
 after = { energy_whole = 30, energy_fraction = 65535, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 0 }
 sound = "None"
-inputs = { time = "Running", suit = "NeitherSuit" }
+inputs = { time = "Running", suit = "Neither" }
 continues = "C-threshold-low"
 
 [[vector]]
@@ -152,7 +152,7 @@ entries = ["PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 31, energy_fraction = 0, pending_whole = 0, pending_fraction = 1, warning = "Off", protection = 0 }
 after = { energy_whole = 30, energy_fraction = 65535, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 0 }
 sound = "Start"
-inputs = { time = "Running", suit = "NeitherSuit" }
+inputs = { time = "Running", suit = "Neither" }
 
 [[vector]]
 id = "C-restored-after-borrow"
@@ -161,7 +161,7 @@ entries = ["PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 30, energy_fraction = 65535, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 0 }
 after = { energy_whole = 30, energy_fraction = 65535, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 0 }
 sound = "None"
-inputs = { time = "Running", suit = "NeitherSuit" }
+inputs = { time = "Running", suit = "Neither" }
 continues = "C-restored-before-borrow"
 
 [[vector]]
@@ -171,7 +171,7 @@ entries = ["PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 0, energy_fraction = 0, pending_whole = 32767, pending_fraction = 65535, warning = "Off", protection = 0 }
 after = { energy_whole = 0, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 0 }
 sound = "Start"
-inputs = { time = "Running", suit = "NeitherSuit" }
+inputs = { time = "Running", suit = "Neither" }
 
 [[vector]]
 id = "C-adjusted-threshold"
@@ -180,7 +180,7 @@ entries = ["PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 31, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
 after = { energy_whole = 31, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 0 }
 sound = "Start"
-inputs = { time = "Running", suit = "NeitherSuit" }
+inputs = { time = "Running", suit = "Neither" }
 rules = { warning_threshold = 40 }
 
 [[vector]]
@@ -188,7 +188,7 @@ id = "C-stopped-missing"
 source = "constructed"
 entries = []
 before = { energy_whole = 99, energy_fraction = 0, pending_whole = 2, pending_fraction = 0, warning = "Off", protection = 0 }
-inputs = { time = "Stopped", suit = "NeitherSuit" }
+inputs = { time = "Stopped", suit = "Neither" }
 evidence_kind = "IntegrationAdmission"
 unsupported = "Unsupported"
 
@@ -197,7 +197,7 @@ id = "C-varia-missing"
 source = "constructed"
 entries = []
 before = { energy_whole = 99, energy_fraction = 0, pending_whole = 2, pending_fraction = 0, warning = "Off", protection = 0 }
-inputs = { time = "Running", suit = "VariaSuit" }
+inputs = { time = "Running", suit = "Varia" }
 evidence_kind = "IntegrationAdmission"
 unsupported = "Unsupported"
 
@@ -206,7 +206,7 @@ id = "C-gravity-missing"
 source = "constructed"
 entries = []
 before = { energy_whole = 99, energy_fraction = 0, pending_whole = 2, pending_fraction = 0, warning = "Off", protection = 0 }
-inputs = { time = "Running", suit = "GravitySuit" }
+inputs = { time = "Running", suit = "Gravity" }
 evidence_kind = "IntegrationAdmission"
 unsupported = "Unsupported"
 
@@ -217,7 +217,7 @@ entries = ["TailHit", "ProtectionTime", "PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 39, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
 after = { energy_whole = 24, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 95 }
 sound = "Start"
-inputs = { time = "Running", suit = "NeitherSuit", impact_worth = 15 }
+inputs = { time = "Running", suit = "Neither", impact_worth = 15 }
 protection_drawn = 96
 
 [[vector]]
@@ -227,7 +227,7 @@ entries = ["TailHit", "ProtectionTime", "PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 24, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 95 }
 after = { energy_whole = 24, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 94 }
 sound = "None"
-inputs = { time = "Running", suit = "NeitherSuit" }
+inputs = { time = "Running", suit = "Neither" }
 protection_drawn = 95
 continues = "R-tail-hit"
 
@@ -238,7 +238,7 @@ entries = ["TailHit", "ProtectionTime", "PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 48, energy_fraction = 7, pending_whole = 2, pending_fraction = 8, warning = "Off", protection = 0 }
 after = { energy_whole = 30, energy_fraction = 65535, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 95 }
 sound = "Start"
-inputs = { time = "Running", suit = "NeitherSuit", impact_worth = 15 }
+inputs = { time = "Running", suit = "Neither", impact_worth = 15 }
 protection_drawn = 96
 
 [[vector]]
@@ -248,7 +248,7 @@ entries = ["TailHit", "ProtectionTime", "PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 14, energy_fraction = 21, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 0 }
 after = { energy_whole = 0, energy_fraction = 21, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 95 }
 sound = "None"
-inputs = { time = "Running", suit = "NeitherSuit", impact_worth = 15 }
+inputs = { time = "Running", suit = "Neither", impact_worth = 15 }
 protection_drawn = 96
 
 [[vector]]
@@ -258,7 +258,7 @@ entries = ["TailHit", "ProtectionTime", "PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 52, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 1 }
 after = { energy_whole = 52, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
 sound = "None"
-inputs = { time = "Running", suit = "NeitherSuit", impact_worth = 15 }
+inputs = { time = "Running", suit = "Neither", impact_worth = 15 }
 protection_drawn = 1
 
 [[vector]]
@@ -268,7 +268,7 @@ entries = ["TailHit", "ProtectionTime", "PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 52, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
 after = { energy_whole = 37, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 95 }
 sound = "None"
-inputs = { time = "Running", suit = "NeitherSuit", impact_worth = 15 }
+inputs = { time = "Running", suit = "Neither", impact_worth = 15 }
 protection_drawn = 96
 continues = "C-tail-last-frame"
 
@@ -279,7 +279,7 @@ entries = ["TailHit", "ProtectionTime", "PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 37, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 95 }
 after = { energy_whole = 37, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 94 }
 sound = "None"
-inputs = { time = "Running", suit = "NeitherSuit", impact_worth = 15 }
+inputs = { time = "Running", suit = "Neither", impact_worth = 15 }
 protection_drawn = 95
 continues = "C-tail-after-expiry"
 
@@ -290,7 +290,7 @@ entries = ["TailHit", "ProtectionTime", "PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 70, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
 after = { energy_whole = 70, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
 sound = "None"
-inputs = { time = "Running", suit = "NeitherSuit" }
+inputs = { time = "Running", suit = "Neither" }
 protection_drawn = 0
 
 [[vector]]
@@ -300,7 +300,7 @@ entries = ["TailHit", "ProtectionTime", "PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 24, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 0 }
 after = { energy_whole = 24, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 95 }
 sound = "None"
-inputs = { time = "Running", suit = "NeitherSuit", impact_worth = 0 }
+inputs = { time = "Running", suit = "Neither", impact_worth = 0 }
 
 [[vector]]
 id = "C-steam-hit"
@@ -309,7 +309,7 @@ entries = ["TailHit", "ProtectionTime", "PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 31, energy_fraction = 300, pending_whole = 1, pending_fraction = 100, warning = "Off", protection = 0 }
 after = { energy_whole = 30, energy_fraction = 200, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 95 }
 sound = "Start"
-inputs = { time = "Running", suit = "NeitherSuit", impact_worth = 0 }
+inputs = { time = "Running", suit = "Neither", impact_worth = 0 }
 protection_drawn = 96
 
 [[vector]]
@@ -319,7 +319,7 @@ entries = ["TailHit", "ProtectionTime", "PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 30, energy_fraction = 200, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 95 }
 after = { energy_whole = 30, energy_fraction = 200, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 94 }
 sound = "None"
-inputs = { time = "Running", suit = "NeitherSuit", impact_worth = 0 }
+inputs = { time = "Running", suit = "Neither", impact_worth = 0 }
 protection_drawn = 95
 continues = "C-steam-hit"
 
@@ -330,7 +330,7 @@ entries = ["TailHit", "ProtectionTime", "PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 52, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
 after = { energy_whole = 12, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 95 }
 sound = "Start"
-inputs = { time = "Running", suit = "NeitherSuit", impact_worth = 40 }
+inputs = { time = "Running", suit = "Neither", impact_worth = 40 }
 protection_drawn = 96
 
 [[vector]]
@@ -340,7 +340,7 @@ entries = ["TailHit", "ProtectionTime", "PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 32767, energy_fraction = 9, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
 after = { energy_whole = 0, energy_fraction = 9, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 95 }
 sound = "Start"
-inputs = { time = "Running", suit = "NeitherSuit", impact_worth = 32767 }
+inputs = { time = "Running", suit = "Neither", impact_worth = 32767 }
 protection_drawn = 96
 
 [[vector]]
@@ -391,7 +391,7 @@ entries = ["PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
 after = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
 sound = "None"
-inputs = { time = "Running", suit = "NeitherSuit" }
+inputs = { time = "Running", suit = "Neither" }
 continues = "R-landing-site-start"
 
 [[vector]]
@@ -425,7 +425,7 @@ entries = ["PeriodicLoss", "LowEnergyWarning"]
 before = { energy_whole = 0, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 0 }
 after = { energy_whole = 0, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "On", protection = 0 }
 sound = "Start"
-inputs = { time = "Running", suit = "NeitherSuit" }
+inputs = { time = "Running", suit = "Neither" }
 continues = "C-start-empty"
 
 [[vector]]
@@ -458,7 +458,7 @@ source = "recorded"
 entries = ["ProtectionTime"]
 continues = "R-ring-protection-contact"
 before = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 11 }
-inputs = { time = "Running", suit = "NeitherSuit" }
+inputs = { time = "Running", suit = "Neither" }
 after = { energy_whole = 99, energy_fraction = 0, pending_whole = 0, pending_fraction = 0, warning = "Off", protection = 10 }
 sound = "None"
 

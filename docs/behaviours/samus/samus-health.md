@@ -109,7 +109,7 @@ loads as a byte from 0 to 96. `TailHit` grants 96 frames and `ProtectionTime` sp
 frame when protection is positive.
 
 Production admits a frame using neighboring gameplay time and equipped suits. The
-vector context names Running/Stopped and NeitherSuit/VariaSuit/GravitySuit.
+vector context names Running/Stopped and the suits Neither/Varia/Gravity.
 Only Running with NeitherSuit admits a frame to this model. A caller requiring another
 context must report Unsupported before mutation or warning effects. Wider contexts are
 integration admission boundaries, not model input variants. The clean model receives

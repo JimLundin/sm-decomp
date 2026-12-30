@@ -800,13 +800,7 @@ pub(crate) struct ScheduleAfter {
 #[serde(deny_unknown_fields)]
 pub(crate) struct ScheduleVector {
     pub id: String,
-    #[serde(rename = "source")]
-    pub _source: super::source::Source,
     pub entries: Vec<String>,
-    #[serde(rename = "row")]
-    _row: Option<String>,
-    #[serde(rename = "frame")]
-    _frame: Option<u32>,
     sprites: Vec<String>,
     foreground: Vec<String>,
     after: ScheduleAfter,

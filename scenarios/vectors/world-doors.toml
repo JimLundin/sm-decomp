@@ -54,10 +54,10 @@
 #   drawn, still, where they are; "enemies"; "projectiles", the enemies' shots run; "tiles", the animated
 #   tiles; "timer", the escape's timer drawn); load (absent unless the passage asks for the
 #   next room this frame, spec §1.5), N, the doorway it loads through; lines_end ("End" or
-#   default "Continue"), marks the old room's line effects; sounds, the room's sound requests ("held", sounds
-#   held off; "let through"; "silence"); music (absent unless the passage asks this frame),
+#   default "Continue"), marks the old room's line effects; sounds, the room's sound requests ("Held", sounds
+#   held off; "LetThrough"; "Silence"); music (absent unless the passage asks this frame),
 #   the next room’s offers in order with change, delay in services and admission.
-#   samus_sounds, the requests to her sounds ("at the door"; "spin again"); finished (the frame is
+#   samus_sounds, the requests to her sounds ("AtTheDoor"; "SpinAgain"); finished (the frame is
 #   a finished frame); restart (the HUD's frame count restarts this frame); screen (only on the
 #   frames that restart it: "Front" or "Sprites", what is shown below the HUD);
 #   minimap_on ("TurnOn" or default "Unchanged").
@@ -69,7 +69,6 @@
 [[vector]]
 # she runs right into a door to a doorway: the passage starts quieting on the next frame, holding its door
 id = "touch"
-source = "constructed"
 entries = ["TheTouch"]
 before = { phase = "Play" }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -81,7 +80,6 @@ after = { passage = { phase = "Quieting", asked = "Unsent", door = { doorway = 3
 [[vector]]
 # a touch while passing is not read
 id = "touch-passing"
-source = "constructed"
 entries = ["TheTouch", "Squaring"]
 before = { phase = "Squaring", arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } } }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -93,7 +91,6 @@ after = { passage = { phase = "BeforeTheSlide", n = 0, arrival = { way = "Right"
 [[vector]]
 # a frame whose work is not done: the phase stays, the frame is not finished
 id = "work-pending"
-source = "constructed"
 entries = ["PassageTime"]
 before = { phase = "Darkening", t = 5 }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -111,7 +108,6 @@ after = { passage = { phase = "Darkening", t = 5 }, samus = { x = 0x0080_4000, y
 [[vector]]
 # the contents still being fetched: the slide moves, the frame is finished anyway
 id = "work-pending-slide"
-source = "constructed"
 entries = ["PassageTime", "Sliding", "FinishedFrames", "ArrivingMusic"]
 before = { phase = "Arriving", placed = "Placed", n = 1, arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 10 }
 samus = { x = 0xFFF8_6400, y = 0x0094_FFFF }
@@ -123,7 +119,6 @@ after = { passage = { phase = "Arriving", placed = "Placed", n = 1, arrival = { 
 [[vector]]
 # the first frame of work: the dark colours set, the room silenced, her door sound asked for
 id = "leaving"
-source = "constructed"
 entries = ["Quieting", "TheFades", "WhatRuns"]
 before = { phase = "Quieting", asked = "Unsent" }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -136,12 +131,11 @@ colours = [
     { now = 0x0210, goal = 0x0210, group = "Timer", after = { now = 0x0210, goal = 0x0000 } },
 ]
 inputs = { timer = "Dormant" }
-after = { passage = { phase = "Quieting", asked = "Asked" }, samus = { x = 0x0080_4000, y = 0x0094_FFFF }, seen = { x = 0x0080, y = 0x0094 }, camera = { x = 0x0000_8000, y = 0x0000_2400 }, runs = ["drawn", "enemies"], sounds = ["silence", "held"], samus_sounds = ["at the door"], finished = "Publishes", restart = "Continues", minimap_on = "TurnOn" }
+after = { passage = { phase = "Quieting", asked = "Asked" }, samus = { x = 0x0080_4000, y = 0x0094_FFFF }, seen = { x = 0x0080, y = 0x0094 }, camera = { x = 0x0000_8000, y = 0x0000_2400 }, runs = ["drawn", "enemies"], sounds = ["Silence", "Held"], samus_sounds = ["AtTheDoor"], finished = "Publishes", restart = "Continues", minimap_on = "TurnOn" }
 
 [[vector]]
 # the escape timer running, neither room keeps the icons dark: its colours stay lit, it is drawn
 id = "dark-timer"
-source = "constructed"
 entries = ["TheFades", "WhatRuns"]
 before = { phase = "Quieting", asked = "Unsent" }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -154,12 +148,11 @@ colours = [
     { now = 0x0210, goal = 0x0210, group = "Timer", after = { now = 0x0210, goal = 0x0210 } },
 ]
 inputs = { timer = "Running" }
-after = { passage = { phase = "Quieting", asked = "Asked" }, samus = { x = 0x0080_4000, y = 0x0094_FFFF }, seen = { x = 0x0080, y = 0x0094 }, camera = { x = 0x0000_8000, y = 0x0000_2400 }, runs = ["drawn", "enemies", "timer"], sounds = ["silence", "held"], samus_sounds = ["at the door"], finished = "Publishes", restart = "Continues", minimap_on = "TurnOn" }
+after = { passage = { phase = "Quieting", asked = "Asked" }, samus = { x = 0x0080_4000, y = 0x0094_FFFF }, seen = { x = 0x0080, y = 0x0094 }, camera = { x = 0x0000_8000, y = 0x0000_2400 }, runs = ["drawn", "enemies", "timer"], sounds = ["Silence", "Held"], samus_sounds = ["AtTheDoor"], finished = "Publishes", restart = "Continues", minimap_on = "TurnOn" }
 
 [[vector]]
 # a room keeps the icons dark: only the always-lit colours stay
 id = "dark-items"
-source = "constructed"
 entries = ["TheFades"]
 before = { phase = "Quieting", asked = "Unsent", door = { doorway = 1, items_dark = "Dark" } }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -171,12 +164,11 @@ colours = [
     { now = 0x3DEF, goal = 0x3DEF, group = "Icon", after = { now = 0x3DEF, goal = 0x0000 } },
     { now = 0x0210, goal = 0x0210, group = "Timer", after = { now = 0x0210, goal = 0x0000 } },
 ]
-after = { passage = { phase = "Quieting", asked = "Asked", door = { doorway = 1, items_dark = "Dark" } }, samus = { x = 0x0080_4000, y = 0x0094_FFFF }, seen = { x = 0x0080, y = 0x0094 }, camera = { x = 0x0000_8000, y = 0x0000_2400 }, runs = ["drawn", "enemies"], sounds = ["silence", "held"], samus_sounds = ["at the door"], finished = "Publishes", restart = "Continues", minimap_on = "TurnOn" }
+after = { passage = { phase = "Quieting", asked = "Asked", door = { doorway = 1, items_dark = "Dark" } }, samus = { x = 0x0080_4000, y = 0x0094_FFFF }, seen = { x = 0x0080, y = 0x0094 }, camera = { x = 0x0000_8000, y = 0x0000_2400 }, runs = ["drawn", "enemies"], sounds = ["Silence", "Held"], samus_sounds = ["AtTheDoor"], finished = "Publishes", restart = "Continues", minimap_on = "TurnOn" }
 
 [[vector]]
 # a room keeps the icons dark, the timer running: the timer goes dark too, and is left off
 id = "dark-timer-dark"
-source = "constructed"
 entries = ["TheFades", "WhatRuns"]
 before = { phase = "Quieting", asked = "Unsent", door = { doorway = 1, items_dark = "Dark" } }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -188,12 +180,11 @@ colours = [
     { now = 0x0210, goal = 0x0210, group = "Timer", after = { now = 0x0210, goal = 0x0000 } },
 ]
 inputs = { timer = "Running" }
-after = { passage = { phase = "Quieting", asked = "Asked", door = { doorway = 1, items_dark = "Dark" } }, samus = { x = 0x0080_4000, y = 0x0094_FFFF }, seen = { x = 0x0080, y = 0x0094 }, camera = { x = 0x0000_8000, y = 0x0000_2400 }, runs = ["drawn", "enemies"], sounds = ["silence", "held"], samus_sounds = ["at the door"], finished = "Publishes", restart = "Continues", minimap_on = "TurnOn" }
+after = { passage = { phase = "Quieting", asked = "Asked", door = { doorway = 1, items_dark = "Dark" } }, samus = { x = 0x0080_4000, y = 0x0094_FFFF }, seen = { x = 0x0080, y = 0x0094 }, camera = { x = 0x0000_8000, y = 0x0000_2400 }, runs = ["drawn", "enemies"], sounds = ["Silence", "Held"], samus_sounds = ["AtTheDoor"], finished = "Publishes", restart = "Continues", minimap_on = "TurnOn" }
 
 [[vector]]
 # the sounds are sent: the screen starts to darken
 id = "silence-sent"
-source = "constructed"
 entries = ["Quieting"]
 before = { phase = "Quieting", asked = "Asked" }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -205,7 +196,6 @@ after = { passage = { phase = "Darkening", t = 0 }, samus = { x = 0x0080_4000, y
 [[vector]]
 # sounds still to send: it waits, the enemies run
 id = "silence-waits"
-source = "constructed"
 entries = ["Quieting", "WhatRuns"]
 before = { phase = "Quieting", asked = "Asked" }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -217,7 +207,6 @@ after = { passage = { phase = "Quieting", asked = "Asked" }, samus = { x = 0x008
 [[vector]]
 # the fade step 0 changes nothing
 id = "dark-first"
-source = "constructed"
 entries = ["TheFades", "Fading"]
 before = { phase = "Darkening", t = 0 }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -234,7 +223,6 @@ after = { passage = { phase = "Darkening", t = 1 }, samus = { x = 0x0080_4000, y
 [[vector]]
 # step 1: each channel 1/13 of the way, rounded toward black; a colour at its goal stays
 id = "dark-step"
-source = "constructed"
 entries = ["TheFades", "Fading", "WhatRuns"]
 before = { phase = "Darkening", t = 1 }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -251,7 +239,6 @@ after = { passage = { phase = "Darkening", t = 2 }, samus = { x = 0x0080_4000, y
 [[vector]]
 # step 7 of a colour part way: the divisor is 6
 id = "fade-half"
-source = "constructed"
 entries = ["Fading"]
 before = { phase = "Darkening", t = 7 }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -266,7 +253,6 @@ after = { passage = { phase = "Darkening", t = 8 }, samus = { x = 0x0080_4000, y
 [[vector]]
 # step 13: every colour is its goal
 id = "dark-last"
-source = "constructed"
 entries = ["TheFades", "Fading"]
 before = { phase = "Darkening", t = 13 }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -281,7 +267,6 @@ after = { passage = { phase = "Darkening", t = 14 }, samus = { x = 0x0080_4000, 
 [[vector]]
 # step 14 changes nothing, the enemies stop, the view squares next
 id = "dark-end"
-source = "constructed"
 entries = ["TheFades", "Fading", "WhatRuns"]
 before = { phase = "Darkening", t = 14 }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -296,7 +281,6 @@ after = { passage = { phase = "Squaring" }, samus = { x = 0x0080_4000, y = 0x009
 [[vector]]
 # the fade in, step 0
 id = "bright-first"
-source = "constructed"
 entries = ["TheFades"]
 before = { phase = "Brightening", t = 0 }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -313,7 +297,6 @@ after = { passage = { phase = "Brightening", t = 1 }, samus = { x = 0x0080_4000,
 [[vector]]
 # the fade in, step 5: toward the new room's colours; the tiles, enemies and projectiles run
 id = "bright-step"
-source = "constructed"
 entries = ["TheFades", "Fading", "WhatRuns"]
 before = { phase = "Brightening", t = 5 }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -329,7 +312,6 @@ after = { passage = { phase = "Brightening", t = 6 }, samus = { x = 0x0080_4000,
 [[vector]]
 # the last step: play goes on, sounds let through, her spin's sound asked for again
 id = "bright-end"
-source = "constructed"
 entries = ["TheFades", "Fading"]
 before = { phase = "Brightening", t = 14 }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -338,12 +320,11 @@ camera = { x = 0x0000_8000, y = 0x0000_2400 }
 colours = [
     { now = 0x7FFF, goal = 0x7FFF, group = "Other", after = { now = 0x7FFF, goal = 0x7FFF } },
 ]
-after = { passage = { phase = "Play" }, samus = { x = 0x0080_4000, y = 0x0094_FFFF }, seen = { x = 0x0080, y = 0x0094 }, camera = { x = 0x0000_8000, y = 0x0000_2400 }, runs = ["drawn", "enemies", "projectiles", "tiles"], sounds = ["let through"], samus_sounds = ["spin again"], finished = "Publishes", restart = "Continues" }
+after = { passage = { phase = "Play" }, samus = { x = 0x0080_4000, y = 0x0094_FFFF }, seen = { x = 0x0080, y = 0x0094 }, camera = { x = 0x0000_8000, y = 0x0000_2400 }, runs = ["drawn", "enemies", "projectiles", "tiles"], sounds = ["LetThrough"], samus_sounds = ["SpinAgain"], finished = "Publishes", restart = "Continues" }
 
 [[vector]]
 # a fade in of 6 steps ends at step 8: play goes on
 id = "bright-steps-adjusted-end"
-source = "constructed"
 entries = ["Fading", "TheFades"]
 rules = { steps = 6 }
 before = { phase = "Brightening", t = 8 }
@@ -353,12 +334,11 @@ camera = { x = 0x0000_8000, y = 0x0000_2400 }
 colours = [
     { now = 0x7FFF, goal = 0x7FFF, group = "Other", after = { now = 0x7FFF, goal = 0x7FFF } },
 ]
-after = { passage = { phase = "Play" }, samus = { x = 0x0080_4000, y = 0x0094_FFFF }, seen = { x = 0x0080, y = 0x0094 }, camera = { x = 0x0000_8000, y = 0x0000_2400 }, runs = ["drawn", "enemies", "projectiles", "tiles"], sounds = ["let through"], samus_sounds = ["spin again"], finished = "Publishes", restart = "Continues" }
+after = { passage = { phase = "Play" }, samus = { x = 0x0080_4000, y = 0x0094_FFFF }, seen = { x = 0x0080, y = 0x0094 }, camera = { x = 0x0000_8000, y = 0x0000_2400 }, runs = ["drawn", "enemies", "projectiles", "tiles"], sounds = ["LetThrough"], samus_sounds = ["SpinAgain"], finished = "Publishes", restart = "Continues" }
 
 [[vector]]
 # the fade in's work not done: not a finished frame, the count goes on
 id = "bright-pending"
-source = "constructed"
 entries = ["FinishedFrames", "PassageTime"]
 before = { phase = "Brightening", t = 3 }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -370,7 +350,6 @@ after = { passage = { phase = "Brightening", t = 3 }, samus = { x = 0x0080_4000,
 [[vector]]
 # a fade of 6 steps: step 2 divides by 5
 id = "steps-adjusted"
-source = "constructed"
 entries = ["Fading"]
 rules = { steps = 6 }
 before = { phase = "Darkening", t = 2 }
@@ -386,7 +365,6 @@ after = { passage = { phase = "Darkening", t = 3 }, samus = { x = 0x0080_4000, y
 [[vector]]
 # a fade of 6 steps: step 7 lands every colour on its goal
 id = "steps-adjusted-last"
-source = "constructed"
 entries = ["Fading"]
 rules = { steps = 6 }
 before = { phase = "Darkening", t = 7 }
@@ -401,7 +379,6 @@ after = { passage = { phase = "Darkening", t = 8 }, samus = { x = 0x0080_4000, y
 [[vector]]
 # a fade of 6 steps ends at step 8
 id = "steps-adjusted-end"
-source = "constructed"
 entries = ["Fading", "TheFades"]
 rules = { steps = 6 }
 before = { phase = "Darkening", t = 8 }
@@ -416,7 +393,6 @@ after = { passage = { phase = "Squaring" }, samus = { x = 0x0080_4000, y = 0x009
 [[vector]]
 # the doorway's arrival is taken
 id = "reading"
-source = "constructed"
 entries = ["Squaring"]
 before = { phase = "Squaring" }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -428,7 +404,6 @@ after = { passage = { phase = "Squaring", arrival = { way = "Right", view = { x 
 [[vector]]
 # the view on a screen edge: done, nothing moves
 id = "square-done"
-source = "constructed"
 entries = ["Squaring", "WhatRuns"]
 before = { phase = "Squaring", arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } } }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -439,7 +414,6 @@ after = { passage = { phase = "BeforeTheSlide", n = 0, arrival = { way = "Right"
 [[vector]]
 # y mod 256 = 0x80: down a pixel
 id = "square-down"
-source = "constructed"
 entries = ["Squaring"]
 before = { phase = "Squaring", arrival = { way = "Left", view = { x = 0x0000, y = 0x0200 } } }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -450,7 +424,6 @@ after = { passage = { phase = "Squaring", arrival = { way = "Left", view = { x =
 [[vector]]
 # y mod 256 = 0x0E: up a pixel
 id = "square-up"
-source = "constructed"
 entries = ["Squaring"]
 before = { phase = "Squaring", arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } } }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -461,7 +434,6 @@ after = { passage = { phase = "Squaring", arrival = { way = "Right", view = { x 
 [[vector]]
 # a door down: x squares, here up from 0x7F
 id = "square-x"
-source = "constructed"
 entries = ["Squaring"]
 before = { phase = "Squaring", arrival = { way = "Down", view = { x = 0x0200, y = 0x0300 } } }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -472,7 +444,6 @@ after = { passage = { phase = "Squaring", arrival = { way = "Down", view = { x =
 [[vector]]
 # the escape timer running: drawn on a frame of work of the squaring
 id = "timer-drawn"
-source = "constructed"
 entries = ["WhatRuns"]
 before = { phase = "Squaring", arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } } }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -484,7 +455,6 @@ after = { passage = { phase = "Squaring", arrival = { way = "Right", view = { x 
 [[vector]]
 # a door up: the slide's frame 0 is made a frame early, and moves nothing
 id = "prepare-up"
-source = "constructed"
 entries = ["Building", "SettingOff", "Sliding"]
 before = { phase = "BeforeTheSlide", n = 0, arrival = { way = "Up", view = { x = 0x0100, y = 0x0000 } } }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -495,7 +465,6 @@ after = { passage = { phase = "BeforeTheSlide", n = 1, arrival = { way = "Up", v
 [[vector]]
 # a door right: the first frame of work only passes on
 id = "prepare"
-source = "constructed"
 entries = ["Building"]
 complete_load = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }]
 before = { phase = "BeforeTheSlide", n = 0, arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } } }
@@ -507,7 +476,6 @@ after = { passage = { phase = "BeforeTheSlide", n = 1, arrival = { way = "Right"
 [[vector]]
 # the next room is built, through the held door's doorway
 id = "building"
-source = "constructed"
 entries = ["Building", "PassageTime"]
 before = { phase = "BeforeTheSlide", n = 1, arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, door = { doorway = 5, items_dark = "Visible" } }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -518,7 +486,6 @@ after = { passage = { phase = "BeforeTheSlide", n = 2, arrival = { way = "Right"
 [[vector]]
 # The load completion replaces the old passage requests and resets its contents.
 id = "building-placement-music"
-source = "constructed"
 entries = ["Building", "ArrivingMusic"]
 complete_load = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Track = "Fight" }, delay = 8, admission = "KeepAtSeven" }]
 before = { contents = "population", pending_music = [{ change = { Set = "Lair" }, delay = 8, admission = "DropAtSeven" }], phase = "BeforeTheSlide", n = 1, arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, door = { doorway = 5, items_dark = "Visible" } }
@@ -531,7 +498,6 @@ after = { passage = { contents = "before-set", pending_music = [{ change = "Sile
 # right: one screen back, the first step made
 id = "set-off-carries-placement-music"
 continues = "building-placement-music"
-source = "constructed"
 entries = ["SettingOff", "Sliding", "Carrying"]
 before = { contents = "before-set", pending_music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Track = "Fight" }, delay = 8, admission = "KeepAtSeven" }], door = { doorway = 5, items_dark = "Visible" }, phase = "BeforeTheSlide", n = 2, arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } } }
 samus = { x = 0x00EC_0000, y = 0x0194_FFFF }
@@ -543,7 +509,6 @@ after = { passage = { contents = "before-set", pending_music = [{ change = "Sile
 # placed: the view's pixel plus her old pixel mod 256; the tiles fetched
 id = "place-right-carries-placement-music"
 continues = "set-off-carries-placement-music"
-source = "constructed"
 entries = ["WhereSheLands", "Arriving", "ArrivingMusic"]
 before = { contents = "before-set", pending_music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Track = "Fight" }, delay = 8, admission = "KeepAtSeven" }], door = { doorway = 5, items_dark = "Visible" }, phase = "Arriving", placed = "Pending", n = 0, arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 1 }
 samus = { x = 0x00EC_C800, y = 0x0194_FFFF }
@@ -555,7 +520,6 @@ after = { passage = { contents = "before-set", pending_music = [{ change = "Sile
 [[vector]]
 id = "placed-music-from-load"
 continues = "place-right-carries-placement-music"
-source = "constructed"
 entries = ["Arriving", "PassageTime", "ArrivingMusic"]
 before = { contents = "before-set", pending_music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Track = "Fight" }, delay = 8, admission = "KeepAtSeven" }], door = { doorway = 5, items_dark = "Visible" }, phase = "Arriving", placed = "Placed", n = 1, arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 1 }
 samus = { x = 0x00F0_C800, y = 0x0094_FFFF }
@@ -567,7 +531,6 @@ after = { passage = { contents = "population", pending_music = [], door = { door
 [[vector]]
 # right: one screen back, the first step made
 id = "set-off-right"
-source = "constructed"
 entries = ["SettingOff", "Sliding", "Carrying"]
 before = { phase = "BeforeTheSlide", n = 2, arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } } }
 samus = { x = 0x00EC_0000, y = 0x0194_FFFF }
@@ -578,7 +541,6 @@ after = { passage = { phase = "Arriving", placed = "Pending", n = 0, arrival = {
 [[vector]]
 # left: one screen on, the first step made
 id = "set-off-left"
-source = "constructed"
 entries = ["SettingOff", "Sliding", "Carrying"]
 before = { phase = "BeforeTheSlide", n = 2, arrival = { way = "Left", view = { x = 0x0000, y = 0x0200 } } }
 samus = { x = 0x0024_D000, y = 0x0075_A7FF }
@@ -589,7 +551,6 @@ after = { passage = { phase = "Arriving", placed = "Pending", n = 0, arrival = {
 [[vector]]
 # down: 224 back, the first frame moves nothing
 id = "set-off-down"
-source = "constructed"
 entries = ["SettingOff", "Sliding"]
 before = { phase = "BeforeTheSlide", n = 2, arrival = { way = "Down", view = { x = 0x0200, y = 0x0300 } } }
 samus = { x = 0x0270_0000, y = 0x01D8_8000 }
@@ -600,7 +561,6 @@ after = { passage = { phase = "Arriving", placed = "Pending", n = 0, arrival = {
 [[vector]]
 # up: 255 on, the arrival 32 lower, its second frame moves
 id = "set-off-up"
-source = "constructed"
 entries = ["SettingOff", "Sliding", "Carrying"]
 before = { phase = "BeforeTheSlide", n = 2, arrival = { way = "Up", view = { x = 0x0100, y = 0x0000 } }, slide = 1 }
 samus = { x = 0x0170_0000, y = 0x0228_8000 }
@@ -611,7 +571,6 @@ after = { passage = { phase = "Arriving", placed = "Pending", n = 0, arrival = {
 [[vector]]
 # placed: the view's pixel plus her old pixel mod 256; the tiles fetched
 id = "place-right"
-source = "constructed"
 entries = ["WhereSheLands", "Arriving", "ArrivingMusic"]
 before = { phase = "Arriving", placed = "Pending", n = 0, arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 1 }
 samus = { x = 0x00EC_C800, y = 0x0194_FFFF }
@@ -623,7 +582,6 @@ after = { passage = { phase = "Arriving", placed = "Placed", n = 1, arrival = { 
 [[vector]]
 # placed after a door left
 id = "place-left"
-source = "constructed"
 entries = ["WhereSheLands"]
 before = { phase = "Arriving", placed = "Pending", n = 0, arrival = { way = "Left", view = { x = 0x0000, y = 0x0200 } }, slide = 1 }
 samus = { x = 0x0024_0800, y = 0x0075_A7FF }
@@ -634,7 +592,6 @@ after = { passage = { phase = "Arriving", placed = "Placed", n = 1, arrival = { 
 [[vector]]
 # placed though the frame's work isn't done; not yet a finished frame
 id = "place-pending"
-source = "constructed"
 entries = ["WhereSheLands", "PassageTime", "FinishedFrames"]
 before = { phase = "Arriving", placed = "Pending", n = 0, arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 1 }
 samus = { x = 0x00EC_C800, y = 0x0194_FFFF }
@@ -646,7 +603,6 @@ after = { passage = { phase = "Arriving", placed = "Placed", n = 0, arrival = { 
 [[vector]]
 # a slide frame right: view +4, she +0.C800, seen follows; a finished frame
 id = "slide-right"
-source = "constructed"
 entries = ["Sliding", "Carrying", "FinishedFrames"]
 before = { phase = "Arriving", placed = "Placed", n = 0, arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 1 }
 samus = { x = 0xFFF0_C800, y = 0x0094_FFFF }
@@ -658,7 +614,6 @@ after = { passage = { phase = "Arriving", placed = "Placed", n = 0, arrival = { 
 [[vector]]
 # a slide frame left
 id = "slide-left"
-source = "constructed"
 entries = ["Sliding", "Carrying"]
 before = { phase = "Arriving", placed = "Placed", n = 2, arrival = { way = "Left", view = { x = 0x0000, y = 0x0200 } }, slide = 30 }
 samus = { x = 0x0100_9800, y = 0x0275_A7FF }
@@ -669,7 +624,6 @@ after = { passage = { phase = "Arriving", placed = "Placed", n = 2, arrival = { 
 [[vector]]
 # down, the slide's frame 0 (made on setting off): no move
 id = "slide-down-first"
-source = "constructed"
 entries = ["Sliding", "SettingOff"]
 before = { phase = "BeforeTheSlide", n = 2, arrival = { way = "Down", view = { x = 0x0200, y = 0x0300 } } }
 samus = { x = 0x0270_0000, y = 0x01D8_8000 }
@@ -680,7 +634,6 @@ after = { passage = { phase = "Arriving", placed = "Pending", n = 0, arrival = {
 [[vector]]
 # a slide frame down: view +4, she +1.8000
 id = "slide-down"
-source = "constructed"
 entries = ["Sliding", "Carrying"]
 before = { phase = "Arriving", placed = "Placed", n = 2, arrival = { way = "Down", view = { x = 0x0200, y = 0x0300 } }, slide = 20 }
 samus = { x = 0x0270_0000, y = 0x0240_8000 }
@@ -691,7 +644,6 @@ after = { passage = { phase = "Arriving", placed = "Placed", n = 2, arrival = { 
 [[vector]]
 # a slide frame up: view -4, she -1.8000
 id = "slide-up"
-source = "constructed"
 entries = ["Sliding", "Carrying"]
 before = { phase = "Arriving", placed = "Placed", n = 2, arrival = { way = "Up", view = { x = 0x0100, y = 0x0020 } }, slide = 20 }
 samus = { x = 0x0170_0000, y = 0x0084_4000 }
@@ -702,7 +654,6 @@ after = { passage = { phase = "Arriving", placed = "Placed", n = 2, arrival = { 
 [[vector]]
 # the 64th frame lands the view on the arrival; the contents are fetched, so she lands
 id = "slide-end"
-source = "constructed"
 entries = ["Sliding", "Carrying", "Arriving"]
 before = { phase = "Arriving", placed = "Placed", n = 2, arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 63 }
 samus = { x = 0x0121_3800, y = 0x0094_FFFF }
@@ -713,7 +664,6 @@ after = { passage = { phase = "Landing", n = 0, arrival = { way = "Right", view 
 [[vector]]
 # up, the 57th frame: the view from 31 below to the arrival taken 32 lower
 id = "slide-up-end"
-source = "constructed"
 entries = ["Sliding"]
 before = { phase = "Arriving", placed = "Placed", n = 2, arrival = { way = "Up", view = { x = 0x0100, y = 0x0020 } }, slide = 56 }
 samus = { x = 0x0170_0000, y = 0x0064_4000 }
@@ -724,7 +674,6 @@ after = { passage = { phase = "Landing", n = 0, arrival = { way = "Up", view = {
 [[vector]]
 # a slide of 8 px steps and 32 frames: view +8
 id = "slide-adjusted"
-source = "constructed"
 entries = ["Sliding"]
 rules = { slide = { step = 8, across = 32 } }
 before = { phase = "Arriving", placed = "Placed", n = 2, arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 10 }
@@ -736,7 +685,6 @@ after = { passage = { phase = "Arriving", placed = "Placed", n = 2, arrival = { 
 [[vector]]
 # a slide of 32 frames ends at its 32nd: the view, 8 short, snaps onto the arrival and she lands
 id = "slide-adjusted-end"
-source = "constructed"
 entries = ["Sliding", "Arriving"]
 rules = { slide = { step = 8, across = 32 } }
 before = { phase = "Arriving", placed = "Placed", n = 2, arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 31 }
@@ -748,7 +696,6 @@ after = { passage = { phase = "Landing", n = 0, arrival = { way = "Right", view 
 [[vector]]
 # a slide down of 41 frames ends at its 41st: the view, 64 short, snaps onto the arrival
 id = "slide-adjusted-down-end"
-source = "constructed"
 entries = ["Sliding", "Arriving"]
 rules = { slide = { down_up = 41 } }
 before = { phase = "Arriving", placed = "Placed", n = 2, arrival = { way = "Down", view = { x = 0x0200, y = 0x0300 } }, slide = 40 }
@@ -760,7 +707,6 @@ after = { passage = { phase = "Landing", n = 0, arrival = { way = "Down", view =
 [[vector]]
 # a slide up of 8 px steps and 41 frames ends at its 41st: the view, 24 short, snaps onto the arrival
 id = "slide-adjusted-up-end"
-source = "constructed"
 entries = ["Sliding", "Arriving"]
 rules = { slide = { step = 8, down_up = 41 } }
 before = { phase = "Arriving", placed = "Placed", n = 2, arrival = { way = "Up", view = { x = 0x0100, y = 0x0020 } }, slide = 40 }
@@ -772,7 +718,6 @@ after = { passage = { phase = "Landing", n = 0, arrival = { way = "Up", view = {
 [[vector]]
 # a slide left of 32 frames at 1.0000 a frame ends at its 32nd: the view, 8 short, snaps onto the arrival
 id = "slide-adjusted-left-end"
-source = "constructed"
 entries = ["Sliding", "Carrying", "Arriving"]
 rules = { slide = { across = 32 }, speeds = { across = 0x0001_0000 } }
 before = { phase = "Arriving", placed = "Placed", n = 2, arrival = { way = "Left", view = { x = 0x0000, y = 0x0200 } }, slide = 31 }
@@ -784,7 +729,6 @@ after = { passage = { phase = "Landing", n = 0, arrival = { way = "Left", view =
 [[vector]]
 # a doorway with its own speed: 2.0000 a frame
 id = "carry-own"
-source = "constructed"
 entries = ["Carrying"]
 before = { phase = "Arriving", placed = "Placed", n = 2, arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 }, speed = 0x0002_0000 }, slide = 10 }
 samus = { x = 0xFFF8_6400, y = 0x0094_FFFF }
@@ -795,7 +739,6 @@ after = { passage = { phase = "Arriving", placed = "Placed", n = 2, arrival = { 
 [[vector]]
 # the passage's own speed adjusted to 1.0000 across
 id = "carry-adjusted"
-source = "constructed"
 entries = ["Carrying"]
 rules = { speeds = { across = 0x0001_0000 } }
 before = { phase = "Arriving", placed = "Placed", n = 2, arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 10 }
@@ -807,7 +750,6 @@ after = { passage = { phase = "Arriving", placed = "Placed", n = 2, arrival = { 
 [[vector]]
 # the passage's own speed adjusted to 2.4000 up or down
 id = "carry-adjusted-down"
-source = "constructed"
 entries = ["Carrying"]
 rules = { speeds = { down_up = 0x0002_4000 } }
 before = { phase = "Arriving", placed = "Placed", n = 2, arrival = { way = "Down", view = { x = 0x0200, y = 0x0300 } }, slide = 20 }
@@ -819,7 +761,6 @@ after = { passage = { phase = "Arriving", placed = "Placed", n = 2, arrival = { 
 [[vector]]
 # the passage's own speed adjusted to 2.4000 up or down, the step to 8 px, on a slide up
 id = "carry-adjusted-up"
-source = "constructed"
 entries = ["Carrying", "Sliding"]
 rules = { slide = { step = 8 }, speeds = { down_up = 0x0002_4000 } }
 before = { phase = "Arriving", placed = "Placed", n = 2, arrival = { way = "Up", view = { x = 0x0100, y = 0x0020 } }, slide = 20 }
@@ -831,7 +772,6 @@ after = { passage = { phase = "Arriving", placed = "Placed", n = 2, arrival = { 
 [[vector]]
 # a slide frame while a room keeps the items dark: only the sprites are shown below the HUD
 id = "slide-dark-items"
-source = "constructed"
 entries = ["FinishedFrames"]
 before = { phase = "Arriving", placed = "Placed", n = 2, arrival = { way = "Left", view = { x = 0x0000, y = 0x0200 } }, slide = 30, door = { doorway = 1, items_dark = "Dark" } }
 samus = { x = 0x0100_9800, y = 0x0275_A7FF }
@@ -842,7 +782,6 @@ after = { passage = { phase = "Arriving", placed = "Placed", n = 2, arrival = { 
 [[vector]]
 # the contents fetched, the slide still running: she waits for it
 id = "loading-waits"
-source = "constructed"
 entries = ["Arriving", "PassageTime", "ArrivingMusic"]
 before = { phase = "Arriving", placed = "Placed", n = 1, arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 21 }
 samus = { x = 0x0000_6800, y = 0x0094_FFFF }
@@ -853,7 +792,6 @@ after = { passage = { phase = "Arriving", placed = "Placed", n = 2, arrival = { 
 
 [[vector]]
 id = "placement-music-before-ready"
-source = "constructed"
 entries = ["Arriving", "PassageTime", "ArrivingMusic"]
 before = { contents = "before-set", pending_music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Track = "Fight" }, delay = 8, admission = "KeepAtSeven" }], phase = "Arriving", placed = "Placed", n = 1, arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 21 }
 samus = { x = 0x0000_6800, y = 0x0094_FFFF }
@@ -864,7 +802,6 @@ after = { passage = { contents = "room-set", pending_music = [{ change = "Silenc
 
 [[vector]]
 id = "placement-music-resumes"
-source = "constructed"
 continues = "placement-music-before-ready"
 entries = ["Arriving", "PassageTime", "ArrivingMusic"]
 before = { contents = "room-set", pending_music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Track = "Fight" }, delay = 8, admission = "KeepAtSeven" }], phase = "Arriving", placed = "Placed", n = 1, arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 22 }
@@ -876,7 +813,6 @@ after = { passage = { contents = "population", pending_music = [], phase = "Arri
 
 [[vector]]
 id = "placement-music-together"
-source = "constructed"
 entries = ["Arriving", "PassageTime", "ArrivingMusic"]
 before = { contents = "before-set", pending_music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Track = "Fight" }, delay = 8, admission = "KeepAtSeven" }], phase = "Arriving", placed = "Placed", n = 1, arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 21 }
 samus = { x = 0x0000_6800, y = 0x0094_FFFF }
@@ -887,7 +823,6 @@ after = { passage = { contents = "population", pending_music = [], phase = "Arri
 
 [[vector]]
 id = "placement-music-no-set"
-source = "constructed"
 entries = ["Arriving", "PassageTime", "ArrivingMusic"]
 before = { contents = "before-set", pending_music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Track = "Fight" }, delay = 8, admission = "KeepAtSeven" }], phase = "Arriving", placed = "Placed", n = 1, arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 21 }
 samus = { x = 0x0000_6800, y = 0x0094_FFFF }
@@ -898,7 +833,6 @@ after = { passage = { contents = "population", pending_music = [], phase = "Arri
 
 [[vector]]
 id = "placement-music-holds"
-source = "constructed"
 entries = ["Arriving", "PassageTime", "ArrivingMusic"]
 before = { contents = "before-set", pending_music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }], phase = "Arriving", placed = "Placed", n = 1, arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 21 }
 samus = { x = 0x0000_6800, y = 0x0094_FFFF }
@@ -909,7 +843,6 @@ after = { passage = { contents = "before-set", pending_music = [{ change = "Sile
 
 [[vector]]
 id = "placement-music-repeated"
-source = "constructed"
 continues = "placement-music-resumes"
 entries = ["Arriving", "PassageTime", "ArrivingMusic"]
 before = { contents = "population", pending_music = [], phase = "Arriving", placed = "Placed", n = 1, arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 23 }
@@ -922,7 +855,6 @@ after = { passage = { contents = "population", pending_music = [], phase = "Arri
 [[vector]]
 # the slide ends this frame: she lands next, the visor lit, the blocks run once
 id = "loading-done"
-source = "constructed"
 entries = ["Arriving", "WhatRuns", "WhereSheLands"]
 before = { phase = "Arriving", placed = "Placed", n = 2, arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 63 }
 samus = { x = 0x0021_3800, y = 0x0094_FFFF }
@@ -938,7 +870,6 @@ after = { passage = { phase = "Landing", n = 0, arrival = { way = "Right", view 
 [[vector]]
 # right: x | 7; seen stays; the timer drawn
 id = "land-right"
-source = "constructed"
 entries = ["WhereSheLands", "WhatRuns"]
 before = { phase = "Landing", n = 0, arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 64 }
 samus = { x = 0x0022_0000, y = 0x0094_FFFF }
@@ -950,7 +881,6 @@ after = { passage = { phase = "Landing", n = 1, arrival = { way = "Right", view 
 [[vector]]
 # left: x & ~7
 id = "land-left"
-source = "constructed"
 entries = ["WhereSheLands"]
 before = { phase = "Landing", n = 0, arrival = { way = "Left", view = { x = 0x0000, y = 0x0200 } }, slide = 64 }
 samus = { x = 0x01E6_D000, y = 0x0275_A7FF }
@@ -961,7 +891,6 @@ after = { passage = { phase = "Landing", n = 1, arrival = { way = "Left", view =
 [[vector]]
 # down: she stays
 id = "land-down"
-source = "constructed"
 entries = ["WhereSheLands"]
 before = { phase = "Landing", n = 0, arrival = { way = "Down", view = { x = 0x0200, y = 0x0300 } }, slide = 57 }
 samus = { x = 0x0273_0000, y = 0x0324_8000 }
@@ -972,7 +901,6 @@ after = { passage = { phase = "Landing", n = 1, arrival = { way = "Down", view =
 [[vector]]
 # the animated tiles run once
 id = "settle"
-source = "constructed"
 entries = ["Landing", "WhatRuns"]
 before = { phase = "Landing", n = 1, arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 64 }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -983,7 +911,6 @@ after = { passage = { phase = "Music", started = "Waiting", arrival = { way = "R
 [[vector]]
 # the music not ready: it waits
 id = "music-waits"
-source = "constructed"
 entries = ["Landing"]
 before = { phase = "Music", started = "Waiting", arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 64 }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -995,7 +922,6 @@ after = { passage = { phase = "Music", started = "Waiting", arrival = { way = "R
 [[vector]]
 # the music ready: its track is played
 id = "music-ready"
-source = "constructed"
 entries = ["Landing", "ArrivingMusic"]
 before = { phase = "Music", started = "Waiting", arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 64 }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -1007,7 +933,6 @@ after = { passage = { phase = "Music", started = "Started", arrival = { way = "R
 [[vector]]
 # waiting for the music, the work not done: still a finished frame, the count restarted
 id = "forced-wait"
-source = "constructed"
 entries = ["FinishedFrames"]
 before = { phase = "Music", started = "Waiting", arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 64 }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -1019,7 +944,6 @@ after = { passage = { phase = "Music", started = "Waiting", arrival = { way = "R
 [[vector]]
 # the next room names the set already current: nothing is asked
 id = "music-set-same"
-source = "constructed"
 entries = ["ArrivingMusic"]
 before = { phase = "Arriving", placed = "Placed", n = 1, arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 21 }
 samus = { x = 0x0000_6800, y = 0x0094_FFFF }
@@ -1031,7 +955,6 @@ after = { passage = { phase = "Arriving", placed = "Placed", n = 2, arrival = { 
 [[vector]]
 # the next room names no set: nothing is asked
 id = "music-set-none"
-source = "constructed"
 entries = ["ArrivingMusic"]
 before = { phase = "Arriving", placed = "Placed", n = 1, arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 21 }
 samus = { x = 0x0000_6800, y = 0x0094_FFFF }
@@ -1043,7 +966,6 @@ after = { passage = { phase = "Arriving", placed = "Placed", n = 2, arrival = { 
 [[vector]]
 # the room's set and track are the ones playing: nothing is asked, and she steps on
 id = "music-track-same"
-source = "constructed"
 entries = ["ArrivingMusic"]
 before = { phase = "Music", started = "Waiting", arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 64 }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -1055,7 +977,6 @@ after = { passage = { phase = "Music", started = "Started", arrival = { way = "R
 [[vector]]
 # the room names no set: its track is asked though it is the one playing
 id = "music-track-no-set"
-source = "constructed"
 entries = ["ArrivingMusic"]
 before = { phase = "Music", started = "Waiting", arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 64 }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -1067,7 +988,6 @@ after = { passage = { phase = "Music", started = "Started", arrival = { way = "R
 [[vector]]
 # no set current and the room names none: its track, the one playing, is not asked
 id = "music-track-no-set-none"
-source = "constructed"
 entries = ["ArrivingMusic"]
 before = { phase = "Music", started = "Waiting", arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 64 }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -1079,7 +999,6 @@ after = { passage = { phase = "Music", started = "Started", arrival = { way = "R
 [[vector]]
 # the room's track is silence: it is asked though the music is silent
 id = "music-silence"
-source = "constructed"
 entries = ["ArrivingMusic"]
 before = { phase = "Music", started = "Waiting", arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 64 }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -1091,7 +1010,6 @@ after = { passage = { phase = "Music", started = "Started", arrival = { way = "R
 [[vector]]
 # the room names no track: nothing is asked, and she steps on
 id = "music-track-none"
-source = "constructed"
 entries = ["ArrivingMusic"]
 before = { phase = "Music", started = "Waiting", arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 64 }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -1103,7 +1021,6 @@ after = { passage = { phase = "Music", started = "Started", arrival = { way = "R
 [[vector]]
 # x mod 256 = 0x13: to 0x27; the last finished frame of the landing
 id = "clear-right"
-source = "constructed"
 entries = ["WhereSheLands", "FinishedFrames"]
 before = { phase = "Music", started = "Started", arrival = { way = "Left", view = { x = 0x0000, y = 0x0200 } }, slide = 64 }
 samus = { x = 0x0113_0000, y = 0x0094_FFFF }
@@ -1114,7 +1031,6 @@ after = { passage = { phase = "Brightening", t = 0, arrival = { way = "Left", vi
 [[vector]]
 # x mod 256 = 0xE3: to 0xD8
 id = "clear-left"
-source = "constructed"
 entries = ["WhereSheLands"]
 before = { phase = "Music", started = "Started", arrival = { way = "Left", view = { x = 0x0000, y = 0x0200 } }, slide = 64 }
 samus = { x = 0x01E3_D000, y = 0x0275_A7FF }
@@ -1125,7 +1041,6 @@ after = { passage = { phase = "Brightening", t = 0, arrival = { way = "Left", vi
 [[vector]]
 # y mod 256 = 0x1C: to 0x27
 id = "clear-down"
-source = "constructed"
 entries = ["WhereSheLands"]
 before = { phase = "Music", started = "Started", arrival = { way = "Down", view = { x = 0x0200, y = 0x0300 } }, slide = 57 }
 samus = { x = 0x0273_0000, y = 0x031C_8000 }
@@ -1136,7 +1051,6 @@ after = { passage = { phase = "Brightening", t = 0, arrival = { way = "Down", vi
 [[vector]]
 # x mod 256 = 0x27, y mod 256 = 0x94: stays
 id = "clear-none"
-source = "constructed"
 entries = ["WhereSheLands"]
 before = { phase = "Music", started = "Started", arrival = { way = "Right", view = { x = 0x0100, y = 0x0000 } }, slide = 64 }
 samus = { x = 0x0027_0000, y = 0x0094_FFFF }
@@ -1147,7 +1061,6 @@ after = { passage = { phase = "Brightening", t = 0, arrival = { way = "Right", v
 [[vector]]
 # y mod 256 = 0xE4: never stepped up
 id = "clear-bottom"
-source = "constructed"
 entries = ["WhereSheLands"]
 before = { phase = "Music", started = "Started", arrival = { way = "Up", view = { x = 0x0100, y = 0x0000 } }, slide = 57 }
 samus = { x = 0x0170_0000, y = 0x00E4_8000 }
@@ -1160,7 +1073,6 @@ after = { passage = { phase = "Brightening", t = 0, arrival = { way = "Up", view
 [[vector]]
 # The fade is still in progress. Its complete prepared colours and phase hold.
 id = "dark-interrupted-pending"
-source = "constructed"
 entries = ["PassageTime", "FinishedFrames", "TheFades", "WhatRuns"]
 before = { phase = "Darkening", t = 1 }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -1178,7 +1090,6 @@ after = { passage = { phase = "Darkening", t = 1 }, samus = { x = 0x0080_4000, y
 [[vector]]
 # The fade turn is ready during an overrun. Prepare the colours and run its activities once.
 id = "dark-interrupted-ready"
-source = "constructed"
 entries = ["PassageTime", "FinishedFrames", "TheFades", "WhatRuns"]
 before = { phase = "Darkening", t = 1 }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -1196,7 +1107,6 @@ after = { passage = { phase = "Darkening", t = 2 }, samus = { x = 0x0080_4000, y
 [[vector]]
 # The next frame publishes the carried picture and counts. The fade does not run again.
 id = "dark-interrupted-publish"
-source = "constructed"
 entries = ["PassageTime", "FinishedFrames", "TheFades", "WhatRuns"]
 before = { phase = "Darkening", t = 2 }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -1214,7 +1124,6 @@ after = { passage = { phase = "Darkening", t = 2 }, samus = { x = 0x0080_4000, y
 [[vector]]
 # a door reached only by a look (a near-wall test) starts the passage as a move's would
 id = "touch-look"
-source = "constructed"
 entries = ["TheTouch"]
 before = { phase = "Play" }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -1226,7 +1135,6 @@ after = { passage = { phase = "Quieting", asked = "Unsent", door = { doorway = 4
 [[vector]]
 # the door's column reached in two rows, both to one doorway: one door
 id = "touch-same-doorway"
-source = "constructed"
 entries = ["TheTouch"]
 before = { phase = "Play" }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -1238,7 +1146,6 @@ after = { passage = { phase = "Quieting", asked = "Unsent", door = { doorway = 6
 [[vector]]
 # active cell 1 of the same three-cell placement
 id = "touch-authored-active"
-source = "constructed"
 entries = ["TheTouch"]
 before = { phase = "Play" }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -1250,7 +1157,6 @@ after = { passage = { phase = "Quieting", asked = "Unsent", door = { doorway = 7
 [[vector]]
 # active cell 2 of the same three-cell placement
 id = "touch-authored-active-2"
-source = "constructed"
 entries = ["TheTouch"]
 before = { phase = "Play" }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -1262,7 +1168,6 @@ after = { passage = { phase = "Quieting", asked = "Unsent", door = { doorway = 7
 [[vector]]
 # active cell 3 of the same three-cell placement
 id = "touch-authored-active-3"
-source = "constructed"
 entries = ["TheTouch"]
 before = { phase = "Play" }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -1274,7 +1179,6 @@ after = { passage = { phase = "Quieting", asked = "Unsent", door = { doorway = 7
 [[vector]]
 # the middle cell is sealed and gives no door contact
 id = "touch-authored-sealed"
-source = "constructed"
 entries = ["TheTouch"]
 before = { phase = "Play" }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -1286,7 +1190,6 @@ after = { passage = { phase = "Play" }, samus = { x = 0x0080_4000, y = 0x0094_FF
 [[vector]]
 # the room she is in keeps the items dark: the door holds them dark
 id = "touch-dark-here"
-source = "constructed"
 entries = ["TheTouch"]
 before = { phase = "Play" }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -1298,7 +1201,6 @@ after = { passage = { phase = "Quieting", asked = "Unsent", door = { doorway = 3
 [[vector]]
 # the doorway's room keeps the items dark: the door holds them dark
 id = "touch-dark-there"
-source = "constructed"
 entries = ["TheTouch"]
 before = { phase = "Play" }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -1310,7 +1212,6 @@ after = { passage = { phase = "Quieting", asked = "Unsent", door = { doorway = 3
 [[vector]]
 # a door cell to nowhere, as an elevator has: no passage, play goes on
 id = "touch-nowhere"
-source = "constructed"
 entries = ["TheTouch"]
 before = { phase = "Play" }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -1322,7 +1223,6 @@ after = { passage = { phase = "Play" }, samus = { x = 0x0080_4000, y = 0x0094_FF
 [[vector]]
 # she reaches cells, none of them a door: play goes on
 id = "touch-no-door"
-source = "constructed"
 entries = ["TheTouch"]
 before = { phase = "Play" }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -1334,7 +1234,6 @@ after = { passage = { phase = "Play" }, samus = { x = 0x0080_4000, y = 0x0094_FF
 [[vector]]
 # she reaches no cell at all: play goes on
 id = "touch-none"
-source = "constructed"
 entries = ["TheTouch"]
 before = { phase = "Play" }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -1346,7 +1245,6 @@ after = { passage = { phase = "Play" }, samus = { x = 0x0080_4000, y = 0x0094_FF
 [[vector]]
 # two doors to two doorways in one frame: the one she reaches last names the doorway
 id = "touch-two-doors"
-source = "constructed"
 entries = ["TheTouch", "LastDoorWins"]
 before = { phase = "Play" }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -1358,7 +1256,6 @@ after = { passage = { phase = "Quieting", asked = "Unsent", door = { doorway = 7
 [[vector]]
 # the same two doors reached the other way round: the other doorway
 id = "touch-two-doors-reversed"
-source = "constructed"
 entries = ["TheTouch", "LastDoorWins"]
 before = { phase = "Play" }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -1370,7 +1267,6 @@ after = { passage = { phase = "Quieting", asked = "Unsent", door = { doorway = 3
 [[vector]]
 # a door to a doorway, then a door cell to nowhere: the doorway's door stands
 id = "touch-nowhere-after"
-source = "constructed"
 entries = ["TheTouch", "LastDoorWins"]
 before = { phase = "Play" }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -1382,7 +1278,6 @@ after = { passage = { phase = "Quieting", asked = "Unsent", door = { doorway = 3
 [[vector]]
 # R19: she walks left into the left door of a room, her body over three of its four cells (the record's own room and doorway replaced by invented ones)
 id = "touch-recorded-left"
-source = "constructed"
 entries = ["TheTouch"]
 before = { phase = "Play" }
 samus = { x = 0x0014_2000, y = 0x008A_0000 }
@@ -1394,7 +1289,6 @@ after = { passage = { phase = "Quieting", asked = "Unsent", door = { doorway = 2
 [[vector]]
 # R20: she runs right into the right door of a room two screens wide (the record's own room and doorway replaced by invented ones)
 id = "touch-recorded-right"
-source = "constructed"
 entries = ["TheTouch"]
 before = { phase = "Play" }
 samus = { x = 0x01EC_8000, y = 0x008A_0000 }
@@ -1406,7 +1300,6 @@ after = { passage = { phase = "Quieting", asked = "Unsent", door = { doorway = 9
 [[vector]]
 # R21: she walks left into a room's left door, low in a room two screens high (the record's own room and doorway replaced by invented ones)
 id = "touch-recorded-left-low"
-source = "constructed"
 entries = ["TheTouch"]
 before = { phase = "Play" }
 samus = { x = 0x0014_4000, y = 0x018B_0000 }
@@ -1418,7 +1311,6 @@ after = { passage = { phase = "Quieting", asked = "Unsent", door = { doorway = 5
 [[vector]]
 # R22: she reaches a room's far right door morphed, over two of its cells (the record's own room and doorway replaced by invented ones)
 id = "touch-recorded-morphed"
-source = "constructed"
 entries = ["TheTouch"]
 before = { phase = "Play" }
 samus = { x = 0x0BEC_6000, y = 0x0180_0000 }
@@ -1430,7 +1322,6 @@ after = { passage = { phase = "Quieting", asked = "Unsent", door = { doorway = 8
 [[vector]]
 # two doors in one frame, the first one's room keeping the items dark: the door she goes through is the last one's, lit
 id = "touch-two-doors-dark-loser"
-source = "constructed"
 entries = ["TheTouch", "LastDoorWins"]
 before = { phase = "Play" }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -1442,7 +1333,6 @@ after = { passage = { phase = "Quieting", asked = "Unsent", door = { doorway = 7
 [[vector]]
 # two doors in one frame, the last one's room keeping the items dark: the door holds them dark
 id = "touch-two-doors-dark-winner"
-source = "constructed"
 entries = ["TheTouch", "LastDoorWins"]
 before = { phase = "Play" }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
@@ -1454,19 +1344,17 @@ after = { passage = { phase = "Quieting", asked = "Unsent", door = { doorway = 7
 [[vector]]
 # she reaches a stand-in beside a door, which stands for the door's cell: her motion reports the door's cell, and the passage goes through its doorway
 id = "touch-stand-in"
-source = "constructed"
 entries = ["TheTouch"]
 before = { phase = "Play" }
 samus = { x = 0x0080_4000, y = 0x0094_FFFF }
 seen = { x = 0x0080, y = 0x0094 }
 camera = { x = 0x0000_8000, y = 0x0000_2400 }
-inputs = { reached = [{ cell = [8, 9], way = { Move = "Right" }, through = [7, 9] }], doors = [{ cell = [8, 9], leads = { Doorway = { doorway = 4, items_dark = "Visible" } } }] }
+inputs = { reached = [{ cell = [8, 9], way = { Move = "Right" } }], doors = [{ cell = [8, 9], leads = { Doorway = { doorway = 4, items_dark = "Visible" } } }] }
 after = { passage = { phase = "Quieting", asked = "Unsent", door = { doorway = 4, items_dark = "Visible" } }, samus = { x = 0x0080_4000, y = 0x0094_FFFF }, seen = { x = 0x0080, y = 0x0094 }, camera = { x = 0x0000_8000, y = 0x0000_2400 }, runs = [], sounds = [], samus_sounds = [], finished = "Publishes", restart = "Continues" }
 
 
 [[vector]]
 id = "C-authored-place-left"
-source = "constructed"
 entries = ["WhereSheLands", "Arriving"]
 before = { phase = "Arriving", placed = "Pending", n = 0, arrival = { way = "Left", view = { x = 0x0000, y = 0x0200 }, spawn = { x = 0x0030_0000, y = 0x0080_0000 } }, slide = 1 }
 samus = { x = 0x0024_0800, y = 0x0075_A7FF }
@@ -1476,7 +1364,6 @@ after = { passage = { phase = "Arriving", placed = "Placed", n = 1, arrival = { 
 
 [[vector]]
 id = "C-authored-place-up"
-source = "constructed"
 entries = ["WhereSheLands", "Arriving", "PassageTime", "FinishedFrames"]
 before = { phase = "Arriving", placed = "Pending", n = 0, arrival = { way = "Up", view = { x = 0x0100, y = 0x0020 }, spawn = { x = 0x0070_0000, y = 0x00D1_0000 } }, slide = 2 }
 samus = { x = 0x0170_0000, y = 0x0227_8000 }
@@ -1487,7 +1374,6 @@ after = { passage = { phase = "Arriving", placed = "Placed", n = 0, arrival = { 
 
 [[vector]]
 id = "C-authored-carry-up"
-source = "constructed"
 entries = ["WhereSheLands", "Sliding", "Carrying"]
 before = { phase = "Arriving", placed = "Placed", n = 0, arrival = { way = "Up", view = { x = 0x0100, y = 0x0020 }, spawn = { x = 0x0070_0000, y = 0x00D1_0000 } }, slide = 2 }
 samus = { x = 0x0071_4000, y = 0x00D1_4000 }
@@ -1498,7 +1384,6 @@ after = { passage = { phase = "Arriving", placed = "Placed", n = 0, arrival = { 
 
 [[vector]]
 id = "C-authored-place-fractions"
-source = "constructed"
 entries = ["WhereSheLands"]
 before = { phase = "Arriving", placed = "Pending", n = 0, arrival = { way = "Left", view = { x = 0x0000, y = 0x0200 }, spawn = { x = 0x0030_4000, y = 0x0080_8000 } }, slide = 1 }
 samus = { x = 0x0024_0800, y = 0x0075_A7FF }

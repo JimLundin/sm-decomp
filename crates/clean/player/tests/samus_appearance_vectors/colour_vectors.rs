@@ -55,6 +55,7 @@ impl ColourVectors {
         history: &History,
         replacement: &ObservationChanges,
     ) -> ObservedPaletteState {
+        assert_ne!(history.entries.len(), 0, "{}: cites no entry", history.id);
         let input = self
             .observations
             .clone()
@@ -80,8 +81,7 @@ fn frame_inputs(pose_after: player::appearance::Figure, items: &[types::Item]) -
 struct History {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     pose_after: player::appearance::Figure,
     #[serde(default)]
     items: Vec<types::Item>,

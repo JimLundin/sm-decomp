@@ -17,8 +17,7 @@ use scenes::title::{
 struct Vector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     #[serde(default)]
     rules: RuleOverrides,
     before: Before,
@@ -154,6 +153,7 @@ fn is_stage_named(stage: TitleStage, expected: &str) -> bool {
 }
 
 fn frame_end(vector: &Vector) -> FrameEnd {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let unpressed = vector.finished.checked_sub(vector.pressed.len());
     assert_ne!(
         unpressed, None,

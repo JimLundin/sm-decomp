@@ -10,10 +10,7 @@ use serde::Deserialize;
 #[serde(deny_unknown_fields)]
 pub(crate) struct IntroCutVector {
     id: String,
-    #[serde(rename = "source")]
-    _source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     admission: AdmissionPart,
     expected_admission: ExpectedAdmission,
 }
@@ -130,6 +127,7 @@ pub(crate) fn failures(vectors: &[IntroCutVector]) -> Vec<String> {
 }
 
 fn failure(vector: &IntroCutVector) -> Option<String> {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let actual = admitted(&vector.admission);
     let expected = &vector.expected_admission;
     if &actual == expected {
