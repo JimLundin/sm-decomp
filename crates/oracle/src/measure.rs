@@ -1,4 +1,4 @@
-use crate::record::{ApuAccessKind, FrameRecord, Hit, NmiKind};
+use oracle_record::{ApuAccessKind, FrameRecord, Hit, NmiKind};
 use std::collections::BinaryHeap;
 
 pub const HDMA_HANDLER_RETURNS: [u32; 2] = [0x88_8516, 0x88_851b];

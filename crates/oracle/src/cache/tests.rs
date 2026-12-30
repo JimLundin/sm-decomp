@@ -1,8 +1,8 @@
 use super::{Frame, FrameCount, Row, Sha256, Writer};
 use crate::lock::{RowId, Start};
 use crate::lsnes::protocol_tests::Sandbox;
-use crate::record::cache::{Cache, CutKind};
 use crate::{Beam, CpuMode, Cut, Hit, Nmi, NmiKind, PadPoll, ScanHeight};
+use oracle_record::cache::{Cache, CutKind};
 
 fn synthetic_row() -> Row {
     Row {
@@ -44,7 +44,7 @@ fn the_writer_and_reader_agree_on_lean_v3_keys_deltas_and_pins() {
     let mut writer = Writer::create(path, row.id.as_str())
         .unwrap()
         .watching(&[0x80_9000]);
-    let blank = crate::record::lsnes::blank();
+    let blank = oracle_record::lsnes::blank();
     let cpu = blank.cpu;
     let first_frame = crate::FrameRecord {
         cpu: crate::CpuRegisters {

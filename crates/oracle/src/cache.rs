@@ -1,6 +1,6 @@
 use crate::lock::{Frame, FrameCount, Row, Sha256};
-use crate::record::cache::{CutKind, Entry, Header, Recorder};
-use crate::record::{FrameRecord, lean};
+use oracle_record::cache::{CutKind, Entry, Header, Recorder};
+use oracle_record::{FrameRecord, lean};
 use std::fmt::Write as _;
 use std::io::{BufWriter, Write as _};
 use std::path::{Path, PathBuf};

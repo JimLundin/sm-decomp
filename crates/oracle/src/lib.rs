@@ -8,10 +8,9 @@ pub use oracle_record::lock;
 pub use oracle_record::lsnes::Streams;
 pub mod lsnes;
 pub mod measure;
-pub use oracle_record as record;
 pub mod seed;
 
-pub use record::{
+pub use oracle_record::{
     ApuAccess, ApuAccessKind, Beam, CpuMode, CpuRegisters, Cut, FrameRecord, Hit, Nmi, NmiKind,
     Pad, PadPoll, PpuRegisters, ScanHeight,
 };

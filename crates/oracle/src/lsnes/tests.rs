@@ -1,6 +1,6 @@
 use super::*;
-use crate::record::{Nmi, NmiKind};
 use core::cmp::Ordering;
+use oracle_record::{Nmi, NmiKind};
 
 const RTI: u32 = 0x80_9601;
 
