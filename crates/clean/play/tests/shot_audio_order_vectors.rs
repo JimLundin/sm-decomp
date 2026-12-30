@@ -15,7 +15,7 @@ use player::appearance::{
 };
 use player::pose::{Action, Sprite};
 use projectiles::{Event, ShotSlot};
-use render::{PALETTE_SLOTS, Palettes};
+use render::{PALETTE_SLOTS, Palettes, RowColours};
 use rooms::doors::{
     ColourGroup, ContentsProgress, Door, Doors, EscapeContext, Exports, FadeTime, Finishing,
     FrameOfPlay, HerSound, Inputs, ItemVisibility, Passage, PassagePublication,
@@ -657,6 +657,7 @@ struct WallJump {
     figure: Figure,
     clip: Clip,
     paces: Paces,
+    colours: PulseColours,
 }
 
 const WALL_SCREW_START: Step = Step(3);
@@ -708,7 +709,17 @@ impl WallJump {
             figure,
             clip,
             paces,
+            colours: black_pulse(),
         }
+    }
+}
+
+fn black_pulse() -> PulseColours {
+    let black = RowColours::BLACK;
+    PulseColours {
+        hurt: black,
+        suits: EnumMap::from_array([black, black, black]),
+        cinematic_grey: black,
     }
 }
 
@@ -726,7 +737,7 @@ impl AppearanceContent for WallJump {
     }
 
     fn pulse_colours(&self) -> &PulseColours {
-        panic!("the passage sound visit has no palette input");
+        &self.colours
     }
 }
 
