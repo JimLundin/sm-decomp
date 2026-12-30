@@ -71,16 +71,29 @@ pub(super) fn flyby_effects(
         if requests.push.is_some() {
             samus.request_getaway();
         }
-        flyby_after_moves(requests, run, content, (&mut quake, palette))?;
+        flyby_after_moves(
+            requests,
+            run,
+            content,
+            FlybyOwners {
+                quake: &mut quake,
+                palette,
+            },
+        )?;
     }
     Ok(quake)
+}
+
+pub(super) struct FlybyOwners<'turn> {
+    pub quake: &'turn mut effects::quake::State,
+    pub palette: &'turn mut Palettes,
 }
 
 pub(super) fn flyby_after_moves(
     requests: FlybyRequests,
     run: &RidleyRun,
     content: &Content,
-    (quake, palette): (&mut effects::quake::State, &mut Palettes),
+    FlybyOwners { quake, palette }: FlybyOwners<'_>,
 ) -> Result<(), Fault> {
     if let Some(request) = requests.shake {
         effects::quake::follow_order(

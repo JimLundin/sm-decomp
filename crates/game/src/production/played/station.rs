@@ -722,7 +722,15 @@ impl super::State {
             .ok_or(Fault::Actor(ActorFault::RIDLEY_GETAWAY_PUSH))?;
         let mut quake = enemies.quake;
         if let Some(requests) = enemies.flyby() {
-            ridley::flyby_after_moves(requests, run, content, (&mut quake, &mut palette))?;
+            ridley::flyby_after_moves(
+                requests,
+                run,
+                content,
+                ridley::FlybyOwners {
+                    quake: &mut quake,
+                    palette: &mut palette,
+                },
+            )?;
         }
         let offsets = super::quake::update(&mut quake)?;
         room_video.prepare_flyby(picture.view, content.ridley_flyby_art.as_ref())?;
