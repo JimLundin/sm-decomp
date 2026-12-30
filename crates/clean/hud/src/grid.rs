@@ -19,8 +19,9 @@ pub struct Grid<T, const COLUMNS: usize, const ROWS: usize> {
 impl<T: Copy, const COLUMNS: usize, const ROWS: usize> Grid<T, COLUMNS, ROWS> {
     #[must_use]
     pub const fn filled(value: T) -> Self {
+        let row = Array([value; COLUMNS]);
         Self {
-            rows: Array([Array([value; COLUMNS]); ROWS]),
+            rows: Array([row; ROWS]),
         }
     }
 

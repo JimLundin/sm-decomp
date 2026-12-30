@@ -31,7 +31,9 @@ const FINAL_ART: &[WarningArtUpdate<u8>] = &[WarningArtUpdate {
     tiles: &[2],
 }];
 const TERMINAL_REST: WarningTerminalRest = WarningTerminalRest::new(2).unwrap();
-const GLOW: [[Colour; 3]; WARNING_GLOW_LOOKS] = [[Colour::new(0).unwrap(); 3]; WARNING_GLOW_LOOKS];
+const BLACK: Colour = Colour::new(0).unwrap();
+const BLACK_LOOK: [Colour; 3] = [BLACK; 3];
+const GLOW: [[Colour; 3]; WARNING_GLOW_LOOKS] = [BLACK_LOOK; WARNING_GLOW_LOOKS];
 
 fn english() -> WarningEnglishProgram {
     WarningEnglishProgram {

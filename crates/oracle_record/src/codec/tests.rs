@@ -46,13 +46,15 @@ fn sample_cpu() -> CpuRegisters {
     }
 }
 
+const SAMPLE_CHANNEL: [u8; 11] = [9; 11];
+
 fn sample_ppu() -> PpuRegisters {
     PpuRegisters {
         inidisp: 0x0F,
         m7: [-1, 2, -3, 4, -5, 6],
         bg_scroll: [[1, 2], [3, 4], [5, 6], [7, 0x3FF]],
         vtime: 31,
-        dma: [[9; 11]; 8],
+        dma: [SAMPLE_CHANNEL; 8],
         ..PpuRegisters::default()
     }
 }

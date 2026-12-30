@@ -383,7 +383,8 @@ fn refused_cursor_leaves_the_whole_cut_as_supplied() {
     let effect = effects.reference("Long");
     let authored = effects.content.get(&effect).expect("authored effect");
     let rules = Rules::REFERENCE;
-    let supplied_palette = Palette([Colour::new(13).unwrap(); PALETTE_SLOTS]);
+    let supplied_colour = Colour::new(13).unwrap();
+    let supplied_palette = Palette([supplied_colour; PALETTE_SLOTS]);
     for &RefusalCase {
         id,
         cursor,
@@ -613,7 +614,8 @@ fn replacing_a_look_preserves_widths_timing_order_and_destinations() {
         content: &changed_content,
         ..original_cut.clone()
     };
-    let before = Palette([Colour::new(7).unwrap(); PALETTE_SLOTS]);
+    let before_colour = Colour::new(7).unwrap();
+    let before = Palette([before_colour; PALETTE_SLOTS]);
     let mut original = started(&original_cut, &before);
     let mut changed = started(&changed_cut, &before);
     assert_eq!(original.state, changed.state);

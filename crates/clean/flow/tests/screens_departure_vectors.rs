@@ -183,7 +183,8 @@ fn before_state(before: &Before) -> DepartureState {
 }
 
 const fn station_palette() -> Palette {
-    Palette([Colour::new(STATION_COLOUR).expect("a colour"); PALETTE_SLOTS])
+    let colour = Colour::new(STATION_COLOUR).expect("a colour");
+    Palette([colour; PALETTE_SLOTS])
 }
 
 const THREE_PLACES: std::num::NonZeroU8 = std::num::NonZeroU8::new(3).expect("three places");

@@ -675,6 +675,7 @@ impl Setup {
     fn cartridge(&self) -> Cartridge {
         let [slot_word, check_word] = self.selection.unwrap_or(NO_SELECTION);
         let fill = self.retained_fill.unwrap_or(0);
+        let spare_word = self.spare_word.unwrap_or(0);
         Cartridge {
             slots: EnumMap::from_fn(|slot| record_of(self.spec(slot))),
             selection: RememberedSelection {
@@ -688,7 +689,7 @@ impl Setup {
                     RETAINED_BYTES,
                 )))
                 .unwrap(),
-                spare_words: [self.spare_word.unwrap_or(0); SPARE_WORDS],
+                spare_words: [spare_word; SPARE_WORDS],
             },
         }
     }
