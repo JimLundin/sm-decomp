@@ -317,7 +317,7 @@ struct PassageTiles<'a> {
 impl PassageTiles<'_> {
     fn overlay(&mut self) -> Result<(), Fault> {
         let art = &self.content.graphics.as_ref().ok_or(Fault::Escape)?.shaft;
-        super::room_video::ShaftOverlay::install(&mut self.room_video.video, art, self.display)
+        super::room_video::install_shaft_overlay(&mut self.room_video.video, art, self.display)
     }
 
     fn tileset(&mut self, tileset: TilesetId) -> Result<(), Fault> {

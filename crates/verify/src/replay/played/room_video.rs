@@ -28,7 +28,7 @@ use data::assets::shaft::PlatformTile;
 #[cfg(test)]
 use game::production::blackout::LiveRoom;
 #[cfg(test)]
-use game::production::played::room_video::ShaftOverlay;
+use game::production::played::room_video::publish_shaft_overlay;
 use game::state::video::Video;
 use picture::{
     BorrowedArt, ShaftDraw, ShaftSprite, compare_arrival_hud, compare_borrowed_art,
@@ -250,7 +250,7 @@ fn shaft_overlay_placement_publishes_its_complete_strip() {
             .ne(placed.vram.get(strip.clone()).expect("placed strip")),
         "native strip changed"
     );
-    assert_eq!(ShaftOverlay::publish(&mut video, art), Ok(()));
+    assert_eq!(publish_shaft_overlay(&mut video, art), Ok(()));
     assert!(
         played_vram(&video, strip.clone()) == native_vram(&placed, strip.clone()),
         "published strip"

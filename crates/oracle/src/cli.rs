@@ -1123,10 +1123,9 @@ impl CorpusRows {
                 .collect(),
             cached,
         };
-        let ran =
-            crate::corpus::run_row_with(&self.image, sources, &self.observing(), &mut |record| {
-                watch.record(id, record)
-            });
+        let ran = crate::corpus::run_row_with(&self.image, sources, &self.observing(), |record| {
+            watch.record(id, record)
+        });
         match ran {
             Ok(run) => {
                 cache_report(row, &run, watch.cached)?;
@@ -1271,7 +1270,7 @@ fn trace(arguments: &[String]) -> Result<(), String> {
             peek: None,
             capture: Capture::Full,
         },
-        &mut |record| {
+        |record| {
             if range.contains(&frame) {
                 show_traced_frame(frame, record)?;
             }
@@ -1307,7 +1306,7 @@ fn measure(arguments: &[String]) -> Result<(), String> {
                 peek: Some(crate::measure::PEEK),
                 capture: Capture::Full,
             },
-            &mut |record| measurements.frame(record),
+            |record| measurements.frame(record),
         );
         write!(Output::Line, "### {id} (from its lsnes seed)")?;
         let _ = result.map_err(|error| format!("{id}: {error}"))?;
