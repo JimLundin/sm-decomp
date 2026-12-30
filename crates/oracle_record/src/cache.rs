@@ -356,12 +356,15 @@ fn parse_pin(text: &str) -> Option<Sha256> {
     Sha256::try_from(text).ok()
 }
 
+fn parse_optional_pin(text: &str) -> Result<Option<Sha256>, crate::lock::ErrorKind> {
+    match text {
+        "-" => Ok(None),
+        digits => Sha256::try_from(digits).map(Some),
+    }
+}
+
 fn index_header(path: &Path, lines: &mut std::str::Lines<'_>) -> Result<Header, CacheError> {
     index_version(path, lines.next())?;
-    let optional = |text: &str| match text {
-        "-" => Some(None),
-        digits => parse_pin(digits).map(Some),
-    };
     Ok(Header {
         row: index_field(
             path,
@@ -373,13 +376,13 @@ fn index_header(path: &Path, lines: &mut std::str::Lines<'_>) -> Result<Header, 
             path,
             lines.next(),
             3,
-            preceded("seed_record ", rest.verify_map(optional)),
+            preceded("seed_record ", rest.try_map(parse_optional_pin)),
         )?,
         seed_words: index_field(
             path,
             lines.next(),
             4,
-            preceded("seed_words ", rest.verify_map(optional)),
+            preceded("seed_words ", rest.try_map(parse_optional_pin)),
         )?,
         pads: index_field(
             path,

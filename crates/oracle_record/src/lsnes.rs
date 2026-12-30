@@ -285,25 +285,36 @@ impl FrameRecord {
     }
 
     fn load_memories(&mut self, bytes: &[u8]) -> Result<(), RawError> {
-        let mut remaining = bytes
-            .get(HEADER..)
-            .ok_or(RawError::ShortOfMemories(bytes.len()))?;
-        let mut take = |size| {
-            remaining
-                .split_off(..size)
-                .ok_or(RawError::ShortOfMemories(bytes.len()))
+        let mut memories = Memories {
+            remaining: bytes
+                .get(HEADER..)
+                .ok_or(RawError::ShortOfMemories(bytes.len()))?,
+            length: bytes.len(),
         };
-        self.wram.copy_from_slice(take(WRAM)?);
-        let (video, _) = take(VRAM)?.as_chunks::<2>();
+        self.wram.copy_from_slice(memories.take(WRAM)?);
+        let (video, _) = memories.take(VRAM)?.as_chunks::<2>();
         self.vram = video.iter().map(|&pair| u16::from_le_bytes(pair)).collect();
-        let (colors, _) = take(CGRAM)?.as_chunks::<2>();
+        let (colors, _) = memories.take(CGRAM)?.as_chunks::<2>();
         self.cgram = colors
             .iter()
             .map(|&pair| u16::from_le_bytes(pair))
             .collect();
-        self.oam.copy_from_slice(take(OAM)?);
-        self.sram.copy_from_slice(take(SRAM)?);
+        self.oam.copy_from_slice(memories.take(OAM)?);
+        self.sram.copy_from_slice(memories.take(SRAM)?);
         Ok(())
+    }
+}
+
+struct Memories<'a> {
+    remaining: &'a [u8],
+    length: usize,
+}
+
+impl Memories<'_> {
+    fn take(&mut self, size: usize) -> Result<&[u8], RawError> {
+        self.remaining
+            .split_off(..size)
+            .ok_or(RawError::ShortOfMemories(self.length))
     }
 }
 
