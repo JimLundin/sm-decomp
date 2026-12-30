@@ -313,10 +313,40 @@ struct RoomBody {
     shaft_picture: actors::shaft::picture::ShaftPictureOpportunity,
 }
 
+struct QuakeTurn<'turn> {
+    quake: effects::quake::State,
+    loaded: Option<&'turn passage::Taken>,
+    ridley: Option<&'turn RidleyPlacing>,
+}
+
 struct PassageVideo {
     shaft_background: ShaftBackground,
     enemy_tiles: passage::EnemyTileTransfer,
     display: RoomDisplay,
+}
+
+impl QuakeTurn<'_> {
+    const fn after<'turn>(
+        quake: effects::quake::State,
+        loaded: Option<&'turn passage::Taken>,
+        ridley: Option<&'turn RidleyPlacing>,
+    ) -> QuakeTurn<'turn> {
+        QuakeTurn {
+            quake,
+            loaded,
+            ridley,
+        }
+    }
+}
+
+impl PassageVideo {
+    const fn of(admitted: &passage::Admitted, display: RoomDisplay) -> Self {
+        Self {
+            shaft_background: admitted.shaft_background,
+            enemy_tiles: admitted.enemy_tiles,
+            display,
+        }
+    }
 }
 
 struct PassageDraw {
@@ -474,8 +504,8 @@ impl State {
         let sprites =
             self.assemble_play_picture(work.sprite_work(&mut enemies), &hud_state, picture)?;
         let parts = doors.into_parts().map_err(Fault::UnansweredRoomLoad)?;
-        let effects =
-            frame::ordinary_effects(sound, admitted, &her, (health.warning_sound, &hud_outputs))?;
+        let offers = frame::ordinary_offers(health.warning_sound, admitted);
+        let effects = frame::ordinary_effects(sound, &her, &hud_outputs, offers)?;
         self.sender = effects.sender.into_state();
 
         if let Some(pending) = prepared.uploads {
@@ -756,34 +786,34 @@ impl State {
             samus_picture::DrawFrame::new(exports.scene.camera, inputs),
         )?;
         let effects = self.passage_effects(
-            (inputs, content, &passing.admitted),
-            (&exports.report, visit),
+            frame::PassageSounds {
+                inputs,
+                content,
+                admitted: &passing.admitted,
+                room: &exports.report,
+                visit,
+            },
             sounds,
         )?;
         self.sender = effects.sender.into_state();
         self.station.cover(pad_and_cover);
         self.samus.drawn_in_passage(&drawn);
-        self.apply_passage_view(room_video, content, (&exports, passing.timing, sinks));
+        let view = room_bg1::PassageView::new(&exports, passing.timing, sinks);
+        self.apply_passage_view(room_video, content, view);
         let taken = self.publish_passage(
-            (
+            passage::PassageHandoff {
                 room_video,
                 progress,
-                PassageVideo {
-                    shaft_background: passing.admitted.shaft_background,
-                    enemy_tiles: passing.admitted.enemy_tiles,
-                    display: sinks.display,
-                },
-            ),
+                video: PassageVideo::of(&passing.admitted, sinks.display),
+                content,
+                owners: &mut owners,
+            },
             exports.room_load(),
-            (content, &mut owners),
         )?;
         Self::queue_ridley_ribs(room_video, &enemies, content)?;
         let ridley_placed = taken.as_ref().and_then(|turn| turn.placed.ridley.clone());
-        self.quake = self.passage_quake(
-            enemies.quake,
-            (taken.as_ref(), ridley_placed.as_ref()),
-            (content, rules),
-        );
+        let quake = QuakeTurn::after(enemies.quake, taken.as_ref(), ridley_placed.as_ref());
+        self.quake = self.passage_quake(quake, content, rules);
         let shaft_overlay_placement = taken
             .as_ref()
             .and_then(|turn| turn.placed.shaft_placement)
@@ -791,12 +821,8 @@ impl State {
         self.station.passed(&mut enemies, taken);
         let StepParts { doors, report, .. } =
             exports.into_parts().map_err(Fault::UnansweredRoomLoad)?;
-        self.camera = self
-            .camera
-            .change_lead(::camera::LeadChanges::after_passage(
-                report.load,
-                inputs.camera_frame.lead_set,
-            ));
+        let lead = ::camera::LeadChanges::after_passage(report.load, inputs.camera_frame.lead_set);
+        self.camera = self.camera.change_lead(lead);
         self.palette = owners.palette;
         self.prepare_room_palette(room_video, passing.timing, sinks.display);
         clock.advance(report.finishing, owners.random);
@@ -877,9 +903,13 @@ impl State {
 
     fn passage_quake(
         &mut self,
-        mut quake: effects::quake::State,
-        (loaded, ridley): (Option<&passage::Taken>, Option<&RidleyPlacing>),
-        (content, rules): (&Content, &Rules),
+        QuakeTurn {
+            mut quake,
+            loaded,
+            ridley,
+        }: QuakeTurn<'_>,
+        content: &Content,
+        rules: &Rules,
     ) -> effects::quake::State {
         if loaded.is_some() {
             quake::stop(&mut quake);

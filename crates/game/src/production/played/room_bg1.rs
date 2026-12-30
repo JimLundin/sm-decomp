@@ -17,6 +17,33 @@ struct RoomPicture {
     back_publication: PassagePublication,
 }
 
+pub(super) struct PassageView<'turn> {
+    pub exports: &'turn Exports,
+    pub timing: Timing,
+    pub sinks: PictureSinks,
+}
+
+impl PassageView<'_> {
+    pub(super) const fn new(
+        exports: &Exports,
+        timing: Timing,
+        sinks: PictureSinks,
+    ) -> PassageView<'_> {
+        PassageView {
+            exports,
+            timing,
+            sinks,
+        }
+    }
+}
+
+struct ViewEncoding<'turn> {
+    exports: &'turn Exports,
+    timing: Timing,
+    front_scroll: FrontScrollSink,
+    lines: Option<render::level_lines::LevelLines>,
+}
+
 impl super::State {
     pub(super) fn escape_picture_context(&self) -> EscapeContext {
         if self.station.stage == actors::population::stage::Stage::Escape {
@@ -30,7 +57,11 @@ impl super::State {
         &mut self,
         room_video: &mut RoomVideo,
         content: &super::Content,
-        (exports, timing, sinks): (&Exports, Timing, PictureSinks),
+        PassageView {
+            exports,
+            timing,
+            sinks,
+        }: PassageView<'_>,
     ) {
         let Exports { scene, report, .. } = exports;
         let lines = self.exposure.passage(report.exposure);
@@ -39,7 +70,12 @@ impl super::State {
             self.encode_passage_view(
                 room_video,
                 content,
-                (exports, timing, sinks.front_scroll, lines),
+                ViewEncoding {
+                    exports,
+                    timing,
+                    front_scroll: sinks.front_scroll,
+                    lines,
+                },
             );
         });
     }
@@ -48,12 +84,12 @@ impl super::State {
         &self,
         room_video: &mut RoomVideo,
         content: &super::Content,
-        (exports, timing, front_scroll, lines): (
-            &Exports,
-            Timing,
-            FrontScrollSink,
-            Option<render::level_lines::LevelLines>,
-        ),
+        ViewEncoding {
+            exports,
+            timing,
+            front_scroll,
+            lines,
+        }: ViewEncoding<'_>,
     ) {
         let Exports { scene, report, .. } = exports;
         let prior_front_scroll = room_video.video.batch.registers.scroll[0].pixels();

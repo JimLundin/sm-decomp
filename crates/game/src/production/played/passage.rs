@@ -345,6 +345,14 @@ impl PassageTiles<'_> {
     }
 }
 
+pub(super) struct PassageHandoff<'turn> {
+    pub room_video: &'turn mut RoomVideo,
+    pub progress: &'turn Progress,
+    pub video: super::PassageVideo,
+    pub content: &'turn Content,
+    pub owners: &'turn mut super::station::OwnerInputs,
+}
+
 impl super::State {
     fn finish_shaft_background(
         &mut self,
@@ -405,11 +413,8 @@ impl super::State {
                 display: super::RoomDisplay::Encode,
             },
         )?;
-        self.quake = self.passage_quake(
-            enemies.quake,
-            (None, taken.placed.ridley.as_ref()),
-            (content, rules),
-        );
+        let quake = super::QuakeTurn::after(enemies.quake, None, taken.placed.ridley.as_ref());
+        self.quake = self.passage_quake(quake, content, rules);
         self.station.passed(&mut enemies, Some(taken));
         self.palette = palette;
         Ok(())
@@ -417,9 +422,14 @@ impl super::State {
 
     pub(super) fn publish_passage(
         &mut self,
-        (room_video, progress, video): (&mut RoomVideo, &Progress, super::PassageVideo),
+        PassageHandoff {
+            room_video,
+            progress,
+            video,
+            content,
+            owners,
+        }: PassageHandoff<'_>,
         load: Option<rooms::doors::PendingRoomLoad<'_>>,
-        (content, owners): (&Content, &mut super::station::OwnerInputs),
     ) -> Result<Option<Taken>, Fault> {
         let mut tiles = PassageTiles {
             room_video,
@@ -427,17 +437,7 @@ impl super::State {
             display: video.display,
         };
         let ready = play::passage_load_handoff(load, |doorway| {
-            let mut ready = self.next_room(
-                doorway,
-                content,
-                Visit {
-                    progress,
-                    carry: Carry {
-                        palettes: owners.palette.clone(),
-                        random: owners.random,
-                    },
-                },
-            )?;
+            let mut ready = self.next_room(doorway, content, owners.visit(progress))?;
             Ok(play::LoadedPassageRoom {
                 completion: ready.loaded.arrival.completion.take(),
                 output: ready,
@@ -513,6 +513,16 @@ impl super::State {
 }
 
 impl super::station::OwnerInputs {
+    fn visit<'turn>(&self, progress: &'turn Progress) -> Visit<'turn> {
+        Visit {
+            progress,
+            carry: Carry {
+                palettes: self.palette.clone(),
+                random: self.random,
+            },
+        }
+    }
+
     const fn carry(&mut self, palette: Palettes, random: shared_random::RandomSequence) {
         self.palette = palette;
         self.random = random;
