@@ -373,20 +373,8 @@ RULES: Final = FrozenList((
 
 def detail(kind: Kind, *, node: Node) -> str | None:
     match kind:
-        case Kind.OBSERVER:
-            found = named(OBSERVER, node=node)
         case Kind.HER:
             return f"{spelling(node)}: {HER_DETAIL}" if says_her(node) else None
-        case Kind.ROUTINE:
-            found = named(ROUTINE, node=node)
-        case Kind.ADDRESS:
-            found = named(ADDRESS, node=node)
-        case Kind.EXPECT:
-            found = expect(node)
-        case Kind.SPLIT:
-            found = split_address(node)
-        case Kind.WRAM:
-            found = raw_wram(node)
         case Kind.COLOUR:
             return COLOUR_DETAIL if colour(node) else None
         case Kind.NAMED_CASE:
@@ -394,8 +382,27 @@ def detail(kind: Kind, *, node: Node) -> str | None:
         case Kind.LEGACY_NAME:
             return LEGACY_DETAIL if legacy_name(node) else None
         case _:
+            return first_line(node) if matched(kind, node=node) else None
+
+
+def matched(kind: Kind, *, node: Node) -> bool:
+    match kind:
+        case Kind.OBSERVER:
+            return named(OBSERVER, node=node)
+        case Kind.ROUTINE:
+            return named(ROUTINE, node=node)
+        case Kind.ADDRESS:
+            return named(ADDRESS, node=node)
+        case Kind.EXPECT:
+            return expect(node)
+        case Kind.SPLIT:
+            return split_address(node)
+        case Kind.WRAM:
+            return raw_wram(node)
+        case Kind.HER | Kind.COLOUR | Kind.NAMED_CASE | Kind.LEGACY_NAME:
+            return False
+        case _:
             assert_never(kind)
-    return first_line(node) if found else None
 
 
 def rust_findings(git_name: str, *, root: Node) -> Iterator[Finding]:
