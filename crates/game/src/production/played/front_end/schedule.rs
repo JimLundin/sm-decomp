@@ -21,6 +21,10 @@ impl Screens<OpeningMusicState> {
         self.opening = opening;
     }
 
+    fn show_title(&mut self, title: scenes::title::TitleState) {
+        self.screen = Screen::Title(title);
+    }
+
     pub(super) fn is_retiring_options(&self) -> bool {
         self.opening.pass() == flow::modes::OpeningMusicPass::AwaitingDispatchEnd
     }
@@ -142,7 +146,7 @@ impl State<OpeningMusicState> {
                 (Screen::Title(state), OpeningSceneWork::Title(frame)) => {
                     let report = scenes::title::end_frame(*state, turn.context.rules.title, frame)
                         .map_err(|_| Fault::TitleLeft)?;
-                    *state = report.state;
+                    screens.show_title(report.state);
                     turn.output.title_drawn(frame, &report.music);
                     Ok(OpeningWorkReport::Title(report))
                 }
