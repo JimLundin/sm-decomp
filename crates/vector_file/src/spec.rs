@@ -279,11 +279,11 @@ impl Outline {
 
     fn advance(mut self, (index, text): (usize, &str)) -> Self {
         let line = usize::strict_add(index, 1);
-        self.place = match Place::code_transition(self.place, text) {
+        let place = match Place::code_transition(self.place, text) {
             Some(place) => place,
             None => self.read_line(line, text),
         };
-        self
+        Self { place, ..self }
     }
 
     fn read_line(&mut self, line: usize, text: &str) -> Place {
