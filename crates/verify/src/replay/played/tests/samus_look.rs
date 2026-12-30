@@ -162,7 +162,7 @@ fn shown(run: &Production) -> player::appearance::MountedFrame {
         .and_then(SceneContent::played)
         .expect("not in the station");
     let current = run.station().unwrap().content();
-    assert!(std::ptr::eq(room, current));
+    assert_eq!(std::ptr::from_ref(room), std::ptr::from_ref(current));
     current.appearance.frame(look(CROUCHING)).unwrap().clone()
 }
 
@@ -488,7 +488,10 @@ fn compare_look(
         production: switched.production.restore_from(&saved).unwrap(),
         ..origin
     };
-    assert!(turn.advance(&mut returned)? == recorded);
+    assert!(
+        turn.advance(&mut returned)? == recorded,
+        "the returned run replays the recorded fields at cut {LOOK_CUT}"
+    );
     assert!(
         Turn::is_same_room(&returned, base),
         "return to base at cut {LOOK_CUT}"
