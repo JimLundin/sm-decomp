@@ -61,9 +61,9 @@ name = "appearance-double-update"
 rule = "samus-appearance/ClipPlays"
 responsibility = "appearance"
 file = "crates/game/src/production/animation.rs"
-before = "let updated = player::appearance::update(*state, frame, BoostSound::Observed(waiting), &model)"
-after = '''let first = player::appearance::update(*state, frame, BoostSound::Observed(waiting), &model)?;
-    let updated = player::appearance::update(first.after, frame, BoostSound::Observed(waiting), &model)'''
+before = "let updated = player::appearance::update(*state, frame, BoostSound::Observed(waiting), model)"
+after = '''let first = player::appearance::update(*state, frame, BoostSound::Observed(waiting), model)?;
+    let updated = player::appearance::update(first.after, frame, BoostSound::Observed(waiting), model)'''
 case = "appearance/standing-clip"
 
 [[fault]]
