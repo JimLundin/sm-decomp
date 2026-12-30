@@ -327,9 +327,8 @@ pub struct MissileSupply {
     pub selection: MissileSelection,
     pub ammo: u16,
 }
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum CannonClock {
-    #[default]
     Running,
     Stopped,
 }
