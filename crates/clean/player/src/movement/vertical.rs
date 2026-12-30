@@ -5,10 +5,11 @@ use crate::movement::rows::{Doing, Footing, Met};
 use crate::movement::rules::{Bounce, Bounces, MovementRules};
 use crate::movement::tick::{MovementFrame, MovementTurn};
 use crate::movement::touchdown::{FloorResponse, FloorResponseKind};
+use crate::pose::Pose;
 use core::num::Wrapping;
 use types::button::JUMP;
 use types::motion::Ascent;
-use types::{Buttons, Fixed, Heading, Item, Parts, VerticalSpeed, World, ZERO};
+use types::{Buttons, Fixed, Heading, Item, Parts, Radius, VerticalSpeed, World, ZERO};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Phase {
@@ -158,7 +159,12 @@ impl Vertical {
         }
     }
 
-    pub(crate) fn space_jump(&mut self, doing: Doing, dash: Fixed, t: &MovementTurn<impl World>) {
+    pub(crate) fn space_jump(
+        &mut self,
+        doing: Doing,
+        dash: Fixed,
+        t: &MovementTurn<impl World, impl FnMut(Pose) -> Radius>,
+    ) {
         let &MovementTurn {
             rules: r, frame: f, ..
         } = t;
@@ -321,7 +327,12 @@ impl Vertical {
         }
     }
 
-    pub(crate) fn meet(&mut self, contact: Contact, dash: Fixed, t: &MovementTurn<impl World>) {
+    pub(crate) fn meet(
+        &mut self,
+        contact: Contact,
+        dash: Fixed,
+        t: &MovementTurn<impl World, impl FnMut(Pose) -> Radius>,
+    ) {
         let r = t.rules;
         let items = t.frame.items.switched_on();
         match contact {

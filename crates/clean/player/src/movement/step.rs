@@ -16,7 +16,9 @@ use crate::movement::touchdown::{TouchdownContact, TouchdownOpportunities, oppor
 use crate::movement::vertical::Contact;
 use crate::pose::{Action, Pose};
 use core::num;
-use types::{Hit, InsideTouch, Parts, Position, Px, Side, World, px};
+use types::{
+    Hit, InsideTouch, Parts, Position, Px, Radius, Side, World, px, weapons::FiringDirection,
+};
 
 const VIEW_CENTRE: Px = num::Wrapping(128);
 const FIT_HEIGHT: Px = num::Wrapping(21);
@@ -65,16 +67,17 @@ struct HitSelection {
     push_started: PushStart,
 }
 
-pub struct MovementMoves<'a, W> {
-    tick: MovementTurn<'a, W>,
+pub struct MovementMoves<'a, W, B> {
+    tick: MovementTurn<'a, W, B>,
     start: Samus,
     samus: Samus,
     made: MovesMade,
     selection: Selection,
     inside: Vec<InsideTouch>,
+    last_draw: JumpButton,
 }
 
-impl<W> MovementMoves<'_, W> {
+impl<W, B> MovementMoves<'_, W, B> {
     pub fn supply_getaway_candidate(&mut self, candidate: Option<Choice>) {
         if matches!(self.start.getaway, Getaway::Travelling(_)) {
             let selection = self.selection;
@@ -92,12 +95,17 @@ impl<W> MovementMoves<'_, W> {
     }
 
     #[must_use]
+    pub fn after_draw(self, last_draw: JumpButton) -> Self {
+        Self { last_draw, ..self }
+    }
+
+    #[must_use]
     pub const fn position_after_moves(&self) -> Position {
         self.made.left.position
     }
 }
 
-impl<W: World> MovementMoves<'_, W> {
+impl<W: World, B: FnMut(Pose) -> Radius> MovementMoves<'_, W, B> {
     fn react_to_getaway(
         &mut self,
         hit: Option<Hit>,
@@ -156,7 +164,11 @@ impl<W: World> MovementMoves<'_, W> {
             .end_turn(jump_at_draw.played(self.tick.frame.pad, self.tick.rules, left));
     }
 
-    fn outcome(self, reaction: MovementReaction) -> Outcome {
+    fn outcome(
+        self,
+        reaction: MovementReaction,
+        heading: impl FnOnce(Pose) -> Option<FiringDirection>,
+    ) -> Outcome {
         let MovementReaction {
             change,
             push_started,
@@ -166,17 +178,14 @@ impl<W: World> MovementMoves<'_, W> {
         let samus = self.samus;
         let made = &self.made;
         let frame = self.tick.frame;
-        let TouchdownOpportunities {
-            requests: touchdown_requests,
-            graphics: touchdown_graphics,
-        } = touchdown(&change, start.pose.action, frame);
+        let opportunities = touchdown(&change, start.pose.action, frame);
         Outcome {
             pose_change: change.pose,
             deferred_motion,
             floor_response: change.floor_response,
-            touchdown_requests,
-            touchdown_graphics,
-            pending_aim: change.pending_aim,
+            touchdown_requests: opportunities.requests,
+            touchdown_graphics: opportunities.graphics,
+            pending_aim: change.firing.and_then(heading),
             travelled: made.travelled,
             wall_test: made.wall_test,
             recorded_choice: change.recorded,
@@ -215,10 +224,10 @@ fn standing_animation(start: &Samus, frame: &MovementFrame) -> StandingAnimation
 }
 
 impl Samus {
-    pub fn moves<W: World>(
+    pub fn moves<W: World, B: FnMut(Pose) -> Radius>(
         self,
-        mut tick: MovementTurn<'_, W>,
-    ) -> Result<MovementMoves<'_, W>, Unmoved<W::Reason>> {
+        mut tick: MovementTurn<'_, W, B>,
+    ) -> Result<MovementMoves<'_, W, B>, Unmoved<W::Reason>> {
         let bounds = self.bounds(&mut tick);
         let inside = tick.inside(bounds)?;
         let start = self;
@@ -246,6 +255,7 @@ impl Samus {
             }
         };
         Ok(MovementMoves {
+            last_draw: JumpButton::previous_draw(tick.frame),
             tick,
             start,
             samus,
@@ -255,25 +265,16 @@ impl Samus {
         })
     }
 
-    pub fn react<W: World>(
+    pub fn react<W: World, B: FnMut(Pose) -> Radius>(
         &mut self,
-        moves: MovementMoves<'_, W>,
+        mut moves: MovementMoves<'_, W, B>,
         hit: Option<Hit>,
-    ) -> Result<Outcome, Refused<W::Reason>> {
-        let previous = JumpButton::previous_draw(moves.tick.frame);
-        self.react_after_draw(moves, hit, previous)
-    }
-
-    pub fn react_after_draw<W: World>(
-        &mut self,
-        mut moves: MovementMoves<'_, W>,
-        hit: Option<Hit>,
-        last_draw: JumpButton,
+        heading: impl FnOnce(Pose) -> Option<FiringDirection>,
     ) -> Result<Outcome, Refused<W::Reason>> {
         let reaction = moves.react_to_getaway(hit)?;
-        moves.draw_jump(&reaction.change, last_draw);
+        moves.draw_jump(&reaction.change, moves.last_draw);
         *self = moves.samus;
-        Ok(moves.outcome(reaction))
+        Ok(moves.outcome(reaction, heading))
     }
 
     const fn end_turn(&mut self, jump_held: JumpHeld) {
@@ -291,7 +292,11 @@ impl Samus {
         }
     }
 
-    fn start_getaway<W>(&mut self, pose: Pose, t: &mut MovementTurn<W>) -> PoseChange {
+    fn start_getaway<W, B: FnMut(Pose) -> Radius>(
+        &mut self,
+        pose: Pose,
+        t: &mut MovementTurn<W, B>,
+    ) -> PoseChange {
         let num::Wrapping(relative) = self.position.x.pixel() - t.frame.view_left - VIEW_CENTRE;
         self.getaway = Getaway::Travelling(if relative.cast_signed() < 0 {
             Side::Left
@@ -309,7 +314,7 @@ impl Samus {
             } else {
                 Some(self.position.y)
             },
-            pending_aim: None,
+            firing: None,
             floor_response: None,
             contact: None,
             recorded: self.choices.record(Some(pose)),

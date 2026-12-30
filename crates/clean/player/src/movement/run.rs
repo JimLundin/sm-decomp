@@ -2,8 +2,9 @@ use crate::movement::rows::{BuildSpeed, Drift, FORWARD, Moves, SIDES, seen};
 use crate::movement::rules::{Gait, Limits, MovementRules};
 use crate::movement::tick::{MovementFrame, MovementTurn};
 use crate::movement::vertical::{Contact, Vertical};
+use crate::pose::Pose;
 use types::button::RUN;
-use types::{Buttons, Facing, Fixed, Parts, Side, World, ZERO, is_part_below};
+use types::{Buttons, Facing, Fixed, Parts, Radius, Side, World, ZERO, is_part_below};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Skid {
@@ -192,7 +193,7 @@ impl Run {
         &mut self,
         moves: Moves,
         StrideBasis { facing, vertical }: StrideBasis,
-        t: &MovementTurn<impl World>,
+        t: &MovementTurn<impl World, impl FnMut(Pose) -> Radius>,
     ) -> Stride {
         match moves {
             Moves::Build(run) => self.drift(run, facing, t),
@@ -238,7 +239,7 @@ impl Run {
         &mut self,
         running: super::rows::BuildSpeed,
         facing: Facing,
-        t: &MovementTurn<impl World>,
+        t: &MovementTurn<impl World, impl FnMut(Pose) -> Radius>,
     ) -> Stride {
         let steering = Steering {
             running,
@@ -315,7 +316,12 @@ impl Run {
         }
     }
 
-    fn brake(&mut self, drift: Drift, facing: Facing, t: &MovementTurn<impl World>) -> Stride {
+    fn brake(
+        &mut self,
+        drift: Drift,
+        facing: Facing,
+        t: &MovementTurn<impl World, impl FnMut(Pose) -> Radius>,
+    ) -> Stride {
         if self.speed >= t.rules.brake {
             self.speed -= t.rules.brake;
             Stride::SpeedWithDash

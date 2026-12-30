@@ -4,7 +4,6 @@ use player::movement::{ElevatorMotion, MovementCinematic};
 use player::pose::{ClipEnd, Pose, Sprite};
 use serde::{Deserialize, Serialize};
 use tilemap::{MotionRefusal, RoomWorld};
-use types::weapons::FiringDirection;
 use types::{Buttons, Item, Parity, Radius, Set};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -22,10 +21,7 @@ pub struct MovementInputs {
 
 impl MovementInputs {
     #[must_use]
-    pub fn frame(
-        self,
-        cannon_heading: &impl Fn(Pose) -> Option<FiringDirection>,
-    ) -> player::movement::MovementFrame<'_> {
+    pub fn frame(self) -> player::movement::MovementFrame {
         player::movement::MovementFrame {
             sprite_before_movement: self.sprite_before_movement,
             cinematic: self.cinematic,
@@ -39,18 +35,7 @@ impl MovementInputs {
             view_left: core::num::Wrapping(0),
             getaway_slowdown: player::movement::GetawaySlowdown::NONE,
             getaway_carry: types::ZERO,
-            cannon_heading,
         }
-    }
-}
-
-impl MovementInputs {
-    fn with_frame<Ran>(
-        self,
-        cannon_heading: impl Fn(Pose) -> Option<FiringDirection>,
-        run: impl FnOnce(&player::movement::MovementFrame<'_>) -> Ran,
-    ) -> Ran {
-        run(&self.frame(&cannon_heading))
     }
 }
 
@@ -84,21 +69,20 @@ pub(super) fn advance_scoped(
         )))?;
     let mut missing = None;
     check_elevator(current_pose, inputs.elevator)?;
-    let value = inputs.with_frame(
-        |pose| content.pose(pose).and_then(|entry| entry.cannon_heading),
-        |frame| {
-            step(
-                samus,
-                frame,
-                |pose| match content.radius(pose) {
-                    Some(radius) => radius,
-                    None => {
-                        missing = Some(pose);
-                        initial.radius
-                    }
-                },
-                Surroundings { world, rules },
-            )
+    let value = step(
+        samus,
+        &inputs.frame(),
+        |pose| match content.radius(pose) {
+            Some(radius) => radius,
+            None => {
+                missing = Some(pose);
+                initial.radius
+            }
+        },
+        Surroundings {
+            world,
+            rules,
+            content,
         },
     );
     if let Some(pose) = missing {
@@ -110,16 +94,21 @@ pub(super) fn advance_scoped(
 struct Surroundings<'a> {
     world: &'a RoomWorld<'a>,
     rules: &'a player::movement::MovementRules,
+    content: &'a MovementContent,
 }
 
 fn step(
     samus: &mut player::movement::Samus,
-    admitted: &player::movement::MovementFrame<'_>,
-    mut body: impl FnMut(Pose) -> Radius,
-    Surroundings { world, rules }: Surroundings<'_>,
+    admitted: &player::movement::MovementFrame,
+    body: impl FnMut(Pose) -> Radius,
+    Surroundings {
+        world,
+        rules,
+        content,
+    }: Surroundings<'_>,
 ) -> Result<player::movement::Outcome, player::movement::Unmoved<MotionRefusal>> {
     let moves = samus.moves(player::movement::MovementTurn::new(
-        admitted, &mut body, world, rules,
+        admitted, body, world, rules,
     ))?;
-    Ok(samus.react(moves, None)?)
+    Ok(samus.react(moves, None, |pose| content.cannon_heading(pose))?)
 }

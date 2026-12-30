@@ -3,15 +3,15 @@ mod domain;
 use collision::ProtectionFrames;
 pub use domain::{
     Axis, BeamSpeed, CannonClock, CannonInput, Clip, ClipEnding, ClipFrame, ClipId, ClipLibrary,
-    Contact, ContactRefusal, ContactResponse, Damage, DrawView, EXHAUST_POSITIONS, Event,
-    ExhaustAppearance, ExhaustFrame, ExhaustIntent, ExhaustPuff, ExhaustSlot, FixedPosition,
-    FlickerPhase, Frame, FrameHold, INTRO_PRESENTATIONS, Inheritance, IntroFightUpdate,
-    IntroPictures, IntroPresentation, MissileCandidate, MissileContent, MissileLaunch,
-    MissileRelease, MissileSelection, MissileSupply, MovementDistance, Muzzle, MuzzleAim,
-    MuzzleMotion, Offset, PictureId, PictureIntent, PictureIntents, PixelFraction, PowerBeam,
-    PowerClipId, PowerTrailId, Radius, RoomScreens, SamusCentre, ScreenCentre, ScreenOrigin,
-    ShootButton, ShootPress, ShotBody, ShotConsumption, ShotCooldown, ShotCount, ShotKind,
-    ShotSlot, ShotState, State, TrailAppearanceId, UpdateInput, WeaponContent, World,
+    Contact, ContactRefusal, ContactResponse, Damage, DrawView, EXHAUST_POSITIONS,
+    EncounterContact, Event, ExhaustAppearance, ExhaustFrame, ExhaustIntent, ExhaustPuff,
+    ExhaustSlot, FixedPosition, FlickerPhase, Frame, FrameHold, INTRO_PRESENTATIONS, Inheritance,
+    IntroFightUpdate, IntroPictures, IntroPresentation, MissileCandidate, MissileContent,
+    MissileLaunch, MissileRelease, MissileSelection, MissileSupply, MovementDistance, Muzzle,
+    MuzzleAim, MuzzleMotion, Offset, PictureId, PictureIntent, PictureIntents, PixelFraction,
+    PowerBeam, PowerClipId, PowerTrailId, Radius, RoomScreens, SamusCentre, ScreenCentre,
+    ScreenOrigin, ShootButton, ShootPress, ShotBody, ShotConsumption, ShotCooldown, ShotCount,
+    ShotKind, ShotSlot, ShotState, State, TrailAppearanceId, UpdateInput, WeaponContent, World,
     WrappingTimer,
 };
 use sound::{CueId, EffectOffer};

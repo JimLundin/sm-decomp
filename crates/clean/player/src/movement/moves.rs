@@ -11,9 +11,9 @@ use crate::movement::tick::MovementTurn;
 use crate::movement::touchdown::FloorResponse;
 use crate::movement::travel::{DirectionalTravels, TravelDistance, TravelKind, TravelledDistances};
 use crate::movement::vertical::{Course, VerticalTravel};
-use crate::pose::{Action, Body};
+use crate::pose::{Action, Body, Pose};
 use types::button::{JUMP, LEFT};
-use types::{Buttons, Facing, Fixed, Heading, Parts, Side, World, ZERO, px};
+use types::{Buttons, Facing, Fixed, Heading, Parts, Radius, Side, World, ZERO, px};
 
 pub(crate) struct MovesMade {
     pub start: Samus,
@@ -108,10 +108,10 @@ fn is_getaway_stopped(stop: Option<Stop>, actual: Heading, stored: Heading) -> b
 }
 
 impl Samus {
-    pub(crate) fn getaway_moves<W: World>(
+    pub(crate) fn getaway_moves<W: World, B: FnMut(Pose) -> Radius>(
         &mut self,
         side: Side,
-        t: &mut MovementTurn<W>,
+        t: &mut MovementTurn<W, B>,
     ) -> Result<MovesMade, Refused<W::Reason>> {
         let &start: &Self = self;
         let mut travelled = TravelledDistances::fresh();
@@ -156,10 +156,10 @@ impl Samus {
         self.vertical.stand();
     }
 
-    pub(crate) fn make_moves<W: World>(
+    pub(crate) fn make_moves<W: World, B: FnMut(Pose) -> Radius>(
         &mut self,
         situation: &Situation,
-        t: &mut MovementTurn<W>,
+        t: &mut MovementTurn<W, B>,
     ) -> Result<MovesMade, Refused<W::Reason>> {
         let &start: &Self = self;
         let mut travelled = TravelledDistances::fresh();
@@ -213,11 +213,11 @@ impl Samus {
         }
     }
 
-    fn move_as_posed<W: World>(
+    fn move_as_posed<W: World, B: FnMut(Pose) -> Radius>(
         &mut self,
         s: &Situation,
         travelled: &mut TravelledDistances,
-        t: &mut MovementTurn<W>,
+        t: &mut MovementTurn<W, B>,
     ) -> Result<PosedMovement, Refused<W::Reason>> {
         let moves = self.motion(s);
         let plan = HorizontalPlan {
@@ -251,11 +251,11 @@ impl Samus {
         })
     }
 
-    fn walk_as_posed<W: World>(
+    fn walk_as_posed<W: World, B: FnMut(Pose) -> Radius>(
         &mut self,
         HorizontalPlan { moves, doing }: HorizontalPlan,
         travelled: &mut TravelledDistances,
-        t: &mut MovementTurn<W>,
+        t: &mut MovementTurn<W, B>,
     ) -> Result<HorizontalMovement, Refused<W::Reason>> {
         let dash = self.run.dash_for_moves(moves, t.frame, t.rules);
         let stride = self.run.stride(
@@ -291,11 +291,11 @@ impl Samus {
         Ok(HorizontalMovement { stop, speed, dash })
     }
 
-    fn vertical_move<W: World>(
+    fn vertical_move<W: World, B: FnMut(Pose) -> Radius>(
         &mut self,
         motion: VerticalMove,
         travelled: &mut TravelledDistances,
-        t: &mut MovementTurn<W>,
+        t: &mut MovementTurn<W, B>,
     ) -> Result<VerticalContact, Refused<W::Reason>> {
         match motion.moves {
             Moves::Pushed(push) => {
@@ -332,11 +332,11 @@ impl Samus {
         }
     }
 
-    fn drop_after_push<W: World>(
+    fn drop_after_push<W: World, B: FnMut(Pose) -> Radius>(
         &mut self,
         amount: Fixed,
         travelled: &mut TravelledDistances,
-        t: &mut MovementTurn<W>,
+        t: &mut MovementTurn<W, B>,
     ) -> Result<Met, Refused<W::Reason>> {
         self.run.head(Side::of(self.pose.facing));
         let pull_speed = self.getaway_release_speed.unwrap_or(amount);
@@ -355,11 +355,11 @@ impl Samus {
         }
     }
 
-    fn vertical_step<W: World>(
+    fn vertical_step<W: World, B: FnMut(Pose) -> Radius>(
         &mut self,
         by: Fixed,
         travelled: &mut TravelledDistances,
-        t: &mut MovementTurn<W>,
+        t: &mut MovementTurn<W, B>,
     ) -> Result<Option<Stop>, Refused<W::Reason>> {
         let moved = self.move_vertical(by, t)?;
         travelled.record(TravelKind::Vertical, vertical_heading(by), moved.accepted);
@@ -378,9 +378,9 @@ impl Samus {
         }
     }
 
-    fn slope_checks<W: World>(
+    fn slope_checks<W: World, B: FnMut(Pose) -> Radius>(
         &mut self,
-        t: &mut MovementTurn<W>,
+        t: &mut MovementTurn<W, B>,
     ) -> Result<(), Refused<W::Reason>> {
         for edge in [Heading::Down, Heading::Up] {
             let from = self.bounds(t);
@@ -396,9 +396,9 @@ impl Samus {
         }
     }
 
-    fn near_wall<W: World>(
+    fn near_wall<W: World, B: FnMut(Pose) -> Radius>(
         &mut self,
-        t: &mut MovementTurn<W>,
+        t: &mut MovementTurn<W, B>,
     ) -> Result<WallTest, Refused<W::Reason>> {
         let frame = t.frame;
         let heading = if frame.pad.has_any(LEFT) {
@@ -416,11 +416,11 @@ impl Samus {
         }
     }
 
-    fn move_vertically<W: World>(
+    fn move_vertically<W: World, B: FnMut(Pose) -> Radius>(
         &mut self,
         motion: VerticalMove,
         travelled: &mut TravelledDistances,
-        t: &mut MovementTurn<W>,
+        t: &mut MovementTurn<W, B>,
     ) -> Result<VerticalContact, Refused<W::Reason>> {
         let footing = motion.footing;
         let Some(course) = self.moving_course(footing) else {
@@ -467,10 +467,10 @@ impl Samus {
         }
     }
 
-    fn move_vertical<W: World>(
+    fn move_vertical<W: World, B: FnMut(Pose) -> Radius>(
         &mut self,
         by: Fixed,
-        t: &mut MovementTurn<W>,
+        t: &mut MovementTurn<W, B>,
     ) -> Result<Moved, Refused<W::Reason>> {
         let from = self.bounds(t);
         let moved = t.probe_vertical(from.vertical(by, Probe::Move))?;
