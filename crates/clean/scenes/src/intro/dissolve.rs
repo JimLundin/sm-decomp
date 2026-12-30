@@ -107,7 +107,7 @@ impl Crossing {
             | IntroStage::SecondTuneLoads
             | IntroStage::SecondTune
             | IntroStage::OpeningDarkens
-            | IntroStage::PageOneMadeReady
+            | IntroStage::PageOneReady
             | IntroStage::PageOneLoads
             | IntroStage::PageOneBrightens
             | IntroStage::PageOneWaits
@@ -167,9 +167,7 @@ impl Crossing {
 
     const fn closes_encounter(self) -> Option<IntroEvent> {
         match self {
-            Self::OutOfFight => Some(IntroEvent::Flashback(
-                FlashbackRequest::HideFightSamusAndShots,
-            )),
+            Self::OutOfFight => Some(IntroEvent::Flashback(FlashbackRequest::HideFightActors)),
             Self::OutOfDiscovery => Some(IntroEvent::Discovery(DiscoveryRequest::FinishDiscovery)),
             Self::IntoFight
             | Self::IntoDiscovery

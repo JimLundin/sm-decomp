@@ -49,7 +49,7 @@ entries = ["RememberIntroPose", "FinishIntroControlTurn"]
 before = { pose = "StandLeft", radius = [5, 21], previous = [155, 0, 115, 0], last = "StandLeft", older = "StandLeft" }
 inputs = { kind = "Turn", phase = "Battle", entry_body = [5, 21], place = "StandLeft", choice = "StandLeft" }
 after = { previous = [155, 0, 115, 0], last = "StandLeft", older = "StandLeft" }
-output = { item_controls = "Ran", weapons = "CannonAndShots" }
+output = { item_controls = "Ran", weapons = "WithCannon" }
 
 [[vector]]
 id = "R-locked-stands"
@@ -140,7 +140,7 @@ entries = ["SampleIntroBody", "RememberIntroPose", "FinishIntroControlTurn"]
 before = { pose = "StandLeft", radius = [5, 21], previous = [376, 0, 147, 0], last = "StandLeft", older = "StandLeft" }
 inputs = { kind = "Turn", phase = "Approach", entry_body = [5, 21], choice = "LeftwardRun" }
 after = { radius = [5, 21], previous = [376, 0, 147, 0], last = "LeftwardRun", older = "StandLeft" }
-output = { item_controls = "Ran", weapons = "CannonAndShots" }
+output = { item_controls = "Ran", weapons = "WithCannon" }
 
 [[vector]]
 id = "C-released-turn"
@@ -149,7 +149,7 @@ entries = ["SampleIntroBody", "FinishIntroControlTurn"]
 before = { pose = "StandLeft", radius = [5, 21], last = "StandLeft", older = "StandLeft" }
 inputs = { kind = "Turn", phase = "Released", entry_body = [5, 19], choice = "FallLeft" }
 after = { radius = [5, 19], last = "FallLeft", older = "StandLeft" }
-output = { item_controls = "Ran", weapons = "CannonAndShots" }
+output = { item_controls = "Ran", weapons = "WithCannon" }
 
 [[vector]]
 id = "R-discovery-release-turn"
@@ -159,7 +159,7 @@ entries = ["SampleIntroBody", "RememberIntroPose", "FinishIntroControlTurn"]
 before = { pose = "LeftwardRun", radius = [5, 21], previous = [376, 0, 147, 0], last = "LeftwardRun", older = "StandLeft" }
 inputs = { kind = "Turn", phase = "Watch", entry_body = [5, 21] }
 after = { radius = [5, 21], previous = [376, 0, 147, 0], last = "LeftwardRun", older = "StandLeft" }
-output = { item_controls = "Ran", weapons = "CannonAndShots" }
+output = { item_controls = "Ran", weapons = "WithCannon" }
 
 [[vector]]
 id = "C-watch-samples-entry"
@@ -168,7 +168,7 @@ entries = ["SampleIntroBody", "FinishIntroControlTurn"]
 before = { pose = "LeftwardRun", radius = [5, 19], last = "LeftwardRun", older = "StandLeft" }
 inputs = { kind = "Turn", phase = "Watch", entry_body = [5, 21] }
 after = { radius = [5, 21], last = "LeftwardRun", older = "StandLeft" }
-output = { item_controls = "Ran", weapons = "CannonAndShots" }
+output = { item_controls = "Ran", weapons = "WithCannon" }
 
 [[vector]]
 id = "C-off-turn"
@@ -177,7 +177,7 @@ entries = ["SampleIntroBody", "FinishIntroControlTurn"]
 before = { pose = "StandLeft", radius = [5, 21] }
 inputs = { kind = "Turn", phase = "Off", entry_body = [5, 19] }
 after = { radius = [5, 19] }
-output = { item_controls = "Ran", weapons = "CannonAndShots" }
+output = { item_controls = "Ran", weapons = "WithCannon" }
 
 [[vector]]
 id = "C-locked-missing-body"

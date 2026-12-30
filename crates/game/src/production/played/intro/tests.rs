@@ -216,16 +216,14 @@ fn room_play_sees_the_start_and_the_last_visible_frame() {
     let frame_room = begin_frame(&mut out_of_fight, AdvancePress::None, &NONE_WAITS, script);
     assert_eq!(frame_room.state().dissolve, 0);
     assert_eq!(frame_room.state().fight, FightVisibility::InFront);
-    assert_eq!(
-        frame_room.requests(),
-        [FlashbackRequest::HideFightSamusAndShots]
-    );
+    assert_eq!(frame_room.requests(), [FlashbackRequest::HideFightActors]);
     let report = frame_room.finish(EncounterReplies::QUIET);
     assert_eq!(out_of_fight.fight, FightVisibility::Hidden);
     assert_ne!(
-        report.events.iter().position(
-            |event| event == &IntroEvent::Flashback(FlashbackRequest::HideFightSamusAndShots)
-        ),
+        report
+            .events
+            .iter()
+            .position(|event| event == &IntroEvent::Flashback(FlashbackRequest::HideFightActors)),
         None,
         "the finished room must report hiding the fight"
     );

@@ -718,7 +718,7 @@ impl Encounter {
     const fn request(self) -> FlashbackRequest {
         match self {
             Self::Start => FlashbackRequest::StartZebesFight,
-            Self::End => FlashbackRequest::HideFightSamusAndShots,
+            Self::End => FlashbackRequest::HideFightActors,
         }
     }
 }

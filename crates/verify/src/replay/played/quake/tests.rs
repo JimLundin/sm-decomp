@@ -19,7 +19,7 @@ fn a_kind_code_names_its_reach_size_and_direction_and_none_past_the_36() {
     assert_eq!(kind(0).unwrap().reach, QuakeReach::Front);
     assert_eq!(kind(0).unwrap().direction, QuakeDirection::Sideways);
     assert_eq!(kind(0x0A).unwrap().reach, QuakeReach::Scenery);
-    assert_eq!(kind(0x0A).unwrap().direction, QuakeDirection::UpAndDown);
+    assert_eq!(kind(0x0A).unwrap().direction, QuakeDirection::Vertical);
     assert_eq!(
         kind(0x24).err(),
         Some(super::Outcome::Unsupported {

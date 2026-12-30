@@ -832,9 +832,9 @@ fn program_rows(
 #[test]
 fn block_programs_keep_the_authored_cue_and_occasion_in_place_order() {
     let crumble = EffectOffer::usual(CueId::BlockCrumbles);
-    let speed = EffectOffer::usual(CueId::BlockBreaksOnContact);
+    let speed = EffectOffer::usual(CueId::BlockBreaks);
     let super_missile = EffectOffer::new(CueId::BlockCrumbles, EffectOccasion::SuperMissileBlock);
-    let bomb_contact = EffectOffer::new(CueId::BlockBreaksOnContact, EffectOccasion::BombBlock);
+    let bomb_contact = EffectOffer::new(CueId::BlockBreaks, EffectOccasion::BombBlock);
     let bomb_break = EffectOffer::new(CueId::BlockCrumbles, EffectOccasion::BombBlock);
     let rows = program_rows(crumble, speed, super_missile, [bomb_contact, bomb_break]);
     let mut state = State {

@@ -152,8 +152,8 @@ impl ShotBody {
 pub fn update_spacing(cooldown: &mut ShotCooldown, mode: UpdateMode, clock: CannonClock) {
     match (mode, clock) {
         (UpdateMode::ShotsOnly, _) => (),
-        (UpdateMode::CannonAndShots, CannonClock::Running) => cooldown.run_down_cooldown(),
-        (UpdateMode::CannonAndShots, CannonClock::Stopped) => cooldown.hold(FROZEN_HOLD),
+        (UpdateMode::WithCannon, CannonClock::Running) => cooldown.run_down_cooldown(),
+        (UpdateMode::WithCannon, CannonClock::Stopped) => cooldown.hold(FROZEN_HOLD),
     }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -812,10 +812,8 @@ impl<W: World> UpdatePass<'_, W> {
         update_spacing(&mut state.cooldown, mode, clock);
         match (mode, clock) {
             (UpdateMode::ShotsOnly, _) => self.update_slots(state),
-            (UpdateMode::CannonAndShots, CannonClock::Running) => {
-                self.launch_update(state, release)
-            }
-            (UpdateMode::CannonAndShots, CannonClock::Stopped) => Ok(()),
+            (UpdateMode::WithCannon, CannonClock::Running) => self.launch_update(state, release),
+            (UpdateMode::WithCannon, CannonClock::Stopped) => Ok(()),
         }
     }
 
@@ -1147,7 +1145,7 @@ pub fn space_discovery_release(state: &mut State) -> SpacedWeaponsTurn {
     let prior_cooldown = state.cooldown;
     update_spacing(
         &mut state.cooldown,
-        UpdateMode::CannonAndShots,
+        UpdateMode::WithCannon,
         CannonClock::Running,
     );
     SpacedWeaponsTurn { prior_cooldown }

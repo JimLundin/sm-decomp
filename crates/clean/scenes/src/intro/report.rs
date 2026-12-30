@@ -24,7 +24,7 @@ pub const RETURNED_EQUIPMENT: EquipmentChange = EquipmentChange {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum FlashbackRequest {
     StartZebesFight,
-    HideFightSamusAndShots,
+    HideFightActors,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

@@ -365,7 +365,7 @@ $DD61 routes item 3 to beam outside ball paths; item 5 can use beam when run is 
 Item icon selection alone does not decide the input. Unsupported selection producers or caller
 paths are harness defects until their boundary is proved. Poses 0/9B and PRE $E713 run
 ShotsOnly; PRE $E8CD and its aliases run neither cannon nor shots. Do not map a no-update
-handler to CannonAndShots merely from the time-stopped flag. Room/elevator reset is the actual
+handler to WithCannon merely from the time-stopped flag. Room/elevator reset is the actual
 R1 event ($82:E4A9 or $A3:9548), not inferred solely from the DoorLoading state.
 
 C1 normal-box eligibility also requires enabled enemy processing ($0E4C), no interaction

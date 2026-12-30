@@ -46,7 +46,7 @@ pub enum CueId {
     RidleyGetaway,
     WarningStroke,
     BlockCrumbles,
-    BlockBreaksOnContact,
+    BlockBreaks,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]

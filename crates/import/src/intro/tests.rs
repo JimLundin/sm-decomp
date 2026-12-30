@@ -186,7 +186,7 @@ fn the_scripts_are_read_from_their_lists() {
                 shows: Shows::Nothing,
                 hold: Frames::new(1).unwrap()
             },
-            Step::Signal(Signal::WaitForPressThenFight),
+            Step::Signal(Signal::PressThenFight),
             Step::End,
         ]
     );

@@ -80,7 +80,7 @@ fn known_kind(code: u16) -> Result<QuakeKind, Outcome> {
     };
     let direction = match code % SIZE_STEP {
         0 => QuakeDirection::Sideways,
-        1 => QuakeDirection::UpAndDown,
+        1 => QuakeDirection::Vertical,
         _ => QuakeDirection::Diagonal,
     };
     let pixels = match code % REACH_STEP / SIZE_STEP {

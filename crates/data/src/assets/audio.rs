@@ -205,7 +205,7 @@ pub const fn cue_name(cue: CueId) -> &'static str {
         CueId::RidleyGetaway => "RidleyGetaway",
         CueId::WarningStroke => "WarningStroke",
         CueId::BlockCrumbles => "BlockCrumbles",
-        CueId::BlockBreaksOnContact => "BlockBreaksOnContact",
+        CueId::BlockBreaks => "BlockBreaksOnContact",
     }
 }
 

@@ -19,7 +19,7 @@ pub enum IntroStage {
     SecondTuneLoads,
     SecondTune,
     OpeningDarkens,
-    PageOneMadeReady,
+    PageOneReady,
     PageOneLoads,
     PageOneBrightens,
     PageOneWaits,
@@ -72,7 +72,7 @@ impl IntroStage {
             | Self::SecondTuneLoads
             | Self::SecondTune
             | Self::OpeningDarkens
-            | Self::PageOneMadeReady
+            | Self::PageOneReady
             | Self::PageOneLoads
             | Self::PageOneBrightens
             | Self::PageOneWaits
@@ -310,7 +310,7 @@ pub enum Signal {
     WaitForDelivery,
     WaitForExamination,
     WaitForPress,
-    WaitForPressThenFight,
+    PressThenFight,
     WaitForDiscovery,
     CaretBlinks,
     Finish,

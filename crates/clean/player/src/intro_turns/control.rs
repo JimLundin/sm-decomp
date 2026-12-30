@@ -18,7 +18,7 @@ impl ControlTurn {
         match lock {
             EntryLock::Unlocked => Self {
                 item_controls: ItemControls::Ran,
-                weapons: UpdateMode::CannonAndShots,
+                weapons: UpdateMode::WithCannon,
             },
             EntryLock::Locked => Self {
                 item_controls: ItemControls::Skipped,

@@ -127,7 +127,7 @@ combination, including zero damage and holds.
 Cells: hold, picture, radius, trail appearance
 
 
-Frame inputs also give update mode `CannonAndShots` or `ShotsOnly`, the cannon clock, `shoot`,
+Frame inputs also give update mode `WithCannon` or `ShotsOnly`, the cannon clock, `shoot`,
 `new_press`, `previous_new_press`, the current and previous muzzle descriptors, `muzzle_motion`,
 `pending_aim`, her centre, left/right/up/down movement distances as whole and fractional words,
 camera position and camera vertical fractional speed. Vector and scoped replay inputs record
@@ -175,13 +175,13 @@ pending aim after W1, even when no shot was attempted or available. Movement's l
  neither updates W1 nor performs this clear. An available attempt consumes pending aim
 at `CannonOrigin` before the interval clear.
 
-In CannonAndShots, cooldown changes before firing. Firing happens before existing and newly spawned shots update.
+In WithCannon, cooldown changes before firing. Firing happens before existing and newly spawned shots update.
 Slots update from last to first, so W2 sees their contacts in that order. A newly fired shot has
 both its muzzle contact and its first flight/clip update in the same frame. C1/B8 consumption
 after that update is visible at this frame's cut and removes it on the next weapons update.
 A trail reports the position and appearance before motion; contact precedes the clip change;
 the view check follows flight/contact and precedes the clip change. Time stopped changes cooldown
-as below but suspends firing and all shot motion/clip updates in CannonAndShots. ShotsOnly
+as below but suspends firing and all shot motion/clip updates in WithCannon. ShotsOnly
 updates existing shots regardless of time_stopped and leaves cooldown unchanged: when she faces
 the player or an elevator carries her, her cannon is inactive but shots already in the room move.
 
@@ -199,10 +199,10 @@ mode update. Their helper observation operations do not prescribe public model f
 - summary: Waiting between power-beam shots.
 - params: frozen hold 32 updates; pressed spacing 15; held spacing 25.
 - switch: Fixed
-- CannonAndShots and time stopped → cooldown becomes 32 [W-cool-frozen].
+- WithCannon and time stopped → cooldown becomes 32 [W-cool-frozen].
 - ShotsOnly → retain cooldown, do not fire; update existing shots even when time stopped [W-shots-only, W-whole-frozen-shots-only].
-- CannonAndShots and time running and signed cooldown positive → cooldown decreases by one [W-cool-positive].
-- CannonAndShots and time running and signed cooldown nonpositive → cooldown becomes zero [W-cool-negative].
+- WithCannon and time running and signed cooldown positive → cooldown decreases by one [W-cool-positive].
+- WithCannon and time running and signed cooldown nonpositive → cooldown becomes zero [W-cool-negative].
 - The [Discovery release](../samus/samus-intro-turns.md#order-that-matters) reaches the cinematic
   weapons turn with time running and cannon and shots active → advance cooldown at the start
   of that opportunity. The HUD can then run its
@@ -397,7 +397,7 @@ in screens as written by the caller, separately from the room grid width in cell
 intro fight this screen width is zero. A width test that skips contact still permits movement.
 In the admitted contact case, World owns the aliasing and reactions to shots.
 
-The intro opens a work beat, and the caller selects CannonAndShots or ShotsOnly on entry. The
+The intro opens a work beat, and the caller selects WithCannon or ShotsOnly on entry. The
 demo's final facing-left action changes the choice for the following beat. Its action beat
 finishes the current cannon interval. The encounter reads flying ordinary missile candidates
 after the weapons update and reports the identity of the missile it hits. Apply that report
@@ -433,7 +433,7 @@ Cells: x offset, y offset, hold, picture
 - summary: A fresh shoot press spends one selected ordinary missile when the cannon is ready.
 - params: five shot slots, cooldown reservation 1 update, shot spacing 10 updates, incoming-shot protection 20 updates.
 - switch: Fixed
-- CannonAndShots with time running, ordinary missile eligible and selected, fresh shoot now or previously, signed `word(count - 5)` negative, low cooled cooldown zero → reserve cooldown 1 and attempt to shoot using the first zero-damage slot in ascending order [W-missile-press, W-missile-prior, W-missile-last-ammo].
+- WithCannon with time running, ordinary missile eligible and selected, fresh shoot now or previously, signed `word(count - 5)` negative, low cooled cooldown zero → reserve cooldown 1 and attempt to shoot using the first zero-damage slot in ascending order [W-missile-press, W-missile-prior, W-missile-last-ammo].
 - attempt with zero ammo, no zero-damage slot or unavailable muzzle → keep count and ammo, reserve the cooldown without making a shot [W-missile-empty, W-missile-no-slot, W-missile-no-origin].
 - ready attempt with ammo, an available slot and a valid muzzle → create the leftward missile at CannonOrigin with zero fractions, pending launch, imported damage and first radius. Prime its flight clip with hold 1 and its trail with countdown 4. Increase count by one wrapping, set cooldown 10, report ammo debit and protection. The cinematic emits no firing sound [W-missile-press, W-missile-prior, W-missile-last-ammo].
 - successful release with final ammo or automatic cancellation → report clear selection and automatic cancellation [W-missile-last-ammo, W-missile-cancel].

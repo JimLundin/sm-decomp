@@ -307,7 +307,7 @@ const fn centre(x: u16) -> projectiles::SamusCentre {
 }
 
 fn firing(cannon: projectiles::CannonInput) -> projectiles::UpdateInput {
-    update(types::weapons::UpdateMode::CannonAndShots, cannon)
+    update(types::weapons::UpdateMode::WithCannon, cannon)
 }
 
 fn world() -> QuietBeamWorld {

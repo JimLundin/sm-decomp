@@ -381,7 +381,7 @@ pub(super) fn contact(state: &mut projectiles::State, opportunity: DoorOpportuni
 }
 
 fn is_launching(input: &projectiles::UpdateInput) -> bool {
-    input.mode == types::weapons::UpdateMode::CannonAndShots
+    input.mode == types::weapons::UpdateMode::WithCannon
         && input.clock.is_running()
         && input.cannon.is_firing()
 }

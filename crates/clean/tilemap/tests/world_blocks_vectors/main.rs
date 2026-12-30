@@ -962,7 +962,7 @@ fn sample_offer(row: &SoundRow) -> EffectOffer {
                 CueId::BlockCrumbles,
                 EffectOccasion::SuperMissileBlock,
             )),
-            ("Shatter", 5) => Some(EffectOffer::usual(CueId::BlockBreaksOnContact)),
+            ("Shatter", 5) => Some(EffectOffer::usual(CueId::BlockBreaks)),
             _ => None,
         },
     )

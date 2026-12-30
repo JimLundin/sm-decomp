@@ -254,8 +254,8 @@ trigger conditions and how they select among cues.
 | [Appearance](../samus/samus-passage-spin.md#passagespinrestart), spin resumes after passage release | `PlainSpin`, `SpaceJump`, `ScrewAttack` | Action | PassageSpinRestart, 9 each |
 | [Blackout](../screens/screens-blackout.md#departurehandoff), save completes | `SamusSilence`, `BackgroundSilence`, `ContactSilence` in order | Action, Ambient, Contact | Usual, 15 for the first two. Blackout, 15 for ContactSilence |
 | [Block scripts](../world/world-blocks.md#sounds), crumbling a crumble, shot or power-bomb block | `BlockCrumbles` | Ambient | Usual, 1 |
-| Block scripts, speed-block contact | `BlockBreaksOnContact` | Ambient | Usual, 1 |
-| Block scripts, the bomb block's contact or break signal | `BlockBreaksOnContact`, `BlockCrumbles`, respectively | Ambient | BombBlock, 3 each |
+| Block scripts, speed-block contact | `BlockBreaks` | Ambient | Usual, 1 |
+| Block scripts, the bomb block's contact or break signal | `BlockBreaks`, `BlockCrumbles`, respectively | Ambient | BombBlock, 3 each |
 | Block scripts, super missile block breaks | `BlockCrumbles` | Ambient | SuperMissileBlock, 6 |
 
 `MenuCursor` can occur twice on one file-select opportunity. Options can move the cursor

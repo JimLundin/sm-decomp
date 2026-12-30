@@ -24,7 +24,7 @@
 #   glows, a list of [column, row, the set it takes next, frames left]; click, the click turn;
 #   level, 0 to 15; screen, "Blanked" or "Shown"; count, the fade's count. The opening's and page
 #   1's stages: "Begins", "OpeningLoads", "OpeningBrightens", "OpeningPause", "FirstTune",
-#   "SecondTuneLoads", "SecondTune", "OpeningDarkens", "PageOneMadeReady", "PageOneLoads",
+#   "SecondTuneLoads", "SecondTune", "OpeningDarkens", "PageOneReady", "PageOneLoads",
 #   "PageOneBrightens", "PageOneWaits". The flashback stages are "IntoFight", "Fight",
 #   "PageTwoPending", "OutOfFight" and "PageTwoWaits". `fight` reads `Hidden` or `InFront`.
 # - inputs (optional): press, `None` or `Any` (default `None`); track_waits, `Ready` or
@@ -43,7 +43,7 @@
 #   letters typed as [{ letter, column, row }]; clicks, the number of clicks asked; text_clear,
 #   "Cleared" or "Kept"; caret, "Shown" or "Hidden"; equipment, its loan or return;
 #   music, the ordered offers with change, delay in services and admission.
-#   encounter, "start" for StartZebesFight or "end" for HideFightSamusAndShots;
+#   encounter, "start" for StartZebesFight or "end" for HideFightActors;
 #   picture, "blend", "fight" or "text"; fight_lights, "Begin"; text_updates,
 #   "Paused" or "Resumed".
 #   gone (optional): the parts no longer there.
@@ -583,14 +583,14 @@ id = "R-darken-last"
 source = "recorded"
 entries = ["SlowFade", "OpeningUnfolds"]
 before = { stage = "OpeningDarkens", level = 1, screen = "Shown", count = 1 }
-after = { stage = "PageOneMadeReady", level = 0, screen = "Blanked", count = 0 }
+after = { stage = "PageOneReady", level = 0, screen = "Blanked", count = 0 }
 
 [[vector]]
 id = "C-darken-at-zero"
 source = "constructed"
 entries = ["SlowFade", "OpeningUnfolds"]
 before = { stage = "OpeningDarkens", level = 0, screen = "Shown", count = 1 }
-after = { stage = "PageOneMadeReady", level = 0, screen = "Shown", count = 0 }
+after = { stage = "PageOneReady", level = 0, screen = "Shown", count = 0 }
 
 # Page 1.
 
@@ -598,7 +598,7 @@ after = { stage = "PageOneMadeReady", level = 0, screen = "Shown", count = 0 }
 id = "R-page1-ready"
 source = "recorded"
 entries = ["PageOneIsMadeReady", "ScriptSteps"]
-before = { stage = "PageOneMadeReady", level = 0, screen = "Blanked" }
+before = { stage = "PageOneReady", level = 0, screen = "Blanked" }
 inputs = { scene = { caret_home = [8, 24], scripts = { eyes = [{ Show = { shows = { Image = "o" }, hold = 128 } }, { Show = { shows = { Image = "h" }, hold = 10 } }], caret_steady = [{ Show = { shows = { Image = "caret" }, hold = 5 } }, { Goto = 0 }] } } }
 after = { stage = "PageOneLoads", dissolve = 127, height = 8, level = 0, screen = "Blanked", eyes = { script = "Blinking", step = { On = 0 }, hold = 128 }, caret = { x = 8, y = 24, script = "Steady", step = { On = 0 }, hold = 5 } }
 output = { text_clear = "Cleared", music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Set = "intro_pages" }, delay = 8, admission = "DropAtSeven" }, { change = { Track = "pages_theme" }, delay = 14, admission = "KeepAtSeven" }], caret = "Shown" }
@@ -642,7 +642,7 @@ id = "R-page1-end"
 source = "recorded"
 entries = ["ScriptSteps", "PageEnds", "CaretBlinks", "LetterGlows"]
 before = { stage = "Text", dissolve = 127, height = 8, page = { script = "One", step = { On = 2 }, hold = 1 }, eyes = { script = "Blinking", step = { On = 0 }, hold = 22 }, caret = { x = 8, y = 136, script = "Steady", step = { On = 0 }, hold = 3 }, glows = [[22, 16, 3, 1], [23, 16, 2, 1], [24, 16, 1, 1]] }
-inputs = { scene = { scripts = { page1 = [{ Show = { shows = "Nothing", hold = 1 } }, { Show = { shows = { Text = { glyph = "X", at = { column = 23, row = 16 } } }, hold = 5 } }, { Show = { shows = { Text = { glyph = "Y", at = { column = 24, row = 16 } } }, hold = 5 } }, { Signal = "WaitForPressThenFight" }, "End"], eyes = [{ Show = { shows = { Image = "o" }, hold = 128 } }], caret_steady = [{ Show = { shows = { Image = "caret" }, hold = 5 } }, { Goto = 0 }] } } }
+inputs = { scene = { scripts = { page1 = [{ Show = { shows = "Nothing", hold = 1 } }, { Show = { shows = { Text = { glyph = "X", at = { column = 23, row = 16 } } }, hold = 5 } }, { Show = { shows = { Text = { glyph = "Y", at = { column = 24, row = 16 } } }, hold = 5 } }, { Signal = "PressThenFight" }, "End"], eyes = [{ Show = { shows = { Image = "o" }, hold = 128 } }], caret_steady = [{ Show = { shows = { Image = "caret" }, hold = 5 } }, { Goto = 0 }] } } }
 after = { stage = "PageOneWaits", dissolve = 127, height = 8, eyes = { step = { On = 0 }, hold = 21 }, caret = { x = 8, y = 136, script = "Blinking", step = { Before = 0 }, hold = 1 }, click = "Off", glows = [[23, 16, 3, 5], [24, 16, 2, 5]] }
 gone = ["page"]
 

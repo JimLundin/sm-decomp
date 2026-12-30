@@ -326,14 +326,15 @@ fn samus_takes_her_last_room_step_before_the_hide_lands() {
     let scene = scene();
     let mut state = at(IntroStage::OutOfFight, 1);
     let frame = begin_frame(&mut state, AdvancePress::None, &NONE_WAITS, script(&scene));
-    assert_eq!(requests(&frame), [FlashbackRequest::HideFightSamusAndShots]);
+    assert_eq!(requests(&frame), [FlashbackRequest::HideFightActors]);
     assert_eq!(frame.state().fight, FightVisibility::InFront);
     let report = frame.finish(EncounterReplies::QUIET);
     assert_eq!(state.fight, FightVisibility::Hidden);
     assert_ne!(
-        report.events.iter().position(
-            |seen| seen == &IntroEvent::Flashback(FlashbackRequest::HideFightSamusAndShots)
-        ),
+        report
+            .events
+            .iter()
+            .position(|seen| seen == &IntroEvent::Flashback(FlashbackRequest::HideFightActors)),
         None
     );
 }
