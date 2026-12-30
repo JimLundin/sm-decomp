@@ -2295,14 +2295,14 @@ name = "station-stalled-cut-finishes"
 rule = "screens-explosion/SceneStartsDark"
 responsibility = "explosion"
 file = "crates/game/src/production/played/explosion.rs"
-before = "Cut::Unfinished => (FrameAdvance::Unfinished, 0),"
-after = '''Cut::Unfinished => (
-                FrameAdvance::Finished {
+before = "Cut::Unfinished => CutWork::UNFINISHED,"
+after = '''Cut::Unfinished => CutWork {
+                advance: FrameAdvance::Finished {
                     completed: CompletedFrames::ONE,
                     music: &sound::MusicRequestState::POWER_ON.reply(),
                 },
-                1,
-            ),'''
+                frames: 1,
+            },'''
 case = "explosion/dark-light-and-draws"
 
 # Guards the departure's random draw (screens-departure CinematicRandomDraws): the game advances
@@ -2730,10 +2730,10 @@ case = "any-fly-to-ceres/0-802"
 name = "sprite-budget-flight-table-shrinks"
 responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
-before = "let finished = scene.step(&mut state, music);"
+before = "let finished = scene.step(&mut state, flight_music(work)?);"
 after = '''let mut reduced = scene.clone();
             reduced.sprite_budget.slots = render::budget::TableSize::new(64).unwrap_or(scene.sprite_budget.slots);
-            let finished = reduced.step(&mut state, music);'''
+            let finished = reduced.step(&mut state, flight_music(work)?);'''
 case = "any-fly-to-ceres/0-802"
 
 [[fault]]
