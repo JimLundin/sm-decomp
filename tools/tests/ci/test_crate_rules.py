@@ -6,6 +6,7 @@ import pytest
 from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.core.ci.crate_rules import (
+    LEGACY_DETAIL,
     catalogue_findings,
     fault_findings,
     source_findings,
@@ -100,6 +101,22 @@ def lines(text: str, source_name: str) -> Iterator[int]:
         (Sample(name="her_field"), HER),
         ("fn f(her: u8) {}", HER),
         ("const PAD_BELOW_HER: u8 = 0;", HER),
+        (
+            Sample(name="serde_rename_type"),
+            "legacy name (no serde rename or alias)",
+        ),
+        (
+            Sample(name="serde_rename_field"),
+            "legacy name (no serde rename or alias)",
+        ),
+        (
+            Sample(name="serde_alias_variant"),
+            "legacy name (no serde rename or alias)",
+        ),
+        (
+            Sample(name="serde_rename_deserialize"),
+            "legacy name (no serde rename or alias)",
+        ),
     )),
 )
 def test_each_rule_finds_its_form(code: str | Sample, rule: str) -> None:
@@ -127,11 +144,25 @@ def test_each_rule_finds_its_form(code: str | Sample, rule: str) -> None:
         Sample(name="her_inside_words"),
         Sample(name="her_inside_names"),
         Sample(name="her_in_text"),
+        Sample(name="serde_rename_all"),
+        Sample(name="other_rename"),
+        Sample(name="serde_rename_in_text"),
     )),
 )
 def test_the_neighbours_of_each_form_pass(code: str | Sample) -> None:
     text = rust_text(code)
     assert FrozenList(rules(text)) == FrozenList()
+
+
+def test_legacy_names_say_how_to_fix_them() -> None:
+    code = sample("serde_rename_lines")
+    found = source_findings(FrozenOrderedDict(((GAME, code),)))
+    assert FrozenList((issue.line, issue.detail) for issue in found) == (
+        (2, LEGACY_DETAIL),
+    )
+    assert LEGACY_DETAIL.endswith(
+        "fix: rename the data to the Rust name, or drop the field"
+    )
 
 
 def test_rules_keep_to_their_crates() -> None:
@@ -436,7 +467,7 @@ def test_asset_rule_skips_test_files_and_other_crates() -> None:
         Sample(name="bool_flag"),
         "fn sample() { let flags = [true, false]; }",
         "fn sample() { let _: [bool; 4] = ready(); }",
-        '#[serde(rename = "pose", from /* wire */ = r#"Vec<bool>"#)] enum Pose { Hidden }',
+        Sample(name="serde_wire_from"),
         '#[cfg_attr(test, serde(try_from = "core :: primitive :: bool"))] struct Pose;',
         'fn sample() { Observation::encoded("state", &u8::from(detected())); }',
         'fn sample() { compare::Observation::unframed("state", &(detected() as i16)); }',
@@ -456,7 +487,7 @@ def test_named_cases_find_explicit_storage_and_wire_adapters(
 def test_named_cases_allow_predicates_named_wires_and_hardware_words() -> None:
     code = r"""
         enum Publication { Held, Visible }
-        #[serde(try_from = "u16", rename = "bool")]
+        #[serde(try_from = "u16", expecting = "bool")]
         struct Reading { mask: u16, publication: Publication }
         fn record(value: u16) {
             Observation::encoded("frame", &Publication::Visible);

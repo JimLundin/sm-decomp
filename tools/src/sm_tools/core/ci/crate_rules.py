@@ -87,6 +87,11 @@ ADDRESS: Final = re.compile(f"(?:{ADDRESS_FORMS}){END}")
 ROUTINE: Final = re.compile(rf"(?<!\w)(?:func|sub|loc)_{H}{{2}}_?{H}{{4}}{END}")
 DEBUG: Final = re.compile(r"(?<!\{)(?:\{\{)*\{[^{}]*:[^{}]*\?\}")
 COLOUR_DETAIL: Final = "use render::Colour for asset colours"
+LEGACY_NAMES: Final = FrozenOrderedSet(("rename", "alias"))
+LEGACY_DETAIL: Final = (
+    "this keeps a legacy data name;"
+    " fix: rename the data to the Rust name, or drop the field"
+)
 HEX: Final = re.compile(r"0x(?P<digits>[0-9A-Fa-f_]*)")
 
 
@@ -249,6 +254,22 @@ def expect(node: Node) -> bool:
             return False
 
 
+def legacy_name(node: Node) -> bool:
+    match node.named_children:
+        case [Node(type="attribute", named_children=[path, arguments, *_]), *_]:
+            return (
+                node.type in ATTRIBUTES
+                and spelling(path) == "serde"
+                and any(
+                    child.type == "identifier"
+                    and spelling(child) in LEGACY_NAMES
+                    for child in arguments.children
+                )
+            )
+        case _:
+            return False
+
+
 def crate_of(git_name: str) -> str:
     match PurePosixPath(git_name).parts:
         case ("crates", "clean", crate, *_):
@@ -269,6 +290,7 @@ class Kind(Enum):
     WRAM = auto()
     COLOUR = auto()
     NAMED_CASE = auto()
+    LEGACY_NAME = auto()
 
 
 class CrateScope(Enum):
@@ -340,6 +362,12 @@ RULES: Final = FrozenList((
         crates=CrateScope.ALL,
         owners=NONE,
     ),
+    Rule(
+        name="legacy name (no serde rename or alias)",
+        kind=Kind.LEGACY_NAME,
+        crates=CrateScope.ALL,
+        owners=NONE,
+    ),
 ))
 
 
@@ -363,6 +391,8 @@ def detail(kind: Kind, *, node: Node) -> str | None:
             return COLOUR_DETAIL if colour(node) else None
         case Kind.NAMED_CASE:
             return named_cases.rust_finding(node)
+        case Kind.LEGACY_NAME:
+            return LEGACY_DETAIL if legacy_name(node) else None
         case _:
             assert_never(kind)
     return first_line(node) if found else None
