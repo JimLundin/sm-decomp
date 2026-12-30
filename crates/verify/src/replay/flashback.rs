@@ -238,9 +238,9 @@ fn an_observed_actor_turn_survives_a_held_input_clock() -> Result<(), Outcome> {
 }
 
 #[cfg(test)]
-const fn first_hold<F: types::program::Family>(
-    steps: &mut [types::program::Step<F>],
-) -> Option<&mut F::Hold> {
+const fn first_hold(
+    steps: &mut [types::program::Step<types::program::clip::Clip<scenes::flashback::ClipImage>>],
+) -> Option<&mut types::program::Frames> {
     use types::program::Step;
     match steps.first_mut() {
         Some(Step::Show { hold, .. }) => Some(hold),
