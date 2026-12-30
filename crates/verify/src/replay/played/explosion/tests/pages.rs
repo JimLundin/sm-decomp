@@ -89,7 +89,7 @@ impl StandalonePages {
 fn check_handoff_vram(standalone: &Production, departure: &Production) {
     let setup = standalone.video().unwrap().memory.vram.as_slice();
     assert!(
-        setup.eq(departure.video().unwrap().memory.vram.as_slice()),
+        setup == departure.video().unwrap().memory.vram.as_slice(),
         "the standalone seed and Station handoff publish the same Zebes VRAM"
     );
 }
@@ -345,7 +345,8 @@ fn check_departure_page(
             vram.iter()
                 .take(0x4000)
                 .map(|word| word.to_le_bytes()[1])
-                .eq(plane_tiles.bytes.iter().copied()),
+                .collect::<Vec<_>>()
+                == plane_tiles.bytes,
             "the flash keeps the original affine pixels"
         );
     }
