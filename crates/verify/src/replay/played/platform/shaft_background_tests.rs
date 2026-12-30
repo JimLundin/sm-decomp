@@ -16,7 +16,7 @@ use game::production::played::{ShaftBackground, room_video::RoomVideo};
 use game::state::video::Video;
 use oracle_record::FrameRecord;
 use rooms::doors::Door;
-use rooms::doors::{Doors, Passage, Phase, WorkFrames};
+use rooms::doors::{ArrivingFrames, Doors, Passage, Phase};
 use std::ops::BitXorAssign;
 use std::path::Path;
 use types::DoorwayId;
@@ -89,7 +89,7 @@ fn fetching_doors() -> Doors {
     Doors::Passing(Passage {
         phase: Phase::Arriving {
             placed: rooms::doors::ArrivalPlacement::Placed,
-            n: WorkFrames::HIGHEST,
+            n: ArrivingFrames::HIGHEST,
         },
         door: Door {
             doorway: DoorwayId(0),
@@ -280,11 +280,22 @@ fn other_tile_bank(registers: game::state::video::Registers) -> game::state::vid
     }
 }
 
+fn recommit(room: &mut RoomVideo, committed: game::state::video::Registers) {
+    let video = std::mem::take(&mut room.video);
+    room.restore_video(Box::new(game::state::video::Video {
+        committed,
+        ..*video
+    }));
+}
+
 fn disturb_unread(room: &mut RoomVideo, sample: &mut FrameRecord) {
-    room.video.committed = other_tile_bank(mapped_back(
-        room.video.committed,
-        game::state::video::TilemapBase(0),
-    ));
+    recommit(
+        room,
+        other_tile_bank(mapped_back(
+            room.video.committed,
+            game::state::video::TilemapBase(0),
+        )),
+    );
     flip_word(&mut room.video.memory.vram, 0x5fff, u16::MAX);
     flip_word(&mut room.video.memory.vram, 0x4bff, u16::MAX);
     let buffer = usize::try_from(source::BG_TILEMAP_BUFFER.offset).unwrap();
@@ -314,12 +325,12 @@ fn difference(cut: u64, field: &str) -> Result<(), Outcome> {
 
 fn check_wrong_layers(room: &RoomVideo, sample: &FrameRecord) {
     let mut wrong_map = room.clone();
-    wrong_map.video.committed = mapped_back(
-        wrong_map.video.committed,
-        game::state::video::TilemapBase(0),
+    recommit(
+        &mut wrong_map,
+        mapped_back(room.video.committed, game::state::video::TilemapBase(0)),
     );
     let mut wrong_bank = room.clone();
-    wrong_bank.video.committed = other_tile_bank(wrong_bank.video.committed);
+    recommit(&mut wrong_bank, other_tile_bank(room.video.committed));
     for wrong in [&wrong_map, &wrong_bank] {
         assert_eq!(
             compare_hud_backdrop(wrong, sample, 228),
@@ -391,9 +402,9 @@ fn carried_shaft_backdrop_reads_the_published_map_and_bank() -> Result<(), Outco
         .vram
         .as_mut_slice()
         .copy_within(backdrop.map(), 0x6800);
-    equivalent.video.committed = mapped_back(
-        equivalent.video.committed,
-        game::state::video::TilemapBase(0x69),
+    recommit(
+        &mut equivalent,
+        mapped_back(room.video.committed, game::state::video::TilemapBase(0x69)),
     );
     compare_hud_backdrop(&equivalent, &sample, 228)?;
     Ok(())

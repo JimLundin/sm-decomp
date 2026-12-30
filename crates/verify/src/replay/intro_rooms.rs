@@ -1,5 +1,5 @@
 use super::compare::Observation;
-use super::index::Case;
+use super::index::{Borrowed, Case};
 use super::intro_sources::{self, Join};
 use super::played::platform::{Controller, is_finished, is_polled};
 use super::readers::{
@@ -96,7 +96,7 @@ fn latched_press(seed: &FrameRecord, starting_room: intro_rooms::RoomStart) -> R
     }
 }
 
-pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
+pub(crate) fn admit(case: &Case<Borrowed>, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     match &case.intro_join {
         Some(Join::Room { scene, records }) => {
             let &starting_room = scene;
@@ -107,7 +107,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
 }
 
 fn admit_room(
-    case: &Case,
+    case: &Case<Borrowed>,
     sources: &Sources,
     starting_room: intro_rooms::RoomStart,
     records: &intro_sources::Segment,

@@ -1,11 +1,13 @@
-use super::index::{Case, ContentProvider, ExpectedProvider, InputProvider, Responsibility, Start};
+use super::index::{
+    Borrowed, Case, ContentProvider, ExpectedProvider, InputProvider, Responsibility, Start,
+};
 use super::readers::{ActualReader, AdmittedCase, ExpectedReader, InputReader, record};
 use super::result::Outcome;
 use super::{Sources, audio, data_failure, movement};
 use game::production::{AdmissionFault, Content, MovementContent, Production, System};
 
 pub(crate) fn admit(
-    case: &Case,
+    case: &Case<Borrowed>,
     operations: &super::index::Operations,
     sources: &Sources,
 ) -> Result<AdmittedCase, Outcome> {
@@ -45,7 +47,7 @@ pub(crate) fn admit(
     }
 }
 
-fn unavailable(case: &Case) -> Result<AdmittedCase, Outcome> {
+fn unavailable(case: &Case<Borrowed>) -> Result<AdmittedCase, Outcome> {
     let dependency = match case.responsibilities.as_slice() {
         [Responsibility::Blocks] => {
             Ok("independent complete block seed and ordered reaction requests")
@@ -64,7 +66,7 @@ fn unavailable(case: &Case) -> Result<AdmittedCase, Outcome> {
     })
 }
 
-fn by_responsibility(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
+fn by_responsibility(case: &Case<Borrowed>, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     match case.responsibilities.as_slice() {
         [Responsibility::Audio] => audio(case, sources),
         [Responsibility::Playback] => super::playback::admit(case, sources),
@@ -93,7 +95,7 @@ fn by_responsibility(case: &Case, sources: &Sources) -> Result<AdmittedCase, Out
     }
 }
 
-fn audio(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
+fn audio(case: &Case<Borrowed>, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     if case.inputs != InputProvider::NativeFrameInputs
         || case.expectations.provider != ExpectedProvider::NativeDecodedCuts
         || case.content != ContentProvider::OpeningCeresAudio
@@ -180,7 +182,7 @@ pub(crate) fn admit_movement(
     )
 }
 
-fn movement(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
+fn movement(case: &Case<Borrowed>, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     if case.inputs == InputProvider::NativeSearchInputs {
         native_search_movement(case, sources)
     } else {
@@ -188,7 +190,10 @@ fn movement(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     }
 }
 
-fn native_search_movement(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
+fn native_search_movement(
+    case: &Case<Borrowed>,
+    sources: &Sources,
+) -> Result<AdmittedCase, Outcome> {
     let super::native_search::Admission {
         input: inputs,
         expected,
@@ -204,7 +209,7 @@ fn native_search_movement(case: &Case, sources: &Sources) -> Result<AdmittedCase
     })
 }
 
-fn movement_contract(case: &Case) -> Result<(), Outcome> {
+fn movement_contract(case: &Case<Borrowed>) -> Result<(), Outcome> {
     if case.content != ContentProvider::PlayerRomImport
         || case.inputs != InputProvider::PrecedingCutMovement
         || !matches!(
@@ -218,7 +223,7 @@ fn movement_contract(case: &Case) -> Result<(), Outcome> {
     }
 }
 
-fn recorded_movement(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
+fn recorded_movement(case: &Case<Borrowed>, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     movement_contract(case)?;
     let Start::CacheCut { frame: start } = case.start else {
         return Err(data_failure(None, "movement start contract"));

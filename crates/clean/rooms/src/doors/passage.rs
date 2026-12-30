@@ -94,12 +94,12 @@ pub enum DoorRule {
 pub enum Phase {
     Arriving {
         placed: ArrivalPlacement,
-        n: WorkFrames<LAST_ARRIVING>,
+        n: ArrivingFrames,
     },
-    BeforeTheSlide(WorkFrames<LAST_BEFORE_SLIDE>),
+    BeforeTheSlide(BeforeSlideFrames),
     Brightening(FadeTime),
     Darkening(FadeTime),
-    Landing(WorkFrames<LAST_LANDING>),
+    Landing(LandingFrames),
     Music {
         started: ArrivalMusic,
     },
@@ -136,10 +136,11 @@ const WORK_BEFORE_SLIDE: u16 = LAST_BEFORE_SLIDE.strict_sub(BUILDING_FRAME);
 const WORK_THROUGH_CONTENTS: u16 = CONTENTS_WORK_FRAME.strict_add(1);
 
 impl Phase {
-    pub const BUILDING: Self = Self::BeforeTheSlide(WorkFrames::constant::<BUILDING_FRAME>());
+    pub const BUILDING: Self =
+        Self::BeforeTheSlide(BeforeSlideFrames::constant::<BUILDING_FRAME>());
     pub const CONTENTS_WORK: Self = Self::Arriving {
         placed: ArrivalPlacement::Placed,
-        n: WorkFrames::constant::<CONTENTS_WORK_FRAME>(),
+        n: ArrivingFrames::constant::<CONTENTS_WORK_FRAME>(),
     };
     pub const POPULATION_WORK_STARTS: PopulationWorkStarts =
         PopulationWorkStarts::new(WORK_BEFORE_SLIDE.strict_add(WORK_THROUGH_CONTENTS))
@@ -149,7 +150,7 @@ impl Phase {
         match self {
             Self::BeforeTheSlide(_)
             | Self::Arriving {
-                n: WorkFrames::<LAST_ARRIVING>::LOWEST,
+                n: ArrivingFrames::LOWEST,
                 ..
             } => PassagePicture::KeepsOldFront,
             Self::Arriving { .. }
@@ -163,7 +164,9 @@ impl Phase {
     }
 }
 
-pub type WorkFrames<const LAST: u16> = Bounded<u8, 0, LAST>;
+pub type BeforeSlideFrames = Bounded<u8, 0, LAST_BEFORE_SLIDE>;
+pub type ArrivingFrames = Bounded<u8, 0, LAST_ARRIVING>;
+pub type LandingFrames = Bounded<u8, 0, LAST_LANDING>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Arrival {

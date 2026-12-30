@@ -8,7 +8,7 @@ use super::{
 };
 use PassagePublication::{Held, Publishes};
 use data::assets::world::doorways::escape_58;
-use rooms::doors::{FadeTime, LAST_ARRIVING};
+use rooms::doors::FadeTime;
 
 const CONTENTS_ROW: &str = "chain-any-0005-E06B";
 
@@ -231,7 +231,7 @@ fn check_room_set(doors: &Doors) {
 fn check_population_pending(doors: &Doors) {
     assert_eq!(
         passage(doors).and_then(|passage| arriving_frames(passage.phase)),
-        Some(rooms::doors::WorkFrames::HIGHEST)
+        Some(rooms::doors::ArrivingFrames::HIGHEST)
     );
     assert_eq!(
         passage(doors).map(|passage| passage.contents),
@@ -246,7 +246,7 @@ const fn passage(doors: &Doors) -> Option<&Passage> {
     }
 }
 
-const fn arriving_frames(phase: Phase) -> Option<rooms::doors::WorkFrames<LAST_ARRIVING>> {
+const fn arriving_frames(phase: Phase) -> Option<rooms::doors::ArrivingFrames> {
     match phase {
         Phase::Arriving { n, .. } => Some(n),
         Phase::BeforeTheSlide(_)

@@ -1,5 +1,5 @@
 use super::compare::{Observation, encode};
-use super::index::Case;
+use super::index::{Borrowed, Case};
 use super::played::{explosion, open_rows, platform::is_finished, rows::Rows};
 use super::readers::{
     ActualReader, AdmittedCase, CutTape, ExpectedCut, ExpectedReader, InputReader,
@@ -72,7 +72,7 @@ pub(crate) fn opening_work(record: &FrameRecord) -> Result<Bytes, Outcome> {
     }
 }
 
-pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
+pub(crate) fn admit(case: &Case<Borrowed>, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     let window = case.cache_window()?;
     let &first = window.cuts.start();
     let lock = super::read_lock(sources)?;

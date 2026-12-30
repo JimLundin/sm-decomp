@@ -1,6 +1,7 @@
 use super::compare::Observation;
 use super::index::{
-    Case, Checkpoints, ExpectedProvider, FixtureFile, InputProvider, Responsibility, Start,
+    Borrowed, Case, Checkpoints, ExpectedProvider, FixtureFile, InputProvider, Responsibility,
+    Start,
 };
 use super::readers::{
     ActualReader, AdmittedCase, CutTape, ExpectedCut, ExpectedReader, InputReader, Projection,
@@ -30,7 +31,7 @@ pub(crate) struct ObservedCut {
 }
 
 impl ObservedCut {
-    fn is_valid(&self, case: &Case) -> bool {
+    fn is_valid(&self, case: &Case<Borrowed>) -> bool {
         self.row == case.row
             && self.cut > 0
             && super::index::is_valid_hash(&self.preceding_wram_sha256)
@@ -55,13 +56,13 @@ pub(crate) enum Witness {
 }
 
 impl Witness {
-    pub(crate) fn is_valid_for(case: &Case) -> bool {
+    pub(crate) fn is_valid_for(case: &Case<Borrowed>) -> bool {
         (case.expectations.provider == ExpectedProvider::WitnessedRecordCache)
             == case.ordinary_witness.is_some()
             && !matches!(case.ordinary_witness.as_ref(), Some(witness) if !witness.is_witness_for(case))
     }
 
-    fn is_witness_for(&self, case: &Case) -> bool {
+    fn is_witness_for(&self, case: &Case<Borrowed>) -> bool {
         match self {
             Self::WallCells {
                 source, reached, ..
@@ -134,7 +135,11 @@ enum ExpectedContext {
 }
 
 impl InputContext {
-    fn expected(&self, case: &Case, sources: &Sources) -> Result<ExpectedContext, Outcome> {
+    fn expected(
+        &self,
+        case: &Case<Borrowed>,
+        sources: &Sources,
+    ) -> Result<ExpectedContext, Outcome> {
         Ok(match self {
             Self::DoorVisits { .. } => ExpectedContext::Weapons,
             Self::ShotDrawing { .. } => {
@@ -240,7 +245,7 @@ struct Recipe {
 fn weapons_recipe(
     wram: &[u8],
     sources: &Sources,
-    case: &Case,
+    case: &Case<Borrowed>,
     cache: &mut Cache,
 ) -> Result<Recipe, Outcome> {
     let content = Box::new(weapons::Content::load(&sources.rom)?);
@@ -277,7 +282,7 @@ struct WeaponSource {
 }
 
 fn shot_drawing_source(
-    case: &Case,
+    case: &Case<Borrowed>,
     sources: &Sources,
     content: Box<weapons::Content>,
 ) -> Result<WeaponSource, Outcome> {
@@ -299,7 +304,7 @@ fn shot_drawing_source(
 }
 
 fn door_visit_source(
-    case: &Case,
+    case: &Case<Borrowed>,
     sources: &Sources,
     cache: &mut Cache,
     content: Box<weapons::Content>,
@@ -349,7 +354,7 @@ fn scene_content(scene: SceneContent) -> Content {
 }
 
 fn departure_recipe(
-    case: &Case,
+    case: &Case<Borrowed>,
     sources: &Sources,
     start: &FrameRecord,
 ) -> Result<Recipe, Outcome> {
@@ -393,7 +398,7 @@ fn appearance_recipe(wram: &[u8], sources: &Sources) -> Result<Recipe, Outcome> 
 }
 
 fn recipe(
-    case: &Case,
+    case: &Case<Borrowed>,
     start: &FrameRecord,
     sources: &Sources,
     cache: &mut Cache,
@@ -431,7 +436,7 @@ fn camera_recipe(wram: &[u8]) -> Result<Recipe, Outcome> {
 }
 
 fn colour_effects_recipe(
-    case: &Case,
+    case: &Case<Borrowed>,
     sources: &Sources,
     start: &FrameRecord,
 ) -> Result<Recipe, Outcome> {
@@ -454,7 +459,7 @@ fn colour_effects_recipe(
 }
 
 fn explosion_recipe(
-    case: &Case,
+    case: &Case<Borrowed>,
     sources: &Sources,
     start: &FrameRecord,
 ) -> Result<Recipe, Outcome> {
@@ -496,7 +501,7 @@ fn progress_recipe(wram: &[u8]) -> Result<Recipe, Outcome> {
     })
 }
 
-pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
+pub(crate) fn admit(case: &Case<Borrowed>, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     let Start::CacheCut { frame } = case.start else {
         return Err(data_failure(None, "recorded recipe start"));
     };
@@ -536,7 +541,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     })
 }
 
-fn case_cache(case: &Case, sources: &Sources) -> Result<Box<Cache>, Outcome> {
+fn case_cache(case: &Case<Borrowed>, sources: &Sources) -> Result<Box<Cache>, Outcome> {
     Ok(Box::new(super::row_cache(
         sources,
         &case.row,
@@ -544,7 +549,11 @@ fn case_cache(case: &Case, sources: &Sources) -> Result<Box<Cache>, Outcome> {
     )?))
 }
 
-fn check_checkpoint(case: &Case, production: &Production, frame: u64) -> Result<(), Outcome> {
+fn check_checkpoint(
+    case: &Case<Borrowed>,
+    production: &Production,
+    frame: u64,
+) -> Result<(), Outcome> {
     if case.checkpoints == Checkpoints::Required {
         let _ = production
             .save()
@@ -554,7 +563,7 @@ fn check_checkpoint(case: &Case, production: &Production, frame: u64) -> Result<
 }
 
 fn expectation(
-    case: &Case,
+    case: &Case<Borrowed>,
     sources: &Sources,
     expected: Box<Cache>,
     recipe: &InputContext,
@@ -570,7 +579,7 @@ fn expectation(
     }))
 }
 
-fn schedule(case: &Case, frame: u64) -> Result<Vec<u64>, Outcome> {
+fn schedule(case: &Case<Borrowed>, frame: u64) -> Result<Vec<u64>, Outcome> {
     Ok((frame
         .checked_add(1)
         .ok_or_else(|| data_failure(Some(frame), "recorded start range"))?

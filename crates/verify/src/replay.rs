@@ -63,7 +63,7 @@ mod zebes;
 use crate::cache::CacheError;
 use compare::{CompareFault, Observation};
 use game::state::video::BgMode;
-use index::{Case, Start};
+use index::{Borrowed, Case, Start};
 use result::{CaseResult, Outcome};
 use std::path::{Path, PathBuf};
 
@@ -124,7 +124,7 @@ fn row_cache(sources: &Sources, row: &str, last: u64) -> Result<crate::cache::Ca
 }
 
 #[must_use]
-pub fn run(case: &Case, operations: &index::Operations, sources: &Sources) -> CaseResult {
+pub fn run(case: &Case<Borrowed>, operations: &index::Operations, sources: &Sources) -> CaseResult {
     let mut receipt = runner::Receipt::default();
     let outcome = execute(case, operations, sources, &mut receipt);
     let result = match (outcome, receipt.counts.cuts) {
@@ -147,7 +147,7 @@ pub fn run(case: &Case, operations: &index::Operations, sources: &Sources) -> Ca
 }
 
 fn execute(
-    case: &Case,
+    case: &Case<Borrowed>,
     operations: &index::Operations,
     sources: &Sources,
     receipt: &mut runner::Receipt,
@@ -161,7 +161,7 @@ fn execute(
 }
 
 fn unindexed(
-    case: &Case,
+    case: &Case<Borrowed>,
     operations: &index::Operations,
     sources: &Sources,
     receipt: &mut runner::Receipt,
@@ -206,7 +206,7 @@ fn unindexed(
     }
 }
 
-const fn start_cut(case: &Case) -> Option<u64> {
+const fn start_cut(case: &Case<Borrowed>) -> Option<u64> {
     match case.start {
         Start::CacheCut { frame } | Start::PlayedContinuation { frame, .. } => Some(frame),
         Start::NativeOpportunity { .. }

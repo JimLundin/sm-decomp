@@ -4,7 +4,11 @@ mod inputs;
 mod observe;
 
 use super::{
-    Sources, cache_failure, compare::Observation, data_failure, index::Case, readers,
+    Sources, cache_failure,
+    compare::Observation,
+    data_failure,
+    index::{Borrowed, Case},
+    readers,
     result::Outcome,
 };
 use crate::cache::CacheError;
@@ -25,7 +29,10 @@ pub(crate) use expected::Expected;
 pub(crate) use inputs::Inputs;
 pub(crate) use observe::WeaponState;
 
-pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedCase, Outcome> {
+pub(crate) fn admit(
+    case: &Case<Borrowed>,
+    sources: &Sources,
+) -> Result<readers::AdmittedCase, Outcome> {
     let super::index::Start::CacheCut { frame: first } = case.start else {
         return Err(data_failure(None, "missile cache origin"));
     };

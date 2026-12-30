@@ -99,7 +99,8 @@ fn native_packets_remain_attached_to_cases_extracted_from_the_index() {
         .iter()
         .find(|case| matches!(case.start, super::Start::NativeSenderOffer { .. }))
         .unwrap();
-    let standalone: super::Case = toml::from_str(&toml::to_string(sender).unwrap()).unwrap();
+    let standalone: super::Case<super::Borrowed> =
+        toml::from_str(&toml::to_string(sender).unwrap()).unwrap();
     assert_eq!(standalone.native_packet.iter().len(), 1);
     assert_eq!(standalone.validate(&index.operations), Ok(()));
     let constructed = index
@@ -176,7 +177,7 @@ fn witnessed_records_require_an_explicit_source_after_renaming() {
     }
 }
 
-fn refuse_expected_paths(case: &super::Case, operations: &super::Operations) {
+fn refuse_expected_paths(case: &super::Case<super::Borrowed>, operations: &super::Operations) {
     let pair = case.fixture.clone().unwrap();
     for path in [
         "",
@@ -236,7 +237,8 @@ fn shared_fixture_pairs_travel_with_selected_cases() {
         Err(IndexFault::InvalidCase(wrong.id))
     );
 
-    let standalone: super::Case = toml::from_str(&toml::to_string(&first).unwrap()).unwrap();
+    let standalone: super::Case<super::Borrowed> =
+        toml::from_str(&toml::to_string(&first).unwrap()).unwrap();
     assert_eq!(standalone.validate(&index.operations), Ok(()));
     assert_eq!(
         standalone.fixture.unwrap().expected.sha256,
@@ -325,7 +327,10 @@ fn misspelled(name: &str, flag: &str) -> String {
     }
 }
 
-fn with_misspelled(case: &super::Case, flag: &str) -> super::Case {
+fn with_misspelled(
+    case: &super::Case<super::Borrowed>,
+    flag: &str,
+) -> super::Case<super::Borrowed> {
     super::Case {
         expectations: super::Expectations {
             fields: case

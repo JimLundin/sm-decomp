@@ -1,7 +1,7 @@
 use super::{
     compare::Observation,
     data_failure,
-    index::{Case, NativeProjection, Start, is_fixture_component, is_pinned_directory},
+    index::{Borrowed, Case, NativeProjection, Start, is_fixture_component, is_pinned_directory},
     movement,
     result::Outcome,
 };
@@ -16,7 +16,7 @@ pub(crate) struct Coordinates {
     pub source_completion_index: u64,
 }
 
-fn projection(case: &Case) -> Option<&NativeProjection> {
+fn projection(case: &Case<Borrowed>) -> Option<&NativeProjection> {
     let projection = case.expectations.projection.as_ref()?;
     if is_pinned_directory(&projection.directory, &projection.sha256)
         && is_fixture_component(&projection.member)
@@ -75,7 +75,7 @@ pub(crate) struct Admission {
     pub expected: Expected,
 }
 
-pub(crate) fn load(case: &Case, sources: &super::Sources) -> Result<Admission, Outcome> {
+pub(crate) fn load(case: &Case<Borrowed>, sources: &super::Sources) -> Result<Admission, Outcome> {
     let bad = || data_failure(None, "native search packet declaration");
     let Start::NativeOpportunity {
         path,

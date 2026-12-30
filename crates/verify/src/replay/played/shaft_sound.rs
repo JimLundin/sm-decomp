@@ -2,7 +2,7 @@ use super::{Run, TurnOutput, rows::Turn, shaft_native::Visit, word};
 use crate::replay::{
     compare::Observation,
     compared, data_failure,
-    index::{Case, Start},
+    index::{Borrowed, Case, Start},
     readers::ExpectedCut,
     result::Outcome,
     runner, sender_offer,
@@ -183,7 +183,7 @@ fn actual(state: &SenderCheckpoint, offers: &[EffectOfferResult]) -> Result<Expe
 
 pub(crate) fn run(
     room: crate::replay::played::indexed::AdmittedRoom,
-    case: &Case,
+    case: &Case<Borrowed>,
     result: &mut runner::Receipt,
 ) -> Result<(), Outcome> {
     let Start::PlayedContinuation { seed, frame } = case.start else {

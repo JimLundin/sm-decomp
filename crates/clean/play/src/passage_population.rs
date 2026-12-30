@@ -50,9 +50,6 @@ impl<I, C, D, X> PassageCandidates<I, C, D, X> {
     }
 }
 
-pub type PassageOutcome<I, C, D, X, A, E> =
-    Result<PassageCandidates<I, C, D, X>, PassageRefusal<A, E>>;
-
 pub struct PassageCut<'a, A, E> {
     pub doors: &'a Doors,
     pub work: WorkStart,
@@ -68,38 +65,33 @@ enum PopulationTiming<A, R> {
 }
 
 impl<A, E> PassageCut<'_, A, E> {
-    pub fn run<I, C, D, X, AR, ER>(self, mut inputs: I) -> PassageOutcome<I, C, D, X, AR, ER>
+    pub fn run<I, C, D, X: AsRef<Report>, AR, ER>(
+        self,
+        mut inputs: I,
+    ) -> Result<PassageCandidates<I, C, D, X>, PassageRefusal<AR, ER>>
     where
         A: FnOnce(PopulationOffer, &mut I) -> Result<PopulationReceipt<C, D>, AR>,
         E: FnOnce(&Doors, PassageWork, &mut I) -> Result<X, ER>,
-        X: AsRef<Report>,
     {
-        let Self {
-            doors,
-            work,
-            fade,
-            start,
-            population,
-            export,
-        } = self;
-        let timing = if has_preexport_offer(doors, work, fade) {
+        let timing = if has_preexport_offer(self.doors, self.work, self.fade) {
             PopulationTiming::Turned(
-                population(
-                    passage_offer(PopulationOpportunity::BeforeExport, start),
+                (self.population)(
+                    passage_offer(PopulationOpportunity::BeforeExport, self.start),
                     &mut inputs,
                 )
                 .map_err(PassageRefusal::Population)?,
             )
         } else {
-            PopulationTiming::Waiting(population)
+            PopulationTiming::Waiting(self.population)
         };
-        let exported = export(doors, fade, &mut inputs).map_err(PassageRefusal::Export)?;
-        let after = actors_after_door(doors, exported.as_ref());
+        let exported =
+            (self.export)(self.doors, self.fade, &mut inputs).map_err(PassageRefusal::Export)?;
+        let after = actors_after_door(self.doors, exported.as_ref());
         let receipt = match (timing, after) {
             (PopulationTiming::Turned(receipt), _) => Some(receipt),
             (PopulationTiming::Waiting(placed), ActorsAfterDoor::Opportunity) => Some(
                 placed(
-                    passage_offer(PopulationOpportunity::AfterExport, start),
+                    passage_offer(PopulationOpportunity::AfterExport, self.start),
                     &mut inputs,
                 )
                 .map_err(PassageRefusal::Population)?,

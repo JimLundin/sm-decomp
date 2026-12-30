@@ -14,12 +14,14 @@ use oracle_record::FrameRecord;
 
 pub(in crate::replay::played) use native::{PushOffer, SoundOffer};
 
-pub(crate) fn admit(video: &mut Video, seed: &FrameRecord) -> Result<(), Outcome> {
+pub(crate) fn admit(mut video: Box<Video>, seed: &FrameRecord) -> Result<Box<Video>, Outcome> {
     native::seed_tiles(video.memory.vram.as_mut_slice(), seed)?;
     let physical = crate::ppu::registers(&seed.ppu);
-    video.committed = admitted_display(with_physical(video.committed, &physical), seed)?;
-    video.replace_published(with_physical(video.published, &physical));
-    Ok(())
+    Ok(Box::new(Video {
+        committed: admitted_display(with_physical(video.committed, &physical), seed)?,
+        published: with_physical(video.published, &physical),
+        ..*video
+    }))
 }
 
 fn admitted_display(committed: Registers, seed: &FrameRecord) -> Result<Registers, Outcome> {

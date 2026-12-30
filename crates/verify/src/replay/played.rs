@@ -1191,7 +1191,8 @@ fn seeded_video(
     let mut room_video = played::room_video::RoomVideo::default();
     if station.actors.ridley().is_some() {
         ridley_ribs::admit(&mut room_video.video, seed)?;
-        ridley::flyby::admit(&mut room_video.video, seed)?;
+        let admitted = ridley::flyby::admit(std::mem::take(&mut room_video.video), seed)?;
+        room_video.restore_video(admitted);
     }
     seed::room_picture(seed, &mut room_video, room, station.stage)?;
     Ok(Box::new(room_video))
@@ -1368,7 +1369,7 @@ impl Run<'_> {
     fn for_case<'a>(
         seed: &FrameRecord,
         content: &'a ordinary::Content,
-        case: &'a super::index::Case,
+        case: &'a super::index::Case<super::index::Borrowed>,
     ) -> Result<Run<'a>, Outcome> {
         let witnesses = witnesses::selected(case)?;
         if matches!(

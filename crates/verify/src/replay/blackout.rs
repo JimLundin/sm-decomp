@@ -3,7 +3,7 @@ pub(crate) mod observe;
 pub(crate) mod seed;
 pub(crate) mod standing;
 use super::borrowed::escape::Origin;
-use super::index::{Case, Start};
+use super::index::{Borrowed, Case, Start};
 use super::readers::{
     ActualReader, AdmittedCase, CutTape, ExpectedCut, ExpectedReader, InputReader, record,
 };
@@ -63,7 +63,7 @@ enum Checks {
     Scene,
 }
 
-fn checks(case: &Case) -> Checks {
+fn checks(case: &Case<Borrowed>) -> Checks {
     if case.rules.iter().any(|rule| rule == standing::RULE) {
         Checks::Standing
     } else {
@@ -71,7 +71,7 @@ fn checks(case: &Case) -> Checks {
     }
 }
 
-fn origin(case: &Case, record: &oracle_record::FrameRecord) -> Result<Origin, Outcome> {
+fn origin(case: &Case<Borrowed>, record: &oracle_record::FrameRecord) -> Result<Origin, Outcome> {
     let bad = || data_failure(Some(record.index), "blackout elevator origin");
     if elevator_room(record)? == Room::Elevator {
         Ok(())
@@ -88,7 +88,10 @@ fn origin(case: &Case, record: &oracle_record::FrameRecord) -> Result<Origin, Ou
     }
 }
 
-fn unlocked_origin(case: &Case, record: &oracle_record::FrameRecord) -> Result<Origin, Outcome> {
+fn unlocked_origin(
+    case: &Case<Borrowed>,
+    record: &oracle_record::FrameRecord,
+) -> Result<Origin, Outcome> {
     let bad = || data_failure(Some(record.index), "blackout elevator origin");
     let expected = if case.checked_expectations(&NAMES)?.has_field(PLATFORM_TILES) {
         Entry::Suspended
@@ -145,7 +148,7 @@ fn locked_look(
 }
 
 pub(crate) fn admit(
-    case: &Case,
+    case: &Case<Borrowed>,
     operations: &super::index::Operations,
     sources: &Sources,
 ) -> Result<AdmittedCase, Outcome> {

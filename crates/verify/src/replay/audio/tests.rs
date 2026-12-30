@@ -1,11 +1,11 @@
 use super::{AdmissionError, NativeAudioArm, ProviderFault, ReplayContract, load};
-use crate::replay::index::{Case, Index, SeedFile};
+use crate::replay::index::{Borrowed, Case, Index, SeedFile};
 use crate::replay::result::Counts;
 use crate::replay::{Sources, data_failure, run};
 
 const INDEX: &str = include_str!("../../../../../scenarios/replay/index.toml");
 
-fn audio_case(index: &Index, row: &str) -> Case {
+fn audio_case(index: &Index, row: &str) -> Case<Borrowed> {
     index
         .cases
         .iter()

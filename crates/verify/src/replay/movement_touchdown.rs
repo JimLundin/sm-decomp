@@ -270,7 +270,10 @@ fn sender_origin(sender_row: &str, case_row: &str, cut: u64) -> Result<(), Outco
     }
 }
 
-pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
+pub(crate) fn admit(
+    case: &Case<super::index::Borrowed>,
+    sources: &Sources,
+) -> Result<AdmittedCase, Outcome> {
     let Start::CacheCut { frame: start } = case.start else {
         return Err(data_failure(None, "touchdown seed cut"));
     };
