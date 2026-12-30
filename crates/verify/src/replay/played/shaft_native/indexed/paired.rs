@@ -344,9 +344,12 @@ fn compare(
         right: paired,
     }: Sides<&played::Outputs>,
 ) -> Result<(), Outcome> {
-    let first = match state_difference(left, right) {
+    let first = match station_difference(left, right) {
         Some(field) => Some(field),
-        None => output_difference(output, paired),
+        None => match state_difference(left, right) {
+            Some(field) => Some(field),
+            None => output_difference(output, paired),
+        },
     };
     match first {
         Some(field) => Err(Outcome::Difference { cut, field }),
@@ -354,7 +357,7 @@ fn compare(
     }
 }
 
-fn state_difference(left: &played::State, right: &played::State) -> Option<String> {
+fn station_difference(left: &played::State, right: &played::State) -> Option<String> {
     [
         differs(
             "paired.state.station.actors",
@@ -376,6 +379,14 @@ fn state_difference(left: &played::State, right: &played::State) -> Option<Strin
             &left.samus.last_draw_jump,
             &right.samus.last_draw_jump,
         ),
+    ]
+    .into_iter()
+    .flatten()
+    .next()
+}
+
+fn state_difference(left: &played::State, right: &played::State) -> Option<String> {
+    [
         differs("paired.state.samus", &left.samus, &right.samus),
         differs("paired.state.health", &left.health, &right.health),
         differs("paired.state.hud", &left.hud, &right.hud),
