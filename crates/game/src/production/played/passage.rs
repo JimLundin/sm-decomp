@@ -241,6 +241,10 @@ impl super::State {
 }
 
 impl State {
+    pub(super) fn carry_doors(&mut self, doors: Doors) {
+        self.doors = doors;
+    }
+
     fn finish(&mut self, doors: Doors, report: &rooms::doors::Report) {
         self.doors = doors;
         self.room.entry.cut_after_passage(report);

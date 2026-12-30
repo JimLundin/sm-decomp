@@ -396,7 +396,10 @@ fn check_beam_edits(turn: &Turn, run: &mut crate::replay::played::Run) -> Result
 
 fn select_alternate_bank(RoomSnapshot { video: room, .. }: &mut RoomSnapshot) {
     let committed_selection = room.video.committed.objects;
-    room.video.committed.objects = alternate_object_bank(committed_selection);
+    room.video.replace_committed(game::state::video::Registers {
+        objects: alternate_object_bank(committed_selection),
+        ..room.video.committed
+    });
 }
 
 fn check_dormant_bank(

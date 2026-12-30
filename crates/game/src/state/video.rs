@@ -129,6 +129,20 @@ pub struct VideoMemory {
     pub oam: Oam,
 }
 
+impl VideoMemory {
+    pub const fn show_oam(&mut self, oam: Oam) {
+        self.oam = oam;
+    }
+
+    pub fn fill_vram(&mut self, vram: Vram) {
+        self.vram = vram;
+    }
+
+    pub const fn show_colours(&mut self, cgram: [CgramWord; CGRAM_COLOURS]) {
+        self.cgram = cgram;
+    }
+}
+
 impl Default for VideoMemory {
     fn default() -> Self {
         Self {
@@ -226,13 +240,11 @@ pub struct Registers {
 }
 
 impl Registers {
-    #[cfg(test)]
     pub const fn set_front_scroll(&mut self, front: Scroll) {
         let [_, back, third, fourth] = self.scroll;
         self.scroll = [front, back, third, fourth];
     }
 
-    #[cfg(test)]
     pub const fn set_back_scroll(&mut self, back: Scroll) {
         let [front, _, third, fourth] = self.scroll;
         self.scroll = [front, back, third, fourth];
@@ -576,12 +588,28 @@ impl NmiBatch {
         self.level = level;
     }
 
-    pub(crate) const fn stage_oam(&mut self, &oam: &Oam) {
+    pub const fn stage_oam(&mut self, &oam: &Oam) {
         self.oam = oam;
     }
 
-    pub(crate) const fn queue_samus_tiles(&mut self, uploads: SamusTileUploads) {
+    pub const fn queue_samus_tiles(&mut self, uploads: SamusTileUploads) {
         self.samus_tiles = uploads;
+    }
+
+    pub const fn replace_registers(&mut self, registers: Registers) {
+        self.registers = registers;
+    }
+
+    pub const fn queue_fixed_colour(&mut self, writes: [ColourWrite; 3]) {
+        self.fixed_colour = writes;
+    }
+
+    pub const fn queue_standing_strips(&mut self, strips: StandingStrips) {
+        self.standing_strips = strips;
+    }
+
+    pub const fn reserve_sprites(&mut self, used: render::budget::SlotsUsed) {
+        self.sprites = used;
     }
 
     pub(crate) const fn install_shaft_sprites(&mut self, drawn: &Self) {
@@ -615,6 +643,14 @@ impl Video {
     #[must_use]
     pub(crate) const fn is_valid_image(&self) -> bool {
         self.batch.is_cursor_admitted()
+    }
+
+    pub const fn replace_committed(&mut self, committed: Registers) {
+        self.committed = committed;
+    }
+
+    pub const fn replace_published(&mut self, published: Registers) {
+        self.published = published;
     }
 
     #[must_use]

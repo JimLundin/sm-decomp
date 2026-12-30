@@ -10,7 +10,17 @@ use flow::modes::{
 use scenes::boot::{Outcome, PowerOnFrame};
 use scenes::menu::FrameEnd;
 
+impl FrameStep {
+    const fn advance_clock(&mut self, clock: FrameClock) {
+        self.clock = Some(clock);
+    }
+}
+
 impl Screens<OpeningMusicState> {
+    fn resume_opening(&mut self, opening: OpeningMusicState) {
+        self.opening = opening;
+    }
+
     pub(super) fn is_retiring_options(&self) -> bool {
         self.opening.pass() == flow::modes::OpeningMusicPass::AwaitingDispatchEnd
     }
@@ -84,8 +94,8 @@ impl State<OpeningMusicState> {
             output.draws
         };
         if let Self::Screens(screens) = self {
-            screens.opening = opening;
-            frame.clock = Some(output.next_clock(end.work, draws)?);
+            screens.resume_opening(opening);
+            frame.advance_clock(output.next_clock(end.work, draws)?);
         }
         Ok(output.report(ceres_flight, music))
     }

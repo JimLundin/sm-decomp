@@ -48,6 +48,10 @@ impl State {
         preparation: Begun::UnderWay,
     };
 
+    const fn settle(&mut self, arrival: ArrivalState) {
+        self.arrival = arrival;
+    }
+
     pub(super) const fn after_flight(arrival: ArrivalState) -> Self {
         Self {
             arrival,
@@ -106,7 +110,7 @@ impl super::State {
             return Err(Fault::HudStartup);
         }
         self.publish_arrival_video(frame, opening.as_ref())?;
-        self.arrival.arrival = arrival;
+        self.arrival.settle(arrival);
         if let Some(up) = status_bar_up {
             self.palette.target.clone_from(&up.goal);
         }
@@ -194,7 +198,7 @@ impl super::State {
         );
         self.station
             .cover(PadAndCover::arrival(arrived.place, &rules.ceres).pad_and_cover);
-        self.palette.current = arrived.colours;
+        self.palette.show(arrived.colours);
     }
 
     fn new_file_hud(&self, frame: &frame::RoomTurnFrame<'_>) -> Result<hud::NewFileHud, Fault> {
@@ -248,7 +252,7 @@ impl super::State {
             timing.publishes,
             display,
         );
-        self.arrival.arrival = arrival;
+        self.arrival.settle(arrival);
         Ok(mode)
     }
 

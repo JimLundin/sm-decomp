@@ -14,8 +14,8 @@ fn arrival_writes_the_first_oam_word_and_publishes_the_room_palette() {
     let controller = seed_controller(&seed).unwrap();
     let carried = landing_site::oam(&seed).unwrap();
     run.edit_room(|RoomSnapshot { video: room, .. }| {
-        room.video.batch.oam = carried;
-        room.video.memory.oam = carried;
+        room.video.batch.stage_oam(&carried);
+        room.video.memory.show_oam(carried);
     });
     let mut cursor = super::RoomTurnCursor::new(seed, controller);
     for cut in 1..=222 {

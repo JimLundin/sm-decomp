@@ -179,6 +179,12 @@ pub(super) struct OrdinaryCandidate {
     pub palette: Palettes,
 }
 
+impl OrdinaryCandidate {
+    const fn cover(&mut self, placed: PadAndCover) {
+        self.pad_and_cover = placed;
+    }
+}
+
 pub(super) struct OrdinaryReceivers<'a> {
     pub state: &'a mut super::State,
     pub turn: Frame<'a>,
@@ -211,11 +217,12 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_> {
     type Refusal = Fault;
 
     fn pad(&mut self, candidate: &mut OrdinaryCandidate) {
-        candidate.pad_and_cover = self.state.station.pad(
+        let placed = self.state.station.pad(
             &mut candidate.movement,
             &self.rules.ceres,
             &self.content.pad_program,
         );
+        candidate.cover(placed);
     }
 
     fn player_report(candidate: &OrdinaryCandidate) -> &player::PlayerReport {

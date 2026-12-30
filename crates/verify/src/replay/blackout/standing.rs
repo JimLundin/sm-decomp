@@ -207,12 +207,12 @@ pub(crate) fn prepare_suspended_art(
 ) -> Result<(), Outcome> {
     let pending = pending(record, rom)?;
     let id = |source| strip_id(sources, source, record.index);
-    video.batch.standing_strips = StandingStrips {
+    video.batch.queue_standing_strips(StandingStrips {
         upper_first: id(pending.upper.first)?,
         upper_second: id(pending.upper.second)?,
         lower_first: id(pending.lower.first)?,
         lower_second: id(pending.lower.second)?,
-    };
+    });
     Ok(())
 }
 

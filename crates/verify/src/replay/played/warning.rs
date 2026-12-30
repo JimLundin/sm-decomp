@@ -42,7 +42,7 @@ impl Picture {
         let plane = if origin.picture == super::SeedPicture::Room
             && ridley_warning_native::is_warning_room(seed)
         {
-            video.video.memory.vram = super::warning_vram(seed)?;
+            video.video.memory.fill_vram(super::warning_vram(seed)?);
             WarningPlane::Admitted
         } else {
             WarningPlane::Unadmitted

@@ -91,6 +91,10 @@ impl Palettes {
         current: Palette::BLACK,
         target: Palette::BLACK,
     };
+
+    pub const fn show(&mut self, current: Palette) {
+        self.current = current;
+    }
 }
 
 const MAX_SET_INDEX: u16 = 7;

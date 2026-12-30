@@ -72,8 +72,13 @@ fn platform_video(video: &mut Option<game::VideoState>) -> Option<&mut game::sta
 
 fn copy_bg2_scroll(world: &mut game::State<OpeningMusicState>, room: &game::state::video::Video) {
     let shaft_video = platform_video(&mut world.video).expect("shaft uses platform video");
-    shaft_video.committed.scroll[1] = room.committed.scroll[1];
-    shaft_video.batch.registers.scroll[1] = room.batch.registers.scroll[1];
+    shaft_video
+        .committed
+        .set_back_scroll(room.committed.scroll[1]);
+    shaft_video
+        .batch
+        .registers
+        .set_back_scroll(room.batch.registers.scroll[1]);
 }
 
 #[test]
@@ -215,9 +220,9 @@ fn check_dispatch_owners(
     let Some(SceneContent::Escape(content)) = &shaft.content().scene else {
         return Err(crate::replay::data_failure(Some(cut), "shaft admission"));
     };
-    let game::state::video::CgramWord(original) = video.memory.cgram[PROBE];
-    let expected = original ^ 1;
-    video.memory.cgram[PROBE] = game::state::video::CgramWord(expected);
+    let flipped = crate::replay::played::tests::flipped_colour(&video.memory.cgram, PROBE, 1);
+    let game::state::video::CgramWord(expected) = flipped[PROBE];
+    video.memory.show_colours(flipped);
     let preserved = edit_preserved(&mut world, input);
     let mut live = super::shaft::admit_owned(world, content.as_ref().clone(), cut)?;
     let mut restored = live.restore_from(&live.save().unwrap()).unwrap();

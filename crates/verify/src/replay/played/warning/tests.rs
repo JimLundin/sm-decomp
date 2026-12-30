@@ -139,13 +139,19 @@ fn check_clock_mutations(
     check(live)?;
 
     let mut unused = live.clone();
-    unused.video.memory.cgram[208].0 ^= 1;
+    unused
+        .video
+        .memory
+        .show_colours(flipped_colour(&unused.video.memory.cgram, 208, 1));
     flip_word(&mut unused.video.memory.vram, 0x100, 1);
     unused.clock_picture.published.insert(0, [0, 240, 0, 0, 0]);
     check(&unused)?;
 
     let mut coloured = live.clone();
-    coloured.video.memory.cgram[209].0 ^= 1;
+    coloured
+        .video
+        .memory
+        .show_colours(flipped_colour(&coloured.video.memory.cgram, 209, 1));
     assert_eq!(
         check(&coloured),
         Err(difference(1610, "ridley.warning.clock.colours"))

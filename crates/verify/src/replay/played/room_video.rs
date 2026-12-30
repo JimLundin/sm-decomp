@@ -655,12 +655,19 @@ fn check_overrun_latch(
     assert_eq!(direct.outputs.serviced_vram.len(), 0);
 
     let mut wrapped = Video::clone(&run.view()?.video.video);
-    wrapped.batch.registers.scroll[1] = shifted(wrapped.batch.registers.scroll[1]);
-    wrapped.committed.scroll[1] = shifted(wrapped.committed.scroll[1]);
+    wrapped
+        .batch
+        .registers
+        .set_back_scroll(shifted(wrapped.batch.registers.scroll[1]));
+    wrapped
+        .committed
+        .set_back_scroll(shifted(wrapped.committed.scroll[1]));
     compare_shaft_scroll(&wrapped, current, cut)?;
 
     let [x, y] = turn.previous.ppu.bg_scroll[1];
-    wrapped.committed.scroll[1] = game::state::video::Scroll { x, y };
+    wrapped
+        .committed
+        .set_back_scroll(game::state::video::Scroll { x, y });
     assert_eq!(
         compare_shaft_scroll(&wrapped, current, cut),
         Err(Outcome::Difference {
