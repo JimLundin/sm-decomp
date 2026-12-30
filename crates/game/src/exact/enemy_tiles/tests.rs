@@ -38,9 +38,28 @@ fn sheets(door: DoorSheet) -> EnemySheets {
         DoorSheet::InvalidPixel => Some(16),
         DoorSheet::Missing => None,
     };
-    let doors = first_pixel.map(door_tile);
-    std::iter::once((COMMON, TileSheet(Vec::from([common]))))
-        .chain(doors.map(|tile| (DOORS, TileSheet(Vec::from([tile])))))
+    let doors = first_pixel.map(|pixel| SheetRow {
+        source: DOORS,
+        tile: door_tile(pixel),
+    });
+    one_tile_sheets(
+        std::iter::once(SheetRow {
+            source: COMMON,
+            tile: common,
+        })
+        .chain(doors)
+        .collect(),
+    )
+}
+
+struct SheetRow {
+    source: EnemyTileSource,
+    tile: Tile,
+}
+
+fn one_tile_sheets(rows: Vec<SheetRow>) -> EnemySheets {
+    rows.into_iter()
+        .map(|row| (row.source, TileSheet(Vec::from([row.tile]))))
         .collect()
 }
 
@@ -178,10 +197,16 @@ struct RequestedSheet {
 }
 
 fn trial_sheets(indigo: Tile) -> EnemySheets {
-    EnemySheets::from([
-        (COPPER, TileSheet(Vec::from([Tile(repeat([5; 8]))]))),
-        (INDIGO, TileSheet(Vec::from([indigo]))),
-    ])
+    one_tile_sheets(Vec::from([
+        SheetRow {
+            source: COPPER,
+            tile: Tile(repeat([5; 8])),
+        },
+        SheetRow {
+            source: INDIGO,
+            tile: indigo,
+        },
+    ]))
 }
 
 fn staged(requests: [RequestedSheet; 2]) -> EnemyUploads {
@@ -340,6 +365,9 @@ fn late_sheet_refusal_preserves_waiting_plan_and_direct_memory() {
         &prior,
         VideoFault::OutsideVram,
     );
-    let absent = EnemySheets::from([(COPPER, TileSheet(Vec::from([Tile(repeat([5; 8]))])))]);
+    let absent = one_tile_sheets(Vec::from([SheetRow {
+        source: COPPER,
+        tile: Tile(repeat([5; 8])),
+    }]));
     check_late_refusal(&absent, TileRef(3), &prior, VideoFault::ArtMissing);
 }

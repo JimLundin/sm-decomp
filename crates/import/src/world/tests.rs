@@ -851,7 +851,9 @@ fn room_configuration_reaches_every_version() {
     let room = morph_gated_room(&synthetic, source.address);
     let species = EnemyTileSource::Species(MORPH_BALL_EYE);
     let mut imported = ImportedWorld {
-        enemy_sheets: EnemySheets::from([(species, TileSheet::default())]),
+        enemy_sheets: std::iter::once(TileSheet::default())
+            .map(|sheet| (species, sheet))
+            .collect(),
         doorways: BTreeMap::new(),
     };
     let loaded = from_decoded(image, source, room, &mut imported).unwrap();
