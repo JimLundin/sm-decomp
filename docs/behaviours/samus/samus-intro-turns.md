@@ -177,6 +177,6 @@ centre stays at the room's placement through each room.
     `IntroTurnsState::start_room`, `IntroTurnsState::resolve_choice`,
     `IntroTurnsState::place_at_handoff`, `PoseHistory`)
   - `SampleIntroBody` (`IntroTurnsState::radius`, `IntroTurnsState::enter_turn`,
-    `MissingBody`, `PoseBodies`)
+    `MissingBody`)
 - [clean/types/src/item_controls.rs](../../../crates/clean/types/src/item_controls.rs)
   - `FinishIntroControlTurn` (`ItemControls`)
