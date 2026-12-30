@@ -428,42 +428,61 @@ const fn hidden() -> OrdinaryBodyDraw {
     }
 }
 
+#[derive(Debug, PartialEq, Eq)]
+enum EmptyCase {
+    Known,
+    Unknown,
+}
+
 fn check_empty(vector: &AppendVector) {
     let id = &vector.id;
     for case in vector.cases.as_ref().unwrap() {
         let opportunity = case.opportunity.unwrap();
-        match (opportunity, case.art.unwrap()) {
-            (Opportunity::None, GivenArt::Unread)
-            | (Opportunity::Ordinary, GivenArt::Unavailable) => {}
-            (Opportunity::Flicker, GivenArt::MissingLook) => {
-                assert_eq!(
-                    Some(hidden()).filter(|draw| draw.is_body_drawn()),
-                    None,
-                    "{id}: the flicker hides her body"
-                );
-                assert_eq!(
-                    flat_drawing().picture(Art(None).mounted_frame(LOOK)),
-                    Err(MissingLook(LOOK)),
-                    "{id}: a hidden body must not read the missing look"
-                );
-            }
-            (Opportunity::Ordinary, GivenArt::EmptyUpper) => {
-                let draws = resolved(&flat_drawing(), picture(Some(Vec::new()), None, None));
-                assert_eq!(
-                    shape(&draws),
-                    Vec::from([Group {
-                        placing: Placing::Wrapping,
-                        pieces: 0
-                    }]),
-                    "{id}: an empty upper map is one empty wrapping group"
-                );
-                let start = vector.start.unwrap();
-                let appended = appended(&draws, start);
-                assert_eq!(appended.writes.len(), 0, "{id}: an empty map takes no slot");
-                assert_eq!(appended.next, SlotsUsed(start), "{id}: the cursor stays");
-            }
-            other => panic!("{id}: unknown case {other:?}"),
+        let art = case.art.unwrap();
+        assert_eq!(
+            check_empty_case(vector, opportunity, art),
+            EmptyCase::Known,
+            "{id}: unknown case ({opportunity:?}, {art:?})"
+        );
+    }
+}
+
+fn check_empty_case(vector: &AppendVector, opportunity: Opportunity, art: GivenArt) -> EmptyCase {
+    let id = &vector.id;
+    match (opportunity, art) {
+        (Opportunity::None, GivenArt::Unread) | (Opportunity::Ordinary, GivenArt::Unavailable) => {
+            EmptyCase::Known
         }
+        (Opportunity::Flicker, GivenArt::MissingLook) => {
+            assert_eq!(
+                Some(hidden()).filter(|draw| draw.is_body_drawn()),
+                None,
+                "{id}: the flicker hides her body"
+            );
+            assert_eq!(
+                flat_drawing().picture(Art(None).mounted_frame(LOOK)),
+                Err(MissingLook(LOOK)),
+                "{id}: a hidden body must not read the missing look"
+            );
+            EmptyCase::Known
+        }
+        (Opportunity::Ordinary, GivenArt::EmptyUpper) => {
+            let draws = resolved(&flat_drawing(), picture(Some(Vec::new()), None, None));
+            assert_eq!(
+                shape(&draws),
+                Vec::from([Group {
+                    placing: Placing::Wrapping,
+                    pieces: 0
+                }]),
+                "{id}: an empty upper map is one empty wrapping group"
+            );
+            let start = vector.start.unwrap();
+            let appended = appended(&draws, start);
+            assert_eq!(appended.writes.len(), 0, "{id}: an empty map takes no slot");
+            assert_eq!(appended.next, SlotsUsed(start), "{id}: the cursor stays");
+            EmptyCase::Known
+        }
+        _ => EmptyCase::Unknown,
     }
 }
 

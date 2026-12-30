@@ -315,6 +315,15 @@ pub struct Display {
     pub next: DisplaySettings,
 }
 
+impl Display {
+    pub const fn settle_on(&mut self, settings: DisplaySettings) {
+        *self = Self {
+            live: settings,
+            next: settings,
+        };
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Colours {
     pub backdrop: Colour,

@@ -504,11 +504,7 @@ impl Run {
         match opening {
             Opening::Began { hud, view } => {
                 assert_eq!(view, LandingView::Loading);
-                let settings = loading_display(view);
-                self.state.display = Display {
-                    live: settings,
-                    next: settings,
-                };
+                self.state.display.settle_on(loading_display(view));
                 assert_eq!(hud.accepted, hud.length, "the HUD upload is whole");
                 self.around.upload_hud();
             }

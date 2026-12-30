@@ -2678,6 +2678,36 @@ fn draw(r: &DrawBefore) -> Result<DrawAfter, String> {
 }
 impl Operation {
     fn check(&self, rules: Rules) -> Result<Option<StateRecord>, String> {
+        match self {
+            Self::Update { before, after } => {
+                let actual = complete(before, rules)?;
+                same(after.as_ref(), &actual, "after")?;
+                Ok(Some(actual.state))
+            }
+            other @ (Self::Spacing { .. }
+            | Self::Mode { .. }
+            | Self::Spawn { .. }
+            | Self::Origin { .. }
+            | Self::Drift { .. }
+            | Self::Flight { .. }
+            | Self::Probe { .. }
+            | Self::Burst { .. }
+            | Self::Contact { .. }
+            | Self::Diagonal { .. }
+            | Self::Trail { .. }
+            | Self::View { .. }
+            | Self::End { .. }
+            | Self::Consume { .. }
+            | Self::Clip { .. }
+            | Self::Draw { .. }
+            | Self::CinematicMissileUpdate { .. }
+            | Self::CinematicMissileDraw { .. }
+            | Self::CinematicMissilePresentation { .. }
+            | Self::Created { .. }) => other.check_unchained(rules).map(|()| None),
+        }
+    }
+
+    fn check_unchained(&self, rules: Rules) -> Result<(), String> {
         let id = "after";
         match self {
             Self::Spacing { before, after } => after.check(&spacing(before, rules), id),
@@ -2704,13 +2734,8 @@ impl Operation {
                 after.check(&intro_presented(before)?, id)
             }
             Self::Created { before, after } => same(after.as_ref(), &creation(before)?, id),
-            Self::Update { before, after } => {
-                let actual = complete(before, rules)?;
-                same(after.as_ref(), &actual, id)?;
-                return Ok(Some(actual.state));
-            }
-        }?;
-        Ok(None)
+            Self::Update { .. } => Ok(()),
+        }
     }
 }
 

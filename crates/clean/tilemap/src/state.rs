@@ -1,10 +1,11 @@
 use serde::{Deserialize, Serialize};
 use types::room_cell::{
     CellKind, Inside, Mark, MarkMeaning, OtherMetAs, ReactingBody, ReactingKind, ReactingMark,
-    ReactsTo, RoomCell,
+    ReactionName, ReactsTo, RoomCell,
 };
 use types::{Cell, InsidePoint, MetAs, Picture, Set};
 
+use crate::block_program::Reaction;
 use crate::cells::RoomCells;
 use crate::content::RoomContent;
 use crate::drawing::Drawing;
@@ -15,7 +16,7 @@ use crate::places::{
     Acquisition, Place, PlaceNumber, Places, ReactingCell, Room, Running, ScrollReaction, Touched,
 };
 use crate::report::{Answer, Report};
-use crate::rules::{Change, MarkedNothing, ReactionContact, Rules};
+use crate::rules::{Change, MarkedNothing, ReactionContact, Rules, Start};
 use crate::screens::{Screens, ScreensAtStart, ScreensSize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -519,14 +520,41 @@ fn answer_meeting(
             Some((key, reaction)) => rules.families[reaction.family]
                 .response(touching.contact, body)
                 .answer(body, |start| {
-                    let running = Running::started(key, reaction, start, touching.target());
-                    let change = places.start_running(running, start.change);
-                    restyled(change, tile, body, reaction.whole_look)
+                    ReactionStart::new(key, reaction, touching, body).begin(places, tile, start)
                 }),
             None => Answer::by_body(body),
         },
         (_, other) => marked_nothing(places, rules, other, touching),
     })
+}
+
+struct ReactionStart<'content> {
+    name: &'content ReactionName,
+    reaction: &'content Reaction,
+    target: ReactingCell,
+    body: ReactingBody,
+}
+
+impl<'content> ReactionStart<'content> {
+    const fn new(
+        name: &'content ReactionName,
+        reaction: &'content Reaction,
+        touching: Touching,
+        body: ReactingBody,
+    ) -> Self {
+        Self {
+            name,
+            reaction,
+            target: touching.target(),
+            body,
+        }
+    }
+
+    fn begin(self, places: &mut Places, tile: &mut RoomCell, start: Start) -> Answer {
+        let running = Running::started(self.name, self.reaction, start, self.target);
+        let change = places.start_running(running, start.change);
+        restyled(change, tile, self.body, self.reaction.whole_look)
+    }
 }
 
 const fn restyled(

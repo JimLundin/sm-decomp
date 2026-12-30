@@ -167,6 +167,10 @@ pub struct Report {
 }
 
 impl Report {
+    pub const fn request_load(&mut self, doorway: DoorwayId) {
+        self.load = Some(doorway);
+    }
+
     #[must_use]
     pub fn play() -> Self {
         Self::blank(

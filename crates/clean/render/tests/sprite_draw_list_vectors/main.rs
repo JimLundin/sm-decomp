@@ -604,7 +604,13 @@ impl WriteExpectations {
             .map(|_| RequestExpectation::EMPTY)
             .collect();
         let rejected = self.reject(empty)?;
-        self.count(writes, rejected)?
+        let counted = self.count(writes, rejected)?;
+        assert_eq!(
+            counted.len(),
+            requests.len(),
+            "one expectation per draw request"
+        );
+        counted
             .into_iter()
             .zip(requests)
             .enumerate()

@@ -55,8 +55,9 @@ pub const fn byte_index(value: u8) -> usize {
 #[must_use]
 pub const fn word_index(value: u16) -> usize {
     let mut bytes = 0_usize.to_le_bytes();
-    let [low, high, ..] = &mut bytes;
-    [*low, *high] = value.to_le_bytes();
+    if let Some((word, _)) = bytes.split_at_mut_checked(size_of::<u16>()) {
+        word.copy_from_slice(&value.to_le_bytes());
+    }
     usize::from_le_bytes(bytes)
 }
 
