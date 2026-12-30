@@ -25,6 +25,13 @@ struct EncodedView<'a> {
     lines: Option<render::level_lines::LevelLines>,
 }
 
+struct PlayView {
+    view: ViewPosition,
+    shake: effects::quake::Offset,
+    front_scroll: FrontScrollSink,
+    lines: Option<render::level_lines::LevelLines>,
+}
+
 struct RoomPicture {
     cut: PictureCut,
     back_publication: PassagePublication,
@@ -128,17 +135,40 @@ impl super::State {
     ) {
         let lines = self.exposure.play(view);
         work.sinks.display.stage(|| {
-            let cut = PictureCut {
-                lines,
-                ..self.ordinary_picture_cut()
-            };
-            let picture = RoomPicture {
-                cut,
-                back_publication: PassagePublication::Held,
-            };
-            self.prepare_room_picture(work.room_video, work.content, &picture);
-            Self::prepare_front_scroll(work.room_video, view, shake, work.sinks.front_scroll);
+            self.encode_play_view(
+                work.room_video,
+                work.content,
+                PlayView {
+                    view,
+                    shake,
+                    front_scroll: work.sinks.front_scroll,
+                    lines,
+                },
+            );
         });
+    }
+
+    fn encode_play_view(
+        &self,
+        room_video: &mut RoomVideo,
+        content: &super::Content,
+        PlayView {
+            view,
+            shake,
+            front_scroll,
+            lines,
+        }: PlayView,
+    ) {
+        let cut = PictureCut {
+            lines,
+            ..self.ordinary_picture_cut()
+        };
+        let picture = RoomPicture {
+            cut,
+            back_publication: PassagePublication::Held,
+        };
+        self.prepare_room_picture(room_video, content, &picture);
+        Self::prepare_front_scroll(room_video, view, shake, front_scroll);
     }
 
     pub(super) fn prepare_back_scroll(
