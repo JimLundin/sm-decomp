@@ -71,7 +71,7 @@ fn prepare_mounted_vents(
     video: &mut Video,
     art: &actors::vent::figures::VentFigures,
 ) -> Result<(), Outcome> {
-    video.batch.sprites = SlotsUsed(PREFIX_SLOTS);
+    video.batch.reserve_sprites(SlotsUsed(PREFIX_SLOTS));
     video.batch.clear_high_oam();
     for ObservedPuff {
         facing,

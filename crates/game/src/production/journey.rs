@@ -16,6 +16,20 @@ pub(super) struct Journey {
     file: File,
 }
 
+struct Finished {
+    file: File,
+    outgoing: Production,
+}
+
+impl File {
+    const fn leaving(self, outgoing: Production) -> Finished {
+        Finished {
+            file: self,
+            outgoing,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum File {
     Opening,
@@ -203,11 +217,12 @@ impl Production {
         let previous = std::mem::replace(&mut self.state, state);
         let journey = self.journey.take();
         let next = match &journey {
-            Some(run) => self.finish_scene(run, &mut bus),
+            Some(run) => self.finish_scene(run, bus.scene.as_ref()),
             None => Ok(None),
         };
         match next {
-            Ok(file) => {
+            Ok(finished) => {
+                let file = finished.map(|landed| bus.take_finished(landed));
                 self.journey = journey.map(|run| run.moved_to(file));
                 Ok(bus)
             }
@@ -232,36 +247,36 @@ impl Production {
     fn finish_scene(
         &mut self,
         journey: &Journey,
-        bus: &mut Bus,
-    ) -> Result<Option<File>, ProductionFault> {
-        Ok(match bus.scene.as_ref() {
+        scene: Option<&SceneOutputs>,
+    ) -> Result<Option<Finished>, ProductionFault> {
+        Ok(match scene {
             Some(SceneOutputs::FrontEnd(report)) => match &report.ceres_flight {
                 Some(hand_on) => {
                     self.check_new_file()?;
-                    bus.outgoing = Some(self.clone());
+                    let outgoing = self.clone();
                     self.enter_flight(hand_on, &journey.cartridge.flight)
                         .map_err(|_| ProductionFault::WrongScope)?;
-                    Some(File::Flight)
+                    Some(File::Flight.leaving(outgoing))
                 }
                 None => None,
             },
             Some(SceneOutputs::CeresFlight(report))
                 if report.music.active == flow::modes::Mode::Arrival =>
             {
-                bus.outgoing = Some(self.clone());
+                let outgoing = self.clone();
                 journey
                     .cartridge
                     .rooms
                     .after_flight(self)
                     .map_err(|_| ProductionFault::WrongScope)?;
-                Some(File::Station)
+                Some(File::Station.leaving(outgoing))
             }
             Some(SceneOutputs::Played(report)) => match &report.blackout {
                 Some(_) => {
-                    bus.outgoing = Some(self.clone());
+                    let outgoing = self.clone();
                     self.enter_shaft(&journey.cartridge.departure)
                         .map_err(|_| ProductionFault::WrongScope)?;
-                    Some(File::Escape(self.context.clone()))
+                    Some(File::Escape(self.context.clone()).leaving(outgoing))
                 }
                 None => None,
             },
@@ -323,4 +338,11 @@ fn station_inputs(
             lead_set: None,
         },
     })
+}
+
+impl Bus {
+    fn take_finished(&mut self, Finished { file, outgoing }: Finished) -> File {
+        self.outgoing = Some(outgoing);
+        file
+    }
 }

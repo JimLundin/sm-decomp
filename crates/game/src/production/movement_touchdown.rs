@@ -37,6 +37,14 @@ pub struct Publications {
     pub service: EffectServiceResult,
 }
 
+impl Publications {
+    fn record(&mut self, report: sound::frame::AudioFrameReport) {
+        self.service = report.service;
+        self.ordered
+            .extend(report.offers.into_iter().map(Publication::Effect));
+    }
+}
+
 pub(super) struct Owners<'a> {
     pub samus: &'a player::movement::Samus,
     pub previous: &'a mut Figure,
@@ -105,10 +113,7 @@ impl play::TouchdownReceivers for TouchdownPublications<'_> {
             })
             .collect();
         let report = super::audio::play(self.audio, self.content, &work, input.cadence)?;
-        self.publications.service = report.service;
-        self.publications
-            .ordered
-            .extend(report.offers.into_iter().map(Publication::Effect));
+        self.publications.record(report);
         Ok(())
     }
 

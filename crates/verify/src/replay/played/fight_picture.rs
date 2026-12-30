@@ -47,8 +47,10 @@ pub(crate) fn admit(video: &mut Video, seed: &FrameRecord) -> Result<(), Outcome
         high: high_bytes,
         low: crate::replay::sprites::oam_low(low).ok_or_else(bad)?,
     };
-    video.batch.oam = prepared;
-    video.memory.oam = crate::replay::landing_site::oam(seed)?;
+    video.batch.stage_oam(&prepared);
+    video
+        .memory
+        .show_oam(crate::replay::landing_site::oam(seed)?);
     Ok(())
 }
 

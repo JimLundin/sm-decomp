@@ -80,19 +80,13 @@ pub(crate) fn room_picture(
     } = seeded_picture(seed, room, stage)?;
     let [_, [live_x, live_y], ..] = seed.ppu.bg_scroll;
     let shown = &mut video.video;
-    shown.memory.cgram = colours.map(CgramWord);
-    let [_, _, third, fourth] = shown.batch.registers.scroll;
-    shown.batch.registers.scroll = [front, back, third, fourth];
-    let [committed_front, _, committed_third, committed_fourth] = shown.committed.scroll;
-    shown.committed.scroll = [
-        committed_front,
-        Scroll {
-            x: live_x,
-            y: live_y,
-        },
-        committed_third,
-        committed_fourth,
-    ];
+    shown.memory.show_colours(colours.map(CgramWord));
+    shown.batch.registers.set_front_scroll(front);
+    shown.batch.registers.set_back_scroll(back);
+    shown.committed.set_back_scroll(Scroll {
+        x: live_x,
+        y: live_y,
+    });
     video.picture = picture;
     Ok(())
 }

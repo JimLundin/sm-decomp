@@ -55,6 +55,12 @@ pub struct Owners {
     pub health: player::health::State,
 }
 
+impl Owners {
+    fn begin_scene(&mut self, scene: BlackoutState) {
+        self.scene = scene;
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
     pub owners: crate::production::blackout::Owners,
@@ -446,7 +452,7 @@ impl Step<'_> {
                 Vec::new()
             }
         };
-        self.state.owners.scene = scene;
+        self.state.owners.begin_scene(scene);
         Ok(requests)
     }
 

@@ -84,9 +84,13 @@ fn record_batch(
     record: &FrameRecord,
     batch: &mut game::state::video::NmiBatch,
 ) -> Result<(), Outcome> {
-    batch.fixed_colour =
-        crate::replay::landing_site::queued_colour(record)?.map(game::state::video::ColourWrite);
-    batch.registers.scroll = scroll_mirrors(record)?;
+    batch.queue_fixed_colour(
+        crate::replay::landing_site::queued_colour(record)?.map(game::state::video::ColourWrite),
+    );
+    batch.replace_registers(game::state::video::Registers {
+        scroll: scroll_mirrors(record)?,
+        ..batch.registers
+    });
     Ok(())
 }
 

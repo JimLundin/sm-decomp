@@ -249,7 +249,7 @@ fn release(
         &turn.actors.missiles,
     )?;
     let _ = owners.cannon.publish(&mut actor, stock, prepared)?;
-    actor.carry.demo = request.pad;
+    actor.carry.hold_demo(request.pad);
     Ok(actor)
 }
 

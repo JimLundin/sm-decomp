@@ -219,7 +219,12 @@ fn ordinary(
             "{} Samus ordinary source {id}",
             check.path
         );
-        video.batch.samus_tiles.top = Some(TilesId(u16::try_from(id).unwrap()));
+        video
+            .batch
+            .queue_samus_tiles(game::state::video::SamusTileUploads {
+                top: Some(TilesId(u16::try_from(id).unwrap())),
+                ..video.batch.samus_tiles
+            });
         video.transfer_samus_tiles(uploads).unwrap();
         check.planar_4.bytes(
             &format!("Samus ordinary first {id}"),

@@ -495,7 +495,7 @@ impl State {
         self.samus.played(selected.movement, &her, jump);
         self.station.cover(selected.pad_and_cover);
         self.camera = camera;
-        self.passage.doors = parts.doors;
+        self.passage.carry_doors(parts.doors);
         self.palette = parts.scene.palettes;
         let display = work.sinks.display;
         self.prepare_room_palette(work.room_video, timing, display);

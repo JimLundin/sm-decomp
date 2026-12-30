@@ -219,6 +219,12 @@ pub struct ActorCarry {
     pub demo: DemoPad,
 }
 
+impl ActorCarry {
+    pub(in crate::production) const fn hold_demo(&mut self, demo: DemoPad) {
+        self.demo = demo;
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DemoPad {
     pub held: Buttons,
@@ -417,7 +423,7 @@ impl<Shots> State<Shots> {
         actor
             .samus
             .played(her.samus, &her, player::movement::JumpButton::of(pad.held));
-        actor.carry.demo = pad;
+        actor.carry.hold_demo(pad);
         self.room.played(active);
         Ok(FirstTurn {
             movement: her.outcome,
