@@ -16,7 +16,8 @@ use types::{Pair, Position};
 struct Expected {
     format: String,
     row: String,
-    required_carried_owner_cut: u64,
+    #[serde(rename = "required_carried_owner_cut")]
+    carried_owner_cut: u64,
     second_consumer_cut: u64,
     opportunity: [CapturedMap; 2],
 }
@@ -37,7 +38,8 @@ struct CapturedMap {
 struct Carried {
     late_whole: [u16; 2],
     late_fraction: [u16; 2],
-    complete_movement_appearance_camera_expected_source_cut: u64,
+    #[serde(rename = "complete_movement_appearance_camera_expected_source_cut")]
+    expected_source_cut: u64,
 }
 
 pub(crate) struct Expectations {
@@ -53,12 +55,12 @@ fn check_alignment(window: &Window, captured: &Expected, carried: &Carried) -> R
     let [first, second] = &captured.opportunity;
     if captured.format != "scoped-movement-map-expected-v1"
         || captured.row != window.row
-        || captured.required_carried_owner_cut != carry_cut
+        || captured.carried_owner_cut != carry_cut
         || captured.second_consumer_cut != map_cut
         || first.end_cut != carry_cut
         || second.end_cut != map_cut
         || second.carried.is_some()
-        || carried.complete_movement_appearance_camera_expected_source_cut != carry_cut
+        || carried.expected_source_cut != carry_cut
     {
         Err(data_failure(
             None,
@@ -110,7 +112,7 @@ impl Expectations {
         cut: u64,
     ) -> Result<Vec<Observation>, Outcome> {
         let mapped = map_actual(&state.hud, position, cut)?;
-        let carried = if cut == self.captured.required_carried_owner_cut {
+        let carried = if cut == self.captured.carried_owner_cut {
             carry(
                 &state.samus.movement,
                 CompletedPicture {
@@ -178,7 +180,7 @@ impl Expectations {
                 .flat_map(|coordinate| coordinate.to_le_bytes())
                 .collect(),
         ));
-        let carried = if cut == self.captured.required_carried_owner_cut {
+        let carried = if cut == self.captured.carried_owner_cut {
             self.carry.clone()
         } else {
             Vec::new()

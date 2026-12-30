@@ -78,7 +78,8 @@ struct Status {
 pub(crate) struct Expected {
     pub(crate) end_cut: u64,
     protection_after_impact: u8,
-    protection_after_late_tick: u8,
+    #[serde(rename = "protection_after_late_tick")]
+    late_tick_protection: u8,
     after_maintenance: Maintenance,
     previous_energy_after: u16,
     status: Status,
@@ -111,7 +112,7 @@ impl Expected {
 
     fn project(&self) -> Result<Vec<Observation>, Outcome> {
         self.after_maintenance.project(&Cut {
-            protection: self.protection_after_late_tick,
+            protection: self.late_tick_protection,
             protection_drawn: self.protection_after_impact,
             drawn_energy: self.previous_energy_after,
             shown_energy: self.status.shown_after,

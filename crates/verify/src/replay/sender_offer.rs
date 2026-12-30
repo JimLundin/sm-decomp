@@ -163,8 +163,10 @@ struct NativeOffer {
     prefetch_master_ticks: u64,
     exec_master_ticks: u64,
     current: OfferCurrent,
-    previous_group_service_id: Option<u64>,
-    previous_group_service_end_master_ticks: Option<u64>,
+    #[serde(rename = "previous_group_service_id")]
+    previous_service_id: Option<u64>,
+    #[serde(rename = "previous_group_service_end_master_ticks")]
+    previous_end_ticks: Option<u64>,
     seed: Seed,
 }
 
@@ -193,7 +195,8 @@ struct Seed {
 
 #[derive(Deserialize)]
 enum FifoBoundary {
-    NextSelectedGroupServiceEntry,
+    #[serde(rename = "NextSelectedGroupServiceEntry")]
+    NextServiceEntry,
 }
 
 #[derive(Deserialize)]
@@ -253,12 +256,11 @@ impl NativeOffer {
     const fn has_prior_service(&self, after: &Fifo) -> bool {
         matches!(
             (
-                self.previous_group_service_id,
-                self.previous_group_service_end_master_ticks,
+                self.previous_service_id,
+                self.previous_end_ticks,
             ),
             (Some(id), Some(time)) if id < after.group_service_id && time <= self.seed.now_master_ticks
-        ) || self.previous_group_service_id.is_none()
-            && self.previous_group_service_end_master_ticks.is_none()
+        ) || self.previous_service_id.is_none() && self.previous_end_ticks.is_none()
     }
 }
 
