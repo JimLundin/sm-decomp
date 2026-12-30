@@ -303,7 +303,7 @@ fn check_morph_doors(room: &Room, state: &RoomState) {
         .chain(std::iter::repeat_n(ScrollArea::Blue, 8))
         .collect();
     assert!(
-        state.scroll_areas.get(..24).eq(&Some(areas.as_slice())),
+        state.scroll_areas.get(..24) == Some(areas.as_slice()),
         "the morph ball room's first scroll areas differ"
     );
 }
@@ -332,14 +332,16 @@ fn check_morph_layout(room: &Room, state: &RoomState) {
         blocks
             .iter()
             .map(|block| block.word().to_le_bytes())
-            .eq(pairs.iter().copied()),
+            .collect::<Vec<_>>()
+            == pairs,
         "a block differs from its cartridge word"
     );
     assert!(
         blocks
             .iter()
             .map(|block| block.kind.cartridge_bts())
-            .eq(attributes.iter().copied().map(Some)),
+            .collect::<Vec<_>>()
+            == attributes.iter().copied().map(Some).collect::<Vec<_>>(),
         "a block differs from its cartridge attribute"
     );
     assert_eq!(state.scroll_areas.len(), data::level::SCROLL_TABLE_BYTES);
