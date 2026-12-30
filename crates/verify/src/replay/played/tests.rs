@@ -372,15 +372,22 @@ fn restore_stopped_station(sources: &super::Sources, row: &str) {
 const MAIN_ESCAPE_ROUTE: &str = "chain-any-0006-E0B5";
 const COUNTDOWN_START_CUT: u64 = 1586;
 
+const fn begun_countdown(countdown: ::hud::Countdown) -> Option<::hud::BegunCountdown> {
+    match countdown {
+        ::hud::Countdown::Begun(timer) => Some(timer),
+        ::hud::Countdown::Dormant => None,
+    }
+}
+
 fn check_escape_clock(
     countdown: ::hud::Countdown,
     cut: u64,
     row: &str,
     before_passage: Option<::hud::BegunCountdown>,
 ) -> Option<::hud::BegunCountdown> {
-    let ::hud::Countdown::Begun(timer) = countdown else {
-        panic!("{row} cut {cut} countdown dormant");
-    };
+    let begun = begun_countdown(countdown);
+    assert_ne!(begun, None, "{row} cut {cut} countdown dormant");
+    let timer = begun.expect("a begun countdown");
     match cut {
         COUNTDOWN_START_CUT => {
             assert_eq!(timer.time_left.hundredths(), 6000);
