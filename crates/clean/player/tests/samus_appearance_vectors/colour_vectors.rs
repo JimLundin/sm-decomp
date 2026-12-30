@@ -70,7 +70,7 @@ impl ColourVectors {
 
 fn frame_inputs(pose_after: player::appearance::Figure, items: &[types::Item]) -> VectorInputs {
     VectorInputs {
-        pose: pose_after,
+        pose: super::StartingFigure { figure: pose_after },
         items: items.to_vec(),
         ..VectorInputs::default()
     }

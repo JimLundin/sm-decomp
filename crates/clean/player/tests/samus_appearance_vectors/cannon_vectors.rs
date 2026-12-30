@@ -219,11 +219,15 @@ fn play_step(
 ) -> Option<player::appearance::AppearanceUpdate> {
     let action = action_of(step)?;
     let standing = VectorInputs {
-        pose: super::upright(player::pose::Action::Still),
+        pose: super::StartingFigure {
+            figure: super::upright(player::pose::Action::Still),
+        },
         ..VectorInputs::default()
     };
     let running = VectorInputs {
-        pose: super::upright(player::pose::Action::Running),
+        pose: super::StartingFigure {
+            figure: super::upright(player::pose::Action::Running),
+        },
         ..VectorInputs::default()
     };
     let given = match action.given {

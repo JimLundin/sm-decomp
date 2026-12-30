@@ -355,7 +355,7 @@ fn check_sounds(vector: &HurtVector, outputs: &FrameOutputs) {
 
 fn hurt_given(vector: &HurtVector, figure: Figure) -> VectorInputs {
     VectorInputs {
-        pose: figure,
+        pose: super::StartingFigure { figure },
         items: vector.items.clone(),
         cinematic: vector
             .cinematic
@@ -366,9 +366,9 @@ fn hurt_given(vector: &HurtVector, figure: Figure) -> VectorInputs {
 
 fn kept_energy(vector: &HurtVector, given: &VectorInputs) -> WholeEnergy {
     if vector.energy_fell == super::EnergyChange::Fell {
-        whole_energy(given.energy.saturating_add(1))
+        whole_energy(given.energy.whole.saturating_add(1))
     } else {
-        whole_energy(given.energy)
+        whole_energy(given.energy.whole)
     }
 }
 
@@ -393,7 +393,7 @@ fn run(vector: &HurtVector, library: &Library) {
     let id = &vector.id;
     let figure = figure_after(vector.pose_after.as_ref());
     let given = hurt_given(vector, figure);
-    let energy = whole_energy(given.energy);
+    let energy = whole_energy(given.energy.whole);
     let kept = kept_energy(vector, &given);
     let before = Appearance {
         hurt_count: hurt_count(vector.before.count),
@@ -448,8 +448,10 @@ fn check_outputs(vector: &HurtVector, outputs: &FrameOutputs, id: &str) {
 fn drawn_frame(vector: &DrawnEnergyVector) -> AppearanceFrame {
     assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let given = VectorInputs {
-        pose: READ_POSE,
-        energy: vector.energy,
+        pose: super::StartingFigure { figure: READ_POSE },
+        energy: super::StartingEnergy {
+            whole: vector.energy,
+        },
         ..VectorInputs::default()
     };
     hurt_frame(

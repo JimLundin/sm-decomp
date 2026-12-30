@@ -45,14 +45,20 @@ pub(crate) struct RecoilVector {
 }
 
 impl RecoilVector {
-    fn run(&self, library: &Library) {
-        let given = VectorInputs {
-            pose: self.figure,
+    fn given(&self) -> VectorInputs {
+        VectorInputs {
+            pose: super::StartingFigure {
+                figure: self.figure,
+            },
             pose_after: Some(self.figure_after),
             start_slowdown: self.start_slowdown,
             prepared: super::Preparation::Prepared,
             ..VectorInputs::default()
-        };
+        }
+    }
+
+    fn run(&self, library: &Library) {
+        let given = self.given();
         let mut frame = frame(&given, set_of([FramePart::Movement, FramePart::Drawing]));
         frame.inputs.moves.insert(MoveEvent::ForcedRecoil);
         let clip = held_clip(self.hold);

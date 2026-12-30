@@ -3,8 +3,9 @@ use types::{Parity, PushFrames, Set};
 use crate::appearance::inputs::Activity;
 use crate::health::ProtectionFrames;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum TimedSpecialColour {
+    #[default]
     Inactive,
     Active,
 }

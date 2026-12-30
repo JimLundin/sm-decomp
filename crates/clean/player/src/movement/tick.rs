@@ -6,9 +6,10 @@ use crate::pose::{ClipEnd, Pose};
 use serde::{Deserialize, Serialize};
 use types::{Buttons, Fixed, Parity, Radius, ReachedTouch, World};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MovementCinematic {
     Active,
+    #[default]
     Inactive,
 }
 

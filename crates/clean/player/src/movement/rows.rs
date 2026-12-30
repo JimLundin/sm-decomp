@@ -214,8 +214,9 @@ pub enum AimStep {
     StepsForward,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum AnimationHandover {
+    #[default]
     NoHandover,
     HandedOver,
 }

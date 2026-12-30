@@ -776,7 +776,9 @@ fn observe_both(
 
 fn frame_for(action: player::pose::Action) -> player::appearance::AppearanceFrame {
     let given = VectorInputs {
-        pose: super::upright(action),
+        pose: super::StartingFigure {
+            figure: super::upright(action),
+        },
         ..VectorInputs::default()
     };
     frame(
