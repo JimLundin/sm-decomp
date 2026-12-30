@@ -592,16 +592,11 @@ impl Scoped {
         )
     }
 
-    const fn scoped_samus(
-        &self,
-        movement: &player::movement::Samus,
-        appearance: &player::appearance::Appearance,
-        figure: Figure,
-    ) -> player::State {
+    const fn scoped_samus(&self, samus: SamusParts) -> player::State {
         player::State {
-            movement: *movement,
-            appearance: *appearance,
-            figure,
+            movement: samus.movement,
+            appearance: samus.appearance,
+            figure: samus.figure,
             last_draw_jump: self.last_draw_jump,
             travelled: self.travelled,
         }
@@ -609,17 +604,13 @@ impl Scoped {
 
     pub(crate) fn advance(
         &mut self,
-        SamusOwners {
-            movement,
-            appearance,
-            figure,
-        }: SamusOwners<'_>,
+        samus: SamusParts,
         input: Opportunity,
         environment: RoomMotion<'_>,
-    ) -> Result<Option<FirstTurn>, Fault> {
+    ) -> Result<ScopedTurn, Fault> {
         let mut state = State {
             actor: Actor {
-                samus: self.scoped_samus(movement, appearance, *figure),
+                samus: self.scoped_samus(samus),
                 health: self.health,
                 shots: (),
                 carry: self.carry.clone(),
@@ -641,17 +632,27 @@ impl Scoped {
         self.turns = turns;
         self.last_draw_jump = player.last_draw_jump;
         self.travelled = player.travelled;
-        *movement = player.movement;
-        *appearance = player.appearance;
-        *figure = player.figure;
-        Ok(turn)
+        Ok(ScopedTurn {
+            turn,
+            samus: SamusParts {
+                movement: player.movement,
+                appearance: player.appearance,
+                figure: player.figure,
+            },
+        })
     }
 }
 
-pub(crate) struct SamusOwners<'a> {
-    pub movement: &'a mut player::movement::Samus,
-    pub appearance: &'a mut player::appearance::Appearance,
-    pub figure: &'a mut Figure,
+#[derive(Clone, Copy)]
+pub(crate) struct SamusParts {
+    pub movement: player::movement::Samus,
+    pub appearance: player::appearance::Appearance,
+    pub figure: Figure,
+}
+
+pub(crate) struct ScopedTurn {
+    pub turn: Option<FirstTurn>,
+    pub samus: SamusParts,
 }
 
 impl Scoped {

@@ -76,7 +76,7 @@ impl Ladder {
 
     pub fn nearest(&self, frame: u64) -> Option<u64> {
         self.rungs
-            .range(..=frame)
+            .range(0..=frame)
             .next_back()
             .map(|(&rung, _)| rung)
     }

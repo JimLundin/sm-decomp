@@ -1193,14 +1193,14 @@ impl FrameWork<'_> {
                 SceneFrame::IntroRooms(intro_input),
             ) => {
                 let missing = ProductionFault::WrongScope;
-                let movement = self.world.movement.as_mut().ok_or(missing)?;
+                let movement = self.world.movement.ok_or(missing)?;
                 let movement_content = self.content.movement.as_deref().ok_or(missing)?;
-                let appearance = self.world.appearance.as_mut().ok_or(missing)?;
+                let appearance = self.world.appearance.ok_or(missing)?;
                 let appearance_content = self.appearance.take().ok_or(missing)?;
-                let figure = self.world.figure.as_mut().ok_or(missing)?;
-                state
+                let figure = self.world.figure.ok_or(missing)?;
+                let advanced = state
                     .advance(
-                        intro_rooms::SamusOwners {
+                        intro_rooms::SamusParts {
                             movement,
                             appearance,
                             figure,
@@ -1220,8 +1220,11 @@ impl FrameWork<'_> {
                             },
                         },
                     )
-                    .map(|turn| SceneOutputs::IntroRooms(turn.map(Box::new)))
-                    .map_err(|fault| ProductionFault::Unsupported(Unsupported::IntroRooms(fault)))
+                    .map_err(|fault| {
+                        ProductionFault::Unsupported(Unsupported::IntroRooms(fault))
+                    })?;
+                self.world.hold_samus(advanced.samus);
+                Ok(SceneOutputs::IntroRooms(advanced.turn.map(Box::new)))
             }
             (
                 Some(ModeState::Intro(IntroState::Playback(phase))),

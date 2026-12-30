@@ -21,6 +21,15 @@ impl<Opening> State<Opening> {
         self.frame_clock = Some(clock);
     }
 
+    pub(crate) const fn hold_samus(
+        &mut self,
+        samus: crate::production::played::intro_rooms::SamusParts,
+    ) {
+        self.movement = Some(samus.movement);
+        self.appearance = Some(samus.appearance);
+        self.figure = Some(samus.figure);
+    }
+
     pub fn keep_progress(&mut self, progress: session::progress::Progress) {
         self.progress = Some(progress);
     }
