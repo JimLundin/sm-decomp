@@ -674,6 +674,15 @@ fn observe(
 }
 
 fn mismatches(expected: &Fields, observed: &Fields) -> Vec<String> {
+    phase_mismatches(expected, observed)
+        .into_iter()
+        .chain(motion_mismatches(expected, observed))
+        .chain(report_mismatches(expected, observed))
+        .flatten()
+        .collect()
+}
+
+fn phase_mismatches(expected: &Fields, observed: &Fields) -> [Option<String>; 7] {
     [
         mismatch("phase", expected.phase.as_ref(), observed.phase.as_ref()),
         mismatch(
@@ -690,6 +699,11 @@ fn mismatches(expected: &Fields, observed: &Fields) -> Vec<String> {
         mismatch("egg", expected.egg.as_ref(), observed.egg.as_ref()),
         mismatch("baby", expected.baby.as_ref(), observed.baby.as_ref()),
         mismatch("x", expected.x.as_ref(), observed.x.as_ref()),
+    ]
+}
+
+fn motion_mismatches(expected: &Fields, observed: &Fields) -> [Option<String>; 7] {
+    [
         mismatch("y", expected.y.as_ref(), observed.y.as_ref()),
         mismatch("vx", expected.vx.as_ref(), observed.vx.as_ref()),
         mismatch("vy", expected.vy.as_ref(), observed.vy.as_ref()),
@@ -701,6 +715,11 @@ fn mismatches(expected: &Fields, observed: &Fields) -> Vec<String> {
             observed.baby_age.as_ref(),
         ),
         mismatch("slime", expected.slime.as_ref(), observed.slime.as_ref()),
+    ]
+}
+
+fn report_mismatches(expected: &Fields, observed: &Fields) -> [Option<String>; 6] {
+    [
         mismatch("sound", expected.sound.as_ref(), observed.sound.as_ref()),
         mismatch("reply", expected.reply.as_ref(), observed.reply.as_ref()),
         mismatch(
@@ -720,9 +739,6 @@ fn mismatches(expected: &Fields, observed: &Fields) -> Vec<String> {
             observed.picture.as_ref(),
         ),
     ]
-    .into_iter()
-    .flatten()
-    .collect()
 }
 
 fn mismatch<T: PartialEq + Debug>(

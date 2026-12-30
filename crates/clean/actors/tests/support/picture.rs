@@ -487,24 +487,26 @@ fn picture_art(vector: &PictureVector, names: &[&str]) -> RidleyArt {
         },
         babies: EnumMap::from_fn(|look| figure(PictureFigure::Baby(look))),
         door: figure(PictureFigure::Door),
-        bodies: EnumMap::from_fn(|look| {
-            vector
-                .bodies
-                .iter()
-                .find(|(name, _)| ridley_look(**name) == look)
-                .into_iter()
-                .flat_map(|(_, parts)| parts)
-                .map(|row| BodyPart {
-                    offset: Pair {
-                        x: row.offset[0],
-                        y: row.offset[1],
-                    },
-                    figure: sprite_figure(&row.pieces, names),
-                })
-                .collect()
-        }),
+        bodies: EnumMap::from_fn(|look| body_parts(vector, names, look)),
         body_reactions: None,
     }
+}
+
+fn body_parts(vector: &PictureVector, names: &[&str], look: RidleyLook) -> Vec<BodyPart> {
+    vector
+        .bodies
+        .iter()
+        .find(|&(&name, _)| ridley_look(name) == look)
+        .into_iter()
+        .flat_map(|(_, parts)| parts)
+        .map(|row| {
+            let [x, y] = row.offset;
+            BodyPart {
+                offset: Pair { x, y },
+                figure: sprite_figure(&row.pieces, names),
+            }
+        })
+        .collect()
 }
 
 impl PictureVector {
@@ -857,10 +859,17 @@ fn ridley_content(sets: &SetsRow) -> RidleyContent {
             None => stand_in.getaway.wall_colours,
         },
     };
+    let baby = match sets.baby.as_deref() {
+        Some(row) => SeenColours(set(row)),
+        None => SeenColours::BLACK,
+    };
     RidleyContent {
-        baby_sets: EnumMap::from_fn(|shown| match sets.baby.as_deref() {
-            Some(row) if shown == BABY_SHOWN => SeenColours(set(row)),
-            Some(_) | None => SeenColours::BLACK,
+        baby_sets: EnumMap::from_fn(|shown| {
+            if shown == BABY_SHOWN {
+                baby
+            } else {
+                SeenColours::BLACK
+            }
         }),
         eye_steps: eye_fades,
         getaway,

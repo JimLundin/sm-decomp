@@ -220,7 +220,22 @@ enum OwnerUpdate {
     RingProtection(RingProtection),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum UpdateKind {
+    Refill,
+    Start,
+    RingProtection,
+}
+
 impl OwnerUpdate {
+    const fn kind(self) -> UpdateKind {
+        match self {
+            Self::Refill(_) => UpdateKind::Refill,
+            Self::Start(_) => UpdateKind::Start,
+            Self::RingProtection(_) => UpdateKind::RingProtection,
+        }
+    }
+
     const fn apply(self, state: State) -> State {
         match self {
             Self::Refill(refill) => state.refilled(refill.capacity),
@@ -260,30 +275,19 @@ fn verify(vector: &Vector, start: State) -> State {
     }
 }
 
+fn updates(modelled: &[&Vector], kind: UpdateKind) -> usize {
+    modelled
+        .iter()
+        .filter(|vector| vector.update.map(OwnerUpdate::kind) == Some(kind))
+        .count()
+}
+
 fn check_inventory(modelled: &[&Vector], total: usize) {
     assert_eq!(modelled.len().strict_add(3), total);
     assert_eq!(modelled.len(), 46);
-    assert_eq!(
-        modelled
-            .iter()
-            .filter(|v| matches!(v.update, Some(OwnerUpdate::RingProtection(_))))
-            .count(),
-        3
-    );
-    assert_eq!(
-        modelled
-            .iter()
-            .filter(|v| matches!(v.update, Some(OwnerUpdate::Refill(_))))
-            .count(),
-        4
-    );
-    assert_eq!(
-        modelled
-            .iter()
-            .filter(|v| matches!(v.update, Some(OwnerUpdate::Start(_))))
-            .count(),
-        6
-    );
+    assert_eq!(updates(modelled, UpdateKind::RingProtection), 3);
+    assert_eq!(updates(modelled, UpdateKind::Refill), 4);
+    assert_eq!(updates(modelled, UpdateKind::Start), 6);
     let recorded: Vec<&str> = modelled
         .iter()
         .filter(|v| v.source == Source::Recorded)

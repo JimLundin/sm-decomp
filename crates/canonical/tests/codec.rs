@@ -142,7 +142,7 @@ fn encoding_is_byte_exact() {
 fn identity_encodes_collection_lengths() {
     use std::collections::BTreeMap;
 
-    let value = ("a", Vec::from([()]), BTreeMap::from([(3_u8, 4_u8)]));
+    let value = ("a", vec![()], BTreeMap::from([(3_u8, 4_u8)]));
     let expected = [
         1, 0, 0, 0, 0, 0, 0, 0, b'a', 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 3, 4,
     ];
