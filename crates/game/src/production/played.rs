@@ -63,7 +63,7 @@ use crate::production::animation::AppearanceContent;
 use crate::production::content::MovementContent;
 use crate::production::room_loading::{LoadFault, Rooms};
 use crate::production::shaft::LightsFault;
-use ::hud::{FrameOutputs, HerMap, HudPictures};
+use ::hud::{FrameOutputs, HudPictures, SamusMap};
 use actors::bosses::ridley::RidleyPlacing;
 use actors::bosses::ridley::waking::RidleyContent;
 use actors::shaft::rotation::ElevatorLock;
@@ -130,7 +130,7 @@ pub struct Content {
     pub ceres_colours: actors::population::placing::PopulationColourSets,
     pub hud: HudPictures,
     pub opening_hud: Option<OpeningHudArt>,
-    pub map: HerMap,
+    pub map: SamusMap,
     pub start: scenes::arrival::Start,
     pub ridley: RidleyContent,
     pub ridley_flyby_art: Option<data::assets::ridley_flyby::Art>,

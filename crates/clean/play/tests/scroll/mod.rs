@@ -11,7 +11,7 @@ use player::appearance::{
 };
 use player::movement::{Choices, Dashing, GetawaySlowdown, JumpButton, MovementRules, Phase};
 use player::pose::{Action, Pose};
-use player::{FrameTurn, HerPoses, PlayerContent, PlayerFrame, PlayerReport, Unplayed};
+use player::{FrameTurn, PlayerContent, PlayerFrame, PlayerReport, SamusPoses, Unplayed};
 use serde::{Deserialize, Serialize};
 use sound::SoundsWaiting;
 use std::collections::BTreeMap;
@@ -378,7 +378,7 @@ struct BodySize {
     jumping: u16,
 }
 
-impl HerPoses for BodySize {
+impl SamusPoses for BodySize {
     fn radius(&self, pose: Pose) -> Option<Radius> {
         let radius = self.radius;
         Some(if pose.action == Action::Jumping {

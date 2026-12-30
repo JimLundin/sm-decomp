@@ -6,7 +6,7 @@ use actors::bosses::ridley::CeresRidley;
 use actors::bosses::ridley::phase::{Attack, FlightPhase, RidleyPhase};
 use actors::bosses::ridley::waking::RemainingTurns;
 use actors::bosses::ridley::waking::{BodyColours, EyeColours, FadeSets, RidleyContent};
-use actors::population::contact::Her;
+use actors::population::contact::SamusTarget;
 use core::num::{NonZeroU16, Wrapping};
 use render::Colour;
 use render::Palettes;
@@ -51,8 +51,8 @@ fn ridley(phase: RidleyPhase) -> CeresRidley {
     CeresRidley { phase, ..placed }
 }
 
-fn her(position: Pair<Px>) -> Her {
-    Her {
+fn her(position: Pair<Px>) -> SamusTarget {
+    SamusTarget {
         position,
         body: Pair {
             x: Wrapping(8),
@@ -62,7 +62,7 @@ fn her(position: Pair<Px>) -> Her {
     }
 }
 
-fn far() -> Her {
+fn far() -> SamusTarget {
     her(Pair {
         x: Wrapping(0),
         y: Wrapping(0),
@@ -76,7 +76,7 @@ struct RidleyObservation {
 
 fn ran_by(
     phase: RidleyPhase,
-    her: Her,
+    her: SamusTarget,
     palette: &mut Palettes,
 ) -> Result<RidleyObservation, Fault> {
     let base = content();

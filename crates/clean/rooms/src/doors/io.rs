@@ -116,7 +116,7 @@ pub enum PassageSoundPermission {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum HerSound {
+pub enum SamusSound {
     AtTheDoor,
     SpinAgain,
 }
@@ -153,7 +153,7 @@ pub struct Report {
     pub music: Vec<MusicRequest>,
     pub sound_offer: Option<EffectOffer>,
     pub sound_permission: Option<PassageSoundPermission>,
-    pub her_sound: Option<HerSound>,
+    pub her_sound: Option<SamusSound>,
     pub finishing: Finishing,
     pub minimap_on: PassageMiniMap,
     pub layer_2: Option<Pair<Fixed>>,

@@ -10,7 +10,7 @@ use actors::bosses::ridley::picture::{BodyShake, BodyShakeFrames, HisPicture, Ro
 use actors::bosses::ridley::roar::RidleyLook;
 use actors::door::phase::Phase;
 use actors::door::{DoorKind, DoorVariant};
-use actors::population::contact::Her;
+use actors::population::contact::SamusTarget;
 use actors::population::roster::{RoomActor, StationActor, StationActors};
 use actors::population::rules::Rules;
 use actors::shaft::picture::DrawView;
@@ -131,7 +131,7 @@ struct SteamVector {
     at: [u16; 2],
     camera: [u16; 2],
     drawing_offset: [i32; 2],
-    her: HerRow,
+    her: SamusRow,
     cases: NonEmpty<SteamCase>,
     look_replacement: PuffReplacement,
 }
@@ -147,7 +147,7 @@ pub(crate) struct PuffRow {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct HerRow {
+struct SamusRow {
     position: [u16; 2],
     body: [u16; 2],
     protection: u16,
@@ -306,8 +306,8 @@ impl SteamVector {
         );
     }
 
-    fn her(&self) -> Her {
-        Her {
+    fn her(&self) -> SamusTarget {
+        SamusTarget {
             position: crate::point(self.her.position),
             body: crate::point(self.her.body),
             protection: self.her.protection,

@@ -5,8 +5,8 @@ use crate::state::video::NmiBatch;
 use core::num::Wrapping;
 use hud::{
     CancelButton, ClickContext, Controls, CountdownInputs, CountdownPicture, Dropped,
-    FinishedFrames, FrameCount, FrameInputs, HerMap, HudPictures, MiniMapInputs, MovedBy, Room,
-    Rules, SelectButton, StockAtStart,
+    FinishedFrames, FrameCount, FrameInputs, HudPictures, MiniMapInputs, MovedBy, Room, Rules,
+    SamusMap, SelectButton, StockAtStart,
 };
 use scenes::blackout::{CountdownRuns, LockedStatusBar, Mover, StatusBarFrames};
 use serde::{Deserialize, Serialize};
@@ -21,7 +21,7 @@ pub struct LockedHud {
 pub struct HudContent {
     pub rules: Rules,
     pub pictures: HudPictures,
-    pub map: HerMap,
+    pub map: SamusMap,
     pub room: Room,
     pub map_collected: hud::AreaMap,
     pub stock: StockAtStart,

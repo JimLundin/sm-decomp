@@ -856,7 +856,7 @@ the end of its contents work, is a documented gap in room loading.
   the room from those parts and the previous view and screens. Game installs it after
   checking the platform inputs.
   Refusal preserves the previous room.
-- `RoomLoadColours` uses `HerColours::beam` for the equipped key and `RowColours::seen` for
+- `RoomLoadColours` uses `SamusColours::beam` for the equipped key and `RowColours::seen` for
   its visible row. [Loader colours](../../../crates/clean/rooms/src/loader/content.rs) and
   [render palette](../../../crates/clean/render/src/palette.rs).
 - `RoomLoadRefuses` prepares geometry before play and applies the selected version's result

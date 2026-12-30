@@ -2,7 +2,7 @@ use core::num::Wrapping;
 
 use actors::clock::{ActorClock, Participation};
 use actors::passage_fade::FadeSteps;
-use actors::population::contact::Her;
+use actors::population::contact::SamusTarget;
 use actors::population::rules::Rules;
 use actors::population::stage::{ColourSet, DoorOwner, Stage};
 use actors::shaft::lights::LightsInputs;
@@ -813,7 +813,7 @@ impl MountedVentVector {
 fn mounted_vent_keeps_touch_at_its_mount_even_when_hidden_and_projected() {
     let position = point([100, 90]);
     let mut vent = MountedVent::new(Vent::place(VentFacing::Left, position, 0));
-    let her = Her {
+    let her = SamusTarget {
         position,
         body: point([1, 1]),
         protection: 0,

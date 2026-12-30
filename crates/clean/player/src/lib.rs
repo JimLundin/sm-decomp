@@ -11,7 +11,7 @@ pub mod movement;
 
 pub use appearance::PlayerSoundOffers;
 pub use frame::{
-    FrameTurn, HerPoses, PlayerContent, PlayerFrame, PlayerReport, State, Unplayed,
+    FrameTurn, PlayerContent, PlayerFrame, PlayerReport, SamusPoses, State, Unplayed,
     appearance_inputs,
 };
 pub mod pose;

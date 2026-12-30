@@ -27,10 +27,10 @@ use rooms::intro_rooms::state::{CollisionGrid, DemoPad, GridSize, IntroActor, Ro
 use rooms::landing_load::{Bytes, LoadPhase, SpriteProgress};
 use rooms::loader::{
     BeamColours, BeamPalettes, ConditionalVersion, DoorwayPlan, Entrance, FlashbackLoad,
-    FlashbackLoadProgress, FlashbackRooms, HazePlacement, HerColours, LoadCarry, LoadTurn,
-    LoaderContent, LoaderPlans, NamedPlace, PopulationWorkStarts, ResolvedRoom, RoomId, RoomLoad,
-    RoomParts, RoomPlan, RoomVersion, SpeciesRow, StartPlace, StartPlacePlan, Tileset, TilesetId,
-    VersionPlan, VersionSetup,
+    FlashbackLoadProgress, FlashbackRooms, HazePlacement, LoadCarry, LoadTurn, LoaderContent,
+    LoaderPlans, NamedPlace, PopulationWorkStarts, ResolvedRoom, RoomId, RoomLoad, RoomParts,
+    RoomPlan, RoomVersion, SamusColours, SpeciesRow, StartPlace, StartPlacePlan, Tileset,
+    TilesetId, VersionPlan, VersionSetup,
 };
 use rooms::shaft_entry::door::{RoomSetup, ShaftVersion};
 use rooms::shaft_entry::state::{DoorPlacement, RoomView, ScreenLines, ViewSplit};
@@ -1503,8 +1503,8 @@ fn doorways() -> BTreeMap<DoorwayId, DoorwayPlan> {
     )
 }
 
-fn her_colours() -> HerColours {
-    HerColours {
+fn her_colours() -> SamusColours {
+    SamusColours {
         beams: BeamPalettes::new(&[BeamColours {
             switched_on: set_of([Beam::Wave]),
             colours: colours("WaveBeam"),

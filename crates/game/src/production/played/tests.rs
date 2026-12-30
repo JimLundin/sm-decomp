@@ -21,7 +21,7 @@ use data::assets::art::Tile;
 use data::assets::ridley_ribs;
 use data::assets::samus::PoseContent;
 use hud::{
-    CancelButton, CountdownRuns, FrameCount, HerMap, HudPictures, SelectButton, StockAtStart,
+    CancelButton, CountdownRuns, FrameCount, HudPictures, SamusMap, SelectButton, StockAtStart,
 };
 use rooms::doors::Doors;
 use std::array::repeat;
@@ -512,7 +512,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
         rooms,
         hud: hud_pictures(),
         opening_hud: None,
-        map: HerMap::default(),
+        map: SamusMap::default(),
         start: station_start(),
         ridley: ridley_content(),
         ridley_flyby_art: None,

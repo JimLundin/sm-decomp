@@ -85,7 +85,7 @@ pub struct StationProgress {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum HerPresence {
+pub enum SamusPresence {
     InPassage,
     InTheRoom,
 }
@@ -93,7 +93,7 @@ pub enum HerPresence {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FrameStart {
     pub her: Pair<Px>,
-    pub presence: HerPresence,
+    pub presence: SamusPresence,
     pub progress: StationProgress,
     pub shake_frames_left: u16,
     pub random: u16,
@@ -298,7 +298,7 @@ pub struct StationTurn {
 
 struct ContactStart {
     her: Pair<Px>,
-    presence: HerPresence,
+    presence: SamusPresence,
     shake_frames_left: u16,
 }
 
@@ -470,7 +470,7 @@ impl ActorsFrame {
     fn fold(
         &mut self,
         mut turn: ActorTurn,
-        presence: HerPresence,
+        presence: SamusPresence,
         free: &mut FreeSlots,
     ) -> Option<[StationActor; 2]> {
         if let Some(start) = turn.shake() {
@@ -478,7 +478,7 @@ impl ActorsFrame {
         }
         let hit = turn
             .hit
-            .filter(|_| self.hit.is_none() && presence == HerPresence::InTheRoom);
+            .filter(|_| self.hit.is_none() && presence == SamusPresence::InTheRoom);
         self.hit = self.hit.or(hit);
         self.progress = self.progress.after_turn(&turn);
         if let Some(random) = turn.drew() {

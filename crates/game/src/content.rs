@@ -3,7 +3,7 @@ use crate::production::{
     AdmissionFault, AppearanceContent, MovementContent, RoomAdmission, ridley,
 };
 use data::assets;
-use hud::{HerMap, HudPictures, Icons, MapCellSet, MapPictures};
+use hud::{HudPictures, Icons, MapCellSet, MapPictures, SamusMap};
 use types::{Area, Pair, options::Language};
 
 pub mod loader;
@@ -210,7 +210,7 @@ pub const fn hud_pictures(pictures: data::assets::hud::HudPictures) -> HudPictur
 }
 
 #[must_use]
-pub fn area_map(maps: &data::map::AreaMaps, area: Area) -> HerMap {
+pub fn area_map(maps: &data::map::AreaMaps, area: Area) -> SamusMap {
     let map = maps.get(area);
     let columns = usize::from(data::map::MAP_PICTURE_COLUMNS);
     let mut pictures = MapPictures::default();
@@ -219,7 +219,7 @@ pub fn area_map(maps: &data::map::AreaMaps, area: Area) -> HerMap {
             pictures.set(Pair { x, y }, look);
         }
     }
-    HerMap {
+    SamusMap {
         pictures,
         charted: map_cells(&map.station),
     }

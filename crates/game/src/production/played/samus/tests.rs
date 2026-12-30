@@ -1,4 +1,4 @@
-use super::{HerContact, MovingPlayer};
+use super::{MovingPlayer, SamusContact};
 use crate::production::played::tests::{content_with, inputs, rules, state};
 use data::assets::art::{Colour, RowColours};
 use data::assets::samus::palettes::SamusPalettes;
@@ -32,7 +32,7 @@ fn her_turn(
     state: &crate::production::played::State,
     content: &crate::production::played::Content,
     sounds: &mut sound::EffectBatch,
-    contact: HerContact,
+    contact: SamusContact,
 ) -> player::PlayerReport {
     MovingPlayer {
         state,
@@ -54,7 +54,7 @@ fn a_hit_throws_her_back_in_her_hurt_colours() {
     let energy = types::WholeEnergy::new(84).unwrap();
     let mut sounds = state.effect_sender(&content).unwrap().batch();
     let hit = Some(left_shove());
-    let her = her_turn(&state, &content, &mut sounds, HerContact { hit, energy });
+    let her = her_turn(&state, &content, &mut sounds, SamusContact { hit, energy });
     assert_eq!(
         her.outcome.as_ref().unwrap().push_started,
         player::movement::PushStart::Started
@@ -74,7 +74,7 @@ fn a_hit_throws_her_back_in_her_hurt_colours() {
         .samus
         .played(her.samus, &her, player::movement::JumpButton::Up);
     let initial_energy = types::WholeEnergy::new(99).unwrap();
-    let calm = HerContact {
+    let calm = SamusContact {
         hit: None,
         energy: initial_energy,
     };

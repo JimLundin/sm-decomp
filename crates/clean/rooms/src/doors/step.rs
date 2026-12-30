@@ -8,8 +8,9 @@ use crate::doors::ItemVisibility;
 use crate::doors::colours::{ColourGroup, FadeTime, fade, head_for_dark, light_visor};
 use crate::doors::contents::{ContentsOpportunity, ContentsProgress};
 use crate::doors::io::{
-    Activity, Exports, Finishing, HerSound, Inputs, PassageMiniMap, PassagePublication,
-    PassageSoundPermission, PassageSounds, PassageTimer, PassageWork, Report, Scene, SlideScreen,
+    Activity, Exports, Finishing, Inputs, PassageMiniMap, PassagePublication,
+    PassageSoundPermission, PassageSounds, PassageTimer, PassageWork, Report, SamusSound, Scene,
+    SlideScreen,
 };
 use crate::doors::passage::{
     Arrival, ArrivalMusic, ArrivalPlacement, Door, Doors, LAST_ARRIVING, LAST_BEFORE_SLIDE,
@@ -418,12 +419,12 @@ impl Report {
             PassageBoundary::Departed => {
                 self.sound_offer = Some(EffectOffer::usual(CueId::BackgroundSilence));
                 self.sound_permission = Some(PassageSoundPermission::Hold);
-                self.her_sound = Some(HerSound::AtTheDoor);
+                self.her_sound = Some(SamusSound::AtTheDoor);
                 self.minimap_on = PassageMiniMap::TurnOn;
             }
             PassageBoundary::Resumed => {
                 self.sound_permission = Some(PassageSoundPermission::Release);
-                self.her_sound = Some(HerSound::SpinAgain);
+                self.her_sound = Some(SamusSound::SpinAgain);
             }
         }
     }

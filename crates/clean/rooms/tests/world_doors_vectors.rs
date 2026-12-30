@@ -7,9 +7,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use render::{Colour, PALETTE_SLOTS, Palette, Palettes};
 use rooms::doors::{
     Activity, Arrival, Axis, ColourGroup, CompletionRefusal, ContentsOpportunity, ContentsProgress,
-    Door, DoorCell, Doors, Exports, FadeTime, Finishing, FrameOfPlay, HerSound, Inputs, Leads,
-    Passage, PassageLineEffects, PassageMiniMap, PassagePublication, PassageSoundPermission,
-    PassageSounds, PassageTimer, PassageWork, Phase, RoomLoadCompletion, RoomMusic, Rules, Scene,
+    Door, DoorCell, Doors, Exports, FadeTime, Finishing, FrameOfPlay, Inputs, Leads, Passage,
+    PassageLineEffects, PassageMiniMap, PassagePublication, PassageSoundPermission, PassageSounds,
+    PassageTimer, PassageWork, Phase, RoomLoadCompletion, RoomMusic, Rules, SamusSound, Scene,
     SlideScreen, StepParts, WorkFrames,
 };
 use serde::Deserialize;
@@ -273,7 +273,7 @@ struct AfterRecord {
     sounds: Vec<SoundName>,
     #[serde(default)]
     music: Vec<MusicRequest>,
-    her_sounds: Vec<HerSoundName>,
+    her_sounds: Vec<SamusSoundName>,
     finished: rooms::doors::PassagePublication,
     restart: CountRestart,
     screen: Option<ScreenName>,
@@ -309,7 +309,7 @@ enum SoundName {
 }
 
 #[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
-enum HerSoundName {
+enum SamusSoundName {
     #[serde(rename = "at the door")]
     AtTheDoor,
     #[serde(rename = "spin again")]
@@ -650,15 +650,15 @@ impl SoundExpectations {
     }
 }
 
-fn her_sound(names: &[HerSoundName]) -> Option<HerSound> {
+fn her_sound(names: &[SamusSoundName]) -> Option<SamusSound> {
     assert_eq!(
         names.get(1),
         None,
         "at most one request to her sounds a frame"
     );
     names.first().map(|&name| match name {
-        HerSoundName::AtTheDoor => HerSound::AtTheDoor,
-        HerSoundName::SpinAgain => HerSound::SpinAgain,
+        SamusSoundName::AtTheDoor => SamusSound::AtTheDoor,
+        SamusSoundName::SpinAgain => SamusSound::SpinAgain,
     })
 }
 

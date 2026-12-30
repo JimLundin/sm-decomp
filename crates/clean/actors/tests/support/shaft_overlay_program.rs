@@ -5,7 +5,7 @@ use actors::door::{DoorProgram, DoorVariant, Visibility};
 use actors::passage_fade::FadeSteps;
 use actors::population::TurnInputs;
 use actors::population::roster::{
-    ActorTurn, FrameStart, HeadActor, HerPresence, StationActor, StationActors, StationProgress,
+    ActorTurn, FrameStart, HeadActor, SamusPresence, StationActor, StationActors, StationProgress,
 };
 use actors::population::rules::Rules;
 use actors::population::stage::{ColourSet, DoorOwner, Stage};
@@ -547,7 +547,7 @@ fn turn(row: &OverlayRow, actors: &StationActors, trace: &OverlayTrace) -> Turne
     let program = &trace.program;
     let start = FrameStart {
         her: anchor,
-        presence: HerPresence::InTheRoom,
+        presence: SamusPresence::InTheRoom,
         progress: progress(row),
         shake_frames_left: 0,
         random: 0,

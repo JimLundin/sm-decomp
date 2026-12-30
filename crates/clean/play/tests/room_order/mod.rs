@@ -5,8 +5,8 @@ use std::num::Wrapping;
 use enum_map::EnumMap;
 use hud::{
     AreaMap, CancelButton, ClickContext, Controls, CountdownInputs, CountdownRuns, Dropped,
-    FinishedFrames, FrameCount, HerMap, HudContent, HudLook, HudPictures, HudState, Icons,
-    MiniMapInputs, MiniMapTurn, MiniMapWake, MotherBrainFall, MovedBy, SelectButton, StockAtStart,
+    FinishedFrames, FrameCount, HudContent, HudLook, HudPictures, HudState, Icons, MiniMapInputs,
+    MiniMapTurn, MiniMapWake, MotherBrainFall, MovedBy, SamusMap, SelectButton, StockAtStart,
 };
 use play::{
     ContactGeometry, EarlyMiniMap, OrdinarySoundOffers, OwnerCandidate, PassageRoomSound,
@@ -327,7 +327,7 @@ fn hud_events(select: SelectButton, energy: WholeEnergy) -> Vec<hud::HudEvent> {
                 rules: &hud::Rules::reference(),
                 pictures: &art,
             },
-            map: &HerMap::default(),
+            map: &SamusMap::default(),
         },
         &inputs,
     )

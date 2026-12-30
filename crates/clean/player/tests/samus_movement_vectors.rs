@@ -4352,7 +4352,7 @@ fn getaway_retains_non_leap_candidates_and_their_commands() {
         ..standing
     };
     moves.supply_getaway_candidate(Some(player::movement::Choice {
-        effects: &[player::movement::Effect::AlongHerFacing],
+        effects: &[player::movement::Effect::AlongSamusFacing],
         ..player::movement::Choice::instead(candidate)
     }));
     let resolved = samus.react(moves, None).unwrap();
@@ -4856,7 +4856,7 @@ fn getaway_release_drops_the_command_when_fit_substitutes_a_pose() {
     moves.supply_getaway_candidate(Some(player::movement::Choice {
         effects: &[
             player::movement::Effect::LoseDash,
-            player::movement::Effect::AlongHerFacing,
+            player::movement::Effect::AlongSamusFacing,
         ],
         ..release.candidate().unwrap()
     }));

@@ -687,11 +687,11 @@ mod convert {
         Alternation, Ammo, BegunCountdown, Boss, CancelButton, ColourSet, Controls, Countdown,
         CountdownAge, CountdownExpiry, CountdownInputs, CountdownPicture, CountdownPlace,
         CountdownRuns, Draw, Dropped, FigurePieces, FinishedFrames, FrameCount, FrameInputs,
-        FrameOutputs, HerMap, HudEvent, HudGrid, HudPictures, HudState, Icons, Look, MapCellSet,
+        FrameOutputs, HudEvent, HudGrid, HudPictures, HudState, Icons, Look, MapCellSet,
         MapPictures, MiniMapInputs, MiniMapPower, MovedBy, NewArea, NewFileHud, OpeningFrame,
         OpeningPreview, Pair, PassageInputs, PicturePlace, Pieces, Place, PlacedFigure,
-        PreviewCell, Room, Rules, Screen, SelectButton, Selectable, Selection, Shown, StartTime,
-        StockAtStart, Tile, TimeLeft,
+        PreviewCell, Room, Rules, SamusMap, Screen, SelectButton, Selectable, Selection, Shown,
+        StartTime, StockAtStart, Tile, TimeLeft,
     };
     use hud::{
         AreaMap, ItemControlAnswer, ItemControlInputs, ItemControlOutcome, MiniMapTurn,
@@ -988,7 +988,7 @@ mod convert {
         hud: &mut HudState,
         pictures: &HudPictures,
     ) -> Result<Vec<String>, String> {
-        let map = HerMap {
+        let map = SamusMap {
             pictures: MapPictures::filled(pictures.map_blank),
             charted: MapCellSet::default(),
         };
@@ -1152,7 +1152,7 @@ mod convert {
         rules: &Rules,
         pictures: &HudPictures,
     ) -> Result<HudState, String> {
-        let map = HerMap {
+        let map = SamusMap {
             pictures: MapPictures::filled(pictures.map_blank),
             charted: MapCellSet::default(),
         };
@@ -2065,7 +2065,7 @@ mod convert {
         }
     }
 
-    fn her_map(mini_map: Option<&MiniMapIn>, pictures: &HudPictures) -> Result<HerMap, String> {
+    fn her_map(mini_map: Option<&MiniMapIn>, pictures: &HudPictures) -> Result<SamusMap, String> {
         let mut placed = MapPictures::filled(pictures.map_blank);
         let charted = match mini_map {
             Some(MiniMapIn {
@@ -2084,7 +2084,7 @@ mod convert {
             }
             _ => MapCellSet::default(),
         };
-        Ok(HerMap {
+        Ok(SamusMap {
             pictures: placed,
             charted,
         })

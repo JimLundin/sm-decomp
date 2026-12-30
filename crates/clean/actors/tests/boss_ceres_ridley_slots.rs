@@ -28,11 +28,11 @@ use actors::door::phase::Phase;
 use actors::door::{CeresDoor, DoorFamily, DoorKind, DoorProgram, DoorVariant};
 use actors::effect::{Burst, BurstKind, EffectClip, EffectClips, EffectShow, EffectSlots};
 use actors::passage_fade::FadeSteps;
-use actors::population::contact::Her;
+use actors::population::contact::SamusTarget;
 use actors::population::inputs::GameFrames;
 use actors::population::placing::{PopulationColourSets, RidleyRoomColours};
 use actors::population::roster::{
-    ActorTurn, FrameStart, HeadActor, HerPresence, PlacedWalls, RoomActor, RosterRefused,
+    ActorTurn, FrameStart, HeadActor, PlacedWalls, RoomActor, RosterRefused, SamusPresence,
     ShownColours, StationActor, StationActors, StationProgress, WarningGlowUpdate,
 };
 use actors::population::rules::Rules;
@@ -136,7 +136,7 @@ fn roster(head: Option<StationActor>, doors: usize) -> Vec<StationActor> {
 const fn start() -> FrameStart {
     FrameStart {
         her: PLACE,
-        presence: HerPresence::InPassage,
+        presence: SamusPresence::InPassage,
         progress: CALM,
         shake_frames_left: 0,
         random: 0,
@@ -733,7 +733,7 @@ fn check_room_turn(room: &PopulationFrame, placed: &PopulationPlacement) {
 fn a_mixed_population_combines_starting_boxes_only_on_an_ordinary_room_turn() {
     let placed = mixed_population();
     let ordinary = FrameStart {
-        presence: HerPresence::InTheRoom,
+        presence: SamusPresence::InTheRoom,
         ..start()
     };
     let passage = start();
@@ -1140,13 +1140,13 @@ fn the_first_steam_touch_wins_in_slot_order() {
     ]))
     .unwrap();
     let start = FrameStart {
-        presence: HerPresence::InTheRoom,
+        presence: SamusPresence::InTheRoom,
         ..start()
     };
     let content = ShaftTurnContent::reference();
     let calm = content.inputs(&actors, Stage::Calm);
     let inputs = TurnInputs {
-        contact: Some(Her {
+        contact: Some(SamusTarget {
             position: PLACE,
             body: Pair {
                 x: Wrapping(1),
@@ -1395,7 +1395,7 @@ fn rumbling_shaft(doors: &DoorProgram) -> StationActors {
 
 fn in_the_room() -> FrameStart {
     FrameStart {
-        presence: HerPresence::InTheRoom,
+        presence: SamusPresence::InTheRoom,
         ..start()
     }
 }

@@ -30,7 +30,7 @@ pub struct State {
     pub travelled: TravelledDistances,
 }
 
-pub trait HerPoses {
+pub trait SamusPoses {
     fn radius(&self, pose: Pose) -> Option<Radius>;
     fn cannon_heading(&self, pose: Pose) -> Option<FiringDirection>;
 }
@@ -199,7 +199,7 @@ impl State {
         self.last_draw_jump = history.last_draw;
     }
 
-    pub fn frame<W: World, P: HerPoses>(
+    pub fn frame<W: World, P: SamusPoses>(
         &self,
         FrameTurn { inputs, sound }: FrameTurn<'_>,
         world: &W,
@@ -236,7 +236,7 @@ impl State {
         })
     }
 
-    fn moved<W: World, P: HerPoses>(
+    fn moved<W: World, P: SamusPoses>(
         &self,
         inputs: &PlayerFrame,
         world: &W,
@@ -292,7 +292,7 @@ fn unplayed<R>(unmoved: Unmoved<R>) -> Unplayed<R> {
     }
 }
 
-fn measure_body(poses: &impl HerPoses, pose: Pose, missing: &mut Option<Pose>) -> Radius {
+fn measure_body(poses: &impl SamusPoses, pose: Pose, missing: &mut Option<Pose>) -> Radius {
     match poses.radius(pose) {
         Some(radius) => radius,
         None => {
