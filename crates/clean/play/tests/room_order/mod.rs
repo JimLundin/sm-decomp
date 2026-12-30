@@ -116,7 +116,7 @@ impl PopulationTurn for ActorOffers {
     fn turn(
         self,
         _: PopulationOffer,
-        (): &mut (),
+        (): &mut Self::Inputs,
     ) -> Result<PopulationReceipt<Self::Candidate, Self::Deferred>, Self::Refusal> {
         Ok(PopulationReceipt {
             owner: OwnerCandidate {

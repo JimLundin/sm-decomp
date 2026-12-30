@@ -632,8 +632,8 @@ impl OrdinaryRoom for Receivers {
     fn reach(&mut self, _: &mut Candidate) -> Result<(), ScrollRefusal> {
         Ok(())
     }
-    fn quake_sample(&mut self, (): &()) {}
-    fn quake_advance(&mut self, (): &mut ()) -> Result<(), ScrollRefusal> {
+    fn quake_sample(&mut self, (): &Self::Quake) {}
+    fn quake_advance(&mut self, (): &mut Self::Quake) -> Result<(), ScrollRefusal> {
         Ok(())
     }
     fn door(
