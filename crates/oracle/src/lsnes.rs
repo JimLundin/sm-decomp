@@ -828,9 +828,10 @@ impl Lsnes {
             .stdout(Stdio::piped())
             .spawn()
             .map_err(|_| OracleError::Rom)?;
-        let pipes = (process.stdin.take(), process.stdout.take());
+        let taken_stdin = process.stdin.take();
+        let taken_stdout = process.stdout.take();
         let mut child = SessionChild::new(process);
-        let (Some(requests), Some(stdout)) = pipes else {
+        let (Some(requests), Some(stdout)) = (taken_stdin, taken_stdout) else {
             return Err(reject_child(&mut child));
         };
         let (sender, replies) = mpsc::channel();
