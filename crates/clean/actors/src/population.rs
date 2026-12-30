@@ -15,7 +15,7 @@ use crate::bosses::ridley::fight::picture::RoomLayerOrder;
 use crate::bosses::ridley::outcome::CeresDefeat;
 use crate::bosses::ridley::tail::TAIL_DAMAGE;
 use crate::bosses::ridley::waking::RidleyContent;
-use crate::bosses::ridley::{PictureCry, RidleyRun};
+use crate::bosses::ridley::{CeresRidley, PictureCry, RidleyRun};
 use crate::colour::PaletteOwners;
 use crate::door::DoorProgram;
 use crate::population::contact::Her;
@@ -232,16 +232,20 @@ impl HeadActor {
                 *self = Self::Ridley(run.ridley);
                 ridley_turn(at, run, inputs)
             }
-            &mut Self::Warning { last, .. } => {
-                let warning = inputs.warning?;
-                *self = Self::Warning {
-                    state: warning.state,
-                    last,
-                };
-                warning_turn(at, warning)
+            Self::Warning { last, .. } => {
+                let ridley = *last;
+                self.warn(at, ridley, inputs.warning?)
             }
         };
         Some(turn)
+    }
+
+    fn warn(&mut self, at: Slot, last: CeresRidley, warning: WarningTurn) -> ActorTurn {
+        *self = Self::Warning {
+            state: warning.state,
+            last,
+        };
+        warning_turn(at, warning)
     }
 }
 
