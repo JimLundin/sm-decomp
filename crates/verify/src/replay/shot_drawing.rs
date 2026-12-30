@@ -76,7 +76,8 @@ pub(crate) struct InputCut {
     previous_new_press: projectiles::ShootPress,
     draw_camera: [u16; 2],
     draw_phase: projectiles::FlickerPhase,
-    scoped_insertion_cursor_bytes: u16,
+    #[serde(rename = "scoped_insertion_cursor_bytes")]
+    insertion_cursor_bytes: u16,
     actor: Vec<DoorActor>,
 }
 
@@ -223,7 +224,7 @@ impl InputCut {
         production: &mut game::production::Production,
     ) -> Result<game::production::Bus, Outcome> {
         let input = self.ordinary(wram, content)?;
-        if self.scoped_insertion_cursor_bytes.is_multiple_of(4) {
+        if self.insertion_cursor_bytes.is_multiple_of(4) {
             self.advance_drawn(&input, production)
         } else {
             Err(data_failure(Some(self.cut), "scoped shot insertion cursor"))
@@ -238,7 +239,7 @@ impl InputCut {
         let cut = self.cut;
         let [x, y] = self.draw_camera;
         let batch = NmiBatch {
-            sprites: SlotsUsed(self.scoped_insertion_cursor_bytes / 4),
+            sprites: SlotsUsed(self.insertion_cursor_bytes / 4),
             ..NmiBatch::default()
         };
         production
@@ -268,7 +269,8 @@ impl InputCut {
 pub(crate) struct ExpectedCut {
     pub(crate) number: u64,
     events: Vec<Event>,
-    hit_actor_and_shot: Vec<[u8; 2]>,
+    #[serde(rename = "hit_actor_and_shot")]
+    actor_shot_hits: Vec<[u8; 2]>,
     sprite: Option<Sprite>,
 }
 
@@ -395,7 +397,7 @@ impl ExpectedCut {
             )?,
             field(
                 "contact.receivers",
-                self.hit_actor_and_shot.iter().flatten().copied().collect(),
+                self.actor_shot_hits.iter().flatten().copied().collect(),
             ),
             field("weapons.flying-pictures", intent),
             field("weapons.oam-insertion", sprite),

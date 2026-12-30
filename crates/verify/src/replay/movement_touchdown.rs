@@ -86,31 +86,36 @@ const fn captured_cut(window: &observations::Captured) -> u64 {
 struct Borrowed {
     cut: u64,
     movement_seed_cut: u64,
-    room_terrain_source_cut: u64,
+    #[serde(rename = "room_terrain_source_cut")]
+    terrain_cut: u64,
     held: Vec<Control>,
     pressed: Vec<Control>,
     facing: Facing,
     current_action: ObservedAction,
     previous_action: ObservedAction,
     prior_selected_sprite: Sprite,
-    movement_entry_x_fp16: u32,
-    movement_entry_y_fp16: u32,
-    movement_entry_downward_speed_fp16: u32,
+    #[serde(rename = "movement_entry_x_fp16")]
+    entry_x_fp16: u32,
+    #[serde(rename = "movement_entry_y_fp16")]
+    entry_y_fp16: u32,
+    #[serde(rename = "movement_entry_downward_speed_fp16")]
+    entry_speed_fp16: u32,
     cinematic_active: movement::MovementCinematic,
     contact_offer_permission: OfferPermission,
     contact_seed_queue: fixture_cue::Queue,
     contact_seed_progress: fixture_cue::Progress,
-    contact_seed_master_ticks: u64,
+    #[serde(rename = "contact_seed_master_ticks")]
+    seed_master_ticks: u64,
     current_solid_actors: [SolidActor; 2],
 }
 
 impl Borrowed {
     fn is_seeded(&self, start: u64, samus: &Samus, prior_pose: Option<Pose>) -> bool {
         self.movement_seed_cut == start
-            && self.room_terrain_source_cut == start
-            && samus.position.x == Wrapping(self.movement_entry_x_fp16)
-            && samus.position.y == Wrapping(self.movement_entry_y_fp16)
-            && samus.vertical.speed == Wrapping(self.movement_entry_downward_speed_fp16)
+            && self.terrain_cut == start
+            && samus.position.x == Wrapping(self.entry_x_fp16)
+            && samus.position.y == Wrapping(self.entry_y_fp16)
+            && samus.vertical.speed == Wrapping(self.entry_speed_fp16)
             && samus.pose.action == self.current_action.action()
             && matches!(prior_pose, Some(pose) if pose.action == self.previous_action.action())
             && samus.pose.facing == self.facing
@@ -329,7 +334,7 @@ impl Seeded<'_> {
             &sources.native,
             sender,
             *cut,
-            observed.contact_seed_master_ticks,
+            observed.seed_master_ticks,
         )?;
         if observed.is_seeded(*start, &samus, prior_pose)
             && observed.is_held(&preceding)

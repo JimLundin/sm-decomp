@@ -43,7 +43,8 @@ enum SelectedAction {
 
 #[derive(Clone, Copy, Deserialize, Serialize)]
 enum GraphicsPlacement {
-    ClearAtmosphericSlots2And3,
+    #[serde(rename = "ClearAtmosphericSlots2And3")]
+    ClearAtmosphericPair,
 }
 
 #[derive(Serialize)]
@@ -77,13 +78,19 @@ struct GraphicsPublication {
 pub(crate) struct Captured {
     pub(crate) cut: u64,
     selected_action: SelectedAction,
-    movement_floor_clipped_down_fp16: i64,
-    body_before_fit_x_fp16: i64,
-    body_before_fit_y_fp16: i64,
-    body_after_fit_x_fp16: i64,
-    body_after_fit_y_fp16: i64,
+    #[serde(rename = "movement_floor_clipped_down_fp16")]
+    floor_clip_fp16: i64,
+    #[serde(rename = "body_before_fit_x_fp16")]
+    unfit_x_fp16: i64,
+    #[serde(rename = "body_before_fit_y_fp16")]
+    unfit_y_fp16: i64,
+    #[serde(rename = "body_after_fit_x_fp16")]
+    fitted_x_fp16: i64,
+    #[serde(rename = "body_after_fit_y_fp16")]
+    fitted_y_fp16: i64,
     accepted_floor: FloorResponseKind,
-    pulled_speed_before_response_fp16: i64,
+    #[serde(rename = "pulled_speed_before_response_fp16")]
+    pulled_speed_fp16: i64,
     cue: fixture_cue::Cue,
     group: SoundGroup,
     allowance: CueAllowance,
@@ -91,7 +98,8 @@ pub(crate) struct Captured {
     graphics_placement: GraphicsPlacement,
     contact_service_queue: fixture_cue::Queue,
     contact_service_progress: fixture_cue::Progress,
-    contact_service_master_ticks: u64,
+    #[serde(rename = "contact_service_master_ticks")]
+    service_master_ticks: u64,
     observed: Markers,
 }
 
@@ -165,8 +173,8 @@ impl Captured {
                 < self.observed.graphics_complete.master_ticks
             && self.observed.graphics_complete.master_ticks
                 < self.observed.clear_vertical_motion.master_ticks
-            && self.observed.clear_vertical_motion.master_ticks < self.contact_service_master_ticks
-            && fifo.service_master_ticks == self.contact_service_master_ticks
+            && self.observed.clear_vertical_motion.master_ticks < self.service_master_ticks
+            && fifo.service_master_ticks == self.service_master_ticks
             && fifo.queue == *self.contact_service_queue.cues()
             && fifo.progress == SenderProgress::from(self.contact_service_progress)
     }
@@ -174,17 +182,17 @@ impl Captured {
     fn fields(&self, fifo: &sender_offer::ContactFifo) -> Result<Vec<Observation>, Outcome> {
         let mut fields = BodyEvidence {
             position: PositionEvidence {
-                x_fp16: self.body_after_fit_x_fp16,
-                y_fp16: self.body_after_fit_y_fp16,
+                x_fp16: self.fitted_x_fp16,
+                y_fp16: self.fitted_y_fp16,
             },
             downward_speed_fp16: 0,
         }
         .observations();
-        fields.push(sequence(CLIP, &[self.movement_floor_clipped_down_fp16]));
+        fields.push(sequence(CLIP, &[self.floor_clip_fp16]));
         fields.push(
             PositionEvidence {
-                x_fp16: self.body_before_fit_x_fp16,
-                y_fp16: self.body_before_fit_y_fp16,
+                x_fp16: self.unfit_x_fp16,
+                y_fp16: self.unfit_y_fp16,
             }
             .before_fit(),
         );
@@ -193,7 +201,7 @@ impl Captured {
             &Some(FloorEvidence {
                 action: self.selected_action,
                 response: self.accepted_floor,
-                speed: self.pulled_speed_before_response_fp16,
+                speed: self.pulled_speed_fp16,
             }),
         )?);
         fields.extend(sender_offer::observations(&fifo.queue, &fifo.progress)?);
@@ -322,7 +330,7 @@ fn published_calls(publications: &[Publication], shown_figure: Figure) -> Publis
                 calls.graphics.push(GraphicsPublication {
                     index,
                     figure: figure_publication(figure, shown_figure),
-                    placement: GraphicsPlacement::ClearAtmosphericSlots2And3,
+                    placement: GraphicsPlacement::ClearAtmosphericPair,
                 });
             }
         }
