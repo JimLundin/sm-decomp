@@ -319,7 +319,7 @@ fn standing_look_changes_only_its_picture_and_tiles_across_restore() {
     assert!((1..16).contains(&finished.differences));
     finished.other.switch_look(None).unwrap();
     assert!(
-        finished.other.eq(&finished.plain),
+        finished.other == finished.plain,
         "switching back must restore the base look"
     );
 }
@@ -439,9 +439,8 @@ fn restored_with(plain: &Production, content_of: &Production) -> Production {
 fn assert_matches_record(plain: &Production, now: &oracle_record::FrameRecord, content: &Content) {
     let cut = now.index;
     assert!(
-        actual(&plain.state().appearance.unwrap(), content)
-            .unwrap()
-            .eq(&expected(&now.wram, content).unwrap()),
+        actual(&plain.state().appearance.unwrap(), content).unwrap()
+            == expected(&now.wram, content).unwrap(),
         "cut {cut}"
     );
 }
