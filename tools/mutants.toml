@@ -2903,7 +2903,7 @@ file = "crates/game/src/production/played/warning.rs"
 before = '''        let heading = positioned_line(&art.heading)?;'''
 after = '''        let mut art = art;
         if let Some(types::program::Step::Show { shows: actors::warning::text::WarningEnglishCell::Letter { stroke, .. }, .. }) = art.english.cells.0.first_mut() {
-            *stroke = Some(actors::warning::WarningStroke);
+            *stroke = actors::warning::text::WarningStroke::Offered;
         }
         let heading = positioned_line(&art.heading)?;'''
 case = "ridley/alternate-warning"
@@ -2935,7 +2935,7 @@ after = '''        let mut art = art;
                 if let Show { shows: shows @ Blank(_), .. } = cell
                     && let Blank(position) = *shows
                 {
-                    *shows = Letter { glyph: PositionedGlyph { cell: position, ..glyph }, stroke: None };
+                    *shows = Letter { glyph: PositionedGlyph { cell: position, ..glyph }, stroke: actors::warning::text::WarningStroke::Silent };
                     break;
                 }
             }
