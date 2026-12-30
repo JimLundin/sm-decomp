@@ -6,10 +6,10 @@ use player::appearance::{
     Activity, Animation, Appearance, AppearanceContent, AppearanceFrame, AppearanceProgram,
     AppearanceRules, AppearanceUpdate, BoostSound, BoostStage, CannonDelay, Charge,
     ChargeGlowPosition, Clip, ClipMarks, ClipProgress, ColourSequences, Control, Dash, Figure,
-    FrameOutputs, FramePart, Frames, GrappleActivity, Hold, HurtCount, Inputs, Laps, LapsLeft,
-    Liquid, MoveEvent, Pace, Paces, PaletteObservations, PaletteOpportunity, PulseColours,
-    PulseObservations, Reading, RoomColours, ShownFrames, Step, Unrecognized, VisorDelay,
-    VisorStep, update,
+    FigureClip, FrameOutputs, FramePart, Frames, GrappleActivity, Hold, HurtCount, Inputs, Laps,
+    LapsLeft, Liquid, MoveEvent, Pace, Paces, PaletteObservations, PaletteOpportunity,
+    PulseColours, PulseObservations, Reading, RoomColours, ShownFrames, Step, Unrecognized,
+    VisorDelay, VisorStep, update,
 };
 use player::equipment::{Equipment, Spin};
 use player::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite};
@@ -52,9 +52,37 @@ fn stride_clip(contact: Step) -> Clip {
 }
 
 struct OneClip {
-    clip: Clip,
+    clips: Vec<FigureClip>,
     paces: Paces,
     pulse_colours: PulseColours,
+}
+
+const SHOWN_ACTIONS: [Action; 8] = [
+    Action::Falling,
+    Action::Leaping,
+    Action::Recoiling,
+    Action::Running,
+    Action::Spinning,
+    Action::Still,
+    Action::Unmorphing,
+    Action::WallJumping,
+];
+
+const SHOWN_SPRITES: [Sprite; 3] = [Sprite::Plain, Sprite::SpaceJump, Sprite::ScrewAttack];
+
+fn every_shown_figure(clip: &Clip) -> Vec<FigureClip> {
+    SHOWN_ACTIONS
+        .into_iter()
+        .flat_map(|action| {
+            SHOWN_SPRITES.map(|sprite| FigureClip {
+                figure: Figure {
+                    sprite,
+                    ..upright(action)
+                },
+                clip: clip.clone(),
+            })
+        })
+        .collect()
 }
 
 fn even_pace() -> Pace {
@@ -70,9 +98,9 @@ const fn black_suit(_: Suit) -> RowColours {
 }
 
 impl OneClip {
-    fn of(clip: Clip) -> Self {
+    fn of(clip: &Clip) -> Self {
         Self {
-            clip,
+            clips: every_shown_figure(clip),
             paces: Paces {
                 plain: even_pace(),
                 boosted: EnumMap::from_fn(stage_pace),
@@ -86,17 +114,13 @@ impl OneClip {
     }
 }
 
-impl AppearanceContent for OneClip {
-    fn clip(&self, _: &Figure) -> Option<&Clip> {
-        Some(&self.clip)
-    }
-
-    fn paces(&self) -> &Paces {
-        &self.paces
-    }
-
-    fn pulse_colours(&self) -> &PulseColours {
-        &self.pulse_colours
+impl OneClip {
+    fn view(&self) -> AppearanceContent<'_> {
+        AppearanceContent {
+            clips: &self.clips,
+            paces: &self.paces,
+            pulse_colours: &self.pulse_colours,
+        }
     }
 }
 
@@ -167,7 +191,7 @@ fn try_play(
         frame,
         BoostSound::Observed(SoundsWaiting::NONE),
         &player::appearance::AppearanceModel {
-            content,
+            content: content.view(),
             rules: &AppearanceRules::VANILLA,
         },
     )
@@ -181,7 +205,7 @@ fn quiet(inputs: &player::PlayerFrame) -> player::FrameTurn<'_> {
 }
 
 fn play(state: Appearance, frame: &AppearanceFrame) -> AppearanceUpdate {
-    try_play(state, frame, &OneClip::of(stride_clip(Step::FIRST)))
+    try_play(state, frame, &OneClip::of(&stride_clip(Step::FIRST)))
         .expect("expected a clip for every figure")
 }
 
@@ -415,11 +439,11 @@ fn played_frame_reports_the_graphical_contact_from_its_start() {
         activities: set_of([Activity::Boss]),
         ..player_frame(given)
     };
-    let clip = OneClip::of(stride_clip(Step::FIRST));
+    let clip = OneClip::of(&stride_clip(Step::FIRST));
     let rules = player::movement::MovementRules::default();
     let content = player::PlayerContent {
         movement: &floor,
-        appearance: &clip,
+        appearance: clip.view(),
         movement_rules: &rules,
         appearance_rules: &AppearanceRules::VANILLA,
     };
@@ -442,11 +466,11 @@ fn a_player_turn_uses_the_same_spin_for_its_figure_and_offer() {
     let floor = Floor {
         solid_from_row: Some(10),
     };
-    let clip = OneClip::of(stride_clip(Step::FIRST));
+    let clip = OneClip::of(&stride_clip(Step::FIRST));
     let rules = player::movement::MovementRules::default();
     let content = player::PlayerContent {
         movement: &floor,
-        appearance: &clip,
+        appearance: clip.view(),
         movement_rules: &rules,
         appearance_rules: &AppearanceRules::VANILLA,
     };
@@ -569,12 +593,12 @@ fn ordinary_play_uses_the_pulse_suit_with_no_completed_selection() {
     assert_eq!(frame.inputs.items.suit(), Suit::Gravity);
 
     let OneClip {
-        clip,
+        clips,
         paces,
         pulse_colours,
-    } = OneClip::of(stride_clip(Step::FIRST));
+    } = OneClip::of(&stride_clip(Step::FIRST));
     let content = OneClip {
-        clip,
+        clips,
         paces,
         pulse_colours: PulseColours {
             suits: EnumMap::from_fn(varia_marked),
@@ -707,7 +731,7 @@ fn a_contact_on_a_control_is_none() {
     let AppearanceUpdate { outputs, .. } = try_play(
         appearance(animation),
         &frame(inputs(running, running), [FramePart::Movement]),
-        &OneClip::of(clip),
+        &OneClip::of(&clip),
     )
     .expect("expected a clip for every figure");
     assert_eq!(outputs.contact, None, "expected no contact on a control");

@@ -20,9 +20,9 @@ use player::appearance::{
     Activity, Ahead, Animation, Appearance, AppearanceContent, AppearanceFrame, AppearanceProgram,
     AppearanceRefusal, AppearanceRules, AppearanceUpdate, BoostStage, CannonDelay, Charge,
     ChargeGlowPosition, Clip, ClipMarks, ClipProgress, ClipSlowdown, ColourSequences, Dash, Figure,
-    FrameOutputs, FramePart, Frames, Hold, HurtCount, Inputs, Laps, LapsLeft, Liquid, MissingClip,
-    MountedFrame, MoveEvent, Pace, Paces, PaletteOpportunity, PulseColours, Reading, ShownFrames,
-    Step, VisorDelay, VisorStep, update,
+    FigureClip, FrameOutputs, FramePart, Frames, Hold, HurtCount, Inputs, Laps, LapsLeft, Liquid,
+    MissingClip, MountedFrame, MoveEvent, Pace, Paces, PaletteOpportunity, PulseColours, Reading,
+    ShownFrames, Step, VisorDelay, VisorStep, update,
 };
 use player::pose::{Action, ClipEnd, Gun, Legs, Sprite};
 use serde::Deserialize;
@@ -657,7 +657,7 @@ fn try_update(
         frame,
         player::appearance::BoostSound::Observed(SoundsWaiting::NONE),
         &player::appearance::AppearanceModel {
-            content,
+            content: content.view(),
             rules: &AppearanceRules::VANILLA,
         },
     )
@@ -679,7 +679,10 @@ fn play_observing(
         kept(start.state),
         frame,
         player::appearance::BoostSound::Observed(start.waiting),
-        &player::appearance::AppearanceModel { content, rules },
+        &player::appearance::AppearanceModel {
+            content: content.view(),
+            rules,
+        },
     )
     .expect("appearance refused");
     AppearanceUpdate {
@@ -701,11 +704,6 @@ fn play(
     play_observing(start, frame, content, rules)
 }
 
-struct FigureClip {
-    figure: Figure,
-    clip: Clip,
-}
-
 fn clip_for(figure: Figure, clip: &Clip) -> FigureClip {
     FigureClip {
         figure,
@@ -719,20 +717,13 @@ struct VectorContent {
     pulse_colours: PulseColours,
 }
 
-impl AppearanceContent for VectorContent {
-    fn clip(&self, figure: &Figure) -> Option<&Clip> {
-        self.clips
-            .iter()
-            .find(|row| &row.figure == figure)
-            .map(|row| &row.clip)
-    }
-
-    fn paces(&self) -> &Paces {
-        &self.paces
-    }
-
-    fn pulse_colours(&self) -> &PulseColours {
-        &self.pulse_colours
+impl VectorContent {
+    fn view(&self) -> AppearanceContent<'_> {
+        AppearanceContent {
+            clips: &self.clips,
+            paces: &self.paces,
+            pulse_colours: &self.pulse_colours,
+        }
     }
 }
 
@@ -901,7 +892,7 @@ fn check_ahead(
             .unwrap_or(player::appearance::SpinTurn::NotFarEnough),
     };
     assert_eq!(
-        Ahead::of(&kept(before), frame.inputs.figure, content),
+        Ahead::of(&kept(before), frame.inputs.figure, &content.view()),
         Ok(ahead),
         "{}: expected the read-ahead samus-movement asks before its step",
         vector.id
@@ -1030,7 +1021,7 @@ fn a_figure_with_no_clip_is_given_back() {
         "expected the starting figure missing"
     );
     assert_eq!(
-        Ahead::of(&state, frame.inputs.figure, &none),
+        Ahead::of(&state, frame.inputs.figure, &none.view()),
         Err(MissingClip(frame.inputs.figure)),
         "expected the read-ahead's figure missing"
     );

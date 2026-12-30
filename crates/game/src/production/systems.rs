@@ -1063,7 +1063,7 @@ impl FrameWork<'_> {
         let content = self.appearance.take().ok_or(wrong)?;
         let frame = borrowed.appearance.ok_or(missing)?;
         let model = player::appearance::AppearanceModel {
-            content,
+            content: content.content(),
             rules: &self.rules.appearance,
         };
         let updated = animation::play(state, &model, frame).map_err(ProductionFault::Appearance)?;

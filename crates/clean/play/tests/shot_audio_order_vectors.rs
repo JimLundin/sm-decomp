@@ -10,12 +10,12 @@ use play::{
 use player::State;
 use player::appearance::{
     AppearanceContent, AppearanceProgram, Branch, ButtonHold, Charge, Clip, ClipMarks,
-    ClipProgress, Control, Figure, Frames, Hold, Pace, Paces, PassageSpinRefusal, PulseColours,
-    Step,
+    ClipProgress, Control, Figure, FigureClip, Frames, Hold, Pace, Paces, PassageSpinRefusal,
+    PulseColours, Step,
 };
 use player::pose::{Action, Sprite};
 use projectiles::{Event, ShotSlot};
-use render::{PALETTE_SLOTS, Palettes};
+use render::{PALETTE_SLOTS, Palettes, RowColours};
 use rooms::doors::{
     ColourGroup, ContentsProgress, Door, Doors, EscapeContext, Exports, FadeTime, Finishing,
     FrameOfPlay, HerSound, Inputs, ItemVisibility, Passage, PassagePublication,
@@ -515,7 +515,7 @@ const NO_SERVICE: RoomSoundService = RoomSoundService::All(EffectService::Withhe
 fn send_crossing(
     sender: &EffectSender,
     room: &Report,
-    appearance: Option<PassageSoundAppearance<'_, WallJump>>,
+    appearance: Option<PassageSoundAppearance<'_>>,
     sound: PassageRoomSound,
 ) -> Result<RoomSoundReport, RoomSoundRefusal> {
     sound.run(sender.clone(), room, appearance)
@@ -650,19 +650,25 @@ fn recorded_room(id: &str) -> Report {
 }
 
 struct WallJump {
-    figure: Figure,
-    clip: Clip,
+    clips: [FigureClip; 1],
     paces: Paces,
+    pulse_colours: PulseColours,
 }
 
 const WALL_SCREW_START: Step = Step(3);
 
+const BLACK_PULSE: PulseColours = PulseColours {
+    hurt: RowColours::BLACK,
+    suits: EnumMap::from_array([RowColours::BLACK; 3]),
+    cinematic_grey: RowColours::BLACK,
+};
+
 impl WallJump {
-    fn passage_appearance(&self, held: &State) -> PassageSoundAppearance<'_, Self> {
+    fn passage_appearance(&self, held: &State) -> PassageSoundAppearance<'_> {
         PassageSoundAppearance {
             figure: held.figure,
             progress: held.appearance.animation.progress,
-            content: self,
+            content: self.view(),
             shoot_held: ButtonHold::Held,
             charge: Charge::new(Charge::QUIET_BELOW).unwrap(),
         }
@@ -701,28 +707,18 @@ impl WallJump {
             "expected an admitted wall-jump clip for {figure:?}"
         );
         Self {
-            figure,
-            clip,
+            clips: [FigureClip { figure, clip }],
             paces,
-        }
-    }
-}
-
-impl AppearanceContent for WallJump {
-    fn clip(&self, figure: &Figure) -> Option<&Clip> {
-        if figure == &self.figure {
-            Some(&self.clip)
-        } else {
-            None
+            pulse_colours: BLACK_PULSE,
         }
     }
 
-    fn paces(&self) -> &Paces {
-        &self.paces
-    }
-
-    fn pulse_colours(&self) -> &PulseColours {
-        panic!("the passage sound visit has no palette input");
+    const fn view(&self) -> AppearanceContent<'_> {
+        AppearanceContent {
+            clips: &self.clips,
+            paces: &self.paces,
+            pulse_colours: &self.pulse_colours,
+        }
     }
 }
 
@@ -1222,7 +1218,7 @@ fn release_refuses_when_the_selected_wall_jump_clip_is_missing() {
         ..held_figure
     });
     assert_eq!(
-        content.clip(&held.figure),
+        content.view().clip(&held.figure),
         None,
         "content.clip(&held.figure) must be None"
     );

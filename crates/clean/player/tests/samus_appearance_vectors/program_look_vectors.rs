@@ -4,9 +4,8 @@ use sound::CueId;
 use std::collections::{BTreeMap, BTreeSet};
 
 use player::appearance::{
-    Ahead, Appearance, AppearanceContent, ArtDisplacement, BodyDrawing, BodyLook, BodyObject, Clip,
-    Figure, FrameTiles, MissingLook, MountedFrame, ObjectSize, ObjectStyle, Step, StepPicture,
-    TilesId,
+    Ahead, Appearance, ArtDisplacement, BodyDrawing, BodyLook, BodyObject, Clip, Figure,
+    FrameTiles, MissingLook, MountedFrame, ObjectSize, ObjectStyle, Step, StepPicture, TilesId,
 };
 use serde::Deserialize;
 use types::Pair;
@@ -159,7 +158,11 @@ fn by_step(rows: &ClipArt, labels: &Labels) -> impl Iterator<Item = StepFrame> {
 
 impl VectorContent {
     fn mounted_frame(&self, look: BodyLook) -> Option<&MountedFrame> {
-        self.clip(&look.figure)?.frame(look.step)
+        self.clips
+            .iter()
+            .find(|entry| entry.figure == look.figure)?
+            .clip
+            .frame(look.step)
     }
 }
 
@@ -448,11 +451,11 @@ impl Cut {
         let before = state.animation.progress;
         for content in [&looks.base, &looks.alternate] {
             assert_eq!(
-                Ahead::of(&state, frame.inputs.figure, content),
+                Ahead::of(&state, frame.inputs.figure, &content.view()),
                 Ok(expected_ahead)
             );
             assert_eq!(
-                Ahead::of(&state, frame.inputs.figure, content),
+                Ahead::of(&state, frame.inputs.figure, &content.view()),
                 Ok(expected_ahead)
             );
         }
@@ -705,7 +708,7 @@ fn the_last_supported_position_counts_down_and_keeps_its_exact_due_time() {
             end: None,
             spin_turn: player::appearance::SpinTurn::NotFarEnough,
         };
-        assert_eq!(Ahead::of(&state, figure, &content), Ok(ahead));
+        assert_eq!(Ahead::of(&state, figure, &content.view()), Ok(ahead));
         let observed = super::try_update(state, &frame, &content).unwrap();
         assert_eq!(
             super::try_update(kept(state), &frame, &content).unwrap(),
@@ -761,7 +764,7 @@ fn observe_both(
     looks: &MountedLooks,
 ) -> AppearanceUpdate {
     let figure = frame.inputs.figure;
-    let read_ahead = |look| Ahead::of(&state, figure, look).unwrap();
+    let read_ahead = |look: &VectorContent| Ahead::of(&state, figure, &look.view()).unwrap();
     assert_eq!(read_ahead(&looks.base), read_ahead(&looks.alternate));
     let observed = super::try_update(state, frame, &looks.base).unwrap();
     assert_eq!(

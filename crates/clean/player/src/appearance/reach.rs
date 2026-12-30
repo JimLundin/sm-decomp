@@ -2,7 +2,7 @@ use crate::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite};
 use types::{Facing, Side};
 
 use crate::appearance::clip::{ClipSlowdown, Step};
-use crate::appearance::inputs::{AppearanceContent, Figure, MissingClip, clip_of};
+use crate::appearance::inputs::{AppearanceContent, Figure, MissingClip};
 use crate::appearance::progress::ClipProgress;
 use crate::appearance::state::Appearance;
 
@@ -44,10 +44,10 @@ impl Appearance {
         &mut self,
         standing: Figure,
         clip: StandingClip,
-        content: &impl AppearanceContent,
+        content: &AppearanceContent<'_>,
     ) -> Result<Figure, MissingClip> {
         if let StandingClip::Starts { start_slowdown } = clip {
-            let hold = clip_of(content, standing)?.hold(Step::FIRST);
+            let hold = content.clip_of(standing)?.hold(Step::FIRST);
             let progress = ClipProgress::on(Step::FIRST, hold, &[start_slowdown]);
             self.animation = self.animation.with_progress(progress);
         }
@@ -58,7 +58,7 @@ impl Appearance {
         &mut self,
         reach: Option<ElevatorReach>,
         figure: Figure,
-        content: &impl AppearanceContent,
+        content: &AppearanceContent<'_>,
     ) -> Result<Figure, MissingClip> {
         let Some(distance) = reach else {
             return Ok(figure);

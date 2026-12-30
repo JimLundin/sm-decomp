@@ -198,7 +198,7 @@ impl<Shots> Actor<Shots> {
                     start_slowdown: player::appearance::ClipSlowdown::NONE,
                 }),
                 self.samus.figure,
-                appearance,
+                &appearance.content(),
             )
             .map_err(unclipped)?;
         self.samus.movement.stand_facing_left();
@@ -478,12 +478,10 @@ pub struct Motion<'a> {
 }
 
 impl Motion<'_> {
-    const fn player_content(
-        &self,
-    ) -> player::PlayerContent<'_, super::MovementContent, super::AppearanceContent> {
+    const fn player_content(&self) -> player::PlayerContent<'_, super::MovementContent> {
         player::PlayerContent {
             movement: self.movement,
-            appearance: self.appearance,
+            appearance: self.appearance.content(),
             movement_rules: self.movement_rules,
             appearance_rules: self.appearance_rules,
         }

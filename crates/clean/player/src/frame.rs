@@ -35,23 +35,23 @@ pub trait HerPoses {
     fn cannon_heading(&self, pose: Pose) -> Option<FiringDirection>;
 }
 
-pub struct PlayerContent<'a, P, A> {
+pub struct PlayerContent<'a, P> {
     pub movement: &'a P,
-    pub appearance: &'a A,
+    pub appearance: AppearanceContent<'a>,
     pub movement_rules: &'a MovementRules,
     pub appearance_rules: &'a AppearanceRules,
 }
 
-impl<P, A> Clone for PlayerContent<'_, P, A> {
+impl<P> Clone for PlayerContent<'_, P> {
     fn clone(&self) -> Self {
         *self
     }
 }
 
-impl<P, A> Copy for PlayerContent<'_, P, A> {}
+impl<P> Copy for PlayerContent<'_, P> {}
 
-impl<P, A> PlayerContent<'_, P, A> {
-    const fn appearance_model(&self) -> AppearanceModel<'_, A> {
+impl<P> PlayerContent<'_, P> {
+    const fn appearance_model(&self) -> AppearanceModel<'_> {
         AppearanceModel {
             content: self.appearance,
             rules: self.appearance_rules,
@@ -199,11 +199,11 @@ impl State {
         self.last_draw_jump = history.last_draw;
     }
 
-    pub fn frame<W: World, P: HerPoses, A: AppearanceContent>(
+    pub fn frame<W: World, P: HerPoses>(
         &self,
         FrameTurn { inputs, sound }: FrameTurn<'_>,
         world: &W,
-        content: PlayerContent<'_, P, A>,
+        content: PlayerContent<'_, P>,
     ) -> Result<PlayerReport, Unplayed<W::Reason>> {
         let start = self.figure;
         let Moved { samus, outcome } = self.moved(inputs, world, &content)?;
@@ -236,14 +236,14 @@ impl State {
         })
     }
 
-    fn moved<W: World, P: HerPoses, A: AppearanceContent>(
+    fn moved<W: World, P: HerPoses>(
         &self,
         inputs: &PlayerFrame,
         world: &W,
-        content: &PlayerContent<'_, P, A>,
+        content: &PlayerContent<'_, P>,
     ) -> Result<Moved, Unplayed<W::Reason>> {
         let start = self.figure;
-        let ahead = crate::appearance::Ahead::of(&self.appearance, start, content.appearance)?;
+        let ahead = crate::appearance::Ahead::of(&self.appearance, start, &content.appearance)?;
         let mut samus = self.movement;
         let mut missing_body = None;
         let mut body = |pose: Pose| measure_body(content.movement, pose, &mut missing_body);
@@ -338,7 +338,7 @@ impl PlayerReport {
         &mut self,
         samus: &mut Samus,
         reach: ElevatorReach,
-        content: &impl AppearanceContent,
+        content: &AppearanceContent<'_>,
     ) -> Result<(), MissingClip> {
         self.figure = self
             .appearance

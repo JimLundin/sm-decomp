@@ -165,7 +165,7 @@ impl Motion {
                 &self.floor.world(),
                 PlayerContent {
                     movement: &self.floor,
-                    appearance: &self.clips,
+                    appearance: self.clips.view(),
                     movement_rules: &self.movement_rules,
                     appearance_rules: &self.appearance_rules,
                 },
@@ -197,7 +197,7 @@ fn running_clips(boost: Option<&super::Boost>) -> Clips {
         None => [3; 5],
     };
     Clips::new(
-        Some(clip),
+        Some(&clip),
         Paces {
             plain: Pace(Vec::from([hold(3), hold(3)])),
             boosted: EnumMap::from_array(
@@ -629,7 +629,7 @@ fn crossing(row: &RoomOrderVector, cut: PassageCut, sender: &EffectSender) -> Ro
             progress: state.appearance.animation.progress,
             shoot_held: ButtonHold::Released,
             charge: Charge::new(0).unwrap(),
-            content: &running_clips(None),
+            content: running_clips(None).view(),
         }),
     )
     .unwrap()

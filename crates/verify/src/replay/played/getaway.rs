@@ -11,10 +11,10 @@ use crate::replay::{
 };
 use crate::source::WramWord;
 use core::num::Wrapping;
+use game::production::MovementContent;
 use game::production::played;
 use game::production::played::Inputs;
 use game::production::played::samus::{GetawayInputs, GetawayPass};
-use game::production::{AppearanceContent, MovementContent};
 use player::movement::{Getaway, TravelDistance};
 use types::Parts;
 
@@ -253,7 +253,7 @@ fn actual(
 }
 
 struct GetawayContent<'a> {
-    turn: player::PlayerContent<'a, MovementContent, AppearanceContent>,
+    turn: player::PlayerContent<'a, MovementContent>,
     door_rules: actors::population::rules::Rules,
     door_program: &'a actors::door::DoorProgram,
 }
@@ -269,7 +269,7 @@ impl Loaded {
         GetawayContent {
             turn: player::PlayerContent {
                 movement: &self.movement.movement,
-                appearance: &self.movement.appearance.model,
+                appearance: self.movement.appearance.model.content(),
                 movement_rules: &self.movement_rules,
                 appearance_rules: &self.appearance_rules,
             },

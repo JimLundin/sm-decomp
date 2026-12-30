@@ -52,7 +52,7 @@ pub fn passage_spin_restart(
     opportunity: PassageSpinOpportunity,
     figure: Figure,
     progress: ClipProgress,
-    content: &impl AppearanceContent,
+    content: &AppearanceContent<'_>,
 ) -> Result<Option<EffectOffer>, PassageSpinRefusal> {
     if opportunity == PassageSpinOpportunity::Held {
         Ok(None)
