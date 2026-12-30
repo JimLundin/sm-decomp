@@ -278,6 +278,22 @@ struct Ink {
     slot: usize,
 }
 
+impl Ink {
+    const fn background(ink: &BackgroundInk) -> Self {
+        Self {
+            blend: 1,
+            slot: ink.slot,
+        }
+    }
+
+    const fn sprite(ink: &SpriteInk) -> Self {
+        Self {
+            blend: if ink.slot < 192 { 0 } else { 0x10 },
+            slot: ink.slot,
+        }
+    }
+}
+
 fn pixel(
     view: &Registers,
     palette: &[u16],
@@ -285,18 +301,15 @@ fn pixel(
     object: Option<SpriteInk>,
 ) -> Result<Pixel, Outcome> {
     let Ink { blend, slot } = match (plane, object) {
-        (Some(background), Some(ink)) if ink.priority < background.priority => Ink {
-            blend: 1,
-            slot: background.slot,
-        },
-        (_, Some(ink)) => Ink {
-            blend: if ink.slot < 192 { 0 } else { 0x10 },
-            slot: ink.slot,
-        },
-        (Some(background), None) => Ink {
-            blend: 1,
-            slot: background.slot,
-        },
+        (Some(background), Some(ink)) => {
+            if ink.priority < background.priority {
+                Ink::background(&background)
+            } else {
+                Ink::sprite(&ink)
+            }
+        }
+        (None, Some(ink)) => Ink::sprite(&ink),
+        (Some(background), None) => Ink::background(&background),
         (None, None) => Ink {
             blend: BACKDROP,
             slot: 0,

@@ -173,7 +173,7 @@ fn recoil_phase(before: &Samus, after: &Samus, run: RunAfterPush) -> Phase {
         {
             Phase::Ground
         }
-        (_, _, current) => current,
+        _ => phase,
     }
 }
 
