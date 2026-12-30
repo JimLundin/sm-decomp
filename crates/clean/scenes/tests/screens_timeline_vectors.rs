@@ -366,8 +366,14 @@ enum ControlPhase {
     Blackout,
 }
 
-fn no_control_exit(ControlPhase::Blackout: ControlPhase) -> Exit {
-    panic!("these controls have no declared exit");
+const fn declared_control_exit(ControlPhase::Blackout: ControlPhase) -> Option<Exit> {
+    None
+}
+
+fn no_control_exit(phase: ControlPhase) -> Exit {
+    let declared = declared_control_exit(phase);
+    assert_ne!(declared, None, "these controls have no declared exit");
+    declared.expect("these controls have no declared exit")
 }
 
 const fn title_way_out(cue: timeline_title::Cue) -> Option<TitleStage> {

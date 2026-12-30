@@ -1464,31 +1464,31 @@ struct DoorwayFixture {
 }
 
 fn doorways() -> BTreeMap<DoorwayId, DoorwayPlan> {
-    BTreeMap::from(
-        [
-            DoorwayFixture {
-                id: doorway("IntoShaft"),
-                room: room_id("Hall"),
-                rule: DoorRule::ToCeresShaft,
-            },
-            DoorwayFixture {
-                id: doorway("FromVault"),
-                room: room_id("Hall"),
-                rule: DoorRule::Nothing,
-            },
-            DoorwayFixture {
-                id: doorway("IntoVast"),
-                room: room_id("Vast"),
-                rule: DoorRule::Nothing,
-            },
-            DoorwayFixture {
-                id: doorway("IntoAttic"),
-                room: room_id("Attic"),
-                rule: DoorRule::Nothing,
-            },
-        ]
-        .map(|row| (row.id, doorway_plan(row.room, row.rule))),
-    )
+    [
+        DoorwayFixture {
+            id: doorway("IntoShaft"),
+            room: room_id("Hall"),
+            rule: DoorRule::ToCeresShaft,
+        },
+        DoorwayFixture {
+            id: doorway("FromVault"),
+            room: room_id("Hall"),
+            rule: DoorRule::Nothing,
+        },
+        DoorwayFixture {
+            id: doorway("IntoVast"),
+            room: room_id("Vast"),
+            rule: DoorRule::Nothing,
+        },
+        DoorwayFixture {
+            id: doorway("IntoAttic"),
+            room: room_id("Attic"),
+            rule: DoorRule::Nothing,
+        },
+    ]
+    .into_iter()
+    .map(|row| (row.id, doorway_plan(row.room, row.rule)))
+    .collect()
 }
 
 fn samus_colours() -> SamusColours {

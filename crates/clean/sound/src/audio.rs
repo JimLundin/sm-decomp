@@ -258,6 +258,11 @@ pub struct GroupState {
     pub reply: Request,
     pub playback: Playback,
 }
+impl GroupState {
+    pub fn replace_playback(&mut self, playback: Playback) {
+        self.playback = playback;
+    }
+}
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResidentMusicReply {
     pub identity: String,

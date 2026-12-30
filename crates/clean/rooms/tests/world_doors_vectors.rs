@@ -1531,7 +1531,7 @@ fn a_load_added_to_the_report_authorizes_nothing() {
     let vector = named_vector("prepare");
     let mut exports = vector.step_alone(vector.start());
     assert_eq!(exports.report.load, None, "the step asks for no room");
-    exports.report.load = Some(DoorwayId(5));
+    exports.report.request_load(DoorwayId(5));
     let before = pending_snapshot(&exports);
     assert_eq!(
         complete(&mut exports, &[MusicRequest::stop()]),

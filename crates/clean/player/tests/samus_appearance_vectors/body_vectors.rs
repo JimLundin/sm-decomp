@@ -166,14 +166,14 @@ impl MountedArt {
 }
 
 impl ArtContent {
-    pub(super) fn mounted_frame(&self, look: BodyLook) -> Option<&MountedFrame> {
+    pub(crate) fn mounted_frame(&self, look: BodyLook) -> Option<&MountedFrame> {
         self.frames
             .iter()
             .find(|art| art.look == look)
             .map(|art| &art.frame)
     }
 
-    pub(super) fn half_height(&self, figure: Figure) -> Option<u16> {
+    pub(crate) fn half_height(&self, figure: Figure) -> Option<u16> {
         self.half_heights
             .iter()
             .find(|given| given.figure == figure)

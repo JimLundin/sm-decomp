@@ -594,10 +594,10 @@ const fn live(voice: EffectVoiceId, cursor: usize) -> PartState {
     })
 }
 fn door_parts(audio: &mut State, parts: Vec<PartState>) {
-    audio.groups[SoundGroup::Contact].playback = Playback::Active {
+    audio.groups[SoundGroup::Contact].replace_playback(Playback::Active {
         cue: CueId::Door,
         parts,
-    };
+    });
 }
 #[test]
 fn the_invented_content_and_state_are_admitted() {
