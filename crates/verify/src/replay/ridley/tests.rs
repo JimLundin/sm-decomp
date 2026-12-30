@@ -224,6 +224,18 @@ fn takeoff_content() -> RidleyContent {
     }
 }
 
+fn waiting_wram() -> Vec<u8> {
+    WAITING_WORDS
+        .iter()
+        .fold(
+            crate::replay::tests::FixtureWram::from_bytes(Vec::from_iter(std::iter::repeat_n(
+                0, 0x10000,
+            ))),
+            |wram, word| wram.word(word.offset, word.value),
+        )
+        .bytes()
+}
+
 fn takeoff_wram() -> Vec<u8> {
     let slot = RIDLEY_SLOT;
     TAKEOFF_WORDS
@@ -277,15 +289,7 @@ fn check_takeoff_refusals(wram: &mut [u8], content: &RidleyContent) {
 #[test]
 fn ridley_and_the_baby_decode_from_his_slot_and_its_words() {
     let content = content();
-    let mut wram = WAITING_WORDS
-        .iter()
-        .fold(
-            crate::replay::tests::FixtureWram::from_bytes(Vec::from_iter(std::iter::repeat_n(
-                0, 0x10000,
-            ))),
-            |wram, word| wram.word(word.offset, word.value),
-        )
-        .bytes();
+    let mut wram = waiting_wram();
     let ridley = seed(&wram, &content).unwrap().unwrap();
     let seen = presentation(&wram, 2, ridley.phase, &content).unwrap();
     assert_eq!(
