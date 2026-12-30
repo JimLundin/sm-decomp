@@ -40,9 +40,8 @@ impl DoorKey {
     }
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Area {
-    #[default]
     Crateria,
     Brinstar,
     Norfair,
