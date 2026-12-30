@@ -672,87 +672,36 @@ pub struct FlybyOutput {
 impl super::State {
     pub(in crate::production) fn step_flyby(
         &mut self,
-        FlybyWork {
-            room_video,
-            clock,
-            progress,
-            passing,
-        }: FlybyWork<'_>,
+        work: FlybyWork<'_>,
         content: &Content,
         rules: &Rules,
     ) -> Result<FlybyOutput, Fault> {
+        let passing = work.passing;
         flyby_ready(passing, &self.passage.doors)?;
-        let mut owners = OwnerInputs {
-            random: clock.drawn(passing.timing),
-            palette: self.palette.clone(),
-        };
-        let population = Population {
-            state: self,
-            timing: passing.timing,
-            clock: *clock,
-            progress,
-            content,
-            rules,
-        }
-        .enemies(
-            EnemyVisit {
-                running: Running {
-                    presence: PlayerPresence::Ordinary(ContactGeometry::Withheld),
-                    contact: None,
-                },
-                position: self.samus.movement.position,
-                scope: PopulationScope::RidleyFlyby,
-            },
-            &mut owners,
-        )?;
-        let OwnerInputs {
-            random,
-            mut palette,
-        } = owners;
+        let FlybyPopulation { population, owners } =
+            self.flyby_population(&work, content, rules)?;
+        let mut palette = owners.palette;
         let mut enemies = population.owner.candidate;
-        let run = enemies
-            .ridley
-            .as_ref()
-            .ok_or(Fault::Actor(ActorFault::RIDLEY_GETAWAY_PUSH))?;
-        let picture = run
-            .getaway
-            .ok_or(Fault::Actor(ActorFault::RIDLEY_GETAWAY_PUSH))?;
         let mut quake = enemies.quake;
-        if let Some(requests) = enemies.flyby() {
-            ridley::flyby_after_moves(
-                requests,
-                run,
-                content,
-                ridley::FlybyOwners {
-                    quake: &mut quake,
-                    palette: &mut palette,
-                },
-            )?;
-        }
+        let flyby = ridley::FlybyOwners {
+            quake: &mut quake,
+            palette: &mut palette,
+        };
+        let picture = flyby_moves(&enemies, content, flyby)?;
         let offsets = super::quake::update(&mut quake)?;
-        room_video.prepare_flyby(picture.view, content.ridley_flyby_art.as_ref())?;
+        work.room_video
+            .prepare_flyby(picture.view, content.ridley_flyby_art.as_ref())?;
         if passing.timing.is_publishing() {
-            room_video.publish_flyby()?;
+            work.room_video.publish_flyby()?;
         }
         enemies.shake_ridley(offsets.actor_shake);
-        let effects = play::RoomSound::new(self.effect_sender(content)?)
-            .finish(
-                None,
-                &[],
-                play::OrdinarySoundOffers {
-                    warning: None,
-                    held_drawing: None,
-                    late_population: Some(population.sounds),
-                    service: passing.admitted.audio.service,
-                },
-            )
-            .map_err(Fault::Sound)?;
+        let effects = self.flyby_effects(content, passing, population.sounds)?;
         self.sender = effects.sender.into_state();
         self.station.ran(&mut enemies);
         self.palette = palette;
-        self.prepare_room_palette(room_video, passing.timing, super::RoomDisplay::Encode);
+        self.prepare_room_palette(work.room_video, passing.timing, super::RoomDisplay::Encode);
         self.quake = quake;
-        clock.finish_flyby(random);
+        work.clock.finish_flyby(owners.random);
         Ok(FlybyOutput {
             effects: effects.offers,
             effect_writes: effects.writes,
@@ -760,6 +709,82 @@ impl super::State {
             quake: offsets,
         })
     }
+
+    fn flyby_population(
+        &self,
+        work: &FlybyWork<'_>,
+        content: &Content,
+        rules: &Rules,
+    ) -> Result<FlybyPopulation, Fault> {
+        let mut owners = OwnerInputs {
+            random: work.clock.drawn(work.passing.timing),
+            palette: self.palette.clone(),
+        };
+        let population = Population {
+            state: self,
+            timing: work.passing.timing,
+            clock: *work.clock,
+            progress: work.progress,
+            content,
+            rules,
+        }
+        .enemies(self.flyby_visit(), &mut owners)?;
+        Ok(FlybyPopulation { population, owners })
+    }
+
+    const fn flyby_visit(&self) -> EnemyVisit {
+        EnemyVisit {
+            running: Running {
+                presence: PlayerPresence::Ordinary(ContactGeometry::Withheld),
+                contact: None,
+            },
+            position: self.samus.movement.position,
+            scope: PopulationScope::RidleyFlyby,
+        }
+    }
+
+    fn flyby_effects(
+        &self,
+        content: &Content,
+        passing: &Passing,
+        sounds: sound::PopulationSoundOffers,
+    ) -> Result<play::RoomSoundReport, Fault> {
+        play::RoomSound::new(self.effect_sender(content)?)
+            .finish(
+                None,
+                &[],
+                play::OrdinarySoundOffers {
+                    warning: None,
+                    held_drawing: None,
+                    late_population: Some(sounds),
+                    service: passing.admitted.audio.service,
+                },
+            )
+            .map_err(Fault::Sound)
+    }
+}
+
+struct FlybyPopulation {
+    population: PopulationReceipt<Enemies, Deferred>,
+    owners: OwnerInputs,
+}
+
+fn flyby_moves(
+    enemies: &Enemies,
+    content: &Content,
+    owners: ridley::FlybyOwners<'_>,
+) -> Result<actors::bosses::ridley::flyby::GetawayEffects, Fault> {
+    let run = enemies
+        .ridley
+        .as_ref()
+        .ok_or(Fault::Actor(ActorFault::RIDLEY_GETAWAY_PUSH))?;
+    let picture = run
+        .getaway
+        .ok_or(Fault::Actor(ActorFault::RIDLEY_GETAWAY_PUSH))?;
+    if let Some(requests) = enemies.flyby() {
+        ridley::flyby_after_moves(requests, run, content, owners)?;
+    }
+    Ok(picture)
 }
 
 #[cfg(test)]
