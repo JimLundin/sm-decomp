@@ -11,9 +11,7 @@ use scenes::discovery::scene::{
 use scenes::discovery::state::{
     BabyMotion, Coord, DiscoveryOrder, DiscoveryState, Egg, Hatchling, Offset, Pulse, Slime, Speed,
 };
-use scenes::discovery::{
-    Cut, CutEnd, DiscoveryRoom, Encounter, Figure, PictureGroup, Publication, RoomView,
-};
+use scenes::discovery::{Cut, CutEnd, Encounter, Figure, PictureGroup, Publication, RoomView};
 use serde::Deserialize;
 use sound::{
     CueAllowance, CueId, EffectBank, EffectBankRow, EffectDisposition, EffectOccasion, EffectOffer,
@@ -120,21 +118,16 @@ struct Room {
     samus_y: i32,
 }
 
-impl DiscoveryRoom for Room {
-    type Error = Infallible;
-    type Figures = ();
-
-    fn turn(&mut self) -> Result<RoomView, Self::Error> {
-        Ok(RoomView {
+impl Room {
+    const fn view(&self) -> RoomView {
+        RoomView {
             centre: Pair {
                 x: SAMUS_X,
                 y: self.samus_y,
             },
             scroll: Pair { x: 0, y: 0 },
-        })
+        }
     }
-
-    fn figures(&mut self) -> Self::Figures {}
 }
 
 const fn sprite(drawing: u16) -> SpriteRef {
@@ -234,11 +227,11 @@ impl Before {
     }
 }
 
-fn hatch_in(picture: &Publication<()>) -> Result<Option<SpriteRef>, &Publication<()>> {
+fn hatch_in(picture: &Publication) -> Result<Option<SpriteRef>, &Publication> {
     match picture {
         Publication::Unpublished => Ok(None),
         Publication::Visible {
-            groups: [PictureGroup::Encounter(figures), PictureGroup::Room(())],
+            groups: [PictureGroup::Encounter(figures), PictureGroup::Room],
             ..
         } => Ok(figures
             .iter()
@@ -248,7 +241,7 @@ fn hatch_in(picture: &Publication<()>) -> Result<Option<SpriteRef>, &Publication
     }
 }
 
-fn shown_hatch(picture: &Publication<()>) -> Option<SpriteRef> {
+fn shown_hatch(picture: &Publication) -> Option<SpriteRef> {
     let found = hatch_in(picture);
     assert_eq!(found.err(), None, "unexpected picture {picture:?}");
     found.expect("unexpected picture")
@@ -325,14 +318,16 @@ fn fragment_placement(state: &DiscoveryState) -> FragmentPlacement {
 fn check_vector(scene: &Scene, bank: &EffectBank, vector: &Vector) {
     let encounter = scene.encounter(&vector.rules);
     let before = vector.before.restore(&encounter.scene);
-    let mut room = Room {
+    let room = Room {
         samus_y: vector.before.samus_y.unwrap_or(SAMUS_Y),
     };
     let cut = Cut {
         end: vector.finished,
         request: None,
     };
-    let report = encounter.step(&before, &mut room, cut).unwrap();
+    let report = encounter
+        .step(&before, cut, || Ok::<_, Infallible>(room.view()))
+        .unwrap();
     let state = &report.state;
     let after = &vector.after;
     after.check_hatch(state.egg, &encounter.scene.shell.hatch, &vector.id);
