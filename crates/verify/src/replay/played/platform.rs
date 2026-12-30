@@ -6,8 +6,7 @@ use data::assets::art::BackgroundPriority;
 use game::production::played::{ShaftBackground, room_video::RoomVideo};
 use game::state::video::{BgMode, CgramWord, Layer};
 use oracle_record::{Cut, FrameRecord, Nmi, NmiKind, PadPoll};
-use rooms::doors::LAST_ARRIVING;
-use rooms::doors::{Doors, Passage, PassageSounds, PassageWork, Phase, WorkFrames};
+use rooms::doors::{ArrivingFrames, Doors, Passage, PassageSounds, PassageWork, Phase};
 use rooms::shaft_entry::state::{ScreenLines, ViewSplit};
 use types::Parity;
 
@@ -156,7 +155,7 @@ pub(crate) fn door_enemy_tiles(
 }
 
 pub(crate) fn contents_readiness(doors: &Doors) -> PassageWork {
-    if arriving(doors).and_then(WorkFrames::successor) == Some(WorkFrames::HIGHEST) {
+    if arriving(doors).and_then(ArrivingFrames::successor) == Some(ArrivingFrames::HIGHEST) {
         PassageWork::Ready
     } else {
         PassageWork::Pending
@@ -164,10 +163,10 @@ pub(crate) fn contents_readiness(doors: &Doors) -> PassageWork {
 }
 
 pub(crate) fn is_fetch_active(doors: &Doors) -> bool {
-    matches!(arriving(doors), Some(n) if n != WorkFrames::LOWEST)
+    matches!(arriving(doors), Some(n) if n != ArrivingFrames::LOWEST)
 }
 
-const fn arriving(doors: &Doors) -> Option<WorkFrames<LAST_ARRIVING>> {
+const fn arriving(doors: &Doors) -> Option<ArrivingFrames> {
     match doors {
         &Doors::Passing(Passage {
             phase: Phase::Arriving { n, .. },

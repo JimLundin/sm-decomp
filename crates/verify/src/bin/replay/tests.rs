@@ -1,7 +1,7 @@
-use super::{Case, CaseResult, Path, Shard, is_in_shard, receipt, replay, run};
+use super::{Borrowed, Case, CaseResult, Path, Shard, is_in_shard, receipt, replay, run};
 use verify::replay::{baseline::Baseline, index::Start, result::Outcome};
 
-fn reviewed(case: &Case, baseline: &Baseline) -> CaseResult {
+fn reviewed(case: &Case<Borrowed>, baseline: &Baseline) -> CaseResult {
     let floor = baseline
         .case
         .iter()

@@ -4,7 +4,7 @@ use super::{
     Sources,
     compare::Observation,
     data_failure,
-    index::Case,
+    index::{Borrowed, Case},
     intro_sources::{self, Join},
     readers::{self, CutTape, ExpectedCut},
     result::Outcome,
@@ -75,7 +75,10 @@ fn input(previous: &FrameRecord, current: &FrameRecord) -> Frame {
     }
 }
 
-pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedCase, Outcome> {
+pub(crate) fn admit(
+    case: &Case<Borrowed>,
+    sources: &Sources,
+) -> Result<readers::AdmittedCase, Outcome> {
     let Some(Join::Discovery { segments }) = &case.intro_join else {
         return Err(data_failure(None, "discovery sources"));
     };

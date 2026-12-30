@@ -1,4 +1,4 @@
-use super::index::{Case, FixtureFile, InputProvider};
+use super::index::{Borrowed, Case, FixtureFile, InputProvider};
 use super::readers::CutTape;
 use super::{compare::Observation, data_failure, result::Outcome, weapons};
 use collision::{
@@ -41,7 +41,7 @@ struct Capture<T> {
 }
 
 fn load<T: serde::de::DeserializeOwned>(
-    case: &Case,
+    case: &Case<Borrowed>,
     root: &Path,
     file: &FixtureFile,
     number: impl Fn(&T) -> u64,
@@ -159,7 +159,7 @@ pub(crate) fn has_valid_slots(slots: &[u8]) -> bool {
 
 impl InputCut {
     pub(crate) fn load(
-        case: &Case,
+        case: &Case<Borrowed>,
         root: &Path,
         file: &FixtureFile,
         slots: &[u8],
@@ -351,7 +351,7 @@ impl Sprite {
 
 impl ExpectedCut {
     pub(crate) fn load(
-        case: &Case,
+        case: &Case<Borrowed>,
         root: &Path,
         file: &FixtureFile,
     ) -> Result<CutTape<Self>, Outcome> {

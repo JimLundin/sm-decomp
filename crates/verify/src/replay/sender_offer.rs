@@ -13,7 +13,7 @@ use sound::{
 
 use super::audio::fixture_cue;
 use super::compare::Observation;
-use super::index::{Case, FixtureFile, SenderOfferControl, Start, is_valid_hash};
+use super::index::{Borrowed, Case, FixtureFile, SenderOfferControl, Start, is_valid_hash};
 use super::readers::{ActualReader, AdmittedCase, ExpectedReader, InputReader};
 use super::result::Outcome;
 use super::{Sources, data_failure, production_failure};
@@ -582,7 +582,7 @@ struct StartedOffer {
     bank: EffectBank,
 }
 
-pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
+pub(crate) fn admit(case: &Case<Borrowed>, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     let cut = case.end.cut_inclusive;
     let StartedOffer { window, bank } = match &case.start {
         &Start::NativeSenderOffer { source_id } => Ok(StartedOffer {

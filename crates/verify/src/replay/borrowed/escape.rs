@@ -1,6 +1,6 @@
 use crate::replay::{
     data_failure,
-    index::{Case, InputProvider, Responsibility},
+    index::{Borrowed, Case, InputProvider, Responsibility},
     result::Outcome,
 };
 use serde::{Deserialize, Serialize};
@@ -16,7 +16,7 @@ pub(crate) enum Origin {
 }
 
 impl Origin {
-    pub(crate) fn candidates(case: &Case) -> Vec<Self> {
+    pub(crate) fn candidates(case: &Case<Borrowed>) -> Vec<Self> {
         if case.inputs == InputProvider::Blackout {
             Self::blackout_candidates(case)
         } else {
@@ -24,7 +24,7 @@ impl Origin {
         }
     }
 
-    fn blackout_candidates(case: &Case) -> Vec<Self> {
+    fn blackout_candidates(case: &Case<Borrowed>) -> Vec<Self> {
         use Origin::{Locked, Reach, Standing, Suspended, SuspendedStanding};
         if case.responsibilities == [Responsibility::Appearance] {
             Vec::from([Standing, SuspendedStanding])
@@ -35,7 +35,7 @@ impl Origin {
 
     pub(crate) fn check(
         self,
-        case: &Case,
+        case: &Case<Borrowed>,
         operations: &super::Operations,
         cut: u64,
     ) -> Result<(), Outcome> {

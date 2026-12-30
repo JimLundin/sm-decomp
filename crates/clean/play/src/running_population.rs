@@ -28,9 +28,6 @@ pub struct RunningCandidates<I, C, D, R> {
     pub player: Option<R>,
 }
 
-pub type RunningOutcome<I, C, D, R, A, P> =
-    Result<RunningCandidates<I, C, D, R>, RunningRefusal<A, P>>;
-
 struct Populated<C, D> {
     owner: Option<OwnerCandidate<C, D>>,
     encounter: PopulationEncounter,
@@ -48,7 +45,7 @@ impl<A, P> RunningCut<A, P> {
         self,
         mut inputs: I,
         sound: &mut RoomSound,
-    ) -> RunningOutcome<I, C, D, R, AR, PR>
+    ) -> Result<RunningCandidates<I, C, D, R>, RunningRefusal<AR, PR>>
     where
         A: FnOnce(PopulationOffer, &mut I) -> Result<PopulationReceipt<C, D>, AR>,
         P: FnOnce(&PopulationEncounter, &mut EffectBatch) -> Result<R, PR>,

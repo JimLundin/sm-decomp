@@ -146,7 +146,7 @@ use super::{
     is_finished, observations, published_palette, shown,
 };
 use crate::replay::compare::Observation;
-use crate::replay::index::{Case, Start};
+use crate::replay::index::{Borrowed, Case, Start};
 use crate::replay::played::{open_rows, read_lock};
 use crate::replay::readers::ExpectedCut;
 use crate::replay::{Sources, compared, runner};
@@ -391,7 +391,7 @@ fn publications(
 }
 
 pub(crate) fn run(
-    case: &Case,
+    case: &Case<Borrowed>,
     sources: &Sources,
     result: &mut runner::Receipt,
 ) -> Result<(), Outcome> {

@@ -8,10 +8,10 @@ use actors::{Population, PopulationAnswer, PopulationPlacement, answer_populatio
 use enum_map::EnumMap;
 use play::{LoadedPassageRoom, RoomSequences, passage_load_handoff};
 use rooms::doors::{
-    Arrival, ArrivalPlacement, Axis, ColourGroup, ContentsOpportunity, ContentsProgress, Door,
-    Doors, EscapeContext, EscapeRoute, Exports, FrameOfPlay, Inputs, ItemVisibility, Passage,
-    PassagePublication, PassageSounds, PassageTimer, PassageWork, PendingRoomLoad, Phase, Report,
-    RoomMusic, Rules, Scene, StepParts, WorkFrames,
+    Arrival, ArrivalPlacement, ArrivingFrames, Axis, BeforeSlideFrames, ColourGroup,
+    ContentsOpportunity, ContentsProgress, Door, Doors, EscapeContext, EscapeRoute, Exports,
+    FrameOfPlay, Inputs, ItemVisibility, Passage, PassagePublication, PassageSounds, PassageTimer,
+    PassageWork, PendingRoomLoad, Phase, Report, RoomMusic, Rules, Scene, StepParts,
 };
 use rooms::loader::LoadCarry;
 use serde::{Deserialize, Serialize};
@@ -143,7 +143,7 @@ impl ObservedPhase {
     const fn of(phase: Phase) -> Option<Self> {
         match phase {
             Phase::BUILDING => Some(Self::without_work(PhaseName::Building)),
-            Phase::BeforeTheSlide(WorkFrames::HIGHEST) => {
+            Phase::BeforeTheSlide(BeforeSlideFrames::HIGHEST) => {
                 Some(Self::without_work(PhaseName::SettingOff))
             }
             Phase::Arriving { n: frame, .. } => {
@@ -453,7 +453,7 @@ impl NamedFieldRestore {
         let passage = Passage {
             phase: Phase::Arriving {
                 placed: self.placed,
-                n: WorkFrames::new(self.n).unwrap(),
+                n: ArrivingFrames::new(self.n).unwrap(),
             },
             contents: self.contents,
             slide_frames: self.slide_frames,

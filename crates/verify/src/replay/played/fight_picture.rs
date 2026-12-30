@@ -91,7 +91,7 @@ impl HeldPicture {
 
 pub(crate) fn run(
     room: crate::replay::played::indexed::AdmittedRoom,
-    case: &crate::replay::index::Case,
+    case: &crate::replay::index::Case<crate::replay::index::Borrowed>,
     result: &mut crate::replay::runner::Receipt,
 ) -> Result<(), Outcome> {
     let Some(PlayedWindow::FightPicture { appends }) = &case.expectations.played else {

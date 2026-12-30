@@ -1,5 +1,5 @@
 use super::audio::{AudioPacket, NativeAudioArm, ReplayContract};
-use super::index::{Case, InputProvider, Start};
+use super::index::{Borrowed, Case, InputProvider, Start};
 use super::result::Outcome;
 use super::sender_offer::SenderPacket;
 use serde::{Deserialize, Serialize};
@@ -19,7 +19,7 @@ impl NativePacket {
         }
     }
 
-    pub(crate) fn is_applicable_to(&self, case: &Case) -> bool {
+    pub(crate) fn is_applicable_to(&self, case: &Case<Borrowed>) -> bool {
         match self {
             Self::Audio(_) => case.inputs == InputProvider::NativeFrameInputs,
             Self::Sender(_) => {
@@ -30,7 +30,7 @@ impl NativePacket {
     }
 }
 
-impl Case {
+impl Case<Borrowed> {
     fn native_packet(&self) -> Result<&NativePacket, Outcome> {
         self.native_packet
             .as_ref()

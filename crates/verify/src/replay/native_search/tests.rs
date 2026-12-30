@@ -17,7 +17,10 @@ fn source() -> NativePaths {
         rom: PathBuf::from(std::env::var("SM_ROM").unwrap()),
     }
 }
-fn named_case(packet: &Path, id: &str) -> crate::replay::index::Case {
+fn named_case(
+    packet: &Path,
+    id: &str,
+) -> crate::replay::index::Case<crate::replay::index::Borrowed> {
     let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
     let case = index
         .cases
@@ -57,7 +60,7 @@ fn operations() -> crate::replay::index::Operations {
         .operations
 }
 
-fn native_case(packet: &Path) -> crate::replay::index::Case {
+fn native_case(packet: &Path) -> crate::replay::index::Case<crate::replay::index::Borrowed> {
     named_case(packet, "movement-native-occupied-first-search")
 }
 #[test]

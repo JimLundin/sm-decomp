@@ -1,6 +1,6 @@
 use super::{Controller, Part, Scenes, frame_input, is_finished, music_request};
 use crate::replay::compare::Observation;
-use crate::replay::index::{Case, Start};
+use crate::replay::index::{Borrowed, Case, Start};
 use crate::replay::played::{at, open_rows, read_lock};
 use crate::replay::readers::{ActualReader, AdmittedCase, CutTape, ExpectedReader, InputReader};
 use crate::replay::{Outcome, Sources, data_failure};
@@ -137,7 +137,7 @@ fn admit_production(
     .map_err(|_| data_failure(Some(start), "indexed intro production"))
 }
 
-pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
+pub(crate) fn admit(case: &Case<Borrowed>, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     let Start::CacheCut { frame: start } = case.start else {
         return Err(data_failure(None, "indexed intro seed"));
     };
