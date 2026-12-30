@@ -200,7 +200,7 @@ fn owners_once_lit(
     video: &mut crate::state::video::Video,
     begun: &SavedArrivalBegun,
 ) -> Option<ArrivalOwners> {
-    crate::exact::encode::light::held_or_published(
+    crate::exact::encode::light::write_for_display(
         video,
         begun.state.brightness,
         rooms::doors::PassagePublication::Publishes,

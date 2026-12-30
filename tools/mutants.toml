@@ -4,7 +4,7 @@
 
 [runtime_callers]
 "crates/game/src/exact/encode/plane.rs" = ["write"]
-"crates/game/src/exact/encode/light.rs" = ["write", "publish", "held_or_published", "encode_live_blackout"]
+"crates/game/src/exact/encode/light.rs" = ["write", "publish", "write_for_display", "encode_live_blackout"]
 "crates/game/src/production/played/health.rs" = ["health_frame", "energy_after_hit"]
 "crates/game/src/production/played/frame.rs" = ["after", "advance"]
 "crates/game/src/production/played/station.rs" = ["finish_flyby"]

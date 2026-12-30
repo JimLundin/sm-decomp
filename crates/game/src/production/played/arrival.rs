@@ -242,7 +242,7 @@ impl super::State {
             report.brightness,
             timing.publishes,
         );
-        crate::exact::encode::light::held_or_published(
+        crate::exact::encode::light::write_for_display(
             &mut work.room_video.video,
             report.brightness,
             timing.publishes,

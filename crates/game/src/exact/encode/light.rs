@@ -21,7 +21,7 @@ pub(crate) const fn publish(video: &mut Video, light: ScreenLight) {
     write(&mut video.committed, light);
 }
 
-pub(crate) const fn held_or_published(
+pub(crate) const fn write_for_display(
     video: &mut Video,
     light: ScreenLight,
     publication: PassagePublication,
