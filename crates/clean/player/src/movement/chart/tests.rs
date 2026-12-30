@@ -1,5 +1,7 @@
 use super::{Moment, Reading, table};
-use crate::movement::rows::{BACK, FORWARD, Met, Next, PAD, Row, RowId, SIDES, Situation, Test};
+use crate::movement::rows::{
+    BACK, Class, FORWARD, Met, Next, PAD, Row, RowId, SIDES, Situation, Test,
+};
 use crate::movement::rules::MovementRules;
 use crate::movement::situation::{CLASSES, UnknownPose, classify};
 use crate::pose::Action::{Crouching, Morphing, Rolling, StandingUp, Unmorphing};
@@ -9,8 +11,8 @@ use core::num::Wrapping;
 use types::button::{DOWN, UP};
 use types::{Buttons, Facing, Fixed, Item, Set, ZERO, px};
 
-fn situations() -> impl Iterator<Item = &'static Situation> {
-    CLASSES
+fn situations(classes: &[Class]) -> impl Iterator<Item = &Situation> {
+    classes
         .iter()
         .enumerate()
         .filter(|&(index, class)| first_class_of(class.is) == Some(index))
@@ -29,7 +31,7 @@ struct Outcome {
 }
 
 fn every_outcome() -> impl Iterator<Item = Outcome> {
-    let pad = situations().flat_map(|s| s.rows.iter().chain([&s.last]));
+    let pad = situations(CLASSES).flat_map(|s| s.rows.iter().chain([&s.last]));
     pad.chain(table::MOVES_MET)
         .chain(table::ANIMATION_ENDS)
         .map(|r| Outcome {
@@ -262,7 +264,7 @@ fn shared(ids: &[RowId]) -> Vec<RowId> {
 
 #[test]
 fn beats_clauses_name_rows_of_their_situation_and_go_one_way() {
-    let problems: Vec<String> = situations()
+    let problems: Vec<String> = situations(CLASSES)
         .flat_map(|s| s.rows.iter().filter_map(|a| misnamed(s.rows, a)))
         .collect();
     assert_eq!(problems.len(), 0, "{problems:?}");
@@ -270,7 +272,7 @@ fn beats_clauses_name_rows_of_their_situation_and_go_one_way() {
 
 #[test]
 fn no_two_rows_share_an_identity() {
-    for s in situations() {
+    for s in situations(CLASSES) {
         let twice = shared(
             &s.rows
                 .iter()
@@ -360,7 +362,7 @@ fn is_mutual(reading: &Reading, fit: &[&Row], a: &Row) -> bool {
         .any(|b| reading.has_priority(a, b) && reading.has_priority(b, a))
 }
 
-fn tie(s: &'static Situation, pose: Pose, moment: Moment) -> Option<Tie> {
+fn tie(s: &Situation, pose: Pose, moment: Moment) -> Option<Tie> {
     let reading = Reading {
         moment,
         pose,
@@ -391,7 +393,7 @@ fn tie(s: &'static Situation, pose: Pose, moment: Moment) -> Option<Tie> {
     }
 }
 
-fn ties(s: &'static Situation) -> Vec<Tie> {
+fn ties(s: &Situation) -> Vec<Tie> {
     let pads = pads(s);
     let moments: Vec<Moment> = moments()
         .flat_map(|m| pads.iter().map(move |&pad| pad.moment(m)))
@@ -411,7 +413,7 @@ fn with_new_tie(mut failures: Vec<Tie>, found: Tie) -> Vec<Tie> {
 
 #[test]
 fn every_tie_is_decided() {
-    let failures = situations()
+    let failures = situations(CLASSES)
         .flat_map(ties)
         .fold(Vec::<Tie>::new(), with_new_tie);
     assert_eq!(

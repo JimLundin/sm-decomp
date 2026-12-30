@@ -51,7 +51,7 @@ struct FittedChoice {
 impl Samus {
     pub(crate) fn choose_pose(
         &self,
-        situation: &'static Situation,
+        situation: &Situation,
         moves: &MovesMade,
         t: &MovementTurn<impl World>,
     ) -> Selection {
