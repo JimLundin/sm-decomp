@@ -105,12 +105,9 @@ enum StartRequest {
 struct Input {
     begins: Option<String>,
     start: Option<StartRequest>,
-    #[serde(default)]
-    language: Language,
-    #[serde(default)]
-    moonwalk: SpecialSetting,
-    #[serde(default)]
-    weapon_reset: SpecialSetting,
+    language: Option<Language>,
+    moonwalk: Option<SpecialSetting>,
+    weapon_reset: Option<SpecialSetting>,
 }
 
 #[derive(Deserialize)]
@@ -122,12 +119,9 @@ struct Before {
     cursor: Option<String>,
     mosaic: Option<u8>,
     begins: Option<String>,
-    #[serde(default)]
-    language: Language,
-    #[serde(default)]
-    moonwalk: SpecialSetting,
-    #[serde(default)]
-    weapon_reset: SpecialSetting,
+    language: Option<Language>,
+    moonwalk: Option<SpecialSetting>,
+    weapon_reset: Option<SpecialSetting>,
 }
 
 fn vectors() -> VectorFile {
@@ -315,9 +309,9 @@ fn file_start(input: &Input) -> FileStart {
         FileStart::NoWay
     } else {
         FileStart::Starts(Settings {
-            language: input.language,
-            weapon_reset: input.weapon_reset,
-            moonwalk: input.moonwalk,
+            language: input.language.unwrap_or(Language::English),
+            weapon_reset: input.weapon_reset.unwrap_or(SpecialSetting::Off),
+            moonwalk: input.moonwalk.unwrap_or(SpecialSetting::Off),
         })
     }
 }
@@ -355,9 +349,9 @@ fn before_state(before: &Before) -> OptionsState {
         stage: before_stage(before),
         screen: before.screen.screen(),
         settings: Settings {
-            language: before.language,
-            weapon_reset: before.weapon_reset,
-            moonwalk: before.moonwalk,
+            language: before.language.unwrap_or(Language::English),
+            weapon_reset: before.weapon_reset.unwrap_or(SpecialSetting::Off),
+            moonwalk: before.moonwalk.unwrap_or(SpecialSetting::Off),
         },
     }
 }

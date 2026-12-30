@@ -428,7 +428,7 @@ fn owners(before: &Snapshot) -> CarriedOwners {
             .unwrap_or(&unstated_supplies)
             .supplies(),
         ordinary_hud: ordinary_hud(before.ordinary.as_ref()),
-        language: before.language.unwrap_or_default(),
+        language: before.language.unwrap_or(Language::English),
     }
 }
 

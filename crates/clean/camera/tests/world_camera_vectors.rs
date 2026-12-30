@@ -162,17 +162,12 @@ impl State {
 struct SamusShape {
     position: Pair<Fixed>,
     facing: Facing,
-    #[serde(default)]
-    skid: Travel,
-    #[serde(default)]
-    moonwalk: Travel,
-    #[serde(default)]
-    push: Travel,
-    #[serde(default)]
-    leap: Travel,
+    skid: Option<Travel>,
+    moonwalk: Option<Travel>,
+    push: Option<Travel>,
+    leap: Option<Travel>,
     motion: MotionGate,
-    #[serde(default)]
-    ascent: Ascent,
+    ascent: Option<Ascent>,
     placed: Option<u16>,
 }
 
@@ -187,12 +182,12 @@ impl SamusShape {
         let outputs = MotionOutputs {
             placed: self.placed.map(PlacementY),
             turns: TurnsRound {
-                skid: self.skid,
-                moonwalk: self.moonwalk,
-                push: self.push,
+                skid: travel(self.skid),
+                moonwalk: travel(self.moonwalk),
+                push: travel(self.push),
             },
-            leap: self.leap,
-            ascent: self.ascent,
+            leap: travel(self.leap),
+            ascent: self.ascent.unwrap_or(Ascent::NotRising),
         };
         Samus {
             position: self.position,
@@ -214,20 +209,26 @@ impl SamusShape {
     }
 
     fn moved_reading(&self) -> Reading {
-        let turned = if [self.skid, self.moonwalk, self.push].contains(&Travel::Backwards) {
+        let turned = if [travel(self.skid), travel(self.moonwalk), travel(self.push)]
+            .contains(&Travel::Backwards)
+        {
             Travel::Backwards
         } else {
             Travel::WithFacing
         };
         Reading {
-            travel: if turned == self.leap {
+            travel: if turned == travel(self.leap) {
                 Travel::WithFacing
             } else {
                 Travel::Backwards
             },
-            ascent: self.ascent,
+            ascent: self.ascent.unwrap_or(Ascent::NotRising),
         }
     }
+}
+
+fn travel(stated: Option<Travel>) -> Travel {
+    stated.unwrap_or(Travel::WithFacing)
 }
 
 #[derive(Debug, thiserror::Error)]

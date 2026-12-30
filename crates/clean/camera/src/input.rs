@@ -94,11 +94,20 @@ impl Motion {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Reading {
     pub travel: Travel,
     pub ascent: Ascent,
+}
+
+impl Default for Reading {
+    fn default() -> Self {
+        Self {
+            travel: Travel::WithFacing,
+            ascent: Ascent::NotRising,
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
