@@ -2,7 +2,7 @@ import re
 from enum import Enum, auto
 from itertools import accumulate, islice
 from pathlib import PurePosixPath
-from typing import Final, assert_never, final
+from typing import Final, final
 lazy from collections.abc import Iterator
 lazy from re import Pattern
 
@@ -387,22 +387,27 @@ def detail(kind: Kind, *, node: Node) -> str | None:
 
 def matched(kind: Kind, *, node: Node) -> bool:
     match kind:
-        case Kind.OBSERVER:
-            return named(OBSERVER, node=node)
-        case Kind.ROUTINE:
-            return named(ROUTINE, node=node)
-        case Kind.ADDRESS:
-            return named(ADDRESS, node=node)
         case Kind.EXPECT:
             return expect(node)
         case Kind.SPLIT:
             return split_address(node)
         case Kind.WRAM:
             return raw_wram(node)
-        case Kind.HER | Kind.COLOUR | Kind.NAMED_CASE | Kind.LEGACY_NAME:
-            return False
         case _:
-            assert_never(kind)
+            pattern = name_pattern(kind)
+            return pattern is not None and named(pattern, node=node)
+
+
+def name_pattern(kind: Kind) -> Pattern[str] | None:
+    match kind:
+        case Kind.OBSERVER:
+            return OBSERVER
+        case Kind.ROUTINE:
+            return ROUTINE
+        case Kind.ADDRESS:
+            return ADDRESS
+        case _:
+            return None
 
 
 def rust_findings(git_name: str, *, root: Node) -> Iterator[Finding]:
