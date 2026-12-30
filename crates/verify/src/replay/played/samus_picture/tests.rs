@@ -2,19 +2,37 @@ use game::state::video::OamEntry;
 use oracle_record::{FrameRecord, lsnes};
 
 use super::{
-    BodyPicture, OAM_SPRITES, Oam, Observation, Outcome, Range, compare_picture, compare_spans,
-    native_picture,
+    BodyPicture, OAM_SPRITES, Oam, Observation, Outcome, PairedSpans, Range, compare_picture,
+    compare_spans, native_picture,
 };
 
 #[test]
 fn samus_picture_accepts_valid_spans_and_rejects_invalid_pairs() {
     assert_eq!(
         compare_spans(&(0..0), &(OAM_SPRITES..OAM_SPRITES), 20),
-        Ok(())
+        Ok(PairedSpans {
+            active: 0,
+            native: OAM_SPRITES,
+            pieces: 0,
+        })
     );
     let full = 0..OAM_SPRITES;
-    assert_eq!(compare_spans(&full, &full, 20), Ok(()));
-    assert_eq!(compare_spans(&(3..4), &(1..2), 20), Ok(()));
+    assert_eq!(
+        compare_spans(&full, &full, 20),
+        Ok(PairedSpans {
+            active: 0,
+            native: 0,
+            pieces: OAM_SPRITES,
+        })
+    );
+    assert_eq!(
+        compare_spans(&(3..4), &(1..2), 20),
+        Ok(PairedSpans {
+            active: 3,
+            native: 1,
+            pieces: 1,
+        })
+    );
     let reversed = Range { start: 3, end: 2 };
     let beyond = OAM_SPRITES..usize::MAX;
     for (active, native) in [
@@ -84,5 +102,16 @@ fn samus_picture_reports_the_first_different_native_slot() {
         ..Oam::default()
     };
     let native = [0; 544];
-    assert_eq!(compare_picture(&oam, Some(&native), 0..2, 3..5), Err(3));
+    assert_eq!(
+        compare_picture(
+            &oam,
+            Some(&native),
+            PairedSpans {
+                active: 0,
+                native: 3,
+                pieces: 2,
+            },
+        ),
+        Err(3)
+    );
 }

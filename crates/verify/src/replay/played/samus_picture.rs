@@ -63,28 +63,57 @@ fn compare_traced(
         return Ok(());
     };
     let active = span.ok_or_else(|| difference(frame.cut, "piece-count"))?;
-    compare_spans(&active, &native, frame.cut)?;
+    let paired = compare_spans(&active, &native, frame.cut)?;
     compare_picture(
         &video.batch.oam,
         crate::source::OAM.read(&frame.current.wram).ok(),
-        active.clone(),
-        native.clone(),
+        paired,
     )
     .map_err(|slot| difference(frame.cut, &format!("prepared[{slot}]")))?;
-    compare_picture(
-        &video.memory.oam,
-        Some(&frame.current.oam),
-        active,
-        native.clone(),
-    )
-    .map_err(|slot| difference(frame.cut, &format!("physical[{slot}]")))?;
+    compare_picture(&video.memory.oam, Some(&frame.current.oam), paired)
+        .map_err(|slot| difference(frame.cut, &format!("physical[{slot}]")))?;
     expected.extend(native_picture(frame.current, native)?);
     Ok(())
 }
 
-fn compare_spans(active: &Range<usize>, native: &Range<usize>, cut: u64) -> Result<(), Outcome> {
+#[derive(Clone, Copy)]
+struct PairedSlot {
+    active: usize,
+    native: usize,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct PairedSpans {
+    active: usize,
+    native: usize,
+    pieces: usize,
+}
+
+impl PairedSpans {
+    fn slots(self) -> impl Iterator<Item = PairedSlot> {
+        let Self {
+            active,
+            native,
+            pieces,
+        } = self;
+        (0..pieces).map(move |offset| PairedSlot {
+            active: active.strict_add(offset),
+            native: native.strict_add(offset),
+        })
+    }
+}
+
+fn compare_spans(
+    active: &Range<usize>,
+    native: &Range<usize>,
+    cut: u64,
+) -> Result<PairedSpans, Outcome> {
     if is_valid_span(active) && is_valid_span(native) && active.len() == native.len() {
-        Ok(())
+        Ok(PairedSpans {
+            active: active.start,
+            native: native.start,
+            pieces: active.len(),
+        })
     } else {
         Err(Outcome::Difference {
             cut,
@@ -97,17 +126,15 @@ const fn is_valid_span(span: &Range<usize>) -> bool {
     span.start <= span.end && span.end <= OAM_SPRITES
 }
 
-fn compare_picture(
-    actual: &Oam,
-    oam: Option<&[u8]>,
-    span: Range<usize>,
-    native: Range<usize>,
-) -> Result<(), usize> {
-    match span
-        .zip(native)
-        .find(|&(slot, at)| is_changed(actual, slot, oam.and_then(|bytes| native_piece(bytes, at))))
-    {
-        Some((_, native_slot)) => Err(native_slot),
+fn compare_picture(actual: &Oam, oam: Option<&[u8]>, spans: PairedSpans) -> Result<(), usize> {
+    match spans.slots().find(|slot| {
+        is_changed(
+            actual,
+            slot.active,
+            oam.and_then(|bytes| native_piece(bytes, slot.native)),
+        )
+    }) {
+        Some(slot) => Err(slot.native),
         None => Ok(()),
     }
 }

@@ -78,13 +78,10 @@ fn the_pinned_cartridge_supplies_the_required_content() {
     let installer = Installer::new(directory.path().join("base.sm-content"), &content);
     assert_eq!(installer.installed(&content), None);
     let mut changed = content.clone();
-    let first_byte = changed
-        .ceres
-        .graphics
-        .beam
-        .0
+    let data::assets::art::TileSheet(beam) = &mut changed.ceres.graphics.beam;
+    let first_byte = beam
         .first_mut()
-        .and_then(|tile| tile.0.first_mut())
+        .and_then(|data::assets::art::Tile(rows)| rows.first_mut())
         .and_then(|row| row.first_mut())
         .expect("a beam tile");
     *first_byte ^= 1;

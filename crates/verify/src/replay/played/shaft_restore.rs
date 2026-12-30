@@ -181,12 +181,10 @@ fn refuse_changed_content(live: &Run, saved: &game::production::SavedProduction)
     );
     let mut live_content = live.played.content().clone();
     let graphics = live_content.graphics.as_mut().unwrap();
-    let first_byte = graphics
-        .shaft
-        .overlay
-        .0
+    let data::assets::art::TileSheet(overlay) = &mut graphics.shaft.overlay;
+    let first_byte = overlay
         .first_mut()
-        .and_then(|tile| tile.0.first_mut())
+        .and_then(|data::assets::art::Tile(rows)| rows.first_mut())
         .and_then(|row| row.first_mut())
         .unwrap();
     *first_byte ^= 1;
