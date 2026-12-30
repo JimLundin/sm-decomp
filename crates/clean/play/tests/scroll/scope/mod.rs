@@ -202,7 +202,7 @@ fn room_world<'a>(carried: &'a Carried, content: &'a tilemap::RoomContent) -> Ro
     }
 }
 
-struct SelectedWorld<'a>(RoomWorld<'a>);
+struct SelectedWorld<'a>(&'a RoomWorld<'a>);
 
 impl World for SelectedWorld<'_> {
     type Reason = MotionRefusal;
@@ -241,7 +241,8 @@ pub(super) fn report(
     };
     admit_scroll_player(&carried.player, &supplied.items).map_err(VisitRefusal::Player)?;
     let content = no_reactions();
-    let room = SelectedWorld(room_world(carried, &content));
+    let world = room_world(carried, &content);
+    let room = SelectedWorld(&world);
     movement_report(&carried.player, body, supplied, &room).map_err(VisitRefusal::Motion)
 }
 
