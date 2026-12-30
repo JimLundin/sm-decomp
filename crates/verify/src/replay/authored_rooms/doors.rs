@@ -2,6 +2,7 @@
 
 mod live;
 
+use super::geometry;
 use super::movement::{self, Button, JumpPress, MovementTurn, Pad};
 use core::num::Wrapping;
 use data::assets::{Rooms, world};
@@ -21,8 +22,7 @@ pub(crate) struct DoorCase {
     placements: Vec<Placement>,
     arrivals: Vec<Arrival>,
     approaches: Vec<Approach>,
-    #[serde(rename = "move")]
-    motion: Motion,
+    movement: Motion,
     contacts: NonEmpty<Contact>,
     stage: NonEmpty<Stage>,
 }
@@ -270,9 +270,7 @@ impl DoorCase {
         } in expected
         {
             let at = GridCell::new(x, y).unwrap();
-            let block = super::geometry(live).room().span(Span::one(at))()
-                .unwrap()
-                .block;
+            let block = geometry(live).room().span(Span::one(at))().unwrap().block;
             assert_eq!(
                 block,
                 match material {
@@ -309,7 +307,7 @@ impl DoorCase {
             .iter()
             .find(|a| a.name == expected.approach)
             .unwrap();
-        let MovementTurn { samus, reached } = approach.travel(&super::geometry(live), &self.motion);
+        let MovementTurn { samus, reached } = approach.travel(&geometry(live), &self.movement);
         self.check_touches(&reached, expected, &approach.name);
         let marked = marked_doors(progress);
         let inputs = played_inputs(&reached, &marked, progress);

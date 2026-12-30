@@ -343,11 +343,8 @@ struct VectorInput {
 #[serde(deny_unknown_fields)]
 struct Setup {
     slot: Option<SlotLabel>,
-    #[serde(rename = "A")]
     slot_a: Option<SlotSpec>,
-    #[serde(rename = "B")]
     slot_b: Option<SlotSpec>,
-    #[serde(rename = "C")]
     slot_c: Option<SlotSpec>,
     mark: Option<MarkName>,
     selection: Option<[u16; 2]>,

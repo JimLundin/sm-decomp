@@ -3,7 +3,6 @@
 [[load_handoff]]
 id = "C-no-load"
 entries = ["PassageLoadHandoff"]
-source = "constructed"
 turn_ready = "Pending"
 loader_calls = 0
 result = "NoLoad"
@@ -13,7 +12,6 @@ pending_after = 2
 [[load_handoff]]
 id = "C-one-load"
 entries = ["PassageLoadHandoff"]
-source = "constructed"
 turn_ready = "Ready"
 doorway = "Requested"
 loader_receives = "Requested"
@@ -29,7 +27,6 @@ pending_after = 2
 [[load_handoff]]
 id = "C-missing-reply"
 entries = ["PassageLoadHandoff"]
-source = "constructed"
 turn_ready = "Ready"
 doorway = "Requested"
 loader_receives = "Requested"
@@ -43,7 +40,6 @@ pending_after = 2
 [[load_handoff]]
 id = "C-foreign-reply"
 entries = ["PassageLoadHandoff"]
-source = "constructed"
 turn_ready = "Ready"
 doorway = "Requested"
 loader_receives = "Requested"
@@ -58,7 +54,6 @@ pending_after = 2
 [[load_handoff]]
 id = "C-load-refused"
 entries = ["PassageLoadHandoff"]
-source = "constructed"
 turn_ready = "Ready"
 doorway = "Requested"
 loader_receives = "Requested"

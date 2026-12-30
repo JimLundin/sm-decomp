@@ -56,7 +56,6 @@ after = { stage = "brightening", screen = ["blank", 0], cursor = "start-game", s
 
 [[work_cut_vector]]
 id = "C-load-work-ends-early"
-source = "constructed"
 entries = ["OptionsLoadWorkCompletes"]
 before = { stage = "loading", load_step = "Second", screen = ["blank", 0] }
 cuts = [

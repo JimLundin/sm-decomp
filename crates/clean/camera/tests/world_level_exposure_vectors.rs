@@ -35,8 +35,6 @@ struct Cut {
     turn: TurnShape,
     direction: Option<types::Side>,
     service_view: Option<Pair<i32>>,
-    #[serde(rename = "carried_view")]
-    _carried_view: Option<Pair<i32>>,
     after: Pair<i16>,
     lines: Vec<LineRow>,
 }

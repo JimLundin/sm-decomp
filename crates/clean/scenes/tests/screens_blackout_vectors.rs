@@ -32,8 +32,7 @@ const FULL_LIGHT: u8 = Level::FULL.get();
 struct Vector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     before: Snapshot,
     takes: vector_file::NonEmpty<Take>,
     input: Option<Input>,
@@ -620,6 +619,7 @@ fn saved_cut(take: Take, id: &str) -> BlackoutCut {
 }
 
 fn run(vector: &Vector) -> Run {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let unstated = Input::default();
     let input = vector.input.as_ref().unwrap_or(&unstated);
     let mut run = initial_run(&vector.before);

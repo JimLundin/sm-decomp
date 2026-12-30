@@ -185,8 +185,7 @@ impl fmt::Debug for BurstShow {
 pub(crate) struct ProgramTrace {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    pub(crate) entries: Vec<String>,
     restore_after: usize,
     before: StateDoc,
     steps: vector_file::NonEmpty<Opportunity>,
@@ -381,6 +380,7 @@ impl Opportunity {
 
 impl ProgramTrace {
     fn run(&self, mut state: EncounterState, content: &EncounterContent, after: usize) -> Vec<Cut> {
+        assert_ne!(self.entries.len(), 0, "{}: cites no entry", self.id);
         self.steps
             .iter()
             .skip(after)

@@ -69,10 +69,7 @@ impl HatchPicture {
 #[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
-    #[serde(rename = "source")]
-    _source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     before: Before,
     finished: CutEnd,
     #[serde(default)]
@@ -277,6 +274,7 @@ fn effect_bank() -> EffectBank {
 }
 
 fn check_queues(bank: &EffectBank, vector: &Vector, offers: Vec<EffectOffer>) {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let mut sender = EffectSender::new(bank, OfferCurrent::ENABLED);
     for offer in offers {
         let admitted = sender.offer(offer).unwrap();

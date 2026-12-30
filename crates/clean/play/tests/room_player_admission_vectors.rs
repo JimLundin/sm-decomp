@@ -26,10 +26,7 @@ enum AdmissionVector {
 #[serde(deny_unknown_fields)]
 struct StartVector {
     id: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
-    #[serde(rename = "source")]
-    _source: String,
+    entries: Vec<String>,
     lock: RoomLock,
     pad: PadHold,
     player: Admission,
@@ -40,10 +37,7 @@ struct StartVector {
 #[serde(deny_unknown_fields)]
 struct PassageVector {
     id: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
-    #[serde(rename = "source")]
-    _source: String,
+    entries: Vec<String>,
     projectiles: Admission,
     pad_visit: PadVisit,
 }
@@ -98,6 +92,7 @@ fn ordinary_player(built: &Sender<Built>) -> &str {
 }
 
 fn check_start(row: &StartVector) {
+    assert_ne!(row.entries.len(), 0, "{}: cites no entry", row.id);
     let id = &row.id;
     let (built, builds) = channel();
     let admission = RoomPlayerAdmission {
@@ -163,6 +158,7 @@ impl PadVisitor {
 }
 
 fn check_passage(row: &PassageVector) {
+    assert_ne!(row.entries.len(), 0, "{}: cites no entry", row.id);
     let id = &row.id;
     let mut report = Report::play();
     if row.projectiles == Admission::Admitted {

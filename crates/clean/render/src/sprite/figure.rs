@@ -70,7 +70,6 @@ fn piece_count(pieces: &[SpritePiece]) -> Result<Pieces, TooManyPieces> {
 }
 
 #[derive(Deserialize)]
-#[serde(rename = "SpriteFigure")]
 struct FigureContent {
     pieces: Vec<SpritePiece>,
     contact_boxes: Vec<ContactBoxOffsets>,

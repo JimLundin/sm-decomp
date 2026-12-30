@@ -32,7 +32,6 @@ use types::{Pair, Px, Side};
 
 use super::figure_vectors::VENT_STYLE;
 use super::population::{PALETTE_OWNERS, colour_sets};
-use super::source::Source;
 use crate::{point, ridley_content, stand_in_content};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -58,8 +57,6 @@ enum RotationStart {
 pub(crate) struct OverlayProgramVector {
     pub id: String,
     pub entries: Vec<String>,
-    #[serde(rename = "source")]
-    pub _source: Source,
     program: AuthoredShow,
     anchor: [u16; 2],
     case: OverlayCase,

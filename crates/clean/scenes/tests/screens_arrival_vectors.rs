@@ -27,10 +27,7 @@ struct VectorFile {
 #[serde(deny_unknown_fields)]
 struct Vector {
     id: VectorName,
-    #[serde(rename = "source")]
-    _source: Source,
-    #[serde(rename = "entries")]
-    _entries: vector_file::NonEmpty<String>,
+    entries: vector_file::NonEmpty<String>,
     rules: Option<RulesRow>,
     before: Option<StateRow>,
     begins: Option<BeginsRow>,
@@ -47,13 +44,6 @@ impl VectorName {
     fn as_str(&self) -> &str {
         &self.0
     }
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum Source {
-    Recorded,
-    Constructed,
 }
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -411,6 +401,7 @@ fn start_mismatches(row: &StartOutRow, handed: &NewGameStart, goal: &Palette) ->
 }
 
 fn run_begins(vector: &Vector, begins: &BeginsRow) -> Vec<String> {
+    assert_ne!(vector.entries.len(), 0, "{:?}: cites no entry", vector.id);
     let inputs = vector.inputs.as_ref();
     let handed_goal = goal(inputs.and_then(|row| row.colours.as_ref()));
     let brightness = begins.screen.at(begins.level);
@@ -514,14 +505,12 @@ fn run(vector: &Vector) -> Vec<String> {
 const FADE_ENDPOINT_VECTORS: &str = r#"
 [[vector]]
 id = "C-longest-hold"
-source = "constructed"
 entries = ["PictureBrightens"]
 before = { stage = "FadingIn", level = 0, screen = "Blanked", count = 32768 }
 after = { stage = "FadingIn", level = 0, screen = "Blanked", count = 32767 }
 
 [[vector]]
 id = "C-longest-reload"
-source = "constructed"
 entries = ["PictureBrightens"]
 rules = { rhythm = 32768 }
 before = { stage = "FadingIn", level = 0, screen = "Blanked", count = 0 }
@@ -529,7 +518,6 @@ after = { stage = "FadingIn", level = 1, screen = "Shown", count = 32768 }
 
 [[vector]]
 id = "C-zero-rhythm"
-source = "constructed"
 entries = ["PictureBrightens"]
 rules = { rhythm = 0 }
 before = { stage = "FadingIn", level = 1, screen = "Shown", count = 0 }
@@ -604,26 +592,20 @@ fn a_continued_vector_starts_where_its_previous_frame_ended() {
 }
 
 #[test]
-fn an_arrival_requires_its_source_and_at_least_one_entry() {
+fn an_arrival_requires_at_least_one_entry() {
     let frame = r#"
         id = "one"
         before = { stage = "FadingIn", level = 0, screen = "Blanked", count = 1 }
         after = { stage = "FadingIn", level = 0, screen = "Blanked", count = 0 }
     "#;
-    let source = r#"source = "constructed""#;
     let entries = r#"entries = ["PictureBrightens"]"#;
     assert_eq!(
-        toml::from_str::<Vector>(&format!("{frame}{source}\n{entries}")).err(),
+        toml::from_str::<Vector>(&format!("{frame}{entries}")).err(),
         None,
         "complete arrival"
     );
     assert_ne!(
-        toml::from_str::<Vector>(&format!("{frame}{entries}")).err(),
-        None,
-        "arrival without a source"
-    );
-    assert_ne!(
-        toml::from_str::<Vector>(&format!("{frame}{source}\nentries = []")).err(),
+        toml::from_str::<Vector>(&format!("{frame}entries = []")).err(),
         None,
         "arrival without entries"
     );

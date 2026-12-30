@@ -25,10 +25,7 @@ pub(crate) enum AdmissionVector {
 #[serde(deny_unknown_fields)]
 pub(crate) struct SpanVector {
     id: String,
-    #[serde(rename = "source")]
-    _source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    pub(crate) entries: Vec<String>,
     spans: Vec<SpanRow>,
     windows: Vec<WindowRow>,
     clips: Vec<ClipRow>,
@@ -98,6 +95,7 @@ fn decode<T: DeserializeOwned>(input: &impl Serialize) -> Result<T, toml::de::Er
 
 impl SpanVector {
     fn check(&self) {
+        assert_ne!(self.entries.len(), 0, "{}: cites no entry", self.id);
         for row in &self.spans {
             let built = row.bounds.span();
             let decoded = decode::<SpriteSpan>(&row.bounds).ok();
@@ -164,10 +162,7 @@ impl WindowRow {
 #[serde(deny_unknown_fields)]
 pub(crate) struct DefaultVector {
     id: String,
-    #[serde(rename = "source")]
-    _source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    pub(crate) entries: Vec<String>,
     input: DefaultInput,
     expected: DefaultExpected,
     write: DefaultWrite,
@@ -207,6 +202,7 @@ struct DefaultWrite {
 
 impl DefaultVector {
     fn check(&self) {
+        assert_ne!(self.entries.len(), 0, "{}: cites no entry", self.id);
         let layer = self.input.layer;
         let figure = SpriteFigure::new(
             piece_rows(core::slice::from_ref(&self.input.piece)),
@@ -280,10 +276,7 @@ fn every_request_admission_vector_passes() {
 #[serde(deny_unknown_fields)]
 pub(crate) struct CleanupVector {
     id: String,
-    #[serde(rename = "source")]
-    _source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    pub(crate) entries: Vec<String>,
     slots: u16,
     cases: Vec<CleanupRow>,
 }
@@ -299,6 +292,7 @@ struct CleanupRow {
 fn every_cleanup_fixture_admission_vector_passes() {
     let rows = fixtures().cleanup_fixture;
     for vector in &rows {
+        assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
         for row in &vector.cases {
             let bounds = row.range.range(rules(Some(vector.slots)).slots);
             assert_eq!(
@@ -322,10 +316,7 @@ pub(crate) enum FigureVector {
 #[serde(deny_unknown_fields)]
 pub(crate) struct FigureContent {
     id: String,
-    #[serde(rename = "source")]
-    _source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    pub(crate) entries: Vec<String>,
     figures: Vec<FigureRow>,
     replacement: ReplacementRow,
 }
@@ -401,6 +392,7 @@ impl BoxRow {
 
 impl FigureContent {
     fn check(&self) {
+        assert_ne!(self.entries.len(), 0, "{}: cites no entry", self.id);
         let fixtures: BTreeMap<&String, SpriteFigure> = self
             .figures
             .iter()
@@ -465,10 +457,7 @@ fn contact_boxes(figure: &SpriteFigure) -> Vec<[i16; 4]> {
 #[serde(deny_unknown_fields)]
 pub(crate) struct MultipartContent {
     id: String,
-    #[serde(rename = "source")]
-    _source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    pub(crate) entries: Vec<String>,
     origin: Pair<i16>,
     parts: Vec<PartRow>,
     expected_points: Vec<DrawPoint>,
@@ -517,6 +506,7 @@ impl FigureAtOffset {
 
 impl MultipartContent {
     fn check(&self) {
+        assert_ne!(self.entries.len(), 0, "{}: cites no entry", self.id);
         let layer = SpriteLayer::SceneObjects;
         let figures = Vec::from_iter(self.parts.iter().map(PartRow::figure));
         let requests = Vec::from_iter(

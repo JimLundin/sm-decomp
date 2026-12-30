@@ -204,7 +204,6 @@ pub struct Clip {
 }
 
 #[derive(serde::Deserialize)]
-#[serde(rename = "Clip")]
 struct ClipRows {
     program: Program<AppearanceProgram>,
     marks: ClipMarks,

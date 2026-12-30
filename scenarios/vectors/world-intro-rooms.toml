@@ -5,7 +5,6 @@
 
 [[vector]]
 id = "C-fight-room"
-source = "constructed"
 entries = ["ShowIntroRoom"]
 
 [vector.before]
@@ -41,7 +40,6 @@ cells = [
 
 [[vector]]
 id = "C-fight-resizes"
-source = "constructed"
 entries = ["ShowIntroRoom"]
 
 [vector.before]
@@ -79,7 +77,6 @@ cells = [
 
 [[vector]]
 id = "C-discovery-room"
-source = "constructed"
 entries = ["ShowIntroRoom"]
 
 [vector.before]
@@ -116,7 +113,6 @@ cells = [
 
 [[vector]]
 id = "C-discovery-rows"
-source = "constructed"
 entries = ["ShowIntroRoom"]
 
 [vector.before]
@@ -160,7 +156,6 @@ cells = [
 
 [[vector]]
 id = "C-fight-keeps-tail-kinds"
-source = "constructed"
 entries = ["ShowIntroRoom"]
 
 [vector.before]
@@ -192,7 +187,6 @@ cells = [
 
 [[vector]]
 id = "C-discovery-keeps-typed-marks"
-source = "constructed"
 entries = ["ShowIntroRoom"]
 
 [vector.before]
@@ -224,7 +218,6 @@ cells = [
 
 [[vector]]
 id = "C-room-kept"
-source = "constructed"
 entries = ["ShowIntroRoom"]
 
 [vector.before]
@@ -251,7 +244,6 @@ cells = [
 
 [[vector]]
 id = "C-fight-place"
-source = "constructed"
 entries = ["PlaceSamusInIntroRoom"]
 before = { centre = { x = 0, y = 0 }, previous = { x = 0, y = 0 }, selection = "None", pad = { held = ["Left", "B"], new = ["B"] } }
 input = { start = "Fight" }
@@ -259,7 +251,6 @@ after = { centre = { x = 10158080, y = 7536640 }, previous = { x = 10158080, y =
 
 [[vector]]
 id = "C-fight-place-fractions"
-source = "constructed"
 entries = ["PlaceSamusInIntroRoom"]
 before = { centre = { x = 13111296, y = 5947392 }, previous = { x = 13172737, y = 5963778 }, selection = { Ammo = "Missiles" }, pad = { held = [], new = ["X"] } }
 input = { start = "Fight" }
@@ -267,7 +258,6 @@ after = { centre = { x = 10162176, y = 7585792 }, previous = { x = 10158081, y =
 
 [[vector]]
 id = "C-discovery-place"
-source = "constructed"
 entries = ["PlaceSamusInIntroRoom"]
 before = { centre = { x = 24911872, y = 9895935 }, previous = { x = 24842804, y = 9797632 }, selection = { Ammo = "Missiles" }, pad = { held = ["Right"], new = ["Right"] } }
 input = { start = "Discovery" }

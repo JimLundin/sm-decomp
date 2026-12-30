@@ -47,8 +47,6 @@ struct LoadedChecks {
 pub(crate) struct Terrain {
     id: String,
     size: [u16; 2],
-    #[serde(rename = "version")]
-    _version: TerrainVersion,
     #[serde(rename = "terrain")]
     shapes: Vec<Shape>,
     cells: Vec<Placement>,
@@ -60,11 +58,6 @@ pub(crate) struct Terrain {
 struct GeometryCheck {
     at: [u16; 2],
     meets: Geometry,
-}
-
-#[derive(Deserialize)]
-enum TerrainVersion {
-    HallOpen,
 }
 
 #[derive(Clone, Copy, Deserialize)]

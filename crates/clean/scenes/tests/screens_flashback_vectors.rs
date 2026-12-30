@@ -34,8 +34,7 @@ struct VectorFile {
 struct Vector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     rules: Option<RulesDoc>,
     steps: Option<vector_file::NonEmpty<InputsDoc>>,
     before: Option<StateDoc>,
@@ -736,6 +735,7 @@ impl Mismatches {
 }
 
 fn check(vector: &Vector, content: &EncounterContent) -> Result<(), String> {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     vector_file::check_source(&vector.id, &vector.source).expect("the case source is recognized");
     let rules = rules_of(vector.rules.as_ref());
     let unstated = StateDoc::default();

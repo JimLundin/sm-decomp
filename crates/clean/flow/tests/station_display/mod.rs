@@ -47,8 +47,7 @@ enum PictureToken {
 #[serde(deny_unknown_fields)]
 pub(crate) struct DisplayVector {
     id: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     station: StageName,
     cut_end: Option<CutEnd>,
     opening: Opening,
@@ -59,6 +58,7 @@ pub(crate) struct DisplayVector {
 }
 
 fn display_observation(vector: &DisplayVector) -> SceneObservation<(), ()> {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let observed = station_observation(vector).expect("a hand-off alone names its destination");
     SceneObservation::Station(observed)
 }

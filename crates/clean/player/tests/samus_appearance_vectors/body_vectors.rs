@@ -210,8 +210,7 @@ struct Draw {
 pub(crate) struct BodyPictureVector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    pub(crate) _entries: Vec<String>,
+    pub(crate) entries: Vec<String>,
     look: Look,
     centre: [u16; 2],
     camera: [u16; 2],
@@ -230,6 +229,7 @@ pub(crate) const fn point([x, y]: [u16; 2]) -> Pair<num::Wrapping<u16>> {
 
 impl BodyPictureVector {
     fn content(&self) -> ArtContent {
+        assert_ne!(self.entries.len(), 0, "{}: cites no entry", self.id);
         ArtContent {
             frames: self
                 .art
@@ -294,8 +294,7 @@ fn body_picture_vectors() {
 pub(crate) struct PushVector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    pub(crate) _entries: Vec<String>,
+    pub(crate) entries: Vec<String>,
     start: PushFrames,
     hit: Option<PushFrames>,
     at_draw: PushFrames,
@@ -305,6 +304,7 @@ pub(crate) struct PushVector {
 fn push_at_the_draw_vectors() {
     let AppearanceVectors { file, .. } = read_file();
     for vector in &file.push_at_draw {
+        assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
         assert_eq!(
             push_at_draw(vector.start, vector.hit),
             vector.at_draw,
@@ -325,8 +325,7 @@ fn push_at_the_draw_vectors() {
 pub(crate) struct PassageVector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    pub(crate) _entries: Vec<String>,
+    pub(crate) entries: Vec<String>,
     protection: ProtectionFrames,
     push: PushFrames,
     parity: Parity,
@@ -359,6 +358,7 @@ fn passage_content(look: BodyLook) -> ArtContent {
 }
 
 fn check_passage(vector: &PassageVector, look: BodyLook, content: &ArtContent) {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let drawing = PassageDrawing {
         body: BodyDrawing {
             look,

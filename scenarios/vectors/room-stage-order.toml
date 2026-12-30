@@ -2,9 +2,6 @@
 id = "R-shaft-reach"
 entries = ["LateRoomReach"]
 source = "recorded"
-row = "Ceres shaft elevator"
-cut = 164
-receiver_reads = "CompletedMovement"
 earlier_pose_from = "CarriedPlayer"
 
 [[late_reach]]

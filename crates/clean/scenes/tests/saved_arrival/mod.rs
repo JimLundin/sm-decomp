@@ -14,7 +14,6 @@ use scenes::arrival::{ArrivalScene, LoadingNews, Rules, SavedArrival, SavedArriv
 use scenes::menu::FrameEnd;
 use scenes::options::{OptionsItem, OptionsStage, OptionsState, WayOut};
 use serde::Deserialize;
-use serde::de;
 use types::NamedStart;
 use types::options::{FileBegins, Language, Settings, SpecialSetting};
 use types::save_files::{Binding, Control, OpaqueValue, default_controls};
@@ -27,17 +26,9 @@ use types::{
 const SAVED_ENTRY: &str = "ASavedArrivalBegins";
 
 #[derive(Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum Source {
-    Constructed,
-}
-
-#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct SavedVector {
     id: String,
-    #[serde(rename = "source")]
-    _source: Source,
     entries: Vec<String>,
     report: WayOut,
     selected: FileBegins,
@@ -46,8 +37,6 @@ pub(crate) struct SavedVector {
     final_settings: Option<SettingsRow>,
     profile: Option<ProfileRow>,
     progress: Option<ProgressRow>,
-    #[serde(rename = "live")]
-    _live: Option<de::IgnoredAny>,
     expected_pending: Option<PendingRow>,
     prior: Option<PriorRow>,
     expected_refused: Option<PriorRow>,
@@ -58,8 +47,6 @@ pub(crate) struct SavedVector {
     installed_profile: Option<ProfileRow>,
     installed_progress: Option<ProgressRow>,
     carried: Option<CarriedRow>,
-    #[serde(rename = "battery")]
-    _battery: Option<de::IgnoredAny>,
     completion: Option<CompletionRow>,
     cuts: vector_file::NonEmpty<CutRow>,
 }
@@ -130,32 +117,16 @@ struct ProgressRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CarriedRow {
-    #[serde(rename = "frame")]
-    _frame: de::IgnoredAny,
-    #[serde(rename = "random")]
-    _random: de::IgnoredAny,
-    #[serde(rename = "slot")]
-    _slot: de::IgnoredAny,
-    #[serde(rename = "video_marker")]
-    _video_marker: de::IgnoredAny,
     retained_word: Option<u16>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PendingRow {
-    #[serde(rename = "owner")]
-    _owner: de::IgnoredAny,
-    #[serde(rename = "admission")]
-    _admission: de::IgnoredAny,
-    #[serde(rename = "first_work")]
-    _first_work: de::IgnoredAny,
     restart: LocationRow,
     stored_settings: SettingsRow,
     final_settings: SettingsRow,
     profile: ProfileRow,
-    #[serde(rename = "live")]
-    _live: de::IgnoredAny,
 }
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -175,12 +146,6 @@ struct OptionsRow {
 #[serde(deny_unknown_fields)]
 struct PriorRow {
     options: OptionsRow,
-    #[serde(rename = "cartridge")]
-    _cartridge: de::IgnoredAny,
-    #[serde(rename = "clock")]
-    _clock: de::IgnoredAny,
-    #[serde(rename = "video_marker")]
-    _video_marker: de::IgnoredAny,
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -240,12 +205,6 @@ struct CompletionInput {
 #[serde(deny_unknown_fields)]
 struct HandOnRow {
     cut: u32,
-    #[serde(rename = "owner")]
-    _owner: de::IgnoredAny,
-    #[serde(rename = "admission")]
-    _admission: de::IgnoredAny,
-    #[serde(rename = "first_work")]
-    _first_work: de::IgnoredAny,
     room: NamedStart,
 }
 
@@ -261,19 +220,7 @@ impl CompletionRow {
 struct CompletionRow {
     lights: [CompletionInput; 3],
     handons: [HandOnRow; 1],
-    #[serde(rename = "first_room_work")]
-    _first_room_work: de::IgnoredAny,
-    #[serde(rename = "requests")]
-    _requests: de::IgnoredAny,
-    #[serde(rename = "receipts")]
-    _receipts: de::IgnoredAny,
-    #[serde(rename = "save_write")]
-    _save_write: de::IgnoredAny,
-    #[serde(rename = "battery")]
-    _battery: de::IgnoredAny,
     work_count: u32,
-    #[serde(rename = "battery_writes")]
-    _battery_writes: de::IgnoredAny,
 }
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -286,12 +233,8 @@ enum ArrivalWork {
 #[serde(deny_unknown_fields)]
 struct CutRow {
     cut: u32,
-    #[serde(rename = "owner")]
-    _owner: de::IgnoredAny,
     arrival_work: ArrivalWork,
     work_count: u32,
-    #[serde(rename = "battery_writes")]
-    _battery_writes: de::IgnoredAny,
 }
 
 const SELECTED_WEAPON: Selectable = Selectable::GrappleBeam;

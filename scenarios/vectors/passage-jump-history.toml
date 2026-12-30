@@ -3,7 +3,6 @@
 [[visit]]
 id = "R-darkening-draw"
 entries = ["PassageJumpHistory"]
-source = "recorded"
 phase = "OtherPassage"
 reported_draw = "Drawn"
 visit = "Offered"
@@ -11,7 +10,6 @@ visit = "Offered"
 [[visit]]
 id = "R-last-darkening-hold"
 entries = ["PassageJumpHistory"]
-source = "recorded"
 phase = "OtherPassage"
 reported_draw = "Held"
 visit = "Held"
@@ -19,7 +17,6 @@ visit = "Held"
 [[visit]]
 id = "R-brightening-start"
 entries = ["PassageJumpHistory"]
-source = "recorded"
 phase = "Brightening"
 work_start = "Began"
 visit = "Offered"
@@ -27,7 +24,6 @@ visit = "Offered"
 [[visit]]
 id = "R-brightening-continuation"
 entries = ["PassageJumpHistory"]
-source = "recorded"
 phase = "Brightening"
 work_start = "Continues"
 visit = "Held"
@@ -35,7 +31,6 @@ visit = "Held"
 [[visit]]
 id = "R-brightening-release"
 entries = ["PassageJumpHistory"]
-source = "recorded"
 phase = "Brightening"
 work_start = "Began"
 visit = "Offered"
@@ -43,7 +38,6 @@ visit = "Offered"
 [[visit]]
 id = "C-brightening-start"
 entries = ["PassageJumpHistory"]
-source = "constructed"
 phase = "Brightening"
 work_start = "Began"
 reported_draw = "Held"
@@ -52,7 +46,6 @@ visit = "Offered"
 [[visit]]
 id = "C-brightening-hold"
 entries = ["PassageJumpHistory"]
-source = "constructed"
 phase = "Brightening"
 work_start = "Continues"
 reported_draw = "Drawn"
@@ -61,7 +54,6 @@ visit = "Held"
 [[visit]]
 id = "C-other-draw"
 entries = ["PassageJumpHistory"]
-source = "constructed"
 phase = "OtherPassage"
 work_start = "Continues"
 reported_draw = "Drawn"
@@ -70,7 +62,6 @@ visit = "Offered"
 [[visit]]
 id = "C-other-hold"
 entries = ["PassageJumpHistory"]
-source = "constructed"
 phase = "OtherPassage"
 work_start = "Began"
 reported_draw = "Held"

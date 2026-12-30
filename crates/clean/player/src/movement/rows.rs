@@ -170,7 +170,6 @@ pub enum Effect {
     Rise,
     LiftIfUnaimed,
     TurnRound,
-    #[serde(rename = "TurnRoundIfFacingChanges")]
     TurnIfFlipped,
     EndSkid,
     AsRunning,
@@ -178,7 +177,6 @@ pub enum Effect {
     Halt,
     Moonfall,
     Launch,
-    #[serde(rename = "ComesToTheGround")]
     SettleOnGround,
     EndsTheBounce,
     AlongHerFacing,

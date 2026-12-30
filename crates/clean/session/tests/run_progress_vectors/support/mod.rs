@@ -22,8 +22,7 @@ pub(crate) struct VectorFile {
 pub(crate) struct Vector {
     pub id: String,
     pub source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    pub entries: Vec<String>,
     pub area: Area,
     #[serde(default)]
     rules: RulesRow,
@@ -150,15 +149,10 @@ impl Divisors {
 
 #[derive(Clone, Copy, Deserialize)]
 enum TankNames {
-    #[serde(rename = "EnergyTank")]
     Energy,
-    #[serde(rename = "ReserveTank")]
     Reserve,
-    #[serde(rename = "MissileTank")]
     Missiles,
-    #[serde(rename = "SuperMissileTank")]
     SuperMissiles,
-    #[serde(rename = "PowerBombTank")]
     PowerBombs,
 }
 

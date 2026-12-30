@@ -8,6 +8,7 @@ mod dust_vectors;
 mod elevator_vectors;
 mod flicker_vectors;
 mod hurt_vectors;
+mod ordinary_append;
 mod program_look_vectors;
 mod reach_vectors;
 mod touchdown_vectors;
@@ -104,8 +105,7 @@ enum EnergyChange {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorFile {
-    #[serde(rename = "append")]
-    _ordinary_appends: serde::de::IgnoredAny,
+    append: NonEmpty<ordinary_append::AppendVector>,
     initialization: Initialization,
     paces: PacesTable,
     clips: BTreeMap<String, ClipTable>,
@@ -360,8 +360,7 @@ struct OpportunityVector {
     id: String,
     source: String,
     kind: OpportunityKind,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     before: Before,
     after: After,
     inputs: VectorInputs,
@@ -397,8 +396,7 @@ enum PartName {
 struct AppearanceWork {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     parts: Vec<PartName>,
     before: Before,
     inputs: VectorInputs,
@@ -1074,6 +1072,7 @@ fn check_run_contact(
 }
 
 fn run_opportunity(vector: &OpportunityVector, library: &Library) {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let id = &vector.id;
     let given = &vector.inputs;
     let part = part_of(vector.kind);
@@ -1148,6 +1147,7 @@ fn frame_parts(names: &[PartName], id: &str) -> Set<FramePart> {
 }
 
 fn work_frame(work: &AppearanceWork) -> AppearanceFrame {
+    assert_ne!(work.entries.len(), 0, "{}: cites no entry", work.id);
     frame(&work.inputs, frame_parts(&work.parts, &work.id))
 }
 

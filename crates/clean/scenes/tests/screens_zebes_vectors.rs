@@ -32,8 +32,7 @@ struct VectorFile {
 struct Vector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     before: Snapshot,
     after: Snapshot,
     output: Option<Output>,
@@ -514,6 +513,7 @@ fn run(sample: ZebesScene, vector: &Vector) {
 fn every_vector_passes() {
     let file = load();
     for vector in &file.vector {
+        assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
         vector_file::check_source(&vector.id, &vector.source)
             .expect("the case source is recognized");
         run(file.scene, vector);

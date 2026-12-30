@@ -15,7 +15,6 @@ use scenes::timeline::{
     TimelinePosition, TimelineReport, TimelineRow, TimelineState, TimelineWait, TimelineWork,
 };
 use scenes::title::{self, DemoCountdown, TitleStage};
-use screen_vectors::Source;
 use serde::Deserialize;
 use sound::{
     MusicChange, MusicHeard, MusicReply, MusicRequest, MusicSet, MusicTrack, MusicWaiting,
@@ -34,10 +33,7 @@ struct Vector {
     continues: Option<String>,
     #[serde(default)]
     rules: Rules,
-    #[serde(rename = "source")]
-    _source: Source,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -264,6 +260,7 @@ struct BootObservation {
 
 impl Fixture {
     fn from_sample(vector: &Vector) -> Self {
+        assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
         let sample = &vector.before;
         assert_eq!(sample.offered.len(), 0, "{}", vector.id);
         assert_eq!(sample.hand_on, None, "{}", vector.id);

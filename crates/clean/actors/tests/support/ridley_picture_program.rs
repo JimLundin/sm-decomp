@@ -24,7 +24,6 @@ use sound::{CueId, EffectOffer};
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex, Times};
 use types::{Pair, Px};
 
-use super::source::Source;
 use crate::{Admission, Roaring, ridley_fixture};
 use actors::clock::Participation;
 
@@ -163,8 +162,6 @@ struct InvalidRow {
 #[serde(deny_unknown_fields)]
 pub(crate) struct PictureProgramVector {
     pub id: String,
-    #[serde(rename = "source")]
-    pub _source: Source,
     pub entries: Vec<String>,
     #[serde(default)]
     authored: Vec<AuthoredRow>,

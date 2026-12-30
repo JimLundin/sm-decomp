@@ -75,7 +75,6 @@ pub struct WarningSubtitle {
 }
 
 #[derive(Deserialize)]
-#[serde(rename = "WarningSubtitle")]
 struct WarningSubtitleRows {
     delay: Frames,
     rows: Program<Clip<Vec<PositionedGlyph>>>,

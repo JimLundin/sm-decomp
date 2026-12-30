@@ -202,8 +202,6 @@ impl VectorFile {
 struct Vector {
     id: String,
     placing: Option<PlacementVisit>,
-    #[serde(rename = "source")]
-    _source: Source,
     entries: Vec<String>,
     #[serde(default)]
     rules: RulesRow,
@@ -2004,7 +2002,6 @@ const fn vent_facing(name: VentFacingName) -> VentFacing {
 
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
 enum VentPhaseName {
-    #[serde(rename = "Waiting")]
     AwaitingFirstPuff,
     Placed,
     Puffing,
@@ -2922,8 +2919,6 @@ fn check_warning_return(ridley: CeresRidley, fight: Fight, turn_content: RidleyS
 #[serde(deny_unknown_fields)]
 struct FightPictureVector {
     id: String,
-    #[serde(rename = "source")]
-    _source: Source,
     entries: Vec<String>,
     placed: Option<PlacementVisit>,
     takeoff: Option<PictureTakeoff>,
@@ -3032,7 +3027,6 @@ impl From<FightParts> for PictureLooks {
 
 #[derive(Clone, Copy, Deserialize)]
 enum PictureStage {
-    #[serde(rename = "Waiting")]
     BeforeOrdinaryAnimation,
     Fighting,
     Getaway,
@@ -3866,12 +3860,6 @@ enum MotionName {
 #[serde(deny_unknown_fields)]
 struct StationVector {
     id: String,
-    #[serde(rename = "source")]
-    _source: Source,
-    #[serde(rename = "row")]
-    _row: Option<String>,
-    #[serde(rename = "frame")]
-    _frame: Option<u32>,
     entries: Vec<String>,
     stage: Option<Stage>,
     ridley_outcome: Option<RidleyOutcome>,
@@ -4028,12 +4016,6 @@ struct FrameHitRow {
 #[serde(deny_unknown_fields)]
 struct RoomsVector {
     id: String,
-    #[serde(rename = "source")]
-    _source: Source,
-    #[serde(rename = "row")]
-    _row: Option<String>,
-    #[serde(rename = "frame")]
-    _frame: Option<u32>,
     entries: Vec<String>,
     stage: Option<Stage>,
     ridley_outcome: Option<RidleyOutcome>,

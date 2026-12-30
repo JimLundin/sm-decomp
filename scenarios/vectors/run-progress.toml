@@ -55,7 +55,7 @@
 #   - { report = "ZebetiteDestroyed" };
 #   - { report = "Defeated", boss, area? }: a boss of that kind is defeated, in the area;
 #   - { report = "Taken", item, location?, amount? }: she takes an item, a beam or a tank
-#     ("EnergyTank", "MissileTank", "PowerBombTank", "ReserveTank", "SuperMissileTank", which carry
+#     ("Energy", "Missiles", "PowerBombs", "Reserve", "SuperMissiles", which carry
 #     an amount); location is left out for an item placed without one;
 #   - { report = "DoorOpened", door? }: a door that stays open is opened; door is left out for a
 #     door placed without an id;
@@ -259,7 +259,7 @@ source = "constructed"
 entries = ["Tanks"]
 area = "Brinstar"
 before = { capacity = { energy = 199 } }
-reports = [{ report = "Taken", item = "EnergyTank", amount = 50, location = 15 }]
+reports = [{ report = "Taken", item = "Energy", amount = 50, location = 15 }]
 after = { capacity = { energy = 249 }, emptied = [15] }
 fill_energy = 249
 
@@ -270,7 +270,7 @@ source = "constructed"
 entries = ["Tanks"]
 area = "Brinstar"
 before = { capacity = { energy = 32760 } }
-reports = [{ report = "Taken", item = "EnergyTank", amount = 65535, location = 63 }, { report = "DoorOpened", door = 4 }]
+reports = [{ report = "Taken", item = "Energy", amount = 65535, location = 63 }, { report = "DoorOpened", door = 4 }]
 after = { capacity = { energy = 32767 }, emptied = [63], opened = [4] }
 fill_energy = 32767
 
@@ -281,7 +281,7 @@ source = "constructed"
 entries = ["Tanks"]
 area = "Norfair"
 before = { capacity = { energy = 499 } }
-reports = [{ report = "Taken", item = "EnergyTank", amount = 25, location = 65 }, { report = "Taken", item = "ReserveTank", amount = 40, location = 66 }, { report = "Taken", item = "EnergyTank", amount = 75, location = 67 }]
+reports = [{ report = "Taken", item = "Energy", amount = 25, location = 65 }, { report = "Taken", item = "Reserve", amount = 40, location = 66 }, { report = "Taken", item = "Energy", amount = 75, location = 67 }]
 after = { capacity = { energy = 599, reserve = 40 }, reserve_mode = "Automatic", emptied = [65, 66, 67] }
 fill_energy = 599
 
@@ -292,7 +292,7 @@ source = "constructed"
 entries = ["Tanks"]
 area = "Norfair"
 before = { capacity = { energy = 32767 } }
-reports = [{ report = "Taken", item = "EnergyTank", amount = 25 }]
+reports = [{ report = "Taken", item = "Energy", amount = 25 }]
 after = { capacity = { energy = 32767 } }
 fill_energy = 32767
 
@@ -303,7 +303,7 @@ source = "constructed"
 entries = ["Tanks"]
 area = "Brinstar"
 before = { capacity = { reserve = 32760 }, reserve_energy = 4, reserve_mode = "Automatic" }
-reports = [{ report = "Taken", item = "ReserveTank", amount = 65535, location = 64 }]
+reports = [{ report = "Taken", item = "Reserve", amount = 65535, location = 64 }]
 after = { capacity = { reserve = 32767 }, reserve_energy = 4, reserve_mode = "Automatic", emptied = [64] }
 
 [[vector]]
@@ -313,7 +313,7 @@ source = "constructed"
 entries = ["Tanks"]
 area = "Norfair"
 before = { capacity = { missiles = 65534 }, missiles = 3 }
-reports = [{ report = "Taken", item = "MissileTank", amount = 5 }]
+reports = [{ report = "Taken", item = "Missiles", amount = 5 }]
 after = { capacity = { missiles = 3 }, missiles = 8 }
 
 [[vector]]
@@ -323,7 +323,7 @@ source = "constructed"
 entries = ["Tanks"]
 area = "Norfair"
 before = { capacity = { super_missiles = 10 }, super_missiles = 65534 }
-reports = [{ report = "Taken", item = "SuperMissileTank", amount = 5 }]
+reports = [{ report = "Taken", item = "SuperMissiles", amount = 5 }]
 after = { capacity = { super_missiles = 15 }, super_missiles = 3 }
 
 [[vector]]
@@ -333,7 +333,7 @@ source = "constructed"
 entries = ["Tanks"]
 area = "Brinstar"
 before = { capacity = { energy = 299 } }
-reports = [{ report = "Taken", item = "ReserveTank", amount = 75, location = 21 }]
+reports = [{ report = "Taken", item = "Reserve", amount = 75, location = 21 }]
 after = { capacity = { energy = 299, reserve = 75 }, reserve_mode = "Automatic", emptied = [21] }
 
 [[vector]]
@@ -343,7 +343,7 @@ source = "constructed"
 entries = ["Tanks"]
 area = "Norfair"
 before = { capacity = { energy = 599, reserve = 100 }, reserve_energy = 60, reserve_mode = "Manual" }
-reports = [{ report = "Taken", item = "ReserveTank", amount = 25, location = 70 }]
+reports = [{ report = "Taken", item = "Reserve", amount = 25, location = 70 }]
 after = { capacity = { energy = 599, reserve = 125 }, reserve_energy = 60, reserve_mode = "Manual", emptied = [70] }
 
 [[vector]]
@@ -353,7 +353,7 @@ source = "constructed"
 entries = ["Tanks"]
 area = "Brinstar"
 before = { capacity = { missiles = 20 }, missiles = 3 }
-reports = [{ report = "Taken", item = "MissileTank", amount = 4, location = 5 }]
+reports = [{ report = "Taken", item = "Missiles", amount = 4, location = 5 }]
 after = { capacity = { missiles = 24 }, missiles = 7, emptied = [5] }
 
 [[vector]]
@@ -363,7 +363,7 @@ source = "constructed"
 entries = ["Tanks"]
 area = "Brinstar"
 before = {  }
-reports = [{ report = "Taken", item = "SuperMissileTank", amount = 2, location = 33 }]
+reports = [{ report = "Taken", item = "SuperMissiles", amount = 2, location = 33 }]
 after = { capacity = { super_missiles = 2 }, super_missiles = 2, emptied = [33] }
 
 [[vector]]
@@ -373,7 +373,7 @@ source = "constructed"
 entries = ["Tanks"]
 area = "Crateria"
 before = { capacity = { power_bombs = 5 }, power_bombs = 5 }
-reports = [{ report = "Taken", item = "PowerBombTank", amount = 3, location = 8 }]
+reports = [{ report = "Taken", item = "PowerBombs", amount = 3, location = 8 }]
 after = { capacity = { power_bombs = 8 }, power_bombs = 8, emptied = [8] }
 
 [[vector]]
@@ -559,7 +559,7 @@ source = "constructed"
 entries = ["EmptiedLocations", "Tanks"]
 area = "Norfair"
 before = { items = ["Bombs", "MorphBall", "VariaSuit"], equipped = ["Bombs", "MorphBall", "VariaSuit"], beams = ["Charge"], beams_equipped = ["Charge"], capacity = { energy = 399, reserve = 100, missiles = 30, super_missiles = 10, power_bombs = 5 }, reserve_energy = 4, missiles = 5, super_missiles = 7, power_bombs = 1, reserve_mode = "Automatic", events = ["PlanetAwake"], defeated = { Brinstar = ["MainBoss"], Ceres = ["MainBoss"] }, emptied = [3, 12, 19, 44], opened = [4, 9], stations = { Crateria = [0] }, items_placed = 30 }
-reports = [{ report = "Taken", item = "MissileTank", location = 61, amount = 4 }]
+reports = [{ report = "Taken", item = "Missiles", location = 61, amount = 4 }]
 after = { items = ["Bombs", "MorphBall", "VariaSuit"], equipped = ["Bombs", "MorphBall", "VariaSuit"], beams = ["Charge"], beams_equipped = ["Charge"], capacity = { energy = 399, reserve = 100, missiles = 34, super_missiles = 10, power_bombs = 5 }, reserve_energy = 4, missiles = 9, super_missiles = 7, power_bombs = 1, reserve_mode = "Automatic", events = ["PlanetAwake"], defeated = { Brinstar = ["MainBoss"], Ceres = ["MainBoss"] }, emptied = [3, 12, 19, 44, 61], opened = [4, 9], stations = { Crateria = [0] }, items_placed = 30 }
 
 [[vector]]

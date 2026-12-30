@@ -80,7 +80,6 @@ pub struct StationActors {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StationProgress {
     pub stage: Stage,
-    #[serde(rename = "ridley_beaten")]
     pub ridley: RidleyOutcome,
 }
 

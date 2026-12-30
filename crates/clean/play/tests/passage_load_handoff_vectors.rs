@@ -61,10 +61,7 @@ enum ContentsAfter {
 #[serde(deny_unknown_fields)]
 struct LoadHandoffVector {
     id: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
-    #[serde(rename = "source")]
-    _source: String,
+    entries: Vec<String>,
     turn_ready: PassageWork,
     doorway: Option<DoorwayCase>,
     loader_receives: Option<DoorwayCase>,
@@ -289,6 +286,7 @@ fn each_door_export_hands_its_load_to_the_requesting_doorway() {
 }
 
 fn check_staged(row: &LoadHandoffVector, staged: &Doors) {
+    assert_ne!(row.entries.len(), 0, "{}: cites no entry", row.id);
     let id = &row.id;
     assert_eq!(
         passage(staged).pending_draws,

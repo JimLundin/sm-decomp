@@ -23,7 +23,7 @@ use super::population::PALETTE_OWNERS;
 use super::ridley_baby_program::SavedBaby;
 use super::ridley_picture_program::{self, RidleyPhaseName, ShowRow};
 use crate::{
-    Checks, HeadActor, PhaseRow, RoomActor, Rules, Source, Stage, StationActor, StationActors,
+    Checks, HeadActor, PhaseRow, RoomActor, Rules, Stage, StationActor, StationActors,
     door_variant, door_vectors, frame, phase, point, swing_pace, vent_fixture, wait,
 };
 
@@ -37,8 +37,6 @@ enum CheckpointUse {
 #[serde(deny_unknown_fields)]
 pub(crate) struct StationEffectVector {
     pub id: String,
-    #[serde(rename = "source")]
-    pub _source: Source,
     pub entries: Vec<String>,
     restore: CheckpointUse,
     random: Option<u16>,

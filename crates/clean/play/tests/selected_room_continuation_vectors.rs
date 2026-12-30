@@ -11,7 +11,6 @@ use rooms::doors::{
     ContentsProgress, Doors, Exports, PassagePublication, PassageWork, Rules, Scene,
 };
 use serde::Deserialize;
-use serde::de::IgnoredAny;
 use tilemap::{Run, Screens, ScreensAtStart, ScreensSize};
 use types::item_controls::ItemControlOutcome;
 use types::{Facing, Pair, Position, WholeEnergy, fixed};
@@ -22,8 +21,6 @@ struct VectorFile {
     continuation: vector_file::NonEmpty<ContinuationVector>,
     scroll: vector_file::NonEmpty<scroll::Vector>,
     scroll_scope: vector_file::NonEmpty<scroll::scope::Vector>,
-    #[serde(rename = "observation")]
-    _recorded: IgnoredAny,
 }
 
 mod clip_inputs;
@@ -43,10 +40,7 @@ enum ContinuationVector {
 #[serde(deny_unknown_fields)]
 struct OrdinaryVector {
     id: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
-    #[serde(rename = "source")]
-    _source: Source,
+    entries: Vec<String>,
     refuses: Option<Visit>,
     samples: Vec<Visit>,
     reactions: Vec<Visit>,
@@ -56,16 +50,7 @@ struct OrdinaryVector {
 #[serde(deny_unknown_fields)]
 struct PassageVector {
     id: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
-    #[serde(rename = "source")]
-    _source: Source,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum Source {
-    Constructed,
+    entries: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -637,6 +622,7 @@ fn energy() -> WholeEnergy {
 }
 
 fn check_passage(row: &PassageVector) {
+    assert_ne!(row.entries.len(), 0, "{}: cites no entry", row.id);
     let id = &row.id;
     let exports = door_exports();
     let exported = at(EXPORTED_AT.x, EXPORTED_AT.y);
@@ -671,6 +657,7 @@ fn each_continuation_vector_visits_its_receivers_in_order() {
 }
 
 fn check_ordinary_turns(row: &OrdinaryVector) {
+    assert_ne!(row.entries.len(), 0, "{}: cites no entry", row.id);
     for player in PLAYER_TURNS {
         check_ordinary(row, player);
     }

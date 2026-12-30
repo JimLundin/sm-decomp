@@ -1,9 +1,9 @@
 # Test vectors for docs/behaviours/world/world-level-exposure.md.
 #
-# old and after are signed block positions { x, y }. service_view and carried_view are signed
+# old and after are signed block positions { x, y }. service_view is in signed
 # whole pixels { x, y }. Each line names its axis, first room block x and y, and edge distance,
 # in offer order.
-# Depart supplies direction, and Move supplies the service view, independent of carried_view.
+# Depart supplies direction, and Move supplies the service view.
 # Hold has no service view. Start fills a fresh picture at service_view.
 # Serve is the ordinary service turn.
 # Each vector.cut sequence begins at start.old and carries each cut after.
@@ -134,7 +134,6 @@ start = { old = { x = 12, y = 2 } }
 turn = "Hold"
 after = { x = 12, y = 2 }
 lines = []
-carried_view = { x = 192, y = 48 }
 
 [[vector]]
 id = "L-slide-place"
@@ -146,7 +145,6 @@ start = { old = { x = 12, y = 2 } }
 turn = "Hold"
 after = { x = 12, y = 2 }
 lines = []
-carried_view = { x = 220, y = 48 }
 
 [[vector]]
 id = "L-slide-follows"
@@ -206,7 +204,6 @@ start = { old = { x = 16, y = 1 } }
 [[vector.cut]]
 turn = "Move"
 service_view = { x = 255, y = 28 }
-carried_view = { x = 256, y = 32 }
 after = { x = 15, y = 1 }
 lines = [{ axis = "Column", x = 15, y = 1, edge = 0 }]
 
@@ -218,7 +215,6 @@ start = { old = { x = 1, y = 20 } }
 
 [[vector.cut]]
 turn = "Hold"
-carried_view = { x = 32, y = 321 }
 after = { x = 1, y = 20 }
 lines = []
 

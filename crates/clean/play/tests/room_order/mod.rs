@@ -72,6 +72,7 @@ fn bank() -> EffectBank {
 }
 
 fn opening(row: &RoomOrderVector) -> SenderCheckpoint {
+    assert_ne!(row.entries.len(), 0, "{}: cites no entry", row.id);
     let current = OfferCurrent {
         sounds: row.permission_before.unwrap_or(Sounds::Enabled),
         ..OfferCurrent::ENABLED

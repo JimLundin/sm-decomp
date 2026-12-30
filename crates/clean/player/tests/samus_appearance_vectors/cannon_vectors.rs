@@ -19,8 +19,7 @@ use super::{
 pub(crate) struct CannonHistory {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    pub(crate) _entries: Vec<String>,
+    pub(crate) entries: Vec<String>,
     initial_delay: u8,
     preserve_other_appearance: Preservation,
     steps: vector_file::NonEmpty<HistoryStep>,
@@ -299,6 +298,7 @@ struct HistoryState {
 }
 
 fn starting_appearance(history: &CannonHistory) -> Appearance {
+    assert_ne!(history.entries.len(), 0, "{}: cites no entry", history.id);
     let id = &history.id;
     let initial = CannonDelay::new(history.initial_delay);
     assert_ne!(

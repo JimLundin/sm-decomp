@@ -31,8 +31,6 @@ struct Input {
     work: ShaftRoomWork,
     overlay_turn: OverlayVisit,
     elevator_at_start: Option<ElevatorAtStart>,
-    #[serde(rename = "publishes")]
-    _publishes: Option<PicturePublication>,
     timer: Option<String>,
     #[serde(default)]
     effects: Vec<PlacedArt>,
@@ -49,12 +47,6 @@ struct Input {
 struct PlacedArt {
     at: usize,
     art: String,
-}
-
-#[derive(Deserialize)]
-enum PicturePublication {
-    Held,
-    Publishes,
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq)]

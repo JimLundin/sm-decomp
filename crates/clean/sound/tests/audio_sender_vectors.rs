@@ -14,7 +14,6 @@ use sound::{
     SenderWork, SongMix, SongState, SoundGroup, Sounds,
 };
 use std::collections::{BTreeMap, BTreeSet, HashSet};
-use types::program::Frames;
 use vector_file::NonEmpty;
 
 #[derive(Deserialize)]
@@ -125,96 +124,23 @@ impl Step {
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 enum Producer {
-    LapEndBoost {
-        #[serde(rename = "input")]
-        _input: BoostInput,
-        #[serde(rename = "after")]
-        _after: BoostOutput,
-        offers: NonEmpty<EffectOffer>,
-    },
-    RestartFigure {
-        #[serde(rename = "input")]
-        _input: RestartInput,
-        offers: NonEmpty<EffectOffer>,
-    },
+    LapEndBoost(ProducedOffers),
+    RestartFigure(ProducedOffers),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ProducedOffers {
+    offers: NonEmpty<EffectOffer>,
 }
 
 impl Producer {
     const fn offers(&self) -> &NonEmpty<EffectOffer> {
         match self {
-            Self::LapEndBoost { offers, .. } | Self::RestartFigure { offers, .. } => offers,
+            Self::LapEndBoost(produced) | Self::RestartFigure(produced) => &produced.offers,
         }
     }
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct BoostClip {
-    #[serde(rename = "holds")]
-    _holds: NonEmpty<Frames>,
-    #[serde(rename = "again")]
-    _again: types::program::StepIndex,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct BoostInput {
-    #[serde(rename = "stage")]
-    _stage: u8,
-    #[serde(rename = "laps_left")]
-    _laps_left: u8,
-    #[serde(rename = "step")]
-    _step: Option<u8>,
-    #[serde(rename = "hold")]
-    _hold: Option<Frames>,
-    #[serde(rename = "contact_step")]
-    _contact_step: Option<u8>,
-    #[serde(rename = "clip")]
-    _clip: Option<BoostClip>,
-    #[serde(rename = "contacts")]
-    _contacts: Option<Vec<u8>>,
-    #[serde(rename = "first_holds")]
-    _first_holds: [Frames; 5],
-    #[serde(rename = "laps")]
-    _laps: [u8; 5],
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct BoostOutput {
-    #[serde(rename = "stage")]
-    _stage: u8,
-    #[serde(rename = "first_hold")]
-    _first_hold: Frames,
-    #[serde(rename = "laps_left")]
-    _laps_left: u8,
-}
-
-#[derive(Deserialize)]
-enum RestartAction {
-    WallJumping,
-}
-
-#[derive(Deserialize)]
-enum RestartSprite {
-    Plain,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RestartInput {
-    #[serde(rename = "action")]
-    _action: RestartAction,
-    #[serde(rename = "sprite")]
-    _sprite: RestartSprite,
-    #[serde(rename = "step")]
-    _step: u8,
-    #[serde(rename = "equipped")]
-    _equipped: types::Item,
-    #[serde(rename = "sections")]
-    _sections: [u8; 3],
 }
 
 const fn current(permission: OfferPermission) -> OfferCurrent {
@@ -805,10 +731,14 @@ fn unknown_sound_vector_keys_are_rejected() {
             1,
         ),
         raw.replacen("cue = \"Beam\" }", "cue = \"Beam\", unexpected = true }", 1),
-        raw.replacen("contact_step = 4", "contact_step = 4, unexpected = true", 1),
         raw.replacen(
-            "equipped = \"SpaceJump\"",
-            "equipped = \"SpaceJump\", unexpected = true",
+            "LapEndBoost = { offers",
+            "LapEndBoost = { unexpected = true, offers",
+            1,
+        ),
+        raw.replacen(
+            "RestartFigure = { offers",
+            "RestartFigure = { unexpected = true, offers",
             1,
         ),
     ] {

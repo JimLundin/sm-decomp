@@ -26,7 +26,6 @@ use super::population::PALETTE_OWNERS;
 use super::ridley_picture_program::{
     PlaybackCut, RecordedTurn, RidleyTrace, after_turn, round_trip,
 };
-use super::source::Source;
 use crate::{frame, point, point_row};
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -765,8 +764,6 @@ fn insert_step(program: &mut Program<BabyFamily>, index: StepIndex, step: Step<B
 #[serde(deny_unknown_fields)]
 pub(crate) struct BabyProgramVector {
     pub id: String,
-    #[serde(rename = "source")]
-    pub _source: Source,
     pub entries: Vec<String>,
     #[serde(default)]
     authored: Vec<AuthoredShow>,

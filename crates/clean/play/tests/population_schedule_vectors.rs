@@ -26,10 +26,7 @@ struct VectorFile {
 #[serde(deny_unknown_fields)]
 struct RunningVector {
     id: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
-    #[serde(rename = "source")]
-    _source: String,
+    entries: Vec<String>,
     population: Admission,
     player: Admission,
     refused: Option<Owner>,
@@ -45,10 +42,7 @@ struct RunningVector {
 #[serde(deny_unknown_fields)]
 struct PassageVector {
     id: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
-    #[serde(rename = "source")]
-    _source: String,
+    entries: Vec<String>,
     phase: PhaseName,
     work_start: WorkStart,
     fade_ready: PassageWork,
@@ -576,6 +570,7 @@ type RunningObserved =
     play::RunningOutcome<OwnerInputs, ActorCandidate, DeferredDraws, PlayerMoved, Refused, Refused>;
 
 fn run_running(row: &RunningVector) -> ObservedCut<RunningObserved> {
+    assert_ne!(row.entries.len(), 0, "{}: cites no entry", row.id);
     let (log, transcript) = channel();
     let refused = row.refused;
     let population = Actors {
@@ -729,6 +724,7 @@ fn passage_cut<
 }
 
 fn run_passage(row: &PassageVector) -> ObservedCut<PassageObserved> {
+    assert_ne!(row.entries.len(), 0, "{}: cites no entry", row.id);
     let (log, transcript) = channel();
     let refused = row.refused;
     let doors = doors_in(row.phase);

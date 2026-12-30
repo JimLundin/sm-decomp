@@ -218,7 +218,6 @@ impl RefusalKind {
 
 #[derive(Clone, Copy, Deserialize)]
 enum VersionName {
-    #[serde(rename = "none chosen")]
     None,
     Calm,
     Escape,
@@ -240,31 +239,20 @@ impl VersionName {
 
 #[derive(Debug, Deserialize, PartialEq, Eq)]
 enum LoadPart {
-    #[serde(rename = "RoomLoadAsksMusic")]
     AsksMusic,
-    #[serde(rename = "RoomLoadChoosesVersion")]
     ChoosesVersion,
-    #[serde(rename = "RoomLoadColours")]
     Colours,
-    #[serde(rename = "RoomLoadFetchesTiles")]
     FetchesTiles,
-    #[serde(rename = "RoomLoadLaysOutCells")]
     LaysOutCells,
-    #[serde(rename = "RoomLoadLetsGo")]
     LetsGo,
-    #[serde(rename = "RoomLoadMapsRoom")]
     MapsRoom,
-    #[serde(rename = "RoomLoadPlacesActors")]
     PlacesActors,
-    #[serde(rename = "RoomLoadResetsView")]
     ResetsView,
-    #[serde(rename = "RoomLoadSetsUp")]
     SetsUp,
 }
 
 #[derive(Deserialize)]
 enum HazeRecord {
-    #[serde(rename = "none")]
     Absent,
     #[serde(untagged)]
     Placed(HazeColour),

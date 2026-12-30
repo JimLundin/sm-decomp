@@ -24,7 +24,7 @@ use types::{Hitbox, Pair, Px, Radius, Side};
 use crate::door_fixture::{FixtureRows, reference_rows};
 use crate::support::picture::{DrawnPiece, SignedPiece};
 use crate::{
-    Admission, After, DoorRow, PhaseName, PhaseRow, RoomActor, Rules, RulesRow, Source, Stage,
+    Admission, After, DoorRow, PhaseName, PhaseRow, RoomActor, Rules, RulesRow, Stage,
     StationActor, StationActors, after, door_variant, phase, point, position, rules, wait,
 };
 
@@ -170,10 +170,7 @@ impl MovementContactRow {
 pub(crate) enum PowerContactRow {
     Passable,
     WithoutFigure,
-    Box {
-        #[serde(rename = "box")]
-        hitbox: MovementContactRow,
-    },
+    Box { hitbox: MovementContactRow },
 }
 
 impl PowerContactRow {
@@ -192,8 +189,6 @@ impl PowerContactRow {
 #[serde(deny_unknown_fields)]
 pub(crate) struct DoorProgramVector {
     pub id: String,
-    #[serde(rename = "source")]
-    pub _source: Source,
     pub entries: Vec<String>,
     door: Option<DoorRow>,
     before: Option<PhaseRow>,
@@ -573,9 +568,7 @@ fn check_content_edits(edits: &[DoorEdit]) {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BorrowedArt {
-    #[serde(rename = "Door")]
     door: Vec<SignedPiece>,
-    #[serde(rename = "Ajar2")]
     ajar: Vec<SignedPiece>,
     expected_pieces: Vec<DrawnPiece>,
 }

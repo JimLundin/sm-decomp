@@ -158,8 +158,8 @@ frames (the vectors' format), never by a value in its start, with three exceptio
   of 5 and the frame before `true`, jump held counts as a press on her first frame and she takes
   off (C-held-built), and the counts past the window act as `Jumping` says (C-held-long,
   C-held-edge, C-held-wrap).
-  A vector gives them as `before.jump_held` and `before.landed_or_ended`, and compares them as
-  `after.jump_held` and `after.landed_or_ended` (C-held-landed).
+  A vector gives them as `before.jump_held` and `before.handover`, and compares them as
+  `after.jump_held` and `after.handover` (C-held-landed).
 - **A spin carried on**, which can ready a wall jump (`WallJump`). A start in a spin or a wall
   jump has that pose chosen once, the choice before it neither a spin nor a wall jump.
 - **Dashing** (`Dashing`): whether she is dashing, from a run with run held until something
@@ -771,7 +771,7 @@ axis. These are named choices, not angles rounded to a movement direction.
   after the update. During a door passage these draws can continue while motion and pose
   choice are paused. Each draw updates the count and preserves the landing or animation-end
   memory. The passage holds history between these draws. The `jump_history` vectors give
-  the count in draws (`frames`), `last_draw_held` and `landed_or_ended` in the initial and
+  the count in draws (`frames`), `last_draw_held` and `handover` in the initial and
   expected history. The inputs `drawn` and `held` say whether the cut includes a
   history-writing draw and whether jump is held. Constructed cases also give the
   controller's `pressed` signal so the fixture can distinguish the poll from the draw.

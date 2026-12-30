@@ -13,10 +13,7 @@ use types::{Facing, Pair, Position, Radius, fixed};
 #[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
-    #[serde(rename = "source")]
-    _source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     before: Before,
     inputs: Operation,
     after: StateFields,
@@ -185,6 +182,7 @@ fn state_before(before: &Before) -> IntroTurnsState {
 }
 
 fn turn(state: &mut IntroTurnsState, operation: &Turn, vector: &Vector) {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let id = &vector.id;
     let entry_pose = vector.before.pose.map(PoseName::pose);
     assert_ne!(entry_pose, None, "{id}: a turn has her pose at entry");
