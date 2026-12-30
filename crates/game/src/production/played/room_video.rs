@@ -137,7 +137,9 @@ impl RoomVideo {
     }
 
     pub(super) fn publish_flyby(&mut self) -> Result<(), Fault> {
-        ridley::publish_flyby(&mut self.video, &mut self.flyby).map_err(|_| flyby_fault())
+        ridley::publish_flyby(&mut self.video, self.flyby.as_ref()).map_err(|_| flyby_fault())?;
+        self.flyby = None;
+        Ok(())
     }
 
     #[must_use]
