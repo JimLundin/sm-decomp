@@ -9,6 +9,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::bounded::Bounded;
+use crate::bounded_quantity;
 
 const LONGEST_HOLD: u16 = 65_535;
 const MOST_TIMES: u16 = 65_535;
