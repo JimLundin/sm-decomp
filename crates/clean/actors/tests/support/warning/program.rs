@@ -125,6 +125,19 @@ struct Checkpoint {
 }
 
 impl Checkpoint {
+    fn advanced<'a>(
+        &mut self,
+        inputs: WarningInputs,
+        content: &WarningContent<'a, Art>,
+    ) -> Frame<'a> {
+        let effects = step_warning(&mut self.warning, inputs, content);
+        self.apply(&effects.picture);
+        Frame {
+            after: self.clone(),
+            effects,
+        }
+    }
+
     fn apply(&mut self, picture: &WarningPictureUpdates<'_, Art>) {
         for write in picture.text() {
             self.write_text(write);
@@ -269,14 +282,7 @@ impl ProgramVector {
         content: &WarningContent<'a, Art>,
     ) -> Vec<Frame<'a>> {
         (from..=self.end)
-            .map(|cut| {
-                let effects = step_warning(&mut checkpoint.warning, self.inputs(cut), content);
-                checkpoint.apply(&effects.picture);
-                Frame {
-                    after: checkpoint.clone(),
-                    effects,
-                }
-            })
+            .map(|cut| checkpoint.advanced(self.inputs(cut), content))
             .collect()
     }
 
