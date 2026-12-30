@@ -9,6 +9,6 @@ test = "every_vector_passes"
 # OneShotFlash: docs/behaviours/interface/interface-hud.md#oneshotflash; crates/clean/hud/tests/interface_hud_vectors.rs:611
 one_shot_flash = ["OneShotFlash"]
 # HerBlink: docs/behaviours/interface/interface-hud.md#herblink; crates/clean/hud/tests/interface_hud_vectors.rs:611
-her_blink = ["HerBlink"]
+samus_blink = ["HerBlink"]
 # BossBlanksTheMap: docs/behaviours/interface/interface-hud.md#bossblanksthemap; crates/clean/hud/tests/interface_hud_vectors.rs:611
 boss_screens = ["BossBlanksTheMap"]

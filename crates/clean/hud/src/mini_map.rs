@@ -109,7 +109,7 @@ fn screen_cell(room: Place, screen: Screen) -> Place {
     )
 }
 
-const fn her_screen(position: Pair<u16>) -> Screen {
+const fn samus_screen(position: Pair<u16>) -> Screen {
     Screen {
         x: position.x / SCREEN_PX,
         y: position.y / SCREEN_PX,
@@ -173,7 +173,7 @@ impl HudState {
         inputs: &MiniMapInputs,
         frame: FrameCount,
     ) {
-        let her = screen_cell(inputs.room.cell, her_screen(inputs.position));
+        let her = screen_cell(inputs.room.cell, samus_screen(inputs.position));
         self.explored.insert(her);
         let reading = reading(her.x);
         for offset in window_offsets() {
@@ -188,7 +188,7 @@ impl HudState {
         ) {
             self.explored.insert(plus(her, ABOVE));
         }
-        self.her_blink(content.look.rules, frame);
+        self.samus_blink(content.look.rules, frame);
     }
 
     pub(crate) fn draw_opening_preview(
@@ -200,14 +200,14 @@ impl HudState {
         for PlacedPreviewCell { place, cell } in preview_cells(preview) {
             self.grid.set(place, cell.window_cell().tile(look.pictures));
         }
-        self.her_blink(look.rules, frame);
+        self.samus_blink(look.rules, frame);
     }
 
-    fn her_blink(&mut self, rules: &Rules, frame: FrameCount) {
+    fn samus_blink(&mut self, rules: &Rules, frame: FrameCount) {
         if let Some(drawn) = self
             .grid
             .get(SAMUS_CELL)
-            .filter(|_| rules.her_blink.is_first_half(frame))
+            .filter(|_| rules.samus_blink.is_first_half(frame))
         {
             self.grid.set(SAMUS_CELL, drawn.in_colours(BLINK));
         }

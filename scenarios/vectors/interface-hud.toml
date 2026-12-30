@@ -17,7 +17,7 @@
 #   game's own (the reference). Each key can be given alone; one left out is the game's:
 #   - one_shot_flash: the frames each way of the one-shot item's flash (spec OneShotFlash; the
 #     game's 16).
-#   - her_blink: the frames each way of her cell's blink (spec HerBlink; the game's 8).
+#   - samus_blink: the frames each way of her cell's blink (spec HerBlink; the game's 8).
 #   - boss_screens = { <boss> = [[across, down], ...] }: the screens a boss explores (spec
 #     BossBlanksTheMap), the boss named as in boss below or "MotherBrain"; a boss not named
 #     keeps the game's screens.
@@ -7591,7 +7591,7 @@ id = "C-blink-adjusted"
 source = "constructed"
 entries = ["HerBlink", "MiniMapWindow", "Exploring"]
 step = "Frame"
-rules = { her_blink = 4 }
+rules = { samus_blink = 4 }
 frame = 187
 [vector.before]
 hud.fill = { look = { picture = 0x0B4, flip = "None" }, colours = 3 }
@@ -10281,7 +10281,7 @@ replaced = [
 id = "C-new-file-zero"
 source = "constructed"
 entries = ["NewFileStatusBar", "NewFileMiniMap", "HerBlink"]
-rules = { her_blink = 4 }
+rules = { samus_blink = 4 }
 frame = 4
 energy = [0, 399]
 opening_fill = { look = { picture = 0x300, flip = "Down" }, colours = 6 }

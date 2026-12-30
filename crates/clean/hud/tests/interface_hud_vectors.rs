@@ -412,7 +412,7 @@ mod shape {
     #[serde(deny_unknown_fields)]
     pub(crate) struct RulesIn {
         pub one_shot_flash: Option<u8>,
-        pub her_blink: Option<u8>,
+        pub samus_blink: Option<u8>,
         pub boss_screens: Option<BossScreensIn>,
     }
 
@@ -1370,7 +1370,7 @@ mod convert {
     ) -> Result<HudState, String> {
         let rules = Rules::reference();
         let frame = setup.preview_colours.iter().flatten().try_fold(
-            FrameCount(rules.her_blink.frames_each_way),
+            FrameCount(rules.samus_blink.frames_each_way),
             |frame, colour| match colour.number() {
                 EXPLORED_COLOURS | CHARTED_COLOURS => Ok(frame),
                 BLINK_COLOURS => Ok(FrameCount(0)),
@@ -1690,9 +1690,9 @@ mod convert {
                 Some(frames_each_way) => Alternation { frames_each_way },
                 None => reference.one_shot_flash,
             },
-            her_blink: match provided.her_blink {
+            samus_blink: match provided.samus_blink {
                 Some(frames_each_way) => Alternation { frames_each_way },
-                None => reference.her_blink,
+                None => reference.samus_blink,
             },
             boss_screens,
         }

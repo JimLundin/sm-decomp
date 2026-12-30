@@ -3,9 +3,9 @@ use types::item_controls::{
 };
 
 use crate::events::HudEvent;
-use crate::her_control::{MovedBy, she_can_switch};
 use crate::inputs::{CancelButton, Controls, Dropped, SelectButton, StockAtStart};
 use crate::item::next_item;
+use crate::samus_control::{MovedBy, she_can_switch};
 use crate::state::Selection;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

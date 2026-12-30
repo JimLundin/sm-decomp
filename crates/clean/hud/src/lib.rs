@@ -4,7 +4,6 @@ mod countdown_sprites;
 mod events;
 mod figures;
 mod grid;
-mod her_control;
 mod inputs;
 mod item;
 mod layout;
@@ -13,6 +12,7 @@ mod mini_map;
 mod new_file;
 mod pictures;
 mod rules;
+mod samus_control;
 mod selection;
 mod state;
 mod status_bar;
@@ -31,7 +31,6 @@ pub use figures::{
     SpriteColourSet,
 };
 pub use grid::{Grid, Place};
-pub use her_control::MovedBy;
 pub use inputs::{
     AreaMap, CancelButton, ClickContext, Controls, Dropped, FrameCount, FrameInputs, ItemButtons,
     MiniMapInputs, MiniMapTurn, MiniMapWake, MotherBrainFall, NewArea, PassageInputs, Room,
@@ -43,6 +42,7 @@ pub use new_file::{NewFileHud, OpeningFrame, OpeningHud, UpperRow};
 pub use pictures::{HudPictures, Icons};
 pub use render::budget::{Draw, Pieces};
 pub use rules::{Alternation, Boss, Rules};
+pub use samus_control::MovedBy;
 pub use selection::{ItemControlInputs, ItemControlTurn};
 pub use state::{HudState, MiniMapPower, Selection, Shown};
 pub use step::{FrameOutputs, HudContent, HudLook};
