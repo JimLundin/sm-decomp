@@ -226,13 +226,14 @@ pub fn area_map(maps: &data::map::AreaMaps, area: Area) -> HerMap {
 }
 
 pub(crate) fn map_cells(&data::map::MapCells(rows): &data::map::MapCells) -> MapCellSet {
-    let mut marked = MapCellSet::default();
-    for (y, row) in (0..).zip(rows) {
-        for x in (0..i32::from(data::map::MAP_COLUMNS)).filter(|x| row & (1_u64 << x) != 0) {
-            marked.insert(Pair { x, y });
-        }
-    }
-    marked
+    (0..)
+        .zip(rows)
+        .flat_map(|(y, row)| {
+            (0..i32::from(data::map::MAP_COLUMNS))
+                .filter(move |x| row & (1_u64 << x) != 0)
+                .map(move |x| Pair { x, y })
+        })
+        .collect()
 }
 
 fn hud_tile(cell: data::assets::art::Cell) -> Option<hud::Tile> {
