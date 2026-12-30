@@ -139,7 +139,7 @@ fn live_bursts_restore_pending_fade_and_ordinary_room_effects() -> Result<(), Ou
         slot_checks = slot_checks.saturating_add(effect_slot_fields(&fields));
         check_continuations(&mut restored, &run, &turn, &fields)?;
         if matches!(cut, 241 | 285) {
-            restored.push(restore_effects(&run, cut));
+            restored.push(run.with_restored_effects(cut));
         }
         cursor.finish(turn.current);
     }
@@ -183,41 +183,47 @@ fn check_continuations(
 }
 
 #[cfg(test)]
-fn restore_effects<'a>(run: &super::super::Run<'a>, cut: u64) -> super::super::Run<'a> {
-    let shaft = run
-        .view()
-        .unwrap()
-        .state
-        .station
-        .escape_shaft
-        .as_ref()
-        .unwrap();
-    let bytes = checkpoint_bytes(run, shaft, cut);
-    let mut continuation = run.restore_room(cut).unwrap();
-    continuation.edit_room(
-        |game::production::RoomSnapshot {
-             room: state,
-             video: room,
-             ..
-         }| {
-            let restored = state.station.escape_shaft.as_mut().unwrap();
-            check_rejected_restores(restored, &bytes);
-            restored
-                .restore_effects(&bytes, run.played.content().shaft_burst_art.as_ref())
-                .unwrap();
-            assert_eq!(restored.effects, shaft.effects, "restored pool at {cut}");
-            let video = &mut room.video;
-            *video = canonical::from_bytes(&canonical::try_to_bytes(video).unwrap()).unwrap();
-            if cut == 241 {
-                assert_ne!(
-                    video.batch.sprites.count(),
-                    0,
-                    "effect picture still waiting for publication"
-                );
-            }
-        },
-    );
-    continuation
+impl super::super::Run<'_> {
+    fn with_restored_effects(&self, cut: u64) -> Self {
+        let shaft = self
+            .view()
+            .unwrap()
+            .state
+            .station
+            .escape_shaft
+            .as_ref()
+            .unwrap();
+        let bytes = checkpoint_bytes(self, shaft, cut);
+        let mut continuation = self.restore_room(cut).unwrap();
+        continuation.edit_room(
+            |game::production::RoomSnapshot {
+                 room: state,
+                 video: room,
+                 ..
+             }| {
+                let restored = state.station.escape_shaft.as_mut().unwrap();
+                check_rejected_restores(restored, &bytes);
+                restored
+                    .restore_effects(&bytes, self.played.content().shaft_burst_art.as_ref())
+                    .unwrap();
+                assert_eq!(restored.effects, shaft.effects, "restored pool at {cut}");
+                reload_video(&mut room.video, cut);
+            },
+        );
+        continuation
+    }
+}
+
+#[cfg(test)]
+fn reload_video(video: &mut game::state::video::Video, cut: u64) {
+    *video = canonical::from_bytes(&canonical::try_to_bytes(video).unwrap()).unwrap();
+    if cut == 241 {
+        assert_ne!(
+            video.batch.sprites.count(),
+            0,
+            "effect picture still waiting for publication"
+        );
+    }
 }
 
 #[cfg(test)]
