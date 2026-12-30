@@ -136,20 +136,22 @@ const BURST_ORDER: [BurstPlace; 8] = [
     BurstPlace::LowerRight,
 ];
 
-pub(crate) fn reserve(state: &mut EncounterState) {
-    let mut taken = ranks::taken(state);
-    for place in BURST_ORDER {
-        let start = burst_start(place);
-        state.bursts[place] = Some(FlashbackBurst {
-            at: Pair {
-                x: BRAIN_ORIGIN.x + num::Wrapping(start.offset.x.cast_unsigned()),
-                y: BRAIN_ORIGIN.y + num::Wrapping(start.offset.y.cast_unsigned()),
-            },
-            clip: Cursor {
-                hold: start.delay,
-                ..START
-            },
-            rank: ranks::claim(&mut taken),
-        });
+impl EncounterState {
+    pub(crate) fn reserve_bursts(&mut self) {
+        let mut taken = ranks::taken(self);
+        for place in BURST_ORDER {
+            let start = burst_start(place);
+            self.bursts[place] = Some(FlashbackBurst {
+                at: Pair {
+                    x: BRAIN_ORIGIN.x + num::Wrapping(start.offset.x.cast_unsigned()),
+                    y: BRAIN_ORIGIN.y + num::Wrapping(start.offset.y.cast_unsigned()),
+                },
+                clip: Cursor {
+                    hold: start.delay,
+                    ..START
+                },
+                rank: ranks::claim(&mut taken),
+            });
+        }
     }
 }

@@ -372,7 +372,7 @@ in
     `shake`)
 - [src/flashback/bursts.rs](../../../crates/clean/scenes/src/flashback/bursts.rs)
   - `BurstsPulse` (`admits`, burst placement delays and picture playback)
-  - `FightPictures` (`reserve`)
+  - `FightPictures` (`EncounterState::reserve_bursts`)
 - [src/flashback/contacts.rs](../../../crates/clean/scenes/src/flashback/contacts.rs)
   - `BrainEndures` (`RoomPlay::first_missile`)
   - `ReturnToPage` (`ReturnDissolve`)
