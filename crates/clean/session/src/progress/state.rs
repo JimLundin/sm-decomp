@@ -27,7 +27,7 @@ impl Default for ZebetiteCount {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Progress {
     pub inventory: Inventory,
     pub events: Set<Event>,
@@ -38,4 +38,20 @@ pub struct Progress {
     pub maps: EnumMap<Area, MapStatus>,
     pub stations: EnumMap<Area, BTreeSet<StationId>>,
     pub items_placed: num::Wrapping<u16>,
+}
+
+impl Default for Progress {
+    fn default() -> Self {
+        Self {
+            inventory: Inventory::default(),
+            events: Set::default(),
+            zebetites: ZebetiteCount::NONE,
+            defeated: EnumMap::default(),
+            emptied: Remembered::default(),
+            opened: Remembered::default(),
+            maps: EnumMap::from_fn(|_| MapStatus::Unmapped),
+            stations: EnumMap::default(),
+            items_placed: num::Wrapping(0),
+        }
+    }
 }

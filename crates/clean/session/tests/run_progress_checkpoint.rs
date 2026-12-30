@@ -68,12 +68,12 @@ fn defeated_in(area: Area) -> Set<BossKind> {
     }
 }
 
-fn map_in(area: Area) -> MapStatus {
+const fn map_in(area: Area) -> MapStatus {
     match area {
         Area::Tourian => MapStatus::OnArrival,
         Area::Norfair => MapStatus::Downloaded,
         Area::Brinstar | Area::Ceres | Area::Crateria | Area::Maridia | Area::WreckedShip => {
-            MapStatus::default()
+            MapStatus::Unmapped
         }
     }
 }
