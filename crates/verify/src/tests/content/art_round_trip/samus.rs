@@ -275,7 +275,7 @@ fn standing(check: &mut Check, rom: Lorom<'_>, content: &Content, places: &impor
             bytes: usize::from(entry.words).saturating_mul(2),
         };
         assert!(
-            observed_spans.contains(&source),
+            observed_spans.get(&source) == Some(&source),
             "{} Samus standing source {}",
             check.path,
             id.0
