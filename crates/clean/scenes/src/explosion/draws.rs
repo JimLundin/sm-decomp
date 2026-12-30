@@ -120,11 +120,11 @@ impl ExplosionScene {
         })
     }
 
-    fn draws<'scene>(
-        &'scene self,
+    fn draws(
+        &self,
         state: &ExplosionState,
-        ordered_bursts: &'scene [Burst],
-    ) -> impl Iterator<Item = SceneDraw<'scene>> {
+        ordered_bursts: &[Burst],
+    ) -> impl Iterator<Item = SceneDraw<'_>> {
         let sky = &self.sky;
         let asteroid = |field: AsteroidField, subject| {
             let content = &sky.asteroids[field];
