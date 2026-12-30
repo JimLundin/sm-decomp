@@ -440,26 +440,28 @@ impl<Picture> CutRun<'_, Picture> {
         cut: &IntroCut,
         room: impl FnOnce(IntroRoomTurn, IntroRoomContext<'_>) -> Option<IntroRoomTurned<Picture>>,
     ) {
-        let IntroWork::AwaitingRoom {
-            room: needed,
-            ref frame,
-            ..
-        } = state.work
-        else {
-            return;
-        };
-        if state.room == Some(needed) {
-            let turn = room_turn(needed, state.scene.fight, cut);
-            let context = IntroRoomContext {
-                scene: &state.scene,
-                report: &frame.stage_step,
-            };
-            match room(turn, context) {
-                Some(turned) => self.complete_room_turn(state, turn, turned),
-                None => self.events.push(IntroCutEvent::RoomRefused(needed)),
+        match state.work {
+            IntroWork::AwaitingRoom {
+                room: needed,
+                ref frame,
+                ..
+            } if state.room == Some(needed) => {
+                let turn = room_turn(needed, state.scene.fight, cut);
+                let context = IntroRoomContext {
+                    scene: &state.scene,
+                    report: &frame.stage_step,
+                };
+                match room(turn, context) {
+                    Some(turned) => self.complete_room_turn(state, turn, turned),
+                    None => self.events.push(IntroCutEvent::RoomRefused(needed)),
+                }
             }
-        } else {
-            self.events.push(IntroCutEvent::RoomRefused(needed));
+            IntroWork::AwaitingRoom { room: needed, .. } => {
+                self.events.push(IntroCutEvent::RoomRefused(needed));
+            }
+            IntroWork::AtRest
+            | IntroWork::AwaitingSceneEnd { .. }
+            | IntroWork::AwaitingPublication(_) => {}
         }
     }
 
