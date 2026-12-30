@@ -289,11 +289,21 @@ fn edit_preserved(
     let cartridge = world.cartridge.as_mut().unwrap();
     cartridge.state.cartridge.mark.0[0] ^= 1;
     let saved_cartridge = cartridge.clone();
-    let progress = world.progress.as_mut().unwrap();
-    progress.inventory.supplies.energy_capacity = types::WholeEnergy::new(399).unwrap();
+    let kept = world.progress.clone().unwrap();
+    let progress = session::progress::Progress {
+        inventory: session::progress::Inventory {
+            supplies: types::supplies::Supplies {
+                energy_capacity: types::WholeEnergy::new(399).unwrap(),
+                ..kept.inventory.supplies
+            },
+            ..kept.inventory
+        },
+        ..kept
+    };
+    world.keep_progress(progress.clone());
     Preserved {
         clock,
-        progress: progress.clone(),
+        progress,
         cartridge: saved_cartridge,
     }
 }

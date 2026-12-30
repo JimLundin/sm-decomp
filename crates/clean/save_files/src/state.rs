@@ -266,6 +266,14 @@ impl SaveFilesState {
             pending: PendingAction::Idle,
         }
     }
+
+    pub const fn activate(&mut self, slot: Slot) {
+        self.active = Some(slot);
+    }
+
+    pub fn hold_run(&mut self, run: RunSnapshot) {
+        self.run = Some(run);
+    }
 }
 
 pub const NO_PLAY_TIME: PlayTime = PlayTime {

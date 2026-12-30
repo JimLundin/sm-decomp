@@ -52,6 +52,18 @@ pub struct Supplies {
     pub ammunition: EnumMap<Ammo, Stock>,
 }
 
+impl Supplies {
+    #[must_use]
+    pub fn with_stock(self, ammo: Ammo, stock: Stock) -> Self {
+        Self {
+            ammunition: self
+                .ammunition
+                .map(|kind, held| if kind == ammo { stock } else { held }),
+            ..self
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
 pub enum Selectable {
     Ammo(Ammo),

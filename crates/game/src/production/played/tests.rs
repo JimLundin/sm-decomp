@@ -1352,7 +1352,7 @@ fn checkpoint_keeps_semantic_light_independent_of_held_registers() {
         .unwrap()
         .room_mut()
         .unwrap()
-        .published_light = Some(semantic);
+        .record_published_light(semantic);
     let restored = restore(&crate::exact::checkpoint::save_world(&current).unwrap());
     assert_eq!(restored.as_ref(), &current);
     let restored_video = restored.video.as_ref().unwrap().room().unwrap();

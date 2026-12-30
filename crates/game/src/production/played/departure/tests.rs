@@ -36,11 +36,7 @@ fn the_tank_request_updates_health_without_adding_energy_to_progress() {
         },
         ..seed
     };
-    let mut progress = session::progress::Progress::default();
-    progress.inventory.supplies.ammunition[Ammo::Missiles] = Stock {
-        count: 3,
-        capacity: 5,
-    };
+    let mut progress = three_missiles();
     let health = room.health;
     let capacity = WholeEnergy::new(199).unwrap();
     let expected = with_capacity(&progress, capacity);
@@ -247,5 +243,22 @@ impl super::Scene {
             Self::Station(station) => Some(station.as_ref()),
             Self::Flight(_) => None,
         }
+    }
+}
+
+fn three_missiles() -> session::progress::Progress {
+    let defaults = session::progress::Progress::default();
+    session::progress::Progress {
+        inventory: session::progress::Inventory {
+            supplies: defaults.inventory.supplies.with_stock(
+                Ammo::Missiles,
+                Stock {
+                    count: 3,
+                    capacity: 5,
+                },
+            ),
+            ..defaults.inventory
+        },
+        ..defaults
     }
 }
